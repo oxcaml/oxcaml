@@ -10,12 +10,12 @@
 type r = {mutable s : string}
 let foo (s @ local) = exclave_ {s}
 [%%expect.error {|
-Line 1, characters 32-33:
-1 | let foo (s @ local) = exclave_ {s}
+Line 2, characters 32-33:
+2 | let foo (s @ local) = exclave_ {s}
                                     ^
 Error: This value is "local"
        but is expected to be "global"
-         because it is the field "s" (with some modality) of the record at line 1, characters 31-34.
+         because it is the field "s" (with some modality) of the record at line 2, characters 31-34.
 |}]
 [%%expect.type {|
 |}]
@@ -210,6 +210,11 @@ Error: Signature mismatch:
 type r =
   { f : string -> string;
     mutable a : int }
+let r @ portable =
+  { f = (fun x -> x);
+    a = 42 }
+(* mutable default to mutable(nonportable), but the field is integer and crosses
+modes *)
 [%%expect.error {|
 Lines 1-3, characters 0-21:
 1 | type r =
@@ -225,11 +230,6 @@ Line 1, characters 4-7:
         ^^^
   The value "foo" has no valid type if "r/2" is shadowed.
 |}]
-let r @ portable =
-  { f = (fun x -> x);
-    a = 42 }
-(* mutable default to mutable(nonportable), but the field is integer and crosses
-modes *)
 [%%expect.type {|
 |}]
 
@@ -270,9 +270,9 @@ let r : int r @ portable =
   { f = (fun x -> x);
     a = 42 }
 [%%expect.error {|
-Lines 2-3, characters 2-12:
-2 | ..{ f = (fun x -> x);
-3 |     a = 42 }
+Lines 6-7, characters 2-12:
+6 | ..{ f = (fun x -> x);
+7 |     a = 42 }
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|

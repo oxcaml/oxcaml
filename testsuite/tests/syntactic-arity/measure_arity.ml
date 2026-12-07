@@ -33,25 +33,26 @@ let measure_arity f =
 ;;
 
 [%%expect.warn {|
-Line 6, characters 4-13:
-6 |     f (ret 1);
-        ^^^^^^^^^
+Line 21, characters 4-13:
+21 |     f (ret 1);
+         ^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 
-Line 7, characters 4-17:
-7 |     f (ret 2) bot;
-        ^^^^^^^^^^^^^
+Line 22, characters 4-17:
+22 |     f (ret 2) bot;
+         ^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 
-Line 8, characters 4-21:
-8 |     f (ret 3) bot bot;
-        ^^^^^^^^^^^^^^^^^
+Line 23, characters 4-21:
+23 |     f (ret 3) bot bot;
+         ^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
+type t = int lazy_t
 val measure_arity :
   ('a lazy_t -> 'b lazy_t -> 'c lazy_t -> 'd lazy_t -> 'e) @ local -> int
 |}];;
@@ -59,12 +60,14 @@ val measure_arity :
 let unary (lazy _ : t) = assert false;;
 let arity = measure_arity unary;;
 [%%expect.type {|
+val unary : t -> 'a
 val arity : int
 |}];;
 
 let fun_lambda = fun (lazy _ : t) (lazy _ : t) -> assert false;;
 let arity = measure_arity fun_lambda;;
 [%%expect.type {|
+val fun_lambda : t -> (t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -72,6 +75,8 @@ let nested_arity = fun (lazy _ : t) -> fun (lazy _ : t) -> assert false;;
 let arity1 = measure_arity nested_arity;;
 let arity2 = measure_arity (nested_arity (lazy 0));;
 [%%expect.type {|
+val nested_arity : t -> t -> 'a
+val arity1 : int
 val arity2 : int
 |}];;
 
@@ -79,6 +84,7 @@ let fun_lambda_with_function_body =
   fun (lazy _ : t) (lazy _ : t) -> function (lazy _ : t) -> assert false;;
 let arity = measure_arity fun_lambda_with_function_body;;
 [%%expect.type {|
+val fun_lambda_with_function_body : t -> (t -> t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -86,6 +92,7 @@ let function_body_single_case (lazy _ : t) (lazy _ : t) = function
   | (lazy _ : t) -> assert false;;
 let arity = measure_arity function_body_single_case;;
 [%%expect.type {|
+val function_body_single_case : t -> (t -> t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -93,6 +100,7 @@ let function_body_constraint (lazy _ : t) (lazy _ : t) : _ = function
   | (lazy _ : t) -> assert false;;
 let arity = measure_arity function_body_constraint;;
 [%%expect.type {|
+val function_body_constraint : t -> (t -> t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -101,6 +109,7 @@ let function_body_multiple_cases (lazy _ : t) (lazy _ : t) = function
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false);;
 let arity = measure_arity function_body_multiple_cases;;
 [%%expect.type {|
+val function_body_multiple_cases : t -> (t -> t -> t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -110,6 +119,8 @@ let function_body_constraint_multiple_cases (lazy _ : t) (lazy _ : t) : _ =
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false)
 let arity = measure_arity function_body_constraint_multiple_cases
 [%%expect.type {|
+val function_body_constraint_multiple_cases :
+  t -> (t -> t -> t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -118,6 +129,7 @@ let function_body_coercion (lazy _ : t) (lazy _ : t) :> _ = function
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false)
 let arity = measure_arity function_body_coercion
 [%%expect.type {|
+val function_body_coercion : t -> (t -> t -> t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -127,6 +139,7 @@ let function_body_coercion_constraint (lazy _ : t) (lazy _ : t) : _ :> _ =
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false)
 let arity = measure_arity function_body_coercion_constraint
 [%%expect.type {|
+val function_body_coercion_constraint : t -> (t -> t -> t -> 'a) @ local
 val arity : int
 |}];;
 
@@ -138,6 +151,8 @@ let partial_application (lazy _ : t) (lazy _ : t) = function
 let arity1 = measure_arity partial_application
 let arity2 = measure_arity (partial_application (lazy 0))
 [%%expect.type {|
+val partial_application : t -> (t -> t -> t -> 'a) @ local
+val arity1 : int
 val arity2 : int
 |}];;
 
@@ -152,6 +167,13 @@ let arity2 = measure_arity f2
 let arity3 = measure_arity f3
 let arity4 = measure_arity f4
 [%%expect.type {|
+val f1 : t -> (t -> 'a) @ local
+val f2 : t -> (t -> 'a) @ local
+val f3 : t -> (t -> 'a) @ local
+val f4 : t -> (t -> 'a) @ local
+val arity1 : int
+val arity2 : int
+val arity3 : int
 val arity4 : int
 |}];;
 
@@ -175,112 +197,119 @@ let measure_arity f =
 ;;
 
 [%%expect.warn {|
-Line 7, characters 4-24:
-7 |     go 1 (fun () -> f B);
+Line 9, characters 4-24:
+9 |     go 1 (fun () -> f B);
         ^^^^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 
-Line 8, characters 4-26:
-8 |     go 2 (fun () -> f B B);
-        ^^^^^^^^^^^^^^^^^^^^^^
+Line 10, characters 4-26:
+10 |     go 2 (fun () -> f B B);
+         ^^^^^^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 
-Line 9, characters 4-28:
-9 |     go 3 (fun () -> f B B B);
-        ^^^^^^^^^^^^^^^^^^^^^^^^
+Line 11, characters 4-28:
+11 |     go 3 (fun () -> f B B B);
+         ^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
+type t = A | B | C
 val measure_arity : (t -> t -> t -> t -> 'a) -> int
 |}];;
 
-let unary A = assert false
+let unary A = assert false;;
+let arity = measure_arity unary;;
 [%%expect.warn {|
 Line 1, characters 10-11:
-1 | let unary A = assert false
+1 | let unary A = assert false;;
               ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}];;
-let arity = measure_arity unary;;
+|}]
 [%%expect.type {|
+val unary : t -> 'a
 val arity : int
 |}];;
 
-let fun_lambda = fun A A -> assert false
+let fun_lambda = fun A A -> assert false;;
+let arity = measure_arity fun_lambda;;
 [%%expect.warn {|
 Line 1, characters 23-24:
-1 | let fun_lambda = fun A A -> assert false
+1 | let fun_lambda = fun A A -> assert false;;
                            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
 Line 1, characters 21-22:
-1 | let fun_lambda = fun A A -> assert false
+1 | let fun_lambda = fun A A -> assert false;;
                          ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}];;
-let arity = measure_arity fun_lambda;;
+|}]
 [%%expect.type {|
+val fun_lambda : t -> t -> 'a
 val arity : int
 |}];;
 
-let nested_arity = fun A -> fun A -> assert false
+let nested_arity = fun A -> fun A -> assert false;;
+let arity1 = measure_arity nested_arity;;
+let arity2 = measure_arity (nested_arity A);;
 [%%expect.warn {|
 Line 1, characters 32-33:
-1 | let nested_arity = fun A -> fun A -> assert false
+1 | let nested_arity = fun A -> fun A -> assert false;;
                                     ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
 Line 1, characters 23-24:
-1 | let nested_arity = fun A -> fun A -> assert false
+1 | let nested_arity = fun A -> fun A -> assert false;;
                            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}];;
-let arity1 = measure_arity nested_arity;;
-let arity2 = measure_arity (nested_arity A);;
+|}]
 [%%expect.type {|
+val nested_arity : t -> t -> 'a
+val arity1 : int
 val arity2 : int
 |}];;
 
 let fun_lambda_with_function_body =
-  fun A A -> function A -> assert false
+  fun A A -> function A -> assert false;;
+let arity = measure_arity fun_lambda_with_function_body;;
 [%%expect.warn {|
 Line 2, characters 13-39:
-2 |   fun A A -> function A -> assert false
+2 |   fun A A -> function A -> assert false;;
                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
 Line 2, characters 8-9:
-2 |   fun A A -> function A -> assert false
+2 |   fun A A -> function A -> assert false;;
             ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
 Line 2, characters 6-7:
-2 |   fun A A -> function A -> assert false
+2 |   fun A A -> function A -> assert false;;
           ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}];;
-let arity = measure_arity fun_lambda_with_function_body;;
+|}]
 [%%expect.type {|
+val fun_lambda_with_function_body : t -> t -> t -> 'a
 val arity : int
 |}];;
 
 let function_body_single_case A A = function
-  | A -> assert false
+  | A -> assert false;;
+let arity = measure_arity function_body_single_case;;
 [%%expect.warn {|
 Lines 1-2, characters 36-21:
 1 | ....................................function
-2 |   | A -> assert false
+2 |   | A -> assert false..
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
@@ -295,18 +324,19 @@ Line 1, characters 30-31:
                                   ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}];;
-let arity = measure_arity function_body_single_case;;
+|}]
 [%%expect.type {|
+val function_body_single_case : t -> t -> t -> 'a
 val arity : int
 |}];;
 
 let function_body_constraint A A : _ = function
-  | A -> assert false
+  | A -> assert false;;
+let arity = measure_arity function_body_constraint;;
 [%%expect.warn {|
 Lines 1-2, characters 39-21:
 1 | .......................................function
-2 |   | A -> assert false
+2 |   | A -> assert false..
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
@@ -321,15 +351,16 @@ Line 1, characters 29-30:
                                  ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}];;
-let arity = measure_arity function_body_constraint;;
+|}]
 [%%expect.type {|
+val function_body_constraint : t -> t -> t -> 'a
 val arity : int
 |}];;
 
 let function_body_multiple_cases A A = function
   | C -> (fun A -> assert false)
-  | A -> (fun A -> assert false)
+  | A -> (fun A -> assert false);;
+let arity = measure_arity function_body_multiple_cases;;
 [%%expect.warn {|
 Line 2, characters 14-15:
 2 |   | C -> (fun A -> assert false)
@@ -338,7 +369,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
 Line 3, characters 14-15:
-3 |   | A -> (fun A -> assert false)
+3 |   | A -> (fun A -> assert false);;
                   ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
@@ -346,7 +377,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 Lines 1-3, characters 39-32:
 1 | .......................................function
 2 |   | C -> (fun A -> assert false)
-3 |   | A -> (fun A -> assert false)
+3 |   | A -> (fun A -> assert false)..
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "B"
 
@@ -361,15 +392,16 @@ Line 1, characters 33-34:
                                      ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}];;
-let arity = measure_arity function_body_multiple_cases;;
+|}]
 [%%expect.type {|
+val function_body_multiple_cases : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
 let function_body_constraint_multiple_cases A A : _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
+let arity = measure_arity function_body_constraint_multiple_cases
 [%%expect.warn {|
 Line 2, characters 14-15:
 2 |   | C -> (fun A -> assert false)
@@ -402,14 +434,15 @@ Line 1, characters 44-45:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 |}]
-let arity = measure_arity function_body_constraint_multiple_cases
 [%%expect.type {|
+val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
 let function_body_coercion A A :> _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
+let arity = measure_arity function_body_coercion
 [%%expect.warn {|
 Line 2, characters 14-15:
 2 |   | C -> (fun A -> assert false)
@@ -442,14 +475,15 @@ Line 1, characters 27-28:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 |}]
-let arity = measure_arity function_body_coercion
 [%%expect.type {|
+val function_body_coercion : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
 let function_body_coercion_constraint A A : _ :> _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
+let arity = measure_arity function_body_coercion_constraint
 [%%expect.warn {|
 Line 2, characters 14-15:
 2 |   | C -> (fun A -> assert false)
@@ -482,8 +516,8 @@ Line 1, characters 38-39:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 |}]
-let arity = measure_arity function_body_coercion_constraint
 [%%expect.type {|
+val function_body_coercion_constraint : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -492,6 +526,8 @@ val arity : int
 let partial_application A A = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
+let arity1 = measure_arity partial_application
+let arity2 = measure_arity (partial_application A)
 [%%expect.warn {|
 Line 2, characters 14-15:
 2 |   | C -> (fun A -> assert false)
@@ -524,14 +560,21 @@ Line 1, characters 24-25:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 |}]
-let arity1 = measure_arity partial_application
-let arity2 = measure_arity (partial_application A)
 [%%expect.type {|
+val partial_application : t -> t -> t -> t -> 'a
+val arity1 : int
 val arity2 : int
 |}];;
 
 (* newtype doesn't interrupt arity *)
 let f1 (type a) A A = (assert false : a)
+let f2 A (type a) A = (assert false : a)
+let f3 A A (type a) = (assert false : a)
+let f4  (type a a) A (type a a) A (type a a) = assert false
+let arity1 = measure_arity f1
+let arity2 = measure_arity f2
+let arity3 = measure_arity f3
+let arity4 = measure_arity f4
 [%%expect.warn {|
 Line 1, characters 18-19:
 1 | let f1 (type a) A A = (assert false : a)
@@ -544,54 +587,51 @@ Line 1, characters 16-17:
                     ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}]
-let f2 A (type a) A = (assert false : a)
-[%%expect.warn {|
-Line 1, characters 18-19:
-1 | let f2 A (type a) A = (assert false : a)
+
+Line 2, characters 18-19:
+2 | let f2 A (type a) A = (assert false : a)
                       ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
-Line 1, characters 7-8:
-1 | let f2 A (type a) A = (assert false : a)
+Line 2, characters 7-8:
+2 | let f2 A (type a) A = (assert false : a)
            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}]
-let f3 A A (type a) = (assert false : a)
-[%%expect.warn {|
-Line 1, characters 9-10:
-1 | let f3 A A (type a) = (assert false : a)
+
+Line 3, characters 9-10:
+3 | let f3 A A (type a) = (assert false : a)
              ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
-Line 1, characters 7-8:
-1 | let f3 A A (type a) = (assert false : a)
+Line 3, characters 7-8:
+3 | let f3 A A (type a) = (assert false : a)
            ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
-|}]
-let f4  (type a a) A (type a a) A (type a a) = assert false
-[%%expect.warn {|
-Line 1, characters 32-33:
-1 | let f4  (type a a) A (type a a) A (type a a) = assert false
+
+Line 4, characters 32-33:
+4 | let f4  (type a a) A (type a a) A (type a a) = assert false
                                     ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 
-Line 1, characters 19-20:
-1 | let f4  (type a a) A (type a a) A (type a a) = assert false
+Line 4, characters 19-20:
+4 | let f4  (type a a) A (type a a) A (type a a) = assert false
                        ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(B|C)"
 |}]
-let arity1 = measure_arity f1
-let arity2 = measure_arity f2
-let arity3 = measure_arity f3
-let arity4 = measure_arity f4
 [%%expect.type {|
+val f1 : t -> t -> 'a
+val f2 : t -> t -> 'a
+val f3 : t -> t -> 'a
+val f4 : t -> t -> 'a
+val arity1 : int
+val arity2 : int
+val arity3 : int
 val arity4 : int
 |}];;
 
@@ -653,18 +693,24 @@ let measure_arity f =
 ;;
 
 [%%expect.type {|
+exception Return of int
+val return : int -> 'a
+type t = { mutable x : int; }
+type nothing = |
 val measure_arity : (t -> t -> t -> t -> t -> nothing) -> int
 |}];;
 
 let unary {x} = return x;;
 let arity = measure_arity unary;;
 [%%expect.type {|
+val unary : t -> 'a
 val arity : int
 |}];;
 
 let fun_lambda = fun {x=x1} {x=x2} -> return (x1+x2);;
 let arity = measure_arity fun_lambda;;
 [%%expect.type {|
+val fun_lambda : t -> t -> 'a
 val arity : int
 |}];;
 
@@ -672,6 +718,8 @@ let nested_arity = fun {x=x1} -> fun {x=x2} -> return (x1+x2);;
 let arity1 = measure_arity nested_arity;;
 let arity2 = measure_arity (nested_arity {x=7});;
 [%%expect.type {|
+val nested_arity : t -> t -> 'a
+val arity1 : int
 val arity2 : int
 |}];;
 
@@ -679,6 +727,7 @@ let fun_lambda_with_function_body =
   fun {x=x1} {x=x2} -> function {x=x3} -> return (x1+x2+x3);;
 let arity = measure_arity fun_lambda_with_function_body;;
 [%%expect.type {|
+val fun_lambda_with_function_body : t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -686,6 +735,7 @@ let function_body_single_case {x=x1} {x=x2} = function
   | {x=x3} -> return (x1+x2+x3);;
 let arity = measure_arity function_body_single_case;;
 [%%expect.type {|
+val function_body_single_case : t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -693,6 +743,7 @@ let function_body_constraint {x=x1} {x=x2} : _ = function
   | {x=x3} -> return (x1+x2+x3);;
 let arity = measure_arity function_body_constraint;;
 [%%expect.type {|
+val function_body_constraint : t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -701,6 +752,7 @@ let function_body_multiple_cases {x=x1} {x=x2} = function
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4));;
 let arity = measure_arity function_body_multiple_cases;;
 [%%expect.type {|
+val function_body_multiple_cases : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -709,6 +761,7 @@ let function_body_constraint_multiple_cases {x=x1} {x=x2} : _ = function
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4))
 let arity = measure_arity function_body_constraint_multiple_cases
 [%%expect.type {|
+val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -717,6 +770,7 @@ let function_body_coercion {x=x1} {x=x2} :> _ = function
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4))
 let arity = measure_arity function_body_coercion
 [%%expect.type {|
+val function_body_coercion : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -725,6 +779,7 @@ let function_body_coercion_constraint {x=x1} {x=x2} : _ :> _ = function
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4))
 let arity = measure_arity function_body_coercion_constraint
 [%%expect.type {|
+val function_body_coercion_constraint : t -> t -> t -> t -> 'a
 val arity : int
 |}];;
 
@@ -736,6 +791,8 @@ let partial_application {x=x1} {x=x2} = function
 let arity1 = measure_arity partial_application
 let arity2 = measure_arity (partial_application {x=7})
 [%%expect.type {|
+val partial_application : t -> t -> t -> t -> 'a
+val arity1 : int
 val arity2 : int
 |}];;
 
@@ -749,5 +806,12 @@ let arity2 = measure_arity f2
 let arity3 = measure_arity f3
 let arity4 = measure_arity f4
 [%%expect.type {|
+val f1 : t -> t -> 'a
+val f2 : t -> t -> 'a
+val f3 : t -> t -> 'a
+val f4 : t -> t -> 'a
+val arity1 : int
+val arity2 : int
+val arity3 : int
 val arity4 : int
 |}];;

@@ -8,27 +8,26 @@
 [@@@oxpect.stop_after "lambda"]
 
 open Stdlib_upstream_compatible
-[%%expect.error {|
-Line 1, characters 5-31:
-1 | open Stdlib_upstream_compatible
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 (* Unboxed types are banned in comprehensions: The output array must contain
    things of layout value, as must any arrays you iterate over. *)
 
 let unbox_array x = [| Float_u.of_float a for a in x |]
 [%%expect.error {|
-Line 1, characters 23-30:
-1 | let unbox_array x = [| Float_u.of_float a for a in x |]
+Line 1, characters 5-31:
+1 | open Stdlib_upstream_compatible
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+
+Line 6, characters 23-30:
+6 | let unbox_array x = [| Float_u.of_float a for a in x |]
                            ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-Line 1, characters 46-47:
-1 | let unbox_array x = [| Float_u.of_float a for a in x |]
+Line 6, characters 46-47:
+6 | let unbox_array x = [| Float_u.of_float a for a in x |]
                                                   ^
 Warning 26 [unused-var]: unused variable "a".
 |}]

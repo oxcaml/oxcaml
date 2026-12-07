@@ -295,8 +295,8 @@ type exn += private Foobar
 let _ = raise Foobar
 ;;
 [%%expect.error {|
-Line 1, characters 14-20:
-1 | let _ = raise Foobar
+Line 2, characters 14-20:
+2 | let _ = raise Foobar
                   ^^^^^^
 Error: Cannot use private constructor "Foobar" to create values of type "exn"
 |}]
@@ -311,8 +311,8 @@ type foo += Foo
 let f = function Foo -> ()
 ;;
 [%%expect.warn {|
-Line 1, characters 8-26:
-1 | let f = function Foo -> ()
+Line 3, characters 8-26:
+3 | let f = function Foo -> ()
             ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:

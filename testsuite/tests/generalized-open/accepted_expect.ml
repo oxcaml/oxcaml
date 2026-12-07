@@ -80,17 +80,16 @@ open (List : sig val map : ('a -> 'b) -> 'a list -> 'b list end);;
 |}]
 
 let l = map succ [0;1;2;3]
+let () = hd l;;
 [%%expect.error {|
 Line 1, characters 8-11:
 1 | let l = map succ [0;1;2;3]
             ^^^
 Error: Unbound value "map"
 Hint:   Did you mean "max"?
-|}]
-let () = hd l;;
-[%%expect.error {|
-Line 1, characters 12-13:
-1 | let () = hd l;;
+
+Line 2, characters 12-13:
+2 | let () = hd l;;
                 ^
 Error: Unbound value "l"
 |}]

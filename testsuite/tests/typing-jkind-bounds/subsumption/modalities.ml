@@ -75,13 +75,13 @@ end
 type 'a u : immutable_data with 'a @@ contended
 type 'a t : value mod portable = 'a u
 [%%expect.error {|
-Line 1, characters 0-37:
-1 | type 'a t : value mod portable = 'a u
+Line 2, characters 0-37:
+2 | type 'a t : value mod portable = 'a u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "'a u" is immutable_data with 'a @@ contended
          because of the definition of u at line 1, characters 0-47.
        But the kind of type "'a u" must be a subkind of value mod portable
-         because of the definition of t at line 1, characters 0-37.
+         because of the definition of t at line 2, characters 0-37.
 
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
@@ -142,8 +142,8 @@ end
 
 module type T = S with type ('a, 'b) t = ('a, 'b) t
 [%%expect.error {|
-Line 1, characters 16-51:
-1 | module type T = S with type ('a, 'b) t = ('a, 'b) t
+Line 7, characters 16-51:
+7 | module type T = S with type ('a, 'b) t = ('a, 'b) t
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -154,7 +154,7 @@ Error: In this "with" constraint, the new definition of "t"
        The kind of the first is value mod portable with 'b
          because of the definition of t at line 1, characters 0-77.
        But the kind of the first must be a subkind of value mod portable
-         because of the definition of t at line 2, characters 2-38.
+         because of the definition of t at line 4, characters 2-38.
 |}]
 [%%expect.type {|
 |}]
@@ -248,13 +248,13 @@ end
 type 'a u : value mod contended with 'a @@ global
 type 'a t : value mod global = 'a u
 [%%expect.error {|
-Line 1, characters 0-35:
-1 | type 'a t : value mod global = 'a u
+Line 2, characters 0-35:
+2 | type 'a t : value mod global = 'a u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "'a u" is value mod contended with 'a
          because of the definition of u at line 1, characters 0-49.
        But the kind of type "'a u" must be a subkind of value mod global
-         because of the definition of t at line 1, characters 0-35.
+         because of the definition of t at line 2, characters 0-35.
 |}]
 [%%expect.type {|
 |}]
@@ -424,34 +424,34 @@ let fork (f : (unit -> unit) @ portable) = failwith "not implemented";;
 
 (* Data race previously allowed by the compiler! *)
 let r = Xm.create 0;;
-fork (fun () -> Xm.set r 1)
+fork (fun () -> Xm.set r 1);;
+Xm.get r;;
 [%%expect.error {|
-Line 1, characters 23-24:
-1 | fork (fun () -> Xm.set r 1)
+Line 2, characters 23-24:
+2 | fork (fun () -> Xm.set r 1);;
                            ^
 Error: The value "r" is "nonportable"
        but is expected to be "portable"
-         because it is used inside the function at line 1, characters 5-27
+         because it is used inside the function at line 2, characters 5-27
          which is expected to be "portable".
-|}];;
-Xm.get r;;
+|}]
 [%%expect.type {|
 |}]
 
 
 (* Also data race, but this was already a type error: r' is contended *)
 let r' = ref 0;;
-fork (fun () -> r' := 1)
+fork (fun () -> r' := 1);;
+!r'
 [%%expect.error {|
-Line 1, characters 16-18:
-1 | fork (fun () -> r' := 1)
+Line 2, characters 16-18:
+2 | fork (fun () -> r' := 1);;
                     ^^
 Error: This value is "contended"
-         because it is used inside the function at line 1, characters 5-24
+         because it is used inside the function at line 2, characters 5-24
          which is expected to be "portable".
        However, the highlighted expression is expected to be "uncontended".
-|}];;
-!r'
+|}]
 [%%expect.type {|
 |}]
 
@@ -793,6 +793,9 @@ Error: The kind of type "'a M/2.t" is
 
 (* inheriting a with-bound from a field *)
 type 'a t : value mod external_ portable with 'a @@ external_
+
+type 'a check : value & void mod external_ portable with 'a @@ external_
+  = #{ a : 'a t; u : unit# }
 [%%expect.error {|
 Line 1, characters 0-61:
 1 | type 'a t : value mod external_ portable with 'a @@ external_
@@ -802,14 +805,11 @@ Line 1, characters 0-49:
 1 | type t : immutable_data with int ref @@ immutable
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 0-33:
-1 | module type T = S with type t = t
+Line 7, characters 0-33:
+7 | module type T = S with type t = t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   The module type "T" has no valid type if "t/2" is shadowed.
 |}]
-
-type 'a check : value & void mod external_ portable with 'a @@ external_
-  = #{ a : 'a t; u : unit# }
 [%%expect.type {|
 |}]
 

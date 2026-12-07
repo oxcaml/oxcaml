@@ -427,8 +427,8 @@ type 'a t = { x : 'a }
 
 let foo (t : _ t @ nonportable) = use_portable t
 [%%expect.error {|
-Line 1, characters 47-48:
-1 | let foo (t : _ t @ nonportable) = use_portable t
+Line 3, characters 47-48:
+3 | let foo (t : _ t @ nonportable) = use_portable t
                                                    ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -549,6 +549,12 @@ Error: This value is "nonportable" but is expected to be "portable".
 
 (**** Test 4: Variant types satisfy type constraints when appropriate ****)
 type t = Foo of int | Bar of string
+let t = Foo 10
+let () =
+  cross_many t;
+  cross_portable t;
+  cross_contended t
+
 [%%expect.error {|
 Line 1, characters 0-35:
 1 | type t = Foo of int | Bar of string
@@ -558,17 +564,11 @@ Line 1, characters 0-29:
 1 | type 'a t = Foo of { x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-7:
-1 | let foo (t : (unit -> unit) t @ contended) = use_uncontended t
+Line 2, characters 4-7:
+2 | let foo (t : (unit -> unit) t @ contended) = use_uncontended t
         ^^^
   The value "foo" has no valid type if "t/2" is shadowed.
 |}]
-let t = Foo 10
-let () =
-  cross_many t;
-  cross_portable t;
-  cross_contended t
-
 [%%expect.type {|
 |}]
 
@@ -582,7 +582,7 @@ Error: The value "t" has type "t" but an expression was expected of type
        The kind of t is immutable_data
          because of the definition of t at line 1, characters 0-35.
        But the kind of t must be a subkind of value mod global
-         because of the definition of cross_global at line 1, characters 53-64.
+         because of the definition of cross_global at line 7, characters 53-64.
 |}]
 [%%expect.type {|
 |}]
@@ -616,7 +616,7 @@ Error: The value "int" has type "int t" but an expression was expected of type
        The kind of int t is immutable_data
          because of the definition of t at line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod aliased
-         because of the definition of cross_aliased at line 1, characters 55-66.
+         because of the definition of cross_aliased at line 8, characters 55-66.
 |}]
 [%%expect.type {|
 |}]
@@ -632,7 +632,7 @@ Error: The value "func" has type "(unit -> unit) t"
          because of the definition of t at line 1, characters 0-21.
        But the kind of (unit -> unit) t must be a subkind of
            value mod portable
-         because of the definition of cross_portable at line 1, characters 57-68.
+         because of the definition of cross_portable at line 10, characters 57-68.
 |}]
 [%%expect.type {|
 |}]
@@ -648,7 +648,7 @@ Error: The value "func" has type "(unit -> unit) t"
          because of the definition of t at line 1, characters 0-21.
        But the kind of (unit -> unit) t must be a subkind of
            value mod external_
-         because of the definition of cross_external at line 1, characters 58-69.
+         because of the definition of cross_external at line 13, characters 58-69.
 |}]
 [%%expect.type {|
 |}]
@@ -673,7 +673,7 @@ Error: This type "int t" should be an instance of type "('a : value mod global)"
        The kind of int t is immutable_data
          because of the definition of t at line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod global
-         because of the definition of require_global at line 1, characters 0-43.
+         because of the definition of require_global at line 15, characters 0-43.
 |}]
 [%%expect.type {|
 |}]
@@ -687,7 +687,7 @@ Error: This type "int t" should be an instance of type "('a : value mod aliased)
        The kind of int t is immutable_data
          because of the definition of t at line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod aliased
-         because of the definition of require_aliased at line 1, characters 0-45.
+         because of the definition of require_aliased at line 16, characters 0-45.
 |}]
 [%%expect.type {|
 |}]
@@ -703,7 +703,7 @@ Error: This type "(unit -> unit) t" should be an instance of type
          because of the definition of t at line 1, characters 0-21.
        But the kind of (unit -> unit) t must be a subkind of
            value mod portable
-         because of the definition of require_portable at line 1, characters 0-47.
+         because of the definition of require_portable at line 18, characters 0-47.
 |}]
 [%%expect.type {|
 |}]
@@ -730,7 +730,7 @@ Error: This type "'a t" should be an instance of type
        The kind of 'a t is immutable_data with 'a
          because of the definition of t at line 1, characters 0-21.
        But the kind of 'a t must be a subkind of value mod external_
-         because of the definition of require_external at line 1, characters 0-48.
+         because of the definition of require_external at line 21, characters 0-48.
 |}]
 [%%expect.type {|
 |}]

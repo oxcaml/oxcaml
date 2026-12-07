@@ -169,24 +169,25 @@ class type c = object
 
 end;;
 [%%expect.warn {|
-Line 6, characters 10-13:
-6 |   val x : dep
+Line 9, characters 10-13:
+9 |   val x : dep
               ^^^
 Alert deprecated: dep
 deprecated
 
-Lines 1-8, characters 0-3:
-1 | class type c = object
-2 |
-3 |   val a : dep
-4 |   [@@warning "-3"]
-5 |
-6 |   val x : dep
-7 |
-8 | end..
+Lines 4-11, characters 0-3:
+ 4 | class type c = object
+ 5 |
+ 6 |   val a : dep
+ 7 |   [@@warning "-3"]
+ 8 |
+ 9 |   val x : dep
+10 |
+11 | end..
 Warning 34 [unused-type-declaration]: unused type "c".
 |}]
 [%%expect.type {|
+type dep
 class type c = object val a : dep val x : dep end
 |}];;
 

@@ -1233,13 +1233,16 @@ let succeeds : 'a @ stateful portable -> 'a @ portable = fun x -> x
 (* Modalities. *)
 
 type 'a t = { x : 'a @@ stateless }
+
+let get : 'a t -> 'a @ portable = fun t -> t.x
+
 [%%expect.error {|
 Line 1, characters 0-35:
 1 | type 'a t = { x : 'a @@ stateless }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-70:
-1 | type t : value mod write = { v : middle_payload @@ write } [@@unboxed]
+Line 3, characters 0-70:
+3 | type t : value mod write = { v : middle_payload @@ write } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
 Line 1, characters 4-20:
@@ -1247,9 +1250,6 @@ Line 1, characters 4-20:
         ^^^^^^^^^^^^^^^^
   The value "write_from_write" has no valid type if "t/2" is shadowed.
 |}]
-
-let get : 'a t -> 'a @ portable = fun t -> t.x
-
 [%%expect.type {|
 |}]
 

@@ -36,6 +36,10 @@ end = struct
 end
 
 [%%expect.type {|
+module Hidden_string : sig type t val hide : string -> t end
+module Hidden_int : sig type t : immediate val hide : int -> t end
+module Hidden_float_u :
+  sig type t : float64 mod global many val hide : float# -> t end
 module Hidden_function :
   sig type (-'a, +'b) t val hide : ('a -> 'b) -> ('a, 'b) t end
 |}]
@@ -232,12 +236,13 @@ type t_value
 let value_duplicate : _ @ once -> t_value = fun x -> x
 
 [%%expect.error {|
-Line 1, characters 53-54:
-1 | let value_duplicate : _ @ once -> t_value = fun x -> x
+Line 2, characters 53-54:
+2 | let value_duplicate : _ @ once -> t_value = fun x -> x
                                                          ^
 Error: This value is "once" but is expected to be "many".
 |}]
 [%%expect.type {|
+type t_value
 |}]
 
 let int_duplicate : _ @ once -> int = fun x -> x

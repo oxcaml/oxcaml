@@ -9,6 +9,7 @@
 type void : void
 type r = #{ v1 : void; v2 : void }
 [%%expect.type {|
+type void : void
 type r = #{ v1 : void; v2 : void; }
 |}]
 

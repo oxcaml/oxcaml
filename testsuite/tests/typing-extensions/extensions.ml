@@ -572,8 +572,8 @@ Error: This extension does not match the definition of type "bar"
 type -'a poly_and_contravariant = .. constraint <x: 'a. 'a -> 'a; ..> = 'a
 type 'a poly_and_contravariant += A | X of 'a
 [%%expect.error {|
-Line 1, characters 0-45:
-1 | type 'a poly_and_contravariant += A | X of 'a
+Line 2, characters 0-45:
+2 | type 'a poly_and_contravariant += A | X of 'a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the extension constructor
          type 'a poly_and_contravariant += X of 'a

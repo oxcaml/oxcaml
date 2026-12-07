@@ -10,10 +10,10 @@ struct
 end;;
 
 [%%expect.error {|
-Lines 2-4, characters 0-3:
-2 | struct
-3 |   type t = [`T of t]
-4 | end..
+Lines 3-5, characters 0-3:
+3 | struct
+4 |   type t = [`T of t]
+5 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = [ `T of t ] end
@@ -26,10 +26,11 @@ Error: Signature mismatch:
        The type "[ `T of t/1 ]" is not equal to the type "[ `T of t/2 ]"
        Type "t/1" = "[ `T of t/1 ]" is not equal to type "t/2" = "int"
        Types for tag "`T" are incompatible
-       Line 3, characters 2-20:
+       Line 4, characters 2-20:
          Definition of type "t/1"
        Line 1, characters 0-12:
          Definition of type "t/2"
 |}]
 [%%expect.type {|
+type t = int
 |}]

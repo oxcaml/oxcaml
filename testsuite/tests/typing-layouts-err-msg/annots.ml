@@ -14,8 +14,8 @@ type t_void : void
 and t = t_void value
 
 [%%expect.error {|
-Line 2, characters 8-14:
-2 | and t = t_void value
+Line 5, characters 8-14:
+5 | and t = t_void value
             ^^^^^^
 Error: This type "t_void" = "('a : any)" should be an instance of type
          "('b : value)"
@@ -25,6 +25,7 @@ Error: This type "t_void" = "('a : any)" should be an instance of type
          because of the definition of value at line 1, characters 0-30.
 |}]
 [%%expect.type {|
+type 'a value = unit
 |}]
 
 (* Type_parameter *)

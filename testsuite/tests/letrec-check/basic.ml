@@ -168,6 +168,7 @@ val y : unit -> unit
 let r = ref (fun () -> ())
 let rec x = fun () -> r := x;;
 [%%expect.type {|
+val r : (unit -> unit) ref
 val x : unit -> unit
 |}];;
 
@@ -180,12 +181,13 @@ val y : int ref
 let r = ref ()
 let rec x = r := x;;
 [%%expect.error {|
-Line 1, characters 12-18:
-1 | let rec x = r := x;;
+Line 2, characters 12-18:
+2 | let rec x = r := x;;
                 ^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+val r : unit ref
 |}];;
 
 let rec x =

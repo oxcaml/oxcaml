@@ -11,22 +11,20 @@ end = struct
   type t = unit
   let[@inline never] with_ f = f (() : _ @ yielding)
 end
+let[@inline never] yield (_ : Yielding.t @ yielding) = ()
+let[@inline never] add x y = x + y
 [%%expect.lambda {|
 Yielding =
   (let (with_ = (function {nlocal = 0} f never_inline (apply[yielding] f 0)))
     (makeblock 0 with_))
-|}]
-let[@inline never] yield (_ : Yielding.t @ yielding) = ()
-[%%expect.lambda {|
 yield = (function {nlocal = 0} param never_inline : int 0)
-|}]
-let[@inline never] add x y = x + y
-[%%expect.lambda {|
 add =
   (function {nlocal = 0} x[value<int>] y[value<int>] never_inline : int
     (%int_add x y))
 |}]
 [%%expect.type {|
+module Yielding : sig type t val with_ : (t @ yielding -> 'r) -> 'r end
+val yield : Yielding.t @ yielding -> unit
 val add : int -> int -> int
 |}]
 
@@ -516,17 +514,17 @@ let () =
    functor closes over nothing yielding (its own mode) and is given no
    yielding argument (the argument's mode) -- as here. *)
 module F (X : sig val n : int end) = struct let m = X.n + 1 end
+module N = struct let n = 41 end
+module R = F(N)
 [%%expect.lambda {|
 F =
   (function {nlocal = 0} X is_a_functor never_loop
     (let (m =[value<int>] (%int_add (field_imm 0 X) 1)) (makeblock 0 m)))
-|}]
-module N = struct let n = 41 end
-module R = F(N)
-[%%expect.lambda {|
 R = (apply (field_imm 0 include) N)
 |}]
 [%%expect.type {|
+module F : functor (X : sig val n : int end) -> sig val m : int end
+module N : sig val n : int end
 module R : sig val m : int end
 |}]
 
@@ -577,20 +575,19 @@ let () =
    against. (The body call [R.g ()] still may yield, since [R]'s result mode is
    yielding.) *)
 module M = struct let f () = () end
-[%%expect.lambda {|
-M =
-  (let (f = (function {nlocal = 0} param[value<int>] : int 0))
-    (makeblock 0 f))
-|}]
 let h () =
   let module R = Yf (M) in
   R.g ()
 [%%expect.lambda {|
+M =
+  (let (f = (function {nlocal = 0} param[value<int>] : int 0))
+    (makeblock 0 f))
 h =
   (function {nlocal = 0} param[value<int>] : int
     (let (R = (apply Yf M)) (apply[yielding] (field_imm 0 R) 0)))
 |}]
 [%%expect.type {|
+module M : sig val f : unit -> unit end
 val h : unit -> unit
 |}]
 
@@ -598,6 +595,25 @@ val h : unit -> unit
 module Uf (X : sig val f : unit -> unit end) = struct
   let g () = X.f ()
 end
+let () =
+  Yielding.with_ (fun y ->
+    let module R = Uf (struct let f () = yield y end) in
+    R.g ())
+[%%expect.error {|
+Line 6, characters 19-53:
+6 |     let module R = Uf (struct let f () = yield y end) in
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Modules do not match: sig val f : unit -> unit end @ yielding
+     is not included in sig val f : unit -> unit end @ unyielding
+     Values do not match:
+       val f : unit -> unit (* in a structure at yielding *)
+     is not included in
+       val f : unit -> unit (* in a structure at unyielding *)
+     The first is "yielding"
+       because it closes over the value "y" at line 6, characters 47-48
+       which is "yielding".
+     However, the second is "unyielding".
+|}]
 [%%expect.lambda {|
 Uf =
   (function {nlocal = 0} X is_a_functor never_loop
@@ -607,26 +623,9 @@ Uf =
            (apply (field_imm 0 X) 0)))
       (makeblock 0 g)))
 |}]
-let () =
-  Yielding.with_ (fun y ->
-    let module R = Uf (struct let f () = yield y end) in
-    R.g ())
-[%%expect.error {|
-Line 3, characters 19-53:
-3 |     let module R = Uf (struct let f () = yield y end) in
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Modules do not match: sig val f : unit -> unit end @ yielding
-     is not included in sig val f : unit -> unit end @ unyielding
-     Values do not match:
-       val f : unit -> unit (* in a structure at yielding *)
-     is not included in
-       val f : unit -> unit (* in a structure at unyielding *)
-     The first is "yielding"
-       because it closes over the value "y" at line 3, characters 47-48
-       which is "yielding".
-     However, the second is "unyielding".
-|}]
 [%%expect.type {|
+module Uf :
+  functor (X : sig val f : unit -> unit end) -> sig val g : unit -> unit end
 |}]
 
 (* a functor that is *itself* yielding (it closes over [y]) applied to an
@@ -765,11 +764,13 @@ Error: The value "y" is "yielding"
    [m self] -- the [super#m] call -- carry no [yielding] marker.) *)
 class c = object method m = 0 end
 let mk () = new c
+class d = object inherit c as super method n = super#m end
 [%%expect.lambda {|
 mk = (function {nlocal = 0} param[value<int>] (apply (field_mut 0 c) 0))
 |}]
-class d = object inherit c as super method n = super#m end
 [%%expect.type {|
+class c : object method m : int end
+val mk : unit -> c
 class d : object method m : int method n : int end
 |}]
 
@@ -783,6 +784,7 @@ let std_pipe = ( |> )
 std_pipe = (function {nlocal = 0} prim prim stub (apply prim prim))
 |}]
 [%%expect.type {|
+external ( |> ) : 'a -> ('a -> 'b) -> 'b = "%revapply"
 val std_pipe : 'a -> ('a -> 'b) -> 'b
 |}]
 
@@ -797,6 +799,8 @@ yielding_pipe =
   (function {nlocal = 0} prim prim stub (apply[yielding] prim prim))
 |}]
 [%%expect.type {|
+external pipe_y : 'a @ yielding -> ('a @ yielding -> 'b) @ yielding -> 'b
+  = "%revapply"
 val yielding_pipe : 'a @ yielding -> ('a @ yielding -> 'b) @ yielding -> 'b
 |}]
 
@@ -810,17 +814,19 @@ end
 module F (M : S) = struct
   let y = M.x
 end
-[%%expect.lambda {|
-F =
-  (function {nlocal = 0} M is_a_functor never_loop
-    (let (y = (field_imm 0 M)) (makeblock 0 y)))
-|}]
 module M = struct
   type t = int
   let x = 42
   include functor F
 end
+[%%expect.lambda {|
+F =
+  (function {nlocal = 0} M is_a_functor never_loop
+    (let (y = (field_imm 0 M)) (makeblock 0 y)))
+|}]
 [%%expect.type {|
+module type S = sig type t val x : t end
+module F : functor (M : S) -> sig val y : M.t end
 module M : sig type t = int val x : int val y : int end
 |}]
 
@@ -830,15 +836,6 @@ module M : sig type t = int val x : int val y : int end
 module Gf (X : sig val f : unit -> unit end @ yielding) = struct
   let g () = X.f ()
 end
-[%%expect.lambda {|
-Gf =
-  (function {nlocal = 0} X is_a_functor never_loop
-    (let
-      (g =
-         (function {nlocal = 0} param[value<int>] : int
-           (apply[yielding] (field_imm 0 X) 0)))
-      (makeblock 0 g)))
-|}]
 let () =
   Yielding.with_ (fun y ->
     let module M = struct
@@ -847,6 +844,13 @@ let () =
     end in
     M.g ())
 [%%expect.lambda {|
+Gf =
+  (function {nlocal = 0} X is_a_functor never_loop
+    (let
+      (g =
+         (function {nlocal = 0} param[value<int>] : int
+           (apply[yielding] (field_imm 0 X) 0)))
+      (makeblock 0 g)))
 *match* =
   (apply (field_imm 0 Yielding)
     (function {nlocal = 0} y : int
@@ -861,6 +865,9 @@ let () =
         (apply[yielding] (field_imm 1 M) 0))))
 |}]
 [%%expect.type {|
+module Gf :
+  functor (X : sig val f : unit -> unit end @ yielding) ->
+    sig val g : unit -> unit end @ yielding
 |}]
 
 (* Object code can never close over a yielding value, so a send may yield
@@ -874,14 +881,13 @@ val o : < m : int -> int; uses : Yielding.t @ yielding -> int >
 |}]
 
 let bare = o#m
-[%%expect.lambda {|
-bare = (sendcache o 109 method_cache 1)
-|}]
 let applied = o#m 3
 [%%expect.lambda {|
+bare = (sendcache o 109 method_cache 1)
 applied = (sendcache o 109 method_cache 1 3)
 |}]
 [%%expect.type {|
+val bare : int -> int
 val applied : int
 |}]
 

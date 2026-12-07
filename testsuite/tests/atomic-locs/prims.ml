@@ -12,6 +12,7 @@ type t = { mutable first_field : int; mutable field : int [@atomic]; }
 let x : t = { first_field = 1; field = 1 }
 let print_value () = Format.printf "new value: %d\n%!" x.field
 [%%expect.type {|
+val x : t
 val print_value : unit -> unit
 |}]
 
@@ -22,6 +23,7 @@ let () = print_value ()
 new value: 1
 |}]
 [%%expect.type {|
+val result : int
 |}]
 
 (* Succcessful compare_exchange *)
@@ -31,6 +33,7 @@ let () = print_value ()
 new value: 2
 |}]
 [%%expect.type {|
+val result : int
 |}]
 
 (* Failed compare_and_set *)
@@ -40,6 +43,7 @@ let () = print_value ()
 new value: 2
 |}]
 [%%expect.type {|
+val result : bool
 |}]
 
 (* Succcessful compare_and_set *)
@@ -49,6 +53,7 @@ let () = print_value ()
 new value: 3
 |}]
 [%%expect.type {|
+val result : bool
 |}]
 
 module Inline_record = struct
@@ -425,6 +430,16 @@ let test_all_ops_with_random_args ?(num_tests = 5) () =
   else
     Format.printf "\nSome tests failed!\n%!"
 [%%expect.type {|
+type op_packed = Op : ('a, 'r) op -> op_packed
+type target = Field | Loc
+type 'r outcome = { old_value : int; new_value : int; result : 'r; }
+val run : t -> target -> ('a, 'r) op -> arg:'a -> 'r outcome
+val expected_result : ('a, 'r) op -> arg:'a -> old_value:int -> 'r
+val expected_value : ('a, 'r) op -> arg:'a -> old_value:int -> int
+val all_ops : op_packed list
+val generate_random_ops : ?length:int -> unit -> op_packed list
+val generate_random_arg : unit -> int
+val test_op : t -> target -> ('a, 'r) op -> arg:'a -> bool
 val test_all_ops_with_random_args : ?num_tests:int -> unit -> unit
 |}]
 

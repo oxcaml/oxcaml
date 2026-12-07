@@ -15,12 +15,15 @@ let id x = x
 
 let _ = (id A : t), (id A : s)
 [%%expect.error {|
-Line 1, characters 9-13:
-1 | let _ = (id A : t), (id A : s)
+Line 6, characters 9-13:
+6 | let _ = (id A : t), (id A : s)
              ^^^^
 Error: This expression has type "s" but an expression was expected of type "t"
 |}]
 [%%expect.type {|
+type t = A | B
+type s = A | C
+val id : 'a -> 'a
 |}]
 
 (* Coercing an application result still eliminates optional arguments. *)
@@ -29,6 +32,8 @@ let with_optional x ?(opt = 0) () = x + opt
 let h : unit -> int = with_optional 1
 let () = assert (h () = 1)
 [%%expect.type {|
+val with_optional : int -> ?opt:int -> unit -> int
+val h : unit -> int
 |}]
 
 (* Propagation must not introduce coercion into a pair component here. *)

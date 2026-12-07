@@ -68,12 +68,13 @@ type t = {r: int -> int -> int}
 
 let f x = let _ = x.r in ();;
 [%%expect.warn {|
-Line 1, characters 4-5:
-1 | let f x = let _ = x.r in ();;
+Line 3, characters 4-5:
+3 | let f x = let _ = x.r in ();;
         ^
 Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
+type t = { r : int -> int -> int; }
 val f : t -> unit
 |}]
 
@@ -98,13 +99,14 @@ let f a b = a + b;;
 match f 42 with
 | _ -> ();;
 [%%expect.warn {|
-Line 1, characters 6-10:
-1 | match f 42 with
+Line 2, characters 6-10:
+2 | match f 42 with
           ^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
+val f : int -> (int -> int) @ local
 - : unit
 |}]
 
@@ -113,13 +115,14 @@ match f 42 with
 | _ -> ()
 | exception _ -> ();;
 [%%expect.warn {|
-Line 1, characters 6-10:
-1 | match f 42 with
+Line 2, characters 6-10:
+2 | match f 42 with
           ^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
 [%%expect.type {|
+val f : int -> (int -> int) @ local
 - : unit
 |}]
 
@@ -127,6 +130,7 @@ let f a b = a + b;;
 match f 42 with
 | x -> ignore (x 34);;
 [%%expect.type {|
+val f : int -> (int -> int) @ local
 - : unit
 |}]
 
@@ -135,6 +139,7 @@ let f a b = a + b;;
 match (f 42 : _) with
 | _ -> ();;
 [%%expect.type {|
+val f : int -> (int -> int) @ local
 - : unit
 |}]
 
@@ -160,12 +165,13 @@ val f : int -> int -> int
 let g x = x + 1
 let _ = g (f 1);;
 [%%expect.error {|
-Line 1, characters 10-15:
-1 | let _ = g (f 1);;
+Line 2, characters 10-15:
+2 | let _ = g (f 1);;
               ^^^^^
 Error: This expression has type "int -> int"
        but an expression was expected of type "int"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
 [%%expect.type {|
+val g : int -> int
 |}]

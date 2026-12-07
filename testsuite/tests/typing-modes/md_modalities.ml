@@ -88,6 +88,7 @@ module type S = sig @@ portable
   module M : T
 end
 [%%expect.type {|
+module type T = sig val foo : 'a -> 'a end
 module type S = sig module M : sig val foo : 'a -> 'a @@ portable end end
 |}]
 
@@ -113,6 +114,7 @@ module type S = sig @@ portable
   module M' = M
 end
 [%%expect.type {|
+module M : T
 module type S = sig module M' = M @@ portable end
 |}]
 

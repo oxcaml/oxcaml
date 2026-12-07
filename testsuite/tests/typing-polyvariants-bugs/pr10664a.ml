@@ -38,8 +38,8 @@ let o =
   end;;
 let x = f o;;
 [%%expect.error {|
-Line 1, characters 4-5:
-1 | let x = f o;;
+Line 6, characters 4-5:
+6 | let x = f o;;
         ^
 Error: The type of this expression,
        "< n : 'b.

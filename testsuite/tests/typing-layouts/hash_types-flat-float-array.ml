@@ -28,8 +28,8 @@ Error: This type cannot be unboxed because
 type ('a : value) abstr : any
 type bad = B : 'a abstr -> bad [@@unboxed]
 [%%expect.error {|
-Line 1, characters 0-42:
-1 | type bad = B : 'a abstr -> bad [@@unboxed]
+Line 2, characters 0-42:
+2 | type bad = B : 'a abstr -> bad [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -37,4 +37,5 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a abstr : any
 |}]

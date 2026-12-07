@@ -4,15 +4,13 @@
 *)
 [@@@oxpect.stop_after "lambda"]
 module A = struct type t end
+module B = A
 [%%expect.dump {|
 {
  "A"[module] -> {<.1>
                  "t"[type] -> <.0>;
                  };
  }
-|}]
-module B = A
-[%%expect.dump {|
 {
  "B"[module] -> Alias(<.2>
                       {<.1>
@@ -21,6 +19,7 @@ module B = A
  }
 |}]
 [%%expect.type {|
+module A : sig type t end
 module B = A
 |}]
 
@@ -36,19 +35,18 @@ type u = B.t
 |}]
 
 module F (X : sig type t end) = X
+module F' = F
 [%%expect.dump {|
 {
  "F"[module] -> Abs<.6>(X, X<.5>);
  }
-|}]
-module F' = F
-[%%expect.dump {|
 {
  "F'"[module] -> Alias(<.7>
                        Abs<.6>(X, X<.5>));
  }
 |}]
 [%%expect.type {|
+module F : functor (X : sig type t end) -> sig type t = X.t end
 module F' = F
 |}]
 
@@ -121,6 +119,8 @@ module E : sig type t = B.t end
 |}]
 
 module M = struct type t let x = 1 end
+module N : sig type t end = M
+module O = N
 [%%expect.dump {|
 {
  "M"[module] ->
@@ -129,17 +129,11 @@ module M = struct type t let x = 1 end
     "x"[value] -> <.16>;
     };
  }
-|}]
-module N : sig type t end = M
-[%%expect.dump {|
 {
  "N"[module] -> {<.19>
                  "t"[type] -> <.15>;
                  };
  }
-|}]
-module O = N
-[%%expect.dump {|
 {
  "O"[module] -> Alias(<.20>
                       {<.19>
@@ -148,5 +142,7 @@ module O = N
  }
 |}]
 [%%expect.type {|
+module M : sig type t val x : int end
+module N : sig type t end
 module O = N
 |}]

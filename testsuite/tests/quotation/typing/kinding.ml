@@ -109,6 +109,7 @@ type i64 : bits64
 
 type t : bits64 = i64 eval
 [%%expect.type {|
+type i64 : bits64
 type t = i64 eval
 |}]
 
@@ -128,7 +129,7 @@ Line 1, characters 0-25:
 1 | type t : value = i64 eval (* should error! *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "i64 eval" is bits64
-         because of the definition of i64 at line 1, characters 0-17.
+         because of the definition of i64 at line 3, characters 0-17.
        But the layout of type "i64 eval" must be a value layout
          because of the definition of t at line 1, characters 0-25.
 |}]

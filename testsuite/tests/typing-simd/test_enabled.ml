@@ -81,6 +81,7 @@ type t = mask#
 type t_mask : mask
 type ('a : mask) id = 'a;;
 [%%expect.type {|
+type t_mask : mask
 type ('a : mask) id = 'a
 |}];;
 

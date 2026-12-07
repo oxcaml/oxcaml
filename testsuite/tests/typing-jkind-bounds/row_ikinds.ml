@@ -9,6 +9,10 @@ let use_uncontended : 'a @ uncontended -> unit = fun _ -> ()
 let use_portable : 'a @ portable -> unit = fun _ -> ()
 let use_many : 'a @ many -> unit = fun _ -> ()
 [%%expect.type {|
+val use_global : 'a -> unit
+val use_unique : 'a @ unique -> unit
+val use_uncontended : 'a -> unit
+val use_portable : 'a @ portable -> unit
 val use_many : 'a -> unit
 |}]
 
@@ -38,6 +42,8 @@ let cross_contention (x : int t @ contended) = use_uncontended x
 let cross_portability (x : int t @ nonportable) = use_portable x
 let cross_linearity (x : int t @ once) = use_many x
 [%%expect.type {|
+val cross_contention : int t @ contended -> unit
+val cross_portability : int t -> unit
 val cross_linearity : int t @ once -> unit
 |}]
 
@@ -95,6 +101,7 @@ module type S =
 type 'a simple : immutable_data with 'a
 module type S2 = S with type 'a abstract = 'a simple
 [%%expect.type {|
+type 'a simple : immutable_data with 'a
 module type S2 =
   sig type 'a polyvar = [ `A of 'a ] type 'a abstract = 'a simple end
 |}]
@@ -108,8 +115,8 @@ end
 
 module type S2 = S with type 'a abstract = 'a simple
 [%%expect.error {|
-Line 1, characters 17-52:
-1 | module type S2 = S with type 'a abstract = 'a simple
+Line 7, characters 17-52:
+7 | module type S2 = S with type 'a abstract = 'a simple
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "abstract"
        does not match its original definition in the constrained signature:
@@ -121,9 +128,11 @@ Error: In this "with" constraint, the new definition of "abstract"
          because of the definition of simple at line 1, characters 0-39.
        But the kind of the first must be a subkind of
            immutable_data with 'a test
-         because of the definition of abstract at line 2, characters 2-48.
+         because of the definition of abstract at line 4, characters 2-48.
 |}]
 [%%expect.type {|
+type 'a test : immutable_data with 'a
+module type S = sig type 'a abstract : immutable_data with 'a test end
 |}]
 
 (* When we give open polymorphic variants more precise kinds, we should make sure to give them not-best quality *)
@@ -327,8 +336,8 @@ type trec_rec_succeeds =
 type 'a t1 = [< `A of string | `B of int ] as 'a
 type 'a t2 : immediate with 'a t1 = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
 [%%expect.error {|
-Line 1, characters 0-47:
-1 | type 'a t2 : immediate with 'a t1 = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
+Line 2, characters 0-47:
+2 | type 'a t2 : immediate with 'a t1 = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t2" is value non_float
          because it's a boxed variant type.
@@ -339,6 +348,7 @@ Error: The layout of type "t2" is value non_float
        the layout value non_float.
 |}]
 [%%expect.type {|
+type 'a t1 = 'a constraint 'a = [< `A of string | `B of int ]
 |}]
 type t3 : value non_float mod everything with [ `A of string] t1 = C of string  (* should be accepted *)
 (* CR layouts v2.8: This should be accepted, but still fails in principal mode.
@@ -351,8 +361,8 @@ type t3 = C of string
 type 'a t1 = [> `A of string | `B of int ] as 'a
 type 'a t2 : immediate with 'a t1 = C of string  (* should be rejected *)
 [%%expect.error {|
-Line 1, characters 0-47:
-1 | type 'a t2 : immediate with 'a t1 = C of string  (* should be rejected *)
+Line 2, characters 0-47:
+2 | type 'a t2 : immediate with 'a t1 = C of string  (* should be rejected *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t2" is value non_float
          because it's a boxed variant type.
@@ -363,6 +373,7 @@ Error: The layout of type "t2" is value non_float
        the layout value non_float.
 |}]
 [%%expect.type {|
+type 'a t1 = 'a constraint 'a = [> `A of string | `B of int ]
 |}]
 type t3 : value non_float mod everything with [ `A of string | `B of int | `C ] t1 = C of string  (* should be accepted *)
 (* CR layouts v2.8: This should be accepted, but still fails in principal mode.
@@ -380,8 +391,8 @@ module M1 : S = struct
 end
 type t2 : immediate with M1.t = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
 [%%expect.error {|
-Line 1, characters 0-43:
-1 | type t2 : immediate with M1.t = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
+Line 7, characters 0-43:
+7 | type t2 : immediate with M1.t = C of string  (* should be rejected, at least until we sort out closed-but-not-static bestness *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t2" is value non_float
          because it's a boxed variant type.
@@ -392,6 +403,8 @@ Error: The layout of type "t2" is value non_float
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S = sig type t = private [< `A of string | `B of int ] end
+module M1 : S
 |}]
 
 module M2 : S with type t = [ `A of string ] = struct
@@ -399,6 +412,7 @@ module M2 : S with type t = [ `A of string ] = struct
 end
 type t3 : value non_float mod everything with M2.t = C of string (* should be accepted *)
 [%%expect.type {|
+module M2 : sig type t = [ `A of string ] end
 type t3 = C of string
 |}]
 
@@ -410,8 +424,8 @@ let sneaky (x : (M1.t, [ `A of string ]) eq) = match x with
     type t4 : immediate with M1.t = C of string  (* not sure what will happen, but we should eventually accept *)
   end in ()
 [%%expect.error {|
-Line 3, characters 4-47:
-3 |     type t4 : immediate with M1.t = C of string  (* not sure what will happen, but we should eventually accept *)
+Line 6, characters 4-47:
+6 |     type t4 : immediate with M1.t = C of string  (* not sure what will happen, but we should eventually accept *)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t4" is value non_float
          because it's a boxed variant type.
@@ -422,6 +436,7 @@ Error: The layout of type "t4" is value non_float
        the layout value non_float.
 |}]
 [%%expect.type {|
+type (_, _) eq = Refl : ('a, 'a) eq
 |}]
 
 module type S = sig
@@ -432,8 +447,8 @@ module M1 : S = struct
 end
 type t2 : immediate with M1.t = C of string  (* should be rejected *)
 [%%expect.error {|
-Line 1, characters 0-43:
-1 | type t2 : immediate with M1.t = C of string  (* should be rejected *)
+Line 7, characters 0-43:
+7 | type t2 : immediate with M1.t = C of string  (* should be rejected *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t2" is value non_float
          because it's a boxed variant type.
@@ -444,6 +459,8 @@ Error: The layout of type "t2" is value non_float
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S = sig type t = private [> `A of string | `B of int ] end
+module M1 : S
 |}]
 
 type t2 : immediate with string = M1.t
@@ -482,6 +499,7 @@ module M1b : S = struct
   type t = [ `B ]
 end
 [%%expect.type {|
+module type S = sig type t = private [< `A of string | `B ] end
 module M1b : S
 |}]
 
@@ -510,6 +528,8 @@ module M2 : S2 with type t = [ `A of string | `B of int ] = struct
 end
 type t3 : value non_float mod everything with M2.t = C of string (* should be accepted *)
 [%%expect.type {|
+module type S2 = sig type t = private [< `A of string | `B of int ] end
+module M2 : sig type t = [ `A of string | `B of int ] end
 type t3 = C of string
 |}]
 
@@ -563,5 +583,13 @@ type json =
   ]
 let f (x : json @ nonportable) = use_portable x
 [%%expect.type {|
+type json =
+    [ `Array of json list
+    | `False
+    | `Null
+    | `Number of string
+    | `Object of (string * json) list
+    | `String of string
+    | `True ]
 val f : json -> unit
 |}]

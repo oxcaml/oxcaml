@@ -12,8 +12,8 @@ let bar1 x =
   | _ -> 0
 ;;
 [%%expect.error {|
-Line 3, characters 13-14:
-3 |   | Foo a -> a + 1
+Line 6, characters 13-14:
+6 |   | Foo a -> a + 1
                  ^
 Error: The value "a" has type "$a * $b * $c * $d * $e * $f"
        but an expression was expected of type "int"
@@ -21,6 +21,7 @@ Error: The value "a" has type "$a * $b * $c * $d * $e * $f"
          bound by the constructor "Foo".
 |}]
 [%%expect.type {|
+type foo1 = Foo : ('a * 'b * 'c * 'd * 'e * 'f) -> foo1
 |}]
 
 type foo2 =
@@ -39,9 +40,9 @@ let bar2 x =
   | _ -> 0
 ;;
 [%%expect.error {|
-Line 4, characters 46-47:
-4 |       let x = (a1, a2, a3, a4, a5, a6, a7) in x + 1
-                                                  ^
+Line 13, characters 46-47:
+13 |       let x = (a1, a2, a3, a4, a5, a6, a7) in x + 1
+                                                   ^
 Error: The value "x" has type "$a * $a1 * $a2 * $a3 * $a4 * $a5 * $a6"
        but an expression was expected of type "int"
        Hint: "$a" is an existential type bound by the constructor "Foo1".
@@ -53,6 +54,14 @@ Error: The value "x" has type "$a * $a1 * $a2 * $a3 * $a4 * $a5 * $a6"
        Hint: "$a6" is an existential type bound by the constructor "Foo7".
 |}]
 [%%expect.type {|
+type foo2 =
+    Foo1 : 'a -> foo2
+  | Foo2 : 'a -> foo2
+  | Foo3 : 'a -> foo2
+  | Foo4 : 'a -> foo2
+  | Foo5 : 'a -> foo2
+  | Foo6 : 'a -> foo2
+  | Foo7 : 'a -> foo2
 |}]
 
 type foo3 =
@@ -71,9 +80,9 @@ let bar2 x =
   | _ -> 0
 ;;
 [%%expect.error {|
-Line 4, characters 46-47:
-4 |       let x = (a1, a2, a3, a4, a5, a6, a7) in x + 1
-                                                  ^
+Line 13, characters 46-47:
+13 |       let x = (a1, a2, a3, a4, a5, a6, a7) in x + 1
+                                                   ^
 Error: The value "x" has type
          "($a * $b * $c * $d * $e * $f) *
          ($a1 * $b1 * $c1 * $d1 * $e1 * $f1) *
@@ -99,4 +108,12 @@ Error: The value "x" has type
          bound by the constructor "Foo7".
 |}]
 [%%expect.type {|
+type foo3 =
+    Foo1 : ('a * 'b * 'c * 'd * 'e * 'f) -> foo3
+  | Foo2 : ('a * 'b * 'c * 'd * 'e * 'f) -> foo3
+  | Foo3 : ('a * 'b * 'c * 'd * 'e * 'f) -> foo3
+  | Foo4 : ('a * 'b * 'c * 'd * 'e * 'f) -> foo3
+  | Foo5 : ('a * 'b * 'c * 'd * 'e * 'f) -> foo3
+  | Foo6 : ('a * 'b * 'c * 'd * 'e * 'f) -> foo3
+  | Foo7 : ('a * 'b * 'c * 'd * 'e * 'f) -> foo3
 |}]

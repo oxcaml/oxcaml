@@ -422,11 +422,11 @@ type suppressed_atomic_float = {
   mutable y : float [@atomic];
 }
 [%%expect.warn {|
-Lines 1-4, characters 0-1:
-1 | type suppressed_atomic_float = {
-2 |   mutable x : float [@atomic];
-3 |   mutable y : float [@atomic];
-4 | }
+Lines 2-5, characters 0-1:
+2 | type suppressed_atomic_float = {
+3 |   mutable x : float [@atomic];
+4 |   mutable y : float [@atomic];
+5 | }
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being
@@ -441,10 +441,10 @@ type not_suppressed_atomic_float = {
   mutable a : float [@atomic];
 }
 [%%expect.warn {|
-Lines 1-3, characters 0-1:
-1 | type not_suppressed_atomic_float = {
-2 |   mutable a : float [@atomic];
-3 | }
+Lines 2-4, characters 0-1:
+2 | type not_suppressed_atomic_float = {
+3 |   mutable a : float [@atomic];
+4 | }
 Warning 214 [atomic-float-record-boxed]: This record contains atomic float fields,
   which prevents the float record optimization.
   The fields of this record will be boxed instead of being

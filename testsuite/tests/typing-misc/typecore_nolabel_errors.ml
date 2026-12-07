@@ -15,6 +15,8 @@ let check f = f ()
 let f ~x = ()
 let () = check f;;
 [%%expect.type {|
+val check : (unit -> 'a) -> 'a
+val f : x:'a -> unit
 |}]
 
 let () = f ~y:1
@@ -31,8 +33,8 @@ This argument cannot be applied with label "~y"
 let f ?x ~a ?y ~z () = ()
 let g = f ?y:None ?x:None ~a:()
 [%%expect.error {|
-Line 1, characters 13-17:
-1 | let g = f ?y:None ?x:None ~a:()
+Line 2, characters 13-17:
+2 | let g = f ?y:None ?x:None ~a:()
                  ^^^^
 Error: The function applied to this argument has type
          ?x:'a -> a:'b -> ?y:'c -> z:'d -> unit -> unit
@@ -40,6 +42,9 @@ This argument cannot be applied with label "?y"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
 [%%expect.type {|
+val f :
+  ('a : any) 'b ('c : any) 'd.
+    ?x:'a -> (a:'b -> ?y:'c -> z:'d -> unit -> unit) @ local
 |}]
 
 let f (g: ?x:_ -> _) = g ~y:None ?x:None; g ?x:None ()

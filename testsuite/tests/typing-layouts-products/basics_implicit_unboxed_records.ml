@@ -11,12 +11,6 @@
    [typing-layouts-products/basics_unboxed_records.ml] *)
 
 open Stdlib_upstream_compatible
-[%%expect.error {|
-Line 1, characters 5-31:
-1 | open Stdlib_upstream_compatible
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 (**************************************************************************)
 (* Basic examples: construction, functional updates, projection, matching *)
@@ -26,6 +20,12 @@ Error: Unbound module "Stdlib_upstream_compatible"
 type 'a t = { x : 'a ; y : string }
 let f : (int * string) t# -> (string * int) t# =
   fun (#{ x = (i, s); y } as r) -> #{ r with x = (s, i) }
+[%%expect.error {|
+Line 1, characters 5-31:
+1 | open Stdlib_upstream_compatible
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+|}]
 [%%expect.type {|
 |}]
 
@@ -75,6 +75,7 @@ let ww5 = #{ wi = #{ i = 5 }}
 |}]
 
 type t = { s : string }
+let s = #{ s = "hi" }
 [%%expect.error {|
 Line 1, characters 0-23:
 1 | type t = { s : string }
@@ -89,7 +90,6 @@ Line 1, characters 4-19:
         ^^^^^^^^^^^^^^^
   The value "unboxed_product" has no valid type if "t/2" is shadowed.
 |}]
-let s = #{ s = "hi" }
 [%%expect.type {|
 |}]
 
@@ -163,8 +163,8 @@ Error: This value is "local"
 type mut = { mutable a : int }
 let cannot_set (x : mut#) = x.a <- 1
 [%%expect.error {|
-Line 1, characters 28-36:
-1 | let cannot_set (x : mut#) = x.a <- 1
+Line 2, characters 28-36:
+2 | let cannot_set (x : mut#) = x.a <- 1
                                 ^^^^^^^^
 Error: The unboxed record field "a" is declared mutable,
        but fields of unboxed records can't be mutated.
@@ -178,8 +178,8 @@ type doesn't_cross_contention = { mutable r : int ref; k : int }
 let project (x : doesn't_cross_contention# @ contended) =
   match x with #{ r = _; k } -> k
 [%%expect.error {|
-Line 2, characters 15-28:
-2 |   match x with #{ r = _; k } -> k
+Line 3, characters 15-28:
+3 |   match x with #{ r = _; k } -> k
                    ^^^^^^^^^^^^^
 Error: This value is "contended"
        but is expected to be "shared" or "uncontended"
@@ -392,8 +392,8 @@ Hint: It is already an unboxed record.
 type t_atomic = { i : int; mutable j : int [@atomic] }
 type u_atomic = t_atomic#
 [%%expect.error {|
-Line 1, characters 16-25:
-1 | type u_atomic = t_atomic#
+Line 2, characters 16-25:
+2 | type u_atomic = t_atomic#
                     ^^^^^^^^^
 Error: The type "t_atomic" has no unboxed version.
 Hint: Records with [@atomic] fields don't get unboxed versions.

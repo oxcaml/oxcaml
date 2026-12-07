@@ -19,12 +19,12 @@ module C : S = struct
   end
 end
 [%%expect.error {|
-Lines 1-5, characters 15-3:
-1 | ...............struct
-2 |   module B = struct
-3 |     type a and b and c and d and e and f and g and h
-4 |   end
-5 | end
+Lines 9-13, characters 15-3:
+ 9 | ...............struct
+10 |   module B = struct
+11 |     type a and b and c and d and e and f and g and h
+12 |   end
+13 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -49,6 +49,8 @@ Error: Signature mismatch:
          (module A)
 |}]
 [%%expect.type {|
+module A : sig type a and b and c and d end
+module type S = sig module B = A end
 |}]
 
 module C : S = struct
@@ -109,14 +111,14 @@ module D : S = struct
   end
 end
 [%%expect.error {|
-Lines 1-7, characters 15-3:
-1 | ...............struct
-2 |   module type B = sig
-3 |     module C: sig
-4 |       type a and b and c and d and e and f and g and h
-5 |     end
-6 |   end
-7 | end
+Lines 11-17, characters 15-3:
+11 | ...............struct
+12 |   module type B = sig
+13 |     module C: sig
+14 |       type a and b and c and d and e and f and g and h
+15 |     end
+16 |   end
+17 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -160,6 +162,8 @@ Error: Signature mismatch:
          (module A)
 |}]
 [%%expect.type {|
+module A : sig type a and b and c and d end
+module type S = sig module type B = sig module C = A end end
 |}]
 
 module D : S = struct

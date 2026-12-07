@@ -40,6 +40,7 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
 let g ~omitted ~given = fun ~given:_ -> given ~omitted
 let rec f : omitted:_ -> given:_ -> _ = g ~given:(f ~given:0);;
 [%%expect.type {|
+val g : omitted:'a -> (given:(omitted:'a -> 'b) -> (given:'c -> 'b)) @ local
 val f : omitted:'a -> given:int -> 'b
 |}];;
 
@@ -48,10 +49,13 @@ let g ~omitted_g ~given = fun ~omitted_f:_ ~given:_ -> given ~omitted_f:()
 let rec f : omitted_g:_ -> omitted_f:_ -> given:_ -> _ =
   g ~given:(f ~omitted_g:() ~given:0);;
 [%%expect.error {|
-Line 2, characters 2-37:
-2 |   g ~given:(f ~omitted_g:() ~given:0);;
+Line 3, characters 2-37:
+3 |   g ~given:(f ~omitted_g:() ~given:0);;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+val g :
+  omitted_g:'a ->
+  given:(omitted_f:unit -> 'b) -> omitted_f:'c -> given:'d -> 'b
 |}];;

@@ -376,10 +376,10 @@ module M: sig val f: t -> t -> t -> t end = struct
   let f A B C = D
 end;;
 [%%expect.error {|
-Lines 1-3, characters 44-3:
-1 | ............................................struct
-2 |   let f A B C = D
-3 | end..
+Lines 5-7, characters 44-3:
+5 | ............................................struct
+6 |   let f A B C = D
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig val f : t/2 -> t/3 -> t/4 -> t/1 end
@@ -392,16 +392,20 @@ Error: Signature mismatch:
        The type "t/2 -> t/3 -> t/4 -> t/1" is not compatible with the type
          "t/1 -> t/1 -> t/1 -> t/1"
        Type "t/2" is not compatible with type "t/1"
-       Line 1, characters 0-10:
+       Line 4, characters 0-10:
          Definition of type "t/1"
        Line 1, characters 0-10:
          Definition of type "t/2"
-       Line 1, characters 0-10:
+       Line 2, characters 0-10:
          Definition of type "t/3"
-       Line 1, characters 0-10:
+       Line 3, characters 0-10:
          Definition of type "t/4"
 |}]
 [%%expect.type {|
+type t = A
+type t = B
+type t = C
+type t = D
 |}]
 
 (** Check interaction with no-alias-deps *)
@@ -411,14 +415,15 @@ module Foo = struct
 end
 let add_extra_info arg = arg.Foo.info.doc
 [%%expect.warn {|
-Line 1, characters 38-41:
-1 | let add_extra_info arg = arg.Foo.info.doc
+Line 5, characters 38-41:
+5 | let add_extra_info arg = arg.Foo.info.doc
                                           ^^^
 Warning 40 [name-out-of-scope]: "doc" was selected from type "Foo.info".
   It is not visible in the current scope, and will not be selected
   if the type becomes unknown.
 |}]
 [%%expect.type {|
+module Foo : sig type info = { doc : unit; } type t = { info : info; } end
 val add_extra_info : Foo.t -> unit
 |}]
 
@@ -432,13 +437,16 @@ end;;
 module Bar = struct end;;
 let add_extra_info arg = arg.Foo.info.doc
 [%%expect.warn {|
-Line 1, characters 38-41:
-1 | let add_extra_info arg = arg.Foo.info.doc
+Line 8, characters 38-41:
+8 | let add_extra_info arg = arg.Foo.info.doc
                                           ^^^
 Warning 40 [name-out-of-scope]: "doc" was selected from type "Bar/2.info".
   It is not visible in the current scope, and will not be selected
   if the type becomes unknown.
 |}]
 [%%expect.type {|
+module Bar : sig type info = { doc : unit; } end
+module Foo : sig type t = { info : Bar.info; } end
+module Bar : sig end
 val add_extra_info : Foo.t -> unit
 |}]

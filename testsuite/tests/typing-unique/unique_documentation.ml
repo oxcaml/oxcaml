@@ -42,6 +42,8 @@ let get_id : delayed_free @ once -> int @ many = fun d -> d.id
 |}]
 
 type delayed_free = { ids : int list; callback : unit -> unit }
+
+let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
 [%%expect.error {|
 Line 1, characters 0-63:
 1 | type delayed_free = { ids : int list; callback : unit -> unit }
@@ -51,13 +53,11 @@ Line 1, characters 0-57:
 1 | type delayed_free = { id : int; callback : unit -> unit }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "delayed_free/2" came from this include.
-Line 1, characters 4-10:
-1 | let get_id : delayed_free @ once -> int @ many = fun d -> d.id
+Line 3, characters 4-10:
+3 | let get_id : delayed_free @ once -> int @ many = fun d -> d.id
         ^^^^^^
   The value "get_id" has no valid type if "delayed_free/2" is shadowed.
 |}]
-
-let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
 [%%expect.type {|
 |}]
 

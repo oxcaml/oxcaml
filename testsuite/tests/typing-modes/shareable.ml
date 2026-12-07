@@ -124,6 +124,10 @@ let cross_shareable2 (x : cross_shareable @ nonportable) : _ @ shareable = x
 |}]
 
 type t
+
+type s : value mod shareable = { v : t @@ shareable } [@@unboxed]
+type u : value mod corruptible = { v : t @@ corruptible } [@@unboxed]
+
 [%%expect.error {|
 Line 1, characters 0-6:
 1 | type t
@@ -133,15 +137,11 @@ Line 1, characters 0-35:
 1 | type 'a t = { x : 'a @@ shareable }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-7:
-1 | let get : 'a t -> 'a @ shareable = fun t -> t.x
+Line 3, characters 4-7:
+3 | let get : 'a t -> 'a @ shareable = fun t -> t.x
         ^^^
   The value "get" has no valid type if "t/2" is shadowed.
 |}]
-
-type s : value mod shareable = { v : t @@ shareable } [@@unboxed]
-type u : value mod corruptible = { v : t @@ corruptible } [@@unboxed]
-
 [%%expect.type {|
 |}]
 

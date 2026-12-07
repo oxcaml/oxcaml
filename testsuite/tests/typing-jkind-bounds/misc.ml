@@ -17,8 +17,8 @@ type ('a : value) u = 'a t
 type ('a : immutable_data) t
 type 'a u = ('a * int) t
 [%%expect.error {|
-Line 1, characters 13-21:
-1 | type 'a u = ('a * int) t
+Line 2, characters 13-21:
+2 | type 'a u = ('a * int) t
                  ^^^^^^^^
 Error: This type "'a * int" should be an instance of type "('b : immutable_data)"
        The kind of 'a * int is immutable_data with 'a
@@ -48,8 +48,8 @@ external f : unit -> t @ contended = "%identity"
 let _ : unit -> t = f
 (* CR layouts v2.8: This should be accepted. *)
 [%%expect.error {|
-Line 1, characters 20-21:
-1 | let _ : unit -> t = f
+Line 3, characters 20-21:
+3 | let _ : unit -> t = f
                         ^
 Error: The value "f" has type "unit -> t @ contended"
        but an expression was expected of type "unit -> t"
@@ -58,6 +58,7 @@ Error: The value "f" has type "unit -> t @ contended"
 |}]
 
 type t : value mod contended portable = { bar : exn * bool option * int option * t }
+type q : value mod contended portable = { foo : t }
 [%%expect.error {|
 Line 1, characters 0-84:
 1 | type t : value mod contended portable = { bar : exn * bool option * int option * t }
@@ -67,12 +68,11 @@ Line 1, characters 0-28:
 1 | type t : value mod contended
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 0-48:
-1 | external f : unit -> t @ contended = "%identity"
+Line 2, characters 0-48:
+2 | external f : unit -> t @ contended = "%identity"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   The value "f" has no valid type if "t/2" is shadowed.
 |}]
-type q : value mod contended portable = { foo : t }
 [%%expect.type {|
 |}]
 

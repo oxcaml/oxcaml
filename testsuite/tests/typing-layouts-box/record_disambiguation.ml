@@ -10,6 +10,7 @@
 type r = { a : int64_u; b : string }
 type s = { a : int; b : string }
 [%%expect.type {|
+type r = { a : int64_u; b : string; }
 type s = { a : int; b : string; }
 |}]
 
@@ -21,6 +22,7 @@ val x : r
 let x : r# box = { a = #1L; b = "x" }
 let r : r = x
 [%%expect.type {|
+val x : r
 val r : r
 |}]
 
@@ -44,6 +46,7 @@ val f : r -> r
 type r_box = r# box
 let x : r_box = { a = #1L; b = "x" }
 [%%expect.type {|
+type r_box = r
 val x : r_box
 |}]
 
@@ -63,12 +66,13 @@ Error: This unboxed record expression should be boxed instead,
 type u = #{ c : int; d : string }
 let x : u box = { c = 1; d = "x" }
 [%%expect.error {|
-Line 1, characters 16-34:
-1 | let x : u box = { c = 1; d = "x" }
+Line 2, characters 16-34:
+2 | let x : u box = { c = 1; d = "x" }
                     ^^^^^^^^^^^^^^^^^^
 Error: This expression should not be a record, the expected type is "u box"
 |}]
 [%%expect.type {|
+type u = #{ c : int; d : string; }
 |}]
 
 let x : u box = #{ c = 1; d = "x" }

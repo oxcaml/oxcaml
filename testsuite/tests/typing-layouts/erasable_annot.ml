@@ -113,10 +113,10 @@ Lines 1-3, characters 0-3:
 2 |   type t[@@immediate64]
 3 | end
   Module type "S/2" came from this include.
-Lines 1-3, characters 0-3:
-1 | module type K = sig
-2 |   val f : 'a -> (module S with type t = 'a) -> 'a
-3 | end
+Lines 5-7, characters 0-3:
+5 | module type K = sig
+6 |   val f : 'a -> (module S with type t = 'a) -> 'a
+7 | end
   The module type "K" has no valid type if "S/2" is shadowed.
 |}]
 [%%expect.type {|
@@ -373,15 +373,15 @@ end
 
 external f_1 : M.t -> M.t = "%identity";;
 [%%expect.warn {|
-Line 1, characters 15-18:
-1 | external f_1 : M.t -> M.t = "%identity";;
+Line 7, characters 15-18:
+7 | external f_1 : M.t -> M.t = "%identity";;
                    ^^^
 Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout float64 for upstream compatibility.
 
-Line 1, characters 22-25:
-1 | external f_1 : M.t -> M.t = "%identity";;
+Line 7, characters 22-25:
+7 | external f_1 : M.t -> M.t = "%identity";;
                           ^^^
 Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration

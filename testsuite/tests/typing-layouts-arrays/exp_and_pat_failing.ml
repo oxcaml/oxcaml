@@ -19,28 +19,8 @@
    to [exp_and_pat.ml] when the feature is implemented.*)
 
 module Float_u = Stdlib_upstream_compatible.Float_u
-[%%expect.error {|
-Line 1, characters 17-43:
-1 | module Float_u = Stdlib_upstream_compatible.Float_u
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 let of_int = Float_u.of_int
-[%%expect.error {|
-Line 1, characters 13-20:
-1 | let of_int = Float_u.of_int
-                 ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 let (=) = Float_u.equal
-[%%expect.error {|
-Line 1, characters 10-17:
-1 | let (=) = Float_u.equal
-              ^^^^^^^
-Error: Unbound module "Float_u"
-Hint:    Did you mean "Float"?
-|}]
 
 (* array comprehension *)
 (* CR layouts v4: add array comprehension support *)
@@ -65,16 +45,33 @@ Hint:    Did you mean "Float"?
 let f () = [|Float_u.of_int e for e = 0 to 9|]
 
 [%%expect.error {|
-Line 1, characters 13-20:
-1 | let f () = [|Float_u.of_int e for e = 0 to 9|]
+Line 1, characters 17-43:
+1 | module Float_u = Stdlib_upstream_compatible.Float_u
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+
+Line 2, characters 13-20:
+2 | let of_int = Float_u.of_int
                  ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+
+Line 3, characters 10-17:
+3 | let (=) = Float_u.equal
+              ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+
+Line 25, characters 13-20:
+25 | let f () = [|Float_u.of_int e for e = 0 to 9|]
+                  ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
 |}]
 [%%expect.warn {|
-Line 1, characters 11-46:
-1 | let f () = [|Float_u.of_int e for e = 0 to 9|]
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 25, characters 11-46:
+25 | let f () = [|Float_u.of_int e for e = 0 to 9|]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 26 [unused-var]: unused variable "e".
 |}]
 [%%expect.type {|

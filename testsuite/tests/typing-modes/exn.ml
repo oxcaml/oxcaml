@@ -19,6 +19,8 @@ exception Portable of unit
 exception Portable' of (unit -> unit) @@ portable
 
 [%%expect.type {|
+exception Nonportable of (unit -> unit)
+exception Portable of unit
 exception Portable' of (unit -> unit) @@ portable
 |}]
 
@@ -129,20 +131,23 @@ let (foo @ portable) () =
     try () with
     SemiPortable (s, _) -> print_endline s
 [%%expect.error {|
-Line 3, characters 4-16:
-3 |     SemiPortable (s, _) -> print_endline s
+Line 5, characters 4-16:
+5 |     SemiPortable (s, _) -> print_endline s
         ^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 Hint: All arguments of the constructor "SemiPortable"
 must cross this axis to use it in this position.
 |}]
 [%%expect.type {|
+exception SemiPortable of string * (unit -> unit)
 |}]
 
 exception Uncontended of unit
 exception Uncontended' of int ref @@ contended
 exception Contended of int ref
 [%%expect.type {|
+exception Uncontended of unit
+exception Uncontended' of int ref @@ contended
 exception Contended of int ref
 |}]
 
@@ -246,6 +251,8 @@ external raise : exn -> 'a @@ stateless = "%raise"
 exception StatefulFun of (unit -> unit)
 exception StatelessFun of (unit -> unit) @@ stateless
 [%%expect.type {|
+external raise : exn -> 'a = "%raise"
+exception StatefulFun of (unit -> unit)
 exception StatelessFun of (unit -> unit) @@ stateless
 |}]
 
@@ -326,6 +333,7 @@ Error: This value is "writing"
 exception ReadWriteRef of int ref
 exception ImmutableRef of int ref @@ immutable
 [%%expect.type {|
+exception ReadWriteRef of int ref
 exception ImmutableRef of int ref @@ immutable
 |}]
 
@@ -404,15 +412,18 @@ let (foo @ portable) () =
     ignore (x : _ @ portable)
 
 [%%expect.error {|
-Line 2, characters 12-13:
-2 |     ignore (x : _ @ portable)
+Line 8, characters 12-13:
+8 |     ignore (x : _ @ portable)
                 ^
 Error: This value is "contended"
-         because it is used inside the function at lines 1-2, characters 21-29
+         because it is used inside the function at lines 7-8, characters 21-29
          which is expected to be "portable".
        However, the highlighted expression is expected to be "uncontended".
 |}]
 [%%expect.type {|
+type t = ..
+type t += Foo of int
+val x : t
 |}]
 
 module type S = sig
@@ -476,13 +487,13 @@ end = struct
 end
 
 [%%expect.error {|
-Lines 4-9, characters 6-3:
-4 | ......struct
-5 |   let wrap () = R r
-6 |   let unwrap = function
-7 |     | R r -> r
-8 |     | _ -> assert false
-9 | end
+Lines 8-13, characters 6-3:
+ 8 | ......struct
+ 9 |   let wrap () = R r
+10 |   let unwrap = function
+11 |     | R r -> r
+12 |     | _ -> assert false
+13 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val wrap : unit -> exn val unwrap : exn -> int ref end @ nonportable
@@ -496,9 +507,11 @@ Error: Signature mismatch:
        is not included in
          val wrap : unit -> exn @@ portable (* in a structure at nonportable *)
        The first is "nonportable"
-         because it contains a usage (of the constructor "R" at line 5, characters 16-17)
+         because it contains a usage (of the constructor "R" at line 9, characters 16-17)
          which is expected to be "uncontended".
        However, the second is "portable".
 |}]
 [%%expect.type {|
+exception R of int ref
+val r : int ref
 |}]

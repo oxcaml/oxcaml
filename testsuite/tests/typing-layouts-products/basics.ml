@@ -8,12 +8,6 @@
 [@@@oxpect.stop_after "lambda"]
 
 open Stdlib_upstream_compatible
-[%%expect.error {|
-Line 1, characters 5-31:
-1 | open Stdlib_upstream_compatible
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 (****************************************************)
 (* Test 1: Basic unboxed product layouts and types. *)
@@ -21,6 +15,12 @@ Error: Unbound module "Stdlib_upstream_compatible"
 type t1 : float64 & value
 type t2 = #(string * float# * int)
 type t2 = #{ s : string; f : float#; i : int }
+[%%expect.error {|
+Line 1, characters 5-31:
+1 | open Stdlib_upstream_compatible
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+|}]
 [%%expect.type {|
 |}]
 
@@ -129,8 +129,8 @@ Error: This type "#(int * int)" should be an instance of type
 type t4_wrong_inner = #{ i1 : int; i2 : int }
 type t4_wrong = t4_wrong_inner t3
 [%%expect.error {|
-Line 1, characters 16-30:
-1 | type t4_wrong = t4_wrong_inner t3
+Line 2, characters 16-30:
+2 | type t4_wrong = t4_wrong_inner t3
                     ^^^^^^^^^^^^^^
 Error: This type "t4_wrong_inner" should be an instance of type
          "('a : value & bits64)"
@@ -153,8 +153,8 @@ and 'a t7 = { x : 'a t6 }
 type t9 = #(int * int64_u) t7
 type t10 = bool t6
 [%%expect.error {|
-Line 1, characters 11-15:
-1 | type t10 = bool t6
+Line 2, characters 11-15:
+2 | type t10 = bool t6
                ^^^^
 Error: This type "bool" should be an instance of type "('a : value & bits64)"
        The layout of bool is value non_pointer
@@ -175,8 +175,8 @@ type t9_record = #{ i : int; i64 : int64_u }
 type t9 = t9_record t7
 type t10 = bool t6
 [%%expect.error {|
-Line 1, characters 11-15:
-1 | type t10 = bool t6
+Line 3, characters 11-15:
+3 | type t10 = bool t6
                ^^^^
 Error: This type "bool" should be an instance of type "('a : value & bits64)"
        The layout of bool is value non_pointer
@@ -253,8 +253,8 @@ let f_uvar_ok : 'a -> 'a t = fun x -> x
 
 let f_uvar_bad : 'a . 'a -> 'a t = fun x -> x
 [%%expect.error {|
-Line 1, characters 28-30:
-1 | let f_uvar_bad : 'a . 'a -> 'a t = fun x -> x
+Line 6, characters 28-30:
+6 | let f_uvar_bad : 'a . 'a -> 'a t = fun x -> x
                                 ^^
 Error: This type "('a : value)" should be an instance of type
          "('b : float64 & value)"
@@ -286,8 +286,8 @@ let f_pull_apart_an_unboxed_tuple (x : #(string * #(float# * float#))) =
     else
       Float_u.add f1 f2
 [%%expect.error {|
-Line 5, characters 6-13:
-5 |       Float_u.mul f1 f2
+Line 7, characters 6-13:
+7 |       Float_u.mul f1 f2
           ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
@@ -331,9 +331,9 @@ let f_pull_apart_an_unboxed_record (x : t) =
     else
       Float_u.add f1 f2
 [%%expect.error {|
-Line 5, characters 6-13:
-5 |       Float_u.mul f1 f2
-          ^^^^^^^
+Line 10, characters 6-13:
+10 |       Float_u.mul f1 f2
+           ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
 |}]
@@ -521,8 +521,8 @@ Error: The value "utup" has type "('a : value_or_null)"
 type poly_var_inner = #{ i : int; b : bool }
 type poly_var_type = [ `Foo of poly_var_inner ]
 [%%expect.error {|
-Line 1, characters 31-45:
-1 | type poly_var_type = [ `Foo of poly_var_inner ]
+Line 2, characters 31-45:
+2 | type poly_var_type = [ `Foo of poly_var_inner ]
                                    ^^^^^^^^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "poly_var_inner" is value non_pointer & value non_pointer
@@ -537,8 +537,8 @@ Error: Polymorphic variant constructor argument types must have layout value.
 type poly_var_term_record = #{ i : int; i2 : int }
 let poly_var_term = `Foo #{ i = 1; i2 = 2 }
 [%%expect.error {|
-Line 1, characters 25-43:
-1 | let poly_var_term = `Foo #{ i = 1; i2 = 2 }
+Line 2, characters 25-43:
+2 | let poly_var_term = `Foo #{ i = 1; i2 = 2 }
                              ^^^^^^^^^^^^^^^^^^
 Error: This expression has type "poly_var_term_record"
        but an expression was expected of type "('a : value_or_null)"
@@ -565,16 +565,16 @@ let tuple_term = ("hi", #{ i = 1; i2 = 2 })
 type record_inner = #{ i : int; b : bool }
 type record = { x : record_inner }
 [%%expect.error {|
-Line 1, characters 0-34:
-1 | type record = { x : record_inner }
+Line 2, characters 0-34:
+2 | type record = { x : record_inner }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "record/2" by "record/3".
 Line 1, characters 0-36:
 1 | type record = #{ i : int; i2 : int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "record/2" came from this include.
-Line 1, characters 4-14:
-1 | let tuple_term = ("hi", #{ i = 1; i2 = 2 })
+Line 2, characters 4-14:
+2 | let tuple_term = ("hi", #{ i = 1; i2 = 2 })
         ^^^^^^^^^^
   The value "tuple_term" has no valid type if "record/2" is shadowed.
 |}]
@@ -608,8 +608,8 @@ end
 type object_inner = #{ i : int; b : bool }
 type object_type = < x : object_inner >
 [%%expect.error {|
-Line 1, characters 21-37:
-1 | type object_type = < x : object_inner >
+Line 2, characters 21-37:
+2 | type object_type = < x : object_inner >
                          ^^^^^^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "object_inner" is value non_pointer & value non_pointer
@@ -624,8 +624,8 @@ Error: Object field types must have layout value.
 type object_term_record = #{ i1 : int; i2 : int }
 let object_term = object val x = #{ i1 = 1; i2 = 2 } end
 [%%expect.error {|
-Line 1, characters 29-30:
-1 | let object_term = object val x = #{ i1 = 1; i2 = 2 } end
+Line 2, characters 29-30:
+2 | let object_term = object val x = #{ i1 = 1; i2 = 2 } end
                                  ^
 Error: Variables bound in a class must have layout value.
        The layout of x is value non_pointer & value non_pointer
@@ -643,8 +643,8 @@ class class_ =
     method x = #{ i1 = 1; i2 = 2 }
   end
 [%%expect.error {|
-Line 3, characters 15-34:
-3 |     method x = #{ i1 = 1; i2 = 2 }
+Line 4, characters 15-34:
+4 |     method x = #{ i1 = 1; i2 = 2 }
                    ^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "class_record"
        but an expression was expected of type "('a : value)"
@@ -664,8 +664,8 @@ let capture_in_object utup = object
     x + y
 end;;
 [%%expect.error {|
-Line 3, characters 20-24:
-3 |     let #{ x; y } = utup in
+Line 4, characters 20-24:
+4 |     let #{ x; y } = utup in
                         ^^^^
 Error: The value "utup" has type "('a : value_or_null)"
        but an expression was expected of type "capture_record"
@@ -833,8 +833,8 @@ type t = #(string * int)
 let f_internal_utuple_does_not_mode_cross_local_3
   : #(int * #(t * bool)) @ local -> #(int * #(t * bool)) = fun x -> x
 [%%expect.error {|
-Line 2, characters 68-69:
-2 |   : #(int * #(t * bool)) @ local -> #(int * #(t * bool)) = fun x -> x
+Line 3, characters 68-69:
+3 |   : #(int * #(t * bool)) @ local -> #(int * #(t * bool)) = fun x -> x
                                                                         ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -853,8 +853,8 @@ type local_nocross1 = #{ i : int; s : string }
 let f_internal_urecord_does_not_mode_cross_local_1
   : local_nocross1 @ local -> local_nocross1 = fun x -> x
 [%%expect.error {|
-Line 2, characters 56-57:
-2 |   : local_nocross1 @ local -> local_nocross1 = fun x -> x
+Line 3, characters 56-57:
+3 |   : local_nocross1 @ local -> local_nocross1 = fun x -> x
                                                             ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -873,8 +873,8 @@ type local_nocross2 = #{ i : int; inner : local_nocross2_inner }
 let f_internal_urecord_does_not_mode_cross_local_2
   : local_nocross2 @ local -> local_nocross2 = fun x -> x
 [%%expect.error {|
-Line 2, characters 56-57:
-2 |   : local_nocross2 @ local -> local_nocross2 = fun x -> x
+Line 4, characters 56-57:
+4 |   : local_nocross2 @ local -> local_nocross2 = fun x -> x
                                                             ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -895,8 +895,8 @@ type local_nocross3 = #{ i : int; inner : local_nocross3_inner }
 let f_internal_urecord_does_not_mode_cross_local_3
   : local_nocross3 @ local -> local_nocross3 = fun x -> x
 [%%expect.error {|
-Line 2, characters 56-57:
-2 |   : local_nocross3 @ local -> local_nocross3 = fun x -> x
+Line 5, characters 56-57:
+5 |   : local_nocross3 @ local -> local_nocross3 = fun x -> x
                                                             ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -916,8 +916,8 @@ type t : float64 & value
 let f_internal_kind_annot_does_not_mode_cross_local_1
   : t @ local -> t = fun x -> x
 [%%expect.error {|
-Line 2, characters 30-31:
-2 |   : t @ local -> t = fun x -> x
+Line 3, characters 30-31:
+3 |   : t @ local -> t = fun x -> x
                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -934,8 +934,8 @@ type t : immediate & (value & float64)
 let f_internal_kind_annot_does_not_mode_cross_local_2
   : t @ local -> t = fun x -> x
 [%%expect.error {|
-Line 2, characters 30-31:
-2 |   : t @ local -> t = fun x -> x
+Line 3, characters 30-31:
+3 |   : t @ local -> t = fun x -> x
                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
@@ -1113,8 +1113,8 @@ type ext_record_arg_attr_record = #{ i : int; b : bool }
 external ext_record_arg_with_attr_u :
   (ext_record_arg_attr_record [@unboxed]) -> int = "foo"
 [%%expect.error {|
-Line 2, characters 3-29:
-2 |   (ext_record_arg_attr_record [@unboxed]) -> int = "foo"
+Line 3, characters 3-29:
+3 |   (ext_record_arg_attr_record [@unboxed]) -> int = "foo"
        ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
@@ -1159,8 +1159,8 @@ external error_with_multiple_hints
 type t = #{ i : int; b : bool }
 external ext_record_return_with_attr_u : int -> (t [@unboxed]) = "foo"
 [%%expect.error {|
-Line 1, characters 49-50:
-1 | external ext_record_return_with_attr_u : int -> (t [@unboxed]) = "foo"
+Line 2, characters 49-50:
+2 | external ext_record_return_with_attr_u : int -> (t [@unboxed]) = "foo"
                                                      ^
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
@@ -1307,8 +1307,8 @@ Error: Too many "[@@unboxed]"/"[@@untagged]"/"[@@unpacked]"/"[@@unsafe_unextende
 let[@warning "-26"] e1 = let rec x = (1, y) and y = 42 in ()
 let[@warning "-26"] e2 = let rec x = #(1, y) and y = 42 in ()
 [%%expect.error {|
-Line 1, characters 37-44:
-1 | let[@warning "-26"] e2 = let rec x = #(1, y) and y = 42 in ()
+Line 2, characters 37-44:
+2 | let[@warning "-26"] e2 = let rec x = #(1, y) and y = 42 in ()
                                          ^^^^^^^
 Error: This expression has type "#('a * 'b)"
        but an expression was expected of type "('c : value_or_null)"
@@ -1326,13 +1326,13 @@ let[@warning "-26"] e1 = let rec x = (1, y) and y = 42 in ()
 type letrec_record = #{ i1 : int; i2 : int }
 let[@warning "-26"] e2 = let rec x = #{ i1 = 1; i2 = y } and y = 42 in ()
 [%%expect.error {|
-Line 1, characters 37-56:
-1 | let[@warning "-26"] e2 = let rec x = #{ i1 = 1; i2 = y } and y = 42 in ()
+Line 4, characters 37-56:
+4 | let[@warning "-26"] e2 = let rec x = #{ i1 = 1; i2 = y } and y = 42 in ()
                                          ^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "letrec_record"
        but an expression was expected of type "('a : value_or_null)"
        The layout of letrec_record is value non_pointer & value non_pointer
-         because of the definition of letrec_record at line 1, characters 0-44.
+         because of the definition of letrec_record at line 3, characters 0-44.
        But the layout of letrec_record must be a value layout
          because it's the type of the recursive variable x.
        Note: The layout of immediate is value non_pointer.
@@ -1344,8 +1344,8 @@ Error: This expression has type "letrec_record"
 type letrec_record = #{ i : int }
 let e2 = let rec x = #{ i = y } and y = 42 in ()
 [%%expect.error {|
-Line 1, characters 21-31:
-1 | let e2 = let rec x = #{ i = y } and y = 42 in ()
+Line 2, characters 21-31:
+2 | let e2 = let rec x = #{ i = y } and y = 42 in ()
                          ^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
@@ -1374,8 +1374,8 @@ Error: This expression has type "#('a * 'b)"
 type letrec_simple = #{ i1 : int; i2 : int }
 let _ = let rec _x = #{ i1 = 3; i2 = 10 } and _y = 42 in 42
 [%%expect.error {|
-Line 1, characters 21-41:
-1 | let _ = let rec _x = #{ i1 = 3; i2 = 10 } and _y = 42 in 42
+Line 2, characters 21-41:
+2 | let _ = let rec _x = #{ i1 = 3; i2 = 10 } and _y = 42 in 42
                          ^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "letrec_simple"
        but an expression was expected of type "('a : value_or_null)"
@@ -1470,14 +1470,14 @@ external make : ('a : value & value) . int -> 'a -> 'a array =
 
 external[@layout_poly] make : ('a : any mod separable) . int -> 'a -> 'a array =
   "caml_array_make"
+
+let _ = make 3 #(1,2)
 [%%expect.error {|
 Lines 1-2, characters 0-19:
 1 | external[@layout_poly] make : ('a : any mod separable) . int -> 'a -> 'a array =
 2 |   "caml_array_make"
 Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
 |}]
-
-let _ = make 3 #(1,2)
 [%%expect.type {|
 |}]
 
@@ -1517,8 +1517,8 @@ let _ = [| #{ i1 = 1; i2 = 2 } |]
 type array_init_record = #{ i1 : int; i2 : int }
 let _ = Array.init 3 (fun _ -> #{ i1 = 1; i2 = 2 })
 [%%expect.error {|
-Line 1, characters 31-50:
-1 | let _ = Array.init 3 (fun _ -> #{ i1 = 1; i2 = 2 })
+Line 2, characters 31-50:
+2 | let _ = Array.init 3 (fun _ -> #{ i1 = 1; i2 = 2 })
                                    ^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "array_init_record"
        but an expression was expected of type "('a : value_maybe_null)"
@@ -1571,8 +1571,8 @@ class product_instance_variable x =
     method y = sum
   end;;
 [%%expect.error {|
-Line 2, characters 28-29:
-2 |   let sum = let #{ a; b } = x in a + b in
+Line 3, characters 28-29:
+3 |   let sum = let #{ a; b } = x in a + b in
                                 ^
 Error: The value "x" has type "('a : value)"
        but an expression was expected of type "class_arg_record"
@@ -1635,8 +1635,8 @@ Error: This type "#(int * int)" should be an instance of type "('a : value)"
 type lazy_record = #{ i1 : int; i2 : int }
 let x = lazy #{ i1 = 1; i2 = 2 }
 [%%expect.error {|
-Line 1, characters 13-32:
-1 | let x = lazy #{ i1 = 1; i2 = 2 }
+Line 2, characters 13-32:
+2 | let x = lazy #{ i1 = 1; i2 = 2 }
                  ^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "lazy_record"
        but an expression was expected of type "('a : value)"
@@ -1652,8 +1652,8 @@ Error: This expression has type "lazy_record"
 type lazy_t_record = #{ i1 : int; i2 : int }
 type t = lazy_t_record lazy_t
 [%%expect.error {|
-Line 1, characters 9-22:
-1 | type t = lazy_t_record lazy_t
+Line 2, characters 9-22:
+2 | type t = lazy_t_record lazy_t
              ^^^^^^^^^^^^^
 Error: This type "lazy_t_record" should be an instance of type "('a : value)"
        The layout of lazy_t_record is value non_pointer & value non_pointer
@@ -1707,8 +1707,8 @@ type coerce_int_record = #{ i1 : int; i2 : int }
 let f (x : coerce_record) =
   let #{ i1 = a; i2 = b } = (x :> coerce_int_record) in a + b
 [%%expect.error {|
-Line 2, characters 28-52:
-2 |   let #{ i1 = a; i2 = b } = (x :> coerce_int_record) in a + b
+Line 6, characters 28-52:
+6 |   let #{ i1 = a; i2 = b } = (x :> coerce_int_record) in a + b
                                 ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "coerce_record" is not a subtype of "coerce_int_record"
 |}]
@@ -1751,7 +1751,7 @@ Error: This type "string t" = "#(string u * string u)"
        The kind of string t is immutable_data & immutable_data
          because it is an unboxed tuple.
        But the kind of string t must be a subkind of any mod global
-         because of the definition of needs_any_mod_global at line 1, characters 0-47.
+         because of the definition of needs_any_mod_global at line 4, characters 0-47.
 |}]
 [%%expect.type {|
 |}]
@@ -1761,8 +1761,8 @@ type ('a : any mod external_) t
 
 type s = #(int * string * int) t
 [%%expect.error {|
-Line 1, characters 9-30:
-1 | type s = #(int * string * int) t
+Line 3, characters 9-30:
+3 | type s = #(int * string * int) t
              ^^^^^^^^^^^^^^^^^^^^^
 Error: This type "#(int * string * int)" should be an instance of type
          "('a : any mod external_)"
@@ -1795,9 +1795,9 @@ Line 1, characters 19-27:
                        ^^^^^^^^
 Error: This type "string t" should be an instance of type "('a : any mod global)"
        The kind of string t is immutable_data & immutable_data
-         because of the definition of t at line 1, characters 0-47.
+         because of the definition of t at line 2, characters 0-47.
        But the kind of string t must be a subkind of any mod global
-         because of the definition of needs_any_mod_global at line 1, characters 0-47.
+         because of the definition of needs_any_mod_global at line 4, characters 0-47.
 |}]
 [%%expect.type {|
 |}]
@@ -1807,8 +1807,8 @@ type ('a : any mod external_) t
 type s_record = #{ i1 : int; s : string; i2 : int }
 type s = s_record t
 [%%expect.error {|
-Line 1, characters 9-17:
-1 | type s = s_record t
+Line 4, characters 9-17:
+4 | type s = s_record t
              ^^^^^^^^
 Error: This type "s_record" should be an instance of type
          "('a : any mod external_)"
@@ -1816,7 +1816,7 @@ Error: This type "s_record" should be an instance of type
            immutable_data non_pointer
            & immutable_data
            & immutable_data non_pointer
-         because of the definition of s_record at line 1, characters 0-51.
+         because of the definition of s_record at line 3, characters 0-51.
        But the kind of s_record must be a subkind of any mod external_
          because of the definition of t at line 1, characters 0-31.
 |}]
@@ -1844,8 +1844,8 @@ let rec f : ('a : any mod separable & value). unit -> 'a -> 'a = fun () -> f ()
 let g (type a) (x : a) = f () x
 
 [%%expect.error {|
-Line 1, characters 30-31:
-1 | let g (type a) (x : a) = f () x
+Line 3, characters 30-31:
+3 | let g (type a) (x : a) = f () x
                                   ^
 Error: The value "x" has type "a" but an expression was expected of type
          "('a : '_representable_layout_17 separable & value)"
@@ -2089,8 +2089,8 @@ type ('a : any mod non_null) s
 
 type t : value_or_null & bits32 = #{ a : int; b : t s; c : int32 }
 [%%expect.error {|
-Line 1, characters 0-66:
-1 | type t : value_or_null & bits32 = #{ a : int; b : t s; c : int32 }
+Line 3, characters 0-66:
+3 | type t : value_or_null & bits32 = #{ a : int; b : t s; c : int32 }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t" is value non_pointer & value & value non_float
          because it is an unboxed record.
@@ -2108,8 +2108,8 @@ type ('a : any mod portable) s
 
 type t : value_or_null & bits32 = #{ a : int; b : t s; c : int32 }
 [%%expect.error {|
-Line 1, characters 0-66:
-1 | type t : value_or_null & bits32 = #{ a : int; b : t s; c : int32 }
+Line 3, characters 0-66:
+3 | type t : value_or_null & bits32 = #{ a : int; b : t s; c : int32 }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error:
        The kind of t is value_or_null & bits32
@@ -2126,9 +2126,9 @@ type ('a : any mod non_null) s
 type t : (value_or_null & bits32) mod non_null =
   #{ a : int; b : t s; c : int32 }
 [%%expect.error {|
-Lines 1-2, characters 0-34:
-1 | type t : (value_or_null & bits32) mod non_null =
-2 |   #{ a : int; b : t s; c : int32 }
+Lines 3-4, characters 0-34:
+3 | type t : (value_or_null & bits32) mod non_null =
+4 |   #{ a : int; b : t s; c : int32 }
 Error: The layout of type "t" is value non_pointer & value & value non_float
          because it is an unboxed record.
        But the layout of type "t" must be a sublayout of value_or_null & bits32
@@ -2146,9 +2146,9 @@ type ('a : any mod portable) s
 type t : (value_or_null & bits32) mod portable =
   #{ a : int; b : t s; c : int32 }
 [%%expect.error {|
-Lines 1-2, characters 0-34:
-1 | type t : (value_or_null & bits32) mod portable =
-2 |   #{ a : int; b : t s; c : int32 }
+Lines 3-4, characters 0-34:
+3 | type t : (value_or_null & bits32) mod portable =
+4 |   #{ a : int; b : t s; c : int32 }
 Error: The layout of type "t" is value non_pointer & value & value non_float
          because it is an unboxed record.
        But the layout of type "t" must be a sublayout of value_or_null & bits32
@@ -2166,8 +2166,8 @@ Error: The layout of type "t" is value non_pointer & value & value non_float
 external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity" [@@layout_poly]
 let bad (x : #(int * int)) : #(int * int * int) = magic_any x
 [%%expect.error {|
-Line 1, characters 60-61:
-1 | let bad (x : #(int * int)) : #(int * int * int) = magic_any x
+Line 2, characters 60-61:
+2 | let bad (x : #(int * int)) : #(int * int * int) = magic_any x
                                                                 ^
 Error: The value "x" has type "#(int * int)"
        but an expression was expected of type
@@ -2187,8 +2187,8 @@ Error: The value "x" has type "#(int * int)"
 external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity" [@@layout_poly]
 let bad (x : #(int# * int)) : #(int * int * int) = magic_any x
 [%%expect.error {|
-Line 1, characters 61-62:
-1 | let bad (x : #(int# * int)) : #(int * int * int) = magic_any x
+Line 2, characters 61-62:
+2 | let bad (x : #(int# * int)) : #(int * int * int) = magic_any x
                                                                  ^
 Error: The value "x" has type "#(int# * int)"
        but an expression was expected of type

@@ -12,6 +12,8 @@ type 'a t1 : value mod global = { x1 : 'a @@ global } [@@unboxed]
 type 'a t2 : value mod aliased = { x2 : 'a @@ aliased } [@@unboxed]
 type 'a t3 : value mod global = { x3 : 'a @@ global aliased } [@@unboxed]
 [%%expect.type {|
+type 'a t1 = { x1 : 'a @@ global; } [@@unboxed]
+type 'a t2 = { x2 : 'a @@ aliased; } [@@unboxed]
 type 'a t3 = { x3 : 'a @@ global; } [@@unboxed]
 |}]
 
@@ -44,6 +46,8 @@ let mk2 (x2 : 'a @ local) : 'a t2 @ local unique = { x2 }
 let mk3 (x3 : 'a) : 'a t3 @ unique = { x3 }
 
 [%%expect.type {|
+val mk1 : 'a -> 'a t1 @ unique
+val mk2 : 'a @ local -> 'a t2 @ local unique
 val mk3 : 'a -> 'a t3 @ unique
 |}]
 
@@ -81,6 +85,8 @@ let unmk2 ({ x2 } : 'a t2 @ local) : 'a @ local = x2
 let unmk3 ({ x3 } : 'a t3 @ local) : 'a = x3
 
 [%%expect.type {|
+val unmk1 : 'a t1 @ local -> 'a
+val unmk2 : 'a t2 @ local -> 'a @ local
 val unmk3 : 'a t3 @ local -> 'a
 |}]
 
@@ -132,6 +138,10 @@ type 'a mut4 = { mutable x4 : 'a @@ aliased }
 type 'a mut5 = { mutable x5 : 'a @@ local unique }
 
 [%%expect.type {|
+type 'a mut1 = { mutable x1 : 'a; }
+type 'a mut2 = { mutable x2 : 'a; }
+type 'a mut3 = { mutable x3 : 'a @@ local; }
+type 'a mut4 = { mutable x4 : 'a; }
 type 'a mut5 = { mutable x5 : 'a @@ local unique; }
 |}]
 
@@ -158,6 +168,9 @@ type w_aliased : value mod aliased
 type w_global : value mod global
 
 [%%expect.type {|
+type ('a : value mod global) u_global
+type ('a : value mod aliased) u_aliased
+type w_aliased : value mod aliased
 type w_global : value mod global
 |}]
 
@@ -170,7 +183,7 @@ Line 1, characters 13-22:
 Error: This type "w_aliased" should be an instance of type
          "('a : value mod global)"
        The kind of w_aliased is value mod aliased
-         because of the definition of w_aliased at line 1, characters 0-34.
+         because of the definition of w_aliased at line 5, characters 0-34.
        But the kind of w_aliased must be a subkind of value mod global
          because of the definition of u_global at line 1, characters 0-37.
 |}]

@@ -36,6 +36,10 @@ end = struct
 end
 
 [%%expect.type {|
+module Hidden_string : sig type t val hide : string -> t end
+module Hidden_int : sig type t : immediate val hide : int -> t end
+module Hidden_float_u :
+  sig type t : float64 mod global many val hide : float# -> t end
 module Hidden_int64_u :
   sig type t : bits64 mod global many val hide : int64_u -> t end
 |}]
@@ -294,6 +298,7 @@ let foo () =
   r.x
 
 [%%expect.type {|
+type r = { x : float; y : float; }
 val foo : unit -> float
 |}]
 
@@ -760,6 +765,7 @@ let weaken_immutable_data : 'a -> 'a @ contended once nonportable =
 
 let take_strong_immutable_data (x @ uncontended many portable) = ()
 [%%expect.type {|
+val weaken_immutable_data : 'a -> 'a @ once contended
 val take_strong_immutable_data : 'a @ portable -> unit
 |}]
 
@@ -768,6 +774,7 @@ let weaken_mutable_data : 'a -> 'a @ once nonportable =
 
 let take_strong_mutable_data (x @ many portable) = ()
 [%%expect.type {|
+val weaken_mutable_data : 'a -> 'a @ once
 val take_strong_mutable_data : 'a @ portable -> unit
 |}]
 

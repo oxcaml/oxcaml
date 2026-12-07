@@ -13,6 +13,8 @@ type 'a t
 
 type (_,_) eq = Refl : ('a,'a) eq
 [%%expect.type {|
+module X : sig type 'a t end
+type 'a t
 type (_, _) eq = Refl : ('a, 'a) eq
 |}]
 

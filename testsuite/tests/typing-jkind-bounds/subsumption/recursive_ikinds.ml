@@ -86,12 +86,14 @@ module My_list = struct
   type 'a t : immutable_data with 'a = 'a My_list.t
 end
 [%%expect.type {|
+module rec My_list : sig type 'a t = Nil | Cons of 'a * 'a My_list.t end
 module My_list : sig type 'a t = 'a My_list.t end
 |}]
 
 type my_int_list : immutable_data = Nil | Cons of int * my_int_list
 type my_int_list2 = Nil | Cons of int * my_int_list2
 [%%expect.type {|
+type my_int_list = Nil | Cons of int * my_int_list
 type my_int_list2 = Nil | Cons of int * my_int_list2
 |}]
 
@@ -125,6 +127,9 @@ module Foo = struct
   type 'a t : immutable_data with 'a = 'a Foo.t
 end
 [%%expect.type {|
+module rec My_list : sig type 'a t = Nil | Cons of 'a * 'a Foo.t end
+and Foo : sig type 'a t = 'a My_list.t end
+module My_list : sig type 'a t = 'a My_list.t end
 module Foo : sig type 'a t = 'a Foo.t end
 |}]
 
@@ -183,6 +188,31 @@ type t =
   ; mutable forwarding : Types.Forwarding.t
   }
 [%%expect.type {|
+type info
+module Types :
+  sig
+    module rec Ivar : sig type 'a t end
+    and Forwarding : sig type t = Parent of Monitor.t end
+    and Monitor :
+      sig
+        type t = {
+          name : info;
+          mutable next_error : exn Ivar.t;
+          mutable tails_for_all_errors : exn Tail.t;
+          mutable forwarding : Forwarding.t;
+        }
+      end
+    and Tail : sig type 'a t = { next : 'a Ivar.t; } end
+    type 'a ivar
+    and forwarding = Parent of monitor
+    and 'a tail = { next : 'a ivar; }
+    and monitor = {
+      name : info;
+      mutable next_error : exn ivar;
+      mutable tails_for_all_errors : exn tail;
+      mutable forwarding : forwarding;
+    }
+  end
 type t = {
   name : info;
   mutable next_error : exn Types.Ivar.t;
@@ -205,5 +235,6 @@ type t1
 type 'a t2 : immutable_data with 'a with t1 = Leaf of 'a | Node of 'a * t1 t2
 (* CR layouts v2.8: this should be accepted. Internal ticket 4770 *)
 [%%expect.type {|
+type t1
 type 'a t2 = Leaf of 'a | Node of 'a * t1 t2
 |}]

@@ -92,13 +92,13 @@ type b = a
 type u
 type t : value mod global with a = u
 [%%expect.error {|
-Line 1, characters 0-36:
-1 | type t : value mod global with a = u
+Line 4, characters 0-36:
+4 | type t : value mod global with a = u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "u" is value
-         because of the definition of u at line 1, characters 0-6.
+         because of the definition of u at line 3, characters 0-6.
        But the kind of type "u" must be a subkind of value mod global with a/2
-         because of the definition of t at line 1, characters 0-36.
+         because of the definition of t at line 4, characters 0-36.
 |}]
 [%%expect.type {|
 |}]
@@ -137,28 +137,6 @@ type a
 module M : S with type t = a = struct
   type t = a
 end
-[%%expect.error {|
-Lines 1-3, characters 0-3:
-1 | module M : S with type t = a = struct
-2 |   type t = a
-3 | end
-Error: Illegal shadowing of included module "M/2" by "M/3".
-Lines 1-9, characters 0-3:
-1 | module M : sig
-2 |   type a
-3 |   type t : value mod portable with a
-4 |   val a_is_int : (a, int) eq
-5 | end = struct
-6 |   type a = int
-7 |   type t : value mod portable with a
-8 |   let a_is_int : (a, int) eq = Eq
-9 | end
-  Module "M/2" came from this include.
-Line 1, characters 4-5:
-1 | let f (x : M.t @ nonportable) : M.t @ portable =
-        ^
-  The value "f" has no valid type if "M/2" is shadowed.
-|}]
 
 module _ : sig
   type t : value mod portable contended with M.t
@@ -166,10 +144,10 @@ end = struct
   type t : value mod portable
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t : value mod portable
-5 | end
+Lines 12-14, characters 6-3:
+12 | ......struct
+13 |   type t : value mod portable
+14 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t : value mod portable end
@@ -180,10 +158,31 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable contended with M.t
        The kind of the first is value mod portable
-         because of the definition of t at line 4, characters 2-29.
+         because of the definition of t at line 13, characters 2-29.
        But the kind of the first must be a subkind of
            value mod portable contended with M.t
-         because of the definition of t at line 2, characters 2-48.
+         because of the definition of t at line 11, characters 2-48.
+
+Lines 6-8, characters 0-3:
+6 | module M : S with type t = a = struct
+7 |   type t = a
+8 | end
+Error: Illegal shadowing of included module "M/2" by "M/3".
+Lines 3-11, characters 0-3:
+ 3 | module M : sig
+ 4 |   type a
+ 5 |   type t : value mod portable with a
+ 6 |   val a_is_int : (a, int) eq
+ 7 | end = struct
+ 8 |   type a = int
+ 9 |   type t : value mod portable with a
+10 |   let a_is_int : (a, int) eq = Eq
+11 | end
+  Module "M/2" came from this include.
+Line 13, characters 4-5:
+13 | let f (x : M.t @ nonportable) : M.t @ portable =
+         ^
+  The value "f" has no valid type if "M/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]
@@ -205,10 +204,10 @@ end = struct
   type t : value mod portable
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t : value mod portable
-5 | end
+Lines 14-16, characters 6-3:
+14 | ......struct
+15 |   type t : value mod portable
+16 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t : value mod portable end
@@ -219,10 +218,10 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable contended with M.u
        The kind of the first is value mod portable
-         because of the definition of t at line 4, characters 2-29.
+         because of the definition of t at line 15, characters 2-29.
        But the kind of the first must be a subkind of
            value mod portable contended with M.u
-         because of the definition of t at line 2, characters 2-48.
+         because of the definition of t at line 13, characters 2-48.
 |}]
 [%%expect.type {|
 |}]
@@ -426,10 +425,10 @@ end = struct
   type t
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t
-5 | end
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   type t
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -440,10 +439,10 @@ Error: Signature mismatch:
        is not included in
          type t : value mod forkable unyielding
        The kind of the first is value
-         because of the definition of t at line 4, characters 2-8.
+         because of the definition of t at line 5, characters 2-8.
        But the kind of the first must be a subkind of
            value mod forkable unyielding
-         because of the definition of t at line 2, characters 2-37.
+         because of the definition of t at line 3, characters 2-37.
 |}]
 [%%expect.type {|
 |}]
@@ -455,10 +454,10 @@ end = struct
   type t
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t
-5 | end
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   type t
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -469,9 +468,9 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable
        The kind of the first is value
-         because of the definition of t at line 4, characters 2-8.
+         because of the definition of t at line 5, characters 2-8.
        But the kind of the first must be a subkind of value mod portable
-         because of the definition of t at line 2, characters 2-39.
+         because of the definition of t at line 3, characters 2-39.
 |}]
 [%%expect.type {|
 |}]
@@ -552,10 +551,10 @@ end
 (* CR layouts v2.8: this should be accepted because module types should be best
    (once we start giving them proper kinds). Internal ticket 5126 *)
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t
-5 | end
+Lines 7-9, characters 6-3:
+7 | ......struct
+8 |   type t
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -566,10 +565,10 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable with s
        The kind of the first is value
-         because of the definition of t at line 4, characters 2-8.
+         because of the definition of t at line 8, characters 2-8.
        But the kind of the first must be a subkind of
            value mod portable with s
-         because of the definition of t at line 2, characters 2-36.
+         because of the definition of t at line 6, characters 2-36.
 |}]
 [%%expect.type {|
 |}]
@@ -581,10 +580,10 @@ end = struct
   type t
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t
-5 | end
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   type t
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -595,9 +594,9 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable
        The kind of the first is value
-         because of the definition of t at line 4, characters 2-8.
+         because of the definition of t at line 5, characters 2-8.
        But the kind of the first must be a subkind of value mod portable
-         because of the definition of t at line 2, characters 2-36.
+         because of the definition of t at line 3, characters 2-36.
 |}]
 [%%expect.type {|
 |}]
@@ -609,10 +608,10 @@ end = struct
   type t : value mod many
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t : value mod many
-5 | end
+Lines 4-6, characters 6-3:
+4 | ......struct
+5 |   type t : value mod many
+6 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t : value mod many end
@@ -623,9 +622,9 @@ Error: Signature mismatch:
        is not included in
          type t : value mod many portable
        The kind of the first is value mod many
-         because of the definition of t at line 4, characters 2-25.
+         because of the definition of t at line 5, characters 2-25.
        But the kind of the first must be a subkind of value mod many portable
-         because of the definition of t at line 2, characters 2-41.
+         because of the definition of t at line 3, characters 2-41.
 |}]
 [%%expect.type {|
 |}]

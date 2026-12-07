@@ -707,7 +707,17 @@ let f_disamb (type a) (t : a t) (a : bool ref) (b : a ref) =
 type _ t =
       | A : [ `A ] t
       | B : [ `B ] t
+
+let foo : type a. a t -> a t =
+  function (A | B) as t -> t
 [%%expect.error {|
+Line 6, characters 16-17:
+6 |   function (A | B) as t -> t
+                    ^
+Error: This pattern matches values of type "[ `B ] t"
+       but a pattern was expected which matches values of type "[ `A ] t"
+       These two variant types have no intersection
+
 Lines 1-3, characters 0-20:
 1 | type _ t =
 2 |       | A : [ `A ] t
@@ -722,17 +732,6 @@ Line 1, characters 4-21:
 1 | let trivial_annotated (type a) (t : a t) =
         ^^^^^^^^^^^^^^^^^
   The value "trivial_annotated" has no valid type if "t/2" is shadowed.
-|}]
-
-let foo : type a. a t -> a t =
-  function (A | B) as t -> t
-[%%expect.error {|
-Line 2, characters 16-17:
-2 |   function (A | B) as t -> t
-                    ^
-Error: This pattern matches values of type "[ `B ] t"
-       but a pattern was expected which matches values of type "[ `A ] t"
-       These two variant types have no intersection
 |}]
 [%%expect.type {|
 |}]

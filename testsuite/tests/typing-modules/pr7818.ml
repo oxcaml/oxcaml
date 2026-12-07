@@ -101,8 +101,8 @@ module M = Make1 (struct module Term0 =
   struct module Id = struct let x = "a" end end module T = Term0 end);;
 M.Id.x;;
 [%%expect.error {|
-Line 1, characters 0-6:
-1 | M.Id.x;;
+Line 3, characters 0-6:
+3 | M.Id.x;;
     ^^^^^^
 Error: Unbound value "M.Id.x"
 |}]
@@ -143,23 +143,6 @@ module M = Make1(IS);;
    Mtype.nondep_supertype anyway *)
 type (_,_) eq = Eq : ('a,'a) eq
 module MkT(X : Set.OrderedType) = Set.Make(X)
-[%%expect.error {|
-Line 1, characters 0-45:
-1 | module MkT(X : Set.OrderedType) = Set.Make(X)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included module "MkT/2" by "MkT/1".
-Line 1, characters 0-43:
-1 | module MkT(X : sig end) = struct type t end
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Module "MkT/2" came from this include.
-Lines 1-5, characters 0-3:
-1 | module Make1 (T' : S)  = struct
-2 |   module Id = T'.T.Id
-3 |   module Id2 = Id
-4 |   type t = T'.t
-5 | end..
-  The module "Make1" has no valid type if "MkT/2" is shadowed.
-|}]
 module type S = sig
   module Term0 : Set.OrderedType with type t = int
   module T = Term0
@@ -172,11 +155,13 @@ module M' = F(M);;
 module type S' = module type of M';;
 module Asc = struct type t = int let compare x y = x - y end;;
 module Desc = struct type t = int let compare x y = y - x end;;
-module rec M1 : S' with module Term0 := Asc and module T := Desc = M1
+module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
+(* And now we have a witness of MkT(Asc).t = MkT(Desc).t ... *)
+let (E eq : M1.u) = (E Eq : M1.t);;
 [%%expect.error {|
-Line 1, characters 0-69:
-1 | module rec M1 : S' with module Term0 := Asc and module T := Desc = M1
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 15, characters 0-69:
+15 | module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "M.t"
        Constructors do not match:
          "E of (MkT(M.T).t, MkT(M.T).t) eq"
@@ -186,14 +171,27 @@ Error: This variant or record definition does not match that of type "M.t"
          "(MkT(Desc).t, MkT(Desc).t) eq"
        Type "MkT(M.T).t" = "Set.Make(M.Term0).t" is not equal to type
          "MkT(Desc).t" = "Set.Make(Desc).t"
-|}];;
-(* And now we have a witness of MkT(Asc).t = MkT(Desc).t ... *)
-let (E eq : M1.u) = (E Eq : M1.t);;
-[%%expect.error {|
-Line 1, characters 12-14:
-1 | let (E eq : M1.u) = (E Eq : M1.t);;
-                ^^
+
+Line 17, characters 12-14:
+17 | let (E eq : M1.u) = (E Eq : M1.t);;
+                 ^^
 Error: Unbound module "M1"
+
+Line 2, characters 0-45:
+2 | module MkT(X : Set.OrderedType) = Set.Make(X)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included module "MkT/2" by "MkT/1".
+Line 1, characters 0-43:
+1 | module MkT(X : sig end) = struct type t end
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Module "MkT/2" came from this include.
+Lines 8-12, characters 0-3:
+ 8 | module Make1 (T' : S)  = struct
+ 9 |   module Id = T'.T.Id
+10 |   module Id2 = Id
+11 |   type t = T'.t
+12 | end..
+  The module "Make1" has no valid type if "MkT/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]

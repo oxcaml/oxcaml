@@ -35,6 +35,7 @@ external foo : int -> (int16 [@untagged]) = "" "foo"
 external foo : (int8 [@untagged]) -> int = "" "foo"
 external foo : (int16 [@untagged]) -> int = "" "foo"
 [%%expect.type {|
+external foo : (int8 [@untagged]) -> int = "" "foo"
 external foo : (int16 [@untagged]) -> int = "" "foo"
 |}]
 
@@ -42,6 +43,7 @@ external foo : (int16 [@untagged]) -> int = "" "foo"
 external foo : int -> (int8 [@unboxed]) = "" "foo"
 external foo : int -> (int16 [@unboxed]) = "" "foo"
 [%%expect.type {|
+external foo : int -> (int8 [@untagged]) = "" "foo"
 external foo : int -> (int16 [@untagged]) = "" "foo"
 |}]
 
@@ -50,5 +52,6 @@ external foo : int -> (int8 [@untagged]) = "" "foo" [@@warning "-182"]
 external foo : int -> (int16 [@untagged])
   = "" "foo" [@@warning "-untagged-external-small-int-return"]
 [%%expect.type {|
+external foo : int -> (int8 [@untagged]) = "" "foo"
 external foo : int -> (int16 [@untagged]) = "" "foo"
 |}]

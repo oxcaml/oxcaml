@@ -10,13 +10,15 @@ type t = M.t
 
 let x : M.t = S
 [%%expect.error {|
-Line 1, characters 14-15:
-1 | let x : M.t = S
+Line 5, characters 14-15:
+5 | let x : M.t = S
                   ^
 Error: This variant expression is expected to have type "t"
        There is no constructor "S" within type "t"
 |}]
 [%%expect.type {|
+module M : sig type t = T end
+type t = M.t
 |}]
 
 module M = struct
@@ -27,13 +29,15 @@ type c = M.c
 
 let () = (new M.c)#bar
 [%%expect.error {|
-Line 1, characters 9-18:
-1 | let () = (new M.c)#bar
+Line 7, characters 9-18:
+7 | let () = (new M.c)#bar
              ^^^^^^^^^
 Error: This expression has type "c"
        It has no method "bar"
 |}]
 [%%expect.type {|
+module M : sig class c : object method foo : int end end
+type c = M.c
 |}]
 
 
@@ -47,13 +51,15 @@ type pair = Pair : 'a ty * 'a -> pair
 let f = function
   | Pair (Char, x) -> x + 1
 [%%expect.error {|
-Line 2, characters 22-23:
-2 |   | Pair (Char, x) -> x + 1
+Line 9, characters 22-23:
+9 |   | Pair (Char, x) -> x + 1
                           ^
 Error: The value "x" has type "$a" but an expression was expected of type "int"
        Hint: "$a" is an existential type bound by the constructor "Pair".
 |}]
 [%%expect.type {|
+type _ ty = Char : char ty
+type pair = Pair : 'a ty * 'a -> pair
 |}]
 
 type _ ty = Char : char ty
@@ -64,8 +70,8 @@ type pair = Pair : 'a ty * 'a -> pair
 let f = function
   | Pair (Char, x) -> if true then x else 'd'
 [%%expect.error {|
-Line 2, characters 35-36:
-2 |   | Pair (Char, x) -> if true then x else 'd'
+Line 7, characters 35-36:
+7 |   | Pair (Char, x) -> if true then x else 'd'
                                        ^
 Error: The value "x" has type "$a" but an expression was expected of type "'a"
        This instance of "$a" is ambiguous:
@@ -73,14 +79,16 @@ Error: The value "x" has type "$a" but an expression was expected of type "'a"
        Hint: "$a" is an existential type bound by the constructor "Pair".
 |}]
 [%%expect.type {|
+type _ ty = Char : char ty
+type pair = Pair : 'a ty * 'a -> pair
 |}]
 
 (** Cycle type definitions *)
 
 type 'a t = 'a t
 [%%expect.error {|
-Line 1, characters 0-16:
-1 | type 'a t = 'a t
+Line 3, characters 0-16:
+3 | type 'a t = 'a t
     ^^^^^^^^^^^^^^^^
 Error: The type abbreviation "t" is cyclic:
          "'a t" = "'a t"
@@ -145,8 +153,8 @@ Error: The definition of "A.t" contains a cycle:
 
 type 'a t = 'a t
 [%%expect.error {|
-Line 1, characters 0-16:
-1 | type 'a t = 'a t
+Line 3, characters 0-16:
+3 | type 'a t = 'a t
     ^^^^^^^^^^^^^^^^
 Error: The type abbreviation "t" is cyclic:
          "'a t" = "'a t"

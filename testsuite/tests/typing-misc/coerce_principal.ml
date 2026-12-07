@@ -7,6 +7,7 @@ type t1 = A
 type t2 = A
 
 [%%expect.type {|
+type t1 = A
 type t2 = A
 |}]
 

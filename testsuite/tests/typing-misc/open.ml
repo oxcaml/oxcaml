@@ -12,6 +12,7 @@ end;;
 (* parens *)
 type x = A.(r * s * t);;
 [%%expect.type {|
+module A : sig type r = int type s = string type t = unit end
 type x = A.r * A.s * A.t
 |}];;
 
@@ -31,5 +32,7 @@ end
 
 type t = Comparable.(module S)
 [%%expect.type {|
+module Comparable :
+  sig module type S = sig type t val compare : t -> t -> int end end
 type t = (module Comparable.S)
 |}];;

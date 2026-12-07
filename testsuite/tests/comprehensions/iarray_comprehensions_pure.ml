@@ -469,6 +469,7 @@ let t = (module struct
   let x = 3
 end : S);;
 [%%expect.type {|
+module type S = sig type t val x : t end
 val t : (module S)
 |}];;
 

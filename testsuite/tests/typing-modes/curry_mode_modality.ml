@@ -16,6 +16,8 @@ module No_modality : No_modality = struct
   let f _ () = ()
 end
 [%%expect.type {|
+module type No_modality =
+  sig val f : 'a @ portable contended -> unit -> unit end
 module No_modality : No_modality
 |}]
 
@@ -37,6 +39,8 @@ module Modality : Modality = struct
   let f _ () = ()
 end
 [%%expect.type {|
+module type Modality =
+  sig val f : 'a @ portable contended -> unit -> unit @@ portable end
 module Modality : Modality
 |}]
 
@@ -52,6 +56,8 @@ module Modality_uncontended_arg : Modality_uncontended_arg = struct
   let f _ () = ()
 end
 [%%expect.type {|
+module type Modality_uncontended_arg =
+  sig val f : 'a @ portable -> unit -> unit @@ portable end
 module Modality_uncontended_arg : Modality_uncontended_arg
 |}]
 
@@ -75,6 +81,11 @@ module Default : Default = struct
   let g _ () = ()
 end
 [%%expect.type {|
+module type Default =
+  sig
+    val f : 'a @ portable contended -> unit -> unit @@ portable
+    val g : 'a @ portable contended -> unit -> unit
+  end
 module Default : Default
 |}]
 
@@ -104,6 +115,11 @@ module Module_modality : Module_modality = struct
   module M = No_modality
 end
 [%%expect.type {|
+module type Module_modality =
+  sig
+    module M :
+      sig val f : 'a @ portable contended -> (unit -> unit) @@ portable end
+  end
 module Module_modality : Module_modality
 |}]
 
@@ -131,6 +147,11 @@ module Module_modality_prefix : Module_modality_prefix = struct
   module M = No_modality
 end
 [%%expect.type {|
+module type Module_modality_prefix =
+  sig
+    module M :
+      sig val f : 'a @ portable contended -> (unit -> unit) @@ portable end
+  end
 module Module_modality_prefix : Module_modality_prefix
 |}]
 
@@ -156,10 +177,10 @@ module Default_module : Default_module = struct
   module M = No_modality
 end
 [%%expect.error {|
-Lines 1-3, characters 41-3:
-1 | .........................................struct
-2 |   module M = No_modality
-3 | end
+Lines 9-11, characters 41-3:
+ 9 | .........................................struct
+10 |   module M = No_modality
+11 | end
 Error: Signature mismatch:
        Modules do not match:
          sig module M = No_modality end
@@ -181,6 +202,11 @@ Error: Signature mismatch:
        The return mode was expected to be "portable" but is "nonportable"
 |}]
 [%%expect.type {|
+module type Default_module =
+  sig
+    module M :
+      sig val f : 'a @ portable contended -> unit -> unit @@ portable end
+  end
 |}]
 
 
@@ -192,6 +218,8 @@ end
 
 module Include_modality : Include_modality = No_modality
 [%%expect.type {|
+module type Include_modality =
+  sig val f : 'a @ portable contended -> (unit -> unit) @@ portable end
 module Include_modality : Include_modality
 |}]
 

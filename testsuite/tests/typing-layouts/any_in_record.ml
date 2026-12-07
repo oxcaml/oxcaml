@@ -6,14 +6,14 @@
 [@@@oxpect.stop_after "lambda"]
 
 open Stdlib_stable
+
+type ('a : any) t = { fst : 'a; mutable snd : 'a }
 [%%expect.error {|
 Line 1, characters 5-18:
 1 | open Stdlib_stable
          ^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_stable"
 |}]
-
-type ('a : any) t = { fst : 'a; mutable snd : 'a }
 [%%expect.type {|
 |}]
 
@@ -233,31 +233,30 @@ let test_secret_float =
 
 type a : any
 type t = { t : a } [@@unboxed]
+let f { t } = t
 [%%expect.error {|
-Line 1, characters 0-30:
-1 | type t = { t : a } [@@unboxed]
+Line 3, characters 6-11:
+3 | let f { t } = t
+          ^^^^^
+Error: This expression has type "('a : '_representable_layout_1)"
+       but an expression was expected of type "t"
+       The layout of t is any
+         because of the definition of t at line 2, characters 0-30.
+       But the layout of t must be representable
+         because it's the record type used in a projection.
+
+Line 2, characters 0-30:
+2 | type t = { t : a } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-50:
-1 | type ('a : any) t = { fst : 'a; mutable snd : 'a }
+Line 3, characters 0-50:
+3 | type ('a : any) t = { fst : 'a; mutable snd : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
 Line 1, characters 4-7:
 1 | let fst (type a : bits64) (t : a t) =
         ^^^
   The value "fst" has no valid type if "t/2" is shadowed.
-|}]
-let f { t } = t
-[%%expect.error {|
-Line 1, characters 6-11:
-1 | let f { t } = t
-          ^^^^^
-Error: This expression has type "('a : '_representable_layout_1)"
-       but an expression was expected of type "t"
-       The layout of t is any
-         because of the definition of t at line 1, characters 0-30.
-       But the layout of t must be representable
-         because it's the record type used in a projection.
 |}]
 [%%expect.type {|
 |}]
@@ -367,7 +366,7 @@ Line 1, characters 6-11:
           ^^^^^
 Error: Record element types must have a representable layout.
        The kind of a/2 is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a/2 must be representable
          because it's the type of a field in a record being projected from.
 |}]
@@ -381,7 +380,7 @@ Line 1, characters 10-11:
               ^
 Error: Record element types must have a representable layout.
        The kind of a/2 is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a/2 must be representable
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
@@ -396,7 +395,7 @@ Line 1, characters 23-35:
                            ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The kind of a is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
@@ -410,7 +409,7 @@ Line 1, characters 14-26:
                   ^^^^^^^^^^^^
 Error: Values of fields must be representable.
        The kind of a is k
-         because of the definition of a at line 1, characters 0-10.
+         because of the definition of a at line 2, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field being assigned a value.
 |}]
@@ -451,6 +450,7 @@ module Substitution_mismatch_with_abstract_kinds : sig
 end with kind_ k := float64 and type a := float# = struct
   type t = { a : float# }
 end
+let f c { M.a = a } = if c then a else #0.
 [%%expect.error {|
 Lines 5-7, characters 51-3:
 5 | ...................................................struct
@@ -467,11 +467,9 @@ Error: Signature mismatch:
          type t = { a : float#; }
        Their internal representations differ:
        the first declaration has a fixed representation while the other varies.
-|}]
-let f c { M.a = a } = if c then a else #0.
-[%%expect.error {|
-Line 1, characters 10-11:
-1 | let f c { M.a = a } = if c then a else #0.
+
+Line 8, characters 10-11:
+8 | let f c { M.a = a } = if c then a else #0.
               ^
 Error: Unbound module "M"
 |}]

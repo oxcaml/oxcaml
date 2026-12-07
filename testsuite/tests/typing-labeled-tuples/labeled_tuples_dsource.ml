@@ -14,16 +14,15 @@ val x : x:int * y:int
 
 (* Attribute should prevent punning *)
 let z = 5
+let y = ~z, ~z':z, ~z1:(z [@attr])
 [%%expect.dump {|
 
 let z = 5;;
-|}]
-let y = ~z, ~z':z, ~z1:(z [@attr])
-[%%expect.dump {|
 
 let y = (~z, ~z':z, ~z1:((z)[@attr ]));;
 |}]
 [%%expect.type {|
+val z : int
 val y : z:int * z':int * z1:int
 |}]
 

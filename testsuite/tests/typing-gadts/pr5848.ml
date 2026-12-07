@@ -18,5 +18,7 @@ let of_type: type a. a -> a = fun x ->
   | Eq -> 5
 ;;
 [%%expect.type {|
+module B :
+  sig type (_, _) t = Eq : ('a, 'a) t val f : 'a -> 'b -> ('a, 'b) t end
 val of_type : 'a -> 'a
 |}];;

@@ -20,6 +20,9 @@ type 'a predef_eval = 'a eval
 type 'a eval
 let f_override (x : 'a eval) = x
 [%%expect.type {|
+val f_predef : 'a eval -> 'a eval
+type 'a predef_eval = 'a eval
+type 'a eval
 val f_override : 'a eval -> 'a eval
 |}]
 

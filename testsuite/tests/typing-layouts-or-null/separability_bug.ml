@@ -13,6 +13,7 @@ module type S = sig
 end
 
 [%%expect.type {|
+type t = int or_null
 module type S = sig type t : any separable end
 |}]
 
@@ -66,6 +67,7 @@ let peek  (aon : 'a portended or_null) =
   | Null -> assert false
 ;;
 [%%expect.type {|
+type ('a : value_or_null) portended = { a : 'a; } [@@unboxed]
 val peek : ('a : value_maybe_separable) 'b. 'a portended or_null -> 'b
 |}]
 

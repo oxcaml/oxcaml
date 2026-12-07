@@ -16,5 +16,6 @@ module M : sig type t = int val f : [< `Foo of t & int & string ] -> unit end
 type t = int
 let f (x : [< `Foo of t & int & string]) = () ;;
 [%%expect.type {|
+type t = int
 val f : [< `Foo of t & int & string ] -> unit
 |}]

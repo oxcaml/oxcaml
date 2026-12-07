@@ -36,16 +36,15 @@ external six_source :
 (* Reject the legacy float form *)
 external hyp : (w [@elide_void]) -> float -> float -> float
   = "caml_hypot_float" "caml_hypot" "float"
+let f x = hyp (w ()) x 4.0
 [%%expect.error {|
 Lines 1-2, characters 0-43:
 1 | external hyp : (w [@elide_void]) -> float -> float -> float
 2 |   = "caml_hypot_float" "caml_hypot" "float"
 Error: Cannot use "float" in conjunction with types of non-value layouts.
-|}]
-let f x = hyp (w ()) x 4.0
-[%%expect.error {|
-Line 1, characters 10-13:
-1 | let f x = hyp (w ()) x 4.0
+
+Line 3, characters 10-13:
+3 | let f x = hyp (w ()) x 4.0
               ^^^
 Error: Unbound value "hyp"
 |}]
@@ -162,15 +161,15 @@ external id_w : w:(w [@elide_void]) -> 'a -> 'a = "%identity"
 let gen = id_w ~w:(w ()) (fun x -> x)
 let gen_reordered = id_w (fun x -> x) ~w:(w ())
 let weak = id_w ~w:(w ()) (ref [])
+let weak_over = id_w ~w:(w ()) (fun () -> ref []) ()
 [%%expect.error {|
-Line 1, characters 4-8:
-1 | let weak = id_w ~w:(w ()) (ref [])
+Line 4, characters 4-8:
+4 | let weak = id_w ~w:(w ()) (ref [])
         ^^^^
 Error: The type of this expression, "'_weak1 list ref",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
-let weak_over = id_w ~w:(w ()) (fun () -> ref []) ()
 [%%expect.type {|
 |}]
 

@@ -14,8 +14,8 @@ type t_void : void
 let () = match (assert false : t_any) with _ -> ()
 
 [%%expect.error {|
-Line 1, characters 15-37:
-1 | let () = match (assert false : t_any) with _ -> ()
+Line 5, characters 15-37:
+5 | let () = match (assert false : t_any) with _ -> ()
                    ^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_1)"
@@ -25,14 +25,16 @@ Error: This expression has type "t_any" but an expression was expected of type
          because a value of this type is matched against a pattern.
 |}]
 [%%expect.type {|
+type t_any : any
+type t_void : void
 |}]
 
 (* Constructor_arg_projection *)
 type t = A of t_any
 let f (A _) = ()
 [%%expect.error {|
-Line 1, characters 9-10:
-1 | let f (A _) = ()
+Line 2, characters 9-10:
+2 | let f (A _) = ()
              ^
 Error: Constructor arguments being projected must be representable.
        The layout of t_any is any
@@ -41,6 +43,7 @@ Error: Constructor arguments being projected must be representable.
          because it's the type of a constructor argument being projected.
 |}]
 [%%expect.type {|
+type t = A of t_any
 |}]
 
 (* Constructor_arg_assignment *)
@@ -80,8 +83,8 @@ Error: This type "t_any" should be an instance of type
 type t = {a: t_any}
 let f (t: t) = t.a
 [%%expect.error {|
-Line 1, characters 15-18:
-1 | let f (t: t) = t.a
+Line 2, characters 15-18:
+2 | let f (t: t) = t.a
                    ^^^
 Error: Record element types must have a representable layout.
        The layout of t_any is any
@@ -90,6 +93,7 @@ Error: Record element types must have a representable layout.
          because it's the type of a field in a record being projected from.
 |}]
 [%%expect.type {|
+type t = { a : t_any; }
 |}]
 
 (* Record_assignment *)
@@ -262,6 +266,8 @@ end
 
 module G (X : U) = struct type u = int end
 [%%expect.type {|
+module type S = sig val x : t_any val y : int end
+module type U = sig val y : int end
 module G : functor (X : U) -> sig type u = int end
 |}]
 

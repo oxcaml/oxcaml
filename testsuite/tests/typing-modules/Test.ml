@@ -83,8 +83,8 @@ module type A = sig type t = X of int end;;
 type u = X of bool;;
 module type B = A with type t = u;; (* fail *)
 [%%expect.error {|
-Line 1, characters 23-33:
-1 | module type B = A with type t = u;; (* fail *)
+Line 3, characters 23-33:
+3 | module type B = A with type t = u;; (* fail *)
                            ^^^^^^^^^^
 Error: This variant or record definition does not match that of type "u"
        Constructors do not match:
@@ -115,8 +115,8 @@ Error: Multiple definition of the extension constructor name "Foo".
 module F(X : sig end) = struct let x = 3 end;;
 F.x;; (* fail *)
 [%%expect.error {|
-Line 1, characters 0-1:
-1 | F.x;; (* fail *)
+Line 2, characters 0-1:
+2 | F.x;; (* fail *)
     ^
 Error: The module "F" is a functor, it cannot have any components
 |}]
@@ -133,8 +133,8 @@ Line 1, characters 0-10:
 1 | type -'a t
     ^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 0-45:
-1 | class type c = object method m : [ `A ] t end;;
+Line 2, characters 0-45:
+2 | class type c = object method m : [ `A ] t end;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   The class type "c" has no valid type if "t/2" is shadowed.
 |}]

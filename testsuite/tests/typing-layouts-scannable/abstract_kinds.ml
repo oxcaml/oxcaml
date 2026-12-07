@@ -155,6 +155,8 @@ end
 
 (* Scannable axes accumulate through a chain of kind aliases. *)
 kind_ k
+kind_ k2 = k mod separable
+kind_ k3 = k2 mod non_null
 [%%expect.error {|
 Line 1, characters 0-7:
 1 | kind_ k
@@ -164,13 +166,11 @@ Line 1, characters 0-7:
 1 | kind_ k
     ^^^^^^^
   Kind "k/2" came from this include.
-Line 1, characters 0-22:
-1 | type t : k non_pointer
+Line 2, characters 0-22:
+2 | type t : k non_pointer
     ^^^^^^^^^^^^^^^^^^^^^^
   The type "t" has no valid kind if "k/2" is shadowed.
 |}]
-kind_ k2 = k mod separable
-kind_ k3 = k2 mod non_null
 [%%expect.type {|
 |}]
 
@@ -183,12 +183,12 @@ module type Incompatible = sig
   val f : ('a : k mod separable). 'a a -> 'a a
 end
 [%%expect.error {|
-Line 3, characters 10-46:
-3 |   val f : ('a : k mod separable). 'a a -> 'a a
+Line 4, characters 10-46:
+4 |   val f : ('a : k mod separable). 'a a -> 'a a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k separable non_null
-         because of the definition of a at line 2, characters 2-30.
+         because of the definition of a at line 3, characters 2-30.
 |}]
 [%%expect.type {|
 |}]

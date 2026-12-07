@@ -6,8 +6,8 @@
 type ab = [ `A | `B ];;
 let f (x : [`A]) = match x with #ab -> 1;;
 [%%expect.error {|
-Line 1, characters 32-35:
-1 | let f (x : [`A]) = match x with #ab -> 1;;
+Line 2, characters 32-35:
+2 | let f (x : [`A]) = match x with #ab -> 1;;
                                     ^^^
 Error: This pattern matches values of type "[? `A | `B ]"
        but a pattern was expected which matches values of type "[ `A ]"
@@ -46,28 +46,26 @@ function Some `A, A -> 1 | Some `A, B -> 1
        | Some _, A -> 2  | None, A -> 3 | _, B -> 4;;
 function A, `A -> 1 | A, `B -> 2 | B, _ -> 3;;
 function `A, A -> 1 | `B, A -> 2 | _, B -> 3;;
-function (`A|`B), _ -> 0 | _,(`A|`B) -> 1
+function (`A|`B), _ -> 0 | _,(`A|`B) -> 1;;
+function `B,1 -> 1 | _,1 -> 2;;
+function 1,`B -> 1 | 1,_ -> 2;;
 [%%expect.warn {|
-Line 1, characters 0-41:
-1 | function (`A|`B), _ -> 0 | _,(`A|`B) -> 1
+Line 9, characters 0-41:
+9 | function (`A|`B), _ -> 0 | _,(`A|`B) -> 1;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
     "(`AnyOtherTag, `AnyOtherTag)"
-|}];;
-function `B,1 -> 1 | _,1 -> 2
-[%%expect.warn {|
-Line 1, characters 0-29:
-1 | function `B,1 -> 1 | _,1 -> 2
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Line 10, characters 0-29:
+10 | function `B,1 -> 1 | _,1 -> 2;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(_, 0)"
-|}];;
-function 1,`B -> 1 | 1,_ -> 2;;
-[%%expect.warn {|
-Line 1, characters 0-29:
-1 | function 1,`B -> 1 | 1,_ -> 2;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Line 11, characters 0-29:
+11 | function 1,`B -> 1 | 1,_ -> 2;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(0, _)"
 |}]
@@ -85,18 +83,17 @@ let f x (g : [< `Foo]) =
 |}];;
 
 (* PR#6124 *)
-let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ()
+let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ();;
+let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
 [%%expect.error {|
 Line 1, characters 61-63:
-1 | let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ()
+1 | let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ();;
                                                                  ^^
 Error:    The type "'a" does not expand to a polymorphic variant type
 Hint: Did you mean "`a"?
-|}];;
-let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
-[%%expect.error {|
-Line 1, characters 36-38:
-1 | let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
+
+Line 2, characters 36-38:
+2 | let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
                                         ^^
 Error:    The type "'a" does not expand to a polymorphic variant type
 Hint: Did you mean "`a"?
@@ -117,8 +114,8 @@ type 'a foo = 'a constraint 'a = [< `Tag of & int ]
 type t = private [> `A of string ];;
 function (`A x : t) -> x;;
 [%%expect.warn {|
-Line 1, characters 0-24:
-1 | function (`A x : t) -> x;;
+Line 2, characters 0-24:
+2 | function (`A x : t) -> x;;
     ^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "`<some private tag>"
@@ -153,8 +150,8 @@ Error: This alias is bound to type "[ `B ]" but is used as an instance of type
 type t = private [< `A]
 let f: t -> [ `A ] = fun x -> x
 [%%expect.error {|
-Line 1, characters 30-31:
-1 | let f: t -> [ `A ] = fun x -> x
+Line 2, characters 30-31:
+2 | let f: t -> [ `A ] = fun x -> x
                                   ^
 Error: The value "x" has type "t" but an expression was expected of type "[ `A ]"
        The first variant type is private, it may not allow the tag(s) "`A"
@@ -169,8 +166,8 @@ type ('a,'b,'c,'d,'e) a = [ `A of ('d,'a,'e,'c,'b) b ]
 and  ('a,'b,'c,'d,'e) b = [ `B of ('c,'d,'e,'a,'b) c ]
 and  ('a,'b,'c,'d,'e) c = [ `C of ('a,'b,'c,'d,'e) a ]
 [%%expect.error {|
-Line 1, characters 0-54:
-1 | type ('a,'b,'c,'d,'e) a = [ `A of ('d,'a,'e,'c,'b) b ]
+Line 3, characters 0-54:
+3 | type ('a,'b,'c,'d,'e) a = [ `A of ('d,'a,'e,'c,'b) b ]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This recursive type is not regular.
        The type constructor "a" is defined as
@@ -221,8 +218,8 @@ Error: The type of this expression,
 
 let f (x:[`X of int]) = (x:[`X])
 [%%expect.error {|
-Line 1, characters 25-26:
-1 | let f (x:[`X of int]) = (x:[`X])
+Line 5, characters 25-26:
+5 | let f (x:[`X of int]) = (x:[`X])
                              ^
 Error: The value "x" has type "[ `X of int ]"
        but an expression was expected of type "[ `X ]"
@@ -248,8 +245,8 @@ Error: The value "x" has type "[ `X of int ]"
 
 let f (x:[<`X of & int & float]) = (x:[`X])
 [%%expect.error {|
-Line 1, characters 36-37:
-1 | let f (x:[<`X of & int & float]) = (x:[`X])
+Line 3, characters 36-37:
+3 | let f (x:[<`X of & int & float]) = (x:[`X])
                                         ^
 Error: The value "x" has type "[< `X of & int & float ]"
        but an expression was expected of type "[ `X ]"
@@ -265,8 +262,8 @@ let rec f = function `A -> 0 | `B s -> int_of_string s | `R x -> f x
 
 let g (x:[`A | `R of rt]) = f x
 [%%expect.error {|
-Line 1, characters 30-31:
-1 | let g (x:[`A | `R of rt]) = f x
+Line 4, characters 30-31:
+4 | let g (x:[`A | `R of rt]) = f x
                                   ^
 Error: The value "x" has type "[ `A | `R of rt ]"
        but an expression was expected of type "[< `A | `R of 'a ] as 'a"
@@ -283,8 +280,8 @@ Error: The value "x" has type "[ `A | `R of rt ]"
 (* #13706 *)
 let f x = (x : [ `Foo of int ] :> [ `Foo | `Bar ])
 [%%expect.error {|
-Line 1, characters 10-50:
-1 | let f x = (x : [ `Foo of int ] :> [ `Foo | `Bar ])
+Line 4, characters 10-50:
+4 | let f x = (x : [ `Foo of int ] :> [ `Foo | `Bar ])
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "[ `Foo of int ]" is not a subtype of "[ `Bar | `Foo ]"
        Types for tag "`Foo" are incompatible

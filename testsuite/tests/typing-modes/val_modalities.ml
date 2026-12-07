@@ -16,6 +16,9 @@ module type E2E = Empty -> Empty
 
 let uncontended_use (_ @ uncontended) = ()
 [%%expect.type {|
+type r = { mutable x : string; }
+module type Empty = sig end
+module type E2E = Empty -> Empty
 val uncontended_use : 'a -> unit
 |}]
 
@@ -458,6 +461,9 @@ end
 
 let _ = portable_use M.length
 [%%expect.type {|
+module M :
+  sig external length : string -> int @@ portable = "%string_length" end @@
+  portable
 - : unit
 |}]
 
@@ -471,17 +477,20 @@ end
 (* the whole module is portable *)
 let () = portable_use M.length
 [%%expect.type {|
+module M : sig external length : string -> int = "%string_length" end @@
+  portable
 |}]
 
 module M' = (M @ nonportable)
 let () = portable_use M'.length
 [%%expect.error {|
-Line 1, characters 22-31:
-1 | let () = portable_use M'.length
+Line 2, characters 22-31:
+2 | let () = portable_use M'.length
                           ^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
+module M' = M
 |}]
 
 (* The example below demonstrates the need to zap modalities from [with module]
@@ -507,6 +516,7 @@ end = struct
   module type S_plain = S with module M = Plain
 end
 [%%expect.type {|
+module type S = sig module M : sig val f : int -> int end end
 module N :
   sig
     module Plain : sig val f : int -> int end
@@ -538,14 +548,14 @@ end = struct
   module type S_plain = S with module M = Plain
 end
 [%%expect.error {|
-Lines 7-13, characters 6-3:
- 7 | ......struct
- 8 |   module Plain = struct
- 9 |     let (f @ nonportable) x = x+1
-10 |   end
-11 |
-12 |   module type S_plain = S with module M = Plain
-13 | end
+Lines 13-19, characters 6-3:
+13 | ......struct
+14 |   module Plain = struct
+15 |     let (f @ nonportable) x = x+1
+16 |   end
+17 |
+18 |   module type S_plain = S with module M = Plain
+19 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -573,6 +583,7 @@ Error: Signature mismatch:
        but the second is "portable".
 |}]
 [%%expect.type {|
+module type S = sig module M : sig val f : int -> int end end
 |}]
 
 
@@ -730,6 +741,8 @@ module type S' = sig val foo : 'a -> 'a @@ aliased end
 
 let f (x : (module S)) = (x : (module S) :> (module S'))
 [%%expect.type {|
+module type S = sig val foo : 'a -> 'a @@ global many end
+module type S' = sig val foo : 'a -> 'a @@ aliased end
 val f : (module S) -> (module S') @@ stateless
 |}]
 
@@ -764,8 +777,8 @@ module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
 end
 
 [%%expect.error {|
-Line 3, characters 21-42:
-3 |     module type S' = S with module M := M'
+Line 9, characters 21-42:
+9 |     module type S' = S with module M := M'
                          ^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "M"
        does not match its original definition in the constrained signature:
@@ -777,6 +790,7 @@ Error: In this "with" constraint, the new definition of "M"
        The second is global and the first is not.
 |}]
 [%%expect.type {|
+module type S = sig module M : sig val foo : 'a -> 'a @@ global many end end
 |}]
 
 module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
@@ -981,6 +995,8 @@ module type SL = sig
 
 module F (X : SL) : SR = X
 [%%expect.type {|
+module type SR = sig end
+module type SL = sig end
 module F : functor (X : SL) -> SR @@ stateless
 |}]
 
@@ -994,6 +1010,7 @@ module M_portable = struct
     let f @ portable = fun () -> ()
     end
 [%%expect.type {|
+module M_nonportable : sig val f : unit -> unit end
 module M_portable : sig val f : unit -> unit end
 |}]
 
@@ -1097,6 +1114,41 @@ module (M @ nonportable) : S = struct
   class cla = object end
 end
 [%%expect.type {|
+module type Int_nonportable = sig val x : int end
+module type Func_portable = sig val foo : 'a -> 'a @@ portable end
+module type Func_nonportable = sig val baz : 'a -> 'a end
+module type Class = sig class cla : object  end end
+module type S =
+  sig
+    val x : int
+    val foo : 'a -> 'a @@ portable
+    val baz : 'a -> 'a
+    class cla : object  end
+  end
+module type Module =
+  sig
+    module M :
+      sig
+        val x : int
+        val foo : 'a -> 'a @@ portable
+        val baz : 'a -> 'a
+        class cla : object  end
+      end
+  end
+module type S' =
+  sig
+    val x : int
+    val foo : 'a -> 'a @@ portable
+    val baz : 'a -> 'a
+    class cla : object  end
+    module M :
+      sig
+        val x : int
+        val foo : 'a -> 'a @@ portable
+        val baz : 'a -> 'a
+        class cla : object  end
+      end
+  end
 module M : S
 |}]
 
@@ -1252,6 +1304,7 @@ let (bar @ portable) () =
   let k = (module M_Func_portable : Func_portable) in
   k
 [%%expect.type {|
+module M_Func_portable : Func_portable
 val bar : unit -> (module Func_portable) @ contended @@ portable
 |}]
 
@@ -1260,21 +1313,22 @@ let (bar @ portable) () =
   let k = (module M_Func_portable' : Func_portable) in
   k
 [%%expect.error {|
-Line 2, characters 18-34:
-2 |   let k = (module M_Func_portable' : Func_portable) in
+Line 3, characters 18-34:
+3 |   let k = (module M_Func_portable' : Func_portable) in
                       ^^^^^^^^^^^^^^^^
 Error: The module "M_Func_portable'" is "nonportable"
        but is expected to be "portable"
-         because it is used inside the function at lines 1-3, characters 21-3
+         because it is used inside the function at lines 2-4, characters 21-3
          which is expected to be "portable".
 |}]
 [%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let k = (module M_Func_portable' : Func_portable) in
+Line 3, characters 6-7:
+3 |   let k = (module M_Func_portable' : Func_portable) in
           ^
 Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
+module M_Func_portable' = M_Func_portable
 |}]
 
 (* Moreover, note that modules don't cross locality *)
@@ -1336,6 +1390,7 @@ let (bar @ portable) () =
   let k @ portable = (module M' : S'_Func_portable) in
   k
 [%%expect.type {|
+module type S'_Func_portable = sig module M : Func_portable end
 val bar : unit -> (module S'_Func_portable) @@ portable
 |}]
 
@@ -1346,21 +1401,23 @@ let (bar @ portable) () =
   let k = (module F : F) in
   k
 [%%expect.error {|
-Line 2, characters 18-19:
-2 |   let k = (module F : F) in
+Line 4, characters 18-19:
+4 |   let k = (module F : F) in
                       ^
 Error: The module "F" is "nonportable"
        but is expected to be "portable"
-         because it is used inside the function at lines 1-3, characters 21-3
+         because it is used inside the function at lines 3-5, characters 21-3
          which is expected to be "portable".
 |}]
 [%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let k = (module F : F) in
+Line 4, characters 6-7:
+4 |   let k = (module F : F) in
           ^
 Warning 26 [unused-var]: unused variable "k".
 |}]
 [%%expect.type {|
+module type F = sig end -> sig end
+module F : functor (X : sig end) -> sig end @@ stateless nonportable
 |}]
 
 (* closing over a portable functor is fine *)
@@ -1370,6 +1427,8 @@ let (bar @ portable) () =
   let k = (module F : F) in
   k
 [%%expect.type {|
+module type F = sig end -> sig end
+module F : functor (X : sig end) -> sig end @@ stateless
 val bar : unit -> (module F) @@ stateless
 |}]
 
@@ -1385,7 +1444,7 @@ Line 2, characters 18-19:
 2 |   let k = (module M : Class) in
                       ^
 Error: The class "M.cla" is "nonportable"
-         because it contains the class "cla" defined as the class at line 5, characters 2-24
+         because it contains the class "cla" defined as the class at line 38, characters 2-24
          which is "nonportable" because classes are always at the legacy modes.
        However, the class "M.cla" highlighted is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-3
@@ -1436,6 +1495,8 @@ let (f @ portable) () =
   let _ : F(X).t = "hello" in
   ()
 [%%expect.type {|
+module F : functor (X : sig end) -> sig type t = string end
+module X : sig end
 val f : unit -> unit
 |}]
 
@@ -1546,8 +1607,8 @@ Error: The module is "nonportable"
 module M @ nonportable = struct class foo = object end end
 module N = (M : sig class foo : object end end @ portable)
 [%%expect.error {|
-Line 1, characters 12-13:
-1 | module N = (M : sig class foo : object end end @ portable)
+Line 2, characters 12-13:
+2 | module N = (M : sig class foo : object end end @ portable)
                 ^
 Error: Signature mismatch:
        Modules do not match:
@@ -1561,6 +1622,7 @@ Error: Signature mismatch:
        However, second is "portable".
 |}]
 [%%expect.type {|
+module M : sig class foo : object  end end
 |}]
 
 module M = struct

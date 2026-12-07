@@ -7,25 +7,27 @@ type i = int
 
 type 'a t = T : i
 [%%expect.error {|
-Line 1, characters 16-17:
-1 | type 'a t = T : i
+Line 3, characters 16-17:
+3 | type 'a t = T : i
                     ^
 Error: Constraints are not satisfied in this type.
        Type "i" should be an instance of "'a t"
 |}]
 [%%expect.type {|
+type i = int
 |}]
 
 type 'a t = T : i t
 type 'a s = 'a t = T : i t
 [%%expect.error {|
-Line 1, characters 23-26:
-1 | type 'a s = 'a t = T : i t
+Line 2, characters 23-26:
+2 | type 'a s = 'a t = T : i t
                            ^^^
 Error: Constraints are not satisfied in this type.
        Type "i t" should be an instance of "'a s"
 |}]
 [%%expect.type {|
+type 'a t = T : i t
 |}]
 
 type 'a t = T : i s

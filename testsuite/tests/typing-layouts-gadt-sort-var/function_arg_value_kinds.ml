@@ -123,6 +123,7 @@ k =
     : int (mixedfield 0  (?,?) param))
 |}]
 [%%expect.type {|
+type _ only = Only : (int * int) only
 val k : 'a only -> 'a -> int
 |}]
 
@@ -139,6 +140,7 @@ m =
     (if param (if param 1 0) param))
 |}]
 [%%expect.type {|
+type _ ab = A : int ab | B : bool ab
 val m : 'a ab * 'a -> int
 |}]
 
@@ -175,6 +177,9 @@ mixed =
       (mixedfield 0  (value<int>,float64) param)))
 |}]
 [%%expect.type {|
+type im = { vi : int; d : float#; }
+type sm = { vs : string; e : float#; }
+type _ rep2 = RI : im rep2 | RS : sm rep2
 val mixed : 'a rep2 * 'a -> int
 |}]
 
@@ -196,6 +201,9 @@ mixed_flat =
       (mixedfield 0  (value<int>,float64) param)))
 |}]
 [%%expect.type {|
+type fa = { fx : int; fd : float#; }
+type fb = { gx : int; ge : float32_u; }
+type _ rep3 = RF : fa rep3 | RG : fb rep3
 val mixed_flat : 'a rep3 * 'a -> int
 |}]
 

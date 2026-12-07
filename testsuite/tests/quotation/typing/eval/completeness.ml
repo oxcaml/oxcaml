@@ -52,8 +52,8 @@ Error: Unbound value "eval"
 (* Type constructors *)
 let f x : int = eval x
 [%%expect.error {|
-Line 1, characters 16-20:
-1 | let f x : int = eval x
+Line 4, characters 16-20:
+4 | let f x : int = eval x
                     ^^^^
 Error: Unbound value "eval"
 |}]

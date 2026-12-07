@@ -11,12 +11,6 @@
    [typing-layouts-products/basics_implicit_unboxed_records.ml] *)
 
 open Stdlib_upstream_compatible
-[%%expect.error {|
-Line 1, characters 5-31:
-1 | open Stdlib_upstream_compatible
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 (**************************************************************************)
 (* Basic examples: construction, functional updates, projection, matching *)
@@ -26,6 +20,12 @@ Error: Unbound module "Stdlib_upstream_compatible"
 type ('a : value & value) t = #{ x : 'a ; y : string }
 let f : #(int * string) t -> #(string * int) t =
   fun (#{ x = #(i, s); y } as r) -> #{ r with x = #(s, i) }
+[%%expect.error {|
+Line 1, characters 5-31:
+1 | open Stdlib_upstream_compatible
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+|}]
 [%%expect.type {|
 |}]
 
@@ -96,6 +96,7 @@ let ww5 = #{ wi = #{ i = 5 }}
 |}]
 
 type t = #{ s : string }
+let s = #{ s = "hi" }
 [%%expect.error {|
 Line 1, characters 0-24:
 1 | type t = #{ s : string }
@@ -110,7 +111,6 @@ Line 1, characters 4-8:
         ^^^^
   The value "mk_t" has no valid type if "t/2" is shadowed.
 |}]
-let s = #{ s = "hi" }
 [%%expect.type {|
 |}]
 
@@ -291,8 +291,8 @@ type doesn't_cross_contention = #{ mutable r : int ref; k : int }
 let project (x : doesn't_cross_contention @ contended) =
   match x with #{ r = _; k } -> k
 [%%expect.error {|
-Line 2, characters 15-28:
-2 |   match x with #{ r = _; k } -> k
+Line 3, characters 15-28:
+3 |   match x with #{ r = _; k } -> k
                    ^^^^^^^^^^^^^
 Error: This value is "contended"
        but is expected to be "shared" or "uncontended"

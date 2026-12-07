@@ -99,8 +99,8 @@ let () =
   | None (type a) (_ : a * int) -> ()
   | Some _ -> ()
 [%%expect.error {|
-Line 3, characters 4-31:
-3 |   | None (type a) (_ : a * int) -> ()
+Line 4, characters 4-31:
+4 |   | None (type a) (_ : a * int) -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The constructor "None" expects 0 argument(s),
        but is applied here to 1 argument(s)
@@ -164,8 +164,8 @@ let f1 (type a) : a th -> a = function
 let f2 (type a) : a th -> a = function
   | Thunk (type b c) (x, f : b * (b -> c)) -> f x
 [%%expect.error {|
-Line 2, characters 29-41:
-2 |   | Thunk (type b c) (x, f : b * (b -> c)) -> f x
+Line 6, characters 29-41:
+6 |   | Thunk (type b c) (x, f : b * (b -> c)) -> f x
                                  ^^^^^^^^^^^^
 Error: The local name "c" can only be given to an existential variable
        introduced by this GADT constructor.
@@ -228,9 +228,14 @@ let f3 (type a) : a tho -> a = function
 (* check locality *)
 type 'a wrap = Wrap of 'a
 type _ ty = Int : int ty | Pair : ('b ty * 'c ty) wrap -> ('b * 'c) ty
+(* ok *)
+let rec default : type a. a ty -> a = function
+  | Int -> 0
+  | Pair (type b c) (Wrap (b, c) : (b ty * c ty) wrap) ->
+      (default b : b), (default c : c)
 [%%expect.error {|
-Line 1, characters 0-70:
-1 | type _ ty = Int : int ty | Pair : ('b ty * 'c ty) wrap -> ('b * 'c) ty
+Line 2, characters 0-70:
+2 | type _ ty = Int : int ty | Pair : ('b ty * 'c ty) wrap -> ('b * 'c) ty
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "ty/2" by "ty/1".
 Lines 1-3, characters 0-40:
@@ -238,16 +243,11 @@ Lines 1-3, characters 0-40:
 2 |   | Int : int ty
 3 |   | Pair : 'b ty * 'c ty -> ('b * 'c) ty
   Type "ty/2" came from this include.
-Line 1, characters 8-15:
-1 | let rec example : type a . a ty -> a = function
+Line 7, characters 8-15:
+7 | let rec example : type a . a ty -> a = function
             ^^^^^^^
   The value "example" has no valid type if "ty/2" is shadowed.
 |}]
-(* ok *)
-let rec default : type a. a ty -> a = function
-  | Int -> 0
-  | Pair (type b c) (Wrap (b, c) : (b ty * c ty) wrap) ->
-      (default b : b), (default c : c)
 [%%expect.type {|
 |}]
 (* ko *)

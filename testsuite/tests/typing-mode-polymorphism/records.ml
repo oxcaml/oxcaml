@@ -10,12 +10,17 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
 val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 type 'a myref = { mutable i : 'a }
 let alloc x = { i = x }
 [%%expect.type {|
+type 'a myref = { mutable i : 'a; }
 val alloc :
   'a @ [< 'm mod aliased dynamic & global many forkable unyielding] ->
   'a myref @ [> 'm | nonportable stateful]
@@ -80,6 +85,7 @@ Warning 26 [unused-var]: unused variable "yaliased".
 type 'a myrecord = { j : 'a }
 let create x = { j = x }
 [%%expect.type {|
+type 'a myrecord = { j : 'a; }
 val create : 'a @ [< 'm & global] -> 'a myrecord @ [> 'm]
 |}]
 

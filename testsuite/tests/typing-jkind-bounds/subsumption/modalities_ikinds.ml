@@ -79,6 +79,7 @@ module M : sig type 'a t : mutable_data with 'a @@ portable end
 type 'a u : immutable_data with 'a @@ contended
 type 'a t : value mod portable = 'a u
 [%%expect.type {|
+type 'a u : immutable_data with 'a @@ contended
 type ('a : value mod portable) t = 'a u
 |}]
 
@@ -103,6 +104,7 @@ module M : sig type 'a t : value mod contended end
 type 'a u : immutable_data with 'a @@ many
 type 'a t : value mod many = 'a u
 [%%expect.type {|
+type 'a u : immutable_data with 'a @@ many
 type 'a t = 'a u
 |}]
 
@@ -238,8 +240,8 @@ end
 
 module type T = S with type ('a, 'b) t = ('a, 'b) t
 [%%expect.error {|
-Line 1, characters 16-51:
-1 | module type T = S with type ('a, 'b) t = ('a, 'b) t
+Line 7, characters 16-51:
+7 | module type T = S with type ('a, 'b) t = ('a, 'b) t
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -250,9 +252,11 @@ Error: In this "with" constraint, the new definition of "t"
        The kind of the first is value mod portable with 'b
          because of the definition of t at line 1, characters 0-77.
        But the kind of the first must be a subkind of value mod portable
-         because of the definition of t at line 2, characters 2-38.
+         because of the definition of t at line 4, characters 2-38.
 |}]
 [%%expect.type {|
+type ('a, 'b) t : value mod portable with 'b
+module type S = sig type ('a, 'b) t : value mod portable end
 |}]
 
 module M : sig
@@ -347,15 +351,16 @@ module M : sig type 'a t : immutable_data with 'a end
 type 'a u : value mod contended with 'a @@ global
 type 'a t : value mod global = 'a u
 [%%expect.error {|
-Line 1, characters 0-35:
-1 | type 'a t : value mod global = 'a u
+Line 2, characters 0-35:
+2 | type 'a t : value mod global = 'a u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "'a u" is value mod contended with 'a
          because of the definition of u at line 1, characters 0-49.
        But the kind of type "'a u" must be a subkind of value mod global
-         because of the definition of t at line 1, characters 0-35.
+         because of the definition of t at line 2, characters 0-35.
 |}]
 [%%expect.type {|
+type 'a u : value mod contended with 'a
 |}]
 
 module M : sig
@@ -411,6 +416,7 @@ module M : sig type 'a t : immutable_data with 'a @@ portable end
 type ('a, 'b) u : immutable_data with 'a @@ portable with 'b @@ contended
 type ('a, 'b) t : immutable_data with 'a @@ portable with 'b @@ contended = ('a, 'b) u
 [%%expect.type {|
+type ('a, 'b) u : immutable_data with 'a @@ portable with 'b @@ contended
 type ('a, 'b) t = ('a, 'b) u
 |}]
 
@@ -472,6 +478,8 @@ end
 
 module type T = S with type t = t
 [%%expect.type {|
+type t : immutable_data
+module type S = sig type t : immutable_data end
 module type T = sig type t = t end
 |}]
 
@@ -485,6 +493,7 @@ module Xm : X = struct
   type t = int ref
 end
 [%%expect.type {|
+module type X = sig type t : value mod contended with t end
 module Xm : X
 |}]
 
@@ -538,35 +547,37 @@ val fork : (unit -> unit) @ portable -> 'a
 
 (* Data race previously allowed by the compiler! *)
 let r = Xm.create 0;;
-fork (fun () -> Xm.set r 1)
+fork (fun () -> Xm.set r 1);;
+Xm.get r;;
 [%%expect.error {|
-Line 1, characters 23-24:
-1 | fork (fun () -> Xm.set r 1)
+Line 2, characters 23-24:
+2 | fork (fun () -> Xm.set r 1);;
                            ^
 Error: The value "r" is "nonportable"
        but is expected to be "portable"
-         because it is used inside the function at line 1, characters 5-27
+         because it is used inside the function at line 2, characters 5-27
          which is expected to be "portable".
-|}];;
-Xm.get r;;
+|}]
 [%%expect.type {|
+val r : Xm.t
 - : int
 |}]
 
 
 (* Also data race, but this was already a type error: r' is contended *)
 let r' = ref 0;;
-fork (fun () -> r' := 1)
+fork (fun () -> r' := 1);;
+!r'
 [%%expect.error {|
-Line 1, characters 16-18:
-1 | fork (fun () -> r' := 1)
+Line 2, characters 16-18:
+2 | fork (fun () -> r' := 1);;
                     ^^
 Error: This value is "contended"
-         because it is used inside the function at line 1, characters 5-24
+         because it is used inside the function at line 2, characters 5-24
          which is expected to be "portable".
        However, the highlighted expression is expected to be "uncontended".
-|}];;
-!r'
+|}]
 [%%expect.type {|
+val r' : int ref
 - : int
 |}]

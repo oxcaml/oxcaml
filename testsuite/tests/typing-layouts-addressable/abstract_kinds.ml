@@ -17,6 +17,7 @@ kind_ k
 
 type t : k addressable
 [%%expect.type {|
+kind_ k
 type t : k addressable
 |}]
 
@@ -38,6 +39,7 @@ type ('a : any addressable) req
 
 type ok = t req
 [%%expect.type {|
+type ('a : any addressable) req
 type ok = t req
 |}]
 
@@ -46,8 +48,8 @@ type tk : k
 
 type bad = tk req
 [%%expect.error {|
-Line 1, characters 11-13:
-1 | type bad = tk req
+Line 3, characters 11-13:
+3 | type bad = tk req
                ^^
 Error: This type "tk" should be an instance of type "('a : any addressable)"
        The kind of tk is k
@@ -56,6 +58,7 @@ Error: This type "tk" should be an instance of type "('a : any addressable)"
          because of the definition of req at line 1, characters 0-31.
 |}]
 [%%expect.type {|
+type tk : k
 |}]
 
 (* The intersection of [k addressable] and [any addressable] is [k addressable]
@@ -71,14 +74,15 @@ type ('a : any non_null) req_nn
 
 type ('a : k addressable) refined_nn = 'a req_nn
 [%%expect.warn {|
-Line 1, characters 6-24:
-1 | type ('a : k addressable) refined_nn = 'a req_nn
+Line 3, characters 6-24:
+3 | type ('a : k addressable) refined_nn = 'a req_nn
           ^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `k addressable'
   but was inferred to have kind `k non_null addressable'.
 |}]
 [%%expect.type {|
+type ('a : any non_null) req_nn
 type ('a : k non_null addressable) refined_nn = 'a req_nn
 |}]
 
@@ -88,14 +92,15 @@ type ('a : any non_pointer) req_np
 
 type ('a : k addressable non_null) refined_np = 'a req_np
 [%%expect.warn {|
-Line 1, characters 6-33:
-1 | type ('a : k addressable non_null) refined_np = 'a req_np
+Line 3, characters 6-33:
+3 | type ('a : k addressable non_null) refined_np = 'a req_np
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `k non_null addressable'
   but was inferred to have kind `k non_pointer non_null addressable'.
 |}]
 [%%expect.type {|
+type ('a : any non_pointer) req_np
 type ('a : k non_pointer non_null addressable) refined_np = 'a req_np
 |}]
 
@@ -245,6 +250,8 @@ end = struct
   type t : ka
 end
 [%%expect.type {|
+kind_ ka = k addressable
+type t' : k addressable
 module M : sig type t : k addressable end
 |}]
 
@@ -268,6 +275,8 @@ end
 
 let use () = M64.mk ()
 [%%expect.type {|
+module type S = sig kind_ k type t : k addressable val mk : unit -> t end
+module M64 : sig kind_ k = bits64 type t : bits64 val mk : unit -> t end
 val use : unit -> M64.t
 |}]
 
@@ -322,6 +331,7 @@ module Ok8 : T with kind_ k = bits8 = struct
   type t : bits8 addressable
 end
 [%%expect.type {|
+module type T = sig kind_ k type t : k addressable end
 module Ok8 : sig kind_ k = bits8 type t : bits8 addressable end
 |}]
 
@@ -332,6 +342,8 @@ type t : kv addressable [@@warning "-183"]
 
 let f (x : t) (y : t) = x == y
 [%%expect.type {|
+kind_ kv = value
+type t
 val f : t -> (t -> bool) @ local
 |}]
 
@@ -341,6 +353,8 @@ type t8 : k8 addressable
 
 let f (x : t8) = x
 [%%expect.type {|
+kind_ k8 = bits8
+type t8 : bits8 addressable
 val f : t8 -> t8
 |}]
 
@@ -364,6 +378,10 @@ end
 
 module M1 = F (M0)
 [%%expect.type {|
+module type Sk = sig type t : k end
+module type Ska = sig type t : k addressable end
+module F : Sk -> Ska
+module M0 : sig type t : k end
 module M1 : sig type t = F(M0).t end
 |}]
 
@@ -381,7 +399,7 @@ Error: Modules do not match: sig type t = F(M0).t end is not included in
      is not included in
        type t : k
      The kind of the first is k addressable
-       because of the definition of t at line 2, characters 2-24.
+       because of the definition of t at line 6, characters 2-24.
      But the kind of the first must be a subkind of k
        because of the definition of t at line 2, characters 2-12.
 |}]
@@ -410,5 +428,10 @@ end
 module M1 = Wrap (M0)
 module M2 = Wrap (M1)
 [%%expect.type {|
+module Wrap :
+  functor (M : sig kind_ k type t : k end) ->
+    sig kind_ k = M.k addressable type t : M.k addressable end
+module M0 : sig kind_ k type t : k end
+module M1 : sig kind_ k = M0.k addressable type t = Wrap(M0).t end
 module M2 : sig kind_ k = M1.k addressable type t = Wrap(M1).t end
 |}]

@@ -21,6 +21,13 @@ let uppercase seq =
    in List.map process seq
 ;;
 [%%expect.type {|
+type inkind = [ `Link | `Nonlink ]
+type _ inline_t =
+    Text : string -> [< inkind > `Nonlink ] inline_t
+  | Bold : 'a inline_t list -> 'a inline_t
+  | Link : string -> [< inkind > `Link ] inline_t
+  | Mref : string *
+      [ `Nonlink ] inline_t list -> [< inkind > `Link ] inline_t
 val uppercase : 'a inline_t list -> 'a inline_t list
 |}];;
 
@@ -44,6 +51,11 @@ let inlineseq_from_astseq seq =
    in List.map process_any seq
 ;;
 [%%expect.type {|
+type ast_t =
+    Ast_Text of string
+  | Ast_Bold of ast_t list
+  | Ast_Link of string
+  | Ast_Mref of string * ast_t list
 val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
 
@@ -67,6 +79,7 @@ let inlineseq_from_astseq seq =
    in List.map (process Maylink) seq
 ;;
 [%%expect.type {|
+type _ linkp = Nonlink : [ `Nonlink ] linkp | Maylink : inkind linkp
 val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
 
@@ -87,8 +100,8 @@ let rec process : type a. a linkp2 -> ast_t -> a inline_t =
   in List.map (process (Kind Maylink)) seq
 ;;
 [%%expect.error {|
-Line 5, characters 35-43:
-5 |     | (Kind _, Ast_Text txt)    -> Text txt
+Line 7, characters 35-43:
+7 |     | (Kind _, Ast_Text txt)    -> Text txt
                                        ^^^^^^^^
 Error: This constructor has type "[< inkind > `Nonlink ] inline_t"
        but an expression was expected of type "a inline_t"
@@ -98,10 +111,11 @@ Error: This constructor has type "[< inkind > `Nonlink ] inline_t"
        it may not allow the tag(s) "`Nonlink"
 |}]
 [%%expect.warn {|
-Line 2, characters 8-15:
-2 | let rec process : type a. a linkp2 -> ast_t -> a inline_t =
+Line 4, characters 8-15:
+4 | let rec process : type a. a linkp2 -> ast_t -> a inline_t =
             ^^^^^^^
 Warning 26 [unused-var]: unused variable "process".
 |}]
 [%%expect.type {|
+type _ linkp2 = Kind : 'a linkp -> ([< inkind ] as 'a) linkp2
 |}];;

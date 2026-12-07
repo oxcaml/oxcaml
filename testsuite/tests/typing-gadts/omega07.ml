@@ -578,20 +578,6 @@ type _ rep =
   | Rfun  : 'a rep * 'b rep -> ('a -> 'b) rep
 
 type (_,_) equal = Eq : ('a,'a) equal
-[%%expect.error {|
-Line 1, characters 0-37:
-1 | type (_,_) equal = Eq : ('a,'a) equal
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Illegal shadowing of included type "equal/2" by "equal/1".
-Line 1, characters 0-37:
-1 | type (_,_) equal = Eq : ('a,'a) equal
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Type "equal/2" came from this include.
-Line 1, characters 4-11:
-1 | let convert : type a b. (a,b) equal -> a -> b = fun Eq x -> x
-        ^^^^^^^
-  The value "convert" has no valid type if "equal/2" is shadowed.
-|}]
 
 let rec rep_equal : type a b. a rep -> b rep -> (a, b) equal option =
   fun ra rb ->
@@ -614,6 +600,20 @@ let rec rep_equal : type a b. a rep -> b rep -> (a, b) equal option =
       end
   | _ -> None
 ;;
+[%%expect.error {|
+Line 7, characters 0-37:
+7 | type (_,_) equal = Eq : ('a,'a) equal
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Illegal shadowing of included type "equal/2" by "equal/1".
+Line 1, characters 0-37:
+1 | type (_,_) equal = Eq : ('a,'a) equal
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  Type "equal/2" came from this include.
+Line 3, characters 4-11:
+3 | let convert : type a b. (a,b) equal -> a -> b = fun Eq x -> x
+        ^^^^^^^
+  The value "convert" has no valid type if "equal/2" is shadowed.
+|}]
 [%%expect.type {|
 |}];;
 

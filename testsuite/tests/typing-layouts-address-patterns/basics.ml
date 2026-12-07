@@ -8,6 +8,7 @@
 type ab = [ `A | `B ]
 type a  = [ `A ];;
 [%%expect.type {|
+type ab = [ `A | `B ]
 type a = [ `A ]
 |}]
 
@@ -101,6 +102,10 @@ type 'a addr_upper :
 type 'a addr_lower : value_or_null & bits64 mod everything with 'a addr =
   'a addr_kind
 [%%expect.type {|
+type 'a addr_kind
+  : value_or_null mod forkable unyielding many stateless with 'a
+    & bits64 mod forkable unyielding many stateless with 'a
+type 'a addr_upper = 'a addr
 type 'a addr_lower = 'a addr_kind
 |}]
 
@@ -114,6 +119,10 @@ type 'a addr_imm_upper :
 type 'a addr_imm_lower :
   value_or_null & bits64 mod everything with 'a addr_imm = 'a addr_imm_kind
 [%%expect.type {|
+type 'a addr_imm_kind
+  : value_or_null mod forkable unyielding many stateless immutable with 'a
+    & bits64 mod forkable unyielding many stateless immutable with 'a
+type 'a addr_imm_upper = 'a addr_imm
 type 'a addr_imm_lower = 'a addr_imm_kind
 |}]
 
@@ -123,6 +132,7 @@ type 'a addr_imm_lower = 'a addr_imm_kind
 type 'a mut = { mutable contents : 'a @@ local once }
 type 'a imm = { contents : 'a }
 [%%expect.type {|
+type 'a mut = { mutable contents : 'a @@ local once; }
 type 'a imm = { contents : 'a; }
 |}]
 
@@ -131,6 +141,10 @@ type 'a addr_upper : value_or_null & bits64 mod everything with 'a mut = 'a addr
 type 'a addr_lower : value_or_null & bits64 mod everything with 'a addr =
   'a addr_kind
 [%%expect.type {|
+type 'a addr_kind
+  : value_or_null mod forkable unyielding many stateless with 'a
+    & bits64 mod forkable unyielding many stateless with 'a
+type 'a addr_upper = 'a addr
 type 'a addr_lower = 'a addr_kind
 |}]
 
@@ -140,6 +154,10 @@ type 'a addr_imm_upper : value_or_null & bits64 mod everything with 'a imm
 type 'a addr_imm_lower :
   value_or_null & bits64 mod everything with 'a addr_imm = 'a addr_imm_kind
 [%%expect.type {|
+type 'a addr_imm_kind
+  : value_or_null mod forkable unyielding many stateless immutable with 'a
+    & bits64 mod forkable unyielding many stateless immutable with 'a
+type 'a addr_imm_upper = 'a addr_imm
 type 'a addr_imm_lower = 'a addr_imm_kind
 |}]
 
@@ -149,6 +167,7 @@ type 'a addr_imm_lower = 'a addr_imm_kind
 let f (addr_ x) = x
 let f_imm (addr_imm_ x) = x
 [%%expect.type {|
+val f : 'a addr -> 'a
 val f_imm : 'a addr_imm -> 'a
 |}]
 
@@ -160,6 +179,11 @@ let option_imm = function addr_imm_ (Some x) -> x | addr_imm_ None -> 0
 let alias (addr_ (_ as x)) = x
 let alias_imm (addr_imm_ (_ as x)) = x
 [%%expect.type {|
+val tuple : (int * int) addr -> int
+val tuple_imm : (int * int) addr_imm -> int
+val option : int option addr -> int
+val option_imm : int option addr_imm -> int
+val alias : 'a addr -> 'a
 val alias_imm : 'a addr_imm -> 'a
 |}]
 
@@ -167,6 +191,7 @@ val alias_imm : 'a addr_imm -> 'a
 let nested (addr_ (addr_imm_ x)) = x
 let nested_imm (addr_imm_ (addr_ x)) = x
 [%%expect.type {|
+val nested : 'a addr_imm addr -> 'a
 val nested_imm : 'a addr addr_imm -> 'a
 |}]
 
@@ -176,6 +201,9 @@ let or_inside_imm = function addr_imm_ (`A x | `B x) -> x
 let or_around = function addr_ (Some x) | addr_ (None as x) -> x
 let or_around_imm = function addr_imm_ (Some x) | addr_imm_ (None as x) -> x
 [%%expect.type {|
+val or_inside : [< `A of 'a | `B of 'a ] addr -> 'a
+val or_inside_imm : [< `A of 'a | `B of 'a ] addr_imm -> 'a
+val or_around : ('a : any). 'a option option addr -> 'a option
 val or_around_imm : ('a : any). 'a option option addr_imm -> 'a option
 |}]
 
@@ -185,6 +213,9 @@ let annot_inside_imm (addr_imm_ (x : int)) = x
 let annot_around (addr_ x : int addr) = x
 let annot_around_imm (addr_imm_ x : int addr_imm) = x
 [%%expect.type {|
+val annot_inside : int addr -> int
+val annot_inside_imm : int addr_imm -> int
+val annot_around : int addr -> int
 val annot_around_imm : int addr_imm -> int
 |}]
 
@@ -192,6 +223,7 @@ val annot_around_imm : int addr_imm -> int
 let let_bound a = let addr_ x = a in x
 let let_bound_imm a = let addr_imm_ x = a in x
 [%%expect.type {|
+val let_bound : 'a addr -> 'a
 val let_bound_imm : 'a addr_imm -> 'a
 |}]
 
@@ -203,6 +235,10 @@ let variant = function Mut addr_ x | Imm addr_imm_ x -> x
 let record { mut = addr_ x; imm = addr_imm_ y } = x + y
 let unboxed_tuple #(addr_ x, addr_imm_ y) = x + y
 [%%expect.type {|
+type 'a addr_variant = Mut of 'a addr | Imm of 'a addr_imm
+type 'a addr_record = { mut : 'a addr; imm : 'a addr_imm; }
+val variant : 'a addr_variant -> 'a
+val record : int addr_record -> int
 val unboxed_tuple : #(int addr * int addr_imm) -> int
 |}]
 
@@ -212,6 +248,7 @@ val unboxed_tuple : #(int addr * int addr_imm) -> int
 type t = A | B
 type s = A | C
 [%%expect.type {|
+type t = A | B
 type s = A | C
 |}]
 
@@ -219,6 +256,7 @@ type s = A | C
 let f (a : t addr) = match a with addr_ A -> 0 | addr_ B -> 1
 let f_imm (a : t addr_imm) = match a with addr_imm_ A -> 0 | addr_imm_ B -> 1
 [%%expect.type {|
+val f : t addr -> int
 val f_imm : t addr_imm -> int
 |}]
 
@@ -226,6 +264,7 @@ val f_imm : t addr_imm -> int
 let f = function addr_ A -> 0 | addr_ C -> 1
 let f_imm = function addr_imm_ A -> 0 | addr_imm_ C -> 1
 [%%expect.type {|
+val f : s addr -> int
 val f_imm : s addr_imm -> int
 |}]
 
@@ -337,6 +376,13 @@ let or_null_imm (addr_imm_ (x : int or_null)) = x
 let product (addr_ #(x, y)) = #(x + 1, y +. 1.)
 let product_imm (addr_imm_ #(x, y)) = #(x + 1, y +. 1.)
 [%%expect.type {|
+val float : float# addr -> float#
+val float_imm : float# addr_imm -> float#
+val bits64 : int64_u addr -> int64_u
+val bits64_imm : int64_u addr_imm -> int64_u
+val or_null : int or_null addr -> int or_null
+val or_null_imm : int or_null addr_imm -> int or_null
+val product : #(int * float) addr -> #(int * float)
 val product_imm : #(int * float) addr_imm -> #(int * float)
 |}]
 
@@ -347,6 +393,9 @@ let poly_product : ('a : value & float64). 'a addr -> 'a =
 let poly_product_imm : ('a : value & float64). 'a addr_imm -> 'a =
   fun (addr_imm_ x) -> x
 [%%expect.type {|
+val poly : ('a : bits64). 'a addr -> 'a
+val poly_imm : ('a : bits64). 'a addr_imm -> 'a
+val poly_product : ('a : value & float64). 'a addr -> 'a
 val poly_product_imm : ('a : value & float64). 'a addr_imm -> 'a
 |}]
 
@@ -470,6 +519,12 @@ let use_uncontended : 'a -> unit = fun _ -> ()
 let use_unyielding : 'a @ unyielding -> unit = fun _ -> ()
 let use_forkable : 'a @ forkable -> unit = fun _ -> ()
 [%%expect.type {|
+val use_global : 'a -> unit
+val use_many : 'a -> unit
+val use_unique : 'a @ unique -> unit
+val use_portable : 'a @ portable -> unit
+val use_uncontended : 'a -> unit
+val use_unyielding : 'a -> unit
 val use_forkable : 'a -> unit
 |}]
 
@@ -905,6 +960,8 @@ let use_aliased : 'a -> unit = fun _ -> ()
 let use_unique_addr : 'a addr @ unique -> unit = fun _ -> ()
 let use_unique_addr_imm : 'a addr_imm @ unique -> unit = fun _ -> ()
 [%%expect.type {|
+val use_aliased : 'a -> unit
+val use_unique_addr : ('a : any). 'a addr @ unique -> unit
 val use_unique_addr_imm : ('a : any). 'a addr_imm @ unique -> unit
 |}]
 
@@ -1271,6 +1328,7 @@ val many_use_twice_mut : (unit -> unit) addr -> unit
 let exhaustive = function addr_ true -> 0 | addr_ false -> 1
 let exhaustive_imm = function addr_imm_ true -> 0 | addr_imm_ false -> 1
 [%%expect.type {|
+val exhaustive : bool addr -> int
 val exhaustive_imm : bool addr_imm -> int
 |}]
 
@@ -1355,6 +1413,7 @@ type _ gadt = Int : int gadt | Bool : bool gadt
 let gadt (a : int gadt addr) = match a with addr_ Int -> ()
 let gadt_imm (a : int gadt addr_imm) = match a with addr_imm_ Int -> ()
 [%%expect.type {|
+val gadt : int gadt addr -> unit
 val gadt_imm : int gadt addr_imm -> unit
 |}]
 
@@ -1363,12 +1422,14 @@ val gadt_imm : int gadt addr_imm -> unit
 type (_, _) eq = Refl : ('a, 'a) eq
 type empty = (int, unit) eq
 [%%expect.type {|
+type (_, _) eq = Refl : ('a, 'a) eq
 type empty = (int, unit) eq
 |}]
 
 let refute (a : empty addr) = match a with addr_ _ -> .
 let refute_imm (a : empty addr_imm) = match a with addr_imm_ _ -> .
 [%%expect.type {|
+val refute : empty addr -> 'a
 val refute_imm : empty addr_imm -> 'a
 |}]
 

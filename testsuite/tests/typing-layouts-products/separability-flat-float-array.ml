@@ -17,8 +17,8 @@
 type 'a r = #{ a : 'a }
 type bad = F : 'a r -> bad [@@unboxed]
 [%%expect.error {|
-Line 1, characters 0-38:
-1 | type bad = F : 'a r -> bad [@@unboxed]
+Line 2, characters 0-38:
+2 | type bad = F : 'a r -> bad [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -26,13 +26,14 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a r = #{ a : 'a; }
 |}]
 
 type 'a r = #{ a : 'a }
 type bad = F : { x : 'a r } -> bad [@@unboxed]
 [%%expect.error {|
-Line 1, characters 0-46:
-1 | type bad = F : { x : 'a r } -> bad [@@unboxed]
+Line 2, characters 0-46:
+2 | type bad = F : { x : 'a r } -> bad [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -40,6 +41,7 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a r = #{ a : 'a; }
 |}]
 
 type 'a r = #{ a : 'a }

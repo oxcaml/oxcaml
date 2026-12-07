@@ -26,6 +26,17 @@ external size_in_bytes : ('a : any mod separable). 'a t -> int
   = "%array_element_size_in_bytes"
 [@@layout_poly]
 [%%expect.type {|
+type ('a : any separable) t
+external unsafe_get : ('a : any separable). 'a t -> int -> 'a
+  = "%array_unsafe_get" [@@layout_poly]
+external unsafe_set : ('a : any separable). 'a t -> int -> 'a -> unit
+  = "%array_unsafe_set" [@@layout_poly]
+external safe_get : ('a : any separable). 'a t -> int -> 'a
+  = "%array_safe_get" [@@layout_poly]
+external safe_set : ('a : any separable). 'a t -> int -> 'a -> unit
+  = "%array_safe_set" [@@layout_poly]
+external length : ('a : any separable). 'a t -> int = "%array_length"
+  [@@layout_poly]
 external size_in_bytes : ('a : any separable). 'a t -> int
   = "%array_element_size_in_bytes" [@@layout_poly]
 |}]
@@ -102,6 +113,12 @@ end
 
 let get () : int -> int64_u = M.unsafe_get M.t
 [%%expect.type {|
+module M :
+  sig
+    type t
+    val t : t
+    external unsafe_get : t -> int -> int64_u = "%array_unsafe_get"
+  end
 val get : unit -> int -> int64_u
 |}]
 
@@ -115,17 +132,19 @@ type abstract_ufloat_array
 type foo = int -> float#
 external array_get : abstract_ufloat_array -> foo = "%array_unsafe_get"
 [%%expect.type {|
+type foo = int -> float#
 external array_get : abstract_ufloat_array -> foo = "%array_unsafe_get"
 |}]
 
 type foo = int -> float# -> unit
 external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
 [%%expect.error {|
-Line 1, characters 0-71:
-1 | external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
+Line 2, characters 0-71:
+2 | external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Wrong arity for builtin primitive "%array_unsafe_set"
 |}]
 [%%expect.type {|
+type foo = int -> float# -> unit
 external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
 |}]

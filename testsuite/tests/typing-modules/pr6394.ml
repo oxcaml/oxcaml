@@ -11,11 +11,11 @@ end = struct
   let f = function A | B -> 0
 end;;
 [%%expect.error {|
-Lines 3-6, characters 6-3:
-3 | ......struct
-4 |   type t = A | B
-5 |   let f = function A | B -> 0
-6 | end..
+Lines 4-7, characters 6-3:
+4 | ......struct
+5 |   type t = A | B
+6 |   let f = function A | B -> 0
+7 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = X.t = A | B val f : t -> int end

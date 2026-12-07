@@ -47,8 +47,8 @@ end ;;
 let g (y : M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-Line 2, characters 2-20:
-2 |   let None = y in () ;;
+Line 6, characters 2-20:
+6 |   let None = y in () ;;
       ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
@@ -66,8 +66,8 @@ type _ t = A : M.i t
 let g (y : M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-Line 2, characters 2-20:
-2 |   let None = y in () ;;
+Line 9, characters 2-20:
+9 |   let None = y in () ;;
       ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
@@ -85,8 +85,8 @@ type _ t = A : M.i t
 let g (y : 'a M.j t option) =
   let None = y in () ;;
 [%%expect.warn {|
-Line 2, characters 2-20:
-2 |   let None = y in () ;;
+Line 9, characters 2-20:
+9 |   let None = y in () ;;
       ^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some A"
@@ -100,22 +100,22 @@ module M = struct
   type i = C of <m : 'c. 'c -> 'c >
   type j = C of <m : 'c. 'c -> a >
 end
-type _ t = A : M.i t
+type _ t = A : M.i t;;
+let f (y : M.j t) = match y with _ -> .;;
 [%%expect.error {|
-Line 1, characters 0-20:
-1 | type _ t = A : M.i t
+Line 6, characters 0-20:
+6 | type _ t = A : M.i t;;
     ^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-20:
-1 | type _ t = A : M.i t
+Line 6, characters 0-20:
+6 | type _ t = A : M.i t
     ^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-5:
-1 | let g (y : 'a M.j t option) =
+Line 8, characters 4-5:
+8 | let g (y : 'a M.j t option) =
         ^
   The value "g" has no valid type if "t/2" is shadowed.
-|}];;
-let f (y : M.j t) = match y with _ -> .;;
+|}]
 [%%expect.type {|
 |}]
 
@@ -137,8 +137,8 @@ end
 type _ t = A : M.i t;;
 let f (y : M.j t) = match y with _ -> .;;
 [%%expect.error {|
-Line 1, characters 33-34:
-1 | let f (y : M.j t) = match y with _ -> .;;
+Line 7, characters 33-34:
+7 | let f (y : M.j t) = match y with _ -> .;;
                                      ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "A"

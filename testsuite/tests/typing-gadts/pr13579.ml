@@ -106,11 +106,12 @@ let test = function
 (** Need to reify even when we do not unify *)
 
 module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
-  struct type 'a t = 'a let wrap x = x let unwrap x = x end
+  struct type 'a t = 'a let wrap x = x let unwrap x = x end;;
+type 'a u = U : 'b M.t -> 'b M.t u;;
 [%%expect.error {|
-Lines 1-2, characters 0-59:
-1 | module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
-2 |   struct type 'a t = 'a let wrap x = x let unwrap x = x end
+Lines 3-4, characters 0-59:
+3 | module M : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
+4 |   struct type 'a t = 'a let wrap x = x let unwrap x = x end..
 Error: Illegal shadowing of included module "M/2" by "M/1".
 Line 1, characters 0-31:
 1 | module M = struct type 'a p end
@@ -120,23 +121,21 @@ Line 1, characters 4-5:
 1 | let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
         ^
   The value "f" has no valid type if "M/2" is shadowed.
-|}];;
-type 'a u = U : 'b M.t -> 'b M.t u;;
+|}]
 [%%expect.type {|
 |}]
-let f : type a b. a M.t u -> b M.t = fun (U x) -> x
+let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
+let g x = M.unwrap (f (U (M.wrap x)));;
 [%%expect.error {|
 Line 1, characters 50-51:
-1 | let f : type a b. a M.t u -> b M.t = fun (U x) -> x
+1 | let f : type a b. a M.t u -> b M.t = fun (U x) -> x;;
                                                       ^
 Error: The value "x" has type "$0 M.t" but an expression was expected of type
          "b M.t"
        Type "$0" is not compatible with type "b"
-|}];;
-let g x = M.unwrap (f (U (M.wrap x)));;
-[%%expect.error {|
-Line 1, characters 23-24:
-1 | let g x = M.unwrap (f (U (M.wrap x)));;
+
+Line 2, characters 23-24:
+2 | let g x = M.unwrap (f (U (M.wrap x)));;
                            ^
 Error: This variant expression is expected to have type "'a M/2.p t"
        There is no constructor "U" within type "t"

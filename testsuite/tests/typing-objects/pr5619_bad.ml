@@ -14,6 +14,7 @@ type 'a name =
 ;;
 
 [%%expect.type {|
+class type foo_t = object method foo : string end
 type 'a name = Foo : foo_t name | Int : int name
 |}]
 

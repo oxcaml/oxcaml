@@ -12,10 +12,10 @@ module type s = sig
   class type c = object method m: int end
 end with type c := <m : int >
 [%%expect.error {|
-Lines 1-3, characters 16-29:
-1 | ................sig
-2 |   class type c = object method m: int end
-3 | end with type c := <m : int >
+Lines 6-8, characters 16-29:
+6 | ................sig
+7 |   class type c = object method m: int end
+8 | end with type c := <m : int >
 Error: The signature constrained by "with" has no component named "c"
 |}]
 [%%expect.type {|

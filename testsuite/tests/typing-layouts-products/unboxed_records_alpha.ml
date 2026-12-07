@@ -15,6 +15,7 @@ type t_void  : void
 
 type ('a : void) t = #{ x : 'a ; y : t_void }
 [%%expect.type {|
+type t_void : void
 type ('a : void) t = #{ x : 'a; y : t_void; }
 |}]
 
@@ -53,6 +54,8 @@ type t1 : any mod non_null separable
 type t2 : value
 type t3 : any mod non_null separable = #{ t1 : t1 ; t2 : t2};;
 [%%expect.type {|
+type t1 : any separable non_null
+type t2
 type t3 = #{ t1 : t1; t2 : t2; }
 |}]
 
@@ -60,6 +63,8 @@ type t1 : any mod non_null separable
 type t2 : value
 type t3 : any & value mod non_null separable = #{ t1 : t1 ; t2 : t2};;
 [%%expect.type {|
+type t1 : any separable non_null
+type t2
 type t3 = #{ t1 : t1; t2 : t2; }
 |}]
 
@@ -67,6 +72,8 @@ type t1 : any mod non_null separable
 type t2 : value
 type t3 : (any mod non_null separable) & (value mod non_null separable) = #{ t1 : t1 ; t2 : t2};;
 [%%expect.type {|
+type t1 : any separable non_null
+type t2
 type t3 = #{ t1 : t1; t2 : t2; }
 |}]
 
@@ -74,6 +81,8 @@ type t1 : any
 type t2 : any mod non_null separable
 type t3 : any & (any mod non_null separable) = #{ t1 : t1 ; t2 : t2 };;
 [%%expect.type {|
+type t1 : any
+type t2 : any separable non_null
 type t3 = #{ t1 : t1; t2 : t2; }
 |}]
 
@@ -81,6 +90,8 @@ type t1 : any
 type t2 : any mod non_null separable
 type t3 : any mod non_null separable = #{ t1 : t1 ; t2 : t2 };;
 [%%expect.type {|
+type t1 : any
+type t2 : any separable non_null
 type t3 = #{ t1 : t1; t2 : t2; }
 |}]
 
@@ -88,6 +99,8 @@ type t1 : any
 type t2 : any mod non_null separable
 type t3 : any & any mod non_null separable = #{ t1 : t1 ; t2 : t2 };;
 [%%expect.type {|
+type t1 : any
+type t2 : any separable non_null
 type t3 = #{ t1 : t1; t2 : t2; }
 |}]
 
@@ -95,8 +108,8 @@ type t1 : any
 type t2 : any mod non_null separable
 type t3 : (any mod non_null separable) & (any mod non_null separable) = #{ t1 : t1 ; t2 : t2 };;
 [%%expect.error {|
-Line 1, characters 0-94:
-1 | type t3 : (any mod non_null separable) & (any mod non_null separable) = #{ t1 : t1 ; t2 : t2 };;
+Line 3, characters 0-94:
+3 | type t3 : (any mod non_null separable) & (any mod non_null separable) = #{ t1 : t1 ; t2 : t2 };;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t3" is any & any separable non_null
          because it is an unboxed record.
@@ -105,6 +118,8 @@ Error: The layout of type "t3" is any & any separable non_null
          because of the annotation on the declaration of the type t3.
 |}]
 [%%expect.type {|
+type t1 : any
+type t2 : any separable non_null
 |}]
 
 type ur1 = #{ a : int64_u; b : float# }

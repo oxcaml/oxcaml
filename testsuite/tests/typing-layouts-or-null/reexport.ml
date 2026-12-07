@@ -41,6 +41,9 @@ end
 let n = Or_null_via_attr.Null
 let t v = Or_null_via_attr.This v
 [%%expect.type {|
+module Or_null_via_attr :
+  sig type 'a t = 'a or_null = Null | This of 'a [@@or_null] end
+val n : 'a Or_null_via_attr.t
 val t : 'a -> 'a Or_null_via_attr.t
 |}]
 
@@ -76,6 +79,9 @@ end
 let n = Or_null.Null
 let t v = Or_null.This v
 [%%expect.type {|
+module Or_null :
+  sig type 'a t = 'a or_null = Null | This of 'a [@@or_null_reexport] end
+val n : 'a Or_null.t
 val t : 'a -> 'a Or_null.t
 |}]
 
@@ -104,8 +110,8 @@ end
 let fail = Or_null.This (Or_null.This 5)
 
 [%%expect.error {|
-Line 1, characters 24-40:
-1 | let fail = Or_null.This (Or_null.This 5)
+Line 4, characters 24-40:
+4 | let fail = Or_null.This (Or_null.This 5)
                             ^^^^^^^^^^^^^^^^
 Error: This constructor has type "'a Or_null.t" = "'a or_null"
        but an expression was expected of type "('b : value)"
@@ -115,6 +121,8 @@ Error: This constructor has type "'a Or_null.t" = "'a or_null"
          because of the definition of t at line 2, characters 2-45.
 |}]
 [%%expect.type {|
+module Or_null :
+  sig type 'a t = 'a or_null = Null | This of 'a [@@or_null_reexport] end
 |}]
 
 (* Incorrect annotations still cause errors. *)
@@ -172,8 +180,8 @@ end
 let fail = Or_null.This (Or_null.This 5)
 
 [%%expect.error {|
-Line 1, characters 24-40:
-1 | let fail = Or_null.This (Or_null.This 5)
+Line 4, characters 24-40:
+4 | let fail = Or_null.This (Or_null.This 5)
                             ^^^^^^^^^^^^^^^^
 Error: This constructor has type "'a Or_null.t" = "'a or_null"
        but an expression was expected of type "('b : value_maybe_separable)"
@@ -184,6 +192,10 @@ Error: This constructor has type "'a Or_null.t" = "'a or_null"
          because of the definition of t at line 2, characters 2-63.
 |}]
 [%%expect.type {|
+module Or_null :
+  sig
+    type ('a : value_maybe_separable) t = 'a or_null = Null | This of 'a [@@or_null_reexport]
+  end
 |}]
 
 (* This fails, just as [type t = int option = None | Some of int] would. *)
@@ -304,6 +316,7 @@ type 'a t1 = 'a or_null [@@or_null_reexport]
 type 'a t2 = 'a t1 [@@or_null_reexport]
 
 [%%expect.type {|
+type 'a t1 = 'a or_null = Null | This of 'a [@@or_null_reexport]
 type 'a t2 = 'a t1 = Null | This of 'a [@@or_null_reexport]
 |}]
 
@@ -314,6 +327,7 @@ type !'a t = 'a or_null [@@or_null_reexport]
 type +'a t = 'a or_null [@@or_null_reexport]
 
 [%%expect.type {|
+type 'a t = 'a or_null = Null | This of 'a [@@or_null_reexport]
 type 'a t = 'a or_null = Null | This of 'a [@@or_null_reexport]
 |}]
 
@@ -372,13 +386,14 @@ type 'a t = 'a or_null [@@or_null_reexport]
 (* CR layouts v3: this error message is somewhat confusing. *)
 
 [%%expect.error {|
-Line 1, characters 0-43:
-1 | type 'a t = 'a or_null [@@or_null_reexport]
+Line 3, characters 0-43:
+3 | type 'a t = 'a or_null [@@or_null_reexport]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Invalid reexport declaration.
        Type t must be defined equal to the primitive type or_null.
 |}]
 [%%expect.type {|
+type 'a or_null = Null | This of 'a
 |}]
 
 (* Misplaced attribute warnings are not printed in toplevel. *)

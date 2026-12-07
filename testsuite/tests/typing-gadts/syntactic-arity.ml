@@ -5,6 +5,7 @@
 type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
 [%%expect.type {|
+type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
 |}];;
 
@@ -25,6 +26,7 @@ Fatal error: exception Assert_failure("", 1, 50)
 [Process exit 2]
 |}]
 [%%expect.type {|
+val x : string -> nothing
 - : nothing
 |}];;
 
@@ -92,13 +94,14 @@ let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
   function x -> x + 1;;
 
 [%%expect.warn {|
-Line 1, characters 16-48:
-1 | let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
+Line 5, characters 16-48:
+5 | let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Neq"
 |}]
 [%%expect.type {|
+type (_, _) eq_or_not = Eq : ('a, 'a) eq_or_not | Neq : ('a, 'b) eq_or_not
 val ok :
   ('a : any) ('b : any).
     ('a -> 'b, int -> int) eq_or_not -> ('a -> 'b) @ local

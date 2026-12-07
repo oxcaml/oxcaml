@@ -232,8 +232,8 @@ end
 
 let keep = Good_client.f 1
 [%%expect.error {|
-Line 1, characters 4-8:
-1 | let keep = Good_client.f 1
+Line 5, characters 4-8:
+5 | let keep = Good_client.f 1
         ^^^^
 Error: The type of this expression,
        "'_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]",

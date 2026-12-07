@@ -9,8 +9,8 @@
 type 'a abs;;
 type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
 [%%expect.error {|
-Line 1, characters 0-46:
-1 | type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
+Line 2, characters 0-46:
+2 | type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -18,6 +18,7 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a abs
 |}];;
 
 (* should fail (the existential _ still occurs in an abstract type) *)
@@ -39,8 +40,8 @@ Error: This type cannot be unboxed because
 type 'a s = S : 'a -> 'a s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-Line 1, characters 0-34:
-1 | type t = T : 'a s -> t [@@unboxed];;
+Line 2, characters 0-34:
+2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -48,14 +49,15 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a s = S : 'a -> 'a s [@@unboxed]
 |}];;
 
 (* regression test for GPR#1133 (follow-up to PR#7511) *)
 type 'a s = S : 'a -> 'a option s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-Line 1, characters 0-34:
-1 | type t = T : 'a s -> t [@@unboxed];;
+Line 2, characters 0-34:
+2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -63,6 +65,7 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a s = S : 'a -> 'a option s [@@unboxed]
 |}];;
 
 (* Another test for GPR#1133: abstract types *)
@@ -166,8 +169,8 @@ and _ t = T : 'a -> 'a s t
 type 'a s = S : 'a -> 'a s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-Line 1, characters 0-34:
-1 | type t = T : 'a s -> t [@@unboxed];;
+Line 2, characters 0-34:
+2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -175,14 +178,15 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a s = S : 'a -> 'a s [@@unboxed]
 |}];;
 
 (* regression test for GPR#1133 (follow-up to PR#7511) *)
 type 'a s = S : 'a -> 'a option s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
 [%%expect.error {|
-Line 1, characters 0-34:
-1 | type t = T : 'a s -> t [@@unboxed];;
+Line 2, characters 0-34:
+2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
@@ -190,6 +194,7 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}]
 [%%expect.type {|
+type 'a s = S : 'a -> 'a option s [@@unboxed]
 |}];;
 
 (* Another test for GPR#1133: abstract types *)
@@ -312,12 +317,14 @@ Error: This type cannot be unboxed because
 type 'a stream = unit -> [ `Cons of 'a * 'a stream ];;
 type safe = Any : 'a stream -> safe;;
 [%%expect.type {|
+type 'a stream = unit -> [ `Cons of 'a * 'a stream ]
 type safe = Any : 'a stream -> safe
 |}];;
 
 type 'a infinite_full_tree = unit -> [ `Node of 'a * ('a * 'a) stream ];;
 type safe_again = Any : 'a stream -> safe_again;;
 [%%expect.type {|
+type 'a infinite_full_tree = unit -> [ `Node of 'a * ('a * 'a) stream ]
 type safe_again = Any : 'a stream -> safe_again
 |}];;
 
@@ -328,12 +335,13 @@ type safe_again = Any : 'a stream -> safe_again
 type 'a id = Id of 'a [@@unboxed]
 type cycle = cycle id
 [%%expect.error {|
-Line 1, characters 0-21:
-1 | type cycle = cycle id
+Line 2, characters 0-21:
+2 | type cycle = cycle id
     ^^^^^^^^^^^^^^^^^^^^^
 Error: The type abbreviation "cycle" is cyclic:
          "cycle" = "cycle id",
          "cycle id" contains "cycle"
 |}]
 [%%expect.type {|
+type 'a id = Id of 'a [@@unboxed]
 |}];;

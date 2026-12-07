@@ -17,6 +17,8 @@ let foo xy k_good k_bad =
    | (~x, y) -> k_good ()
    | exception Odd -> k_bad ()
 [%%expect.type {|
+exception Odd
+val x_must_be_even : (x:int * 'a) -> x:int * 'a
 val foo : (x:int * 'a) -> (unit -> 'b) -> (unit -> 'b) -> 'b
 |}]
 
@@ -24,6 +26,7 @@ val foo : (x:int * 'a) -> (unit -> 'b) -> (unit -> 'b) -> 'b
 let _ = foo (~x:2, 5) (fun () -> true) (fun () -> false)
 let _ = foo (~x:3, 5) (fun () -> false) (fun () -> true)
 [%%expect.type {|
+- : bool
 - : bool
 |}]
 
@@ -37,6 +40,7 @@ let _ =
       foo (~x:3, 5) (fun () -> false) (fun () -> raise Odd)
    with Odd -> true
 [%%expect.type {|
+- : bool
 - : bool
 |}]
 
@@ -59,6 +63,8 @@ let f = fun (~foo, ~bar:bar) -> foo * 10 + bar
 let bar = 5
 let _ = f (~foo:1, ~bar)
 [%%expect.type {|
+val f : (foo:int * bar:int) @ local -> int
+val bar : int
 - : int
 |}]
 
@@ -186,6 +192,9 @@ type yx = (y:int * x:int)
 let xy_id (pt : xy) = pt
 let yx_id (pt : yx) = pt
 [%%expect.type {|
+type xy = x:int * y:int
+type yx = y:int * x:int
+val xy_id : xy -> xy
 val yx_id : yx -> yx
 |}]
 
@@ -276,6 +285,7 @@ let matches =
   let ~x, k1, ~y, ~z, k2, k3 = lt in
   x, k1, y, z, k2, k3
 [%%expect.type {|
+val lt : x:int * int * y:int * z:int * int * int
 val matches : int * int * int * int * int * int
 |}]
 
@@ -488,6 +498,7 @@ let x = ref (~x:1, ~y:2, 3, ~z:4)
 let _1234 = match x with
 | { contents = ~x:x0, ~y, w, ~z:x } -> x0, y, w, x
 [%%expect.type {|
+val x : (x:int * y:int * int * z:int) ref
 val _1234 : int * int * int * int
 |}]
 
@@ -595,6 +606,7 @@ let f = function ~x, ~y -> x + y
 let g z =
   (f z, match z with ~y, ~x -> x + y)
 [%%expect.type {|
+val f : (x:int * y:int) -> int
 val g : (x:int * y:int) -> int * int
 |}]
 
@@ -603,14 +615,15 @@ let f = function ~x, ~y -> x + y
 let g z =
   match z with ~y, ~x -> x + y, f z
 [%%expect.error {|
-Line 2, characters 34-35:
-2 |   match z with ~y, ~x -> x + y, f z
+Line 4, characters 34-35:
+4 |   match z with ~y, ~x -> x + y, f z
                                       ^
 Error: The value "z" has type "y:int * x:int"
        but an expression was expected of type "x:int * y:int"
        Labels "y" and "x" do not match
 |}]
 [%%expect.type {|
+val f : (x:int * y:int) -> int
 |}]
 
 (* More re-ordering stress tests (these tests were more stressful when labels
@@ -634,6 +647,10 @@ let _ =
   let (~y2, ~y7, ~y10, ..) = t in
   y2, y7, y10
 [%%expect.type {|
+type t =
+    x1:int * y2:int * int * x4:int * x5:int * y6:int * y7:int * int *
+    int * y10:int * x11:int
+val t : t
 - : int * int * int
 |}]
 

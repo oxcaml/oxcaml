@@ -7,12 +7,13 @@
 let f ~x = x + 1;;
 f ?x:0;;
 [%%expect.warn {|
-Line 1, characters 5-6:
-1 | f ?x:0;;
+Line 2, characters 5-6:
+2 | f ?x:0;;
          ^
 Warning 43 [nonoptional-label]: the label "x" is not optional.
 |}]
 [%%expect.type {|
+val f : x:int -> int
 - : int
 |}];;
 
@@ -21,6 +22,8 @@ let foo (f : unit -> unit) = ();;
 let g ?x () = ();;
 foo ((); g);;
 [%%expect.type {|
+val foo : (unit -> unit) -> unit
+val g : ('a : any). ?x:'a -> (unit -> unit) @ local
 - : unit
 |}];;
 
@@ -121,6 +124,7 @@ class virtual fail = object (self)
   method trigger = (self :> setup )
 end
 [%%expect.type {|
+class setup : object method with_ : (int -> unit) -> unit end
 class virtual fail :
   object
     method trigger : setup
@@ -134,6 +138,10 @@ let f g = 1 + g ~x:0 ~y:0;;
 module E = (val type_of f)
 let g = ( (fun _ -> f) :> 'a -> E.t)
 [%%expect.type {|
+module type T = sig type t end
+val type_of : 'x -> (module T with type t = 'x)
+val f : (x:int -> y:int -> int) -> int
+module E : sig type t = (x:int -> y:int -> int) -> int end
 val g : 'a -> E.t
 |}]
 
@@ -143,6 +151,10 @@ let wrong_label ~y = ()
 let expect_unlabeled g = if true then g ()
 let expect_labeled g x = if true then g ~x;;
 [%%expect.type {|
+val labeled : x:'a -> unit
+val unlabeled : 'a -> unit
+val wrong_label : y:'a -> unit
+val expect_unlabeled : (unit -> unit) -> unit
 val expect_labeled : (x:'a -> unit) -> 'a -> unit
 |}]
 

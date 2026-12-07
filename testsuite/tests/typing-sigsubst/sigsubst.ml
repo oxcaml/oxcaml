@@ -91,6 +91,7 @@ module type S' = sig val f : int -> int end
 module type S = sig type 'a t val map : ('a -> 'b) -> 'a t -> 'b t end
 module type S1 = S with type 'a t := 'a list
 [%%expect.type {|
+module type S = sig type 'a t val map : ('a -> 'b) -> 'a t -> 'b t end
 module type S1 = sig val map : ('a -> 'b) -> 'a list -> 'b list end
 |}]
 module type S2 = S with type 'a t := (string * 'a) list
@@ -109,6 +110,9 @@ module type S =
 module M = struct type exp = string type arg = int end
 module type S' = S with module T := M
 [%%expect.type {|
+module type S =
+  sig module T : sig type exp type arg end val f : T.exp -> T.arg end
+module M : sig type exp = string type arg = int end
 module type S' = sig val f : M.exp -> M.arg end
 |}]
 
@@ -142,6 +146,7 @@ module type S = sig
   val x : int mylist t2
 end with type 'a t2 := 'a t
 [%%expect.type {|
+type 'a t constraint 'a = 'b list
 module type S = sig type 'a mylist = 'a list val x : int mylist t end
 |}]
 
@@ -153,17 +158,18 @@ module type S = sig
   val x : int mylist t2
 end with type 'a t2 := 'a t * bool
 [%%expect.error {|
-Lines 1-5, characters 16-34:
-1 | ................sig
-2 |   type 'a t2 constraint 'a = 'b list
-3 |   type 'a mylist = 'a list
-4 |   val x : int mylist t2
-5 | end with type 'a t2 := 'a t * bool
+Lines 2-6, characters 16-34:
+2 | ................sig
+3 |   type 'a t2 constraint 'a = 'b list
+4 |   type 'a mylist = 'a list
+5 |   val x : int mylist t2
+6 | end with type 'a t2 := 'a t * bool
 Error: Destructive substitutions are not supported for constrained
        types (other than when replacing a type constructor with
        a type constructor with the same arguments).
 |}]
 [%%expect.type {|
+type 'a t constraint 'a = 'b list
 |}]
 
 (* Issue where the typer weakens an alias, which breaks the typing of the rest
@@ -203,12 +209,13 @@ end = struct
     eq
 end;;
 [%%expect.error {|
-Line 6, characters 4-16:
-6 |     module N = M
+Line 8, characters 4-16:
+8 |     module N = M
         ^^^^^^^^^^^^
 Error: Functor arguments, such as "M", cannot be aliased
 |}]
 [%%expect.type {|
+type (_, _) eq = Refl : ('a, 'a) eq
 |}]
 
 (* Checking that the uses of M.t are rewritten regardless of how they
@@ -325,17 +332,18 @@ module type S3 = sig
   and M2 : sig type t end
 end with type M2.t := int
 [%%expect.error {|
-Lines 1-4, characters 17-25:
-1 | .................sig
-2 |   module rec M : sig type t = A of Id(M2).t end
-3 |   and M2 : sig type t end
-4 | end with type M2.t := int
+Lines 2-5, characters 17-25:
+2 | .................sig
+3 |   module rec M : sig type t = A of Id(M2).t end
+4 |   and M2 : sig type t end
+5 | end with type M2.t := int
 Error: This "with" constraint on "M2.t" makes the applicative functor
        type "Id(M2).t" ill-typed in the constrained signature:
        Modules do not match: sig end is not included in sig type t end
        The type "t" is required but not provided
 |}]
 [%%expect.type {|
+module Id : functor (X : sig type t end) -> sig type t = X.t end
 |}]
 
 
@@ -353,6 +361,7 @@ module type S = sig
   type t = M.N.P.t
 end with module M.N := A
 [%%expect.type {|
+module A : sig module P : sig type t val x : int end end
 module type S = sig module M : sig end type t = A.P.t end
 |}]
 

@@ -128,6 +128,7 @@ class just_to_see3 = object(self)
     end
 end;;
 [%%expect.type {|
+type gadt = Not_really_though : gadt
 class just_to_see3 :
   object method child : gadt -> child1 method previous : child1 option end
 |}]
@@ -328,12 +329,13 @@ Error: This expression has type "<  >" but an expression was expected of type
 class type ['a] ct = object ('a) end
 class type closes_via_application = [ <m : int> ] ct;;
 [%%expect.error {|
-Line 1, characters 38-47:
-1 | class type closes_via_application = [ <m : int> ] ct;;
+Line 2, characters 38-47:
+2 | class type closes_via_application = [ <m : int> ] ct;;
                                           ^^^^^^^^^
 Error: The type parameter "< m : int >"
        does not meet its constraint: it should be "< .. >"
        Self type cannot be unified with a closed object type
 |}]
 [%%expect.type {|
+class type ['a] ct = object ('a) constraint 'a = < .. > end
 |}];;

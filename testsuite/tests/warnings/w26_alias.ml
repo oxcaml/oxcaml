@@ -10,11 +10,12 @@ type t =
 let sum ({ x; y } as t) = x + y
 
 [%%expect.warn {|
-Line 1, characters 21-22:
-1 | let sum ({ x; y } as t) = x + y
+Line 6, characters 21-22:
+6 | let sum ({ x; y } as t) = x + y
                          ^
 Warning 26 [unused-var]: unused variable "t".
 |}]
 [%%expect.type {|
+type t = { x : int; y : int; }
 val sum : t -> int
 |}]

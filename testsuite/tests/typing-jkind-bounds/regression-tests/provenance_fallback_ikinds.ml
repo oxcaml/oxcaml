@@ -162,8 +162,8 @@ Error: This type definition does not satisfy its kind annotation
 type void_t : void
 type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
 [%%expect.error {|
-Line 1, characters 0-74:
-1 | type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
+Line 2, characters 0-74:
+2 | type t : value mod dynamic = A of void_t [@immediate_all_void_constructor]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
@@ -172,6 +172,7 @@ Error: This type definition does not satisfy its kind annotation
        - void_t is not mod dynamic
 |}]
 [%%expect.type {|
+type void_t : void
 |}]
 
 (* A manifest with a plain mod-bounds annotation still bypasses provenance:

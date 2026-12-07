@@ -231,36 +231,6 @@ and (_,_) ty_sel =           (* selector from a list of types *)
 and (_,_) ty_case =          (* type a sum case *)
   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
-[%%expect.error {|
-Lines 1-30, characters 0-50:
- 1 | type (_,_) ty =
- 2 |   | Int: (int,_) ty
- 3 |   | String: (string,_) ty
- 4 |   | List: ('a,'e) ty -> ('a list, 'e) ty
- 5 |   | Option: ('a,'e) ty -> ('a option, 'e) ty
-...
-27 |
-28 | and (_,_) ty_case =          (* type a sum case *)
-29 |   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
-30 |   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
-Error: Illegal shadowing of included type "ty/2" by "ty/3".
-Lines 1-25, characters 0-3:
- 1 | type 'a ty =
- 2 |   | Int: int ty
- 3 |   | String: string ty
- 4 |   | List: 'a ty -> 'a list ty
- 5 |   | Pair: ('a ty * 'b ty) -> ('a * 'b) ty
-...
-22 |    field_type: 'b ty;
-23 |    get: ('a -> 'b);
-24 |    set: ('builder -> 'b -> unit);
-25 |   }
-  Type "ty/2" came from this include.
-Line 1, characters 4-13:
-1 | let my_record =
-        ^^^^^^^^^
-  The value "my_record" has no valid type if "ty/2" is shadowed.
-|}]
 ;;
 
 type _ ty_env =              (* type variable substitution *)
@@ -280,6 +250,36 @@ let rec eq_sel : type a b c. (a,b) ty_sel -> (a,c) ty_sel -> (b,c) eq option =
         (match eq_sel s1 s2 with None -> None | Some Eq -> Some Eq)
     | _ -> None
 ;;
+[%%expect.error {|
+Lines 3-32, characters 0-50:
+ 3 | type (_,_) ty =
+ 4 |   | Int: (int,_) ty
+ 5 |   | String: (string,_) ty
+ 6 |   | List: ('a,'e) ty -> ('a list, 'e) ty
+ 7 |   | Option: ('a,'e) ty -> ('a option, 'e) ty
+...
+29 |
+30 | and (_,_) ty_case =          (* type a sum case *)
+31 |   | TCarg : ('b,'a) ty_sel * ('a,'e) ty -> ('e,'b) ty_case
+32 |   | TCnoarg : ('b,noarg) ty_sel -> ('e,'b) ty_case
+Error: Illegal shadowing of included type "ty/2" by "ty/3".
+Lines 1-25, characters 0-3:
+ 1 | type 'a ty =
+ 2 |   | Int: int ty
+ 3 |   | String: string ty
+ 4 |   | List: 'a ty -> 'a list ty
+ 5 |   | Pair: ('a ty * 'b ty) -> ('a * 'b) ty
+...
+22 |    field_type: 'b ty;
+23 |    get: ('a -> 'b);
+24 |    set: ('builder -> 'b -> unit);
+25 |   }
+  Type "ty/2" came from this include.
+Line 8, characters 4-13:
+8 | let my_record =
+        ^^^^^^^^^
+  The value "my_record" has no valid type if "ty/2" is shadowed.
+|}]
 [%%expect.type {|
 |}];;
 

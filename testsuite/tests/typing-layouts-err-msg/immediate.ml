@@ -47,8 +47,8 @@ type ('a: void) t = 'a
 type v = unit
 let f (x: v): 'a t = x
 [%%expect.error {|
-Line 1, characters 21-22:
-1 | let f (x: v): 'a t = x
+Line 3, characters 21-22:
+3 | let f (x: v): 'a t = x
                          ^
 Error: The value "x" has type "v" = "unit" but an expression was expected of type
          "'a t" = "('a : void)"
@@ -59,14 +59,16 @@ Error: The value "x" has type "v" = "unit" but an expression was expected of typ
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
+type ('a : void) t = 'a
+type v = unit
 |}]
 
 (* Primitive *)
 type ('a: void) t = 'a
 let f (x: int): 'a t = x
 [%%expect.error {|
-Line 1, characters 23-24:
-1 | let f (x: int): 'a t = x
+Line 2, characters 23-24:
+2 | let f (x: int): 'a t = x
                            ^
 Error: The value "x" has type "int" but an expression was expected of type
          "'a t" = "('a : void)"
@@ -77,14 +79,15 @@ Error: The value "x" has type "int" but an expression was expected of type
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
+type ('a : void) t = 'a
 |}];;
 
 (* Immediate_polymorphic_variant *)
 type ('a: void) t = 'a
 let f (x: [`A | `B]): 'a t = x
 [%%expect.error {|
-Line 1, characters 29-30:
-1 | let f (x: [`A | `B]): 'a t = x
+Line 2, characters 29-30:
+2 | let f (x: [`A | `B]): 'a t = x
                                  ^
 Error: The value "x" has type "[ `A | `B ]"
        but an expression was expected of type "'a t" = "('a : void)"
@@ -95,4 +98,5 @@ Error: The value "x" has type "[ `A | `B ]"
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
+type ('a : void) t = 'a
 |}]

@@ -10,6 +10,9 @@ let use_global_product : ('a : value & value). 'a @ global -> unit = fun _ -> ()
 let use_local : 'a @ local -> unit = fun _ -> ()
 let use_local_product : ('a : value & value). 'a @ local -> unit = fun _ -> ()
 [%%expect.type {|
+val use_global : 'a -> unit
+val use_global_product : ('a : value & value). 'a -> unit
+val use_local : 'a @ local -> unit
 val use_local_product : ('a : value & value). 'a @ local -> unit
 |}]
 

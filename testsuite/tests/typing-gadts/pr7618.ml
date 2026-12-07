@@ -9,6 +9,7 @@ let f (type a) (x : a t) (y : int) =
   | I, (_:a) -> ()
 ;;
 [%%expect.type {|
+type _ t = I : int t
 val f : 'a t -> int -> unit
 |}]
 
@@ -18,14 +19,15 @@ let ok (type a b) (x : (a, b) eq) =
   | Refl, [(_ : a) | (_ : b)] -> []
 ;;
 [%%expect.error {|
-Line 3, characters 4-29:
-3 |   | Refl, [(_ : a) | (_ : b)] -> []
+Line 4, characters 4-29:
+4 |   | Refl, [(_ : a) | (_ : b)] -> []
         ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "(a, b) eq * a list"
        This instance of "a" is ambiguous:
        it would escape the scope of its equation
 |}]
 [%%expect.type {|
+type ('a, 'b) eq = Refl : ('a, 'a) eq
 |}]
 let fails (type a b) (x : (a, b) eq) =
   match x, [] with

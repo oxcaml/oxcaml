@@ -28,10 +28,11 @@ and y =
   let _ = g in (* ignore g to have a real dependency *)
   ref "foo";;
 [%%expect.error {|
-Line 1, characters 12-38:
-1 | let rec g = f ~y:(print_endline !y; 0)
+Line 6, characters 12-38:
+6 | let rec g = f ~y:(print_endline !y; 0)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+val f : int -> y:int -> int
 |}]

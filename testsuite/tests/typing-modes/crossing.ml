@@ -104,61 +104,69 @@ module M : sig val f : int @ local -> int end
 
 type cross_global : value mod global
 type cross_local : value mod local
-[%%expect.warn {|
-Line 1, characters 29-34:
-1 | type cross_local : value mod local
-                                 ^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "local" is the default bound on its axis, so it has no effect.
-|}]
 type cross_many : value mod many
 type cross_once : value mod once
-[%%expect.warn {|
-Line 1, characters 28-32:
-1 | type cross_once : value mod once
-                                ^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "once" is the default bound on its axis, so it has no effect.
-|}]
 type cross_portable : value mod portable
 type cross_nonportable : value mod nonportable
-[%%expect.warn {|
-Line 1, characters 35-46:
-1 | type cross_nonportable : value mod nonportable
-                                       ^^^^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "nonportable" is the default bound on its axis, so it has no effect.
-|}]
 type cross_unyielding : value mod unyielding
 type cross_yielding : value mod yielding
-[%%expect.warn {|
-Line 1, characters 32-40:
-1 | type cross_yielding : value mod yielding
-                                    ^^^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "yielding" is the default bound on its axis, so it has no effect.
-|}]
 type cross_aliased : value mod aliased
 type cross_unique : value mod unique
-[%%expect.warn {|
-Line 1, characters 30-36:
-1 | type cross_unique : value mod unique
-                                  ^^^^^^
-Warning 211 [redundant-modifier]: This modifier is redundant
-  because "unique" is the default bound on its axis, so it has no effect.
-|}]
 type cross_contended : value mod contended
 type cross_shared : value mod shared
 type cross_corrupted : value mod corrupted
 type cross_uncontended : value mod uncontended
 [%%expect.warn {|
-Line 1, characters 35-46:
-1 | type cross_uncontended : value mod uncontended
+Line 2, characters 29-34:
+2 | type cross_local : value mod local
+                                 ^^^^^
+Warning 211 [redundant-modifier]: This modifier is redundant
+  because "local" is the default bound on its axis, so it has no effect.
+
+Line 4, characters 28-32:
+4 | type cross_once : value mod once
+                                ^^^^
+Warning 211 [redundant-modifier]: This modifier is redundant
+  because "once" is the default bound on its axis, so it has no effect.
+
+Line 6, characters 35-46:
+6 | type cross_nonportable : value mod nonportable
                                        ^^^^^^^^^^^
+Warning 211 [redundant-modifier]: This modifier is redundant
+  because "nonportable" is the default bound on its axis, so it has no effect.
+
+Line 8, characters 32-40:
+8 | type cross_yielding : value mod yielding
+                                    ^^^^^^^^
+Warning 211 [redundant-modifier]: This modifier is redundant
+  because "yielding" is the default bound on its axis, so it has no effect.
+
+Line 10, characters 30-36:
+10 | type cross_unique : value mod unique
+                                   ^^^^^^
+Warning 211 [redundant-modifier]: This modifier is redundant
+  because "unique" is the default bound on its axis, so it has no effect.
+
+Line 14, characters 35-46:
+14 | type cross_uncontended : value mod uncontended
+                                        ^^^^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
   because "uncontended" is the default bound on its axis, so it has no effect.
 |}]
 [%%expect.type {|
+type cross_global : value mod global
+type cross_local
+type cross_many : value mod many
+type cross_once
+type cross_portable : value mod portable
+type cross_nonportable
+type cross_unyielding : value mod unyielding
+type cross_yielding
+type cross_aliased : value mod aliased
+type cross_unique
+type cross_contended : value mod contended
+type cross_shared : value mod shared
+type cross_corrupted : value mod corrupted
 type cross_uncontended
 |}]
 
@@ -339,6 +347,7 @@ Error: This value is "contended"
 type t
 type s : value mod global = { v : t @@ global } [@@unboxed]
 [%%expect.type {|
+type t
 type s = { v : t @@ global; } [@@unboxed]
 |}]
 type s : value mod many = { v : t @@ many } [@@unboxed]
@@ -368,6 +377,11 @@ type s : value mod corrupted = { f : (int -> int) @@ corrupted } [@@unboxed]
 type concrete_shared : value mod shared = { v : t @@ shared } [@@unboxed]
 type concrete_corrupted : value mod corrupted = { v : t @@ corrupted } [@@unboxed]
 [%%expect.type {|
+type s = { v : t @@ shared; } [@@unboxed]
+type s = { v : t @@ corrupted; } [@@unboxed]
+type s = { f : int -> int @@ shared; } [@@unboxed]
+type s = { f : int -> int @@ corrupted; } [@@unboxed]
+type concrete_shared = { v : t @@ shared; } [@@unboxed]
 type concrete_corrupted = { v : t @@ corrupted; } [@@unboxed]
 |}]
 
@@ -380,6 +394,7 @@ let concrete_shared_from_contended
   x
 
 [%%expect.type {|
+val concrete_shared_from_shared : concrete_shared @ shared -> concrete_shared
 val concrete_shared_from_contended :
   concrete_shared @ contended -> concrete_shared @ corrupted
 |}]
@@ -407,6 +422,8 @@ let concrete_corrupted_from_contended
   x
 
 [%%expect.type {|
+val concrete_corrupted_from_corrupted :
+  concrete_corrupted @ corrupted -> concrete_corrupted
 val concrete_corrupted_from_contended :
   concrete_corrupted @ contended -> concrete_corrupted @ shared
 |}]

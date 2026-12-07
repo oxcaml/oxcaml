@@ -485,8 +485,8 @@ let _ :
 let k a b = a
 let foo x = (k x).contents
 [%%expect.error {|
-Line 1, characters 12-17:
-1 | let foo x = (k x).contents
+Line 2, characters 12-17:
+2 | let foo x = (k x).contents
                 ^^^^^
 Error: This expression has type "'a -> 'b" which is not a record type.
 |}]

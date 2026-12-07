@@ -13,11 +13,13 @@ open M
 
 let _ = fox;;
 [%%expect.error {|
-Line 1, characters 8-11:
-1 | let _ = fox;;
+Line 7, characters 8-11:
+7 | let _ = fox;;
             ^^^
 Error: Unbound value "fox"
 Hint:   Did you mean "foo"?
 |}]
 [%%expect.type {|
+val foo : int
+module M : sig val foo : int end
 |}]

@@ -88,8 +88,8 @@ type t : bits32 box
 type ok = t np64_req
 type bad = t np_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t np_req
+Line 3, characters 11-12:
+3 | type bad = t np_req
                ^
 Error: This type "t" should be an instance of type "('a : value non_pointer)"
        The layout of t is value non_pointer64
@@ -106,8 +106,8 @@ type t : float32 box
 type ok = t np64_req
 type bad = t np_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t np_req
+Line 3, characters 11-12:
+3 | type bad = t np_req
                ^
 Error: This type "t" should be an instance of type "('a : value non_pointer)"
        The layout of t is value non_pointer64
@@ -125,14 +125,14 @@ type t : float64 box
 type ok = t v_req
 type bad = t nf_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t nf_req
+Line 3, characters 11-12:
+3 | type bad = t nf_req
                ^
 Error: This type "t" should be an instance of type "('a : value non_float)"
        The layout of t is value
          because of the definition of t at line 1, characters 0-20.
        But the layout of t must be a sublayout of value non_float
-         because of the definition of nf_req at line 1, characters 0-34.
+         because of the definition of nf_req at line 3, characters 0-34.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -160,8 +160,8 @@ type t : bits8 addressable box
 type ok = t nf_req
 type bad = t np_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t np_req
+Line 3, characters 11-12:
+3 | type bad = t np_req
                ^
 Error: This type "t" should be an instance of type "('a : value non_pointer)"
        The layout of t is value non_float
@@ -179,8 +179,8 @@ type t : (bits8 & bits8) addressable box
 type ok = t nf_req
 type bad = t np_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t np_req
+Line 3, characters 11-12:
+3 | type bad = t np_req
                ^
 Error: This type "t" should be an instance of type "('a : value non_pointer)"
        The layout of t is value non_float
@@ -221,8 +221,8 @@ type t : bits8 box box
 type ok = t nf_req
 type bad = t np_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t np_req
+Line 3, characters 11-12:
+3 | type bad = t np_req
                ^
 Error: This type "t" should be an instance of type "('a : value non_pointer)"
        The layout of t is value non_float
@@ -242,14 +242,14 @@ type t : any box
 type ok = t von_req
 type bad = t v_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t v_req
+Line 3, characters 11-12:
+3 | type bad = t v_req
                ^
 Error: This type "t" should be an instance of type "('a : value)"
        The layout of t is value_or_null
          because of the definition of t at line 1, characters 0-16.
        But the layout of t must be a sublayout of value
-         because of the definition of v_req at line 1, characters 0-23.
+         because of the definition of v_req at line 4, characters 0-23.
 |}]
 [%%expect.type {|
 |}]
@@ -257,14 +257,14 @@ Error: This type "t" should be an instance of type "('a : value)"
 type t : any addressable box
 type bad = t v_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t v_req
+Line 2, characters 11-12:
+2 | type bad = t v_req
                ^
 Error: This type "t" should be an instance of type "('a : value)"
        The layout of t is value_or_null
          because of the definition of t at line 1, characters 0-28.
        But the layout of t must be a sublayout of value
-         because of the definition of v_req at line 1, characters 0-23.
+         because of the definition of v_req at line 4, characters 0-23.
 |}]
 [%%expect.type {|
 |}]
@@ -272,14 +272,14 @@ Error: This type "t" should be an instance of type "('a : value)"
 type t : (any & value) box
 type bad = t v_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t v_req
+Line 2, characters 11-12:
+2 | type bad = t v_req
                ^
 Error: This type "t" should be an instance of type "('a : value)"
        The layout of t is value_or_null
          because of the definition of t at line 1, characters 0-26.
        But the layout of t must be a sublayout of value
-         because of the definition of v_req at line 1, characters 0-23.
+         because of the definition of v_req at line 4, characters 0-23.
 |}]
 [%%expect.type {|
 |}]
@@ -331,13 +331,13 @@ external magic : ('a : any) ('b : any). 'a -> 'b = "%identity"
 [@@layout_poly]
 let f (x : t) : float# = magic x
 [%%expect.error {|
-Line 1, characters 31-32:
-1 | let f (x : t) : float# = magic x
+Line 3, characters 31-32:
+3 | let f (x : t) : float# = magic x
                                    ^
 Error: The value "x" has type "t" but an expression was expected of type
          "('a : float64)"
        The layout of t is value non_pointer
-         because of the definition of t at line 1, characters 0-18.
+         because of the definition of t at line 4, characters 0-18.
        But the layout of t must be a sublayout of float64
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
@@ -370,12 +370,12 @@ Line 1, characters 0-25:
 1 | type t : any box non_null
     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-18:
-1 | type t : bits8 box
+Line 4, characters 0-18:
+4 | type t : bits8 box
     ^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-5:
-1 | let f (x : t) = id x
+Line 5, characters 4-5:
+5 | let f (x : t) = id x
         ^
   The value "f" has no valid type if "t/2" is shadowed.
 |}]
@@ -471,8 +471,8 @@ Error: Signature mismatch:
 kind_ k
 type t : k box
 [%%expect.error {|
-Line 1, characters 11-14:
-1 | type t : k box
+Line 2, characters 11-14:
+2 | type t : k box
                ^^^
 Error: The kind constructor box cannot yet be applied to the abstract kind k.
 |}]
@@ -563,14 +563,14 @@ type n = t or_null
 type ok = n von_req
 type bad = n v_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = n v_req
+Line 4, characters 11-12:
+4 | type bad = n v_req
                ^
 Error: This type "n" = "t or_null" should be an instance of type "('a : value)"
        The layout of n is value_or_null
          because it is the primitive type or_null.
        But the layout of n must be a sublayout of value
-         because of the definition of v_req at line 1, characters 0-23.
+         because of the definition of v_req at line 4, characters 0-23.
 |}]
 [%%expect.type {|
 |}]
@@ -579,8 +579,8 @@ type t : value box
 type n = t or_null
 type bad = n any_box_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = n any_box_req
+Line 3, characters 11-12:
+3 | type bad = n any_box_req
                ^
 Error: This type "n" = "t or_null" should be an instance of type "('a : any box)"
        The layout of n is value_or_null
@@ -596,8 +596,8 @@ Error: This type "n" = "t or_null" should be an instance of type "('a : any box)
 type u : any box non_null
 type bad = u or_null any_box_req
 [%%expect.error {|
-Line 1, characters 11-20:
-1 | type bad = u or_null any_box_req
+Line 2, characters 11-20:
+2 | type bad = u or_null any_box_req
                ^^^^^^^^^
 Error: This type "u or_null" should be an instance of type "('a : any box)"
        The layout of u or_null is value_or_null
@@ -611,8 +611,8 @@ Error: This type "u or_null" should be an instance of type "('a : any box)"
 type u : value
 type bad = u or_null any_box_req
 [%%expect.error {|
-Line 1, characters 11-20:
-1 | type bad = u or_null any_box_req
+Line 2, characters 11-20:
+2 | type bad = u or_null any_box_req
                ^^^^^^^^^
 Error: This type "u or_null" should be an instance of type "('a : any box)"
        The layout of u or_null is value_or_null
@@ -649,8 +649,8 @@ type ok = t8 or_null vonp_req
 type ok = t32 or_null vonp64_req
 type bad = t32 or_null vonp_req
 [%%expect.error {|
-Line 1, characters 11-22:
-1 | type bad = t32 or_null vonp_req
+Line 7, characters 11-22:
+7 | type bad = t32 or_null vonp_req
                ^^^^^^^^^^^
 Error: This type "t32 or_null" should be an instance of type
          "('a : value_or_null non_pointer)"
@@ -670,8 +670,8 @@ type tf : float64 box
 type ok = tf v_req
 type bad = tf or_null vmn_req
 [%%expect.error {|
-Line 1, characters 11-21:
-1 | type bad = tf or_null vmn_req
+Line 4, characters 11-21:
+4 | type bad = tf or_null vmn_req
                ^^^^^^^^^^
 Error: This type "tf or_null" should be an instance of type
          "('a : value_maybe_null)"
@@ -688,8 +688,8 @@ Error: This type "tf or_null" should be an instance of type
 type t : bits8 & value
 type bad = t any_box_req
 [%%expect.error {|
-Line 1, characters 11-12:
-1 | type bad = t any_box_req
+Line 2, characters 11-12:
+2 | type bad = t any_box_req
                ^
 Error: This type "t" should be an instance of type "('a : any box)"
        The layout of t is bits8 & value
@@ -711,8 +711,8 @@ let ok (x : pa) : pb = { f = x.f }
 type pc = { f : ('c : bits16 box). 'c -> 'c }
 let bad (x : pa) : pc = { f = x.f }
 [%%expect.error {|
-Line 1, characters 30-33:
-1 | let bad (x : pa) : pc = { f = x.f }
+Line 2, characters 30-33:
+2 | let bad (x : pa) : pc = { f = x.f }
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
@@ -727,8 +727,8 @@ Error: The field access "x.f" has type "'a -> 'a"
 type pd = { f : ('d : bits8). 'd -> 'd }
 let bad (x : pa) : pd = { f = x.f }
 [%%expect.error {|
-Line 1, characters 30-33:
-1 | let bad (x : pa) : pd = { f = x.f }
+Line 2, characters 30-33:
+2 | let bad (x : pa) : pd = { f = x.f }
                                   ^^^
 Error: The field access "x.f" has type "'a -> 'a"
        but an expression was expected of type "'b -> 'b"
@@ -758,6 +758,7 @@ Error: The field access "x.f" has type "'a -> 'a"
 
 (* Boxes whose axes differ only by axes the contents imply are equal *)
 type pe = { f : ('e : bits8 box non_null). 'e -> 'e }
+let ok (x : pa) : pe = { f = x.f }
 [%%expect.warn {|
 Line 1, characters 32-40:
 1 | type pe = { f : ('e : bits8 box non_null). 'e -> 'e }
@@ -765,7 +766,6 @@ Line 1, characters 32-40:
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind "bits8 box".
 |}]
-let ok (x : pa) : pe = { f = x.f }
 [%%expect.type {|
 |}]
 
@@ -806,8 +806,8 @@ module type S = sig
   val bad : 'a. 'a -> 'a b8_box_req
 end
 [%%expect.error {|
-Line 2, characters 12-35:
-2 |   val bad : 'a. 'a -> 'a b8_box_req
+Line 3, characters 12-35:
+3 |   val bad : 'a. 'a -> 'a b8_box_req
                 ^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind bits8 box
@@ -836,7 +836,7 @@ Error: This field value has type "'a -> 'a" which is less general than
        The layout of 'a is any box
          because of the definition of pf at line 1, characters 0-42.
        But the layout of 'a must be a sublayout of any box non_null
-         because of the definition of pg at line 1, characters 0-51.
+         because of the definition of pg at line 2, characters 0-51.
 |}]
 [%%expect.type {|
 |}]
@@ -845,15 +845,15 @@ Error: This field value has type "'a -> 'a" which is less general than
 type ph = { f : ('h : any box non_float). 'h -> 'h }
 let bad (x : pg) : ph = { f = x.f }
 [%%expect.error {|
-Line 1, characters 30-33:
-1 | let bad (x : pg) : ph = { f = x.f }
+Line 2, characters 30-33:
+2 | let bad (x : pg) : ph = { f = x.f }
                                   ^^^
 Error: This field value has type "'a -> 'a" which is less general than
          "('h : any box non_float). 'h -> 'h"
        The layout of 'a is any box non_float
          because of the definition of ph at line 1, characters 0-52.
        But the layout of 'a must be a sublayout of any box non_float non_null
-         because of the definition of pg at line 1, characters 0-51.
+         because of the definition of pg at line 2, characters 0-51.
 |}]
 [%%expect.type {|
 |}]
@@ -866,7 +866,7 @@ Line 1, characters 30-33:
 Error: This field value has type "'a -> 'a" which is less general than
          "('g : any box non_null). 'g -> 'g"
        The layout of 'a is any box non_null
-         because of the definition of pg at line 1, characters 0-51.
+         because of the definition of pg at line 2, characters 0-51.
        But the layout of 'a must be a sublayout of any box non_float non_null
          because of the definition of ph at line 1, characters 0-52.
 |}]
@@ -905,7 +905,7 @@ Line 1, characters 26-29:
 Error: The value "M.t" has type "M.t" but an expression was expected of type
          "('a : any box)"
        The layout of M.t is value
-         because of the definition of t at line 2, characters 2-8.
+         because of the definition of t at line 4, characters 2-8.
        But the layout of M.t must be a sublayout of any box
          because of the definition of require_box at line 1, characters 16-47.
 |}]
@@ -946,8 +946,8 @@ let ok (x : 'a) (_ : 'a b32_box_req) (_ : 'a np_req) = x
 type ('a : bits16 box) b16_box_req
 let bad (x : 'a) (_ : 'a b8_box_req) (_ : 'a b16_box_req) = x
 [%%expect.error {|
-Line 1, characters 42-44:
-1 | let bad (x : 'a) (_ : 'a b8_box_req) (_ : 'a b16_box_req) = x
+Line 2, characters 42-44:
+2 | let bad (x : 'a) (_ : 'a b8_box_req) (_ : 'a b16_box_req) = x
                                               ^^
 Error: This type "('a : bits16 box)" should be an instance of type
          "('a0 : bits8 box)"
@@ -1035,8 +1035,8 @@ Error: Signature mismatch:
 type ('a : bits8 & bits8) prod_req
 let bad (x : 'a) (_ : 'a b8_box_req) (_ : 'a prod_req) = x
 [%%expect.error {|
-Line 1, characters 42-44:
-1 | let bad (x : 'a) (_ : 'a b8_box_req) (_ : 'a prod_req) = x
+Line 2, characters 42-44:
+2 | let bad (x : 'a) (_ : 'a b8_box_req) (_ : 'a prod_req) = x
                                               ^^
 Error: This type "('a : bits8 & bits8)" should be an instance of type
          "('a0 : bits8 box)"

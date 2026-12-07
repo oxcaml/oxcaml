@@ -76,8 +76,8 @@ let f a b (g : int -> int) =
   let x = (a, b, g) in
   require_portable x
 [%%expect.error {|
-Line 3, characters 19-20:
-3 |   require_portable x
+Line 4, characters 19-20:
+4 |   require_portable x
                        ^
 Error: The value "x" has type "'a * 'b * (int -> int)"
        but an expression was expected of type "('c : value mod portable)"
@@ -89,6 +89,7 @@ Error: The value "x" has type "'a * 'b * (int -> int)"
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
+type ('a, 'b) t = { a : 'a; b : 'b; }
 |}]
 
 type ('a, 'b) t = Foo of 'a * 'b
@@ -96,8 +97,8 @@ let f a b (g : int -> int) =
   let x = (a, b, g) in
   require_portable x
 [%%expect.error {|
-Line 3, characters 19-20:
-3 |   require_portable x
+Line 4, characters 19-20:
+4 |   require_portable x
                        ^
 Error: The value "x" has type "'a * 'b * (int -> int)"
        but an expression was expected of type "('c : value mod portable)"
@@ -109,6 +110,7 @@ Error: The value "x" has type "'a * 'b * (int -> int)"
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
+type ('a, 'b) t = Foo of 'a * 'b
 |}]
 
 let f (a : _ list) (b : _ option) (g : int -> int) =
@@ -138,8 +140,8 @@ let f (a : _ t_no_bound) (b : _ t_with_bound) (g : int -> int) =
 (* CR layouts: in the non-principal case, the jkind should be [with 'b] rather
    than [with 'a]. Internal ticket 6133. *)
 [%%expect.error {|
-Line 2, characters 30-31:
-2 |   require_portable (id (a, b, g))
+Line 5, characters 30-31:
+5 |   require_portable (id (a, b, g))
                                   ^
 Error: The value "g" has type "int -> int" but an expression was expected of type
          "('a : value_or_null mod portable)"
@@ -150,4 +152,7 @@ Error: The value "g" has type "int -> int" but an expression was expected of typ
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
 [%%expect.type {|
+type 'a t_no_bound = unit
+type 'a t_with_bound = 'a option
+val id : 'a -> 'a
 |}]

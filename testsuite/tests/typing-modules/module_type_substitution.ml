@@ -13,6 +13,8 @@ end
 
 module type t' = t with module type x = x
 [%%expect.type {|
+module type x = sig type t = int end
+module type t = sig module type x module M : x end
 module type t' = sig module type x = x module M : x end
 |}]
 
@@ -43,6 +45,10 @@ end
 module type ENDO_2 = ENDO with module type Inner.T = ENDO
 module type ENDO_2' = ENDO with module type Inner.T := ENDO
 [%%expect.type {|
+module type ENDO =
+  sig module Inner : sig module type T module F : T -> T end end
+module type ENDO_2 =
+  sig module Inner : sig module type T = ENDO module F : T -> T end end
 module type ENDO_2' = sig module Inner : sig module F : ENDO -> ENDO end end
 |}]
 
@@ -55,6 +61,7 @@ module type S = sig
 end
 module type R = S with module type M.T := sig end
 [%%expect.type {|
+module type S = sig module M : sig module type T end module N : M.T end
 module type R = sig module M : sig end module N : sig end end
 |}]
 
@@ -70,6 +77,9 @@ end
 
 module type s = u with module type t := base
 [%%expect.type {|
+module type base = sig type t = X of int | Y of float end
+module type u =
+  sig module type t = sig type t = X of int | Y of float end module M : t end
 module type s = sig module M : base end
 |}]
 
@@ -88,6 +98,14 @@ module type r =
      and type y = float
      and module type t = base
 [%%expect.type {|
+module type base = sig type t = X of int | Y of float end
+module type u =
+  sig
+    type x
+    type y
+    module type t = sig type t = X of x | Y of y end
+    module M : t
+  end
 module type r =
   sig type x = int type y = float module type t = base module M : t end
 |}]
@@ -115,8 +133,8 @@ module type r =
   u with module type t := base
 
 [%%expect.error {|
-Line 2, characters 2-30:
-2 |   u with module type t := base
+Line 4, characters 2-30:
+4 |   u with module type t := base
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -155,6 +173,9 @@ module type ext
 module type fst_ext = fst with module type t = ext
 module type fst_ext = fst with module type t := ext
 [%%expect.type {|
+module type fst = sig module type t val x : (module t) end
+module type ext
+module type fst_ext = sig module type t = ext val x : (module t) end
 module type fst_ext = sig val x : (module ext) end
 |}]
 
@@ -185,13 +206,14 @@ end
 
 module type R = S with module type M.T := sig end
 [%%expect.error {|
-Line 1, characters 16-49:
-1 | module type R = S with module type M.T := sig end
+Line 8, characters 16-49:
+8 | module type R = S with module type M.T := sig end
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This "with" constraint "M.T := sig end" makes a packed module ill-formed.
        (see manual section 12.7.3)
 |}]
 [%%expect.type {|
+module type S = sig module M : sig module type T end val x : (module M.T) end
 |}]
 
 
@@ -204,13 +226,14 @@ end
 
 module type R = S with module type M.T := sig end
 [%%expect.error {|
-Line 1, characters 16-49:
-1 | module type R = S with module type M.T := sig end
+Line 8, characters 16-49:
+8 | module type R = S with module type M.T := sig end
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This "with" constraint "T := sig end" makes a packed module ill-formed.
        (see manual section 12.7.3)
 |}]
 [%%expect.type {|
+module type S = sig module M : sig module type T val x : (module T) end end
 |}]
 
 
@@ -271,6 +294,11 @@ module type fcm_path = sig
 end
 
 [%%expect.type {|
+module X :
+  sig
+    module type s = sig type t end
+    module Y : functor (Z : s) -> sig module type Ys = sig end end
+  end
 module type fcm_path =
   sig
     module Z : sig type t end

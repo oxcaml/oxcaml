@@ -485,8 +485,8 @@ let we_y1x (type a) (x : a) (v : a t) =
   match v with Int -> let y = either 1 x in y
 ;; (* fail *)
 [%%expect.error {|
-Line 2, characters 44-45:
-2 |   match v with Int -> let y = either 1 x in y
+Line 3, characters 44-45:
+3 |   match v with Int -> let y = either 1 x in y
                                                 ^
 Error: The value "y" has type "int" but an expression was expected of type "'a"
        This instance of "int" is ambiguous:
@@ -582,8 +582,8 @@ let f : type a b. (a,b) eq -> (<m : a; ..> as 'c) -> (<m : b; ..> as 'c) =
   fun Eq o -> o
 ;; (* fail *)
 [%%expect.error {|
-Line 1, characters 18-72:
-1 | let f : type a b. (a,b) eq -> (<m : a; ..> as 'c) -> (<m : b; ..> as 'c) =
+Line 3, characters 18-72:
+3 | let f : type a b. (a,b) eq -> (<m : a; ..> as 'c) -> (<m : b; ..> as 'c) =
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable "'b" cannot be generalized:
        it is already bound to another variable.
@@ -766,20 +766,6 @@ Error: The value "o" has type "[> `A of a | `B ]"
 
 type 'a t =
     A of int | B of bool | C of float | D of 'a
-[%%expect.error {|
-Lines 1-2, characters 0-47:
-1 | type 'a t =
-2 |     A of int | B of bool | C of float | D of 'a
-Error: Illegal shadowing of included type "t/2" by "t/3".
-Line 1, characters 0-22:
-1 | type _ t = Int : int t ;;
-    ^^^^^^^^^^^^^^^^^^^^^^
-  Type "t/2" came from this include.
-Line 1, characters 4-8:
-1 | let test : type a. a t -> a = fun x ->
-        ^^^^
-  The value "test" has no valid type if "t/2" is shadowed.
-|}]
 
 type _ ty =
   | TE : 'a ty -> 'a array ty
@@ -802,6 +788,20 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | TC, D z -> truncate z
   | _, D _ -> 0
 ;;
+[%%expect.error {|
+Lines 1-2, characters 0-47:
+1 | type 'a t =
+2 |     A of int | B of bool | C of float | D of 'a
+Error: Illegal shadowing of included type "t/2" by "t/3".
+Line 1, characters 0-22:
+1 | type _ t = Int : int t ;;
+    ^^^^^^^^^^^^^^^^^^^^^^
+  Type "t/2" came from this include.
+Line 1, characters 4-8:
+1 | let test : type a. a t -> a = fun x ->
+        ^^^^
+  The value "test" has no valid type if "t/2" is shadowed.
+|}]
 [%%expect.type {|
 |}];;
 
@@ -860,8 +860,8 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | {left=TA; right=D z} -> z
 ;; (* fail *)
 [%%expect.error {|
-Line 6, characters 25-32:
-6 |   | {left=TE TC; right=D [|1.0|]} -> 14
+Line 8, characters 25-32:
+8 |   | {left=TE TC; right=D [|1.0|]} -> 14
                              ^^^^^^^
 Error: This pattern matches values of type "'a array"
        but a pattern was expected which matches values of type "a"
@@ -881,14 +881,14 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | {left=TA; right=D z} -> z
 ;; (* ok *)
 [%%expect.warn {|
-Lines 2-8, characters 2-29:
-2 | ..match {left=x; right=y} with
-3 |   | {left=_; right=A z} -> z
-4 |   | {left=_; right=B z} -> if z then 1 else 2
-5 |   | {left=_; right=C z} -> truncate z
-6 |   | {left=TE TC; right=D [|1.0|]} -> 14
-7 |   | {left=TA; right=D 0} -> -1
-8 |   | {left=TA; right=D z} -> z
+Lines 4-10, characters 2-29:
+ 4 | ..match {left=x; right=y} with
+ 5 |   | {left=_; right=A z} -> z
+ 6 |   | {left=_; right=B z} -> if z then 1 else 2
+ 7 |   | {left=_; right=C z} -> truncate z
+ 8 |   | {left=TE TC; right=D [|1.0|]} -> 14
+ 9 |   | {left=TA; right=D 0} -> -1
+10 |   | {left=TA; right=D z} -> z
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
     "{left=TE TC; right=D [| 0. |]}"
@@ -906,8 +906,8 @@ let f : type a b. (a M.t, b M.t) eq -> (a, b) eq =
   function Eq -> Eq (* fail *)
 ;;
 [%%expect.error {|
-Line 2, characters 17-19:
-2 |   function Eq -> Eq (* fail *)
+Line 6, characters 17-19:
+6 |   function Eq -> Eq (* fail *)
                      ^^
 Error: The constructor "Eq" has type "(a, a) eq"
        but an expression was expected of type "(a, b) eq"
@@ -957,9 +957,9 @@ let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
   (x:<foo:int>)
 ;;
 [%%expect.error {|
-Line 3, characters 3-4:
-3 |   (x:<foo:int>)
-       ^
+Line 10, characters 3-4:
+10 |   (x:<foo:int>)
+        ^
 Error: The value "x" has type "t" = "< foo : int; .. >"
        but an expression was expected of type "< foo : int >"
        Type "$0" = "< bar : int; .. >" is not compatible with type "<  >"
@@ -1136,8 +1136,8 @@ let f (x:M.t) (y: (M.t, int -> int) eq) =
   let Refl = y in
   if true then x else fun x -> x + 1
 [%%expect.error {|
-Line 3, characters 22-36:
-3 |   if true then x else fun x -> x + 1
+Line 7, characters 22-36:
+7 |   if true then x else fun x -> x + 1
                           ^^^^^^^^^^^^^^
 Error: This expression has type "'a -> 'b"
        but an expression was expected of type "M.t" = "int -> int"
@@ -1156,8 +1156,8 @@ let f (x:M.t) (y: (M.t, int -> int) eq) =
   let Refl = y in
   if true then fun x -> x + 1 else x
 [%%expect.error {|
-Line 3, characters 35-36:
-3 |   if true then fun x -> x + 1 else x
+Line 7, characters 35-36:
+7 |   if true then fun x -> x + 1 else x
                                        ^
 Error: The value "x" has type "M.t" = "int -> int"
        but an expression was expected of type "int -> int"
@@ -1176,8 +1176,8 @@ let f w (x:M.t) (y: (M.t, <m:int>) eq) =
   let z = if true then x else w in
   z#m
 [%%expect.error {|
-Line 4, characters 2-3:
-4 |   z#m
+Line 8, characters 2-3:
+8 |   z#m
       ^
 Error: This expression has type "M.t" but an expression was expected of type
          "< m : 'a; .. >"
@@ -1197,8 +1197,8 @@ let f w (x:M.t) (y: (M.t, <m:int>) eq) =
   let z = if true then w else x in
   z#m
 [%%expect.error {|
-Line 4, characters 2-3:
-4 |   z#m
+Line 8, characters 2-3:
+8 |   z#m
       ^
 Error: This expression has type "M.t" but an expression was expected of type
          "< m : 'a; .. >"
@@ -1219,8 +1219,8 @@ let f (C (x,y) : M.t) =
     z#b
   in ()
 [%%expect.error {|
-Line 5, characters 4-5:
-5 |     z#b
+Line 9, characters 4-5:
+9 |     z#b
         ^
 Error: This expression has type "$a" = "< b : bool >"
        but an expression was expected of type "< b : 'a; .. >"
@@ -1243,8 +1243,8 @@ let f (C (x,y) : M.t) =
     z#b
   in ()
 [%%expect.error {|
-Line 5, characters 4-5:
-5 |     z#b
+Line 9, characters 4-5:
+9 |     z#b
         ^
 Error: This expression has type "$a" = "< b : bool >"
        but an expression was expected of type "< b : 'a; .. >"

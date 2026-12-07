@@ -15,10 +15,17 @@ let f (~(x:int), ~(y:string)) = x, y
 let (_ : x : int * y : string) = assert false
 
 [%%expect.output {|
-Fatal error: exception Assert_failure("", 1, 33)
+Fatal error: exception Assert_failure("", 8, 33)
 [Process exit 2]
 |}]
 [%%expect.type {|
+type t = x:int * y:string
+val f : 'a -> ('b -> x:'a * y:'b) @ local
+val x : x:int * y:string
+val f : int -> (string -> x:int * y:string) @ local
+val f : (x:'a * y:'b) -> 'a * 'b
+val f : (x:'a * y:'b) -> unit
+val f : (x:int * y:string) -> int * string
 - : x:int * y:string
 |}]
 
@@ -32,6 +39,7 @@ let f ((x, ..) : (int * string * float)) = x
 let f ((x, y, ..) : (int * string * float)) = x, y
 
 [%%expect.type {|
+val f : int * string * float -> int
 val f : int * string * float -> int * string
 |}]
 

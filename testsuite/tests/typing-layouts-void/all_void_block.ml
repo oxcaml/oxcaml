@@ -98,8 +98,8 @@ Error: Signature mismatch:
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit#
 [%%expect.error {|
-Line 1, characters 0-23:
-1 | type t = u = A of unit#
+Line 2, characters 0-23:
+2 | type t = u = A of unit#
     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "u"
        Constructors do not match:
@@ -114,8 +114,8 @@ Error: This variant or record definition does not match that of type "u"
 type u = A of unit#
 type t = u = A of unit# [@immediate_all_void_constructor]
 [%%expect.error {|
-Line 1, characters 0-57:
-1 | type t = u = A of unit# [@immediate_all_void_constructor]
+Line 2, characters 0-57:
+2 | type t = u = A of unit# [@immediate_all_void_constructor]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "u"
        Constructors do not match:
@@ -208,7 +208,13 @@ let crosses_local (x : imm @ local) = (x : imm @ global)
 (* We could likely make this cross more if we choose to guarantee it's either
    immediate or statically-allocated. *)
 type blk = A of unit#
+let crosses_local (x : blk @ local) = (x : blk @ global)
 [%%expect.error {|
+Line 2, characters 39-40:
+2 | let crosses_local (x : blk @ local) = (x : blk @ global)
+                                           ^
+Error: This value is "local" to the parent region but is expected to be "global".
+
 Line 1, characters 0-21:
 1 | type blk = A of unit#
     ^^^^^^^^^^^^^^^^^^^^^
@@ -217,17 +223,10 @@ Line 1, characters 0-21:
 1 | type blk = A of unit#
     ^^^^^^^^^^^^^^^^^^^^^
   Type "blk/2" came from this include.
-Line 1, characters 8-9:
-1 | let rec x = A (let _ = ref x in #())
+Line 2, characters 8-9:
+2 | let rec x = A (let _ = ref x in #())
             ^
   The value "x" has no valid type if "blk/2" is shadowed.
-|}]
-let crosses_local (x : blk @ local) = (x : blk @ global)
-[%%expect.error {|
-Line 1, characters 39-40:
-1 | let crosses_local (x : blk @ local) = (x : blk @ global)
-                                           ^
-Error: This value is "local" to the parent region but is expected to be "global".
 |}]
 [%%expect.type {|
 |}]

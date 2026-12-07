@@ -63,6 +63,11 @@ let consume_all_fields
       (t : (_, _, _) two_atomic_fields_and_a_regular_one @ unique) =
   [%atomic.loc t.a], [%atomic.loc t.b], t.c
 [%%expect.type {|
+type ('a, 'b, 'c) two_atomic_fields_and_a_regular_one = {
+  mutable a : 'a [@atomic];
+  mutable b : 'b [@atomic];
+  c : 'c;
+}
 val consume_all_fields :
   ('a, 'b, 'c) two_atomic_fields_and_a_regular_one @ unique ->
   'a atomic_loc * 'b atomic_loc * 'c

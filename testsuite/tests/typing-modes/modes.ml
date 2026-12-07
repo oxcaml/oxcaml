@@ -545,6 +545,7 @@ let use_local (f : (_ -> _ -> _) @ local) x y =
   f x y
 let result = use_local (^) "hello" " world"
 [%%expect.type {|
+val use_local : ('a -> 'b -> 'c) @ local -> 'a -> 'b -> 'c
 val result : string
 |}]
 
@@ -553,6 +554,8 @@ let use_local_ret (f : _ -> _ @ local) x y =
 let global_ret : string -> string @ global = fun x -> x
 let result = use_local_ret global_ret "hello"
 [%%expect.type {|
+val use_local_ret : ('a -> 'b @ local) -> 'a -> 'c -> unit
+val global_ret : string -> string
 val result : '_weak1 -> unit
 |}]
 
@@ -560,13 +563,15 @@ let use_global_ret (f : _ -> _ @ global) x = lazy (f x)
 let local_ret a = exclave_ (Some a)
 let bad_use = use_global_ret local_ret "hello"
 [%%expect.error {|
-Line 1, characters 29-38:
-1 | let bad_use = use_global_ret local_ret "hello"
+Line 3, characters 29-38:
+3 | let bad_use = use_global_ret local_ret "hello"
                                  ^^^^^^^^^
 Error: The value "local_ret" has type "'a -> 'a option @ local"
        but an expression was expected of type "'b -> 'c"
 |}]
 [%%expect.type {|
+val use_global_ret : ('a -> 'b) -> 'a -> 'b lazy_t
+val local_ret : 'a -> 'a option @ local
 |}]
 
 let use_nonportable_ret (f : _ -> (_ -> _) @ nonportable) x y =
@@ -575,6 +580,8 @@ let portable_ret : string -> (string -> string) @ portable =
   fun x y -> y
 let result = use_nonportable_ret portable_ret "hello" " world"
 [%%expect.type {|
+val use_nonportable_ret : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c
+val portable_ret : string -> (string -> string) @ portable
 val result : string
 |}]
 
@@ -584,13 +591,15 @@ let nonportable_ret : string -> (string -> string) @ nonportable =
   fun x y -> x ^ y
 let bad_use = use_portable_ret nonportable_ret "hello" " world"
 [%%expect.error {|
-Line 1, characters 31-46:
-1 | let bad_use = use_portable_ret nonportable_ret "hello" " world"
+Line 5, characters 31-46:
+5 | let bad_use = use_portable_ret nonportable_ret "hello" " world"
                                    ^^^^^^^^^^^^^^^
 Error: The value "nonportable_ret" has type "string -> string -> string"
        but an expression was expected of type "'a -> ('b -> 'c) @ portable"
 |}]
 [%%expect.type {|
+val use_portable_ret : ('a -> ('b -> 'c) @ portable) -> 'a -> 'b -> 'c lazy_t
+val nonportable_ret : string -> string -> string
 |}]
 
 let use_contended_ret (f : _ -> _ @ contended) x =
@@ -599,6 +608,8 @@ let uncontended_ret : string -> string @ uncontended =
   fun x -> x
 let result = use_contended_ret uncontended_ret "hello"
 [%%expect.type {|
+val use_contended_ret : ('a -> 'b @ contended) -> 'a -> unit
+val uncontended_ret : string -> string
 val result : unit
 |}]
 
@@ -608,13 +619,15 @@ let contended_ret : string -> string @ contended =
   fun x -> x
 let bad_use = use_uncontended_ret contended_ret "hello"
 [%%expect.error {|
-Line 1, characters 34-47:
-1 | let bad_use = use_uncontended_ret contended_ret "hello"
+Line 5, characters 34-47:
+5 | let bad_use = use_uncontended_ret contended_ret "hello"
                                       ^^^^^^^^^^^^^
 Error: The value "contended_ret" has type "string -> string @ contended"
        but an expression was expected of type "'a -> 'b"
 |}]
 [%%expect.type {|
+val use_uncontended_ret : ('a -> 'b) -> 'a -> unit
+val contended_ret : string -> string @ contended
 |}]
 
 (*
@@ -630,6 +643,10 @@ let bar (x @ local) (y @ local) = let _ = x +. y in ()
 
 let result = use_local foo 1. 2.
 [%%expect.type {|
+val use_local : ('a -> 'b -> 'c) @ local -> 'a -> 'b -> 'c
+val use_global : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c
+val foo : float -> float -> float
+val bar : float @ local -> float @ local -> unit
 val result : float
 |}]
 
@@ -658,6 +675,10 @@ let use_portable_arg (f : (_ -> _) @ portable -> _) g = f g
 let nonportable_arg (f @ nonportable) = f ()
 let result = use_portable_arg nonportable_arg (fun () -> ())
 [%%expect.type {|
+val use_portable_arg :
+  ('a : any) ('b : any) 'c.
+    (('a -> 'b) @ portable -> 'c) -> ('a -> 'b) @ portable -> 'c
+val nonportable_arg : (unit -> 'a) -> 'a
 val result : unit
 |}]
 
@@ -665,19 +686,24 @@ let use_nonportable_arg (f : (_ -> _) @ nonportable -> _) g = f g
 let portable_arg (f @ portable) = f ()
 let bad_use = use_nonportable_arg portable_arg (fun () -> ())
 [%%expect.error {|
-Line 1, characters 34-46:
-1 | let bad_use = use_nonportable_arg portable_arg (fun () -> ())
+Line 3, characters 34-46:
+3 | let bad_use = use_nonportable_arg portable_arg (fun () -> ())
                                       ^^^^^^^^^^^^
 Error: The value "portable_arg" has type "(unit -> 'a) @ portable -> 'a"
        but an expression was expected of type "('b -> 'c) -> 'd"
 |}]
 [%%expect.type {|
+val use_nonportable_arg :
+  ('a : any) ('b : any) 'c. (('a -> 'b) -> 'c) -> ('a -> 'b) -> 'c
+val portable_arg : (unit -> 'a) @ portable -> 'a
 |}]
 
 let use_uncontended_arg (f : _ @ uncontended -> _) x = f x
 let contended_arg (x @ contended) = ()
 let result = use_uncontended_arg contended_arg ()
 [%%expect.type {|
+val use_uncontended_arg : ('a -> 'b) -> 'a -> 'b
+val contended_arg : 'a @ contended -> unit
 val result : unit
 |}]
 
@@ -685,13 +711,15 @@ let use_contended_arg (f : _ @ contended -> _) x = f x
 let uncontended_arg (x @ uncontended) = ()
 let bad_use = use_contended_arg uncontended_arg ()
 [%%expect.error {|
-Line 1, characters 32-47:
-1 | let bad_use = use_contended_arg uncontended_arg ()
+Line 3, characters 32-47:
+3 | let bad_use = use_contended_arg uncontended_arg ()
                                     ^^^^^^^^^^^^^^^
 Error: The value "uncontended_arg" has type "'a -> unit"
        but an expression was expected of type "'b @ contended -> 'c"
 |}]
 [%%expect.type {|
+val use_contended_arg : ('a @ contended -> 'b) -> 'a -> 'b
+val uncontended_arg : 'a -> unit
 |}]
 
 let f : unit -> (unit -> string) @ local = fun () -> fun () -> "hello"

@@ -130,8 +130,8 @@ let cross (x : t @ nonportable) : _ @ portable = x
 type u : value box
 let no_cross (x : u @ nonportable) : _ @ portable = x
 [%%expect.error {|
-Line 1, characters 52-53:
-1 | let no_cross (x : u @ nonportable) : _ @ portable = x
+Line 2, characters 52-53:
+2 | let no_cross (x : u @ nonportable) : _ @ portable = x
                                                         ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -150,8 +150,8 @@ Line 1, characters 0-22:
 1 | type t : immediate box
     ^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-9:
-1 | let cross (x : t @ nonportable) : _ @ portable = x
+Line 2, characters 4-9:
+2 | let cross (x : t @ nonportable) : _ @ portable = x
         ^^^^^
   The value "cross" has no valid type if "t/2" is shadowed.
 |}]

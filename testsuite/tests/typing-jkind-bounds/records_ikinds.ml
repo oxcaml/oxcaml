@@ -413,8 +413,8 @@ type 'a t = { x : 'a }
 
 let foo (t : _ t @ nonportable) = use_portable t
 [%%expect.error {|
-Line 1, characters 47-48:
-1 | let foo (t : _ t @ nonportable) = use_portable t
+Line 3, characters 47-48:
+3 | let foo (t : _ t @ nonportable) = use_portable t
                                                    ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -535,6 +535,12 @@ Error: This value is "nonportable" but is expected to be "portable".
 
 (**** Test 4: Record types satisfy type constraints when appropriate ****)
 type t = { x : int; y : string }
+let t = { x = 10; y = "hello" }
+let () =
+  cross_many t;
+  cross_portable t;
+  cross_contended t
+
 [%%expect.error {|
 Line 1, characters 0-32:
 1 | type t = { x : int; y : string }
@@ -544,17 +550,11 @@ Line 1, characters 0-22:
 1 | type 'a t = { x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-7:
-1 | let foo (t : (unit -> unit) t @ contended) = use_uncontended t
+Line 2, characters 4-7:
+2 | let foo (t : (unit -> unit) t @ contended) = use_uncontended t
         ^^^
   The value "foo" has no valid type if "t/2" is shadowed.
 |}]
-let t = { x = 10; y = "hello" }
-let () =
-  cross_many t;
-  cross_portable t;
-  cross_contended t
-
 [%%expect.type {|
 |}]
 
@@ -569,7 +569,7 @@ Error: The value "t" has type "t" but an expression was expected of type
        The kind of t is immutable_data
          because of the definition of t at line 1, characters 0-32.
        But the kind of t must be a subkind of value mod global
-         because of the definition of cross_global at line 1, characters 53-64.
+         because of the definition of cross_global at line 7, characters 53-64.
 |}]
 [%%expect.type {|
 |}]
@@ -603,7 +603,7 @@ Error: The value "int" has type "int t" but an expression was expected of type
        The kind of int t is immutable_data
          because of the definition of t at line 1, characters 0-22.
        But the kind of int t must be a subkind of value mod aliased
-         because of the definition of cross_aliased at line 1, characters 55-66.
+         because of the definition of cross_aliased at line 8, characters 55-66.
 |}]
 [%%expect.type {|
 |}]
@@ -619,7 +619,7 @@ Error: The value "func" has type "(unit -> unit) t"
          because of the definition of t at line 1, characters 0-22.
        But the kind of (unit -> unit) t must be a subkind of
            value mod portable
-         because of the definition of cross_portable at line 1, characters 57-68.
+         because of the definition of cross_portable at line 10, characters 57-68.
 |}]
 [%%expect.type {|
 |}]
@@ -635,7 +635,7 @@ Error: The value "func" has type "(unit -> unit) t"
          because of the definition of t at line 1, characters 0-22.
        But the kind of (unit -> unit) t must be a subkind of
            value mod external_
-         because of the definition of cross_external at line 1, characters 58-69.
+         because of the definition of cross_external at line 13, characters 58-69.
 |}]
 [%%expect.type {|
 |}]
@@ -660,7 +660,7 @@ Error: This type "int t" should be an instance of type "('a : value mod global)"
        The kind of int t is immutable_data
          because of the definition of t at line 1, characters 0-22.
        But the kind of int t must be a subkind of value mod global
-         because of the definition of require_global at line 1, characters 0-43.
+         because of the definition of require_global at line 15, characters 0-43.
 |}]
 [%%expect.type {|
 |}]
@@ -674,7 +674,7 @@ Error: This type "int t" should be an instance of type "('a : value mod aliased)
        The kind of int t is immutable_data
          because of the definition of t at line 1, characters 0-22.
        But the kind of int t must be a subkind of value mod aliased
-         because of the definition of require_aliased at line 1, characters 0-45.
+         because of the definition of require_aliased at line 16, characters 0-45.
 |}]
 [%%expect.type {|
 |}]
@@ -690,7 +690,7 @@ Error: This type "(unit -> unit) t" should be an instance of type
          because of the definition of t at line 1, characters 0-22.
        But the kind of (unit -> unit) t must be a subkind of
            value mod portable
-         because of the definition of require_portable at line 1, characters 0-47.
+         because of the definition of require_portable at line 18, characters 0-47.
 |}]
 [%%expect.type {|
 |}]
@@ -717,7 +717,7 @@ Error: This type "'a t" should be an instance of type
        The kind of 'a t is immutable_data with 'a
          because of the definition of t at line 1, characters 0-22.
        But the kind of 'a t must be a subkind of value mod external_
-         because of the definition of require_external at line 1, characters 0-48.
+         because of the definition of require_external at line 21, characters 0-48.
 |}]
 [%%expect.type {|
 |}]
@@ -950,8 +950,8 @@ Error: The kind of type "t#" is
 type int_ref = { mutable x : int }
 let f (x : int_ref# @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 51-52:
-1 | let f (x : int_ref# @ contended) = use_uncontended x
+Line 2, characters 51-52:
+2 | let f (x : int_ref# @ contended) = use_uncontended x
                                                        ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -961,8 +961,8 @@ Error: This value is "contended" but is expected to be "uncontended".
 type wrapper = #{ inner : int_ref# }
 let f (x : wrapper @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 50-51:
-1 | let f (x : wrapper @ contended) = use_uncontended x
+Line 2, characters 50-51:
+2 | let f (x : wrapper @ contended) = use_uncontended x
                                                       ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -975,8 +975,8 @@ type t_ref = { mutable c : t }
 let implied_global_modality (x : t_ref# @ local) = use_global x
 let no_implied_portable_modality (x : t_ref# @ nonportable) = use_portable x
 [%%expect.error {|
-Line 1, characters 75-76:
-1 | let no_implied_portable_modality (x : t_ref# @ nonportable) = use_portable x
+Line 4, characters 75-76:
+4 | let no_implied_portable_modality (x : t_ref# @ nonportable) = use_portable x
                                                                                ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -1025,8 +1025,8 @@ Error: This value is "corrupted" because it crosses with something
 let f (x : shared_outer) : (_ : value mod shared) = x
 let f (x : shared_outer) : (_ : value mod contended) = x
 [%%expect.error {|
-Line 1, characters 55-56:
-1 | let f (x : shared_outer) : (_ : value mod contended) = x
+Line 2, characters 55-56:
+2 | let f (x : shared_outer) : (_ : value mod contended) = x
                                                            ^
 Error: The value "x" has type "shared_outer"
        but an expression was expected of type "('a : value mod contended)"
@@ -1035,7 +1035,7 @@ Error: The value "x" has type "shared_outer"
              mod global shared dynamic unforkable yielding
          because of the definition of shared_outer at line 1, characters 0-48.
        But the kind of shared_outer must be a subkind of value mod contended
-         because of the annotation on the wildcard _ at line 1, characters 27-52.
+         because of the annotation on the wildcard _ at line 2, characters 27-52.
 |}]
 [%%expect.type {|
 |}]
@@ -1046,8 +1046,8 @@ type mod_inner = #{ i : int @@ contended }
 type mut_outer = #{ mutable u : mod_inner }
 let f (x : mut_outer @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 52-53:
-1 | let f (x : mut_outer @ contended) = use_uncontended x
+Line 3, characters 52-53:
+3 | let f (x : mut_outer @ contended) = use_uncontended x
                                                         ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -1059,8 +1059,8 @@ Error: This value is "contended" but is expected to be "uncontended".
 type mut_mod = #{ mutable v : int @@ contended }
 let f (x : mut_mod @ contended) = use_uncontended x
 [%%expect.error {|
-Line 1, characters 50-51:
-1 | let f (x : mut_mod @ contended) = use_uncontended x
+Line 2, characters 50-51:
+2 | let f (x : mut_mod @ contended) = use_uncontended x
                                                       ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -1074,8 +1074,8 @@ type ('a : any) any_mut = #{ a : 'a; mutable m : int }
 let crosses_locality (x : int any_mut @ local) : int any_mut @ global = x
 let but_not_contention (x : int any_mut @ contended) : int any_mut @ uncontended = x
 [%%expect.error {|
-Line 1, characters 83-84:
-1 | let but_not_contention (x : int any_mut @ contended) : int any_mut @ uncontended = x
+Line 3, characters 83-84:
+3 | let but_not_contention (x : int any_mut @ contended) : int any_mut @ uncontended = x
                                                                                        ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
@@ -1113,8 +1113,8 @@ Error: The value "x" has type "int ref_hash"
 type 'a port = { x : 'a @@ portable }
 let f (x : int port ref_hash) : (_ : immutable_data) = x
 [%%expect.error {|
-Line 1, characters 55-56:
-1 | let f (x : int port ref_hash) : (_ : immutable_data) = x
+Line 2, characters 55-56:
+2 | let f (x : int port ref_hash) : (_ : immutable_data) = x
                                                            ^
 Error: The value "x" has type "int port ref_hash"
        but an expression was expected of type "('a : immutable_data)"
@@ -1122,7 +1122,7 @@ Error: The value "x" has type "int port ref_hash"
            mutable_data mod global dynamic unforkable yielding
          because of the definition of ref_hash at line 1, characters 0-45.
        But the kind of int port ref_hash must be a subkind of immutable_data
-         because of the annotation on the wildcard _ at line 1, characters 32-52.
+         because of the annotation on the wildcard _ at line 2, characters 32-52.
 |}]
 [%%expect.type {|
 |}]

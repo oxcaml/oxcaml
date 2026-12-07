@@ -10,6 +10,7 @@ type t_void : void
 
 type t_void_in_value_prefix = { x : t_void; y : string; z : float# }
 [%%expect.type {|
+type t_void : void
 type t_void_in_value_prefix = { x : t_void; y : string; z : float#; }
 |}]
 

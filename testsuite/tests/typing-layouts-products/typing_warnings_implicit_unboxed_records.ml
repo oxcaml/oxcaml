@@ -71,25 +71,27 @@ module OK = struct
   let g (r : M.t#) = r.#x
 end
 [%%expect.warn {|
-Line 3, characters 6-7:
-3 |   let f (r : M.t) = r.x
+Line 7, characters 6-7:
+7 |   let f (r : M.t) = r.x
           ^
 Warning 32 [unused-value-declaration]: unused value "f".
 
-Line 4, characters 6-7:
-4 |   let g (r : M.t#) = r.#x
+Line 8, characters 6-7:
+8 |   let g (r : M.t#) = r.#x
           ^
 Warning 32 [unused-value-declaration]: unused value "g".
 
-Lines 1-5, characters 0-3:
-1 | module OK = struct
-2 |   open M.N
-3 |   let f (r : M.t) = r.x
-4 |   let g (r : M.t#) = r.#x
-5 | end
+Lines 5-9, characters 0-3:
+5 | module OK = struct
+6 |   open M.N
+7 |   let f (r : M.t) = r.x
+8 |   let g (r : M.t#) = r.#x
+9 | end
 Warning 60 [unused-module]: unused module "OK".
 |}]
 [%%expect.type {|
+module M :
+  sig type t = { x : int; } module N : sig type s = t = { x : int; } end end
 module OK : sig val f : M.t -> int val g : M.t# -> int end
 |}]
 
@@ -624,6 +626,11 @@ Warning 32 [unused-value-declaration]: unused value "r".
 module MN = struct include M include N end
 module NM = struct include N include M end;;
 [%%expect.type {|
+module MN :
+  sig
+    type foo = M.foo = { x : int; y : int; }
+    type bar = N.bar = { x : int; y : int; }
+  end
 module NM :
   sig
     type bar = N.bar = { x : int; y : int; }
@@ -819,6 +826,7 @@ Error: This unboxed record expression is expected to have type "M.other#"
 module A = struct type t = {x: int} end
 module B = struct type t = {x: int} end;;
 [%%expect.type {|
+module A : sig type t = { x : int; } end
 module B : sig type t = { x : int; } end
 |}]
 let f (r : B.t#) = r.#A.x;; (* fail *)
@@ -991,6 +999,16 @@ module P6235' :
 module M = struct
   type t = { x:int; y:int}
 end
+type u = { a:int }
+let _ = ( #{ M.x=0 } : u# );;
+[%%expect.error {|
+Line 5, characters 13-16:
+5 | let _ = ( #{ M.x=0 } : u# );;
+                 ^^^
+Error: The unboxed record field "M.x" belongs to the unboxed record type "M.t#"
+       but a unboxed record field was expected belonging to the unboxed record type
+         "u#"
+|}]
 [%%expect.warn {|
 Line 2, characters 2-26:
 2 |   type t = { x:int; y:int}
@@ -1007,79 +1025,72 @@ Line 2, characters 20-25:
                         ^^^^^
 Warning 69 [unused-field]: unused record field "y".
 |}]
-type u = { a:int }
-let _ = ( #{ M.x=0 } : u# );;
-[%%expect.error {|
-Line 1, characters 13-16:
-1 | let _ = ( #{ M.x=0 } : u# );;
-                 ^^^
-Error: The unboxed record field "M.x" belongs to the unboxed record type "M.t#"
-       but a unboxed record field was expected belonging to the unboxed record type
-         "u#"
-|}]
 [%%expect.type {|
+module M : sig type t = { x : int; y : int; } end
+type u = { a : int; }
 |}]
 
 (* PR#8747 *)
 module M = struct type t = { x : int; y: char } end
 let f (x : M.t#) () = #{ x with y = 'a' }
+let g (x : M.t#) () = #(#{ x with y = 'a' }, [])
+let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
 [%%expect.warn {|
-Line 1, characters 32-33:
-1 | let f (x : M.t#) () = #{ x with y = 'a' }
+Line 2, characters 32-33:
+2 | let f (x : M.t#) () = #{ x with y = 'a' }
                                     ^
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 1, characters 22-41:
-1 | let f (x : M.t#) () = #{ x with y = 'a' }
+Line 2, characters 22-41:
+2 | let f (x : M.t#) () = #{ x with y = 'a' }
                           ^^^^^^^^^^^^^^^^^^^
 Warning 40 [name-out-of-scope]: this unboxed record of type "M.t#" contains
   fields that are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
-|}]
-let g (x : M.t#) () = #(#{ x with y = 'a' }, [])
-[%%expect.warn {|
-Line 1, characters 34-35:
-1 | let g (x : M.t#) () = #(#{ x with y = 'a' }, [])
+
+Line 3, characters 34-35:
+3 | let g (x : M.t#) () = #(#{ x with y = 'a' }, [])
                                       ^
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 1, characters 24-43:
-1 | let g (x : M.t#) () = #(#{ x with y = 'a' }, [])
-                            ^^^^^^^^^^^^^^^^^^^
-Warning 40 [name-out-of-scope]: this unboxed record of type "M.t#" contains
-  fields that are not visible in the current scope: "y".
-  They will not be selected if the type becomes unknown.
-|}]
-let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
-[%%expect.warn {|
-Line 1, characters 34-35:
-1 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
-                                      ^
-Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
-  disambiguation, it will not compile with OCaml 4.00 or earlier.
-
-Line 1, characters 24-43:
-1 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+Line 3, characters 24-43:
+3 | let g (x : M.t#) () = #(#{ x with y = 'a' }, [])
                             ^^^^^^^^^^^^^^^^^^^
 Warning 40 [name-out-of-scope]: this unboxed record of type "M.t#" contains
   fields that are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 
-Line 1, characters 57-58:
-1 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+Line 4, characters 34-35:
+4 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+                                      ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 4, characters 24-43:
+4 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+                            ^^^^^^^^^^^^^^^^^^^
+Warning 40 [name-out-of-scope]: this unboxed record of type "M.t#" contains
+  fields that are not visible in the current scope: "y".
+  They will not be selected if the type becomes unknown.
+
+Line 4, characters 57-58:
+4 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
                                                              ^
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 1, characters 47-66:
-1 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
+Line 4, characters 47-66:
+4 | let h (x : M.t#) () = #(#{ x with y = 'a' }, #(#{ x with y = 'b' }, []));;
                                                    ^^^^^^^^^^^^^^^^^^^
 Warning 40 [name-out-of-scope]: this unboxed record of type "M.t#" contains
   fields that are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 |}]
 [%%expect.type {|
+module M : sig type t = { x : int; y : char; } end
+val f : M.t# -> unit -> M.t#
+val g : ('a : any). M.t# -> unit -> #(M.t# * 'a list)
 val h : ('a : any). M.t# -> unit -> #(M.t# * #(M.t# * 'a list))
 |}]

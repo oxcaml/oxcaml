@@ -65,6 +65,9 @@ type ('a : void) r = #{ a : 'a }
 type key_holder2 : immediate with key =
   | A of #(unit_u * key r) [@immediate_all_void_constructor]
 [%%expect.type {|
+type key : void
+type key_holder1 = A of key [@immediate_all_void_constructor]
+type ('a : void) r = #{ a : 'a; }
 type key_holder2 = A of #(unit_u * key r) [@immediate_all_void_constructor]
 |}]
 
@@ -95,6 +98,8 @@ type t : value mod global = A of void_mod_global [@immediate_all_void_constructo
 type t2 : immediate with void_mod_global =
   | A of void_mod_global [@immediate_all_void_constructor]
 [%%expect.type {|
+type void_mod_global : void mod global
+type t = A of void_mod_global [@immediate_all_void_constructor]
 type t2 = A of void_mod_global [@immediate_all_void_constructor]
 |}]
 
@@ -104,6 +109,8 @@ type t : immediate with v1 with v2 =
   | A of v1 [@immediate_all_void_constructor]
   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
 [%%expect.type {|
+type v1 : void
+type v2 : void
 type t =
     A of v1 [@immediate_all_void_constructor]
   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
@@ -127,6 +134,7 @@ Error: This type definition does not satisfy its kind annotation
 type vme : void
 type t : value mod external_ = A of vme [@immediate_all_void_constructor]
 [%%expect.type {|
+type vme : void
 type t = A of vme [@immediate_all_void_constructor]
 |}]
 
@@ -140,6 +148,12 @@ type b1 = { a : unit_u }
 type b1_unboxed : void = b1#
 type inline = A of { a : nested }
 [%%expect.type {|
+type u1 = #{ a : unit_u; }
+type u2 = #{ a : unit_u; b : unit_u; }
+type u3 = { a : unit_u; } [@@unboxed]
+type nested = #{ a : unit_u; b : #(unit_u * unit_u); }
+type b1 = { a : unit_u; }
+type b1_unboxed = b1#
 type inline = A of { a : nested; }
 |}]
 
@@ -148,12 +162,13 @@ type inline = A of { a : nested; }
 type t = A of { x : unit# }
 let set (A r) = r.x <- #()
 [%%expect.error {|
-Line 1, characters 16-26:
-1 | let set (A r) = r.x <- #()
+Line 2, characters 16-26:
+2 | let set (A r) = r.x <- #()
                     ^^^^^^^^^^
 Error: The record field "x" is not mutable
 |}]
 [%%expect.type {|
+type t = A of { x : unit#; }
 |}]
 
 type t : immutable_data = { mutable x : unit# }
@@ -198,6 +213,7 @@ Error: Signature mismatch:
 type record : immutable_data with key = { x : key }
 type inline_record : immutable_data with key = A of { x : key }
 [%%expect.type {|
+type record = { x : key; }
 type inline_record = A of { x : key; }
 |}]
 
@@ -230,15 +246,16 @@ Error: This type definition does not satisfy its kind annotation
 type ('a : any) generic = A of { mutable x : 'a }
 type bad : immutable_data = unit# generic
 [%%expect.error {|
-Line 1, characters 0-41:
-1 | type bad : immutable_data = unit# generic
+Line 2, characters 0-41:
+2 | type bad : immutable_data = unit# generic
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "unit# generic" is mutable_data
          because of the definition of generic at line 1, characters 0-49.
        But the kind of type "unit# generic" must be a subkind of immutable_data
-         because of the definition of bad at line 1, characters 0-41.
+         because of the definition of bad at line 2, characters 0-41.
 |}]
 [%%expect.type {|
+type ('a : any) generic = A of { mutable x : 'a; }
 |}]
 
 (* [void] in arrays is not yet allowed *)
@@ -248,6 +265,8 @@ external length : ('a : any mod separable) . 'a array -> int = "%array_length"
 external get : ('a : any mod separable). 'a array -> int -> 'a = "%array_safe_get"
 [@@layout_poly]
 [%%expect.type {|
+external length : ('a : any separable). 'a array -> int = "%array_length"
+  [@@layout_poly]
 external get : ('a : any separable). 'a array -> int -> 'a
   = "%array_safe_get" [@@layout_poly]
 |}]

@@ -14,6 +14,7 @@ let g (type t') (x : t') = x
 let g' (x : ' t') = x
 
 [%%expect.type {|
+val g : ' t' -> ' t'
 val g' : ' t' -> ' t'
 |}]
 
@@ -22,6 +23,7 @@ let h (type a'bc) (x : a'bc) = x
 let h' (x : ' a'bc) = x
 
 [%%expect.type {|
+val h : ' a'bc -> ' a'bc
 val h' : ' a'bc -> ' a'bc
 |}]
 

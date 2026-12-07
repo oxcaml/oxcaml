@@ -15,12 +15,14 @@
 type ('a : any mod external_) require_external
 type ('a : any mod external64) require_external64
 [%%expect.type {|
+type ('a : any mod external_) require_external
 type ('a : any mod external64) require_external64
 |}]
 
 type 'a t : bits8 with 'a
 type ok = string t require_external
 [%%expect.type {|
+type 'a t : bits8 with 'a
 type ok = string t require_external
 |}]
 
@@ -32,18 +34,21 @@ type ok64 = string t require_external64
 type 'a f64 : float64 with 'a
 type ok_f64 = string f64 require_external
 [%%expect.type {|
+type 'a f64 : float64 with 'a
 type ok_f64 = string f64 require_external
 |}]
 
 type 'a v : void with 'a
 type ok_v = string v require_external
 [%%expect.type {|
+type 'a v : void with 'a
 type ok_v = string v require_external
 |}]
 
 type 'a w : word with 'a
 type ok_w = string w require_external
 [%%expect.type {|
+type 'a w : word with 'a
 type ok_w = string w require_external
 |}]
 
@@ -57,8 +62,8 @@ type ('a : bits8 & bits8) ok_p = 'a require_external
 type tup : bits8 & value
 type bad_p = tup require_external
 [%%expect.error {|
-Line 1, characters 13-16:
-1 | type bad_p = tup require_external
+Line 2, characters 13-16:
+2 | type bad_p = tup require_external
                  ^^^
 Error: This type "tup" should be an instance of type "('a : any mod external_)"
        The kind of tup is bits8 & value
@@ -67,6 +72,7 @@ Error: This type "tup" should be an instance of type "('a : any mod external_)"
          because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
+type tup : bits8 & value
 |}]
 
 (* Kind aliases *)
@@ -75,6 +81,8 @@ kind_ kb = bits8
 type 'a u : kb with 'a
 type ok_alias = string u require_external
 [%%expect.type {|
+kind_ kb = bits8
+type 'a u : bits8 with 'a
 type ok_alias = string u require_external
 |}]
 
@@ -153,6 +161,9 @@ module A = G (struct
   type 'a t : k with 'a
 end)
 [%%expect.type {|
+module G :
+  functor (X : sig kind_ k = bits8 type 'a t : bits8 with 'a end) ->
+    sig type ok_g = string X.t require_external end
 module A : sig type ok_g end
 |}]
 
@@ -161,8 +172,8 @@ module A : sig type ok_g end
 type t_any : any
 type bad_any = t_any require_external
 [%%expect.error {|
-Line 1, characters 15-20:
-1 | type bad_any = t_any require_external
+Line 2, characters 15-20:
+2 | type bad_any = t_any require_external
                    ^^^^^
 Error: This type "t_any" should be an instance of type "('a : any mod external_)"
        The kind of t_any is any
@@ -171,13 +182,14 @@ Error: This type "t_any" should be an instance of type "('a : any mod external_)
          because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
+type t_any : any
 |}]
 
 type pa : bits8 & any
 type bad_pa = pa require_external
 [%%expect.error {|
-Line 1, characters 14-16:
-1 | type bad_pa = pa require_external
+Line 2, characters 14-16:
+2 | type bad_pa = pa require_external
                   ^^
 Error: This type "pa" should be an instance of type "('a : any mod external_)"
        The kind of pa is bits8 & any
@@ -186,6 +198,7 @@ Error: This type "pa" should be an instance of type "('a : any mod external_)"
          because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
+type pa : bits8 & any
 |}]
 
 (* For a kind that crosses externality due to its layout despite its with-bound,
@@ -194,6 +207,7 @@ Error: This type "pa" should be an instance of type "('a : any mod external_)"
 type ('a : bits8) c : immediate with 'a
 type ok_nested = string t c require_external
 [%%expect.type {|
+type ('a : bits8) c : immediate with 'a
 type ok_nested = string t c require_external
 |}]
 
@@ -214,6 +228,8 @@ end
 let use_external (type (a : float64 mod external_)) (_ : a) = ()
 let ok_value = use_external (M.mk ())
 [%%expect.type {|
+module M : sig type 'a f : float64 with 'a val mk : unit -> string f end
+val use_external : ('a : float64). 'a -> unit
 val ok_value : unit
 |}]
 
@@ -231,24 +247,28 @@ val ok_value_infer : string M.f -> string M.f
 type np : value non_pointer
 type ok_np = np require_external
 [%%expect.type {|
+type np : value non_pointer
 type ok_np = np require_external
 |}]
 
 type 'a npi : immediate with 'a
 type ok_npi = string npi require_external
 [%%expect.type {|
+type 'a npi : immediate with 'a
 type ok_npi = string npi require_external
 |}]
 
 type np64 : value non_pointer64
 type ok_np64 = np64 require_external64
 [%%expect.type {|
+type np64 : value non_pointer64
 type ok_np64 = np64 require_external64
 |}]
 
 type 'a npi64 : immediate64 with 'a
 type ok_npi64 = string npi64 require_external64
 [%%expect.type {|
+type 'a npi64 : immediate64 with 'a
 type ok_npi64 = string npi64 require_external64
 |}]
 
@@ -273,6 +293,7 @@ Error: This type "np64" should be an instance of type "('a : any mod external_)"
 type npp : value non_pointer & value non_pointer
 type ok_npp = npp require_external
 [%%expect.type {|
+type npp : value non_pointer & value non_pointer
 type ok_npp = npp require_external
 |}]
 
@@ -284,6 +305,8 @@ type ('a : any non_pointer) require_any_non_pointer
 type vv : value & value
 type ok_vv_any_np = vv require_any_non_pointer
 [%%expect.type {|
+type ('a : any non_pointer) require_any_non_pointer
+type vv : value & value
 type ok_vv_any_np = vv require_any_non_pointer
 |}]
 
@@ -294,7 +317,7 @@ Line 1, characters 14-16:
                   ^^
 Error: This type "vv" should be an instance of type "('a : any mod external_)"
        The kind of vv is value & value
-         because of the definition of vv at line 1, characters 0-23.
+         because of the definition of vv at line 2, characters 0-23.
        But the kind of vv must be a subkind of any mod external_
          because of the definition of require_external at line 1, characters 0-46.
 |}]
@@ -304,8 +327,8 @@ Error: This type "vv" should be an instance of type "('a : any mod external_)"
 type anp : any non_pointer
 type bad_any_np = anp require_external
 [%%expect.error {|
-Line 1, characters 18-21:
-1 | type bad_any_np = anp require_external
+Line 2, characters 18-21:
+2 | type bad_any_np = anp require_external
                       ^^^
 Error: This type "anp" should be an instance of type "('a : any mod external_)"
        The kind of anp is any non_pointer
@@ -314,6 +337,7 @@ Error: This type "anp" should be an instance of type "('a : any mod external_)"
          because of the definition of require_external at line 1, characters 0-46.
 |}]
 [%%expect.type {|
+type anp : any non_pointer
 |}]
 
 (* Similarly, [non_pointer] abstract kinds are not [mod external_], since [k]

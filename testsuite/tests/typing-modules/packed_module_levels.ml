@@ -19,6 +19,10 @@ let repack (type q) (x : q packed) : q modu =
     (module M)
 
 [%%expect.type {|
+type (_, _) equ = Refl : ('q, 'q) equ
+module type Ty = sig type t end
+type 'a modu = (module Ty with type t = 'a)
+type 'q1 packed = P : 'q0 modu * ('q0, 'q1) equ -> 'q1 packed
 val repack : 'q packed -> 'q modu
 |}]
 
@@ -34,5 +38,6 @@ let f (type foo) (intish : (foo, int) equ) =
   ()
 
 [%%expect.type {|
+val mkmod : unit -> 'a modu
 val f : ('foo, int) equ -> unit
 |}]

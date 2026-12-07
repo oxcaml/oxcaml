@@ -21,6 +21,13 @@ type ('a : void) t1;;
 
 module type S1' = S1 with type 'a t = t_void t1 and type s = t_void t1;;
 [%%expect.type {|
+type t_any : any
+type t_value
+type t_imm : immediate
+type t_imm64 : immediate64
+type t_void : void
+module type S1 = sig type ('a : void) t type s end
+type ('a : void) t1
 module type S1' = sig type ('a : void) t = t_void t1 type s = t_void t1 end
 |}];;
 
@@ -28,18 +35,19 @@ type ('a : value_or_null) value_list = 'a list
 
 module type S1'' = S1 with type 'a t = 'a value_list;;
 [%%expect.error {|
-Line 1, characters 32-34:
-1 | module type S1'' = S1 with type 'a t = 'a value_list;;
+Line 3, characters 32-34:
+3 | module type S1'' = S1 with type 'a t = 'a value_list;;
                                     ^^
 Error: The type constraints are not consistent.
        Type "('a : value)" is not compatible with type "('a0 : void)"
        The layout of 'a is void
-         because of the definition of t at line 2, characters 2-20.
+         because of the definition of t at line 10, characters 2-20.
        But the layout of 'a must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
 |}]
 [%%expect.type {|
+type ('a : value_or_null) value_list = 'a list
 |}];;
 
 module type S1'' = S1 with type s = t_void;;
@@ -55,9 +63,9 @@ Error: In this "with" constraint, the new definition of "s"
        is not included in
          type s
        The layout of the first is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 5, characters 0-19.
        But the layout of the first must be a value layout
-         because of the definition of s at line 3, characters 2-8.
+         because of the definition of s at line 11, characters 2-8.
 |}]
 [%%expect.type {|
 |}]
@@ -72,6 +80,8 @@ module M1_2' : S1_2' = struct
   type ('a : immediate) t = 'a list
 end;;
 [%%expect.type {|
+module type S1_2 = sig type ('a : immediate) t end
+module type S1_2' = sig type ('a : immediate) t = 'a list end
 module M1_2' : S1_2'
 |}]
 
@@ -98,6 +108,10 @@ module F2 (X : T2) = struct
   let f () : 'a X.t = `A R
 end;;
 [%%expect.type {|
+module type S2 = sig type ('a : immediate) t end
+type ('a : immediate) r2 = R
+type (!'a : immediate) s2 = private [> `A of 'a r2 ]
+module type T2 = sig type ('a : immediate) t = 'a s2 end
 module F2 :
   functor (X : T2) -> sig val f : ('a : immediate). unit -> 'a X.t end
 |}]
@@ -109,8 +123,8 @@ module F2' (X : T2') = struct
   let f () : 'a X.t = `B "bad"
 end
 [%%expect.error {|
-Line 2, characters 25-30:
-2 |   let f () : 'a X.t = `B "bad"
+Line 5, characters 25-30:
+5 |   let f () : 'a X.t = `B "bad"
                              ^^^^^
 Error: This constant has type "string" but an expression was expected of type
          "('a : immediate)"
@@ -123,6 +137,8 @@ Error: This constant has type "string" but an expression was expected of type
        the layout value non_float.
 |}]
 [%%expect.type {|
+type (!'a : immediate) s2' = private [> `B of 'a ]
+module type T2' = sig type ('a : immediate) t = 'a s2' end
 |}]
 
 (******************************************************************)
@@ -244,16 +260,17 @@ end = struct
   type s = Foo3.t t
 end;;
 [%%expect.error {|
-Line 10, characters 11-17:
-10 |   type s = Foo3.t t
+Line 12, characters 11-17:
+12 |   type s = Foo3.t t
                 ^^^^^^
 Error: This type "Foo3.t" should be an instance of type "('a : void)"
        The layout of Foo3.t is value
          because an abstract type has the value layout by default.
        But the layout of Foo3.t must be a sublayout of void
-         because of the definition of t at line 8, characters 2-20.
+         because of the definition of t at line 10, characters 2-20.
 |}]
 [%%expect.type {|
+type t3 : void
 |}];;
 
 (* Previous example works with annotation *)
@@ -290,6 +307,10 @@ type ('a : void) t4_void
 
 type t4 = M4.s t4_val;;
 [%%expect.type {|
+module F4 : functor (X : sig type t end) -> sig type s = Foo of X.t end
+module M4 : sig type s : immutable_data end
+type 'a t4_val
+type ('a : void) t4_void
 type t4 = M4.s t4_val
 |}]
 
@@ -302,7 +323,7 @@ Error: This type "M4.s" should be an instance of type "('a : void)"
        The layout of M4.s is value non_float
          because of the definition of s at line 2, characters 2-21.
        But the layout of M4.s must be a sublayout of void
-         because of the definition of t4_void at line 1, characters 0-24.
+         because of the definition of t4_void at line 8, characters 0-24.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -319,6 +340,11 @@ type ('a : immediate) t4_imm
 
 type t4 = M4'.s t4_imm;;
 [%%expect.type {|
+module F4' :
+  functor (X : sig type t : immediate end) ->
+    sig type s = Foo of X.t [@@unboxed] end
+module M4' : sig type s : immediate end
+type ('a : immediate) t4_imm
 type t4 = M4'.s t4_imm
 |}];;
 
@@ -331,7 +357,7 @@ Error: This type "M4'.s" should be an instance of type "('a : void)"
        The layout of M4'.s is value non_pointer
          because of the definition of s at line 2, characters 2-45.
        But the layout of M4'.s must be a sublayout of void
-         because of the definition of t4_void at line 1, characters 0-24.
+         because of the definition of t4_void at line 8, characters 0-24.
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
@@ -354,9 +380,9 @@ let x3 = M3_1.f 42
 
 let x3' = M3_1.f "test";;
 [%%expect.error {|
-Line 1, characters 17-23:
-1 | let x3' = M3_1.f "test";;
-                     ^^^^^^
+Line 14, characters 17-23:
+14 | let x3' = M3_1.f "test";;
+                      ^^^^^^
 Error: This constant has type "string" but an expression was expected of type
          "('a : immediate)"
        The layout of string is value non_float
@@ -368,6 +394,11 @@ Error: This constant has type "string" but an expression was expected of type
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S3_1 =
+  sig type ('a : immediate) t val f : ('a : immediate). 'a -> 'a t end
+module type S3_1' = sig val f : ('a : immediate). 'a -> 'a list end
+module M3_1 : S3_1'
+val x3 : int list
 |}]
 
 module type S3_2 = sig
@@ -376,8 +407,8 @@ end
 
 module type S3_2' = S3_2 with type t := string;;
 [%%expect.error {|
-Line 1, characters 20-46:
-1 | module type S3_2' = S3_2 with type t := string;;
+Line 5, characters 20-46:
+5 | module type S3_2' = S3_2 with type t := string;;
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -394,6 +425,7 @@ Error: In this "with" constraint, the new definition of "t"
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S3_2 = sig type t : immediate end
 |}]
 
 (*****************************************)
@@ -406,8 +438,8 @@ module type S6_2 = sig
   val m : (module S6_1 with type t = int)
 end;;
 [%%expect.error {|
-Line 2, characters 18-40:
-2 |   val m : (module S6_1 with type t = int)
+Line 6, characters 18-40:
+6 |   val m : (module S6_1 with type t = int)
                       ^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -422,6 +454,7 @@ Error: In this "with" constraint, the new definition of "t"
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|
+module type S6_1 = sig type t : void end
 |}];;
 
 module type S6_3 = sig
@@ -432,8 +465,8 @@ module type S6_4 = sig
   val m : (module S6_3 with type t = t_void)
 end;;
 [%%expect.error {|
-Line 2, characters 18-43:
-2 |   val m : (module S6_3 with type t = t_void)
+Line 6, characters 18-43:
+6 |   val m : (module S6_3 with type t = t_void)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -442,11 +475,12 @@ Error: In this "with" constraint, the new definition of "t"
        is not included in
          type t
        The layout of the first is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 5, characters 0-19.
        But the layout of the first must be a value layout
          because of the definition of t at line 2, characters 2-16.
 |}]
 [%%expect.type {|
+module type S6_3 = sig type t end
 |}];;
 
 module type S6_5 = sig
@@ -457,8 +491,8 @@ module type S6_6 = sig
   val m : (module S6_5 with type t = string)
 end
 [%%expect.error {|
-Line 2, characters 18-43:
-2 |   val m : (module S6_5 with type t = string)
+Line 6, characters 18-43:
+6 |   val m : (module S6_5 with type t = string)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -475,6 +509,7 @@ Error: In this "with" constraint, the new definition of "t"
        the layout value non_float.
 |}]
 [%%expect.type {|
+module type S6_5 = sig type t : immediate end
 |}];;
 
 module type S6_6' = sig
@@ -536,8 +571,8 @@ end
 module rec M : S = M
 
 [%%expect.error {|
-Line 1, characters 19-20:
-1 | module rec M : S = M
+Line 5, characters 19-20:
+5 | module rec M : S = M
                        ^
 Error: Cannot safely evaluate the definition of the following cycle
        of recursively-defined modules: M -> M.
@@ -548,6 +583,7 @@ Line 2, characters 2-34:
   Module "M" defines a function whose first argument is not a value, "f" .
 |}]
 [%%expect.type {|
+module type S = sig val f : ('a : float64). 'a -> 'a end
 module rec M : S
 |}]
 

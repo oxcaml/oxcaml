@@ -66,6 +66,7 @@ Error: The type abbreviation "t" is cyclic:
 type 'a t = 'a;;
 let f (x : 'a t as 'a) = ();; (* ok *)
 [%%expect.type {|
+type +!'a t = 'a
 val f : 'a -> unit
 |}];;
 
@@ -114,14 +115,21 @@ module PR6505a = struct
 end;;
 let _ = PR6505a.y#bang;; (* fails *)
 [%%expect.error {|
-Line 1, characters 8-17:
-1 | let _ = PR6505a.y#bang;; (* fails *)
+Line 6, characters 8-17:
+6 | let _ = PR6505a.y#bang;; (* fails *)
             ^^^^^^^^^
 Error: This expression has type
          "(<  > PR6505a.is_an_object, <  > PR6505a.is_an_object) PR6505a.abs"
        It has no method "bang"
 |}]
 [%%expect.type {|
+module PR6505a :
+  sig
+    type !'o is_an_object = 'o constraint 'o = < .. >
+    type (!'a, !'b) abs = 'b constraint 'a = 'b is_an_object
+      constraint 'b = < .. >
+    val y : (<  > is_an_object, <  > is_an_object) abs
+  end
 |}]
 
 module PR6505b = struct
@@ -131,17 +139,24 @@ module PR6505b = struct
 end;;
 let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
 [%%expect.warn {|
-Line 1, characters 23-57:
-1 | let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
+Line 6, characters 23-57:
+6 | let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "`Foo _"
 |}]
 [%%expect.output {|
-Fatal error: exception Match_failure("", 1, 23)
+Fatal error: exception Match_failure("", 6, 23)
 [Process exit 2]
 |}]
 [%%expect.type {|
+module PR6505b :
+  sig
+    type !'o is_an_object = 'o constraint 'o = [>  ]
+    type (!'a, !'o) abs = 'o constraint 'a = 'o is_an_object
+      constraint 'o = [>  ]
+    val x : (([> `Foo of int ] as 'a) is_an_object, 'a is_an_object) abs
+  end
 |}]
 
 (* #9866, #9873 *)
@@ -319,6 +334,8 @@ Error: The class constraints are not consistent.
 type ('node,'self) extension = < node: 'node; self: 'self > as 'self
 type 'ext node = < > constraint 'ext = ('ext node, 'self) extension;;
 [%%expect.type {|
+type (+!'node, !'a) extension = 'a
+  constraint 'a = < node : 'node; self : 'a >
 type !'a node = <  >
   constraint 'a = ('a node, < node : 'a node; self : 'b > as 'b) extension
 |}]
@@ -331,6 +348,8 @@ class type ['node] extension =
 type 'ext node = < >
   constraint 'ext = 'ext node #extension ;;
 [%%expect.type {|
+class type ['node] extension =
+  object ('a) method clone : 'a method node : 'node end
 type 'a node = <  > constraint 'a = < clone : 'a; node : 'a node; .. >
 |}]
 
@@ -346,14 +365,15 @@ module Raise : sig val default_extension : 'a node extension as 'a end
 type 'a t = 'b constraint 'a = < x : 'b >
 type u = < x : u > t
 [%%expect.error {|
-Line 1, characters 0-20:
-1 | type u = < x : u > t
+Line 2, characters 0-20:
+2 | type u = < x : u > t
     ^^^^^^^^^^^^^^^^^^^^
 Error: The type abbreviation "u" is cyclic:
          "u" = "< x : u > t",
          "< x : u > t" = "u"
 |}]
 [%%expect.type {|
+type !'a t = 'b constraint 'a = < x : 'b >
 |}]
 
 (* PR#11771 -- Constraints making expansion affect typeability *)
@@ -367,6 +387,9 @@ type _ tag =
 type ('a, 'self) obj =
   < foo : foo -> 'a ; bar : bar -> 'a; .. > as 'self
 [%%expect.type {|
+type foo = Foo
+type bar = Bar
+type !_ tag = Foo_tag : foo tag | Bar_tag : bar tag
 type (+!'a, !'self) obj = 'self
   constraint 'self = < bar : bar -> 'a; foo : foo -> 'a; .. >
 |}]
@@ -401,20 +424,22 @@ type cycle = cycle id
 and 'a id = 'a
 and s = cycle t
 [%%expect.error {|
-Line 1, characters 0-21:
-1 | type cycle = cycle id
+Line 2, characters 0-21:
+2 | type cycle = cycle id
     ^^^^^^^^^^^^^^^^^^^^^
 Error: The type abbreviation "cycle" is cyclic:
          "cycle" = "cycle id",
          "cycle id" = "cycle"
 |}]
 [%%expect.type {|
+type 'a t constraint 'a = 'b * 'c
 |}]
 
 (* Vanishing constraints should be checked during the translation *)
 type 'a t = [`Foo]
 type 'a cstr constraint 'a = float
 [%%expect.type {|
+type +-'a t = [ `Foo ]
 type 'a cstr constraint 'a = float
 |}]
 
@@ -454,6 +479,7 @@ type 'a x = [ `X of 'e ] constraint 'a = 'e list
 type p = private [> a x]
 and a = int list
 [%%expect.type {|
+type !'a x = [ `X of 'e ] constraint 'a = 'e list
 type p = private [> a x ]
 and a = int list
 |}]

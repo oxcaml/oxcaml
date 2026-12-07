@@ -396,6 +396,7 @@ let overapp ~(a @ local) ~b = (); fun ~c ~d -> ()
 
 let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
 [%%expect.type {|
+val overapp : a:'a @ local -> b:'b -> c:'c -> d:'d -> unit
 |}]
 
 let () = overapp ~b:2 ~a:1 ~c:3 ~d:4

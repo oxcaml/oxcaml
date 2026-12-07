@@ -36,9 +36,9 @@ Line 1, characters 14-15:
                   ^
 Error: This type "t" should be an instance of type "('a : value mod global)"
        The kind of t is immutable_data
-         because of the definition of t at line 1, characters 0-35.
+         because of the definition of t at line 2, characters 0-35.
        But the kind of t must be a subkind of value mod global
-         because of the definition of require_global at line 1, characters 0-43.
+         because of the definition of require_global at line 7, characters 0-43.
 |}]
 [%%expect.type {|
 |}]
@@ -74,9 +74,9 @@ Line 1, characters 14-15:
                   ^
 Error: This type "t" should be an instance of type "('a : value mod aliased)"
        The kind of t is immutable_data
-         because of the definition of t at line 1, characters 0-18.
+         because of the definition of t at line 2, characters 0-18.
        But the kind of t must be a subkind of value mod aliased
-         because of the definition of require_aliased at line 1, characters 0-45.
+         because of the definition of require_aliased at line 8, characters 0-45.
 |}]
 [%%expect.type {|
 |}]
@@ -855,8 +855,8 @@ let identity x = x
 let portable_instance x = require_portability (Option.Some (identity x))
 let function_instance = identity (fun x -> x)
 [%%expect.error {|
-Line 1, characters 4-21:
-1 | let function_instance = identity (fun x -> x)
+Line 3, characters 4-21:
+3 | let function_instance = identity (fun x -> x)
         ^^^^^^^^^^^^^^^^^
 Error: The type of this expression, "'_weak1 -> '_weak1",
        contains the non-generalizable type variable(s): "'_weak1".
@@ -982,13 +982,13 @@ type ('a : value mod portable) portable
 type 'a poly = { poly : ('b : value mod portable). 'a * 'b option }
 type bad = (int -> int) poly portable
 [%%expect.error {|
-Line 1, characters 11-28:
-1 | type bad = (int -> int) poly portable
+Line 3, characters 11-28:
+3 | type bad = (int -> int) poly portable
                ^^^^^^^^^^^^^^^^^
 Error: This type "(int -> int) poly" should be an instance of type
          "('a : value mod portable)"
        The kind of (int -> int) poly is value non_float mod portable with 'a
-         because of the definition of poly at line 1, characters 0-67.
+         because of the definition of poly at line 2, characters 0-67.
        But the kind of (int -> int) poly must be a subkind of
            value mod portable
          because of the definition of portable at line 1, characters 0-39.
@@ -999,13 +999,13 @@ Error: This type "(int -> int) poly" should be an instance of type
 let id_portable : ('a : value mod portable). 'a -> 'a = fun x -> x
 let escape (g : int -> int) = id_portable { poly = (g, None) }
 [%%expect.error {|
-Line 1, characters 42-62:
-1 | let escape (g : int -> int) = id_portable { poly = (g, None) }
+Line 2, characters 42-62:
+2 | let escape (g : int -> int) = id_portable { poly = (g, None) }
                                               ^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "(int -> int) poly"
        but an expression was expected of type "('a : value mod portable)"
        The kind of (int -> int) poly is value non_float mod portable with 'a
-         because of the definition of poly at line 1, characters 0-67.
+         because of the definition of poly at line 2, characters 0-67.
        But the kind of (int -> int) poly must be a subkind of
            value mod portable
          because of the definition of id_portable at line 1, characters 4-15.
@@ -1021,7 +1021,7 @@ Line 1, characters 54-55:
 Error: The value "x" has type "'a poly" but an expression was expected of type
          "('b : value mod portable)"
        The kind of 'a poly is value non_float mod portable with 'a
-         because of the definition of poly at line 1, characters 0-67.
+         because of the definition of poly at line 2, characters 0-67.
        But the kind of 'a poly must be a subkind of value mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}]
@@ -1036,14 +1036,14 @@ let portable_poly_unboxed (x : 'a poly_unboxed) = id_portable x
 let escape_unboxed g = portable_poly_unboxed { poly_unboxed = (g, None) }
 let escaped_unboxed = escape_unboxed (fun x -> x)
 [%%expect.error {|
-Line 1, characters 37-49:
-1 | let escaped_unboxed = escape_unboxed (fun x -> x)
+Line 6, characters 37-49:
+6 | let escaped_unboxed = escape_unboxed (fun x -> x)
                                          ^^^^^^^^^^^^
 Error:
        The kind of 'a -> 'b is value non_float mod aliased immutable
          because it's a function type.
        But the kind of 'a -> 'b must be a subkind of value mod portable
-         because of the definition of escape_unboxed at line 1, characters 19-73.
+         because of the definition of escape_unboxed at line 5, characters 19-73.
 |}]
 [%%expect.type {|
 |}]

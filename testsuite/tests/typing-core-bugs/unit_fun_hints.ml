@@ -8,14 +8,15 @@ let g f = f ()
 let _ = g 3;;       (* missing `fun () ->' *)
 
 [%%expect.error {|
-Line 1, characters 10-11:
-1 | let _ = g 3;;       (* missing `fun () ->' *)
+Line 2, characters 10-11:
+2 | let _ = g 3;;       (* missing `fun () ->' *)
               ^
 Error: The constant "3" has type "int" but an expression was expected of type
          "unit -> 'a"
        Hint: Did you forget to wrap the expression using "fun () ->"?
 |}]
 [%%expect.type {|
+val g : (unit -> 'a) -> 'a
 |}];;
 
 

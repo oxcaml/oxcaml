@@ -20,6 +20,7 @@ type b8a : bits8 addressable
 
 type b8 : bits8
 [%%expect.type {|
+type b8a : bits8 addressable
 type b8 : bits8
 |}]
 
@@ -71,6 +72,8 @@ module type Check_swapped = module type of struct
   end
 end
 [%%expect.type {|
+module type S_swapped =
+  sig val f : layout_ l. ('a : l addressable) ('b : l). 'a -> 'b -> unit end
 module type Check_swapped =
   sig
     module F :
@@ -128,7 +131,7 @@ Line 3, characters 38-39:
 Error: The value "b" has type "b8" but an expression was expected of type
          "('a : bits8 addressable)"
        The layout of b8 is bits8
-         because of the definition of b8 at line 1, characters 0-15.
+         because of the definition of b8 at line 3, characters 0-15.
        But the layout of b8 must be a sublayout of bits8 addressable
          because of the definition of f at line 2, characters 2-68.
 |}]

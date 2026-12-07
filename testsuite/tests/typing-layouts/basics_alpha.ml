@@ -460,8 +460,8 @@ type ('a : immediate) t7 = Foo7 of 'a
 
 type t7' = (int * int) t7;;
 [%%expect.error {|
-Line 1, characters 12-21:
-1 | type t7' = (int * int) t7;;
+Line 3, characters 12-21:
+3 | type t7' = (int * int) t7;;
                 ^^^^^^^^^
 Error: This type "int * int" should be an instance of type "('a : immediate)"
        The layout of int * int is value non_float
@@ -489,7 +489,7 @@ Line 2, characters 40-46:
                                             ^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_void" is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of "t_void" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
@@ -526,7 +526,7 @@ Line 4, characters 13-19:
                  ^^^^^^
 Error: This type "t_void" should be an instance of type "('a : value)"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because of the definition of t at line 2, characters 2-42.
 |}]
@@ -543,7 +543,7 @@ Line 2, characters 54-78:
 Error: The type constraints are not consistent.
        Type "('a : value)" is not compatible with type "void_unboxed_record"
        The layout of void_unboxed_record is void
-         because of the definition of void_unboxed_record at line 1, characters 0-60.
+         because of the definition of void_unboxed_record at line 12, characters 0-60.
        But the layout of void_unboxed_record must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
@@ -560,7 +560,7 @@ Line 2, characters 17-23:
                      ^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_void" is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of "t_void" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
@@ -612,7 +612,7 @@ Line 4, characters 13-19:
                  ^^^^^^
 Error: This type "t_void" should be an instance of type "('a : value)"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because of the definition of t at line 2, characters 2-24.
 |}]
@@ -766,7 +766,7 @@ Line 2, characters 17-30:
 Error: The method call "x#getvoid" has type "('a : value)"
        but an expression was expected of type "t_void"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of an object field.
 |}]
@@ -790,7 +790,7 @@ Line 2, characters 12-22:
                 ^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_void" is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of "t_void" must be a value layout
          because it's the type of an object field.
 |}]
@@ -824,7 +824,7 @@ Line 2, characters 36-47:
 Error: The type constraints are not consistent.
        Type "('a : value)" is not compatible with type "t_void"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of an object field.
 |}]
@@ -865,7 +865,7 @@ Line 4, characters 10-13:
               ^^^
 Error: Variables bound in a class must have layout value.
        The layout of bar is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of bar must be a value layout
          because it's the type of a class field.
 |}]
@@ -885,7 +885,7 @@ Line 4, characters 18-21:
                       ^^^
 Error: Variables bound in a class must have layout value.
        The layout of bar is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of bar must be a value layout
          because it's the type of a class field.
 |}]
@@ -968,7 +968,7 @@ Line 4, characters 6-22:
           ^^^^^^^^^^^^^^^^
 Error: Variables bound in a class must have layout value.
        The layout of baz is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of baz must be a value layout
          because it's the type of an instance variable.
 |}]
@@ -986,7 +986,7 @@ Line 1, characters 11-17:
                ^^^^^^
 Error: This type "t_void" should be an instance of type "('a : value)"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because the type argument of Lazy.t has this layout.
 |}]
@@ -1001,7 +1001,7 @@ Line 1, characters 22-23:
 Error: The value "v" has type "t_void" but an expression was expected of type
          "('a : value)"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of a lazy expression.
 |}]
@@ -1018,7 +1018,7 @@ Line 3, characters 17-18:
 Error: The value "v" has type "('a : value)"
        but an expression was expected of type "t_void"
        The layout of t_void is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of a lazy expression.
 |}]
@@ -1087,12 +1087,12 @@ type ('a : value_or_null) value_list = 'a list
 type t14 = foo14 value_list
 and foo14 = t_void;;
 [%%expect.error {|
-Line 2, characters 0-18:
-2 | and foo14 = t_void;;
+Line 4, characters 0-18:
+4 | and foo14 = t_void;;
     ^^^^^^^^^^^^^^^^^^
 Error:
        The layout of foo14 is void
-         because of the definition of t_void at line 1, characters 0-19.
+         because of the definition of t_void at line 6, characters 0-19.
        But the layout of foo14 must be a value layout
          because of the definition of value_list at line 1, characters 0-46.
 |}]
@@ -1178,13 +1178,19 @@ let f21 () =
 (***************************************************************)
 (* Test 22: approx_type catch-all can't be restricted to value *)
 type t_void : void
+
+type ('a : void) r = { x : int; y : 'a }
+
+let f () =
+  let rec g { x = x ; y = y } : _ r = g { x; y } in
+  g (failwith "foo");;
 [%%expect.error {|
 Line 1, characters 0-18:
 1 | type t_void : void
     ^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t_void/2" by "t_void/1".
-Line 1, characters 0-19:
-1 | type t_void  : void
+Line 6, characters 0-19:
+6 | type t_void  : void
     ^^^^^^^^^^^^^^^^^^^
   Type "t_void/2" came from this include.
 Lines 1-3, characters 0-3:
@@ -1193,12 +1199,6 @@ Lines 1-3, characters 0-3:
 3 | end..
   The module type "S2" has no valid type if "t_void/2" is shadowed.
 |}]
-
-type ('a : void) r = { x : int; y : 'a }
-
-let f () =
-  let rec g { x = x ; y = y } : _ r = g { x; y } in
-  g (failwith "foo");;
 [%%expect.type {|
 |}];;
 
@@ -1222,16 +1222,16 @@ let f (x : (M.t_void, M.t_imm) eq) =
   | Refl -> ()
 
 [%%expect.error {|
-Line 3, characters 4-8:
-3 |   | Refl -> ()
-        ^^^^
+Line 15, characters 4-8:
+15 |   | Refl -> ()
+         ^^^^
 Error: This pattern matches values of type "(M.t_void, M.t_void) eq"
        but a pattern was expected which matches values of type
          "(M.t_void, M.t_imm) eq"
        The layout of M.t_void is void
-         because of the definition of t_void at line 2, characters 2-20.
+         because of the definition of t_void at line 4, characters 2-20.
        But the layout of M.t_void must be a value layout
-         because of the definition of t_imm at line 3, characters 2-24.
+         because of the definition of t_imm at line 5, characters 2-24.
 |}]
 [%%expect.type {|
 |}]
@@ -1570,8 +1570,8 @@ type ('a : immediate) t35 = 'a
 let f35 : 'a t35 = fun () -> ()
 
 [%%expect.error {|
-Line 1, characters 19-31:
-1 | let f35 : 'a t35 = fun () -> ()
+Line 2, characters 19-31:
+2 | let f35 : 'a t35 = fun () -> ()
                        ^^^^^^^^^^^^
 Error:
        The layout of 'a -> 'b is value non_float

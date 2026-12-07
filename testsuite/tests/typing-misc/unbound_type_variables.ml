@@ -64,10 +64,11 @@ type extensible = ..
 type extensible += Extension of 'a
 
 [%%expect.error {|
-Line 1, characters 32-34:
-1 | type extensible += Extension of 'a
+Line 2, characters 32-34:
+2 | type extensible += Extension of 'a
                                     ^^
 Error: The type variable "'a" is unbound in this type declaration.
 |}]
 [%%expect.type {|
+type extensible = ..
 |}]

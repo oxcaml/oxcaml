@@ -66,6 +66,7 @@ and Y : sig type t = X.A.t end = struct
    type t = X.A.t
 end
 [%%expect.type {|
+module type P = sig module type T module A : T end
 module rec X : sig module A : sig type t end end
 and Y : sig type t = X.A.t end
 |}]

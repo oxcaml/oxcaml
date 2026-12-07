@@ -17,6 +17,7 @@
 type t = float#;;
 let f (_ : float#) = ();;
 [%%expect.type {|
+type t = float#
 val f : float# -> unit
 |}];;
 
@@ -201,6 +202,9 @@ let f (_ : float #c) = ();;
 type 'a t = C of (float #c as 'a);;
 type t = C : float #c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = float #c
+val f : float #c -> unit
+type 'a t = C of 'a constraint 'a = float #c
 type t = C : float #c -> t
 |}];;
 
@@ -238,6 +242,9 @@ let f (_ : float # c) = ();;
 type 'a t = C of (float # c as 'a);;
 type t = C : float # c -> t;;
 [%%expect.type {|
+type 'a t = 'a constraint 'a = float #c
+val f : float #c -> unit
+type 'a t = C of 'a constraint 'a = float #c
 type t = C : float #c -> t
 |}];;
 
@@ -282,11 +289,12 @@ Error: "float" isn't a class type. Did you mean the unboxed type "float#"?
 class type floot = object end
 class type c = float
 [%%expect.error {|
-Line 1, characters 15-20:
-1 | class type c = float
+Line 2, characters 15-20:
+2 | class type c = float
                    ^^^^^
 Error: Unbound class type "float"
 Hint:        Did you mean "floot"?
 |}]
 [%%expect.type {|
+class type floot = object  end
 |}]

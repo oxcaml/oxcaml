@@ -166,18 +166,16 @@ val foo : unit @ 'm -> ('a @ 'n -> int @ [> local]) @ [> local dynamic]
   are known to be unyielding. *)
 
 let use_yield (_ @ yielding) = ()
-[%%expect.lambda {|
-use_yield = (function {nlocal = 1} param[L]? : int 0)
-|}]
 let use_unyielding (_ @ unyielding) = ()
-[%%expect.lambda {|
-use_unyielding = (function {nlocal = 1} param[L]? : int 0)
-|}]
 let id x = x
 [%%expect.lambda {|
+use_yield = (function {nlocal = 1} param[L]? : int 0)
+use_unyielding = (function {nlocal = 1} param[L]? : int 0)
 id = (function {nlocal = 1} x[L]? x)
 |}]
 [%%expect.type {|
+val use_yield : 'a @ [> yielding] -> unit @ 'm
+val use_unyielding : 'a @ [< unyielding] -> unit @ 'm
 val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
@@ -279,5 +277,6 @@ let pipe = revapply
 pipe = (function {nlocal = 0} prim prim stub (apply prim prim))
 |}]
 [%%expect.type {|
+external revapply : 'a -> ('a -> 'b) -> 'b = "%revapply"
 val pipe : 'a -> ('a -> 'b) -> 'b
 |}]

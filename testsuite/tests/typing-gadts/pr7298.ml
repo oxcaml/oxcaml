@@ -14,5 +14,6 @@ end = struct
   end
 end;;
 [%%expect.type {|
+type t = T : t
 module M : sig type free = < bar : t -> unit; foo : free -> unit > end
 |}]

@@ -323,7 +323,7 @@ Line 1, characters 20-32:
 Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_4)"
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because we must know concretely how to return a function result.
 |}]
@@ -339,7 +339,7 @@ Error: This pattern matches values of type "t_any"
        but a pattern was expected which matches values of type
          "('a : '_representable_layout_5)"
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because we must know concretely how to pass a function argument.
 |}]
@@ -615,8 +615,8 @@ type ('a : immediate) t7 = Foo7 of 'a
 
 type t7' = (int * int) t7;;
 [%%expect.error {|
-Line 1, characters 12-21:
-1 | type t7' = (int * int) t7;;
+Line 3, characters 12-21:
+3 | type t7' = (int * int) t7;;
                 ^^^^^^^^^
 Error: This type "int * int" should be an instance of type "('a : immediate)"
        The layout of int * int is value non_float
@@ -644,7 +644,7 @@ Line 2, characters 40-49:
                                             ^^^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_float64" is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of "t_float64" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
@@ -678,7 +678,7 @@ Line 4, characters 13-22:
                  ^^^^^^^^^
 Error: This type "t_float64" should be an instance of type "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of t at line 2, characters 2-42.
 |}]
@@ -695,7 +695,7 @@ Line 2, characters 54-68:
 Error: The type constraints are not consistent.
        Type "('a : value)" is not compatible with type "t_float64"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
@@ -712,7 +712,7 @@ Line 2, characters 17-26:
                      ^^^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_float64" is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of "t_float64" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
@@ -756,7 +756,7 @@ Line 4, characters 13-22:
                  ^^^^^^^^^
 Error: This type "t_float64" should be an instance of type "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of t at line 2, characters 2-24.
 |}]
@@ -947,7 +947,7 @@ Line 2, characters 12-25:
                 ^^^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_float64" is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of "t_float64" must be a value layout
          because it's the type of an object field.
 |}]
@@ -981,7 +981,7 @@ Line 2, characters 36-50:
 Error: The type constraints are not consistent.
        Type "('a : value)" is not compatible with type "t_float64"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of an object field.
 |}]
@@ -1046,7 +1046,7 @@ Line 4, characters 18-21:
                       ^^^
 Error: Variables bound in a class must have layout value.
        The layout of bar is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of bar must be a value layout
          because it's the type of a class field.
 |}]
@@ -1129,7 +1129,7 @@ Line 4, characters 6-25:
           ^^^^^^^^^^^^^^^^^^^
 Error: Variables bound in a class must have layout value.
        The layout of baz is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of baz must be a value layout
          because it's the type of an instance variable.
 |}]
@@ -1149,7 +1149,7 @@ Line 1, characters 12-21:
                 ^^^^^^^^^
 Error: This type "t_float64" should be an instance of type "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because the type argument of Lazy.t has this layout.
 |}]
@@ -1164,7 +1164,7 @@ Line 1, characters 32-33:
 Error: The value "v" has type "t_float64" but an expression was expected of type
          "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a lazy expression.
 |}]
@@ -1176,13 +1176,13 @@ let x13f v =
   match v with
   | lazy v -> f_id v
 [%%expect.error {|
-Line 3, characters 19-20:
-3 |   | lazy v -> f_id v
+Line 4, characters 19-20:
+4 |   | lazy v -> f_id v
                        ^
 Error: The value "v" has type "('a : value)"
        but an expression was expected of type "t_float64"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a lazy expression.
 |}]
@@ -1253,12 +1253,12 @@ type ('a : value_or_null) value_list = 'a list
 type t14 = foo14 value_list
 and foo14 = t_float64;;
 [%%expect.error {|
-Line 2, characters 0-21:
-2 | and foo14 = t_float64;;
+Line 4, characters 0-21:
+4 | and foo14 = t_float64;;
     ^^^^^^^^^^^^^^^^^^^^^
 Error:
        The layout of foo14 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of foo14 must be a value layout
          because of the definition of value_list at line 1, characters 0-46.
 |}]
@@ -1389,16 +1389,16 @@ let f (x : (Mf.t_float64, Mf.t_imm) eq) =
   | Refl -> ()
 
 [%%expect.error {|
-Line 3, characters 4-8:
-3 |   | Refl -> ()
-        ^^^^
+Line 15, characters 4-8:
+15 |   | Refl -> ()
+         ^^^^
 Error: This pattern matches values of type "(Mf.t_float64, Mf.t_float64) eq"
        but a pattern was expected which matches values of type
          "(Mf.t_float64, Mf.t_imm) eq"
        The layout of Mf.t_float64 is float64
-         because of the definition of t_float64 at line 2, characters 2-26.
+         because of the definition of t_float64 at line 4, characters 2-26.
        But the layout of Mf.t_float64 must be a value layout
-         because of the definition of t_imm at line 3, characters 2-24.
+         because of the definition of t_imm at line 5, characters 2-24.
 |}]
 [%%expect.type {|
 |}]
@@ -1506,7 +1506,7 @@ Line 1, characters 29-43:
                                  ^^^^^^^^^^^^^^
 Error: Function arguments and returns must be representable.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because we must know concretely how to pass a function argument.
 |}]
@@ -1521,7 +1521,7 @@ Line 1, characters 34-48:
                                       ^^^^^^^^^^^^^^
 Error: Constructor arguments must be representable.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of a constructor argument being assigned a value.
 |}]
@@ -1538,7 +1538,7 @@ Line 1, characters 56-57:
                                                             ^
 Error: Optional arguments with defaults must be representable.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of an optional argument default.
 |}]
@@ -1554,7 +1554,7 @@ Line 1, characters 36-48:
 Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_6)"
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of an optional argument default.
 |}]
@@ -1684,13 +1684,13 @@ let mk_float64 () : t_float64 = assert false
 let x () = eq (mk_float64 ()) (mk_float64 ())
 
 [%%expect.error {|
-Line 1, characters 14-29:
-1 | let x () = eq (mk_float64 ()) (mk_float64 ())
+Line 3, characters 14-29:
+3 | let x () = eq (mk_float64 ()) (mk_float64 ())
                   ^^^^^^^^^^^^^^^
 Error: This expression has type "t_float64"
        but an expression was expected of type "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of eq at line 1, characters 0-41.
 |}]
@@ -1711,13 +1711,13 @@ end
 let g (x : t_float64) = M.f x
 
 [%%expect.error {|
-Line 1, characters 28-29:
-1 | let g (x : t_float64) = M.f x
+Line 7, characters 28-29:
+7 | let g (x : t_float64) = M.f x
                                 ^
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of f at line 2, characters 2-18.
 |}]
@@ -1750,7 +1750,7 @@ Line 1, characters 14-40:
 Error: This expression has type "t_float64"
        but an expression was expected of type "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
@@ -1768,7 +1768,7 @@ Line 1, characters 17-22:
                      ^^^^^
 Error: Types in an external must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of the result of an external declaration.
 |}]
@@ -1814,8 +1814,8 @@ type s = { f : ('a : value) . 'a -> 'a u }
 and 'a u = 'a t2_imm
 
 [%%expect.error {|
-Line 1, characters 15-40:
-1 | type s = { f : ('a : value) . 'a -> 'a u }
+Line 3, characters 15-40:
+3 | type s = { f : ('a : value) . 'a -> 'a u }
                    ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
@@ -1840,8 +1840,8 @@ type ('a : immediate) t35 = 'a
 let f35 : 'a t35 = fun () -> ()
 
 [%%expect.error {|
-Line 1, characters 19-31:
-1 | let f35 : 'a t35 = fun () -> ()
+Line 2, characters 19-31:
+2 | let f35 : 'a t35 = fun () -> ()
                        ^^^^^^^^^^^^
 Error:
        The layout of 'a -> 'b is value non_float
@@ -1873,7 +1873,7 @@ Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_7)"
        because it is in the left-hand side of a sequence
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
@@ -1895,7 +1895,7 @@ Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_8)"
        because it is in the body of a while-loop
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
@@ -1917,7 +1917,7 @@ Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_9)"
        because it is in the body of a for-loop
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-18.
+         because of the definition of t_any at line 5, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
@@ -2004,7 +2004,7 @@ Error: Signature mismatch:
        The layout of 'a is any
          because of the definition of f at line 2, characters 2-30.
        But the layout of 'a must be a value layout
-         because of the definition of f at line 2, characters 2-18.
+         because of the definition of f at line 6, characters 2-18.
 |}]
 [%%expect.type {|
 |}]
@@ -2026,9 +2026,9 @@ Error: Signature mismatch:
          val f : ('a : float64). 'a -> 'a
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The layout of 'a is float64
-         because of the definition of f at line 2, characters 2-34.
+         because of the definition of f at line 10, characters 2-34.
        But the layout of 'a must be a value layout
-         because of the definition of f at line 2, characters 2-18.
+         because of the definition of f at line 6, characters 2-18.
 |}]
 [%%expect.type {|
 |}]
@@ -2259,8 +2259,8 @@ let f (x : < foo : ('a : float64) . 'a foo bar >)
   : < foo : 'a . 'a foo bar > = x
 
 [%%expect.error {|
-Line 2, characters 32-33:
-2 |   : < foo : 'a . 'a foo bar > = x
+Line 5, characters 32-33:
+5 |   : < foo : 'a . 'a foo bar > = x
                                     ^
 Error: The value "x" has type "< foo : ('a : float64). 'a foo bar >"
        but an expression was expected of type "< foo : 'a. 'a foo bar >"
@@ -2313,13 +2313,13 @@ type 'a t40 = 'a
 let f40 (x: t_float64): 'a t40 = x
 
 [%%expect.error {|
-Line 1, characters 33-34:
-1 | let f40 (x: t_float64): 'a t40 = x
+Line 2, characters 33-34:
+2 | let f40 (x: t_float64): 'a t40 = x
                                      ^
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "'a t40" = "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of t40 at line 1, characters 0-16.
 |}]
@@ -2651,9 +2651,9 @@ end
 
 (* CR layouts v2.9: This message is rubbish. *)
 [%%expect.error {|
-Line 7, characters 6-10:
-7 |     | Refl -> 42
-          ^^^^
+Line 11, characters 6-10:
+11 |     | Refl -> 42
+           ^^^^
 Error: This pattern matches values of type "(M2.t, M2.t) eq"
        but a pattern was expected which matches values of type
          "(M2.t, $'a s_imm) eq"
@@ -2716,20 +2716,19 @@ end
 let magic (type a) (x : a A.t is_value) : 'b =
   match x with
   | _ -> .
-[%%expect.error {|
-Line 3, characters 4-5:
-3 |   | _ -> .
-        ^
-Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: "V"
-|}]
 
 let not_so_good : 'b = magic A.is_value
 
 [%%expect.error {|
-Line 1, characters 23-28:
-1 | let not_so_good : 'b = magic A.is_value
-                           ^^^^^
+Line 16, characters 4-5:
+16 |   | _ -> .
+         ^
+Error: This match case could not be refuted.
+       Here is an example of a value that would reach it: "V"
+
+Line 18, characters 23-28:
+18 | let not_so_good : 'b = magic A.is_value
+                            ^^^^^
 Error: Unbound value "magic"
 |}]
 [%%expect.type {|
@@ -2739,9 +2738,14 @@ type ('a : any) is_value =
   | V : ('a : value) is_value
 
 type t : float64
+
+let refute (x : t is_value) =
+  match x with
+  | _ -> .
+
 [%%expect.error {|
-Line 1, characters 0-16:
-1 | type t : float64
+Line 4, characters 0-16:
+4 | type t : float64
     ^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
 Lines 1-4, characters 0-15:
@@ -2750,16 +2754,11 @@ Lines 1-4, characters 0-15:
 3 |   | Float : float t
 4 |   | Int : int t
   Type "t/2" came from this include.
-Line 1, characters 4-11:
-1 | let make_pi (type a : any) (x : a t) : unit -> a =
+Line 6, characters 4-11:
+6 | let make_pi (type a : any) (x : a t) : unit -> a =
         ^^^^^^^
   The value "make_pi" has no valid type if "t/2" is shadowed.
 |}]
-
-let refute (x : t is_value) =
-  match x with
-  | _ -> .
-
 [%%expect.type {|
 |}]
 
@@ -2817,8 +2816,8 @@ module F (X : S) = struct
 end
 
 [%%expect.error {|
-Line 3, characters 13-14:
-3 |     function _ -> .
+Line 5, characters 13-14:
+5 |     function _ -> .
                  ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Refl"
@@ -2899,8 +2898,8 @@ end
 let g t = M.f t ~key:0
 
 [%%expect.error {|
-Line 1, characters 10-22:
-1 | let g t = M.f t ~key:0
+Line 9, characters 10-22:
+9 | let g t = M.f t ~key:0
               ^^^^^^^^^^^^
 Error: This function application uses an expression with type "'a"
        as a function, but that type has kind "immediate", which cannot
@@ -2948,7 +2947,7 @@ Error: This type "t1" should be an instance of type
          because of the definition of t1 at line 1, characters 0-57.
        But the layout of t1 must be a sublayout of
            value non_pointer & value non_pointer
-         because of the definition of t2 at line 1, characters 0-36.
+         because of the definition of t2 at line 2, characters 0-36.
        Note: The layout of immediate is value non_pointer.
 |}]
 [%%expect.type {|

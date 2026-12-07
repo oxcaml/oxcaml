@@ -161,6 +161,7 @@ let foo (x @ local) =
   exclave_ x
 
 [%%expect.type {|
+type t = { x : int option; }
 val foo : int option @ local -> int option @ local
 |}]
 
@@ -179,12 +180,13 @@ let foo () =
   done
 
 [%%expect.error {|
-Line 4, characters 9-10:
-4 |   x.a <- z;
+Line 6, characters 9-10:
+6 |   x.a <- z;
              ^
 Error: This value is "local" but is expected to be "global".
 |}]
 [%%expect.type {|
+type data = { mutable a : string; }
 |}]
 
 let foo x =
@@ -199,6 +201,8 @@ let bar _ =
   | Some x -> "Some of " ^ (string_of_int (x + 0)) ;;
 bar ();;
 [%%expect.type {|
+val foo : 'a -> 'a option @ local
+val bar : 'a -> string
 - : string
 |}]
 
@@ -215,6 +219,9 @@ let f () =
 ;;
 f ();;
 [%%expect.type {|
+type 'a glob = Glob of 'a @@ global
+val return_local : 'a -> 'a glob @ local
+val f : unit -> unit @ local
 - : unit
 |}]
 

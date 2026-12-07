@@ -57,6 +57,7 @@ let f x =
   | T _ -> (x :> [`A | `C] Element.t)
 ;;
 [%%expect.type {|
+type _ t = T : 'a -> 'a t
 val f : [ `A ] Element.t -> [ `A | `C ] Element.t
 |}];;
 

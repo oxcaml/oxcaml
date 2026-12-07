@@ -178,8 +178,8 @@ type _ gadt = F : Foo.t gadt
 
 type  'a t = { a: 'a; b: 'a gadt } ;;
 [%%expect.error {|
-Line 1, characters 0-34:
-1 | type  'a t = { a: 'a; b: 'a gadt } ;;
+Line 9, characters 0-34:
+9 | type  'a t = { a: 'a; b: 'a gadt } ;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/3".
 Line 1, characters 0-44:

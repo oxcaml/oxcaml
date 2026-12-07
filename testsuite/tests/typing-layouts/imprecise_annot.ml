@@ -158,13 +158,14 @@ module type S5b = sig type 'a t constraint 'a = string end
 type ('a : immediate) imm_t = 'a
 type ('a : value) t6 = 'a imm_t
 [%%expect.warn {|
-Line 1, characters 6-16:
-1 | type ('a : value) t6 = 'a imm_t
+Line 2, characters 6-16:
+2 | type ('a : value) t6 = 'a imm_t
           ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
 [%%expect.type {|
+type ('a : immediate) imm_t = 'a
 type ('a : immediate) t6 = 'a imm_t
 |}]
 
@@ -174,14 +175,15 @@ type ('a : value_or_null) value_list = 'a list
 (* any -> value in structure *)
 type ('a : any) t6b = 'a value_list
 [%%expect.warn {|
-Line 1, characters 6-14:
-1 | type ('a : any) t6b = 'a value_list
+Line 4, characters 6-14:
+4 | type ('a : any) t6b = 'a value_list
           ^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any'
   but was inferred to have kind `value_or_null'.
 |}]
 [%%expect.type {|
+type ('a : value_or_null) value_list = 'a list
 type ('a : value_or_null) t6b = 'a value_list
 |}]
 
@@ -194,13 +196,14 @@ type ('a : immediate) imm_list = 'a list
 (* Simple let with imprecise annotation - value -> immediate *)
 let f7 : ('a : value) -> 'a imm_list = fun x -> [x]
 [%%expect.warn {|
-Line 1, characters 9-21:
-1 | let f7 : ('a : value) -> 'a imm_list = fun x -> [x]
+Line 4, characters 9-21:
+4 | let f7 : ('a : value) -> 'a imm_list = fun x -> [x]
              ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
 [%%expect.type {|
+type ('a : immediate) imm_list = 'a list
 val f7 : ('a : immediate). 'a -> 'a imm_list
 |}]
 
@@ -359,6 +362,7 @@ type ('a : value_or_null) variant10 = A of 'a value_list | B
 type (_ : immediate) imm11
 type (_ : value) t11 = int imm11
 [%%expect.type {|
+type (_ : immediate) imm11
 type _ t11 = int imm11
 |}]
 
@@ -429,6 +433,7 @@ module type S14 = sig type ('b : immediate, 'a) t constraint 'a = 'b end
 let require_immediate (x : (_ : immediate)) = x
 let f15 (x : (_ : value)) = require_immediate x
 [%%expect.type {|
+val require_immediate : ('a : immediate). 'a -> 'a
 val f15 : ('a : immediate). 'a -> 'a
 |}]
 
@@ -448,6 +453,8 @@ type ('a : value) t16 =
   | Value : 'a value16 -> 'a t16
   | Imm : 'a imm16 -> 'a t16
 [%%expect.type {|
+type 'a value16
+type ('a : immediate) imm16
 type 'a t16 =
     Value : 'a value16 -> 'a t16
   | Imm : ('a : immediate). 'a imm16 -> 'a t16

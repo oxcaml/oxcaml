@@ -17,6 +17,7 @@ let (best_bytes @ portable) : unit -> bytes @ portable uncontended
     fun () -> magic_uncontended Bytes.empty
 end
 [%%expect.type {|
+type r = { mutable a : bytes; b : bytes; }
 val best_bytes : unit -> bytes @ portable
 |}]
 
@@ -149,6 +150,8 @@ let update_overriding_mutable_from_contended (r : unboxed_r @ contended) =
 let update_overriding_mutable_from_contended_implicit (r : r# @ contended) =
   #{ r with a = best_bytes () }
 [%%expect.type {|
+val update_overriding_mutable_from_contended :
+  unboxed_r @ contended -> unboxed_r @ contended
 val update_overriding_mutable_from_contended_implicit :
   r# @ contended -> r# @ contended
 |}]
@@ -191,6 +194,13 @@ let update_overriding_mutable_from_shared (r : unboxed_r @ shared) =
 let update_overriding_mutable_from_shared_implicit (r : r# @ shared) =
   #{ r with a = best_bytes () }
 [%%expect.type {|
+val read_mutable_from_shared : unboxed_r @ shared -> bytes @ shared
+val read_mutable_from_shared_implicit : r# @ shared -> bytes @ shared
+val update_keeping_mutable_from_shared :
+  unboxed_r @ shared -> unboxed_r @ shared
+val update_keeping_mutable_from_shared_implicit : r# @ shared -> r# @ shared
+val update_overriding_mutable_from_shared :
+  unboxed_r @ shared -> unboxed_r @ shared
 val update_overriding_mutable_from_shared_implicit :
   r# @ shared -> r# @ shared
 |}]
@@ -204,6 +214,15 @@ let read_immutable_from_corrupted_implicit (r : r# @ corrupted) = r.#b
 let read_immutable_from_shared (r : unboxed_r @ shared) = r.#b
 let read_immutable_from_shared_implicit (r : r# @ shared) = r.#b
 [%%expect.type {|
+val read_immutable_from_contended :
+  unboxed_r @ contended -> bytes @ contended
+val read_immutable_from_contended_implicit :
+  r# @ contended -> bytes @ contended
+val read_immutable_from_corrupted :
+  unboxed_r @ corrupted -> bytes @ corrupted
+val read_immutable_from_corrupted_implicit :
+  r# @ corrupted -> bytes @ corrupted
+val read_immutable_from_shared : unboxed_r @ shared -> bytes @ shared
 val read_immutable_from_shared_implicit : r# @ shared -> bytes @ shared
 |}]
 
@@ -222,6 +241,7 @@ let x @ portable = fun a -> a
 
 let y @ portable = x
 [%%expect.type {|
+val x : 'a -> 'a
 val y : 'a -> 'a
 |}]
 
@@ -682,14 +702,14 @@ val foo : int @ corrupted -> unit
 
 (* TESTING immutable array *)
 module Iarray = Stdlib_stable.Iarray
+
+let foo (r : int iarray @ contended) = Iarray.get r 42
 [%%expect.error {|
 Line 1, characters 16-29:
 1 | module Iarray = Stdlib_stable.Iarray
                     ^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_stable"
 |}]
-
-let foo (r : int iarray @ contended) = Iarray.get r 42
 [%%expect.type {|
 val foo : int iarray @ contended -> int
 |}]
@@ -851,6 +871,9 @@ type 'a corrupted = { corrupted : 'a @@ corrupted }
 type 'a contended = { contended : 'a @@ contended }
 
 [%%expect.type {|
+type 'a uncontended = { uncontended : 'a; }
+type 'a shared = { shared : 'a @@ shared; }
+type 'a corrupted = { corrupted : 'a @@ corrupted; }
 type 'a contended = { contended : 'a @@ contended; }
 |}]
 
@@ -1103,6 +1126,9 @@ type 'a corruptible = { corruptible : 'a @@ corruptible }
 type 'a portable = { portable : 'a @@ portable }
 
 [%%expect.type {|
+type 'a nonportable = { nonportable : 'a; }
+type 'a shareable = { shareable : 'a @@ shareable; }
+type 'a corruptible = { corruptible : 'a @@ corruptible; }
 type 'a portable = { portable : 'a @@ portable; }
 |}]
 

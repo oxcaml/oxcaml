@@ -25,6 +25,11 @@ let f1_1 (x : t_float64) = x;;
 let f1_2 (x : 'a t_float64_id) = x;;
 let f1_3 (x : float#) = x;;
 [%%expect.type {|
+type t_float64 : float64
+type ('a : float64) t_float64_id = 'a
+external of_f64 : float# -> t_float64 = "%opaque"
+val f1_1 : t_float64 -> t_float64
+val f1_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id
 val f1_3 : float# -> float#
 |}];;
 
@@ -42,6 +47,8 @@ let f2_3 (x : float#) =
   let y = x in
   y;;
 [%%expect.type {|
+val f2_1 : t_float64 -> t_float64
+val f2_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id
 val f2_3 : float# -> float#
 |}];;
 
@@ -56,6 +63,7 @@ val x3_1 : t_float64
 let x3_2_1 : 'a t_float64_id = #42.0;;
 let x3_2_2 : 'a t_float64_id = of_f64 #42.0;;
 [%%expect.type {|
+val x3_2_1 : float# t_float64_id
 val x3_2_2 : t_float64 t_float64_id
 |}];;
 
@@ -163,6 +171,7 @@ type t5_6_1 = A of { x : t_float64; } [@@unboxed]
 type ('a : float64) t5_7 = A of int
 type ('a : float64) t5_8 = A of 'a;;
 [%%expect.type {|
+type ('a : float64) t5_7 = A of int
 type ('a : float64) t5_8 = A of 'a
 |}]
 
@@ -171,8 +180,8 @@ type ('a : float64, 'b : float64) t5_9 = {x : 'a; y : 'b; z : 'a}
 type 'a t5_10 = 'a t_float64_id
 and 'a t5_11 = {x : 'a t5_10; y : 'a}
 [%%expect.error {|
-Line 2, characters 20-28:
-2 | and 'a t5_11 = {x : 'a t5_10; y : 'a}
+Line 4, characters 20-28:
+4 | and 'a t5_11 = {x : 'a t5_10; y : 'a}
                         ^^^^^^^^
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
@@ -180,7 +189,7 @@ Error: Layout mismatch in final type declaration consistency check.
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of t_float64_id at line 1, characters 0-37.
+           because of the definition of t_float64_id at line 2, characters 0-37.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t5_11,
            chosen to have layout value.
@@ -188,6 +197,7 @@ Error: Layout mismatch in final type declaration consistency check.
        the declaration where this error is reported.
 |}]
 [%%expect.type {|
+type ('a : float64, 'b : float64) t5_9 = { x : 'a; y : 'b; z : 'a; }
 |}];;
 
 type ('a : float64) t5_12 = {x : 'a; y : float#};;
@@ -216,6 +226,7 @@ module type S6_1 = sig val x : t_float64 end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
 [%%expect.type {|
+module type S6_1 = sig val x : t_float64 end
 val f6 : (module S6_1) -> t_float64
 |}];;
 
@@ -255,7 +266,7 @@ Line 1, characters 36-37:
 Error: The value "x" has type "'a t_float64_id" = "('a : float64)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_float64_id is float64
-         because of the definition of t_float64_id at line 1, characters 0-37.
+         because of the definition of t_float64_id at line 2, characters 0-37.
        But the layout of 'a t_float64_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
@@ -314,6 +325,9 @@ let make_floatu () : float# = assert false
 
 let id_value x = x;;
 [%%expect.type {|
+val make_t_float64 : unit -> t_float64
+val make_t_float64_id : ('a : float64). unit -> 'a t_float64_id
+val make_floatu : unit -> float#
 val id_value : ('a : float64). 'a -> 'a
 |}];;
 
@@ -341,6 +355,12 @@ let f9_1 () = twice f1_1 (make_t_float64 ())
 let f9_2 () = twice f1_2 (make_t_float64_id ())
 let f9_3 () = twice f1_3 (make_floatu ());;
 [%%expect.type {|
+val twice :
+  ('a : float64).
+    ('a t_float64_id -> 'a t_float64_id) ->
+    'a t_float64_id -> 'a t_float64_id
+val f9_1 : unit -> t_float64 t_float64_id
+val f9_2 : ('a : float64). unit -> 'a t_float64_id
 val f9_3 : unit -> float# t_float64_id
 |}];;
 
@@ -455,13 +475,14 @@ type t11_1 = ..
 
 type t11_1 += A of t_float64;;
 [%%expect.error {|
-Line 1, characters 14-28:
-1 | type t11_1 += A of t_float64;;
+Line 3, characters 14-28:
+3 | type t11_1 += A of t_float64;;
                   ^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
 [%%expect.type {|
+type t11_1 = ..
 |}]
 
 type t11_1 += B of float#;;
@@ -482,13 +503,15 @@ type 'a t11_2 += A of int
 type 'a t11_2 += B of 'a;;
 
 [%%expect.error {|
-Line 1, characters 17-24:
-1 | type 'a t11_2 += B of 'a;;
+Line 5, characters 17-24:
+5 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
 [%%expect.type {|
+type ('a : float64) t11_2 = ..
+type 'a t11_2 += A of int
 |}]
 
 (* Some extensible variants aren't supported, though. *)
@@ -563,7 +586,7 @@ Error: This type "('a : value)" should be an instance of type "('b : float64)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float64
-         because of the definition of t_float64_id at line 1, characters 0-37.
+         because of the definition of t_float64_id at line 2, characters 0-37.
 |}]
 [%%expect.type {|
 |}];;
@@ -621,7 +644,7 @@ Error: This type "('a : value)" should be an instance of type "('b : float64)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float64
-         because of the definition of t_float64_id at line 1, characters 0-37.
+         because of the definition of t_float64_id at line 2, characters 0-37.
 |}]
 [%%expect.type {|
 |}];;
@@ -637,6 +660,12 @@ class ['a] c12_12 = object
   method x : 'a -> t_float64 = assert false
 end;;
 [%%expect.type {|
+type t12_8 = < f : t_float64 -> t_float64 >
+val f12_9 : t12_8 -> t_float64 -> t_float64
+val f12_10 :
+  < baz : t_float64 -> t_float64 -> t_float64 -> t_float64; .. > ->
+  t_float64 -> t_float64
+class ['a] c12_11 : object method x : t_float64 -> 'a end
 class ['a] c12_12 : object method x : 'a -> t_float64 end
 |}];;
 
@@ -746,57 +775,21 @@ Error: The value "x" has type "t_float64" but an expression was expected of type
 (* Test 14: unboxed float records work like normal records *)
 
 module FU = Stdlib_upstream_compatible.Float_u
-[%%expect.error {|
-Line 1, characters 12-38:
-1 | module FU = Stdlib_upstream_compatible.Float_u
-                ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 type t14_1 = { x : float#; y : float# }
 
 (* pattern matching *)
 let f14_1 {x;y} = FU.sub x y
-[%%expect.error {|
-Line 1, characters 18-20:
-1 | let f14_1 {x;y} = FU.sub x y
-                      ^^
-Error: Unbound module "FU"
-|}]
 
 (* construction *)
 let r14 = { x = #3.14; y = #2.72 }
 
 let sum14_1 = FU.to_float (f14_1 r14)
-[%%expect.error {|
-Line 1, characters 14-16:
-1 | let sum14_1 = FU.to_float (f14_1 r14)
-                  ^^
-Error: Unbound module "FU"
-|}]
 
 (* projection *)
 let f14_2 ({y;_} as r) = FU.sub r.x y
-[%%expect.error {|
-Line 1, characters 25-27:
-1 | let f14_2 ({y;_} as r) = FU.sub r.x y
-                             ^^
-Error: Unbound module "FU"
-|}]
-[%%expect.warn {|
-Line 1, characters 20-21:
-1 | let f14_2 ({y;_} as r) = FU.sub r.x y
-                        ^
-Warning 26 [unused-var]: unused variable "r".
-|}]
 
 let sum14_2 = FU.to_float (f14_1 r14)
-[%%expect.error {|
-Line 1, characters 14-16:
-1 | let sum14_2 = FU.to_float (f14_1 r14)
-                  ^^
-Error: Unbound module "FU"
-|}]
 
 type t14_2 = { mutable a : float#; b : float#; mutable c : float# }
 
@@ -807,18 +800,6 @@ let f14_3 ({b; c; _} as r) =
   r.a <- FU.sub r.a r'.b;
   r'.a <- #42.0;
   r'
-[%%expect.error {|
-Line 5, characters 9-11:
-5 |   r.a <- FU.sub r.a r'.b;
-             ^^
-Error: Unbound module "FU"
-|}]
-[%%expect.warn {|
-Line 3, characters 6-8:
-3 |   let r' = { r with b = #20.0; c = r.a } in
-          ^^
-Warning 26 [unused-var]: unused variable "r'".
-|}]
 
 let a, b, c, a', b', c' =
   let r = {a = #3.1; b = -#0.42; c = #27.7 } in
@@ -829,24 +810,6 @@ let a, b, c, a', b', c' =
   FU.to_float r'.a,
   FU.to_float r'.b,
   FU.to_float r'.c
-[%%expect.error {|
-Line 3, characters 11-16:
-3 |   let r' = f14_3 r in
-               ^^^^^
-Error: Unbound value "f14_3"
-Hint:   Did you mean "f1_3" or "f4_3"?
-|}]
-[%%expect.warn {|
-Line 2, characters 6-7:
-2 |   let r = {a = #3.1; b = -#0.42; c = #27.7 } in
-          ^
-Warning 26 [unused-var]: unused variable "r".
-
-Line 3, characters 6-8:
-3 |   let r' = f14_3 r in
-          ^^
-Warning 26 [unused-var]: unused variable "r'".
-|}]
 
 let f14_4 r =
   let {x; y} = r in
@@ -854,21 +817,80 @@ let f14_4 r =
 
 
 [%%expect.error {|
-Line 3, characters 2-4:
-3 |   FU.add x y
-      ^^
+Line 1, characters 12-38:
+1 | module FU = Stdlib_upstream_compatible.Float_u
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+
+Line 6, characters 18-20:
+6 | let f14_1 {x;y} = FU.sub x y
+                      ^^
+Error: Unbound module "FU"
+
+Line 11, characters 14-16:
+11 | let sum14_1 = FU.to_float (f14_1 r14)
+                   ^^
+Error: Unbound module "FU"
+
+Line 14, characters 25-27:
+14 | let f14_2 ({y;_} as r) = FU.sub r.x y
+                              ^^
+Error: Unbound module "FU"
+
+Line 16, characters 14-16:
+16 | let sum14_2 = FU.to_float (f14_1 r14)
+                   ^^
+Error: Unbound module "FU"
+
+Line 24, characters 9-11:
+24 |   r.a <- FU.sub r.a r'.b;
+              ^^
+Error: Unbound module "FU"
+
+Line 30, characters 11-16:
+30 |   let r' = f14_3 r in
+                ^^^^^
+Error: Unbound value "f14_3"
+Hint:   Did you mean "f1_3" or "f4_3"?
+
+Line 40, characters 2-4:
+40 |   FU.add x y
+       ^^
 Error: Unbound module "FU"
 |}]
 [%%expect.warn {|
-Line 2, characters 7-8:
-2 |   let {x; y} = r in
+Line 14, characters 20-21:
+14 | let f14_2 ({y;_} as r) = FU.sub r.x y
+                         ^
+Warning 26 [unused-var]: unused variable "r".
+
+Line 22, characters 6-8:
+22 |   let r' = { r with b = #20.0; c = r.a } in
+           ^^
+Warning 26 [unused-var]: unused variable "r'".
+
+Line 29, characters 6-7:
+29 |   let r = {a = #3.1; b = -#0.42; c = #27.7 } in
            ^
+Warning 26 [unused-var]: unused variable "r".
+
+Line 30, characters 6-8:
+30 |   let r' = f14_3 r in
+           ^^
+Warning 26 [unused-var]: unused variable "r'".
+
+Line 39, characters 7-8:
+39 |   let {x; y} = r in
+            ^
 Warning 26 [unused-var]: unused variable "x".
 
-Line 2, characters 10-11:
-2 |   let {x; y} = r in
-              ^
+Line 39, characters 10-11:
+39 |   let {x; y} = r in
+               ^
 Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
+type t14_1 = { x : float#; y : float#; }
+val r14 : t14_1
+type t14_2 = { mutable a : float#; b : float#; mutable c : float#; }
 |}]

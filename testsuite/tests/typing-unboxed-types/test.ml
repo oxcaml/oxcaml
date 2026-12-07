@@ -112,18 +112,17 @@ Error: This type cannot be unboxed because it has more than one constructor.
 |}]
 [%%expect.type {|
 |}];;
-type t7 = I of string | J of bool [@@ocaml.unboxed]
-[%%expect.error {|
-Line 1, characters 0-51:
-1 | type t7 = I of string | J of bool [@@ocaml.unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This type cannot be unboxed because it has more than one constructor.
-|}];;
+type t7 = I of string | J of bool [@@ocaml.unboxed];;
 
 type t8 = { h : bool; i : int } [@@ocaml.unboxed];;  (* more than one field *)
 [%%expect.error {|
-Line 1, characters 0-49:
-1 | type t8 = { h : bool; i : int } [@@ocaml.unboxed];;  (* more than one field *)
+Line 1, characters 0-51:
+1 | type t7 = I of string | J of bool [@@ocaml.unboxed];;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This type cannot be unboxed because it has more than one constructor.
+
+Line 3, characters 0-49:
+3 | type t8 = { h : bool; i : int } [@@ocaml.unboxed];;  (* more than one field *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because it has more than one field.
 |}]
@@ -506,11 +505,13 @@ Hint:              Did you mean "t1", "t11", "t13" or "t2"?
 type t14;;
 type t15 = A of t14 [@@ocaml.unboxed];;
 [%%expect.type {|
+type t14
 type t15 = A of t14 [@@unboxed]
 |}];;
 type t14;;
 type t15 = #{ a : t14 };;
 [%%expect.type {|
+type t14
 type t15 = #{ a : t14; }
 |}];;
 
@@ -599,6 +600,8 @@ type ('a, 'p) t = private 'a s
 type 'a packed = T : ('a, _) t -> 'a packed [@@unboxed]
 ;;
 [%%expect.type {|
+type 'a s
+type ('a, 'p) t = private 'a s
 type 'a packed = T : ('a, 'b) t -> 'a packed [@@unboxed]
 |}];;
 
@@ -607,6 +610,8 @@ type f = {field: 'a. 'a list} [@@unboxed];;
 let g = Array.make 10 { field=[] };;
 let h = g.(5);;
 [%%expect.type {|
+type f = { field : 'a. 'a list; } [@@unboxed]
+val g : f array
 val h : f
 |}];;
 
@@ -614,6 +619,8 @@ type f = #{field: 'a. 'a list} ;;
 let g = Array.make 10 #{ field=[] };;
 let h = g.(5);;
 [%%expect.type {|
+type f = #{ field : 'a. 'a list; }
+val g : f array
 val h : f
 |}];;
 
@@ -621,6 +628,7 @@ val h : f
 type 'a t [@@immediate];;
 type u = U : 'a t -> u [@@unboxed];;
 [%%expect.type {|
+type 'a t : immediate
 type u = U : 'a t -> u [@@unboxed]
 |}];;
 

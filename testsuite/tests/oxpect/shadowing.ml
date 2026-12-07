@@ -13,16 +13,16 @@ let a = A
 
 type t = B
 [%%expect.error {|
-Line 1, characters 0-10:
-1 | type t = B
+Line 7, characters 0-10:
+7 | type t = B
     ^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-10:
-1 | type t = A
+Line 3, characters 0-10:
+3 | type t = A
     ^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 4-5:
-1 | let a = A
+Line 5, characters 4-5:
+5 | let a = A
         ^
   The value "a" has no valid type if "t/2" is shadowed.
 |}]

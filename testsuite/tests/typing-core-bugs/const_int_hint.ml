@@ -67,12 +67,13 @@ Hint: Did you mean "123."?
 let x = 0
 let _ = Int32.(add x 2l);;
 [%%expect.error {|
-Line 1, characters 19-20:
-1 | let _ = Int32.(add x 2l);;
+Line 2, characters 19-20:
+2 | let _ = Int32.(add x 2l);;
                        ^
 Error: The value "x" has type "int" but an expression was expected of type "int32"
 |}]
 [%%expect.type {|
+val x : int
 |}]
 
 (* pattern *)
@@ -232,4 +233,5 @@ Error: The constant "1_000n" has type "nativeint"
 Hint: Did you mean "1_000l"?
 |}]
 [%%expect.type {|
+type t1 = { mutable f1 : int32; }
 |}]

@@ -52,6 +52,8 @@ type t = s
 let x : t = [||]
 ;;
 [%%expect.type {|
+type s = floatarray
+type t = s
 val x : t
 |}]
 

@@ -49,8 +49,8 @@ type ('a : value_or_null) value_list = 'a list
 
 module type S1f'' = S1f with type 'a t = 'a value_list;;
 [%%expect.error {|
-Line 1, characters 34-36:
-1 | module type S1f'' = S1f with type 'a t = 'a value_list;;
+Line 3, characters 34-36:
+3 | module type S1f'' = S1f with type 'a t = 'a value_list;;
                                       ^^
 Error: The type constraints are not consistent.
        Type "('a : value)" is not compatible with type "('a0 : float64)"
@@ -76,7 +76,7 @@ Error: In this "with" constraint, the new definition of "s"
        is not included in
          type s
        The layout of the first is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of the first must be a value layout
          because of the definition of s at line 3, characters 2-8.
 |}]
@@ -132,8 +132,8 @@ module F2' (X : T2') = struct
   let f () : 'a X.t = `B "bad"
 end
 [%%expect.error {|
-Line 2, characters 25-30:
-2 |   let f () : 'a X.t = `B "bad"
+Line 5, characters 25-30:
+5 |   let f () : 'a X.t = `B "bad"
                              ^^^^^
 Error: This constant has type "string" but an expression was expected of type
          "('a : immediate)"
@@ -275,14 +275,14 @@ end = struct
   type s = Foo3f.t t
 end;;
 [%%expect.error {|
-Line 10, characters 11-18:
-10 |   type s = Foo3f.t t
+Line 12, characters 11-18:
+12 |   type s = Foo3f.t t
                 ^^^^^^^
 Error: This type "Foo3f.t" should be an instance of type "('a : float64)"
        The layout of Foo3f.t is value
          because an abstract type has the value layout by default.
        But the layout of Foo3f.t must be a sublayout of float64
-         because of the definition of t at line 8, characters 2-23.
+         because of the definition of t at line 10, characters 2-23.
 |}]
 [%%expect.type {|
 |}];;
@@ -325,8 +325,8 @@ type t4 = M4.s t4_val;;
 type ('a : float64) t4_float64
 type t4f' = M4.s t4_float64;;
 [%%expect.error {|
-Line 1, characters 12-16:
-1 | type t4f' = M4.s t4_float64;;
+Line 2, characters 12-16:
+2 | type t4f' = M4.s t4_float64;;
                 ^^^^
 Error: This type "M4.s" should be an instance of type "('a : float64)"
        The layout of M4.s is value non_float
@@ -384,9 +384,9 @@ let x3 = M3_1.f 42
 
 let x3' = M3_1.f "test";;
 [%%expect.error {|
-Line 1, characters 17-23:
-1 | let x3' = M3_1.f "test";;
-                     ^^^^^^
+Line 14, characters 17-23:
+14 | let x3' = M3_1.f "test";;
+                      ^^^^^^
 Error: This constant has type "string" but an expression was expected of type
          "('a : immediate)"
        The layout of string is value non_float
@@ -406,8 +406,8 @@ end
 
 module type S3_2' = S3_2 with type t := string;;
 [%%expect.error {|
-Line 1, characters 20-46:
-1 | module type S3_2' = S3_2 with type t := string;;
+Line 5, characters 20-46:
+5 | module type S3_2' = S3_2 with type t := string;;
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -444,8 +444,8 @@ module type S6_2f = sig
   val m : (module S6_1f with type t = int)
 end;;
 [%%expect.error {|
-Line 2, characters 18-41:
-2 |   val m : (module S6_1f with type t = int)
+Line 6, characters 18-41:
+6 |   val m : (module S6_1f with type t = int)
                       ^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -470,8 +470,8 @@ module type S6_4f = sig
   val m : (module S6_3 with type t = t_float64)
 end;;
 [%%expect.error {|
-Line 2, characters 18-46:
-2 |   val m : (module S6_3 with type t = t_float64)
+Line 6, characters 18-46:
+6 |   val m : (module S6_3 with type t = t_float64)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -480,7 +480,7 @@ Error: In this "with" constraint, the new definition of "t"
        is not included in
          type t
        The layout of the first is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 4, characters 0-24.
        But the layout of the first must be a value layout
          because of the definition of t at line 2, characters 2-16.
 |}]
@@ -495,8 +495,8 @@ module type S6_6 = sig
   val m : (module S6_5 with type t = string)
 end
 [%%expect.error {|
-Line 2, characters 18-43:
-2 |   val m : (module S6_5 with type t = string)
+Line 6, characters 18-43:
+6 |   val m : (module S6_5 with type t = string)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this "with" constraint, the new definition of "t"
        does not match its original definition in the constrained signature:
@@ -589,12 +589,6 @@ module Floaty : S with type t := float# = struct
   let one () = Stdlib_upstream_compatible.Float_u.of_float 1.  (* CR layouts: use literal syntax *)
   let print t = Printf.printf "%f" (Stdlib_upstream_compatible.Float_u.to_float t)
 end
-[%%expect.error {|
-Line 2, characters 15-41:
-2 |   let one () = Stdlib_upstream_compatible.Float_u.of_float 1.  (* CR layouts: use literal syntax *)
-                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unbound module "Stdlib_upstream_compatible"
-|}]
 
 module Inty : S with type t := int = struct
   let one () = 1
@@ -606,6 +600,12 @@ module Stringy : S with type t := string = struct
   let print t = Printf.printf "%s" t
 end
 
+[%%expect.error {|
+Line 9, characters 15-41:
+9 |   let one () = Stdlib_upstream_compatible.Float_u.of_float 1.  (* CR layouts: use literal syntax *)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Stdlib_upstream_compatible"
+|}]
 [%%expect.type {|
 |}]
 
@@ -667,22 +667,6 @@ module Repr32 = Stdlib.Sys.Immediate64.Make (Int) (Int32)
 module type S = sig
   type t = Repr32.t
 end
-[%%expect.error {|
-Lines 1-3, characters 0-3:
-1 | module type S = sig
-2 |   type t = Repr32.t
-3 | end
-Error: Illegal shadowing of included module type "S/2" by "S/1".
-Lines 1-3, characters 0-3:
-1 | module type S = sig
-2 |   type t : any
-3 | end
-  Module type "S/2" came from this include.
-Line 1, characters 4-5:
-1 | let x = (module C : S with type t = 'a)
-        ^
-  The value "x" has no valid type if "S/2" is shadowed.
-|}]
 
 module Choice1 = struct
   type t = int
@@ -691,6 +675,22 @@ module Choice2 = struct
   type t = int32
 end
 
+[%%expect.error {|
+Lines 3-5, characters 0-3:
+3 | module type S = sig
+4 |   type t = Repr32.t
+5 | end
+Error: Illegal shadowing of included module type "S/2" by "S/1".
+Lines 1-3, characters 0-3:
+1 | module type S = sig
+2 |   type t : any
+3 | end
+  Module type "S/2" came from this include.
+Line 9, characters 4-5:
+9 | let x = (module C : S with type t = 'a)
+        ^
+  The value "x" has no valid type if "S/2" is shadowed.
+|}]
 [%%expect.type {|
 |}]
 

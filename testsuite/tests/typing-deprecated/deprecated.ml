@@ -17,8 +17,8 @@ end = struct
   let x = 0
 end;;
 [%%expect.warn {|
-Line 5, characters 9-10:
-5 |   val x: t [@@ocaml.deprecated]
+Line 7, characters 9-10:
+7 |   val x: t [@@ocaml.deprecated]
              ^
 Alert deprecated: t
 |}]
@@ -53,8 +53,8 @@ let (_, foo [@deprecated], _) = 1, (), 3
 ;;
 foo;;
 [%%expect.warn {|
-Line 1, characters 0-3:
-1 | foo;;
+Line 3, characters 0-3:
+3 | foo;;
     ^^^
 Alert deprecated: foo
 |}]
@@ -382,8 +382,8 @@ module D = struct end[@@ocaml.deprecated]
 open D
 ;;
 [%%expect.warn {|
-Line 1, characters 5-6:
-1 | open D
+Line 3, characters 5-6:
+3 | open D
          ^
 Alert deprecated: module D
 |}]
@@ -597,17 +597,17 @@ Lines 1-9, characters 0-3:
 8 |   [@@@ocaml.ppwarning "Pp warning2!"]
 9 | end
 Error: Illegal shadowing of included module "X/2" by "X/1".
-Lines 1-11, characters 0-3:
- 1 | module X: sig
- 2 |   type t [@@ocaml.deprecated]
- 3 |   type s [@@ocaml.deprecated]
- 4 |   type u [@@ocaml.deprecated]
- 5 |   val x: t [@@ocaml.deprecated]
+Lines 3-13, characters 0-3:
+ 3 | module X: sig
+ 4 |   type t [@@ocaml.deprecated]
+ 5 |   type s [@@ocaml.deprecated]
+ 6 |   type u [@@ocaml.deprecated]
+ 7 |   val x: t [@@ocaml.deprecated]
 ...
- 8 |   type s
- 9 |   type u
-10 |   let x = 0
-11 | end..
+10 |   type s
+11 |   type u
+12 |   let x = 0
+13 | end..
   Module "X/2" came from this include.
 Lines 1-3, characters 0-24:
 1 | module rec M :

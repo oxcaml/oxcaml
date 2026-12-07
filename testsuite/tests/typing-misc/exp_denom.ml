@@ -22,13 +22,14 @@ type r = { f : float }
 let f (x : r) = print_int x.f
 
 [%%expect.error {|
-Line 1, characters 26-29:
-1 | let f (x : r) = print_int x.f
+Line 3, characters 26-29:
+3 | let f (x : r) = print_int x.f
                               ^^^
 Error: The field access "x.f" has type "float"
        but an expression was expected of type "int"
 |}]
 [%%expect.type {|
+type r = { f : float; }
 |}]
 
 type v = Cons
@@ -36,13 +37,14 @@ type v = Cons
 let _ = print_int Cons
 
 [%%expect.error {|
-Line 1, characters 18-22:
-1 | let _ = print_int Cons
+Line 3, characters 18-22:
+3 | let _ = print_int Cons
                       ^^^^
 Error: The constructor "Cons" has type "v" but an expression was expected of type
          "int"
 |}]
 [%%expect.type {|
+type v = Cons
 |}]
 
 let _ = print_int `Cons
@@ -61,12 +63,13 @@ let v = 0.
 let _ = print_int v
 
 [%%expect.error {|
-Line 1, characters 18-19:
-1 | let _ = print_int v
+Line 2, characters 18-19:
+2 | let _ = print_int v
                       ^
 Error: The value "v" has type "float" but an expression was expected of type "int"
 |}]
 [%%expect.type {|
+val v : float
 |}]
 
 let _ = print_int 0.

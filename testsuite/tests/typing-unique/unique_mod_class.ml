@@ -15,14 +15,15 @@ let texp_object () =
   val bar = (x : @ unique)
   end;
 [%%expect.error {|
-Line 4, characters 13-14:
-4 |   val bar = (x : @ unique)
+Line 8, characters 13-14:
+8 |   val bar = (x : @ unique)
                  ^
 Error: This value is "aliased"
-         because it is used in an object (at lines 3-5, characters 2-5).
+         because it is used in an object (at lines 7-9, characters 2-5).
        However, the highlighted expression is expected to be "unique".
 |}]
 [%%expect.type {|
+val unique_id : 'a @ unique -> unit
 |}]
 
 (* you can use env vars as aliased and many, but they might collide with the external uses *)
@@ -124,19 +125,20 @@ let texp_pack () =
   let z = (module struct let y = (x : @ unique) end : bar) in
   ()
 [%%expect.error {|
-Line 3, characters 33-47:
-3 |   let z = (module struct let y = (x : @ unique) end : bar) in
+Line 5, characters 33-47:
+5 |   let z = (module struct let y = (x : @ unique) end : bar) in
                                      ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
 |}]
 [%%expect.warn {|
-Line 3, characters 6-7:
-3 |   let z = (module struct let y = (x : @ unique) end : bar) in
+Line 5, characters 6-7:
+5 |   let z = (module struct let y = (x : @ unique) end : bar) in
           ^
 Warning 26 [unused-var]: unused variable "z".
 |}]
 [%%expect.type {|
+module type bar = sig val y : string end
 |}]
 
 let texp_pack () =
@@ -171,13 +173,14 @@ end
 let value_from_module () =
   unique_id M.foo
 [%%expect.error {|
-Line 2, characters 12-17:
-2 |   unique_id M.foo
+Line 7, characters 12-17:
+7 |   unique_id M.foo
                 ^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from another module or class.
 |}]
 [%%expect.type {|
+module M : sig val foo : string end
 |}]
 
 

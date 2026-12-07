@@ -8,6 +8,7 @@ type t_value_or_null : value_or_null
 type ('a : value_or_null) id_value_or_null = 'a
 
 [%%expect.type {|
+type t_value_or_null : value_or_null
 type ('a : value_or_null) id_value_or_null = 'a
 |}]
 
@@ -17,21 +18,20 @@ type ('a : value_or_null) id_value_or_null = 'a
 type 'a should_not_accept_or_null = 'a id_value_or_null
 
 type should_not_work = t_value_or_null should_not_accept_or_null
+type should_not_work = t_value_or_null should_not_accept_or_null
+
 [%%expect.error {|
-Line 1, characters 23-38:
-1 | type should_not_work = t_value_or_null should_not_accept_or_null
+Line 3, characters 23-38:
+3 | type should_not_work = t_value_or_null should_not_accept_or_null
                            ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
          because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of should_not_accept_or_null at line 1, characters 0-55.
-|}]
-type should_not_work = t_value_or_null should_not_accept_or_null
 
-[%%expect.error {|
-Line 1, characters 23-38:
-1 | type should_not_work = t_value_or_null should_not_accept_or_null
+Line 4, characters 23-38:
+4 | type should_not_work = t_value_or_null should_not_accept_or_null
                            ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
@@ -40,6 +40,7 @@ Error: This type "t_value_or_null" should be an instance of type "('a : value)"
          because of the definition of should_not_accept_or_null at line 1, characters 0-55.
 |}]
 [%%expect.type {|
+type 'a should_not_accept_or_null = 'a id_value_or_null
 |}]
 
 (* [value_or_null] is accepted for function arguments and results. *)
@@ -61,8 +62,8 @@ module M (X : S) : sig
 end = X
 
 [%%expect.error {|
-Line 3, characters 6-7:
-3 | end = X
+Line 7, characters 6-7:
+7 | end = X
           ^
 Error: Signature mismatch:
        Modules do not match:
@@ -75,11 +76,12 @@ Error: Signature mismatch:
          val should_not_work : 'a -> unit
        The type "'a -> unit" is not compatible with the type "'b -> unit"
        The layout of 'a is value_or_null
-         because of the definition of should_not_work at line 2, characters 2-57.
+         because of the definition of should_not_work at line 6, characters 2-57.
        But the layout of 'a must be a sublayout of value
          because of the definition of should_not_work at line 2, characters 2-34.
 |}]
 [%%expect.type {|
+module type S = sig val should_not_work : 'a -> unit end
 |}]
 
 (* Type parameters default to [value] for fully abstract types *)
@@ -332,6 +334,7 @@ type (!'a : value_or_null) dummy
 type t = Packed : 'a dummy -> t
 
 [%%expect.type {|
+type (!'a : value_or_null) dummy
 type t = Packed : 'a dummy -> t
 |}]
 

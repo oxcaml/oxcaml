@@ -161,5 +161,6 @@ Error: Signature mismatch:
 type r = { f : float# } [@@represent_as_float_array]
 external id : r -> r = "%identity"
 [%%expect.type {|
+type r = { f : float#; }
 external id : r -> r = "%identity"
 |}]

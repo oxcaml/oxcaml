@@ -64,10 +64,12 @@ type 'a t2 = 'a constraint 'a = 'b option
 
 let f (x : 'a t1) = (assert false : 'a t2)
 [%%expect.error {|
-Line 1, characters 36-38:
-1 | let f (x : 'a t1) = (assert false : 'a t2)
+Line 4, characters 36-38:
+4 | let f (x : 'a t1) = (assert false : 'a t2)
                                         ^^
 Error: This type "'a option" should be an instance of type "'b list"
 |}]
 [%%expect.type {|
+type 'a t1 = 'a constraint 'a = 'b list
+type 'a t2 = 'a constraint 'a = 'b option
 |}]

@@ -32,8 +32,8 @@ type +'a t = [> `Foo of 'a -> unit] as 'a;;
 type 'a t = (('a -> unit) -> unit);;
 let tl = !(ref ([] : 'a t list));;
 [%%expect.error {|
-Line 1, characters 4-6:
-1 | let tl = !(ref ([] : 'a t list));;
+Line 2, characters 4-6:
+2 | let tl = !(ref ([] : 'a t list));;
         ^^
 Error: The type of this expression, "(('_a -> unit) -> unit) list",
        contains the non-generalizable type variable(s): "'_a".
@@ -61,8 +61,8 @@ type !'a i
 
 type +'a error_np = 'a n p;;
 [%%expect.error {|
-Line 1, characters 0-26:
-1 | type +'a error_np = 'a n p;;
+Line 5, characters 0-26:
+5 | type +'a error_np = 'a n p;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
@@ -139,6 +139,8 @@ end = struct
   type 'a i = 'a
   type +'a t = 'a i M.t
 end
+
+module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
 [%%expect.error {|
 Line 6, characters 2-23:
 6 |   type +'a t = 'a i M.t
@@ -146,12 +148,9 @@ Line 6, characters 2-23:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
-|}]
 
-module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
-[%%expect.error {|
-Line 1, characters 22-36:
-1 | module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
+Line 9, characters 22-36:
+9 | module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
                           ^^^^^^^^^^^^^^
 Error: Unbound module "Make_covariant"
 |}]
@@ -190,6 +189,14 @@ end = struct
   let pn = Fun.id
   let n = Fun.id
 end
+
+let bar : M.bar M.t =
+  M.foo
+  |> Coerce.p
+  |> (fun t -> (t :> int Coerce.pos))
+  |> Coerce.pn
+  |> (fun t -> (t :> M.bar Coerce.neg))
+  |> Coerce.n ;;
 [%%expect.error {|
 Lines 8-15, characters 6-3:
  8 | ......struct
@@ -222,19 +229,10 @@ Error: Signature mismatch:
        is not included in
          type +'a pos = private string
        Their variances do not agree.
-|}]
 
-let bar : M.bar M.t =
-  M.foo
-  |> Coerce.p
-  |> (fun t -> (t :> int Coerce.pos))
-  |> Coerce.pn
-  |> (fun t -> (t :> M.bar Coerce.neg))
-  |> Coerce.n ;;
-[%%expect.error {|
-Line 7, characters 5-11:
-7 |   |> Coerce.n ;;
-         ^^^^^^
+Line 23, characters 5-11:
+23 |   |> Coerce.n ;;
+          ^^^^^^
 Error: Unbound module "Coerce"
 |}]
 [%%expect.type {|
@@ -251,13 +249,14 @@ end = struct
   let inj = Fun.id
   let prj = Fun.id
 end
+let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
 [%%expect.error {|
-Lines 5-9, characters 6-3:
-5 | ......struct
-6 |   type 'a t = 'a priv
-7 |   let inj = Fun.id
-8 |   let prj = Fun.id
-9 | end
+Lines 7-11, characters 6-3:
+ 7 | ......struct
+ 8 |   type 'a t = 'a priv
+ 9 |   let inj = Fun.id
+10 |   let prj = Fun.id
+11 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a priv val inj : 'a -> 'a val prj : 'a -> 'a end
@@ -272,12 +271,10 @@ Error: Signature mismatch:
        is not included in
          type +-'a t = private int
        Their variances do not agree.
-|}]
-let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
-[%%expect.error {|
-Line 1, characters 56-59:
-1 | let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
-                                                            ^^^
+
+Line 12, characters 56-59:
+12 | let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
+                                                             ^^^
 Error: Unbound module "Bad"
 |}]
 [%%expect.type {|

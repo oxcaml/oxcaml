@@ -819,8 +819,8 @@ Error: The definition of "b" is recursive without boxing:
 type i = I of int
 external id : i -> i = "%identity";;
 [%%expect.warn {|
-Line 1, characters 0-34:
-1 | external id : i -> i = "%identity";;
+Line 2, characters 0-34:
+2 | external id : i -> i = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "i",
   whose representation may be either boxed or unboxed. Without an annotation
@@ -837,8 +837,8 @@ type i = I of int
 type j = J of int
 external id : i -> j = "%identity";;
 [%%expect.warn {|
-Line 1, characters 0-34:
-1 | external id : i -> j = "%identity";;
+Line 3, characters 0-34:
+3 | external id : i -> j = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "i",
   whose representation may be either boxed or unboxed. Without an annotation
@@ -848,8 +848,8 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "
   explicitly annotate the declaration of "i" with "[@@boxed]" or "[@@unboxed]", so
   that its external interface remains stable in the future.
 
-Line 1, characters 0-34:
-1 | external id : i -> j = "%identity";;
+Line 3, characters 0-34:
+3 | external id : i -> j = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "j",
   whose representation may be either boxed or unboxed. Without an annotation
@@ -880,16 +880,16 @@ end
 type t = T : 'k M.t -> t [@@unboxed]
 
 [%%expect.error {|
-Line 1, characters 0-36:
-1 | type t = T : 'k M.t -> t [@@unboxed]
+Line 5, characters 0-36:
+5 | type t = T : 'k M.t -> t [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Illegal shadowing of included type "t/2" by "t/1".
-Line 1, characters 0-20:
-1 | type t = private int
+Line 7, characters 0-20:
+7 | type t = private int
     ^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 0-50:
-1 | external f : (t [@untagged]) -> unit = "f" "f_nat"
+Line 9, characters 0-50:
+9 | external f : (t [@untagged]) -> unit = "f" "f_nat"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   The value "f" has no valid type if "t/2" is shadowed.
 |}]

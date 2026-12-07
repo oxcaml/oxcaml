@@ -10,6 +10,10 @@ let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
 [%%expect.type {|
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
 val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
@@ -89,6 +93,7 @@ let check_tuple x y z =
   let m = match x, y, z with | p, q, r -> use_unique p in
   m, y, y
 [%%expect.type {|
+type box = { mutable x : int; }
 val check_tuple :
   'a @ [< global unique] ->
   'b @ [< 'm & global many] ->

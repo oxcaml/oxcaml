@@ -239,15 +239,15 @@ end = struct
     | D
 end
 [%%expect.error {|
-Lines 7-14, characters 6-3:
- 7 | ......struct
- 8 |   type t =
- 9 |     | A
-10 |     | B
-11 |     | Beta
-12 |     | C
-13 |     | D
-14 | end
+Lines 9-16, characters 6-3:
+ 9 | ......struct
+10 |   type t =
+11 |     | A
+12 |     | B
+13 |     | Beta
+14 |     | C
+15 |     | D
+16 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A | B | Beta | C | D end
@@ -366,15 +366,15 @@ end = struct
     | E
 end
 [%%expect.error {|
-Lines 8-15, characters 6-3:
- 8 | ......struct
- 9 |   type t =
-10 |     | Alpha
-11 |     | B
-12 |     | C
-13 |     | D
-14 |     | E
-15 | end
+Lines 10-17, characters 6-3:
+10 | ......struct
+11 |   type t =
+12 |     | Alpha
+13 |     | B
+14 |     | C
+15 |     | D
+16 |     | E
+17 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Alpha | B | C | D | E end

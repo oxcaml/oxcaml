@@ -6,14 +6,14 @@
 [@@@oxpect.stop_after "lambda"]
 
 open Stdlib_stable
+
+type ('a : any) t = { fst : 'a; mutable snd : 'a }
 [%%expect.error {|
 Line 1, characters 5-18:
 1 | open Stdlib_stable
          ^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_stable"
 |}]
-
-type ('a : any) t = { fst : 'a; mutable snd : 'a }
 [%%expect.type {|
 type ('a : any) t = { fst : 'a; mutable snd : 'a; }
 |}]
@@ -165,5 +165,6 @@ type ('a : any) singleton = { singleton : 'a }
 let test_singleton () = #{ singleton = 1 }
 
 [%%expect.type {|
+type ('a : any) singleton = { singleton : 'a; }
 val test_singleton : unit -> int singleton#
 |}]

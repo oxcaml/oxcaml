@@ -34,5 +34,7 @@ let first_here = fst (snd obj#here)#here
 
 
 [%%expect.type {|
+val obj : unit c c
+val second_here : lexing_position
 val first_here : lexing_position
 |}]

@@ -262,12 +262,13 @@ Error: This expression has type "int" but an expression was expected of type
 let g (x : int) = x
 let f (x : bool) = (let y = false in g y : int)[@error_message "custom message"]
 [%%expect.error {|
-Line 1, characters 39-40:
-1 | let f (x : bool) = (let y = false in g y : int)[@error_message "custom message"]
+Line 2, characters 39-40:
+2 | let f (x : bool) = (let y = false in g y : int)[@error_message "custom message"]
                                            ^
 Error: The value "y" has type "bool" but an expression was expected of type "int"
 |}]
 [%%expect.type {|
+val g : int -> int
 |}]
 
 (* Can be used to enforce layouts but not great *)
@@ -318,25 +319,27 @@ Error: This expression should not be a function, the expected type is
 let g (x: int) = x
 let f () = (g : (string -> string))[@error_message "custom message"]
 [%%expect.error {|
-Line 1, characters 12-13:
-1 | let f () = (g : (string -> string))[@error_message "custom message"]
+Line 2, characters 12-13:
+2 | let f () = (g : (string -> string))[@error_message "custom message"]
                 ^
 Error: The value "g" has type "int -> int" but an expression was expected of type
          "string -> string"
        Type "int" is not compatible with type "string"
 |}]
 [%%expect.type {|
+val g : int -> int
 |}]
 
 let g (x: int) = x
 let f () = (g : string)[@error_message "custom message"]
 [%%expect.error {|
-Line 1, characters 12-13:
-1 | let f () = (g : string)[@error_message "custom message"]
+Line 2, characters 12-13:
+2 | let f () = (g : string)[@error_message "custom message"]
                 ^
 Error: The value "g" has type "int -> int" but an expression was expected of type
          "string"
        custom message
 |}]
 [%%expect.type {|
+val g : int -> int
 |}]

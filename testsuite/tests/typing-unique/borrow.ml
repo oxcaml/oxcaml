@@ -872,22 +872,23 @@ let foo () =
   f ();
   ()
 [%%expect.error {|
-Line 3, characters 10-50:
-3 |   let f = aliased_local_and_legacy_use (borrow_ x) in
+Line 4, characters 10-50:
+4 |   let f = aliased_local_and_legacy_use (borrow_ x) in
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
-         because it escapes the borrow region at line 3, characters 10-50.
+         because it escapes the borrow region at line 4, characters 10-50.
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
 [%%expect.warn {|
-Line 3, characters 6-7:
-3 |   let f = aliased_local_and_legacy_use (borrow_ x) in
+Line 4, characters 6-7:
+4 |   let f = aliased_local_and_legacy_use (borrow_ x) in
           ^
 Warning 26 [unused-var]: unused variable "f".
 |}]
 [%%expect.type {|
+val aliased_local_and_legacy_use : 'a @ local -> unit -> unit
 |}]
 
 let rec foo x =
@@ -903,14 +904,15 @@ let foo x =
   let _ = id (borrow_ x) in
   ()
 [%%expect.error {|
-Line 2, characters 10-24:
-2 |   let _ = id (borrow_ x) in
+Line 3, characters 10-24:
+3 |   let _ = id (borrow_ x) in
               ^^^^^^^^^^^^^^
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
-         because it escapes the borrow region at line 2, characters 10-24.
+         because it escapes the borrow region at line 3, characters 10-24.
 |}]
 [%%expect.type {|
+val id : 'a @ local -> 'a @ local
 |}]
 
 let foo () =
@@ -950,21 +952,22 @@ let foo r =
   unique_use r;
   local_aliased_use y
 [%%expect.error {|
-Line 3, characters 13-14:
-3 |   unique_use r;
+Line 4, characters 13-14:
+4 |   unique_use r;
                  ^
 Error: This value is used as "unique" here, but it is being borrowed.
-Line 2, characters 10-21:
-2 |   let y = borrow_ r.f in
+Line 3, characters 10-21:
+3 |   let y = borrow_ r.f in
               ^^^^^^^^^^^
   The value is being borrowed
-Lines 2-4, characters 2-21:
-2 | ..let y = borrow_ r.f in
-3 |   unique_use r;
-4 |   local_aliased_use y
+Lines 3-5, characters 2-21:
+3 | ..let y = borrow_ r.f in
+4 |   unique_use r;
+5 |   local_aliased_use y
   during this borrow context
 |}]
 [%%expect.type {|
+type r = { f : string; }
 |}]
 
 (* Borrowing a field, then using the parent as aliased *)

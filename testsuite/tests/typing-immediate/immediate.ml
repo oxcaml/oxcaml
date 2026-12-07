@@ -6,6 +6,7 @@
 module type S = sig type t [@@immediate] end;;
 module F (M : S) : S = M;;
 [%%expect.type {|
+module type S = sig type t : immediate end
 module F : functor (M : S) -> S
 |}];;
 
@@ -53,6 +54,8 @@ module type X = sig type t end;;
 module Y = struct type t = int end;;
 module Z = ((Y : X with type t = int) : sig type t [@@immediate] end);;
 [%%expect.type {|
+module type X = sig type t end
+module Y : sig type t = int end
 module Z : sig type t : immediate end
 |}];;
 
@@ -60,6 +63,7 @@ module Z : sig type t : immediate end
 module M_valid : S = struct type t = int end;;
 module FM_valid = F (struct type t = int end);;
 [%%expect.type {|
+module M_valid : S
 module FM_valid : S
 |}];;
 
@@ -309,18 +313,23 @@ Error: The layout of type "s" is value non_float
 type 'a id = 'a
 type s = int id [@@immediate]
 [%%expect.type {|
+type 'a id = 'a
 type s = int id
 |}];;
 module F (X : sig type t end) = X
 module I = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect.type {|
+module F : functor (X : sig type t end) -> sig type t = X.t end
+module I : sig type t = int end
 type t = F(I).t
 |}];;
 module F (X : sig type t end) = X
 module I : sig type t = private int end = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect.type {|
+module F : functor (X : sig type t end) -> sig type t = X.t end
+module I : sig type t = private int end
 type t = F(I).t
 |}];;
 module type T = sig type t type s = t end
@@ -328,6 +337,7 @@ module F (X : T with type t = int) = struct
   type t = X.s [@@immediate]
 end
 [%%expect.type {|
+module type T = sig type t type s = t end
 module F :
   functor (X : sig type t = int type s = t end) -> sig type t = X.s end
 |}];;
@@ -336,6 +346,7 @@ module F (X : T with type t = private int) = struct
   type t = X.s [@@immediate]
 end
 [%%expect.type {|
+module type T = sig type t type s = t end
 module F :
   functor (X : sig type t = private int type s = t end) ->
     sig type t = X.s end

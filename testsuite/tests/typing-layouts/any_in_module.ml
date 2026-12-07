@@ -502,8 +502,8 @@ end
 (* We need to know representations to unpack and repack at different types. *)
 let f (module M : S) = (module M : S2)
 [%%expect.error {|
-Line 1, characters 31-32:
-1 | let f (module M : S) = (module M : S2)
+Line 7, characters 31-32:
+7 | let f (module M : S) = (module M : S2)
                                    ^
 Error: Signature mismatch:
        Modules do not match:
@@ -587,6 +587,14 @@ module type S2 = sig
   val x : t
   module N : Inner
 end
+
+module P : S2 = struct
+  type t = int
+  let x = 1
+  module N = struct let y = 1 let z = 2 end
+end
+
+module A = P.N
 [%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module type S2 = sig
@@ -606,14 +614,6 @@ Line 1, characters 4-5:
         ^
   The value "f" has no valid type if "S2/2" is shadowed.
 |}]
-
-module P : S2 = struct
-  type t = int
-  let x = 1
-  module N = struct let y = 1 let z = 2 end
-end
-
-module A = P.N
 [%%expect.type {|
 |}]
 

@@ -89,8 +89,8 @@ Error: Signature mismatch:
 type !'a t = 'a list
 type !'a u = int
 [%%expect.error {|
-Line 1, characters 0-16:
-1 | type !'a u = int
+Line 2, characters 0-16:
+2 | type !'a u = int
     ^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
@@ -101,8 +101,8 @@ Error: In this definition, expected parameter variances are not satisfied.
 type !'a t = private 'a list
 type !'a t = private int
 [%%expect.error {|
-Line 1, characters 0-24:
-1 | type !'a t = private int
+Line 2, characters 0-24:
+2 | type !'a t = private int
     ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
@@ -121,8 +121,8 @@ module M : sig type 'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int ; n : 'a > end
 type 'a u = M : 'a -> 'a M.t u
 [%%expect.error {|
-Line 1, characters 0-30:
-1 | type 'a u = M : 'a -> 'a M.t u
+Line 3, characters 0-30:
+3 | type 'a u = M : 'a -> 'a M.t u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "M : 'a -> 'a M.t u"
@@ -167,20 +167,21 @@ type !'a t = private 'b constraint 'a = < b : 'b > (* OK *)
 [%%expect.type {|
 |}]
 
-type !'a t = private 'b constraint 'a = < b : 'b; c : 'c >
+type !'a t = private 'b constraint 'a = < b : 'b; c : 'c > (* KO *)
+module M : sig type !'a t constraint 'a = < b : 'b; c : 'c > end =
+  struct type nonrec 'a t = 'a t end
+let inj_t : type a b. (<b:_; c:a> M.t, <b:_; c:b> M.t) eq -> (a, b) eq =
+  fun Refl -> Refl
 [%%expect.error {|
 Line 1, characters 0-58:
-1 | type !'a t = private 'b constraint 'a = < b : 'b; c : 'c >
+1 | type !'a t = private 'b constraint 'a = < b : 'b; c : 'c > (* KO *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
-|}] (* KO *)
-module M : sig type !'a t constraint 'a = < b : 'b; c : 'c > end =
-  struct type nonrec 'a t = 'a t end
-[%%expect.error {|
-Line 2, characters 2-36:
-2 |   struct type nonrec 'a t = 'a t end
+
+Line 3, characters 2-36:
+3 |   struct type nonrec 'a t = 'a t end
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -194,12 +195,9 @@ Error: Signature mismatch:
        Their parameters differ:
        The type "< b : 'a >" is not equal to the type "< b : 'b; c : 'c >"
        The first object type has no method "c"
-|}]
-let inj_t : type a b. (<b:_; c:a> M.t, <b:_; c:b> M.t) eq -> (a, b) eq =
-  fun Refl -> Refl
-[%%expect.error {|
-Line 2, characters 6-10:
-2 |   fun Refl -> Refl
+
+Line 5, characters 6-10:
+5 |   fun Refl -> Refl
           ^^^^
 Error: This pattern matches values of type
          "(< b : $0; c : a > M.t, < b : $0; c : a > M.t) eq"
@@ -218,8 +216,8 @@ module M : sig type +-!'a t end = struct type 'a t = 'a u end;;
 module M : sig type +-!'a t end = struct type 'a t = A end;;
 module M : sig type +-!'a t end = struct type 'a t = int end;;
  [%%expect.error {|
-Line 1, characters 34-60:
-1 | module M : sig type +-!'a t end = struct type 'a t = int end;;
+Line 4, characters 34-60:
+4 | module M : sig type +-!'a t end = struct type 'a t = int end;;
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -240,6 +238,8 @@ module F(X : sig type 'a t end) = struct
   type 'a u = unit constraint 'a = 'b X.t
   type _ x = G : 'a -> 'a u x
 end
+module M = F(struct type 'a t = 'a end)
+let M.G (x : bool) = M.G 3
 [%%expect.error {|
 Line 3, characters 2-29:
 3 |   type _ x = G : 'a -> 'a u x
@@ -247,18 +247,14 @@ Line 3, characters 2-29:
 Error: In the GADT constructor
          "G : 'a X.t -> 'a X.t u x"
        the type variable "'a" cannot be deduced from the type parameters.
-|}]
-module M = F(struct type 'a t = 'a end)
-[%%expect.error {|
-Line 1, characters 11-12:
-1 | module M = F(struct type 'a t = 'a end)
+
+Line 5, characters 11-12:
+5 | module M = F(struct type 'a t = 'a end)
                ^
 Error: Unbound module "F"
-|}]
-let M.G (x : bool) = M.G 3
-[%%expect.error {|
-Line 1, characters 4-7:
-1 | let M.G (x : bool) = M.G 3
+
+Line 6, characters 4-7:
+6 | let M.G (x : bool) = M.G 3
         ^^^
 Error: Unbound constructor "M.G"
 |}]
@@ -345,9 +341,9 @@ let d = Dyn (int_vec_vec, v)
 
 let Some v' = undyn int_vec_vec d
 [%%expect.warn {|
-Line 1, characters 4-11:
-1 | let Some v' = undyn int_vec_vec d
-        ^^^^^^^
+Line 47, characters 4-11:
+47 | let Some v' = undyn int_vec_vec d
+         ^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "None"
 |}]
@@ -366,23 +362,6 @@ end
 type _ ty =
   | Int : int ty
   | Vec : 'a ty -> 'a Vec.t ty
-[%%expect.error {|
-Lines 1-3, characters 0-30:
-1 | type _ ty =
-2 |   | Int : int ty
-3 |   | Vec : 'a ty -> 'a Vec.t ty
-Error: Illegal shadowing of included type "ty/2" by "ty/1".
-Lines 1-4, characters 0-30:
-1 | type _ ty =
-2 |   | Int : int ty
-3 |   | Fun : 'a ty * 'b ty -> ('a -> 'b) ty
-4 |   | Vec : 'a ty -> 'a Vec.t ty
-  Type "ty/2" came from this include.
-Line 1, characters 8-13:
-1 | let rec eq_ty : type a b. a ty -> b ty -> (a,b) eq option =
-            ^^^^^
-  The value "eq_ty" has no valid type if "ty/2" is shadowed.
-|}]
 
 let coe : type a b. (a,b) eq -> a ty -> b ty =
   fun Refl x -> x
@@ -390,11 +369,28 @@ let eq_int_any : type a.  unit -> (int, a) eq = fun () ->
   let vec_ty : a Vec.t ty = coe Vec.eqt (Vec Int) in
   let Vec Int = vec_ty in Refl
 [%%expect.warn {|
-Line 3, characters 2-30:
-3 |   let Vec Int = vec_ty in Refl
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 17, characters 2-30:
+17 |   let Vec Int = vec_ty in Refl
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Vec (Vec Int)"
+|}]
+[%%expect.error {|
+Lines 9-11, characters 0-30:
+ 9 | type _ ty =
+10 |   | Int : int ty
+11 |   | Vec : 'a ty -> 'a Vec.t ty
+Error: Illegal shadowing of included type "ty/2" by "ty/1".
+Lines 13-16, characters 0-30:
+13 | type _ ty =
+14 |   | Int : int ty
+15 |   | Fun : 'a ty * 'b ty -> ('a -> 'b) ty
+16 |   | Vec : 'a ty -> 'a Vec.t ty
+  Type "ty/2" came from this include.
+Line 20, characters 8-13:
+20 | let rec eq_ty : type a b. a ty -> b ty -> (a,b) eq option =
+             ^^^^^
+  The value "eq_ty" has no valid type if "ty/2" is shadowed.
 |}]
 [%%expect.type {|
 |}]
@@ -415,8 +411,8 @@ type _ v = M : 'a -> 'a ct v (* OK *)
 type 'a t = 'b constraint 'a = <b : 'b; c : 'c>
 type _ u = M : 'a -> 'a t u (* KO *)
 [%%expect.error {|
-Line 1, characters 0-27:
-1 | type _ u = M : 'a -> 'a t u (* KO *)
+Line 2, characters 0-27:
+2 | type _ u = M : 'a -> 'a t u (* KO *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the GADT constructor
          "M : < b : 'a; c : 'b > -> < b : 'a; c : 'b > t u"
@@ -463,17 +459,16 @@ Error: In this definition, expected parameter variances are not satisfied.
    for any instantiation: *)
 
 let x_eq_y : (int R.t, string R.t) eql = Refl
+let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
+;;
 [%%expect.error {|
 Line 1, characters 18-19:
 1 | let x_eq_y : (int R.t, string R.t) eql = Refl
                       ^
 Error: Unbound module "R"
-|}]
-let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
-;;
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
+
+Line 2, characters 32-33:
+2 | let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
                                     ^
 Error: Unbound module "R"
 |}]
@@ -501,6 +496,9 @@ struct
   type 'a t = [`T of 'a t]
   let eql = Refl
 end
+
+let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv1.eql) 0)
+;;
 [%%expect.error {|
 Line 3, characters 2-35:
 3 |   type !'a t = private [`T of 'a t]
@@ -508,14 +506,10 @@ Line 3, characters 2-35:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
-|}]
 
-let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv1.eql) 0)
-;;
-[%%expect.error {|
-Line 1, characters 35-40:
-1 | let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv1.eql) 0)
-                                       ^^^^^
+Line 11, characters 35-40:
+11 | let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv1.eql) 0)
+                                        ^^^^^
 Error: Unbound module "Priv1"
 |}]
 [%%expect.type {|
@@ -530,6 +524,9 @@ struct
   type 'a t = <m:'a t>
   let eql = Refl
 end
+
+let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
+;;
 [%%expect.error {|
 Line 3, characters 2-31:
 3 |   type !'a t = private <m:'a t>
@@ -537,14 +534,10 @@ Line 3, characters 2-31:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
-|}]
 
-let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
-;;
-[%%expect.error {|
-Line 1, characters 35-40:
-1 | let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
-                                       ^^^^^
+Line 11, characters 35-40:
+11 | let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
+                                        ^^^^^
 Error: Unbound module "Priv2"
 |}]
 [%%expect.type {|

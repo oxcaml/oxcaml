@@ -123,12 +123,14 @@ module type S = sig
   val x : string bar t
 end
 [%%expect.error {|
-Line 2, characters 2-26:
-2 |   type 'a t := 'a s * bool
+Line 6, characters 2-26:
+6 |   type 'a t := 'a s * bool
       ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Destructive substitutions are not supported for constrained
        types (other than when replacing a type constructor with
        a type constructor with the same arguments).
 |}]
 [%%expect.type {|
+type ('a, 'b) foo = Foo
+type 'a s = 'b list constraint 'a = (int, 'b) foo
 |}]

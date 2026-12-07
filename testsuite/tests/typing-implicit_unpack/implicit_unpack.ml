@@ -168,6 +168,10 @@ in M.f 3;;
 (* Subtyping *)
 
 module type S = sig type t type u val x : t * u end
+
+let f (l : (module S with type t = int and type u = bool) list) =
+  (l :> (module S with type u = bool) list)
+;;
 [%%expect.error {|
 Line 1, characters 0-51:
 1 | module type S = sig type t type u val x : t * u end
@@ -182,10 +186,6 @@ Line 1, characters 4-5:
         ^
   The value "m" has no valid type if "S/2" is shadowed.
 |}]
-
-let f (l : (module S with type t = int and type u = bool) list) =
-  (l :> (module S with type u = bool) list)
-;;
 [%%expect.type {|
 |}];;
 
@@ -244,9 +244,9 @@ let rec to_string: 'a. 'a Typ.typ -> 'a -> string =
         Printf.sprintf "(%s,%s)" (to_string P.t1 x1) (to_string P.t2 x2)
 ;;
 [%%expect.error {|
-Line 3, characters 17-20:
-3 |     match (t : s typ) with
-                     ^^^
+Line 45, characters 17-20:
+45 |     match (t : s typ) with
+                      ^^^
 Error: Unbound type constructor "typ"
 |}]
 [%%expect.type {|
@@ -324,8 +324,8 @@ let x =
   (module struct type elt = A type t = elt list end : S with type t = _ list)
 ;;
 [%%expect.error {|
-Line 2, characters 10-51:
-2 |   (module struct type elt = A type t = elt list end : S with type t = _ list)
+Line 4, characters 10-51:
+4 |   (module struct type elt = A type t = elt list end : S with type t = _ list)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" in this module cannot be exported.
        Its type contains local dependencies: "elt list"

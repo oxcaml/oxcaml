@@ -658,10 +658,10 @@ type t : value mod contended = {
   a : u;
 }
 [%%expect.error {|
-Lines 1-3, characters 0-1:
-1 | type t : value mod contended = {
-2 |   a : u;
-3 | }
+Lines 2-4, characters 0-1:
+2 | type t : value mod contended = {
+3 |   a : u;
+4 | }
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because u is not mod contended.
@@ -691,8 +691,8 @@ Error: This type definition does not satisfy its kind annotation
 type 'a u : immutable_data with 'a
 type 'a t : immutable_data = Foo of 'a u
 [%%expect.error {|
-Line 1, characters 0-40:
-1 | type 'a t : immutable_data = Foo of 'a u
+Line 2, characters 0-40:
+2 | type 'a t : immutable_data = Foo of 'a u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
@@ -707,8 +707,8 @@ Error: This type definition does not satisfy its kind annotation
 type 'a w = { mutable x : int; y : 'a }
 type 'a c : value mod portable contended = { f : 'a w }
 [%%expect.error {|
-Line 1, characters 0-55:
-1 | type 'a c : value mod portable contended = { f : 'a w }
+Line 2, characters 0-55:
+2 | type 'a c : value mod portable contended = { f : 'a w }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
@@ -723,8 +723,8 @@ type t : value mod contended
 type 'a b = Foo of t * 'a
 type 'a c : value mod portable contended = { direct : 'a; nested : 'a b }
 [%%expect.error {|
-Line 1, characters 0-73:
-1 | type 'a c : value mod portable contended = { direct : 'a; nested : 'a b }
+Line 3, characters 0-73:
+3 | type 'a c : value mod portable contended = { direct : 'a; nested : 'a b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
@@ -739,8 +739,8 @@ type t : value mod contended
 type 'a b = Foo of (t * 'a) | Next of 'a b
 type 'a c : value mod portable contended = { b : 'a b }
 [%%expect.error {|
-Line 1, characters 0-55:
-1 | type 'a c : value mod portable contended = { b : 'a b }
+Line 3, characters 0-55:
+3 | type 'a c : value mod portable contended = { b : 'a b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
@@ -757,8 +757,8 @@ type t : value mod contended
 type 'a b = Foo of (t * 'a) | Next of 'a b
 type c : value mod portable contended = { b : int b }
 [%%expect.error {|
-Line 1, characters 0-53:
-1 | type c : value mod portable contended = { b : int b }
+Line 3, characters 0-53:
+3 | type c : value mod portable contended = { b : int b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
@@ -770,8 +770,8 @@ Error: This type definition does not satisfy its kind annotation
 type bad : value
 type t : value mod contended = { x : (bad * int) ref }
 [%%expect.error {|
-Line 1, characters 0-54:
-1 | type t : value mod contended = { x : (bad * int) ref }
+Line 2, characters 0-54:
+2 | type t : value mod contended = { x : (bad * int) ref }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
@@ -784,8 +784,8 @@ type t : value mod contended
 type 'a b = Foo of t * 'a
 type 'a c : value mod portable contended = { x : ('a ref * int) b }
 [%%expect.error {|
-Line 1, characters 0-67:
-1 | type 'a c : value mod portable contended = { x : ('a ref * int) b }
+Line 3, characters 0-67:
+3 | type 'a c : value mod portable contended = { x : ('a ref * int) b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
@@ -806,8 +806,8 @@ type 'a outer : value mod shareable with 'a
 type bad : value
 type t : value mod portable = { x : bad outer }
 [%%expect.error {|
-Line 1, characters 0-47:
-1 | type t : value mod portable = { x : bad outer }
+Line 3, characters 0-47:
+3 | type t : value mod portable = { x : bad outer }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable,
@@ -823,8 +823,8 @@ type 'a outer : value mod shared with 'a
 type bad : value
 type t : value mod contended = { x : bad outer }
 [%%expect.error {|
-Line 1, characters 0-48:
-1 | type t : value mod contended = { x : bad outer }
+Line 3, characters 0-48:
+3 | type t : value mod contended = { x : bad outer }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
@@ -844,8 +844,8 @@ type 'a o2 : value mod corruptible with 'a
 type bad : value
 type t : value mod portable = { x : bad o2 o1 }
 [%%expect.error {|
-Line 1, characters 0-47:
-1 | type t : value mod portable = { x : bad o2 o1 }
+Line 4, characters 0-47:
+4 | type t : value mod portable = { x : bad o2 o1 }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable,
@@ -863,8 +863,8 @@ type 'a outer : value with 'a
 type bad : value mod shareable
 type t : value mod portable = { x : bad outer }
 [%%expect.error {|
-Line 1, characters 0-47:
-1 | type t : value mod portable = { x : bad outer }
+Line 3, characters 0-47:
+3 | type t : value mod portable = { x : bad outer }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable,
@@ -880,8 +880,8 @@ type 'a outer : value mod shareable with 'a
 type bad : value
 type t : value mod portable contended = { x : bad outer }
 [%%expect.error {|
-Line 1, characters 0-57:
-1 | type t : value mod portable contended = { x : bad outer }
+Line 3, characters 0-57:
+3 | type t : value mod portable contended = { x : bad outer }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable contended,
@@ -943,8 +943,8 @@ type ('a : value) outer : value with 'a
 type bad : value
 type t : value mod external64 = { x : bad outer }
 [%%expect.error {|
-Line 1, characters 0-49:
-1 | type t : value mod external64 = { x : bad outer }
+Line 3, characters 0-49:
+3 | type t : value mod external64 = { x : bad outer }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod external64,
@@ -961,8 +961,8 @@ type ('a : value) outer2 : value mod external64 with 'a
 type bad2 : value
 type t2 : value mod portable external64 = { x : bad2 outer2 }
 [%%expect.error {|
-Line 1, characters 0-61:
-1 | type t2 : value mod portable external64 = { x : bad2 outer2 }
+Line 3, characters 0-61:
+3 | type t2 : value mod portable external64 = { x : bad2 outer2 }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          value mod portable external64,
@@ -1062,16 +1062,16 @@ type 'a contended_with : value mod contended with 'a
 type _ t =
   | Foo : ('a : value mod contended) t
 [%%expect.error {|
-Lines 1-2, characters 0-38:
-1 | type _ t =
-2 |   | Foo : ('a : value mod contended) t
+Lines 2-3, characters 0-38:
+2 | type _ t =
+3 |   | Foo : ('a : value mod contended) t
 Error: Illegal shadowing of included type "t/2" by "t/3".
 Line 1, characters 0-44:
 1 | type 'a t = Leaf of 'a | Node of ('a * 'a) t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Type "t/2" came from this include.
-Line 1, characters 8-13:
-1 | let rec depth : 'a. 'a t -> _ = function
+Line 3, characters 8-13:
+3 | let rec depth : 'a. 'a t -> _ = function
             ^^^^^
   The value "depth" has no valid type if "t/2" is shadowed.
 |}]
@@ -1116,13 +1116,13 @@ type t : immutable_data = Immutable.t
 module Value = F(struct type t end)
 type t : immutable_data = Value.t
 [%%expect.error {|
-Line 1, characters 0-33:
-1 | type t : immutable_data = Value.t
+Line 2, characters 0-33:
+2 | type t : immutable_data = Value.t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "Value.t" is value non_float
          because of the definition of t at line 2, characters 2-34.
        But the kind of type "Value.t" must be a subkind of immutable_data
-         because of the definition of t at line 1, characters 0-33.
+         because of the definition of t at line 2, characters 0-33.
 |}]
 [%%expect.type {|
 |}]
@@ -1148,7 +1148,7 @@ Error: This type "t" should be an instance of type "('a : value mod portable)"
        The kind of t is value mod contended
          because of the definition of t at line 1, characters 0-37.
        But the kind of t must be a subkind of value mod portable
-         because of the definition of require_portable at line 1, characters 0-47.
+         because of the definition of require_portable at line 7, characters 0-47.
 |}]
 [%%expect.type {|
 |}]
@@ -1426,8 +1426,8 @@ let foo (t : (int, string) t @ contended) = use_uncontended t
 type 'a u = Foo of { x : 'a }
 type 'a t : immutable_data = 'a u = Foo of { x : 'a }
 [%%expect.error {|
-Line 1, characters 0-53:
-1 | type 'a t : immutable_data = 'a u = Foo of { x : 'a }
+Line 2, characters 0-53:
+2 | type 'a t : immutable_data = 'a u = Foo of { x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type definition does not satisfy its kind annotation
          immutable_data,

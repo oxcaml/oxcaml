@@ -6,18 +6,20 @@
 class c = object end
 let rec x = fun () -> new c;;
 [%%expect.type {|
+class c : object  end
 val x : unit -> c
 |}];;
 
 class c _ = object end
 let rec x = new c x;;
 [%%expect.error {|
-Line 1, characters 12-19:
-1 | let rec x = new c x;;
+Line 2, characters 12-19:
+2 | let rec x = new c x;;
                 ^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}]
 [%%expect.type {|
+class c : 'a -> object  end
 |}];;
 
 let rec x = y#m and y = object method m = () end;;

@@ -15,6 +15,11 @@ external requires_portable : 'a @ portable -> unit = "%ignore"
 
 module type Runnable = sig val run : unit -> unit end
 [%%expect.type {|
+external use_local : 'a @ local -> unit = "%ignore"
+external requires_unyielding : 'a @ local unyielding -> unit = "%ignore"
+external requires_uncontended : 'a @ immutable uncontended -> unit
+  = "%ignore"
+external requires_portable : 'a @ portable -> unit = "%ignore"
 module type Runnable = sig val run : unit -> unit end
 |}]
 
@@ -85,6 +90,9 @@ let () = with_effect (fun k -> run_default k)
 
 let _ = !storage
 [%%expect.type {|
+val storage : string ref
+val with_effect : ((string -> unit) @ local -> 'a) -> 'a
+val run_default : (string -> unit) @ local -> unit
 - : string
 |}]
 
@@ -135,12 +143,13 @@ let pass_nonportable_to_reading () =
   let np @ nonportable = fun () -> () in
   take_reading np
 [%%expect.error {|
-Line 3, characters 15-17:
-3 |   take_reading np
+Line 5, characters 15-17:
+5 |   take_reading np
                    ^^
 Error: This value is "nonportable" but is expected to be "shareable".
 |}]
 [%%expect.type {|
+val take_reading : (unit -> unit) @ reading -> unit
 |}]
 
 module rec Rec_annotated : Runnable @ stateless = struct
@@ -149,6 +158,7 @@ end
 
 let () = requires_portable (module Rec_annotated : Runnable)
 [%%expect.type {|
+module rec Rec_annotated : Runnable
 |}]
 
 module rec Rec_plain : Runnable = struct
@@ -157,12 +167,13 @@ end
 
 let () = requires_portable (module Rec_plain : Runnable)
 [%%expect.error {|
-Line 1, characters 27-56:
-1 | let () = requires_portable (module Rec_plain : Runnable)
+Line 5, characters 27-56:
+5 | let () = requires_portable (module Rec_plain : Runnable)
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 [%%expect.type {|
+module rec Rec_plain : Runnable
 |}]
 
 (* Part 2: flexible sites. *)
@@ -443,6 +454,11 @@ end
 
 module Self_check : module type of Self = Self
 [%%expect.type {|
+module Self :
+  sig
+    val f : 'a @ local unyielding -> unit
+    val g : 'a -> (unit -> 'a) @ local @@ stateless
+  end
 module Self_check :
   sig
     val f : 'a @ local unyielding -> unit
@@ -465,8 +481,8 @@ end
 
 module _ = Functor_arg_unused (Stateless_nonportable)
 [%%expect.error {|
-Line 1, characters 11-53:
-1 | module _ = Functor_arg_unused (Stateless_nonportable)
+Line 7, characters 11-53:
+7 | module _ = Functor_arg_unused (Stateless_nonportable)
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modules do not match: sig val run : unit -> unit end @ nonportable
      is not included in Runnable @ portable
@@ -478,6 +494,8 @@ Error: Modules do not match: sig val run : unit -> unit end @ nonportable
      but the second is "portable".
 |}]
 [%%expect.type {|
+module Functor_arg_unused : functor (M : Runnable @ stateless) -> sig end
+module Stateless_nonportable : Runnable
 |}]
 
 module Functor_ret_stateless : sig end -> Runnable @ stateless =
@@ -489,6 +507,8 @@ module Functor_ret_applied = Functor_ret_stateless (struct end)
 
 let () = requires_portable Functor_ret_applied.run
 [%%expect.type {|
+module Functor_ret_stateless : sig end -> Runnable @ stateless
+module Functor_ret_applied : Runnable
 |}]
 
 let partial_app_arg_local (g1 : (int @ local -> int -> unit)) =

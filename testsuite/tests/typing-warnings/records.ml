@@ -533,6 +533,11 @@ Warning 32 [unused-value-declaration]: unused value "r".
 module MN = struct include M include N end
 module NM = struct include N include M end;;
 [%%expect.type {|
+module MN :
+  sig
+    type foo = M.foo = { x : int; y : int; }
+    type bar = N.bar = { x : int; y : int; }
+  end
 module NM :
   sig
     type bar = N.bar = { x : int; y : int; }
@@ -728,6 +733,7 @@ Error: This record expression is expected to have type "M.other"
 module A = struct type t = {x: int} end
 module B = struct type t = {x: int} end;;
 [%%expect.type {|
+module A : sig type t = { x : int; } end
 module B : sig type t = { x : int; } end
 |}]
 let f (r : B.t) = r.A.x;; (* fail *)
@@ -788,24 +794,27 @@ type s = A
 
 class f (_ : t) = object end;;
 [%%expect.type {|
+type t = A
+type s = A
 class f : t -> object  end
 |}]
-class g = f A
+class g = f A;; (* ok *)
+
+class f (_ : 'a) (_ : 'a) = object end;;
 [%%expect.warn {|
 Line 1, characters 12-13:
-1 | class g = f A
+1 | class g = f A;; (* ok *)
                 ^
 Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
 Line 1, characters 0-13:
-1 | class g = f A
+1 | class g = f A;; (* ok *)
     ^^^^^^^^^^^^^
 Warning 34 [unused-type-declaration]: unused type "g".
-|}];; (* ok *)
-
-class f (_ : 'a) (_ : 'a) = object end;;
+|}]
 [%%expect.type {|
+class g : f
 class f : 'a -> 'a -> object  end
 |}]
 class g = f (A : t) A;; (* warn with -principal *)
@@ -947,6 +956,15 @@ module P6235' :
 module M = struct
   type t = { x:int; y:int}
 end
+type u = { a:int }
+let _ = ( { M.x=0 } : u );;
+[%%expect.error {|
+Line 5, characters 12-15:
+5 | let _ = ( { M.x=0 } : u );;
+                ^^^
+Error: The field "M.x" belongs to the record type "M.t"
+       but a field was expected belonging to the record type "u"
+|}]
 [%%expect.warn {|
 Line 2, characters 2-26:
 2 |   type t = { x:int; y:int}
@@ -963,78 +981,72 @@ Line 2, characters 20-25:
                         ^^^^^
 Warning 69 [unused-field]: unused record field "y".
 |}]
-type u = { a:int }
-let _ = ( { M.x=0 } : u );;
-[%%expect.error {|
-Line 1, characters 12-15:
-1 | let _ = ( { M.x=0 } : u );;
-                ^^^
-Error: The field "M.x" belongs to the record type "M.t"
-       but a field was expected belonging to the record type "u"
-|}]
 [%%expect.type {|
+module M : sig type t = { x : int; y : int; } end
+type u = { a : int; }
 |}]
 
 (* PR#8747 *)
 module M = struct type t = { x : int; y: char } end
 let f (x : M.t) = { x with y = 'a' }
-[%%expect.warn {|
-Line 1, characters 27-28:
-1 | let f (x : M.t) = { x with y = 'a' }
-                               ^
-Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
-  disambiguation, it will not compile with OCaml 4.00 or earlier.
-
-Line 1, characters 18-36:
-1 | let f (x : M.t) = { x with y = 'a' }
-                      ^^^^^^^^^^^^^^^^^^
-Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
-  are not visible in the current scope: "y".
-  They will not be selected if the type becomes unknown.
-|}]
 let g (x : M.t) = { x with y = 'a' } :: []
-[%%expect.warn {|
-Line 1, characters 27-28:
-1 | let g (x : M.t) = { x with y = 'a' } :: []
-                               ^
-Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
-  disambiguation, it will not compile with OCaml 4.00 or earlier.
-
-Line 1, characters 18-36:
-1 | let g (x : M.t) = { x with y = 'a' } :: []
-                      ^^^^^^^^^^^^^^^^^^
-Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
-  are not visible in the current scope: "y".
-  They will not be selected if the type becomes unknown.
-|}]
 let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
 [%%expect.warn {|
-Line 1, characters 27-28:
-1 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
+Line 2, characters 27-28:
+2 | let f (x : M.t) = { x with y = 'a' }
                                ^
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 1, characters 18-36:
-1 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
+Line 2, characters 18-36:
+2 | let f (x : M.t) = { x with y = 'a' }
                       ^^^^^^^^^^^^^^^^^^
 Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
   are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 
-Line 1, characters 49-50:
-1 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
+Line 3, characters 27-28:
+3 | let g (x : M.t) = { x with y = 'a' } :: []
+                               ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 3, characters 18-36:
+3 | let g (x : M.t) = { x with y = 'a' } :: []
+                      ^^^^^^^^^^^^^^^^^^
+Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
+  are not visible in the current scope: "y".
+  They will not be selected if the type becomes unknown.
+
+Line 4, characters 27-28:
+4 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
+                               ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 4, characters 18-36:
+4 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
+                      ^^^^^^^^^^^^^^^^^^
+Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
+  are not visible in the current scope: "y".
+  They will not be selected if the type becomes unknown.
+
+Line 4, characters 49-50:
+4 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
                                                      ^
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 1, characters 40-58:
-1 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
+Line 4, characters 40-58:
+4 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
                                             ^^^^^^^^^^^^^^^^^^
 Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
   are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 |}]
 [%%expect.type {|
+module M : sig type t = { x : int; y : char; } end
+val f : M.t -> M.t
+val g : M.t -> M.t list
 val h : M.t -> M.t list
 |}]
