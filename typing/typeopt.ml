@@ -31,6 +31,7 @@ type error =
   | Unsupported_vector_in_product_array
   | Mixed_product_array of Jkind.Layout.Const.t * type_expr
   | Unsupported_void_in_array
+  | Layout_variable_in_product_array of type_expr
   | Opaque_array_non_value of
       { array_type: type_expr;
         elt_kinding_failure: (Env.t * type_expr * Jkind.Violation.t) option }
@@ -116,8 +117,8 @@ let maybe_pointer_type env ty =
 let maybe_pointer exp = maybe_pointer_type exp.exp_env exp.exp_type
 
 let rec layout_is_representable : Jkind.Layout.Const.t -> bool = function
-  | Any _ | Univar _ | Genvar _ -> false
-  | Base _ -> true
+  | Any _ | Univar _ -> false
+  | Base _ | Genvar _ -> true
   | Product sorts ->
     List.for_all layout_is_representable sorts
   | Addressable layout -> layout_is_representable layout
@@ -182,6 +183,7 @@ type 'a classification =
   | Addr  (* any value except a float or a lazy *)
   | Any
   | Product of 'a
+  | Genvar of Layout_ident.t
 
 (* Classify a ty into a [classification]. Looks through synonyms, using
    [scrape_ty].  Returning [Any] is safe, though may skip some optimizations.
@@ -295,8 +297,8 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Base (Untagged_immediate, _) -> Unboxed_int Untagged_int
   | Base (Void, _) -> Void
   | Product c -> Product (classify_product ty c)
+  | Genvar (var, _sa) -> Genvar (Layout_ident.of_sort_var var)
   | Univar _ -> Misc.fatal_error "classify: Univar"
-  | Genvar _ -> Misc.fatal_error "classify: Genvar"
 
 let rec scannable_product_array_kind elt_ty_for_error loc layouts =
   List.map (sort_to_scannable_product_element_kind elt_ty_for_error loc) layouts
@@ -322,9 +324,15 @@ and sort_to_scannable_product_element_kind elt_ty_for_error loc
   | Univar _ ->
     Misc.fatal_error "sort_to_scannable_product_element_kind: Univar"
   | Genvar _ ->
-    Misc.fatal_error "sort_to_scannable_product_element_kind: Genvar"
+    (* CR layout poly: today's primitive specialization tries to commit to a
+       representation for unboxed products too early (before static evaluation),
+       making things like layout variables inside of unboxed products awkward
+       to represent. We should remove [array_kind] and make the array primitives
+       carry [Lambda.layout]s instead. *)
+    raise (Error (loc, Layout_variable_in_product_array elt_ty_for_error))
 
-let rec ignorable_product_array_kind loc (sorts : Jkind.Layout.Const.t list) =
+let rec ignorable_product_array_kind elt_ty_for_error loc
+      (sorts : Jkind.Layout.Const.t list) =
   match sorts with
   | [Base (Vec128, _); Base (Vec128, _)] ->
     [ Punboxedvector_ignorable Unboxed_vec128;
@@ -334,9 +342,12 @@ let rec ignorable_product_array_kind loc (sorts : Jkind.Layout.Const.t list) =
       Punboxedvector_ignorable Unboxed_vec128;
       Punboxedvector_ignorable Unboxed_vec128;
       Punboxedvector_ignorable Unboxed_vec128 ]
-  | _ -> List.map (sort_to_ignorable_product_element_kind loc) sorts
+  | _ ->
+    List.map
+      (sort_to_ignorable_product_element_kind elt_ty_for_error loc) sorts
 
-and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
+and sort_to_ignorable_product_element_kind elt_ty_for_error loc
+      (layout : Jkind.Layout.Const.t) =
   match layout with
   | Any _ -> Misc.fatal_error "sort_to_ignorable_product_element_kind called \
                                with non-representable layout"
@@ -354,19 +365,23 @@ and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
     raise (Error (loc, Unsupported_vector_in_product_array))
   | Base (Mask, _) -> raise (Error (loc, Unsupported_vector_in_product_array))
   | Base (Void, _) -> raise (Error (loc, Unsupported_void_in_array))
-  | Product sorts -> Pproduct_ignorable (ignorable_product_array_kind loc sorts)
-  | Addressable layout -> sort_to_ignorable_product_element_kind loc layout
+  | Product sorts ->
+    Pproduct_ignorable
+      (ignorable_product_array_kind elt_ty_for_error loc sorts)
+  | Addressable layout ->
+    sort_to_ignorable_product_element_kind elt_ty_for_error loc layout
   | Univar _ ->
     Misc.fatal_error "sort_to_ignorable_product_element_kind: Univar"
   | Genvar _ ->
-    Misc.fatal_error "sort_to_ignorable_product_element_kind: Genvar"
+    raise (Error (loc, Layout_variable_in_product_array elt_ty_for_error))
 
 let array_kind_of_representable_elt env loc elt_ty elt_layout =
   let elt_ty_for_error = elt_ty in (* report the un-scraped ty in errors *)
   let ty = match scrape_ty env elt_ty with Some ty -> ty | None -> elt_ty in
   let classify_product ty sorts =
     if Ctype.is_always_gc_ignorable env ty then
-      Pgcignorableproductarray (ignorable_product_array_kind loc sorts)
+      Pgcignorableproductarray
+        (ignorable_product_array_kind elt_ty_for_error loc sorts)
     else
       Pgcscannableproductarray
         (scannable_product_array_kind elt_ty_for_error loc sorts)
@@ -394,6 +409,7 @@ let array_kind_of_representable_elt env loc elt_ty elt_layout =
   | Unboxed_vector v -> Punboxedvectorarray v
   | Unboxed_mask -> Punboxedmaskarray
   | Product c -> c
+  | Genvar l -> Ptemplatearray (layout_variable l)
   | Void ->
     raise (Error (loc, Unsupported_void_in_array))
 
@@ -1421,6 +1437,8 @@ let lazy_val_requires_forward env loc ty =
      type has layout [value] which is different from these unboxed layouts. *)
   | Unboxed_float _ | Unboxed_int _ | Unboxed_vector _ | Unboxed_mask | Void ->
     Misc.fatal_error "Unboxed value encountered inside lazy expression"
+  | Genvar _ ->
+    Misc.fatal_error "lazy_val_requires_forward: Genvar"
   | Float -> Config.flat_float_array
   | Addr | Immediate | Immediate_or_null -> false
   | Product _ -> assert false (* because [classify_product] raises *)
@@ -1538,6 +1556,12 @@ let report_error ppf = function
   | Unsupported_void_in_array ->
       fprintf ppf
         "Types whose layout contains [void] are not yet supported in arrays."
+  | Layout_variable_in_product_array elt_ty ->
+      fprintf ppf
+        "Unboxed products containing layout variables are not yet@ \
+         supported as array elements.@ But this array operation is \
+         performed for an array whose@ element type is %a."
+        Printtyp.Doc.type_expr elt_ty
   | Mixed_product_array (const, elt_ty) ->
       fprintf ppf
         "An unboxed product array element must be formed from all@ \
