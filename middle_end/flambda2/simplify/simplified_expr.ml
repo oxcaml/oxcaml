@@ -311,7 +311,8 @@ and print_apply_cont_extra_params_and_args ~ctx ppf (apply_cont, rewrite_id) =
     | Some epa -> (
       let extra_params = EPA.extra_params epa in
       let extra_args =
-        Apply_cont_rewrite_id.Map.find rewrite_id (EPA.extra_args epa)
+        try Apply_cont_rewrite_id.Map.find rewrite_id (EPA.extra_args epa)
+        with Not_found -> Or_invalid.Ok []
       in
       match extra_args with
       | Invalid -> Or_invalid.Invalid
