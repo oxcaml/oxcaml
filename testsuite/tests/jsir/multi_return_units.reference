@@ -1,0 +1,9 @@
+divmod: 3 2 3 2 3 2 5 3
+stats: 4.00 3.75 stats 6.00 8.75 stats
+nested: 3 6.0 4 4 8.0 5
+closures: 12 7 15 8 11 -8 13 -6 15 -4
+collatz: 111 1 8 1
+higher order: 17 70 6 12
+inlined loop: 31 8 0 0
+tail calls: 31 1 9 0 0 0 15 7 8
+captured: 107 105 207 205
