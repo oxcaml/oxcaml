@@ -64,8 +64,9 @@ Merlin (`external/merlin/`) vendors the compiler's frontend. Any frontend change
 
 ## Development Guidelines
 - Always verify changes build with `make -s boot-compiler`
-- Run `make -s fmt` to ensure code formatting
-- Keep lines under 80 characters
+- Run `make -s fmt` to ensure code formatting. It can exit nonzero on the run
+  where it promotes fixes; rerun it to confirm it's clean
+- Keep lines under 80 characters (check this with `make -s fmt`)
 - Don't add excessive comments unless prompted
 - Don't disable warnings or tests unless prompted
 - Use pattern-matching and functional programming idioms
