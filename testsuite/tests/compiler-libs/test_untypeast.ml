@@ -247,6 +247,27 @@ module I = M.Inner
 - : unit = ()
 |}];;
 
+(* Unboxed types: after [open M], [r#] resolves to the unboxed version of
+   [M.r]. *)
+(* CR sspies: The types [r#] and [s#] are incorrectly printed as their boxed
+   versions [M.r] and [s]. *)
+run {|
+  module M = struct type r = { x : int } end
+  open M
+  type s = { y : int }
+  let f (a : r#) (_ : s#) = a
+|};;
+
+[%%expect{|
+module M = struct type r = {
+                    x: int } end
+open M
+type s = {
+  y: int }
+let f (a : M.r) (_ : s) = a
+- : unit = ()
+|}];;
+
 (* Module types: [S] resolves to the module type in [O] instead of the outer
    [S]. *)
 run {|
