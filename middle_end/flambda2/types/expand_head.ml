@@ -998,8 +998,8 @@ and is_useful_block ~non_consts env ~blocks =
                    List.iteri
                      (fun ix field_kind ->
                        if
-                         ix >= Array.length types
-                         || is_useful field_kind env types.(ix)
+                         ix >= Iarray.length types
+                         || is_useful field_kind env (Iarray.get types ix)
                        then raise_notrace Maybe_useful)
                      field_kinds;
                    false
@@ -1019,7 +1019,7 @@ and is_useful_float_block ~num_fields:_ env ~blocks =
   | Unknown -> false
   | Known row_like_for_blocks -> (
     let[@local] process_case (row_like_block_case : TG.row_like_block_case) =
-      Array.exists
+      Iarray.exists
         (fun ty -> is_useful K.With_subkind.naked_float env ty)
         row_like_block_case.maps_to
     in

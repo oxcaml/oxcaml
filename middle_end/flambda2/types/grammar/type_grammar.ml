@@ -280,7 +280,8 @@ and ('lattice, 'shape, 'maps_to) row_like_case =
     env_extension : env_extension
   }
 
-and row_like_block_case = (Block_size.t, K.Block_shape.t, t array) row_like_case
+and row_like_block_case =
+  (Block_size.t, K.Block_shape.t, t iarray) row_like_case
 
 and row_like_for_blocks =
   { known_tags : row_like_block_case Or_unknown.t Tag.Map.t;
@@ -319,7 +320,7 @@ and function_type =
   }
 
 and array_contents =
-  | Immutable of { fields : t array }
+  | Immutable of { fields : t iarray }
   | Mutable
 
 and env_extension = { equations : t Name.Map.t } [@@unboxed]
@@ -539,7 +540,7 @@ and free_names_head_of_kind_value_non_null ~follow_value_slots head =
         contents = Known (Immutable { fields });
         alloc_mode = _
       } ->
-    Array.fold_left
+    Iarray.fold_left
       (fun free_names field ->
         Name_occurrences.union free_names
           (free_names0 ~follow_value_slots field))
@@ -684,7 +685,7 @@ and free_names_value_slot_indexed_product ~follow_value_slots
     value_slot_components_by_index Name_occurrences.empty
 
 and free_names_int_indexed_product ~follow_value_slots fields =
-  Array.fold_left
+  Iarray.fold_left
     (fun free_names_acc t ->
       Name_occurrences.union (free_names0 ~follow_value_slots t) free_names_acc)
     Name_occurrences.empty fields
@@ -948,7 +949,7 @@ and apply_renaming_head_of_kind_value_non_null head renaming =
       } ->
     let length' = apply_renaming length renaming in
     let fields' =
-      Misc.Stdlib.Array.map_sharing
+      Misc.Stdlib.Iarray.map_sharing
         (fun field -> apply_renaming field renaming)
         fields
     in
@@ -1150,7 +1151,7 @@ and apply_renaming_value_slot_indexed_product
   else { value_slot_components_by_index = value_slot_components_by_index' }
 
 and apply_renaming_int_indexed_product fields renaming =
-  Misc.Stdlib.Array.map_sharing
+  Misc.Stdlib.Iarray.map_sharing
     (fun field -> apply_renaming field renaming)
     fields
 
@@ -1368,7 +1369,7 @@ and print_head_of_kind_value_non_null ppf head =
       (Or_unknown_or_bottom.print Flambda_kind.With_subkind.print)
       element_kind print length Alloc_mode.For_types.print alloc_mode
       (Format.pp_print_list ~pp_sep:Format.pp_print_space print)
-      (Array.to_list fields)
+      (Iarray.to_list fields)
 
 and print_head_of_kind_naked_immediate ppf head =
   Or_unknown.print Target_ocaml_int.Set.print ppf (naked_immediates head);
@@ -1524,7 +1525,7 @@ and print_value_slot_indexed_product ppf { value_slot_components_by_index } =
 and print_int_indexed_product ppf fields =
   Format.fprintf ppf "@[<hov 1>(%a)@]"
     (Format.pp_print_list ~pp_sep:Format.pp_print_space print)
-    (Array.to_list fields)
+    (Iarray.to_list fields)
 
 and print_function_type ppf { code_id; rec_info } =
   Format.fprintf ppf
@@ -1647,7 +1648,7 @@ and ids_for_export_head_of_kind_value_non_null head =
         contents = Known (Immutable { fields });
         alloc_mode = _
       } ->
-    Array.fold_left
+    Iarray.fold_left
       (fun ids field -> Ids_for_export.union ids (ids_for_export field))
       (ids_for_export length) fields
 
@@ -1763,7 +1764,7 @@ and ids_for_export_value_slot_indexed_product { value_slot_components_by_index }
     value_slot_components_by_index Ids_for_export.empty
 
 and ids_for_export_int_indexed_product fields =
-  Array.fold_left
+  Iarray.fold_left
     (fun ids field -> Ids_for_export.union ids (ids_for_export field))
     Ids_for_export.empty fields
 
@@ -2455,7 +2456,7 @@ and remove_unused_value_slots_and_shortcut_aliases_head_of_kind_value_non_null
         ~canonicalise
     in
     let fields' =
-      Misc.Stdlib.Array.map_sharing
+      Misc.Stdlib.Iarray.map_sharing
         (remove_unused_value_slots_and_shortcut_aliases ~used_value_slots
            ~canonicalise)
         fields
@@ -2720,13 +2721,11 @@ and remove_unused_value_slots_and_shortcut_aliases_value_slot_indexed_product
 
 and remove_unused_value_slots_and_shortcut_aliases_int_indexed_product fields
     ~used_value_slots ~canonicalise =
-  let fields = Array.copy fields in
-  for i = 0 to Array.length fields - 1 do
-    fields.(i)
-      <- remove_unused_value_slots_and_shortcut_aliases fields.(i)
-           ~used_value_slots ~canonicalise
-  done;
-  fields
+  Misc.Stdlib.Iarray.map_sharing
+    (fun field ->
+      remove_unused_value_slots_and_shortcut_aliases field ~used_value_slots
+        ~canonicalise)
+    fields
 
 and remove_unused_value_slots_and_shortcut_aliases_function_type
     ({ code_id; rec_info } as function_type) ~used_value_slots ~canonicalise =
@@ -3229,7 +3228,7 @@ and project_head_of_kind_value_non_null ~to_project ~expand head =
       } ->
     let length' = project_variables_out ~to_project ~expand length in
     let fields' =
-      Misc.Stdlib.Array.map_sharing
+      Misc.Stdlib.Iarray.map_sharing
         (project_variables_out ~to_project ~expand)
         fields
     in
@@ -3471,17 +3470,9 @@ and project_value_slot_indexed_product ~to_project ~expand
   else { value_slot_components_by_index = value_slot_components_by_index' }
 
 and project_int_indexed_product ~to_project ~expand fields =
-  let changed = ref false in
-  let fields' = Array.copy fields in
-  for i = 0 to Array.length fields - 1 do
-    let field = fields.(i) in
-    let field' = project_variables_out ~to_project ~expand field in
-    if field != field'
-    then (
-      changed := true;
-      fields'.(i) <- field')
-  done;
-  if !changed then fields' else fields
+  Misc.Stdlib.Iarray.map_sharing
+    (fun field -> project_variables_out ~to_project ~expand field)
+    fields
 
 and project_function_type ~to_project ~expand
     ({ code_id; rec_info } as function_type) =
@@ -3631,17 +3622,17 @@ module Product = struct
   end
 
   module Int_indexed = struct
-    type t = flambda_type array
+    type t = flambda_type iarray
 
-    let create_from_list tys = Array.of_list tys
+    let create_from_list tys = Iarray.of_list tys
 
     let create_from_array fields = fields
 
-    let create_top () = [||]
+    let create_top () = ([||] : _ iarray)
 
-    let width t = Array.length t
+    let width t = Iarray.length t
 
-    let components t = Array.to_list t
+    let components t = Iarray.to_list t
   end
 end
 
@@ -3773,7 +3764,7 @@ module Row_like_for_blocks = struct
               "Blocks full of naked floats must have tag [Tag.double_array_tag]";
           Known tag)
     in
-    let product = Array.of_list field_tys in
+    let product = Iarray.of_list field_tys in
     let size = Target_ocaml_int.of_int machine_width (List.length field_tys) in
     match open_or_closed with
     | Open _ -> (
@@ -3806,7 +3797,7 @@ module Row_like_for_blocks = struct
       Tag.Map.map
         (Or_unknown.map ~f:(fun (shape, field_tys) ->
              check_field_tys ~shape ~field_tys;
-             let maps_to = Array.of_list field_tys in
+             let maps_to = Iarray.of_list field_tys in
              let size =
                Target_ocaml_int.of_int machine_width (List.length field_tys)
              in
@@ -3865,7 +3856,9 @@ module Row_like_for_blocks = struct
         | Known size -> Some (tag, index.shape, size, maps_to, alloc_mode)))
 
   let project_int_indexed_product fields index : _ Or_unknown.t =
-    if Array.length fields <= index then Unknown else Known fields.(index)
+    if Iarray.length fields <= index
+    then Unknown
+    else Known (Iarray.get fields index)
 
   let get_field t index : _ Or_unknown_or_bottom.t =
     match get_singleton t with
@@ -4494,7 +4487,7 @@ let immutable_array ~element_kind ~fields alloc_mode ~machine_width =
          length =
            this_tagged_immediate
              (Target_ocaml_int.of_int machine_width (List.length fields));
-         contents = Known (Immutable { fields = Array.of_list fields });
+         contents = Known (Immutable { fields = Iarray.of_list fields });
          alloc_mode
        })
 

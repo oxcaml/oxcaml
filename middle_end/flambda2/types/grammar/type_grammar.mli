@@ -163,7 +163,7 @@ and ('lattice, 'shape, 'maps_to) row_like_case = private
   }
 
 and row_like_block_case =
-  (Block_size.t, Flambda_kind.Block_shape.t, t array) row_like_case
+  (Block_size.t, Flambda_kind.Block_shape.t, t iarray) row_like_case
 
 and row_like_for_blocks = private
   { known_tags : row_like_block_case Or_unknown.t Tag.Map.t;
@@ -195,7 +195,7 @@ and function_type = private
   }
 
 and array_contents =
-  | Immutable of { fields : t array }
+  | Immutable of { fields : t iarray }
   | Mutable
 
 and env_extension = private { equations : t Name.Map.t } [@@unboxed]
@@ -492,13 +492,13 @@ module Product : sig
   end
 
   module Int_indexed : sig
-    type t = flambda_type array
+    type t = flambda_type iarray
 
     val create_top : unit -> t
 
     val create_from_list : flambda_type list -> t
 
-    val create_from_array : flambda_type array -> t
+    val create_from_array : flambda_type iarray -> t
 
     val width : t -> int
 
