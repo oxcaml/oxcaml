@@ -48,77 +48,77 @@ call targets:
   body: same
   entry: ["Jump_table.step":0]
   block 1: 36
-  block 101: 36
-  block 103: 8
-  block 106: 28
-  block 109: 1
-  block 112: 2
-  block 115: 3
-  block 118: 4
-  block 122: 5
-  block 125: 6
-  block 128: 7
+  block 2: 36
+  block 3: 8
+  block 4: 28
+  block 5: 1
+  block 6: 2
+  block 7: 3
+  block 8: 4
+  block 9: 5
+  block 10: 6
+  block 11: 7
   edge entry -> 1: 36
-  edge 1 -> 101: 36 (derived)
-  edge 101 -> 106 ["Jump_table.step":0:9b20b0ad:2:branch]: 28
-  edge 101 -> 103 ["Jump_table.step":0:9b20b0ad:3:branch]: 8
-  edge 103 -> exit: 8 (derived)
-  edge 106 -> 128 ["Jump_table.step":0:9b20b0ad:14:branch]: 7
-  edge 128 -> exit: 7 (derived)
-  edge 106 -> 125 ["Jump_table.step":0:9b20b0ad:13:branch]: 6
-  edge 125 -> exit: 6 (derived)
-  edge 106 -> 122 ["Jump_table.step":0:9b20b0ad:12:branch]: 5
-  edge 122 -> exit: 5 (derived)
-  edge 106 -> 118 ["Jump_table.step":0:9b20b0ad:11:branch]: 4
-  edge 118 -> exit: 4 (derived)
-  edge 106 -> 115 ["Jump_table.step":0:9b20b0ad:10:branch]: 3
-  edge 115 -> exit: 3 (derived)
-  edge 106 -> 112 ["Jump_table.step":0:9b20b0ad:9:branch]: 2
-  edge 112 -> exit: 2 (derived)
-  edge 106 -> 109 ["Jump_table.step":0:9b20b0ad:8:branch]: 1
-  edge 109 -> exit: 1 (derived)
-  layout: 1 101 106 128 103 125 122 115 118 112 109
+  edge 1 -> 2: 36 (derived)
+  edge 2 -> 4 ["Jump_table.step":0:9b20b0ad:2:branch]: 28
+  edge 2 -> 3 ["Jump_table.step":0:9b20b0ad:3:branch]: 8
+  edge 3 -> exit: 8 (derived)
+  edge 4 -> 11 ["Jump_table.step":0:9b20b0ad:14:branch]: 7
+  edge 11 -> exit: 7 (derived)
+  edge 4 -> 10 ["Jump_table.step":0:9b20b0ad:13:branch]: 6
+  edge 10 -> exit: 6 (derived)
+  edge 4 -> 9 ["Jump_table.step":0:9b20b0ad:12:branch]: 5
+  edge 9 -> exit: 5 (derived)
+  edge 4 -> 8 ["Jump_table.step":0:9b20b0ad:11:branch]: 4
+  edge 8 -> exit: 4 (derived)
+  edge 4 -> 7 ["Jump_table.step":0:9b20b0ad:10:branch]: 3
+  edge 7 -> exit: 3 (derived)
+  edge 4 -> 6 ["Jump_table.step":0:9b20b0ad:9:branch]: 2
+  edge 6 -> exit: 2 (derived)
+  edge 4 -> 5 ["Jump_table.step":0:9b20b0ad:8:branch]: 1
+  edge 5 -> exit: 1 (derived)
+  layout: 1 2 4 11 3 10 9 7 8 6 5
 *** FDO block frequencies for camlJump_table__run_1_5_code
   body: same
   entry: ["Jump_table.run":0]
   block 1: 1
-  block 136: 1
-  block 143: 1
-  block 149: 36
-  block 151: 36
-  block 156: 1
-  block 160: 0
-  edge 149 -> 151: 36 (derived)
-  edge 151 -> 149 ["Jump_table.run":0:29ad3917:10:branch]: 35
+  block 2: 1
+  block 3: 1
+  block 4: 36
+  block 5: 36
+  block 6: 1
+  block 7: 0
+  edge 4 -> 5: 36 (derived)
+  edge 5 -> 4 ["Jump_table.run":0:29ad3917:10:branch]: 35
   edge entry -> 1: 1
-  edge 1 -> 136: 1 (derived)
-  edge 136 -> 143 ["Jump_table.run":0:29ad3917:3:branch]: 1
-  edge 143 -> 149: 1 (derived)
-  edge 151 -> 156 ["Jump_table.run":0:29ad3917:9:branch]: 1
-  edge 156 -> exit: 1 (derived)
-  edge 136 -> 160 ["Jump_table.run":0:29ad3917:2:branch]: 0
-  edge 149 -> escape: 0 (derived)
-  edge 160 -> exit: 0 (derived)
-  layout: 1 136 143 149 151 156 160
+  edge 1 -> 2: 1 (derived)
+  edge 2 -> 3 ["Jump_table.run":0:29ad3917:3:branch]: 1
+  edge 3 -> 4: 1 (derived)
+  edge 5 -> 6 ["Jump_table.run":0:29ad3917:9:branch]: 1
+  edge 6 -> exit: 1 (derived)
+  edge 2 -> 7 ["Jump_table.run":0:29ad3917:2:branch]: 0
+  edge 4 -> escape: 0 (derived)
+  edge 7 -> exit: 0 (derived)
+  layout: 1 2 3 4 5 6 7
 *** FDO block frequencies for camlJump_table__fn[jump_table.ml:27,36--67]_2_6_code
   body: same
   entry: ["Jump_table.(fun)@k,caml_array_make,int_add,1":0]
   block 1: 0
-  block 165: 0
-  block 167: 0
+  block 2: 0
+  block 3: 0
   edge entry -> 1: 0
-  edge 1 -> 165: 0 (derived)
-  edge 165 -> 167: 0 (derived)
-  edge 165 -> escape: 0 (derived)
-  edge 167 -> exit: 0 (derived)
-  layout: 1 165 167
+  edge 1 -> 2: 0 (derived)
+  edge 2 -> 3: 0 (derived)
+  edge 2 -> escape: 0 (derived)
+  edge 3 -> exit: 0 (derived)
+  layout: 1 2 3
 *** FDO block frequencies for camlJump_table__fn[jump_table.ml:28,48--65]_3_7_code
   body: same
   entry: ["Jump_table.(fun)@param,run,a":0]
   block 1: 1
-  block 171: 1
+  block 2: 1
   edge entry -> 1: 1
-  edge 1 -> 171: 1 (derived)
-  edge 171 -> exit: 1 (derived)
-  layout: 1 171
+  edge 1 -> 2: 1 (derived)
+  edge 2 -> exit: 1 (derived)
+  layout: 1 2
 *** FDO block frequencies for camlJump_table__entry: not profiled
