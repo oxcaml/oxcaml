@@ -99,17 +99,6 @@ end
 
 val count : t -> Fdo_counter.t -> Bound.t
 
-(** The count recorded for exactly the copy of the counter, 0 if any level of
-    its inlining stack is missing. *)
-val recorded_count : t -> Fdo_counter.t -> int64
-
-(** Walks the trie from [root] down [context] as far as it has nodes, and
-    returns the count of all the paths through the last node: the count of
-    [root] refined by as much of [context] as the profile knows. 0 without such
-    a root. *)
-val count_for_deepest_context :
-  t -> root:Fdo_counter.Position_hash.t -> context:Fdo_counter.Hashed.t -> int64
-
 (** Whether the profiled build compiled the function, and with the same body
     hash. [Unknown_function] means that it did not exist; [Changed_body] that
     its interior counters cannot apply. A count of 0 under [Same_body] is a
@@ -129,10 +118,10 @@ val body_status :
   body_hash:Fdo_counter.Body_hash.t ->
   Body_status.t
 
-(** The entry positions of the functions that calls from the call site (the
-    level of the call, without inlining context) reached. *)
+(** The entry positions of the functions that calls from the call site reached,
+    with their positive counts in the call site's context. *)
 val call_targets :
-  t -> Fdo_counter.Position.t -> Fdo_counter.Position_hash.t list
+  t -> Fdo_counter.t -> (Fdo_counter.Position_hash.t * int64) list
 
 (** {2 Traversals}
 
