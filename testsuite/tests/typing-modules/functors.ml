@@ -579,7 +579,30 @@ end
 [%%expect.error {|
 File "_", lines 11-23, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           module F :
+             functor
+               (X : functor (A : sig type xa end) (B : sig type xz end) ->
+                      sig end)
+               (Y : functor (A : sig type ya end) (B : sig type ybb end) ->
+                      sig end)
+               (Z : functor (A : sig type za end) (B : sig type zbb end) ->
+                      sig end)
+               -> sig end
+         end
+       is not included in
+         sig
+           module F :
+             functor
+               (X : functor (A : sig type xa end) (B : sig type xz end) ->
+                      sig end)
+               (Y : functor (A : sig type ya end) (B : sig type yb end) ->
+                      sig end)
+               (Z : functor (A : sig type za end) (B : sig type zb end) ->
+                      sig end)
+               -> sig end
+         end
        In module F:
        Modules do not match:
          (X : $S1) (Y : $S2) (Z : $S3) -> ...
@@ -641,7 +664,28 @@ end
 [%%expect.error {|
 File "_", lines 11-20, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           module F :
+             functor
+               (X : functor (A : sig type xa end) (B : sig type xz end) ->
+                      sig end)
+               (Y : functor (A : sig type ya end) (B : sig type yb end) ->
+                      sig end)
+               -> sig end
+         end
+       is not included in
+         sig
+           module F :
+             functor
+               (X : functor (A : sig type xa end) (B : sig type xz end) ->
+                      sig end)
+               (Y : functor (A : sig type ya end) (B : sig type yb end) ->
+                      sig end)
+               (Z : functor (A : sig type za end) (B : sig type zb end) ->
+                      sig end)
+               -> sig end
+         end
        In module F:
        Modules do not match:
          (X : $S1) (Y : $S2) -> ...
@@ -681,7 +725,30 @@ end
 [%%expect.error {|
 File "_", lines 11-23, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           module F :
+             functor
+               (X : functor (A : sig type xaa end) (B : sig type xz end) ->
+                      sig end)
+               (Y : functor (A : sig type ya end) (B : sig type ybb end) ->
+                      sig end)
+               (Z : functor (A : sig type za end) (B : sig type zbb end) ->
+                      sig end)
+               -> sig end
+         end
+       is not included in
+         sig
+           module F :
+             functor
+               (X : functor (A : sig type xa end) (B : sig type xz end) ->
+                      sig end)
+               (Y : functor (A : sig type ya end) (B : sig type yb end) ->
+                      sig end)
+               (Z : functor (A : sig type za end) (B : sig type zb end) ->
+                      sig end)
+               -> sig end
+         end
        In module F:
        Modules do not match:
          (X : $S1) (Y : $S2) (Z : $S3) -> ...
@@ -1160,7 +1227,23 @@ end
 [%%expect.error {|
 File "_", lines 7-13, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           module F :
+             functor (Wrong : sig type wrong end)
+               (X : sig module type t module M : t end) -> X.t
+         end
+       is not included in
+         sig
+           module F :
+             functor
+               (X : sig
+                      module type T
+                      module type t = T -> T -> T
+                      module M : t
+                    end)
+               -> X.T -> X.T -> X.T
+         end
        In module F:
        Modules do not match:
          (Wrong : $S1) (X : $S2) X.T X.T -> ...
@@ -1200,7 +1283,33 @@ end
 [%%expect.error {|
 File "_", lines 16-20, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           module F :
+             sig type wrong end ->
+               functor (X : sig module type T end) (Res : X.T) (Res : X.T)
+                 (Res : X.T) -> (X.T with Res)
+         end
+       is not included in
+         sig
+           module F :
+             sig end ->
+               functor
+                 (X : sig
+                        module type T
+                        module type inner =
+                          sig module type t module M : t end
+                        module F :
+                          functor (X : inner) ->
+                            (T -> T -> T) -> sig module type res = X.t end
+                        module Y :
+                          sig
+                            module type t = T -> T -> T
+                            module M : functor (X : T) (Y : T) -> T
+                          end
+                      end)
+                 -> X.F(X.Y)(X.Y.M).res
+         end
        In module F:
        Modules do not match:
          (Arg : $S1) (X : $S2) (Res : X.T) (Res : X.T) (Res : X.T) -> ...
@@ -1625,7 +1734,18 @@ end
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           module F :
+             functor (X : sig type 'a t = 'a list end)
+               (Y : sig type 'a t = ('a * 'a) * 'a X.t end) -> sig end
+         end
+       is not included in
+         sig
+           module F :
+             functor (X : sig type 'a t = 'a * 'a end)
+               (Y : sig type 'a t = 'a X.t * 'a list end) -> sig end
+         end
        In module F:
        Modules do not match:
          (X : $S1) (Y : $S2) -> ...
@@ -1787,7 +1907,22 @@ end
 [%%expect.error {|
 File "_", lines 4-8, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type t
+           module Inner : sig type t end
+           module F :
+             functor (X : sig val f : t val g : Inner.t val h : int end) ->
+               sig end
+         end
+       is not included in
+         sig
+           type t
+           module Inner : sig type t end
+           module F :
+             functor (X : sig val f : t val g : Inner.t val h : float end) ->
+               sig end
+         end
        In module F:
        Modules do not match:
          (X : $S1) -> ...
@@ -1829,7 +1964,22 @@ end
 [%%expect.error {|
 File "_", lines 10-18, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type t
+           module Inner : sig type t end
+           module F :
+             functor (X : sig val f : t val h : int end) (A : a)
+               (Y : sig val f : Inner.t val h : int end) -> sig end
+         end
+       is not included in
+         sig
+           type t
+           module Inner : sig type t end
+           module F :
+             functor (A : a) (X : sig val f : t val h : int end) (A : a)
+               (Y : sig val f : Inner.t val h : int end) -> sig end
+         end
        In module F:
        Modules do not match:
          (X : $S2) (A : a) (Y : $S4) -> ...

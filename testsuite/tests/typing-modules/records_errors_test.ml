@@ -12,7 +12,20 @@ end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type t = {
+             f0 : unit * unit * unit * float * unit * unit * unit;
+             f1 : unit * unit * unit * string * unit * unit * unit;
+           }
+         end
+       is not included in
+         sig
+           type t = {
+             f0 : unit * unit * unit * int * unit * unit * unit;
+             f1 : unit * unit * unit * int * unit * unit * unit;
+           }
+         end
        Type declarations do not match:
          type t = {
            f0 : unit * unit * unit * float * unit * unit * unit;
@@ -52,7 +65,20 @@ end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type t = {
+             f0 : unit * unit * unit * float * unit * unit * unit;
+             f1 : unit * unit * unit * string * unit * unit * unit;
+           }
+         end
+       is not included in
+         sig
+           type t = {
+             mutable f0 : unit * unit * unit * int * unit * unit * unit;
+             f1 : unit * unit * unit * int * unit * unit * unit;
+           }
+         end
        Type declarations do not match:
          type t = {
            f0 : unit * unit * unit * float * unit * unit * unit;

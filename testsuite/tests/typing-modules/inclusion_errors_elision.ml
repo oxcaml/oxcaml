@@ -1,6 +1,6 @@
 (* TEST
  flags = "-keep-original-error-size";
- expect;
+ oxpect;
 *)
 
 
@@ -17,15 +17,8 @@ module C : S = struct
     type a and b and c and d and e and f and g and h
   end
 end
-[%%expect {|
-module A : sig type a and b and c and d end
-module type S = sig module B = A end
-Lines 9-13, characters 15-3:
- 9 | ...............struct
-10 |   module B = struct
-11 |     type a and b and c and d and e and f and g and h
-12 |   end
-13 | end
+[%%expect.error {|
+File "_", lines 1-4, characters 15-3:
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -34,7 +27,7 @@ Error: Signature mismatch:
          end
        is not included in
          S
-       In module "B":
+       In module B:
        Modules do not match:
          sig
            type a = B.a
@@ -57,18 +50,11 @@ module C : S = struct
     and a_type_with_extremely_long_long_long_long_long_long_long_long_name0
   end
 end
-[%%expect {|
-Lines 1-7, characters 15-3:
-1 | ...............struct
-2 |   module B = struct
-3 |     type a and b and c and d and e and f and g and h
-4 |     and a_type_with_extremely_long_long_long_long_long_long_long_long_name
-5 |     and a_type_with_extremely_long_long_long_long_long_long_long_long_name0
-6 |   end
-7 | end
+[%%expect.error {|
+File "_", lines 1-6, characters 15-3:
 Error: Signature mismatch:
        ...
-       In module "B":
+       In module B:
        Modules do not match:
          sig
            type a = B.a
@@ -105,17 +91,8 @@ module D : S = struct
     end
   end
 end
-[%%expect{|
-module A : sig type a and b and c and d end
-module type S = sig module type B = sig module C = A end end
-Lines 11-17, characters 15-3:
-11 | ...............struct
-12 |   module type B = sig
-13 |     module C: sig
-14 |       type a and b and c and d and e and f and g and h
-15 |     end
-16 |   end
-17 | end
+[%%expect.error {|
+File "_", lines 1-6, characters 15-3:
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -135,7 +112,7 @@ Error: Signature mismatch:
            end
        does not match
          module type B = sig module C = A end
-       At position "module type B = <here>"
+       At position module type B = <here>
        Module types do not match:
          sig
            module C :
@@ -143,7 +120,7 @@ Error: Signature mismatch:
          end
        is not equal to
          sig module C = A end
-       At position "module type B = sig module C : <here> end"
+       At position module type B = sig module C : <here> end
        Modules do not match:
          sig
            type a = C.a
@@ -168,22 +145,13 @@ module D : S = struct
     end
   end
 end
-[%%expect{|
-Lines 1-9, characters 15-3:
-1 | ...............struct
-2 |   module type B = sig
-3 |     module C: sig
-4 |       type a and b and c and d and e and f and g and h
-5 |       and a_type_with_extremely_long_long_long_long_long_long_long_long_name
-6 |       and a_type_with_extremely_long_long_long_long_long_long_long_long_name0
-7 |     end
-8 |   end
-9 | end
+[%%expect.error {|
+File "_", lines 1-8, characters 15-3:
 Error: Signature mismatch:
        ...
        ...
        ...
-       At position "module type B = sig module C : <here> end"
+       At position module type B = sig module C : <here> end
        Modules do not match:
          sig
            type a = C.a

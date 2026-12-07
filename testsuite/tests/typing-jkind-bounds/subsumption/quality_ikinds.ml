@@ -231,7 +231,17 @@ end
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type 'a u = 'a constraint 'a = [< `a of string | `b ]
+           type 'a t constraint 'a = [< `a of string | `b ]
+         end
+       is not included in
+         sig
+           type 'a u = 'a constraint 'a = [< `a of string | `b ]
+           type 'a t : value mod global with [< `a of string | `b ] u
+             constraint 'a = [< `a of string | `b ]
+         end
        Type declarations do not match:
          type 'a t constraint 'a = [< `a of string | `b ]
        is not included in
@@ -256,7 +266,17 @@ end
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type 'a u = 'a constraint 'a = [< `a of int -> int | `b ]
+           type 'a t constraint 'a = [< `a of int -> int | `b ]
+         end
+       is not included in
+         sig
+           type 'a u = 'a constraint 'a = [< `a of int -> int | `b ]
+           type 'a t : value mod portable with [< `a of int -> int | `b ] u
+             constraint 'a = [< `a of int -> int | `b ]
+         end
        Type declarations do not match:
          type 'a t constraint 'a = [< `a of int -> int | `b ]
        is not included in
@@ -281,7 +301,17 @@ end
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type 'a u = 'a constraint 'a = [> `a of string | `b ]
+           type 'a t constraint 'a = [> `a of string | `b ]
+         end
+       is not included in
+         sig
+           type 'a u = 'a constraint 'a = [> `a of string | `b ]
+           type 'a t : value mod portable with [> `a of string | `b ] u
+             constraint 'a = [> `a of string | `b ]
+         end
        Type declarations do not match:
          type 'a t constraint 'a = [> `a of string | `b ]
        is not included in

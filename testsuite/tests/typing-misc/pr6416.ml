@@ -259,7 +259,18 @@ end;;
 [%%expect.error {|
 File "_", lines 7-14, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type t
+           class type a = object method m : t end
+           module K : sig type t class type c = object method m : t/2 end end
+         end
+       is not included in
+         sig
+           type t
+           class type a = object method m : t end
+           module K : sig type t class type c = object method m : t end end
+         end
        In module K:
        Modules do not match:
          sig type t = K.t class type c = object method m : t/2 end end

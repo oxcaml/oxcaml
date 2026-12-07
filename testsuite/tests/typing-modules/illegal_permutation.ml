@@ -397,8 +397,62 @@ end
 [%%expect.error {|
 File "_", lines 21-42, characters 4-3:
 Error: Signature mismatch:
-       ...
-       ...
+       Modules do not match:
+         sig
+           module type x =
+             sig
+               module A :
+                 sig
+                   module B :
+                     sig
+                       module C :
+                         functor (X : sig end) (Y : sig end)
+                           (Z : sig ... end) -> sig end
+                     end
+                 end
+             end
+         end
+       is not included in
+         sig
+           module type x =
+             sig
+               module A :
+                 sig
+                   module B :
+                     sig
+                       module C :
+                         functor (X : sig end) (Y : sig end)
+                           (Z : sig ... end) -> sig end
+                     end
+                 end
+             end
+         end
+       Module type declarations do not match:
+         module type x =
+           sig
+             module A :
+               sig
+                 module B :
+                   sig
+                     module C :
+                       functor (X : sig end) (Y : sig end)
+                         (Z : sig module D : sig ... end end) -> sig end
+                   end
+               end
+           end
+       does not match
+         module type x =
+           sig
+             module A :
+               sig
+                 module B :
+                   sig
+                     module C :
+                       functor (X : sig end) (Y : sig end)
+                         (Z : sig module D : sig ... end end) -> sig end
+                   end
+               end
+           end
        At position module type x = <here>
        Illegal permutation of runtime components in a module type.
          For example,

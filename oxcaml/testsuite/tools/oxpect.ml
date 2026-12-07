@@ -330,9 +330,14 @@ let instrument (ss : Parsetree.structure) =
   let ss = go 0 ss in
   File.of_phrases (List.rev !phrases) [], ss
 
+(* As in the expect tool *)
+let keep_original_error_size = ref false
+
 let run filename =
   Clflags.set_target Native;
   Clflags.continue_on_type_error := true;
+  (* Long messages aren't truncated, as in the expect tool *)
+  if not !keep_original_error_size then Clflags.error_size := 0;
   Clflags.zap_mliless_modality_to_id := true;
   Clflags.locations := false;
   Clflags.unique_ids := false;
@@ -505,9 +510,14 @@ let () =
   let usage = "Usage: oxpect <options> <file>\nOptions are:" in
   let files = ref [] in
   Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
-  Arg.parse (Arg.align Options.list) (fun f -> files := f :: !files) usage;
+  let options =
+    ("-keep-original-error-size", Arg.Set keep_original_error_size,
+     " Truncate long error messages as the compiler would")
+    :: Options.list
+  in
+  Arg.parse (Arg.align options) (fun f -> files := f :: !files) usage;
   match !files with
   | [ filename ] -> run filename
   | _ ->
-    Arg.usage (Arg.align Options.list) usage;
+    Arg.usage (Arg.align options) usage;
     exit 2

@@ -157,7 +157,20 @@ end
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           val f :
+             (< m : 'c @ [< global many uncontended forkable unyielding read_write] ->
+                    'd @ [< global many uncontended forkable unyielding read_write] ->
+                    'a @ [> 'm mod global many forkable unyielding] as 'b >
+              as 'a) @ [< 'm mod aliased] ->
+             'b @ [> close('m) mod many | stateful]
+         end
+       is not included in
+         sig
+           val f :
+             (< m : 'c -> 'd -> 'a > as 'a) @ contended -> 'c -> 'd -> 'a
+         end
        Values do not match:
          val f :
            (< m : 'c @ [< global many uncontended forkable unyielding read_write] ->

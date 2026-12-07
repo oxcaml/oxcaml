@@ -491,7 +491,18 @@ end
 [%%expect.error {|
 File "_", lines 6-12, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           module Plain : sig val f : int -> int end
+           module type S_plain =
+             sig module M : sig val f : int -> int end end
+         end @ nonportable
+       is not included in
+         sig
+           module Plain : sig val f : int -> int @@ portable end
+           module type S_plain =
+             sig module M : sig val f : int -> int @@ portable end end
+         end @ nonportable
        In module Plain:
        Modules do not match:
          sig val f : int -> int end @ nonportable
