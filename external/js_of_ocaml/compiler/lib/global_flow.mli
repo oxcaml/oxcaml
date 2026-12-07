@@ -75,6 +75,17 @@ type state =
            This is to avoid repeated computations *)
   ; function_call_sites : Var.t list Var.Hashtbl.t
         (* Known call sites of each functions *)
+  ; multi_call_sites : Var.t Var.Hashtbl.t
+        (* A call to a function returning several values ([Let_multi])
+           does not bind a single variable, so we use a fresh variable
+           (which does not occur in the program) to stand for the
+           call site, as the bound variable does for other calls. This
+           maps the first variable bound by the call to it. *)
+  ; multi_call_results : Var.t list Var.Hashtbl.t
+        (* The variables bound by each such call site *)
+  ; multi_return_values : Var.t list list Var.Map.t
+        (* The lists of variables returned by each function returning
+           several values *)
   ; fast : bool
   }
 

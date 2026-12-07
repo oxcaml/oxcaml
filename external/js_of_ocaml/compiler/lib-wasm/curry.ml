@@ -33,7 +33,7 @@ module Make (Target : Target_sig.S) = struct
       ~init:(return ())
       l
 
-  let call ?typ ~cps ~arity closure args =
+  let call ?typ ~cps ~arity ?(results = 1) closure args =
     let funct = Var.fresh () in
     let* closure = tee ?typ funct closure in
     let args = args @ [ closure ] in
@@ -41,6 +41,7 @@ module Make (Target : Target_sig.S) = struct
       Memory.load_function_pointer
         ~cps
         ~arity
+        ~results
         ~skip_cast:(Option.is_some typ)
         (load funct)
     in
@@ -60,7 +61,7 @@ module Make (Target : Target_sig.S) = struct
      call
         (load_func (local.get closure_0)) (field 3 (local.get closure_1)) (field 3 (local.get closure_2)) ... (local.get closure_{n - m})) (local.get x1) ... (local.get xm) (local.get closure_0))
   *)
-  let curry_app ~context ~arity m ~name =
+  let curry_app ~context ~arity ~results m ~name =
     let args =
       List.init ~f:(fun i -> Code.Var.fresh_n (Printf.sprintf "x_%d" i)) ~len:m
     in
@@ -79,13 +80,14 @@ module Make (Target : Target_sig.S) = struct
               ?typ:closure_typ
               ~cps:false
               ~arity
+              ~results
               (load closure)
               (List.append args args')
           in
           instr (W.Push e)
         else
           let* load_arg, load_closure, closure_typ =
-            Closure.curry_load ~cps:false ~arity m closure
+            Closure.curry_load ~cps:false ~arity ~results m closure
           in
           let* x = load_arg in
           let closure' = Code.Var.fresh_n "f" in
@@ -100,7 +102,7 @@ module Make (Target : Target_sig.S) = struct
       { name
       ; exported_name = None
       ; typ = None
-      ; signature = Type.func_type 1
+      ; signature = Type.func_type ~results 1
       ; param_names
       ; locals
       ; body
@@ -108,17 +110,17 @@ module Make (Target : Target_sig.S) = struct
 
   let curry_name n m = Printf.sprintf "curry_%d_%d" n m
 
-  let rec curry ~context ~arity m ~name =
+  let rec curry ~context ~arity ~results m ~name =
     assert (m > 1);
     let name', functions =
       if m = 2
       then
         let nm = Var.fresh_n (curry_app_name arity 1) in
-        let func = curry_app ~context ~arity 1 ~name:nm in
+        let func = curry_app ~context ~arity ~results 1 ~name:nm in
         nm, [ func ]
       else
         let nm = Var.fresh_n (curry_name arity (m - 1)) in
-        let functions = curry ~context ~arity (m - 1) ~name:nm in
+        let functions = curry ~context ~arity ~results (m - 1) ~name:nm in
         nm, functions
     in
     let x = Code.Var.fresh_n "x" in
@@ -127,7 +129,8 @@ module Make (Target : Target_sig.S) = struct
       let* () = no_event in
       let* _ = add_var x in
       let* _ = add_var f in
-      push (Closure.curry_allocate ~cps:false ~arity m ~f:name' ~closure:f ~arg:x)
+      push
+        (Closure.curry_allocate ~cps:false ~arity ~results m ~f:name' ~closure:f ~arg:x)
     in
     let param_names = [ x; f ] in
     let locals, body = function_body ~context ~param_names ~body in
@@ -142,7 +145,7 @@ module Make (Target : Target_sig.S) = struct
       }
     :: functions
 
-  let curry ~arity ~name = curry ~arity arity ~name
+  let curry ~arity ~results ~name = curry ~arity ~results arity ~name
 
   let cps_curry_app_name n m = Printf.sprintf "cps_curry_app %d_%d" n m
 
@@ -234,9 +237,12 @@ module Make (Target : Target_sig.S) = struct
 
   let cps_curry ~arity ~name = cps_curry ~arity arity ~name
 
-  let apply ~context ~arity ~name =
+  let apply ~context ~arity ~results ~name =
     (* The arity 0 case can happen in OxCaml, which drops void arguments. *)
     assert (arity <> 1);
+    (* Calls with at most one argument of functions that return several
+       values are compiled as exact calls. *)
+    assert (results = 1 || arity > 1);
     let l =
       List.rev
         (List.init ~len:arity ~f:(fun i -> Code.Var.fresh_n (Printf.sprintf "x%d" i)))
@@ -250,14 +256,21 @@ module Make (Target : Target_sig.S) = struct
         f
         ~cps:false
         ~arity
+        ~results
         (fun ~typ closure ->
           let* l = expression_list load l in
-          call ?typ ~cps:false ~arity closure l)
+          call ?typ ~cps:false ~arity ~results closure l)
         (let rec build_applies y l =
            match l with
            | [] ->
                let* y = y in
                instr (Push y)
+           | [ x ] when results > 1 ->
+               (* The application to the last argument returns the
+                  values. *)
+               let* x = load x in
+               let* e = call ~cps:false ~arity:1 ~results y [ x ] in
+               instr (Push e)
            | x :: rem ->
                let* x = load x in
                build_applies (call ~cps:false ~arity:1 y [ x ]) rem
@@ -270,7 +283,31 @@ module Make (Target : Target_sig.S) = struct
       { name
       ; exported_name = None
       ; typ = None
-      ; signature = Type.primitive_type (arity + 1)
+      ; signature = Type.func_type ~results arity
+      ; param_names
+      ; locals
+      ; body
+      }
+
+  (* The first code pointer of the closures of functions that return
+     several values and take a single argument (see
+     [Gc_target.Type.code_pointer_fields]). It is never called. *)
+  let multi_return_stub ~context ~name =
+    let x = Code.Var.fresh_n "x" in
+    let f = Code.Var.fresh_n "f" in
+    let body =
+      let* () = no_event in
+      let* _ = add_var x in
+      let* _ = add_var f in
+      instr W.Unreachable
+    in
+    let param_names = [ x; f ] in
+    let locals, body = function_body ~context ~param_names ~body in
+    W.Function
+      { name
+      ; exported_name = None
+      ; typ = None
+      ; signature = Type.func_type 1
       ; param_names
       ; locals
       ; body
@@ -355,9 +392,14 @@ module Make (Target : Target_sig.S) = struct
   let f ~context =
     IntMap.iter
       (fun arity name ->
-        let f = apply ~context ~arity ~name in
+        let f = apply ~context ~arity ~results:1 ~name in
         context.other_fields <- f :: context.other_fields)
       context.apply_funs;
+    List.iter
+      ~f:(fun ((arity, results), name) ->
+        let f = apply ~context ~arity ~results ~name in
+        context.other_fields <- f :: context.other_fields)
+      context.multi_apply_funs;
     IntMap.iter
       (fun arity name ->
         let f = cps_apply ~context ~arity ~name in
@@ -365,9 +407,14 @@ module Make (Target : Target_sig.S) = struct
       context.cps_apply_funs;
     IntMap.iter
       (fun arity name ->
-        let l = curry ~context ~arity ~name in
+        let l = curry ~context ~arity ~results:1 ~name in
         context.other_fields <- List.rev_append l context.other_fields)
       context.curry_funs;
+    List.iter
+      ~f:(fun ((arity, results), name) ->
+        let l = curry ~context ~arity ~results ~name in
+        context.other_fields <- List.rev_append l context.other_fields)
+      context.multi_curry_funs;
     IntMap.iter
       (fun arity name ->
         let l = cps_curry ~context ~arity ~name in
@@ -382,5 +429,11 @@ module Make (Target : Target_sig.S) = struct
       (fun arity name ->
         let f = dummy ~context ~cps:true ~arity ~name in
         context.other_fields <- f :: context.other_fields)
-      context.cps_dummy_funs
+      context.cps_dummy_funs;
+    (* Last, as the currying functions use it. *)
+    Option.iter
+      ~f:(fun name ->
+        let f = multi_return_stub ~context ~name in
+        context.other_fields <- f :: context.other_fields)
+      context.multi_return_stub
 end

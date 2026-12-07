@@ -30,6 +30,8 @@ module Flag : sig
 
   val optcall : unit -> bool
 
+  val multi_return : unit -> bool
+
   val shortvar : unit -> bool
 
   val compact : unit -> bool

@@ -227,27 +227,43 @@ module Type = struct
   let primitive_type n =
     { W.params = List.init ~len:n ~f:(fun _ -> value); result = [ value ] }
 
-  let func_type n = primitive_type (n + 1)
+  let func_type ?(results = 1) n =
+    { W.params = List.init ~len:(n + 1) ~f:(fun _ -> value)
+    ; result = List.init ~len:results ~f:(fun _ -> value)
+    }
 
-  let function_type ~cps n =
+  (* Functions that return several values ([results > 1], see
+     [Multi_return]) are never in CPS. *)
+  let function_type ~cps ?(results = 1) n =
+    assert (results = 1 || not cps);
     let n = if cps then n + 1 else n in
-    register_type (Printf.sprintf "function_%d" n) (fun () ->
-        return { supertype = None; final = true; typ = W.Func (func_type n) })
+    register_type
+      (if results = 1
+       then Printf.sprintf "function_%d" n
+       else Printf.sprintf "function_%d_r%d" n results)
+      (fun () ->
+        return { supertype = None; final = true; typ = W.Func (func_type ~results n) })
 
   let ref_field ty =
     { W.mut = false; typ = W.Value (Ref { nullable = false; typ = Type ty }) }
 
-  let code_pointer_fields ~cps arity =
+  (* The closure of a function that returns several values and takes
+     at least one parameter always has two code pointers. As for any
+     closure, the first one is for calls with a single argument that
+     return a single value; when the function has several parameters,
+     it is the currying function, and otherwise it is a function that
+     is never called. The second one is the function itself. *)
+  let code_pointer_fields ~cps ?(results = 1) arity =
     match arity with
     | 0 ->
-        let* fun_ty = function_type ~cps 0 in
+        let* fun_ty = function_type ~cps ~results 0 in
         return [ ref_field fun_ty ]
-    | 1 ->
+    | 1 when results = 1 ->
         let* fun_ty = function_type ~cps 1 in
         return [ ref_field fun_ty ]
     | _ ->
         let* fun_ty = function_type ~cps 1 in
-        let* fun_ty' = function_type ~cps arity in
+        let* fun_ty' = function_type ~cps ~results arity in
         return [ ref_field fun_ty; ref_field fun_ty' ]
 
   let closure_type_1 ~cps =
@@ -265,8 +281,20 @@ module Type = struct
         let* fields = code_pointer_fields ~cps 1 in
         return { supertype = Some cl_typ; final = false; typ = W.Struct fields })
 
-  let closure_type ~usage ~cps arity =
-    if arity = 1
+  let closure_type ~usage ~cps ?(results = 1) arity =
+    if results > 1
+    then
+      register_type (Printf.sprintf "closure_%d_r%d" arity results) (fun () ->
+          let* supertype =
+            if arity = 0
+            then return None
+            else
+              let* cl_typ = closure_type_1 ~cps in
+              return (Some cl_typ)
+          in
+          let* fields = code_pointer_fields ~cps ~results arity in
+          return { supertype; final = false; typ = W.Struct fields })
+    else if arity = 1
     then
       match usage with
       | `Alloc -> closure_last_arg_type ~cps
@@ -300,7 +328,7 @@ module Type = struct
         })
       env_type
 
-  let env_type ~cps ~arity ~no_code_pointer ~env_type_id ~env_type =
+  let env_type ~cps ~arity ?(results = 1) ~no_code_pointer ~env_type_id ~env_type () =
     register_type
       (if no_code_pointer
        then
@@ -312,6 +340,8 @@ module Type = struct
          else Printf.sprintf "env_%d" env_type_id
        else if cps
        then Printf.sprintf "cps_env_%d_%d" arity env_type_id
+       else if results > 1
+       then Printf.sprintf "env_%d_r%d_%d" arity results env_type_id
        else Printf.sprintf "env_%d_%d" arity env_type_id)
       (fun () ->
         if no_code_pointer
@@ -319,8 +349,8 @@ module Type = struct
           return
             { supertype = None; final = true; typ = W.Struct (make_env_type env_type) }
         else
-          let* cl_typ = closure_type ~usage:`Alloc ~cps arity in
-          let* code_pointers = code_pointer_fields ~cps arity in
+          let* cl_typ = closure_type ~usage:`Alloc ~cps ~results arity in
+          let* code_pointers = code_pointer_fields ~cps ~results arity in
           return
             { supertype = Some cl_typ
             ; final = true
@@ -343,8 +373,15 @@ module Type = struct
                 @ make_env_type env_type)
           })
 
-  let rec_closure_type ~cps ~arity ~no_code_pointer ~function_count ~env_type_id ~env_type
-      =
+  let rec_closure_type
+      ~cps
+      ~arity
+      ?(results = 1)
+      ~no_code_pointer
+      ~function_count
+      ~env_type_id
+      ~env_type
+      () =
     register_type
       (if no_code_pointer
        then
@@ -353,6 +390,14 @@ module Type = struct
          else Printf.sprintf "closure_rec_%d_%d" function_count env_type_id
        else if cps
        then Printf.sprintf "cps_closure_rec_%d_%d_%d" arity function_count env_type_id
+       else if results > 1
+       then
+         Printf.sprintf
+           "closure_rec_%d_r%d_%d_%d"
+           arity
+           results
+           function_count
+           env_type_id
        else Printf.sprintf "closure_rec_%d_%d_%d" arity function_count env_type_id)
       (fun () ->
         let* env_ty = rec_env_type ~function_count ~env_type_id ~env_type in
@@ -369,8 +414,8 @@ module Type = struct
                   ]
             }
         else
-          let* cl_typ = closure_type ~usage:`Alloc ~cps arity in
-          let* code_pointers = code_pointer_fields ~cps arity in
+          let* cl_typ = closure_type ~usage:`Alloc ~cps ~results arity in
+          let* code_pointers = code_pointer_fields ~cps ~results arity in
           return
             { supertype = Some cl_typ
             ; final = true
@@ -383,18 +428,31 @@ module Type = struct
                     ])
             })
 
-  let rec curry_type ~cps arity m =
+  (* The closure for the partial application of a function of arity
+     [arity] that expects [m - 1] more arguments. When [m = 2], it is
+     applied to the last argument, so it returns as many values as the
+     function. *)
+  let rec curry_type ~cps ?(results = 1) arity m =
     register_type
       (if cps
        then Printf.sprintf "cps_curry_%d_%d" arity m
+       else if results > 1
+       then Printf.sprintf "curry_%d_%d_r%d" arity m results
        else Printf.sprintf "curry_%d_%d" arity m)
       (fun () ->
-        let* cl_typ = closure_type ~usage:(if m = 2 then `Alloc else `Access) ~cps 1 in
-        let* common = code_pointer_fields ~cps 1 in
+        let last_results = if m = 2 then results else 1 in
+        let* cl_typ =
+          closure_type
+            ~usage:(if m = 2 then `Alloc else `Access)
+            ~cps
+            ~results:last_results
+            1
+        in
+        let* common = code_pointer_fields ~cps ~results:last_results 1 in
         let* cl_ty =
           if m = arity
-          then closure_type ~usage:`Alloc ~cps arity
-          else curry_type ~cps arity (m + 1)
+          then closure_type ~usage:`Alloc ~cps ~results arity
+          else curry_type ~cps ~results arity (m + 1)
         in
         return
           { supertype = Some cl_typ
@@ -1078,21 +1136,25 @@ module Memory = struct
 
   let set_field e idx e' = wasm_array_set e (Arith.const (Int32.of_int (idx + 1))) e'
 
-  let env_start ~no_code_pointer arity =
+  let env_start ~no_code_pointer ?(results = 1) arity =
     if no_code_pointer
     then 0
     else
       match arity with
-      | 0 | 1 -> 1
+      | 0 -> 1
+      | 1 when results = 1 -> 1
       | _ -> 2
 
-  let load_function_pointer ~cps ~arity ?(skip_cast = false) closure =
+  let load_function_pointer ~cps ~arity ?(results = 1) ?(skip_cast = false) closure =
     let arity = if cps then arity - 1 else arity in
-    let* ty = Type.closure_type ~usage:`Access ~cps arity in
-    let* fun_ty = Type.function_type ~cps arity in
+    let* ty = Type.closure_type ~usage:`Access ~cps ~results arity in
+    let* fun_ty = Type.function_type ~cps ~results arity in
     let casted_closure = if skip_cast then closure else wasm_cast ty closure in
     let* e =
-      wasm_struct_get ty casted_closure (env_start ~no_code_pointer:false arity - 1)
+      wasm_struct_get
+        ty
+        casted_closure
+        (env_start ~no_code_pointer:false ~results arity - 1)
     in
     return (fun_ty, e)
 
@@ -1110,8 +1172,8 @@ module Memory = struct
     in
     return (cl_typ, e)
 
-  let check_function_arity f ~cps ~arity if_match if_mismatch =
-    let* fun_ty = Type.closure_type ~usage:`Access ~cps arity in
+  let check_function_arity f ~cps ~arity ?(results = 1) if_match if_mismatch =
+    let* fun_ty = Type.closure_type ~usage:`Access ~cps ~results arity in
     let* closure = load f in
     let* () =
       drop
@@ -1441,29 +1503,34 @@ module Closure = struct
            free_variables));
     let _, arity = List.find ~f:(fun (f', _) -> Code.Var.equal f f') info.functions in
     let arity = if cps then arity - 1 else arity in
-    let* curry_fun =
-      if arity > 1 && not no_code_pointer then need_curry_fun ~cps ~arity else return f
+    let results = info.results in
+    let* code_pointers =
+      if no_code_pointer
+      then return []
+      else
+        match arity with
+        | 0 -> return [ W.RefFunc f ]
+        | 1 when results = 1 -> return [ W.RefFunc f ]
+        | 1 ->
+            let* stub = need_multi_return_stub in
+            return [ W.RefFunc stub; RefFunc f ]
+        | _ ->
+            let* curry_fun = need_curry_fun ~cps ~arity ~results () in
+            return [ W.RefFunc curry_fun; RefFunc f ]
     in
     if List.is_empty free_variables
     then
       let* typ =
         if no_code_pointer
         then Type.empty_closure_type ()
-        else Type.closure_type ~usage:`Alloc ~cps arity
+        else Type.closure_type ~usage:`Alloc ~cps ~results arity
       in
       let name = Code.Var.fork f in
       let* () =
         register_global
           name
           { mut = false; typ = Type.value }
-          (W.StructNew
-             ( typ
-             , if no_code_pointer
-               then []
-               else
-                 match arity with
-                 | 0 | 1 -> [ W.RefFunc f ]
-                 | _ -> [ RefFunc curry_fun; RefFunc f ] ))
+          (W.StructNew (typ, code_pointers))
       in
       return (W.GlobalGet name)
     else
@@ -1479,18 +1546,11 @@ module Closure = struct
       match info.Closure_conversion.functions with
       | [] -> assert false
       | [ _ ] ->
-          let* typ = Type.env_type ~cps ~arity ~no_code_pointer ~env_type_id ~env_type in
+          let* typ =
+            Type.env_type ~cps ~arity ~results ~no_code_pointer ~env_type_id ~env_type ()
+          in
           let* l = expression_list load free_variables in
-          return
-            (W.StructNew
-               ( typ
-               , (if no_code_pointer
-                  then []
-                  else
-                    match arity with
-                    | 0 | 1 -> [ W.RefFunc f ]
-                    | _ -> [ RefFunc curry_fun; RefFunc f ])
-                 @ l ))
+          return (W.StructNew (typ, code_pointers @ l))
       | (g, _) :: _ as functions ->
           let function_count = List.length functions in
           let* env_typ = Type.rec_env_type ~function_count ~env_type_id ~env_type in
@@ -1518,23 +1578,16 @@ module Closure = struct
             Type.rec_closure_type
               ~cps
               ~arity
+              ~results
               ~no_code_pointer
               ~function_count
               ~env_type_id
               ~env_type
+              ()
           in
           let res =
             let* env = env in
-            return
-              (W.StructNew
-                 ( typ
-                 , (if no_code_pointer
-                    then []
-                    else
-                      match arity with
-                      | 0 | 1 -> [ W.RefFunc f ]
-                      | _ -> [ RefFunc curry_fun; RefFunc f ])
-                   @ [ env ] ))
+            return (W.StructNew (typ, code_pointers @ [ env ]))
           in
           if is_last_fun functions f
           then
@@ -1566,11 +1619,19 @@ module Closure = struct
       let env_type_id = Option.value ~default:(-1) info.id in
       let _, arity = List.find ~f:(fun (f', _) -> Code.Var.equal f f') info.functions in
       let arity = if cps then arity - 1 else arity in
-      let offset = Memory.env_start ~no_code_pointer arity in
+      let results = info.results in
+      let offset = Memory.env_start ~no_code_pointer ~results arity in
       match info.Closure_conversion.functions with
       | [ _ ] ->
           let* typ =
-            Type.env_type ~cps ~arity ~no_code_pointer ~env_type_id ~env_type:[]
+            Type.env_type
+              ~cps
+              ~arity
+              ~results
+              ~no_code_pointer
+              ~env_type_id
+              ~env_type:[]
+              ()
           in
           let* _ = add_var f in
           let env = Code.Var.fresh_n "env" in
@@ -1594,10 +1655,12 @@ module Closure = struct
             Type.rec_closure_type
               ~cps
               ~arity
+              ~results
               ~no_code_pointer
               ~function_count
               ~env_type_id
               ~env_type:[]
+              ()
           in
           let* _ = add_var f in
           let env = Code.Var.fresh_n "env" in
@@ -1617,27 +1680,37 @@ module Closure = struct
                ~init:(0, return ())
                (List.map ~f:fst functions @ free_variables))
 
-  let curry_allocate ~cps ~arity m ~f ~closure ~arg =
-    let* ty = Type.curry_type ~cps arity m in
+  let curry_allocate ~cps ~arity ?(results = 1) m ~f ~closure ~arg =
+    let* ty = Type.curry_type ~cps ~results arity m in
     let* cl_ty =
       if m = arity
-      then Type.closure_type ~usage:`Alloc ~cps arity
-      else Type.curry_type ~cps arity (m + 1)
+      then Type.closure_type ~usage:`Alloc ~cps ~results arity
+      else Type.curry_type ~cps ~results arity (m + 1)
     in
     let* closure = Memory.wasm_cast cl_ty (load closure) in
     let* arg = load arg in
-    return (W.StructNew (ty, [ W.RefFunc f; closure; arg ]))
+    let* code_pointers =
+      if m = 2 && results > 1
+      then
+        (* [f] returns several values *)
+        let* stub = need_multi_return_stub in
+        return [ W.RefFunc stub; RefFunc f ]
+      else return [ W.RefFunc f ]
+    in
+    return (W.StructNew (ty, code_pointers @ [ closure; arg ]))
 
-  let curry_load ~cps ~arity m closure =
+  let curry_load ~cps ~arity ?(results = 1) m closure =
     let m = m + 1 in
-    let* ty = Type.curry_type ~cps arity m in
+    let* ty = Type.curry_type ~cps ~results arity m in
     let* cl_ty =
       if m = arity
-      then Type.closure_type ~usage:`Alloc ~cps arity
-      else Type.curry_type ~cps arity (m + 1)
+      then Type.closure_type ~usage:`Alloc ~cps ~results arity
+      else Type.curry_type ~cps ~results arity (m + 1)
     in
     let cast e = if m = 2 then Memory.wasm_cast ty e else e in
-    let offset = Memory.env_start ~no_code_pointer:false 1 in
+    let offset =
+      Memory.env_start ~no_code_pointer:false ~results:(if m = 2 then results else 1) 1
+    in
     return
       ( Memory.wasm_struct_get ty (cast (load closure)) (offset + 1)
       , Memory.wasm_struct_get ty (cast (load closure)) offset
@@ -1649,7 +1722,9 @@ module Closure = struct
     let arity = if cps then 1 else if arity > 4 then 1 else arity in
     let* dummy_fun = need_dummy_fun ~cps ~arity in
     let* ty = Type.dummy_closure_type ~cps ~arity in
-    let* curry_fun = if arity > 1 then need_curry_fun ~cps ~arity else return dummy_fun in
+    let* curry_fun =
+      if arity > 1 then need_curry_fun ~cps ~arity () else return dummy_fun
+    in
     let* cl_typ = Type.closure_type ~usage:`Alloc ~cps arity in
     let closure_contents =
       match arity with

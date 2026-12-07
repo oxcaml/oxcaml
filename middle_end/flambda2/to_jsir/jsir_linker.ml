@@ -103,8 +103,8 @@ let renumber (file : Jsir.jsir_file) ~first_var ~first_addr =
       (fun pc exits ->
         match (Jsir.Addr.Map.find pc blocks).branch with
         | Stop -> pc :: exits
-        | Return _ | Raise _ | Branch _ | Cond _ | Switch _ | Pushtrap _
-        | Poptrap _ ->
+        | Return _ | Return_multi _ | Raise _ | Branch _ | Cond _ | Switch _
+        | Pushtrap _ | Poptrap _ ->
           exits)
       start blocks []
   in
@@ -132,9 +132,12 @@ let rec remove_consecutive_events (body : Jsir.instr list) : Jsir.instr list =
     let body = remove_consecutive_events body in
     match body with
     | Jsir.Event _ :: _ -> body
-    | (Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _) :: _ | [] ->
+    | (Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Let_multi _)
+      :: _
+    | [] ->
       instr :: body)
-  | ((Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _) as instr)
+  | ((Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Let_multi _)
+     as instr)
     :: body ->
     instr :: remove_consecutive_events body
 
@@ -150,7 +153,8 @@ let registers_symbol ~register_globals (instr : Jsir.instr) =
               | Ult ),
               _ )
         | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Special _ ) )
-  | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
+  | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ | Let_multi _
+    ->
     false
 
 let rec reachable_units (units : unit_ list) =
@@ -224,7 +228,8 @@ let link ~register_globals (files : Jsir.jsir_file list) =
   let keep_instr (instr : Jsir.instr) =
     match instr with
     | Let (v, _) when Jsir.Var.Map.mem v subst -> false
-    | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
+    | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _
+    | Let_multi _ ->
       not (registers_symbol ~register_globals instr)
   in
   let rec merge blocks (units : unit_ list) =

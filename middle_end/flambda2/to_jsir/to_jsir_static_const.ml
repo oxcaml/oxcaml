@@ -332,9 +332,13 @@ let prepare_code ~env ~res ~code_id code =
       let loc =
         To_jsir_result.parse_info_of_debuginfo (Code0.dbg code) ~pos:`End
       in
+      let results =
+        To_jsir_shared.results_of_arity
+          (Code_metadata.result_arity (Code0.code_metadata code))
+      in
       let env =
         To_jsir_env.add_code_id env code_id ~addr ~params ~closure
-          ~closure_bound_with_code ~hint ~loc
+          ~closure_bound_with_code ~hint ~loc ~results
       in
       let function_slots =
         Name_occurrences.all_function_slots_at_normal_mode free_names
@@ -360,14 +364,14 @@ let prepare_code ~env ~res ~code_id code =
       env, res)
 
 let code_closure ~env ~res code_id =
-  let ({ addr; params; closure; closure_bound_with_code; hint; loc }
+  let ({ addr; params; closure; closure_bound_with_code; hint; loc; results }
         : To_jsir_env.code_id) =
     To_jsir_env.get_code_id_exn env code_id
   in
   if closure_bound_with_code
   then
     To_jsir_result.add_instr_exn res
-      (Let (closure, Closure (params, (addr, []), (hint, loc))))
+      (Let (closure, Closure (params, (addr, []), (hint, loc, results))))
   else res
 
 let code ~env ~res ~translate_body ~code_id code =
@@ -390,7 +394,8 @@ let code ~env ~res ~translate_body ~code_id code =
              closure;
              closure_bound_with_code = _;
              hint = _;
-             loc = _
+             loc = _;
+             results
            }
             : To_jsir_env.code_id) =
         To_jsir_env.get_code_id_exn env code_id
@@ -411,7 +416,7 @@ let code ~env ~res ~translate_body ~code_id code =
         translate_body
           ~env:
             (To_jsir_env.enter_function_body env_with_params
-               ~return_continuation ~exn_continuation)
+               ~return_continuation ~exn_continuation ~results)
           ~res body
       in
       env, res)

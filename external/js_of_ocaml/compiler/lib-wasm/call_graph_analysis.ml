@@ -29,20 +29,40 @@ let get_approx info x =
   then Var.Tbl.get info.Global_flow.info_approximation x
   else Top
 
+(* Number of values that the function [g] returns *)
+let closure_results info g =
+  if Var.idx g < Array.length info.Global_flow.info_defs
+  then
+    match info.Global_flow.info_defs.(Var.idx g) with
+    | Expr (Closure (_, _, (_, _, results))) -> Some results
+    | Expr _ | Phi _ -> None
+  else None
+
 let block_deps ~info ~non_escaping ~ambiguous ~blocks pc =
   let block = Addr.Map.find pc blocks in
+  (* A call that expects [results] values *)
+  let call f ~exact ~results =
+    match get_approx info f with
+    | Top -> ()
+    | Values { known; others } ->
+        if
+          (not exact)
+          || others
+          || Var.Set.compare_cardinal_with known 1 > 0
+          || Var.Set.exists
+               (fun g ->
+                 match closure_results info g with
+                 | Some results' -> results <> results'
+                 | None -> false)
+               known
+        then Var.Set.iter (fun x -> Var.Hashtbl.replace ambiguous x ()) known;
+        if debug ()
+        then Format.eprintf "CALL others:%b known:%d@." others (Var.Set.cardinal known)
+  in
   List.iter block.body ~f:(fun i ->
       match i with
-      | Let (_, Apply { f; exact; _ }) -> (
-          match get_approx info f with
-          | Top -> ()
-          | Values { known; others } ->
-              if (not exact) || others || Var.Set.compare_cardinal_with known 1 > 0
-              then Var.Set.iter (fun x -> Var.Hashtbl.replace ambiguous x ()) known;
-              if debug ()
-              then
-                Format.eprintf "CALL others:%b known:%d@." others (Var.Set.cardinal known)
-          )
+      | Let (_, Apply { f; exact; _ }) -> call f ~exact ~results:1
+      | Let_multi (l, { f; exact; _ }) -> call f ~exact ~results:(List.length l)
       | Let (x, Closure _) -> (
           match get_approx info x with
           | Top -> ()

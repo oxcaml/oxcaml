@@ -46,12 +46,17 @@ val return_continuation : t -> Continuation.t
 
 val exn_continuation : t -> Continuation.t
 
+(** The number of values that the function being translated returns (see
+    [To_jsir_shared.results_of_arity]). *)
+val results : t -> int
+
 (** Enter a function body, with the corresponding return and exception
-    continuations. *)
+    continuations, and the number of values it returns. *)
 val enter_function_body :
   t ->
   return_continuation:Continuation.t ->
   exn_continuation:Continuation.t ->
+  results:int ->
   t
 
 (** Whether the code being translated is the topleel code of the compilation
@@ -137,13 +142,16 @@ type code_id =
             [Set_of_closures] containing this code. *)
     hint : Optimization_hint.closure_hint option;
         (** The optimisation hint to attach to closures of this code. *)
-    loc : Parse_info.t option
+    loc : Parse_info.t option;
         (** The source location to attach to closures of this code. *)
+    results : int
+        (** The number of values this code returns (see
+            [To_jsir_shared.results_of_arity]). *)
   }
 
 (** Map a Flambda2 code ID to the address of the corresponding JSIR block, its
-    parameters, the JSIR varible corresponding to its closure, and the hint and
-    location for its closures. *)
+    parameters, the JSIR varible corresponding to its closure, and the hint,
+    location and number of results for its closures. *)
 val add_code_id :
   t ->
   Code_id.t ->
@@ -153,6 +161,7 @@ val add_code_id :
   closure_bound_with_code:bool ->
   hint:Optimization_hint.closure_hint option ->
   loc:Parse_info.t option ->
+  results:int ->
   t
 
 (** Map a Flambda2 function slot to the corresponding JSIR closure variable. *)

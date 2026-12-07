@@ -71,6 +71,8 @@ module Flag = struct
 
   let optcall = o ~name:"optcall" ~default:true
 
+  let multi_return = o ~name:"multi-return" ~default:true
+
   let inline = o ~name:"inline" ~default:true
 
   let effects = o ~name:"effects" ~default:false

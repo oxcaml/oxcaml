@@ -822,6 +822,7 @@ let rec do_not_raise pc visited rewrite blocks =
         | Offset_ref (_, _)
         | Set_field (_, _, _, _)
         | Assign _ -> ()
+        | Let_multi _ -> raise May_raise
         | Let (_, e) -> (
             match e with
             | Block (_, _, _, _) | Field (_, _, _) | Constant _ | Closure _ -> ()
@@ -832,7 +833,7 @@ let rec do_not_raise pc visited rewrite blocks =
             | Prim (_, _) -> ()));
     match b.branch with
     | Raise _ -> raise May_raise
-    | Stop | Return _ -> visited, rewrite
+    | Stop | Return _ | Return_multi _ -> visited, rewrite
     | Poptrap _ -> visited, pc :: rewrite
     | Branch (pc, _) -> do_not_raise pc visited rewrite blocks
     | Cond (_, (pc1, _), (pc2, _)) ->

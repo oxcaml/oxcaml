@@ -1746,7 +1746,7 @@ let rec translate_expr ctx loc x e level : (_ * J.statement_list) Expr_builder.t
       let* cx = access ~ctx x in
       let* () = info mutable_p in
       return (Mlvalue.Block.field cx n, [])
-  | Closure (args, ((pc, _) as cont), (_, cloc)) ->
+  | Closure (args, ((pc, _) as cont), (_, cloc, _)) ->
       let loc = source_location cloc in
       let fv = Addr.Map.find pc ctx.freevars in
       let clo = compile_closure ctx cont cloc in
@@ -2111,6 +2111,9 @@ and translate_instr ctx expr_queue loc instr =
          return
            [ J.Expression_statement (J.EBin (J.Eq, Mlvalue.Array.field cx cy, cz)), loc ])
   | Event _ -> [], expr_queue
+  | Let_multi _ ->
+      (* Programs compiled to JavaScript are lowered: see [Multi_return] *)
+      assert false
 
 and translate_instrs_rev (ctx : Ctx.t) loc expr_queue instrs acc_rev muts_map =
   match instrs with
@@ -2527,7 +2530,7 @@ and compile_conditional st queue ~fall_through loc last scope_stack : _ * _ =
      match last with
      | Branch _ | Poptrap _ -> ()
      | Pushtrap _ -> Format.eprintf "@[<hv 2>try {@;"
-     | Return _ -> Format.eprintf "ret;@;"
+     | Return _ | Return_multi _ -> Format.eprintf "ret;@;"
      | Raise _ -> Format.eprintf "raise;@;"
      | Stop -> Format.eprintf "stop;@;"
      | Cond (x, _, _) -> Format.eprintf "@[<hv 2>cond(%a){@;" Code.Var.print x
@@ -2535,6 +2538,9 @@ and compile_conditional st queue ~fall_through loc last scope_stack : _ * _ =
   let ctx = st.ctx in
   let res =
     match last with
+    | Return_multi _ ->
+        (* Programs compiled to JavaScript are lowered: see [Multi_return] *)
+        assert false
     | Return x ->
         let open Expr_builder in
         let instrs =
@@ -2656,7 +2662,7 @@ and compile_conditional st queue ~fall_through loc last scope_stack : _ * _ =
   (if debug ()
    then
      match last with
-     | Branch _ | Poptrap _ | Return _ | Raise _ | Stop -> ()
+     | Branch _ | Poptrap _ | Return _ | Return_multi _ | Raise _ | Stop -> ()
      | Switch _ | Cond _ | Pushtrap _ -> Format.eprintf "}@]@;");
   res
 

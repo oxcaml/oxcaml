@@ -489,17 +489,21 @@ type yielding_kind =
   | May_yield
   | Unknown
 
+type apply =
+  { f : Var.t
+  ; args : Var.t list
+  ; exact : bool
+  ; yielding : yielding_kind
+  }
+
 type expr =
-  | Apply of
-      { f : Var.t
-      ; args : Var.t list
-      ; exact : bool
-      ; yielding : yielding_kind
-      }
+  | Apply of apply
   | Block of int * Var.t array * array_or_not * mutability
   | Field of Var.t * int * field_type
   | Closure of
-      Var.t list * cont * (Optimization_hint.closure_hint option * Parse_info.t option)
+      Var.t list
+      * cont
+      * (Optimization_hint.closure_hint option * Parse_info.t option * int)
   | Constant of constant
   | Prim of prim * prim_arg list
   | Special of special
@@ -511,9 +515,11 @@ type instr =
   | Offset_ref of Var.t * int
   | Array_set of Var.t * Var.t * Var.t
   | Event of Parse_info.t
+  | Let_multi of Var.t list * apply
 
 type last =
   | Return of Var.t
+  | Return_multi of Var.t list
   | Raise of Var.t * [ `Normal | `Notrace | `Reraise ]
   | Stop
   | Branch of cont
@@ -728,20 +734,22 @@ module Print = struct
     match s with
     | Alias_prim s -> Format.fprintf f "alias %s" s
 
+  let apply f { f = g; args; exact; yielding } =
+    Format.fprintf
+      f
+      "%a%s%s(%a)"
+      Var.print
+      g
+      (if exact then "!" else "")
+      (match yielding with
+      | May_yield -> "~"
+      | Unyielding | Unknown -> "")
+      var_list
+      args
+
   let expr f e =
     match e with
-    | Apply { f = g; args; exact; yielding } ->
-        Format.fprintf
-          f
-          "%a%s%s(%a)"
-          Var.print
-          g
-          (if exact then "!" else "")
-          (match yielding with
-           | May_yield -> "~"
-           | Unyielding | Unknown -> "")
-          var_list
-          args
+    | Apply a -> apply f a
     | Block (t, a, _, mut) ->
         Format.fprintf
           f
@@ -756,8 +764,9 @@ module Print = struct
         Format.fprintf f "}"
     | Field (x, i, Non_float) -> Format.fprintf f "%a[%d]" Var.print x i
     | Field (x, i, Float) -> Format.fprintf f "FLOAT{%a[%d]}" Var.print x i
-    | Closure (l, c, (hint, _)) -> (
+    | Closure (l, c, (hint, _, results)) -> (
         Format.fprintf f "fun(%a){%a}" var_list l cont c;
+        if results <> 1 then Format.fprintf f " [results:%d]" results;
         match hint with
         | None -> ()
         | Some h -> Format.fprintf f " [hint:%a]" Optimization_hint.print_closure_hint h)
@@ -777,10 +786,12 @@ module Print = struct
     | Array_set (x, y, z) ->
         Format.fprintf f "%a[%a] = %a" Var.print x Var.print y Var.print z
     | Event loc -> Format.fprintf f "event %s" (Parse_info.to_string loc)
+    | Let_multi (l, a) -> Format.fprintf f "(%a) = %a" var_list l apply a
 
   let last f l =
     match l with
     | Return x -> Format.fprintf f "return %a" Var.print x
+    | Return_multi l -> Format.fprintf f "return (%a)" var_list l
     | Raise (x, `Normal) -> Format.fprintf f "raise %a" Var.print x
     | Raise (x, `Reraise) -> Format.fprintf f "reraise %a" Var.print x
     | Raise (x, `Notrace) -> Format.fprintf f "raise_notrace %a" Var.print x
@@ -819,7 +830,8 @@ let fold_closures p f accu =
     (fun _ block accu ->
       List.fold_left block.body ~init:accu ~f:(fun accu i ->
           match i with
-          | Let (x, Closure (params, cont, (_, cloc))) -> f (Some x) params cont cloc accu
+          | Let (x, Closure (params, cont, (_, cloc, _))) ->
+              f (Some x) params cont cloc accu
           | _ -> accu))
     p.blocks
     (f None [] (p.start, []) None accu)
@@ -872,7 +884,7 @@ let poptraps blocks pc =
       let visited = Addr.Set.add pc visited in
       let block = Addr.Map.find pc blocks in
       match block.branch with
-      | Return _ | Raise _ | Stop -> acc, visited
+      | Return _ | Return_multi _ | Raise _ | Stop -> acc, visited
       | Branch (pc', _) -> loop blocks pc' visited depth acc
       | Poptrap (pc', _) ->
           if depth = 0
@@ -900,7 +912,7 @@ let poptraps blocks pc =
 let fold_children blocks pc f accu =
   let block = Addr.Map.find pc blocks in
   match block.branch with
-  | Return _ | Raise _ | Stop -> accu
+  | Return _ | Return_multi _ | Raise _ | Stop -> accu
   | Branch (pc', _) | Poptrap (pc', _) -> f pc' accu
   | Pushtrap ((pc', _), _, (pc_h, _)) ->
       let accu = f pc' accu in
@@ -917,7 +929,7 @@ let fold_children blocks pc f accu =
 let fold_children_skip_try_body blocks pc f accu =
   let block = Addr.Map.find pc blocks in
   match block.branch with
-  | Return _ | Raise _ | Stop -> accu
+  | Return _ | Return_multi _ | Raise _ | Stop -> accu
   | Branch (pc', _) | Poptrap (pc', _) -> f pc' accu
   | Pushtrap ((pc', _), _, (pc_h, _)) ->
       let accu = Addr.Set.fold f (poptraps blocks pc') accu in
@@ -980,7 +992,7 @@ let fold_closures_innermost_first { start; blocks; _ } f accu =
         let block = Addr.Map.find pc blocks in
         List.fold_left block.body ~init:accu ~f:(fun accu i ->
             match i with
-            | Let (x, Closure (params, cont, (_, cloc))) ->
+            | Let (x, Closure (params, cont, (_, cloc, _))) ->
                 let accu = visit blocks (fst cont) f accu in
                 f (Some x) params cont cloc accu
             | _ -> accu))
@@ -999,7 +1011,7 @@ let fold_closures_outermost_first { start; blocks; _ } f accu =
         let block = Addr.Map.find pc blocks in
         List.fold_left block.body ~init:accu ~f:(fun accu i ->
             match i with
-            | Let (x, Closure (params, cont, (_, cloc))) ->
+            | Let (x, Closure (params, cont, (_, cloc, _))) ->
                 let accu = f (Some x) params cont cloc accu in
                 visit blocks (fst cont) f accu
             | _ -> accu))
@@ -1032,12 +1044,39 @@ let return_values p =
                 let block = Addr.Map.find pc p.blocks in
                 match block.branch with
                 | Return x -> Var.Set.add x s
+                | Return_multi l ->
+                    List.fold_left l ~init:s ~f:(fun s x -> Var.Set.add x s)
                 | _ -> s)
               pc
               p.blocks
               Var.Set.empty
           in
           Var.Map.add name s rets)
+    Var.Map.empty
+
+(* For each function that returns several values, the lists of
+   variables it returns *)
+let multi_return_values p =
+  fold_closures
+    p
+    (fun name_opt _ (pc, _) _ rets ->
+      match name_opt with
+      | None -> rets
+      | Some name -> (
+          match
+            traverse
+              { fold = fold_children }
+              (fun pc l ->
+                let block = Addr.Map.find pc p.blocks in
+                match block.branch with
+                | Return_multi l' -> l' :: l
+                | _ -> l)
+              pc
+              p.blocks
+              []
+          with
+          | [] -> rets
+          | l -> Var.Map.add name l rets))
     Var.Map.empty
 
 let equal p1 p2 =
@@ -1114,7 +1153,7 @@ let do_compact { blocks; start; free_pc = _ } =
     in
     let branch =
       match block.branch with
-      | (Return _ | Raise _ | Stop) as b -> b
+      | (Return _ | Return_multi _ | Raise _ | Stop) as b -> b
       | Branch c -> Branch (rewrite_cont remap c)
       | Poptrap c -> Poptrap (rewrite_cont remap c)
       | Cond (x, c1, c2) -> Cond (x, rewrite_cont remap c1, rewrite_cont remap c2)
@@ -1205,6 +1244,9 @@ let invariant ({ blocks; start; _ } as p) =
       | Offset_ref (_x, _i) -> ()
       | Array_set (_x, _y, _z) -> ()
       | Event _ -> ()
+      | Let_multi (l, _) ->
+          assert (List.compare_length_with l ~len:2 >= 0);
+          List.iter l ~f:define
     in
     let rec check_events l =
       match l with
@@ -1215,6 +1257,7 @@ let invariant ({ blocks; start; _ } as p) =
     let check_last l =
       match l with
       | Return _ -> ()
+      | Return_multi l -> assert (List.compare_length_with l ~len:2 >= 0)
       | Raise _ -> ()
       | Stop -> ()
       | Branch cont -> check_cont cont
@@ -1236,4 +1279,26 @@ let invariant ({ blocks; start; _ } as p) =
         List.iter block.body ~f:check_instr;
         check_events block.body;
         check_last block.branch)
+      blocks;
+    (* The returns of a function agree with the number of results of
+       its closure. *)
+    Addr.Map.iter
+      (fun _ block ->
+        List.iter block.body ~f:(fun i ->
+            match i with
+            | Let (_, Closure (_, (pc, _), (_, _, results))) ->
+                assert (results >= 1);
+                traverse
+                  { fold = fold_children }
+                  (fun pc () ->
+                    match (Addr.Map.find pc blocks).branch with
+                    | Return _ -> assert (results = 1)
+                    | Return_multi l ->
+                        assert (List.compare_length_with l ~len:results = 0)
+                    | Raise _ | Stop | Branch _ | Cond _ | Switch _ | Pushtrap _
+                    | Poptrap _ -> ())
+                  pc
+                  blocks
+                  ()
+            | _ -> ()))
       blocks)

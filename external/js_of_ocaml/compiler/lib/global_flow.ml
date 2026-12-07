@@ -96,6 +96,17 @@ type state =
            This is to avoid repeated computations *)
   ; function_call_sites : Var.t list Var.Hashtbl.t
         (* Known call sites of each functions *)
+  ; multi_call_sites : Var.t Var.Hashtbl.t
+        (* A call to a function returning several values ([Let_multi])
+           does not bind a single variable, so we use a fresh variable
+           (which does not occur in the program) to stand for the
+           call site, as the bound variable does for other calls. This
+           maps the first variable bound by the call to it. *)
+  ; multi_call_results : Var.t list Var.Hashtbl.t
+        (* The variables bound by each such call site *)
+  ; multi_return_values : Var.t list list Var.Map.t
+        (* The lists of variables returned by each function returning
+           several values *)
   ; fast : bool
   }
 
@@ -132,6 +143,43 @@ let add_param_def st x =
   assert (is_undefined st.defs.(idx));
   if st.fast
   then st.defs.(idx) <- Phi { known = Var.Set.empty; others = true; unit = false }
+
+(* Number of values expected at the call site [x] *)
+let call_site_results st x =
+  match Var.Hashtbl.find_opt st.multi_call_results x with
+  | None -> 1
+  | Some l -> List.length l
+
+(* The function [g] may be called at call site [x]: the variables bound
+   by the call get the values that [g] returns. *)
+let add_multi_results st ?update x g =
+  match Var.Hashtbl.find_opt st.multi_call_results x with
+  | None -> ()
+  | Some l ->
+      List.iter
+        ~f:(fun l' ->
+          if List.compare_lengths l l' = 0
+          then List.iter2 ~f:(fun x y -> add_assign_def st x y) l l')
+        (Var.Map.find_opt g st.multi_return_values |> Option.value ~default:[]);
+      Option.iter
+        ~f:(fun update -> List.iter ~f:(fun x -> update ~children:false x) l)
+        update
+
+(* An unknown function may be called at call site [x] *)
+let unknown_multi_results st ~update x =
+  match Var.Hashtbl.find_opt st.multi_call_results x with
+  | None -> ()
+  | Some l ->
+      List.iter
+        ~f:(fun x ->
+          let idx = Var.idx x in
+          match st.defs.(idx) with
+          | Phi { others = true; _ } -> ()
+          | Phi { known; unit; others = false } ->
+              st.defs.(idx) <- Phi { known; others = true; unit };
+              update ~children:false x
+          | Expr _ -> assert false)
+        l
 
 let rec arg_deps st ?ignore params args =
   match params, args with
@@ -240,12 +288,14 @@ let expr_deps blocks st x e =
          dependencies right now. This speeds up the analysis
          significantly. *)
       match st.defs.(Var.idx f) with
-      | Expr (Closure (params, _, _)) when List.compare_lengths args params = 0 ->
+      | Expr (Closure (params, _, (_, _, results)))
+        when List.compare_lengths args params = 0 && results = call_site_results st x ->
           VarPairTbl.add st.applied_functions (x, f) ();
           add_to_list st.function_call_sites f x;
           if st.fast
           then List.iter ~f:(fun a -> do_escape st Escape a) args
-          else List.iter2 ~f:(fun p a -> add_assign_def st p a) params args
+          else List.iter2 ~f:(fun p a -> add_assign_def st p a) params args;
+          add_multi_results st x f
       | _ -> ())
   | Closure (l, cont, _) ->
       List.iter l ~f:(fun x -> add_param_def st x);
@@ -258,6 +308,7 @@ let program_deps st { start; blocks; _ } =
     (fun pc () ->
       match Addr.Map.find pc blocks with
       | { branch = Return x; _ } -> do_escape st Escape x
+      | { branch = Return_multi l; _ } -> List.iter l ~f:(fun x -> do_escape st Escape x)
       | _ -> ())
     start
     blocks
@@ -276,9 +327,17 @@ let program_deps st { start; blocks; _ } =
           | Array_set (x, _, y) ->
               possibly_mutable st x;
               do_escape st Escape y
+          | Let_multi (l, a) ->
+              (* The variables bound by the call are like parameters:
+                 they get the values returned by the functions that
+                 may be called. *)
+              List.iter l ~f:(fun x -> add_var st x);
+              let x = Var.Hashtbl.find st.multi_call_sites (List.hd l) in
+              add_expr_def st x (Apply a);
+              expr_deps blocks st x (Apply a)
           | Event _ | Offset_ref _ -> ());
       match block.branch with
-      | Return _ | Stop -> ()
+      | Return _ | Return_multi _ | Stop -> ()
       | Raise (x, _) -> do_escape st Escape x
       | Branch cont | Poptrap cont -> cont_deps blocks st cont
       | Cond (x, cont1, cont2) ->
@@ -533,10 +592,11 @@ let propagate st ~update approx x =
           match Var.Tbl.get approx f with
           | Values { known; others } ->
               if others
-              then
+              then (
                 List.iter
                   ~f:(fun y -> Domain.variable_escape ~update ~st ~approx Escape y)
                   args;
+                unknown_multi_results st ~update x);
               Domain.join_set
                 ~update
                 ~st
@@ -544,8 +604,9 @@ let propagate st ~update approx x =
                 ~others
                 (fun g ->
                   match st.defs.(Var.idx g) with
-                  | Expr (Closure (params, _, _))
-                    when List.compare_lengths args params = 0 ->
+                  | Expr (Closure (params, _, (_, _, results)))
+                    when List.compare_lengths args params = 0
+                         && results = call_site_results st x ->
                       if not (VarPairTbl.mem st.applied_functions (x, g))
                       then (
                         VarPairTbl.add st.applied_functions (x, g) ();
@@ -562,7 +623,8 @@ let propagate st ~update approx x =
                               add_assign_def st p a;
                               update ~children:false p)
                             params
-                            args);
+                            args;
+                        add_multi_results st ~update x g);
                       Domain.join_set
                         ~update
                         ~st
@@ -570,11 +632,14 @@ let propagate st ~update approx x =
                         (fun y -> Var.Tbl.get approx y)
                         (Var.Map.find g st.return_values)
                   | Expr (Closure (_, _, _)) ->
-                      (* The function is partially applied or over applied *)
+                      (* The function is partially applied or over
+                         applied, or it does not return the expected
+                         number of values *)
                       List.iter
                         ~f:(fun y -> Domain.variable_escape ~update ~st ~approx Escape y)
                         args;
                       Domain.variable_escape ~update ~st ~approx Escape g;
+                      unknown_multi_results st ~update x;
                       Domain.others
                   | Expr (Block _) -> Domain.bot
                   | Phi _ | Expr _ -> assert false)
@@ -583,6 +648,7 @@ let propagate st ~update approx x =
               List.iter
                 ~f:(fun y -> Domain.variable_escape ~update ~st ~approx Escape y)
                 args;
+              unknown_multi_results st ~update x;
               Top))
 
 let propagate st ~update approx x =
@@ -676,6 +742,18 @@ let f ~fast p =
   let t = Timer.make () in
   let t1 = Timer.make () in
   let rets = return_values p in
+  let multi_call_sites = Var.Hashtbl.create 16 in
+  let multi_call_results = Var.Hashtbl.create 16 in
+  Addr.Map.iter
+    (fun _ block ->
+      List.iter block.body ~f:(fun i ->
+          match i with
+          | Let_multi (l, _) ->
+              let x = Var.fresh () in
+              Var.Hashtbl.add multi_call_sites (List.hd l) x;
+              Var.Hashtbl.add multi_call_results x l
+          | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> ()))
+    p.blocks;
   let nv = Var.count () in
   let vars = Var.ISet.empty () in
   let deps = Var.Tbl.make () [] in
@@ -702,6 +780,9 @@ let f ~fast p =
     ; applied_functions = VarPairTbl.create 16
     ; fast
     ; function_call_sites = Var.Hashtbl.create 128
+    ; multi_call_sites
+    ; multi_call_results
+    ; multi_return_values = multi_return_values p
     }
   in
   program_deps st p;
@@ -823,6 +904,10 @@ let function_arity info f =
         Var.Set.fold
           (fun g acc ->
             match info.info_defs.(Var.idx g) with
+            | Expr (Closure (_, _, (_, _, results))) when results <> 1 ->
+                (* Calls to functions that return several values are not
+                   specialized. *)
+                Some None
             | Expr (Closure (params, _, _)) -> (
                 let n = List.length params in
                 match acc with

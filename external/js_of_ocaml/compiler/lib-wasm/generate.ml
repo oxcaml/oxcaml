@@ -2770,6 +2770,102 @@ module Generate (Target : Target_sig.S) = struct
     | Number (n, Boxed) as into -> convert ~from:(Number (n, Unboxed)) ~into e
     | _ -> e
 
+  (* Number of values that the function [g] returns (see [Multi_return]) *)
+  let closure_results ctx g =
+    match Var.Map.find_opt g ctx.closures with
+    | Some { Closure_conversion.results; _ } -> results
+    | None -> 1
+
+  let wasm_type ty = Option.value ~default:Type.value (unboxed_type ty)
+
+  (* Whether a value of type [ty] can be used as a value of type [ty']
+     without any conversion *)
+  let same_representation (ty : Typing.typ) (ty' : Typing.typ) =
+    match unboxed_type ty, unboxed_type ty' with
+    | None, None -> true
+    | Some _, _ | _, Some _ -> Poly.equal ty ty'
+
+  (* The function called directly by a call that expects [results > 1]
+     values, when it is known. *)
+  let multi_direct_callee ctx ~results { f; args; exact; _ } =
+    match
+      if exact then Global_flow.get_unique_closure ctx.global_flow_info f else None
+    with
+    | Some (g, params)
+      when ctx.live.(Var.idx g) > 0
+           && closure_results ctx g = results
+           && List.compare_lengths args params = 0 -> Some (g, params)
+    | Some _ | None -> None
+
+  (* The types of the values that the call leaves on the stack: when the
+     function is called through its closure, its results are boxed. *)
+  let multi_apply_result_types ctx ~results a =
+    match multi_direct_callee ctx ~results a with
+    | Some (g, _) -> Typing.multi_return_types ctx.types g ~results
+    | None -> List.init ~len:results ~f:(fun _ -> Typing.Top)
+
+  (* Call to a function that returns [results > 1] values *)
+  let translate_multi_apply ctx ~results ({ f; args; exact; _ } as a) =
+    let* closure = load_and_box ctx f in
+    match multi_direct_callee ctx ~results a with
+    | Some (g, params) ->
+        let* cl =
+          (* Functions with constant closures ignore their environment. *)
+          match closure with
+          | GlobalGet global ->
+              let* init = get_global global in
+              if Option.is_some init then Value.unit else return closure
+          | _ -> return closure
+        in
+        let* args =
+          expression_list
+            Fun.id
+            (List.map2
+               ~f:(fun a p ->
+                 convert
+                   ~from:(Typing.var_type ctx.types a)
+                   ~into:(Typing.var_type ctx.types p)
+                   (load a))
+               args
+               params)
+        in
+        return (W.Call (g, args @ [ cl ]))
+    | None ->
+        (* The function is called through its closure: all its
+           parameters are boxed. *)
+        let arity = List.length args in
+        let* args = expression_list (fun x -> load_and_box ctx x) args in
+        if exact || arity <= 1
+        then
+          let funct = Var.fresh () in
+          let* closure = tee funct (return closure) in
+          let* ty, funct =
+            Memory.load_function_pointer ~cps:false ~arity ~results (load funct)
+          in
+          match funct with
+          | W.RefFunc g -> return (W.Call (g, args @ [ closure ]))
+          | _ -> return (W.Call_ref (ty, funct, args @ [ closure ]))
+        else
+          let* apply = need_apply_fun ~cps:false ~arity ~results () in
+          return (W.Call (apply, args @ [ closure ]))
+
+  (* A block that ends with a call to a function returning several
+     values, followed by the return of these values, is a tail call,
+     provided that the values need no conversion. [return_types] are
+     the types of the values the current function returns. *)
+  let multi_tail_call ctx ~return_types block =
+    match block.branch with
+    | Return_multi l -> (
+        match List.rev block.body with
+        | Let_multi (l', a) :: rem
+          when List.equal ~eq:Var.equal l l'
+               && List.equal
+                    ~eq:same_representation
+                    (multi_apply_result_types ctx ~results:(List.length l) a)
+                    return_types -> Some (List.rev rem, a)
+        | _ -> None)
+    | _ -> None
+
   let rec translate_expr ctx context x e =
     let int_n, int_u = int_sn, int_su in
     match e with
@@ -2782,7 +2878,7 @@ module Generate (Target : Target_sig.S) = struct
           match
             if exact then Global_flow.get_unique_closure ctx.global_flow_info f else None
           with
-          | Some (g, params) when ctx.live.(Var.idx g) > 0 ->
+          | Some (g, params) when ctx.live.(Var.idx g) > 0 && closure_results ctx g = 1 ->
               let* cl =
                 (* Functions with constant closures ignore their environment. *)
                 match closure with
@@ -2822,7 +2918,7 @@ module Generate (Target : Target_sig.S) = struct
               | _ -> return (W.Call_ref (ty, funct, args @ [ closure ])))
         else
           let* apply =
-            need_apply_fun ~cps:(Var.Set.mem x ctx.in_cps) ~arity:(List.length args)
+            need_apply_fun ~cps:(Var.Set.mem x ctx.in_cps) ~arity:(List.length args) ()
           in
           let* args = expression_list (fun x -> load_and_box ctx x) args in
           return (W.Call (apply, args @ [ closure ]))
@@ -3110,6 +3206,56 @@ module Generate (Target : Target_sig.S) = struct
           (convert ~from:(Typing.var_type ctx.types y) ~into:int_n (load y))
           (load_and_box ctx z)
     | Event loc -> event loc
+    | Let_multi (l, a) ->
+        let results = List.length l in
+        let* e = translate_multi_apply ctx ~results a in
+        (* The call leaves the values on the stack, the last one on top.
+           A value that has to be converted is first put in a temporary
+           variable. *)
+        let l =
+          List.map2
+            ~f:(fun x ty ->
+              let tx = Typing.var_type ctx.types x in
+              if ctx.live.(Var.idx x) = 0
+              then `Drop ty
+              else if same_representation ty tx
+              then `Store (x, ty)
+              else `Convert (x, tx, Var.fresh (), ty))
+            l
+            (multi_apply_result_types ctx ~results a)
+        in
+        let* () =
+          (* We use a block so that these instructions are not separated. *)
+          block
+            { params = []; result = [] }
+            (let* () = instr (W.Push e) in
+             List.fold_left
+               ~f:(fun cont r ->
+                 let* () = cont in
+                 match r with
+                 | `Drop ty -> instr (W.Drop (Pop (wasm_type ty)))
+                 | `Store (x, ty) | `Convert (_, _, x, ty) ->
+                     store
+                       ~always:true
+                       ?typ:(unboxed_type ty)
+                       x
+                       (return (W.Pop (wasm_type ty))))
+               ~init:(return ())
+               (List.rev l))
+        in
+        List.fold_left
+          ~f:(fun cont r ->
+            let* () = cont in
+            match r with
+            | `Drop _ | `Store _ -> return ()
+            | `Convert (x, tx, tmp, ty) ->
+                store
+                  ~always:true
+                  ?typ:(unboxed_type tx)
+                  x
+                  (convert ~from:ty ~into:tx (load tmp)))
+          ~init:(return ())
+          l
 
   and translate_instrs ctx context l =
     match l with
@@ -3308,6 +3454,18 @@ module Generate (Target : Target_sig.S) = struct
       | Some f -> Typing.return_type ctx.types f
       | _ -> Typing.Top
     in
+    let results =
+      match name_opt with
+      | Some f -> closure_results ctx f
+      | None -> 1
+    in
+    (* The types of the values returned by a function that returns
+       several values *)
+    let return_types =
+      match name_opt with
+      | Some f when results > 1 -> Typing.multi_return_types ctx.types f ~results
+      | Some _ | None -> []
+    in
     let g = Structure.build_graph ctx.blocks pc in
     let dom = Structure.dominator_tree g in
     let rec translate_tree result_typ fall_through pc context =
@@ -3320,7 +3478,12 @@ module Generate (Target : Target_sig.S) = struct
       in
       let code ~context =
         let block = Addr.Map.find pc ctx.blocks in
-        let* () = translate_instrs ctx context block.body in
+        let body =
+          match multi_tail_call ctx ~return_types block with
+          | Some (body, _) -> body
+          | None -> block.body
+        in
+        let* () = translate_instrs ctx context body in
         translate_node_within
           ~result_typ
           ~fall_through
@@ -3375,6 +3538,27 @@ module Generate (Target : Target_sig.S) = struct
               match fall_through with
               | `Return -> instr (Push e)
               | `Block _ | `Catch | `Skip -> instr (Return (Some e)))
+          | Return_multi l -> (
+              (* The function has no result type for its blocks (see
+                 below), so we always use an explicit return. *)
+              match multi_tail_call ctx ~return_types block with
+              | Some (_, a) ->
+                  let* e = translate_multi_apply ctx ~results:(List.length l) a in
+                  instr (Return (Some e))
+              | None ->
+                  let* () =
+                    List.fold_left2
+                      ~f:(fun cont x ty ->
+                        let* () = cont in
+                        let* e =
+                          convert ~from:(Typing.var_type ctx.types x) ~into:ty (load x)
+                        in
+                        instr (W.Push e))
+                      ~init:(return ())
+                      l
+                      return_types
+                  in
+                  instr (Return None))
           | Cond (x, cont1, cont2) ->
               let context' = extend_context fall_through context in
               if_
@@ -3489,15 +3673,33 @@ module Generate (Target : Target_sig.S) = struct
            in
            let* () = build_initial_env in
            let* () =
-             wrap_with_handlers
-               p
-               ~dom
-               pc
-               ~result_typ:[ Option.value ~default:Type.value (unboxed_type return_type) ]
-               ~fall_through:`Return
-               ~context:[]
-               (fun ~result_typ ~fall_through ~context ->
-                 translate_branch result_typ fall_through (-1) cont context)
+             if results > 1
+             then
+               (* We do not use blocks that return several values: all
+                  returns are explicit. *)
+               let* () =
+                 wrap_with_handlers
+                   p
+                   ~dom
+                   pc
+                   ~result_typ:[]
+                   ~fall_through:`Skip
+                   ~context:[]
+                   (fun ~result_typ ~fall_through ~context ->
+                     translate_branch result_typ fall_through (-1) cont context)
+               in
+               instr W.Unreachable
+             else
+               wrap_with_handlers
+                 p
+                 ~dom
+                 pc
+                 ~result_typ:
+                   [ Option.value ~default:Type.value (unboxed_type return_type) ]
+                 ~fall_through:`Return
+                 ~context:[]
+                 (fun ~result_typ ~fall_through ~context ->
+                   translate_branch result_typ fall_through (-1) cont context)
            in
            match cloc with
            | Some loc -> event loc
@@ -3517,6 +3719,17 @@ module Generate (Target : Target_sig.S) = struct
       ; signature =
           (match name_opt with
           | None -> Type.primitive_type param_count
+          | Some f when results > 1 ->
+              { W.params =
+                  List.map
+                    ~f:(fun x ->
+                      if Typing.can_unbox_parameters ctx.fun_info f
+                      then wasm_type (Typing.var_type ctx.types x)
+                      else Type.value)
+                    params
+                  @ [ Type.value ]
+              ; result = List.map ~f:wasm_type return_types
+              }
           | Some f ->
               if Typing.can_unbox_parameters ctx.fun_info f
               then

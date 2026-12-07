@@ -120,6 +120,7 @@ let definitions prog =
           match i with
           | Let (x, e) -> set_def x (Expr e)
           | Assign (x, _) -> set_def x Param
+          | Let_multi (l, _) -> List.iter l ~f:(fun x -> set_def x Param)
           | Event _ | Set_field (_, _, _, _) | Offset_ref (_, _) | Array_set (_, _, _) ->
               ())
         block.body)
@@ -219,11 +220,17 @@ let usages prog (global_info : Global_flow.info) scoped_live_vars :
         | Let (x, e) -> add_expr_uses scope x e
         (* For assignment, propagate liveness from new to old variable like a block parameter *)
         | Assign (x, y) -> add_use (Propagate { scope = []; src = x }) x y
-        | Event _ | Set_field (_, _, _, _) | Offset_ref (_, _) | Array_set (_, _, _) -> ())
+        | Event _
+        | Set_field (_, _, _, _)
+        | Offset_ref (_, _)
+        | Array_set (_, _, _)
+        (* The function, the arguments and the returned values of a call that
+           returns several values are all live: see [liveness]. *)
+        | Let_multi _ -> ())
       block.body;
     (* Add uses from block branch *)
     match block.branch with
-    | Return _ | Raise _ | Stop -> ()
+    | Return _ | Return_multi _ | Raise _ | Stop -> ()
     | Branch cont -> add_cont_deps cont
     | Cond (_, cont1, cont2) ->
         add_cont_deps cont1;
@@ -340,6 +347,9 @@ let liveness prog pure_funs (global_info : Global_flow.info) =
         add_top scope y;
         add_top scope z
     | Offset_ref (x, _) -> add_live_field scope x 0
+    | Let_multi (_, { f; args; _ }) ->
+        add_top scope f;
+        List.iter ~f:(fun x -> add_top scope x) args
     (* Assignment can be ignored. Liveness of old variable is just propagated to new variable. See [usages]. *)
     | Event _ | Assign (_, _) -> ()
   in
@@ -347,6 +357,7 @@ let liveness prog pure_funs (global_info : Global_flow.info) =
     List.iter ~f:(fun i -> live_instruction scope i) block.body;
     match block.branch with
     | Return x -> if variable_may_escape x global_info then add_top scope x
+    | Return_multi l -> List.iter ~f:(fun x -> add_top scope x) l
     | Raise (x, _) -> add_top scope x
     | Cond (x, _, _) -> add_top scope x
     | Switch (x, _) -> add_top scope x
@@ -479,7 +490,8 @@ let zero prog pure_funs sentinel live_table =
     | Assign (_, _)
     | Set_field (_, _, _, _)
     | Offset_ref (_, _)
-    | Array_set (_, _, _) -> instr
+    | Array_set (_, _, _)
+    | Let_multi _ -> instr
   in
   let zero_block block =
     (* Analyze block instructions *)
@@ -500,6 +512,7 @@ let zero prog pure_funs sentinel live_table =
             | Some _ | None -> false
           in
           if live_tc then Return x else Return (zero_var x)
+      | Return_multi _
       | Raise (_, _)
       | Stop | Branch _
       | Cond (_, _, _)

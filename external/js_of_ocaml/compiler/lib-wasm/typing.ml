@@ -289,7 +289,11 @@ let update_deps st { blocks; _ } =
           | _ -> ()))
     blocks
 
-let mark_boxed_function_parameters ~fun_info { blocks; _ } =
+(* The parameters of functions that can be called from unknown call
+   sites are boxed. So are the variables bound to the values returned
+   by a call to a function returning several values, unless the
+   function is known and only called directly. *)
+let mark_boxed_function_parameters ~fun_info ~global_flow_info { blocks; _ } =
   let boxed_function_parameters = Var.ISet.empty () in
   let set x = Var.ISet.add boxed_function_parameters x in
   Addr.Map.iter
@@ -298,6 +302,10 @@ let mark_boxed_function_parameters ~fun_info { blocks; _ } =
           match i with
           | Let (x, Closure (params, _, _)) when not (can_unbox_parameters fun_info x) ->
               List.iter ~f:set params
+          | Let_multi (l, { f; _ }) -> (
+              match Global_flow.get_unique_closure global_flow_info f with
+              | Some (g, _) when can_unbox_return_value fun_info g -> ()
+              | Some _ | None -> List.iter ~f:set l)
           | _ -> ()))
     blocks;
   boxed_function_parameters
@@ -317,7 +325,7 @@ let collect_parameter_type_hints { blocks; _ } =
     (fun _ block ->
       List.iter block.body ~f:(fun i ->
           match i with
-          | Let (_, Closure (params, _, (Some { params = param_reprs; _ }, _))) ->
+          | Let (_, Closure (params, _, (Some { params = param_reprs; _ }, _, _))) ->
               List.iter2
                 ~f:(fun p r ->
                   match repr_to_type r with
@@ -665,12 +673,23 @@ let box_numbers p st types =
                   | Prim ((Vectlength _ | Array_get | Not | IsInt _ | Lt | Le | Ult), _)
                   | Field _ | Closure _ | Constant _ | Special _ -> ())
               | Set_field (_, _, Non_float, y) | Array_set (_, _, y) -> box y
+              | Let_multi (_, { f; args; _ }) ->
+                  if
+                    match Global_flow.get_unique_closure st.global_flow_info f with
+                    | None -> true
+                    | Some (g, _) -> not (can_unbox_parameters st.fun_info g)
+                  then List.iter ~f:box args
               | Assign _ | Offset_ref _ | Set_field (_, _, Float, _) | Event _ -> ())
             b.body;
           match b.branch with
           | Return y ->
               Option.iter
                 ~f:(fun g -> if not (can_unbox_return_value st.fun_info g) then box y)
+                name_opt
+          | Return_multi l ->
+              Option.iter
+                ~f:(fun g ->
+                  if not (can_unbox_return_value st.fun_info g) then List.iter ~f:box l)
                 name_opt
           | Raise _ | Stop | Branch _ | Cond _ | Switch _ | Pushtrap _ | Poptrap _ -> ())
         pc
@@ -688,12 +707,16 @@ let print_opt types global_flow_state f e =
 type t =
   { types : typ Var.Tbl.t
   ; return_types : typ Var.Hashtbl.t
+  ; multi_return_types : typ list Var.Hashtbl.t
+        (* For functions that return several values *)
   }
 
 let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
   let t = Timer.make () in
   update_deps global_flow_state p;
-  let boxed_function_parameters = mark_boxed_function_parameters ~fun_info p in
+  let boxed_function_parameters =
+    mark_boxed_function_parameters ~fun_info ~global_flow_info p
+  in
   let parameter_type_hints = collect_parameter_type_hints p in
   let st =
     { global_flow_state
@@ -746,9 +769,35 @@ let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
               (Var.Set.fold (fun x t -> Domain.join (Var.Tbl.get types x) t) s Bot))
         name_opt)
     ();
-  { types; return_types }
+  let multi_return_types = Var.Hashtbl.create 16 in
+  let multi_return_values = Code.multi_return_values p in
+  Addr.Map.iter
+    (fun _ block ->
+      List.iter block.body ~f:(fun i ->
+          match i with
+          | Let (f, Closure (_, _, (_, _, results)))
+            when results > 1 && can_unbox_return_value fun_info f ->
+              let l =
+                Var.Map.find_opt f multi_return_values |> Option.value ~default:[]
+              in
+              Var.Hashtbl.replace
+                multi_return_types
+                f
+                (List.init ~len:results ~f:(fun i ->
+                     List.fold_left
+                       ~f:(fun t l' -> Domain.join (Var.Tbl.get types (List.nth l' i)) t)
+                       ~init:Bot
+                       l))
+          | _ -> ()))
+    p.blocks;
+  { types; return_types; multi_return_types }
 
 let var_type info x = Var.Tbl.get info.types x
 
 let return_type info f =
   Var.Hashtbl.find_opt info.return_types f |> Option.value ~default:Top
+
+let multi_return_types info f ~results =
+  match Var.Hashtbl.find_opt info.multi_return_types f with
+  | Some l -> l
+  | None -> List.init ~len:results ~f:(fun _ -> Top)
