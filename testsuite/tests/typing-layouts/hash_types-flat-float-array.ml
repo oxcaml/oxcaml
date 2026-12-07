@@ -1,7 +1,7 @@
 (* TEST
  flags = "-extension layouts_beta";
  flat-float-array;
- expect;
+ oxpect;
 *)
 
 (* See hash_types.ml for the bulk of the tests. This file collects the
@@ -9,14 +9,14 @@
 
 type 'a t = { i : 'a }
 and bad = P : 'a t# -> bad [@@unboxed]
-[%%expect{|
-Line 2, characters 0-38:
-2 | and bad = P : 'a t# -> bad [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-38:
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable "'a".
-       You should annotate it with "[@@ocaml.boxed]".
+       depending on the instantiation of the existential variable 'a.
+       You should annotate it with [@@ocaml.boxed].
+|}]
+[%%expect.type {|
 |}]
 
 (* The negative counterpart of the [array#]/[iarray#] separability tests in
@@ -24,13 +24,12 @@ Error: This type cannot be unboxed because
    mode, so the existential is rejected. *)
 type ('a : value) abstr : any
 type bad = B : 'a abstr -> bad [@@unboxed]
-[%%expect{|
-type 'a abstr : any
-Line 2, characters 0-42:
-2 | type bad = B : 'a abstr -> bad [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-42:
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable "'a".
-       You should annotate it with "[@@ocaml.boxed]".
+       depending on the instantiation of the existential variable 'a.
+       You should annotate it with [@@ocaml.boxed].
+|}]
+[%%expect.type {|
 |}]

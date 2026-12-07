@@ -1,9 +1,9 @@
 (* TEST
  {
-   expect;
+   oxpect;
  }{
    flags = "-extension layouts_beta";
-   expect;
+   oxpect;
  }
 *)
 
@@ -14,14 +14,12 @@
 type t_value : value
 type t_immediate : immediate;;
 type t_any : any;;
-[%%expect {|
-type t_value
-type t_immediate : immediate
+[%%expect.type {|
 type t_any : any
 |}];;
 
 type t_void : void;;
-[%%expect{|
+[%%expect.type {|
 type t_void : void
 |}];;
 
@@ -34,31 +32,31 @@ type t_void : void
 (* Test 2: or the "any" layout *)
 
 type t2_any1 = T2_any1 of t_any
-[%%expect {|
+[%%expect.type {|
 type t2_any1 = T2_any1 of t_any
 |}];;
 
 type t2_any2 = T2_any2 of t_immediate * t_any
-[%%expect {|
+[%%expect.type {|
 type t2_any2 = T2_any2 of t_immediate * t_any
 |}];;
 
 type t2_any3 = T2_any3 of t_any * t_value
-[%%expect {|
+[%%expect.type {|
 type t2_any3 = T2_any3 of t_any * t_value
 |}];;
 
 type 'a t1_constraint = T1_con of 'a constraint 'a = 'b t1_constraint'
 and 'b t1_constraint' = t_any
-[%%expect {|
-Line 2, characters 0-29:
-2 | and 'b t1_constraint' = t_any
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error:
+[%%expect.error {|
+File "_", line 1, characters 0-29:
+Error: 
        The layout of 'b t1_constraint' is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of 'b t1_constraint' must be representable
          because it instantiates an unannotated type parameter of t1_constraint.
+|}]
+[%%expect.type {|
 |}]
 
 (******************************************************)
@@ -71,32 +69,32 @@ Error:
 (* Test 4: and so is any *)
 
 type t4_any1 = { x : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_any1 = { x : t_any; }
 |}];;
 
 type t4_any2 = { x : t_immediate; y : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_any2 = { x : t_immediate; y : t_any; }
 |}];;
 
 type t4_any3 =  { x : t_any; y : t_value }
-[%%expect {|
+[%%expect.type {|
 type t4_any3 = { x : t_any; y : t_value; }
 |}];;
 
 type t4_cany1 = C of { x : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_cany1 = C of { x : t_any; }
 |}];;
 
 type t4_cany2 = C of { x : t_immediate; y : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_cany2 = C of { x : t_immediate; y : t_any; }
 |}];;
 
 type t4_cany3 = C of { x : t_any; y : t_value }
-[%%expect {|
+[%%expect.type {|
 type t4_cany3 = C of { x : t_any; y : t_value; }
 |}];;
 
@@ -105,32 +103,32 @@ type t4_cany3 = C of { x : t_any; y : t_value; }
 
 (* CR layouts v5: void parts of this test from datatypes_alpha. *)
 type t4_any1 = { x : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_any1 = { x : t_any; }
 |}];;
 
 type t4_any2 = { x : t_immediate; y : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_any2 = { x : t_immediate; y : t_any; }
 |}];;
 
 type t4_any3 =  { x : t_any; y : t_value }
-[%%expect {|
+[%%expect.type {|
 type t4_any3 = { x : t_any; y : t_value; }
 |}];;
 
 type t4_cany1 = C of { x : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_cany1 = C of { x : t_any; }
 |}];;
 
 type t4_cany2 = C of { x : t_immediate; y : t_any }
-[%%expect {|
+[%%expect.type {|
 type t4_cany2 = C of { x : t_immediate; y : t_any; }
 |}];;
 
 type t4_cany3 = C of { x : t_any; y : t_value }
-[%%expect {|
+[%%expect.type {|
 type t4_cany3 = C of { x : t_any; y : t_value; }
 |}];;
 
@@ -144,70 +142,65 @@ type t5 += T5_2 of t_value
 type t5 += T5_3 of t_immediate
 
 type t5 += T5_6 of t_value * t_immediate;;
-[%%expect{|
-type t5 = ..
-type t5 += T5_2 of t_value
-type t5 += T5_3 of t_immediate
+[%%expect.type {|
 type t5 += T5_6 of t_value * t_immediate
 |}]
 
 
 type t5 += T5_7 of t_any
-[%%expect {|
-Line 1, characters 11-24:
-1 | type t5 += T5_7 of t_any
-               ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 11-24:
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t5 += T5_8 of t_immediate * t_any
-[%%expect {|
-Line 1, characters 11-38:
-1 | type t5 += T5_8 of t_immediate * t_any
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 11-38:
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t5 += T5_9 of t_any * t_value
-[%%expect {|
-Line 1, characters 11-34:
-1 | type t5 += T5_9 of t_any * t_value
-               ^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 11-34:
 Error: Constructor argument types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t5 += T5_11 of { x : t_value }
 type t5 += T5_12 of { x : t_immediate }
 
 type t5 += T5_15 of { x : t_value; y : t_immediate };;
-[%%expect{|
-type t5 += T5_11 of { x : t_value; }
-type t5 += T5_12 of { x : t_immediate; }
+[%%expect.type {|
 type t5 += T5_15 of { x : t_value; y : t_immediate; }
 |}];;
 
 type t5 += T5_17 of { x : t_immediate; y : t_any }
-[%%expect {|
-Line 1, characters 39-48:
-1 | type t5 += T5_17 of { x : t_immediate; y : t_any }
-                                           ^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 39-48:
 Error: Record element types must have a representable layout.
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it is the type of field y of an extension constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 (**************************************************************************)
@@ -221,20 +214,17 @@ let f6 x =
 
 let f6' x =
   let { fld6 = fld6 } = x in S6 fld6;;
-[%%expect {|
-type t6 = { fld6 : float; }
-type ('a : immediate) s6 = S6 of 'a
-val f6 : t6 -> float = <fun>
-Line 8, characters 32-36:
-8 |   let { fld6 = fld6 } = x in S6 fld6;;
-                                    ^^^^
-Error: The value "fld6" has type "float" but an expression was expected of type
-         "('a : immediate)"
+[%%expect.error {|
+File "_", line 1, characters 32-36:
+Error: The value fld6 has type float but an expression was expected of type
+         ('a : immediate)
        The layout of float is value
          because it is the primitive type float.
        But the layout of float must be a sublayout of value non_pointer
-         because of the definition of s6 at line 2, characters 0-35.
+         because of the definition of s6 at file "<phrase_32>", line 1, characters 0-35.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 (*****************************************************)
@@ -251,15 +241,14 @@ Error: The value "fld6" has type "float" but an expression was expected of type
 type t_float64 : float64
 type ('a : float64) float64_t
 
-[%%expect {|
-type t_float64 : float64
+[%%expect.type {|
 type ('a : float64) float64_t
 |}]
 
 type 'b t = 'b float64_t * t2
 and t2 = t_float64 float64_t
 
-[%%expect {|
+[%%expect.type {|
 type ('b : float64) t = 'b float64_t * t2
 and t2 = t_float64 float64_t
 |}]
@@ -267,29 +256,29 @@ and t2 = t_float64 float64_t
 type 'b t = 'b float64_t * t2
 and t2 = Mk1 of t_float64 t | Mk2
 
-[%%expect {|
+[%%expect.type {|
 type ('b : float64) t = 'b float64_t * t2
 and t2 = Mk1 of t_float64 t | Mk2
 |}]
 
 type 'a t8_5 = { x : 'a t8_6; y : string}
 and 'a t8_6 = 'a float64_t;;
-[%%expect {|
-Line 1, characters 21-28:
-1 | type 'a t8_5 = { x : 'a t8_6; y : string}
-                         ^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 21-28:
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of float64_t at line 2, characters 0-29.
+           because of the definition of float64_t at file "<phrase_36>", line 1, characters 0-29.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t8_5,
            chosen to have layout value.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -300,7 +289,7 @@ type 'a t9_1 = unit
 and t9_2 = { x : string t9_1 }
 and t9_3 = { x : 'a. 'a t9_1 }
 
-[%%expect {|
+[%%expect.type {|
 type 'a t9_1 = unit
 and t9_2 = { x : string t9_1; }
 and t9_3 = { x : 'a. 'a t9_1; }
@@ -310,7 +299,7 @@ type 'a floaty = float#
 and t9_4 = { x : float#; y : string floaty }
 and t9_5 = { x : float#; y : 'a. 'a floaty }
 
-[%%expect {|
+[%%expect.type {|
 type 'a floaty = float#
 and t9_4 = { x : float#; y : string floaty; }
 and t9_5 = { x : float#; y : 'a. 'a floaty; }
@@ -325,7 +314,7 @@ end = struct
   type ('a : value) t = 'a constraint 'a = int
 end
 
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t constraint 'a = int end
 |}]
 
@@ -340,17 +329,15 @@ end
 type t3 = t_any M.t2
 type t4 = t_any M.t2 M.t1
 
-[%%expect {|
-module M : sig type 'a t1 constraint 'a = 'b t2 and (!'c : any) t2 end
-type t3 = t_any M.t2
-Line 10, characters 10-20:
-10 | type t4 = t_any M.t2 M.t1
-               ^^^^^^^^^^
-Error: This type "t_any M.t2" should be an instance of type "'a M.t2"
+[%%expect.error {|
+File "_", line 1, characters 10-20:
+Error: This type t_any M.t2 should be an instance of type 'a M.t2
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of t_any must be a value layout
-         because of the definition of t1 at line 2, characters 2-42.
+         because of the definition of t1 at file "<phrase_43>", line 1, characters 2-42.
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -364,17 +351,15 @@ end
 type t3 = t_any M.t2
 type t4 = t_any M.t2 M.t1
 
-[%%expect {|
-module M : sig type (!'c : any) t2 and 'a t1 constraint 'a = 'b t2 end
-type t3 = t_any M.t2
-Line 10, characters 10-20:
-10 | type t4 = t_any M.t2 M.t1
-               ^^^^^^^^^^
-Error: This type "t_any M.t2" should be an instance of type "'a M.t2"
+[%%expect.error {|
+File "_", line 1, characters 10-20:
+Error: This type t_any M.t2 should be an instance of type 'a M.t2
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of t_any must be a value layout
-         because of the definition of t1 at line 3, characters 2-41.
+         because of the definition of t1 at file "<phrase_46>", line 2, characters 2-41.
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -388,17 +373,15 @@ end
 type t3 = t_any M.t2
 type t4 = t_any M.t2 M.t1
 
-[%%expect {|
-module M : sig type (!'c : any) t2 type 'a t1 constraint 'a = 'b t2 end
-type t3 = t_any M.t2
-Line 10, characters 10-20:
-10 | type t4 = t_any M.t2 M.t1
-               ^^^^^^^^^^
-Error: This type "t_any M.t2" should be an instance of type "'a M.t2"
+[%%expect.error {|
+File "_", line 1, characters 10-20:
+Error: This type t_any M.t2 should be an instance of type 'a M.t2
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of t_any must be a value layout
-         because of the definition of t1 at line 3, characters 2-42.
+         because of the definition of t1 at file "<phrase_49>", line 2, characters 2-42.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -412,16 +395,14 @@ type ('a : bits64) r = { l : 'a } [@@unboxed]
 let id (x : (_ : bits64)) = x
 let zero () = (id { l = #0L }).l
 
-[%%expect{|
-type ('a : bits64) r = { l : 'a; } [@@unboxed]
-val id : ('a : bits64). 'a -> 'a = <fun>
-val zero : unit -> int64_u = <fun>
+[%%expect.type {|
+val zero : unit -> int64_u
 |}]
 
 let zero x = { (id x) with l = #0L } [@@warning "-23"]
 
-[%%expect {|
-val zero : ('a : bits64). 'a r -> int64_u r = <fun>
+[%%expect.type {|
+val zero : ('a : bits64). 'a r -> int64_u r
 |}]
 
 (*******************************************************)
@@ -431,10 +412,7 @@ type ru = { x : t_any } [@@unboxed]
 type ('a : any) ru' = { x : 'a } [@@unboxed]
 type vu = VU of t_any [@@unboxed]
 type ('a : any) vu' = VU of 'a [@@unboxed]
-[%%expect{|
-type ru = { x : t_any; } [@@unboxed]
-type ('a : any) ru' = { x : 'a; } [@@unboxed]
-type vu = VU of t_any [@@unboxed]
+[%%expect.type {|
 type ('a : any) vu' = VU of 'a [@@unboxed]
 |}]
 
@@ -443,39 +421,37 @@ type ('a : any) vu' = VU of 'a [@@unboxed]
 
 type ('a : bits64) c = C of { l : 'a } [@@unboxed]
 external box_int64 : int64_u -> int64 = "%box_int64"
-[%%expect{|
-type ('a : bits64) c = C of { l : 'a; } [@@unboxed]
+[%%expect.type {|
 external box_int64 : int64_u -> int64 = "%box_int64"
 |}]
 
 let proj (C { l } : int64_u c) = l
-[%%expect{|
-val proj : int64_u c -> int64_u = <fun>
+[%%expect.type {|
+val proj : int64_u c -> int64_u
 |}]
 
 let proj x = match x with C r -> r.l
-[%%expect{|
-val proj : ('a : bits64). 'a c -> 'a = <fun>
+[%%expect.type {|
+val proj : ('a : bits64). 'a c -> 'a
 |}]
 
 let v = box_int64 (match C { l = #42L } with C { l } -> l)
 let v' = box_int64 (match C { l = #42L } with C r -> r.l)
-[%%expect{|
-val v : int64 = 42L
-val v' : int64 = 42L
+[%%expect.type {|
+val v' : int64
 |}]
 
 type ('a : any) u = U of { u : 'a } [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type ('a : any) u = U of { u : 'a; } [@@unboxed]
 |}]
 
 let proj (U { u } : int64_u u) = u
-[%%expect{|
-val proj : int64_u u -> int64_u = <fun>
+[%%expect.type {|
+val proj : int64_u u -> int64_u
 |}]
 
 let proj (x : int64_u u) = match x with U r -> r.u
-[%%expect{|
-val proj : int64_u u -> int64_u = <fun>
+[%%expect.type {|
+val proj : int64_u u -> int64_u
 |}]

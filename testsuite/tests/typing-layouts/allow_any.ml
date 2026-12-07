@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
 
 let use_as_value : ('a : value) -> 'a = fun x -> x
@@ -8,51 +8,47 @@ let use_uncontended : 'a @ uncontended -> 'a = fun x -> x
 
 (* Baseline: if the jkind doesn't match, we should get an error. *)
 type t : value mod contended = { mutable contents : string }
-[%%expect{|
-val use_as_value : 'a -> 'a = <fun>
-val use_uncontended : 'a -> 'a = <fun>
-Line 5, characters 0-60:
-5 | type t : value mod contended = { mutable contents : string }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-60:
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because mutable fields are not mod contended.
+|}]
+[%%expect.type {|
 |}]
 
 (* On the other hand, if we set the attribute, we shouldn't get an error. *)
 type t : value mod contended = { mutable contents : string }
 [@@unsafe_allow_any_mode_crossing]
 let f (x : t @ contended) = use_uncontended x
-[%%expect{|
-type t : value non_float mod contended = { mutable contents : string; }
-[@@unsafe_allow_any_mode_crossing]
-val f : t @ contended -> t = <fun>
+[%%expect.type {|
+val f : t @ contended -> t
 |}]
 
 (* If we set the attribute but *don't* get a kind mismatch, we ought to be fine *)
 type t : value mod many portable = string
 [@@unsafe_allow_any_mode_crossing]
-[%%expect{|
-Lines 1-2, characters 0-34:
-1 | type t : value mod many portable = string
-2 | [@@unsafe_allow_any_mode_crossing]
+[%%expect.error {|
+File "_", line 1, characters 0-34:
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
+|}]
+[%%expect.type {|
 |}]
 
 (* The attribute shouldn't allow us to change the layout *)
 type t : float64 mod contended = { mutable contents : string }
 [@@unsafe_allow_any_mode_crossing]
-[%%expect{|
-Lines 1-2, characters 0-34:
-1 | type t : float64 mod contended = { mutable contents : string }
-2 | [@@unsafe_allow_any_mode_crossing]
-Error: The layout of type "t" is value non_float
+[%%expect.error {|
+File "_", line 1, characters 0-34:
+Error: The layout of type t is value non_float
          because it's a boxed record type.
-       But the layout of type "t" must be a sublayout of float64
+       But the layout of type t must be a sublayout of float64
          because of the annotation on the declaration of the type t.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 (* Can't change the layout for mutually recursive types. This *should*
@@ -64,8 +60,7 @@ type t : any = #{ f : float# }
 [@@unsafe_allow_any_mode_crossing]
 
 and s : value = t require_f64
-[%%expect{|
-type ('a : float64) require_f64
+[%%expect.type {|
 type t : float64 = #{ f : float#; } [@@unsafe_allow_any_mode_crossing]
 and s = t require_f64
 |}]
@@ -73,7 +68,7 @@ and s = t require_f64
 (* Annotations with with-bounds are allowed *)
 type 'a t : value mod contended with 'a = { mutable contents : 'a }
 [@@unsafe_allow_any_mode_crossing]
-[%%expect{|
+[%%expect.type {|
 type 'a t
   : value non_float mod contended with 'a = {
   mutable contents : 'a;
@@ -89,7 +84,7 @@ end = struct
 
   let f (x : t @ contended) = use_uncontended x
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : value mod contended end
 |}]
 
@@ -97,21 +92,21 @@ module M : sig type t : value mod contended end
 module type S = sig
   type abstract [@@unsafe_allow_any_mode_crossing]
 end
-[%%expect{|
-Line 2, characters 2-50:
-2 |   type abstract [@@unsafe_allow_any_mode_crossing]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 2-50:
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
 |}]
+[%%expect.type {|
+|}]
 
 type open_ = .. [@@unsafe_allow_any_mode_crossing]
-[%%expect{|
-Line 1, characters 0-50:
-1 | type open_ = .. [@@unsafe_allow_any_mode_crossing]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-50:
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -133,12 +128,7 @@ end = struct
 
   let f (x : t @ contended) = use_uncontended x
 end
-[%%expect{|
-module M1 :
-  sig
-    type t : value non_float mod contended = { mutable contents : string; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
+[%%expect.type {|
 module M2 :
   sig
     type t
@@ -160,7 +150,7 @@ end = struct
 
   let f (x : t @ contended) = use_uncontended x
 end
-[%%expect{|
+[%%expect.type {|
 module Private :
   sig
     type t
@@ -199,7 +189,7 @@ end = struct
   let f2 (x : t2 @ contended) = use_uncontended x
   let f3 (x : t3 @ contended) = use_uncontended x
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type t1 : value non_float mod contended = { mutable contents : string; }
@@ -224,11 +214,8 @@ module M : sig
 end = struct
   type t = { mutable x : int }
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = { mutable x : int }
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = { mutable x : int; } end
@@ -244,6 +231,10 @@ Error: Signature mismatch:
        [@@unsafe_allow_any_mode_crossing]
        They have different unsafe mode crossing behavior:
        the second has [@@unsafe_allow_any_mode_crossing], but the first does not
+       File "<phrase_17>", line 1, characters 2-87: Expected declaration
+       File "<phrase_17>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -256,16 +247,8 @@ module M = struct
 end
 
 module _ = (M : S)
-[%%expect{|
-module type S =
-  sig
-    type t : value non_float mod contended = { mutable x : int; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M : sig type t = { mutable x : int; } end
-Line 9, characters 12-13:
-9 | module _ = (M : S)
-                ^
+[%%expect.error {|
+File "_", line 1, characters 12-13:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = M.t = { mutable x : int; } end
@@ -278,16 +261,20 @@ Error: Signature mismatch:
        [@@unsafe_allow_any_mode_crossing]
        They have different unsafe mode crossing behavior:
        the second has [@@unsafe_allow_any_mode_crossing], but the first does not
+       File "<phrase_18>", line 1, characters 2-87: Expected declaration
+       File "<phrase_19>", line 1, characters 4-32: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module type S2 = S with type t = M.t
-[%%expect{|
-Line 1, characters 24-36:
-1 | module type S2 = S with type t = M.t
-                            ^^^^^^^^^^^^
-Error: This variant or record definition does not match that of type "M.t"
+[%%expect.error {|
+File "_", line 1, characters 24-36:
+Error: This variant or record definition does not match that of type M.t
        They have different unsafe mode crossing behavior:
        this has [@@unsafe_allow_any_mode_crossing], but the original does not
+|}]
+[%%expect.type {|
 |}]
 
 (** The mod-bounds must be equal if the attribute is specified in both the sig and the
@@ -299,12 +286,8 @@ end = struct
   type t : value mod portable contended = { mutable x : int }
   [@@unsafe_allow_any_mode_crossing]
 end
-[%%expect{|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type t : value mod portable contended = { mutable x : int }
-6 |   [@@unsafe_allow_any_mode_crossing]
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -330,8 +313,12 @@ Error: Signature mismatch:
        [@@unsafe_allow_any_mode_crossing]
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
-         the first has: mod portable contended
-         but the second has: mod contended
+         the first has: mod portable contended 
+         but the second has: mod contended 
+       File "<phrase_22>", lines 1-2, characters 2-36: Expected declaration
+       File "<phrase_22>", lines 4-5, characters 2-36: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module A : sig
@@ -346,8 +333,7 @@ module B = struct
 
   let a t = t.a
 end
-[%%expect{|
-module A : sig type t : value mod global many portable external_ end
+[%%expect.type {|
 module B :
   sig
     type t : value non_float mod portable contended = { a : A.t; }
@@ -361,23 +347,22 @@ module B :
 type ('a, 'k) imm : immutable_data with 'a = { inner : 'a }
 type 'a t : immutable_data with 'a = P : ('a, 'k) imm -> 'a t
 [@@unsafe_allow_any_mode_crossing]
-[%%expect{|
-type ('a, 'k) imm = { inner : 'a; }
+[%%expect.type {|
 type 'a t : immutable_data with 'a = P : ('a, 'k) imm -> 'a t
 [@@unsafe_allow_any_mode_crossing]
 |}]
 
 let f (x : int t @ contended) = use_uncontended x
-[%%expect{|
-val f : int t @ contended -> int t = <fun>
+[%%expect.type {|
+val f : int t @ contended -> int t
 |}]
 
 let bad (x : int ref t @ contended) = use_uncontended x
-[%%expect{|
-Line 1, characters 54-55:
-1 | let bad (x : int ref t @ contended) = use_uncontended x
-                                                          ^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 1, characters 54-55:
+Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* Reexporting after adding with-bounds *)
@@ -385,7 +370,7 @@ module B = struct
   type 'a t_reexported : immutable_data with 'a = 'a t = P : ('a, 'k) imm -> 'a t_reexported
   [@@unsafe_allow_any_mode_crossing]
 end
-[%%expect{|
+[%%expect.type {|
 module B :
   sig
     type 'a t_reexported
@@ -397,31 +382,31 @@ module B :
 |}]
 
 let f (x : int B.t_reexported @ contended) = use_uncontended x
-[%%expect{|
-val f : int B.t_reexported @ contended -> int B.t_reexported = <fun>
+[%%expect.type {|
+val f : int B.t_reexported @ contended -> int B.t_reexported
 |}]
 
 let bad (x : int ref B.t_reexported @ contended) = use_uncontended x
-[%%expect{|
-Line 1, characters 67-68:
-1 | let bad (x : int ref B.t_reexported @ contended) = use_uncontended x
-                                                                       ^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 1, characters 67-68:
+Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a bad_reexport : immutable_data = 'a t = P : ('a, 'k) imm -> 'a bad_reexport
 [@@unsafe_allow_any_mode_crossing]
-[%%expect{|
-Lines 1-2, characters 0-34:
-1 | type 'a bad_reexport : immutable_data = 'a t = P : ('a, 'k) imm -> 'a bad_reexport
-2 | [@@unsafe_allow_any_mode_crossing]
-Error: This variant or record definition does not match that of type "'a t"
+[%%expect.error {|
+File "_", line 1, characters 0-34:
+Error: This variant or record definition does not match that of type 'a t
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
          the original has: mod forkable unyielding many stateless immutable
          portable contended with 'a
          but this has: mod forkable unyielding many stateless immutable
-         portable contended
+         portable contended 
+|}]
+[%%expect.type {|
 |}]
 
 type ('a, 'b) arity_2 : immutable_data with 'b = { x : 'a }
@@ -429,20 +414,18 @@ type ('a, 'b) arity_2 : immutable_data with 'b = { x : 'a }
 
 type ('a, 'b) bad_reexport_2 : immutable_data with 'a = ('a, 'b) arity_2 = { x : 'a }
 [@@unsafe_allow_any_mode_crossing]
-[%%expect{|
-type ('a, 'b) arity_2 : immutable_data with 'b = { x : 'a; }
-[@@unsafe_allow_any_mode_crossing]
-Lines 4-5, characters 0-34:
-4 | type ('a, 'b) bad_reexport_2 : immutable_data with 'a = ('a, 'b) arity_2 = { x : 'a }
-5 | [@@unsafe_allow_any_mode_crossing]
+[%%expect.error {|
+File "_", line 1, characters 0-34:
 Error: This variant or record definition does not match that of type
-         "('a, 'b) arity_2"
+         ('a, 'b) arity_2
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
          the original has: mod forkable unyielding many stateless immutable
          portable contended with 'b
          but this has: mod forkable unyielding many stateless immutable
          portable contended with 'a
+|}]
+[%%expect.type {|
 |}]
 
 type 'a unsafe_saturated : value mod shared with 'a = { mutable x : 'a }
@@ -469,29 +452,7 @@ type 'a unsafe_externality_saturated_reexport
   : value mod shared with 'a = 'a unsafe_externality_saturated = { mutable x : 'a }
 [@@unsafe_allow_any_mode_crossing]
 
-[%%expect{|
-type 'a unsafe_saturated
-  : value non_float mod shared with 'a = {
-  mutable x : 'a;
-} [@@unsafe_allow_any_mode_crossing]
-type 'a unsafe_saturated_reexport
-  : value non_float mod shared with 'a =
-  'a unsafe_saturated = {
-  mutable x : 'a;
-} [@@unsafe_allow_any_mode_crossing]
-type ('a : value mod shared) unsafe_parameter_saturated
-  : immutable_data with 'a = {
-  mutable x : 'a;
-} [@@unsafe_allow_any_mode_crossing]
-type ('a : value mod shared) unsafe_parameter_saturated_reexport
-  : immutable_data with 'a @@ shared =
-  'a unsafe_parameter_saturated = {
-  mutable x : 'a;
-} [@@unsafe_allow_any_mode_crossing]
-type 'a unsafe_externality_saturated
-  : value non_float mod shared with 'a = {
-  mutable x : 'a;
-} [@@unsafe_allow_any_mode_crossing]
+[%%expect.type {|
 type 'a unsafe_externality_saturated_reexport
   : value non_float mod shared with 'a =
   'a unsafe_externality_saturated = {
@@ -513,15 +474,7 @@ type unsafe_middle_reexport
   { mutable x : unsafe_middle_payload }
 [@@unsafe_allow_any_mode_crossing]
 
-[%%expect{|
-type unsafe_middle_payload
-type unsafe_middle_alias = unsafe_middle_payload
-type unsafe_middle_original
-  : immutable_data
-      with unsafe_middle_alias @@ corrupted
-      with unsafe_middle_payload @@ shared = {
-  mutable x : unsafe_middle_payload;
-} [@@unsafe_allow_any_mode_crossing]
+[%%expect.type {|
 type unsafe_middle_reexport
   : immutable_data with unsafe_middle_payload =
   unsafe_middle_original = {
@@ -536,21 +489,18 @@ type 'a unsafe_corrupted
   : immutable_data with 'a @@ corrupted = 'a unsafe_shared = { x : 'a }
 [@@unsafe_allow_any_mode_crossing]
 
-[%%expect{|
-type 'a unsafe_shared : immutable_data with 'a @@ shared = { x : 'a; }
-[@@unsafe_allow_any_mode_crossing]
-Lines 4-6, characters 0-34:
-4 | type 'a unsafe_corrupted
-5 |   : immutable_data with 'a @@ corrupted = 'a unsafe_shared = { x : 'a }
-6 | [@@unsafe_allow_any_mode_crossing]
+[%%expect.error {|
+File "_", lines 1-2, characters 0-34:
 Error: This variant or record definition does not match that of type
-         "'a unsafe_shared"
+         'a unsafe_shared
        They have different unsafe mode crossing behavior:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
          the original has: mod forkable unyielding many stateless immutable
          portable contended with 'a @@ shared
          but this has: mod forkable unyielding many stateless immutable
          portable contended with 'a @@ corrupted
+|}]
+[%%expect.type {|
 |}]
 
 (* mcomp *)
@@ -602,54 +552,7 @@ module M9 = struct
   [@@unsafe_allow_any_mode_crossing]
 end
 
-[%%expect{|
-type (_, _) eq = Refl : ('a, 'a) eq
-module M1 :
-  sig
-    type 'a t : value non_float mod contended = { x : 'a; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M2 :
-  sig
-    type 'a t : value non_float mod contended = { x : 'a; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M3 :
-  sig
-    type 'a t : value non_float mod portable = { x : 'a; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M4 :
-  sig
-    type 'a t : value non_float mod contended with 'a = { mutable x : 'a; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M5 :
-  sig
-    type 'a t : value non_float mod contended with 'a = { mutable x : 'a; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M6 :
-  sig
-    type 'a t : immutable_data with 'a = { mutable x : 'a; }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M7 :
-  sig
-    type ('a, 'b) t
-      : value non_float mod contended with 'a = {
-      mutable x : 'b;
-    }
-    [@@unsafe_allow_any_mode_crossing]
-  end
-module M8 :
-  sig
-    type ('a, 'b) t
-      : value non_float mod contended with 'a = {
-      mutable x : 'b;
-    }
-    [@@unsafe_allow_any_mode_crossing]
-  end
+[%%expect.type {|
 module M9 :
   sig
     type ('a, 'b) t
@@ -662,33 +565,33 @@ module M9 :
 
 
 let f (type a) (eq : (a M1.t, a M2.t) eq) = match eq with Refl -> ()
-[%%expect{|
-val f : ('a M1.t, 'a M2.t) eq -> unit = <fun>
+[%%expect.type {|
+val f : ('a M1.t, 'a M2.t) eq -> unit
 |}]
 
 let f (eq : ('a M1.t, 'a M3.t) eq) = match eq with _ -> .
-[%%expect{|
-val f : ('a M1.t, 'a M3.t) eq -> 'b = <fun>
+[%%expect.type {|
+val f : ('a M1.t, 'a M3.t) eq -> 'b
 |}]
 
 let f (type a) (eq : (a M4.t, a M5.t) eq) = match eq with Refl -> ()
-[%%expect{|
-val f : ('a M4.t, 'a M5.t) eq -> unit = <fun>
+[%%expect.type {|
+val f : ('a M4.t, 'a M5.t) eq -> unit
 |}]
 
 let f (type a) (eq : (a M4.t, a M6.t) eq) = match eq with _ -> .
-[%%expect{|
-val f : ('a M4.t, 'a M6.t) eq -> 'b = <fun>
+[%%expect.type {|
+val f : ('a M4.t, 'a M6.t) eq -> 'b
 |}]
 
 let f (type a b) (eq : ((a, b) M7.t, (a, b) M8.t) eq) = match eq with Refl -> ()
-[%%expect{|
-val f : (('a, 'b) M7.t, ('a, 'b) M8.t) eq -> unit = <fun>
+[%%expect.type {|
+val f : (('a, 'b) M7.t, ('a, 'b) M8.t) eq -> unit
 |}]
 
 let f (type a b) (eq : ((a, b) M7.t, (a, b) M9.t) eq) = match eq with Refl -> ()
-[%%expect{|
-val f : (('a, 'b) M7.t, ('a, 'b) M9.t) eq -> unit = <fun>
+[%%expect.type {|
+val f : (('a, 'b) M7.t, ('a, 'b) M9.t) eq -> unit
 |}]
 
 module M : sig
@@ -698,7 +601,7 @@ end = struct
   [@@unsafe_allow_any_mode_crossing]
   type t : immutable_data = q
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : immutable_data end
 |}]
 
@@ -709,7 +612,7 @@ end = struct
   [@@unsafe_allow_any_mode_crossing]
   type t : immutable_data = q list
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : immutable_data end
 |}]
 
@@ -718,7 +621,7 @@ module M : sig type t : immutable_data end
 type t : value mod contended = { mutable i : int }
 [@@unsafe_allow_any_mode_crossing]
 and s : value mod contended = { t : t } [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type t : value non_float mod contended = { mutable i : int; }
 [@@unsafe_allow_any_mode_crossing]
 and s = { t : t; } [@@unboxed]

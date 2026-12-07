@@ -79,6 +79,11 @@ val register_attr : current_phase -> string Location.loc -> unit
     tracking whether we're in an attribute payload. *)
 val mark_payload_attrs_used : Parsetree.payload -> unit
 
+(** [relocate_attr name name'] tracks the attribute [name], if it is
+    tracked, as [name'] (the same attribute at another location, after a
+    rewriting of the parse tree's locations). *)
+val relocate_attr : string Location.loc -> string Location.loc -> unit
+
 (** Issue misplaced attribute warnings for all attributes created with
     [mk_internal] but not yet marked used, and warning 221
     [Unused_alert_disable] for all alert-disabling attributes that never

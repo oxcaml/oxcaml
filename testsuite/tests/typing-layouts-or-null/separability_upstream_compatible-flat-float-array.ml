@@ -1,7 +1,7 @@
 (* TEST
  flags = "-extension-universe upstream_compatible";
  flat-float-array;
- expect;
+ oxpect;
 *)
 
 (* See separability_upstream_compatible.ml for the bulk of the tests.
@@ -14,13 +14,12 @@
 type 'a abstract
 
 type packed = P : 'a abstract -> packed [@@unboxed]
-[%%expect{|
-type 'a abstract
-Line 3, characters 0-51:
-3 | type packed = P : 'a abstract -> packed [@@unboxed]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-51:
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
-       depending on the instantiation of the existential variable "'a".
-       You should annotate it with "[@@ocaml.boxed]".
+       depending on the instantiation of the existential variable 'a.
+       You should annotate it with [@@ocaml.boxed].
+|}]
+[%%expect.type {|
 |}]

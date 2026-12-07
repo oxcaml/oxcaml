@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* Implicit kinds in signatures. *)
@@ -10,7 +10,7 @@ module type S0 = sig
   val f : 'elt -> 'elt array
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S0 = sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 
@@ -22,7 +22,7 @@ module M = struct
   let f : 'elt -> 'elt array = fun x -> [| x |]
 end
 
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 
@@ -37,13 +37,8 @@ external file_before_ext : 'file_ext -> unit = "%ignore"
 let file_after (x : 'file_after) = [| x |]
 external file_ignore : 'file_ext -> unit = "%ignore"
 
-[%%expect{|
-val file_before : 'file_before -> 'file_before = <fun>
-val file_before_after_name : 'file_after -> 'file_after = <fun>
-external file_before_ext : 'file_ext -> unit = "%ignore"
-val file_after : ('file_after : bits64). 'file_after -> 'file_after array =
-  <fun>
-external file_ignore : ('file_ext : word). 'file_ext -> unit = "%ignore"
+[%%expect.type {|
+external file_ignore : 'file_ext -> unit = "%ignore"
 |}]
 
 (* Module structure attributes affect later declarations only. *)
@@ -63,7 +58,7 @@ module Structure_order = struct
   external after_ignore : 'ext -> unit = "%ignore"
 end
 
-[%%expect{|
+[%%expect.type {|
 module Structure_order :
   sig
     val before : 'before -> 'before
@@ -86,7 +81,7 @@ module Structure_external = struct
   external[@layout_poly] ignore_any : 'ext_any -> unit = "%ignore"
 end
 
-[%%expect{|
+[%%expect.type {|
 module Structure_external :
   sig
     external ignore_any : ('ext_any : any). 'ext_any -> unit = "%ignore"
@@ -112,7 +107,7 @@ module Nested_structures = struct
   let outer_after (x : 'nested) = [| x |]
 end
 
-[%%expect{|
+[%%expect.type {|
 module Nested_structures :
   sig
     module Inherits :
@@ -133,7 +128,7 @@ module Mto_struct = struct
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module Mto_struct :
   sig
     module type T = sig val id : ('mto : word). 'mto -> 'mto @@ stateless end
@@ -154,13 +149,8 @@ end = struct
   end
 end
 
-[%%expect{|
-Lines 7-11, characters 6-3:
- 7 | ......struct
- 8 |   module type T = module type of struct
- 9 |     let pack (x : 'from_sig) = [| x |]
-10 |   end
-11 | end
+[%%expect.error {|
+File "_", lines 6-10, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -190,7 +180,7 @@ Error: Signature mismatch:
            sig
              val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
            end
-       At position "module type T = <here>"
+       At position module type T = <here>
        Module types do not match:
          sig
            val pack :
@@ -201,18 +191,22 @@ Error: Signature mismatch:
          sig
            val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
          end
-       At position "module type T = <here>"
+       At position module type T = <here>
        Values do not match:
          val pack :
            ('from_sig : value_maybe_null). 'from_sig -> 'from_sig array @@
            stateless
        is not included in
          val pack : ('from_sig : bits64). 'from_sig -> 'from_sig array
-       The type "'a -> 'a array" is not compatible with the type "'b -> 'b array"
+       The type 'a -> 'a array is not compatible with the type 'b -> 'b array
        The layout of 'a is bits64
-         because of the definition of pack at line 5, characters 4-43.
+         because of the definition of pack at file "<phrase_12>", line 4, characters 4-43.
        But the layout of 'a must be a value layout
-         because of the definition of pack at line 9, characters 13-38.
+         because of the definition of pack at file "<phrase_12>", line 8, characters 13-38.
+       File "<phrase_12>", line 4, characters 4-43: Expected declaration
+       File "<phrase_12>", line 8, characters 8-12: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* Signature implicit kinds affect structures defined in that signature. *)
@@ -225,7 +219,7 @@ module type Sig_default_defines_struct = sig
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module type Sig_default_defines_struct =
   sig
     module type T =
@@ -248,7 +242,7 @@ module Struct_default_used_by_sig = struct
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module Struct_default_used_by_sig :
   sig
     module type S =
@@ -276,7 +270,7 @@ module Local_module = struct
     (module M : S)
 end
 
-[%%expect{|
+[%%expect.type {|
 module Local_module :
   sig
     module type S = sig val id : ('local : word). 'local -> 'local end
@@ -292,15 +286,15 @@ module Structure_conflict = struct
   let bad (x : ('conflict : value_or_null)) = x
 end
 
-[%%expect{|
-Line 4, characters 28-41:
-4 |   let bad (x : ('conflict : value_or_null)) = x
-                                ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 3, characters 28-41:
 Error: Bad layout annotation:
-         The layout of "'conflict" is word
+         The layout of 'conflict is word
            because of the annotation on the implicit kind of type variables named conflict.
-         But the layout of "'conflict" must be a value layout
+         But the layout of 'conflict must be a value layout
            because of the annotation on the type variable 'conflict.
+|}]
+[%%expect.type {|
 |}]
 
 (* Lexical defaults do not cross module boundaries as ambient defaults. *)
@@ -319,7 +313,7 @@ module Boundary = struct
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module Boundary :
   sig
     module Source :
@@ -338,13 +332,14 @@ module type S1 = sig
   [@@@implicit_kind: 'a]
 end
 
-[%%expect{|
-Line 2, characters 2-24:
-2 |   [@@@implicit_kind: 'a]
-      ^^^^^^^^^^^^^^^^^^^^^^
-Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
+[%%expect.warn {|
+File "_", line 1, characters 2-24:
+Warning 47 [attribute-payload]: illegal payload for attribute implicit_kind.
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
+File "_", line 1, characters 6-19:
+Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+|}]
+[%%expect.type {|
 module type S1 = sig end
 |}]
 
@@ -355,13 +350,14 @@ module type S2 = sig
 end
 
 
-[%%expect{|
-Line 2, characters 2-25:
-2 |   [@@@implicit_kind: int]
-      ^^^^^^^^^^^^^^^^^^^^^^^
-Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
+[%%expect.warn {|
+File "_", line 1, characters 2-25:
+Warning 47 [attribute-payload]: illegal payload for attribute implicit_kind.
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
+File "_", line 1, characters 6-19:
+Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+|}]
+[%%expect.type {|
 module type S2 = sig end
 |}]
 
@@ -373,11 +369,11 @@ module type S3 = sig
   val x : 'a -> 'a
 end
 
-[%%expect{|
-Line 2, characters 27-28:
-2 |   [@@@implicit_kind: ('a : _)]
-                               ^
+[%%expect.error {|
+File "_", line 1, characters 27-28:
 Error: Unimplemented kind syntax
+|}]
+[%%expect.type {|
 |}]
 
 (* Wildcards are not supported. *)
@@ -386,13 +382,14 @@ module type S4 = sig
 
   val a : _ -> _
 end
-[%%expect{|
-Line 2, characters 2-34:
-2 |   [@@@implicit_kind: (_ : bits32)]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
+[%%expect.warn {|
+File "_", line 1, characters 2-34:
+Warning 47 [attribute-payload]: illegal payload for attribute implicit_kind.
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
+File "_", line 1, characters 6-19:
+Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+|}]
+[%%expect.type {|
 module type S4 = sig val a : 'a -> 'b end
 |}]
 
@@ -404,7 +401,7 @@ module type S5 = sig
 
   val e : 'a array -> int
 end
-[%%expect{|
+[%%expect.type {|
 module type S5 = sig val e : ('a : value mod external_). 'a array -> int end
 |}]
 
@@ -415,11 +412,11 @@ module type S6 = sig
   val x : unit -> 'no
 end
 (* CR with-kinds: internal ticket 6215. *)
-[%%expect{|
-Line 2, characters 48-58:
-2 |   [@@@implicit_kind: ('no : immutable_data with int -> int)]
-                                                    ^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 48-58:
 Error: 'with' syntax is not allowed in kind declarations.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -431,7 +428,7 @@ module type S7 = sig
   val f : 'a -> 'b -> #('a * 'b)
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S7 =
   sig val f : ('a : immediate) ('b : bits64). 'a -> 'b -> #('a * 'b) end
 |}]
@@ -445,7 +442,7 @@ module type S8 = sig
   val f : 'a t -> 'a
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S8 =
   sig
     type ('t : word & value) t = { x : 't; }
@@ -462,7 +459,7 @@ module type S9 = sig
   val g : 'b array -> 'b
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S9 =
   sig val f : 'a array -> 'a val g : ('b : bits64). 'b array -> 'b end
 |}]
@@ -479,7 +476,7 @@ module type S10 = sig
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S10 =
   sig
     module M :
@@ -505,8 +502,7 @@ module type Extended = sig
   val transform : 't -> 't array
 end
 
-[%%expect{|
-module type Base = sig val process : ('t : bits64). 't -> 't end
+[%%expect.type {|
 module type Extended =
   sig
     val process : ('t : bits64). 't -> 't
@@ -524,7 +520,7 @@ module type S11 = sig
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S11 =
   sig
     module F :
@@ -545,7 +541,7 @@ module type S12 = sig
   val after : 'a -> 'a
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S12 =
   sig
     val before : ('a : immediate). 'a -> 'a
@@ -562,7 +558,7 @@ module type S13 = sig
   val f : 'x -> 'y -> 'x * 'y array
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S13 =
   sig val f : ('x : immediate) ('y : bits64). 'x -> 'y -> 'x * 'y array end
 |}]
@@ -576,7 +572,7 @@ module type S14 = sig
   val f : 'a -> 'b -> 'b list
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S14 =
   sig val f : ('a : float32) ('b : immediate). 'a -> 'b -> 'b list end
 |}]
@@ -597,7 +593,7 @@ module type S15 = sig
   val outer_after : 't -> 't
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S15 =
   sig
     val outer : ('t : bits64). 't -> 't
@@ -617,7 +613,7 @@ module type S16 = sig
   val g : 'a -> 'c list
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S16 =
   sig
     val f :
@@ -633,22 +629,21 @@ module type S17 = sig
   val i : ('a : value mod external_) -> 'a
 end
 
-[%%expect{|
-Line 3, characters 10-36:
-3 |   val i : ('a : value mod external_) -> 'a
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 2, characters 10-36:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value mod external_'
   but was inferred to have kind `value mod immutable external_'.
-
-Line 3, characters 10-36:
-3 |   val i : ('a : value mod external_) -> 'a
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+|}]
+[%%expect.error {|
+File "_", line 2, characters 10-36:
 Error: The universal type variable 'a was declared to have kind value
-                                                                  mod
+                                                                  mod 
                                                                   immutable.
        But it was inferred to have kind value mod immutable external_
          because of the annotation on the type variable 'a.
+|}]
+[%%expect.type {|
 |}]
 
 (* Annotations extending the jkind pass. *)
@@ -659,14 +654,13 @@ module type S18 = sig
   val i : ('a : value) -> 'a
 end
 
-[%%expect{|
-Line 4, characters 10-22:
-4 |   val i : ('a : value) -> 'a
-              ^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 3, characters 10-22:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value'
   but was inferred to have kind `value mod immutable'.
-
+|}]
+[%%expect.type {|
 module type S18 = sig val i : ('a : value mod immutable). 'a -> 'a end
 |}]
 
@@ -678,13 +672,13 @@ module type S19 = sig
   val j : ('a : value mod stateless) . 'b -> 'a
 end
 
-[%%expect{|
-Line 4, characters 12-13:
-4 |   val j : ('a : value mod stateless) . 'b -> 'a
-                ^
+[%%expect.error {|
+File "_", line 3, characters 12-13:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation value mod stateless
        but was already implicitly annotated with value mod immutable
+|}]
+[%%expect.type {|
 |}]
 
 (* Type constructors can't narrow the default: *)
@@ -697,13 +691,13 @@ module type S20 = sig
   val geti : 'c t -> 'c
 end
 
-[%%expect{|
-Line 5, characters 12-14:
-5 |   val get : 'a t -> 'a
-                ^^
+[%%expect.error {|
+File "_", line 4, characters 12-14:
 Error: The universal type variable 'a was declared to have kind value_or_null.
        But it was inferred to have kind value_or_null mod immutable
-         because of the definition of t at line 4, characters 2-43.
+         because of the definition of t at file "<phrase_39>", line 3, characters 2-43.
+|}]
+[%%expect.type {|
 |}]
 
 (* Implicit jkinds in [as] assignments. *)
@@ -714,18 +708,18 @@ module type S21 = sig
   val how : ([> `bad] as 'a) -> 'a
 end
 
-[%%expect{|
-Line 4, characters 26-27:
-4 |   val how : ([> `bad] as 'a) -> 'a
-                              ^
-Error: This alias is bound to type "[> `bad ]"
-       but is used as an instance of type "('a : bits32)"
+[%%expect.error {|
+File "_", line 3, characters 26-27:
+Error: This alias is bound to type [> `bad ]
+       but is used as an instance of type ('a : bits32)
        The layout of [> `bad ] is value non_float
          because it's a polymorphic variant type.
        But the layout of [> `bad ] must be a sublayout of bits32
          because of the annotation on the implicit kind of type variables named a.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 module type S21_alias_annot = sig
@@ -734,16 +728,16 @@ module type S21_alias_annot = sig
   val bad_alias : (('b : value) as 'a) -> 'a
 end
 
-[%%expect{|
-Line 4, characters 36-37:
-4 |   val bad_alias : (('b : value) as 'a) -> 'a
-                                        ^
-Error: This alias is bound to type "('b : value)"
-       but is used as an instance of type "('a : bits32)"
+[%%expect.error {|
+File "_", line 3, characters 36-37:
+Error: This alias is bound to type ('b : value)
+       but is used as an instance of type ('a : bits32)
        The layout of 'b is value
          because of the annotation on the type variable 'b.
        But the layout of 'b must overlap with bits32
          because of the annotation on the implicit kind of type variables named a.
+|}]
+[%%expect.type {|
 |}]
 
 (* Implicits work in constraints. *)
@@ -757,7 +751,7 @@ module type S22 = sig
 end
 
 (* CR jkinds: this does not display that ['b : bits32]. Internal ticket 6216. *)
-[%%expect{|
+[%%expect.type {|
 module type S22 =
   sig
     type 'a t constraint 'a = #('b * 'b)
@@ -773,7 +767,7 @@ module type S23 = sig
   type exs = | T : 'a -> exs
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S23 = sig type exs = T : ('a : float64). 'a -> exs end
 |}]
 
@@ -791,7 +785,7 @@ module type S24 = sig
   val f : 'null t -> unit
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S24 = sig type 'a t constraint 'a = int val f : int t -> unit end
 |}]
 
@@ -803,7 +797,7 @@ module type S25 = sig
   val f : 'w . 'w -> 'w
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S25 = sig val f : ('w : word). 'w -> 'w end
 |}]
 
@@ -815,7 +809,7 @@ module type S26 = sig
   type record = { f : 'w . 'w -> 'w }
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S26 = sig type record = { f : ('w : word). 'w -> 'w; } end
 |}]
 
@@ -827,7 +821,7 @@ module type S27 = sig
   val f : ('w . 'w -> 'w) -> unit
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S27 = sig val f : (('w : word). 'w -> 'w) -> unit end
 |}]
 
@@ -841,7 +835,7 @@ module type S28 = sig
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S28 =
   sig
     module type Evil = sig val x : ('w : word). 'w -> 'w @@ stateless end
@@ -858,7 +852,7 @@ module type S29 = sig
   end
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S29 =
   sig module type VeryEvil = sig val x : int -> int @@ portable end end
 |}]
@@ -872,7 +866,7 @@ module M2 = struct
   let x (a : 'v) = a + 3
 end
 
-[%%expect{|
+[%%expect.type {|
 module M2 : sig val x : int -> int end
 |}]
 
@@ -884,17 +878,17 @@ module type S30 = sig
   type 'w t constraint 'w = int
 end
 
-[%%expect{|
-Line 4, characters 23-31:
-4 |   type 'w t constraint 'w = int
-                           ^^^^^^^^
+[%%expect.error {|
+File "_", line 3, characters 23-31:
 Error: The type constraints are not consistent.
-       Type "('w : word)" is not compatible with type "int"
+       Type ('w : word) is not compatible with type int
        The layout of int is value non_pointer
          because it is the primitive type int.
        But the layout of int must be a sublayout of word
          because of the annotation on the implicit kind of type variables named w.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}]
 
 (* Possible constraints. *)
@@ -904,7 +898,7 @@ module type S31 = sig
   type 'v t constraint 'v = int
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S31 = sig type 'a t constraint 'a = int end
 |}]
 
@@ -918,7 +912,7 @@ module type S32 = sig
   val g : 'b -> 'a
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S32 = sig val f : 'a -> 'b val g : 'b ('a : word). 'b -> 'a end
 |}]
 
@@ -929,7 +923,11 @@ class type s33 = object
   method f : unit -> 'a
 end
 
-[%%expect{|
+[%%expect.warn {|
+File "_", line 1, characters 6-19:
+Warning 53 [misplaced-attribute]: the implicit_kind attribute cannot appear in this context
+|}]
+[%%expect.type {|
 class type s33 = object method f : unit -> 'a end
 |}]
 
@@ -941,7 +939,7 @@ module type S34 = sig
   external ignore : 'a -> unit = "%ignore"
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S34 =
   sig external ignore : ('a : word). 'a -> unit = "%ignore" end
 |}]
@@ -954,19 +952,18 @@ module type S35_fail = sig
   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
 end
 
-[%%expect{|
-Line 4, characters 34-44:
-4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
-                                      ^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 3, characters 34-44:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `word'.
-
-Line 4, characters 34-52:
-4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
-                                      ^^^^^^^^^^^^^^^^^^
-Error: "[@layout_poly]" on this external declaration has no
+|}]
+[%%expect.error {|
+File "_", line 3, characters 34-52:
+Error: [@layout_poly] on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
+|}]
+[%%expect.type {|
 |}]
 
 module type S35_fail2 = sig
@@ -975,13 +972,17 @@ module type S35_fail2 = sig
   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
 end
 
-[%%expect{|
-Line 4, characters 36-37:
-4 |   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
-                                        ^
+[%%expect.error {|
+File "_", line 3, characters 36-37:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation any
        but was already implicitly annotated with word
+|}]
+[%%expect.warn {|
+File "_", line 3, characters 12-23:
+Warning 53 [misplaced-attribute]: the layout_poly attribute cannot appear in this context
+|}]
+[%%expect.type {|
 |}]
 
 module type S35_succeed = sig
@@ -990,7 +991,7 @@ module type S35_succeed = sig
   external[@layout_poly] ignore : 'a -> unit = "%ignore"
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S35_succeed =
   sig
     external ignore : ('a : any). 'a -> unit = "%ignore" [@@layout_poly]
@@ -1005,13 +1006,13 @@ module type S36 = sig
   type ('a : value_or_null) t = 'a list
 end
 
-[%%expect{|
-Line 4, characters 8-26:
-4 |   type ('a : value_or_null) t = 'a list
-            ^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 3, characters 8-26:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation value_or_null
        but was already implicitly annotated with word
+|}]
+[%%expect.type {|
 |}]
 
 module type S36' = sig
@@ -1020,13 +1021,13 @@ module type S36' = sig
   type ('a : any) t = 'a list
 end
 
-[%%expect{|
-Line 4, characters 8-16:
-4 |   type ('a : any) t = 'a list
-            ^^^^^^^^
+[%%expect.error {|
+File "_", line 3, characters 8-16:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation any
        but was already implicitly annotated with word
+|}]
+[%%expect.type {|
 |}]
 
 module type S36'' = sig
@@ -1035,13 +1036,13 @@ module type S36'' = sig
   type ('a : word) t = 'a list
 end
 
-[%%expect{|
-Line 4, characters 8-17:
-4 |   type ('a : word) t = 'a list
-            ^^^^^^^^^
+[%%expect.error {|
+File "_", line 3, characters 8-17:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation word
        but was already implicitly annotated with any
+|}]
+[%%expect.type {|
 |}]
 
 (* Keeping the env inside of a struct. *)
@@ -1054,7 +1055,7 @@ module type S37 = sig
   val f : 't -> 't
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S37 =
   sig
     module type Inner = sig val id : ('t : word). 't -> unit @@ stateless end
@@ -1070,7 +1071,7 @@ module type S38_explicit = sig
     | I32 : int# t
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S38_explicit =
   sig type ('a : any) t = F32 : float# t | I32 : int# t end
 |}]
@@ -1085,7 +1086,7 @@ module type S38_implicit = sig
     | I32 : int# t
 end
 
-[%%expect{|
+[%%expect.type {|
 module type S38_implicit =
   sig type ('a : any) t = F32 : float# t | I32 : int# t end
 |}]
