@@ -106,20 +106,25 @@ let diff ~platform name =
 (* CI jobs set flags in OCAMLPARAM, which override those of the command line,
    and configure the compiler with other defaults (poll insertion,
    AddressSanitizer, stack checks inserted on the Cfg). The tests whose expected
-   output depends on the flags clear OCAMLPARAM and turn these defaults off; the
-   others ([ci_flags]) run with them, so that each CI configuration checks
-   them. *)
+   output depends on the flags clear OCAMLPARAM and turn these defaults off,
+   when compiling and when linking (which compiles the startup code); the others
+   ([ci_flags]) run with them, so that each CI configuration checks them. *)
+let fixed_flags ~ci_flags =
+  if ci_flags
+  then []
+  else ["-disable-poll-insertion"; "-fno-asan"; "-no-cfg-stack-checks"]
+
+let without_ocamlparam ~ci_flags action =
+  if ci_flags
+  then action
+  else field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; action]
+
 let compile_action ~ci_flags { flags; output; source; dump } =
-  let defaults =
-    if ci_flags
-    then []
-    else ["-disable-poll-insertion"; "-fno-asan"; "-no-cfg-stack-checks"]
-  in
   let run =
     field "run"
       (atoms
          (["%{bin:ocamlopt.opt}"; "-c"]
-         @ defaults @ flags @ ["-color"; "never"]
+         @ fixed_flags ~ci_flags @ flags @ ["-color"; "never"]
          @ (match output with None -> [] | Some output -> ["-o"; output])
          @ [source]))
   in
@@ -134,7 +139,7 @@ let compile_action ~ci_flags { flags; output; source; dump } =
       field "with-stderr-to" [Atom (dump_file cmx); run]
     else run
   in
-  if ci_flags then run else field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; run]
+  without_ocamlparam ~ci_flags run
 
 let mkdir = function
   | [] -> []
@@ -213,8 +218,11 @@ let stanzas = function
         field "run" (atoms ("%{exe:tools/fdo_annotations.exe}" :: args))
       | Decode args -> field "run" (atoms ("%{bin:oxcaml-fdo-decode}" :: args))
       | Link { flags; objects; exe } ->
-        field "run"
-          (atoms (["%{bin:ocamlopt.opt}"] @ flags @ ["-o"; exe] @ objects))
+        without_ocamlparam ~ci_flags
+          (field "run"
+             (atoms
+                (["%{bin:ocamlopt.opt}"] @ fixed_flags ~ci_flags @ flags
+               @ ["-o"; exe] @ objects)))
       | Run command ->
         (* Through the shell, as the program is not a target of a rule. *)
         field "system" [Atom ("\"./" ^ String.concat " " command ^ "\"")]

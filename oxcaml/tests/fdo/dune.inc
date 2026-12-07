@@ -548,31 +548,51 @@
    (with-stdout-to
     metadata.output.corrected
     (progn
-     (run %{bin:ocamlopt.opt} -o metadata/actions.exe metadata/actions.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/actions.exe metadata/actions.cmx))
      (with-stdout-to
       metadata.actions.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/actions.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       metadata.actions.cmx.dump metadata.actions.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/linear.exe metadata/linear.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/linear.exe metadata/linear.cmx))
      (with-stdout-to
       metadata.linear.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/linear.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.linear.cmx.dump
       metadata.linear.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/cfg.exe metadata/cfg.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/cfg.exe metadata/cfg.cmx))
      (with-stdout-to
       metadata.cfg.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/cfg.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.cfg.cmx.dump
       metadata.cfg.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/to_cmm.exe metadata/to_cmm.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/to_cmm.exe metadata/to_cmm.cmx))
      (with-stdout-to
       metadata.to_cmm.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/to_cmm.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.to_cmm.cmx.dump
       metadata.to_cmm.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/simplify.exe metadata/simplify.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/simplify.exe metadata/simplify.cmx))
      (with-stdout-to
       metadata.simplify.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary
@@ -617,9 +637,13 @@
    (with-stdout-to
     decode_trace.output.corrected
     (progn
-     (run %{bin:ocamlopt.opt} -ccopt -no-pie -o decode_trace/decode_trace.exe
-      %{dep:tools/singlestep_profiler.o} decode_trace/decode_trace_fold.cmx
-      decode_trace/decode_trace.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -ccopt -no-pie -o decode_trace/decode_trace.exe
+       %{dep:tools/singlestep_profiler.o} decode_trace/decode_trace_fold.cmx
+       decode_trace/decode_trace.cmx))
      (system "./decode_trace/decode_trace.exe decode_trace/decode_trace.lbr")
      (run %{bin:oxcaml-fdo-decode} -dump-trace -perf-script-output
       decode_trace/decode_trace.lbr -binary decode_trace/decode_trace.exe))))))
