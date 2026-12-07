@@ -198,6 +198,8 @@ let range t ~lo ~hi =
     |> List.of_seq
   | Some _ | None -> []
 
+(* Iterate through [branches] from old to new, and [apply] the taken actions
+   associated with them. *)
 let process_sample ?(trace : Trace_event.t -> unit = ignore) t ~code_byte
     ~branches ~f =
   let state = { frames = [] } in
@@ -220,12 +222,14 @@ let process_sample ?(trace : Trace_event.t -> unit = ignore) t ~code_byte
       match previous_target with
       | None -> ignore
       | Some lo ->
+        (* apply fallthrough actions *)
         List.iter (apply_all ~count) (range t ~lo ~hi:source);
         count
     in
     trace (Branch branch);
     let source_available = Option.is_some (code_byte source) in
     let target_available = Option.is_some (code_byte target) in
+    (* don't know where we came from *)
     if not source_available then discard_context ();
     let called =
       List.fold_left
