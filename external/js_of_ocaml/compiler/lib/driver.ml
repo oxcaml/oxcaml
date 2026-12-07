@@ -719,7 +719,10 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> check_js
 
 let check_flambda_closures p =
-  if Code.uses_flambda_closures p then Code.flambda_closures_not_supported ()
+  match Config.target (), Config.effects () with
+  | `Wasm, (`Disabled | `Jspi | `Native) -> ()
+  | `JavaScript, _ | `Wasm, (`Cps | `Double_translation) ->
+      if Code.uses_flambda_closures p then Code.flambda_closures_not_supported ()
 
 let optimize ~shapes ~profile ~keep_flow_data p =
   check_flambda_closures p;
