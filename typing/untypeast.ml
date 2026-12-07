@@ -109,6 +109,10 @@ let rec lident_of_path =
       Longident.Lapply (noloc_lident_of_path p1, noloc_lident_of_path p2)
   | Path.Pdot (p, s) | Path.Pextra_ty (p, Pcstr_ty s) ->
       Longident.Ldot (noloc_lident_of_path p, mknoloc s)
+  | Path.Pextra_ty (Pident id, Punboxed_ty) ->
+      Longident.Lident (Ident.name id ^ "#")
+  | Path.Pextra_ty (Pdot (p, s), Punboxed_ty) ->
+      Longident.Ldot (noloc_lident_of_path p, mknoloc (s ^ "#"))
   | Path.Pextra_ty (p, _) -> lident_of_path p
 
 let map_loc sub {loc; txt} = {loc = sub.location sub loc; txt}

@@ -249,8 +249,6 @@ module I = M.Inner
 
 (* Unboxed types: after [open M], [r#] resolves to the unboxed version of
    [M.r]. *)
-(* CR sspies: The types [r#] and [s#] are incorrectly printed as their boxed
-   versions [M.r] and [s]. *)
 run {|
   module M = struct type r = { x : int } end
   open M
@@ -264,7 +262,7 @@ module M = struct type r = {
 open M
 type s = {
   y: int }
-let f (a : M.r) (_ : s) = a
+let f (a : M.r#) (_ : s#) = a
 - : unit = ()
 |}];;
 
