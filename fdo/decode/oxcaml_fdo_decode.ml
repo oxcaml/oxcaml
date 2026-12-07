@@ -75,5 +75,11 @@ let () =
   then (
     prerr_endline usage;
     exit 2);
-  Fdo_metadata_decode.print Format.std_formatter
-    (read_metadata (Elf_info.read !binary))
+  match
+    Fdo_metadata_decode.print Format.std_formatter
+      (read_metadata (Elf_info.read !binary))
+  with
+  | () -> ()
+  | exception Elf_info.Malformed message ->
+    prerr_endline message;
+    exit 1
