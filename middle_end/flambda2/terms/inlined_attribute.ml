@@ -57,7 +57,10 @@ module Use_info = struct
         then " (is it marked [@inline never]?)"
         else "")
     | Jsir_inlining_disabled ->
-      Some "function inlining is disabled for Js_of_ocaml translation"
+      Some
+        "the function's body defines closures, or reads values from its \
+         closure that are not known to be available at the call site, which \
+         prevents inlining when compiling to Js_of_ocaml"
 end
 
 type t =
