@@ -26,44 +26,23 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** An FDO profile: execution counts of counters ([Fdo_counter.t]), per context.
+(** An FDO profile: the execution counts of counters ([Fdo_counter.t]) by
+    context, the functions that each call site reached ({!call_targets}), and
+    the body hash of every function of the profiled build ({!body_status}).
 
-    A counted stack is a counter of the profiled build's metadata (its static
-    context: the positions it was inlined through) followed by the dynamic
-    context of the calls that led to its function at run time, innermost first.
-    The profile is a forest of inverse tries over position hashes: each root
-    holds the count of a position summed over all its contexts, and walking down
-    refines it by longer contexts.
-
-    A query returns the count of one copy of the code: the executions of code
-    with exactly the counter's inlining stack. In the trie, those are the paths
-    through the counter's node whose static context does not continue below it
-    (it may continue dynamically). The paths whose static context does are other
-    copies, e.g. those inlined into callers. When the build that queries the
-    profile inlines a call that the profiled build made, the level of that call
-    was dynamic in the profile, and the count carries over.
-
-    A node also counts the paths that end at it (recorded without further
-    context), so that a query can tell how much of what it passes on the way
-    down it cannot account for.
-
-    The profile also indexes, for each call site, the entries of the functions
-    that calls from it reached ({!call_targets}), and records the body hash of
-    every function of the profiled build ({!body_status}).
-
-    The format is designed to be queried in place: trie nodes reference their
-    children by file offset through hash-sorted arrays, so that a query reads
-    only the entries it searches. Loading validates the header eagerly but the
-    trie lazily, as it is read, so that a memory-mapped profile has most of its
-    pages never touched. *)
+    The counts form a forest of inverse tries over position hashes: each root
+    counts a position over all its contexts, and walking down refines it by its
+    static context (the positions it was inlined through), then by its dynamic
+    one (the calls that led to its function), innermost first. A query counts
+    one copy of the code: the executions with exactly the counter's inlining
+    stack, not those of copies inlined further into callers. When the querying
+    build inlines a call that the profiled build made, the count of that dynamic
+    level carries over. *)
 
 type t
 
-(** Raised, with a message, on any problem reading or validating the profile: by
-    {!load} for the header and the indexes, and by any query or traversal that
-    reads a malformed part of the trie. A malformed profile means that
-    feedback-directed optimization is broken, so it is reported rather than
-    ignored. *)
+(** Raised on I/O or validation errors: by {!load} for the header and indexes,
+    and lazily by queries or traversals on malformed trie nodes. *)
 exception Error of string
 
 (** {2 Reading and querying} *)
@@ -76,26 +55,17 @@ val load : filename:string -> t
 type bigstring =
   (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
 
-(** Registers how to memory-map a file. Mapping needs [Unix], which this library
-    cannot depend on; the native compiler driver registers a mapper. *)
+(** Registers how {!load} memory-maps files, which needs [Unix]: this library
+    does not depend on it. *)
 val register_mmap : (string -> bigstring) -> unit
 
 (** What the profile says about a counter's execution count: [lower] is what it
     recorded for exactly this copy, [upper] adds what might also be its
-    executions, and [estimate] is the likeliest value in between, when there is
-    a basis for one.
-
-    They agree when the trie has the counter's whole inlining stack and every
-    path through the nodes on the way had at least that much context. Paths that
-    ended on the way with less context (lost dynamic context) may or may not be
-    the counter's: they widen the interval, and the estimate assumes that they
-    split among the contexts like the paths that continued. Where a level of the
-    stack is missing, the count is 0 apart from those paths (estimate 0), and if
-    the profiled build did not have the level's position (its function changed
-    body), the paths into the other contexts might all be the counter's (no
-    estimate). A position the trie has no root for was never executed if the
-    profiled build had it ([0, 0]), and is unknown otherwise ([0, infinity], no
-    estimate). *)
+    executions (e.g. paths that lost their dynamic context on the way), and
+    [estimate] is the likeliest value in between, when there is a basis for one.
+    They agree when the profile has the counter's whole context. A position the
+    profile has no root for was never executed if the profiled build had it
+    ([0, 0]), and is unknown otherwise ({!unbounded}). *)
 module Bound : sig
   type t =
     { lower : float;
