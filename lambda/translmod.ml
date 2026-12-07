@@ -773,6 +773,10 @@ and transl_apply ~scopes ~loc ~cc mod_env funct ~yielding ~staticity
   in
   oo_wrap mod_env true (apply_coercion loc Strict cc) apply
 
+and is_intf_extension modl =
+  List.exists (fun (a : Parsetree.attribute) -> a.attr_name.txt = "ocaml.intf")
+    modl.mod_attributes
+
 and transl_struct ~scopes loc fields cc rootpath
       {str_final_env; str_items; _} =
   transl_structure ~scopes loc fields cc rootpath str_final_env str_items
@@ -975,6 +979,11 @@ and transl_structure ~scopes loc
               cc rootpath final_env rem
           in
           Value_rec_compiler.compile_letrec class_bindings body, repr
+      | Tstr_include { incl_mod; incl_type; _ }
+        when is_intf_extension incl_mod
+          && bound_value_identifiers incl_type = [] ->
+          (* [include [%intf]] has no runtime part. *)
+          transl_structure ~scopes loc fields cc rootpath final_env rem
       | Tstr_include incl ->
           let ids_with_sorts =
             List.combine (bound_value_identifiers incl.incl_type)

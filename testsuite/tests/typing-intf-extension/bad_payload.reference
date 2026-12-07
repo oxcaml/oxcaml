@@ -1,0 +1,5 @@
+File "bad_payload.ml", line 1, characters 8-18:
+1 | include [%intf? x]
+            ^^^^^^^^^^
+Error: The payload of [%intf] must be a structure:
+       definitions to use in place of the interface's.

@@ -1,0 +1,10 @@
+File "mismatch.ml", line 1:
+Error: The implementation mismatch.ml
+       does not match the interface mismatch.cmi: 
+       Type declarations do not match:
+         type t = { id : int; name : string; extra : int; }
+       is not included in
+         type t = { id : int; name : string; }
+       An extra field, extra, is provided in the first declaration.
+       File "mismatch.mli", line 1, characters 0-36: Expected declaration
+       File "mismatch.ml", line 1, characters 15-64: Actual declaration
