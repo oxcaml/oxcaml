@@ -52,13 +52,13 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
     Compenv.warnings_for_discarded_params := true;
     Compenv.set_extra_params
       (Some Oxcaml_args.Extra_params.read_param);
+    Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
     Compenv.readenv ppf Before_args;
     Clflags.add_arguments __LOC__ (Arch.command_line_options @ Options.list);
     Clflags.add_arguments __LOC__
       ["-depend", Arg.Unit Makedepend.main_from_option,
        "<options> Compute dependencies \
         (use 'ocamlopt -depend -help' for details)"];
-    Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
     Compenv.parse_arguments (ref argv) Compenv.anonymous "ocamlopt";
     Location.read_clflags_from_env ();
     (* Set platform-appropriate DWARF fission default when oxcaml-dwarf is
@@ -83,15 +83,34 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
         Compenv.fatal "The -uses-metaprogramming flag is only supported \
                        with the runtime metaprogramming extension";
     let (module Compiler : Optcompile.S) =
-      if Clflags.target_is_jsir () then begin
-        if !output_c_object then
+      match Clflags.jsir_target () with
+      | Some target ->
+        let unsupported what =
           Compenv.fatal
-            "-output-obj is not supported when targeting js_of_ocaml";
-        if !make_package then
-          Compenv.fatal "-pack is not supported when targeting js_of_ocaml";
-        Jscomp.make ~lambda_to_jsir:Flambda2.lambda_to_jsir
-      end
-      else Optcompile.native unix ~flambda2:Flambda2.lambda_to_cmm
+            (Printf.sprintf "%s is not supported when targeting %s" what
+               (Clflags.Jsir_target.program_name target))
+        in
+        if !output_c_object then unsupported "-output-obj";
+        if !make_package then unsupported "-pack";
+        let supported_effects = Clflags.Jsoo_effects.supported_by target in
+        (match Clflags.jsoo_effects () with
+         | Some effects when not (List.mem effects supported_effects) ->
+           let supported_effects =
+             List.map Clflags.Jsoo_effects.to_string supported_effects
+             |> String.concat ", "
+           in
+           Compenv.fatal
+             (Printf.sprintf
+                "-jsoo-effects %s is not supported when targeting %s \
+                 (supported values: %s)"
+                (Clflags.Jsoo_effects.to_string effects)
+                (Clflags.Jsir_target.program_name target)
+                supported_effects)
+         | Some _ | None -> ());
+        Jscomp.make target ~link_jsir:!Clflags.link_jsir
+          ~lambda_to_jsir:Flambda2.lambda_to_jsir
+          ~jsir_linker:Flambda2.link_jsir
+      | None -> Optcompile.native unix ~flambda2:Flambda2.lambda_to_cmm
     in
     begin try
       Compenv.process_deferred_actions
@@ -120,11 +139,12 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       | None ->
           Compenv.fatal "Please specify at most one of -pack, -a, -shared, -c, \
                          -output-obj, -instantiate, -functorize";
-      | Some ((P.Parsing | P.Typing | P.Lambda | P.Middle_end | P.Linearization
+      | Some ((P.Parsing | P.Typing | P.Transl | P.Lambda | P.Middle_end
+              | P.Linearization
               | P.Simplify_cfg | P.Emit | P.Selection
               | P.Register_allocation | P.Llvmize) as p) ->
         assert (P.is_compilation_pass p);
-        Printf.ksprintf Compenv.fatal
+        Compenv.fatalf
           "Options -i and -stop-after (%s) \
            are  incompatible with -pack, -a, -shared, -output-obj"
           (String.concat "|"

@@ -138,7 +138,9 @@ let emit_probe_notes0 () =
       let size =
         match arg.Reg.typ with
         | Float32 -> 4
-        | Val | Addr | Int | Float | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+        | Val | Addr | Int | Static_block | Code_pointer
+        | Out_of_heap_data_pointer | Float | Vec128 | Valx2 | Vec256 | Vec512
+        | Mask ->
           Select_utils.size_component arg.Reg.typ
       in
       Printf.sprintf "%d@%s" size arg_name

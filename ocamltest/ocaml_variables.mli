@@ -94,6 +94,7 @@ val asmext : Variables.t
 val ocamlc_byte : Variables.t
 val ocamlopt_byte : Variables.t
 val ocamlrun : Variables.t
+val ocamlrun_sys : Variables.t
 val stdlib : Variables.t
 val runtime : Variables.t
 
@@ -120,6 +121,10 @@ val ocamlnat_exit_status : Variables.t
 val ocamlc_opt_exit_status : Variables.t
 
 val ocamlopt_opt_exit_status : Variables.t
+
+val ocamlopt_jsir_js_exit_status : Variables.t
+
+val ocamlopt_jsir_wasm_exit_status : Variables.t
 
 val ocamlrunparam : Variables.t
 

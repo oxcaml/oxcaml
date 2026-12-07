@@ -3,8 +3,8 @@ open Std
 (** {1 OCaml commandline parsing} *)
 
 type ocaml =
-  { include_dirs : Clflags.visible_include list;
-    hidden_dirs : string list;
+  { include_dirs : Clflags.include_dir list;
+    hidden_dirs : Clflags.include_dir list;
     no_std_include : bool;
     unsafe : bool;
     classic : bool;
@@ -17,6 +17,7 @@ type ocaml =
     nopervasives : bool;
     strict_formats : bool;
     syntax_quotations : bool;
+    legacy_mode_syntax : bool;
     open_args : Clflags.open_arg list;
     ppx : string with_workdir list;
     pp : string with_workdir option;

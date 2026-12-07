@@ -44,6 +44,8 @@ AC_DEFUN([OCAML_CC_VENDOR], [
   AC_REQUIRE([AC_PROG_CC])
   AC_REQUIRE([AC_PROG_CPP])
   AC_MSG_CHECKING([C compiler vendor])
+  dnl The outputs here must be kept in sync with the comment in utils/config.mli
+  dnl for c_compiler_vendor
   AC_PREPROC_IFELSE(
     [AC_LANG_SOURCE([
 #if defined(_MSC_VER)
@@ -751,6 +753,19 @@ int main() { return 0; }
         AC_MSG_RESULT([no])])])
 
   CFLAGS="$saved_CFLAGS"
+])
+
+# GNU ar records the mtime, uid, gid and mode of each member unless it was
+# configured with --enable-deterministic-archives or is given the D modifier.
+AC_DEFUN([OCAML_AR_SUPPORTS_DETERMINISTIC_ARCHIVES], [
+  AC_CACHE_CHECK([whether $AR supports the D modifier],
+    [ocaml_cv_prog_ar_deterministic],
+    [ocaml_cv_prog_ar_deterministic=no
+    AC_COMPILE_IFELSE([AC_LANG_PROGRAM],
+      [rm -f conftest.a
+      AS_IF([$AR rcD conftest.a conftest.$ac_objext >&AS_MESSAGE_LOG_FD 2>&1],
+        [ocaml_cv_prog_ar_deterministic=yes])
+      rm -f conftest.a])])
 ])
 
 AC_DEFUN([OCAML_OBJCOPY_COMPRESSION_SUPPORT], [

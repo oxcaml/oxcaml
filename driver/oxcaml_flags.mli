@@ -42,7 +42,6 @@ val x86_peephole_remove_redundant_test : bool ref
 val cfg_stack_checks : bool ref
 val cfg_stack_checks_threshold : int ref
 
-val cfg_eliminate_dead_trap_handlers : bool ref
 val cfg_eliminate_dead_code_validate : bool ref
 val cfg_dominators_validate : bool ref
 val cfg_liveness_validate : bool ref
@@ -63,6 +62,7 @@ val cfg_value_propagation_flow : bool ref
 val cfg_copy_propagation : bool ref
 
 val reorder_blocks_random : int option ref
+val align_loops : bool ref
 val module_entry_functions_section : bool ref
 
 val dasm_comments : bool ref
@@ -107,6 +107,12 @@ end
 
 
 val function_layout : Function_layout.t ref
+
+(** Whether the backend may fuse floating-point operations into single
+    operations that round only once, e.g. a multiplication and an addition
+    into a fused multiply-add. *)
+val float_op_fusion : bool ref
+
 val disable_builtin_check : bool ref
 val disable_poll_insertion : bool ref
 val allow_long_frames : bool ref
@@ -119,10 +125,11 @@ val use_ssa : bool ref
 
 val ssa_simplify : bool ref
 
+val ssa_sink : bool ref
+
 val ssa_validate : bool ref
 
 type function_result_types = Never | Functors_only | All_functions
-type reaper_preserve_direct_calls = Never | Always | Zero_alloc | Auto
 type join_algorithm = Binary | N_way | Checked
 type opt_level = Oclassic | O2 | O3 | O4
 type 'a or_default = Set of 'a | Default
@@ -169,7 +176,6 @@ module Flambda2 : sig
     val join_algorithm : join_algorithm
     val function_result_types : function_result_types
     val enable_reaper : bool
-    val reaper_preserve_direct_calls : reaper_preserve_direct_calls
     val reaper_local_fields : bool
     val reaper_unbox : bool
     val reaper_max_unbox_size : int
@@ -194,7 +200,6 @@ module Flambda2 : sig
     join_algorithm : join_algorithm;
     function_result_types : function_result_types;
     enable_reaper : bool;
-    reaper_preserve_direct_calls : reaper_preserve_direct_calls;
     reaper_local_fields : bool;
     reaper_unbox : bool;
     reaper_max_unbox_size : int;
@@ -218,7 +223,6 @@ module Flambda2 : sig
   val join_depth : int or_default ref
   val join_algorithm : join_algorithm or_default ref
   val enable_reaper : bool or_default ref
-  val reaper_preserve_direct_calls : reaper_preserve_direct_calls or_default ref
   val reaper_local_fields : bool or_default ref
   val reaper_unbox : bool or_default ref
   val reaper_max_unbox_size : int or_default ref
@@ -238,9 +242,12 @@ module Flambda2 : sig
     val fexpr_after : pass ref
     val fexpr_annot : bool ref
     val fexpr_annot_after : string list ref
+    val fexpr_print_branch_annotations : bool ref
+    val fexpr_print_fdo_counters : bool ref
     val slot_offsets : bool ref
     val freshen : bool ref
     val flow : bool ref
+    val simplified : bool ref
     val simplify : bool ref
     val reaper : bool ref
   end

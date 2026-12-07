@@ -61,9 +61,9 @@ let main argv ppf =
           Compenv.fatal
             "Please specify at most one of -pack, -a, -c, -output-obj, \
              -instantiate, -functorize";
-      | Some ((P.Parsing | P.Typing | P.Lambda) as p) ->
+      | Some ((P.Parsing | P.Typing | P.Transl | P.Lambda) as p) ->
         assert (P.is_compilation_pass p);
-        Printf.ksprintf Compenv.fatal
+        Compenv.fatalf
           "Options -i and -stop-after (%s) \
            are  incompatible with -pack, -a, -output-obj"
           (String.concat "|"

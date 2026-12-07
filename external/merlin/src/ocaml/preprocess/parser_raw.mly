@@ -102,15 +102,28 @@ let push_loc x acc =
   then acc
   else x :: acc
 
+(* Mirrors [p***_loc_stack] but with attributes. Contrary to the former,
+   attributes survive the translation to the typedtree, and can be used by
+   merlin. *)
+let push_loc_attr x acc =
+  if x.Location.loc_ghost
+  then acc
+  else
+    let name = mkloc "merlin.loc_stack" x in
+    { attr_name = name; attr_loc = x; attr_payload = PStr [] } :: acc
+
 let reloc_pat ~loc x =
   { x with ppat_loc = make_loc loc;
-           ppat_loc_stack = push_loc x.ppat_loc x.ppat_loc_stack }
+           ppat_loc_stack = push_loc x.ppat_loc x.ppat_loc_stack;
+           ppat_attributes = push_loc_attr x.ppat_loc x.ppat_attributes }
 let reloc_exp ~loc x =
   { x with pexp_loc = make_loc loc;
-           pexp_loc_stack = push_loc x.pexp_loc x.pexp_loc_stack }
-let _reloc_typ ~loc x =
+           pexp_loc_stack = push_loc x.pexp_loc x.pexp_loc_stack;
+           pexp_attributes = push_loc_attr x.pexp_loc x.pexp_attributes }
+let reloc_typ ~loc x =
   { x with ptyp_loc = make_loc loc;
-           ptyp_loc_stack = push_loc x.ptyp_loc x.ptyp_loc_stack }
+           ptyp_loc_stack = push_loc x.ptyp_loc x.ptyp_loc_stack;
+           ptyp_attributes = push_loc_attr x.ptyp_loc x.ptyp_attributes }
 
 let mkexpvar ~loc (name : string) =
   mkexp ~loc (Pexp_ident(mkrhs (Lident name) loc))
@@ -1146,6 +1159,7 @@ let merloc startpos ?endpos x =
 %token IF [@symbol "if"]
 %token IN [@symbol "in"]
 %token INCLUDE [@symbol "include"]
+%token IMPLIES [@symbol "implies_"]
 %token <string> INFIXOP0 [@cost 2] [@recovery "_"][@printer Printf.sprintf "INFIXOP0(%S)"]
 %token AT [@symbol "@"]    (* mode expression *)
 %token ATAT [@symbol "@@"]   (* mode expression *)
@@ -1162,6 +1176,7 @@ let merloc startpos ?endpos x =
 %token <string * char option> HASH_INT [@cost 1] [@recovery ("0",None)] [@printer string_of_INT]
 %token KIND [@symbol "kind_"]
 %token KIND_OF [@symbol "kind_of_"]
+%token LAW [@symbol "law_"]
 %token <string> LABEL [@cost 2] [@recovery "_"][@printer Printf.sprintf "LABEL(%S)"] [@symbol "label"]
 %token LAZY [@symbol "lazy"]
 %token LBRACE [@symbol "{"]
@@ -1988,7 +2003,9 @@ structure [@recovery []]:
     | floating_attribute
         { Pstr_attribute $1 }
     | jkind_decl
-        { Pstr_jkind $1 })
+        { Pstr_jkind $1 }
+    | law_declaration
+        { Pstr_law $1 })
   | wrap_mkstr_ext(
       primitive_declaration
         { pstr_primitive $1 }
@@ -2283,6 +2300,8 @@ signature_item:
         { Psig_attribute $1 }
      | jkind_decl
         { Psig_jkind $1 }
+     | law_declaration
+        { Psig_law $1 }
     )
     { $1 }
   | wrap_mksig_ext(
@@ -2874,10 +2893,10 @@ fun_seq_expr:
   | fun_expr    %prec below_SEMI  { $1 }
   | fun_expr SEMI                 { $1 }
   | mkexp(fun_expr SEMI seq_expr
-    { Pexp_sequence($1, $3) })
+    { Pexp_sequence($1, (merloc $endpos($2) $3)) })
     { $1 }
   | fun_expr SEMI PERCENT attr_id seq_expr
-    { mkexp_attrs ~loc:$sloc (Pexp_sequence ($1, $5)) (Some $4, []) }
+    { mkexp_attrs ~loc:$sloc (Pexp_sequence ($1, (merloc $endpos($4) $5))) (Some $4, []) }
 ;
 seq_expr:
   | or_function(fun_seq_expr) { $1 }
@@ -3033,11 +3052,12 @@ fun_:
       { $1 }
   | let_bindings(ext) IN seq_expr
       { expr_of_let_bindings ~loc:$sloc $1 (merloc $endpos($2) $3) }
-  | pbop_op = mkrhs(LETOP) bindings = letop_bindings IN body = seq_expr
+  | pbop_op = mkrhs(LETOP) bindings = letop_bindings _in = IN body = seq_expr
       { let (pbop_pat, pbop_exp, rev_ands) = bindings in
         let ands = List.rev rev_ands in
         let pbop_loc = make_loc $sloc in
         let let_ = {pbop_op; pbop_pat; pbop_exp; pbop_loc} in
+        let body = merloc $endpos(_in) body in
         mkexp ~loc:$sloc (Pexp_letop{ let_; ands; body}) }
   | fun_expr COLONCOLON expr
       { mkexp_cons ~loc:$sloc $loc($2)
@@ -3188,7 +3208,7 @@ spliceable_expr:
 ;
 %inline simple_expr_attrs:
   | BEGIN ext = ext attrs = attributes e = seq_expr END
-      { e.pexp_desc, (ext, attrs @ e.pexp_attributes) }
+      { e.pexp_desc, (ext, attrs @ push_loc_attr e.pexp_loc e.pexp_attributes) }
   | BEGIN ext_attributes END
       { Pexp_construct (mkloc (Lident "()") (make_loc $sloc), None), $2 }
   (*
@@ -4415,6 +4435,43 @@ jkind_decl:
     }
 ;
 
+(* Laws: [law_? name p1 ... pn : A1 implies_ ... implies_ Ak implies_ C],
+   where each parameter is [x] or [(x : T)] *)
+
+law_declaration:
+  LAW QUESTION
+  attrs1 = attributes
+  plaw_name = mkrhs(LIDENT)
+  plaw_params = law_param*
+  COLON
+  body = law_body
+  attrs2 = post_item_attributes
+    {
+      let docs = symbol_docs $sloc in
+      let plaw_attributes = add_docs_attrs docs (attrs1 @ attrs2) in
+      let plaw_loc = make_loc $sloc in
+      let plaw_assumptions, plaw_conclusion = body in
+      { plaw_name; plaw_params; plaw_assumptions; plaw_conclusion;
+        plaw_attributes; plaw_loc }
+    }
+;
+
+law_param:
+  | name = mkrhs(LIDENT)
+      { (name, None) }
+  | LPAREN name = mkrhs(LIDENT) COLON ty = core_type RPAREN
+      { (name, Some ty) }
+;
+
+(* [implies_] only separates the clauses of a law. *)
+law_body:
+  | e = expr
+      { ([], e) }
+  | e = expr IMPLIES rest = law_body
+      { let (assumptions, conclusion) = rest in
+        (e :: assumptions, conclusion) }
+;
+
 %inline type_param_with_jkind:
   name=tyvar_name_or_underscore
   attrs=attributes
@@ -5170,7 +5227,7 @@ tuple_type:
 *)
 delimited_type_supporting_local_open:
   | LPAREN type_ = core_type RPAREN
-      { type_ }
+      { reloc_typ ~loc:$sloc type_ }
   | LPAREN MODULE ext_attrs = ext_attributes package_type = package_type_ RPAREN
       { mktyp_attrs ~loc:$sloc (Ptyp_package package_type) ext_attrs }
   | mktyp(

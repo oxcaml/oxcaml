@@ -421,7 +421,7 @@ let unary_prim_size ~machine_width prim =
   | Int_arith (kind, op) -> unary_int_prim_size ~machine_width kind op
   | Float_arith _ -> 2
   | Num_conv { src; dst } -> arith_conversion_size ~machine_width src dst
-  | Boolean_not -> 1
+  | Boolean_not _ -> 1
   | Reinterpret_boxed_vector -> 0
   | Reinterpret_64_bit_word reinterpret -> (
     match reinterpret with
@@ -429,6 +429,12 @@ let unary_prim_size ~machine_width prim =
     | Unboxed_int64_as_tagged_int63 -> (* Needs a logical OR. *) 1
     | Unboxed_int64_as_unboxed_float64 | Unboxed_float64_as_unboxed_int64 ->
       (* Needs a move between register classes. *) 1)
+  | Reinterpret_32_bit_word reinterpret -> (
+    match reinterpret with
+    | Unboxed_int32_as_unboxed_float32 ->
+      (* Needs a move between register classes. *) 1
+    | Unboxed_float32_as_unboxed_int32 ->
+      (* Move registers + sign extension *) 2)
   | Unbox_number k -> unbox_number ~machine_width k
   | Untag_immediate ->
     if Clflags.target_is_jsir ()

@@ -1,11 +1,7 @@
-let $camlCode_id_join_b__const_block_10 = Block 0 (2, 0) in
-let $camlCode_id_join_b__const_block_11 =
-  Block 0 (1, $camlCode_id_join_b__const_block_10)
-in
-let $camlCode_id_join_b__const_block_12 =
-  Block 0 (0, $camlCode_id_join_b__const_block_11)
-in
-cont `self` ($camlCode_id_join_b__const_block_12)
+let $const_block_10 = Block 0 (2, 0) in
+let $const_block_11 = Block 0 (1, $const_block_10) in
+let $const_block_12 = Block 0 (0, $const_block_11) in
+goto `self` ($const_block_12)
   where rec `self` (param : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
     let prim = %is_int (param) in
     (switch prim
@@ -30,12 +26,12 @@ cont `self` ($camlCode_id_join_b__const_block_12)
                      ($Code_id_join_a.`camlCode_id_join_a__fn[code_id_join_a.ml:9,24--35]_8`))
             where k1 (full_apply) =
               (apply &toplevel inlining_state(depth(20))
-                 full_apply (42) -> k2 * error
+                 full_apply (42) -> k2
                  where k2 (param_1 : imm tagged) =
-                   cont k1
+                   goto k1
                  where k1 =
                    let Pfield_1 = %block_load.[`1`] (param) in
-                   cont `self` (Pfield_1))))
+                   goto `self` (Pfield_1))))
   where k =
-    let $camlCode_id_join_b = Block 0 () in
-    cont done ($camlCode_id_join_b)
+    let $. = Block 0 () in
+    goto ret ($.)

@@ -7,7 +7,7 @@ This file provides guidance to AI agents when working with code in this reposito
 Do not push your changes unless prompted to.
 Always check that your changes build with both (after configuration, see below):
 1. `make -s boot-compiler` - Quick build check
-2. `make -s test` - Full test suite (required before declaring success)
+2. `make -s ci` - Full test suite (required before declaring success)
 
 You are working on the OxCaml compiler, a performance-focused fork of OCaml with Jane Street extensions, including the Flambda 2 optimizer and CFG backend.
 
@@ -39,7 +39,9 @@ make -s fmt                   # Auto-format code (always run before committing)
 make -s test-one TEST=test-dir/path.ml      # Run a single test testsuite/tests/test-dir/path.ml
 make -s test-one DIR=test-dir               # Run all tests in testsuite/tests/test-dir
 make -s promote-one TEST=test-dir/path.ml   # Update expected test output
-make -s test                                # Run all tests
+make -s test                                # Run all tests in testsuite/tests
+make -s runtest                             # Run the Dune-based tests (OxCaml-specific)
+make -s ci                                  # Run the full suite, including runtest and test
 ```
 
 ## Configuration Commands

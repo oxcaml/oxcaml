@@ -19,9 +19,9 @@
   dev ? false,
   flambdaInvariants ? false,
   framePointers ? addressSanitizer,
-  multidomain ? false,
+  multidomain ? true,
   ocamltest ? true,
-  pollInsertion ? false,
+  pollInsertion ? multidomain,
   stackChecks ? false,
   warnError ? true,
   oxcamlClang ? false,
@@ -92,13 +92,7 @@ let
         ./tools/ci/local-opam/packages/ocaml-base-compiler/ocaml-base-compiler.5.4.0+oxcaml/files/ocaml-base-compiler.5.4.0+oxcaml.patch
       ];
 
-      # Skip the upstream testsuite for this bootstrap compiler. When built
-      # with our clang-based stdenv on the 26.05 toolchain,
-      # testsuite/tests/unicode fails: it compiles modules with non-ASCII
-      # source filenames and the UTF-8 bytes of the object filenames reach
-      # clang octal-escaped (e.g. '$350246213.o'), so linking fails. This
-      # compiler only exists to bootstrap oxcaml, which runs its own `make ci`
-      # afterwards.
+      # This compiler only exists to bootstrap OxCaml.
       doCheck = false;
     };
 
@@ -929,14 +923,11 @@ stdenv.mkDerivation {
       runHook preCheck
     ''
     + lib.optionalString ocamltest ''
-      # The testsuite/tests/unicode test compiles modules with non-ASCII source
-      # filenames (néant.ml, 見.ml) and links them via clang. Under the 26.05
-      # toolchain the UTF-8 bytes of the object filenames reach clang octal-escaped
-      # (e.g. '$350246213.o'), so linking fails with "no such file or directory".
-      # This exercises unicode source filenames, which we don't use; drop the test
-      # so the rest of `make ci` runs.
-      rm -rf testsuite/tests/unicode
-      make SHELL="$SHELL" ci
+      # See https://github.com/NixOS/nixpkgs/issues/419771.
+      # The filenames in testsuite/tests/unicode get mangled by the cc and ld
+      # wrappers used by nix with clang: the magic shell variables disable them.
+      NIX_CC_USE_RESPONSE_FILE=0 NIX_LD_USE_RESPONSE_FILE=0 \
+        make SHELL="$SHELL" ci
     ''
     + lib.optionalString withJsoo ''
       # The tests of the js_of_ocaml that the package ships, as built with it.
@@ -982,11 +973,13 @@ stdenv.mkDerivation {
           "  (make ppxlib-build needs this shell built with withAstDependentLibs=true)\n";
       jsooCommands =
         if withJsoo then
-          "  make jsoo-build          - Build js_of_ocaml, wasm_of_ocaml and the JSIR stdlib\n"
+          "  make jsoo-build          - Build js_of_ocaml, wasm_of_ocaml and their JSIR stdlibs\n"
           + "  make jsoo-install        - Install them (AST_DEPENDENT_LIBS_PREFIX=...)\n"
           + "  make jsoo-test           - Run core JSOO compiler and JS/Wasm regressions\n"
+          + "  make test-without-jsir   - Run all tests but the JSIR ones\n"
         else
-          "  (make jsoo-* targets need this shell built with withJsoo=true)\n";
+          "  (make jsoo-* targets, and the JSIR tests of make test, need this shell\n"
+          + "   built with withJsoo=true)\n";
       merlinCommands =
         if withMerlin then
           "  make merlin-build        - Build Merlin\n"
@@ -998,6 +991,12 @@ stdenv.mkDerivation {
     in
     ''
       prefix="$(pwd)/_install"
+
+      # So that builds and tests don't depend on what the calling environment
+      # sets: the expected outputs of tests assume that OCAMLRUNPARAM does not
+      # ask for backtraces, which some machines export by default. Export them
+      # inside the shell to use them.
+      unset OCAMLRUNPARAM CAMLRUNPARAM OCAMLPARAM
 
       cat >&2 << EOF
       OxCaml $version Development Environment
@@ -1034,6 +1033,7 @@ stdenv.mkDerivation {
 
   env =
     lib.optionalAttrs (withJsoo && gitRev != null) { JSOO_GIT_VERSION = "ox-${gitRev}"; }
+    // lib.optionalAttrs withJsoo { OXCAML_WITH_JSIR = "true"; }
     // lib.optionalAttrs needsPpxlibSources ppxlibSources
     // lib.optionalAttrs withJsoo jsooSources
     // lib.optionalAttrs (withJsoo && withJsooTestSources) jsooTestSources;

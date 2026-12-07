@@ -1178,6 +1178,25 @@ module Reinterpret_64_bit_word = struct
       Format.pp_print_string ppf "Unboxed_float64_as_unboxed_int64"
 end
 
+module Reinterpret_32_bit_word = struct
+  type t =
+    | Unboxed_int32_as_unboxed_float32
+    | Unboxed_float32_as_unboxed_int32
+
+  let compare = Stdlib.compare
+
+  let print ppf t =
+    match t with
+    | Unboxed_int32_as_unboxed_float32 ->
+      Format.pp_print_string ppf "Unboxed_int32_as_unboxed_float32"
+    | Unboxed_float32_as_unboxed_int32 ->
+      Format.pp_print_string ppf "Unboxed_float32_as_unboxed_int32"
+end
+
+type boolean_representation =
+  | Tagged_bool
+  | Naked_bool
+
 type unary_primitive =
   | Block_load of
       { kind : Block_access_kind.t;
@@ -1211,8 +1230,9 @@ type unary_primitive =
       { src : Flambda_kind.Standard_int_or_float.t;
         dst : Flambda_kind.Standard_int_or_float.t
       }
-  | Boolean_not
+  | Boolean_not of boolean_representation
   | Reinterpret_64_bit_word of Reinterpret_64_bit_word.t
+  | Reinterpret_32_bit_word of Reinterpret_32_bit_word.t
   | Reinterpret_boxed_vector
   | Unbox_number of Flambda_kind.Boxable_number.t
   | Box_number of Flambda_kind.Boxable_number.t * Alloc_mode.For_allocations.t
@@ -1255,8 +1275,8 @@ let unary_primitive_eligible_for_cse p ~arg =
   | Float_arith _ ->
     (* See comment in effects_and_coeffects *)
     Flambda_features.float_const_prop ()
-  | Num_conv _ | Boolean_not | Reinterpret_64_bit_word _
-  | Reinterpret_boxed_vector ->
+  | Num_conv _ | Boolean_not _ | Reinterpret_64_bit_word _
+  | Reinterpret_32_bit_word _ | Reinterpret_boxed_vector ->
     true
   | Unbox_number _ | Untag_immediate -> false
   | Box_number (_, Local _) ->
@@ -1288,7 +1308,7 @@ let compare_unary_primitive p1 p2 =
     | Int_arith _ -> 10
     | Float_arith _ -> 11
     | Num_conv _ -> 12
-    | Boolean_not -> 13
+    | Boolean_not _ -> 13
     | Reinterpret_64_bit_word _ -> 14
     | Unbox_number _ -> 15
     | Box_number _ -> 16
@@ -1306,6 +1326,7 @@ let compare_unary_primitive p1 p2 =
     | Peek _ -> 28
     | Make_lazy _ -> 29
     | Reinterpret_boxed_vector -> 30
+    | Reinterpret_32_bit_word _ -> 31
   in
   match p1, p2 with
   | ( Block_load { kind = kind1; mut = mut1; field = field1 },
@@ -1365,6 +1386,9 @@ let compare_unary_primitive p1 p2 =
   | Reinterpret_64_bit_word reinterpret1, Reinterpret_64_bit_word reinterpret2
     ->
     Reinterpret_64_bit_word.compare reinterpret1 reinterpret2
+  | Reinterpret_32_bit_word reinterpret1, Reinterpret_32_bit_word reinterpret2
+    ->
+    Reinterpret_32_bit_word.compare reinterpret1 reinterpret2
   | Reinterpret_boxed_vector, Reinterpret_boxed_vector -> 0
   | Unbox_number kind1, Unbox_number kind2 ->
     K.Boxable_number.compare kind1 kind2
@@ -1400,19 +1424,20 @@ let compare_unary_primitive p1 p2 =
     Variable.compare alloc_region1 alloc_region2
   | Peek kind1, Peek kind2 ->
     Flambda_kind.Standard_int_or_float.compare kind1 kind2
+  | Boolean_not repr1, Boolean_not repr2 -> Stdlib.compare repr1 repr2
   | ( Make_lazy { lazy_tag = lazy_tag1; alloc_region = alloc_region1 },
       Make_lazy { lazy_tag = lazy_tag2; alloc_region = alloc_region2 } ) ->
     let c = Lazy_block_tag.compare lazy_tag1 lazy_tag2 in
     if c <> 0 then c else Variable.compare alloc_region1 alloc_region2
   | ( ( Block_load _ | Duplicate_array _ | Duplicate_block _ | Is_int _
       | Is_null | Get_tag | String_length _ | Int_as_pointer _
-      | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not
-      | Reinterpret_64_bit_word _ | Reinterpret_boxed_vector | Float_arith _
-      | Array_length _ | Bigarray_length _ | Unbox_number _ | Box_number _
-      | Untag_immediate | Tag_immediate | Project_function_slot _
-      | Project_value_slot _ | Is_boxed_float | Is_flat_float_array
-      | End_region _ | End_try_region _ | Obj_dup _ | Get_header | Peek _
-      | Make_lazy _ ),
+      | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
+      | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
+      | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+      | Bigarray_length _ | Unbox_number _ | Box_number _ | Untag_immediate
+      | Tag_immediate | Project_function_slot _ | Project_value_slot _
+      | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+      | Obj_dup _ | Get_header | Peek _ | Make_lazy _ ),
       _ ) ->
     Stdlib.compare (unary_primitive_numbering p1) (unary_primitive_numbering p2)
 
@@ -1448,10 +1473,14 @@ let print_unary_primitive ppf p =
     fprintf ppf "Num_conv_%a_to_%a"
       Flambda_kind.Standard_int_or_float.print_lowercase src
       Flambda_kind.Standard_int_or_float.print_lowercase dst
-  | Boolean_not -> fprintf ppf "Boolean_not"
+  | Boolean_not Tagged_bool -> fprintf ppf "Boolean_not"
+  | Boolean_not Naked_bool -> fprintf ppf "(Boolean_not naked)"
   | Reinterpret_64_bit_word reinterpret ->
     fprintf ppf "@[<hov 1>(Reinterpret_64_bit_word@ %a)@]"
       Reinterpret_64_bit_word.print reinterpret
+  | Reinterpret_32_bit_word reinterpret ->
+    fprintf ppf "@[<hov 1>(Reinterpret_32_bit_word@ %a)@]"
+      Reinterpret_32_bit_word.print reinterpret
   | Reinterpret_boxed_vector -> fprintf ppf "Reinterpret_boxed_vector"
   | Float_arith (width, op) -> print_unary_float_arith_op ppf width op
   | Array_length ak ->
@@ -1499,7 +1528,8 @@ let arg_kind_of_unary_primitive p =
   | Opaque_identity { middle_end_only = _; kind } -> kind
   | Int_arith (kind, _) -> K.Standard_int.to_kind kind
   | Num_conv { src; dst = _ } -> K.Standard_int_or_float.to_kind src
-  | Boolean_not -> K.value
+  | Boolean_not Tagged_bool -> K.value
+  | Boolean_not Naked_bool -> K.naked_immediate
   | Reinterpret_boxed_vector -> K.value
   | Reinterpret_64_bit_word reinterpret -> (
     match reinterpret with
@@ -1507,6 +1537,10 @@ let arg_kind_of_unary_primitive p =
     | Unboxed_int64_as_tagged_int63 -> K.naked_int64
     | Unboxed_int64_as_unboxed_float64 -> K.naked_int64
     | Unboxed_float64_as_unboxed_int64 -> K.naked_float)
+  | Reinterpret_32_bit_word reinterpret -> (
+    match reinterpret with
+    | Unboxed_int32_as_unboxed_float32 -> K.naked_int32
+    | Unboxed_float32_as_unboxed_int32 -> K.naked_float32)
   | Float_arith (Float64, _) -> K.naked_float
   | Float_arith (Float32, _) -> K.naked_float32
   | Array_length _ | Bigarray_length _ -> K.value
@@ -1537,7 +1571,8 @@ let result_kind_of_unary_primitive p : result_kind =
   | Opaque_identity { middle_end_only = _; kind } -> Singleton kind
   | Int_arith (kind, _) -> Singleton (K.Standard_int.to_kind kind)
   | Num_conv { src = _; dst } -> Singleton (K.Standard_int_or_float.to_kind dst)
-  | Boolean_not -> Singleton K.value
+  | Boolean_not Tagged_bool -> Singleton K.value
+  | Boolean_not Naked_bool -> Singleton K.naked_immediate
   | Reinterpret_boxed_vector -> Singleton K.value
   | Reinterpret_64_bit_word reinterpret -> (
     match reinterpret with
@@ -1545,6 +1580,10 @@ let result_kind_of_unary_primitive p : result_kind =
     | Unboxed_int64_as_tagged_int63 -> Singleton K.value
     | Unboxed_int64_as_unboxed_float64 -> Singleton K.naked_float
     | Unboxed_float64_as_unboxed_int64 -> Singleton K.naked_int64)
+  | Reinterpret_32_bit_word reinterpret -> (
+    match reinterpret with
+    | Unboxed_int32_as_unboxed_float32 -> Singleton K.naked_float32
+    | Unboxed_float32_as_unboxed_int32 -> Singleton K.naked_int32)
   | Float_arith (Float64, _) -> Singleton K.naked_float
   | Float_arith (Float32, _) -> Singleton K.naked_float32
   | Array_length _ -> Singleton K.value
@@ -1612,8 +1651,8 @@ let effects_and_coeffects_of_unary_primitive p : Effects_and_coeffects.t =
   | Opaque_identity _ ->
     Arbitrary_effects, Has_coeffects, Strict, Can't_move_before_any_branch
   | Int_arith (_, (Swap_byte_endianness | Not))
-  | Num_conv _ | Boolean_not | Reinterpret_64_bit_word _
-  | Reinterpret_boxed_vector ->
+  | Num_conv _ | Boolean_not _ | Reinterpret_64_bit_word _
+  | Reinterpret_32_bit_word _ | Reinterpret_boxed_vector ->
     No_effects, No_coeffects, Strict, Can't_move_before_any_branch
   | Float_arith (_width, (Abs | Neg)) ->
     (* Float operations are not really pure since they actually access the
@@ -1691,8 +1730,8 @@ let unary_classify_for_printing p =
   | Duplicate_array _ | Duplicate_block _ | Obj_dup _ -> Constructive
   | String_length _ | Get_tag -> Destructive
   | Is_int _ | Is_null | Opaque_identity _ | Int_arith _ | Num_conv _
-  | Boolean_not | Reinterpret_64_bit_word _ | Reinterpret_boxed_vector
-  | Float_arith _ ->
+  | Boolean_not _ | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
+  | Reinterpret_boxed_vector | Float_arith _ ->
     Neither
   | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate ->
     Destructive
@@ -1724,11 +1763,12 @@ let free_names_unary_primitive p =
   | Make_lazy { alloc_region; _ } ->
     Name_occurrences.singleton_variable alloc_region Name_mode.normal
   | Block_load _ | Is_int _ | Is_null | Get_tag | String_length _
-  | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not
-  | Reinterpret_64_bit_word _ | Reinterpret_boxed_vector | Float_arith _
-  | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
-  | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
-  | End_try_region _ | Get_header
+  | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
+  | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
+  | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+  | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
+  | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+  | Get_header
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Name_occurrences.empty
 
@@ -1772,12 +1812,12 @@ let apply_renaming_unary_primitive p renaming =
     then p
     else Make_lazy { alloc_region = alloc_region'; lazy_tag }
   | Block_load _ | Is_int _ | Is_null | Get_tag | String_length _
-  | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not
-  | Reinterpret_64_bit_word _ | Reinterpret_boxed_vector | Float_arith _
-  | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
-  | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
-  | End_try_region _ | Project_function_slot _ | Project_value_slot _
-  | Get_header
+  | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
+  | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
+  | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+  | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
+  | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+  | Project_function_slot _ | Project_value_slot _ | Get_header
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     p
 
@@ -1791,12 +1831,12 @@ let ids_for_export_unary_primitive p =
   | Make_lazy { alloc_region; _ } ->
     Ids_for_export.singleton_variable alloc_region
   | Block_load _ | Is_int _ | Is_null | Get_tag | String_length _
-  | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not
-  | Reinterpret_64_bit_word _ | Reinterpret_boxed_vector | Float_arith _
-  | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate
-  | Tag_immediate | Is_boxed_float | Is_flat_float_array | End_region _
-  | End_try_region _ | Project_function_slot _ | Project_value_slot _
-  | Get_header
+  | Opaque_identity _ | Int_arith _ | Num_conv _ | Boolean_not _
+  | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
+  | Reinterpret_boxed_vector | Float_arith _ | Array_length _
+  | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
+  | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
+  | Project_function_slot _ | Project_value_slot _ | Get_header
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Ids_for_export.empty
 
