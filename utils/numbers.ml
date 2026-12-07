@@ -69,6 +69,8 @@ module Uint8 = struct
     else i
 
   let to_int i = i
+
+  let of_int8_wrapping i = if i < 0 then i + (1 lsl 8) else i
 end
 
 module Int16 = struct
@@ -119,6 +121,8 @@ module Uint16 = struct
     else Int64.to_int i
 
   let to_int t = t
+
+  let of_int16_wrapping i = if i < 0 then i + (1 lsl 16) else i
 end
 
 module Uint32 = struct

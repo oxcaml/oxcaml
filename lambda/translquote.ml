@@ -491,6 +491,16 @@ module Constant : sig
   val untagged_int8 : Debuginfo.Scoped_location.t -> Numbers.Int8.t -> t'
 
   val untagged_int16 : Debuginfo.Scoped_location.t -> Numbers.Int16.t -> t'
+
+  val unboxed_uint32 : Debuginfo.Scoped_location.t -> int32 -> t'
+
+  val unboxed_uint64 : Debuginfo.Scoped_location.t -> int64 -> t'
+
+  val unboxed_unativeint : Debuginfo.Scoped_location.t -> Targetint.t -> t'
+
+  val untagged_uint8 : Debuginfo.Scoped_location.t -> Numbers.Int8.t -> t'
+
+  val untagged_uint16 : Debuginfo.Scoped_location.t -> Numbers.Int16.t -> t'
 end = struct
   type s = lambda
 
@@ -567,6 +577,24 @@ end = struct
 
   let untagged_int16 loc x =
     apply1 "Constant" "untagged_int16" loc
+      (Lconst (Const_base (Const_int (Numbers.Int16.to_int x))))
+
+  let unboxed_uint32 loc x =
+    apply1 "Constant" "unboxed_uint32" loc (Lconst (Const_base (Const_int32 x)))
+
+  let unboxed_uint64 loc x =
+    apply1 "Constant" "unboxed_uint64" loc (Lconst (Const_base (Const_int64 x)))
+
+  let unboxed_unativeint loc x =
+    apply1 "Constant" "unboxed_unativeint" loc
+      (Lconst (Const_base (Const_nativeint x)))
+
+  let untagged_uint8 loc x =
+    apply1 "Constant" "untagged_uint8" loc
+      (Lconst (Const_base (Const_int (Numbers.Int8.to_int x))))
+
+  let untagged_uint16 loc x =
+    apply1 "Constant" "untagged_uint16" loc
       (Lconst (Const_base (Const_int (Numbers.Int16.to_int x))))
 end
 
@@ -2227,7 +2255,12 @@ let quote_constant loc (const : Typedtree.constant) =
     | Const_untagged_char x -> Constant.untagged_char loc x
     | Const_untagged_int x -> Constant.untagged_int loc x
     | Const_untagged_int8 x -> Constant.untagged_int8 loc x
-    | Const_untagged_int16 x -> Constant.untagged_int16 loc x)
+    | Const_untagged_int16 x -> Constant.untagged_int16 loc x
+    | Const_unboxed_uint32 x -> Constant.unboxed_uint32 loc x
+    | Const_unboxed_uint64 x -> Constant.unboxed_uint64 loc x
+    | Const_unboxed_unativeint x -> Constant.unboxed_unativeint loc x
+    | Const_untagged_uint8 x -> Constant.untagged_uint8 loc x
+    | Const_untagged_uint16 x -> Constant.untagged_uint16 loc x)
   |> Constant.wrap
 
 let quote_loc loc =

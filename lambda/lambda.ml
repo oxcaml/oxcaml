@@ -3520,12 +3520,16 @@ let constant_layout: constant -> layout = function
   | Const_int64 _ -> non_null_value (Pboxedintval Boxed_int64)
   | Const_nativeint _ -> non_null_value (Pboxedintval Boxed_nativeint)
   | Const_untagged_int _ -> Punboxed_or_untagged_integer Untagged_int
-  | Const_untagged_int8 _ | Const_untagged_char _ ->
+  | Const_untagged_int8 _ | Const_untagged_uint8 _ | Const_untagged_char _ ->
     Punboxed_or_untagged_integer Untagged_int8
-  | Const_untagged_int16 _ -> Punboxed_or_untagged_integer Untagged_int16
-  | Const_unboxed_int32 _ -> Punboxed_or_untagged_integer Unboxed_int32
-  | Const_unboxed_int64 _ -> Punboxed_or_untagged_integer Unboxed_int64
-  | Const_unboxed_nativeint _ -> Punboxed_or_untagged_integer Unboxed_nativeint
+  | Const_untagged_int16 _ | Const_untagged_uint16 _ ->
+    Punboxed_or_untagged_integer Untagged_int16
+  | Const_unboxed_int32 _ | Const_unboxed_uint32 _ ->
+    Punboxed_or_untagged_integer Unboxed_int32
+  | Const_unboxed_int64 _ | Const_unboxed_uint64 _ ->
+    Punboxed_or_untagged_integer Unboxed_int64
+  | Const_unboxed_nativeint _ | Const_unboxed_unativeint _ ->
+    Punboxed_or_untagged_integer Unboxed_nativeint
   | Const_float _ -> non_null_value (Pboxedfloatval Boxed_float64)
   | Const_float32 _ -> non_null_value (Pboxedfloatval Boxed_float32)
   | Const_unboxed_float _ -> Punboxed_float Unboxed_float64

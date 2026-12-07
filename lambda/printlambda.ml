@@ -1367,6 +1367,16 @@ let rec struct_const ppf = function
       fprintf ppf "%sL" (Misc.format_as_unboxed_literal (Int64.to_string i))
   | Const_base(Const_unboxed_nativeint i) ->
       fprintf ppf "%sn" (Misc.format_as_unboxed_literal (Targetint.to_string i))
+  | Const_base(Const_untagged_uint8 i) ->
+      fprintf ppf "%d"
+        (Numbers.Uint8.to_int (Numbers.Uint8.of_int8_wrapping i))
+  | Const_base(Const_untagged_uint16 i) ->
+      fprintf ppf "%d"
+        (Numbers.Uint16.to_int (Numbers.Uint16.of_int16_wrapping i))
+  | Const_base(Const_unboxed_uint32 i) -> fprintf ppf "%lu" i
+  | Const_base(Const_unboxed_uint64 i) -> fprintf ppf "%Lu" i
+  | Const_base(Const_unboxed_unativeint i) ->
+      fprintf ppf "%Lu" (Targetint.unsigned_to_int64 i)
   | Const_block(tag, []) ->
       fprintf ppf "[%i]" tag
   | Const_block(tag, hd::tl) ->
