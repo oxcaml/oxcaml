@@ -400,6 +400,10 @@ let run filename =
     | Llet (_, _, id, uid, e, l)
          when Ident.name id = "include" && uid = Lambda.debug_uid_none ->
        walk_lambda e @ walk_lambda l
+    | Llet (_, _, _, _, Lprim (_, [Lvar incl], _), l)
+         when Ident.name incl = "include" ->
+       (* The included structure's fields *)
+       walk_lambda l
     | Llet (_, _, id, _, e, l) -> ([id],None,e) :: walk_lambda l
     | Lletrec (fns, l) ->
        List.map (fun (f : rec_binding) -> ([f.id], None, Lfunction f.def)) fns
