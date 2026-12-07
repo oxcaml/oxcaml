@@ -845,8 +845,11 @@ let mode_region ?region mode =
 
 let enter_region_if cond ?region env expected_mode =
   if cond then
+    (* A ghost region doesn't exist at runtime, so an [exclave_] at its tail
+       would end the enclosing region instead *)
+    let mode = mode_region ?region (as_single_mode expected_mode) in
     Env.add_region_lock ?region env,
-    mode_region ?region (as_single_mode expected_mode),
+    { mode with position = RNontail },
     [(Texp_ghost_region, Location.none, [])]
   else
     env, expected_mode, []
