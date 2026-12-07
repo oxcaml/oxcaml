@@ -2,6 +2,7 @@
  flat-float-array;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* should fail *)
 type 'a abs;;

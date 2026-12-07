@@ -2,6 +2,7 @@
  flags = "-extension small_numbers";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type 'a ast1 =
   | Alt : 'a list -> 'a ast1

@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t1 = A
 type t2 = A

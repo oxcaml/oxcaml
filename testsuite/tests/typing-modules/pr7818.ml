@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* cannot_alias.ml *)
 module Termsig = struct

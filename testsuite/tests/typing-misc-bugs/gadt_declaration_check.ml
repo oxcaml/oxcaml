@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 type foo = Foo;;
 [%%expect.type {|
 type foo = Foo

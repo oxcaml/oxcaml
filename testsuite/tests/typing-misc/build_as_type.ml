@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let f = function
   | ([] : int list) as x -> x

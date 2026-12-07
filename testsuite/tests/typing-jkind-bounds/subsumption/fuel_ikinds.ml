@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a : any) my_list = 'a list = [] | ( :: ) of 'a * 'a my_list
 

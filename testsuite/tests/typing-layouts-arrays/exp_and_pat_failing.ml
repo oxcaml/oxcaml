@@ -14,6 +14,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 (* Failing array comprehension tests. Delete this file and move tests
    to [exp_and_pat.ml] when the feature is implemented.*)
 

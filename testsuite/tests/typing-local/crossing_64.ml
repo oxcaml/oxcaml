@@ -2,6 +2,7 @@
  arch64;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Mode crossing works on immediate64 types *)
 module F (M : sig type t [@@immediate64] end) = struct

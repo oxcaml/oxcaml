@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let test () =
     let x = ref 42 in

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Implicit kinds in signatures. *)
 

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Basic expressions *)
 let x = ~x:1, ~y:2

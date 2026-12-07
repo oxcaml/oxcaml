@@ -4,6 +4,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module F = Stdlib_upstream_compatible.Float_u
 [%%expect.error {|

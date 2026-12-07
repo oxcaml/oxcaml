@@ -2,6 +2,7 @@
    flags += "-dsource";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 let x = ~x:1, ~y:2
 [%%expect.dump {|
 

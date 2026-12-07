@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* This test makes sure that [type t : unboxed = manifest] doesn't get
    (incorrectly) interpreted as [type t = manifest [@@unboxed]].

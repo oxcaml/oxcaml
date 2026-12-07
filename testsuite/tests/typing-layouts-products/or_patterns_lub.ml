@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Regression tests for oxcaml/oxcaml#8118: [Parmatch.lub] was missing cases
    for unboxed records, [#()] and [#true]/[#false], which caused or-patterns

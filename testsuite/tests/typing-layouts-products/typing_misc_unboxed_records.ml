@@ -3,6 +3,7 @@
      oxpect;
    }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* NOTE: When adding tests to this file, consider updating
    [typing-layouts-products/typing_misc_implicit_unboxed_records.ml] *)

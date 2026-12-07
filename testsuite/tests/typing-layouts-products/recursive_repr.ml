@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Unboxed record contained in another unboxed record. *)
 module M_urecord_urecord : sig

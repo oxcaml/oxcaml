@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Tests for propagation of the expected type into function applications
    (imported from https://github.com/ocaml/ocaml/pull/285). *)

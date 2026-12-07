@@ -2,6 +2,7 @@
   flags += "-keywords 5.3";
   oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 open Effect
 open Effect.Deep

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a, 'b) bar0 = Bar0 of 'a * 'b
 type bar = (int, string) bar0

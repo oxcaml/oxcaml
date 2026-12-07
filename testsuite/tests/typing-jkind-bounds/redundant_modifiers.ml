@@ -2,6 +2,7 @@
     flags = "-extension mode_alpha -extension layout_poly_alpha -no-ikinds";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* This file tests the behavior of redundant or conflicting modifiers.
 

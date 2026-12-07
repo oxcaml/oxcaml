@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (*****************************************************)
 (* Restrict where "exception P" patterns can appear. *)

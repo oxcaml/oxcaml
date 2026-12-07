@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (*****************************)
 (* Unboxed records with void *)

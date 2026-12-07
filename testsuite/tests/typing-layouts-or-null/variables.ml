@@ -2,6 +2,7 @@
  flags = "-w -181";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t_value_or_null : value_or_null
 type ('a : value_or_null) id_value_or_null = 'a

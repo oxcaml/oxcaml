@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* from @dyzsr *)
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t;;

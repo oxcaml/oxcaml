@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a,'at,'any,'en) t = A of 'an
 [%%expect.error {|

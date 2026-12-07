@@ -2,6 +2,7 @@
  flags = "-extension layout_poly_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Sort-polymorphic value declarations in module types *)
 module type S = sig

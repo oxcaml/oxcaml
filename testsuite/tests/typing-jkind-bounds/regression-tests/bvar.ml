@@ -2,6 +2,7 @@
  flags = "-extension small_numbers -no-ikinds";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a : value_or_null) aliased_t : value_or_null mod aliased =
     { aliased : 'a @@ aliased }

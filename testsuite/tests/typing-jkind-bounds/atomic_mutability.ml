@@ -2,6 +2,7 @@
    flags = "-no-ikinds";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (**** atomic vs non-atomic mutable fields ****)
 

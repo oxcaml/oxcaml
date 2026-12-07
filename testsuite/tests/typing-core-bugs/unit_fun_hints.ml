@@ -2,6 +2,7 @@
  flags = "-strict-sequence";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let g f = f ()
 let _ = g 3;;       (* missing `fun () ->' *)

@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t = A : t;;
 [%%expect.type {|

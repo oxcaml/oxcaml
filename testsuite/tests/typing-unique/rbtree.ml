@@ -3,6 +3,7 @@
    oxpect;
    reference = "${test_source_directory}/rbtree.byte.reference";
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* CR uniqueness: To run this test replace 'expect' above by 'native'
    and delete the expect block. *)

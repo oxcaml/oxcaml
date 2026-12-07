@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 module M = struct end
 [%%expect.dump {|
 {

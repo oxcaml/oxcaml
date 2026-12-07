@@ -2,6 +2,7 @@
    flags = "-rectypes";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type 'a t constraint 'a = 'a * 'a
 [%%expect.type {|

@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha -dlambda -dno-unique-ids";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* This lambda test should show that value_kind for [opt] contains its
    constructors (be [Pvariant _] rather than [Pgenval]) *)

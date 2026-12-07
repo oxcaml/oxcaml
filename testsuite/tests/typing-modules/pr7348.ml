@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module F (X : sig type t = private < foo:int; ..> val x : t end) = struct
   let x : < foo: int; ..> = X.x

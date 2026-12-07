@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module type S = sig type t [@@immediate] end;;
 module F (M : S) : S = M;;

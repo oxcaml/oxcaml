@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* probe can refer to local,nonportable,once values *)
 

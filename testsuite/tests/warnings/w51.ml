@@ -2,6 +2,7 @@
  flags = "-w +A-70";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let rec fact = function
   | 1 -> 1

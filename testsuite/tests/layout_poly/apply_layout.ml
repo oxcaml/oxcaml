@@ -2,6 +2,7 @@
    flags = "-extension layout_poly_alpha";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module type S = sig
   val f : layout_ x y. ('a : x) ('b : y). 'a -> 'b -> unit

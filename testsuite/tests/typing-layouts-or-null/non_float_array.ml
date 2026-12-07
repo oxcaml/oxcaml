@@ -2,6 +2,7 @@
  flags = "-dlambda -dno-unique-ids -extension-universe upstream_compatible";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* For tests of [genarray] (polymorphic ['a array]), see
    non_float_array-no-flat-float-array.ml: under the float array optimization a

@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Tests for jkinds in algebraic datatypes *)
 

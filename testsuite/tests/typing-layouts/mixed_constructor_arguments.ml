@@ -9,6 +9,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* For each example with regular variants, this test also includes an example
    with (i) variants with inline record arguments, and (ii) extensible variants.

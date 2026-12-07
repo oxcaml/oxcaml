@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let use_global : 'a @ global -> unit = fun _ -> ()
 let use_unique : 'a @ unique -> unit = fun _ -> ()

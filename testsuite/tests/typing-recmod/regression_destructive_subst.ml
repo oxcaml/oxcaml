@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Regression test for https://github.com/oxcaml/oxcaml/pull/4121 *)
 

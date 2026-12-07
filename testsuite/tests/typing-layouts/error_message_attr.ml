@@ -3,6 +3,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module Float_u = Stdlib_upstream_compatible.Float_u
 

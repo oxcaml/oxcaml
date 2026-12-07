@@ -2,6 +2,7 @@
  flags = "-keep-original-error-size";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 
 module A = struct

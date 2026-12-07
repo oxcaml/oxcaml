@@ -2,6 +2,7 @@
  flags = "-legacy-mode-syntax";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* With [-legacy-mode-syntax], the legacy [local_] and [global_] syntax is
    still accepted. [syntax-error.ml] checks that it is rejected with

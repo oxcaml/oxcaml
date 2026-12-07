@@ -2,6 +2,7 @@
  flags = "-no-ikinds -w -181";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a : immutable_data) t
 type 'a u = 'a t

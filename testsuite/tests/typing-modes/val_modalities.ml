@@ -2,6 +2,7 @@
  flags += " -extension mode_alpha -extension layout_poly_alpha -w -220 ";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Testing the inferred modalities in modules, including those on sub-modules. *)
 

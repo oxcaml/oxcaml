@@ -2,6 +2,7 @@
  flags = "-w -8 -dlambda -dno-unique-ids";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Lambda tests tracking the value kinds of function parameters whose type
    is constrained by a GADT constructor match. *)

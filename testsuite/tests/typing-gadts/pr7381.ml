@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type (_,_) eql = Refl : ('a, 'a) eql;;
 [%%expect.type {|

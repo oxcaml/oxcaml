@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type foo1 =
   | Foo : ('a * 'b * 'c * 'd * 'e * 'f) -> foo1

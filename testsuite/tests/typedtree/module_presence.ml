@@ -2,6 +2,7 @@
  flags = "-dtypedtree -dno-locations";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module X = struct end
 [%%expect.dump {|

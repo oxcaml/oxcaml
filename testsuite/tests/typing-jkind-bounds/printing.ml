@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -no-ikinds";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Test printing errors *)
 

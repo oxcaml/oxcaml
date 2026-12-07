@@ -2,6 +2,7 @@
  include stdlib_stable;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module Or_null = Stdlib_stable.Or_null
 

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (*
    Implicit unpack allows the signature in (val ...) expressions to be omitted.

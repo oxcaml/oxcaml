@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Test that not-best kinds are respected *)
 

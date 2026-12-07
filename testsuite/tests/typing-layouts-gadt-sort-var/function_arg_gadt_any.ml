@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a : any) t = V : 'a t | B : ('a : bits64) t
 [%%expect.type {|

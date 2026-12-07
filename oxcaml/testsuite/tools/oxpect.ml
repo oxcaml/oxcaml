@@ -344,9 +344,42 @@ module Dumps = struct
     Format.pp_print_string ppf (Buffer.contents buf)
 end
 
+(* How far a test goes. By default it is compiled, linked and run. An item
+   [[@@@oxpect.stop_after "typing"]] stops it after type checking,
+   ["lambda"] after Lambda, and ["backend"] after compiling (it isn't linked
+   or run): quicker, for tests whose expectations don't need more. *)
+module Stop_after = struct
+  type t = Typing | Lambda | Backend | Never
+
+  let name = "oxpect.stop_after"
+
+  let of_attribute (a : Parsetree.attribute) =
+    let open Parsetree in
+    let value =
+      match a.attr_payload with
+      | PStr [ { pstr_desc = Pstr_eval ({ pexp_desc = Pexp_constant
+          { pconst_desc = Pconst_string (s, _, _); _ }; _ }, _); _ } ] ->
+         Some s
+      | _ -> None
+    in
+    match value with
+    | Some "typing" -> Typing
+    | Some "lambda" -> Lambda
+    | Some "backend" -> Backend
+    | _ ->
+       Location.raise_errorf ~loc:a.attr_loc
+         "%s must be \"typing\", \"lambda\" or \"backend\"" name
+
+  let compiler_pass = function
+    | Typing -> Some Clflags.Compiler_pass.Typing
+    | Lambda -> Some Clflags.Compiler_pass.Lambda
+    | Backend | Never -> None
+end
+
 let instrument (ss : Parsetree.structure) =
   let phrases = ref [] in
   Dumps.items := [];
+  let stop_after = ref None in
   let open Parsetree in
   (* Locations are as in the expect tool: no file name, and lines numbered
      from 1 at the item's first line. (Messages are attributed to items by
@@ -410,13 +443,23 @@ let instrument (ss : Parsetree.structure) =
          Str.eval (Exp.open_ (Opn.mk (Mod.ident (lid "Stdlib"))) cmd)
        in
        let si = remap_locations si in
-       if Dumps.any () then Dumps.items := (tag, si) :: !Dumps.items;
+       (* [[@@@oxpect.stop_after]] is for oxpect: it isn't compiled. *)
+       let for_oxpect =
+         match si.pstr_desc with
+         | Pstr_attribute a when a.attr_name.txt = Stop_after.name ->
+            stop_after := Some a;
+            true
+         | _ -> false
+       in
+       if Dumps.any () && not for_oxpect then
+         Dumps.items := (tag, si) :: !Dumps.items;
        let loc = si.pstr_loc in
        let si = Str.include_ ~loc (Incl.mk ~loc (Mod.structure ~loc [si])) in
-       log :: si :: go (i+1) rest
+       if for_oxpect then log :: go (i+1) rest
+       else log :: si :: go (i+1) rest
   in
   let ss = go 0 ss in
-  File.of_phrases (List.rev !phrases) [], ss
+  File.of_phrases (List.rev !phrases) [], ss, !stop_after
 
 (* As in the expect tool *)
 let keep_original_error_size = ref false
@@ -440,12 +483,13 @@ let run filename =
   Misc.Style.(set_styles { (get_styles ()) with
     inline_code = { ansi = []; text_open = {|"|}; text_close = {|"|} } });
   let file = ref (File.empty ()) in
+  let stop_after = ref Stop_after.Never in
   Compiler_hooks.register Parse_tree_impl (fun ss ->
     (* Locations in items have no file name (see [instrument]); the source
        is quoted from [original]. *)
     Location.input_name := "";
     Location.input_lexbuf := Some (Lexing.from_string original);
-    let new_file, ss = instrument ss in
+    let new_file, ss, stop_after_attr = instrument ss in
     (* Keep any errors that arose before parsing *)
     File.copy_all new_file !file;
     file := new_file;
@@ -453,6 +497,9 @@ let run filename =
       List.rev !Dumps.items |> List.iter (fun (tag, si) ->
         File.add_ppf !file ~create:true ~tag ~kind:Dump
           (Dumps.print (fun ppf -> Dumps.print_item ppf si)));
+    Option.iter (fun a -> stop_after := Stop_after.of_attribute a)
+      stop_after_attr;
+    Clflags.stop_after := Stop_after.compiler_pass !stop_after;
     ss);
 
   let reporter : Location.report_printer =
@@ -562,52 +609,55 @@ let run filename =
       ~source_file:filename
       ~output_prefix:"program"
       ~keep_symbol_tables:false;
-    let exe_name = Filename.temp_file "oxpect_program" ".exe" in
-    Compmisc.with_ppf_dump ~file_prefix:exe_name (fun ppf_dump ->
-      Compiler.link ~ppf_dump ["./program" ^ Compiler.ext_flambda_obj]
-        exe_name);
-    let open Unix in
-    let input_rd, input_wr = pipe ~cloexec:true () in
-    let output_rd, output_wr = pipe ~cloexec:true () in
-    close input_wr;
-    let pid =
-      create_process exe_name [| exe_name |] input_rd output_wr output_wr
-    in
-    close input_rd;
-    close output_wr;
-    let ch = in_channel_of_descr output_rd in
-    let rec read_all ~tag () =
-      match input_line ch with
-      | s when String.ends_with ~suffix:oxpect_magic s ->
-         if String.length s > String.length oxpect_magic then
-           (* No trailing newline on previous line *)
-           File.add_text !file ~create:true ~tag ~kind:Output
-             (String.sub s 0 (String.length s - String.length oxpect_magic));
-         let tag = input_line ch in
-         read_all ~tag ()
-      | s ->
-         File.add_text !file ~create:true ~tag ~kind:Output (s ^ "\n");
-         read_all ~tag ()
-      | exception End_of_file -> tag
-    in
-    let tag = read_all ~tag:"" () in
-    close_in ch;
-    let _, st = waitpid [] pid in
-    let status_msg =
-      let strsig n =
-        Printf.sprintf "%s (%d)" (Sys.signal_to_string n) (Sys.signal_to_int n)
+    if !stop_after = Stop_after.Never then begin
+      let exe_name = Filename.temp_file "oxpect_program" ".exe" in
+      Compmisc.with_ppf_dump ~file_prefix:exe_name (fun ppf_dump ->
+        Compiler.link ~ppf_dump ["./program" ^ Compiler.ext_flambda_obj]
+          exe_name);
+      let open Unix in
+      let input_rd, input_wr = pipe ~cloexec:true () in
+      let output_rd, output_wr = pipe ~cloexec:true () in
+      close input_wr;
+      let pid =
+        create_process exe_name [| exe_name |] input_rd output_wr output_wr
       in
-      match st with
-      | WEXITED 0 -> None
-      | WEXITED n ->
-         Some (Printf.sprintf "[Process exit %d]\n" n)
-      | WSIGNALED n ->
-         Some (Printf.sprintf "[Process killed by %s]\n" (strsig n))
-      | WSTOPPED n ->
-         Some (Printf.sprintf "[Process stopped by %s]\n" (strsig n))
-    in
-    status_msg
-    |> Option.iter (File.add_text !file ~create:true ~tag ~kind:Output)
+      close input_rd;
+      close output_wr;
+      let ch = in_channel_of_descr output_rd in
+      let rec read_all ~tag () =
+        match input_line ch with
+        | s when String.ends_with ~suffix:oxpect_magic s ->
+           if String.length s > String.length oxpect_magic then
+             (* No trailing newline on previous line *)
+             File.add_text !file ~create:true ~tag ~kind:Output
+               (String.sub s 0 (String.length s - String.length oxpect_magic));
+           let tag = input_line ch in
+           read_all ~tag ()
+        | s ->
+           File.add_text !file ~create:true ~tag ~kind:Output (s ^ "\n");
+           read_all ~tag ()
+        | exception End_of_file -> tag
+      in
+      let tag = read_all ~tag:"" () in
+      close_in ch;
+      let _, st = waitpid [] pid in
+      let status_msg =
+        let strsig n =
+          Printf.sprintf "%s (%d)"
+            (Sys.signal_to_string n) (Sys.signal_to_int n)
+        in
+        match st with
+        | WEXITED 0 -> None
+        | WEXITED n ->
+           Some (Printf.sprintf "[Process exit %d]\n" n)
+        | WSIGNALED n ->
+           Some (Printf.sprintf "[Process killed by %s]\n" (strsig n))
+        | WSTOPPED n ->
+           Some (Printf.sprintf "[Process stopped by %s]\n" (strsig n))
+      in
+      status_msg
+      |> Option.iter (File.add_text !file ~create:true ~tag ~kind:Output)
+    end
   with x ->
     Location.report_exception Format.std_formatter x
   end;

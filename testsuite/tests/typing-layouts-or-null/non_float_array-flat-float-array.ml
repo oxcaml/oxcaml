@@ -3,6 +3,7 @@
  flat-float-array;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Normal arrays are [genarray]s. Due to the float array optimization,
    they must check whether their elements are float or non-float on

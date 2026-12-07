@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* The kinds [value] and [float64] don't mode cross, but the kinds [value mod
    everything] and [float64 mod everything] cross everything (ignoring

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let require_portable (_ : (_ : value mod portable)) = ()
 [%%expect.type {|

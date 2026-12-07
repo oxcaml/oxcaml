@@ -5,6 +5,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* This test checks that you get an error if you attempts to manipulate iarrays
    of unboxed products are rejected. *)

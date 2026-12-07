@@ -2,6 +2,7 @@
  flags = "-extension small_numbers";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* The unboxed unsigned integer types have the same kinds as their signed
    counterparts. *)

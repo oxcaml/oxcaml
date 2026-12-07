@@ -3,6 +3,7 @@
  include stdlib_upstream_compatible;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* A block whose only field is an unboxed product stores the fields of that
    product directly, rather than a pointer to a separately allocated product.

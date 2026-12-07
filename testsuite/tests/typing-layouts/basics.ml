@@ -7,6 +7,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t_value : value
 type t_imm   : immediate

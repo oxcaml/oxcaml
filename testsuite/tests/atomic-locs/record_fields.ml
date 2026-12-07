@@ -2,6 +2,7 @@
    flags = "-dlambda -dno-locations -dno-unique-ids -extension layouts_alpha";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module Atomic = struct
   module Loc = struct

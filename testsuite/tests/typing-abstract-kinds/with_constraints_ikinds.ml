@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (***************************************************)
 (* Test: Basic non-destructive constraint behavior *)

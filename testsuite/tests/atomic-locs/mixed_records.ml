@@ -2,6 +2,7 @@
    flags = "-extension layouts_alpha";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Atomic field test cases that use mixed records (contain both
    values and nonvalues). *)

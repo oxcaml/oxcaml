@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module rec M: sig
   type t = { r: 'a 'b. 'a -> ' b -> 'a }

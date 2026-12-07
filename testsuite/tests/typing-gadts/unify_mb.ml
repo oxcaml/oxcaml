@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* First-Order Unification by Structural Recursion *)
 (* Conor McBride, JFP 13(6) *)

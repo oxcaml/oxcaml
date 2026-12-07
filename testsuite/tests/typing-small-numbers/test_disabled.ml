@@ -2,6 +2,7 @@
  flags = "-no-extension small_numbers";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Boxed float32 *)
 

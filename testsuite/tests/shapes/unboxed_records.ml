@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t = #{ a : int; b : string }
 [%%expect.dump {|

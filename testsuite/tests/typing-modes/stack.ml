@@ -3,6 +3,7 @@ flags += "-extension comprehensions";
 stack-allocation;
 oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let ignore_local : 'a @ local -> unit = fun _ -> ()
 [%%expect.type {|

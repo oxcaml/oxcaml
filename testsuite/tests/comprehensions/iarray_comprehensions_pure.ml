@@ -3,6 +3,7 @@
  include stdlib_stable;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module Iarray = Stdlib_stable.IarrayLabels;;
 [%%expect.error {|

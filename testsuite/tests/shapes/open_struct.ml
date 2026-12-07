@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Everything that couldn't go anywhere else. *)
 

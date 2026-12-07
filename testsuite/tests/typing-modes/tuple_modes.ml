@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Test the tricky business of tuple_modes *)
 

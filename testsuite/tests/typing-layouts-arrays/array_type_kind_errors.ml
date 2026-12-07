@@ -3,6 +3,7 @@
  flambda2;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ('a : any mod separable) t
 

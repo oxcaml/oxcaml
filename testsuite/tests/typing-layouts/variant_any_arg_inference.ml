@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Variable representation records and variants used in functions that don't
    constrain the sort variable *)

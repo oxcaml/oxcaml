@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Encoding generics using GADTs *)
 (* (c) Alain Frisch / Lexifi *)

@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module A = struct type foo end;;
 [%%expect.type {|

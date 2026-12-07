@@ -2,6 +2,7 @@
  flags = "-extension layout_poly_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (** layout-polymorphic identity **)
 

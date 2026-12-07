@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Kind annotations on existential type variables in patterns must not
    narrow the existential's declared kind. *)

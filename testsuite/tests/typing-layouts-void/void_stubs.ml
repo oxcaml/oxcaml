@@ -1,43 +1,43 @@
 (* TEST
    flags = "-extension layouts_alpha";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* CR layouts v5: improve the error messages *)
 
 type void : void
 type r = #{ v1 : void; v2 : void }
-[%%expect{|
-type void : void
+[%%expect.type {|
 type r = #{ v1 : void; v2 : void; }
 |}]
 
 
 external ext_void_arg : void -> unit = "foo" "bar"
-[%%expect{|
+[%%expect.type {|
 external ext_void_arg : void -> unit = "foo" "bar"
 |}]
 
 external ext_void_return : unit -> void = "foo" "bar"
-[%%expect{|
+[%%expect.type {|
 external ext_void_return : unit -> void = "foo" "bar"
 |}]
 
 external ext_void_in_product_arg : #(string * void) -> unit = "foo" "bar"
-[%%expect{|
+[%%expect.type {|
 external ext_void_in_product_arg : #(string * void) -> unit = "foo" "bar"
 |}]
 
 external ext_void_in_product_return : unit -> #(string * void) = "foo" "bar"
-[%%expect{|
+[%%expect.type {|
 external ext_void_in_product_return : unit -> #(string * void) = "foo" "bar"
 |}]
 
 external ext_all_void_arg : r -> unit = "foo" "bar"
-[%%expect{|
+[%%expect.type {|
 external ext_all_void_arg : r -> unit = "foo" "bar"
 |}]
 external ext_all_void_return : unit -> r = "foo" "bar"
-[%%expect{|
+[%%expect.type {|
 external ext_all_void_return : unit -> r = "foo" "bar"
 |}]

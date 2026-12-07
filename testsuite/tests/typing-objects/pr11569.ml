@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 class ['a] c = object constraint 'a = int method m (x: bool #c) = () end;;
 

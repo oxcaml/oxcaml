@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Alias-based inclusion checks to cross-validate module-parameter cases. *)
 

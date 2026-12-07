@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type ab = [ `A | `B ];;
 let f (x : [`A]) = match x with #ab -> 1;;

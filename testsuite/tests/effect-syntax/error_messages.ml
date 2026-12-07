@@ -2,6 +2,7 @@
   flags += "-keywords 5.3";
   oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type _ eff += A: 'a -> int eff
 [%%expect.type {|

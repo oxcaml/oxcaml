@@ -2,6 +2,7 @@
  oxpect;
  flags = "-extension rec_type_parameters";
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Tests for [@rec] annotated type parameters *)
 

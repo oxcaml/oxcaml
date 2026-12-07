@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* We depart slightly from the example in the PLDI'19 paper, which actually
    doesn't type... *)

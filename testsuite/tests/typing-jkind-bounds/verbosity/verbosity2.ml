@@ -2,6 +2,7 @@
  flags = "-kind-verbosity 2";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* CR: We're failing to display top modal bounds and implied modal bounds. *)
 

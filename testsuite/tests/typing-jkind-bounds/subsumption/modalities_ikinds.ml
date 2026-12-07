@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -w -220";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Some tests below use deliberately redundant modifiers; silence the warning. *)
 [@@@warning "-211"]

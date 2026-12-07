@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 (** Test type-directed disambiguation and spellchecker hints *)
 
 type t = ..

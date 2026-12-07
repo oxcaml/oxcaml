@@ -2,6 +2,7 @@
  flags = "-w -220";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 external use_local : 'a @ local -> unit = "%ignore"
 

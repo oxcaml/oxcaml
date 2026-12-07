@@ -2,6 +2,7 @@
  flat-float-array;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Separability and [@@unboxed] existential types whose acceptance
    depends on the flat float array optimization.

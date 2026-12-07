@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha -extension layout_poly_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Any in modules: we support signatures whose values have types with
    unrepresentable layouts. We enforce representability when modules are

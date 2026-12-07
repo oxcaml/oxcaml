@@ -2,6 +2,7 @@
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module type S = sig
   val binary_search

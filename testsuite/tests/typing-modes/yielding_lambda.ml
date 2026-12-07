@@ -2,6 +2,7 @@
    flags = "-dlambda -dno-unique-ids -extension include_functor";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module Yielding : sig
   type t

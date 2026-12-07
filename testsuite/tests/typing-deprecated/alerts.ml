@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 
 (* Enable all alerts as errors, except foo (soft) and bar (disabled) *)

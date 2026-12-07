@@ -2,6 +2,7 @@
    flags = "-w +8";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* This is a regression test. The example below used to give an exhaustiveness
    warning because we forgot a case in [Parmatch.simple_match]. *)

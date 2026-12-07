@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* All-void constructors without [@immediate_all_void_constructor] are
    represented as blocks. *)

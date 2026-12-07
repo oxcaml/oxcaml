@@ -2,6 +2,7 @@
  flat-float-array;
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let rec x = [| x |]; 1.;;
 [%%expect.warn {|

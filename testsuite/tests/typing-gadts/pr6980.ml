@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type 'a t = [< `Foo | `Bar] as 'a;;
 type 'a s = [< `Foo | `Bar | `Baz > `Bar] as 'a;;

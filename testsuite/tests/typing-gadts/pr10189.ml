@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type i = <m : 'c. 'c -> 'c >
 type ('a, 'b) j = <m : 'c. 'a -> 'b >

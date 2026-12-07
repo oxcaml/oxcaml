@@ -2,6 +2,7 @@
  flags = "-extension small_numbers";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* [nativeint#], [int32#], [int64#], and [float32#] were removed in favor of
    the standalone types [nativeint_u], [int32_u], [int64_u], and

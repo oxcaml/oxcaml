@@ -3,6 +3,7 @@
    flags = "-w -220";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type r = {mutable a : bytes; b : bytes}
 

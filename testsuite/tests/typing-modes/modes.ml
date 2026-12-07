@@ -2,6 +2,7 @@
  flags = "-w -220";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Let bindings *)
 let foo : string @ local unique = "hello"

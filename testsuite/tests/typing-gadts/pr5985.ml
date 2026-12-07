@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Report from Jeremy Yallop *)
 module F (S : sig type 'a s end) = struct

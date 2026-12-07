@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 external ( ! ) : 'a ref @ shared -> 'a @@ portable = "%field0"
 

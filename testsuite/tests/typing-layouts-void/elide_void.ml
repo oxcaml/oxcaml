@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Typing of [@elide_void]. See also [elide_void_runtime.ml]. *)
 

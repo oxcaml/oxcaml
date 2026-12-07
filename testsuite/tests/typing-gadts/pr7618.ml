@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type _ t = I : int t;;
 let f (type a) (x : a t) (y : int) =

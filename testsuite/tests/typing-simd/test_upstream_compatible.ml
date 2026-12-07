@@ -2,6 +2,7 @@
  flags = "-extension-universe upstream_compatible";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t = int8x16;;
 [%%expect.error {|

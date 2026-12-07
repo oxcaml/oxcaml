@@ -3,6 +3,7 @@
  flags += "-no-extension mode_polymorphism_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Tests for [immediate_or_null]. *)
 

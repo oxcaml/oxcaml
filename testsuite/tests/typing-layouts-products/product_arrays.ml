@@ -5,6 +5,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Basic typing tests. Mainly we are checking that all array primitives reject
    illegally mixed tuples. *)

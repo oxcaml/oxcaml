@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"];;
 
 match [] with x -> (fun x -> x);;
 [%%expect.type {|

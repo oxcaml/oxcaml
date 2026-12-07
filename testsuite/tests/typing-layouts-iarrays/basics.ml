@@ -9,6 +9,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "lambda"]
 (* Tests around type-checking iarrays of unboxed types. Tests around
    compilation correctness should go somewhere else. *)
 

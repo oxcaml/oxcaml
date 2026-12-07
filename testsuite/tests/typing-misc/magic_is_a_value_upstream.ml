@@ -2,6 +2,7 @@
  flags = "-extension-universe upstream_compatible";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* This file is meant to read in tandem with [magic_is_a_value.ml],
    showing that our special treatment of [Obj.magic] is internal-only

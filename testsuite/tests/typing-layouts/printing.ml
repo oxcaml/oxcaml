@@ -2,6 +2,7 @@
  flags = "-verbose-types";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module M : sig
   val f : int -> bool -> char

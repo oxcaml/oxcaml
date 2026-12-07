@@ -2,6 +2,7 @@
     flags += "-extension mode_alpha -w -220";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Including module type with modalities *)
 module type S = sig

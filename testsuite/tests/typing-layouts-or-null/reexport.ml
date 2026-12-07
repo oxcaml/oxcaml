@@ -2,6 +2,7 @@
  flags = "-w -181";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* CR layouts v3.5: ['a or_null] can't be re-exported normally,
    because users can't define their own [Null]-like constructors. *)

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
 type empty = (int, unit) eq;;

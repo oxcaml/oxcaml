@@ -3,6 +3,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 open Stdlib_stable
 [%%expect.error {|

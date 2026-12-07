@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 let pos_a : lexing_position = {Lexing.dummy_pos with pos_fname = "a"};;
 let pos_b : lexing_position = {Lexing.dummy_pos with pos_fname = "b"};;

@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* At one point, this failed due to the fact that
    [Typemod.check_well_formed_module] puts marked types into the environment,

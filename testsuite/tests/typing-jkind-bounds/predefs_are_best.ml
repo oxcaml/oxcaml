@@ -2,6 +2,7 @@
    flags = "-no-ikinds";
    oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 type t : immediate with string
 [%%expect.type {|

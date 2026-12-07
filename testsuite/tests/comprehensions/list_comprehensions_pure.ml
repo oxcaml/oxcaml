@@ -2,6 +2,7 @@
  flags = "-extension comprehensions";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"];;
 
 (******************************************************************************
  *                        ******** ATTENTION! ********                        *

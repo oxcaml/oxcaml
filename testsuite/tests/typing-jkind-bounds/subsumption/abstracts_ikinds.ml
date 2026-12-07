@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha";
     oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 module type S = sig
   type t : value mod portable

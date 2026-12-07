@@ -2,6 +2,7 @@
  flags = "-extension-universe upstream_compatible";
  oxpect;
 *)
+[@@@oxpect.stop_after "lambda"]
 
 (* Expected-type propagation into applications is a non-erasable typing
    change, so it is disabled when only erasable extensions are allowed:
