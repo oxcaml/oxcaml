@@ -8,6 +8,9 @@ const lib = path.join(root, 'stdlib');
 const tool = target + '_of_ocaml';
 const env = { ...process.env, OCAMLLIB: lib,
   ['OXCAML_' + tool.toUpperCase()]: path.join(root, tool) };
+// The build may export a map that renames the build directory, and with it
+// the installed sources.
+delete env.BUILD_PATH_PREFIX_MAP;
 
 // Both libraries ship an int.ml. Neither should resolve to one in the cwd.
 // A whole program reads the installed sources. A separate link uses the text
