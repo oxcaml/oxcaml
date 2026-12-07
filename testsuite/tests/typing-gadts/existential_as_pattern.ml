@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (** Test that as-patterns let us re-specialize the type of a constructor packing an existential *)
@@ -16,7 +16,7 @@ let left : [ `Left | `Right ] t -> [ `Left ] t = function
   | Left as t -> t
   | Right -> assert false
 [%%expect {|
-val left : [ `Left | `Right ] t -> [ `Left ] t = <fun>
+val left : [ `Left | `Right ] t -> [ `Left ] t
 |}]
 
 (* Concrete payload *)
@@ -33,7 +33,7 @@ let left : ([ `Left | `Right ], 'e) t -> ([ `Left ], 'e) t = function
   | Left _ as t -> t
   | Right _ -> assert false
 [%%expect {|
-val left : ([ `Left | `Right ], 'e) t -> ([ `Left ], 'e) t = <fun>
+val left : ([ `Left | `Right ], 'e) t -> ([ `Left ], 'e) t
 |}]
 
 (* Pack payload *)
@@ -46,7 +46,7 @@ let left : [ `Left | `Right ] t2 -> [ `Left ] t2 = function
   | P (Left _ as t) -> P t
   | P (Right _) -> assert false
 [%%expect {|
-val left : [ `Left | `Right ] t2 -> [ `Left ] t2 = <fun>
+val left : [ `Left | `Right ] t2 -> [ `Left ] t2
 |}]
 
 (* Existential payload - equivalent to packed concrete payload *)
@@ -61,5 +61,5 @@ let left : [ `Left | `Right ] t -> [ `Left ] t = function
   | Left _ as t -> t
   | Right _ -> assert false
 [%%expect {|
-val left : [ `Left | `Right ] t -> [ `Left ] t = <fun>
+val left : [ `Left | `Right ] t -> [ `Left ] t
 |}]

@@ -1,6 +1,6 @@
 (* TEST
  arch64;
- expect;
+ oxpect;
 *)
 
 (* Mode crossing works on immediate64 types *)

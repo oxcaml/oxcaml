@@ -3,7 +3,7 @@
  include stdlib_upstream_compatible;
  flags = "-extension layouts_alpha";
  {
-   expect;
+   oxpect;
  }
 *)
 

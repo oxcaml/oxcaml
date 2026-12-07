@@ -1,11 +1,10 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module type S = sig type t [@@immediate] end;;
 module F (M : S) : S = M;;
 [%%expect{|
-module type S = sig type t : immediate end
 module F : functor (M : S) -> S
 |}];;
 
@@ -53,8 +52,6 @@ module type X = sig type t end;;
 module Y = struct type t = int end;;
 module Z = ((Y : X with type t = int) : sig type t [@@immediate] end);;
 [%%expect{|
-module type X = sig type t end
-module Y : sig type t = int end
 module Z : sig type t : immediate end
 |}];;
 
@@ -62,7 +59,6 @@ module Z : sig type t : immediate end
 module M_valid : S = struct type t = int end;;
 module FM_valid = F (struct type t = int end);;
 [%%expect{|
-module M_valid : S
 module FM_valid : S
 |}];;
 
@@ -109,7 +105,7 @@ let test f =
   let start = Sys.time() in f ();
   (Sys.time() -. start);;
 [%%expect{|
-val test : (unit -> 'a) -> float = <fun>
+val test : (unit -> 'a) -> float
 |}];;
 
 let test_foo () =
@@ -117,7 +113,7 @@ let test_foo () =
     Foo.x := !Foo.x
   done;;
 [%%expect{|
-val test_foo : unit -> unit = <fun>
+val test_foo : unit -> unit
 |}];;
 
 let test_bar () =
@@ -125,7 +121,7 @@ let test_bar () =
     Bar.x := !Bar.x
   done;;
 [%%expect{|
-val test_bar : unit -> unit = <fun>
+val test_bar : unit -> unit
 |}];;
 
 (* Uncomment these to test. Should see substantial speedup!
@@ -139,17 +135,17 @@ let () = Printf.printf "With @@immediate: %fs\n" (test test_bar) *)
 module B = struct
   type t = string [@@immediate]
 end;;
-[%%expect{|
-Line 2, characters 2-31:
-2 |   type t = string [@@immediate]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "string" is value non_float
+[%%expect.error {|
+File "_", line 1, characters 2-31:
+Error: The layout of type string is value non_float
          because it is the primitive type string.
-       But the layout of type "string" must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-31.
+       But the layout of type string must be a sublayout of value non_pointer
+         because of the definition of t at file "<phrase_15>", line 1, characters 2-31.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect{|
 |}];;
 (* CR layouts v2.9: The "of the definition of t ..." part is not great and it
    should only refer to definitions that type check. Fixing it will involve
@@ -159,34 +155,34 @@ Error: The layout of type "string" is value non_float
 module B = struct
   type t = Foo of int | Bar [@@immediate]
 end;;
-[%%expect{|
-Line 2, characters 2-41:
-2 |   type t = Foo of int | Bar [@@immediate]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "t" is value non_float
+[%%expect.error {|
+File "_", line 1, characters 2-41:
+Error: The layout of type t is value non_float
          because it's a boxed variant type.
-       But the layout of type "t" must be a sublayout of value non_pointer
+       But the layout of type t must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type t.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect{|
 |}];;
 
 (* Cannot directly declare a non-immediate type as immediate (record) *)
 module B = struct
   type t = { foo : int } [@@immediate]
 end;;
-[%%expect{|
-Line 2, characters 2-38:
-2 |   type t = { foo : int } [@@immediate]
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "t" is value non_float
+[%%expect.error {|
+File "_", line 1, characters 2-38:
+Error: The layout of type t is value non_float
          because it's a boxed record type.
-       But the layout of type "t" must be a sublayout of value non_pointer
+       But the layout of type t must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type t.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect{|
 |}];;
 
 (* Not guaranteed that t is immediate, so this is an invalid declaration *)
@@ -194,26 +190,23 @@ module C = struct
   type t
   type s = t [@@immediate]
 end;;
-[%%expect{|
-Line 3, characters 2-26:
-3 |   type s = t [@@immediate]
-      ^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "t" is value
-         because of the definition of t at line 2, characters 2-8.
-       But the layout of type "t" must be a sublayout of value non_pointer
-         because of the definition of s at line 3, characters 2-26.
+[%%expect.error {|
+File "_", line 2, characters 2-26:
+Error: The layout of type t is value
+         because of the definition of t at file "<phrase_18>", line 1, characters 2-8.
+       But the layout of type t must be a sublayout of value non_pointer
+         because of the definition of s at file "<phrase_18>", line 2, characters 2-26.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect{|
 |}];;
 
 (* Can't ascribe to an immediate type signature with a non-immediate type *)
 module D : sig type t [@@immediate] end = struct
   type t = string
 end;;
-[%%expect{|
-Lines 1-3, characters 42-3:
-1 | ..........................................struct
-2 |   type t = string
-3 | end..
+[%%expect.error {|
+File "_", lines 1-2, characters 42-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = string end
@@ -226,18 +219,20 @@ Error: Signature mismatch:
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at line 1, characters 15-35.
+         because of the definition of t at file "<phrase_19>", line 1, characters 15-35.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+       File "<phrase_19>", line 1, characters 15-35: Expected declaration
+       File "<phrase_19>", line 1, characters 2-17: Actual declaration
+|}]
+[%%expect{|
 |}];;
 
 (* Same as above but with explicit signature *)
 module M_invalid : S = struct type t = string end;;
-[%%expect{|
-Line 1, characters 23-49:
-1 | module M_invalid : S = struct type t = string end;;
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 23-49:
 Error: Signature mismatch:
        Modules do not match: sig type t = string end is not included in S
        Type declarations do not match:
@@ -247,18 +242,20 @@ Error: Signature mismatch:
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at line 1, characters 20-40.
+         because of the definition of t at file "<phrase_0>", line 1, characters 20-40.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+       File "<phrase_0>", line 1, characters 20-40: Expected declaration
+       File "<phrase_20>", line 1, characters 30-45: Actual declaration
+|}]
+[%%expect{|
 |}];;
 
 module FM_invalid = F (struct type t = string end);;
-[%%expect{|
-Line 1, characters 20-50:
-1 | module FM_invalid = F (struct type t = string end);;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Modules do not match: sig type t = string end is not included in
+[%%expect.error {|
+File "_", line 1, characters 20-50:
+Error: Modules do not match: sig type t = string end is not included in 
        S
      Type declarations do not match:
        type t = string
@@ -267,10 +264,14 @@ Error: Modules do not match: sig type t = string end is not included in
      The layout of the first is value non_float
        because it is the primitive type string.
      But the layout of the first must be a sublayout of value non_pointer
-       because of the definition of t at line 1, characters 20-40.
+       because of the definition of t at file "<phrase_0>", line 1, characters 20-40.
      Note: The layout of immediate is value non_pointer.
      Note: The kinds mutable_data, immutable_data, and sync_data have
      the layout value non_float.
+     File "<phrase_0>", line 1, characters 20-40: Expected declaration
+     File "<phrase_21>", line 1, characters 30-45: Actual declaration
+|}]
+[%%expect{|
 |}];;
 
 (* Can't use a non-immediate type even if mutually recursive *)
@@ -278,17 +279,17 @@ module E = struct
   type t = s [@@immediate]
   and s = string
 end;;
-[%%expect{|
-Line 2, characters 2-26:
-2 |   type t = s [@@immediate]
-      ^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "s" is value non_float
+[%%expect.error {|
+File "_", line 1, characters 2-26:
+Error: The layout of type s is value non_float
          because it is the primitive type string.
-       But the layout of type "s" must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-26.
+       But the layout of type s must be a sublayout of value non_pointer
+         because of the definition of t at file "<phrase_22>", line 1, characters 2-26.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect{|
 |}];;
 
 
@@ -296,23 +297,18 @@ Error: The layout of type "s" is value non_float
 type 'a id = 'a
 type s = int id [@@immediate]
 [%%expect{|
-type 'a id = 'a
 type s = int id
 |}];;
 module F (X : sig type t end) = X
 module I = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect{|
-module F : functor (X : sig type t end) -> sig type t = X.t end
-module I : sig type t = int end
 type t = F(I).t
 |}];;
 module F (X : sig type t end) = X
 module I : sig type t = private int end = struct type t = int end
 type t = F(I).t [@@immediate]
 [%%expect{|
-module F : functor (X : sig type t end) -> sig type t = X.t end
-module I : sig type t = private int end
 type t = F(I).t
 |}];;
 module type T = sig type t type s = t end
@@ -320,7 +316,6 @@ module F (X : T with type t = int) = struct
   type t = X.s [@@immediate]
 end
 [%%expect{|
-module type T = sig type t type s = t end
 module F :
   functor (X : sig type t = int type s = t end) -> sig type t = X.s end
 |}];;
@@ -329,7 +324,6 @@ module F (X : T with type t = private int) = struct
   type t = X.s [@@immediate]
 end
 [%%expect{|
-module type T = sig type t type s = t end
 module F :
   functor (X : sig type t = private int type s = t end) ->
     sig type t = X.s end

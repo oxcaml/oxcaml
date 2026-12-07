@@ -3,7 +3,7 @@
  include stdlib_upstream_compatible;
  flags = "-extension unique";
  {
-   expect;
+   oxpect;
  }
 *)
 
@@ -18,10 +18,7 @@ let unique_use2 : ('a : value & value) @ unique -> unit = fun _ -> ()
 type t = #{ x : string ; y : string }
 let mk : unit -> t @ unique = fun () -> #{ x = "hi"; y = "hi" }
 [%%expect{|
-val unique_use : 'a @ unique -> unit = <fun>
-val unique_use2 : ('a : value & value). 'a @ unique -> unit = <fun>
-type t = #{ x : string; y : string; }
-val mk : unit -> t @ unique = <fun>
+val mk : unit -> t @ unique
 |}]
 
 (* Can access different fields *)
@@ -44,30 +41,26 @@ let () =
   let t = mk () in
   unique_use t.#x;
   unique_use t.#x
-[%%expect{|
-Line 4, characters 13-17:
-4 |   unique_use t.#x
-                 ^^^^
+[%%expect.error {|
+File "_", line 3, characters 13-17:
 Error: This value is used here, but it has already been used as unique at:
-Line 3, characters 13-17:
-3 |   unique_use t.#x;
-                 ^^^^
-
+File "_", line 2, characters 13-17:
+  
+|}]
+[%%expect{|
 |}]
 
 let () =
   let #{ x ; y = _ } = mk () in
   unique_use x;
   unique_use x
-[%%expect{|
-Line 4, characters 13-14:
-4 |   unique_use x
-                 ^
+[%%expect.error {|
+File "_", line 3, characters 13-14:
 Error: This value is used here, but it has already been used as unique at:
-Line 3, characters 13-14:
-3 |   unique_use x;
-                 ^
-
+File "_", line 2, characters 13-14:
+  
+|}]
+[%%expect{|
 |}]
 
 (* A functional update to a field allows a field to be reused *)
@@ -85,15 +78,13 @@ let () =
   unique_use t.#x;
   let t = #{ t with y = "fresh" } in
   unique_use t.#x
-[%%expect{|
-Line 4, characters 13-14:
-4 |   let t = #{ t with y = "fresh" } in
-                 ^
+[%%expect.error {|
+File "_", line 3, characters 13-14:
 Error: This value is used here, but it has already been used as unique at:
-Line 3, characters 13-17:
-3 |   unique_use t.#x;
-                 ^^^^
-
+File "_", line 2, characters 13-17:
+  
+|}]
+[%%expect{|
 |}]
 
 let () =
@@ -101,16 +92,14 @@ let () =
   unique_use2 t;
   let _ = #{ t with y = "fresh" } in
   ()
-[%%expect{|
-Line 4, characters 13-14:
-4 |   let _ = #{ t with y = "fresh" } in
-                 ^
+[%%expect.error {|
+File "_", line 3, characters 13-14:
 Error: This value is used here,
        but it is part of a value that has already been used as unique at:
-Line 3, characters 14-15:
-3 |   unique_use2 t;
-                  ^
-
+File "_", line 2, characters 14-15:
+  
+|}]
+[%%expect{|
 |}]
 
 (* Functional updates to unboxed records don't implicitly borrow the record
@@ -126,8 +115,7 @@ let [@warning "-23"] () =
 type t = #{ x : unit ; y : string }
 let mk : unit -> t @ unique = fun () -> #{ x = () ; y = "fresh" }
 [%%expect{|
-type t = #{ x : unit; y : string; }
-val mk : unit -> t @ unique = <fun>
+val mk : unit -> t @ unique
 |}]
 
 let [@warning "-23"] () =
@@ -147,14 +135,12 @@ let () =
   unique_use2 t;
   let t = #{ t with y = "fresh" } in
   unique_use2 t
-[%%expect{|
-Line 4, characters 13-14:
-4 |   let t = #{ t with y = "fresh" } in
-                 ^
+[%%expect.error {|
+File "_", line 3, characters 13-14:
 Error: This value is used here,
        but it is part of a value that has already been used as unique at:
-Line 3, characters 14-15:
-3 |   unique_use2 t;
-                  ^
-
+File "_", line 2, characters 14-15:
+  
+|}]
+[%%expect{|
 |}]

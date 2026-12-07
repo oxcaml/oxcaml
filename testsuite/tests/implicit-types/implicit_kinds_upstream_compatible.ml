@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
 
 (* Implicit kinds are upstream-compatible. *)

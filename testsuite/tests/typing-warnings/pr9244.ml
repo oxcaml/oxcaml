@@ -1,6 +1,6 @@
 (* TEST
  flags = " -w +A ";
- expect;
+ oxpect;
 *)
 
 module type U = sig end
@@ -18,12 +18,11 @@ end = struct
   module F1 (_ : U) = X
   module F2 (M : U) = F1 (M)
 end
+[%%expect.warn {|
+File "_", line 4, characters 8-9:
+Warning 32 [unused-value-declaration]: unused value x.
+|}]
 [%%expect {|
-Line 5, characters 8-9:
-5 |     let x = 13
-            ^
-Warning 32 [unused-value-declaration]: unused value "x".
-
 module M : sig module F2 : U -> U end
 |}]
 
@@ -37,22 +36,20 @@ end = struct
   module F1 (_ : U) = X
   module F2 (_ : U) = F1 (struct end)
 end
+[%%expect.warn {|
+File "_", line 4, characters 8-9:
+Warning 32 [unused-value-declaration]: unused value x.
+|}]
 [%%expect {|
-Line 5, characters 8-9:
-5 |     let x = 13
-            ^
-Warning 32 [unused-value-declaration]: unused value "x".
-
 module N : sig module F2 : U -> U end
 |}]
 
 
 module F (X : sig type t type s end) = struct type t = X.t end
+[%%expect.warn {|
+File "_", line 1, characters 25-31:
+Warning 34 [unused-type-declaration]: unused type s.
+|}]
 [%%expect {|
-Line 1, characters 25-31:
-1 | module F (X : sig type t type s end) = struct type t = X.t end
-                             ^^^^^^
-Warning 34 [unused-type-declaration]: unused type "s".
-
 module F : functor (X : sig type t type s end) -> sig type t = X.t end
 |}]
