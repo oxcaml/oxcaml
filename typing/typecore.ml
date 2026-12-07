@@ -8834,74 +8834,16 @@ and type_expect_
         exp_type = instance Predef.type_unit;
         exp_attributes = sexp.pexp_attributes;
         exp_env = env }
-  | Pexp_constraint (sarg, None, modes) ->
-      let modes = Typemode.transl_mode_annots modes in
-      let expected_mode =
-        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
-      in
-      let exp =
-        type_expect ~is_lpoly env expected_mode sarg
-          (mk_expected ty_expected ?explanation)
-      in
-      { exp with exp_loc = loc
-      ; exp_extra = (Texp_mode modes, loc, []) :: exp.exp_extra
-      }
-  | Pexp_constraint (sarg, Some sty, []) ->
-      let (ty, exp_extra) =
-        type_constraint
-          env
-          sty
-          Mode.With_locality.Const.legacy
-      in
-      let ty' = instance ty in
-      let error_message_attr_opt =
-        Builtin_attributes.error_message_attr sexp.pexp_attributes in
-      let explanation = Option.map (fun msg -> Error_message_attr msg)
-                          error_message_attr_opt in
-      let arg =
-        type_argument ~overwrite ~is_lpoly ?explanation env expected_mode
-          sarg ty (instance ty)
-      in
-      rue {
-        exp_desc = arg.exp_desc;
-        exp_loc = arg.exp_loc;
-        exp_type = ty';
-        exp_attributes = arg.exp_attributes;
-        exp_env = env;
-        exp_extra = (exp_extra, loc, sexp.pexp_attributes) :: arg.exp_extra;
-      }
-  | Pexp_constraint (sarg, Some sty, modes) ->
-      let modes = Typemode.transl_mode_annots modes in
-      let (ty, exp_extra) =
-        let mode_with_locality =
-          Mode.With_locality.Const.Option.value
-            (Mode.Const.apply_implications modes.mode_modes)
-            ~default:Mode.With_locality.Const.legacy
-        in
-        type_constraint env sty mode_with_locality
-      in
-      let expected_mode =
-        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
-      in
-      let ty' = instance ty in
-      let error_message_attr_opt =
-        Builtin_attributes.error_message_attr sexp.pexp_attributes in
-      let explanation = Option.map (fun msg -> Error_message_attr msg)
-                          error_message_attr_opt in
-      let arg =
-        type_argument ~overwrite ~is_lpoly ?explanation env expected_mode
-          sarg ty (instance ty)
-      in
-      rue {
-        exp_desc = arg.exp_desc;
-        exp_loc = arg.exp_loc;
-        exp_type = ty';
-        exp_attributes = arg.exp_attributes;
-        exp_env = env;
-        exp_extra =
-          (Texp_mode modes, loc, []) ::
-          (exp_extra, loc, sexp.pexp_attributes) :: arg.exp_extra;
-      }
+  | Pexp_constraint (sarg, sty, modes) ->
+      type_constraint_expr ~loc ~env ~expected_mode ~ty_expected ~explanation
+        ~attributes:sexp.pexp_attributes ~rue
+        ~type_expect:(fun env expected_mode sarg ty_expected_explained ->
+          type_expect ~is_lpoly env expected_mode sarg ty_expected_explained)
+        ~type_argument:(fun ~explanation env expected_mode sarg ty_expected'
+                          ty_expected ->
+          type_argument ~overwrite ~is_lpoly ?explanation env expected_mode
+            sarg ty_expected' ty_expected)
+        sarg sty modes
   | Pexp_coerce(sarg, sty, sty') ->
       let arg, ty', exp_extra =
         type_coerce (expression_constraint sarg) env expected_mode loc sty sty'
@@ -9966,6 +9908,78 @@ and type_constraint_expect
   in
   unify_exp_types loc env ty (instance ty_expected);
   ret, ty, exp_extra
+
+(* Typing of [Pexp_constraint (sarg, sty, modes)]. [type_expect] types [sarg]
+   when there is no type annotation, and [type_argument] when there is. *)
+and type_constraint_expr ~loc ~env ~expected_mode ~ty_expected ~explanation
+      ~attributes ~rue ~type_expect ~type_argument sarg sty modes =
+  match sty, modes with
+  | None, modes ->
+      let modes = Typemode.transl_mode_annots modes in
+      let expected_mode =
+        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
+      in
+      let exp =
+        type_expect env expected_mode sarg
+          (mk_expected ty_expected ?explanation)
+      in
+      { exp with exp_loc = loc
+      ; exp_extra = (Texp_mode modes, loc, []) :: exp.exp_extra
+      }
+  | Some sty, [] ->
+      let (ty, exp_extra) =
+        type_constraint
+          env
+          sty
+          Mode.With_locality.Const.legacy
+      in
+      let ty' = instance ty in
+      let error_message_attr_opt =
+        Builtin_attributes.error_message_attr attributes in
+      let explanation = Option.map (fun msg -> Error_message_attr msg)
+                          error_message_attr_opt in
+      let arg =
+        type_argument ~explanation env expected_mode sarg ty (instance ty)
+      in
+      rue {
+        exp_desc = arg.exp_desc;
+        exp_loc = arg.exp_loc;
+        exp_type = ty';
+        exp_attributes = arg.exp_attributes;
+        exp_env = env;
+        exp_extra = (exp_extra, loc, attributes) :: arg.exp_extra;
+      }
+  | Some sty, modes ->
+      let modes = Typemode.transl_mode_annots modes in
+      let (ty, exp_extra) =
+        let mode_with_locality =
+          Mode.With_locality.Const.Option.value
+            (Mode.Const.apply_implications modes.mode_modes)
+            ~default:Mode.With_locality.Const.legacy
+        in
+        type_constraint env sty mode_with_locality
+      in
+      let expected_mode =
+        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
+      in
+      let ty' = instance ty in
+      let error_message_attr_opt =
+        Builtin_attributes.error_message_attr attributes in
+      let explanation = Option.map (fun msg -> Error_message_attr msg)
+                          error_message_attr_opt in
+      let arg =
+        type_argument ~explanation env expected_mode sarg ty (instance ty)
+      in
+      rue {
+        exp_desc = arg.exp_desc;
+        exp_loc = arg.exp_loc;
+        exp_type = ty';
+        exp_attributes = arg.exp_attributes;
+        exp_env = env;
+        exp_extra =
+          (Texp_mode modes, loc, []) ::
+          (exp_extra, loc, attributes) :: arg.exp_extra;
+      }
 
 (** Typecheck the body of a newtype. The "body" of a newtype may be:
     - an expression
