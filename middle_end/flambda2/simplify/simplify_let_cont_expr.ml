@@ -732,8 +732,8 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
         in
         let bound_params =
           Name_occurrences.diff
-           (Apply_cont_rewrite.all_params_free_names rewrite)
-           ~without:bound_aliases
+            (Apply_cont_rewrite.all_params_free_names rewrite)
+            ~without:bound_aliases
         in
         add_lets_around_handler cont uacc handler ~bound_params
       in
