@@ -7,7 +7,7 @@ module type Vector_space = sig
   type scalar
   val scale : scalar -> t -> t
 end
-[%%expect.type {|
+[%%expect{|
 module type Vector_space =
   sig type t type scalar val scale : scalar -> t -> t end
 |}];;
@@ -17,7 +17,7 @@ module type Scalar = sig
   include Vector_space with type t := t
                         and type scalar = t
 end
-[%%expect.type {|
+[%%expect{|
 module type Scalar =
   sig type t type scalar = t val scale : scalar -> t -> t end
 |}];;
@@ -28,7 +28,7 @@ module type Linear_map = sig
     (module Vector_space with type t = 'a and type scalar = 'l) ->
     'l -> ('a, 'a) t
 end
-[%%expect.type {|
+[%%expect{|
 module type Linear_map =
   sig
     type ('a, 'b) t

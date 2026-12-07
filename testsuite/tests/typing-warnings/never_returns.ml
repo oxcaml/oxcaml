@@ -5,13 +5,13 @@
 
 (** For now, we don't warn for non-terminating while loops, for backwards compatibility. *)
 fun () -> while true do () done; 3
-[%%expect.type {|
+[%%expect{|
 
 |}];;
 
 (** For now, we don't warn for non-terminating while loops, for backwards compatibility. *)
 fun () -> (if true then while true do () done else while true do () done); 3
-[%%expect.type {|
+[%%expect{|
 
 |}];;
 
@@ -24,7 +24,7 @@ Fatal error: exception Stdlib.Exit
 File "_", line 1, characters 33-43:
 Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
 |}]
-[%%expect.type {|
+[%%expect {|
 
 |}]
 let () = (let exception E in raise Exit); ()
@@ -32,7 +32,7 @@ let () = (let exception E in raise Exit); ()
 File "_", line 1, characters 29-39:
 Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
 |}]
-[%%expect.type {|
+[%%expect {|
 
 |}]
 let () = (raise Exit : _); ()
@@ -40,7 +40,7 @@ let () = (raise Exit : _); ()
 File "_", line 1, characters 10-20:
 Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
 |}]
-[%%expect.type {|
+[%%expect {|
 
 |}]
 let () = (let open Stdlib in raise Exit); ()
@@ -48,6 +48,6 @@ let () = (let open Stdlib in raise Exit); ()
 File "_", line 1, characters 29-39:
 Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
 |}]
-[%%expect.type {|
+[%%expect {|
 
 |}]

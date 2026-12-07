@@ -10,7 +10,7 @@ end = struct
   type point = #{ i : int ; j : int }
   type line = #{ p : point ; q : point }
 end
-[%%expect.type {|
+[%%expect{|
 module M_urecord_urecord :
   sig
     type line = #{ p : point; q : point; }
@@ -26,7 +26,7 @@ end = struct
   type u = #{ x : int ; y : int }
   type t = A of u
 end
-[%%expect.type {|
+[%%expect{|
 module M_variant_urecord :
   sig type t = A of u and u = #{ x : int; y : int; } end
 |}]
@@ -39,7 +39,7 @@ end = struct
   type u = { x : int ; y : int }
   type t = A of u#
 end
-[%%expect.type {|
+[%%expect{|
 module M_variant_uversion :
   sig type t = A of u# and u = { x : int; y : int; } end
 |}]
@@ -52,7 +52,7 @@ end = struct
   type u = #{ x : int ; y : int }
   type t = { f : u }
 end
-[%%expect.type {|
+[%%expect{|
 module M_record_urecord :
   sig type t = { f : u; } and u = #{ x : int; y : int; } end
 |}]
@@ -65,7 +65,7 @@ end = struct
   type u = { x : int ; y : int }
   type t = { f : u# }
 end
-[%%expect.type {|
+[%%expect{|
 module M_record_uversion :
   sig type t = { f : u#; } and u = { x : int; y : int; } end
 |}]
@@ -80,7 +80,7 @@ end = struct
   type b = #{ x : c ; y : c }
   type a = #{ x : b ; y : b }
 end
-[%%expect.type {|
+[%%expect{|
 module M_chain :
   sig
     type a = #{ x : b; y : b; }
@@ -93,7 +93,7 @@ module M_chain :
    rather than approximate by layout (so the abbreviation's own layout
    annotation, [value & value] here, is irrelevant). *)
 type ('a : value & value) id = 'a
-[%%expect.type {|
+[%%expect{|
 type ('a : value & value) id = 'a
 |}]
 
@@ -104,13 +104,13 @@ end = struct
   type u = { x : int ; y : int }
   type t = A of u# id
 end
-[%%expect.type {|
+[%%expect{|
 module M_abbrev : sig type t = A of u# id and u = { x : int; y : int; } end
 |}]
 
 (* Same, with an [any]-layout abbreviation. *)
 type ('a : any) id = 'a
-[%%expect.type {|
+[%%expect{|
 type ('a : any) id = 'a
 |}]
 
@@ -121,7 +121,7 @@ end = struct
   type u = { x : int ; y : int }
   type t = A of u# id
 end
-[%%expect.type {|
+[%%expect{|
 module M_abbrev_any :
   sig type t = A of u# id and u = { x : int; y : int; } end
 |}]
@@ -138,7 +138,7 @@ end = struct
   type t = A of u
   type x = #{ f : t ; g : int }
 end
-[%%expect.type {|
+[%%expect{|
 module M_through_box :
   sig
     type x = #{ f : t; g : int; }

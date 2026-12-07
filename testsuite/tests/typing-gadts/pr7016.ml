@@ -12,7 +12,7 @@ File "_", line 1, characters 9-39:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Nil
 |}]
-[%%expect.type {|
+[%%expect{|
 val get1 : ('b * 'a, 'a) t -> 'b
 |}];;
 

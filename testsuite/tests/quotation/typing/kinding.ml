@@ -11,56 +11,56 @@
 (** Expr kinding **)
 
 type t : value = <[bytes]> expr
-[%%expect.type {|
+[%%expect {|
 type t = <[bytes]> expr
 |}]
 
 type t : value = <[int]> expr
-[%%expect.type {|
+[%%expect {|
 type t = <[int]> expr
 |}]
 
 type t : value = <[int64_u]> expr
-[%%expect.type {|
+[%%expect {|
 type t = <[int64_u]> expr
 |}]
 
 type t : value = <[#(bytes * float#)]> expr
-[%%expect.type {|
+[%%expect {|
 type t = <[#(bytes * float#)]> expr
 |}]
 
 (* CR quoted-kinds jbachurski: This should probably be ill-kinded. *)
 type t : value = int expr
-[%%expect.type {|
+[%%expect {|
 type t = int expr
 |}]
 
 (* CR quoted-kinds jbachurski: Likewise probably ill-kinded. *)
 type t : value = <[<[int]>]> expr
-[%%expect.type {|
+[%%expect {|
 type t = <[<[int]>]> expr
 |}]
 
 (** Quote kinding **)
 
 type t : value = <[bytes]>
-[%%expect.type {|
+[%%expect {|
 type t = <[bytes]>
 |}]
 
 type t : immediate = <[int]>
-[%%expect.type {|
+[%%expect {|
 type t = <[int]>
 |}]
 
 type t : bits64 = <[int64_u]>
-[%%expect.type {|
+[%%expect {|
 type t = <[int64_u]>
 |}]
 
 type t : value & float64 = <[#(bytes * float#)]>
-[%%expect.type {|
+[%%expect {|
 type t = <[#(bytes * float#)]>
 |}]
 
@@ -76,12 +76,12 @@ Error: The layout of type <[int64_u]> is bits64
 (** Splice kinding **)
 
 type t : bits64 = <[$(int64_u)]>
-[%%expect.type {|
+[%%expect {|
 type t = int64_u
 |}]
 
 type ('a : float64) t : value & float64 = <[#(bytes * $('a))]>
-[%%expect.type {|
+[%%expect {|
 type ('a : float64) t = <[#(bytes * $('a))]>
 |}]
 
@@ -99,17 +99,17 @@ Error: The layout of type int64_u is bits64
 type i64 : bits64
 
 type t : bits64 = i64 eval
-[%%expect.type {|
+[%%expect {|
 type t = i64 eval
 |}]
 
 type ('a : float64) t : float64 = 'a eval
-[%%expect.type {|
+[%%expect {|
 type ('a : float64) t = 'a eval
 |}]
 
 type ('a : value & float64) t : value & float64 = 'a eval
-[%%expect.type {|
+[%%expect {|
 type ('a : value & float64) t = 'a eval
 |}]
 

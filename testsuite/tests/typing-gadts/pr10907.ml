@@ -4,22 +4,22 @@
 
 (* from @dyzsr *)
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t
-[%%expect.type {|
+[%%expect{|
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t
 |}]
 
 let t = T ((fun x -> x), (fun x -> x))
-[%%expect.type {|
+[%%expect{|
 val t : 'a t
 |}]
 
 let t1 = let T (g, h) = t in h (g 1)
-[%%expect.type {|
+[%%expect{|
 val t1 : int
 |}]
 
 let f x = let T (g, h) = t in h (g x)
-[%%expect.type {|
+[%%expect{|
 val f : 'a -> 'a
 |}]
 
@@ -30,14 +30,14 @@ type ('a, 'b) iso = ('a -> 'b) * ('b -> 'a)
 
 (* exists 'b. ('a, 'b) iso *)
 type 'a some_iso = Iso : ('a, 'b) iso -> 'a some_iso
-[%%expect.type {|
+[%%expect{|
 type 'a some_iso = Iso : ('a, 'b) iso -> 'a some_iso
 |}]
 
 (* forall 'a. exists 'b. ('a, 'b) iso *)
 let t : 'a . 'a some_iso =
   Iso ((fun x -> x), (fun x -> x))
-[%%expect.type {|
+[%%expect{|
 val t : 'a some_iso
 |}]
 

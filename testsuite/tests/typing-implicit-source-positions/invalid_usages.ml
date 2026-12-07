@@ -21,12 +21,12 @@ Error: [%call_pos] can only exist as the type of a labelled argument
 |}]
 
 let apply f = f ~call_pos:Lexing.dummy_pos ()
-[%%expect.type {|
+[%%expect {|
 val apply : (call_pos:Lexing.position -> unit -> 'a) -> 'a
 |}]
 
 let g = fun ~(call_pos:[%call_pos]) () -> ()
-[%%expect.type {|
+[%%expect{|
 val g : call_pos:[%call_pos] -> unit -> unit
 |}]
 
@@ -62,7 +62,7 @@ Hint: Consider explicitly annotating the label with [%call_pos]
 |}]
 
 let n = fun ~(call_pos:[%call_pos]) () -> call_pos
-[%%expect.type {|
+[%%expect{|
 val n : call_pos:[%call_pos] -> unit -> lexing_position
 |}]
 
@@ -79,7 +79,7 @@ class this_class_has_an_unerasable_argument ~(pos : [%call_pos]) = object end
 File "_", line 1, characters 46-49:
 Warning 188 [unerasable-position-argument]: this position argument cannot be erased.
 |}]
-[%%expect.type {|
+[%%expect{|
 class this_class_has_an_unerasable_argument : pos:[%call_pos] -> object  end
 |}]
 
@@ -90,7 +90,7 @@ end
 File "_", line 1, characters 50-53:
 Warning 188 [unerasable-position-argument]: this position argument cannot be erased.
 |}]
-[%%expect.type {|
+[%%expect{|
 class c :
   object
     method this_method_has_an_unerasable_argument :
@@ -103,7 +103,7 @@ let this_object_has_an_unerasable_argument ~(pos : [%call_pos]) = object end
 File "_", line 1, characters 45-48:
 Warning 188 [unerasable-position-argument]: this position argument cannot be erased.
 |}]
-[%%expect.type {|
+[%%expect{|
 val this_object_has_an_unerasable_argument : pos:[%call_pos] -> <  >
 |}]
 

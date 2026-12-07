@@ -7,12 +7,12 @@
 
 type ('a : any) t = { mutable contents : 'a }
 let a = { contents = 0 }
-[%%expect.type {|
+[%%expect{|
 val a : int t
 |}]
 
 let b @ portable = a
-[%%expect.type {|
+[%%expect{|
 val b : int t
 |}]
 
@@ -20,6 +20,6 @@ val b : int t
 type ('a : value) t_value = { mutable contents : 'a }
 let av = { contents = 0 }
 let bv @ portable = av
-[%%expect.type {|
+[%%expect{|
 val bv : int t_value
 |}]

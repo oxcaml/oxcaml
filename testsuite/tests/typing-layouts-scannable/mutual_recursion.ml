@@ -5,7 +5,7 @@
 
 type t_maybeptr_val : value_maybe_separable
 type t_nonptr_val : value non_pointer
-[%%expect.type {|
+[%%expect{|
 type t_nonptr_val : value non_pointer
 |}]
 
@@ -14,7 +14,7 @@ type t_nonptr_val : value non_pointer
 
 type a : value non_pointer & value non_pointer = #{ b : b }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val }
-[%%expect.type {|
+[%%expect{|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 |}]
@@ -22,7 +22,7 @@ and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 (* An extra kind annotation on [b] also works. *)
 type a : value non_pointer & value non_pointer = #{ b : b }
 and b : value non_pointer & value non_pointer = #{ i : t_nonptr_val; j : t_nonptr_val }
-[%%expect.type {|
+[%%expect{|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 |}]
@@ -31,7 +31,7 @@ and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 type a : value non_pointer & value non_pointer
        = #{ b : (b as (_ : value non_pointer & value non_pointer)) }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val }
-[%%expect.type {|
+[%%expect{|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 |}]
@@ -65,7 +65,7 @@ Error: The layout of type a is value
 
 type a : value non_pointer = #{ b : b }
 and b : value_maybe_separable = #{ i : t_nonptr_val }
-[%%expect.type {|
+[%%expect{|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; }
 |}]
@@ -77,7 +77,7 @@ end = struct
   type a = #{ b : b }
   and b = #{ i : t_nonptr_val }
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig type a : value non_pointer and b : value non_pointer end
 |}]
 
@@ -86,7 +86,7 @@ module M : sig type a : value non_pointer and b : value non_pointer end
 
 type 'a t = #{ a : 'a ; a' : 'a } constraint 'a = r
 and r = #{ i : int ; f : float# }
-[%%expect.type {|
+[%%expect{|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r
 and r = #{ i : int; f : float#; }
 |}]
@@ -94,7 +94,7 @@ and r = #{ i : int; f : float#; }
 (* Adding the annotation fixes this, like the case above *)
 type 'a t = #{ a : 'a ; a' : 'a } constraint 'a = r
 and r : immediate & float64 = #{ i : int ; f : float# }
-[%%expect.type {|
+[%%expect{|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r
 and r = #{ i : int; f : float#; }
 |}]
@@ -103,14 +103,14 @@ and r = #{ i : int; f : float#; }
    in a different spot) saves the day again *)
 type 'a t = #{ a : 'a ; a' : 'a } constraint 'a = r#
 and r = { i : int ; f : float# }
-[%%expect.type {|
+[%%expect{|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r#
 and r = { i : int; f : float#; }
 |}]
 
 type 'a t = #{ a : 'a ; a' : 'a } constraint ('a : immediate & float64) = r#
 and r = { i : int ; f : float# }
-[%%expect.type {|
+[%%expect{|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r#
 and r = { i : int; f : float#; }
 |}]

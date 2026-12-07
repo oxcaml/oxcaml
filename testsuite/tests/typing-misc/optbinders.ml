@@ -9,7 +9,7 @@ module type Id2 = sig val id : 'a . 'a -> 'a end
 module F (X : Id1) : Id2 = X
 module G (X : Id2) : Id1 = X
 module Id : Id2 = struct let id x = x end
-[%%expect.type {|
+[%%expect{|
 module Id : Id2
 |}]
 
@@ -17,7 +17,7 @@ module Id : Id2
 (* If present, the variables must be universally quantified *)
 type 'a constrained = string constraint 'a = int
 module type Ok_constraint = sig val c : 'a constrained end
-[%%expect.type {|
+[%%expect{|
 module type Ok_constraint = sig val c : int constrained end
 |}]
 module type Bad_constraint = sig val c : 'a . 'a constrained end
@@ -40,14 +40,14 @@ Error: The universal type variable 'a cannot be generalized: it is bound to
 module type F1 = sig
   val four : 'a 'b 'c 'd . 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd
 end
-[%%expect.type {|
+[%%expect{|
 module type F1 = sig val four : 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd end
 |}]
 ;;
 module type F2 = sig
   val four : 'a 'b 'd . 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd
 end
-[%%expect.type {|
+[%%expect{|
 module type F2 = sig val four : 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd end
 |}]
 
@@ -58,7 +58,7 @@ module Ident : sig
 end = struct
   external identity : 'a . 'a -> 'a = "%identity"
 end
-[%%expect.type {|
+[%%expect{|
 module Ident : sig external identity : 'a -> 'a = "%identity" end
 |}]
 
@@ -69,7 +69,7 @@ type g2 = g1 = Foo : 'a . 'a * ('a -> unit) -> g2
 type g3 = g2 = Foo : 'b 'c 'd . 'd * ('d -> unit) -> g3
 let intro = Foo (5, print_int)
 let elim (Foo (x, f)) = f x
-[%%expect.type {|
+[%%expect{|
 val elim : g3 -> unit
 |}]
 

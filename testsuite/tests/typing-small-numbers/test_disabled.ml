@@ -158,7 +158,7 @@ Error: Found 32-bit float literal #0.0s, but float32 is not enabled. You must en
 |}];;
 
 type t = char#
-[%%expect.type {|
+[%%expect{|
 type t = char#
 |}];;
 

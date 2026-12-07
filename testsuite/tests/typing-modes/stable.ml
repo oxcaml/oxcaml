@@ -13,6 +13,6 @@ module type F = functor (_ : Empty) -> sig val foo : unit -> unit @@ portable en
 module type S = sig
   include functor F
 end
-[%%expect.type {|
+[%%expect{|
 module type S = sig val foo : unit -> unit @@ portable end
 |}]

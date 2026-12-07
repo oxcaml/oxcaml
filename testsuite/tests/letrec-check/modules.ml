@@ -3,7 +3,7 @@
 *)
 
 let rec x = let module M = struct let f = x end in ()
-[%%expect.type {|
+[%%expect{|
 val x : unit
 |}];;
 
@@ -51,7 +51,7 @@ let rec x = let module M =
               end
             end
   in fun () -> ignore (M.N.y ())
-[%%expect.type {|
+[%%expect{|
 val x : unit -> unit
 |}];;
 

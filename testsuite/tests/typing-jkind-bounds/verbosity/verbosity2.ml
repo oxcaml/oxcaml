@@ -8,12 +8,12 @@
 (* CR: We should show non-top modal bounds first. *)
 
 type t : value
-[%%expect.type {|
+[%%expect {|
 type t
 |}]
 
 type t : immutable_data
-[%%expect.type {|
+[%%expect {|
 type t
   : value non_float non_null
       mod forkable
@@ -30,7 +30,7 @@ type t
 |}]
 
 type t : immediate
-[%%expect.type {|
+[%%expect {|
 type t
   : value non_pointer non_null
       mod global
@@ -47,7 +47,7 @@ type t
 |}]
 
 type t : float64
-[%%expect.type {|
+[%%expect {|
 type t
   : float64
       mod external_
@@ -64,7 +64,7 @@ type t
 |}]
 
 type t : any
-[%%expect.type {|
+[%%expect {|
 type t
   : any
       mod local
@@ -81,7 +81,7 @@ type t
 |}]
 
 type t : value mod portable
-[%%expect.type {|
+[%%expect {|
 type t
   : value separable non_null
       mod portable
@@ -98,7 +98,7 @@ type t
 |}]
 
 type t : value mod stateless
-[%%expect.type {|
+[%%expect {|
 type t
   : value separable non_null
       mod stateless
@@ -115,7 +115,7 @@ type t
 |}]
 
 type 'a t : immutable_data with 'a
-[%%expect.type {|
+[%%expect {|
 type 'a t
   : value non_float non_null
       mod forkable
@@ -133,7 +133,7 @@ type 'a t
 |}]
 
 type ('a : immutable_data) t
-[%%expect.type {|
+[%%expect {|
 type ('a
      : value non_float non_null
          mod forkable
@@ -151,7 +151,7 @@ type ('a
 |}]
 
 type ('a : value mod stateless) t
-[%%expect.type {|
+[%%expect {|
 type ('a
      : value separable non_null
          mod stateless
@@ -169,7 +169,7 @@ type ('a
 |}]
 
 type 'a t : value mod portable external_ with 'a @@ external_
-[%%expect.type {|
+[%%expect {|
 type 'a t
   : value separable non_null
       mod portable
@@ -187,7 +187,7 @@ type 'a t
 |}]
 
 type 'a t : value mod external_ with 'a @@ external_
-[%%expect.type {|
+[%%expect {|
 type 'a t
   : value separable non_null
       mod external_
@@ -204,7 +204,7 @@ type 'a t
 |}]
 
 type 'a t : immutable_data with 'a @@ external_
-[%%expect.type {|
+[%%expect {|
 type 'a t
   : value non_float non_null
       mod forkable

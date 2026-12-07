@@ -8,7 +8,7 @@
 
 let use_portable (_ : (_ : value & value) @ portable) = ()
 let use_uncontended (_ : (_ : value & value) @ uncontended) = ()
-[%%expect.type {|
+[%%expect{|
 val use_uncontended : ('a : value & value). 'a -> unit
 |}]
 
@@ -29,6 +29,6 @@ Error: This value is contended but is expected to be uncontended.
 let f (x : #( unit list * string list ) @ nonportable contended) =
   use_portable x;
   use_uncontended x
-[%%expect.type {|
+[%%expect{|
 val f : #(unit list * string list) @ contended -> unit
 |}]

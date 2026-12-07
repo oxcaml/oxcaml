@@ -3,7 +3,7 @@
 *)
 
 let f ~x () = x ()
-[%%expect.type {|
+[%%expect{|
 val f : x:(unit -> 'a) -> unit -> 'a
 |}];;
 

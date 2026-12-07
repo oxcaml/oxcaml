@@ -5,7 +5,7 @@
 let f = function
   | ([] : int list) as x -> x
   | _ :: _ -> assert false
-[%%expect.type {|
+[%%expect{|
 val f : int list -> int list
 |}]
 
@@ -15,7 +15,7 @@ let f =
     | _ :: _ -> assert false
   in
   f', f'
-[%%expect.type {|
+[%%expect{|
 val f : ('a list -> 'a list) * ('a list -> 'a list)
 |}]
 
@@ -25,7 +25,7 @@ let f =
     | _ :: _ -> assert false
   in
   f', f'
-[%%expect.type {|
+[%%expect{|
 val f :
   'a ('b : any) 'c ('d : any). ('a list -> 'b list) * ('c list -> 'd list)
 |}]
@@ -36,27 +36,27 @@ let f =
     | _ :: _ -> assert false
   in
   f', f'
-[%%expect.type {|
+[%%expect{|
 val f : ('a list -> 'a list) * ('b list -> 'b list)
 |}]
 
 type t = [ `A | `B ]
-[%%expect.type {|
+[%%expect{|
 type t = [ `A | `B ]
 |}]
 
 let f = function `A as x -> x | `B -> `A
-[%%expect.type {|
+[%%expect{|
 val f : [< `A | `B ] -> [> `A ]
 |}]
 
 let f = function (`A : t) as x -> x | `B -> `A
-[%%expect.type {|
+[%%expect{|
 val f : t -> t
 |}]
 
 let f : t -> _ = function `A as x -> x | `B -> `A
-[%%expect.type {|
+[%%expect{|
 val f : t -> [> `A ]
 |}]
 
@@ -73,7 +73,7 @@ File "_", lines 4-6, characters 4-7:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: `B
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : t -> unit
 |}]
 
@@ -85,7 +85,7 @@ let f = function
     | `B -> ()
     end
   | `B -> ()
-[%%expect.type {|
+[%%expect{|
 val f : t -> unit
 |}]
 
@@ -106,7 +106,7 @@ Error: This pattern matches values of type [? `C ]
 |}]
 
 let f = function (`A, _ : _ * int) as x -> x
-[%%expect.type {|
+[%%expect{|
 val f : [< `A ] * int -> [> `A ] * int
 |}]
 
@@ -125,7 +125,7 @@ File "_", lines 4-6, characters 4-7:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: `B
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : t -> unit
 |}]
 
@@ -142,6 +142,6 @@ File "_", lines 4-6, characters 4-7:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: `B
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : t -> unit
 |}]

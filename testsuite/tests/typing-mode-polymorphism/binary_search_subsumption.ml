@@ -13,7 +13,7 @@ module type S = sig
     -> 'key
     -> int option
 end
-[%%expect.type {|
+[%%expect{|
 module type S =
   sig
     val binary_search :

@@ -5,7 +5,7 @@
 module M = struct
   type t
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig type t end
 |}]
 
@@ -22,14 +22,14 @@ module type Accepted = sig
 
   val f : t u -> char w v
 end
-[%%expect.type {|
+[%%expect{|
 module type Accepted = sig val f : int list -> (string * M.t) list end
 |}]
 
 module F(X : sig type t end) = struct
   type t = X.t
 end
-[%%expect.type {|
+[%%expect{|
 module F : functor (X : sig type t end) -> sig type t = X.t end
 |}]
 
@@ -38,7 +38,7 @@ module type Accepted2 = sig
 
   val foo : N.t -> int
 end
-[%%expect.type {|
+[%%expect{|
 module type Accepted2 = sig val foo : F(M).t -> int end
 |}]
 
@@ -79,7 +79,7 @@ module type AcceptAnd = sig
   type t := int
   and u := int * int
 end
-[%%expect.type {|
+[%%expect{|
 module type AcceptAnd = sig end
 |}]
 

@@ -15,17 +15,17 @@
 (* Basic syntax: int64x2# is an unboxed int64x2. *)
 type t = int64x2#;;
 let f (_ : int64x2#) = ()
-[%%expect.type {|
+[%%expect {|
 val f : int64x2# -> unit
 |}];;
 
 type t = C of int64x2#
-[%%expect.type {|
+[%%expect {|
 type t = C of int64x2#
 |}];;
 
 type t = C : int64x2# -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int64x2# -> t
 |}];;
 
@@ -34,22 +34,22 @@ type t = C : int64x2# -> t
    with classes.
 *)
 type t = int64x2# list
-[%%expect.type {|
+[%%expect {|
 type t = int64x2# list
 |}];;
 
 let f (_ : int64x2# list) = ()
-[%%expect.type {|
+[%%expect {|
 val f : int64x2# list -> unit
 |}];;
 
 type t = C of int64x2# list
-[%%expect.type {|
+[%%expect {|
 type t = C of int64x2# list
 |}];;
 
 type t = C : int64x2# list -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int64x2# list -> t
 |}];;
 
@@ -59,7 +59,7 @@ type t = C : int64x2# list -> t
 class ['a] c = object(self)
   method x :'a = assert false
 end
-[%%expect.type {|
+[%%expect {|
 class ['a] c : object method x : 'a end
 |}];;
 
@@ -169,7 +169,7 @@ type 'a t = (int64 #c as 'a);;
 let f (_ : int64 #c) = ();;
 type 'a t = C of (int64 #c as 'a);;
 type t = C : int64 #c -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int64 #c -> t
 |}];;
 
@@ -198,7 +198,7 @@ type 'a t = (int64 # c as 'a);;
 let f (_ : int64 # c) = ();;
 type 'a t = C of (int64 # c as 'a);;
 type t = C : int64 # c -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int64 #c -> t
 |}];;
 

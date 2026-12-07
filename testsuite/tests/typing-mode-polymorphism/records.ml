@@ -8,20 +8,20 @@ let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect.type {|
+[%%expect{|
 val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 type 'a myref = { mutable i : 'a }
 let alloc x = { i = x }
-[%%expect.type {|
+[%%expect{|
 val alloc :
   'a @ [< 'm mod aliased dynamic & global many forkable unyielding] ->
   'a myref @ [> 'm | nonportable stateful]
 |}]
 
 let store_local (x @ local) y = x.i <- y
-[%%expect.type {|
+[%%expect{|
 val store_local :
   'a myref @ [< corrupted write > local] ->
   'a @ [< global many uncontended forkable unyielding read_write] ->
@@ -29,7 +29,7 @@ val store_local :
 |}]
 
 let store_global (x @ global) y = x.i <- y
-[%%expect.type {|
+[%%expect{|
 val store_global :
   'a myref @ [< global corrupted write] ->
   'a @ [< global many uncontended forkable unyielding read_write] ->
@@ -68,7 +68,7 @@ Error: This value is aliased
 
 type 'a myrecord = { j : 'a }
 let create x = { j = x }
-[%%expect.type {|
+[%%expect{|
 val create : 'a @ [< 'm & global] -> 'a myrecord @ [> 'm]
 |}]
 
@@ -108,7 +108,7 @@ Error: This value is once but is expected to be many.
 |}]
 
 let foo (x @ contended) = alloc x
-[%%expect.type {|
+[%%expect{|
 val foo :
   'a @ [< 'm mod aliased dynamic & global many forkable unyielding > contended] ->
   'a myref @ [> 'm | nonportable contended stateful dynamic]

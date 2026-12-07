@@ -7,7 +7,7 @@
 type 'a general = { indir: 'a desc; unit: unit }
 and 'a desc =
   | C : unit general -> unit desc
-[%%expect.type {|
+[%%expect{|
 type 'a general = { indir : 'a desc; unit : unit; }
 and 'a desc = C : unit general -> unit desc
 |}]
@@ -26,6 +26,6 @@ let rec foo : type k . k general -> k general = fun g ->
 File "_", line 8, characters 4-9:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val foo : 'k general -> 'k general
 |}]

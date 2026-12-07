@@ -15,7 +15,7 @@
 (* Basic syntax: float# is an unboxed float. *)
 type t = float#;;
 let f (_ : float#) = ()
-[%%expect.type {|
+[%%expect {|
 val f : float# -> unit
 |}];;
 
@@ -24,22 +24,22 @@ val f : float# -> unit
    classes.
 *)
 type t = float# list
-[%%expect.type {|
+[%%expect {|
 type t = float# list
 |}];;
 
 let f (_ : float# list) = ()
-[%%expect.type {|
+[%%expect {|
 val f : float# list -> unit
 |}];;
 
 type t = C of float# list
-[%%expect.type {|
+[%%expect {|
 type t = C of float# list
 |}];;
 
 type t = C : float# list -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : float# list -> t
 |}];;
 
@@ -49,7 +49,7 @@ type t = C : float# list -> t
 class ['a] c = object(self)
   method x :'a = assert false
 end
-[%%expect.type {|
+[%%expect {|
 class ['a] c : object method x : 'a end
 |}];;
 
@@ -159,7 +159,7 @@ type 'a t = (float #c as 'a);;
 let f (_ : float #c) = ();;
 type 'a t = C of (float #c as 'a);;
 type t = C : float #c -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : float #c -> t
 |}];;
 
@@ -188,7 +188,7 @@ type 'a t = (float # c as 'a);;
 let f (_ : float # c) = ();;
 type 'a t = C of (float # c as 'a);;
 type t = C : float # c -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : float #c -> t
 |}];;
 

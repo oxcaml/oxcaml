@@ -12,7 +12,7 @@ module M : sig
 end = struct
   type 'a t = <[$('a) -> $('a)]> expr
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig type 'a t = <[$('a) -> $('a)]> expr end
 |}]
 
@@ -21,7 +21,7 @@ module M : sig
 end = struct
   type t = <[int]> expr
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig type t = <[int]> expr end
 |}]
 
@@ -52,6 +52,6 @@ module M : sig
 end = struct
   type t = <[<[int]> expr -> <[int]> expr]> expr
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig type t = <[<[int]> expr -> <[int]> expr]> expr end
 |}]

@@ -11,7 +11,7 @@ let test =
   let M.(B (k, v)) = M.(B (Soa, 0)) in
   match k, v with
   | M.Soa, soa -> (soa : int)
-[%%expect.type {|
+[%%expect{|
 val test : int
 |}]
 
@@ -20,17 +20,17 @@ let test =
   let B (k, v) = B (Soa, 0) in
   match k, v with
   | Soa, soa -> (soa : int)
-[%%expect.type {|
+[%%expect{|
 val test : int
 |}]
 
 type _ ty = Int : int ty
 type dyn = Dyn : 'a ty * 'a -> dyn
-[%%expect.type {|
+[%%expect{|
 type dyn = Dyn : 'a ty * 'a -> dyn
 |}]
 
 let f String.(Dyn (type a) (w, x : a ty * a)) = ignore (x : a)
-[%%expect.type {|
+[%%expect{|
 val f : dyn -> unit
 |}]

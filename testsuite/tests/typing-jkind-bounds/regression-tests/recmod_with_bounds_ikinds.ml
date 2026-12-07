@@ -17,7 +17,7 @@ and T2 : sig
   type t = { x : int T1.t require_value }
 end =
   T2
-[%%expect.type {|
+[%%expect{|
 module rec T1 : sig type 'a t : value mod portable with 'a end
 and T2 : sig type t = { x : int T1.t require_value; } end
 |}]
@@ -33,7 +33,7 @@ and T2 : sig
   type t = { x : int T1.t require_value }
 end =
   T2
-[%%expect.type {|
+[%%expect{|
 module rec T1 : sig type 'a t : immutable_data with 'a end
 and T2 : sig type t = { x : int T1.t require_value; } end
 |}]

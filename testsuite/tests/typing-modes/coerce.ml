@@ -12,7 +12,7 @@ module M = struct
 
   let _ = f (42.0 : @ local)
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig val f : 'a @ local -> unit end
 |}]
 
@@ -21,28 +21,28 @@ module M : sig val f : 'a @ local -> unit end
 
 let subtype_arg : 'a 'b. ('a -> 'b) -> ('a @ portable -> 'b) =
   fun f -> (f : _ @ portable -> _)
-[%%expect.type {|
+[%%expect{|
 val subtype_arg : ('a -> 'b) -> 'a @ portable -> 'b
 |}]
 
 let cross_arg :
   type (a : value mod portable) b. (a @ portable -> b) -> (a -> b) =
   fun f -> (f :> a -> _)
-[%%expect.type {|
+[%%expect{|
 val cross_arg :
   ('a : value mod portable) 'b. ('a @ portable -> 'b) -> 'a -> 'b
 |}]
 
 let subtype_ret : 'a 'b. ('a -> 'b @ portable) -> ('a -> 'b) =
   fun f -> (f : _ -> _)
-[%%expect.type {|
+[%%expect{|
 val subtype_ret : ('a -> 'b @ portable) -> 'a -> 'b
 |}]
 
 let cross_ret :
   type a (b : value mod portable). (a -> b) -> (a -> b @ portable) =
   fun f -> (f :> _ -> b @ portable)
-[%%expect.type {|
+[%%expect{|
 val cross_ret :
   'a ('b : value mod portable). ('a -> 'b) -> 'a -> 'b @ portable
 |}]
@@ -52,7 +52,7 @@ val cross_ret :
 let cross_ret_closed :
   type a (b : value mod portable). (a -> b) -> (a -> b @ portable) =
   fun f -> (f : a -> b :> a -> b @ portable)
-[%%expect.type {|
+[%%expect{|
 val cross_ret_closed :
   'a ('b : value mod portable). ('a -> 'b) -> 'a -> 'b @ portable
 |}]
@@ -79,7 +79,7 @@ let cross_ret_nested :
   type a (b : value mod portable) c.
     ((a -> b @ portable) -> c) -> ((a -> b) -> c) =
   fun f -> (f :> (_ -> b) -> _)
-[%%expect.type {|
+[%%expect{|
 val cross_ret_nested :
   'a ('b : value mod portable) 'c.
     (('a -> 'b @ portable) -> 'c) -> ('a -> 'b) -> 'c
@@ -89,7 +89,7 @@ let cross_ret_nested_closed :
   type a (b : value mod portable) c.
     ((a -> b @ portable) -> c) -> ((a -> b) -> c) =
   fun f -> (f : (a -> b @ portable) -> c :> (a -> b) -> c)
-[%%expect.type {|
+[%%expect{|
 val cross_ret_nested_closed :
   'a ('b : value mod portable) 'c.
     (('a -> 'b @ portable) -> 'c) -> ('a -> 'b) -> 'c

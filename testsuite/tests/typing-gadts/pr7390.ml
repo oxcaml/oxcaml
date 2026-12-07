@@ -8,7 +8,7 @@ type ('a,'fout,'fin) opt =
   | Y : 'a -> ('a, filled, empty) opt
 type 'fill either =
   | Either : (string, 'fill, 'f) opt * (int, 'f, empty) opt -> 'fill either
-[%%expect.type {|
+[%%expect{|
 type 'fill either =
     Either : (string, 'fill, 'f) opt * (int, 'f, empty) opt -> 'fill either
 |}]
@@ -20,6 +20,6 @@ File "_", line 1, characters 6-23:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Either (N, Y _)
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : filled either -> string
 |}]

@@ -11,7 +11,7 @@ module M = struct
     let f : 'b.('a, 'b) elt -> unit = fun x -> f x in
     { f }
 end
-[%%expect.type {|
+[%%expect{|
 module M :
   sig
     type ('a, 'b) elt = 'a
@@ -24,13 +24,13 @@ module M' : sig
   type ('a, 'b) elt
   type 'a iter = { f : 'b.('a, 'b) elt -> unit }
 end = M
-[%%expect.type {|
+[%%expect{|
 module M' :
   sig type ('a, 'b) elt type 'a iter = { f : 'b. ('a, 'b) elt -> unit; } end
 |}]
 
 type 'a t = int
 let test : 'a. int -> 'a t = fun i -> i
-[%%expect.type {|
+[%%expect{|
 val test : int -> int
 |}]

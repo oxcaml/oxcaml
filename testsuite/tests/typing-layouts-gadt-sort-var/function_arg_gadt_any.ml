@@ -4,7 +4,7 @@
 *)
 
 type ('a : any) t = V : 'a t | B : ('a : bits64) t
-[%%expect.type {|
+[%%expect{|
 type ('a : any) t = V : 'a t | B : ('a : bits64). 'a t
 |}]
 
@@ -98,7 +98,7 @@ type _ w = AW : int w
 
 let opt_value : type a. ?x:(a w) -> a -> unit =
   fun ?x:(AW = assert false) _y -> ()
-[%%expect.type {|
+[%%expect{|
 val opt_value : ?x:'a w -> 'a -> unit
 |}]
 
@@ -110,26 +110,26 @@ File "_", line 1, characters 51-52:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: B
 |}]
-[%%expect.type {|
+[%%expect{|
 val nested : ('a : any). 'a t -> 'a -> 'a
 |}]
 
 (* Sound, as at [a : value], [B] is refuted by its kind, making the match
    total. *)
 let total_by_refutation : type a. a t -> a -> a = fun V x -> x
-[%%expect.type {|
+[%%expect{|
 val total_by_refutation : 'a t -> 'a -> 'a
 |}]
 
 type ('a : any) s = I : int s
-[%%expect.type {|
+[%%expect{|
 type ('a : any) s = I : int s
 |}]
 
 (* Sound, as a total single-constructor match may narrow later parameters'
    sorts. *)
 let total : type (a : any). a s -> a -> a = fun I x -> x
-[%%expect.type {|
+[%%expect{|
 val total : ('a : any). 'a s -> 'a -> 'a
 |}]
 
@@ -141,7 +141,7 @@ File "_", line 1, characters 51-52:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: C
 |}]
-[%%expect.type {|
+[%%expect{|
 val partial_value : 'a v -> 'a -> unit
 |}]
 
@@ -152,7 +152,7 @@ File "_", line 1, characters 56-57:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: C
 |}]
-[%%expect.type {|
+[%%expect{|
 val body_uses_narrowing : 'a v -> 'a -> int
 |}]
 

@@ -19,7 +19,7 @@ end = struct
   let to_a x = assert false
   let to_ab x = assert false
 end
-[%%expect.type {|
+[%%expect{|
 module Element :
   sig
     type +'a t
@@ -40,7 +40,7 @@ File "_", lines 3-4, characters 2-38:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: []
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : [ `A ] Element.t -> [ `A | `C ] Element.t
 |}];;
 
@@ -51,7 +51,7 @@ let f x =
   Element.from_ab x;
   match T () with
   | T _ -> (x :> [`A | `C] Element.t)
-[%%expect.type {|
+[%%expect{|
 val f : [ `A ] Element.t -> [ `A | `C ] Element.t
 |}];;
 
@@ -59,7 +59,7 @@ let f () =
   let open Element in
   let x = if true then to_ab () else to_a () in
   (x :> [ `A | `C ] Element.t)
-[%%expect.type {|
+[%%expect{|
 val f : unit -> [ `A | `C ] Element.t
 |}];;
 
@@ -67,6 +67,6 @@ let f () =
   let open Element in
   let x = if true then to_a () else to_ab () in
   (x :> [ `A | `C ] Element.t)
-[%%expect.type {|
+[%%expect{|
 val f : unit -> [ `A | `C ] Element.t
 |}];;

@@ -7,24 +7,24 @@ module F(_ : sig end) : sig
 end = struct
   type t = int
 end
-[%%expect.type {|
+[%%expect{|
 module F : sig end -> sig type t = private int end
 |}]
 
 module Direct = F(struct end)
-[%%expect.type {|
+[%%expect{|
 module Direct : sig type t = private int end
 |}]
 
 module G(X : sig end) : sig
   type t = F(X).t
 end = F(X)
-[%%expect.type {|
+[%%expect{|
 module G : functor (X : sig end) -> sig type t = F(X).t end
 |}]
 
 module Indirect = G(struct end)
-[%%expect.type {|
+[%%expect{|
 module Indirect : sig type t = private int end
 |}]
 
@@ -33,43 +33,43 @@ module Indirect : sig type t = private int end
 module Pub(_ : sig end) = struct
   type t = [ `Foo of t ]
 end
-[%%expect.type {|
+[%%expect{|
 module Pub : sig end -> sig type t = [ `Foo of t ] end
 |}]
 
 module Priv(_ : sig end) = struct
   type t = private [ `Foo of t ]
 end
-[%%expect.type {|
+[%%expect{|
 module Priv : sig end -> sig type t = private [ `Foo of t ] end
 |}]
 
 module DirectPub = Pub(struct end)
-[%%expect.type {|
+[%%expect{|
 module DirectPub : sig type t = [ `Foo of t ] end
 |}]
 
 module DirectPriv = Priv(struct end)
-[%%expect.type {|
+[%%expect{|
 module DirectPriv : sig type t = private [ `Foo of t ] end
 |}]
 
 module H(X : sig end) : sig
   type t = Pub(X).t
 end = Pub(X)
-[%%expect.type {|
+[%%expect{|
 module H : functor (X : sig end) -> sig type t = Pub(X).t end
 |}]
 
 module I(X : sig end) : sig
   type t = Priv(X).t
 end = Priv(X)
-[%%expect.type {|
+[%%expect{|
 module I : functor (X : sig end) -> sig type t = Priv(X).t end
 |}]
 
 module IndirectPub = H(struct end)
-[%%expect.type {|
+[%%expect{|
 module IndirectPub : sig type t = [ `Foo of 'a ] as 'a end
 |}]
 
@@ -79,20 +79,20 @@ module IndirectPub : sig type t = [ `Foo of 'a ] as 'a end
    ]}
    if we were unrolling the abbrev.  *)
 module IndirectPriv = I(struct end)
-[%%expect.type {|
+[%%expect{|
 module IndirectPriv : sig type t : immutable_data end
 |}]
 
 (* These two behave as though a functor was defined *)
 module DirectPrivEta =
   (functor (X : sig end) -> Priv(X))(struct end)
-[%%expect.type {|
+[%%expect{|
 module DirectPrivEta : sig type t : immutable_data with t end
 |}]
 
 module DirectPrivEtaUnit =
   (functor (_ : sig end) -> Priv)(struct end)(struct end)
-[%%expect.type {|
+[%%expect{|
 module DirectPrivEtaUnit : sig type t : immutable_data with t end
 |}]
 
@@ -102,7 +102,7 @@ module DirectPrivEtaUnit : sig type t : immutable_data with t end
 (* Baseline *)
 
 type t = private [ `Bar of int | `Foo of t -> int ]
-[%%expect.type {|
+[%%expect{|
 type t = private [ `Bar of int | `Foo of t -> int ]
 |}]
 
@@ -134,7 +134,7 @@ Error: Signature mismatch:
 module Priv(_ : sig end) = struct
   type t = private [ `Foo of t -> int | `Bar of int ]
 end
-[%%expect.type {|
+[%%expect{|
 module Priv :
   sig end -> sig type t = private [ `Bar of int | `Foo of t -> int ] end
 |}]
@@ -142,11 +142,11 @@ module Priv :
 module I(X : sig end) : sig
   type t = Priv(X).t
 end = Priv(X)
-[%%expect.type {|
+[%%expect{|
 module I : functor (X : sig end) -> sig type t = Priv(X).t end
 |}]
 
 module IndirectPriv = I(struct end)
-[%%expect.type {|
+[%%expect{|
 module IndirectPriv : sig type t : value non_float mod immutable with int end
 |}]

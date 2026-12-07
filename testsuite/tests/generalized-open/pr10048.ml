@@ -10,6 +10,6 @@ let foo (x : Ext(List).t) =
   | T l ->
     let open Ext(Array) in
     T (Array.of_list l)
-[%%expect.type {|
+[%%expect {|
 val foo : Ext(List).t -> Ext(Array).t
 |}]

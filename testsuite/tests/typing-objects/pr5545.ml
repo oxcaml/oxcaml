@@ -3,7 +3,7 @@
 *)
 
 type foo = int
-[%%expect.type {|
+[%%expect{|
 type foo = int
 |}]
 
@@ -12,7 +12,7 @@ class o =
     method x : foo = 10
     method y : int = this # x
   end
-[%%expect.type {|
+[%%expect{|
 class o : object method x : foo method y : int end
 |}]
 
@@ -22,7 +22,7 @@ class o =
     method x : foo = 10
     method y = (this # x : int)
   end
-[%%expect.type {|
+[%%expect{|
 class o : object method x : foo method y : int end
 |}]
 
@@ -33,6 +33,6 @@ class o =
     method x : int = (10 : int)
     method y = (this # x : foo)
   end
-[%%expect.type {|
+[%%expect{|
 class o : object method x : int method y : foo end
 |}]

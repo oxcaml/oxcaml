@@ -10,7 +10,7 @@ module type S1 = sig
   module F(X:T) : T
   module O : T with F(M)
 end
-[%%expect.type {|
+[%%expect{|
 module type S1 =
   sig
     module type T
@@ -38,7 +38,7 @@ module type S3 = sig
   module M : T
   module N : T with M
 end
-[%%expect.type {|
+[%%expect{|
 module type S3 =
   sig
     module type T = sig type t end
@@ -94,7 +94,7 @@ module Unaliasable = struct
   
   module X = A.F(A.M)
 end
-[%%expect.type {|
+[%%expect{|
 module Unaliasable :
   sig
     module A :
@@ -111,7 +111,7 @@ module Subtype = struct
   module type S
   module F(G:functor(X:S) -> S)(X:S)(Y:S with X) = G(Y)
 end
-[%%expect.type {|
+[%%expect{|
 module Subtype :
   sig
     module type S
@@ -137,7 +137,7 @@ module Can_use_type = struct
 
   let x = A.foo A.bar
 end
-[%%expect.type {|
+[%%expect{|
 module Can_use_type :
   sig
     module type S = sig type t end
@@ -164,7 +164,7 @@ module Ignore_strengthening = struct
 
   module M = A.F(struct type t = int end)
 end
-[%%expect.type {|
+[%%expect{|
 module Ignore_strengthening :
   sig
     module type S = sig type t = int end
@@ -185,7 +185,7 @@ module Expand_destructive_with = struct
     let bar = X.N.foo 1
   end
 end
-[%%expect.type {|
+[%%expect{|
 module Expand_destructive_with :
   sig
     module type S =
@@ -217,7 +217,7 @@ module Destructive_with1 = struct
     module N = X
   end
 end
-[%%expect.type {|
+[%%expect{|
 module Destructive_with1 :
   sig
     module type S = sig type t end
@@ -297,7 +297,7 @@ module Remove_aliases = struct
 
   module B = F(A)
 end
-[%%expect.type {|
+[%%expect{|
 module Remove_aliases :
   sig
     module type T = sig module type S end

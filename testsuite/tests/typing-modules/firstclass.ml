@@ -9,7 +9,7 @@ module type S' = sig type t = int type u = bool end;;
    are inferred *)
 let f (x : (module S with type t = 'a and type u = 'b)) = (x : (module S'));;
 let g x = (x : (module S with type t = 'a and type u = 'b) :> (module S'))
-[%%expect.type {|
+[%%expect{|
 val g : (module S with type t = int and type u = bool) -> (module S')
 |}];;
 
@@ -82,7 +82,7 @@ module type Id = sig val id: 'a -> 'a end
 module Named = struct end
 module type Alias = sig module Alias = Named end
 module type Nested = sig module Alias: sig end end
-[%%expect.type {|
+[%%expect {|
 module type Nested = sig module Alias : sig end end
 |}]
 
@@ -128,7 +128,7 @@ Error: Type (module Nested_coercion) is not a subtype of
 module type T = sig type t end
 
 let valid_fcm = (module Int : T)
-[%%expect.type {|
+[%%expect{|
 val valid_fcm : (module T)
 |}]
 

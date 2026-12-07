@@ -11,7 +11,7 @@ type ('a : any) my_list = 'a list = [] | ( :: ) of 'a * 'a my_list
    different places. If fuel is changed, they should be modified so that this continues
    to be true, and all instances of them in this file should also be updated. *)
 type t : immutable_data = int list my_list list my_list list my_list list my_list list my_list list my_list list
-[%%expect.type {|
+[%%expect {|
 type t =
     int list my_list list my_list list my_list list my_list list my_list list
     my_list list
@@ -55,7 +55,7 @@ module M : sig
 end = struct
   type t = int list list list list list list list list list list list list list
 end
-[%%expect.type {|
+[%%expect{|
 module M :
   sig
     type t =
@@ -71,7 +71,7 @@ module M : sig
 end = struct
   type t = Foo of int list list list list list list list list list list list list list
 end
-[%%expect.type {|
+[%%expect{|
 module M :
   sig
     type t =
@@ -89,7 +89,7 @@ module M : sig
 end = struct
   type t = foo = Foo of int list list list list list list list list list list list list list
 end
-[%%expect.type {|
+[%%expect{|
 module M :
   sig
     type t =
@@ -106,7 +106,7 @@ module M : sig
 end = struct
   type t = foo = Foo of int list list list list list list list list list list list list list
 end
-[%%expect.type {|
+[%%expect{|
 module M :
   sig
     type t =
@@ -121,7 +121,7 @@ module M :
    manifest *)
 type foo1 = Foo of int list my_list list my_list list my_list list my_list list my_list list my_list list
 type foo2 = foo1 = Foo of int list list list list list list list list list list list list list
-[%%expect.type {|
+[%%expect{|
 type foo2 =
   foo1 =
     Foo of
@@ -130,7 +130,7 @@ type foo2 =
 
 type foo1 = Foo of int list list list list list list list list list list list list list
 type foo2 = foo1 = Foo of int list my_list list my_list list my_list list my_list list my_list list my_list list
-[%%expect.type {|
+[%%expect{|
 type foo2 =
   foo1 =
     Foo of
@@ -146,7 +146,7 @@ end) = struct end
 module M = F (struct
   type t = Foo of int list list list list list list list list list list list list list
 end)
-[%%expect.type {|
+[%%expect {|
 module M : sig end
 |}]
 
@@ -156,6 +156,6 @@ end) = struct end
 module M = F (struct
   type t = int list list list list list list list list list list list list list
 end)
-[%%expect.type {|
+[%%expect {|
 module M : sig end
 |}]

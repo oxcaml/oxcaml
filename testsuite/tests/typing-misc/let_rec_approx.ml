@@ -37,17 +37,17 @@ Error: Unbound constructor A
 module N = struct type ('a, 'b) t = A of 'a | B of 'b end
 
 let rec f () : (_, _) N.t = match f () with A x -> N.A x | B x -> N.B x
-[%%expect.type {|
+[%%expect{|
 val f : unit -> ('a, 'b) N.t
 |}]
 
 let rec f () : _ N.t = match f () with A x -> N.A x | B x -> N.B x
-[%%expect.type {|
+[%%expect{|
 val f : unit -> ('a, 'b) N.t
 |}]
 
 let rec f : unit -> _ N.t = fun () ->
   match f () with A x -> N.A x | B x -> N.B x
-[%%expect.type {|
+[%%expect{|
 val f : unit -> ('a, 'b) N.t
 |}]

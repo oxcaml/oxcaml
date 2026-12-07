@@ -27,6 +27,6 @@ let x = N.f A
 Fatal error: exception Match_failure("<phrase_1>", 2, 52)
 [Process exit 2]
 |}]
-[%%expect.type {|
+[%%expect{|
 val x : string
 |}];;

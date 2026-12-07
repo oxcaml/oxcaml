@@ -3,7 +3,7 @@
 *)
 
 type t : immediate with string
-[%%expect.type {|
+[%%expect {|
 type t : immutable_data non_pointer
 |}]
 
@@ -12,18 +12,18 @@ module M : sig
 end = struct
   type t = string
 end
-[%%expect.type {|
+[%%expect {|
 module M : sig type t : immutable_data end
 |}]
 
 type q : value
 type t : immediate with q
-[%%expect.type {|
+[%%expect{|
 type t : immediate with q
 |}]
 
 type t : immediate with int
-[%%expect.type {|
+[%%expect{|
 type t : immediate
 |}]
 
@@ -32,6 +32,6 @@ module M : sig
 end = struct
   type t = int list
 end
-[%%expect.type {|
+[%%expect {|
 module M : sig type t : immutable_data end
 |}]

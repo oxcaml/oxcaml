@@ -29,6 +29,6 @@ let _ = eval Eq (Int 2) (Int 3)
 Fatal error: exception Match_failure("<phrase_2>", 2, 2)
 [Process exit 2]
 |}]
-[%%expect.type {|
+[%%expect{|
 
 |}];;

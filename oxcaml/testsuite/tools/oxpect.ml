@@ -21,10 +21,14 @@ module Expect_kind = struct
     | Rawlambda
     | Output
 
+  (* A plain [%%expect], as in expect tests, is taken as [%%expect.type]
+     (and written back as it was): the errors, warnings and output that it
+     held in an expect test go to [%%expect.error], [%%expect.warn] and
+     [%%expect.output] blocks of their own. *)
   let of_string = function
+    | "expect" | "expect.type" -> Ok Type
     | "expect.error" -> Ok Error
     | "expect.warn" -> Ok Warn
-    | "expect.type" -> Ok Type
     | "expect.lambda" -> Ok Lambda
     | "expect.rawlambda" -> Ok Rawlambda
     | "expect.output" -> Ok Output
@@ -118,6 +122,35 @@ module File = struct
 
   let misc_failed = ref false
 
+  (* An expectation of the test is written back with its header as it was
+     (a plain [[%%expect]] stays so, though it is taken as
+     [[%%expect.type]]); a new one has its kind's full name. *)
+  let block_text original (e : expectation) =
+    let body = String.concat "" (List.rev e.body_rev) in
+    let full () = Printf.sprintf "[%%%%%s {|\n%s|}]"
+        (Expect_kind.to_string e.kind) body
+    in
+    match e.loc with
+    | None -> full ()
+    | Some l ->
+       let src =
+         String.sub original l.loc_start.pos_cnum
+           (l.loc_end.pos_cnum - l.loc_start.pos_cnum)
+       in
+       match String.index_opt src '{' with
+       | Some i ->
+          (match String.index_from_opt src i '|' with
+           | Some j ->
+              let id = String.sub src (i + 1) (j - i - 1) in
+              Printf.sprintf "%s\n%s|%s}]" (String.sub src 0 (j + 1)) body id
+           | None -> full ())
+       | None ->
+          (* No payload, as in [[%%expect]] *)
+          if body = "" then src
+          else
+            Printf.sprintf "%s {|\n%s|}]"
+              (String.sub src 0 (String.length src - 1)) body
+
   let reassemble t original oc =
     let output_exps pos exps =
       let pos = ref pos in
@@ -129,10 +162,7 @@ module File = struct
               pos := l.loc_end.pos_cnum);
             match e.body_rev with
             | [] -> ""
-            | body_rev ->
-               Printf.sprintf "\n[%%%%%s {|\n%s|}]"
-                 (Expect_kind.to_string e.kind)
-                 (String.concat "" (List.rev body_rev)))
+            | _ -> "\n" ^ block_text original e)
         |> String.concat ""
       in
       !pos, txt

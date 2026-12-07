@@ -16,7 +16,7 @@ let _ = f (T (`Conj `B) :> s t)
 Fatal error: exception Match_failure("<phrase_2>", 0, 6)
 [Process exit 2]
 |}]
-[%%expect.type {|
+[%%expect{|
 
 |}];;
 
@@ -36,7 +36,7 @@ File "_", line 1, characters 12-59:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: T (`Conj _)
 |}]
-[%%expect.type {|
+[%%expect{|
 
 |}];;
 
@@ -59,6 +59,6 @@ File "_", line 1, characters 25-37:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: `Conj _
 |}]
-[%%expect.type {|
+[%%expect{|
 
 |}];;

@@ -34,7 +34,7 @@ module type s = sig
   and v
 end with type t = private < .. >
     with type u = private < .. >
-[%%expect.type {|
+[%%expect {|
 module type s =
   sig
     type top

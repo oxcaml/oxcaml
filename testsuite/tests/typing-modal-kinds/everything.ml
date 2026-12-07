@@ -9,7 +9,7 @@ type t_value : value
 type t_value_mod_e : value mod everything
 type t_float64 : float64
 type t_float64_mod_e : float64 mod everything
-[%%expect.type {|
+[%%expect{|
 type t_float64_mod_e : float64 mod everything
 |}]
 
@@ -24,7 +24,7 @@ Error: The kind of type t_value is value
 |}]
 
 type good : value mod global = t_value_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_value_mod_e
 |}]
 
@@ -38,7 +38,7 @@ Error: The kind of type t_float64 is float64
 |}]
 
 type good : float64 mod global = t_float64_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_float64_mod_e
 |}]
 
@@ -53,7 +53,7 @@ Error: The kind of type t_value is value
 |}]
 
 type good : value mod many = t_value_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_value_mod_e
 |}]
 
@@ -67,7 +67,7 @@ Error: The kind of type t_float64 is float64
 |}]
 
 type good : float64 mod many = t_float64_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_float64_mod_e
 |}]
 
@@ -82,7 +82,7 @@ Error: The kind of type t_value is value
 |}]
 
 type good : value mod aliased = t_value_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_value_mod_e
 |}]
 
@@ -97,7 +97,7 @@ Error: The kind of type t_float64 is float64
 |}]
 
 type good : float64 mod aliased = t_float64_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_float64_mod_e
 |}]
 
@@ -112,7 +112,7 @@ Error: The kind of type t_value is value
 |}]
 
 type good : value mod portable = t_value_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_value_mod_e
 |}]
 
@@ -127,7 +127,7 @@ Error: The kind of type t_float64 is float64
 |}]
 
 type good : float64 mod portable = t_float64_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_float64_mod_e
 |}]
 
@@ -142,7 +142,7 @@ Error: The kind of type t_value is value
 |}]
 
 type good : value mod contended = t_value_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_value_mod_e
 |}]
 
@@ -157,7 +157,7 @@ Error: The kind of type t_float64 is float64
 |}]
 
 type good : float64 mod contended = t_float64_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_float64_mod_e
 |}]
 
@@ -172,7 +172,7 @@ Error: The kind of type t_value is value
 |}]
 
 type good : value mod unyielding = t_value_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_value_mod_e
 |}]
 
@@ -187,7 +187,7 @@ Error: The kind of type t_float64 is float64
 |}]
 
 type good : float64 mod unyielding = t_float64_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_float64_mod_e
 |}]
 
@@ -202,17 +202,17 @@ Error: The kind of type t_value is value
 |}]
 
 type good : value mod external_ = t_value_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_value_mod_e
 |}]
 
 type bad : float64 = t_float64
-[%%expect.type {|
+[%%expect{|
 type bad = t_float64
 |}]
 
 type good : float64 = t_float64_mod_e
-[%%expect.type {|
+[%%expect{|
 type good = t_float64_mod_e
 |}]
 
@@ -242,17 +242,17 @@ Error: Unrecognized modality everything.
 
 (* Printing *)
 type t : immediate & immediate
-[%%expect.type {|
+[%%expect{|
 type t : immediate & immediate
 |}]
 
 type t : value & float64 mod everything
-[%%expect.type {|
+[%%expect{|
 type t : value mod everything & float64 mod everything
 |}]
 
 type t : value & (immediate & bits64) & float32 mod everything
-[%%expect.type {|
+[%%expect{|
 type t
   : value mod everything
     & (immediate & bits64 mod everything)

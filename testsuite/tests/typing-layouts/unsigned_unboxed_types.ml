@@ -11,7 +11,7 @@ type t16 : bits16 mod everything = uint16_u
 type t32 : bits32 mod everything = uint32_u
 type t64 : bits64 mod everything = uint64_u
 type tw : word mod everything = unativeint_u
-[%%expect.type {|
+[%%expect{|
 type tw = unativeint_u
 |}]
 
@@ -66,7 +66,7 @@ type ('a : any) width =
   | U64 : uint64_u width
   | IW : nativeint_u width
   | UW : unativeint_u width
-[%%expect.type {|
+[%%expect{|
 type ('a : any) width =
     I8 : int8# width
   | U8 : uint8_u width
@@ -85,25 +85,25 @@ type ('a : any) width =
 
 let signed8 (x : int8# width) = match x with
   | I8 -> ()
-[%%expect.type {|
+[%%expect{|
 val signed8 : int8# width -> unit
 |}]
 
 let unsigned8 (x : uint8_u width) = match x with
   | U8 -> ()
-[%%expect.type {|
+[%%expect{|
 val unsigned8 : uint8_u width -> unit
 |}]
 
 let unsigned64 (x : uint64_u width) = match x with
   | U64 -> ()
-[%%expect.type {|
+[%%expect{|
 val unsigned64 : uint64_u width -> unit
 |}]
 
 let unsignedw (x : unativeint_u width) = match x with
   | UW -> ()
-[%%expect.type {|
+[%%expect{|
 val unsignedw : unativeint_u width -> unit
 |}]
 

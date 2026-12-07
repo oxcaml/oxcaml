@@ -3,7 +3,7 @@
 *)
 
 let use_portable : 'a @ portable -> unit = fun _ -> ()
-[%%expect.type {|
+[%%expect{|
 val use_portable : 'a @ portable -> unit
 |}]
 
@@ -44,7 +44,7 @@ Error: The value x is yielding
 (* lazy expression is constructed as global *)
 let foo () =
     lazy ("hello")
-[%%expect.type {|
+[%%expect{|
 val foo : unit -> string lazy_t
 |}]
 
@@ -52,7 +52,7 @@ val foo : unit -> string lazy_t
 let foo (x @ local) =
     match x with
     | lazy y -> y
-[%%expect.type {|
+[%%expect{|
 val foo : 'a lazy_t @ local -> 'a
 |}]
 
@@ -87,7 +87,7 @@ Error: This value is corruptible but is expected to be portable.
 let foo (x @ nonportable) =
     let l = lazy (let _ = x in ()) in
     use_portable l
-[%%expect.type {|
+[%%expect{|
 val foo : 'a -> unit
 |}]
 
@@ -96,7 +96,7 @@ val foo : 'a -> unit
 let foo (x @ shareable) =
     let l = lazy (let _ = x in ()) in
     use_portable l
-[%%expect.type {|
+[%%expect{|
 val foo : 'a @ shareable -> unit
 |}]
 
@@ -105,7 +105,7 @@ val foo : 'a @ shareable -> unit
 let foo (x @ corruptible) =
     let l = lazy (let _ = x in ()) in
     use_portable l
-[%%expect.type {|
+[%%expect{|
 val foo : 'a @ corruptible -> unit
 |}]
 
@@ -113,7 +113,7 @@ val foo : 'a @ corruptible -> unit
 let foo (x @ uncontended) =
     let l @ portable = lazy ( let _x @ uncontended = x in ()) in
     use_portable l
-[%%expect.type {|
+[%%expect{|
 val foo : 'a -> unit
 |}]
 
@@ -121,7 +121,7 @@ val foo : 'a -> unit
 let foo (x @ shared) =
     let l @ portable = lazy ( let _x @ shared = x in ()) in
     use_portable l
-[%%expect.type {|
+[%%expect{|
 val foo : 'a @ shared -> unit
 |}]
 
@@ -129,7 +129,7 @@ val foo : 'a @ shared -> unit
 let foo (x @ corrupted) =
     let l @ portable = lazy ( let _x @ corrupted = x in ()) in
     use_portable l
-[%%expect.type {|
+[%%expect{|
 val foo : 'a @ corrupted -> unit
 |}]
 
@@ -137,7 +137,7 @@ val foo : 'a @ corrupted -> unit
 let foo (x @ portable) =
     match x with
     | lazy r -> use_portable x
-[%%expect.type {|
+[%%expect{|
 val foo : 'a lazy_t @ portable -> unit
 |}]
 
@@ -207,7 +207,7 @@ Error: This value is corrupted
 (* thunk can close over [unique] values and be [once], even if the lazy itself is [many]. *)
 let use_unique (_ @ unique) = ()
 let use_many (_ @ many) = ()
-[%%expect.type {|
+[%%expect{|
 val use_many : 'a -> unit
 |}]
 
@@ -215,6 +215,6 @@ let foo () =
     let x = "hello" in
     let t = lazy (use_unique x) in
     use_many t
-[%%expect.type {|
+[%%expect{|
 val foo : unit -> unit
 |}]

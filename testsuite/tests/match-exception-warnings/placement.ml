@@ -12,7 +12,7 @@ let f x =
   match x () with
   | _ -> ()
   | exception _ -> ()
-[%%expect.type {|
+[%%expect{|
 val f : (unit -> 'a) -> unit
 |}]
 ;;
@@ -20,7 +20,7 @@ val f : (unit -> 'a) -> unit
 let f x =
   match x () with
   | _ | exception _ -> ()
-[%%expect.type {|
+[%%expect{|
 val f : (unit -> 'a) -> unit
 |}]
 ;;
@@ -29,7 +29,7 @@ let f x =
   match x () with
   | Arg.(Set _ | exception Bad _) -> ()
   | _ -> ()
-[%%expect.type {|
+[%%expect{|
 val f : (unit -> Arg.spec) -> unit
 |}]
 ;;
@@ -38,7 +38,7 @@ let f x =
   match x () with
   | _ -> ()
   | (exception (_ : exn) : int) -> ()
-[%%expect.type {|
+[%%expect{|
 val f : (unit -> int) -> unit
 |}]
 ;;

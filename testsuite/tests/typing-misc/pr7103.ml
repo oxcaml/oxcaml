@@ -10,7 +10,7 @@ let f : < .. > t -> unit = fun _ -> ();;
 let g : [< `b] t -> unit = fun _ -> ();;
 
 let h : [> `b] t -> unit = fun _ -> ()
-[%%expect.type {|
+[%%expect{|
 val h : [> `b ] t -> unit
 |}];;
 

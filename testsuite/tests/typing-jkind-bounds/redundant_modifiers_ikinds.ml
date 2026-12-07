@@ -47,7 +47,7 @@ File "_", line 1, characters 19-24:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because local is the default bound on its axis, so it has no effect.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t
 |}]
 
@@ -57,7 +57,7 @@ File "_", line 1, characters 19-25:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because unique is the default bound on its axis, so it has no effect.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t
 |}]
 
@@ -67,7 +67,7 @@ File "_", line 1, characters 19-30:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because uncontended is the default bound on its axis, so it has no effect.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t
 |}]
 
@@ -77,7 +77,7 @@ File "_", line 1, characters 19-27:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because internal is the default bound on its axis, so it has no effect.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t
 |}]
 
@@ -87,7 +87,7 @@ File "_", line 1, characters 19-25:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because static is the default bound on its axis, so it has no effect.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t
 |}]
 
@@ -101,7 +101,7 @@ File "_", line 1, characters 26-33:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because it is implied by global.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod global
 |}]
 
@@ -111,7 +111,7 @@ File "_", line 1, characters 19-26:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because it is implied by global.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod global
 |}]
 
@@ -121,7 +121,7 @@ File "_", line 1, characters 29-37:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because it is implied by stateless.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod stateless
 |}]
 
@@ -131,7 +131,7 @@ File "_", line 1, characters 19-27:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because it is implied by stateless.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod stateless
 |}]
 
@@ -141,7 +141,7 @@ File "_", line 1, characters 29-38:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because it is implied by immutable.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod immutable
 |}]
 
@@ -151,7 +151,7 @@ File "_", line 1, characters 19-28:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because it is implied by immutable.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod immutable
 |}]
 
@@ -176,7 +176,7 @@ Error: The modifier global can't be used together with unique
 (**************************************************************************)
 
 type t : value mod everything
-[%%expect.type {|
+[%%expect{|
 type t : value mod everything
 |}]
 
@@ -223,7 +223,7 @@ File "_", line 1, characters 30-36:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because static is the default bound on its axis, so it has no effect.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod everything
 |}]
 
@@ -233,14 +233,14 @@ File "_", line 1, characters 19-25:
 Warning 211 [redundant-modifier]: This modifier is redundant
   because static is the default bound on its axis, so it has no effect.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : value mod everything
 |}]
 
 (* [everything] does not conflict with nullability or separability. *)
 
 type t : value mod everything non_float
-[%%expect.type {|
+[%%expect{|
 type t : (value mod everything) non_float
 |}]
 
@@ -264,26 +264,26 @@ Error: The externality axis has already been specified.
    are not reported. *)
 
 type t : immutable_data mod portable
-[%%expect.type {|
+[%%expect{|
 type t : immutable_data
 |}]
 
 type t : immutable_data mod contended
-[%%expect.type {|
+[%%expect{|
 type t : immutable_data
 |}]
 
 kind_ portable_value = value mod portable
 
 type t : portable_value mod portable
-[%%expect.type {|
+[%%expect{|
 type t : value mod portable
 |}]
 
 kind_ abstract
 
 type t : abstract mod portable
-[%%expect.type {|
+[%%expect{|
 type t : abstract mod portable
 |}]
 
@@ -296,6 +296,6 @@ File "_", line 1, characters 19-30:
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind immediate.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t : immediate
 |}]

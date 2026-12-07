@@ -5,7 +5,7 @@
 module type Endpoint_intf = sig
   type t
 end
-[%%expect.type {|
+[%%expect{|
 module type Endpoint_intf = sig type t end
 |}]
 
@@ -19,7 +19,7 @@ module type S = sig
 
   val until : 'a range -> 'a
 end
-[%%expect.type {|
+[%%expect{|
 module type S =
   sig
     module Endpoint : Endpoint_intf
@@ -36,7 +36,7 @@ module type Ranged = sig
   module Endpoint : Endpoint_intf
   module Range : S with type Endpoint.t = Endpoint.t
 end
-[%%expect.type {|
+[%%expect{|
 module type Ranged =
   sig
     module Endpoint : Endpoint_intf
@@ -71,7 +71,7 @@ struct
   module Test_range = Make_range(Point)
   module Test_ranged = Make_ranged(Test_range)
 end
-[%%expect.type {|
+[%%expect{|
 module Assume :
   functor
     (Given : sig

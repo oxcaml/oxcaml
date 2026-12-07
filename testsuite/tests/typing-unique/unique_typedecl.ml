@@ -11,7 +11,7 @@ type equ_fn = unit
 constraint
 'a -> 'b @ unique -> 'c -> 'd -> 'e
 = 'a -> 'b @ unique -> ('c -> ('d -> 'e) @ once) @ once
-[%%expect.type {|
+[%%expect{|
 type equ_fn = unit
 |}]
 
@@ -20,7 +20,7 @@ type equ_fn = unit
 constraint
 'a -> 'b @ once -> 'c -> 'd -> 'e
 = 'a -> 'b @ once -> ('c -> ('d -> 'e) @ once) @ once
-[%%expect.type {|
+[%%expect{|
 type equ_fn = unit
 |}]
 

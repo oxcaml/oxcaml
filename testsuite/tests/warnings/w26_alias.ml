@@ -11,6 +11,6 @@ let sum ({ x; y } as t) = x + y
 File "_", line 1, characters 21-22:
 Warning 26 [unused-var]: unused variable t.
 |}]
-[%%expect.type {|
+[%%expect{|
 val sum : t -> int
 |}]

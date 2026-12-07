@@ -4,14 +4,14 @@
 *)
 
 let use_portable (x @ portable) = x
-[%%expect.type {|
+[%%expect{|
 val use_portable : 'a @ [< 'm & portable] -> 'a @ [> 'm]
 |}]
 
 module M = struct
   let id x = x
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig val id : 'a @ [< 'm] -> 'a @ [> 'm] end
 |}]
 
@@ -27,7 +27,7 @@ module type S = sig
 
   val v : t
 end
-[%%expect.type {|
+[%%expect{|
 module type S = sig type t val v : t end
 |}]
 
@@ -37,7 +37,7 @@ let make (type a) (x : a) : (module S with type t = a) =
 
     let v = x
   end)
-[%%expect.type {|
+[%%expect{|
 val make :
   'a @ [< global many uncontended forkable unyielding read_write] ->
   (module S with type t = 'a) @ [> aliased nonportable stateful dynamic]
@@ -49,7 +49,7 @@ let unpack_inferred_witness () =
   let l = stack_ (ref 0) in
   let _ = M.v l in
   ()
-[%%expect.type {|
+[%%expect{|
 val unpack_inferred_witness : unit @ 'm -> unit @ 'n
 |}]
 

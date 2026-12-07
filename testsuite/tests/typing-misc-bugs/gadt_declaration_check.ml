@@ -2,7 +2,7 @@
  oxpect;
 *)
 type foo = Foo
-[%%expect.type {|
+[%%expect{|
 type foo = Foo
 |}];;
 

@@ -11,22 +11,22 @@ module type t = sig
 end
 
 module type t' = t with module type x = x
-[%%expect.type {|
+[%%expect {|
 module type t' = sig module type x = x module M : x end
 |}]
 
 module type t'' = t with module type x := x
-[%%expect.type {|
+[%%expect {|
 module type t'' = sig module M : x end
 |}]
 
 module type t3 = t with module type x = sig type t end
-[%%expect.type {|
+[%%expect {|
 module type t3 = sig module type x = sig type t end module M : x end
 |}]
 
 module type t4 = t with module type x := sig type t end
-[%%expect.type {|
+[%%expect {|
 module type t4 = sig module M : sig type t end end
 |}]
 
@@ -41,7 +41,7 @@ module type ENDO = sig
 end
 module type ENDO_2 = ENDO with module type Inner.T = ENDO
 module type ENDO_2' = ENDO with module type Inner.T := ENDO
-[%%expect.type {|
+[%%expect {|
 module type ENDO_2' = sig module Inner : sig module F : ENDO -> ENDO end end
 |}]
 
@@ -53,7 +53,7 @@ module type S = sig
   module N: M.T
 end
 module type R = S with module type M.T := sig end
-[%%expect.type {|
+[%%expect {|
 module type R = sig module M : sig end module N : sig end end
 |}]
 
@@ -68,7 +68,7 @@ module type u = sig
 end
 
 module type s = u with module type t := base
-[%%expect.type {|
+[%%expect {|
 module type s = sig module M : base end
 |}]
 
@@ -86,7 +86,7 @@ module type r =
   u with type x = int
      and type y = float
      and module type t = base
-[%%expect.type {|
+[%%expect {|
 module type r =
   sig type x = int type y = float module type t = base module M : t end
 |}]
@@ -95,7 +95,7 @@ module type r =
   u with type x = int
      and type y = float
      and module type t := base
-[%%expect.type {|
+[%%expect {|
 module type r = sig type x = int type y = float module M : base end
 |}]
 
@@ -104,7 +104,7 @@ module type r =
   u with type x := int
      and type y := float
      and module type t := base
-[%%expect.type {|
+[%%expect {|
 module type r = sig module M : base end
 |}]
 
@@ -150,7 +150,7 @@ end
 module type ext
 module type fst_ext = fst with module type t = ext
 module type fst_ext = fst with module type t := ext
-[%%expect.type {|
+[%%expect {|
 module type fst_ext = sig val x : (module ext) end
 |}]
 
@@ -164,7 +164,7 @@ Error: This with constraint t := sig end makes a packed module ill-formed.
 |}]
 
 module type fst_ok = fst with module type t = sig end
-[%%expect.type {|
+[%%expect {|
 module type fst_ok = sig module type t = sig end val x : (module t) end
 |}]
 
@@ -205,7 +205,7 @@ module type s = sig
   module type r = sig type r include u end
   module type s = sig include u type a = A end
 end
-[%%expect.type {|
+[%%expect {|
 module type s =
   sig
     module type r = sig type r type a type b type c end
@@ -249,7 +249,7 @@ module type fcm_path = sig
   val x_sY: (module t_Ys)
   val x_sFF : (module t_FF)
 end
-[%%expect.type {|
+[%%expect {|
 module type fcm_path =
   sig
     module Z : sig type t end
@@ -280,7 +280,7 @@ module type hidden = sig
   val x: (module t)
   val x: int
 end
-[%%expect.type {|
+[%%expect {|
 module type hidden = sig type u val x : int end
 |}]
 
@@ -335,7 +335,7 @@ module type Test_Abstract = sig
   module rec X : (S with module type A = sig type t end)
   and Y : sig type u = X.X'.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Abstract =
   sig
     module rec X : sig module type A = sig type t end module X' : A end
@@ -355,7 +355,7 @@ module type Test_Abstract_Destructive = sig
   module rec X : (S with module type A := sig type t end)
   and Y : sig type u = X.X'.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Abstract_Destructive =
   sig
     module rec X : sig module X' : sig type t end end
@@ -375,7 +375,7 @@ module type Test_Concrete = sig
   module rec X : (S with module type A = sig type u type t end)
   and Y : sig type v = X.X'.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Concrete =
   sig
     module rec X :
@@ -395,7 +395,7 @@ module type Test_Concrete_Destructive = sig
   module rec X : (S with module type A := sig type u type t end)
   and Y : sig type v = X.X'.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Concrete_Destructive =
   sig
     module rec X : sig module X' : sig type u type t end end
@@ -418,7 +418,7 @@ module type Test_Deep_Abstract = sig
   module rec X : (S with module type M.A = sig type t end)
   and Y : sig type u = X.X2.t * X.M.X1.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Deep_Abstract =
   sig
     module rec X :
@@ -445,7 +445,7 @@ module type Test_Deep_Abstract_Destructive = sig
   module rec X : (S with module type M.A := sig type t end)
   and Y : sig type u = X.X2.t * X.M.X1.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Deep_Abstract_Destructive =
   sig
     module rec X :
@@ -472,7 +472,7 @@ module type Test_Deep_Concrete = sig
   module rec X : (S with module type M.A = sig type u type t end)
   and Y : sig type u = X.X2.t * X.M.X1.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Deep_Concrete =
   sig
     module rec X :
@@ -500,7 +500,7 @@ module type Test_Deep_Concrete_Destructive = sig
   module rec X : (S with module type M.A := sig type u type t end)
   and Y : sig type u = X.X2.t * X.M.X1.t end
 end
-[%%expect.type {|
+[%%expect {|
 module type Test_Deep_Concrete_Destructive =
   sig
     module rec X :

@@ -58,7 +58,7 @@ let f (type a) () =
     end : S with type t = M.t)
   in
   ()
-[%%expect.type {|
+[%%expect{|
 val f : unit -> unit
 |}];;
 
@@ -69,7 +69,7 @@ let f (type a) () =
     end : S with type t = a)
   in
   ()
-[%%expect.type {|
+[%%expect{|
 val f : unit -> unit
 |}];;
 

@@ -5,7 +5,7 @@
 class type ['e] t = object('s)
   method update : 'e -> 's
 end
-[%%expect.type {|
+[%%expect{|
 class type ['e] t = object ('a) method update : 'e -> 'a end
 |}];;
 

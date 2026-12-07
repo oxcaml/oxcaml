@@ -46,6 +46,6 @@ let vexpr (type result) (type visit_action)
   function
   | Local -> fun _ -> raise Exit
   | Global -> fun _ -> raise Exit
-[%%expect.type {|
+[%%expect{|
 val vexpr : (unit, 'result, 'visit_action) context -> unit -> 'visit_action
 |}];;

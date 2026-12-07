@@ -15,7 +15,7 @@ module M1 : sig
 end = struct
   let foo (x: 'a) = <[fun (y : $'a) -> 1]>;;
 end
-[%%expect.type {|
+[%%expect{|
 module M1 : sig val foo : 'a -> <[$('a) -> int]> expr end
 |}]
 
@@ -24,7 +24,7 @@ module M1' : sig
 end = struct
   let foo (x: 'a expr) = <[fun (y : $'a) -> 1]>;;
 end
-[%%expect.type {|
+[%%expect{|
 module M1' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 |}]
 
@@ -33,7 +33,7 @@ module M1'' : sig
 end = struct
   let foo (x: <['a]> expr) = <[fun (y : 'a) -> 1]>;;
 end
-[%%expect.type {|
+[%%expect{|
 module M1'' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 |}]
 
@@ -41,7 +41,7 @@ module M1'' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 module M2 = struct
   let f (x : <[ 'a ]> expr) = <[ ($x, $x) ]>
 end
-[%%expect.type {|
+[%%expect{|
 module M2 : sig val f : 'a expr -> <[$('a) * $('a)]> expr @ once end
 |}]
 
@@ -51,7 +51,7 @@ module M2 : sig val f : 'a expr -> <[$('a) * $('a)]> expr @ once end
 module M2' : sig
   val f : <[ int ]> expr -> <[ int * int ]> expr @ once
 end = M2
-[%%expect.type {|
+[%%expect{|
 module M2' : sig val f : <[int]> expr -> <[int * int]> expr @ once end
 |}]
 
@@ -62,7 +62,7 @@ module M3 = struct
     let (x : <[ 'a -> unit ]> expr) = <[ fun _ -> () ]> in
     <[ ($x, $x) ]>
 end
-[%%expect.type {|
+[%%expect{|
 module M3 :
   sig val f : unit -> <[($('a) -> unit) * ($('a) -> unit)]> expr @ once end
 |}]
@@ -71,7 +71,7 @@ module M3 :
 module M3' : sig
   val f : unit -> <[ (int -> unit) * (int -> unit) ]> expr @ once
 end = M3
-[%%expect.type {|
+[%%expect{|
 module M3' :
   sig val f : unit -> <[(int -> unit) * (int -> unit)]> expr @ once end
 |}]
@@ -114,14 +114,14 @@ module M4 : sig
 end = struct
   let x = Obj.magic_many <[ let y = Obj.magic () in (y, y) ]>
 end
-[%%expect.type {|
+[%%expect{|
 module M4 : sig val x : <[$('a) * $('a)]> expr end
 |}]
 
 module M4' : sig
   val x : <[ int * int ]> expr
 end = M4
-[%%expect.type {|
+[%%expect{|
 module M4' : sig val x : <[int * int]> expr end
 |}]
 
@@ -204,6 +204,6 @@ module M : sig
 end = struct
   let e = <[ fun x -> () ]>
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig val e : <[$('a) -> unit]> expr end
 |}]

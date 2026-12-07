@@ -4,7 +4,7 @@
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
 type empty = (int, unit) eq
-[%%expect.type {|
+[%%expect{|
 type empty = (int, unit) eq
 |}]
 let f (x : ('a, empty Lazy.t) result) =

@@ -3,11 +3,11 @@
 *)
 
 match [] with x -> (fun x -> x)
-[%%expect.type {|
+[%%expect{|
 
 |}];;
 
 match [] with x -> (fun x -> x) | _ -> .
-[%%expect.type {|
+[%%expect{|
 
 |}];;

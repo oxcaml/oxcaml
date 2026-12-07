@@ -83,12 +83,12 @@ Error: Found 32-bit float literal 0.0s, but float32 is not enabled. You must ena
 (* Unboxed float32 *)
 
 type t : float32
-[%%expect.type {|
+[%%expect{|
 type t : float32
 |}]
 
 let f : ('a : float32). 'a -> 'a = fun x -> x
-[%%expect.type {|
+[%%expect{|
 val f : ('a : float32). 'a -> 'a
 |}]
 
@@ -167,27 +167,27 @@ Error: Found 32-bit float literal #0.0s, but float32 is not enabled. You must en
 |}];;
 
 type t : bits8
-[%%expect.type {|
+[%%expect{|
 type t : bits8
 |}]
 
 type t : bits16
-[%%expect.type {|
+[%%expect{|
 type t : bits16
 |}]
 
 let f : ('a : bits8). 'a -> 'a = fun x -> x
-[%%expect.type {|
+[%%expect{|
 val f : ('a : bits8). 'a -> 'a
 |}]
 
 let f : ('a : bits16). 'a -> 'a = fun x -> x
-[%%expect.type {|
+[%%expect{|
 val f : ('a : bits16). 'a -> 'a
 |}]
 
 type t = char#
-[%%expect.type {|
+[%%expect{|
 type t = char#
 |}];;
 

@@ -10,7 +10,7 @@ File "_", line 1, characters 15-36:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Eq
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : ('a, 'a t) eq -> int
 |}];;
 
@@ -22,7 +22,7 @@ File "_", line 1, characters 16-39:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Eq
 |}]
-[%%expect.type {|
+[%%expect{|
 module F :
   functor (T : sig type _ t end) -> sig val f : ('a, 'a T.t) eq -> int end
 |}];;

@@ -10,13 +10,13 @@ end;;
 
 (* parens *)
 type x = A.(r * s * t)
-[%%expect.type {|
+[%%expect{|
 type x = A.r * A.s * A.t
 |}];;
 
 (* variants *)
 type a = A.[ `X of r | `Y of s | `Z of t ]
-[%%expect.type {|
+[%%expect{|
 type a = [ `X of A.r | `Y of A.s | `Z of A.t ]
 |}];;
 
@@ -29,6 +29,6 @@ module Comparable = struct
 end
 
 type t = Comparable.(module S)
-[%%expect.type {|
+[%%expect{|
 type t = (module Comparable.S)
 |}];;

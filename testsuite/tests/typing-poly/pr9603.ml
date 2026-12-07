@@ -8,7 +8,7 @@ type 'p pair = 'a * 'b constraint 'p = < left:'a; right:'b>
 let error: 'left 'right.
   <left:'left; right:'right> pair -> <left:'right; right:'left> pair =
   fun (x,y) -> (y,x)
-[%%expect.type {|
+[%%expect{|
 val error :
   < left : 'left; right : 'right > pair ->
   < left : 'right; right : 'left > pair

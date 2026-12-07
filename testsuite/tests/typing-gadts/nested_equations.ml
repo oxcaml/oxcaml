@@ -7,7 +7,7 @@
 type _ t = Int : int t;;
 
 let to_int (type a) (w : a t) (x : a) : int = let Int = w in x
-[%%expect.type {|
+[%%expect{|
 val to_int : 'a t -> 'a -> int
 |}];;
 
@@ -22,7 +22,7 @@ Error: This pattern matches values of type int t
 
 let w_buffer : Buffer.t t = Obj.magic 0;;
 let f_buffer (x : Buffer.t) : int = let Int = w_buffer in x
-[%%expect.type {|
+[%%expect{|
 val f_buffer : Buffer.t -> int
 |}];;
 
@@ -38,13 +38,13 @@ Error: This pattern matches values of type int t
 module M : sig type u val w : u t val x : u end =
   struct type u = int let w = Int let x = 33 end;;
 let m_x : int = let Int = M.w in M.x
-[%%expect.type {|
+[%%expect{|
 val m_x : int
 |}];;
 
 module F (X : sig type u = int val x : u end) = struct let x : int = X.x end;;
 let fm_x : int = let Int = M.w in let module FM = F(M) in FM.x
-[%%expect.type {|
+[%%expect{|
 val fm_x : int
 |}];;
 
@@ -53,7 +53,7 @@ module F' (X : sig module M : sig type u = int val x : u end end) =
   struct let x : int = X.M.x end;;
 let fm'_x : int =
   let Int = M'.M.w in let module FM' = F'(M') in FM'.x
-[%%expect.type {|
+[%%expect{|
 val fm'_x : int
 |}];;
 
@@ -70,6 +70,6 @@ module F (M : S) = struct
   let zero : M.t =
     let Refl = M.eql in 0
 end
-[%%expect.type {|
+[%%expect{|
 module F : functor (M : S) -> sig val zero : M.t end
 |}];;

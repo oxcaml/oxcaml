@@ -2,7 +2,7 @@
  oxpect;
 *)
 let is_empty (x : < >) = ()
-[%%expect.type {|
+[%%expect {|
 val is_empty : <  > -> unit
 |}]
 

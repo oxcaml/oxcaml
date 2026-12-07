@@ -97,7 +97,7 @@ File "_", lines 1-2, characters 39-23:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: (BoolLit, true)
 |}]
-[%%expect.type {|
+[%%expect{|
 val check : 's t * 's -> bool
 |}];;
 
@@ -111,6 +111,6 @@ File "_", lines 1-2, characters 45-38:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: {fst=BoolLit; snd=true}
 |}]
-[%%expect.type {|
+[%%expect{|
 val check : ('s t, 's) pair -> bool
 |}];;

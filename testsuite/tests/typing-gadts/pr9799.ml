@@ -5,7 +5,7 @@
 type 'a t =
   | A: [`a|`z] t
   | B: [`b|`z] t
-[%%expect.type {|
+[%%expect{|
 type 'a t = A : [ `a | `z ] t | B : [ `b | `z ] t
 |}];;
 
@@ -15,6 +15,6 @@ let fn: type a. a t -> a -> int = fun x y ->
   | (B, `b) -> 0
   | (A, `z)
   | (B, `z) -> 1
-[%%expect.type {|
+[%%expect{|
 val fn : 'a t -> 'a -> int
 |}];;

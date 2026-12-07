@@ -14,13 +14,13 @@ end
 
 type _ response =
  | C : #a t response
-[%%expect.type {|
+[%%expect{|
 type _ response = C : #a t response
 |}]
 
 let f (type a) (a : a response) =
  match a with
  | C -> 0
-[%%expect.type {|
+[%%expect{|
 val f : 'a response -> int
 |}]

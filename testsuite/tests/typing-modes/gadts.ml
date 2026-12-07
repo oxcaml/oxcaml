@@ -11,6 +11,6 @@ let id x = x
 let f (type output) ~(output : output t) =
     match output with
     | A -> (id : bool -> output)
-[%%expect.type {|
+[%%expect{|
 val f : output:'output t -> bool -> 'output
 |}]

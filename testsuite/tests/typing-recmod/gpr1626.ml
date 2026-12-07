@@ -3,7 +3,7 @@
 *)
 
 module type S = sig module M : sig end module N = M end
-[%%expect.type {|
+[%%expect{|
 module type S = sig module M : sig end module N = M end
 |}];;
 

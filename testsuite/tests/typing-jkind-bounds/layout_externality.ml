@@ -13,43 +13,43 @@
 
 type ('a : any mod external_) require_external
 type ('a : any mod external64) require_external64
-[%%expect.type {|
+[%%expect{|
 type ('a : any mod external64) require_external64
 |}]
 
 type 'a t : bits8 with 'a
 type ok = string t require_external
-[%%expect.type {|
+[%%expect{|
 type ok = string t require_external
 |}]
 
 type ok64 = string t require_external64
-[%%expect.type {|
+[%%expect{|
 type ok64 = string t require_external64
 |}]
 
 type 'a f64 : float64 with 'a
 type ok_f64 = string f64 require_external
-[%%expect.type {|
+[%%expect{|
 type ok_f64 = string f64 require_external
 |}]
 
 type 'a v : void with 'a
 type ok_v = string v require_external
-[%%expect.type {|
+[%%expect{|
 type ok_v = string v require_external
 |}]
 
 type 'a w : word with 'a
 type ok_w = string w require_external
-[%%expect.type {|
+[%%expect{|
 type ok_w = string w require_external
 |}]
 
 (* Products *)
 
 type ('a : bits8 & bits8) ok_p = 'a require_external
-[%%expect.type {|
+[%%expect{|
 type ('a : bits8 & bits8) ok_p = 'a require_external
 |}]
 
@@ -69,14 +69,14 @@ Error: This type tup should be an instance of type ('a : any mod external_)
 kind_ kb = bits8
 type 'a u : kb with 'a
 type ok_alias = string u require_external
-[%%expect.type {|
+[%%expect{|
 type ok_alias = string u require_external
 |}]
 
 (* Learn externality through filling a sort variable *)
 
 let g (y : string t) = (fun (_ : ('a : any mod external_)) -> ()) y
-[%%expect.type {|
+[%%expect{|
 val g : string t -> unit
 |}]
 
@@ -86,14 +86,14 @@ val g : string t -> unit
 let g_rev y =
   (fun (_ : ('a : any mod external_)) -> ()) y;
   (y : string t)
-[%%expect.type {|
+[%%expect{|
 val g_rev : string t -> string t
 |}]
 
 (* With-bounds on a rigid type variable cannot raise externality *)
 
 type 'a ok_rigid = 'a f64 require_external
-[%%expect.type {|
+[%%expect{|
 type 'a ok_rigid = 'a f64 require_external
 |}]
 
@@ -104,7 +104,7 @@ module M : sig
 end = struct
   type 'a t : bits8 with 'a
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig type 'a t : bits8 end
 |}]
 
@@ -143,7 +143,7 @@ module A = G (struct
 
   type 'a t : k with 'a
 end)
-[%%expect.type {|
+[%%expect{|
 module A : sig type ok_g end
 |}]
 
@@ -176,12 +176,12 @@ Error: This type pa should be an instance of type ('a : any mod external_)
 
 type ('a : bits8) c : immediate with 'a
 type ok_nested = string t c require_external
-[%%expect.type {|
+[%%expect{|
 type ok_nested = string t c require_external
 |}]
 
 type ('a : bits8) c2 : value mod portable with 'a
-[%%expect.type {|
+[%%expect{|
 type ('a : bits8) c2 : value mod portable with 'a
 |}]
 
@@ -196,14 +196,14 @@ end = struct
 end
 let use_external (type (a : float64 mod external_)) (_ : a) = ()
 let ok_value = use_external (M.mk ())
-[%%expect.type {|
+[%%expect{|
 val ok_value : unit
 |}]
 
 let ok_value_infer y =
   use_external y;
   (y : string M.f)
-[%%expect.type {|
+[%%expect{|
 val ok_value_infer : string M.f -> string M.f
 |}]
 
@@ -213,25 +213,25 @@ val ok_value_infer : string M.f -> string M.f
 
 type np : value non_pointer
 type ok_np = np require_external
-[%%expect.type {|
+[%%expect{|
 type ok_np = np require_external
 |}]
 
 type 'a npi : immediate with 'a
 type ok_npi = string npi require_external
-[%%expect.type {|
+[%%expect{|
 type ok_npi = string npi require_external
 |}]
 
 type np64 : value non_pointer64
 type ok_np64 = np64 require_external64
-[%%expect.type {|
+[%%expect{|
 type ok_np64 = np64 require_external64
 |}]
 
 type 'a npi64 : immediate64 with 'a
 type ok_npi64 = string npi64 require_external64
-[%%expect.type {|
+[%%expect{|
 type ok_npi64 = string npi64 require_external64
 |}]
 
@@ -251,7 +251,7 @@ Error: This type np64 should be an instance of type ('a : any mod external_)
 
 type npp : value non_pointer & value non_pointer
 type ok_npp = npp require_external
-[%%expect.type {|
+[%%expect{|
 type ok_npp = npp require_external
 |}]
 
@@ -262,7 +262,7 @@ type ok_npp = npp require_external
 type ('a : any non_pointer) require_any_non_pointer
 type vv : value & value
 type ok_vv_any_np = vv require_any_non_pointer
-[%%expect.type {|
+[%%expect{|
 type ok_vv_any_np = vv require_any_non_pointer
 |}]
 
@@ -311,19 +311,19 @@ Error: This type X.t should be an instance of type ('a : any mod external_)
    implied by [non_pointer64] *)
 
 type npe : value non_pointer mod external_
-[%%expect.type {|
+[%%expect{|
 type npe : value non_pointer
 |}]
 
 type npe64 : value non_pointer64 mod external64
-[%%expect.type {|
+[%%expect{|
 type npe64 : value non_pointer64
 |}]
 
 (* ...but [mod external_] on a [non_pointer64] kind is not redundant *)
 
 type np64e : value non_pointer64 mod external_
-[%%expect.type {|
+[%%expect{|
 type np64e : value non_pointer64 mod external_
 |}]
 
@@ -331,6 +331,6 @@ type np64e : value non_pointer64 mod external_
    makes it redundant *)
 
 type 'a npie : immediate64 with 'a @@ external_
-[%%expect.type {|
+[%%expect{|
 type 'a npie : immediate64 with 'a
 |}]

@@ -18,7 +18,7 @@ File "_", lines 1-4, characters 4-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Some true
 |}]
-[%%expect.type {|
+[%%expect{|
 val test_match_exhaustiveness : unit -> unit
 |}]
 ;;
@@ -32,7 +32,7 @@ File "_", lines 1-3, characters 4-30:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Some true
 |}]
-[%%expect.type {|
+[%%expect{|
 val test_match_exhaustiveness_nest1 : unit -> unit
 |}]
 ;;
@@ -46,7 +46,7 @@ File "_", lines 1-3, characters 4-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Some true
 |}]
-[%%expect.type {|
+[%%expect{|
 val test_match_exhaustiveness_nest2 : unit -> unit
 |}]
 ;;
@@ -65,7 +65,7 @@ Warning 11 [redundant-case]: this match case is unused.
 File "_", line 4, characters 23-24:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val test_match_exhaustiveness_full : unit -> unit
 |}]
 ;;

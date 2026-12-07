@@ -5,11 +5,11 @@
 (* The box operator requires no extension flags *)
 
 type t : value box
-[%%expect.type {|
+[%%expect{|
 type t : value box
 |}]
 
 type t : bits8 box
-[%%expect.type {|
+[%%expect{|
 type t : bits8 box
 |}]

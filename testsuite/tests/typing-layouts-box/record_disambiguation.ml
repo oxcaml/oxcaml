@@ -8,41 +8,41 @@
 
 type r = { a : int64_u; b : string }
 type s = { a : int; b : string }
-[%%expect.type {|
+[%%expect{|
 type s = { a : int; b : string; }
 |}]
 
 let x : r# box = { a = #1L; b = "x" }
-[%%expect.type {|
+[%%expect{|
 val x : r
 |}]
 
 let x : r# box = { a = #1L; b = "x" }
 let r : r = x
-[%%expect.type {|
+[%%expect{|
 val r : r
 |}]
 
 let f (x : r# box) =
   match x with
   | { a = _; b } -> b
-[%%expect.type {|
+[%%expect{|
 val f : r -> string
 |}]
 
 let f (x : r# box) = x.b
-[%%expect.type {|
+[%%expect{|
 val f : r -> string
 |}]
 
 let f (x : r# box) = { x with b = "y" }
-[%%expect.type {|
+[%%expect{|
 val f : r -> r
 |}]
 
 type r_box = r# box
 let x : r_box = { a = #1L; b = "x" }
-[%%expect.type {|
+[%%expect{|
 val x : r_box
 |}]
 

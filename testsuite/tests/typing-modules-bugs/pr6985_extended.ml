@@ -23,6 +23,6 @@ end = struct
     type u
   end
 end
-[%%expect.type {|
+[%%expect {|
 module M : sig module type s = sig type t = A type u end end
 |}]

@@ -14,7 +14,7 @@ module N : sig type t = private M.t val eq : (t, M.t) eq end =
 *)
 
 let f x = match N.eq with Refl -> (x : N.t :> M.t)
-[%%expect.type {|
+[%%expect{|
 val f : N.t -> M.t
 |}]
 let f x = match N.eq with Refl -> (x : M.t :> N.t)

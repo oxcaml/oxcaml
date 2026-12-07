@@ -19,7 +19,7 @@ end;;
 type ('a : void) t1;;
 
 module type S1' = S1 with type 'a t = t_void t1 and type s = t_void t1
-[%%expect.type {|
+[%%expect {|
 module type S1' = sig type ('a : void) t = t_void t1 type s = t_void t1 end
 |}];;
 
@@ -63,14 +63,14 @@ module type S1_2' = S1_2 with type 'a t = 'a list
 module M1_2' : S1_2' = struct
   type ('a : immediate) t = 'a list
 end
-[%%expect.type {|
+[%%expect{|
 module M1_2' : S1_2'
 |}]
 
 module M1_2'': S1_2' = struct
   type 'a t = 'a list
 end
-[%%expect.type {|
+[%%expect{|
 module M1_2'' : S1_2'
 |}]
 
@@ -89,7 +89,7 @@ module type T2 = S2 with type 'a t = 'a s2
 module F2 (X : T2) = struct
   let f () : 'a X.t = `A R
 end
-[%%expect.type {|
+[%%expect{|
 module F2 :
   functor (X : T2) -> sig val f : ('a : immediate). unit -> 'a X.t end
 |}]
@@ -126,7 +126,7 @@ and Bar3 : sig
 end = struct
   type t = unit
 end
-[%%expect.type {|
+[%%expect {|
 module rec Foo3 : sig val create : Bar3.t -> unit end
 and Bar3 : sig type t end
 |}];;
@@ -142,7 +142,7 @@ and Bar3 : sig
 end = struct
   type t : void
 end
-[%%expect.type {|
+[%%expect {|
 module rec Foo3 : sig val create : Bar3.t -> unit end
 and Bar3 : sig type t : void end
 |}];;
@@ -178,7 +178,7 @@ and Bar3 : sig
 end = struct
   type t = A
 end
-[%%expect.type {|
+[%%expect {|
 module rec Foo3 : sig type t = Bar3.t end
 and Bar3 : sig type t : immediate end
 |}];;
@@ -247,7 +247,7 @@ end = struct
   type ('a : void) t
   type s = Foo3.t t
 end
-[%%expect.type {|
+[%%expect {|
 module rec Foo3 : sig type t = t3 end
 and Bar3 : sig type ('a : void) t type s = Foo3.t t end
 |}];;
@@ -265,7 +265,7 @@ type ('a : value) t4_val
 type ('a : void) t4_void
 
 type t4 = M4.s t4_val
-[%%expect.type {|
+[%%expect {|
 type t4 = M4.s t4_val
 |}]
 
@@ -290,7 +290,7 @@ module M4' = F4'(struct type t = T end)
 type ('a : immediate) t4_imm
 
 type t4 = M4'.s t4_imm
-[%%expect.type {|
+[%%expect{|
 type t4 = M4'.s t4_imm
 |}];;
 
@@ -458,7 +458,7 @@ module type S6_6'' = sig
   type s = int
   val m : (module S6_5 with type t = int)
 end
-[%%expect.type {|
+[%%expect{|
 module type S6_6'' =
   sig type s = int val m : (module S6_5 with type t = int) end
 |}];;
@@ -468,7 +468,7 @@ module type S6_6'' =
 module F (_ : sig end) = struct
   assert false
 end
-[%%expect.type {|
+[%%expect {|
 module F : sig end -> sig end
 |}];;
 
@@ -476,7 +476,7 @@ module F : sig end -> sig end
 (* Test 8: [val]s may be unrepresentable *)
 
 module type S = sig val x : t_any end
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : t_any end
 |}]
 
@@ -495,7 +495,7 @@ Error: Cannot safely evaluate the definition of the following cycle
 File "_", line 1, characters 2-34:
   Module M defines a function whose first argument is not a value, f .
 |}]
-[%%expect.type {|
+[%%expect{|
 module rec M : S
 |}]
 

@@ -10,7 +10,7 @@
 module type S = sig
   val f : layout_ x. ('a : x) ('b : x addressable). 'a -> 'b -> unit
 end
-[%%expect.type {|
+[%%expect{|
 module type S =
   sig val f : layout_ l. ('a : l) ('b : l addressable). 'a -> 'b -> unit end
 |}]
@@ -18,7 +18,7 @@ module type S =
 type b8a : bits8 addressable
 
 type b8 : bits8
-[%%expect.type {|
+[%%expect{|
 type b8 : bits8
 |}]
 
@@ -35,7 +35,7 @@ module type Check = module type of struct
     let g4 (a : int64_u) = M.f a a
   end
 end
-[%%expect.type {|
+[%%expect{|
 module type Check =
   sig
     module F :
@@ -69,7 +69,7 @@ module type Check_swapped = module type of struct
     let g (a : b8a) (b : b8) = M.f a b
   end
 end
-[%%expect.type {|
+[%%expect{|
 module type Check_swapped =
   sig
     module F :
@@ -102,7 +102,7 @@ module type Check_unswapped = module type of struct
     let g (a : b8a) (b : b8a) = M.f a b
   end
 end
-[%%expect.type {|
+[%%expect{|
 module type Check_unswapped =
   sig
     module F : functor (M : S @ static) -> sig val g : b8a -> b8a -> unit end
@@ -136,7 +136,7 @@ module type Inclusion_narrowing = module type of struct
     val g : layout_ x. ('a : x addressable). 'a -> 'a
   end = M
 end
-[%%expect.type {|
+[%%expect{|
 module type Inclusion_narrowing =
   sig
     module F :
@@ -217,7 +217,7 @@ module type Inclusion_incomplete_but_ok = module type of struct
     val g : ('a : bits8 addressable) ('b : bits8). 'a -> 'b
   end = M
 end
-[%%expect.type {|
+[%%expect{|
 module type Inclusion_incomplete_but_ok =
   sig
     module F :
@@ -238,7 +238,7 @@ module type Inclusion_incomplete_but_swapped_ok = module type of struct
     val g : ('a : bits8 addressable) ('b : bits8 addressable). 'a -> 'b
   end = M
 end
-[%%expect.type {|
+[%%expect{|
 module type Inclusion_incomplete_but_swapped_ok =
   sig
     module F :

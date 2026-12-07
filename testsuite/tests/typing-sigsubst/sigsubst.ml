@@ -6,14 +6,14 @@ module type Printable = sig
   type t
   val print : t -> unit
 end
-[%%expect.type {|
+[%%expect {|
 module type Printable = sig type t val print : t -> unit end
 |}]
 module type Comparable = sig
   type t
   val compare : t -> t -> int
 end
-[%%expect.type {|
+[%%expect {|
 module type Comparable = sig type t val compare : t -> t -> int end
 |}]
 module type PrintableComparable = sig
@@ -32,7 +32,7 @@ File "_", line 2, characters 2-23:
 module type Sunderscore = sig
   type (_, _) t
 end with type (_, 'a) t = int * 'a
-[%%expect.type {|
+[%%expect {|
 module type Sunderscore = sig type (_, 'a) t = int * 'a end
 |}]
 
@@ -43,7 +43,7 @@ module type S0 = sig
   module rec M : sig type t = M2.t end
   and M2 : sig type t = int end
 end with type M.t = int
-[%%expect.type {|
+[%%expect {|
 module type S0 =
   sig module rec M : sig type t = int end and M2 : sig type t = int end end
 |}]
@@ -54,7 +54,7 @@ module type PrintableComparable = sig
   include Printable with type t := t
   include Comparable with type t := t
 end
-[%%expect.type {|
+[%%expect {|
 module type PrintableComparable =
   sig type t val print : t -> unit val compare : t -> t -> int end
 |}]
@@ -62,35 +62,35 @@ module type PrintableComparable = sig
   include Printable
   include Comparable with type t := t
 end
-[%%expect.type {|
+[%%expect {|
 module type PrintableComparable =
   sig type t val print : t -> unit val compare : t -> t -> int end
 |}]
 module type ComparableInt = Comparable with type t := int
-[%%expect.type {|
+[%%expect {|
 module type ComparableInt = sig val compare : int -> int -> int end
 |}]
 module type S = sig type t val f : t -> t end
-[%%expect.type {|
+[%%expect {|
 module type S = sig type t val f : t -> t end
 |}]
 module type S' = S with type t := int
-[%%expect.type {|
+[%%expect {|
 module type S' = sig val f : int -> int end
 |}]
 
 module type S = sig type 'a t val map : ('a -> 'b) -> 'a t -> 'b t end
 module type S1 = S with type 'a t := 'a list
-[%%expect.type {|
+[%%expect {|
 module type S1 = sig val map : ('a -> 'b) -> 'a list -> 'b list end
 |}]
 module type S2 = S with type 'a t := (string * 'a) list
-[%%expect.type {|
+[%%expect {|
 module type S2 =
   sig val map : ('a -> 'b) -> (string * 'a) list -> (string * 'b) list end
 |}]
 module type S3 = S with type _ t := int
-[%%expect.type {|
+[%%expect {|
 module type S3 = sig val map : ('a -> 'b) -> int -> int end
 |}]
 
@@ -99,13 +99,13 @@ module type S =
   sig module T : sig type exp type arg end val f : T.exp -> T.arg end
 module M = struct type exp = string type arg = int end
 module type S' = S with module T := M
-[%%expect.type {|
+[%%expect {|
 module type S' = sig val f : M.exp -> M.arg end
 |}]
 
 
 module type S = sig type 'a t end with type 'a t := unit
-[%%expect.type {|
+[%%expect {|
 module type S = sig end
 |}]
 
@@ -113,7 +113,7 @@ module type S = sig
   type t = [ `Foo ]
   type s = private [< t ]
 end with type t := [ `Foo ]
-[%%expect.type {|
+[%%expect {|
 module type S = sig type s = private [< `Foo ] end
 |}]
 
@@ -121,7 +121,7 @@ module type S = sig
   type t = ..
   type t += A
 end with type t := exn
-[%%expect.type {|
+[%%expect {|
 module type S = sig type exn += A end
 |}]
 
@@ -132,7 +132,7 @@ module type S = sig
   type 'a mylist = 'a list
   val x : int mylist t2
 end with type 'a t2 := 'a t
-[%%expect.type {|
+[%%expect {|
 module type S = sig type 'a mylist = 'a list val x : int mylist t end
 |}]
 
@@ -159,7 +159,7 @@ module type S = sig
   module F(X : sig module M = M1 end) : sig type t end
   type t = F(M3).t
 end with type M2.t = int
-[%%expect.type {|
+[%%expect {|
 module type S =
   sig
     module M1 : sig type t = int end
@@ -198,7 +198,7 @@ module type S = sig
   val y : M.t
   module A : sig module M : sig type t val z : t -> M.t end end
 end with type M.t := float
-[%%expect.type {|
+[%%expect {|
 module type S =
   sig
     module M : sig val x : float end
@@ -218,7 +218,7 @@ module type S = sig
   module M2 : S1
   type b = M2.t
 end with type M1.a = int and type M2.a = int and type M1.t := int
-[%%expect.type {|
+[%%expect {|
 module type S =
   sig
     module type S1 = sig type t type a val x : t end
@@ -248,7 +248,7 @@ module type S = sig
   module F(X : sig type t end) : sig type t end
   type t = F(M).t
 end
-[%%expect.type {|
+[%%expect {|
 module type S =
   sig
     module M : sig type t type u end
@@ -278,7 +278,7 @@ File "<phrase_0>", line 1, characters 2-8:
 (* However if the applicative functor doesn't care about the type
    we're removing, the typer accepts the removal. *)
 module type S2 = S with type M.u := float
-[%%expect.type {|
+[%%expect {|
 module type S2 =
   sig
     module M : sig type t end
@@ -318,7 +318,7 @@ module type S = sig
   end
   type t = M.N.P.t
 end with module M.N := A
-[%%expect.type {|
+[%%expect {|
 module type S = sig module M : sig end type t = A.P.t end
 |}]
 

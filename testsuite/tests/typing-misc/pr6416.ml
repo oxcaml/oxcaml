@@ -237,7 +237,7 @@ module S = struct
   class a= object end
   class b = a
 end
-[%%expect.type {|
+[%%expect{|
 module S : sig class a : object  end class b : a end
 |}]
 
@@ -348,7 +348,7 @@ Warning 40 [name-out-of-scope]: doc was selected from type Foo.info.
   It is not visible in the current scope, and will not be selected
   if the type becomes unknown.
 |}]
-[%%expect.type {|
+[%%expect {|
 val add_extra_info : Foo.t -> unit
 |}]
 
@@ -367,6 +367,6 @@ Warning 40 [name-out-of-scope]: doc was selected from type Bar/2.info.
   It is not visible in the current scope, and will not be selected
   if the type becomes unknown.
 |}]
-[%%expect.type {|
+[%%expect{|
 val add_extra_info : Foo.t -> unit
 |}]

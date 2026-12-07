@@ -16,7 +16,7 @@ let te (x @ local) =
     use_portable bar;
     use_portable foo;
     ()
-[%%expect.type {|
+[%%expect{|
 val te : 'a @ local portable -> unit
 |}]
 
@@ -62,6 +62,6 @@ let te (x) =
     use_portable foo;
     use_portable baz;
     ()
-[%%expect.type {|
+[%%expect{|
 val te : 'a @ portable -> unit
 |}]

@@ -16,18 +16,18 @@
 *)
 
 type t_ext = ..
-[%%expect.type {|
+[%%expect {|
 type t_ext = ..
 |}];;
 
 (* Mixed float-float# constructor args are OK, but the float args aren't flat *)
 type t_cstr_boxed_float = A of float * float#
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float = A of float * float#
 |}];;
 
 type t_cstr_boxed_float_record = A of { x : float; y : float# }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_record = A of { x : float; y : float#; }
 |}];;
 
@@ -41,12 +41,12 @@ Error: Extensible types can't have fields of unboxed type.
 (* Now that the compiler re-orders things for you, the below also typechecks
    (the order doesn't matter, but the floats still aren't flat). *)
 type t_cstr_boxed_float_reordered = A of float# * float
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_reordered = A of float# * float
 |}];;
 
 type t_cstr_boxed_float_reordered_record = A of { x : float#; y : float }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_reordered_record = A of { x : float#; y : float; }
 |}];;
 
@@ -65,14 +65,14 @@ Error: Extensible types can't have fields of unboxed type.
 type t_cstr_boxed_float_reordered_multi_constr =
   | Const
   | A of float# * float
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_reordered_multi_constr = Const | A of float# * float
 |}];;
 
 type t_cstr_boxed_float_reordered_multi_constr_record =
   | Const
   | A of { x : float#; y : float }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_reordered_multi_constr_record =
     Const
   | A of { x : float#; y : float; }
@@ -93,13 +93,13 @@ Error: Extensible types can't have fields of unboxed type.
    fields continue to not be considered flat. *)
 type t_cstr_boxed_float_plus_more =
   | A of float# * float * int
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_plus_more = A of float# * float * int
 |}];;
 
 type t_cstr_boxed_float_plus_more_record =
   | A of { x : float#; y : float; z : int }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_plus_more_record =
     A of { x : float#; y : float; z : int; }
 |}];;
@@ -114,12 +114,12 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* [float] appearing as a non-flat field in the value prefix. *)
 type t_cstr_boxed_float = A of float * float# * int
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float = A of float * float# * int
 |}];;
 
 type t_cstr_boxed_float_record = A of { x : float; y : float#; z : int }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_boxed_float_record = A of { x : float; y : float#; z : int; }
 |}];;
 
@@ -133,13 +133,13 @@ Error: Extensible types can't have fields of unboxed type.
 (* This record will be reordered, and the the [float] fields still won't be
    flat because there's a non-[float]/[float#] field. *)
 type t_cstr_multi_boxed_float_reordered = A of float * float# * float * int
-[%%expect.type {|
+[%%expect{|
 type t_cstr_multi_boxed_float_reordered = A of float * float# * float * int
 |}];;
 
 type t_cstr_multi_boxed_float_record_reordered = A of { a : float; b : float#;
                                                         c : float; d : int; }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_multi_boxed_float_record_reordered =
     A of { a : float; b : float#; c : float; d : int; }
 |}];;
@@ -153,12 +153,12 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* String can't appear in the flat suffix *)
 type t_cstr_flat_string_reordered1 = A of float# * string
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_string_reordered1 = A of float# * string
 |}];;
 
 type t_cstr_flat_string_record_reordered1 = A of { x : float#; y : string }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_string_record_reordered1 = A of { x : float#; y : string; }
 |}];;
 
@@ -171,12 +171,12 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* The string can't appear in the flat suffix. *)
 type t_cstr_flat_string_reordered2 = A of float# * float# * string
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_string_reordered2 = A of float# * float# * string
 |}];;
 
 type t_cstr_flat_string_record_reordered2 = A of { x : float#; y : float#; z : string }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_string_record_reordered2 =
     A of { x : float#; y : float#; z : string; }
 |}];;
@@ -190,12 +190,12 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* The int [c] is moved to the prefix. *)
 type t_cstr_flat_int = A of float# * float# * int
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_int = A of float# * float# * int
 |}];;
 
 type t_cstr_flat_int_record = A of { a : float#; b : float#; c : int }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_int_record = A of { a : float#; b : float#; c : int; }
 |}];;
 
@@ -212,7 +212,7 @@ type t_cstr_flat_int_multi =
   | C of float# * int
   | D of float# * int * float#
   | E of int * float# * int * float#
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_int_multi =
     A of float# * float# * int
   | B of int
@@ -227,7 +227,7 @@ type t_cstr_flat_int_multi_record =
   | C of { a : float#; b : int; c : int }
   | D of { a : float#; b : int; c : float# }
   | E of { a : int; b : float#; c : int; d : float# }
-[%%expect.type {|
+[%%expect{|
 type t_cstr_flat_int_multi_record =
     A of { a : float#; b : float#; c : int; }
   | B of { a : int; }
@@ -251,12 +251,12 @@ Error: Extensible types can't have fields of unboxed type.
 (* Parameterized types *)
 
 type ('a : float64) t_cstr_param1 = A of string * 'a
-[%%expect.type {|
+[%%expect{|
 type ('a : float64) t_cstr_param1 = A of string * 'a
 |}];;
 
 type ('a : float64) t_cstr_param_record1 = A of { a : string; b : 'a }
-[%%expect.type {|
+[%%expect{|
 type ('a : float64) t_cstr_param_record1 = A of { a : string; b : 'a; }
 |}];;
 
@@ -269,13 +269,13 @@ Error: Extensible types can't have fields of unboxed type.
 |}];;
 
 type ('a : float64, 'b : immediate) t_cstr_param2 = A of string * 'a * 'b
-[%%expect.type {|
+[%%expect{|
 type ('a : float64, 'b : immediate) t_cstr_param2 = A of string * 'a * 'b
 |}];;
 
 type ('a : float64, 'b : immediate) t_cstr_param_record2 =
     A of { x : string; y : 'a; z : 'b }
-[%%expect.type {|
+[%%expect{|
 type ('a : float64, 'b : immediate) t_cstr_param_record2 =
     A of { x : string; y : 'a; z : 'b; }
 |}];;
@@ -289,12 +289,12 @@ Error: Extensible types can't have fields of unboxed type.
 |}];;
 
 type 'a t_cstr_reordered_value_after_float = C of float# * 'a
-[%%expect.type {|
+[%%expect{|
 type 'a t_cstr_reordered_value_after_float = C of float# * 'a
 |}];;
 
 type 'a t_cstr_reordered_value_after_float_record = C of { x : float#; y : 'a }
-[%%expect.type {|
+[%%expect{|
 type 'a t_cstr_reordered_value_after_float_record =
     C of { x : float#; y : 'a; }
 |}];;
@@ -304,37 +304,37 @@ type 'a t_cstr_reordered_value_after_float_record =
 
 type ('a : value mod external_) t = A of float# * 'a
 type ('a : immediate) t = A of float# * 'a
-[%%expect.type {|
+[%%expect {|
 type ('a : immediate) t = A of float# * 'a
 |}]
 
 type u : value mod external_
 type t = A of float * u
-[%%expect.type {|
+[%%expect {|
 type t = A of float * u
 |}]
 
 type u : immediate
 type t = A of float# * u
-[%%expect.type {|
+[%%expect {|
 type t = A of float# * u
 |}]
 
 type ('a : value mod external_) t = A of 'a * string
 type ('a : immediate) t = A of 'a * string
-[%%expect.type {|
+[%%expect {|
 type ('a : immediate) t = A of 'a * string
 |}]
 
 type u : value mod external_
 type t = A of u * string
-[%%expect.type {|
+[%%expect {|
 type t = A of u * string
 |}]
 
 type u : immediate
 type t = A of u * string
-[%%expect.type {|
+[%%expect {|
 type t = A of u * string
 |}]
 
@@ -344,7 +344,7 @@ type t = A of u * string
 
 type ('a : float64) t_float64_id = 'a
 type ('a : immediate) t_immediate_id = 'a
-[%%expect.type {|
+[%%expect{|
 type ('a : immediate) t_immediate_id = 'a
 |}];;
 
@@ -371,7 +371,7 @@ type 'a t_float = 'a t_float64_id
 and 'a t_imm = 'a t_immediate_id
 and ('a : float64, 'b : immediate, 'ptr) t_cstr2 =
   A of 'ptr * 'a * 'a t_float * 'b * 'b t_imm
-[%%expect.type {|
+[%%expect{|
 type ('a : float64) t_float = 'a t_float64_id
 and ('a : immediate) t_imm = 'a t_immediate_id
 and ('a : float64, 'b : immediate, 'ptr) t_cstr2 =
@@ -612,7 +612,7 @@ Error: Mixed constructors may contain at most 254 value fields prior to the flat
 
 type ('a : float64) tf : float64
 type ('a : value) tv : value
-[%%expect.type {|
+[%%expect {|
 type 'a tv
 |}]
 
@@ -621,7 +621,7 @@ type ('a : any) t_gadt_any =
   | B : 'b tv -> 'a t_gadt_any
   | A_record : { x : 'a tf } -> 'a t_gadt_any
   | B_record : { x : 'a tv } -> 'a t_gadt_any
-[%%expect.type {|
+[%%expect {|
 type ('a : any) t_gadt_any =
     A : ('a : float64). 'a tf -> 'a t_gadt_any
   | B : 'b tv -> 'a t_gadt_any
@@ -634,7 +634,7 @@ type ('a : any) t_gadt_any_multiple_fields =
   | B : 'b tv * float# -> 'a t_gadt_any_multiple_fields
   | A_record : { x : float#; y : 'a tf } -> 'a t_gadt_any_multiple_fields
   | B_record : { x :  'b tv; y : float# } -> 'a t_gadt_any_multiple_fields
-[%%expect.type {|
+[%%expect {|
 type ('a : any) t_gadt_any_multiple_fields =
     A : ('a : float64). float# * 'a tf -> 'a t_gadt_any_multiple_fields
   | B : 'b tv * float# -> 'a t_gadt_any_multiple_fields
@@ -645,14 +645,14 @@ type ('a : any) t_gadt_any_multiple_fields =
 
 type ('a : any) t_gadt_any_reordered =
   | A : float# * 'a tv -> 'a t_gadt_any_reordered
-[%%expect.type {|
+[%%expect{|
 type ('a : any) t_gadt_any_reordered =
     A : float# * 'a tv -> 'a t_gadt_any_reordered
 |}]
 
 type ('a : any) t_gadt_any_record_reordered =
   | A : { x : float#; y : 'a tv } -> 'a t_gadt_any_record_reordered
-[%%expect.type {|
+[%%expect{|
 type ('a : any) t_gadt_any_record_reordered =
     A : { x : float#; y : 'a tv; } -> 'a t_gadt_any_record_reordered
 |}]

@@ -6,7 +6,7 @@ type _ t = I : int t;;
 let f (type a) (x : a t) (y : int) =
   match x, y with
   | I, (_:a) -> ()
-[%%expect.type {|
+[%%expect{|
 val f : 'a t -> int -> unit
 |}]
 

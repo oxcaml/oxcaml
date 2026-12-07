@@ -5,21 +5,21 @@
 
 type 'a ast1 =
   | Alt : 'a list -> 'a ast1
-[%%expect.type {|
+[%%expect{|
 type 'a ast1 = Alt : 'a list -> 'a ast1
 |}]
 
 type 'a ast : immutable_data with 'a =
   | Alt : 'a list -> 'a ast
 [@@unsafe_allow_any_mode_crossing]
-[%%expect.type {|
+[%%expect{|
 type 'a ast : immutable_data with 'a = Alt : 'a list -> 'a ast
 [@@unsafe_allow_any_mode_crossing]
 |}]
 
 type cset : immutable_data =
   | Cast of cset ast
-[%%expect.type {|
+[%%expect{|
 type cset = Cast of cset ast
 |}]
 
@@ -28,6 +28,6 @@ module Bar : sig
 end = struct
   type foo = cset ast
 end
-[%%expect.type {|
+[%%expect{|
 module Bar : sig type foo : immutable_data end
 |}]

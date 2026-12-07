@@ -31,7 +31,7 @@ let () = print_endline (f M.eq)
 Fatal error: exception Match_failure("<phrase_2>", 0, 39)
 [Process exit 2]
 |}]
-[%%expect.type {|
+[%%expect{|
 
 |}];;
 
@@ -53,6 +53,6 @@ File "_", line 1, characters 49-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Eq
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : (N.s, < a : int; b : bool >) t -> string
 |}];;

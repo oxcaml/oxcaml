@@ -10,7 +10,7 @@ class type foo_t =
 type 'a name =
     Foo: foo_t name
   | Int: int name
-[%%expect.type {|
+[%%expect{|
 type 'a name = Foo : foo_t name | Int : int name
 |}]
 
@@ -21,7 +21,7 @@ class foo =
       function
           Foo -> (self :> <foo : string>)
   end
-[%%expect.type {|
+[%%expect{|
 class foo :
   object method cast : foo_t name -> < foo : string > method foo : string end
 |}]

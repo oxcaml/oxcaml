@@ -23,7 +23,7 @@ let _ =
         inherit child2
       end
   end
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -37,7 +37,7 @@ let _ =
         inherit child2
       end
   end
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -51,7 +51,7 @@ let _ =
         inherit child2
       end
   end
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -67,7 +67,7 @@ let _ =
       end
       in o
   end
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -84,6 +84,6 @@ let _ =
         inherit child2
       end
   end
-[%%expect.type {|
+[%%expect{|
 
 |}]

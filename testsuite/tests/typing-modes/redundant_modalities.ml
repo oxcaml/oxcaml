@@ -22,7 +22,7 @@ end
 File "_", line 1, characters 26-34:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ portable end
 |}]
 
@@ -34,7 +34,7 @@ end
 File "_", line 1, characters 26-37:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -46,7 +46,7 @@ end
 File "_", line 1, characters 27-38:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -60,7 +60,7 @@ Warning 220 [redundant-modality]: This modality is redundant.
 File "_", line 1, characters 38-47:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ shareable end
 |}]
 
@@ -74,7 +74,7 @@ Warning 220 [redundant-modality]: This modality is redundant.
 File "_", line 1, characters 48-59:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -86,7 +86,7 @@ module type S = sig val x : int end
 module type S = sig @@ stateless
   val x : int @@ stateful
 end
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -94,7 +94,7 @@ module type S = sig val x : int end
 module type S = sig @@ unyielding
   val x : int @@ yielding
 end
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -102,7 +102,7 @@ module type S = sig val x : int end
 module type S = sig @@ stateless unyielding
   val x : int @@ stateful yielding
 end
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -118,7 +118,7 @@ end
 File "_", line 1, characters 17-25:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ portable end
 |}]
 
@@ -131,7 +131,7 @@ end
 File "_", line 1, characters 25-31:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig module type T = sig end end
 |}]
 
@@ -143,7 +143,7 @@ end
 File "_", line 1, characters 17-26:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ contended end
 |}]
 
@@ -157,7 +157,7 @@ Warning 220 [redundant-modality]: This modality is redundant.
 File "_", line 1, characters 26-35:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ portable contended end
 |}]
 
@@ -173,7 +173,7 @@ end
 File "_", line 1, characters 17-25:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -185,7 +185,7 @@ end
 File "_", line 1, characters 17-25:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -199,7 +199,7 @@ Warning 220 [redundant-modality]: This modality is redundant.
 File "_", line 1, characters 26-34:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int end
 |}]
 
@@ -213,7 +213,7 @@ type t = { x : int @@ portable nonportable }
 File "_", line 1, characters 31-42:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t = { x : int; }
 |}]
 
@@ -223,7 +223,7 @@ type t = Foo of int @@ portable nonportable
 File "_", line 1, characters 32-43:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t = Foo of int
 |}]
 
@@ -239,7 +239,7 @@ end
 File "_", line 1, characters 24-31:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ global end
 |}]
 
@@ -251,7 +251,7 @@ end
 File "_", line 1, characters 27-35:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ stateless end
 |}]
 
@@ -265,7 +265,7 @@ Warning 220 [redundant-modality]: This modality is redundant.
 File "_", line 1, characters 24-31:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S = sig val x : int @@ global end
 |}]
 
@@ -279,7 +279,7 @@ type 'a t : immediate with 'a @@ nonportable
 File "_", line 1, characters 33-44:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 type 'a t : immediate with 'a
 |}]
 
@@ -289,7 +289,7 @@ type 'a t : immediate with 'a @@ global aliased
 File "_", line 1, characters 40-47:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 type 'a t : immediate with 'a @@ global
 |}]
 
@@ -299,6 +299,6 @@ type ('a, 'b) t : immediate with 'a @@ stateful with 'b @@ aliased
 File "_", line 1, characters 39-47:
 Warning 220 [redundant-modality]: This modality is redundant.
 |}]
-[%%expect.type {|
+[%%expect{|
 type ('a, 'b) t : immediate with 'a with 'b @@ aliased
 |}]

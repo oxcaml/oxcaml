@@ -4,7 +4,7 @@
 (** Test the error message for existential types apparearing
     in unexpected position *)
 type any = Any: 'a -> any
-[%%expect.type {|
+[%%expect {|
 type any = Any : 'a -> any
 |}]
 
@@ -60,7 +60,7 @@ Error: Existential types are not allowed in self patterns,
 |}]
 
 type other = Any: _ -> other
-[%%expect.type {|
+[%%expect {|
 type other = Any : 'a -> other
 |}]
 

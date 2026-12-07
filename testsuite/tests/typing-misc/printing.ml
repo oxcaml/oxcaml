@@ -12,30 +12,30 @@ Hint: Did you mean `A_name?
 |}];;
 
 let f (x:'id_arg) = x
-[%%expect.type {|
+[%%expect{|
 val f : 'id_arg -> 'id_arg
 |}];;
 
 let f (x:'Id_arg) = x
-[%%expect.type {|
+[%%expect{|
 val f : 'Id_arg -> 'Id_arg
 |}];;
 
 (* GPR#1204, GPR#1329 *)
 type 'a id = 'a
 let f (x : [< [`Foo] id]) = ()
-[%%expect.type {|
+[%%expect{|
 val f : [< [ `Foo ] id ] -> unit
 |}];;
 
 module M = struct module N = struct type t = [`A] end end;;
 let f x = (x :> M.N.t)
-[%%expect.type {|
+[%%expect{|
 val f : [< M.N.t ] -> M.N.t
 |}]
 module G = M.N;;
 let f x = (x :> G.t)
-[%%expect.type {|
+[%%expect{|
 val f : [< G.t ] -> G.t
 |}]
 
@@ -43,7 +43,7 @@ val f : [< G.t ] -> G.t
 (* GPR#2034 *)
 
 type (+' a', -' a'b, 'cd') t = ' a'b -> ' a'  * 'cd'
-[%%expect.type {|
+[%%expect{|
 type (' a', ' a'b, 'cd') t = ' a'b -> ' a' * 'cd'
 |}];;
 
@@ -115,7 +115,7 @@ module RecMod = struct
     and B: sig type t = A.t end
   end
 end
-[%%expect.type {|
+[%%expect {|
 module RecMod :
   sig
     module A : sig end

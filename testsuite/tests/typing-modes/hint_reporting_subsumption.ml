@@ -46,7 +46,7 @@ end = struct
     let _ = use_f in
     ()
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig val with_ : f:('a -> 'a) @ local unyielding -> unit end
 |}]
 

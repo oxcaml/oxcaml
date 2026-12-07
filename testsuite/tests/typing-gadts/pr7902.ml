@@ -10,7 +10,7 @@ let color : type a b . (a, b) segment -> int = function
   | SegNil -> 0
   | SegCons SegNil -> 0
   | SegCons _ -> 0
-[%%expect.type {|
+[%%expect{|
 val color : ('a, 'b) segment -> int
 |}]
 

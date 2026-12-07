@@ -10,6 +10,6 @@ let _ = match (raise Not_found : float t) with _ -> .
 Fatal error: exception Not_found
 [Process exit 2]
 |}]
-[%%expect.type {|
+[%%expect{|
 
 |}];;

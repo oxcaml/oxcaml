@@ -21,7 +21,7 @@ end = struct
 
   external to_repr : 'a repr -> 'a repr = "%identity"
 end
-[%%expect.type {|
+[%%expect{|
 module rec Bvar :
   sig
     type 'a repr

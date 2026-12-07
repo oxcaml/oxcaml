@@ -11,7 +11,7 @@ let j (#() as x) = x
 let k = fun (#() as x) -> x
 let l = function #() as x -> x
 let m x = match x with #() -> x
-[%%expect.type {|
+[%%expect{|
 val m : unit# -> unit#
 |}]
 
@@ -20,7 +20,7 @@ let f (#() | #()) = #()
 File "_", line 1, characters 13-16:
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : unit# -> unit#
 |}]
 
@@ -29,7 +29,7 @@ let f = function #() -> #() | #() -> #()
 File "_", line 1, characters 30-33:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : unit# -> unit#
 |}]
 
@@ -38,7 +38,7 @@ let f = function #() -> #() | _ -> #()
 File "_", line 1, characters 30-31:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : unit# -> unit#
 |}]
 
@@ -48,7 +48,7 @@ let f = function #(#(), _) | #(_, #()) -> #()
 File "_", line 1, characters 29-38:
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : #(unit# * unit#) -> unit#
 |}]
 
@@ -57,7 +57,7 @@ let f = function #(#(), _) -> #() | #(_, #()) -> #()
 File "_", line 1, characters 36-45:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : #(unit# * unit#) -> unit#
 |}]
 
@@ -66,7 +66,7 @@ let f = function #(#(), #()) -> #() | _ -> #()
 File "_", line 1, characters 38-39:
 Warning 11 [redundant-case]: this match case is unused.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : #(unit# * unit#) -> unit#
 |}]
 
@@ -76,7 +76,7 @@ File "_", line 1, characters 8-38:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: #(#(), #true)
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : #(unit# * bool#) -> unit#
 |}]
 
@@ -86,7 +86,7 @@ File "_", line 1, characters 8-80:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: #(#true, #(#(), #true))
 |}]
-[%%expect.type {|
+[%%expect{|
 val f : #(bool# * #(unit# * bool#)) -> unit#
 |}]
 
@@ -98,7 +98,7 @@ Error: This pattern matches values of type unit#
 |}]
 
 let f #() = match #() with #() -> #()
-[%%expect.type {|
+[%%expect{|
 val f : unit# -> unit#
 |}]
 

@@ -40,7 +40,7 @@ let f x =
   match x with
   | _ | exception _ -> ()
   | exception Not_found -> .
-[%%expect.type {|
+[%%expect{|
 val f : 'a -> unit
 |}]
 ;;

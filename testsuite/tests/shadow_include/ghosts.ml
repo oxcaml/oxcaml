@@ -10,7 +10,7 @@ module R = struct
   include C
   type c
 end
-[%%expect.type {|
+[%%expect {|
 module R : sig type c end
 |}]
 
@@ -19,7 +19,7 @@ module CT = struct
   include C
   class type c = object end
 end
-[%%expect.type {|
+[%%expect {|
 module CT : sig class type c = object  end end
 |}]
 
@@ -32,6 +32,6 @@ module M = struct
   include P
   type t = A
 end
-[%%expect.type {|
+[%%expect {|
 module M : sig type t = A end
 |}]

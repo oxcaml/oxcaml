@@ -12,12 +12,12 @@
 
 (* <[$A]> = A *)
 let _ : <[$unit]> = ()
-[%%expect.type {|
+[%%expect {|
 
 |}]
 (* $(<[A]>) = A *)
 let _ : <[ $(<[unit]>) ]> expr = <[()]>
-[%%expect.type {|
+[%%expect {|
 
 |}]
 
@@ -25,32 +25,32 @@ let _ : <[ $(<[unit]>) ]> expr = <[()]>
 
 (* <[<[$$A]>]> = A *)
 let _ : <[<[$($unit)]>]> = ()
-[%%expect.type {|
+[%%expect {|
 
 |}]
 (* $$<[<[A]>]> = A *)
 let _ : <[<[ $($(<[<[unit]>]>)) ]> expr]> expr = <[<[()]>]>
-[%%expect.type {|
+[%%expect {|
 
 |}]
 (* $(<[$<[A]>]> = A *)
 let _ : <[ $(<[$(<[unit]>)]>) ]> expr = <[()]>
-[%%expect.type {|
+[%%expect {|
 
 |}]
 (* <[$<[$A]>]> = A *)
 let _ : <[$(<[$unit]>)]> = ()
-[%%expect.type {|
+[%%expect {|
 
 |}]
 (* $<[<[$A]>]> = A *)
 let _ : <[ $(<[<[$unit]>]>) ]> expr = <[()]>
-[%%expect.type {|
+[%%expect {|
 
 |}]
 (* <[<[$$A]>]> = A *)
 let _ : <[ <[$($(<[unit]>))]> ]> expr = <[()]>
-[%%expect.type {|
+[%%expect {|
 
 |}]
 
@@ -58,22 +58,22 @@ let _ : <[ <[$($(<[unit]>))]> ]> expr = <[()]>
 
 (* <[<[<[$$$A]>]>]> = A *)
 let _ : <[<[<[$($($unit))]>]>]> = ()
-[%%expect.type {|
+[%%expect {|
 
 |}]
 (* $$$<[<[<[A]>]>]> = A *)
 let _ : <[<[<[ $($($(<[<[<[unit]>]>]>))) ]> expr]> expr]> expr = <[<[<[()]>]>]>
-[%%expect.type {|
+[%%expect {|
 
 |}]
 
 (* Other cancellation examples *)
 
 let _ : <[ <[$('a)]> -> $(<['a]>) ]> expr = <[ fun (x : 'a) -> (x : 'a) ]>
-[%%expect.type {|
+[%%expect {|
 
 |}]
 let _ : <[<[$($('a))]>]> -> unit  = fun (x : 'a) -> ()
-[%%expect.type {|
+[%%expect {|
 
 |}]

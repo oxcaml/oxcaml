@@ -3,7 +3,7 @@
 *)
 
 let use_portable (_ @ portable) = ()
-[%%expect.type {|
+[%%expect{|
 val use_portable : 'a @ portable -> unit
 |}]
 
@@ -14,7 +14,7 @@ end
 module No_modality : No_modality = struct
   let f _ () = ()
 end
-[%%expect.type {|
+[%%expect{|
 module No_modality : No_modality
 |}]
 
@@ -31,12 +31,12 @@ end
 module Modality : Modality = struct
   let f _ () = ()
 end
-[%%expect.type {|
+[%%expect{|
 module Modality : Modality
 |}]
 
 let () = use_portable (Modality.f 42)
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -47,7 +47,7 @@ end
 module Modality_uncontended_arg : Modality_uncontended_arg = struct
   let f _ () = ()
 end
-[%%expect.type {|
+[%%expect{|
 module Modality_uncontended_arg : Modality_uncontended_arg
 |}]
 
@@ -66,12 +66,12 @@ module Default : Default = struct
   let f _ () = ()
   let g _ () = ()
 end
-[%%expect.type {|
+[%%expect{|
 module Default : Default
 |}]
 
 let () = use_portable (Default.f 42)
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -92,12 +92,12 @@ end
 module Module_modality : Module_modality = struct
   module M = No_modality
 end
-[%%expect.type {|
+[%%expect{|
 module Module_modality : Module_modality
 |}]
 
 let () = use_portable Module_modality.M.f
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -116,7 +116,7 @@ end
 module Module_modality_prefix : Module_modality_prefix = struct
   module M = No_modality
 end
-[%%expect.type {|
+[%%expect{|
 module Module_modality_prefix : Module_modality_prefix
 |}]
 
@@ -170,7 +170,7 @@ module type Include_modality = sig
 end
 
 module Include_modality : Include_modality = No_modality
-[%%expect.type {|
+[%%expect{|
 module Include_modality : Include_modality
 |}]
 

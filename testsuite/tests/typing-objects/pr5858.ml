@@ -3,7 +3,7 @@
 *)
 
 class type c = object end
-[%%expect.type {|
+[%%expect{|
 class type c = object  end
 |}]
 

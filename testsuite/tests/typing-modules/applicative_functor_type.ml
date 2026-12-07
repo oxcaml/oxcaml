@@ -3,14 +3,14 @@
 *)
 
 type t = Set.Make(String).t
-[%%expect.type {|
+[%%expect{|
 type t = Set.Make(String).t
 |}]
 
 
 (* Check the error messages of an ill-typed applicatived functor type. *)
 module M = struct type t let equal = (=) end
-[%%expect.type {|
+[%%expect{|
 module M : sig type t val equal : 'a -> 'a -> bool end
 |}]
 
@@ -29,7 +29,7 @@ Error: Modules do not match:
    type of the argument (type t wouldn't match). *)
 module F(X : sig type t = M.t val equal : unit end)
   = struct type t end
-[%%expect.type {|
+[%%expect{|
 module F :
   functor (X : sig type t = M.t val equal : unit end) -> sig type t end
 |}]
@@ -52,7 +52,7 @@ Error: Modules do not match:
 
 (* MPR#7611 *)
 module Generative() = struct type t end
-[%%expect.type {|
+[%%expect{|
 module Generative : functor () -> sig type t end
 |}]
 

@@ -17,6 +17,6 @@ type (_, _) eq = Refl : ('a, 'a) eq
 let f (x : (M.t, N.t) eq)=
   match x with
   | Refl -> ()
-[%%expect.type {|
+[%%expect{|
 val f : (M.t, N.t) eq -> unit
 |}]

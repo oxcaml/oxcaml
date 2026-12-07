@@ -18,7 +18,7 @@ let uppercase seq =
        | Link lnk       -> Link lnk
        | Mref (lnk, xs) -> Mref (lnk, List.map process xs)
    in List.map process seq
-[%%expect.type {|
+[%%expect{|
 val uppercase : 'a inline_t list -> 'a inline_t list
 |}];;
 
@@ -40,7 +40,7 @@ let inlineseq_from_astseq seq =
        | Ast_Link lnk       -> Link lnk
        | Ast_Mref (lnk, xs) -> Mref (lnk, List.map process_nonlink xs)
    in List.map process_any seq
-[%%expect.type {|
+[%%expect{|
 val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
 
@@ -62,7 +62,7 @@ let inlineseq_from_astseq seq =
          Mref (lnk, List.map (process Nonlink) xs)
      | (Nonlink, Ast_Mref _)      -> assert false
    in List.map (process Maylink) seq
-[%%expect.type {|
+[%%expect{|
 val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
 

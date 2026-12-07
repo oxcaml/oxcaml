@@ -7,7 +7,7 @@
 let unique_use : 'a @ unique -> unit = fun _ -> ()
 
 let portable_use : 'a @ portable -> unit = fun _ -> ()
-[%%expect.type {|
+[%%expect{|
 val portable_use : 'a @ portable -> unit
 |}]
 
@@ -82,7 +82,7 @@ end
 class type cla = object
     method m : string
 end
-[%%expect.type {|
+[%%expect{|
 class type cla = object method m : string end
 |}]
 
@@ -91,21 +91,21 @@ class type cla = object method m : string end
 (* crosses at method dispatch *)
 let foo (obj @ local) =
     obj#m
-[%%expect.type {|
+[%%expect{|
 val foo : < m : 'a; .. > @ local -> 'a
 |}]
 
 (* crosses at function application *)
 let foo (obj @ local) =
     ref (obj : cla)
-[%%expect.type {|
+[%%expect{|
 val foo : cla @ local -> cla ref
 |}]
 
 (* crosses at binding site. This allows the closure to be global. *)
 let foo (obj : cla @ local) =
     ref (fun () -> let _ = obj in ())
-[%%expect.type {|
+[%%expect{|
 val foo : cla @ local -> (unit -> unit) ref
 |}]
 
@@ -136,7 +136,7 @@ Error: This value is nonportable but is expected to be portable.
 class cla = object
     method foo (x : unit -> unit) = portable_use x
 end
-[%%expect.type {|
+[%%expect{|
 class cla : object method foo : (unit -> unit) @ portable -> unit end
 |}]
 
@@ -166,7 +166,7 @@ Error: This value is nonportable
 module type SC = sig
     class cla : object end
 end
-[%%expect.type {|
+[%%expect{|
 module type SC = sig class cla : object  end end
 |}]
 
@@ -177,7 +177,7 @@ let u =
         new M.cla
     in
     portable_use foo
-[%%expect.type {|
+[%%expect{|
 val u : unit
 |}]
 

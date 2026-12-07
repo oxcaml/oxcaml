@@ -167,7 +167,7 @@ Warning 10 [non-unit-statement]: this expression should have type unit.
 
 (* Module_projection *)
 type t_any : any
-[%%expect.type {|
+[%%expect{|
 type t_any : any
 |}]
 
@@ -184,7 +184,7 @@ File "_", line 1, characters 17-30:
   But the layout of t_any must be representable
     because it's the type of an item in a module being projected from.
 |}]
-[%%expect.type {|
+[%%expect{|
 module F :
   functor (M : sig val x : t_any val y : int end) -> sig val y : int end
 |}]
@@ -200,7 +200,7 @@ module type U = sig
 end
 
 module G (X : U) = struct type u = int end
-[%%expect.type {|
+[%%expect{|
 module G : functor (X : U) -> sig type u = int end
 |}]
 

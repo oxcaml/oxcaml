@@ -4,7 +4,7 @@
 
 class c = object end
 let rec x = fun () -> new c
-[%%expect.type {|
+[%%expect{|
 val x : unit -> c
 |}];;
 

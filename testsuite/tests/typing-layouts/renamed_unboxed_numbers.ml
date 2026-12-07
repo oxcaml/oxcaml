@@ -40,6 +40,6 @@ type nativeint_u_kind : word = nativeint_u
 type int32_u_kind : bits32 = int32_u
 type int64_u_kind : bits64 = int64_u
 type float32_u_kind : float32 = float32_u
-[%%expect.type {|
+[%%expect{|
 type float32_u_kind = float32_u
 |}]

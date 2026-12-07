@@ -13,7 +13,7 @@ end = struct
 end
 
 type _ g = I : int g
-[%%expect.type {|
+[%%expect{|
 type _ g = I : int g
 |}]
 

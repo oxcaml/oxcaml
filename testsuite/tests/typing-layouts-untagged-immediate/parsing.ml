@@ -9,17 +9,17 @@
 (* Basic syntax: int# is an unboxed int. *)
 type t = int#;;
 let f (_ : int#) = ()
-[%%expect.type {|
+[%%expect {|
 val f : int# -> unit
 |}];;
 
 type t = C of int#
-[%%expect.type {|
+[%%expect {|
 type t = C of int#
 |}];;
 
 type t = C : int# -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int# -> t
 |}];;
 
@@ -28,22 +28,22 @@ type t = C : int# -> t
    with classes.
 *)
 type t = int# list
-[%%expect.type {|
+[%%expect {|
 type t = int# list
 |}];;
 
 let f (_ : int# list) = ()
-[%%expect.type {|
+[%%expect {|
 val f : int# list -> unit
 |}];;
 
 type t = C of int# list
-[%%expect.type {|
+[%%expect {|
 type t = C of int# list
 |}];;
 
 type t = C : int# list -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int# list -> t
 |}];;
 
@@ -53,7 +53,7 @@ type t = C : int# list -> t
 class ['a] c = object(self)
   method x :'a = assert false
 end
-[%%expect.type {|
+[%%expect {|
 class ['a] c : object method x : 'a end
 |}];;
 
@@ -163,7 +163,7 @@ type 'a t = (int #c as 'a);;
 let f (_ : int #c) = ();;
 type 'a t = C of (int #c as 'a);;
 type t = C : int #c -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int #c -> t
 |}];;
 
@@ -192,7 +192,7 @@ type 'a t = (int # c as 'a);;
 let f (_ : int # c) = ();;
 type 'a t = C of (int # c as 'a);;
 type t = C : int # c -> t
-[%%expect.type {|
+[%%expect {|
 type t = C : int #c -> t
 |}];;
 

@@ -5,7 +5,7 @@
 module F (X : sig type t = private < foo:int; ..> val x : t end) = struct
   let x : < foo: int; ..> = X.x
 end
-[%%expect.type {|
+[%%expect{|
 module F :
   functor (X : sig type t = private < foo : int; .. > val x : t end) ->
     sig val x : X.t end
@@ -18,13 +18,13 @@ module M = struct
     method bar = 0
   end
 end
-[%%expect.type {|
+[%%expect{|
 module M :
   sig type t = < bar : int; foo : int > val x : < bar : int; foo : int > end
 |}]
 
 module N = F(M)
-[%%expect.type {|
+[%%expect{|
 module N : sig val x : M.t end
 |}]
 
@@ -36,6 +36,6 @@ module A : sig end = struct
   module N = F(M)
   let _ = (N.x = M.x)
 end
-[%%expect.type {|
+[%%expect{|
 module A : sig end
 |}]

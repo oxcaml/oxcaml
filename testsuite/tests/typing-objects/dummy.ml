@@ -12,7 +12,7 @@ and virtual child2 =
     constraint 'parent = < previous: 'self option; .. >
     method private virtual parent: 'parent
   end
-[%%expect.type {|
+[%%expect{|
 class virtual child1 : 'a -> object method private parent : 'a end
 and virtual child2 :
   object ('a)
@@ -55,7 +55,7 @@ class foo1 = object(self)
       inherit child2
     end
 end
-[%%expect.type {|
+[%%expect{|
 class foo1 : object method child : child1 method previous : child1 option end
 |}]
 
@@ -69,7 +69,7 @@ class nested = object
       end
   end
 end
-[%%expect.type {|
+[%%expect{|
 class nested :
   object
     method obj : < child : unit -> child1; previous : child1 option >
@@ -87,7 +87,7 @@ class just_to_see = object(self)
     in
     o
 end
-[%%expect.type {|
+[%%expect{|
 class just_to_see :
   object method child : child1 method previous : child1 option end
 |}]
@@ -105,7 +105,7 @@ class just_to_see2 = object
       o
   end
 end
-[%%expect.type {|
+[%%expect{|
 class just_to_see2 :
   object method obj : < child : child1; previous : child1 option > end
 |}]
@@ -120,7 +120,7 @@ class just_to_see3 = object(self)
       inherit child2
     end
 end
-[%%expect.type {|
+[%%expect{|
 class just_to_see3 :
   object method child : gadt -> child1 method previous : child1 option end
 |}]
@@ -163,7 +163,7 @@ class parameter_contains_self app = object(self)
   method invalidate : unit =
     app#redrawWidget self
 end
-[%%expect.type {|
+[%%expect{|
 class parameter_contains_self :
   < redrawWidget : 'a -> unit; .. > ->
   object ('a) method invalidate : unit end
@@ -242,7 +242,7 @@ Error: The value param has type
 let can_escape_object_via_inheritance param = object
     inherit parameter_contains_self param
   end
-[%%expect.type {|
+[%%expect{|
 val can_escape_object_via_inheritance :
   < redrawWidget : parameter_contains_self -> unit; .. > ->
   parameter_contains_self
@@ -251,7 +251,7 @@ val can_escape_object_via_inheritance :
 let can_close_object_explicitly = object (_ : < i : int >)
   method i = 5
 end
-[%%expect.type {|
+[%%expect{|
 val can_close_object_explicitly : < i : int >
 |}]
 

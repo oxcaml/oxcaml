@@ -21,7 +21,7 @@ File "_", line 2, characters 8-18:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S1 =
   sig type ('a : immediate) imm_t type ('a : immediate) t = 'a imm_t end
 |}]
@@ -36,7 +36,7 @@ File "_", line 2, characters 8-16:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `value'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S1b = sig type 'a list_t type 'a t = 'a list_t end
 |}]
 
@@ -78,7 +78,7 @@ File "_", line 1, characters 10-22:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S3 = sig val f : ('a : immediate). 'a -> 'a -> unit end
 |}]
 
@@ -91,7 +91,7 @@ File "_", line 1, characters 10-20:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `value'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S3b = sig val f : 'a -> 'a -> unit end
 |}]
 
@@ -108,7 +108,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value_or_null'
   but was inferred to have kind `value'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S4 = sig val f : 'a -> 'a list end
 |}]
 
@@ -120,7 +120,7 @@ module type S4 = sig val f : 'a -> 'a list end
 module type S5 = sig
   type ('a : value) t constraint 'a = int
 end
-[%%expect.type {|
+[%%expect{|
 module type S5 = sig type 'a t constraint 'a = int end
 |}]
 
@@ -128,7 +128,7 @@ module type S5 = sig type 'a t constraint 'a = int end
 module type S5b = sig
   type ('a : any) t constraint 'a = string
 end
-[%%expect.type {|
+[%%expect{|
 module type S5b = sig type 'a t constraint 'a = string end
 |}]
 
@@ -143,7 +143,7 @@ File "_", line 1, characters 6-16:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 type ('a : immediate) t6 = 'a imm_t
 |}]
 
@@ -158,7 +158,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any'
   but was inferred to have kind `value_or_null'.
 |}]
-[%%expect.type {|
+[%%expect{|
 type ('a : value_or_null) t6b = 'a value_list
 |}]
 
@@ -175,13 +175,13 @@ File "_", line 1, characters 9-21:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f7 : ('a : immediate). 'a -> 'a imm_list
 |}]
 
 (* Ignored, since those two ['a]s have different scopes. *)
 let f7b (x : ('a : any)) : 'a imm_list = [x]
-[%%expect.type {|
+[%%expect{|
 val f7b : ('a : immediate). 'a -> 'a imm_list
 |}]
 
@@ -192,7 +192,7 @@ File "_", line 1, characters 10-22:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 val f7c : ('a : immediate). 'a -> 'a -> unit
 |}]
 
@@ -230,7 +230,7 @@ File "_", line 2, characters 8-18:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module M8 :
   sig type ('a : immediate) imm_t = 'a type ('a : immediate) t = 'a imm_t end
 |}]
@@ -250,7 +250,7 @@ File "_", line 2, characters 8-18:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module M8b :
   sig type ('a : immediate) imm_t type ('a : immediate) t = 'a imm_t end
 |}]
@@ -266,7 +266,7 @@ File "_", line 1, characters 10-22:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
@@ -284,7 +284,7 @@ Error: The universal type variable 'a was declared to have kind value.
 (* Test 10: Record and variant definitions *)
 
 type ('a : value) record10 = { field : 'a list }
-[%%expect.type {|
+[%%expect{|
 type 'a record10 = { field : 'a list; }
 |}]
 
@@ -295,7 +295,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any'
   but was inferred to have kind `value_or_null'.
 |}]
-[%%expect.type {|
+[%%expect{|
 type ('a : value_or_null) variant10 = A of 'a value_list | B
 |}]
 
@@ -308,7 +308,7 @@ type ('a : value_or_null) variant10 = A of 'a value_list | B
 
 type (_ : immediate) imm11
 type (_ : value) t11 = int imm11
-[%%expect.type {|
+[%%expect{|
 type _ t11 = int imm11
 |}]
 
@@ -326,7 +326,7 @@ File "_", line 1, characters 10-21:
 Warning 181 [imprecise-kind-annotation]: The type variable `_'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S12 = sig val f : ('a : immediate). 'a imm_list -> unit end
 |}]
 
@@ -344,7 +344,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value mod portable'
   but was inferred to have kind `value mod portable contended'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S13 =
   sig val f : ('a : value mod portable contended). 'a -> 'a -> unit end
 |}]
@@ -360,7 +360,7 @@ File "_", line 1, characters 8-18:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S14 = sig type ('b : immediate, 'a) t constraint 'a = 'b end
 |}]
 
@@ -372,13 +372,13 @@ module type S14 = sig type ('b : immediate, 'a) t constraint 'a = 'b end
    is not seen by the check and no warning is given. *)
 let require_immediate (x : (_ : immediate)) = x
 let f15 (x : (_ : value)) = require_immediate x
-[%%expect.type {|
+[%%expect{|
 val f15 : ('a : immediate). 'a -> 'a
 |}]
 
 (* Same for named type variables. *)
 let f15b (x : ('a : value)) = require_immediate x
-[%%expect.type {|
+[%%expect{|
 val f15b : ('a : immediate). 'a -> 'a
 |}]
 
@@ -391,7 +391,7 @@ type ('a : immediate) imm16
 type ('a : value) t16 =
   | Value : 'a value16 -> 'a t16
   | Imm : 'a imm16 -> 'a t16
-[%%expect.type {|
+[%%expect{|
 type 'a t16 =
     Value : 'a value16 -> 'a t16
   | Imm : ('a : immediate). 'a imm16 -> 'a t16
@@ -407,7 +407,7 @@ File "_", line 1, characters 35-47:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 type t17 = { x : ('a : immediate). 'a -> 'a; }
 |}]
 
@@ -419,7 +419,7 @@ File "_", line 1, characters 28-40:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S17 = sig val f : ('a : immediate). 'a -> 'a end
 |}]
 
@@ -434,7 +434,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value_or_null'
   but was inferred to have kind `value'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S17b = sig val f : 'a -> 'a list end
 |}]
 
@@ -451,7 +451,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value_or_null'
   but was inferred to have kind `immediate'.
 |}]
-[%%expect.type {|
+[%%expect{|
 module type S17c = sig val f : ('a : immediate). 'a -> 'a -> 'a end
 |}]
 
@@ -460,7 +460,7 @@ module type S17d = sig
   val f : ('a : immediate). ('a : immediate) -> 'a
   val g : 'a. ('a : value) -> 'a list
 end
-[%%expect.type {|
+[%%expect{|
 module type S17d =
   sig val f : ('a : immediate). 'a -> 'a val g : 'a -> 'a list end
 |}]

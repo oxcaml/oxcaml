@@ -18,7 +18,7 @@ module type Destructive_module_subst = sig
     type alias_MAt = M.A.t
   end
 end
-[%%expect.type {|
+[%%expect{|
 module type Destructive_module_subst =
   sig
     module type S = sig module A : sig end end
@@ -42,7 +42,7 @@ module type Destructive_type_subst = sig
     type require_Ma_value = M.a require_value
   end
 end
-[%%expect.type {|
+[%%expect{|
 module type Destructive_type_subst =
   sig
     module type S = sig type a end
@@ -64,7 +64,7 @@ end
 and Y : sig type t = X.A.t end = struct
    type t = X.A.t
 end
-[%%expect.type {|
+[%%expect{|
 module rec X : sig module A : sig type t end end
 and Y : sig type t = X.A.t end
 |}]
@@ -84,7 +84,7 @@ module type No_false_dangling_reference = sig
     type t = M.C.t
   end
 end
-[%%expect.type {|
+[%%expect{|
 module type No_false_dangling_reference =
   sig
     module type S = sig module A : sig type t end module C = A end

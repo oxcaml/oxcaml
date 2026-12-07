@@ -3,36 +3,36 @@
 *)
 
 type t = call_pos:[%call_pos] -> unit -> unit
-[%%expect.type {|
+[%%expect {|
 type t = call_pos:[%call_pos] -> unit -> unit
 |}]
 
 let f : t = fun ~(call_pos:[%call_pos]) () -> ()
-[%%expect.type {|
+[%%expect{|
 val f : t
 |}]
 
 let g ~(call_pos:[%call_pos]) () = ()
-[%%expect.type {|
+[%%expect{|
 val g : call_pos:[%call_pos] -> unit -> unit
 |}]
 
 let apply (f : t) = f ~call_pos:Lexing.dummy_pos ()
-[%%expect.type {|
+[%%expect {|
 val apply : t -> unit
 |}]
 
 let _ = apply f
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
 let _ = apply g
-[%%expect.type {|
+[%%expect{|
 
 |}]
 
 let _ = g ~call_pos:Lexing.dummy_pos ()
-[%%expect.type {|
+[%%expect{|
 
 |}]

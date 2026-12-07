@@ -9,7 +9,7 @@ end = struct
   type t = [ `Bar of 'a | `Foo ] as 'a
   let bar = `Bar `Foo
 end
-[%%expect.type {|
+[%%expect{|
 module M : sig type t = private [ `Bar of 'a | `Foo ] as 'a val bar : t end
 |}]
 
@@ -17,7 +17,7 @@ let y =
   match (M.bar :> [ `Bar of 'a | `Foo ] as 'a) with
   | `Bar x -> x
   | `Foo -> assert false
-[%%expect.type {|
+[%%expect{|
 val y : [ `Bar of 'a | `Foo ] as 'a
 |}]
 
@@ -42,7 +42,7 @@ end = struct
   let from x = x
   let to_ x = x
 end
-[%%expect.type {|
+[%%expect{|
 module F :
   functor (X : sig end) ->
     sig
@@ -53,7 +53,7 @@ module F :
 |}]
 
 module N = F(struct end)
-[%%expect.type {|
+[%%expect{|
 module N :
   sig
     type s = private [ `Bar of 'a | `Foo ] as 'a

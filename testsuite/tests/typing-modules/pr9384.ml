@@ -32,7 +32,7 @@ type bar = { bar : 'a. ([< `A] as 'a) -> 'a }
 module Bar (X : sig type 'a t := 'a type bar2 = bar = { bar : 'a. ([< `A] as 'a) t -> 'a t } end) = struct
   let f { X.bar } = bar
 end
-[%%expect.type {|
+[%%expect{|
 module Bar :
   functor
     (X : sig type bar2 = bar = { bar : 'a. ([< `A ] as 'a) -> 'a; } end) ->

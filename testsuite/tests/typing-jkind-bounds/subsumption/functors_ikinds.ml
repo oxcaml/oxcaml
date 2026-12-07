@@ -11,7 +11,7 @@ module Int = struct
   type t = int
 end
 type t : immutable_data = F(Int).t
-[%%expect.type {|
+[%%expect {|
 type t = F(Int).t
 |}]
 
@@ -35,7 +35,7 @@ module Ref = struct
   type 'a t = 'a ref
 end
 type 'a t : mutable_data with 'a = 'a F(Ref).t
-[%%expect.type {|
+[%%expect {|
 type 'a t = 'a F(Ref).t
 |}]
 
@@ -54,7 +54,7 @@ module Ref = struct
   type 'a t = 'a ref
 end
 type 'a t : mutable_data = 'a F(Ref).t
-[%%expect.type {|
+[%%expect {|
 type ('a : value mod stateless) t = 'a F(Ref).t
 |}]
 
@@ -70,7 +70,7 @@ module Int_int = struct
   type u = int
 end
 type t : immutable_data = F(Int_int).t
-[%%expect.type {|
+[%%expect {|
 type t = F(Int_int).t
 |}]
 
@@ -80,7 +80,7 @@ module Int_abstract = struct
 end
 type t : value mod global = F(Int_abstract).t
 type t : value mod portable with Int_abstract.u = F(Int_abstract).t
-[%%expect.type {|
+[%%expect {|
 type t = F(Int_abstract).t
 |}]
 

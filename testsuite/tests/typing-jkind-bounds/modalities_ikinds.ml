@@ -7,23 +7,23 @@ let use_portable : 'a @ portable -> unit = fun _ -> ()
 let cross_contended : ('a : value mod contended) -> unit = fun _ -> ()
 type ('a : value mod contended) require_contended
 type ('a : value mod portable) require_portable
-[%%expect.type {|
+[%%expect{|
 type ('a : value mod portable) require_portable
 |}]
 
 type 'a t = { contended : 'a @@ contended }
-[%%expect.type {|
+[%%expect{|
 type 'a t = { contended : 'a @@ contended; }
 |}]
 
 type t_test = int t require_contended
 type t_test = int ref t require_contended
-[%%expect.type {|
+[%%expect{|
 type t_test = int ref t require_contended
 |}]
 
 let foo (t : int ref t @ contended) = use_uncontended t
-[%%expect.type {|
+[%%expect{|
 val foo : int ref t @ contended -> unit
 |}]
 
@@ -36,12 +36,12 @@ Error: This value is contended
 |}]
 
 let foo (t : int ref t @ contended) = cross_contended t
-[%%expect.type {|
+[%%expect{|
 val foo : int ref t @ contended -> unit
 |}]
 
 let foo (t : int t @ nonportable) = use_portable t
-[%%expect.type {|
+[%%expect{|
 val foo : int t -> unit
 |}]
 
@@ -54,19 +54,19 @@ Error: This value is nonportable but is expected to be portable.
 type 'a t : immutable_data with 'a @@ many = { x : 'a @@ many }
 type 'a t : immutable_data with 'a @@ contended = { x : 'a @@ contended }
 type 'a t : immutable_data with 'a @@ portable = { x : 'a @@ portable }
-[%%expect.type {|
+[%%expect{|
 type 'a t = { x : 'a @@ portable; }
 |}]
 
 (* Types with modalities cross even if the inner type doesn't, at deep levels of nesting *)
 
 type 'a portable : value mod portable = { portable : 'a @@ portable }
-[%%expect.type {|
+[%%expect{|
 type 'a portable = { portable : 'a @@ portable; }
 |}]
 
 let foo (x : (int -> int) ref portable @ nonportable) = use_portable x
-[%%expect.type {|
+[%%expect{|
 val foo : (int -> int) ref portable -> unit
 |}]
 
@@ -75,7 +75,7 @@ val foo : (int -> int) ref portable -> unit
 type t : value mod portable = { f : int -> int @@ portable }
 type _foo = t require_portable
 let foo (t : t @ nonportable) = use_portable t
-[%%expect.type {|
+[%%expect{|
 val foo : t -> unit
 |}]
 
@@ -85,22 +85,22 @@ let use_global : ('a : value & value). 'a @ global -> unit = fun _ -> ()
 let cross_global : ('a : value & value mod global). 'a -> unit = fun _ -> ()
 let use_portable : ('a : value & value). 'a @ portable -> unit = fun _ -> ()
 type 'a t = #{ x : 'a @@ global; y : 'a @@ global }
-[%%expect.type {|
+[%%expect{|
 type 'a t = #{ x : 'a @@ global; y : 'a @@ global; }
 |}]
 
 let foo (t : string t @ local) = use_global t
-[%%expect.type {|
+[%%expect{|
 val foo : string t @ local -> unit
 |}]
 
 let foo (t : string t @ local) = cross_global t
-[%%expect.type {|
+[%%expect{|
 val foo : string t @ local -> unit
 |}]
 
 let foo (t : string t @ nonportable) = use_portable t
-[%%expect.type {|
+[%%expect{|
 val foo : string t -> unit
 |}]
 
