@@ -866,8 +866,12 @@
    (with-stdout-to
     specialize.output.corrected
     (progn
-     (run %{bin:ocamlopt.opt} -ccopt -no-pie -o specialize/specialize.exe
-      %{dep:tools/singlestep_profiler.o} specialize/specialize.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -ccopt -no-pie -o specialize/specialize.exe
+       %{dep:tools/singlestep_profiler.o} specialize/specialize.cmx))
      (system "./specialize/specialize.exe specialize/specialize.lbr")
      (run %{bin:oxcaml-fdo-decode} -o specialize/specialize.fdo
       -perf-script-output specialize/specialize.lbr -binary
@@ -905,8 +909,12 @@
    (with-stdout-to
     jump_table.output.corrected
     (progn
-     (run %{bin:ocamlopt.opt} -ccopt -no-pie -o jump_table/jump_table.exe
-      %{dep:tools/singlestep_profiler.o} jump_table/jump_table.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -ccopt -no-pie -o jump_table/jump_table.exe
+       %{dep:tools/singlestep_profiler.o} jump_table/jump_table.cmx))
      (system "./jump_table/jump_table.exe jump_table/jump_table.lbr")
      (run %{bin:oxcaml-fdo-decode} -o jump_table/jump_table.fdo
       -perf-script-output jump_table/jump_table.lbr -binary
