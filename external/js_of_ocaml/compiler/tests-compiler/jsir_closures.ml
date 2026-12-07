@@ -457,24 +457,16 @@ let%expect_test "direct calls" =
         (param $y (ref eq))
         (param $g_closure (ref eq))
         (result (ref eq))
-        (local $r (ref eq))
-        (return_call $f_code (local.get $y) (ref.i31 (i32.const 0))))
-      (func
-        $f_code
-        (param $x (ref eq))
-        (param $f_closure (ref eq))
-        (result (ref eq))
-        (local.get $x))
+        (local.get $y))
       (func
         $toplevel
         (export "Test.init")
         (result (ref eq))
-        (local $c (ref eq))
         (local $a (ref eq))
         (local $s (ref eq))
         (local.set $a (global.get $symbol_Other_a))
-        (local.set $c (global.get $symbol_Other_c))
-        (local.set $s (call $g_code (local.get $a) (local.get $c)))
+        (drop (global.get $symbol_Other_c))
+        (local.set $s (call $g_code (local.get $a) (ref.i31 (i32.const 0))))
         (global.set $symbol (local.get $s))
         (ref.i31 (i32.const 0))))
     |}]
