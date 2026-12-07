@@ -32,36 +32,20 @@ open! Int_replace_polymorphic_compare
 module DLL = Doubly_linked_list
 module Bound = Fdo_profile.Bound
 
-(* The profile bounds the weight of the function's entry and of the conditional
-   and switch edges carrying pseudo-instrumentation counters: exactly, when it
-   has the counters in exactly this inlining context; within an interval,
-   usually with an estimate in it, when it only has them in related contexts
-   (see [Fdo_profile.count]); not at all, for counters it knows nothing about.
-   The counts are those of this copy of the code (see [Fdo_profile]). The other
-   edges (unconditional control flow, compiler-generated checks, exception
-   edges, returns and other exits, and the exceptions a block may raise past the
-   function) start unbounded.
+(* The profile bounds the function's entry and the conditional and switch edges
+   carrying counters (see [Fdo_profile.count]); the other edges start unbounded.
 
-   Flow conservation narrows the intervals: the executions of a block arrive
-   through its incoming edges and leave through its outgoing ones, so each edge
-   lies within what the other side allows once the rest of its own side is
-   accounted for. This propagates to a fixed point (or for as many passes as
-   there are edges: a cycle without any bound, an infinite loop, would raise its
-   lower bounds forever). An edge whose interval the constraint contradicts
-   yields to it when it is not exact; when it is exact and so is the constraint,
-   the profile contradicts itself around the block, which is an error beyond a
+   Flow conservation then narrows each edge by what the rest of its blocks
+   allows, to a fixed point (at most a pass per edge, so that an unbounded cycle
+   cannot raise its lower bounds forever). A bound that is not exact yields to
+   the constraint. Two exact measurements that disagree are an error beyond a
    tolerance for sampling noise (unless -no-fdo-profile-check); within it, the
-   smaller of the two measurements is raised to the larger, since sampling loses
-   events rather than inventing them.
+   smaller is raised to the larger, as sampling loses events rather than
+   inventing them.
 
-   What the profile leaves open is then settled one block side at a time,
-   preferring a side whose other side is already exact: its open edges with an
-   estimate take it and the others share the rest of the deficit against the
-   other side evenly, within their upper bounds; if the estimates alone do not
-   fit the deficit, they are scaled to it instead (their excess over their lower
-   bounds uniformly) and the others take their lower bounds. Exceptions escaping
-   the function are rare and keep their lower bound. Propagation resumes after
-   each. The result depends on the block order only through these choices. *)
+   What remains open is settled one block side at a time (see [settle_side]),
+   propagating again after each. The result depends on the block order only
+   through the order of these choices. *)
 
 let tolerance_absolute = 100.
 
@@ -153,13 +137,10 @@ let body_status profile (cfg : Cfg.t) =
       Fdo_profile.body_status profile ~function_ ~body_hash)
     (Fdo_annotation.With_body_hash.function_body cfg.fun_fdo_entry_annotation)
 
-(* The bounds on an edge from the counters on it. Every counter on a machine
-   edge is counted on each traversal of it, whether it is the counter of the
-   edge itself or of a source edge merged into it. If the profiled build
-   compiled the code the same way, a counter on no other edge measures this one,
-   and a counter also on other edges ([shared], e.g. the cases of a switch that
-   share a handler) measures their total, which only bounds this one from above.
-   The bounds are intersected. *)
+(* The bounds on an edge from its counters, intersected. A counter on no other
+   edge measures this one; a counter also on other edges ([shared], e.g. the
+   cases of a switch that share a handler) measures their total, which only
+   bounds this one from above. *)
 let bounds_of_counters profile ~shared counters =
   let bound counter =
     let bound = Fdo_profile.count profile counter in
@@ -240,7 +221,6 @@ let profile_bounds profile (cfg : Cfg.t) =
     | [] -> edges
     | counters -> (Entry, counters) :: edges
   in
-  (* The number of edges each counter is on. *)
   let edges_on : int Fdo_counter.Tbl.t = Fdo_counter.Tbl.create 64 in
   List.iter
     (fun (_, counters) ->
@@ -403,14 +383,12 @@ let solve (cfg : Cfg.t) ~order incidence state =
         in
         spread uncapped (deficit -. used) ~weight)
   in
-  (* Settle the open edges of one side of a block. Each takes its lower bound;
-     the deficit against the other side goes first to the estimates, which take
-     theirs, and then evenly to the edges without one (see [spread]). If the
-     estimates alone overshoot the deficit, or there is nothing else to take
-     what they leave, they are scaled to it instead: the deficit is spread over
-     them in proportion to their excess over their lower bounds. Exceptions
-     escaping the function are rare and keep their lower bound unless nothing
-     else on the side is open. *)
+  (* Settles the open edges of one side of a block against the other side: those
+     with an estimate take it, and the others share the rest of the deficit
+     evenly (see [spread]). If the estimates overshoot the deficit, or nothing
+     else is open, the deficit is spread over them instead, in proportion to
+     their excess over their lower bounds. Exceptions escaping the function keep
+     their lower bound unless nothing else on the side is open. *)
   let settle_side (this, other) =
     let open_ = List.filter is_open this in
     let receivers =
