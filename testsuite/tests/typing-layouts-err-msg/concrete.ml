@@ -214,10 +214,6 @@ Line 1, characters 17-30:
   But the layout of t_any must be representable
     because it's the type of an item in a module being projected from.
 |}]
-[%%expect.type {|
-module F :
-  functor (M : sig val x : t_any val y : int end) -> sig val y : int end
-|}]
 
 (* Module_coercion *)
 module type S = sig

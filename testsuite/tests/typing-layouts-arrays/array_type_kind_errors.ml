@@ -38,8 +38,19 @@ val f : string t -> (int -> string) @ local
 
 (* But this is not: *)
 let bad a i : int64_u = unsafe_get a i
-[%%expect.type {|
-val bad : int64_u t -> (int -> int64_u) @ local
+[%%expect.error {|
+Line 1, characters 24-38:
+1 | let bad a i : int64_u = unsafe_get a i
+                            ^^^^^^^^^^^^^^
+Error: This array operation cannot tell whether int64_u t is an array type,
+       possibly because it is abstract. In this case, the element type
+       int64_u must be a value:
+
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a value layout
+         because it's the element type for an array operation with an opaque
+         array type.
 |}]
 
 (* [%array_safe_get] is similiar *)
@@ -49,8 +60,19 @@ val f : string t -> (int -> string) @ local
 |}]
 
 let bad a i : int64_u = safe_get a i
-[%%expect.type {|
-val bad : int64_u t -> (int -> int64_u) @ local
+[%%expect.error {|
+Line 1, characters 24-36:
+1 | let bad a i : int64_u = safe_get a i
+                            ^^^^^^^^^^^^
+Error: This array operation cannot tell whether int64_u t is an array type,
+       possibly because it is abstract. In this case, the element type
+       int64_u must be a value:
+
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a value layout
+         because it's the element type for an array operation with an opaque
+         array type.
 |}]
 
 (* [%array_unsafe_set] looks at the third parameter type to determine the array
@@ -61,8 +83,19 @@ val f : string t -> (int -> string -> unit) @ local
 |}]
 
 let bad a i (v : int64_u) = unsafe_set a i v
-[%%expect.type {|
-val bad : int64_u t -> (int -> int64_u -> unit) @ local
+[%%expect.error {|
+Line 1, characters 28-44:
+1 | let bad a i (v : int64_u) = unsafe_set a i v
+                                ^^^^^^^^^^^^^^^^
+Error: This array operation cannot tell whether int64_u t is an array type,
+       possibly because it is abstract. In this case, the element type
+       int64_u must be a value:
+
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a value layout
+         because it's the element type for an array operation with an opaque
+         array type.
 |}]
 
 (* [%array_safe_set] is similiar *)
@@ -72,20 +105,39 @@ val f : string t -> int -> string -> unit
 |}]
 
 let bad a i (v : int64_u) = safe_set a i v
-[%%expect.type {|
-val bad : int64_u t -> (int -> int64_u -> unit) @ local
+[%%expect.error {|
+Line 1, characters 28-42:
+1 | let bad a i (v : int64_u) = safe_set a i v
+                                ^^^^^^^^^^^^^^
+Error: This array operation cannot tell whether int64_u t is an array type,
+       possibly because it is abstract. In this case, the element type
+       int64_u must be a value:
+
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a value layout
+         because it's the element type for an array operation with an opaque
+         array type.
 |}]
 
 (* [%array_length] and [%array_element_size_in_bytes] require that the array
    type be visible *)
 let bad a = length a
-[%%expect.type {|
-val bad : 'a t -> int
+[%%expect.error {|
+Line 1, characters 12-20:
+1 | let bad a = length a
+                ^^^^^^^^
+Error: This array operation expects an array type, but 'a t does not appear
+       to be one. (Hint: it is abstract?)
 |}]
 
 let bad a = size_in_bytes a
-[%%expect.type {|
-val bad : ('a : value_maybe_null). 'a t -> int
+[%%expect.error {|
+Line 1, characters 12-27:
+1 | let bad a = size_in_bytes a
+                ^^^^^^^^^^^^^^^
+Error: This array operation expects an array type, but 'a t does not appear
+       to be one. (Hint: it is abstract?)
 |}]
 
 (* Here is a more realistic failing example: *)
@@ -100,8 +152,19 @@ end = struct
 end
 
 let get () : int -> int64_u = M.unsafe_get M.t
-[%%expect.type {|
-val get : unit -> int -> int64_u
+[%%expect.error {|
+Line 1, characters 30-42:
+1 | let get () : int -> int64_u = M.unsafe_get M.t
+                                  ^^^^^^^^^^^^
+Error: This array operation cannot tell whether M.t is an array type,
+       possibly because it is abstract. In this case, the element type
+       int64_u must be a value:
+
+       The layout of int64_u is bits64
+         because it is the primitive type int64_u.
+       But the layout of int64_u must be a value layout
+         because it's the element type for an array operation with an opaque
+         array type.
 |}]
 
 (* When part of the arrow type is behind an alias, it is disallowed by the
@@ -113,8 +176,11 @@ type abstract_ufloat_array
 
 type foo = int -> float#
 external array_get : abstract_ufloat_array -> foo = "%array_unsafe_get"
-[%%expect.type {|
-external array_get : abstract_ufloat_array -> foo = "%array_unsafe_get"
+[%%expect.error {|
+Line 1, characters 0-71:
+1 | external array_get : abstract_ufloat_array -> foo = "%array_unsafe_get"
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Wrong arity for builtin primitive "%array_unsafe_get"
 |}]
 
 type foo = int -> float# -> unit
@@ -124,7 +190,4 @@ Line 1, characters 0-71:
 1 | external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Wrong arity for builtin primitive "%array_unsafe_set"
-|}]
-[%%expect.type {|
-external array_set : abstract_ufloat_array -> foo = "%array_unsafe_set"
 |}]

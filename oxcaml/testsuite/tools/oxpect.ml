@@ -139,6 +139,33 @@ module File = struct
     add_text' ?sep t ~create ~tag ~kind (fun () ->
       Misc.delete_eol_spaces (with_ppf_to_string f))
 
+  (* The errors and warnings of the item with this tag, in order *)
+  let messages (t : t) tag =
+    match StrTbl.find_opt t.phrase_table tag with
+    | None -> []
+    | Some p ->
+       p.expectations |> List.concat_map (fun e ->
+         match e.kind with
+         | Error | Warn -> List.rev_map (fun txt -> e.kind, txt) e.body_rev
+         | _ -> [])
+
+  (* The tags of the items with errors *)
+  let tags_with_errors (t : t) =
+    t.phrase_list |> List.filter_map (fun p ->
+      if List.exists (fun e -> e.kind = Expect_kind.Error && e.body_rev <> [])
+           p.expectations
+      then Some p.tag else None)
+
+  (* Replaces the errors and warnings of the item with this tag *)
+  let set_messages (t : t) tag messages =
+    StrTbl.find_opt t.phrase_table tag |> Option.iter (fun p ->
+      p.expectations |> List.iter (fun e ->
+        match e.kind with
+        | Error | Warn -> e.body_rev <- []
+        | _ -> ()));
+    messages |> List.iter (fun (kind, txt) ->
+      add_text t ~create:true ~tag ~kind txt)
+
   let copy_all (dst : t) (src : t) =
     let copy_phrase (p : phrase) =
       p.expectations |> List.iter (fun (e : expectation) ->
@@ -283,7 +310,7 @@ end
 
 let oxpect_magic = "OXPECT 98eb574af4572afa"
 
-let instrument (ss : Parsetree.structure) =
+let instrument ~left_out (ss : Parsetree.structure) =
   let phrases = ref [] in
   let open Parsetree in
   (* Locations are as in the expect tool: no file name, and lines numbered
@@ -350,7 +377,8 @@ let instrument (ss : Parsetree.structure) =
        let si = remap_locations si in
        let loc = si.pstr_loc in
        let si = Str.include_ ~loc (Incl.mk ~loc (Mod.structure ~loc [si])) in
-       log :: si :: go (i+1) rest
+       if List.mem tag left_out then log :: go (i+1) rest
+       else log :: si :: go (i+1) rest
   in
   let ss = go 0 ss in
   File.of_phrases (List.rev !phrases) [], ss
@@ -376,12 +404,16 @@ let run filename =
   Misc.Style.(set_styles { (get_styles ()) with
     inline_code = { ansi = []; text_open = {|"|}; text_close = {|"|} } });
   let file = ref (File.empty ()) in
+  (* Items left out of the program after an error in the backend, with their
+     messages *)
+  let failed = ref [] in
+  let typed = ref false in
   Compiler_hooks.register Parse_tree_impl (fun ss ->
     (* Locations in items have no file name (see [instrument]); the source
        is quoted from [original]. *)
     Location.input_name := "";
     Location.input_lexbuf := Some (Lexing.from_string original);
-    let new_file, ss = instrument ss in
+    let new_file, ss = instrument ~left_out:(List.map fst !failed) ss in
     (* Keep any errors that arose before parsing *)
     File.copy_all new_file !file;
     file := new_file;
@@ -408,6 +440,7 @@ let run filename =
   Location.report_printer := (fun () -> Location.reset (); reporter);
   Compiler_hooks.register Typed_tree_impl
     (fun (tt : Typedtree.implementation) ->
+    typed := true;
     if File.has_kind !file Type then begin
       tt.structure.str_items
       |> List.iter (fun (si : Typedtree.structure_item) ->
@@ -470,61 +503,93 @@ let run filename =
       (module Unix_for_owee : Compiler_owee.Unix_intf.S)
       ~flambda2:Flambda2.lambda_to_cmm
   in
+  (* An error in the backend about an item (e.g. from the zero_alloc checks)
+     stops the compilation of the whole file. The items with errors are left
+     out, as the toplevel leaves out a phrase that fails, and the file is
+     compiled again. Returns whether the compilation succeeded. *)
+  let rec compile () =
+    typed := false;
+    match
+      Compiler.implementation
+        ~start_from:Clflags.Compiler_pass.Parsing
+        ~source_file:filename
+        ~output_prefix:"program"
+        ~keep_symbol_tables:false
+    with
+    | () -> true
+    | exception exn when !typed ->
+       (match Location.error_of_exn exn with
+        | Some (`Ok report) ->
+           Location.print_report Format.std_formatter report;
+           let failed_now =
+             File.tags_with_errors !file
+             |> List.filter (fun tag -> not (List.mem_assoc tag !failed))
+           in
+           failed_now <> [] && begin
+             failed :=
+               List.map (fun tag -> tag, File.messages !file tag) failed_now
+               @ !failed;
+             file := File.empty ();
+             compile ()
+           end
+        | Some `Already_displayed | None -> raise exn)
+  in
   begin try
-    Compiler.implementation
-      ~start_from:Clflags.Compiler_pass.Parsing
-      ~source_file:filename
-      ~output_prefix:"program"
-      ~keep_symbol_tables:false;
-    let exe_name = Filename.temp_file "oxpect_program" ".exe" in
-    Compmisc.with_ppf_dump ~file_prefix:exe_name (fun ppf_dump ->
-      Compiler.link ~ppf_dump ["./program" ^ Compiler.ext_flambda_obj]
-        exe_name);
-    let open Unix in
-    let input_rd, input_wr = pipe ~cloexec:true () in
-    let output_rd, output_wr = pipe ~cloexec:true () in
-    close input_wr;
-    let pid =
-      create_process exe_name [| exe_name |] input_rd output_wr output_wr
-    in
-    close input_rd;
-    close output_wr;
-    let ch = in_channel_of_descr output_rd in
-    let rec read_all ~tag () =
-      match input_line ch with
-      | s when String.ends_with ~suffix:oxpect_magic s ->
-         if String.length s > String.length oxpect_magic then
-           (* No trailing newline on previous line *)
-           File.add_text !file ~create:true ~tag ~kind:Output
-             (String.sub s 0 (String.length s - String.length oxpect_magic));
-         let tag = input_line ch in
-         read_all ~tag ()
-      | s ->
-         File.add_text !file ~create:true ~tag ~kind:Output (s ^ "\n");
-         read_all ~tag ()
-      | exception End_of_file -> tag
-    in
-    let tag = read_all ~tag:"" () in
-    close_in ch;
-    let _, st = waitpid [] pid in
-    let status_msg =
-      let strsig n =
-        Printf.sprintf "%s (%d)" (Sys.signal_to_string n) (Sys.signal_to_int n)
+    if compile () then begin
+      let exe_name = Filename.temp_file "oxpect_program" ".exe" in
+      Compmisc.with_ppf_dump ~file_prefix:exe_name (fun ppf_dump ->
+        Compiler.link ~ppf_dump ["./program" ^ Compiler.ext_flambda_obj]
+          exe_name);
+      let open Unix in
+      let input_rd, input_wr = pipe ~cloexec:true () in
+      let output_rd, output_wr = pipe ~cloexec:true () in
+      close input_wr;
+      let pid =
+        create_process exe_name [| exe_name |] input_rd output_wr output_wr
       in
-      match st with
-      | WEXITED 0 -> None
-      | WEXITED n ->
-         Some (Printf.sprintf "[Process exit %d]\n" n)
-      | WSIGNALED n ->
-         Some (Printf.sprintf "[Process killed by %s]\n" (strsig n))
-      | WSTOPPED n ->
-         Some (Printf.sprintf "[Process stopped by %s]\n" (strsig n))
-    in
-    status_msg
-    |> Option.iter (File.add_text !file ~create:true ~tag ~kind:Output)
+      close input_rd;
+      close output_wr;
+      let ch = in_channel_of_descr output_rd in
+      let rec read_all ~tag () =
+        match input_line ch with
+        | s when String.ends_with ~suffix:oxpect_magic s ->
+           if String.length s > String.length oxpect_magic then
+             (* No trailing newline on previous line *)
+             File.add_text !file ~create:true ~tag ~kind:Output
+               (String.sub s 0 (String.length s - String.length oxpect_magic));
+           let tag = input_line ch in
+           read_all ~tag ()
+        | s ->
+           File.add_text !file ~create:true ~tag ~kind:Output (s ^ "\n");
+           read_all ~tag ()
+        | exception End_of_file -> tag
+      in
+      let tag = read_all ~tag:"" () in
+      close_in ch;
+      let _, st = waitpid [] pid in
+      let status_msg =
+        let strsig n =
+          Printf.sprintf "%s (%d)"
+            (Sys.signal_to_string n) (Sys.signal_to_int n)
+        in
+        match st with
+        | WEXITED 0 -> None
+        | WEXITED n ->
+           Some (Printf.sprintf "[Process exit %d]\n" n)
+        | WSIGNALED n ->
+           Some (Printf.sprintf "[Process killed by %s]\n" (strsig n))
+        | WSTOPPED n ->
+           Some (Printf.sprintf "[Process stopped by %s]\n" (strsig n))
+      in
+      status_msg
+      |> Option.iter (File.add_text !file ~create:true ~tag ~kind:Output)
+    end
   with x ->
     Location.report_exception Format.std_formatter x
   end;
+  (* Left-out items have the messages from when they failed. *)
+  !failed |> List.iter (fun (tag, messages) ->
+    File.set_messages !file tag messages);
   File.reassemble !file original stdout;
   if !File.misc_failed then exit 1
 

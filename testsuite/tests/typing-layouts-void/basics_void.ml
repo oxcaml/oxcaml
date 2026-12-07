@@ -233,33 +233,51 @@ external get : ('a : any separable). 'a array -> int -> 'a
 |}]
 
 let f (a : unit_u array) = length a
-[%%expect.type {|
-val f : unit_u array -> int
+[%%expect.error {|
+Line 1, characters 34-35:
+1 | let f (a : unit_u array) = length a
+                                      ^
+Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
 let f (a : #(int * unit_u) array) = length a
-[%%expect.type {|
-val f : #(int * unit_u) array -> int
+[%%expect.error {|
+Line 1, characters 43-44:
+1 | let f (a : #(int * unit_u) array) = length a
+                                               ^
+Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
 let f (a : unit_u array) i = get a i
-[%%expect.type {|
-val f : unit_u array -> (int -> unit_u) @ local
+[%%expect.error {|
+Line 1, characters 33-34:
+1 | let f (a : unit_u array) i = get a i
+                                     ^
+Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
 let f (a : #(int * unit_u) array) i = get a i
-[%%expect.type {|
-val f : #(int * unit_u) array -> (int -> #(int * unit_u)) @ local
+[%%expect.error {|
+Line 1, characters 42-43:
+1 | let f (a : #(int * unit_u) array) i = get a i
+                                              ^
+Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
 let f (a : u1 array) i = get a i
-[%%expect.type {|
-val f : u1 array -> (int -> u1) @ local
+[%%expect.error {|
+Line 1, characters 29-30:
+1 | let f (a : u1 array) i = get a i
+                                 ^
+Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
 let f (a : u2 array) i = get a i
-[%%expect.type {|
-val f : u2 array -> (int -> u2) @ local
+[%%expect.error {|
+Line 1, characters 29-30:
+1 | let f (a : u2 array) i = get a i
+                                 ^
+Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
 let f (a : u3 array) i = get a i
@@ -268,9 +286,6 @@ Line 1, characters 29-30:
 1 | let f (a : u3 array) i = get a i
                                  ^
 Error: Types whose layout contains [void] are not yet supported in arrays.
-|}]
-[%%expect.type {|
-val f : u3 array -> int -> u3
 |}]
 
 (* [@immediate_all_void_constructor] makes a constructor whose arguments are
@@ -328,6 +343,12 @@ module type S = sig type t = A of unit_u end
    toplevel; see [immediate_all_void_constructor_unused.ml]. *)
 
 type t = A of int [@immediate_all_void_constructor]
+[%%expect.warn {|
+Line 1, characters 20-50:
+1 | type t = A of int [@immediate_all_void_constructor]
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "immediate_all_void_constructor" attribute cannot appear in this context
+|}]
 [%%expect.type {|
 type t = A of int
 |}]

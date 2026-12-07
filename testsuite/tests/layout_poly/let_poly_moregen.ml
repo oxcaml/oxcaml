@@ -159,8 +159,13 @@ module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
 (module struct
   let poly_ k x y = x
 end : K)
-[%%expect.type {|
-
+[%%expect.error {|
+Lines 1-3, characters 8-3:
+1 | ........struct
+2 |   let poly_ k x y = x
+3 | end.....
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}];;
 
 (module struct
@@ -235,8 +240,13 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect.type {|
-
+[%%expect.error {|
+Lines 1-3, characters 8-3:
+1 | ........struct
+2 |   let poly_ id x = x
+3 | end......
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}];;
 
 (module struct
@@ -294,8 +304,13 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect.type {|
-
+[%%expect.error {|
+Lines 1-3, characters 8-3:
+1 | ........struct
+2 |   let poly_ id x = x
+3 | end......
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}];;
 
 (module struct
@@ -332,8 +347,13 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect.type {|
-
+[%%expect.error {|
+Lines 1-3, characters 8-3:
+1 | ........struct
+2 |   let poly_ id x = x
+3 | end......
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}];;
 
 (module struct
@@ -388,9 +408,6 @@ Lines 1-3, characters 8-3:
 3 | end......
 Error: Coercing this module constructs a new layout-polymorphic value,
        which is not supported yet.
-|}]
-[%%expect.type {|
-
 |}];;
 
 (module struct

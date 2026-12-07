@@ -515,9 +515,6 @@ Line 2, characters 2-34:
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   Module "M" defines a function whose first argument is not a value, "f" .
 |}]
-[%%expect.type {|
-module rec M : S
-|}]
 
 (*******************************)
 (* Test 10: Specializing [any] *)

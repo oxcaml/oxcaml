@@ -2098,9 +2098,6 @@ Line 1, characters 0-58:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Wrong arity for builtin primitive "%int32_add"
 |}]
-[%%expect.type {|
-external badadd : int32 -> int32 -> int32 = "%int32_add"
-|}]
 
 let compare (x @ local) (y @ local) =
   [x = y; x <> y; x < y; x > y; x <= y; x >= y; compare x y = 0; x == y; x != y]
@@ -2901,6 +2898,12 @@ Error: This function or one of its parameters escape their region
 (* ok if curried *)
 let f () = ((fun x -> (fun y -> "") [@extension.curry])
             : (string @ local -> (string -> string)));;
+[%%expect.warn {|
+Line 1, characters 38-53:
+1 | let f () = ((fun x -> (fun y -> "") [@extension.curry])
+                                          ^^^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "extension.curry" attribute cannot appear in this context
+|}]
 [%%expect.type {|
 val f : unit -> string @ local -> (string -> string)
 |}];;
@@ -2944,6 +2947,12 @@ val f : unit -> (int -> (int -> int)) @ local
 
 (* ok if curried *)
 let f () = exclave_ ((fun x -> (fun y -> x + y) [@extension.curry]) : (_ -> _));;
+[%%expect.warn {|
+Line 1, characters 50-65:
+1 | let f () = exclave_ ((fun x -> (fun y -> x + y) [@extension.curry]) : (_ -> _));;
+                                                      ^^^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "extension.curry" attribute cannot appear in this context
+|}]
 [%%expect.type {|
 val f : unit -> (int -> (int -> int)) @ local
 |}];;

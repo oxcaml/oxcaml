@@ -54,10 +54,12 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
-[%%expect.type {|
-module F2 :
-  functor (M : sig val f : layout_ l l0. ('a : l). 'a -> 'a end @ static) ->
-    sig val poly_ f : 'a -> 'a end
+[%%expect.error {|
+Line 5, characters 6-7:
+5 | end = M
+          ^
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}]
 
 (* implementation has fewer variables than the interface *)
@@ -66,10 +68,12 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ x y. ('a : x). 'a -> 'a
 end = M
-[%%expect.type {|
-module F2 :
-  functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
-    sig val f : layout_ l l0. ('a : l). 'a -> 'a end
+[%%expect.error {|
+Line 5, characters 6-7:
+5 | end = M
+          ^
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}]
 
 (* same arity, but used different variable *)
@@ -78,10 +82,12 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ x y. ('b : y). 'b -> 'b
 end = M
-[%%expect.type {|
-module F2 :
-  functor (M : sig val f : layout_ l l0. ('a : l). 'a -> 'a end @ static) ->
-    sig val f : layout_ l l0. ('b : l0). 'b -> 'b end
+[%%expect.error {|
+Line 5, characters 6-7:
+5 | end = M
+          ^
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}]
 
 module F2 (M : sig
@@ -89,10 +95,12 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ y x. ('b : x). 'b -> 'b
 end = M
-[%%expect.type {|
-module F2 :
-  functor (M : sig val f : layout_ l l0. ('a : l). 'a -> 'a end @ static) ->
-    sig val f : layout_ l l0. ('b : l0). 'b -> 'b end
+[%%expect.error {|
+Line 5, characters 6-7:
+5 | end = M
+          ^
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}]
 
 (* some alpha renaming *)
@@ -248,10 +256,12 @@ module F_any_gen (M : sig
 end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
-[%%expect.type {|
-module F_any_gen :
-  functor (M : sig val f : ('a : any). 'a -> 'a end @ static) ->
-    sig val poly_ f : 'a -> 'a end
+[%%expect.error {|
+Line 5, characters 6-7:
+5 | end = M
+          ^
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}]
 
 (* Ordering: both use first var on both sides - same position, should succeed *)
@@ -271,11 +281,12 @@ module F (M : sig
 end @ static) : sig
   val f : layout_ x. 'a -> 'b
 end = M
-[%%expect.type {|
-module F :
-  functor
-    (M : sig val f : layout_ l. ('a : l) ('b : l). 'a -> 'b end @ static) ->
-    sig val f : layout_ l. 'a -> 'b end
+[%%expect.error {|
+Line 5, characters 6-7:
+5 | end = M
+          ^
+Error: Coercing this module constructs a new layout-polymorphic value,
+       which is not supported yet.
 |}]
 
 (* Ordering: sort var in the same order, type var in different order, accepted. *)
@@ -302,11 +313,6 @@ Line 5, characters 6-7:
           ^
 Error: Coercing this module constructs a new layout-polymorphic value,
        which is not supported yet.
-|}]
-[%%expect.type {|
-module FO3 :
-  functor (M : sig val poly_ f : 'a -> 'b end @ static) ->
-    sig val f : layout_ l l0. ('a : l0) ('b : l). 'a -> 'b end
 |}]
 
 (* layout_ in a general type annotation is not yet supported *)
