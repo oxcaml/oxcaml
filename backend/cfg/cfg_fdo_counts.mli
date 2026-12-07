@@ -28,19 +28,10 @@
 
 [@@@ocaml.warning "+a-40-41-42"]
 
-(** Execution counts of a function's blocks and edges derived from an FDO
-    profile ([-fdo-profile]), for the profile-guided optimizations of the
-    backend.
-
-    The profile measures edges: the function's entry, and the conditional and
-    switch edges whose counters the profiled build had (a counter of a function
-    whose body has changed since is unknown, not zero). The other edges are
-    solved by flow conservation, exactly where the measurements determine them,
-    and otherwise by the profile's estimates and by spreading the flow evenly. A
-    block executes as often as flow passes through it. Measurements that the
-    solved flow contradicts beyond a tolerance for sampling noise are a fatal
-    error (unless [-no-fdo-profile-check]): the profile does not describe this
-    code. *)
+(** Execution counts of a function's blocks and edges, derived from an FDO
+    profile ([-fdo-profile]) by flow conservation. Measurements that contradict
+    each other beyond a tolerance for sampling noise are a fatal error, unless
+    [-no-fdo-profile-check]. *)
 
 type t
 
