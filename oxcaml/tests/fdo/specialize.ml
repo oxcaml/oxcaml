@@ -1,19 +1,12 @@
-(* A program whose hot part is traced with the emulator (see
-   tools/singlestep_profiler.c) and decoded into a profile. The trace is
-   complete (samples of 16 branches, with nothing lost between them), so the
-   counts are exact and reproducible.
+(* Traced with the emulator (tools/singlestep_profiler.c) into an exact profile.
 
-   [Make] is applied twice through [Outer], so its functions are specialized
-   twice over (nested specialization: [Outer]'s inlined body defines [Inner] by
-   inlining [Make]). Every path through [count] executes in both
-   specializations, but with different frequencies: [Low.run] sees most values
-   far above its limit, [High.run] sees most below. Their profiles must be kept
-   apart for their layouts to come out different.
+   [Make] is specialized twice through [Outer] (nested specialization: [Outer]'s
+   inlined body defines [Inner] by inlining [Make]). [Low] and [High] run the
+   same paths through [count] with different frequencies, so their profiles must
+   stay apart for their layouts to differ.
 
-   The profile also holds the call graph: each function's entry (the trie root)
-   refined by the call sites of its real calls ([run] calling [count], [count]
-   calling [tally]). The entries of the calls inlined out ([classify] and [bump]
-   in [count]) are dropped. *)
+   The call graph has the real calls ([run] to [count], [count] to [tally]); the
+   entries of the calls inlined out ([classify] and [bump]) are dropped. *)
 
 external trace : append:bool -> string -> (unit -> 'a) -> 'a
   = "caml_singlestep_trace"
@@ -32,10 +25,8 @@ let[@inline] classify (limit : int) x =
   then 2
   else 3
 
-(* Called side by side from one arm of the match in [count]: [bump] is inlined
-   and straight-line, so nothing of it is left to carry its entry counter, which
-   is dropped; [tally] is a real call, whose callee the call graph gets from the
-   branch of the call instruction landing on its entry. *)
+(* [bump] is inlined away (its entry counter is dropped); [tally] remains a real
+   call recorded in the call graph. *)
 let[@inline] bump r = r := !r + 1
 
 let[@inline never] tally r = r := !r + 1
