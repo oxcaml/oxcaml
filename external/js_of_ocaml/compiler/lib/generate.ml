@@ -1758,6 +1758,12 @@ let rec translate_expr ctx loc x e level : (_ * J.statement_list) Expr_builder.t
       let* () = info (Const, fv) in
       return (clo, [])
   | Constant c -> return (constant ~ctx c level)
+  | Code _
+  | External_code _
+  | Set_of_closures _
+  | Project_function_slot _
+  | Project_value_slot _
+  | Apply_code _ -> Code.flambda_closures_not_supported ~by:"The JavaScript backend"
   | Special (Alias_prim name) ->
       let prim = Share.get_prim (runtime_fun ctx) name ctx.Ctx.share in
       return (prim, [])

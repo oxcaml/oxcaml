@@ -55,6 +55,15 @@ let block_deps ~info ~non_escaping ~ambiguous ~blocks pc =
                 let may_escape = Var.ISet.mem info.Global_flow.info_may_escape x in
                 if debug () then Format.eprintf "CLOSURE may-escape:%b@." may_escape;
                 if not may_escape then Var.Hashtbl.replace non_escaping x ()))
+      | Let
+          ( _
+          , ( Code _
+            | External_code _
+            | Set_of_closures _
+            | Project_function_slot _
+            | Project_value_slot _
+            | Apply_code _ ) ) ->
+          Code.flambda_closures_not_supported ~by:"The WebAssembly backend"
       | Let (_, (Prim _ | Block _ | Constant _ | Field _ | Special _))
       | Event _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ -> ())
 

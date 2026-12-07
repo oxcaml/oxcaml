@@ -182,6 +182,20 @@ end = struct
                 match x with
                 | Pv x -> Pv (s x)
                 | Pc _ -> x) )
+    | Code ({ cont; _ } as code) -> Code { code with cont = subst_cont s cont }
+    | External_code _ -> e
+    | Set_of_closures { function_slots; value_slots } ->
+        Set_of_closures
+          { function_slots = List.map function_slots ~f:(fun (slot, code) -> slot, s code)
+          ; value_slots = List.map value_slots ~f:(fun (offset, x) -> offset, s x)
+          }
+    | Project_function_slot { closure; move_from; move_to } ->
+        Project_function_slot { closure = s closure; move_from; move_to }
+    | Project_value_slot { closure; project_from; value_slot } ->
+        Project_value_slot { closure = s closure; project_from; value_slot }
+    | Apply_code { code; closure; args } ->
+        Apply_code
+          { code = s code; closure = Option.map ~f:s closure; args = List.map args ~f:s }
 
   let instr s d i =
     match i with
