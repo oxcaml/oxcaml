@@ -4,6 +4,7 @@ only in ssa_ssa/cfg.cmx.dump:
 ssa_ssa/cfg.cmx.dump:
   entry: "Cfg.side":0 body_hash:00000000
   entry: "Cfg.side":0 body_hash:00000000
+  entry: "Cfg.side":0 body_hash:00000000
   entry: "Cfg.count_down":0 body_hash:9e768388
   branch: "Cfg.count_down":0:9e768388:2:branch
   branch: "Cfg.count_down":0:9e768388:3:branch
@@ -12,6 +13,15 @@ ssa_ssa/cfg.cmx.dump:
   branch: "Cfg.count_down":0:9e768388:2:branch
   branch: "Cfg.count_down":0:9e768388:3:branch
   call: "Cfg.count_down":0:9e768388:7:call
+  entry: "Cfg.count_down":0 body_hash:9e768388
+  branch: "Cfg.count_down":0:9e768388:2:branch
+  branch: "Cfg.count_down":0:9e768388:3:branch
+  call: "Cfg.count_down":0:9e768388:7:call
+  entry: "Cfg.compare":0 body_hash:16665463
+  branch: "Cfg.compare":0:16665463:3:branch
+  branch: "Cfg.compare":0:16665463:2:branch
+  call: "Cfg.compare":0:16665463:6:call
+  call: "Cfg.compare":0:16665463:7:call
   entry: "Cfg.compare":0 body_hash:16665463
   branch: "Cfg.compare":0:16665463:3:branch
   branch: "Cfg.compare":0:16665463:2:branch
