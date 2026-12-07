@@ -33,8 +33,8 @@ module D : sig val x : int [@@deprecated "no"] end = struct let x = 1 end
 
 let w = D.x
 [%%expect.warn {|
-Line 1, characters 8-11:
-1 | let w = D.x
+Line 3, characters 8-11:
+3 | let w = D.x
             ^^^
 Alert deprecated: D.x
 no

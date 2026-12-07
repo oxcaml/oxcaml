@@ -9,6 +9,7 @@ let unique_use : 'a @ unique -> unit = fun _ -> ()
 
 let portable_use : 'a @ portable -> unit = fun _ -> ()
 [%%expect{|
+val unique_use : 'a @ unique -> unit
 val portable_use : 'a @ portable -> unit
 |}]
 
@@ -105,6 +106,7 @@ class type cla = object
 end
 
 [%%expect{|
+class cla : object method m : string end
 class type cla = object method m : string end
 |}]
 

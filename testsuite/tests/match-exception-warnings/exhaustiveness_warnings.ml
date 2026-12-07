@@ -17,11 +17,11 @@ let test_match_exhaustiveness () =
 ;;
 
 [%%expect.warn {|
-Lines 2-5, characters 4-16:
-2 | ....match None with
-3 |     | exception e -> ()
-4 |     | Some false -> ()
-5 |     | None -> ()
+Lines 8-11, characters 4-16:
+ 8 | ....match None with
+ 9 |     | exception e -> ()
+10 |     | Some false -> ()
+11 |     | None -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some true"
 |}]

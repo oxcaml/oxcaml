@@ -52,7 +52,7 @@ compiles as one native program and runs. Its header is
     *)
 
 and each top-level item may be followed by expectations, which oxpect fills
-in:
+in, about the items since the previous expectations (as in expect tests):
 
 - `[%%expect.error {|...|}]` and `[%%expect.warn {|...|}]`: the errors and
   warnings (and alerts) reported for the item, with locations relative to

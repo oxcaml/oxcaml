@@ -171,10 +171,10 @@ end = struct
   type t = {a : unit; b : unit; beta : unit; c : unit; d: unit}
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = {a : unit; b : unit; beta : unit; c : unit; d: unit}
-5 | end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   type t = {a : unit; b : unit; beta : unit; c : unit; d: unit}
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -315,10 +315,10 @@ end = struct
   type t = { alpha:int; b:int; c:int; d:int; e:int }
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = { alpha:int; b:int; c:int; d:int; e:int }
-5 | end
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   type t = { alpha:int; b:int; c:int; d:int; e:int }
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -389,10 +389,10 @@ end = struct
   type t = A: { a:'a; b:'b; x:'x } -> t
 end
 [%%expect.error {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = A: { a:'a; b:'b; x:'x } -> t
-5 | end
+Lines 8-10, characters 6-3:
+ 8 | ......struct
+ 9 |   type t = A: { a:'a; b:'b; x:'x } -> t
+10 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A : { a : 'a; b : 'b; x : 'x; } -> t end

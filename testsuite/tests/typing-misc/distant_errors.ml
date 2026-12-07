@@ -17,11 +17,11 @@ end = struct
 end
 
 [%%expect.error {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type _ t
-6 |   let f _ = ()
-7 | end
+Lines 9-12, characters 6-3:
+ 9 | ......struct
+10 |   type _ t
+11 |   let f _ = ()
+12 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type _ t val f : 'a -> unit end

@@ -352,6 +352,7 @@ kind_ portable_value = value mod portable
 
 type t : portable_value mod portable
 [%%expect{|
+kind_ portable_value = value mod portable
 type t : value mod portable
 |}]
 
@@ -359,6 +360,7 @@ kind_ abstract
 
 type t : abstract mod portable
 [%%expect{|
+kind_ abstract
 type t : abstract mod portable
 |}]
 

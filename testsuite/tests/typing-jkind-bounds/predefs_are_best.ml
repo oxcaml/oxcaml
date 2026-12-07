@@ -21,6 +21,7 @@ module M : sig type t : immutable_data end
 type q : value
 type t : immediate with q
 [%%expect{|
+type q
 type t : immediate with q
 |}]
 
