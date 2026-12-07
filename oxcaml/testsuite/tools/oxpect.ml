@@ -21,10 +21,14 @@ module Expect_kind = struct
     | Rawlambda
     | Output
 
+  (* A plain [%%expect], as in expect tests, is taken as [%%expect.type]:
+     it is written back as [%%expect.type], and the errors, warnings and
+     output that it held in an expect test go to [%%expect.error],
+     [%%expect.warn] and [%%expect.output] blocks of their own. *)
   let of_string = function
+    | "expect" | "expect.type" -> Ok Type
     | "expect.error" -> Ok Error
     | "expect.warn" -> Ok Warn
-    | "expect.type" -> Ok Type
     | "expect.lambda" -> Ok Lambda
     | "expect.rawlambda" -> Ok Rawlambda
     | "expect.output" -> Ok Output
