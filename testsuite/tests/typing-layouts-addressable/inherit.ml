@@ -326,3 +326,38 @@ Line 1, characters 23-41:
 Error: "inherit" fields are not allowed in records with "[@@represent_as_float_array]"
 |}]
 
+(**** Block indices cannot go through [inherit] fields ****)
+
+type t = { inherit a : int8# }
+let bad () = (.a)
+[%%expect{|
+type t = { inherit a : int8#; }
+Line 2, characters 15-16:
+2 | let bad () = (.a)
+                   ^
+Error: Block indices cannot go through the "inherit" field "a".
+|}]
+
+type t = { b : int; inherit a : int8# }
+let bad () = (.a)
+[%%expect{|
+type t = { b : int; inherit a : int8#; }
+Line 2, characters 15-16:
+2 | let bad () = (.a)
+                   ^
+Error: Block indices cannot go through the "inherit" field "a".
+|}]
+
+type a = #{ x : int; i : int8# }
+type b = #{ y : int; inherit a : a }
+type c = { z : int; b : b }
+let bad () = (.b.#a.#i)
+[%%expect{|
+type a = #{ x : int; i : int8#; }
+type b = #{ y : int; inherit a : a; }
+type c = { z : int; b : b; }
+Line 4, characters 18-19:
+4 | let bad () = (.b.#a.#i)
+                      ^
+Error: Block indices cannot go through the "inherit" field "a".
+|}]

@@ -325,6 +325,7 @@ type error =
         err : Modality.equate_error }
   | Block_path_polymorphic_field of
       block_path_kind * Longident.t
+  | Block_path_inherit_field of block_path_kind * Longident.t
   | Submode_failed of With_regionality.error * submode_reason
   | Curried_application_complete of
       arg_label * Mode.With_locality.error * [`Prefix|`Single_arg|`Entire_apply]
@@ -1826,6 +1827,9 @@ let check_block_path ~loc ~env kind ba uas =
     Error.log_and_raise lid.loc env err
   in
   let check_label_access lid (label : _ gen_label_description) =
+    (match label.lbl_inherit with
+     | Inherited -> error lid (Block_path_inherit_field (kind, lid.txt))
+     | Not_inherited -> ());
     (* Mutable paths to polymorphic fields would allow writing
        non-polymorphic values. Dereference patterns are not supported on
        polymorphic fields at all: we don't want polymorphic types to be the
@@ -14965,6 +14969,11 @@ let report_error ~loc env =
     Location.errorf ~loc
       "%s do not support polymorphic record fields@ (here %a)."
       (block_path_kind_name kind) quoted_longident lid
+  | Block_path_inherit_field (kind, lid) ->
+    Location.errorf ~loc
+      "%s cannot go through the %a field %a."
+      (block_path_kind_name kind) Style.inline_code "inherit"
+      quoted_longident lid
   | Submode_failed(e, submode_reason) ->
     let Mode.With_regionality.Error (ax, _) =
       Mode.With_regionality.to_simple_error
