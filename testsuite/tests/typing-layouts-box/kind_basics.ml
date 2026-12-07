@@ -405,6 +405,22 @@ Error: The value "x" has type "t" but an expression was expected of type
          representable at call sites).
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.principal {|
+external magic : ('a : any) ('b : any). 'a -> 'b = "%identity"
+  [@@layout_poly]
+
+Line 3, characters 25-32:
+3 | let f (x : t) : float# = magic x
+                             ^^^^^^^
+Error: This expression has type "('a : value_or_null)"
+       but an expression was expected of type "float#"
+       The layout of float# is float64
+         because it is the unboxed version of the primitive type float.
+       But the layout of float# must be a value layout
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
+|}]
 [%%expect.type {|
 external magic : ('a : any) ('b : any). 'a -> 'b = "%identity"
   [@@layout_poly]

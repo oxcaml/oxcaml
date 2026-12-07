@@ -64,6 +64,19 @@ Error: The value "x" has type "('a * 'b) * ('c * 'd) * (int -> int)"
          value mod portable
          because of the definition of require_portable at line 3, characters 21-56.
 |}]
+[%%expect.principal {|
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "('a * 'b) * ('c * 'd) * (int -> int)"
+       but an expression was expected of type "('e : value mod portable)"
+       The kind of ('a * 'b) * ('c * 'd) * (int -> int) is
+           value non_float mod immutable with 'a * 'b with 'c * 'd
+         because it's a tuple type.
+       But the kind of ('a * 'b) * ('c * 'd) * (int -> int) must be a subkind of
+         value mod portable
+         because of the definition of require_portable at line 3, characters 21-56.
+|}]
 
 type ('a, 'b) t = { a : 'a; b : 'b }
 let f a b (g : int -> int) =
@@ -123,6 +136,19 @@ Error: The value "x" has type "'a list * 'b option * (int -> int)"
          value mod portable
          because of the definition of require_portable at line 3, characters 21-56.
 |}]
+[%%expect.principal {|
+Line 3, characters 19-20:
+3 |   require_portable x
+                       ^
+Error: The value "x" has type "'a list * 'b option * (int -> int)"
+       but an expression was expected of type "('c : value mod portable)"
+       The kind of 'a list * 'b option * (int -> int) is
+           value non_float mod immutable with 'a list with 'b option
+         because it's a tuple type.
+       But the kind of 'a list * 'b option * (int -> int) must be a subkind of
+         value mod portable
+         because of the definition of require_portable at line 3, characters 21-56.
+|}]
 
 type 'a t_no_bound = unit
 type 'a t_with_bound = 'a option
@@ -141,6 +167,25 @@ Error: The value "g" has type "int -> int" but an expression was expected of typ
          because it's a function type.
        But the kind of int -> int must be a subkind of
            value_or_null mod portable
+         because of the definition of require_portable at line 3, characters 21-56.
+|}]
+[%%expect.principal {|
+type 'a t_no_bound = unit
+
+type 'a t_with_bound = 'a option
+
+val id : 'a -> 'a
+
+Line 5, characters 19-33:
+5 |   require_portable (id (a, b, g))
+                       ^^^^^^^^^^^^^^
+Error: This expression has type "unit * 'a t_with_bound * (int -> int)"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of unit * 'a t_with_bound * (int -> int) is
+           value non_float mod immutable with 'a t_with_bound with unit
+         because it's a tuple type.
+       But the kind of unit * 'a t_with_bound * (int -> int) must be a subkind of
+         value mod portable
          because of the definition of require_portable at line 3, characters 21-56.
 |}]
 [%%expect.type {|

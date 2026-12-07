@@ -100,6 +100,13 @@ Line 3, characters 33-44:
 Error: This constructor is at mode "nonportable", but expected to be at mode "portable".
 Hint: all argument types must mode-cross for rebinding to succeed.
 |}]
+[%%expect.principal {|
+Line 3, characters 33-44:
+3 |         exception Nonportable' = Nonportable
+                                     ^^^^^^^^^^^
+Error: This constructor is at mode "contended", but expected to be at mode "uncontended".
+Hint: all argument types must mode-cross for rebinding to succeed.
+|}]
 
 (* Rebinding with crossing types succeeds. *)
 
@@ -113,6 +120,13 @@ let (cross @ portable) () =
         exception Crossing' = Crossing
     end in
     raise (M.Crossing' [3; 4; 5])
+[%%expect.principal {|
+Line 3, characters 30-38:
+3 |         exception Crossing' = Crossing
+                                  ^^^^^^^^
+Error: This constructor is at mode "contended", but expected to be at mode "uncontended".
+Hint: all argument types must mode-cross for rebinding to succeed.
+|}]
 [%%expect.type {|
 val cross : unit -> 'a
 |}]
@@ -227,6 +241,13 @@ let (bar @ portable) () =
         exception Uncontended'' = Uncontended
     end in
     raise (M.Uncontended'' ())
+[%%expect.principal {|
+Line 3, characters 34-45:
+3 |         exception Uncontended'' = Uncontended
+                                      ^^^^^^^^^^^
+Error: This constructor is at mode "contended", but expected to be at mode "uncontended".
+Hint: all argument types must mode-cross for rebinding to succeed.
+|}]
 [%%expect.type {|
 val bar : unit -> 'a
 |}]

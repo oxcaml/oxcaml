@@ -309,6 +309,14 @@ Error: In this definition, expected parameter variances are not satisfied.
 module F(X : sig type 'a t end) = struct
   type !'a u = 'b constraint 'a = <b : _ X.t as 'b>
 end
+[%%expect.principal {|
+Line 2, characters 2-51:
+2 |   type !'a u = 'b constraint 'a = <b : _ X.t as 'b>
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this definition, expected parameter variances are not satisfied.
+       The 1st type parameter was expected to be injective,
+       but it is noninjective.
+|}]
 [%%expect.type {|
 module F :
   functor (X : sig type 'a t end) ->

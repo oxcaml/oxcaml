@@ -185,6 +185,15 @@ let _ = with_id (fun id -> id 4, id "four")
 let non_principal1 p f =
   if p then with_id f
   else f (fun x -> x)
+[%%expect.principal {|
+Line 3, characters 7-21:
+3 |   else f (fun x -> x)
+           ^^^^^^^^^^^^^^
+Warning 18 [not-principal]: applying a higher-rank function here is not
+  principal.
+
+val non_principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b
+|}]
 [%%expect.type {|
 val non_principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b
 |}];;
@@ -198,6 +207,14 @@ Line 3, characters 15-16:
                    ^
 Error: The value "f" has type "('b -> 'b) -> 'c"
        but an expression was expected of type "('a. 'a -> 'a) -> 'c"
+       The universal variable "'a" would escape its scope
+|}]
+[%%expect.principal {|
+Line 3, characters 15-16:
+3 |   else with_id f
+                   ^
+Error: The value "f" has type "('b -> 'b) -> 'c"
+       but an expression was expected of type "('a. 'a -> 'a) -> 'd"
        The universal variable "'a" would escape its scope
 |}];;
 
@@ -227,6 +244,14 @@ val principal3 : poly option list
 let non_principal3 =
   [ (Some (fun x -> x 5, x "hello") : poly option);
     Some (fun y -> y 6, y "goodbye") ]
+[%%expect.principal {|
+Line 3, characters 9-36:
+3 |     Some (fun y -> y 6, y "goodbye") ]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 18 [not-principal]: this higher-rank function is not principal.
+
+val non_principal3 : poly option list
+|}]
 [%%expect.type {|
 val non_principal3 : poly option list
 |}];;

@@ -180,6 +180,22 @@ Error: This type "int ref" should be an instance of type "('a : immutable_data)"
        But the kind of int ref must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-46.
 |}]
+[%%expect.principal {|
+Line 1, characters 13-20:
+1 | let foo (t : int ref t @ contended) = use_uncontended t
+                 ^^^^^^^
+Error: This type "int ref" should be an instance of type "('a : immutable_data)"
+       The kind of int ref is
+           mutable_data with int @@ forkable unyielding many.
+       But the kind of int ref must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-46.
+
+       The first mode-crosses less than the second along:
+         contention: mod uncontended ≰ mod contended
+         portability: mod portable with int ≰ mod portable
+         statefulness: mod stateless with int ≰ mod stateless
+         visibility: mod read_write ≰ mod immutable
+|}]
 
 let foo (t : int t @ local) = use_global t [@nontail]
 [%%expect.error {|
@@ -317,6 +333,22 @@ Error: This type "int ref" should be an instance of type "('a : immutable_data)"
        The kind of int ref is mutable_data.
        But the kind of int ref must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-73.
+|}]
+[%%expect.principal {|
+Line 1, characters 13-20:
+1 | let foo (t : int ref t @ contended) = use_uncontended t
+                 ^^^^^^^
+Error: This type "int ref" should be an instance of type "('a : immutable_data)"
+       The kind of int ref is
+           mutable_data with int @@ forkable unyielding many.
+       But the kind of int ref must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-73.
+
+       The first mode-crosses less than the second along:
+         contention: mod uncontended ≰ mod contended
+         portability: mod portable with int ≰ mod portable
+         statefulness: mod stateless with int ≰ mod stateless
+         visibility: mod read_write ≰ mod immutable
 |}]
 
 let foo (t : int t @ aliased) = use_unique t
@@ -558,11 +590,43 @@ Error: This value is "aliased" but is expected to be "unique".
 type ('a : immutable_data) t = Flat | Nested of 'a t t
 (* CR layouts v2.8: fix this. Internal ticket 6480 *)
 (* This fails in principal mode due to the ('a : immutable_data) constraint *)
+[%%expect.principal {|
+Line 1, characters 48-54:
+1 | type ('a : immutable_data) t = Flat | Nested of 'a t t
+                                                    ^^^^^^
+Error: Layout mismatch in final type declaration consistency check.
+       This is most often caused by the fact that type inference is not
+       clever enough to propagate layouts through variables in different
+       declarations. It is also not clever enough to produce a good error
+       message, so we'll say this instead:
+         The kind of 'a t is value non_float
+           because it's a boxed variant type.
+         But the kind of 'a t must be a subkind of immutable_data
+           because of the annotation on 'a in the declaration of the type t.
+       A good next step is to add a layout annotation on a parameter to
+       the declaration where this error is reported.
+|}]
 [%%expect.type {|
 type ('a : immutable_data) t = Flat | Nested of 'a t t
 |}]
 
 type ('a : immutable_data) t : immutable_data = Flat | Nested of 'a t t
+[%%expect.principal {|
+Line 1, characters 65-71:
+1 | type ('a : immutable_data) t : immutable_data = Flat | Nested of 'a t t
+                                                                     ^^^^^^
+Error: Layout mismatch in final type declaration consistency check.
+       This is most often caused by the fact that type inference is not
+       clever enough to propagate layouts through variables in different
+       declarations. It is also not clever enough to produce a good error
+       message, so we'll say this instead:
+         The kind of 'a t/2 is immutable_data with 'a t/2 t/2
+           because it's a boxed variant type.
+         But the kind of 'a t/2 must be a subkind of immutable_data
+           because of the definition of t at line 1, characters 0-71.
+       A good next step is to add a layout annotation on a parameter to
+       the declaration where this error is reported.
+|}]
 [%%expect.type {|
 type ('a : immutable_data) t = Flat | Nested of 'a t t
 |}]
@@ -573,6 +637,9 @@ val foo : int t @ contended -> unit
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
+[%%expect.principal {|
+val foo : 'a t @ contended -> unit
+|}]
 [%%expect.type {|
 val foo : ('a : immutable_data). 'a t @ contended -> unit
 |}]
@@ -812,6 +879,19 @@ val portable_pair :
 |}]
 
 let portable_nested x y = require_portability (Option.Some [x], y)
+[%%expect.principal {|
+Line 1, characters 47-62:
+1 | let portable_nested x y = require_portability (Option.Some [x], y)
+                                                   ^^^^^^^^^^^^^^^
+Error: This constructor has type "'a Option.t" = "'a option"
+       but an expression was expected of type
+         "('b : value_or_null mod portable)"
+       The kind of 'a Option.t is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a Option.t must be a subkind of
+           value_or_null mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 val portable_nested :
   ('a : value_or_null mod portable) ('b : value_or_null mod portable).
@@ -824,11 +904,33 @@ type ('a, 'b) masked = { masked : 'a @@ portable; plain : 'b; }
 |}]
 
 let portable_record (x : ('a, 'b) masked) = require_portability x
+[%%expect.principal {|
+Line 1, characters 64-65:
+1 | let portable_record (x : ('a, 'b) masked) = require_portability x
+                                                                    ^
+Error: The value "x" has type "('a, 'b) masked"
+       but an expression was expected of type "('c : value mod portable)"
+       The kind of ('a, 'b) masked is
+           immutable_data with 'a @@ portable with 'b
+         because of the definition of masked at line 1, characters 0-62.
+       But the kind of ('a, 'b) masked must be a subkind of
+           value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+
+       The first mode-crosses less than the second along:
+         portability: mod portable with 'b ≰ mod portable
+|}]
 [%%expect.type {|
 val portable_record : 'a ('b : value mod portable). ('a, 'b) masked -> unit
 |}]
 
 let masked_function (x : (int -> int, int) masked) = portable_record x
+[%%expect.principal {|
+Line 1, characters 53-68:
+1 | let masked_function (x : (int -> int, int) masked) = portable_record x
+                                                         ^^^^^^^^^^^^^^^
+Error: Unbound value "portable_record"
+|}]
 [%%expect.type {|
 val masked_function : (int -> int, int) masked -> unit
 |}]
@@ -845,9 +947,28 @@ Error: The value "x" has type "(int, int -> int) masked"
        But the kind of int -> int must be a subkind of value mod portable
          because of the definition of portable_record at line 1, characters 20-65.
 |}]
+[%%expect.principal {|
+Line 1, characters 50-65:
+1 | let masked_plain (x : (int, int -> int) masked) = portable_record x
+                                                      ^^^^^^^^^^^^^^^
+Error: Unbound value "portable_record"
+|}]
 
 type 'a shared = { ignored : 'a @@ portable; required : 'a }
 let portable_shared (x : 'a shared) = require_portability x
+[%%expect.principal {|
+type 'a shared = { ignored : 'a @@ portable; required : 'a; }
+
+Line 2, characters 58-59:
+2 | let portable_shared (x : 'a shared) = require_portability x
+                                                              ^
+Error: The value "x" has type "'a shared" but an expression was expected of type
+         "('b : value mod portable)"
+       The kind of 'a shared is immutable_data with 'a
+         because of the definition of shared at line 1, characters 0-60.
+       But the kind of 'a shared must be a subkind of value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 type 'a shared = { ignored : 'a @@ portable; required : 'a; }
 val portable_shared : ('a : value mod portable). 'a shared -> unit
@@ -878,10 +999,36 @@ Error: This definition has type "'b option -> unit" which is less general than
        But the kind of 'a must be a subkind of value mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}]
+[%%expect.principal {|
+Line 1, characters 69-70:
+1 | let universal : 'a. 'a option -> unit = fun x -> require_portability x
+                                                                         ^
+Error: The value "x" has type "'a option" but an expression was expected of type
+         "('b : value mod portable)"
+       The kind of 'a option is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a option must be a subkind of value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 
 let identity x = x
 let portable_instance x = require_portability (Option.Some (identity x))
 let function_instance = identity (fun x -> x)
+[%%expect.principal {|
+val identity : 'a -> 'a
+
+Line 2, characters 46-72:
+2 | let portable_instance x = require_portability (Option.Some (identity x))
+                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This constructor has type "'a Option.t" = "'a option"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a Option.t is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a Option.t must be a subkind of value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+
+val function_instance : '_weak1 -> '_weak1
+|}]
 [%%expect.type {|
 val identity : 'a -> 'a
 val portable_instance : ('a : value_or_null mod portable). 'a -> unit
@@ -905,10 +1052,34 @@ Error:
            value_or_null mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}]
+[%%expect.principal {|
+Line 1, characters 39-44:
+1 | let rejected () = require_portability (!weak, fun x -> x)
+                                           ^^^^^
+Error: This expression has type "'weak2 Option.t" = "'weak2 option"
+       but an expression was expected of type
+         "('a : value_or_null mod portable)"
+       The kind of 'weak2 Option.t is immutable_data with 'weak2
+         because it's a boxed variant type.
+       But the kind of 'weak2 Option.t must be a subkind of
+           value_or_null mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 
 let () = weak := Option.Some (fun x -> x)
 
 let portable_tree (x : 'a rose_tree2) = require_portability x
+[%%expect.principal {|
+Line 3, characters 60-61:
+3 | let portable_tree (x : 'a rose_tree2) = require_portability x
+                                                                ^
+Error: The value "x" has type "'a rose_tree2"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a rose_tree2 is immutable_data with 'a
+         because of the definition of rose_tree2 at lines 1-4, characters 0-32.
+       But the kind of 'a rose_tree2 must be a subkind of value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 val portable_tree : ('a : value mod portable). 'a rose_tree2 -> unit
 |}]
@@ -928,12 +1099,37 @@ Error:
 
 type 'a option_alias = 'a option
 let portable_alias (x : 'a option_alias) = require_portability x
+[%%expect.principal {|
+type 'a option_alias = 'a option
+
+Line 2, characters 63-64:
+2 | let portable_alias (x : 'a option_alias) = require_portability x
+                                                                   ^
+Error: The value "x" has type "'a option_alias" = "'a option"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a option_alias is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a option_alias must be a subkind of
+           value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 type 'a option_alias = 'a option
 val portable_alias : ('a : value mod portable). 'a option_alias -> unit
 |}]
 
 let required_list (x : 'a list require_portable) = x
+[%%expect.principal {|
+Line 1, characters 23-30:
+1 | let required_list (x : 'a list require_portable) = x
+                           ^^^^^^^
+Error: This type "'a list" should be an instance of type
+         "('b : value mod portable)"
+       The kind of 'a list is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a list must be a subkind of value mod portable
+         because of the definition of require_portable at line 12, characters 0-47.
+|}]
 [%%expect.type {|
 val required_list :
   ('a : any mod portable).
@@ -944,6 +1140,19 @@ let require_contention : ('a : value mod contended). 'a -> unit = fun _ -> ()
 let portable_contended x =
   require_portability (Option.Some x);
   require_contention [x]
+[%%expect.principal {|
+val require_contention : ('a : value mod contended). 'a -> unit
+
+Line 3, characters 22-37:
+3 |   require_portability (Option.Some x);
+                          ^^^^^^^^^^^^^^^
+Error: This constructor has type "'a Option.t" = "'a option"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a Option.t is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a Option.t must be a subkind of value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 val require_contention : ('a : value mod contended). 'a -> unit
 val portable_contended :
@@ -952,6 +1161,20 @@ val portable_contended :
 
 type ('a : bits64, 'b) boxed_bits = { bits : 'a; other : 'b }
 let portable_bits (x : ('a, 'b) boxed_bits) = require_portability x
+[%%expect.principal {|
+type ('a : bits64, 'b) boxed_bits = { bits : 'a; other : 'b; }
+
+Line 2, characters 66-67:
+2 | let portable_bits (x : ('a, 'b) boxed_bits) = require_portability x
+                                                                      ^
+Error: The value "x" has type "('a, 'b) boxed_bits"
+       but an expression was expected of type "('c : value mod portable)"
+       The kind of ('a, 'b) boxed_bits is immutable_data with 'a with 'b
+         because of the definition of boxed_bits at line 1, characters 0-61.
+       But the kind of ('a, 'b) boxed_bits must be a subkind of
+           value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 type ('a : bits64, 'b) boxed_bits = { bits : 'a; other : 'b; }
 val portable_bits :
@@ -962,6 +1185,20 @@ val portable_bits :
 type _ witness = Int : int witness
 let portable_gadt (type a) (w : a witness) (x : a option) =
   match w with Int -> require_portability (x, Option.None)
+[%%expect.principal {|
+type _ witness = Int : int witness
+
+Line 3, characters 43-44:
+3 |   match w with Int -> require_portability (x, Option.None)
+                                               ^
+Error: The value "x" has type "a option" but an expression was expected of type
+         "('a : value_or_null mod portable)"
+       The kind of a option is immutable_data with a
+         because it's a boxed variant type.
+       But the kind of a option must be a subkind of
+           value_or_null mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 type _ witness = Int : int witness
 val portable_gadt : 'a witness -> 'a option -> unit
@@ -981,6 +1218,18 @@ Error: The value "x" has type "a option" but an expression was expected of type
        But the kind of a option must be a subkind of value mod portable
          because of the definition of require_portability at line 1, characters 4-23.
 |}]
+[%%expect.principal {|
+Line 2, characters 44-45:
+2 |   (match w with Int -> require_portability (x, Option.None));
+                                                ^
+Error: The value "x" has type "a option" but an expression was expected of type
+         "('a : value_or_null mod portable)"
+       The kind of a option is immutable_data with a
+         because it's a boxed variant type.
+       But the kind of a option must be a subkind of
+           value_or_null mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 
 module Abstract : sig
   type 'a t : immutable_data with 'a
@@ -988,6 +1237,19 @@ end = struct
   type 'a t = 'a option
 end
 let portable_abstract (x : 'a Abstract.t) = require_portability x
+[%%expect.principal {|
+module Abstract : sig type 'a t : immutable_data with 'a end
+
+Line 6, characters 64-65:
+6 | let portable_abstract (x : 'a Abstract.t) = require_portability x
+                                                                    ^
+Error: The value "x" has type "'a Abstract.t"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a Abstract.t is immutable_data with 'a
+         because of the definition of t at line 2, characters 2-36.
+       But the kind of 'a Abstract.t must be a subkind of value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 module Abstract : sig type 'a t : immutable_data with 'a end
 val portable_abstract : ('a : value mod portable). 'a Abstract.t -> unit
@@ -996,6 +1258,17 @@ val portable_abstract : ('a : value mod portable). 'a Abstract.t -> unit
 let contended_portable x =
   require_contention [x];
   require_portability (Option.Some x)
+[%%expect.principal {|
+Line 2, characters 21-24:
+2 |   require_contention [x];
+                         ^^^
+Error: This constructor has type "'a list"
+       but an expression was expected of type "('b : value mod contended)"
+       The kind of 'a list is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a list must be a subkind of value mod contended
+         because of the definition of require_contention at line 1, characters 4-22.
+|}]
 [%%expect.type {|
 val contended_portable :
   ('a : value_or_null mod portable contended). 'a -> unit
@@ -1071,6 +1344,33 @@ Error:
        But the kind of 'a -> 'b must be a subkind of value mod portable
          because of the definition of escape_unboxed at line 5, characters 19-73.
 |}]
+[%%expect.principal {|
+type 'a poly_unboxed = {
+  poly_unboxed : ('b : value mod portable). 'a * 'b option;
+} [@@unboxed]
+
+Line 4, characters 62-63:
+4 | let portable_poly_unboxed (x : 'a poly_unboxed) = id_portable x
+                                                                  ^
+Error: The value "x" has type "'a poly_unboxed"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a poly_unboxed is
+           immutable_data with 'a with (type : value mod portable) option
+         because of the definition of poly_unboxed at lines 1-3, characters 0-11.
+       But the kind of 'a poly_unboxed must be a subkind of
+           value mod portable
+         because of the definition of id_portable at line 1, characters 4-15.
+
+Line 5, characters 23-44:
+5 | let escape_unboxed g = portable_poly_unboxed { poly_unboxed = (g, None) }
+                           ^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound value "portable_poly_unboxed"
+
+Line 6, characters 22-36:
+6 | let escaped_unboxed = escape_unboxed (fun x -> x)
+                          ^^^^^^^^^^^^^^
+Error: Unbound value "escape_unboxed"
+|}]
 [%%expect.type {|
 type 'a poly_unboxed = {
   poly_unboxed : ('b : value mod portable). 'a * 'b option;
@@ -1083,6 +1383,23 @@ val escape_unboxed : ('a : value mod portable). 'a -> 'a poly_unboxed
 type 'a unboxed = { v : 'a } [@@unboxed]
 type 'a unboxed_list : immutable_data = 'a unboxed list
 let portable_unboxed x = require_portability [{ v = x }]
+[%%expect.principal {|
+type 'a unboxed = { v : 'a; } [@@unboxed]
+
+type ('a : value mod forkable unyielding many stateless immutable)
+     unboxed_list =
+    'a unboxed list
+
+Line 3, characters 45-56:
+3 | let portable_unboxed x = require_portability [{ v = x }]
+                                                 ^^^^^^^^^^^
+Error: This constructor has type "'a list"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a list is immutable_data with 'a
+         because it's a boxed variant type.
+       But the kind of 'a list must be a subkind of value mod portable
+         because of the definition of require_portability at line 1, characters 4-23.
+|}]
 [%%expect.type {|
 type 'a unboxed = { v : 'a; } [@@unboxed]
 type ('a : value mod forkable unyielding many stateless immutable)

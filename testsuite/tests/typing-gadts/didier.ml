@@ -49,6 +49,15 @@ let f (type t) (x : t) (tag : t ty) =
   | Int -> x > 0
   | Bool -> x
 ;;
+[%%expect.principal {|
+Line 4, characters 12-13:
+4 |   | Bool -> x
+                ^
+Error: The value "x" has type "t" = "bool" but an expression was expected of type
+         "bool"
+       This instance of "bool" is ambiguous:
+       it would escape the scope of its equation
+|}]
 [%%expect.type {|
 val f : 't -> 't ty -> bool
 |}];;
@@ -66,6 +75,15 @@ Line 4, characters 11-16:
                ^^^^^
 Error: This expression has type "bool" but an expression was expected of type
          "t" = "int"
+|}]
+[%%expect.principal {|
+Line 4, characters 11-16:
+4 |   | Int -> x > 0
+               ^^^^^
+Error: This expression has type "bool" but an expression was expected of type
+         "t" = "int"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
 |}];;
 (* Error: This expression has type bool but an expression was expected of type
 t = int *)

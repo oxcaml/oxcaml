@@ -547,6 +547,16 @@ let f = function ~x, ~y -> x + y
 
 let g z =
   (f z, match z with ~y, ~x -> x + y)
+[%%expect.principal {|
+val f : (x:int * y:int) -> int
+
+Line 4, characters 21-27:
+4 |   (f z, match z with ~y, ~x -> x + y)
+                         ^^^^^^
+Error: This pattern matches values of type "y:'a * x:'b"
+       but a pattern was expected which matches values of type "x:int * y:int"
+       Labels "y" and "x" do not match
+|}]
 [%%expect.type {|
 val f : (x:int * y:int) -> int
 val g : (x:int * y:int) -> int * int

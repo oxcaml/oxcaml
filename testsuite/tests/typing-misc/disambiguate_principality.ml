@@ -49,6 +49,15 @@ let b =
   let x = ({ contents = { M.lbl = 3 } } : M.r ref) in
   x := { lbl = 4 }
 ;;
+[%%expect.principal {|
+Line 3, characters 7-18:
+3 |   x := { lbl = 4 }
+           ^^^^^^^^^^^
+Warning 18 [not-principal]: this type-based record disambiguation is not
+  principal.
+
+val b : unit
+|}]
 [%%expect.type {|
 val b : unit
 |}]
@@ -109,6 +118,20 @@ Line 4, characters 4-15:
         ^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
+[%%expect.principal {|
+Line 4, characters 4-15:
+4 |   | { lbl = _ } -> ()
+        ^^^^^^^^^^^
+Warning 18 [not-principal]: this type-based record disambiguation is not
+  principal.
+
+Line 4, characters 4-15:
+4 |   | { lbl = _ } -> ()
+        ^^^^^^^^^^^
+Warning 11 [redundant-case]: this match case is unused.
+
+val h : M.r -> unit
+|}]
 [%%expect.type {|
 val h : M.r -> unit
 |}]
@@ -135,6 +158,20 @@ Line 4, characters 4-15:
 4 |   | { lbl = _ } -> ()
         ^^^^^^^^^^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
+|}]
+[%%expect.principal {|
+Line 4, characters 4-15:
+4 |   | { lbl = _ } -> ()
+        ^^^^^^^^^^^
+Warning 18 [not-principal]: this type-based record disambiguation is not
+  principal.
+
+Line 4, characters 4-15:
+4 |   | { lbl = _ } -> ()
+        ^^^^^^^^^^^
+Warning 12 [redundant-subpat]: this sub-pattern is unused.
+
+val j : M.r -> unit
 |}]
 [%%expect.type {|
 val j : M.r -> unit
@@ -182,6 +219,20 @@ Line 4, characters 4-30:
         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
+[%%expect.principal {|
+Line 4, characters 17-28:
+4 |   | { contents = { lbl = _ } } -> ()
+                     ^^^^^^^^^^^
+Warning 18 [not-principal]: this type-based record disambiguation is not
+  principal.
+
+Line 4, characters 4-30:
+4 |   | { contents = { lbl = _ } } -> ()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 11 [redundant-case]: this match case is unused.
+
+val n : M.r ref -> unit
+|}]
 [%%expect.type {|
 val n : M.r ref -> unit
 |}]
@@ -208,6 +259,20 @@ Line 4, characters 4-30:
 4 |   | { contents = { lbl = _ } } -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
+|}]
+[%%expect.principal {|
+Line 4, characters 17-28:
+4 |   | { contents = { lbl = _ } } -> ()
+                     ^^^^^^^^^^^
+Warning 18 [not-principal]: this type-based record disambiguation is not
+  principal.
+
+Line 4, characters 4-30:
+4 |   | { contents = { lbl = _ } } -> ()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+Warning 12 [redundant-subpat]: this sub-pattern is unused.
+
+val p : M.r ref -> unit
 |}]
 [%%expect.type {|
 val p : M.r ref -> unit
@@ -239,6 +304,15 @@ let s arg =
   | (x : M.r ref) ->
     x := { lbl = 4 }
 ;;
+[%%expect.principal {|
+Line 4, characters 9-20:
+4 |     x := { lbl = 4 }
+             ^^^^^^^^^^^
+Warning 18 [not-principal]: this type-based record disambiguation is not
+  principal.
+
+val s : M.r ref -> unit
+|}]
 [%%expect.type {|
 val s : M.r ref -> unit
 |}]
@@ -247,6 +321,15 @@ let t = function
   | ({ contents = { M.lbl = _ } } : M.r ref) as x ->
     x := { lbl = 4 }
 ;;
+[%%expect.principal {|
+Line 3, characters 9-20:
+3 |     x := { lbl = 4 }
+             ^^^^^^^^^^^
+Warning 18 [not-principal]: this type-based record disambiguation is not
+  principal.
+
+val t : M.r ref -> unit
+|}]
 [%%expect.type {|
 val t : M.r ref -> unit
 |}]
@@ -291,6 +374,15 @@ let b =
   let x = ({ contents = A } : M.t ref) in
   x := B
 ;;
+[%%expect.principal {|
+Line 3, characters 7-8:
+3 |   x := B
+           ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val b : unit
+|}]
 [%%expect.type {|
 val b : unit
 |}]
@@ -329,6 +421,15 @@ let h x =
   | (A : M.t) -> ()
   | B -> ()
 ;;
+[%%expect.principal {|
+Line 4, characters 4-5:
+4 |   | B -> ()
+        ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val h : M.t -> unit
+|}]
 [%%expect.type {|
 val h : M.t -> unit
 |}]
@@ -350,6 +451,15 @@ let j x =
   | (A : M.t)
   | B -> ()
 ;;
+[%%expect.principal {|
+Line 4, characters 4-5:
+4 |   | B -> ()
+        ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val j : M.t -> unit
+|}]
 [%%expect.type {|
 val j : M.t -> unit
 |}]
@@ -396,6 +506,20 @@ Line 4, characters 4-20:
         ^^^^^^^^^^^^^^^^
 Warning 11 [redundant-case]: this match case is unused.
 |}]
+[%%expect.principal {|
+Line 4, characters 17-18:
+4 |   | { contents = A } -> ()
+                     ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+Line 4, characters 4-20:
+4 |   | { contents = A } -> ()
+        ^^^^^^^^^^^^^^^^
+Warning 11 [redundant-case]: this match case is unused.
+
+val n : M.t ref -> unit
+|}]
 [%%expect.type {|
 val n : M.t ref -> unit
 |}]
@@ -423,6 +547,20 @@ Line 4, characters 4-20:
         ^^^^^^^^^^^^^^^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
 |}]
+[%%expect.principal {|
+Line 4, characters 17-18:
+4 |   | { contents = A } -> ()
+                     ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+Line 4, characters 4-20:
+4 |   | { contents = A } -> ()
+        ^^^^^^^^^^^^^^^^
+Warning 12 [redundant-subpat]: this sub-pattern is unused.
+
+val p : M.t ref -> unit
+|}]
 [%%expect.type {|
 val p : M.t ref -> unit
 |}]
@@ -444,6 +582,15 @@ let s arg =
   | (x : M.t ref) ->
     x := A
 ;;
+[%%expect.principal {|
+Line 4, characters 9-10:
+4 |     x := A
+             ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val s : M.t ref -> unit
+|}]
 [%%expect.type {|
 val s : M.t ref -> unit
 |}]
@@ -459,6 +606,22 @@ Lines 1-3, characters 8-10:
 3 |     x := B
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "{contents=B}"
+|}]
+[%%expect.principal {|
+Line 3, characters 9-10:
+3 |     x := B
+             ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+Lines 1-3, characters 8-10:
+1 | ........function
+2 |   | ({ contents = M.A } : M.t ref) as x ->
+3 |     x := B
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: "{contents=B}"
+
+val t : M.t ref -> unit
 |}]
 [%%expect.type {|
 val t : M.t ref -> unit

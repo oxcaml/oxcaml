@@ -237,6 +237,10 @@ let foo (x : int @ portable) (y : int @ nonportable) =
   let y = id y in
   use_portable x;
   use_portable y
+[%%expect.principal {|
+val foo :
+  int @ [< global portable] -> int @ [> nonportable] -> unit @ [> dynamic]
+|}]
 [%%expect.type {|
 val foo : int @ [< portable] -> int @ [> nonportable] -> unit @ [> dynamic]
 |}]

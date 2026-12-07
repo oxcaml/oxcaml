@@ -61,6 +61,15 @@ let f a =
   | [||] -> ()
   | _ -> ()
 ;;
+[%%expect.principal {|
+Line 4, characters 4-8:
+4 |   | [||] -> ()
+        ^^^^
+Warning 18 [not-principal]: this type-based array disambiguation is not
+  principal.
+
+val f : Float.Array.t -> unit
+|}]
 [%%expect.type {|
 val f : Float.Array.t -> unit
 |}]

@@ -27,6 +27,14 @@ val pair : 'a expr -> 'b -> 'a eval * 'b
 |}]
 
 let p () : int * t = pair <[ 1 ]> A
+[%%expect.principal {|
+Line 1, characters 21-35:
+1 | let p () : int * t = pair <[ 1 ]> A
+                         ^^^^^^^^^^^^^^
+Error: This expression has type "int * s"
+       but an expression was expected of type "int * t"
+       Type "s" is not compatible with type "t"
+|}]
 [%%expect.type {|
 val p : unit -> int * t
 |}]
@@ -43,4 +51,12 @@ Line 1, characters 32-33:
                                     ^
 Error: The constant "1" has type "int" but an expression was expected of type
          "string"
+|}]
+[%%expect.principal {|
+Line 1, characters 24-44:
+1 | let p () : string * t = pair <[ 1 ]> (A : t)
+                            ^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "int * t"
+       but an expression was expected of type "string * t"
+       Type "<[int]> eval" = "int" is not compatible with type "string"
 |}]

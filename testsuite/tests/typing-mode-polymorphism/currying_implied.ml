@@ -50,6 +50,9 @@ val flip :
 |}]
 
 let add a b = a + b
+[%%expect.principal {|
+val add : int @ [< global] -> int @ 'm -> int @ [> dynamic]
+|}]
 [%%expect.type {|
 val add : int @ 'm -> int @ 'n -> int @ [> dynamic]
 |}]
@@ -88,6 +91,12 @@ val local_closure :
 |}]
 
 let use_and_return g x = ignore (g x); g
+[%%expect.principal {|
+val use_and_return :
+  ('a @ ([> 'm] as 'n) ->
+   'b @ ([< global many uncontended forkable unyielding read_write] as 'o)) @ [< 'p & global many] ->
+  'a @ [< 'm] -> ('a @ 'n -> 'b @ 'o) @ [> 'p | aliased]
+|}]
 [%%expect.type {|
 val use_and_return :
   ('a @ ([> 'm] as 'n) ->
@@ -126,6 +135,12 @@ val unique_closure : 'a @ [< 'm & global unique] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 let unique_cell (c @ unique) x = c.v <- x; c
+[%%expect.principal {|
+val unique_cell :
+  'a cell @ [< 'm & global unique corrupted write] ->
+  'a @ [< global many uncontended forkable unyielding read_write] ->
+  'a cell @ [> 'm]
+|}]
 [%%expect.type {|
 val unique_cell :
   'a cell @ [< 'm & global unique corrupted write] ->
@@ -141,6 +156,13 @@ val stack_args :
 |}]
 
 let aliased_return (o : < m : 't > as 'o) : 't = fun a b -> ignore (a, b); o
+[%%expect.principal {|
+val aliased_return :
+  < m : 'b @ [< global many uncontended forkable unyielding read_write] ->
+        'c @ [< global many uncontended forkable unyielding read_write] ->
+        < m : 'a > @ [> 'm mod global many forkable unyielding] as 'a > @ [< 'm mod aliased] ->
+  'a @ [> close('m) mod many | stateful]
+|}]
 [%%expect.type {|
 val aliased_return :
   (< m : 'c @ [< global many uncontended forkable unyielding read_write] ->
@@ -193,5 +215,48 @@ Error: Signature mismatch:
          'b @ [> close('m) mod many | nonportable stateful]"
        is not compatible with the type
          "(< m : 'c -> 'd -> 'e > as 'e) @ contended -> 'c -> 'd -> 'e"
+       The argument mode was expected to be "uncontended" but is "contended"
+|}]
+[%%expect.principal {|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f = aliased_return
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val f :
+             < m : 'b @ [< global many uncontended forkable unyielding read_write] ->
+                   'c @ [< global many uncontended forkable unyielding read_write] ->
+                   < m : 'a > @ [> 'm mod global many forkable unyielding]
+                   as 'a > @ [< 'm mod aliased] ->
+             'a @ [> close('m) mod many | stateful]
+         end
+       is not included in
+         sig
+           val f :
+             (< m : 'c -> 'd -> 'a > as 'a) @ contended ->
+             'c -> 'd -> (< m : 'c -> 'd -> 'b > as 'b)
+         end
+       Values do not match:
+         val f :
+           < m : 'b @ [< global many uncontended forkable unyielding read_write] ->
+                 'c @ [< global many uncontended forkable unyielding read_write] ->
+                 < m : 'a > @ [> 'm mod global many forkable unyielding]
+                 as 'a > @ [< 'm mod aliased] ->
+           'a @ [> close('m) mod many | stateful]
+       is not included in
+         val f :
+           (< m : 'c -> 'd -> 'a > as 'a) @ contended ->
+           'c -> 'd -> (< m : 'c -> 'd -> 'b > as 'b)
+       The type
+         "< m : 'b @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
+               ('c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
+                < m : 'a > @ [< global uncontended read_write > 'm mod global many forkable unyielding | nonportable stateful dynamic]) @ [< global many forkable unyielding > nonportable stateful dynamic]
+               as 'a > @ [< 'm mod aliased & uncontended read_write] ->
+         'a @ [> close('m) mod many | nonportable stateful]"
+       is not compatible with the type
+         "(< m : 'b -> 'c -> 'd > as 'd) @ contended ->
+         'b -> 'c -> (< m : 'b -> 'c -> 'e > as 'e)"
        The argument mode was expected to be "uncontended" but is "contended"
 |}]

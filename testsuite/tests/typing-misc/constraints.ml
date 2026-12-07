@@ -11,6 +11,17 @@ Line 3, characters 0-32:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type abbreviation "t" is cyclic:
          "('a t as 'b) t as 'a" contains "'b"
+|}]
+[%%expect.principal {|
+Line 3, characters 0-32:
+3 | type 'a t = [`A of 'a t t] as 'a;; (* fails *)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This recursive type is not regular.
+       The type constructor "t" is defined as
+         type "'b t"
+       but it is used as
+         "([ `A of 'a ] as 'b) t t as 'a".
+       All uses need to match the definition for the recursive type to be regular.
 |}];;
 type 'a t = [`A of 'a t t];; (* fails *)
 [%%expect.error {|
@@ -41,6 +52,9 @@ Error: The definition of "t" contains a cycle:
          "'a t as 'a" contains "'a"
 |}];;
 type 'a t = [`A of 'a] as 'a;;
+[%%expect.principal {|
+type !'a t = [ `A of 'b ] as 'b constraint 'a = [ `A of 'a ]
+|}]
 [%%expect.type {|
 type !'a t = 'a constraint 'a = [ `A of 'a ]
 |}];;
@@ -107,6 +121,21 @@ Line 6, characters 8-17:
             ^^^^^^^^^
 Error: This expression has type
          "(<  > PR6505a.is_an_object, <  > PR6505a.is_an_object) PR6505a.abs"
+       It has no method "bang"
+|}]
+[%%expect.principal {|
+module PR6505a :
+  sig
+    type !'o is_an_object = 'o constraint 'o = < .. >
+    type (!'a, !'b) abs = 'b constraint 'a = 'b is_an_object
+      constraint 'b = < .. >
+    val y : (<  >, <  >) abs
+  end
+
+Line 6, characters 8-17:
+6 | let _ = PR6505a.y#bang;; (* fails *)
+            ^^^^^^^^^
+Error: This expression has type "(<  >, <  >) PR6505a.abs"
        It has no method "bang"
 |}]
 [%%expect.type {|
@@ -294,6 +323,13 @@ Error: The class constraints are not consistent.
 (* #11101 *)
 type ('node,'self) extension = < node: 'node; self: 'self > as 'self
 type 'ext node = < > constraint 'ext = ('ext node, 'self) extension;;
+[%%expect.principal {|
+type (+!'node, !'a) extension = < node : 'node; self : 'b > as 'b
+  constraint 'a = < node : 'node; self : 'a >
+
+type !'a node = <  >
+  constraint 'a = ('a node, < node : 'a node; self : 'b > as 'b) extension
+|}]
 [%%expect.type {|
 type (+!'node, !'a) extension = 'a
   constraint 'a = < node : 'node; self : 'a >

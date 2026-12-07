@@ -113,6 +113,18 @@ module Bounded = struct
       incr r;
       !r
 end
+[%%expect.principal {|
+module Bounded :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm]
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm]
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased]
+    val tick : unit -> int @ [> aliased nonportable stateful dynamic]
+  end
+|}]
 [%%expect.type {|
 module Bounded :
   sig
@@ -127,6 +139,20 @@ module Bounded :
 |}]
 
 module Bounded_self : module type of Bounded = Bounded
+[%%expect.principal {|
+module Bounded_self :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
+      stateless
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
+      stateless
+    val tick : unit -> int @ [> aliased nonportable stateful dynamic]
+  end
+|}]
 [%%expect.type {|
 module Bounded_self :
   sig
@@ -155,6 +181,20 @@ module Bounded_restruct : module type of Bounded = struct
       incr r;
       !r
 end
+[%%expect.principal {|
+module Bounded_restruct :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
+      stateless
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
+      stateless
+    val tick : unit -> int @ [> aliased nonportable stateful dynamic]
+  end
+|}]
 [%%expect.type {|
 module Bounded_restruct :
   sig
@@ -445,6 +485,33 @@ Error: Signature mismatch:
          sig val f : unit -> int @@ portable end @ nonportable
        Values do not match:
          val f : unit @ 'm -> int @ [> dynamic] (* in a structure at nonportable *)
+       is not included in
+         val f : unit -> int @@ portable (* in a structure at nonportable *)
+       The first is "nonportable"
+         because it contains a usage (of the value "r" at line 7, characters 9-10)
+         which is expected to be "uncontended".
+       However, the second is "portable".
+|}]
+[%%expect.principal {|
+Lines 3-9, characters 6-3:
+3 | ......struct
+4 |   let r = ref 0
+5 |
+6 |   let f () =
+7 |     incr r;
+8 |     !r
+9 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig
+           val r : int ref
+           val f :
+             unit @ 'm -> int @ [> aliased nonportable stateful dynamic]
+         end @ nonportable
+       is not included in
+         sig val f : unit -> int @@ portable end @ nonportable
+       Values do not match:
+         val f : unit @ 'm -> int @ [> aliased nonportable stateful dynamic] (* in a structure at nonportable *)
        is not included in
          val f : unit -> int @@ portable (* in a structure at nonportable *)
        The first is "nonportable"

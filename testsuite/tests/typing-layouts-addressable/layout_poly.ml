@@ -51,6 +51,19 @@ Error: The value "x" has type "b8" but an expression was expected of type
        But the layout of b8 must be addressable
          because we must know concretely how to return a function result.
 |}]
+[%%expect.principal {|
+Line 1, characters 34-35:
+1 | let bad (x : b8) = id_addressable x
+                                      ^
+Error: The value "x" has type "b8" but an expression was expected of type
+         "('a : '_representable_layout_1 addressable)"
+       The layout of b8 is bits8
+         because of the definition of b8 at line 3, characters 0-15.
+       But the layout of b8 must be addressable
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
+|}]
 
 let bad (x : float#) = id_addressable x
 [%%expect.error {|
@@ -63,6 +76,19 @@ Error: The value "x" has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be addressable
          because we must know concretely how to return a function result.
+|}]
+[%%expect.principal {|
+Line 1, characters 38-39:
+1 | let bad (x : float#) = id_addressable x
+                                          ^
+Error: The value "x" has type "float#" but an expression was expected of type
+         "('a : '_representable_layout_2 addressable)"
+       The layout of float# is float64
+         because it is the unboxed version of the primitive type float.
+       But the layout of float# must be addressable
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
 |}]
 
 (* ...including at an unboxed product with an unaddressable component *)
@@ -78,6 +104,22 @@ Error: The value "x" has type "#(float# * string)"
          because it is an unboxed tuple.
        But the layout of #(float# * string) must be addressable
          because we must know concretely how to return a function result.
+       Note: The kinds mutable_data, immutable_data, and sync_data have
+       the layout value non_float.
+|}]
+[%%expect.principal {|
+Line 1, characters 50-51:
+1 | let bad (x : #(float# * string)) = id_addressable x
+                                                      ^
+Error: The value "x" has type "#(float# * string)"
+       but an expression was expected of type
+         "('a : '_representable_layout_3 addressable)"
+       The layout of #(float# * string) is float64 & value non_float
+         because it is an unboxed tuple.
+       But the layout of #(float# * string) must be addressable
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -164,6 +206,19 @@ Error: The value "x" has type "int64_u" but an expression was expected of type
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
+[%%expect.principal {|
+Line 1, characters 30-52:
+1 | let bad (x : int64_u) : b8a = magic_to_addressable x
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "('a : bits64)"
+       but an expression was expected of type "b8a"
+       The layout of b8a is bits8 addressable
+         because of the definition of b8a at line 1, characters 0-28.
+       But the layout of b8a must be a sublayout of bits64
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
+|}]
 
 (* CR layouts: Meets for addressable are incomplete! See
    [Jkind.Layout.intersection].
@@ -211,6 +266,9 @@ Error: The value "y" has type "b8a" but an expression was expected of type
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
+|}]
+[%%expect.principal {|
+val bad : b8a -> b8a
 |}]
 
 (* okay if we constrain the kind earlier *)
@@ -306,6 +364,22 @@ Error: The value "y" has type "b8 mixed_pair"
          because of the definition of mixed_pair at line 1, characters 0-52.
        But the layout of b8 mixed_pair must be addressable
          because we must know concretely how to return a function result.
+       Note: The kinds mutable_data, immutable_data, and sync_data have
+       the layout value non_float.
+|}]
+[%%expect.principal {|
+Line 1, characters 45-46:
+1 | let bad (y : b8 mixed_pair) = id_addressable y
+                                                 ^
+Error: The value "y" has type "b8 mixed_pair"
+       but an expression was expected of type
+         "('a : ('_representable_layout_5 & value_or_null) addressable)"
+       The layout of b8 mixed_pair is bits8 & value non_float
+         because of the definition of mixed_pair at line 1, characters 0-52.
+       But the layout of b8 mixed_pair must be addressable
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]

@@ -1966,6 +1966,19 @@ Error: This type "string t" = "#(string u * string u)"
        But the kind of string t must be a subkind of any mod global
          because of the definition of needs_any_mod_global at line 4, characters 0-47.
 |}]
+[%%expect.principal {|
+Line 1, characters 19-27:
+1 | type should_fail = string t needs_any_mod_global
+                       ^^^^^^^^
+Error: This type "string t" = "#(string u * string u)"
+       should be an instance of type "('a : any mod global)"
+       The kind of string t is
+           (value mod everything) non_float mod dynamic with string u
+           & (value mod everything) non_float mod dynamic with string u
+         because it is an unboxed tuple.
+       But the kind of string t must be a subkind of any mod global
+         because of the definition of needs_any_mod_global at line 4, characters 0-47.
+|}]
 (* CR layouts v7.1: The appearance of [immediate] above is regrettable. *)
 
 type ('a : any mod external_) t
@@ -1981,6 +1994,26 @@ Error: This type "#(int * string * int)" should be an instance of type
            immutable_data non_pointer
            & immutable_data
            & immutable_data non_pointer
+         because it is an unboxed tuple.
+       But the kind of #(int * string * int) must be a subkind of
+           any mod external_
+         because of the definition of t at line 1, characters 0-31.
+|}]
+[%%expect.principal {|
+type ('a : any mod external_) t
+
+Line 3, characters 9-30:
+3 | type s = #(int * string * int) t
+             ^^^^^^^^^^^^^^^^^^^^^
+Error: This type "#(int * string * int)" should be an instance of type
+         "('a : any mod external_)"
+       The kind of #(int * string * int) is
+           immediate mod dynamic with int with string
+           & (value mod everything) non_float
+               mod dynamic
+               with int
+               with string
+           & immediate mod dynamic with int with string
          because it is an unboxed tuple.
        But the kind of #(int * string * int) must be a subkind of
            any mod external_
@@ -2516,6 +2549,25 @@ Error: The value "x" has type "#(int * int)"
          representable at call sites).
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.principal {|
+external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity"
+  [@@layout_poly]
+
+Line 2, characters 50-61:
+2 | let bad (x : #(int * int)) : #(int * int * int) = magic_any x
+                                                      ^^^^^^^^^^^
+Error: This expression has type "('a : value_or_null & value_or_null)"
+       but an expression was expected of type "#(int * int * int)"
+       The layout of #(int * int * int) is
+           value non_pointer & value non_pointer & value non_pointer
+         because it is an unboxed tuple.
+       But the layout of #(int * int * int) must be a sublayout of
+           value & value
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
+       Note: The layout of immediate is value non_pointer.
+|}]
 [%%expect.type {|
 external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity"
   [@@layout_poly]
@@ -2534,6 +2586,25 @@ Error: The value "x" has type "#(int# * int)"
          because it is an unboxed tuple.
        But the layout of #(int# * int) must be a sublayout of
            value & value & value
+         because it's the layout polymorphic type in an external declaration
+         ([@layout_poly] forces all variables of layout 'any' to be
+         representable at call sites).
+       Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.principal {|
+external magic_any : ('a : any) ('b : any). 'a -> 'b = "%identity"
+  [@@layout_poly]
+
+Line 2, characters 51-62:
+2 | let bad (x : #(int# * int)) : #(int * int * int) = magic_any x
+                                                       ^^^^^^^^^^^
+Error: This expression has type "('a : untagged_immediate & value_or_null)"
+       but an expression was expected of type "#(int * int * int)"
+       The layout of #(int * int * int) is
+           value non_pointer & value non_pointer & value non_pointer
+         because it is an unboxed tuple.
+       But the layout of #(int * int * int) must be a sublayout of
+           untagged_immediate & value
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).

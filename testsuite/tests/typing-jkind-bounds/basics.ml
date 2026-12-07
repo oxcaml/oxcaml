@@ -1696,6 +1696,23 @@ Error: This constructor has type "'a t" but an expression was expected of type
        But the kind of 'a t must be a subkind of value mod portable
          because of the definition of require_portable at line 2, characters 21-57.
 |}]
+[%%expect.principal {|
+val id : 'a -> 'a
+
+val require_portable : ('a : value mod portable). 'a -> unit
+
+type 'a t = Box of 'a
+
+Lines 11-12, characters 4-10:
+11 | ....(Box x)
+12 |      |> id
+Error: This expression has type "int t" but an expression was expected of type
+         "('a : value mod portable)"
+       The kind of int t is immutable_data with int
+         because of the definition of t at line 3, characters 0-21.
+       But the kind of int t must be a subkind of value mod portable
+         because of the definition of require_portable at line 2, characters 21-57.
+|}]
 [%%expect.type {|
 val id : 'a -> 'a
 val require_portable : ('a : value mod portable). 'a -> unit
@@ -1727,6 +1744,23 @@ Error: This constructor has type "'a t" but an expression was expected of type
        The kind of 'a t is immutable_data with 'a
          because of the definition of t at line 3, characters 0-21.
        But the kind of 'a t must be a subkind of value mod portable
+         because of the definition of require_portable at line 2, characters 21-57.
+|}]
+[%%expect.principal {|
+val id : 'a -> 'a
+
+val require_portable : ('a : value mod portable). 'a -> unit
+
+type 'a t = Box of 'a
+
+Lines 11-12, characters 4-10:
+11 | ....(Box x)
+12 |      |> id
+Error: This expression has type "int t" but an expression was expected of type
+         "('a : value mod portable)"
+       The kind of int t is immutable_data with int
+         because of the definition of t at line 3, characters 0-21.
+       But the kind of int t must be a subkind of value mod portable
          because of the definition of require_portable at line 2, characters 21-57.
 |}]
 [%%expect.type {|

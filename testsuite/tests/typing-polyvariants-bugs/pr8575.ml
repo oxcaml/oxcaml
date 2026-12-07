@@ -13,6 +13,15 @@ let test () =
   | A as a -> `A_t a
   | B when false -> `Onoes
   | B -> if Random.bool () then `Onoes else `A_t B;;
+[%%expect.principal {|
+Line 5, characters 49-50:
+5 |   | B -> if Random.bool () then `Onoes else `A_t B;;
+                                                     ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val test : unit -> [> `A_t of A.t | `Onoes ]
+|}]
 [%%expect.type {|
 val test : unit -> [> `A_t of A.t | `Onoes ]
 |}]
@@ -22,6 +31,15 @@ let test () =
   | B when false -> `Onoes
   | A as a -> `A_t a
   | B -> if Random.bool () then `Onoes else `A_t B;;
+[%%expect.principal {|
+Line 5, characters 49-50:
+5 |   | B -> if Random.bool () then `Onoes else `A_t B;;
+                                                     ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val test : unit -> [> `A_t of A.t | `Onoes ]
+|}]
 [%%expect.type {|
 val test : unit -> [> `A_t of A.t | `Onoes ]
 |}]

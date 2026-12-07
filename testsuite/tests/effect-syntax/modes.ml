@@ -133,6 +133,18 @@ Line 2, characters 8-15:
 Alert unsafe_effects: Stdlib.Effect.perform
 Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
 |}]
+[%%expect.principal {|
+Line 2, characters 8-15:
+2 |   match perform Need_ref with
+            ^^^^^^^
+Alert unsafe_effects: Stdlib.Effect.perform
+Use [Effect.Safe.perform]. [Effect.perform] may not function correctly on Js_of_ocaml
+
+Line 4, characters 37-57:
+4 |   | effect Need_ref, k -> use_unique (continue k (ref 0))
+                                         ^^^^^^^^^^^^^^^^^^^^
+Error: This value is "aliased" but is expected to be "unique".
+|}]
 
 (* An effect continuation is legacy, not portable. *)
 let () =

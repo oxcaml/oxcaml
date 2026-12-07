@@ -33,6 +33,9 @@ p#get_x;;
 |}];;
 
 let q = Oo.copy p;;
+[%%expect.principal {|
+val q : < get_x : int; move : int -> unit >
+|}]
 [%%expect.type {|
 val q : point
 |}];;
@@ -175,6 +178,10 @@ class ['a] circle :
 |}];;
 
 let (c, c') = (new circle p, new circle p');;
+[%%expect.principal {|
+val c : point circle
+val c' : < color : string; get_x : int; move : int -> unit > circle
+|}]
 [%%expect.type {|
 val c : point circle
 val c' : color_point circle

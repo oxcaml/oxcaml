@@ -156,6 +156,31 @@ Error: Signature mismatch:
          which is expected to be "read_write".
        However, the second is "stateless".
 |}]
+[%%expect.principal {|
+Lines 8-12, characters 33-5:
+ 8 | .................................struct
+ 9 |     let y = ref 42
+10 |     let z = fun x -> ignore !y; x
+11 |     let x = fun x -> ignore !y; x
+12 |   end
+Error: Signature mismatch:
+       Modules do not match:
+         sig val y : int ref val z : 'a -> 'a val x : 'a -> 'a end @ stateful
+       is not included in
+         sig
+           val y : int ref
+           val z : 'a -> 'a
+           val x : 'a -> 'a @@ stateless
+         end @ stateful
+       Values do not match:
+         val x : 'a -> 'a (* in a structure at stateful *)
+       is not included in
+         val x : 'a -> 'a @@ stateless (* in a structure at stateful *)
+       The first is "stateful"
+         because it contains a usage (of the value "y" at line 11, characters 29-30)
+         which is expected to be "read_write".
+       However, the second is "stateless".
+|}]
 
 module Module_type_of_monadic = struct
     module M = struct
@@ -193,6 +218,21 @@ issue. See
 https://github.com/oxcaml/oxcaml/pull/3922#discussion_r2059000469
 *)
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+module Module_type_nested :
+  sig
+    module M :
+      sig
+        val x : 'a -> 'a @@ stateless
+        module N : sig val y : string ref end
+      end
+    module M' :
+      sig
+        val x : 'a -> 'a @@ stateless
+        module N : sig val y : string ref end
+      end @@ stateless contended
+  end
+|}]
 [%%expect.type {|
 module Module_type_nested :
   sig
@@ -274,6 +314,23 @@ Error: Signature mismatch:
          sig val x : string ref end @ uncontended
        Values do not match:
          val x : string ref @@ stateless contended (* in a structure at uncontended *)
+       is not included in
+         val x : string ref (* in a structure at uncontended *)
+       The first is "contended"
+       but the second is "uncontended".
+|}]
+[%%expect.principal {|
+Lines 4-6, characters 22-5:
+4 | ......................struct
+5 |       let x @ contended = ref "hello"
+6 |   end
+Error: Signature mismatch:
+       Modules do not match:
+         sig val x : string ref @@ contended end @ uncontended
+       is not included in
+         sig val x : string ref end @ uncontended
+       Values do not match:
+         val x : string ref @@ contended (* in a structure at uncontended *)
        is not included in
          val x : string ref (* in a structure at uncontended *)
        The first is "contended"

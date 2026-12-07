@@ -201,6 +201,26 @@ Error: This type "a" = "int ref" should be an instance of type
        But the kind of a must be a subkind of immutable_data
          because of the definition of t at line 2, characters 0-28.
 |}]
+[%%expect.principal {|
+type a = int ref
+
+type ('a : immutable_data) t
+
+Line 3, characters 11-12:
+3 | let f () : a t = failwith ""
+               ^
+Error: This type "a" = "int ref" should be an instance of type
+         "('a : immutable_data)"
+       The kind of a is mutable_data with int @@ forkable unyielding many.
+       But the kind of a must be a subkind of immutable_data
+         because of the definition of t at line 2, characters 0-28.
+
+       The first mode-crosses less than the second along:
+         contention: mod uncontended ≰ mod contended
+         portability: mod portable with int ≰ mod portable
+         statefulness: mod stateless with int ≰ mod stateless
+         visibility: mod read_write ≰ mod immutable
+|}]
 [%%expect.type {|
 type a = int ref
 type ('a : immutable_data) t
@@ -219,6 +239,30 @@ Error: This type "(int -> int) u" should be an instance of type
          because of the definition of u at line 1, characters 0-33.
        But the kind of (int -> int) u must be a subkind of immutable_data
          because of the definition of t at line 2, characters 0-28.
+|}]
+[%%expect.principal {|
+type 'a u = Foo of 'a @@ portable
+
+type ('a : immutable_data) t
+
+Line 3, characters 11-25:
+3 | let f () : (int -> int) u t = failwith ""
+               ^^^^^^^^^^^^^^
+Error: This type "(int -> int) u" should be an instance of type
+         "('a : immutable_data)"
+       The kind of (int -> int) u is
+           immutable_data with int -> int @@ portable
+         because of the definition of u at line 1, characters 0-33.
+       But the kind of (int -> int) u must be a subkind of immutable_data
+         because of the definition of t at line 2, characters 0-28.
+
+       The first mode-crosses less than the second along:
+         linearity: mod many with int -> int ≰ mod many
+         contention: mod contended with int -> int ≰ mod contended
+         forkable: mod forkable with int -> int ≰ mod forkable
+         yielding: mod unyielding with int -> int ≰ mod unyielding
+         statefulness: mod stateless with int -> int ≰ mod stateless
+         visibility: mod immutable with int -> int ≰ mod immutable
 |}]
 [%%expect.type {|
 type 'a u = Foo of 'a @@ portable

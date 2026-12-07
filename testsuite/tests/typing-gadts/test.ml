@@ -366,6 +366,15 @@ module Propagation = struct
     in r
 end
 ;;
+[%%expect.principal {|
+Line 13, characters 19-20:
+13 |     | BoolLit b -> b
+                        ^
+Error: The value "b" has type "bool" but an expression was expected of type
+         "s" = "bool"
+       This instance of "bool" is ambiguous:
+       it would escape the scope of its equation
+|}]
 [%%expect.type {|
 module Propagation :
   sig
@@ -440,6 +449,15 @@ Error: The constant "1" has type "int" but an expression was expected of type
          "a" = "int"
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.principal {|
+Line 2, characters 18-30:
+2 |   function Int -> ky (1 : a) 1  (* fails *)
+                      ^^^^^^^^^^^^
+Error: This expression has type "a" = "int"
+       but an expression was expected of type "'a"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
 |}];;
 
 let test : type a. a t -> a = fun x ->
@@ -454,6 +472,15 @@ Error: The constant "1" has type "int" but an expression was expected of type
          "a" = "int"
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.principal {|
+Line 2, characters 30-42:
+2 |   let r = match x with Int -> ky (1 : a) 1  (* fails *)
+                                  ^^^^^^^^^^^^
+Error: This expression has type "a" = "int"
+       but an expression was expected of type "'a"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
 |}];;
 
 let test : type a. a t -> a = fun x ->
@@ -466,6 +493,14 @@ Line 2, characters 35-42:
                                        ^^^^^^^
 Error: This expression has type "a" = "int"
        but an expression was expected of type "int"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
+|}]
+[%%expect.principal {|
+Line 2, characters 30-42:
+2 |   let r = match x with Int -> ky 1 (1 : a)  (* fails *)
+                                  ^^^^^^^^^^^^
+Error: This expression has type "int" but an expression was expected of type "'a"
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
 |}];;
@@ -542,6 +577,16 @@ Line 4, characters 47-48:
                                                    ^
 Error: The value "u" has type "int option ref"
        but an expression was expected of type "a option ref"
+       Type "int" is not compatible with type "a" = "int"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
+|}]
+[%%expect.principal {|
+Line 4, characters 46-48:
+4 |   begin match x with Int -> u := Some 1; r := !u end;
+                                                  ^^
+Error: This expression has type "int option"
+       but an expression was expected of type "a option"
        Type "int" is not compatible with type "a" = "int"
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
@@ -747,6 +792,16 @@ let f : type a b. (a,b) eq -> < m : a; .. > -> < m : b > =
     ignore (o : < m : a >);
     let r : < m : b > = match eq with Eq -> o in (* fail with principal *)
     r;;
+[%%expect.principal {|
+Line 4, characters 44-45:
+4 |     let r : < m : b > = match eq with Eq -> o in (* fail with principal *)
+                                                ^
+Error: The value "o" has type "< m : a >" but an expression was expected of type
+         "< m : b >"
+       Type "a" is not compatible with type "b" = "a"
+       This instance of "a" is ambiguous:
+       it would escape the scope of its equation
+|}]
 [%%expect.type {|
 val f : ('a, 'b) eq -> < m : 'a > -> < m : 'b >
 |}];;
@@ -838,6 +893,16 @@ Error: This expression has type
          "('a, 'b) eq -> [> `A of 'a | `B ] -> [ `A of 'b | `B ]"
        The second variant type is bound to the universal type variable "'c",
        it cannot be closed
+|}]
+[%%expect.principal {|
+Line 4, characters 49-50:
+4 |     let r : [`A of b | `B] = match eq with Eq -> o in (* fail with principal *)
+                                                     ^
+Error: The value "o" has type "[ `A of a | `B ]"
+       but an expression was expected of type "[ `A of b | `B ]"
+       Type "a" is not compatible with type "b" = "a"
+       This instance of "a" is ambiguous:
+       it would escape the scope of its equation
 |}];;
 
 let f : type a b. (a,b) eq -> [> `A of a | `B] -> [`A of b | `B] =
@@ -1091,6 +1156,15 @@ Line 3, characters 2-26:
 Error: This expression has type "< bar : int; foo : int; .. >"
        but an expression was expected of type "'a"
        The type constructor "$1" would escape its scope
+|}]
+[%%expect.principal {|
+Line 3, characters 2-26:
+3 |   (x:<foo:int;bar:int;..>)
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "< bar : int; foo : int; .. >"
+       but an expression was expected of type "'a"
+       This instance of "$1" is ambiguous:
+       it would escape the scope of its equation
 |}];;
 
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) : t =
@@ -1105,6 +1179,15 @@ let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
   let IF_constr, IB_constr = e, e' in
   x, x#foo, x#bar
 ;;
+[%%expect.principal {|
+Line 3, characters 5-10:
+3 |   x, x#foo, x#bar
+         ^^^^^
+Error: The method call "x#foo" has type "int"
+       but an expression was expected of type "'a"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
+|}]
 [%%expect.type {|
 val g : 't -> 't int_foo -> 't int_bar -> 't * int * int
 |}];;

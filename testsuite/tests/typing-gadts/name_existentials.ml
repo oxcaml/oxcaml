@@ -150,6 +150,13 @@ Line 3, characters 71-72:
 Error: The value "x" has type "b ty" but an expression was expected of type "$1 ty"
        Type "b" = "$0" is not compatible with type "$1"
 |}]
+[%%expect.principal {|
+Line 3, characters 54-72:
+3 | | Pair (type b c) (x, y : b ty * c ty) -> (example x, example (*error*)x)
+                                                          ^^^^^^^^^^^^^^^^^^
+Error: This expression has type "b" = "$0" but an expression was expected of type
+         "$1"
+|}]
 
 type _ th =
   | Thunk : 'a * ('a -> 'b) -> 'b th

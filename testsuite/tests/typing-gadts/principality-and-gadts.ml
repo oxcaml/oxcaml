@@ -43,6 +43,21 @@ let f (type a) t (x : a) =
   | IntLit, n -> n+1
   | BoolLit, b -> 1
 ;;
+[%%expect.principal {|
+Line 4, characters 4-10:
+4 |   | IntLit, n -> n+1
+        ^^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "int" and "a" as equal. But the knowledge of these types is not principal.
+
+Line 5, characters 4-11:
+5 |   | BoolLit, b -> 1
+        ^^^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "bool" and "a" as equal. But the knowledge of these types is not principal.
+
+val f : 'a t -> 'a -> int
+|}]
 [%%expect.type {|
 val f : 'a t -> 'a -> int
 |}]
@@ -53,6 +68,15 @@ let f (type a) t (x : a) =
   | IntLit, n -> n+1
   | _, _ -> 1
 ;;
+[%%expect.principal {|
+Line 4, characters 4-10:
+4 |   | IntLit, n -> n+1
+        ^^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "int" and "a" as equal. But the knowledge of these types is not principal.
+
+val f : 'a t -> 'a -> int
+|}]
 [%%expect.type {|
 val f : 'a t -> 'a -> int
 |}]
@@ -112,6 +136,16 @@ let f1 t1 =
   match t1 with
   | AB -> true
   | MAB -> false;;
+[%%expect.principal {|
+Line 6, characters 4-7:
+6 |   | MAB -> false;;
+        ^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "unit M.mab" and "unit ab" as equal. But the knowledge of these types is not
+  principal.
+
+val f1 : unit ab M.t -> bool
+|}]
 [%%expect.type {|
 val f1 : unit ab M.t -> bool
 |}]
@@ -121,6 +155,22 @@ let f2 (type x) t1 =
   match t1 with
   | AB -> true
   | MAB -> false;;
+[%%expect.principal {|
+Line 4, characters 4-6:
+4 |   | AB -> true
+        ^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "unit ab" and "x" as equal. But the knowledge of these types is not principal.
+
+Line 5, characters 4-7:
+5 |   | MAB -> false;;
+        ^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "unit M.mab" and "x" as equal. But the knowledge of these types is not
+  principal.
+
+val f2 : 'x M.t -> bool
+|}]
 [%%expect.type {|
 val f2 : 'x M.t -> bool
 |}]
@@ -131,6 +181,16 @@ let f3 t1 =
   match t1 with
   | AB -> true
   | MAB -> false;;
+[%%expect.principal {|
+Line 5, characters 4-7:
+5 |   | MAB -> false;;
+        ^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "unit M.mab" and "unit ab" as equal. But the knowledge of these types is not
+  principal.
+
+val f3 : unit ab M.t -> bool
+|}]
 [%%expect.type {|
 val f3 : unit ab M.t -> bool
 |}]
@@ -151,6 +211,16 @@ val g1 : ('x, int option) eq -> 'x -> int option
 let g2 (type x) (e : (x, _ option) eq) (x : x) : int option =
    ignore (e : (x, int option) eq);
    let Refl = e in x;;
+[%%expect.principal {|
+Line 3, characters 7-11:
+3 |    let Refl = e in x;;
+           ^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "x" and "int option" as equal. But the knowledge of these types is not
+  principal.
+
+val g2 : ('x, int option) eq -> 'x -> int option
+|}]
 [%%expect.type {|
 val g2 : ('x, int option) eq -> 'x -> int option
 |}]
@@ -176,14 +246,21 @@ let () =
   match [] with
   | [ { a = 3; _ } ; { b = F; _ }] -> ()
   | _ -> ();;
+[%%expect.principal {|
+Line 3, characters 27-28:
+3 |   | [ { a = 3; _ } ; { b = F; _ }] -> ()
+                               ^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "Foo.t" and "int" as equal. But the knowledge of these types is not principal.
+|}]
 
 let () =
   match [] with
   | [ { b = F; _ } ; { a = 3; _ }] -> ()
   | _ -> ();;
 [%%expect.error {|
-Line 8, characters 27-28:
-8 |   | [ { b = F; _ } ; { a = 3; _ }] -> ()
+Line 3, characters 27-28:
+3 |   | [ { b = F; _ } ; { a = 3; _ }] -> ()
                                ^
 Error: This pattern matches values of type "int"
        but a pattern was expected which matches values of type "Foo.t"
@@ -203,12 +280,26 @@ let () =
   | [ { a = 3; _ }; { b = Refl3 ; _ }] -> ()
   | _ -> ()
 ;;
+[%%expect.principal {|
+Line 3, characters 26-31:
+3 |   | [ { a = 3; _ }; { b = Refl3 ; _ }] -> ()
+                              ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "int" and "Foo.t" as equal. But the knowledge of these types is not principal.
+|}]
 
 let () =
   match [] with
   | [ { b = Refl3 ; _ }; { a = 3; _ } ] -> ()
   | _ -> ()
 ;;
+[%%expect.principal {|
+Line 3, characters 12-17:
+3 |   | [ { b = Refl3 ; _ }; { a = 3; _ } ] -> ()
+                ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "int" and "Foo.t" as equal. But the knowledge of these types is not principal.
+|}]
 
 (* Unify with 'a first *)
 
@@ -222,11 +313,25 @@ let () =
   match [] with
   | [ { a = 3; _ }; { b = Refl3 ; _ }] -> ()
   | _ -> ()
+[%%expect.principal {|
+Line 3, characters 26-31:
+3 |   | [ { a = 3; _ }; { b = Refl3 ; _ }] -> ()
+                              ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "int" and "Foo.t" as equal. But the knowledge of these types is not principal.
+|}]
 
 let () =
   match [] with
   | [ { b = Refl3 ; _ }; { a = 3; _ } ] -> ()
   | _ -> ()
+[%%expect.principal {|
+Line 3, characters 12-17:
+3 |   | [ { b = Refl3 ; _ }; { a = 3; _ } ] -> ()
+                ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "int" and "Foo.t" as equal. But the knowledge of these types is not principal.
+|}]
 
 
 (*************)
@@ -250,6 +355,15 @@ let foo x =
   match x with
   | { x = x; eq = Refl3 } -> x
 ;;
+[%%expect.principal {|
+Line 3, characters 18-23:
+3 |   | { x = x; eq = Refl3 } -> x
+                      ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "M.t" and "N.t" as equal. But the knowledge of these types is not principal.
+
+val foo : M.t foo -> M.t
+|}]
 [%%expect.type {|
 val foo : M.t foo -> M.t
 |}]
@@ -258,6 +372,15 @@ let foo x =
   match x with
   | { x = (x : int); eq = Refl3 } -> x
 ;;
+[%%expect.principal {|
+Line 3, characters 26-31:
+3 |   | { x = (x : int); eq = Refl3 } -> x
+                              ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "M.t" and "N.t" as equal. But the knowledge of these types is not principal.
+
+val foo : int foo -> int
+|}]
 [%%expect.type {|
 val foo : int foo -> int
 |}]
@@ -275,11 +398,35 @@ Error: This pattern matches values of type "N.t foo"
        This instance of "M.t" is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.principal {|
+Line 3, characters 26-31:
+3 |   | { x = (x : N.t); eq = Refl3 } -> x
+                              ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "M.t" and "N.t" as equal. But the knowledge of these types is not principal.
+
+Line 3, characters 4-33:
+3 |   | { x = (x : N.t); eq = Refl3 } -> x
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This pattern matches values of type "N.t foo"
+       but a pattern was expected which matches values of type "'a"
+       This instance of "M.t" is ambiguous:
+       it would escape the scope of its equation
+|}]
 
 let foo x =
   match x with
   | { x = (x : string); eq = Refl3 } -> x
 ;;
+[%%expect.principal {|
+Line 3, characters 29-34:
+3 |   | { x = (x : string); eq = Refl3 } -> x
+                                 ^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "M.t" and "N.t" as equal. But the knowledge of these types is not principal.
+
+val foo : string foo -> string
+|}]
 [%%expect.type {|
 val foo : string foo -> string
 |}]

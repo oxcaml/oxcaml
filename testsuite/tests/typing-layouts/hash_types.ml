@@ -161,6 +161,11 @@ Error: This type "int" should be an instance of type "float/1" = "float/2"
 
 type 'a t = float as 'a
 type fh = float t#
+[%%expect.principal {|
+type 'a t = float constraint 'a = float
+
+type fh = float t#
+|}]
 [%%expect.type {|
 type 'a t = 'a constraint 'a = float
 type fh = float t#

@@ -180,6 +180,11 @@ Error: This value is "nonportable" but is expected to be "portable".
 let rec map f = function
   | [] -> []
   | x :: xs -> f x :: map f xs
+[%%expect.principal {|
+val map :
+  ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many > aliased] ->
+  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic]
+|}]
 [%%expect.type {|
 val map :
   ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many] ->

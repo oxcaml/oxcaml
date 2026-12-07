@@ -23,6 +23,16 @@ type _ arr = F : (int -> int) arr
 let apply (type a) (w : a arr) (g : a) =
   match w with
   | F -> g 3
+[%%expect.principal {|
+type _ arr = F : (int -> int) arr
+
+Line 5, characters 9-12:
+5 |   | F -> g 3
+             ^^^
+Error: This expression has type "int" but an expression was expected of type "'a"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
+|}]
 [%%expect.type {|
 type _ arr = F : (int -> int) arr
 val apply : 'a arr @ 'm -> 'a @ 'n -> int @ [> dynamic]
@@ -31,6 +41,11 @@ val apply : 'a arr @ 'm -> 'a @ 'n -> int @ [> dynamic]
 let pin (w : 'x arr) (g : 'x) =
   match w with
   | F -> g
+[%%expect.principal {|
+val pin :
+  (int -> int) arr @ [< global] ->
+  (int -> int) @ [< 'm] -> (int -> int) @ [> 'm]
+|}]
 [%%expect.type {|
 val pin :
   (int -> int) arr @ 'm ->
@@ -44,6 +59,16 @@ let local_arg_ok (type a) (w : a dom) (g : a) (s : string @ local) =
   match w with
   | L -> g s
   | G -> 0
+[%%expect.principal {|
+type _ dom = L : (string @ local -> int) dom | G : (string -> int) dom
+
+Line 5, characters 9-12:
+5 |   | L -> g s
+             ^^^
+Error: This expression has type "int" but an expression was expected of type "'a"
+       This instance of "int" is ambiguous:
+       it would escape the scope of its equation
+|}]
 [%%expect.type {|
 type _ dom = L : (string @ local -> int) dom | G : (string -> int) dom
 val local_arg_ok :
@@ -67,6 +92,12 @@ let crosses (type a) (w : a cross) (x : a @ local) : a @ global =
   match w with
   | Int -> x
   | Str -> assert false
+[%%expect.principal {|
+type _ cross = Int : int cross | Str : string cross
+
+val crosses :
+  'a cross @ [< global] -> 'a @ [> local] -> 'a @ [< global > dynamic]
+|}]
 [%%expect.type {|
 type _ cross = Int : int cross | Str : string cross
 val crosses : 'a cross @ 'm -> 'a @ [> local] -> 'a @ [< global > dynamic]

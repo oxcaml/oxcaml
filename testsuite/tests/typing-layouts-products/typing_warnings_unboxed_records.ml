@@ -87,6 +87,45 @@ Line 7, characters 19-20:
                        ^
 Warning 27 [unused-var-strict]: unused variable "x".
 |}]
+[%%expect.principal {|
+Line 3, characters 20-21:
+3 |   let f1 (r:t) = r.#x (* ok *)
+                        ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 4, characters 38-39:
+4 |   let f2 r = ignore_product (r:t); r.#x (* non principal *)
+                                          ^
+Warning 18 [not-principal]: this type-based unboxed record field disambiguation
+  is not principal.
+
+Line 4, characters 38-39:
+4 |   let f2 r = ignore_product (r:t); r.#x (* non principal *)
+                                          ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 7, characters 19-20:
+7 |     match r with #{x; y} -> y + y (* ok *)
+                       ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 7, characters 22-23:
+7 |     match r with #{x; y} -> y + y (* ok *)
+                          ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 7, characters 19-20:
+7 |     match r with #{x; y} -> y + y (* ok *)
+                       ^
+Warning 27 [unused-var-strict]: unused variable "x".
+
+module OK :
+  sig val f1 : M1.t -> int val f2 : M1.t -> int val f3 : M1.t -> int end
+|}]
 [%%expect.type {|
 module OK :
   sig val f1 : M1.t -> int val f2 : M1.t -> int val f3 : M1.t -> int end
@@ -135,6 +174,32 @@ Line 6, characters 9-10:
 6 |        #{x; y} -> y + y
              ^
 Warning 27 [unused-var-strict]: unused variable "x".
+|}]
+[%%expect.principal {|
+Line 6, characters 9-10:
+6 |        #{x; y} -> y + y
+             ^
+Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 6, characters 12-13:
+6 |        #{x; y} -> y + y
+                ^
+Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 6, characters 7-14:
+6 |        #{x; y} -> y + y
+           ^^^^^^^
+Warning 18 [not-principal]: this type-based unboxed record disambiguation is
+  not principal.
+
+Line 6, characters 9-10:
+6 |        #{x; y} -> y + y
+             ^
+Warning 27 [unused-var-strict]: unused variable "x".
+
+module F2 : sig val f : M1.t -> int end
 |}]
 [%%expect.type {|
 module F2 : sig val f : M1.t -> int end
@@ -553,6 +618,27 @@ Line 1, characters 20-21:
 Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
+[%%expect.principal {|
+Line 1, characters 13-14:
+1 | class g = f (A : t) A;; (* warn with -principal *)
+                 ^
+Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 1, characters 20-21:
+1 | class g = f (A : t) A;; (* warn with -principal *)
+                        ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+Line 1, characters 20-21:
+1 | class g = f (A : t) A;; (* warn with -principal *)
+                        ^
+Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+class g : f
+|}]
 [%%expect.type {|
 class g : f
 |}]
@@ -660,6 +746,27 @@ Line 7, characters 12-15:
                 ^^^
 Warning 42 [disambiguated-name]: this use of "loc" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
+|}]
+[%%expect.principal {|
+Line 7, characters 12-15:
+7 |     |`Key #{loc} -> loc
+                ^^^
+Warning 42 [disambiguated-name]: this use of "loc" relies on type-directed
+  disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 7, characters 10-16:
+7 |     |`Key #{loc} -> loc
+              ^^^^^^
+Warning 18 [not-principal]: this type-based unboxed record disambiguation is
+  not principal.
+
+module P6235' :
+  sig
+    type t = #{ loc : string; }
+    type v = #{ loc : string; x : int; }
+    type u = [ `Key of t ]
+    val f : u -> string
+  end
 |}]
 [%%expect.type {|
 module P6235' :

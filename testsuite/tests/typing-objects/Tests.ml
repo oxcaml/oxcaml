@@ -728,6 +728,9 @@ Error: Multiple definition of the type name "t".
 |}];;
 
 fun x -> (x :> < m : 'a -> 'a > as 'a);;
+[%%expect.principal {|
+- : < m : (< m : 'a -> 'a > as 'a) -> 'a; .. > -> (< m : 'b -> 'b > as 'b)
+|}]
 [%%expect.type {|
 - : < m : (< m : 'a -> 'a > as 'a) -> 'a; .. > -> 'a
 |}];;

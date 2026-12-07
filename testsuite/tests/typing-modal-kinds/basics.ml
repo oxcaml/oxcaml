@@ -507,6 +507,12 @@ Line 1, characters 67-68:
 |}]
 
 let imm_escape () = Immediate.id (42 : @ local) [@nontail]
+[%%expect.principal {|
+Line 1, characters 33-47:
+1 | let imm_escape () = Immediate.id (42 : @ local) [@nontail]
+                                     ^^^^^^^^^^^^^^
+Error: This value is "local" but is expected to be "global".
+|}]
 [%%expect.type {|
 val imm_escape : unit -> int
 |}]
@@ -813,6 +819,20 @@ type 'a t = { x : 'a @@ shared; }
 |}]
 
 type t2 = int t require_contended
+[%%expect.principal {|
+Line 1, characters 10-15:
+1 | type t2 = int t require_contended
+              ^^^^^
+Error: This type "int t" should be an instance of type
+         "('a : value mod contended)"
+       The kind of int t is immutable_data with int @@ shared
+         because of the definition of t at line 1, characters 0-32.
+       But the kind of int t must be a subkind of value mod contended
+         because of the definition of require_contended at line 1, characters 0-49.
+
+       The first mode-crosses less than the second along:
+         contention: mod contended with int @@ shared ≰ mod contended
+|}]
 [%%expect.type {|
 type t2 = int t require_contended
 |}]
@@ -830,6 +850,20 @@ Error: This type "int ref t" should be an instance of type
        But the kind of int ref t must be a subkind of value mod contended
          because of the definition of require_contended at line 1, characters 0-49.
 |}]
+[%%expect.principal {|
+Line 1, characters 10-19:
+1 | type t2 = int ref t require_contended
+              ^^^^^^^^^
+Error: This type "int ref t" should be an instance of type
+         "('a : value mod contended)"
+       The kind of int ref t is immutable_data with int ref @@ shared
+         because of the definition of t at line 1, characters 0-32.
+       But the kind of int ref t must be a subkind of value mod contended
+         because of the definition of require_contended at line 1, characters 0-49.
+
+       The first mode-crosses less than the second along:
+         contention: mod contended with int ref @@ shared ≰ mod contended
+|}]
 
 type t2 = int t ref require_contended
 [%%expect.error {|
@@ -841,4 +875,18 @@ Error: This type "int t ref" should be an instance of type
        The kind of int t ref is mutable_data.
        But the kind of int t ref must be a subkind of value mod contended
          because of the definition of require_contended at line 1, characters 0-49.
+|}]
+[%%expect.principal {|
+Line 1, characters 10-19:
+1 | type t2 = int t ref require_contended
+              ^^^^^^^^^
+Error: This type "int t ref" should be an instance of type
+         "('a : value mod contended)"
+       The kind of int t ref is
+           mutable_data with int t @@ forkable unyielding many.
+       But the kind of int t ref must be a subkind of value mod contended
+         because of the definition of require_contended at line 1, characters 0-49.
+
+       The first mode-crosses less than the second along:
+         contention: mod uncontended ≰ mod contended
 |}]

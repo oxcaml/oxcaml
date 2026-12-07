@@ -520,6 +520,14 @@ let foo (t : ('a : immutable_data) t @ nonportable contended once) =
   use_uncontended t;
   use_many t
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+type 'a t = Foo of { x : 'a; }
+
+Line 3, characters 15-16:
+3 |   use_portable t;
+                   ^
+Error: This value is "once" but is expected to be "many".
+|}]
 [%%expect.type {|
 type 'a t = Foo of { x : 'a; }
 val foo : ('a : immutable_data). 'a t @ once contended -> unit
@@ -547,6 +555,14 @@ let foo (t : _ t @ nonportable contended once) =
   use_uncontended t;
   use_many t
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+type ('a : immutable_data) t = Foo of { x : 'a; } | Bar of 'a
+
+Line 3, characters 15-16:
+3 |   use_portable t;
+                   ^
+Error: This value is "once" but is expected to be "many".
+|}]
 [%%expect.type {|
 type ('a : immutable_data) t = Foo of { x : 'a; } | Bar of 'a
 val foo : ('a : immutable_data). 'a t @ once contended -> unit
@@ -627,15 +643,48 @@ let () =
   cross_contended func;
   cross_nonnull func
 (* CR layouts v2.8: fix in principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 2, characters 13-16:
+2 |   cross_many int;
+                 ^^^
+Error: The value "int" has type "int t" but an expression was expected of type
+         "('a : value mod many)"
+       The kind of int t is immutable_data with int
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of int t must be a subkind of value mod many
+         because of the definition of cross_many at line 13, characters 49-60.
+
+Line 8, characters 18-22:
+8 |   cross_contended func;
+                      ^^^^
+Error: The value "func" has type "(unit -> unit) t"
+       but an expression was expected of type "('a : value mod contended)"
+       The kind of (unit -> unit) t is immutable_data with unit -> unit
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of
+           value mod contended
+         because of the definition of cross_contended at line 11, characters 59-70.
+|}]
 
 let () = cross_aliased int
 [%%expect.error {|
-Line 12, characters 23-26:
-12 | let () = cross_aliased int
-                            ^^^
+Line 1, characters 23-26:
+1 | let () = cross_aliased int
+                           ^^^
 Error: The value "int" has type "int t" but an expression was expected of type
          "('a : value mod aliased)"
        The kind of int t is immutable_data
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of int t must be a subkind of value mod aliased
+         because of the definition of cross_aliased at line 10, characters 55-66.
+|}]
+[%%expect.principal {|
+Line 1, characters 23-26:
+1 | let () = cross_aliased int
+                           ^^^
+Error: The value "int" has type "int t" but an expression was expected of type
+         "('a : value mod aliased)"
+       The kind of int t is immutable_data with int
          because of the definition of t at line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod aliased
          because of the definition of cross_aliased at line 10, characters 55-66.
@@ -649,6 +698,18 @@ Line 1, characters 24-28:
 Error: The value "func" has type "(unit -> unit) t"
        but an expression was expected of type "('a : value mod portable)"
        The kind of (unit -> unit) t is value non_float mod immutable
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of
+           value mod portable
+         because of the definition of cross_portable at line 12, characters 57-68.
+|}]
+[%%expect.principal {|
+Line 1, characters 24-28:
+1 | let () = cross_portable func
+                            ^^^^
+Error: The value "func" has type "(unit -> unit) t"
+       but an expression was expected of type "('a : value mod portable)"
+       The kind of (unit -> unit) t is immutable_data with unit -> unit
          because of the definition of t at line 1, characters 0-21.
        But the kind of (unit -> unit) t must be a subkind of
            value mod portable
@@ -668,6 +729,18 @@ Error: The value "func" has type "(unit -> unit) t"
            value mod external_
          because of the definition of cross_external at line 15, characters 58-69.
 |}]
+[%%expect.principal {|
+Line 1, characters 24-28:
+1 | let () = cross_external func
+                            ^^^^
+Error: The value "func" has type "(unit -> unit) t"
+       but an expression was expected of type "('a : value mod external_)"
+       The kind of (unit -> unit) t is immutable_data with unit -> unit
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of
+           value mod external_
+         because of the definition of cross_external at line 15, characters 58-69.
+|}]
 
 type 'a t = Foo of 'a
 type t_test = int t require_many
@@ -677,6 +750,61 @@ type t_test = (unit -> unit) t require_contended
 type ('a : value mod contended) t_test = 'a t require_contended
 type 'a t_test = 'a t require_nonnull
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+type 'a t = Foo of 'a
+
+Line 2, characters 14-19:
+2 | type t_test = int t require_many
+                  ^^^^^
+Error: This type "int t" should be an instance of type "('a : value mod many)"
+       The kind of int t is immutable_data with int
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of int t must be a subkind of value mod many
+         because of the definition of require_many at line 21, characters 0-39.
+
+Line 3, characters 14-19:
+3 | type t_test = int t require_portable
+                  ^^^^^
+Error: This type "int t" should be an instance of type
+         "('a : value mod portable)"
+       The kind of int t is immutable_data with int
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of int t must be a subkind of value mod portable
+         because of the definition of require_portable at line 20, characters 0-47.
+
+Line 4, characters 14-19:
+4 | type t_test = int t require_contended
+                  ^^^^^
+Error: This type "int t" should be an instance of type
+         "('a : value mod contended)"
+       The kind of int t is immutable_data with int
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of int t must be a subkind of value mod contended
+         because of the definition of require_contended at line 19, characters 0-49.
+
+Line 5, characters 14-30:
+5 | type t_test = (unit -> unit) t require_contended
+                  ^^^^^^^^^^^^^^^^
+Error: This type "(unit -> unit) t" should be an instance of type
+         "('a : value mod contended)"
+       The kind of (unit -> unit) t is immutable_data with unit -> unit
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of
+           value mod contended
+         because of the definition of require_contended at line 19, characters 0-49.
+
+Line 6, characters 41-45:
+6 | type ('a : value mod contended) t_test = 'a t require_contended
+                                             ^^^^
+Error: This type "'a t" should be an instance of type
+         "('b : value mod contended)"
+       The kind of 'a t is immutable_data with 'a
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of 'a t must be a subkind of value mod contended
+         because of the definition of require_contended at line 19, characters 0-49.
+
+type 'a t_test = 'a t require_nonnull
+|}]
 [%%expect.type {|
 type 'a t = Foo of 'a
 type t_test = int t require_many
@@ -698,6 +826,16 @@ Error: This type "int t" should be an instance of type "('a : value mod global)"
        But the kind of int t must be a subkind of value mod global
          because of the definition of require_global at line 17, characters 0-43.
 |}]
+[%%expect.principal {|
+Line 1, characters 14-19:
+1 | type t_test = int t require_global
+                  ^^^^^
+Error: This type "int t" should be an instance of type "('a : value mod global)"
+       The kind of int t is immutable_data with int
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of int t must be a subkind of value mod global
+         because of the definition of require_global at line 17, characters 0-43.
+|}]
 
 type t_test = int t require_aliased
 [%%expect.error {|
@@ -706,6 +844,16 @@ Line 1, characters 14-19:
                   ^^^^^
 Error: This type "int t" should be an instance of type "('a : value mod aliased)"
        The kind of int t is immutable_data
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of int t must be a subkind of value mod aliased
+         because of the definition of require_aliased at line 18, characters 0-45.
+|}]
+[%%expect.principal {|
+Line 1, characters 14-19:
+1 | type t_test = int t require_aliased
+                  ^^^^^
+Error: This type "int t" should be an instance of type "('a : value mod aliased)"
+       The kind of int t is immutable_data with int
          because of the definition of t at line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod aliased
          because of the definition of require_aliased at line 18, characters 0-45.
@@ -719,6 +867,18 @@ Line 1, characters 14-30:
 Error: This type "(unit -> unit) t" should be an instance of type
          "('a : value mod portable)"
        The kind of (unit -> unit) t is value non_float mod immutable
+         because of the definition of t at line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of
+           value mod portable
+         because of the definition of require_portable at line 20, characters 0-47.
+|}]
+[%%expect.principal {|
+Line 1, characters 14-30:
+1 | type t_test = (unit -> unit) t require_portable
+                  ^^^^^^^^^^^^^^^^
+Error: This type "(unit -> unit) t" should be an instance of type
+         "('a : value mod portable)"
+       The kind of (unit -> unit) t is immutable_data with unit -> unit
          because of the definition of t at line 1, characters 0-21.
        But the kind of (unit -> unit) t must be a subkind of
            value mod portable

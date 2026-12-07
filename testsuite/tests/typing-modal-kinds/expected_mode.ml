@@ -137,6 +137,12 @@ Error: This value is "local" to the parent region
 (* CR layouts v2.8: The following should pass, even in principal mode. Internal ticket 5111 *)
 let float_u_escape : _ @ local -> (float#, float#) Float_u.pair =
   fun x -> Float_u.mk_pair x x [@nontail]
+[%%expect.principal {|
+Line 2, characters 27-28:
+2 |   fun x -> Float_u.mk_pair x x [@nontail]
+                               ^
+Error: This value is "local" to the parent region but is expected to be "global".
+|}]
 [%%expect.type {|
 val float_u_escape : float# @ local -> (float#, float#) Float_u.pair
 |}]
@@ -144,6 +150,12 @@ val float_u_escape : float# @ local -> (float#, float#) Float_u.pair
 let hidden_float_u_escape :
   _ @ local -> (Hidden_float_u.t, Hidden_float_u.t) Float_u.pair =
   fun x -> Float_u.mk_pair x x [@nontail]
+[%%expect.principal {|
+Line 3, characters 27-28:
+3 |   fun x -> Float_u.mk_pair x x [@nontail]
+                               ^
+Error: This value is "local" to the parent region but is expected to be "global".
+|}]
 [%%expect.type {|
 val hidden_float_u_escape :
   Hidden_float_u.t @ local ->

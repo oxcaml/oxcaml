@@ -163,6 +163,12 @@ type ('a : immutable_data) t = { x : 'a list; }
 
 let foo (t : _ t @ contended) = use_uncontended t
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 1, characters 48-49:
+1 | let foo (t : _ t @ contended) = use_uncontended t
+                                                    ^
+Error: This value is "contended" but is expected to be "uncontended".
+|}]
 [%%expect.type {|
 val foo : ('a : immutable_data). 'a t @ contended -> unit
 |}]
@@ -181,6 +187,22 @@ Error: This type "int ref" should be an instance of type "('a : immutable_data)"
        The kind of int ref is mutable_data.
        But the kind of int ref must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-46.
+|}]
+[%%expect.principal {|
+Line 1, characters 13-20:
+1 | let foo (t : int ref t @ contended) = use_uncontended t
+                 ^^^^^^^
+Error: This type "int ref" should be an instance of type "('a : immutable_data)"
+       The kind of int ref is
+           mutable_data with int @@ forkable unyielding many.
+       But the kind of int ref must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-46.
+
+       The first mode-crosses less than the second along:
+         contention: mod uncontended ≰ mod contended
+         portability: mod portable with int ≰ mod portable
+         statefulness: mod stateless with int ≰ mod stateless
+         visibility: mod read_write ≰ mod immutable
 |}]
 
 let foo (t : int t @ local) = use_global t [@nontail]
@@ -320,6 +342,22 @@ Error: This type "int ref" should be an instance of type "('a : immutable_data)"
        But the kind of int ref must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-73.
 |}]
+[%%expect.principal {|
+Line 1, characters 13-20:
+1 | let foo (t : int ref t @ contended) = use_uncontended t
+                 ^^^^^^^
+Error: This type "int ref" should be an instance of type "('a : immutable_data)"
+       The kind of int ref is
+           mutable_data with int @@ forkable unyielding many.
+       But the kind of int ref must be a subkind of immutable_data
+         because of the definition of t at line 1, characters 0-73.
+
+       The first mode-crosses less than the second along:
+         contention: mod uncontended ≰ mod contended
+         portability: mod portable with int ≰ mod portable
+         statefulness: mod stateless with int ≰ mod stateless
+         visibility: mod read_write ≰ mod immutable
+|}]
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
@@ -342,6 +380,12 @@ val foo : int t @ contended -> unit
 
 let foo (t : _ t @ contended) = use_uncontended t
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 1, characters 48-49:
+1 | let foo (t : _ t @ contended) = use_uncontended t
+                                                    ^
+Error: This value is "contended" but is expected to be "uncontended".
+|}]
 [%%expect.type {|
 val foo : ('a : immutable_data). 'a t @ contended -> unit
 |}]
@@ -1258,6 +1302,33 @@ Line 4, characters 62-63:
 Error: The value "x" has type "'a poly_unboxed"
        but an expression was expected of type "('b : value mod portable)"
        The kind of 'a poly_unboxed is value non_float mod portable with 'a
+         because of the definition of poly_unboxed at lines 1-3, characters 0-11.
+       But the kind of 'a poly_unboxed must be a subkind of
+           value mod portable
+         because of the definition of id_portable at line 1, characters 4-15.
+
+Line 5, characters 23-44:
+5 | let escape_unboxed g = portable_poly_unboxed { poly_unboxed = (g, None) }
+                           ^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound value "portable_poly_unboxed"
+
+Line 6, characters 22-36:
+6 | let escaped_unboxed = escape_unboxed (fun x -> x)
+                          ^^^^^^^^^^^^^^
+Error: Unbound value "escape_unboxed"
+|}]
+[%%expect.principal {|
+type 'a poly_unboxed = {
+  poly_unboxed : ('b : value mod portable). 'a * 'b option;
+} [@@unboxed]
+
+Line 4, characters 62-63:
+4 | let portable_poly_unboxed (x : 'a poly_unboxed) = id_portable x
+                                                                  ^
+Error: The value "x" has type "'a poly_unboxed"
+       but an expression was expected of type "('b : value mod portable)"
+       The kind of 'a poly_unboxed is
+           immutable_data with 'a with (type : value mod portable) option
          because of the definition of poly_unboxed at lines 1-3, characters 0-11.
        But the kind of 'a poly_unboxed must be a subkind of
            value mod portable

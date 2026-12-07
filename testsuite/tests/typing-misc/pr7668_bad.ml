@@ -26,6 +26,17 @@ Error: This constructor has type "[> `Left of unit ]"
          "[< `Left of int | `Right of int ]"
        Types for tag "`Left" are incompatible
 |}]
+[%%expect.principal {|
+val partition_map :
+  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list
+
+Lines 14-15, characters 35-18:
+14 | ...................................partition_map (fun x -> if x then `Left ()
+15 | else `Right ()) xs
+Error: This expression has type "unit list * unit list"
+       but an expression was expected of type "int list * int list"
+       Type "unit" is not compatible with type "int"
+|}]
 [%%expect.type {|
 val partition_map :
   ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list

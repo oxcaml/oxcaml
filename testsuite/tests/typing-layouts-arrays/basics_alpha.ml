@@ -241,6 +241,17 @@ Error: The value "arr" has type "'a array" but an expression was expected of typ
        But the layout of int32_u must be a sublayout of float64
          because of the definition of arr at line 6, characters 12-16.
 |}]
+[%%expect.principal {|
+Line 9, characters 25-36:
+9 |   let f2 idx : int32_u = get arr idx
+                             ^^^^^^^^^^^
+Error: This expression has type "('a : float64)"
+       but an expression was expected of type "int32_u"
+       The layout of int32_u is bits32
+         because it is the primitive type int32_u.
+       But the layout of int32_u must be a sublayout of float64
+         because of the definition of arr at line 6, characters 12-16.
+|}]
 
 (*********************)
 (* Test 7: rec check *)

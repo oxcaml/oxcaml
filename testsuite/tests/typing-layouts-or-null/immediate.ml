@@ -128,6 +128,9 @@ type succeeds = t_immediate_or_null accepts_nonfloat
 (* Values of [int or_null] mode-cross: *)
 
 let f (x : int or_null @ local) (g : int or_null -> unit) = g x [@nontail]
+[%%expect.principal {|
+val f : int or_null @ local -> (int or_null -> unit) -> unit
+|}]
 [%%expect.type {|
 val f : int or_null @ local -> ((int or_null -> unit) -> unit)
 |}]

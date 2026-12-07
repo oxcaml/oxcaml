@@ -439,6 +439,15 @@ Error: Unbound constructor "A"
 |}];;
 
 M.B :: [A for _ = 1 to 3];;
+[%%expect.principal {|
+Line 1, characters 8-9:
+1 | M.B :: [A for _ = 1 to 3];;
+            ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+- : M.t list
+|}]
 [%%expect.type {|
 - : M.t list
 |}];;

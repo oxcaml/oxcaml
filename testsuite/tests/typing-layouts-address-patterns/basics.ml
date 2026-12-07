@@ -1338,6 +1338,15 @@ let f c a =
     (match (a : t addr) with addr_ A -> 0 | _ -> 1)
   else
     (match a with addr_ A -> 0 | _ -> 1)
+[%%expect.principal {|
+Line 5, characters 24-25:
+5 |     (match a with addr_ A -> 0 | _ -> 1)
+                            ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val f : bool -> t addr -> int
+|}]
 [%%expect.type {|
 val f : bool -> t addr -> int
 |}]
@@ -1347,6 +1356,15 @@ let f_imm c a =
     (match (a : t addr_imm) with addr_imm_ A -> 0 | _ -> 1)
   else
     (match a with addr_imm_ A -> 0 | _ -> 1)
+[%%expect.principal {|
+Line 5, characters 28-29:
+5 |     (match a with addr_imm_ A -> 0 | _ -> 1)
+                                ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val f_imm : bool -> t addr_imm -> int
+|}]
 [%%expect.type {|
 val f_imm : bool -> t addr_imm -> int
 |}]

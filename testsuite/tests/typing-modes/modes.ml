@@ -403,11 +403,17 @@ type r = { mutable x : string; }
 (* patterns *)
 
 let foo ?(x @ local unique once = 42) () = ()
+[%%expect.principal {|
+val foo : ?x:int @ local once unique -> unit -> unit
+|}]
 [%%expect.type {|
 val foo : ?x:int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?(x : _ @ local unique once = 42) () = ()
+[%%expect.principal {|
+val foo : ?x:int @ local once unique -> unit -> unit
+|}]
 [%%expect.type {|
 val foo : ?x:int @ local once unique -> (unit -> unit) @ local
 |}]
@@ -421,11 +427,17 @@ Error: Optional parameters cannot be polymorphic
 |}]
 
 let foo ?x:((x,y) @ local unique once = (42, 42)) () = ()
+[%%expect.principal {|
+val foo : ?x:int * int @ local once unique -> unit -> unit
+|}]
 [%%expect.type {|
 val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?x:((x,y) : _ @ local unique once = (42, 42)) () = ()
+[%%expect.principal {|
+val foo : ?x:int * int @ local once unique -> unit -> unit
+|}]
 [%%expect.type {|
 val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local
 |}]

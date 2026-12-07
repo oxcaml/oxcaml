@@ -92,6 +92,21 @@ let f (t : t) =
   | Eq ->
     require_immutable_data t
 (* CR layouts v2.8: This should be accepted in principal mode. *)
+[%%expect.principal {|
+type t = { foo : 'a. Abs.t * unit; }
+
+type t = { foo : 'a. Abs.t * unit; }
+
+Line 7, characters 27-28:
+7 |     require_immutable_data t
+                               ^
+Error: The value "t" has type "t" but an expression was expected of type
+         "('a : immutable_data)"
+       The kind of t is immutable_data with Abs.t
+         because of the definition of t at line 3, characters 0-47.
+       But the kind of t must be a subkind of immutable_data
+         because of the definition of require_immutable_data at line 9, characters 27-58.
+|}]
 [%%expect.type {|
 type t = { foo : 'a. Abs.t * unit; }
 type t = { foo : 'a. Abs.t * unit; }

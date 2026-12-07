@@ -234,6 +234,12 @@ let foo (t : ('a : value mod contended portable) option @ contended nonportable)
   use_portable t
 
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 2, characters 18-19:
+2 |   use_uncontended t;
+                      ^
+Error: This value is "contended" but is expected to be "uncontended".
+|}]
 [%%expect.type {|
 val foo : ('a : value mod portable contended). 'a option @ contended -> unit
 |}]
@@ -1138,6 +1144,17 @@ type ('a : immutable_data) t : value mod contended with 'a
 
 type 'a t_test = 'a t require_contended
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 1, characters 17-21:
+1 | type 'a t_test = 'a t require_contended
+                     ^^^^
+Error: This type "'a t" should be an instance of type
+         "('b : value mod contended)"
+       The kind of 'a t is value mod contended with 'a
+         because of the definition of t at line 1, characters 0-58.
+       But the kind of 'a t must be a subkind of value mod contended
+         because of the definition of require_contended at line 8, characters 0-49.
+|}]
 [%%expect.type {|
 type ('a : immutable_data) t_test = 'a t require_contended
 |}]
@@ -1149,6 +1166,12 @@ val foo : int t @ contended -> unit
 
 let foo (t : _ t @ contended) = use_uncontended t
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 1, characters 48-49:
+1 | let foo (t : _ t @ contended) = use_uncontended t
+                                                    ^
+Error: This value is "contended" but is expected to be "uncontended".
+|}]
 [%%expect.type {|
 val foo : ('a : immutable_data). 'a t @ contended -> unit
 |}]
@@ -1169,6 +1192,17 @@ type ('a, 'b) t : value mod contended with 'a with 'b
 
 type t_test = (int, int) t require_contended
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 1, characters 14-26:
+1 | type t_test = (int, int) t require_contended
+                  ^^^^^^^^^^^^
+Error: This type "(int, int) t" should be an instance of type
+         "('a : value mod contended)"
+       The kind of (int, int) t is value mod contended with int
+         because of the definition of t at line 1, characters 0-53.
+       But the kind of (int, int) t must be a subkind of value mod contended
+         because of the definition of require_contended at line 8, characters 0-49.
+|}]
 [%%expect.type {|
 type t_test = (int, int) t require_contended
 |}]
@@ -1310,6 +1344,12 @@ val foo : int t -> unit
 
 let foo (t : _ t @ nonportable) = use_portable t
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
+[%%expect.principal {|
+Line 1, characters 47-48:
+1 | let foo (t : _ t @ nonportable) = use_portable t
+                                                   ^
+Error: This value is "nonportable" but is expected to be "portable".
+|}]
 [%%expect.type {|
 val foo : ('a : immutable_data). 'a t -> unit
 |}]

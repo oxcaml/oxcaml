@@ -72,6 +72,21 @@ Error: The value "x" has type "'a Seq.t" = "unit -> 'a Seq.node"
        Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
        The type variable "'a" occurs inside "'a Seq.t"
 |}]
+[%%expect.principal {|
+type 'a t = T of 'a
+
+Line 4, characters 2-22:
+4 |   Seq.cons Seq.empty x
+      ^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "'a Seq.t Seq.t" = "unit -> 'a Seq.t Seq.node"
+       but an expression was expected of type
+         "(unit -> 'a Seq.t Seq.node) Seq.t" =
+           "unit -> (unit -> 'a Seq.t Seq.node) Seq.node"
+       Type "'a Seq.t" = "unit -> 'a Seq.node" is not compatible with type
+         "unit -> 'a Seq.t Seq.node"
+       Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
+       The type variable "'a" occurs inside "'a Seq.t"
+|}]
 [%%expect.type {|
 type 'a t = T of 'a
 |}];;
@@ -84,6 +99,19 @@ Line 1, characters 35-47:
 Error: This expression has type "'a Seq.t Seq.t" = "unit -> 'a Seq.t Seq.node"
        but an expression was expected of type
          "unit -> (unit -> 'a Seq.t Seq.node) Seq.node"
+       Type "'a Seq.t" = "unit -> 'a Seq.node" is not compatible with type
+         "unit -> 'a Seq.t Seq.node"
+       Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
+       The type variable "'a" occurs inside "'a Seq.t"
+|}]
+[%%expect.principal {|
+Line 1, characters 35-47:
+1 | let strange x = Seq.[cons x empty; cons empty x];;
+                                       ^^^^^^^^^^^^
+Error: This expression has type "'a Seq.t Seq.t" = "unit -> 'a Seq.t Seq.node"
+       but an expression was expected of type
+         "(unit -> 'a Seq.t Seq.node) Seq.t" =
+           "unit -> (unit -> 'a Seq.t Seq.node) Seq.node"
        Type "'a Seq.t" = "unit -> 'a Seq.node" is not compatible with type
          "unit -> 'a Seq.t Seq.node"
        Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"

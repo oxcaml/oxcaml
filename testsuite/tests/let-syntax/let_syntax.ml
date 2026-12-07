@@ -574,6 +574,15 @@ let let_not_principal =
     let+ A = A.A in
     ()
   );;
+[%%expect.principal {|
+Line 3, characters 9-10:
+3 |     let+ A = A.A in
+             ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val let_not_principal : unit
+|}]
 [%%expect.type {|
 val let_not_principal : unit
 |}];;
@@ -597,6 +606,15 @@ let and_not_principal =
       and+ A = y in
       ()
   );;
+[%%expect.principal {|
+Line 5, characters 11-12:
+5 |       and+ A = y in
+               ^
+Warning 18 [not-principal]: this type-based constructor disambiguation is not
+  principal.
+
+val and_not_principal : A.t -> A.t -> unit
+|}]
 [%%expect.type {|
 val and_not_principal : A.t -> A.t -> unit
 |}];;
@@ -691,6 +709,23 @@ let bad_location =
       and+ { x; y } = a in
         x + y
   );;
+[%%expect.principal {|
+Line 4, characters 11-19:
+4 |       let+ Is_point = is_point
+               ^^^^^^^^
+Warning 18 [not-principal]: typing this pattern requires considering
+  "GADT_ordering.point" and "a" as equal. But the knowledge of these types is not
+  principal.
+
+Line 5, characters 11-19:
+5 |       and+ { x; y } = a in
+               ^^^^^^^^
+Error: This pattern matches values of type "GADT_ordering.point"
+       but a pattern was expected which matches values of type
+         "a" = "GADT_ordering.point"
+       This instance of "GADT_ordering.point" is ambiguous:
+       it would escape the scope of its equation
+|}]
 [%%expect.type {|
 val bad_location : 'a GADT_ordering.is_point -> 'a -> int
 |}];;

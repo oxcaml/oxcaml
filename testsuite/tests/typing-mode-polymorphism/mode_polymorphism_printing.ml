@@ -34,6 +34,9 @@ val foo : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic]
 |}]
 
 let foo a b = a + b
+[%%expect.principal {|
+val foo : int @ [< global] -> int @ 'm -> int @ [> dynamic]
+|}]
 [%%expect.type {|
 val foo : int @ 'm -> int @ 'n -> int @ [> dynamic]
 |}]
@@ -485,6 +488,11 @@ val length : 'a list @ [> dynamic] -> int @ [> dynamic]
 let rec map f = function
   | [] -> []
   | x :: xs -> f x :: map f xs
+[%%expect.principal {|
+val map :
+  ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many > aliased] ->
+  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic]
+|}]
 [%%expect.type {|
 val map :
   ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many] ->
@@ -494,6 +502,11 @@ val map :
 (* if/then/else *)
 
 let choose b x y = if b then x else y
+[%%expect.principal {|
+val choose :
+  bool @ [< global] ->
+  'a @ [< 'm & global] -> 'a @ [< 'n] -> 'a @ [> 'n | 'm | dynamic]
+|}]
 [%%expect.type {|
 val choose :
   bool @ 'm ->
@@ -608,6 +621,17 @@ let _ : (string -> (unit -> string) @ local) ref = ref opaque_return
 |}]
 
 let _ : (string -> (unit -> string) @ local) ref = ref global_opaque_return
+[%%expect.principal {|
+Line 1, characters 51-75:
+1 | let _ : (string -> (unit -> string) @ local) ref = ref global_opaque_return
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This expression has type "('a -> 'b -> 'a) ref"
+       but an expression was expected of type
+         "(string -> (unit -> string) @ local) ref"
+       Type "'a -> 'b -> 'a" is not compatible with type
+         "string -> (unit -> string) @ local"
+Hint: This function application is partial, maybe some arguments are missing.
+|}]
 [%%expect.type {|
 - : (string -> (unit -> string) @ local) ref
 |}]
@@ -640,6 +664,18 @@ let _ :
     (string cell @ once ->
      (string -> (unit -> unit) @ many) @ once) ref =
   ref store_and_read
+[%%expect.principal {|
+Line 4, characters 2-20:
+4 |   ref store_and_read
+      ^^^^^^^^^^^^^^^^^^
+Error: This expression has type
+         "(string cell @ once -> string -> unit -> unit) ref"
+       but an expression was expected of type
+         "(string cell @ once -> string -> (unit -> unit)) ref"
+       Type "string -> (unit -> unit) @ once" is not compatible with type
+         "string -> unit -> unit"
+Hint: This function application is partial, maybe some arguments are missing.
+|}]
 [%%expect.type {|
 - : (string cell @ once -> string -> (unit -> unit)) ref
 |}]
@@ -688,6 +724,13 @@ val optional_curry :
 
 let curry_edge_to_printed_curry f a b c =
   ignore (f == fun _ (_ : int ref) _ -> ()); f a b c
+[%%expect.principal {|
+val curry_edge_to_printed_curry :
+  ('a @ [< past('m) & global > 'n] ->
+   (int ref @ [< global > 'p] -> 'b @ [> 'q] -> unit @ [< 'mm0 & global]) @ [> past('m) | past('o)]) @ [< past('o) & global many uncontended read_write] ->
+  'a @ [< 'n & global] ->
+  int ref @ [< 'p & global] -> 'b @ [< 'q] -> unit @ [> 'mm0 | dynamic]
+|}]
 [%%expect.type {|
 val curry_edge_to_printed_curry :
   ('a @ [< past('m) & global > 'n] ->
@@ -725,6 +768,14 @@ val curry_acc_mismatch_imprecise :
 let empty_heads (x @ local once unforkable yielding)
     (f : a:int -> b:int -> _ @ local once -> _) g =
   exclave_ (if true then f x else fun ~a:_ -> g)
+[%%expect.principal {|
+val empty_heads :
+  'a @ [< 'm & uncontended read_write > local once unforkable yielding] ->
+  (a:int -> (b:int -> 'a @ local once -> 'b)) @ [< global many forkable unyielding] ->
+  (b:int -> 'b @ ([> aliased nonportable stateful dynamic] as 'n)) @ [< 'o] ->
+  (a:int ->
+   (b:int -> 'b @ 'n) @ [> 'o | local once nonportable unforkable yielding stateful]) @ [> 'm | local once nonportable unforkable yielding stateful dynamic]
+|}]
 [%%expect.type {|
 val empty_heads :
   'a @ [< 'm & uncontended read_write > local once unforkable yielding] ->
@@ -766,6 +817,11 @@ Error: Signature mismatch:
 |}]
 
 let call_and_return f x = f x, f
+[%%expect.principal {|
+val call_and_return :
+  ('a @ ([> 'm] as 'n) -> 'b @ ([< 'o & global] as 'p)) @ [< 'q & global many] ->
+  'a @ [< 'm] -> 'b * ('a @ 'n -> 'b @ 'p) @ [> 'o | 'q | aliased dynamic]
+|}]
 [%%expect.type {|
 val call_and_return :
   ('a @ ([> 'm] as 'n) -> 'b @ ([< 'o & global] as 'p)) @ [< past('q) & global many] ->

@@ -7,6 +7,14 @@
 (* comment 9644 of PR#6000 *)
 
 fun b -> if b then format_of_string "x" else "y"
+[%%expect.principal {|
+Line 5, characters 45-48:
+5 | fun b -> if b then format_of_string "x" else "y"
+                                                 ^^^
+Warning 18 [not-principal]: this coercion to format6 is not principal.
+
+- : bool -> ('a, 'b, 'c, 'd, 'd, 'a) format6
+|}]
 [%%expect.type {|
 - : bool -> ('a, 'b, 'c, 'd, 'd, 'a) format6
 |}]
@@ -54,6 +62,14 @@ module Test1 = struct
   type t = private int
   let f x = let y = if true then x else (x:t) in (y :> int)
 end;;
+[%%expect.principal {|
+Line 3, characters 49-59:
+3 |   let f x = let y = if true then x else (x:t) in (y :> int)
+                                                     ^^^^^^^^^^
+Warning 18 [not-principal]: this ground coercion is not principal.
+
+module Test1 : sig type t = private int val f : t -> int end
+|}]
 [%%expect.type {|
 module Test1 : sig type t = private int val f : t -> int end
 |}]

@@ -1868,6 +1868,12 @@ let foo (x @ local) =
   match x with
   | 0 as y -> escape y
   | _ -> ()
+[%%expect.principal {|
+Line 3, characters 21-22:
+3 |   | 0 as y -> escape y
+                         ^
+Error: This value is "local" to the parent region but is expected to be "global".
+|}]
 [%%expect.type {|
 val foo : int @ local -> unit
 |}]
@@ -1876,6 +1882,12 @@ let foo (x @ local) =
   match x with
   | 'a'..'e' as y -> escape y
   | _ -> ()
+[%%expect.principal {|
+Line 3, characters 28-29:
+3 |   | 'a'..'e' as y -> escape y
+                                ^
+Error: This value is "local" to the parent region but is expected to be "global".
+|}]
 [%%expect.type {|
 val foo : char @ local -> unit
 |}]

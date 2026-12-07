@@ -32,6 +32,9 @@ type + - 'a t
 
 (* Actually, this is not a bug *)
 type +'a t = [> `Foo of 'a -> unit] as 'a;;
+[%%expect.principal {|
+type +!'a t = 'a constraint 'a = [> `Foo of 'a -> unit ]
+|}]
 [%%expect.type {|
 type !'a t = 'a constraint 'a = [> `Foo of 'a -> unit ]
 |}]

@@ -666,6 +666,13 @@ module type B = sig val x : int end
 module type T = sig
   val poly_ f : ((module A) as 'a) -> ((module B) as 'a) -> 'b
 end
+[%%expect.principal {|
+module type A = sig val x : int end
+
+module type B = sig val x : int end
+
+module type T = sig val poly_ f : (module A) -> (module B) -> 'b end
+|}]
 [%%expect.type {|
 module type A = sig val x : int end
 module type B = sig val x : int end

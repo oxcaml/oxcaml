@@ -27,6 +27,7 @@ module Expect_kind = struct
     | Lambda
     | Rawlambda
     | Output
+    | Principal
 
   (* A plain [%%expect], as in expect tests, is taken as [%%expect.type]:
      it is written back as [%%expect.type], and the errors, warnings and
@@ -39,6 +40,7 @@ module Expect_kind = struct
     | "expect.lambda" -> Ok Lambda
     | "expect.rawlambda" -> Ok Rawlambda
     | "expect.output" -> Ok Output
+    | "expect.principal" -> Ok Principal
     | _ -> Result.Error ()
 
   let to_string = function
@@ -48,6 +50,7 @@ module Expect_kind = struct
     | Lambda -> "expect.lambda"
     | Rawlambda -> "expect.rawlambda"
     | Output -> "expect.output"
+    | Principal -> "expect.principal"
 end
 
 module StrTbl = Hashtbl.Make (String)
@@ -112,8 +115,27 @@ module File = struct
         if p.loc.loc_start.pos_cnum <= pos.pos_cnum then p.tag else tag)
         "" t.phrase_list
 
+  (* What was printed for each item (types, errors and warnings), in order,
+     whether or not the item has an expectation of that kind *)
+  let transcripts : string list ref StrTbl.t = StrTbl.create 10
+
+  let transcript tag =
+    match StrTbl.find_opt transcripts tag with
+    | Some l -> List.rev !l
+    | None -> []
+
   (* [sep] separates [txt_fn ()] from the expectation's previous text. *)
   let add_text' ?(sep = "") (t : t) ~create ~tag ~kind txt_fn =
+    let txt_fn =
+      match (kind : Expect_kind.t) with
+      | Type | Error | Warn ->
+         let txt = txt_fn () in
+         (match StrTbl.find_opt transcripts tag with
+          | Some l -> l := txt :: !l
+          | None -> StrTbl.add transcripts tag (ref [txt]));
+         fun () -> txt
+      | Lambda | Rawlambda | Output | Principal -> txt_fn
+    in
     let phrase =
       Option.value (StrTbl.find_opt t.phrase_table tag) ~default:t.misc
     in
@@ -565,6 +587,46 @@ let type_as_toplevel ~translate ~print_lambda file items =
        Btype.backtrack snap);
   File.current_tag := ""
 
+(* Under [-principal], the type checker can give different types, or messages
+   (e.g. warnings that some typing is not principal). Items are also checked
+   with [-principal] (in a child process, from the same state), and where it
+   prints something different, an expectation [[%%expect.principal]] has what
+   it prints. *)
+let type_as_toplevel_with_principal ~translate ~print_lambda file items =
+  flush stdout;
+  flush stderr;
+  let tmp = Filename.temp_file "oxpect_principal" ".bin" in
+  match Unix.fork () with
+  | 0 ->
+     Clflags.principal := true;
+     StrTbl.reset File.transcripts;
+     type_as_toplevel ~translate ~print_lambda:(fun ~kind:_ _ -> ())
+       (File.empty ()) items;
+     (* The items of a group share a tag *)
+     let tags = List.sort_uniq String.compare (List.map fst items) in
+     let tr = List.map (fun tag -> tag, File.transcript tag) tags in
+     Out_channel.with_open_bin tmp (fun oc -> Marshal.to_channel oc tr []);
+     Unix._exit 0
+  | pid ->
+     type_as_toplevel ~translate ~print_lambda file items;
+     let principal =
+       match Unix.waitpid [] pid with
+       | _, WEXITED 0 ->
+          Some (In_channel.with_open_bin tmp
+            (fun ic -> (Marshal.from_channel ic : (string * string list) list)))
+       | _ -> None
+     in
+     Sys.remove tmp;
+     match principal with
+     | None ->
+        File.add_text file ~create:true ~tag:"" ~kind:Error
+          "oxpect: the -principal pass failed\n"
+     | Some principal ->
+        principal |> List.iter (fun (tag, txts) ->
+          if txts <> File.transcript tag then
+            File.add_text file ~create:true ~tag ~kind:Principal
+              (String.concat "\n" txts))
+
 (* As in the expect tool *)
 let keep_original_error_size = ref false
 
@@ -712,8 +774,8 @@ let run filename =
        let print_lambda ~kind lprog =
          if File.has_kind !file kind then print_lambda ~kind lprog
        in
-       type_as_toplevel ~translate:(!stop_after = Stop_after.Lambda)
-         ~print_lambda !file items;
+       type_as_toplevel_with_principal
+         ~translate:(!stop_after = Stop_after.Lambda) ~print_lambda !file items;
        false
     | exception exn when !typed ->
        (match Location.error_of_exn exn with

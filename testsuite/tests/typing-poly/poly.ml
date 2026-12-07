@@ -292,6 +292,24 @@ class ['a] ostream1 ~hd ~tl = object (self : 'b)
   method fold ~f ~init =
     self#tl#fold ~f ~init:(f self#hd init)
 end
+[%%expect.principal {|
+Line 8, characters 4-16:
+8 |     self#tl#fold ~f ~init:(f self#hd init)
+        ^^^^^^^^^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+class ['a] ostream1 :
+  hd:'a ->
+  tl:'b ->
+  object ('b)
+    val hd : 'a
+    val tl : 'b
+    method fold : f:('a -> 'c -> 'c) -> init:'c -> 'c
+    method hd : 'a
+    method tl : 'b
+  end
+|}]
 [%%expect.type {|
 class ['a] ostream1 :
   hd:'a ->
@@ -578,6 +596,31 @@ Line 5, characters 24-28:
 Error: The constructor "true" has type "bool"
        but an expression was expected of type "int"
 |}]
+[%%expect.principal {|
+val f1 : id -> int * bool
+
+val f2 : id -> int * bool
+
+Line 5, characters 24-28:
+5 | let f3 f = f#id 1, f#id true
+                            ^^^^
+Error: The constructor "true" has type "bool"
+       but an expression was expected of type "int"
+
+Line 7, characters 27-31:
+7 | let f4 f = ignore(f : id); f#id 1, f#id true
+                               ^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+Line 7, characters 35-39:
+7 | let f4 f = ignore(f : id); f#id 1, f#id true
+                                       ^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+val f4 : id -> int * bool
+|}]
 [%%expect.type {|
 val f1 : id -> int * bool
 val f2 : id -> int * bool
@@ -633,6 +676,28 @@ fun (x : < p : 'a. < m : 'a ; n : 'b ; .. > as 'a > as 'b) -> x#p;;
 fun (x : <m:'a. 'a * <p:'b. 'b * 'c * 'd> as 'c> as 'd) -> x#m;;
 (* printer is wrong on the next (no official syntax) *)
 fun (x : <m:'a. <p:'a;..> >) -> x#m;;
+[%%expect.principal {|
+- : (< m : 'a. 'a * 'b > as 'b) -> 'c * (< m : 'a. 'a * 'd > as 'd)
+
+- : (< m : 'a. 'b * 'a list > as 'b) ->
+    (< m : 'a. 'c * 'a list > as 'c) * 'd list
+
+val f :
+  (< m : 'b. 'a * (< n : 'b; .. > as 'b) > as 'a) ->
+  (< m : 'd. 'c * (< n : 'd; .. > as 'd) > as 'c) * (< n : 'e; .. > as 'e)
+
+- : (< p : 'b. < m : 'b; n : 'a; .. > as 'b > as 'a) ->
+    (< m : 'c; n : < p : 'e. < m : 'e; n : 'd; .. > as 'e > as 'd; .. > as 'c)
+
+- : (< m : 'a. 'a * < p : 'b. 'b * 'd * 'c > as 'd > as 'c) ->
+    ('f *
+     < p : 'b.
+             'b * 'e *
+             (< m : 'a. 'a * < p : 'b0. 'b0 * 'h * 'g > as 'h > as 'g) >
+     as 'e)
+
+- : < m : 'a. < p : 'a; .. > as 'b > -> 'b
+|}]
 [%%expect.type {|
 - : (< m : 'a. 'a * 'b > as 'b) -> 'c * 'b
 - : (< m : 'a. 'b * 'a list > as 'b) -> 'b * 'c list
@@ -820,6 +885,13 @@ val bad2 : bad2
 
 let f (x: <m:'a. <p: 'a * 'b> as 'b>) (y : 'b) = ();;
 let f (x: <m:'a. 'a * (<p:int*'b> as 'b)>) (y : 'b) = ();;
+[%%expect.principal {|
+val f : < m : 'a. < p : 'a * 'c > as 'c > -> 'b -> unit
+
+val f :
+  < m : 'a. 'a * (< p : int * 'b > as 'b) > ->
+  (< p : int * 'c > as 'c) -> unit
+|}]
 [%%expect.type {|
 val f : < m : 'a. < p : 'a * 'c > as 'c > -> 'b -> unit
 val f : < m : 'a. 'a * (< p : int * 'b > as 'b) > -> 'b -> unit
@@ -997,6 +1069,13 @@ type 'a u = A of 'a t
 type 'a t = < a : 'a >;;
 fun (x : 'a t as 'a) -> (x : 'b t);;
 type u = 'a t as 'a;;
+[%%expect.principal {|
+type 'a t = < a : 'a >
+
+- : ('a t as 'a) -> ('b t as 'b) t
+
+type u = 'a t as 'a
+|}]
 [%%expect.type {|
 type 'a t = < a : 'a >
 - : ('a t as 'a) -> 'a t
@@ -1387,6 +1466,37 @@ let f (x, y) = if true then (x : < m : 'a. 'a -> 'a >) else x;;
 fun x -> (f (x,x))#m;; (* Warning 18 *)
 let f x = if true then [| (x : < m : 'a. 'a -> 'a >) |] else [|x|];;
 fun x -> (f x).(0)#m;; (* Warning 18 *)
+[%%expect.principal {|
+val f : < m : 'a. 'a -> 'a > -> < m : 'a. 'a -> 'a >
+
+Line 2, characters 9-16:
+2 | fun x -> (f x)#m;; (* Warning 18 *)
+             ^^^^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+- : < m : 'a. 'a -> 'a > -> 'b -> 'b
+
+val f : < m : 'a. 'a -> 'a > * 'b -> < m : 'a. 'a -> 'a >
+
+Line 4, characters 9-20:
+4 | fun x -> (f (x,x))#m;; (* Warning 18 *)
+             ^^^^^^^^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+- : < m : 'a. 'a -> 'a > -> 'b -> 'b
+
+val f : < m : 'a. 'a -> 'a > -> < m : 'a. 'a -> 'a > array
+
+Line 6, characters 9-20:
+6 | fun x -> (f x).(0)#m;; (* Warning 18 *)
+             ^^^^^^^^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+- : < m : 'a. 'a -> 'a > -> 'b -> 'b
+|}]
 [%%expect.type {|
 val f : < m : 'a. 'a -> 'a > -> < m : 'a. 'a -> 'a >
 - : < m : 'a. 'a -> 'a > -> 'b -> 'b
@@ -1407,6 +1517,31 @@ let g x =
 let h x =
   let none = let y = None in ignore [y;(None:u)]; y in
   let x = List.hd [Some x; none] in (just x)#id;;
+[%%expect.principal {|
+class c : object method id : 'a -> 'a end
+
+type u = c option
+
+val just : 'a option -> 'a
+
+Line 4, characters 42-62:
+4 | let f x = let l = [Some x; (None : u)] in (just(List.hd l))#id;;
+                                              ^^^^^^^^^^^^^^^^^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+val f : c -> 'a -> 'a
+
+Line 7, characters 36-47:
+7 |   let x = List.hd [Some x; none] in (just x)#id;;
+                                        ^^^^^^^^^^^
+Warning 18 [not-principal]: this use of a polymorphic method is not
+  principal.
+
+val g : c -> 'a -> 'a
+
+val h : < id : 'a; .. > -> 'a
+|}]
 [%%expect.type {|
 class c : object method id : 'a -> 'a end
 type u = c option
