@@ -58,7 +58,9 @@ in:
   warnings (and alerts) reported for the item, with locations relative to
   it. An item with a type error is left out of the program, and the
   following items are still type-checked and run.
-- `[%%expect.type {|...|}]`: the item's signature.
+- `[%%expect.type {|...|}]`: the item's signature. A plain
+  `[%%expect {|...|}]`, as in expect tests, is taken as one and written
+  back as `[%%expect.type]`.
 - `[%%expect.lambda {|...|}]` and `[%%expect.rawlambda {|...|}]`: its
   Lambda code, after and before simplification.
 - `[%%expect.output {|...|}]`: what the program printed (stdout and stderr)
