@@ -212,6 +212,7 @@ let rec module_expr st (m : module_expr) =
     | Some mty -> unpack st node mty
     | None -> ());
     node
+  | Tmod_typed_hole -> fresh ()
 
 and module_binding st struct_ (mb : module_binding) =
   binding st mb.mb_uid (module_expr st mb.mb_expr);
