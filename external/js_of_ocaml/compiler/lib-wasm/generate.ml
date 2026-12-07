@@ -3549,12 +3549,14 @@ module Generate (Target : Target_sig.S) = struct
     let int_n = int_sn in
     match i with
     | Assign (x, y) ->
-        assign
+        (* Like the assignment of a block parameter (see
+           [parallel_renaming]): [x] may have been globalized *)
+        let tx = Typing.var_type ctx.types x in
+        store
+          ~always:true
+          ?typ:(unboxed_type tx)
           x
-          (convert
-             ~from:(Typing.var_type ctx.types y)
-             ~into:(Typing.var_type ctx.types x)
-             (load y))
+          (convert ~from:(Typing.var_type ctx.types y) ~into:tx (load y))
     | Let (_, (Code _ | External_code _)) ->
         (* Code variables represent Wasm functions (defined in
            [translate_function] or imported in [code_function]), not values. *)
