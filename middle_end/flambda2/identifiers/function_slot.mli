@@ -37,13 +37,10 @@ val create :
 val size : t -> int
 
 (** The unarized parameter arity of the slot's code, excluding the closure.
-    Subkinds are erased, as those of the code can change later. *)
+    Subkinds are erased, as later passes such as the reaper can change subkinds
+    of the code without updating the slot. *)
 val arity : t -> [`Unarized] Flambda_arity.t
 
-(** Slot size in words for [create]: 2 or 3 in native code, and 1 for
-    wasm_of_ocaml. *)
 val size_from_arity : num_complex_params:int -> is_tupled:bool -> int
 
-(** Words that [Slot_offsets] reserves before each function slot: 1 in native
-    code (the closure or infix header) and 0 for wasm_of_ocaml. *)
 val header_size : unit -> int
