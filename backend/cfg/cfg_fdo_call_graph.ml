@@ -46,17 +46,6 @@ let callee_of_terminator (terminator : Cfg.terminator) =
   | Prim _ | Invalid _ ->
     None
 
-(* The functions the profile saw the call site reach, with their counts. *)
-let profiled_callees profile callsite =
-  let context = Fdo_counter.hash callsite in
-  List.filter_map
-    (fun root ->
-      let count =
-        Fdo_profile.count_for_deepest_context profile ~root ~context
-      in
-      if Int64.compare count 0L > 0 then Some (root, count) else None)
-    (Fdo_profile.call_targets profile (Fdo_counter.position callsite))
-
 let print_edge ppf ~label ~callsite ~(callee : Fdo_call_graph.Callee.t) weight =
   Format.fprintf ppf "  call from block %a%a to %s: %Ld@." Label.format label
     (Format.pp_print_option (fun ppf callsite ->
@@ -80,7 +69,7 @@ let record ~dump profile counts (cfg : Cfg.t) =
           Fdo_call_graph.add_edge ~from:cfg.fun_name ~callee ~weight
         in
         let profiled =
-          Option.fold ~none:[] ~some:(profiled_callees profile) callsite
+          Option.fold ~none:[] ~some:(Fdo_profile.call_targets profile) callsite
         in
         match profiled, op with
         | [], Direct { sym; _ } -> add (Symbol sym.sym_name) weight
