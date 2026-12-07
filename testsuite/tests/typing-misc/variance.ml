@@ -174,7 +174,22 @@ end
 [%%expect.error {|
 File "_", lines 7-14, characters 6-3:
 Error: Signature mismatch:
-       ...
+       Modules do not match:
+         sig
+           type 'a pos = 'a M.t
+           type 'a neg = 'a M.t
+           val p : 'a -> 'a
+           val pn : 'a -> 'a
+           val n : 'a -> 'a
+         end
+       is not included in
+         sig
+           type +'a pos = private string
+           type -'a neg = private string
+           val p : 'a M.t -> 'a pos
+           val pn : 'a pos -> 'a neg
+           val n : 'a neg -> 'a M.t
+         end
        Type declarations do not match:
          type 'a pos = 'a M.t
        is not included in
