@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class type ['e] t = object('s)
   method update : 'e -> 's

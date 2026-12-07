@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module F(_ : sig end) : sig
   type t = private int

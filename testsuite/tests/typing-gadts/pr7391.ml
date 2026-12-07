@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class virtual child1 parent =
   object

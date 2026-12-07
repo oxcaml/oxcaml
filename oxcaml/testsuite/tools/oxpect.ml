@@ -310,8 +310,41 @@ end
 
 let oxpect_magic = "OXPECT 98eb574af4572afa"
 
+(* How far a test goes. By default it is compiled, linked and run. An item
+   [[@@@oxpect.stop_after "typing"]] stops it after type checking,
+   ["lambda"] after Lambda, and ["backend"] after compiling (it isn't linked
+   or run): quicker, for tests whose expectations don't need more. *)
+module Stop_after = struct
+  type t = Typing | Lambda | Backend | Never
+
+  let name = "oxpect.stop_after"
+
+  let of_attribute (a : Parsetree.attribute) =
+    let open Parsetree in
+    let value =
+      match a.attr_payload with
+      | PStr [ { pstr_desc = Pstr_eval ({ pexp_desc = Pexp_constant
+          { pconst_desc = Pconst_string (s, _, _); _ }; _ }, _); _ } ] ->
+         Some s
+      | _ -> None
+    in
+    match value with
+    | Some "typing" -> Typing
+    | Some "lambda" -> Lambda
+    | Some "backend" -> Backend
+    | _ ->
+       Location.raise_errorf ~loc:a.attr_loc
+         "%s must be \"typing\", \"lambda\" or \"backend\"" name
+
+  let compiler_pass = function
+    | Typing -> Some Clflags.Compiler_pass.Typing
+    | Lambda -> Some Clflags.Compiler_pass.Lambda
+    | Backend | Never -> None
+end
+
 let instrument ~left_out (ss : Parsetree.structure) =
   let phrases = ref [] in
+  let stop_after = ref None in
   let open Parsetree in
   (* Locations are as in the expect tool: no file name, and lines numbered
      from 1 at the item's first line. (Messages are attributed to items by
@@ -375,13 +408,17 @@ let instrument ~left_out (ss : Parsetree.structure) =
          Str.eval (Exp.open_ (Opn.mk (Mod.ident (lid "Stdlib"))) cmd)
        in
        let si = remap_locations si in
+       (match si.pstr_desc with
+        | Pstr_attribute a when a.attr_name.txt = Stop_after.name ->
+           stop_after := Some a
+        | _ -> ());
        let loc = si.pstr_loc in
        let si = Str.include_ ~loc (Incl.mk ~loc (Mod.structure ~loc [si])) in
        if List.mem tag left_out then log :: go (i+1) rest
        else log :: si :: go (i+1) rest
   in
   let ss = go 0 ss in
-  File.of_phrases (List.rev !phrases) [], ss
+  File.of_phrases (List.rev !phrases) [], ss, !stop_after
 
 (* As in the expect tool *)
 let keep_original_error_size = ref false
@@ -404,6 +441,7 @@ let run filename =
   Misc.Style.(set_styles { (get_styles ()) with
     inline_code = { ansi = []; text_open = {|"|}; text_close = {|"|} } });
   let file = ref (File.empty ()) in
+  let stop_after = ref Stop_after.Never in
   (* Items left out of the program after an error in the backend, with their
      messages *)
   let failed = ref [] in
@@ -413,10 +451,15 @@ let run filename =
        is quoted from [original]. *)
     Location.input_name := "";
     Location.input_lexbuf := Some (Lexing.from_string original);
-    let new_file, ss = instrument ~left_out:(List.map fst !failed) ss in
+    let new_file, ss, stop_after_attr =
+      instrument ~left_out:(List.map fst !failed) ss
+    in
     (* Keep any errors that arose before parsing *)
     File.copy_all new_file !file;
     file := new_file;
+    Option.iter (fun a -> stop_after := Stop_after.of_attribute a)
+      stop_after_attr;
+    Clflags.stop_after := Stop_after.compiler_pass !stop_after;
     ss);
 
   let reporter : Location.report_printer =
@@ -535,7 +578,7 @@ let run filename =
         | Some `Already_displayed | None -> raise exn)
   in
   begin try
-    if compile () then begin
+    if compile () && !stop_after = Stop_after.Never then begin
       let exe_name = Filename.temp_file "oxpect_program" ".exe" in
       Compmisc.with_ppf_dump ~file_prefix:exe_name (fun ppf_dump ->
         Compiler.link ~ppf_dump ["./program" ^ Compiler.ext_flambda_obj]

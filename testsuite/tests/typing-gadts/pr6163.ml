@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type _ nat =
     Zero : [`Zero] nat

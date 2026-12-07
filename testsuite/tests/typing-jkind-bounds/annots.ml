@@ -8,6 +8,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* These tests enumerate modifiers, including redundant ones, so silence the
    redundant-modifier warning throughout. *)

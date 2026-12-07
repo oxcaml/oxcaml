@@ -2,6 +2,7 @@
  flags = "-extension layouts_beta -w -181-220";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This test exercises the typechecking of [#] as an operator on type paths that
    accesses the unboxed version of a type.

@@ -2,6 +2,7 @@
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_uncontended (x @ uncontended) = ()
 let use_portable (x @ portable) = ()

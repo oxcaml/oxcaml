@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t_any   : any
 type t_value : value

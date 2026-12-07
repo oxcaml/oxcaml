@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a r = [< `X of int & 'a ] as 'a
 

@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* probe can refer to local,nonportable,once values *)
 

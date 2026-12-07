@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (*********************************************************)
 (* When checking the annotation on an unboxed declaration, we shouldn't look

@@ -2,6 +2,7 @@
  flags = " -w +A ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class c = object
 

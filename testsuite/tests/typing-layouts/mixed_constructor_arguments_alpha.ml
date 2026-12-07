@@ -2,6 +2,7 @@
    flags = "-extension layouts_alpha";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Void is not allowed in mixed constructors, for now *)
 

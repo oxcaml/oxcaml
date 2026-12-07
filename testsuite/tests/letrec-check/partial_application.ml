@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let f ~x:_ ~y:_ ~z:_ = ();;
 [%%expect.type {|

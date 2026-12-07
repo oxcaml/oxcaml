@@ -68,8 +68,10 @@ in:
 
 Errors, warnings and output are always recorded; types and Lambda code only
 where the test has an expectation of that kind (to start with, an empty one:
-`{|` and `|}` on consecutive lines). Run and promote them like other tests,
-e.g.
+`{|` and `|}` on consecutive lines). A test is compiled, linked and run,
+unless it has a top-level `[@@@oxpect.stop_after "typing"]` (or `"lambda"`,
+or `"backend"`: compiled but not linked), which stops it after that pass. Run
+and promote them like other tests, e.g.
 
     $ make test-one TEST=oxpect/types.ml
     $ make promote-one TEST=oxpect/types.ml

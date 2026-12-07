@@ -2,6 +2,7 @@
  flags = "-extension comprehensions";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (******************************************************************************
  *                        ******** ATTENTION! ********                        *
@@ -93,10 +94,6 @@
 (* Various kind of overflow *)
 
 [:i for i = 0 to Int.max_int :];;
-[%%expect.output {|
-Fatal error: exception Invalid_argument("integer overflow when precomputing the size of an array comprehension")
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}];;

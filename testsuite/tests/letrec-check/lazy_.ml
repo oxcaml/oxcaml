@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let rec a = lazy b and b = 3;;
 [%%expect.error {|

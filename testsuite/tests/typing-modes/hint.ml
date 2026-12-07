@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let test () =
     let x = ref 42 in

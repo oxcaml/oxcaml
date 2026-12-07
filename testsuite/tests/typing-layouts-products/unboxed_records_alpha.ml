@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (*****************************)
 (* Unboxed records with void *)

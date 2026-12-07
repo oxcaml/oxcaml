@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Everything that couldn't go anywhere else. *)
 

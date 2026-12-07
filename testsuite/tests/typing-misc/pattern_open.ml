@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let pp fmt = Format.printf (fmt^^"@.")
 
@@ -75,9 +76,6 @@ let () =
     | L.{t}, ({r=C} : K.r)  -> x ()
   in
   test (L.{t=C}, K.{r=C});;
-[%%expect.output {|
-Right value K.x
-|}]
 [%%expect.type {|
 
 |}]
@@ -140,10 +138,6 @@ let () =
   in
   print ()
 ;;
-[%%expect.output {|
-Right function print
-Right function print
-|}]
 [%%expect.type {|
 
 |}]

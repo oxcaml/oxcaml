@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -no-ikinds";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 let use_uncontended : 'a @ uncontended -> unit = fun _ -> ()
 let use_portable : 'a @ portable -> unit = fun _ -> ()
 let cross_contended : ('a : value mod contended) -> unit = fun _ -> ()

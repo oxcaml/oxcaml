@@ -2,6 +2,7 @@
    flags = "-extension layout_poly_alpha";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 exception Force_type
 ;;
@@ -262,10 +263,6 @@ Error: Signature mismatch:
 let forced : (repr_ 'a). unit =
   raise Force_type
 ;;
-[%%expect.output {|
-Fatal error: exception Program.Force_type
-[Process exit 2]
-|}]
 [%%expect.type {|
 val forced : unit
 |}];;

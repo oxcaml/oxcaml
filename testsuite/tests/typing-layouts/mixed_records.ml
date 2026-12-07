@@ -9,6 +9,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Mixed float-float# records typecheck without [@@flatten_floats], producing
    a non-flat mixed block (and thus get an unboxed version). *)

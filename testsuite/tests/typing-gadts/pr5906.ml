@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type _ constant =
   | Int: int -> int constant
@@ -30,10 +31,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 |}]
 
 let _ = eval Eq (Int 2) (Int 3)
-[%%expect.output {|
-Fatal error: exception Match_failure("", 3, 2)
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}];;

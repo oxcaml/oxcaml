@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests that the reported modes are the cause of a signature module mismatch, even
    when that mode is implied by another (e.g. local implies yielding). *)

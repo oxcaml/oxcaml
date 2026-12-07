@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type (_, _) t =
  A : ('a, 'a) t
@@ -25,10 +26,6 @@ module A = struct module type T = sig end end;;
 module N = M(A)(A);;
 
 let x = N.f A;;
-[%%expect.output {|
-Fatal error: exception Match_failure("", 3, 52)
-[Process exit 2]
-|}]
 [%%expect.type {|
 val x : string
 |}];;

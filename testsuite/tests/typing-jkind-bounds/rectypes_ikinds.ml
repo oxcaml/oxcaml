@@ -2,6 +2,7 @@
    flags = "-rectypes";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a t constraint 'a = 'a * 'a
 [%%expect.type {|

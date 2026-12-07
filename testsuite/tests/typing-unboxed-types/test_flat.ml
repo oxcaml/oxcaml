@@ -2,6 +2,7 @@
  flat-float-array;
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* should fail *)
 type 'a abs;;

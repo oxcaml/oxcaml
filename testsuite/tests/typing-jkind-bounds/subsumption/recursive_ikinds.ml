@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a my_list : immutable_data with 'a = Nil | Cons of 'a * 'a my_list
 [%%expect.type {|

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 [@@@warning "-8-11-12"] (* reduce the noise. *)
 

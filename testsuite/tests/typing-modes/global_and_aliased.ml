@@ -2,6 +2,7 @@
    flags = "-w -220";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* In this file, we test that [@@ global] always implies [@@ aliased]. *)
 

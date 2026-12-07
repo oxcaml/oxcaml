@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Array type arguments are [any mod separable]: *)
 type t_any : any

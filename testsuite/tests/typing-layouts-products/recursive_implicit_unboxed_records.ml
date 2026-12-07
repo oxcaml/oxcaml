@@ -5,6 +5,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* NOTE: When adding tests to this file, also update
    [typing-layouts-products/recursive.ml] *)

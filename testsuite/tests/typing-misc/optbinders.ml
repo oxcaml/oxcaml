@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Optional binders can be used in value declarations,
    and signatures are equivalent with or without them. *)

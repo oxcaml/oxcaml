@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Unboxed record contained in another unboxed record. *)
 module M_urecord_urecord : sig

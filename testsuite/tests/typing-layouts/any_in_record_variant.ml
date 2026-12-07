@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : any, 'b : any) t = Nope | Yeah of { fst : 'a; snd : 'b }
 [%%expect.type {|

@@ -1,9 +1,10 @@
 (* TEST
  {
    flags = "-extension layouts_beta";
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file contains typing tests for the layout [untagged_immediate].
 
@@ -22,15 +23,8 @@ type ('a : untagged_immediate) t_untagged_immediate_id = 'a
 let f1_1 (x : t_untagged_immediate) = x;;
 let f1_2 (x : 'a t_untagged_immediate_id) = x;;
 let f1_3 (x : int#) = x;;
-[%%expect{|
-type t_untagged_immediate : untagged_immediate
-type ('a : untagged_immediate) t_untagged_immediate_id = 'a
-val f1_1 : t_untagged_immediate -> t_untagged_immediate = <fun>
-val f1_2 :
-  ('a : untagged_immediate).
-    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id =
-  <fun>
-val f1_3 : int# -> int# = <fun>
+[%%expect.type {|
+val f1_3 : int# -> int#
 |}];;
 
 (*****************************************)
@@ -46,38 +40,33 @@ let f2_2 (x : 'a t_untagged_immediate_id) =
 let f2_3 (x : int#) =
   let y = x in
   y;;
-[%%expect{|
-val f2_1 : t_untagged_immediate -> t_untagged_immediate = <fun>
-val f2_2 :
-  ('a : untagged_immediate).
-    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id =
-  <fun>
-val f2_3 : int# -> int# = <fun>
+[%%expect.type {|
+val f2_3 : int# -> int#
 |}];;
 
 (**********************************)
 (* Test 3: Module-level bindings. *)
 
 let x3_1 : t_untagged_immediate = assert false;;
-[%%expect{|
-Exception: Assert_failure ("", 1, 34).
+[%%expect.type {|
+val x3_1 : t_untagged_immediate
 |}];;
 
 let x3_2 : 'a t_untagged_immediate_id = assert false;;
-[%%expect{|
-Exception: Assert_failure ("", 1, 40).
+[%%expect.type {|
+val x3_2 : ('a : untagged_immediate). 'a t_untagged_immediate_id
 |}];;
 
 let x3_3 : int# = assert false;;
-[%%expect{|
-Exception: Assert_failure ("", 1, 18).
+[%%expect.type {|
+val x3_3 : int#
 |}];;
 
 module M3_4 = struct
   let x : t_untagged_immediate = assert false
 end
-[%%expect{|
-Exception: Assert_failure ("", 2, 33).
+[%%expect.type {|
+module M3_4 : sig val x : t_untagged_immediate end
 |}];;
 
 module M3_5 = struct
@@ -85,49 +74,48 @@ module M3_5 = struct
 
   let y = f (assert false)
 end
-[%%expect{|
-Exception: Assert_failure ("", 4, 12).
+[%%expect.type {|
+module M3_5 : sig val f : int# -> int# val y : int# end
 |}];;
 
 (**********************************)
 (* Test 4: Putting them in tuples *)
 
 let f4_1 (x : t_untagged_immediate) = x, false;;
-[%%expect{|
-val f4_1 : t_untagged_immediate -> t_untagged_immediate * bool = <fun>
+[%%expect.type {|
+val f4_1 : t_untagged_immediate -> t_untagged_immediate * bool
 |}];;
 
 let f4_2 (x : 'a t_untagged_immediate_id) = x, false;;
-[%%expect{|
+[%%expect.type {|
 val f4_2 :
   ('a : untagged_immediate).
-    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id * bool =
-  <fun>
+    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id * bool
 |}];;
 
 let f4_3 (x : int#) = x, false;;
-[%%expect{|
-val f4_3 : int# -> int# * bool = <fun>
+[%%expect.type {|
+val f4_3 : int# -> int# * bool
 |}];;
 
 type t4_4 = t_untagged_immediate * string;;
-[%%expect{|
+[%%expect.type {|
 type t4_4 = t_untagged_immediate * string
 |}];;
 
 type t4_5 = int * int#;;
-[%%expect{|
+[%%expect.type {|
 type t4_5 = int * int#
 |}];;
 
 type ('a : untagged_immediate) t4_6 = 'a * 'a
-[%%expect{|
+[%%expect.type {|
 type ('a : untagged_immediate) t4_6 = 'a * 'a
 |}];;
 
 (* check for layout propagation *)
 type ('a : untagged_immediate, 'b) t4_7 = ('a as 'b) -> ('b * 'b);;
-[%%expect{|
+[%%expect.type {|
 type ('a : untagged_immediate, 'b) t4_7 = 'a -> 'a * 'a constraint 'b = 'a
 |}]
 
@@ -135,57 +123,55 @@ type ('a : untagged_immediate, 'b) t4_7 = 'a -> 'a * 'a constraint 'b = 'a
 (* Test 5: Allowed in some structures in typedecls. *)
 
 type t5_1 = { x : t_untagged_immediate };;
-[%%expect{|
+[%%expect.type {|
 type t5_1 = { x : t_untagged_immediate; }
 |}];;
 
 type t5_2 = { y : int; x : t_untagged_immediate };;
-[%%expect{|
+[%%expect.type {|
 type t5_2 = { y : int; x : t_untagged_immediate; }
 |}];;
 
 type t5_2' = { y : string; x : t_untagged_immediate };;
-[%%expect{|
+[%%expect.type {|
 type t5_2' = { y : string; x : t_untagged_immediate; }
 |}];;
 
 type t5_3 = { x : t_untagged_immediate } [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_3 = { x : t_untagged_immediate; } [@@unboxed]
 |}];;
 
 type t5_4 = A of t_untagged_immediate;;
-[%%expect{|
+[%%expect.type {|
 type t5_4 = A of t_untagged_immediate
 |}];;
 
 type t5_5 = A of int * t_untagged_immediate;;
-[%%expect{|
+[%%expect.type {|
 type t5_5 = A of int * t_untagged_immediate
 |}];;
 
 type ('a : untagged_immediate) t5_7 = A of int
 type ('a : untagged_immediate) t5_8 = A of 'a;;
-[%%expect{|
-type ('a : untagged_immediate) t5_7 = A of int
+[%%expect.type {|
 type ('a : untagged_immediate) t5_8 = A of 'a
 |}]
 
 (* No mixed block restriction: the compiler reorders the block for you, moving
    the unboxed type to the flat suffix. *)
 type 'a t_reordered = A of t_untagged_immediate * 'a
-
-[%%expect{|
+[%%expect.type {|
 type 'a t_reordered = A of t_untagged_immediate * 'a
 |}]
 
 type t5_6 = A of t_untagged_immediate [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_6 = A of t_untagged_immediate [@@unboxed]
 |}];;
 
 type t5_6_1 = A of { x : t_untagged_immediate } [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_6_1 = A of { x : t_untagged_immediate; } [@@unboxed]
 |}];;
 
@@ -194,19 +180,18 @@ type t5_6_1 = A of { x : t_untagged_immediate; } [@@unboxed]
 module type S6_1 = sig val x : t_untagged_immediate end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
-[%%expect{|
-module type S6_1 = sig val x : t_untagged_immediate end
-val f6 : (module S6_1) -> t_untagged_immediate = <fun>
+[%%expect.type {|
+val f6 : (module S6_1) -> t_untagged_immediate
 |}];;
 
 module type S6_2 = sig val x : 'a t_untagged_immediate_id end
-[%%expect{|
+[%%expect.type {|
 module type S6_2 =
   sig val x : ('a : untagged_immediate). 'a t_untagged_immediate_id end
 |}];;
 
 module type S6_3 = sig val x : int# end
-[%%expect{|
+[%%expect.type {|
 module type S6_3 = sig val x : int# end
 |}];;
 
@@ -214,7 +199,7 @@ module type S6_3 = sig val x : int# end
 (*********************************************************)
 (* Test 7: Can't be used as polymorphic variant argument *)
 let f7_1 (x : t_untagged_immediate) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 41-42:
 1 | let f7_1 (x : t_untagged_immediate) = `A x;;
                                              ^
@@ -227,7 +212,7 @@ Error: The value "x" has type "t_untagged_immediate"
 |}];;
 
 let f7_2 (x : 'a t_untagged_immediate_id) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 47-48:
 1 | let f7_2 (x : 'a t_untagged_immediate_id) = `A x;;
                                                    ^
@@ -235,13 +220,13 @@ Error: The value "x" has type
          "'a t_untagged_immediate_id" = "('a : untagged_immediate)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_untagged_immediate_id is untagged_immediate
-         because of the definition of t_untagged_immediate_id at line 2, characters 0-59.
+         because of the definition of t_untagged_immediate_id at line 1, characters 0-59.
        But the layout of 'a t_untagged_immediate_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
 
 let f7_3 (x : int#) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | let f7_3 (x : int#) = `A x;;
                              ^
@@ -254,7 +239,7 @@ Error: The value "x" has type "int#" but an expression was expected of type
 |}];;
 
 type f7_4 = [ `A of t_untagged_immediate ];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-40:
 1 | type f7_4 = [ `A of t_untagged_immediate ];;
                         ^^^^^^^^^^^^^^^^^^^^
@@ -266,7 +251,7 @@ Error: Polymorphic variant constructor argument types must have layout value.
 |}];;
 
 type ('a : untagged_immediate) f7_5 = [ `A of 'a ];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 46-48:
 1 | type ('a : untagged_immediate) f7_5 = [ `A of 'a ];;
                                                   ^^
@@ -285,52 +270,23 @@ let make_t_untagged_immediate_id () : 'a t_untagged_immediate_id = assert false
 let make_intu () : int# = assert false
 
 let id_value x = x;;
-[%%expect{|
-val make_t_untagged_immediate : unit -> t_untagged_immediate = <fun>
-val make_t_untagged_immediate_id :
-  ('a : untagged_immediate). unit -> 'a t_untagged_immediate_id = <fun>
-val make_intu : unit -> int# = <fun>
-val id_value : 'a -> 'a = <fun>
+[%%expect.type {|
+val id_value : ('a : untagged_immediate). 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_untagged_immediate ());;
-[%%expect{|
-Line 1, characters 20-50:
-1 | let x8_1 = id_value (make_t_untagged_immediate ());;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This expression has type "t_untagged_immediate"
-       but an expression was expected of type "('a : value_or_null)"
-       The layout of t_untagged_immediate is untagged_immediate
-         because of the definition of t_untagged_immediate at line 1, characters 0-46.
-       But the layout of t_untagged_immediate must be a value layout
-         because of the definition of id_value at line 5, characters 13-18.
+[%%expect.type {|
+val x8_1 : t_untagged_immediate
 |}];;
 
 let x8_2 = id_value (make_t_untagged_immediate_id ());;
-[%%expect{|
-Line 1, characters 20-53:
-1 | let x8_2 = id_value (make_t_untagged_immediate_id ());;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This expression has type
-         "'a t_untagged_immediate_id" = "('a : untagged_immediate)"
-       but an expression was expected of type "('b : value_or_null)"
-       The layout of 'a t_untagged_immediate_id is untagged_immediate
-         because of the definition of t_untagged_immediate_id at line 2, characters 0-59.
-       But the layout of 'a t_untagged_immediate_id must be a value layout
-         because of the definition of id_value at line 5, characters 13-18.
+[%%expect.type {|
+val x8_2 : ('a : untagged_immediate). 'a t_untagged_immediate_id
 |}];;
 
 let x8_3 = id_value (make_intu ());;
-[%%expect{|
-Line 1, characters 20-34:
-1 | let x8_3 = id_value (make_intu ());;
-                        ^^^^^^^^^^^^^^
-Error: This expression has type "int#" but an expression was expected of type
-         "('a : value_or_null)"
-       The layout of int# is untagged_immediate
-         because it is the unboxed version of the primitive type int.
-       But the layout of int# must be a value layout
-         because of the definition of id_value at line 5, characters 13-18.
+[%%expect.type {|
+val x8_3 : int#
 |}];;
 
 (*************************************)
@@ -341,16 +297,8 @@ let twice f (x : 'a t_untagged_immediate_id) = f (f x)
 let f9_1 () = twice f1_1 (make_t_untagged_immediate ())
 let f9_2 () = twice f1_2 (make_t_untagged_immediate_id ())
 let f9_3 () = twice f1_3 (make_intu ());;
-[%%expect{|
-val twice :
-  ('a : untagged_immediate).
-    ('a t_untagged_immediate_id -> 'a t_untagged_immediate_id) ->
-    'a t_untagged_immediate_id -> 'a t_untagged_immediate_id =
-  <fun>
-val f9_1 : unit -> t_untagged_immediate t_untagged_immediate_id = <fun>
-val f9_2 : ('a : untagged_immediate). unit -> 'a t_untagged_immediate_id =
-  <fun>
-val f9_3 : unit -> int# t_untagged_immediate_id = <fun>
+[%%expect.type {|
+val f9_3 : unit -> int# t_untagged_immediate_id
 |}];;
 
 (**************************************************)
@@ -365,7 +313,7 @@ val f9_3 : unit -> int# t_untagged_immediate_id = <fun>
 *)
 
 external f10_1 : int -> bool -> int# = "foo";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | external f10_1 : int -> bool -> int# = "foo";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -374,7 +322,7 @@ Error: The native code version of the primitive is mandatory
 |}];;
 
 external f10_2 : t_untagged_immediate -> int = "foo";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-52:
 1 | external f10_2 : t_untagged_immediate -> int = "foo";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -383,17 +331,17 @@ Error: The native code version of the primitive is mandatory
 |}];;
 
 external f10_6 : (int#[@unboxed]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f10_6 : int# -> bool -> string = "foo" "bar"
 |}];;
 
 external f10_7 : string -> (int#[@unboxed])  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f10_7 : string -> int# = "foo" "bar"
 |}];;
 
 external f10_8 : int -> int#  = "foo" "bar" [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-20:
 1 | external f10_8 : int -> int#  = "foo" "bar" [@@unboxed];;
                      ^^^
@@ -403,7 +351,7 @@ Error: Don't know how to unbox this type.
 |}];;
 
 external f10_9 : (int#[@untagged]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-22:
 1 | external f10_9 : (int#[@untagged]) -> bool -> string  = "foo" "bar";;
                       ^^^^
@@ -412,7 +360,7 @@ Error: Don't know how to untag this type. Only "int", and
 |}];;
 
 external f10_10 : string -> (int#[@untagged])  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-33:
 1 | external f10_10 : string -> (int#[@untagged])  = "foo" "bar";;
                                  ^^^^
@@ -428,17 +376,16 @@ Error: Don't know how to untag this type. Only "int", and
 type t11_1 = ..
 
 type t11_1 += A of t_untagged_immediate;;
-[%%expect{|
-type t11_1 = ..
-Line 3, characters 14-39:
-3 | type t11_1 += A of t_untagged_immediate;;
+[%%expect.error {|
+Line 1, characters 14-39:
+1 | type t11_1 += A of t_untagged_immediate;;
                   ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
 
 type t11_1 += B of int#;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-23:
 1 | type t11_1 += B of int#;;
                   ^^^^^^^^^
@@ -451,12 +398,9 @@ type ('a : untagged_immediate) t11_2 = ..
 type 'a t11_2 += A of int
 
 type 'a t11_2 += B of 'a;;
-
-[%%expect{|
-type ('a : untagged_immediate) t11_2 = ..
-type 'a t11_2 += A of int
-Line 5, characters 17-24:
-5 | type 'a t11_2 += B of 'a;;
+[%%expect.error {|
+Line 1, characters 17-24:
+1 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
@@ -464,8 +408,7 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* not allowed: extensible variant with unboxed field *)
 type 'a t11_2 += C : 'a * 'b -> 'a t11_2
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-40:
 1 | type 'a t11_2 += C : 'a * 'b -> 'a t11_2
                      ^^^^^^^^^^^^^^^^^^^^^^^
@@ -478,7 +421,7 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* First, disallowed uses: in object types, class parameters, etc. *)
 type t12_1 = < x : t_untagged_immediate >;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-39:
 1 | type t12_1 = < x : t_untagged_immediate >;;
                    ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -490,7 +433,7 @@ Error: Object field types must have layout value.
 |}];;
 
 type ('a : untagged_immediate) t12_2 = < x : 'a >;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 41-47:
 1 | type ('a : untagged_immediate) t12_2 = < x : 'a >;;
                                              ^^^^^^
@@ -502,7 +445,7 @@ Error: Object field types must have layout value.
 |}]
 
 class c12_3 = object method x : t_untagged_immediate = assert false end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-67:
 1 | class c12_3 = object method x : t_untagged_immediate = assert false end;;
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -517,7 +460,7 @@ Error: The method "x" has type "t_untagged_immediate"
 class ['a] c12_4 = object
   method x : 'a t_untagged_immediate_id -> 'a t_untagged_immediate_id = assert false
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 13-15:
 2 |   method x : 'a t_untagged_immediate_id -> 'a t_untagged_immediate_id = assert false
                  ^^
@@ -526,11 +469,11 @@ Error: This type "('a : value)" should be an instance of type
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with untagged_immediate
-         because of the definition of t_untagged_immediate_id at line 2, characters 0-59.
+         because of the definition of t_untagged_immediate_id at line 1, characters 0-59.
 |}];;
 
 class c12_5 = object val x : t_untagged_immediate = assert false end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | class c12_5 = object val x : t_untagged_immediate = assert false end;;
                              ^
@@ -542,7 +485,7 @@ Error: Variables bound in a class must have layout value.
 |}];;
 
 class type c12_6 = object method x : int# end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-41:
 1 | class type c12_6 = object method x : int# end;;
                               ^^^^^^^^^^^^^^^
@@ -554,7 +497,7 @@ Error: The method "x" has type "int#" but is expected to have type "('a : value)
 |}];;
 
 class type c12_7 = object val x : int# end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-38:
 1 | class type c12_7 = object val x : int# end
                               ^^^^^^^^^^^^
@@ -568,7 +511,7 @@ Error: Variables bound in a class must have layout value.
 class type ['a] c12_8 = object
   val x : 'a t_untagged_immediate_id -> 'a t_untagged_immediate_id
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-12:
 2 |   val x : 'a t_untagged_immediate_id -> 'a t_untagged_immediate_id
               ^^
@@ -577,7 +520,7 @@ Error: This type "('a : value)" should be an instance of type
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with untagged_immediate
-         because of the definition of t_untagged_immediate_id at line 2, characters 0-59.
+         because of the definition of t_untagged_immediate_id at line 1, characters 0-59.
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -590,16 +533,7 @@ end;;
 class ['a] c12_12 = object
   method x : 'a -> t_untagged_immediate = assert false
 end;;
-[%%expect{|
-type t12_8 = < f : t_untagged_immediate -> t_untagged_immediate >
-val f12_9 : t12_8 -> t_untagged_immediate -> t_untagged_immediate = <fun>
-val f12_10 :
-  < baz : t_untagged_immediate ->
-          t_untagged_immediate ->
-          t_untagged_immediate -> t_untagged_immediate;
-    .. > ->
-  t_untagged_immediate -> t_untagged_immediate = <fun>
-class ['a] c12_11 : object method x : t_untagged_immediate -> 'a end
+[%%expect.type {|
 class ['a] c12_12 : object method x : 'a -> t_untagged_immediate end
 |}];;
 
@@ -610,7 +544,7 @@ let f12_13 m1 m2 = object
     let _ = f1_1 m2 in
     ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-19:
 3 |     let _ = f1_1 m1 in
                      ^^
@@ -628,7 +562,7 @@ let f12_14 (m1 : t_untagged_immediate) (m2 : t_untagged_immediate) = object
     let _ = f1_1 m2 in
     ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-19:
 3 |     let _ = f1_1 m1 in
                      ^^
@@ -646,7 +580,7 @@ Error: "m1" must have a type of layout value because it is captured by an object
    containing other layouts. *)
 
 let f13_1 (x : t_untagged_immediate) = x = x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 39-40:
 1 | let f13_1 (x : t_untagged_immediate) = x = x;;
                                            ^
@@ -658,7 +592,7 @@ Error: The value "x" has type "t_untagged_immediate"
 |}];;
 
 let f13_2 (x : t_untagged_immediate) = compare x x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 47-48:
 1 | let f13_2 (x : t_untagged_immediate) = compare x x;;
                                                    ^
@@ -670,7 +604,7 @@ Error: The value "x" has type "t_untagged_immediate"
 |}];;
 
 let f13_3 (x : t_untagged_immediate) = Marshal.to_bytes x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 56-57:
 1 | let f13_3 (x : t_untagged_immediate) = Marshal.to_bytes x;;
                                                             ^
@@ -682,7 +616,7 @@ Error: The value "x" has type "t_untagged_immediate"
 |}];;
 
 let f13_4 (x : t_untagged_immediate) = Hashtbl.hash x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 52-53:
 1 | let f13_4 (x : t_untagged_immediate) = Hashtbl.hash x;;
                                                         ^

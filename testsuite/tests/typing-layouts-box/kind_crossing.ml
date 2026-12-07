@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests for the mode crossing of box kinds.
 

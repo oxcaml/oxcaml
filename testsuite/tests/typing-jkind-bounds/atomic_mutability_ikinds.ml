@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (**** atomic vs non-atomic mutable fields ****)
 

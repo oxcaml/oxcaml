@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 [@@@ ocaml.warning "+4"]
 module rec X : sig

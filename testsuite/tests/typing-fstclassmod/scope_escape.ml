@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Typing for recursive modules checks scope escape *)
 module type S = sig

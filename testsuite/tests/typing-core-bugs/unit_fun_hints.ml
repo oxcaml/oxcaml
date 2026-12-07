@@ -2,6 +2,7 @@
  flags = "-strict-sequence";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let g f = f ()
 let _ = g 3;;       (* missing `fun () ->' *)

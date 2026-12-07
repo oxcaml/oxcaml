@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let x = ()
 [%%expect.type {|

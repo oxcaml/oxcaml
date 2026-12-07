@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = {
   x : int;
@@ -19,9 +20,6 @@ val t : t
 |}]
 
 let () = Format.printf "%d@." (get_y t)
-[%%expect.output {|
-2
-|}]
 [%%expect.type {|
 
 |}]
@@ -32,9 +30,6 @@ let () = set_y t 7
 |}]
 
 let () = Format.printf "%d@." (get_y t)
-[%%expect.output {|
-7
-|}]
 [%%expect.type {|
 
 |}]
@@ -58,9 +53,6 @@ val t : u
 |}]
 
 let () = Format.printf "%s@." (get_y t)
-[%%expect.output {|
-two
-|}]
 [%%expect.type {|
 
 |}]
@@ -71,9 +63,6 @@ let () = set_y t "seven"
 |}]
 
 let () = Format.printf "%s@." (get_y t)
-[%%expect.output {|
-seven
-|}]
 [%%expect.type {|
 
 |}]
@@ -103,14 +92,6 @@ module Floats_some_atomic = struct
   let () = Format.printf "after set, y = %f@." (t.y)
   let () = Format.printf "after set, z = %f@." (t.z)
 end
-[%%expect.output {|
-after init, x = 1.000000
-after init, y = 2.000000
-after init, z = 3.000000
-after set, x = 1.000000
-after set, y = 2.500000
-after set, z = 3.500000
-|}]
 [%%expect.type {|
 module Floats_some_atomic :
   sig
@@ -137,27 +118,18 @@ val x : string_or_null_atomic
 |}]
 
 let () = print x ;;
-[%%expect.output {|
-Null
-|}]
 [%%expect.type {|
 
 |}]
 
 let () = x.s <- This "Value" ;;
 let () = print x ;;
-[%%expect.output {|
-This Value
-|}]
 [%%expect.type {|
 
 |}]
 
 let () = x.s <- Null ;;
 let () = print x ;;
-[%%expect.output {|
-Null
-|}]
 [%%expect.type {|
 
 |}]

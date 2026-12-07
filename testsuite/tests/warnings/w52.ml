@@ -2,6 +2,7 @@
  flags = "-w +A";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let () = try () with Invalid_argument "Any" -> ();;
 [%%expect.warn {|

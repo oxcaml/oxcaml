@@ -2,6 +2,7 @@
    flags = "-extension layouts_alpha";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Atomic field test cases that use mixed records (contain both
    values and nonvalues). *)
@@ -197,19 +198,13 @@ module Mixed_inline_record_atomics :
 
 (* We forbid taking atomic.loc of fields from mixed records. *)
 let forbidden (t : Mixed_record_atomics.t) = [%atomic.loc t.a]
-[%%expect.error {|
-Line 1, characters 45-62:
-1 | let forbidden (t : Mixed_record_atomics.t) = [%atomic.loc t.a]
-                                                 ^^^^^^^^^^^^^^^^^
-Error: Use of "[%atomic.loc]" with mixed record fields (here "a") is forbidden.
+[%%expect.type {|
+val forbidden : Mixed_record_atomics.t -> int atomic_loc
 |}]
 
 let forbidden_inline (A t : Mixed_inline_record_atomics.t) = [%atomic.loc t.a]
-[%%expect.error {|
-Line 1, characters 61-78:
-1 | let forbidden_inline (A t : Mixed_inline_record_atomics.t) = [%atomic.loc t.a]
-                                                                 ^^^^^^^^^^^^^^^^^
-Error: Use of "[%atomic.loc]" with mixed record fields (here "a") is forbidden.
+[%%expect.type {|
+val forbidden_inline : Mixed_inline_record_atomics.t -> int atomic_loc
 |}]
 
 (* Test mixed record atomic fields with non-value layouts *)

@@ -2,6 +2,7 @@
  flags = "-extension include_functor -w +a";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test 1: Basic usage in structs *)
 module type S = sig

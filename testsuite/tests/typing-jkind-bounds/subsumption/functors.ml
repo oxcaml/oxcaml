@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -no-ikinds";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module F (M : sig type t end) = struct
   type t : immutable_data with M.t

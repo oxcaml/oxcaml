@@ -2,6 +2,7 @@
    flags = "-w -181";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : immutable_data) t
 type 'a u = 'a t

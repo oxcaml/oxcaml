@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = < x : 'a. int as 'a >
 [%%expect.error {|

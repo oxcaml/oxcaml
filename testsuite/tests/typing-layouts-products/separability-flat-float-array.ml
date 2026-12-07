@@ -7,6 +7,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* See separability.ml for the bulk of separability tests. This file
    collects the cases that depend on the flat float array optimization

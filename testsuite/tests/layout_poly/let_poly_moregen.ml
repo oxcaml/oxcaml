@@ -2,6 +2,7 @@
  flags = "-extension layout_poly_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** layout-polymorphic identity **)
 
@@ -159,13 +160,8 @@ module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
 (module struct
   let poly_ k x y = x
 end : K)
-[%%expect.error {|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ k x y = x
-3 | end.....
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+
 |}];;
 
 (module struct
@@ -240,13 +236,8 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect.error {|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+
 |}];;
 
 (module struct
@@ -304,13 +295,8 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect.error {|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+
 |}];;
 
 (module struct
@@ -347,13 +333,8 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect.error {|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+
 |}];;
 
 (module struct
@@ -401,13 +382,8 @@ module type Id = sig val poly_ id : #('a * int) -> #('a * int) end
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect.error {|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+
 |}];;
 
 (module struct

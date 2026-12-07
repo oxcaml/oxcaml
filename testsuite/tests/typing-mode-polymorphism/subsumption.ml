@@ -2,6 +2,7 @@
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M = struct
   let id x = x

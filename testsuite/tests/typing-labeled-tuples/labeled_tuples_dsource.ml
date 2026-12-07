@@ -2,6 +2,7 @@
    flags += "-dsource";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 let x = ~x:1, ~y:2
 [%%expect.type {|
 val x : x:int * y:int

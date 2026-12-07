@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let with_repr : (repr_ 'a). int = 1
 ;;

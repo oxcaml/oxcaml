@@ -2,6 +2,7 @@
  flags += "-dlambda -extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* MUTABLE RECORD FIELDS *)
 

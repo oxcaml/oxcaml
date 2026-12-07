@@ -2,6 +2,7 @@
    flags = "-no-ikinds";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (****************************)
 (* Test 1: unboxed products *)

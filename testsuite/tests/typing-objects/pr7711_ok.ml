@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a r = <w: int -> int; .. > as 'a;;
 [%%expect.type {|

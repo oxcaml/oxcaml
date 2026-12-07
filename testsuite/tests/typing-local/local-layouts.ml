@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let foo _t (type a) = exclave_ 1
 let bar _t (type a : value) = exclave_ 2

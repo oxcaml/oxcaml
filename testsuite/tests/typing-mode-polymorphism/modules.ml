@@ -2,6 +2,7 @@
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_portable (x @ portable) = x
 [%%expect.type {|

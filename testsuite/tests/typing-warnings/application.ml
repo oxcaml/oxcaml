@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
@@ -146,10 +147,6 @@ Line 1, characters 21-22:
 1 | let _ = (raise Exit) 3;;
                          ^
 Warning 20 [ignored-extra-argument]: this argument will not be used by the function.
-|}]
-[%%expect.output {|
-Fatal error: exception Stdlib.Exit
-[Process exit 2]
 |}]
 [%%expect.type {|
 

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = call_pos:[%call_pos] -> unit -> unit
 [%%expect.type {|

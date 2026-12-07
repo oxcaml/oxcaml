@@ -2,6 +2,7 @@
  flags = "-no-ikinds";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Alias-based inclusion checks to cross-validate module-parameter cases. *)
 

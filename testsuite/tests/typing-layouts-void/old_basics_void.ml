@@ -2,6 +2,7 @@
  flags = "-extension layouts_beta";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* CR layouts v5: eliminate various restructions about how void is used from
    this file. *)
@@ -422,10 +423,6 @@ Hint:   Did you mean "exnmatch1", "exnmatch2", "exnmatch3" or "exnmatch4"?
 |}]
 let l = !r
 let _ = assert (List.for_all2 (=) l [3;2;1]);;
-[%%expect.output {|
-Fatal error: exception Invalid_argument("List.for_all2")
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}]

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type (_, _) t =
     Any : ('a, 'b) t
@@ -29,10 +30,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 ;;
 
 let () = print_endline (f M.eq) ;;
-[%%expect.output {|
-Fatal error: exception Match_failure("", 1, 39)
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}];;

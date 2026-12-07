@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** Test that as-patterns let us re-specialize the type of a constructor packing an existential *)
 

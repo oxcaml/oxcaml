@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 module A = struct type t end
 module B = A
 [%%expect.type {|

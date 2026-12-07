@@ -3,6 +3,7 @@
  include stdlib_stable;
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Iarray = Stdlib_stable.IarrayLabels;;
 [%%expect.error {|

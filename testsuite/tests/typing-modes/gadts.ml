@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* An example where [type_argument] can refine modes using a gadt equation. *)
 type _ t =

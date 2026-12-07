@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* We can move this back to [parsing.ml] when mixed blocks
    exit alpha.

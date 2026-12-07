@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests for the [addressable] kind operator applied to abstract kinds. The
    operator cannot be pushed into an unexpanded kind path, so it is recorded

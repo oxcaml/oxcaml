@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* HOAS to de Bruijn, by chak *)
 (* http://www.cse.unsw.edu.au/~chak/haskell/term-conv/ *)

@@ -3,6 +3,7 @@
  flat-float-array;
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* See hash_types.ml for the bulk of the tests. This file collects the
    cases that depend on the flat float array optimization being enabled. *)

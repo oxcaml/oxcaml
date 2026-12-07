@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* All-void records are supported even when a field's layout is determined
    only by inference after the record's use. *)

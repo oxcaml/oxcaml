@@ -7,6 +7,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t_value : value
 type t_imm   : immediate

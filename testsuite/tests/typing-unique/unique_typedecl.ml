@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests how unique and once are interpreted in signatures
    especially when currying is involved *)

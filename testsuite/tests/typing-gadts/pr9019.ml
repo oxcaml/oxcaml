@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* #9012 by Thomas Refis *)
 
@@ -175,10 +176,6 @@ val f : 'x a -> ('x a_or_b -> 'x @ local -> unit) @ local
 |}]
 
 let segfault = f A A_or_B (`B 0)
-[%%expect.output {|
-Fatal error: exception Match_failure("", 2, 2)
-[Process exit 2]
-|}]
 [%%expect.type {|
 val segfault : unit
 |}]

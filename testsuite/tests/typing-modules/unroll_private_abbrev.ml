@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   type t = private [ `Bar of 'a | `Foo ] as 'a

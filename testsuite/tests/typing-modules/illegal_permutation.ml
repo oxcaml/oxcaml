@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 class type ct = object end
 module type s = sig type a val one:int type b class two:ct type c type exn+=Three type d end
 module type c12 = sig type a class two:ct type b val one:int type c type exn+=Three type d end

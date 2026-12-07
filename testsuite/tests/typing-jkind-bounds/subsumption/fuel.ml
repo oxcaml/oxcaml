@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -no-ikinds";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : any) my_list = 'a list = [] | ( :: ) of 'a * 'a my_list
 

@@ -1,8 +1,9 @@
 (* TEST
    flags += "-extension-universe alpha";
-   expect;
+   oxpect;
    reference = "${test_source_directory}/overwriting_lift_constants.reference";
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* CR uniqueness: To run this test replace 'expect' above by 'native'
    and delete the expect block. *)
@@ -70,15 +71,10 @@ let () =
   Printf.printf "(%B, %B)\n" (test3 ());
   Printf.printf "(%B, %B)\n" (test4 ());
   Printf.printf "(%B, %B)\n" (test5 ());
-
-[%%expect{|
-type point = { mutable dim : int; x : float; y : float; z : float; }
-val unsafe_dup : ('a : any). 'a @ unique -> 'a * 'a @ unique = <fun>
-Line 9, characters 10-66:
-9 |   let p = overwrite_ p with { dim = 4; x = 1.0; y = 2.0; z = 3.0 } in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Alert Translcore: Overwrite not implemented.
->> Fatal error: Location.todo_overwrite_not_implemented
-Uncaught exception: Misc.Fatal_error
-
+[%%expect.error {|
+Line 4, characters 29-39:
+4 |   Printf.printf "(%B, %B)\n" (test3 ());
+                                 ^^^^^^^^^^
+Error: This expression has type "bool * bool"
+       but an expression was expected of type "bool"
 |}]

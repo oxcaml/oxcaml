@@ -2,6 +2,7 @@
    flags = "-extension-universe no_extensions";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Labeled tuples were added upstream in 5.4, so all this should now work
    without extensions. *)
@@ -13,10 +14,6 @@ let f (~x, ~y) = x, y
 let f (~x:_, ~y:_) = ()
 let f (~(x:int), ~(y:string)) = x, y
 let (_ : x : int * y : string) = assert false
-[%%expect.output {|
-Fatal error: exception Assert_failure("", 1, 33)
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}]

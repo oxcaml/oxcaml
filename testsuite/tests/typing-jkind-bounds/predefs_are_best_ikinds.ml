@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t : immediate with string
 [%%expect.type {|

@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (* comment 9644 of PR#6000 *)
 

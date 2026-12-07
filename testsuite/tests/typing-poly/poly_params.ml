@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let poly1 (id : 'a. 'a -> 'a) = id 3, id "three"
 [%%expect.type {|

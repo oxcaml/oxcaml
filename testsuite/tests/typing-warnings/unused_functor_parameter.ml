@@ -2,6 +2,7 @@
  flags = " -w +A ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Foo(Unused : sig end) = struct end;;
 [%%expect.warn {|

@@ -5,6 +5,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This test was made to error by disallowing singleton recursive unboxed types.
    We keep it in case these are re-allowed, in which case it should error with:

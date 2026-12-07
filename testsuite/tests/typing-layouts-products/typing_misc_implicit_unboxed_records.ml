@@ -3,6 +3,7 @@
      oxpect;
    }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* NOTE: When adding tests to this file, consider updating
    [typing-layouts-products/typing_misc_unboxed_records.ml] *)

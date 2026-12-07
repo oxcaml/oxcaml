@@ -2,6 +2,7 @@
  flags = "-i-variance";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Syntax *)
 

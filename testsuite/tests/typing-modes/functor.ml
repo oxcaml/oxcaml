@@ -2,6 +2,7 @@
   flags+="-extension mode_alpha";
   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_portable (_ @ portable) = ()
 [%%expect.type {|

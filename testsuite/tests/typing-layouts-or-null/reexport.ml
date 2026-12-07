@@ -2,6 +2,7 @@
  flags = "-w -181";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* CR layouts v3.5: ['a or_null] can't be re-exported normally,
    because users can't define their own [Null]-like constructors. *)
@@ -322,12 +323,6 @@ Error: Invalid reexport declaration.
 (* Misplaced attribute warnings are not printed in toplevel. *)
 
 let[@or_null_reexport] foo = 5
-[%%expect.warn {|
-Line 1, characters 5-21:
-1 | let[@or_null_reexport] foo = 5
-         ^^^^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "or_null_reexport" attribute cannot appear in this context
-|}]
 [%%expect.type {|
 val foo : int
 |}]

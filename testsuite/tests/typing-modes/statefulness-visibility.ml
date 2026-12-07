@@ -2,6 +2,7 @@
    flags = "-w -220";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** In this file, we test the dual relationship between [visibility] and [statefulness]
     axes, [visibility] requirements over mutable record fields, and the kind [sync_data]. *)

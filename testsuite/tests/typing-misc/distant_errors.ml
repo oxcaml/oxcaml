@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** The aim of this file is to keep track of programs that are "far" from being well-typed *)
 

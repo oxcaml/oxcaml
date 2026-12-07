@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 let foo ?x = ()
 [%%expect.warn {|
 Line 1, characters 9-10:

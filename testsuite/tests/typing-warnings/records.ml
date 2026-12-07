@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Use type information *)
 module M1 = struct

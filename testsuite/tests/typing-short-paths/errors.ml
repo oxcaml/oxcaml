@@ -2,6 +2,7 @@
  flags = " -short-paths ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M = struct type t = T end
 

@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* For backwards-compatibility, we want to keep the same error message when the extension
    is not enabled and an underscore is detected outside of a pattern. Note, however,

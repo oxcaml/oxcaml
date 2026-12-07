@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test that not-best kinds are respected *)
 

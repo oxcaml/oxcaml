@@ -2,6 +2,7 @@
  flags += "-extension comprehensions -w -181";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t_any : any
 type t_any_mod_separable : any mod separable

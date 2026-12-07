@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module B : sig
  type (_, _) t = Eq: ('a, 'a) t

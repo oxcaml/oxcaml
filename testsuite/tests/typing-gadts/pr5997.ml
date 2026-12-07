@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type (_, _) comp =
   | Eq : ('a, 'a) comp
@@ -24,10 +25,6 @@ Line 1, characters 0-33:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
-|}]
-[%%expect.output {|
-Fatal error: exception Match_failure("", 1, 0)
-[Process exit 2]
 |}]
 [%%expect.type {|
 

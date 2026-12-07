@@ -2,6 +2,7 @@
  flags = "-dtypedtree -dno-locations";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module X = struct end
 [%%expect.type {|

@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 external ( ! ) : 'a ref @ shared -> 'a @@ portable = "%field0"
 

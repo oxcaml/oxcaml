@@ -7,6 +7,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (**** Basic box kinds and printing ****)
 

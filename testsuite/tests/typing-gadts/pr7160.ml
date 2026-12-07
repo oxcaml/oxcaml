@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type _ t =
   Int : int -> int t | String : string -> string t | Same : 'l t -> 'l t;;

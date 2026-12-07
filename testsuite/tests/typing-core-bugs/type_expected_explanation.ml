@@ -2,6 +2,7 @@
  flags = "-strict-sequence";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 if 3 then ();;
 [%%expect.error {|

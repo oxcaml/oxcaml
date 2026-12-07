@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test the tricky business of tuple_modes *)
 

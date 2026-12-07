@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type _ ty = Int : int ty
 type dyn = Dyn : 'a ty * 'a -> dyn

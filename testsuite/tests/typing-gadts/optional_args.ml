@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* A bug in typecore leading to extra expansion led this to be rejected. *)
 

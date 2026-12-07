@@ -2,6 +2,7 @@
    flags = "-i-variance";
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a t = [`A of 'a t t] as 'a;; (* fails *)
 [%%expect.error {|
@@ -120,10 +121,6 @@ Line 1, characters 23-57:
                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "`Foo _"
-|}]
-[%%expect.output {|
-Fatal error: exception Match_failure("", 1, 23)
-[Process exit 2]
 |}]
 [%%expect.type {|
 

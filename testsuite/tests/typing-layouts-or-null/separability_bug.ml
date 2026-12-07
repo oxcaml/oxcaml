@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This is a regression test for the bug fixed by
    https://github.com/oxcaml/oxcaml/pull/5178 *)

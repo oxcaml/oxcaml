@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type foo1 =
   | Foo : ('a * 'b * 'c * 'd * 'e * 'f) -> foo1

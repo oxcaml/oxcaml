@@ -2,6 +2,7 @@
  flags = "-kind-verbosity 1";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t : value
 [%%expect.type {|

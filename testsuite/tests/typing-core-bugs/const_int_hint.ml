@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let _ = Int32.(add 1 2l);;
 [%%expect.error {|

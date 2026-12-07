@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let require_portable (_ : (_ : value mod portable)) = ()
 [%%expect.type {|

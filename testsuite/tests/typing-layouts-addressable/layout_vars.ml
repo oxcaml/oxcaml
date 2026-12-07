@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha -extension layout_poly_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests for the [addressable] kind operator applied to layout variables.
    Translation of layout-polymorphic instantiations is not supported yet, so

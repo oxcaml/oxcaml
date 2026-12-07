@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module type S = sig module M : sig end module N = M end;;
 [%%expect.type {|

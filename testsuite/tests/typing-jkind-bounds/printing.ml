@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -no-ikinds";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test printing errors *)
 

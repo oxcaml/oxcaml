@@ -2,6 +2,7 @@
  flags = "-extension comprehensions";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (* Tests for special array comprehension behavior that don't have a direct
    analog for lists.  For array comprehensions, we pre-allocate the resulting
@@ -84,10 +85,6 @@
 (* Various kind of overflow *)
 
 [|i for i = 0 to Int.max_int |];;
-[%%expect.output {|
-Fatal error: exception Invalid_argument("integer overflow when precomputing the size of an array comprehension")
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}];;

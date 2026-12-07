@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* #13688 *)
 type 'e opt = 'e option constraint 'e = [> `A ]

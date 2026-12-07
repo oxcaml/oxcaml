@@ -3,6 +3,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 open Stdlib_stable
 [%%expect.error {|

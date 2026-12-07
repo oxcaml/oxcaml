@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 module M = struct end (* uid 0 *)
 module F(X : sig end) = M
 module App = F(List)

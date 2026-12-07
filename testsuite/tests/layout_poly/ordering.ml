@@ -2,6 +2,7 @@
  flags = "-extension layout_poly_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Regression test for a bug where the poly instantiations would be generated in
    the wrong order so [use_id] couldn't see the code for [id]. *)

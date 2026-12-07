@@ -2,6 +2,7 @@
  flags = "-extension layouts_beta";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 (* CR layouts: Using [-extension layouts_beta] here is not backward-compatible.
    We can delete this when internal ticket 1110 is resolved.
 *)

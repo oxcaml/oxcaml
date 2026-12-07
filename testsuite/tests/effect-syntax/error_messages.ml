@@ -2,6 +2,7 @@
   flags += "-keywords 5.3";
   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type _ eff += A: 'a -> int eff
 [%%expect.type {|

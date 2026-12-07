@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* From jctis: <https://github.com/ocaml/ocaml/issues/10399> *)
 

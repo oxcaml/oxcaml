@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let f ~(here : [%call_pos]) x = here, x
 [%%expect.type {|

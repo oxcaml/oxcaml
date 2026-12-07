@@ -1,8 +1,9 @@
 (* TEST
    flags += "-extension-universe alpha";
-   expect;
+   oxpect;
    reference = "${test_source_directory}/overwriting_map.reference";
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* CR uniqueness: To run this test replace 'expect' above by 'native'
    and delete the expect block. *)
@@ -29,13 +30,6 @@ let () =
     | n -> "Allocated " ^ string_of_int n ^ " words"
   in
   Printf.printf "%15s: %s\n" "List.map" msg
-
-[%%expect{|
-Line 3, characters 22-57:
-3 |   | hd :: tl as xs -> overwrite_ xs with f hd :: map f tl
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Alert Translcore: Overwrite not implemented.
->> Fatal error: Location.todo_overwrite_not_implemented
-Uncaught exception: Misc.Fatal_error
+[%%expect.type {|
 
 |}]

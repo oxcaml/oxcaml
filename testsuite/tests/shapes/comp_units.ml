@@ -2,6 +2,7 @@
  flags = "-dshape";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Make sure that shapes of compilation units are never eagerly loaded,
    regardless of the context. *)

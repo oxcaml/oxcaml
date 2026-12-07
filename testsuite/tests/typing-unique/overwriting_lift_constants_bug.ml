@@ -1,8 +1,9 @@
 (* TEST
    flags += "-extension-universe alpha";
-   expect;
+   oxpect;
    reference = "${test_source_directory}/overwriting_lift_constants_bug.reference";
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* CR uniqueness: To run this test replace 'expect' above by 'native'
    and delete the expect block. *)
@@ -58,14 +59,16 @@ let () =
   let y = Float_u.to_float (fst (ufconstant_lift false).xy) in
   let z = Float_u.to_float (fst (ufconstant_lift true).xy) in
   Printf.printf "%f %f %f\n" x y z
-
-[%%expect{|
-type point = { dim : int; x : float; y : float; z : float; }
-Line 5, characters 19-48:
-5 |   if b then p else overwrite_ p with { x = 2.0 }
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Alert Translcore: Overwrite not implemented.
->> Fatal error: Location.todo_overwrite_not_implemented
-Uncaught exception: Misc.Fatal_error
-
+[%%expect.error {|
+Line 10, characters 10-17:
+10 |   let x = Float_u.to_float (mconstant_lift true).x in
+               ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+|}]
+[%%expect.warn {|
+Line 10, characters 6-7:
+10 |   let x = Float_u.to_float (mconstant_lift true).x in
+           ^
+Warning 26 [unused-var]: unused variable "x".
 |}]

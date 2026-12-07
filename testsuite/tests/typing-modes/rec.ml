@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* for entirely-function definitions, they will share the same mode that can be
    at any mode *)

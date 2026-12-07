@@ -2,6 +2,7 @@
  flags = "-w +53-220";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests the typing around mutable() logic. *)
 

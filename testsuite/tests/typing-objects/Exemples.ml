@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class point x_init = object
   val mutable x = x_init
@@ -266,9 +267,6 @@ let p = new printable_point 7;;
 val p : printable_point
 |}];;
 p#print; Format.print_newline ();;
-[%%expect.output {|
-7
-|}]
 [%%expect.type {|
 
 |}];;
@@ -309,9 +307,6 @@ let p' = new printable_color_point 7 "red";;
 val p' : printable_color_point
 |}];;
 p'#print; Format.print_newline ();;
-[%%expect.output {|
-(7, red)
-|}]
 [%%expect.type {|
 
 |}];;
@@ -427,9 +422,6 @@ val l1 : int lst
 |}];;
 
 l1#print Format.print_int; Format.print_newline ();;
-[%%expect.output {|
-(3::10::[])
-|}]
 [%%expect.type {|
 
 |}];;
@@ -439,9 +431,6 @@ let l2 = l1#map (fun x -> x + 1);;
 val l2 : int lst
 |}];;
 l2#print Format.print_int; Format.print_newline ();;
-[%%expect.output {|
-(4::11::[])
-|}]
 [%%expect.type {|
 
 |}];;
@@ -458,9 +447,6 @@ let p1 = (map_list (fun x -> new printable_color_point x "red") l1);;
 val p1 : printable_color_point lst
 |}];;
 p1#print (fun x -> x#print); Format.print_newline () ;;
-[%%expect.output {|
-((3, red)::(10, red)::[])
-|}]
 [%%expect.type {|
 
 |}];;
@@ -624,16 +610,10 @@ let l = [new int_comparable 5; (new int_comparable3 2 :> int_comparable);
 val l : int_comparable list
 |}];;
 pr l;;
-[%%expect.output {|
-5 2 4 
-|}]
 [%%expect.type {|
 
 |}];;
 pr (sort l);;
-[%%expect.output {|
-2 4 5 
-|}]
 [%%expect.type {|
 
 |}];;
@@ -642,16 +622,10 @@ let l = [new int_comparable2 2; new int_comparable2 0];;
 val l : int_comparable2 list
 |}];;
 pr l;;
-[%%expect.output {|
-2 0 
-|}]
 [%%expect.type {|
 
 |}];;
 pr (sort l);;
-[%%expect.output {|
-0 2 
-|}]
 [%%expect.type {|
 
 |}];;

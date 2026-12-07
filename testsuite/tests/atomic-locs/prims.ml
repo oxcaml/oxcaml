@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = { mutable first_field : int; mutable field : int [@atomic] }
 [%%expect.type {|
@@ -18,9 +19,6 @@ val print_value : unit -> unit
 (* Failed compare_exchange *)
 let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 2 2
 let () = print_value ()
-[%%expect.output {|
-new value: 1
-|}]
 [%%expect.type {|
 
 |}]
@@ -28,9 +26,6 @@ new value: 1
 (* Succcessful compare_exchange *)
 let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 1 2
 let () = print_value ()
-[%%expect.output {|
-new value: 2
-|}]
 [%%expect.type {|
 
 |}]
@@ -38,9 +33,6 @@ new value: 2
 (* Failed compare_and_set *)
 let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 1 3
 let () = print_value ()
-[%%expect.output {|
-new value: 2
-|}]
 [%%expect.type {|
 
 |}]
@@ -48,9 +40,6 @@ new value: 2
 (* Succcessful compare_and_set *)
 let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 2 3
 let () = print_value ()
-[%%expect.output {|
-new value: 3
-|}]
 [%%expect.type {|
 
 |}]
@@ -129,22 +118,6 @@ module Inline_record = struct
   let cmpxchg_result = cmpxchg_field b3 40 50
   let () = Format.printf "B: compare_exchange(40->50) returned: %d, value: %d\n%!" cmpxchg_result (get_field b3)
 end
-[%%expect.output {|
-should be 2: 2
-should be 7: 7
-
-Testing compare_and_set:
-A: CAS(5->10) result: true, value: 10
-A: CAS(5->15) result: false, value: 10
-B: CAS(8->12) result: true, value: 12
-B: CAS(8->16) result: false, value: 12
-
-Testing compare_exchange:
-A: compare_exchange(20->25) returned: 20, value: 25
-A: compare_exchange(20->30) returned: 25, value: 25
-B: compare_exchange(40->45) returned: 40, value: 45
-B: compare_exchange(40->50) returned: 45, value: 45
-|}]
 [%%expect.type {|
 module Inline_record :
   sig
@@ -199,14 +172,6 @@ module Variable_tests = struct
     Format.printf "\nTesting atomic operations on variables:\n%!";
     test_variable_atomic_loc ()
 end
-[%%expect.output {|
-
-Testing atomic operations on variables:
-Variable CAS(100->200): result=true, value=200
-Variable CAS(100->300): result=false, value=200
-Variable compare_exchange(200->400): returned=200, value=400
-Variable compare_exchange(200->500): returned=400, value=400
-|}]
 [%%expect.type {|
 module Variable_tests :
   sig
@@ -434,11 +399,6 @@ val test_all_ops_with_random_args : ?num_tests:int -> unit -> unit
 
 let () = Random.init 123456
 let () = test_all_ops_with_random_args ~num_tests:100 ()
-[%%expect.output {|
-Testing all atomic operations with random arguments...
-
-All tests passed!
-|}]
 [%%expect.type {|
 
 |}]

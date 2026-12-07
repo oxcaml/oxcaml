@@ -2,6 +2,7 @@
  flags = "-w -220";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Let bindings *)
 let foo : string @ local unique = "hello"

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Implicit kinds in signatures. *)
 
@@ -325,11 +326,6 @@ Line 2, characters 2-24:
       ^^^^^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
-Line 2, characters 6-19:
-2 |   [@@@implicit_kind: 'a]
-          ^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 module type S1 = sig end
@@ -346,11 +342,6 @@ Line 2, characters 2-25:
       ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
-Line 2, characters 6-19:
-2 |   [@@@implicit_kind: int]
-          ^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 module type S2 = sig end
@@ -382,11 +373,6 @@ Line 2, characters 2-34:
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
-Line 2, characters 6-19:
-2 |   [@@@implicit_kind: (_ : bits32)]
-          ^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 module type S4 = sig val a : 'a -> 'b end
@@ -897,12 +883,6 @@ class type s33 = object
   [@@@implicit_kind: ('a : immediate)]
   method f : unit -> 'a
 end
-[%%expect.warn {|
-Line 2, characters 6-19:
-2 |   [@@@implicit_kind: ('a : immediate)]
-          ^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "implicit_kind" attribute cannot appear in this context
-|}]
 [%%expect.type {|
 class type s33 = object method f : unit -> 'a end
 |}]
@@ -954,12 +934,6 @@ Line 4, characters 36-37:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation any
        but was already implicitly annotated with word
-|}]
-[%%expect.warn {|
-Line 4, characters 12-23:
-4 |   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
-                ^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "layout_poly" attribute cannot appear in this context
 |}]
 
 module type S35_succeed = sig

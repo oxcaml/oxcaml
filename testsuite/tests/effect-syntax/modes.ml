@@ -2,6 +2,7 @@
   flags += "-keywords 5.3";
   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 open Effect
 open Effect.Deep

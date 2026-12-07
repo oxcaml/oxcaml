@@ -2,6 +2,7 @@
  flags = "-nolabels";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 (** Gives an example for every [raise(Error(_,_,_)] in typing/typecore.ml

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* A path of [Stdlib] is printed without its prefix only if the name is not
    shadowed in the namespace of the path. *)

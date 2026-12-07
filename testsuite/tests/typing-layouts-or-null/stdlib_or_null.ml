@@ -2,6 +2,7 @@
  include stdlib_stable;
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Or_null = Stdlib_stable.Or_null
 [%%expect.error {|

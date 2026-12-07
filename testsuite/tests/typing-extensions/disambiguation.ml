@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 (** Test type-directed disambiguation and spellchecker hints *)
 
 type t = ..

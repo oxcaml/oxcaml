@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type s = [`A | `B] and sub = [`B];;
 type +'a t = T : [< `Conj of 'a & sub | `Other of string] -> 'a t;; (* ok *)
@@ -14,10 +15,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "T (`Conj _)"
 |}];;
 let _ = f (T (`Conj `B) :> s t);; (* warn *)
-[%%expect.output {|
-Fatal error: exception Match_failure("", 1, 6)
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}];;

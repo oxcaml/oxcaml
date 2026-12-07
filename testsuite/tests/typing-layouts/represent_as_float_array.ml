@@ -2,6 +2,7 @@
  flags = "-extension layouts_beta";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Bad [@@represent_as_float_array] attribute *)
 

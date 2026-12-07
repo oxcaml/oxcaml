@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Encoding generics using GADTs *)
 (* (c) Alain Frisch / Lexifi *)

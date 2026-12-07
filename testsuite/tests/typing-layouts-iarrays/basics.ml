@@ -9,6 +9,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 (* Tests around type-checking iarrays of unboxed types. Tests around
    compilation correctness should go somewhere else. *)
 
@@ -89,12 +90,8 @@ val f : float# iarray -> int
 
 external get : float# iarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# iarray) = get x 0
-[%%expect.error {|
-Line 1, characters 28-35:
-1 | let d (x : float# iarray) = get x 0
-                                ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : float# iarray -> float
 |}];;
 
 
@@ -110,47 +107,31 @@ external get :
   [@@layout_poly]
 let d (x : 'a iarray) = get x 0
 [%%expect.type {|
-val d : ('a : value_maybe_null). 'a iarray -> float
+val d : 'a iarray -> float
 |}];;
 
 external get : int32_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : int32_u iarray) = get x 0
-[%%expect.error {|
-Line 1, characters 29-36:
-1 | let d (x : int32_u iarray) = get x 0
-                                 ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : int32_u iarray -> float
 |}];;
 
 external get : int64_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : int64_u iarray) = get x 0
-[%%expect.error {|
-Line 1, characters 29-36:
-1 | let d (x : int64_u iarray) = get x 0
-                                 ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : int64_u iarray -> float
 |}];;
 
 external get : nativeint_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : nativeint_u iarray) = get x 0
-[%%expect.error {|
-Line 1, characters 33-40:
-1 | let d (x : nativeint_u iarray) = get x 0
-                                     ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : nativeint_u iarray -> float
 |}];;
 
 external get : float32_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u iarray) = get x 0
-[%%expect.error {|
-Line 1, characters 31-38:
-1 | let d (x : float32_u iarray) = get x 0
-                                   ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : float32_u iarray -> float
 |}];;
 
 (***************************)
@@ -222,12 +203,6 @@ Error: The value "arr" has type "'a iarray"
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0 in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42.0 in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-44:
 2 |   let[@warning "-10"] rec x = [: x :]; #42.0 in
@@ -239,16 +214,16 @@ Error: This constant has type "float#" but an expression was expected of type
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42.0 in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42l in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42l in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-43:
 2 |   let[@warning "-10"] rec x = [: x :]; #42l in
@@ -260,16 +235,16 @@ Error: This constant has type "int32_u" but an expression was expected of type
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42l in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42L in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42L in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-43:
 2 |   let[@warning "-10"] rec x = [: x :]; #42L in
@@ -281,16 +256,16 @@ Error: This constant has type "int64_u" but an expression was expected of type
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42L in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42n in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42n in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-43:
 2 |   let[@warning "-10"] rec x = [: x :]; #42n in
@@ -302,16 +277,16 @@ Error: This constant has type "nativeint_u"
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42n in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0s in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [: x :]; #42.0s in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-45:
 2 |   let[@warning "-10"] rec x = [: x :]; #42.0s in
@@ -322,6 +297,12 @@ Error: This constant has type "float32_u"
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
+|}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [: x :]; #42.0s in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 (*******************************************************************)

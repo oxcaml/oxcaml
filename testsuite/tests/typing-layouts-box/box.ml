@@ -2,6 +2,7 @@
    include stdlib_upstream_compatible;
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test 1: box on unboxed types - the manifest is stored as Tbox but
    expands to the boxed type during unification *)

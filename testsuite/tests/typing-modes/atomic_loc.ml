@@ -2,6 +2,7 @@
    oxpect;
    flags += "-no-mutable-implied-modalities";
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a atomic = { mutable contents : 'a [@atomic] }
 [%%expect.type {|

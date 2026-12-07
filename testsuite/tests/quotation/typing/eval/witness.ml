@@ -2,6 +2,7 @@
  flags = "-extension runtime_metaprogramming";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 #syntax quotations on
 

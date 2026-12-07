@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (*****************************************************)
 (* Restrict where "exception P" patterns can appear. *)

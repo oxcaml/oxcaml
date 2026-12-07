@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -w -181";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   type 'a t : immediate constraint 'a = int

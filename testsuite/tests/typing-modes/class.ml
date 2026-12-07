@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests that classes/objects are sound wrt modes. *)
 

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M1 : sig
   type t = {f0 : unit * unit * unit * int * unit * unit * unit;

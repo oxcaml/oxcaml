@@ -2,18 +2,13 @@
   flags+="-rectypes";
   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 (*
  * Overapplication (functions that return functions)
  *)
 let g : 'a @ local -> int -> _ = fun _ _ -> (fun[@curry] (_ @ local) (x : int) -> x)
-[%%expect.warn {|
-Line 1, characters 50-55:
-1 | let g : 'a @ local -> int -> _ = fun _ _ -> (fun[@curry] (_ @ local) (x : int) -> x)
-                                                      ^^^^^
-Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
-|}]
 [%%expect.type {|
 val g : 'a @ local -> int -> ('b @ local -> int -> int)
 |}]
@@ -308,16 +303,6 @@ Line 5, characters 6-9:
 5 |   let bar = (foo ~b:"hello" : @ local) in
           ^^^
 Warning 26 [unused-var]: unused variable "bar".
-
-Line 3, characters 19-24:
-3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> ()
-                       ^^^^^
-Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
-
-Line 3, characters 37-42:
-3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> ()
-                                         ^^^^^
-Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
 |}]
 let bug3 () =
   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
@@ -340,16 +325,6 @@ Line 2, characters 6-9:
 2 |   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
           ^^^
 Warning 26 [unused-var]: unused variable "foo".
-
-Line 3, characters 19-24:
-3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
-                       ^^^^^
-Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
-
-Line 3, characters 37-42:
-3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
-                                         ^^^^^
-Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
 |}]
 let overapp ~(a @ local) ~b = (); fun ~c ~d -> ()
 

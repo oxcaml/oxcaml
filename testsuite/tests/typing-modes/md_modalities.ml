@@ -2,6 +2,7 @@
     flags += "-extension mode_alpha -w -220";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* the semantics of pmd_modalities *)
 module type S = sig @@ portable

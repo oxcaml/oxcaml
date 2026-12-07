@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module A = struct type t = A | B let x = B end;;
 [%%expect.type {|

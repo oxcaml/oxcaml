@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Type-directed disambiguation of records whose expected type is a box of an
    implicit unboxed record type, which is the boxed record type. *)

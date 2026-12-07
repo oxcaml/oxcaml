@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let f (x: #M.foo) = 0;;
 [%%expect.error {|

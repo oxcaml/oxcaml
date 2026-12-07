@@ -1,6 +1,7 @@
 (* TEST
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_portable : 'a @ portable -> unit = fun _ -> ()
 [%%expect.type {|

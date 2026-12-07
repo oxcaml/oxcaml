@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t_maybeptr_val : value_maybe_separable
 type t_nonptr_val : value non_pointer

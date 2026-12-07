@@ -2,6 +2,7 @@
     flags += "-extension mode_alpha -extension layout_poly_alpha";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests the behavior of redundant or ambiguous modalities.
 

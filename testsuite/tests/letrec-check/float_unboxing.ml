@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This program is a minimal example which segfault if
    (e1.x <- e2) considers that (e2) is in Return mode,

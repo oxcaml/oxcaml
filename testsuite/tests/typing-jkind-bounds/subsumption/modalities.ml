@@ -2,6 +2,7 @@
     flags = "-extension layouts_alpha -no-ikinds -w -220";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Some tests below use deliberately redundant modifiers; silence the warning. *)
 [@@@warning "-211"]

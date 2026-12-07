@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a, 'b) segment =
   | SegNil : ('a, 'a) segment

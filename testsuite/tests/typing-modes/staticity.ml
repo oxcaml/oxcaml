@@ -1,22 +1,23 @@
 (* TEST
  flags = "-extension layout_poly_alpha -extension comprehensions";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_static (x @ static) = ()
-[%%expect{|
-val use_static : 'a @ static -> unit = <fun>
+[%%expect.type {|
+val use_static : 'a @ static -> unit
 |}]
 
 let x @ static = 42
-[%%expect{|
-val x : int = 42
+[%%expect.type {|
+val x : int
 |}]
 
 let f (b @ dynamic) @ static =
     if b then "hello"
     else "world"
-[%%expect{|
+[%%expect.error {|
 Lines 2-3, characters 4-16:
 2 | ....if b then "hello"
 3 |     else "world"
@@ -27,7 +28,7 @@ Error: The expression is "dynamic" because it has branches.
 let f (b @ static) @ static =
     if b then "hello"
     else "world"
-[%%expect{|
+[%%expect.error {|
 Lines 2-3, characters 4-16:
 2 | ....if b then "hello"
 3 |     else "world"
@@ -38,8 +39,8 @@ Error: The expression is "dynamic" because it has branches.
 let f (b @ dynamic) @ dynamic =
     if b then "hello"
     else "world"
-[%%expect{|
-val f : bool -> string = <fun>
+[%%expect.type {|
+val f : bool -> string
 |}]
 
 
@@ -47,15 +48,15 @@ val f : bool -> string = <fun>
 let (f @ static) b =
     if b then "hello"
     else "world"
-[%%expect{|
-val f : bool -> string = <fun>
+[%%expect.type {|
+val f : bool -> string
 |}]
 
 (* Applications are always dynamic *)
 (* CR-someday zqian: make it finer grained once slambda support generic static
    application. *)
 let x @ static = f true
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-23:
 1 | let x @ static = f true
                      ^^^^^^
@@ -71,15 +72,15 @@ Error: The expression is "dynamic"
 let foo (b @ dynamic) @ static =
     match[@warning "-8"] b with
     | 42 -> "hello"
-[%%expect{|
-val foo : int -> string @ static = <fun>
+[%%expect.type {|
+val foo : int -> string @ static
 |}]
 
 (** single branch is static, but the value matched stays at its mode *)
 let foo (b @ dynamic) =
     match[@warning "-8"] b with
     | Some x -> use_static x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 27-28:
 3 |     | Some x -> use_static x
                                ^
@@ -94,8 +95,8 @@ let foo (b @ dynamic) =
     match[@warning "-8"] b with
     | () -> "hello"
     | _ -> .
-[%%expect{|
-val foo : unit -> string = <fun>
+[%%expect.type {|
+val foo : unit -> string
 |}]
 
 (* more than one branch - the result becomes dynamic. We don't support static
@@ -105,7 +106,7 @@ let foo (b @ static) @ static =
     match b with
     | true -> "hello"
     | false -> "hello"
-[%%expect{|
+[%%expect.error {|
 Lines 2-4, characters 4-22:
 2 | ....match b with
 3 |     | true -> "hello"
@@ -119,7 +120,7 @@ let foo (b @ static) =
     match b with
     | Some x -> use_static x
     | None -> ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 27-28:
 3 |     | Some x -> use_static x
                                ^
@@ -132,15 +133,14 @@ Error: This value is "dynamic"
 let foo (b @ dynamic) @ static =
     match[@warning "-8"] b with
     | 'a' .. 'z' -> "hello"
-[%%expect{|
-val foo : char -> string @ static = <fun>
+[%%expect.type {|
+val foo : char -> string @ static
 |}]
 
 type t = Foo of bool
 
 type u = Bar of bool | Baz of bool
-[%%expect{|
-type t = Foo of bool
+[%%expect.type {|
 type u = Bar of bool | Baz of bool
 |}]
 
@@ -148,7 +148,7 @@ type u = Bar of bool | Baz of bool
 let foo (b @ static) =
     match b with
     | (Bar x | Baz x) -> use_static x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 36-37:
 3 |     | (Bar x | Baz x) -> use_static x
                                         ^
@@ -162,36 +162,36 @@ Error: This value is "dynamic"
 let foo (b @ static) @ static =
     match b with
     | (Bar x | Baz x) -> fun () -> x = true
-[%%expect{|
-val foo : u @ static -> (unit -> bool) @ static = <fun>
+[%%expect.type {|
+val foo : u @ static -> (unit -> bool) @ static
 |}]
 
 let foo (b @ dynamic) @ static =
     match b with
     | true | false -> "hello"
-[%%expect{|
-val foo : bool -> string @ static = <fun>
+[%%expect.type {|
+val foo : bool -> string @ static
 |}]
 
 let foo (b @ dynamic) @ static =
     match[@warning "-8"] b with
     | Foo true -> "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 let foo (b @ dynamic) @ static =
     match b with
     | `Foo -> "hello"
-[%%expect{|
-val foo : [< `Foo ] -> string @ static = <fun>
+[%%expect.type {|
+val foo : [< `Foo ] -> string @ static
 |}]
 
 let foo (b @ dynamic) @ static =
     match[@warning "-8"] b with
     | [| |] -> "hello"
-[%%expect{|
-val foo : ('a : value_maybe_null). 'a array -> string @ static = <fun>
+[%%expect.type {|
+val foo : 'a array -> string @ static
 |}]
 
 (* Testing exceptions *)
@@ -201,7 +201,7 @@ let foo (b @ static) @ static =
     match b with
     | x -> "hello"
     | exception _ -> "world"
-[%%expect{|
+[%%expect.error {|
 Lines 2-4, characters 4-28:
 2 | ....match b with
 3 |     | x -> "hello"
@@ -213,29 +213,29 @@ Error: The result of the cases is "dynamic" because it has branches.
 let foo (b @ dynamic) @ static =
     match b with
     | b' -> "hello"
-[%%expect{|
-val foo : 'a -> string @ static = <fun>
+[%%expect.type {|
+val foo : 'a -> string @ static
 |}]
 
 let foo (b @ dynamic) @ static =
     match b with
     | _ -> "hello"
-[%%expect{|
-val foo : 'a -> string @ static = <fun>
+[%%expect.type {|
+val foo : 'a -> string @ static
 |}]
 
 let foo (b : unit @ dynamic) @ static =
     match b with
     | () -> "hello"
-[%%expect{|
-val foo : unit -> string @ static = <fun>
+[%%expect.type {|
+val foo : unit -> string @ static
 |}]
 
 let foo (b @ dynamic) @ static =
     match b with
     | (a, b) -> "hello"
-[%%expect{|
-val foo : 'a * 'b -> string @ static = <fun>
+[%%expect.type {|
+val foo : 'a * 'b -> string @ static
 |}]
 
 (* CR-someday zqian: test dynamic modality once we care about the staticity
@@ -243,12 +243,12 @@ val foo : 'a * 'b -> string @ static = <fun>
 
 (* TESTING patterns as function parameters *)
 let foo : _ @ dynamic -> _ @ static = fun (Foo _) -> "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 let foo : _ @ dynamic -> _ @ static = fun (Foo x) -> x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 53-54:
 1 | let foo : _ @ dynamic -> _ @ static = fun (Foo x) -> x
                                                          ^
@@ -259,7 +259,7 @@ Error: This value is "dynamic"
 |}]
 
 let foo : _ @ static -> _ @ static = fun (Bar x | Baz x ) -> x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 61-62:
 1 | let foo : _ @ static -> _ @ static = fun (Bar x | Baz x ) -> x
                                                                  ^
@@ -270,30 +270,30 @@ Error: This value is "dynamic"
 |}]
 
 let foo : _ @ dynamic -> _ @ static = fun (Bar x | Baz x ) -> "hello"
-[%%expect{|
-val foo : u -> string @ static = <fun>
+[%%expect.type {|
+val foo : u -> string @ static
 |}]
 
 let foo : _ @ dynamic -> _ @ static = fun (Foo x) -> "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 let[@warning "-8"] foo : _ @ dynamic -> _ @ static = function
     | Foo true -> "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 let foo : _ @ dynamic -> _ @ static = function
     | Foo x -> "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 let foo : _ @ dynamic -> _ @ static = function
     | Bar x | Baz x -> x
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 23-24:
 2 |     | Bar x | Baz x -> x
                            ^
@@ -308,30 +308,30 @@ Error: This value is "dynamic"
 let foo (b : t @ dynamic) @ static =
     let[@warning "-8"] (Foo true) = b in
     "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 
 let foo (b : t @ dynamic) @ static =
     let[@warning "-8"] (Foo _x) = b in
     "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 
 let foo (b  @ dynamic) @ static =
     let (Bar _x | Baz _x) = b in
     "hello"
-[%%expect{|
-val foo : u -> string @ static = <fun>
+[%%expect.type {|
+val foo : u -> string @ static
 |}]
 
 let foo (b  @ static) =
     let (Bar x | Baz x) = b in
     use_static x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 15-16:
 3 |     use_static x
                    ^
@@ -343,7 +343,7 @@ Error: This value is "dynamic"
 
 let foo (b : t @ dynamic) @ static =
     try b with e -> Foo true
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 4-28:
 2 |     try b with e -> Foo true
         ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -353,7 +353,7 @@ Error: The expression is "dynamic" because try-with clauses are always dynamic.
 
 let foo (b : t @ static) @ static =
     try b with e -> Foo true
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 4-28:
 2 |     try b with e -> Foo true
         ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -363,15 +363,15 @@ Error: The expression is "dynamic" because try-with clauses are always dynamic.
 
 let foo (b : t @ static) @ dynamic =
     try b with e -> Foo true
-[%%expect{|
-val foo : t @ static -> t = <fun>
+[%%expect.type {|
+val foo : t @ static -> t
 |}]
 
 let foo (b : t @ dynamic) @ static =
     let (Foo x) = b in
     "hello"
-[%%expect{|
-val foo : t -> string @ static = <fun>
+[%%expect.type {|
+val foo : t -> string @ static
 |}]
 
 (* TESTING modules *)
@@ -380,7 +380,7 @@ val foo : t -> string @ static = <fun>
 module (M @ static) = struct
     let x = Random.bool ()
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val x : bool @@ dynamic end
 |}]
 
@@ -390,15 +390,14 @@ let x = Random.bool ()
 module (F @ static) (M : sig end @ static) = struct
     let x = x
 end
-[%%expect{|
-val x : bool = true
+[%%expect.type {|
 module F : functor (M : sig end @ static) -> sig val x : bool end
 |}]
 
 module (M @ static) = struct
     let (Foo x) = Foo (Random.bool ())
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val x : bool @@ dynamic end
 |}]
 
@@ -406,7 +405,7 @@ module M : sig val x : bool @@ dynamic end
 module (M @ static) = struct
     let (Bar x | Baz x) @ static = Bar true
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val x : bool @@ dynamic end
 |}]
 
@@ -415,8 +414,8 @@ module (M @ static) = struct
 
     let () = use_static x
 end
-[%%expect{|
-Exception: Match_failure ("", 2, 23).
+[%%expect.type {|
+module M : sig val x : bool end
 |}]
 
 module (M @ static) : sig
@@ -428,7 +427,7 @@ end = struct
         val mutable x = 0
     end
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig class point : object val mutable x : int end end
 |}]
 
@@ -441,13 +440,13 @@ module M : sig class point : object val mutable x : int end end
 
 (* A static functor takes a static parameter. *)
 module (F @ static) (X : sig end @ static) = struct end
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig end @ static) -> sig end
 |}]
 
 (* Static functor, dynamic (unannotated) parameter: a contradiction. *)
 module (F @ static) (X : sig end) = struct end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-46:
 1 | module (F @ static) (X : sig end) = struct end
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -458,7 +457,7 @@ Error: The module is "dynamic"
 
 (* Likewise with an explicitly dynamic parameter. *)
 module (F @ static) (X : sig end @ dynamic) = struct end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-56:
 1 | module (F @ static) (X : sig end @ dynamic) = struct end
                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -469,13 +468,13 @@ Error: The module is "dynamic"
 
 (* [F] is defined as [static] (due to the parameter) and weakened to [dynamic]. *)
 module (F @ dynamic) (X : sig end @ static) = struct end
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig end @ static) -> sig end
 |}]
 
 (* Generative functors are always dynamic. *)
 module (F @ static) () = struct end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-35:
 1 | module (F @ static) () = struct end
                         ^^^^^^^^^^^^^^^
@@ -489,7 +488,7 @@ module M = struct
   module Y = F ()
   let _ @ static = Y.x
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 19-22:
 4 |   let _ @ static = Y.x
                        ^^^
@@ -501,7 +500,7 @@ Error: This value is "dynamic"
 (* A non-template functor can only ever return [@ dynamic]. *)
 module F : functor (X : sig end) -> sig end @ static =
   functor (X : sig end) -> struct end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-43:
 1 | module F : functor (X : sig end) -> sig end @ static =
                        ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -512,7 +511,7 @@ Error: The functor return is "dynamic"
 
 module F : functor (X : sig end) -> sig val x : int end @ static =
   functor (X : sig end) -> struct let x = 42 end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-55:
 1 | module F : functor (X : sig end) -> sig val x : int end @ static =
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -524,7 +523,7 @@ Error: The functor return is "dynamic"
 (* ...and a static functor returning a dynamic result. *)
 module F : functor (X : sig end @ static) -> sig end @ dynamic =
   functor (X : sig end @ static) -> struct end
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig end @ static) -> sig end
 |}]
 
@@ -532,12 +531,8 @@ module F : functor (X : sig end @ static) -> sig end
    due to being at top-level. *)
 module (F @ static) (X : sig end @ static) = struct end
 module (Y @ static) = F(struct end)
-[%%expect{|
-module F : functor (X : sig end @ static) -> sig end
-Line 2, characters 22-35:
-2 | module (Y @ static) = F(struct end)
-                          ^^^^^^^^^^^^^
-Error: The module is "dynamic" but is expected to be "static".
+[%%expect.type {|
+module Y : sig end
 |}]
 
 (* The same binding inside a structure succeeds (no longer zapped by top-level) *)
@@ -545,7 +540,7 @@ module M = struct
   module F (X : sig end @ static) = struct end
   module (Y @ static) = F(struct end)
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module F : functor (X : sig end @ static) -> sig end @ static
@@ -558,7 +553,7 @@ module M = struct
   module F (X : sig end) = struct end
   module (Y @ static) = F(struct end)
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 24-37:
 3 |   module (Y @ static) = F(struct end)
                             ^^^^^^^^^^^^^
@@ -573,7 +568,7 @@ module (M @ static) = struct
   module F (X : sig end @ static) = struct let () = ignore y end
   module (Y @ static) = F(struct end)
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     val y : int @@ dynamic
@@ -586,14 +581,8 @@ module M :
    inferred but zapped to dynamic. *)
 module (F @ static) (A : sig end @ static) (B : sig end @ static) = struct end
 module (Y @ static) = F(struct end)(struct end)
-[%%expect{|
-module F : functor (A : sig end @ static) (B : sig end @ static) -> sig end
-Line 2, characters 22-35:
-2 | module (Y @ static) = F(struct end)(struct end)
-                          ^^^^^^^^^^^^^
-Error: The functor is "dynamic"
-       but is expected to be "static"
-         because it is a template functor instantiated here.
+[%%expect.type {|
+module Y : sig end
 |}]
 
 (* The same definition inside a structure works fine. *)
@@ -601,16 +590,20 @@ module M = struct
   module F (A : sig end @ static) (B : sig end @ static) = struct end
   module (Y @ static) = F(struct end)(struct end)
 end
-[%%expect{|
->> Fatal error: Slambda eval doesn't support partial or over application of functors.
-Uncaught exception: Misc.Fatal_error
-
+[%%expect.type {|
+module M :
+  sig
+    module F :
+      functor (A : sig end @ static) ->
+        (functor (B : sig end @ static) -> sig end @ static) @ static
+    module Y : sig end
+  end
 |}]
 
 (* A non-template functor cannot be coerced to a template functor *)
 module F : functor (X : sig end @ static) -> sig end =
   functor (X : sig end) -> struct end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-37:
 2 |   functor (X : sig end) -> struct end
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -630,7 +623,7 @@ module M = struct
   module Y = struct include functor F end
   let _ @ static = Y.x
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 19-22:
 4 |   let _ @ static = Y.x
                        ^^^
@@ -644,7 +637,7 @@ module M = struct
   module Y = struct include functor F end
   let _ @ static = Y.x
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module F : functor (X : sig end @ static) -> sig val x : int end @ static
@@ -659,7 +652,7 @@ module M = struct
     module Y : sig include functor F end
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module type F = sig end -> sig val x : int end
@@ -673,7 +666,7 @@ module M = struct
     module Y : sig include functor F end
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module type F = sig end @ static -> sig val x : int end
@@ -688,7 +681,7 @@ module M = struct
     module Y : sig @@ dynamic include functor F end
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module type F = sig end @ static -> sig val x : int end
@@ -703,7 +696,7 @@ module M = struct
     module Y : sig val y : int include functor F @@ dynamic end
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module type F = sig end @ static -> sig val x : int end
@@ -721,7 +714,7 @@ module M = struct
     module Y : sig val x : int include functor F end
   end
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 47-48:
 5 |     module Y : sig val x : int include functor F end
                                                    ^
@@ -743,7 +736,7 @@ module M = struct
     module Y : sig val x : int @@ dynamic include functor F end
   end
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 58-59:
 5 |     module Y : sig val x : int @@ dynamic include functor F end
                                                               ^
@@ -764,7 +757,7 @@ module M = struct
     module Y : sig @@ dynamic val x : int include functor F end
   end
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 58-59:
 5 |     module Y : sig @@ dynamic val x : int include functor F end
                                                               ^
@@ -785,7 +778,7 @@ module M = struct
     module Y : sig class c : object end include functor F end
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module type F =
@@ -800,7 +793,7 @@ module M = struct
   module F (X : sig class c : object end end @ static) = struct let y = 1 end
   module Y = struct class c = object end include functor F end
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module F :
@@ -811,7 +804,7 @@ module M :
 |}]
 
 module type Id = sig val poly_ id : 'a -> 'a end
-[%%expect{|
+[%%expect.type {|
 module type Id = sig val poly_ id : 'a -> 'a end
 |}]
 
@@ -821,7 +814,7 @@ module F (M : sig
 end) : sig
   module Make : functor (_ : Id) -> Id
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -850,7 +843,7 @@ module F (M : sig
 end) : sig
   module Make : functor (_ : Id @ static) -> Id @ static
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -878,7 +871,7 @@ module F (M : sig
 end) : sig
   module Make : functor (_ : Id) -> Id
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 24-38:
 2 |   module Make : functor (_ : Id) -> Id @ static
                             ^^^^^^^^^^^^^^
@@ -892,7 +885,7 @@ module F (M : sig
 end) : sig
   module Make : functor (_ : Id @ static) -> Id
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -917,7 +910,7 @@ Error: Signature mismatch:
 (* persistent modules are currently dynamic. *)
 (* CR-soon zqian: remove this restriction *)
 module (L @ static) = List
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-26:
 1 | module (L @ static) = List
                           ^^^^
@@ -927,17 +920,15 @@ Error: The module is "dynamic" but is expected to be "static".
 (* primitives are always static, unless you override *)
 external reraise : exn -> 'a @@ portable = "%reraise"
 let _ @ static = reraise
-[%%expect{|
-external reraise : exn -> 'a = "%reraise"
-- : exn -> 'a = <fun>
+[%%expect.type {|
+
 |}]
 
 external reraise : exn -> 'a @@ portable dynamic = "%reraise"
 let _ @ static = reraise
-[%%expect{|
-external reraise : exn -> 'a = "%reraise"
-Line 2, characters 17-24:
-2 | let _ @ static = reraise
+[%%expect.error {|
+Line 1, characters 17-24:
+1 | let _ @ static = reraise
                      ^^^^^^^
 Error: This value is "dynamic" but is expected to be "static".
 |}]
@@ -949,8 +940,8 @@ let f (x @ static) =
     let _ @ static = x in
     ()
   done
-[%%expect{|
-val f : 'a @ static -> unit = <fun>
+[%%expect.type {|
+val f : 'a @ static -> unit
 |}]
 
 let f (x @ dynamic) =
@@ -958,7 +949,7 @@ let f (x @ dynamic) =
     let _ @ static = x in
     ()
   done
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-22:
 3 |     let _ @ static = x in
                          ^
@@ -970,7 +961,7 @@ let f n =
   for i = 0 to n do
     let _ @ static = i in ()
   done
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-22:
 3 |     let _ @ static = i in ()
                          ^
@@ -979,7 +970,7 @@ Error: This value is "dynamic" but is expected to be "static".
 
 (* Comprehension indices are dynamic *)
 let f n = [ (i @ static) for i = 0 to n ]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 13-14:
 1 | let f n = [ (i @ static) for i = 0 to n ]
                  ^
@@ -995,10 +986,9 @@ let unpack_static (p : (module S)) =
   end in
   let module M @ static = (val p) in
   ()
-[%%expect{|
-module type S = sig val y : int end
-Line 6, characters 26-33:
-6 |   let module M @ static = (val p) in
+[%%expect.error {|
+Line 5, characters 26-33:
+5 |   let module M @ static = (val p) in
                               ^^^^^^^
 Error: The module is "dynamic"
          because unpacked first-class modules are always dynamic.

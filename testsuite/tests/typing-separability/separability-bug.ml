@@ -2,6 +2,7 @@
    flat-float-array;
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   type 'a t constraint 'a = 'b list

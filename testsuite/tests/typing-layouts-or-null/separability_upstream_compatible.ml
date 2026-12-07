@@ -2,6 +2,7 @@
  flags = "-extension-universe upstream_compatible";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* For tests of [@@unboxed] existentials whose acceptance depends on the
    flat float array optimization, see separability_upstream_compatible-no-flat-float-array.ml. *)

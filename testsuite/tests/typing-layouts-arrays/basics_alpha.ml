@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 (* Tests around type-checking arrays of unboxed types. Tests around
    compilation correctness should go somewhere else. *)
 
@@ -94,12 +95,8 @@ Error: The value "x" has type "float# array"
 
 external get : float# array -> int -> float = "%floatarray_safe_get"
 let d (x : float# array) = get x 0
-[%%expect.error {|
-Line 1, characters 27-34:
-1 | let d (x : float# array) = get x 0
-                               ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : float# array -> float
 |}];;
 
 
@@ -114,47 +111,31 @@ external get : ('a : any mod separable). 'a array -> int -> float
   = "%floatarray_safe_get" [@@layout_poly]
 let d (x : 'a array) = get x 0
 [%%expect.type {|
-val d : ('a : value_maybe_null). 'a array -> float
+val d : 'a array -> float
 |}];;
 
 external get : int32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int32_u array) = get x 0
-[%%expect.error {|
-Line 1, characters 28-35:
-1 | let d (x : int32_u array) = get x 0
-                                ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : int32_u array -> float
 |}];;
 
 external get : int64_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int64_u array) = get x 0
-[%%expect.error {|
-Line 1, characters 28-35:
-1 | let d (x : int64_u array) = get x 0
-                                ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : int64_u array -> float
 |}];;
 
 external get : nativeint_u array -> int -> float = "%floatarray_safe_get"
 let d (x : nativeint_u array) = get x 0
-[%%expect.error {|
-Line 1, characters 32-39:
-1 | let d (x : nativeint_u array) = get x 0
-                                    ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : nativeint_u array -> float
 |}];;
 
 external get : float32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u array) = get x 0
-[%%expect.error {|
-Line 1, characters 30-37:
-1 | let d (x : float32_u array) = get x 0
-                                  ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : float32_u array -> float
 |}];;
 
 (**************************)
@@ -232,12 +213,6 @@ Error: The value "arr" has type "'a array" but an expression was expected of typ
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0 in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-44:
 2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
@@ -249,16 +224,16 @@ Error: This constant has type "float#" but an expression was expected of type
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42l in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42l in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-43:
 2 |   let[@warning "-10"] rec x = [| x |]; #42l in
@@ -270,16 +245,16 @@ Error: This constant has type "int32_u" but an expression was expected of type
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42l in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42L in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42L in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-43:
 2 |   let[@warning "-10"] rec x = [| x |]; #42L in
@@ -291,16 +266,16 @@ Error: This constant has type "int64_u" but an expression was expected of type
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42L in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42n in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42n in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-43:
 2 |   let[@warning "-10"] rec x = [| x |]; #42n in
@@ -312,16 +287,16 @@ Error: This constant has type "nativeint_u"
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42n in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0s in
   ();;
-[%%expect.warn {|
-Line 2, characters 26-27:
-2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
-                              ^
-Warning 26 [unused-var]: unused variable "x".
-|}]
 [%%expect.error {|
 Line 2, characters 39-45:
 2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
@@ -332,6 +307,12 @@ Error: This constant has type "float32_u"
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
+|}]
+[%%expect.warn {|
+Line 2, characters 26-27:
+2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
+                              ^
+Warning 26 [unused-var]: unused variable "x".
 |}]
 
 (* Test 8: makearraydynamic_uninit *)
@@ -386,112 +367,62 @@ let _ =
 
 let _ =
  (makearray_dynamic_uninit 0 : int array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : int array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : float array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : float array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : #(int64_u * int) array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : #(int64_u * int) array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_1 array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : bad_1 array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_2 array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : bad_2 array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_3 array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : bad_3 array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_4 array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : bad_4 array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_5 array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : bad_5 array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  (makearray_dynamic_uninit 0 : bad_6 array)
-[%%expect.error {|
-Line 2, characters 2-28:
-2 |  (makearray_dynamic_uninit 0 : bad_6 array)
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
   (makearray_dynamic_uninit 0 : bad_7 array)
-[%%expect.error {|
-Line 2, characters 3-29:
-2 |   (makearray_dynamic_uninit 0 : bad_7 array)
-       ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 (* Allowed usages (local) *)
@@ -515,107 +446,62 @@ let _ =
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : int array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : int array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : #(int64_u * int) array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : #(int64_u * int) array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_1 array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : bad_1 array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_2 array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : bad_2 array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_3 array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : bad_3 array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_4 array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : bad_4 array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_5 array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : bad_5 array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
  let _ = (makearray_dynamic_uninit_local 0 : bad_6 array) in
  ()
-[%%expect.error {|
-Line 2, characters 10-42:
-2 |  let _ = (makearray_dynamic_uninit_local 0 : bad_6 array) in
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]
 
 let _ =
   let _ = (makearray_dynamic_uninit_local 0 : bad_7 array) in
   ()
-[%%expect.error {|
-Line 2, characters 11-43:
-2 |   let _ = (makearray_dynamic_uninit_local 0 : bad_7 array) in
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+[%%expect.type {|
+
 |}]

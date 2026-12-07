@@ -2,6 +2,7 @@
  flags = "-verbose-types";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   val f : int -> bool -> char

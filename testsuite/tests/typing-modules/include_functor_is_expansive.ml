@@ -2,6 +2,7 @@
  flags = "-extension include_functor -w +a";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This is a regression test.  The include functor version of the below program
    used to typecheck - we check here it gets the same error as the

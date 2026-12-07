@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = A : t;;
 [%%expect.type {|

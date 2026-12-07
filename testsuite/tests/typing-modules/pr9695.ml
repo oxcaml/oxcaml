@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Test (S : sig module type S end) (M : S.S) =
   struct open M (* should not succeed silently *) end

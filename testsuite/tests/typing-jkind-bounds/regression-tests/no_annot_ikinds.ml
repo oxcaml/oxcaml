@@ -2,6 +2,7 @@
  flags = "-extension small_numbers";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : value_or_null) aliased_t : value_or_null mod aliased =
   { aliased : 'a }

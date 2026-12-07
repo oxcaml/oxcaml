@@ -2,6 +2,7 @@
  flags = "-extension small_numbers -w -181-220";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (******************)
 (* Test 1: Syntax *)

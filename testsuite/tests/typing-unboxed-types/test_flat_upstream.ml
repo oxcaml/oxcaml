@@ -3,6 +3,7 @@
  flags = "-extension-universe upstream_compatible";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* should fail *)
 type 'a abs;;

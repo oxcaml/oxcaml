@@ -1,6 +1,7 @@
 (* TEST
   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M = struct type t = T end
 let poly3 : 'b. M.t -> 'b -> 'b =

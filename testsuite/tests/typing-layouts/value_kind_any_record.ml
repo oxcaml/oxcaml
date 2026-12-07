@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha -dlambda -dno-unique-ids";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : any) t = { x : 'a; y : int }
 [%%expect.type {|

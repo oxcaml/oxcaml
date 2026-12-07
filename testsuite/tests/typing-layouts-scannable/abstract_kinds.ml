@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha -w -181";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : any non_pointer) require_non_pointer
 

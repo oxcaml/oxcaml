@@ -6,6 +6,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 (* CR layouts v3: This test is in [layouts_alpha] just because it is about
    [or_null].  Once [or_null] is appropriately mature, it can be folded into the
    other test file.  Note also that the test involves the nullability of [any],

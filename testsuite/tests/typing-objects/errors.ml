@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class type virtual ['a] c = object constraint 'a = [<`A of int & float] end
 [%%expect.error {|

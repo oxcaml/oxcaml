@@ -3,6 +3,7 @@
  flags = "-w +181";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test cases for warnings about imprecise kind annotations.
    These tests check cases where a kind annotation is weaker than

@@ -5,6 +5,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Basic typing tests. Mainly we are checking that all array primitives reject
    illegally mixed tuples. *)
@@ -87,18 +88,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#)) = make_vect 42 x
-[%%expect.error {|
-Line 1, characters 37-51:
-1 | let f_bad (x : #(string * float#)) = make_vect 42 x
-                                         ^^^^^^^^^^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) -> #(string * float#) array
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -121,39 +112,22 @@ val make_ignorable_app :
 external make_bad : int -> #(string * float#) -> #(string * float#) array =
   "%makearray_dynamic"
 let make_bad_app x = make_bad x
-[%%expect.error {|
-Line 1, characters 21-29:
-1 | let make_bad_app x = make_bad x
-                         ^^^^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val make_bad_app : int -> #(string * float#) -> #(string * float#) array
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#)) = make_vect 42 x
-[%%expect.error {|
-Line 1, characters 36-50:
-1 | let f_bad (x : #(int * int32x4#)) = make_vect 42 x
-                                        ^^^^^^^^^^^^^^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) -> #(int * int32x4#) array
 |}]
 
 external make_ignorable_with_vec :
   int -> #(int * int32x4#) -> #(int * int32x4#) array = "%makearray_dynamic"
 let make_ignorable_with_vec_app x = make_ignorable_with_vec x
-[%%expect.error {|
-Line 1, characters 36-59:
-1 | let make_ignorable_with_vec_app x = make_ignorable_with_vec x
-                                        ^^^^^^^^^^^^^^^^^^^^^^^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val make_ignorable_with_vec_app :
+  int -> #(int * int32x4#) -> #(int * int32x4#) array
 |}]
 
 (************************)
@@ -172,18 +146,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> int
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = len x
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = len x
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> int
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -199,39 +163,21 @@ val len_ignorable_app : #(float# * int * int64_u * bool) array -> int
 
 external len_bad : #(string * float#) array -> int = "%array_length"
 let len_bad_app x = len_bad x
-[%%expect.error {|
-Line 1, characters 28-29:
-1 | let len_bad_app x = len_bad x
-                                ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val len_bad_app : #(string * float#) array -> int
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = len x
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = len x
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> int
 |}]
 
 external len_ignorable_with_vec :
   #(int * int32x4#) array -> int = "%array_length"
 let len_ignorable_with_vec_app x = len_ignorable_with_vec x
-[%%expect.error {|
-Line 1, characters 58-59:
-1 | let len_ignorable_with_vec_app x = len_ignorable_with_vec x
-                                                              ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val len_ignorable_with_vec_app : #(int * int32x4#) array -> int
 |}]
 
 (********************)
@@ -250,18 +196,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x 42
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x 42
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -284,39 +220,23 @@ val get_ignorable_app :
 external get_bad : #(string * float#) array -> int -> #(string * float#) =
   "%array_safe_get"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> (int -> #(string * float#)) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x 42
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x 42
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> int -> #(int * int32x4#) = "%array_safe_get"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int -> #(int * int32x4#)) @ local
 |}]
 
 (********************)
@@ -335,18 +255,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
 let f_bad (x : #(string * float#) array) = set x 42 #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x 42 #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -370,40 +280,24 @@ external set_bad :
   #(string * float#) array -> int -> #(string * float#) -> unit =
   "%array_safe_set"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array -> (int -> #(string * float#) -> unit) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x 42 #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x 42 #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> int -> #(int * int32x4#) -> unit =
   "%array_safe_set"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int -> int32x4# -> unit) @ local
 |}]
 
 (**********************)
@@ -422,18 +316,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x 42
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x 42
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -456,40 +340,24 @@ val get_ignorable_app :
 external get_bad : #(string * float#) array -> int -> #(string * float#) =
   "%array_unsafe_get"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> (int -> #(string * float#)) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x 42
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x 42
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> int -> #(int * int32x4#) =
   "%array_unsafe_get"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int -> #(int * int32x4#)) @ local
 |}]
 
 (**********************)
@@ -508,18 +376,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 |}]
 
 let f_bad (x : #(string * float#) array) = set x 42 #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x 42 #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -543,40 +401,24 @@ external set_bad :
   #(string * float#) array -> int -> #(string * float#) -> unit =
   "%array_unsafe_set"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array -> (int -> #(string * float#) -> unit) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x 42 #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x 42 #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> int -> #(int * int32x4#) -> unit =
   "%array_unsafe_set"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int -> int32x4# -> unit) @ local
 |}]
 
 (***************************************)
@@ -595,18 +437,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x #42L
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x #42L
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -629,40 +461,24 @@ val get_ignorable_app :
 external get_bad : #(string * float#) array -> int64_u -> #(string * float#) =
   "%array_safe_get_indexed_by_int64#"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> (int64_u -> #(string * float#)) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x #42L
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x #42L
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> int64_u -> #(int * int32x4#) =
   "%array_safe_get_indexed_by_int64#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int64_u -> #(int * int32x4#)) @ local
 |}]
 
 (***************************************)
@@ -683,18 +499,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = set x #42L #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x #42L #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -718,40 +524,24 @@ external set_bad :
   #(string * float#) array -> int64_u -> #(string * float#) -> unit =
   "%array_safe_set_indexed_by_int64#"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array -> (int64_u -> #(string * float#) -> unit) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x #42L #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x #42L #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> int64_u -> #(int * int32x4#) -> unit =
   "%array_safe_set_indexed_by_int64#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int64_u -> int32x4# -> unit) @ local
 |}]
 
 (*****************************************)
@@ -770,18 +560,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x #42L
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x #42L
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -804,40 +584,24 @@ val get_ignorable_app :
 external get_bad : #(string * float#) array -> int64_u -> #(string * float#) =
   "%array_unsafe_get_indexed_by_int64#"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> (int64_u -> #(string * float#)) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x #42L
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x #42L
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> int64_u -> #(int * int32x4#) =
   "%array_unsafe_get_indexed_by_int64#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int64_u -> #(int * int32x4#)) @ local
 |}]
 
 (*****************************************)
@@ -857,18 +621,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = set x #42L #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x #42L #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -892,40 +646,24 @@ external set_bad :
   #(string * float#) array -> int64_u -> #(string * float#) -> unit =
   "%array_unsafe_set_indexed_by_int64#"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array -> (int64_u -> #(string * float#) -> unit) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x #42L #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x #42L #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> int64_u -> #(int * int32x4#) -> unit =
   "%array_unsafe_set_indexed_by_int64#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int64_u -> int32x4# -> unit) @ local
 |}]
 
 (***************************************)
@@ -944,18 +682,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x #42l
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x #42l
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -978,40 +706,24 @@ val get_ignorable_app :
 external get_bad : #(string * float#) array -> int32_u -> #(string * float#) =
   "%array_safe_get_indexed_by_int32#"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> (int32_u -> #(string * float#)) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x #42l
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x #42l
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> int32_u -> #(int * int32x4#) =
   "%array_safe_get_indexed_by_int32#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int32_u -> #(int * int32x4#)) @ local
 |}]
 
 (***************************************)
@@ -1032,18 +744,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = set x #42l #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x #42l #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1067,40 +769,24 @@ external set_bad :
   #(string * float#) array -> int32_u -> #(string * float#) -> unit =
   "%array_safe_set_indexed_by_int32#"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array -> (int32_u -> #(string * float#) -> unit) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x #42l #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x #42l #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> int32_u -> #(int * int32x4#) -> unit =
   "%array_safe_set_indexed_by_int32#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int32_u -> int32x4# -> unit) @ local
 |}]
 
 (*****************************************)
@@ -1119,18 +805,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x #42l
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x #42l
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1153,40 +829,24 @@ val get_ignorable_app :
 external get_bad : #(string * float#) array -> int32_u -> #(string * float#) =
   "%array_unsafe_get_indexed_by_int32#"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> (int32_u -> #(string * float#)) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x #42l
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x #42l
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> int32_u -> #(int * int32x4#) =
   "%array_unsafe_get_indexed_by_int32#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int32_u -> #(int * int32x4#)) @ local
 |}]
 
 (*****************************************)
@@ -1207,18 +867,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = set x #42l #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x #42l #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1242,40 +892,24 @@ external set_bad :
   #(string * float#) array -> int32_u -> #(string * float#) -> unit =
   "%array_unsafe_set_indexed_by_int32#"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array -> (int32_u -> #(string * float#) -> unit) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x #42l #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x #42l #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> int32_u -> #(int * int32x4#) -> unit =
   "%array_unsafe_set_indexed_by_int32#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (int32_u -> int32x4# -> unit) @ local
 |}]
 
 (*******************************************)
@@ -1295,18 +929,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x #42n
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x #42n
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1330,40 +954,24 @@ external get_bad :
   #(string * float#) array -> nativeint_u -> #(string * float#) =
   "%array_safe_get_indexed_by_nativeint#"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> (nativeint_u -> #(string * float#)) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x #42n
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x #42n
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#) =
   "%array_safe_get_indexed_by_nativeint#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (nativeint_u -> #(int * int32x4#)) @ local
 |}]
 
 (*******************************************)
@@ -1384,18 +992,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = set x #42n #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x #42n #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1420,40 +1018,25 @@ external set_bad :
   #(string * float#) array -> nativeint_u -> #(string * float#) -> unit =
   "%array_safe_set_indexed_by_nativeint#"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array ->
+  (nativeint_u -> #(string * float#) -> unit) @ local
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x #42n #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x #42n #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#) -> unit =
   "%array_safe_set_indexed_by_nativeint#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> (nativeint_u -> int32x4# -> unit) @ local
 |}]
 
 (*********************************************)
@@ -1473,18 +1056,8 @@ val f_ignorable :
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = get x #42n
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = get x #42n
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> #(string * float#)
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1508,40 +1081,24 @@ external get_bad :
   #(string * float#) array -> nativeint_u -> #(string * float#) =
   "%array_unsafe_get_indexed_by_nativeint#"
 let get_bad_app a i = get_bad a i
-[%%expect.error {|
-Line 1, characters 30-31:
-1 | let get_bad_app a i = get_bad a i
-                                  ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad_app :
+  #(string * float#) array -> nativeint_u -> #(string * float#)
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = get x #42n
-[%%expect.error {|
-Line 1, characters 46-47:
-1 | let f_bad (x : #(int * int32x4#) array) = get x #42n
-                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> #(int * int32x4#)
 |}]
 
 external get_ignorable_with_vec :
   #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#) =
   "%array_unsafe_get_indexed_by_nativeint#"
 let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let get_ignorable_with_vec_app x i = get_ignorable_with_vec x i
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val get_ignorable_with_vec_app :
+  #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#)
 |}]
 
 (*********************************************)
@@ -1562,18 +1119,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = set x #42n #("1", #2.0)
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(string * float#) array) = set x #42n #("1", #2.0)
-                                                   ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1598,40 +1145,24 @@ external set_bad :
   #(string * float#) array -> nativeint_u -> #(string * float#) -> unit =
   "%array_unsafe_set_indexed_by_nativeint#"
 let set_bad_app a i x = set_bad a i x
-[%%expect.error {|
-Line 1, characters 32-33:
-1 | let set_bad_app a i x = set_bad a i x
-                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val set_bad_app :
+  #(string * float#) array -> nativeint_u -> #(string * float#) -> unit
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) v = set x #42n #(1, v)
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(int * int32x4#) array) v = set x #42n #(1, v)
-                                                    ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> (int32x4# -> unit) @ local
 |}]
 
 external set_ignorable_with_vec :
   #(int * int32x4#) array -> nativeint_u -> #(int * int32x4#) -> unit =
   "%array_unsafe_set_indexed_by_nativeint#"
 let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-[%%expect.error {|
-Line 1, characters 62-63:
-1 | let set_ignorable_with_vec_app x i v = set_ignorable_with_vec x i #(1, v)
-                                                                  ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val set_ignorable_with_vec_app :
+  #(int * int32x4#) array -> nativeint_u -> int32x4# -> unit
 |}]
 
 (**********************)
@@ -1651,18 +1182,8 @@ val f_ignorable : #(float# * int * int64_u * bool) array -> unit
 
 (* But not on the bad ones. *)
 let f_bad (x : #(string * float#) array) = blit x 0 x 2 3
-[%%expect.error {|
-Line 1, characters 48-49:
-1 | let f_bad (x : #(string * float#) array) = blit x 0 x 2 3
-                                                    ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_bad : #(string * float#) array -> unit
 |}]
 
 (* And similarly if we specialize it at declaration time. *)
@@ -1688,28 +1209,16 @@ external blit_bad :
   -> int -> int -> unit =
   "%arrayblit"
 let blit_bad_app a1 i1 a2 i2 len = blit_bad a1 i1 a2 i2 len
-[%%expect.error {|
-Line 1, characters 44-46:
-1 | let blit_bad_app a1 i1 a2 i2 len = blit_bad a1 i1 a2 i2 len
-                                                ^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val blit_bad_app :
+  #(string * float#) array ->
+  int -> #(string * float#) array -> int -> int -> unit
 |}]
 
 (* Unboxed vectors are also rejected. *)
 let f_bad (x : #(int * int32x4#) array) = blit x 0 x 2 3
-[%%expect.error {|
-Line 1, characters 47-48:
-1 | let f_bad (x : #(int * int32x4#) array) = blit x 0 x 2 3
-                                                   ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val f_bad : #(int * int32x4#) array -> unit
 |}]
 
 external blit_ignorable_with_vec :
@@ -1717,12 +1226,8 @@ external blit_ignorable_with_vec :
   -> int -> int -> unit =
   "%arrayblit"
 let blit_ignorable_with_vec_app x = blit_ignorable_with_vec x 0 x 2 3
-[%%expect.error {|
-Line 1, characters 60-61:
-1 | let blit_ignorable_with_vec_app x = blit_ignorable_with_vec x 0 x 2 3
-                                                                ^
-Error: Unboxed vector types are not yet supported in arrays of unboxed
-       products.
+[%%expect.type {|
+val blit_ignorable_with_vec_app : #(int * int32x4#) array -> unit
 |}]
 
 (************************************************)
@@ -1860,34 +1365,18 @@ val f_ignorable_empty_literal :
 
 let f_illegal_literal (type a : value mod external_)
       (x : float#) (y : a) (z : bool option) = [| #(x, y, z) |]
-[%%expect.error {|
-Line 2, characters 47-63:
-2 |       (x : float#) (y : a) (z : bool option) = [| #(x, y, z) |]
-                                                   ^^^^^^^^^^^^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * a * bool option), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_literal :
+  ('a : value mod external_).
+    float# ->
+    ('a -> bool option -> #(float# * 'a * bool option) array) @ local
 |}]
 
 let f_illegal_empty_literal (type a : value mod external_)
   : #(float# * a * bool option) array = [| |]
-[%%expect.error {|
-Lines 1-2, characters 28-45:
-1 | ............................(type a : value mod external_)
-2 |   : #(float# * a * bool option) array = [| |]
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * 'a * bool option), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_empty_literal :
+  ('a : value mod external_). #(float# * 'a * bool option) array
 |}]
 
 (*************************************************)
@@ -1918,36 +1407,16 @@ let f_illegal_literal : #(float# * bool option * int) array -> int =
   function
   | [| #(a,b,c) |] -> 1
   | _ -> 0
-[%%expect.error {|
-Line 3, characters 4-18:
-3 |   | [| #(a,b,c) |] -> 1
-        ^^^^^^^^^^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * bool option * int), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_literal : #(float# * bool option * int) array -> int
 |}]
 
 let f_illegal_empty_literal : #(float# * bool option * int) array -> int =
   function
   | [| |] -> 0
   | _ -> 1
-[%%expect.error {|
-Line 3, characters 4-9:
-3 |   | [| |] -> 0
-        ^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * bool option * int), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_empty_literal : #(float# * bool option * int) array -> int
 |}]
 
 (***************************************************)

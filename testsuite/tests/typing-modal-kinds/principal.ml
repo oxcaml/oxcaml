@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a pair = Pair of 'a * 'a
 [%%expect.type {|

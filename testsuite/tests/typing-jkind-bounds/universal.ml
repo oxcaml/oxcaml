@@ -2,6 +2,7 @@
     flags = "-no-ikinds";
     oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 (* Tests for universally quantified types *)
 
 (******************************************)

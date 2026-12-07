@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Adapted from [testsuite/tests/typing-warnings/unused_types.ml]. *)
 

@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* [@layout_poly] accepts variables bounded at [any addressable]: each use
    site gets the shared fresh sort, additionally constrained to be

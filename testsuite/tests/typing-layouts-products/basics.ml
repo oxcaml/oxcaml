@@ -5,6 +5,7 @@
    oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 open Stdlib_upstream_compatible
 [%%expect.error {|

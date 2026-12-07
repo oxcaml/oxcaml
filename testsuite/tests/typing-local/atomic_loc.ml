@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a atomic = { mutable contents : 'a [@atomic] }
 [%%expect.type {|

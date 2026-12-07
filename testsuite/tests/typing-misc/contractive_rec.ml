@@ -2,6 +2,7 @@
  oxpect;
  flags = "-extension rec_type_parameters";
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests for [@rec] annotated type parameters *)
 

@@ -1,6 +1,7 @@
 (* TEST
    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (***************************************************)
 (* Test: Basic non-destructive constraint behavior *)

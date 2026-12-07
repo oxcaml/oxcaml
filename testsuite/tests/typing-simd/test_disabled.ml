@@ -2,6 +2,7 @@
  flags = "-no-extension simd";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = int8x16;;
 [%%expect.error {|

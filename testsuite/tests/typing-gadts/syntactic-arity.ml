@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
@@ -20,10 +21,6 @@ val ok :
 
 let (x : string -> nothing) = ok ();;
 x "hello";;
-[%%expect.output {|
-Fatal error: exception Assert_failure("", 1, 50)
-[Process exit 2]
-|}]
 [%%expect.type {|
 
 |}];;

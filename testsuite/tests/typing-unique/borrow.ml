@@ -1,6 +1,7 @@
 (* TEST
   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let unique_use (_x @ local unique) = ()
 [%%expect.type {|

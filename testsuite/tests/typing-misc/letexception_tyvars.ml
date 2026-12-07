@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* A [let exception] must not reset the enclosing structure item's scope of
    named type variables: ['tv_stmt] and ['tv_export] below are used both

@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* All-void constructors without [@immediate_all_void_constructor] are
    represented as blocks. *)

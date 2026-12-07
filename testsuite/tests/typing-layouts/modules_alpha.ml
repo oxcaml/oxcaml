@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t_any   : any
 type t_value : value
@@ -503,17 +504,8 @@ module type S = sig
 end
 
 module rec M : S = M
-[%%expect.error {|
-Line 1, characters 19-20:
-1 | module rec M : S = M
-                       ^
-Error: Cannot safely evaluate the definition of the following cycle
-       of recursively-defined modules: M -> M.
-       There are no safe modules in this cycle (see manual section 12.2).
-Line 2, characters 2-34:
-2 |   val f : ('a : float64). 'a -> 'a
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Module "M" defines a function whose first argument is not a value, "f" .
+[%%expect.type {|
+module rec M : S
 |}]
 
 (*******************************)

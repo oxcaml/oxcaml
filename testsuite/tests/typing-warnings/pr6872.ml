@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false
@@ -42,10 +43,6 @@ Line 1, characters 6-7:
           ^
 Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-|}]
-[%%expect.output {|
-Fatal error: exception Program.A
-[Process exit 2]
 |}]
 [%%expect.type {|
 

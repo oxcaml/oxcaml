@@ -2,6 +2,7 @@
  flags = " -w -a+21 ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (** For now, we don't warn for non-terminating while loops, for backwards compatibility. *)
 fun () -> while true do () done; 3;;
@@ -21,10 +22,6 @@ Line 1, characters 33-43:
 1 | let () = (let module L = List in raise Exit); () ;;
                                      ^^^^^^^^^^
 Warning 21 [nonreturning-statement]: this statement never returns (or has an unsound type.)
-|}]
-[%%expect.output {|
-Fatal error: exception Stdlib.Exit
-[Process exit 2]
 |}]
 [%%expect.type {|
 

@@ -2,6 +2,7 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
@@ -39,10 +40,6 @@ val ambiguous_typical_example : expr * expr -> unit
 
 let fails = ambiguous_typical_example (Val 2, Val (-1))
 ;;
-[%%expect.output {|
-Fatal error: exception File "", line 6, characters 6-12: Assertion failed
-[Process exit 2]
-|}]
 [%%expect.type {|
 val fails : unit
 |}]

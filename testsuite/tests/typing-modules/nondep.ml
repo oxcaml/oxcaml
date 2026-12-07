@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module F(X : sig type t end) = struct
   let f (_ : X.t) = ()

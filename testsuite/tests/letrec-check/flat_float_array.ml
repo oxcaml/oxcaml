@@ -2,6 +2,7 @@
  flat-float-array;
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* When the -flat-float-array optimization is active (standard in
    OCaml versions up to at least 4.07), creating an array may perform

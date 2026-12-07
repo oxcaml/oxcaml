@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Locations of type errors when there is an error
  * partway through checking type parameters. *)

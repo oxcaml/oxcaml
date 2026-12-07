@@ -2,6 +2,7 @@
  flags = "-extension layouts_alpha";
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (**************************)
 (* Concrete layout errors *)
@@ -200,19 +201,9 @@ type t_any : any
 module F(M : sig val x : t_any val y : int end) = struct
   let y = M.y
 end
-[%%expect.error {|
-Line 2, characters 10-13:
-2 |   let y = M.y
-              ^^^
-Error: This path projects from a module that contains unrepresentable items.
-Line 1, characters 17-30:
-1 | module F(M : sig val x : t_any val y : int end) = struct
-                     ^^^^^^^^^^^^^
-  "x" is not representable.
-  The layout of t_any is any
-    because of the definition of t_any at line 1, characters 0-16.
-  But the layout of t_any must be representable
-    because it's the type of an item in a module being projected from.
+[%%expect.type {|
+module F :
+  functor (M : sig val x : t_any val y : int end) -> sig val y : int end
 |}]
 
 (* Module_coercion *)

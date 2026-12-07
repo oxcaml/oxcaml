@@ -1,6 +1,7 @@
 (* TEST
  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 (** Test the error message for existential types apparearing
     in unexpected position *)
 type any = Any: 'a -> any
