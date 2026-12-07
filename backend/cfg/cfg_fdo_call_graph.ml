@@ -30,15 +30,12 @@
 
 open! Int_replace_polymorphic_compare
 
-(* The edges are the real call instructions of the blocks with a positive count,
-   weighted by that count. The callees are the functions the profile saw the
-   call site reach (its call-target index, each weighted by the count the trie
-   has for the call site in as much of its inlining context as it recorded, the
-   block count split in proportion), so that calls through the stubs of the
-   runtime (caml_applyN and friends) and indirect calls resolve to the actual
-   functions. A call the profile knows nothing about keeps its static callee if
-   it has one. Self tail calls and external calls are not calls of the call
-   graph. *)
+(* The edges are the real calls of the blocks with a positive count, weighted by
+   it. The callees are those the profile saw the call site reach (its
+   call-target index, the block count split in proportion to the counts the trie
+   has for them), so that calls through runtime stubs (e.g. caml_applyN) and
+   indirect calls resolve to the actual functions; a call the profile knows
+   nothing about keeps its static callee. *)
 
 let callee_of_terminator (terminator : Cfg.terminator) =
   match terminator with
