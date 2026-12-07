@@ -89,20 +89,21 @@ module Raw = struct
 
   let byte t pos = Char.code (Bigarray.Array1.unsafe_get t.data pos)
 
-  let u32 t pos =
-    check_bounds t pos 4;
+  let u32_unchecked t pos =
     byte t pos
     lor (byte t (pos + 1) lsl 8)
     lor (byte t (pos + 2) lsl 16)
     lor (byte t (pos + 3) lsl 24)
 
+  let u32 t pos =
+    check_bounds t pos 4;
+    u32_unchecked t pos
+
   let i64 t pos =
     check_bounds t pos 8;
-    Seq.fold_left
-      (fun word i ->
-        Int64.logor (Int64.shift_left word 8) (Int64.of_int (byte t (pos + i))))
-      0L
-      (Seq.init 8 (fun i -> 7 - i))
+    let lo = Int64.of_int (u32_unchecked t pos) in
+    let hi = Int64.of_int (u32_unchecked t (pos + 4)) in
+    Int64.logor lo (Int64.shift_left hi 32)
 
   let string t pos len =
     check_bounds t pos len;
@@ -128,16 +129,24 @@ end
 module Entries = struct
   type t =
     { base : int;  (** The offset of the first entry. *)
-      length : int
+      length : int;
+      entry_size : int
     }
 
-  let entry_size = 28
+  let node_entry_size = 28
+
+  let body_entry_size = 8
 
   (* An entry is identified by its offset, which is also the handle of the node
      it leads to. *)
-  let entry { base; _ } i = base + (entry_size * i)
+  let entry { base; entry_size; _ } i = base + (entry_size * i)
 
   let hash_at raw t i = Raw.hash raw (entry t i)
+
+  let iter t ~f =
+    for i = 0 to t.length - 1 do
+      f (entry t i)
+    done
 
   (* Probes interpolate the hash between the bounds, which fits an unsigned
      64-bit product, and are clamped strictly inside the interval, so that the
@@ -180,7 +189,11 @@ module Entries = struct
     in
     Option.map (entry t) (search 0 (t.length - 1))
 
-  let read raw pos = { base = pos + 4; length = Raw.u32 raw pos }
+  let read raw ~entry_size pos =
+    let length = Raw.u32 raw pos in
+    let base = pos + 4 in
+    Raw.check_bounds raw base (entry_size * length);
+    { base; length; entry_size }
 
   let end_ t = entry t t.length
 end
@@ -191,9 +204,15 @@ module Handle = struct
 
   let count raw t = Raw.count raw (t + 4)
 
-  let static_below raw t = Raw.count raw (t + 12)
+  let static_below raw t =
+    let below = Raw.count raw (t + 12) in
+    if Int64.compare below (count raw t) > 0
+    then Raw.corrupted raw "more static paths below a node than through it";
+    below
 
-  let children raw t = Entries.read raw (Raw.offset raw (t + 20))
+  let children raw t =
+    Entries.read raw ~entry_size:Entries.node_entry_size
+      (Raw.offset raw (t + 20))
 
   (* The counts of the paths ending at the node and of those continuing into its
      children. *)
@@ -218,21 +237,15 @@ module Handle = struct
   let child raw t hash = Entries.find raw (children raw t) hash
 
   (* The paths of this copy of the code (see the .mli). *)
-  let copy_count raw t =
-    let count = count raw t and below = static_below raw t in
-    if Int64.compare below count > 0
-    then Raw.corrupted raw "more static paths below a node than through it";
-    Int64.sub count below
+  let copy_count raw t = Int64.sub (count raw t) (static_below raw t)
 end
 
 type t =
   { raw : Raw.t;
     roots : Entries.t;
     call_roots : Entries.t;
-    bodies : Entries.t  (** With entries of 8 bytes, see [find_body]. *)
+    bodies : Entries.t
   }
-
-let body_entry_size = 8
 
 let check_magic (raw : Raw.t) =
   let length = String.length magic_number in
@@ -256,24 +269,25 @@ let of_data ~filename data =
   let roots_offset = Raw.offset raw pos in
   if roots_offset < header_end
   then Raw.corrupted raw "root index offset inside the header";
-  let roots = Entries.read raw roots_offset in
+  let roots =
+    Entries.read raw ~entry_size:Entries.node_entry_size roots_offset
+  in
   let call_roots_offset = Raw.offset raw (pos + 8) in
   if call_roots_offset <> Entries.end_ roots
   then Raw.corrupted raw "call-target index does not follow the root index";
-  let call_roots = Entries.read raw call_roots_offset in
+  let call_roots =
+    Entries.read raw ~entry_size:Entries.node_entry_size call_roots_offset
+  in
   let bodies_offset = Raw.offset raw (pos + 16) in
   if bodies_offset <> Entries.end_ call_roots
   then Raw.corrupted raw "body index does not follow the call-target index";
-  let num_bodies = Raw.u32 raw bodies_offset in
-  let bodies = { Entries.base = bodies_offset + 4; length = num_bodies } in
-  let bodies_end = bodies.base + (body_entry_size * num_bodies) in
-  if bodies_end < Raw.length raw
-  then Raw.corrupted raw "unexpected trailing bytes"
-  else if bodies_end > Raw.length raw
-  then Raw.corrupted raw "unexpected end of profile data";
+  let bodies =
+    Entries.read raw ~entry_size:Entries.body_entry_size bodies_offset
+  in
+  if Entries.end_ bodies < Raw.length raw
+  then Raw.corrupted raw "unexpected trailing bytes";
   { raw; roots; call_roots; bodies }
 
-(* Memory-mapping needs [Unix], which this library cannot link. *)
 let mmap : (string -> bigstring) option ref = ref None
 
 let register_mmap f = mmap := Some f
@@ -310,26 +324,11 @@ let load ~filename =
 
 let find_root t hash = Entries.find t.raw t.roots hash
 
-(* The function entry hash and the body hash of the [i]th entry of the body
-   index. *)
-let body_entry t i =
-  let pos = t.bodies.base + (body_entry_size * i) in
-  ( Raw.hash t.raw pos,
-    Fdo_counter.Body_hash.of_int32 (Int32.of_int (Raw.u32 t.raw (pos + 4))) )
+let body_hash_at t pos =
+  Fdo_counter.Body_hash.of_int32 (Int32.of_int (Raw.u32 t.raw (pos + 4)))
 
 let find_body t hash =
-  let rec search lo hi =
-    if lo > hi
-    then None
-    else
-      let mid = lo + ((hi - lo) / 2) in
-      let entry_hash, body_hash = body_entry t mid in
-      match Hash.compare hash entry_hash with
-      | 0 -> Some body_hash
-      | c when c < 0 -> search lo (mid - 1)
-      | _ -> search (mid + 1) hi
-  in
-  search 0 (t.bodies.length - 1)
+  Option.map (body_hash_at t) (Entries.find t.raw t.bodies hash)
 
 module Body_status = struct
   type t =
@@ -417,6 +416,10 @@ module Bound = struct
     else Format.fprintf ppf "in %.0f.." lower
 end
 
+(* CR yusumez: If [counter] doesn't exist in the profile and it is specialized,
+   we should be able to fall back to gradually more unspecialized versions. The
+   counter representation will change once the whole FDO stack lands, at which
+   point it will be easier to do this. *)
 let count t counter : Bound.t =
   let float = Int64.to_float in
   (* [lost]: the paths that ended at the nodes passed so far, with less context
@@ -460,42 +463,37 @@ let count t counter : Bound.t =
   | None ->
     if position_existed t position then Bound.exact 0. else Bound.unbounded
 
-let descend t ~root path =
-  List.fold_left
-    (fun node hash ->
-      Option.bind node (fun node -> Handle.child t.raw node hash))
-    (find_root t root) path
-
-let recorded_count t counter =
-  match Fdo_counter.hash counter with
-  | [] -> 0L
-  | root :: path -> (
-    match descend t ~root path with
-    | Some node -> Handle.copy_count t.raw node
-    | None -> 0L)
-
-let count_for_deepest_context t ~root ~context =
-  let deepest =
-    List.fold_left (fun (node, stopped) hash ->
-        if stopped
-        then node, stopped
-        else
-          match Handle.child t.raw node hash with
-          | Some child -> child, false
-          | None -> node, true)
+let callsite_count t ~callee callsite =
+  let rec walk node = function
+    | [] -> Handle.count t.raw node
+    | position :: rest -> (
+      match Handle.child t.raw node (Fdo_counter.Position.hash position) with
+      | Some child -> walk child rest
+      | None ->
+        if position_existed t position
+        then fst (Handle.split t.raw node)
+        else Handle.count t.raw node)
   in
-  match find_root t root with
+  match find_root t callee with
   | None -> 0L
-  | Some node -> Handle.count t.raw (fst (deepest (node, false) context))
+  | Some root -> (
+    let position = Fdo_counter.position callsite in
+    match Handle.child t.raw root (Fdo_counter.Position.hash position) with
+    | None -> 0L
+    | Some node -> walk node (Fdo_counter.inlining_stack callsite))
 
 let call_targets t callsite =
   match
-    Entries.find t.raw t.call_roots (Fdo_counter.Position.hash callsite)
+    Entries.find t.raw t.call_roots
+      (Fdo_counter.Position.hash (Fdo_counter.position callsite))
   with
   | None -> []
   | Some node ->
     let children = Handle.children t.raw node in
     List.init children.length (Entries.hash_at t.raw children)
+    |> List.filter_map (fun callee ->
+        let count = callsite_count t ~callee callsite in
+        if Int64.compare count 0L > 0 then Some (callee, count) else None)
 
 module Node = struct
   type t =
@@ -539,32 +537,27 @@ let iter_forest t (roots : Entries.t) ~f =
     walk_entries (depth + 1) (Handle.children t.raw node)
   and walk_entries depth (entries : Entries.t) =
     check_sorted t entries;
-    Seq.iter
-      (fun i -> walk depth (Entries.entry entries i))
-      (Seq.init entries.length Fun.id)
+    Entries.iter entries ~f:(walk depth)
   in
   walk_entries 1 roots
 
 let iter t ~f = iter_forest t t.roots ~f
 
 let iter_bodies t ~f =
-  Seq.iter
-    (fun i ->
-      let hash, body_hash = body_entry t i in
-      if i > 0 && Hash.compare (fst (body_entry t (i - 1))) hash >= 0
-      then
-        Raw.corrupted t.raw "unsorted or duplicate body hash %s"
-          (Hash.to_string hash);
-      f hash body_hash)
-    (Seq.init t.bodies.length Fun.id)
+  check_sorted t t.bodies;
+  Entries.iter t.bodies ~f:(fun pos ->
+      f (Raw.hash t.raw pos) (body_hash_at t pos))
 
 let iter_call_targets t ~f =
-  let callsite = ref None in
-  iter_forest t t.call_roots ~f:(fun { hash; depth; _ } ->
-      match depth, !callsite with
-      | 1, _ -> callsite := Some hash
-      | 2, Some callsite -> f ~callsite ~callee:hash
-      | _ -> Raw.corrupted t.raw "call-target index deeper than two levels")
+  check_sorted t t.call_roots;
+  Entries.iter t.call_roots ~f:(fun node ->
+      let callsite = Handle.hash t.raw node in
+      let callees = Handle.children t.raw node in
+      check_sorted t callees;
+      Entries.iter callees ~f:(fun child ->
+          if (Handle.children t.raw child).length <> 0
+          then Raw.corrupted t.raw "call-target index deeper than two levels";
+          f ~callsite ~callee:(Handle.hash t.raw child)))
 
 (* Each node of the trie, indented by depth, with its count, then how much of it
    ended at the node (without further context) and how much is of this copy of
@@ -715,14 +708,17 @@ module Writer = struct
     add_offset header roots_offset;
     add_offset header call_roots_offset;
     add_offset header bodies_offset;
-    Buffer.contents header ^ Buffer.contents body
+    header, body
 
   let write t ~filename =
+    let header, body = serialize t in
     Out_channel.with_open_bin filename (fun oc ->
-        Out_channel.output_string oc (serialize t))
+        Buffer.output_buffer oc header;
+        Buffer.output_buffer oc body)
 
   let to_profile t =
-    let contents = serialize t in
+    let header, body = serialize t in
+    let contents = Buffer.contents header ^ Buffer.contents body in
     of_data ~filename:"<in-memory profile>"
       (Bigarray.Array1.init Bigarray.char Bigarray.c_layout
          (String.length contents) (String.get contents))

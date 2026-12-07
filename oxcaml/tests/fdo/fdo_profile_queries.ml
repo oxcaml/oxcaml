@@ -75,11 +75,48 @@ let () =
        (C.of_position
           (C.Position.create_branch ~function_:g ~body_hash:(body_hash 0xed)
              ~index:1)));
-  Printf.printf "recorded count of the copy at c1: %Ld\n"
-    (P.recorded_count p (C.inline branch ~at:c1));
   Printf.printf "call targets of c2: %d, of c1: %d\n"
-    (List.length (P.call_targets p (C.position c2)))
-    (List.length (P.call_targets p (C.position c1)))
+    (List.length (P.call_targets p c2))
+    (List.length (P.call_targets p c1))
+
+(* Call targets of an inlined call site are filtered by its inlining context:
+   callees only reached from another caller of the inlined helper are excluded,
+   unless the querying caller's body changed. *)
+let () =
+  let h = function_ "H.h" and h_body = body_hash 0x11 in
+  let foo = function_ "M.foo" and bar = function_ "M.bar" in
+  let c = call h h_body 0 in
+  let w = P.Writer.create () in
+  List.iter
+    (fun (fn, bh) -> P.Writer.add_body w (C.Function.entry_position_hash fn) bh)
+    [h, h_body; f1, f1_body; f2, f2_body; foo, body_hash 1; bar, body_hash 2];
+  P.Writer.add w
+    ~static:(C.hash (C.function_entry foo))
+    ~dynamic:(C.hash (C.inline c ~at:c1))
+    ~count:100L;
+  P.Writer.add w
+    ~static:(C.hash (C.function_entry bar))
+    ~dynamic:(C.hash (C.inline c ~at:c2))
+    ~count:500L;
+  let p = P.Writer.to_profile w in
+  let name hash =
+    if C.Position_hash.equal hash (C.Function.entry_position_hash foo)
+    then "foo"
+    else if C.Position_hash.equal hash (C.Function.entry_position_hash bar)
+    then "bar"
+    else "?"
+  in
+  let show label callsite =
+    let targets =
+      P.call_targets p callsite
+      |> List.map (fun (h, n) -> Printf.sprintf "%s:%Ld" (name h) n)
+      |> List.sort String.compare |> String.concat ", "
+    in
+    Printf.printf "%s: [%s]\n" label targets
+  in
+  show "inlined c at c1" (C.inline c ~at:c1);
+  show "inlined c at c2" (C.inline c ~at:c2);
+  show "inlined c at edited c1" (C.inline c ~at:(call f1 (body_hash 0xed) 0))
 
 (* Paths without dynamic context may be any copy's: they widen the bounds of the
    copies that the profiled build did not inline, and the estimate splits them
