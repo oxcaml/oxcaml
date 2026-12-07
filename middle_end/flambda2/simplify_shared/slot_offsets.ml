@@ -925,7 +925,7 @@ end = struct
      In this function, for function slots, we manipulate offsets that include
      the header (for both Infix header and Closure header). That means that we
      start the search at offset -1, which is a valid offset for the first
-     function slot. (For wasm_of_ocaml, [Function_slot.header_size] is 0, so the
+     function slot. (For JSIR-Wasm, [Function_slot.header_size] is 0, so the
      search starts at offset 0.)
 
      Note that since we enforce that each set of closures must have at least one
