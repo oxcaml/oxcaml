@@ -41,9 +41,6 @@ let () =
   assert (get pair 1 = 44)
 
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 let () =
@@ -52,9 +49,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -62,9 +57,7 @@ let () =
   let pair = mk_pair 42 43 in
   set pair 2 44
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 
@@ -83,9 +76,6 @@ let () =
   assert (to_int32 (get pair 1) = 44l)
 
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 let () =
@@ -94,9 +84,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -104,9 +92,7 @@ let () =
   let pair = mk_pair #42l #43l in
   set pair 2 #44l
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 (* template array of #(int * int) *)
@@ -127,9 +113,6 @@ let () =
   assert (x = 46 && y = 47 && z = 48 && w = 49)
 
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 let () =
@@ -138,9 +121,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -148,9 +129,7 @@ let () =
   let pair = mk_pair #(42, 43) #(44, 45) in
   set pair 2 #(46, 47)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 (* template array of #(int32_u * int32_u) *)
@@ -174,9 +153,6 @@ let () =
           && to_int32 z = 48l && to_int32 w = 49l)
 
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 let () =
@@ -185,9 +161,7 @@ let () =
   let _ = get pair 2 in
   ()
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 let () =
@@ -195,9 +169,7 @@ let () =
   let pair = mk_pair #(#42l, #43l) #(#44l, #45l) in
   set pair 2 #(#46l, #47l)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Exception: Invalid_argument "index out of bounds".
 |}]
 
 (* template array of two layout variables *)
@@ -209,9 +181,13 @@ let () =
   let #(x, y) = get pair 0 in
   assert (to_int32 x = 42l && to_int32 y = 43l)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Line 2, characters 26-39:
+2 |   let poly_ mk_pair x y = [| #(x, y) |] in
+                              ^^^^^^^^^^^^^
+Error: Unboxed products containing layout variables are not yet
+       supported as array elements.
+       But this array operation is performed for an array whose
+       element type is #('a * 'b).
 |}]
 
 (* Same, but the product is external, so it takes the gc-ignorable path *)
@@ -219,9 +195,13 @@ Uncaught exception: Misc.Fatal_error
 let poly_ f (x : ('a : any separable mod external_)) (y : int32_u) =
   [| #(y, x) |]
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Line 2, characters 2-15:
+2 |   [| #(y, x) |]
+      ^^^^^^^^^^^^^
+Error: Unboxed products containing layout variables are not yet
+       supported as array elements.
+       But this array operation is performed for an array whose
+       element type is #(int32_u * 'a).
 |}]
 
 (* Interestingly, this example actually works in the non-lpoly case, since tagged
@@ -232,9 +212,13 @@ let mixed (a : #(int * int32_u)) =
   mk_pair a a
 
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Line 2, characters 26-37:
+2 |   let poly_ mk_pair x y = [| x ; y |] in
+                              ^^^^^^^^^^^
+Error: An unboxed product array element must be formed from all
+       external types (which are ignored by the gc) or all gc-scannable types.
+       But this array operation is instantiated at element layout #(?,int32),
+       which contains the non-scannable layout int32.
 |}]
 
 (* Handling template arrays with unsupported layouts *)
@@ -263,9 +247,11 @@ let vector (a : #(int32x4# * int32x4#)) =
   mk_pair a a
 
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Line 2, characters 26-37:
+2 |   let poly_ mk_pair x y = [| x ; y |] in
+                              ^^^^^^^^^^^
+Error: Unboxed vector types are not yet supported in arrays of unboxed
+       products.
 |}]
 
 (* template array of unit# *)
@@ -274,9 +260,10 @@ let () =
   let poly_ mk x = ignore [| x |] in
   mk #()
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Line 2, characters 26-33:
+2 |   let poly_ mk x = ignore [| x |] in
+                              ^^^^^^^
+Error: Types whose layout contains [void] are not yet supported in arrays.
 |}]
 
 (* test array kind glb computations *)
@@ -298,9 +285,11 @@ let () =
   let poly_ f x = flen [| x |] in
   ignore f
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
+Line 2, characters 18-30:
+2 |   let poly_ f x = flen [| x |] in
+                      ^^^^^^^^^^^^
+Error: Primitive "%floatarray_length" can't be used on arrays
+       with variable element layouts.
 |}]
 
 (* Closing over sort variables in Ptemplatearray layouts *)
@@ -335,9 +324,6 @@ let () =
   in
   ignore (f #42l)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Parraylength *)
@@ -348,9 +334,6 @@ let () =
   in
   assert (f [| #42l; #43l |] = 2)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Pmakearray *)
@@ -361,9 +344,6 @@ let () =
   in
   f #42l
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Pmakearray_dynamic *)
@@ -374,9 +354,6 @@ let () =
   in
   f #42l
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Parrayblit *)
@@ -389,9 +366,6 @@ let () =
   f arr;
   assert (to_int32 (get arr 1) = 42l)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Parrayrefs *)
@@ -402,9 +376,6 @@ let () =
   in
   f [| #42l |]
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Parrayrefu *)
@@ -415,9 +386,6 @@ let () =
   in
   f [| #42l |]
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Parraysets *)
@@ -430,9 +398,6 @@ let () =
   f arr #43l;
   assert (to_int32 (get arr 0) = 43l)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Parraysetu *)
@@ -445,9 +410,6 @@ let () =
   f arr #43l;
   assert (to_int32 (get arr 0) = 43l)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* Parray_element_size_in_bytes *)
@@ -458,9 +420,6 @@ let () =
   in
   assert (f [| #42l |] = element_size_in_bytes [| #42l |])
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* mixed block shapes containing template arrays *)
@@ -469,9 +428,6 @@ let () =
   let poly_ f x = [ [| x |] ] in
   ignore (f #42l)
 [%%expect{|
->> Fatal error: Layout_ident.of_sort_var: not a root
-Uncaught exception: Misc.Fatal_error
-
 |}]
 
 (* %makearray_dynamic_uninit on template arrays *)
@@ -494,7 +450,6 @@ let () =
 Line 3, characters 14-27:
 3 |     let arr = make_uninit 1 in
                   ^^^^^^^^^^^^^
-Error: %makearray_dynamic_uninit can only be used for GC-ignorable arrays
-       not involving tagged immediates; and arrays of unboxed numbers.
-       Use %makearray instead, providing an initializer.
+Error: Primitive "%makearray_dynamic_uninit" can't be used on arrays
+       with variable element layouts.
 |}]
