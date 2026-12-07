@@ -139,7 +139,7 @@ let () =
       let p =
         program
           0
-          ((0, block [] [ Let (f, Closure ([], (1, []), (None, None))) ] (Return f))
+          ((0, block [] [ Let (f, Closure ([], (1, []), (None, None, 1))) ] (Return f))
           :: (deep + 1, block [] [] (Return x))
           :: chain ~first:1 ~n:deep ~last:(deep + 1))
       in
@@ -152,7 +152,7 @@ let () =
       let p =
         program
           0
-          [ 0, block [] [ Let (f, Closure ([], (1, []), (None, None))) ] (Return f)
+          [ 0, block [] [ Let (f, Closure ([], (1, []), (None, None, 1))) ] (Return f)
           ; 1, block [] [] (Branch (1, []))
           ]
       in
