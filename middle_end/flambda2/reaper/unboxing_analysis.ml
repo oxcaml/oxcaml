@@ -890,7 +890,8 @@ let perform_analysis0 ?stats db ~analysis_scope =
                                 complex parameters. It would be possible to
                                 change it, but only for functions that have a
                                 changed representation as well. *)
-                           ~size:(Function_slot.size fs))
+                           ~size:(Function_slot.size fs)
+                           ~arity:(Function_slot.arity fs))
                         acc)
                     Function_slot.Map.empty l
                 in

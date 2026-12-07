@@ -137,15 +137,17 @@ let fresh_or_existing_code_id env { Fexpr.txt = name; loc = _ } =
     DM.add env.code_ids name c;
     c
 
-let fresh_function_slot env { Fexpr.txt = name; loc = _ } ~size =
-  let c = Function_slot.create (Current_unit.get_cu_exn ()) ~name ~size in
+let fresh_function_slot env { Fexpr.txt = name; loc = _ } ~size ~arity =
+  let c =
+    Function_slot.create (Current_unit.get_cu_exn ()) ~name ~size ~arity
+  in
   UT.add env.function_slots name c;
   c
 
 let fresh_or_existing_function_slot env ({ Fexpr.txt = name; loc = _ } as id)
-    ~size =
+    ~size ~arity =
   match UT.find_opt env.function_slots name with
-  | None -> fresh_function_slot env id ~size
+  | None -> fresh_function_slot env id ~size ~arity
   | Some function_slot -> function_slot
 
 let fresh_value_slot env { Fexpr.txt = name; loc = _ } kind =

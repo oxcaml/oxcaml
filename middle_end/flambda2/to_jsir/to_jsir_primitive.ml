@@ -420,6 +420,51 @@ let check_my_closure ~env x =
          closure variable or symbol)"
         Reg_width_const.print const)
 
+(* Projections involving dead slots (absent from every set of closures) are
+   unreachable, as in [To_cmm]. *)
+let projection_from_dead_slot ~env ~res =
+  use_prim ~env ~res
+    (Extern ("caml_invalid_expr", None))
+    [Pc (To_jsir_target.name_constant "projection from a dead closure slot")]
+
+let bind_expr ~env ~res (expr : Jsir.expr) =
+  let var = Jsir.Var.fresh () in
+  Some var, env, To_jsir_result.add_instr_exn res (Let (var, expr))
+
+let project_function_slot ~env ~res ~move_from ~move_to x =
+  match Clflags.jsir_target_exn () with
+  | Js ->
+    check_my_closure ~env x;
+    Some (To_jsir_env.get_function_slot_exn env move_to), env, res
+  | Wasm -> (
+    match
+      ( To_jsir_env.function_slot_offset env move_from,
+        To_jsir_env.function_slot_offset env move_to )
+    with
+    | Some move_from, Some move_to ->
+      let closure, res = To_jsir_shared.simple ~env ~res x in
+      bind_expr ~env ~res
+        (Project_function_slot { closure; move_from; move_to })
+    | None, (Some _ | None) | Some _, None ->
+      projection_from_dead_slot ~env ~res)
+
+let project_value_slot ~env ~res ~project_from ~value_slot x =
+  match Clflags.jsir_target_exn () with
+  | Js ->
+    check_my_closure ~env x;
+    Some (To_jsir_env.get_value_slot_exn env value_slot), env, res
+  | Wasm -> (
+    match
+      ( To_jsir_env.function_slot_offset env project_from,
+        To_jsir_env.value_slot_offset env value_slot )
+    with
+    | Some project_from, Some value_slot ->
+      let closure, res = To_jsir_shared.simple ~env ~res x in
+      bind_expr ~env ~res
+        (Project_value_slot { closure; project_from; value_slot })
+    | None, (Some _ | None) | Some _, None ->
+      projection_from_dead_slot ~env ~res)
+
 let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   let use_prim' prim = use_prim' ~env ~res prim [x] in
   match f with
@@ -636,12 +681,10 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | Unbox_number _ | Box_number _ | Untag_immediate | Tag_immediate ->
     (* everything is untagged and "unboxed" in JS: see README *)
     identity ~env ~res x
-  | Project_function_slot { move_from = _; move_to } ->
-    check_my_closure ~env x;
-    Some (To_jsir_env.get_function_slot_exn env move_to), env, res
-  | Project_value_slot { project_from = _; value_slot } ->
-    check_my_closure ~env x;
-    Some (To_jsir_env.get_value_slot_exn env value_slot), env, res
+  | Project_function_slot { move_from; move_to } ->
+    project_function_slot ~env ~res ~move_from ~move_to x
+  | Project_value_slot { project_from; value_slot } ->
+    project_value_slot ~env ~res ~project_from ~value_slot x
   | Is_boxed_float -> (
     match Clflags.jsir_target_exn () with
     | Js ->

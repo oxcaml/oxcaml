@@ -332,6 +332,9 @@ let count_init_code ~context info =
       ~f:(fun n i ->
         match i with
         | Let (_, (Closure _ | Field _ | Constant _ | Block _)) -> n + 1
+        | Let (_, (Set_of_closures _ | Project_function_slot _ | Project_value_slot _))
+          -> n + 1
+        | Let (_, (Code _ | External_code _ | Apply_code _))
         | Let (_, (Apply _ | Prim _ | Special _))
         | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> n)
       ~init:0

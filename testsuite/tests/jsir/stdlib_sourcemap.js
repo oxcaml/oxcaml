@@ -40,7 +40,12 @@ for (const mode of ['whole', 'separate']) {
     for (const section of map.sections || [{ map }]) {
       for (const name of expected) {
         const i = section.map.sources.indexOf('/oxcaml/stdlib/' + name);
-        if (i !== -1) {
+        // For wasm, Flambda inlines library code into other units, whose
+        // source maps then name the library sources too. In a separate link,
+        // such a unit has no text for them: only the library archives do.
+        const inlined = mode === 'separate' && target === 'wasm'
+          && i !== -1 && section.map.sourcesContent[i] === null;
+        if (i !== -1 && !inlined) {
           const text = fs.readFileSync(path.join(lib, name), 'utf8');
           assert.equal(section.map.sourcesContent[i], text, name);
           seen.add(name);

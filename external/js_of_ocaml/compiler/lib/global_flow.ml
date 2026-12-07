@@ -165,6 +165,19 @@ let field_possibly_mutable st x n =
       st.variable_mutable_fields.(Var.idx x) <- Some_fields (IntSet.add n s)
   | All_fields -> ()
 
+let code_deps blocks st x params cont =
+  (* [Code] may be called indirectly, directly, or from another compilation
+     unit, so its parameters are unknown and its return values escape. *)
+  let add_param y =
+    add_var st y;
+    let idx = Var.idx y in
+    assert (is_undefined st.defs.(idx));
+    st.defs.(idx) <- Phi { known = Var.Set.empty; others = true; unit = false }
+  in
+  List.iter params ~f:add_param;
+  cont_deps blocks st cont;
+  Var.Set.iter (do_escape st Escape) (Var.Map.find x st.return_values)
+
 let expr_deps blocks st x e =
   match e with
   | Constant _
@@ -251,6 +264,14 @@ let expr_deps blocks st x e =
       List.iter l ~f:(fun x -> add_param_def st x);
       cont_deps blocks st cont
   | Field (y, _, _) -> add_dep st x y
+  | Code { params; cont; _ } -> code_deps blocks st x params cont
+  | External_code _ | Project_function_slot _ | Project_value_slot _ -> ()
+  | Set_of_closures { function_slots = _; value_slots } ->
+      (* Value slots may be projected from any closure of the set anywhere. *)
+      List.iter value_slots ~f:(fun (_, y) -> do_escape st Escape y)
+  | Apply_code { code = _; closure; args } ->
+      Option.iter closure ~f:(fun y -> do_escape st Escape y);
+      List.iter args ~f:(fun y -> do_escape st Escape y)
 
 let program_deps st { start; blocks; _ } =
   Code.traverse
@@ -529,6 +550,16 @@ let propagate st ~update approx x =
           Domain.bot
       | Prim (Extern _, _) -> Domain.others
       | Special _ -> Domain.others
+      | Code _ | External_code _ ->
+          (* Code variables are not runtime values. *)
+          Domain.bot
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ ->
+          (* Untracked values; closures in a [Set_of_closures] are unknown
+             functions. *)
+          Domain.others
       | Apply { f; args; _ } -> (
           match Var.Tbl.get approx f with
           | Values { known; others } ->
