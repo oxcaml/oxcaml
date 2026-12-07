@@ -1154,7 +1154,7 @@ let rec compile_block blocks joins hints debug_data code pc state : unit =
             else Cond (x, mk_cont cont1, mk_cont cont2)
         | Poptrap cont -> Poptrap (mk_cont cont)
         | Switch (x, a) -> Switch (x, Array.map a ~f:mk_cont)
-        | Raise _ | Return _ | Stop -> last
+        | Raise _ | Return _ | Return_multi _ | Stop -> last
         | Pushtrap _ -> assert false
       in
       compiled_blocks :=
@@ -1170,7 +1170,7 @@ let rec compile_block blocks joins hints debug_data code pc state : unit =
           compile_block blocks joins hints debug_data code pc2 (adjust_state pc2)
       | Poptrap (_, _) -> ()
       | Switch (_, _) -> ()
-      | Raise _ | Return _ | Stop -> ()
+      | Raise _ | Return _ | Return_multi _ | Stop -> ()
       | Pushtrap _ -> assert false)
 
 and compile infos pc state (instrs : instr list) =
@@ -1542,7 +1542,7 @@ and compile infos pc state (instrs : instr list) =
              , Closure
                  ( List.rev params
                  , (addr, [])
-                 , (closure_hint, Debug.find_loc infos.debug ~position:After addr) ) )
+                 , (closure_hint, Debug.find_loc infos.debug ~position:After addr, 1) ) )
           :: instrs)
     | CLOSUREREC ->
         let nfuncs = getu code (pc + 1) in
@@ -1612,7 +1612,7 @@ and compile infos pc state (instrs : instr list) =
                 , Closure
                     ( List.rev params
                     , (addr, [])
-                    , (closure_hint, Debug.find_loc infos.debug ~position:After addr) ) )
+                    , (closure_hint, Debug.find_loc infos.debug ~position:After addr, 1) ) )
               :: instr)
         in
         compile infos (pc + 3 + nfuncs) (State.acc (nfuncs - 1) state) instrs
@@ -3704,10 +3704,10 @@ let restore_source_paths (program : Code.program) =
             let body =
               List.map block.body ~f:(function
                 | Event pi -> Event (restore pi)
-                | Let (x, Closure (params, cont, (hint, Some pi))) ->
-                    Let (x, Closure (params, cont, (hint, Some (restore pi))))
-                | (Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _) as instr
-                  -> instr)
+                | Let (x, Closure (params, cont, (hint, Some pi, results))) ->
+                    Let (x, Closure (params, cont, (hint, Some (restore pi), results)))
+                | ( Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _
+                  | Let_multi _ ) as instr -> instr)
             in
             { block with body })
           program.blocks
@@ -3719,7 +3719,8 @@ let register_externals (program : Code.program) =
     (fun _ block ->
       List.iter block.body ~f:(function
         | Let (_, Prim (Extern (name, _), _)) -> Primitive.add_external name
-        | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> ()))
+        | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _
+        | Let_multi _ -> ()))
     program.blocks
 
 let assign_jsir_import_shapes (program : Code.program) =
@@ -3735,7 +3736,8 @@ let assign_jsir_import_shapes (program : Code.program) =
         | Let (x, Prim (Extern ("caml_get_global", _), [ Pc name ])) ->
             Option.iter (shape_of_name name) ~f:(Shape.State.assign x)
         | Let (y, Field (x, n, _)) -> Var.Hashtbl.replace fields y (x, n)
-        | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> ()))
+        | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _
+        | Let_multi _ -> ()))
     program.blocks;
   let rec propagate y =
     if not (Shape.State.mem y)
@@ -3779,6 +3781,11 @@ let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic 
   Code.Var.set_last last_var;
   List.iter var_names ~f:(fun (var, name) -> Code.Variable_name.set var name);
   let program = restore_source_paths (Code.Marshalable_program.to_program program) in
+  let program =
+    if Multi_return.supported ~target:expected_target
+    then program
+    else Multi_return.lower program
+  in
   register_externals program;
   let program =
     if whole_program

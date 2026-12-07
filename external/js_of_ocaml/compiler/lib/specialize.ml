@@ -72,7 +72,7 @@ let specialize_apply opt_count shape set_shape update_def =
             ; branch = Return return'
             }
           in
-          let expr = Closure (missing, (free_pc, missing), (None, None)) in
+          let expr = Closure (missing, (free_pc, missing), (None, None, 1)) in
           update_def x expr;
           Let (x, expr) :: acc, free_pc + 1, (free_pc, block) :: extra)
         else (
@@ -193,6 +193,9 @@ end = struct
     | Offset_ref (x, n) -> Offset_ref (s x, n)
     | Array_set (x, y, z) -> Array_set (s x, s y, s z)
     | Event _ -> Event Parse_info.zero
+    | Let_multi (l, { f; args; exact; yielding }) ->
+        let l = List.map l ~f:d in
+        Let_multi (l, { f = s f; args = List.map args ~f:s; exact; yielding })
 
   let instrs s d l = List.map l ~f:(fun i -> instr s d i)
 
@@ -202,6 +205,7 @@ end = struct
     | Branch cont -> Branch (subst_cont s cont)
     | Pushtrap (cont1, x, cont2) -> Pushtrap (subst_cont s cont1, s x, subst_cont s cont2)
     | Return x -> Return (s x)
+    | Return_multi l -> Return_multi (List.map l ~f:s)
     | Raise (x, k) -> Raise (s x, k)
     | Cond (x, cont1, cont2) -> Cond (s x, subst_cont s cont1, subst_cont s cont2)
     | Switch (x, conts) -> Switch (s x, Array.map conts ~f:(fun cont -> subst_cont s cont))

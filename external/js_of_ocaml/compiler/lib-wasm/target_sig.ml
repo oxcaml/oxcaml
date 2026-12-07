@@ -32,6 +32,7 @@ module type S = sig
     val load_function_pointer :
          cps:bool
       -> arity:int
+      -> ?results:int
       -> ?skip_cast:bool
       -> expression
       -> (Wasm_ast.var * Wasm_ast.expression) Code_generation.t
@@ -46,6 +47,7 @@ module type S = sig
          Code.Var.t
       -> cps:bool
       -> arity:int
+      -> ?results:int
       -> (typ:Wasm_ast.value_type option -> expression -> expression)
       -> unit Code_generation.t
       -> unit Code_generation.t
@@ -106,7 +108,7 @@ module type S = sig
   module Type : sig
     val value : Wasm_ast.value_type
 
-    val func_type : int -> Wasm_ast.func_type
+    val func_type : ?results:int -> int -> Wasm_ast.func_type
 
     val primitive_type : int -> Wasm_ast.func_type
   end
@@ -245,6 +247,7 @@ module type S = sig
     val curry_allocate :
          cps:bool
       -> arity:int
+      -> ?results:int
       -> int
       -> f:Code.Var.t
       -> closure:Code.Var.t
@@ -254,6 +257,7 @@ module type S = sig
     val curry_load :
          cps:bool
       -> arity:int
+      -> ?results:int
       -> int
       -> Code.Var.t
       -> (expression * expression * Wasm_ast.value_type option) Code_generation.t

@@ -81,7 +81,7 @@ let rewrite_cont relevant_vars ref_contents (pc', args) =
 
 let rewrite_branch relevant_vars ref_contents branch =
   match branch with
-  | Return _ | Raise _ | Stop -> branch
+  | Return _ | Return_multi _ | Raise _ | Stop -> branch
   | Branch cont -> Branch (rewrite_cont relevant_vars ref_contents cont)
   | Cond (x, cont, cont') ->
       Cond

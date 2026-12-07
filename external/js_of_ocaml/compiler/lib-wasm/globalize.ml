@@ -100,12 +100,17 @@ let traverse_instruction st i =
   | Set_field (x, _, _, y) -> st |> use x |> use y
   | Array_set (x, y, z) -> st |> use x |> use y |> use z
   | Event _ -> st
+  | Let_multi (_, { f; args; _ }) ->
+      (* The variables bound to the results are not declared, so that
+         they are never stored into globals. *)
+      st |> use f |> fun st -> List.fold_left ~f:(fun st x -> use x st) ~init:st args
 
 let traverse_cont st (_, args) = List.fold_left ~f:(fun st x -> use x st) ~init:st args
 
 let traverse_branch st (b : Code.last) =
   match b with
   | Return x | Raise (x, _) -> use x st
+  | Return_multi l -> List.fold_left ~f:(fun st x -> use x st) ~init:st l
   | Stop -> st
   | Branch cont | Poptrap cont -> traverse_cont st cont
   | Cond (x, cont1, cont2) ->

@@ -55,6 +55,10 @@ type context =
   ; mutable cps_curry_funs : Var.t IntMap.t
   ; mutable dummy_funs : Var.t IntMap.t
   ; mutable cps_dummy_funs : Var.t IntMap.t
+  ; mutable multi_apply_funs : ((int * int) * Var.t) list
+        (* Functions that return several values, by arity and number of results *)
+  ; mutable multi_curry_funs : ((int * int) * Var.t) list
+  ; mutable multi_return_stub : Var.t option
   ; mutable init_code : W.instruction list
   ; mutable fragments : Javascript.expression StringMap.t
   ; mutable globalized_variables : Var.Set.t
@@ -80,6 +84,9 @@ let make_context ~value_type =
   ; cps_curry_funs = IntMap.empty
   ; dummy_funs = IntMap.empty
   ; cps_dummy_funs = IntMap.empty
+  ; multi_apply_funs = []
+  ; multi_curry_funs = []
+  ; multi_return_stub = None
   ; init_code = []
   ; fragments = StringMap.empty
   ; globalized_variables = Var.Set.empty
@@ -903,9 +910,42 @@ let try_expr ty body handlers =
   let* body = blk body in
   return (W.Try (ty, body, handlers))
 
-let need_apply_fun ~cps ~arity st =
+let multi_fun ~name ~arity ~results get set =
+  let key = arity, results in
+  match
+    List.find_map
+      ~f:(fun ((arity', results'), x) ->
+        if arity = arity' && results = results' then Some x else None)
+      (get ())
+  with
+  | Some x -> x
+  | None ->
+      let x = Var.fresh_n (Printf.sprintf "%s_%d_r%d" name arity results) in
+      set ((key, x) :: get ());
+      x
+
+let need_multi_return_stub st =
   let ctx = st.context in
-  ( (if cps
+  ( (match ctx.multi_return_stub with
+    | Some x -> x
+    | None ->
+        let x = Var.fresh_n "multi_return_stub" in
+        ctx.multi_return_stub <- Some x;
+        x)
+  , st )
+
+let need_apply_fun ~cps ~arity ?(results = 1) () st =
+  let ctx = st.context in
+  ( (if results > 1
+     then (
+       assert (not cps);
+       multi_fun
+         ~name:"apply"
+         ~arity
+         ~results
+         (fun () -> ctx.multi_apply_funs)
+         (fun l -> ctx.multi_apply_funs <- l))
+     else if cps
      then (
        match IntMap.find_opt arity ctx.cps_apply_funs with
        | Some x -> x
@@ -922,9 +962,18 @@ let need_apply_fun ~cps ~arity st =
            x)
   , st )
 
-let need_curry_fun ~cps ~arity st =
+let need_curry_fun ~cps ~arity ?(results = 1) () st =
   let ctx = st.context in
-  ( (if cps
+  ( (if results > 1
+     then (
+       assert (not cps);
+       multi_fun
+         ~name:"curry"
+         ~arity
+         ~results
+         (fun () -> ctx.multi_curry_funs)
+         (fun l -> ctx.multi_curry_funs <- l))
+     else if cps
      then (
        match IntMap.find_opt arity ctx.cps_curry_funs with
        | Some x -> x
