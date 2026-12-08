@@ -157,14 +157,14 @@ let map_implementations_to_interface_declarations
 let map_binder_uids_to_types
     (structure : Typedtree.structure)
     : Types.type_expr Shape.Uid.Tbl.t =
-  let map = Shape.Uid.Tbl.create 0 in
+  let tbl = Shape.Uid.Tbl.create 0 in
   let pat
       (type k)
       (iterator : Tast_iterator.iterator)
       (pattern : k Typedtree.general_pattern)
       : unit =
     Typedtree.pat_bound_idents_full pattern
-    |> List.iter (fun (_, _, ty, uid, _) -> Shape.Uid.Tbl.replace map uid ty);
+    |> List.iter (fun (_, _, ty, uid, _) -> Shape.Uid.Tbl.replace tbl uid ty);
     Tast_iterator.default_iterator.pat iterator pattern
   in
   let expr
@@ -180,7 +180,7 @@ let map_binder_uids_to_types
            | Tparam_optional_default (pat, _, _) ->
              Predef.type_option pat.pat_type
            end
-           |> Shape.Uid.Tbl.replace map fp_param_debug_uid)
+           |> Shape.Uid.Tbl.replace tbl fp_param_debug_uid)
         params
     | _ -> ()
     end;
@@ -188,7 +188,7 @@ let map_binder_uids_to_types
   in
   let iterator = { Tast_iterator.default_iterator with pat; expr } in
   iterator.structure iterator structure;
-  map
+  tbl
 
 (* Handle the user's supplied filenames. *)
 let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
@@ -206,7 +206,7 @@ let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
   in
   let intf = get_intf_from_cmti cmti in
   let impl = get_impl_from_cmt cmt in
-  let _map_from_binder_uids_to_types = map_binder_uids_to_types impl in
+  let map_from_uid_to_type = map_binder_uids_to_types impl in
   let impl =
     get_lambda_implementation_from_typedtree_implementation intf cmt impl
   in
@@ -215,7 +215,7 @@ let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
     |> List.sort_uniq String.compare
   in
   let intf = Convert.intf intf in
-  let impl = Convert.impl impl in
+  let impl = Convert.impl impl ~map_from_uid_to_type in
   let filepath = Filename.remove_extension cmt_filename in
   let intf_filepath = filepath ^ ".intf.json" in
   let impl_filepath = filepath ^ ".impl.json" in

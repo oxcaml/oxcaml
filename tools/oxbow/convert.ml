@@ -1,6 +1,7 @@
 type context =
   { variables : Ident.t list
   ; labels : Static_label.t list
+  ; map_from_uid_to_type : Types.type_expr Shape.Uid.Tbl.t
   }
 
 let bind_variables (ids : Ident.t list) (context : context) : context =
@@ -256,6 +257,10 @@ let layout_of_jkind ~env (jkind : Types.jkind_l) (t : Types.type_expr)
 let layout_of_type_parameter ~env (t : Types.type_expr) : Model.Layout.parameter =
   layout_of_jkind ~env (jkind_of_type_parameter t |> Jkind.disallow_right) t
 
+let type_of_uid (context : context) (uid : Shape.Uid.t) : Model.Type.t option =
+  let _type_opt = Shape.Uid.Tbl.find_opt context.map_from_uid_to_type uid in
+  failwith "TODO"
+
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
   begin function
@@ -282,8 +287,7 @@ let rec lambda (context : context)
           end
       ; body = lambda (bind_variables [for_id] context) for_body
       }
-  | Lfunction ({ kind = Curried _; body; params; _ } : Lambda.lfunction) ->
-    lfunction context body params
+  | Lfunction lf -> lfunction context lf
   | Lifthenelse (cond, body_if_true, body_if_false, layout) ->
     let equivalent_switch_statement : Lambda.lambda =
       let cases : Lambda.lambda_switch =
@@ -297,10 +301,16 @@ let rec lambda (context : context)
       Lswitch (cond, cases, Debuginfo.Scoped_location.Loc_unknown, layout)
     in
     lambda context equivalent_switch_statement
-  | Llet (_, layout, id, _, bound, body) ->
+  | Llet (_, layout, id, uid, bound, body) ->
     Let_binding
-      { layout = lambda_layout layout
-      ; bound = lambda context bound
+      { bound =
+          { binder =
+              { name_or_anonymous = Some (Ident.name id)
+              ; layout = lambda_layout layout
+              ; type_or_unknown = type_of_uid context uid
+              }
+          ; value = lambda context bound
+          }
       ; body = lambda (bind_variables [id] context) body
       }
   | Lletrec (bindings, body) ->
@@ -309,16 +319,29 @@ let rec lambda (context : context)
         (List.map (fun ({ id; _ } : Lambda.rec_binding) -> id) bindings)
         context
     in
-    let binding ({ def; _ } : Lambda.rec_binding) =
-      lambda context (Lfunction def : Lambda.lambda)
+    let binding ({ debug_uid; def; id } : Lambda.rec_binding) : Model.Expr.bound =
+      { binder =
+        { layout = lambda_layout Lambda.layout_function
+        ; name_or_anonymous = Some (Ident.name id)
+        ; type_or_unknown = type_of_uid context debug_uid
+        }
+      ; value = Lambda.Lfunction def |> lambda context
+      }
     in
     Let_rec
       { bindings = List.map binding bindings
       ; body = lambda context body
       }
-  | Lmutlet (_, id, _, bound, body) ->
+  | Lmutlet (layout, id, uid, bound, body) ->
     Mutable_let
-      { bound = lambda context bound
+      { bound =
+          { binder =
+              { name_or_anonymous = Some (Ident.name id)
+              ; layout = lambda_layout layout
+              ; type_or_unknown = type_of_uid context uid
+              }
+          ; value = lambda context bound
+          }
       ; body = lambda (bind_variables [id] context) body
       }
   | Lmutvar id -> Mutable_var { de_bruijn = de_bruijn context id }
@@ -338,8 +361,14 @@ let rec lambda (context : context)
   | Lregion (body, _) -> lambda context body
   | Lsequence (first, second) ->
     Let_binding
-      { layout = Top
-      ; bound = lambda context first
+      { bound =
+          { binder =
+              { layout = Top
+              ; name_or_anonymous = None
+              ; type_or_unknown = None
+              }
+          ; value = lambda context first
+          }
       ; body =
           lambda (bind_variables [Ident.create_local "_"] context) second
       }
@@ -349,11 +378,18 @@ let rec lambda (context : context)
           lambda
             { context with labels = label :: context.labels }
             body
-      ; n_params = List.length params
       ; handler =
           lambda
             (bind_variables (List.map (fun (id, _, _) -> id) params) context)
             handler
+      ; parameters =
+          let binder_of_param (id, _, layout) : Model.Expr.binder =
+            { name_or_anonymous = Some (Ident.name id)
+            ; layout = lambda_layout layout
+            ; type_or_unknown = None
+            }
+          in
+          List.map binder_of_param params
       }
   | Lstaticraise (label, args) ->
     begin match List.find_index (Static_label.equal label) context.labels with
@@ -371,7 +407,7 @@ let rec lambda (context : context)
       ; cases =
           List.map
             (fun (string, body) : Model.Expr.string_switch_case ->
-              { string; body = lambda context body })
+              { string; body_if_string_matched = lambda context body })
             cases
       ; default = Option.map (lambda context) default
       }
@@ -387,6 +423,12 @@ let rec lambda (context : context)
   | Ltrywith (body, id, _, handler, _) ->
     Try_with
       { body = lambda context body
+      ; exn =
+          { name_or_anonymous = Some (Ident.name id)
+          ; layout = lambda_layout Lambda.layout_exception
+          ; type_or_unknown =
+              Some (Model.Type.Constr { constr = Predef Exn; args = [] })
+          }
       ; handler = lambda (bind_variables [id] context) handler
       }
   | Lvar id -> Var { de_bruijn = de_bruijn context id }
@@ -401,14 +443,29 @@ let rec lambda (context : context)
             Printlambda.lambda other))
   end
 
-and lfunction (context : context) (body : Lambda.lambda)
-    : Lambda.lparam list -> Model.Expr.t =
-  function
+and lfunction (context : context) : Lambda.lfunction -> Model.Expr.t = function
+  | { kind = Curried _; body; params; _ } ->
+    lfunction_destructured context body params
+  | other ->
+    raise
+      (Error.Message
+         (Format.asprintf
+            "Function declaration not yet implemented: %a"
+            Printlambda.lfunction other))
+
+and lfunction_destructured
+    (context : context)
+    (body : Lambda.lambda)
+    : Lambda.lparam list -> Model.Expr.t = function
   | [] -> lambda context body
-  | { name; layout; _ } :: params ->
+  | { name = id; layout; debug_uid; _ } :: params ->
     Function
-      { layout = lambda_layout layout
-      ; body = lfunction (bind_variables [name] context) body params
+      { parameter =
+          { name_or_anonymous = Some (Ident.name id)
+          ; layout = lambda_layout layout
+          ; type_or_unknown = type_of_uid context debug_uid
+          }
+      ; body = lfunction_destructured (bind_variables [id] context) body params
       }
 
 and structured_constant : Lambda.structured_constant -> Model.Value.t =
@@ -752,7 +809,8 @@ and switch_case
   ; body_if_matched = lambda context body_if_matched
   }
 
-let impl = lambda { variables = []; labels = [] }
+let impl ~map_from_uid_to_type =
+  lambda { variables = []; labels = []; map_from_uid_to_type }
 
 module Module_indices = struct
   type t =
@@ -792,7 +850,7 @@ module Module_indices = struct
       absent
 end
 
-let predef : string -> Model.predef = function
+let predef : string -> Model.Type.predef = function
   | "addr" -> Addr
   | "addr_imm" -> Addr_imm
   | "array" -> Array
@@ -1009,7 +1067,7 @@ let rec val_type
     ~(module_context : Module_indices.t list)
     ~(type_context : Types.type_expr list)
     (t : Types.type_expr)
-    : Model.val_type =
+    : Model.Type.t =
   match Types.get_desc t with
   | Tarrow (_, domain, codomain, _) ->
     Arrow
@@ -1077,13 +1135,13 @@ let rec val_type
 and type_constr
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
-    : Path.t -> Model.type_constr = function
+    : Path.t -> Model.Type.constr = function
   | Pident id when Ident.is_predef id -> Predef (predef (Ident.name id))
   | Pident id ->
     let find (de_bruijn : int) (module_indices : Module_indices.t) =
       Module_indices.find_absent (Ident.same id) module_indices
       |> Option.map (fun index ->
-           Model.In_module
+           Model.Type.In_module
              { within = In_context { de_bruijn }; index })
     in
     begin match List.find_mapi find module_context with
@@ -1122,7 +1180,7 @@ and poly
     ~(module_context : Module_indices.t list)
     ~(type_context : Types.type_expr list)
     (body : Types.type_expr)
-    : Types.type_expr list -> Model.val_type = function
+    : Types.type_expr list -> Model.Type.t = function
   | [] -> val_type ~env ~module_context ~type_context body
   | var :: variables ->
     let type_context = var :: type_context in
@@ -1136,8 +1194,8 @@ and type_decl
     ~(module_context : Module_indices.t list)
     (id : Ident.t)
     (decl : Types.type_declaration)
-    : Model.type_decl =
-  let manifest : Model.type_manifest =
+    : Model.Type.decl =
+  let manifest : Model.Type.manifest =
     match decl.type_private, decl.type_manifest with
     | Public, Some definition ->
       Manifest
@@ -1158,7 +1216,7 @@ and module_type
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
     (modtype : Types.module_type)
-    : Model.module_type =
+    : Model.Type.module_type =
   match Mtype.scrape_alias env modtype with
   | Mty_signature items ->
     Signature (signature ~env ~module_context items)
@@ -1196,21 +1254,21 @@ and signature
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
     (items : Types.signature)
-    : Model.signature =
+    : Model.Type.signature =
   let env = Env.add_signature items env in
   let module_indices = Module_indices.of_signature items in
   let module_context = module_indices :: module_context in
   List.fold_right
     (signature_item ~env ~module_context)
     items
-    Model.{ absent = []; present = [] }
+    Model.Type.{ absent = []; present = [] }
 
 and signature_item
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
     (item : Types.signature_item)
-    ({ absent; present } : Model.signature)
-    : Model.signature =
+    ({ absent; present } : Model.Type.signature)
+    : Model.Type.signature =
   let kind = signature_item_kind item in
   let name = Ident.name (Types.signature_item_id item) in
   if Includemod.is_runtime_component item
@@ -1240,7 +1298,7 @@ and signature_item_kind : Types.signature_item -> Model.Kind.t = function
 and signature_item_absent_at_runtime
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
-    : Types.signature_item -> Model.module_item_absent_at_runtime = function
+    : Types.signature_item -> Model.Type.module_item_absent_at_runtime = function
   | Sig_law (_, decl, _) -> Law (law decl ~env ~module_context)
   | Sig_type (id, decl, _, _) -> Type (type_decl ~env ~module_context id decl)
   | Sig_modtype _
@@ -1257,7 +1315,7 @@ and signature_item_absent_at_runtime
 and signature_item_present_at_runtime
     ~(env : Env.t)
     ~(module_context : Module_indices.t list)
-    : Types.signature_item -> Model.module_item_present_at_runtime = function
+    : Types.signature_item -> Model.Type.module_item_present_at_runtime = function
   | Sig_value (_, { val_type = ty; _ }, _) ->
     let free_variables = Ctype.free_variables ty in
     Val (poly ~env ~module_context ~type_context:[] ty free_variables)
@@ -1276,17 +1334,20 @@ and law
     ~(module_context : Module_indices.t list)
     ({ law_flag; law_params; law_assumptions; law_conclusion; _ }
      : Types.law_declaration)
-    : Model.law_decl =
+    : Model.Type.law_decl =
   let law_param_ids, law_param_types = List.split law_params in
   let context =
-    { variables = []; labels = [] }
+    { variables = []
+    ; labels = []
+    ; map_from_uid_to_type = Shape.Uid.Tbl.create 0
+    }
     |> List.fold_right
          (fun Module_indices.{ present; _ } -> bind_variables present)
          module_context
     |> bind_variables law_param_ids
   in
   let type_context = law_param_types |> Ctype.free_variables_list in
-  let rec clause : Types.law_clause -> Model.law_clause = function
+  let rec clause : Types.law_clause -> Model.Type.law_clause = function
     | Evaluates_to_true condition ->
       clause
         (Compares_equal
@@ -1313,5 +1374,5 @@ and law
 
 let intf
     ({ sig_final_env; sig_type; _ } : Typedtree.signature)
-    : Model.module_type =
+    : Model.Type.module_type =
   Signature (signature ~env:sig_final_env ~module_context:[] sig_type)

@@ -74,6 +74,22 @@ module Layout = struct
     | Layout_polymorphic
 end
 
+type module_path =
+  | Apply of
+      { functor_ : module_path
+      ; argument : module_path
+      }
+  | Compilation_unit of
+      { name : Global_module.Name.t
+      }
+  | In_context of
+      { de_bruijn : int
+      }
+  | Submodule of
+      { within : module_path
+      ; index : int
+      }
+
 module rec Expr : sig
   type mutability =
     | Immutable
@@ -384,6 +400,12 @@ module rec Expr : sig
     | Public
     | Self
 
+  type binder =
+    { name_or_anonymous : string option
+    ; layout : Layout.t
+    ; type_or_unknown : Type.t option
+    }
+
   type t =
     | Apply of
         { func : t
@@ -407,20 +429,19 @@ module rec Expr : sig
         ; body : t
         }
     | Function of
-        { layout : Layout.t
+        { parameter : binder
         ; body : t
         }
     | Let_binding of
-        { layout : Layout.t
-        ; bound : t
+        { bound : bound
         ; body : t
         }
     | Let_rec of
-        { bindings : t list
+        { bindings : bound list
         ; body : t
         }
     | Mutable_let of
-        { bound : t
+        { bound : bound
         ; body : t
         }
     | Mutable_var of
@@ -437,13 +458,13 @@ module rec Expr : sig
         ; obj : t
         ; args : t list
         }
-    (* CR-soon wsturgeon: encode using a common mechanism with `Try_width` *)
+    (* CR-soon wsturgeon: encode using a common mechanism with `Try_with` *)
     | Static_catch of
         { body : t
-        ; n_params : int
+        ; parameters : binder list
         ; handler : t
         }
-    (* CR-soon wsturgeon: encode using a common mechanism with `Try_width` *)
+    (* CR-soon wsturgeon: encode using a common mechanism with `Try_with` *)
     | Static_raise of
         { label : int
         ; args : t list
@@ -464,6 +485,7 @@ module rec Expr : sig
     (* CR-soon wsturgeon: encode static raise/catch with this *)
     | Try_with of
         { body : t
+        ; exn : binder
         ; handler : t
         }
     | Value of Value.t
@@ -475,13 +497,23 @@ module rec Expr : sig
         ; body : t
         }
 
+  and bound =
+    { binder : binder
+    ; value : t
+    }
+
+  and closure =
+    { parameter : binder
+    ; body : t
+    }
+
   and direction =
     | Upto
     | Downto
 
   and string_switch_case =
     { string : string
-    ; body : t
+    ; body_if_string_matched : t
     }
 
   and switch_case =
@@ -529,176 +561,162 @@ and Value : sig
     | Boxed_nativeint
 end = Value
 
-type module_path =
-  | Apply of
-      { functor_ : module_path
-      ; argument : module_path
-      }
-  | Compilation_unit of
-      { name : Global_module.Name.t
-      }
-  | In_context of
-      { de_bruijn : int
-      }
-  | Submodule of
-      { within : module_path
-      ; index : int
-      }
+and Type : sig
+  type module_type =
+    | Signature of signature
+    | Functor of
+        { parameter : functor_parameter
+        ; result : module_type
+        }
 
-type module_type =
-  | Signature of signature
-  | Functor of
-      { parameter : functor_parameter
-      ; result : module_type
-      }
+  and signature =
+    { absent : module_item_absent_at_runtime named list
+    ; present : module_item_present_at_runtime named list
+    }
 
-and signature =
-  { absent : module_item_absent_at_runtime named list
-  ; present : module_item_present_at_runtime named list
-  }
+  and functor_parameter =
+    | Generative
+    | Applicative of module_type
 
-and functor_parameter =
-  | Generative
-  | Applicative of module_type
+  and decl =
+    { parameter_layouts : Layout.parameter list
+    ; manifest : manifest
+    }
 
-and type_decl =
-  { parameter_layouts : Layout.parameter list
-  ; manifest : type_manifest
-  }
+  and manifest =
+    | Abstract of
+        { layout : Layout.parameter
+        }
+    | Manifest of
+        { definition : t
+        }
 
-and type_manifest =
-  | Abstract of
-      { layout : Layout.parameter
-      }
-  | Manifest of
-      { definition : val_type
-      }
+  and law_decl =
+    { flag : Asttypes.law_flag
+    ; type_parameter_layouts : Layout.parameter list
+    ; params : t list
+    ; assumptions : law_clause list
+    ; conclusion : law_clause
+    }
 
-and law_decl =
-  { flag : Asttypes.law_flag
-  ; type_parameter_layouts : Layout.parameter list
-  ; params : val_type list
-  ; assumptions : law_clause list
-  ; conclusion : law_clause
-  }
+  and law_clause =
+    { type_of_lhs_and_rhs : t
+    ; lhs : Expr.t
+    ; rhs : Expr.t
+    }
 
-and law_clause =
-  { type_of_lhs_and_rhs : val_type
-  ; lhs : Expr.t
-  ; rhs : Expr.t
-  }
+  and module_item_absent_at_runtime =
+    | Type of decl
+    | Law of law_decl
+    | Erased
 
-and module_item_absent_at_runtime =
-  | Type of type_decl
-  | Law of law_decl
-  | Erased
+  and module_item_present_at_runtime =
+    | Type_extension
+    | Module of module_type (* ...and not just an alias like [module M = N] *)
+    | Val of t
 
-and module_item_present_at_runtime =
-  | Type_extension
-  | Module of module_type (* ...and not just an alias like [module M = N] *)
-  | Val of val_type
+  and t =
+    | Arrow of
+        { domain : t
+        ; codomain : t
+        }
+    | Constr of
+        { constr : constr
+        ; args : t list
+        }
+    | First_class_module of
+        { signature : module_type
+        }
+    | Object of
+        { method_names : string list
+        ; method_types : t list
+        ; rest : t option
+        }
+    | Poly of
+        { layout : Layout.parameter
+        ; body : t
+        }
+    | Product of
+        { components : t list
+        }
+    | Quote of
+        { body : t
+        }
+    | Type_var of
+        { de_bruijn : int
+        }
 
-and val_type =
-  | Arrow of
-      { domain : val_type
-      ; codomain : val_type
-      }
-  | Constr of
-      { constr : type_constr
-      ; args : val_type list
-      }
-  | First_class_module of
-      { signature : module_type
-      }
-  | Object of
-      { method_names : string list
-      ; method_types : val_type list
-      ; rest : val_type option
-      }
-  | Poly of
-      { layout : Layout.parameter
-      ; body : val_type
-      }
-  | Product of
-      { components : val_type list
-      }
-  | Quote of
-      { body : val_type
-      }
-  | Type_var of
-      { de_bruijn : int
-      }
+  and constr =
+    | In_module of
+        { within : module_path
+        ; index : int
+        }
+    | Predef of predef
 
-and type_constr =
-  | In_module of
-      { within : module_path
-      ; index : int
-      }
-  | Predef of predef
-
-and predef =
-  | Addr
-  | Addr_imm
-  | Array
-  | Atomic_loc
-  | Bool
-  | Box
-  | Bytes
-  | Char
-  | Continuation
-  | Eff
-  | Eval
-  | Exn
-  | Expr
-  | Extension_constructor
-  | Float
-  | Float16x16
-  | Float16x32
-  | Float16x8
-  | Float32
-  | Float32_u
-  | Float32x16
-  | Float32x4
-  | Float32x8
-  | Float64x2
-  | Float64x4
-  | Float64x8
-  | Floatarray
-  | Iarray
-  | Idx_atomic
-  | Idx_imm
-  | Idx_mut
-  | Int
-  | Int16
-  | Int16x16
-  | Int16x32
-  | Int16x8
-  | Int32
-  | Int32_u
-  | Int32x16
-  | Int32x4
-  | Int32x8
-  | Int64
-  | Int64_u
-  | Int64x2
-  | Int64x4
-  | Int64x8
-  | Int8
-  | Int8x16
-  | Int8x32
-  | Int8x64
-  | Lazy_t
-  | Lexing_position
-  | List
-  | Mask
-  | Nativeint
-  | Nativeint_u
-  | Option
-  | Or_null
-  | String
-  | Uint16_u
-  | Uint32_u
-  | Uint64_u
-  | Uint8_u
-  | Unativeint_u
-  | Unit
+  and predef =
+    | Addr
+    | Addr_imm
+    | Array
+    | Atomic_loc
+    | Bool
+    | Box
+    | Bytes
+    | Char
+    | Continuation
+    | Eff
+    | Eval
+    | Exn
+    | Expr
+    | Extension_constructor
+    | Float
+    | Float16x16
+    | Float16x32
+    | Float16x8
+    | Float32
+    | Float32_u
+    | Float32x16
+    | Float32x4
+    | Float32x8
+    | Float64x2
+    | Float64x4
+    | Float64x8
+    | Floatarray
+    | Iarray
+    | Idx_atomic
+    | Idx_imm
+    | Idx_mut
+    | Int
+    | Int16
+    | Int16x16
+    | Int16x32
+    | Int16x8
+    | Int32
+    | Int32_u
+    | Int32x16
+    | Int32x4
+    | Int32x8
+    | Int64
+    | Int64_u
+    | Int64x2
+    | Int64x4
+    | Int64x8
+    | Int8
+    | Int8x16
+    | Int8x32
+    | Int8x64
+    | Lazy_t
+    | Lexing_position
+    | List
+    | Mask
+    | Nativeint
+    | Nativeint_u
+    | Option
+    | Or_null
+    | String
+    | Uint16_u
+    | Uint32_u
+    | Uint64_u
+    | Uint8_u
+    | Unativeint_u
+    | Unit
+end = Type
