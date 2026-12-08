@@ -508,6 +508,21 @@ module Stdlib = struct
         array |> Array.to_list |> List.filteri f |> Array.of_list
   end
 
+  module Iarray = struct
+
+    let map_sharing f a =
+      let same = ref true in
+      let f' x =
+        let x' = f x in
+        if x != x' then
+          same := false;
+        x'
+      in
+      let a' = (Iarray.map [@inlined hint]) f' a in
+      if !same then a else a'
+
+  end
+
   module String = struct
     include String
     module Set = Set.Make(String)
