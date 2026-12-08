@@ -1,7 +1,15 @@
 (* TEST
  setup-ocamlopt.opt-build-env;
- script = "sh ${test_source_directory}/roundtrip.sh ${ocamlsrcdir}";
- script;
+ module = "roundtrip.ml";
+ flags = "-extension laws -i";
+ compiler_output2 = "roundtrip.mli";
+ ocamlopt.opt;
+ flags = "-extension laws";
+ compiler_output2 = "compiler-output";
+ module = "roundtrip.mli";
+ ocamlopt.opt;
+ module = "roundtrip.ml";
+ ocamlopt.opt;
 *)
 
 (* This file acts as a test for the specification printing in types. Concretely,
