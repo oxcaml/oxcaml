@@ -99,12 +99,15 @@ let loopify_decision_for_call dacc apply =
    in such terms must derive from [Apply.dbg apply], which
    [simplify_apply_shared] has already rewritten with the current inlining
    context: simplifying them with that context again would add its frames a
-   second time. *)
+   second time. Likewise, their FDO counters derive from
+   [Apply.callsite_counter apply], which has also been specialized with the
+   current copy context. *)
 (* CR yusumez: The same goes for inlining histories, which this doesn't reset:
    the rebuilt applications and partial application wrappers get the denv's
    relative history twice. *)
 let dacc_for_terms_built_from_apply dacc =
-  DA.map_denv dacc ~f:DE.clear_inlined_debuginfo
+  DA.map_denv dacc ~f:(fun denv ->
+      DE.clear_inlined_debuginfo denv |> DE.clear_fdo_copy_context)
 
 let simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up =
   simplify_expr (dacc_for_terms_built_from_apply dacc) expr ~down_to_up

@@ -469,8 +469,8 @@ module Inlining = struct
     in
     let inlined_debuginfo =
       (* Classic mode does not support FDO counters. *)
-      Inlined_debuginfo.create ~called_code_id ~apply_dbg
-        ~apply_callsite_counter:None
+      Inlined_debuginfo.create ~called_code_id ~called_code_is_stub:false
+        ~apply_dbg ~apply_callsite_counter:None
     in
     let inlined_dbg_var = Variable.create "inlined_dbg" K.value in
     let inlined_dbg_var_duid = Flambda_debug_uid.none in
@@ -2674,7 +2674,7 @@ let make_unboxed_function_wrapper acc function_slot ~unarized_params:params
         ~callsite_counter:None
           (* Compiler-generated forwarding call: when this stub wrapper is
              inlined, this call inherits the wrapper's callsite counter (see
-             [Fdo_downwards_env.stub_callsite_counter]). *)
+             [Inlined_debuginfo.stub_callsite_counter]). *)
         ~inlined:(Inlined_attribute.forward_inlined ())
         ~inlining_state:(Inlining_state.default ~round:0)
         ~probe:None ~position:Normal ~yielding:May_yield

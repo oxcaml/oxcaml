@@ -75,6 +75,18 @@ let calls_without_counter code =
           | None, (Function _ | Method _) -> calls + 1
           | Some _, _ | None, (C_call _ | Effect _) -> calls))
 
+(* All the calls of a stub without a counter take the counter of the call it is
+   inlined at (see [Inlined_debuginfo.stub_callsite_counter]): there must be at
+   most one, or that counter would be counted more than once per call. *)
+let check_stub_calls code =
+  let calls = calls_without_counter code in
+  if calls > 1
+  then
+    Misc.fatal_errorf
+      "Fdo_term_counters: the stub %a has %d calls without a counter, which \
+       would all take the counter of the call it is inlined at"
+      Code_id.print (Code.code_id code) calls
+
 let of_switch_arms arms =
   Target_ocaml_int.Map.fold
     (fun _ arm counters ->

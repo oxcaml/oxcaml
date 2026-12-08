@@ -28,9 +28,9 @@
 
 (** Utility functions to work with Flambda terms containing FDO counters. *)
 
-(** The number of OCaml calls (not C calls or effects) without a counter in the
-    body of [code]. Nested code is skipped. *)
-val calls_without_counter : Code.t -> int
+(** Fails unless the stub [code] has at most one OCaml call (not C call or
+    effect) without a counter in its body. Nested code is skipped. *)
+val check_stub_calls : Code.t -> unit
 
 (** The union of the FDO annotations across all given switch arms. *)
 val of_switch_arms : Switch_arm.t Target_ocaml_int.Map.t -> Fdo_annotation.t
