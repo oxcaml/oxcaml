@@ -93,18 +93,18 @@ type lifted_continuations =
    must be taken from the context of the [apply_cont]; for lifting, it must be
    taken from the context of the [let cont] prior to being lifted). *)
 type source_context =
-  { source_rewrites : source_rewrites;
+  { delayed_rewrites : delayed_rewrites;
     disable_inlining : Disable_inlining.t;
     disable_partial_application_stub_generation : bool;
     inlining_state : Inlining_state.t;
     inlining_history_tracker : Inlining_history.Tracker.t
   }
 
-(* The "source rewrites" contain the part of the source context that apply
+(* The "delayed rewrites" contain the part of the source context that apply
    "lazy" rewriting to the term as it is being processed. This is the part of
    the source environment that needs to be reset when re-simplifying a partially
    rebuilt term, as those rewrites have already been applied. *)
-and source_rewrites =
+and delayed_rewrites =
   { inlined_attribute_to_forward :
       (Inlined_attribute.t * forwarded_from:Inlined_debuginfo.t) option;
     inlined_debuginfo : Inlined_debuginfo.t;
@@ -208,7 +208,7 @@ let empty_lifting_analysis = { num_variables_defined = 0; cost_of_lifting = 0 }
 let no_lifted_continuations =
   { continuations = Continuation.Map.empty; free_var_args = Variable.Map.empty }
 
-let no_source_rewrites =
+let no_delayed_rewrites =
   { inlined_debuginfo = Inlined_debuginfo.none;
     lifted_continuations = no_lifted_continuations;
     inlined_attribute_to_forward = None
@@ -227,7 +227,7 @@ let print ppf
         };
       closure_info;
       source_context =
-        { source_rewrites =
+        { delayed_rewrites =
             { inlined_debuginfo;
               inlined_attribute_to_forward;
               lifted_continuations = _
@@ -335,7 +335,7 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
     }
   in
   let source_context =
-    { source_rewrites =
+    { delayed_rewrites =
         { inlined_debuginfo = Inlined_debuginfo.none;
           inlined_attribute_to_forward = None;
           lifted_continuations = no_lifted_continuations
@@ -368,10 +368,10 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
 let[@inline] map_source_context t f =
   { t with source_context = (f [@inlined hint]) t.source_context }
 
-let[@inline] map_source_rewrites t f =
+let[@inline] map_delayed_rewrites t f =
   map_source_context t (fun source_context ->
       { source_context with
-        source_rewrites = (f [@inlined hint]) source_context.source_rewrites
+        delayed_rewrites = (f [@inlined hint]) source_context.delayed_rewrites
       })
 
 let ppf_dump t = t.unit_info.ppf_dump
@@ -390,7 +390,7 @@ let get_continuation_scope t = TE.current_scope t.typing_env
 
 let source_context t = t.source_context
 
-let source_rewrites t = (source_context t).source_rewrites
+let delayed_rewrites t = (source_context t).delayed_rewrites
 
 let disable_inlining t = (source_context t).disable_inlining
 
@@ -398,7 +398,7 @@ let disable_partial_application_stub_generation t =
   (source_context t).disable_partial_application_stub_generation
 
 let inlined_attribute_to_forward t =
-  (source_rewrites t).inlined_attribute_to_forward
+  (delayed_rewrites t).inlined_attribute_to_forward
 
 let propagating_float_consts t = t.unit_info.propagating_float_consts
 
@@ -453,7 +453,7 @@ let enter_set_of_closures
       continuation_context = _;
       typing_env;
       source_context =
-        { source_rewrites = _;
+        { delayed_rewrites = _;
           disable_inlining;
           disable_partial_application_stub_generation;
           inlining_state;
@@ -476,7 +476,7 @@ let enter_set_of_closures
     runtime_context = { at_unit_toplevel = false; is_cold = false };
     typing_env = TE.closure_env typing_env;
     source_context =
-      { source_rewrites = no_source_rewrites;
+      { delayed_rewrites = no_delayed_rewrites;
         disable_inlining;
         disable_partial_application_stub_generation;
         inlining_state;
@@ -774,7 +774,7 @@ let inlined_attribute_to_forward_through_inlined_apply t ~from_apply_expr
         ( inlined,
           ~forwarded_from:(Inlined_debuginfo.merge forwarded_from
                              ~from_apply_expr) ))
-      (source_rewrites t).inlined_attribute_to_forward
+      (delayed_rewrites t).inlined_attribute_to_forward
   | ( Always_inlined _ | Hint_inlined | Never_inlined | Unroll _
     | Default_inlined ) as inlined ->
     Some (inlined, ~forwarded_from:from_apply_expr)
@@ -785,16 +785,16 @@ let merge_inlined_debuginfo_and_forward_inlined_attribute t ~from_apply_expr
     inlined_attribute_to_forward_through_inlined_apply t ~from_apply_expr
       ~inlined_attribute
   in
-  map_source_rewrites t (fun source_rewrites ->
-      { source_rewrites with
+  map_delayed_rewrites t (fun delayed_rewrites ->
+      { delayed_rewrites with
         inlined_attribute_to_forward;
         inlined_debuginfo =
-          Inlined_debuginfo.merge source_rewrites.inlined_debuginfo
+          Inlined_debuginfo.merge delayed_rewrites.inlined_debuginfo
             ~from_apply_expr
       })
 
 let add_inlined_debuginfo t dbg =
-  Inlined_debuginfo.rewrite (source_rewrites t).inlined_debuginfo dbg
+  Inlined_debuginfo.rewrite (delayed_rewrites t).inlined_debuginfo dbg
 
 let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
   let arguments =
@@ -839,8 +839,8 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
   { t with
     source_context =
       { t.source_context with
-        source_rewrites =
-          { t.source_context.source_rewrites with
+        delayed_rewrites =
+          { t.source_context.delayed_rewrites with
             inlined_debuginfo;
             inlined_attribute_to_forward
           };
@@ -923,11 +923,11 @@ let add_lifted_constant_state ?maybe_already_defined denv lifted =
           else define_code denv ~code_id ~code)
         pieces_of_code denv)
 
-let lifted_continuations t = (source_rewrites t).lifted_continuations
+let lifted_continuations t = (delayed_rewrites t).lifted_continuations
 
 let with_lifted_continuations t lifted_continuations =
-  map_source_rewrites t (fun source_rewrites ->
-      { source_rewrites with lifted_continuations })
+  map_delayed_rewrites t (fun delayed_rewrites ->
+      { delayed_rewrites with lifted_continuations })
 
 let add_lifted_continuation t cont ~free_vars ~is_exn_handler =
   let lifted = lifted_continuations t in
@@ -966,7 +966,7 @@ let enter_set_of_handlers t ~lifted_free_vars ~lifted_params ~is_cold
 let for_resimplification t =
   (* CR bclement and yusumez: this does not reset inlining histories *)
   map_source_context t (fun source_context ->
-      { source_context with source_rewrites = no_source_rewrites })
+      { source_context with delayed_rewrites = no_delayed_rewrites })
 
 let has_lifted_params t cont =
   Continuation.Map.mem cont (lifted_continuations t).continuations
