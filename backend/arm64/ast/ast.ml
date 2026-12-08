@@ -3042,10 +3042,8 @@ module DSL = struct
 
     let observe_instruction : (Instruction.t -> unit) option ref = ref None
 
-    let set_observe_instruction ~observe_instruction:observe =
-      observe_instruction := Some observe
-
-    let clear_observe_instruction () = observe_instruction := None
+    let with_observe_instruction ~observe_instruction:observe ~f =
+      Misc.protect_refs [R (observe_instruction, Some observe)] f
 
     let ins (type num a) (name : (num, a) Instruction_name.t)
         (operands : (num, a) many) =

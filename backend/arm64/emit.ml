@@ -2362,18 +2362,20 @@ let fundecl fundecl =
   let num_call_gc_sites = relax_branches env fundecl.fun_body in
   Emitted_counters.record (fun ~counters_enabled ->
       let emitted_counters = Emitted_counters.create () in
+      let emit () =
+        emit_all env fundecl.fun_body;
+        (* The out-of-line code: GC calls, local and stack reallocations. *)
+        Emitted_counters.start_out_of_line emitted_counters;
+        List.iter emit_call_gc (Env.call_gc_sites env);
+        List.iter emit_local_realloc (Env.local_realloc_sites env);
+        emit_stack_realloc env
+      in
       if counters_enabled
       then
-        A.set_observe_instruction ~observe_instruction:(fun instr ->
+        A.with_observe_instruction ~f:emit ~observe_instruction:(fun instr ->
             Emitted_counters.count emitted_counters
-              (emitted_instruction_kind instr));
-      emit_all env fundecl.fun_body;
-      (* The out-of-line code: GC calls, local and stack reallocations. *)
-      Emitted_counters.start_out_of_line emitted_counters;
-      List.iter emit_call_gc (Env.call_gc_sites env);
-      List.iter emit_local_realloc (Env.local_realloc_sites env);
-      emit_stack_realloc env;
-      A.clear_observe_instruction ();
+              (emitted_instruction_kind instr))
+      else emit ();
       emitted_counters);
   let num_call_gc_sites_after_relaxation =
     List.length (Env.call_gc_sites env)
