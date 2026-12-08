@@ -1,8 +1,9 @@
 import extracted_oxcaml_polymorphism
 import Oxbow.SemanticTypes
-open Oxbow.SemanticTypes
+open Oxbow.Extracted
 open Oxbow.Model
 open Oxbow.Reduction
+open Oxbow.SemanticTypes
 
 abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
   let either : ModulePath := .compilationUnit "Stdlib__Either"
@@ -40,12 +41,35 @@ abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
 
 example
     : refinedInterface.validWrtExtraction
-        Oxbow.Extracted.Polymorphism.interface := by simp
+        Polymorphism.interface := by simp
+
+@[simp]
+abbrev expectedRelation : PER Value :=
+  Polymorphism.dependencies.enforceModularityAndPartialEquivalence
+    fun refinedSignatures =>
+      PER.moduleRuntimeBlock
+        (PER.cons
+          sorry
+          PER.emptyList)
+
+abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
+  Polymorphism.dependencies.enforceModularityAndPartialEquivalence
+    (fun refinedSignatures =>
+      @refinedInterface.structuralRelation! Step S refinedSignatures.reverse)
+
+example {Step} [S : StepRelation Step]
+    : @actualRelation Step S = @expectedRelation := by
+  unfold actualRelation expectedRelation
+  congr
+  funext refinedSignatures
+  simp
+  congr
+  sorry
 
 example
-    : Oxbow.Extracted.Polymorphism.implementation.wellTyped
+    : Polymorphism.implementation.wellTyped
         refinedInterface
-        Oxbow.Extracted.Polymorphism.dependencies := by
+        Polymorphism.dependencies := by
   intro
     Step S refinedSignatures signaturesRefineDependencies context dependencies₁
     dependencies₂ dependenciesInhabitTheirSignatures implementation₁
