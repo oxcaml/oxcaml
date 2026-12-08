@@ -200,6 +200,10 @@ val operation_is_pure : specific_operation -> bool
 
 val operation_allocates : specific_operation -> bool
 
+(* Specific operations such that the emitter records the debug info of the
+   instruction (as opposed to debug info carried by the operation itself) in
+   a frame descriptor; see [Cfg_merge_blocks]. *)
+
 val operation_dbg_in_frame_descr : specific_operation -> bool
 
 val float_cond_and_need_swap
