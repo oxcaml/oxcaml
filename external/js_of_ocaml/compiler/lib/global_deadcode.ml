@@ -212,8 +212,7 @@ let usages prog (global_info : Global_flow.info) scoped_live_vars :
           args
     | External_code _ -> ()
     | Set_of_closures { function_slots; value_slots } ->
-        (* A live set of closures keeps all its code variables and value slots
-           live; [propagate] does not track them per-field as it does [Block]. *)
+        (* A live set of closures keeps all its code variables and value slots live. *)
         List.iter ~f:(fun (_, code) -> add_use Compute x code) function_slots;
         List.iter ~f:(fun (_, v) -> add_use Compute x v) value_slots
     | Project_function_slot { closure; _ } | Project_value_slot { closure; _ } ->
@@ -352,10 +351,7 @@ let liveness prog pure_funs (global_info : Global_flow.info) =
               List.iter
                 ~f:(fun x -> if variable_may_escape x global_info then add_top scope x)
                 args
-          | Code _ ->
-              (* [Code] is impure only when exported ([Pure_fun.pure_expr]);
-                 mark it [Top] so other compilation units can reference it. *)
-              add_top scope x
+          | Code _ -> add_top scope x
           | Block (_, _, _, _)
           | Field (_, _, _)
           | Closure (_, _, _)

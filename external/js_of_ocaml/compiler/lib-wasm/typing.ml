@@ -443,7 +443,7 @@ let propagate st approx x : Domain.t =
       | Set_of_closures _
       | Project_function_slot _
       | Project_value_slot _
-      | Apply_code _ -> Code.flambda_closures_not_supported ~by:"The WebAssembly backend"
+      | Apply_code _ -> Code.flambda_closures_not_supported ()
       | Block (_, lst, _, _) ->
           Tuple
             (Array.mapi
@@ -652,8 +652,7 @@ let box_numbers p st types =
                   | Set_of_closures _
                   | Project_function_slot _
                   | Project_value_slot _
-                  | Apply_code _ ->
-                      Code.flambda_closures_not_supported ~by:"The WebAssembly backend"
+                  | Apply_code _ -> Code.flambda_closures_not_supported ()
                   | Prim (Extern (s, _), args) ->
                       if
                         not

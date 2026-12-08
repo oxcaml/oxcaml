@@ -102,7 +102,7 @@ let traverse_expression x e st =
   | Set_of_closures _
   | Project_function_slot _
   | Project_value_slot _
-  | Apply_code _ -> Code.flambda_closures_not_supported ~by:"The WebAssembly backend"
+  | Apply_code _ -> Code.flambda_closures_not_supported ()
 
 let traverse_instruction st i =
   let st = { st with pos = st.pos + 1 } in

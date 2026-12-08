@@ -118,7 +118,6 @@ let expr_deps blocks vars deps defs x e =
   | Project_function_slot _
   | Project_value_slot _
   | Apply_code _ ->
-      (* Treated as unknown values, like [Apply]. *)
       ()
 
 let program_deps { blocks; _ } =

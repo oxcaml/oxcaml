@@ -201,13 +201,8 @@ type yielding_kind =
 
 type function_slot =
   { offset : int
-        (** Non-negative index of the slot in the set's environment. A slot
-            has the same offset in every set of closures it appears in. *)
   ; arity : int
-        (** Number of parameters of the function, excluding the closure
-            parameter. *)
   }
-(** A function slot in a [Set_of_closures]. *)
 
 type expr =
   | Apply of
@@ -242,7 +237,7 @@ type expr =
       ; export : string option
       }
       (** A closed function, bound only in toplevel code. Its bound variable is
-          a {e code variable}, not a value: it may only appear as a function
+          a code variable, not a value: it may only appear as a function
           slot's code in [Set_of_closures] or as [code] in [Apply_code], and
           may be referenced anywhere in the program, including before its
           binding. [params] is non-empty; its last element is the closure
@@ -254,8 +249,6 @@ type expr =
       { name : string
       ; arity : int
       }
-      (** External code of arity [arity] exported by another compilation unit
-          as [name]. Its bound variable is a code variable (see [Code]). *)
   | Set_of_closures of
       { function_slots : (function_slot * Var.t) list
       ; value_slots : (int * Var.t) list
@@ -290,17 +283,21 @@ type expr =
           parameter; [None] is valid only when the code does not use its
           closure parameter. *)
 
-val function_of_expr : expr -> (Var.t list * cont * Parse_info.t option) option
-(** Parameters, entry continuation, and location of a [Closure] or [Code]
-    expression, or [None] for other expressions. *)
+(** The function defined by a [Closure] or [Code] expression. *)
+type function_ =
+  { params : Var.t list
+  ; cont : cont  (** Entry continuation. *)
+  ; loc : Parse_info.t option
+  }
+
+val function_of_expr : expr -> function_ option
+(** [None] for expressions other than [Closure] and [Code]. *)
 
 val is_flambda_closure_expr : expr -> bool
 (** [true] for [Code], [External_code], [Set_of_closures],
     [Project_function_slot], [Project_value_slot], and [Apply_code]. *)
 
-val flambda_closures_not_supported : by:string -> 'a
-(** Raise [Failure] reporting that [by] (a pass or backend) does not support
-    Flambda closure expressions. *)
+val flambda_closures_not_supported : unit -> 'a
 
 type instr =
   | Let of Var.t * expr
@@ -435,8 +432,7 @@ val fold_closures :
   -> (Var.t option -> Var.t list -> cont -> Parse_info.t option -> 'd -> 'd)
   -> 'd
   -> 'd
-(** [fold_closures p f init] folds [f] over all closures in the program [p]
-    ([Closure] and [Code]),
+(** [fold_closures p f init] folds [f] over all closures in the program [p],
     starting from the initial value [init]. For each closure, [f] is called
     with the following arguments: the closure name (enclosed in
     {!Stdlib.Some}), its parameter list, the address and parameter instantiation

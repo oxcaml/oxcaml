@@ -539,10 +539,16 @@ type expr =
       ; args : Var.t list
       }
 
-let function_of_expr e =
+type function_ =
+  { params : Var.t list
+  ; cont : cont
+  ; loc : Parse_info.t option
+  }
+
+let function_of_expr e : function_ option =
   match e with
-  | Closure (params, cont, (_, loc)) -> Some (params, cont, loc)
-  | Code { params; cont; loc; hint = _; export = _ } -> Some (params, cont, loc)
+  | Closure (params, cont, (_, loc)) -> Some { params; cont; loc }
+  | Code { params; cont; loc; hint = _; export = _ } -> Some { params; cont; loc }
   | Apply _
   | Block _
   | Field _
@@ -565,12 +571,10 @@ let is_flambda_closure_expr e =
   | Apply_code _ -> true
   | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Prim _ | Special _ -> false
 
-let flambda_closures_not_supported ~by =
+let flambda_closures_not_supported () =
   failwith
-    (Printf.sprintf
-       "%s does not support the explicit closure representation of the OxCaml JSIR \
-        backend (Code, Set_of_closures, ...)."
-       by)
+    "The explicit closure representation of the OxCaml JSIR backend (Code, \
+     Set_of_closures, ...) is not supported."
 
 type instr =
   | Let of Var.t * expr
@@ -926,7 +930,7 @@ let fold_closures p f accu =
           match i with
           | Let (x, e) -> (
               match function_of_expr e with
-              | Some (params, cont, cloc) -> f (Some x) params cont cloc accu
+              | Some { params; cont; loc } -> f (Some x) params cont loc accu
               | None -> accu)
           | _ -> accu))
     p.blocks
@@ -1090,9 +1094,9 @@ let fold_closures_innermost_first { start; blocks; _ } f accu =
             match i with
             | Let (x, e) -> (
                 match function_of_expr e with
-                | Some (params, cont, cloc) ->
+                | Some { params; cont; loc } ->
                     let accu = visit blocks (fst cont) f accu in
-                    f (Some x) params cont cloc accu
+                    f (Some x) params cont loc accu
                 | None -> accu)
             | _ -> accu))
       pc
@@ -1112,8 +1116,8 @@ let fold_closures_outermost_first { start; blocks; _ } f accu =
             match i with
             | Let (x, e) -> (
                 match function_of_expr e with
-                | Some (params, cont, cloc) ->
-                    let accu = f (Some x) params cont cloc accu in
+                | Some { params; cont; loc } ->
+                    let accu = f (Some x) params cont loc accu in
                     visit blocks (fst cont) f accu
                 | None -> accu)
             | _ -> accu))
@@ -1155,16 +1159,13 @@ let return_values p =
     Var.Map.empty
 
 let uses_flambda_closures p =
-  (* [Int_trie] provides no [exists]. *)
-  Addr.Map.fold
-    (fun _ block found ->
-      found
-      || List.exists block.body ~f:(fun i ->
+  Addr.Map.exists
+    (fun _ block ->
+      List.exists block.body ~f:(fun i ->
           match i with
           | Let (_, e) -> is_flambda_closure_expr e
           | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> false))
     p.blocks
-    false
 
 let equal p1 p2 =
   p1.start = p2.start
@@ -1289,7 +1290,7 @@ let used_blocks p =
           match i with
           | Let (_, e) -> (
               match function_of_expr e with
-              | Some (_, (pc', _), _) -> mark_used pc'
+              | Some { cont = pc', _; _ } -> mark_used pc'
               | None -> ())
           | _ -> ())
         block.body;

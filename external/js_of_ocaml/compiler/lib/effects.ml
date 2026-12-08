@@ -184,7 +184,7 @@ let effect_primitive_or_application = function
   | Set_of_closures _
   | Project_function_slot _
   | Project_value_slot _
-  | Apply_code _ -> Code.flambda_closures_not_supported ~by:"The CPS transformation"
+  | Apply_code _ -> Code.flambda_closures_not_supported ()
 
 (*
 We establish the list of blocks that needs to be CPS-transformed. We

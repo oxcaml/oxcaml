@@ -3717,10 +3717,10 @@ let restore_source_paths (program : Code.program) =
       { program with blocks }
 
 (* Hoist [Code] and [External_code] bindings to the start of the program.
-   Code variables are static names: their bindings have no runtime effect,
-   and they may be referenced before their binding and from blocks that it
-   does not dominate. Hoisting ensures that the bindings dominate all uses
-   and survive if their original block becomes unreachable. *)
+   Code variables are static names, which means that their bindings have no
+   runtime effect, and they may be referenced before their binding and from
+   blocks that it does not dominate. Hoisting ensures that the bindings
+   dominate all uses and survive if their original block becomes unreachable. *)
 let hoist_code_bindings (program : Code.program) =
   let is_code_binding (i : Code.instr) =
     match i with

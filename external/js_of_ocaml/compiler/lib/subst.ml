@@ -181,7 +181,7 @@ module Excluding_Binders = struct
             match instr with
             | Let (_, e) -> (
                 match Code.function_of_expr e with
-                | Some (_, (pc, _), _) -> cont' s pc blocks visited
+                | Some { cont = pc, _; _ } -> cont' s pc blocks visited
                 | None -> blocks, visited)
             | _ -> blocks, visited)
       in
