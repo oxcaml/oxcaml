@@ -2644,17 +2644,11 @@ let get_pat_args_addr p rem =
   | { pat_desc = Tpat_addr (_, _, arg) } -> arg :: rem
   | _ -> assert false
 
-let get_expr_args_addr ~scopes head { arg; mut; _ } rem =
-  let loc = head_loc ~scopes head in
-  let addr_mut, sort =
-    match head.pat_desc with
-    | Patterns.Head.Addr (addr_mut, sort) ->
-        addr_mut, Jkind.Sort.default_for_transl_and_get sort
-    | _ -> assert false
-  in
+let load_from_address ~loc head ~mutability ~sort ~mut addr =
   let layout = Typeopt.layout_of_sort head.pat_loc sort in
+  let is_mutable = Types.is_mutable mutability in
   let mut_flag : Asttypes.mutable_flag =
-    if Types.is_mutable addr_mut then Mutable else Immutable
+    if is_mutable then Mutable else Immutable
   in
   let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
   let load_flag : Asttypes.mutable_flag =
@@ -2663,22 +2657,27 @@ let get_expr_args_addr ~scopes head { arg; mut; _ } rem =
     | May_be_pushed_down -> mut_flag
   in
   {
-    arg = Lprim (Pget_ptr (layout, load_flag), [ arg ], loc);
+    arg = Lprim (Pget_ptr (layout, load_flag), [ addr ], loc);
     binding_kind =
-      add_barrier_to_let_kind ubr
-        (if Types.is_mutable addr_mut then StrictOpt else Alias);
+      add_barrier_to_let_kind ubr (if is_mutable then StrictOpt else Alias);
     mut = compose_mut mut mut_flag;
     sort;
     layout;
     deref_address =
       Some
         (In_address
-           { addr = arg;
-             contents_layout = layout;
-             rev_unboxed_path = [];
-             loc
-           });
-  } :: rem
+           { addr; contents_layout = layout; rev_unboxed_path = []; loc });
+  }
+
+let get_expr_args_addr ~scopes head { arg; mut; _ } rem =
+  let loc = head_loc ~scopes head in
+  let addr_mut, sort =
+    match head.pat_desc with
+    | Patterns.Head.Addr (addr_mut, sort) ->
+        addr_mut, Jkind.Sort.default_for_transl_and_get sort
+    | _ -> assert false
+  in
+  load_from_address ~loc head ~mutability:addr_mut ~sort ~mut arg :: rem
 
 let divide_addr ~scopes head ctx pm =
   divide_line (Context.specialize head)
@@ -2707,18 +2706,8 @@ let get_expr_args_slice ~scopes head { arg; mut; _ } rem =
         mutability, Jkind.Sort.default_for_transl_and_get sort, shape
     | _ -> fatal_error "Matching.get_expr_args_slice"
   in
-  let layout = Typeopt.layout_of_sort head.pat_loc sort in
   let array_kind =
     Typeopt.slice_type_kind head.pat_env head.pat_loc head.pat_type
-  in
-  let mut_flag : Asttypes.mutable_flag =
-    if Types.is_mutable mutability then Mutable else Immutable
-  in
-  let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
-  let load_flag : Asttypes.mutable_flag =
-    match ubr with
-    | Must_stay_here -> Mutable
-    | May_be_pushed_down -> mut_flag
   in
   (* The element [i] positions after the start of the slice *)
   let element i =
@@ -2726,18 +2715,7 @@ let get_expr_args_slice ~scopes head { arg; mut; _ } rem =
       slice_element_address ~loc ~array_kind arg Ptagged_int_index
         (Lconst (const_int i))
     in
-    { arg = Lprim (Pget_ptr (layout, load_flag), [ addr ], loc);
-      binding_kind =
-        add_barrier_to_let_kind ubr
-          (if Types.is_mutable mutability then StrictOpt else Alias);
-      mut = compose_mut mut mut_flag;
-      sort;
-      layout;
-      deref_address =
-        Some
-          (In_address
-             { addr; contents_layout = layout; rev_unboxed_path = []; loc })
-    }
+    load_from_address ~loc head ~mutability ~sort ~mut addr
   in
   let elements = match shape with Closed n -> List.init n element in
   elements @ rem
