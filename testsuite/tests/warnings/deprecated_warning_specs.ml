@@ -1,13 +1,14 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** Deprecated sequences of unsigned letters *)
 
 [@@@warning "fragile-math"]
-[%%expect {|
-Line 3, characters 0-27:
-3 | [@@@warning "fragile-math"]
+[%%expect.warn {|
+Line 5, characters 0-27:
+5 | [@@@warning "fragile-math"]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Alert ocaml_deprecated_cli: Setting a warning with a sequence of lowercase or uppercase letters,
 like 'ath', is deprecated.
@@ -17,7 +18,7 @@ Hint: Did you make a spelling mistake when using a mnemonic name?
 |}]
 
 [@@@warning "ab-cdg+efh"]
-[%%expect {|
+[%%expect.warn {|
 Line 1, characters 0-25:
 1 | [@@@warning "ab-cdg+efh"]
     ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -30,9 +31,5 @@ Hint: Enabling or disabling a warning by its mnemonic name requires a + or - pre
 
 (** -w "a+10..." and -w "A-10..." are still supported *)
 [@@@warning "a+1..20+50"]
-[%%expect {|
-|}]
 
 [@@@warning "A-3..14-56"]
-[%%expect {|
-|}]

@@ -1,7 +1,8 @@
 (* TEST
  flags = "-w -220";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 external use_local : 'a @ local -> unit = "%ignore"
 
@@ -13,7 +14,7 @@ external requires_uncontended : 'a @ uncontended immutable -> unit
 external requires_portable : 'a @ portable -> unit = "%ignore"
 
 module type Runnable = sig val run : unit -> unit end
-[%%expect{|
+[%%expect.type {|
 external use_local : 'a @ local -> unit = "%ignore"
 external requires_unyielding : 'a @ local unyielding -> unit = "%ignore"
 external requires_uncontended : 'a @ immutable uncontended -> unit
@@ -26,7 +27,7 @@ module type Runnable = sig val run : unit -> unit end
 
 let arrow_arg_local : (unit -> unit) @ local -> unit =
   fun g -> requires_unyielding g
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 31-32:
 2 |   fun g -> requires_unyielding g
                                    ^
@@ -38,14 +39,14 @@ module Arrow_ret_local : sig
 end = struct
   let f x = fun () -> x
 end
-[%%expect{|
+[%%expect.type {|
 module Arrow_ret_local : sig val f : int -> (unit -> int) @ local end
 |}]
 
 let use_arrow_ret_local () =
   let r = Arrow_ret_local.f 3 in
   requires_unyielding r
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 22-23:
 3 |   requires_unyielding r
                           ^
@@ -57,12 +58,12 @@ module Arrow_eq : sig
 end = struct
   let f : 'a @ local -> unit = fun _ -> ()
 end
-[%%expect{|
+[%%expect.type {|
 module Arrow_eq : sig val f : 'a @ local -> unit end
 |}]
 
 let _ = (requires_unyielding : (string -> unit) @ local -> unit)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-28:
 1 | let _ = (requires_unyielding : (string -> unit) @ local -> unit)
              ^^^^^^^^^^^^^^^^^^^
@@ -82,16 +83,16 @@ let run_default : (string -> unit) @ local -> unit =
 let () = with_effect (fun k -> run_default k)
 
 let _ = !storage
-[%%expect{|
-val storage : string ref = {contents = ""}
-val with_effect : ((string -> unit) @ local -> 'a) -> 'a = <fun>
-val run_default : (string -> unit) @ local -> unit = <fun>
-- : string = "some string"
+[%%expect.type {|
+val storage : string ref
+val with_effect : ((string -> unit) @ local -> 'a) -> 'a
+val run_default : (string -> unit) @ local -> unit
+- : string
 |}]
 
 let arrow_arg_read : 'a ref @ read -> unit =
   fun x -> requires_uncontended x
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 32-33:
 2 |   fun x -> requires_uncontended x
                                     ^
@@ -103,12 +104,12 @@ module Arrow_ret_read : sig
 end = struct
   let peek r = r.contents
 end
-[%%expect{|
+[%%expect.type {|
 module Arrow_ret_read : sig val peek : 'a ref -> 'a @ read end
 |}]
 
 let () = requires_uncontended (Arrow_ret_read.peek (ref (ref 0)))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 30-65:
 1 | let () = requires_uncontended (Arrow_ret_read.peek (ref (ref 0)))
                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -117,7 +118,7 @@ Error: This value is "shared" but is expected to be "uncontended".
 
 let arrow_arg_reading : (unit -> unit) @ reading -> unit =
   fun f -> requires_portable f
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 29-30:
 2 |   fun f -> requires_portable f
                                  ^
@@ -129,12 +130,14 @@ let take_reading : (unit -> unit) @ reading -> unit = fun f -> f ()
 let pass_nonportable_to_reading () =
   let np @ nonportable = fun () -> () in
   take_reading np
-[%%expect{|
-val take_reading : (unit -> unit) @ reading -> unit = <fun>
+[%%expect.error {|
 Line 5, characters 15-17:
 5 |   take_reading np
                    ^^
 Error: This value is "nonportable" but is expected to be "shareable".
+|}]
+[%%expect.type {|
+val take_reading : (unit -> unit) @ reading -> unit
 |}]
 
 module rec Rec_annotated : Runnable @ stateless = struct
@@ -142,7 +145,7 @@ module rec Rec_annotated : Runnable @ stateless = struct
 end
 
 let () = requires_portable (module Rec_annotated : Runnable)
-[%%expect{|
+[%%expect.type {|
 module rec Rec_annotated : Runnable
 |}]
 
@@ -151,28 +154,30 @@ module rec Rec_plain : Runnable = struct
 end
 
 let () = requires_portable (module Rec_plain : Runnable)
-[%%expect{|
-module rec Rec_plain : Runnable
+[%%expect.error {|
 Line 5, characters 27-56:
 5 | let () = requires_portable (module Rec_plain : Runnable)
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
+[%%expect.type {|
+module rec Rec_plain : Runnable
+|}]
 
 (* Part 2: flexible sites. *)
 
 let param_local_unconstrained (x @ local) = ()
-[%%expect{|
-val param_local_unconstrained : 'a @ local -> unit = <fun>
+[%%expect.type {|
+val param_local_unconstrained : 'a @ local -> unit
 |}]
 
 let param_local_unyielding (x @ local) = requires_unyielding x
-[%%expect{|
-val param_local_unyielding : 'a @ local unyielding -> unit = <fun>
+[%%expect.type {|
+val param_local_unyielding : 'a @ local unyielding -> unit
 |}]
 
 let param_explicit_yielding (x @ local yielding) = requires_unyielding x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 71-72:
 1 | let param_explicit_yielding (x @ local yielding) = requires_unyielding x
                                                                            ^
@@ -182,14 +187,14 @@ Error: This value is "yielding" but is expected to be "unyielding".
 let let_local_unyielding () =
   let g @ local = fun () -> () in
   requires_unyielding g
-[%%expect{|
-val let_local_unyielding : unit -> unit = <fun>
+[%%expect.type {|
+val let_local_unyielding : unit -> unit
 |}]
 
 let let_local_still_escapes () =
   let g @ local = fun () -> () in
   g
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-3:
 3 |   g
       ^
@@ -202,53 +207,52 @@ Error: This value is "local"
 let constraint_mode_only () =
   let g = fun () -> () in
   requires_unyielding (g : _ @ local)
-[%%expect{|
-val constraint_mode_only : unit -> unit = <fun>
+[%%expect.type {|
+val constraint_mode_only : unit -> unit
 |}]
 
 let constraint_type_and_mode () =
   let g = fun () -> () in
   requires_unyielding (g : (unit -> unit) @ local)
-[%%expect{|
-val constraint_type_and_mode : unit -> unit = <fun>
+[%%expect.type {|
+val constraint_type_and_mode : unit -> unit
 |}]
 
 let constraint_type_only () =
   let g = fun () -> () in
   requires_unyielding (g : unit -> unit)
-[%%expect{|
-val constraint_type_only : unit -> unit = <fun>
+[%%expect.type {|
+val constraint_type_only : unit -> unit
 |}]
 
 let param_type_and_mode (x : ('a -> 'a) @ local) = requires_unyielding x
-[%%expect{|
-val param_type_and_mode : ('a : any). ('a -> 'a) @ local unyielding -> unit =
-  <fun>
+[%%expect.type {|
+val param_type_and_mode : ('a : any). ('a -> 'a) @ local unyielding -> unit
 |}]
 
 let param_read_unconstrained (_x @ read) = ()
-[%%expect{|
-val param_read_unconstrained : 'a @ read -> unit = <fun>
+[%%expect.type {|
+val param_read_unconstrained : 'a @ read -> unit
 |}]
 
 let param_read_uncontended (x @ read) = requires_uncontended x
-[%%expect{|
-val param_read_uncontended : 'a @ read uncontended -> unit = <fun>
+[%%expect.type {|
+val param_read_uncontended : 'a @ read uncontended -> unit
 |}]
 
 let param_reading_unconstrained (f @ reading) = f ()
-[%%expect{|
-val param_reading_unconstrained : (unit -> 'a) @ reading -> 'a = <fun>
+[%%expect.type {|
+val param_reading_unconstrained : (unit -> 'a) @ reading -> 'a
 |}]
 
 let param_reading_portable (f @ reading) = requires_portable f
-[%%expect{|
-val param_reading_portable : 'a @ reading portable -> unit = <fun>
+[%%expect.type {|
+val param_reading_portable : 'a @ reading portable -> unit
 |}]
 
 let ret_local_unconstrained x : _ @ local = fun () -> x
-[%%expect{|
-val ret_local_unconstrained : 'a -> (unit -> 'a) @ local = <fun>
+[%%expect.type {|
+val ret_local_unconstrained : 'a -> (unit -> 'a) @ local
 |}]
 
 module Ret_local_constrained = struct
@@ -258,7 +262,7 @@ module Ret_local_constrained = struct
     let r = f 3 in
     requires_unyielding r
 end
-[%%expect{|
+[%%expect.type {|
 module Ret_local_constrained :
   sig
     val f : 'a -> (unit -> 'a) @ local unyielding
@@ -267,35 +271,31 @@ module Ret_local_constrained :
 |}]
 
 let get (x @ read uncontended) = x.contents
-[%%expect{|
-val get : 'a ref @ read uncontended -> 'a @ read uncontended = <fun>
+[%%expect.type {|
+val get : 'a ref @ read uncontended -> 'a @ read uncontended
 |}]
 
 let () = requires_uncontended (get { contents = ref 0 })
-[%%expect{|
-|}]
 
 let ret_read (x @ read uncontended) : _ @ read = x.contents
-[%%expect{|
-val ret_read : 'a ref @ read uncontended -> 'a @ read uncontended = <fun>
+[%%expect.type {|
+val ret_read : 'a ref @ read uncontended -> 'a @ read uncontended
 |}]
 
 let () = requires_uncontended (ret_read { contents = ref 0 })
-[%%expect{|
-|}]
 
 let ret_write (x @ write uncontended) : _ @ write = x
-[%%expect{|
-val ret_write : 'a @ write uncontended -> 'a @ write uncontended = <fun>
+[%%expect.type {|
+val ret_write : 'a @ write uncontended -> 'a @ write uncontended
 |}]
 
 let infer_arg_visibility x = param_read_unconstrained x
-[%%expect{|
-val infer_arg_visibility : 'a -> unit = <fun>
+[%%expect.type {|
+val infer_arg_visibility : 'a -> unit
 |}]
 
 let call_at_read (y @ read) = infer_arg_visibility y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 51-52:
 1 | let call_at_read (y @ read) = infer_arg_visibility y
                                                        ^
@@ -307,7 +307,7 @@ module Sig_forces_unyielding : sig
 end = struct
   let f (x @ local) (y @ local) = use_local x; use_local y
 end
-[%%expect{|
+[%%expect.type {|
 module Sig_forces_unyielding :
   sig val f : 'a @ local unyielding -> 'b @ local unyielding -> unit end
 |}]
@@ -317,15 +317,15 @@ let coerce_stateless (g @ stateless nonportable) =
     (struct let run () = g () end : Runnable @ stateless)
   in
   M.run ()
-[%%expect{|
-val coerce_stateless : (unit -> unit) @ stateless nonportable -> unit = <fun>
+[%%expect.type {|
+val coerce_stateless : (unit -> unit) @ stateless nonportable -> unit
 |}]
 
 let annotate_stateless (g @ stateless nonportable) =
   let module M = (struct let run () = g () end @ stateless) in
   M.run ()
-[%%expect{|
-val annotate_stateless : (unit -> 'a) @ stateless nonportable -> 'a = <fun>
+[%%expect.type {|
+val annotate_stateless : (unit -> 'a) @ stateless nonportable -> 'a
 |}]
 
 let coerce_explicit (g @ stateless nonportable) =
@@ -333,41 +333,40 @@ let coerce_explicit (g @ stateless nonportable) =
     (struct let run () = g () end : Runnable @ stateless nonportable)
   in
   M.run ()
-[%%expect{|
-val coerce_explicit : (unit -> unit) @ stateless nonportable -> unit = <fun>
+[%%expect.type {|
+val coerce_explicit : (unit -> unit) @ stateless nonportable -> unit
 |}]
 
 let ho_yielding (g : _ @ local unyielding -> unit) =
   fun (x @ local) -> g x
-[%%expect{|
+[%%expect.type {|
 val ho_yielding :
-  ('a @ local unyielding -> unit) -> 'a @ local unyielding -> unit = <fun>
+  ('a @ local unyielding -> unit) -> 'a @ local unyielding -> unit
 |}]
 
 let ho_uncontended (g : _ @ uncontended immutable -> unit) =
   fun (x @ read) -> g x
-[%%expect{|
+[%%expect.type {|
 val ho_uncontended :
-  ('a @ immutable uncontended -> unit) -> 'a @ read uncontended -> unit =
-  <fun>
+  ('a @ immutable uncontended -> unit) -> 'a @ read uncontended -> unit
 |}]
 
 let ho_pass (x @ local) f = f x
-[%%expect{|
-val ho_pass : 'a @ local -> ('a @ local -> 'b) -> 'b = <fun>
+[%%expect.type {|
+val ho_pass : 'a @ local -> ('a @ local -> 'b) -> 'b
 |}]
 
 let curried (x @ local) (y @ local) =
   requires_unyielding y;
   use_local x
-[%%expect{|
-val curried : 'a @ local -> 'b @ local unyielding -> unit = <fun>
+[%%expect.type {|
+val curried : 'a @ local -> 'b @ local unyielding -> unit
 |}]
 
 (* Misc tests *)
 
 external use_local_unyielding : 'a @ local unyielding -> unit = "%ignore"
-[%%expect{|
+[%%expect.type {|
 external use_local_unyielding : 'a @ local unyielding -> unit = "%ignore"
 |}]
 
@@ -376,7 +375,7 @@ module Sig_forces_yielding : sig
 end = struct
   let f x y = use_local_unyielding x; use_local_unyielding y
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f x y = use_local_unyielding x; use_local_unyielding y
@@ -404,7 +403,7 @@ module Zap_before = struct
 
   let () = let r = M.f 1 in requires_unyielding r
 end
-[%%expect{|
+[%%expect.type {|
 module Zap_before :
   sig module M : sig val f : 'a -> (unit -> 'a) @ local unyielding end end
 |}]
@@ -420,7 +419,7 @@ module Zap_after = struct
 
   let () = let r = M.f 1 in requires_unyielding r
 end
-[%%expect{|
+[%%expect.error {|
 Line 8, characters 48-49:
 8 |   let () = let r = M.f 1 in requires_unyielding r
                                                     ^
@@ -433,7 +432,7 @@ module Self = struct
 end
 
 module Self_check : module type of Self = Self
-[%%expect{|
+[%%expect.type {|
 module Self :
   sig
     val f : 'a @ local unyielding -> unit
@@ -449,7 +448,7 @@ module Self_check :
 module Functor_arg_stateless (M : Runnable @ stateless) = struct
   let () = requires_portable M.run
 end
-[%%expect{|
+[%%expect.type {|
 module Functor_arg_stateless : functor (M : Runnable @ stateless) -> sig end
 |}]
 
@@ -460,9 +459,7 @@ module Stateless_nonportable : Runnable @ stateless nonportable = struct
 end
 
 module _ = Functor_arg_unused (Stateless_nonportable)
-[%%expect{|
-module Functor_arg_unused : functor (M : Runnable @ stateless) -> sig end
-module Stateless_nonportable : Runnable
+[%%expect.error {|
 Line 7, characters 11-53:
 7 | module _ = Functor_arg_unused (Stateless_nonportable)
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -475,6 +472,10 @@ Error: Modules do not match: sig val run : unit -> unit end @ nonportable
      The first is "nonportable"
      but the second is "portable".
 |}]
+[%%expect.type {|
+module Functor_arg_unused : functor (M : Runnable @ stateless) -> sig end
+module Stateless_nonportable : Runnable
+|}]
 
 module Functor_ret_stateless : sig end -> Runnable @ stateless =
   functor (M : sig end) -> struct
@@ -484,14 +485,14 @@ module Functor_ret_stateless : sig end -> Runnable @ stateless =
 module Functor_ret_applied = Functor_ret_stateless (struct end)
 
 let () = requires_portable Functor_ret_applied.run
-[%%expect{|
+[%%expect.type {|
 module Functor_ret_stateless : sig end -> Runnable @ stateless
 module Functor_ret_applied : Runnable
 |}]
 
 let partial_app_arg_local (g1 : (int @ local -> int -> unit)) =
   let _ = requires_unyielding (g1 1) in ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 30-36:
 2 |   let _ = requires_unyielding (g1 1) in ()
                                   ^^^^^^
@@ -500,7 +501,7 @@ Error: This value is "yielding" but is expected to be "unyielding".
 
 let partial_app_fn_local (g2 : (int -> int -> unit) @ local) =
   let _ = requires_unyielding (g2 1) in ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 30-36:
 2 |   let _ = requires_unyielding (g2 1) in ()
                                   ^^^^^^
@@ -510,13 +511,13 @@ Error: This value is "yielding" but is expected to be "unyielding".
 (* Middle comonadic modes infer the best implied mode for the position. *)
 
 let zap_arg_read (x @ read) = ()
-[%%expect{|
-val zap_arg_read : 'a @ read -> unit = <fun>
+[%%expect.type {|
+val zap_arg_read : 'a @ read -> unit
 |}]
 
 let zap_ret_read x : _ @ read = ()
-[%%expect{|
-val zap_ret_read : 'a -> unit @ read uncontended = <fun>
+[%%expect.type {|
+val zap_ret_read : 'a -> unit @ read uncontended
 |}]
 
 module Zap_clamp_accepts_shared = struct
@@ -528,7 +529,7 @@ module Zap_clamp_accepts_shared = struct
 
   let g (y @ read shared) = M.f y
 end
-[%%expect{|
+[%%expect.type {|
 module Zap_clamp_accepts_shared :
   sig
     module M : sig val f : 'a @ read -> unit @@ stateless end

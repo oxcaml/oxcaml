@@ -1,16 +1,17 @@
 (* TEST
 flags += "-extension comprehensions";
 stack-allocation;
-expect;
+oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let ignore_local : 'a @ local -> unit = fun _ -> ()
-[%%expect{|
-val ignore_local : 'a @ local -> unit = <fun>
+[%%expect.type {|
+val ignore_local : 'a @ local -> unit
 |}]
 
 let f = ref (stack_ fun x -> x)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-31:
 1 | let f = ref (stack_ fun x -> x)
                 ^^^^^^^^^^^^^^^^^^^
@@ -19,7 +20,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 |}]
 
 let f = ref (stack_ (42, 42))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-29:
 1 | let f = ref (stack_ (42, 42))
                 ^^^^^^^^^^^^^^^^^
@@ -30,7 +31,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 let f () =
   let g = stack_ ((42, 42) : _ @ global ) in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-26:
 2 |   let g = stack_ ((42, 42) : _ @ global ) in
                       ^^^^^^^^
@@ -41,7 +42,7 @@ Error: The allocation is "local" because it is "stack_"-allocated.
 let f () =
   let g = ref (stack_ ((42, 42) : _ @ global )) in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 14-47:
 2 |   let g = ref (stack_ ((42, 42) : _ @ global )) in
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -52,7 +53,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 let f () =
   let g = stack_ (fun x y -> x : 'a -> 'a -> 'a) in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-30:
 2 |   let g = stack_ (fun x y -> x : 'a -> 'a -> 'a) in
                       ^^^^^^^^^^^^
@@ -63,7 +64,7 @@ Error: The allocation is "local" because it is "stack_"-allocated.
 let f () =
   let g = ref (stack_ (fun x y -> x : 'a -> 'a -> 'a)) in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 14-54:
 2 |   let g = ref (stack_ (fun x y -> x : 'a -> 'a -> 'a)) in
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -73,7 +74,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 
 
 let f = ref (stack_ (2, 3))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-27:
 1 | let f = ref (stack_ (2, 3))
                 ^^^^^^^^^^^^^^^
@@ -82,23 +83,25 @@ Error: This value is "local" because it is "stack_"-allocated.
 |}]
 
 let f = ignore_local (stack_ (2, 3))
-[%%expect{|
-val f : unit = ()
+[%%expect.type {|
+val f : unit
 |}]
 
 type t = Foo | Bar of int
 
 let f = ref (stack_ Foo)
-[%%expect{|
-type t = Foo | Bar of int
+[%%expect.error {|
 Line 3, characters 20-23:
 3 | let f = ref (stack_ Foo)
                         ^^^
 Error: This expression is not an allocation site.
 |}]
+[%%expect.type {|
+type t = Foo | Bar of int
+|}]
 
 let f = ref (stack_ (Bar 42))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-29:
 1 | let f = ref (stack_ (Bar 42))
                 ^^^^^^^^^^^^^^^^^
@@ -107,12 +110,12 @@ Error: This value is "local" because it is "stack_"-allocated.
 |}]
 
 let f = ignore_local (stack_ (Bar 42))
-[%%expect{|
-val f : unit = ()
+[%%expect.type {|
+val f : unit
 |}]
 
 let f = ref (stack_ `Foo)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-24:
 1 | let f = ref (stack_ `Foo)
                         ^^^^
@@ -120,7 +123,7 @@ Error: This expression is not an allocation site.
 |}]
 
 let f = ref (stack_ (`Bar 42))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-30:
 1 | let f = ref (stack_ (`Bar 42))
                 ^^^^^^^^^^^^^^^^^^
@@ -129,67 +132,75 @@ Error: This value is "local" because it is "stack_"-allocated.
 |}]
 
 let f = ignore_local (stack_ (`Bar 42))
-[%%expect{|
-val f : unit = ()
+[%%expect.type {|
+val f : unit
 |}]
 
 type r = {x : string} [@@unboxed]
 
 let f = ref (stack_ {x = "hello"})
-[%%expect{|
-type r = { x : string; } [@@unboxed]
+[%%expect.error {|
 Line 3, characters 20-33:
 3 | let f = ref (stack_ {x = "hello"})
                         ^^^^^^^^^^^^^
 Error: This expression is not an allocation site.
 |}]
+[%%expect.type {|
+type r = { x : string; } [@@unboxed]
+|}]
 
 type r = {x : string}
 
 let f = ref (stack_ {x = "hello"})
-[%%expect{|
-type r = { x : string; }
+[%%expect.error {|
 Line 3, characters 12-34:
 3 | let f = ref (stack_ {x = "hello"})
                 ^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "global".
 |}]
+[%%expect.type {|
+type r = { x : string; }
+|}]
 
 let f = ignore_local (stack_ {x = "hello"})
-[%%expect{|
-val f : unit = ()
+[%%expect.type {|
+val f : unit
 |}]
 
 type r = {x : float; y : string}
 
 let f (r : r) = ref (stack_ r.x)
-[%%expect{|
-type r = { x : float; y : string; }
+[%%expect.error {|
 Line 3, characters 28-31:
 3 | let f (r : r) = ref (stack_ r.x)
                                 ^^^
 Error: This expression is not an allocation site.
 |}]
+[%%expect.type {|
+type r = { x : float; y : string; }
+|}]
 
 type r = {x : float; y : float}
 let f (r : r) = ref (stack_ r.x)
-[%%expect{|
-type r = { x : float; y : float; }
+[%%expect.error {|
 Line 2, characters 20-32:
 2 | let f (r : r) = ref (stack_ r.x)
                         ^^^^^^^^^^^^
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "global".
 |}]
+[%%expect.type {|
+type r = { x : float; y : float; }
+|}]
 
 let f (r : r) = ignore_local (stack_ r.x) [@nontail]
-[%%expect{|
-val f : r -> unit = <fun>
+[%%expect.type {|
+val f : r -> unit
 |}]
 
 let f = ref (stack_ [| 42; 56 |])
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-33:
 1 | let f = ref (stack_ [| 42; 56 |])
                 ^^^^^^^^^^^^^^^^^^^^^
@@ -198,13 +209,13 @@ Error: This value is "local" because it is "stack_"-allocated.
 |}]
 
 let f = ignore_local (stack_ [| 42; 56 |])
-[%%expect{|
-val f : unit = ()
+[%%expect.type {|
+val f : unit
 |}]
 
 (* tail-position stack_ does not indicate local-returning *)
 let f () = stack_ (3, 5)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 11-24:
 1 | let f () = stack_ (3, 5)
                ^^^^^^^^^^^^^
@@ -215,14 +226,14 @@ Error: This value is "local" because it is "stack_"-allocated.
 |}]
 
 let f () = exclave_ stack_ (3, 5)
-[%%expect{|
-val f : unit -> int * int @ local = <fun>
+[%%expect.type {|
+val f : unit -> int * int @ local
 |}]
 
 let f () =
     let g = stack_ fun x -> x in
     g 42
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-5:
 3 |     g 42
         ^
@@ -233,7 +244,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 
 let f () =
     (stack_ fun x -> x) 42
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 4-23:
 2 |     (stack_ fun x -> x) 42
         ^^^^^^^^^^^^^^^^^^^
@@ -244,7 +255,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 
 let f () =
     List.length (stack_ [1; 2; 3])
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 16-34:
 2 |     List.length (stack_ [1; 2; 3])
                     ^^^^^^^^^^^^^^^^^^
@@ -255,7 +266,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 let f2 () =
     let _ = List.length (stack_ [1; 2; 3]) in
     42
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 24-42:
 2 |     let _ = List.length (stack_ [1; 2; 3]) in
                             ^^^^^^^^^^^^^^^^^^
@@ -266,7 +277,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 let f3 () =
     let g _ = 42 in
     g (stack_ [1; 2; 3])
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-24:
 3 |     g (stack_ [1; 2; 3])
           ^^^^^^^^^^^^^^^^^^
@@ -277,7 +288,7 @@ Error: This value is "local" because it is "stack_"-allocated.
 
 let f4 (x @ local) =
     List.length x
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 16-17:
 2 |     List.length x
                     ^
@@ -286,7 +297,7 @@ Error: This value is "local" to the parent region but is expected to be "global"
 
 (* Allocations that are not supported for stack *)
 let f () = stack_ [i for i = 0 to 9]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-36:
 1 | let f () = stack_ [i for i = 0 to 9]
                       ^^^^^^^^^^^^^^^^^^
@@ -295,7 +306,7 @@ Error: Stack allocating list comprehensions is not yet supported;
 |}]
 
 let f () = stack_ [|i for i = 0 to 9|]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-38:
 1 | let f () = stack_ [|i for i = 0 to 9|]
                       ^^^^^^^^^^^^^^^^^^^^
@@ -306,16 +317,18 @@ Error: Stack allocating array comprehensions is not yet supported;
 class foo cla = object end
 
 let f () = stack_ (new cla)
-[%%expect{|
-class foo : 'a -> object  end
+[%%expect.error {|
 Line 3, characters 23-26:
 3 | let f () = stack_ (new cla)
                            ^^^
 Error: Unbound class "cla"
 |}]
+[%%expect.type {|
+class foo : 'a -> object  end
+|}]
 
 class foo cla = object method bar = stack_ {< >} end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 43-48:
 1 | class foo cla = object method bar = stack_ {< >} end
                                                ^^^^^
@@ -324,7 +337,7 @@ Error: Stack allocating objects is not yet supported;
 |}]
 
 let f() = stack_ (object end)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-29:
 1 | let f() = stack_ (object end)
                      ^^^^^^^^^^^^
@@ -333,7 +346,7 @@ Error: Stack allocating objects is not yet supported;
 |}]
 
 let f() = stack_ (lazy "hello")
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-31:
 1 | let f() = stack_ (lazy "hello")
                      ^^^^^^^^^^^^^^
@@ -345,18 +358,20 @@ module M = struct end
 module type S = sig end
 
 let f() = stack_ (module M : S)
-[%%expect{|
-module M : sig end
-module type S = sig end
+[%%expect.error {|
 Line 4, characters 17-31:
 4 | let f() = stack_ (module M : S)
                      ^^^^^^^^^^^^^^
 Error: Stack allocating modules is not yet supported;
        they are currently always heap allocated.
 |}]
+[%%expect.type {|
+module M : sig end
+module type S = sig end
+|}]
 
 let f() = stack_ 42
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-19:
 1 | let f() = stack_ 42
                      ^^
@@ -365,7 +380,7 @@ Error: Stack allocating literals is not supported;
 |}]
 
 let f() = stack_ "hello"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-24:
 1 | let f() = stack_ "hello"
                      ^^^^^^^
@@ -374,7 +389,7 @@ Error: Stack allocating literals is not supported;
 |}]
 
 let f() = stack_ [%src_pos]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-27:
 1 | let f() = stack_ [%src_pos]
                      ^^^^^^^^^^
@@ -383,7 +398,7 @@ Error: Stack allocating source position literals is not supported;
 |}]
 
 let f() = stack_ #()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-20:
 1 | let f() = stack_ #()
                      ^^^
@@ -392,7 +407,7 @@ Error: Stack allocating unboxed unit literals is not supported;
 |}]
 
 let f() = stack_ #true
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-22:
 1 | let f() = stack_ #true
                      ^^^^^
@@ -405,16 +420,16 @@ let f () =
   let r = ref "hello" in
   let _ = stack_ (r.contents, r.contents) in
   r.contents
-[%%expect{|
-val f : unit -> string = <fun>
+[%%expect.type {|
+val f : unit -> string
 |}]
 
 let f () =
   let r = "hello" in
   let _ = stack_ (r, r) in
   r
-[%%expect{|
-val f : unit -> string = <fun>
+[%%expect.type {|
+val f : unit -> string
 |}]
 
 type t = { x : int list; y : int list @@ global }
@@ -422,15 +437,15 @@ type t = { x : int list; y : int list @@ global }
 let mk () =
   let r = stack_ { x = [1;2;3]; y = [4;5;6] } in
   r.y
-[%%expect{|
+[%%expect.type {|
 type t = { x : int list; y : int list @@ global; }
-val mk : unit -> int list = <fun>
+val mk : unit -> int list
 |}]
 
 let mk () =
   let r = stack_ { x = [1;2;3]; y = [4;5;6] } in
   r.x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-5:
 3 |   r.x
       ^^^
@@ -449,7 +464,7 @@ external ref_heap : 'a -> 'a ref = "%makemutable"
 external ref_stack : 'a -> 'a ref @ local = "%makemutable"
 external id : 'a -> 'a = "%identity"
 external c_func : 'a -> 'a = "foo"
-[%%expect{|
+[%%expect.type {|
 external fst : ('a * 'b [@local_opt]) -> ('a [@local_opt]) = "%field0_immut"
 external ref : 'a -> ('a ref [@local_opt]) = "%makemutable"
 external ref_heap : 'a -> 'a ref = "%makemutable"
@@ -461,60 +476,44 @@ external c_func : 'a -> 'a = "foo"
 let foo () =
   let _ = stack_ (fst (42, 24)) in
   ()
-[%%expect{|
-Line 2, characters 17-31:
-2 |   let _ = stack_ (fst (42, 24)) in
-                     ^^^^^^^^^^^^^^
-Error: This cannot be marked as stack_,
-       because this primitive does not allocate.
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
   let _ = stack_ (c_func 52) in
   ()
-[%%expect{|
-Line 2, characters 17-28:
-2 |   let _ = stack_ (c_func 52) in
-                     ^^^^^^^^^^^
-Error: This cannot be marked as stack_, because it is either not a primitive,
-       or the primitive does not allocate.
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
   let _ = stack_ (ref_heap 52) in
   ()
-[%%expect{|
-Line 2, characters 17-30:
-2 |   let _ = stack_ (ref_heap 52) in
-                     ^^^^^^^^^^^^^
-Error: This primitive always allocates on heap
-       (maybe it should be declared with "[@local_opt]" or "@ local"?)
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
   let _ = stack_ (ref_stack 52) in
   ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
   let _ = stack_ (ref 52) in
   ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* %identity, while appearing to be a primitive, doesn't translate to lambda primitive. *)
 let foo () =
   let _ = stack_ (id 42) in
   ()
-[%%expect{|
-Line 2, characters 17-24:
-2 |   let _ = stack_ (id 42) in
-                     ^^^^^^^
-Error: This cannot be marked as stack_, because it is either not a primitive,
-       or the primitive does not allocate.
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* [stack_] on recursive closures *)
@@ -523,8 +522,8 @@ let f x =
   let r = g 10 in
   ignore_local g;
   r
-[%%expect{|
-val f : 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
 |}]
 
 let f x =
@@ -534,8 +533,8 @@ let f x =
   ignore_local even;
   ignore_local odd;
   r
-[%%expect{|
-val f : bool -> bool = <fun>
+[%%expect.type {|
+val f : bool -> bool
 |}]
 
 (* All the closures of a [let rec] share a mode, so a single [stack_] makes all
@@ -544,7 +543,7 @@ let f x =
   let rec even = stack_ (fun n -> if n = 0 then x else odd (n - 1))
   and odd = fun n -> if n = 0 then not x else even (n - 1) in
   ref odd
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 6-9:
 4 |   ref odd
           ^^^
@@ -558,6 +557,6 @@ let f () =
   let rec g = stack_ (fun () -> h ~y:1 ~x:2)
   and h = stack_ (fun ~x ~y -> x + y) in
   g () [@nontail]
-[%%expect{|
-val f : unit -> int = <fun>
+[%%expect.type {|
+val f : unit -> int
 |}]

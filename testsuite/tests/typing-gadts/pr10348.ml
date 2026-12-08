@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
@@ -8,33 +9,33 @@ type (_, _) eq = Refl : ('a, 'a) eq;;
 let foo (type a) (x : (a, int) eq) (a : a) p =
   let module M = struct type t = a let x : t = a end in
   if p then a else M.x;;
-[%%expect{|
+[%%expect.type {|
 type (_, _) eq = Refl : ('a, 'a) eq
-val foo : ('a, int) eq -> 'a -> bool -> 'a = <fun>
+val foo : ('a, int) eq -> 'a -> bool -> 'a
 |}]
 
 let foo (type a) (x : (a, int) eq) (a : a) p =
   let module M = struct type t = a let x : t = a end in
   let Refl = x in
   if p then a else M.x;;
-[%%expect{|
-val foo : ('a, int) eq -> 'a -> bool -> 'a = <fun>
+[%%expect.type {|
+val foo : ('a, int) eq -> 'a -> bool -> 'a
 |}]
 
 let foo (type a) (x : (a, int) eq) (a : a) p =
   let module M = struct type 'a t = a let x : 'a t = a end in
   let Refl = x in
   if p then a else M.x;;
-[%%expect{|
-val foo : ('a, int) eq -> 'a -> bool -> 'a = <fun>
+[%%expect.type {|
+val foo : ('a, int) eq -> 'a -> bool -> 'a
 |}]
 
 let foo (type a) (x : (a, int) eq) (a : a) p =
   let module M = struct type 'a t = 'a let x : a t = a end in
   let Refl = x in
   if p then a else M.x;;
-[%%expect{|
-val foo : ('a, int) eq -> 'a -> bool -> 'a = <fun>
+[%%expect.type {|
+val foo : ('a, int) eq -> 'a -> bool -> 'a
 |}]
 
 type ('a,'b) fst = 'a
@@ -44,7 +45,7 @@ let foo4 (type a) (x : (a, int) eq) (a : a) p =
     struct type t = (a,bool) fst let x = a end in
   let Refl = x in
   if p then a else M.x;;
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) fst = 'a
-val foo4 : ('a, int) eq -> 'a -> bool -> 'a = <fun>
+val foo4 : ('a, int) eq -> 'a -> bool -> 'a
 |}]

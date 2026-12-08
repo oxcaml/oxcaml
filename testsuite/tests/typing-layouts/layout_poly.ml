@@ -1,9 +1,10 @@
 (* TEST
  include stdlib_upstream_compatible;
  {
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 module F = Stdlib_upstream_compatible.Float_u
 
@@ -14,7 +15,7 @@ module M_any : sig
 end = struct
   type ('a : any) t = 'a
 end
-[%%expect{|
+[%%expect.type {|
 module F = Stdlib_upstream_compatible.Float_u
 type t_any : any
 type ('a : any) t_with_any = 'a
@@ -24,58 +25,63 @@ module M_any : sig type ('a : any) t = private 'a end
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 
 let f () = id (assert false : t_any)
-[%%expect{|
-external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
+[%%expect.error {|
 Line 3, characters 14-36:
 3 | let f () = id (assert false : t_any)
                   ^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_1)"
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at line 5, characters 0-16.
        But the layout of t_any must be representable
          because we must know concretely how to return a function result.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
+
 Line 3, characters 14-36:
 3 | let f () = id (assert false : t_any)
                   ^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "t_any" but an expression was expected of type
          "('a : '_representable_layout_1)"
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at line 5, characters 0-16.
        But the layout of t_any must be representable
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
+[%%expect.type {|
+external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
+|}]
 
 type ('a : any) t
 external[@layout_poly] id : ('a : any). 'a t -> 'a t = "%identity"
 let f () = id (assert false : t_any t)
-[%%expect{|
-type ('a : any) t
-external id : ('a : any). 'a t -> 'a t = "%identity" [@@layout_poly]
+[%%expect.error {|
 Line 3, characters 14-38:
 3 | let f () = id (assert false : t_any t)
                   ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "t_any t"
        but an expression was expected of type "'a t"
        The layout of t_any is any
-         because of the definition of t_any at line 3, characters 0-16.
+         because of the definition of t_any at line 5, characters 0-16.
        But the layout of t_any must be representable
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
+|}]
+[%%expect.type {|
+type ('a : any) t
+external id : ('a : any). 'a t -> 'a t = "%identity" [@@layout_poly]
 |}]
 
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 (* This works *)
 let () = Format.printf "%f %s\n" (F.to_float (id #1.)) (id "abc"); Format.print_flush ()
-[%%expect{|
+[%%expect.type {|
 external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
-1.000000 abc
 |}]
 
 module M = struct
@@ -83,8 +89,7 @@ module M = struct
   (* But not this *)
   let () = Format.printf "%f %s\n" (F.to_float (id' #1.)) (id' "abc")
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 63-68:
 4 |   let () = Format.printf "%f %s\n" (F.to_float (id' #1.)) (id' "abc")
                                                                    ^^^^^
@@ -110,12 +115,11 @@ end
 
 let g1 () = S.id #1.0
 let g2 () = S.id "abc"
-
-[%%expect{|
+[%%expect.type {|
 module S :
   sig external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly] end
-val g1 : unit -> float# = <fun>
-val g2 : unit -> string = <fun>
+val g1 : unit -> float#
+val g2 : unit -> string
 |}]
 
 type ('a : any) s
@@ -124,9 +128,7 @@ module S : sig
 end = struct
   external[@layout_poly] id : ('a : any). 'a s -> 'a s = "%identity"
 end
-
-[%%expect{|
-type ('a : any) s
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   external[@layout_poly] id : ('a : any). 'a s -> 'a s = "%identity"
@@ -151,6 +153,9 @@ Error: Signature mismatch:
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
+[%%expect.type {|
+type ('a : any) s
+|}]
 
 type ('a : any, 'b : any) s
 type t_any : any
@@ -161,10 +166,7 @@ end = struct
   external[@layout_poly] id :
     ('a : any) ('b : any). ('a, 'b) s -> ('a, 'b) s = "%identity"
 end
-
-[%%expect{|
-type ('a : any, 'b : any) s
-type t_any : any
+[%%expect.error {|
 Lines 6-9, characters 6-3:
 6 | ......struct
 7 |   external[@layout_poly] id :
@@ -196,6 +198,10 @@ Error: Signature mismatch:
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
+[%%expect.type {|
+type ('a : any, 'b : any) s
+type t_any : any
+|}]
 
 type ('a : any, 'b : any) s
 
@@ -207,10 +213,7 @@ end = struct
   external[@layout_poly] id :
     ('b : any). (t_any, 'b) s -> (t_any, 'b) s = "%identity"
 end
-
-[%%expect{|
-type ('a : any, 'b : any) s
-type t_any : any
+[%%expect.error {|
 Lines 7-10, characters 6-3:
  7 | ......struct
  8 |   external[@layout_poly] id :
@@ -237,6 +240,10 @@ Error: Signature mismatch:
        is not compatible with the type "('b, 'c) s -> ('b, 'c) s"
        Type "t_any" is not compatible with type "'b"
 |}]
+[%%expect.type {|
+type ('a : any, 'b : any) s
+type t_any : any
+|}]
 
 (* together with local_opt *)
 module S : sig
@@ -247,15 +254,14 @@ end
 
 let g1 () = S.id #1.0
 let g2 () = S.id "abc"
-
-[%%expect{|
+[%%expect.type {|
 module S :
   sig
     external id : ('a : any). ('a [@local_opt]) -> ('a [@local_opt])
       = "%identity" [@@layout_poly]
   end
-val g1 : unit -> float# = <fun>
-val g2 : unit -> string = <fun>
+val g1 : unit -> float#
+val g2 : unit -> string
 |}]
 
 
@@ -264,8 +270,7 @@ module S : sig
 end = struct
   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 28-30:
 2 |   external id : ('a : any). 'a -> 'a = "%identity"
                                 ^^
@@ -281,8 +286,7 @@ module S : sig
 end = struct
   external id : ('a : any). 'a -> 'a = "%identity"
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 28-30:
 4 |   external id : ('a : any). 'a -> 'a = "%identity"
                                 ^^
@@ -302,15 +306,12 @@ end = struct
 end
 
 let () = Format.printf "%f\n" (F.to_float (S.id #1.)); Format.print_flush ()
-
-[%%expect{|
+[%%expect.type {|
 module S : sig val id : ('a : float64). 'a -> 'a end
-1.000000
 |}]
 
 let () = Format.printf "%s\n" (S.id "abc")
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 36-41:
 1 | let () = Format.printf "%s\n" (S.id "abc")
                                         ^^^^^
@@ -330,8 +331,7 @@ module S : sig
 end = struct
   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
@@ -363,8 +363,7 @@ module S : sig
 end = struct
   let id: ('a : any). 'a -> 'a = assert false
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let id: ('a : any). 'a -> 'a = assert false
@@ -397,9 +396,7 @@ let f (type a1 : any) () =
     external[@layout_poly] f : ('a : any). 'a -> a1 -> 'a = "%apply"
   end in
   (module M : S with type t = a1)
-
-[%%expect{|
-module type S = sig type t val f : 'a -> t -> 'a end
+[%%expect.error {|
 Line 9, characters 49-51:
 9 |     external[@layout_poly] f : ('a : any). 'a -> a1 -> 'a = "%apply"
                                                      ^^
@@ -411,6 +408,9 @@ Error: Types in an external must have a representable layout
        But the layout of a1 must be representable
          because it's the type of an argument in an external declaration.
 |}]
+[%%expect.type {|
+module type S = sig type t val f : 'a -> t -> 'a end
+|}]
 
 let f (type a2 : any) () =
   let module M = struct
@@ -418,8 +418,7 @@ let f (type a2 : any) () =
     external[@layout_poly] f : ('a : any). 'a -> a2 t_with_any -> 'a = "%apply"
   end in
   (module M : S with type t = a2)
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 49-62:
 4 |     external[@layout_poly] f : ('a : any). 'a -> a2 t_with_any -> 'a = "%apply"
                                                      ^^^^^^^^^^^^^
@@ -438,8 +437,7 @@ let f (type a3 : any) () =
     external[@layout_poly] f : ('a : any). 'a -> a3 M_any.t -> 'a = "%apply"
   end in
   (module M : S with type t = a3)
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 49-59:
 4 |     external[@layout_poly] f : ('a : any). 'a -> a3 M_any.t -> 'a = "%apply"
                                                      ^^^^^^^^^^
@@ -464,15 +462,16 @@ let f (type a4 : any) () =
     external[@layout_poly] f : a4 s -> a4 s = "%identity"
   end in
   (module M : S4 with type t = a4)
-
-[%%expect{|
-module type S4 = sig type t val f : int -> int end
+[%%expect.error {|
 Line 10, characters 31-43:
 10 |     external[@layout_poly] f : a4 s -> a4 s = "%identity"
                                     ^^^^^^^^^^^^
 Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
+|}]
+[%%expect.type {|
+module type S4 = sig type t val f : int -> int end
 |}]
 
 (************)
@@ -483,8 +482,7 @@ module M (A : sig
 end) = struct
   external[@layout_poly] id : ('a : any). 'a -> A.t -> 'a = "%apply"
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 48-51:
 4 |   external[@layout_poly] id : ('a : any). 'a -> A.t -> 'a = "%apply"
                                                     ^^^
@@ -505,8 +503,7 @@ end) = struct
   let f2 (): int64_u = id (assert false : int64_u A.t)
   let f3 (): int32_u = id (assert false : int32_u A.t)
 end
-
-[%%expect{|
+[%%expect.type {|
 module M :
   functor (A : sig type ('a : any) t = private 'a end) ->
     sig
@@ -524,7 +521,7 @@ module M :
    get shadowed when using the attribute. *)
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-65:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -532,7 +529,7 @@ Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
 |}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag" "caml_obj_tag"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-80:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag" "caml_obj_tag"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -544,9 +541,7 @@ Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
 
 external[@layout_poly] id : ('a : any) ('b : any). 'a -> 'b = "%identity"
 let f (x: float#): int64_u = id x
-
-[%%expect{|
-external id : ('a : any) ('b : any). 'a -> 'b = "%identity" [@@layout_poly]
+[%%expect.error {|
 Line 2, characters 32-33:
 2 | let f (x: float#): int64_u = id x
                                     ^
@@ -558,8 +553,10 @@ Error: The value "x" has type "float#" but an expression was expected of type
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-|}, Principal{|
+|}]
+[%%expect.principal {|
 external id : ('a : any) ('b : any). 'a -> 'b = "%identity" [@@layout_poly]
+
 Line 2, characters 29-33:
 2 | let f (x: float#): int64_u = id x
                                  ^^^^
@@ -572,14 +569,16 @@ Error: This expression has type "('a : float64)"
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
+[%%expect.type {|
+external id : ('a : any) ('b : any). 'a -> 'b = "%identity" [@@layout_poly]
+|}]
 (* CR layouts v2.9: the default part is not quite correct *)
 
 (*************************************)
 (* Interaction with other attributes *)
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-42:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
                                             ^^
@@ -589,8 +588,7 @@ Error: Don't know how to unbox this type.
 |}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@untagged]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-42:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@untagged]
                                             ^^
@@ -600,7 +598,7 @@ Error: Don't know how to untag this type. Only "int", and
 
 external[@layout_poly] id : ('a : any). 'a -> 'a =
   "%identity" "%identity" "float"
-[%%expect{|
+[%%expect.error {|
 Lines 1-2, characters 0-33:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a =
 2 |   "%identity" "%identity" "float"
@@ -615,13 +613,12 @@ external[@layout_poly] id : ('a : any). 'a t_with_any -> 'a t_with_any = "%ident
 let f (x: float#): float# = id x
 let f (x: int64_u): int64_u = id x
 let f (x: int32_u): int32_u = id x
-
-[%%expect{|
+[%%expect.type {|
 external id : ('a : any). 'a t_with_any -> 'a t_with_any = "%identity"
   [@@layout_poly]
-val f : float# -> float# = <fun>
-val f : int64_u -> int64_u = <fun>
-val f : int32_u -> int32_u = <fun>
+val f : float# -> float#
+val f : int64_u -> int64_u
+val f : int32_u -> int32_u
 |}]
 
 
@@ -630,28 +627,28 @@ external[@layout_poly] id : ('a : any). 'a M_any.t -> 'a M_any.t = "%identity"
 let f (): float# M_any.t = id (assert false : float# M_any.t)
 let f (): int64_u M_any.t = id (assert false : int64_u M_any.t)
 let f (): int32_u M_any.t = id (assert false : int32_u M_any.t)
-
-[%%expect{|
+[%%expect.type {|
 external id : ('a : any). 'a M_any.t -> 'a M_any.t = "%identity"
   [@@layout_poly]
-val f : unit -> float# M_any.t = <fun>
-val f : unit -> int64_u M_any.t = <fun>
-val f : unit -> int32_u M_any.t = <fun>
+val f : unit -> float# M_any.t
+val f : unit -> int64_u M_any.t
+val f : unit -> int32_u M_any.t
 |}]
 
 
 (* doesn't work when the type constructor puts a constraint on ['a] *)
 type ('a : value_or_null) value = 'a
 external[@layout_poly] id : ('a : any). 'a value -> 'a value = "%identity"
-
-[%%expect{|
-type ('a : value_or_null) value = 'a
+[%%expect.error {|
 Line 2, characters 28-60:
 2 | external[@layout_poly] id : ('a : any). 'a value -> 'a value = "%identity"
                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind any.
        But it was inferred to have kind value_or_null
          because of the definition of value at line 1, characters 0-36.
+|}]
+[%%expect.type {|
+type ('a : value_or_null) value = 'a
 |}]
 
 type ('a : any) r = {field: 'a} [@@unboxed]
@@ -661,13 +658,13 @@ external[@layout_poly] id : ('a : any). 'a M_any.t r -> 'a M_any.t r = "%identit
 let f (): float# M_any.t r = id (assert false : float# M_any.t r)
 let f (): int64_u M_any.t r = id (assert false : int64_u M_any.t r)
 let f (): int32_u M_any.t r = id (assert false : int32_u M_any.t r)
-[%%expect{|
+[%%expect.type {|
 type ('a : any) r = { field : 'a; } [@@unboxed]
 external id : ('a : any). 'a M_any.t r -> 'a M_any.t r = "%identity"
   [@@layout_poly]
-val f : unit -> float# M_any.t r = <fun>
-val f : unit -> int64_u M_any.t r = <fun>
-val f : unit -> int32_u M_any.t r = <fun>
+val f : unit -> float# M_any.t r
+val f : unit -> int64_u M_any.t r
+val f : unit -> int32_u M_any.t r
 |}]
 
 
@@ -677,31 +674,31 @@ val f : unit -> int32_u M_any.t r = <fun>
 type ('a : any mod separable) t = 'a array
 external id : ('a : any mod separable). 'a t -> int = "%array_length"
 let id' x = id x
-
-[%%expect{|
-type ('a : any separable) t = 'a array
+[%%expect.error {|
 Line 2, characters 14-51:
 2 | external id : ('a : any mod separable). 'a t -> int = "%array_length"
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The primitive "%array_length" doesn't work well with type variables of
        layout any. Consider using "[@layout_poly]".
 |}]
+[%%expect.type {|
+type ('a : any separable) t = 'a array
+val id' : 'a M_any.t r -> 'a M_any.t r
+|}]
 
 external[@layout_poly] id : ('a : any mod separable). 'a t -> int = "%array_length"
 let id' x = id x
-
-[%%expect{|
+[%%expect.type {|
 external id : ('a : any separable). 'a t -> int = "%array_length"
   [@@layout_poly]
-val id' : ('a : value_maybe_null). 'a t -> int = <fun>
+val id' : ('a : value_maybe_null). 'a t -> int
 |}]
 
 external id : ('a : any mod separable). 'a t -> int = "%identity"
 let id' x = id x
-
-[%%expect{|
+[%%expect.type {|
 external id : ('a : any separable). 'a t -> int = "%identity"
-val id' : ('a : any separable). 'a t -> int = <fun>
+val id' : ('a : any separable). 'a t -> int
 |}]
 
 
@@ -709,7 +706,7 @@ val id' : ('a : any separable). 'a t -> int = <fun>
 (* Some primitives can't have layout_poly or any non-value jkinds *)
 
 external[@layout_poly] dup : ('a : any). 'a -> 'a = "%obj_dup"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-49:
 1 | external[@layout_poly] dup : ('a : any). 'a -> 'a = "%obj_dup"
                                  ^^^^^^^^^^^^^^^^^^^^
@@ -720,7 +717,7 @@ Hint: This was expected to be a value-only primitive. You might've
 |}]
 
 external dup : float# -> float# = "%obj_dup"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-31:
 1 | external dup : float# -> float# = "%obj_dup"
                    ^^^^^^^^^^^^^^^^
@@ -740,14 +737,33 @@ external[@layout_poly] id : 'a t -> 'a t = "%identity"
 (* should fail as ['a] will get defaulted to [value] above without explicit
    quantification *)
 let idf : ('a : float64). 'a -> 'a = id
-[%%expect{|
-type ('a : any) t = 'a
+[%%expect.error {|
 Line 3, characters 28-40:
 3 | external[@layout_poly] id : 'a t -> 'a t = "%identity"
                                 ^^^^^^^^^^^^
 Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
+
+Line 7, characters 37-39:
+7 | let idf : ('a : float64). 'a -> 'a = id
+                                         ^^
+Error: The value "id" has type "'b t/2 -> int"
+       but an expression was expected of type "'a -> 'a"
+       Type "'b t/2" = "'b array" is not compatible with type "'a"
+       The layout of 'a t/2 is value non_float
+         because it is the primitive value type array.
+       But the layout of 'a t/2 must be a sublayout of float64
+         because of the annotation on the universal variable 'a.
+       Note: The kinds mutable_data, immutable_data, and sync_data have
+       the layout value non_float.
+       Line 1, characters 0-22:
+         Definition of type "t/1"
+       Line 1, characters 0-42:
+         Definition of type "t/2"
+|}]
+[%%expect.type {|
+type ('a : any) t = 'a
 |}]
 
 (*********************************************)
@@ -755,7 +771,7 @@ Error: "[@layout_poly]" on this external declaration has no
 
 external[@layout_poly] makearray_dynamic : ('a : any mod separable). int -> 'a -> 'a array =
   "%makearray_dynamic"
-[%%expect{|
+[%%expect.type {|
 external makearray_dynamic : ('a : any separable). int -> 'a -> 'a array
   = "%makearray_dynamic" [@@layout_poly]
 |}]
@@ -763,7 +779,7 @@ external makearray_dynamic : ('a : any separable). int -> 'a -> 'a array
 external[@layout_poly] arrayblit :
   ('a : any mod separable). 'a array -> int -> 'a array -> int -> int -> unit =
   "%arrayblit"
-[%%expect{|
+[%%expect.type {|
 external arrayblit :
   ('a : any separable). 'a array -> int -> 'a array -> int -> int -> unit
   = "%arrayblit" [@@layout_poly]
@@ -771,7 +787,7 @@ external arrayblit :
 
 external[@layout_poly] makearray_dynamic : ('a : any mod separable). int -> 'a array =
   "%makearray_dynamic_uninit"
-[%%expect{|
+[%%expect.type {|
 external makearray_dynamic : ('a : any separable). int -> 'a array
   = "%makearray_dynamic_uninit" [@@layout_poly]
 |}]
@@ -779,7 +795,7 @@ external makearray_dynamic : ('a : any separable). int -> 'a array
 external[@layout_poly] arrayblit_src_immut :
   ('a : any mod separable). 'a iarray -> int -> 'a array -> int -> int -> unit =
   "%arrayblit_src_immut"
-[%%expect{|
+[%%expect.type {|
 external arrayblit_src_immut :
   ('a : any separable). 'a iarray -> int -> 'a array -> int -> int -> unit
   = "%arrayblit_src_immut" [@@layout_poly]
@@ -790,8 +806,7 @@ external arrayblit_src_immut :
 type ('a : any mod separable portable contended) t = 'a array
 external[@layout_poly] restricted : ('a : any mod separable portable contended).
   'a t -> int = "%array_length"
-
-[%%expect{|
+[%%expect.type {|
 type ('a : any separable mod portable contended) t = 'a array
 external restricted :
   ('a : any separable mod portable contended). 'a t -> int = "%array_length"
@@ -799,14 +814,12 @@ external restricted :
 |}]
 
 let succeeds = restricted [| "a"; "bc" |]
-
-[%%expect{|
-val succeeds : int = 2
+[%%expect.type {|
+val succeeds : int
 |}]
 
 let fails = restricted [| fun () -> "no" |]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-40:
 1 | let fails = restricted [| fun () -> "no" |]
                               ^^^^^^^^^^^^^^

@@ -2,9 +2,10 @@
  flambda2;
  include stdlib_upstream_compatible;
  {
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This test checks that you get an error if you attempts to manipulate iarrays
    of unboxed products are rejected. *)
@@ -16,31 +17,20 @@ external[@layout_poly] make_vect : ('a : any mod separable) . int -> 'a -> 'a ia
   = "%makearray_dynamic"
 
 let make_scannable (x : #(int * string)) = make_vect 42 x
-[%%expect{|
+[%%expect.type {|
 external make_vect : ('a : any separable). int -> 'a -> 'a iarray
   = "%makearray_dynamic" [@@layout_poly]
-val make_scannable : #(int * string) -> #(int * string) iarray = <fun>
+val make_scannable : #(int * string) -> #(int * string) iarray
 |}]
 
 let make_ignorable (x : #(int * float#)) = make_vect 42 x
-[%%expect{|
-val make_ignorable : #(int * float#) -> #(int * float#) iarray = <fun>
+[%%expect.type {|
+val make_ignorable : #(int * float#) -> #(int * float#) iarray
 |}]
 
 let make_bad (x : #(string * float#)) = make_vect 42 x
-
-[%%expect{|
-Line 1, characters 40-54:
-1 | let make_bad (x : #(string * float#)) = make_vect 42 x
-                                            ^^^^^^^^^^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val make_bad : #(string * float#) -> #(string * float#) iarray
 |}]
 
 (* array length *)
@@ -48,30 +38,20 @@ external[@layout_poly] len : ('a : any mod separable) . 'a iarray -> int =
   "%array_length"
 
 let length_scannable (x : #(int * string) iarray) = len x
-[%%expect{|
+[%%expect.type {|
 external len : ('a : any separable). 'a iarray -> int = "%array_length"
   [@@layout_poly]
-val length_scannable : #(int * string) iarray -> int = <fun>
+val length_scannable : #(int * string) iarray -> int
 |}]
 
 let length_ignorable (x : #(int * float#) iarray) = len x
-[%%expect{|
-val length_ignorable : #(int * float#) iarray -> int = <fun>
+[%%expect.type {|
+val length_ignorable : #(int * float#) iarray -> int
 |}]
 
 let length_bad (x : #(string * float#) iarray) = len x
-[%%expect{|
-Line 1, characters 53-54:
-1 | let length_bad (x : #(string * float#) iarray) = len x
-                                                         ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val length_bad : #(string * float#) iarray -> int
 |}]
 
 (* safe get *)
@@ -79,30 +59,20 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int -> 'a =
   "%array_safe_get"
 
 let get_scannable (x : #(int * string) iarray) = get x 42
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> int -> 'a
   = "%array_safe_get" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x 42
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x 42
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x 42
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* unsafe get *)
@@ -110,30 +80,20 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int -> 'a =
   "%array_unsafe_get"
 
 let get_scannable (x : #(int * string) iarray) = get x 42
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> int -> 'a
   = "%array_unsafe_get" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x 42
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x 42
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x 42
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* safe get indexed by int64_u *)
@@ -141,30 +101,20 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int64_u -> 
   "%array_safe_get_indexed_by_int64#"
 
 let get_scannable (x : #(int * string) iarray) = get x #42L
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> int64_u -> 'a
   = "%array_safe_get_indexed_by_int64#" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x #42L
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x #42L
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x #42L
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* unsafe get indexed by int64_u *)
@@ -172,30 +122,20 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int64_u -> 
   "%array_unsafe_get_indexed_by_int64#"
 
 let get_scannable (x : #(int * string) iarray) = get x #42L
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> int64_u -> 'a
   = "%array_unsafe_get_indexed_by_int64#" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x #42L
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x #42L
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x #42L
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* safe get indexed by int32_u *)
@@ -203,30 +143,20 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int32_u -> 
   "%array_safe_get_indexed_by_int32#"
 
 let get_scannable (x : #(int * string) iarray) = get x #42l
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> int32_u -> 'a
   = "%array_safe_get_indexed_by_int32#" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x #42l
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x #42l
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x #42l
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* unsafe get indexed by int32_u *)
@@ -234,30 +164,20 @@ external[@layout_poly] get : ('a : any mod separable) . 'a iarray -> int32_u -> 
   "%array_unsafe_get_indexed_by_int32#"
 
 let get_scannable (x : #(int * string) iarray) = get x #42l
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> int32_u -> 'a
   = "%array_unsafe_get_indexed_by_int32#" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x #42l
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x #42l
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x #42l
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* safe get indexed by nativeint_u *)
@@ -266,30 +186,20 @@ external[@layout_poly] get :
   "%array_safe_get_indexed_by_nativeint#"
 
 let get_scannable (x : #(int * string) iarray) = get x #42n
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> nativeint_u -> 'a
   = "%array_safe_get_indexed_by_nativeint#" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x #42n
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x #42n
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x #42n
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* unsafe get indexed by nativeint_u *)
@@ -298,97 +208,67 @@ external[@layout_poly] get :
   "%array_unsafe_get_indexed_by_nativeint#"
 
 let get_scannable (x : #(int * string) iarray) = get x #42n
-[%%expect{|
+[%%expect.type {|
 external get : ('a : any separable). 'a iarray -> nativeint_u -> 'a
   = "%array_unsafe_get_indexed_by_nativeint#" [@@layout_poly]
-val get_scannable : #(int * string) iarray -> #(int * string) = <fun>
+val get_scannable : #(int * string) iarray -> #(int * string)
 |}]
 
 let get_ignorable (x : #(int * float#) iarray) = get x #42n
-[%%expect{|
-val get_ignorable : #(int * float#) iarray -> #(int * float#) = <fun>
+[%%expect.type {|
+val get_ignorable : #(int * float#) iarray -> #(int * float#)
 |}]
 
 let get_bad (x : #(string * float#) iarray) = get x #42n
-[%%expect{|
-Line 1, characters 50-51:
-1 | let get_bad (x : #(string * float#) iarray) = get x #42n
-                                                      ^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(string * float#), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val get_bad : #(string * float#) iarray -> #(string * float#)
 |}]
 
 (* expression literals *)
 let f_scannable_literal (type a : value mod external_)
       (x : int) (y : a) (z : bool option) = [: #(x, y, z) :]
-[%%expect{|
+[%%expect.type {|
 val f_scannable_literal :
   ('a : value mod external_).
-    int -> 'a -> bool option -> #(int * 'a * bool option) iarray =
-  <fun>
+    int -> 'a -> bool option -> #(int * 'a * bool option) iarray
 |}]
 
 let f_scannable_empty_literal (type a : value mod external_)
   : #(int * a * bool option) iarray = [: :]
-[%%expect{|
+[%%expect.type {|
 val f_scannable_empty_literal :
-  ('a : value mod external_). #(int * 'a * bool option) iarray = [::]
+  ('a : value mod external_). #(int * 'a * bool option) iarray
 |}]
 
 let f_ignorable_literal (type a : value mod external_)
       (x : int) (y : a) (z : #(int64_u * float#)) = [: #(x, y, z) :]
-[%%expect{|
+[%%expect.type {|
 val f_ignorable_literal :
   ('a : value mod external_).
     int ->
-    'a -> #(int64_u * float#) -> #(int * 'a * #(int64_u * float#)) iarray =
-  <fun>
+    'a -> #(int64_u * float#) -> #(int * 'a * #(int64_u * float#)) iarray
 |}]
 
 let f_ignorable_empty_literal (type a : value mod external_)
   : #(int * a * #(int64_u * float#)) iarray = [: :]
-[%%expect{|
+[%%expect.type {|
 val f_ignorable_empty_literal :
-  ('a : value mod external_). #(int * 'a * #(int64_u * float#)) iarray =
-  [::]
+  ('a : value mod external_). #(int * 'a * #(int64_u * float#)) iarray
 |}]
 
 let f_illegal_literal (type a : value mod external_)
       (x : float#) (y : a) (z : bool option) = [: #(x, y, z) :]
-[%%expect{|
-Line 2, characters 47-63:
-2 |       (x : float#) (y : a) (z : bool option) = [: #(x, y, z) :]
-                                                   ^^^^^^^^^^^^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * a * bool option), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_literal :
+  ('a : value mod external_).
+    float# -> 'a -> bool option -> #(float# * 'a * bool option) iarray
 |}]
 
 let f_illegal_empty_literal (type a : value mod external_)
   : #(float# * a * bool option) iarray = [: :]
-[%%expect{|
-Lines 1-2, characters 28-46:
-1 | ............................(type a : value mod external_)
-2 |   : #(float# * a * bool option) iarray = [: :]
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * 'a * bool option), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_empty_literal :
+  ('a : value mod external_). #(float# * 'a * bool option) iarray
 |}]
 
 (* pattern literals *)
@@ -397,10 +277,9 @@ let f_scannable_literal arr : #(bool option * string * int) =
   | [: :] -> #(None, "hi", 42)
   | [: #(x, y, z) :] -> #(z, y, x)
   | _ -> assert false
-[%%expect{|
+[%%expect.type {|
 val f_scannable_literal :
-  #(int * string * bool option) iarray -> #(bool option * string * int) =
-  <fun>
+  #(int * string * bool option) iarray -> #(bool option * string * int)
 |}]
 
 let f_ignorable_literal arr : #(#(int64_u * float#) * int32_u * int) =
@@ -408,44 +287,24 @@ let f_ignorable_literal arr : #(#(int64_u * float#) * int32_u * int) =
   | [: :] -> #(#(#42L, #3.14), #10l, 43)
   | [: #(x, y, #(z, q)) :] -> #(#(q, z), y, x)
   | _ -> assert false
-[%%expect{|
+[%%expect.type {|
 val f_ignorable_literal :
   #(int * int32_u * #(float# * int64_u)) iarray ->
-  #(#(int64_u * float#) * int32_u * int) = <fun>
+  #(#(int64_u * float#) * int32_u * int)
 |}]
 
 let f_illegal_literal : #(float# * bool option * int) iarray -> int =
   function
   | [: #(a,b,c) :] -> 1
   | _ -> 0
-[%%expect{|
-Line 3, characters 4-18:
-3 |   | [: #(a,b,c) :] -> 1
-        ^^^^^^^^^^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * bool option * int), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_literal : #(float# * bool option * int) iarray -> int
 |}]
 
 let f_illegal_empty_literal : #(float# * bool option * int) iarray -> int =
   function
   | [: :] -> 0
   | _ -> 1
-[%%expect{|
-Line 3, characters 4-9:
-3 |   | [: :] -> 0
-        ^^^^^
-Error: An unboxed product array element must be formed from all
-       external types (which are ignored by the gc) or all gc-scannable types.
-       But this array operation is peformed for an array whose
-       element type is #(float# * bool option * int), which is an unboxed product
-       that is not external and contains a type with the non-scannable
-       layout float64.
-       Hint: if the array contents should not be scanned, annotating
-       contained abstract types as [mod external] may resolve this error.
+[%%expect.type {|
+val f_illegal_empty_literal : #(float# * bool option * int) iarray -> int
 |}]

@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Implicit kinds in signatures. *)
 
@@ -9,8 +10,7 @@ module type S0 = sig
 
   val f : 'elt -> 'elt array
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S0 = sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 
@@ -21,8 +21,7 @@ module M = struct
 
   let f : 'elt -> 'elt array = fun x -> [| x |]
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 
@@ -36,13 +35,11 @@ external file_before_ext : 'file_ext -> unit = "%ignore"
 
 let file_after (x : 'file_after) = [| x |]
 external file_ignore : 'file_ext -> unit = "%ignore"
-
-[%%expect{|
-val file_before : 'file_before -> 'file_before = <fun>
-val file_before_after_name : 'file_after -> 'file_after = <fun>
+[%%expect.type {|
+val file_before : 'file_before -> 'file_before
+val file_before_after_name : 'file_after -> 'file_after
 external file_before_ext : 'file_ext -> unit = "%ignore"
-val file_after : ('file_after : bits64). 'file_after -> 'file_after array =
-  <fun>
+val file_after : ('file_after : bits64). 'file_after -> 'file_after array
 external file_ignore : ('file_ext : word). 'file_ext -> unit = "%ignore"
 |}]
 
@@ -62,8 +59,7 @@ module Structure_order = struct
   type 'box after_box
   external after_ignore : 'ext -> unit = "%ignore"
 end
-
-[%%expect{|
+[%%expect.type {|
 module Structure_order :
   sig
     val before : 'before -> 'before
@@ -85,8 +81,7 @@ module Structure_external = struct
 
   external[@layout_poly] ignore_any : 'ext_any -> unit = "%ignore"
 end
-
-[%%expect{|
+[%%expect.type {|
 module Structure_external :
   sig
     external ignore_any : ('ext_any : any). 'ext_any -> unit = "%ignore"
@@ -111,8 +106,7 @@ module Nested_structures = struct
 
   let outer_after (x : 'nested) = [| x |]
 end
-
-[%%expect{|
+[%%expect.type {|
 module Nested_structures :
   sig
     module Inherits :
@@ -132,8 +126,7 @@ module Mto_struct = struct
     let id (x : 'mto) = x
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module Mto_struct :
   sig
     module type T = sig val id : ('mto : word). 'mto -> 'mto @@ stateless end
@@ -153,8 +146,7 @@ end = struct
     let pack (x : 'from_sig) = [| x |]
   end
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 7-11, characters 6-3:
  7 | ......struct
  8 |   module type T = module type of struct
@@ -224,8 +216,7 @@ module type Sig_default_defines_struct = sig
     let pack (x : 'from_defined_sig) = [| x |]
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module type Sig_default_defines_struct =
   sig
     module type T =
@@ -247,8 +238,7 @@ module Struct_default_used_by_sig = struct
     val pack : 'from_struct -> 'from_struct array
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module Struct_default_used_by_sig :
   sig
     module type S =
@@ -275,8 +265,7 @@ module Local_module = struct
     in
     (module M : S)
 end
-
-[%%expect{|
+[%%expect.type {|
 module Local_module :
   sig
     module type S = sig val id : ('local : word). 'local -> 'local end
@@ -291,8 +280,7 @@ module Structure_conflict = struct
 
   let bad (x : ('conflict : value_or_null)) = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 28-41:
 4 |   let bad (x : ('conflict : value_or_null)) = x
                                 ^^^^^^^^^^^^^
@@ -318,8 +306,7 @@ module Boundary = struct
     let fresh (x : 'boundary) = x
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module Boundary :
   sig
     module Source :
@@ -337,14 +324,14 @@ module Boundary :
 module type S1 = sig
   [@@@implicit_kind: 'a]
 end
-
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 2-24:
 2 |   [@@@implicit_kind: 'a]
       ^^^^^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
+|}]
+[%%expect.type {|
 module type S1 = sig end
 |}]
 
@@ -353,15 +340,14 @@ module type S1 = sig end
 module type S2 = sig
   [@@@implicit_kind: int]
 end
-
-
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 2-25:
 2 |   [@@@implicit_kind: int]
       ^^^^^^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
+|}]
+[%%expect.type {|
 module type S2 = sig end
 |}]
 
@@ -372,8 +358,7 @@ module type S3 = sig
 
   val x : 'a -> 'a
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 27-28:
 2 |   [@@@implicit_kind: ('a : _)]
                                ^
@@ -386,13 +371,14 @@ module type S4 = sig
 
   val a : _ -> _
 end
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 2-34:
 2 |   [@@@implicit_kind: (_ : bits32)]
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "implicit_kind".
   implicit_kind attribute expects: ('var1 : jkind1) * ('var2 : jkind2) ...
-
+|}]
+[%%expect.type {|
 module type S4 = sig val a : 'a -> 'b end
 |}]
 
@@ -404,7 +390,7 @@ module type S5 = sig
 
   val e : 'a array -> int
 end
-[%%expect{|
+[%%expect.type {|
 module type S5 = sig val e : ('a : value mod external_). 'a array -> int end
 |}]
 
@@ -415,7 +401,7 @@ module type S6 = sig
   val x : unit -> 'no
 end
 (* CR with-kinds: internal ticket 6215. *)
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 48-58:
 2 |   [@@@implicit_kind: ('no : immutable_data with int -> int)]
                                                     ^^^^^^^^^^
@@ -430,8 +416,7 @@ module type S7 = sig
 
   val f : 'a -> 'b -> #('a * 'b)
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S7 =
   sig val f : ('a : immediate) ('b : bits64). 'a -> 'b -> #('a * 'b) end
 |}]
@@ -444,8 +429,7 @@ module type S8 = sig
   type 't t = { x : 't }
   val f : 'a t -> 'a
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S8 =
   sig
     type ('t : word & value) t = { x : 't; }
@@ -461,8 +445,7 @@ module type S9 = sig
   val f : 'a array -> 'a
   val g : 'b array -> 'b
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S9 =
   sig val f : 'a array -> 'a val g : ('b : bits64). 'b array -> 'b end
 |}]
@@ -478,8 +461,7 @@ module type S10 = sig
     val f : 'outer -> 'inner -> 'outer * 'inner array
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S10 =
   sig
     module M :
@@ -504,8 +486,7 @@ module type Extended = sig
 
   val transform : 't -> 't array
 end
-
-[%%expect{|
+[%%expect.type {|
 module type Base = sig val process : ('t : bits64). 't -> 't end
 module type Extended =
   sig
@@ -523,8 +504,7 @@ module type S11 = sig
     val get : unit -> 'elem
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S11 =
   sig
     module F :
@@ -544,8 +524,7 @@ module type S12 = sig
 
   val after : 'a -> 'a
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S12 =
   sig
     val before : ('a : immediate). 'a -> 'a
@@ -561,8 +540,7 @@ module type S13 = sig
 
   val f : 'x -> 'y -> 'x * 'y array
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S13 =
   sig val f : ('x : immediate) ('y : bits64). 'x -> 'y -> 'x * 'y array end
 |}]
@@ -575,8 +553,7 @@ module type S14 = sig
 
   val f : 'a -> 'b -> 'b list
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S14 =
   sig val f : ('a : float32) ('b : immediate). 'a -> 'b -> 'b list end
 |}]
@@ -596,8 +573,7 @@ module type S15 = sig
 
   val outer_after : 't -> 't
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S15 =
   sig
     val outer : ('t : bits64). 't -> 't
@@ -616,8 +592,7 @@ module type S16 = sig
   val f : 'a -> 'b -> 'c -> 'b array
   val g : 'a -> 'c list
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S16 =
   sig
     val f :
@@ -632,15 +607,15 @@ module type S17 = sig
   [@@@implicit_kind: ('a : value mod immutable)]
   val i : ('a : value mod external_) -> 'a
 end
-
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 10-36:
 3 |   val i : ('a : value mod external_) -> 'a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value mod external_'
   but was inferred to have kind `value mod immutable external_'.
-
+|}]
+[%%expect.error {|
 Line 3, characters 10-36:
 3 |   val i : ('a : value mod external_) -> 'a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -658,15 +633,15 @@ module type S18 = sig
 
   val i : ('a : value) -> 'a
 end
-
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 10-22:
 4 |   val i : ('a : value) -> 'a
               ^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value'
   but was inferred to have kind `value mod immutable'.
-
+|}]
+[%%expect.type {|
 module type S18 = sig val i : ('a : value mod immutable). 'a -> 'a end
 |}]
 
@@ -677,8 +652,7 @@ module type S19 = sig
 
   val j : ('a : value mod stateless) . 'b -> 'a
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 12-13:
 4 |   val j : ('a : value mod stateless) . 'b -> 'a
                 ^
@@ -696,8 +670,7 @@ module type S20 = sig
   val get : 'a t -> 'a
   val geti : 'c t -> 'c
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 12-14:
 5 |   val get : 'a t -> 'a
                 ^^
@@ -713,8 +686,7 @@ module type S21 = sig
 
   val how : ([> `bad] as 'a) -> 'a
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 26-27:
 4 |   val how : ([> `bad] as 'a) -> 'a
                               ^
@@ -733,8 +705,7 @@ module type S21_alias_annot = sig
 
   val bad_alias : (('b : value) as 'a) -> 'a
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 36-37:
 4 |   val bad_alias : (('b : value) as 'a) -> 'a
                                         ^
@@ -757,7 +728,7 @@ module type S22 = sig
 end
 
 (* CR jkinds: this does not display that ['b : bits32]. Internal ticket 6216. *)
-[%%expect{|
+[%%expect.type {|
 module type S22 =
   sig
     type 'a t constraint 'a = #('b * 'b)
@@ -772,8 +743,7 @@ module type S23 = sig
 
   type exs = | T : 'a -> exs
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S23 = sig type exs = T : ('a : float64). 'a -> exs end
 |}]
 
@@ -790,8 +760,7 @@ module type S24 = sig
 
   val f : 'null t -> unit
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S24 = sig type 'a t constraint 'a = int val f : int t -> unit end
 |}]
 
@@ -802,8 +771,7 @@ module type S25 = sig
 
   val f : 'w . 'w -> 'w
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S25 = sig val f : ('w : word). 'w -> 'w end
 |}]
 
@@ -814,8 +782,7 @@ module type S26 = sig
 
   type record = { f : 'w . 'w -> 'w }
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S26 = sig type record = { f : ('w : word). 'w -> 'w; } end
 |}]
 
@@ -826,8 +793,7 @@ module type S27 = sig
 
   val f : ('w . 'w -> 'w) -> unit
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S27 = sig val f : (('w : word). 'w -> 'w) -> unit end
 |}]
 
@@ -840,8 +806,7 @@ module type S28 = sig
     let x (a : 'w) = a
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S28 =
   sig
     module type Evil = sig val x : ('w : word). 'w -> 'w @@ stateless end
@@ -857,8 +822,7 @@ module type S29 = sig
     let x (a : 'v) = a + 2
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S29 =
   sig module type VeryEvil = sig val x : int -> int @@ portable end end
 |}]
@@ -871,8 +835,7 @@ module M2 = struct
 
   let x (a : 'v) = a + 3
 end
-
-[%%expect{|
+[%%expect.type {|
 module M2 : sig val x : int -> int end
 |}]
 
@@ -883,8 +846,7 @@ module type S30 = sig
 
   type 'w t constraint 'w = int
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 23-31:
 4 |   type 'w t constraint 'w = int
                            ^^^^^^^^
@@ -903,8 +865,7 @@ module type S31 = sig
 
   type 'v t constraint 'v = int
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S31 = sig type 'a t constraint 'a = int end
 |}]
 
@@ -917,8 +878,7 @@ module type S32 = sig
 
   val g : 'b -> 'a
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S32 = sig val f : 'a -> 'b val g : 'b ('a : word). 'b -> 'a end
 |}]
 
@@ -928,8 +888,7 @@ class type s33 = object
   [@@@implicit_kind: ('a : immediate)]
   method f : unit -> 'a
 end
-
-[%%expect{|
+[%%expect.type {|
 class type s33 = object method f : unit -> 'a end
 |}]
 
@@ -940,8 +899,7 @@ module type S34 = sig
 
   external ignore : 'a -> unit = "%ignore"
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S34 =
   sig external ignore : ('a : word). 'a -> unit = "%ignore" end
 |}]
@@ -953,14 +911,14 @@ module type S35_fail = sig
 
   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
 end
-
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 34-44:
 4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
                                       ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `word'.
-
+|}]
+[%%expect.error {|
 Line 4, characters 34-52:
 4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
                                       ^^^^^^^^^^^^^^^^^^
@@ -974,8 +932,7 @@ module type S35_fail2 = sig
 
   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 36-37:
 4 |   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
                                         ^
@@ -989,8 +946,7 @@ module type S35_succeed = sig
 
   external[@layout_poly] ignore : 'a -> unit = "%ignore"
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S35_succeed =
   sig
     external ignore : ('a : any). 'a -> unit = "%ignore" [@@layout_poly]
@@ -1004,8 +960,7 @@ module type S36 = sig
 
   type ('a : value_or_null) t = 'a list
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 8-26:
 4 |   type ('a : value_or_null) t = 'a list
             ^^^^^^^^^^^^^^^^^^
@@ -1019,8 +974,7 @@ module type S36' = sig
 
   type ('a : any) t = 'a list
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 8-16:
 4 |   type ('a : any) t = 'a list
             ^^^^^^^^
@@ -1034,8 +988,7 @@ module type S36'' = sig
 
   type ('a : word) t = 'a list
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 8-17:
 4 |   type ('a : word) t = 'a list
             ^^^^^^^^^
@@ -1053,8 +1006,7 @@ module type S37 = sig
   end
   val f : 't -> 't
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S37 =
   sig
     module type Inner = sig val id : ('t : word). 't -> unit @@ stateless end
@@ -1069,8 +1021,7 @@ module type S38_explicit = sig
     | F32 : float# t
     | I32 : int# t
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S38_explicit =
   sig type ('a : any) t = F32 : float# t | I32 : int# t end
 |}]
@@ -1084,8 +1035,7 @@ module type S38_implicit = sig
     | F32 : float# t
     | I32 : int# t
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S38_implicit =
   sig type ('a : any) t = F32 : float# t | I32 : int# t end
 |}]

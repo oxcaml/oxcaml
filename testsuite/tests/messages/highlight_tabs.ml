@@ -1,12 +1,13 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 		let x = abc
 ;;
-[%%expect{|
-Line 1, characters 10-13:
-1 | 		let x = abc
+[%%expect.error {|
+Line 3, characters 10-13:
+3 | 		let x = abc
     		        ^^^
 Error: Unbound value "abc"
 Hint:   Did you mean "abs"?

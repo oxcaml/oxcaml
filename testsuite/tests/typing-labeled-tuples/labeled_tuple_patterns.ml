@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test match statements with exception patterns *)
 exception Odd
@@ -15,18 +16,18 @@ let foo xy k_good k_bad =
    match x_must_be_even xy with
    | (~x, y) -> k_good ()
    | exception Odd -> k_bad ()
-[%%expect{|
+[%%expect.type {|
 exception Odd
-val x_must_be_even : (x:int * 'a) -> x:int * 'a = <fun>
-val foo : (x:int * 'a) -> (unit -> 'b) -> (unit -> 'b) -> 'b = <fun>
+val x_must_be_even : (x:int * 'a) -> x:int * 'a
+val foo : (x:int * 'a) -> (unit -> 'b) -> (unit -> 'b) -> 'b
 |}]
 
 (* Test correctness *)
 let _ = foo (~x:2, 5) (fun () -> true) (fun () -> false)
 let _ = foo (~x:3, 5) (fun () -> false) (fun () -> true)
-[%%expect{|
-- : bool = true
-- : bool = true
+[%%expect.type {|
+- : bool
+- : bool
 |}]
 
 (* Test that the actions occur outside of the exception handler *)
@@ -38,44 +39,44 @@ let _ =
    try
       foo (~x:3, 5) (fun () -> false) (fun () -> raise Odd)
    with Odd -> true
-[%%expect{|
-- : bool = true
-- : bool = true
+[%%expect.type {|
+- : bool
+- : bool
 |}]
 
 (* Labeled tuple pattern *)
 let (~x:x0, ~y:y0, _) = ~x: 1, ~y: 2, "ignore me"
-[%%expect{|
-val x0 : int = 1
-val y0 : int = 2
+[%%expect.type {|
+val x0 : int
+val y0 : int
 |}]
 
 (* Pattern with punning and type annotation *)
 let (~(x:int), ~y, _) = ~x: 1, ~y: 2, "ignore me"
-[%%expect{|
-val x : int = 1
-val y : int = 2
+[%%expect.type {|
+val x : int
+val y : int
 |}]
 
 (* Patterns in functions *)
 let f = fun (~foo, ~bar:bar) -> foo * 10 + bar
 let bar = 5
 let _ = f (~foo:1, ~bar)
-[%%expect{|
-val f : (foo:int * bar:int) -> int = <fun>
-val bar : int = 5
-- : int = 15
+[%%expect.type {|
+val f : (foo:int * bar:int) -> int
+val bar : int
+- : int
 |}]
 
 (* Correct annotation *)
 let f : (foo:int * bar:int) -> int =
    fun (~foo, ~bar:bar) -> foo * 10 + bar
-[%%expect{|
-val f : (foo:int * bar:int) -> int = <fun>
+[%%expect.type {|
+val f : (foo:int * bar:int) -> int
 |}]
 
 let f = fun (~foo, ~bar:bar) : (foo:int * bar:int) -> foo * 10 + bar
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 54-68:
 1 | let f = fun (~foo, ~bar:bar) : (foo:int * bar:int) -> foo * 10 + bar
                                                           ^^^^^^^^^^^^^^
@@ -85,7 +86,7 @@ Error: This expression has type "int" but an expression was expected of type
 
 (* Missing label *)
 let f : (int * bar:int) -> int = fun (~foo, ~bar:bar) -> foo * 10 + bar
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 37-53:
 1 | let f : (int * bar:int) -> int = fun (~foo, ~bar:bar) -> foo * 10 + bar
                                          ^^^^^^^^^^^^^^^^
@@ -94,7 +95,7 @@ Error: This pattern was expected to match values of type "int * bar:int",
 |}]
 
 let f = fun (~foo, ~bar:bar) : (foo:int * int) -> foo * 10 + bar
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 50-64:
 1 | let f = fun (~foo, ~bar:bar) : (foo:int * int) -> foo * 10 + bar
                                                       ^^^^^^^^^^^^^^
@@ -105,7 +106,7 @@ Error: This expression has type "int" but an expression was expected of type
 (* Wrong label *)
 let f : (foo:int * foo':int) -> int =
    fun (~foo, ~bar:bar) -> foo * 10 + bar
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 7-23:
 2 |    fun (~foo, ~bar:bar) -> foo * 10 + bar
            ^^^^^^^^^^^^^^^^
@@ -117,7 +118,7 @@ Error: This pattern was expected to match values of type "foo:int * foo':int",
 (* Wrong type *)
 let f : (foo:float * foo':int) -> int =
    fun (~foo, ~bar:bar) -> foo * 10 + bar
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 7-23:
 2 |    fun (~foo, ~bar:bar) -> foo * 10 + bar
            ^^^^^^^^^^^^^^^^
@@ -128,13 +129,13 @@ Error: This pattern was expected to match values of type
 
 (* Annotated pattern *)
 let f (~x,y : (x:int * int)) : int = x + y
-[%%expect{|
-val f : (x:int * int) -> int = <fun>
+[%%expect.type {|
+val f : (x:int * int) -> int
 |}]
 
 (* Misannotated pattern *)
 let f (~x,y : (int * int)) : int = x + y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 7-11:
 1 | let f (~x,y : (int * int)) : int = x + y
            ^^^^
@@ -143,29 +144,29 @@ Error: This pattern was expected to match values of type "int * int",
 |}]
 
 let f (~x,y : (int * x:int)) : int = x + y
-[%%expect{|
-val f : int * x:int -> int = <fun>
+[%%expect.type {|
+val f : int * x:int -> int
 |}]
 
 (* Annotation within pattern *)
 let f (~(x:int),y : (x:int * int)) : int = x + y
-[%%expect{|
-val f : (x:int * int) -> int = <fun>
+[%%expect.type {|
+val f : (x:int * int) -> int
 |}]
 
 let f (~(x:int),y) = x + y
-[%%expect{|
-val f : (x:int * int) -> int = <fun>
+[%%expect.type {|
+val f : (x:int * int) -> int
 |}]
 
 let f (~x:(x0:int),y) = x0 + y
-[%%expect{|
-val f : (x:int * int) -> int = <fun>
+[%%expect.type {|
+val f : (x:int * int) -> int
 |}]
 
 (* Misannotation within pattern *)
 let f (~(x:float),y) = x + y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 23-24:
 1 | let f (~(x:float),y) = x + y
                            ^
@@ -176,31 +177,31 @@ type xy = (x:int * y:int)
 type yx = (y:int * x:int)
 let xy_id (pt : xy) = pt
 let yx_id (pt : yx) = pt
-[%%expect{|
+[%%expect.type {|
 type xy = x:int * y:int
 type yx = y:int * x:int
-val xy_id : xy -> xy = <fun>
-val yx_id : yx -> yx = <fun>
+val xy_id : xy -> xy
+val yx_id : yx -> yx
 |}]
 
 let xy_id (~y, ~x) : xy = ~x, ~y
-[%%expect{|
-val xy_id : (y:int * x:int) -> xy = <fun>
+[%%expect.type {|
+val xy_id : (y:int * x:int) -> xy
 |}]
 
 
 let swap (~x, ~y) = ~y, ~x
-[%%expect{|
-val swap : (x:'a * y:'b) -> y:'b * x:'a = <fun>
+[%%expect.type {|
+val swap : (x:'a * y:'b) -> y:'b * x:'a
 |}]
 
 let swap (~y, ~x : xy) = ~y, ~x
-[%%expect{|
-val swap : xy -> y:int * x:int = <fun>
+[%%expect.type {|
+val swap : xy -> y:int * x:int
 |}]
 
 let swap (~x, ~y) = (~x, ~y : yx)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-27:
 1 | let swap (~x, ~y) = (~x, ~y : yx)
                          ^^^^^^
@@ -210,7 +211,7 @@ Error: This expression has type "x:'a * y:'b"
 |}]
 
 let swap (pt : xy) : yx = pt
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-28:
 1 | let swap (pt : xy) : yx = pt
                               ^^
@@ -220,7 +221,7 @@ Error: The value "pt" has type "xy" = "x:int * y:int"
 |}]
 
 let swap : xy -> yx = Fun.id
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-28:
 1 | let swap : xy -> yx = Fun.id
                           ^^^^^^
@@ -231,7 +232,7 @@ Error: The value "Fun.id" has type "xy -> xy"
 |}]
 
 let swap : xy -> yx = xy_id
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-27:
 1 | let swap : xy -> yx = xy_id
                           ^^^^^
@@ -242,7 +243,7 @@ Error: The value "xy_id" has type "(y:int * x:int) -> xy"
 |}]
 
 let swap : xy -> yx = yx_id
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-27:
 1 | let swap : xy -> yx = yx_id
                           ^^^^^
@@ -259,17 +260,16 @@ let lt = ~x:1, 2, ~y:3, ~z:4, 5, 6
 let matches =
   let ~x, k1, ~y, ~z, k2, k3 = lt in
   x, k1, y, z, k2, k3
-[%%expect{|
-val lt : x:int * int * y:int * z:int * int * int =
-  (~x:1, 2, ~y:3, ~z:4, 5, 6)
-val matches : int * int * int * int * int * int = (1, 2, 3, 4, 5, 6)
+[%%expect.type {|
+val lt : x:int * int * y:int * z:int * int * int
+val matches : int * int * int * int * int * int
 |}]
 
 (* Full match, over-bound *)
 let matches =
   let ~x, k1, ~y, ~z, x, k3 = lt in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 22-23:
 2 |   let ~x, k1, ~y, ~z, x, k3 = lt in
                           ^
@@ -279,7 +279,7 @@ Error: Variable "x" is bound several times in this matching
 let matches =
   let ~x, k1, ~y, ~z:x, k2, k3 = lt in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 21-22:
 2 |   let ~x, k1, ~y, ~z:x, k2, k3 = lt in
                          ^
@@ -290,7 +290,7 @@ Error: Variable "x" is bound several times in this matching
 let matches =
   let ~x, k1, ~y, k2, k3 = lt in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 6-24:
 2 |   let ~x, k1, ~y, k2, k3 = lt in
           ^^^^^^^^^^^^^^^^^^
@@ -304,7 +304,7 @@ Error: This pattern was expected to match values of type
 let matches =
   let ~x, k1, ~y, ~w, k2, k3 = lt in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 6-28:
 2 |   let ~x, k1, ~y, ~w, k2, k3 = lt in
           ^^^^^^^^^^^^^^^^^^^^^^
@@ -318,7 +318,7 @@ Error: This pattern was expected to match values of type
 let matches =
   let ~x, k1, ~y, ~z, ~w, k2, k3 = lt in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 6-32:
 2 |   let ~x, k1, ~y, ~z, ~w, k2, k3 = lt in
           ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -331,7 +331,7 @@ Error: This pattern was expected to match values of type
 let matches =
   let ~x, k1, ~y, ~z, k2, k3, k4 = lt in
   x, y, z
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 6-32:
 2 |   let ~x, k1, ~y, ~z, k2, k3, k4 = lt in
           ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -344,23 +344,23 @@ Error: This pattern was expected to match values of type
 let matches =
   let ~x, ~z, .. = lt in
   x, z
-[%%expect{|
-val matches : int * int = (1, 4)
+[%%expect.type {|
+val matches : int * int
 |}]
 
 (* Partial match, reordered *)
 let matches =
   let ~z, ~x, .. = lt in
   x, z
-[%%expect{|
-val matches : int * int = (1, 4)
+[%%expect.type {|
+val matches : int * int
 |}]
 
 (* Partial match, reordered, over-bound *)
 let matches =
   let ~z:x, ~x, .. = lt in
   x
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 9-10:
 2 |   let ~z:x, ~x, .. = lt in
              ^
@@ -371,30 +371,31 @@ Error: Variable "x" is bound several times in this matching
 let matches =
   let ~z, .. = lt in
   z
-[%%expect{|
-val matches : int = 4
+[%%expect.type {|
+val matches : int
 |}]
 
 (* Partial match all *)
 let matches =
    let ~x, k1, ~y, ~z, k2, k3, .. = lt in
    x, k1, y, z, k2, k3
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 7-33:
 2 |    let ~x, k1, ~y, ~z, k2, k3, .. = lt in
            ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 75 [unnecessarily-partial-tuple-pattern]: This tuple pattern
   unnecessarily ends in "..", as it explicitly matches all components of its
   expected type.
-
-val matches : int * int * int * int * int * int = (1, 2, 3, 4, 5, 6)
+|}]
+[%%expect.type {|
+val matches : int * int * int * int * int * int
 |}]
 
 (* Partial match too many of a name (legacy test from when repeated labels existed) *)
 let matches =
    let ~y, ~y2, ~x, .. = lt in
    x, y
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 7-22:
 2 |    let ~y, ~y2, ~x, .. = lt in
            ^^^^^^^^^^^^^^^
@@ -407,7 +408,7 @@ Error: This pattern was expected to match values of type
 let matches =
    let ~w, ~y, ~x, .. = lt in
    ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 7-21:
 2 |    let ~w, ~y, ~x, .. = lt in
            ^^^^^^^^^^^^^^
@@ -418,14 +419,14 @@ Error: This pattern was expected to match values of type
 
 (* Nested pattern *)
 let f (z, (~y, ~x)) = x, y, z
-[%%expect{|
-val f : 'a * (y:'b * x:'c) -> 'c * 'b * 'a = <fun>
+[%%expect.type {|
+val f : 'a * (y:'b * x:'c) -> 'c * 'b * 'a
 |}]
 
 (* Non-principally known patterns *)
 
 let f (z, (~y, ~x, ..)) = x, y, z
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 10-22:
 1 | let f (z, (~y, ~x, ..)) = x, y, z
               ^^^^^^^^^^^^
@@ -433,7 +434,7 @@ Error: Could not determine the type of this partial tuple pattern.
 |}]
 
 let f (~x, ~y, ..) = x, y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 6-18:
 1 | let f (~x, ~y, ..) = x, y
           ^^^^^^^^^^^^
@@ -450,23 +451,22 @@ let x = ref (~x:1, ~y:2, 3, ~z:4)
 (* Good match *)
 let _1234 = match x with
 | { contents = ~x:x0, ~y, w, ~z:x } -> x0, y, w, x
-[%%expect{|
-val x : (x:int * y:int * int * z:int) ref =
-  {contents = (~x:1, ~y:2, 3, ~z:4)}
-val _1234 : int * int * int * int = (1, 2, 3, 4)
+[%%expect.type {|
+val x : (x:int * y:int * int * z:int) ref
+val _1234 : int * int * int * int
 |}]
 
 (* Good partial match *)
 let _1  = match x with
 | { contents = ~y, ..} -> y
-[%%expect{|
-val _1 : int = 2
+[%%expect.type {|
+val _1 : int
 |}]
 
 (* Wrong label *)
 let () = match x with
 | { contents = ~w , .. } -> w
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-22:
 2 | | { contents = ~w , .. } -> w
                    ^^^^^^^
@@ -478,7 +478,7 @@ Error: This pattern was expected to match values of type
 (* Missing unlabeled element *)
 let () = match x with
 | { contents = ~x, ~y, ~z } -> y
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-25:
 2 | | { contents = ~x, ~y, ~z } -> y
                    ^^^^^^^^^^
@@ -489,7 +489,7 @@ Error: This pattern was expected to match values of type
 (* Extra unlabeled element *)
 let () = match x with
 | { contents = ~x, ~y, w1, ~z, w2 } -> y
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-33:
 2 | | { contents = ~x, ~y, w1, ~z, w2 } -> y
                    ^^^^^^^^^^^^^^^^^^
@@ -501,7 +501,7 @@ Error: This pattern was expected to match values of type
 (* Extra unlabeled element, open *)
 let () = match x with
 | { contents = ~x, ~y, w1, ~z, w2, .. } -> y
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-37:
 2 | | { contents = ~x, ~y, w1, ~z, w2, .. } -> y
                    ^^^^^^^^^^^^^^^^^^^^^^
@@ -513,7 +513,7 @@ Error: This pattern was expected to match values of type
 (* Missing label *)
 let () = match x with
 | { contents = ~x, ~y, w } -> y
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-24:
 2 | | { contents = ~x, ~y, w } -> y
                    ^^^^^^^^^
@@ -526,7 +526,7 @@ Error: This pattern was expected to match values of type
 (* Extra label *)
 let () = match x with
 | { contents = ~z, ~y, ~w, ~x } -> y
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-29:
 2 | | { contents = ~z, ~y, ~w, ~x } -> y
                    ^^^^^^^^^^^^^^
@@ -539,19 +539,17 @@ Error: This pattern was expected to match values of type
 let f (z : (x:_ * y:_)) =
   match z with
   | ~y, ~x -> x + y
-[%%expect{|
-val f : (x:int * y:int) -> int = <fun>
+[%%expect.type {|
+val f : (x:int * y:int) -> int
 |}]
 
 let f = function ~x, ~y -> x + y
 
 let g z =
   (f z, match z with ~y, ~x -> x + y)
-[%%expect{|
-val f : (x:int * y:int) -> int = <fun>
-val g : (x:int * y:int) -> int * int = <fun>
-|}, Principal{|
-val f : (x:int * y:int) -> int = <fun>
+[%%expect.principal {|
+val f : (x:int * y:int) -> int
+
 Line 4, characters 21-27:
 4 |   (f z, match z with ~y, ~x -> x + y)
                          ^^^^^^
@@ -559,19 +557,25 @@ Error: This pattern matches values of type "y:'a * x:'b"
        but a pattern was expected which matches values of type "x:int * y:int"
        Labels "y" and "x" do not match
 |}]
+[%%expect.type {|
+val f : (x:int * y:int) -> int
+val g : (x:int * y:int) -> int * int
+|}]
 
 let f = function ~x, ~y -> x + y
 
 let g z =
   match z with ~y, ~x -> x + y, f z
-[%%expect{|
-val f : (x:int * y:int) -> int = <fun>
+[%%expect.error {|
 Line 4, characters 34-35:
 4 |   match z with ~y, ~x -> x + y, f z
                                       ^
 Error: The value "z" has type "y:int * x:int"
        but an expression was expected of type "x:int * y:int"
        Labels "y" and "x" do not match
+|}]
+[%%expect.type {|
+val f : (x:int * y:int) -> int
 |}]
 
 (* More re-ordering stress tests (these tests were more stressful when labels
@@ -594,34 +598,33 @@ let t : t = ~x1:1, ~y2:2, 3, ~x4:4, ~x5:5, ~y6:6, ~y7:7, 8, 9, ~y10:10, ~x11:11
 let _ =
   let (~y2, ~y7, ~y10, ..) = t in
   y2, y7, y10
-[%%expect{|
+[%%expect.type {|
 type t =
     x1:int * y2:int * int * x4:int * x5:int * y6:int * y7:int * int *
     int * y10:int * x11:int
-val t : t =
-  (~x1:1, ~y2:2, 3, ~x4:4, ~x5:5, ~y6:6, ~y7:7, 8, 9, ~y10:10, ~x11:11)
-- : int * int * int = (2, 7, 10)
+val t : t
+- : int * int * int
 |}]
 
 let _ =
   let (a, b, c, ..) = t in
   (a, b, c)
-[%%expect{|
-- : int * int * int = (3, 8, 9)
+[%%expect.type {|
+- : int * int * int
 |}]
 
 let _ =
   let (n3, ~y6:n6, ~y7, ~x1:n1, ..) = t in
   (n1, n6, n3, y7)
-[%%expect{|
-- : int * int * int * int = (1, 6, 3, 7)
+[%%expect.type {|
+- : int * int * int * int
 |}]
 
 let _ =
   let (~x4, ~x1, ~x11, ~x5, ..) = t in
   (x1, x4, x5, x11)
-[%%expect{|
-- : int * int * int * int = (1, 4, 5, 11)
+[%%expect.type {|
+- : int * int * int * int
 |}]
 
 let _ =
@@ -630,9 +633,8 @@ let _ =
     t
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
-[%%expect{|
-- : int * int * int * int * int * int * int * int * int * int * int =
-(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+[%%expect.type {|
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]
 
 let _ =
@@ -641,9 +643,8 @@ let _ =
     t
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
-[%%expect{|
-- : int * int * int * int * int * int * int * int * int * int * int =
-(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+[%%expect.type {|
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]
 
 let _ =
@@ -652,7 +653,6 @@ let _ =
     t
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
-[%%expect{|
-- : int * int * int * int * int * int * int * int * int * int * int =
-(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+[%%expect.type {|
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]

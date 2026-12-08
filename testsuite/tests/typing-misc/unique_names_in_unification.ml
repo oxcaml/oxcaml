@@ -1,24 +1,26 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 type t = A
 let x = A
 module M = struct
   type t = B
   let f: t -> t = fun B -> x
 end;;
-
-[%%expect{|
-type t = A
-val x : t = A
-Line 5, characters 27-28:
-5 |   let f: t -> t = fun B -> x
+[%%expect.error {|
+Line 6, characters 27-28:
+6 |   let f: t -> t = fun B -> x
                                ^
 Error: The value "x" has type "t/2" but an expression was expected of type "t/1"
-       Line 4, characters 2-12:
+       Line 5, characters 2-12:
          Definition of type "t/1"
-       Line 1, characters 0-10:
+       Line 2, characters 0-10:
          Definition of type "t/2"
+|}]
+[%%expect.type {|
+type t = A
+val x : t
 |}]
 
 module M = struct type t = B end
@@ -29,10 +31,7 @@ module N = struct
   end
   let f : M.t -> M.t = fun M.C -> y
 end;;
-
-[%%expect{|
-module M : sig type t = B end
-val y : M.t = M.B
+[%%expect.error {|
 Line 7, characters 34-35:
 7 |   let f : M.t -> M.t = fun M.C -> y
                                       ^
@@ -43,27 +42,31 @@ Error: The value "y" has type "M/2.t" but an expression was expected of type
        Line 1, characters 0-32:
          Definition of module "M/2"
 |}]
+[%%expect.type {|
+module M : sig type t = B end
+val y : M.t
+|}]
 
 type t = D
 let f: t -> t = fun D -> x;;
-
-
-[%%expect{|
-type t = D
+[%%expect.error {|
 Line 2, characters 25-26:
 2 | let f: t -> t = fun D -> x;;
                              ^
 Error: The value "x" has type "t/2" but an expression was expected of type "t/1"
        Line 1, characters 0-10:
          Definition of type "t/1"
-       Line 1, characters 0-10:
+       Line 2, characters 0-10:
          Definition of type "t/2"
+|}]
+[%%expect.type {|
+type t = D
 |}]
 
 type ttt
 type ttt = A of ttt | B of uuu
 and uuu  = C of uuu | D of ttt;;
-[%%expect{|
+[%%expect.type {|
 type ttt
 type ttt = A of ttt | B of uuu
 and uuu = C of uuu | D of ttt
@@ -71,8 +74,7 @@ and uuu = C of uuu | D of ttt
 
 type nonrec ttt = X of ttt
 let x: ttt = let rec y = A y in y;;
-[%%expect{|
-type nonrec ttt = X of ttt
+[%%expect.error {|
 Line 2, characters 32-33:
 2 | let x: ttt = let rec y = A y in y;;
                                     ^
@@ -82,4 +84,7 @@ Error: The value "y" has type "ttt/2" but an expression was expected of type
          Definition of type "ttt/1"
        Line 2, characters 0-30:
          Definition of type "ttt/2"
+|}]
+[%%expect.type {|
+type nonrec ttt = X of ttt
 |}]

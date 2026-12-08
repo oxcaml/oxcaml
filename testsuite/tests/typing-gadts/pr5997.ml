@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type (_, _) comp =
   | Eq : ('a, 'a) comp
@@ -18,17 +19,18 @@ end = struct
 end;;
 
 match M.comp with | Diff -> false;;
-[%%expect{|
-type (_, _) comp = Eq : ('a, 'a) comp | Diff : ('a, 'b) comp
-module U : sig type t = T end
-module M : sig type t = T val comp : (U.t, t) comp end
-Line 16, characters 0-33:
-16 | match M.comp with | Diff -> false;;
+[%%expect.warn {|
+Line 18, characters 0-33:
+18 | match M.comp with | Diff -> false;;
      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
-
-Exception: Match_failure ("", 16, 0).
+|}]
+[%%expect.type {|
+type (_, _) comp = Eq : ('a, 'a) comp | Diff : ('a, 'b) comp
+module U : sig type t = T end
+module M : sig type t = T val comp : (U.t, t) comp end
+- : bool
 |}];;
 
 module U = struct type t = {x : int} end;;
@@ -42,14 +44,15 @@ end = struct
 end;;
 
 match M.comp with | Diff -> false;;
-[%%expect{|
-module U : sig type t = { x : int; } end
-module M : sig type t = { x : int; } val comp : (U.t, t) comp end
+[%%expect.warn {|
 Line 11, characters 0-33:
 11 | match M.comp with | Diff -> false;;
      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
-
-Exception: Match_failure ("", 11, 0).
+|}]
+[%%expect.type {|
+module U : sig type t = { x : int; } end
+module M : sig type t = { x : int; } val comp : (U.t, t) comp end
+- : bool
 |}];;

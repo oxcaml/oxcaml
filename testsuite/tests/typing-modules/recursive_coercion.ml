@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* The inclusion check for [to_repr] below must happen in an environment
    extended with the content of the module before its definition, so that we can
@@ -21,8 +22,7 @@ end = struct
 
   external to_repr : 'a repr -> 'a repr = "%identity"
 end
-
-[%%expect{|
+[%%expect.type {|
 module rec Bvar :
   sig
     type 'a repr

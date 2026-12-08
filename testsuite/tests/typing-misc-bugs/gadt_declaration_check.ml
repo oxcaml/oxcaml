@@ -1,8 +1,9 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 type foo = Foo;;
-[%%expect{|
+[%%expect.type {|
 type foo = Foo
 |}];;
 
@@ -10,7 +11,7 @@ type foo = Foo
    not an uncaught exception (as it did temporarily
    during the development of typedecl_separability) *)
 type bar = Bar : foo;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-20:
 1 | type bar = Bar : foo;;
                      ^^^

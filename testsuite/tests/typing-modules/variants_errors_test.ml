@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M1 : sig
   type t =
@@ -9,12 +10,12 @@ end = struct
   type t =
     | Foo of float * int
 end;;
-[%%expect{|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type t =
-6 |     | Foo of float * int
-7 | end..
+[%%expect.error {|
+Lines 6-9, characters 6-3:
+6 | ......struct
+7 |   type t =
+8 |     | Foo of float * int
+9 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Foo of float * int end
@@ -38,7 +39,7 @@ end = struct
   type t =
     | Foo of float
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type t =
@@ -67,7 +68,7 @@ end = struct
   type t =
     | Foo of {x : float; y : int}
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type t =
@@ -100,7 +101,7 @@ end = struct
   type t =
     | Foo of float
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type t =
@@ -129,7 +130,7 @@ end = struct
   type 'a t =
     | Foo of 'a
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type 'a t =
@@ -156,7 +157,7 @@ module M : sig
 end = struct
   type ('a, 'b) t = A of 'b
 end;;
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type ('a, 'b) t = A of 'b
@@ -184,7 +185,7 @@ end = struct
 end;;
 (* CR reisenberg: This error message change is unfortunate. But so
    is the original error message! Not quite sure what to do here. *)
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type ('b, 'a) t = A of 'a
@@ -223,7 +224,7 @@ end = struct
     | C
     | D
 end
-[%%expect {|
+[%%expect.error {|
 Lines 9-16, characters 6-3:
  9 | ......struct
 10 |   type t =
@@ -258,7 +259,7 @@ end = struct
     | B
     | D
 end
-[%%expect {|
+[%%expect.error {|
 Lines 7-12, characters 6-3:
  7 | ......struct
  8 |   type t =
@@ -299,8 +300,7 @@ end = struct
     | G
     | Phi
 end
-
-[%%expect {|
+[%%expect.error {|
 Lines 10-20, characters 6-3:
 10 | ......struct
 11 |   type t =
@@ -344,7 +344,7 @@ end = struct
     | D
     | E
 end
-[%%expect {|
+[%%expect.error {|
 Lines 10-17, characters 6-3:
 10 | ......struct
 11 |   type t =
@@ -385,7 +385,7 @@ end = struct
     | F
     | C
 end
-[%%expect {|
+[%%expect.error {|
 Lines 9-17, characters 6-3:
  9 | ......struct
 10 |   type t =
@@ -419,7 +419,7 @@ module Imperfect_match: sig
 end = struct
  type t = A | R | C of int | S | B of float
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |  type t = A | R | C of int | S | B of float
@@ -448,7 +448,7 @@ module Very_imperfect_match: sig
 end = struct
  type t = A | R | C of float | S | D of int
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |  type t = A | R | C of float | S | D of int

@@ -1,7 +1,8 @@
 (* TEST
  flat-float-array;
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* When the -flat-float-array optimization is active (standard in
    OCaml versions up to at least 4.07), creating an array may perform
@@ -23,16 +24,16 @@
    so no unboxing or dynamic check happens, the definition is valid. *)
 let f (z: int) = let rec x = [| y; z |] and y = z in x;;
 let f (z: bytes) = let rec x = [| y; z |] and y = z in x;;
-[%%expect {|
-val f : int -> int array = <fun>
-val f : bytes -> bytes array = <fun>
+[%%expect.type {|
+val f : int -> int array
+val f : bytes -> bytes array
 |}];;
 
 (* In this test, `z` has a generic/polymorphic type,
    so it could be instantiated with either float or non-float.
    A dynamic check will occur, so the definition must be rejected. *)
 let f z = let rec x = [| y; z |] and y = z in x;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 22-32:
 1 | let f z = let rec x = [| y; z |] and y = z in x;;
                           ^^^^^^^^^^
@@ -44,7 +45,7 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
    array elements will be unboxed, thus evaluated. This definition
    must be rejected. *)
 let f (z: float) = let rec x = [| y; z |] and y = z in x;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 31-41:
 1 | let f (z: float) = let rec x = [| y; z |] and y = z in x;;
                                    ^^^^^^^^^^
@@ -57,7 +58,7 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
    the following code produced a segmentation fault. *)
 let make v = let rec a = [| v; v; v; v; v; v; v; v |] in a
 let fa = make 2.5
-[%%expect {|
-val make : ('a : value_maybe_null). 'a -> 'a array = <fun>
-val fa : float array = [|2.5; 2.5; 2.5; 2.5; 2.5; 2.5; 2.5; 2.5|]
+[%%expect.type {|
+val make : ('a : value_maybe_null). 'a -> 'a array
+val fa : float array
 |}]

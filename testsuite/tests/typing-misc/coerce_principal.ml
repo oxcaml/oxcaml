@@ -1,18 +1,17 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t1 = A
 type t2 = A
-
-[%%expect{|
+[%%expect.type {|
 type t1 = A
 type t2 = A
 |}]
 
 let f x = match (x :> t1) with
   | A -> 1
-
-[%%expect{|
-val f : t1 -> int = <fun>
+[%%expect.type {|
+val f : t1 -> int
 |}]

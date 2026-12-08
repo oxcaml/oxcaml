@@ -1,12 +1,12 @@
 (* TEST
  flambda2;
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This test just shows that you can't avoid the maturity checks by hiding an
    experimental layout under a product. *)
 type t : void & value
-
-[%%expect{|
+[%%expect.type {|
 type t : void & value
 |}]

@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests that the reported modes are the cause of a signature module mismatch, even
    when that mode is implied by another (e.g. local implies yielding). *)
@@ -16,16 +17,16 @@ end = struct
     let _ = use_f in
     ()
 end
-[%%expect{|
-Lines 4-11, characters 6-3:
- 4 | ......struct
- 5 |   let with_ ~f =
- 6 |     let (use_f @ local unyielding) x =
- 7 |       f x
- 8 |     in
- 9 |     let _ = use_f in
-10 |     ()
-11 | end
+[%%expect.error {|
+Lines 9-16, characters 6-3:
+ 9 | ......struct
+10 |   let with_ ~f =
+11 |     let (use_f @ local unyielding) x =
+12 |       f x
+13 |     in
+14 |     let _ = use_f in
+15 |     ()
+16 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val with_ : f:('a -> 'b) @ local unyielding -> unit end
@@ -52,7 +53,7 @@ end = struct
     let _ = use_f in
     ()
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val with_ : f:('a -> 'a) @ local unyielding -> unit end
 |}]
 
@@ -67,7 +68,7 @@ end = struct
     let _ = use_f in
     ()
 end
-[%%expect{|
+[%%expect.error {|
 Lines 4-11, characters 6-3:
  4 | ......struct
  5 |   let with_ f =
@@ -97,7 +98,7 @@ module M : sig
 end = struct
   let local_ret (x @ local) = exclave_ x
 end
-[%%expect{|
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   let local_ret (x @ local) = exclave_ x

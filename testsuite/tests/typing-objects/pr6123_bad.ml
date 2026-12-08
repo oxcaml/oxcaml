@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class virtual name =
 object
@@ -25,9 +26,9 @@ object
   inherit name
 end
 ;;
-[%%expect{|
-Line 15, characters 50-54:
-15 |       let args = List.map (fun ty -> new argument(self, ty)) args_ty in
+[%%expect.error {|
+Line 17, characters 50-54:
+17 |       let args = List.map (fun ty -> new argument(self, ty)) args_ty in
                                                        ^^^^
 Error: The value "self" has type "< arguments : 'a; .. >"
        but an expression was expected of type "'b"

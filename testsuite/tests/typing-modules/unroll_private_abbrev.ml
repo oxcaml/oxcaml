@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   type t = private [ `Bar of 'a | `Foo ] as 'a
@@ -9,7 +10,7 @@ end = struct
   type t = [ `Bar of 'a | `Foo ] as 'a
   let bar = `Bar `Foo
 end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = private [ `Bar of 'a | `Foo ] as 'a val bar : t end
 |}]
 
@@ -18,8 +19,8 @@ let y =
   | `Bar x -> x
   | `Foo -> assert false
 ;;
-[%%expect{|
-val y : [ `Bar of 'a | `Foo ] as 'a = `Foo
+[%%expect.type {|
+val y : [ `Bar of 'a | `Foo ] as 'a
 |}]
 
 let y =
@@ -27,7 +28,7 @@ let y =
   | `Bar x -> x
   | `Foo -> assert false
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 8-41:
 2 |   match (M.bar :> [ `Bar of M.t | `Foo ]) with
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -46,7 +47,7 @@ end = struct
   let from x = x
   let to_ x = x
 end;;
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (X : sig end) ->
     sig
@@ -57,7 +58,7 @@ module F :
 |}]
 
 module N = F(struct end);;
-[%%expect{|
+[%%expect.type {|
 module N :
   sig
     type s = private [ `Bar of 'a | `Foo ] as 'a
@@ -71,7 +72,7 @@ let y =
   | `Bar x -> N.to_ x
   | `Foo -> assert false
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 8-48:
 2 |   match (N.from M.bar :> [ `Bar of N.s | `Foo ]) with
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

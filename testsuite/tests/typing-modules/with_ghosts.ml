@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (**
    Check the behavior of with constraints with respect to
@@ -10,11 +11,11 @@
 module type s = sig
   class type c = object method m: int end
 end with type c := <m : int >
-[%%expect {|
-Lines 6-8, characters 16-29:
-6 | ................sig
-7 |   class type c = object method m: int end
-8 | end with type c := <m : int >
+[%%expect.error {|
+Lines 8-10, characters 16-29:
+ 8 | ................sig
+ 9 |   class type c = object method m: int end
+10 | end with type c := <m : int >
 Error: The signature constrained by "with" has no component named "c"
 |}]
 
@@ -22,7 +23,7 @@ Error: The signature constrained by "with" has no component named "c"
 module type s = sig
   class type ct = object method m: int end
 end with type ct := <m : int >
-[%%expect {|
+[%%expect.error {|
 Lines 1-3, characters 16-30:
 1 | ................sig
 2 |   class type ct = object method m: int end
@@ -40,7 +41,7 @@ module type s = sig
   and v
 end with type t = private < .. >
     with type u = private < .. >
-[%%expect {|
+[%%expect.type {|
 module type s =
   sig
     type top

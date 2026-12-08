@@ -1,21 +1,22 @@
 (* TEST
  flags = "-no-extension small_numbers";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Boxed float32 *)
 
 type t = float32;;
-[%%expect{|
-Line 1, characters 9-16:
-1 | type t = float32;;
+[%%expect.error {|
+Line 5, characters 9-16:
+5 | type t = float32;;
              ^^^^^^^
 Error: Unbound type constructor "float32"
 Hint:              Did you mean "float", "float32x4" or "float32x8"?
 |}];;
 
 let _ = 1.0s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-12:
 1 | let _ = 1.0s;;
             ^^^^
@@ -23,7 +24,7 @@ Error: Found 32-bit float literal 1.0s, but float32 is not enabled. You must ena
 |}];;
 
 let _ = 1.s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-11:
 1 | let _ = 1.s;;
             ^^^
@@ -31,7 +32,7 @@ Error: Found 32-bit float literal 1.s, but float32 is not enabled. You must enab
 |}];;
 
 let _ = 1e10s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-13:
 1 | let _ = 1e10s;;
             ^^^^^
@@ -39,7 +40,7 @@ Error: Found 32-bit float literal 1e10s, but float32 is not enabled. You must en
 |}];;
 
 let _ = 1e+1s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-13:
 1 | let _ = 1e+1s;;
             ^^^^^
@@ -47,7 +48,7 @@ Error: Found 32-bit float literal 1e+1s, but float32 is not enabled. You must en
 |}];;
 
 let _ = 1e-1s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-13:
 1 | let _ = 1e-1s;;
             ^^^^^
@@ -55,7 +56,7 @@ Error: Found 32-bit float literal 1e-1s, but float32 is not enabled. You must en
 |}];;
 
 let _ = 0x111.000s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-18:
 1 | let _ = 0x111.000s;;
             ^^^^^^^^^^
@@ -63,7 +64,7 @@ Error: Found 32-bit float literal 0x111.000s, but float32 is not enabled. You mu
 |}];;
 
 let _ = 0x1.4p+0s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-17:
 1 | let _ = 0x1.4p+0s;;
             ^^^^^^^^^
@@ -71,7 +72,7 @@ Error: Found 32-bit float literal 0x1.4p+0s, but float32 is not enabled. You mus
 |}];;
 
 let _ = 0xf.ffffffffffff8p+1020s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-32:
 1 | let _ = 0xf.ffffffffffff8p+1020s;;
             ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -79,7 +80,7 @@ Error: Found 32-bit float literal 0xf.ffffffffffff8p+1020s, but float32 is not e
 |}];;
 
 let _ = 0x8p-972s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-17:
 1 | let _ = 0x8p-972s;;
             ^^^^^^^^^
@@ -87,7 +88,7 @@ Error: Found 32-bit float literal 0x8p-972s, but float32 is not enabled. You mus
 |}];;
 
 let _ = 0xc.d5e6fp+1_24s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-24:
 1 | let _ = 0xc.d5e6fp+1_24s;;
             ^^^^^^^^^^^^^^^^
@@ -98,7 +99,7 @@ let () =
   match 0.0s with
   | _ -> ()
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 8-12:
 2 |   match 0.0s with
             ^^^^
@@ -108,7 +109,7 @@ Error: Found 32-bit float literal 0.0s, but float32 is not enabled. You must ena
 (* Unboxed float32 *)
 
 type t = float32_u;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-18:
 1 | type t = float32_u;;
              ^^^^^^^^^
@@ -117,7 +118,7 @@ Hint:              Did you mean "float32x4" or "float32x8"?
 |}];;
 
 let () = ignore #1.0s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-21:
 1 | let () = ignore #1.0s;;
                     ^^^^^
@@ -125,7 +126,7 @@ Error: Found 32-bit float literal #1.0s, but float32 is not enabled. You must en
 |}];;
 
 let () = ignore #1.s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-20:
 1 | let () = ignore #1.s;;
                     ^^^^
@@ -133,7 +134,7 @@ Error: Found 32-bit float literal #1.s, but float32 is not enabled. You must ena
 |}];;
 
 let () = ignore #1e10s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-22:
 1 | let () = ignore #1e10s;;
                     ^^^^^^
@@ -141,7 +142,7 @@ Error: Found 32-bit float literal #1e10s, but float32 is not enabled. You must e
 |}];;
 
 let () = ignore #1e+1s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-22:
 1 | let () = ignore #1e+1s;;
                     ^^^^^^
@@ -149,7 +150,7 @@ Error: Found 32-bit float literal #1e+1s, but float32 is not enabled. You must e
 |}];;
 
 let () = ignore #1e-1s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-22:
 1 | let () = ignore #1e-1s;;
                     ^^^^^^
@@ -157,7 +158,7 @@ Error: Found 32-bit float literal #1e-1s, but float32 is not enabled. You must e
 |}];;
 
 let () = ignore #0x111.000s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-27:
 1 | let () = ignore #0x111.000s;;
                     ^^^^^^^^^^^
@@ -165,7 +166,7 @@ Error: Found 32-bit float literal #0x111.000s, but float32 is not enabled. You m
 |}];;
 
 let () = ignore #0x1.4p+0s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-26:
 1 | let () = ignore #0x1.4p+0s;;
                     ^^^^^^^^^^
@@ -173,7 +174,7 @@ Error: Found 32-bit float literal #0x1.4p+0s, but float32 is not enabled. You mu
 |}];;
 
 let () = ignore #0xf.ffffffffffff8p+1020s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-41:
 1 | let () = ignore #0xf.ffffffffffff8p+1020s;;
                     ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -181,7 +182,7 @@ Error: Found 32-bit float literal #0xf.ffffffffffff8p+1020s, but float32 is not 
 |}];;
 
 let () = ignore #0x8p-972s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-26:
 1 | let () = ignore #0x8p-972s;;
                     ^^^^^^^^^^
@@ -189,7 +190,7 @@ Error: Found 32-bit float literal #0x8p-972s, but float32 is not enabled. You mu
 |}];;
 
 let () = ignore #0xc.d5e6fp+1_24s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-33:
 1 | let () = ignore #0xc.d5e6fp+1_24s;;
                     ^^^^^^^^^^^^^^^^^
@@ -200,7 +201,7 @@ let () =
   match #0.0s with
   | _ -> ()
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 8-13:
 2 |   match #0.0s with
             ^^^^^
@@ -208,12 +209,12 @@ Error: Found 32-bit float literal #0.0s, but float32 is not enabled. You must en
 |}];;
 
 type t = char#;;
-[%%expect{|
+[%%expect.type {|
 type t = char#
 |}];;
 
 type t = int8;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-13:
 1 | type t = int8;;
              ^^^^
@@ -222,7 +223,7 @@ Hint:              Did you mean "int"?
 |}];;
 
 type t = int16;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-14:
 1 | type t = int16;;
              ^^^^^
@@ -231,7 +232,7 @@ Hint:              Did you mean "int", "int16x8", "int32", "int64" or "int8x16"?
 |}];;
 
 type t = uint8_u;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-16:
 1 | type t = uint8_u;;
              ^^^^^^^
@@ -240,7 +241,7 @@ Hint:              Did you mean "int32_u" or "int64_u"?
 |}];;
 
 type t = uint16_u;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-17:
 1 | type t = uint16_u;;
              ^^^^^^^^
@@ -249,7 +250,7 @@ Hint:              Did you mean "int16x8", "int32_u" or "int64_u"?
 |}];;
 
 type t = uint32_u;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-17:
 1 | type t = uint32_u;;
              ^^^^^^^^
@@ -258,7 +259,7 @@ Hint:              Did you mean "int32_u"?
 |}];;
 
 type t = uint64_u;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-17:
 1 | type t = uint64_u;;
              ^^^^^^^^
@@ -267,7 +268,7 @@ Hint:              Did you mean "int64_u"?
 |}];;
 
 type t = unativeint_u;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-21:
 1 | type t = unativeint_u;;
              ^^^^^^^^^^^^
@@ -276,7 +277,7 @@ Hint:              Did you mean "nativeint_u"?
 |}];;
 
 let f () = #'a';;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 11-15:
 1 | let f () = #'a';;
                ^^^^
@@ -285,7 +286,7 @@ Error: Found untagged char literal #'a', but char# is not enabled. You must enab
 
 
 let _ = 1s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-10:
 1 | let _ = 1s;;
             ^^
@@ -293,7 +294,7 @@ Error: Found 8-bit int literal 1s, but int8 is not enabled. You must enable -ext
 |}];;
 
 let _ = 1S;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-10:
 1 | let _ = 1S;;
             ^^
@@ -301,7 +302,7 @@ Error: Found 16-bit int literal 1S, but int16 is not enabled. You must enable -e
 |}];;
 
 let _ = #1s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-11:
 1 | let _ = #1s;;
             ^^^
@@ -309,7 +310,7 @@ Error: Found 8-bit int literal #1s, but int8 is not enabled. You must enable -ex
 |}];;
 
 let _ = #1S;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-11:
 1 | let _ = #1S;;
             ^^^

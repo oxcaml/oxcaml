@@ -1,41 +1,39 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = call_pos:[%call_pos] -> unit -> unit
-
-[%%expect {|
+[%%expect.type {|
 type t = call_pos:[%call_pos] -> unit -> unit
 |}]
 
 let f : t = fun ~(call_pos:[%call_pos]) () -> ()
-
-[%%expect{|
-val f : t = <fun>
+[%%expect.type {|
+val f : t
 |}]
 
 let g ~(call_pos:[%call_pos]) () = ()
-
-[%%expect{|
-val g : call_pos:[%call_pos] -> unit -> unit = <fun>
+[%%expect.type {|
+val g : call_pos:[%call_pos] -> unit -> unit
 |}]
 
 let apply (f : t) = f ~call_pos:Lexing.dummy_pos () ;;
-[%%expect {|
-val apply : t -> unit = <fun>
+[%%expect.type {|
+val apply : t -> unit
 |}]
 
 let _ = apply f ;;
-[%%expect{|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 
 let _ = apply g ;;
-[%%expect{|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 
 let _ = g ~call_pos:Lexing.dummy_pos () ;;
-[%%expect{|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]

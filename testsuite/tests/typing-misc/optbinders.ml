@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Optional binders can be used in value declarations,
    and signatures are equivalent with or without them. *)
@@ -9,7 +10,7 @@ module type Id2 = sig val id : 'a . 'a -> 'a end
 module F (X : Id1) : Id2 = X
 module G (X : Id2) : Id1 = X
 module Id : Id2 = struct let id x = x end
-[%%expect{|
+[%%expect.type {|
 module type Id1 = sig val id : 'a -> 'a end
 module type Id2 = sig val id : 'a -> 'a end
 module F : functor (X : Id1) -> Id2
@@ -21,12 +22,12 @@ module Id : Id2
 (* If present, the variables must be universally quantified *)
 type 'a constrained = string constraint 'a = int
 module type Ok_constraint = sig val c : 'a constrained end
-[%%expect{|
+[%%expect.type {|
 type 'a constrained = string constraint 'a = int
 module type Ok_constraint = sig val c : int constrained end
 |}]
 module type Bad_constraint = sig val c : 'a . 'a constrained end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 41-60:
 1 | module type Bad_constraint = sig val c : 'a . 'a constrained end
                                              ^^^^^^^^^^^^^^^^^^^
@@ -37,27 +38,29 @@ Error: The universal type variable "'a" cannot be generalized: it is bound to
 (* with the usual caveat for row variables *)
 module type Row = sig val poly : 'a 'b . ([> `Foo of int] as 'a) * 'b end
 module type NotRow = sig val poly : 'a 'b . (int as 'a) * 'b end
-[%%expect{|
-module type Row = sig val poly : [> `Foo of int ] * 'b end
+[%%expect.error {|
 Line 2, characters 36-60:
 2 | module type NotRow = sig val poly : 'a 'b . (int as 'a) * 'b end
                                         ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable "'a" cannot be generalized: it is bound to
        "int".
 |}]
+[%%expect.type {|
+module type Row = sig val poly : [> `Foo of int ] * 'b end
+|}]
 
 (* If present, the quantifier must quantify all variables *)
 module type F1 = sig
   val four : 'a 'b 'c 'd . 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd
 end
-[%%expect{|
+[%%expect.type {|
 module type F1 = sig val four : 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd end
 |}]
 ;;
 module type F2 = sig
   val four : 'a 'b 'd . 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd
 end
-[%%expect{|
+[%%expect.type {|
 module type F2 = sig val four : 'a -> 'b -> 'c -> 'd -> 'a * 'b * 'c * 'd end
 |}]
 
@@ -68,7 +71,7 @@ module Ident : sig
 end = struct
   external identity : 'a . 'a -> 'a = "%identity"
 end
-[%%expect{|
+[%%expect.type {|
 module Ident : sig external identity : 'a -> 'a = "%identity" end
 |}]
 
@@ -79,12 +82,12 @@ type g2 = g1 = Foo : 'a . 'a * ('a -> unit) -> g2
 type g3 = g2 = Foo : 'b 'c 'd . 'd * ('d -> unit) -> g3
 let intro = Foo (5, print_int)
 let elim (Foo (x, f)) = f x
-[%%expect{|
+[%%expect.type {|
 type g1 = Foo : 'a * ('a -> unit) -> g1
 type g2 = g1 = Foo : 'a * ('a -> unit) -> g2
 type g3 = g2 = Foo : 'd * ('d -> unit) -> g3
-val intro : g3 = Foo (<poly>, <fun>)
-val elim : g3 -> unit = <fun>
+val intro : g3
+val elim : g3 -> unit
 |}]
 
 (* In GADT syntax, all type variables must be bound, even parameters *)
@@ -92,7 +95,7 @@ type 'a t =
   | Ok1 : 'b 'a . 'a -> 'a t
   | Ok2 of 'a
   | Bad : 'b . 'a -> 'a t
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 15-17:
 4 |   | Bad : 'b . 'a -> 'a t
                    ^^

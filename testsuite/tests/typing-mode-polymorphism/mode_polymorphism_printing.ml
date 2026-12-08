@@ -1,42 +1,44 @@
 (* TEST
  flags = "-extension unique -extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let id x = x
-[%%expect{|
-val id : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 let foo x = 42
-[%%expect{|
-val foo : 'a @ 'm -> int @ 'n = <fun>
+[%%expect.type {|
+val foo : 'a @ 'm -> int @ 'n
 |}]
 
 let foo x = id x
-[%%expect{|
-val foo : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic]
 |}]
 
 let foo f x = f x
-[%%expect{|
+[%%expect.type {|
 val foo :
   ('a @ [> 'm] -> 'b @ [< 'n & global]) @ [< global] ->
-  'a @ [< 'm] -> 'b @ [> 'n | dynamic] = <fun>
+  'a @ [< 'm] -> 'b @ [> 'n | dynamic]
 |}]
 
 let foo =
   let id x = x in
   fun x -> id x
-[%%expect{|
-val foo : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic]
 |}]
 
 let foo a b = a + b
-[%%expect{|
-val foo : int @ 'm -> int @ 'n -> int @ [> dynamic] = <fun>
-|}, Principal{|
-val foo : int @ [< global] -> int @ 'm -> int @ [> dynamic] = <fun>
+[%%expect.principal {|
+val foo : int @ [< global] -> int @ 'm -> int @ [> dynamic]
+|}]
+[%%expect.type {|
+val foo : int @ 'm -> int @ 'n -> int @ [> dynamic]
 |}]
 
 
@@ -45,21 +47,20 @@ val foo : int @ [< global] -> int @ 'm -> int @ [> dynamic] = <fun>
 type ('a,'b) mytypemod = { x : 'a; y : 'b @@ portable }
 
 let foo t = t.x
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) mytypemod = { x : 'a; y : 'b @@ portable; }
-val foo : ('a, 'b) mytypemod @ [< 'm] -> 'a @ [> 'm] = <fun>
+val foo : ('a, 'b) mytypemod @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 let foo t = t.y
-[%%expect{|
-val foo : ('a, 'b) mytypemod @ [< 'm] -> 'b @ [> 'm mod portable] = <fun>
+[%%expect.type {|
+val foo : ('a, 'b) mytypemod @ [< 'm] -> 'b @ [> 'm mod portable]
 |}]
 
 let foo x z = x.y
-[%%expect{|
+[%%expect.type {|
 val foo :
-  ('a, 'b) mytypemod @ [< 'm & global] -> 'c @ 'n -> 'b @ [> 'm mod portable] =
-  <fun>
+  ('a, 'b) mytypemod @ [< 'm & global] -> 'c @ 'n -> 'b @ [> 'm mod portable]
 |}]
 
 
@@ -68,233 +69,225 @@ let x =
   let _ @ contended = foo (ref 42 : _ @ contended ) in
   let _ @ uncontended = foo  (ref 41 : _ @ uncontended) in
   foo
-[%%expect{|
-val x : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic] = <fun>
+[%%expect.type {|
+val x : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]
 |}]
 
 type ('a,'b) mytype = { x : 'a; y : 'b }
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) mytype = { x : 'a; y : 'b; }
 |}]
 
 let foo x y = { x; y }
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< 'm & global] ->
-  'b @ [< 'n & global] -> ('a, 'b) mytype @ [> 'n | 'm] = <fun>
+  'b @ [< 'n & global] -> ('a, 'b) mytype @ [> 'n | 'm]
 |}]
 
 let foo x = fun y -> { x; y }
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< 'm & global] ->
-  'b @ [< 'n & global] -> ('a, 'b) mytype @ [> 'n | 'm] = <fun>
+  'b @ [< 'n & global] -> ('a, 'b) mytype @ [> 'n | 'm]
 |}]
 
 let foo x = { x; y = 42 }
-[%%expect{|
-val foo : 'a @ [< 'm & global] -> ('a, int) mytype @ [> 'm] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm & global] -> ('a, int) mytype @ [> 'm]
 |}]
 
 let foo r = { r with y = 42 }
-[%%expect{|
-val foo : ('a, 'b) mytype @ [< 'm & global] -> ('a, int) mytype @ [> 'm] =
-  <fun>
+[%%expect.type {|
+val foo : ('a, 'b) mytype @ [< 'm & global] -> ('a, int) mytype @ [> 'm]
 |}]
 
 type 'a myref = { mutable x : 'a }
-[%%expect{|
+[%%expect.type {|
 type 'a myref = { mutable x : 'a; }
 |}]
 
 let create a = { x = a }
-[%%expect{|
+[%%expect.type {|
 val create :
   'a @ [< 'm mod aliased dynamic & global many forkable unyielding] ->
-  'a myref @ [> 'm | nonportable stateful] = <fun>
+  'a myref @ [> 'm | nonportable stateful]
 |}]
 
 let read r = r.x
-[%%expect{|
+[%%expect.type {|
 val read :
   'a myref @ [< 'm & shared read] ->
-  'a @ [> 'm mod global many forkable unyielding | aliased dynamic] = <fun>
+  'a @ [> 'm mod global many forkable unyielding | aliased dynamic]
 |}]
 
 let store r = fun a -> r.x <- a
-[%%expect{|
+[%%expect.type {|
 val store :
   'a myref @ [< global corrupted write] ->
   'a @ [< global many uncontended forkable unyielding read_write] ->
-  unit @ 'm = <fun>
+  unit @ 'm
 |}]
 
 (* products *)
 
 let dupl x = (x, x)
-[%%expect{|
-val dupl : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] = <fun>
+[%%expect.type {|
+val dupl : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased]
 |}]
 
 let prod x y = (x, y)
-[%%expect{|
+[%%expect.type {|
 val prod :
-  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm] =
-  <fun>
+  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm]
 |}]
 
 let prod_eta x = fun y -> (x, y)
-[%%expect{|
+[%%expect.type {|
 val prod_eta :
-  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm] =
-  <fun>
+  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm]
 |}]
 
 let fst (a, _) = a
 let snd (_, b) = b
-[%%expect{|
-val fst : 'a * 'b @ [< 'm] -> 'a @ [> 'm] = <fun>
-val snd : 'a * 'b @ [< 'm] -> 'b @ [> 'm] = <fun>
+[%%expect.type {|
+val fst : 'a * 'b @ [< 'm] -> 'a @ [> 'm]
+val snd : 'a * 'b @ [< 'm] -> 'b @ [> 'm]
 |}]
 
 let foo x = fun y ->
   let x' = fst (x,y) in
   let y' = snd (x,y) in
   (x', y')
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< 'm & global many] ->
-  'b @ [< 'n & global many] -> 'a * 'b @ [> 'n | 'm | aliased dynamic] =
-  <fun>
+  'b @ [< 'n & global many] -> 'a * 'b @ [> 'n | 'm | aliased dynamic]
 |}]
 
 (* currying *)
 
 let foo x y = x
-[%%expect{|
-val foo : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 let foo x y = y
-[%%expect{|
-val foo : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm]
 |}]
 
 let id x = x
 let foo x y = id x
-[%%expect{|
-val id : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
-val foo : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm | dynamic] = <fun>
+[%%expect.type {|
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
+val foo : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm | dynamic]
 |}]
 
 let foo f = fun x -> fun y -> f x y
-[%%expect{|
+[%%expect.type {|
 val foo :
   ('a @ [> 'm] -> 'b @ [> 'n] -> 'c @ [< 'o & global]) @ [< global] ->
-  'a @ [< 'm & global] -> 'b @ [< 'n] -> 'c @ [> 'o | dynamic] = <fun>
+  'a @ [< 'm & global] -> 'b @ [< 'n] -> 'c @ [> 'o | dynamic]
 |}]
 
 let fst x = fun y -> x
-[%%expect{|
-val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 let snd x = fun y -> y
-[%%expect{|
-val snd : 'a @ 'm -> 'b @ [< 'n] -> 'b @ [> 'n] = <fun>
+[%%expect.type {|
+val snd : 'a @ 'm -> 'b @ [< 'n] -> 'b @ [> 'n]
 |}]
 
 let foo x y = ref x
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< global many uncontended forkable unyielding read_write] ->
-  'b @ 'm -> 'a ref @ [> aliased nonportable stateful dynamic] = <fun>
+  'b @ 'm -> 'a ref @ [> aliased nonportable stateful dynamic]
 |}]
 
 let foo (x @ aliased) y = ref x
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< global many uncontended forkable unyielding read_write > aliased] ->
-  'b @ 'm -> 'a ref @ [> aliased nonportable stateful dynamic] = <fun>
+  'b @ 'm -> 'a ref @ [> aliased nonportable stateful dynamic]
 |}]
 
 let foo (x @ contended) y = x
-[%%expect{|
+[%%expect.type {|
 val foo :
-  'a @ [< 'm & global > contended] -> 'b @ 'n -> 'a @ [> 'm | contended] =
-  <fun>
+  'a @ [< 'm & global > contended] -> 'b @ 'n -> 'a @ [> 'm | contended]
 |}]
 
 let foo x y z = 42
-[%%expect{|
-val foo : 'a @ [< global] -> 'b @ [< global] -> 'c @ 'm -> int @ 'n = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global] -> 'b @ [< global] -> 'c @ 'm -> int @ 'n
 |}]
 
 let foo x y = (x, y)
-[%%expect{|
+[%%expect.type {|
 val foo :
-  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm] =
-  <fun>
+  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm]
 |}]
 
 let foo x y z = (y,z)
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< global] ->
-  'b @ [< 'm & global] -> 'c @ [< 'n & global] -> 'b * 'c @ [> 'n | 'm] =
-  <fun>
+  'b @ [< 'm & global] -> 'c @ [< 'n & global] -> 'b * 'c @ [> 'n | 'm]
 |}]
 
 (* annotations *)
 
 let legacy_id : 'a -> 'a = fun x -> x
-[%%expect{|
-val legacy_id : 'a -> 'a = <fun>
+[%%expect.type {|
+val legacy_id : 'a -> 'a
 |}]
 
 let foo (x @ local) = x
-[%%expect{|
-val foo : 'a @ [< 'm > local] -> 'a @ [> 'm | local] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm > local] -> 'a @ [> 'm | local]
 |}]
 
 let foo x = exclave_ x
-[%%expect{|
-val foo : 'a @ [< 'm] -> 'a @ [> 'm | local] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm] -> 'a @ [> 'm | local]
 |}]
 
 let foo (x @ portable) = x
-[%%expect{|
-val foo : 'a @ [< 'm & portable] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm & portable] -> 'a @ [> 'm]
 |}]
 
 let foo : (unit -> unit) @ portable = fun () -> ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo (y @ unique) (z @ portable) = z
-[%%expect{|
-val foo : 'a @ [< global unique] -> 'b @ [< 'm & portable] -> 'b @ [> 'm] =
-  <fun>
+[%%expect.type {|
+val foo : 'a @ [< global unique] -> 'b @ [< 'm & portable] -> 'b @ [> 'm]
 |}]
 
 let foo (x @ local) (y @ unique) (z @ portable) = exclave_ (x, y, z)
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< 'm > local] ->
   'b @ [< 'n & unique] ->
-  'c @ [< 'o & portable] -> 'a * 'b * 'c @ [> 'o | 'n | 'm | local] = <fun>
+  'c @ [< 'o & portable] -> 'a * 'b * 'c @ [> 'o | 'n | 'm | local]
 |}]
 
 (* middle mode annotations *)
 
 let foo (x @ read) = ()
-[%%expect{|
-val foo : 'a @ [< read > read] -> unit @ 'm = <fun>
+[%%expect.type {|
+val foo : 'a @ [< read > read] -> unit @ 'm
 |}]
 
 let foo x : _ @ read = x
-[%%expect{|
-val foo : 'a @ [< 'm & read] -> 'a @ [< read > 'm | read] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm & read] -> 'a @ [< read > 'm | read]
 |}]
 
 (* if a type is annotated, mode crossing has an effect on the bounds of mode variable *)
@@ -302,51 +295,51 @@ val foo : 'a @ [< 'm & read] -> 'a @ [< read > 'm | read] = <fun>
 type intref = { mutable v : int }
 
 let foo (x : intref) (f : intref @ local -> int) = f x
-[%%expect{|
+[%%expect.type {|
 type intref = { mutable v : int; }
 val foo :
   intref @ [< global uncontended read_write] ->
-  (intref @ local -> int) @ 'm -> int @ [> dynamic] = <fun>
+  (intref @ local -> int) @ 'm -> int @ [> dynamic]
 |}]
 
 let foo (f : int -> int) x y = f
-[%%expect{|
+[%%expect.type {|
 val foo :
   (int -> int) @ [< 'm mod aliased contended immutable & global] ->
-  'a @ [< global] -> 'b @ 'n -> (int -> int) @ [> 'm] = <fun>
+  'a @ [< global] -> 'b @ 'n -> (int -> int) @ [> 'm]
 |}]
 
 let foo (f : intref @ local -> int) (x : intref) (y : intref) = f x
-[%%expect{|
+[%%expect.type {|
 val foo :
   (intref @ local -> int) @ [< global] ->
   intref @ [< global uncontended read_write] ->
-  intref @ 'm -> int @ [> dynamic] = <fun>
+  intref @ 'm -> int @ [> dynamic]
 |}]
 
 (* aliases of non-polymorphic functions *)
 
 let map = List.map
-[%%expect{|
-val map : ('a -> 'b) -> 'a list -> 'b list = <fun>
+[%%expect.type {|
+val map : ('a -> 'b) -> 'a list -> 'b list
 |}]
 
 let map f l = List.map f l
-[%%expect{|
+[%%expect.type {|
 val map :
   ('a @ [> aliased nonportable stateful dynamic] ->
    'b @ [< global many uncontended forkable unyielding read_write]) @ [< global many forkable unyielding] ->
   'a list @ [< global many uncontended forkable unyielding read_write] ->
-  'b list @ [> aliased nonportable stateful dynamic] = <fun>
+  'b list @ [> aliased nonportable stateful dynamic]
 |}]
 
 let map_eta f = fun l -> List.map f l
-[%%expect{|
+[%%expect.type {|
 val map_eta :
   ('a @ [> aliased nonportable stateful dynamic] ->
    'b @ [< global many uncontended forkable unyielding read_write]) @ [< global many forkable unyielding] ->
   'a list @ [< global many uncontended forkable unyielding read_write] ->
-  'b list @ [> aliased nonportable stateful dynamic] = <fun>
+  'b list @ [> aliased nonportable stateful dynamic]
 |}]
 
 (* modules *)
@@ -364,30 +357,30 @@ end = struct
 
   let to_int = fun n -> n
  end
- [%%expect{|
+[%%expect.type {|
 module Counter : sig type t val incr : t -> t val to_int : t -> int end
 |}]
 
 let incr n = Counter.incr n
-[%%expect{|
+[%%expect.type {|
 val incr :
   Counter.t @ [< global many uncontended forkable unyielding read_write] ->
-  Counter.t @ [> aliased nonportable stateful dynamic] = <fun>
+  Counter.t @ [> aliased nonportable stateful dynamic]
 |}]
 
 let incr = Counter.incr
-[%%expect{|
-val incr : Counter.t -> Counter.t = <fun>
+[%%expect.type {|
+val incr : Counter.t -> Counter.t
 |}]
 
 let incr n = n + 1
-[%%expect{|
-val incr : int @ 'm -> int @ [> dynamic] = <fun>
+[%%expect.type {|
+val incr : int @ 'm -> int @ [> dynamic]
 |}]
 
 let id x = x
-[%%expect{|
-val id : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 module Foo : sig
@@ -407,7 +400,7 @@ end = struct
 
   let bar = id
 end
-[%%expect{|
+[%%expect.type {|
 module Foo :
   sig
     type t
@@ -426,7 +419,7 @@ end = struct
 
   let illegal = id
 end
-[%%expect{|
+[%%expect.error {|
 Lines 5-9, characters 6-3:
 5 | ......struct
 6 |   type t = unit -> unit
@@ -457,18 +450,17 @@ Error: Signature mismatch:
 type 'a option' = None' | Some' of 'a
 
 let wrap x = Some' x
-[%%expect{|
+[%%expect.type {|
 type 'a option' = None' | Some' of 'a
-val wrap : 'a @ [< 'm & global] -> 'a option' @ [> 'm] = <fun>
+val wrap : 'a @ [< 'm & global] -> 'a option' @ [> 'm]
 |}]
 
 let unwrap_or default = function
   | None' -> default
   | Some' x -> x
-[%%expect{|
+[%%expect.type {|
 val unwrap_or :
-  'a @ [< 'm & global] -> 'a option' @ [< 'n] -> 'a @ [> 'n | 'm | dynamic] =
-  <fun>
+  'a @ [< 'm & global] -> 'a option' @ [< 'n] -> 'a @ [> 'n | 'm | dynamic]
 |}]
 
 type ('a, 'b) either = Left of 'a | Right of 'b
@@ -476,12 +468,12 @@ type ('a, 'b) either = Left of 'a | Right of 'b
 let map_left f = function
   | Left x -> Left (f x)
   | Right y -> Right y
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) either = Left of 'a | Right of 'b
 val map_left :
   ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global] ->
   ('a, 'c) either @ [< 'o & 'm & global] ->
-  ('b, 'c) either @ [> 'o | 'n | dynamic] = <fun>
+  ('b, 'c) either @ [> 'o | 'n | dynamic]
 |}]
 
 (* recursive functions *)
@@ -489,66 +481,66 @@ val map_left :
 let rec length = function
   | [] -> 0
   | _ :: tl -> 1 + length tl
-[%%expect{|
-val length : 'a list @ [> dynamic] -> int @ [> dynamic] = <fun>
+[%%expect.type {|
+val length : 'a list @ [> dynamic] -> int @ [> dynamic]
 |}]
 
 let rec map f = function
   | [] -> []
   | x :: xs -> f x :: map f xs
-[%%expect{|
-val map :
-  ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many] ->
-  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic] = <fun>
-|}, Principal{|
+[%%expect.principal {|
 val map :
   ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many > aliased] ->
-  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic] = <fun>
+  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic]
+|}]
+[%%expect.type {|
+val map :
+  ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many] ->
+  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic]
 |}]
 
 (* if/then/else *)
 
 let choose b x y = if b then x else y
-[%%expect{|
-val choose :
-  bool @ 'm ->
-  'a @ [< 'n & global] -> 'a @ [< 'o] -> 'a @ [> 'o | 'n | dynamic] = <fun>
-|}, Principal{|
+[%%expect.principal {|
 val choose :
   bool @ [< global] ->
-  'a @ [< 'm & global] -> 'a @ [< 'n] -> 'a @ [> 'n | 'm | dynamic] = <fun>
+  'a @ [< 'm & global] -> 'a @ [< 'n] -> 'a @ [> 'n | 'm | dynamic]
+|}]
+[%%expect.type {|
+val choose :
+  bool @ 'm ->
+  'a @ [< 'n & global] -> 'a @ [< 'o] -> 'a @ [> 'o | 'n | dynamic]
 |}]
 
 (* nested closures *)
 
 let nest x = fun () -> fun () -> fun () -> x
-[%%expect{|
+[%%expect.type {|
 val nest :
-  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> unit @ 'p -> 'a @ [> 'm] =
-  <fun>
+  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> unit @ 'p -> 'a @ [> 'm]
 |}]
 
 (* sequencing: using x then returning it *)
 
 let use_and_return x = ignore x; x
-[%%expect{|
+[%%expect.type {|
 val use_and_return :
   'a @ [< 'm & global many uncontended forkable unyielding read_write] ->
-  'a @ [> 'm | aliased] = <fun>
+  'a @ [> 'm | aliased]
 |}]
 
 (* multiple distinct mode variables *)
 
 let swap (a, b) = (b, a)
-[%%expect{|
-val swap : 'a * 'b @ [< 'm & global] -> 'b * 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val swap : 'a * 'b @ [< 'm & global] -> 'b * 'a @ [> 'm]
 |}]
 
 let both_id x y = (x, y)
-[%%expect{|
+[%%expect.type {|
 val both_id :
-  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm] =
-  <fun>
+  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm]
 |}]
 
 (* let bindings preserving modes *)
@@ -558,8 +550,8 @@ let let_chain x =
   let b = a in
   let c = b in
   c
-[%%expect{|
-val let_chain : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val let_chain : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 (* mode polymorphism with option type *)
@@ -567,73 +559,69 @@ val let_chain : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
 let map_option f = function
   | None -> None
   | Some x -> Some (f x)
-[%%expect{|
+[%%expect.type {|
 val map_option :
   ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global] ->
-  'a option @ [< 'm] -> 'b option @ [> 'n | dynamic] = <fun>
+  'a option @ [< 'm] -> 'b option @ [> 'n | dynamic]
 |}]
 
 (* Currying over three arguments *)
 
 let triple x y z = (x, y, z)
-[%%expect{|
+[%%expect.type {|
 val triple :
   'a @ [< 'm & global] ->
   'b @ [< 'n & global] ->
-  'c @ [< 'o & global] -> 'a * 'b * 'c @ [> 'o | 'n | 'm] = <fun>
+  'c @ [< 'o & global] -> 'a * 'b * 'c @ [> 'o | 'n | 'm]
 |}]
 
 let flip f (x, y) = f (y, x)
-[%%expect{|
+[%%expect.type {|
 val flip :
   ('a * 'b @ [> 'm] -> 'c @ [< 'n & global]) @ [< global] ->
-  'b * 'a @ [< 'm & global] -> 'c @ [> 'n | dynamic] = <fun>
+  'b * 'a @ [< 'm & global] -> 'c @ [> 'n | dynamic]
 |}]
 
 let flip f x y = f y x
-[%%expect{|
+[%%expect.type {|
 val flip :
   ('a @ [> 'm] -> 'b @ [> 'n] -> 'c @ [< 'o & global]) @ [< global] ->
-  'b @ [< 'n & global] -> 'a @ [< 'm] -> 'c @ [> 'o | dynamic] = <fun>
+  'b @ [< 'n & global] -> 'a @ [< 'm] -> 'c @ [> 'o | dynamic]
 |}]
 
 
 let flip f = fun x -> fun y -> f y x
-[%%expect{|
+[%%expect.type {|
 val flip :
   ('a @ [> 'm] -> 'b @ [> 'n] -> 'c @ [< 'o & global]) @ [< global] ->
-  'b @ [< 'n & global] -> 'a @ [< 'm] -> 'c @ [> 'o | dynamic] = <fun>
+  'b @ [< 'n & global] -> 'a @ [< 'm] -> 'c @ [> 'o | dynamic]
 |}]
 
 let stateful x : _ @ stateful = x
 let stateful_nonportable x : _ @ stateful nonportable = x
-[%%expect{|
-val stateful : 'a @ [< 'm] -> 'a @ [> 'm | stateful] = <fun>
-val stateful_nonportable : 'a @ [< 'm] -> 'a @ [> 'm | nonportable stateful] =
-  <fun>
+[%%expect.type {|
+val stateful : 'a @ [< 'm] -> 'a @ [> 'm | stateful]
+val stateful_nonportable : 'a @ [< 'm] -> 'a @ [> 'm | nonportable stateful]
 |}]
 
 let opaque_return x y = Sys.opaque_identity x
 let global_opaque_return x : _ @ global = fun y -> Sys.opaque_identity x
-[%%expect{|
+[%%expect.type {|
 val opaque_return :
   'a @ [< global many uncontended forkable unyielding read_write] ->
-  'b @ 'm -> 'a @ [> aliased nonportable stateful dynamic] = <fun>
+  'b @ 'm -> 'a @ [> aliased nonportable stateful dynamic]
 val global_opaque_return :
   'a @ [< global many uncontended forkable unyielding read_write] ->
-  ('b @ 'm -> 'a @ [> aliased nonportable stateful dynamic]) @ [< global > nonportable stateful] =
-  <fun>
+  ('b @ 'm -> 'a @ [> aliased nonportable stateful dynamic]) @ [< global > nonportable stateful]
 |}]
 
 let _ : (string -> (unit -> string) @ local) ref = ref opaque_return
-[%%expect{|
-- : (string -> (unit -> string) @ local) ref = {contents = <fun>}
+[%%expect.type {|
+- : (string -> (unit -> string) @ local) ref
 |}]
 
 let _ : (string -> (unit -> string) @ local) ref = ref global_opaque_return
-[%%expect{|
-- : (string -> (unit -> string) @ local) ref = {contents = <fun>}
-|}, Principal{|
+[%%expect.principal {|
 Line 1, characters 51-75:
 1 | let _ : (string -> (unit -> string) @ local) ref = ref global_opaque_return
                                                        ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -644,6 +632,9 @@ Error: This expression has type "('a -> 'b -> 'a) ref"
          "string -> (unit -> string) @ local"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
+[%%expect.type {|
+- : (string -> (unit -> string) @ local) ref
+|}]
 
 type 'a cell = { mutable v : 'a }
 
@@ -651,20 +642,20 @@ let store_and_read c x () =
   c.v <- x;
   let _ = c.v in
   ()
-[%%expect{|
+[%%expect.type {|
 type 'a cell = { mutable v : 'a; }
 val store_and_read :
   'a cell @ [< global uncontended read_write] ->
   'a @ [< global many uncontended forkable unyielding read_write] ->
-  unit @ 'm -> unit @ 'n = <fun>
+  unit @ 'm -> unit @ 'n
 |}]
 
 let _ :
     (string cell @ once ->
      (string -> (unit -> unit) @ once) @ once) ref =
   ref store_and_read
-[%%expect{|
-- : (string cell @ once -> string -> unit -> unit) ref = {contents = <fun>}
+[%%expect.type {|
+- : (string cell @ once -> string -> unit -> unit) ref
 |}]
 
 (* With [-principal], the underlying constraint prevents a [many] final closure
@@ -673,9 +664,7 @@ let _ :
     (string cell @ once ->
      (string -> (unit -> unit) @ many) @ once) ref =
   ref store_and_read
-[%%expect{|
-- : (string cell @ once -> string -> (unit -> unit)) ref = {contents = <fun>}
-|}, Principal{|
+[%%expect.principal {|
 Line 4, characters 2-20:
 4 |   ref store_and_read
       ^^^^^^^^^^^^^^^^^^
@@ -687,63 +676,68 @@ Error: This expression has type
          "string -> unit -> unit"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
+[%%expect.type {|
+- : (string cell @ once -> string -> (unit -> unit)) ref
+|}]
 
 let k a b = a
 let foo x = (k x).contents
-[%%expect{|
-val k : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.error {|
 Line 2, characters 12-17:
 2 | let foo x = (k x).contents
                 ^^^^^
 Error: This expression has type "'a -> 'b" which is not a record type.
 |}]
+[%%expect.type {|
+val k : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
+|}]
 
 let optional_arg ?(g = fun x y -> x) () = ()
-[%%expect{|
+[%%expect.type {|
 val optional_arg :
   ?g:('a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]) @ [< global] ->
-  unit @ 'o -> unit @ 'p = <fun>
+  unit @ 'o -> unit @ 'p
 |}]
 
 let shared_curry g = [g; (fun x y -> y)]
-[%%expect{|
+[%%expect.type {|
 val shared_curry :
   ('a @ ([< past('m) & global] as 'n) ->
    ('b @ ([< 'p] as 'q) -> 'b @ ([> 'p] as 'mm0)) @ ([> past('m)] as 'o)) @ [< 'mm1 & global] ->
-  ('a @ 'n -> ('b @ 'q -> 'b @ 'mm0) @ 'o) list @ [> 'mm1] = <fun>
+  ('a @ 'n -> ('b @ 'q -> 'b @ 'mm0) @ 'o) list @ [> 'mm1]
 |}]
 
 let labelled_curry ~g () = ignore (g == (fun x y -> x))
-[%%expect{|
+[%%expect.type {|
 val labelled_curry :
   g:('a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]) @ [< global many uncontended read_write] ->
-  unit @ 'o -> unit @ [> dynamic] = <fun>
+  unit @ 'o -> unit @ [> dynamic]
 |}]
 
 let optional_curry ?g () = ignore (g == Some (fun x y -> x))
-[%%expect{|
+[%%expect.type {|
 val optional_curry :
   ?g:('a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]) @ [< global many uncontended read_write] ->
-  unit @ 'o -> unit @ [> dynamic] = <fun>
+  unit @ 'o -> unit @ [> dynamic]
 |}]
 
 
 let curry_edge_to_printed_curry f a b c =
   ignore (f == fun _ (_ : int ref) _ -> ()); f a b c
-[%%expect{|
+[%%expect.principal {|
+val curry_edge_to_printed_curry :
+  ('a @ [< past('m) & global > 'n] ->
+   (int ref @ [< global > 'p] -> 'b @ [> 'q] -> unit @ [< 'mm0 & global]) @ [> past('m) | past('o)]) @ [< past('o) & global many uncontended read_write] ->
+  'a @ [< 'n & global] ->
+  int ref @ [< 'p & global] -> 'b @ [< 'q] -> unit @ [> 'mm0 | dynamic]
+|}]
+[%%expect.type {|
 val curry_edge_to_printed_curry :
   ('a @ [< past('m) & global > 'n] ->
    (int ref @ [< global > 'p mod many portable forkable unyielding stateless] ->
     'b @ [> 'q] -> unit @ [< global]) @ [> past('m) | past('o)]) @ [< past('o) & global many uncontended read_write] ->
   'a @ [< 'n & global] ->
-  int ref @ [< 'p & global] -> 'b @ [< 'q] -> unit @ [> dynamic] = <fun>
-|}, Principal{|
-val curry_edge_to_printed_curry :
-  ('a @ [< past('m) & global > 'n] ->
-   (int ref @ [< global > 'p] -> 'b @ [> 'q] -> unit @ [< 'mm0 & global]) @ [> past('m) | past('o)]) @ [< past('o) & global many uncontended read_write] ->
-  'a @ [< 'n & global] ->
-  int ref @ [< 'p & global] -> 'b @ [< 'q] -> unit @ [> 'mm0 | dynamic] =
-  <fun>
+  int ref @ [< 'p & global] -> 'b @ [< 'q] -> unit @ [> dynamic]
 |}]
 
 let curry_acc_mismatch_crash f k a =
@@ -751,51 +745,50 @@ let curry_acc_mismatch_crash f k a =
   let h = f a in
   k (fun () -> let _ = h in ());
   ()
-[%%expect{|
+[%%expect.type {|
 val curry_acc_mismatch_crash :
   ('a @ [< past('m) & global > 'n] ->
    ('b @ [< global] -> 'c @ [< 'p] -> 'c @ [> 'p]) @ [< past('o) > past('m)]) @ [< global many uncontended read_write] ->
   ((unit @ 'q -> unit @ 'mm0) @ [> past('o)] -> 'd @ 'mm1) @ [< global] ->
-  'a @ [< 'n & global] -> unit @ 'mm2 = <fun>
+  'a @ [< 'n & global] -> unit @ 'mm2
 |}]
 
 let curry_acc_mismatch_imprecise f k a =
   ignore (f == (fun x (y @ local) z -> z));
   let h = f a in
   k (fun () -> let _ = h in ()); ()
-[%%expect{|
+[%%expect.type {|
 val curry_acc_mismatch_imprecise :
   ('a @ [< past('m) & global > 'n] ->
    ('b @ [> local] -> 'c @ [< 'p] -> 'c @ [> 'p]) @ [< past('o) > past('m)]) @ [< global many uncontended read_write] ->
   ((unit @ 'q -> unit @ 'mm0) @ [> past('o)] -> 'd @ 'mm1) @ [< global] ->
-  'a @ [< 'n & global] -> unit @ 'mm2 = <fun>
+  'a @ [< 'n & global] -> unit @ 'mm2
 |}]
 
 let empty_heads (x @ local once unforkable yielding)
     (f : a:int -> b:int -> _ @ local once -> _) g =
   exclave_ (if true then f x else fun ~a:_ -> g)
-[%%expect{|
-val empty_heads :
-  'a @ [< 'm & uncontended read_write > local once unforkable yielding] ->
-  (a:int -> (b:int -> 'a @ local once -> 'b)) @ [< global many forkable unyielding] ->
-  (b:int -> 'b @ ([> aliased nonportable stateful dynamic] as 'n)) @ [< 'o mod aliased contended immutable] ->
-  (a:int ->
-   (b:int -> 'b @ 'n) @ [> 'o | local once nonportable unforkable yielding stateful]) @ [> 'm | local once nonportable unforkable yielding stateful dynamic] =
-  <fun>
-|}, Principal{|
+[%%expect.principal {|
 val empty_heads :
   'a @ [< 'm & uncontended read_write > local once unforkable yielding] ->
   (a:int -> (b:int -> 'a @ local once -> 'b)) @ [< global many forkable unyielding] ->
   (b:int -> 'b @ ([> aliased nonportable stateful dynamic] as 'n)) @ [< 'o] ->
   (a:int ->
-   (b:int -> 'b @ 'n) @ [> 'o | local once nonportable unforkable yielding stateful]) @ [> 'm | local once nonportable unforkable yielding stateful dynamic] =
-  <fun>
+   (b:int -> 'b @ 'n) @ [> 'o | local once nonportable unforkable yielding stateful]) @ [> 'm | local once nonportable unforkable yielding stateful dynamic]
+|}]
+[%%expect.type {|
+val empty_heads :
+  'a @ [< 'm & uncontended read_write > local once unforkable yielding] ->
+  (a:int -> (b:int -> 'a @ local once -> 'b)) @ [< global many forkable unyielding] ->
+  (b:int -> 'b @ ([> aliased nonportable stateful dynamic] as 'n)) @ [< 'o mod aliased contended immutable] ->
+  (a:int ->
+   (b:int -> 'b @ 'n) @ [> 'o | local once nonportable unforkable yielding stateful]) @ [> 'm | local once nonportable unforkable yielding stateful dynamic]
 |}]
 
 module Curry_inclusion : sig val g : ('a -> int) -> unit end = struct
   let g f = ignore (f == (fun (x @ local) y z -> z))
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 63-3:
 1 | ...............................................................struct
 2 |   let g f = ignore (f == (fun (x @ local) y z -> z))
@@ -824,14 +817,14 @@ Error: Signature mismatch:
 |}]
 
 let call_and_return f x = f x, f
-[%%expect{|
+[%%expect.principal {|
+val call_and_return :
+  ('a @ ([> 'm] as 'n) -> 'b @ ([< 'o & global] as 'p)) @ [< 'q & global many] ->
+  'a @ [< 'm] -> 'b * ('a @ 'n -> 'b @ 'p) @ [> 'o | 'q | aliased dynamic]
+|}]
+[%%expect.type {|
 val call_and_return :
   ('a @ ([> 'm] as 'n) -> 'b @ ([< 'o & global] as 'p)) @ [< past('q) & global many] ->
   'a @ [< 'm] ->
-  'b * ('a @ 'n -> 'b @ 'p) @ [> 'o | past('q) | aliased dynamic] = <fun>
-|}, Principal{|
-val call_and_return :
-  ('a @ ([> 'm] as 'n) -> 'b @ ([< 'o & global] as 'p)) @ [< 'q & global many] ->
-  'a @ [< 'm] -> 'b * ('a @ 'n -> 'b @ 'p) @ [> 'o | 'q | aliased dynamic] =
-  <fun>
+  'b * ('a @ 'n -> 'b @ 'p) @ [> 'o | past('q) | aliased dynamic]
 |}]

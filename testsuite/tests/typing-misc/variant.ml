@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* PR#6394 *)
 
@@ -10,12 +11,12 @@ end = struct
  type t = A | B
  let f = function A | B -> 0
 end;;
-[%%expect{|
-Lines 3-6, characters 6-3:
-3 | ......struct
-4 |  type t = A | B
-5 |  let f = function A | B -> 0
-6 | end..
+[%%expect.error {|
+Lines 7-10, characters 6-3:
+ 7 | ......struct
+ 8 |  type t = A | B
+ 9 |  let f = function A | B -> 0
+10 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type t = X.t = A | B val f : t -> int end
@@ -35,7 +36,7 @@ module Make (X : sig val f : [ `A ] -> unit end) = struct
  let make f1 f2 arg = match arg with `A -> f1 arg; f2 arg
  let f = make X.f (fun _ -> ())
 end;;
-[%%expect{|
+[%%expect.type {|
 module Make :
   functor (X : sig val f : [ `A ] -> unit end) ->
     sig
@@ -49,8 +50,7 @@ module Make :
 type ('a,'b) def = X of int constraint 'b = [> `A]
 
 type arity = (int, [`A]) def = X of int;;
-[%%expect{|
-type ('a, 'b) def = X of int constraint 'b = [> `A ]
+[%%expect.error {|
 Line 3, characters 0-39:
 3 | type arity = (int, [`A]) def = X of int;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -58,9 +58,12 @@ Error: This variant or record definition does not match that of type
          "(int, [ `A ]) def"
        They have different arities.
 |}]
+[%%expect.type {|
+type ('a, 'b) def = X of int constraint 'b = [> `A ]
+|}]
 
 type ('a,'b) ct = (int,'b) def = X of int;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-41:
 1 | type ('a,'b) ct = (int,'b) def = X of int;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -71,7 +74,7 @@ Error: This variant or record definition does not match that of type
 |}]
 
 type ('a,'b) kind = ('a, 'b) def = {a:int} constraint 'b = [> `A];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-65:
 1 | type ('a,'b) kind = ('a, 'b) def = {a:int} constraint 'b = [> `A];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -83,17 +86,19 @@ Error: This variant or record definition does not match that of type
 type d = X of int | Y of int
 
 type missing = d = X of int
-[%%expect{|
-type d = X of int | Y of int
+[%%expect.error {|
 Line 3, characters 0-27:
 3 | type missing = d = X of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "d"
        An extra constructor, "Y", is provided in the original definition.
 |}]
+[%%expect.type {|
+type d = X of int | Y of int
+|}]
 
 type wrong_type = d = X of float
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-32:
 1 | type wrong_type = d = X of float
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -108,8 +113,7 @@ Error: This variant or record definition does not match that of type "d"
 
 type mono = Foo of float
 type unboxed = mono = Foo of float [@@unboxed]
-[%%expect{|
-type mono = Foo of float
+[%%expect.error {|
 Line 2, characters 0-46:
 2 | type unboxed = mono = Foo of float [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -117,9 +121,12 @@ Error: This variant or record definition does not match that of type "mono"
        Their internal representations differ:
        this definition uses unboxed representation.
 |}]
+[%%expect.type {|
+type mono = Foo of float
+|}]
 
 type perm = d = Y of int | X of int
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type perm = d = Y of int | X of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -132,7 +139,7 @@ module M : sig
 end = struct
   type t = Foo : int -> t
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = Foo : int -> t

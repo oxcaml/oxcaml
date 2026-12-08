@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* At one point, this failed due to the fact that
    [Typemod.check_well_formed_module] puts marked types into the environment,
@@ -54,8 +55,7 @@ module Bug : T = struct
     end
   end
 end
-
-[%%expect{|
+[%%expect.type {|
 module type Row =
   sig
     module Row_id_part :

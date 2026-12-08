@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = T : t;;
 
@@ -12,7 +13,7 @@ end = struct
     method bar T = self#foo self
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 type t = T : t
 module M : sig type free = < bar : t -> unit; foo : free -> unit > end
 |}]

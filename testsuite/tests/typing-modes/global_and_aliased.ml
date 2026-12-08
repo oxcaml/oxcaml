@@ -1,7 +1,8 @@
 (* TEST
    flags = "-w -220";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* In this file, we test that [@@ global] always implies [@@ aliased]. *)
 
@@ -10,15 +11,14 @@
 type 'a t1 : value mod global = { x1 : 'a @@ global } [@@unboxed]
 type 'a t2 : value mod aliased = { x2 : 'a @@ aliased } [@@unboxed]
 type 'a t3 : value mod global = { x3 : 'a @@ global aliased } [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type 'a t1 = { x1 : 'a @@ global; } [@@unboxed]
 type 'a t2 = { x2 : 'a @@ aliased; } [@@unboxed]
 type 'a t3 = { x3 : 'a @@ global; } [@@unboxed]
 |}]
 
 type 'a t4 : value mod global = { x4 : 'a @@ global unique } [@@unboxed]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 45-58:
 1 | type 'a t4 : value mod global = { x4 : 'a @@ global unique } [@@unboxed]
                                                  ^^^^^^^^^^^^^
@@ -26,8 +26,7 @@ Error: The modality "global" can't be used together with "unique"
 |}]
 
 type t5 : value mod global unique = int
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-33:
 1 | type t5 : value mod global unique = int
                         ^^^^^^^^^^^^^
@@ -39,16 +38,14 @@ Error: The modifier "global" can't be used together with "unique"
 let mk1 (x1 : 'a) : 'a t1 @ unique = { x1 }
 let mk2 (x2 : 'a @ local) : 'a t2 @ local unique = { x2 }
 let mk3 (x3 : 'a) : 'a t3 @ unique = { x3 }
-
-[%%expect{|
-val mk1 : 'a -> 'a t1 @ unique = <fun>
-val mk2 : 'a @ local -> 'a t2 @ local unique = <fun>
-val mk3 : 'a -> 'a t3 @ unique = <fun>
+[%%expect.type {|
+val mk1 : 'a -> 'a t1 @ unique
+val mk2 : 'a @ local -> 'a t2 @ local unique
+val mk3 : 'a -> 'a t3 @ unique
 |}]
 
 let fail1 (x1 : 'a @ local) : 'a t1 = { x1 }
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-42:
 1 | let fail1 (x1 : 'a @ local) : 'a t1 = { x1 }
                                             ^^
@@ -58,8 +55,7 @@ Error: This value is "local" to the parent region
 |}]
 
 let fail3 (x3 : 'a @ local) : 'a t3 = { x3 }
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-42:
 1 | let fail3 (x3 : 'a @ local) : 'a t3 = { x3 }
                                             ^^
@@ -74,16 +70,14 @@ Error: This value is "local" to the parent region
 let unmk1 ({ x1 } : 'a t1 @ local) : 'a = x1
 let unmk2 ({ x2 } : 'a t2 @ local) : 'a @ local = x2
 let unmk3 ({ x3 } : 'a t3 @ local) : 'a = x3
-
-[%%expect{|
-val unmk1 : 'a t1 @ local -> 'a = <fun>
-val unmk2 : 'a t2 @ local -> 'a @ local = <fun>
-val unmk3 : 'a t3 @ local -> 'a = <fun>
+[%%expect.type {|
+val unmk1 : 'a t1 @ local -> 'a
+val unmk2 : 'a t2 @ local -> 'a @ local
+val unmk3 : 'a t3 @ local -> 'a
 |}]
 
 let fail1 ({ x1 } : 'a t1 @ local unique) : 'a @ unique = x1
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 58-60:
 1 | let fail1 ({ x1 } : 'a t1 @ local unique) : 'a @ unique = x1
                                                               ^^
@@ -93,8 +87,7 @@ Error: This value is "aliased"
 |}]
 
 let fail2 ({ x2 } : 'a t2 @ local unique) : 'a @ unique = x2
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 58-60:
 1 | let fail2 ({ x2 } : 'a t2 @ local unique) : 'a @ unique = x2
                                                               ^^
@@ -104,8 +97,7 @@ Error: This value is "aliased"
 |}]
 
 let fail3 ({ x3 } : 'a t3 @ local unique) : 'a @ unique = x3
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 58-60:
 1 | let fail3 ({ x3 } : 'a t3 @ local unique) : 'a @ unique = x3
                                                               ^^
@@ -121,8 +113,7 @@ type 'a mut2 = { mutable x2 : 'a @@ global }
 type 'a mut3 = { mutable x3 : 'a @@ local }
 type 'a mut4 = { mutable x4 : 'a @@ aliased }
 type 'a mut5 = { mutable x5 : 'a @@ local unique }
-
-[%%expect{|
+[%%expect.type {|
 type 'a mut1 = { mutable x1 : 'a; }
 type 'a mut2 = { mutable x2 : 'a; }
 type 'a mut3 = { mutable x3 : 'a @@ local; }
@@ -132,8 +123,7 @@ type 'a mut5 = { mutable x5 : 'a @@ local unique; }
 
 (* CR modes: better error for implicit [@@ global]? *)
 type 'a mut6 = { mutable x6 : 'a @@ unique }
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 36-42:
 1 | type 'a mut6 = { mutable x6 : 'a @@ unique }
                                         ^^^^^^
@@ -149,8 +139,7 @@ type ('a : value mod aliased) u_aliased
 type w_aliased : value mod aliased
 
 type w_global : value mod global
-
-[%%expect{|
+[%%expect.type {|
 type ('a : value mod global) u_global
 type ('a : value mod aliased) u_aliased
 type w_aliased : value mod aliased
@@ -158,8 +147,7 @@ type w_global : value mod global
 |}]
 
 type _fail = w_aliased u_global
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 13-22:
 1 | type _fail = w_aliased u_global
                  ^^^^^^^^^
@@ -172,20 +160,17 @@ Error: This type "w_aliased" should be an instance of type
 |}]
 
 type _z2 = w_global u_global
-
-[%%expect{|
+[%%expect.type {|
 type _z2 = w_global u_global
 |}]
 
 type _z3 = w_aliased u_aliased
-
-[%%expect{|
+[%%expect.type {|
 type _z3 = w_aliased u_aliased
 |}]
 
 type _z4 = w_global u_aliased
-
-[%%expect{|
+[%%expect.type {|
 type _z4 = w_global u_aliased
 |}]
 
@@ -193,7 +178,7 @@ type _z4 = w_global u_aliased
 module type S = sig
     val foo : 'a -> 'a @@ global unique
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 26-39:
 2 |     val foo : 'a -> 'a @@ global unique
                               ^^^^^^^^^^^^^
@@ -204,7 +189,7 @@ Error: The modality "global" can't be used together with "unique"
 module type S = sig @@ global
     val foo : 'a -> 'a @@ unique
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 26-32:
 2 |     val foo : 'a -> 'a @@ unique
                               ^^^^^^
@@ -215,7 +200,7 @@ Error: The modality "global" can't be used together with "unique"
 module type S = sig @@ global unique
     val foo : 'a -> 'a
 end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 23-36:
 1 | module type S = sig @@ global unique
                            ^^^^^^^^^^^^^

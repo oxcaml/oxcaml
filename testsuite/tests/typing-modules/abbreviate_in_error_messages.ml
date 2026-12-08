@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Width = struct
   module type S1 = sig
@@ -27,10 +28,9 @@ module Width = struct
 
   module G(F:F)(X:functor() -> S1) = F(X)
 end
-
-[%%expect{|
-Line 24, characters 37-41:
-24 |   module G(F:F)(X:functor() -> S1) = F(X)
+[%%expect.error {|
+Line 26, characters 37-41:
+26 |   module G(F:F)(X:functor() -> S1) = F(X)
                                           ^^^^
 Error: Modules do not match: functor () -> S1 is not included in
        sig
@@ -75,8 +75,7 @@ module Depth = struct
 
   module F(F : F)(X : sig module M : sig end end) = F(X)
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 19, characters 52-56:
 19 |   module F(F : F)(X : sig module M : sig end end) = F(X)
                                                          ^^^^

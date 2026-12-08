@@ -1,18 +1,19 @@
 (* TEST
    flags = "-extension-universe upstream_compatible";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t : void
 
 external void_id : t -> t = "%identity"
-[%%expect{|
+[%%expect.type {|
 type t : void
 external void_id : t -> t = "%identity"
 |}]
 
 external void_id : t -> t = "%identity" [@@unboxed]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-20:
 1 | external void_id : t -> t = "%identity" [@@unboxed]
                        ^
@@ -23,7 +24,7 @@ Error: Don't know how to unbox this type.
 
 external[@layout_poly] poly_id : ('a : any). 'a -> 'a = "%identity"
 let void_id (x : t) = poly_id x
-[%%expect{|
+[%%expect.type {|
 external poly_id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
-val void_id : t -> t = <fun>
+val void_id : t -> t
 |}]

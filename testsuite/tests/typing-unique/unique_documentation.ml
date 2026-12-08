@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (*******************************)
 (* Examples from documentation *)
@@ -15,13 +16,13 @@ let free_field (i @ unique) = ()
 let store : t @ aliased -> unit = fun t -> ()
 let store_field i = ()
 let flip_coin () = true
-[%%expect{|
+[%%expect.type {|
 type t = Con of { field : int list; }
-val free : t @ unique -> unit = <fun>
-val free_field : 'a @ unique -> unit = <fun>
-val store : t -> unit = <fun>
-val store_field : 'a -> unit = <fun>
-val flip_coin : unit -> bool = <fun>
+val free : t @ unique -> unit
+val free_field : 'a @ unique -> unit
+val store : t -> unit
+val store_field : 'a -> unit
+val flip_coin : unit -> bool
 |}]
 
 let test () =
@@ -30,7 +31,7 @@ let test () =
   let alias : 'a @ unique -> 'a @ aliased = fun x -> x in
   let linearize : 'a @ many -> 'a @ once = fun x -> x in
   ()
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 6-9:
 2 |   let dup : t -> t * t @ aliased = function t -> t, t in
           ^^^
@@ -50,40 +51,41 @@ Line 5, characters 6-15:
 5 |   let linearize : 'a @ many -> 'a @ once = fun x -> x in
           ^^^^^^^^^
 Warning 26 [unused-var]: unused variable "linearize".
-
-val test : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val test : unit -> unit
 |}]
 
 type 'a aliased = { a : 'a @@ aliased } [@@unboxed]
 
 let cons : 'a @ aliased -> 'a aliased list @ unique -> 'a aliased list @ unique =
   fun x xs -> { a = x } :: xs
-[%%expect{|
+[%%expect.type {|
 type 'a aliased = { a : 'a @@ aliased; } [@@unboxed]
-val cons : 'a -> 'a aliased list @ unique -> 'a aliased list @ unique = <fun>
+val cons : 'a -> 'a aliased list @ unique -> 'a aliased list @ unique
 |}]
 
 type delayed_free = { id : int; callback : unit -> unit }
 
 let get_id : delayed_free @ once -> int @ many = fun d -> d.id
-[%%expect{|
+[%%expect.type {|
 type delayed_free = { id : int; callback : unit -> unit; }
-val get_id : delayed_free @ once -> int = <fun>
+val get_id : delayed_free @ once -> int
 |}]
 
 type delayed_free = { ids : int list; callback : unit -> unit }
 
 let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
-[%%expect{|
+[%%expect.type {|
 type delayed_free = { ids : int list; callback : unit -> unit; }
-val get_ids : delayed_free @ once -> int list = <fun>
+val get_ids : delayed_free @ once -> int list
 |}]
 
 let okay t =
   match t with
   | Con { field } -> free t
-[%%expect{|
-val okay : t @ unique -> unit = <fun>
+[%%expect.type {|
+val okay : t @ unique -> unit
 |}]
 
 let bad t =
@@ -91,7 +93,7 @@ let bad t =
   | Con { field } ->
     free_field field;
     free t
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 9-10:
 5 |     free t
              ^
@@ -109,8 +111,8 @@ let okay t =
     if flip_coin ()
     then free_field field
     else free t
-[%%expect{|
-val okay : t @ unique -> unit = <fun>
+[%%expect.type {|
+val okay : t @ unique -> unit
 |}]
 
 let okay t =
@@ -118,8 +120,8 @@ let okay t =
   | Con { field } ->
     store_field field;
     store t
-[%%expect{|
-val okay : t -> unit = <fun>
+[%%expect.type {|
+val okay : t -> unit
 |}]
 
 (****************)
@@ -129,13 +131,14 @@ let module_ret_unique =
   let mk () = Con { field = [1] } in
   let use () = free (mk ()) in
   ()
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 6-9:
 3 |   let use () = free (mk ()) in
           ^^^
 Warning 26 [unused-var]: unused variable "use".
-
-val module_ret_unique : unit = ()
+|}]
+[%%expect.type {|
+val module_ret_unique : unit
 |}]
 
 module Mk = struct
@@ -145,19 +148,21 @@ end
 let module_ret_unique =
   let use () = free (Mk.mk ()) in
   ()
-[%%expect{|
-module Mk : sig val mk : unit -> t end
+[%%expect.error {|
 Line 6, characters 20-30:
 6 |   let use () = free (Mk.mk ()) in
                         ^^^^^^^^^^
 Error: This value is "aliased" but is expected to be "unique".
+|}]
+[%%expect.type {|
+module Mk : sig val mk : unit -> t end
 |}]
 
 module Unique_array = struct
   let set : 'a @ unique -> int -> 'b -> 'a @ unique = fun arr -> fun i -> fun x -> arr
   let size arr = 10
 end
-[%%expect{|
+[%%expect.type {|
 module Unique_array :
   sig
     val set : 'a @ unique -> int -> 'b -> 'a @ unique
@@ -169,7 +174,7 @@ let set_all_zero arr =
   for i = 0 to Unique_array.size arr do
     Unique_array.set arr i 0
   done
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-24:
 3 |     Unique_array.set arr i 0
                          ^^^
@@ -183,7 +188,7 @@ let set_all_zero arr =
   for i = 0 to Unique_array.size arr do
     set i 0
   done
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-7:
 4 |     set i 0
         ^^^
@@ -200,8 +205,8 @@ let set_all_zero arr =
   in
   let size, arr = size arr in
   loop size arr
-[%%expect{|
-val set_all_zero : 'a @ unique -> 'a = <fun>
+[%%expect.type {|
+val set_all_zero : 'a @ unique -> 'a
 |}]
 
 (****************)
@@ -214,36 +219,36 @@ let free_field (i @ unique) = ()
 let store : t @ aliased -> unit = fun t -> ()
 let store_field i = ()
 let flip_coin () = true
-[%%expect{|
+[%%expect.type {|
 type t = { field1 : t; field2 : t; }
-val free : t @ unique -> unit = <fun>
-val free_field : 'a @ unique -> unit = <fun>
-val store : t -> unit = <fun>
-val store_field : 'a -> unit = <fun>
-val flip_coin : unit -> bool = <fun>
+val free : t @ unique -> unit
+val free_field : 'a @ unique -> unit
+val store : t -> unit
+val store_field : 'a -> unit
+val flip_coin : unit -> bool
 |}]
 
 let okay t =
   if flip_coin ()
   then free t
   else (store t; store t)
-[%%expect{|
-val okay : t @ unique -> unit = <fun>
+[%%expect.type {|
+val okay : t @ unique -> unit
 |}]
 
 let okay r =
   free r.field1;
   match r with
   | { field2; _ } -> free field2
-[%%expect{|
-val okay : t @ unique -> unit = <fun>
+[%%expect.type {|
+val okay : t @ unique -> unit
 |}]
 
 let bad r =
   free r.field1;
   match r with
   | { field2; _ } -> free r
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 26-27:
 4 |   | { field2; _ } -> free r
                               ^
@@ -260,13 +265,13 @@ let okay r =
   free x.field1;
   match r with
   | { field2; _ } -> free field2
-[%%expect{|
-val okay : t @ unique -> unit = <fun>
+[%%expect.type {|
+val okay : t @ unique -> unit
 |}]
 
 let id : 'a @ unique -> 'a @ unique = fun t -> t
-[%%expect{|
-val id : 'a @ unique -> 'a @ unique = <fun>
+[%%expect.type {|
+val id : 'a @ unique -> 'a @ unique
 |}]
 
 let bad r =
@@ -274,7 +279,7 @@ let bad r =
   free x.field1;
   match r with
   | { field2; _ } -> free field2
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 4-17:
 5 |   | { field2; _ } -> free field2
         ^^^^^^^^^^^^^
@@ -291,7 +296,7 @@ let bad r =
   free x.field1;
   match r with
   | { field2; _ } -> free field2
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 26-32:
 5 |   | { field2; _ } -> free field2
                               ^^^^^^
@@ -307,21 +312,21 @@ let check_tuple x y z =
     match x, y, z with
     | p, q, r -> free p
   in m, y, y
-[%%expect{|
-val check_tuple : t @ unique -> 'a -> 'b -> unit * 'a * 'a = <fun>
+[%%expect.type {|
+val check_tuple : t @ unique -> 'a -> 'b -> unit * 'a * 'a
 |}]
 
 let okay x y z =
   match x, y, z with
   | p, q, r -> free x.field1; free p.field2
-[%%expect{|
-val okay : t @ unique -> 'a -> 'b -> unit = <fun>
+[%%expect.type {|
+val okay : t @ unique -> 'a -> 'b -> unit
 |}]
 
 let bad x y z =
   match x, y, z with
   | p, q, r as t -> free x.field1; free p.field2
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 25-26:
 3 |   | p, q, r as t -> free x.field1; free p.field2
                              ^

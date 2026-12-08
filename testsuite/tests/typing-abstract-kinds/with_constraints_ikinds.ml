@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (***************************************************)
 (* Test: Basic non-destructive constraint behavior *)
@@ -18,7 +19,7 @@ module M1 : S = M
 
 (* You can use a signature with a substituted kind when the module matches. *)
 module M2 : S with kind_ k = value = M
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k type t : k end
 module M : sig kind_ k = value type t = int end
 module M1 : S
@@ -27,7 +28,7 @@ module M2 : sig kind_ k = value type t end
 
 (* But not when it doesn't. *)
 module M3 : S with kind_ k = bits64 = M
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 38-39:
 1 | module M3 : S with kind_ k = bits64 = M
                                           ^
@@ -48,7 +49,7 @@ module F(X : S with kind_ k = float64) = struct
   type ('a : float64) t
   type s = X.t t
 end
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (X : sig kind_ k = float64 type t : float64 end) ->
     sig type ('a : float64) t type s = X.t t end
@@ -58,13 +59,13 @@ module F(X : S with kind_ k = float64) = struct
   type ('a : bits64) t
   type s = X.t t
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 11-14:
 3 |   type s = X.t t
                ^^^
 Error: This type "X.t" should be an instance of type "('a : bits64)"
        The layout of X.t is float64
-         because of the definition of t at line 3, characters 2-12.
+         because of the definition of t at line 7, characters 2-12.
        But the layout of X.t must be a sublayout of bits64
          because of the definition of t at line 2, characters 2-22.
 |}]
@@ -85,7 +86,7 @@ module M1 : S = M
 
 (* You can use a signature with a substituted kind when the module matches. *)
 module M2 : S with kind_ k := value = M
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k type t : k end
 module M : sig kind_ k = value type t = int end
 module M1 : S
@@ -95,13 +96,13 @@ module M2 : sig type t end
 module M2' : S with kind_ k := value = struct
   type t
 end
-[%%expect{|
+[%%expect.type {|
 module M2' : sig type t end
 |}]
 
 (* But not when it doesn't. *)
 module M3 : S with kind_ k := bits64 = M
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 39-40:
 1 | module M3 : S with kind_ k := bits64 = M
                                            ^
@@ -124,7 +125,7 @@ Error: Signature mismatch:
 module M3' : S with kind_ k := value = struct
   type t : bits64
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 39-3:
 1 | .......................................struct
 2 |   type t : bits64
@@ -149,7 +150,7 @@ module F(X : S with kind_ k := float64) = struct
   type ('a : float64) t
   type s = X.t t
 end
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (X : sig type t : float64 end) ->
     sig type ('a : float64) t type s = X.t t end
@@ -159,7 +160,7 @@ module F(X : S with kind_ k := float64) = struct
   type ('a : bits64) t
   type s = X.t t
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 11-14:
 3 |   type s = X.t t
                ^^^
@@ -182,7 +183,7 @@ module type S = sig
 end
 
 module type S' = S with kind_ k := float64 & value
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k type ('a : k) t val f : ('a : k). 'a -> 'a end
 module type S' =
   sig
@@ -199,13 +200,13 @@ module type S = sig
 end
 
 module type S' = S with kind_ k = value
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k = value end
 module type S' = sig kind_ k = value end
 |}]
 
 module type S' = S with kind_ k = immediate
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-43:
 1 | module type S' = S with kind_ k = immediate
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -219,7 +220,7 @@ Error: In this "with" constraint, the new definition of "k"
 |}]
 
 module type S' = S with kind_ k = any
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-37:
 1 | module type S' = S with kind_ k = any
                      ^^^^^^^^^^^^^^^^^^^^
@@ -233,12 +234,12 @@ Error: In this "with" constraint, the new definition of "k"
 |}]
 
 module type S' = S with kind_ k := value
-[%%expect{|
+[%%expect.type {|
 module type S' = sig end
 |}]
 
 module type S' = S with kind_ k := immediate
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-44:
 1 | module type S' = S with kind_ k := immediate
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -252,7 +253,7 @@ Error: In this "with" constraint, the new definition of "k"
 |}]
 
 module type S' = S with kind_ k := any
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-38:
 1 | module type S' = S with kind_ k := any
                      ^^^^^^^^^^^^^^^^^^^^^
@@ -285,7 +286,7 @@ module type S = sig
     end
   end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module M : sig kind_ k type t1 : k end
@@ -304,7 +305,7 @@ module F(X : S') = struct
   type s2 = X.t2 require_float64
   type s3 = X.A.M.t3 require_float64
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     module M : sig kind_ k = float64 type t1 : float64 end
@@ -327,7 +328,7 @@ module F'(X : S') = struct
   type ('a : float64) require_float64
   type s1 = X.A.M.t4 require_float64
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 12-20:
 3 |   type s1 = X.A.M.t4 require_float64
                 ^^^^^^^^
@@ -347,7 +348,7 @@ module F(X : S') = struct
   type s2 = X.t2 require_float64
   type s3 = X.A.M.t3 require_float64
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     module M : sig type t1 : float64 end
@@ -370,7 +371,7 @@ module F'(X : S') = struct
   type ('a : float64) require_float64
   type s1 = X.A.M.t4 require_float64
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 12-20:
 3 |   type s1 = X.A.M.t4 require_float64
                 ^^^^^^^^
@@ -395,10 +396,7 @@ module type Combined = sig
   include S1
   include S2 with kind_ k = k
 end
-
-[%%expect{|
-module type S1 = sig kind_ k type t1 : k end
-module type S2 = sig kind_ k type t2 : k end
+[%%expect.error {|
 Line 11, characters 2-29:
 11 |   include S2 with kind_ k = k
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -411,6 +409,10 @@ Line 3, characters 2-13:
 3 |   type t1 : k
       ^^^^^^^^^^^
   The type "t1" has no valid kind if "k/2" is shadowed.
+|}]
+[%%expect.type {|
+module type S1 = sig kind_ k type t1 : k end
+module type S2 = sig kind_ k type t2 : k end
 |}]
 
 module type S1 = sig
@@ -425,8 +427,7 @@ module type Combined = sig
   include S1
   include S2 with kind_ k := k
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S1 = sig kind_ k type t1 : k end
 module type S2 = sig kind_ k type t2 : k end
 module type Combined = sig kind_ k type t1 : k type t2 : k end
@@ -444,7 +445,7 @@ module type S = sig
     kind_ k = value
   end
 end with kind_ M1.k = value
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     module rec M1 : sig kind_ k = value end
@@ -461,7 +462,7 @@ module type S = sig
     kind_ k = value
   end
 end with kind_ M1.k = float64
-[%%expect {|
+[%%expect.error {|
 Lines 1-8, characters 16-29:
 1 | ................sig
 2 |   module rec M1 : sig
@@ -487,8 +488,7 @@ module type S = sig
 end
 
 module rec M : S with kind_ k1 = M.k2 = M
-[%%expect {|
-module type S = sig kind_ k1 kind_ k2 = k1 end
+[%%expect.error {|
 Line 6, characters 0-41:
 6 | module rec M : S with kind_ k1 = M.k2 = M
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -496,19 +496,24 @@ Error: The kind "M.k1" is cyclic:
          "M.k1" = "M.k2",
          "M.k2" = "M.k1"
 |}]
+[%%expect.type {|
+module type S = sig kind_ k1 kind_ k2 = k1 end
+|}]
 
 module type S = sig kind_ k end
 
 module rec M : S with kind_ k = N.k = M
 and N : S with kind_ k = M.k = N
-[%%expect {|
-module type S = sig kind_ k end
+[%%expect.error {|
 Line 3, characters 0-39:
 3 | module rec M : S with kind_ k = N.k = M
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind "M.k" is cyclic:
          "M.k" = "N.k",
          "N.k" = "M.k"
+|}]
+[%%expect.type {|
+module type S = sig kind_ k end
 |}]
 
 module type S = sig
@@ -517,14 +522,16 @@ module type S = sig
 end
 
 module rec N : S with kind_ M.k1 = N.k2 = N
-[%%expect {|
-module type S = sig module M : sig kind_ k1 end kind_ k2 = M.k1 end
+[%%expect.error {|
 Line 6, characters 0-43:
 6 | module rec N : S with kind_ M.k1 = N.k2 = N
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind "N.M.k1" is cyclic:
          "N.M.k1" = "N.k2",
          "N.k2" = "N.M.k1"
+|}]
+[%%expect.type {|
+module type S = sig module M : sig kind_ k1 end kind_ k2 = M.k1 end
 |}]
 
 (* This next loopy example adapted from a comment on [check_well_founded] in
@@ -533,7 +540,7 @@ module type K = sig kind_ k end
 module Fix(F:(K -> K)) = struct
   module rec Fixed : K with kind_ k = F(Fixed).k = F(Fixed)
 end
-[%%expect {|
+[%%expect.type {|
 module type K = sig kind_ k end
 module Fix :
   functor (F : K -> K) ->
@@ -541,7 +548,7 @@ module Fix :
 |}]
 
 module M = Fix(functor (M : K) -> struct kind_ k = M.k end)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 11-59:
 1 | module M = Fix(functor (M : K) -> struct kind_ k = M.k end)
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -559,8 +566,7 @@ module type S3 = sig
   module rec M : sig kind_ k = Id(M2).k end
   and M2 : sig kind_ k end
 end with kind_ M2.k := float64
-[%%expect {|
-module Id : functor (X : sig kind_ k end) -> sig kind_ k = X.k end
+[%%expect.error {|
 Lines 2-5, characters 17-30:
 2 | .................sig
 3 |   module rec M : sig kind_ k = Id(M2).k end
@@ -570,6 +576,9 @@ Error: This "with" constraint on "M2.k" makes the applicative functor
        type "Id(M2).k" ill-typed in the constrained signature:
        Modules do not match: sig end is not included in sig kind_ k end
        The kind "k" is required but not provided
+|}]
+[%%expect.type {|
+module Id : functor (X : sig kind_ k end) -> sig kind_ k = X.k end
 |}]
 
 (*************************************************)
@@ -594,7 +603,7 @@ end
 module M2 : S with module K := K' = struct
   type t = string
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig module K : sig kind_ k end type t : K.k end
 module K' : sig kind_ k = value end
 module M1 : sig module K : sig kind_ k = value end type t end
@@ -605,7 +614,7 @@ module M1 : S with module K = K' = struct
   module K = K'
   type t = float#
 end
-[%%expect {|
+[%%expect.error {|
 Lines 1-4, characters 35-3:
 1 | ...................................struct
 2 |   module K = K'
@@ -629,7 +638,7 @@ Error: Signature mismatch:
 module M2 : S with module K := K' = struct
   type t = int64_u
 end
-[%%expect {|
+[%%expect.error {|
 Lines 1-3, characters 36-3:
 1 | ....................................struct
 2 |   type t = int64_u
@@ -671,7 +680,7 @@ module type S' =
             and type t2 = #(string * float#)
      and kind_ M2.k1 := bits64
             and type t3 = int64_u
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     module type S1 = sig kind_ k1 type t1 : k1 end
@@ -702,7 +711,7 @@ module type S = sig
   module M : sig kind_ k end
   module A = M
 end with kind_ M.k = float64
-[%%expect {|
+[%%expect.type {|
 module type S = sig module M : sig kind_ k = float64 end module A = M end
 |}]
 
@@ -710,7 +719,7 @@ module type S = sig
   module M : sig kind_ k end
   module A = M
 end with kind_ M.k := float64
-[%%expect {|
+[%%expect.error {|
 Lines 1-4, characters 16-29:
 1 | ................sig
 2 |   module M : sig kind_ k end
@@ -729,7 +738,7 @@ module type S = sig
   module F(X : sig kind_ k1 end) : sig kind_ k1 end
   kind_ k = F(M).k1
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     module M : sig kind_ k1 kind_ k2 end
@@ -740,7 +749,7 @@ module type S =
 
 (* This one doesn't work because we're removing a kind needed by the functor. *)
 module type S2 = S with kind_ M.k1 := float64
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 17-45:
 1 | module type S2 = S with kind_ M.k1 := float64
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -755,7 +764,7 @@ Error: This "with" constraint on "M.k1" makes the applicative functor
 
 (* But this one is fine *)
 module type S2 = S with kind_ M.k2 := float64
-[%%expect {|
+[%%expect.type {|
 module type S2 =
   sig
     module M : sig kind_ k1 end
@@ -772,7 +781,7 @@ module type S = sig
   type t : k
   type s : value mod portable with t
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig kind_ k type t : k type s : value mod portable with t end
 |}]
 
@@ -783,8 +792,7 @@ end
 module F2(X : S with kind_ k := immediate) = struct
   type r : value mod portable = X.s
 end
-
-[%%expect {|
+[%%expect.type {|
 module F1 :
   functor
     (X : sig
@@ -801,7 +809,7 @@ module F2 :
 module F1(X : S with kind_ k = value) = struct
   type r : value mod portable = X.s
 end
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 2-35:
 2 |   type r : value mod portable = X.s
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -814,8 +822,7 @@ Error: The kind of type "X.s" is value mod portable with X.t
 module F2(X : S with kind_ k := value) = struct
   type r : value mod portable = X.s
 end
-
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 2-35:
 2 |   type r : value mod portable = X.s
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -838,7 +845,7 @@ module F (X : S) (Y : S with kind_ k = X.k) : sig
 end = struct
   type s = Y.t
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig kind_ k type t : k end
 module F :
   functor (X : S) (Y : sig kind_ k = X.k type t : k end) ->
@@ -850,7 +857,7 @@ module F (X : S) (Y : S with kind_ k := X.k) : sig
 end = struct
   type s = Y.t
 end
-[%%expect {|
+[%%expect.type {|
 module F : functor (X : S) (Y : sig type t : X.k end) -> sig type s : X.k end
 |}]
 
@@ -869,7 +876,7 @@ end
 module F2(X : S with kind_ k := value non_pointer) = struct
   type s : any non_pointer = X.t
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig kind_ k type t : k end
 module F1 :
   functor
@@ -882,7 +889,7 @@ module F2 :
 module F1(X : S with kind_ k = value) = struct
   type s : any non_pointer = X.t
 end
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 2-32:
 2 |   type s : any non_pointer = X.t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -895,7 +902,7 @@ Error: The layout of type "X.t" is value
 module F2(X : S with kind_ k := value) = struct
   type s : any non_pointer = X.t
 end
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 2-32:
 2 |   type s : any non_pointer = X.t
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -927,8 +934,7 @@ module M2 : Box with kind_ k := value & bits64 = struct
   let make x = { x }
   let get x = x.x
 end
-
-[%%expect{|
+[%%expect.type {|
 module type Box =
   sig
     kind_ k

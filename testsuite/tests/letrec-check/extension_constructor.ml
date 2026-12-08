@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Example from Stephen Dolan.
    Accessing an extension constructor involves accessing the module
@@ -8,7 +9,7 @@
  *)
 module type T =
   sig exception A of int end;;
-[%%expect{|
+[%%expect.type {|
 module type T = sig exception A of int end
 |}];;
 
@@ -17,7 +18,7 @@ let rec x =
   M.A 42
 and (m : (module T)) =
   (module (struct exception A of int end) : T);;
-[%%expect{|
+[%%expect.error {|
 Lines 2-3, characters 2-8:
 2 | ..let module M = (val m) in
 3 |   M.A 42

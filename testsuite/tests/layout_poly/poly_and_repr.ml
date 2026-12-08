@@ -1,7 +1,8 @@
 (* TEST
    flags = "-extension layout_poly_alpha";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 exception Force_type
 ;;
@@ -10,20 +11,22 @@ exception Force_type
 let const_one : (repr_ 'a). 'a -> int =
   let f x = 1 in f
 ;;
-[%%expect {|
-exception Force_type
-Line 6, characters 17-18:
-6 |   let f x = 1 in f
+[%%expect.error {|
+Line 8, characters 17-18:
+8 |   let f x = 1 in f
                      ^
 Error: The value "f" has type "'b -> int" but an expression was expected of type
          "(repr_ 'a). 'a -> int"
+|}]
+[%%expect.type {|
+exception Force_type
 |}];;
 
 (** [(repr_ 'a). t] and [t] do not unify. *)
 let const_one_with_fun : (repr_ 'a). 'a -> int =
   fun (x : any) -> 1
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 2-20:
 2 |   fun (x : any) -> 1
       ^^^^^^^^^^^^^^^^^^
@@ -35,7 +38,7 @@ Error: This expression should not be a function, the expected type is
 let ident : (repr_ 'a). 'a -> 'a =
   let f x = x in f
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 17-18:
 2 |   let f x = x in f
                      ^
@@ -47,7 +50,7 @@ Error: The value "f" has type "'b -> 'b" but an expression was expected of type
 let ident : (repr_ 'a). 'a -> 'a =
   fun x -> x
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 2-12:
 2 |   fun x -> x
       ^^^^^^^^^^
@@ -59,34 +62,32 @@ Error: This expression should not be a function, the expected type is
 
 let const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit =
   fun _ -> ();;
-[%%expect {|
-val const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit = <fun>
+[%%expect.type {|
+val const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit
 |}]
 
 let poly_and_repr_1 : 'b. ((repr_ 'a). 'a -> 'b -> unit) -> unit =
   fun _ -> ();;
-[%%expect {|
-val poly_and_repr_1 : ((repr_ 'a). 'a -> 'b -> unit) -> unit = <fun>
+[%%expect.type {|
+val poly_and_repr_1 : ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
   fun _ -> ();;
-[%%expect {|
-val poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  <fun>
+[%%expect.type {|
+val poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_3 : ((repr_ 'a). 'a -> 'b -> unit) -> unit =
   fun _ -> ();;
-[%%expect {|
-val poly_and_repr_3 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  <fun>
+[%%expect.type {|
+val poly_and_repr_3 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_4 : ('b : value). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
   fun _ -> ();;
-[%%expect {|
-val poly_and_repr_4 : ((repr_ 'a). 'a -> 'b -> unit) -> unit = <fun>
+[%%expect.type {|
+val poly_and_repr_4 : ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 (** [Tpoly] is not an instance of [Trepr]. *)
@@ -95,7 +96,7 @@ module Test_1 : sig
 end = struct
   let x (_ : 'a. 'a -> unit) = ()
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let x (_ : 'a. 'a -> unit) = ()
@@ -120,7 +121,7 @@ module Test_2 : sig
 end = struct
   let x (_ : (repr_ 'a). 'a -> unit) = ()
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let x (_ : (repr_ 'a). 'a -> unit) = ()
@@ -143,7 +144,7 @@ Error: Signature mismatch:
 module Test_3 (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : (repr_ 'b). 'b -> unit end
   = X
-[%%expect {|
+[%%expect.type {|
 module Test_3 :
   functor (X : sig val f : (repr_ 'a). 'a -> unit end) ->
     sig val f : (repr_ 'b). 'b -> unit end
@@ -152,7 +153,7 @@ module Test_3 :
 module Test_3'' (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : (repr_ 'b). 'b -> 'b end
   = X
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 4-5:
 3 |   = X
         ^
@@ -174,7 +175,7 @@ Error: Signature mismatch:
 module Test_3' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'c) (repr_ 'd). 'c -> 'd end
   = X
-[%%expect {|
+[%%expect.type {|
 module Test_3' :
   functor (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
     sig val f : (repr_ 'c) (repr_ 'd). 'c -> 'd end
@@ -185,7 +186,7 @@ module Test_3' :
 module Test_4 (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : (repr_ 'b). ('b -> 'b) -> unit end
   = X
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 4-5:
 3 |   = X
         ^
@@ -209,7 +210,7 @@ Error: Signature mismatch:
 module Test_5 (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'a) (repr_ 'b). 'b -> 'a end
   = X
-[%%expect {|
+[%%expect.error {|
 Line 6, characters 4-5:
 6 |   = X
         ^
@@ -230,7 +231,7 @@ Error: Signature mismatch:
 module Test_5' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'b) (repr_ 'a). 'b -> 'a end
   = X
-[%%expect {|
+[%%expect.type {|
 module Test_5' :
   functor (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
     sig val f : (repr_ 'b) (repr_ 'a). 'b -> 'a end
@@ -243,7 +244,7 @@ module Test_5' :
 module Test_6 (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : 'a -> unit end
   = X
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 4-5:
 3 |   = X
         ^
@@ -265,30 +266,29 @@ Error: Signature mismatch:
 let forced : (repr_ 'a). unit =
   raise Force_type
 ;;
-[%%expect {|
-Exception: Force_type.
+[%%expect.type {|
+val forced : unit
 |}];;
 
 let forced2 : (repr_ 'a) (repr_ 'b). unit =
   raise Force_type
 ;;
-[%%expect {|
-Exception: Force_type.
+[%%expect.type {|
+val forced2 : unit
 |}];;
 
 let forced3 : (repr_ 'a) (repr_ 'b) (repr_ 'c). unit =
   raise Force_type
 ;;
-[%%expect {|
-Exception: Force_type.
+[%%expect.type {|
+val forced3 : unit
 |}];;
 
 type 'a r = {a : 'a}
 
 (* test [flatten_sort] on [Sort.univar] *)
 let x : (repr_ 'a). 'a r = {a = "hello"}
-[%%expect {|
-type 'a r = { a : 'a; }
+[%%expect.error {|
 Line 4, characters 20-22:
 4 | let x : (repr_ 'a). 'a r = {a = "hello"}
                         ^^
@@ -298,21 +298,26 @@ Error: This type "('a : a)" should be an instance of type "('b : value)"
        But the layout of 'a must be a value layout
          because of the definition of r at line 1, characters 0-20.
 |}]
+[%%expect.type {|
+type 'a r = { a : 'a; }
+|}]
 
 type r = {a : int}
 
 (* test [extract_concrete_typedecl] on [Trepr] *)
 let f (r : (repr_ 'a). r) = r.a
-[%%expect{|
-type r = { a : int; }
+[%%expect.error {|
 Line 4, characters 28-29:
 4 | let f (r : (repr_ 'a). r) = r.a
                                 ^
 Error: This expression has type "r" which is not a record type.
 |}]
+[%%expect.type {|
+type r = { a : int; }
+|}]
 
 type t = Foo of { a : (repr_ 'a). 'a }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-36:
 1 | type t = Foo of { a : (repr_ 'a). 'a }
                           ^^^^^^^^^^^^^^
@@ -320,7 +325,7 @@ Error: Layout polymorphism is unsupported in this context.
 |}]
 
 type t = Foo of { a : (repr_ 'a). 'a -> 'a }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-42:
 1 | type t = Foo of { a : (repr_ 'a). 'a -> 'a }
                           ^^^^^^^^^^^^^^^^^^^^
@@ -328,7 +333,7 @@ Error: Layout polymorphism is unsupported in this context.
 |}]
 
 type 'a t = Foo of { a : (repr_ 'a). 'a t }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-41:
 1 | type 'a t = Foo of { a : (repr_ 'a). 'a t }
                              ^^^^^^^^^^^^^^^^
@@ -336,7 +341,7 @@ Error: Layout polymorphism is unsupported in this context.
 |}]
 
 type 'a t = Foo of { a : (repr_ 'a). ('a -> 'a) t }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-49:
 1 | type 'a t = Foo of { a : (repr_ 'a). ('a -> 'a) t }
                              ^^^^^^^^^^^^^^^^^^^^^^^^

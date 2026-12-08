@@ -1,13 +1,14 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 match [] with x -> (fun x -> x);;
-[%%expect{|
-- : 'a -> 'a = <fun>
+[%%expect.type {|
+- : 'a -> 'a
 |}];;
 
 match [] with x -> (fun x -> x) | _ -> .;;
-[%%expect{|
-- : 'a -> 'a = <fun>
+[%%expect.type {|
+- : 'a -> 'a
 |}];;

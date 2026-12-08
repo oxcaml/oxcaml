@@ -2,26 +2,24 @@
  include stdlib_upstream_compatible;
  {
    flags = "-no-ikinds -w -181";
-   expect;
+   oxpect;
  }{
    flags = "-extension layouts_beta -no-ikinds -w -181";
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* These tests enumerate modifiers, including redundant ones, so silence the
    redundant-modifier warning throughout. *)
 [@@@warning "-211"]
-[%%expect{|
-|}]
 
 type t_value : value
 type t_imm : immediate
 type t_imm64 : immediate64
 type t_float64 : float64
 type t_any : any;;
-
-[%%expect{|
+[%%expect.type {|
 type t_value
 type t_imm : immediate
 type t_imm64 : immediate64
@@ -30,20 +28,17 @@ type t_any : any
 |}]
 
 type t_void : void;;
-
-[%%expect{|
+[%%expect.type {|
 type t_void : void
 |}]
 
 type t_any_mod_separable : any mod separable;;
-
-[%%expect{|
+[%%expect.type {|
 type t_any_mod_separable : any separable
 |}]
 
 type t_value_or_null : value_or_null;;
-
-[%%expect{|
+[%%expect.type {|
 type t_value_or_null : value_or_null
 |}]
 
@@ -60,8 +55,7 @@ type t_value_mod_portable : value mod portable
 type t_value_mod_nonportable : value mod nonportable
 type t_value_mod_external : value mod external_
 type t_value_mod_external64 : value mod external64
-
-[%%expect{|
+[%%expect.type {|
 type t_value_mod_global : value mod global
 type t_value_mod_local
 type t_value_mod_many : value mod many
@@ -80,15 +74,14 @@ type t_value_mod_external64 : value mod external64
 type t1 : float32 mod internal unique many local
 type t2 : bits64 mod once external64 aliased
 type t3 : immediate mod local aliased
-
-[%%expect {|
+[%%expect.type {|
 type t1 : float32 mod many
 type t2 : bits64 mod aliased
 type t3 : immediate
 |}]
 
 type t4 : value mod local local
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 26-31:
 1 | type t4 : value mod local local
                               ^^^^^
@@ -96,7 +89,7 @@ Error: The locality axis has already been specified.
 |}]
 
 type t5 : float64 mod global global
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 29-35:
 1 | type t5 : float64 mod global global
                                  ^^^^^^
@@ -104,7 +97,7 @@ Error: The locality axis has already been specified.
 |}]
 
 type t6 : bits32 mod local global
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 27-33:
 1 | type t6 : bits32 mod local global
                                ^^^^^^
@@ -112,7 +105,7 @@ Error: The locality axis has already been specified.
 |}]
 
 type t7 : bits64 mod global local
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 28-33:
 1 | type t7 : bits64 mod global local
                                 ^^^^^
@@ -120,7 +113,7 @@ Error: The locality axis has already been specified.
 |}]
 
 type t8 : value mod local many aliased contended nonportable external64 local
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 72-77:
 1 | type t8 : value mod local many aliased contended nonportable external64 local
                                                                             ^^^^^
@@ -128,7 +121,7 @@ Error: The locality axis has already been specified.
 |}]
 
 type t9 : value mod once many
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 25-29:
 1 | type t9 : value mod once many
                              ^^^^
@@ -136,7 +129,7 @@ Error: The linearity axis has already been specified.
 |}]
 
 type t10 : value mod contended uncontended
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 31-42:
 1 | type t10 : value mod contended uncontended
                                    ^^^^^^^^^^^
@@ -144,7 +137,7 @@ Error: The contention axis has already been specified.
 |}]
 
 type t11 : value mod portable nonportable
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 30-41:
 1 | type t11 : value mod portable nonportable
                                   ^^^^^^^^^^^
@@ -152,7 +145,7 @@ Error: The portability axis has already been specified.
 |}]
 
 type t12 : value mod external64 external_
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 32-41:
 1 | type t12 : value mod external64 external_
                                     ^^^^^^^^^
@@ -162,12 +155,12 @@ Error: The externality axis has already been specified.
 (* CR layouts-scannable: This test temporarily passes while the overridden
    kind modifier error is disabled. *)
 type t13 : value mod maybe_null non_null
-[%%expect {|
+[%%expect.type {|
 type t13
 |}]
 
 type t14 : value mod unique aliased
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 28-35:
 1 | type t14 : value mod unique aliased
                                 ^^^^^^^
@@ -175,7 +168,7 @@ Error: The uniqueness axis has already been specified.
 |}]
 
 type t : value mod foo
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 19-22:
 1 | type t : value mod foo
                        ^^^
@@ -183,7 +176,7 @@ Error: Unrecognized modifier foo.
 |}]
 
 type t : value mod global unique bar
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 33-36:
 1 | type t : value mod global unique bar
                                      ^^^
@@ -191,7 +184,7 @@ Error: Unrecognized modifier bar.
 |}]
 
 type t : value mod foobar aliased many
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 19-25:
 1 | type t : value mod foobar aliased many
                        ^^^^^^
@@ -199,7 +192,7 @@ Error: Unrecognized modifier foobar.
 |}]
 
 type t : value mod non_null external_ fizzbuzz global
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 38-46:
 1 | type t : value mod non_null external_ fizzbuzz global
                                           ^^^^^^^^
@@ -213,16 +206,15 @@ let x : int as ('a: value) = 5
 let x : int as ('a : immediate) = 5
 let x : int as ('a : any) = 5;;
 let x : int as ('a: value mod global many contended portable external_) = 5
-
-[%%expect{|
-val x : int = 5
-val x : int = 5
-val x : int = 5
-val x : int = 5
+[%%expect.type {|
+val x : int
+val x : int
+val x : int
+val x : int
 |}]
 
 let x : int as ('a : float64) = 5;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 16-18:
 1 | let x : int as ('a : float64) = 5;;
                     ^^
@@ -237,13 +229,13 @@ Error: This alias is bound to type "int" but is used as an instance of type
 
 let x : (int as ('a : immediate)) list as ('b : value) = [3;4;5]
 ;;
-[%%expect {|
-val x : int list = [3; 4; 5]
+[%%expect.type {|
+val x : int list
 |}]
 
 let x : int list as ('a : immediate) = [3;4;5]
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 21-23:
 1 | let x : int list as ('a : immediate) = [3;4;5]
                          ^^
@@ -260,7 +252,7 @@ Error: This alias is bound to type "int list"
 (* CR layouts: error message could be phrased better *)
 
 let x : int list as ('a : value mod global) = [3;4;5]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 21-23:
 1 | let x : int list as ('a : value mod global) = [3;4;5]
                          ^^
@@ -270,7 +262,8 @@ Error: This alias is bound to type "int list"
          because it's a boxed variant type.
        But the kind of int list must be a subkind of value mod global
          because of the annotation on the type variable 'a.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 21-23:
 1 | let x : int list as ('a : value mod global) = [3;4;5]
                          ^^
@@ -289,8 +282,7 @@ type ('a : value) t2
 type (_ : value) t2'
 type t3 = int t2
 type t4 = bool t2
-
-[%%expect {|
+[%%expect.type {|
 type 'a t2
 type _ t2'
 type t3 = int t2
@@ -299,7 +291,7 @@ type t4 = bool t2
 
 type t = string t2
 ;;
-[%%expect {|
+[%%expect.type {|
 type t = string t2
 |}]
 
@@ -314,9 +306,7 @@ type ('a : value mod global) t2_global
 type (_ : value mod global) t2_global'
 type ('a : word mod external_ many aliased) t2_complex
 type (_ : word mod external_ many aliased) t2_complex'
-
-
-[%%expect {|
+[%%expect.type {|
 type ('a : immediate) t2_imm
 type (_ : immediate) t2_imm'
 type t1 = int t2_imm
@@ -341,8 +331,7 @@ module M2 : sig
 end = struct
   type ('a : value) t
 end
-
-[%%expect {|
+[%%expect.type {|
 module M1 : sig type 'a t end
 module M2 : sig type _ t end
 |}]
@@ -358,8 +347,7 @@ module M2 : sig
 end = struct
   type ('a : immediate) t
 end
-
-[%%expect {|
+[%%expect.type {|
 module M1 : sig type ('a : immediate) t end
 module M2 : sig type (_ : immediate) t end
 |}]
@@ -375,8 +363,7 @@ module M2 : sig
 end = struct
   type ('a : value mod global) t
 end
-
-[%%expect {|
+[%%expect.type {|
 module M1 : sig type ('a : value mod global) t end
 module M2 : sig type (_ : value mod global) t end
 |}]
@@ -392,15 +379,14 @@ module M2 : sig
 end = struct
   type ('a : word mod external_ many aliased) t
 end
-
-[%%expect {|
+[%%expect.type {|
 module M1 : sig type ('a : word mod many aliased) t end
 module M2 : sig type (_ : word mod many aliased) t end
 |}]
 
 type t = string t2_imm
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 9-15:
 1 | type t = string t2_imm
              ^^^^^^
@@ -416,7 +402,7 @@ Error: This type "string" should be an instance of type "('a : immediate)"
 
 type t = string t2_global
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 9-15:
 1 | type t = string t2_global
              ^^^^^^
@@ -430,7 +416,7 @@ Error: This type "string" should be an instance of type "('a : value mod global)
 type u : word mod aliased many external_
 type t = u t2_complex
 ;;
-[%%expect {|
+[%%expect.type {|
 type u : word mod many aliased
 type t = u t2_complex
 |}]
@@ -438,42 +424,42 @@ type t = u t2_complex
 let f : 'a t2_imm -> 'a t2_imm = fun x -> x
 let f : 'a t2_global -> 'a t2_global = fun x -> x
 let f : 'a t2_complex -> 'a t2_complex = fun x -> x
-[%%expect {|
-val f : ('a : immediate). 'a t2_imm -> 'a t2_imm = <fun>
-val f : ('a : value mod global). 'a t2_global -> 'a t2_global = <fun>
-val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a t2_imm -> 'a t2_imm
+val f : ('a : value mod global). 'a t2_global -> 'a t2_global
+val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
 |}]
 
 let f : ('a : immediate) t2_imm -> ('a : value) t2_imm = fun x -> x
 let f : ('a : value mod global) t2_global -> ('a : value) t2_global = fun x -> x
 let f : ('a : word mod external_ many aliased) t2_complex -> ('a : word) t2_complex = fun x -> x
-[%%expect {|
-val f : ('a : immediate). 'a t2_imm -> 'a t2_imm = <fun>
-val f : ('a : value mod global). 'a t2_global -> 'a t2_global = <fun>
-val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a t2_imm -> 'a t2_imm
+val f : ('a : value mod global). 'a t2_global -> 'a t2_global
+val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
 |}]
 
 let f : ('a : value) t2_imm -> ('a : value) t2_imm = fun x -> x
 let f : ('a : value) t2_global -> ('a : value) t2_global = fun x -> x
 let f : ('a : word) t2_complex -> ('a : word) t2_complex = fun x -> x
-[%%expect {|
-val f : ('a : immediate). 'a t2_imm -> 'a t2_imm = <fun>
-val f : ('a : value mod global). 'a t2_global -> 'a t2_global = <fun>
-val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a t2_imm -> 'a t2_imm
+val f : ('a : value mod global). 'a t2_global -> 'a t2_global
+val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
 |}]
 
 let f : ('a : immediate). 'a t2_imm -> 'a t2_imm = fun x -> x
 let f : ('a : value mod global). 'a t2_global -> 'a t2_global = fun x -> x
 let f : ('a : word mod external_ many aliased). 'a t2_complex -> 'a t2_complex = fun x -> x
-[%%expect {|
-val f : ('a : immediate). 'a t2_imm -> 'a t2_imm = <fun>
-val f : ('a : value mod global). 'a t2_global -> 'a t2_global = <fun>
-val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a t2_imm -> 'a t2_imm
+val f : ('a : value mod global). 'a t2_global -> 'a t2_global
+val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
 |}]
 
 let f : ('a : value). 'a t2_imm -> 'a t2_imm = fun x -> x
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 8-44:
 1 | let f : ('a : value). 'a t2_imm -> 'a t2_imm = fun x -> x
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -484,7 +470,7 @@ Error: The universal type variable 'a was declared to have kind value.
 
 let f : ('a : value). 'a t2_global -> 'a t2_global = fun x -> x
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 8-50:
 1 | let f : ('a : value). 'a t2_global -> 'a t2_global = fun x -> x
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -497,14 +483,14 @@ let f :
   ('a : word mod external_ many aliased). 'a t2_complex -> 'a t2_complex
   = fun x -> x
 ;;
-[%%expect {|
-val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex = <fun>
+[%%expect.type {|
+val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
 |}]
 
 type 'a t = 'a t2_imm
 type 'a t = 'a t2_global
 type 'a t = 'a t2_complex
-[%%expect {|
+[%%expect.type {|
 type ('a : immediate) t = 'a t2_imm
 type ('a : value mod global) t = 'a t2_global
 type ('a : word mod many aliased) t = 'a t2_complex
@@ -513,7 +499,7 @@ type ('a : word mod many aliased) t = 'a t2_complex
 type ('a : value) t = 'a t2_imm
 type ('a : value) t = 'a t2_global
 type ('a : word) t = 'a t2_complex
-[%%expect {|
+[%%expect.type {|
 type ('a : immediate) t = 'a t2_imm
 type ('a : value mod global) t = 'a t2_global
 type ('a : word mod many aliased) t = 'a t2_complex
@@ -522,7 +508,7 @@ type ('a : word mod many aliased) t = 'a t2_complex
 type ('a : immediate) t = 'a t2_imm
 type ('a : value mod global) t = 'a t2_global
 type ('a : word mod external_ many aliased) t = 'a t2_complex
-[%%expect {|
+[%%expect.type {|
 type ('a : immediate) t = 'a t2_imm
 type ('a : value mod global) t = 'a t2_global
 type ('a : word mod many aliased) t = 'a t2_complex
@@ -536,26 +522,24 @@ let g : (_ : value mod global) t2_global -> unit = fun _ -> ()
 
 let f : (_ : word) t2_complex -> unit = fun _ -> ()
 let g : (_ : word mod external_ many aliased) t2_complex -> unit = fun _ -> ()
-
-[%%expect {|
-val f : ('a : immediate). 'a t2_imm -> unit = <fun>
-val g : ('a : immediate). 'a t2_imm -> unit = <fun>
-val f : ('a : value mod global). 'a t2_global -> unit = <fun>
-val g : ('a : value mod global). 'a t2_global -> unit = <fun>
-val f : ('a : word mod many aliased). 'a t2_complex -> unit = <fun>
-val g : ('a : word mod many aliased). 'a t2_complex -> unit = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a t2_imm -> unit
+val g : ('a : immediate). 'a t2_imm -> unit
+val f : ('a : value mod global). 'a t2_global -> unit
+val g : ('a : value mod global). 'a t2_global -> unit
+val f : ('a : word mod many aliased). 'a t2_complex -> unit
+val g : ('a : word mod many aliased). 'a t2_complex -> unit
 |}]
 
 let f : (_ : immediate) -> unit = fun _ -> ()
 let f : (_ : value mod global) -> unit = fun _ -> ()
 let f : (_ : word mod external_ many aliased) -> unit = fun _ -> ()
 let g : (_ : value) -> unit = fun _ -> ()
-
-[%%expect {|
-val f : ('a : immediate). 'a -> unit = <fun>
-val f : ('a : value mod global). 'a -> unit = <fun>
-val f : ('a : word mod many aliased). 'a -> unit = <fun>
-val g : 'a -> unit = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a -> unit
+val f : ('a : value mod global). 'a -> unit
+val f : ('a : word mod many aliased). 'a -> unit
+val g : 'a -> unit
 |}]
 
 let f : (_ : immediate) -> (_ : value) = fun _ -> assert false
@@ -566,14 +550,13 @@ let g : (_ : value) -> (_ : value mod global) = fun _ -> assert false
 
 let f : (_ : word mod external_ many aliased) -> (_ : value) = fun _ -> assert false
 let g : (_ : value) -> (_ : word mod external_ many aliased) = fun _ -> assert false
-
-[%%expect {|
-val f : ('a : immediate) 'b. 'a -> 'b = <fun>
-val g : 'a ('b : immediate). 'a -> 'b = <fun>
-val f : ('a : value mod global) 'b. 'a -> 'b = <fun>
-val g : 'a ('b : value mod global). 'a -> 'b = <fun>
-val f : ('a : word mod many aliased) 'b. 'a -> 'b = <fun>
-val g : 'a ('b : word mod many aliased). 'a -> 'b = <fun>
+[%%expect.type {|
+val f : ('a : immediate) 'b. 'a -> 'b
+val g : 'a ('b : immediate). 'a -> 'b
+val f : ('a : value mod global) 'b. 'a -> 'b
+val g : 'a ('b : value mod global). 'a -> 'b
+val f : ('a : word mod many aliased) 'b. 'a -> 'b
+val g : 'a ('b : word mod many aliased). 'a -> 'b
 |}]
 
 (********************************************)
@@ -581,13 +564,13 @@ val g : 'a ('b : word mod many aliased). 'a -> 'b = <fun>
 
 let f : ('a : any) -> 'a = fun x -> x
 ;;
-[%%expect {|
-val f : 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
 |}]
 
 let f : ('a : any). 'a -> 'a = fun x -> x
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 31-41:
 1 | let f : ('a : any). 'a -> 'a = fun x -> x
                                    ^^^^^^^^^^
@@ -603,8 +586,8 @@ Error: This definition has type "'b -> 'b" which is less general than
 
 let f : ('a : float64). 'a -> 'a = fun x -> x
 ;;
-[%%expect {|
-val f : ('a : float64). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : float64). 'a -> 'a
 |}]
 
 (********************************************)
@@ -613,37 +596,37 @@ val f : ('a : float64). 'a -> 'a = <fun>
 type r = { field : ('a : immediate). 'a -> 'a }
 let f { field } = field 5
 ;;
-[%%expect {|
+[%%expect.type {|
 type r = { field : ('a : immediate). 'a -> 'a; }
-val f : r -> int = <fun>
+val f : r -> int
 |}]
 
 type rf = { fieldf : ('a : float64). 'a -> 'a }
 let f { fieldf } = fieldf (Stdlib_upstream_compatible.Float_u.of_float 3.14);;
-[%%expect {|
+[%%expect.type {|
 type rf = { fieldf : ('a : float64). 'a -> 'a; }
-val f : rf -> Stdlib_upstream_compatible.Float_u.t = <fun>
+val f : rf -> Stdlib_upstream_compatible.Float_u.t
 |}]
 
 type rg = { fieldg : ('a : value mod global). 'a -> 'a }
 let f { fieldg } = fieldg 5;;
-[%%expect {|
+[%%expect.type {|
 type rg = { fieldg : ('a : value mod global). 'a -> 'a; }
-val f : rg -> int = <fun>
+val f : rg -> int
 |}]
 
 type rc = { fieldc : ('a : word mod external_ many aliased). 'a -> 'a }
 let f { fieldc } =
   let x : _ as (_ : word mod external_ many aliased) = assert false in
   fieldc x;;
-[%%expect {|
+[%%expect.type {|
 type rc = { fieldc : ('a : word mod many aliased). 'a -> 'a; }
-val f : ('a : word mod many aliased). rc -> 'a = <fun>
+val f : ('a : word mod many aliased). rc -> 'a
 |}]
 
 let f { field } = field "hello"
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 24-31:
 1 | let f { field } = field "hello"
                             ^^^^^^^
@@ -660,7 +643,7 @@ Error: This constant has type "string" but an expression was expected of type
 
 let f { fieldg } = fieldg "hello"
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 26-33:
 1 | let f { fieldg } = fieldg "hello"
                               ^^^^^^^
@@ -674,7 +657,7 @@ Error: This constant has type "string" but an expression was expected of type
 
 let f { fieldc } = fieldc "hello"
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 26-33:
 1 | let f { fieldc } = fieldc "hello"
                               ^^^^^^^
@@ -691,30 +674,28 @@ Error: This constant has type "string" but an expression was expected of type
 let r = { field = fun x -> x }
 let r = { field = Fun.id }
 ;;
-[%%expect {|
-val r : r = {field = <fun>}
-val r : r = {field = <fun>}
+[%%expect.type {|
+val r : r
+val r : r
 |}]
 
 let r = { field = fun (type (a : immediate)) (x : a) -> x }
 let r = { field = fun (type (a : value mod global)) (x : a) -> x }
 ;;
-[%%expect {|
-val r : r = {field = <fun>}
-val r : r = {field = <fun>}
+[%%expect.type {|
+val r : r
+val r : r
 |}]
 
 let r = { field = fun (type (a : value)) (x : a) -> x }
 ;;
-[%%expect {|
-val r : r = {field = <fun>}
+[%%expect.type {|
+val r : r
 |}]
 
 type r_value = { field : 'a. 'a -> 'a }
 let r = { field = fun (type a : immediate) (x : a) -> x }
-
-[%%expect{|
-type r_value = { field : 'a. 'a -> 'a; }
+[%%expect.error {|
 Line 2, characters 18-55:
 2 | let r = { field = fun (type a : immediate) (x : a) -> x }
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -726,10 +707,13 @@ Error: This field value has type "'b -> 'b" which is less general than
          because of the annotation on the abstract type declaration for a.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type r_value = { field : 'a. 'a -> 'a; }
+|}]
 (* CR layouts v1.5: that's a pretty awful error message *)
 
 let r = { field = fun (type a : value mod global) (x : a) -> x }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-62:
 1 | let r = { field = fun (type a : value mod global) (x : a) -> x }
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -746,9 +730,7 @@ type ('a : immediate) t_imm
 
 type s = { f : ('a : value). 'a -> 'a u }
 and 'a u = 'a t_imm
-
-[%%expect{|
-type ('a : immediate) t_imm
+[%%expect.error {|
 Line 3, characters 15-39:
 3 | type s = { f : ('a : value). 'a -> 'a u }
                    ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -765,6 +747,9 @@ Error: Layout mismatch in final type declaration consistency check.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
+[%%expect.type {|
+type ('a : immediate) t_imm
+|}]
 (* CR layouts v1.5: the location on that message is wrong. But it's hard
    to improve, because it comes from re-checking typedtree, where we don't
    have locations any more. I conjecture the same location problem exists
@@ -774,8 +759,7 @@ type ('a : value mod global) t_global
 
 type s = { f : ('a : value). 'a -> 'a u }
 and 'a u = 'a t_global
-[%%expect {|
-type ('a : value mod global) t_global
+[%%expect.error {|
 Line 3, characters 15-39:
 3 | type s = { f : ('a : value). 'a -> 'a u }
                    ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -791,12 +775,15 @@ Error: Layout mismatch in final type declaration consistency check.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
+[%%expect.type {|
+type ('a : value mod global) t_global
+|}]
 
 type ('a : word mod external_ many aliased) t_complex
 
 type s = { f : ('a : word mod external_ many aliased). 'a -> 'a u }
 and 'a u = 'a t_complex
-[%%expect {|
+[%%expect.type {|
 type ('a : word mod many aliased) t_complex
 type s = { f : ('a : word mod many aliased). 'a -> 'a u; }
 and ('a : word mod many aliased) u = 'a t_complex
@@ -807,37 +794,37 @@ and ('a : word mod many aliased) u = 'a t_complex
 
 let f = fun (type (a : value)) (x : a) -> x
 ;;
-[%%expect {|
-val f : 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
 |}]
 
 let f = fun (type (a : immediate)) (x : a) -> x
 ;;
-[%%expect {|
-val f : ('a : immediate). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a -> 'a
 |}]
 
 let f = fun (type (a : float64)) (x : a) -> x
 ;;
-[%%expect {|
-val f : ('a : float64). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : float64). 'a -> 'a
 |}]
 
 let f = fun (type (a : value mod global)) (x : a) -> x
 ;;
-[%%expect {|
-val f : ('a : value mod global). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : value mod global). 'a -> 'a
 |}]
 
 let f = fun (type (a : word mod external_ many aliased)) (x : a) -> x
 ;;
-[%%expect {|
-val f : ('a : word mod many aliased). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : word mod many aliased). 'a -> 'a
 |}]
 
 let f = fun (type (a : any)) (x : a) -> x
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 29-36:
 1 | let f = fun (type (a : any)) (x : a) -> x
                                  ^^^^^^^
@@ -855,37 +842,37 @@ Error: This pattern matches values of type "a"
 
 let f : type (a : value). a -> a = fun x -> x
 ;;
-[%%expect {|
-val f : 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
 |}]
 
 let f : type (a : immediate). a -> a = fun x -> x
 ;;
-[%%expect {|
-val f : ('a : immediate). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a -> 'a
 |}]
 
 let f : type (a : float64). a -> a = fun x -> x
 ;;
-[%%expect {|
-val f : ('a : float64). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : float64). 'a -> 'a
 |}]
 
 let f : type (a : value mod global). a -> a = fun x -> x
 ;;
-[%%expect {|
-val f : ('a : value mod global). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : value mod global). 'a -> 'a
 |}]
 
 let f : type (a : word mod external_ many aliased). a -> a = fun x -> x
 ;;
-[%%expect {|
-val f : ('a : word mod many aliased). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : word mod many aliased). 'a -> 'a
 |}]
 
 let f : type (a : any). a -> a = fun x -> x
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 33-43:
 1 | let f : type (a : any). a -> a = fun x -> x
                                      ^^^^^^^^^^
@@ -903,7 +890,7 @@ module type S = sig
   val f : 'a. 'a t2_imm -> 'a t2_imm
 end
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 10-36:
 2 |   val f : 'a. 'a t2_imm -> 'a t2_imm
               ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -913,8 +900,7 @@ Error: The universal type variable 'a was defaulted to have kind value.
 |}]
 
 let f : 'a. 'a t2_imm -> 'a t2_imm = fun x -> x
-
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 8-34:
 1 | let f : 'a. 'a t2_imm -> 'a t2_imm = fun x -> x
             ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -930,7 +916,7 @@ module type S = sig
   val f : ('a : value). 'a t2 -> 'a t2
 end
 ;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig val f : 'a t2 -> 'a t2 end
 |}]
 
@@ -938,7 +924,7 @@ module type S = sig
   val f : ('a : value). 'a t2_imm -> 'a t2_imm
 end
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 10-46:
 2 |   val f : ('a : value). 'a t2_imm -> 'a t2_imm
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -951,7 +937,7 @@ module type S = sig
   val f : ('a : value). 'a t2_global -> 'a t2_global
 end
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 10-52:
 2 |   val f : ('a : value). 'a t2_global -> 'a t2_global
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -964,7 +950,7 @@ module type S = sig
   val f : ('a : value). 'a t2_complex -> 'a t2_complex
 end
 ;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 24-26:
 2 |   val f : ('a : value). 'a t2_complex -> 'a t2_complex
                             ^^
@@ -980,7 +966,7 @@ module type S = sig
   val f : ('a : word mod aliased many external_). 'a t2_complex -> 'a t2_complex
 end
 ;;
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
@@ -992,7 +978,7 @@ module type S = sig
   val g : ('a : immediate). 'a t2_imm -> 'a t2_imm
 end
 ;;
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val f : ('a : immediate). 'a t2_imm -> 'a t2_imm
@@ -1005,7 +991,7 @@ module type S = sig
   val g : ('a : float64). 'a t2_float64 -> 'a t2_float64
 end
 ;;
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val f : ('a : float64). 'a t2_float64 -> 'a t2_float64
@@ -1018,7 +1004,7 @@ module type S = sig
   val g : ('a : value mod global). 'a t2_global -> 'a t2_global
 end
 ;;
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val f : ('a : value mod global). 'a t2_global -> 'a t2_global
@@ -1032,7 +1018,7 @@ module type S = sig
   val h : ('a : word mod external_ many aliased). 'a t2_complex -> 'a t2_complex
 end
 ;;
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val f : ('a : word mod many aliased). 'a t2_complex -> 'a t2_complex
@@ -1045,22 +1031,19 @@ module type S =
 (* Test 9: Annotation on universal in polymorphic parameter *)
 
 let f (x : ('a : value). 'a -> 'a) = x "string", x 5
-
-[%%expect {|
-val f : ('a. 'a -> 'a) -> string * int = <fun>
+[%%expect.type {|
+val f : ('a. 'a -> 'a) -> string * int
 |}]
 
 let f (x : ('a : word mod external_ many aliased). 'a -> 'a) =
   let native_int : nativeint_u = assert false in
   x native_int
-
-[%%expect {|
-val f : (('a : word mod many aliased). 'a -> 'a) -> nativeint_u = <fun>
+[%%expect.type {|
+val f : (('a : word mod many aliased). 'a -> 'a) -> nativeint_u
 |}]
 
 let f (x : ('a : immediate). 'a -> 'a) = x "string"
-
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 43-51:
 1 | let f (x : ('a : immediate). 'a -> 'a) = x "string"
                                                ^^^^^^^^
@@ -1076,8 +1059,7 @@ Error: This constant has type "string" but an expression was expected of type
 |}]
 
 let f (x : ('a : value mod global). 'a -> 'a) = x "string"
-
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 50-58:
 1 | let f (x : ('a : value mod global). 'a -> 'a) = x "string"
                                                       ^^^^^^^^
@@ -1093,24 +1075,24 @@ Error: This constant has type "string" but an expression was expected of type
 (* Test 10: Annotation of record type *)
 
 type t_value : value
-[%%expect {|
+[%%expect.type {|
 type t_value
 |}]
 
 type t = { x : int }
 let f (x : t) : _ as (_ : value) = x
-[%%expect {|
+[%%expect.type {|
 type t = { x : int; }
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value = { x : t_value }
-[%%expect {|
+[%%expect.type {|
 type t = { x : t_value; }
 |}]
 
 type t : value mod global = { x : int}
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-38:
 1 | type t : value mod global = { x : int}
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1121,33 +1103,33 @@ Error: The kind of type "t" is immutable_data
 |}]
 
 type t : any mod portable = { x : float }
-[%%expect {|
+[%%expect.type {|
 type t = { x : float; }
 |}]
 
 type t = { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value = { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : immediate = { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value mod global = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type t : value mod global = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1158,7 +1140,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod aliased = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | type t : value mod aliased = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1169,7 +1151,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod many = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-41:
 1 | type t : value mod many = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1180,7 +1162,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod portable = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t : value mod portable = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1191,7 +1173,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod contended = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-46:
 1 | type t : value mod contended = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1202,7 +1184,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod shareable = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-46:
 1 | type t : value mod shareable = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1213,7 +1195,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod shared = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type t : value mod shared = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1224,7 +1206,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod reading = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | type t : value mod reading = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1235,7 +1217,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod read = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-41:
 1 | type t : value mod read = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1246,7 +1228,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod read corrupted = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-51:
 1 | type t : value mod read corrupted = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1257,7 +1239,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod immutable corrupted = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-56:
 1 | type t : value mod immutable corrupted = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1269,7 +1251,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod external_ = { x : t_value }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-46:
 1 | type t : value mod external_ = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1284,18 +1266,18 @@ Error: The kind of type "t" is immutable_data with t_value
 
 type t = Foo of int
 let f (x : t) : _ as (_ : value) = x
-[%%expect {|
+[%%expect.type {|
 type t = Foo of int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value = Foo of t_value
-[%%expect {|
+[%%expect.type {|
 type t = Foo of t_value
 |}]
 
 type t : value mod global = Foo of int
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-38:
 1 | type t : value mod global = Foo of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1306,54 +1288,54 @@ Error: The kind of type "t" is immutable_data
 |}]
 
 type t : any mod portable = Foo of float
-[%%expect {|
+[%%expect.type {|
 type t = Foo of float
 |}]
 
 type t = Foo | Bar
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = Foo | Bar
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value = Foo | Bar
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = Foo | Bar
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : immediate = Foo | Bar
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = Foo | Bar
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t = Foo of int [@@unboxed]
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = Foo of int [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value = Foo of int [@@unboxed]
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = Foo of int [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : immediate = Foo of int [@@unboxed]
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = Foo of int [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value mod global = Foo of t_value
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-42:
 1 | type t : value mod global = Foo of t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1364,7 +1346,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod aliased = Foo of t_value
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type t : value mod aliased = Foo of t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1375,7 +1357,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod many = Foo of t_value
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-40:
 1 | type t : value mod many = Foo of t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1386,7 +1368,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod portable = Foo of t_value
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | type t : value mod portable = Foo of t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1397,7 +1379,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod contended = Foo of t_value
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t : value mod contended = Foo of t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1408,7 +1390,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : value mod external_ = Foo of t_value
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t : value mod external_ = Foo of t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1423,58 +1405,57 @@ Error: The kind of type "t" is immutable_data with t_value
 
 type t = private int
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : value = private int
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119. *)
 
 type t : immediate = private int
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : bits64 mod portable aliased
 type u = private t
 let f (x : t) : _ as (_ : bits64 mod portable aliased) = x
-[%%expect {|
+[%%expect.type {|
 type t : bits64 mod aliased portable
 type u = private t
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : bits64 mod portable aliased
 type u : bits64 = private t
 let f (x : t) : _ as (_ : bits64 mod portable aliased) = x
-[%%expect {|
+[%%expect.type {|
 type t : bits64 mod aliased portable
 type u = private t
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since u is nominative. Internal ticket 5119. *)
 
 type t : bits64 mod portable aliased
 type u : bits64 mod portable aliased = private t
 let f (x : t) : _ as (_ : bits64 mod portable aliased) = x
-[%%expect {|
+[%%expect.type {|
 type t : bits64 mod aliased portable
 type u = private t
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 
 type t : float64 mod global portable
 type u : bits64 mod global portable = private t
-[%%expect {|
-type t : float64 mod global portable
+[%%expect.error {|
 Line 2, characters 0-47:
 2 | type u : bits64 mod global portable = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1483,11 +1464,13 @@ Error: The layout of type "t" is float64
        But the layout of type "t" must be a sublayout of bits64
          because of the definition of u at line 2, characters 0-47.
 |}]
+[%%expect.type {|
+type t : float64 mod global portable
+|}]
 
 type t : value
 type u : value mod global = private t
-[%%expect {|
-type t
+[%%expect.error {|
 Line 2, characters 0-37:
 2 | type u : value mod global = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1496,11 +1479,13 @@ Error: The kind of type "t" is value
        But the kind of type "t" must be a subkind of value mod global
          because of the definition of u at line 2, characters 0-37.
 |}]
+[%%expect.type {|
+type t
+|}]
 
 type t : value
 type u : value mod aliased = private t
-[%%expect {|
-type t
+[%%expect.error {|
 Line 2, characters 0-38:
 2 | type u : value mod aliased = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1509,11 +1494,13 @@ Error: The kind of type "t" is value
        But the kind of type "t" must be a subkind of value mod aliased
          because of the definition of u at line 2, characters 0-38.
 |}]
+[%%expect.type {|
+type t
+|}]
 
 type t : value
 type u : value mod many = private t
-[%%expect {|
-type t
+[%%expect.error {|
 Line 2, characters 0-35:
 2 | type u : value mod many = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1522,11 +1509,13 @@ Error: The kind of type "t" is value
        But the kind of type "t" must be a subkind of value mod many
          because of the definition of u at line 2, characters 0-35.
 |}]
+[%%expect.type {|
+type t
+|}]
 
 type t : value
 type u : value mod portable = private t
-[%%expect {|
-type t
+[%%expect.error {|
 Line 2, characters 0-39:
 2 | type u : value mod portable = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1535,11 +1524,13 @@ Error: The kind of type "t" is value
        But the kind of type "t" must be a subkind of value mod portable
          because of the definition of u at line 2, characters 0-39.
 |}]
+[%%expect.type {|
+type t
+|}]
 
 type t : value
 type u : value mod contended = private t
-[%%expect {|
-type t
+[%%expect.error {|
 Line 2, characters 0-40:
 2 | type u : value mod contended = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1548,11 +1539,13 @@ Error: The kind of type "t" is value
        But the kind of type "t" must be a subkind of value mod contended
          because of the definition of u at line 2, characters 0-40.
 |}]
+[%%expect.type {|
+type t
+|}]
 
 type t : value
 type u : value mod external_ = private t
-[%%expect {|
-type t
+[%%expect.error {|
 Line 2, characters 0-40:
 2 | type u : value mod external_ = private t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1560,6 +1553,9 @@ Error: The kind of type "t" is value
          because of the definition of t at line 1, characters 0-14.
        But the kind of type "t" must be a subkind of value mod external_
          because of the definition of u at line 2, characters 0-40.
+|}]
+[%%expect.type {|
+type t
 |}]
 
 (**************************************)
@@ -1570,13 +1566,12 @@ let f (type a : immediate) (x : a) = x
 let f (type a : value mod global) (x : a) = x
 let f (type a : immediate mod global) (x : a) = x
 let f (type a : word mod external_ many aliased) (x : a) = x
-
-[%%expect{|
-val f : 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : value mod global). 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : word mod many aliased). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : value mod global). 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : word mod many aliased). 'a -> 'a
 |}]
 
 let f = fun (type a : value) (x : a) -> x
@@ -1584,13 +1579,12 @@ let f = fun (type a : immediate) (x : a) -> x
 let f = fun (type a : value mod global) (x : a) -> x
 let f = fun (type a : immediate mod global) (x : a) -> x
 let f = fun (type a : word mod external_ many aliased) (x : a) -> x
-
-[%%expect{|
-val f : 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : value mod global). 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : word mod many aliased). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : value mod global). 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : word mod many aliased). 'a -> 'a
 |}]
 
 let o = object
@@ -1608,13 +1602,12 @@ end
 let o = object
   method m : type (a : word mod external_ many aliased). a -> a = fun x -> x
 end
-
-[%%expect{|
-val o : < m : 'a. 'a -> 'a > = <obj>
-val o : < m : ('a : immediate). 'a -> 'a > = <obj>
-val o : < m : ('a : value mod global). 'a -> 'a > = <obj>
-val o : < m : ('a : immediate). 'a -> 'a > = <obj>
-val o : < m : ('a : word mod many aliased). 'a -> 'a > = <obj>
+[%%expect.type {|
+val o : < m : 'a. 'a -> 'a >
+val o : < m : ('a : immediate). 'a -> 'a >
+val o : < m : ('a : value mod global). 'a -> 'a >
+val o : < m : ('a : immediate). 'a -> 'a >
+val o : < m : ('a : word mod many aliased). 'a -> 'a >
 |}]
 
 let f : type (a : value). a -> a = fun x -> x
@@ -1622,13 +1615,12 @@ let f : type (a : immediate). a -> a = fun x -> x
 let f : type (a : value mod global). a -> a = fun x -> x
 let f : type (a : immediate mod global). a -> a = fun x -> x
 let f : type (a : word mod external_ many aliased). a -> a = fun x -> x
-
-[%%expect{|
-val f : 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : value mod global). 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : word mod many aliased). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : value mod global). 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : word mod many aliased). 'a -> 'a
 |}]
 
 let f x =
@@ -1650,13 +1642,12 @@ let f x =
 let f x =
   let (g @ local) (type a : word mod external_ many aliased) (x : a) = x in
   g x [@nontail]
-
-[%%expect{|
-val f : 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : value mod global). 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
-val f : ('a : word mod many aliased). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : value mod global). 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
+val f : ('a : word mod many aliased). 'a -> 'a
 |}]
 
 let f = fun x y (type (a : value)) (z : a) -> z
@@ -1664,13 +1655,12 @@ let f = fun x y (type (a : immediate)) (z : a) -> z
 let f = fun x y (type (a : value mod global)) (z : a) -> z
 let f = fun x y (type (a : immediate mod global)) (z : a) -> z
 let f = fun x y (type (a : word mod external_ many aliased)) (z : a) -> z
-
-[%%expect{|
-val f : 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : value mod global). 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : word mod many aliased). 'b -> 'c -> 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : value mod global). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : word mod many aliased). 'b -> 'c -> 'a -> 'a
 |}]
 
 let f = fun x y (type a : value) (z : a) -> z
@@ -1678,13 +1668,12 @@ let f = fun x y (type a : immediate) (z : a) -> z
 let f = fun x y (type a : value mod global) (z : a) -> z
 let f = fun x y (type a : immediate mod global) (z : a) -> z
 let f = fun x y (type a : word mod external_ many aliased) (z : a) -> z
-
-[%%expect{|
-val f : 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : value mod global). 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a = <fun>
-val f : 'b 'c ('a : word mod many aliased). 'b -> 'c -> 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : value mod global). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : immediate). 'b -> 'c -> 'a -> 'a
+val f : 'b 'c ('a : word mod many aliased). 'b -> 'c -> 'a -> 'a
 |}]
 (* CR layouts: canonicalizing the order of quantification here
    would reduce wibbles in error messages *)
@@ -1694,8 +1683,7 @@ external f : ('a : immediate). 'a -> 'a = "%identity"
 external f : ('a : value mod global). 'a -> 'a = "%identity"
 external f : ('a : immediate mod global). 'a -> 'a = "%identity"
 external f : ('a : word mod external_ many aliased). 'a -> 'a = "%identity"
-
-[%%expect{|
+[%%expect.type {|
 external f : 'a -> 'a = "%identity"
 external f : ('a : immediate). 'a -> 'a = "%identity"
 external f : ('a : value mod global). 'a -> 'a = "%identity"
@@ -1709,8 +1697,7 @@ exception E : ('a : value) ('b : any). 'b t2_any * 'a list -> exn
 exception E : ('a : immediate) ('b : any). 'b t2_any * 'a list -> exn
 exception E : ('a : value mod global) ('b : any). 'b t2_any * 'a list -> exn
 exception E : ('a : immediate mod global) ('b : any). 'b t2_any * 'a list -> exn
-
-[%%expect{|
+[%%expect.type {|
 type (_ : any) t2_any
 exception E : ('b : any) 'a. 'b t2_any * 'a list -> exn
 exception E : ('b : any) ('a : immediate). 'b t2_any * 'a list -> exn
@@ -1722,20 +1709,18 @@ let f (x : ('a : value). 'a -> 'a) = x 3, x true
 let f (x : ('a : immediate). 'a -> 'a) = x 3, x true
 let f (x : ('a : value mod global). 'a -> 'a) = x 3, x true
 let f (x : ('a : immediate mod global). 'a -> 'a) = x 3, x true
-
-[%%expect{|
-val f : ('a. 'a -> 'a) -> int * bool = <fun>
-val f : (('a : immediate). 'a -> 'a) -> int * bool = <fun>
-val f : (('a : value mod global). 'a -> 'a) -> int * bool = <fun>
-val f : (('a : immediate). 'a -> 'a) -> int * bool = <fun>
+[%%expect.type {|
+val f : ('a. 'a -> 'a) -> int * bool
+val f : (('a : immediate). 'a -> 'a) -> int * bool
+val f : (('a : value mod global). 'a -> 'a) -> int * bool
+val f : (('a : immediate). 'a -> 'a) -> int * bool
 |}]
 
 type _ a = Mk : [> ] * ('a : value) -> int a
 type _ a = Mk : [> ] * ('a : immediate) -> int a
 type _ a = Mk : [> ] * ('a : value mod global) -> int a
 type _ a = Mk : [> ] * ('a : immediate mod global) -> int a
-
-[%%expect {|
+[%%expect.type {|
 type _ a = Mk : [>  ] * 'a -> int a
 type _ a = Mk : ('a : immediate). [>  ] * 'a -> int a
 type _ a = Mk : ('a : value mod global). [>  ] * 'a -> int a
@@ -1743,14 +1728,12 @@ type _ a = Mk : ('a : immediate). [>  ] * 'a -> int a
 |}]
 
 let f_imm : ('a : immediate). 'a -> 'a = fun x -> x
-
-[%%expect {|
-val f_imm : ('a : immediate). 'a -> 'a = <fun>
+[%%expect.type {|
+val f_imm : ('a : immediate). 'a -> 'a
 |}]
 
 let f_val : ('a : value). 'a -> 'a = fun x -> f_imm x
-
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 37-53:
 1 | let f_val : ('a : value). 'a -> 'a = fun x -> f_imm x
                                          ^^^^^^^^^^^^^^^^
@@ -1768,8 +1751,7 @@ type (_ : value) g =
   | B : ('a : immediate). 'a g
   | C : ('a : value mod global). 'a g
   | D : ('a : immediate mod global). 'a g
-
-[%%expect {|
+[%%expect.type {|
 type _ g =
     A : 'a g
   | B : ('a : immediate). 'a g
@@ -1782,8 +1764,7 @@ type t = int as (_ : immediate)
 type t = int as (_ : value mod global)
 type t = int as (_ : immediate mod global)
 type t = nativeint_u as (_ : word mod external_ many aliased)
-
-[%%expect {|
+[%%expect.type {|
 type t = int
 type t = int
 type t = int
@@ -1798,10 +1779,9 @@ type packed = T : ('a : float64) . 'a -> packed
 let f p =
   match p with
   | T (type (a : float64)) (_ : a) -> ()
-
-[%%expect{|
+[%%expect.type {|
 type packed = T : ('a : float64). 'a -> packed
-val f : packed -> unit = <fun>
+val f : packed -> unit
 |}]
 
 type ('a : value) boxed = Box of 'a
@@ -1809,8 +1789,7 @@ type ('a : value) boxed = Box of 'a
 let bad p =
   match p with
   | T (type (a : float64)) (x : a) -> Box x
-[%%expect{|
-type 'a boxed = Box of 'a
+[%%expect.error {|
 Line 5, characters 42-43:
 5 |   | T (type (a : float64)) (x : a) -> Box x
                                               ^
@@ -1820,4 +1799,7 @@ Error: The value "x" has type "a" but an expression was expected of type
          because of the annotation on the existential variable a.
        But the layout of a must be a value layout
          because of the definition of boxed at line 1, characters 0-35.
+|}]
+[%%expect.type {|
+type 'a boxed = Box of 'a
 |}]

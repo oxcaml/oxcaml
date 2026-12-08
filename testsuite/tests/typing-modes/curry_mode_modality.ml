@@ -1,10 +1,11 @@
 (* TEST
-  expect;
+  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_portable (_ @ portable) = ()
-[%%expect{|
-val use_portable : 'a @ portable -> unit = <fun>
+[%%expect.type {|
+val use_portable : 'a @ portable -> unit
 |}]
 
 module type No_modality = sig
@@ -14,14 +15,14 @@ end
 module No_modality : No_modality = struct
   let f _ () = ()
 end
-[%%expect{|
+[%%expect.type {|
 module type No_modality =
   sig val f : 'a @ portable contended -> unit -> unit end
 module No_modality : No_modality
 |}]
 
 let () = use_portable (No_modality.f 42)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-40:
 1 | let () = use_portable (No_modality.f 42)
                           ^^^^^^^^^^^^^^^^^^
@@ -35,15 +36,13 @@ end
 module Modality : Modality = struct
   let f _ () = ()
 end
-[%%expect{|
+[%%expect.type {|
 module type Modality =
   sig val f : 'a @ portable contended -> unit -> unit @@ portable end
 module Modality : Modality
 |}]
 
 let () = use_portable (Modality.f 42)
-[%%expect{|
-|}]
 
 module type Modality_uncontended_arg = sig
   val f : 'a @ portable -> unit -> unit @@ portable
@@ -52,14 +51,14 @@ end
 module Modality_uncontended_arg : Modality_uncontended_arg = struct
   let f _ () = ()
 end
-[%%expect{|
+[%%expect.type {|
 module type Modality_uncontended_arg =
   sig val f : 'a @ portable -> unit -> unit @@ portable end
 module Modality_uncontended_arg : Modality_uncontended_arg
 |}]
 
 let () = use_portable (Modality_uncontended_arg.f 42)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-53:
 1 | let () = use_portable (Modality_uncontended_arg.f 42)
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -75,7 +74,7 @@ module Default : Default = struct
   let f _ () = ()
   let g _ () = ()
 end
-[%%expect{|
+[%%expect.type {|
 module type Default =
   sig
     val f : 'a @ portable contended -> unit -> unit @@ portable
@@ -85,13 +84,11 @@ module Default : Default
 |}]
 
 let () = use_portable (Default.f 42)
-[%%expect{|
-|}]
 
 let () = use_portable (Default.g 42)
-[%%expect{|
-Line 1, characters 22-36:
-1 | let () = use_portable (Default.g 42)
+[%%expect.error {|
+Line 3, characters 22-36:
+3 | let () = use_portable (Default.g 42)
                           ^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -107,7 +104,7 @@ end
 module Module_modality : Module_modality = struct
   module M = No_modality
 end
-[%%expect{|
+[%%expect.type {|
 module type Module_modality =
   sig
     module M :
@@ -117,13 +114,11 @@ module Module_modality : Module_modality
 |}]
 
 let () = use_portable Module_modality.M.f
-[%%expect{|
-|}]
 
 let () = use_portable (Module_modality.M.f 42)
-[%%expect{|
-Line 1, characters 22-46:
-1 | let () = use_portable (Module_modality.M.f 42)
+[%%expect.error {|
+Line 3, characters 22-46:
+3 | let () = use_portable (Module_modality.M.f 42)
                           ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
@@ -137,7 +132,7 @@ end
 module Module_modality_prefix : Module_modality_prefix = struct
   module M = No_modality
 end
-[%%expect{|
+[%%expect.type {|
 module type Module_modality_prefix =
   sig
     module M :
@@ -147,7 +142,7 @@ module Module_modality_prefix : Module_modality_prefix
 |}]
 
 let () = use_portable (Module_modality_prefix.M.f 42)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-53:
 1 | let () = use_portable (Module_modality_prefix.M.f 42)
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -165,12 +160,7 @@ end
 module Default_module : Default_module = struct
   module M = No_modality
 end
-[%%expect{|
-module type Default_module =
-  sig
-    module M :
-      sig val f : 'a @ portable contended -> unit -> unit @@ portable end
-  end
+[%%expect.error {|
 Lines 9-11, characters 41-3:
  9 | .........................................struct
 10 |   module M = No_modality
@@ -195,6 +185,13 @@ Error: Signature mismatch:
          "'a @ portable contended -> (unit -> unit) @ portable"
        The return mode was expected to be "portable" but is "nonportable"
 |}]
+[%%expect.type {|
+module type Default_module =
+  sig
+    module M :
+      sig val f : 'a @ portable contended -> unit -> unit @@ portable end
+  end
+|}]
 
 
 (* Same as [Module_modality]: [include] of a named module type reuses its
@@ -204,14 +201,14 @@ module type Include_modality = sig
 end
 
 module Include_modality : Include_modality = No_modality
-[%%expect{|
+[%%expect.type {|
 module type Include_modality =
   sig val f : 'a @ portable contended -> (unit -> unit) @@ portable end
 module Include_modality : Include_modality
 |}]
 
 let () = use_portable (Include_modality.f 42)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-45:
 1 | let () = use_portable (Include_modality.f 42)
                           ^^^^^^^^^^^^^^^^^^^^^^^

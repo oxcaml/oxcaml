@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 #syntax quotations on
 
@@ -12,68 +13,68 @@
 
 (* <[$A]> = A *)
 let _ : <[$unit]> = ()
-[%%expect {|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 (* $(<[A]>) = A *)
 let _ : <[ $(<[unit]>) ]> expr = <[()]>
-[%%expect {|
-- : <[unit]> expr = <[()]>
+[%%expect.type {|
+- : <[unit]> expr
 |}]
 
 (* Two cancellations *)
 
 (* <[<[$$A]>]> = A *)
 let _ : <[<[$($unit)]>]> = ()
-[%%expect {|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 (* $$<[<[A]>]> = A *)
 let _ : <[<[ $($(<[<[unit]>]>)) ]> expr]> expr = <[<[()]>]>
-[%%expect {|
-- : <[<[unit]> expr]> expr = <[<[()]>]>
+[%%expect.type {|
+- : <[<[unit]> expr]> expr
 |}]
 (* $(<[$<[A]>]> = A *)
 let _ : <[ $(<[$(<[unit]>)]>) ]> expr = <[()]>
-[%%expect {|
-- : <[unit]> expr = <[()]>
+[%%expect.type {|
+- : <[unit]> expr
 |}]
 (* <[$<[$A]>]> = A *)
 let _ : <[$(<[$unit]>)]> = ()
-[%%expect {|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 (* $<[<[$A]>]> = A *)
 let _ : <[ $(<[<[$unit]>]>) ]> expr = <[()]>
-[%%expect {|
-- : <[unit]> expr = <[()]>
+[%%expect.type {|
+- : <[unit]> expr
 |}]
 (* <[<[$$A]>]> = A *)
 let _ : <[ <[$($(<[unit]>))]> ]> expr = <[()]>
-[%%expect {|
-- : <[unit]> expr = <[()]>
+[%%expect.type {|
+- : <[unit]> expr
 |}]
 
 (* Three cancellations *)
 
 (* <[<[<[$$$A]>]>]> = A *)
 let _ : <[<[<[$($($unit))]>]>]> = ()
-[%%expect {|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 (* $$$<[<[<[A]>]>]> = A *)
 let _ : <[<[<[ $($($(<[<[<[unit]>]>]>))) ]> expr]> expr]> expr = <[<[<[()]>]>]>
-[%%expect {|
-- : <[<[<[unit]> expr]> expr]> expr = <[<[<[()]>]>]>
+[%%expect.type {|
+- : <[<[<[unit]> expr]> expr]> expr
 |}]
 
 (* Other cancellation examples *)
 
 let _ : <[ <[$('a)]> -> $(<['a]>) ]> expr = <[ fun (x : 'a) -> (x : 'a) ]>
-[%%expect {|
-- : <[$('a) -> $('a)]> expr = <[fun (x : 'a) -> (x : 'a)]>
+[%%expect.type {|
+- : <[$('a) -> $('a)]> expr
 |}]
 let _ : <[<[$($('a))]>]> -> unit  = fun (x : 'a) -> ()
-[%%expect {|
-- : 'a -> unit = <fun>
+[%%expect.type {|
+- : 'a -> unit
 |}]

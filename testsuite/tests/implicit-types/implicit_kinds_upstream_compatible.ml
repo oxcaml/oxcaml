@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Implicit kinds are upstream-compatible. *)
 
@@ -10,8 +11,7 @@ module type S = sig
 
   val f : 'elt -> 'elt array
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S = sig val f : ('elt : bits64). 'elt -> 'elt array end
 |}]
 
@@ -22,6 +22,6 @@ module type S2 = sig
 
   val g : 'elt array -> int
 end
-[%%expect{|
+[%%expect.type {|
 module type S2 = sig val g : ('elt : immediate). 'elt array -> int end
 |}]

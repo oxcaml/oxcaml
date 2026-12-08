@@ -1,19 +1,20 @@
 (* TEST
  flags = " -w +A -strict-sequence ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 module A: sig val f: fpclass -> fpclass end =
   struct
     let f _ = FP_normal
   end;;
-[%%expect {|
+[%%expect.type {|
 module A : sig val f : fpclass -> fpclass end
 |}]
 
 type fpclass = A ;;
-[%%expect {|
+[%%expect.type {|
 type fpclass = A
 |}]
 
@@ -22,7 +23,7 @@ module B: sig val f: fpclass -> fpclass end =
     let f A = FP_normal
   end
     ;;
-[%%expect {|
+[%%expect.error {|
 Lines 2-4, characters 2-5:
 2 | ..struct
 3 |     let f A = FP_normal

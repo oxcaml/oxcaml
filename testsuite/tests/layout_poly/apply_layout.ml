@@ -1,12 +1,13 @@
 (* TEST
    flags = "-extension layout_poly_alpha";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module type S = sig
   val f : layout_ x y. ('a : x) ('b : y). 'a -> 'b -> unit
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val poly_ f : 'a -> 'b -> unit end
 |}]
 
@@ -14,7 +15,7 @@ module type S = sig val poly_ f : 'a -> 'b -> unit end
 module F (M : S) = struct
   let h = M.f
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-13:
 2 |   let h = M.f
               ^^^
@@ -30,7 +31,7 @@ module F (M : S @ static) : sig
 end @ static = struct
   let h = M.f
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S @ static) -> sig val h : 'a -> 'b -> unit end
 |}]
 
@@ -39,7 +40,7 @@ module F (M : S @ static) : sig
 end = struct
   let g = M.f
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let g = M.f
@@ -61,7 +62,7 @@ module F (M : S @ static) : sig
 end = struct
   let poly_ g = M.f
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 16-19:
 4 |   let poly_ g = M.f
                     ^^^
@@ -74,7 +75,7 @@ module F (M : S @ static) = struct
     M.f x y;
     M.f y x
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S @ static) -> sig val g : int -> float# -> unit end
 |}]
 
@@ -84,7 +85,7 @@ module G (M : sig
 end @ static) = struct
   let apply_int_to_float (f : int -> float#) (x : int) = M.map f x
 end
-[%%expect{|
+[%%expect.type {|
 module G :
   functor (M : sig val poly_ map : ('a -> 'b) -> 'a -> 'b end @ static) ->
     sig val apply_int_to_float : (int -> float#) -> int -> float# end
@@ -95,7 +96,7 @@ module F (M :S @ static) = struct
   let g = M.f 42
   let h (x : float#)= g x
 end
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (M : S @ static) ->
     sig val g : float# -> unit val h : float# -> unit end
@@ -109,7 +110,7 @@ end @ static) : sig
 end = struct
   let g = M.f 42
 end
-[%%expect{|
+[%%expect.error {|
 Lines 5-7, characters 6-3:
 5 | ......struct
 6 |   let g = M.f 42
@@ -135,7 +136,7 @@ end @ static) : sig
 end = struct
   let poly_ g x = M.f 42 x
 end
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (M : sig val poly_ f : 'a -> 'b -> unit end @ static) ->
     sig val poly_ g : 'b -> unit end
@@ -149,7 +150,7 @@ end @ static) : sig
 end = struct
   let poly_ g = M.f 42
 end
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 16-22:
 6 |   let poly_ g = M.f 42
                     ^^^^^^
@@ -167,7 +168,7 @@ end @ static) = struct
     let y' = M.id y in
     (x', y')
 end
-[%%expect{|
+[%%expect.type {|
 module H :
   functor (M : sig val poly_ id : 'a -> 'a end @ static) ->
     sig val use : int -> float# -> int * float# end
@@ -179,7 +180,7 @@ module I (M : sig
 end @ static) = struct
   let _ = M.f
 end
-[%%expect{|
+[%%expect.type {|
 module I : functor (M : sig val poly_ f : 'a -> 'a end @ static) -> sig end
 |}]
 
@@ -189,7 +190,7 @@ module J (M : sig
 end @ static) = struct
   let f : int -> int = M.id
 end
-[%%expect{|
+[%%expect.type {|
 module J :
   functor (M : sig val poly_ id : 'a -> 'a end @ static) ->
     sig val f : int -> int end
@@ -200,21 +201,31 @@ let poly_ f : layout_ x. ('a : x). 'a -> 'a = fun x -> x
 let _ =
   let mutable g = f in
   g
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-43:
 1 | let poly_ f : layout_ x. ('a : x). 'a -> 'a = fun x -> x
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
+
+Line 3, characters 18-19:
+3 |   let mutable g = f in
+                      ^
+Error: Unbound value "f"
 |}]
 
 (* Inst_binding_op: layout-poly binding operator *)
 let poly_ ( let+ ) : layout_ x. ('a : x). 'a -> 'a = fun x -> x
 let _ = let+ x = 42 in x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-50:
 1 | let poly_ ( let+ ) : layout_ x. ('a : x). 'a -> 'a = fun x -> x
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is not supported in term-level type annotations
+
+Line 2, characters 8-12:
+2 | let _ = let+ x = 42 in x
+            ^^^^
+Error: Unbound value "(let+)"
 |}]
 
 (* Binding_op from a module signature raises the unsupported error *)
@@ -224,7 +235,7 @@ end @ static) = struct
   open M
   let g = let+ x = 42 in x
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 10-14:
 5 |   let g = let+ x = 42 in x
               ^^^^

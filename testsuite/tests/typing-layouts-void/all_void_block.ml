@@ -1,22 +1,23 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* All-void constructors without [@immediate_all_void_constructor] are
    represented as blocks. *)
 
 type t = A of unit#
-[%%expect{|
+[%%expect.type {|
 type t = A of unit#
 |}]
 
 type t = A of #(unit# * unit#) | B of int
-[%%expect{|
+[%%expect.type {|
 type t = A of #(unit# * unit#) | B of int
 |}]
 
 type t : immutable_data with unit# = A of unit#
-[%%expect{|
+[%%expect.type {|
 type t = A of unit#
 |}]
 
@@ -24,7 +25,7 @@ type t = A of unit#
    immediate. *)
 
 type t : immediate = A of unit#
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-31:
 1 | type t : immediate = A of unit#
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -44,7 +45,7 @@ module M : sig
 end = struct
   type t = A of unit# [@immediate_all_void_constructor]
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = A of unit# [@immediate_all_void_constructor]
@@ -70,7 +71,7 @@ module M : sig
 end = struct
   type t = A of unit#
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = A of unit#
@@ -93,8 +94,7 @@ Error: Signature mismatch:
 
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit#
-[%%expect{|
-type u = A of unit# [@immediate_all_void_constructor]
+[%%expect.error {|
 Line 2, characters 0-23:
 2 | type t = u = A of unit#
     ^^^^^^^^^^^^^^^^^^^^^^^
@@ -105,11 +105,13 @@ Error: This variant or record definition does not match that of type "u"
          "A of unit#"
        The original is annotated with "[@immediate_all_void_constructor]" and this isn't.
 |}]
+[%%expect.type {|
+type u = A of unit# [@immediate_all_void_constructor]
+|}]
 
 type u = A of unit#
 type t = u = A of unit# [@immediate_all_void_constructor]
-[%%expect{|
-type u = A of unit#
+[%%expect.error {|
 Line 2, characters 0-57:
 2 | type t = u = A of unit# [@immediate_all_void_constructor]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -120,6 +122,9 @@ Error: This variant or record definition does not match that of type "u"
          "A of unit#"
        This is annotated with "[@immediate_all_void_constructor]" and the original isn't.
 |}]
+[%%expect.type {|
+type u = A of unit#
+|}]
 
 (* Agreement on the attribute is fine. *)
 
@@ -128,7 +133,7 @@ module M : sig
 end = struct
   type t = A of unit# [@immediate_all_void_constructor]
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = A of unit# [@immediate_all_void_constructor] end
 |}]
 
@@ -137,13 +142,13 @@ module M : sig
 end = struct
   type t = A of unit#
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = A of unit# end
 |}]
 
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit# [@immediate_all_void_constructor]
-[%%expect{|
+[%%expect.type {|
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit# [@immediate_all_void_constructor]
 |}]
@@ -158,7 +163,7 @@ end = struct
   type t = A of v
   and v = unit#
 end
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type t = A of v
@@ -186,40 +191,42 @@ Error: Signature mismatch:
 
 type imm = A of unit# [@immediate_all_void_constructor]
 let rec x = A (let _ = ref x in #())
-[%%expect{|
+[%%expect.type {|
 type imm = A of unit# [@immediate_all_void_constructor]
-val x : imm = A <void>
+val x : imm
 |}]
 
 type blk = A of unit#
 let rec x = A (let _ = ref x in #())
-[%%expect{|
+[%%expect.type {|
 type blk = A of unit#
-val x : blk = A <void>
+val x : blk
 |}]
 
 (* Mode-crossing *)
 
 type imm : immediate = A of unit# [@immediate_all_void_constructor]
 let crosses_local (x : imm @ local) = (x : imm @ global)
-[%%expect{|
+[%%expect.type {|
 type imm = A of unit# [@immediate_all_void_constructor]
-val crosses_local : imm @ local -> imm = <fun>
+val crosses_local : imm @ local -> imm
 |}]
 
 (* We could likely make this cross more if we choose to guarantee it's either
    immediate or statically-allocated. *)
 type blk = A of unit#
 let crosses_local (x : blk @ local) = (x : blk @ global)
-[%%expect{|
-type blk = A of unit#
+[%%expect.error {|
 Line 2, characters 39-40:
 2 | let crosses_local (x : blk @ local) = (x : blk @ global)
                                            ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
+[%%expect.type {|
+type blk = A of unit#
+|}]
 
 type blk : immutable_data = A of unit#
-[%%expect{|
+[%%expect.type {|
 type blk = A of unit#
 |}]

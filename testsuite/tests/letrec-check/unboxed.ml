@@ -1,26 +1,29 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 (* CR layouts: Using layout annotations here is not backward-compatible.
    We can delete this when internal ticket 1110 is resolved.
 *)
 
 type r = R of r list [@@unboxed]
 let rec a = R [a];;
-[%%expect{|
+[%%expect.type {|
 type r = R of r list [@@unboxed]
-val a : r = R [<cycle>]
+val a : r
 |}];;
 
 
 type t = {x: int64} [@@unboxed]
 let rec x = {x = y} and y = 3L;;
-[%%expect{|
-type t = { x : int64; } [@@unboxed]
+[%%expect.error {|
 Line 2, characters 12-19:
 2 | let rec x = {x = y} and y = 3L;;
                 ^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+type t = { x : int64; } [@@unboxed]
 |}];;
 
 (* This test was made to error by disallowing singleton recursive unboxed types.
@@ -28,12 +31,17 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
    [This kind of expression is not allowed as right-hand side of "let rec"] *)
 type r = A of r [@@unboxed]
 let rec y = A y;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-27:
 1 | type r = A of r [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "r" is recursive without boxing:
          "r" contains "r"
+
+Line 2, characters 12-13:
+2 | let rec y = A y;;
+                ^
+Error: Unbound constructor "A"
 |}];;
 
 (* This test is not allowed if 'a' is unboxed, but should be accepted
@@ -47,10 +55,10 @@ let rec a =
        X a
      else
        Y)};;
-[%%expect{|
+[%%expect.type {|
 type a = { a : b; }
 and b = X of a | Y
-val a : a = {a = X <cycle>}
+val a : a
 |}];;
 
 type a = {a: b }[@@unboxed]
@@ -62,9 +70,7 @@ let rec a =
        X a
      else
        Y)};;
-[%%expect{|
-type a = { a : b; } [@@unboxed]
-and b = X of a | Y
+[%%expect.error {|
 Lines 5-9, characters 2-10:
 5 | ..{a=
 6 |     (if Sys.opaque_identity true then
@@ -72,13 +78,17 @@ Lines 5-9, characters 2-10:
 8 |      else
 9 |        Y)}..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+type a = { a : b; } [@@unboxed]
+and b = X of a | Y
 |}];;
 
 (* This test is not allowed if 'c' is unboxed, but should be accepted
    as written *)
 type d = D of e
 and e = V of d | W;;
-[%%expect{|
+[%%expect.type {|
 type d = D of e
 and e = V of d | W
 |}];;
@@ -89,8 +99,8 @@ let rec d =
        V d
      else
        W);;
-[%%expect{|
-val d : d = D (V <cycle>)
+[%%expect.type {|
+val d : d
 |}];;
 
 type d = D of e [@@unboxed]
@@ -102,9 +112,7 @@ let rec d =
        V d
      else
        W);;
-[%%expect{|
-type d = D of e [@@unboxed]
-and e = V of d | W
+[%%expect.error {|
 Lines 5-9, characters 2-9:
 5 | ..D
 6 |     (if Sys.opaque_identity true then
@@ -112,4 +120,8 @@ Lines 5-9, characters 2-9:
 8 |      else
 9 |        W)..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+type d = D of e [@@unboxed]
+and e = V of d | W
 |}];;

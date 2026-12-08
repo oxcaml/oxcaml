@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 #syntax quotations on
 
@@ -11,47 +12,47 @@ open (struct
 end : sig
   val inject : 'a eval -> 'a expr
 end)
-[%%expect {|
-val inject : 'a eval -> 'a expr = <fun>
+[%%expect.type {|
+val inject : 'a eval -> 'a expr
 |}]
 
 let f x = inject x
-[%%expect {|
-val f : 'a eval -> 'a expr = <fun>
+[%%expect.type {|
+val f : 'a eval -> 'a expr
 |}]
 
 let f (x : int) = (x : _ eval)
-[%%expect {|
-val f : int -> int = <fun>
+[%%expect.type {|
+val f : int -> int
 |}]
 
 let f x : <[int]> expr = inject 0
-[%%expect {|
-val f : 'a -> <[int]> expr = <fun>
+[%%expect.type {|
+val f : 'a -> <[int]> expr
 |}]
 
 let f (n : int) = inject n;;
-[%%expect {|
-val f : int -> <[int]> expr = <fun>
+[%%expect.type {|
+val f : int -> <[int]> expr
 |}];;
 
 let f (r : int ref) = inject r;;
-[%%expect {|
-val f : int ref -> <[int ref]> expr = <fun>
+[%%expect.type {|
+val f : int ref -> <[int ref]> expr
 |}];;
 
 let f (k : int -> string * bool) = inject k;;
-[%%expect {|
-val f : (int -> string * bool) -> <[int -> string * bool]> expr = <fun>
+[%%expect.type {|
+val f : (int -> string * bool) -> <[int -> string * bool]> expr
 |}];;
 
 let f (r : int ref) = <[ fun () -> incr $(inject r) ]>;;
-[%%expect {|
-val f : int ref -> <[unit -> unit]> expr = <fun>
+[%%expect.type {|
+val f : int ref -> <[unit -> unit]> expr
 |}];;
 
 let f (x : <[<[int]>]> eval eval) : int = x;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 42-43:
 1 | let f (x : <[<[int]>]> eval eval) : int = x;;
                                               ^

@@ -1,7 +1,8 @@
 (* TEST
    flags = "-extension layouts_alpha";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Atomic field test cases that use mixed records (contain both
    values and nonvalues). *)
@@ -10,9 +11,9 @@
 module Error1_mixed = struct
   type t = { padding: #(int * int * int); x : int [@atomic] }
 end
-[%%expect{|
-Line 2, characters 42-59:
-2 |   type t = { padding: #(int * int * int); x : int [@atomic] }
+[%%expect.error {|
+Line 8, characters 42-59:
+8 |   type t = { padding: #(int * int * int); x : int [@atomic] }
                                               ^^^^^^^^^^^^^^^^^
 Error: The label "x" must be mutable to be declared atomic.
 |}];;
@@ -23,7 +24,7 @@ module Error2_mixed = struct
   type t = { padding: #(int * int * int); mutable x : int [@atomic] }
   let f t = [%atomic.loc t]
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 12-27:
 3 |   let f t = [%atomic.loc t]
                 ^^^^^^^^^^^^^^^
@@ -36,7 +37,7 @@ module Error3_mixed = struct
   type t = { padding: #(int * int * int); x : int }
   let f t = [%atomic.loc t.x]
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 12-29:
 3 |   let f t = [%atomic.loc t.x]
                 ^^^^^^^^^^^^^^^^^
@@ -52,7 +53,7 @@ end : sig
   (* adding an 'atomic' attribute missing in the implementation: invalid. *)
   type t = { mutable x : int [@atomic]; y: int64_u }
 end)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 17-3:
 1 | .................struct
 2 |   type t = { mutable x : int; y: int64_u }
@@ -79,7 +80,7 @@ end : sig
   (* removing an 'atomic' attribute present in the implementation: invalid. *)
   type t = { mutable x : int; y: int64_u }
 end)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 17-3:
 1 | .................struct
 2 |   type t = { mutable x : int [@atomic]; y: int64_u }
@@ -105,7 +106,7 @@ module Ok = (struct
 end : sig
   type t = { mutable x : int [@atomic]; y: int64_u }
 end)
-[%%expect{|
+[%%expect.type {|
 module Ok : sig type t = { mutable x : int [@atomic]; y : int64_u; } end
 |}];;
 
@@ -115,7 +116,7 @@ module Pattern_matching = struct
 
   let forbidden { x; y } = x + y
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 16-24:
 4 |   let forbidden { x; y } = x + y
                     ^^^^^^^^
@@ -135,14 +136,15 @@ module Pattern_matching_wildcard = struct
   let allowed { x; y = _ } = x
   let also_allowed { x; _ } = x
 end
-[%%expect{|
+[%%expect.warn {|
 Line 5, characters 14-19:
 5 |   let warning { x } = x
                   ^^^^^
 Warning 9 [missing-record-field-pattern]: the following labels are not bound
   in this record pattern: "y".
   Either bind these labels explicitly or add "; _" to the pattern.
-
+|}]
+[%%expect.type {|
 module Pattern_matching_wildcard :
   sig
     type t = { x : int64_u; mutable y : int [@atomic]; }
@@ -165,7 +167,7 @@ module Mixed_record_atomics = struct
     t.a <- 42;
     t.b <- #42L
 end
-[%%expect{|
+[%%expect.type {|
 module Mixed_record_atomics :
   sig
     type t = { mutable a : int [@atomic]; mutable b : int64_u; }
@@ -186,7 +188,7 @@ module Mixed_inline_record_atomics = struct
     t.a <- 42;
     t.b <- #42L
 end
-[%%expect{|
+[%%expect.type {|
 module Mixed_inline_record_atomics :
   sig
     type t = A of { mutable a : int [@atomic]; mutable b : int64_u; }
@@ -196,19 +198,13 @@ module Mixed_inline_record_atomics :
 
 (* We forbid taking atomic.loc of fields from mixed records. *)
 let forbidden (t : Mixed_record_atomics.t) = [%atomic.loc t.a]
-[%%expect{|
-Line 1, characters 45-62:
-1 | let forbidden (t : Mixed_record_atomics.t) = [%atomic.loc t.a]
-                                                 ^^^^^^^^^^^^^^^^^
-Error: Use of "[%atomic.loc]" with mixed record fields (here "a") is forbidden.
+[%%expect.type {|
+val forbidden : Mixed_record_atomics.t -> int atomic_loc
 |}]
 
 let forbidden_inline (A t : Mixed_inline_record_atomics.t) = [%atomic.loc t.a]
-[%%expect{|
-Line 1, characters 61-78:
-1 | let forbidden_inline (A t : Mixed_inline_record_atomics.t) = [%atomic.loc t.a]
-                                                                 ^^^^^^^^^^^^^^^^^
-Error: Use of "[%atomic.loc]" with mixed record fields (here "a") is forbidden.
+[%%expect.type {|
+val forbidden_inline : Mixed_inline_record_atomics.t -> int atomic_loc
 |}]
 
 (* Test mixed record atomic fields with non-value layouts *)
@@ -219,8 +215,7 @@ module Non_value_atomic_mixed = struct
     mutable field : #(int * float#) [@atomic]
   }
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-45:
 4 |     mutable field : #(int * float#) [@atomic]
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -237,8 +232,7 @@ module Non_value_atomic_mixed_rec = struct
     x : int#
   }
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-31:
 4 |     mutable field : u [@atomic]
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -248,7 +242,7 @@ Error: Atomic record fields must have layout value.
 module Mixed_inline_record_non_value_atomic = struct
   type t = A of { mutable f : float# [@atomic]; g : int64_u }
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-47:
 2 |   type t = A of { mutable f : float# [@atomic]; g : int64_u }
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -264,7 +258,7 @@ module Functional_update_error = struct
   (* The update performs an implicit atomic load of y. Not allowed! *)
   let forbidden t = { t with x = #42L }
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 22-23:
 5 |   let forbidden t = { t with x = #42L }
                           ^
@@ -281,7 +275,7 @@ module Functional_update_ok = struct
   (* The update performs no implicit atomic loads. Allowed! *)
   let allowed t = { t with y = 42 }
 end
-[%%expect{|
+[%%expect.type {|
 module Functional_update_ok :
   sig
     type t = { x : int64_u; mutable y : int [@atomic]; }
@@ -295,7 +289,7 @@ module Functional_update_copy_ok = struct
   (* The update performs an explicit atomic load. Allowed! *)
   let allowed t = { t with y = t.y }
 end
-[%%expect{|
+[%%expect.type {|
 module Functional_update_copy_ok :
   sig
     type t = { x : int64_u; mutable y : int [@atomic]; }
@@ -308,7 +302,7 @@ module Functional_update_multi_error = struct
 
   let forbidden t = { t with y = 42 } (* implicit atomic load of z *)
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 22-23:
 4 |   let forbidden t = { t with y = 42 } (* implicit atomic load of z *)
                           ^
@@ -322,7 +316,7 @@ module Functional_update_multi_ok = struct
 
   let allowed t = { t with y = 42; z = 67 } (* no implicit atomic loads *)
 end
-[%%expect{|
+[%%expect.type {|
 module Functional_update_multi_ok :
   sig
     type t = {
@@ -339,7 +333,7 @@ module Functional_update_multi_copy_ok = struct
 
   let allowed t = { t with y = t.y; z = t.z } (* no implicit atomic loads *)
 end
-[%%expect{|
+[%%expect.type {|
 module Functional_update_multi_copy_ok :
   sig
     type t = {

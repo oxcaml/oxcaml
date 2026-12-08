@@ -1,26 +1,29 @@
 (* TEST
  flat-float-array;
  flags = "-extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* should fail *)
 type 'a abs;;
 type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
-[%%expect{|
-type 'a abs
-Line 2, characters 0-46:
-2 | type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
+[%%expect.error {|
+Line 5, characters 0-46:
+5 | type t16 = A : 'a abs -> t16 [@@ocaml.unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
+|}]
+[%%expect.type {|
+type 'a abs
 |}];;
 
 (* should fail (the existential _ still occurs in an abstract type) *)
 type t18 = A : _ list abs -> t18 [@@ocaml.unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-50:
 1 | type t18 = A : _ list abs -> t18 [@@ocaml.unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -34,8 +37,7 @@ Error: This type cannot be unboxed because
 *)
 type 'a s = S : 'a -> 'a s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
-[%%expect{|
-type 'a s = S : 'a -> 'a s [@@unboxed]
+[%%expect.error {|
 Line 2, characters 0-34:
 2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -43,13 +45,15 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
+|}]
+[%%expect.type {|
+type 'a s = S : 'a -> 'a s [@@unboxed]
 |}];;
 
 (* regression test for GPR#1133 (follow-up to PR#7511) *)
 type 'a s = S : 'a -> 'a option s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
-[%%expect{|
-type 'a s = S : 'a -> 'a option s [@@unboxed]
+[%%expect.error {|
 Line 2, characters 0-34:
 2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -57,6 +61,9 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
+|}]
+[%%expect.type {|
+type 'a s = S : 'a -> 'a option s [@@unboxed]
 |}];;
 
 (* Another test for GPR#1133: abstract types *)
@@ -67,14 +74,14 @@ end = struct
   type 'a r = 'b constraint 'a = unit -> 'b
   let inj x = x
 end;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig type 'a r constraint 'a = unit -> 'b val inj : 'b -> (unit -> 'b) r end
 |}];;
 
 (* reject *)
 type t = T : (unit -> _) M.r -> t [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t = T : (unit -> _) M.r -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -86,13 +93,13 @@ Error: This type cannot be unboxed because
 
 (* accept *)
 type 'a s = S : (unit -> 'a) M.r -> 'a option s [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type 'a s = S : (unit -> 'a) M.r -> 'a option s [@@unboxed]
 |}];;
 
 (* reject *)
 type t = T : 'a s -> t [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-34:
 1 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -104,7 +111,7 @@ Error: This type cannot be unboxed because
 
 (* accept *)
 type 'a t = T : 'a s -> 'a t [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type 'a t = T : 'a s -> 'a t [@@unboxed]
 |}];;
 
@@ -118,13 +125,13 @@ end = struct
   type _ r = K : 'b -> (unit -> 'b) r [@@unboxed]
   let inj x = K x
 end;;
-[%%expect{|
+[%%expect.type {|
 module N : sig type 'a r val inj : 'b -> (unit -> 'b) r end
 |}];;
 
 (* reject *)
 type t = T : (unit -> _) N.r -> t [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t = T : (unit -> _) N.r -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -136,7 +143,7 @@ Error: This type cannot be unboxed because
 
 (* accept *)
 type 'a s = S : (unit -> 'a) N.r -> 'a option s [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type 'a s = S : (unit -> 'a) N.r -> 'a option s [@@unboxed]
 |}];;
 
@@ -144,7 +151,7 @@ type 'a s = S : (unit -> 'a) N.r -> 'a option s [@@unboxed]
 type _ s = S : 'a t -> _ s  [@@unboxed]
  and _ t = T : 'a -> 'a s t
 ;;
-[%%expect{|
+[%%expect.type {|
 type _ s = S : 'a t -> 'b s [@@unboxed]
 and _ t = T : 'a -> 'a s t
 |}];;
@@ -153,8 +160,7 @@ and _ t = T : 'a -> 'a s t
 *)
 type 'a s = S : 'a -> 'a s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
-[%%expect{|
-type 'a s = S : 'a -> 'a s [@@unboxed]
+[%%expect.error {|
 Line 2, characters 0-34:
 2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -162,13 +168,15 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
+|}]
+[%%expect.type {|
+type 'a s = S : 'a -> 'a s [@@unboxed]
 |}];;
 
 (* regression test for GPR#1133 (follow-up to PR#7511) *)
 type 'a s = S : 'a -> 'a option s [@@unboxed];;
 type t = T : 'a s -> t [@@unboxed];;
-[%%expect{|
-type 'a s = S : 'a -> 'a option s [@@unboxed]
+[%%expect.error {|
 Line 2, characters 0-34:
 2 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -176,6 +184,9 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
+|}]
+[%%expect.type {|
+type 'a s = S : 'a -> 'a option s [@@unboxed]
 |}];;
 
 (* Another test for GPR#1133: abstract types *)
@@ -186,14 +197,14 @@ end = struct
   type 'a r = 'b constraint 'a = unit -> 'b
   let inj x = x
 end;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig type 'a r constraint 'a = unit -> 'b val inj : 'b -> (unit -> 'b) r end
 |}];;
 
 (* reject *)
 type t = T : (unit -> _) M.r -> t [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t = T : (unit -> _) M.r -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -204,13 +215,13 @@ Error: This type cannot be unboxed because
 |}];;
 
 type 'a s = S : (unit -> 'a) M.r -> 'a option s [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type 'a s = S : (unit -> 'a) M.r -> 'a option s [@@unboxed]
 |}];;
 
 (* reject *)
 type t = T : 'a s -> t [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-34:
 1 | type t = T : 'a s -> t [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -222,7 +233,7 @@ Error: This type cannot be unboxed because
 
 (* accept *)
 type 'a t = T : 'a s -> 'a t [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type 'a t = T : 'a s -> 'a t [@@unboxed]
 |}];;
 
@@ -231,7 +242,7 @@ type 'a t = T : 'a s -> 'a t [@@unboxed]
 type _ s = S : 'a t -> _ s  [@@unboxed]
  and _ t = T : 'a -> 'a s t
 ;;
-[%%expect{|
+[%%expect.type {|
 type _ s = S : 'a t -> 'b s [@@unboxed]
 and _ t = T : 'a -> 'a s t
 |}];;
@@ -253,13 +264,13 @@ and _ t = T : 'a -> 'a s t
    (Sep, Ind) rather than (Ind, Sep).
 *)
 type (_, _) almost_eq = Almost_refl : 'a -> ('a, 'a) almost_eq [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type (_, _) almost_eq = Almost_refl : 'a -> ('a, 'a) almost_eq [@@unboxed]
 |}];;
 
 
 type valid1 = Any : ('a, int) almost_eq -> valid1 [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-61:
 1 | type valid1 = Any : ('a, int) almost_eq -> valid1 [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -269,13 +280,13 @@ Error: This type cannot be unboxed because
        You should annotate it with "[@@ocaml.boxed]".
 |}];;
 type valid2 = Any : (int, 'a) almost_eq -> valid2 [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type valid2 = Any : (int, 'a) almost_eq -> valid2 [@@unboxed]
 |}];;
 
 (* rejected: equivalent to (exits 'a. 'a) *)
 type danger = Any : ('a, 'a) almost_eq -> danger [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-60:
 1 | type danger = Any : ('a, 'a) almost_eq -> danger [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -289,14 +300,14 @@ Error: This type cannot be unboxed because
 (* GPR#2188: handling of cyclic types *)
 type 'a stream = unit -> [ `Cons of 'a * 'a stream ];;
 type safe = Any : 'a stream -> safe;;
-[%%expect{|
+[%%expect.type {|
 type 'a stream = unit -> [ `Cons of 'a * 'a stream ]
 type safe = Any : 'a stream -> safe
 |}];;
 
 type 'a infinite_full_tree = unit -> [ `Node of 'a * ('a * 'a) stream ];;
 type safe_again = Any : 'a stream -> safe_again;;
-[%%expect{|
+[%%expect.type {|
 type 'a infinite_full_tree = unit -> [ `Node of 'a * ('a * 'a) stream ]
 type safe_again = Any : 'a stream -> safe_again
 |}];;
@@ -307,12 +318,14 @@ type safe_again = Any : 'a stream -> safe_again
     type-checker, before separability checking. See below *)
 type 'a id = Id of 'a [@@unboxed]
 type cycle = cycle id
-[%%expect{|
-type 'a id = Id of 'a [@@unboxed]
+[%%expect.error {|
 Line 2, characters 0-21:
 2 | type cycle = cycle id
     ^^^^^^^^^^^^^^^^^^^^^
 Error: The type abbreviation "cycle" is cyclic:
          "cycle" = "cycle id",
          "cycle id" contains "cycle"
+|}]
+[%%expect.type {|
+type 'a id = Id of 'a [@@unboxed]
 |}];;

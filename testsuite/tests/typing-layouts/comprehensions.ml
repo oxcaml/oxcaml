@@ -2,9 +2,10 @@
  include stdlib_upstream_compatible;
  {
    flags = "-extension comprehensions";
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 open Stdlib_upstream_compatible
 
@@ -12,9 +13,9 @@ open Stdlib_upstream_compatible
    things of layout value, as must any arrays you iterate over. *)
 
 let unbox_array x = [| Float_u.of_float a for a in x |]
-[%%expect{|
-Line 6, characters 23-41:
-6 | let unbox_array x = [| Float_u.of_float a for a in x |]
+[%%expect.error {|
+Line 8, characters 23-41:
+8 | let unbox_array x = [| Float_u.of_float a for a in x |]
                            ^^^^^^^^^^^^^^^^^^
 Error: This expression has type "Stdlib_upstream_compatible.Float_u.t" = "float#"
        but an expression was expected of type "('a : value_or_null)"
@@ -25,7 +26,7 @@ Error: This expression has type "Stdlib_upstream_compatible.Float_u.t" = "float#
 |}]
 
 let box_array x = [| Float_u.to_float a for a in x |]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 38-39:
 1 | let box_array x = [| Float_u.to_float a for a in x |]
                                           ^
@@ -41,7 +42,7 @@ Error: The value "a" has type "('a : value_or_null)"
 (* Although [list] takes an [any] parameter, list comprehensions require value
    elements, just as array comprehensions do. *)
 let unbox_list x = [ Float_u.of_float a for a in x ]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-39:
 1 | let unbox_list x = [ Float_u.of_float a for a in x ]
                          ^^^^^^^^^^^^^^^^^^
@@ -54,7 +55,7 @@ Error: This expression has type "Stdlib_upstream_compatible.Float_u.t" = "float#
 |}]
 
 let box_list x = [ Float_u.to_float a for a in x ]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 36-37:
 1 | let box_list x = [ Float_u.to_float a for a in x ]
                                         ^

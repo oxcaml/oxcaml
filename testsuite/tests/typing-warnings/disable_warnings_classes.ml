@@ -1,7 +1,8 @@
 (* TEST
  flags = " -w +A ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class c = object
 
@@ -13,12 +14,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
-Line 8, characters 8-9:
-8 |     let y = 5 in ()
-            ^
+[%%expect.warn {|
+Line 10, characters 8-9:
+10 |     let y = 5 in ()
+             ^
 Warning 26 [unused-var]: unused variable "y".
-
+|}]
+[%%expect.type {|
 class c : object val a : unit val x : unit end
 |}];;
 
@@ -32,12 +34,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
+[%%expect.warn {|
 Line 8, characters 8-9:
 8 |     let y = 5 in ()
             ^
 Warning 26 [unused-var]: unused variable "y".
-
+|}]
+[%%expect.type {|
 class c : object method a : unit method x : unit end
 |}];;
 
@@ -51,12 +54,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
+[%%expect.warn {|
 Line 8, characters 8-9:
 8 |     let y = 5 in ()
             ^
 Warning 26 [unused-var]: unused variable "y".
-
+|}]
+[%%expect.type {|
 class c : object  end
 |}];;
 
@@ -66,7 +70,7 @@ class c = (object
     let b = 5 in ()
 
 end [@warning "-26"])
-[%%expect {|
+[%%expect.type {|
 class c : object val a : unit end
 |}];;
 
@@ -81,12 +85,13 @@ class c = object
     let y = 5 in ()
 
 end;;
-[%%expect {|
+[%%expect.warn {|
 Line 4, characters 8-9:
 4 |     let b = 5 in ()
             ^
 Warning 26 [unused-var]: unused variable "b".
-
+|}]
+[%%expect.type {|
 class c : object val a : unit val x : unit end
 |}];;
 
@@ -101,14 +106,15 @@ class type c = object
   val x : dep
 
 end;;
-[%%expect {|
-type dep
+[%%expect.warn {|
 Line 9, characters 10-13:
 9 |   val x : dep
               ^^^
 Alert deprecated: dep
 deprecated
-
+|}]
+[%%expect.type {|
+type dep
 class type c = object val a : dep val x : dep end
 |}];;
 
@@ -120,13 +126,14 @@ class type c = object
   method x : dep
 
 end;;
-[%%expect {|
+[%%expect.warn {|
 Line 6, characters 13-16:
 6 |   method x : dep
                  ^^^
 Alert deprecated: dep
 deprecated
-
+|}]
+[%%expect.type {|
 class type c = object method a : dep method x : dep end
 |}];;
 
@@ -135,7 +142,7 @@ class type c = object [@warning "-3"]
   val a : dep
 
 end
-[%%expect {|
+[%%expect.type {|
 class type c = object val a : dep end
 |}];;
 
@@ -148,12 +155,13 @@ class type c = object
   val x : dep
 
 end;;
-[%%expect {|
+[%%expect.warn {|
 Line 3, characters 10-13:
 3 |   val a : dep
               ^^^
 Alert deprecated: dep
 deprecated
-
+|}]
+[%%expect.type {|
 class type c = object val a : dep val x : dep end
 |}];;

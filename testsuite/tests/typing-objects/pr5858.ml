@@ -1,14 +1,15 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class type c = object end;;
-[%%expect{|
+[%%expect.type {|
 class type c = object  end
 |}]
 
 module type S = sig class c: c end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-30:
 1 | module type S = sig class c: c end;;
                                  ^

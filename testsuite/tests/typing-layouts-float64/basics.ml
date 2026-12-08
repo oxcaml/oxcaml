@@ -2,9 +2,10 @@
  flambda2;
  include stdlib_upstream_compatible;
  {
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file contains typing tests for the layout [float64].
 
@@ -23,13 +24,13 @@ external of_f64 : float# -> t_float64 = "%opaque"
 let f1_1 (x : t_float64) = x;;
 let f1_2 (x : 'a t_float64_id) = x;;
 let f1_3 (x : float#) = x;;
-[%%expect{|
+[%%expect.type {|
 type t_float64 : float64
 type ('a : float64) t_float64_id = 'a
 external of_f64 : float# -> t_float64 = "%opaque"
-val f1_1 : t_float64 -> t_float64 = <fun>
-val f1_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id = <fun>
-val f1_3 : float# -> float# = <fun>
+val f1_1 : t_float64 -> t_float64
+val f1_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id
+val f1_3 : float# -> float#
 |}];;
 
 (*****************************************)
@@ -45,36 +46,36 @@ let f2_2 (x : 'a t_float64_id) =
 let f2_3 (x : float#) =
   let y = x in
   y;;
-[%%expect{|
-val f2_1 : t_float64 -> t_float64 = <fun>
-val f2_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id = <fun>
-val f2_3 : float# -> float# = <fun>
+[%%expect.type {|
+val f2_1 : t_float64 -> t_float64
+val f2_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id
+val f2_3 : float# -> float#
 |}];;
 
 (**********************************)
 (* Test 3: Module-level bindings. *)
 
 let x3_1 : t_float64 = of_f64 #42.0;;
-[%%expect{|
-val x3_1 : t_float64 = <abstr>
+[%%expect.type {|
+val x3_1 : t_float64
 |}];;
 
 let x3_2_1 : 'a t_float64_id = #42.0;;
 let x3_2_2 : 'a t_float64_id = of_f64 #42.0;;
-[%%expect{|
-val x3_2_1 : float# t_float64_id = <abstr>
-val x3_2_2 : t_float64 t_float64_id = <abstr>
+[%%expect.type {|
+val x3_2_1 : float# t_float64_id
+val x3_2_2 : t_float64 t_float64_id
 |}];;
 
 let x3_3 : float# = #42.0;;
-[%%expect{|
-val x3_3 : float# = <abstr>
+[%%expect.type {|
+val x3_3 : float#
 |}];;
 
 module M3_4 = struct
   let x : t_float64 = of_f64 #42.0
 end
-[%%expect{|
+[%%expect.type {|
 module M3_4 : sig val x : t_float64 end
 |}];;
 
@@ -83,7 +84,7 @@ module M3_5 = struct
 
   let y = f #42.0
 end
-[%%expect{|
+[%%expect.type {|
 module M3_5 : sig val f : float# -> float# val y : float# end
 |}];;
 
@@ -91,38 +92,38 @@ module M3_5 : sig val f : float# -> float# val y : float# end
 (* Test 4: Putting them in tuples *)
 
 let f4_1 (x : t_float64) = x, false;;
-[%%expect{|
-val f4_1 : t_float64 -> t_float64 * bool = <fun>
+[%%expect.type {|
+val f4_1 : t_float64 -> t_float64 * bool
 |}];;
 
 let f4_2 (x : 'a t_float64_id) = x, false;;
-[%%expect{|
-val f4_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id * bool = <fun>
+[%%expect.type {|
+val f4_2 : ('a : float64). 'a t_float64_id -> 'a t_float64_id * bool
 |}];;
 
 let f4_3 (x : float#) = x, false;;
-[%%expect{|
-val f4_3 : float# -> float# * bool = <fun>
+[%%expect.type {|
+val f4_3 : float# -> float# * bool
 |}];;
 
 type t4_4 = t_float64 * string;;
-[%%expect{|
+[%%expect.type {|
 type t4_4 = t_float64 * string
 |}];;
 
 type t4_5 = int * float#;;
-[%%expect{|
+[%%expect.type {|
 type t4_5 = int * float#
 |}];;
 
 type ('a : float64) t4_6 = 'a * 'a
-[%%expect{|
+[%%expect.type {|
 type ('a : float64) t4_6 = 'a * 'a
 |}];;
 
 (* check for layout propagation *)
 type ('a : float64, 'b) t4_7 = ('a as 'b) -> ('b * 'b);;
-[%%expect{|
+[%%expect.type {|
 type ('a : float64, 'b) t4_7 = 'a -> 'a * 'a constraint 'b = 'a
 |}]
 
@@ -134,12 +135,12 @@ type ('a : float64, 'b) t4_7 = 'a -> 'a * 'a constraint 'b = 'a
    records.
 *)
 type t5_1 = { x : t_float64 };;
-[%%expect{|
+[%%expect.type {|
 type t5_1 = { x : t_float64; }
 |}];;
 
 type t5_3 = { x : t_float64 } [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_3 = { x : t_float64; } [@@unboxed]
 |}];;
 
@@ -148,28 +149,28 @@ type t5_3 = { x : t_float64; } [@@unboxed]
    [tests/typing-layouts/mixed_constructor_args.ml] for tests of mixed
    constructor args. *)
 type t5_4 = A of t_float64;;
-[%%expect{|
+[%%expect.type {|
 type t5_4 = A of t_float64
 |}];;
 
 type t5_5 = A of int * t_float64;;
-[%%expect{|
+[%%expect.type {|
 type t5_5 = A of int * t_float64
 |}];;
 
 type t5_6 = A of t_float64 [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_6 = A of t_float64 [@@unboxed]
 |}];;
 
 type t5_6_1 = A of { x : t_float64 } [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_6_1 = A of { x : t_float64; } [@@unboxed]
 |}];;
 
 type ('a : float64) t5_7 = A of int
 type ('a : float64) t5_8 = A of 'a;;
-[%%expect{|
+[%%expect.type {|
 type ('a : float64) t5_7 = A of int
 type ('a : float64) t5_8 = A of 'a
 |}]
@@ -178,8 +179,7 @@ type ('a : float64, 'b : float64) t5_9 = {x : 'a; y : 'b; z : 'a}
 
 type 'a t5_10 = 'a t_float64_id
 and 'a t5_11 = {x : 'a t5_10; y : 'a}
-[%%expect{|
-type ('a : float64, 'b : float64) t5_9 = { x : 'a; y : 'b; z : 'a; }
+[%%expect.error {|
 Line 4, characters 20-28:
 4 | and 'a t5_11 = {x : 'a t5_10; y : 'a}
                         ^^^^^^^^
@@ -189,31 +189,34 @@ Error: Layout mismatch in final type declaration consistency check.
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of t_float64_id at line 2, characters 0-37.
+           because of the definition of t_float64_id at line 11, characters 0-37.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t5_11,
            chosen to have layout value.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
+|}]
+[%%expect.type {|
+type ('a : float64, 'b : float64) t5_9 = { x : 'a; y : 'b; z : 'a; }
 |}];;
 
 type ('a : float64) t5_12 = {x : 'a; y : float#};;
-[%%expect{|
+[%%expect.type {|
 type ('a : float64) t5_12 = { x : 'a; y : float#; }
 |}];;
 
 type ('a : float64) t5_13 = {x : 'a; y : float#};;
-[%%expect{|
+[%%expect.type {|
 type ('a : float64) t5_13 = { x : 'a; y : float#; }
 |}];;
 
 type 'a t5_14 = {x : 'a; y : float#};;
-[%%expect{|
+[%%expect.type {|
 type 'a t5_14 = { x : 'a; y : float#; }
 |}];;
 
 type ufref = { mutable contents : float# };;
-[%%expect{|
+[%%expect.type {|
 type ufref = { mutable contents : float#; }
 |}];;
 
@@ -222,18 +225,18 @@ type ufref = { mutable contents : float#; }
 module type S6_1 = sig val x : t_float64 end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
-[%%expect{|
+[%%expect.type {|
 module type S6_1 = sig val x : t_float64 end
-val f6 : (module S6_1) -> t_float64 = <fun>
+val f6 : (module S6_1) -> t_float64
 |}];;
 
 module type S6_2 = sig val x : 'a t_float64_id end
-[%%expect{|
+[%%expect.type {|
 module type S6_2 = sig val x : ('a : float64). 'a t_float64_id end
 |}];;
 
 module type S6_3 = sig val x : float# end
-[%%expect{|
+[%%expect.type {|
 module type S6_3 = sig val x : float# end
 |}];;
 
@@ -241,33 +244,33 @@ module type S6_3 = sig val x : float# end
 (*********************************************************)
 (* Test 7: Can't be used as polymorphic variant argument *)
 let f7_1 (x : t_float64) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 30-31:
 1 | let f7_1 (x : t_float64) = `A x;;
                                   ^
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
 
 let f7_2 (x : 'a t_float64_id) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 36-37:
 1 | let f7_2 (x : 'a t_float64_id) = `A x;;
                                         ^
 Error: The value "x" has type "'a t_float64_id" = "('a : float64)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_float64_id is float64
-         because of the definition of t_float64_id at line 2, characters 0-37.
+         because of the definition of t_float64_id at line 11, characters 0-37.
        But the layout of 'a t_float64_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
 
 let f7_3 (x : float#) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 27-28:
 1 | let f7_3 (x : float#) = `A x;;
                                ^
@@ -280,19 +283,19 @@ Error: The value "x" has type "float#" but an expression was expected of type
 |}];;
 
 type f7_4 = [ `A of t_float64 ];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-29:
 1 | type f7_4 = [ `A of t_float64 ];;
                         ^^^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_float64" is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of "t_float64" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
 
 type ('a : float64) f7_5 = [ `A of 'a ];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 35-37:
 1 | type ('a : float64) f7_5 = [ `A of 'a ];;
                                        ^^
@@ -311,41 +314,41 @@ let make_t_float64_id () : 'a t_float64_id = assert false
 let make_floatu () : float# = assert false
 
 let id_value x = x;;
-[%%expect{|
-val make_t_float64 : unit -> t_float64 = <fun>
-val make_t_float64_id : ('a : float64). unit -> 'a t_float64_id = <fun>
-val make_floatu : unit -> float# = <fun>
-val id_value : 'a -> 'a = <fun>
+[%%expect.type {|
+val make_t_float64 : unit -> t_float64
+val make_t_float64_id : ('a : float64). unit -> 'a t_float64_id
+val make_floatu : unit -> float#
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_float64 ());;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-39:
 1 | let x8_1 = id_value (make_t_float64 ());;
                         ^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "t_float64"
        but an expression was expected of type "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_float64_id ());;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-42:
 1 | let x8_2 = id_value (make_t_float64_id ());;
                         ^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "'a t_float64_id" = "('a : float64)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_float64_id is float64
-         because of the definition of t_float64_id at line 2, characters 0-37.
+         because of the definition of t_float64_id at line 11, characters 0-37.
        But the layout of 'a t_float64_id must be a value layout
          because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_floatu ());;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-36:
 1 | let x8_3 = id_value (make_floatu ());;
                         ^^^^^^^^^^^^^^^^
@@ -365,15 +368,14 @@ let twice f (x : 'a t_float64_id) = f (f x)
 let f9_1 () = twice f1_1 (make_t_float64 ())
 let f9_2 () = twice f1_2 (make_t_float64_id ())
 let f9_3 () = twice f1_3 (make_floatu ());;
-[%%expect{|
+[%%expect.type {|
 val twice :
   ('a : float64).
     ('a t_float64_id -> 'a t_float64_id) ->
-    'a t_float64_id -> 'a t_float64_id =
-  <fun>
-val f9_1 : unit -> t_float64 t_float64_id = <fun>
-val f9_2 : ('a : float64). unit -> 'a t_float64_id = <fun>
-val f9_3 : unit -> float# t_float64_id = <fun>
+    'a t_float64_id -> 'a t_float64_id
+val f9_1 : unit -> t_float64 t_float64_id
+val f9_2 : ('a : float64). unit -> 'a t_float64_id
+val f9_3 : unit -> float# t_float64_id
 |}];;
 
 (**************************************************)
@@ -390,7 +392,7 @@ val f9_3 : unit -> float# t_float64_id = <fun>
 *)
 
 external f10_1 : int -> bool -> float# = "foo";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-46:
 1 | external f10_1 : int -> bool -> float# = "foo";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -399,7 +401,7 @@ Error: The native code version of the primitive is mandatory
 |}];;
 
 external f10_2 : t_float64 -> int = "foo";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-41:
 1 | external f10_2 : t_float64 -> int = "foo";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -408,7 +410,7 @@ Error: The native code version of the primitive is mandatory
 |}];;
 
 external f10_3 : float -> t_float64  = "foo" "bar" "float";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-58:
 1 | external f10_3 : float -> t_float64  = "foo" "bar" "float";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -416,7 +418,7 @@ Error: Cannot use "float" in conjunction with types of non-value layouts.
 |}];;
 
 external f10_4 : int -> float# -> float  = "foo" "bar" "float";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-62:
 1 | external f10_4 : int -> float# -> float  = "foo" "bar" "float";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -424,7 +426,7 @@ Error: Cannot use "float" in conjunction with types of non-value layouts.
 |}];;
 
 external f10_5 : float# -> bool -> string  = "foo" "bar" "float";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-64:
 1 | external f10_5 : float# -> bool -> string  = "foo" "bar" "float";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -432,22 +434,22 @@ Error: Cannot use "float" in conjunction with types of non-value layouts.
 |}];;
 
 external f10_6 : (float#[@unboxed]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f10_6 : float# -> bool -> string = "foo" "bar"
 |}];;
 
 external f10_7 : string -> (float#[@unboxed])  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f10_7 : string -> float# = "foo" "bar"
 |}];;
 
 external f10_8 : float -> float#  = "foo" "bar" [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 external f10_8 : (float [@unboxed]) -> float# = "foo" "bar"
 |}];;
 
 external f10_9 : (float#[@untagged]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-24:
 1 | external f10_9 : (float#[@untagged]) -> bool -> string  = "foo" "bar";;
                       ^^^^^^
@@ -456,7 +458,7 @@ Error: Don't know how to untag this type. Only "int", and
 |}];;
 
 external f10_10 : string -> (float#[@untagged])  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-35:
 1 | external f10_10 : string -> (float#[@untagged])  = "foo" "bar";;
                                  ^^^^^^
@@ -472,17 +474,19 @@ Error: Don't know how to untag this type. Only "int", and
 type t11_1 = ..
 
 type t11_1 += A of t_float64;;
-[%%expect{|
-type t11_1 = ..
+[%%expect.error {|
 Line 3, characters 14-28:
 3 | type t11_1 += A of t_float64;;
                   ^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
+[%%expect.type {|
+type t11_1 = ..
+|}]
 
 type t11_1 += B of float#;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-25:
 1 | type t11_1 += B of float#;;
                   ^^^^^^^^^^^
@@ -495,22 +499,22 @@ type ('a : float64) t11_2 = ..
 type 'a t11_2 += A of int
 
 type 'a t11_2 += B of 'a;;
-
-[%%expect{|
-type ('a : float64) t11_2 = ..
-type 'a t11_2 += A of int
+[%%expect.error {|
 Line 5, characters 17-24:
 5 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
+[%%expect.type {|
+type ('a : float64) t11_2 = ..
+type 'a t11_2 += A of int
+|}]
 
 (* Some extensible variants aren't supported, though. *)
 
 type t11_1 += C of t_float64 * string;;
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-37:
 1 | type t11_1 += C of t_float64 * string;;
                   ^^^^^^^^^^^^^^^^^^^^^^^
@@ -523,19 +527,19 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* First, disallowed uses: in object types, class parameters, etc. *)
 type t12_1 = < x : t_float64 >;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-28:
 1 | type t12_1 = < x : t_float64 >;;
                    ^^^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_float64" is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of "t_float64" must be a value layout
          because it's the type of an object field.
 |}];;
 
 type ('a : float64) t12_2 = < x : 'a >;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 30-36:
 1 | type ('a : float64) t12_2 = < x : 'a >;;
                                   ^^^^^^
@@ -547,14 +551,14 @@ Error: Object field types must have layout value.
 |}]
 
 class c12_3 = object method x : t_float64 = assert false end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-56:
 1 | class c12_3 = object method x : t_float64 = assert false end;;
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The method "x" has type "t_float64" but is expected to have type
          "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of an object field.
 |}];;
@@ -562,7 +566,7 @@ Error: The method "x" has type "t_float64" but is expected to have type
 class ['a] c12_4 = object
   method x : 'a t_float64_id -> 'a t_float64_id = assert false
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 13-15:
 2 |   method x : 'a t_float64_id -> 'a t_float64_id = assert false
                  ^^
@@ -570,23 +574,23 @@ Error: This type "('a : value)" should be an instance of type "('b : float64)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float64
-         because of the definition of t_float64_id at line 2, characters 0-37.
+         because of the definition of t_float64_id at line 11, characters 0-37.
 |}];;
 
 class c12_5 = object val x : t_float64 = assert false end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | class c12_5 = object val x : t_float64 = assert false end;;
                              ^
 Error: Variables bound in a class must have layout value.
        The layout of x is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of x must be a value layout
          because it's the type of a class field.
 |}];;
 
 class type c12_6 = object method x : float# end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-43:
 1 | class type c12_6 = object method x : float# end;;
                               ^^^^^^^^^^^^^^^^^
@@ -598,7 +602,7 @@ Error: The method "x" has type "float#" but is expected to have type "('a : valu
 |}];;
 
 class type c12_7 = object val x : float# end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-40:
 1 | class type c12_7 = object val x : float# end
                               ^^^^^^^^^^^^^^
@@ -612,7 +616,7 @@ Error: Variables bound in a class must have layout value.
 class type ['a] c12_8 = object
   val x : 'a t_float64_id -> 'a t_float64_id
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-12:
 2 |   val x : 'a t_float64_id -> 'a t_float64_id
               ^^
@@ -620,7 +624,7 @@ Error: This type "('a : value)" should be an instance of type "('b : float64)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float64
-         because of the definition of t_float64_id at line 2, characters 0-37.
+         because of the definition of t_float64_id at line 11, characters 0-37.
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -633,12 +637,12 @@ end;;
 class ['a] c12_12 = object
   method x : 'a -> t_float64 = assert false
 end;;
-[%%expect{|
+[%%expect.type {|
 type t12_8 = < f : t_float64 -> t_float64 >
-val f12_9 : t12_8 -> t_float64 -> t_float64 = <fun>
+val f12_9 : t12_8 -> t_float64 -> t_float64
 val f12_10 :
   < baz : t_float64 -> t_float64 -> t_float64 -> t_float64; .. > ->
-  t_float64 -> t_float64 = <fun>
+  t_float64 -> t_float64
 class ['a] c12_11 : object method x : t_float64 -> 'a end
 class ['a] c12_12 : object method x : 'a -> t_float64 end
 |}];;
@@ -650,14 +654,14 @@ let f12_13 m1 m2 = object
     let _ = f1_1 m2 in
     ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-19:
 3 |     let _ = f1_1 m1 in
                      ^^
 Error: The value "m1" has type "('a : value_or_null)"
        but an expression was expected of type "t_float64"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -668,13 +672,13 @@ let f12_14 (m1 : t_float64) (m2 : t_float64) = object
     let _ = f1_1 m2 in
     ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-19:
 3 |     let _ = f1_1 m1 in
                      ^^
 Error: "m1" must have a type of layout value because it is captured by an object.
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -686,50 +690,50 @@ Error: "m1" must have a type of layout value because it is captured by an object
    containing other layouts. *)
 
 let f13_1 (x : t_float64) = x = x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 28-29:
 1 | let f13_1 (x : t_float64) = x = x;;
                                 ^
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout.
 |}];;
 
 let f13_2 (x : t_float64) = compare x x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 36-37:
 1 | let f13_2 (x : t_float64) = compare x x;;
                                         ^
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout.
 |}];;
 
 let f13_3 (x : t_float64) = Marshal.to_bytes x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 45-46:
 1 | let f13_3 (x : t_float64) = Marshal.to_bytes x;;
                                                  ^
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout.
 |}];;
 
 let f13_4 (x : t_float64) = Hashtbl.hash x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 41-42:
 1 | let f13_4 (x : t_float64) = Hashtbl.hash x;;
                                              ^
 Error: The value "x" has type "t_float64" but an expression was expected of type
          "('a : value)"
        The layout of t_float64 is float64
-         because of the definition of t_float64 at line 1, characters 0-24.
+         because of the definition of t_float64 at line 10, characters 0-24.
        But the layout of t_float64 must be a value layout.
 |}];;
 
@@ -776,23 +780,21 @@ let a, b, c, a', b', c' =
 let f14_4 r =
   let {x; y} = r in
   FU.add x y
-
-
-[%%expect{|
+[%%expect.type {|
 module FU = Stdlib_upstream_compatible.Float_u
 type t14_1 = { x : float#; y : float#; }
-val f14_1 : t14_1 -> FU.t = <fun>
-val r14 : t14_1 = {x = <abstr>; y = <abstr>}
-val sum14_1 : float = 0.419999999999999929
-val f14_2 : t14_1 -> FU.t = <fun>
-val sum14_2 : float = 0.419999999999999929
+val f14_1 : t14_1 -> FU.t
+val r14 : t14_1
+val sum14_1 : float
+val f14_2 : t14_1 -> FU.t
+val sum14_2 : float
 type t14_2 = { mutable a : float#; b : float#; mutable c : float#; }
-val f14_3 : t14_2 -> t14_2 = <fun>
-val a : float = -16.9
-val b : float = -0.42
-val c : float = 27.7
-val a' : float = 42.
-val b' : float = 20.
-val c' : float = 3.1
-val f14_4 : t14_1 -> FU.t = <fun>
+val f14_3 : t14_2 -> t14_2
+val a : float
+val b : float
+val c : float
+val a' : float
+val b' : float
+val c' : float
+val f14_4 : t14_1 -> FU.t
 |}]

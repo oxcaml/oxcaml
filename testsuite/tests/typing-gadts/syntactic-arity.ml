@@ -1,10 +1,11 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
-[%%expect{|
+[%%expect.type {|
 type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
 |}];;
@@ -14,22 +15,21 @@ type (_, _) eq = Eq : ('a, 'a) eq
  *)
 let ok (type a) ?opt:((Eq : (a, int -> int) eq) = assert false) () : a =
   function x -> x + 1;;
-[%%expect{|
+[%%expect.type {|
 val ok :
-  ('a : any) ('b : any). ?opt:('a -> 'b, int -> int) eq -> unit -> 'a -> 'b =
-  <fun>
+  ('a : any) ('b : any). ?opt:('a -> 'b, int -> int) eq -> unit -> 'a -> 'b
 |}];;
 
 let (x : string -> nothing) = ok ();;
 x "hello";;
-[%%expect{|
-val x : string -> nothing = <fun>
-Exception: Assert_failure ("", 1, 50).
+[%%expect.type {|
+val x : string -> nothing
+- : nothing
 |}];;
 
 (* Notably you can't give [x] non-arrow types; that would be unsound *)
 print_endline (ok ());;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-21:
 1 | print_endline (ok ());;
                   ^^^^^^^
@@ -41,8 +41,7 @@ Hint: This function application is partial, maybe some arguments are missing.
 (* And the fully polymorphic definition is rejected. *)
 let bad : type a. ?opt:(a, int -> int) eq -> unit -> a =
   fun ?opt:((Eq : (a, int -> int) eq) = assert false) () x -> x + 1;;
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-67:
 2 |   fun ?opt:((Eq : (a, int -> int) eq) = assert false) () x -> x + 1;;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -60,22 +59,21 @@ Error: The syntactic arity of the function doesn't match the type constraint:
 let workaround1 (type a) ?opt:((opt : (a, int -> int) eq) = assert false) () : a =
   match opt with
   | Eq -> (function x -> x + 1);;
-
-[%%expect{|
-val workaround1 : ?opt:('a, int -> int) eq -> unit -> 'a = <fun>
+[%%expect.type {|
+val workaround1 : ?opt:('a, int -> int) eq -> unit -> 'a
 |}];;
 
 (* Workaround 2: Use an expression body instead of a function body *)
 
 let workaround2 (type a) ?opt:((Eq : (a, int -> int) eq) = assert false) () : a =
   (function x -> x + 1);;
-[%%expect{|
-val workaround2 : ?opt:('a, int -> int) eq -> unit -> 'a = <fun>
+[%%expect.type {|
+val workaround2 : ?opt:('a, int -> int) eq -> unit -> 'a
 |}];;
 
 let (x : nothing) = workaround2 ();;
-[%%expect{|
-Exception: Assert_failure ("", 1, 59).
+[%%expect.type {|
+val x : nothing
 |}];;
 
 (* The corresponding check for partial matches on GADTs *)
@@ -85,29 +83,28 @@ type (_, _) eq_or_not =
 
 let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
   function x -> x + 1;;
-
-[%%expect{|
-type (_, _) eq_or_not = Eq : ('a, 'a) eq_or_not | Neq : ('a, 'b) eq_or_not
+[%%expect.warn {|
 Line 5, characters 16-48:
 5 | let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Neq"
-
-val ok : ('a : any) ('b : any). ('a -> 'b, int -> int) eq_or_not -> 'a -> 'b =
-  <fun>
+|}]
+[%%expect.type {|
+type (_, _) eq_or_not = Eq : ('a, 'a) eq_or_not | Neq : ('a, 'b) eq_or_not
+val ok : ('a : any) ('b : any). ('a -> 'b, int -> int) eq_or_not -> 'a -> 'b
 |}];;
 
 let bad : type a. (a, int -> int) eq_or_not -> a =
   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
-
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 6-38:
 2 |   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Neq"
-
+|}]
+[%%expect.error {|
 Line 2, characters 2-49:
 2 |   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -124,16 +121,13 @@ Error: The syntactic arity of the function doesn't match the type constraint:
 (* The corresponding check for lazy matches on GADTs *)
 let ok (type a) (lazy (Eq : (a, int -> int) eq)) : a =
   function x -> x + 1
-
-[%%expect{|
-val ok : ('a : any) ('b : any). ('a -> 'b, int -> int) eq lazy_t -> 'a -> 'b =
-  <fun>
+[%%expect.type {|
+val ok : ('a : any) ('b : any). ('a -> 'b, int -> int) eq lazy_t -> 'a -> 'b
 |}];;
 
 let bad : type a. (a, int -> int) eq lazy_t -> a =
   fun (lazy Eq) x -> x + 1
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-26:
 2 |   fun (lazy Eq) x -> x + 1
       ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -151,8 +145,7 @@ Error: The syntactic arity of the function doesn't match the type constraint:
 
 let spurious : type a. (a, int -> int) eq -> a =
   fun Eq x -> x
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-15:
 2 |   fun Eq x -> x
       ^^^^^^^^^^^^^

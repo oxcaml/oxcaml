@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* class expressions may also contain local recursive bindings *)
 class test =
@@ -10,6 +11,6 @@ object
   method f : 'a 'b. 'a -> 'b = f
   method g : 'a 'b. 'a -> 'b = g
 end
-[%%expect{|
+[%%expect.type {|
 class test : object method f : 'a -> 'b method g : 'a -> 'b end
 |}]

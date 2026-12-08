@@ -1,16 +1,17 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (*************************)
 (* Float64 layout errors *)
 
 (* Primitive *)
 let f (x: float#): ('a : value) = x
-[%%expect{|
-Line 1, characters 34-35:
-1 | let f (x: float#): ('a : value) = x
+[%%expect.error {|
+Line 7, characters 34-35:
+7 | let f (x: float#): ('a : value) = x
                                       ^
 Error: The value "x" has type "float#" but an expression was expected of type
          "('a : value)"

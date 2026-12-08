@@ -1,29 +1,30 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* unique means the value is the only usage *)
 let dup x = ((x, x) : @ unique)
-[%%expect{|
-Line 1, characters 17-18:
-1 | let dup x = ((x, x) : @ unique)
+[%%expect.error {|
+Line 4, characters 17-18:
+4 | let dup x = ((x, x) : @ unique)
                      ^
 Error: This value is used here, but it is also being used as unique at:
-Line 1, characters 14-15:
-1 | let dup x = ((x, x) : @ unique)
+Line 4, characters 14-15:
+4 | let dup x = ((x, x) : @ unique)
                   ^
 
 |}]
 
 (* unique value can be used more than once *)
 let dup (x @ unique) = (x, x)
-[%%expect{|
-val dup : 'a @ unique -> 'a * 'a = <fun>
+[%%expect.type {|
+val dup : 'a @ unique -> 'a * 'a
 |}]
 
 (* once value can be used only once*)
 let dup (x @ once) = (x, x)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | let dup (x @ once) = (x, x)
                              ^
@@ -36,7 +37,7 @@ Line 1, characters 22-23:
 |}]
 
 let dup (x @ unique) = ((x : @ unique), x, x)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-41:
 1 | let dup (x @ unique) = ((x : @ unique), x, x)
                                             ^
@@ -48,7 +49,7 @@ Line 1, characters 24-38:
 |}]
 
 let dup (x @ unique) = (x, (x : @ unique), x)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 27-41:
 1 | let dup (x @ unique) = (x, (x : @ unique), x)
                                ^^^^^^^^^^^^^^
@@ -61,7 +62,7 @@ Line 1, characters 24-25:
 
 
 let dup (x @ unique) = ((x : @ unique), x)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-41:
 1 | let dup (x @ unique) = ((x : @ unique), x)
                                             ^
@@ -75,8 +76,8 @@ Line 1, characters 24-38:
 (* below we define a tuple that can be used multiple times,
   but manually relax it to once *)
 let dup x = ((x, x) : @ once)
-[%%expect{|
-val dup : 'a -> 'a * 'a @ once = <fun>
+[%%expect.type {|
+val dup : 'a -> 'a * 'a @ once
 |}]
 
 (* closing over unique values gives once closure  *)
@@ -84,7 +85,7 @@ let f () =
   let (k @ unique) = [1;2;3] in
   let g () = (k : @ unique) @ [1;2;3] in
   g () @ g ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 9-10:
 4 |   g () @ g ()
              ^
@@ -102,8 +103,8 @@ let f () =
   let (k @ unique) = [1;2;3] in
   let g () = k @ [1;2;3] in
   g () @ g ()
-[%%expect{|
-val f : unit -> int list = <fun>
+[%%expect.type {|
+val f : unit -> int list
 |}]
 
 (* closing over once values gives once closure *)
@@ -112,7 +113,7 @@ let f () =
   let (k @ once) = [(fun x -> x)] in
   let g () = k @ [(fun x -> x)] in
   g () @ g ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-14:
 3 |   let g () = k @ [(fun x -> x)] in
                  ^
@@ -126,8 +127,8 @@ let f () =
   for i = 1 to 5 do
     ignore k
   done
-[%%expect{|
-val f : unit -> unit = <fun>
+[%%expect.type {|
+val f : unit -> unit
 |}]
 
 
@@ -137,7 +138,7 @@ let f () =
   for i = 1 to 5 do
     k
   done
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-5:
 4 |     k
         ^
@@ -152,7 +153,7 @@ let f () =
   for i = 1 to 5 do
     (k : @ unique)
   done
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 5-6:
 4 |     (k : @ unique)
          ^
@@ -168,7 +169,7 @@ let f =
     let _ = g a in ()
   done;
   ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 14-15:
 5 |     let _ = g a in ()
                   ^
@@ -184,18 +185,18 @@ let f =
     let _ = g a in ()
   done;
   ()
-[%%expect{|
-val f : unit = ()
+[%%expect.type {|
+val f : unit
 |}]
 
 let x = "foo"
-[%%expect{|
-val x : string = "foo"
+[%%expect.type {|
+val x : string
 |}]
 
 (* Top-level must be many *)
 let (foo @ once) = "foo"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 5-24:
 1 | let (foo @ once) = "foo"
          ^^^^^^^^^^^^^^^^^^^
@@ -204,26 +205,26 @@ Error: This value is "once" but is expected to be "many".
 
 (* the following is fine - we relax many to once *)
 let foo () = (x : @ once)
-[%%expect{|
-val foo : unit -> string @ once = <fun>
+[%%expect.type {|
+val foo : unit -> string @ once
 |}];;
 
 (* Top-level expressions (not bindings) can be once *)
 ("foo" : _ @ once);;
-[%%expect{|
-- : string = "foo"
+[%%expect.type {|
+- : string
 |}]
 
 (* top-level must be aliased; the following unique is weakened to aliased *)
 let (foo @ unique) = "foo"
-[%%expect{|
-val foo : string = "foo"
+[%%expect.type {|
+val foo : string
 |}]
 
 
 (* the following is bad - trying to tighten aliased to unique *)
 let foo () = (x : @ unique)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-15:
 1 | let foo () = (x : @ unique)
                   ^
@@ -232,19 +233,19 @@ Error: This value is "aliased" but is expected to be "unique".
 
 (* Top-level expressions (not bindings) can be unique *)
 ("foo" : _ @ unique);;
-[%%expect{|
-- : string = "foo"
+[%%expect.type {|
+- : string
 |}]
 
 (* CR zqian: [global] should imply [aliased]/[many], once we introduce borrowing whose
 scope is controlled by locality *)
 type 'a glob = { glob: 'a @@ aliased many } [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type 'a glob = { glob : 'a @@ many aliased; } [@@unboxed]
 |}]
 let dup (glob : 'a) : 'a glob * 'a glob = (({glob}, {glob}) : @ unique)
-[%%expect{|
-val dup : 'a -> 'a glob * 'a glob = <fun>
+[%%expect.type {|
+val dup : 'a -> 'a glob * 'a glob
 |}]
 
 (* For strict type/mode match we need module *)
@@ -253,47 +254,47 @@ module M : sig
   end = struct
   let drop (x @ unique) = (() : @ unique)
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val drop : 'a @ unique -> unit @ unique end
 |}]
 
 (* In the following we won't use module *)
 (* printed modes are imprecise *)
 let unique_id : 'a @ unique -> 'a @ unique = fun x -> x
-[%%expect{|
-val unique_id : 'a @ unique -> 'a @ unique = <fun>
+[%%expect.type {|
+val unique_id : 'a @ unique -> 'a @ unique
 |}]
 
 let aliased_id : 'a -> 'a = fun x -> x
-[%%expect{|
-val aliased_id : 'a -> 'a = <fun>
+[%%expect.type {|
+val aliased_id : 'a -> 'a
 |}]
 
 let tail_unique _x =
   let (y @ unique) = "foo" in unique_id y
-[%%expect{|
-val tail_unique : 'a -> string = <fun>
+[%%expect.type {|
+val tail_unique : 'a -> string
 |}]
 
 let tail_unique : 'a list @ unique -> 'a list @ unique = function
   | [] -> []
   | _ :: xx -> xx
-[%%expect{|
-val tail_unique : 'a list @ unique -> 'a list @ unique = <fun>
+[%%expect.type {|
+val tail_unique : 'a list @ unique -> 'a list @ unique
 |}]
 
 let higher_order (f : 'a @ unique -> 'b @ unique) (x : 'a @ unique) = (f x : @ unique)
-[%%expect{|
-val higher_order : ('a @ unique -> 'b @ unique) -> 'a @ unique -> 'b = <fun>
+[%%expect.type {|
+val higher_order : ('a @ unique -> 'b @ unique) -> 'a @ unique -> 'b
 |}]
 
 let higher_order2 (f : 'a -> 'b @ unique) (x : 'a) = (f x : @ unique)
-[%%expect{|
-val higher_order2 : ('a -> 'b @ unique) -> 'a -> 'b = <fun>
+[%%expect.type {|
+val higher_order2 : ('a -> 'b @ unique) -> 'a -> 'b
 |}]
 
 let higher_order3 (f : 'a -> 'b) (x : 'a @ unique) = (f x : @ unique)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 54-57:
 1 | let higher_order3 (f : 'a -> 'b) (x : 'a @ unique) = (f x : @ unique)
                                                           ^^^
@@ -301,7 +302,7 @@ Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let higher_order4 (f : 'a @ unique -> 'b) (x : 'a) = f (aliased_id x)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 55-69:
 1 | let higher_order4 (f : 'a @ unique -> 'b) (x : 'a) = f (aliased_id x)
                                                            ^^^^^^^^^^^^^^
@@ -309,12 +310,12 @@ Error: This value is "aliased" but is expected to be "unique".
 |}]
 
 let higher_order5 (x @ unique) = let f (x @ unique) = (x : @ unique) in higher_order f x
-[%%expect{|
-val higher_order5 : 'a @ unique -> 'a = <fun>
+[%%expect.type {|
+val higher_order5 : 'a @ unique -> 'a
 |}]
 
 let higher_order6 (x @ unique) = let f (x @ unique) = (x : @ unique) in higher_order2 f x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 86-87:
 1 | let higher_order6 (x @ unique) = let f (x @ unique) = (x : @ unique) in higher_order2 f x
                                                                                           ^
@@ -323,18 +324,18 @@ Error: The value "f" has type "'a @ unique -> 'a"
 |}]
 
 let inf1 (x : float @ unique) = (let y = x in y : @ unique)
-[%%expect{|
-val inf1 : float @ unique -> float = <fun>
+[%%expect.type {|
+val inf1 : float @ unique -> float
 |}]
 
 let inf2 (b : bool) (x : float @ unique) = (let y = if b then x else 1.0 in y : @ unique)
-[%%expect{|
-val inf2 : bool -> float @ unique -> float = <fun>
+[%%expect.type {|
+val inf2 : bool -> float @ unique -> float
 |}]
 
 let inf3 : bool -> float -> float @ unique -> float = fun b y x ->
   let _ = aliased_id y in let (z @ unique) = if b then x else y in z
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 62-63:
 2 |   let _ = aliased_id y in let (z @ unique) = if b then x else y in z
                                                                   ^
@@ -343,7 +344,7 @@ Error: This value is "aliased" but is expected to be "unique".
 
 let inf4 (b : bool) (y : float) (x : float @ unique) =
   let _ = aliased_id y in let (z @ unique) = if b then x else y in z
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 62-63:
 2 |   let _ = aliased_id y in let (z @ unique) = if b then x else y in z
                                                                   ^
@@ -357,30 +358,30 @@ Line 2, characters 21-22:
 
 let inf5 (b : bool) (y : float) (x : float @ unique) =
   let z = if b then x else y in (z : @ unique)
-[%%expect{|
-val inf5 : bool -> float @ unique -> float @ unique -> float = <fun>
+[%%expect.type {|
+val inf5 : bool -> float @ unique -> float @ unique -> float
 |}]
 
 let inf6 (x @ unique) = let f x = x in higher_order f x
-[%%expect{|
-val inf6 : 'a @ unique -> 'a = <fun>
+[%%expect.type {|
+val inf6 : 'a @ unique -> 'a
 |}]
 
 let unique_default_args ?(x @ unique = 1.0) () = x
-[%%expect{|
-val unique_default_args : ?x:float @ unique -> (unit -> float) = <fun>
+[%%expect.type {|
+val unique_default_args : ?x:float @ unique -> (unit -> float)
 |}]
 
 (* Unique Local *)
 
 let ul (x @ unique local) = x
-[%%expect{|
-val ul : 'a @ local unique -> 'a @ local = <fun>
+[%%expect.type {|
+val ul : 'a @ local unique -> 'a @ local
 |}]
 
 let ul_ret x = exclave_ (x : @ unique)
-[%%expect{|
-val ul_ret : 'a @ unique -> 'a @ local = <fun>
+[%%expect.type {|
+val ul_ret : 'a @ unique -> 'a @ local
 |}]
 
 let rec foo =
@@ -388,8 +389,8 @@ let rec foo =
   match (o : @ unique) with
   | Some () -> foo None
   | None -> ()
-[%%expect{|
-val foo : unit option @ local unique -> unit = <fun>
+[%%expect.type {|
+val foo : unit option @ local unique -> unit
 |}]
 
 let rec bar =
@@ -397,18 +398,18 @@ let rec bar =
   match o with
   | Some () -> ()
   | None -> bar (stack_ (Some ())) [@nontail]
-[%%expect{|
-val bar : unit option @ local unique -> unit = <fun>
+[%%expect.type {|
+val bar : unit option @ local unique -> unit
 |}]
 
 let foo : string @ local unique -> unit = fun (s @ local) -> ()
-[%%expect{|
-val foo : string @ local unique -> unit = <fun>
+[%%expect.type {|
+val foo : string @ local unique -> unit
 |}]
 
 let bar : string @ local unique -> unit = fun (s @ unique) -> ()
-[%%expect{|
-val bar : string @ local unique -> unit = <fun>
+[%%expect.type {|
+val bar : string @ local unique -> unit
 |}]
 
 (* Currying *)
@@ -416,9 +417,8 @@ val bar : string @ local unique -> unit = <fun>
 let curry =
   let foo ~a ~b ~c ~d = (a, b, c, (d : @ unique)) in
   foo ~a:3 ~c:4
-[%%expect{|
-val curry : b:'_weak1 -> d:'_weak2 @ unique -> int * '_weak1 * int * '_weak2 =
-  <fun>
+[%%expect.type {|
+val curry : b:'_weak1 -> d:'_weak2 @ unique -> int * '_weak1 * int * '_weak2
 |}]
 
 (* the following two failed because top-level must be many *)
@@ -426,7 +426,7 @@ val curry : b:'_weak1 -> d:'_weak2 @ unique -> int * '_weak1 * int * '_weak2 =
 let curry =
   let foo ~a ~b ~c ~d = (a, b, (c : @ unique), (d : @ unique)) in
   foo ~a:3 ~c:4
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-15:
 3 |   foo ~a:3 ~c:4
       ^^^^^^^^^^^^^
@@ -436,7 +436,7 @@ Error: This value is "once" but is expected to be "many".
 let curry =
   let foo ~a ~b ~c ~d = ((a : @ unique), b, c, d) in
   foo ~a:3 ~c:4
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-15:
 3 |   foo ~a:3 ~c:4
       ^^^^^^^^^^^^^
@@ -446,17 +446,16 @@ Error: This value is "once" but is expected to be "many".
 let curry =
   let foo ~a ~b ~c ~d = (a, (b : @ unique), c, (d : @ unique)) in
   foo ~a:3 ~c:4
-[%%expect{|
+[%%expect.type {|
 val curry :
-  b:'_weak3 @ unique -> d:'_weak4 @ unique -> int * '_weak3 * int * '_weak4 =
-  <fun>
+  b:'_weak3 @ unique -> d:'_weak4 @ unique -> int * '_weak3 * int * '_weak4
 |}]
 
 let curry =
   let foo ~a ~b ~c ~d = (a, b, (c : @ unique), (d : @ unique)) in
   let bar = foo ~a:3 ~b:2 ~c:4 in
   (bar ~d:3, bar ~d:5)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-16:
 4 |   (bar ~d:3, bar ~d:5)
                  ^^^
@@ -472,7 +471,7 @@ let curry =
   let foo ~a ~b ~c ~d = (a, b, (c : @ unique), (d : @ unique)) in
   let bar = foo ~a:3 ~c:4 in
   let baz = bar ~b:4 in (baz ~d:3, baz ~d:5)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 35-38:
 4 |   let baz = bar ~b:4 in (baz ~d:3, baz ~d:5)
                                        ^^^
@@ -488,7 +487,7 @@ let curry =
   let (x @ unique) = "foo" in
   let foo () = (x : @ unique) in
   (foo (), foo ())
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 11-14:
 4 |   (foo (), foo ())
                ^^^
@@ -501,27 +500,27 @@ Line 4, characters 3-6:
 |}]
 
 type box = { x : int }
-[%%expect{|
+[%%expect.type {|
 type box = { x : int; }
 |}]
 
 let curry (b1 : box @ unique) (b2 : box @ unique) = ()
-[%%expect{|
-val curry : box @ unique -> (box @ unique -> unit) = <fun>
+[%%expect.type {|
+val curry : box @ unique -> (box @ unique -> unit)
 |}]
 
 let curry : box @ unique -> box @ unique -> unit = fun b1 b2 -> ()
-[%%expect{|
-val curry : box @ unique -> box @ unique -> unit = <fun>
+[%%expect.type {|
+val curry : box @ unique -> box @ unique -> unit
 |}]
 
 let use_unique (x @ unique) = ()
-[%%expect{|
-val use_unique : 'a @ unique -> unit = <fun>
+[%%expect.type {|
+val use_unique : 'a @ unique -> unit
 |}]
 
 let curry : box @ unique -> (box @ unique -> unit) = fun b1 b2 -> use_unique b1; ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 57-59:
 1 | let curry : box @ unique -> (box @ unique -> unit) = fun b1 b2 -> use_unique b1; ()
                                                              ^^
@@ -532,7 +531,7 @@ Error: The pattern is "aliased"
 |}]
 
 let curry : box @ unique -> (box @ unique -> unit) = fun b1 -> function | b2 -> use_unique b1; ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 57-59:
 1 | let curry : box @ unique -> (box @ unique -> unit) = fun b1 -> function | b2 -> use_unique b1; ()
                                                              ^^
@@ -544,8 +543,8 @@ Error: The pattern is "aliased"
 
 (* For nested functions, inner functions are not constrained *)
 let no_curry : box @ unique -> (box @ unique -> unit) = fun b1 -> fun b2 -> ()
-[%%expect{|
-val no_curry : box @ unique -> (box @ unique -> unit) = <fun>
+[%%expect.type {|
+val no_curry : box @ unique -> (box @ unique -> unit)
 |}]
 
 (* If both type and mode are wrong, complain about type *)
@@ -553,7 +552,7 @@ let f () =
   let id2 (x : string) = aliased_id x in
   let (r @ unique) = 42 in
   id2 r
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 6-7:
 4 |   id2 r
           ^
@@ -562,9 +561,9 @@ Error: The value "r" has type "int" but an expression was expected of type "stri
 
 let return_local : 'a @ local -> 'a @ local = fun x -> x
 let return_global : 'a @ local -> int = fun x -> 0
-[%%expect{|
-val return_local : 'a @ local -> 'a @ local = <fun>
-val return_global : 'a @ local -> int = <fun>
+[%%expect.type {|
+val return_local : 'a @ local -> 'a @ local
+val return_global : 'a @ local -> int
 |}]
 
 
@@ -577,8 +576,7 @@ let rec make_tree = fun n ->
   if n <= 0 then Leaf
   else let (x @ unique) = make_tree (n - 1)
        in Node (x, x)
-[%%expect{|
-type tree = Leaf | Node of tree * tree
+[%%expect.error {|
 Line 5, characters 19-20:
 5 |        in Node (x, x)
                        ^
@@ -588,21 +586,23 @@ Line 5, characters 16-17:
                     ^
 
 |}]
+[%%expect.type {|
+type tree = Leaf | Node of tree * tree
+|}]
 
 (* Uniqueness is unbroken by the implicit positional argument. *)
 let f ~(call_pos : [%call_pos]) () =
   let (x @ unique) = call_pos in
   (x, x)
 ;;
-[%%expect{|
-val f : call_pos:[%call_pos] -> unit -> lexing_position * lexing_position =
-  <fun>
+[%%expect.type {|
+val f : call_pos:[%call_pos] -> unit -> lexing_position * lexing_position
 |}]
 
 let f ~(call_pos : [%call_pos]) () =
   ((call_pos, call_pos) : @ unique)
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 14-22:
 2 |   ((call_pos, call_pos) : @ unique)
                   ^^^^^^^^
@@ -617,7 +617,7 @@ let array_pats (arr : int option array) =
   match arr with
   | [| o |] -> let _ = unique_id arr in aliased_id o
   | _ -> None
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 33-36:
 3 |   | [| o |] -> let _ = unique_id arr in aliased_id o
                                      ^^^
@@ -633,7 +633,7 @@ let iarray_pats (arr : int option iarray) =
   match arr with
   | [: o :] -> let _ = unique_id arr in unique_id o
   | _ -> None
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 50-51:
 3 |   | [: o :] -> let _ = unique_id arr in unique_id o
                                                       ^
@@ -648,15 +648,15 @@ Line 3, characters 33-36:
 (* Shadowing of unique variables *)
 let shadow x =
   x, (let x = (1, 2) in x)
-[%%expect{|
-val shadow : 'a -> 'a * (int * int) = <fun>
+[%%expect.type {|
+val shadow : 'a -> 'a * (int * int)
 |}]
 
 let array_pat_barrier (arr : int option array) =
   match arr with
   | [| _ |] -> unique_id arr
   | _ -> [| None |]
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 25-28:
 3 |   | [| _ |] -> unique_id arr
                              ^^^
@@ -672,7 +672,7 @@ let iarray_pat_barrier (arr : int option iarray) =
   match arr with
   | [: _ :] -> unique_id arr
   | _ -> [: None :]
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 25-28:
 3 |   | [: _ :] -> unique_id arr
                              ^^^
@@ -688,7 +688,7 @@ let constant_pat_barrier (opt : int option) =
   match opt with
   | Some 1 -> unique_id opt
   | _ -> None
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 24-27:
 3 |   | Some 1 -> unique_id opt
                             ^^^
@@ -704,7 +704,7 @@ let lazy_pat_barrier (l : int Lazy.t) =
   match l with
   | lazy 1 -> unique_id l
   | _ -> lazy 2
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 24-25:
 3 |   | lazy 1 -> unique_id l
                             ^

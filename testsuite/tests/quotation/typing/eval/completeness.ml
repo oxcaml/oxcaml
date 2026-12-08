@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 #syntax quotations on
 
@@ -13,40 +14,40 @@ open (struct
 end : sig
   val eval : 'a expr @ once -> 'a eval
 end)
-[%%expect {|
-val eval : 'a expr @ once -> 'a eval = <fun>
+[%%expect.type {|
+val eval : 'a expr @ once -> 'a eval
 |}]
 
 let f x = eval x
-[%%expect {|
-val f : 'a expr -> 'a eval = <fun>
+[%%expect.type {|
+val f : 'a expr -> 'a eval
 |}]
 
 let f (x : <[int]> expr) = eval x
-[%%expect {|
-val f : <[int]> expr -> int = <fun>
+[%%expect.type {|
+val f : <[int]> expr -> int
 |}]
 
 let f x : int = eval x
-[%%expect {|
-val f : <[int]> expr -> int = <fun>
+[%%expect.type {|
+val f : <[int]> expr -> int
 |}]
 
 (** Unification **)
 
 (* Type constructors *)
 let f x : int = eval x
-[%%expect {|
-val f : <[int]> expr -> int = <fun>
+[%%expect.type {|
+val f : <[int]> expr -> int
 |}]
 
 let f x : int list = eval x
-[%%expect {|
-val f : <[int list]> expr -> int list = <fun>
+[%%expect.type {|
+val f : <[int list]> expr -> int list
 |}]
 
 let f x : 'a list = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 20-26:
 1 | let f x : 'a list = eval x
                         ^^^^^^
@@ -55,7 +56,7 @@ Error: This expression has type "'b eval"
 |}]
 
 let f (type t) x : t = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 23-29:
 1 | let f (type t) x : t = eval x
                            ^^^^^^
@@ -65,11 +66,11 @@ Error: This expression has type "'a eval"
 
 (* Arrows *)
 let f x : string -> int = eval x
-[%%expect {|
-val f : <[string -> int]> expr -> string -> int = <fun>
+[%%expect.type {|
+val f : <[string -> int]> expr -> string -> int
 |}]
 let f x : 'a -> 'b = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 21-27:
 1 | let f x : 'a -> 'b = eval x
                          ^^^^^^
@@ -79,11 +80,11 @@ Error: This expression has type "'c eval"
 
 (* Tuples *)
 let f x : int * string = eval x
-[%%expect {|
-val f : <[int * string]> expr -> int * string = <fun>
+[%%expect.type {|
+val f : <[int * string]> expr -> int * string
 |}]
 let f x : 'a * 'b = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 20-26:
 1 | let f x : 'a * 'b = eval x
                         ^^^^^^
@@ -93,11 +94,11 @@ Error: This expression has type "'c eval"
 
 (* Unboxed tuples *)
 let f x : #(int * float#) = (x : _ eval)
-[%%expect {|
-val f : #(int * float#) -> #(int * float#) = <fun>
+[%%expect.type {|
+val f : #(int * float#) -> #(int * float#)
 |}]
 let f x : #('a * 'b) = (x : _ eval)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 23-35:
 1 | let f x : #('a * 'b) = (x : _ eval)
                            ^^^^^^^^^^^^
@@ -107,11 +108,11 @@ Error: This expression has type "'c eval"
 
 (* Objects *)
 let f x : <a: int; b: string> = eval x
-[%%expect {|
-val f : <[< a : int; b : string >]> expr -> < a : int; b : string > = <fun>
+[%%expect.type {|
+val f : <[< a : int; b : string >]> expr -> < a : int; b : string >
 |}]
 let f x : <a: int; b: string; ..> = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 36-42:
 1 | let f x : <a: int; b: string; ..> = eval x
                                         ^^^^^^
@@ -121,13 +122,13 @@ Error: This expression has type "'a eval"
 
 (* Polymorphic variants *)
 let f x : [ `A of int | `B of string | `C ] = eval x
-[%%expect {|
+[%%expect.type {|
 val f :
   <[[ `A of int | `B of string | `C ]]> expr ->
-  [ `A of int | `B of string | `C ] = <fun>
+  [ `A of int | `B of string | `C ]
 |}]
 let f x : [> `A of int | `B of string | `C ] = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 47-53:
 1 | let f x : [> `A of int | `B of string | `C ] = eval x
                                                    ^^^^^^
@@ -136,7 +137,7 @@ Error: This expression has type "'a eval"
          "[> `A of int | `B of string | `C ]"
 |}]
 let f x : [< `A of int | `B of string | `C ] = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 47-53:
 1 | let f x : [< `A of int | `B of string | `C ] = eval x
                                                    ^^^^^^
@@ -147,7 +148,7 @@ Error: This expression has type "'a eval"
 
 (* Quantifiers *)
 let f x : ('a. 'a -> 'a) -> int = eval x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 34-40:
 1 | let f x : ('a. 'a -> 'a) -> int = eval x
                                       ^^^^^^
@@ -157,10 +158,10 @@ Error: This expression has type "'b eval"
 
 (* Package types *)
 let f x : (module Map.OrderedType with type t = int) -> unit = eval x
-[%%expect {|
+[%%expect.type {|
 val f :
   <[(module Map.OrderedType with type t = int) -> unit]> expr ->
-  (module Map.OrderedType with type t = int) -> unit = <fun>
+  (module Map.OrderedType with type t = int) -> unit
 |}]
 
 (** Subsumption **)
@@ -170,7 +171,7 @@ module F (M : sig
 end ) : sig
   val x : int
 end = M
-[%%expect {|
+[%%expect.type {|
 module F : functor (M : sig val x : 'a eval end) -> sig val x : int end
 |}]
 
@@ -179,7 +180,7 @@ module F (M : sig
 end ) : sig
   val x : 'b list
 end = M
-[%%expect {|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -201,7 +202,7 @@ module F (M : sig
 end ) : sig
   val x : 'b
 end = M
-[%%expect {|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -220,7 +221,7 @@ module F (M : sig
 end ) : sig
   val x : 'a eval
 end = M
-[%%expect {|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^

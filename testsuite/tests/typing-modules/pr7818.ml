@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* cannot_alias.ml *)
 module Termsig = struct
@@ -16,7 +17,7 @@ module Termsig = struct
     end
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 module Termsig :
   sig
     module Term0 : sig module type S = sig module Id : sig end end end
@@ -31,7 +32,7 @@ module Make1 (T' : Termsig.Term.S) = struct
     let u = 1
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 module Make1 :
   functor
     (T' : sig
@@ -48,7 +49,7 @@ module Make2 (T' : Termsig.Term.S) = struct
     let u = 1
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 module Make2 :
   functor
     (T' : sig
@@ -69,7 +70,7 @@ module Make3 (T' : Termsig.Term.S) = struct
     let u = 1
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 module Make3 :
   functor
     (T' : sig
@@ -92,7 +93,7 @@ module Make1 (T' : S)  = struct
   module Id = T'.T.Id
   module Id2 = Id
 end;;
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig module Term0 : sig module Id : sig end end module T = Term0 end
 module Make1 :
@@ -109,7 +110,7 @@ module Make2 (T' : S) : sig module Id : sig end module Id2 = Id end
   module Id = T'.T.Id
   module Id2 = Id
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 2-5, characters 57-3:
 2 | .........................................................struct
 3 |   module Id = T'.T.Id
@@ -132,7 +133,7 @@ module Make3 (T' : S) = struct
     let u = 1
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 module Make3 :
   functor
     (T' : sig
@@ -149,12 +150,14 @@ module Make3 :
 module M = Make1 (struct module Term0 =
   struct module Id = struct let x = "a" end end module T = Term0 end);;
 M.Id.x;;
-[%%expect{|
-module M : sig module Id : sig end module Id2 = Id end
+[%%expect.error {|
 Line 3, characters 0-6:
 3 | M.Id.x;;
     ^^^^^^
 Error: Unbound value "M.Id.x"
+|}]
+[%%expect.type {|
+module M : sig module Id : sig end module Id2 = Id end
 |}]
 
 
@@ -179,7 +182,7 @@ module IS = struct
 end;;
 
 module M = Make1(IS);;
-[%%expect{|
+[%%expect.type {|
 module MkT : functor (X : sig end) -> sig type t end
 module type S =
   sig
@@ -228,7 +231,26 @@ module Desc = struct type t = int let compare x y = y - x end;;
 module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
 (* And now we have a witness of MkT(Asc).t = MkT(Desc).t ... *)
 let (E eq : M1.u) = (E Eq : M1.t);;
-[%%expect{|
+[%%expect.error {|
+Line 15, characters 0-69:
+15 | module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This variant or record definition does not match that of type "M.t"
+       Constructors do not match:
+         "E of (MkT(M.T).t, MkT(M.T).t) eq"
+       is not the same as:
+         "E of (MkT(Desc).t, MkT(Desc).t) eq"
+       The type "(MkT(M.T).t, MkT(M.T).t) eq" is not equal to the type
+         "(MkT(Desc).t, MkT(Desc).t) eq"
+       Type "MkT(M.T).t" = "Set.Make(M.Term0).t" is not equal to type
+         "MkT(Desc).t" = "Set.Make(Desc).t"
+
+Line 17, characters 12-14:
+17 | let (E eq : M1.u) = (E Eq : M1.t);;
+                 ^^
+Error: Unbound module "M1"
+|}]
+[%%expect.type {|
 type (_, _) eq = Eq : ('a, 'a) eq
 module MkT :
   functor (X : Set.OrderedType) ->
@@ -318,16 +340,4 @@ module type S' =
   end
 module Asc : sig type t = int val compare : int -> int -> int end
 module Desc : sig type t = int val compare : int -> int -> int end
-Line 15, characters 0-69:
-15 | module rec M1 : S' with module Term0 := Asc and module T := Desc = M1;;
-     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This variant or record definition does not match that of type "M.t"
-       Constructors do not match:
-         "E of (MkT(M.T).t, MkT(M.T).t) eq"
-       is not the same as:
-         "E of (MkT(Desc).t, MkT(Desc).t) eq"
-       The type "(MkT(M.T).t, MkT(M.T).t) eq" is not equal to the type
-         "(MkT(Desc).t, MkT(Desc).t) eq"
-       Type "MkT(M.T).t" = "Set.Make(M.Term0).t" is not equal to type
-         "MkT(Desc).t" = "Set.Make(Desc).t"
 |}]

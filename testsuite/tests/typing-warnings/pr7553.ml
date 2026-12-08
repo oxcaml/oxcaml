@@ -1,10 +1,11 @@
 (* TEST
  flags = " -w +A -strict-sequence ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module A = struct type foo end;;
-[%%expect {|
+[%%expect.type {|
 module A : sig type foo end
 |}]
 
@@ -12,19 +13,20 @@ module rec B : sig
   open A
   type bar = Bar of foo
 end = B;;
-[%%expect {|
+[%%expect.type {|
 module rec B : sig type bar = Bar of A.foo end
 |}]
 
 module rec C : sig
   open A
 end = C;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 2-8:
 2 |   open A
       ^^^^^^
 Warning 33 [unused-open]: unused open "A".
-
+|}]
+[%%expect.type {|
 module rec C : sig end
 |}]
 
@@ -36,7 +38,7 @@ module rec D : sig
     end
   end
 end = D;;
-[%%expect {|
+[%%expect.warn {|
 Line 5, characters 10-14:
 5 |       let None = None
               ^^^^
@@ -47,6 +49,7 @@ Line 4, characters 6-12:
 4 |       open A
           ^^^^^^
 Warning 33 [unused-open]: unused open "A".
-
+|}]
+[%%expect.type {|
 module rec D : sig module M : sig module X : sig end @@ stateless end end
 |}]

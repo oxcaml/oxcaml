@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Element : sig
   type +'a t
@@ -19,7 +20,7 @@ end = struct
   let to_a x = assert false
   let to_ab x = assert false
 end ;;
-[%%expect{|
+[%%expect.type {|
 module Element :
   sig
     type +'a t
@@ -36,14 +37,15 @@ let f x =
   match [] with
   | _::_ -> (x :> [`A | `C] Element.t)
 ;;
-[%%expect{|
+[%%expect.warn {|
 Lines 4-5, characters 2-38:
 4 | ..match [] with
 5 |   | _::_ -> (x :> [`A | `C] Element.t)
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "[]"
-
-val f : [ `A ] Element.t -> [ `A | `C ] Element.t = <fun>
+|}]
+[%%expect.type {|
+val f : [ `A ] Element.t -> [ `A | `C ] Element.t
 |}];;
 
 type _ t = T : 'a -> 'a t
@@ -54,9 +56,9 @@ let f x =
   match T () with
   | T _ -> (x :> [`A | `C] Element.t)
 ;;
-[%%expect{|
+[%%expect.type {|
 type _ t = T : 'a -> 'a t
-val f : [ `A ] Element.t -> [ `A | `C ] Element.t = <fun>
+val f : [ `A ] Element.t -> [ `A | `C ] Element.t
 |}];;
 
 let f () =
@@ -64,8 +66,8 @@ let f () =
   let x = if true then to_ab () else to_a () in
   (x :> [ `A | `C ] Element.t)
 ;;
-[%%expect{|
-val f : unit -> [ `A | `C ] Element.t = <fun>
+[%%expect.type {|
+val f : unit -> [ `A | `C ] Element.t
 |}];;
 
 let f () =
@@ -73,6 +75,6 @@ let f () =
   let x = if true then to_a () else to_ab () in
   (x :> [ `A | `C ] Element.t)
 ;;
-[%%expect{|
-val f : unit -> [ `A | `C ] Element.t = <fun>
+[%%expect.type {|
+val f : unit -> [ `A | `C ] Element.t
 |}];;

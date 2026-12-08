@@ -1,11 +1,12 @@
 (* TEST
  {
-   expect;
+   oxpect;
  }{
    flags = "-no-ikinds";
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests for the mode crossing of box kinds.
 
@@ -18,7 +19,7 @@ module M : sig
 end = struct
   type t : immediate box
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : immediate box end
 |}]
 
@@ -27,7 +28,7 @@ module M : sig
 end = struct
   type t : immediate box mod many forkable stateless unyielding
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : immediate box end
 |}]
 
@@ -36,7 +37,7 @@ module Not_mod_contended : sig
 end = struct
   type t : immediate box
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t : immediate box
@@ -62,7 +63,7 @@ module Not_mod_external : sig
 end = struct
   type t : immediate box
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t : immediate box
@@ -90,7 +91,7 @@ module M : sig
 end = struct
   type t : (value mod portable) box
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : value box mod portable end
 |}]
 
@@ -99,7 +100,7 @@ module M : sig
 end = struct
   type t : value box mod portable
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : value box mod portable end
 |}]
 
@@ -108,7 +109,7 @@ module M : sig
 end = struct
   type t : (bits64 mod everything) box
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : (bits64 mod everything) box end
 |}]
 
@@ -117,7 +118,7 @@ module M : sig
 end = struct
   type t : bits64 box mod many forkable stateless unyielding
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : (bits64 mod everything) box end
 |}]
 
@@ -125,24 +126,26 @@ module M : sig type t : (bits64 mod everything) box end
 
 type t : immediate box
 let cross (x : t @ nonportable) : _ @ portable = x
-[%%expect{|
+[%%expect.type {|
 type t : immediate box
-val cross : t -> t @ portable = <fun>
+val cross : t -> t @ portable
 |}]
 
 type u : value box
 let no_cross (x : u @ nonportable) : _ @ portable = x
-[%%expect{|
-type u : value box
+[%%expect.error {|
 Line 2, characters 52-53:
 2 | let no_cross (x : u @ nonportable) : _ @ portable = x
                                                         ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
+[%%expect.type {|
+type u : value box
+|}]
 
 (**** With-bounds beneath a [box] ****)
 
 type 'a t : (immutable_data with 'a) box
-[%%expect{|
+[%%expect.type {|
 type 'a t : mutable_data box with 'a
 |}]

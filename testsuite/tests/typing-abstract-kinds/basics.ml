@@ -1,7 +1,8 @@
 (* TEST
    flags = "-no-ikinds";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Basic tests for abstract kinds. [with kind_] substitutions are tested in
    [with_constraints.ml]. *)
@@ -22,8 +23,7 @@ module M = struct
 end
 
 module M' : S = M
-
-[%%expect{|
+[%%expect.type {|
 kind_ k
 module type S = sig kind_ k type t : k end
 module M : sig kind_ k type t : k end
@@ -46,8 +46,7 @@ module M = struct
 end
 
 module M' : S = M
-
-[%%expect{|
+[%%expect.type {|
 kind_ k = immutable_data
 module type S = sig kind_ k = float64 type t : float64 end
 module M : sig kind_ k = float64 type t : float64 end
@@ -58,12 +57,12 @@ module M' : S
 (* Test: Abstract kinds are no concrete kind in particular *)
 
 kind_ k
-[%%expect{|
+[%%expect.type {|
 kind_ k
 |}]
 
 type t : k = int
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-16:
 1 | type t : k = int
     ^^^^^^^^^^^^^^^^
@@ -74,7 +73,7 @@ Error: The kind of type "int" is immediate
 |}]
 
 type t : k = float#
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-19:
 1 | type t : k = float#
     ^^^^^^^^^^^^^^^^^^^
@@ -85,7 +84,7 @@ Error: The kind of type "float#" is float64 mod everything
 |}]
 
 type t : k = int64_u
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-20:
 1 | type t : k = int64_u
     ^^^^^^^^^^^^^^^^^^^^
@@ -96,7 +95,7 @@ Error: The kind of type "int64_u" is bits64 mod everything
 |}]
 
 type t : k = #(float# * int64_u)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-32:
 1 | type t : k = #(float# * int64_u)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -115,9 +114,7 @@ kind_ k
 type t : k
 
 let f (x : t) = x
-[%%expect{|
-kind_ k
-type t : k
+[%%expect.error {|
 Line 5, characters 6-13:
 5 | let f (x : t) = x
           ^^^^^^^
@@ -129,9 +126,13 @@ Error: This pattern matches values of type "t"
        But the kind of t must be representable
          because we must know concretely how to pass a function argument.
 |}]
+[%%expect.type {|
+kind_ k
+type t : k
+|}]
 
 let _ = let x : ('a : k) = assert false in ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-13:
 1 | let _ = let x : ('a : k) = assert false in ()
                 ^
@@ -151,14 +152,14 @@ kind_ k
 type t : k
 
 type s : any = t
-[%%expect{|
+[%%expect.type {|
 kind_ k
 type t : k
 type s = t
 |}]
 
 type s : bits32 = t
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-19:
 1 | type s : bits32 = t
     ^^^^^^^^^^^^^^^^^^^
@@ -172,7 +173,7 @@ kind_ k_portable = k mod portable
 
 type t_portable : k_portable
 type s_portable : any mod portable = t_portable
-[%%expect{|
+[%%expect.type {|
 kind_ k_portable = k mod portable
 type t_portable : k mod portable
 type s_portable = t_portable
@@ -192,19 +193,19 @@ type s4 : any = t
 
 let require_portable (_x : t @ portable) = ()
 let cross_portable : t -> unit = fun x -> require_portable x
-[%%expect{|
+[%%expect.type {|
 kind_ k = value mod portable & value mod portable
 type t : value mod portable & value mod portable
 type s1 = t
 type s2 = t
 type s3 = t
 type s4 = t
-val require_portable : t @ portable -> unit = <fun>
-val cross_portable : t -> unit = <fun>
+val require_portable : t @ portable -> unit
+val cross_portable : t -> unit
 |}]
 
 type s5 : value & value mod global = t
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-38:
 1 | type s5 : value & value mod global = t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -216,7 +217,7 @@ Error: The kind of type "t" is value mod portable & value mod portable
 |}]
 
 let does_not_cross_local (x : t @ local) : t @ global = x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 56-57:
 1 | let does_not_cross_local (x : t @ local) : t @ global = x
                                                             ^
@@ -246,7 +247,7 @@ type t : D.kd
 
 type s1 : float64 mod portable global = t
 type s2 : any mod portable global = t
-[%%expect{|
+[%%expect.type {|
 module A : sig kind_ ka = float64 end
 module B : sig kind_ kb = float64 mod portable end
 module C : sig kind_ kc = float64 mod portable end
@@ -257,7 +258,7 @@ type s2 = t
 |}]
 
 type s3 : any mod contended = t
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-31:
 1 | type s3 : any mod contended = t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -273,18 +274,20 @@ Error: The kind of type "t" is float64 mod global portable
 type t
 
 kind_ k = immutable_data with t
-[%%expect{|
-type t
+[%%expect.error {|
 Line 3, characters 30-31:
 3 | kind_ k = immutable_data with t
                                   ^
 Error: 'with' syntax is not allowed in kind declarations.
 |}]
+[%%expect.type {|
+type t
+|}]
 
 (* This one could be allowed because the concrete with bound could be expanded
    away, but for simplicity we choose not to. *)
 kind_ k = immutable_data with int
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 30-33:
 1 | kind_ k = immutable_data with int
                                   ^^^
@@ -295,7 +298,7 @@ Error: 'with' syntax is not allowed in kind declarations.
 (* Test: no recursion *)
 
 kind_ k_rec = k_rec
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-19:
 1 | kind_ k_rec = k_rec
                   ^^^^^
@@ -310,13 +313,13 @@ module Spicy = struct
 
   type t : value = #(float# * float#)
 end
-[%%expect{|
+[%%expect.type {|
 module Spicy :
   sig kind_ value = float64 & float64 type t = #(float# * float#) end
 |}]
 
 type t : Spicy.value = string
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-29:
 1 | type t : Spicy.value = string
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -345,13 +348,13 @@ end = struct
 
   let f () = "hi mom"
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig kind_ k type t : k val f : unit -> t end
 |}]
 
 (* But be careful - now we don't know enough to call f! *)
 let _ = M.f ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-14:
 1 | let _ = M.f ()
             ^^^^^^
@@ -369,7 +372,7 @@ module M : sig
 end = struct
   kind_ k = immediate
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   kind_ k = immediate
@@ -391,7 +394,7 @@ module M : sig
 end = struct
   kind_ k = value
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   kind_ k = value
@@ -413,7 +416,7 @@ module M : sig
 end = struct
   kind_ k
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   kind_ k
@@ -435,7 +438,7 @@ module M : sig
 end = struct
   kind_ k
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   kind_ k
@@ -461,7 +464,7 @@ module rec M : sig
 end = struct
   kind_ k
 end
-[%%expect{|
+[%%expect.type {|
 module rec M : sig kind_ k end
 |}]
 
@@ -472,7 +475,7 @@ end = struct
   kind_ k = value
   type t : k
 end
-[%%expect{|
+[%%expect.type {|
 module rec M : sig type t end
 |}]
 
@@ -486,7 +489,7 @@ end = struct
     kind_ k
   end
 end
-[%%expect{|
+[%%expect.type {|
 module rec M : sig module N : sig kind_ k end end
 |}]
 
@@ -499,7 +502,7 @@ end = struct
     kind_ k
   end
 end
-[%%expect{|
+[%%expect.type {|
 module rec M : sig module F : functor (Arg : sig end) -> sig kind_ k end end
 |}]
 
@@ -509,7 +512,7 @@ module rec M : sig
 end = struct
   kind_ k = value
 end
-[%%expect{|
+[%%expect.type {|
 module rec M : sig kind_ k = value end
 |}]
 
@@ -530,7 +533,7 @@ end = struct
   type 'a t = 'a list
   type r = M.s t
 end
-[%%expect{|
+[%%expect.error {|
 Line 10, characters 11-14:
 10 |   type r = M.s t
                 ^^^
@@ -551,7 +554,7 @@ module rec M : sig
 end = struct
   kind_ k = M.k
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec M : sig
 2 |   kind_ k = M.k
@@ -573,7 +576,7 @@ and N : sig
 end = struct
   kind_ j = M.k
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec M : sig
 2 |   kind_ k = N.j
@@ -591,7 +594,7 @@ module rec M : sig
 end = struct
   kind_ k = M.k mod global
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec M : sig
 2 |   kind_ k = M.k mod global
@@ -615,7 +618,7 @@ module rec M : sig
 end = struct
   kind_ k = K.j
 end
-[%%expect{|
+[%%expect.type {|
 module K : sig kind_ j end
 module rec M : sig kind_ k = K.j end
 |}]
@@ -632,7 +635,7 @@ and N : sig
 end = struct
   kind_ j = M.k
 end
-[%%expect{|
+[%%expect.type {|
 module rec M : sig kind_ k = value end
 and N : sig kind_ j = M.k end
 |}]
@@ -658,7 +661,7 @@ and D : sig
 end = struct
   kind_ kd = C.kc mod contended many
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec A : sig
 2 |   kind_ ka = D.kd
@@ -686,8 +689,7 @@ module rec A : sig
 end = struct
   kind_ k = F(A).fk mod portable
 end
-[%%expect{|
-module F : functor (X : sig kind_ k end) -> sig kind_ fk = X.k end
+[%%expect.error {|
 Lines 7-11, characters 0-3:
  7 | module rec A : sig
  8 |   kind_ k = F(A).fk mod portable
@@ -698,6 +700,9 @@ Error: The kind "A.k" is cyclic:
          "A.k" = "F(A).fk mod portable",
          "F(A).fk mod portable" contains "F(A).fk",
          "F(A).fk" = "A.k"
+|}]
+[%%expect.type {|
+module F : functor (X : sig kind_ k end) -> sig kind_ fk = X.k end
 |}]
 
 (* Kind declarations that come from signatures which are defined before the
@@ -716,7 +721,7 @@ end = struct
   module M1 = K
   module M2 = K
 end
-[%%expect{|
+[%%expect.type {|
 module K : sig kind_ k end
 module rec M : sig module M1 = K module M2 : sig kind_ k end end
 |}]
@@ -730,7 +735,7 @@ module type S = sig
   module N : T
   module Q : T with M
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module type T = sig kind_ k end
@@ -745,7 +750,7 @@ module F(X : S) = struct
   type t : X.Q.k
   type s : X.M.k = t
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : S) -> sig type t : X.M.k type s = t end
 |}]
 
@@ -754,7 +759,7 @@ module F(X : S) = struct
   type t : X.N.k
   type s : X.M.k = t
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-20:
 3 |   type s : X.M.k = t
       ^^^^^^^^^^^^^^^^^^
@@ -773,9 +778,7 @@ Error: The kind of type "t" is X.N.k
 kind_ k
 type t1 : k
 type s1 = t1 array
-[%%expect{|
-kind_ k
-type t1 : k
+[%%expect.error {|
 Line 3, characters 10-12:
 3 | type s1 = t1 array
               ^^
@@ -785,23 +788,27 @@ Error: This type "t1" should be an instance of type "('a : any separable)"
        But the kind of t1 must be a subkind of any separable
          because it's the type argument to the array type.
 |}]
+[%%expect.type {|
+kind_ k
+type t1 : k
+|}]
 
 type t2 : k mod separable
 type s2 = t2 array
-[%%expect{|
+[%%expect.type {|
 type t2 : k separable
 type s2 = t2 array
 |}]
 
 type ('a : k mod separable) s3 = 'a array
-[%%expect{|
+[%%expect.type {|
 type ('a : k separable) s3 = 'a array
 |}]
 
 kind_ k' = k mod separable
 type t4 : k'
 type s4 = t4 array
-[%%expect{|
+[%%expect.type {|
 kind_ k' = k separable
 type t4 : k separable
 type s4 = t4 array
@@ -813,13 +820,14 @@ type s4 = t4 array
 (* We reject this for now. See internal ticket 5769. *)
 kind_ k
 kind_ k_prod = k & k
-
-[%%expect{|
-kind_ k
+[%%expect.error {|
 Line 2, characters 15-20:
 2 | kind_ k_prod = k & k
                    ^^^^^
 Error: Abstract kinds are not yet supported in products.
+|}]
+[%%expect.type {|
+kind_ k
 |}]
 
 (************************************)
@@ -852,8 +860,7 @@ type ('a : k2) s
 type r = t1 s
 type t2 : k2
 type q : k2 = t2 t1'
-
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k1 type t1 : k1 end
 module F :
   functor (X : S) -> sig kind_ k2 = X.k1 type ('a : X.k1) t1' : X.k1 end
@@ -879,9 +886,7 @@ module F(X : sig type t end) = struct
 end
 
 module M = F(struct type t end)
-    [%%expect{|
-module F :
-  functor (X : sig type t end) -> sig kind_ k type t : k with X.t end
+[%%expect.error {|
 Line 6, characters 11-31:
 6 | module M = F(struct type t end)
                ^^^^^^^^^^^^^^^^^^^^
@@ -889,6 +894,10 @@ Error: This functor has type
        "functor (X : sig type t end) -> sig kind_ k type t : k with X.t end"
        The parameter cannot be eliminated in the result type.
        Please bind the argument to a module identifier.
+|}]
+[%%expect.type {|
+module F :
+  functor (X : sig type t end) -> sig kind_ k type t : k with X.t end
 |}]
 
 (* Appears in signature (similar to tests in [generalized-open/gpr1506.ml]) *)
@@ -899,7 +908,7 @@ include struct
   end
   type s = t
 end
-[%%expect{|
+[%%expect.error {|
 Lines 2-5, characters 2-5:
 2 | ..open struct
 3 |     kind_ k
@@ -918,7 +927,7 @@ include struct
   end
   kind_ k' = k
 end
-[%%expect{|
+[%%expect.error {|
 Lines 2-4, characters 2-5:
 2 | ..open struct
 3 |     kind_ k
@@ -943,9 +952,7 @@ module type Combined = sig
   include S1
   include S2
 end
-[%%expect{|
-module type S1 = sig kind_ k type t1 : k end
-module type S2 = sig kind_ k type t2 : k end
+[%%expect.error {|
 Line 11, characters 2-12:
 11 |   include S2
        ^^^^^^^^^^
@@ -958,6 +965,10 @@ Line 3, characters 2-13:
 3 |   type t1 : k
       ^^^^^^^^^^^
   The type "t1" has no valid kind if "k/2" is shadowed.
+|}]
+[%%expect.type {|
+module type S1 = sig kind_ k type t1 : k end
+module type S2 = sig kind_ k type t2 : k end
 |}]
 
 
@@ -979,8 +990,7 @@ module F_M2 = F(M2)
 
 module M : sig kind_ k = F_M1.k end = F_M1'
 module M : sig kind_ k = F_M1'.k end = F_M1
-
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig type t end) -> sig kind_ k end
 module M1 : sig type t end
 module M2 : sig type t end
@@ -992,8 +1002,7 @@ module M : sig kind_ k = F_M1'.k end
 |}]
 
 module M : sig kind_ k = F_M2.k end = F_M1
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 38-42:
 1 | module M : sig kind_ k = F_M2.k end = F_M1
                                           ^^^^
@@ -1019,11 +1028,7 @@ module M1 = F ()
 module M2 = F ()
 
 module M : sig kind_ k = M1.k end = M2
-
-[%%expect{|
-module F : functor () -> sig kind_ k end
-module M1 : sig kind_ k end
-module M2 : sig kind_ k end
+[%%expect.error {|
 Line 8, characters 36-38:
 8 | module M : sig kind_ k = M1.k end = M2
                                         ^^
@@ -1038,6 +1043,11 @@ Error: Signature mismatch:
          kind_ k = M1.k
        Their definitions are not equal.
 |}]
+[%%expect.type {|
+module F : functor () -> sig kind_ k end
+module M1 : sig kind_ k end
+module M2 : sig kind_ k end
+|}]
 
 (* As with types, an applicative functor can't include the output of a
    generative functor that creates a kind. *)
@@ -1047,14 +1057,15 @@ module F_gen () = struct kind_ k end
 module F_app (X : sig type s end) = struct
   module M = F_gen ()
 end
-
-[%%expect{|
-module F_gen : functor () -> sig kind_ k end
+[%%expect.error {|
 Line 4, characters 13-21:
 4 |   module M = F_gen ()
                  ^^^^^^^^
 Error: This expression creates fresh kinds.
        It is not allowed inside applicative functors.
+|}]
+[%%expect.type {|
+module F_gen : functor () -> sig kind_ k end
 |}]
 
 module F_gen (X : sig type s end) () = struct kind_ k end
@@ -1063,14 +1074,15 @@ module F_app (X : sig type s end) = struct
   include X
   include functor F_gen
 end
-
-[%%expect{|
-module F_gen : functor (X : sig type s end) () -> sig kind_ k end
+[%%expect.error {|
 Line 5, characters 18-23:
 5 |   include functor F_gen
                       ^^^^^
 Error: This functor creates fresh kinds when applied.
        Including it is not allowed inside applicative functors.
+|}]
+[%%expect.type {|
+module F_gen : functor (X : sig type s end) () -> sig kind_ k end
 |}]
 
 (*******************)
@@ -1082,8 +1094,7 @@ module M = struct
   kind_ k
   kind_ k
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-9:
 3 |   kind_ k
       ^^^^^^^
@@ -1095,8 +1106,7 @@ module type S = sig
   kind_ k
   kind_ k
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-9:
 3 |   kind_ k
       ^^^^^^^
@@ -1110,14 +1120,15 @@ module M' = struct
   kind_ k
   include M
 end
-
-[%%expect{|
-module M : sig kind_ k end
+[%%expect.error {|
 Line 4, characters 2-11:
 4 |   include M
       ^^^^^^^^^
 Error: Multiple definition of the kind name "k".
        Names must be unique in a given structure or signature.
+|}]
+[%%expect.type {|
+module M : sig kind_ k end
 |}]
 
 module type S = sig kind_ k end
@@ -1125,14 +1136,15 @@ module type S' = sig
   kind_ k
   include S
 end
-
-[%%expect{|
-module type S = sig kind_ k end
+[%%expect.error {|
 Line 4, characters 2-11:
 4 |   include S
       ^^^^^^^^^
 Error: Multiple definition of the kind name "k".
        Names must be unique in a given structure or signature.
+|}]
+[%%expect.type {|
+module type S = sig kind_ k end
 |}]
 
 (* Nor an include functor. *)
@@ -1143,14 +1155,15 @@ module M = struct
 
   include functor F
 end
-
-[%%expect{|
-module F : functor (X : sig kind_ k end) -> sig kind_ k = X.k end
+[%%expect.error {|
 Line 6, characters 2-19:
 6 |   include functor F
       ^^^^^^^^^^^^^^^^^
 Error: Multiple definition of the kind name "k".
        Names must be unique in a given structure or signature.
+|}]
+[%%expect.type {|
+module F : functor (X : sig kind_ k end) -> sig kind_ k = X.k end
 |}]
 
 (* But you are allowed to shadow something that is itself from an include. *)
@@ -1159,8 +1172,7 @@ module M' = struct
   include M
   kind_ k
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig kind_ k end
 module M' : sig kind_ k end
 |}]
@@ -1170,8 +1182,7 @@ module type S' = sig
   include S
   kind_ k
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k end
 module type S' = sig kind_ k end
 |}]
@@ -1186,8 +1197,7 @@ module M = struct
 
   kind_ k2 = value
 end
-
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig kind_ k end) -> sig kind_ k2 = X.k end
 module M : sig kind_ k kind_ k2 = value end
 |}]
@@ -1204,8 +1214,7 @@ module M = struct
 end
 
 module type S = module type of M
-
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     kind_ k1
@@ -1242,8 +1251,14 @@ end
 
 let f1 (x : int M1.t) = match x with
   | M1.Int -> "int"
-
-[%%expect{|
+[%%expect.warn {|
+Lines 13-14, characters 24-19:
+13 | ........................match x with
+14 |   | M1.Int -> "int"
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: "K"
+|}]
+[%%expect.type {|
 module M1 :
   sig
     kind_ k
@@ -1251,22 +1266,15 @@ module M1 :
     type ('a : any) t = Int : int t | K : t_k t
     val v : int t
   end
-Lines 13-14, characters 24-19:
-13 | ........................match x with
-14 |   | M1.Int -> "int"
-Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "K"
-
-val f1 : int M1.t -> string = <fun>
+val f1 : int M1.t -> string
 |}]
 
 (* Exhaustive match with all constructors - no warning *)
 let f2 (x : int M1.t) = match x with
   | M1.Int -> "int"
   | M1.K -> "k"
-
-[%%expect{|
-val f2 : int M1.t -> string = <fun>
+[%%expect.type {|
+val f2 : int M1.t -> string
 |}]
 
 (* When the kind is known (not abstract), exhaustiveness works normally *)
@@ -1282,15 +1290,14 @@ end
 
 let f4 (x : int M4.t) = match x with
   | M4.Int -> "int"
-
-[%%expect{|
+[%%expect.type {|
 module M4 :
   sig
     kind_ k = float64
     type t_k : float64
     type ('a : any) t = Int : int t | K : t_k t
   end
-val f4 : int M4.t -> string = <fun>
+val f4 : int M4.t -> string
 |}]
 
 (*********************************************************************)
@@ -1324,8 +1331,7 @@ module F (X : S) (Y : S) = struct
     | X -> ()
     | Y -> (use_y x2; use_x y)
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k type t : k end
 module F :
   functor (X : S) (Y : S) ->
@@ -1352,8 +1358,7 @@ module F2 (X : S) (Y : S) = struct
       end in
       ()
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 11, characters 8-26:
 11 |         type t : Y.k = X.t
              ^^^^^^^^^^^^^^^^^^
@@ -1371,7 +1376,7 @@ kind_ k2
 type t1 : k1
 type t2 : k2
 type ('a : k1) require_k1
-[%%expect{|
+[%%expect.type {|
 kind_ k1
 kind_ k2
 type t1 : k1
@@ -1383,8 +1388,7 @@ type ('a : k1) require_k1
    actually affect anything, but currently we're conservative. *)
 type a : k1 with t1
 type b = a require_k1
-[%%expect{|
-type a : k1 with t1
+[%%expect.error {|
 Line 2, characters 9-10:
 2 | type b = a require_k1
              ^
@@ -1394,13 +1398,14 @@ Error: This type "a" should be an instance of type "('a : k1)"
        But the kind of a must be a subkind of k1
          because of the definition of require_k1 at line 5, characters 0-25.
 |}]
+[%%expect.type {|
+type a : k1 with t1
+|}]
 
 (* This one should always be rejected. *)
 type a : k1 with t2
 type b = a require_k1
-
-[%%expect{|
-type a : k1 with t2
+[%%expect.error {|
 Line 2, characters 9-10:
 2 | type b = a require_k1
              ^
@@ -1410,12 +1415,14 @@ Error: This type "a" should be an instance of type "('a : k1)"
        But the kind of a must be a subkind of k1
          because of the definition of require_k1 at line 5, characters 0-25.
 |}]
+[%%expect.type {|
+type a : k1 with t2
+|}]
 
 (* should be rejected *)
 type a : k2 with t1 with t2
 type b = a require_k1
-[%%expect{|
-type a : k2 with t1 with t2
+[%%expect.error {|
 Line 2, characters 9-10:
 2 | type b = a require_k1
              ^
@@ -1425,6 +1432,9 @@ Error: This type "a" should be an instance of type "('a : k1)"
        But the kind of a must be a subkind of k1
          because of the definition of require_k1 at line 5, characters 0-25.
 |}]
+[%%expect.type {|
+type a : k2 with t1 with t2
+|}]
 
 (* should be accepted *)
 module M : sig
@@ -1432,19 +1442,19 @@ module M : sig
 end = struct
   type a : immutable_data with t1 with t2
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type a : immutable_data with t1 with t2 end
 |}]
 
 (* Propagation against an abstract kind infers constant bounds, while
    preserving arguments already bounded by that kind. *)
 type ('a : any) with_k1 : k1 with 'a
-[%%expect{|
+[%%expect.type {|
 type ('a : any) with_k1 : k1 with 'a
 |}]
 
 type 'a inferred = 'a with_k1 require_k1
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-29:
 1 | type 'a inferred = 'a with_k1 require_k1
                        ^^^^^^^^^^
@@ -1456,7 +1466,7 @@ Error: This type "'a with_k1" should be an instance of type "('b : k1)"
 |}]
 
 type ('a : k1) preserved = 'a with_k1 require_k1
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 27-37:
 1 | type ('a : k1) preserved = 'a with_k1 require_k1
                                ^^^^^^^^^^
@@ -1468,7 +1478,7 @@ Error: This type "'a with_k1" should be an instance of type "('b : k1)"
 |}]
 
 type rejected = (int -> int) with_k1 require_k1
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-36:
 1 | type rejected = (int -> int) with_k1 require_k1
                     ^^^^^^^^^^^^^^^^^^^^
@@ -1481,8 +1491,7 @@ Error: This type "(int -> int) with_k1" should be an instance of type "('a : k1)
 
 type ('a : k1) t : immutable_data with 'a
 type ('a : k1) u : immutable_data = 'a t
-[%%expect{|
-type ('a : k1) t : immutable_data with 'a
+[%%expect.error {|
 Line 2, characters 0-40:
 2 | type ('a : k1) u : immutable_data = 'a t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1491,20 +1500,23 @@ Error: The kind of type "'a t" is immutable_data with 'a
        But the kind of type "'a t" must be a subkind of immutable_data
          because of the definition of u at line 2, characters 0-40.
 |}]
+[%%expect.type {|
+type ('a : k1) t : immutable_data with 'a
+|}]
 
 (***************************************)
 (* Test: Lack of short paths for kinds *)
 
 (* built-in jkinds get printed as their nice names *)
 type t : mutable_data mod contended
-[%%expect{|
+[%%expect.type {|
 type t : sync_data
 |}]
 
 (* But there's no similar facility for user-defined names *)
 kind_ my_kind = value mod portable
 type t : value mod portable
-[%%expect{|
+[%%expect.type {|
 kind_ my_kind = value mod portable
 type t : value mod portable
 |}]
@@ -1514,13 +1526,15 @@ type t : value mod portable
 module F(X : sig kind_ k end) = struct end [@@warning "-191"]
 
 module M = F(struct end)
-[%%expect{|
-module F : functor (X : sig kind_ k end) -> sig end
+[%%expect.error {|
 Line 3, characters 11-24:
 3 | module M = F(struct end)
                ^^^^^^^^^^^^^
 Error: Modules do not match: sig end is not included in sig kind_ k end
      The kind "k" is required but not provided
+|}]
+[%%expect.type {|
+module F : functor (X : sig kind_ k end) -> sig end
 |}]
 
 (*************************************************)
@@ -1537,7 +1551,7 @@ end = struct
   kind_ k
   type ('a : k) t
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig kind_ k type ('a : k) t end
 |}]
 
@@ -1555,7 +1569,7 @@ and Hidden_b : sig
 end = struct
   kind_ kb = Hidden_a.ka
 end
-[%%expect{|
+[%%expect.type {|
 module rec Hidden_a : sig kind_ ka = Hidden_b.kb end
 and Hidden_b : sig kind_ kb end
 |}]
@@ -1571,7 +1585,7 @@ and Hidden_bounds_b : sig
 end = struct
   kind_ kb = Hidden_bounds_a.ka mod global
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec Hidden_bounds_a : sig
 2 |   kind_ ka = Hidden_bounds_b.kb mod global
@@ -1596,7 +1610,7 @@ end = struct
   end
   kind_ k = A.k
 end
-[%%expect{|
+[%%expect.type {|
 module rec Hidden_nested : sig module A : sig kind_ k end kind_ k = A.k end
 |}]
 
@@ -1606,7 +1620,7 @@ module rec Hidden_self : sig
 end = struct
   kind_ k = Hidden_self.k
 end
-[%%expect{|
+[%%expect.type {|
 module rec Hidden_self : sig kind_ k end
 |}]
 
@@ -1630,7 +1644,7 @@ and Hidden_local_mty_b : sig
 end = struct
   kind_ kb = Hidden_local_mty_a.ka
 end
-[%%expect{|
+[%%expect.type {|
 module rec Hidden_local_mty_a :
   sig module type T = sig kind_ k end module X : T kind_ ka = X.k end
 and Hidden_local_mty_b : sig kind_ kb = Hidden_local_mty_a.ka end
@@ -1657,7 +1671,7 @@ and Visible_local_mty_b : sig
 end = struct
   kind_ kb = Visible_local_mty_a.ka
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-15, characters 0-3:
  1 | module rec Visible_local_mty_a : sig
  2 |   module type T = sig
@@ -1704,7 +1718,7 @@ end = struct
   type t2 = float#
   let eq12 = Refl
 end
-[%%expect{|
+[%%expect.type {|
 type ('a : any, 'b : any) branch_eq = Refl : ('x : any). ('x, 'x) branch_eq
 module type Branch_empty = sig end
 module Branch_kinds :
@@ -1719,7 +1733,7 @@ module Branch_kinds :
 
 type ('a : Branch_kinds.k1) branch_needs_k1
 type ('a : Branch_kinds.k2) branch_needs_k2
-[%%expect{|
+[%%expect.type {|
 type ('a : Branch_kinds.k1) branch_needs_k1
 type ('a : Branch_kinds.k2) branch_needs_k2
 |}]
@@ -1729,7 +1743,7 @@ let _ =
   (module struct
     type bad = Branch_kinds.t2 branch_needs_k1
   end : Branch_empty)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 15-30:
 3 |     type bad = Branch_kinds.t2 branch_needs_k1
                    ^^^^^^^^^^^^^^^
@@ -1750,7 +1764,7 @@ let _ =
       type now_ok_2 = Branch_kinds.t2 branch_needs_k2
       type still_bad = Branch_kinds.t1 branch_needs_k2
     end : Branch_empty)
-[%%expect{|
+[%%expect.error {|
 Line 7, characters 23-38:
 7 |       type still_bad = Branch_kinds.t1 branch_needs_k2
                            ^^^^^^^^^^^^^^^
@@ -1779,7 +1793,7 @@ end = struct
   type t2' = float#
   let eq12 = Refl
 end
-[%%expect{|
+[%%expect.type {|
 module Branch_kinds_extra :
   sig
     kind_ k1
@@ -1794,7 +1808,7 @@ module Branch_kinds_extra :
 
 (* Add more types at the same abstract kinds. *)
 type ('a : Branch_kinds_extra.k1) branch_needs_k1_extra
-[%%expect{|
+[%%expect.type {|
 type ('a : Branch_kinds_extra.k1) branch_needs_k1_extra
 |}]
 
@@ -1806,7 +1820,7 @@ let _ =
       type test_t2 = Branch_kinds_extra.t2 branch_needs_k1_extra
       type test_t2' = Branch_kinds_extra.t2' branch_needs_k1_extra
     end : Branch_empty)
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 22-44:
 6 |       type test_t2' = Branch_kinds_extra.t2' branch_needs_k1_extra
                           ^^^^^^^^^^^^^^^^^^^^^^
@@ -1825,7 +1839,7 @@ Error: This type "Branch_kinds_extra.t2'" should be an instance of type
 module K = struct
   kind_ k_open = any
 end
-[%%expect{|
+[%%expect.type {|
 module K : sig kind_ k_open = any end
 |}]
 
@@ -1833,7 +1847,7 @@ module Include_abstract_kind = struct
   include K
   type ('a : k_open) t
 end
-[%%expect{|
+[%%expect.type {|
 module Include_abstract_kind : sig kind_ k_open = any type ('a : any) t end
 |}]
 
@@ -1841,7 +1855,7 @@ module Open_abstract_kind_test = struct
   open K
   type ('a : k_open) t
 end
-[%%expect{|
+[%%expect.type {|
 module Open_abstract_kind_test : sig type ('a : any) t end
 |}]
 
@@ -1858,7 +1872,7 @@ module F (X : sig kind_ ka end) : sig
 end = struct
   let mk x = x
 end
-[%%expect{|
+[%%expect.type {|
 type ('a : any) id
 module F :
   functor (X : sig kind_ ka end) ->
@@ -1867,13 +1881,13 @@ module F :
 
 module _ = F (struct kind_ ka = value_or_null end)
 module M = F (struct kind_ ka = any end)
-[%%expect{|
+[%%expect.type {|
 module M : sig val mk : ('a : any). 'a id -> 'a id end
 |}]
 
 let foo : ('a : any). 'a id -> 'a id = M.mk
-[%%expect{|
-val foo : ('a : any). 'a id -> 'a id = <fun>
+[%%expect.type {|
+val foo : ('a : any). 'a id -> 'a id
 |}]
 
 (************************************************************)
@@ -1884,14 +1898,16 @@ let cell = ref (None : (_ : any) id option)
 module G (X : sig kind_ ka end) = struct
   let c = (cell : (_ : X.ka) id option ref)
 end
-[%%expect{|
-val cell : '_weak1 id option ref = {contents = None}
+[%%expect.error {|
 Line 4, characters 11-15:
 4 |   let c = (cell : (_ : X.ka) id option ref)
                ^^^^
 Error: The value "cell" has type "'weak1 id option ref"
        but an expression was expected of type "'a id option ref"
        The kind constructor "X.ka" would escape its scope
+|}]
+[%%expect.type {|
+val cell : '_weak1 id option ref
 |}]
 
 (*******************************************************************)
@@ -1903,8 +1919,8 @@ module G_manifest (X : sig end) = struct
   kind_ k = immediate
   let c = (cell_manifest : (_ : k) id option ref)
 end
-[%%expect{|
-val cell_manifest : '_weak2 id option ref = {contents = None}
+[%%expect.type {|
+val cell_manifest : '_weak2 id option ref
 module G_manifest :
   functor (X : sig end) ->
     sig kind_ k = immediate val c : '_weak2 id option ref end
@@ -1914,23 +1930,25 @@ module G_manifest :
    be [immediate]. *)
 let require_immediate (_ : ('a : immediate) id option ref) = ()
 let () = require_immediate cell_manifest
-[%%expect{|
-val require_immediate : ('a : immediate). 'a id option ref -> unit = <fun>
+[%%expect.type {|
+val require_immediate : ('a : immediate). 'a id option ref -> unit
 |}]
 
 module A_manifest = G_manifest (struct end)
 module B_manifest = G_manifest (struct end)
 let () = A_manifest.c := (None : int id option)
 let () = B_manifest.c := (None : bool id option)
-[%%expect{|
-module A_manifest : sig kind_ k = immediate val c : '_weak2 id option ref end
-module B_manifest : sig kind_ k = immediate val c : '_weak2 id option ref end
+[%%expect.error {|
 Line 4, characters 25-48:
 4 | let () = B_manifest.c := (None : bool id option)
                              ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "bool id option"
        but an expression was expected of type "int id option"
        Type "bool" is not compatible with type "int"
+|}]
+[%%expect.type {|
+module A_manifest : sig kind_ k = immediate val c : '_weak2 id option ref end
+module B_manifest : sig kind_ k = immediate val c : '_weak2 id option ref end
 |}]
 
 (* Modal bounds are preserved -- expanding [k] should lead to an error *)
@@ -1941,12 +1959,7 @@ module G_p (X : sig end) = struct
   let c = (cell_p : (_ : k) id option ref)
 end
 let () = cell_p := (None : (int -> int) id option)
-[%%expect{|
-type ('a : any) id = 'a
-val cell_p : '_weak3 id option ref = {contents = None}
-module G_p :
-  functor (X : sig end) ->
-    sig kind_ k = value mod portable val c : '_weak4 id option ref end
+[%%expect.error {|
 Line 7, characters 19-50:
 7 | let () = cell_p := (None : (int -> int) id option)
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1958,12 +1971,16 @@ Error: This expression has type "(int -> int) id option"
          because it's a function type.
        But the kind of int -> int must be a subkind of value mod portable
          because of the annotation on the wildcard _ at line 5, characters 20-27.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 type ('a : any) id = 'a
-val cell_p : '_weak3 id option ref = {contents = None}
+
+val cell_p : '_weak3 id option ref
+
 module G_p :
   functor (X : sig end) ->
     sig kind_ k = value mod portable val c : '_weak4 id option ref end
+
 Line 7, characters 19-50:
 7 | let () = cell_p := (None : (int -> int) id option)
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1975,6 +1992,13 @@ Error: This expression has type "(int -> int) id option"
          because it's a function type.
        But the kind of int -> int must be a subkind of value mod portable
          because of the annotation on the wildcard _ at line 5, characters 20-27.
+|}]
+[%%expect.type {|
+type ('a : any) id = 'a
+val cell_p : '_weak3 id option ref
+module G_p :
+  functor (X : sig end) ->
+    sig kind_ k = value mod portable val c : '_weak4 id option ref end
 |}]
 
 (************************************************************************)
@@ -1993,8 +2017,7 @@ module A_refine = G_refine (K_refine)
 module B_refine = G_refine (K_refine)
 let () = A_refine.c := (None : int id option)
 let () = B_refine.c := (None : bool id option)
-[%%expect{|
-val cell_refine : '_weak5 id option ref = {contents = None}
+[%%expect.error {|
 Line 6, characters 26-55:
 6 |   let () = cell_refine := (None : (_ : X.ka) id option)
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2002,6 +2025,34 @@ Error: This expression has type "'a option"
        but an expression was expected of type "'weak5 id option"
        Type "'a" is not compatible with type "'weak5 id" = "'weak5"
        The kind constructor "X.ka" would escape its scope
+
+Line 10, characters 18-26:
+10 | module A_refine = G_refine (K_refine)
+                       ^^^^^^^^
+Error: Unbound module "G_refine"
+Hint:    Did you mean "K_refine"?
+
+Line 11, characters 18-26:
+11 | module B_refine = G_refine (K_refine)
+                       ^^^^^^^^
+Error: Unbound module "G_refine"
+Hint:    Did you mean "K_refine"?
+
+Line 12, characters 9-17:
+12 | let () = A_refine.c := (None : int id option)
+              ^^^^^^^^
+Error: Unbound module "A_refine"
+Hint:    Did you mean "K_refine"?
+
+Line 13, characters 9-17:
+13 | let () = B_refine.c := (None : bool id option)
+              ^^^^^^^^
+Error: Unbound module "B_refine"
+Hint:    Did you mean "K_refine"?
+|}]
+[%%expect.type {|
+val cell_refine : '_weak5 id option ref
+module K_refine : sig kind_ ka = value end
 |}]
 
 let f_refine (x : (_ : any) id option ref) =
@@ -2009,7 +2060,7 @@ let f_refine (x : (_ : any) id option ref) =
     let () = x := (None : (_ : X.ka) id option)
   end in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 18-47:
 3 |     let () = x := (None : (_ : X.ka) id option)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2029,7 +2080,7 @@ let x_letmodule =
     let r = ref (None : (_ : k) id option)
   end in
   M.r
-[%%expect{|
+[%%expect.error {|
 Lines 2-6, characters 2-5:
 2 | ..let module M = struct
 3 |     kind_ k
@@ -2051,7 +2102,7 @@ module M_manifest_local = struct
 end
 let () = M_manifest_local.r := (None : int id option)
 let (_ : bool id option) = M_manifest_local.get ()
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module M_manifest_local = struct
 2 |   kind_ k = value
@@ -2065,6 +2116,16 @@ Error: The type of this module,
          val get : unit -> '_weak7 id option
        end, contains a non-generalized variable "'_weak7" of kind "k".
        The kind constructor "k" would escape its scope.
+
+Line 6, characters 9-25:
+6 | let () = M_manifest_local.r := (None : int id option)
+             ^^^^^^^^^^^^^^^^
+Error: Unbound module "M_manifest_local"
+
+Line 7, characters 27-43:
+7 | let (_ : bool id option) = M_manifest_local.get ()
+                               ^^^^^^^^^^^^^^^^
+Error: Unbound module "M_manifest_local"
 |}]
 
 module M_abstract_local = struct
@@ -2073,7 +2134,7 @@ module M_abstract_local = struct
   let r = ref (None : (_ : k) id option)
 end
 let () = M_abstract_local.r := (None : M_abstract_local.t id option)
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module M_abstract_local = struct
 2 |   kind_ k
@@ -2084,6 +2145,11 @@ Error: The type of this module,
        sig kind_ k type t : k val r : '_weak8 id option ref end,
        contains a non-generalized variable "'_weak8" of kind "k".
        The kind constructor "k" would escape its scope.
+
+Line 6, characters 9-25:
+6 | let () = M_abstract_local.r := (None : M_abstract_local.t id option)
+             ^^^^^^^^^^^^^^^^
+Error: Unbound module "M_abstract_local"
 |}]
 
 module G_local (X : sig kind_ ka end) = struct
@@ -2100,7 +2166,7 @@ module M_include_functor = struct
 end
 let () = M_include_functor.c := (None : int id option)
 let (_ : bool id option) = M_include_functor.get ()
-[%%expect{|
+[%%expect.error {|
 Lines 1-4, characters 0-3:
 1 | module G_local (X : sig kind_ ka end) = struct
 2 |   let c = ref (None : (_ : X.ka) id option)
@@ -2114,6 +2180,43 @@ Error: The type of this module,
          end,
        contains a non-generalized variable "'_weak9" of kind "X.ka".
        The kind constructor "X.ka" would escape its scope.
+
+Line 6, characters 17-24:
+6 | module A_local = G_local (K_local)
+                     ^^^^^^^
+Error: Unbound module "G_local"
+Hint:    Did you mean "K_local"?
+
+Line 7, characters 9-16:
+7 | let () = A_local.c := (None : int id option)
+             ^^^^^^^
+Error: Unbound module "A_local"
+Hint:    Did you mean "K_local"?
+
+Line 8, characters 27-34:
+8 | let (_ : bool id option) = A_local.get ()
+                               ^^^^^^^
+Error: Unbound module "A_local"
+Hint:    Did you mean "K_local"?
+
+Line 11, characters 18-25:
+11 |   include functor G_local
+                       ^^^^^^^
+Error: Unbound module "G_local"
+Hint:    Did you mean "K_local"?
+
+Line 13, characters 9-26:
+13 | let () = M_include_functor.c := (None : int id option)
+              ^^^^^^^^^^^^^^^^^
+Error: Unbound module "M_include_functor"
+
+Line 14, characters 27-44:
+14 | let (_ : bool id option) = M_include_functor.get ()
+                                ^^^^^^^^^^^^^^^^^
+Error: Unbound module "M_include_functor"
+|}]
+[%%expect.type {|
+module K_local : sig kind_ ka = value end
 |}]
 
 module type Empty = sig end
@@ -2122,8 +2225,7 @@ let p_package =
     kind_ k
     let r = ref (None : (_ : k) id option)
   end : Empty)
-[%%expect{|
-module type Empty = sig end
+[%%expect.error {|
 Lines 3-6, characters 10-5:
 3 | ..........struct
 4 |     kind_ k
@@ -2133,6 +2235,9 @@ Error: The type of this module,
        sig kind_ k val r : '_weak10 id option ref end,
        contains a non-generalized variable "'_weak10" of kind "k".
        The kind constructor "k" would escape its scope.
+|}]
+[%%expect.type {|
+module type Empty = sig end
 |}]
 
 (*********************************************************************)
@@ -2150,11 +2255,24 @@ module A_anon =
   end) (K_anon)
 let () = A_anon.c := (None : int id option)
 let (_ : bool id option) = A_anon.get ()
-[%%expect{|
-module K_anon : sig kind_ ka = value end
+[%%expect.error {|
 >> Fatal error: Subst.typexp: weak variable copy
 Uncaught exception: Misc.Fatal_error
 
+Line 7, characters 9-15:
+7 | let () = A_anon.c := (None : int id option)
+             ^^^^^^
+Error: Unbound module "A_anon"
+Hint:    Did you mean "K_anon"?
+
+Line 8, characters 27-33:
+8 | let (_ : bool id option) = A_anon.get ()
+                               ^^^^^^
+Error: Unbound module "A_anon"
+Hint:    Did you mean "K_anon"?
+|}]
+[%%expect.type {|
+module K_anon : sig kind_ ka = value end
 |}]
 
 (* As above, but with an anonymous argument. *)
@@ -2165,10 +2283,19 @@ module A_anon_arg =
   end) (struct kind_ ka = value end)
 let () = A_anon_arg.c := (None : int id option)
 let (_ : bool id option) = A_anon_arg.get ()
-[%%expect{|
+[%%expect.error {|
 >> Fatal error: Ctype.nondep_type_rec: weak variable copy
 Uncaught exception: Misc.Fatal_error
 
+Line 6, characters 9-19:
+6 | let () = A_anon_arg.c := (None : int id option)
+             ^^^^^^^^^^
+Error: Unbound module "A_anon_arg"
+
+Line 7, characters 27-37:
+7 | let (_ : bool id option) = A_anon_arg.get ()
+                               ^^^^^^^^^^
+Error: Unbound module "A_anon_arg"
 |}]
 
 (* As above, but with an [include functor] application. *)
@@ -2181,10 +2308,19 @@ module M_include_anon_functor = struct
 end
 let () = M_include_anon_functor.c := (None : int id option)
 let (_ : bool id option) = M_include_anon_functor.get ()
-[%%expect{|
+[%%expect.error {|
 >> Fatal error: Ctype.nondep_type_rec: weak variable copy
 Uncaught exception: Misc.Fatal_error
 
+Line 8, characters 9-31:
+8 | let () = M_include_anon_functor.c := (None : int id option)
+             ^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "M_include_anon_functor"
+
+Line 9, characters 27-49:
+9 | let (_ : bool id option) = M_include_anon_functor.get ()
+                               ^^^^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "M_include_anon_functor"
 |}]
 
 (* Universal variables are never weak, so these examples should succeed. *)
@@ -2194,7 +2330,7 @@ module G_u (X : sig kind_ ka end) = struct
   let c = ref None
   let () = c := Some (fun (_ : ('a : X.ka). 'a id -> unit) -> ())
 end
-[%%expect{|
+[%%expect.type {|
 type ('a : any) id = 'a
 module G_u :
   functor (X : sig kind_ ka end) ->
@@ -2202,13 +2338,13 @@ module G_u :
 |}]
 
 module A_u = G_u (struct kind_ ka = value end)
-[%%expect{|
+[%%expect.type {|
 module A_u : sig val c : (('a. 'a id -> unit) -> unit) option ref end
 |}]
 
 module K_u = struct kind_ ka = value end
 module B_u = G_u (K_u)
-[%%expect{|
+[%%expect.type {|
 module K_u : sig kind_ ka = value end
 module B_u : sig val c : (('a. 'a id -> unit) -> unit) option ref end
 |}]
@@ -2218,13 +2354,13 @@ module B_u : sig val c : (('a. 'a id -> unit) -> unit) option ref end
 
 module type S = sig kind_ k type t : k end
 type ('a : any) id
-[%%expect{|
+[%%expect.type {|
 module type S = sig kind_ k type t : k end
 type ('a : any) id
 |}]
 
 let f (module M : S) (x : ('a : M.k). 'a id -> unit) = ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-51:
 1 | let f (module M : S) (x : ('a : M.k). 'a id -> unit) = ()
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2234,7 +2370,7 @@ Error: This pattern matches values of type "('a : M.k). 'a id -> unit"
 |}]
 
 let f (module M : S) (x : (type : M.k) id) = ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-42:
 1 | let f (module M : S) (x : (type : M.k) id) = ()
                          ^^^^^^^^^^^^^^^^^^^^^
@@ -2250,7 +2386,7 @@ module rec Rec : sig
   kind_ k
   type a = (type : k)
 end = Rec
-[%%expect{|
+[%%expect.type {|
 module rec Rec : sig kind_ k type a = (type : k) end
 |}]
 
@@ -2259,7 +2395,7 @@ module Use_rec : sig
 end = struct
   type t = Rec.a
 end
-[%%expect{|
+[%%expect.type {|
 module Use_rec : sig type t : Rec.k end
 |}]
 
@@ -2267,7 +2403,7 @@ module Plain = struct
   kind_ k
   type a = (type : k)
 end
-[%%expect{|
+[%%expect.type {|
 module Plain : sig kind_ k type a = (type : k) end
 |}]
 
@@ -2276,7 +2412,7 @@ module Use_plain : sig
 end = struct
   type t = Plain.a
 end
-[%%expect{|
+[%%expect.type {|
 module Use_plain : sig type t : Plain.k end
 |}]
 
@@ -2286,12 +2422,12 @@ module Use_plain : sig type t : Plain.k end
 module F2 (X : sig kind_ k end) = struct
   type t = (type : X.k)
 end
-[%%expect{|
+[%%expect.type {|
 module F2 : functor (X : sig kind_ k end) -> sig type t = (type : X.k) end
 |}]
 
 module App = F2 (struct kind_ k end)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 13-36:
 1 | module App = F2 (struct kind_ k end)
                  ^^^^^^^^^^^^^^^^^^^^^^^
@@ -2309,19 +2445,19 @@ type ('a : any) box : value
 module G2 (X : sig kind_ k end) = struct
   type t = (type : X.k) box
 end
-[%%expect{|
+[%%expect.type {|
 type ('a : any) box
 module G2 :
   functor (X : sig kind_ k end) -> sig type t = (type : X.k) box end
 |}]
 
 module AppG = G2 (struct kind_ k end)
-[%%expect{|
+[%%expect.type {|
 module AppG : sig type t end
 |}]
 
 type u = AppG.t
-[%%expect{|
+[%%expect.type {|
 type u = AppG.t
 |}]
 
@@ -2342,11 +2478,7 @@ module type Value_id = sig
 end
 
 module Bad_widen (X : Portable_id) : Value_id = X
-[%%expect{|
-kind_ portable_value = value mod portable
-module type Portable_id =
-  sig val id : ('a : value mod portable). 'a -> 'a end
-module type Value_id = sig val id : 'a -> 'a end
+[%%expect.error {|
 Line 11, characters 48-49:
 11 | module Bad_widen (X : Portable_id) : Value_id = X
                                                      ^
@@ -2365,8 +2497,14 @@ Error: Signature mismatch:
        But the kind of 'a must be a subkind of value mod portable
          because of the definition of id at line 4, characters 2-42.
 |}]
+[%%expect.type {|
+kind_ portable_value = value mod portable
+module type Portable_id =
+  sig val id : ('a : value mod portable). 'a -> 'a end
+module type Value_id = sig val id : 'a -> 'a end
+|}]
 
 module Ok_narrow (X : Value_id) : Portable_id = X
-[%%expect{|
+[%%expect.type {|
 module Ok_narrow : functor (X : Value_id) -> Portable_id
 |}]

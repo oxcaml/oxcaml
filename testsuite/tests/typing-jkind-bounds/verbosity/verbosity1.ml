@@ -1,72 +1,73 @@
 (* TEST
  flags = "-kind-verbosity 1";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t : value
-[%%expect {|
+[%%expect.type {|
 type t
 |}]
 
 type t : immutable_data
-[%%expect {|
+[%%expect.type {|
 type t : value non_float mod forkable unyielding many stateless immutable
 |}]
 
 type t : immediate
-[%%expect {|
+[%%expect.type {|
 type t : value non_pointer mod global many stateless immutable
 |}]
 
 type t : float64
-[%%expect {|
+[%%expect.type {|
 type t : float64
 |}]
 
 type t : any
-[%%expect {|
+[%%expect.type {|
 type t : any
 |}]
 
 type t : value mod portable
-[%%expect {|
+[%%expect.type {|
 type t : value mod portable
 |}]
 
 type t : value mod stateless
-[%%expect {|
+[%%expect.type {|
 type t : value mod stateless
 |}]
 
 type 'a t : immutable_data with 'a
-[%%expect {|
+[%%expect.type {|
 type 'a t
   : value non_float mod forkable unyielding many stateless immutable with 'a
 |}]
 
 type ('a : immutable_data) t
-[%%expect {|
+[%%expect.type {|
 type ('a : value non_float mod forkable unyielding many stateless immutable)
      t
 |}]
 
 type ('a : value mod stateless) t
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod stateless) t
 |}]
 
 type 'a t : value mod portable external_ with 'a @@ external_
-[%%expect {|
+[%%expect.type {|
 type 'a t : value mod portable external_ with 'a @@ external_
 |}]
 
 type 'a t : value mod external_ with 'a @@ external_
-[%%expect {|
+[%%expect.type {|
 type 'a t : value mod external_
 |}]
 
 type 'a t : immutable_data with 'a @@ external_
-[%%expect {|
+[%%expect.type {|
 type 'a t
   : value non_float mod forkable unyielding many stateless immutable with 'a
 |}]

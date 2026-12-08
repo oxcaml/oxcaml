@@ -1,17 +1,18 @@
 (* TEST
   flags+="-extension mode_alpha";
-  expect;
+  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_portable (_ @ portable) = ()
-[%%expect{|
-val use_portable : 'a @ portable -> unit = <fun>
+[%%expect.type {|
+val use_portable : 'a @ portable -> unit
 |}]
 
 module type S = sig
     val f : unit -> unit
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val f : unit -> unit end
 |}]
 
@@ -23,18 +24,20 @@ end
 module F (M : S) = struct
     let () = use_portable M.f
 end
-[%%expect{|
-module type T = sig val g : unit -> unit end
+[%%expect.error {|
 Line 7, characters 26-29:
 7 |     let () = use_portable M.f
                               ^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
+[%%expect.type {|
+module type T = sig val g : unit -> unit end
+|}]
 
 module F (M : S) @ portable = struct
     let g = M.f
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 30-3:
 1 | ..............................struct
 2 |     let g = M.f
@@ -48,7 +51,7 @@ Error: The module is "nonportable"
 module F (M : S) : T @ portable = struct
     let g = M.f
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 34-3:
 1 | ..................................struct
 2 |     let g = M.f
@@ -69,26 +72,26 @@ Error: Signature mismatch:
 module F : S -> T = functor (M : S) -> struct
   let g = M.f
 end
-[%%expect{|
+[%%expect.type {|
 module F : S -> T @@ stateless
 |}]
 
 module F (M : S @ portable) (M' : S) = struct
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S @ portable) (M' : S) -> sig end @@ stateless
 |}]
 
 module F (M : S) (M' : S @ portable) @ portable = struct
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S) (M' : S @ portable) -> sig end @@ stateless
 |}]
 
 module F (M : S @ portable) (M' : S @ portable) : T @ portable = struct
   let g = M.f
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S @ portable) (M' : S @ portable) -> T @@ stateless
 |}]
 
@@ -101,7 +104,7 @@ module F (M : S @ portable) @ portable = struct
     let () = use_portable M.f
     let () = use_portable g
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S @ portable) -> sig val g : unit -> unit end
 |}]
 
@@ -109,12 +112,12 @@ module F : functor (M : S @ portable) -> sig val g : unit -> unit end
 module M = struct
     let f () = ()
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : unit -> unit end @@ stateless
 |}]
 
 module _ @ portable = F(M)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-26:
 1 | module _ @ portable = F(M)
                           ^^^^
@@ -127,12 +130,12 @@ module F : S @ portable -> T @ portable = functor (M : S @ portable) -> struct
     let () = use_portable M.f
     let () = use_portable g
 end
-[%%expect{|
+[%%expect.type {|
 module F : S @ portable -> T @ portable
 |}]
 
 module M' @ portable = F(M)
-[%%expect{|
+[%%expect.type {|
 module M' : sig val g : unit -> unit end @@ portable
 |}]
 
@@ -144,7 +147,7 @@ module Workaround = struct
   end
   module M' @ portable = F(M)
 end
-[%%expect{|
+[%%expect.type {|
 module Workaround :
   sig
     module F :
@@ -157,14 +160,12 @@ module Workaround :
 let () =
     let module M' @ portable = F (M) in
     use_portable M'.g
-[%%expect{|
-|}]
 
 module M = struct
     let f () = ()
     let f' = let r = ref 42 in fun () -> r := 24; ()
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : unit -> unit @@ stateless val f' : unit -> unit end
 |}]
 
@@ -173,20 +174,18 @@ However, F only needs the item [f], which is portable. *)
 let () =
     let module M' = F (M) in
     ()
-[%%expect{|
-|}]
 
 module M = struct
     let f = let r = ref 42 in fun () -> r := 24; ()
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : unit -> unit end
 |}]
 
 let () =
     let module M' = F (M) in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 20-25:
 2 |     let module M' = F (M) in
                         ^^^^^
@@ -197,7 +196,7 @@ Error: Modules do not match: sig val f : unit -> unit end @ nonportable
      is not included in
        val f : unit -> unit (* in a structure at portable *)
      The first is "nonportable"
-       because it contains a usage (of the value "r" at line 2, characters 40-41)
+       because it contains a usage (of the value "r" at line 6, characters 40-41)
        which is expected to be "uncontended".
      However, the second is "portable".
 |}]
@@ -211,8 +210,6 @@ let () =
     end in
     let module M = F () in
     use_portable M.f
-[%%expect{|
-|}]
 
 (* testing include functor in signature *)
 module type FT = S @ portable -> T @ portable
@@ -221,11 +218,10 @@ module type U = sig
     val f : unit -> unit
     include functor FT
 end
-[%%expect{|
-module type FT = S @ portable -> T @ portable
-Line 5, characters 20-22:
-5 |     include functor FT
-                        ^^
+[%%expect.error {|
+Line 15, characters 20-22:
+15 |     include functor FT
+                         ^^
 Error: Signature mismatch in included functor's parameter:
        Values do not match:
          val f : unit -> unit (* in a structure at nonportable *)
@@ -234,13 +230,16 @@ Error: Signature mismatch in included functor's parameter:
        The first is "nonportable"
        but the second is "portable".
 |}]
+[%%expect.type {|
+module type FT = S @ portable -> T @ portable
+|}]
 
 module type U = sig
     val f : unit -> unit @@ portable
     val g : unit -> unit
     include functor FT
 end
-[%%expect{|
+[%%expect.type {|
 module type U =
   sig val f : unit -> unit @@ portable val g : unit -> unit @@ portable end
 |}]
@@ -249,7 +248,7 @@ module type U =
    know that the signature is on a portable structure. *)
 module F (M : sig val f : unit -> unit include functor FT end @ portable) = struct
 end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 55-57:
 1 | module F (M : sig val f : unit -> unit include functor FT end @ portable) = struct
                                                            ^^
@@ -265,7 +264,7 @@ Error: Signature mismatch in included functor's parameter:
 (* CR-soon zqian: the following should be allowed *)
 module Foo : sig val f : unit -> unit include functor FT end @ portable = struct
 end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 54-56:
 1 | module Foo : sig val f : unit -> unit include functor FT end @ portable = struct
                                                           ^^
@@ -284,7 +283,7 @@ module M = struct
     let f = let r = ref 42 in fun () -> r := 24; ()
     include functor F
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 20-21:
 3 |     include functor F
                         ^
@@ -304,7 +303,7 @@ module M = struct
     let f' = let r = ref 42 in fun () -> r := 24; ()
     include functor F
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     val f : unit -> unit @@ stateless
@@ -324,7 +323,7 @@ module M :
 let f (k : (unit -> unit -> unit) @ local ) =
   let (k' @ global) = k () in
   k' ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 22-26:
 2 |   let (k' @ global) = k () in
                           ^^^^
@@ -339,8 +338,8 @@ Hint: This is a partial application
 let f' (k : (unit -> (unit -> unit)) @ local) =
   let (k' @ global) = k () in
   k' ()
-[%%expect{|
-val f' : (unit -> (unit -> unit)) @ local -> unit = <fun>
+[%%expect.type {|
+val f' : (unit -> (unit -> unit)) @ local -> unit
 |}]
 
 (* CR modes: Functors don't have yet syntactic arity,
@@ -353,7 +352,7 @@ val f' : (unit -> (unit -> unit)) @ local -> unit = <fun>
 module F (K : (functor () () -> sig end) @ local) = struct
   module (K' @ global) = K ()
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 25-29:
 2 |   module (K' @ global) = K ()
                              ^^^^
@@ -366,16 +365,14 @@ let () =
   let (f @ stateful) () @ stateless = fun () -> () in
   let (_f @ stateless) = f () in
   ()
-[%%expect{|
-|}]
 
 let () =
   let (f @ stateful) : (unit -> unit -> unit) = fun () () -> () in
   let (_f @ stateless) = f () in
   ()
-[%%expect{|
-Line 3, characters 25-29:
-3 |   let (_f @ stateless) = f () in
+[%%expect.error {|
+Line 8, characters 25-29:
+8 |   let (_f @ stateless) = f () in
                              ^^^^
 Error: This value is "stateful" but is expected to be "stateless".
 |}]
@@ -389,7 +386,7 @@ let () =
   let module (F @ stateful) () @ stateless = (functor () -> struct end) in
   let module (M' @ stateless) = F () in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 32-36:
 6 |   let module (M' @ stateless) = F () in
                                     ^^^^
@@ -400,8 +397,8 @@ Error: The module is "stateful" but is expected to be "stateless".
    over [a]. The multi-argument function syntax handles this implicitly.  *)
 
 let f_local (x @ local) () = ()
-[%%expect{|
-val f_local : 'a @ local -> unit -> unit = <fun>
+[%%expect.type {|
+val f_local : 'a @ local -> unit -> unit
 |}]
 
 (* CR modes: For functor, the behavior is the same but explicit
@@ -410,7 +407,7 @@ val f_local : 'a @ local -> unit -> unit = <fun>
    Internal ticket 6259. *)
 
 module F (M : S @ local) () = struct end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S @ local) -> (functor () -> sig end) @ local @@
   stateless
 |}]
@@ -419,15 +416,15 @@ module F : functor (M : S @ local) -> (functor () -> sig end) @ local @@
 
 let f_stateful (x @ stateful) () = ()
 module F (M : S @ stateful) () = struct end
-[%%expect{|
-val f_stateful : 'a -> unit -> unit = <fun>
+[%%expect.type {|
+val f_stateful : 'a -> unit -> unit
 module F : functor (M : S) () -> sig end @@ stateless
 |}]
 
 let f_stateful_app (x @ stateful) =
   let (f_app @ stateless) = f_stateful x in
   f_app ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 28-40:
 2 |   let (f_app @ stateless) = f_stateful x in
                                 ^^^^^^^^^^^^
@@ -437,7 +434,7 @@ Error: This value is "stateful" but is expected to be "stateless".
 module F_stateful_app (M : S @ stateful) = struct
   module (F_app @ stateless) = F (M)
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 31-36:
 2 |   module (F_app @ stateless) = F (M)
                                    ^^^^^
@@ -446,7 +443,7 @@ Error: The module is "stateful" but is expected to be "stateless".
 
 module F : functor (M : S @ stateful) -> (functor () -> sig end) @ stateless =
   functor (M : S @ stateful) () -> struct end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-45:
 2 |   functor (M : S @ stateful) () -> struct end
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -463,7 +460,7 @@ let f_stateful_app2 (x @ stateful) =
   let f_app = f_stateful x in
   let (f_app' @ stateless) = f_app in
   f_app' ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 29-34:
 3 |   let (f_app' @ stateless) = f_app in
                                  ^^^^^
@@ -474,7 +471,7 @@ module F_stateful_app2 (M : S @ stateful) = struct
   module F_app = F (M)
   module (F_app' @ stateless) = F_app
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 32-37:
 3 |   module (F_app' @ stateless) = F_app
                                     ^^^^^
@@ -483,7 +480,7 @@ Error: The module is "stateful" but is expected to be "stateless".
 
 module F : functor (M : S @ stateful) -> (functor () -> sig end) @ stateless =
   functor (M : S @ stateful) () -> struct end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-45:
 2 |   functor (M : S @ stateful) () -> struct end
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -497,19 +494,19 @@ Error: Signature mismatch:
 |}]
 
 let f_read_write (x @ read_write) () = ()
-[%%expect{|
-val f_read_write : 'a -> unit -> unit = <fun>
+[%%expect.type {|
+val f_read_write : 'a -> unit -> unit
 |}]
 
 module F (M : S @ read_write) () = struct end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S) () -> sig end @@ stateless
 |}]
 
 let f_read_write_app (x @ read_write) =
   let (f_app @ stateless) = f_read_write x in
   f_app ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 28-42:
 2 |   let (f_app @ stateless) = f_read_write x in
                                 ^^^^^^^^^^^^^^
@@ -519,7 +516,7 @@ Error: This value is "stateful" but is expected to be "stateless".
 module F_read_write_app (M : S @ read_write) = struct
   module (F_app @ stateless) = F (M)
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 31-36:
 2 |   module (F_app @ stateless) = F (M)
                                    ^^^^^
@@ -528,7 +525,7 @@ Error: The module is "stateful" but is expected to be "stateless".
 
 module F : functor (M : S @ read_write) -> (functor () -> sig end) @ stateless =
   functor (M : S @ read_write) () -> struct end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-47:
 2 |   functor (M : S @ read_write) () -> struct end
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -545,7 +542,7 @@ let f_read_write_app2 (x @ read_write) =
   let f_app = f_read_write x in
   let (f_app' @ stateless) = f_app in
   f_app' ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 29-34:
 3 |   let (f_app' @ stateless) = f_app in
                                  ^^^^^
@@ -556,7 +553,7 @@ module F_read_write_app2 (M : S @ read_write) = struct
   module F_app = F (M)
   module (F_app' @ stateless) = F_app
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 32-37:
 3 |   module (F_app' @ stateless) = F_app
                                     ^^^^^
@@ -565,7 +562,7 @@ Error: The module is "stateful" but is expected to be "stateless".
 
 module F : functor (_ : S @ read_write) -> (functor () -> sig end) @ stateless =
   functor (_ : S @ read_write) () -> struct end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-47:
 2 |   functor (_ : S @ read_write) () -> struct end
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -580,23 +577,22 @@ Error: Signature mismatch:
 
 let f_read_write_ret (_x @ read_write) =
   ((fun () -> ()) : (unit -> unit) @ stateless)
-[%%expect{|
-val f_read_write_ret : 'a -> unit -> unit = <fun>
+[%%expect.type {|
+val f_read_write_ret : 'a -> unit -> unit
 |}]
 
 (* Here, the inner [stateless] value is submoded into a [stateful] value. *)
 module F (M : S @ read_write) =
   ((functor () -> struct end) : (functor () -> sig end) @ stateless)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S) () -> sig end @@ stateless
 |}]
 
 let f1 (x1 @ stateful) (x2 @ stateless) (x3 @ stateless) =
   x1 (); x2 (); x3 ()
-[%%expect{|
+[%%expect.type {|
 val f1 :
-  (unit -> 'a) -> (unit -> 'b) @ stateless -> (unit -> 'c) @ stateless -> 'c =
-  <fun>
+  (unit -> 'a) -> (unit -> 'b) @ stateless -> (unit -> 'c) @ stateless -> 'c
 |}]
 
 module F1 (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = struct
@@ -604,21 +600,20 @@ module F1 (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = stru
   let () = M2.f ()
   let () = M3.f ()
 end
-[%%expect{|
+[%%expect.type {|
 module F1 :
   functor (M1 : S) (M2 : S @ stateless) (M3 : S @ stateless) -> sig end @@
   stateless
 |}]
 
 let f1_flip (x2 @ stateless) (x1 @ stateful) = f1 x1 x2
-[%%expect{|
+[%%expect.type {|
 val f1_flip :
-  (unit -> 'a) @ stateless -> (unit -> 'b) -> (unit -> 'c) @ stateless -> 'c =
-  <fun>
+  (unit -> 'a) @ stateless -> (unit -> 'b) -> (unit -> 'c) @ stateless -> 'c
 |}]
 
 module F1_flip (M2 : S @ stateless) (M1 : S @ read_write) = F1 (M1) (M2)
-[%%expect{|
+[%%expect.type {|
 module F1_flip :
   functor (M2 : S @ stateless) (M1 : S) (M3 : S @ stateless) -> sig end @@
   stateless
@@ -632,7 +627,7 @@ let a (x1 @ stateful) (x2 @ stateless) (x3 @ stateless) =
   let f1_app = f1 x1 in
   let (f1_app_2 @ stateless) = f1_app x2 in
   f1_app_2 x3
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 31-40:
 3 |   let (f1_app_2 @ stateless) = f1_app x2 in
                                    ^^^^^^^^^
@@ -643,7 +638,7 @@ module A (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = struc
   module F1_applied = F1 (M1)
   module (F1_applied_2 @ stateless) = F1_applied (M2)
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 38-53:
 3 |   module (F1_applied_2 @ stateless) = F1_applied (M2)
                                           ^^^^^^^^^^^^^^^
@@ -652,10 +647,9 @@ Error: The module is "stateful" but is expected to be "stateless".
 
 let f2 (x1 @ stateless) (x2 @ stateful) (x3 @ stateless) =
   x1 (); x2 (); x3 ()
-[%%expect{|
+[%%expect.type {|
 val f2 :
-  (unit -> 'a) @ stateless -> (unit -> 'b) -> (unit -> 'c) @ stateless -> 'c =
-  <fun>
+  (unit -> 'a) @ stateless -> (unit -> 'b) -> (unit -> 'c) @ stateless -> 'c
 |}]
 
 module F2 (M1 : S @ stateless) (M2 : S @ read_write) (M3 : S @ stateless) = struct
@@ -663,7 +657,7 @@ module F2 (M1 : S @ stateless) (M2 : S @ read_write) (M3 : S @ stateless) = stru
   let () = M2.f ()
   let () = M3.f ()
 end
-[%%expect{|
+[%%expect.type {|
 module F2 :
   functor (M1 : S @ stateless) (M2 : S) (M3 : S @ stateless) -> sig end @@
   stateless
@@ -671,10 +665,9 @@ module F2 :
 
 let f3 (x1 @ stateless) (x2 @ stateless) (x3 @ stateful) =
   x1 (); x2 (); x3 ()
-[%%expect{|
+[%%expect.type {|
 val f3 :
-  (unit -> 'a) @ stateless -> (unit -> 'b) @ stateless -> (unit -> 'c) -> 'c =
-  <fun>
+  (unit -> 'a) @ stateless -> (unit -> 'b) @ stateless -> (unit -> 'c) -> 'c
 |}]
 
 module F3 (M1 : S @ stateless) (M2 : S @ stateless) (M3 : S @ read_write) = struct
@@ -682,26 +675,26 @@ module F3 (M1 : S @ stateless) (M2 : S @ stateless) (M3 : S @ read_write) = stru
   let () = M2.f ()
   let () = M3.f ()
 end
-[%%expect{|
+[%%expect.type {|
 module F3 :
   functor (M1 : S @ stateless) (M2 : S @ stateless) (M3 : S) -> sig end @@
   stateless
 |}]
 
 let test1 (_x @ stateful) : (unit -> unit) @ stateless = fun () -> ()
-[%%expect{|
-val test1 : 'a -> (unit -> unit) @ stateless = <fun>
+[%%expect.type {|
+val test1 : 'a -> (unit -> unit) @ stateless
 |}]
 
 module F1 (M1 : S @ stateful) : (functor () -> sig end) @ stateless =
   functor () -> struct end
-[%%expect{|
+[%%expect.type {|
 module F1 : functor (M1 : S) () -> sig end @@ stateless
 |}]
 
 let test2 (x @ stateful) : (unit -> unit) @ stateless =
   fun () -> let _x = x in ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 21-22:
 2 |   fun () -> let _x = x in ()
                          ^
@@ -713,7 +706,7 @@ Error: The value "x" is "stateful"
 
 module F2 (M1 : S @ stateful) : (functor () -> sig end) @ stateless =
   functor () -> struct module M2 = M1 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-41:
 2 |   functor () -> struct module M2 = M1 end
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -737,7 +730,7 @@ end
 module type Nonportable_Nonportable = sig
     module F : functor (M : S @ nonportable) -> T @ nonportable
 end
-[%%expect{|
+[%%expect.type {|
 module type Portable_Portable =
   sig module F : functor (M : S @ portable) -> T @ portable end
 module type Nonportable_Portable =
@@ -748,13 +741,13 @@ module type Nonportable_Nonportable = sig module F : functor (M : S) -> T end
 |}]
 
 module F (M : Nonportable_Portable) = (M : Portable_Portable)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : Nonportable_Portable) -> Portable_Portable @@
   stateless
 |}]
 
 module F (M : Portable_Portable) = (M : Nonportable_Portable)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 36-37:
 1 | module F (M : Portable_Portable) = (M : Nonportable_Portable)
                                         ^
@@ -785,7 +778,7 @@ Error: Signature mismatch:
 |}]
 
 module F (M : Portable_Nonportable) = (M : Portable_Portable)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 39-40:
 1 | module F (M : Portable_Nonportable) = (M : Portable_Portable)
                                            ^
@@ -817,13 +810,13 @@ Error: Signature mismatch:
 |}]
 
 module F (M : Portable_Portable) = (M : Portable_Nonportable)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : Portable_Portable) -> Portable_Nonportable @@
   stateless
 |}]
 
 module F (M : S @ shareable -> S) = (M : S -> S)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 37-38:
 1 | module F (M : S @ shareable -> S) = (M : S -> S)
                                          ^
@@ -845,17 +838,17 @@ Error: Signature mismatch:
 |}]
 
 module F (M : S -> S) = (M : S @ shareable -> S)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S -> S) -> S @ shareable -> S @@ stateless
 |}]
 
 module F (M : S -> S @ shareable) = (M : S -> S)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S -> S @ shareable) -> S -> S @@ stateless
 |}]
 
 module F (M : S -> S) = (M : S -> S @ shareable)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | module F (M : S -> S) = (M : S -> S @ shareable)
                              ^
@@ -879,8 +872,7 @@ Error: Signature mismatch:
 module type T = sig val t : int * int ref end
 
 module F (M : T -> S) = (M : T @ immutable -> S)
-[%%expect{|
-module type T = sig val t : int * int ref end
+[%%expect.error {|
 Line 3, characters 25-26:
 3 | module F (M : T -> S) = (M : T @ immutable -> S)
                              ^
@@ -900,19 +892,22 @@ Error: Signature mismatch:
        The first is "immutable"
        but the second is "read_write".
 |}]
+[%%expect.type {|
+module type T = sig val t : int * int ref end
+|}]
 
 module F (M : T @ immutable -> S) = (M : T -> S)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : T @ immutable -> S) -> T -> S @@ stateless
 |}]
 
 module F (M : S -> T) = (M : S -> T @ immutable)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : S -> T) -> S -> T @ immutable @@ stateless
 |}]
 
 module F (M : S -> T @ immutable) = (M : S -> T)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 37-38:
 1 | module F (M : S -> T @ immutable) = (M : S -> T)
                                          ^
@@ -941,7 +936,7 @@ module M = struct
     let f = let r = ref 42 in fun () -> r := 24; ()
 end
 type t' = F(M).t
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : S @ portable) -> sig type t = int end @@ stateless
 module M : sig val f : unit -> unit end
 type t' = F(M).t
@@ -954,15 +949,15 @@ module M @ nonportable = M
 let (foo @ portable) () =
   let _ : F(M).t = 42 in
   ()
-[%%expect{|
+[%%expect.type {|
 module F = F @@ stateless nonportable
 module M = M
-val foo : unit -> unit = <fun>
+val foo : unit -> unit
 |}]
 
 (* CR-someday zqian: this should be allowed *)
 module F (M : S @ local) : S @ global = struct include M end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 55-56:
 1 | module F (M : S @ local) : S @ global = struct include M end
                                                            ^
@@ -980,7 +975,7 @@ module F(G : S -> S @ portable) = struct
   module H : S -> S @ portable
     = functor (X : S) -> struct include G(X) end
 end
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (G : S -> S @ portable) -> sig module H : S -> S @ portable end @@
   stateless
@@ -990,7 +985,7 @@ module F(G : S -> S) = struct
   module H : S -> S @ portable
     = functor (X : S) -> struct include G(X) end
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 14-48:
 3 |     = functor (X : S) -> struct include G(X) end
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1017,7 +1012,7 @@ module F(G : S @ portable-> S) = struct
   module H : S -> S
     = functor (X : S) -> struct include G(X) end
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 40-44:
 3 |     = functor (X : S) -> struct include G(X) end
                                             ^^^^
@@ -1035,19 +1030,19 @@ module F(G : S -> S) = struct
   module H : S @ portable -> S
     = functor (X : S) -> struct include G(X) end
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (G : S -> S) -> sig module H : S @ portable -> S end @@
   stateless
 |}]
 
 module F (M : (S @ portable -> S) -> S) = (M : (S -> S) -> S)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : (S @ portable -> S) -> S) -> (S -> S) -> S @@
   stateless
 |}]
 
 module F (M : (S -> S) -> S) = (M : (S @ portable -> S) -> S)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 32-33:
 1 | module F (M : (S -> S) -> S) = (M : (S @ portable -> S) -> S)
                                     ^
@@ -1074,7 +1069,7 @@ Error: Signature mismatch:
 |}]
 
 module F (M : (S -> S @ portable) -> S) = (M : (S -> S) -> S)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 43-44:
 1 | module F (M : (S -> S @ portable) -> S) = (M : (S -> S) -> S)
                                                ^
@@ -1094,7 +1089,7 @@ Error: Signature mismatch:
 |}]
 
 module F (M : (S -> S) -> S) = (M : (S -> S @ portable) -> S)
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : (S -> S) -> S) -> (S -> S @ portable) -> S @@
   stateless
 |}]
@@ -1118,7 +1113,7 @@ end
 module TestModalFunctor1 : SigWithModalFunctor1 = struct
   module F (M : S @ portable) = M
 end
-[%%expect{|
+[%%expect.type {|
 module type SigWithModalFunctor1 =
   sig module F : S @ portable -> S @ portable @@ portable end
 module TestModalFunctor1 : SigWithModalFunctor1 @@ stateless
@@ -1132,7 +1127,7 @@ end
 module TestModalFunctor2 : SigWithModalFunctor2 = struct
   module F (M : S @ portable) = M
 end
-[%%expect{|
+[%%expect.type {|
 module type SigWithModalFunctor2 =
   sig module F : S @ portable -> S @ portable @@ portable end
 module TestModalFunctor2 : SigWithModalFunctor2 @@ stateless
@@ -1144,17 +1139,15 @@ module TestModalFunctor2 : SigWithModalFunctor2 @@ stateless
 let use_functor_with_modality1
     ((module M) : (module SigWithModalFunctor1) @ nonportable) =
   let module _ @ portable = M.F in ()
-[%%expect{|
-val use_functor_with_modality1 : (module SigWithModalFunctor1) -> unit =
-  <fun>
+[%%expect.type {|
+val use_functor_with_modality1 : (module SigWithModalFunctor1) -> unit
 |}]
 
 let use_functor_with_modality2
     ((module M) : (module SigWithModalFunctor2) @ nonportable) =
   let module _ @ portable = M.F in ()
-[%%expect{|
-val use_functor_with_modality2 : (module SigWithModalFunctor2) -> unit =
-  <fun>
+[%%expect.type {|
+val use_functor_with_modality2 : (module SigWithModalFunctor2) -> unit
 |}]
 
 module type SigWithFunctorNoModality = sig
@@ -1164,13 +1157,15 @@ end
 let use_functor_without_modality
     ((module M) : (module SigWithFunctorNoModality) @ nonportable) =
   let module _ @ portable = M.F in ()
-[%%expect{|
-module type SigWithFunctorNoModality =
-  sig module F : S @ portable -> S @ portable end
+[%%expect.error {|
 Line 7, characters 28-31:
 7 |   let module _ @ portable = M.F in ()
                                 ^^^
 Error: The module is "nonportable" but is expected to be "portable".
+|}]
+[%%expect.type {|
+module type SigWithFunctorNoModality =
+  sig module F : S @ portable -> S @ portable end
 |}]
 
 (* Test 4: Compare type inclusion with and without modalities on functors.
@@ -1184,7 +1179,7 @@ module type SigWithFunctorNoModal = sig
 end
 
 module F (M : SigWithModalFunctor3) = (M : SigWithFunctorNoModal)
-[%%expect{|
+[%%expect.type {|
 module type SigWithModalFunctor3 =
   sig module F : S @ portable -> S @ portable @@ portable end
 module type SigWithFunctorNoModal =
@@ -1194,7 +1189,7 @@ module F : functor (M : SigWithModalFunctor3) -> SigWithFunctorNoModal @@
 |}]
 
 module F (M : SigWithFunctorNoModal) = (M : SigWithModalFunctor3)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-41:
 1 | module F (M : SigWithFunctorNoModal) = (M : SigWithModalFunctor3)
                                             ^
@@ -1216,7 +1211,7 @@ Error: Signature mismatch:
 module type SigWithDefaultModality = sig @@ portable
   module F : S -> S
 end
-[%%expect{|
+[%%expect.type {|
 module type SigWithDefaultModality = sig module F : S -> S @@ portable end
 |}]
 
@@ -1226,15 +1221,15 @@ let test_default_modality
   (* F itself can be accessed as portable *)
   let module _ @ portable = M.F in
   ()
-[%%expect{|
-val test_default_modality : (module SigWithDefaultModality) -> unit = <fun>
+[%%expect.type {|
+val test_default_modality : (module SigWithDefaultModality) -> unit
 |}]
 
 (* Test 6: Explicit modality on functor overrides the default modality. *)
 module type SigWithOverriddenModality = sig @@ portable
   module F : S -> S @@ nonportable
 end
-[%%expect{|
+[%%expect.type {|
 module type SigWithOverriddenModality = sig module F : S -> S end
 |}]
 
@@ -1242,7 +1237,7 @@ let test_overridden_modality
     ((module M) : (module SigWithOverriddenModality) @ nonportable) =
   let module _ @ portable = M.F in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 28-31:
 3 |   let module _ @ portable = M.F in
                                 ^^^

@@ -1,12 +1,12 @@
 (* TEST
  flags = "-w -181";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t_value_or_null : value_or_null
 type ('a : value_or_null) id_value_or_null = 'a
-
-[%%expect{|
+[%%expect.type {|
 type t_value_or_null : value_or_null
 type ('a : value_or_null) id_value_or_null = 'a
 |}]
@@ -18,25 +18,34 @@ type 'a should_not_accept_or_null = 'a id_value_or_null
 
 type should_not_work = t_value_or_null should_not_accept_or_null
 type should_not_work = t_value_or_null should_not_accept_or_null
-
-[%%expect{|
-type 'a should_not_accept_or_null = 'a id_value_or_null
+[%%expect.error {|
 Line 3, characters 23-38:
 3 | type should_not_work = t_value_or_null should_not_accept_or_null
                            ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 3, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of should_not_accept_or_null at line 1, characters 0-55.
+
+Line 4, characters 23-38:
+4 | type should_not_work = t_value_or_null should_not_accept_or_null
+                           ^^^^^^^^^^^^^^^
+Error: This type "t_value_or_null" should be an instance of type "('a : value)"
+       The layout of t_value_or_null is value_or_null
+         because of the definition of t_value_or_null at line 3, characters 0-36.
+       But the layout of t_value_or_null must be a sublayout of value
+         because of the definition of should_not_accept_or_null at line 1, characters 0-55.
+|}]
+[%%expect.type {|
+type 'a should_not_accept_or_null = 'a id_value_or_null
 |}]
 
 (* [value_or_null] is accepted for function arguments and results. *)
 
 let should_work (x : t_value_or_null) = x
-
-[%%expect{|
-val should_work : t_value_or_null -> t_value_or_null = <fun>
+[%%expect.type {|
+val should_work : t_value_or_null -> t_value_or_null
 |}]
 
 (* Type variables in function definitions default to [value]. *)
@@ -48,9 +57,7 @@ end
 module M (X : S) : sig
   val should_not_work : ('a : value_or_null) . 'a -> unit
 end = X
-
-[%%expect{|
-module type S = sig val should_not_work : 'a -> unit end
+[%%expect.error {|
 Line 7, characters 6-7:
 7 | end = X
           ^
@@ -69,12 +76,14 @@ Error: Signature mismatch:
        But the layout of 'a must be a sublayout of value
          because of the definition of should_not_work at line 2, characters 2-34.
 |}]
+[%%expect.type {|
+module type S = sig val should_not_work : 'a -> unit end
+|}]
 
 (* Type parameters default to [value] for fully abstract types *)
 
 module M (X : sig type 'a t end) : sig type ('a : value_or_null) t end = X
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 73-74:
 1 | module M (X : sig type 'a t end) : sig type ('a : value_or_null) t end = X
                                                                              ^
@@ -101,14 +110,13 @@ module type S = sig
 
   type t2 = t_value_or_null t
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 12-27:
 4 |   type t2 = t_value_or_null t
                 ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 3, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t at line 2, characters 2-16.
 |}]
@@ -118,8 +126,7 @@ module M : sig
 end = struct
   type ('a : value_or_null) t = 'a
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t end
 |}]
 
@@ -130,14 +137,13 @@ module type S = sig
 
   type t2 = t_value_or_null t
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 12-27:
 4 |   type t2 = t_value_or_null t
                 ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 3, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t at line 2, characters 2-25.
 |}]
@@ -149,8 +155,7 @@ module M : sig
 end = struct
   let f (type a) (x : a) = x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (type a) (x : a) = x
@@ -176,8 +181,7 @@ module M : sig
 end = struct
   let f : 'a. 'a -> 'a = fun x -> x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f : 'a. 'a -> 'a = fun x -> x
@@ -204,8 +208,7 @@ module M : sig
 end = struct
   let f : type a. a -> a = fun x -> x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f : type a. a -> a = fun x -> x
@@ -232,8 +235,7 @@ module M : sig
 end = struct
   let f : type a. a -> a = fun x -> x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f : type a. a -> a = fun x -> x
@@ -261,8 +263,7 @@ module M : sig
 end = struct
   let f : type a. a -> a = fun x -> x
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f : type a. a -> a = fun x -> x
@@ -291,8 +292,7 @@ module M : sig
 end = struct
   let f (type a) (x : a) = x
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : 'a -> 'a end
 |}]
 
@@ -302,8 +302,7 @@ type (!'a : value_or_null) dummy
 
 (* This must infer ('a : value) for backwards compatibility. *)
 type t = Packed : 'a dummy -> t
-
-[%%expect{|
+[%%expect.type {|
 type (!'a : value_or_null) dummy
 type t = Packed : 'a dummy -> t
 |}]
@@ -311,13 +310,13 @@ type t = Packed : 'a dummy -> t
 (* Annotations here are upper bounds, so due to defaulting we can't
    set ['a : value_or_null]. *)
 type t = Packed : ('a : value_or_null) dummy -> t
-[%%expect{|
+[%%expect.type {|
 type t = Packed : 'a dummy -> t
 |}]
 
 (* However, this works. *)
 type t = Packed : ('a : value_or_null). 'a dummy -> t
-[%%expect{|
+[%%expect.type {|
 type t = Packed : 'a dummy -> t
 |}]
 
@@ -326,14 +325,12 @@ type t = Packed : 'a dummy -> t
    below should be a [value] to allow upgrading existing types like [list]
    to accept [value_or_null]. *)
 type 'b constrained = 'a constraint 'b = 'a dummy
-
-[%%expect{|
+[%%expect.type {|
 type 'b constrained = 'a constraint 'b = 'a dummy
 |}]
 
 type fails = bool constrained
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 13-17:
 1 | type fails = bool constrained
                  ^^^^
@@ -341,21 +338,19 @@ Error: This type "bool" should be an instance of type "'a dummy"
 |}]
 
 type fails = (t_value_or_null dummy) constrained
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-35:
 1 | type fails = (t_value_or_null dummy) constrained
                   ^^^^^^^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null dummy" should be an instance of type "'a dummy"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 3, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of constrained at line 1, characters 0-49.
 |}]
 
 type succeeds = (int dummy) constrained
-
-[%%expect{|
+[%%expect.type {|
 type succeeds = int dummy constrained
 |}]
 
@@ -364,20 +359,18 @@ type succeeds = int dummy constrained
    [Note about [new_var_jkind]]. *)
 type ('c : value_or_null) constrained' = bool
   constraint 'c = ('a : value_or_null) dummy
-
-[%%expect{|
+[%%expect.type {|
 type 'b constrained' = bool constraint 'b = 'a dummy
 |}]
 
 type fails = (t_value_or_null dummy) constrained'
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-35:
 1 | type fails = (t_value_or_null dummy) constrained'
                   ^^^^^^^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null dummy" should be an instance of type "'a dummy"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 1, characters 0-36.
+         because of the definition of t_value_or_null at line 3, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of constrained' at lines 1-2, characters 0-44.
 |}]
@@ -391,7 +384,6 @@ let should_work s =
       method b = b
     end
   )
-
-[%%expect{|
-val should_work : string -> < a : 'a; b : 'b > = <fun>
+[%%expect.type {|
+val should_work : string -> < a : 'a; b : 'b >
 |}]

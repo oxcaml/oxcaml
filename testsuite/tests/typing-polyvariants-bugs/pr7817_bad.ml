@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let r = ref None
 
@@ -10,13 +11,12 @@ end = struct
   let write x =
     match x with `A _ | `B _ -> r := Some x
 end
-[%%expect{|
-val r : '_weak1 option ref = {contents = None}
-Lines 5-8, characters 6-3:
-5 | ......struct
-6 |   let write x =
-7 |     match x with `A _ | `B _ -> r := Some x
-8 | end
+[%%expect.error {|
+Lines 7-10, characters 6-3:
+ 7 | ......struct
+ 8 |   let write x =
+ 9 |     match x with `A _ | `B _ -> r := Some x
+10 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -33,4 +33,7 @@ Error: Signature mismatch:
        is not compatible with the type "[< `A of string | `B of int ] -> unit"
        Type "[< `A of '_weak3 | `B of '_weak4 ] as '_weak2"
        is not compatible with type "[< `A of string | `B of int ]"
+|}]
+[%%expect.type {|
+val r : '_weak1 option ref
 |}]

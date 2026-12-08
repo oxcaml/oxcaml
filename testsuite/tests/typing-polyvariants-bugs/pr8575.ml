@@ -1,9 +1,10 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module A = struct type t = A | B let x = B end;;
-[%%expect{|
+[%%expect.type {|
 module A : sig type t = A | B val x : t end
 |}]
 
@@ -12,16 +13,17 @@ let test () =
   | A as a -> `A_t a
   | B when false -> `Onoes
   | B -> if Random.bool () then `Onoes else `A_t B;;
-[%%expect{|
-val test : unit -> [> `A_t of A.t | `Onoes ] = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 5, characters 49-50:
 5 |   | B -> if Random.bool () then `Onoes else `A_t B;;
                                                      ^
 Warning 18 [not-principal]: this type-based constructor disambiguation is not
   principal.
 
-val test : unit -> [> `A_t of A.t | `Onoes ] = <fun>
+val test : unit -> [> `A_t of A.t | `Onoes ]
+|}]
+[%%expect.type {|
+val test : unit -> [> `A_t of A.t | `Onoes ]
 |}]
 
 let test () =
@@ -29,14 +31,15 @@ let test () =
   | B when false -> `Onoes
   | A as a -> `A_t a
   | B -> if Random.bool () then `Onoes else `A_t B;;
-[%%expect{|
-val test : unit -> [> `A_t of A.t | `Onoes ] = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 5, characters 49-50:
 5 |   | B -> if Random.bool () then `Onoes else `A_t B;;
                                                      ^
 Warning 18 [not-principal]: this type-based constructor disambiguation is not
   principal.
 
-val test : unit -> [> `A_t of A.t | `Onoes ] = <fun>
+val test : unit -> [> `A_t of A.t | `Onoes ]
+|}]
+[%%expect.type {|
+val test : unit -> [> `A_t of A.t | `Onoes ]
 |}]

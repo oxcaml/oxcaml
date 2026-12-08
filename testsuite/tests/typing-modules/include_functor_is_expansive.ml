@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension include_functor -w +a";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This is a regression test.  The include functor version of the below program
    used to typecheck - we check here it gets the same error as the
@@ -16,7 +17,7 @@ module Ref (A : T) : sig
 end = struct
   let r = ref None
 end;;
-[%%expect{|
+[%%expect.type {|
 module type T = sig type t end
 module Ref : functor (A : T) -> sig val r : A.t option ref end
 |}]
@@ -41,13 +42,15 @@ let magic (type a b) (a : a) : b =
   | Some r -> r
   | None -> assert false
 ;;
-[%%expect{|
-val r : '_a option ref = {contents = None}
+[%%expect.error {|
 Line 14, characters 12-13:
 14 |   r := Some a;
                  ^
 Error: The value "a" has type "a" but an expression was expected of type "'a"
        The type constructor "a" would escape its scope
+|}]
+[%%expect.type {|
+val r : '_a option ref
 |}]
 
 (* Include functor version *)
@@ -67,11 +70,13 @@ let magic (type a b) (a : a) : b =
   | Some r -> r
   | None -> assert false
 ;;
-[%%expect{|
-val r : '_a option ref = {contents = None}
+[%%expect.error {|
 Line 12, characters 12-13:
 12 |   r := Some a;
                  ^
 Error: The value "a" has type "a" but an expression was expected of type "'a"
        The type constructor "a" would escape its scope
+|}]
+[%%expect.type {|
+val r : '_a option ref
 |}]

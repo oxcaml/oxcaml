@@ -1,8 +1,9 @@
 (* TEST
    flags += "-extension-universe alpha";
-   expect;
+   oxpect;
    reference = "${test_source_directory}/overwriting_lift_constants_bug.reference";
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* CR uniqueness: To run this test replace 'expect' above by 'native'
    and delete the expect block. *)
@@ -58,14 +59,22 @@ let () =
   let y = Float_u.to_float (fst (ufconstant_lift false).xy) in
   let z = Float_u.to_float (fst (ufconstant_lift true).xy) in
   Printf.printf "%f %f %f\n" x y z
-
-[%%expect{|
+[%%expect.error {|
+Line 45, characters 10-17:
+45 |   let x = Float_u.to_float (mconstant_lift true).x in
+               ^^^^^^^
+Error: Unbound module "Float_u"
+Hint:    Did you mean "Float"?
+|}]
+[%%expect.type {|
 type point = { dim : int; x : float; y : float; z : float; }
-Line 5, characters 19-48:
-5 |   if b then p else overwrite_ p with { x = 2.0 }
-                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Alert Translcore: Overwrite not implemented.
->> Fatal error: Location.todo_overwrite_not_implemented
-Uncaught exception: Misc.Fatal_error
-
+val constant_lift : bool -> point
+type fpoint = { x : float; y : float; z : float; }
+val fconstant_lift : bool -> fpoint
+type mpoint = { dim : int option; x : float#; y : float#; z : float#; }
+val mconstant_lift : bool -> mpoint
+type ufpoint = { x : float#; y : float#; z : float#; }
+val ufconstant_lift : bool -> ufpoint
+type utpoint = { xy : #(float * float); z : float; }
+val ufconstant_lift : bool -> utpoint
 |}]

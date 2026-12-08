@@ -1,19 +1,20 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let poly1 (id : 'a. 'a -> 'a) = id 3, id "three"
-[%%expect {|
-val poly1 : ('a. 'a -> 'a) -> int * string = <fun>
+[%%expect.type {|
+val poly1 : ('a. 'a -> 'a) -> int * string
 |}];;
 
 let _ = poly1 (fun x -> x)
-[%%expect {|
-- : int * string = (3, "three")
+[%%expect.type {|
+- : int * string
 |}];;
 
 let _ = poly1 (fun x -> x + 1)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-30:
 1 | let _ = poly1 (fun x -> x + 1)
                   ^^^^^^^^^^^^^^^^
@@ -23,13 +24,13 @@ Error: This argument has type "int -> int" which is less general than
 
 let id x = x
 let _ = poly1 id
-[%%expect {|
-val id : 'a -> 'a = <fun>
-- : int * string = (3, "three")
+[%%expect.type {|
+val id : 'a -> 'a
+- : int * string
 |}];;
 
 let _ = poly1 (id (fun x -> x))
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-31:
 1 | let _ = poly1 (id (fun x -> x))
                   ^^^^^^^^^^^^^^^^^
@@ -38,7 +39,7 @@ Error: This argument has type "'b -> 'b" which is less general than
 |}];;
 
 let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-59:
 1 | let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -47,7 +48,7 @@ Error: This argument has type "'b -> 'b" which is less general than
 |}];;
 
 let escape f = poly1 (fun x -> f x; x)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 21-38:
 1 | let escape f = poly1 (fun x -> f x; x)
                          ^^^^^^^^^^^^^^^^^
@@ -57,17 +58,17 @@ Error: This argument has type "'b -> 'b" which is less general than
 
 let poly2 : ('a. 'a -> 'a) -> int * string =
   fun id -> id 3, id "three"
-[%%expect {|
-val poly2 : ('a. 'a -> 'a) -> int * string = <fun>
+[%%expect.type {|
+val poly2 : ('a. 'a -> 'a) -> int * string
 |}];;
 
 let _ = poly2 (fun x -> x)
-[%%expect {|
-- : int * string = (3, "three")
+[%%expect.type {|
+- : int * string
 |}];;
 
 let _ = poly2 (fun x -> x + 1)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-30:
 1 | let _ = poly2 (fun x -> x + 1)
                   ^^^^^^^^^^^^^^^^
@@ -77,17 +78,17 @@ Error: This argument has type "int -> int" which is less general than
 
 let poly3 : 'b. ('a. 'a -> 'a) -> 'b -> 'b * 'b option =
   fun id x -> id x, id (Some x)
-[%%expect {|
-val poly3 : ('a. 'a -> 'a) -> 'b -> 'b * 'b option = <fun>
+[%%expect.type {|
+val poly3 : ('a. 'a -> 'a) -> 'b -> 'b * 'b option
 |}];;
 
 let _ = poly3 (fun x -> x) 8
-[%%expect {|
-- : int * int option = (8, Some 8)
+[%%expect.type {|
+- : int * int option
 |}];;
 
 let _ = poly3 (fun x -> x + 1) 8
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-30:
 1 | let _ = poly3 (fun x -> x + 1) 8
                   ^^^^^^^^^^^^^^^^
@@ -97,17 +98,17 @@ Error: This argument has type "int -> int" which is less general than
 
 let rec poly4 p (id : 'a. 'a -> 'a) =
   if p then poly4 false id else id 4, id "four"
-[%%expect {|
-val poly4 : bool -> ('a. 'a -> 'a) -> int * string = <fun>
+[%%expect.type {|
+val poly4 : bool -> ('a. 'a -> 'a) -> int * string
 |}];;
 
 let _ = poly4 true (fun x -> x)
-[%%expect {|
-- : int * string = (4, "four")
+[%%expect.type {|
+- : int * string
 |}];;
 
 let _ = poly4 true (fun x -> x + 1)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 19-35:
 1 | let _ = poly4 true (fun x -> x + 1)
                        ^^^^^^^^^^^^^^^^
@@ -118,17 +119,17 @@ Error: This argument has type "int -> int" which is less general than
 let rec poly5 : bool -> ('a. 'a -> 'a) -> int * string =
   fun p id ->
     if p then poly5 false id else id 5, id "five"
-[%%expect {|
-val poly5 : bool -> ('a. 'a -> 'a) -> int * string = <fun>
+[%%expect.type {|
+val poly5 : bool -> ('a. 'a -> 'a) -> int * string
 |}];;
 
 let _ = poly5 true (fun x -> x)
-[%%expect {|
-- : int * string = (5, "five")
+[%%expect.type {|
+- : int * string
 |}];;
 
 let _ = poly5 true (fun x -> x + 1)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 19-35:
 1 | let _ = poly5 true (fun x -> x + 1)
                        ^^^^^^^^^^^^^^^^
@@ -140,17 +141,17 @@ Error: This argument has type "int -> int" which is less general than
 let rec poly6 : 'b. bool -> ('a. 'a -> 'a) -> 'b -> 'b * 'b option =
   fun p id x ->
     if p then poly6 false id x else id x, id (Some x)
-[%%expect {|
-val poly6 : bool -> ('a. 'a -> 'a) -> 'b -> 'b * 'b option = <fun>
+[%%expect.type {|
+val poly6 : bool -> ('a. 'a -> 'a) -> 'b -> 'b * 'b option
 |}];;
 
 let _ = poly6 true (fun x -> x) 8
-[%%expect {|
-- : int * int option = (8, Some 8)
+[%%expect.type {|
+- : int * int option
 |}];;
 
 let _ = poly6 true (fun x -> x + 1) 8
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 19-35:
 1 | let _ = poly6 true (fun x -> x + 1) 8
                        ^^^^^^^^^^^^^^^^
@@ -160,51 +161,55 @@ Error: This argument has type "int -> int" which is less general than
 
 let needs_magic (magic : 'a 'b. 'a -> 'b) = (magic 5 : string)
 let _ = needs_magic (fun x -> x)
-[%%expect {|
-val needs_magic : ('a 'b. 'a -> 'b) -> string = <fun>
+[%%expect.error {|
 Line 2, characters 20-32:
 2 | let _ = needs_magic (fun x -> x)
                         ^^^^^^^^^^^^
 Error: This argument has type "'c. 'c -> 'c" which is less general than
          "'a 'b. 'a -> 'b"
+|}]
+[%%expect.type {|
+val needs_magic : ('a 'b. 'a -> 'b) -> string
 |}];;
 
 let with_id (f : ('a. 'a -> 'a) -> 'b) = f (fun x -> x)
-[%%expect {|
-val with_id : (('a. 'a -> 'a) -> 'b) -> 'b = <fun>
+[%%expect.type {|
+val with_id : (('a. 'a -> 'a) -> 'b) -> 'b
 |}];;
 
 let _ = with_id (fun id -> id 4, id "four")
-[%%expect {|
-- : int * string = (4, "four")
+[%%expect.type {|
+- : int * string
 |}];;
 
 let non_principal1 p f =
   if p then with_id f
   else f (fun x -> x)
-[%%expect {|
-val non_principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 3, characters 7-21:
 3 |   else f (fun x -> x)
            ^^^^^^^^^^^^^^
 Warning 18 [not-principal]: applying a higher-rank function here is not
   principal.
 
-val non_principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b = <fun>
+val non_principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b
+|}]
+[%%expect.type {|
+val non_principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b
 |}];;
 
 let non_principal2 p f =
   if p then f (fun x -> x)
   else with_id f
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 15-16:
 3 |   else with_id f
                    ^
 Error: The value "f" has type "('b -> 'b) -> 'c"
        but an expression was expected of type "('a. 'a -> 'a) -> 'c"
        The universal variable "'a" would escape its scope
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 3, characters 15-16:
 3 |   else with_id f
                    ^
@@ -216,44 +221,45 @@ Error: The value "f" has type "('b -> 'b) -> 'c"
 let principal1 p (f : ('a. 'a -> 'a) -> 'b) =
   if p then f (fun x -> x)
   else with_id f
-[%%expect {|
-val principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b = <fun>
+[%%expect.type {|
+val principal1 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b
 |}];;
 
 let principal2 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b =
   fun p f ->
     if p then f (fun x -> x)
     else with_id f
-[%%expect {|
-val principal2 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b = <fun>
+[%%expect.type {|
+val principal2 : bool -> (('a. 'a -> 'a) -> 'b) -> 'b
 |}];;
 
 type poly = ('a. 'a -> 'a) -> int * string
 
 let principal3 : poly option list = [ None; Some (fun x -> x 5, x "hello") ]
-[%%expect {|
+[%%expect.type {|
 type poly = ('a. 'a -> 'a) -> int * string
-val principal3 : poly option list = [None; Some <fun>]
+val principal3 : poly option list
 |}];;
 
 let non_principal3 =
   [ (Some (fun x -> x 5, x "hello") : poly option);
     Some (fun y -> y 6, y "goodbye") ]
-[%%expect {|
-val non_principal3 : poly option list = [Some <fun>; Some <fun>]
-|}, Principal{|
+[%%expect.principal {|
 Line 3, characters 9-36:
 3 |     Some (fun y -> y 6, y "goodbye") ]
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 18 [not-principal]: this higher-rank function is not principal.
 
-val non_principal3 : poly option list = [Some <fun>; Some <fun>]
+val non_principal3 : poly option list
+|}]
+[%%expect.type {|
+val non_principal3 : poly option list
 |}];;
 
 let non_principal4 =
   [ Some (fun y -> y 6, y "goodbye");
     (Some (fun x -> x 5, x "hello") : poly option) ]
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 26-35:
 2 |   [ Some (fun y -> y 6, y "goodbye");
                               ^^^^^^^^^
@@ -271,16 +277,16 @@ let use_phantom_int (f : ('a. 'a phantom_int) -> int) = f 42
 
 let phantom_principal1 p f =
   if p then use_phantom_int f else f 42
-[%%expect {|
+[%%expect.type {|
 type 'a phantom_int = int
-val use_phantom_int : (('a. int) -> int) -> int = <fun>
-val phantom_principal1 : bool -> (('a. int) -> int) -> int = <fun>
+val use_phantom_int : (('a. int) -> int) -> int
+val phantom_principal1 : bool -> (('a. int) -> int) -> int
 |}];;
 
 let phantom_principal2 p f =
   if p then f 42 else use_phantom_int f
-[%%expect {|
-val phantom_principal2 : bool -> (('a. int) -> int) -> int = <fun>
+[%%expect.type {|
+val phantom_principal2 : bool -> (('a. int) -> int) -> int
 |}];;
 
 type phantom_poly = ('a . 'a phantom_int) -> int
@@ -288,42 +294,44 @@ type phantom_poly = ('a . 'a phantom_int) -> int
 let phantom_principle3 =
   [ (Some (fun x -> x) : phantom_poly option);
     Some (fun y -> y) ]
-[%%expect {|
+[%%expect.type {|
 type phantom_poly = ('a. int) -> int
-val phantom_principle3 : phantom_poly option list = [Some <fun>; Some <fun>]
+val phantom_principle3 : phantom_poly option list
 |}];;
 
 let phantom_principle4 =
   [ Some (fun x -> x);
     (Some (fun y -> y) : phantom_poly option)]
-[%%expect {|
-val phantom_principle4 : phantom_poly option list = [Some <fun>; Some <fun>]
+[%%expect.type {|
+val phantom_principle4 : phantom_poly option list
 |}];;
 
 (* Functions with polymorphic parameters are separate from other functions *)
 type 'a arg = 'b
   constraint 'a = 'b -> 'c
 type really_poly = (('a. 'a -> 'a) -> string) arg
-[%%expect {|
-type 'a arg = 'b constraint 'a = 'b -> 'c
+[%%expect.error {|
 Line 3, characters 20-44:
 3 | type really_poly = (('a. 'a -> 'a) -> string) arg
                         ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type "('a. 'a -> 'a) -> string" should be an instance of type
          "'b -> 'c"
        The universal variable "'a" would escape its scope
+|}]
+[%%expect.type {|
+type 'a arg = 'b constraint 'a = 'b -> 'c
 |}];;
 
 (* Polymorphic parameters are (mostly) treated as invariant *)
 type p1 = ('a. 'a -> 'a) -> int
 type p2 = ('a 'b. 'a -> 'b) -> int
-[%%expect {|
+[%%expect.type {|
 type p1 = ('a. 'a -> 'a) -> int
 type p2 = ('a 'b. 'a -> 'b) -> int
 |}];;
 
 let foo (f : p1) : p2 = f
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 24-25:
 1 | let foo (f : p1) : p2 = f
                             ^
@@ -333,7 +341,7 @@ Error: The value "f" has type "p1" = "('a. 'a -> 'a) -> int"
 |}];;
 
 let foo f = (f : p1 :> p2)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 12-26:
 1 | let foo f = (f : p1 :> p2)
                 ^^^^^^^^^^^^^^
@@ -343,7 +351,7 @@ Error: Type "p1" = "('a. 'a -> 'a) -> int" is not a subtype of
 |}];;
 
 module Foo (X : sig val f : p1 end) : sig val f : p2 end = X
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 59-60:
 1 | module Foo (X : sig val f : p1 end) : sig val f : p2 end = X
                                                                ^
@@ -359,8 +367,8 @@ Error: Signature mismatch:
 |}];;
 
 let foo (f : p1) : p2 = (fun id -> f id)
-[%%expect {|
-val foo : p1 -> p2 = <fun>
+[%%expect.type {|
+val foo : p1 -> p2
 |}];;
 
 (* Following the existing behaviour for polymorphic methods, you can
@@ -370,24 +378,26 @@ type p1 = (bool -> bool) -> int
 type p2 = ('a. 'a -> 'a) -> int
 
 let foo (x : p1) : p2 = x
-[%%expect {|
-type p1 = (bool -> bool) -> int
-type p2 = ('a. 'a -> 'a) -> int
+[%%expect.error {|
 Line 4, characters 24-25:
 4 | let foo (x : p1) : p2 = x
                             ^
 Error: The value "x" has type "p1" = "(bool -> bool) -> int"
        but an expression was expected of type "('a. 'a -> 'a) -> int"
        Type "bool" is not compatible with type "'a"
+|}]
+[%%expect.type {|
+type p1 = (bool -> bool) -> int
+type p2 = ('a. 'a -> 'a) -> int
 |}];;
 
 let foo x = (x : p1 :> p2)
-[%%expect {|
-val foo : ((bool -> bool) -> int) -> p2 = <fun>
+[%%expect.type {|
+val foo : ((bool -> bool) -> int) -> p2
 |}];;
 
 module Foo (X : sig val f : p1 end) : sig val f : p2 end = X
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 59-60:
 1 | module Foo (X : sig val f : p1 end) : sig val f : p2 end = X
                                                                ^
@@ -403,8 +413,8 @@ Error: Signature mismatch:
 |}];;
 
 let foo (f : p1) : p2 = (fun id -> f id)
-[%%expect {|
-val foo : p1 -> p2 = <fun>
+[%%expect.type {|
+val foo : p1 -> p2
 |}];;
 
 (* The typing of functions involves an extra step when
@@ -413,29 +423,25 @@ val foo : p1 -> p2 = <fun>
    parameters. *)
 
 type ('a, 'b) eq = Eq : ('a, 'a) eq
-
-[%%expect {|
+[%%expect.type {|
 type ('a, 'b) eq = Eq : ('a, 'a) eq
 |}];;
 
 let test_gadt1 (type b c) ~(run : 'a. 'a -> b -> b) (Eq : (b, c) eq) (b : b) : c =
   run () b
-
-[%%expect {|
-val test_gadt1 : run:('a. 'a -> 'b -> 'b) -> ('b, 'c) eq -> 'b -> 'c = <fun>
+[%%expect.type {|
+val test_gadt1 : run:('a. 'a -> 'b -> 'b) -> ('b, 'c) eq -> 'b -> 'c
 |}];;
 
 let test_gadt2 : type b c. run:('a. 'a -> b -> b) -> (b, c) eq -> b -> c =
   fun ~run Eq b -> run () b
-
-[%%expect {|
-val test_gadt2 : run:('a. 'a -> 'b -> 'b) -> ('b, 'c) eq -> 'b -> 'c = <fun>
+[%%expect.type {|
+val test_gadt2 : run:('a. 'a -> 'b -> 'b) -> ('b, 'c) eq -> 'b -> 'c
 |}];;
 
 let test_gadt_expected_fail : type a. ?eq:(a, int -> int) eq -> ('b. 'b -> 'b) -> a =
   fun ?eq:(Eq : (a, int -> int) eq = assert false) id x -> id x
-
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 2-63:
 2 |   fun ?eq:(Eq : (a, int -> int) eq = assert false) id x -> id x
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -456,7 +462,7 @@ let poly_poly_var : [< `A | `B ] -> unit = function  | `A -> () | `B -> ()
 let accept_poly_poly_var (g : 'a. ([< `A | `B ] as 'a) -> unit) = g `A
 
 let () = accept_poly_poly_var poly_poly_var
-[%%expect {|
-val poly_poly_var : [< `A | `B ] -> unit = <fun>
-val accept_poly_poly_var : ('a. ([< `A | `B ] as 'a) -> unit) -> unit = <fun>
+[%%expect.type {|
+val poly_poly_var : [< `A | `B ] -> unit
+val accept_poly_poly_var : ('a. ([< `A | `B ] as 'a) -> unit) -> unit
 |}]

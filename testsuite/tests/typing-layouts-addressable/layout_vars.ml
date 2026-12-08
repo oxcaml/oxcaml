@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension layouts_alpha -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Tests for the [addressable] kind operator applied to layout variables.
    Translation of layout-polymorphic instantiations is not supported yet, so
@@ -10,7 +11,7 @@
 module type S = sig
   val f : layout_ x. ('a : x) ('b : x addressable). 'a -> 'b -> unit
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig val f : layout_ l. ('a : l) ('b : l addressable). 'a -> 'b -> unit end
 |}]
@@ -18,7 +19,7 @@ module type S =
 type b8a : bits8 addressable
 
 type b8 : bits8
-[%%expect{|
+[%%expect.type {|
 type b8a : bits8 addressable
 type b8 : bits8
 |}]
@@ -36,7 +37,7 @@ module type Check = module type of struct
     let g4 (a : int64_u) = M.f a a
   end
 end
-[%%expect{|
+[%%expect.type {|
 module type Check =
   sig
     module F :
@@ -70,7 +71,7 @@ module type Check_swapped = module type of struct
     let g (a : b8a) (b : b8) = M.f a b
   end
 end
-[%%expect{|
+[%%expect.type {|
 module type S_swapped =
   sig val f : layout_ l. ('a : l addressable) ('b : l). 'a -> 'b -> unit end
 module type Check_swapped =
@@ -89,7 +90,7 @@ module type Check_bad_swapped = module type of struct
     let bad (a : b8a) (b : b8a) = M.f a b
   end
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 40-41:
 3 |     let bad (a : b8a) (b : b8a) = M.f a b
                                             ^
@@ -107,7 +108,7 @@ module type Check_unswapped = module type of struct
     let g (a : b8a) (b : b8a) = M.f a b
   end
 end
-[%%expect{|
+[%%expect.type {|
 module type Check_unswapped =
   sig
     module F : functor (M : S @ static) -> sig val g : b8a -> b8a -> unit end
@@ -121,7 +122,7 @@ module type Check_bad = module type of struct
     let bad (a : b8) (b : b8) = M.f a b
   end
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 38-39:
 3 |     let bad (a : b8) (b : b8) = M.f a b
                                           ^
@@ -130,7 +131,7 @@ Error: The value "b" has type "b8" but an expression was expected of type
        The layout of b8 is bits8
          because of the definition of b8 at line 3, characters 0-15.
        But the layout of b8 must be a sublayout of bits8 addressable
-         because of the definition of f at line 2, characters 2-68.
+         because of the definition of f at line 8, characters 2-68.
 |}]
 
 (** Inclusion checks with [addressable] **)
@@ -143,7 +144,7 @@ module type Inclusion_narrowing = module type of struct
     val g : layout_ x. ('a : x addressable). 'a -> 'a
   end = M
 end
-[%%expect{|
+[%%expect.type {|
 module type Inclusion_narrowing =
   sig
     module F :
@@ -165,7 +166,7 @@ module type Inclusion_widening = module type of struct
     val g : layout_ x. ('a : x). 'a -> 'a
   end = M
 end
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 8-9:
 6 |   end = M
             ^
@@ -193,7 +194,7 @@ module type Inclusion_incomplete = module type of struct
     val g : ('a : bits8 addressable) ('b : bits8 addressable). 'a -> 'b
   end = M
 end
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 8-9:
 6 |   end = M
             ^
@@ -224,7 +225,7 @@ module type Inclusion_incomplete_but_ok = module type of struct
     val g : ('a : bits8 addressable) ('b : bits8). 'a -> 'b
   end = M
 end
-[%%expect{|
+[%%expect.type {|
 module type Inclusion_incomplete_but_ok =
   sig
     module F :
@@ -245,7 +246,7 @@ module type Inclusion_incomplete_but_swapped_ok = module type of struct
     val g : ('a : bits8 addressable) ('b : bits8 addressable). 'a -> 'b
   end = M
 end
-[%%expect{|
+[%%expect.type {|
 module type Inclusion_incomplete_but_swapped_ok =
   sig
     module F :

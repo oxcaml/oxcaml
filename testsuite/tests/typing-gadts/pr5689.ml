@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type inkind = [ `Link | `Nonlink ]
 
@@ -19,7 +20,7 @@ let uppercase seq =
        | Mref (lnk, xs) -> Mref (lnk, List.map process xs)
    in List.map process seq
 ;;
-[%%expect{|
+[%%expect.type {|
 type inkind = [ `Link | `Nonlink ]
 type _ inline_t =
     Text : string -> [< inkind > `Nonlink ] inline_t
@@ -27,7 +28,7 @@ type _ inline_t =
   | Link : string -> [< inkind > `Link ] inline_t
   | Mref : string *
       [ `Nonlink ] inline_t list -> [< inkind > `Link ] inline_t
-val uppercase : 'a inline_t list -> 'a inline_t list = <fun>
+val uppercase : 'a inline_t list -> 'a inline_t list
 |}];;
 
 type ast_t =
@@ -49,13 +50,13 @@ let inlineseq_from_astseq seq =
        | Ast_Mref (lnk, xs) -> Mref (lnk, List.map process_nonlink xs)
    in List.map process_any seq
 ;;
-[%%expect{|
+[%%expect.type {|
 type ast_t =
     Ast_Text of string
   | Ast_Bold of ast_t list
   | Ast_Link of string
   | Ast_Mref of string * ast_t list
-val inlineseq_from_astseq : ast_t list -> inkind inline_t list = <fun>
+val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
 
 (* OK *)
@@ -77,9 +78,9 @@ let inlineseq_from_astseq seq =
      | (Nonlink, Ast_Mref _)      -> assert false
    in List.map (process Maylink) seq
 ;;
-[%%expect{|
+[%%expect.type {|
 type _ linkp = Nonlink : [ `Nonlink ] linkp | Maylink : inkind linkp
-val inlineseq_from_astseq : ast_t list -> inkind inline_t list = <fun>
+val inlineseq_from_astseq : ast_t list -> inkind inline_t list
 |}];;
 
 (* Bad *)
@@ -98,8 +99,7 @@ let rec process : type a. a linkp2 -> ast_t -> a inline_t =
     | (Kind Nonlink, Ast_Mref _)      -> assert false
   in List.map (process (Kind Maylink)) seq
 ;;
-[%%expect{|
-type _ linkp2 = Kind : 'a linkp -> ([< inkind ] as 'a) linkp2
+[%%expect.error {|
 Line 7, characters 35-43:
 7 |     | (Kind _, Ast_Text txt)    -> Text txt
                                        ^^^^^^^^
@@ -109,4 +109,7 @@ Error: This constructor has type "[< inkind > `Nonlink ] inline_t"
        is not compatible with type "a" = "[< `Link | `Nonlink ]"
        The second variant type is bound to "$'a",
        it may not allow the tag(s) "`Nonlink"
+|}]
+[%%expect.type {|
+type _ linkp2 = Kind : 'a linkp -> ([< inkind ] as 'a) linkp2
 |}];;

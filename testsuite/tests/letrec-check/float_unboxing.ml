@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This program is a minimal example which segfault if
    (e1.x <- e2) considers that (e2) is in Return mode,
@@ -12,13 +13,15 @@
 type t = { mutable f: float }
 let g = { f = 0.0 }
 let rec x = (g.f <- y; ()) and y = 2.0;;
-[%%expect{|
-type t = { mutable f : float; }
-val g : t = {f = 0.}
-Line 3, characters 12-26:
-3 | let rec x = (g.f <- y; ()) and y = 2.0;;
-                ^^^^^^^^^^^^^^
+[%%expect.error {|
+Line 12, characters 12-26:
+12 | let rec x = (g.f <- y; ()) and y = 2.0;;
+                 ^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+type t = { mutable f : float; }
+val g : t
 |}];;
 
 (* same example, with object instance variables
@@ -29,9 +32,14 @@ class c = object
     let rec x = (f <- y; ()) and y = 2.0 in f
 end;;
 let _ = print_float (new c)#m;;
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 16-28:
 4 |     let rec x = (f <- y; ()) and y = 2.0 in f
                     ^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+
+Line 6, characters 25-26:
+6 | let _ = print_float (new c)#m;;
+                             ^
+Error: Unbound class "c"
 |}];;

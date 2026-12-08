@@ -1,14 +1,15 @@
 (* TEST
     flags = "-extension layouts_alpha -no-ikinds";
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test printing errors *)
 
 type t : immediate = A of int
-[%%expect {|
-Line 1, characters 0-29:
-1 | type t : immediate = A of int
+[%%expect.error {|
+Line 5, characters 0-29:
+5 | type t : immediate = A of int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "t" is value non_float
          because it's a boxed variant type.
@@ -20,7 +21,7 @@ Error: The layout of type "t" is value non_float
 |}]
 
 type 'a t : immutable_data = A of 'a
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-36:
 1 | type 'a t : immutable_data = A of 'a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -31,7 +32,7 @@ Error: The kind of type "t" is immutable_data with 'a
 |}]
 
 type ('a, 'b) t : immutable_data with 'a = { a : 'a; b : 'b }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-61:
 1 | type ('a, 'b) t : immutable_data with 'a = { a : 'a; b : 'b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -42,7 +43,7 @@ Error: The kind of type "t" is immutable_data with 'a with 'b
 |}]
 
 type 'a t : immutable_data = Foo of 'a @@ portable
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-50:
 1 | type 'a t : immutable_data = Foo of 'a @@ portable
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -64,7 +65,7 @@ type 'a shared_direct : value mod shared with 'a
 type 'a shareable_direct : value mod shareable with 'a
 type 'a reading_direct : value mod reading with 'a
 type 'a read_direct : value mod read with 'a
-[%%expect{|
+[%%expect.type {|
 type 'a shared_direct : value mod shared with 'a
 type 'a shareable_direct : value mod shareable with 'a
 type 'a reading_direct : value mod reading with 'a
@@ -80,7 +81,7 @@ type read_with : immutable_data with middle_payload @@ read
 type write_with : immutable_data with middle_payload @@ write
 type reading_with : immutable_data with middle_payload @@ reading
 type writing_with : immutable_data with middle_payload @@ writing
-[%%expect {|
+[%%expect.type {|
 type middle_payload
 type shared_with : immutable_data with middle_payload @@ shared
 type corrupted_with : immutable_data with middle_payload @@ corrupted
@@ -97,7 +98,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t = Foo of 'a
@@ -119,7 +120,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a @@ contended many
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t = Foo of 'a @@ contended many
@@ -153,7 +154,7 @@ end = struct
     type a
     type t = Foo of a | Bar of a @@ contended
 end
-[%%expect {|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |     type a
@@ -181,9 +182,7 @@ Error: Signature mismatch:
 type a
 type ('a : immutable_data) t
 let f () : a t = failwith ""
-[%%expect {|
-type a
-type ('a : immutable_data) t
+[%%expect.error {|
 Line 3, characters 11-12:
 3 | let f () : a t = failwith ""
                ^
@@ -195,13 +194,15 @@ Error: This type "a" should be an instance of type "('a : immutable_data)"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+type a
+type ('a : immutable_data) t
+|}]
 
 type a = int ref
 type ('a : immutable_data) t
 let f () : a t = failwith ""
-[%%expect {|
-type a = int ref
-type ('a : immutable_data) t
+[%%expect.error {|
 Line 3, characters 11-12:
 3 | let f () : a t = failwith ""
                ^
@@ -210,9 +211,12 @@ Error: This type "a" = "int ref" should be an instance of type
        The kind of a is mutable_data.
        But the kind of a must be a subkind of immutable_data
          because of the definition of t at line 2, characters 0-28.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 type a = int ref
+
 type ('a : immutable_data) t
+
 Line 3, characters 11-12:
 3 | let f () : a t = failwith ""
                ^
@@ -228,13 +232,15 @@ Error: This type "a" = "int ref" should be an instance of type
          statefulness: mod stateless with int ≰ mod stateless
          visibility: mod read_write ≰ mod immutable
 |}]
+[%%expect.type {|
+type a = int ref
+type ('a : immutable_data) t
+|}]
 
 type 'a u = Foo of 'a @@ portable
 type ('a : immutable_data) t
 let f () : (int -> int) u t = failwith ""
-[%%expect {|
-type 'a u = Foo of 'a @@ portable
-type ('a : immutable_data) t
+[%%expect.error {|
 Line 3, characters 11-25:
 3 | let f () : (int -> int) u t = failwith ""
                ^^^^^^^^^^^^^^
@@ -244,9 +250,12 @@ Error: This type "(int -> int) u" should be an instance of type
          because of the definition of u at line 1, characters 0-33.
        But the kind of (int -> int) u must be a subkind of immutable_data
          because of the definition of t at line 2, characters 0-28.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 type 'a u = Foo of 'a @@ portable
+
 type ('a : immutable_data) t
+
 Line 3, characters 11-25:
 3 | let f () : (int -> int) u t = failwith ""
                ^^^^^^^^^^^^^^
@@ -266,13 +275,17 @@ Error: This type "(int -> int) u" should be an instance of type
          statefulness: mod stateless with int -> int ≰ mod stateless
          visibility: mod immutable with int -> int ≰ mod immutable
 |}]
+[%%expect.type {|
+type 'a u = Foo of 'a @@ portable
+type ('a : immutable_data) t
+|}]
 
 module M : sig
   type t : value mod portable
 end = struct
   type t : value mod contended
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t : value mod contended
@@ -297,7 +310,7 @@ module M : sig
 end = struct
   type 'a t : value mod contended with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod contended with 'a
@@ -323,7 +336,7 @@ module M : sig
 end = struct
   type 'a t : value mod contended with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod contended with 'a
@@ -349,7 +362,7 @@ module M : sig
 end = struct
   type 'a t : value mod portable with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod portable with 'a
@@ -374,7 +387,7 @@ module M : sig
 end = struct
   type 'a t : mutable_data with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : mutable_data with 'a
@@ -405,7 +418,7 @@ module M : sig
 end = struct
   type 'a t : value mod portable with 'a @@ portable with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod portable with 'a @@ portable with 'a
@@ -431,8 +444,7 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a t_mutable
 end
-[%%expect {|
-type 'a t_mutable : mutable_data with 'a
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   type 'a t : immutable_data with 'a t_mutable
@@ -451,13 +463,16 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of immutable_data with 'a
          because of the definition of t at line 3, characters 2-56.
 |}]
+[%%expect.type {|
+type 'a t_mutable : mutable_data with 'a
+|}]
 
 module M : sig
   type 'a t : immutable_data with 'a list with 'a option
 end = struct
   type 'a t : immutable_data with 'a ref
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : immutable_data with 'a ref

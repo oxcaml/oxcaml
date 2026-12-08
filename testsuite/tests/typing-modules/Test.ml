@@ -1,19 +1,20 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* with module *)
 
 module type S = sig type t and s = t end;;
 module type S' = S with type t := int;;
-[%%expect{|
+[%%expect.type {|
 module type S = sig type t and s = t end
 module type S' = sig type s = int end
 |}];;
 
 module type S = sig module rec M : sig end and N : sig end end;;
 module type S' = S with module M := String;;
-[%%expect{|
+[%%expect.type {|
 module type S = sig module rec M : sig end and N : sig end end
 module type S' = sig module rec N : sig end end
 |}];;
@@ -42,7 +43,7 @@ type -'a t
 class type c = object method m : [ `A ] t end;;
 module M : sig val v : (#c as 'a) -> 'a end =
   struct let v x = ignore (x :> c); x end;;
-[%%expect{|
+[%%expect.type {|
 type -'a t
 class type c = object method m : [ `A ] t end
 module M : sig val v : (#c as 'a) -> 'a end
@@ -51,15 +52,15 @@ module M : sig val v : (#c as 'a) -> 'a end
 (* PR#4838 *)
 
 let id = let module M = struct end in fun x -> x;;
-[%%expect{|
-val id : 'a -> 'a = <fun>
+[%%expect.type {|
+val id : 'a -> 'a
 |}];;
 
 (* PR#4511 *)
 
 let ko = let module M = struct end in fun _ -> ();;
-[%%expect{|
-val ko : 'a -> unit = <fun>
+[%%expect.type {|
+val ko : 'a -> unit
 |}];;
 
 (* PR#5993 *)
@@ -67,7 +68,7 @@ val ko : 'a -> unit = <fun>
 module M : sig type -'a t = private int end =
   struct type +'a t = private int end
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-37:
 2 |   struct type +'a t = private int end
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -88,9 +89,7 @@ Error: Signature mismatch:
 module type A = sig type t = X of int end;;
 type u = X of bool;;
 module type B = A with type t = u;; (* fail *)
-[%%expect{|
-module type A = sig type t = X of int end
-type u = X of bool
+[%%expect.error {|
 Line 3, characters 23-33:
 3 | module type B = A with type t = u;; (* fail *)
                            ^^^^^^^^^^
@@ -100,13 +99,17 @@ Error: This variant or record definition does not match that of type "u"
        is not the same as:
          "X of int"
        The type "bool" is not equal to the type "int"
+|}]
+[%%expect.type {|
+module type A = sig type t = X of int end
+type u = X of bool
 |}];;
 
 (* PR#5815 *)
 (* ---> duplicated exception name is now an error *)
 
 module type S = sig exception Foo of int  exception Foo of bool end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 42-63:
 1 | module type S = sig exception Foo of int  exception Foo of bool end;;
                                               ^^^^^^^^^^^^^^^^^^^^^
@@ -118,21 +121,23 @@ Error: Multiple definition of the extension constructor name "Foo".
 
 module F(X : sig end) = struct let x = 3 end;;
 F.x;; (* fail *)
-[%%expect{|
-module F : functor (X : sig end) -> sig val x : int end
+[%%expect.error {|
 Line 2, characters 0-1:
 2 | F.x;; (* fail *)
     ^
 Error: The module "F" is a functor, it cannot have any components
+|}]
+[%%expect.type {|
+module F : functor (X : sig end) -> sig val x : int end
 |}];;
 
 type t = ..;;
-[%%expect{|
+[%%expect.type {|
 type t = ..
 |}];;
 
 module M : sig type t += E end = struct type t += E of int end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 33-62:
 1 | module M : sig type t += E end = struct type t += E of int end;;
                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -153,7 +158,7 @@ Error: Signature mismatch:
 |}];;
 
 module M : sig type t += E of char end = struct type t += E of int end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 41-70:
 1 | module M : sig type t += E of char end = struct type t += E of int end;;
                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -174,7 +179,7 @@ Error: Signature mismatch:
 |}];;
 
 module M : sig type t += C of int end = struct type t += E of int end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-69:
 1 | module M : sig type t += C of int end = struct type t += E of int end;;
                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -191,7 +196,7 @@ module M : sig
 end = struct
   type t += E of int
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t += E of int

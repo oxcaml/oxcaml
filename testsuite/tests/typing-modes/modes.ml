@@ -1,19 +1,20 @@
 (* TEST
  flags = "-w -220";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Let bindings *)
 let foo : string @ local unique = "hello"
-[%%expect{|
-Line 1, characters 4-41:
-1 | let foo : string @ local unique = "hello"
+[%%expect.error {|
+Line 4, characters 4-41:
+4 | let foo : string @ local unique = "hello"
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo @ local unique = "hello"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 4-32:
 1 | let foo @ local unique = "hello"
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -21,7 +22,7 @@ Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo : 'a. ('a -> 'a) @ local unique = fun x -> x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 4-52:
 1 | let foo : 'a. ('a -> 'a) @ local unique = fun x -> x
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -29,12 +30,12 @@ Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo : type a. (a -> a) @ unique = fun x -> x
-[%%expect{|
-val foo : 'a -> 'a = <fun>
+[%%expect.type {|
+val foo : 'a -> 'a
 |}]
 
 let (x, y) @ local unique = "hello", "world"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 4-44:
 1 | let (x, y) @ local unique = "hello", "world"
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -42,7 +43,7 @@ Error: This value is "local" but is expected to be "global".
 |}]
 
 let (x, y) : _ @ local unique = "hello", "world"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 4-48:
 1 | let (x, y) : _ @ local unique = "hello", "world"
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -50,7 +51,7 @@ Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo @ foo = "hello"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 10-13:
 1 | let foo @ foo = "hello"
               ^^^
@@ -60,7 +61,7 @@ Error: Unrecognized mode foo.
 let foo () =
   let bar @ local local = "hello" in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-23:
 2 |   let bar @ local local = "hello" in
                       ^^^^^
@@ -68,7 +69,7 @@ Error: The locality axis has already been specified.
 |}]
 
 let foo a b @ local = ("hello" : @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-41:
 1 | let foo a b @ local = ("hello" : @ local)
                           ^^^^^^^^^^^^^^^^^^^
@@ -79,7 +80,7 @@ Error: This value is "local"
 |}]
 
 let foo = fun a b @ local -> ("hello" : @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-48:
 1 | let foo = fun a b @ local -> ("hello" : @ local)
                                  ^^^^^^^^^^^^^^^^^^^
@@ -90,18 +91,18 @@ Error: This value is "local"
 |}]
 
 let foo a b @ local = exclave_ "hello"
-[%%expect{|
-val foo : 'a -> 'b -> string @ local = <fun>
+[%%expect.type {|
+val foo : 'a -> 'b -> string @ local
 |}]
 
 let foo = fun a b @ local -> exclave_ "hello"
-[%%expect{|
-val foo : 'a -> 'b -> string @ local = <fun>
+[%%expect.type {|
+val foo : 'a -> 'b -> string @ local
 |}]
 
 
 let foo a b @ local = (42 : @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-36:
 1 | let foo a b @ local = (42 : @ local)
                           ^^^^^^^^^^^^^^
@@ -112,7 +113,7 @@ Error: This value is "local"
 |}]
 
 let foo = fun a b @ local -> (42 : @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-43:
 1 | let foo = fun a b @ local -> (42 : @ local)
                                  ^^^^^^^^^^^^^^
@@ -123,17 +124,17 @@ Error: This value is "local"
 |}]
 
 let foo a b : int @ local = (42 : @ local)
-[%%expect{|
-val foo : 'a -> 'b -> int @ local = <fun>
+[%%expect.type {|
+val foo : 'a -> 'b -> int @ local
 |}]
 
 let foo = fun a b @ local -> exclave_ 42
-[%%expect{|
-val foo : 'a -> 'b -> int @ local = <fun>
+[%%expect.type {|
+val foo : 'a -> 'b -> int @ local
 |}]
 
 let foo a b @ local = (42 : @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-36:
 1 | let foo a b @ local = (42 : @ local)
                           ^^^^^^^^^^^^^^
@@ -144,7 +145,7 @@ Error: This value is "local"
 |}]
 
 let foo = fun a b @ local -> (42 : @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-43:
 1 | let foo = fun a b @ local -> (42 : @ local)
                                  ^^^^^^^^^^^^^^
@@ -158,8 +159,8 @@ Error: This value is "local"
 (* the return mode annotation is used to interpret the return type annotation, giving the
     expected currying behavior *)
 let foo a : (string -> string -> unit) @ local = fun b c -> ()
-[%%expect{|
-val foo : 'a -> (string -> string -> unit) @ local = <fun>
+[%%expect.type {|
+val foo : 'a -> (string -> string -> unit) @ local
 |}]
 
 (* the return mode annotation overrides the whole-function mode annotation, even when they
@@ -168,13 +169,13 @@ val foo : 'a -> (string -> string -> unit) @ local = <fun>
 let bar () = exclave_
   let (foo @ local) a : (string -> string -> unit) @ nonportable = fun b c -> () in
   foo
-[%%expect{|
-val bar : unit -> ('a -> (string -> string -> unit)) @ local = <fun>
+[%%expect.type {|
+val bar : unit -> ('a -> (string -> string -> unit)) @ local
 |}]
 
 (* Expressions *)
 let foo = ("hello" : _ @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 10-31:
 1 | let foo = ("hello" : _ @ local)
               ^^^^^^^^^^^^^^^^^^^^^
@@ -183,7 +184,7 @@ Error: This value is "local" but is expected to be "global".
 
 (* this is not mode annotation *)
 let foo = ("hello" @ local)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 11-18:
 1 | let foo = ("hello" @ local)
                ^^^^^^^
@@ -263,25 +264,25 @@ Error: Found a aliased value where a unique value was expected
 
 (* arrow types *)
 type r = string @ local unique once -> string @ local unique once
-[%%expect{|
+[%%expect.type {|
 type r = string @ local once unique -> string @ local once unique
 |}]
 
 type r = string * y:string @ local unique once -> string * w:string @ local once
-[%%expect{|
+[%%expect.type {|
 type r =
     string * y:string @ local once unique -> string * w:string @ local once
 |}]
 
 type r = x:string * y:string @ local unique once -> string * w:string @ local once
-[%%expect{|
+[%%expect.type {|
 type r =
     x:string * y:string @ local once unique -> string * w:string @ local once
 |}]
 
 
 type r = string @ local foo -> string
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 24-27:
 1 | type r = string @ local foo -> string
                             ^^^
@@ -289,7 +290,7 @@ Error: Unrecognized mode foo.
 |}]
 
 type r = string @ local local -> string
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 24-29:
 1 | type r = string @ local local -> string
                             ^^^^^
@@ -298,22 +299,22 @@ Error: The locality axis has already been specified.
 
 (* Mixing legacy and new modes *)
 type r = string @ local unique once -> string
-[%%expect{|
+[%%expect.type {|
 type r = string @ local once unique -> string
 |}]
 
 type r = string @ local unique once portable contended -> string
-[%%expect{|
+[%%expect.type {|
 type r = string @ local once unique portable contended -> string
 |}]
 
 type r = string @ local unique once portable contended -> string
-[%%expect{|
+[%%expect.type {|
 type r = string @ local once unique portable contended -> string
 |}]
 
 type r = string @ local unique once nonportable uncontended -> string
-[%%expect{|
+[%%expect.type {|
 type r = string @ local once unique -> string
 |}]
 
@@ -321,12 +322,12 @@ type r = string @ local once unique -> string
 (* modality on constructor arguments and record fields *)
 
 type t = Foo of string @@ global * string @@ global
-[%%expect{|
+[%%expect.type {|
 type t = Foo of string @@ global * string @@ global
 |}]
 
 type t = Foo of string @@ foo
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-29:
 1 | type t = Foo of string @@ foo
                               ^^^
@@ -334,21 +335,21 @@ Error: Unrecognized modality foo.
 |}]
 
 type t = Foo of string @@ global global
-[%%expect{|
+[%%expect.type {|
 type t = Foo of string @@ global
 |}]
 
 type r = {
   x : string @@ global
 }
-[%%expect{|
+[%%expect.type {|
 type r = { x : string @@ global; }
 |}]
 
 type r = {
   x : string @@ foo
 }
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 16-19:
 2 |   x : string @@ foo
                     ^^^
@@ -358,7 +359,7 @@ Error: Unrecognized modality foo.
 type r = {
   x : string @@ global global
 }
-[%%expect{|
+[%%expect.type {|
 type r = { x : string @@ global; }
 |}]
 
@@ -366,26 +367,26 @@ type r = { x : string @@ global; }
 type r = {
   x : string @@ global aliased
 }
-[%%expect{|
+[%%expect.type {|
 type r = { x : string @@ global; }
 |}]
 
 type r = {
   x : string @@ aliased global many
 }
-[%%expect{|
+[%%expect.type {|
 type r = { x : string @@ global many; }
 |}]
 
 type r = {
   x : string @@ aliased global many aliased
 }
-[%%expect{|
+[%%expect.type {|
 type r = { x : string @@ global many; }
 |}]
 
 type r = Foo of string @@ global aliased many
-[%%expect{|
+[%%expect.type {|
 type r = Foo of string @@ global many
 |}]
 
@@ -394,7 +395,7 @@ type r = Foo of string @@ global many
 type r = {
   mutable x : string @@ global unyielding aliased many
 }
-[%%expect{|
+[%%expect.type {|
 type r = { mutable x : string; }
 |}]
 
@@ -402,21 +403,23 @@ type r = { mutable x : string; }
 (* patterns *)
 
 let foo ?(x @ local unique once = 42) () = ()
-[%%expect{|
-val foo : ?x:int @ local once unique -> (unit -> unit) @ local = <fun>
-|}, Principal{|
-val foo : ?x:int @ local once unique -> unit -> unit = <fun>
+[%%expect.principal {|
+val foo : ?x:int @ local once unique -> unit -> unit
+|}]
+[%%expect.type {|
+val foo : ?x:int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?(x : _ @ local unique once = 42) () = ()
-[%%expect{|
-val foo : ?x:int @ local once unique -> (unit -> unit) @ local = <fun>
-|}, Principal{|
-val foo : ?x:int @ local once unique -> unit -> unit = <fun>
+[%%expect.principal {|
+val foo : ?x:int @ local once unique -> unit -> unit
+|}]
+[%%expect.type {|
+val foo : ?x:int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 10-48:
 1 | let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -424,21 +427,23 @@ Error: Optional parameters cannot be polymorphic
 |}]
 
 let foo ?x:((x,y) @ local unique once = (42, 42)) () = ()
-[%%expect{|
-val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local = <fun>
-|}, Principal{|
-val foo : ?x:int * int @ local once unique -> unit -> unit = <fun>
+[%%expect.principal {|
+val foo : ?x:int * int @ local once unique -> unit -> unit
+|}]
+[%%expect.type {|
+val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?x:((x,y) : _ @ local unique once = (42, 42)) () = ()
-[%%expect{|
-val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local = <fun>
-|}, Principal{|
-val foo : ?x:int * int @ local once unique -> unit -> unit = <fun>
+[%%expect.principal {|
+val foo : ?x:int * int @ local once unique -> unit -> unit
+|}]
+[%%expect.type {|
+val foo : ?x:int * int @ local once unique -> (unit -> unit) @ local
 |}]
 
 let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-51:
 1 | let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -450,14 +455,14 @@ Error: Optional parameters cannot be polymorphic
 let foo () =
   let bar @ unique local once = () in
   bar
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
   let bar @ unique local foo = () in
   bar
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 25-28:
 2 |   let bar @ unique local foo = () in
                              ^^^
@@ -468,8 +473,8 @@ let foo () =
   let (bar @ local) a b = () in
   bar 42 24;
   ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (*
@@ -479,32 +484,34 @@ val foo : unit -> unit = <fun>
 let use_local (f : (_ -> _ -> _) @ local) x y =
   f x y
 let result = use_local (^) "hello" " world"
-[%%expect{|
-val use_local : ('a -> 'b -> 'c) @ local -> 'a -> 'b -> 'c = <fun>
-val result : string = "hello world"
+[%%expect.type {|
+val use_local : ('a -> 'b -> 'c) @ local -> 'a -> 'b -> 'c
+val result : string
 |}]
 
 let use_local_ret (f : _ -> _ @ local) x y =
   let _ = f x in ()
 let global_ret : string -> string @ global = fun x -> x
 let result = use_local_ret global_ret "hello"
-[%%expect{|
-val use_local_ret : ('a -> 'b @ local) -> 'a -> 'c -> unit = <fun>
-val global_ret : string -> string = <fun>
-val result : '_weak1 -> unit = <fun>
+[%%expect.type {|
+val use_local_ret : ('a -> 'b @ local) -> 'a -> 'c -> unit
+val global_ret : string -> string
+val result : '_weak1 -> unit
 |}]
 
 let use_global_ret (f : _ -> _ @ global) x = lazy (f x)
 let local_ret a = exclave_ (Some a)
 let bad_use = use_global_ret local_ret "hello"
-[%%expect{|
-val use_global_ret : ('a -> 'b) -> 'a -> 'b lazy_t = <fun>
-val local_ret : 'a -> 'a option @ local = <fun>
+[%%expect.error {|
 Line 3, characters 29-38:
 3 | let bad_use = use_global_ret local_ret "hello"
                                  ^^^^^^^^^
 Error: The value "local_ret" has type "'a -> 'a option @ local"
        but an expression was expected of type "'b -> 'c"
+|}]
+[%%expect.type {|
+val use_global_ret : ('a -> 'b) -> 'a -> 'b lazy_t
+val local_ret : 'a -> 'a option @ local
 |}]
 
 let use_nonportable_ret (f : _ -> (_ -> _) @ nonportable) x y =
@@ -512,10 +519,10 @@ let use_nonportable_ret (f : _ -> (_ -> _) @ nonportable) x y =
 let portable_ret : string -> (string -> string) @ portable =
   fun x y -> y
 let result = use_nonportable_ret portable_ret "hello" " world"
-[%%expect{|
-val use_nonportable_ret : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c = <fun>
-val portable_ret : string -> (string -> string) @ portable = <fun>
-val result : string = " world"
+[%%expect.type {|
+val use_nonportable_ret : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c
+val portable_ret : string -> (string -> string) @ portable
+val result : string
 |}]
 
 let use_portable_ret (f : _ -> (_ -> _) @ portable) x y =
@@ -523,15 +530,16 @@ let use_portable_ret (f : _ -> (_ -> _) @ portable) x y =
 let nonportable_ret : string -> (string -> string) @ nonportable =
   fun x y -> x ^ y
 let bad_use = use_portable_ret nonportable_ret "hello" " world"
-[%%expect{|
-val use_portable_ret : ('a -> ('b -> 'c) @ portable) -> 'a -> 'b -> 'c lazy_t =
-  <fun>
-val nonportable_ret : string -> string -> string = <fun>
+[%%expect.error {|
 Line 5, characters 31-46:
 5 | let bad_use = use_portable_ret nonportable_ret "hello" " world"
                                    ^^^^^^^^^^^^^^^
 Error: The value "nonportable_ret" has type "string -> string -> string"
        but an expression was expected of type "'a -> ('b -> 'c) @ portable"
+|}]
+[%%expect.type {|
+val use_portable_ret : ('a -> ('b -> 'c) @ portable) -> 'a -> 'b -> 'c lazy_t
+val nonportable_ret : string -> string -> string
 |}]
 
 let use_contended_ret (f : _ -> _ @ contended) x =
@@ -539,10 +547,10 @@ let use_contended_ret (f : _ -> _ @ contended) x =
 let uncontended_ret : string -> string @ uncontended =
   fun x -> x
 let result = use_contended_ret uncontended_ret "hello"
-[%%expect{|
-val use_contended_ret : ('a -> 'b @ contended) -> 'a -> unit = <fun>
-val uncontended_ret : string -> string = <fun>
-val result : unit = ()
+[%%expect.type {|
+val use_contended_ret : ('a -> 'b @ contended) -> 'a -> unit
+val uncontended_ret : string -> string
+val result : unit
 |}]
 
 let use_uncontended_ret (f : _ -> _ @ uncontended) x =
@@ -550,14 +558,16 @@ let use_uncontended_ret (f : _ -> _ @ uncontended) x =
 let contended_ret : string -> string @ contended =
   fun x -> x
 let bad_use = use_uncontended_ret contended_ret "hello"
-[%%expect{|
-val use_uncontended_ret : ('a -> 'b) -> 'a -> unit = <fun>
-val contended_ret : string -> string @ contended = <fun>
+[%%expect.error {|
 Line 5, characters 34-47:
 5 | let bad_use = use_uncontended_ret contended_ret "hello"
                                       ^^^^^^^^^^^^^
 Error: The value "contended_ret" has type "string -> string @ contended"
        but an expression was expected of type "'a -> 'b"
+|}]
+[%%expect.type {|
+val use_uncontended_ret : ('a -> 'b) -> 'a -> unit
+val contended_ret : string -> string @ contended
 |}]
 
 (*
@@ -572,26 +582,26 @@ let foo x y = x +. y
 let bar (x @ local) (y @ local) = let _ = x +. y in ()
 
 let result = use_local foo 1. 2.
-[%%expect{|
-val use_local : ('a -> 'b -> 'c) @ local -> 'a -> 'b -> 'c = <fun>
-val use_global : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c = <fun>
-val foo : float -> float -> float = <fun>
-val bar : float @ local -> float @ local -> unit = <fun>
-val result : float = 3.
+[%%expect.type {|
+val use_local : ('a -> 'b -> 'c) @ local -> 'a -> 'b -> 'c
+val use_global : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c
+val foo : float -> float -> float
+val bar : float @ local -> float @ local -> unit
+val result : float
 |}]
 
 let result = use_local bar 1. 2.
-[%%expect{|
-val result : unit = ()
+[%%expect.type {|
+val result : unit
 |}]
 
 let result = use_global foo 1. 2.
-[%%expect{|
-val result : float = 3.
+[%%expect.type {|
+val result : float
 |}]
 
 let result = use_global bar 1. 2.
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 24-27:
 1 | let result = use_global bar 1. 2.
                             ^^^
@@ -602,59 +612,62 @@ Error: The value "bar" has type "float @ local -> float @ local -> unit"
 let use_portable_arg (f : (_ -> _) @ portable -> _) g = f g
 let nonportable_arg (f @ nonportable) = f ()
 let result = use_portable_arg nonportable_arg (fun () -> ())
-[%%expect{|
+[%%expect.type {|
 val use_portable_arg :
   ('a : any) ('b : any) 'c.
-    (('a -> 'b) @ portable -> 'c) -> ('a -> 'b) @ portable -> 'c =
-  <fun>
-val nonportable_arg : (unit -> 'a) -> 'a = <fun>
-val result : unit = ()
+    (('a -> 'b) @ portable -> 'c) -> ('a -> 'b) @ portable -> 'c
+val nonportable_arg : (unit -> 'a) -> 'a
+val result : unit
 |}]
 
 let use_nonportable_arg (f : (_ -> _) @ nonportable -> _) g = f g
 let portable_arg (f @ portable) = f ()
 let bad_use = use_nonportable_arg portable_arg (fun () -> ())
-[%%expect{|
-val use_nonportable_arg :
-  ('a : any) ('b : any) 'c. (('a -> 'b) -> 'c) -> ('a -> 'b) -> 'c = <fun>
-val portable_arg : (unit -> 'a) @ portable -> 'a = <fun>
+[%%expect.error {|
 Line 3, characters 34-46:
 3 | let bad_use = use_nonportable_arg portable_arg (fun () -> ())
                                       ^^^^^^^^^^^^
 Error: The value "portable_arg" has type "(unit -> 'a) @ portable -> 'a"
        but an expression was expected of type "('b -> 'c) -> 'd"
 |}]
+[%%expect.type {|
+val use_nonportable_arg :
+  ('a : any) ('b : any) 'c. (('a -> 'b) -> 'c) -> ('a -> 'b) -> 'c
+val portable_arg : (unit -> 'a) @ portable -> 'a
+|}]
 
 let use_uncontended_arg (f : _ @ uncontended -> _) x = f x
 let contended_arg (x @ contended) = ()
 let result = use_uncontended_arg contended_arg ()
-[%%expect{|
-val use_uncontended_arg : ('a -> 'b) -> 'a -> 'b = <fun>
-val contended_arg : 'a @ contended -> unit = <fun>
-val result : unit = ()
+[%%expect.type {|
+val use_uncontended_arg : ('a -> 'b) -> 'a -> 'b
+val contended_arg : 'a @ contended -> unit
+val result : unit
 |}]
 
 let use_contended_arg (f : _ @ contended -> _) x = f x
 let uncontended_arg (x @ uncontended) = ()
 let bad_use = use_contended_arg uncontended_arg ()
-[%%expect{|
-val use_contended_arg : ('a @ contended -> 'b) -> 'a -> 'b = <fun>
-val uncontended_arg : 'a -> unit = <fun>
+[%%expect.error {|
 Line 3, characters 32-47:
 3 | let bad_use = use_contended_arg uncontended_arg ()
                                     ^^^^^^^^^^^^^^^
 Error: The value "uncontended_arg" has type "'a -> unit"
        but an expression was expected of type "'b @ contended -> 'c"
 |}]
+[%%expect.type {|
+val use_contended_arg : ('a @ contended -> 'b) -> 'a -> 'b
+val uncontended_arg : 'a -> unit
+|}]
 
 let f : unit -> (unit -> string) @ local = fun () -> fun () -> "hello"
-[%%expect{|
-val f : unit -> (unit -> string) @ local = <fun>
+[%%expect.type {|
+val f : unit -> (unit -> string) @ local
 |}]
 
 (* type error should preempt the mode error *)
 let _ : string @ global = f ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-30:
 1 | let _ : string @ global = f ()
                               ^^^^

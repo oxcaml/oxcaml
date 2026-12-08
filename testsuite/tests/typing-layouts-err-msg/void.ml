@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (**********************)
 (* Void layout errors *)

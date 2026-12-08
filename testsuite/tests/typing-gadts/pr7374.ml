@@ -1,13 +1,14 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a, 'b) eq = Refl : ('a, 'a) eq
 
 module type S = sig
   type 'a t constraint 'a = [`Rec of 'b]
 end;;
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) eq = Refl : ('a, 'a) eq
 module type S = sig type 'a t constraint 'a = [ `Rec of 'b ] end
 |}]
@@ -20,7 +21,7 @@ end = struct
   let uniq : type a . (a, [`Rec of a] X.t) eq -> (a, t) eq =
     fun Refl -> Refl
 end;; (* should fail *)
-[%%expect{|
+[%%expect.error {|
 Line 7, characters 16-20:
 7 |     fun Refl -> Refl
                     ^^^^
@@ -38,12 +39,19 @@ let magic : type a b. a -> b =
   fun x ->
     let Refl = (Bad.uniq Refl : (a,Bad.t) eq) in
     let Refl = (Bad.uniq Refl : (b,Bad.t) eq) in x
-[%%expect{|
-module Id : sig type 'a t = 'b constraint 'a = [ `Rec of 'b ] end
+[%%expect.error {|
 Line 4, characters 13-16:
 4 | module Bad = Fix(Id)
                  ^^^
 Error: Unbound module "Fix"
+
+Line 7, characters 35-38:
+7 |     let Refl = (Bad.uniq Refl : (a,Bad.t) eq) in
+                                       ^^^
+Error: Unbound module "Bad"
+|}]
+[%%expect.type {|
+module Id : sig type 'a t = 'b constraint 'a = [ `Rec of 'b ] end
 |}]
 
 (* addendum: ensure that hidden paths are checked too *)
@@ -52,7 +60,7 @@ module F (X : sig type 'a t end) = struct
   let f : type a b. (a, b t) eq -> (b, a t) eq -> (a, a t t) eq =
     fun Refl Refl -> Refl;;
 end;; (* should fail *)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 21-25:
 4 |     fun Refl Refl -> Refl;;
                          ^^^^

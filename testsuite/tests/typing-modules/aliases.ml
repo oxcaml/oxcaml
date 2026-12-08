@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module C = Char;;
 C.chr 66;;
@@ -10,9 +11,9 @@ C'.chr 66;;
 
 module C3 = struct include Char end;;
 C3.chr 66;;
-[%%expect{|
+[%%expect.type {|
 module C = Char
-- : char = 'B'
+- : char
 module C' :
   sig
     type t = char
@@ -51,7 +52,7 @@ module C' :
     val hash : t -> int @@ portable
     external unsafe_chr : int -> char @@ portable = "%identity"
   end
-- : char = 'B'
+- : char
 module C3 :
   sig
     type t = char
@@ -67,20 +68,20 @@ module C3 :
     val hash : t -> int
     external unsafe_chr : int -> char = "%identity"
   end
-- : char = 'B'
+- : char
 |}];;
 
 let f x = let module M = struct module L = List end in M.L.length x;;
 let g x = let module L = List in L.length (L.map succ x);;
-[%%expect{|
-val f : 'a list -> int = <fun>
-val g : int list -> int = <fun>
+[%%expect.type {|
+val f : 'a list -> int
+val g : int list -> int
 |}];;
 
 module F(X:sig end) = Char;;
 module C4 = F(struct end);;
 C4.chr 66;;
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (X : sig end) ->
     sig
@@ -112,12 +113,12 @@ module C4 :
     val hash : t -> int @@ portable
     external unsafe_chr : int -> char @@ portable = "%identity"
   end
-- : char = 'B'
+- : char
 |}];;
 
 module G(X:sig end) = struct module M = X end;; (* does not alias X *)
 module M = G(struct end);;
-[%%expect{|
+[%%expect.type {|
 module G : functor (X : sig end) -> sig module M : sig end end
 module M : sig module M : sig end end
 |}];;
@@ -127,9 +128,9 @@ module M' = struct
   module N' = N
 end;;
 M'.N'.x;;
-[%%expect{|
+[%%expect.type {|
 module M' : sig module N : sig val x : int end module N' = N end
-- : int = 1
+- : int
 |}];;
 
 module M'' : sig module N' : sig val x : int end end = M';;
@@ -139,14 +140,14 @@ module M3 : sig module N' : sig val x : int end end = struct include M' end;;
 M3.N'.x;;
 module M3' : sig module N' : sig val x : int end end = M2;;
 M3'.N'.x;;
-[%%expect{|
+[%%expect.type {|
 module M'' : sig module N' : sig val x : int end end
-- : int = 1
+- : int
 module M2 : sig module N = M'.N module N' = N end
 module M3 : sig module N' : sig val x : int end end
-- : int = 1
+- : int
 module M3' : sig module N' : sig val x : int end end
-- : int = 1
+- : int
 |}];;
 
 module M4 : sig module N' : sig val x : int end end = struct
@@ -154,9 +155,9 @@ module M4 : sig module N' : sig val x : int end end = struct
   module N' = N
 end;;
 M4.N'.x;;
-[%%expect{|
+[%%expect.type {|
 module M4 : sig module N' : sig val x : int end end
-- : int = 1
+- : int
 |}];;
 
 module F(X:sig end) = struct
@@ -166,13 +167,13 @@ end;;
 module G : functor(X:sig end) -> sig module N' : sig val x : int end end = F;;
 module M5 = G(struct end);;
 M5.N'.x;;
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (X : sig end) ->
     sig module N : sig val x : int end module N' = N end
 module G : functor (X : sig end) -> sig module N' : sig val x : int end end
 module M5 : sig module N' : sig val x : int end end
-- : int = 1
+- : int
 |}];;
 
 module M = struct
@@ -189,7 +190,7 @@ M2.N'.x;;
 
 open M;;
 N'.x;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module D : sig val y : int end
@@ -197,10 +198,10 @@ module M :
     module N' = N
   end
 module M1 : sig module N : sig val x : int end module N' = N end
-- : int = 1
+- : int
 module M2 : sig module N' : sig val x : int end end
-- : int = 1
-- : int = 1
+- : int
+- : int
 |}];;
 
 module M = struct
@@ -214,27 +215,27 @@ M1.C'.escaped 'A';;
 module M2 : sig module C' : sig val chr : int -> char end end =
   (M : sig module C : sig val chr : int -> char end module C' = C end);;
 M2.C'.chr 66;;
-[%%expect{|
+[%%expect.type {|
 module M : sig module C = Char module C' = C end
 module M1 :
   sig module C : sig val escaped : char -> string end module C' = C end
-- : string = "A"
+- : string
 module M2 : sig module C' : sig val chr : int -> char end end
-- : char = 'B'
+- : char
 |}];;
 
 StdLabels.List.map;;
-[%%expect{|
-- : f:('a -> 'b) -> 'a list -> 'b list = <fun>
+[%%expect.type {|
+- : f:('a -> 'b) -> 'a list -> 'b list
 |}];;
 
 module Q = Queue;;
 exception QE = Q.Empty;;
 try Q.pop (Q.create ()) with QE -> "Ok";;
-[%%expect{|
+[%%expect.type {|
 module Q = Queue
 exception QE
-- : string = "Ok"
+- : string
 |}];;
 
 module type Complex = module type of Complex with type t = Complex.t;;
@@ -243,7 +244,7 @@ module M : sig module C : Complex end = struct module C = Complex end;;
 module C = Complex;;
 C.one.Complex.re;;
 include C;;
-[%%expect{|
+[%%expect.type {|
 module type Complex =
   sig
     type t = Complex.t = { re : float; im : float; }
@@ -268,30 +269,30 @@ module type Complex =
   end
 module M : sig module C : Complex end
 module C = Complex
-- : float = 1.
+- : float
 type t = Complex.t = { re : float; im : float; }
-val zero : t = {re = 0.; im = 0.}
-val one : t = {re = 1.; im = 0.}
-val i : t = {re = 0.; im = 1.}
-val neg : t -> t = <fun>
-val conj : t -> t = <fun>
-val add : t -> t -> t = <fun>
-val sub : t -> t -> t = <fun>
-val mul : t -> t -> t = <fun>
-val inv : t -> t = <fun>
-val div : t -> t -> t = <fun>
-val sqrt : t -> t = <fun>
-val norm2 : t -> float = <fun>
-val norm : t -> float = <fun>
-val arg : t -> float = <fun>
-val polar : float -> float -> t = <fun>
-val exp : t -> t = <fun>
-val log : t -> t = <fun>
-val pow : t -> t -> t = <fun>
+val zero : t
+val one : t
+val i : t
+val neg : t -> t
+val conj : t -> t
+val add : t -> t -> t
+val sub : t -> t -> t
+val mul : t -> t -> t
+val inv : t -> t
+val div : t -> t -> t
+val sqrt : t -> t
+val norm2 : t -> float
+val norm : t -> float
+val arg : t -> float
+val polar : float -> float -> t
+val exp : t -> t
+val log : t -> t
+val pow : t -> t -> t
 |}];;
 
 module F(X:sig module C = Char end) = struct module C = X.C end;;
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig module C = Char end) -> sig module C = Char end
 |}];;
 
@@ -300,7 +301,7 @@ module S = String
 module StringSet = Set.Make(String)
 module SSet = Set.Make(S);;
 let f (x : StringSet.t) = (x : SSet.t);;
-[%%expect{|
+[%%expect.type {|
 module S = String
 module StringSet :
   sig
@@ -398,7 +399,7 @@ module SSet :
     val add_seq : elt Seq.t -> t -> t
     val of_seq : elt Seq.t -> t
   end
-val f : StringSet.t -> SSet.t = <fun>
+val f : StringSet.t -> SSet.t
 |}];;
 
 (* Also using include (cf. Leo's mail 2013-11-16) *)
@@ -409,12 +410,12 @@ module T = struct
 end;;
 include T;;
 let f (x : t) : T.t = x ;;
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : sig end) -> sig type t end
 module T : sig module M : sig end type t = F(M).t end
 module M = T.M
 type t = F(M).t
-val f : t -> T.t = <fun>
+val f : t -> T.t
 |}];;
 
 (* PR#4049 *)
@@ -426,7 +427,7 @@ module A = struct
 end
 module A1 = A;;
 A1.empty = A.empty;;
-[%%expect{|
+[%%expect.type {|
 module A :
   sig
     module B : sig type t val compare : 'a -> 'b -> int end
@@ -481,7 +482,7 @@ module A :
     val empty : S.t
   end
 module A1 = A
-- : bool = true
+- : bool
 |}];;
 
 (* PR#3476: *)
@@ -496,7 +497,7 @@ module F (Y : sig type t end) (M : sig type t = Y.t end) = struct end;;
 module G = F (M.Y);;
 module N = G (M);;
 module N = F (M.Y) (M);;
-[%%expect{|
+[%%expect.type {|
 module FF : functor (X : sig end) -> sig type t end
 module M :
   sig module X : sig end module Y : sig type t = FF(X).t end type t = Y.t end
@@ -514,12 +515,12 @@ include F(M)
 end
 include T
 let f (x : t) : T.t = x
-[%%expect {|
+[%%expect.type {|
 module F : functor (M : sig end) -> sig type t end
 module T : sig module M : sig end type t = F(M).t end
 module M = T.M
 type t = F(M).t
-val f : t -> T.t = <fun>
+val f : t -> T.t
 |}]
 
 (* PR#6307 *)
@@ -533,7 +534,7 @@ module F (L : (module type of L1 [@remove_aliases])) = struct end;;
 
 module F1 = F(L1);; (* ok *)
 module F2 = F(L2);; (* should succeed too *)
-[%%expect{|
+[%%expect.type {|
 module A1 : sig end
 module A2 : sig end
 module L1 : sig module X = A1 end
@@ -560,7 +561,15 @@ module type S' = sig
   module I = Int2
   include S with module I := I
 end;; (* fail *)
-[%%expect{|
+[%%expect.error {|
+Line 15, characters 10-30:
+15 |   include S with module I := I
+               ^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "I"
+       does not match its original definition in the constrained signature:
+       Modules do not match: (module Int2) is not included in (module Int)
+|}]
+[%%expect.type {|
 module Int : sig type t = int val compare : 'a -> 'a -> int end
 module SInt :
   sig
@@ -623,12 +632,6 @@ module type S =
     type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(I).t) eq
   end
 module Int2 : sig type t = int val compare : 'a -> 'a -> int end
-Line 15, characters 10-30:
-15 |   include S with module I := I
-               ^^^^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "I"
-       does not match its original definition in the constrained signature:
-       Modules do not match: (module Int2) is not included in (module Int)
 |}];;
 
 (* (* if the above succeeded, one could break invariants *)
@@ -653,7 +656,7 @@ module M = struct
   end
 end;;
 module type S = module type of M [@remove_aliases];;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module N : sig module I = Int end
@@ -679,7 +682,7 @@ module M = struct
   end
 end;;
 module type S = module type of M [@remove_aliases];;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module N : sig module I = Int end
@@ -706,7 +709,7 @@ module type S = sig module M : sig type t val x : t end end;;
 module H = struct type t = A let x = A end;;
 module H' = H;;
 module type S' = S with module M = H';; (* shouldn't introduce an alias *)
-[%%expect{|
+[%%expect.type {|
 module type S = sig module M : sig type t val x : t end end
 module H : sig type t = A val x : t end
 module H' = H
@@ -718,9 +721,7 @@ module type Alias = sig module N : sig end module M = N end;;
 module F (X : sig end) = struct type t end;;
 module type A = Alias with module N := F(List);;
 module rec Bad : A = Bad;;
-[%%expect{|
-module type Alias = sig module N : sig end module M = N end
-module F : functor (X : sig end) -> sig type t end
+[%%expect.error {|
 Line 1:
 Error: Module type declarations do not match:
          module type A = sig module M = F(List) end
@@ -733,6 +734,16 @@ Error: Module type declarations do not match:
          sig module M = F(List) end
        At position "module type A = sig module M : <here> end"
        Module "F(List)" cannot be aliased
+
+Line 4, characters 17-18:
+4 | module rec Bad : A = Bad;;
+                     ^
+Error: Unbound module type "A"
+Hint: There is a module named "A", but modules are not module types
+|}]
+[%%expect.type {|
+module type Alias = sig module N : sig end module M = N end
+module F : functor (X : sig end) -> sig type t end
 |}];;
 
 (* Shinwell 2014-04-23 *)
@@ -750,10 +761,10 @@ module K = struct
 end;;
 
 let x : K.N.t = "foo";;
-[%%expect{|
+[%%expect.type {|
 module B : sig module R : sig type t = string end module O = R end
 module K : sig module E = B module N = E.O end
-val x : K.N.t = "foo"
+val x : K.N.t
 |}];;
 
 (* PR#6465 *)
@@ -761,7 +772,7 @@ val x : K.N.t = "foo"
 module M = struct type t = A module B = struct type u = B end end;;
 module P : sig type t = M.t = A module B = M.B end = M;;
 module P : sig type t = M.t = A module B = M.B end = struct include M end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = A module B : sig type u = B end end
 module P : sig type t = M.t = A module B = M.B end
 module P : sig type t = M.t = A module B = M.B end
@@ -771,7 +782,7 @@ module type S = sig
   module M : sig module P : sig end end
   module Q = M
 end;;
-[%%expect{|
+[%%expect.type {|
 module type S = sig module M : sig module P : sig end end module Q = M end
 |}];;
 module type S = sig
@@ -783,7 +794,7 @@ module R = struct
   module Q = M
 end;;
 module R' : S = R;;
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module M : sig module N : sig end module P : sig end end
@@ -811,7 +822,7 @@ end = struct
   end
   type a = Foo.b
 end;;
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig end) -> sig type t end
 module M :
   sig type a module Foo : sig module Bar : sig end type b = a end end
@@ -823,22 +834,22 @@ module M = struct let f x = x end
 module rec R : sig module M : sig val f : 'a -> 'a end end =
   struct module M = M end;;
 R.M.f 3;;
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : 'a -> 'a end
 module rec R : sig module M : sig val f : 'a -> 'a end end
-- : int = 3
+- : int
 |}];;
 module rec R : sig module M = M end = struct module M = M end;;
 R.M.f 3;;
-[%%expect{|
+[%%expect.type {|
 module rec R : sig module M = M end
-- : int = 3
+- : int
 |}];;
 
 module M = struct type t end
 module type S = sig module N = M val x : N.t end
 module type T = S with module N := M;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type t end
 module type S = sig module N = M val x : N.t end
 module type T = sig val x : M.t end
@@ -851,8 +862,7 @@ module Y : sig
 end = struct
   module type S = module type of struct include X end
 end;;
-[%%expect{|
-module X : sig module N : sig end end
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   module type S = module type of struct include X end
@@ -875,6 +885,9 @@ Error: Signature mismatch:
        At position "module type S = <here>"
        Modalities on N do not match:
        The second is stateless and the first is not.
+|}]
+[%%expect.type {|
+module X : sig module N : sig end end
 |}];;
 
 module type S = sig
@@ -893,7 +906,7 @@ end
 module Bar : S with module M := Foo = struct module N = Foo.A end
 
 let s : string = Bar.N.x
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     module M : sig module A : sig end module B : sig end end
@@ -902,7 +915,7 @@ module type S =
 module Foo :
   sig module B : sig val x : int end module A : sig val x : string end end
 module Bar : sig module N = Foo.A end
-val s : string = "hello"
+val s : string
 |}]
 
 
@@ -925,7 +938,7 @@ end
 module N = M.F(struct module A = M.N.A end)
 
 let s : string = N.s
-[%%expect {|
+[%%expect.type {|
 module M :
   sig
     module N :
@@ -936,5 +949,5 @@ module M :
     module F : functor (X : sig module A = N.A end) -> sig val s : string end
   end
 module N : sig val s : string end
-val s : string = "hello"
+val s : string
 |}]

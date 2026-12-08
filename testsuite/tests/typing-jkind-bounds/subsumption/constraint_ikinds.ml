@@ -1,14 +1,15 @@
 (* TEST
     flags = "-extension layouts_alpha -w -181";
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   type 'a t : immediate constraint 'a = int
 end = struct
   type 'a t = 'a constraint 'a = int
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immediate constraint 'a = int end
 |}]
 
@@ -17,7 +18,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = int
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data constraint 'a = int end
 |}]
 
@@ -26,7 +27,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = int
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t = Foo of 'a constraint 'a = int
@@ -54,7 +55,7 @@ module M : sig
 end = struct
   type ('a, 'b) t = Foo of 'a constraint 'a = 'b * 'b
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig type ('a, 'b) t : immutable_data with 'b constraint 'a = 'b * 'b end
 |}]
@@ -64,7 +65,7 @@ module M : sig
 end = struct
   type ('a, 'b) t = Foo of 'a constraint 'a = 'b * 'b
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig type ('a, 'b) t : immutable_data with 'b constraint 'a = 'b * 'b end
 |}]
@@ -74,7 +75,7 @@ module M : sig
 end = struct
   type ('a : value mod portable, 'b : value mod contended) t = 'a constraint 'a = 'b
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type ('b : value mod portable contended, 'a) t
@@ -87,7 +88,7 @@ module M : sig
 end = struct
   type ('a : value mod portable, 'b : value mod contended) t = 'a constraint 'a = 'b
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type ('a : value mod portable, 'b : value mod contended) t = 'a constraint 'a = 'b
@@ -120,7 +121,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b option
 end
-[%%expect {|
+[%%expect.type {|
 module M :
   sig type 'a t : immutable_data with 'b constraint 'a = 'b option end
 |}]
@@ -130,7 +131,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b ref
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t = Foo of 'a constraint 'a = 'b ref
@@ -160,7 +161,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b ref
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : mutable_data with 'b constraint 'a = 'b ref end
 |}]
 
@@ -169,7 +170,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = ('b : immutable_data) list
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data constraint 'a = 'b list end
 |}]
 
@@ -178,7 +179,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b option
 end
-[%%expect {|
+[%%expect.type {|
 module M :
   sig type 'a t : immutable_data with 'b constraint 'a = 'b option end
 |}]
@@ -188,7 +189,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = ('b : mutable_data) list
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t = Foo of 'a constraint 'a = ('b : mutable_data) list

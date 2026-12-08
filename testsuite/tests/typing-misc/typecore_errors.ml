@@ -1,7 +1,8 @@
 (* TEST
- expect;
- expect;
+ oxpect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 (** Gives an example for every [raise(Error(_,_,_)] in typing/typecore.ml
@@ -12,17 +13,16 @@
 (** Illegal interval *)
 
 let x = function 0. .. 1. -> ()
-[%%expect {|
-Line 8, characters 17-25:
-8 | let x = function 0. .. 1. -> ()
-                     ^^^^^^^^
+[%%expect.error {|
+Line 11, characters 17-25:
+11 | let x = function 0. .. 1. -> ()
+                      ^^^^^^^^
 Error: Only character intervals and untagged character intervals are supported in patterns.
 |}]
 
 (** Constructor arity mismatch *)
 let f = function None None -> 0
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-26:
 1 | let f = function None None -> 0
                      ^^^^^^^^^
@@ -31,7 +31,7 @@ Error: The constructor "None" expects 0 argument(s),
 |}]
 
 let x = None None
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-17:
 1 | let x = None None
             ^^^^^^^^^
@@ -42,19 +42,20 @@ Error: The constructor "None" expects 0 argument(s),
 (** Inline record escape *)
 type t = A of {x:int}
 let f = function (A (x:_)) -> 0
-
-[%%expect{|
-type t = A of { x : int; }
+[%%expect.error {|
 Line 2, characters 20-25:
 2 | let f = function (A (x:_)) -> 0
                         ^^^^^
 Error: This form is not allowed as the type of the inlined record could escape.
 |}]
+[%%expect.type {|
+type t = A of { x : int; }
+|}]
 
 
 (** Exception below toplevel *)
 let f = function Some(exception Not_found) -> 0
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-42:
 1 | let f = function Some(exception Not_found) -> 0
                          ^^^^^^^^^^^^^^^^^^^^^
@@ -63,7 +64,7 @@ Error: Exception patterns are not allowed in this position.
 
 (** Extension *)
 let f = function [%ext] -> 0
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-22:
 1 | let f = function [%ext] -> 0
                        ^^^
@@ -74,7 +75,7 @@ Error: Uninterpreted extension 'ext'.
 (** Unification error in type approx *)
 
 let rec f x = ( (), () : _ -> _ -> _ )
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 16-22:
 3 | let rec f x = ( (), () : _ -> _ -> _ )
                     ^^^^^^
@@ -83,7 +84,7 @@ Error: This expression has type "'a * 'b"
 |}]
 
 let rec g x = ( ((), ()) : _ -> _ :> _ )
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-24:
 1 | let rec g x = ( ((), ()) : _ -> _ :> _ )
                     ^^^^^^^^
@@ -95,7 +96,7 @@ Error: This expression has type "'a * 'b"
 (** No value clause *)
 
 let f x = match x with exception Not_found -> ();;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 10-48:
 3 | let f x = match x with exception Not_found -> ();;
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -105,19 +106,19 @@ Error: None of the patterns in this "match" expression match values.
 (** Check duplicate *)
 type r = { x : int }
 let r = { x= 1; x= 1}
-
-[%%expect{|
-type r = { x : int; }
+[%%expect.error {|
 Line 2, characters 8-21:
 2 | let r = { x= 1; x= 1}
             ^^^^^^^^^^^^^
 Error: The record field label x is defined several times
 |}]
+[%%expect.type {|
+type r = { x : int; }
+|}]
 
 (** Non-mutable is non mutable *)
 let () = { x = 1 }.x <- 2
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-25:
 1 | let () = { x = 1 }.x <- 2
              ^^^^^^^^^^^^^^^^
@@ -128,7 +129,7 @@ Error: The record field "x" is not mutable
 (** Invalid for loop *)
 
 let () = for Some i = 3 to 4 do () done;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-19:
 3 | let () = for Some i = 3 to 4 do () done;
                  ^^^^^^
@@ -144,20 +145,20 @@ class c = object(self)
   method m = 0
   method x: int = super#m
 end;;
-
-[%%expect{|
-class virtual v : object method virtual m : int end
+[%%expect.error {|
 Line 7, characters 18-23:
 7 |   method x: int = super#m
                       ^^^^^
 Error: This expression has no method "m"
 |}]
+[%%expect.type {|
+class virtual v : object method virtual m : int end
+|}]
 
 (** New virtual class *)
 
 let x = new v
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 8-13:
 3 | let x = new v
             ^^^^^
@@ -167,8 +168,7 @@ Error: Cannot instantiate the virtual class "v"
 
 (* Immutable instance variable cannot be mutated *)
 let x = object val x = 1 method m = x<-0 end
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 36-40:
 1 | let x = object val x = 1 method m = x<-0 end
                                         ^^^^
@@ -177,8 +177,7 @@ Error: The instance variable "x" is not mutable
 
 (** Self variables cannot be mutated *)
 let x = object(self) method m = self <-0 end
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 32-40:
 1 | let x = object(self) method m = self <-0 end
                                     ^^^^^^^^
@@ -188,8 +187,7 @@ Error: The value "self" is not an instance variable or mutable variable
 (** Multiply override *)
 
 class c = object val x = 0 method m: c = {< x=0; x=1 >} end
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 41-55:
 3 | class c = object val x = 0 method m: c = {< x=0; x=1 >} end
                                              ^^^^^^^^^^^^^^
@@ -199,8 +197,7 @@ Error: The instance variable "x" is overridden several times
 (** Override outside of classes *)
 
 let f x = {< y = x >}
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 10-21:
 3 | let f x = {< y = x >}
               ^^^^^^^^^^^
@@ -211,8 +208,7 @@ Error: This object duplication occurs outside a method definition
 (** Unbound instance variable in object duplication *)
 
 class c = object val x = 0 method m: c = {< y=1 >} end
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 41-50:
 3 | class c = object val x = 0 method m: c = {< y=1 >} end
                                              ^^^^^^^^^
@@ -224,29 +220,33 @@ Error: Unbound instance variable "y"
 module type empty = sig  end
 let f (x:int) = ()
 let x = f (module struct end)
-[%%expect {|
-module type empty = sig end
-val f : int -> unit = <fun>
+[%%expect.error {|
 Line 3, characters 10-29:
 3 | let x = f (module struct end)
               ^^^^^^^^^^^^^^^^^^^
 Error: This expression is packed module, but the expected type is "int"
+|}]
+[%%expect.type {|
+module type empty = sig end
+val f : int -> unit
 |}]
 
 
 (** Builtin [%extension_constructor *)
 type t = A
 let x = [%extension_constructor A]
-[%%expect {|
-type t = A
+[%%expect.error {|
 Line 2, characters 32-33:
 2 | let x = [%extension_constructor A]
                                     ^
 Error: This constructor is not an extension constructor.
 |}]
+[%%expect.type {|
+type t = A
+|}]
 
 let x = [%extension_constructor]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 8-32:
 1 | let x = [%extension_constructor]
             ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -255,7 +255,7 @@ Error: Invalid "[%extension_constructor]" payload, a constructor is expected.
 
 (** Invalid format *)
 let x = format_of_string "%z"
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 25-29:
 1 | let x = format_of_string "%z"
                              ^^^^
@@ -266,17 +266,19 @@ Error: invalid format "%z": at character number 1, invalid conversion "%z"
 
 let f ~x = x + 2
 let y = f ~y:1
-[%%expect {|
-val f : x:int -> int = <fun>
+[%%expect.error {|
 Line 4, characters 13-14:
 4 | let y = f ~y:1
                  ^
 Error: The function applied to this argument has type x:int -> int
 This argument cannot be applied with label "~y"
 |}]
+[%%expect.type {|
+val f : x:int -> int
+|}]
 
 let g f = f ~x:0 ~y:0; f ~y:0 ~x:0
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 23-24:
 1 | let g f = f ~x:0 ~y:0; f ~y:0 ~x:0
                            ^
@@ -288,30 +290,33 @@ Error: This function is applied to arguments
 (** Inlined record *)
 type t = A of { x: int }
 let x = A 1
-[%%expect {|
-type t = A of { x : int; }
+[%%expect.error {|
 Line 2, characters 8-11:
 2 | let x = A 1
             ^^^
 Error: This constructor expects an inlined record argument.
 |}]
+[%%expect.type {|
+type t = A of { x : int; }
+|}]
 
 (** Illegal let rec *)
 type 'a t = A of 'a
 let rec A x = A (A ())
-
-[%%expect {|
-type 'a t = A of 'a
+[%%expect.error {|
 Line 2, characters 8-11:
 2 | let rec A x = A (A ())
             ^^^
 Error: Only variables are allowed as left-hand side of "let rec"
 |}]
+[%%expect.type {|
+type 'a t = A of 'a
+|}]
 
 (** Non-linear pattern *)
 
 let quadratic (x,x) = x * x
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 17-18:
 3 | let quadratic (x,x) = x * x
                      ^
@@ -321,19 +326,21 @@ Error: Variable "x" is bound several times in this matching
 (** Or-patter clash *)
 type t = A of int | B of float|C
 let f (A x|B x) = 0
-[%%expect {|
-type t = A of int | B of float | C
+[%%expect.error {|
 Line 2, characters 6-15:
 2 | let f (A x|B x) = 0
           ^^^^^^^^^
 Error: The variable "x" on the left-hand side of this or-pattern has type "
        int" but on the right-hand side it has type "float"
 |}]
+[%%expect.type {|
+type t = A of int | B of float | C
+|}]
 
 (** Orphan pattern variable *)
 
 let f (A x|C) = 0
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 6-13:
 3 | let f (A x|C) = 0
           ^^^^^^^
@@ -342,7 +349,7 @@ Error: Variable "x" must occur on both sides of this "|" pattern
 
 
 let f (A x|B y) = 0
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 6-15:
 1 | let f (A x|B y) = 0
           ^^^^^^^^^
@@ -352,16 +359,18 @@ Error: Variable "x" must occur on both sides of this "|" pattern
 (** #t *)
 type t = []
 let f = function #t -> ()
-[%%expect {|
-type t = []
+[%%expect.error {|
 Line 2, characters 18-19:
 2 | let f = function #t -> ()
                       ^
 Error: The type "t" is not a variant type
 |}]
+[%%expect.type {|
+type t = []
+|}]
 
 let f {x;x=y;x=z} = x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 6-17:
 1 | let f {x;x=y;x=z} = x
           ^^^^^^^^^^^
@@ -371,7 +380,7 @@ Error: The record field label x is defined several times
 (** Coercion failure *)
 
 let x = ([`B]:>[`A])
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 9-13:
 3 | let x = ([`B]:>[`A])
              ^^^^
@@ -383,8 +392,7 @@ Error: This expression cannot be coerced to type ""[ `A ]""; it has type
 (** Unbound instance variable *)
 
 let o = object method m = instance <- 0 end
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 26-39:
 3 | let o = object method m = instance <- 0 end
                               ^^^^^^^^^^^^^
@@ -396,7 +404,7 @@ Error: Unbound instance variable or mutable variable "instance"
 let x = function
   | `azdwbie -> ()
   | `c7diagq -> ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-12:
 3 |   | `c7diagq -> ()
         ^^^^^^^^
@@ -406,7 +414,7 @@ Error: Variant tags "`azdwbie" and "`c7diagq" have the same hash value.
 
 
 let x =  `azdwbie = `c7diagq
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-28:
 1 | let x =  `azdwbie = `c7diagq
                         ^^^^^^^^
@@ -421,35 +429,38 @@ type 'a x =
 let x  = function
   | X -> ()
   | Y  -> ()
-
-[%%expect{|
-type 'a x = X : [> `azdwbie ] x | Y : [> `c7diagq ] x
+[%%expect.error {|
 Line 7, characters 4-5:
 7 |   | Y  -> ()
         ^
 Error: Variant tags "`azdwbie" and "`c7diagq" have the same hash value.
        Change one of them.
 |}]
+[%%expect.type {|
+type 'a x = X : [> `azdwbie ] x | Y : [> `c7diagq ] x
+|}]
 
 
 type t = {x:unit}
 type s = {y:unit}
 let f = function {x; y} -> x
-[%%expect {|
-type t = { x : unit; }
-type s = { y : unit; }
+[%%expect.error {|
 Line 3, characters 21-22:
 3 | let f = function {x; y} -> x
                          ^
 Error: The record field "y" belongs to the type "s"
        but is mixed here with fields of type "t"
 |}]
+[%%expect.type {|
+type t = { x : unit; }
+type s = { y : unit; }
+|}]
 
 
 (** Error extension node *)
 
 let x = [%ocaml.error "Expression error"]
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 10-21:
 3 | let x = [%ocaml.error "Expression error"]
               ^^^^^^^^^^^
@@ -457,7 +468,7 @@ Error: Expression error
 |}]
 
 let f [%ocaml.error "Pattern error"] = ()
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 8-19:
 1 | let f [%ocaml.error "Pattern error"] = ()
             ^^^^^^^^^^^
@@ -467,7 +478,7 @@ Error: Pattern error
 (* Too many arguments *)
 
 let f: _ -> int = fun x y -> 0
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 18-30:
 1 | let f: _ -> int = fun x y -> 0
                       ^^^^^^^^^^^^

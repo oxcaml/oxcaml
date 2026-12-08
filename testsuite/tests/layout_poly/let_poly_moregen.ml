@@ -1,28 +1,29 @@
 (* TEST
  flags = "-extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** layout-polymorphic identity **)
 
 module type Id = sig
   val poly_ id : 'a -> 'a
 end;;
-[%%expect{|
+[%%expect.type {|
 module type Id = sig val poly_ id : 'a -> 'a end
 |}];;
 
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect{|
-- : (module Id) = <module>
+[%%expect.type {|
+- : (module Id)
 |}];;
 
 (module struct
   let id x = x
 end : Id)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let id x = x
@@ -41,7 +42,7 @@ Error: Signature mismatch:
 (module struct
   let id (x : (_ : value)) = x
 end : Id)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let id (x : (_ : value)) = x
@@ -54,7 +55,7 @@ Error: Signature mismatch:
          val poly_ id : 'a -> 'a
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The kind of 'a is value
-         because of the definition of id at line 4, characters 2-25.
+         because of the definition of id at line 6, characters 2-25.
        But the kind of 'a must be a subkind of value
          because of the definition of id at line 2, characters 9-30.
 |}];;
@@ -64,22 +65,22 @@ Error: Signature mismatch:
 module type K = sig
   val poly_ k : 'a -> 'b -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type K = sig val poly_ k : 'a -> 'b -> 'a end
 |}];;
 
 (module struct
   let poly_ k x y = x
 end : K)
-[%%expect{|
-- : (module K) = <module>
+[%%expect.type {|
+- : (module K)
 |}];;
 
 (module struct
   let ignore _ = ()
   let poly_ k x y = ignore x; x
 end : K)
-[%%expect{|
+[%%expect.error {|
 Lines 1-4, characters 8-3:
 1 | ........struct
 2 |   let ignore _ = ()
@@ -103,7 +104,7 @@ Error: Signature mismatch:
   let ignore _ = ()
   let poly_ k x y = ignore y; x
 end : K)
-[%%expect{|
+[%%expect.error {|
 Lines 1-4, characters 8-3:
 1 | ........struct
 2 |   let ignore _ = ()
@@ -126,7 +127,7 @@ Error: Signature mismatch:
 (module struct
   let k x y = x
 end : K)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let k x y = x
@@ -150,7 +151,7 @@ Error: Signature mismatch:
 module type K = sig
   val k : layout_ x. ('a : x). 'a -> 'b -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
 |}];;
 
@@ -159,20 +160,15 @@ module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
 (module struct
   let poly_ k x y = x
 end : K)
-[%%expect{|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ k x y = x
-3 | end.....
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+- : (module K)
 |}];;
 
 (module struct
   let ignore _ = ()
   let poly_ k x y = ignore x; x
 end : K)
-[%%expect{|
+[%%expect.error {|
 Lines 1-4, characters 8-3:
 1 | ........struct
 2 |   let ignore _ = ()
@@ -196,14 +192,14 @@ Error: Signature mismatch:
   let ignore _ = ()
   let poly_ k x y = ignore y; x
 end : K)
-[%%expect{|
-- : (module K) = <module>
+[%%expect.type {|
+- : (module K)
 |}];;
 
 (module struct
   let k x y = x
 end : K)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let k x y = x
@@ -230,7 +226,7 @@ Error: Signature mismatch:
 module type Id = module type of struct
   let poly_ id (x : (_ : any & any)) = x
 end;;
-[%%expect{|
+[%%expect.type {|
 module type Id =
   sig val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless end
 |}];;
@@ -240,19 +236,14 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect{|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+- : (module Id)
 |}];;
 
 (module struct
   let id x = x
 end : Id)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let id x = x
@@ -285,7 +276,7 @@ module Eq = struct
     ignore x; ignore y;
     x
 end
-[%%expect{|
+[%%expect.type {|
 module Eq : sig val k : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'a end
 |}];;
 
@@ -294,7 +285,7 @@ module type Id = module type of struct
     let _ = (fun a b -> Eq.k #(a, b) x) in
     x
 end
-[%%expect{|
+[%%expect.type {|
 module type Id =
   sig val id : layout_ l l0. ('a : l & l0). 'a -> 'a @@ stateless end
 |}];;
@@ -304,19 +295,14 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect{|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+- : (module Id)
 |}];;
 
 (module struct
   let id x = x
 end : Id)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let id x = x
@@ -337,7 +323,7 @@ Error: Signature mismatch:
 module type Id = module type of struct
   let poly_ id (x : (_ : value & any)) = x
 end;;
-[%%expect{|
+[%%expect.type {|
 module type Id =
   sig val id : layout_ l. ('a : value & l). 'a -> 'a @@ stateless end
 |}];;
@@ -347,19 +333,14 @@ module type Id =
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect{|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+- : (module Id)
 |}];;
 
 (module struct
   let poly_ id (x : (_ : any & value)) = x
 end : Id)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let poly_ id (x : (_ : any & value)) = x
@@ -383,8 +364,8 @@ Error: Signature mismatch:
 (module struct
   let poly_ id (x : (_ : value & any)) = x
 end : Id)
-[%%expect{|
-- : (module Id) = <module>
+[%%expect.type {|
+- : (module Id)
 |}];;
 
 (** Product _type_ with one polymorphic component **)
@@ -392,7 +373,7 @@ end : Id)
 module type Id = sig
   val poly_ id : #('a * int) -> #('a * int)
 end
-[%%expect{|
+[%%expect.type {|
 module type Id = sig val poly_ id : #('a * int) -> #('a * int) end
 |}];;
 
@@ -401,19 +382,14 @@ module type Id = sig val poly_ id : #('a * int) -> #('a * int) end
 (module struct
   let poly_ id x = x
 end : Id)
-[%%expect{|
-Lines 1-3, characters 8-3:
-1 | ........struct
-2 |   let poly_ id x = x
-3 | end......
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+- : (module Id)
 |}];;
 
 (module struct
   let id x = x
 end : Id)
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 8-3:
 1 | ........struct
 2 |   let id x = x
@@ -458,7 +434,7 @@ end @ static) = struct
 
   module Check : module type of S = P
 end
-[%%expect{|
+[%%expect.type {|
 module Test :
   functor
     (A : sig val choose : layout_ l. ('a : l) ('b : l). 'a -> 'b -> 'b end @ static)
@@ -492,8 +468,7 @@ module Test :
 
 module type Id = sig val poly_ id : 'a -> 'a end
 module M = (struct let id (x : ('a : any mod portable)) = x end : Id)
-[%%expect{|
-module type Id = sig val poly_ id : 'a -> 'a end
+[%%expect.error {|
 Line 4, characters 12-63:
 4 | module M = (struct let id (x : ('a : any mod portable)) = x end : Id)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -506,4 +481,7 @@ Error: Signature mismatch:
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
+|}]
+[%%expect.type {|
+module type Id = sig val poly_ id : 'a -> 'a end
 |}];;

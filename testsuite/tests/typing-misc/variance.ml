@@ -1,7 +1,8 @@
 (* TEST
  flags = "-i-variance";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Syntax *)
 type +'a t;;
@@ -12,7 +13,7 @@ type + 'a t;;
 type - 'a t;;
 type +- 'a t;;
 type -+ 'a t;;
-[%%expect{|
+[%%expect.type {|
 type +'a t
 type -'a t
 type +-'a t
@@ -31,33 +32,34 @@ type + - 'a t
 
 (* Actually, this is not a bug *)
 type +'a t = [> `Foo of 'a -> unit] as 'a;;
-[%%expect{|
-type !'a t = 'a constraint 'a = [> `Foo of 'a -> unit ]
-|}, Principal{|
+[%%expect.principal {|
 type +!'a t = 'a constraint 'a = [> `Foo of 'a -> unit ]
+|}]
+[%%expect.type {|
+type !'a t = 'a constraint 'a = [> `Foo of 'a -> unit ]
 |}]
 
 (* strengthening *)
 
 type 'a t = (('a -> unit) -> unit);;
 let tl = !(ref ([] : 'a t list));;
-[%%expect{|
+[%%expect.type {|
 type +!'a t = ('a -> unit) -> unit
-val tl : '_a t list = []
+val tl : '_a t list
 |}]
 
 type 'a u = U of (('a -> unit) -> unit);;
 let ul = !(ref ([] : 'a u list));;
-[%%expect{|
+[%%expect.type {|
 type +!'a u = U of (('a -> unit) -> unit)
-val ul : 'a u list = []
+val ul : 'a u list
 |}]
 
 (* #11869 *)
 
 module type s = sig type t end;;
 type !'a t = (module s with type t = 'a);;
-[%%expect{|
+[%%expect.type {|
 module type s = sig type t end
 type !'a t = (module s with type t = 'a)
 |}]
@@ -68,10 +70,7 @@ type +'a p
 type !'a i
 
 type +'a error_np = 'a n p;;
-[%%expect{|
-type -'a n
-type +'a p
-type !'a i
+[%%expect.error {|
 Line 5, characters 0-26:
 5 | type +'a error_np = 'a n p;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -79,10 +78,15 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
 |}]
+[%%expect.type {|
+type -'a n
+type +'a p
+type !'a i
+|}]
 
 
 type +'a error_pn = 'a p n;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-26:
 1 | type +'a error_pn = 'a p n;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -92,7 +96,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 type -'a error_pp = 'a p p;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-26:
 1 | type -'a error_pp = 'a p p;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -102,7 +106,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 type -'a error_nn = 'a n n;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-26:
 1 | type -'a error_nn = 'a n n;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -112,7 +116,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 type !'a inj_in = 'a i n
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-24:
 1 | type !'a inj_in = 'a i n
     ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -122,7 +126,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 type !'a inj_in = 'a n i
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-24:
 1 | type !'a inj_in = 'a n i
     ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -140,13 +144,18 @@ end = struct
 end
 
 module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
-[%%expect {|
+[%%expect.error {|
 Line 6, characters 2-23:
 6 |   type +'a t = 'a i M.t
       ^^^^^^^^^^^^^^^^^^^^^
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
+
+Line 9, characters 22-36:
+9 | module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
+                          ^^^^^^^^^^^^^^
+Error: Unbound module "Make_covariant"
 |}]
 
 
@@ -163,7 +172,7 @@ end = struct
   type bar = private int
   let foo = "foo"
 end;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type 'a t = private string
@@ -196,7 +205,7 @@ let bar : M.bar M.t =
   |> Coerce.pn
   |> (fun t -> (t :> M.bar Coerce.neg))
   |> Coerce.n ;;
-[%%expect{|
+[%%expect.error {|
 Lines 8-15, characters 6-3:
  8 | ......struct
  9 |   type 'a pos = 'a M.t
@@ -228,6 +237,11 @@ Error: Signature mismatch:
        is not included in
          type +'a pos = private string
        Their variances do not agree.
+
+Line 23, characters 5-11:
+23 |   |> Coerce.n ;;
+          ^^^^^^
+Error: Unbound module "Coerce"
 |}]
 
 type 'a priv = private int
@@ -242,8 +256,7 @@ end = struct
   let prj = Fun.id
 end
 let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
-[%%expect{|
-type 'a priv = private int
+[%%expect.error {|
 Lines 7-11, characters 6-3:
  7 | ......struct
  8 |   type 'a t = 'a priv
@@ -264,4 +277,12 @@ Error: Signature mismatch:
        is not included in
          type +-'a t = private int
        Their variances do not agree.
+
+Line 12, characters 56-59:
+12 | let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
+                                                             ^^^
+Error: Unbound module "Bad"
+|}]
+[%%expect.type {|
+type 'a priv = private int
 |}]

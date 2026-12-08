@@ -1,12 +1,13 @@
 (* TEST
  {
    flags = "-extension layouts_beta -extension simd_beta";
-   expect;
+   oxpect;
  }
  {
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* These tests show how potential ambiguities are resolved
    between the types #c and int64x2#.
@@ -15,18 +16,18 @@
 (* Basic syntax: int64x2# is an unboxed int64x2. *)
 type t = int64x2#;;
 let f (_ : int64x2#) = ();;
-[%%expect {|
+[%%expect.type {|
 type t = int64x2#
-val f : int64x2# -> unit = <fun>
+val f : int64x2# -> unit
 |}];;
 
 type t = C of int64x2#;;
-[%%expect {|
+[%%expect.type {|
 type t = C of int64x2#
 |}];;
 
 type t = C : int64x2# -> t;;
-[%%expect {|
+[%%expect.type {|
 type t = C : int64x2# -> t
 |}];;
 
@@ -35,22 +36,22 @@ type t = C : int64x2# -> t
    with classes.
 *)
 type t = int64x2# list;;
-[%%expect {|
+[%%expect.type {|
 type t = int64x2# list
 |}];;
 
 let f (_ : int64x2# list) = ();;
-[%%expect {|
-val f : int64x2# list -> unit = <fun>
+[%%expect.type {|
+val f : int64x2# list -> unit
 |}];;
 
 type t = C of int64x2# list;;
-[%%expect {|
+[%%expect.type {|
 type t = C of int64x2# list
 |}];;
 
 type t = C : int64x2# list -> t;;
-[%%expect {|
+[%%expect.type {|
 type t = C : int64x2# list -> t
 |}];;
 
@@ -60,12 +61,12 @@ type t = C : int64x2# list -> t
 class ['a] c = object(self)
   method x :'a = assert false
 end;;
-[%%expect {|
+[%%expect.type {|
 class ['a] c : object method x : 'a end
 |}];;
 
 type t = int64x2#c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 9-17:
 1 | type t = int64x2#c;;
              ^^^^^^^^
@@ -77,7 +78,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
 |}];;
 
 let f (_ : int64x2#c) = ();;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 11-19:
 1 | let f (_ : int64x2#c) = ();;
                ^^^^^^^^
@@ -89,7 +90,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
 |}];;
 
 type t = C of int64x2#c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-22:
 1 | type t = C of int64x2#c;;
                   ^^^^^^^^
@@ -101,7 +102,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
 |}];;
 
 type t = C : int64x2#c -> t;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 13-21:
 1 | type t = C : int64x2#c -> t;;
                  ^^^^^^^^
@@ -116,7 +117,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
    Interpreted as type application of [c] to [int64x2#].
 *)
 type t = int64x2# c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 9-17:
 1 | type t = int64x2# c;;
              ^^^^^^^^
@@ -128,7 +129,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
 |}];;
 
 let f (_ : int64x2# c) = ();;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 11-19:
 1 | let f (_ : int64x2# c) = ();;
                ^^^^^^^^
@@ -140,7 +141,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
 |}];;
 
 type t = C of int64x2# c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 14-22:
 1 | type t = C of int64x2# c;;
                   ^^^^^^^^
@@ -152,7 +153,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
 |}];;
 
 type t = C : int64x2# c -> t;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 13-21:
 1 | type t = C : int64x2# c -> t;;
                  ^^^^^^^^
@@ -171,7 +172,7 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
    typecheck.
 *)
 type t = int64 #c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-17:
 1 | type t = int64 #c;;
     ^^^^^^^^^^^^^^^^^
@@ -179,7 +180,7 @@ Error: A type variable is unbound in this type declaration.
        In type "int64 #c as 'a" the variable "'a" is unbound
 |}];;
 type t = C of int64 #c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-22:
 1 | type t = C of int64 #c;;
     ^^^^^^^^^^^^^^^^^^^^^^
@@ -190,9 +191,9 @@ type 'a t = (int64 #c as 'a);;
 let f (_ : int64 #c) = ();;
 type 'a t = C of (int64 #c as 'a);;
 type t = C : int64 #c -> t;;
-[%%expect {|
+[%%expect.type {|
 type 'a t = 'a constraint 'a = int64 #c
-val f : int64 #c -> unit = <fun>
+val f : int64 #c -> unit
 type 'a t = C of 'a constraint 'a = int64 #c
 type t = C : int64 #c -> t
 |}];;
@@ -206,7 +207,7 @@ type t = C : int64 #c -> t
 *)
 
 type t = int64 # c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-18:
 1 | type t = int64 # c;;
     ^^^^^^^^^^^^^^^^^^
@@ -214,7 +215,7 @@ Error: A type variable is unbound in this type declaration.
        In type "int64 #c as 'a" the variable "'a" is unbound
 |}];;
 type t = C of int64 # c;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-23:
 1 | type t = C of int64 # c;;
     ^^^^^^^^^^^^^^^^^^^^^^^
@@ -226,9 +227,9 @@ type 'a t = (int64 # c as 'a);;
 let f (_ : int64 # c) = ();;
 type 'a t = C of (int64 # c as 'a);;
 type t = C : int64 # c -> t;;
-[%%expect {|
+[%%expect.type {|
 type 'a t = 'a constraint 'a = int64 #c
-val f : int64 #c -> unit = <fun>
+val f : int64 #c -> unit
 type 'a t = C of 'a constraint 'a = int64 #c
 type t = C : int64 #c -> t
 |}];;
@@ -237,7 +238,7 @@ type t = C : int64 #c -> t
 (* Type application: it's a type error, not a parse error. *)
 
 type t = int int64x2#;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 9-21:
 1 | type t = int int64x2#;;
              ^^^^^^^^^^^^
@@ -246,7 +247,7 @@ Error: The type constructor "int64x2#" expects 0 argument(s),
 |}];;
 
 type t = (int, int) int64x2#;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 9-28:
 1 | type t = (int, int) int64x2#;;
              ^^^^^^^^^^^^^^^^^^^

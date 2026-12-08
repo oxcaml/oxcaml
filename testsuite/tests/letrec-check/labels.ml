@@ -1,14 +1,15 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let f ~x () = x ();;
-[%%expect{|
-val f : x:(unit -> 'a) -> unit -> 'a = <fun>
+[%%expect.type {|
+val f : x:(unit -> 'a) -> unit -> 'a
 |}];;
 
 let rec x = f ~x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-16:
 1 | let rec x = f ~x;;
                 ^^^^
@@ -24,10 +25,12 @@ let rec g = f ~y:(print_endline !y; 0)
 and y =
   let _ = g in (* ignore g to have a real dependency *)
   ref "foo";;
-[%%expect {|
-val f : int -> y:int -> int = <fun>
+[%%expect.error {|
 Line 6, characters 12-38:
 6 | let rec g = f ~y:(print_endline !y; 0)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+val f : int -> y:int -> int
 |}]

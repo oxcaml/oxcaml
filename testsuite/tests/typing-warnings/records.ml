@@ -1,14 +1,15 @@
 (* TEST
  flags = " -w +A -strict-sequence ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Use type information *)
 module M1 = struct
   type t = {x: int; y: int}
   type u = {x: bool; y: bool}
 end;;
-[%%expect{|
+[%%expect.type {|
 module M1 :
   sig type t = { x : int; y : int; } type u = { x : bool; y : bool; } end
 |}]
@@ -21,7 +22,7 @@ module OK = struct
   let f3 (r: t) =
     match r with {x; y} -> y + y (* ok *)
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 19-20:
 3 |   let f1 (r:t) = r.x (* ok *)
                        ^
@@ -50,10 +51,8 @@ Line 7, characters 18-19:
 7 |     match r with {x; y} -> y + y (* ok *)
                       ^
 Warning 27 [unused-var-strict]: unused variable "x".
-
-module OK :
-  sig val f1 : M1.t -> int val f2 : M1.t -> int val f3 : M1.t -> int end
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 3, characters 19-20:
 3 |   let f1 (r:t) = r.x (* ok *)
                        ^
@@ -92,19 +91,24 @@ Warning 27 [unused-var-strict]: unused variable "x".
 module OK :
   sig val f1 : M1.t -> int val f2 : M1.t -> int val f3 : M1.t -> int end
 |}]
+[%%expect.type {|
+module OK :
+  sig val f1 : M1.t -> int val f2 : M1.t -> int val f3 : M1.t -> int end
+|}]
 
 module F1 = struct
   open M1
   let f r = match r with {x; y} -> y + y
 end;; (* fails *)
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 25-31:
 3 |   let f r = match r with {x; y} -> y + y
                              ^^^^^^
 Warning 41 [ambiguous-name]: these field labels belong to several types:
     "M1.u" "M1.t".
   The first one was selected. Please disambiguate if this is wrong.
-
+|}]
+[%%expect.error {|
 Line 3, characters 35-36:
 3 |   let f r = match r with {x; y} -> y + y
                                        ^
@@ -118,7 +122,7 @@ module F2 = struct
     match r with
        {x; y} -> y + y
 end;; (* fails for -principal *)
-[%%expect{|
+[%%expect.warn {|
 Line 6, characters 8-9:
 6 |        {x; y} -> y + y
             ^
@@ -135,9 +139,8 @@ Line 6, characters 8-9:
 6 |        {x; y} -> y + y
             ^
 Warning 27 [unused-var-strict]: unused variable "x".
-
-module F2 : sig val f : M1.t -> int end
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 6, characters 8-9:
 6 |        {x; y} -> y + y
             ^
@@ -163,27 +166,31 @@ Warning 27 [unused-var-strict]: unused variable "x".
 
 module F2 : sig val f : M1.t -> int end
 |}]
+[%%expect.type {|
+module F2 : sig val f : M1.t -> int end
+|}]
 
 (* Use type information with modules*)
 module M = struct
   type t = {x:int}
   type u = {x:bool}
 end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = { x : int; } type u = { x : bool; } end
 |}]
 let f (r:M.t) = r.M.x;; (* ok *)
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 18-21:
 1 | let f (r:M.t) = r.M.x;; (* ok *)
                       ^^^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
-val f : M.t -> int = <fun>
+|}]
+[%%expect.type {|
+val f : M.t -> int
 |}]
 let f (r:M.t) = r.x;; (* warning *)
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 18-19:
 1 | let f (r:M.t) = r.x;; (* warning *)
                       ^
@@ -196,11 +203,12 @@ Line 1, characters 18-19:
                       ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
-val f : M.t -> int = <fun>
+|}]
+[%%expect.type {|
+val f : M.t -> int
 |}]
 let f ({x}:M.t) = x;; (* warning *)
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 8-9:
 1 | let f ({x}:M.t) = x;; (* warning *)
             ^
@@ -213,20 +221,21 @@ Line 1, characters 7-10:
 Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
   are not visible in the current scope: "x".
   They will not be selected if the type becomes unknown.
-
-val f : M.t -> int = <fun>
+|}]
+[%%expect.type {|
+val f : M.t -> int
 |}]
 
 module M = struct
   type t = {x: int; y: int}
 end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = { x : int; y : int; } end
 |}]
 module N = struct
   type u = {x: bool; y: bool}
 end;;
-[%%expect{|
+[%%expect.type {|
 module N : sig type u = { x : bool; y : bool; } end
 |}]
 module OK = struct
@@ -234,7 +243,7 @@ module OK = struct
   open N
   let f (r:M.t) = r.x
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 20-21:
 4 |   let f (r:M.t) = r.x
                         ^
@@ -245,7 +254,8 @@ Line 3, characters 2-8:
 3 |   open N
       ^^^^^^
 Warning 33 [unused-open]: unused open "N".
-
+|}]
+[%%expect.type {|
 module OK : sig val f : M.t -> int end
 |}]
 
@@ -254,7 +264,7 @@ module M = struct
   module N = struct type s = t = {x:int} end
   type u = {x:bool}
 end;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type t = { x : int; }
@@ -266,7 +276,7 @@ module OK = struct
   open M.N
   let f (r:M.t) = r.x
 end;;
-[%%expect{|
+[%%expect.type {|
 module OK : sig val f : M.t -> int end
 |}]
 
@@ -275,7 +285,7 @@ module M = struct
   type u = {x:bool;y:int;z:char}
   type t = {x:int;y:bool}
 end;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type u = { x : bool; y : int; z : char; }
@@ -286,7 +296,7 @@ module OK = struct
   open M
   let f {x;z} = x,z
 end;; (* ok *)
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 9-10:
 3 |   let f {x;z} = x,z
              ^
@@ -299,20 +309,22 @@ Line 3, characters 8-13:
 Warning 9 [missing-record-field-pattern]: the following labels are not bound
   in this record pattern: "y".
   Either bind these labels explicitly or add "; _" to the pattern.
-
+|}]
+[%%expect.type {|
 module OK : sig val f : M.u -> bool * char end
 |}]
 module F3 = struct
   open M
   let r = {x=true;z='z'}
 end;; (* fail for missing label *)
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 11-12:
 3 |   let r = {x=true;z='z'}
                ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
+|}]
+[%%expect.error {|
 Line 3, characters 10-24:
 3 |   let r = {x=true;z='z'}
               ^^^^^^^^^^^^^^
@@ -324,7 +336,7 @@ module OK = struct
   type t = {x:bool;y:int;z:char}
   let r = {x=3; y=true}
 end;; (* ok *)
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 11-12:
 4 |   let r = {x=3; y=true}
                ^
@@ -336,7 +348,8 @@ Line 4, characters 16-17:
                     ^
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
+|}]
+[%%expect.type {|
 module OK :
   sig
     type u = { x : int; y : bool; }
@@ -352,7 +365,7 @@ module F4 = struct
   type bar = {x:int}
   let b : bar = {x=3; y=4}
 end;; (* fail but don't warn *)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 22-23:
 4 |   let b : bar = {x=3; y=4}
                           ^
@@ -361,15 +374,15 @@ Error: This record expression is expected to have type "bar"
 |}]
 
 module M = struct type foo = {x:int;y:int} end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type foo = { x : int; y : int; } end
 |}]
 module N = struct type bar = {x:int;y:int} end;;
-[%%expect{|
+[%%expect.type {|
 module N : sig type bar = { x : int; y : int; } end
 |}]
 let r = { M.x = 3; N.y = 4; };; (* error: different definitions *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-22:
 1 | let r = { M.x = 3; N.y = 4; };; (* error: different definitions *)
                        ^^^
@@ -379,7 +392,7 @@ Error: The record field "N.y" belongs to the type "N.bar"
 
 module MN = struct include M include N end
 module NM = struct include N include M end;;
-[%%expect{|
+[%%expect.type {|
 module MN :
   sig
     type foo = M.foo = { x : int; y : int; }
@@ -392,7 +405,7 @@ module NM :
   end
 |}]
 let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 8-28:
 1 | let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
             ^^^^^^^^^^^^^^^^^^^^
@@ -404,7 +417,8 @@ Line 1, characters 8-28:
             ^^^^^^^^^^^^^^^^^^^^
 Warning 41 [ambiguous-name]: "y" belongs to several types: "NM.foo" "NM.bar".
   The first one was selected. Please disambiguate if this is wrong.
-
+|}]
+[%%expect.error {|
 Line 1, characters 19-23:
 1 | let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
                        ^^^^
@@ -418,7 +432,7 @@ module M = struct
   type foo = { x: int; y: int }
   type bar = { x:int; y: int; z: int}
 end;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type foo = { x : int; y : int; }
@@ -429,13 +443,14 @@ module F5 = struct
   open M
   let f r = ignore (r: foo); {r with x = 2; z = 3}
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 37-38:
 3 |   let f r = ignore (r: foo); {r with x = 2; z = 3}
                                          ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
+|}]
+[%%expect.error {|
 Line 3, characters 44-45:
 3 |   let f r = ignore (r: foo); {r with x = 2; z = 3}
                                                 ^
@@ -446,7 +461,7 @@ module M = struct
   include M
   type other = { a: int; b: int }
 end;;
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type foo = M.foo = { x : int; y : int; }
@@ -458,13 +473,14 @@ module F6 = struct
   open M
   let f r = ignore (r: foo); { r with x = 3; a = 4 }
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 38-39:
 3 |   let f r = ignore (r: foo); { r with x = 3; a = 4 }
                                           ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
+|}]
+[%%expect.error {|
 Line 3, characters 45-46:
 3 |   let f r = ignore (r: foo); { r with x = 3; a = 4 }
                                                  ^
@@ -476,7 +492,7 @@ module F7 = struct
   let r = {x=1; y=2}
   let r: other = {x=1; y=2}
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 11-12:
 3 |   let r = {x=1; y=2}
                ^
@@ -488,7 +504,8 @@ Line 3, characters 16-17:
                     ^
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
+|}]
+[%%expect.error {|
 Line 4, characters 18-19:
 4 |   let r: other = {x=1; y=2}
                       ^
@@ -498,12 +515,12 @@ Error: This record expression is expected to have type "M.other"
 
 module A = struct type t = {x: int} end
 module B = struct type t = {x: int} end;;
-[%%expect{|
+[%%expect.type {|
 module A : sig type t = { x : int; } end
 module B : sig type t = { x : int; } end
 |}]
 let f (r : B.t) = r.A.x;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-23:
 1 | let f (r : B.t) = r.A.x;; (* fail *)
                         ^^^
@@ -517,7 +534,7 @@ module F8 = struct
   type t = {x:int; yyy:int}
   let a : t = {x=1;yyz=2}
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 19-22:
 3 |   let a : t = {x=1;yyz=2}
                        ^^^
@@ -532,7 +549,7 @@ type t = A
 type s = A
 
 class f (_ : t) = object end;;
-[%%expect{|
+[%%expect.type {|
 type t = A
 type s = A
 class f : t -> object  end
@@ -540,18 +557,19 @@ class f : t -> object  end
 class g = f A;; (* ok *)
 
 class f (_ : 'a) (_ : 'a) = object end;;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 12-13:
 1 | class g = f A;; (* ok *)
                 ^
 Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
+|}]
+[%%expect.type {|
 class g : f
 class f : 'a -> 'a -> object  end
 |}]
 class g = f (A : t) A;; (* warn with -principal *)
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 13-14:
 1 | class g = f (A : t) A;; (* warn with -principal *)
                  ^
@@ -563,9 +581,8 @@ Line 1, characters 20-21:
                         ^
 Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
-class g : f
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 13-14:
 1 | class g = f (A : t) A;; (* warn with -principal *)
                  ^
@@ -586,6 +603,9 @@ Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
 
 class g : f
 |}]
+[%%expect.type {|
+class g : f
+|}]
 
 
 (* PR#5980 *)
@@ -598,7 +618,7 @@ module Shadow1 = struct
   open M  (* this open is unused, it isn't reported as shadowing 'x' *)
   let y : t = {x = 0}
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 7, characters 15-16:
 7 |   let y : t = {x = 0}
                    ^
@@ -609,7 +629,8 @@ Line 6, characters 2-8:
 6 |   open M  (* this open is unused, it isn't reported as shadowing 'x' *)
       ^^^^^^
 Warning 33 [unused-open]: unused open "M".
-
+|}]
+[%%expect.type {|
 module Shadow1 :
   sig
     type t = { x : int; }
@@ -625,7 +646,7 @@ module Shadow2 = struct
   open M  (* this open shadows label 'x' *)
   let y = {x = ""}
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 6, characters 2-8:
 6 |   open M  (* this open shadows label 'x' *)
       ^^^^^^
@@ -638,7 +659,8 @@ Line 7, characters 10-18:
 Warning 41 [ambiguous-name]: these field labels belong to several types:
     "M.s" "t".
   The first one was selected. Please disambiguate if this is wrong.
-
+|}]
+[%%expect.type {|
 module Shadow2 :
   sig
     type t = { x : int; }
@@ -655,13 +677,14 @@ module P6235 = struct
   type u = [ `Key of t ]
   let f (u : u) = match u with `Key {loc} -> loc
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 5, characters 37-40:
 5 |   let f (u : u) = match u with `Key {loc} -> loc
                                          ^^^
 Warning 42 [disambiguated-name]: this use of "loc" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
+|}]
+[%%expect.type {|
 module P6235 :
   sig
     type t = { loc : string; }
@@ -681,21 +704,14 @@ module P6235' = struct
     | (_ : u) when false -> ""
     |`Key {loc} -> loc
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 7, characters 11-14:
 7 |     |`Key {loc} -> loc
                ^^^
 Warning 42 [disambiguated-name]: this use of "loc" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
-
-module P6235' :
-  sig
-    type t = { loc : string; }
-    type v = { loc : string; x : int; }
-    type u = [ `Key of t ]
-    val f : u -> string
-  end
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 7, characters 11-14:
 7 |     |`Key {loc} -> loc
                ^^^
@@ -716,6 +732,15 @@ module P6235' :
     val f : u -> string
   end
 |}]
+[%%expect.type {|
+module P6235' :
+  sig
+    type t = { loc : string; }
+    type v = { loc : string; x : int; }
+    type u = [ `Key of t ]
+    val f : u -> string
+  end
+|}]
 
 (** no candidates after filtering;
     This caused a temporary trunk regression identified by Florian Angeletti
@@ -726,14 +751,16 @@ module M = struct
 end
 type u = { a:int }
 let _ = ( { M.x=0 } : u );;
-[%%expect{|
-module M : sig type t = { x : int; y : int; } end
-type u = { a : int; }
+[%%expect.error {|
 Line 5, characters 12-15:
 5 | let _ = ( { M.x=0 } : u );;
                 ^^^
 Error: The field "M.x" belongs to the record type "M.t"
        but a field was expected belonging to the record type "u"
+|}]
+[%%expect.type {|
+module M : sig type t = { x : int; y : int; } end
+type u = { a : int; }
 |}]
 
 (* PR#8747 *)
@@ -741,8 +768,7 @@ module M = struct type t = { x : int; y: char } end
 let f (x : M.t) = { x with y = 'a' }
 let g (x : M.t) = { x with y = 'a' } :: []
 let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
-[%%expect{|
-module M : sig type t = { x : int; y : char; } end
+[%%expect.warn {|
 Line 2, characters 27-28:
 2 | let f (x : M.t) = { x with y = 'a' }
                                ^
@@ -756,7 +782,6 @@ Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
   are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 
-val f : M.t -> M.t = <fun>
 Line 3, characters 27-28:
 3 | let g (x : M.t) = { x with y = 'a' } :: []
                                ^
@@ -770,7 +795,6 @@ Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
   are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
 
-val g : M.t -> M.t list = <fun>
 Line 4, characters 27-28:
 4 | let h (x : M.t) = { x with y = 'a' } :: { x with y = 'b' } :: [];;
                                ^
@@ -796,6 +820,10 @@ Line 4, characters 40-58:
 Warning 40 [name-out-of-scope]: this record of type "M.t" contains fields that
   are not visible in the current scope: "y".
   They will not be selected if the type becomes unknown.
-
-val h : M.t -> M.t list = <fun>
+|}]
+[%%expect.type {|
+module M : sig type t = { x : int; y : char; } end
+val f : M.t -> M.t
+val g : M.t -> M.t list
+val h : M.t -> M.t list
 |}]

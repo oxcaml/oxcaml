@@ -1,23 +1,25 @@
 (* TEST
  flags = "-w +A";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 module M = struct let f () = 1 end;;
-[%%expect {|
+[%%expect.type {|
 module M : sig val f : unit -> int end
 |}]
 
 let g f = f (); M.(f ());;
-[%%expect {|
+[%%expect.warn {|
 Line 1, characters 16-17:
 1 | let g f = f (); M.(f ());;
                     ^
 Warning 44 [open-shadow-identifier]: this open statement shadows the
   value identifier "f" (which is later used)
-
-val g : (unit -> 'a) -> int = <fun>
+|}]
+[%%expect.type {|
+val g : (unit -> 'a) -> int
 |}]
 
 (* regression test for #12494
@@ -29,8 +31,8 @@ val g : (unit -> 'a) -> int = <fun>
    shadowing warnings.
 *)
 let f () = M.(f ());;
-[%%expect {|
-val f : unit -> int = <fun>
+[%%expect.type {|
+val f : unit -> int
 |}]
 
 (* Advanced behaviors related to #12494: in classes.
@@ -46,7 +48,7 @@ class c = object
   val x = 0
   val y = x + 1
 end;;
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 10-11:
 3 |   val y = x + 1
               ^
@@ -60,7 +62,7 @@ class c = object
   (* ... so there is no shadowing here *)
   val y = M.( x ) + 1
 end;;
-[%%expect {|
+[%%expect.type {|
 module M : sig val x : int end
 class c : object val x : int val y : int end
 |}]

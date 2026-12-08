@@ -1,18 +1,19 @@
 (* TEST
   flags+="-rectypes";
-  expect;
+  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 (*
  * Overapplication (functions that return functions)
  *)
 let g : 'a @ local -> int -> _ = fun _ _ -> (fun[@curry] (_ @ local) (x : int) -> x)
-[%%expect{|
-val g : 'a @ local -> int -> ('b @ local -> int -> int) = <fun>
+[%%expect.type {|
+val g : 'a @ local -> int -> ('b @ local -> int -> int)
 |}]
 let apply1 x = g x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-18:
 1 | let apply1 x = g x
                    ^^^
@@ -24,11 +25,11 @@ Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
 let apply2 x = g x x
-[%%expect{|
-val apply2 : int -> 'a @ local -> int -> int = <fun>
+[%%expect.type {|
+val apply2 : int -> 'a @ local -> int -> int
 |}]
 let apply3 x = g x x x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-20:
 1 | let apply3 x = g x x x
                    ^^^^^
@@ -37,7 +38,7 @@ Error: This application is complete, but surplus arguments were provided afterwa
 Hint: Try wrapping the marked application in parentheses.
 |}]
 let apply3_wrapped x = (g x x) x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 23-32:
 1 | let apply3_wrapped x = (g x x) x
                            ^^^^^^^^^
@@ -49,7 +50,7 @@ Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
 let apply4 x = g x x x x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-20:
 1 | let apply4 x = g x x x x
                    ^^^^^
@@ -58,11 +59,11 @@ Error: This application is complete, but surplus arguments were provided afterwa
 Hint: Try wrapping the marked application in parentheses.
 |}]
 let apply4_wrapped x = (g x x) x x
-[%%expect{|
-val apply4_wrapped : int -> int = <fun>
+[%%expect.type {|
+val apply4_wrapped : int -> int
 |}]
 let ill_typed () = g 1 2 3 4 5
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-30:
 1 | let ill_typed () = g 1 2 3 4 5
                        ^^^^^^^^^^^
@@ -80,8 +81,8 @@ Line 1, characters 29-30:
  *)
 
 let f g = g (stack_ (1, 2)) 1 2 3 [@nontail]
-[%%expect{|
-val f : (int * int @ local -> int -> int -> int -> 'a) -> 'a = <fun>
+[%%expect.type {|
+val f : (int * int @ local -> int -> int -> int -> 'a) -> 'a
 |}]
 
 (*
@@ -89,7 +90,7 @@ val f : (int * int @ local -> int -> int -> int -> 'a) -> 'a = <fun>
  *)
 
 let app1 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42)) ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 74-82:
 1 | let app1 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42)) ()
                                                                               ^^^^^^^^
@@ -101,7 +102,7 @@ Error: This value is "local"
          Hint: Use exclave_ to return a local value.
 |}]
 let app2 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 74-82:
 1 | let app2 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42))
                                                                               ^^^^^^^^
@@ -113,7 +114,7 @@ Error: This value is "local"
          Hint: Use exclave_ to return a local value.
 |}]
 let app3 (f : a:int -> b: int ref @ local -> unit) = f ~b:(stack_ (ref 42))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 66-74:
 1 | let app3 (f : a:int -> b: int ref @ local -> unit) = f ~b:(stack_ (ref 42))
                                                                       ^^^^^^^^
@@ -125,7 +126,7 @@ Error: This value is "local"
          Hint: Use exclave_ to return a local value.
 |}]
 let app4 (f : b: int ref @ local -> a:int -> unit) = f ~b:(stack_ (ref 42))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 58-75:
 1 | let app4 (f : b: int ref @ local -> a:int -> unit) = f ~b:(stack_ (ref 42))
                                                               ^^^^^^^^^^^^^^^^^
@@ -135,7 +136,7 @@ Error: This value is "local"
 |}]
 let app42 (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(stack_ (ref 1)) 2 ~c:4
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-23:
 2 |   f ~a:(stack_ (ref 1)) 2 ~c:4
       ^^^^^^^^^^^^^^^^^^^^^
@@ -145,14 +146,14 @@ Hint: Try wrapping the marked application in parentheses.
 |}]
 let app42_wrapped (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   (f ~a:(stack_ (ref 1))) 2 ~c:4
-[%%expect{|
+[%%expect.type {|
 val app42_wrapped :
   (a:int ref @ local -> (int -> b:int ref @ local -> c:int -> unit)) ->
-  b:int ref @ local -> unit = <fun>
+  b:int ref @ local -> unit
 |}]
 let app43 (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(stack_ (ref 1)) 2
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 7-23:
 2 |   f ~a:(stack_ (ref 1)) 2
            ^^^^^^^^^^^^^^^^
@@ -161,34 +162,32 @@ Error: This value is "local"
          because it is an argument in a tail call.
 |}]
 let app5 (f : b: int ref @ local -> a:int -> unit) = f ~a:42
-[%%expect{|
-val app5 : (b:int ref @ local -> a:int -> unit) -> b:int ref @ local -> unit =
-  <fun>
+[%%expect.type {|
+val app5 : (b:int ref @ local -> a:int -> unit) -> b:int ref @ local -> unit
 |}]
 let app6 (f : a: int ref @ local -> b: int ref @ local -> c:int -> unit) = f ~c:42
-[%%expect{|
+[%%expect.type {|
 val app6 :
   (a:int ref @ local -> b:int ref @ local -> c:int -> unit) ->
-  a:int ref @ local -> b:int ref @ local -> unit = <fun>
+  a:int ref @ local -> b:int ref @ local -> unit
 |}]
 
 let app1' (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(ref 42) ()
-[%%expect{|
-val app1' : (a:int -> b:int ref @ local -> unit -> unit) -> a:int -> unit =
-  <fun>
+[%%expect.type {|
+val app1' : (a:int -> b:int ref @ local -> unit -> unit) -> a:int -> unit
 |}]
 let app2' (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(ref 42)
-[%%expect{|
+[%%expect.type {|
 val app2' :
   (a:int -> b:int ref @ local -> unit -> unit) ->
-  a:int -> (unit -> unit) @ local = <fun>
+  a:int -> (unit -> unit) @ local
 |}]
 let app3' (f : a:int -> b: int ref @ local -> unit) = f ~b:(ref 42)
-[%%expect{|
-val app3' : (a:int -> b:int ref @ local -> unit) -> a:int -> unit = <fun>
+[%%expect.type {|
+val app3' : (a:int -> b:int ref @ local -> unit) -> a:int -> unit
 |}]
 let app4' (f : b: int ref @ local -> a:int -> unit) = f ~b:(ref 42)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 54-67:
 1 | let app4' (f : b: int ref @ local -> a:int -> unit) = f ~b:(ref 42)
                                                           ^^^^^^^^^^^^^
@@ -201,7 +200,7 @@ Hint: This is a partial application
 |}]
 let app42' (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(ref 1) 2 ~c:4
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-14:
 2 |   f ~a:(ref 1) 2 ~c:4
       ^^^^^^^^^^^^
@@ -211,14 +210,14 @@ Hint: Try wrapping the marked application in parentheses.
 |}]
 let app42'_wrapped (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   (f ~a:(ref 1)) 2 ~c:4
-[%%expect{|
+[%%expect.type {|
 val app42'_wrapped :
   (a:int ref @ local -> (int -> b:int ref @ local -> c:int -> unit)) ->
-  b:int ref @ local -> unit = <fun>
+  b:int ref @ local -> unit
 |}]
 let app43' (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(ref 1) 2
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-14:
 2 |   f ~a:(ref 1) 2
       ^^^^^^^^^^^^
@@ -228,24 +227,22 @@ Hint: Try wrapping the marked application in parentheses.
 |}]
 let app43'_wrapped (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   (f ~a:(ref 1)) 2
-[%%expect{|
+[%%expect.type {|
 val app43'_wrapped :
   (a:int ref @ local -> (int -> b:int ref @ local -> c:int -> unit)) ->
-  b:int ref @ local -> c:int -> unit = <fun>
+  b:int ref @ local -> c:int -> unit
 |}]
 
 let rapp1 (f : a:int -> unit -> int ref @ local) = f ()
-[%%expect{|
-val rapp1 : (a:int -> unit -> int ref @ local) -> a:int -> int ref @ local =
-  <fun>
+[%%expect.type {|
+val rapp1 : (a:int -> unit -> int ref @ local) -> a:int -> int ref @ local
 |}]
 let rapp2 (f : a:int -> unit -> int ref @ local) = f ~a:1
-[%%expect{|
-val rapp2 : (a:int -> unit -> int ref @ local) -> unit -> int ref @ local =
-  <fun>
+[%%expect.type {|
+val rapp2 : (a:int -> unit -> int ref @ local) -> unit -> int ref @ local
 |}]
 let rapp3 (f : a:int -> unit -> int ref @ local) = f ~a:1 ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 51-60:
 1 | let rapp3 (f : a:int -> unit -> int ref @ local) = f ~a:1 ()
                                                        ^^^^^^^^^
@@ -255,14 +252,14 @@ Error: This value is "local"
          Hint: Use exclave_ to return a local value.
 |}]
 let app7 (f : a:int -> b:'b @ unique -> unit) (y @ unique) : (a:int -> unit) @ many = f ~b:y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 86-92:
 1 | let app7 (f : a:int -> b:'b @ unique -> unit) (y @ unique) : (a:int -> unit) @ many = f ~b:y
                                                                                           ^^^^^^
 Error: This value is "once" but is expected to be "many".
 |}]
 let app8 (f : a:int -> b:'b @ uncontended -> unit) (y @ uncontended) : (a:int -> unit) @ portable = f ~b:y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 100-106:
 1 | let app8 (f : a:int -> b:'b @ uncontended -> unit) (y @ uncontended) : (a:int -> unit) @ portable = f ~b:y
                                                                                                         ^^^^^^
@@ -276,7 +273,7 @@ let bug1 () =
   let bar = (foo ~b:"hello" : @ local) in
   let res = bar ~a:"world" in
   res
-[%%expect{|
+[%%expect.error {|
 Line 7, characters 2-5:
 7 |   res
       ^^^
@@ -292,7 +289,7 @@ let bug2 () =
   let bar = (foo ~b:"hello" : @ local) in
   let res = bar ~a:"world" in
   res
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 13-27:
 5 |   let bar = (foo ~b:"hello" : @ local) in
                  ^^^^^^^^^^^^^^
@@ -308,7 +305,7 @@ let bug3 () =
   let[@stack] bar = foo ~b:"hello" in
   let res = bar ~a:"world" in
   res
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 63-64:
 3 |     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
                                                                    ^
@@ -320,8 +317,7 @@ Error: The value "a" is "local" to the parent region
 let overapp ~(a @ local) ~b = (); fun ~c ~d -> ()
 
 let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
-[%%expect{|
-val overapp : a:'a @ local -> b:'b -> (c:'c -> d:'d -> unit) = <fun>
+[%%expect.error {|
 Line 3, characters 9-26:
 3 | let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
              ^^^^^^^^^^^^^^^^^
@@ -329,9 +325,12 @@ Error: This application is complete, but surplus arguments were provided afterwa
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
 |}]
+[%%expect.type {|
+val overapp : a:'a @ local -> b:'b -> (c:'c -> d:'d -> unit)
+|}]
 
 let () = overapp ~b:2 ~a:1 ~c:3 ~d:4
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-21:
 1 | let () = overapp ~b:2 ~a:1 ~c:3 ~d:4
                         ^
@@ -342,7 +341,7 @@ after this one in the function's type should be applied separately.
 |}]
 
 let () = overapp ~c:1 ~b:2
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | let () = overapp ~c:1 ~b:2
                              ^
@@ -353,7 +352,7 @@ after this one in the function's type should be applied separately.
 |}]
 
 let () = overapp ~d:1 ~a:2
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-26:
 1 | let () = overapp ~d:1 ~a:2
              ^^^^^^^^^^^^^^^^^
@@ -367,7 +366,7 @@ after b in the function's type should be applied separately.
 (* Regression test for bug with mishandled regional function modes *)
 let bug4 : (string -> foo:string -> unit) @ local -> (string -> unit) =
   fun f -> f ~foo:"hello"
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 11-25:
 2 |   fun f -> f ~foo:"hello"
                ^^^^^^^^^^^^^^
@@ -380,9 +379,8 @@ Hint: This is a partial application
     *)
 let bug4_fixed : (string -> foo:string -> unit) @ local -> (string -> unit) @ local =
   fun f -> exclave_ f ~foo:"hello"
-[%%expect{|
-val bug4_fixed : (string -> foo:string -> unit) @ local -> string -> unit =
-  <fun>
+[%%expect.type {|
+val bug4_fixed : (string -> foo:string -> unit) @ local -> string -> unit
 |}]
 
 
@@ -390,7 +388,7 @@ let bug4' () =
   let (f @ local) arg ~foo = () in
   let (perm @ local) ~foo = f ~foo in
   perm ~foo:"foo" "Optional"
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 28-34:
 3 |   let (perm @ local) ~foo = f ~foo in
                                 ^^^^^^
@@ -411,26 +409,26 @@ Hint: This is a partial application
 let _ =
   let f : _ @ unique -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
-- : string = "world"
+[%%expect.type {|
+- : string
 |}]
 
 let use_unique (x @ unique) = ()
-[%%expect{|
-val use_unique : 'a @ unique -> unit = <fun>
+[%%expect.type {|
+val use_unique : 'a @ unique -> unit
 |}]
 
 let _ =
   let f : _ @ unique -> (_ -> _) = fun x -> use_unique x; fun x -> x in
   f "hello" "world"
-[%%expect{|
-- : string = "world"
+[%%expect.type {|
+- : string
 |}]
 
 let _ =
   let f : _ @ unique -> (_ -> _) = fun y -> fun x -> use_unique y; x in
   f "hello" "world"
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 64-65:
 2 |   let f : _ @ unique -> (_ -> _) = fun y -> fun x -> use_unique y; x in
                                                                     ^
@@ -443,7 +441,7 @@ Error: This value is "aliased"
 let _ =
   let f : _ @ once -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-11:
 3 |   f "hello" "world"
       ^^^^^^^^^
@@ -455,7 +453,7 @@ Hint: Try wrapping the marked application in parentheses.
 let _ =
   let f : (_ -> (_ -> _)) @ once = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-11:
 3 |   f "hello" "world"
       ^^^^^^^^^
@@ -467,8 +465,8 @@ Hint: Try wrapping the marked application in parentheses.
 let _ =
   let f : (_ -> (_ -> _)) @ unique = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
-- : string = "world"
+[%%expect.type {|
+- : string
 |}]
 
 (* portability and contention, due to the choice of legacy modes, don't have
@@ -476,29 +474,29 @@ let _ =
 let _ =
   let f : _ @ uncontended -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
-- : string = "world"
+[%%expect.type {|
+- : string
 |}]
 
 let _ =
   let f : _ @ nonportable -> (_ -> _) = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
-- : string = "world"
+[%%expect.type {|
+- : string
 |}]
 
 let _ =
   let f : (_ -> (_ -> _)) @ nonportable = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
-- : string = "world"
+[%%expect.type {|
+- : string
 |}]
 
 let _ =
   let f : (_ -> (_ -> _)) @ uncontended = fun _ -> fun x -> x in
   f "hello" "world"
-[%%expect{|
-- : string = "world"
+[%%expect.type {|
+- : string
 |}]
 
 (* printing is similar to generating [cmi] without [mli]. Tests below show that
@@ -506,77 +504,77 @@ let _ =
    if pushed to legacy; this is prevented by [check_curried_application_complete]. *)
 let f g x =
   g (x: _ @ once) x [@nontail]
-[%%expect{|
-val f : ('a @ once -> 'a -> 'b) -> 'a -> 'b = <fun>
+[%%expect.type {|
+val f : ('a @ once -> 'a -> 'b) -> 'a -> 'b
 |}]
 
 let f g x y =
   g (x: _ @ unique) y [@nontail]
-[%%expect{|
-val f : ('a -> 'b -> 'c) -> 'a @ unique -> 'b -> 'c = <fun>
+[%%expect.type {|
+val f : ('a -> 'b -> 'c) -> 'a @ unique -> 'b -> 'c
 |}]
 
 let f (g @ unique) x =
   g x x [@nontail]
-[%%expect{|
-val f : ('a -> 'a -> 'b) @ unique -> ('a -> 'b) = <fun>
+[%%expect.type {|
+val f : ('a -> 'a -> 'b) @ unique -> ('a -> 'b)
 |}]
 
 let f (g @ once) x =
   g x x [@nontail]
-[%%expect{|
-val f : ('a -> 'a -> 'b) @ once -> 'a -> 'b = <fun>
+[%%expect.type {|
+val f : ('a -> 'a -> 'b) @ once -> 'a -> 'b
 |}]
 
 (* portability and contention is not affected due to the choice of legacy modes. *)
 let f g x =
   g (x: _ @ nonportable) x [@nontail]
-[%%expect{|
-val f : ('a -> 'a -> 'b) -> 'a -> 'b = <fun>
+[%%expect.type {|
+val f : ('a -> 'a -> 'b) -> 'a -> 'b
 |}]
 
 let f g x y =
   g (x: _ @ uncontended) y [@nontail]
-[%%expect{|
-val f : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c = <fun>
+[%%expect.type {|
+val f : ('a -> 'b -> 'c) -> 'a -> 'b -> 'c
 |}]
 
 let f (g @ uncontended) x =
   g x x [@nontail]
-[%%expect{|
-val f : ('a -> 'a -> 'b) -> 'a -> 'b = <fun>
+[%%expect.type {|
+val f : ('a -> 'a -> 'b) -> 'a -> 'b
 |}]
 
 let f (g @ nonportable) x =
   g x x [@nontail]
-[%%expect{|
-val f : ('a -> 'a -> 'b) -> 'a -> 'b = <fun>
+[%%expect.type {|
+val f : ('a -> 'a -> 'b) -> 'a -> 'b
 |}]
 
 type t = (int -> 'f) as 'f
-[%%expect{|
+[%%expect.type {|
 type t = int -> 'a as 'a
 |}]
 
 type t = (int -> 'f @ local) as 'f
-[%%expect{|
+[%%expect.type {|
 type t = int -> 'a @ local as 'a
 |}]
 
 (* In the following, [local] on [int] doesn't trigger the mode currying on ['f].
    The printing reproduces the parsing. *)
 type t = (int @ local -> 'f) as 'f
-[%%expect{|
+[%%expect.type {|
 type t = int @ local -> 'a as 'a
 |}]
 
 type t = (int @ local -> 'f @ global) as 'f
-[%%expect{|
+[%%expect.type {|
 type t = int @ local -> 'a as 'a
 |}]
 
 type t = (int @ local -> 'f @ local) as 'f
-[%%expect{|
+[%%expect.type {|
 type t = int @ local -> 'a @ local as 'a
 |}]
 

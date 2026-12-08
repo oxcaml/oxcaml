@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class virtual child1 parent =
   object
@@ -12,8 +13,7 @@ and virtual child2 =
     constraint 'parent = < previous: 'self option; .. >
     method private virtual parent: 'parent
   end
-
-[%%expect{|
+[%%expect.type {|
 class virtual child1 : 'a -> object method private parent : 'a end
 and virtual child2 :
   object ('a)
@@ -40,8 +40,7 @@ and foo = object(self)
       inherit child2'
     end
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Line 16, characters 22-26:
 16 |       inherit child1' self
                            ^^^^
@@ -59,7 +58,7 @@ class foo1 = object(self)
       inherit child2
     end
 end;;
-[%%expect{|
+[%%expect.type {|
 class foo1 : object method child : child1 method previous : child1 option end
 |}]
 
@@ -73,7 +72,7 @@ class nested = object
       end
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 class nested :
   object
     method obj : < child : unit -> child1; previous : child1 option >
@@ -91,7 +90,7 @@ class just_to_see = object(self)
     in
     o
 end;;
-[%%expect{|
+[%%expect.type {|
 class just_to_see :
   object method child : child1 method previous : child1 option end
 |}]
@@ -109,7 +108,7 @@ class just_to_see2 = object
       o
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 class just_to_see2 :
   object method obj : < child : child1; previous : child1 option > end
 |}]
@@ -124,7 +123,7 @@ class just_to_see3 = object(self)
       inherit child2
     end
 end;;
-[%%expect{|
+[%%expect.type {|
 type gadt = Not_really_though : gadt
 class just_to_see3 :
   object method child : gadt -> child1 method previous : child1 option end
@@ -138,7 +137,7 @@ class leading_up_to = object(self : 'a)
       inherit child2
     end
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 4-7:
 4 | ....object
 5 |       inherit child1 self
@@ -159,7 +158,7 @@ class assertion_failure = object(self : 'a)
       method child = assert false
     end
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-10, characters 4-7:
  4 | ....object
  5 |       inherit child1 self
@@ -179,7 +178,7 @@ class parameter_contains_self app = object(self)
   method invalidate : unit =
     app#redrawWidget self
 end;;
-[%%expect{|
+[%%expect.type {|
 class parameter_contains_self :
   < redrawWidget : 'a -> unit; .. > ->
   object ('a) method invalidate : unit end
@@ -189,7 +188,7 @@ class closes_via_inheritance param =
   let _ = new parameter_contains_self param in object
     inherit parameter_contains_self param
   end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 36-41:
 3 |     inherit parameter_contains_self param
                                         ^^^^^
@@ -205,7 +204,7 @@ Error: The value "param" has type
 class closes_via_application param =
   let _ = new parameter_contains_self param in
   parameter_contains_self param;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 26-31:
 3 |   parameter_contains_self param;;
                               ^^^^^
@@ -225,7 +224,7 @@ let escapes_via_inheritance param =
     end
   end in
   ();;
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 38-43:
 4 |       inherit parameter_contains_self param
                                           ^^^^^
@@ -239,7 +238,7 @@ let escapes_via_application param =
     class c = parameter_contains_self param
   end in
   ();;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 38-43:
 3 |     class c = parameter_contains_self param
                                           ^^^^^
@@ -252,7 +251,7 @@ let can_close_object_via_inheritance param =
     let _ = new parameter_contains_self param in object
     inherit parameter_contains_self param
   end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 36-41:
 3 |     inherit parameter_contains_self param
                                         ^^^^^
@@ -268,17 +267,17 @@ Error: The value "param" has type
 let can_escape_object_via_inheritance param = object
     inherit parameter_contains_self param
   end;;
-[%%expect{|
+[%%expect.type {|
 val can_escape_object_via_inheritance :
   < redrawWidget : parameter_contains_self -> unit; .. > ->
-  parameter_contains_self = <fun>
+  parameter_contains_self
 |}]
 
 let can_close_object_explicitly = object (_ : < i : int >)
   method i = 5
 end;;
-[%%expect{|
-val can_close_object_explicitly : < i : int > = <obj>
+[%%expect.type {|
+val can_close_object_explicitly : < i : int >
 |}]
 
 let cannot_close_object_explicitly_with_inheritance = object
@@ -286,7 +285,7 @@ let cannot_close_object_explicitly_with_inheritance = object
     method i = 5
   end
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 17-34:
 2 |   inherit object (_ : < i : int >)
                      ^^^^^^^^^^^^^^^^^
@@ -296,7 +295,7 @@ Error: This pattern cannot match self: it only matches values of type
 
 class closes_after_constraint =
   ((fun (x : 'a) -> object (_:'a) end) : 'a -> object('a) end) (object end);;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 63-75:
 2 |   ((fun (x : 'a) -> object (_:'a) end) : 'a -> object('a) end) (object end);;
                                                                    ^^^^^^^^^^^^
@@ -307,12 +306,14 @@ Error: This expression has type "<  >" but an expression was expected of type
 
 class type ['a] ct = object ('a) end
 class type closes_via_application = [ <m : int> ] ct;;
-[%%expect{|
-class type ['a] ct = object ('a) constraint 'a = < .. > end
+[%%expect.error {|
 Line 2, characters 38-47:
 2 | class type closes_via_application = [ <m : int> ] ct;;
                                           ^^^^^^^^^
 Error: The type parameter "< m : int >"
        does not meet its constraint: it should be "< .. >"
        Self type cannot be unified with a closed object type
+|}]
+[%%expect.type {|
+class type ['a] ct = object ('a) constraint 'a = < .. > end
 |}];;

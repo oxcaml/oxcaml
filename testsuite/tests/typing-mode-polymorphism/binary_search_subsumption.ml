@@ -1,7 +1,8 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module type S = sig
   val binary_search
@@ -13,7 +14,7 @@ module type S = sig
     -> 'key
     -> int option
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val binary_search :
@@ -53,7 +54,7 @@ module M : S = struct
     then find_first_satisfying t ~get ~length ~pred:(fun x -> compare x v >= 0)
     else find_last_satisfying t ~get ~length ~pred:(fun x -> compare x v <= 0)
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-29, characters 15-3:
  1 | ...............struct
  2 |   let linear_search_first_satisfying t ~get ~lo ~hi ~pred = exclave_

@@ -983,6 +983,44 @@ let run_expectnat =
     ~does_something:true
     (run_expect_with ~backend:Native)
 
+(* oxpect compiles the test as one native program, runs it, and writes the
+   test with its expectations filled in to <test>.corrected, which
+   [check_program_output] compares with the test. The program links against
+   the tree's stdlib (OCAMLLIB). *)
+let run_oxpect log env =
+  let input_file = Actions_helpers.testfile env in
+  (* The test itself (in the source directory) is the reference, and the
+     corrected test is written in the build directory, as for other outputs:
+     with -no-diff (dune) the output is then copied back next to the test. *)
+  let output_file =
+    Filename.make_path
+      [ Actions_helpers.test_build_directory env;
+        Filename.make_filename input_file "corrected" ]
+  in
+  let reference =
+    Filename.make_path
+      [ Actions_helpers.test_source_directory env; input_file ]
+  in
+  let env =
+    Environments.add_bindings
+      [ Builtin_variables.stdout, output_file;
+        Builtin_variables.reference, reference;
+        Builtin_variables.output, output_file ] env
+  in
+  Actions_helpers.run_cmd
+    ~environment:
+      (Array.append default_ocaml_env
+         [| "OCAMLLIB=" ^ Ocaml_directories.stdlib |])
+    ~what:"oxpect" log env
+    [ Ocaml_commands.oxpect; Ocaml_flags.stdlib; directory_flags env;
+      flags env; input_file ],
+  env
+
+let run_oxpect =
+  native_action
+    (Actions.make ~name:"run-oxpect" ~description:"Run oxpect on the test"
+       ~does_something:true run_oxpect)
+
 let make_check_tool_output name tool = Actions.make
   ~name
   ~description:(Printf.sprintf "Check tool output (%s)" name)
@@ -1722,6 +1760,7 @@ let init () =
     run_wasm;
     run_expect;
     run_expectnat;
+    run_oxpect;
     compare_bytecode_programs;
     compare_binary_files;
     setup_ocaml_build_env;

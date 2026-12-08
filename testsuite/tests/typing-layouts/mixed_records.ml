@@ -1,14 +1,15 @@
 (* TEST
  {
    flags = "-extension layouts_alpha";
-   expect;
+   oxpect;
  }{
    flags = "-extension layouts_beta";
-   expect;
+   oxpect;
  }{
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Mixed float-float# records typecheck without [@@flatten_floats], producing
    a non-flat mixed block (and thus get an unboxed version). *)
@@ -16,15 +17,14 @@ type t =
   { a : float;
     b : float#;
   }
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float; b : float#; }
 |}];;
 
 (* The non-flat representation gives [t] an unboxed version [t#]. *)
 let _f (x : t#) = x.#b
-[%%expect{|
-val _f : t# -> float# = <fun>
+[%%expect.type {|
+val _f : t# -> float#
 |}];;
 
 (* Opt in to flat storage with [@@flatten_floats]. *)
@@ -32,8 +32,7 @@ type t =
   { a : float;
     b : float#;
   } [@@flatten_floats]
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float; b : float#; }
 |}];;
 
@@ -41,14 +40,13 @@ type t =
   { a : float#;
     b : float;
   } [@@flatten_floats]
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float#; b : float; }
 |}];;
 
 (* [@@flatten_floats] records don't get unboxed versions. *)
 type bad = t#
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 11-13:
 1 | type bad = t#
                ^^
@@ -62,7 +60,7 @@ module M : sig
 end = struct
   type t = { a : float; b : float#; }
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = { a : float; b : float#; }
@@ -85,7 +83,7 @@ module M : sig
 end = struct
   type t = { a : float; b : float#; } [@@flatten_floats]
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = { a : float; b : float#; } [@@flatten_floats]
@@ -106,7 +104,7 @@ Error: Signature mismatch:
 (* [@@flatten_floats] is rejected on records that don't mix [float] and
    [float#]. *)
 type bad = { f : float } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type bad = { f : float } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -116,7 +114,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 |}];;
 
 type bad = { f : float# } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | type bad = { f : float# } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -126,7 +124,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 |}];;
 
 type bad = { a : float; b : float#; c : int } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-64:
 1 | type bad = { a : float; b : float#; c : int } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -136,7 +134,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 |}];;
 
 type bad = A | B [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type bad = A | B [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -150,7 +148,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
    trigger the [unboxable-type-in-prim-decl] warning. *)
 type r = { f : float; u : float# } [@@flatten_floats]
 external id : r -> r = "%identity"
-[%%expect{|
+[%%expect.type {|
 type r = { f : float; u : float#; }
 external id : r -> r = "%identity"
 |}];;
@@ -162,8 +160,7 @@ type t =
     b : float;
     c : int;
   }
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float#; b : float; c : int; }
 |}];;
 
@@ -173,8 +170,7 @@ type t =
     b : float#;
     c : int;
   }
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float; b : float#; c : int; }
 |}];;
 
@@ -185,8 +181,7 @@ type t =
     c : float;
     d : int;
   }
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float; b : float#; c : float; d : int; }
 |}];;
 
@@ -195,8 +190,7 @@ type t =
   { a : float#;
     b : string;
   }
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float#; b : string; }
 |}];;
 
@@ -208,8 +202,7 @@ type t =
     f2 : float#;
     f3 : float;
   } [@@flatten_floats]
-
-[%%expect{|
+[%%expect.type {|
 type t = { f1 : float#; f2 : float#; f3 : float; }
 |}];;
 
@@ -220,8 +213,7 @@ type t =
     f2 : float#;
     f3 : string;
   }
-
-[%%expect{|
+[%%expect.type {|
 type t = { f1 : float#; f2 : float#; f3 : string; }
 |}];;
 
@@ -231,20 +223,19 @@ type t =
     b : float#;
     c : int;
   }
-
-[%%expect{|
+[%%expect.type {|
 type t = { a : float#; b : float#; c : int; }
 |}];;
 
 (* Parameterized types *)
 
 type ('a : float64) t = { x : string; y : 'a }
-[%%expect{|
+[%%expect.type {|
 type ('a : float64) t = { x : string; y : 'a; }
 |}];;
 
 type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b }
-[%%expect{|
+[%%expect.type {|
 type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b; }
 |}];;
 
@@ -252,21 +243,21 @@ type ('a : float64, 'b : immediate) t = { x : string; y : 'a; z : 'b; }
 
 type ('a : value mod external_) t = { x : float#; y : 'a }
 type ('a : immediate) t = { x : float#; y : 'a }
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod external_) t = { x : float#; y : 'a; }
 type ('a : immediate) t = { x : float#; y : 'a; }
 |}]
 
 type u : value mod external_
 type t = { x : float#; y : u }
-[%%expect {|
+[%%expect.type {|
 type u : value mod external_
 type t = { x : float#; y : u; }
 |}]
 
 type u : immediate
 type t = { x : float#; y : u }
-[%%expect {|
+[%%expect.type {|
 type u : immediate
 type t = { x : float#; y : u; }
 |}]
@@ -275,21 +266,21 @@ type t = { x : float#; y : u; }
 
 type ('a : value mod external_) t = { x : 'a; y : string }
 type ('a : immediate) t = { x : 'a; y : string }
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod external_) t = { x : 'a; y : string; }
 type ('a : immediate) t = { x : 'a; y : string; }
 |}]
 
 type u : value mod external_
 type t = { x : u ; y : string }
-[%%expect {|
+[%%expect.type {|
 type u : value mod external_
 type t = { x : u; y : string; }
 |}]
 
 type u : immediate
 type t = { x : u ; y : string }
-[%%expect {|
+[%%expect.type {|
 type u : immediate
 type t = { x : u; y : string; }
 |}]
@@ -298,7 +289,7 @@ type t = { x : u; y : string; }
 
 type ('a : float64) t_float64_id = 'a
 type ('a : immediate) t_immediate_id = 'a
-[%%expect{|
+[%%expect.type {|
 type ('a : float64) t_float64_id = 'a
 type ('a : immediate) t_immediate_id = 'a
 |}];;
@@ -307,7 +298,7 @@ type 'a t_float = 'a t_float64_id
 and 'a t_imm = 'a t_immediate_id
 and ('a, 'b, 'ptr) t =
   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 27-37:
 4 |   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
                                ^^^^^^^^^^
@@ -329,7 +320,7 @@ type 'a t_float = 'a t_float64_id
 and 'a t_imm = 'a t_immediate_id
 and ('a : float64, 'b : immediate, 'ptr) t =
   {ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
-[%%expect{|
+[%%expect.type {|
 type ('a : float64) t_float = 'a t_float64_id
 and ('a : immediate) t_imm = 'a t_immediate_id
 and ('a : float64, 'b : immediate, 'ptr) t = {
@@ -355,7 +346,7 @@ end = struct
   type t = { u : float; f : float# } [@@flatten_floats]
   let t = { u = 3.0; f = #4.0 }
 end
-[%%expect {|
+[%%expect.error {|
 Lines 5-9, characters 6-3:
 5 | ......struct
 6 |   type u = float
@@ -413,8 +404,7 @@ type t =
     x249:ptr; x250:ptr; x251:ptr; x252:ptr; x253:ptr; x254:ptr; x255:ptr;
     unboxed:float#;
   }
-[%%expect{|
-type ptr = string
+[%%expect.error {|
 Lines 2-37, characters 0-3:
  2 | type t =
  3 |   {
@@ -427,11 +417,14 @@ Lines 2-37, characters 0-3:
 36 |     unboxed:float#;
 37 |   }
 Error: Mixed records may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
+|}]
+[%%expect.type {|
+type ptr = string
 |}];;
 
 (* [@@flatten_floats] on all-float record is an error *)
 type t = { a : float; b : float } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-52:
 1 | type t = { a : float; b : float } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -442,7 +435,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 
 (* [@@flatten_floats] on all-float# record is an error *)
 type t = { a : float#; b : float# } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-54:
 1 | type t = { a : float#; b : float# } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -453,7 +446,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 
 (* [@@flatten_floats] on non-float record is an error *)
 type t = { a : int; b : string } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-51:
 1 | type t = { a : int; b : string } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -465,7 +458,7 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
 (* [@@flatten_floats] on mixed record with non-float value fields is an error:
    the float is in the value prefix, not flat. *)
 type t = { a : float; b : float#; c : int } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-62:
 1 | type t = { a : float; b : float#; c : int } [@@flatten_floats]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -480,7 +473,7 @@ type t =
     b : float;
     u : unit#;
   } [@@flatten_floats]
-[%%expect{|
+[%%expect.type {|
 type t = { a : float#; b : float; u : unit#; }
 |}];;
 
@@ -490,7 +483,7 @@ type bad =
     b : float;
     u : #(unit# * unit#);
   } [@@flatten_floats]
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-22:
 1 | type bad =
 2 |   { a : float#;

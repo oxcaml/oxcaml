@@ -1,7 +1,8 @@
 (* TEST
     flags = "-extension layouts_alpha";
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module F (M : sig type t end) = struct
   type t : immutable_data with M.t
@@ -11,7 +12,7 @@ module Int = struct
   type t = int
 end
 type t : immutable_data = F(Int).t
-[%%expect {|
+[%%expect.type {|
 module F :
   functor (M : sig type t end) -> sig type t : immutable_data with M.t end
 module Int : sig type t = int end
@@ -22,15 +23,17 @@ module T = struct
   type t
 end
 type t : immutable_data = F(T).t
-[%%expect {|
-module T : sig type t end
+[%%expect.error {|
 Line 4, characters 0-32:
 4 | type t : immutable_data = F(T).t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The kind of type "F(T).t" is immutable_data with T.t
-         because of the definition of t at line 2, characters 2-34.
+         because of the definition of t at line 4, characters 2-34.
        But the kind of type "F(T).t" must be a subkind of immutable_data
          because of the definition of t at line 4, characters 0-32.
+|}]
+[%%expect.type {|
+module T : sig type t end
 |}]
 
 module F (M : sig type 'a t end) = struct
@@ -41,7 +44,7 @@ module Ref = struct
   type 'a t = 'a ref
 end
 type 'a t : mutable_data with 'a = 'a F(Ref).t
-[%%expect {|
+[%%expect.type {|
 module F :
   functor (M : sig type 'a t end) ->
     sig type 'a t : immutable_data with 'a M.t end
@@ -53,8 +56,7 @@ module Ref = struct
   type 'a t = 'a ref
 end
 type 'a t : immutable_data with 'a = 'a F(Ref).t
-[%%expect {|
-module Ref : sig type 'a t = 'a ref end
+[%%expect.error {|
 Line 4, characters 0-48:
 4 | type 'a t : immutable_data with 'a = 'a F(Ref).t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -62,12 +64,15 @@ Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because F(Ref).t is not mod immutable.
 |}]
+[%%expect.type {|
+module Ref : sig type 'a t = 'a ref end
+|}]
 
 module Ref = struct
   type 'a t = 'a ref
 end
 type 'a t : mutable_data = 'a F(Ref).t
-[%%expect {|
+[%%expect.type {|
 module Ref : sig type 'a t = 'a ref end
 type ('a : value mod stateless) t = 'a F(Ref).t
 |}]
@@ -84,7 +89,7 @@ module Int_int = struct
   type u = int
 end
 type t : immutable_data = F(Int_int).t
-[%%expect {|
+[%%expect.type {|
 module F :
   functor (M : sig type t type u end) ->
     sig type t : immediate with M.t with M.u end
@@ -98,14 +103,14 @@ module Int_abstract = struct
 end
 type t : value mod global = F(Int_abstract).t
 type t : value mod portable with Int_abstract.u = F(Int_abstract).t
-[%%expect {|
+[%%expect.type {|
 module Int_abstract : sig type t = int type u : value mod global end
 type t = F(Int_abstract).t
 type t = F(Int_abstract).t
 |}]
 
 type t : value mod portable = F(Int_abstract).t
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-47:
 1 | type t : value mod portable = F(Int_abstract).t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

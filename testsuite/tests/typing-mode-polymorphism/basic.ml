@@ -1,19 +1,20 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_uncontended (x @ uncontended) = ()
 let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect{|
-val use_uncontended : 'a @ [< uncontended] -> unit @ 'm = <fun>
-val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val use_unique : 'a @ [< unique] -> unit @ 'm = <fun>
-val use_static : 'a @ [< static] -> unit @ 'm = <fun>
-val use_global : 'a @ [< global] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
+val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 (* BASIC POLYMORPHISM *)
@@ -25,14 +26,13 @@ let foo =
   let (y @ contended) = ref !x in
   let _ = foo y in
   foo
-[%%expect{|
-val foo : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic] =
-  <fun>
+[%%expect.type {|
+val foo : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]
 |}]
 
 let id x = x
-[%%expect{|
-val id : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 let () =
@@ -41,21 +41,19 @@ let () =
   let (y @ contended) = ref !x in
   let _ = id y in
   ()
-[%%expect{|
-|}]
 
 (* instantiation [id] does not make it less polymorphic *)
 let foo (x @ portable) = id x
 let id' = id
-[%%expect{|
-val foo : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic] = <fun>
-val id' : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+val id' : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 let foo (x @ nonportable) =
   let x = id' x in
   use_portable x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 15-16:
 3 |   use_portable x
                    ^
@@ -64,22 +62,22 @@ Error: This value is "nonportable" but is expected to be "portable".
 
 let bar (c @ unique) =
   use_unique (id c)
-[%%expect{|
-val bar : 'a @ [< global unique] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val bar : 'a @ [< global unique] -> unit @ [> dynamic]
 |}]
 
 let bar (c @ local) =
   let _ = use_unique (id c) in
   ()
-[%%expect{|
-val bar : 'a @ [< unique > local] -> unit @ 'm = <fun>
+[%%expect.type {|
+val bar : 'a @ [< unique > local] -> unit @ 'm
 |}]
 
 let bar (x @ aliased) =
   let x = id x in
   let _ = use_unique x in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-22:
 3 |   let _ = use_unique x in
                          ^
@@ -90,7 +88,7 @@ let bar (x @ many) =
   let y @ once = x in
   let y = id y in
   (y, y)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 6-7:
 4 |   (y, y)
           ^
@@ -106,7 +104,7 @@ Line 4, characters 3-4:
 let foo (x @ static) =
   let x = id x in
   use_static x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-14:
 3 |   use_static x
                  ^
@@ -122,44 +120,43 @@ let g (x : string @ portable) = x
 let which = function
   | false -> f
   | true -> g
-[%%expect{|
+[%%expect.type {|
 val f :
   string @ [< 'm mod contended immutable] ->
-  string @ [> 'm mod many portable forkable unyielding stateless] = <fun>
+  string @ [> 'm mod many portable forkable unyielding stateless]
 val g :
   string @ [< 'm mod contended immutable & portable] ->
-  string @ [> 'm mod many portable forkable unyielding stateless] = <fun>
+  string @ [> 'm mod many portable forkable unyielding stateless]
 val which :
   bool @ 'm ->
   (string @ [< 'n mod contended immutable & portable] ->
-   string @ [> 'n mod many portable forkable unyielding stateless]) @ [> aliased nonportable stateful dynamic] =
-  <fun>
+   string @ [> 'n mod many portable forkable unyielding stateless]) @ [> aliased nonportable stateful dynamic]
 |}]
 
 (* The least upper bound between portable and nonportable is nonportable *)
 let foo (x @ portable) =
   let f = which true in
   use_portable (f x) (* x is weakened to nonportable before it's applied to f *)
-[%%expect{|
-val foo : string @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : string @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) =
   let f = which false in
   use_global (f x) (* x is weakened to nonportable before it's applied to f *)
-[%%expect{|
-val foo : string @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : string @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 (* mode variables used at some mode imposes a bound on them *)
 let id x = use_portable x; x
-[%%expect{|
-val id : 'a @ [< 'm & many portable] -> 'a @ [> 'm | aliased] = <fun>
+[%%expect.type {|
+val id : 'a @ [< 'm & many portable] -> 'a @ [> 'm | aliased]
 |}]
 
 let foo (x @ nonportable) =
   id x
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 5-6:
 2 |   id x
          ^
@@ -173,7 +170,7 @@ let foo (x @ contended) (y @ uncontended) =
   let y = id y in
   use_uncontended y; (* this use succeeds *)
   use_uncontended x (* this use fails *)
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 18-19:
 5 |   use_uncontended x (* this use fails *)
                       ^
@@ -184,8 +181,8 @@ Error: This value is "contended" but is expected to be "uncontended".
 (* Basic closing-over behavior. See [currying.ml] for more intricate patterns *)
 
 let close_over x = fun () -> x
-[%%expect{|
-val close_over : 'a @ [< 'm & global] -> unit @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val close_over : 'a @ [< 'm & global] -> unit @ 'n -> 'a @ [> 'm]
 |}]
 
 let foo (x @ portable) (y @ nonportable) =
@@ -193,7 +190,7 @@ let foo (x @ portable) (y @ nonportable) =
   let const_y = close_over y in
   use_portable (const_x ());
   use_portable (const_y ())
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 15-27:
 5 |   use_portable (const_y ())
                    ^^^^^^^^^^^^
@@ -201,9 +198,9 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let close_over x = fun () -> fun () -> x
-[%%expect{|
+[%%expect.type {|
 val close_over :
-  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> 'a @ [> 'm] = <fun>
+  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> 'a @ [> 'm]
 |}]
 
 let foo (x @ portable) (y @ nonportable) =
@@ -211,7 +208,7 @@ let foo (x @ portable) (y @ nonportable) =
   let const_y = close_over y in
   use_portable (const_x () ());
   use_portable (const_y () ())
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 15-30:
 5 |   use_portable (const_y () ())
                    ^^^^^^^^^^^^^^^
@@ -222,14 +219,14 @@ Error: This value is "nonportable" but is expected to be "portable".
 let foo (x @ portable) =
   let const_x = close_over x in
   use_portable (const_x ())
-[%%expect{|
-val foo : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) =
   use_portable (close_over x)
-[%%expect{|
-val foo : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 (* MODE CROSSING *)
@@ -240,13 +237,12 @@ let foo (x : int @ portable) (y : int @ nonportable) =
   let y = id y in
   use_portable x;
   use_portable y
-[%%expect{|
-val foo : int @ [< portable] -> int @ [> nonportable] -> unit @ [> dynamic] =
-  <fun>
-|}, Principal{|
+[%%expect.principal {|
 val foo :
-  int @ [< global portable] -> int @ [> nonportable] -> unit @ [> dynamic] =
-  <fun>
+  int @ [< global portable] -> int @ [> nonportable] -> unit @ [> dynamic]
+|}]
+[%%expect.type {|
+val foo : int @ [< portable] -> int @ [> nonportable] -> unit @ [> dynamic]
 |}]
 
 (* LOCAL AND MODE POLYMORPHISM *)
@@ -257,12 +253,14 @@ let id x = x
 let foo (x @ local) =
   let x = id x in
   use_global x
-[%%expect{|
-val id : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+[%%expect.error {|
 Line 5, characters 13-14:
 5 |   use_global x
                  ^
 Error: This value is "local" but is expected to be "global".
+|}]
+[%%expect.type {|
+val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 (* if the return value is allocated, its locality is restricted to global *)
@@ -271,12 +269,14 @@ let some x = Some x
 let foo (x @ local) =
   let x = some x in
   ()
-[%%expect{|
-val some : 'a @ [< 'm & global] -> 'a option @ [> 'm] = <fun>
+[%%expect.error {|
 Line 4, characters 15-16:
 4 |   let x = some x in
                    ^
 Error: This value is "local" to the parent region but is expected to be "global".
+|}]
+[%%expect.type {|
+val some : 'a @ [< 'm & global] -> 'a option @ [> 'm]
 |}]
 
 (* unless there is an exclave_ *)
@@ -285,12 +285,14 @@ let some x = exclave_ (Some x)
 let foo (x @ local) =
   let x = some x in
   use_global x
-[%%expect{|
-val some : 'a @ [< 'm] -> 'a option @ [> 'm | local] = <fun>
+[%%expect.error {|
 Line 5, characters 13-14:
 5 |   use_global x
                  ^
 Error: This value is "local" but is expected to be "global".
+|}]
+[%%expect.type {|
+val some : 'a @ [< 'm] -> 'a option @ [> 'm | local]
 |}]
 
 (* local values stay local through id_local - can't return without exclave_ *)
@@ -299,8 +301,7 @@ let id_local (x @ local) = x
 let foo (x @ local) =
   let y = id_local x in
   y
-[%%expect{|
-val id_local : 'a @ [< 'm > local] -> 'a @ [> 'm | local] = <fun>
+[%%expect.error {|
 Line 5, characters 2-3:
 5 |   y
       ^
@@ -309,13 +310,16 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+val id_local : 'a @ [< 'm > local] -> 'a @ [> 'm | local]
+|}]
 
 (* with exclave_ it works *)
 let foo (x @ local) = exclave_
   let y = id_local x in
   y
-[%%expect{|
-val foo : 'a @ [< 'm > local] -> 'a @ [> 'm | local dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< 'm > local] -> 'a @ [> 'm | local dynamic]
 |}]
 
 (* MULTIPLE MODE AXES *)
@@ -324,7 +328,6 @@ val foo : 'a @ [< 'm > local] -> 'a @ [> 'm | local dynamic] = <fun>
 let foo (x @ uncontended portable) =
   use_uncontended (id x);
   use_portable (id x)
-[%%expect{|
-val foo : 'a @ [< global many portable uncontended] -> unit @ [> dynamic] =
-  <fun>
+[%%expect.type {|
+val foo : 'a @ [< global many portable uncontended] -> unit @ [> dynamic]
 |}]

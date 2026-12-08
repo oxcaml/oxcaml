@@ -1,7 +1,8 @@
 (* TEST
  flags += " -extension mode_alpha -extension layout_poly_alpha -w -220 ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Testing the inferred modalities in modules, including those on sub-modules. *)
 
@@ -14,21 +15,21 @@ module type Empty = sig end
 module type E2E = Empty -> Empty
 
 let uncontended_use (_ @ uncontended) = ()
-[%%expect{|
+[%%expect.type {|
 type r = { mutable x : string; }
 module type Empty = sig end
 module type E2E = Empty -> Empty
-val uncontended_use : 'a -> unit = <fun>
+val uncontended_use : 'a -> unit
 |}]
 
 let share_use : ('a -> unit) @ portable = fun _ -> ()
-[%%expect{|
-val share_use : 'a -> unit = <fun>
+[%%expect.type {|
+val share_use : 'a -> unit
 |}]
 
 let (portable_use @ portable) (_ @ portable) = ()
-[%%expect{|
-val portable_use : 'a @ portable -> unit = <fun>
+[%%expect.type {|
+val portable_use : 'a @ portable -> unit
 |}]
 
 (* The compiler building itself is a comprehensive test of legacy modules/values.
@@ -37,7 +38,7 @@ val portable_use : 'a @ portable -> unit = <fun>
 module M = struct
   let foo = {x = "hello"}
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val foo : r end @@ stateless
 |}]
 
@@ -45,7 +46,7 @@ module type S = sig
     val x : string @@ global local unique aliased once many uncontended contended
       portable nonportable
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val x : string @@ many aliased contended end
 |}]
 
@@ -53,7 +54,7 @@ module type S = sig val x : string @@ many aliased contended end
 module M = struct
     let x @ local = "hello"
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 8-9:
 2 |     let x @ local = "hello"
             ^
@@ -67,7 +68,7 @@ Error: The expression is "local"
 module M @ many = struct
     let (foo @ once) () = ()
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 18-3:
 1 | ..................struct
 2 |     let (foo @ once) () = ()
@@ -82,7 +83,7 @@ Error: The module is "once"
 module (M @ uncontended) = struct
     let x @ contended = "hello"
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val x : string @@ contended end @@ stateless
 |}]
 
@@ -102,7 +103,7 @@ module Module_type_of_comonadic = struct
        described in "inferred modalities" in [mode.ml] *)
     let _ = portable_use M'.x (* [M] is nonportable and [x] doesn't have modality *)
 end
-[%%expect{|
+[%%expect.type {|
 module Module_type_of_comonadic :
   sig
     module M : sig val x : 'a -> 'a @@ stateless end
@@ -126,7 +127,7 @@ module Module_type_of_error = struct
   end
 end
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
-[%%expect{|
+[%%expect.error {|
 Lines 8-12, characters 33-5:
  8 | .................................struct
  9 |     let y = ref 42
@@ -154,7 +155,8 @@ Error: Signature mismatch:
          because it contains a usage (of the value "y" at line 11, characters 29-30)
          which is expected to be "read_write".
        However, the second is "stateless".
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Lines 8-12, characters 33-5:
  8 | .................................struct
  9 |     let y = ref 42
@@ -190,7 +192,7 @@ module Module_type_of_monadic = struct
 
     module M' = (M @ uncontended)
 end
-[%%expect{|
+[%%expect.error {|
 Line 9, characters 17-18:
 9 |     module M' = (M @ uncontended)
                      ^
@@ -216,32 +218,33 @@ issue. See
 https://github.com/oxcaml/oxcaml/pull/3922#discussion_r2059000469
 *)
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
-[%%expect{|
+[%%expect.principal {|
 module Module_type_nested :
   sig
     module M :
       sig
         val x : 'a -> 'a @@ stateless
-        module N : sig val y : string ref @@ stateless end
+        module N : sig val y : string ref end
       end
     module M' :
       sig
         val x : 'a -> 'a @@ stateless
-        module N : sig val y : string ref @@ stateless end
+        module N : sig val y : string ref end
       end @@ stateless contended
   end
-|}, Principal{|
+|}]
+[%%expect.type {|
 module Module_type_nested :
   sig
     module M :
       sig
         val x : 'a -> 'a @@ stateless
-        module N : sig val y : string ref end
+        module N : sig val y : string ref @@ stateless end
       end
     module M' :
       sig
         val x : 'a -> 'a @@ stateless
-        module N : sig val y : string ref end
+        module N : sig val y : string ref @@ stateless end
       end @@ stateless contended
   end
 |}]
@@ -258,7 +261,7 @@ module Without_inclusion = struct
     end
     let () = portable_use M.x
 end
-[%%expect{|
+[%%expect.type {|
 module Without_inclusion :
   sig module M : sig val x : 'a -> 'a @@ portable val y : 'a -> 'a end end @@
   stateless nonportable
@@ -270,7 +273,7 @@ module Without_inclusion = struct
     end
     let () = portable_use M.x
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 26-29:
 5 |     let () = portable_use M.x
                               ^^^
@@ -286,7 +289,7 @@ module Inclusion_fail = struct
 end
 (* For this to type check, M has to be at [contended] *)
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
-[%%expect{|
+[%%expect.type {|
 module Inclusion_fail :
   sig module M : sig val x : string ref end @@ contended end @@ stateless
 |}]
@@ -299,7 +302,7 @@ module Inclusion_fail = struct
   end
 end
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
-[%%expect{|
+[%%expect.error {|
 Lines 4-6, characters 22-5:
 4 | ......................struct
 5 |       let x @ contended = ref "hello"
@@ -315,7 +318,8 @@ Error: Signature mismatch:
          val x : string ref (* in a structure at uncontended *)
        The first is "contended"
        but the second is "uncontended".
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Lines 4-6, characters 22-5:
 4 | ......................struct
 5 |       let x @ contended = ref "hello"
@@ -341,7 +345,7 @@ module Inclusion_weakens_monadic = struct
     end
     let _ = uncontended_use M.x
 end
-[%%expect{|
+[%%expect.error {|
 Line 7, characters 28-31:
 7 |     let _ = uncontended_use M.x
                                 ^^^
@@ -357,7 +361,7 @@ module Inclusion_weakens_comonadic = struct
   let _ = portable_use M.x
 end
 (* [M] is inferred to be [portable] in order to type check *)
-[%%expect{|
+[%%expect.type {|
 module Inclusion_weakens_comonadic :
   sig module M : sig val x : 'a -> 'a end end @@ stateless
 |}]
@@ -370,7 +374,7 @@ module Inclusion_weakens_comonadic = struct
   end
   let _ = portable_use M.x
 end
-[%%expect{|
+[%%expect.error {|
 Line 7, characters 23-26:
 7 |   let _ = portable_use M.x
                            ^^^
@@ -386,7 +390,7 @@ module Inclusion_match = struct
     let () = uncontended_use M.x
 end
 (* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
-[%%expect{|
+[%%expect.type {|
 module Inclusion_match : sig module M : sig val x : int ref end end @@
   stateless
 |}]
@@ -400,7 +404,7 @@ module Close_over_value = struct
     let _ = M.x in
     ()
 end
-[%%expect{|
+[%%expect.type {|
 module Close_over_value :
   sig module M : sig val x : 'a -> 'a end val foo : unit -> unit end @@
   stateless
@@ -414,7 +418,7 @@ end = struct
   type t = unit
   let mk = ()
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type t val mk : t @@ portable end @@ stateless
 |}]
 
@@ -426,7 +430,7 @@ module Close_over_value_monadic = struct
     let uncontended_use (_ @ uncontended) = () in
     uncontended_use M.r
 end
-[%%expect{|
+[%%expect.error {|
 Line 7, characters 20-23:
 7 |     uncontended_use M.r
                         ^^^
@@ -444,7 +448,7 @@ module Close_over_value_comonadic = struct
     let _ = M.x in
     ()
 end
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 12-15:
 6 |     let _ = M.x in
                 ^^^
@@ -463,7 +467,7 @@ end = struct
   let (x @ nonportable) = fun x -> x (* to avoid the whole module portable *)
   external length : string -> int = "%string_length"
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-6, characters 6-3:
 3 | ......struct
 4 |   let (x @ nonportable) = fun x -> x (* to avoid the whole module portable *)
@@ -494,11 +498,11 @@ end = struct
 end
 
 let _ = portable_use M.length
-[%%expect{|
+[%%expect.type {|
 module M :
   sig external length : string -> int @@ portable = "%string_length" end @@
   portable
-- : unit = ()
+- : unit
 |}]
 
 (* weakening to non-portable *)
@@ -510,19 +514,21 @@ end
 
 (* the whole module is portable *)
 let () = portable_use M.length
-[%%expect{|
+[%%expect.type {|
 module M : sig external length : string -> int = "%string_length" end @@
   portable
 |}]
 
 module M' = (M @ nonportable)
 let () = portable_use M'.length
-[%%expect{|
-module M' = M
+[%%expect.error {|
 Line 2, characters 22-31:
 2 | let () = portable_use M'.length
                           ^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
+|}]
+[%%expect.type {|
+module M' = M
 |}]
 
 (* The example below demonstrates the need to zap modalities from [with module]
@@ -547,7 +553,7 @@ end = struct
 
   module type S_plain = S with module M = Plain
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig module M : sig val f : int -> int end end
 module N :
   sig
@@ -579,8 +585,7 @@ end = struct
 
   module type S_plain = S with module M = Plain
 end
-[%%expect{|
-module type S = sig module M : sig val f : int -> int end end
+[%%expect.error {|
 Lines 13-19, characters 6-3:
 13 | ......struct
 14 |   module Plain = struct
@@ -615,6 +620,9 @@ Error: Signature mismatch:
        The first is "nonportable"
        but the second is "portable".
 |}]
+[%%expect.type {|
+module type S = sig module M : sig val f : int -> int end end
+|}]
 
 
 (* module inclusion check should look at the modes of the modules to allow more
@@ -627,7 +635,7 @@ module M : sig
 end = struct
   include (struct let foo x = x end : sig val foo : 'a -> 'a end)
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val foo : 'a -> 'a @@ global many end @@ stateless
 |}]
 
@@ -638,7 +646,7 @@ module M : sig
 end = struct
   module N : sig val foo : 'a -> 'a end = struct let foo x = x end
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig module N : sig val foo : 'a -> 'a @@ global many end end @@
   stateless
 |}]
@@ -650,7 +658,7 @@ module M : sig
 end = struct
   let foo @ nonportable contended = 42
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val foo : int @@ portable end @@ stateless
 |}]
 
@@ -663,7 +671,7 @@ end = struct
   type t = int
   let t @ nonportable contended = 42
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t val t : t @@ portable end @@ stateless
 |}]
 
@@ -676,7 +684,7 @@ module M : sig
 end = struct
   let t @ nonportable contended = `Foo
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val t : [ `Bar | `Foo ] @@ portable end @@ stateless
 |}]
 
@@ -685,7 +693,7 @@ module M : sig
 end = struct
   let t @ nonportable contended = `Foo
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let t @ nonportable contended = `Foo
@@ -710,7 +718,7 @@ Error: Signature mismatch:
 module F (M : sig val foo : 'a -> 'a end) = struct
   module M' : sig val foo : 'a -> 'a @@ global many end = M
 end
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (M : sig val foo : 'a -> 'a end) ->
     sig module M' : sig val foo : 'a -> 'a @@ global many end end
@@ -723,7 +731,7 @@ module rec M : sig
 end = struct
   module N : sig val foo : 'a -> 'a end = struct let foo x = x end
 end
-[%%expect{|
+[%%expect.type {|
 module rec M : sig module N : sig val foo : 'a -> 'a @@ global many end end
 |}]
 
@@ -732,13 +740,13 @@ module rec M : sig module N : sig val foo : 'a -> 'a @@ global many end end
    argument *)
 module F (M : sig val f : 'a -> 'a @@ global many end) = struct
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : sig val f : 'a -> 'a @@ global many end) -> sig end
   @@ stateless
 |}]
 
 module G (M : sig val f : 'a -> 'a end) = F(M)
-[%%expect{|
+[%%expect.type {|
 module G : functor (M : sig val f : 'a -> 'a end) -> sig end @@ stateless
 |}]
 
@@ -747,7 +755,7 @@ module G (M : sig val f : 'a -> 'a end) = struct
   include M
   include functor F
 end
-[%%expect{|
+[%%expect.type {|
 module G : functor (M : sig val f : 'a -> 'a end) -> sig val f : 'a -> 'a end
   @@ stateless
 |}]
@@ -756,7 +764,7 @@ module G : functor (M : sig val f : 'a -> 'a end) -> sig val f : 'a -> 'a end
   return*)
 module F : (sig val foo : 'a -> 'a end) -> (sig val bar : 'a -> 'a @@ global many end) =
 functor (M : sig val foo : 'a -> 'a @@ global many end) -> struct let bar = M.foo end
-[%%expect{|
+[%%expect.type {|
 module F :
   sig val foo : 'a -> 'a end -> sig val bar : 'a -> 'a @@ global many end @@
   stateless
@@ -769,14 +777,14 @@ module type S = sig val foo : 'a -> 'a @@ global many end
 module type S' = sig val foo : 'a -> 'a @@ aliased end
 
 let f (x : (module S)) = (x : (module S) :> (module S'))
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : 'a -> 'a @@ global many end
 module type S' = sig val foo : 'a -> 'a @@ aliased end
-val f : (module S) -> (module S') = <fun>
+val f : (module S) -> (module S')
 |}]
 
 let f (x : (module S')) = (x : (module S') :> (module S))
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-57:
 1 | let f (x : (module S')) = (x : (module S') :> (module S))
                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -802,9 +810,7 @@ module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
     module type S'' = S with module M := M''
   end
 end
-
-[%%expect{|
-module type S = sig module M : sig val foo : 'a -> 'a @@ global many end end
+[%%expect.error {|
 Line 9, characters 21-42:
 9 |     module type S' = S with module M := M'
                          ^^^^^^^^^^^^^^^^^^^^^
@@ -817,6 +823,9 @@ Error: In this "with" constraint, the new definition of "M"
        Modalities on foo do not match:
        The second is global and the first is not.
 |}]
+[%%expect.type {|
+module type S = sig module M : sig val foo : 'a -> 'a @@ global many end end
+|}]
 
 module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
   module Eq : sig
@@ -826,8 +835,7 @@ module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
     module type S'' = S with module M := M''
   end
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-41:
 3 |     module type S' = S with module M = M'
                          ^^^^^^^^^^^^^^^^^^^^
@@ -847,7 +855,7 @@ know the mode of the LHS. *)
 module type F = functor (M : sig val foo : 'a -> 'a end) -> sig
   module type S = sig val foo : 'a -> 'a @@ global many end with M
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-66:
 2 |   module type S = sig val foo : 'a -> 'a @@ global many end with M
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -869,7 +877,7 @@ module M : sig
 end = struct
   module type S = sig val foo : 'a @@ global many end
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   module type S = sig val foo : 'a @@ global many end
@@ -904,7 +912,7 @@ end = struct
     module M : sig val foo : 'a -> 'a @@ global many end
   end
 end
-[%%expect{|
+[%%expect.error {|
 Lines 5-9, characters 6-3:
 5 | ......struct
 6 |   module type N = sig
@@ -952,7 +960,7 @@ end = struct
   module type F = (sig val foo : 'a end) ->
     (sig end)
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig module type F = sig val foo : 'a @@ global many end -> sig end end @@
   stateless
@@ -965,7 +973,7 @@ end = struct
   module type F =
     (sig end) -> (sig val foo : 'a @@ global many end)
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig module type F = sig end -> sig val foo : 'a end end @@
   stateless
 |}]
@@ -975,7 +983,7 @@ module type T = sig @@ portable
   val bar : 'a -> 'a @@ nonportable
   val baz : 'a -> 'a @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type T =
   sig
     val foo : 'a -> 'a @@ portable
@@ -990,7 +998,7 @@ module type T = sig @@ portable
     val foo : 'a -> 'a
   end
 end
-[%%expect{|
+[%%expect.type {|
 module type T = sig module type T = sig val foo : 'a -> 'a end end
 |}]
 
@@ -998,7 +1006,7 @@ module type T = sig module type T = sig val foo : 'a -> 'a end end
 module type T = sig @@ portable
   val foo : 'a -> 'a @@ contended
 end
-[%%expect{|
+[%%expect.type {|
 module type T = sig val foo : 'a -> 'a @@ portable contended end
 |}]
 
@@ -1011,7 +1019,7 @@ module type SL = sig
   end
 
 module F (X : SL) : SR = X
-[%%expect{|
+[%%expect.type {|
 module type SR = sig end
 module type SL = sig end
 module F : functor (X : SL) -> SR @@ stateless
@@ -1026,7 +1034,7 @@ end
 module M_portable = struct
     let f @ portable = fun () -> ()
     end
-[%%expect{|
+[%%expect.type {|
 module M_nonportable : sig val f : unit -> unit end @@ stateless nonportable
 module M_portable : sig val f : unit -> unit end @@ stateless
 |}]
@@ -1035,7 +1043,7 @@ let (foo @ portable) () =
     let open M_nonportable in
     let _ = f in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 12-13:
 3 |     let _ = f in
                 ^
@@ -1049,9 +1057,8 @@ let (_foo @ portable) () =
     let open M_portable in
     let _ = f in
     ()
-
-[%%expect{|
-val _foo : unit -> unit = <fun>
+[%%expect.type {|
+val _foo : unit -> unit
 |}]
 
 let () =
@@ -1061,7 +1068,7 @@ let () =
     ()
   in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 12-13:
 4 |     let _ = f in
                 ^
@@ -1078,8 +1085,6 @@ let () =
     ()
   in
   ()
-[%%expect{|
-|}]
 
 module type Int_nonportable = sig
   val x : int
@@ -1120,7 +1125,7 @@ module (M @ nonportable) : S = struct
   let baz = fun x -> x
   class cla = object end
 end
-[%%expect{|
+[%%expect.type {|
 module type Int_nonportable = sig val x : int end
 module type Func_portable = sig val foo : 'a -> 'a @@ portable end
 module type Func_nonportable = sig val baz : 'a -> 'a end
@@ -1163,7 +1168,7 @@ module M' : S' = struct
   include M
   module M = M
 end
-[%%expect{|
+[%%expect.type {|
 module M' : S'
 |}]
 
@@ -1172,8 +1177,8 @@ module M' : S'
 let (bar @ portable) () =
     let k @ portable = (module M : Func_portable) in
     k
-[%%expect{|
-val bar : unit -> (module Func_portable) = <fun>
+[%%expect.type {|
+val bar : unit -> (module Func_portable)
 |}]
 
 (* Pmod_apply *)
@@ -1181,8 +1186,8 @@ let (bar @ portable) () =
   let module F (X : Func_portable) = struct end in
   let module _ = F(M) in
   ()
-[%%expect{|
-val bar : unit -> unit = <fun>
+[%%expect.type {|
+val bar : unit -> unit
 |}]
 
 (* Pmod_constraint gives portable, if all required items are portable *)
@@ -1191,8 +1196,8 @@ let (bar @ portable) () =
     module N @ portable = (M : Func_portable)
   end in
   ()
-[%%expect{|
-val bar : unit -> unit = <fun>
+[%%expect.type {|
+val bar : unit -> unit
 |}]
 
 (* We will now only use Pmod_pack as example; Pmod_apply and Pexp_constraint are
@@ -1200,7 +1205,7 @@ val bar : unit -> unit = <fun>
 let (bar @ portable) () =
   let k = (module M : Func_nonportable) in
   k
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-19:
 2 |   let k = (module M : Func_nonportable) in
                       ^
@@ -1218,7 +1223,7 @@ let _ =
     (module M : Empty)
   in
   foo
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 12-13:
 4 |     (module M : Empty)
                 ^
@@ -1236,7 +1241,7 @@ let bar () =
     (module M : Empty)
   in
   1
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 12-13:
 4 |     (module M : Empty)
                 ^
@@ -1253,8 +1258,8 @@ let _ =
     (module M : Empty)
   in
   foo
-[%%expect{|
-- : unit -> (module Empty) = <fun>
+[%%expect.type {|
+- : unit -> (module Empty)
 |}]
 
 (* Functor crosses uniqueness and contention *)
@@ -1265,16 +1270,16 @@ let _ =
     ()
   in
   foo
-[%%expect{|
-- : unit -> unit = <fun>
+[%%expect.type {|
+- : unit -> unit
 |}]
 
 (* closing over M.x crosses modes *)
 let (bar @ portable) () =
   let _ @ portable = (module M : Int_nonportable) in
   ()
-[%%expect{|
-val bar : unit -> unit = <fun>
+[%%expect.type {|
+val bar : unit -> unit
 |}]
 
 (* If module types are shallow_equal, we still close over the module, even if closing things
@@ -1286,17 +1291,16 @@ because the function is portable *)
 let (bar @ portable) () =
   let k = (module M_Func_portable : Func_portable) in
   k
-[%%expect{|
+[%%expect.type {|
 module M_Func_portable : Func_portable @@ portable
-val bar : unit -> (module Func_portable) @ contended = <fun>
+val bar : unit -> (module Func_portable) @ contended
 |}]
 
 module M_Func_portable' @ nonportable = M_Func_portable
 let (bar @ portable) () =
   let k = (module M_Func_portable' : Func_portable) in
   k
-[%%expect{|
-module M_Func_portable' = M_Func_portable
+[%%expect.error {|
 Line 3, characters 18-34:
 3 |   let k = (module M_Func_portable' : Func_portable) in
                       ^^^^^^^^^^^^^^^^
@@ -1304,6 +1308,9 @@ Error: The module "M_Func_portable'" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 2-4, characters 21-3
          which is expected to be "portable".
+|}]
+[%%expect.type {|
+module M_Func_portable' = M_Func_portable
 |}]
 
 (* Moreover, note that modules don't cross locality *)
@@ -1314,7 +1321,7 @@ let _ =
     k
   in
   bar
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 20-36:
 4 |     let k = (module M_Func_portable' : Func_portable) in
                         ^^^^^^^^^^^^^^^^
@@ -1328,7 +1335,7 @@ Error: The module "M_Func_portable'" is "local"
 let (bar @ portable) () =
   let k = (module M' : Module) in
   k
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-20:
 2 |   let k = (module M' : Module) in
                       ^^
@@ -1343,9 +1350,9 @@ module type S'_Func_portable = sig module M : Func_portable end
 let (bar @ portable) () =
   let k @ portable = (module M' : S'_Func_portable) in
   k
-[%%expect{|
+[%%expect.type {|
 module type S'_Func_portable = sig module M : Func_portable end
-val bar : unit -> (module S'_Func_portable) = <fun>
+val bar : unit -> (module S'_Func_portable)
 |}]
 
 (* closing over a functor is still closing over the functor *)
@@ -1354,9 +1361,7 @@ module (F @ nonportable) (X : sig end) = struct end
 let (bar @ portable) () =
   let k = (module F : F) in
   k
-[%%expect{|
-module type F = sig end -> sig end
-module F : functor (X : sig end) -> sig end @@ stateless nonportable
+[%%expect.error {|
 Line 4, characters 18-19:
 4 |   let k = (module F : F) in
                       ^
@@ -1365,6 +1370,10 @@ Error: The module "F" is "nonportable"
          because it is used inside the function at lines 3-5, characters 21-3
          which is expected to be "portable".
 |}]
+[%%expect.type {|
+module type F = sig end -> sig end
+module F : functor (X : sig end) -> sig end @@ stateless nonportable
+|}]
 
 (* closing over a portable functor is fine *)
 module type F = sig end -> sig end
@@ -1372,10 +1381,10 @@ module (F @ portable) (X : sig end) = struct end
 let (bar @ portable) () =
   let k = (module F : F) in
   k
-[%%expect{|
+[%%expect.type {|
 module type F = sig end -> sig end
 module F : functor (X : sig end) -> sig end @@ stateless
-val bar : unit -> (module F) = <fun>
+val bar : unit -> (module F)
 |}]
 
 (* closing over class in structure is still prevented *)
@@ -1385,12 +1394,12 @@ let (bar @ portable) () =
 (* CR-someday zqian: This test should say that [M.cla] is nonportable because [M] is
 nonportable because [M] contains a class [cla] that is nonportable becaues classes are
 always legacy. *)
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 18-19:
 2 |   let k = (module M : Class) in
                       ^
 Error: The class "M.cla" is "nonportable"
-         because it contains the class "cla" defined as the class at line 38, characters 2-24
+         because it contains the class "cla" defined as the class at line 46, characters 2-24
          which is "nonportable" because classes are always at the legacy modes.
        However, the class "M.cla" highlighted is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-3
@@ -1402,14 +1411,14 @@ to succeed, either the module type can cross modes, or the first class module is
 already at good modes. *)
 (* CR modes: support the following *)
 let m = (module M : Func_portable)
-[%%expect{|
-val m : (module Func_portable) = <module>
+[%%expect.type {|
+val m : (module Func_portable)
 |}]
 
 let (bar @ portable) () =
     let module M' = (val m : Func_portable) in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 25-26:
 2 |     let module M' = (val m : Func_portable) in
                              ^
@@ -1423,8 +1432,8 @@ Error: The value "m" is "nonportable"
 let (foo @ portable) () =
   let _ @ portable = M.x in
   ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* Using F(X).t does not close over F or M *)
@@ -1438,10 +1447,10 @@ module X = struct end
 let (f @ portable) () =
   let _ : F(X).t = "hello" in
   ()
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig end) -> sig type t = string end @@ stateless
 module X : sig end @@ stateless
-val f : unit -> unit = <fun>
+val f : unit -> unit
 |}]
 
 (* recursive modules. Modules modes and the modalities are respected *)
@@ -1455,7 +1464,7 @@ and M1 : sig
 end @ nonportable = struct
   let f = M0.f
 end
-[%%expect{|
+[%%expect.type {|
 module rec M0 : sig val f : 'a -> 'a end @@ portable
 and M1 : sig val f : 'a -> 'a @@ portable end
 |}]
@@ -1471,7 +1480,7 @@ and M1 : sig
 end @ nonportable = struct
   let (f @ nonportable) = M0.f
 end
-[%%expect{|
+[%%expect.error {|
 Lines 8-10, characters 20-3:
  8 | ....................struct
  9 |   let (f @ nonportable) = M0.f
@@ -1499,7 +1508,7 @@ and M1 : sig
 end @ nonportable = struct
   let f = M0.f
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 17-3:
 3 | .................struct
 4 |   let (f @ nonportable) = M1.f
@@ -1523,7 +1532,7 @@ module M : sig
 end = struct
   module type S = sig module N : sig end end
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig module type S = sig module N : sig end end end @@ stateless
 |}]
 
@@ -1531,7 +1540,7 @@ module M : sig module type S = sig module N : sig end end end @@ stateless
 module M @ portable = struct
   class foo = object end
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 22-3:
 1 | ......................struct
 2 |   class foo = object end
@@ -1544,8 +1553,7 @@ Error: The module is "nonportable"
 
 module M @ nonportable = struct class foo = object end end
 module N = (M : sig class foo : object end end @ portable)
-[%%expect{|
-module M : sig class foo : object  end end
+[%%expect.error {|
 Line 2, characters 12-13:
 2 | module N = (M : sig class foo : object end end @ portable)
                 ^
@@ -1560,12 +1568,15 @@ Error: Signature mismatch:
          which is "nonportable" because classes are always at the legacy modes.
        However, second is "portable".
 |}]
+[%%expect.type {|
+module M : sig class foo : object  end end
+|}]
 
 module M = struct
   external foo : unit -> unit @@ static = "%identity"
 
   let _ @ static = foo
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig external foo : unit -> unit = "%identity" end
 |}]

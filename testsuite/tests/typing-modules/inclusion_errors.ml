@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (********************************** Equality **********************************)
 
@@ -9,11 +10,11 @@ module M : sig
 end = struct
   type ('a, 'b) t = 'a * 'a
 end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a, 'b) t = 'a * 'a
-5 | end..
+[%%expect.error {|
+Lines 7-9, characters 6-3:
+7 | ......struct
+8 |   type ('a, 'b) t = 'a * 'a
+9 | end..
 Error: Signature mismatch:
        Modules do not match:
          sig type ('a, 'b) t = 'a * 'a end
@@ -32,7 +33,7 @@ module M : sig
 end = struct
   type ('a, 'b) t = 'a * 'b
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type ('a, 'b) t = 'a * 'b
@@ -58,8 +59,7 @@ end = struct
 end
 (* CR reisenberg: The change here is like a change in variants_errors_test.
    Comment over there. *)
-[%%expect{|
-type 'a x
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   type ('b,'c,'a) t = ('b * 'c * 'a * 'c * 'a) x
@@ -77,13 +77,16 @@ Error: Signature mismatch:
          "('a * 'b * 'c * 'b * 'a) x"
        Type "'c" is not equal to type "'a"
 |}]
+[%%expect.type {|
+type 'a x
+|}]
 
 module M : sig
   type t = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
 end = struct
   type t = <m : 'a. 'a * ('a * 'foo)> as 'foo
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <m : 'a. 'a * ('a * 'foo)> as 'foo
@@ -105,7 +108,7 @@ Error: Signature mismatch:
 |}];;
 
 type s = private < m : int; .. >;;
-[%%expect{|
+[%%expect.type {|
 type s = private < m : int; .. >
 |}];;
 
@@ -114,7 +117,7 @@ module M : sig
 end = struct
   type t = <m : int>
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <m : int>
@@ -137,7 +140,7 @@ module M : sig
 end = struct
   type t = s
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = s
@@ -162,7 +165,7 @@ end = struct
   type t =
     | Foo of (int*int)*float
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type t =
@@ -189,7 +192,7 @@ module M : sig
 end = struct
   type t = (int * float * int)
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = (int * float * int)
@@ -211,7 +214,7 @@ module M : sig
 end = struct
   type t = <n : int; f : float>
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <n : int; f : float>
@@ -235,7 +238,7 @@ module M : sig
 end = struct
   type t = <n : int>
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <n : int>
@@ -258,7 +261,7 @@ module M4 : sig
 end = struct
   type t = <n : int; m : int>
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <n : int; m : int>
@@ -285,7 +288,7 @@ end = struct
   type t =
     | Foo of [`Bar of string]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type t =
@@ -314,7 +317,7 @@ module M : sig
 end = struct
   type t = private [`C]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [`C]
@@ -337,7 +340,7 @@ module M : sig
 end = struct
   type t = private [`C of int]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [`C of int]
@@ -360,7 +363,7 @@ module M : sig
 end = struct
   type t = [`C of [< `A | `B] | `C of [`A]]
 end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = [ `C of [ `A ] ] end
 |}];;
 
@@ -369,7 +372,7 @@ module M : sig
 end = struct
   type t = private [`A of int]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [`A of int]
@@ -392,7 +395,7 @@ module M : sig
 end = struct
   type t = private [> `A of int]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [> `A of int]
@@ -415,7 +418,7 @@ module M : sig
 end = struct
   type 'a t =  [> `A of int] as 'a
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t =  [> `A of int] as 'a
@@ -440,7 +443,7 @@ module M : sig
 end = struct
   type 'a t =  [> `A of int | `C of float] as 'a
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t =  [> `A of int | `C of float] as 'a
@@ -465,7 +468,7 @@ module M : sig
 end = struct
   type t = [`C of [< `A] | `C of [`A]]
 end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = [ `C of [ `A ] ] end
 |}];;
 
@@ -474,7 +477,7 @@ module M : sig
 end = struct
   type t = private [< `C of int&float]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [< `C of int&float]
@@ -510,13 +513,7 @@ module Choose () = struct
   let r = ref (ref [])
 end
 module Ignore = Force(Choose)
-[%%expect{|
-module type T = sig type t end
-module Int : sig type t = int end
-module type S = sig module Choice : T val r : Choice.t list ref ref end
-module Force : functor (X : functor () -> S) -> sig end
-module Choose :
-  functor () -> sig module Choice : T val r : '_weak1 list ref ref end
+[%%expect.error {|
 Line 17, characters 16-29:
 17 | module Ignore = Force(Choose)
                      ^^^^^^^^^^^^^
@@ -534,6 +531,14 @@ Error: Modules do not match:
      The type "'_weak1 list ref ref" is not compatible with the type
        "Choice.t list ref ref"
      The type constructor "Choice.t" would escape its scope
+|}]
+[%%expect.type {|
+module type T = sig type t end
+module Int : sig type t = int end
+module type S = sig module Choice : T val r : Choice.t list ref ref end
+module Force : functor (X : functor () -> S) -> sig end
+module Choose :
+  functor () -> sig module Choice : T val r : '_weak1 list ref ref end
 |}];;
 
 module O = struct
@@ -545,7 +550,7 @@ module O = struct
     let f (module X:s) = ()
   end
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 5-8, characters 8-5:
 5 | ........struct
 6 |     module type s
@@ -574,7 +579,7 @@ module M : sig
 end = struct
   let f (x : <m : 'a. ('a * 'foo)> as 'foo) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : <m : 'a. ('a * 'foo)> as 'foo) = ()
@@ -603,8 +608,7 @@ module M : sig
 end = struct
   let f (x : <m : int>) = x
 end;;
-[%%expect{|
-type s = private < m : int; .. >
+[%%expect.error {|
 Lines 5-7, characters 6-3:
 5 | ......struct
 6 |   let f (x : <m : int>) = x
@@ -622,6 +626,9 @@ Error: Signature mismatch:
          "s -> s"
        Type "< m : int >" is not compatible with type "s" = "< m : int; .. >"
        The second object type has an abstract row, it cannot be closed
+|}]
+[%%expect.type {|
+type s = private < m : int; .. >
 |}];;
 
 module M : sig
@@ -629,7 +636,7 @@ module M : sig
 end = struct
   let f : 'b -> int = fun _ -> 0
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f : 'b -> int = fun _ -> 0
@@ -652,7 +659,7 @@ module M : sig
 end = struct
   let x = ref []
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let x = ref []
@@ -673,9 +680,7 @@ Error: Signature mismatch:
 module M = struct let r = ref [] end;;
 type t;;
 module N : sig val r : t list ref end = M;;
-[%%expect{|
-module M : sig val r : '_weak3 list ref end
-type t
+[%%expect.error {|
 Line 3, characters 40-41:
 3 | module N : sig val r : t list ref end = M;;
                                             ^
@@ -690,6 +695,10 @@ Error: Signature mismatch:
          val r : t list ref
        The type "'_weak3 list ref" is not compatible with the type "t list ref"
        The type constructor "t" would escape its scope
+|}]
+[%%expect.type {|
+module M : sig val r : '_weak3 list ref end
+type t
 |}];;
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
@@ -715,10 +724,7 @@ let foo p (e : (T.t, T.s) eq) (x : T.t) (y : T.s) =
     end in
     let module O : N.S = M in
     ();;
-[%%expect{|
-type (_, _) eq = Refl : ('a, 'a) eq
-module T : sig type t type s val eq : (t, s) eq end
-module M : sig val r : '_weak4 list ref end
+[%%expect.error {|
 Line 22, characters 25-26:
 22 |     let module O : N.S = M in
                               ^
@@ -734,6 +740,11 @@ Error: Signature mismatch:
        The type "'_weak4 list ref" is not compatible with the type "T.t list ref"
        This instance of "T.t" is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
+type (_, _) eq = Refl : ('a, 'a) eq
+module T : sig type t type s val eq : (t, s) eq end
+module M : sig val r : '_weak4 list ref end
 |}];;
 
 module M: sig
@@ -741,7 +752,7 @@ module M: sig
 end = struct
   let f (x : 'a) = x
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : 'a) = x
@@ -764,7 +775,7 @@ module M: sig
 end = struct
   let f (x : (int * int)) = x
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : (int * int)) = x
@@ -788,7 +799,7 @@ module M: sig
 end = struct
   let f (x : <m : int; f : float>) = x
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : <m : int; f : float>) = x
@@ -813,7 +824,7 @@ module M : sig
 end = struct
   let f (x : [ `Foo | `Bar]) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : [ `Foo | `Bar]) = ()
@@ -837,7 +848,7 @@ module M : sig
 end = struct
   let f (x : [< `Foo]) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : [< `Foo]) = ()
@@ -861,7 +872,7 @@ module M : sig
 end = struct
   let f (x : [< `Foo]) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : [< `Foo]) = ()
@@ -885,7 +896,7 @@ module M : sig
 end = struct
   let f (x : < m : 'a. [< `Foo] as 'a >) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : < m : 'a. [< `Foo] as 'a >) = ()
@@ -910,7 +921,7 @@ module M : sig
 end = struct
   let f (x : < m : [`Foo] >) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : < m : [`Foo] >) = ()
@@ -935,7 +946,7 @@ module M : sig
 end = struct
   let f (x : [< `C of int&float]) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : [< `C of int&float]) = ()
@@ -959,7 +970,7 @@ module M : sig
 end = struct
   let f (x : [`Foo of int]) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : [`Foo of int]) = ()
@@ -983,7 +994,7 @@ module M : sig
 end = struct
   let f (x : [`Foo]) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : [`Foo]) = ()
@@ -1007,7 +1018,7 @@ module M : sig
 end = struct
   let f (x : [< `Foo | `Bar | `Baz]) = ()
 end;;
-[%%expect{|
+[%%expect.type {|
 module M : sig val f : [< `Bar | `Baz | `Foo ] -> unit end
 |}];;
 
@@ -1016,7 +1027,7 @@ module M : sig
 end = struct
   let f (x : [> `Foo | `Bar]) = ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f (x : [> `Foo | `Bar]) = ()
@@ -1043,7 +1054,7 @@ module M : sig
 end = struct
   type t = [`C]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = [`C]
@@ -1065,7 +1076,7 @@ module M : sig
 end = struct
   type t = private [> `A]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [> `A]
@@ -1087,7 +1098,7 @@ module M : sig
 end = struct
   type t = [`B]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = [`B]
@@ -1109,7 +1120,7 @@ module M : sig
 end = struct
   type t = [`A]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = [`A]
@@ -1131,7 +1142,7 @@ module M : sig
 end = struct
    type t = private [< `A of & int]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |    type t = private [< `A of & int]
@@ -1154,7 +1165,7 @@ module M : sig
 end = struct
   type t = private [< `A]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [< `A]
@@ -1177,7 +1188,7 @@ module M : sig
 end = struct
   type t = private [< `A]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [< `A]
@@ -1199,7 +1210,7 @@ module M : sig
 end = struct
   type t = [`A of float]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = [`A of float]
@@ -1221,7 +1232,7 @@ module M : sig
 end = struct
   type t = private [`A | `B]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [`A | `B]
@@ -1245,7 +1256,7 @@ module M : sig
 end = struct
   type t = private [`A | `B]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [`A | `B]
@@ -1267,7 +1278,7 @@ module M : sig
 end = struct
   type t = private [< `A | `B]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [< `A | `B]
@@ -1290,7 +1301,7 @@ module M : sig
 end = struct
   type t = <b : int>
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <b : int>
@@ -1312,7 +1323,7 @@ module M : sig
 end = struct
   type t = <a : int>
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <a : int>
@@ -1338,10 +1349,7 @@ module M : sig (* Confusing error message :( *)
 end = struct
   type t = private u
 end;;
-[%%expect{|
-type w = private float
-type q = private int * w
-type u = private int * q
+[%%expect.error {|
 Lines 6-8, characters 6-3:
 6 | ......struct
 7 |   type t = private u
@@ -1357,6 +1365,11 @@ Error: Signature mismatch:
          type t = private int * (int * int)
        The type "int * q" is not equal to the type "int * (int * int)"
        Type "q" is not equal to type "int * int"
+|}]
+[%%expect.type {|
+type w = private float
+type q = private int * w
+type u = private int * q
 |}];;
 
 type w = float
@@ -1367,10 +1380,7 @@ module M : sig
 end = struct
   type t = private u
 end;;
-[%%expect{|
-type w = float
-type q = int * w
-type u = private int * q
+[%%expect.error {|
 Lines 6-8, characters 6-3:
 6 | ......struct
 7 |   type t = private u
@@ -1387,6 +1397,11 @@ Error: Signature mismatch:
        The type "int * q" is not equal to the type "int * (int * int)"
        Type "q" = "int * w" is not equal to type "int * int"
        Type "w" = "float" is not equal to type "int"
+|}]
+[%%expect.type {|
+type w = float
+type q = int * w
+type u = private int * q
 |}];;
 
 type s = private int
@@ -1396,8 +1411,7 @@ module M : sig
 end = struct
   type t = private s
 end;;
-[%%expect{|
-type s = private int
+[%%expect.error {|
 Lines 5-7, characters 6-3:
 5 | ......struct
 6 |   type t = private s
@@ -1412,6 +1426,9 @@ Error: Signature mismatch:
        is not included in
          type t = private float
        The type "int" is not equal to the type "float"
+|}]
+[%%expect.type {|
+type s = private int
 |}];;
 
 module M : sig
@@ -1419,7 +1436,7 @@ module M : sig
 end = struct
   type t = private A
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private A
@@ -1441,7 +1458,7 @@ module M : sig
 end = struct
   type t = private A | B
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private A | B
@@ -1463,7 +1480,7 @@ module M : sig
 end = struct
   type t = private A of { x : int; y : bool }
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private A of { x : int; y : bool }
@@ -1485,7 +1502,7 @@ module M : sig
 end = struct
   type t = private { x : int; y : bool }
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private { x : int; y : bool }
@@ -1507,7 +1524,7 @@ module M : sig
 end = struct
   type t = private A | B
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private A | B
@@ -1529,7 +1546,7 @@ module M : sig
 end = struct
   type t = private A
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private A
@@ -1551,7 +1568,7 @@ module M : sig
 end = struct
   type t = private { x : int; y : bool }
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private { x : int; y : bool }
@@ -1573,7 +1590,7 @@ module M : sig
 end = struct
   type t = private { x : int }
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private { x : int }
@@ -1595,7 +1612,7 @@ module M : sig
 end = struct
   type t = private { x : int; y : bool }
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private { x : int; y : bool }
@@ -1617,7 +1634,7 @@ module M : sig
 end = struct
   type t = private A | B
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private A | B
@@ -1639,7 +1656,7 @@ module M : sig
 end = struct
   type t = private [> `A | `B]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [> `A | `B]
@@ -1661,7 +1678,7 @@ module M : sig
 end = struct
   type t = private [< `A | `B]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [< `A | `B]
@@ -1683,7 +1700,7 @@ module M : sig
 end = struct
   type t = private [< `A | `B > `A]
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private [< `A | `B > `A]
@@ -1705,7 +1722,7 @@ module M : sig
 end = struct
   type t = private < m : int; .. >
 end;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = private < m : int; .. >
@@ -1729,7 +1746,7 @@ module M: sig
 end = struct
   type _ t = A : (<x:'a * 'a> as 'a) -> (<y:'b> as 'b) t
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type _ t = A : (<x:'a * 'a> as 'a) -> (<y:'b> as 'b) t
@@ -1759,7 +1776,7 @@ module R: sig
 end = struct
   type t = { a: (<x:'a * 'a> as 'a) }
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = { a: (<x:'a * 'a> as 'a) }
@@ -1788,8 +1805,7 @@ module Ext: sig
 end = struct
   type _ ext  += A : (<x:'a * 'a> as 'a) -> (<y:'b> as 'b) ext
 end
-[%%expect {|
-type _ ext = ..
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   type _ ext  += A : (<x:'a * 'a> as 'a) -> (<y:'b> as 'b) ext
@@ -1817,6 +1833,9 @@ Error: Signature mismatch:
        The method "x" has type "< x : 'c > * < x : 'c > as 'c",
        but the expected method type was "< x : 'b > as 'b"
 |}]
+[%%expect.type {|
+type _ ext = ..
+|}]
 
 (********************************** Nested modules ****************************)
 
@@ -1835,8 +1854,7 @@ end = struct
   module N = struct
   end
 end
-
-[%%expect {|
+[%%expect.error {|
 Lines 7-10, characters 6-3:
  7 | ......struct
  8 |   module N = struct
@@ -1864,7 +1882,7 @@ module Eq_label: sig
 end = struct
   type t = x:int -> int
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = x:int -> int
@@ -1888,7 +1906,7 @@ module Eq_label2: sig
 end = struct
   type t = x:int -> int
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = x:int -> int
@@ -1911,7 +1929,7 @@ module Label1 : sig
 end = struct
   let f ~x = ()
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f ~x = ()
@@ -1935,12 +1953,13 @@ module Label2 : sig
 end = struct
   let f ?x = ()
 end
-[%%expect {|
+[%%expect.warn {|
 Line 4, characters 9-10:
 4 |   let f ?x = ()
              ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-
+|}]
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f ?x = ()
@@ -1965,12 +1984,13 @@ module Label3 : sig
 end = struct
   let f ?x = ()
 end
-[%%expect {|
+[%%expect.warn {|
 Line 4, characters 9-10:
 4 |   let f ?x = ()
              ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-
+|}]
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f ?x = ()
@@ -1994,12 +2014,13 @@ module Label4 : sig
 end = struct
   let f ?y = ()
 end
-[%%expect {|
+[%%expect.warn {|
 Line 4, characters 9-10:
 4 |   let f ?y = ()
              ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-
+|}]
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f ?y = ()
@@ -2023,7 +2044,7 @@ module Label5 : sig
 end = struct
   let f x = ()
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f x = ()

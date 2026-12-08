@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Typing for recursive modules checks scope escape *)
 module type S = sig
@@ -14,15 +15,17 @@ let rec (module M : S) =
     with type t = M.t)
 in
 ();;
-[%%expect{|
-module type S = sig type t end
-Lines 6-9, characters 2-22:
-6 | ..(module struct
-7 |     type t = M.t
-8 |   end : S
-9 |     with type t = M.t)
+[%%expect.error {|
+Lines 9-12, characters 2-22:
+ 9 | ..(module struct
+10 |     type t = M.t
+11 |   end : S
+12 |     with type t = M.t)
 Error: This expression has type "(module S with type t = M.t)"
        but an expression was expected of type "(module S)"
+|}]
+[%%expect.type {|
+module type S = sig type t end
 |}];;
 
 let rec k =
@@ -39,7 +42,7 @@ and (module A : S) =
   end)
 in
 ();;
-[%%expect{|
+[%%expect.error {|
 Lines 2-6, characters 2-22:
 2 | ..let (module K : S with type t = A.t) = k in
 3 |   (module struct
@@ -61,8 +64,8 @@ let f (type a) () =
   in
   ()
 ;;
-[%%expect{|
-val f : unit -> unit = <fun>
+[%%expect.type {|
+val f : unit -> unit
 |}];;
 
 let f (type a) () =
@@ -72,8 +75,8 @@ let f (type a) () =
     end : S with type t = a)
   in
   ();;
-[%%expect{|
-val f : unit -> unit = <fun>
+[%%expect.type {|
+val f : unit -> unit
 |}];;
 
 (* Reject scope escape via unification *)
@@ -94,11 +97,13 @@ let f () =
   let unify x = if true then M.x else x in
   unify ()
 ;;
-[%%expect{|
-module type S = sig type t val x : t end
+[%%expect.error {|
 Line 15, characters 8-10:
 15 |   unify ()
              ^^
 Error: The constructor "()" has type "unit"
        but an expression was expected of type "M.t"
+|}]
+[%%expect.type {|
+module type S = sig type t val x : t end
 |}];;

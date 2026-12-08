@@ -18,6 +18,16 @@
  (flags (:standard -linkall))
  (modules expectnat))
 
+; The main build's oxpect, run by make test. The boot build's, run by the
+; dune test rules (make testing), is boot/oxpect.exe.
+(executable
+ (name oxpect)
+ (modes native)
+ (enabled_if (= %{context_name} main))
+ (libraries ocamlcommon flambda2 flambda2_ui flambda2_to_cmm ocamloptcomp
+  oxcaml_common unix)
+ (modules oxpect))
+
 (ocamllex
  (modules lexcmm))
 

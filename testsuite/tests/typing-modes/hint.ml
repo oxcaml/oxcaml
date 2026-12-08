@@ -1,6 +1,7 @@
 (* TEST
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let test () =
     let x = ref 42 in
@@ -14,17 +15,17 @@ let test () =
         let _ = bar in ()
     in
     ()
-[%%expect{|
-Line 10, characters 16-19:
-10 |         let _ = bar in ()
+[%%expect.error {|
+Line 12, characters 16-19:
+12 |         let _ = bar in ()
                      ^^^
 Error: The value "bar" is "nonportable"
-         because it closes over the value "foo" at line 7, characters 17-20
+         because it closes over the value "foo" at line 9, characters 17-20
          which is "nonportable"
-         because it contains a usage (of the value "x" at line 4, characters 8-9)
+         because it contains a usage (of the value "x" at line 6, characters 8-9)
          which is expected to be "uncontended".
        However, the value "bar" highlighted is expected to be "portable"
-         because it is used inside the function at lines 9-10, characters 25-25
+         because it is used inside the function at lines 11-12, characters 25-25
          which is expected to be "portable".
 |}]
 
@@ -36,7 +37,7 @@ module M = struct
     let bar () = let _  = foo in ()
     let (baz @ portable) () = let _ = bar in ()
 end
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 38-41:
 6 |     let (baz @ portable) () = let _ = bar in ()
                                           ^^^
@@ -59,7 +60,7 @@ end = struct
     let bar () = let _  = foo in ()
     let baz () = let _ = bar in ()
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-9, characters 6-3:
 3 | ......struct
 4 |     let x = ref 42

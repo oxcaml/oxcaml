@@ -1,14 +1,15 @@
 (* TEST
  flags = "-extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* All usages of immediate/immediate64 are allowed *)
 module type S1 = sig
   type t_immediate : immediate
   type t_immediate64 : immediate64
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S1 =
   sig type t_immediate : immediate type t_immediate64 : immediate64 end
 |}];;
@@ -17,51 +18,51 @@ module type S1 =
 module type S = sig
   val f_immediate : ('a : immediate). 'a -> 'a -> 'a
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig val f_immediate : ('a : immediate). 'a -> 'a -> 'a end
 |}];;
 
 module type S = sig
   val f_immediate : ('a : immediate) -> 'a -> 'a
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig val f_immediate : ('a : immediate). 'a -> 'a -> 'a end
 |}];;
 
 module type S = sig
   type ('a : immediate) t
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig type ('a : immediate) t end
 |}];;
 
 module type S = sig
   type _ g = | MkG : ('a : immediate). 'a g
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig type _ g = MkG : ('a : immediate). 'a g end
 |}];;
 
 let f (type a : immediate): a -> a = fun x -> x
-[%%expect {|
-val f : ('a : immediate). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a -> 'a
 |}];;
 
 let f x = (x : (_ : immediate))
-[%%expect {|
-val f : ('a : immediate). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a -> 'a
 |}];;
 
 let f v: ((_ : immediate)[@error_message "Custom message"]) = v
-[%%expect {|
-val f : ('a : immediate). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate). 'a -> 'a
 |}];;
 
 (* immediate64 *)
 module type S = sig
   val f_immediate64 : ('a : immediate64). 'a -> 'a -> 'a
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig val f_immediate64 : ('a : immediate64). 'a -> 'a -> 'a end
 |}];;
@@ -69,7 +70,7 @@ module type S =
 module type S = sig
   val f_immediate64 : ('a : immediate64) -> 'a -> 'a
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig val f_immediate64 : ('a : immediate64). 'a -> 'a -> 'a end
 |}];;
@@ -77,30 +78,30 @@ module type S =
 module type S = sig
   type ('a : immediate64) t
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig type ('a : immediate64) t end
 |}];;
 
 module type S = sig
   type _ g = | MkG : ('a : immediate64). 'a g
 end;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig type _ g = MkG : ('a : immediate64). 'a g end
 |}];;
 
 let f (type a : immediate64): a -> a = fun x -> x
-[%%expect {|
-val f : ('a : immediate64). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate64). 'a -> 'a
 |}];;
 
 let f x = (x : (_ : immediate64))
-[%%expect {|
-val f : ('a : immediate64). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate64). 'a -> 'a
 |}];;
 
 let f v: ((_ : immediate64)[@error_message "Custom message"]) = v
-[%%expect {|
-val f : ('a : immediate64). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : immediate64). 'a -> 'a
 |}];;
 
 module type S = sig
@@ -110,8 +111,7 @@ end
 module type K = sig
   val f : 'a -> (module S with type t = 'a) -> 'a
 end
-
-[%%expect {|
+[%%expect.type {|
 module type S = sig type t : immediate64 end
 module type K =
   sig val f : ('a : immediate64). 'a -> (module S with type t = 'a) -> 'a end
@@ -121,8 +121,7 @@ module type K =
 module type S = sig
   val f : (int as (_ : immediate)) -> (int as (_ : immediate64))
 end
-
-[%%expect {|
+[%%expect.type {|
 module type S = sig val f : int -> int end
 |}];;
 
@@ -132,8 +131,7 @@ module type S = sig
   type 'b id = 'b
   val f : ('a id as (_ : immediate)) -> 'a
 end
-
-[%%expect {|
+[%%expect.type {|
 module type S = sig type 'b id = 'b val f : ('a : immediate). 'a id -> 'a end
 |}];;
 
@@ -144,10 +142,9 @@ end
 
 let f (module _ : S with type t = 'a) (x : 'a) = x
 ;;
-
-[%%expect{|
+[%%expect.type {|
 module type S = sig type t : immediate end
-val f : ('a : immediate). (module S with type t = 'a) -> 'a -> 'a = <fun>
+val f : ('a : immediate). (module S with type t = 'a) -> 'a -> 'a
 |}]
 
 module type S = sig
@@ -158,10 +155,9 @@ let x =
   ignore (fun (module _ : S with type t = 'a) (_ : 'a) -> 10);
   15
 ;;
-
-[%%expect{|
+[%%expect.type {|
 module type S = sig type t : immediate end
-val x : int = 15
+val x : int
 |}]
 
 let y =
@@ -172,9 +168,8 @@ let y =
     ());
   4
 ;;
-
-[%%expect{|
-val y : int = 4
+[%%expect.type {|
+val y : int
 |}]
 
 (* Other annotations are not effected by this flag *)
@@ -203,7 +198,7 @@ module M = struct
   let f_float64 (type a : float64) = ()
   let f_word (type a : word) = ()
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val f_any : ('a : any). 'a -> 'a
@@ -235,46 +230,48 @@ module M :
 (* Externals *)
 
 external f_1 : int -> bool -> int64_u = "foo" "bar";;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 30-37:
 1 | external f_1 : int -> bool -> int64_u = "foo" "bar";;
                                   ^^^^^^^
 Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits64 for upstream compatibility.
-
+|}]
+[%%expect.type {|
 external f_1 : int -> bool -> (int64_u [@unboxed]) = "foo" "bar"
 |}];;
 
 external f_2 : int32_u -> bool -> int = "foo" "bar";;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 15-22:
 1 | external f_2 : int32_u -> bool -> int = "foo" "bar";;
                    ^^^^^^^
 Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits32 for upstream compatibility.
-
+|}]
+[%%expect.type {|
 external f_2 : (int32_u [@unboxed]) -> bool -> int = "foo" "bar"
 |}];;
 
 external f_3 : (float#[@unboxed]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f_3 : (float# [@unboxed]) -> bool -> string = "foo" "bar"
 |}];;
 
 external f_4 : string -> (nativeint_u[@unboxed])  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f_4 : string -> (nativeint_u [@unboxed]) = "foo" "bar"
 |}];;
 
 external f_5 : int64 -> int64_u  = "foo" "bar" [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 external f_5 : int64 -> int64_u = "foo" "bar" [@@unboxed]
 |}];;
 
 external f_6 : (int32_u[@untagged]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-23:
 1 | external f_6 : (int32_u[@untagged]) -> bool -> string  = "foo" "bar";;
                     ^^^^^^^
@@ -283,7 +280,7 @@ Error: Don't know how to untag this type. Only "int", and
 |}];;
 
 external f_7 : string -> (int64_u[@untagged])  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-33:
 1 | external f_7 : string -> (int64_u[@untagged])  = "foo" "bar";;
                               ^^^^^^^
@@ -298,7 +295,7 @@ type int32' = int32_u
 type float' = float
 type 'a nativeint' = nativeint_u
 type nativeint'' = int nativeint'
-[%%expect{|
+[%%expect.type {|
 type ('a : any) int64' = int64_u
 type int32' = int32_u
 type float' = float
@@ -307,56 +304,58 @@ type nativeint'' = int nativeint'
 |}]
 
 external f_1 : int -> bool -> int int64' = "foo" "bar";;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 30-40:
 1 | external f_1 : int -> bool -> int int64' = "foo" "bar";;
                                   ^^^^^^^^^^
 Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits64 for upstream compatibility.
-
+|}]
+[%%expect.type {|
 external f_1 : int -> bool -> (int int64' [@unboxed]) = "foo" "bar"
 |}];;
 
 external f_2 : int32' -> bool -> int = "foo" "bar";;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 15-21:
 1 | external f_2 : int32' -> bool -> int = "foo" "bar";;
                    ^^^^^^
 Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout bits32 for upstream compatibility.
-
+|}]
+[%%expect.type {|
 external f_2 : (int32' [@unboxed]) -> bool -> int = "foo" "bar"
 |}];;
 
 external f_3 : (float'#[@unboxed]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f_3 : (float'# [@unboxed]) -> bool -> string = "foo" "bar"
 |}];;
 
 external f_4 : string -> (nativeint''[@unboxed])  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f_4 : string -> (nativeint'' [@unboxed]) = "foo" "bar"
 |}];;
 
 external f_4b : string -> (int nativeint'[@unboxed])  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f_4b : string -> (int nativeint' [@unboxed]) = "foo" "bar"
 |}];;
 
 external f_5 : int64 -> string int64'  = "foo" "bar" [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 external f_5 : int64 -> string int64' = "foo" "bar" [@@unboxed]
 |}];;
 
 external f_5b : int64 -> (string int64' [@unboxed])  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f_5b : int64 -> (string int64' [@unboxed]) = "foo" "bar"
 |}];;
 
 external f_6 : (int32'[@untagged]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-22:
 1 | external f_6 : (int32'[@untagged]) -> bool -> string  = "foo" "bar";;
                     ^^^^^^
@@ -365,7 +364,7 @@ Error: Don't know how to untag this type. Only "int", and
 |}];;
 
 external f_7 : string -> (int64_u int64'[@untagged])  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-40:
 1 | external f_7 : string -> (int64_u int64'[@untagged])  = "foo" "bar";;
                               ^^^^^^^^^^^^^^
@@ -376,13 +375,13 @@ Error: Don't know how to untag this type. Only "int", and
 (* With [@layout_poly] *)
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
-[%%expect{|
+[%%expect.type {|
 external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
 |}];;
 
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 40-42:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@unboxed]
                                             ^^
@@ -393,7 +392,7 @@ Error: Don't know how to unbox this type.
 
 
 external[@layout_poly] id : ('a : any). ('a[@unboxed]) -> 'a = "%identity"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 41-43:
 1 | external[@layout_poly] id : ('a : any). ('a[@unboxed]) -> 'a = "%identity"
                                              ^^
@@ -410,8 +409,7 @@ end = struct
 end
 
 external f_1 : M.t -> M.t = "%identity";;
-[%%expect{|
-module M : sig type t : float64 end
+[%%expect.warn {|
 Line 7, characters 15-18:
 7 | external f_1 : M.t -> M.t = "%identity";;
                    ^^^
@@ -425,12 +423,14 @@ Line 7, characters 22-25:
 Warning 187 [incompatible-with-upstream]: "[@unboxed]" attribute must be added
   to external declaration
   argument type with layout float64 for upstream compatibility.
-
+|}]
+[%%expect.type {|
+module M : sig type t : float64 end
 external f_1 : M.t -> M.t = "%identity" [@@unboxed]
 |}];;
 
 external f_2 : M.t -> M.t = "%identity" [@@unboxed];;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 15-18:
 1 | external f_2 : M.t -> M.t = "%identity" [@@unboxed];;
                    ^^^
@@ -446,7 +446,8 @@ Warning 187 [incompatible-with-upstream]: External declaration here is not upstr
   The only types with non-value layouts allowed are
   float#, int32_u, int64_u, and nativeint_u. Unknown type with layout
   float64 encountered.
-
+|}]
+[%%expect.type {|
 external f_2 : M.t -> M.t = "%identity" [@@unboxed]
 |}];;
 
@@ -457,7 +458,7 @@ end = struct
 end
 
 external f_3 : M2.t -> M2.t = "%identity" [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 module M2 : sig type t = float# end
 external f_3 : M2.t -> M2.t = "%identity" [@@unboxed]
 |}];;
@@ -470,31 +471,30 @@ end = struct
 end
 
 external f_4 : M3.t -> M3.t = "%identity" [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 module M3 : sig type t = private float# end
 external f_4 : M3.t -> M3.t = "%identity" [@@unboxed]
 |}];;
 
 (* Disabled warnings. *)
 external[@warning "-187"] f_ok : int -> bool -> int64_u = "foo" "bar";;
-
-[%%expect{|
+[%%expect.type {|
 external f_ok : int -> bool -> (int64_u [@unboxed]) = "foo" "bar"
 |}]
 
 external f_2_ok : M.t -> M.t = "%identity" [@@unboxed] [@@warning "-187"];;
-
-[%%expect{|
+[%%expect.type {|
 external f_2_ok : M.t -> M.t = "%identity" [@@unboxed]
 |}]
 
 (* [@unpacked] is not upstream compatible *)
 external f_unpacked : (#(int * bool) [@unpacked]) -> int = "foo" "bar";;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 23-36:
 1 | external f_unpacked : (#(int * bool) [@unpacked]) -> int = "foo" "bar";;
                            ^^^^^^^^^^^^^
 Warning 187 [incompatible-with-upstream]: [@unpacked] is not supported by upstream OCaml.
-
+|}]
+[%%expect.type {|
 external f_unpacked : (#(int * bool) [@unpacked]) -> int = "foo" "bar"
 |}]

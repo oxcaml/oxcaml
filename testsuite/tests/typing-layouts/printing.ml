@@ -1,19 +1,19 @@
 (* TEST
  flags = "-verbose-types";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   val f : int -> bool -> char
 end = struct
   let f () _ = ()
 end
-
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let f () _ = ()
-5 | end
+[%%expect.error {|
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   let f () _ = ()
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val f : ('a : '_representable_layout_1). unit -> 'a -> unit end

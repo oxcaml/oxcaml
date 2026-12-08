@@ -1,18 +1,19 @@
 (* TEST
  flags = "-extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = int8x16;;
-[%%expect{|
-Line 1, characters 9-16:
-1 | type t = int8x16;;
+[%%expect.error {|
+Line 3, characters 9-16:
+3 | type t = int8x16;;
              ^^^^^^^
 Error: Unbound type constructor "int8x16"
 |}];;
 
 type t = int16x8;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-16:
 1 | type t = int16x8;;
              ^^^^^^^
@@ -21,7 +22,7 @@ Hint:              Did you mean "int64"?
 |}];;
 
 type t = int32x4;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-16:
 1 | type t = int32x4;;
              ^^^^^^^
@@ -30,7 +31,7 @@ Hint:              Did you mean "int32" or "int32_u"?
 |}];;
 
 type t = int64x2;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-16:
 1 | type t = int64x2;;
              ^^^^^^^
@@ -39,7 +40,7 @@ Hint:              Did you mean "int64" or "int64_u"?
 |}];;
 
 type t = float32x4;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-18:
 1 | type t = float32x4;;
              ^^^^^^^^^
@@ -47,7 +48,7 @@ Error: Unbound type constructor "float32x4"
 |}];;
 
 type t = float64x2;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-18:
 1 | type t = float64x2;;
              ^^^^^^^^^

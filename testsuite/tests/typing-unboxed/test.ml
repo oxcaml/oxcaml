@@ -1,7 +1,8 @@
 (* TEST
  flags = "-strict-sequence";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 (* CR layouts: Using layout annotations here is not backward-compatible.
    We can delete this when internal ticket 1110 is resolved.
 *)
@@ -24,8 +25,7 @@ end = struct
   external a : int -> (int [@untagged]) = "a" "a_nat"
   external b : (int [@untagged]) -> int = "b" "b_nat"
 end;;
-
-[%%expect{|
+[%%expect.type {|
 external a : (int [@untagged]) -> unit = "a" "a_nat"
 external b : (int32 [@unboxed]) -> unit = "b" "b_nat"
 external c : (int64 [@unboxed]) -> unit = "c" "c_nat"
@@ -56,8 +56,7 @@ module Global_attributes = struct
   external h : (int [@untagged]) -> (int [@untagged]) = "h" "h_nat" "noalloc"
   external i : int -> int = "i" "i_nat" [@@untagged] [@@noalloc]
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Line 11, characters 2-71:
 11 |   external f : (int32 [@unboxed]) -> (int32 [@unboxed]) = "f" "noalloc"
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -73,7 +72,7 @@ module Old_style_warning = struct
   external d : float -> float = "d" "noalloc"
   external e : float -> float = "c" "float"
 end;;
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 2-61:
 3 |   external a : float -> float = "a" "noalloc" "a_nat" "float"
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -95,7 +94,8 @@ Line 6, characters 2-45:
 6 |   external d : float -> float = "d" "noalloc"
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Alert deprecated: [@@noalloc] should be used instead of "noalloc"
-
+|}]
+[%%expect.type {|
 module Old_style_warning :
   sig
     external a : float -> float = "a" "a_nat" [@@unboxed] [@@noalloc]
@@ -113,8 +113,7 @@ module Bad1 : sig
 end = struct
   external f : int -> (int [@untagged]) = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> (int [@untagged]) = "f" "f_nat"
@@ -136,8 +135,7 @@ module Bad2 : sig
 end = struct
   external f : (int [@untagged]) -> int = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : (int [@untagged]) -> int = "f" "f_nat"
@@ -159,8 +157,7 @@ module Bad3 : sig
 end = struct
   external f : (int [@untagged]) -> int = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : (int [@untagged]) -> int = "f" "f_nat"
@@ -182,8 +179,7 @@ module Bad4 : sig
 end = struct
   external f : float -> (float [@unboxed]) = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : float -> (float [@unboxed]) = "f" "f_nat"
@@ -205,8 +201,7 @@ module Bad5 : sig
 end = struct
   external f : (float [@unboxed]) -> float = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : (float [@unboxed]) -> float = "f" "f_nat"
@@ -228,8 +223,7 @@ module Bad6 : sig
 end = struct
   external f : (float [@unboxed]) -> float = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : (float [@unboxed]) -> float = "f" "f_nat"
@@ -251,8 +245,7 @@ module Bad7 : sig
 end = struct
   external f : int -> int = "f" "f_nat" [@@noalloc]
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "f" "f_nat" [@@noalloc]
@@ -276,8 +269,7 @@ module Bad8 : sig
 end = struct
   external f : int -> int = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "f" "f_nat"
@@ -299,8 +291,7 @@ module Bad9 : sig
 end = struct
   external f : int -> int = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "f" "f_nat"
@@ -322,8 +313,7 @@ module Bad10 : sig
 end = struct
   external f : int -> int = "a" "a_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "a" "a_nat"
@@ -345,8 +335,7 @@ module Bad11 : sig
 end = struct
   external f : float -> float = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : float -> float = "f" "f_nat"
@@ -368,8 +357,7 @@ module Bad12 : sig
 end = struct
   external f : float -> float = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : float -> float = "f" "f_nat"
@@ -391,8 +379,7 @@ module Bad13 : sig
 end = struct
   external f : float -> float = "a" "a_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : float -> float = "a" "a_nat"
@@ -414,8 +401,7 @@ module Bad14 : sig
 end = struct
   external f : int -> int = "f" "f_nat"
 end;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "f" "f_nat"
@@ -439,8 +425,7 @@ module Bad15 : sig
 end = struct
   let f x = x + 1
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f x = x + 1
@@ -466,10 +451,8 @@ end = struct
 end
 (* The expected error here is that "f" isn't defined -- that means typechecking
    succeeded *)
-
-[%%expect{|
-Line 1:
-Error: The external function "f" is not available
+[%%expect.type {|
+module Good16 : sig val f : int -> int end
 |}]
 
 (* Bad: mismatched names and native names *)
@@ -479,8 +462,7 @@ module Bad17 : sig
 end = struct
   external f : int -> int = "gg" "f_nat"
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "gg" "f_nat"
@@ -502,8 +484,7 @@ module Bad18 : sig
 end = struct
   external f : int -> int = "f" "gg_nat"
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "f" "gg_nat"
@@ -525,8 +506,7 @@ module Bad19 : sig
 end = struct
   external f : int -> int = "gg" "gg_nat"
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int = "gg" "gg_nat"
@@ -556,8 +536,7 @@ module Bad20 : sig
 end = struct
   external f : int -> int -> int = "f" "f_nat"
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   external f : int -> int -> int = "f" "f_nat"
@@ -581,8 +560,7 @@ end = struct
   type int_int = int -> int
   external f : int -> int_int = "f" "f_nat"
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-6, characters 6-3:
 3 | ......struct
 4 |   type int_int = int -> int
@@ -610,8 +588,7 @@ module Bad22 : sig
 end = struct
   external f : int -> int -> int = "f" "f_nat"
 end
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   external f : int -> int -> int = "f" "f_nat"
@@ -632,7 +609,7 @@ Error: Signature mismatch:
 (* Bad: unboxed or untagged with the wrong type *)
 
 external g : (float [@untagged]) -> float = "g" "g_nat";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-19:
 1 | external g : (float [@untagged]) -> float = "g" "g_nat";;
                   ^^^^^
@@ -640,7 +617,7 @@ Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
 external h : (int [@unboxed]) -> float = "h" "h_nat";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-17:
 1 | external h : (int [@unboxed]) -> float = "h" "h_nat";;
                   ^^^
@@ -651,7 +628,7 @@ Error: Don't know how to unbox this type.
 
 (* Bad: unboxing the function type *)
 external i : int -> float [@unboxed] = "i" "i_nat";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 13-25:
 1 | external i : int -> float [@unboxed] = "i" "i_nat";;
                  ^^^^^^^^^^^^
@@ -662,7 +639,7 @@ Error: Don't know how to unbox this type.
 
 (* Bad: unboxing a "deep" sub-type. *)
 external j : int -> (float [@unboxed]) * float = "j" "j_nat";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-26:
 1 | external j : int -> (float [@unboxed]) * float = "j" "j_nat";;
                          ^^^^^
@@ -675,28 +652,28 @@ Error: The attribute "@unboxed" should be attached to
    in the current state of things *)
 
 external k : int -> (float [@unboxd]) = "k" "k_nat";;
-[%%expect{|
+[%%expect.type {|
 external k : int -> float = "k" "k_nat"
 |}]
 
 (* Bad: old style annotations + new style attributes *)
 
 external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-61:
 1 | external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Cannot use "float" in conjunction with "[@unboxed]"/"[@untagged]".
 |}]
 external m : (float [@unboxed]) -> float = "m" "m_nat" "float";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-62:
 1 | external m : (float [@unboxed]) -> float = "m" "m_nat" "float";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Cannot use "float" in conjunction with "[@unboxed]"/"[@untagged]".
 |}]
 external n : float -> float = "n" "noalloc" [@@noalloc];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-55:
 1 | external n : float -> float = "n" "noalloc" [@@noalloc];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -705,7 +682,7 @@ Error: Cannot use "noalloc" in conjunction with "[@@noalloc]".
 
 (* Warnings: unboxed / untagged without any native implementation *)
 external o : (float[@unboxed]) -> float = "o";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | external o : (float[@unboxed]) -> float = "o";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -713,7 +690,7 @@ Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
 external p : float -> (float[@unboxed]) = "p";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | external p : float -> (float[@unboxed]) = "p";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -721,7 +698,7 @@ Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
 external q : (int[@untagged]) -> float = "q";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | external q : (int[@untagged]) -> float = "q";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -729,7 +706,7 @@ Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
 external r : int -> (int[@untagged]) = "r";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-42:
 1 | external r : int -> (int[@untagged]) = "r";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -737,7 +714,7 @@ Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
 external s : int -> int = "s" [@@untagged];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-42:
 1 | external s : int -> int = "s" [@@untagged];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -745,7 +722,7 @@ Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
 external t : float -> float = "t" [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | external t : float -> float = "t" [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -755,7 +732,7 @@ Error: The native code version of the primitive is mandatory
 
 (* PR#7424 *)
 type 'a b = B of 'a b b [@@unboxed];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type 'a b = B of 'a b b [@@unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -767,8 +744,7 @@ Error: The definition of "b" is recursive without boxing:
 (* MPR#7828 *)
 type i = I of int
 external id : i -> i = "%identity";;
-[%%expect{|
-type i = I of int
+[%%expect.warn {|
 Line 2, characters 0-34:
 2 | external id : i -> i = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -779,16 +755,16 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "
   of the compiler, breaking the primitive implementation. You should
   explicitly annotate the declaration of "i" with "[@@boxed]" or "[@@unboxed]", so
   that its external interface remains stable in the future.
-
+|}]
+[%%expect.type {|
+type i = I of int
 external id : i -> i = "%identity"
 |}];;
 
 type i = I of int
 type j = J of int
 external id : i -> j = "%identity";;
-[%%expect{|
-type i = I of int
-type j = J of int
+[%%expect.warn {|
 Line 3, characters 0-34:
 3 | external id : i -> j = "%identity";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -810,20 +786,23 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type "
   of the compiler, breaking the primitive implementation. You should
   explicitly annotate the declaration of "j" with "[@@boxed]" or "[@@unboxed]", so
   that its external interface remains stable in the future.
-
+|}]
+[%%expect.type {|
+type i = I of int
+type j = J of int
 external id : i -> j = "%identity"
 |}];;
 
 type ib = I of int [@@boxed]
 external idb : ib -> ib = "%identity";;
-[%%expect{|
+[%%expect.type {|
 type ib = I of int
 external idb : ib -> ib = "%identity"
 |}];;
 
 type iub = I of int [@@unboxed]
 external idub : iub -> iub = "%identity";;
-[%%expect{|
+[%%expect.type {|
 type iub = I of int [@@unboxed]
 external idub : iub -> iub = "%identity"
 |}];;
@@ -834,8 +813,7 @@ module M : T with type 'k t = string = struct
   type 'k t = string
 end
 type t = T : 'k M.t -> t [@@unboxed]
-
-[%%expect{|
+[%%expect.type {|
 module type T = sig type 'k t end
 module M : sig type 'k t = string end
 type t = T : 'k M.t -> t [@@unboxed]

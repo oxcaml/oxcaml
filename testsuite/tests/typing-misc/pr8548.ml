@@ -1,12 +1,13 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module type Endpoint_intf = sig
   type t
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module type Endpoint_intf = sig type t end
 |}]
 
@@ -21,7 +22,7 @@ module type S = sig
   val until : 'a range -> 'a
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module Endpoint : Endpoint_intf
@@ -39,7 +40,7 @@ module type Ranged = sig
   module Range : S with type Endpoint.t = Endpoint.t
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module type Ranged =
   sig
     module Endpoint : Endpoint_intf
@@ -75,7 +76,7 @@ struct
   module Test_ranged = Make_ranged(Test_range)
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module Assume :
   functor
     (Given : sig

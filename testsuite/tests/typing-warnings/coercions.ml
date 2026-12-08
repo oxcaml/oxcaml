@@ -1,25 +1,27 @@
 (* TEST
  flags = " -w +A -strict-sequence ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (* comment 9644 of PR#6000 *)
 
 fun b -> if b then format_of_string "x" else "y"
-[%%expect {|
-- : bool -> ('a, 'b, 'c, 'd, 'd, 'a) format6 = <fun>
-|}, Principal{|
-Line 1, characters 45-48:
-1 | fun b -> if b then format_of_string "x" else "y"
+[%%expect.principal {|
+Line 5, characters 45-48:
+5 | fun b -> if b then format_of_string "x" else "y"
                                                  ^^^
 Warning 18 [not-principal]: this coercion to format6 is not principal.
 
-- : bool -> ('a, 'b, 'c, 'd, 'd, 'a) format6 = <fun>
+- : bool -> ('a, 'b, 'c, 'd, 'd, 'a) format6
+|}]
+[%%expect.type {|
+- : bool -> ('a, 'b, 'c, 'd, 'd, 'a) format6
 |}]
 ;;
 
 fun b -> if b then "x" else format_of_string "y"
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 28-48:
 1 | fun b -> if b then "x" else format_of_string "y"
                                 ^^^^^^^^^^^^^^^^^^^^
@@ -31,8 +33,8 @@ Error: This expression has type
 ;;
 
 fun b : (_,_,_) format -> if b then "x" else "y"
-[%%expect {|
-- : bool -> ('a, 'b, 'a) format = <fun>
+[%%expect.type {|
+- : bool -> ('a, 'b, 'a) format
 |}]
 ;;
 
@@ -45,7 +47,7 @@ module PR7135 = struct
   let lift2 (f : int -> int -> int) (x : t) (y : t) =
     f (x :> int) (y :> int)
 end;;
-[%%expect {|
+[%%expect.type {|
 module PR7135 :
   sig
     module M : sig type t = private int end
@@ -60,13 +62,14 @@ module Test1 = struct
   type t = private int
   let f x = let y = if true then x else (x:t) in (y :> int)
 end;;
-[%%expect {|
-module Test1 : sig type t = private int val f : t -> int end
-|}, Principal{|
+[%%expect.principal {|
 Line 3, characters 49-59:
 3 |   let f x = let y = if true then x else (x:t) in (y :> int)
                                                      ^^^^^^^^^^
 Warning 18 [not-principal]: this ground coercion is not principal.
 
+module Test1 : sig type t = private int val f : t -> int end
+|}]
+[%%expect.type {|
 module Test1 : sig type t = private int val f : t -> int end
 |}]

@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module O (T : sig
     module N : sig
@@ -18,7 +19,7 @@ module T = struct
     let foo x = x + 3
   end
 end;;
-[%%expect{|
+[%%expect.type {|
 module O :
   functor (T : sig module N : sig val foo : int -> int end end) ->
     sig val go : unit -> int end
@@ -35,11 +36,9 @@ and T2 : sig
 end = struct
   include T
 end;;
-[%%expect{|
+[%%expect.type {|
 module rec M : sig val go : unit -> int end
 and T2 : sig module N = T.N @@ portable end
 |}]
 
 let () = ignore (M.go ())
-[%%expect{|
-|}]

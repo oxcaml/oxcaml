@@ -1,14 +1,14 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = ..;;
 
 module M : sig type t += E | F end = struct type t += E | F of int end;;
-[%%expect{|
-type t = ..
-Line 3, characters 37-70:
-3 | module M : sig type t += E | F end = struct type t += E | F of int end;;
+[%%expect.error {|
+Line 5, characters 37-70:
+5 | module M : sig type t += E | F end = struct type t += E | F of int end;;
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -24,10 +24,13 @@ Error: Signature mismatch:
        is not the same as:
          "F"
        They have different arities.
+|}]
+[%%expect.type {|
+type t = ..
 |}];;
 
 module M1 : sig type t += A end = struct type t += private A end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-64:
 1 | module M1 : sig type t += A end = struct type t += private A end;;
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -44,7 +47,7 @@ Error: Signature mismatch:
 |}];;
 
 module M2 : sig type t += A end = struct type t += private A | B end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-68:
 1 | module M2 : sig type t += A end = struct type t += private A | B end;;
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

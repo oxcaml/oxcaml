@@ -1,19 +1,20 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_uncontended (x @ uncontended) = ()
 let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect{|
-val use_uncontended : 'a @ [< uncontended] -> unit @ 'm = <fun>
-val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val use_unique : 'a @ [< unique] -> unit @ 'm = <fun>
-val use_static : 'a @ [< static] -> unit @ 'm = <fun>
-val use_global : 'a @ [< global] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
+val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 (* [fst] is the K-combinator and displays an interesting bi-directional dependency
@@ -32,8 +33,8 @@ val use_global : 'a @ [< global] -> unit @ 'm = <fun>
 *)
 
 let fst x y = x
-[%%expect{|
-val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 (* n-ary functions will impose locality bounds on arguments, since the middle end
@@ -45,13 +46,14 @@ let foo =
   let _ = fst cglobal in
   let _ = fst clocal in
   ()
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 10-21:
 4 |   let _ = fst cglobal in
               ^^^^^^^^^^^
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-
+|}]
+[%%expect.error {|
 Line 5, characters 14-20:
 5 |   let _ = fst clocal in
                   ^^^^^^
@@ -60,17 +62,17 @@ Error: This value is "local" but is expected to be "global".
 
 let bar (x @ once) =
   fst x
-[%%expect{|
+[%%expect.type {|
 val bar :
   'a @ [< 'm & global > once] ->
-  ('b @ 'n -> 'a @ [> 'm | once]) @ [> close('m) | once dynamic] = <fun>
+  ('b @ 'n -> 'a @ [> 'm | once]) @ [> close('m) | once dynamic]
 |}]
 
 let bar (x @ unique) =
   let x = fst x () in
   use_unique x
-[%%expect{|
-val bar : 'a @ [< global unique] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val bar : 'a @ [< global unique] -> unit @ [> dynamic]
 |}]
 
 (* Uniqueness is not broken in an n-ary function if it is used uniquely in the body *)
@@ -79,19 +81,19 @@ type box = { mutable x : int }
 let check_tuple x y z =
   let m = match x, y, z with | p, q, r -> use_unique p in
   m, y, y
-[%%expect{|
+[%%expect.type {|
 type box = { mutable x : int; }
 val check_tuple :
   'a @ [< global unique] ->
   'b @ [< 'm & global many] ->
-  'c @ 'n -> unit * 'b * 'b @ [> 'm | aliased dynamic] = <fun>
+  'c @ 'n -> unit * 'b * 'b @ [> 'm | aliased dynamic]
 |}]
 
 let foo () =
   let (x @ unique) = { x = 0 } in
   let f = check_tuple x () in
   (f (), f ())
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 9-10:
 4 |   (f (), f ())
              ^
@@ -111,7 +113,7 @@ let () =
   let bar1 = fst f in
   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 56-60:
 5 |   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
                                                             ^^^^
@@ -122,35 +124,35 @@ Error: The value "bar1" is "nonportable"
 |}]
 
 let many_arguments x y z s t = y
-[%%expect{|
+[%%expect.type {|
 val many_arguments :
   'a @ [< global] ->
   'b @ [< 'm & global] ->
-  'c @ [< global] -> 'd @ [< global] -> 'e @ 'n -> 'b @ [> 'm] = <fun>
+  'c @ [< global] -> 'd @ [< global] -> 'e @ 'n -> 'b @ [> 'm]
 |}]
 
 let foo (x @ portable) (y @ uncontended) =
   let y = many_arguments x y () () () in
   use_uncontended y
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< global portable] ->
-  'b @ [< global uncontended] -> unit @ [> dynamic] = <fun>
+  'b @ [< global uncontended] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) (y @ uncontended) =
   let f = many_arguments x y in
   use_portable f
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< global portable] ->
-  'b @ [< global portable uncontended] -> unit @ [> dynamic] = <fun>
+  'b @ [< global portable uncontended] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) (y @ nonportable) =
   let f = many_arguments x y in
   use_portable f
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 15-16:
 3 |   use_portable f
                    ^
@@ -161,7 +163,7 @@ let foo (x @ global) (y @ nonportable) =
   let f = many_arguments x y in
   let g = f () in
   use_portable g
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 15-16:
 4 |   use_portable g
                    ^
@@ -173,23 +175,23 @@ let foo =
   let y @ global = "global" in
   let f = many_arguments x y in
   use_global f
-[%%expect{|
-val foo : unit = ()
+[%%expect.type {|
+val foo : unit
 |}]
 
 
 (* Let's eta-expand [fst] *)
 
 let fst x = fun y -> x
-[%%expect{|
-val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 (* x is < global as before *)
 let () =
   let c @ local = ref 42 in
   fst c
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-7:
 3 |   fst c
           ^
@@ -200,7 +202,7 @@ Error: This value is "local" but is expected to be "global".
 let bar (x @ once) =
   let x = (fst x) in
   (x, x)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-7:
 3 |   (x, x)
           ^
@@ -216,8 +218,8 @@ Line 3, characters 3-4:
 let bar (x @ unique) =
   let x = fst x in
   use_unique x
-[%%expect{|
-val bar : 'a @ [< global unique] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val bar : 'a @ [< global unique] -> unit @ [> dynamic]
 |}]
 
 let bar (x @ unique) =
@@ -225,7 +227,7 @@ let bar (x @ unique) =
   let (f, g) = (x, x) in
   use_unique (f ());
   use_unique (g ())
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 14-15:
 5 |   use_unique (g ())
                   ^
@@ -241,13 +243,13 @@ Line 4, characters 14-15:
 let var (x @ portable) =
   let x = fst x () in
   use_portable x
-[%%expect{|
-val var : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val var : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 let var (x @ nonportable) =
   let x = fst x () in
   use_portable x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 15-16:
 3 |   use_portable x
                    ^
@@ -258,13 +260,13 @@ Error: This value is "nonportable" but is expected to be "portable".
 let var (x @ uncontended) =
   let x = fst x () in
   use_uncontended x
-[%%expect{|
-val var : 'a @ [< global uncontended] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val var : 'a @ [< global uncontended] -> unit @ [> dynamic]
 |}]
 let var (x @ contended) =
   let x = fst x () in
   use_uncontended x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 18-19:
 3 |   use_uncontended x
                       ^
@@ -278,7 +280,7 @@ let () =
   let bar1 = fst f in
   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 56-60:
 5 |   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
                                                             ^^^^
@@ -290,21 +292,20 @@ Error: The value "bar1" is "nonportable"
 
 (* deeply nested closures should still propagate modes *)
 let nest x = fun () -> fun () -> fun () -> x
-[%%expect{|
+[%%expect.type {|
 val nest :
-  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> unit @ 'p -> 'a @ [> 'm] =
-  <fun>
+  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> unit @ 'p -> 'a @ [> 'm]
 |}]
 
 let foo (x @ portable) =
   use_portable (nest x () () ())
-[%%expect{|
-val foo : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ nonportable) =
   use_portable (nest x () () ())
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-32:
 2 |   use_portable (nest x () () ())
                    ^^^^^^^^^^^^^^^^^

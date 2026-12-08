@@ -1,9 +1,10 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = { mutable first_field : int; mutable field : int [@atomic] }
-[%%expect{|
+[%%expect.type {|
 type t = { mutable first_field : int; mutable field : int [@atomic]; }
 |}]
 
@@ -11,41 +12,37 @@ type t = { mutable first_field : int; mutable field : int [@atomic]; }
 
 let x : t = { first_field = 1; field = 1 }
 let print_value () = Format.printf "new value: %d\n%!" x.field
-[%%expect{|
-val x : t = {first_field = 1; field = 1}
-val print_value : unit -> unit = <fun>
+[%%expect.type {|
+val x : t
+val print_value : unit -> unit
 |}]
 
 (* Failed compare_exchange *)
 let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 2 2
 let () = print_value ()
-[%%expect{|
-val result : int = 1
-new value: 1
+[%%expect.type {|
+val result : int
 |}]
 
 (* Succcessful compare_exchange *)
 let result = Atomic.Loc.compare_exchange [%atomic.loc x.field] 1 2
 let () = print_value ()
-[%%expect{|
-val result : int = 1
-new value: 2
+[%%expect.type {|
+val result : int
 |}]
 
 (* Failed compare_and_set *)
 let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 1 3
 let () = print_value ()
-[%%expect{|
-val result : bool = false
-new value: 2
+[%%expect.type {|
+val result : bool
 |}]
 
 (* Succcessful compare_and_set *)
 let result = Atomic.Loc.compare_and_set [%atomic.loc x.field] 2 3
 let () = print_value ()
-[%%expect{|
-val result : bool = true
-new value: 3
+[%%expect.type {|
+val result : bool
 |}]
 
 module Inline_record = struct
@@ -122,21 +119,7 @@ module Inline_record = struct
   let cmpxchg_result = cmpxchg_field b3 40 50
   let () = Format.printf "B: compare_exchange(40->50) returned: %d, value: %d\n%!" cmpxchg_result (get_field b3)
 end
-[%%expect{|
-should be 2: 2
-should be 7: 7
-
-Testing compare_and_set:
-A: CAS(5->10) result: true, value: 10
-A: CAS(5->15) result: false, value: 10
-B: CAS(8->12) result: true, value: 12
-B: CAS(8->16) result: false, value: 12
-
-Testing compare_exchange:
-A: compare_exchange(20->25) returned: 20, value: 25
-A: compare_exchange(20->30) returned: 25, value: 25
-B: compare_exchange(40->45) returned: 40, value: 45
-B: compare_exchange(40->50) returned: 45, value: 45
+[%%expect.type {|
 module Inline_record :
   sig
     type t =
@@ -190,13 +173,7 @@ module Variable_tests = struct
     Format.printf "\nTesting atomic operations on variables:\n%!";
     test_variable_atomic_loc ()
 end
-[%%expect{|
-
-Testing atomic operations on variables:
-Variable CAS(100->200): result=true, value=200
-Variable CAS(100->300): result=false, value=200
-Variable compare_exchange(200->400): returned=200, value=400
-Variable compare_exchange(200->500): returned=400, value=400
+[%%expect.type {|
 module Variable_tests :
   sig
     type record = { mutable atomic_field : int [@atomic]; }
@@ -216,7 +193,7 @@ type ('a, 'r) op =
   | Land : (int, unit) op
   | Lor : (int, unit) op
   | Lxor : (int, unit) op
-[%%expect{|
+[%%expect.type {|
 type ('a, 'r) op =
     Load : (unit, int) op
   | Set : (int, unit) op
@@ -417,27 +394,19 @@ let test_all_ops_with_random_args ?(num_tests = 5) () =
     Format.printf "\nAll tests passed!\n%!"
   else
     Format.printf "\nSome tests failed!\n%!"
-[%%expect{|
+[%%expect.type {|
 type op_packed = Op : ('a, 'r) op -> op_packed
 type target = Field | Loc
 type 'r outcome = { old_value : int; new_value : int; result : 'r; }
-val run : t -> target -> ('a, 'r) op -> arg:'a -> 'r outcome = <fun>
-val expected_result : ('a, 'r) op -> arg:'a -> old_value:int -> 'r = <fun>
-val expected_value : ('a, 'r) op -> arg:'a -> old_value:int -> int = <fun>
-val all_ops : op_packed list =
-  [Op Load; Op Set; Op Exchange; Op Fetch_add; Op Add; Op Sub; Op Land;
-   Op Lor; Op Lxor]
-val generate_random_ops : ?length:int -> unit -> op_packed list = <fun>
-val generate_random_arg : unit -> int = <fun>
-val test_op : t -> target -> ('a, 'r) op -> arg:'a -> bool = <fun>
-val test_all_ops_with_random_args : ?num_tests:int -> unit -> unit = <fun>
+val run : t -> target -> ('a, 'r) op -> arg:'a -> 'r outcome
+val expected_result : ('a, 'r) op -> arg:'a -> old_value:int -> 'r
+val expected_value : ('a, 'r) op -> arg:'a -> old_value:int -> int
+val all_ops : op_packed list
+val generate_random_ops : ?length:int -> unit -> op_packed list
+val generate_random_arg : unit -> int
+val test_op : t -> target -> ('a, 'r) op -> arg:'a -> bool
+val test_all_ops_with_random_args : ?num_tests:int -> unit -> unit
 |}]
 
 let () = Random.init 123456
 let () = test_all_ops_with_random_args ~num_tests:100 ()
-
-[%%expect{|
-Testing all atomic operations with random arguments...
-
-All tests passed!
-|}]

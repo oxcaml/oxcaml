@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension small_numbers -no-ikinds -w -181-220";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (******************)
 (* Test 1: Syntax *)
@@ -9,24 +10,19 @@
 (* The syntax tests below spell out kind abbreviations in full, including
    deliberately redundant modifiers; silence the warning for this section. *)
 [@@@warning "-211"]
-[%%expect{|
-|}]
 
 type 'a list : immutable_data with 'a
-
-[%%expect{|
+[%%expect.type {|
 type 'a list : immutable_data with 'a
 |}]
 
 type ('a, 'b) either : immutable_data with 'a * 'b
-
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) either : immutable_data with 'a with 'b
 |}]
 
 type 'a gel : kind_of_ 'a mod global
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-25:
 1 | type 'a gel : kind_of_ 'a mod global
                   ^^^^^^^^^^^
@@ -34,8 +30,7 @@ Error: Unimplemented kind syntax
 |}]
 
 type 'a t : _
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-13:
 1 | type 'a t : _
                 ^
@@ -43,30 +38,26 @@ Error: Unimplemented kind syntax
 |}]
 
 kind_ immediate = value non_pointer mod everything
-
-[%%expect{|
+[%%expect.type {|
 kind_ immediate = immediate
 |}]
 
 kind_ immutable_data =
   value mod many contended portable forkable unyielding immutable stateless
             non_float
-
-[%%expect{|
+[%%expect.type {|
 kind_ immutable_data = immutable_data
 |}]
 
 kind_ sync_data = value mod many contended portable forkable unyielding
                             stateless non_float
-
-[%%expect{|
+[%%expect.type {|
 kind_ sync_data = sync_data
 |}]
 
 kind_ mutable_data = value mod many portable forkable unyielding stateless
                                non_float
-
-[%%expect{|
+[%%expect.type {|
 kind_ mutable_data = mutable_data
 |}]
 
@@ -80,8 +71,7 @@ module type S = sig
   kind_ immutable = value mod contended
   kind_ data = value mod sync many
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 16-27:
 4 |   type 'a gel : kind_of_ 'a mod global
                     ^^^^^^^^^^^
@@ -89,8 +79,6 @@ Error: Unimplemented kind syntax
 |}]
 
 [@@@warning "+211"]
-[%%expect{|
-|}]
 
 (**************************************)
 (* Test 2: Subkind relationships hold *)
@@ -100,22 +88,21 @@ Error: Unimplemented kind syntax
    typechecks iff ka <= kb *)
 type a : value
 type b : value = a
-[%%expect{|
+[%%expect.type {|
 type a
 type b = a
 |}]
 
 type a : value
 type b : any = a
-[%%expect{|
+[%%expect.type {|
 type a
 type b = a
 |}]
 
 type a : any
 type b : value = a
-[%%expect{|
-type a : any
+[%%expect.error {|
 Line 2, characters 0-18:
 2 | type b : value = a
     ^^^^^^^^^^^^^^^^^^
@@ -124,25 +111,27 @@ Error: The layout of type "a" is any
        But the layout of type "a" must be a value layout
          because of the definition of b at line 2, characters 0-18.
 |}]
+[%%expect.type {|
+type a : any
+|}]
 
 type a : float32
 type b : float32 = a
-[%%expect{|
+[%%expect.type {|
 type a : float32
 type b = a
 |}]
 
 type a : float32
 type b : any = a
-[%%expect{|
+[%%expect.type {|
 type a : float32
 type b = a
 |}]
 
 type a : any
 type b : float32 = a
-[%%expect{|
-type a : any
+[%%expect.error {|
 Line 2, characters 0-20:
 2 | type b : float32 = a
     ^^^^^^^^^^^^^^^^^^^^
@@ -151,11 +140,13 @@ Error: The layout of type "a" is any
        But the layout of type "a" must be a sublayout of float32
          because of the definition of b at line 2, characters 0-20.
 |}]
+[%%expect.type {|
+type a : any
+|}]
 
 type a : float32
 type b : word = a
-[%%expect{|
-type a : float32
+[%%expect.error {|
 Line 2, characters 0-17:
 2 | type b : word = a
     ^^^^^^^^^^^^^^^^^
@@ -164,32 +155,34 @@ Error: The layout of type "a" is float32
        But the layout of type "a" must be a sublayout of word
          because of the definition of b at line 2, characters 0-17.
 |}]
+[%%expect.type {|
+type a : float32
+|}]
 
 type a : value
 type b : value = a
-[%%expect{|
+[%%expect.type {|
 type a
 type b = a
 |}]
 
 type a : value mod global
 type b : value = a
-[%%expect{|
+[%%expect.type {|
 type a : value mod global
 type b = a
 |}]
 
 type a : value mod global
 type b : value mod global = a
-[%%expect{|
+[%%expect.type {|
 type a : value mod global
 type b = a
 |}]
 
 type a : value
 type b : value mod global = a
-[%%expect{|
-type a
+[%%expect.error {|
 Line 2, characters 0-29:
 2 | type b : value mod global = a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -198,18 +191,20 @@ Error: The kind of type "a" is value
        But the kind of type "a" must be a subkind of value mod global
          because of the definition of b at line 2, characters 0-29.
 |}]
+[%%expect.type {|
+type a
+|}]
 
 type a : value mod global
 type b : any = a
-[%%expect{|
+[%%expect.type {|
 type a : value mod global
 type b = a
 |}]
 
 type a : value mod global
 type b : float32 = a
-[%%expect{|
-type a : value mod global
+[%%expect.error {|
 Line 2, characters 0-20:
 2 | type b : float32 = a
     ^^^^^^^^^^^^^^^^^^^^
@@ -218,18 +213,20 @@ Error: The layout of type "a" is value
        But the layout of type "a" must be a sublayout of float32
          because of the definition of b at line 2, characters 0-20.
 |}]
+[%%expect.type {|
+type a : value mod global
+|}]
 
 type a : value non_pointer mod global many immutable stateless external_
 type b : value mod contended = a
-[%%expect{|
+[%%expect.type {|
 type a : immediate
 type b = a
 |}]
 
 type a : value mod global contended portable external_
 type b : value mod many contended = a
-[%%expect{|
-type a : value mod global portable contended external_
+[%%expect.error {|
 Line 2, characters 0-37:
 2 | type b : value mod many contended = a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -237,6 +234,9 @@ Error: The kind of type "a" is value mod global portable contended external_
          because of the definition of a at line 1, characters 0-54.
        But the kind of type "a" must be a subkind of value mod many contended
          because of the definition of b at line 2, characters 0-37.
+|}]
+[%%expect.type {|
+type a : value mod global portable contended external_
 |}]
 
 (********************************************************)
@@ -247,7 +247,7 @@ type a : any
 type b : any = a
 type c : any
 type d : any = c
-[%%expect{|
+[%%expect.type {|
 type a : any
 type b = a
 type c : any
@@ -258,7 +258,7 @@ type a : value
 type b : value = a
 type c : value
 type d : value = c
-[%%expect{|
+[%%expect.type {|
 type a
 type b = a
 type c
@@ -269,7 +269,7 @@ type a : void
 type b : void = a
 type c : void
 type d : void = c
-[%%expect{|
+[%%expect.type {|
 type a : void
 type b = a
 type c : void
@@ -280,7 +280,7 @@ type a : immediate
 type b : value non_pointer mod global many immutable stateless external_ = a
 type c : value non_pointer mod global many immutable stateless external_
 type d : immediate = c
-[%%expect{|
+[%%expect.type {|
 type a : immediate
 type b = a
 type c : immediate
@@ -291,7 +291,7 @@ type a : immediate64
 type b : value non_pointer64 mod global many immutable stateless external64 = a
 type c : value non_pointer64 mod global many immutable stateless external64
 type d : immediate64 = c
-[%%expect{|
+[%%expect.type {|
 type a : immediate64
 type b = a
 type c : immediate64
@@ -302,7 +302,7 @@ type a : float64 = float#
 type b : float64 mod global many immutable stateless external_ = a
 type c : float64 mod global many immutable stateless external_
 type d : float64 = c
-[%%expect{|
+[%%expect.type {|
 type a = float#
 type b = a
 type c : float64 mod everything
@@ -313,7 +313,7 @@ type a : float32 = float32_u
 type b : float32 mod global many immutable stateless external_ = a
 type c : float32 mod global many immutable stateless external_
 type d : float32 = c
-[%%expect{|
+[%%expect.type {|
 type a = float32_u
 type b = a
 type c : float32 mod everything
@@ -324,7 +324,7 @@ type a : word
 type b : word = a
 type c : word
 type d : word = c
-[%%expect{|
+[%%expect.type {|
 type a : word
 type b = a
 type c : word
@@ -335,7 +335,7 @@ type a : bits32
 type b : bits32 = a
 type c : bits32
 type d : bits32 = c
-[%%expect{|
+[%%expect.type {|
 type a : bits32
 type b = a
 type c : bits32
@@ -346,7 +346,7 @@ type a : bits64
 type b : bits64 = a
 type c : bits64
 type d : bits64 = c
-[%%expect{|
+[%%expect.type {|
 type a : bits64
 type b = a
 type c : bits64
@@ -357,91 +357,91 @@ type d = c
 (* Test 4: Appropriate types mode cross *)
 
 type t : any mod global many immutable stateless external_ = int
-[%%expect{|
+[%%expect.type {|
 type t = int
 |}]
 
 type t : any mod global many immutable stateless external_ = float#
-[%%expect{|
+[%%expect.type {|
 type t = float#
 |}]
 
 type t : any mod global many immutable stateless external_ = float32_u
-[%%expect{|
+[%%expect.type {|
 type t = float32_u
 |}]
 
 type t : any mod global many immutable stateless external_ = int64_u
-[%%expect{|
+[%%expect.type {|
 type t = int64_u
 |}]
 
 type t : any mod global many immutable stateless external_ = int32_u
-[%%expect{|
+[%%expect.type {|
 type t = int32_u
 |}]
 
 type t : any mod global many immutable stateless external_ = nativeint_u
-[%%expect{|
+[%%expect.type {|
 type t = nativeint_u
 |}]
 
 type t : any mod global many immutable stateless external_ = int8x16#
-[%%expect{|
+[%%expect.type {|
 type t = int8x16#
 |}]
 
 type t : any mod global many immutable stateless external_ = int16x8#
-[%%expect{|
+[%%expect.type {|
 type t = int16x8#
 |}]
 
 type t : any mod global many immutable stateless external_ = int32x4#
-[%%expect{|
+[%%expect.type {|
 type t = int32x4#
 |}]
 
 type t : any mod global many immutable stateless external_ = int64x2#
-[%%expect{|
+[%%expect.type {|
 type t = int64x2#
 |}]
 
 type t : any mod global many immutable stateless external_ = float32x4#
-[%%expect{|
+[%%expect.type {|
 type t = float32x4#
 |}]
 
 type t : any mod global many immutable stateless external_ = float64x2#
-[%%expect{|
+[%%expect.type {|
 type t = float64x2#
 |}]
 
 type indirect_int = int
 type t : any mod global many immutable stateless external_ = indirect_int
-[%%expect{|
+[%%expect.type {|
 type indirect_int = int
 type t = indirect_int
 |}]
 
 let x : (_ : value mod contended) = 10
-[%%expect {|
-val x : int = 10
+[%%expect.type {|
+val x : int
 |}]
 
 let f (x : nativeint_u) =
   let _ : (_ : word mod portable many aliased) = x in
   ()
-[%%expect {|
-val f : nativeint_u -> unit = <fun>
+[%%expect.type {|
+val f : nativeint_u -> unit
 |}]
 
 type t_value : value
-[%%expect {|
+[%%expect.type {|
 type t_value
 |}]
 
 type t : any mod global = t_value
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-33:
 1 | type t : any mod global = t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -452,7 +452,7 @@ Error: The kind of type "t_value" is value
 |}]
 
 type t : any mod aliased = t_value
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-34:
 1 | type t : any mod aliased = t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -463,7 +463,7 @@ Error: The kind of type "t_value" is value
 |}]
 
 type t : any mod many = t_value
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-31:
 1 | type t : any mod many = t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -474,7 +474,7 @@ Error: The kind of type "t_value" is value
 |}]
 
 type t : any mod contended = t_value
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-36:
 1 | type t : any mod contended = t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -485,7 +485,7 @@ Error: The kind of type "t_value" is value
 |}]
 
 type t : any mod portable = t_value
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type t : any mod portable = t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -496,7 +496,7 @@ Error: The kind of type "t_value" is value
 |}]
 
 type t : any mod external_ = t_value
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-36:
 1 | type t : any mod external_ = t_value
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -508,8 +508,7 @@ Error: The kind of type "t_value" is value
 
 type ('a : value mod aliased) t = { aliased_field : 'a }
 let x = { aliased_field = "string" }
-[%%expect {|
-type ('a : value mod aliased) t = { aliased_field : 'a; }
+[%%expect.error {|
 Line 2, characters 26-34:
 2 | let x = { aliased_field = "string" }
                               ^^^^^^^^
@@ -520,18 +519,20 @@ Error: This constant has type "string" but an expression was expected of type
        But the kind of string must be a subkind of value mod aliased
          because of the definition of t at line 1, characters 0-56.
 |}]
+[%%expect.type {|
+type ('a : value mod aliased) t = { aliased_field : 'a; }
+|}]
 
 type t : value mod global
 let g (x : t) : ('a : value mod global) = x
-[%%expect{|
+[%%expect.type {|
 type t : value mod global
-val g : t -> t = <fun>
+val g : t -> t
 |}]
 
 type t : value mod many
 let g (x : t) : ('a : value mod global) = x
-[%%expect{|
-type t : value mod many
+[%%expect.error {|
 Line 2, characters 42-43:
 2 | let g (x : t) : ('a : value mod global) = x
                                               ^
@@ -542,22 +543,23 @@ Error: The value "x" has type "t" but an expression was expected of type
        But the kind of t must be a subkind of value mod global
          because of the annotation on the type variable 'a.
 |}]
+[%%expect.type {|
+type t : value mod many
+|}]
 
 type t : value mod aliased
 let f (x : _ as (_ : value mod aliased)) = ()
 let g (x : t) = f x
-[%%expect {|
+[%%expect.type {|
 type t : value mod aliased
-val f : ('a : value mod aliased). 'a -> unit = <fun>
-val g : t -> unit = <fun>
+val f : ('a : value mod aliased). 'a -> unit
+val g : t -> unit
 |}]
 
 type t : value mod external64
 let f (x : _ as (_ : value mod aliased)) = ()
 let g (x : t) = f x
-[%%expect {|
-type t : value mod external64
-val f : ('a : value mod aliased). 'a -> unit = <fun>
+[%%expect.error {|
 Line 3, characters 18-19:
 3 | let g (x : t) = f x
                       ^
@@ -568,6 +570,10 @@ Error: The value "x" has type "t" but an expression was expected of type
        But the kind of t must be a subkind of value mod aliased
          because of the definition of f at line 2, characters 6-45.
 |}]
+[%%expect.type {|
+type t : value mod external64
+val f : ('a : value mod aliased). 'a -> unit
+|}]
 
 module A : sig
   type t : immediate
@@ -576,8 +582,7 @@ end = struct
 end
 
 type t : immediate = A.t
-
-[%%expect {|
+[%%expect.type {|
 module A : sig type t : immediate end
 type t = A.t
 |}]
@@ -589,9 +594,7 @@ end = struct
 end
 
 type t : immediate = A.t
-
-[%%expect {|
-module A : sig type t end
+[%%expect.error {|
 Line 7, characters 0-24:
 7 | type t : immediate = A.t
     ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -601,52 +604,55 @@ Error: The layout of type "A.t" is value
          because of the definition of t at line 7, characters 0-24.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+module A : sig type t end
+|}]
 
 type t : value = private int
 let f (x : t) : _ as (_ : value mod global) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private int
 let f (x : t) : _ as (_ : value mod aliased) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private int
 let f (x : t) : _ as (_ : value mod many) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private int
 let f (x : t) : _ as (_ : value mod portable) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private int
 let f (x : t) : _ as (_ : value mod contended) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private int
 let f (x : t) : _ as (_ : value mod external_) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
@@ -658,62 +664,62 @@ let f (x : t) : _ as (_ : value mod portable) = x
 let f (x : t) : _ as (_ : value mod contended) = x
 let f (x : t) : _ as (_ : value mod external_) = x
 let f (x : t) : _ as (_ : immediate) = x
-[%%expect {|
+[%%expect.type {|
 type t = private int
-val f : t -> t = <fun>
-val f : t -> t = <fun>
-val f : t -> t = <fun>
-val f : t -> t = <fun>
-val f : t -> t = <fun>
-val f : t -> t = <fun>
-val f : t -> t = <fun>
+val f : t -> t
+val f : t -> t
+val f : t -> t
+val f : t -> t
+val f : t -> t
+val f : t -> t
+val f : t -> t
 |}]
 
 type t : value = private { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : value mod global) = x
-[%%expect {|
+[%%expect.type {|
 type t = private { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : value mod aliased) = x
-[%%expect {|
+[%%expect.type {|
 type t = private { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : value mod many) = x
-[%%expect {|
+[%%expect.type {|
 type t = private { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : value mod portable) = x
-[%%expect {|
+[%%expect.type {|
 type t = private { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : value mod contended) = x
-[%%expect {|
+[%%expect.type {|
 type t = private { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
 type t : value = private { x : int } [@@unboxed]
 let f (x : t) : _ as (_ : value mod external_) = x
-[%%expect {|
+[%%expect.type {|
 type t = private { x : int; } [@@unboxed]
-val f : t -> t = <fun>
+val f : t -> t
 |}]
 (* CR layouts v2.8: This should fail since t is nominative. Internal ticket 5119 *)
 
@@ -721,7 +727,7 @@ val f : t -> t = <fun>
 (* Test 5: Mode crossing of records *)
 
 type t : any mod global = { x : string }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-40:
 1 | type t : any mod global = { x : string }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -732,7 +738,7 @@ Error: The kind of type "t" is immutable_data
 |}]
 
 type t : any mod aliased = { x : string }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-41:
 1 | type t : any mod aliased = { x : string }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -743,7 +749,7 @@ Error: The kind of type "t" is immutable_data
 |}]
 
 type t : any mod external_ = { x : string }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type t : any mod external_ = { x : string }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -756,14 +762,14 @@ Error: The kind of type "t" is immutable_data
 type t : any mod many = { x : string }
 type t : any mod portable = { x : string }
 type t : any mod contended = { x : string }
-[%%expect {|
+[%%expect.type {|
 type t = { x : string; }
 type t = { x : string; }
 type t = { x : string; }
 |}]
 
 type t : any mod many = { x : t_value }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-39:
 1 | type t : any mod many = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -774,7 +780,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : any mod contended = { x : t_value }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | type t : any mod contended = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -785,7 +791,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : any mod portable = { x : t_value }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type t : any mod portable = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -796,7 +802,7 @@ Error: The kind of type "t" is immutable_data with t_value
 |}]
 
 type t : any mod many contended portable global = { x : t_value }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-65:
 1 | type t : any mod many contended portable global = { x : t_value }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -809,15 +815,14 @@ Error: The kind of type "t" is immutable_data with t_value
 
 type u : immediate
 type t : value mod portable many contended = { x : string; y : int; z : u }
-[%%expect {|
+[%%expect.type {|
 type u : immediate
 type t = { x : string; y : int; z : u; }
 |}]
 
 type t = { x : string }
 let foo : _ as (_ : value mod external_) = { x = "string" }
-[%%expect {|
-type t = { x : string; }
+[%%expect.error {|
 Line 2, characters 43-59:
 2 | let foo : _ as (_ : value mod external_) = { x = "string" }
                                                ^^^^^^^^^^^^^^^^
@@ -828,18 +833,21 @@ Error: This expression has type "t" but an expression was expected of type
        But the kind of t must be a subkind of value mod external_
          because of the annotation on the wildcard _ at line 2, characters 20-39.
 |}]
+[%%expect.type {|
+type t = { x : string; }
+|}]
 
 type t : any mod contended = { x : int }
 type t : any mod portable = { x : int }
 type t : any mod many = { x : int }
-[%%expect{|
+[%%expect.type {|
 type t = { x : int; }
 type t = { x : int; }
 type t = { x : int; }
 |}]
 
 type t : any mod global = { x : int }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-37:
 1 | type t : any mod global = { x : int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -852,7 +860,7 @@ Error: The kind of type "t" is immutable_data
 (* Fields failing on different axes produce one bullet each, each carrying
    only its own violating axes. *)
 type t : immutable_data = { mutable a : int; f : int -> int }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-61:
 1 | type t : immutable_data = { mutable a : int; f : int -> int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -863,7 +871,7 @@ Error: The kind of type "t" is value non_float
 |}]
 
 type t : any mod external_ = { x : int }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-40:
 1 | type t : any mod external_ = { x : int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -874,7 +882,7 @@ Error: The kind of type "t" is immutable_data
 |}]
 
 type t : any mod aliased = { x : int }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-38:
 1 | type t : any mod aliased = { x : int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -891,7 +899,7 @@ type t : any mod external_ = { x : int } [@@unboxed]
 type t : any mod many = { x : int } [@@unboxed]
 type t : any mod aliased = { x : int } [@@unboxed]
 type t : immediate = { x : int } [@@unboxed]
-[%%expect {|
+[%%expect.type {|
 type t = { x : int; } [@@unboxed]
 type t = { x : int; } [@@unboxed]
 type t = { x : int; } [@@unboxed]
@@ -908,7 +916,7 @@ type ('a : immediate) t : any mod external_ = { x : 'a } [@@unboxed]
 type ('a : immediate) t : any mod many = { x : 'a } [@@unboxed]
 type ('a : immediate) t : any mod aliased = { x : 'a } [@@unboxed]
 type ('a : immediate) t : immediate = { x : 'a } [@@unboxed]
-[%%expect {|
+[%%expect.type {|
 type ('a : immediate) t = { x : 'a; } [@@unboxed]
 type ('a : immediate) t = { x : 'a; } [@@unboxed]
 type ('a : immediate) t = { x : 'a; } [@@unboxed]
@@ -919,12 +927,12 @@ type ('a : immediate) t = { x : 'a; } [@@unboxed]
 |}]
 
 type u : value
-[%%expect {|
+[%%expect.type {|
 type u
 |}]
 
 type t : any mod global = { x : u } [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-47:
 1 | type t : any mod global = { x : u } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -935,7 +943,7 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
 |}]
 
 type t : any mod portable = { x : u } [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-49:
 1 | type t : any mod portable = { x : u } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -946,7 +954,7 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
 |}]
 
 type t : any mod contended = { x : u } [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-50:
 1 | type t : any mod contended = { x : u } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -957,7 +965,7 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
 |}]
 
 type t : any mod external_ = { x : u } [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-50:
 1 | type t : any mod external_ = { x : u } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -968,7 +976,7 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
 |}]
 
 type t : any mod many = { x : u } [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t : any mod many = { x : u } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -979,7 +987,7 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
 |}]
 
 type t : any mod aliased = { x : u } [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-48:
 1 | type t : any mod aliased = { x : u } [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -992,19 +1000,19 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
 type t : value mod global = { x : int } [@@unboxed]
 let f (x : _ as (_ : immediate)) : (_ as (_ : value mod many)) = x.x
 let v : (int as (_ : value mod portable)) = f { x = 5 }
-[%%expect {|
+[%%expect.type {|
 type t = { x : int; } [@@unboxed]
-val f : t -> int = <fun>
-val v : int = 5
+val f : t -> int
+val v : int
 |}]
 
 type ('a : immediate) t : value mod many portable = { mutable x : 'a }
-[%%expect {|
+[%%expect.type {|
 type ('a : immediate) t = { mutable x : 'a; }
 |}]
 
 type ('a : immediate) t : value mod global = { mutable x : 'a }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-63:
 1 | type ('a : immediate) t : value mod global = { mutable x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1019,7 +1027,7 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
 |}]
 
 type ('a : immediate) t : value mod aliased = { mutable x : 'a }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-64:
 1 | type ('a : immediate) t : value mod aliased = { mutable x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1033,7 +1041,7 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
 |}]
 
 type ('a : immediate) t : value mod contended = { mutable x : 'a }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-66:
 1 | type ('a : immediate) t : value mod contended = { mutable x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1047,7 +1055,7 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
 |}]
 
 type ('a : immediate) t : value mod external_ = { mutable x : 'a }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-66:
 1 | type ('a : immediate) t : value mod external_ = { mutable x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1061,7 +1069,7 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
 |}]
 
 type ('a : immediate) t : value mod external64 = { mutable x : 'a }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-67:
 1 | type ('a : immediate) t : value mod external64 = { mutable x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1083,7 +1091,7 @@ type t : any mod many = Foo | Bar
 type t : any mod portable = Foo | Bar
 type t : any mod contended = Foo | Bar
 type t : any mod external_ = Foo | Bar
-[%%expect {|
+[%%expect.type {|
 type t = Foo | Bar
 type t = Foo | Bar
 type t = Foo | Bar
@@ -1095,14 +1103,14 @@ type t = Foo | Bar
 type t : any mod contended = Foo of int | Bar
 type t : any mod portable = Foo of int | Bar
 type t : any mod many = Foo of int | Bar
-[%%expect {|
+[%%expect.type {|
 type t = Foo of int | Bar
 type t = Foo of int | Bar
 type t = Foo of int | Bar
 |}]
 
 type t : any mod aliased = Foo of int | Bar
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type t : any mod aliased = Foo of int | Bar
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1113,7 +1121,7 @@ Error: The kind of type "t" is immutable_data
 |}]
 
 type t : any mod global = Foo of int | Bar
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-42:
 1 | type t : any mod global = Foo of int | Bar
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1125,7 +1133,7 @@ Error: The kind of type "t" is immutable_data
 
 
 type t : any mod external_ = Foo of int | Bar
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | type t : any mod external_ = Foo of int | Bar
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1137,9 +1145,9 @@ Error: The kind of type "t" is immutable_data
 
 type t : any mod portable = Foo of bool [@@unboxed]
 let x = (Foo true : _ as (_ : value mod portable contended aliased))
-[%%expect {|
+[%%expect.type {|
 type t = Foo of bool [@@unboxed]
-val x : t = <unknown constructor>
+val x : t
 |}]
 
 type t : value mod global = Foo of int [@@unboxed]
@@ -1148,7 +1156,7 @@ type t : value mod aliased = Foo of int [@@unboxed]
 type t : value mod portable = Foo of int [@@unboxed]
 type t : value mod contended = Foo of int [@@unboxed]
 type t : value mod external_ = Foo of int [@@unboxed]
-[%%expect {|
+[%%expect.type {|
 type t = Foo of int [@@unboxed]
 type t = Foo of int [@@unboxed]
 type t = Foo of int [@@unboxed]
@@ -1158,7 +1166,7 @@ type t = Foo of int [@@unboxed]
 |}]
 
 type t : any mod portable = Foo of t_value [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-54:
 1 | type t : any mod portable = Foo of t_value [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1173,13 +1181,13 @@ Error: The kind of type "t" is value mod everything mod dynamic with t_value
 
 type 'a t : value mod global portable contended many =
   { x : 'a @@ global portable contended many aliased } [@@unboxed]
-[%%expect {|
+[%%expect.type {|
 type 'a t = { x : 'a @@ global many portable contended; } [@@unboxed]
 |}]
 
 type 'a t : value mod global immutable stateless many non_float =
   Foo of 'a @@ global immutable stateless many aliased [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Lines 1-2, characters 0-66:
 1 | type 'a t : value mod global immutable stateless many non_float =
 2 |   Foo of 'a @@ global immutable stateless many aliased [@@unboxed]
@@ -1211,7 +1219,7 @@ type ('a : value mod global) t : value mod global = { x : 'a @@ local } [@@unbox
 type ('a : value mod global) t : value mod global = Foo of 'a @@ global [@@unboxed]
 type ('a : immediate) t : immediate = Foo of 'a @@ global [@@unboxed]
 type ('a : value mod global) t : value mod global = Foo of 'a @@ local [@@unboxed]
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod global) t = { x : 'a @@ global; } [@@unboxed]
 type ('a : immediate) t = { x : 'a @@ global; } [@@unboxed]
 type ('a : value mod global) t = { x : 'a; } [@@unboxed]
@@ -1222,13 +1230,13 @@ type ('a : value mod global) t = Foo of 'a [@@unboxed]
 
 type ('a : value mod contended many) t : value mod contended many aliased =
   { x : 'a @@ aliased } [@@unboxed]
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod many contended) t = { x : 'a @@ aliased; } [@@unboxed]
 |}]
 
 type ('a : value mod external_) t : immediate =
   Foo of 'a @@ global portable contended many aliased [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Lines 1-2, characters 0-65:
 1 | type ('a : value mod external_) t : immediate =
 2 |   Foo of 'a @@ global portable contended many aliased [@@unboxed]
@@ -1243,7 +1251,7 @@ Error: The layout of type "t" is value
 type 'a t : value mod many = { x : 'a @@ many }
 type 'a t : value mod contended = { x : 'a @@ contended }
 type 'a t : value mod portable = { x : 'a @@ portable }
-[%%expect {|
+[%%expect.type {|
 type 'a t = { x : 'a @@ many; }
 type 'a t = { x : 'a @@ contended; }
 type 'a t = { x : 'a @@ portable; }
@@ -1252,14 +1260,14 @@ type 'a t = { x : 'a @@ portable; }
 type 'a t : immutable_data with 'a @@ many = { x : 'a @@ many }
 type 'a t : immutable_data with 'a @@ contended = { x : 'a @@ contended }
 type 'a t : immutable_data with 'a @@ portable = { x : 'a @@ portable }
-[%%expect{|
+[%%expect.type {|
 type 'a t = { x : 'a @@ many; }
 type 'a t = { x : 'a @@ contended; }
 type 'a t = { x : 'a @@ portable; }
 |}]
 
 type 'a t : value mod aliased = { x : 'a @@ aliased }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-53:
 1 | type 'a t : value mod aliased = { x : 'a @@ aliased }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1270,7 +1278,7 @@ Error: The kind of type "t" is immutable_data with 'a
 |}]
 
 type 'a t : value mod global = { x : 'a @@ global }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-51:
 1 | type 'a t : value mod global = { x : 'a @@ global }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1294,7 +1302,7 @@ type ('a : value mod external_ stateless many unyielding non_float) t = ('a : va
 type ('a : value) t = ('a : any)
 type ('a : value) t = ('a : value)
 type ('a : bits32 mod aliased) t = ('a : any mod global)
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod global) t = 'a
 type ('a : immediate) t = 'a
 type ('a : immediate) t = 'a
@@ -1305,7 +1313,7 @@ type ('a : bits32 mod global) t = 'a
 |}]
 
 type ('a : bits32) t = ('a : word)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 29-33:
 1 | type ('a : bits32) t = ('a : word)
                                  ^^^^
@@ -1319,14 +1327,14 @@ Error: Bad layout annotation:
 let f : ('a : any mod global) -> ('a: any mod contended) = fun x -> x
 let f : ('a : value mod external64) -> ('a: any mod external_) = fun x -> x
 let f : ('a : value) -> ('a: immediate) = fun x -> x
-[%%expect {|
-val f : ('a : value_or_null mod global contended). 'a -> 'a = <fun>
-val f : ('a : value mod external_). 'a -> 'a = <fun>
-val f : ('a : immediate). 'a -> 'a = <fun>
+[%%expect.type {|
+val f : ('a : value_or_null mod global contended). 'a -> 'a
+val f : ('a : value mod external_). 'a -> 'a
+val f : ('a : immediate). 'a -> 'a
 |}]
 
 let f : ('a : value) -> ('a: float32) = fun x -> x
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 29-36:
 1 | let f : ('a : value) -> ('a: float32) = fun x -> x
                                  ^^^^^^^
@@ -1338,7 +1346,7 @@ Error: Bad layout annotation:
 |}]
 
 val x : 'a. ('a : value mod global)
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 8-35:
 1 | val x : 'a. ('a : value mod global)
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1357,10 +1365,9 @@ let f (type a : value) (x : a t) =
   let y : a @ local = assert false in
   match x with
   | K -> y
-
-[%%expect{|
+[%%expect.type {|
 type _ t = K : ('a : value mod global). 'a t
-val f : 'a t -> 'a = <fun>
+val f : 'a t -> 'a
 |}]
 
 type _ t =
@@ -1379,13 +1386,12 @@ let f (type a : value) (x : a t) =
     f y z
   | C ->
     ()
-
-[%%expect{|
+[%%expect.type {|
 type _ t =
     A : ('a : immediate). 'a t
   | B : ('b : value mod aliased portable). 'b -> 'b t
   | C : 'c t
-val f : 'a t -> unit = <fun>
+val f : 'a t -> unit
 |}]
 
 type _ t =
@@ -1405,12 +1411,7 @@ let f (type a : value) (x : a t) =
   | C ->
     let f (_ : _ as (_ : immediate)) = () in
     f y
-
-[%%expect{|
-type _ t =
-    A : ('a : immediate). 'a t
-  | B : ('b : value mod aliased portable). 'b -> 'b t
-  | C : 'c t
+[%%expect.error {|
 Line 17, characters 6-7:
 17 |     f y
            ^
@@ -1422,42 +1423,48 @@ Error: The value "y" has type "a" but an expression was expected of type
          because of the definition of f at line 16, characters 10-41.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type _ t =
+    A : ('a : immediate). 'a t
+  | B : ('b : value mod aliased portable). 'b -> 'b t
+  | C : 'c t
+|}]
 
 (********************)
 (* Test 10: Objects *)
 
 type t : value = < >
-[%%expect {|
+[%%expect.type {|
 type t = <  >
 |}]
 
 type t : value mod global = < >
-[%%expect {|
+[%%expect.type {|
 type t = <  >
 |}]
 
 let x : (_ as (_ : value)) = object end
-[%%expect{|
-val x : <  > = <obj>
+[%%expect.type {|
+val x : <  >
 |}]
 
 let x : (_ as (_ : value mod global)) = object end
-[%%expect {|
-val x : <  > = <obj>
+[%%expect.type {|
+val x : <  >
 |}]
 
 let x : (_ as (_ : value mod many)) = object end
-[%%expect {|
-val x : <  > = <obj>
+[%%expect.type {|
+val x : <  >
 |}]
 
 let x : (_ as (_ : value mod aliased)) = object end
-[%%expect {|
-val x : <  > = <obj>
+[%%expect.type {|
+val x : <  >
 |}]
 
 let x : (_ as (_ : value mod portable)) = object end
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 42-52:
 1 | let x : (_ as (_ : value mod portable)) = object end
                                               ^^^^^^^^^^
@@ -1470,7 +1477,7 @@ Error: This expression has type "<  >" but an expression was expected of type
 |}]
 
 let x : (_ as (_ : value mod contended)) = object end
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 43-53:
 1 | let x : (_ as (_ : value mod contended)) = object end
                                                ^^^^^^^^^^
@@ -1483,7 +1490,7 @@ Error: This expression has type "<  >" but an expression was expected of type
 |}]
 
 let x : (_ as (_ : value mod external_)) = object end
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 43-53:
 1 | let x : (_ as (_ : value mod external_)) = object end
                                                ^^^^^^^^^^
@@ -1499,22 +1506,22 @@ Error: This expression has type "<  >" but an expression was expected of type
 (* Test 11: Inference of type parameter *)
 
 type 'a t : any = 'a
-[%%expect {|
+[%%expect.type {|
 type 'a t = 'a
 |}]
 
 type 'a t : value = 'a
-[%%expect {|
+[%%expect.type {|
 type 'a t = 'a
 |}]
 
 type 'a t : value mod global = 'a
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod global) t = 'a
 |}]
 
 type 'a t : word = 'a
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-21:
 1 | type 'a t : word = 'a
     ^^^^^^^^^^^^^^^^^^^^^
@@ -1527,24 +1534,24 @@ Error: The layout of type "'a" is value
    word. Internal ticket 5120. *)
 
 type 'a t : any = private 'a
-[%%expect {|
+[%%expect.type {|
 type 'a t = private 'a
 |}]
 
 type 'a t : value = private 'a
-[%%expect {|
+[%%expect.type {|
 type 'a t = private 'a
 |}]
 
 type 'a t : value mod global = private 'a
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod global) t = private 'a
 |}]
 
 (* Refining a parameter from the manifest must not skip checking its uses. *)
 type 'a t : value mod global = 'a
 and u = (int -> int) t
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 8-22:
 2 | and u = (int -> int) t
             ^^^^^^^^^^^^^^
@@ -1563,13 +1570,13 @@ Error: Layout mismatch in final type declaration consistency check.
 
 type 'a t : value mod global = 'a u
 and 'a u = 'a
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod global) t = 'a u
 and 'a u = 'a
 |}]
 
 type 'a t : word = private 'a
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-29:
 1 | type 'a t : word = private 'a
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1582,7 +1589,7 @@ Error: The layout of type "'a" is value
   word. Internal ticket 5120. *)
 
 type 'a t : value mod global = Foo of 'a [@@unboxed]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-52:
 1 | type 'a t : value mod global = Foo of 'a [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1595,7 +1602,7 @@ Error: The kind of type "t" is value mod everything mod dynamic with 'a
   value mod global. Internal ticket 5120. *)
 
 type 'a t : value mod global = { x : 'a }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-41:
 1 | type 'a t : value mod global = { x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1606,7 +1613,7 @@ Error: The kind of type "t" is immutable_data with 'a
 |}]
 
 type 'a t : value mod many = { x : 'a }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-39:
 1 | type 'a t : value mod many = { x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1624,8 +1631,7 @@ type 'a u
 type 'a t =
   | None
   | Some of ('a * 'a) t u
-
-[%%expect{|
+[%%expect.type {|
 type 'a u
 type 'a t = None | Some of ('a * 'a) t u
 |}]
@@ -1641,9 +1647,7 @@ class type sexp_of =
     object
       method array : ('a -> t) -> ('a array -> t)
     end
-
-
-[%%expect{|
+[%%expect.type {|
 type t = Atom of string | List of t list
 class type sexp_of = object method array : ('a -> t) -> 'a array -> t end
 |}]
@@ -1659,7 +1663,7 @@ and Also_gadt_option : sig
 end = struct
   type 'a t = 'a Gadt_option.t
 end
-[%%expect {|
+[%%expect.type {|
 module rec Gadt_option :
   sig type 'a t = T : 'a option -> 'a t [@@unboxed] end
 and Also_gadt_option : sig type 'a t = 'a Gadt_option.t end
@@ -1681,10 +1685,7 @@ let f x =
     (Box x)
      |> id
      |> require_portable
-[%%expect {|
-val id : 'a -> 'a = <fun>
-val require_portable : ('a : value mod portable). 'a -> unit = <fun>
-type 'a t = Box of 'a
+[%%expect.error {|
 Line 11, characters 4-11:
 11 |     (Box x)
          ^^^^^^^
@@ -1694,10 +1695,14 @@ Error: This constructor has type "'a t" but an expression was expected of type
          because of the definition of t at line 3, characters 0-21.
        But the kind of 'a t must be a subkind of value mod portable
          because of the definition of require_portable at line 2, characters 21-57.
-|}, Principal{|
-val id : 'a -> 'a = <fun>
-val require_portable : ('a : value mod portable). 'a -> unit = <fun>
+|}]
+[%%expect.principal {|
+val id : 'a -> 'a
+
+val require_portable : ('a : value mod portable). 'a -> unit
+
 type 'a t = Box of 'a
+
 Lines 11-12, characters 4-10:
 11 | ....(Box x)
 12 |      |> id
@@ -1707,6 +1712,11 @@ Error: This expression has type "int t" but an expression was expected of type
          because of the definition of t at line 3, characters 0-21.
        But the kind of int t must be a subkind of value mod portable
          because of the definition of require_portable at line 2, characters 21-57.
+|}]
+[%%expect.type {|
+val id : 'a -> 'a
+val require_portable : ('a : value mod portable). 'a -> unit
+type 'a t = Box of 'a
 |}]
 
 (*********************************)
@@ -1725,10 +1735,7 @@ let f x =
     (Box x)
      |> id
      |> require_portable
-[%%expect {|
-val id : 'a -> 'a = <fun>
-val require_portable : ('a : value mod portable). 'a -> unit = <fun>
-type 'a t = Box of 'a
+[%%expect.error {|
 Line 11, characters 4-11:
 11 |     (Box x)
          ^^^^^^^
@@ -1738,10 +1745,14 @@ Error: This constructor has type "'a t" but an expression was expected of type
          because of the definition of t at line 3, characters 0-21.
        But the kind of 'a t must be a subkind of value mod portable
          because of the definition of require_portable at line 2, characters 21-57.
-|}, Principal{|
-val id : 'a -> 'a = <fun>
-val require_portable : ('a : value mod portable). 'a -> unit = <fun>
+|}]
+[%%expect.principal {|
+val id : 'a -> 'a
+
+val require_portable : ('a : value mod portable). 'a -> unit
+
 type 'a t = Box of 'a
+
 Lines 11-12, characters 4-10:
 11 | ....(Box x)
 12 |      |> id
@@ -1752,13 +1763,18 @@ Error: This expression has type "int t" but an expression was expected of type
        But the kind of int t must be a subkind of value mod portable
          because of the definition of require_portable at line 2, characters 21-57.
 |}]
+[%%expect.type {|
+val id : 'a -> 'a
+val require_portable : ('a : value mod portable). 'a -> unit
+type 'a t = Box of 'a
+|}]
 
 (*********************************)
 (* Test 17: extensible variants *)
 
 (* The best kind an extensible variant can get is [value mod non_float] *)
 type extensible : value mod non_float = ..
-[%%expect{|
+[%%expect.type {|
 type extensible = ..
 |}]
 
@@ -1768,7 +1784,7 @@ module M : sig
 end = struct
   type t : value mod non_float
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t : value non_float end
 |}]
 
@@ -1781,8 +1797,7 @@ module M : sig
 end = struct
   type 'a t = 'a
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : value mod portable with 'a end
 |}]
 
@@ -1791,8 +1806,7 @@ module M : sig
 end = struct
   type 'a t = { x : 'a } [@@unboxed]
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : value mod portable with 'a end
 |}]
 
@@ -1801,8 +1815,7 @@ module M : sig
 end = struct
   type 'a t = Mk of { x : 'a } [@@unboxed]
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : value mod portable with 'a end
 |}]
 
@@ -1811,8 +1824,7 @@ module M : sig
 end = struct
   type 'a t = Mk of 'a [@@unboxed]
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : value mod portable with 'a end
 |}]
 
@@ -1821,8 +1833,7 @@ module M : sig
 end = struct
   type 'a t = #{ x : 'a }
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : value mod portable with 'a end
 |}]
 
@@ -1831,8 +1842,7 @@ module M : sig
 end = struct
   type 'a t = { x : 'a @@ portable } [@@unboxed]
 end
-
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : value mod portable end
 |}]
 
@@ -1841,8 +1851,7 @@ module M : sig
 end = struct
   type 'a t = { x : 'a @@ portable } [@@unboxed]
 end
-
-[%%expect{|
+[%%expect.type {|
 module M :
   sig type 'a t : value mod portable contended with 'a @@ portable end
 |}]
@@ -1856,8 +1865,7 @@ module type S = sig
 end
 
 module type S2 = S with type 'a t = 'a
-
-[%%expect{|
+[%%expect.type {|
 module type S = sig type 'a t : value mod portable with 'a end
 module type S2 = sig type 'a t = 'a end
 |}]
@@ -1870,7 +1878,7 @@ module M : sig
 end = struct
   type 'a t : value_or_null mod everything
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value_or_null mod everything
@@ -1897,10 +1905,7 @@ type t : value mod contended
 type a = t
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b }
-[%%expect {|
-type t : value mod contended
-type a = t
-type b = Foo of a
+[%%expect.error {|
 Line 4, characters 0-68:
 4 | type c : value mod portable contended = { a : a @@ portable; b : b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1910,15 +1915,17 @@ Error: The kind of type "c" is immutable_data with a
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type a = t
+type b = Foo of a
+|}]
 
 type t : value mod contended
 type a = t
 type b = { a : a }
 type c : value mod portable contended = A of a @@ portable | B of b
-[%%expect {|
-type t : value mod contended
-type a = t
-type b = { a : a; }
+[%%expect.error {|
 Line 4, characters 0-67:
 4 | type c : value mod portable contended = A of a @@ portable | B of b
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1928,17 +1935,18 @@ Error: The kind of type "c" is immutable_data with a
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type a = t
+type b = { a : a; }
+|}]
 
 type t : value mod contended
 type a = t
 type b0 = { a : a }
 type b = { b0 : b0 } [@@unboxed]
 type c : value mod portable contended = A of a @@ portable | B of b
-[%%expect {|
-type t : value mod contended
-type a = t
-type b0 = { a : a; }
-type b = { b0 : b0; } [@@unboxed]
+[%%expect.error {|
 Line 5, characters 0-67:
 5 | type c : value mod portable contended = A of a @@ portable | B of b
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1948,15 +1956,18 @@ Error: The kind of type "c" is immutable_data with a
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type a = t
+type b0 = { a : a; }
+type b = { b0 : b0; } [@@unboxed]
+|}]
 
 type t : value mod contended
 type a = t
 type b = Foo of a
 type c : value mod portable contended = { b : b; a : a @@ portable }
-[%%expect {|
-type t : value mod contended
-type a = t
-type b = Foo of a
+[%%expect.error {|
 Line 4, characters 0-68:
 4 | type c : value mod portable contended = { b : b; a : a @@ portable }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1966,15 +1977,17 @@ Error: The kind of type "c" is immutable_data with a
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type a = t
+type b = Foo of a
+|}]
 
 type t : value mod contended
 type b = Foo of a
 and a = t
 type c : value mod portable contended = { a : a @@ portable; b : b }
-[%%expect {|
-type t : value mod contended
-type b = Foo of a
-and a = t
+[%%expect.error {|
 Line 4, characters 0-68:
 4 | type c : value mod portable contended = { a : a @@ portable; b : b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1984,15 +1997,17 @@ Error: The kind of type "c" is immutable_data with a
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type b = Foo of a
+and a = t
+|}]
 
 type 'a t : value mod contended
 type 'a a = 'a t
 type 'a b = Foo of 'a a
 type 'a c : value mod portable contended = { a : 'a a @@ portable; b : 'a b }
-[%%expect {|
-type 'a t : value mod contended
-type 'a a = 'a t
-type 'a b = Foo of 'a a
+[%%expect.error {|
 Line 4, characters 0-77:
 4 | type 'a c : value mod portable contended = { a : 'a a @@ portable; b : 'a b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2001,6 +2016,11 @@ Error: The kind of type "c" is immutable_data with 'a a
        But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
+|}]
+[%%expect.type {|
+type 'a t : value mod contended
+type 'a a = 'a t
+type 'a b = Foo of 'a a
 |}]
 
 type 'a t : value mod contended portable with 'a
@@ -2012,10 +2032,7 @@ type ('a : value mod contended portable, 'b : value mod contended) c
   ; a : 'a a
   ; c : 'b b
   }
-[%%expect {|
-type 'a t : value mod portable contended with 'a
-type 'a a = 'a t
-type 'a b = Foo of 'a a
+[%%expect.error {|
 Lines 4-9, characters 0-3:
 4 | type ('a : value mod contended portable, 'b : value mod contended) c
 5 |   : value mod contended portable =
@@ -2029,11 +2046,15 @@ Error: The kind of type "c" is immutable_data with 'a a with 'b a
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type 'a t : value mod portable contended with 'a
+type 'a a = 'a t
+type 'a b = Foo of 'a a
+|}]
 
 type 'a r : immutable_data with 'a @@ portable
 type 'a t : immutable_data with 'a r = { x : 'a }
-[%%expect {|
-type 'a r : immutable_data with 'a @@ portable
+[%%expect.error {|
 Line 2, characters 0-49:
 2 | type 'a t : immutable_data with 'a r = { x : 'a }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2042,11 +2063,13 @@ Error: The kind of type "t" is immutable_data with 'a
        But the kind of type "t" must be a subkind of immutable_data with 'a r
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+type 'a r : immutable_data with 'a @@ portable
+|}]
 
 type 'a r : immutable_data with 'a @@ portable
 type 'a t : immutable_data with 'a r = { x : 'a @@ portable }
-[%%expect {|
-type 'a r : immutable_data with 'a @@ portable
+[%%expect.error {|
 Line 2, characters 0-61:
 2 | type 'a t : immutable_data with 'a r = { x : 'a @@ portable }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2063,6 +2086,9 @@ Error: The kind of type "t" is immutable_data with 'a @@ portable
          statefulness: mod stateless with 'a ≰ mod stateless with 'a r
          visibility: mod immutable with 'a ≰ mod immutable with 'a r
 |}]
+[%%expect.type {|
+type 'a r : immutable_data with 'a @@ portable
+|}]
 
 type 'a portable = { portable : 'a @@ portable }
 type 'a contended = { contended : 'a @@ contended }
@@ -2071,11 +2097,7 @@ type q = t
 type r : value mod portable contended =
   | Foo of int * (t * (bool -> string)) portable
   | Bar of string * (int ref * q) contended
-[%%expect {|
-type 'a portable = { portable : 'a @@ portable; }
-type 'a contended = { contended : 'a @@ contended; }
-type t
-type q = t
+[%%expect.error {|
 Lines 5-7, characters 0-43:
 5 | type r : value mod portable contended =
 6 |   | Foo of int * (t * (bool -> string)) portable
@@ -2094,6 +2116,12 @@ Error: The kind of type "r" is
          contention: mod contended with t ≰ mod contended
          portability: mod portable with q ≰ mod portable
 |}]
+[%%expect.type {|
+type 'a portable = { portable : 'a @@ portable; }
+type 'a contended = { contended : 'a @@ contended; }
+type t
+type q = t
+|}]
 
 type 'a portable = { portable : 'a @@ portable }
 type 'a contended = { contended : 'a @@ contended }
@@ -2102,11 +2130,7 @@ type q = t
 type r : value mod portable shared =
   | Foo of int * (t * (bool -> string)) portable
   | Bar of string * (int ref * q) contended
-[%%expect {|
-type 'a portable = { portable : 'a @@ portable; }
-type 'a contended = { contended : 'a @@ contended; }
-type t
-type q = t
+[%%expect.error {|
 Lines 5-7, characters 0-43:
 5 | type r : value mod portable shared =
 6 |   | Foo of int * (t * (bool -> string)) portable
@@ -2124,15 +2148,18 @@ Error: The kind of type "r" is
          contention: mod contended with t ≰ mod shared
          portability: mod portable with q ≰ mod portable
 |}]
+[%%expect.type {|
+type 'a portable = { portable : 'a @@ portable; }
+type 'a contended = { contended : 'a @@ contended; }
+type t
+type q = t
+|}]
 
 type t : value mod contended
 type a = [`Bar of t]
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b }
-[%%expect {|
-type t : value mod contended
-type a = [ `Bar of t ]
-type b = Foo of a
+[%%expect.error {|
 Line 4, characters 0-68:
 4 | type c : value mod portable contended = { a : a @@ portable; b : b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2142,15 +2169,17 @@ Error: The kind of type "c" is immutable_data with t
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type a = [ `Bar of t ]
+type b = Foo of a
+|}]
 
 type t : value mod contended
 type a = Bar : t -> a
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b }
-[%%expect {|
-type t : value mod contended
-type a = Bar : t -> a
-type b = Foo of a
+[%%expect.error {|
 Line 4, characters 0-68:
 4 | type c : value mod portable contended = { a : a @@ portable; b : b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2159,6 +2188,11 @@ Error: The kind of type "c" is immutable_data with t
        But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
+|}]
+[%%expect.type {|
+type t : value mod contended
+type a = Bar : t -> a
+type b = Foo of a
 |}]
 
 type t : value mod contended
@@ -2171,13 +2205,7 @@ type d = Bar of c
 
 type e : value mod portable contended =
   { a : a @@ portable; b : b; c : c @@ portable; d : d }
-[%%expect {|
-type t : value mod contended
-type a = t
-type b = Foo of a
-type u : value mod contended
-type c = u
-type d = Bar of c
+[%%expect.error {|
 Lines 9-10, characters 0-56:
  9 | type e : value mod portable contended =
 10 |   { a : a @@ portable; b : b; c : c @@ portable; d : d }
@@ -2187,15 +2215,20 @@ Error: The kind of type "e" is immutable_data with a with c
            value mod portable contended
          because of the annotation on the declaration of the type e.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type a = t
+type b = Foo of a
+type u : value mod contended
+type c = u
+type d = Bar of c
+|}]
 
 type t : value mod contended
 type a = t
 type b = Foo of a
 type c : value mod portable contended = { a : a * int @@ portable; b : b }
-[%%expect {|
-type t : value mod contended
-type a = t
-type b = Foo of a
+[%%expect.error {|
 Line 4, characters 0-74:
 4 | type c : value mod portable contended = { a : a * int @@ portable; b : b }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2205,15 +2238,17 @@ Error: The kind of type "c" is immutable_data with a
            value mod portable contended
          because of the annotation on the declaration of the type c.
 |}]
+[%%expect.type {|
+type t : value mod contended
+type a = t
+type b = Foo of a
+|}]
 
 type t : value mod contended
 type a = t
 type b = Foo of a
 type c : value mod portable contended = { a : a @@ portable; b : b * int }
-[%%expect {|
-type t : value mod contended
-type a = t
-type b = Foo of a
+[%%expect.error {|
 Line 4, characters 0-74:
 4 | type c : value mod portable contended = { a : a @@ portable; b : b * int }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -2222,4 +2257,9 @@ Error: The kind of type "c" is immutable_data with a
        But the kind of type "c" must be a subkind of
            value mod portable contended
          because of the annotation on the declaration of the type c.
+|}]
+[%%expect.type {|
+type t : value mod contended
+type a = t
+type b = Foo of a
 |}]

@@ -1,20 +1,23 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ab = [ `A | `B ];;
 let f (x : [`A]) = match x with #ab -> 1;;
-[%%expect{|
-type ab = [ `A | `B ]
-Line 2, characters 32-35:
-2 | let f (x : [`A]) = match x with #ab -> 1;;
+[%%expect.error {|
+Line 4, characters 32-35:
+4 | let f (x : [`A]) = match x with #ab -> 1;;
                                     ^^^
 Error: This pattern matches values of type "[? `A | `B ]"
        but a pattern was expected which matches values of type "[ `A ]"
        The second variant type does not allow tag(s) "`B"
+|}]
+[%%expect.type {|
+type ab = [ `A | `B ]
 |}];;
 let f x = ignore (match x with #ab -> 1); ignore (x : [`A]);;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 31-34:
 1 | let f x = ignore (match x with #ab -> 1); ignore (x : [`A]);;
                                    ^^^
@@ -23,7 +26,7 @@ Error: This pattern matches values of type "[? `B ]"
        The second variant type does not allow tag(s) "`B"
 |}];;
 let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A]);;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-36:
 1 | let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A]);;
                                       ^^
@@ -33,16 +36,17 @@ Error: This pattern matches values of type "[? `B ]"
 |}];;
 
 let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0;; (* warn *)
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 49-51:
 1 | let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0;; (* warn *)
                                                      ^^
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
-
-val f : [< `A | `B ] -> int = <fun>
+|}]
+[%%expect.type {|
+val f : [< `A | `B ] -> int
 |}];;
 let f (x : [`A | `B]) = match x with `A | `B | `C -> 0;; (* fail *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 47-49:
 1 | let f (x : [`A | `B]) = match x with `A | `B | `C -> 0;; (* fail *)
                                                    ^^
@@ -63,14 +67,7 @@ function `A, A -> 1 | `B, A -> 2 | _, B -> 3;;
 function (`A|`B), _ -> 0 | _,(`A|`B) -> 1;;
 function `B,1 -> 1 | _,1 -> 2;;
 function 1,`B -> 1 | 1,_ -> 2;;
-[%%expect {|
-type t = A | B
-- : [> `A ] * t -> int = <fun>
-- : [> `A ] * t -> int = <fun>
-- : [> `A ] option * t -> int = <fun>
-- : [> `A ] option * t -> int = <fun>
-- : t * [< `A | `B ] -> int = <fun>
-- : [< `A | `B ] * t -> int = <fun>
+[%%expect.warn {|
 Line 9, characters 0-41:
 9 | function (`A|`B), _ -> 0 | _,(`A|`B) -> 1;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -78,7 +75,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
     "(`AnyOtherTag, `AnyOtherTag)"
 
-- : [> `A | `B ] * [> `A | `B ] -> int = <fun>
 Line 10, characters 0-29:
 10 | function `B,1 -> 1 | _,1 -> 2;;
      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -90,7 +86,6 @@ Line 10, characters 21-24:
                           ^^^
 Warning 11 [redundant-case]: this match case is unused.
 
-- : [< `B ] * int -> int = <fun>
 Line 11, characters 0-29:
 11 | function 1,`B -> 1 | 1,_ -> 2;;
      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -101,8 +96,18 @@ Line 11, characters 21-24:
 11 | function 1,`B -> 1 | 1,_ -> 2;;
                           ^^^
 Warning 11 [redundant-case]: this match case is unused.
-
-- : int * [< `B ] -> int = <fun>
+|}]
+[%%expect.type {|
+type t = A | B
+- : [> `A ] * t -> int
+- : [> `A ] * t -> int
+- : [> `A ] option * t -> int
+- : [> `A ] option * t -> int
+- : t * [< `A | `B ] -> int
+- : [< `A | `B ] * t -> int
+- : [> `A | `B ] * [> `A | `B ] -> int
+- : [< `B ] * int -> int
+- : int * [< `B ] -> int
 |}];;
 
 (* PR#6787 *)
@@ -112,18 +117,24 @@ let f x (g : [< `Foo]) =
   let y = `Bar x, g in
   revapply y (fun ((`Bar i), _) -> i);;
 (* f : 'a -> [< `Foo ] -> 'a *)
-[%%expect{|
-val revapply : 'a -> ('a -> 'b) -> 'b = <fun>
-val f : 'a -> [< `Foo ] -> 'a = <fun>
+[%%expect.type {|
+val revapply : 'a -> ('a -> 'b) -> 'b
+val f : 'a -> [< `Foo ] -> 'a
 |}];;
 
 (* PR#6124 *)
 let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ();;
 let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 61-63:
 1 | let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ();;
                                                                  ^^
+Error:    The type "'a" does not expand to a polymorphic variant type
+Hint: Did you mean "`a"?
+
+Line 2, characters 36-38:
+2 | let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
+                                        ^^
 Error:    The type "'a" does not expand to a polymorphic variant type
 Hint: Did you mean "`a"?
 |}]
@@ -140,31 +151,33 @@ type 'a foo = 'a constraint 'a = [< `Tag of & int ]
 (* PR#7704 *)
 type t = private [> `A of string ];;
 function (`A x : t) -> x;;
-[%%expect{|
-type t = private [> `A of string ]
+[%%expect.warn {|
 Line 2, characters 0-24:
 2 | function (`A x : t) -> x;;
     ^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "`<some private tag>"
-
-- : t -> string = <fun>
+|}]
+[%%expect.type {|
+type t = private [> `A of string ]
+- : t -> string
 |}]
 
 let f = function `AnyOtherTag, _ -> 1 | _, (`AnyOtherTag|`AnyOtherTag') -> 2;;
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 8-76:
 1 | let f = function `AnyOtherTag, _ -> 1 | _, (`AnyOtherTag|`AnyOtherTag') -> 2;;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
     "(`AnyOtherTag', `AnyOtherTag'')"
-
-val f : [> `AnyOtherTag ] * [> `AnyOtherTag | `AnyOtherTag' ] -> int = <fun>
+|}]
+[%%expect.type {|
+val f : [> `AnyOtherTag ] * [> `AnyOtherTag | `AnyOtherTag' ] -> int
 |}]
 
 let x:(([`A] as 'a)* ([`B] as 'a)) = [`A]
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 31-32:
 1 | let x:(([`A] as 'a)* ([`B] as 'a)) = [`A]
                                    ^
@@ -175,13 +188,15 @@ Error: This alias is bound to type "[ `B ]" but is used as an instance of type
 
 type t = private [< `A]
 let f: t -> [ `A ] = fun x -> x
-[%%expect {|
-type t = private [< `A ]
+[%%expect.error {|
 Line 2, characters 30-31:
 2 | let f: t -> [ `A ] = fun x -> x
                                   ^
 Error: The value "x" has type "t" but an expression was expected of type "[ `A ]"
        The first variant type is private, it may not allow the tag(s) "`A"
+|}]
+[%%expect.type {|
+type t = private [< `A ]
 |}]
 
 
@@ -190,7 +205,7 @@ Error: The value "x" has type "t" but an expression was expected of type "[ `A ]
 type ('a,'b,'c,'d,'e) a = [ `A of ('d,'a,'e,'c,'b) b ]
 and  ('a,'b,'c,'d,'e) b = [ `B of ('c,'d,'e,'a,'b) c ]
 and  ('a,'b,'c,'d,'e) c = [ `C of ('a,'b,'c,'d,'e) a ]
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 0-54:
 3 | type ('a,'b,'c,'d,'e) a = [ `A of ('d,'a,'e,'c,'b) b ]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -214,22 +229,21 @@ type t = [ `A of a ]
 let inspect: [< t ] -> unit = function
   | `A 0 -> ()
   | `A _ -> ()
-[%%expect {|
+[%%expect.type {|
 type a = int
 type t = [ `A of a ]
-val inspect : [< `A of a & int ] -> unit = <fun>
+val inspect : [< `A of a & int ] -> unit
 |}]
 
 (** Error messages with weakly polymorphic row variables *)
 let x = !(ref (function `X -> () | _ -> ()))
-[%%expect {|
-val x : ([> `X ] as '_weak1) -> unit = <fun>
+[%%expect.type {|
+val x : ([> `X ] as '_weak1) -> unit
 |}]
 
 let x = let rec x = `X (`Y (fun y -> x = y)) in !(ref x)
-[%%expect {|
-val x : [> `X of [> `Y of '_weak2 -> bool ] as '_weak3 ] as '_weak2 =
-  `X (`Y <fun>)
+[%%expect.type {|
+val x : [> `X of [> `Y of '_weak2 -> bool ] as '_weak3 ] as '_weak2
 |}]
 
 (** Code coverage for [unify_row_field] errors *)
@@ -237,7 +251,7 @@ val x : [> `X of [> `Y of '_weak2 -> bool ] as '_weak3 ] as '_weak2 =
 (** Arity mismatch *)
 
 let f (x:[`X of int]) = (x:[`X])
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 25-26:
 5 | let f (x:[`X of int]) = (x:[`X])
                              ^
@@ -248,7 +262,7 @@ Error: The value "x" has type "[ `X of int ]"
 
 
 let f (x:[`X of int]) = (x:[<`X of & int])
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | let f (x:[`X of int]) = (x:[<`X of & int])
                              ^
@@ -260,7 +274,7 @@ Error: The value "x" has type "[ `X of int ]"
 (** Inconsistent type *)
 
 let f (x:[<`X of & int & float]) = (x:[`X])
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 36-37:
 3 | let f (x:[<`X of & int & float]) = (x:[`X])
                                         ^
@@ -275,9 +289,7 @@ type rt = [ `A | `B of string | `R of rt ]
 let rec f = function `A -> 0 | `B s -> int_of_string s | `R x -> f x
 
 let g (x:[`A | `R of rt]) = f x
-[%%expect{|
-type rt = [ `A | `B of string | `R of rt ]
-val f : ([< `A | `B of string | `R of 'a ] as 'a) -> int = <fun>
+[%%expect.error {|
 Line 4, characters 30-31:
 4 | let g (x:[`A | `R of rt]) = f x
                                   ^
@@ -287,13 +299,17 @@ Error: The value "x" has type "[ `A | `R of rt ]"
          "[< `A | `R of 'a ] as 'a"
        The second variant type does not allow tag(s) "`B"
 |}]
+[%%expect.type {|
+type rt = [ `A | `B of string | `R of rt ]
+val f : ([< `A | `B of string | `R of 'a ] as 'a) -> int
+|}]
 
 
 (** [subtype_row] errors *)
 
 (* #13706 *)
 let f x = (x : [ `Foo of int ] :> [ `Foo | `Bar ])
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 10-50:
 4 | let f x = (x : [ `Foo of int ] :> [ `Foo | `Bar ])
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -302,7 +318,7 @@ Error: Type "[ `Foo of int ]" is not a subtype of "[ `Bar | `Foo ]"
 |}]
 
 let f x = (x : [ `Foo of int ] list :> [ `Foo | `Bar ] list)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 10-60:
 1 | let f x = (x : [ `Foo of int ] list :> [ `Foo | `Bar ] list)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

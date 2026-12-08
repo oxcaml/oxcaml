@@ -1,7 +1,8 @@
 (* TEST
  flags = "-keep-original-error-size";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 
 module A = struct
@@ -17,15 +18,13 @@ module C : S = struct
     type a and b and c and d and e and f and g and h
   end
 end
-[%%expect {|
-module A : sig type a and b and c and d end
-module type S = sig module B = A end
-Lines 9-13, characters 15-3:
- 9 | ...............struct
-10 |   module B = struct
-11 |     type a and b and c and d and e and f and g and h
-12 |   end
-13 | end
+[%%expect.error {|
+Lines 12-16, characters 15-3:
+12 | ...............struct
+13 |   module B = struct
+14 |     type a and b and c and d and e and f and g and h
+15 |   end
+16 | end
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -49,6 +48,10 @@ Error: Signature mismatch:
        is not included in
          (module A)
 |}]
+[%%expect.type {|
+module A : sig type a and b and c and d end
+module type S = sig module B = A end
+|}]
 
 module C : S = struct
   module B = struct
@@ -57,7 +60,7 @@ module C : S = struct
     and a_type_with_extremely_long_long_long_long_long_long_long_long_name0
   end
 end
-[%%expect {|
+[%%expect.error {|
 Lines 1-7, characters 15-3:
 1 | ...............struct
 2 |   module B = struct
@@ -105,9 +108,7 @@ module D : S = struct
     end
   end
 end
-[%%expect{|
-module A : sig type a and b and c and d end
-module type S = sig module type B = sig module C = A end end
+[%%expect.error {|
 Lines 11-17, characters 15-3:
 11 | ...............struct
 12 |   module type B = sig
@@ -158,6 +159,10 @@ Error: Signature mismatch:
        is not included in
          (module A)
 |}]
+[%%expect.type {|
+module A : sig type a and b and c and d end
+module type S = sig module type B = sig module C = A end end
+|}]
 
 module D : S = struct
   module type B = sig
@@ -168,7 +173,7 @@ module D : S = struct
     end
   end
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-9, characters 15-3:
 1 | ...............struct
 2 |   module type B = sig

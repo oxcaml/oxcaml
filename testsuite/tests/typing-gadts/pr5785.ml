@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Add (T : sig type two end) =
 struct
@@ -12,14 +13,15 @@ struct
     | One, One -> "two"
     | Two, Two -> "four"
 end;;
-[%%expect{|
-Lines 7-9, characters 43-24:
-7 | ...........................................function
-8 |     | One, One -> "two"
-9 |     | Two, Two -> "four"
+[%%expect.warn {|
+Lines 9-11, characters 43-24:
+ 9 | ...........................................function
+10 |     | One, One -> "two"
+11 |     | Two, Two -> "four"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "(One, Two)"
-
+|}]
+[%%expect.type {|
 module Add :
   functor (T : sig type two end) ->
     sig

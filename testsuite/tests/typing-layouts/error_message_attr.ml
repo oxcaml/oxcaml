@@ -1,25 +1,26 @@
 (* TEST
  include stdlib_upstream_compatible;
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Float_u = Stdlib_upstream_compatible.Float_u
-
-[%%expect{|
+[%%expect.type {|
 module Float_u = Stdlib_upstream_compatible.Float_u
 |}]
 
 (* Needs a string payload *)
 
 let f (v: float#): ((_ : value)[@error_message]) = v
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 31-47:
 1 | let f (v: float#): ((_ : value)[@error_message]) = v
                                    ^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "error_message".
   error_message attribute expects a string argument
-
+|}]
+[%%expect.error {|
 Line 1, characters 51-52:
 1 | let f (v: float#): ((_ : value)[@error_message]) = v
                                                        ^
@@ -32,13 +33,14 @@ Error: The value "v" has type "float#" but an expression was expected of type
 |}]
 
 let f (v: float#): ((_ : value)[@error_message 1]) = v
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 31-49:
 1 | let f (v: float#): ((_ : value)[@error_message 1]) = v
                                    ^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "error_message".
   error_message attribute expects a string argument
-
+|}]
+[%%expect.error {|
 Line 1, characters 53-54:
 1 | let f (v: float#): ((_ : value)[@error_message 1]) = v
                                                          ^
@@ -52,7 +54,7 @@ Error: The value "v" has type "float#" but an expression was expected of type
 
 (* Ltyp_var { name = None; layout } case *)
 let f (v: float#): ((_ : value)[@error_message "Custom message"]) = v
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 68-69:
 1 | let f (v: float#): ((_ : value)[@error_message "Custom message"]) = v
                                                                         ^
@@ -68,7 +70,7 @@ Error: The value "v" has type "float#" but an expression was expected of type
 let f x =
   ignore ((x : (_ : value)[@error_message "Custom message"]));
   Float_u.to_float x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 19-20:
 3 |   Float_u.to_float x
                        ^
@@ -85,8 +87,7 @@ module type a = sig
   type ('a : float64) t = 'a
   val f : (('a : value)[@error_message "Custom message"]) -> 'a t
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 61-63:
 3 |   val f : (('a : value)[@error_message "Custom message"]) -> 'a t
                                                                  ^^
@@ -106,7 +107,7 @@ module type a = sig
   type t : float64
   val f : 'a -> t -> (t as ('a : value)[@error_message "Custom message"])
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 33-38:
 3 |   val f : 'a -> t -> (t as ('a : value)[@error_message "Custom message"])
                                      ^^^^^
@@ -124,7 +125,7 @@ module type a = sig
   type t : float64
   val f : t -> (t as ('a : value)[@error_message "Custom message"])
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 22-24:
 3 |   val f : t -> (t as ('a : value)[@error_message "Custom message"])
                           ^^
@@ -143,7 +144,7 @@ module type a = sig
   type t : float64
   val f : t -> (t as (_ : value)[@error_message "Custom message"])
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 26-31:
 3 |   val f : t -> (t as (_ : value)[@error_message "Custom message"])
                               ^^^^^
@@ -163,13 +164,14 @@ Error: Bad layout annotation:
 
 (* Needs a string body *)
 let f (x : bool) = (x : int)[@error_message]
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 28-44:
 1 | let f (x : bool) = (x : int)[@error_message]
                                 ^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "error_message".
   error_message attribute expects a string argument
-
+|}]
+[%%expect.error {|
 Line 1, characters 20-21:
 1 | let f (x : bool) = (x : int)[@error_message]
                         ^
@@ -178,7 +180,7 @@ Error: The value "x" has type "bool" but an expression was expected of type "int
 
 (* Can only be applied once *)
 let f (x : bool) = (x : int)[@error_message "A"][@error_message "B"]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-21:
 1 | let f (x : bool) = (x : int)[@error_message "A"][@error_message "B"]
                         ^
@@ -188,7 +190,7 @@ Error: The value "x" has type "bool" but an expression was expected of type "int
 
 (* Simple test case *)
 let f (x : bool) = (x : int)[@error_message "custom message"]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-21:
 1 | let f (x : bool) = (x : int)[@error_message "custom message"]
                         ^
@@ -200,7 +202,7 @@ Error: The value "x" has type "bool" but an expression was expected of type
 (* Doesn't work when the type mismatch happens later. This differs from
    the layout annotation case. *)
 let f x: bool = (x : int)[@error_message "custom message"]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-25:
 1 | let f x: bool = (x : int)[@error_message "custom message"]
                     ^^^^^^^^^
@@ -211,17 +213,19 @@ Error: This expression has type "int" but an expression was expected of type
 (* Doesn't apply when the type error is from elsewhere within the expression *)
 let g (x : int) = x
 let f (x : bool) = (let y = false in g y : int)[@error_message "custom message"]
-[%%expect{|
-val g : int -> int = <fun>
+[%%expect.error {|
 Line 2, characters 39-40:
 2 | let f (x : bool) = (let y = false in g y : int)[@error_message "custom message"]
                                            ^
 Error: The value "y" has type "bool" but an expression was expected of type "int"
 |}]
+[%%expect.type {|
+val g : int -> int
+|}]
 
 (* Can be used to enforce layouts but not great *)
 let f (x : string) = (x : (_ : immediate))[@error_message "custom message"]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 22-23:
 1 | let f (x : string) = (x : (_ : immediate))[@error_message "custom message"]
                           ^
@@ -239,7 +243,7 @@ Error: The value "x" has type "string" but an expression was expected of type
 
 (* Doesn't apply when the mismatch is deep *)
 let f () = (fun (x: int) -> x : string -> string)[@error_message "custom message"]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-24:
 1 | let f () = (fun (x: int) -> x : string -> string)[@error_message "custom message"]
                     ^^^^^^^^
@@ -248,7 +252,7 @@ Error: This pattern matches values of type "int"
 |}]
 
 let f () = (fun (x: int) -> x : string)[@error_message "custom message"]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 12-29:
 1 | let f () = (fun (x: int) -> x : string)[@error_message "custom message"]
                 ^^^^^^^^^^^^^^^^^
@@ -260,8 +264,7 @@ Error: This expression should not be a function, the expected type is
 (* Same when the function is not declared inline *)
 let g (x: int) = x
 let f () = (g : (string -> string))[@error_message "custom message"]
-[%%expect{|
-val g : int -> int = <fun>
+[%%expect.error {|
 Line 2, characters 12-13:
 2 | let f () = (g : (string -> string))[@error_message "custom message"]
                 ^
@@ -269,15 +272,20 @@ Error: The value "g" has type "int -> int" but an expression was expected of typ
          "string -> string"
        Type "int" is not compatible with type "string"
 |}]
+[%%expect.type {|
+val g : int -> int
+|}]
 
 let g (x: int) = x
 let f () = (g : string)[@error_message "custom message"]
-[%%expect{|
-val g : int -> int = <fun>
+[%%expect.error {|
 Line 2, characters 12-13:
 2 | let f () = (g : string)[@error_message "custom message"]
                 ^
 Error: The value "g" has type "int -> int" but an expression was expected of type
          "string"
        custom message
+|}]
+[%%expect.type {|
+val g : int -> int
 |}]

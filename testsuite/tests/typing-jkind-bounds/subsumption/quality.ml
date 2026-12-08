@@ -1,7 +1,8 @@
 (* TEST
     flags = "-extension layouts_alpha -no-ikinds";
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test that not-best kinds are respected *)
 
@@ -10,11 +11,11 @@ module M : sig
 end = struct
   type 'a t
 end
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t
-5 | end
+[%%expect.error {|
+Lines 7-9, characters 6-3:
+7 | ......struct
+8 |   type 'a t
+9 | end
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t end
@@ -25,9 +26,9 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data with 'a
        The layout of the first is value
-         because of the definition of t at line 4, characters 2-11.
+         because of the definition of t at line 8, characters 2-11.
        But the layout of the first must be a sublayout of value non_float
-         because of the definition of t at line 2, characters 2-36.
+         because of the definition of t at line 6, characters 2-36.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -40,7 +41,7 @@ end = struct
   type a
   type t
 end
-[%%expect {|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type a
@@ -79,7 +80,7 @@ end
 let f (x : M.t @ nonportable) : M.t @ portable =
   match M.a_is_int with
   | Eq -> x
-[%%expect {|
+[%%expect.type {|
 type ('a, 'b) eq = Eq : ('a, 'a) eq
 module M :
   sig
@@ -87,17 +88,14 @@ module M :
     type t : value mod portable with a
     val a_is_int : (a, int) eq
   end
-val f : M.t -> M.t @ portable = <fun>
+val f : M.t -> M.t @ portable
 |}]
 
 type a
 type b = a
 type u
 type t : value mod global with a = u
-[%%expect {|
-type a
-type b = a
-type u
+[%%expect.error {|
 Line 4, characters 0-36:
 4 | type t : value mod global with a = u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -105,6 +103,11 @@ Error: The kind of type "u" is value
          because of the definition of u at line 3, characters 0-6.
        But the kind of type "u" must be a subkind of value mod global with a
          because of the definition of t at line 4, characters 0-36.
+|}]
+[%%expect.type {|
+type a
+type b = a
+type u
 |}]
 
 module F (M : sig type t end) = struct
@@ -114,7 +117,7 @@ module F (M : sig type t end) = struct
   type t
   module type T = S with type t = t
 end
-[%%expect {|
+[%%expect.error {|
 Line 6, characters 18-35:
 6 |   module type T = S with type t = t
                       ^^^^^^^^^^^^^^^^^
@@ -145,10 +148,7 @@ module _ : sig
 end = struct
   type t : value mod portable
 end
-[%%expect {|
-module type S = sig type t end
-type a
-module M : sig type t = a end
+[%%expect.error {|
 Lines 12-14, characters 6-3:
 12 | ......struct
 13 |   type t : value mod portable
@@ -168,6 +168,11 @@ Error: Signature mismatch:
            value mod portable contended with M.t
          because of the definition of t at line 11, characters 2-48.
 |}]
+[%%expect.type {|
+module type S = sig type t end
+type a
+module M : sig type t = a end
+|}]
 
 module type S = sig
   type t
@@ -185,10 +190,7 @@ module M : sig
 end = struct
   type t : value mod portable
 end
-[%%expect {|
-module type S = sig type t type u = t end
-type a
-module M : sig type u = a end
+[%%expect.error {|
 Lines 14-16, characters 6-3:
 14 | ......struct
 15 |   type t : value mod portable
@@ -208,6 +210,11 @@ Error: Signature mismatch:
            value mod portable contended with M.u
          because of the definition of t at line 13, characters 2-48.
 |}]
+[%%expect.type {|
+module type S = sig type t type u = t end
+type a
+module M : sig type u = a end
+|}]
 
 module M : sig
   type a = [`a of string | `b]
@@ -217,7 +224,7 @@ end = struct
   type t
 end
 (* CR layouts v2.8: this is fine to accept. Internal ticket 4294. *)
-[%%expect {|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type a = [`a of string | `b]
@@ -249,7 +256,7 @@ end = struct
   type 'a u = [< `a of string | `b] as 'a
   type 'a t constraint 'a = [< `a of string | `b]
 end
-[%%expect {|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type 'a u = [< `a of string | `b] as 'a
@@ -286,7 +293,7 @@ end = struct
   type 'a u = [< `a of (int -> int) | `b] as 'a
   type 'a t constraint 'a = [< `a of (int -> int) | `b]
 end
-[%%expect {|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type 'a u = [< `a of (int -> int) | `b] as 'a
@@ -323,7 +330,7 @@ end = struct
   type 'a u = [> `a of string | `b] as 'a
   type 'a t constraint 'a = [> `a of string | `b]
 end
-[%%expect {|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type 'a u = [> `a of string | `b] as 'a
@@ -361,7 +368,7 @@ end = struct
   type t
 end
 (* CR layouts v2.8: this is fine to accept. Internal ticket 5125. *)
-[%%expect {|
+[%%expect.error {|
 Lines 4-7, characters 6-3:
 4 | ......struct
 5 |   type a = < value : string >
@@ -388,7 +395,7 @@ module M : sig
 end = struct
   type t : value mod portable
 end
-[%%expect {|
+[%%expect.type {|
 type gadt = Foo : int -> gadt
 module M : sig type t : value mod portable end
 |}]
@@ -399,8 +406,7 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type gadt = Foo : int -> gadt
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   type t
@@ -420,6 +426,9 @@ Error: Signature mismatch:
            value mod forkable unyielding
          because of the definition of t at line 3, characters 2-37.
 |}]
+[%%expect.type {|
+type gadt = Foo : int -> gadt
+|}]
 
 type gadt = Foo : int -> gadt [@@unboxed]
 module M : sig
@@ -427,8 +436,7 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type gadt = Foo : int -> gadt [@@unboxed]
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   type t
@@ -447,6 +455,9 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod portable
          because of the definition of t at line 3, characters 2-39.
 |}]
+[%%expect.type {|
+type gadt = Foo : int -> gadt [@@unboxed]
+|}]
 
 module M : sig
   type a = int ref * int
@@ -455,7 +466,7 @@ end = struct
   type a = int ref * int
   type t
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type a = int ref * int type t end
 |}]
 
@@ -466,7 +477,7 @@ end = struct
   type a = #(int ref * int)
   type t
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type a = #(int ref * int) type t end
 |}]
 
@@ -477,7 +488,7 @@ end = struct
   type a = int -> int
   type t
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type a = int -> int type t end
 |}]
 
@@ -488,7 +499,7 @@ end = struct
   type a = { foo : 'a. 'a ref } [@@unboxed]
   type t
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type a = { foo : 'a. 'a ref; } [@@unboxed] type t end
 |}]
 
@@ -501,7 +512,7 @@ end = struct
 end
 (* CR layouts v2.8: If we ever give univars min mod-bounds, this should get
    rejected. Internal ticket 5746. *)
-[%%expect {|
+[%%expect.type {|
 module M : sig type a = { foo : 'a. 'a; } type t end
 |}]
 
@@ -514,7 +525,7 @@ end = struct
 end
 (* CR layouts v2.8: If we ever give univars min mod-bounds, this should get
    rejected. Internal ticket 5746. *)
-[%%expect {|
+[%%expect.type {|
 module M : sig type a = { foo : 'a. 'a; } [@@unboxed] type t end
 |}]
 
@@ -529,9 +540,7 @@ end = struct
 end
 (* CR layouts v2.8: this should be accepted because module types should be best
    (once we start giving them proper kinds). Internal ticket 5126 *)
-[%%expect {|
-module type S = sig val nonportable_f : int -> int end
-type s = (module S)
+[%%expect.error {|
 Lines 7-9, characters 6-3:
 7 | ......struct
 8 |   type t
@@ -551,6 +560,10 @@ Error: Signature mismatch:
            value mod portable with s
          because of the definition of t at line 6, characters 2-36.
 |}]
+[%%expect.type {|
+module type S = sig val nonportable_f : int -> int end
+type s = (module S)
+|}]
 
 type a : value = private int
 module M : sig
@@ -558,8 +571,7 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type a = private int
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   type t
@@ -578,6 +590,9 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod portable
          because of the definition of t at line 3, characters 2-36.
 |}]
+[%%expect.type {|
+type a = private int
+|}]
 
 type a : value mod many = private string
 module M : sig
@@ -585,8 +600,7 @@ module M : sig
 end = struct
   type t : value mod many
 end
-[%%expect {|
-type a = private string
+[%%expect.error {|
 Lines 4-6, characters 6-3:
 4 | ......struct
 5 |   type t : value mod many
@@ -605,6 +619,9 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod many portable
          because of the definition of t at line 3, characters 2-41.
 |}]
+[%%expect.type {|
+type a = private string
+|}]
 
 type a = { foo : int -> int }
 module M : sig
@@ -612,7 +629,7 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
+[%%expect.type {|
 type a = { foo : int -> int; }
 module M : sig type t end
 |}]
@@ -623,7 +640,7 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
+[%%expect.type {|
 type a = Foo of (int -> int)
 module M : sig type t end
 |}]
@@ -634,7 +651,7 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
+[%%expect.type {|
 type a = ..
 module M : sig type t end
 |}]

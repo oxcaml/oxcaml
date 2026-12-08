@@ -1,19 +1,18 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a g_or_null =
   | Null
   | This of 'a @@ global
 [@@or_null]
-
-[%%expect{|
+[%%expect.type {|
 type 'a g_or_null = Null | This of 'a @@ global [@@or_null]
 |}]
 
 let f (s : string @ local) = This s
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-35:
 1 | let f (s : string @ local) = This s
                                       ^
@@ -27,17 +26,15 @@ let f (s : string) =
   match x with
   | Null -> assert false
   | This s' -> ref s'
-
-[%%expect{|
-val f : string -> string ref = <fun>
+[%%expect.type {|
+val f : string -> string ref
 |}]
 
 type 'a plain_or_null =
   | Null'
   | This' of 'a
 [@@or_null]
-
-[%%expect{|
+[%%expect.type {|
 type 'a plain_or_null = Null' | This' of 'a [@@or_null]
 |}]
 
@@ -46,8 +43,7 @@ let f (s : string) =
   match x with
   | Null' -> assert false
   | This' s' -> ref s'
-
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 20-22:
 5 |   | This' s' -> ref s'
                         ^^

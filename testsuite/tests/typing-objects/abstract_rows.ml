@@ -1,23 +1,26 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 type u = <x:int>
 type t = private <u; ..>
 
 let f (x:t) (y:u) = x = y;;
-[%%expect{|
-type u = < x : int >
-type t = private < x : int; .. >
-Line 4, characters 24-25:
-4 | let f (x:t) (y:u) = x = y;;
+[%%expect.error {|
+Line 5, characters 24-25:
+5 | let f (x:t) (y:u) = x = y;;
                             ^
 Error: The value "y" has type "u" but an expression was expected of type "t"
        The second object type has an abstract row, it cannot be closed
 |}]
+[%%expect.type {|
+type u = < x : int >
+type t = private < x : int; .. >
+|}]
 
 
 let g (x:u) (y:t) = x = y;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 24-25:
 1 | let g (x:u) (y:t) = x = y;;
                             ^

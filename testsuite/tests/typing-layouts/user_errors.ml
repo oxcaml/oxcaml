@@ -1,17 +1,17 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This test makes sure that [type t : unboxed = manifest] doesn't get
    (incorrectly) interpreted as [type t = manifest [@@unboxed]].
  *)
 
 type t : unboxed = { single_field : string }
-
-[%%expect{|
-Line 1, characters 9-16:
-1 | type t : unboxed = { single_field : string }
+[%%expect.error {|
+Line 7, characters 9-16:
+7 | type t : unboxed = { single_field : string }
              ^^^^^^^
 Error: Unbound kind "unboxed"
 |}]
@@ -23,8 +23,7 @@ Error: Unbound kind "unboxed"
 
 (* the two sources match *)
 type t : immediate = int [@@immediate]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-38:
 1 | type t : immediate = int [@@immediate]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -34,8 +33,7 @@ Error: A type declaration's layout can be given at most once.
 
 (* the two sources don't match, but either is correct *)
 type t : immediate64 = int [@@immediate]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-40:
 1 | type t : immediate64 = int [@@immediate]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -45,8 +43,7 @@ Error: A type declaration's layout can be given at most once.
 
 (* the two sources don't match, and one or the other is incorrect *)
 type t : void = int [@@immediate]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-33:
 1 | type t : void = int [@@immediate]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -55,8 +52,7 @@ Error: A type declaration's layout can be given at most once.
 |}]
 
 type t : void = string [@@immediate]
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-36:
 1 | type t : void = string [@@immediate]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

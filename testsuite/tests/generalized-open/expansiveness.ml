@@ -1,27 +1,28 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Fn = struct
   let id x = x
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module Fn : sig val id : 'a -> 'a end
 |}]
 
 let f = fun x -> Fn.id x
 ;;
-[%%expect{|
-val f : 'a -> 'a = <fun>
+[%%expect.type {|
+val f : 'a -> 'a
 |}]
 
 let g = Fn.(fun x -> id x)
 let h = let open Fn in fun x -> id x
 ;;
-[%%expect{|
-val g : 'a -> 'a = <fun>
-val h : 'a -> 'a = <fun>
+[%%expect.type {|
+val g : 'a -> 'a
+val h : 'a -> 'a
 |}]
 
 let i =
@@ -36,9 +37,9 @@ let iM =
   end in
   fun x -> M.id x
 ;;
-[%%expect{|
-val i : 'a -> 'a = <fun>
-val iM : 'a -> 'a = <fun>
+[%%expect.type {|
+val i : 'a -> 'a
+val iM : 'a -> 'a
 |}]
 
 let j =
@@ -55,16 +56,16 @@ let jM =
   end in
   fun x -> M.id x
 ;;
-[%%expect{|
-val j : '_weak1 -> '_weak1 = <fun>
-val jM : '_weak2 -> '_weak2 = <fun>
+[%%expect.type {|
+val j : '_weak1 -> '_weak1
+val jM : '_weak2 -> '_weak2
 |}]
 
 module Square(X : sig val x : int end) = struct
   let result = X.x * X.x
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module Square : functor (X : sig val x : int end) -> sig val result : int end
 |}]
 
@@ -76,9 +77,9 @@ let kM =
   let module M = Square(struct let x = 3 end) in
   fun x -> x
 ;;
-[%%expect{|
-val k : '_weak3 -> '_weak3 = <fun>
-val kM : '_weak4 -> '_weak4 = <fun>
+[%%expect.type {|
+val k : '_weak3 -> '_weak3
+val kM : '_weak4 -> '_weak4
 |}]
 
 let op =
@@ -88,6 +89,6 @@ let op =
   end in
   M.s
 ;;
-[%%expect{|
-val op : '_weak5 list ref = {contents = []}
+[%%expect.type {|
+val op : '_weak5 list ref
 |}]

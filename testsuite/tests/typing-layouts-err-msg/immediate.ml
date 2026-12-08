@@ -1,16 +1,17 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (***************************)
 (* Immediate layout errors *)
 
 (* All-void boxed records are empty blocks, not immediates. *)
 type bad : immediate = { x : unit# }
-[%%expect{|
-Line 1, characters 0-36:
-1 | type bad : immediate = { x : unit# }
+[%%expect.error {|
+Line 7, characters 0-36:
+7 | type bad : immediate = { x : unit# }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The layout of type "bad" is value non_float
          because it's a boxed record type.
@@ -24,7 +25,7 @@ Error: The layout of type "bad" is value non_float
 (* All-void inline records are empty blocks, not immediates. *)
 
 type t : immediate = A of { x : unit# }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-39:
 1 | type t : immediate = A of { x : unit# }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -41,9 +42,7 @@ Error: The layout of type "t" is value non_float
 type ('a: void) t = 'a
 type v = unit
 let f (x: v): 'a t = x
-[%%expect{|
-type ('a : void) t = 'a
-type v = unit
+[%%expect.error {|
 Line 3, characters 21-22:
 3 | let f (x: v): 'a t = x
                          ^
@@ -55,12 +54,15 @@ Error: The value "x" has type "v" = "unit" but an expression was expected of typ
          because of the definition of t at line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+type ('a : void) t = 'a
+type v = unit
+|}]
 
 (* Primitive *)
 type ('a: void) t = 'a
 let f (x: int): 'a t = x
-[%%expect{|
-type ('a : void) t = 'a
+[%%expect.error {|
 Line 2, characters 23-24:
 2 | let f (x: int): 'a t = x
                            ^
@@ -71,13 +73,15 @@ Error: The value "x" has type "int" but an expression was expected of type
        But the layout of int must be a sublayout of void
          because of the definition of t at line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type ('a : void) t = 'a
 |}];;
 
 (* Immediate_polymorphic_variant *)
 type ('a: void) t = 'a
 let f (x: [`A | `B]): 'a t = x
-[%%expect{|
-type ('a : void) t = 'a
+[%%expect.error {|
 Line 2, characters 29-30:
 2 | let f (x: [`A | `B]): 'a t = x
                                  ^
@@ -88,4 +92,7 @@ Error: The value "x" has type "[ `A | `B ]"
        But the layout of [ `A | `B ] must be a sublayout of void
          because of the definition of t at line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type ('a : void) t = 'a
 |}]

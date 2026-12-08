@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module C = struct
   class c = object end
@@ -10,7 +11,7 @@ module R = struct
   include C
   type c
 end
-[%%expect {|
+[%%expect.type {|
 module C : sig class c : object  end end
 module R : sig type c end
 |}]
@@ -20,7 +21,7 @@ module CT = struct
   include C
   class type c = object end
 end
-[%%expect {|
+[%%expect.type {|
 module CT : sig class type c = object  end end
 |}]
 
@@ -33,7 +34,7 @@ module M = struct
   include P
   type t = A
 end
-[%%expect {|
+[%%expect.type {|
 module P : sig type t = private < .. > end
 module M : sig type t = A end
 |}]

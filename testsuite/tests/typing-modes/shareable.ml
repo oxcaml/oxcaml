@@ -1,10 +1,10 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 external ( ! ) : 'a ref @ shared -> 'a @@ portable = "%field0"
-
-[%%expect{|
+[%%expect.type {|
 external ( ! ) : 'a ref @ shared -> 'a = "%field0"
 |}]
 
@@ -15,8 +15,8 @@ let foo () =
     let bar () = !a in
     let _ @ shareable = bar in
     ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
@@ -24,8 +24,7 @@ let foo () =
   let bar () = a := 1 in
   let _ @ shareable = bar in
   ()
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 22-25:
 4 |   let _ @ shareable = bar in
                           ^^^
@@ -38,17 +37,17 @@ Error: This value is "nonportable"
 (* Closing over a shareable value also gives shareable. *)
 
 let foo (f : (unit -> unit) @ shareable) @ shareable = fun () -> f ()
-[%%expect{|
-val foo : (unit -> unit) @ shareable -> (unit -> unit) @ shareable = <fun>
+[%%expect.type {|
+val foo : (unit -> unit) @ shareable -> (unit -> unit) @ shareable
 |}]
 
 let foo (f : (unit -> unit) @ shareable) @ nonportable = fun () -> f ()
-[%%expect{|
-val foo : (unit -> unit) @ shareable -> unit -> unit = <fun>
+[%%expect.type {|
+val foo : (unit -> unit) @ shareable -> unit -> unit
 |}]
 
 let foo (f : (unit -> unit) @ shareable) @ portable = fun () -> f ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 64-65:
 1 | let foo (f : (unit -> unit) @ shareable) @ portable = fun () -> f ()
                                                                     ^
@@ -59,7 +58,7 @@ Error: The value "f" is "shareable"
 |}]
 
 let foo (f : (unit -> unit) @ nonportable) @ shareable = fun () -> f ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 67-68:
 1 | let foo (f : (unit -> unit) @ nonportable) @ shareable = fun () -> f ()
                                                                        ^
@@ -70,8 +69,8 @@ Error: The value "f" is "nonportable"
 |}]
 
 let foo (f : (unit -> unit) @ portable) @ shareable = fun () -> f ()
-[%%expect{|
-val foo : (unit -> unit) @ portable -> (unit -> unit) @ shareable = <fun>
+[%%expect.type {|
+val foo : (unit -> unit) @ portable -> (unit -> unit) @ shareable
 |}]
 
 (* Modality. *)
@@ -79,15 +78,13 @@ val foo : (unit -> unit) @ portable -> (unit -> unit) @ shareable = <fun>
 type 'a t = { x : 'a @@ shareable }
 
 let get : 'a t -> 'a @ shareable = fun t -> t.x
-
-[%%expect{|
+[%%expect.type {|
 type 'a t = { x : 'a @@ shareable; }
-val get : 'a t -> 'a @ shareable = <fun>
+val get : 'a t -> 'a @ shareable
 |}]
 
 let get : 'a t -> 'a @ portable = fun t -> t.x
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 43-46:
 1 | let get : 'a t -> 'a @ portable = fun t -> t.x
                                                ^^^
@@ -101,14 +98,12 @@ Error: This value is "shareable"
 (* Crossing *)
 
 type cross_shareable : value mod shareable
-
-[%%expect{|
+[%%expect.type {|
 type cross_shareable : value mod shareable
 |}]
 
 let cross_shareable1 (x : cross_shareable @ shareable) : _ @ portable = x
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 72-73:
 1 | let cross_shareable1 (x : cross_shareable @ shareable) : _ @ portable = x
                                                                             ^
@@ -116,17 +111,15 @@ Error: This value is "shareable" but is expected to be "portable".
 |}]
 
 let cross_shareable2 (x : cross_shareable @ nonportable) : _ @ shareable = x
-
-[%%expect{|
-val cross_shareable2 : cross_shareable -> cross_shareable @ shareable = <fun>
+[%%expect.type {|
+val cross_shareable2 : cross_shareable -> cross_shareable @ shareable
 |}]
 
 type t
 
 type s : value mod shareable = { v : t @@ shareable } [@@unboxed]
 type u : value mod corruptible = { v : t @@ corruptible } [@@unboxed]
-
-[%%expect{|
+[%%expect.type {|
 type t
 type s = { v : t @@ shareable; } [@@unboxed]
 type u = { v : t @@ corruptible; } [@@unboxed]
@@ -135,15 +128,13 @@ type u = { v : t @@ corruptible; } [@@unboxed]
 let s_from_corruptible (x : s @ corruptible) : s @ portable = x
 
 let s_from_nonportable (x : s @ nonportable) : s @ shareable = x
-
-[%%expect{|
-val s_from_corruptible : s @ corruptible -> s @ portable = <fun>
-val s_from_nonportable : s -> s @ shareable = <fun>
+[%%expect.type {|
+val s_from_corruptible : s @ corruptible -> s @ portable
+val s_from_nonportable : s -> s @ shareable
 |}]
 
 let s_no_self_cross (x : s @ shareable) : s @ portable = x
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 57-58:
 1 | let s_no_self_cross (x : s @ shareable) : s @ portable = x
                                                              ^
@@ -155,15 +146,13 @@ Error: This value is "shareable"
 let u_from_shareable (x : u @ shareable) : u @ portable = x
 
 let u_from_nonportable (x : u @ nonportable) : u @ corruptible = x
-
-[%%expect{|
-val u_from_shareable : u @ shareable -> u @ portable = <fun>
-val u_from_nonportable : u -> u @ corruptible = <fun>
+[%%expect.type {|
+val u_from_shareable : u @ shareable -> u @ portable
+val u_from_nonportable : u -> u @ corruptible
 |}]
 
 let u_no_self_cross (x : u @ corruptible) : u @ shareable = x
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 60-61:
 1 | let u_no_self_cross (x : u @ corruptible) : u @ shareable = x
                                                                 ^

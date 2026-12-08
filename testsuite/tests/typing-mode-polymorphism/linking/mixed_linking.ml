@@ -6,22 +6,23 @@
  ocamlc.byte;
  flags += " -no-extension mode_polymorphism_alpha -I ocamlc.byte \
    ocamlc.byte/lib.cmo";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let x = Lib.id 42
-[%%expect{|
-val x : int = 42
+[%%expect.type {|
+val x : int
 |}]
 
 let y = Lib.apply (fun n -> n + 1) 41
-[%%expect{|
-val y : int = 42
+[%%expect.type {|
+val y : int
 |}]
 
 let f = Lib.id
 let z = f 42
-[%%expect{|
-val f : 'a -> 'a = <fun>
-val z : int = 42
+[%%expect.type {|
+val f : 'a -> 'a
+val z : int
 |}]

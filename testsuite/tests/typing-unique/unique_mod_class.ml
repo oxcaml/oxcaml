@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests the interaction between a module/class and its surrounding environment *)
 
@@ -13,14 +14,16 @@ let texp_object () =
   object (self)
   val bar = (x : @ unique)
   end;
-[%%expect{|
-val unique_id : 'a @ unique -> unit = <fun>
-Line 8, characters 13-14:
-8 |   val bar = (x : @ unique)
-                 ^
+[%%expect.error {|
+Line 12, characters 13-14:
+12 |   val bar = (x : @ unique)
+                  ^
 Error: This value is "aliased"
-         because it is used in an object (at lines 7-9, characters 2-5).
+         because it is used in an object (at lines 11-13, characters 2-5).
        However, the highlighted expression is expected to be "unique".
+|}]
+[%%expect.type {|
+val unique_id : 'a @ unique -> unit
 |}]
 
 (* you can use env vars as aliased and many, but they might collide with the external uses *)
@@ -30,7 +33,7 @@ let texp_object () =
   object (self)
   val bar = x
   end;
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 12-13:
 5 |   val bar = x
                 ^
@@ -49,7 +52,7 @@ let texp_letmodule () =
   end
   in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 12-26:
 4 |     let y = (x : @ unique)
                 ^^^^^^^^^^^^^^
@@ -66,7 +69,7 @@ let texp_letmodule () =
   end
   in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 12-13:
 5 |     let y = x
                 ^
@@ -81,7 +84,7 @@ let texp_open () =
   let x = "foo" in
   let open (struct let y = (x : @ unique) end) in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 27-41:
 3 |   let open (struct let y = (x : @ unique) end) in
                                ^^^^^^^^^^^^^^
@@ -94,7 +97,7 @@ let texp_open () =
   unique_id x;
   let open (struct let y = x end) in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 27-28:
 4 |   let open (struct let y = x end) in
                                ^
@@ -111,13 +114,15 @@ let texp_pack () =
   let x = "foo" in
   let z = (module struct let y = (x : @ unique) end : bar) in
   ()
-[%%expect{|
-module type bar = sig val y : string end
+[%%expect.error {|
 Line 5, characters 33-47:
 5 |   let z = (module struct let y = (x : @ unique) end : bar) in
                                      ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
+|}]
+[%%expect.type {|
+module type bar = sig val y : string end
 |}]
 
 let texp_pack () =
@@ -125,7 +130,7 @@ let texp_pack () =
   unique_id x;
   let z = (module struct let y = x end : bar) in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 33-34:
 4 |   let z = (module struct let y = x end : bar) in
                                      ^
@@ -143,8 +148,7 @@ end
 
 let value_from_module () =
   unique_id M.foo
-[%%expect{|
-module M : sig val foo : string end
+[%%expect.error {|
 Line 7, characters 12-17:
 7 |   unique_id M.foo
                 ^^^^^
@@ -152,6 +156,9 @@ Error: This value is "aliased"
          because it is used inside the function at lines 6-7, characters 22-17
          which is expected to be "many".
        However, the highlighted expression is expected to be "unique".
+|}]
+[%%expect.type {|
+module M : sig val foo : string end
 |}]
 
 
@@ -162,8 +169,8 @@ let foo (x : string ref @ local) =
       fun () ->
       object method m = y end
   end in new M.c
-[%%expect{|
-val foo : string ref @ local -> (unit -> < m : string >) = <fun>
+[%%expect.type {|
+val foo : string ref @ local -> (unit -> < m : string >)
 |}]
 
 let () =
@@ -175,5 +182,3 @@ let () =
           ()
         end
     in ()
-[%%expect{|
-|}]

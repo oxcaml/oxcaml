@@ -1,16 +1,16 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let f x =
   match x with
   | _ -> ()
   | exception _ -> .
 ;;
-
-[%%expect{|
-Line 4, characters 14-15:
-4 |   | exception _ -> .
+[%%expect.error {|
+Line 6, characters 14-15:
+6 |   | exception _ -> .
                   ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "_"
@@ -22,8 +22,7 @@ let f x =
   | _ -> ()
   | None | exception _ -> .
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 21-22:
 4 |   | None | exception _ -> .
                          ^
@@ -38,9 +37,7 @@ let f x =
   | _ -> ()
   | exception Not_found | None -> .
 ;;
-
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 14-23:
 4 |   | exception Not_found | None -> .
                   ^^^^^^^^^
@@ -54,8 +51,7 @@ let f x =
   | _ | exception _ -> ()
   | exception Not_found -> .
 ;;
-
-[%%expect{|
-val f : 'a -> unit = <fun>
+[%%expect.type {|
+val f : 'a -> unit
 |}]
 ;;

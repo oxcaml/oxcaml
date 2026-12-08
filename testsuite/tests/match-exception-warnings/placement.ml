@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (*****************************************************)
 (* Restrict where "exception P" patterns can appear. *)
@@ -13,9 +14,8 @@ let f x =
   | _ -> ()
   | exception _ -> ()
 ;;
-
-[%%expect{|
-val f : (unit -> 'a) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> 'a) -> unit
 |}]
 ;;
 
@@ -23,9 +23,8 @@ let f x =
   match x () with
   | _ | exception _ -> ()
 ;;
-
-[%%expect{|
-val f : (unit -> 'a) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> 'a) -> unit
 |}]
 ;;
 
@@ -34,9 +33,8 @@ let f x =
   | Arg.(Set _ | exception Bad _) -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
-val f : (unit -> Arg.spec) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> Arg.spec) -> unit
 |}]
 ;;
 
@@ -45,9 +43,8 @@ let f x =
   | _ -> ()
   | (exception (_ : exn) : int) -> ()
 ;;
-
-[%%expect{|
-val f : (unit -> int) -> unit = <fun>
+[%%expect.type {|
+val f : (unit -> int) -> unit
 |}]
 ;;
 
@@ -57,8 +54,7 @@ let f x =
   try x (); ()
   with exception _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 7-18:
 3 |   with exception _ -> ()
            ^^^^^^^^^^^
@@ -71,8 +67,7 @@ let f x =
   | (exception _) as _pat -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-17:
 3 |   | (exception _) as _pat -> ()
         ^^^^^^^^^^^^^
@@ -84,8 +79,7 @@ let f x =
   match x () with
   | (_, exception _, _) -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 8-19:
 3 |   | (_, exception _, _) -> ()
             ^^^^^^^^^^^
@@ -98,8 +92,7 @@ let f x =
   | lazy (exception _) -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 9-22:
 3 |   | lazy (exception _) -> ()
              ^^^^^^^^^^^^^
@@ -111,8 +104,7 @@ let f x =
   match x () with
   | { contents = exception _ } -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-28:
 3 |   | { contents = exception _ } -> ()
                      ^^^^^^^^^^^
@@ -124,8 +116,7 @@ let f x =
   match x () with
   | [| exception _ |] -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 7-18:
 3 |   | [| exception _ |] -> ()
            ^^^^^^^^^^^
@@ -137,8 +128,7 @@ let f x =
   match x () with
   | Some (exception _) -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 9-22:
 3 |   | Some (exception _) -> ()
              ^^^^^^^^^^^^^
@@ -150,8 +140,7 @@ let f x =
   match x () with
   | `A (exception _) -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 7-20:
 3 |   | `A (exception _) -> ()
            ^^^^^^^^^^^^^
@@ -163,8 +152,7 @@ let f = function
   | exception _ -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 4-15:
 2 |   | exception _ -> ()
         ^^^^^^^^^^^

@@ -1,10 +1,11 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
 type empty = (int, unit) eq;;
-[%%expect{|
+[%%expect.type {|
 type (_, _) eq = Refl : ('a, 'a) eq
 type empty = (int, unit) eq
 |}]
@@ -12,7 +13,7 @@ let f (x : ('a, empty Lazy.t) result) =
   match x with
   | Ok x -> x
   | Error (lazy _) -> .;;
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-18:
 4 |   | Error (lazy _) -> .;;
         ^^^^^^^^^^^^^^
@@ -23,7 +24,7 @@ let f (x : ('a, empty Lazy.t) result) =
   match x with
   | Ok x -> x
   | Error (lazy Refl) -> .;;
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 16-20:
 4 |   | Error (lazy Refl) -> .;;
                     ^^^^

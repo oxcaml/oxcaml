@@ -1,13 +1,14 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* #9759 by Thomas Refis *)
 
 type 'a general = { indir: 'a desc; unit: unit }
 and 'a desc =
   | C : unit general -> unit desc ;;
-[%%expect{|
+[%%expect.type {|
 type 'a general = { indir : 'a desc; unit : unit; }
 and 'a desc = C : unit general -> unit desc
 |}]
@@ -22,11 +23,12 @@ let rec foo : type k . k general -> k general = fun g ->
           new_g'
   | indir ->
      {g with indir} ;;
-[%%expect{|
+[%%expect.warn {|
 Line 9, characters 4-9:
 9 |   | indir ->
         ^^^^^
 Warning 11 [redundant-case]: this match case is unused.
-
-val foo : 'k general -> 'k general = <fun>
+|}]
+[%%expect.type {|
+val foo : 'k general -> 'k general
 |}]

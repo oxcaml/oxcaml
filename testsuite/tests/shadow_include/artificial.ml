@@ -1,7 +1,8 @@
 (* TEST
  flags = "-nostdlib -nopervasives";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module Foo : sig
   type t
@@ -23,7 +24,7 @@ end = struct
   let from x = x
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module Foo :
   sig
     type t
@@ -41,7 +42,7 @@ module Extended = struct
   end
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module Extended :
   sig
     type t = Foo.t
@@ -59,7 +60,7 @@ module type Extended = sig
   end
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module type Extended =
   sig
     type t = Foo.t

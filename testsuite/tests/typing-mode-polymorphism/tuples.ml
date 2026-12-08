@@ -1,35 +1,34 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_uncontended (x @ uncontended) = ()
 let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect{|
-val use_uncontended : 'a @ [< uncontended] -> unit @ 'm = <fun>
-val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val use_unique : 'a @ [< unique] -> unit @ 'm = <fun>
-val use_static : 'a @ [< static] -> unit @ 'm = <fun>
-val use_global : 'a @ [< global] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
+val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 (* Since a tuple is returned in tail-position, its allocation will be global *)
 let prod x y = (x, y)
-[%%expect{|
+[%%expect.type {|
 val prod :
-  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm] =
-  <fun>
+  'a @ [< 'm & global] -> 'b @ [< 'n & global] -> 'a * 'b @ [> 'n | 'm]
 |}]
 
 (* With exclave_ the tuple is local *)
 let prod_local (x @ local) (y @ local) = exclave_ (x, y)
-[%%expect{|
+[%%expect.type {|
 val prod_local :
-  'a @ [< 'm > local] -> 'b @ [< 'n > local] -> 'a * 'b @ [> 'n | 'm | local] =
-  <fun>
+  'a @ [< 'm > local] -> 'b @ [< 'n > local] -> 'a * 'b @ [> 'n | 'm | local]
 |}]
 
 (* [prod] is polymorphic on the other axes *)
@@ -37,17 +36,16 @@ let foo (x @ portable) (y @ portable) =
   let (b, a) = prod x y in
   use_portable b;
   use_portable a
-[%%expect{|
+[%%expect.type {|
 val foo :
-  'a @ [< global portable] -> 'b @ [< global portable] -> unit @ [> dynamic] =
-  <fun>
+  'a @ [< global portable] -> 'b @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 (* But the returned tuple will be the meet of its arguments *)
 let foo (x @ portable) (y @ nonportable) =
   let (b, a) = prod x y in
   use_portable b
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 15-16:
 3 |   use_portable b
                    ^
@@ -58,14 +56,14 @@ Error: This value is "nonportable"
 |}]
 
 let dupl x = (x, x)
-[%%expect{|
-val dupl : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] = <fun>
+[%%expect.type {|
+val dupl : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased]
 |}]
 
 (* The arguments must be global *)
 let foo (x @ local) (y @ global) =
     let _ = prod x y in ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 17-18:
 2 |     let _ = prod x y in ()
                      ^
@@ -74,7 +72,7 @@ Error: This value is "local" to the parent region but is expected to be "global"
 
 let foo (y @ local) (x @ global) =
     let _ = prod y x in ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 17-18:
 2 |     let _ = prod y x in ()
                      ^
@@ -85,7 +83,7 @@ Error: This value is "local" to the parent region but is expected to be "global"
 let foo (x @ local) (y @ local) =
   let p = prod_local x y in
   use_global (fst p) (* but the elements of the product are local *)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-20:
 3 |   use_global (fst p) (* but the elements of the product are local *)
                  ^^^^^^^
@@ -95,7 +93,7 @@ Error: This value is "local" but is expected to be "global".
 (* [dupl] uses an argument twice and the polymorphic mode must be many *)
 let foo (x @ once) =
   let p = dupl x in ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-16:
 2 |   let p = dupl x in ()
                    ^
@@ -106,7 +104,7 @@ Error: This value is "once" but is expected to be "many".
 let foo (x @ unique) =
   let p = dupl x in
   use_unique (fst p)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-20:
 3 |   use_unique (fst p)
                  ^^^^^^^
@@ -115,27 +113,26 @@ Error: This value is "aliased" but is expected to be "unique".
 
 (* mode polymorphism works over tuples *)
 let swap (a, b) = (b, a)
-[%%expect{|
-val swap : 'a * 'b @ [< 'm & global] -> 'b * 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val swap : 'a * 'b @ [< 'm & global] -> 'b * 'a @ [> 'm]
 |}]
 
 let swap_local (a, b) = exclave_ (b, a)
-[%%expect{|
-val swap_local : 'a * 'b @ [< 'm] -> 'b * 'a @ [> 'm | local] = <fun>
+[%%expect.type {|
+val swap_local : 'a * 'b @ [< 'm] -> 'b * 'a @ [> 'm | local]
 |}]
 
 let foo (x @ portable) (y @ portable) =
   let p = swap (x, y) in
   use_portable p
-[%%expect{|
+[%%expect.type {|
 val foo :
-  'a @ [< global portable] -> 'b @ [< global portable] -> unit @ [> dynamic] =
-  <fun>
+  'a @ [< global portable] -> 'b @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ local) (y @ local) =
   let _ = swap (x, y) in ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 16-17:
 2 |   let _ = swap (x, y) in ()
                     ^
@@ -148,7 +145,7 @@ Error: This value is "local" to the parent region
 let foo (x @ global) (y @ local) =
   let p = swap_local (x, y) in
   use_global (snd p)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-20:
 3 |   use_global (snd p)
                  ^^^^^^^
@@ -158,7 +155,7 @@ Error: This value is "local" but is expected to be "global".
 let foo (x @ global) (y @ global) =
   let p = swap_local (x, y) in
   use_global p
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-14:
 3 |   use_global p
                  ^

@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type (_,_) eq = Refl : ('a,'a) eq
 
@@ -14,14 +15,14 @@ module N : sig type t = private M.t val eq : (t, M.t) eq end =
 *)
 
 let f x = match N.eq with Refl -> (x : N.t :> M.t);;
-[%%expect{|
+[%%expect.type {|
 type (_, _) eq = Refl : ('a, 'a) eq
 module M : sig type t end
 module N : sig type t = private M.t val eq : (t, M.t) eq end
-val f : N.t -> M.t = <fun>
+val f : N.t -> M.t
 |}]
 let f x = match N.eq with Refl -> (x : M.t :> N.t);;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-50:
 1 | let f x = match N.eq with Refl -> (x : M.t :> N.t);;
                                       ^^^^^^^^^^^^^^^^

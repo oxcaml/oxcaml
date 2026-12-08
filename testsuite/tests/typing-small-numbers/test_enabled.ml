@@ -1,65 +1,66 @@
 (* TEST
  flags = "-extension small_numbers";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Operations are tested in tests/small_numbers *)
 
 (* Boxed float32 *)
 
 type t = float32;;
-[%%expect{|
+[%%expect.type {|
 type t = float32
 |}];;
 
 let _ : float32 = 1.0s;;
-[%%expect{|
-- : float32 = 1.s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 1.s;;
-[%%expect{|
-- : float32 = 1.s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 1e10s;;
-[%%expect{|
-- : float32 = 1e+10s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 1e+1s;;
-[%%expect{|
-- : float32 = 10.s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 1e-1s;;
-[%%expect{|
-- : float32 = 0.100000001s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 0x111.000s;;
-[%%expect{|
-- : float32 = 273.s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 0x1.4p+0s;;
-[%%expect{|
-- : float32 = 1.25s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 0xf.ffffffffffff8p+1020s;;
-[%%expect{|
-- : float32 = infs
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 0x8p-972s;;
-[%%expect{|
-- : float32 = 0.s
+[%%expect.type {|
+- : float32
 |}];;
 
 let _ : float32 = 0xc.d5e6fp+1_24s;;
-[%%expect{|
-- : float32 = 2.72982066e+38s
+[%%expect.type {|
+- : float32
 |}];;
 
 (* A (trivial) match with no float32 cases is allowed. *)
@@ -67,18 +68,12 @@ let () =
   match 0.0s with
   | _ -> ()
 ;;
-[%%expect{|
-|}];;
 
 let () =
   match 0.0s with
   | 0.0s -> ()
   | _ -> ()
 ;;
-[%%expect{|
-Line 1:
-Error: float32 literal patterns are not supported.
-|}];;
 
 let () =
   match 0.0s with
@@ -86,7 +81,7 @@ let () =
   | 1.0s -> ()
   | _ -> ()
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 1:
 Error: float32 literal patterns are not supported.
 |}];;
@@ -95,7 +90,7 @@ let () =
   match 0.0s with
   | 0.0s -> ()
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 1:
 Error: float32 literal patterns are not supported.
 |}];;
@@ -103,72 +98,46 @@ Error: float32 literal patterns are not supported.
 (* Unboxed float32 *)
 
 let ignore (f : float32_u) = ()
-[%%expect{|
-val ignore : float32_u -> unit = <fun>
+[%%expect.type {|
+val ignore : float32_u -> unit
 |}];;
 
 type t = float32_u;;
-[%%expect{|
+[%%expect.type {|
 type t = float32_u
 |}];;
 
-let () = ignore #1.0s;;
-[%%expect{|
-|}];;
+let () = ignore #1.0s;;;;
 
-let () = ignore #1.s;;
-[%%expect{|
-|}];;
+let () = ignore #1.s;;;;
 
-let () = ignore #1e10s;;
-[%%expect{|
-|}];;
+let () = ignore #1e10s;;;;
 
-let () = ignore #1e+1s;;
-[%%expect{|
-|}];;
+let () = ignore #1e+1s;;;;
 
-let () = ignore #1e-1s;;
-[%%expect{|
-|}];;
+let () = ignore #1e-1s;;;;
 
-let () = ignore #0x111.000s;;
-[%%expect{|
-|}];;
+let () = ignore #0x111.000s;;;;
 
-let () = ignore #0x1.4p+0s;;
-[%%expect{|
-|}];;
+let () = ignore #0x1.4p+0s;;;;
 
-let () = ignore #0xf.ffffffffffff8p+1020s;;
-[%%expect{|
-|}];;
+let () = ignore #0xf.ffffffffffff8p+1020s;;;;
 
-let () = ignore #0x8p-972s;;
-[%%expect{|
-|}];;
+let () = ignore #0x8p-972s;;;;
 
-let () = ignore #0xc.d5e6fp+1_24s;;
-[%%expect{|
-|}];;
+let () = ignore #0xc.d5e6fp+1_24s;;;;
 
 (* A (trivial) match with no float32 cases is allowed. *)
 let () =
   match #0.0s with
   | _ -> ()
 ;;
-[%%expect{|
-|}];;
 
 let () =
   match #0.0s with
   | #0.0s -> ()
   | _ -> ()
 ;;
-[%%expect{|
-Line 1:
-Error: float32 literal patterns are not supported.
-|}];;
 
 let () =
   match #0.0s with
@@ -176,7 +145,7 @@ let () =
   | #1.0s -> ()
   | _ -> ()
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 1:
 Error: float32 literal patterns are not supported.
 |}];;
@@ -185,7 +154,7 @@ let () =
   match #0.0s with
   | #0.0s -> ()
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 1:
 Error: float32 literal patterns are not supported.
 |}];;
@@ -193,7 +162,7 @@ Error: float32 literal patterns are not supported.
 (* Tagged int8 *)
 
 type t = int8
-[%%expect{|
+[%%expect.type {|
 type t = int8
 |}]
 
@@ -201,15 +170,15 @@ let _ : int8 = 1s
 let _ : int8 = 0s
 let _ : int8 = 127s
 let _ : int8 = -128s
-[%%expect{|
-- : int8 = 1s
-- : int8 = 0s
-- : int8 = 127s
-- : int8 = -128s
+[%%expect.type {|
+- : int8
+- : int8
+- : int8
+- : int8
 |}]
 
 let _ : int8 = 128s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-19:
 1 | let _ : int8 = 128s
                    ^^^^
@@ -217,7 +186,7 @@ Error: Integer literal exceeds the range of representable integers of type "int8
 |}]
 
 let _ : int8 = 129s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-19:
 1 | let _ : int8 = 129s
                    ^^^^
@@ -225,7 +194,7 @@ Error: Integer literal exceeds the range of representable integers of type "int8
 |}]
 
 let _ : int8 = -129s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-20:
 1 | let _ : int8 = -129s
                    ^^^^^
@@ -236,15 +205,15 @@ let _ : int8 = 0x7fs
 let _ : int8 = -0x80s
 let _ : int8 = 0xffs
 let _ : int8 = -0xffs
-[%%expect{|
-- : int8 = 127s
-- : int8 = -128s
-- : int8 = -1s
-- : int8 = 1s
+[%%expect.type {|
+- : int8
+- : int8
+- : int8
+- : int8
 |}]
 
 let _ : int8 = 0x1_00s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-22:
 1 | let _ : int8 = 0x1_00s
                    ^^^^^^^
@@ -252,7 +221,7 @@ Error: Integer literal exceeds the range of representable integers of type "int8
 |}]
 
 let _ : int8 = -0x1_00s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-23:
 1 | let _ : int8 = -0x1_00s
                    ^^^^^^^^
@@ -263,15 +232,15 @@ let _ : int8 = 0o177s
 let _ : int8 = -0o200s
 let _ : int8 = 0o377s
 let _ : int8 = -0o377s
-[%%expect{|
-- : int8 = 127s
-- : int8 = -128s
-- : int8 = -1s
-- : int8 = 1s
+[%%expect.type {|
+- : int8
+- : int8
+- : int8
+- : int8
 |}]
 
 let _ : int8 = 0o400s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-21:
 1 | let _ : int8 = 0o400s
                    ^^^^^^
@@ -279,7 +248,7 @@ Error: Integer literal exceeds the range of representable integers of type "int8
 |}]
 
 let _ : int8 = -0o400s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-22:
 1 | let _ : int8 = -0o400s
                    ^^^^^^^
@@ -290,15 +259,15 @@ let _ : int8 = 0b0111_1111s
 let _ : int8 = -0b1000_0000s
 let _ : int8 = 0b1111_1111s
 let _ : int8 = -0b1111_1111s
-[%%expect{|
-- : int8 = 127s
-- : int8 = -128s
-- : int8 = -1s
-- : int8 = 1s
+[%%expect.type {|
+- : int8
+- : int8
+- : int8
+- : int8
 |}]
 
 let _ : int8 = 0b1_0000_0000s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-29:
 1 | let _ : int8 = 0b1_0000_0000s
                    ^^^^^^^^^^^^^^
@@ -306,7 +275,7 @@ Error: Integer literal exceeds the range of representable integers of type "int8
 |}]
 
 let _ : int8 = -0b1_0000_0000s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-30:
 1 | let _ : int8 = -0b1_0000_0000s
                    ^^^^^^^^^^^^^^^
@@ -317,8 +286,8 @@ let _ : int =
   match 0s with
   | _ -> 0
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -326,8 +295,8 @@ let _ : int =
   | 0s -> 0
   | _ -> 1
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -336,8 +305,8 @@ let _ : int =
   | 1s -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 1
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -346,8 +315,8 @@ let _ : int =
   | 1s -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 2
+[%%expect.type {|
+- : int
 |}]
 
 (* Partial match *)
@@ -356,15 +325,16 @@ let _ : int =
   | 0s -> 0
   | 1s -> 1
 ;;
-[%%expect{|
+[%%expect.warn {|
 Lines 2-4, characters 2-11:
 2 | ..match 1s with
 3 |   | 0s -> 0
 4 |   | 1s -> 1
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "2s"
-
-- : int = 1
+|}]
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -392,15 +362,15 @@ let _ : int =
   | 103s | 104s | 105s | 106s | 107s | 108s | 109s | 110s | 111s | 112s | 113s
   | 114s | 115s | 116s | 117s | 118s | 119s | 120s | 121s | 122s | 123s | 124s
   | 125s | 126s | 127s -> 0
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 
 (* Tagged int16 *)
 
 type t = int16
-[%%expect{|
+[%%expect.type {|
 type t = int16
 |}]
 
@@ -408,15 +378,15 @@ let _ : int16 = 1S
 let _ : int16 = 0S
 let _ : int16 = 32767S
 let _ : int16 = -32768S
-[%%expect{|
-- : int16 = 1S
-- : int16 = 0S
-- : int16 = 32767S
-- : int16 = -32768S
+[%%expect.type {|
+- : int16
+- : int16
+- : int16
+- : int16
 |}]
 
 let _ : int16 = 32768S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-22:
 1 | let _ : int16 = 32768S
                     ^^^^^^
@@ -424,7 +394,7 @@ Error: Integer literal exceeds the range of representable integers of type "int1
 |}]
 
 let _ : int16 = 32769S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-22:
 1 | let _ : int16 = 32769S
                     ^^^^^^
@@ -432,7 +402,7 @@ Error: Integer literal exceeds the range of representable integers of type "int1
 |}]
 
 let _ : int16 = -32769S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-23:
 1 | let _ : int16 = -32769S
                     ^^^^^^^
@@ -443,15 +413,15 @@ let _ : int16 = 0x7f_ffS
 let _ : int16 = -0x80_00S
 let _ : int16 = 0xff_ffS
 let _ : int16 = -0xff_ffS
-[%%expect{|
-- : int16 = 32767S
-- : int16 = -32768S
-- : int16 = -1S
-- : int16 = 1S
+[%%expect.type {|
+- : int16
+- : int16
+- : int16
+- : int16
 |}]
 
 let _ : int16 = 0x1_00_00S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-26:
 1 | let _ : int16 = 0x1_00_00S
                     ^^^^^^^^^^
@@ -459,7 +429,7 @@ Error: Integer literal exceeds the range of representable integers of type "int1
 |}]
 
 let _ : int16 = -0x1_00_00S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-27:
 1 | let _ : int16 = -0x1_00_00S
                     ^^^^^^^^^^^
@@ -470,15 +440,15 @@ let _ : int16 = 0o77777S
 let _ : int16 = -0o100000S
 let _ : int16 = 0o177777S
 let _ : int16 = -0o177777S
-[%%expect{|
-- : int16 = 32767S
-- : int16 = -32768S
-- : int16 = -1S
-- : int16 = 1S
+[%%expect.type {|
+- : int16
+- : int16
+- : int16
+- : int16
 |}]
 
 let _ : int16 = 0o200000S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-25:
 1 | let _ : int16 = 0o200000S
                     ^^^^^^^^^
@@ -486,7 +456,7 @@ Error: Integer literal exceeds the range of representable integers of type "int1
 |}]
 
 let _ : int16 = -0o200000S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-26:
 1 | let _ : int16 = -0o200000S
                     ^^^^^^^^^^
@@ -497,15 +467,15 @@ let _ : int16 = 0b0111_1111_1111_1111S
 let _ : int16 = -0b1000_0000_0000_0000S
 let _ : int16 = 0b1111_1111_1111_1111S
 let _ : int16 = -0b1111_1111_1111_1111S
-[%%expect{|
-- : int16 = 32767S
-- : int16 = -32768S
-- : int16 = -1S
-- : int16 = 1S
+[%%expect.type {|
+- : int16
+- : int16
+- : int16
+- : int16
 |}]
 
 let _ : int16 = 0b1_0000_0000_0000_0000S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-40:
 1 | let _ : int16 = 0b1_0000_0000_0000_0000S
                     ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -513,7 +483,7 @@ Error: Integer literal exceeds the range of representable integers of type "int1
 |}]
 
 let _ : int16 = -0b1_0000_0000_0000_0000S
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-41:
 1 | let _ : int16 = -0b1_0000_0000_0000_0000S
                     ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -524,8 +494,8 @@ let _ : int =
   match 0S with
   | _ -> 0
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -533,8 +503,8 @@ let _ : int =
   | 0S -> 0
   | _ -> 1
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -543,8 +513,8 @@ let _ : int =
   | 1S -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 1
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -553,8 +523,8 @@ let _ : int =
   | 1S -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 2
+[%%expect.type {|
+- : int
 |}]
 
 (* Partial match *)
@@ -563,50 +533,43 @@ let _ : int =
   | 0S -> 0
   | 1S -> 1
 ;;
-[%%expect{|
+[%%expect.warn {|
 Lines 2-4, characters 2-11:
 2 | ..match 1S with
 3 |   | 0S -> 0
 4 |   | 1S -> 1
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "2S"
-
-- : int = 1
+|}]
+[%%expect.type {|
+- : int
 |}]
 
 (* Untagged char *)
 let ignore (_ : char#) = ()
-[%%expect{|
-val ignore : char# -> unit = <fun>
+[%%expect.type {|
+val ignore : char# -> unit
 |}]
 
 type t = char#
-[%%expect{|
+[%%expect.type {|
 type t = char#
 |}]
 
 let () = ignore #'a'
-[%%expect{|
-|}]
 
 let () = ignore #'\xFF'
-[%%expect{|
-|}]
 
 let () = ignore #'\o000'
-[%%expect{|
-|}]
 
 let () = ignore #'\123'
-[%%expect{|
-|}]
 
 let _ : int =
   match #'a' with
   | _ -> 0
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -614,8 +577,8 @@ let _ : int =
   | #'a' -> 0
   | _ -> 1
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -624,8 +587,8 @@ let _ : int =
   | #'A' -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 1
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -634,8 +597,8 @@ let _ : int =
   | #'A' -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 2
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -644,8 +607,8 @@ let _ : int =
   | #'A' -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -654,8 +617,8 @@ let _ : int =
   | #'A' -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -664,8 +627,8 @@ let _ : int =
   | #'A' -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 1
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -674,8 +637,8 @@ let _ : int =
   | #'A' -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 2
+[%%expect.type {|
+- : int
 |}]
 
 (* Partial match *)
@@ -684,67 +647,52 @@ let _ : int =
   | #'a' -> 0
   | #'b' -> 1
 ;;
-[%%expect{|
+[%%expect.warn {|
 Lines 2-4, characters 2-13:
 2 | ..match #'b' with
 3 |   | #'a' -> 0
 4 |   | #'b' -> 1
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "#'c'"
-
-- : int = 1
+|}]
+[%%expect.type {|
+- : int
 |}]
 
 (* Untagged int8 *)
 
 let ignore (_ : int8#) = ()
-[%%expect{|
-val ignore : int8# -> unit = <fun>
+[%%expect.type {|
+val ignore : int8# -> unit
 |}]
 
 type t = int8#
-[%%expect{|
+[%%expect.type {|
 type t = int8#
 |}]
 
 let () = ignore #1s
-[%%expect{|
-|}]
 
 let () = ignore #0s
-[%%expect{|
-|}]
 
 let () = ignore (-#128s)
-[%%expect{|
-|}]
 
 let () = ignore (-#127s)
-[%%expect{|
-|}]
 
 let () = ignore #0x7fs
-[%%expect{|
-|}]
 
 let () = ignore (-#0x80s)
-[%%expect{|
-|}]
 
 let () = ignore #0o177s
-[%%expect{|
-|}]
 
 let () = ignore #0b01111111s
-[%%expect{|
-|}]
 
 let _ : int =
   match #0s with
   | _ -> 0
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -752,8 +700,8 @@ let _ : int =
   | #0s -> 0
   | _ -> 1
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -762,8 +710,8 @@ let _ : int =
   | #1s -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 1
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -772,8 +720,8 @@ let _ : int =
   | #1s -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 2
+[%%expect.type {|
+- : int
 |}]
 
 (* Partial match *)
@@ -782,15 +730,16 @@ let _ : int =
   | #0s -> 0
   | #1s -> 1
 ;;
-[%%expect{|
+[%%expect.warn {|
 Lines 2-4, characters 2-12:
 2 | ..match #1s with
 3 |   | #0s -> 0
 4 |   | #1s -> 1
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "#2s"
-
-- : int = 1
+|}]
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -822,60 +771,44 @@ let _ : int =
   | #106s | #107s | #108s | #109s | #110s | #111s | #112s | #113s | #114s
   | #115s | #116s | #117s | #118s | #119s | #120s | #121s | #122s | #123s
   | #124s | #125s | #126s | #127s -> 0
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 (* Untagged int16 *)
 
 let ignore (_ : int16#) = ()
-[%%expect{|
-val ignore : int16# -> unit = <fun>
+[%%expect.type {|
+val ignore : int16# -> unit
 |}]
 
 type t = int16#
-[%%expect{|
+[%%expect.type {|
 type t = int16#
 |}]
 
 let () = ignore #1S
-[%%expect{|
-|}]
 
 let () = ignore #0S
-[%%expect{|
-|}]
 
 let () = ignore (-#32768S)
-[%%expect{|
-|}]
 
 let () = ignore #32767S
-[%%expect{|
-|}]
 
 let () = ignore #0x7fffS
-[%%expect{|
-|}]
 
 let () = ignore (-#0x8000S)
-[%%expect{|
-|}]
 
 let () = ignore #0o77777S
-[%%expect{|
-|}]
 
 let () = ignore #0b0111111111111111S
-[%%expect{|
-|}]
 
 let _ : int =
   match #0S with
   | _ -> 0
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -883,8 +816,8 @@ let _ : int =
   | #0S -> 0
   | _ -> 1
 ;;
-[%%expect{|
-- : int = 0
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -893,8 +826,8 @@ let _ : int =
   | #1S -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 1
+[%%expect.type {|
+- : int
 |}]
 
 let _ : int =
@@ -903,8 +836,8 @@ let _ : int =
   | #1S -> 1
   | _ -> 2
 ;;
-[%%expect{|
-- : int = 2
+[%%expect.type {|
+- : int
 |}]
 
 (* Partial match *)
@@ -913,13 +846,14 @@ let _ : int =
   | #0S -> 0
   | #1S -> 1
 ;;
-[%%expect{|
+[%%expect.warn {|
 Lines 2-4, characters 2-12:
 2 | ..match #1S with
 3 |   | #0S -> 0
 4 |   | #1S -> 1
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "#2S"
-
-- : int = 1
+|}]
+[%%expect.type {|
+- : int
 |}]

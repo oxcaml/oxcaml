@@ -1,7 +1,8 @@
 (* TEST
  flags = "-dshape";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (**********)
 (* Simple *)
@@ -15,17 +16,7 @@ module rec A : sig
  and B
    : sig type t = int end
    = struct type t = int end
-[%%expect{|
-{
- "A"[module] -> {
-                 "t"[type] -> {<.8>
-                               "Leaf"[constructor] -> {<.9>};
-                               };
-                 };
- "B"[module] -> {
-                 "t"[type] -> <.10>;
-                 };
- }
+[%%expect.type {|
 module rec A : sig type t = Leaf of B.t end
 and B : sig type t = int end
 |}]
@@ -43,11 +34,7 @@ module rec A : sig
 and B : sig
   type t = int
 end = B
-[%%expect{|
-{
- "A"[module] -> A<.11>;
- "B"[module] -> B<.12>;
- }
+[%%expect.type {|
 module rec A : sig type t = Leaf of B.t end
 and B : sig type t = int end
 |}]
@@ -75,27 +62,7 @@ and ASet : sig
   type elt = A.t
   val compare : t -> t -> int
 end = Set.Make(A)
-[%%expect{|
-{
- "A"[module] ->
-   {
-    "compare"[value] -> <.38>;
-    "t"[type] ->
-      {<.35>
-       "Leaf"[constructor] -> {<.36>};
-       "Node"[constructor] -> {<.37>};
-       };
-    };
- "ASet"[module] ->
-   {
-    "compare"[value] ->
-      CU Stdlib . "Set"[module] . "Make"[module](A<.19>) . "compare"[value];
-    "elt"[type] ->
-      CU Stdlib . "Set"[module] . "Make"[module](A<.19>) . "elt"[type];
-    "t"[type] ->
-      CU Stdlib . "Set"[module] . "Make"[module](A<.19>) . "t"[type];
-    };
- }
+[%%expect.type {|
 module rec A :
   sig
     type t = Leaf of string | Node of ASet.t

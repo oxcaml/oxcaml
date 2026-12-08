@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class type foo_t =
   object
@@ -11,8 +12,7 @@ type 'a name =
     Foo: foo_t name
   | Int: int name
 ;;
-
-[%%expect{|
+[%%expect.type {|
 class type foo_t = object method foo : string end
 type 'a name = Foo : foo_t name | Int : int name
 |}]
@@ -25,7 +25,7 @@ class foo =
           Foo -> (self :> <foo : string>)
   end
 ;;
-[%%expect{|
+[%%expect.type {|
 class foo :
   object method cast : foo_t name -> < foo : string > method foo : string end
 |}]
@@ -39,7 +39,7 @@ class foo: foo_t =
         | _ -> raise Exit
   end
 ;;
-[%%expect{|
+[%%expect.error {|
 Lines 2-8, characters 2-5:
 2 | ..object(self)
 3 |     method foo = "foo"

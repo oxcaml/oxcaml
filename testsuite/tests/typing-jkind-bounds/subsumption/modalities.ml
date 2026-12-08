@@ -1,19 +1,18 @@
 (* TEST
     flags = "-extension layouts_alpha -no-ikinds -w -220";
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Some tests below use deliberately redundant modifiers; silence the warning. *)
 [@@@warning "-211"]
-[%%expect{|
-|}]
 
 module M : sig
   type ('a, 'b) t : immutable_data with 'a
 end = struct
   type ('a, 'b) t : immutable_data with 'a @@ portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type ('a, 'b) t : immutable_data with 'a end
 |}]
 
@@ -22,7 +21,7 @@ module M : sig
 end = struct
   type ('a, 'b) t : immutable_data with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type ('a, 'b) t : immutable_data with 'a
@@ -51,7 +50,7 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data with 'a end
 |}]
 
@@ -60,7 +59,7 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : value mod portable end
 |}]
 
@@ -69,14 +68,13 @@ module M : sig
 end = struct
   type 'a t : mutable_data with 'a @@ portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : mutable_data with 'a @@ portable end
 |}]
 
 type 'a u : immutable_data with 'a @@ contended
 type 'a t : value mod portable = 'a u
-[%%expect {|
-type 'a u : immutable_data with 'a @@ contended
+[%%expect.error {|
 Line 2, characters 0-37:
 2 | type 'a t : value mod portable = 'a u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -88,13 +86,16 @@ Error: The kind of type "'a u" is immutable_data with 'a @@ contended
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
 |}]
+[%%expect.type {|
+type 'a u : immutable_data with 'a @@ contended
+|}]
 
 module M : sig
   type 'a t : value mod global
 end = struct
   type 'a t : immediate with 'a @@ global
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : value mod global end
 |}]
 
@@ -103,13 +104,13 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ contended
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : value mod contended end
 |}]
 
 type 'a u : immutable_data with 'a @@ many
 type 'a t : value mod many = 'a u
-[%%expect {|
+[%%expect.type {|
 type 'a u : immutable_data with 'a @@ many
 type 'a t = 'a u
 |}]
@@ -119,7 +120,7 @@ module M : sig
 end = struct
   type 'a t : immediate with 'a @@ aliased
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : value mod aliased end
 |}]
 
@@ -128,7 +129,7 @@ module M : sig
 end = struct
   type 'a t : immediate with 'a @@ aliased many contended global portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : value mod global many portable contended end
 |}]
 
@@ -137,7 +138,7 @@ module M : sig
 end = struct
   type ('a, 'b) t : value mod portable with 'a @@ portable with 'b @@ portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type ('a, 'b) t : value mod portable end
 |}]
 
@@ -148,9 +149,7 @@ module type S = sig
 end
 
 module type T = S with type ('a, 'b) t = ('a, 'b) t
-[%%expect {|
-type ('a, 'b) t : value mod portable with 'b
-module type S = sig type ('a, 'b) t : value mod portable end
+[%%expect.error {|
 Line 7, characters 16-51:
 7 | module type T = S with type ('a, 'b) t = ('a, 'b) t
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -165,13 +164,17 @@ Error: In this "with" constraint, the new definition of "t"
        But the kind of the first must be a subkind of value mod portable
          because of the definition of t at line 4, characters 2-38.
 |}]
+[%%expect.type {|
+type ('a, 'b) t : value mod portable with 'b
+module type S = sig type ('a, 'b) t : value mod portable end
+|}]
 
 module M : sig
   type ('a, 'b) t : value mod portable with 'b
 end = struct
   type ('a, 'b) t : value mod portable with 'a @@ portable with 'b @@ contended
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type ('a, 'b) t : value mod portable with 'b end
 |}]
 
@@ -180,7 +183,7 @@ module M : sig
 end = struct
   type ('a, 'b) t : value mod portable with 'b
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type ('a, 'b) t : value mod portable with 'b end
 |}]
 
@@ -189,7 +192,7 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ portable with 'a
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : immutable_data with 'a @@ portable with 'a
@@ -218,7 +221,7 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a with 'a @@ portable
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : immutable_data with 'a with 'a @@ portable
@@ -247,14 +250,13 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ portable with 'a
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data with 'a end
 |}]
 
 type 'a u : value mod contended with 'a @@ global
 type 'a t : value mod global = 'a u
-[%%expect {|
-type 'a u : value mod contended with 'a
+[%%expect.error {|
 Line 2, characters 0-35:
 2 | type 'a t : value mod global = 'a u
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -263,13 +265,16 @@ Error: The kind of type "'a u" is value mod contended with 'a
        But the kind of type "'a u" must be a subkind of value mod global
          because of the definition of t at line 2, characters 0-35.
 |}]
+[%%expect.type {|
+type 'a u : value mod contended with 'a
+|}]
 
 module M : sig
   type 'a t : immutable_data with 'a @@ contended portable
 end = struct
   type 'a t : immutable_data with 'a @@ contended with 'a @@ portable
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : immutable_data with 'a @@ contended with 'a @@ portable
@@ -299,7 +304,7 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ contended portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data with 'a end
 |}]
 
@@ -308,13 +313,13 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ contended portable with 'a @@ portable many
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data with 'a @@ portable end
 |}]
 
 type ('a, 'b) u : immutable_data with 'a @@ portable with 'b @@ contended
 type ('a, 'b) t : immutable_data with 'a @@ portable with 'b @@ contended = ('a, 'b) u
-[%%expect {|
+[%%expect.type {|
 type ('a, 'b) u : immutable_data with 'a @@ portable with 'b @@ contended
 type ('a, 'b) t = ('a, 'b) u
 |}]
@@ -324,7 +329,7 @@ module M : sig
 end = struct
   type ('a, 'b) t : immutable_data with 'a @@ contended with 'b @@ portable
 end
-[%%expect {|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type ('a, 'b) t : immutable_data with 'a @@ contended with 'b @@ portable
@@ -363,7 +368,7 @@ module M : sig
 end = struct
   type 'a t : immutable_data with 'a @@ portable contended portable
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data with 'a @@ portable end
 |}]
 
@@ -374,7 +379,7 @@ module type S = sig
 end
 
 module type T = S with type t = t
-[%%expect {|
+[%%expect.type {|
 type t : immutable_data
 module type S = sig type t : immutable_data end
 module type T = sig type t = t end
@@ -389,13 +394,13 @@ end
 module Xm : X = struct
   type t = int ref
 end
-[%%expect {|
+[%%expect.type {|
 module type X = sig type t : value mod contended with t end
 module Xm : X
 |}]
 
 type q : value mod contended = Xm.t
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type q : value mod contended = Xm.t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -413,7 +418,7 @@ module type X = sig
   val set : t -> int -> unit
   val get : t -> int
 end
-[%%expect {|
+[%%expect.type {|
 module type X =
   sig
     type t : value mod portable contended with t
@@ -430,22 +435,21 @@ module Xm : X = struct
   let set r n = r := n
   let get r = !r
 end
-[%%expect {|
+[%%expect.type {|
 module Xm : X
 |}]
 
 
 let fork (f : (unit -> unit) @ portable) = failwith "not implemented";;
-[%%expect {|
-val fork : (unit -> unit) @ portable -> 'a = <fun>
+[%%expect.type {|
+val fork : (unit -> unit) @ portable -> 'a
 |}]
 
 (* Data race previously allowed by the compiler! *)
 let r = Xm.create 0;;
 fork (fun () -> Xm.set r 1);;
 Xm.get r;;
-[%%expect {|
-val r : Xm.t = <abstr>
+[%%expect.error {|
 Line 2, characters 23-24:
 2 | fork (fun () -> Xm.set r 1);;
                            ^
@@ -454,14 +458,17 @@ Error: The value "r" is "nonportable"
          because it is used inside the function at line 2, characters 5-27
          which is expected to be "portable".
 |}]
+[%%expect.type {|
+val r : Xm.t
+- : int
+|}]
 
 
 (* Also data race, but this was already a type error: r' is contended *)
 let r' = ref 0;;
 fork (fun () -> r' := 1);;
 !r'
-[%%expect {|
-val r' : int ref = {contents = 0}
+[%%expect.error {|
 Line 2, characters 16-18:
 2 | fork (fun () -> r' := 1);;
                     ^^
@@ -470,13 +477,17 @@ Error: This value is "contended"
          which is expected to be "portable".
        However, the highlighted expression is expected to be "uncontended".
 |}]
+[%%expect.type {|
+val r' : int ref
+- : int
+|}]
 
 module Direct_middle_bound_saturates_with_bound : sig
   type 'a t : value mod shared
 end = struct
   type 'a t : value mod shared with 'a @@ shared
 end
-[%%expect{|
+[%%expect.type {|
 module Direct_middle_bound_saturates_with_bound :
   sig type 'a t : value mod shared end
 |}]
@@ -486,7 +497,7 @@ module Incomparable_middle_bound_remains_relevant : sig
 end = struct
   type 'a t : value mod shared with 'a @@ corrupted
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod shared with 'a @@ corrupted
@@ -511,7 +522,7 @@ module Incomparable_middle_bounds_with_constrained_parameter : sig
 end = struct
   type ('a : value mod shared) t : value mod contended with 'a @@ corrupted
 end
-[%%expect{|
+[%%expect.type {|
 module Incomparable_middle_bounds_with_constrained_parameter :
   sig type ('a : value mod shared) t : value mod contended end
 |}]
@@ -524,7 +535,7 @@ end = struct
   type ('a : value mod external64) t : value mod external_
     with 'a @@ external64
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-6, characters 6-3:
 3 | ......struct
 4 |   type ('a : value mod external64) t : value mod external_
@@ -558,7 +569,7 @@ module Type_parameter_bound_saturates_with_bound : sig
 end = struct
   type ('a : value mod external64) t : value mod external_ with 'a
 end
-[%%expect{|
+[%%expect.type {|
 module Type_parameter_bound_saturates_with_bound :
   sig
     type ('a : value mod external64) t
@@ -574,7 +585,7 @@ module Crosses_portable_with_a : sig
 end = struct
   type 'a t : value mod portable external_ with 'a @@ external_
 end
-[%%expect{|
+[%%expect.type {|
 module Crosses_portable_with_a :
   sig type 'a t : value mod portable with 'a end
 |}]
@@ -584,7 +595,7 @@ module Doesn't_always_cross_portable : sig
 end = struct
   type 'a t : value mod portable external_ with 'a @@ external_
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod portable external_ with 'a @@ external_
@@ -615,7 +626,7 @@ module Always_crosses_external : sig
 end = struct
   type 'a t : value mod portable external_ with 'a @@ external_
 end
-[%%expect{|
+[%%expect.type {|
 module Always_crosses_external : sig type 'a t : value mod external_ end
 |}]
 
@@ -625,7 +636,7 @@ module Check1 : sig
 end = struct
   type 'a t : value mod external_ with 'a @@ external_
 end
-[%%expect{|
+[%%expect.type {|
 module Check1 : sig type 'a t : value mod external_ end
 |}]
 
@@ -634,7 +645,7 @@ module Check2 : sig
 end = struct
   type 'a t : value mod external_
 end
-[%%expect{|
+[%%expect.type {|
 module Check2 : sig type 'a t : value mod external_ end
 |}]
 
@@ -644,7 +655,7 @@ module Check1 : sig
 end = struct
   type 'a t : value mod external_ with 'a @@ internal
 end
-[%%expect{|
+[%%expect.type {|
 module Check1 : sig type 'a t : value mod external_ with 'a end
 |}]
 
@@ -653,7 +664,7 @@ module Check2 : sig
 end = struct
   type 'a t : value mod external_ with 'a
 end
-[%%expect{|
+[%%expect.type {|
 module Check2 : sig type 'a t : value mod external_ with 'a end
 |}]
 
@@ -664,7 +675,7 @@ module Fails : sig
 end = struct
   type 'a t : value mod internal with 'a @@ external_
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod internal with 'a @@ external_
@@ -689,7 +700,7 @@ module Fails : sig
 end = struct
   type 'a t : value mod internal with 'a @@ internal
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod internal with 'a @@ internal
@@ -711,7 +722,7 @@ Error: Signature mismatch:
 
 (* Non-modal axes other than externality are not supported in with-bounds *)
 type 'a t : value with 'a @@ non_null
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-37:
 1 | type 'a t : value with 'a @@ non_null
                                  ^^^^^^^^
@@ -719,7 +730,7 @@ Error: Unrecognized modality non_null.
 |}]
 
 type 'a t : value with 'a @@ separable
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-38:
 1 | type 'a t : value with 'a @@ separable
                                  ^^^^^^^^^
@@ -739,7 +750,7 @@ end
 
 type 'a check_m_t_always_external : bits64 = 'a M.t
 type 'a check_m_t2_always_external : bits64 = 'a M.t2
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type ('a : bits64) t : bits64 mod portable with 'a
@@ -750,7 +761,7 @@ type ('a : bits64) check_m_t2_always_external = 'a M.t2
 |}]
 
 type 'a check_m_t_not_always_portable : any mod portable = 'a M.t
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-65:
 1 | type 'a check_m_t_not_always_portable : any mod portable = 'a M.t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -761,7 +772,7 @@ Error: The kind of type "'a M.t" is bits64 mod portable with 'a
 |}]
 
 type 'a check_m_t2_not_always_portable : any mod portable = 'a M.t2
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-67:
 1 | type 'a check_m_t2_not_always_portable : any mod portable = 'a M.t2
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -780,7 +791,7 @@ end = struct
 end
 
 type 'a check_m_t_always_external : bits64 & bits64 = 'a M.t
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type ('a : bits64) t
@@ -790,7 +801,7 @@ type ('a : bits64) check_m_t_always_external = 'a M.t
 |}]
 
 type 'a check_m_t_not_always_portable : any mod portable = 'a M.t
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-65:
 1 | type 'a check_m_t_not_always_portable : any mod portable = 'a M.t
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -807,14 +818,14 @@ type 'a t : value mod external_ portable with 'a @@ external_
 
 type 'a check : value & void mod external_ portable with 'a @@ external_
   = #{ a : 'a t; u : unit# }
-[%%expect{|
+[%%expect.type {|
 type 'a t : value mod portable external_ with 'a @@ external_
 type 'a check = #{ a : 'a t; u : unit#; }
 |}]
 
 type 'a not_always_portable : any mod portable
   = #{ a : 'a t; u : unit# }
-[%%expect{|
+[%%expect.error {|
 Lines 1-2, characters 0-28:
 1 | type 'a not_always_portable : any mod portable
 2 |   = #{ a : 'a t; u : unit# }
@@ -829,17 +840,17 @@ Error: The kind of type "not_always_portable" is
 (* GADTs *)
 
 type 'a t : value mod external_ portable with 'a @@ external_
-[%%expect{|
+[%%expect.type {|
 type 'a t : value mod portable external_ with 'a @@ external_
 |}]
 
 type packed : value mod external_ = T : 'a t -> packed [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type packed = T : 'a t -> packed [@@unboxed]
 |}]
 
 type boxed_packed_not_external : value mod external_ = T : 'a t -> boxed_packed_not_external
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-92:
 1 | type boxed_packed_not_external : value mod external_ = T : 'a t -> boxed_packed_not_external
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -852,7 +863,7 @@ Error: The kind of type "boxed_packed_not_external" is
 |}]
 
 type packed_not_portable : value mod portable = T : 'a t -> packed_not_portable [@@unboxed]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-91:
 1 | type packed_not_portable : value mod portable = T : 'a t -> packed_not_portable [@@unboxed]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

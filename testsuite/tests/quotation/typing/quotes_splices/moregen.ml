@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 #syntax quotations on
 
@@ -15,8 +16,7 @@ module M1 : sig
 end = struct
   let foo (x: 'a) = <[fun (y : $'a) -> 1]>;;
 end
-
-[%%expect{|
+[%%expect.type {|
 module M1 : sig val foo : 'a -> <[$('a) -> int]> expr end
 |}]
 
@@ -25,8 +25,7 @@ module M1' : sig
 end = struct
   let foo (x: 'a expr) = <[fun (y : $'a) -> 1]>;;
 end
-
-[%%expect{|
+[%%expect.type {|
 module M1' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 |}]
 
@@ -35,8 +34,7 @@ module M1'' : sig
 end = struct
   let foo (x: <['a]> expr) = <[fun (y : 'a) -> 1]>;;
 end
-
-[%%expect{|
+[%%expect.type {|
 module M1'' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 |}]
 
@@ -44,8 +42,7 @@ module M1'' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 module M2 = struct
   let f (x : <[ 'a ]> expr) = <[ ($x, $x) ]>
 end
-
-[%%expect{|
+[%%expect.type {|
 module M2 : sig val f : 'a expr -> <[$('a) * $('a)]> expr @ once end
 |}]
 
@@ -55,8 +52,7 @@ module M2 : sig val f : 'a expr -> <[$('a) * $('a)]> expr @ once end
 module M2' : sig
   val f : <[ int ]> expr -> <[ int * int ]> expr @ once
 end = M2
-
-[%%expect{|
+[%%expect.type {|
 module M2' : sig val f : <[int]> expr -> <[int * int]> expr @ once end
 |}]
 
@@ -67,8 +63,7 @@ module M3 = struct
     let (x : <[ 'a -> unit ]> expr) = <[ fun _ -> () ]> in
     <[ ($x, $x) ]>
 end
-
-[%%expect{|
+[%%expect.type {|
 module M3 :
   sig val f : unit -> <[($('a) -> unit) * ($('a) -> unit)]> expr @ once end
 |}]
@@ -77,8 +72,7 @@ module M3 :
 module M3' : sig
   val f : unit -> <[ (int -> unit) * (int -> unit) ]> expr @ once
 end = M3
-
-[%%expect{|
+[%%expect.type {|
 module M3' :
   sig val f : unit -> <[(int -> unit) * (int -> unit)]> expr @ once end
 |}]
@@ -89,8 +83,7 @@ module M3' :
 module M3'' : sig
   val f : unit -> <[ (string -> unit) * (int -> unit) ]> expr @ once
 end = M3
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-8:
 3 | end = M3
           ^^
@@ -122,16 +115,14 @@ module M4 : sig
 end = struct
   let x = Obj.magic_many <[ let y = Obj.magic () in (y, y) ]>
 end
-
-[%%expect{|
+[%%expect.type {|
 module M4 : sig val x : <[$('a) * $('a)]> expr end
 |}]
 
 module M4' : sig
   val x : <[ int * int ]> expr
 end = M4
-
-[%%expect{|
+[%%expect.type {|
 module M4' : sig val x : <[int * int]> expr end
 |}]
 
@@ -139,8 +130,7 @@ module M4' : sig val x : <[int * int]> expr end
 module M4'' : sig
   val x : <[ int * string ]> expr
 end = M4
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-8:
 3 | end = M4
           ^^
@@ -167,7 +157,7 @@ module M : sig
 end = struct
   let e = <[ fun x -> () ]>
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let e = <[ fun x -> () ]>
@@ -192,7 +182,7 @@ module M : sig
 end = struct
   let e : (_ -> _) expr = Obj.magic <[ fun x -> () ]>
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let e : (_ -> _) expr = Obj.magic <[ fun x -> () ]>
@@ -217,6 +207,6 @@ module M : sig
 end = struct
   let e = <[ fun x -> () ]>
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val e : <[$('a) -> unit]> expr end
 |}]

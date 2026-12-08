@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Basic interfaces *)
 
@@ -15,7 +16,7 @@ module type E =
 (* Utility functor to extract useful types in its argument *)
 module Types(X : sig type exp type a end) =
   struct type exp = X.exp type a = X.a end
-[%%expect{|
+[%%expect.type {|
 module type ET = sig type exp end
 module type E = sig type exp val eval : (string * exp) list -> exp -> exp end
 module Types :
@@ -39,7 +40,7 @@ module Var(E : VarS) =
     let eval sub (`Var s as v : exp0) : exp =
       try List.assoc s sub with Not_found -> v
   end
-[%%expect{|
+[%%expect.type {|
 module VarT : sig type exp = [ `Var of string ] end
 module type VarS =
   sig
@@ -96,8 +97,8 @@ module Lam(E : LamS) =
           let s' = gensym () in
           `Abs(s', E.eval ((s,`Var s')::subst) l1)
   end
-[%%expect{|
-val gensym : unit -> string = <fun>
+[%%expect.type {|
+val gensym : unit -> string
 module LamT :
   sig
     type 'a exp = [ `Abs of string * 'e | `App of 'e * 'e | `Var of string ]
@@ -136,7 +137,7 @@ end
 (* The actual language is a fix-point of the construction functor *)
 module rec LamF : LamF = Lam(LamF)
 let e1 = LamF.eval [] (`App(`Abs("x",`Var"x"), `Var"y"));;
-[%%expect{|
+[%%expect.type {|
 module type LamF =
   sig
     type exp0 = a LamT.exp
@@ -145,7 +146,7 @@ module type LamF =
     val eval : (string * exp) list -> exp -> exp
   end
 module rec LamF : LamF
-val e1 : LamF.exp = `Var "y"
+val e1 : LamF.exp
 |}]
 
 (* The expr language of arithmetic expressions *)
@@ -197,7 +198,7 @@ module type ExprF = sig
 end
 module rec ExprF : ExprF = Expr(ExprF)
 let e2 = ExprF.eval [] (`Add(`Mult(`Num 3, `Num 2), `Var"x"));;
-[%%expect{|
+[%%expect.type {|
 module ExprT :
   sig
     type 'a exp =
@@ -234,7 +235,7 @@ module type ExprF =
     val eval : (string * exp) list -> exp -> exp
   end
 module rec ExprF : ExprF
-val e2 : ExprF.exp = `Add (`Num 6, `Var "x")
+val e2 : ExprF.exp
 |}]
 
 (* The lexpr language, reunion of lambda and expr *)
@@ -269,7 +270,7 @@ end
 module rec LExprF : LExprF = LExpr(LExprF)
 let e3 =
   LExprF.eval [] (`Add(`App(`Abs("x",`Mult(`Var"x",`Var"x")),`Num 2), `Num 5))
-[%%expect{|
+[%%expect.type {|
 module LExprT :
   sig
     type 'a exp =
@@ -331,5 +332,5 @@ module type LExprF =
     val eval : (string * exp) list -> exp -> exp
   end
 module rec LExprF : LExprF
-val e3 : LExprF.exp = `Num 9
+val e3 : LExprF.exp
 |}]

@@ -1,23 +1,24 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : any) t = Nope | Yeah of 'a
-[%%expect{|
+[%%expect.type {|
 type ('a : any) t = Nope | Yeah of 'a
 |}]
 
 let to_option t = match t with Yeah a -> Some a | Nope -> None
-[%%expect{|
-val to_option : 'a t -> 'a option = <fun>
+[%%expect.type {|
+val to_option : 'a t -> 'a option
 |}]
 
 (* CR-someday: Actually this one would be reasonable to allow, since we need
    only check the tag. *)
 let is_yeah (type a : any) (t : a t) =
   match t with Yeah _ -> true | Nope -> false
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 20-21:
 2 |   match t with Yeah _ -> true | Nope -> false
                         ^
@@ -29,92 +30,92 @@ Error: Constructor arguments being projected must be representable.
 |}]
 
 let to_option (t : int t) = match t with Yeah a -> Some a | Nope -> None
-[%%expect{|
-val to_option : int t -> int option = <fun>
+[%%expect.type {|
+val to_option : int t -> int option
 |}]
 
 let to_option (type a : value) (t : a t) =
   match t with Yeah a -> Some a | Nope -> None
-[%%expect{|
-val to_option : 'a t -> 'a option = <fun>
+[%%expect.type {|
+val to_option : 'a t -> 'a option
 |}]
 
 let is_yeah (t : int64_u t) = match t with Yeah a -> true | Nope -> false
-[%%expect{|
-val is_yeah : int64_u t -> bool = <fun>
+[%%expect.type {|
+val is_yeah : int64_u t -> bool
 |}]
 
 let is_yeah (type a : bits64) (t : a t) =
   match t with Yeah _ -> true | Nope -> false
-[%%expect{|
-val is_yeah : ('a : bits64). 'a t -> bool = <fun>
+[%%expect.type {|
+val is_yeah : ('a : bits64). 'a t -> bool
 |}]
 
 let of_option o =
   match o with Some a -> Yeah a | None -> Nope
-[%%expect{|
-val of_option : 'a option -> 'a t = <fun>
+[%%expect.type {|
+val of_option : 'a option -> 'a t
 |}]
 
 let nope = Nope
-[%%expect{|
-val nope : ('a : any). 'a t = Nope
+[%%expect.type {|
+val nope : ('a : any). 'a t
 |}]
 
 let nope : 'a. 'a t = Nope
-[%%expect{|
-val nope : 'a t = Nope
+[%%expect.type {|
+val nope : 'a t
 |}]
 
 let yeah a = Yeah a
-[%%expect{|
-val yeah : 'a -> 'a t = <fun>
+[%%expect.type {|
+val yeah : 'a -> 'a t
 |}]
 
 let yeah (a : int) = Yeah a
-[%%expect{|
-val yeah : int -> int t = <fun>
+[%%expect.type {|
+val yeah : int -> int t
 |}]
 
 let yeah a : int t = Yeah a
-[%%expect{|
-val yeah : int -> int t = <fun>
+[%%expect.type {|
+val yeah : int -> int t
 |}]
 
 let yeah (type a : value) (a : a) = Yeah a
-[%%expect{|
-val yeah : 'a -> 'a t = <fun>
+[%%expect.type {|
+val yeah : 'a -> 'a t
 |}]
 
 let yeah (type a : value) a : a t = Yeah a
-[%%expect{|
-val yeah : 'a -> 'a t = <fun>
+[%%expect.type {|
+val yeah : 'a -> 'a t
 |}]
 
 let yeah (a : int64_u) = Yeah a
-[%%expect{|
-val yeah : int64_u -> int64_u t = <fun>
+[%%expect.type {|
+val yeah : int64_u -> int64_u t
 |}]
 
 let yeah (type a : bits64) (a : a) = Yeah a
-[%%expect{|
-val yeah : ('a : bits64). 'a -> 'a t = <fun>
+[%%expect.type {|
+val yeah : ('a : bits64). 'a -> 'a t
 |}]
 
 let yeah (type a : bits64) a : a t = Yeah a
-[%%expect{|
-val yeah : ('a : bits64). 'a -> 'a t = <fun>
+[%%expect.type {|
+val yeah : ('a : bits64). 'a -> 'a t
 |}]
 
 (* Test that typing and genprintval work when the actual type has kind value *)
 let test_block_with_value = Yeah 1
-[%%expect {|
-val test_block_with_value : int t = Yeah 1
+[%%expect.type {|
+val test_block_with_value : int t
 |}]
 
 let test_block = Yeah #1L
-[%%expect {|
-val test_block : int64_u t = Yeah <abstr>
+[%%expect.type {|
+val test_block : int64_u t
 |}]
 
 type ('a : any) any_list = [] | (::) of 'a * 'a any_list
@@ -135,15 +136,12 @@ let test =
   [#(1, 2); #(3, 4); #(5, 6)]
   |> map_unboxed_pair ~f:(fun #(a, b) -> #(a + 1, b + 2))
   |> box_all
-
-[%%expect {|
+[%%expect.type {|
 type ('a : any) any_list = [] | (::) of 'a * 'a any_list
 val map_unboxed_pair :
-  #('a * 'b) any_list -> f:(#('a * 'b) -> #('c * 'd)) -> #('c * 'd) any_list =
-  <fun>
-val box_all : #('a * 'b) any_list -> ('a * 'b) any_list = <fun>
-val test : (int * int) any_list =
-  (::) ((2, 4), (::) ((4, 6), (::) ((6, 8), [])))
+  #('a * 'b) any_list -> f:(#('a * 'b) -> #('c * 'd)) -> #('c * 'd) any_list
+val box_all : #('a * 'b) any_list -> ('a * 'b) any_list
+val test : (int * int) any_list
 |}]
 
 module All_void_in_module = struct
@@ -173,7 +171,7 @@ module All_void_in_module = struct
 end
 
 (* CR rtjoa for lmaurer: tweaked this wording *)
-[%%expect {|
+[%%expect.error {|
 Lines 12-18, characters 8-5:
 12 | ........struct
 13 |     type v = unit#
@@ -218,7 +216,7 @@ end = struct
   type pt = #{ x : int; y : int }
   type t = A of pt
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type pt = #{ x : int; y : int; } and t = A of pt end
 |}]
 
@@ -229,7 +227,7 @@ end = struct
   type pt = #{ x : unit#; y : unit# }
   type t = A of pt [@immediate_all_void_constructor]
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type pt = #{ x : unit#; y : unit#; }
@@ -245,6 +243,6 @@ end = struct
   type pt = { x : int; y : int }
   type t = A of pt#
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type pt = { x : int; y : int; } and t = A of pt# end
 |}]

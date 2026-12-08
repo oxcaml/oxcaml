@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 [@@@ocaml.warning "+a"]
 
@@ -22,11 +23,12 @@ module M : sig end = struct
 
   let _ = Foo.create
 end;;
-[%%expect{|
-Line 14, characters 4-10:
-14 |     type t
+[%%expect.warn {|
+Line 16, characters 4-10:
+16 |     type t
          ^^^^^^
 Warning 34 [unused-type-declaration]: unused type "t".
-
+|}]
+[%%expect.type {|
 module M : sig end
 |}];;

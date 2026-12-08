@@ -1,12 +1,12 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class ['a] c = object constraint 'a = int method m (x: bool #c) = () end;;
-
-[%%expect{|
-Line 1, characters 0-72:
-1 | class ['a] c = object constraint 'a = int method m (x: bool #c) = () end;;
+[%%expect.error {|
+Line 3, characters 0-72:
+3 | class ['a] c = object constraint 'a = int method m (x: bool #c) = () end;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The class type "#c" is used with parameter(s) "bool ",
        whereas the class type definition constrains those parameters to be
@@ -14,8 +14,7 @@ Error: The class type "#c" is used with parameter(s) "bool ",
 |}]
 
 class ['a, 'b] c = object constraint 'a = int method m (x: (bool, 'b) #c) = () end;;
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-82:
 1 | class ['a, 'b] c = object constraint 'a = int method m (x: (bool, 'b) #c) = () end;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -25,8 +24,7 @@ Error: The class type "#c" is used with parameter(s) "(bool, 'b) ",
 |}]
 
 class c = object method m (x: #c) = int_of_string x#m end;;
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-57:
 1 | class c = object method m (x: #c) = int_of_string x#m end;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

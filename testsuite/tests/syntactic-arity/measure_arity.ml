@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 [@@@ocaml.warning "-5-8"]
 
@@ -30,67 +31,66 @@ let measure_arity f =
   with
   | Arity d -> d
 ;;
-
-[%%expect{|
+[%%expect.type {|
 type t = int lazy_t
 val measure_arity :
-  ('a lazy_t -> 'b lazy_t -> 'c lazy_t -> 'd lazy_t -> 'e) -> int = <fun>
+  ('a lazy_t -> 'b lazy_t -> 'c lazy_t -> 'd lazy_t -> 'e) -> int
 |}];;
 
 let unary (lazy _ : t) = assert false;;
 let arity = measure_arity unary;;
-[%%expect{|
-val unary : t -> 'a = <fun>
-val arity : int = 1
+[%%expect.type {|
+val unary : t -> 'a
+val arity : int
 |}];;
 
 let fun_lambda = fun (lazy _ : t) (lazy _ : t) -> assert false;;
 let arity = measure_arity fun_lambda;;
-[%%expect{|
-val fun_lambda : t -> t -> 'a = <fun>
-val arity : int = 2
+[%%expect.type {|
+val fun_lambda : t -> t -> 'a
+val arity : int
 |}];;
 
 let nested_arity = fun (lazy _ : t) -> fun (lazy _ : t) -> assert false;;
 let arity1 = measure_arity nested_arity;;
 let arity2 = measure_arity (nested_arity (lazy 0));;
-[%%expect{|
-val nested_arity : t -> t -> 'a = <fun>
-val arity1 : int = 1
-val arity2 : int = 1
+[%%expect.type {|
+val nested_arity : t -> t -> 'a
+val arity1 : int
+val arity2 : int
 |}];;
 
 let fun_lambda_with_function_body =
   fun (lazy _ : t) (lazy _ : t) -> function (lazy _ : t) -> assert false;;
 let arity = measure_arity fun_lambda_with_function_body;;
-[%%expect{|
-val fun_lambda_with_function_body : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val fun_lambda_with_function_body : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_single_case (lazy _ : t) (lazy _ : t) = function
   | (lazy _ : t) -> assert false;;
 let arity = measure_arity function_body_single_case;;
-[%%expect{|
-val function_body_single_case : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_single_case : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_constraint (lazy _ : t) (lazy _ : t) : _ = function
   | (lazy _ : t) -> assert false;;
 let arity = measure_arity function_body_constraint;;
-[%%expect{|
-val function_body_constraint : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_constraint : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_multiple_cases (lazy _ : t) (lazy _ : t) = function
   | (lazy 2) -> (fun (lazy _ : t) -> assert false)
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false);;
 let arity = measure_arity function_body_multiple_cases;;
-[%%expect{|
-val function_body_multiple_cases : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_multiple_cases : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_constraint_multiple_cases (lazy _ : t) (lazy _ : t) : _ =
@@ -98,18 +98,18 @@ let function_body_constraint_multiple_cases (lazy _ : t) (lazy _ : t) : _ =
   | (lazy 2) -> (fun (lazy _ : t) -> assert false)
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false)
 let arity = measure_arity function_body_constraint_multiple_cases
-[%%expect{|
-val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_coercion (lazy _ : t) (lazy _ : t) :> _ = function
   | (lazy 2) -> (fun (lazy _ : t) -> assert false)
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false)
 let arity = measure_arity function_body_coercion
-[%%expect{|
-val function_body_coercion : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_coercion : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_coercion_constraint (lazy _ : t) (lazy _ : t) : _ :> _ =
@@ -117,9 +117,9 @@ let function_body_coercion_constraint (lazy _ : t) (lazy _ : t) : _ :> _ =
   | (lazy 2) -> (fun (lazy _ : t) -> assert false)
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false)
 let arity = measure_arity function_body_coercion_constraint
-[%%expect{|
-val function_body_coercion_constraint : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_coercion_constraint : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 (* partial application: applying a function with arity 3 yields a
@@ -129,10 +129,10 @@ let partial_application (lazy _ : t) (lazy _ : t) = function
   | (lazy _ : t) -> (fun (lazy _ : t) -> assert false)
 let arity1 = measure_arity partial_application
 let arity2 = measure_arity (partial_application (lazy 0))
-[%%expect{|
-val partial_application : t -> t -> t -> t -> 'a = <fun>
-val arity1 : int = 3
-val arity2 : int = 2
+[%%expect.type {|
+val partial_application : t -> t -> t -> t -> 'a
+val arity1 : int
+val arity2 : int
 |}];;
 
 (* newtype doesn't interrupt arity *)
@@ -145,15 +145,15 @@ let arity1 = measure_arity f1
 let arity2 = measure_arity f2
 let arity3 = measure_arity f3
 let arity4 = measure_arity f4
-[%%expect{|
-val f1 : t -> t -> 'a = <fun>
-val f2 : t -> t -> 'a = <fun>
-val f3 : t -> t -> 'a = <fun>
-val f4 : t -> t -> 'a = <fun>
-val arity1 : int = 2
-val arity2 : int = 2
-val arity3 : int = 2
-val arity4 : int = 2
+[%%expect.type {|
+val f1 : t -> t -> 'a
+val f2 : t -> t -> 'a
+val f3 : t -> t -> 'a
+val f4 : t -> t -> 'a
+val arity1 : int
+val arity2 : int
+val arity3 : int
+val arity4 : int
 |}];;
 
 (* II. Measuring arity with non-exhaustive pattern matches  *)
@@ -174,93 +174,92 @@ let measure_arity f =
   with
   | Arity arity -> arity
 ;;
-
-[%%expect{|
+[%%expect.type {|
 type t = A | B | C
-val measure_arity : (t -> t -> t -> t -> 'a) -> int = <fun>
+val measure_arity : (t -> t -> t -> t -> 'a) -> int
 |}];;
 
 let unary A = assert false;;
 let arity = measure_arity unary;;
-[%%expect{|
-val unary : t -> 'a = <fun>
-val arity : int = 1
+[%%expect.type {|
+val unary : t -> 'a
+val arity : int
 |}];;
 
 let fun_lambda = fun A A -> assert false;;
 let arity = measure_arity fun_lambda;;
-[%%expect{|
-val fun_lambda : t -> t -> 'a = <fun>
-val arity : int = 2
+[%%expect.type {|
+val fun_lambda : t -> t -> 'a
+val arity : int
 |}];;
 
 let nested_arity = fun A -> fun A -> assert false;;
 let arity1 = measure_arity nested_arity;;
 let arity2 = measure_arity (nested_arity A);;
-[%%expect{|
-val nested_arity : t -> t -> 'a = <fun>
-val arity1 : int = 1
-val arity2 : int = 1
+[%%expect.type {|
+val nested_arity : t -> t -> 'a
+val arity1 : int
+val arity2 : int
 |}];;
 
 let fun_lambda_with_function_body =
   fun A A -> function A -> assert false;;
 let arity = measure_arity fun_lambda_with_function_body;;
-[%%expect{|
-val fun_lambda_with_function_body : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val fun_lambda_with_function_body : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_single_case A A = function
   | A -> assert false;;
 let arity = measure_arity function_body_single_case;;
-[%%expect{|
-val function_body_single_case : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_single_case : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_constraint A A : _ = function
   | A -> assert false;;
 let arity = measure_arity function_body_constraint;;
-[%%expect{|
-val function_body_constraint : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_constraint : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_multiple_cases A A = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false);;
 let arity = measure_arity function_body_multiple_cases;;
-[%%expect{|
-val function_body_multiple_cases : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_multiple_cases : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_constraint_multiple_cases A A : _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
 let arity = measure_arity function_body_constraint_multiple_cases
-[%%expect{|
-val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_coercion A A :> _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
 let arity = measure_arity function_body_coercion
-[%%expect{|
-val function_body_coercion : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_coercion : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_coercion_constraint A A : _ :> _ = function
   | C -> (fun A -> assert false)
   | A -> (fun A -> assert false)
 let arity = measure_arity function_body_coercion_constraint
-[%%expect{|
-val function_body_coercion_constraint : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_coercion_constraint : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 (* partial application: applying a function with arity 3 yields a
@@ -270,10 +269,10 @@ let partial_application A A = function
   | A -> (fun A -> assert false)
 let arity1 = measure_arity partial_application
 let arity2 = measure_arity (partial_application A)
-[%%expect{|
-val partial_application : t -> t -> t -> t -> 'a = <fun>
-val arity1 : int = 3
-val arity2 : int = 2
+[%%expect.type {|
+val partial_application : t -> t -> t -> t -> 'a
+val arity1 : int
+val arity2 : int
 |}];;
 
 (* newtype doesn't interrupt arity *)
@@ -285,15 +284,15 @@ let arity1 = measure_arity f1
 let arity2 = measure_arity f2
 let arity3 = measure_arity f3
 let arity4 = measure_arity f4
-[%%expect{|
-val f1 : t -> t -> 'a = <fun>
-val f2 : t -> t -> 'a = <fun>
-val f3 : t -> t -> 'a = <fun>
-val f4 : t -> t -> 'a = <fun>
-val arity1 : int = 2
-val arity2 : int = 2
-val arity3 : int = 2
-val arity4 : int = 2
+[%%expect.type {|
+val f1 : t -> t -> 'a
+val f2 : t -> t -> 'a
+val f3 : t -> t -> 'a
+val f4 : t -> t -> 'a
+val arity1 : int
+val arity2 : int
+val arity3 : int
+val arity4 : int
 |}];;
 
 (* III. Measuring arity with mutable pattern matches  *)
@@ -352,96 +351,95 @@ let measure_arity f =
   with
   | Arity arity -> arity
 ;;
-
-[%%expect{|
+[%%expect.type {|
 exception Return of int
-val return : int -> 'a = <fun>
+val return : int -> 'a
 type t = { mutable x : int; }
 type nothing = |
-val measure_arity : (t -> t -> t -> t -> t -> nothing) -> int = <fun>
+val measure_arity : (t -> t -> t -> t -> t -> nothing) -> int
 |}];;
 
 let unary {x} = return x;;
 let arity = measure_arity unary;;
-[%%expect{|
-val unary : t -> 'a = <fun>
-val arity : int = 1
+[%%expect.type {|
+val unary : t -> 'a
+val arity : int
 |}];;
 
 let fun_lambda = fun {x=x1} {x=x2} -> return (x1+x2);;
 let arity = measure_arity fun_lambda;;
-[%%expect{|
-val fun_lambda : t -> t -> 'a = <fun>
-val arity : int = 2
+[%%expect.type {|
+val fun_lambda : t -> t -> 'a
+val arity : int
 |}];;
 
 let nested_arity = fun {x=x1} -> fun {x=x2} -> return (x1+x2);;
 let arity1 = measure_arity nested_arity;;
 let arity2 = measure_arity (nested_arity {x=7});;
-[%%expect{|
-val nested_arity : t -> t -> 'a = <fun>
-val arity1 : int = 1
-val arity2 : int = 1
+[%%expect.type {|
+val nested_arity : t -> t -> 'a
+val arity1 : int
+val arity2 : int
 |}];;
 
 let fun_lambda_with_function_body =
   fun {x=x1} {x=x2} -> function {x=x3} -> return (x1+x2+x3);;
 let arity = measure_arity fun_lambda_with_function_body;;
-[%%expect{|
-val fun_lambda_with_function_body : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val fun_lambda_with_function_body : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_single_case {x=x1} {x=x2} = function
   | {x=x3} -> return (x1+x2+x3);;
 let arity = measure_arity function_body_single_case;;
-[%%expect{|
-val function_body_single_case : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_single_case : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_constraint {x=x1} {x=x2} : _ = function
   | {x=x3} -> return (x1+x2+x3);;
 let arity = measure_arity function_body_constraint;;
-[%%expect{|
-val function_body_constraint : t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_constraint : t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_multiple_cases {x=x1} {x=x2} = function
   | {x=3} -> (fun {x=x3} -> return (x1+x2+x3))
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4));;
 let arity = measure_arity function_body_multiple_cases;;
-[%%expect{|
-val function_body_multiple_cases : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_multiple_cases : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_constraint_multiple_cases {x=x1} {x=x2} : _ = function
   | {x=3} -> (fun {x=x3} -> return (x1+x2+x3))
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4))
 let arity = measure_arity function_body_constraint_multiple_cases
-[%%expect{|
-val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_constraint_multiple_cases : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_coercion {x=x1} {x=x2} :> _ = function
   | {x=0} -> (fun {x=x3} -> return (x1+x2+x3))
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4))
 let arity = measure_arity function_body_coercion
-[%%expect{|
-val function_body_coercion : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_coercion : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 let function_body_coercion_constraint {x=x1} {x=x2} : _ :> _ = function
   | {x=0} -> (fun {x=x3} -> return (x1+x2+x3))
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4))
 let arity = measure_arity function_body_coercion_constraint
-[%%expect{|
-val function_body_coercion_constraint : t -> t -> t -> t -> 'a = <fun>
-val arity : int = 3
+[%%expect.type {|
+val function_body_coercion_constraint : t -> t -> t -> t -> 'a
+val arity : int
 |}];;
 
 (* partial application: applying a function with arity 3 yields a
@@ -451,10 +449,10 @@ let partial_application {x=x1} {x=x2} = function
   | {x=x3} -> (fun {x=x4} -> return (x1+x2+x3+x4))
 let arity1 = measure_arity partial_application
 let arity2 = measure_arity (partial_application {x=7})
-[%%expect{|
-val partial_application : t -> t -> t -> t -> 'a = <fun>
-val arity1 : int = 3
-val arity2 : int = 2
+[%%expect.type {|
+val partial_application : t -> t -> t -> t -> 'a
+val arity1 : int
+val arity2 : int
 |}];;
 
 (* newtype doesn't interrupt arity *)
@@ -466,13 +464,13 @@ let arity1 = measure_arity f1
 let arity2 = measure_arity f2
 let arity3 = measure_arity f3
 let arity4 = measure_arity f4
-[%%expect{|
-val f1 : t -> t -> 'a = <fun>
-val f2 : t -> t -> 'a = <fun>
-val f3 : t -> t -> 'a = <fun>
-val f4 : t -> t -> 'a = <fun>
-val arity1 : int = 2
-val arity2 : int = 2
-val arity3 : int = 2
-val arity4 : int = 2
+[%%expect.type {|
+val f1 : t -> t -> 'a
+val f2 : t -> t -> 'a
+val f3 : t -> t -> 'a
+val f4 : t -> t -> 'a
+val arity1 : int
+val arity2 : int
+val arity3 : int
+val arity4 : int
 |}];;

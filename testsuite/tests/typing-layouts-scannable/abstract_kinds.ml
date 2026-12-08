@@ -1,15 +1,16 @@
 (* TEST
  flags = "-extension layouts_alpha -w -181";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : any non_pointer) require_non_pointer
-[%%expect{|
+[%%expect.type {|
 type ('a : any non_pointer) require_non_pointer
 |}]
 
 type ('a : any non_null) require_non_null
-[%%expect{|
+[%%expect.type {|
 type ('a : any non_null) require_non_null
 |}]
 
@@ -17,7 +18,7 @@ type ('a : any non_null) require_non_null
 kind_ k = value
 type t : k non_pointer
 type check = t require_non_pointer
-[%%expect{|
+[%%expect.type {|
 kind_ k = value
 type t : value non_pointer
 type check = t require_non_pointer
@@ -27,7 +28,7 @@ type check = t require_non_pointer
 kind_ k
 type t : k non_pointer
 type check = t require_non_pointer
-[%%expect{|
+[%%expect.type {|
 kind_ k
 type t : k non_pointer
 type check = t require_non_pointer
@@ -37,7 +38,7 @@ type check = t require_non_pointer
 kind_ k2
 type t2 : k2 mod non_pointer
 type check2 = t2 require_non_pointer
-[%%expect{|
+[%%expect.type {|
 kind_ k2
 type t2 : k2 non_pointer
 type check2 = t2 require_non_pointer
@@ -47,7 +48,7 @@ type check2 = t2 require_non_pointer
 kind_ kn = value_or_null
 type tn : kn non_null
 type checkn = tn require_non_null
-[%%expect{|
+[%%expect.type {|
 kind_ kn = value_or_null
 type tn : value_maybe_separable
 type checkn = tn require_non_null
@@ -57,7 +58,7 @@ type checkn = tn require_non_null
 kind_ kn
 type tn : kn non_null
 type checkn = tn require_non_null
-[%%expect{|
+[%%expect.type {|
 kind_ kn
 type tn : kn non_null
 type checkn = tn require_non_null
@@ -67,7 +68,7 @@ type checkn = tn require_non_null
 kind_ kn2
 type tn2 : kn2 mod non_null
 type checkn2 = tn2 require_non_null
-[%%expect{|
+[%%expect.type {|
 kind_ kn2
 type tn2 : kn2 non_null
 type checkn2 = tn2 require_non_null
@@ -81,7 +82,7 @@ module type S = sig
   type ('a : any) ab = 'a a * 'a b
   val f : ('a : k mod separable). 'a a -> 'a b
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     kind_ k
@@ -101,7 +102,7 @@ module type Bad = sig
   type (_ : k) b
   val f : ('a : k mod separable). 'a a -> 'a b
 end
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 10-46:
 5 |   val f : ('a : k mod separable). 'a a -> 'a b
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -112,7 +113,7 @@ Error: The universal type variable 'a was declared to have kind k separable.
 
 (* Substitution *)
 module type S_float64 = S with kind_ k = float64
-[%%expect{|
+[%%expect.type {|
 module type S_float64 =
   sig
     kind_ k = float64
@@ -124,7 +125,7 @@ module type S_float64 =
 |}]
 
 module type S_value = S with kind_ k = value
-[%%expect{|
+[%%expect.type {|
 module type S_value =
   sig
     kind_ k = value
@@ -136,7 +137,7 @@ module type S_value =
 |}]
 
 module type S_any = S with kind_ k = any
-[%%expect{|
+[%%expect.type {|
 module type S_any =
   sig
     kind_ k = any
@@ -149,7 +150,7 @@ module type S_any =
 
 kind_ k2
 module type S_k2 = S with kind_ k = k2
-[%%expect{|
+[%%expect.type {|
 kind_ k2
 module type S_k2 =
   sig
@@ -163,7 +164,7 @@ module type S_k2 =
 
 kind_ k2 = value non_float
 module type S_k2 = S with kind_ k = k2
-[%%expect{|
+[%%expect.type {|
 kind_ k2 = value non_float
 module type S_k2 =
   sig
@@ -177,7 +178,7 @@ module type S_k2 =
 
 (* Destructive substitution *)
 module type S_float64 = S with kind_ k := float64
-[%%expect{|
+[%%expect.type {|
 module type S_float64 =
   sig
     type (_ : any separable) a
@@ -188,7 +189,7 @@ module type S_float64 =
 |}]
 
 module type S_value = S with kind_ k := value
-[%%expect{|
+[%%expect.type {|
 module type S_value =
   sig
     type (_ : any separable) a
@@ -199,7 +200,7 @@ module type S_value =
 |}]
 
 module type S_any = S with kind_ k := any
-[%%expect{|
+[%%expect.type {|
 module type S_any =
   sig
     type (_ : any separable) a
@@ -211,7 +212,7 @@ module type S_any =
 
 kind_ k2
 module type S_k2 = S with kind_ k := k2
-[%%expect{|
+[%%expect.type {|
 kind_ k2
 module type S_k2 =
   sig
@@ -224,7 +225,7 @@ module type S_k2 =
 
 kind_ k2 = value non_float
 module type S_k2 = S with kind_ k := k2
-[%%expect{|
+[%%expect.type {|
 kind_ k2 = value non_float
 module type S_k2 =
   sig
@@ -243,7 +244,7 @@ module type S = sig
   type ('a : any) ab = 'a a * 'a b
   val f : ('a : k mod non_float non_null). 'a a -> 'a b
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     kind_ k
@@ -262,7 +263,7 @@ module type S = sig
   type ('a : any) ab = 'a a * 'a b
   val f : ('a : k mod non_float non_null). 'a a -> 'a b
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     kind_ k
@@ -277,7 +278,7 @@ module type S =
 kind_ k
 kind_ k2 = k mod separable
 kind_ k3 = k2 mod non_null
-[%%expect{|
+[%%expect.type {|
 kind_ k
 kind_ k2 = k separable
 kind_ k3 = k separable non_null
@@ -291,14 +292,16 @@ module type Incompatible = sig
   type ('a : k mod non_null) a
   val f : ('a : k mod separable). 'a a -> 'a a
 end
-[%%expect{|
-kind_ k
+[%%expect.error {|
 Line 4, characters 10-46:
 4 |   val f : ('a : k mod separable). 'a a -> 'a a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k separable non_null
          because of the definition of a at line 3, characters 2-30.
+|}]
+[%%expect.type {|
+kind_ k
 |}]
 
 (* Recursive jkind cycle reporting *)
@@ -307,7 +310,7 @@ module rec M : sig
 end = struct
   kind_ k = M.k separable
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec M : sig
 2 |   kind_ k = M.k separable
@@ -323,7 +326,7 @@ module rec M : sig
 end = struct
   kind_ k = M.k separable mod global
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-5, characters 0-3:
 1 | module rec M : sig
 2 |   kind_ k = M.k separable mod global

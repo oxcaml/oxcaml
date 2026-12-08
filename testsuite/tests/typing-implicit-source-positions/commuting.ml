@@ -1,75 +1,65 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let pos_a : lexing_position = {Lexing.dummy_pos with pos_fname = "a"};;
 let pos_b : lexing_position = {Lexing.dummy_pos with pos_fname = "b"};;
-[%%expect{|
-val pos_a : lexing_position =
-  {pos_fname = "a"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1}
-val pos_b : lexing_position =
-  {pos_fname = "b"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1}
+[%%expect.type {|
+val pos_a : lexing_position
+val pos_b : lexing_position
 |}]
 
 let f = fun ~(a:[%call_pos]) ~(b:[%call_pos]) () -> a, b
-[%%expect{|
+[%%expect.type {|
 val f :
-  a:[%call_pos] -> b:[%call_pos] -> unit -> lexing_position * lexing_position =
-  <fun>
+  a:[%call_pos] -> b:[%call_pos] -> unit -> lexing_position * lexing_position
 |}]
 
 let _ = f ~b:pos_b ~a:pos_a () ;;
-[%%expect{|
-- : lexing_position * lexing_position =
-({pos_fname = "a"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1},
- {pos_fname = "b"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1})
+[%%expect.type {|
+- : lexing_position * lexing_position
 |}]
 
 (* Partial application *)
 let x = f ~b:pos_b ;;
 let y = x ~a:pos_a ;;
 let z = y () ;;
-[%%expect {|
-val x : a:[%call_pos] -> unit -> lexing_position * lexing_position = <fun>
-val y : unit -> lexing_position * lexing_position = <fun>
-val z : lexing_position * lexing_position =
-  ({pos_fname = "a"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1},
-   {pos_fname = "b"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1})
+[%%expect.type {|
+val x : a:[%call_pos] -> unit -> lexing_position * lexing_position
+val y : unit -> lexing_position * lexing_position
+val z : lexing_position * lexing_position
 |}]
 
 let g = fun ~(a:[%call_pos]) ?(c = 0) ~(b:[%call_pos]) () -> a, b, c
-[%%expect{|
+[%%expect.type {|
 val g :
   a:[%call_pos] ->
-  ?c:int -> b:[%call_pos] -> unit -> lexing_position * lexing_position * int =
-  <fun>
+  ?c:int -> b:[%call_pos] -> unit -> lexing_position * lexing_position * int
 |}]
 
 let _ = g ~b:pos_b ~a:pos_a () ;;
-[%%expect{|
-- : lexing_position * lexing_position * int =
-({pos_fname = "a"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1},
- {pos_fname = "b"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1}, 0)
+[%%expect.type {|
+- : lexing_position * lexing_position * int
 |}]
 
 let h = fun ~(a:[%call_pos]) ~(b:int) () -> a, b
-[%%expect{|
-val h : a:[%call_pos] -> b:int -> unit -> lexing_position * int = <fun>
+[%%expect.type {|
+val h : a:[%call_pos] -> b:int -> unit -> lexing_position * int
 |}]
 
 let _ = h ~b:0 ~a:pos_a ();;
-[%%expect{|
-- : lexing_position * int =
-({pos_fname = "a"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1}, 0)
+[%%expect.type {|
+- : lexing_position * int
 |}]
 
 let k = fun ~(a:int) ~(a:[%call_pos])() -> a
-[%%expect{|
-val k : a:int -> a:[%call_pos] -> unit -> lexing_position = <fun>
+[%%expect.type {|
+val k : a:int -> a:[%call_pos] -> unit -> lexing_position
 |}]
 
 let _ = k ~a:Lexing.dummy_pos ~a:0 ();;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 13-29:
 1 | let _ = k ~a:Lexing.dummy_pos ~a:0 ();;
                  ^^^^^^^^^^^^^^^^
@@ -78,14 +68,13 @@ Error: The value "Lexing.dummy_pos" has type "Lexing.position" = "lexing_positio
 |}]
 
 let _ = k ~a:0 ~a:Lexing.dummy_pos ();;
-[%%expect{|
-- : Lexing.position =
-{Lexing.pos_fname = ""; pos_lnum = 0; pos_bol = 0; pos_cnum = -1}
+[%%expect.type {|
+- : Lexing.position
 |}]
 
 (* Labels on source positions can't commute in definitions *)
 let m : a:[%call_pos] -> b:[%call_pos] -> unit -> unit = fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> ()
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 57-103:
 1 | let m : a:[%call_pos] -> b:[%call_pos] -> unit -> unit = fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> ()
                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -100,7 +89,7 @@ class c ~(a : [%call_pos]) ~(b : [%call_pos]) () =
   object 
     method x = a, b
   end
-[%%expect{|
+[%%expect.type {|
 class c :
   a:[%call_pos] ->
   b:[%call_pos] ->
@@ -111,19 +100,17 @@ class c :
 let x = new c ~b:pos_b ;;
 let y = x ~a:pos_a ;;
 let a, b = (y ())#x ;;
-[%%expect{|
-val x : a:[%call_pos] -> unit -> c = <fun>
-val y : unit -> c = <fun>
-val a : lexing_position =
-  {pos_fname = "a"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1}
-val b : lexing_position =
-  {pos_fname = "b"; pos_lnum = 0; pos_bol = 0; pos_cnum = -1}
+[%%expect.type {|
+val x : a:[%call_pos] -> unit -> c
+val y : unit -> c
+val a : lexing_position
+val b : lexing_position
 |}]
 
 (* Labels on source positions can't commute in class definitions *)
 class m : a:[%call_pos] -> b:[%call_pos] -> unit -> object end =
   fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> object end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 6-56:
 2 |   fun ~(b:[%call_pos]) ~(a:[%call_pos]) () -> object end
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -139,7 +126,7 @@ class c :
   end = fun ~(a : [%call_pos]) ~b () -> object
     method x = a, b
   end
-[%%expect{|
+[%%expect.error {|
 Lines 4-6, characters 12-5:
 4 | ............~(a : [%call_pos]) ~b () -> object
 5 |     method x = a, b

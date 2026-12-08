@@ -1,6 +1,7 @@
 (* TEST
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let portable_use : _ @ portable -> unit = fun _ -> ()
 
@@ -13,19 +14,17 @@ let ( and* ) a b =
   match a, b with
   | Some a, Some b -> Some (a, b)
   | _ -> None
-
-[%%expect{|
-val portable_use : 'a @ portable -> unit = <fun>
-val ( let* ) : 'a ('b : any). 'a option -> ('a -> 'b option) -> 'b option =
-  <fun>
-val ( and* ) : 'a option -> 'b option -> ('a * 'b) option = <fun>
+[%%expect.type {|
+val portable_use : 'a @ portable -> unit
+val ( let* ) : 'a ('b : any). 'a option -> ('a -> 'b option) -> 'b option
+val ( and* ) : 'a option -> 'b option -> ('a * 'b) option
 |}]
 
 (* bindings are required to be legacy *)
 let foo () =
     let* a = ("hello" : @ local) in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 13-32:
 2 |     let* a = ("hello" : @ local) in
                  ^^^^^^^^^^^^^^^^^^^
@@ -36,7 +35,7 @@ let foo () =
     let* a = Some "hello"
     and* b = ("hello" : @ local) in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-32:
 3 |     and* b = ("hello" : @ local) in
                  ^^^^^^^^^^^^^^^^^^^
@@ -48,7 +47,7 @@ let foo () =
     let* a = Some (fun x -> x)
     and* b = Some (fun x -> x) in
     portable_use a
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 17-18:
 4 |     portable_use a
                      ^
@@ -62,7 +61,7 @@ let foo () =
     let* a = Some (fun x -> x)
     and* b = Some (fun x -> x) in
     portable_use b
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 17-18:
 4 |     portable_use b
                      ^
@@ -79,7 +78,7 @@ let foo () =
         ("hello" : @ local)
     in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 8-27:
 4 |         ("hello" : @ local)
             ^^^^^^^^^^^^^^^^^^^
@@ -92,7 +91,7 @@ let foo () =
         let* a = Some (fun x -> x) in
         fun x -> x
     )
-[%%expect{|
+[%%expect.error {|
 Lines 2-5, characters 17-5:
 2 | .................(
 3 |         let* a = Some (fun x -> x) in

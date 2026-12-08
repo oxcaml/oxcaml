@@ -1,10 +1,9 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
-module _ = struct end;;
-[%%expect{|
-|}];;
+module _ = struct end;;;;
 
 module rec A : sig
   type t = B.t
@@ -12,7 +11,7 @@ end = A
 and _ : sig type t = A.t end = struct type t = A.t end
 and B : sig type t end = B
 ;;
-[%%expect{|
+[%%expect.type {|
 module rec A : sig type t = B.t end
 and B : sig type t end
 |}]
@@ -27,13 +26,13 @@ module type S = sig
   and B : sig type t end
 end
 ;;
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig module rec A : sig type t = B.t end and B : sig type t end end
 |}]
 
 let f (module _ : S) = ()
 ;;
-[%%expect{|
-val f : (module S) -> unit = <fun>
+[%%expect.type {|
+val f : (module S) -> unit
 |}]

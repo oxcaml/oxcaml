@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Expected-type propagation into applications is a non-erasable typing
    change, so it is disabled when only erasable extensions are allowed:
@@ -13,14 +14,16 @@ type s = A | C
 let id x = x
 
 let _ = (id A : t), (id A : s)
-[%%expect{|
+[%%expect.error {|
+Line 12, characters 9-13:
+12 | let _ = (id A : t), (id A : s)
+              ^^^^
+Error: This expression has type "s" but an expression was expected of type "t"
+|}]
+[%%expect.type {|
 type t = A | B
 type s = A | C
-val id : 'a -> 'a = <fun>
-Line 6, characters 9-13:
-6 | let _ = (id A : t), (id A : s)
-             ^^^^
-Error: This expression has type "s" but an expression was expected of type "t"
+val id : 'a -> 'a
 |}]
 
 (* Coercing an application result still eliminates optional arguments. *)
@@ -28,20 +31,20 @@ Error: This expression has type "s" but an expression was expected of type "t"
 let with_optional x ?(opt = 0) () = x + opt
 let h : unit -> int = with_optional 1
 let () = assert (h () = 1)
-[%%expect{|
-val with_optional : int -> ?opt:int -> unit -> int = <fun>
-val h : unit -> int = <fun>
+[%%expect.type {|
+val with_optional : int -> ?opt:int -> unit -> int
+val h : unit -> int
 |}]
 
 (* Propagation must not introduce coercion into a pair component here. *)
 
 let with_default ?(opt = 0) x = opt + x
-[%%expect{|
-val with_default : ?opt:int -> int -> int = <fun>
+[%%expect.type {|
+val with_default : ?opt:int -> int -> int
 |}]
 
 let h : (int -> int) * int = (fun x -> x, 0) with_default
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-57:
 1 | let h : (int -> int) * int = (fun x -> x, 0) with_default
                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

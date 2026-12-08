@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'p pair = 'a * 'b constraint 'p = < left:'a; right:'b>
 
@@ -8,11 +9,11 @@ type 'p pair = 'a * 'b constraint 'p = < left:'a; right:'b>
 let error: 'left 'right.
   <left:'left; right:'right> pair -> <left:'right; right:'left> pair =
   fun (x,y) -> (y,x)
-[%%expect{|
+[%%expect.type {|
 type 'c pair = 'a * 'b constraint 'c = < left : 'a; right : 'b >
 val error :
   < left : 'left; right : 'right > pair ->
-  < left : 'right; right : 'left > pair = <fun>
+  < left : 'right; right : 'left > pair
 |}]
 
 (* Known problem with polymorphic methods *)
@@ -20,7 +21,7 @@ let foo :
   < m : 'left 'right. <left:'left; right:'right> pair >
    -> < m : 'left 'right. <left:'left; right:'right> pair >
 = fun x -> x
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 11-12:
 4 | = fun x -> x
                ^

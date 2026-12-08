@@ -1,8 +1,9 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 type t = { x : int; self : t };;
-[%%expect {|
+[%%expect.type {|
 type t = { x : int; self : t; }
 |}];;
 
@@ -23,9 +24,14 @@ and t = { x; self = t }
 let () = match u with
   | None -> assert false
   | Some {x = _; self} -> assert (self.x = t.x)
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 8-29:
 2 | and u = Some { t with x = 2 }
             ^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+
+Line 15, characters 15-16:
+15 | let () = match u with
+                    ^
+Error: Unbound value "u"
 |}];;

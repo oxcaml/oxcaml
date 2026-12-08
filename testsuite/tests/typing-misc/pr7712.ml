@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a or_error = string
 
@@ -12,9 +13,9 @@ type 'a t = ('a, 'a) t_
 let f : type a. a t -> a t = function
   | Bar -> Bar
 ;;
-[%%expect{|
+[%%expect.type {|
 type 'a or_error = string
 type ('a, 'b) t_ = Bar : ('a, 'a or_error) t_
 type 'a t = ('a, 'a) t_
-val f : 'a t -> 'a t = <fun>
+val f : 'a t -> 'a t
 |}];;

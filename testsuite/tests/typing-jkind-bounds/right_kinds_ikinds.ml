@@ -1,19 +1,20 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Test that "with" syntax isn't allowed in locations that expect a right-kind *)
 
 type ('a : immutable_data with int) t
-[%%expect {|
-Line 1, characters 31-34:
-1 | type ('a : immutable_data with int) t
+[%%expect.error {|
+Line 5, characters 31-34:
+5 | type ('a : immutable_data with int) t
                                    ^^^
 Error: 'with' syntax is not allowed on a right kind.
 |}]
 
 type 'a t = { x : ('a : value mod portable with int) }
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 48-51:
 1 | type 'a t = { x : ('a : value mod portable with int) }
                                                     ^^^
@@ -21,7 +22,7 @@ Error: 'with' syntax is not allowed on a right kind.
 |}]
 
 val foo : ('a : value mod portable with 'a). 'a -> unit
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 40-42:
 1 | val foo : ('a : value mod portable with 'a). 'a -> unit
                                             ^^
@@ -29,7 +30,7 @@ Error: 'with' syntax is not allowed on a right kind.
 |}]
 
 let foo (type a : value mod portable with int option) (x : a) = ()
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 42-52:
 1 | let foo (type a : value mod portable with int option) (x : a) = ()
                                               ^^^^^^^^^^
@@ -37,7 +38,7 @@ Error: 'with' syntax is not allowed on a right kind.
 |}]
 
 let foo (x : ('a : value mod portable with 'b)) (y : 'b) = ()
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 43-45:
 1 | let foo (x : ('a : value mod portable with 'b)) (y : 'b) = ()
                                                ^^

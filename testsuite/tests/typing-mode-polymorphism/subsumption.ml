@@ -1,7 +1,8 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M = struct
   let id x = x
@@ -9,7 +10,7 @@ module M = struct
   let compose f g x = f (g x)
   let curried a b c d = (a, b, c, d)
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     val id : 'a @ [< 'm] -> 'a @ [> 'm]
@@ -27,7 +28,7 @@ module M :
 |}]
 
 module M_self : module type of M = M
-[%%expect{|
+[%%expect.type {|
 module M_self :
   sig
     val id : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
@@ -51,7 +52,7 @@ module M_restruct : module type of M = struct
   let compose f g x = f (g x)
   let curried a b c d = (a, b, c, d)
 end
-[%%expect{|
+[%%expect.type {|
 module M_restruct :
   sig
     val id : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
@@ -72,7 +73,7 @@ module M_restruct :
 module type S = module type of M
 
 module M_via_sig : S = M
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val id : 'a @ [< 'm] -> 'a @ [> 'm] @@ stateless
@@ -94,9 +95,9 @@ module M_via_sig : S
 let use_portable (x @ portable) = x
 
 let use_local (x @ local) = ()
-[%%expect{|
-val use_portable : 'a @ [< 'm & portable] -> 'a @ [> 'm] = <fun>
-val use_local : 'a @ [> local] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_portable : 'a @ [< 'm & portable] -> 'a @ [> 'm]
+val use_local : 'a @ [> local] -> unit @ 'm
 |}]
 
 module Bounded = struct
@@ -112,18 +113,7 @@ module Bounded = struct
       incr r;
       !r
 end
-[%%expect{|
-module Bounded :
-  sig
-    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm]
-    val constrained_by_use :
-      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
-    val local_arg : 'a @ [> local] -> unit @ 'm
-    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm]
-    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased]
-    val tick : unit -> int @ [> dynamic]
-  end
-|}, Principal{|
+[%%expect.principal {|
 module Bounded :
   sig
     val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm]
@@ -135,22 +125,21 @@ module Bounded :
     val tick : unit -> int @ [> aliased nonportable stateful dynamic]
   end
 |}]
-
-module Bounded_self : module type of Bounded = Bounded
-[%%expect{|
-module Bounded_self :
+[%%expect.type {|
+module Bounded :
   sig
-    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm]
     val constrained_by_use :
       'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
-    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
-    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
-      stateless
-    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
-      stateless
+    val local_arg : 'a @ [> local] -> unit @ 'm
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm]
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased]
     val tick : unit -> int @ [> dynamic]
   end
-|}, Principal{|
+|}]
+
+module Bounded_self : module type of Bounded = Bounded
+[%%expect.principal {|
 module Bounded_self :
   sig
     val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
@@ -162,6 +151,20 @@ module Bounded_self :
     val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
       stateless
     val tick : unit -> int @ [> aliased nonportable stateful dynamic]
+  end
+|}]
+[%%expect.type {|
+module Bounded_self :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
+      stateless
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
+      stateless
+    val tick : unit -> int @ [> dynamic]
   end
 |}]
 
@@ -178,20 +181,7 @@ module Bounded_restruct : module type of Bounded = struct
       incr r;
       !r
 end
-[%%expect{|
-module Bounded_restruct :
-  sig
-    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
-    val constrained_by_use :
-      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
-    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
-    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
-      stateless
-    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
-      stateless
-    val tick : unit -> int @ [> dynamic]
-  end
-|}, Principal{|
+[%%expect.principal {|
 module Bounded_restruct :
   sig
     val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
@@ -205,27 +195,41 @@ module Bounded_restruct :
     val tick : unit -> int @ [> aliased nonportable stateful dynamic]
   end
 |}]
+[%%expect.type {|
+module Bounded_restruct :
+  sig
+    val annotated_arg : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless
+    val constrained_by_use :
+      'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]
+    val local_arg : 'a @ [> local] -> unit @ 'm @@ stateless
+    val two_axes : 'a @ [< 'm & global] -> 'b @ [< unique] -> 'a @ [> 'm] @@
+      stateless
+    val dup : 'a @ [< 'm & global many] -> 'a * 'a @ [> 'm | aliased] @@
+      stateless
+    val tick : unit -> int @ [> dynamic]
+  end
+|}]
 
 module Pass_stronger_sig : sig
   val f : 'a @ portable -> 'a
 end = struct
   let f x = x
 end
-[%%expect{|
+[%%expect.type {|
 module Pass_stronger_sig : sig val f : 'a @ portable -> 'a end
 |}]
 
 module Portable_arg = struct
   let f (x @ portable) = x
 end
-[%%expect{|
+[%%expect.type {|
 module Portable_arg : sig val f : 'a @ [< 'm & portable] -> 'a @ [> 'm] end
 |}]
 
 module More_general_than_portable : module type of Portable_arg = struct
   let f x = x
 end
-[%%expect{|
+[%%expect.type {|
 module More_general_than_portable :
   sig val f : 'a @ [< 'm & portable] -> 'a @ [> 'm] @@ stateless end
 |}]
@@ -233,14 +237,14 @@ module More_general_than_portable :
 module Local_arg = struct
   let f (x @ local) = ()
 end
-[%%expect{|
+[%%expect.type {|
 module Local_arg : sig val f : 'a @ [> local] -> unit @ 'm end
 |}]
 
 module More_general_than_local : module type of Local_arg = struct
   let f x = ()
 end
-[%%expect{|
+[%%expect.type {|
 module More_general_than_local :
   sig val f : 'a @ [> local] -> unit @ 'm @@ stateless end
 |}]
@@ -248,7 +252,7 @@ module More_general_than_local :
 module Use_constrained = struct
   let f x = use_portable x
 end
-[%%expect{|
+[%%expect.type {|
 module Use_constrained :
   sig val f : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic] end
 |}]
@@ -256,7 +260,7 @@ module Use_constrained :
 module More_general_than_use : module type of Use_constrained = struct
   let f x = x
 end
-[%%expect{|
+[%%expect.type {|
 module More_general_than_use :
   sig val f : 'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic] end
 |}]
@@ -264,14 +268,14 @@ module More_general_than_use :
 module Base = struct
   let f x = x
 end
-[%%expect{|
+[%%expect.type {|
 module Base : sig val f : 'a @ [< 'm] -> 'a @ [> 'm] end
 |}]
 
 module Fail_less_polymorphic_local : module type of Base = struct
   let f (x @ local) = x
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 59-3:
 1 | ...........................................................struct
 2 |   let f (x @ local) = x
@@ -293,7 +297,7 @@ Error: Signature mismatch:
 module Fail_less_polymorphic_unique : module type of Base = struct
   let f (x @ unique) = x
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 60-3:
 1 | ............................................................struct
 2 |   let f (x @ unique) = x
@@ -315,7 +319,7 @@ Error: Signature mismatch:
 module Fail_less_polymorphic_global : module type of Base = struct
   let f (x @ global) = x
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 60-3:
 1 | ............................................................struct
 2 |   let f (x @ global) = x
@@ -337,7 +341,7 @@ Error: Signature mismatch:
 module Fail_less_polymorphic_portable : module type of Base = struct
   let f (x @ portable) = x
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 62-3:
 1 | ..............................................................struct
 2 |   let f (x @ portable) = x
@@ -359,7 +363,7 @@ Error: Signature mismatch:
 module Producer = struct
   let f x y = y
 end
-[%%expect{|
+[%%expect.type {|
 module Producer :
   sig val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] end
 |}]
@@ -369,11 +373,10 @@ module Good_client : module type of Producer = struct
 end
 
 let keep = Good_client.f 1
-[%%expect{|
+[%%expect.type {|
 module Good_client :
   sig val f : 'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] @@ stateless end
-val keep : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic] =
-  <fun>
+val keep : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]
 |}]
 
 (* Without subsumption, the following inclusion is wrongly accepted and the
@@ -382,7 +385,7 @@ val keep : '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic] =
 module Bad_client : module type of Producer = struct
   let f (x @ local) y = y
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 46-3:
 1 | ..............................................struct
 2 |   let f (x @ local) y = y
@@ -410,7 +413,7 @@ module Fail_local_escapes : sig
 end = struct
   let f x = x
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f x = x
@@ -436,7 +439,7 @@ module Fail_arg_needs_portable : sig
 end = struct
   let f x = use_portable x
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f x = use_portable x
@@ -466,7 +469,7 @@ end = struct
     incr r;
     !r
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-9, characters 6-3:
 3 | ......struct
 4 |   let r = ref 0
@@ -488,7 +491,8 @@ Error: Signature mismatch:
          because it contains a usage (of the value "r" at line 7, characters 9-10)
          which is expected to be "uncontended".
        However, the second is "portable".
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Lines 3-9, characters 6-3:
 3 | ......struct
 4 |   let r = ref 0
@@ -524,7 +528,7 @@ end = struct
 
   let f x apply = apply x
 end
-[%%expect{|
+[%%expect.type {|
 module Self_simplified :
   sig val f : 'a @ local -> ('a @ local -> unit) -> unit end
 |}]
@@ -536,7 +540,7 @@ end = struct
 
   let f x apply = apply x
 end
-[%%expect{|
+[%%expect.type {|
 module Self_simplified_self :
   sig val f : 'a @ local -> ('a @ local -> unit) -> unit end
 |}]

@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 #syntax quotations on
 
@@ -18,11 +19,11 @@ let (f : <[
   <[fun f -> (
     f () (fun x -> <[$x + 1]>),
     f () (fun x -> <[Int.to_string $x]>))]>
-
-[%%expect {|
->> Fatal error: Translquote [at line 5, characters 8-9]:
-Splices cannot appear in type annotations inserted in quotations
-for higher-rank or package types.
-Uncaught exception: Misc.Fatal_error
-
+[%%expect.type {|
+val f :
+  <[
+   ('a 'b.
+      unit -> ('a expr -> 'b expr @ once) -> <[unit -> $('a) -> $('b)]> expr) ->
+   <[unit -> int -> int]> expr * <[unit -> int -> string]> expr]>
+  expr
 |}]

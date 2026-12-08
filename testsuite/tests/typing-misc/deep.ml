@@ -1,17 +1,18 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M : sig
   val x : bool * int
 end = struct
   let x = false , "not an int"
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let x = false , "not an int"
-5 | end
+[%%expect.error {|
+Lines 5-7, characters 6-3:
+5 | ......struct
+6 |   let x = false , "not an int"
+7 | end
 Error: Signature mismatch:
        Modules do not match:
          sig val x : bool * string end
@@ -30,7 +31,7 @@ module T : sig
 end = struct
   let f x = x + List.length [0.0, Some true]
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f x = x + List.length [0.0, Some true]
@@ -55,7 +56,7 @@ module T : sig
 end = struct
   let f : ('c list * 'd option  -> int) = assert false
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f : ('c list * 'd option  -> int) = assert false
@@ -79,7 +80,7 @@ module T : sig
 end = struct
   type t = bool * float
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = bool * float

@@ -1,9 +1,10 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type foo = int;;
-[%%expect{|
+[%%expect.type {|
 type foo = int
 |}]
 
@@ -12,7 +13,7 @@ class o =
     method x : foo = 10
     method y : int = this # x
   end;;
-[%%expect{|
+[%%expect.type {|
 class o : object method x : foo method y : int end
 |}]
 
@@ -22,7 +23,7 @@ class o =
     method x : foo = 10
     method y = (this # x : int)
   end;;
-[%%expect{|
+[%%expect.type {|
 class o : object method x : foo method y : int end
 |}]
 
@@ -33,6 +34,6 @@ class o =
     method x : int = (10 : int)
     method y = (this # x : foo)
   end;;
-[%%expect{|
+[%%expect.type {|
 class o : object method x : int method y : foo end
 |}]

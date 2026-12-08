@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 exception Exit
 
 let r = ref ""
@@ -10,12 +11,13 @@ let guarded f =
   | true | exception Exit when r := "hello"; true -> !r
   | _ -> "other"
 ;;
-
-[%%expect{|
-exception Exit
-val r : string ref = {contents = ""}
-Line 7, characters 4-25:
-7 |   | true | exception Exit when r := "hello"; true -> !r
+[%%expect.error {|
+Line 8, characters 4-25:
+8 |   | true | exception Exit when r := "hello"; true -> !r
         ^^^^^^^^^^^^^^^^^^^^^
 Error: Mixing value and exception patterns under when-guards is not supported.
+|}]
+[%%expect.type {|
+exception Exit
+val r : string ref
 |}]

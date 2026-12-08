@@ -1,86 +1,89 @@
 (* TEST
  flags = "-w +53-220";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests the typing around mutable() logic. *)
 
 (* By default, mutable implies all legacy modalities *)
 type r = {mutable s : string}
 let foo (s @ local) = exclave_ {s}
-[%%expect{|
-type r = { mutable s : string; }
-Line 2, characters 32-33:
-2 | let foo (s @ local) = exclave_ {s}
+[%%expect.error {|
+Line 7, characters 32-33:
+7 | let foo (s @ local) = exclave_ {s}
                                     ^
 Error: This value is "local"
        but is expected to be "global"
-         because it is the field "s" (with some modality) of the record at line 2, characters 31-34.
+         because it is the field "s" (with some modality) of the record at line 7, characters 31-34.
+|}]
+[%%expect.type {|
+type r = { mutable s : string; }
 |}]
 
 (* you can override those implied modalities *)
 type r = {mutable s : string @@ local}
 let foo (s @ local) = exclave_ {s}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ local; }
-val foo : string @ local -> r @ local = <fun>
+val foo : string @ local -> r @ local
 |}]
 
 type r = {mutable s : string @@ global}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string; }
 |}]
 
 type r = {mutable s : string @@ global yielding}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ yielding; }
 |}]
 
 type r = {mutable s : string @@ yielding global}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ yielding; }
 |}]
 
 type r = {mutable s : string @@ yielding}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ yielding; }
 |}]
 
 type r = {mutable s : string @@ local yielding}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ local; }
 |}]
 
 type r = {mutable s : string @@ yielding local}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ local; }
 |}]
 
 type r = {mutable s : string @@ local unyielding}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ local unyielding; }
 |}]
 
 type r = {mutable s : string @@ unyielding local}
-[%%expect{|
+[%%expect.type {|
 type r = { mutable s : string @@ local unyielding; }
 |}]
 
 type 'a r = {mutable s : 'a @@ local}
-[%%expect{|
+[%%expect.type {|
 type 'a r = { mutable s : 'a @@ local; }
 |}]
 
 (* We can now construct a local record using a local field. *)
 let foo (s @ local) = exclave_ {s}
-[%%expect{|
-val foo : 'a @ local -> 'a r @ local = <fun>
+[%%expect.type {|
+val foo : 'a @ local -> 'a r @ local
 |}]
 
 (* Mutation needs to be global *)
 let foo (r @ local) =
   r.s <- ("hello" : @ local)
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 9-28:
 2 |   r.s <- ("hello" : @ local)
              ^^^^^^^^^^^^^^^^^^^
@@ -88,7 +91,7 @@ Error: This value is "local" but is expected to be "global".
 |}]
 
 let foo (r @ local) = ref r.s
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-29:
 1 | let foo (r @ local) = ref r.s
                               ^^^
@@ -100,19 +103,19 @@ Error: This value is "local" to the parent region
 
 let foo (r @ local) =
   r.s <- "hello"
-[%%expect{|
-val foo : string r @ local -> unit = <fun>
+[%%expect.type {|
+val foo : string r @ local -> unit
 |}]
 
 (* We can still add modalities explicitly. But they might be omitted if they are
   the same as the mutable-implied ones. *)
 type r' = {mutable s' : string @@ global}
-[%%expect{|
+[%%expect.type {|
 type r' = { mutable s' : string; }
 |}]
 
 let foo (s' @ local) = exclave_ {s'}
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 33-35:
 1 | let foo (s' @ local) = exclave_ {s'}
                                      ^^
@@ -124,7 +127,7 @@ Error: This value is "local"
 (* mutable defaults to mutable(legacy = nonportable), so currently we can't construct a
    portable record (ignoring mode-crossing). *)
 let foo (s @ portable) = ({s} : _ @ portable)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-29:
 1 | let foo (s @ portable) = ({s} : _ @ portable)
                               ^^^
@@ -136,17 +139,17 @@ Error: This value is "nonportable" but is expected to be "portable".
    following to type check. Otherwise, new values in mutation are required to be
    [unique]. *)
 let foo r (s @ aliased) = r.s <- s
-[%%expect{|
-val foo : 'a r -> 'a -> unit = <fun>
+[%%expect.type {|
+val foo : 'a r -> 'a -> unit
 |}]
 
 let foo (s @ aliased) = ({s} : _ @ unique)
-[%%expect{|
-val foo : 'a -> 'a r = <fun>
+[%%expect.type {|
+val foo : 'a -> 'a r
 |}]
 
 let foo (r @ unique) = (r.s : _ @ unique)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 24-27:
 1 | let foo (r @ unique) = (r.s : _ @ unique)
                             ^^^
@@ -160,7 +163,7 @@ module M : sig
 end = struct
   type t = { mutable s : string }
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = { mutable s : string }
@@ -186,7 +189,7 @@ module M : sig
 end = struct
   type t = { mutable s : string @@ local}
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = { mutable s : string @@ local}
@@ -215,16 +218,16 @@ let r @ portable =
     a = 42 }
 (* mutable default to mutable(nonportable), but the field is integer and crosses
 modes *)
-[%%expect{|
+[%%expect.type {|
 type r = { f : string -> string; mutable a : int; }
-val r : r = {f = <fun>; a = 42}
+val r : r
 |}]
 
 let r @ portable =
   let r = {f = (fun x -> x); a = 42} in
   {r with f = (fun x -> x)}
-[%%expect{|
-val r : r = {f = <fun>; a = 42}
+[%%expect.type {|
+val r : r
 |}]
 
 type r =
@@ -235,21 +238,21 @@ let r @ portable =
     g = fun x -> x }
 (* mutable defaults to mutable(nonportable), but the field has modality and crosses
 modes. *)
-[%%expect{|
+[%%expect.type {|
 type r = { f : string -> string; mutable g : string -> string @@ portable; }
-val r : r = {f = <fun>; g = <fun>}
+val r : r
 |}]
 
 let r @ portable =
   let r = {f = (fun x -> x); g = fun x -> x} in
   {r with f = fun x -> x}
-[%%expect{|
-val r : r = {f = <fun>; g = <fun>}
+[%%expect.type {|
+val r : r
 |}]
 
 let r : int array @ portable = [| 42; 24 |]
-[%%expect{|
-val r : int array = [|42; 24|]
+[%%expect.type {|
+val r : int array
 |}]
 
 (* CR zqian: the following should pass but does not. Would have to shuffle
@@ -261,10 +264,12 @@ type 'a r =
 let r : int r @ portable =
   { f = (fun x -> x);
     a = 42 }
-[%%expect{|
-type 'a r = { f : string -> string; mutable a : 'a; }
+[%%expect.error {|
 Lines 6-7, characters 2-12:
 6 | ..{ f = (fun x -> x);
 7 |     a = 42 }
 Error: This value is "nonportable" but is expected to be "portable".
+|}]
+[%%expect.type {|
+type 'a r = { f : string -> string; mutable a : 'a; }
 |}]

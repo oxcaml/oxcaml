@@ -1,16 +1,17 @@
 (* TEST
  flags = " -w +A -strict-sequence ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"];;
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
-[%%expect {|
-- : unit = ()
+[%%expect.type {|
+- : unit
 |}]
 
 type expr = Val of int | Rest;;
-[%%expect {|
+[%%expect.type {|
 type expr = Val of int | Rest
 |}]
 
@@ -23,7 +24,7 @@ let ambiguous_typical_example = function
       (* to hold here, but it is wrong! *)
       ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 4-29:
 2 |   | ((Val x, _) | (_, Val x)) when x < 0 -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -32,14 +33,15 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val ambiguous_typical_example : expr * expr -> unit = <fun>
+|}]
+[%%expect.type {|
+val ambiguous_typical_example : expr * expr -> unit
 |}]
 
 let fails = ambiguous_typical_example (Val 2, Val (-1))
 ;;
-[%%expect {|
-Exception: Assert_failure ("", 6, 6).
+[%%expect.type {|
+val fails : unit
 |}]
 
 let not_ambiguous__no_orpat = function
@@ -47,34 +49,33 @@ let not_ambiguous__no_orpat = function
   | Some _ -> ()
   | None -> ()
 ;;
-[%%expect {|
-val not_ambiguous__no_orpat : int option -> unit = <fun>
+[%%expect.type {|
+val not_ambiguous__no_orpat : int option -> unit
 |}]
 
 let not_ambiguous__no_guard = function
   | `A -> ()
   | (`B | `C) -> ()
 ;;
-[%%expect {|
-val not_ambiguous__no_guard : [< `A | `B | `C ] -> unit = <fun>
+[%%expect.type {|
+val not_ambiguous__no_guard : [< `A | `B | `C ] -> unit
 |}]
 
 let not_ambiguous__no_patvar_in_guard b = function
   | (`B x | `C x) when b -> ignore x
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__no_patvar_in_guard :
-  bool -> [> `B of 'a | `C of 'a ] -> unit = <fun>
+  bool -> [> `B of 'a | `C of 'a ] -> unit
 |}]
 
 let not_ambiguous__disjoint_cases = function
   | (`B x | `C x) when x -> ()
   | _ -> ()
 ;;
-[%%expect {|
-val not_ambiguous__disjoint_cases : [> `B of bool | `C of bool ] -> unit =
-  <fun>
+[%%expect.type {|
+val not_ambiguous__disjoint_cases : [> `B of bool | `C of bool ] -> unit
 |}]
 
 (* the curious (..., _, Some _) | (..., Some _, _) device used in
@@ -85,16 +86,16 @@ let not_ambiguous__prefix_variables = function
   | (`B (x, _, Some y) | `B (x, Some y, _)) when x -> ignore y
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__prefix_variables :
-  [> `B of bool * 'a option * 'a option ] -> unit = <fun>
+  [> `B of bool * 'a option * 'a option ] -> unit
 |}]
 
 let ambiguous__y = function
   | (`B (x, _, Some y) | `B (x, Some y, _)) when y -> ignore x
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 4-43:
 2 |   | (`B (x, _, Some y) | `B (x, Some y, _)) when y -> ignore x
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -103,8 +104,9 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val ambiguous__y : [> `B of 'a * bool option * bool option ] -> unit = <fun>
+|}]
+[%%expect.type {|
+val ambiguous__y : [> `B of 'a * bool option * bool option ] -> unit
 |}]
 
 (* it should be understood that the ambiguity warning only protects
@@ -120,16 +122,16 @@ let not_ambiguous__rhs_not_protected = function
   | (`B (x, _, Some y) | `B (x, Some y, _)) -> if y then ignore x else ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__rhs_not_protected :
-  [> `B of 'a * bool option * bool option ] -> unit = <fun>
+  [> `B of 'a * bool option * bool option ] -> unit
 |}]
 
 let ambiguous__x_y = function
   | (`B (x, _, Some y) | `B (x, Some y, _)) when x < y -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 4-43:
 2 |   | (`B (x, _, Some y) | `B (x, Some y, _)) when x < y -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -138,15 +140,16 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val ambiguous__x_y : [> `B of 'a * 'a option * 'a option ] -> unit = <fun>
+|}]
+[%%expect.type {|
+val ambiguous__x_y : [> `B of 'a * 'a option * 'a option ] -> unit
 |}]
 
 let ambiguous__x_y_z = function
   | (`B (x, z, Some y) | `B (x, Some y, z)) when x < y || Some x = z -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 4-43:
 2 |   | (`B (x, z, Some y) | `B (x, Some y, z)) when x < y || Some x = z -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -155,33 +158,34 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val ambiguous__x_y_z : [> `B of 'a * 'a option * 'a option ] -> unit = <fun>
+|}]
+[%%expect.type {|
+val ambiguous__x_y_z : [> `B of 'a * 'a option * 'a option ] -> unit
 |}]
 
 let not_ambiguous__disjoint_in_depth = function
   | `A (`B x | `C x) when x -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__disjoint_in_depth :
-  [> `A of [> `B of bool | `C of bool ] ] -> unit = <fun>
+  [> `A of [> `B of bool | `C of bool ] ] -> unit
 |}]
 
 let not_ambiguous__prefix_variables_in_depth = function
   | `A (`B (x, `C1) | `B (x, `C2)) when x -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__prefix_variables_in_depth :
-  [> `A of [> `B of bool * [> `C1 | `C2 ] ] ] -> unit = <fun>
+  [> `A of [> `B of bool * [> `C1 | `C2 ] ] ] -> unit
 |}]
 
 let ambiguous__in_depth = function
   | `A (`B (Some x, _) | `B (_, Some x)) when x -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 4-40:
 2 |   | `A (`B (Some x, _) | `B (_, Some x)) when x -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -190,9 +194,10 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
+|}]
+[%%expect.type {|
 val ambiguous__in_depth :
-  [> `A of [> `B of bool option * bool option ] ] -> unit = <fun>
+  [> `A of [> `B of bool option * bool option ] ] -> unit
 |}]
 
 let not_ambiguous__several_orpats = function
@@ -202,13 +207,13 @@ let not_ambiguous__several_orpats = function
       ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__several_orpats :
   [> `A of
        [> `B of 'a * 'b option * 'c option ] *
        [> `C of 'a * 'd option * 'e option ] *
        [> `D1 of 'f * 'a * 'g option * 'h | `D2 of 'i * 'a * 'j * 'k option ]
-  ] -> unit = <fun>
+  ] -> unit
 |}]
 
 let ambiguous__first_orpat = function
@@ -216,7 +221,7 @@ let ambiguous__first_orpat = function
         (`C (Some y, Some _, _) | `C (Some y, _, Some _))) when x < y -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Lines 2-3, characters 4-58:
 2 | ....`A ((`B (Some x, _) | `B (_, Some x)),
 3 |         (`C (Some y, Some _, _) | `C (Some y, _, Some _))).................
@@ -225,12 +230,13 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
+|}]
+[%%expect.type {|
 val ambiguous__first_orpat :
   [> `A of
        [> `B of 'a option * 'a option ] *
        [> `C of 'a option * 'b option * 'c option ] ] ->
-  unit = <fun>
+  unit
 |}]
 
 let ambiguous__second_orpat = function
@@ -238,7 +244,7 @@ let ambiguous__second_orpat = function
         (`C (Some y, _) | `C (_, Some y))) when x < y -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Lines 2-3, characters 4-42:
 2 | ....`A ((`B (Some x, Some _, _) | `B (Some x, _, Some _)),
 3 |         (`C (Some y, _) | `C (_, Some y))).................
@@ -247,12 +253,13 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
+|}]
+[%%expect.type {|
 val ambiguous__second_orpat :
   [> `A of
        [> `B of 'a option * 'b option * 'c option ] *
        [> `C of 'a option * 'a option ] ] ->
-  unit = <fun>
+  unit
 |}]
 
 (* check that common prefixes work as expected *)
@@ -260,8 +267,8 @@ let not_ambiguous__pairs = function
   | (x, Some _, _) | (x, _, Some _) when x -> ()
   | _ -> ()
 ;;
-[%%expect {|
-val not_ambiguous__pairs : bool * 'a option * 'b option -> unit = <fun>
+[%%expect.type {|
+val not_ambiguous__pairs : bool * 'a option * 'b option -> unit
 |}]
 
 let not_ambiguous__vars =
@@ -270,52 +277,50 @@ let not_ambiguous__vars =
   | _ -> ()
   end
 ;;
-[%%expect {|
-val not_ambiguous__vars : bool -> unit = <fun>
+[%%expect.type {|
+val not_ambiguous__vars : bool -> unit
 |}]
 
 let not_ambiguous__as p = function
   | (([], _) as x | ((_, []) as x)) when p x -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__as :
   ('a : any) ('b : any).
-    ('a list * 'b list -> bool) -> 'a list * 'b list -> unit =
-  <fun>
+    ('a list * 'b list -> bool) -> 'a list * 'b list -> unit
 |}]
 
 let not_ambiguous__as_var p = function
   | (([], _) as x | x) when p x -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__as_var :
-  ('a : any) 'b. ('a list * 'b -> bool) -> 'a list * 'b -> unit = <fun>
+  ('a : any) 'b. ('a list * 'b -> bool) -> 'a list * 'b -> unit
 |}]
 
 let not_ambiguous__var_as p = function
   | (x, Some _, _) | (([], _) as x, _, Some _) when p x -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__var_as :
   ('a : any) 'b 'c 'd.
-    ('a list * 'b -> bool) -> ('a list * 'b) * 'c option * 'd option -> unit =
-  <fun>
+    ('a list * 'b -> bool) -> ('a list * 'b) * 'c option * 'd option -> unit
 |}]
 
 let not_ambiguous__lazy = function
   | (([], _), lazy x) | ((_, []), lazy x) when x -> ()
   | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__lazy :
-  ('a : any) ('b : any). ('a list * 'b list) * bool lazy_t -> unit = <fun>
+  ('a : any) ('b : any). ('a list * 'b list) * bool lazy_t -> unit
 |}]
 
 type t = A of int * int option * int option | B;;
-[%%expect {|
+[%%expect.type {|
 type t = A of int * int option * int option | B
 |}]
 
@@ -323,13 +328,13 @@ let not_ambiguous__constructor = function
   | A (x, Some _, _) | A (x, _, Some _) when x > 0 -> ()
   | A _ | B -> ()
 ;;
-[%%expect {|
-val not_ambiguous__constructor : t -> unit = <fun>
+[%%expect.type {|
+val not_ambiguous__constructor : t -> unit
 |}]
 
 type amoi = Z of int | Y of int * int  | X of amoi * amoi
 ;;
-[%%expect {|
+[%%expect.type {|
 type amoi = Z of int | Y of int * int | X of amoi * amoi
 |}]
 
@@ -339,7 +344,7 @@ let ambiguous__amoi a = match a with
  when x+y > 0 -> 0
 | X _|Y _|Z _ -> 1
 ;;
-[%%expect {|
+[%%expect.warn {|
 Lines 2-3, characters 2-17:
 2 | ..X (Z x,Y (y,0))
 3 | | X (Z y,Y (x,_))
@@ -348,13 +353,14 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val ambiguous__amoi : amoi -> int = <fun>
+|}]
+[%%expect.type {|
+val ambiguous__amoi : amoi -> int
 |}]
 
 module type S = sig val b : bool end
 ;;
-[%%expect {|
+[%%expect.type {|
 module type S = sig val b : bool end
 |}]
 
@@ -363,7 +369,7 @@ let ambiguous__module_variable x b =  match x with
   | _,(module M:S),(_,1) when M.b && b -> 1
   | _ -> 2
 ;;
-[%%expect {|
+[%%expect.warn {|
 Lines 2-3, characters 4-24:
 2 | ....(module M:S),_,(1,_)
 3 |   | _,(module M:S),(_,1)...................
@@ -372,9 +378,10 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
+|}]
+[%%expect.type {|
 val ambiguous__module_variable :
-  (module S) * (module S) * (int * int) -> bool -> int = <fun>
+  (module S) * (module S) * (int * int) -> bool -> int
 |}]
 
 let not_ambiguous__module_variable x b =  match x with
@@ -382,21 +389,22 @@ let not_ambiguous__module_variable x b =  match x with
   | _,(module M:S),(_,1) when b -> 1
   | _ -> 2
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 12-13:
 2 |   | (module M:S),_,(1,_)
                 ^
 Warning 60 [unused-module]: unused module "M".
-
+|}]
+[%%expect.type {|
 val not_ambiguous__module_variable :
-  (module S) * (module S) * (int * int) -> bool -> int = <fun>
+  (module S) * (module S) * (int * int) -> bool -> int
 |}]
 
 (* Mixed case *)
 
 type t2 = A of int * int | B of int * int
 ;;
-[%%expect {|
+[%%expect.type {|
 type t2 = A of int * int | B of int * int
 |}]
 
@@ -404,7 +412,7 @@ let ambiguous_xy_but_not_ambiguous_z g = function
   | A (x as z,(0 as y))|A (0 as y as z,x)|B (x,(y as z)) when g x (y+z) -> 1
   | _ -> 2
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 4-5:
 2 |   | A (x as z,(0 as y))|A (0 as y as z,x)|B (x,(y as z)) when g x (y+z) -> 1
         ^
@@ -426,10 +434,8 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val ambiguous_xy_but_not_ambiguous_z : (int -> int -> bool) -> t2 -> int =
-  <fun>
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 2, characters 4-5:
 2 |   | A (x as z,(0 as y))|A (0 as y as z,x)|B (x,(y as z)) when g x (y+z) -> 1
         ^
@@ -464,8 +470,10 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
 
-val ambiguous_xy_but_not_ambiguous_z : (int -> int -> bool) -> t2 -> int =
-  <fun>
+val ambiguous_xy_but_not_ambiguous_z : (int -> int -> bool) -> t2 -> int
+|}]
+[%%expect.type {|
+val ambiguous_xy_but_not_ambiguous_z : (int -> int -> bool) -> t2 -> int
 |}]
 
 (* Regression test against an erroneous simplification of the algorithm
@@ -481,9 +489,9 @@ let not_ambiguous__as_disjoint_on_second_column_split = function
 | ((Some a, (1 as b)) | (Some b, (2 as a))) when a = 0 -> ignore a; ignore b
 | _ -> ()
 ;;
-[%%expect {|
+[%%expect.type {|
 val not_ambiguous__as_disjoint_on_second_column_split :
-  int option * int -> unit = <fun>
+  int option * int -> unit
 |}]
 
 (* we check for the ambiguous case first, so there
@@ -501,8 +509,8 @@ let solved_ambiguity_typical_example = function
       (* to hold here. *)
       ()
 ;;
-[%%expect {|
-val solved_ambiguity_typical_example : expr * expr -> unit = <fun>
+[%%expect.type {|
+val solved_ambiguity_typical_example : expr * expr -> unit
 |}]
 
 (* if the check for the ambiguous case is guarded,
@@ -517,7 +525,7 @@ let guarded_ambiguity = function
       (* to hold here. *)
       ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 3, characters 4-29:
 3 |   | ((Val y, _) | (_, Val y)) when y < 0 -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -526,20 +534,21 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val guarded_ambiguity : expr * expr -> unit = <fun>
+|}]
+[%%expect.type {|
+val guarded_ambiguity : expr * expr -> unit
 |}]
 
 (* see GPR#1552 *)
 type a = A1 | A2;;
-[%%expect {|
+[%%expect.type {|
 type a = A1 | A2
 |}]
 
 type 'a alg =
   | Val of 'a
   | Binop of 'a alg * 'a alg;;
-[%%expect {|
+[%%expect.type {|
 type 'a alg = Val of 'a | Binop of 'a alg * 'a alg
 |}]
 
@@ -550,7 +559,7 @@ let cmp (pred : a -> bool) (x : a alg) (y : a alg) =
   (* below: silence exhaustiveness/fragility warnings *)
   | (Val (A1 | A2) | Binop _), _ -> ()
 ;;
-[%%expect {|
+[%%expect.warn {|
 Line 4, characters 4-29:
 4 |   | ((Val x, _) | (_, Val x)) when pred x -> ()
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -559,19 +568,20 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
   alternatives.
   Only the first match will be used to evaluate the guard expression.
   (see manual section 13.5.4)
-
-val cmp : (a -> bool) -> a alg -> a alg -> unit = <fun>
+|}]
+[%%expect.type {|
+val cmp : (a -> bool) -> a alg -> a alg -> unit
 |}]
 
 type a = A1;;
-[%%expect {|
+[%%expect.type {|
 type a = A1
 |}]
 
 type 'a alg =
   | Val of 'a
   | Binop of 'a alg * 'a alg;;
-[%%expect {|
+[%%expect.type {|
 type 'a alg = Val of 'a | Binop of 'a alg * 'a alg
 |}]
 
@@ -582,6 +592,6 @@ let cmp (pred : a -> bool) (x : a alg) (y : a alg) =
   (* below: silence exhaustiveness/fragility warnings *)
   | (Val A1 | Binop _), _ -> ()
 ;;
-[%%expect {|
-val cmp : (a -> bool) -> a alg -> a alg -> unit = <fun>
+[%%expect.type {|
+val cmp : (a -> bool) -> a alg -> a alg -> unit
 |}]

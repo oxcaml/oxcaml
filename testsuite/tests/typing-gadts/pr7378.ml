@@ -1,12 +1,13 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module X = struct
   type t =
     | A : 'a * 'b * ('a -> unit) -> t
 end;;
-[%%expect{|
+[%%expect.type {|
 module X : sig type t = A : 'a * 'b * ('a -> unit) -> t end
 |}]
 
@@ -14,7 +15,7 @@ module Y = struct
   type t = X.t =
     | A : 'a * 'b * ('b -> unit) -> t
 end;; (* should fail *)
-[%%expect{|
+[%%expect.error {|
 Lines 2-3, characters 2-37:
 2 | ..type t = X.t =
 3 |     | A : 'a * 'b * ('b -> unit) -> t

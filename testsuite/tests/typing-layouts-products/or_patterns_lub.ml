@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Regression tests for oxcaml/oxcaml#8118: [Parmatch.lub] was missing cases
    for unboxed records, [#()] and [#true]/[#false], which caused or-patterns
@@ -16,10 +17,10 @@ let f (c : t) (g : int -> bool) =
   | _ -> 3
 
 let result = f #{ a = 5; b = true } (fun _ -> false)
-[%%expect{|
+[%%expect.type {|
 type t = #{ a : int; b : bool; }
-val f : t -> (int -> bool) -> int = <fun>
-val result : int = 3
+val f : t -> (int -> bool) -> int
+val result : int
 |}]
 
 (* The same, for an implicit unboxed record. *)
@@ -32,10 +33,10 @@ let f (c : r#) (g : int -> bool) =
   | _ -> 3
 
 let result = f #{ c = 5; d = true } (fun _ -> false)
-[%%expect{|
+[%%expect.type {|
 type r = { c : int; d : bool; }
-val f : r# -> (int -> bool) -> int = <fun>
-val result : int = 3
+val f : r# -> (int -> bool) -> int
+val result : int
 |}]
 
 (* The same, for [#()]. *)
@@ -46,9 +47,9 @@ let f (c : #(int * unit# * bool)) (g : int -> bool) =
   | _ -> 3
 
 let result = f #(5, #(), true) (fun _ -> false)
-[%%expect{|
-val f : #(int * unit# * bool) -> (int -> bool) -> int = <fun>
-val result : int = 3
+[%%expect.type {|
+val f : #(int * unit# * bool) -> (int -> bool) -> int
+val result : int
 |}]
 
 (* An or-pattern over an unboxed record that caused a test on another
@@ -63,8 +64,8 @@ let f (c : #(bool * u * bool)) =
   | _ -> 4
 
 let result = f #(true, #{ a = 1 }, true)
-[%%expect{|
+[%%expect.type {|
 type u = #{ a : int; }
-val f : #(bool * u * bool) -> int = <fun>
-val result : int = 4
+val f : #(bool * u * bool) -> int
+val result : int
 |}]

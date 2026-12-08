@@ -1,15 +1,16 @@
 (* TEST
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests that classes/objects are sound wrt modes. *)
 
 let unique_use : 'a @ unique -> unit = fun _ -> ()
 
 let portable_use : 'a @ portable -> unit = fun _ -> ()
-[%%expect{|
-val unique_use : 'a @ unique -> unit = <fun>
-val portable_use : 'a @ portable -> unit = <fun>
+[%%expect.type {|
+val unique_use : 'a @ unique -> unit
+val portable_use : 'a @ portable -> unit
 |}]
 
 (* There is a closure_lock of legacy around a class. We test for comonadic and
@@ -23,7 +24,7 @@ let foo () =
         val k = s
     end
     end in ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 16-17:
 5 |         val k = s
                     ^
@@ -40,7 +41,7 @@ let foo () =
         val k = unique_use s
     end
     end in ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 27-28:
 5 |         val k = unique_use s
                                ^
@@ -53,7 +54,7 @@ Error: This value is "aliased"
 class cla = object
     val x = ("world" : _ @ local)
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 12-33:
 2 |     val x = ("world" : _ @ local)
                 ^^^^^^^^^^^^^^^^^^^^^
@@ -66,7 +67,7 @@ class cla = object
 
     method foo = portable_use x
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 30-31:
 4 |     method foo = portable_use x
                                   ^
@@ -79,7 +80,7 @@ class cla = object
 
     method foo = x <- ("world" : _ @ local)
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 22-43:
 4 |     method foo = x <- ("world" : _ @ local)
                           ^^^^^^^^^^^^^^^^^^^^^
@@ -93,8 +94,7 @@ end
 class type cla = object
     method m : string
 end
-
-[%%expect{|
+[%%expect.type {|
 class cla : object method m : string end
 class type cla = object method m : string end
 |}]
@@ -104,22 +104,22 @@ class type cla = object method m : string end
 (* crosses at method dispatch *)
 let foo (obj @ local) =
     obj#m
-[%%expect{|
-val foo : < m : 'a; .. > @ local -> 'a = <fun>
+[%%expect.type {|
+val foo : < m : 'a; .. > @ local -> 'a
 |}]
 
 (* crosses at function application *)
 let foo (obj @ local) =
     ref (obj : cla)
-[%%expect{|
-val foo : cla @ local -> cla ref = <fun>
+[%%expect.type {|
+val foo : cla @ local -> cla ref
 |}]
 
 (* crosses at binding site. This allows the closure to be global. *)
 let foo (obj : cla @ local) =
     ref (fun () -> let _ = obj in ())
-[%%expect{|
-val foo : cla @ local -> (unit -> unit) ref = <fun>
+[%%expect.type {|
+val foo : cla @ local -> (unit -> unit) ref
 |}]
 
 (* Objects don't cross monadic axes. Objects are defined at [uncontended]
@@ -127,7 +127,7 @@ val foo : cla @ local -> (unit -> unit) ref = <fun>
 let foo (obj : cla @ contended) =
     let _ @ uncontended = obj in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 26-29:
 2 |     let _ @ uncontended = obj in
                               ^^^
@@ -138,7 +138,7 @@ Error: This value is "contended" but is expected to be "uncontended".
 let u =
     let obj = new cla in
     portable_use obj#m
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-22:
 3 |     portable_use obj#m
                      ^^^^^
@@ -149,7 +149,7 @@ Error: This value is "nonportable" but is expected to be "portable".
 class cla = object
     method foo (x : unit -> unit) = portable_use x
 end
-[%%expect{|
+[%%expect.type {|
 class cla : object method foo : (unit -> unit) @ portable -> unit end
 |}]
 
@@ -158,7 +158,7 @@ let foo () =
     let x @ nonportable = fun x -> x in
     let o = new cla in
     o#foo x
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 10-11:
 4 |     o#foo x
               ^
@@ -170,7 +170,7 @@ Error: This value is "nonportable" but is expected to be "portable".
 let u =
     let foo () = new cla in
     portable_use foo
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-20:
 3 |     portable_use foo
                      ^^^
@@ -183,7 +183,7 @@ Error: This value is "nonportable"
 module type SC = sig
     class cla : object end
 end
-[%%expect{|
+[%%expect.type {|
 module type SC = sig class cla : object  end end
 |}]
 
@@ -194,15 +194,15 @@ let u =
         new M.cla
     in
     portable_use foo
-[%%expect{|
-val u : unit = ()
+[%%expect.type {|
+val u : unit
 |}]
 
 (* objects are always legacy *)
 let u =
     let obj = new cla in
     portable_use obj
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-20:
 3 |     portable_use obj
                      ^^^
@@ -212,7 +212,7 @@ Error: This value is "nonportable" but is expected to be "portable".
 let foo () =
     let x = object end in
     portable_use x
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-18:
 3 |     portable_use x
                      ^
@@ -224,7 +224,7 @@ class cla = object
         let o = {< >} in
         portable_use o
 end
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 21-22:
 4 |         portable_use o
                          ^

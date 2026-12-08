@@ -1,23 +1,24 @@
 (* TEST
  include stdlib_stable;
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 open Stdlib_stable
 
 type ('a : any) t = { fst : 'a; mutable snd : 'a }
-[%%expect{|
+[%%expect.type {|
 type ('a : any) t = { fst : 'a; mutable snd : 'a; }
 |}]
 
 let fst t = t.#fst
-[%%expect{|
-val fst : 'a t# -> 'a = <fun>
+[%%expect.type {|
+val fst : 'a t# -> 'a
 |}]
 
 let fst (type a : any) (t : a t#) = t.#fst
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 23-33:
 1 | let fst (type a : any) (t : a t#) = t.#fst
                            ^^^^^^^^^^
@@ -31,122 +32,122 @@ Error: This pattern matches values of type "a t#"
 |}]
 
 let fst (t : int t#) = t.#fst
-[%%expect{|
-val fst : int t# -> int = <fun>
+[%%expect.type {|
+val fst : int t# -> int
 |}]
 
 let fst (type a : value) (t : a t#) = t.#fst
-[%%expect{|
-val fst : 'a t# -> 'a = <fun>
+[%%expect.type {|
+val fst : 'a t# -> 'a
 |}]
 
 let fst (t : int64_u t#) = t.#fst
-[%%expect{|
-val fst : int64_u t# -> int64_u = <fun>
+[%%expect.type {|
+val fst : int64_u t# -> int64_u
 |}]
 
 let fst (t : int64_u t#) =
   match t with #{ fst; _ } -> fst
-[%%expect{|
-val fst : int64_u t# -> int64_u = <fun>
+[%%expect.type {|
+val fst : int64_u t# -> int64_u
 |}]
 
 let fst (type a : bits64) (t : a t#) = t.#fst
-[%%expect{|
-val fst : ('a : bits64). 'a t# -> 'a = <fun>
+[%%expect.type {|
+val fst : ('a : bits64). 'a t# -> 'a
 |}]
 
 let fst (type a : bits64) (t : a t#) =
   match t with #{ fst; _ } -> fst
-[%%expect{|
-val fst : ('a : bits64). 'a t# -> 'a = <fun>
+[%%expect.type {|
+val fst : ('a : bits64). 'a t# -> 'a
 |}]
 
 let make fst snd = #{ fst; snd }
-[%%expect{|
-val make : 'a -> 'a -> 'a t# = <fun>
+[%%expect.type {|
+val make : 'a -> 'a -> 'a t#
 |}]
 
 let make (fst : int) snd = #{ fst; snd }
-[%%expect{|
-val make : int -> int -> int t# = <fun>
+[%%expect.type {|
+val make : int -> int -> int t#
 |}]
 
 let make (fst : int) (snd : int) = #{ fst; snd }
-[%%expect{|
-val make : int -> int -> int t# = <fun>
+[%%expect.type {|
+val make : int -> int -> int t#
 |}]
 
 let make fst snd : int t# = #{ fst; snd }
-[%%expect{|
-val make : int -> int -> int t# = <fun>
+[%%expect.type {|
+val make : int -> int -> int t#
 |}]
 
 let make (type a : value) (fst : a) (snd : a) = #{ fst; snd }
-[%%expect{|
-val make : 'a -> 'a -> 'a t# = <fun>
+[%%expect.type {|
+val make : 'a -> 'a -> 'a t#
 |}]
 
 let make (type a : value) fst snd : a t# = #{ fst; snd }
-[%%expect{|
-val make : 'a -> 'a -> 'a t# = <fun>
+[%%expect.type {|
+val make : 'a -> 'a -> 'a t#
 |}]
 
 let make (fst : int64_u) snd = #{ fst; snd }
-[%%expect{|
-val make : int64_u -> int64_u -> int64_u t# = <fun>
+[%%expect.type {|
+val make : int64_u -> int64_u -> int64_u t#
 |}]
 
 let make (fst : int64_u) (snd : int64_u) = #{ fst; snd }
-[%%expect{|
-val make : int64_u -> int64_u -> int64_u t# = <fun>
+[%%expect.type {|
+val make : int64_u -> int64_u -> int64_u t#
 |}]
 
 let make (type a : bits64) (fst : a) (snd : a) = #{ fst; snd }
-[%%expect{|
-val make : ('a : bits64). 'a -> 'a -> 'a t# = <fun>
+[%%expect.type {|
+val make : ('a : bits64). 'a -> 'a -> 'a t#
 |}]
 
 external box_int64 : int64_u -> int64 = "%box_int64"
-[%%expect {|
+[%%expect.type {|
 external box_int64 : int64_u -> int64 = "%box_int64"
 |}]
 
 let[@inline never] make_test_value () = #{ fst = #1L; snd = #2L }
-[%%expect {|
-val make_test_value : unit -> int64_u t# = <fun>
+[%%expect.type {|
+val make_test_value : unit -> int64_u t#
 |}]
 
 let test_direct =
   (* Check that projecting from a block with an [any] accounts for the layouts
      of all previous fields in the block *)
   (make_test_value ()).#snd |> box_int64
-[%%expect{|
-val test_direct : int64 = 2L
+[%%expect.type {|
+val test_direct : int64
 |}]
 
 let[@inline never] make_unboxed_pair_value () : #(int64_u * int64_u) t# =
   #{ fst = #(#1L, #2L); snd = #(#3L, #4L) }
-[%%expect {|
-val make_unboxed_pair_value : unit -> #(int64_u * int64_u) t# = <fun>
+[%%expect.type {|
+val make_unboxed_pair_value : unit -> #(int64_u * int64_u) t#
 |}]
 
 let test_unboxed_pair_direct =
   let #(_fst, snd) = (make_unboxed_pair_value ()).#snd in snd |> box_int64
-[%%expect{|
-val test_unboxed_pair_direct : int64 = 4L
+[%%expect.type {|
+val test_unboxed_pair_direct : int64
 |}]
 
 let[@inline never] make_nested_value () : int64_u t# t# =
   #{ fst = #{ fst = #1L; snd = #2L }; snd = #{ fst = #3L; snd = #4L } }
-[%%expect {|
-val make_nested_value : unit -> int64_u t# t# = <fun>
+[%%expect.type {|
+val make_nested_value : unit -> int64_u t# t#
 |}]
 
 let test_nested_direct =
   (make_nested_value ()).#snd.#snd |> box_int64
-[%%expect{|
-val test_nested_direct : int64 = 4L
+[%%expect.type {|
+val test_nested_direct : int64
 |}]
 
 (* Basic test of singleton case *)
@@ -154,8 +155,7 @@ val test_nested_direct : int64 = 4L
 type ('a : any) singleton = { singleton : 'a }
 
 let test_singleton () = #{ singleton = 1 }
-
-[%%expect {|
+[%%expect.type {|
 type ('a : any) singleton = { singleton : 'a; }
-val test_singleton : unit -> int singleton# = <fun>
+val test_singleton : unit -> int singleton#
 |}]

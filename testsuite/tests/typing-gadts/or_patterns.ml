@@ -1,13 +1,13 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type _ t =
   | IntLit : int t
   | BoolLit : bool t
 ;;
-
-[%%expect{|
+[%%expect.type {|
 type _ t = IntLit : int t | BoolLit : bool t
 |}]
 
@@ -16,8 +16,7 @@ let trivial t =
   | IntLit -> ()
   | BoolLit -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-11:
 4 |   | BoolLit -> ()
         ^^^^^^^
@@ -31,9 +30,8 @@ let trivial_annotated (type a) (t : a t) =
   | IntLit -> ()
   | BoolLit -> ()
 ;;
-
-[%%expect{|
-val trivial_annotated : 'a t -> unit = <fun>
+[%%expect.type {|
+val trivial_annotated : 'a t -> unit
 |}]
 
 let trivial_merged t =
@@ -41,8 +39,7 @@ let trivial_merged t =
   | IntLit
   | BoolLit -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-11:
 4 |   | BoolLit -> ()
         ^^^^^^^
@@ -56,9 +53,8 @@ let trivial_merged_annotated (type a) (t : a t) =
   | IntLit
   | BoolLit -> ()
 ;;
-
-[%%expect{|
-val trivial_merged_annotated : 'a t -> unit = <fun>
+[%%expect.type {|
+val trivial_merged_annotated : 'a t -> unit
 |}]
 
 let trivial_merged_annotated_under_tuple1 (type a) (t : a t) =
@@ -66,9 +62,8 @@ let trivial_merged_annotated_under_tuple1 (type a) (t : a t) =
   | _, (IntLit
        | BoolLit) -> ()
 ;;
-
-[%%expect{|
-val trivial_merged_annotated_under_tuple1 : 'a t -> unit = <fun>
+[%%expect.type {|
+val trivial_merged_annotated_under_tuple1 : 'a t -> unit
 |}]
 
 let trivial_merged_annotated_under_tuple2 (type a) (tt : a t * a t) =
@@ -76,8 +71,7 @@ let trivial_merged_annotated_under_tuple2 (type a) (tt : a t * a t) =
   | IntLit, (IntLit | BoolLit) -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 22-29:
 3 |   | IntLit, (IntLit | BoolLit) -> ()
                           ^^^^^^^
@@ -91,9 +85,8 @@ let trivial_merged_annotated_under_tuple2 (type a) (tt : a t * a t) =
   | (IntLit | BoolLit), IntLit -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
-val trivial_merged_annotated_under_tuple2 : 'a t * 'a t -> unit = <fun>
+[%%expect.type {|
+val trivial_merged_annotated_under_tuple2 : 'a t * 'a t -> unit
 |}]
 
 
@@ -105,9 +98,8 @@ let trivial_merged_annotated_under_array (type a) (t : a t array) =
   | [| _; _; _; (BoolLit | IntLit); _ |] -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
-val trivial_merged_annotated_under_array : 'a t array -> unit = <fun>
+[%%expect.type {|
+val trivial_merged_annotated_under_array : 'a t array -> unit
 |}]
 
 let simple t a =
@@ -116,8 +108,7 @@ let simple t a =
   | BoolLit, true -> ()
   | _, _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-11:
 4 |   | BoolLit, true -> ()
         ^^^^^^^
@@ -132,9 +123,8 @@ let simple_annotated (type a) (t : a t) (a : a) =
   | BoolLit, true -> ()
   | _, _ -> ()
 ;;
-
-[%%expect{|
-val simple_annotated : 'a t -> 'a -> unit = <fun>
+[%%expect.type {|
+val simple_annotated : 'a t -> 'a -> unit
 |}]
 
 let simple_merged t a =
@@ -143,8 +133,7 @@ let simple_merged t a =
   | BoolLit, true -> ()
   | _, _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-11:
 4 |   | BoolLit, true -> ()
         ^^^^^^^
@@ -159,8 +148,7 @@ let simple_merged_ambi (type a) (t : a t) a =
   | BoolLit, true -> ()
   | _, _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-17:
 4 |   | BoolLit, true -> ()
                  ^^^^
@@ -177,8 +165,7 @@ let simple_merged_not_annotated_enough (type a) (t : a t) a =
   | BoolLit, true -> ()
   | _, _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-17:
 4 |   | BoolLit, true -> ()
                  ^^^^
@@ -193,9 +180,8 @@ let simple_merged_annotated (type a) (t : a t) (a : a) =
   | BoolLit, true -> ()
   | _, _ -> ()
 ;;
-
-[%%expect{|
-val simple_merged_annotated : 'a t -> 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated : 'a t -> 'a -> unit
 |}]
 
 let simple_mega_merged_annotated (type a) (t : a t) (a : a) =
@@ -204,9 +190,8 @@ let simple_mega_merged_annotated (type a) (t : a t) (a : a) =
   | BoolLit, true
   | _, _ -> ()
 ;;
-
-[%%expect{|
-val simple_mega_merged_annotated : 'a t -> 'a -> unit = <fun>
+[%%expect.type {|
+val simple_mega_merged_annotated : 'a t -> 'a -> unit
 |}]
 
 let simple_merged_annotated_return (type a) (t : a t) (a : a) =
@@ -215,8 +200,7 @@ let simple_merged_annotated_return (type a) (t : a t) (a : a) =
   | BoolLit, (true as x) -> ignore x
   | _, _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 18-19:
 3 |   | IntLit, (3 as x)
                       ^
@@ -231,9 +215,8 @@ let simple_merged_annotated_return_annotated (type a) (t : a t) (a : a) =
   | BoolLit, ((true : a) as x) -> ignore x
   | _, _ -> ()
 ;;
-
-[%%expect{|
-val simple_merged_annotated_return_annotated : 'a t -> 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated_return_annotated : 'a t -> 'a -> unit
 |}]
 
 (* test more scenarios: when the or-pattern itself is not at toplevel but under
@@ -245,9 +228,8 @@ let simple_merged_annotated_under_tuple (type a) (pair : a t * a) =
         | BoolLit, true) -> ()
   | _, _ -> ()
 ;;
-
-[%%expect{|
-val simple_merged_annotated_under_tuple : 'a t * 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_tuple : 'a t * 'a -> unit
 |}]
 
 let simple_merged_annotated_under_arrays (type a) (pair : a t * a) =
@@ -256,9 +238,8 @@ let simple_merged_annotated_under_arrays (type a) (pair : a t * a) =
               | BoolLit, true) |] |] -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
-val simple_merged_annotated_under_arrays : 'a t * 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_arrays : 'a t * 'a -> unit
 |}]
 
 
@@ -268,9 +249,8 @@ let simple_merged_annotated_under_poly_variant (type a) (pair : a t * a) =
          | BoolLit, true ) -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
-val simple_merged_annotated_under_poly_variant : 'a t * 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_poly_variant : 'a t * 'a -> unit
 |}]
 
 let simple_merged_annotated_under_poly_variant_annotated (type a) pair =
@@ -279,14 +259,12 @@ let simple_merged_annotated_under_poly_variant_annotated (type a) pair =
          | BoolLit, true ) -> ()
   | _ -> ()
 ;;
-
-[%%expect{|
-val simple_merged_annotated_under_poly_variant_annotated : 'a t * 'a -> unit =
-  <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_poly_variant_annotated : 'a t * 'a -> unit
 |}]
 
 type 'a iref = { content : 'a; };;
-[%%expect{|
+[%%expect.type {|
 type 'a iref = { content : 'a; }
 |}]
 
@@ -296,8 +274,8 @@ let simple_merged_annotated_under_record (type a) (pair : a t * a) =
                 | BoolLit, true ) } -> ()
   | _ -> ()
 ;;
-[%%expect{|
-val simple_merged_annotated_under_record : 'a t * 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_record : 'a t * 'a -> unit
 |}]
 
 let simple_merged_annotated_under_mutable_record (type a) (pair : a t * a) =
@@ -306,12 +284,12 @@ let simple_merged_annotated_under_mutable_record (type a) (pair : a t * a) =
                  | BoolLit, true ) } -> ()
   | _ -> ()
 ;;
-[%%expect{|
-val simple_merged_annotated_under_mutable_record : 'a t * 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_mutable_record : 'a t * 'a -> unit
 |}]
 
 type 'a piref = { pcontent : 'b. 'a * 'b; };;
-[%%expect{|
+[%%expect.type {|
 type 'a piref = { pcontent : 'b. 'a * 'b; }
 |}]
 
@@ -321,9 +299,8 @@ let simple_merged_annotated_under_poly_record1 (type a) (r : (a t * a) piref) =
                  | BoolLit, true ), _ } -> ()
   | _ -> ()
 ;;
-[%%expect{|
-val simple_merged_annotated_under_poly_record1 : ('a t * 'a) piref -> unit =
-  <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_poly_record1 : ('a t * 'a) piref -> unit
 |}]
 
 let simple_merged_annotated_under_poly_record2 (type a) (r : (a t * a) piref) =
@@ -332,9 +309,8 @@ let simple_merged_annotated_under_poly_record2 (type a) (r : (a t * a) piref) =
                  | (BoolLit, true), _ ) } -> ()
   | _ -> ()
 ;;
-[%%expect{|
-val simple_merged_annotated_under_poly_record2 : ('a t * 'a) piref -> unit =
-  <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_poly_record2 : ('a t * 'a) piref -> unit
 |}]
 
 let simple_merged_annotated_under_constructor (type a) (pair : a t * a) =
@@ -343,15 +319,15 @@ let simple_merged_annotated_under_constructor (type a) (pair : a t * a) =
          | BoolLit, true ) -> ()
   | _ -> ()
 ;;
-[%%expect{|
-val simple_merged_annotated_under_constructor : 'a t * 'a -> unit = <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_constructor : 'a t * 'a -> unit
 |}]
 
 type _ gadt_opt =
   | GNone : 'a gadt_opt
   | GSome : 'a -> 'a gadt_opt
 ;;
-[%%expect{|
+[%%expect.type {|
 type _ gadt_opt = GNone : 'a gadt_opt | GSome : 'a -> 'a gadt_opt
 |}]
 
@@ -361,9 +337,8 @@ let simple_merged_annotated_under_gadt_constructor (type a) (pair : a t * a) =
           | BoolLit, true ) -> ()
   | _ -> ()
 ;;
-[%%expect{|
-val simple_merged_annotated_under_gadt_constructor : 'a t * 'a -> unit =
-  <fun>
+[%%expect.type {|
+val simple_merged_annotated_under_gadt_constructor : 'a t * 'a -> unit
 |}]
 
 (* back to simpler tests. *)
@@ -373,8 +348,7 @@ let noop t a =
   | IntLit, x -> x
   | BoolLit, x -> x
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-11:
 4 |   | BoolLit, x -> x
         ^^^^^^^
@@ -388,9 +362,8 @@ let noop_annotated (type a) (t : a t) (a : a) : a =
   | IntLit, x -> x
   | BoolLit, x -> x
 ;;
-
-[%%expect{|
-val noop_annotated : 'a t -> 'a -> 'a = <fun>
+[%%expect.type {|
+val noop_annotated : 'a t -> 'a -> 'a
 |}]
 
 let noop_merged t a =
@@ -398,8 +371,7 @@ let noop_merged t a =
   | IntLit, x
   | BoolLit, x -> x
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-11:
 4 |   | BoolLit, x -> x
         ^^^^^^^
@@ -413,9 +385,8 @@ let noop_merged_annotated (type a) (t : a t) (a : a) : a =
   | IntLit, x
   | BoolLit, x -> x
 ;;
-
-[%%expect{|
-val noop_merged_annotated : 'a t -> 'a -> 'a = <fun>
+[%%expect.type {|
+val noop_merged_annotated : 'a t -> 'a -> 'a
 |}]
 
 (***)
@@ -423,8 +394,7 @@ val noop_merged_annotated : 'a t -> 'a -> 'a = <fun>
 type _ t2 =
   | Int : int -> int t2
   | Bool : bool -> bool t2
-
-[%%expect{|
+[%%expect.type {|
 type _ t2 = Int : int -> int t2 | Bool : bool -> bool t2
 |}]
 
@@ -433,8 +403,7 @@ let trivial2 t2 =
   | Int _ -> ()
   | Bool _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-10:
 4 |   | Bool _ -> ()
         ^^^^^^
@@ -448,9 +417,8 @@ let trivial2_annotated (type a) (t2 : a t2) =
   | Int _ -> ()
   | Bool _ -> ()
 ;;
-
-[%%expect{|
-val trivial2_annotated : 'a t2 -> unit = <fun>
+[%%expect.type {|
+val trivial2_annotated : 'a t2 -> unit
 |}]
 
 let trivial2_merged t2 =
@@ -458,8 +426,7 @@ let trivial2_merged t2 =
   | Int _
   | Bool _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-10:
 4 |   | Bool _ -> ()
         ^^^^^^
@@ -473,9 +440,8 @@ let trivial2_merged_annotated (type a) (t2 : a t2) =
   | Int _
   | Bool _ -> ()
 ;;
-
-[%%expect{|
-val trivial2_merged_annotated : 'a t2 -> unit = <fun>
+[%%expect.type {|
+val trivial2_merged_annotated : 'a t2 -> unit
 |}]
 
 
@@ -484,8 +450,7 @@ let extract t2 =
   | Int _ -> x
   | Bool _ -> x
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-10:
 4 |   | Bool _ -> x
         ^^^^^^
@@ -499,9 +464,8 @@ let extract_annotated (type a) (t2 : a t2) : a =
   | Int x -> x
   | Bool x -> x
 ;;
-
-[%%expect{|
-val extract_annotated : 'a t2 -> 'a = <fun>
+[%%expect.type {|
+val extract_annotated : 'a t2 -> 'a
 |}]
 
 let extract_merged t2 =
@@ -509,8 +473,7 @@ let extract_merged t2 =
   | Int x
   | Bool x -> x
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-10:
 4 |   | Bool x -> x
         ^^^^^^
@@ -524,9 +487,7 @@ let extract_merged_annotated (type a) (t2 : a t2) : a =
   | Int x
   | Bool x -> x
 ;;
-
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-4, characters 4-10:
 3 | ....Int x
 4 |   | Bool x.....
@@ -539,9 +500,8 @@ let extract_merged_super_annotated (type a) (t2 : a t2) : a =
   | Int (x : a)
   | Bool (x : a) -> x
 ;;
-
-[%%expect{|
-val extract_merged_super_annotated : 'a t2 -> 'a = <fun>
+[%%expect.type {|
+val extract_merged_super_annotated : 'a t2 -> 'a
 |}]
 
 let extract_merged_too_lightly_annotated (type a) (t2 : a t2) : a =
@@ -549,8 +509,7 @@ let extract_merged_too_lightly_annotated (type a) (t2 : a t2) : a =
   | Int (x : a)
   | Bool x -> x
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-4, characters 4-10:
 3 | ....Int (x : a)
 4 |   | Bool x.....
@@ -563,9 +522,8 @@ let extract_merged_super_lightly_annotated (type a) (t2 : a t2) =
   | Int (x : a)
   | Bool (x : a) -> x
 ;;
-
-[%%expect{|
-val extract_merged_super_lightly_annotated : 'a t2 -> 'a = <fun>
+[%%expect.type {|
+val extract_merged_super_lightly_annotated : 'a t2 -> 'a
 |}]
 
 let lambiguity (type a) (t2 : a t2) =
@@ -573,9 +531,8 @@ let lambiguity (type a) (t2 : a t2) =
   | Int ((_ : a) as x)
   | Bool (x : a) -> x
 ;;
-
-[%%expect{|
-val lambiguity : 'a t2 -> 'a = <fun>
+[%%expect.type {|
+val lambiguity : 'a t2 -> 'a
 |}]
 
 let rambiguity (type a) (t2 : a t2) =
@@ -583,8 +540,7 @@ let rambiguity (type a) (t2 : a t2) =
   | Int (_ as x)
   | Bool ((_ : a) as x) -> x
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Lines 3-4, characters 4-23:
 3 | ....Int (_ as x)
 4 |   | Bool ((_ : a) as x).....
@@ -598,8 +554,7 @@ Error: The variable "x" on the left-hand side of this or-pattern has type "
 type _ t3 =
   | A : int t3
   | B : int t3
-
-[%%expect{|
+[%%expect.type {|
 type _ t3 = A : int t3 | B : int t3
 |}]
 
@@ -608,18 +563,16 @@ let not_annotated x =
   match x with
   | A | B -> 3
 ;;
-
-[%%expect{|
-val not_annotated : int t3 -> int = <fun>
+[%%expect.type {|
+val not_annotated : int t3 -> int
 |}]
 
 let return_int (type a) (x : a t3) =
   match x with
   | A | B -> 3
 ;;
-
-[%%expect{|
-val return_int : 'a t3 -> int = <fun>
+[%%expect.type {|
+val return_int : 'a t3 -> int
 |}]
 
 let return_a (type a) (x : a t3) : a =
@@ -627,8 +580,7 @@ let return_a (type a) (x : a t3) : a =
   | A | B -> 3 (* fails because the equation [a = int] doesn't escape any of
                   the branches of this or-pattern. *)
 ;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-14:
 3 |   | A | B -> 3 (* fails because the equation [a = int] doesn't escape any of
                  ^
@@ -657,7 +609,7 @@ type _ cased =
 type gvoyel = voyel cased
 type a = [ `A ] cased
 ;;
-[%%expect{|
+[%%expect.type {|
 type any = [ `A | `B | `C | `D | `E | `F ]
 type voyel = [ `A | `E ]
 type _ letter =
@@ -677,8 +629,8 @@ type a = [ `A ] cased
 let gvoyel_of_a : a -> gvoyel = function
   | Up A | Lo A as a -> a
 ;;
-[%%expect{|
-val gvoyel_of_a : a -> gvoyel = <fun>
+[%%expect.type {|
+val gvoyel_of_a : a -> gvoyel
 |}]
 
 (* Some other illustrations of the issues with as-patterns. *)
@@ -689,8 +641,8 @@ let f_ok (type a) (t : a t) (a : bool iref) (b : a iref) =
   | BoolLit,  _,                        ({ content = true} as x) -> ignore x
   | _, _, _ -> ()
 ;;
-[%%expect{|
-val f_ok : 'a t -> bool iref -> 'a iref -> unit = <fun>
+[%%expect.type {|
+val f_ok : 'a t -> bool iref -> 'a iref -> unit
 |}]
 
 
@@ -700,7 +652,7 @@ let f_amb (type a) (t : a t) (a : bool ref) (b : a ref) =
   | BoolLit,  _, ({ contents = true} as x) -> ignore x
   | _, _, _ -> ()
 ;;
-[%%expect{|
+[%%expect.error {|
 Lines 3-4, characters 4-42:
 3 | ....IntLit,  ({ contents = true } as x), _
 4 |   | BoolLit,  _, ({ contents = true} as x)............
@@ -716,8 +668,8 @@ let f_disamb (type a) (t : a t) (a : bool ref) (b : a ref) =
   | BoolLit,  _, (({ contents = true} : bool ref) as x) -> ignore x
   | _, _, _ -> ()
 ;;
-[%%expect{|
-val f_disamb : 'a t -> bool ref -> 'a ref -> unit = <fun>
+[%%expect.type {|
+val f_disamb : 'a t -> bool ref -> 'a ref -> unit
 |}]
 
 (* #11799, #12313 *)
@@ -727,8 +679,7 @@ type _ t =
 
 let foo : type a. a t -> a t =
   function (A | B) as t -> t
-[%%expect{|
-type _ t = A : [ `A ] t | B : [ `B ] t
+[%%expect.error {|
 Line 6, characters 16-17:
 6 |   function (A | B) as t -> t
                     ^
@@ -736,11 +687,14 @@ Error: This pattern matches values of type "[ `B ] t"
        but a pattern was expected which matches values of type "[ `A ] t"
        These two variant types have no intersection
 |}]
+[%%expect.type {|
+type _ t = A : [ `A ] t | B : [ `B ] t
+|}]
 
 let foo : type a. a t -> a t =
   function (A | B : a t) as t -> t
-[%%expect{|
-val foo : 'a t -> 'a t = <fun>
+[%%expect.type {|
+val foo : 'a t -> 'a t
 |}]
 
 (********************************************)
@@ -749,7 +703,7 @@ type t =
   | A : 'a -> t
   | B : 'a -> t
 ;;
-[%%expect{|
+[%%expect.type {|
 type t = A : 'a -> t | B : 'a -> t
 |}]
 
@@ -757,7 +711,7 @@ let f = function
   | A x
   | B x -> ignore x
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 6-7:
 2 |   | A x
           ^

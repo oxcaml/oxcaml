@@ -1,7 +1,8 @@
 (* TEST
     flags += "-extension mode_alpha -w -220";
-    expect;
+    oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Including module type with modalities *)
 module type S = sig
@@ -11,7 +12,7 @@ module type S = sig
 
   val baz : 'a -> 'a @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val foo : 'a -> 'a
@@ -23,7 +24,7 @@ module type S =
 module type S' = sig
   include S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     val foo : 'a -> 'a @@ portable
@@ -35,7 +36,7 @@ module type S' =
 module type S' = sig
   include S @@ nonportable
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     val foo : 'a -> 'a
@@ -52,7 +53,7 @@ module type S = functor (_ : sig end) -> sig
 
   val baz : 'a -> 'a @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig end ->
     sig
@@ -65,7 +66,7 @@ module type S =
 module type S' = sig
   include functor S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     val foo : 'a -> 'a @@ portable
@@ -77,7 +78,7 @@ module type S' =
 module type S' = sig
   include functor S @@ nonportable
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     val foo : 'a -> 'a
@@ -95,7 +96,7 @@ module type S = sig
     val foo : 'a -> 'a
   end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig val bar : 'a -> 'a module M : sig val foo : 'a -> 'a end end
 |}]
@@ -103,7 +104,7 @@ module type S =
 module type S' = sig
   include S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     val bar : 'a -> 'a @@ portable
@@ -114,7 +115,7 @@ module type S' =
 module type S' = sig
   include [@no_recursive_modalities] S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S' =
   sig
     val bar : 'a -> 'a @@ portable
@@ -126,14 +127,14 @@ module type T = sig
   val baz : 'a -> 'a
   module M : S
 end
-[%%expect{|
+[%%expect.type {|
 module type T = sig val baz : 'a -> 'a module M : S end
 |}]
 
 module type T' = sig
   include T @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type T' =
   sig
     val baz : 'a -> 'a @@ portable
@@ -148,7 +149,7 @@ module type T' =
 module type T' = sig
   include [@no_recursive_modalities] T @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type T' = sig val baz : 'a -> 'a @@ portable module M : S end
 |}]
 
@@ -163,7 +164,7 @@ end
 module type S' = sig
   include S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig module type MT = sig val foo : 'a -> 'a end module M : MT end
 module type S' =
@@ -185,7 +186,7 @@ end
 module type S' = sig
     include S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module type MT = sig val foo : 'a -> 'a end
@@ -211,7 +212,7 @@ end
 module type S' = sig
   include M.S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     module type Foo = sig val foo : 'a -> 'a end
@@ -226,7 +227,7 @@ module type S = sig
   module type MT
   include MT @@ portable
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 10-12:
 3 |   include MT @@ portable
               ^^
@@ -241,7 +242,7 @@ end
 module type S' = sig
   include S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type MT
 module type S = sig module M : MT end
 module type S' = sig module M : MT @@ portable end
@@ -260,7 +261,7 @@ end
 module type S' = sig
   include S @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module type T = sig type a val baz : a val foo : a -> a end
@@ -287,14 +288,14 @@ module type T = sig
     val foo : 'a -> 'a
   end
 end
-[%%expect{|
+[%%expect.type {|
 module type T = sig module M : sig val foo : 'a -> 'a end end
 |}]
 
 module type T = sig @@ portable
   include T
 end
-[%%expect{|
+[%%expect.type {|
 module type T = sig module M : sig val foo : 'a -> 'a @@ portable end end
 |}]
 
@@ -306,7 +307,7 @@ end
 module type S' = sig
   include S @@ contended
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : 'a -> 'a @@ portable end
 module type S' = sig val foo : 'a -> 'a @@ portable contended end
 |}]
@@ -319,7 +320,7 @@ end
 module type S' = sig
   include S @@ nonportable contended
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : 'a -> 'a @@ portable end
 module type S' = sig val foo : 'a -> 'a @@ portable contended end
 |}]
@@ -332,7 +333,7 @@ end
 module type S' = sig @@ portable
   include S @@ contended
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : 'a -> 'a end
 module type S' = sig val foo : 'a -> 'a @@ portable contended end
 |}]
@@ -341,6 +342,6 @@ module type S' = sig val foo : 'a -> 'a @@ portable contended end
 module type S' = sig @@ portable
   include S @@ nonportable contended
 end
-[%%expect{|
+[%%expect.type {|
 module type S' = sig val foo : 'a -> 'a @@ contended end
 |}]

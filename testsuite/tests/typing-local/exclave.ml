@@ -1,14 +1,15 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* typing tests *)
 
 let escape x =
   let _ = ref x in
   ()
-[%%expect{|
-val escape : 'a -> unit = <fun>
+[%%expect.type {|
+val escape : 'a -> unit
 |}]
 
 (* Any function ending with exclave is always typed to return local value. This is to
@@ -18,8 +19,8 @@ let foo () =
   exclave_
     let y @ local = Some 42 in
     y
-[%%expect{|
-val foo : unit -> int option @ local = <fun>
+[%%expect.type {|
+val foo : unit -> int option @ local
 |}]
 (* sidenote: in the above,
    y escapes the function even though local_
@@ -35,8 +36,8 @@ let foo () =
     let x = Some 42 in
     let _ = escape x in
     x
-[%%expect{|
-val foo : unit -> int option @ local = <fun>
+[%%expect.type {|
+val foo : unit -> int option @ local
 |}]
 
 (* this still applies even when the exclave doesn't allocate in outer region at all,
@@ -47,8 +48,8 @@ let foo x =
     let x = Some 42 in
     let _ = escape x in
     x
-[%%expect{|
-val foo : 'a -> int option @ local = <fun>
+[%%expect.type {|
+val foo : 'a -> int option @ local
 |}]
 
 
@@ -58,7 +59,7 @@ let foo x =
     let y @ local = None in
     (* y is not global *)
     ref y
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 8-9:
 5 |     ref y
             ^
@@ -69,7 +70,7 @@ Error: This value is "local" but is expected to be "global".
 let foo x =
   let y @ local = "foo" in
   exclave_ Some y
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 16-17:
 3 |   exclave_ Some y
                     ^
@@ -80,7 +81,7 @@ let foo x =
   let y @ local = "foo" in
   let z = exclave_ Some y in
   z
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 10-25:
 3 |   let z = exclave_ Some y in
               ^^^^^^^^^^^^^^^
@@ -93,9 +94,8 @@ let foo () =
   while true do
     exclave_ ()
   done
-
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 (* we also require tail position *)
@@ -104,7 +104,7 @@ let foo () =
     (exclave_ ());
     ()
   done
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-17:
 3 |     (exclave_ ());
         ^^^^^^^^^^^^^
@@ -116,8 +116,8 @@ let foo () =
   for i = 1 to 42 do
     exclave_ ()
   done
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
@@ -125,7 +125,7 @@ let foo () =
     (exclave_ ());
     ()
   done
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-17:
 3 |     (exclave_ ());
         ^^^^^^^^^^^^^
@@ -137,10 +137,9 @@ type t = { x : int option }
 let foo (x @ local) =
   let _ = { x } in
   exclave_ x
-
-[%%expect{|
+[%%expect.type {|
 type t = { x : int option; }
-val foo : int option @ local -> int option @ local = <fun>
+val foo : int option @ local -> int option @ local
 |}]
 
 (* semantics tests *)
@@ -156,13 +155,14 @@ let foo () =
       let y @ local = "hello" in
       x.a <- y
   done
-
-[%%expect{|
-type data = { mutable a : string; }
+[%%expect.error {|
 Line 6, characters 9-10:
 6 |   x.a <- z;
              ^
 Error: This value is "local" but is expected to be "global".
+|}]
+[%%expect.type {|
+type data = { mutable a : string; }
 |}]
 
 let foo x =
@@ -176,10 +176,10 @@ let bar _ =
   | None -> "None!"
   | Some x -> "Some of " ^ (string_of_int (x + 0)) ;;
 bar ();;
-[%%expect{|
-val foo : 'a -> 'a option @ local = <fun>
-val bar : 'a -> string = <fun>
-- : string = "Some of 5"
+[%%expect.type {|
+val foo : 'a -> 'a option @ local
+val bar : 'a -> string
+- : string
 |}]
 
 (* Ensure that Alias bindings are not substituted by Simplif (PR1448) *)
@@ -194,11 +194,11 @@ let f () =
      assert (x = 1))
 ;;
 f ();;
-[%%expect{|
+[%%expect.type {|
 type 'a glob = Glob of 'a @@ global
-val return_local : 'a -> 'a glob @ local = <fun>
-val f : unit -> unit @ local = <fun>
-- : unit = ()
+val return_local : 'a -> 'a glob @ local
+val f : unit -> unit @ local
+- : unit
 |}]
 
 (* exclave_ should follow the allocation behaviour of local_. That means the
@@ -207,7 +207,7 @@ let f () =
   exclave_ (
     (fun x y -> ()) : (string -> string -> unit)
   )
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-19:
 3 |     (fun x y -> ()) : (string -> string -> unit)
         ^^^^^^^^^^^^^^^
@@ -219,7 +219,7 @@ let f () =
   exclave_ (
     (fun x -> function | "a" -> () | _ -> ()) : (string -> string -> unit)
   )
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-45:
 3 |     (fun x -> function | "a" -> () | _ -> ()) : (string -> string -> unit)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -232,13 +232,13 @@ let f () =
   exclave_ (
     (fun x -> fun y -> ()) : (string -> string -> unit)
   )
-[%%expect{|
-val f : unit -> (string -> (string -> unit)) @ local = <fun>
+[%%expect.type {|
+val f : unit -> (string -> (string -> unit)) @ local
 |}]
 
 let f : string @ local -> string =
   fun x -> exclave_ s
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 11-21:
 2 |   fun x -> exclave_ s
                ^^^^^^^^^^

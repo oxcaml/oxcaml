@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file tests how unique and once are interpreted in signatures
    especially when currying is involved *)
@@ -11,7 +12,7 @@ type equ_fn = unit
 constraint
 'a -> 'b @ unique -> 'c -> 'd -> 'e
 = 'a -> 'b @ unique -> ('c -> ('d -> 'e) @ once) @ once
-[%%expect{|
+[%%expect.type {|
 type equ_fn = unit
 |}]
 
@@ -20,7 +21,7 @@ type equ_fn = unit
 constraint
 'a -> 'b @ once -> 'c -> 'd -> 'e
 = 'a -> 'b @ once -> ('c -> ('d -> 'e) @ once) @ once
-[%%expect{|
+[%%expect.type {|
 type equ_fn = unit
 |}]
 
@@ -31,7 +32,7 @@ type equ_fn = unit
 constraint
 'a -> 'b @ unique -> 'c -> 'd -> 'e
 = 'a -> 'b @ unique -> ('c -> ('d -> 'e) @ unique once) @ unique once
-[%%expect{|
+[%%expect.error {|
 Lines 3-4, characters 0-69:
 3 | 'a -> 'b @ unique -> 'c -> 'd -> 'e
 4 | = 'a -> 'b @ unique -> ('c -> ('d -> 'e) @ unique once) @ unique once
@@ -43,7 +44,7 @@ Error: The type constraints are not consistent.
 |}]
 
 type distinct_sarg = unit constraint int @ unique -> int = int -> int
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 37-69:
 1 | type distinct_sarg = unit constraint int @ unique -> int = int -> int
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -51,7 +52,7 @@ Error: The type constraints are not consistent.
        Type "int @ unique -> int" is not compatible with type "int -> int"
 |}]
 type distinct_sret = unit constraint int -> int @ unique = int -> int
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 37-69:
 1 | type distinct_sret = unit constraint int -> int @ unique = int -> int
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -59,7 +60,7 @@ Error: The type constraints are not consistent.
        Type "int -> int @ unique" is not compatible with type "int -> int"
 |}]
 type distinct_sarg_sret = unit constraint int @ unique -> int = int @ unique -> int @ unique
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 42-92:
 1 | type distinct_sarg_sret = unit constraint int @ unique -> int = int @ unique -> int @ unique
                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

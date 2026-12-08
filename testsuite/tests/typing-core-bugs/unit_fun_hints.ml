@@ -1,19 +1,21 @@
 (* TEST
  flags = "-strict-sequence";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let g f = f ()
 let _ = g 3;;       (* missing `fun () ->' *)
-
-[%%expect{|
-val g : (unit -> 'a) -> 'a = <fun>
-Line 2, characters 10-11:
-2 | let _ = g 3;;       (* missing `fun () ->' *)
+[%%expect.error {|
+Line 4, characters 10-11:
+4 | let _ = g 3;;       (* missing `fun () ->' *)
               ^
 Error: The constant "3" has type "int" but an expression was expected of type
          "unit -> 'a"
        Hint: Did you forget to wrap the expression using "fun () ->"?
+|}]
+[%%expect.type {|
+val g : (unit -> 'a) -> 'a
 |}];;
 
 
@@ -24,7 +26,7 @@ let _ =
 
 (* We use -strict-sequence for this test: otherwise only a warning is produced
    about print_newline not being of type unit *)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 3-16:
 3 |    print_newline;    (* missing unit argument *)
        ^^^^^^^^^^^^^
@@ -36,8 +38,7 @@ Error: The value "print_newline" has type "unit -> unit"
 
 let x = read_int in   (* missing unit argument *)
 print_int x;;
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-11:
 2 | print_int x;;
               ^
@@ -49,8 +50,7 @@ Error: The value "x" has type "unit -> int"
 let g f =
   let _ = f () in
   f = 3;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-7:
 3 |   f = 3;;
           ^
@@ -62,8 +62,7 @@ Error: The constant "3" has type "int" but an expression was expected of type
 let g f =
   let _ = f () in
   3 = f;;
-
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-7:
 3 |   3 = f;;
           ^

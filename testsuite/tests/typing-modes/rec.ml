@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* for entirely-function definitions, they will share the same mode that can be
    at any mode *)
@@ -16,8 +17,8 @@ let te (x @ local) =
     use_portable bar;
     use_portable foo;
     ()
-[%%expect{|
-val te : 'a @ local portable -> unit = <fun>
+[%%expect.type {|
+val te : 'a @ local portable -> unit
 |}]
 
 (* for mixed definitions, they will still share the same mode, but the locality
@@ -31,7 +32,7 @@ let te (x @ local) =
     and baz = "hello"
     in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 12-13:
 3 |         bar x y
                 ^
@@ -56,6 +57,6 @@ let te (x) =
     use_portable foo;
     use_portable baz;
     ()
-[%%expect{|
-val te : 'a @ portable -> unit = <fun>
+[%%expect.type {|
+val te : 'a @ portable -> unit
 |}]

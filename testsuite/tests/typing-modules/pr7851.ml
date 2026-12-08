@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Leo's version *)
 module F(X : sig type t end) = struct
@@ -13,7 +14,7 @@ end;;
 module M = F(struct type t end);;
 
 module type S = module type of M;;
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (X : sig type t end) ->
     sig type x = X.t type y = X.t type t = E of x type u = t = E of y end
@@ -22,7 +23,7 @@ module type S = sig type x type y type t = E of x type u = t = E of y end
 |}]
 
 module rec M1 : S with type x = int and type y = bool = M1;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-58:
 1 | module rec M1 : S with type x = int and type y = bool = M1;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -39,11 +40,16 @@ let bool_of_int x =
   y;;
 
 bool_of_int 3;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 28-30:
 2 |   let (E y : M1.u) = (E x : M1.t) in
                                 ^^
 Error: Unbound module "M1"
+
+Line 5, characters 0-11:
+5 | bool_of_int 3;;
+    ^^^^^^^^^^^
+Error: Unbound value "bool_of_int"
 |}]
 
 (* Also check the original version *)
@@ -55,7 +61,7 @@ type u = t = E of (x,y) eq
 end;;
 module M = F(struct type t let compare = compare end);;
 module type S = module type of M;;
-[%%expect{|
+[%%expect.type {|
 type (_, _) eq = Eq : ('a, 'a) eq
 module F :
   functor (X : Set.OrderedType) ->
@@ -74,7 +80,7 @@ module rec M1 : S with type x = int and type y = bool = M1;;
 let (E eq : M1.u) = (E Eq : M1.t);;
 let cast : type a b. (a,b) eq -> a -> b = fun Eq x -> x;;
 cast eq 3;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-58:
 1 | module rec M1 : S with type x = int and type y = bool = M1;;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -85,4 +91,17 @@ Error: This variant or record definition does not match that of type "M1.t"
          "E of (M1.x, M1.y) eq"
        The type "(M1.x, M1.x) eq" is not equal to the type "(M1.x, M1.y) eq"
        Type "M1.x" = "int" is not equal to type "M1.y" = "bool"
+
+Line 2, characters 12-14:
+2 | let (E eq : M1.u) = (E Eq : M1.t);;
+                ^^
+Error: Unbound module "M1"
+
+Line 4, characters 5-7:
+4 | cast eq 3;;
+         ^^
+Error: Unbound value "eq"
+|}]
+[%%expect.type {|
+val cast : ('a, 'b) eq -> 'a -> 'b
 |}]

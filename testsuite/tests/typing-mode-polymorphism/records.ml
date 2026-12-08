@@ -1,44 +1,45 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let use_uncontended (x @ uncontended) = ()
 let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect{|
-val use_uncontended : 'a @ [< uncontended] -> unit @ 'm = <fun>
-val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val use_unique : 'a @ [< unique] -> unit @ 'm = <fun>
-val use_static : 'a @ [< static] -> unit @ 'm = <fun>
-val use_global : 'a @ [< global] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_uncontended : 'a @ [< uncontended] -> unit @ 'm
+val use_portable : 'a @ [< portable] -> unit @ 'm
+val use_unique : 'a @ [< unique] -> unit @ 'm
+val use_static : 'a @ [< static] -> unit @ 'm
+val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 type 'a myref = { mutable i : 'a }
 let alloc x = { i = x }
-[%%expect{|
+[%%expect.type {|
 type 'a myref = { mutable i : 'a; }
 val alloc :
   'a @ [< 'm mod aliased dynamic & global many forkable unyielding] ->
-  'a myref @ [> 'm | nonportable stateful] = <fun>
+  'a myref @ [> 'm | nonportable stateful]
 |}]
 
 let store_local (x @ local) y = x.i <- y
-[%%expect{|
+[%%expect.type {|
 val store_local :
   'a myref @ [< corrupted write > local] ->
   'a @ [< global many uncontended forkable unyielding read_write] ->
-  unit @ 'm = <fun>
+  unit @ 'm
 |}]
 
 let store_global (x @ global) y = x.i <- y
-[%%expect{|
+[%%expect.type {|
 val store_global :
   'a myref @ [< global corrupted write] ->
   'a @ [< global many uncontended forkable unyielding read_write] ->
-  unit @ 'm = <fun>
+  unit @ 'm
 |}]
 
 let () =
@@ -47,7 +48,7 @@ let () =
   store_local x "test";
   store_local x' "test";
   store_global x "should fail"
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 15-16:
 6 |   store_global x "should fail"
                    ^
@@ -62,7 +63,7 @@ let foo () =
   let yaliased = alloc z in
   use_unique yunique.i;
   use_unique yaliased.i
-[%%expect{|
+[%%expect.error {|
 Line 6, characters 13-22:
 6 |   use_unique yunique.i;
                  ^^^^^^^^^
@@ -73,9 +74,9 @@ Error: This value is "aliased"
 
 type 'a myrecord = { j : 'a }
 let create x = { j = x }
-[%%expect{|
+[%%expect.type {|
 type 'a myrecord = { j : 'a; }
-val create : 'a @ [< 'm & global] -> 'a myrecord @ [> 'm] = <fun>
+val create : 'a @ [< 'm & global] -> 'a myrecord @ [> 'm]
 |}]
 
 (* but immutable fields are *)
@@ -86,8 +87,7 @@ let foo () =
   let yaliased = create z in
   use_unique yunique.j;
   use_unique yaliased.j
-
-[%%expect{|
+[%%expect.error {|
 Line 7, characters 13-23:
 7 |   use_unique yaliased.j
                  ^^^^^^^^^^
@@ -99,7 +99,7 @@ Error: This value is "aliased"
 
 let foo () =
   use_portable (alloc (fun () -> ()))
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 15-37:
 2 |   use_portable (alloc (fun () -> ()))
                    ^^^^^^^^^^^^^^^^^^^^^^
@@ -107,7 +107,7 @@ Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 let foo (x @ local) = alloc x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 28-29:
 1 | let foo (x @ local) = alloc x
                                 ^
@@ -115,7 +115,7 @@ Error: This value is "local" to the parent region but is expected to be "global"
 |}]
 
 let foo (x @ once) = alloc x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 27-28:
 1 | let foo (x @ once) = alloc x
                                ^
@@ -123,8 +123,8 @@ Error: This value is "once" but is expected to be "many".
 |}]
 
 let foo (x @ contended) = alloc x
-[%%expect{|
+[%%expect.type {|
 val foo :
   'a @ [< 'm mod aliased dynamic & global many forkable unyielding > contended] ->
-  'a myref @ [> 'm | nonportable contended stateful dynamic] = <fun>
+  'a myref @ [> 'm | nonportable contended stateful dynamic]
 |}]

@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module X = struct
 
@@ -11,7 +12,7 @@ end
 
 let _ = X.B {x=2}
 ;;
-[%%expect{|
+[%%expect.type {|
 module X : sig module B = List exception B of { x : int; } end
-- : exn = X.B {x = 2}
+- : exn
 |}]

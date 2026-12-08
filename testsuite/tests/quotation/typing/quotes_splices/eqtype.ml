@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 #syntax quotations on
 
@@ -12,7 +13,7 @@ module M : sig
 end = struct
   type 'a t = <[$('a) -> $('a)]> expr
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t = <[$('a) -> $('a)]> expr end
 |}]
 
@@ -21,7 +22,7 @@ module M : sig
 end = struct
   type t = <[int]> expr
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = <[int]> expr end
 |}]
 
@@ -30,7 +31,7 @@ module M : sig
 end = struct
   type t = <[string]> expr
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type t = <[string]> expr
@@ -53,6 +54,6 @@ module M : sig
 end = struct
   type t = <[<[int]> expr -> <[int]> expr]> expr
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = <[<[int]> expr -> <[int]> expr]> expr end
 |}]

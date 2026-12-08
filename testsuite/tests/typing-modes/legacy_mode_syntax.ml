@@ -1,34 +1,35 @@
 (* TEST
  flags = "-legacy-mode-syntax";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* With [-legacy-mode-syntax], the legacy [local_] and [global_] syntax is
    still accepted. [syntax-error.ml] checks that it is rejected with
    [-no-legacy-mode-syntax]. *)
 
 let f (local_ x) = x
-[%%expect{|
-val f : 'a @ local -> 'a @ local = <fun>
+[%%expect.type {|
+val f : 'a @ local -> 'a @ local
 |}]
 
 let g x = exclave_ local_ (x, x)
-[%%expect{|
-val g : 'a -> 'a * 'a @ local = <fun>
+[%%expect.type {|
+val g : 'a -> 'a * 'a @ local
 |}]
 
 type t = local_ int -> int
-[%%expect{|
+[%%expect.type {|
 type t = int @ local -> int
 |}]
 
 type r = { global_ x : int }
-[%%expect{|
+[%%expect.type {|
 type r = { x : int @@ global; }
 |}]
 
 type v = Foo of global_ int
-[%%expect{|
+[%%expect.type {|
 type v = Foo of int @@ global
 |}]
 
@@ -36,11 +37,11 @@ type v = Foo of int @@ global
    an attribute name. (Using it as a label is a lexer error, which expect tests
    cannot check; see [syntax-error.ml].) *)
 let \#local_ = 1
-[%%expect{|
-val \#local_ : int = 1
+[%%expect.type {|
+val \#local_ : int
 |}]
 
 let _ = (1 [@local_])
-[%%expect{|
-- : int = 1
+[%%expect.type {|
+- : int
 |}]

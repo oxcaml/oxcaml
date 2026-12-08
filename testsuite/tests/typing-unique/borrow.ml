@@ -1,46 +1,46 @@
 (* TEST
-  expect;
+  oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let unique_use (_x @ local unique) = ()
-[%%expect{|
-val unique_use : 'a @ local unique -> unit = <fun>
+[%%expect.type {|
+val unique_use : 'a @ local unique -> unit
 |}]
 
 let global_aliased_use : 'a -> unit = fun _ -> ()
-[%%expect{|
-val global_aliased_use : 'a -> unit = <fun>
+[%%expect.type {|
+val global_aliased_use : 'a -> unit
 |}]
 
 let local_aliased_use (a @ local) = ()
-[%%expect{|
-val local_aliased_use : 'a @ local -> unit = <fun>
+[%%expect.type {|
+val local_aliased_use : 'a @ local -> unit
 |}]
 
 let unique_aliased_use (x @ local unique) (y @ local) = ()
-[%%expect{|
-val unique_aliased_use : 'a @ local unique -> ('b @ local -> unit) @ local =
-  <fun>
+[%%expect.type {|
+val unique_aliased_use : 'a @ local unique -> ('b @ local -> unit) @ local
 |}]
 
 let aliased_unique_use (x @ local) (y @ local unique) = ()
-[%%expect{|
-val aliased_unique_use : 'a @ local -> 'b @ local unique -> unit = <fun>
+[%%expect.type {|
+val aliased_unique_use : 'a @ local -> 'b @ local unique -> unit
 |}]
 
 let aliased_aliased_use (x @ local) (y @ local) = ()
-[%%expect{|
-val aliased_aliased_use : 'a @ local -> 'b @ local -> unit = <fun>
+[%%expect.type {|
+val aliased_aliased_use : 'a @ local -> 'b @ local -> unit
 |}]
 
 let local_returning (x @ local) = [%exclave] x
-[%%expect{|
-val local_returning : 'a @ local -> 'a @ local = <fun>
+[%%expect.type {|
+val local_returning : 'a @ local -> 'a @ local
 |}]
 
 (* Cannot borrow at top level let *)
 let x = borrow_ "hello"
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-23:
 1 | let x = borrow_ "hello"
             ^^^^^^^^^^^^^^^
@@ -52,7 +52,7 @@ let foo () =
   let (y @ unique) = "hello" in
   let x = borrow_ y in
   unique_use y
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use y
                  ^
@@ -74,7 +74,7 @@ let foo () =
   let (y @ unique) = "hello" in
   let y0, y1 = borrow_ y, borrow_ y in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 15-24:
 3 |   let y0, y1 = borrow_ y, borrow_ y in
                    ^^^^^^^^^
@@ -97,13 +97,14 @@ let foo () =
     let (), x' = (), borrow_ y in
     ()
   done
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 6-7:
 3 |   let x = borrow_ y in
           ^
 Warning 26 [unused-var]: unused variable "x".
-
-val foo : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* borrowed values are aliased and cannot be used as unique *)
@@ -111,7 +112,7 @@ let foo () =
   let (y @ unique) = "hello" in
   unique_use (borrow_ y);
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-24:
 3 |   unique_use (borrow_ y);
                  ^^^^^^^^^^^
@@ -124,7 +125,7 @@ let foo () =
   let x = "hello" in
   global_aliased_use (borrow_ x);
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-32:
 3 |   global_aliased_use (borrow_ x);
                          ^^^^^^^^^^^
@@ -140,7 +141,7 @@ let foo () =
     y
   in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 4-5:
 5 |     y
         ^
@@ -156,7 +157,7 @@ let foo () =
   let y = borrow_ x in
   unique_use x;
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use x;
                  ^
@@ -178,7 +179,7 @@ let foo () =
   let _ = borrow_ x in
   unique_use x;
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use x;
                  ^
@@ -200,13 +201,14 @@ let foo () =
   let _y = borrow_ x in
   global_aliased_use x;
   ()
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 21-22:
 4 |   global_aliased_use x;
                          ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-
-val foo : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* local_aliased_use is not recognized as borrow *)
@@ -215,13 +217,14 @@ let foo () =
   let _y = borrow_ x in
   local_aliased_use x;
   ()
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 20-21:
 4 |   local_aliased_use x;
                         ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-
-val foo : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 
@@ -233,12 +236,13 @@ let foo () =
   global_aliased_use x);
   unique_use x;
   ()
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 21-22:
 4 |   global_aliased_use x);
                          ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-
+|}]
+[%%expect.error {|
 Line 5, characters 13-14:
 5 |   unique_use x;
                  ^
@@ -256,8 +260,8 @@ let foo () =
   (let y = borrow_ x in
   local_aliased_use y);
   unique_use x
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 
@@ -268,7 +272,7 @@ let foo () =
   let x = "hello" in
   let y = borrow_ x in
   (let z = borrow_ y in z)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 24-25:
 4 |   (let z = borrow_ y in z)
                             ^
@@ -281,13 +285,14 @@ let foo () =
   let y = borrow_ x in
   (let z = borrow_ x in ());
   local_aliased_use y
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 7-8:
 4 |   (let z = borrow_ x in ());
            ^
 Warning 26 [unused-var]: unused variable "z".
-
-val foo : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let foo () =
@@ -295,7 +300,7 @@ let foo () =
   let y = borrow_ x in
   (let z = borrow_ x in ());
   unique_use x
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 13-14:
 5 |   unique_use x
                  ^
@@ -316,7 +321,7 @@ let foo () =
   (let y = borrow_ x in
   (let z = borrow_ x in ()));
   unique_use x
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 7-8:
 3 |   (let y = borrow_ x in
            ^
@@ -326,8 +331,9 @@ Line 4, characters 7-8:
 4 |   (let z = borrow_ x in ()));
            ^
 Warning 26 [unused-var]: unused variable "z".
-
-val foo : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 
@@ -337,7 +343,7 @@ let foo () =
   let x = "hello" in
   let y = borrow_ x in
   ignore (let z = borrow_ y in y)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 31-32:
 4 |   ignore (let z = borrow_ y in y)
                                    ^
@@ -352,7 +358,7 @@ let foo () =
     stack_ (42, 24)
   in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 4-19:
 5 |     stack_ (42, 24)
         ^^^^^^^^^^^^^^^
@@ -370,7 +376,7 @@ let foo () =
   let y = "hello" in
   match borrow_ y with
   | x -> ignore (unique_use x)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 8-17:
 3 |   match borrow_ y with
             ^^^^^^^^^
@@ -383,7 +389,7 @@ let foo () =
   let (y @ unique) = "hello" in
   match borrow_ y with
   | x -> ignore (global_aliased_use x)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 36-37:
 4 |   | x -> ignore (global_aliased_use x)
                                         ^
@@ -396,7 +402,7 @@ let foo () =
   let x = "hello" in
   match borrow_ x with
   | _y -> ignore (unique_use x)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 29-30:
 4 |   | _y -> ignore (unique_use x)
                                  ^
@@ -418,8 +424,7 @@ let foo () =
   let x = "hello" in
   match borrow_ x with
   | _ -> ignore (unique_use x)
-
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 28-29:
 4 |   | _ -> ignore (unique_use x)
                                 ^
@@ -439,13 +444,14 @@ let foo () =
   let x = "hello" in
   match borrow_ x with
   | _ -> ignore (global_aliased_use x)
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 36-37:
 4 |   | _ -> ignore (global_aliased_use x)
                                         ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-
-val foo : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* Moreover, that aliased use will clash with later unique use *)
@@ -455,12 +461,13 @@ let foo () =
   | _ -> global_aliased_use x
   );
   ignore (unique_use x)
-[%%expect{|
+[%%expect.warn {|
 Line 4, characters 28-29:
 4 |   | _ -> global_aliased_use x
                                 ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-
+|}]
+[%%expect.error {|
 Line 6, characters 21-22:
 6 |   ignore (unique_use x)
                          ^
@@ -480,7 +487,7 @@ let foo () =
   global_aliased_use x;
   unique_use x;
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use x;
                  ^
@@ -497,8 +504,8 @@ let foo () =
   local_aliased_use (borrow_ x);
   unique_use x;
   ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* borrow after unique usage is bad *)
@@ -507,7 +514,7 @@ let foo () =
   unique_use x;
   local_aliased_use (borrow_ x);
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 20-31:
 4 |   local_aliased_use (borrow_ x);
                         ^^^^^^^^^^^
@@ -525,8 +532,8 @@ let foo () =
   aliased_aliased_use (borrow_ x) (borrow_ x);
   unique_use x;
   ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* but you need to borrow both of course *)
@@ -535,12 +542,13 @@ let foo () =
   aliased_aliased_use (borrow_ x) x;
   unique_use x;
   ()
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 34-35:
 3 |   aliased_aliased_use (borrow_ x) x;
                                       ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-
+|}]
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use x;
                  ^
@@ -557,7 +565,7 @@ let foo () =
   local_aliased_use (borrow_ (global_aliased_use x));
   unique_use x;
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use x;
                  ^
@@ -573,7 +581,7 @@ let foo () =
   let (x @ unique) = "hello" in
   unique_use (borrow_ x);
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 13-24:
 3 |   unique_use (borrow_ x);
                  ^^^^^^^^^^^
@@ -586,7 +594,7 @@ let foo () =
   let (x @ unique) = "hello" in
   global_aliased_use (borrow_ x);
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-32:
 3 |   global_aliased_use (borrow_ x);
                          ^^^^^^^^^^^
@@ -600,7 +608,7 @@ let foo () =
   let (x @ unique) = "hello" in
   local_returning (borrow_ x);
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 2-29:
 3 |   local_returning (borrow_ x);
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -613,7 +621,7 @@ let foo () =
   let (x @ unique) = "hello" in
   aliased_unique_use (borrow_ x) x;
   ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 33-34:
 3 |   aliased_unique_use (borrow_ x) x;
                                      ^
@@ -642,7 +650,7 @@ let foo () =
     ()
   in
   unique_use x
-[%%expect{|
+[%%expect.error {|
 Line 10, characters 13-14:
 10 |   unique_use x
                   ^
@@ -665,7 +673,7 @@ let foo () =
     42)
   in
   unique_use x
-[%%expect{|
+[%%expect.error {|
 Line 10, characters 13-14:
 10 |   unique_use x
                   ^
@@ -686,8 +694,8 @@ let foo () =
     ()
   in
   ref bar
-[%%expect{|
-val foo : unit -> (unit -> unit) ref = <fun>
+[%%expect.type {|
+val foo : unit -> (unit -> unit) ref
 |}]
 
 (* The function is aliased *)
@@ -700,15 +708,15 @@ let foo () =
   in
   unique_use bar;
   ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* borrowing requiring the original value to be many *)
 let foo (x @ once) =
   let y = borrow_ x in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-19:
 2 |   let y = borrow_ x in
               ^^^^^^^^^
@@ -722,8 +730,7 @@ let foo () =
   unique_use x;
   f ();
   ()
-[%%expect{|
-val aliased_local_and_legacy_use : 'a @ local -> unit -> unit = <fun>
+[%%expect.error {|
 Line 4, characters 10-50:
 4 |   let f = aliased_local_and_legacy_use (borrow_ x) in
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -733,12 +740,15 @@ Error: This value is "local"
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
+[%%expect.type {|
+val aliased_local_and_legacy_use : 'a @ local -> unit -> unit
+|}]
 
 let rec foo x =
   let _ = foo (borrow_ x) in
   ()
-[%%expect{|
-val foo : 'a @ local -> unit = <fun>
+[%%expect.type {|
+val foo : 'a @ local -> unit
 |}]
 
 (* id function cannot leak *)
@@ -746,14 +756,16 @@ let id (x @ local) = x
 let foo x =
   let _ = id (borrow_ x) in
   ()
-[%%expect{|
-val id : 'a @ local -> 'a @ local = <fun>
+[%%expect.error {|
 Line 3, characters 10-24:
 3 |   let _ = id (borrow_ x) in
               ^^^^^^^^^^^^^^
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it escapes the borrow region at line 3, characters 10-24.
+|}]
+[%%expect.type {|
+val id : 'a @ local -> 'a @ local
 |}]
 
 let foo () =
@@ -762,7 +774,7 @@ let foo () =
     (fun () -> y)
   in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 15-16:
 4 |     (fun () -> y)
                    ^
@@ -780,8 +792,8 @@ let foo () =
   let z1 = borrow_ x in
   (let z2 = borrow_ y in aliased_aliased_use z1 z2);
   unique_aliased_use y z1
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 (* Borrowing a field, then using the parent uniquely *)
@@ -790,8 +802,7 @@ let foo r =
   let y = borrow_ r.f in
   unique_use r;
   local_aliased_use y
-[%%expect{|
-type r = { f : string; }
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use r;
                  ^
@@ -806,17 +817,21 @@ Lines 3-5, characters 2-21:
 5 |   local_aliased_use y
   during this borrow context
 |}]
+[%%expect.type {|
+type r = { f : string; }
+|}]
 
 (* Borrowing a field, then using the parent as aliased *)
 let foo r =
   let y = borrow_ r.f in
   global_aliased_use r;
   local_aliased_use y
-[%%expect{|
+[%%expect.warn {|
 Line 3, characters 21-22:
 3 |   global_aliased_use r;
                          ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-
-val foo : r -> unit = <fun>
+|}]
+[%%expect.type {|
+val foo : r -> unit
 |}]

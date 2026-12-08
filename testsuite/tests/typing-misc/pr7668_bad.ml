@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let partition_map f xs =
  let rec part left right = function
@@ -16,27 +17,29 @@ let partition_map f xs =
 let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
 else `Right ()) xs
 ;;
-[%%expect{|
-val partition_map :
-  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list =
-  <fun>
-Line 12, characters 69-77:
-12 | let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
+[%%expect.error {|
+Line 14, characters 69-77:
+14 | let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
                                                                           ^^^^^^^^
 Error: This constructor has type "[> `Left of unit ]"
        but an expression was expected of type
          "[< `Left of int | `Right of int ]"
        Types for tag "`Left" are incompatible
-|}, Principal{|
+|}]
+[%%expect.principal {|
 val partition_map :
-  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list =
-  <fun>
-Lines 12-13, characters 35-18:
-12 | ...................................partition_map (fun x -> if x then `Left ()
-13 | else `Right ()) xs
+  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list
+
+Lines 14-15, characters 35-18:
+14 | ...................................partition_map (fun x -> if x then `Left ()
+15 | else `Right ()) xs
 Error: This expression has type "unit list * unit list"
        but an expression was expected of type "int list * int list"
        Type "unit" is not compatible with type "int"
+|}]
+[%%expect.type {|
+val partition_map :
+  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list
 |}]
 
 module M : sig
@@ -67,7 +70,7 @@ let a b =
 
 end
 ;;
-[%%expect{|
+[%%expect.error {|
 Lines 8-27, characters 6-3:
  8 | ......struct
  9 |   type t = [

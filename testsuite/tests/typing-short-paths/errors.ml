@@ -1,21 +1,24 @@
 (* TEST
  flags = " -short-paths ";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module M = struct type t = T end
 
 type t = M.t
 
 let x : M.t = S
-[%%expect {|
-module M : sig type t = T end
-type t = M.t
-Line 5, characters 14-15:
-5 | let x : M.t = S
+[%%expect.error {|
+Line 7, characters 14-15:
+7 | let x : M.t = S
                   ^
 Error: This variant expression is expected to have type "t"
        There is no constructor "S" within type "t"
+|}]
+[%%expect.type {|
+module M : sig type t = T end
+type t = M.t
 |}]
 
 module M = struct
@@ -25,14 +28,16 @@ end
 type c = M.c
 
 let () = (new M.c)#bar
-[%%expect {|
-module M : sig class c : object method foo : int end end
-type c = M.c
+[%%expect.error {|
 Line 7, characters 9-18:
 7 | let () = (new M.c)#bar
              ^^^^^^^^^
 Error: This expression has type "c"
        It has no method "bar"
+|}]
+[%%expect.type {|
+module M : sig class c : object method foo : int end end
+type c = M.c
 |}]
 
 
@@ -45,14 +50,16 @@ type pair = Pair : 'a ty * 'a -> pair
    rather than an existential type *)
 let f = function
   | Pair (Char, x) -> x + 1
-[%%expect {|
-type _ ty = Char : char ty
-type pair = Pair : 'a ty * 'a -> pair
+[%%expect.error {|
 Line 9, characters 22-23:
 9 |   | Pair (Char, x) -> x + 1
                           ^
 Error: The value "x" has type "$a" but an expression was expected of type "int"
        Hint: "$a" is an existential type bound by the constructor "Pair".
+|}]
+[%%expect.type {|
+type _ ty = Char : char ty
+type pair = Pair : 'a ty * 'a -> pair
 |}]
 
 type _ ty = Char : char ty
@@ -62,9 +69,7 @@ type pair = Pair : 'a ty * 'a -> pair
    useful than one stating that type [char] would escape the scope *)
 let f = function
   | Pair (Char, x) -> if true then x else 'd'
-[%%expect {|
-type _ ty = Char : char ty
-type pair = Pair : 'a ty * 'a -> pair
+[%%expect.error {|
 Line 7, characters 35-36:
 7 |   | Pair (Char, x) -> if true then x else 'd'
                                        ^
@@ -73,11 +78,15 @@ Error: The value "x" has type "$a" but an expression was expected of type "'a"
        it would escape the scope of its equation
        Hint: "$a" is an existential type bound by the constructor "Pair".
 |}]
+[%%expect.type {|
+type _ ty = Char : char ty
+type pair = Pair : 'a ty * 'a -> pair
+|}]
 
 (** Cycle type definitions *)
 
 type 'a t = 'a t
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 0-16:
 3 | type 'a t = 'a t
     ^^^^^^^^^^^^^^^^
@@ -90,7 +99,7 @@ and 'a u = 'a v * 'a
 and 'a v = 'a w list
 and 'a w = 'a option z
 and 'a z = 'a t
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-16:
 1 | type 'a t = 'a u
     ^^^^^^^^^^^^^^^^
@@ -107,7 +116,7 @@ Error: The type abbreviation "t" is cyclic:
 
 type 'a u = < x : 'a>
 and 'a t = 'a t u;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 0-17:
 2 | and 'a t = 'a t u;;
     ^^^^^^^^^^^^^^^^^
@@ -120,7 +129,7 @@ Error: The type abbreviation "t" is cyclic:
 
 module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
        and B : sig type t = A.t end = struct type t = A.t end;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-75:
 1 | module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -135,7 +144,7 @@ Error: The definition of "A.t" contains a cycle:
 (** Cycle type definitions *)
 
 type 'a t = 'a t
-[%%expect {|
+[%%expect.error {|
 Line 3, characters 0-16:
 3 | type 'a t = 'a t
     ^^^^^^^^^^^^^^^^
@@ -148,7 +157,7 @@ and 'a u = 'a v * 'a
 and 'a v = 'a w list
 and 'a w = 'a option z
 and 'a z = 'a t
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-16:
 1 | type 'a t = 'a u
     ^^^^^^^^^^^^^^^^
@@ -165,7 +174,7 @@ Error: The type abbreviation "t" is cyclic:
 
 type 'a u = < x : 'a>
 and 'a t = 'a t u;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 0-17:
 2 | and 'a t = 'a t u;;
     ^^^^^^^^^^^^^^^^^
@@ -178,7 +187,7 @@ Error: The type abbreviation "t" is cyclic:
 
 module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
        and B : sig type t = A.t end = struct type t = A.t end;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-75:
 1 | module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

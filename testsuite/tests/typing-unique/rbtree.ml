@@ -1,8 +1,9 @@
 (* TEST
    flags += "-extension-universe alpha";
-   expect;
+   oxpect;
    reference = "${test_source_directory}/rbtree.byte.reference";
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* CR uniqueness: To run this test replace 'expect' above by 'native'
    and delete the expect block. *)
@@ -462,39 +463,34 @@ let () =
 
   Printf.printf "%d\n%d %d\n%d %d\n%d %d\n"
     r1 r2 delta_r2 r3 delta_r3 r4 delta_r4
+[%%expect.error {|
+Line 231, characters 20-21:
+231 |         begin match t.left with
+                          ^
+Error: This expression has type "('a, 'b, tree_tag) tagged_tree"
+       which is not a record type.
 
-[%%expect{|
+Line 323, characters 31-32:
+323 |         move_up z' (overwrite_ z with Node { color = Red; left = t })
+                                     ^
+Error: This value is "aliased" but is expected to be "unique".
+
+Line 432, characters 18-37:
+432 |   let module M3 = Make_Tagged_Okasaki(Ord) in
+                        ^^^^^^^^^^^^^^^^^^^
+Error: Unbound module "Make_Tagged_Okasaki"
+|}]
+[%%expect.type {|
 type color = Red | Black
 type ('k, 'v) tree =
     Node of { color : color; left : ('k, 'v) tree; key : 'k @@ many aliased;
       value : 'v @@ many aliased; right : ('k, 'v) tree;
     }
   | Leaf
-val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c = <fun>
+val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c
 val work :
   insert:(int -> bool -> 'a -> 'a) ->
-  fold:(('b -> bool -> int -> int) -> int -> 'a -> 'c) -> empty:'a -> 'c =
-  <fun>
-Line 85, characters 16-71:
-85 |                 balance_right (Node { t with right = ins k v t.right }) [@nontail]
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 72 [tmc-breaks-tailcall]: This call is in tail-modulo-cons position
-  in a TMC function, but the function called is not itself specialized for
-  TMC, so the call will not be transformed into a tail call.
-  Please either mark the called function with the "[@tail_mod_cons]" attribute,
-  or mark this call with the "[@tailcall false]" attribute to make its
-  non-tailness explicit.
-
-Line 80, characters 16-68:
-80 |                 balance_left (Node { t with left = ins k v t.left }) [@nontail]
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 72 [tmc-breaks-tailcall]: This call is in tail-modulo-cons position
-  in a TMC function, but the function called is not itself specialized for
-  TMC, so the call will not be transformed into a tail call.
-  Please either mark the called function with the "[@tail_mod_cons]" attribute,
-  or mark this call with the "[@tailcall false]" attribute to make its
-  non-tailness explicit.
-
+  fold:(('b -> bool -> int -> int) -> int -> 'a -> 'c) -> empty:'a -> 'c
 module Make_Okasaki :
   functor (Ord : Map.OrderedType) ->
     sig
@@ -506,11 +502,49 @@ module Make_Okasaki :
       val set_black : ('a, 'b) tree -> ('a, 'b) tree @@ stateless
       val insert : Ord.t -> 'a -> (Ord.t, 'a) tree -> (Ord.t, 'a) tree
     end
-Line 110, characters 16-52:
-110 |     | Node _ -> overwrite_ t with Node { color = c }
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Alert Translcore: Overwrite not implemented.
->> Fatal error: Location.todo_overwrite_not_implemented
-Uncaught exception: Misc.Fatal_error
-
+module Make_Unique_Okasaki :
+  functor (Ord : Map.OrderedType) ->
+    sig
+      type 'a t = (Ord.t, 'a) tree
+      val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c
+      val set_color : color -> ('a, 'b) tree @ unique -> ('a, 'b) tree @@
+        stateless
+      val set_black : (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+        @@ stateless
+      val set_red : (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+        @@ stateless
+      val balance_left :
+        (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@ stateless
+      val balance_right :
+        (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@ stateless
+      val ins :
+        Ord.t ->
+        '_weak1 ->
+        (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @ unique
+      val insert :
+        Ord.t ->
+        '_weak1 -> (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+    end
+type tree_tag = private Tree
+type zipper_tag = private Zipper
+type ('left, 'right, 'kind) tag =
+    Red : (tree_tag, tree_tag, tree_tag) tag
+  | Black : (tree_tag, tree_tag, tree_tag) tag
+  | Right_red : (tree_tag, zipper_tag, zipper_tag) tag
+  | Right_black : (tree_tag, zipper_tag, zipper_tag) tag
+  | Left_red : (zipper_tag, tree_tag, zipper_tag) tag
+  | Left_black : (zipper_tag, tree_tag, zipper_tag) tag
+type ('k, 'v, 'kind) tagged_tree =
+    Node : { color : ('left, 'right, 'kind) tag;
+      left : ('k, 'v, 'left) tagged_tree; key : 'k; value : 'v;
+      right : ('k, 'v, 'right) tagged_tree;
+    } -> ('k, 'v, 'kind) tagged_tree
+  | Leaf : ('k, 'v, 'kind) tagged_tree
+val tagged_fold :
+  ('k -> 'v -> 'a -> 'a) -> 'a -> ('k, 'v, 'kind) tagged_tree -> 'a
+val unique_work :
+  insert:(int -> bool -> 'a -> 'a) ->
+  fold:(('b -> bool -> int -> int) -> int -> 'a -> 'c) -> empty:'a -> 'c
+module IntOrder : sig type t = int val compare : int -> int -> int end @@
+  portable
 |}]

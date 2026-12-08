@@ -4,8 +4,9 @@
    module = "cmi_test_lib.ml";
    ocamlc.byte;
    flags += "-I ocamlc.byte ocamlc.byte/cmi_test_lib.cmo";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Here we show the signatures of [cmi_test_a] and the modules within it do not
    have zero_alloc variables - we can't add further zero_alloc constraints, but
@@ -13,9 +14,9 @@
 module M1 : sig
   val[@zero_alloc] f_unconstrained_variable : int -> int
 end = Cmi_test_lib
-[%%expect{|
-Line 3, characters 6-18:
-3 | end = Cmi_test_lib
+[%%expect.error {|
+Line 8, characters 6-18:
+8 | end = Cmi_test_lib
           ^^^^^^^^^^^^
 Error: Signature mismatch:
        Modules do not match:
@@ -39,7 +40,7 @@ Error: Signature mismatch:
 module M2 : sig
   val[@zero_alloc strict] f : int -> int
 end = Cmi_test_lib.M_constrained_variable
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-41:
 3 | end = Cmi_test_lib.M_constrained_variable
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -59,14 +60,14 @@ Error: Signature mismatch:
 module M3 : sig
   val[@zero_alloc] f : int -> int
 end = Cmi_test_lib.M_constrained_variable
-        [%%expect{|
+[%%expect.type {|
 module M3 : sig val f : int -> int [@@zero_alloc] end
 |}]
 
 module M4 : sig
   val[@zero_alloc] f : int -> int
 end = Cmi_test_lib.M_no_variable
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-32:
 3 | end = Cmi_test_lib.M_no_variable
           ^^^^^^^^^^^^^^^^^^^^^^^^^^

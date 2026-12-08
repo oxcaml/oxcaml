@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* [exn] currently crosses portability and contention.
 
@@ -16,23 +17,22 @@
 exception Nonportable of (unit -> unit)
 exception Portable of unit
 exception Portable' of (unit -> unit) @@ portable
-
-[%%expect{|
+[%%expect.type {|
 exception Nonportable of (unit -> unit)
 exception Portable of unit
 exception Portable' of (unit -> unit) @@ portable
 |}]
 
 let x : exn = Nonportable (fun x -> x)
-[%%expect{|
-val x : exn = Nonportable <fun>
+[%%expect.type {|
+val x : exn
 |}]
 
 let (foo @ portable) () =
     match x with
     | Nonportable g -> g ()
     | _ -> ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-17:
 3 |     | Nonportable g -> g ()
           ^^^^^^^^^^^
@@ -45,27 +45,27 @@ let (foo @ portable) () =
     match x with
     | Portable g -> ()
     | _ -> ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let (foo @ portable) () =
     match x with
     | Portable' g -> ()
     | _ -> ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let (foo @ portable) g =
     raise (Nonportable g)
-[%%expect{|
-val foo : (unit -> unit) @ portable -> 'a = <fun>
+[%%expect.type {|
+val foo : (unit -> unit) @ portable -> 'a
 |}]
 
 let (foo @ portable) (g @ nonportable) =
     raise (Nonportable g)
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 23-24:
 2 |     raise (Nonportable g)
                            ^
@@ -77,14 +77,14 @@ Error: This value is "nonportable"
 
 let (foo @ portable) () =
     raise (Portable ())
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 let (foo @ portable) () =
     raise (Portable' (fun () -> ()))
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 (* rebinding counts as usage *)
@@ -93,13 +93,14 @@ let (foo @ portable) () =
         exception Nonportable' = Nonportable
     end in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 33-44:
 3 |         exception Nonportable' = Nonportable
                                      ^^^^^^^^^^^
 Error: This constructor is at mode "nonportable", but expected to be at mode "portable".
 Hint: all argument types must mode-cross for rebinding to succeed.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 3, characters 33-44:
 3 |         exception Nonportable' = Nonportable
                                      ^^^^^^^^^^^
@@ -110,7 +111,7 @@ Hint: all argument types must mode-cross for rebinding to succeed.
 (* Rebinding with crossing types succeeds. *)
 
 exception Crossing of int list
-[%%expect{|
+[%%expect.type {|
 exception Crossing of int list
 |}]
 
@@ -119,14 +120,15 @@ let (cross @ portable) () =
         exception Crossing' = Crossing
     end in
     raise (M.Crossing' [3; 4; 5])
-[%%expect{|
-val cross : unit -> 'a = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 3, characters 30-38:
 3 |         exception Crossing' = Crossing
                                   ^^^^^^^^
 Error: This constructor is at mode "contended", but expected to be at mode "uncontended".
 Hint: all argument types must mode-cross for rebinding to succeed.
+|}]
+[%%expect.type {|
+val cross : unit -> 'a
 |}]
 
 (* CR modes: accepting this requires [coportable]. *)
@@ -135,8 +137,7 @@ exception SemiPortable of string * (unit -> unit)
 let (foo @ portable) () =
     try () with
     SemiPortable (s, _) -> print_endline s
-[%%expect{|
-exception SemiPortable of string * (unit -> unit)
+[%%expect.error {|
 Line 5, characters 4-16:
 5 |     SemiPortable (s, _) -> print_endline s
         ^^^^^^^^^^^^
@@ -144,11 +145,14 @@ Error: This value is "nonportable" but is expected to be "portable".
 Hint: All arguments of the constructor "SemiPortable"
 must cross this axis to use it in this position.
 |}]
+[%%expect.type {|
+exception SemiPortable of string * (unit -> unit)
+|}]
 
 exception Uncontended of unit
 exception Uncontended' of int ref @@ contended
 exception Contended of int ref
-[%%expect{|
+[%%expect.type {|
 exception Uncontended of unit
 exception Uncontended' of int ref @@ contended
 exception Contended of int ref
@@ -158,31 +162,31 @@ let (foo @ portable) () =
     match x with
     | Uncontended () -> ()
     | _ -> ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let (foo @ portable) () =
     match x with
     | Uncontended' _ -> ()
     | _ -> ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let (foo @ portable) () =
     match x with
     | Contended _ -> ()
     | _ -> ()
-[%%expect{|
-val foo : unit -> unit = <fun>
+[%%expect.type {|
+val foo : unit -> unit
 |}]
 
 let (foo @ portable) () =
     match x with
     | Contended r -> r := 4
     | _ -> ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 21-22:
 3 |     | Contended r -> r := 4
                          ^
@@ -194,19 +198,19 @@ Error: This value is "contended"
 
 let (foo @ portable) () =
     raise (Uncontended ())
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 let (foo @ portable) () =
     raise (Uncontended' (ref 42))
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 let (foo @ portable) () =
     raise (Contended (ref 42))
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 11-20:
 2 |     raise (Contended (ref 42))
                ^^^^^^^^^
@@ -224,7 +228,7 @@ let (foo @ portable) () =
         exception Contended' = Contended
     end in
     ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 31-40:
 3 |         exception Contended' = Contended
                                    ^^^^^^^^^
@@ -237,14 +241,15 @@ let (bar @ portable) () =
         exception Uncontended'' = Uncontended
     end in
     raise (M.Uncontended'' ())
-[%%expect{|
-val bar : unit -> 'a = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 3, characters 34-45:
 3 |         exception Uncontended'' = Uncontended
                                       ^^^^^^^^^^^
 Error: This constructor is at mode "contended", but expected to be at mode "uncontended".
 Hint: all argument types must mode-cross for rebinding to succeed.
+|}]
+[%%expect.type {|
+val bar : unit -> 'a
 |}]
 
 (* statefulness axis *)
@@ -253,7 +258,7 @@ external raise : exn -> 'a @@ stateless = "%raise"
 
 exception StatefulFun of (unit -> unit)
 exception StatelessFun of (unit -> unit) @@ stateless
-[%%expect{|
+[%%expect.type {|
 external raise : exn -> 'a = "%raise"
 exception StatefulFun of (unit -> unit)
 exception StatelessFun of (unit -> unit) @@ stateless
@@ -263,7 +268,7 @@ let (foo @ stateless) f =
     try f () with
     | StatefulFun g -> g ()
     | _ -> ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 6-17:
 3 |     | StatefulFun g -> g ()
           ^^^^^^^^^^^
@@ -276,26 +281,26 @@ let (foo @ stateless) f =
     try f () with
     | StatelessFun g -> g ()
     | _ -> ()
-[%%expect{|
-val foo : (unit -> unit) -> unit = <fun>
+[%%expect.type {|
+val foo : (unit -> unit) -> unit
 |}]
 
 let (foo @ stateless) () =
     raise (StatelessFun (fun () -> ()))
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 let (foo @ stateless) () =
     raise (StatefulFun (fun () -> ()))
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 let (foo @ stateless) () =
     let x = {contents = 0} in
     raise (StatefulFun (fun () -> x.contents <- 1))
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 34-35:
 3 |     raise (StatefulFun (fun () -> x.contents <- 1))
                                       ^
@@ -312,7 +317,7 @@ let (foo @ stateless) () =
     let x = {contents = 0} in
     let g () = x.contents <- 1 in
     raise (StatefulFun g)
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 23-24:
 4 |     raise (StatefulFun g)
                            ^
@@ -329,7 +334,7 @@ Error: This value is "writing"
 
 exception ReadWriteRef of int ref
 exception ImmutableRef of int ref @@ immutable
-[%%expect{|
+[%%expect.type {|
 exception ReadWriteRef of int ref
 exception ImmutableRef of int ref @@ immutable
 |}]
@@ -338,15 +343,15 @@ let (foo @ stateless) f =
     try f () with
     | ReadWriteRef _ -> ()
     | _ -> ()
-[%%expect{|
-val foo : (unit -> unit) -> unit = <fun>
+[%%expect.type {|
+val foo : (unit -> unit) -> unit
 |}]
 
 let (foo @ stateless) f =
     try f () with
     | ReadWriteRef r -> r.contents <- 1
     | _ -> ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 24-25:
 3 |     | ReadWriteRef r -> r.contents <- 1
                             ^
@@ -361,7 +366,7 @@ let (foo @ stateless) f =
     try f () with
     | ImmutableRef r -> r.contents <- 1
     | _ -> ()
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 24-25:
 3 |     | ImmutableRef r -> r.contents <- 1
                             ^
@@ -373,7 +378,7 @@ Error: This value is "immutable"
 
 let (foo @ stateless) () =
     raise (ReadWriteRef {contents = 0})
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 11-23:
 2 |     raise (ReadWriteRef {contents = 0})
                ^^^^^^^^^^^^
@@ -387,8 +392,8 @@ must cross this axis to use it in this position.
 
 let (foo @ stateless) () =
     raise (ImmutableRef {contents = 0})
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 
@@ -401,11 +406,7 @@ let x : t = Foo 42
 
 let (foo @ portable) () =
     ignore (x : _ @ portable)
-
-[%%expect{|
-type t = ..
-type t += Foo of int
-val x : t = Foo 42
+[%%expect.error {|
 Line 8, characters 12-13:
 8 |     ignore (x : _ @ portable)
                 ^
@@ -414,11 +415,16 @@ Error: The value "x" is "nonportable"
          because it is used inside the function at lines 7-8, characters 21-29
          which is expected to be "portable".
 |}]
+[%%expect.type {|
+type t = ..
+type t += Foo of int
+val x : t
+|}]
 
 module type S = sig
     exception Exn of string ref
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig exception Exn of string ref end
 |}]
 
@@ -430,18 +436,15 @@ let make_s : (unit -> (module S)) Modes.Portable.t =
     end
     in
     { portable = fun () -> (module M : S) }
-
-[%%expect{|
-val make_s : (unit -> (module S)) Modes.Portable.t =
-  {Modes.Portable.portable = <fun>}
+[%%expect.type {|
+val make_s : (unit -> (module S)) Modes.Portable.t
 |}]
 
 let (foo @ portable) () =
     let module M = (val make_s.portable ()) in
     raise (M.Exn (ref "foo"))
-
-[%%expect{|
-val foo : unit -> 'a = <fun>
+[%%expect.type {|
+val foo : unit -> 'a
 |}]
 
 let (bar @ portable) f =
@@ -449,15 +452,13 @@ let (bar @ portable) f =
     try f () with
     | M.Exn r -> !r
     | _ -> "other exception"
-
-[%%expect{|
-val bar : (unit -> string) -> string = <fun>
+[%%expect.type {|
+val bar : (unit -> string) -> string
 |}]
 
 let _ = bar foo
-
-[%%expect{|
-- : string = "foo"
+[%%expect.type {|
+- : string
 |}]
 
 (* Regression test for internal ticket 6242. *)
@@ -475,10 +476,7 @@ end = struct
     | R r -> r
     | _ -> assert false
 end
-
-[%%expect{|
-exception R of int ref
-val r : int ref = {contents = 42}
+[%%expect.error {|
 Lines 8-13, characters 6-3:
  8 | ......struct
  9 |   let wrap () = R r
@@ -502,4 +500,8 @@ Error: Signature mismatch:
          because it contains a usage (of the constructor "R" at line 9, characters 16-17)
          which is expected to be "uncontended".
        However, the second is "portable".
+|}]
+[%%expect.type {|
+exception R of int ref
+val r : int ref
 |}]

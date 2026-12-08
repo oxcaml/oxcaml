@@ -2,9 +2,10 @@
  flambda2;
  include stdlib_upstream_compatible;
  {
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* NOTE: When adding tests to this file, also update
    [typing-layouts-products/recursive_implicit_unboxed_records.ml] *)
@@ -17,7 +18,7 @@
 
 (* Guarded by `list` *)
 type t = #{ tl: t list }
-[%%expect{|
+[%%expect.type {|
 type t = #{ tl : t list; }
 |}]
 
@@ -26,18 +27,18 @@ module AbstractList : sig
 end = struct
   type 'a t = Cons of 'a * 'a list | Nil
 end
-[%%expect{|
+[%%expect.type {|
 module AbstractList : sig type 'a t end
 |}]
 
 type t = #{ tl: t AbstractList.t }
-[%%expect{|
+[%%expect.type {|
 type t = #{ tl : t AbstractList.t; }
 |}]
 
 type 'a mylist = Cons of 'a * 'a list | Nil
 and t = { t : t mylist } [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type 'a mylist = Cons of 'a * 'a list | Nil
 and t = { t : t mylist; } [@@unboxed]
 |}]
@@ -47,8 +48,7 @@ and t = { t : t mylist; } [@@unboxed]
    jkind check *)
 type ('a, 'b) pair = #{ a : 'a ; b : 'b }
 type bad = #{ bad : (int, bad) pair }
-[%%expect{|
-type ('a, 'b) pair = #{ a : 'a; b : 'b; }
+[%%expect.error {|
 Line 2, characters 0-37:
 2 | type bad = #{ bad : (int, bad) pair }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -58,12 +58,15 @@ Error:
        But the layout of bad must be a value layout
          because of the definition of pair at line 1, characters 0-41.
 |}]
+[%%expect.type {|
+type ('a, 'b) pair = #{ a : 'a; b : 'b; }
+|}]
 
 (* This fails the unboxed recursion check; we must look into [pair] since it's
    part of the same mutually recursive type decl. *)
 type ('a, 'b) pair = #{ a : 'a ; b : 'b }
 and bad = #{ bad : (int, bad) pair }
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 0-36:
 2 | and bad = #{ bad : (int, bad) pair }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -74,14 +77,14 @@ Error: The definition of "bad" is recursive without boxing:
 
 (* Guarded by a function *)
 type t = #{ f1 : t -> t ; f2 : t -> t }
-[%%expect{|
+[%%expect.type {|
 type t = #{ f1 : t -> t; f2 : t -> t; }
 |}]
 
 (* Guarded by a tuple *)
 type a = #{ b : b }
 and b = a * a
-[%%expect{|
+[%%expect.type {|
 type a = #{ b : b; }
 and b = a * a
 |}]
@@ -90,7 +93,7 @@ and b = a * a
 type a = #{ b : b }
 and b = #{ c1 : c ; c2 : c }
 and c = unit -> a
-[%%expect{|
+[%%expect.type {|
 type a = #{ b : b; }
 and b = #{ c1 : c; c2 : c; }
 and c = unit -> a
@@ -107,7 +110,7 @@ and B : sig
 end = struct
   type t = unit -> A.t
 end
-[%%expect{|
+[%%expect.type {|
 module rec A : sig type t = #{ b1 : B.t; b2 : B.t; } end
 and B : sig type t = unit -> A.t end
 |}]
@@ -116,7 +119,7 @@ and B : sig type t = unit -> A.t end
 (* Infinite-sized unboxed records *)
 
 type bad = #{ bad : bad ; i : int}
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-34:
 1 | type bad = #{ bad : bad ; i : int}
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -126,7 +129,7 @@ Error: The definition of "bad" is recursive without boxing:
 
 type a_bad = #{ b_bad : b_bad }
 and b_bad = #{ a_bad : a_bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-31:
 1 | type a_bad = #{ b_bad : b_bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -136,7 +139,7 @@ Error: The definition of "a_bad" is recursive without boxing:
 |}]
 
 type bad : any = #{ bad : bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-31:
 1 | type bad : any = #{ bad : bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -146,7 +149,7 @@ Error: The definition of "bad" is recursive without boxing:
 
 type bad = #{ x : #(int * u) }
 and u = T of bad [@@unboxed]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-30:
 1 | type bad = #{ x : #(int * u) }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -157,13 +160,13 @@ Error: The definition of "bad" is recursive without boxing:
 
 type 'a record_id = #{ a : 'a }
 type 'a alias_id = 'a
-[%%expect{|
+[%%expect.type {|
 type 'a record_id = #{ a : 'a; }
 type 'a alias_id = 'a
 |}]
 
 type bad = bad record_id
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-24:
 1 | type bad = bad record_id
     ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -173,7 +176,7 @@ Error: The type abbreviation "bad" is cyclic:
 |}]
 
 type bad = bad alias_id
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-23:
 1 | type bad = bad alias_id
     ^^^^^^^^^^^^^^^^^^^^^^^
@@ -184,7 +187,7 @@ Error: The type abbreviation "bad" is cyclic:
 
 
 type 'a bad = #{ bad : 'a bad ; u : 'a}
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-39:
 1 | type 'a bad = #{ bad : 'a bad ; u : 'a}
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -193,7 +196,7 @@ Error: The definition of "bad" is recursive without boxing:
 |}]
 
 type 'a bad = #{ bad : 'a bad ; u : 'a}
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-39:
 1 | type 'a bad = #{ bad : 'a bad ; u : 'a}
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -202,7 +205,7 @@ Error: The definition of "bad" is recursive without boxing:
 |}]
 
 type bad : float64 = #{ bad : bad ; i : int}
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-44:
 1 | type bad : float64 = #{ bad : bad ; i : int}
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -211,7 +214,7 @@ Error: The definition of "bad" is recursive without boxing:
 |}]
 
 type bad = #{ a : bad ; b : bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-33:
 1 | type bad = #{ a : bad ; b : bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -220,7 +223,7 @@ Error: The definition of "bad" is recursive without boxing:
 |}]
 
 type 'a bad = #{ a : 'a bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-29:
 1 | type 'a bad = #{ a : 'a bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -232,7 +235,7 @@ type bad = #( s * s )
 and ('a : any) record_id2 = #{ a : 'a }
 and s = #{ u : u }
 and u = #(int * bad record_id2)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-21:
 1 | type bad = #( s * s )
     ^^^^^^^^^^^^^^^^^^^^^
@@ -249,7 +252,7 @@ type bad = #( s * s )
 and ('a : any) record_id2 = #{ a : 'a }
 and s = #{ u : u }
 and u = #(int * bad record_id2)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-21:
 1 | type bad = #( s * s )
     ^^^^^^^^^^^^^^^^^^^^^
@@ -277,7 +280,7 @@ end = struct
   type u = Bad_rec1.t id
   and 'a id = 'a
 end
-[%%expect{|
+[%%expect.error {|
 Lines 1-7, characters 0-3:
 1 | module rec Bad_rec1 : sig
 2 |   type t = #( s * s )
@@ -299,12 +302,12 @@ module M : sig
 end = struct
   type ('a : any) opaque_id = 'a
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type ('a : any) opaque_id : any end
 |}]
 type a = #{ b : b M.opaque_id }
 and b = #{ a : a M.opaque_id }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-31:
 1 | type a = #{ b : b M.opaque_id }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -319,7 +322,7 @@ Error: The definition of "a" is recursive without boxing:
 
 type 'a t = #{ x: ('a s as 'm) list ; m : 'm }
 and 'b s = #{ x : 'b t }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-46:
 1 | type 'a t = #{ x: ('a s as 'm) list ; m : 'm }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -330,7 +333,7 @@ Error: The definition of "t" is recursive without boxing:
 
 type 'a t = #{ x: ('a s as 'm) }
 and 'b s = #{ x : 'b t }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-32:
 1 | type 'a t = #{ x: ('a s as 'm) }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -344,14 +347,14 @@ Error: The definition of "t" is recursive without boxing:
 
 type 'a safe = #{ a : 'a }
 type x = int safe safe
-[%%expect{|
+[%%expect.type {|
 type 'a safe = #{ a : 'a; }
 type x = int safe safe
 |}]
 
 type 'a id = 'a
 type x = #{ x : x id }
-[%%expect{|
+[%%expect.type {|
 type 'a id = 'a
 type x = #{ x : x id; }
 |}]
@@ -360,7 +363,7 @@ type x = #{ x : x id; }
    unboxed records. *)
 type 'a safe = #{ a : 'a }
 and x = int safe safe
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 0-21:
 2 | and x = int safe safe
     ^^^^^^^^^^^^^^^^^^^^^
@@ -376,7 +379,7 @@ Error: The definition of "x" is recursive without boxing:
    and they are uninhabitable anyway. *)
 
 type bad : value = #{ bad : bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-33:
 1 | type bad : value = #{ bad : bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -385,7 +388,7 @@ Error: The definition of "bad" is recursive without boxing:
 |}]
 
 type bad : float64 = #{ bad : bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type bad : float64 = #{ bad : bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -395,7 +398,7 @@ Error: The definition of "bad" is recursive without boxing:
 
 
 type bad : value = #{ bad : bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-33:
 1 | type bad : value = #{ bad : bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -404,7 +407,7 @@ Error: The definition of "bad" is recursive without boxing:
 |}]
 
 type bad = #{ bad : bad }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-25:
 1 | type bad = #{ bad : bad }
     ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -426,7 +429,7 @@ end = struct
   include F(M)
   type t = u
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (X : sig type t end) -> sig type u = #{ u : X.t; } end
 module rec M : sig type u type t = u end
 |}]
@@ -446,14 +449,16 @@ end = struct
   type t = #{ u : u }
   let rec u = #{ u }
 end
-[%%expect{|
-module F :
-  functor (X : sig type u type t = #{ u : u; } end) ->
-    sig type u = X.t = #{ u : X.u; } end
+[%%expect.error {|
 Line 14, characters 14-20:
 14 |   let rec u = #{ u }
                    ^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
+|}]
+[%%expect.type {|
+module F :
+  functor (X : sig type u type t = #{ u : u; } end) ->
+    sig type u = X.t = #{ u : X.u; } end
 |}]
 
 
@@ -472,9 +477,7 @@ module rec M : S = struct
   type t = #{ a : u ; b : u }
   let rec u = #{ a = u ; b = u }
 end
-[%%expect{|
-module type S = sig type u : any type t = #{ a : u; b : u; } end
-module F : functor (X : S) -> sig type u = X.t = #{ a : X.u; b : X.u; } end
+[%%expect.error {|
 Line 12, characters 17-18:
 12 |   let rec u = #{ a = u ; b = u }
                       ^
@@ -488,13 +491,16 @@ Error: The unboxed record field "a" belongs to the type "t" = "M.t"
        But the layout of t must be representable
          because it's the record type used in an assignment.
 |}]
+[%%expect.type {|
+module type S = sig type u : any type t = #{ a : u; b : u; } end
+module F : functor (X : S) -> sig type u = X.t = #{ a : X.u; b : X.u; } end
+|}]
 
 (* CR layouts-scannable: improve this error message *)
 type ('a : value & float64) t
 type bad = r t
 and r = #{ x:int; y:bool }
-[%%expect{|
-type ('a : value & float64) t
+[%%expect.error {|
 Line 3, characters 0-26:
 3 | and r = #{ x:int; y:bool }
     ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -504,4 +510,7 @@ Error:
        But the layout of r must be a sublayout of value & float64
          because of the definition of t at line 1, characters 0-29.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
+type ('a : value & float64) t
 |}]

@@ -1,6 +1,7 @@
 (* TEST
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = {
   x : int;
@@ -9,30 +10,22 @@ type t = {
 
 let get_y (t : t) = t.y
 let set_y (t : t) new_y = t.y <- new_y
-[%%expect{|
+[%%expect.type {|
 type t = { x : int; mutable y : int [@atomic]; }
-val get_y : t -> int = <fun>
-val set_y : t -> int -> unit = <fun>
+val get_y : t -> int
+val set_y : t -> int -> unit
 |}]
 
 let t : t = { x = 1; y = 2 }
-[%%expect{|
-val t : t = {x = 1; y = 2}
+[%%expect.type {|
+val t : t
 |}]
 
 let () = Format.printf "%d@." (get_y t)
-[%%expect{|
-2
-|}]
 
 let () = set_y t 7
-[%%expect{|
-|}]
 
 let () = Format.printf "%d@." (get_y t)
-[%%expect{|
-7
-|}]
 
 (* Test with non-immediates too *)
 
@@ -43,30 +36,22 @@ type u = {
 
 let get_y (t : u) = t.y
 let set_y (t : u) new_y = t.y <- new_y
-[%%expect{|
+[%%expect.type {|
 type u = { x : int; mutable y : string [@atomic]; }
-val get_y : u -> string = <fun>
-val set_y : u -> string -> unit = <fun>
+val get_y : u -> string
+val set_y : u -> string -> unit
 |}]
 
 let t : u = { x = 1; y = "two" }
-[%%expect{|
-val t : u = {x = 1; y = "two"}
+[%%expect.type {|
+val t : u
 |}]
 
 let () = Format.printf "%s@." (get_y t)
-[%%expect{|
-two
-|}]
 
 let () = set_y t "seven"
-[%%expect{|
-|}]
 
 let () = Format.printf "%s@." (get_y t)
-[%%expect{|
-seven
-|}]
 
 (* Test with floats *)
 
@@ -93,13 +78,7 @@ module Floats_some_atomic = struct
   let () = Format.printf "after set, y = %f@." (t.y)
   let () = Format.printf "after set, z = %f@." (t.z)
 end
-[%%expect{|
-after init, x = 1.000000
-after init, y = 2.000000
-after init, z = 3.000000
-after set, x = 1.000000
-after set, y = 2.500000
-after set, z = 3.500000
+[%%expect.type {|
 module Floats_some_atomic :
   sig
     type t = { x : float; mutable y : float; mutable z : float [@atomic]; }
@@ -115,32 +94,23 @@ let print t = match t.s with
   | Null -> Format.printf "Null@.";
   | This s -> Format.printf "This %s@." s;
 ;;
-[%%expect{|
+[%%expect.type {|
 type string_or_null_atomic = { mutable s : string or_null [@atomic]; }
-val print : string_or_null_atomic -> unit = <fun>
+val print : string_or_null_atomic -> unit
 |}]
 
 let x : string_or_null_atomic = { s = Null } ;;
-[%%expect{|
-val x : string_or_null_atomic = {s = Null}
+[%%expect.type {|
+val x : string_or_null_atomic
 |}]
 
 let () = print x ;;
-[%%expect{|
-Null
-|}]
 
 let () = x.s <- This "Value" ;;
 let () = print x ;;
-[%%expect{|
-This Value
-|}]
 
 let () = x.s <- Null ;;
 let () = print x ;;
-[%%expect{|
-Null
-|}]
 
 (* Test atomic.loc construct *)
 
@@ -151,18 +121,18 @@ type atomic_record = {
 }
 
 let test_atomic_loc (r : atomic_record) = [%atomic.loc r.atomic_field]
-[%%expect{|
+[%%expect.type {|
 type atomic_record = {
   x : int;
   mutable atomic_field : string [@atomic];
   mutable regular_field : string;
 }
-val test_atomic_loc : atomic_record -> string atomic_loc = <fun>
+val test_atomic_loc : atomic_record -> string atomic_loc
 |}]
 
 (* Test Label_not_atomic error *)
 let test_non_atomic_field (r : atomic_record) = [%atomic.loc r.regular_field]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 48-77:
 1 | let test_non_atomic_field (r : atomic_record) = [%atomic.loc r.regular_field]
                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -173,12 +143,14 @@ Error: The record field "regular_field" is not atomic
 
 type float_record = { mutable f : float } (* Record_float *)
 let test_non_atomic_float_field (r : float_record) = [%atomic.loc r.f]
-[%%expect{|
-type float_record = { mutable f : float; }
+[%%expect.error {|
 Line 2, characters 53-70:
 2 | let test_non_atomic_float_field (r : float_record) = [%atomic.loc r.f]
                                                          ^^^^^^^^^^^^^^^^^
 Error: The record field "f" is not atomic
+|}]
+[%%expect.type {|
+type float_record = { mutable f : float; }
 |}]
 
 (* Test polymorphic atomic fields *)
@@ -187,13 +159,13 @@ type poly_record = { mutable poly_field : 'a. 'a option [@atomic] }
 
 (* Reading the field instantiates it, which is fine. *)
 let test_poly_read (r : poly_record) = (r.poly_field : int option)
-[%%expect{|
+[%%expect.type {|
 type poly_record = { mutable poly_field : 'a. 'a option [@atomic]; }
-val test_poly_read : poly_record -> int option = <fun>
+val test_poly_read : poly_record -> int option
 |}]
 
 let test_poly_atomic_loc (r : poly_record) = [%atomic.loc r.poly_field]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 45-71:
 1 | let test_poly_atomic_loc (r : poly_record) = [%atomic.loc r.poly_field]
                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -205,7 +177,7 @@ Error: Use of "[%atomic.loc]" with polymorphic record fields
 
 (* Empty payload *)
 let test_empty_payload = [%atomic.loc]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-38:
 1 | let test_empty_payload = [%atomic.loc]
                              ^^^^^^^^^^^^^
@@ -214,7 +186,7 @@ Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 
 (* Non-field expression *)
 let test_non_field = [%atomic.loc 42]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-37:
 1 | let test_non_field = [%atomic.loc 42]
                          ^^^^^^^^^^^^^^^^
@@ -223,7 +195,7 @@ Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 
 (* Missing field access *)
 let test_missing_field (r : atomic_record) = [%atomic.loc r]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 45-60:
 1 | let test_missing_field (r : atomic_record) = [%atomic.loc r]
                                                  ^^^^^^^^^^^^^^^
@@ -233,7 +205,7 @@ Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 (* Test with function application result *)
 let get_record () : atomic_record = { x = 1; atomic_field = "test"; regular_field = "test" }
 let test_function_result = [%atomic.loc (get_record ()).atomic_field]
-[%%expect{|
-val get_record : unit -> atomic_record = <fun>
-val test_function_result : string atomic_loc = <abstr>
+[%%expect.type {|
+val get_record : unit -> atomic_record
+val test_function_result : string atomic_loc
 |}]

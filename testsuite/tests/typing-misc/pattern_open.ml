@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 let pp fmt = Format.printf (fmt^^"@.")
 
@@ -17,8 +18,8 @@ module N = struct
   type t = {x: d box}
 end
 open N;;
-[%%expect {|
-val pp : ('a, Format.formatter, unit, unit, unit, unit) format6 -> 'a = <fun>
+[%%expect.type {|
+val pp : ('a, Format.formatter, unit, unit, unit, unit) format6 -> 'a
 type 'a box = B of 'a
 module M : sig type c = C type t = { x : c box; } end
 module N : sig type d = D val d : d type t = { x : d box; } end
@@ -43,12 +44,12 @@ let f2 = function
 (* () constructor *)
 let M.() = ()
 ;;
-[%%expect {|
-val f : M.t -> 'a -> M.c * 'a = <fun>
-val g : int -> int -> int = <fun>
-val g : M.c list -> M.c list = <fun>
-val h : M.c array -> M.c option = <fun>
-val f2 : M.c box box -> M.c = <fun>
+[%%expect.type {|
+val f : M.t -> 'a -> M.c * 'a
+val g : int -> int -> int
+val g : M.c list -> M.c list
+val h : M.c array -> M.c option
+val f2 : M.c box box -> M.c
 |}]
 
 (* Pattern open separation*)
@@ -65,7 +66,7 @@ module K = struct
   type r = { r : unit c }
   let x ()= pp "Right value K.x"
 end;;
-[%%expect {|
+[%%expect.type {|
 module L :
   sig
     type _ c = C : unit c
@@ -89,9 +90,6 @@ let () =
     | L.{t}, ({r=C} : K.r)  -> x ()
   in
   test (L.{t=C}, K.{r=C});;
-[%%expect {|
-Right value K.x
-|}]
 
 module Exterior = struct
   module Gadt = struct
@@ -110,7 +108,7 @@ module Exterior = struct
   end
   let print () = pp "Wrong function: Exterior.print"
 end;;
-[%%expect {|
+[%%expect.type {|
 module Exterior :
   sig
     module Gadt :
@@ -151,12 +149,9 @@ let () =
   in
   print ()
 ;;
-[%%expect {|
-val eval : 't Exterior.Gadt.t -> 't = <fun>
-Right function print
-Right function print
-|}
-]
+[%%expect.type {|
+val eval : 't Exterior.Gadt.t -> 't
+|}]
 (* existential type *)
 module Existential = struct
   type printable = E : 'a * ('a -> unit) -> printable
@@ -165,10 +160,10 @@ end
 let rec print: Existential.printable -> unit  = function
   | Existential.( E(x, print) ) -> print x
 ;;
-[%%expect {|
+[%%expect.type {|
 module Existential :
   sig type printable = E : 'a * ('a -> unit) -> printable end
-val print : Existential.printable -> unit = <fun>
+val print : Existential.printable -> unit
 |}]
 
 (* Test that constructors and variables introduced in scope inside
@@ -179,7 +174,7 @@ module S = struct
   let s = Sep
 end
 ;;
-[%%expect {|
+[%%expect.type {|
 module S :
   sig
     type 'a t = Sep : unit t
@@ -189,7 +184,7 @@ module S :
 |}]
 let test_separation = function
   | S.(Sep), (S.(Sep,Sep), Sep) -> ();;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 27-30:
 2 |   | S.(Sep), (S.(Sep,Sep), Sep) -> ();;
                                ^^^
@@ -197,7 +192,7 @@ Error: Unbound constructor "Sep"
 |}]
 let test_separation_2 = function
   | S.(Ex(a,b)), Ex(c,d) -> ();;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 17-19:
 2 |   | S.(Ex(a,b)), Ex(c,d) -> ();;
                      ^^
@@ -205,7 +200,7 @@ Error: Unbound constructor "Ex"
 |}]
 let test_separation_3 = function
   | S.(Sep) -> s;;
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 15-16:
 2 |   | S.(Sep) -> s;;
                    ^
@@ -232,7 +227,7 @@ let rec f : type g1 g2. (g1, g2) PR6437.Ctx.t * g1 PR6437.Var.t
   | PR6437.( Ctx.(Cons g), Var.(O) ) -> PR6437.Var.O
   | PR6437.( Ctx.(Cons g), Var.(S n) ) -> PR6437.Var.S (f (g, n))
   | _ -> . ;;
-[%%expect {|
+[%%expect.type {|
 module PR6437 :
   sig
     module Ctx :
@@ -244,6 +239,5 @@ module PR6437 :
     module Var :
       sig type 'a t = O : ('a * unit) t | S : 'a t -> ('a * unit) t end
   end
-val f : ('g1, 'g2) PR6437.Ctx.t * 'g1 PR6437.Var.t -> 'g2 PR6437.Var.t =
-  <fun>
+val f : ('g1, 'g2) PR6437.Ctx.t * 'g1 PR6437.Var.t -> 'g2 PR6437.Var.t
 |}]

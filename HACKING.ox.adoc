@@ -42,6 +42,47 @@ faithfully pick up changes you've made to test files.
     $ make test-one-no-rebuild TEST=typing-local/local.ml
     $ make promote-one-no-rebuild DIR=typing-local
 
+### oxpect tests
+
+An oxpect test is an expect test that `oxcaml/testsuite/tools/oxpect.ml`
+compiles as one native program and runs. Its header is
+
+    (* TEST
+     oxpect;
+    *)
+
+and each top-level item may be followed by expectations, which oxpect fills
+in, about the items since the previous expectations (as in expect tests):
+
+- `[%%expect.error {|...|}]` and `[%%expect.warn {|...|}]`: the errors and
+  warnings (and alerts) reported for the item, with locations relative to
+  it. An item with a type error is left out of the program, and the
+  following items are still type-checked and run.
+- `[%%expect.type {|...|}]`: the item's signature. A plain
+  `[%%expect {|...|}]`, as in expect tests, is taken as one and written
+  back as `[%%expect.type]`.
+- `[%%expect.lambda {|...|}]` and `[%%expect.rawlambda {|...|}]`: its
+  Lambda code, after and before simplification.
+- `[%%expect.output {|...|}]`: what the program printed (stdout and stderr)
+  while running the item, and how the program ended if it ended there.
+
+Errors, warnings and output are always recorded; types and Lambda code only
+where the test has an expectation of that kind (to start with, an empty one:
+`{|` and `|}` on consecutive lines). A test is compiled, linked and run,
+unless it has a top-level `[@@@oxpect.stop_after "typing"]` (or `"lambda"`,
+or `"backend"`: compiled but not linked), which stops it after that pass. At
+`"typing"` and `"lambda"`, the items are checked one by one as by the
+toplevel, and again under `-principal`: where that prints something
+different, `[%%expect.principal {|...|}]` has it. Run and promote them like
+other tests, e.g.
+
+    $ make test-one TEST=oxpect/types.ml
+    $ make promote-one TEST=oxpect/types.ml
+
+The test's ocamltest `flags` are passed to oxpect, as to `ocamlopt`. Reports
+that belong to no item, such as syntax errors, are printed on stderr and make
+the test fail. See `testsuite/tests/oxpect` for examples.
+
 ## Debugging
 
 We make several custom printers available so that we can print more values in

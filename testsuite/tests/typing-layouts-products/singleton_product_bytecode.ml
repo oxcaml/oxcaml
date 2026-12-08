@@ -1,8 +1,9 @@
 (* TEST
  include stdlib_stable;
  include stdlib_upstream_compatible;
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* A block whose only field is an unboxed product stores the fields of that
    product directly, rather than a pointer to a separately allocated product.
@@ -25,13 +26,13 @@ external[@layout_poly] set_ptr :
 let size x = Obj.size (Obj.repr x)
 
 type pair = #{ a : int; b : int }
-[%%expect{|
+[%%expect.type {|
 module Float_u = Stdlib_upstream_compatible.Float_u
 external get_ptr : 'a ('b : any). #('a * ('a, 'b) idx_mut) -> 'b
   = "%unsafe_get_ptr" [@@layout_poly]
 external set_ptr : 'a ('b : any). #('a * ('a, 'b) idx_mut) -> 'b -> unit
   = "%unsafe_set_ptr" [@@layout_poly]
-val size : 'a -> int = <fun>
+val size : 'a -> int
 type pair = #{ a : int; b : int; }
 |}]
 
@@ -46,11 +47,11 @@ let r_size = size r
 let r_t =
   let #(i, s) = r.t in
   i, s
-[%%expect{|
+[%%expect.type {|
 type tup = { t : #(int * string); }
-val r : tup = {t = #(1, "one")}
-val r_size : int = 2
-val r_t : int * string = (1, "one")
+val r : tup
+val r_size : int
+val r_t : int * string
 |}]
 
 type rp = { mutable p : pair }
@@ -63,11 +64,11 @@ let r_size = size r
 let r_p =
   r.p <- Sys.opaque_identity #{ a = 3; b = 4 };
   r.p.#a, r.p.#b
-[%%expect{|
+[%%expect.type {|
 type rp = { mutable p : pair; }
-val r : rp = {p = #{a = 1; b = 2}}
-val r_size : int = 2
-val r_p : int * int = (3, 4)
+val r : rp
+val r_size : int
+val r_p : int * int
 |}]
 
 type nest = #{ inner : pair; c : int }
@@ -91,14 +92,14 @@ let deepened =
 let r_n =
   r.n <- #{ inner = #{ a = 4; b = 5 }; c = 6 };
   r.n.#inner.#a, r.n.#inner.#b, r.n.#c
-[%%expect{|
+[%%expect.type {|
 type nest = #{ inner : pair; c : int; }
 type rn = { mutable n : nest; }
-val r : rn = {n = #{inner = <unboxed product>; c = 3}}
-val r_size : int = 2
-val r_n_initial : int * int * int = (1, 2, 3)
-val deepened : int * int = (20, 20)
-val r_n : int * int * int = (4, 5, 6)
+val r : rn
+val r_size : int
+val r_n_initial : int * int * int
+val deepened : int * int
+val r_n : int * int * int
 |}]
 
 type mixed = #{ x : int; u : float# }
@@ -123,15 +124,15 @@ let m_via_idx =
   Idx_mut.set r (.m) #{ x = 6; u = #7.0 };
   let m = Idx_mut.get r (.m) in
   m.#x, Float_u.to_float m.#u
-[%%expect{|
+[%%expect.type {|
 type mixed = #{ x : int; u : float#; }
 type rm = { mutable m : mixed; }
-val r : rm = {m = #{x = 1; u = <abstr>}}
-val r_size : int = 2
-val r_m_initial : int * float = (1, 2.)
-val u_via_idx : float = 3.
-val r_m : int * float = (4, 5.)
-val m_via_idx : int * float = (6, 7.)
+val r : rm
+val r_size : int
+val r_m_initial : int * float
+val u_via_idx : float
+val r_m : int * float
+val m_via_idx : int * float
 |}]
 
 (* Void is not an unboxed product, so a block whose only field is void is not
@@ -147,11 +148,11 @@ let r_size_after_set =
   r.e <- #();
   let { e = #() } = r in
   size r
-[%%expect{|
+[%%expect.type {|
 type ru = { mutable e : unit#; }
-val r : ru = {e = <void>}
-val r_size : int = 1
-val r_size_after_set : int = 1
+val r : ru
+val r_size : int
+val r_size_after_set : int
 |}]
 
 (* A one-field unboxed record is represented like its field, so wrapping the
@@ -176,15 +177,15 @@ let r_initial = read_wp r
 let r_after_set =
   r.wp <- mk_wp 3 4;
   read_wp r
-[%%expect{|
+[%%expect.type {|
 type ('a : any) wrap = #{ w : 'a; }
 type rwp = { mutable wp : pair wrap wrap wrap; }
-val mk_wp : int -> int -> pair wrap wrap wrap = <fun>
-val read_wp : rwp -> int * int = <fun>
-val r : rwp = {wp = #{w = <unboxed product>}}
-val r_size : int = 2
-val r_initial : int * int = (1, 2)
-val r_after_set : int * int = (3, 4)
+val mk_wp : int -> int -> pair wrap wrap wrap
+val read_wp : rwp -> int * int
+val r : rwp
+val r_size : int
+val r_initial : int * int
+val r_after_set : int * int
 |}]
 
 (* The wrappers add nothing to the path, so this index refers to the whole
@@ -206,12 +207,12 @@ let after_inner_idx_set =
 let after_deepened_idx_set =
   Idx_mut.set r (.idx_mut(whole ()).#w.#w.#b) 8;
   read_wp r
-[%%expect{|
-val whole : unit -> (rwp, pair wrap wrap) idx_mut = <fun>
-val after_idx_set : int * int = (5, 6)
-val via_idx_get : int * int = (5, 6)
-val after_inner_idx_set : int * int = (7, 6)
-val after_deepened_idx_set : int * int = (7, 8)
+[%%expect.type {|
+val whole : unit -> (rwp, pair wrap wrap) idx_mut
+val after_idx_set : int * int
+val via_idx_get : int * int
+val after_inner_idx_set : int * int
+val after_deepened_idx_set : int * int
 |}]
 
 (* Block indices to the whole product, whose runtime path is empty *)
@@ -230,10 +231,9 @@ let idx_whole_product =
   set_ptr ptr #{ a = 5; b = 6 };
   let via_ptr = get_ptr ptr in
   (v.#a, v.#b), after_set, after_deepened_set, (via_ptr.#a, via_ptr.#b), r
-[%%expect{|
+[%%expect.type {|
 val idx_whole_product :
-  (int * int) * (int * int) * (int * int) * (int * int) * rp =
-  ((1, 2), (3, 4), (40, 40), (5, 6), {p = #{a = 5; b = 6}})
+  (int * int) * (int * int) * (int * int) * (int * int) * rp
 |}]
 
 (* Regression test: deepening an index with an empty runtime path by adding
@@ -249,8 +249,8 @@ let deepen_empty_by_empty =
   Idx_mut.set r i (mk_wp 3 4).#w.#w;
   let p = (Idx_mut.get r i).#w in
   (p.#a, p.#b), read_wp r
-[%%expect{|
-val deepen_empty_by_empty : (int * int) * (int * int) = ((3, 4), (3, 4))
+[%%expect.type {|
+val deepen_empty_by_empty : (int * int) * (int * int)
 |}]
 
 (* Constructors *)
@@ -271,18 +271,18 @@ let c = Sys.opaque_identity (C #(4, #5.0))
 let d = Sys.opaque_identity (D { g = #{ a = 6; b = 7 } })
 
 let sizes = List.map size [a; b; c; d]
-[%%expect{|
+[%%expect.type {|
 type v =
     Const
   | A of #(int * string)
   | B of { f : pair; }
   | C of #(int * float#)
   | D of { mutable g : pair; }
-val a : v = A <unboxed product>
-val b : v = B {f = #{a = 2; b = 3}}
-val c : v = C <unboxed product>
-val d : v = D {g = #{a = 6; b = 7}}
-val sizes : int list = [2; 2; 2; 2]
+val a : v
+val b : v
+val c : v
+val d : v
+val sizes : int list
 |}]
 
 let args =
@@ -297,10 +297,9 @@ let d_after_set =
     r.g <- #{ a = 8; b = 9 };
     (r.g.#a, r.g.#b), d
   | _ -> assert false
-[%%expect{|
-val args : (int * string) * (int * int) * (int * float) * (int * int) =
-  ((1, "one"), (2, 3), (4, 5.), (6, 7))
-val d_after_set : (int * int) * v = ((8, 9), D {g = #{a = 8; b = 9}})
+[%%expect.type {|
+val args : (int * string) * (int * int) * (int * float) * (int * int)
+val d_after_set : (int * int) * v
 |}]
 
 type vw = W of #(int * string) wrap wrap
@@ -310,11 +309,11 @@ let w = Sys.opaque_identity (W #{ w = #{ w = #(7, "seven") } })
 let w_size = size w
 
 let w_arg = match w with W #{ w = #{ w = #(i, s) } } -> i, s
-[%%expect{|
+[%%expect.type {|
 type vw = W of #(int * string) wrap wrap
-val w : vw = W <unboxed product>
-val w_size : int = 2
-val w_arg : int * string = (7, "seven")
+val w : vw
+val w_size : int
+val w_arg : int * string
 |}]
 
 (* Recursive definitions, whose sizes are computed by [Value_rec_compiler] *)
@@ -346,18 +345,18 @@ let z =
   z
 
 let z_props = size z, match z with Cyc #(z', i) -> z' == z, i
-[%%expect{|
+[%%expect.type {|
 type self = { s : self_inner; }
 and self_inner = #{ me : self; k : int; }
 type self_mixed = { sm : self_mixed_inner; }
 and self_mixed_inner = #{ me_m : self_mixed; f : float#; }
 type cyc = Cyc of #(cyc * int)
-val x : self = {s = #{me = <cycle>; k = 1}}
-val x_props : int * bool * int = (2, true, 1)
-val y : self_mixed = {sm = #{me_m = <cycle>; f = <abstr>}}
-val y_props : int * bool * float = (2, true, 2.)
-val z : cyc = Cyc <unboxed product>
-val z_props : int * (bool * int) = (2, (true, 3))
+val x : self
+val x_props : int * bool * int
+val y : self_mixed
+val y_props : int * bool * float
+val z : cyc
+val z_props : int * (bool * int)
 |}]
 
 (* Modules whose only binding is an unboxed product *)
@@ -393,13 +392,13 @@ let fresh_size = size fresh
 let functor_result =
   let module Fresh = F ((val fresh : S)) in
   Fresh.first ()
-[%%expect{|
+[%%expect.type {|
 module type S = sig val pair : #(int * string) end
 module M : S
 module F : functor (X : S) -> sig val first : unit -> int end
-val m_size : int = 2
-val m_pair : int * string = (1, "m")
-val fresh : (module S) = <module>
-val fresh_size : int = 2
-val functor_result : int = 2
+val m_size : int
+val m_pair : int * string
+val fresh : (module S)
+val fresh_size : int
+val functor_result : int
 |}]

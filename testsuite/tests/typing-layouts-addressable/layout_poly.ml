@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* [@layout_poly] accepts variables bounded at [any addressable]: each use
    site gets the shared fresh sort, additionally constrained to be
@@ -9,7 +10,7 @@
 
 external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
-[%%expect{|
+[%%expect.type {|
 external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
 |}]
@@ -17,7 +18,7 @@ external id_addressable : ('a : any addressable). 'a -> 'a = "%identity"
 type b8a : bits8 addressable
 
 type b8 : bits8
-[%%expect{|
+[%%expect.type {|
 type b8a : bits8 addressable
 type b8 : bits8
 |}]
@@ -30,16 +31,16 @@ let g (x : int64_u) = id_addressable x
 let h (x : b8a) = id_addressable x
 
 let i (x : #(int64_u * string)) = id_addressable x
-[%%expect{|
-val f : string -> string = <fun>
-val g : int64_u -> int64_u = <fun>
-val h : b8a -> b8a = <fun>
-val i : #(int64_u * string) -> #(int64_u * string) = <fun>
+[%%expect.type {|
+val f : string -> string
+val g : int64_u -> int64_u
+val h : b8a -> b8a
+val i : #(int64_u * string) -> #(int64_u * string)
 |}]
 
 (* Rejected at unaddressable kinds *)
 let bad (x : b8) = id_addressable x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-35:
 1 | let bad (x : b8) = id_addressable x
                                       ^
@@ -49,7 +50,8 @@ Error: The value "x" has type "b8" but an expression was expected of type
          because of the definition of b8 at line 3, characters 0-15.
        But the layout of b8 must be addressable
          because we must know concretely how to return a function result.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 34-35:
 1 | let bad (x : b8) = id_addressable x
                                       ^
@@ -64,7 +66,7 @@ Error: The value "x" has type "b8" but an expression was expected of type
 |}]
 
 let bad (x : float#) = id_addressable x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 38-39:
 1 | let bad (x : float#) = id_addressable x
                                           ^
@@ -74,7 +76,8 @@ Error: The value "x" has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be addressable
          because we must know concretely how to return a function result.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 38-39:
 1 | let bad (x : float#) = id_addressable x
                                           ^
@@ -90,7 +93,7 @@ Error: The value "x" has type "float#" but an expression was expected of type
 
 (* ...including at an unboxed product with an unaddressable component *)
 let bad (x : #(float# * string)) = id_addressable x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 50-51:
 1 | let bad (x : #(float# * string)) = id_addressable x
                                                       ^
@@ -103,7 +106,8 @@ Error: The value "x" has type "#(float# * string)"
          because we must know concretely how to return a function result.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 50-51:
 1 | let bad (x : #(float# * string)) = id_addressable x
                                                       ^
@@ -124,14 +128,14 @@ Error: The value "x" has type "#(float# * string)"
 let ok64 x =
   let _ = id_addressable x in
   (x : int64_u)
-[%%expect{|
-val ok64 : int64_u -> int64_u = <fun>
+[%%expect.type {|
+val ok64 : int64_u -> int64_u
 |}]
 
 let bad x =
   let _ = id_addressable x in
   (x : float#)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 3-4:
 3 |   (x : float#)
        ^
@@ -144,8 +148,8 @@ Error: The value "x" has type "('a : '_representable_layout_4 addressable)"
 |}]
 
 let nested (x : b8a) = id_addressable (id_addressable x)
-[%%expect{|
-val nested : b8a -> b8a = <fun>
+[%%expect.type {|
+val nested : b8a -> b8a
 |}]
 
 (* Variables at [any] and [any addressable] share the same sort, but only
@@ -153,26 +157,26 @@ val nested : b8a -> b8a = <fun>
 external magic_to_addressable :
   ('a : any) ('b : any addressable). 'a -> 'b = "%identity"
   [@@layout_poly]
-[%%expect{|
+[%%expect.type {|
 external magic_to_addressable : ('a : any) ('b : any addressable). 'a -> 'b
   = "%identity" [@@layout_poly]
 |}]
 
 let ok (x : int64_u) : int64_u = magic_to_addressable x
-[%%expect{|
-val ok : int64_u -> int64_u = <fun>
+[%%expect.type {|
+val ok : int64_u -> int64_u
 |}]
 
 (* The shared sort is [bits8]; [b8a]'s kind [bits8 addressable] satisfies the
    result's bound... *)
 let ok8 (x : b8) : b8a = magic_to_addressable x
-[%%expect{|
-val ok8 : b8 -> b8a = <fun>
+[%%expect.type {|
+val ok8 : b8 -> b8a
 |}]
 
 (* ...but [b8]'s kind [bits8] does not *)
 let bad (x : b8) : b8 = magic_to_addressable x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 24-46:
 1 | let bad (x : b8) : b8 = magic_to_addressable x
                             ^^^^^^^^^^^^^^^^^^^^^^
@@ -189,7 +193,7 @@ Error: This expression has type "('a : bits8 addressable)"
 (* The sort really is shared between ['a] and ['b]: the argument sets it to
    [bits64], which does not unify with [b8a]'s [bits8 addressable] *)
 let bad (x : int64_u) : b8a = magic_to_addressable x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 51-52:
 1 | let bad (x : int64_u) : b8a = magic_to_addressable x
                                                        ^
@@ -201,7 +205,8 @@ Error: The value "x" has type "int64_u" but an expression was expected of type
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 30-52:
 1 | let bad (x : int64_u) : b8a = magic_to_addressable x
                                   ^^^^^^^^^^^^^^^^^^^^^^
@@ -222,14 +227,14 @@ Error: This expression has type "('a : bits64)"
 let ok y =
   let _ : (_ : bits8 addressable) = magic_to_addressable y in
   (y : b8)
-[%%expect{|
-val ok : b8 -> b8 = <fun>
+[%%expect.type {|
+val ok : b8 -> b8
 |}]
 
 let bad y =
   let _ : (_ : bits8 addressable) = magic_to_addressable y in
   (y : b8a)
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 3-4:
 3 |   (y : b8a)
        ^
@@ -249,7 +254,7 @@ Error: The value "y" has type "('a : bits8)"
 let bad (y : b8a) =
   let _ : (_ : bits8 addressable) = magic_to_addressable y in
   (y : b8a)
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 57-58:
 2 |   let _ : (_ : bits8 addressable) = magic_to_addressable y in
                                                              ^
@@ -261,29 +266,31 @@ Error: The value "y" has type "b8a" but an expression was expected of type
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-|}, Principal{|
-val bad : b8a -> b8a = <fun>
+|}]
+[%%expect.principal {|
+val bad : b8a -> b8a
 |}]
 
 (* okay if we constrain the kind earlier *)
 let bad (y : b8a) =
   let _ = (magic_to_addressable : (_ : bits8 addressable) -> _) y in
   (y : b8a)
-[%%expect{|
-val bad : b8a -> b8a = <fun>
+[%%expect.type {|
+val bad : b8a -> b8a
 |}]
 
 (* [@layout_poly] still requires a variable at layout [any] (possibly made
    addressable) *)
 external bad_ext : ('a : value addressable). 'a -> 'a = "%identity"
   [@@layout_poly]
-[%%expect{|
+[%%expect.warn {|
 Line 1, characters 31-42:
 1 | external bad_ext : ('a : value addressable). 'a -> 'a = "%identity"
                                    ^^^^^^^^^^^
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind "value".
-
+|}]
+[%%expect.error {|
 Line 1, characters 19-53:
 1 | external bad_ext : ('a : value addressable). 'a -> 'a = "%identity"
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -301,18 +308,18 @@ type r = #{ a : string; b : string }
 let f_plain (x : ('a : value & value)) = x
 
 let g_plain (y : r) = f_plain y
-[%%expect{|
+[%%expect.type {|
 type r = #{ a : string; b : string; }
-val f_plain : ('a : value & value). 'a -> 'a = <fun>
-val g_plain : r -> r = <fun>
+val f_plain : ('a : value & value). 'a -> 'a
+val g_plain : r -> r
 |}]
 
 let f (x : ('a : value & value)) = id_addressable x
 
 let g (y : r) = f y
-[%%expect{|
-val f : ('a : value & value). 'a -> 'a = <fun>
-val g : r -> r = <fun>
+[%%expect.type {|
+val f : ('a : value & value). 'a -> 'a
+val g : r -> r
 |}]
 
 (* [any & any] also meets [any addressable], even though [any] itself is not
@@ -320,17 +327,17 @@ val g : r -> r = <fun>
 let f_any (x : ('a : any & any)) = id_addressable x
 
 let g_any (y : r) = f_any y
-[%%expect{|
-val f_any : ('a : value_or_null & value_or_null). 'a -> 'a = <fun>
-val g_any : r -> r = <fun>
+[%%expect.type {|
+val f_any : ('a : value_or_null & value_or_null). 'a -> 'a
+val g_any : r -> r
 |}]
 
 (* Applying [id_addressable] to the record directly: the component sorts are
    not yet known addressable when the product is decomposed, and are
    constrained only when the fields are checked. *)
 let d (y : r) = id_addressable y
-[%%expect{|
-val d : r -> r = <fun>
+[%%expect.type {|
+val d : r -> r
 |}]
 
 (* Constraining types with product kinds to be addressable (in a way that
@@ -340,13 +347,13 @@ val d : r -> r = <fun>
 type ('a : any) mixed_pair = #{ a : 'a; b : string }
 
 let ok (y : b8a mixed_pair) = id_addressable y
-[%%expect{|
+[%%expect.type {|
 type ('a : any) mixed_pair = #{ a : 'a; b : string; }
-val ok : b8a mixed_pair -> b8a mixed_pair = <fun>
+val ok : b8a mixed_pair -> b8a mixed_pair
 |}]
 
 let bad (y : b8 mixed_pair) = id_addressable y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 45-46:
 1 | let bad (y : b8 mixed_pair) = id_addressable y
                                                  ^
@@ -359,7 +366,8 @@ Error: The value "y" has type "b8 mixed_pair"
          because we must know concretely how to return a function result.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 45-46:
 1 | let bad (y : b8 mixed_pair) = id_addressable y
                                                  ^

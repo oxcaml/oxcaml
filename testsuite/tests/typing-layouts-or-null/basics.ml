@@ -1,15 +1,15 @@
 (* TEST
  flags += "-extension comprehensions -w -181";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t_any : any
 type t_any_mod_separable : any mod separable
 type t_value_or_null : value_or_null
 type t_value : value
 type t_bits64 : bits64
-
-[%%expect{|
+[%%expect.type {|
 type t_any : any
 type t_any_mod_separable : any separable
 type t_value_or_null : value_or_null
@@ -19,8 +19,7 @@ type t_bits64 : bits64
 
 (* [any mod separable] is not representable *)
 let f (x : t_any_mod_separable) = x
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 6-31:
 1 | let f (x : t_any_mod_separable) = x
           ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -28,26 +27,24 @@ Error: This pattern matches values of type "t_any_mod_separable"
        but a pattern was expected which matches values of type
          "('a : '_representable_layout_1)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 2, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because we must know concretely how to pass a function argument.
 |}]
 
 type t = { x : t_any_mod_separable }
-
-[%%expect{|
+[%%expect.type {|
 type t = { x : t_any_mod_separable; }
 |}]
 
 let f t = t.x
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 10-13:
 1 | let f t = t.x
               ^^^
 Error: Record element types must have a representable layout.
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 2, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because it's the type of a field in a record being projected from.
 |}]
@@ -56,8 +53,7 @@ Error: Record element types must have a representable layout.
 module type S1 = sig
   val x : t_any_mod_separable
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S1 = sig val x : t_any_mod_separable end
 |}]
 
@@ -65,8 +61,7 @@ module type S2 = sig
   val f : unit -> t_any
   val g : unit -> t_any_mod_separable
 end
-
-[%%expect{|
+[%%expect.type {|
 module type S2 =
   sig val f : unit -> t_any val g : unit -> t_any_mod_separable end
 |}]
@@ -74,15 +69,14 @@ module type S2 =
 module M2 (X : S2) = struct
   let g () = X.g ()
 end
-
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 13-19:
 2 |   let g () = X.g ()
                  ^^^^^^
 Error: This expression has type "t_any_mod_separable"
        but an expression was expected of type "('a : '_representable_layout_2)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 2, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because we must know concretely how to return a function result.
 |}]
@@ -90,38 +84,33 @@ Error: This expression has type "t_any_mod_separable"
 (* [value_or_null] is representable *)
 
 let f (x : t_value_or_null) = x
-
-[%%expect{|
-val f : t_value_or_null -> t_value_or_null = <fun>
+[%%expect.type {|
+val f : t_value_or_null -> t_value_or_null
 |}]
 
 type t = { x : t_value_or_null }
-
-[%%expect {|
+[%%expect.type {|
 type t = { x : t_value_or_null; }
 |}]
 
 module type S1 = sig
   val x : t_value_or_null
 end
-
-[%%expect {|
+[%%expect.type {|
 module type S1 = sig val x : t_value_or_null end
 |}]
 
 module type S2 = sig
   val f : unit -> t_value_or_null
 end
-
-[%%expect {|
+[%%expect.type {|
 module type S2 = sig val f : unit -> t_value_or_null end
 |}]
 
 module M2 (X : S2) = struct
   let f () = X.f ()
 end
-
-[%%expect{|
+[%%expect.type {|
 module M2 : functor (X : S2) -> sig val f : unit -> t_value_or_null end
 |}]
 
@@ -130,8 +119,7 @@ type ('a : any mod separable) id_any_mod_separable = 'a
 type ('a : value_or_null) id_value_or_null = 'a
 type ('a : value) id_value = 'a
 type ('a : bits64) id_bits64 = 'a
-
-[%%expect{|
+[%%expect.type {|
 type ('a : any) id_any = 'a
 type ('a : any separable) id_any_mod_separable = 'a
 type ('a : value_or_null) id_value_or_null = 'a
@@ -142,14 +130,12 @@ type ('a : bits64) id_bits64 = 'a
 (* [any mod separable] is a sublayout of [any] *)
 
 type t = t_any_mod_separable id_any
-
-[%%expect{|
+[%%expect.type {|
 type t = t_any_mod_separable id_any
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : any end = X
-
-[%%expect{|
+[%%expect.type {|
 module M :
   functor (X : sig type t : any separable end) -> sig type t : any end
 |}]
@@ -157,21 +143,19 @@ module M :
 (* [any] is not a sublayout of [any mod separable] *)
 
 type t = t_any id_any_mod_separable
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-14:
 1 | type t = t_any id_any_mod_separable
              ^^^^^
 Error: This type "t_any" should be an instance of type "('a : any separable)"
        The layout of t_any is any
-         because of the definition of t_any at line 1, characters 0-16.
+         because of the definition of t_any at line 3, characters 0-16.
        But the layout of t_any must be a sublayout of any separable
          because of the definition of id_any_mod_separable at line 2, characters 0-55.
 |}]
 
 module M (X : sig type t : any end) : sig type t : any mod separable end = X
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 75-76:
 1 | module M (X : sig type t : any end) : sig type t : any mod separable end = X
                                                                                ^
@@ -193,35 +177,31 @@ Error: Signature mismatch:
 (* [value] is a sublayout of [value_or_null] *)
 
 type t = t_value id_value_or_null
-
-[%%expect{|
+[%%expect.type {|
 type t = t_value id_value_or_null
 |}]
 
 module M (X : sig type t : value end) : sig type t : value_or_null end = X
-
-[%%expect{|
+[%%expect.type {|
 module M : functor (X : sig type t end) -> sig type t : value_or_null end
 |}]
 
 (* [value_or_null] is not a sublayout of [value] *)
 
 type t = t_value_or_null id_value
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-24:
 1 | type t = t_value_or_null id_value
              ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 3, characters 0-36.
+         because of the definition of t_value_or_null at line 5, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of id_value at line 4, characters 0-31.
 |}]
 
 module M (X : sig type t : value_or_null end) : sig type t : value end = X
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 73-74:
 1 | module M (X : sig type t : value_or_null end) : sig type t : value end = X
                                                                              ^
@@ -240,36 +220,32 @@ Error: Signature mismatch:
 (* [value] is a sublayout of [any mod separable] *)
 
 type t = t_value id_any_mod_separable
-
-[%%expect{|
+[%%expect.type {|
 type t = t_value id_any_mod_separable
 |}]
 
 module M (X : sig type t : value end) : sig type t : any mod separable end = X
-
-[%%expect{|
+[%%expect.type {|
 module M : functor (X : sig type t end) -> sig type t : any separable end
 |}]
 
 (* [value_or_null] is not a sublayout of [any mod separable] *)
 
 type t = t_value_or_null id_any_mod_separable
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-24:
 1 | type t = t_value_or_null id_any_mod_separable
              ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type
          "('a : any separable)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 3, characters 0-36.
+         because of the definition of t_value_or_null at line 5, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of any separable
          because of the definition of id_any_mod_separable at line 2, characters 0-55.
 |}]
 
 module M (X : sig type t : value_or_null end) : sig type t : any mod separable end = X
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 85-86:
 1 | module M (X : sig type t : value_or_null end) : sig type t : any mod separable end = X
                                                                                          ^
@@ -291,14 +267,12 @@ Error: Signature mismatch:
 (* [value_or_null] is a sublayout of [any] *)
 
 type t = t_value_or_null id_any
-
-[%%expect{|
+[%%expect.type {|
 type t = t_value_or_null id_any
 |}]
 
 module M (X : sig type t : value_or_null end) : sig type t : any end = X
-
-[%%expect{|
+[%%expect.type {|
 module M :
   functor (X : sig type t : value_or_null end) -> sig type t : any end
 |}]
@@ -306,14 +280,12 @@ module M :
 (* [bits64] (and presumably similar jkinds) is a sublayout of [any mod separable] *)
 
 type t = t_bits64 id_any_mod_separable
-
-[%%expect{|
+[%%expect.type {|
 type t = t_bits64 id_any_mod_separable
 |}]
 
 module M (X : sig type t : bits64 end) : sig type t : any mod separable end = X
-
-[%%expect{|
+[%%expect.type {|
 module M :
   functor (X : sig type t : bits64 end) -> sig type t : any separable end
 |}]
@@ -321,22 +293,20 @@ module M :
 (* [any mod separable] is not a sublayout of [value] *)
 
 type t = t_any_mod_separable id_value
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-28:
 1 | type t = t_any_mod_separable id_value
              ^^^^^^^^^^^^^^^^^^^
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : value)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 2, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
          because of the definition of id_value at line 4, characters 0-31.
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : value end = X
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 77-78:
 1 | module M (X : sig type t : any mod separable end) : sig type t : value end = X
                                                                                  ^
@@ -355,22 +325,20 @@ Error: Signature mismatch:
 (* [any mod separable] is not a sublayout of [value_or_null] *)
 
 type t = t_any_mod_separable id_value_or_null
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-28:
 1 | type t = t_any_mod_separable id_value_or_null
              ^^^^^^^^^^^^^^^^^^^
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : value_or_null)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 2, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
          because of the definition of id_value_or_null at line 3, characters 0-47.
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : value_or_null end = X
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 85-86:
 1 | module M (X : sig type t : any mod separable end) : sig type t : value_or_null end = X
                                                                                          ^
@@ -392,22 +360,20 @@ Error: Signature mismatch:
 (* [any mod separable] is not a sublayout of [bits64] (and presumably similar jkinds) *)
 
 type t = t_any_mod_separable id_bits64
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 9-28:
 1 | type t = t_any_mod_separable id_bits64
              ^^^^^^^^^^^^^^^^^^^
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : bits64)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 2, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a sublayout of bits64
          because of the definition of id_bits64 at line 5, characters 0-33.
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : bits64 end = X
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 78-79:
 1 | module M (X : sig type t : any mod separable end) : sig type t : bits64 end = X
                                                                                   ^
@@ -433,36 +399,33 @@ type (_, _) two
 type ('a : any) t1 = ('a id_any_mod_separable, 'a id_value_or_null) two
 
 type should_work = t_value t1
-
-[%%expect{|
+[%%expect.type {|
 type (_, _) two
 type 'a t1 = ('a id_any_mod_separable, 'a id_value_or_null) two
 type should_work = t_value t1
 |}]
 
 type should_fail = t_value_or_null t1
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-34:
 1 | type should_fail = t_value_or_null t1
                        ^^^^^^^^^^^^^^^
 Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        The layout of t_value_or_null is value_or_null
-         because of the definition of t_value_or_null at line 3, characters 0-36.
+         because of the definition of t_value_or_null at line 5, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t1 at line 3, characters 0-71.
 |}]
 
 type should_fail = t_any_mod_separable t1
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-38:
 1 | type should_fail = t_any_mod_separable t1
                        ^^^^^^^^^^^^^^^^^^^
 Error: This type "t_any_mod_separable" should be an instance of type
          "('a : value)"
        The layout of t_any_mod_separable is any separable
-         because of the definition of t_any_mod_separable at line 2, characters 0-44.
+         because of the definition of t_any_mod_separable at line 4, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
          because of the definition of t1 at line 3, characters 0-71.
 |}]
@@ -471,14 +434,14 @@ Error: This type "t_any_mod_separable" should be an instance of type
 let u () =
   let rec x : t_value_or_null = assert false in
   ()
-
-[%%expect{|
+[%%expect.warn {|
 Line 2, characters 10-11:
 2 |   let rec x : t_value_or_null = assert false in
               ^
 Warning 26 [unused-var]: unused variable "x".
-
-val u : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val u : unit -> unit
 |}]
 
 (* [or_null] is allowed as a function argument in a recursive module *)
@@ -488,8 +451,7 @@ module rec M : sig
 end = struct
   let x = M.x
 end
-
-[%%expect{|
+[%%expect.type {|
 module rec M : sig val x : string or_null -> string or_null end
 |}]
 
@@ -497,10 +459,9 @@ module rec M : sig val x : string or_null -> string or_null end
 
 let x = `A Null
 let y = `B (This "idea")
-
-[%%expect{|
-val x : ('a : value_maybe_separable). [> `A of 'a or_null ] = `A Null
-val y : [> `B of string or_null ] = `B (This "idea")
+[%%expect.type {|
+val x : ('a : value_maybe_separable). [> `A of 'a or_null ]
+val y : [> `B of string or_null ]
 |}]
 
 (* [or_null] arguments work for parameterized #-patterns *)
@@ -512,28 +473,25 @@ let f1 : string t -> _ = function
 
 let f2 : string or_null t -> _ = function
   | #t -> 42
-
-[%%expect{|
+[%%expect.type {|
 type ('a : value_or_null) t = [ `A of 'a | `B ]
-val f1 : string t -> int = <fun>
-val f2 : string or_null t -> int = <fun>
+val f1 : string t -> int
+val f2 : string or_null t -> int
 |}]
 
 (* [or_null] works in array comprehensions *)
 
 let f arr = [| This x for x in arr |]
 let g arr = [: This x for x in arr :]
-
-[%%expect{|
-val f : ('a : value_maybe_separable). 'a array -> 'a or_null array = <fun>
-val g : ('a : value_maybe_separable). 'a iarray -> 'a or_null iarray = <fun>
+[%%expect.type {|
+val f : ('a : value_maybe_separable). 'a array -> 'a or_null array
+val g : ('a : value_maybe_separable). 'a iarray -> 'a or_null iarray
 |}]
 
 
 let x = [| "stutter" for _y in [| This 1; This 2; Null |] |]
 let y = [: "stutter" for _x in [: This 1; This 2; Null :] :]
-
-[%%expect{|
-val x : string array = [|"stutter"; "stutter"; "stutter"|]
-val y : string iarray = [:"stutter"; "stutter"; "stutter":]
+[%%expect.type {|
+val x : string array
+val y : string iarray
 |}]

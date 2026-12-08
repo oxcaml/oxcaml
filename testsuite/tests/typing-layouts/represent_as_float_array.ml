@@ -1,22 +1,23 @@
 (* TEST
  flags = "-extension layouts_beta";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Bad [@@represent_as_float_array] attribute *)
 
 type t = { f : float }
 [@@represent_as_float_array]
-[%%expect{|
-Lines 1-2, characters 0-28:
-1 | type t = { f : float }
-2 | [@@represent_as_float_array]
+[%%expect.error {|
+Lines 5-6, characters 0-28:
+5 | type t = { f : float }
+6 | [@@represent_as_float_array]
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
 
 type ('a : value) t = { a : 'a }
 [@@represent_as_float_array]
-[%%expect{|
+[%%expect.error {|
 Lines 1-2, characters 0-28:
 1 | type ('a : value) t = { a : 'a }
 2 | [@@represent_as_float_array]
@@ -26,7 +27,7 @@ Error: "[@@represent_as_float_array]" can only be used on records whose fields a
 type ('a : float64) t = { i : 'a }
 [@@unboxed]
 [@@represent_as_float_array]
-[%%expect{|
+[%%expect.error {|
 Lines 1-3, characters 0-28:
 1 | type ('a : float64) t = { i : 'a }
 2 | [@@unboxed]
@@ -36,7 +37,7 @@ Error: "[@@represent_as_float_array]" can only be used on records whose fields a
 
 type ('a : any) t = { a : 'a }
 [@@represent_as_float_array]
-[%%expect{|
+[%%expect.error {|
 Lines 1-2, characters 0-28:
 1 | type ('a : any) t = { a : 'a }
 2 | [@@represent_as_float_array]
@@ -44,7 +45,7 @@ Error: "[@@represent_as_float_array]" can only be used on records whose fields a
 |}]
 
 type t [@@represent_as_float_array]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-35:
 1 | type t [@@represent_as_float_array]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -52,7 +53,7 @@ Error: "[@@represent_as_float_array]" can only be used on records whose fields a
 |}]
 
 type t = A | B [@@represent_as_float_array]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-43:
 1 | type t = A | B [@@represent_as_float_array]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -60,7 +61,7 @@ Error: "[@@represent_as_float_array]" can only be used on records whose fields a
 |}]
 
 type t = .. [@@represent_as_float_array]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-40:
 1 | type t = .. [@@represent_as_float_array]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -68,7 +69,7 @@ Error: "[@@represent_as_float_array]" can only be used on records whose fields a
 |}]
 
 type t = #{ f : float# } [@@represent_as_float_array]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-53:
 1 | type t = #{ f : float# } [@@represent_as_float_array]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -82,7 +83,7 @@ module M : sig
 end = struct
   type r = { f : float# } [@@represent_as_float_array]
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type r end
 |}]
 
@@ -93,7 +94,7 @@ module M : sig
 end = struct
   type r = { f : float# }
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type r = { f : float# }
@@ -116,7 +117,7 @@ module M : sig
 end = struct
   type r = { f : float# } [@@represent_as_float_array]
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type r = { f : float# } [@@represent_as_float_array]
@@ -139,7 +140,7 @@ Error: Signature mismatch:
    trigger the [unboxable-type-in-prim-decl] warning. *)
 type r = { f : float# } [@@represent_as_float_array]
 external id : r -> r = "%identity"
-[%%expect{|
+[%%expect.type {|
 type r = { f : float#; }
 external id : r -> r = "%identity"
 |}]

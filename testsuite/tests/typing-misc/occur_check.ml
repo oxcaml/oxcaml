@@ -1,23 +1,26 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* PR#5907 *)
 
 type 'a t = 'a;;
 let f (g : 'a list -> 'a t -> 'a) s = g s s;;
-[%%expect{|
-type 'a t = 'a
-Line 2, characters 42-43:
-2 | let f (g : 'a list -> 'a t -> 'a) s = g s s;;
+[%%expect.error {|
+Line 6, characters 42-43:
+6 | let f (g : 'a list -> 'a t -> 'a) s = g s s;;
                                               ^
 Error: The value "s" has type "'a list" but an expression was expected of type
          "'a t" = "'a"
        The type variable "'a" occurs inside "'a list"
+|}]
+[%%expect.type {|
+type 'a t = 'a
 |}];;
 
 let f (g : 'a * 'b -> 'a t -> 'a) s = g s s;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 42-43:
 1 | let f (g : 'a * 'b -> 'a t -> 'a) s = g s s;;
                                               ^
@@ -41,7 +44,7 @@ end = struct
   let empty () = ()
   let cons x xs () = ()
 end;;
-[%%expect{|
+[%%expect.type {|
 module Seq :
   sig
     type 'a t = unit -> 'a node
@@ -60,8 +63,7 @@ let wrong_to_seq (xt : 'a t) : 'a Seq.t =
    a bug, in the sense that it creates an equi-recursive type even in
    absence of the -rectypes flag. On the other hand, it does not fail
    with the Ctype.Escape exception, as it did from 4.13 to 5.1. *)
-[%%expect{|
-type 'a t = T of 'a
+[%%expect.error {|
 Line 4, characters 21-22:
 4 |   Seq.cons Seq.empty x
                          ^
@@ -69,8 +71,10 @@ Error: The value "x" has type "'a Seq.t" = "unit -> 'a Seq.node"
        but an expression was expected of type "unit -> 'a Seq.t Seq.node"
        Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
        The type variable "'a" occurs inside "'a Seq.t"
-|}, Principal{|
+|}]
+[%%expect.principal {|
 type 'a t = T of 'a
+
 Line 4, characters 2-22:
 4 |   Seq.cons Seq.empty x
       ^^^^^^^^^^^^^^^^^^^^
@@ -82,10 +86,13 @@ Error: This expression has type "'a Seq.t Seq.t" = "unit -> 'a Seq.t Seq.node"
          "unit -> 'a Seq.t Seq.node"
        Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
        The type variable "'a" occurs inside "'a Seq.t"
+|}]
+[%%expect.type {|
+type 'a t = T of 'a
 |}];;
 
 let strange x = Seq.[cons x empty; cons empty x];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 35-47:
 1 | let strange x = Seq.[cons x empty; cons empty x];;
                                        ^^^^^^^^^^^^
@@ -96,7 +103,8 @@ Error: This expression has type "'a Seq.t Seq.t" = "unit -> 'a Seq.t Seq.node"
          "unit -> 'a Seq.t Seq.node"
        Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
        The type variable "'a" occurs inside "'a Seq.t"
-|}, Principal{|
+|}]
+[%%expect.principal {|
 Line 1, characters 35-47:
 1 | let strange x = Seq.[cons x empty; cons empty x];;
                                        ^^^^^^^^^^^^
@@ -147,7 +155,7 @@ type 'a t30 = ('a * 'a) t29
 type 'a t = 'a t30
 
 let foo (t : int t) : int t = t
-[%%expect{|
+[%%expect.type {|
 type 'a t0 = 'a * 'a
 type 'a t1 = ('a * 'a) t0
 type 'a t2 = ('a * 'a) t1
@@ -180,5 +188,5 @@ type 'a t28 = ('a * 'a) t27
 type 'a t29 = ('a * 'a) t28
 type 'a t30 = ('a * 'a) t29
 type 'a t = 'a t30
-val foo : int t -> int t = <fun>
+val foo : int t -> int t
 |}]

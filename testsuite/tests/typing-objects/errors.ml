@@ -1,11 +1,12 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 class type virtual ['a] c = object constraint 'a = [<`A of int & float] end
-[%%expect {|
-Line 1, characters 0-75:
-1 | class type virtual ['a] c = object constraint 'a = [<`A of int & float] end
+[%%expect.error {|
+Line 3, characters 0-75:
+3 | class type virtual ['a] c = object constraint 'a = [<`A of int & float] end
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type of this class,
        "class virtual ['_a] c :
@@ -21,8 +22,7 @@ end
 class c (y : 'a * float) : ct = object
   method x = y
 end
-[%%expect{|
-class type ct = object method x : int end
+[%%expect.error {|
 Lines 5-7, characters 32-3:
 5 | ................................object
 6 |   method x = y
@@ -34,9 +34,12 @@ Error: The class type object method x : 'a * float end
        The method x has type "'a * float" but is expected to have type "int"
        Type "'a * float" is not compatible with type "int"
 |}]
+[%%expect.type {|
+class type ct = object method x : int end
+|}]
 
 let foo = 42#m;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 10-12:
 1 | let foo = 42#m;;
               ^^
@@ -44,7 +47,7 @@ Error: This expression is not an object; it has type "int"
 |}]
 
 let foo = object (self) method foo = self#bar end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 37-41:
 1 | let foo = object (self) method foo = self#bar end;;
                                          ^^^^
@@ -53,20 +56,21 @@ Error: This expression has no method "bar"
 
 class empty = object end
 class also_empty = object inherit! empty end
-[%%expect{|
-class empty : object  end
+[%%expect.error {|
 Line 2, characters 26-40:
 2 | class also_empty = object inherit! empty end
                               ^^^^^^^^^^^^^^
 Error: This inheritance does not override any methods or instance variables
        but is explicitly marked as overriding with "!".
 |}]
+[%%expect.type {|
+class empty : object  end
+|}]
 
 
 class ['a] c = object val x : 'a list ref = ref [] end
 class ['a] x = let r = ref [] in object val x : 'a list ref = r end
-[%%expect{|
-class ['a] c : object val x : 'a list ref end
+[%%expect.error {|
 Line 2, characters 0-67:
 2 | class ['a] x = let r = ref [] in object val x : 'a list ref = r end
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -74,4 +78,7 @@ Error: The type of this class,
        "class ['_a] x : object val x : '_a list ref end",
        contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
+|}]
+[%%expect.type {|
+class ['a] c : object val x : 'a list ref end
 |}]

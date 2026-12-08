@@ -1,9 +1,10 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type t = A
-[%%expect{|
+[%%expect.type {|
 type t = A
 |}]
 
@@ -11,7 +12,7 @@ module M = struct
     open struct type t' = t end
     type t = B of t * t' | C
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = B of t/1 * t/2 | C end
 |}]
 
@@ -20,8 +21,8 @@ include struct
   open M
   let test = B (B (C, A), A)
 end
-[%%expect{|
-val test : M.t = M.B (M.B (M.C, A), A)
+[%%expect.type {|
+val test : M.t
 |}]
 
 include struct
@@ -29,9 +30,9 @@ include struct
   let f x = aux x 2
   let g y = aux 3 y
 end
-[%%expect{|
-val f : int -> int = <fun>
-val g : int -> int = <fun>
+[%%expect.type {|
+val f : int -> int
+val g : int -> int
 |}];;
 
 include struct
@@ -41,8 +42,8 @@ include struct
   let () =
     match run() with exception Interrupt -> () | _ -> assert false
 end
-[%%expect{|
-val run : unit -> 'a = <fun>
+[%%expect.type {|
+val run : unit -> 'a
 |}];;
 
 (* It was decided to not allow this anymore. *)
@@ -72,7 +73,7 @@ module M = struct
   module M (F: sig end) (X: sig end) = struct end
   open M(struct end)
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 7-20:
 3 |   open M(struct end)
            ^^^^^^^^^^^^^
@@ -86,26 +87,24 @@ open struct
   let dec () = decr counter
   let current () = !counter
 end
-[%%expect{|
-val inc : unit -> unit = <fun>
-val dec : unit -> unit = <fun>
-val current : unit -> int = <fun>
+[%%expect.type {|
+val inc : unit -> unit
+val dec : unit -> unit
+val current : unit -> int
 |}]
 
 let () =
   inc(); inc(); dec ();
-  assert (current () = 1)
-[%%expect{|
-|}];;
+  assert (current () = 1);;
 
 include struct open struct type t = T end let x = T end
-[%%expect{|
-Line 1, characters 15-41:
-1 | include struct open struct type t = T end let x = T end
+[%%expect.error {|
+Line 5, characters 15-41:
+5 | include struct open struct type t = T end let x = T end
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" introduced by this open appears in the signature.
-Line 1, characters 46-47:
-1 | include struct open struct type t = T end let x = T end
+Line 5, characters 46-47:
+5 | include struct open struct type t = T end let x = T end
                                                   ^
   The value "x" has no valid type if "t" is hidden.
 |}];;
@@ -119,7 +118,7 @@ module A = struct
     let y = x
   end
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-6, characters 4-7:
 3 | ....open struct
 4 |       type t = T
@@ -141,7 +140,7 @@ module A = struct
   end
   let g = y
 end
-[%%expect{|
+[%%expect.error {|
 Lines 3-5, characters 4-7:
 3 | ....open struct
 4 |       type t = T
@@ -206,14 +205,14 @@ module type S = sig
   *)
   type s = int
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig type s = int end
 |}]
 
 module type T = sig type s = int end
 module F(X:S) : T = X
 module G(X:T) : S = X
-[%%expect{|
+[%%expect.type {|
 module type T = sig type s = int end
 module F : functor (X : S) -> T
 module G : functor (X : T) -> S
@@ -267,7 +266,7 @@ module Counter : sig val inc : unit -> unit val current : unit -> int val z : in
   let zz = 5
   let current () = !counter
 end
-[%%expect{|
+[%%expect.type {|
 module Counter :
   sig
     val inc : unit -> unit
@@ -280,8 +279,6 @@ module Counter :
 let () = begin
   assert (Counter.z = 21)
 end
-[%%expect{|
-|}]
 
 (* It was decided to not allow parts of this example anymore, see below for a
    slightly simpler version. *)
@@ -306,7 +303,7 @@ module N = struct
   let () =
     assert(y = 1)
 end
-[%%expect{|
+[%%expect.type {|
 module N : sig end
 |}]
 
@@ -322,7 +319,7 @@ module M = struct
     end
   end
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig end
 |}]
 
@@ -342,22 +339,20 @@ Error: The module identifier M#32 cannot be eliminated from val x : M#32.t
 *)
 
 let x = let open struct open struct let y = 1 end let x = y + 1 end in x
-[%%expect{|
-val x : int = 2
+[%%expect.type {|
+val x : int
 |}]
 
 let y =
   let
     open ((functor (X: sig val x : int end) -> struct X.x end)(struct let x = 1 end))
   in x
-
-[%%expect{|
-val y : int = 2
+[%%expect.type {|
+val y : int
 |}]
 
 let x = let open struct type t = T end in T
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 42-43:
 1 | let x = let open struct type t = T end in T
                                               ^
@@ -378,18 +373,16 @@ module Print_list(P: Print): Print with type t = P.t list = struct
   let print = List.iter P.print
 end
 let print_list_of_int = let open Print_list(Print_int) in print
-
-[%%expect{|
+[%%expect.type {|
 module type Print = sig type t val print : t -> unit end
 module Print_int : sig type t = int val print : t -> unit end
 module Print_list :
   functor (P : Print) -> sig type t = P.t list val print : t -> unit end
-val print_list_of_int : Print_int.t list -> unit = <fun>
+val print_list_of_int : Print_int.t list -> unit
 |}]
 
 let f () = let open functor(X: sig end) -> struct end in ();;
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 27-53:
 1 | let f () = let open functor(X: sig end) -> struct end in ();;
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^

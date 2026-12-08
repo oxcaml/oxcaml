@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('env, 'a) var =
  | Zero : ('a * 'env, 'a) var
@@ -18,7 +19,14 @@ let f : type env a. (env, a) typ -> (env, a) typ -> int = fun ta tb ->
    | Tvar var, tb -> 2
    | _ -> .   (* error *)
 ;;
-[%%expect{|
+[%%expect.error {|
+Line 17, characters 5-6:
+17 |    | _ -> .   (* error *)
+          ^
+Error: This match case could not be refuted.
+       Here is an example of a value that would reach it: "(Tint, Tvar Zero)"
+|}]
+[%%expect.type {|
 type ('env, 'a) var =
     Zero : ('a * 'env, 'a) var
   | Succ : ('env, 'a) var -> ('b * 'env, 'a) var
@@ -26,10 +34,5 @@ type ('env, 'a) typ =
     Tint : ('env, int) typ
   | Tbool : ('env, bool) typ
   | Tvar : ('env, 'a) var -> ('env, 'a) typ
-Line 15, characters 5-6:
-15 |    | _ -> .   (* error *)
-          ^
-Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: "(Tint, Tvar Zero)"
 |}];;
 (* let x = f Tint (Tvar Zero) ;; *)

@@ -1,33 +1,35 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* PR#5835 *)
 let f ~x = x + 1;;
 f ?x:0;;
-[%%expect{|
-val f : x:int -> int = <fun>
-Line 2, characters 5-6:
-2 | f ?x:0;;
+[%%expect.warn {|
+Line 5, characters 5-6:
+5 | f ?x:0;;
          ^
 Warning 43 [nonoptional-label]: the label "x" is not optional.
-
-- : int = 1
+|}]
+[%%expect.type {|
+val f : x:int -> int
+- : int
 |}];;
 
 (* PR#6352 *)
 let foo (f : unit -> unit) = ();;
 let g ?x () = ();;
 foo ((); g);;
-[%%expect{|
-val foo : (unit -> unit) -> unit = <fun>
-val g : ('a : any). ?x:'a -> unit -> unit = <fun>
-- : unit = ()
+[%%expect.type {|
+val foo : (unit -> unit) -> unit
+val g : ('a : any). ?x:'a -> unit -> unit
+- : unit
 |}];;
 
 (* PR#5748 *)
 foo (fun ?opt () -> ()) ;; (* fails *)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 4-23:
 1 | foo (fun ?opt () -> ()) ;; (* fails *)
         ^^^^^^^^^^^^^^^^^^^
@@ -38,7 +40,7 @@ Error: This function should have type "unit -> unit"
 (* filter_arrow *)
 
 let (f : x:int -> int) = fun y -> y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-35:
 1 | let (f : x:int -> int) = fun y -> y
                              ^^^^^^^^^^
@@ -47,7 +49,7 @@ Error: This function should have type "x:int -> int"
 |}];;
 
 let (f : int -> int) = fun ~y -> y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 23-34:
 1 | let (f : int -> int) = fun ~y -> y
                            ^^^^^^^^^^^
@@ -56,7 +58,7 @@ Error: This function should have type "int -> int"
 |}];;
 
 let (f : x:int -> int) = fun ~y -> y
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-36:
 1 | let (f : x:int -> int) = fun ~y -> y
                              ^^^^^^^^^^^
@@ -67,7 +69,7 @@ Error: This function should have type "x:int -> int"
 (* More examples *)
 
 let f g = ignore (g ?x:(Some 2) ()); g ~x:3 () ;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 37-38:
 1 | let f g = ignore (g ?x:(Some 2) ()); g ~x:3 () ;;
                                          ^
@@ -77,7 +79,7 @@ Error: This function is applied to arguments
 |}];;
 
 let f g = let _ = g ?x:(Some 2) () in g ~x:3 () ;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 38-39:
 1 | let f g = let _ = g ?x:(Some 2) () in g ~x:3 () ;;
                                           ^
@@ -88,39 +90,42 @@ Error: This function is applied to arguments
 
 (* principality warning *)
 let f g = ignore (g : ?x:int -> unit -> int); g ~x:3 () ;;
-[%%expect{|
-val f : (?x:int -> unit -> int) -> int = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 1, characters 51-52:
 1 | let f g = ignore (g : ?x:int -> unit -> int); g ~x:3 () ;;
                                                        ^
 Warning 18 [not-principal]: using an optional argument here is not principal.
 
-val f : (?x:int -> unit -> int) -> int = <fun>
+val f : (?x:int -> unit -> int) -> int
+|}]
+[%%expect.type {|
+val f : (?x:int -> unit -> int) -> int
 |}];;
 
 let f g = ignore (g : ?x:int -> unit -> int); g ();;
-[%%expect{|
-val f : (?x:int -> unit -> int) -> int = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 1, characters 46-47:
 1 | let f g = ignore (g : ?x:int -> unit -> int); g ();;
                                                   ^
 Warning 19 [non-principal-labels]: eliminated omittable argument without principality.
 
-val f : (?x:int -> unit -> int) -> int = <fun>
+val f : (?x:int -> unit -> int) -> int
+|}]
+[%%expect.type {|
+val f : (?x:int -> unit -> int) -> int
 |}];;
 
 let f g = ignore (g : x:int -> unit -> int); g ();;
-[%%expect{|
-val f : (x:int -> unit -> int) -> x:int -> int = <fun>
-|}, Principal{|
+[%%expect.principal {|
 Line 1, characters 45-46:
 1 | let f g = ignore (g : x:int -> unit -> int); g ();;
                                                  ^
 Warning 19 [non-principal-labels]: commuted an argument without principality.
 
-val f : (x:int -> unit -> int) -> x:int -> int = <fun>
+val f : (x:int -> unit -> int) -> x:int -> int
+|}]
+[%%expect.type {|
+val f : (x:int -> unit -> int) -> x:int -> int
 |}];;
 
 (* 9859: inferred function types may appear in the right hand side of :> *)
@@ -130,7 +135,7 @@ end
 class virtual fail = object (self)
   method trigger = (self :> setup )
 end
-[%%expect {|
+[%%expect.type {|
 class setup : object method with_ : (int -> unit) -> unit end
 class virtual fail :
   object
@@ -144,12 +149,12 @@ let type_of (type x) (x: x) = (module struct type t = x end: T with type t = x)
 let f g = 1 + g ~x:0 ~y:0;;
 module E = (val type_of f)
 let g = ( (fun _ -> f) :> 'a -> E.t)
-[%%expect {|
+[%%expect.type {|
 module type T = sig type t end
-val type_of : 'x -> (module T with type t = 'x) = <fun>
-val f : (x:int -> y:int -> int) -> int = <fun>
+val type_of : 'x -> (module T with type t = 'x)
+val f : (x:int -> y:int -> int) -> int
 module E : sig type t = (x:int -> y:int -> int) -> int end
-val g : 'a -> E.t = <fun>
+val g : 'a -> E.t
 |}]
 
 let labeled ~x = ()
@@ -157,16 +162,16 @@ let unlabeled x = ()
 let wrong_label ~y = ()
 let expect_unlabeled g = if true then g ()
 let expect_labeled g x = if true then g ~x;;
-[%%expect {|
-val labeled : x:'a -> unit = <fun>
-val unlabeled : 'a -> unit = <fun>
-val wrong_label : y:'a -> unit = <fun>
-val expect_unlabeled : (unit -> unit) -> unit = <fun>
-val expect_labeled : (x:'a -> unit) -> 'a -> unit = <fun>
+[%%expect.type {|
+val labeled : x:'a -> unit
+val unlabeled : 'a -> unit
+val wrong_label : y:'a -> unit
+val expect_unlabeled : (unit -> unit) -> unit
+val expect_labeled : (x:'a -> unit) -> 'a -> unit
 |}]
 
 let () = expect_unlabeled labeled
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 26-33:
 1 | let () = expect_unlabeled labeled
                               ^^^^^^^
@@ -177,7 +182,7 @@ Error: The value "labeled" has type "x:'a -> unit"
 |}]
 
 let () = expect_labeled unlabeled
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 24-33:
 1 | let () = expect_labeled unlabeled
                             ^^^^^^^^^
@@ -187,7 +192,7 @@ Error: The value "unlabeled" has type "'a -> unit"
 |}]
 
 let () = expect_labeled wrong_label
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 24-35:
 1 | let () = expect_labeled wrong_label
                             ^^^^^^^^^^^

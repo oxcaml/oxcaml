@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 class type ct = object end
 module type s = sig type a val one:int type b class two:ct type c type exn+=Three type d end
 module type c12 = sig type a class two:ct type b val one:int type c type exn+=Three type d end
@@ -9,7 +10,26 @@ module type c123 = sig type a type exn+=Three type b class two:ct type c val one
 module type expected = sig module type x = s end
 
 module A: expected = struct module type x = c12 end
-[%%expect {|
+[%%expect.error {|
+Line 9, characters 21-51:
+9 | module A: expected = struct module type x = c12 end
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Signature mismatch:
+       Modules do not match:
+         sig module type x = c12 end
+       is not included in
+         expected
+       Module type declarations do not match:
+         module type x = c12
+       does not match
+         module type x = s
+       At position "module type x = <here>"
+       Illegal permutation of runtime components in a module type.
+         For example,
+         the class "two" and the value "one" are not in the same order
+         in the expected and actual module types.
+|}]
+[%%expect.type {|
 class type ct = object  end
 module type s =
   sig
@@ -42,27 +62,10 @@ module type c123 =
     type d
   end
 module type expected = sig module type x = s end
-Line 8, characters 21-51:
-8 | module A: expected = struct module type x = c12 end
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Signature mismatch:
-       Modules do not match:
-         sig module type x = c12 end
-       is not included in
-         expected
-       Module type declarations do not match:
-         module type x = c12
-       does not match
-         module type x = s
-       At position "module type x = <here>"
-       Illegal permutation of runtime components in a module type.
-         For example,
-         the class "two" and the value "one" are not in the same order
-         in the expected and actual module types.
 |}]
 
 module B: expected = struct module type x = c123 end
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 21-52:
 1 | module B: expected = struct module type x = c123 end
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -100,7 +103,7 @@ end = struct
     val c:int
   end
 end
-[%%expect {|
+[%%expect.error {|
 Lines 9-17, characters 6-3:
  9 | ......struct
 10 |   module type x = sig
@@ -170,7 +173,7 @@ end = struct
     class x:ct
   end
 end
-[%%expect {|
+[%%expect.error {|
 Lines 6-11, characters 6-3:
  6 | ......struct
  7 |   module type x= sig
@@ -209,7 +212,7 @@ end = struct
     end
   end
 end
-[%%expect {|
+[%%expect.error {|
 Lines 8-15, characters 6-3:
  8 | ......struct
  9 |   module type a = sig
@@ -265,8 +268,7 @@ end = struct
     class a: ct
   end
 end
-[%%expect{|
-class type ct = object  end
+[%%expect.error {|
 Lines 7-12, characters 6-3:
  7 | ......struct
  8 |   module type x = sig
@@ -289,6 +291,9 @@ Error: Signature mismatch:
          the class "b" and the class "a" are not in the same order
          in the expected and actual module types.
 |}]
+[%%expect.type {|
+class type ct = object  end
+|}]
 
 module Ext: sig
   module type x = sig
@@ -301,7 +306,7 @@ end = struct
     type exn+=A
   end
 end
-[%%expect{|
+[%%expect.error {|
 Lines 6-11, characters 6-3:
  6 | ......struct
  7 |   module type x = sig
@@ -342,10 +347,7 @@ module type wOne21 = sig
 end
 
 module C: sig module type x = w end = struct module type x = w21 end
-[%%expect {|
-module type w = sig module One : s module Two : s end
-module type w21 = sig module Two : s module One : s end
-module type wOne21 = sig module One : c12 module Two : s end
+[%%expect.error {|
 Line 16, characters 38-68:
 16 | module C: sig module type x = w end = struct module type x = w21 end
                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -364,9 +366,14 @@ Error: Signature mismatch:
          the module "Two" and the module "One" are not in the same order
          in the expected and actual module types.
 |}]
+[%%expect.type {|
+module type w = sig module One : s module Two : s end
+module type w21 = sig module Two : s module One : s end
+module type wOne21 = sig module One : c12 module Two : s end
+|}]
 
 module D: sig module type x = w end = struct module type x = wOne21 end
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 38-71:
 1 | module D: sig module type x = w end = struct module type x = wOne21 end
                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -390,7 +397,7 @@ module F1: sig module type x = functor(X:s) -> s end =
 struct
   module type x = functor(X:c12) -> s
 end
-[%%expect {|
+[%%expect.error {|
 Lines 2-4, characters 0-3:
 2 | struct
 3 |   module type x = functor(X:c12) -> s
@@ -415,7 +422,7 @@ module F2: sig module type x = functor(X:s) -> s end =
 struct
   module type x = functor(X:s) -> c12
 end
-[%%expect {|
+[%%expect.error {|
 Lines 2-4, characters 0-3:
 2 | struct
 3 |   module type x = functor(X:s) -> c12
@@ -479,7 +486,7 @@ end=struct
     end
   end
 end
-[%%expect {|
+[%%expect.error {|
 Lines 22-43, characters 4-3:
 22 | ....struct
 23 |   module type x = sig

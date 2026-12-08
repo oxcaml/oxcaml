@@ -1,11 +1,12 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 [@@@warning "-8-11-12"] (* reduce the noise. *)
 
 type ('a, 'b) eq = Refl : ('a, 'a) eq;;
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) eq = Refl : ('a, 'a) eq
 |}];;
 
@@ -14,7 +15,7 @@ let ret_e1 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   | Refl -> if b then x else y
   | _ -> x
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 29-30:
 3 |   | Refl -> if b then x else y
                                  ^
@@ -28,7 +29,7 @@ let ret_e2 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   | Refl -> if b then x else y
   | _ -> y
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 29-30:
 3 |   | Refl -> if b then x else y
                                  ^
@@ -42,7 +43,7 @@ let ret_ei1 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
   | Refl -> if b then x else 0
   | _ -> x
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 29-30:
 3 |   | Refl -> if b then x else 0
                                  ^
@@ -57,7 +58,7 @@ let ret_ei2 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
   | Refl -> if b then x else 0
   | _ -> x
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 29-30:
 3 |   | Refl -> if b then x else 0
                                  ^
@@ -73,7 +74,7 @@ let ret_f (type a b) (wit : (a, b) eq) (x : a) (y : b) =
   | Refl -> [x; y]
   | _ -> [x]
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 16-17:
 3 |   | Refl -> [x; y]
                     ^
@@ -87,7 +88,7 @@ let ret_g1 (type a b) (wit : (a, b) eq) (x : a) (y : b) =
   | Refl -> [x; y]
   | _ -> [y]
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 16-17:
 3 |   | Refl -> [x; y]
                     ^
@@ -108,7 +109,7 @@ let f (type a b) (x : (a, b) eq) =
   | Refl, [(_ : a) | (_ : b)] -> []
   | _, [(_ : a)] -> []
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-29:
 3 |   | Refl, [(_ : a) | (_ : b)] -> []
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -122,7 +123,7 @@ let g1 (type a b) (x : (a, b) eq) =
   | Refl, [(_ : a) | (_ : b)] -> []
   | _, [(_ : b)] -> []
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-29:
 3 |   | Refl, [(_ : a) | (_ : b)] -> []
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -136,7 +137,7 @@ let g2 (type a b) (x : (a, b) eq) =
   | Refl, [(_ : b) | (_ : a)] -> []
   | _, [(_ : a)] -> []
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-29:
 3 |   | Refl, [(_ : b) | (_ : a)] -> []
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -150,7 +151,7 @@ let h1 (type a b) (x : (a, b) eq) =
   | _, [(_ : a)] -> []
   | Refl, [(_ : a) | (_ : b)] -> []
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-29:
 4 |   | Refl, [(_ : a) | (_ : b)] -> []
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -164,7 +165,7 @@ let h2 (type a b) (x : (a, b) eq) =
   | _, [(_ : b)] -> []
   | Refl, [(_ : a) | (_ : b)] -> []
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-29:
 4 |   | Refl, [(_ : a) | (_ : b)] -> []
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -178,7 +179,7 @@ let h3 (type a b) (x : (a, b) eq) =
   | _, [(_ : a)] -> []
   | Refl, [(_ : b) | (_ : a)] -> []
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 4-29:
 4 |   | Refl, [(_ : b) | (_ : a)] -> []
         ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -196,7 +197,7 @@ end = struct
   type u = int
   let eq = Refl
 end;;
-[%%expect{|
+[%%expect.type {|
 module T : sig type t type u val eq : (t, u) eq end
 |}]
 
@@ -215,8 +216,7 @@ let foo p (e : (T.t, T.u) eq) (x : T.t) (y : T.u) =
     ()
 
 module type S = module type of M ;;
-[%%expect{|
-module M : sig val r : '_weak1 list ref end
+[%%expect.error {|
 Line 12, characters 25-26:
 12 |     let module O : N.S = M in
                               ^
@@ -232,6 +232,21 @@ Error: Signature mismatch:
        The type "'_weak1 list ref" is not compatible with the type "T.t list ref"
        This instance of "T.t" is ambiguous:
        it would escape the scope of its equation
+
+Line 15, characters 31-32:
+15 | module type S = module type of M ;;
+                                    ^
+Error: The type of this module, sig val r : '_weak1 list ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+Line 2, characters 6-7:
+2 |   let r = ref []
+          ^
+  The type of this value, "'_weak1 list ref",
+  contains the non-generalizable type variable(s) "'_weak1".
+|}]
+[%%expect.type {|
+module M : sig val r : '_weak1 list ref end
 |}]
 
 module M = struct
@@ -249,8 +264,7 @@ let foo p (e : (T.u, T.t) eq) (x : T.t) (y : T.u) =
     ()
 
 module type S = module type of M ;;
-[%%expect{|
-module M : sig val r : '_weak2 list ref end
+[%%expect.error {|
 Line 12, characters 25-26:
 12 |     let module O : N.S = M in
                               ^
@@ -267,4 +281,19 @@ Error: Signature mismatch:
        Type "'_weak2" is not compatible with type "T.t" = "T.u"
        This instance of "T.u" is ambiguous:
        it would escape the scope of its equation
+
+Line 15, characters 31-32:
+15 | module type S = module type of M ;;
+                                    ^
+Error: The type of this module, sig val r : '_weak2 list ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+Line 2, characters 6-7:
+2 |   let r = ref []
+          ^
+  The type of this value, "'_weak2 list ref",
+  contains the non-generalizable type variable(s) "'_weak2".
+|}]
+[%%expect.type {|
+module M : sig val r : '_weak2 list ref end
 |}]

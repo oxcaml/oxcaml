@@ -3,9 +3,10 @@
  include stdlib_upstream_compatible;
  flags = "-extension unique";
  {
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* NOTE: When adding tests to this file, also update
    [typing-layouts-products/unique_implicit_unboxed_records.ml] *)
@@ -17,11 +18,11 @@ let unique_use2 : ('a : value & value) @ unique -> unit = fun _ -> ()
 
 type t = #{ x : string ; y : string }
 let mk : unit -> t @ unique = fun () -> #{ x = "hi"; y = "hi" }
-[%%expect{|
-val unique_use : 'a @ unique -> unit = <fun>
-val unique_use2 : ('a : value & value). 'a @ unique -> unit = <fun>
+[%%expect.type {|
+val unique_use : 'a @ unique -> unit
+val unique_use2 : ('a : value & value). 'a @ unique -> unit
 type t = #{ x : string; y : string; }
-val mk : unit -> t @ unique = <fun>
+val mk : unit -> t @ unique
 |}]
 
 (* Can access different fields *)
@@ -29,29 +30,25 @@ let () =
   let t = mk () in
   unique_use t.#x;
   unique_use t.#y
-[%%expect{|
-|}]
 
 let () =
   let #{ x ; y } = mk () in
   unique_use x;
   unique_use y
-[%%expect{|
-|}]
 
 (* Cannot access the same field twice *)
 let () =
   let t = mk () in
   unique_use t.#x;
   unique_use t.#x
-[%%expect{|
-Line 4, characters 13-17:
-4 |   unique_use t.#x
-                 ^^^^
+[%%expect.error {|
+Line 15, characters 13-17:
+15 |   unique_use t.#x
+                  ^^^^
 Error: This value is used here, but it has already been used as unique at:
-Line 3, characters 13-17:
-3 |   unique_use t.#x;
-                 ^^^^
+Line 14, characters 13-17:
+14 |   unique_use t.#x;
+                  ^^^^
 
 |}]
 
@@ -59,7 +56,7 @@ let () =
   let #{ x ; y = _ } = mk () in
   unique_use x;
   unique_use x
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   unique_use x
                  ^
@@ -76,8 +73,6 @@ let () =
   unique_use t.#x;
   let t = #{ t with x = "fresh" } in
   unique_use t.#x
-[%%expect{|
-|}]
 
 (* But not a functional update to a different field *)
 let () =
@@ -85,14 +80,14 @@ let () =
   unique_use t.#x;
   let t = #{ t with y = "fresh" } in
   unique_use t.#x
-[%%expect{|
-Line 4, characters 13-14:
-4 |   let t = #{ t with y = "fresh" } in
-                 ^
+[%%expect.error {|
+Line 11, characters 13-14:
+11 |   let t = #{ t with y = "fresh" } in
+                  ^
 Error: This value is used here, but it has already been used as unique at:
-Line 3, characters 13-17:
-3 |   unique_use t.#x;
-                 ^^^^
+Line 10, characters 13-17:
+10 |   unique_use t.#x;
+                  ^^^^
 
 |}]
 
@@ -101,7 +96,7 @@ let () =
   unique_use2 t;
   let _ = #{ t with y = "fresh" } in
   ()
-[%%expect{|
+[%%expect.error {|
 Line 4, characters 13-14:
 4 |   let _ = #{ t with y = "fresh" } in
                  ^
@@ -120,14 +115,12 @@ let [@warning "-23"] () =
   unique_use2 t;
   let t = #{ t with x = "fresh"; y = "fresh" } in
   unique_use t.#x
-[%%expect{|
-|}]
 
 type t = #{ x : unit ; y : string }
 let mk : unit -> t @ unique = fun () -> #{ x = () ; y = "fresh" }
-[%%expect{|
+[%%expect.type {|
 type t = #{ x : unit; y : string; }
-val mk : unit -> t @ unique = <fun>
+val mk : unit -> t @ unique
 |}]
 
 let [@warning "-23"] () =
@@ -135,8 +128,6 @@ let [@warning "-23"] () =
   unique_use2 t;
   let t = #{ t with x = (); y = "fresh" } in
   unique_use t.#x
-[%%expect{|
-|}]
 
 (* CR uniqueness: this test should succeed since unboxed records have no memory
    address and the first field is of type unit and thus mode-crosses uniqueness.
@@ -147,14 +138,14 @@ let () =
   unique_use2 t;
   let t = #{ t with y = "fresh" } in
   unique_use2 t
-[%%expect{|
-Line 4, characters 13-14:
-4 |   let t = #{ t with y = "fresh" } in
-                 ^
+[%%expect.error {|
+Line 14, characters 13-14:
+14 |   let t = #{ t with y = "fresh" } in
+                  ^
 Error: This value is used here,
        but it is part of a value that has already been used as unique at:
-Line 3, characters 14-15:
-3 |   unique_use2 t;
-                  ^
+Line 13, characters 14-15:
+13 |   unique_use2 t;
+                   ^
 
 |}]

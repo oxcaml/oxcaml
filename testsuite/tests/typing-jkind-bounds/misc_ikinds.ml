@@ -1,30 +1,28 @@
 (* TEST
    flags = "-w -181";
-   expect;
+   oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 type ('a : immutable_data) t
 type 'a u = 'a t
-[%%expect {|
+[%%expect.type {|
 type ('a : immutable_data) t
 type ('a : immutable_data) u = 'a t
 |}]
 
 type ('a : immutable_data) t
 type ('a : value) u = 'a t
-[%%expect {|
+[%%expect.type {|
 type ('a : immutable_data) t
 type ('a : immutable_data) u = 'a t
 |}]
 
 type ('a : immutable_data) t
 type 'a u = ('a * int) t
-[%%expect {|
+[%%expect.principal {|
 type ('a : immutable_data) t
-type ('a : value mod forkable unyielding many stateless immutable) u =
-    ('a * int) t
-|}, Principal{|
-type ('a : immutable_data) t
+
 Line 2, characters 13-21:
 2 | type 'a u = ('a * int) t
                  ^^^^^^^^
@@ -34,10 +32,15 @@ Error: This type "'a * int" should be an instance of type "('b : immutable_data)
        But the kind of 'a * int must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-28.
 |}]
+[%%expect.type {|
+type ('a : immutable_data) t
+type ('a : value mod forkable unyielding many stateless immutable) u =
+    ('a * int) t
+|}]
 
 (* Function types *)
 type t : immutable_data = int -> int
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 0-36:
 1 | type t : immutable_data = int -> int
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -51,26 +54,28 @@ type t : value mod contended
 external f : unit -> t @ contended = "%identity"
 let _ : unit -> t = f
 (* CR layouts v2.8: This should be accepted. *)
-[%%expect {|
-type t : value mod contended
-external f : unit -> t @ contended = "%identity"
+[%%expect.error {|
 Line 3, characters 20-21:
 3 | let _ : unit -> t = f
                         ^
 Error: The value "f" has type "unit -> t @ contended"
        but an expression was expected of type "unit -> t"
 |}]
+[%%expect.type {|
+type t : value mod contended
+external f : unit -> t @ contended = "%identity"
+|}]
 
 type t : value mod contended portable = { bar : exn * bool option * int option * t }
 type q : value mod contended portable = { foo : t }
-[%%expect{|
+[%%expect.type {|
 type t = { bar : exn * bool option * int option * t; }
 type q = { foo : t; }
 |}]
 
 type ('a : any) t : value mod contended =
   { foo : ('b : any). 'b -> int }
-[%%expect{|
+[%%expect.type {|
 type ('a : any) t = { foo : ('b : any). 'b -> int; }
 |}]
 
@@ -99,8 +104,7 @@ module B : sig
 end = struct
   include Make_nonportable (A)
 end
-
-[%%expect{|
+[%%expect.type {|
 type 'witness wrap = { dummy : 'witness; }
 module Make_nonportable :
   functor
@@ -134,7 +138,7 @@ module M = struct
 end
 
 module S : sig type t : value mod portable end = Id(M)
-[%%expect{|
+[%%expect.type {|
 module Id : functor (A : sig type t end) -> sig type t = A.t end
 module M : sig type t : value mod portable end
 module S : sig type t : value mod portable end
@@ -146,7 +150,7 @@ type 'a t : value mod portable with 'a @@ portable
 type t2 = A of int | B of t2 t
 type t3 : value mod portable = A of int | B of t2 t
 type t4 : value mod portable = t2
-[%%expect{|
+[%%expect.type {|
 type 'a t : value mod portable
 type t2 = A of int | B of t2 t
 type t3 = A of int | B of t2 t

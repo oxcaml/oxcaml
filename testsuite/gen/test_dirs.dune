@@ -1862,6 +1862,32 @@
  (dynamic_include ../../../gen/layout_poly/module_dynamic/rules.dune))
 
 (subdir
+ gen/layout_poly/static_attribute
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../tests/layout_poly/static_attribute))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../tests/layout_poly/static_attribute))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/layout_poly/static_attribute
+ (copy_files
+  (only_sources true)
+  (files "../../../tests/layout_poly/static_attribute/*"))
+ (dynamic_include ../../../gen/layout_poly/static_attribute/rules.dune))
+
+(subdir
  gen/layout_poly/transitive_deps
  (rule
   (target rules.dune)
@@ -4702,6 +4728,30 @@
  (dynamic_include ../../gen/output-complete-obj/rules.dune))
 
 (subdir
+ gen/oxpect
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../tests/oxpect))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../tests/oxpect))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/oxpect
+ (copy_files (only_sources true) (files "../../tests/oxpect/*"))
+ (dynamic_include ../../gen/oxpect/rules.dune))
+
+(subdir
  gen/packs/basic
  (rule
   (target rules.dune)
@@ -6950,6 +7000,33 @@
  (dynamic_include ../../../../gen/templates/functorize/shared_dep/rules.dune))
 
 (subdir
+ gen/templates/functorize/unmentionable
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../../../tests/templates/functorize/unmentionable))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../../../tests/templates/functorize/unmentionable))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/templates/functorize/unmentionable
+ (copy_files
+  (only_sources true)
+  (files "../../../../tests/templates/functorize/unmentionable/*"))
+ (dynamic_include
+  ../../../../gen/templates/functorize/unmentionable/rules.dune))
+
+(subdir
  gen/templates/functorize/uses_plain
  (rule
   (target rules.dune)
@@ -7746,6 +7823,30 @@
  run/tool-ocamlfilt
  (copy_files (only_sources true) (files "../../tests/tool-ocamlfilt/*"))
  (dynamic_include ../../gen/tool-ocamlfilt/rules.dune))
+
+(subdir
+ gen/tool-ocamllaws
+ (rule
+  (target rules.dune)
+  (enabled_if (<> "%{context_name}" main))
+  (deps (source_tree ../../tests/tool-ocamllaws))
+  (action
+   (with-stdout-to
+    "%{target}"
+    (run
+     "%{project_root}/ocamltest/ocamltest.native"
+     -no-ocamlsrcdir
+     -dune
+     -list-tests
+     ../../tests/tool-ocamllaws))))
+ (rule
+  (target rules.dune)
+  (enabled_if (= "%{context_name}" main))
+  (action (write-file "%{target}" ""))))
+(subdir
+ run/tool-ocamllaws
+ (copy_files (only_sources true) (files "../../tests/tool-ocamllaws/*"))
+ (dynamic_include ../../gen/tool-ocamllaws/rules.dune))
 
 (subdir
  gen/tool-ocamlobjinfo

@@ -1,14 +1,15 @@
 (* TEST
  flags = "-extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* Sort-polymorphic value declarations in module types *)
 module type S = sig
   val foo : layout_ x y. ('a : x) ('b : y). 'a -> 'b
   val bar : layout_ x y. ('a : x) ('b : y). ('a * 'b) -> unit
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig val poly_ foo : 'a -> 'b val poly_ bar : 'a * 'b -> unit end
 |}]
@@ -16,7 +17,7 @@ module type S =
 module type S = sig
   val foo : layout_ x. ('a : value) ('b : value). 'a -> 'b
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : layout_ l. 'a -> 'b end
 |}]
 
@@ -24,7 +25,7 @@ module type S = sig
   val bar : layout_ x x. ('a : x) ('b : x). 'a -> 'b
   val baz : layout_ x x x. ('a : x) ('b : x). 'a -> 'b
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val bar : layout_ l l0. ('a : l0) ('b : l0). 'a -> 'b
@@ -37,7 +38,7 @@ module type T = sig
   type ('a : value) t
   val bar : layout_ x y. ('a : x) ('b : y). 'a t * 'b t -> unit
 end
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 44-46:
 3 |   val bar : layout_ x y. ('a : x) ('b : y). 'a t * 'b t -> unit
                                                 ^^
@@ -54,12 +55,10 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
-[%%expect{|
-Line 5, characters 6-7:
-5 | end = M
-          ^
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+module F2 :
+  functor (M : sig val f : layout_ l l0. ('a : l). 'a -> 'a end @ static) ->
+    sig val poly_ f : 'a -> 'a end
 |}]
 
 (* implementation has fewer variables than the interface *)
@@ -68,12 +67,10 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ x y. ('a : x). 'a -> 'a
 end = M
-[%%expect{|
-Line 5, characters 6-7:
-5 | end = M
-          ^
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+module F2 :
+  functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
+    sig val f : layout_ l l0. ('a : l). 'a -> 'a end
 |}]
 
 (* same arity, but used different variable *)
@@ -82,12 +79,10 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ x y. ('b : y). 'b -> 'b
 end = M
-[%%expect{|
-Line 5, characters 6-7:
-5 | end = M
-          ^
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+module F2 :
+  functor (M : sig val f : layout_ l l0. ('a : l). 'a -> 'a end @ static) ->
+    sig val f : layout_ l l0. ('b : l0). 'b -> 'b end
 |}]
 
 module F2 (M : sig
@@ -95,12 +90,10 @@ module F2 (M : sig
 end @ static) : sig
   val f : layout_ y x. ('b : x). 'b -> 'b
 end = M
-[%%expect{|
-Line 5, characters 6-7:
-5 | end = M
-          ^
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+module F2 :
+  functor (M : sig val f : layout_ l l0. ('a : l). 'a -> 'a end @ static) ->
+    sig val f : layout_ l l0. ('b : l0). 'b -> 'b end
 |}]
 
 (* some alpha renaming *)
@@ -109,7 +102,7 @@ module F1 (M : sig
 end) : sig
   val f : layout_ p q. ('a : p) ('b : q). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.type {|
 module F1 :
   functor (M : sig val poly_ f : 'a -> 'b end) ->
     sig val poly_ f : 'a -> 'b end
@@ -121,7 +114,7 @@ module F_value_or_null_inst (M : sig
 end @ static) : sig
   val f : 'a -> 'a
 end = M
-[%%expect{|
+[%%expect.type {|
 module F_value_or_null_inst :
   functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
     sig val f : 'a -> 'a end
@@ -132,7 +125,7 @@ module F_value_or_null_gen (M : sig
 end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -157,7 +150,7 @@ module F_value_inst (M : sig
 end @ static) : sig
   val f : 'a -> 'a
 end = M
-[%%expect{|
+[%%expect.type {|
 module F_value_inst :
   functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
     sig val f : 'a -> 'a end
@@ -168,7 +161,7 @@ module F_value_gen (M : sig
 end @ static) : sig
   val f : layout_ x. ('a : x separable non_null). 'a -> 'a
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -193,7 +186,7 @@ module F_bits64_inst (M : sig
 end @ static) : sig
   val f : ('a : bits64). 'a -> 'a
 end = M
-[%%expect{|
+[%%expect.type {|
 module F_bits64_inst :
   functor (M : sig val poly_ f : 'a -> 'a end @ static) ->
     sig val f : ('a : bits64). 'a -> 'a end
@@ -204,7 +197,7 @@ module F_bits64_gen (M : sig
 end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -230,7 +223,7 @@ module F_any_inst (M : sig
 end @ static) : sig
   val f : ('a : any). 'a -> 'a
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -256,12 +249,10 @@ module F_any_gen (M : sig
 end @ static) : sig
   val f : layout_ x. ('a : x). 'a -> 'a
 end = M
-[%%expect{|
-Line 5, characters 6-7:
-5 | end = M
-          ^
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+module F_any_gen :
+  functor (M : sig val f : ('a : any). 'a -> 'a end @ static) ->
+    sig val poly_ f : 'a -> 'a end
 |}]
 
 (* Ordering: both use first var on both sides - same position, should succeed *)
@@ -270,7 +261,7 @@ module FO1 (M : sig
 end) : sig
   val f : layout_ p q. ('a : p) ('b : p). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.type {|
 module FO1 :
   functor (M : sig val f : layout_ l l0. ('a : l) ('b : l). 'a -> 'b end) ->
     sig val f : layout_ l l0. ('a : l) ('b : l). 'a -> 'b end
@@ -281,12 +272,11 @@ module F (M : sig
 end @ static) : sig
   val f : layout_ x. 'a -> 'b
 end = M
-[%%expect{|
-Line 5, characters 6-7:
-5 | end = M
-          ^
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+module F :
+  functor
+    (M : sig val f : layout_ l. ('a : l) ('b : l). 'a -> 'b end @ static) ->
+    sig val f : layout_ l. 'a -> 'b end
 |}]
 
 (* Ordering: sort var in the same order, type var in different order, accepted. *)
@@ -295,7 +285,7 @@ module FO3(M : sig
 end) : sig
   val f : layout_ p' q'. ('b : q') ('a : p'). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.type {|
 module FO3 :
   functor (M : sig val poly_ f : 'a -> 'b end) ->
     sig val poly_ f : 'a -> 'b end
@@ -307,17 +297,15 @@ module FO3 (M : sig
 end @ static) :  sig
   val f : layout_ p q. ('a : q) ('b : p). 'a -> 'b
 end = M
-[%%expect{|
-Line 5, characters 6-7:
-5 | end = M
-          ^
-Error: Coercing this module constructs a new layout-polymorphic value,
-       which is not supported yet.
+[%%expect.type {|
+module FO3 :
+  functor (M : sig val poly_ f : 'a -> 'b end @ static) ->
+    sig val f : layout_ l l0. ('a : l0) ('b : l). 'a -> 'b end
 |}]
 
 (* layout_ in a general type annotation is not yet supported *)
 let _ = (fun (x : layout_ a. ('t : a). 't) -> x)
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-41:
 1 | let _ = (fun (x : layout_ a. ('t : a). 't) -> x)
                       ^^^^^^^^^^^^^^^^^^^^^^^
@@ -325,7 +313,7 @@ Error: Layout polymorphism is not supported in term-level type annotations
 |}]
 
 let f : layout_ a. ('t : a). 't -> 't = fun x -> x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 8-37:
 1 | let f : layout_ a. ('t : a). 't -> 't = fun x -> x
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -334,7 +322,7 @@ Error: Layout polymorphism is not supported in term-level type annotations
 
 (* layout_ in a record field type is not yet supported *)
 type t = { id : layout_ k. ('a : k). 'a -> 'a }
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 16-45:
 1 | type t = { id : layout_ k. ('a : k). 'a -> 'a }
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -344,7 +332,7 @@ Error: Layout polymorphism is not supported in term-level type annotations
 module F (M : sig val f : layout_ x. ('a : x). 'a -> 'a end  @ static) = struct
   let () = let _ = M.f in ()
 end
-[%%expect{|
+[%%expect.type {|
 module F : functor (M : sig val poly_ f : 'a -> 'a end @ static) -> sig end
 |}]
 
@@ -353,7 +341,7 @@ module F : functor (M : sig val poly_ f : 'a -> 'a end @ static) -> sig end
 module type T = sig
   val bar : layout_ x. ('a : x mod contended) ('b : x). 'a -> 'b
 end
-[%%expect{|
+[%%expect.type {|
 module type T =
   sig val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b end
 |}]
@@ -363,7 +351,7 @@ module F (M : sig
 end) : sig
   val bar : layout_ x. ('a : x mod contended) ('b : x mod contended). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.type {|
 module F :
   functor
     (M : sig
@@ -384,7 +372,7 @@ module F (M : sig
 end) : sig
   val bar : layout_ x. ('a : x) ('b : x). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -412,7 +400,7 @@ module F (M : sig
 end) : sig
   val bar : layout_ x. ('a : x mod contended) ('b : x). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.type {|
 module F :
   functor (M : sig val bar : layout_ l. ('a : l) ('b : l). 'a -> 'b end) ->
     sig val bar : layout_ l. ('a : l mod contended) ('b : l). 'a -> 'b end
@@ -423,7 +411,7 @@ module F (M : sig
 end) : sig
   val bar : layout_ x. ('a : x mod contended) ('b : x). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.error {|
 Line 5, characters 6-7:
 5 | end = M
           ^
@@ -455,7 +443,7 @@ module F (M : sig
 end) : sig
   val bar : layout_ x. ('a : x mod contended) ('b : x mod contended). 'a -> 'b
 end = M
-[%%expect{|
+[%%expect.type {|
 module F :
   functor
     (M : sig
@@ -474,7 +462,7 @@ module F :
 module type S = sig
   val poly_ foo1 : 'a -> 'b -> #('a * 'b)
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig val poly_ foo1 : 'a -> 'b -> #('a * 'b) end
 |}]
 
@@ -482,13 +470,14 @@ module type S = sig val poly_ foo1 : 'a -> 'b -> #('a * 'b) end
 module type S = sig
   val poly_ foo2 : 'a 'b. 'a -> 'b -> #('a * 'b)
 end
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 19-48:
 2 |   val poly_ foo2 : 'a 'b. 'a -> 'b -> #('a * 'b)
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 219: This value description has no layout-polymorphic type variables,
   so "poly_" has no effect. Consider using a regular "val" instead.
-
+|}]
+[%%expect.type {|
 module type S = sig val foo2 : 'a -> 'b -> #('a * 'b) end
 |}]
 
@@ -497,7 +486,7 @@ module type S = sig val foo2 : 'a -> 'b -> #('a * 'b) end
 module type S = sig
   val poly_ foo3 : 'a. 'a -> 'b -> #('a * 'b)
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig val poly_ foo3 : 'a. 'a -> 'b -> #('a * 'b) end
 |}]
 
@@ -506,7 +495,7 @@ module type S = sig val poly_ foo3 : 'a. 'a -> 'b -> #('a * 'b) end
 module type S = sig
   val poly_ foo4 : 'a. 'b -> 'a -> #('a * 'b)
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig val poly_ foo4 : 'a. 'b -> 'a -> #('a * 'b) end
 |}]
 
@@ -516,7 +505,7 @@ module type S = sig val poly_ foo4 : 'a. 'b -> 'a -> #('a * 'b) end
 module type S = sig
   val poly_ bar : layout_ x. ('b : x). 'a -> 'b -> #('a * 'b)
 end
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 18-61:
 2 |   val poly_ bar : layout_ x. ('b : x). 'a -> 'b -> #('a * 'b)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -528,7 +517,7 @@ Error: The "layout_" keyword is not supported inside layout-polymorphic
 module type S = sig
   val poly_ baz1 : 'a ('b : immediate). 'a -> #('b * 'c) -> #('a * 'b * 'c)
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val poly_ baz1 : 'a ('b : immediate). 'a -> #('b * 'c) -> #('a * 'b * 'c)
@@ -538,7 +527,7 @@ module type S =
 module type S = sig
   val poly_ baz2 : ('a : immediate) 'b. 'a -> #('b * 'c) -> #('a * 'b * 'c)
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val poly_ baz2 : ('a : immediate) 'b. 'a -> #('b * 'c) -> #('a * 'b * 'c)
@@ -548,7 +537,7 @@ module type S =
 module type S = sig
   val poly_ baz3 : ('a : immediate) 'b. 'b -> #('a * 'c) -> #('b * 'a * 'c)
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val poly_ baz3 : 'b ('a : immediate). 'b -> #('a * 'c) -> #('b * 'a * 'c)
@@ -558,13 +547,14 @@ module type S =
 module type S = sig
   val poly_ baz4 : ('a : immediate) 'b 'c. 'b -> #('a * 'c) -> #('b * 'a * 'c)
 end
-[%%expect {|
+[%%expect.warn {|
 Line 2, characters 19-78:
 2 |   val poly_ baz4 : ('a : immediate) 'b 'c. 'b -> #('a * 'c) -> #('b * 'a * 'c)
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 219: This value description has no layout-polymorphic type variables,
   so "poly_" has no effect. Consider using a regular "val" instead.
-
+|}]
+[%%expect.type {|
 module type S =
   sig
     val baz4 : 'b ('a : immediate) 'c. 'b -> #('a * 'c) -> #('b * 'a * 'c)
@@ -574,7 +564,7 @@ module type S =
 module type S = sig
   val poly_ baz5 : ('a : immediate). 'b -> #('a * 'c) -> #('b * 'a * 'c)
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig
     val poly_ baz5 : ('a : immediate). 'b -> #('a * 'c) -> #('b * 'a * 'c)
@@ -586,7 +576,7 @@ module type S =
 module type S = sig
   val poly_ baz6 : ('a : value) 'b. 'a -> #('a * 'b * 'c) -> #('a * 'b * 'c)
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig val poly_ baz6 : 'a 'b. 'a -> #('a * 'b * 'c) -> #('a * 'b * 'c) end
 |}]
@@ -595,7 +585,7 @@ module type S =
 module type S = sig
   val poly_ baz7 : ('a : value_or_null) 'b. 'a -> #('a * 'b * 'c) -> #('a * 'b * 'c)
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig val poly_ baz7 : 'a 'b. 'a -> #('a * 'b * 'c) -> #('a * 'b * 'c) end
 |}]
@@ -606,7 +596,7 @@ type ('a : value) value_list = 'a list
 module type S = sig
   val poly_ baz8 : 'a -> 'b -> 'c value_list -> #('a * 'b * 'c)
 end
-[%%expect {|
+[%%expect.type {|
 type 'a value_list = 'a list
 module type S =
   sig val poly_ baz8 : 'c. 'a -> 'b -> 'c value_list -> #('a * 'b * 'c) end
@@ -618,7 +608,7 @@ module type S =
 module type S = sig
   val const : layout_ l l0. ('a : l0) ('b : l). 'a -> 'b -> 'a
 end
-[%%expect {|
+[%%expect.type {|
 module type S =
   sig val const : layout_ l l0. ('a : l0) ('b : l). 'a -> 'b -> 'a end
 |}]
@@ -628,7 +618,7 @@ module type S =
 module type S = sig
   val shared : layout_ l. ('a : l) ('b : l). 'a -> 'b
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig val shared : layout_ l. ('a : l) ('b : l). 'a -> 'b end
 |}]
 
@@ -638,7 +628,7 @@ module type S = sig val shared : layout_ l. ('a : l) ('b : l). 'a -> 'b end
 module type S = sig
   val unused : layout_ l0 l1. ('a : l0). 'a -> 'a
 end
-[%%expect {|
+[%%expect.type {|
 module type S = sig val unused : layout_ l l0. ('a : l). 'a -> 'a end
 |}]
 
@@ -648,7 +638,7 @@ module type S = sig val unused : layout_ l l0. ('a : l). 'a -> 'a end
 module type S = sig
   val f : layout_ l. ('a : value & l). 'a -> 'a
 end
-[%%expect {|
+[%%expect.error {|
 Line 2, characters 27-36:
 2 |   val f : layout_ l. ('a : value & l). 'a -> 'a
                                ^^^^^^^^^
@@ -676,14 +666,17 @@ module type B = sig val x : int end
 module type T = sig
   val poly_ f : ((module A) as 'a) -> ((module B) as 'a) -> 'b
 end
-[%%expect {|
+[%%expect.principal {|
+module type A = sig val x : int end
+
+module type B = sig val x : int end
+
+module type T = sig val poly_ f : (module A) -> (module B) -> 'b end
+|}]
+[%%expect.type {|
 module type A = sig val x : int end
 module type B = sig val x : int end
 module type T = sig val poly_ f : (module B) -> (module B) -> 'b end
-|}, Principal{|
-module type A = sig val x : int end
-module type B = sig val x : int end
-module type T = sig val poly_ f : (module A) -> (module B) -> 'b end
 |}]
 
 (** Classes and objects **)
@@ -691,7 +684,7 @@ module type T = sig val poly_ f : (module A) -> (module B) -> 'b end
 module type Class = module type of struct
   class c = let poly_ id x = x in object end
 end
-[%%expect {|
+[%%expect.error {|
 Line 4, characters 12-30:
 4 |   class c = let poly_ id x = x in object end
                 ^^^^^^^^^^^^^^^^^^

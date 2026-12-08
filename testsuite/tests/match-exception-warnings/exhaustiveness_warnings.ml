@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** Test exhaustiveness.
 
@@ -14,17 +15,17 @@ let test_match_exhaustiveness () =
     | Some false -> ()
     | None -> ()
 ;;
-
-[%%expect{|
-Lines 8-11, characters 4-16:
- 8 | ....match None with
- 9 |     | exception e -> ()
-10 |     | Some false -> ()
-11 |     | None -> ()
+[%%expect.warn {|
+Lines 10-13, characters 4-16:
+10 | ....match None with
+11 |     | exception e -> ()
+12 |     | Some false -> ()
+13 |     | None -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some true"
-
-val test_match_exhaustiveness : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val test_match_exhaustiveness : unit -> unit
 |}]
 ;;
 
@@ -33,16 +34,16 @@ let test_match_exhaustiveness_nest1 () =
     | Some false -> ()
     | None | exception _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.warn {|
 Lines 2-4, characters 4-30:
 2 | ....match None with
 3 |     | Some false -> ()
 4 |     | None | exception _ -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some true"
-
-val test_match_exhaustiveness_nest1 : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val test_match_exhaustiveness_nest1 : unit -> unit
 |}]
 ;;
 
@@ -51,16 +52,16 @@ let test_match_exhaustiveness_nest2 () =
     | Some false | exception _ -> ()
     | None -> ()
 ;;
-
-[%%expect{|
+[%%expect.warn {|
 Lines 2-4, characters 4-16:
 2 | ....match None with
 3 |     | Some false | exception _ -> ()
 4 |     | None -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Some true"
-
-val test_match_exhaustiveness_nest2 : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val test_match_exhaustiveness_nest2 : unit -> unit
 |}]
 ;;
 
@@ -70,8 +71,7 @@ let test_match_exhaustiveness_full () =
     | Some false | exception _ -> ()
     | None | exception _ -> ()
 ;;
-
-[%%expect{|
+[%%expect.warn {|
 Lines 2-5, characters 4-30:
 2 | ....match None with
 3 |     | exception e -> ()
@@ -89,7 +89,8 @@ Line 5, characters 23-24:
 5 |     | None | exception _ -> ()
                            ^
 Warning 11 [redundant-case]: this match case is unused.
-
-val test_match_exhaustiveness_full : unit -> unit = <fun>
+|}]
+[%%expect.type {|
+val test_match_exhaustiveness_full : unit -> unit
 |}]
 ;;

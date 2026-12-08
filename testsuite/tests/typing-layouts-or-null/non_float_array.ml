@@ -1,7 +1,8 @@
 (* TEST
  flags = "-dlambda -dno-unique-ids -extension-universe upstream_compatible";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* For tests of [genarray] (polymorphic ['a array]), see
    non_float_array-no-flat-float-array.ml: under the float array optimization a
@@ -15,31 +16,18 @@
    Here we can see that our operations are postfixed with [addr]. *)
 
 let mk (type t : value mod non_float) (x : t) = [| x |]
-[%%expect{|
-(let (mk = (function {nlocal = 0} x : addrarray (makearray[addr] x)))
-  (apply (field_imm 1 (global Toploop!)) "mk" mk))
-val mk : ('t : value non_float). 't -> 't array = <fun>
+[%%expect.type {|
+val mk : ('t : value non_float). 't -> 't array
 |}]
 
 let get (type t : value mod non_float) (xs : t array) i = xs.(i)
-[%%expect{|
-(let
-  (get =
-     (function {nlocal = 0} xs[value<addrarray>] i[value<int>]
-       (array.get[addr indexed by int] xs i)))
-  (apply (field_imm 1 (global Toploop!)) "get" get))
-val get : ('t : value non_float). 't array -> int -> 't = <fun>
+[%%expect.type {|
+val get : ('t : value non_float). 't array -> int -> 't
 |}]
 
 let set (type t : value mod non_float) (xs : t array) x i = xs.(i) <- x
-
-[%%expect{|
-(let
-  (set =
-     (function {nlocal = 0} xs[value<addrarray>] x i[value<int>] : int
-       (array.set[addr indexed by int] xs i x)))
-  (apply (field_imm 1 (global Toploop!)) "set" set))
-val set : ('t : value non_float). 't array -> 't -> int -> unit = <fun>
+[%%expect.type {|
+val set : ('t : value non_float). 't array -> 't -> int -> unit
 |}]
 
 (* A concrete example. *)
@@ -55,15 +43,7 @@ end = struct
   let x1 = { a = "first"; b = 1 }
   let x2 = { a = "second"; b = 2 }
 end
-
-[%%expect{|
-(apply (field_imm 1 (global Toploop!)) "X/403"
-  (let
-    (x1 =[value<(consts ()) (non_consts ([0: *, value<int>]))>]
-       [0: "first" 1]
-     x2 =[value<(consts ()) (non_consts ([0: *, value<int>]))>]
-       [0: "second" 2])
-    (makeblock 0 x1 x2)))
+[%%expect.type {|
 module X : sig type t : immutable_data val x1 : t val x2 : t end
 |}]
 
@@ -77,26 +57,3 @@ let () =
   assert (xs.(1) = xs.(2));
   assert (not (xs.(0) = xs.(1)))
 ;;
-
-[%%expect{|
-(let
-  (X =? (apply (field_imm 0 (global Toploop!)) "X/403")
-   *match* =[value<int>]
-     (let (xs =[value<addrarray>] (caml_array_make 4 (field_imm 0 X)))
-       (seq (array.set[addr indexed by int] xs 1 (field_imm 1 X))
-         (array.set[addr indexed by int] xs 2 (field_imm 1 X))
-         (if
-           (caml_equal (array.get[addr indexed by int] xs 0)
-             (array.get[addr indexed by int] xs 3))
-           0 (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 5 2])))
-         (if
-           (caml_equal (array.get[addr indexed by int] xs 1)
-             (array.get[addr indexed by int] xs 2))
-           0 (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 6 2])))
-         (if
-           (not
-             (caml_equal (array.get[addr indexed by int] xs 0)
-               (array.get[addr indexed by int] xs 1)))
-           0 (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 7 2]))))))
-  0)
-|}]

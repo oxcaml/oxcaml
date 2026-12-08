@@ -1,28 +1,27 @@
 (* TEST
-   expect;
+   oxpect;
    flags += "-no-mutable-implied-modalities";
 *)
+[@@@oxpect.stop_after "typing"]
 
 type 'a atomic = { mutable contents : 'a [@atomic] }
-[%%expect{|
+[%%expect.type {|
 type 'a atomic = { mutable contents : 'a [@atomic]; }
 |}]
 
 let atomic_loc_contended (t @ contended) = [%atomic.loc t.contents]
-[%%expect{|
-val atomic_loc_contended : 'a atomic @ contended -> 'a atomic_loc @ contended =
-  <fun>
+[%%expect.type {|
+val atomic_loc_contended : 'a atomic @ contended -> 'a atomic_loc @ contended
 |}]
 
 let atomic_loc_portable (t @ portable) : _ @ portable = [%atomic.loc t.contents]
-[%%expect{|
-val atomic_loc_portable : 'a atomic @ portable -> 'a atomic_loc @ portable =
-  <fun>
+[%%expect.type {|
+val atomic_loc_portable : 'a atomic @ portable -> 'a atomic_loc @ portable
 |}]
 
 let uses_unique (t @ unique) : _ @ unique =
   [%atomic.loc t.contents], [%atomic.loc t.contents]
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 41-42:
 2 |   [%atomic.loc t.contents], [%atomic.loc t.contents]
                                              ^
@@ -35,14 +34,13 @@ Line 2, characters 15-16:
 
 let aliased_locs (t @ unique) =
   [%atomic.loc t.contents], [%atomic.loc t.contents]
-[%%expect{|
-val aliased_locs : 'a atomic @ unique -> 'a atomic_loc * 'a atomic_loc =
-  <fun>
+[%%expect.type {|
+val aliased_locs : 'a atomic @ unique -> 'a atomic_loc * 'a atomic_loc
 |}]
 
 type ('a, 'b) two_fields =
   { mutable a : 'a [@atomic]; mutable b : 'b [@atomic] }
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b) two_fields = {
   mutable a : 'a [@atomic];
   mutable b : 'b [@atomic];
@@ -51,9 +49,9 @@ type ('a, 'b) two_fields = {
 
 let locs_to_two_fields_in_unique_record (t : (_, _) two_fields @ unique) =
   [%atomic.loc t.a], [%atomic.loc t.b]
-[%%expect{|
+[%%expect.type {|
 val locs_to_two_fields_in_unique_record :
-  ('a, 'b) two_fields @ unique -> 'a atomic_loc * 'b atomic_loc = <fun>
+  ('a, 'b) two_fields @ unique -> 'a atomic_loc * 'b atomic_loc
 |}]
 
 type ('a, 'b, 'c) two_atomic_fields_and_a_regular_one =
@@ -62,7 +60,7 @@ type ('a, 'b, 'c) two_atomic_fields_and_a_regular_one =
 let consume_all_fields
       (t : (_, _, _) two_atomic_fields_and_a_regular_one @ unique) =
   [%atomic.loc t.a], [%atomic.loc t.b], t.c
-[%%expect{|
+[%%expect.type {|
 type ('a, 'b, 'c) two_atomic_fields_and_a_regular_one = {
   mutable a : 'a [@atomic];
   mutable b : 'b [@atomic];
@@ -70,12 +68,12 @@ type ('a, 'b, 'c) two_atomic_fields_and_a_regular_one = {
 }
 val consume_all_fields :
   ('a, 'b, 'c) two_atomic_fields_and_a_regular_one @ unique ->
-  'a atomic_loc * 'b atomic_loc * 'c = <fun>
+  'a atomic_loc * 'b atomic_loc * 'c
 |}]
 
 let atomic_loc_consumes_record (t : _ atomic @ unique) : _ @ unique =
   [%atomic.loc t.contents], t
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 28-29:
 2 |   [%atomic.loc t.contents], t
                                 ^
@@ -90,13 +88,13 @@ Line 2, characters 15-16:
 
 (* This is allowed... *)
 type 'a portable_atomic = { mutable contents : 'a @@ portable [@atomic] }
-[%%expect{|
+[%%expect.type {|
 type 'a portable_atomic = { mutable contents : 'a @@ portable [@atomic]; }
 |}]
 
 (* ...but you can't make an [%atomic.loc] to the field *)
 let foo (t : _ portable_atomic) = [%atomic.loc t.contents]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-58:
 1 | let foo (t : _ portable_atomic) = [%atomic.loc t.contents]
                                       ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -105,13 +103,13 @@ Error: Modalities are not allowed on fields given to "[%atomic.loc]" (here, "con
 
 (* This is allowed... *)
 type 'a local_atomic = { mutable contents : 'a @@ local [@atomic] }
-[%%expect{|
+[%%expect.type {|
 type 'a local_atomic = { mutable contents : 'a @@ local [@atomic]; }
 |}]
 
 (* ...but you can't make an [%atomic.loc] to the field *)
 let foo (t : _ local_atomic) = [%atomic.loc t.contents]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 31-55:
 1 | let foo (t : _ local_atomic) = [%atomic.loc t.contents]
                                    ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -122,13 +120,13 @@ Error: Modalities are not allowed on fields given to "[%atomic.loc]" (here, "con
 
 (* This is allowed... *)
 type 'a aliased_atomic = { mutable contents : 'a @@ contended [@atomic] }
-[%%expect{|
+[%%expect.type {|
 type 'a aliased_atomic = { mutable contents : 'a @@ contended [@atomic]; }
 |}]
 
 (* ...but you can't make an [%atomic.loc] to the field *)
 let foo (t : _ aliased_atomic) = [%atomic.loc t.contents]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 33-57:
 1 | let foo (t : _ aliased_atomic) = [%atomic.loc t.contents]
                                      ^^^^^^^^^^^^^^^^^^^^^^^^
@@ -137,13 +135,13 @@ Error: Modalities are not allowed on fields given to "[%atomic.loc]" (here, "con
 
 (* This is allowed... *)
 type 'a contended_atomic = { mutable contents : 'a @@ contended [@atomic] }
-[%%expect{|
+[%%expect.type {|
 type 'a contended_atomic = { mutable contents : 'a @@ contended [@atomic]; }
 |}]
 
 (* ...but you can't make an [%atomic.loc] to the field *)
 let foo (t : _ contended_atomic) = [%atomic.loc t.contents]
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 35-59:
 1 | let foo (t : _ contended_atomic) = [%atomic.loc t.contents]
                                        ^^^^^^^^^^^^^^^^^^^^^^^^

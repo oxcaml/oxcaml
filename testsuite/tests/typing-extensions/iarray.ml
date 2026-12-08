@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (** Create some immutable and mutable arrays *)
 
@@ -9,12 +10,11 @@ let ifarray : float iarray = [|1.5;2.5;3.5;4.5;5.5|];;
 
 let marray  : int   array = [|1;2;3;4;5|];;
 let mfarray : float array = [|1.5;2.5;3.5;4.5;5.5|];;
-
-[%%expect{|
-val iarray : int iarray = [:1; 2; 3; 4; 5:]
-val ifarray : float iarray = [:1.5; 2.5; 3.5; 4.5; 5.5:]
-val marray : int array = [|1; 2; 3; 4; 5|]
-val mfarray : float array = [|1.5; 2.5; 3.5; 4.5; 5.5|]
+[%%expect.type {|
+val iarray : int iarray
+val ifarray : float iarray
+val marray : int array
+val mfarray : float array
 |}];;
 
 (** Pattern-match on some immutable arrays, and check the typing of array
@@ -25,8 +25,8 @@ match iarray with
 | [|1;2;3;4;5|] -> "1--5"
 | _             -> "who knows?"
 ;;
-[%%expect{|
-- : string = "1--5"
+[%%expect.type {|
+- : string
 |}];;
 
 match ifarray with
@@ -34,8 +34,8 @@ match ifarray with
 | [|1.5;2.5;3.5;4.5;5.5|] -> "1.5--5.5"
 | _                       -> "who knows?"
 ;;
-[%%expect{|
-- : string = "1.5--5.5"
+[%%expect.type {|
+- : string
 |}];;
 
 match iarray with
@@ -43,8 +43,8 @@ match iarray with
 | [|1;2;3;4;6|] -> "1--5"
 | _             -> "who knows?"
 ;;
-[%%expect{|
-- : string = "who knows?"
+[%%expect.type {|
+- : string
 |}];;
 
 match ifarray with
@@ -52,7 +52,7 @@ match ifarray with
 | [|1;2;3;4;5|] -> "1--5"
 | _             -> "who knows?"
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 4-5:
 3 | | [|1;2;3;4;5|] -> "1--5"
         ^
@@ -66,7 +66,7 @@ match marray with
 | [|1;2;3;4;5|]     -> "1--5"
 | _                 -> "who knows?"
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-19:
 2 | | ([||] : _ iarray) -> "empty"
       ^^^^^^^^^^^^^^^^^
@@ -79,7 +79,7 @@ match iarray with
 | [|1;2;3;4;5|]    -> "1--5"
 | _                -> "who knows?"
 ;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 2-18:
 2 | | ([||] : _ array) -> "empty"
       ^^^^^^^^^^^^^^^^

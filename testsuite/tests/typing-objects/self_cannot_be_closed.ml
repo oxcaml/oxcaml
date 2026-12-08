@@ -1,13 +1,14 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 let is_empty (x : < >) = ();;
-[%%expect {|
-val is_empty : <  > -> unit = <fun>
+[%%expect.type {|
+val is_empty : <  > -> unit
 |}]
 
 class c = object (self) method private foo = is_empty self end;;
-[%%expect {|
+[%%expect.error {|
 Line 1, characters 54-58:
 1 | class c = object (self) method private foo = is_empty self end;;
                                                           ^^^^

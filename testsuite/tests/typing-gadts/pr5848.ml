@@ -1,6 +1,7 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module B : sig
  type (_, _) t = Eq: ('a, 'a) t
@@ -16,8 +17,8 @@ let of_type: type a. a -> a = fun x ->
   match B.f x 4 with
   | Eq -> 5
 ;;
-[%%expect{|
+[%%expect.type {|
 module B :
   sig type (_, _) t = Eq : ('a, 'a) t val f : 'a -> 'b -> ('a, 'b) t end
-val of_type : 'a -> 'a = <fun>
+val of_type : 'a -> 'a
 |}];;

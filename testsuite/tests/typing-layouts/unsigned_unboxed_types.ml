@@ -1,7 +1,8 @@
 (* TEST
  flags = "-extension small_numbers";
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* The unboxed unsigned integer types have the same kinds as their signed
    counterparts. *)
@@ -11,7 +12,7 @@ type t16 : bits16 mod everything = uint16_u
 type t32 : bits32 mod everything = uint32_u
 type t64 : bits64 mod everything = uint64_u
 type tw : word mod everything = unativeint_u
-[%%expect{|
+[%%expect.type {|
 type t8 = uint8_u
 type t16 = uint16_u
 type t32 = uint32_u
@@ -22,7 +23,7 @@ type tw = unativeint_u
 (* They are distinct from the signed types. *)
 
 let f (x : int8#) : uint8_u = x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 30-31:
 1 | let f (x : int8#) : uint8_u = x
                                   ^
@@ -31,7 +32,7 @@ Error: The value "x" has type "int8#" but an expression was expected of type
 |}]
 
 let f (x : int16#) : uint16_u = x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 32-33:
 1 | let f (x : int16#) : uint16_u = x
                                     ^
@@ -40,7 +41,7 @@ Error: The value "x" has type "int16#" but an expression was expected of type
 |}]
 
 let f (x : int32_u) : uint32_u = x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 33-34:
 1 | let f (x : int32_u) : uint32_u = x
                                      ^
@@ -49,7 +50,7 @@ Error: The value "x" has type "int32_u" but an expression was expected of type
 |}]
 
 let f (x : int64_u) : uint64_u = x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 33-34:
 1 | let f (x : int64_u) : uint64_u = x
                                      ^
@@ -58,7 +59,7 @@ Error: The value "x" has type "int64_u" but an expression was expected of type
 |}]
 
 let f (x : nativeint_u) : unativeint_u = x
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 41-42:
 1 | let f (x : nativeint_u) : unativeint_u = x
                                              ^
@@ -80,7 +81,7 @@ type ('a : any) width =
   | U64 : uint64_u width
   | IW : nativeint_u width
   | UW : unativeint_u width
-[%%expect{|
+[%%expect.type {|
 type ('a : any) width =
     I8 : int8# width
   | U8 : uint8_u width
@@ -99,26 +100,26 @@ type ('a : any) width =
 
 let signed8 (x : int8# width) = match x with
   | I8 -> ()
-[%%expect{|
-val signed8 : int8# width -> unit = <fun>
+[%%expect.type {|
+val signed8 : int8# width -> unit
 |}]
 
 let unsigned8 (x : uint8_u width) = match x with
   | U8 -> ()
-[%%expect{|
-val unsigned8 : uint8_u width -> unit = <fun>
+[%%expect.type {|
+val unsigned8 : uint8_u width -> unit
 |}]
 
 let unsigned64 (x : uint64_u width) = match x with
   | U64 -> ()
-[%%expect{|
-val unsigned64 : uint64_u width -> unit = <fun>
+[%%expect.type {|
+val unsigned64 : uint64_u width -> unit
 |}]
 
 let unsignedw (x : unativeint_u width) = match x with
   | UW -> ()
-[%%expect{|
-val unsignedw : unativeint_u width -> unit = <fun>
+[%%expect.type {|
+val unsignedw : unativeint_u width -> unit
 |}]
 
 (* A constructor of the wrong signedness cannot match at a specified
@@ -126,7 +127,7 @@ val unsignedw : unativeint_u width -> unit = <fun>
 
 let bad (x : uint8_u width) = match x with
   | I8 -> ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 4-6:
 2 |   | I8 -> ()
         ^^
@@ -137,7 +138,7 @@ Error: This pattern matches values of type "int8# width"
 
 let bad (x : int16# width) = match x with
   | U16 -> ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 4-7:
 2 |   | U16 -> ()
         ^^^
@@ -148,7 +149,7 @@ Error: This pattern matches values of type "uint16_u width"
 
 let bad (x : unativeint_u width) = match x with
   | IW -> ()
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 4-6:
 2 |   | IW -> ()
         ^^

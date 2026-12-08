@@ -1,9 +1,10 @@
 (* TEST
  {
    flags = "-extension layouts_beta";
-   expect;
+   oxpect;
  }
 *)
+[@@@oxpect.stop_after "typing"]
 
 (* This file contains typing tests for the layout [bits8].
 
@@ -22,12 +23,12 @@ type ('a : bits8) t_bits8_id = 'a
 let f1_1 (x : t_bits8) = x;;
 let f1_2 (x : 'a t_bits8_id) = x;;
 let f1_3 (x : int8#) = x;;
-[%%expect{|
+[%%expect.type {|
 type t_bits8 : bits8
 type ('a : bits8) t_bits8_id = 'a
-val f1_1 : t_bits8 -> t_bits8 = <fun>
-val f1_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id = <fun>
-val f1_3 : int8# -> int8# = <fun>
+val f1_1 : t_bits8 -> t_bits8
+val f1_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id
+val f1_3 : int8# -> int8#
 |}];;
 
 (*****************************************)
@@ -43,35 +44,35 @@ let f2_2 (x : 'a t_bits8_id) =
 let f2_3 (x : int8#) =
   let y = x in
   y;;
-[%%expect{|
-val f2_1 : t_bits8 -> t_bits8 = <fun>
-val f2_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id = <fun>
-val f2_3 : int8# -> int8# = <fun>
+[%%expect.type {|
+val f2_1 : t_bits8 -> t_bits8
+val f2_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id
+val f2_3 : int8# -> int8#
 |}];;
 
 (**********************************)
 (* Test 3: Module-level bindings. *)
 
 let x3_1 : t_bits8 = assert false;;
-[%%expect{|
-Exception: Assert_failure ("", 1, 21).
+[%%expect.type {|
+val x3_1 : t_bits8
 |}];;
 
 let x3_2 : 'a t_bits8_id = assert false;;
-[%%expect{|
-Exception: Assert_failure ("", 1, 27).
+[%%expect.type {|
+val x3_2 : ('a : bits8). 'a t_bits8_id
 |}];;
 
 let x3_3 : int8# = assert false;;
-[%%expect{|
-Exception: Assert_failure ("", 1, 19).
+[%%expect.type {|
+val x3_3 : int8#
 |}];;
 
 module M3_4 = struct
   let x : t_bits8 = assert false
 end
-[%%expect{|
-Exception: Assert_failure ("", 2, 20).
+[%%expect.type {|
+module M3_4 : sig val x : t_bits8 end
 |}];;
 
 module M3_5 = struct
@@ -79,46 +80,46 @@ module M3_5 = struct
 
   let y = f (assert false)
 end
-[%%expect{|
-Exception: Assert_failure ("", 4, 12).
+[%%expect.type {|
+module M3_5 : sig val f : int8# -> int8# val y : int8# end
 |}];;
 
 (**********************************)
 (* Test 4: Putting them in tuples *)
 
 let f4_1 (x : t_bits8) = x, false;;
-[%%expect{|
-val f4_1 : t_bits8 -> t_bits8 * bool = <fun>
+[%%expect.type {|
+val f4_1 : t_bits8 -> t_bits8 * bool
 |}];;
 
 let f4_2 (x : 'a t_bits8_id) = x, false;;
-[%%expect{|
-val f4_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id * bool = <fun>
+[%%expect.type {|
+val f4_2 : ('a : bits8). 'a t_bits8_id -> 'a t_bits8_id * bool
 |}];;
 
 let f4_3 (x : int8#) = x, false;;
-[%%expect{|
-val f4_3 : int8# -> int8# * bool = <fun>
+[%%expect.type {|
+val f4_3 : int8# -> int8# * bool
 |}];;
 
 type t4_4 = t_bits8 * string;;
-[%%expect{|
+[%%expect.type {|
 type t4_4 = t_bits8 * string
 |}];;
 
 type t4_5 = int * int8#;;
-[%%expect{|
+[%%expect.type {|
 type t4_5 = int * int8#
 |}];;
 
 type ('a : bits8) t4_6 = 'a * 'a
-[%%expect{|
+[%%expect.type {|
 type ('a : bits8) t4_6 = 'a * 'a
 |}];;
 
 (* check for layout propagation *)
 type ('a : bits8, 'b) t4_7 = ('a as 'b) -> ('b * 'b);;
-[%%expect{|
+[%%expect.type {|
 type ('a : bits8, 'b) t4_7 = 'a -> 'a * 'a constraint 'b = 'a
 |}]
 
@@ -126,39 +127,39 @@ type ('a : bits8, 'b) t4_7 = 'a -> 'a * 'a constraint 'b = 'a
 (* Test 5: Allowed in some structures in typedecls. *)
 
 type t5_1 = { x : t_bits8 };;
-[%%expect{|
+[%%expect.type {|
 type t5_1 = { x : t_bits8; }
 |}];;
 
 type t5_2 = { y : int; x : t_bits8 };;
-[%%expect{|
+[%%expect.type {|
 type t5_2 = { y : int; x : t_bits8; }
 |}];;
 
 type t5_2' = { y : string; x : t_bits8 };;
-[%%expect{|
+[%%expect.type {|
 type t5_2' = { y : string; x : t_bits8; }
 |}];;
 
 type t5_3 = { x : t_bits8 } [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_3 = { x : t_bits8; } [@@unboxed]
 |}];;
 
 
 type t5_4 = A of t_bits8;;
-[%%expect{|
+[%%expect.type {|
 type t5_4 = A of t_bits8
 |}];;
 
 type t5_5 = A of int * t_bits8;;
-[%%expect{|
+[%%expect.type {|
 type t5_5 = A of int * t_bits8
 |}];;
 
 type ('a : bits8) t5_7 = A of int
 type ('a : bits8) t5_8 = A of 'a;;
-[%%expect{|
+[%%expect.type {|
 type ('a : bits8) t5_7 = A of int
 type ('a : bits8) t5_8 = A of 'a
 |}]
@@ -166,18 +167,17 @@ type ('a : bits8) t5_8 = A of 'a
 (* No mixed block restriction: the compiler reorders the block for you, moving
    the unboxed type to the flat suffix. *)
 type 'a t_reordered = A of t_bits8 * 'a
-
-[%%expect{|
+[%%expect.type {|
 type 'a t_reordered = A of t_bits8 * 'a
 |}]
 
 type t5_6 = A of t_bits8 [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_6 = A of t_bits8 [@@unboxed]
 |}];;
 
 type t5_6_1 = A of { x : t_bits8 } [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 type t5_6_1 = A of { x : t_bits8; } [@@unboxed]
 |}];;
 
@@ -186,18 +186,18 @@ type t5_6_1 = A of { x : t_bits8; } [@@unboxed]
 module type S6_1 = sig val x : t_bits8 end
 
 let f6 (m : (module S6_1)) = let module M6 = (val m) in M6.x;;
-[%%expect{|
+[%%expect.type {|
 module type S6_1 = sig val x : t_bits8 end
-val f6 : (module S6_1) -> t_bits8 = <fun>
+val f6 : (module S6_1) -> t_bits8
 |}];;
 
 module type S6_2 = sig val x : 'a t_bits8_id end
-[%%expect{|
+[%%expect.type {|
 module type S6_2 = sig val x : ('a : bits8). 'a t_bits8_id end
 |}];;
 
 module type S6_3 = sig val x : int8# end
-[%%expect{|
+[%%expect.type {|
 module type S6_3 = sig val x : int8# end
 |}];;
 
@@ -205,33 +205,33 @@ module type S6_3 = sig val x : int8# end
 (*********************************************************)
 (* Test 7: Can't be used as polymorphic variant argument *)
 let f7_1 (x : t_bits8) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 28-29:
 1 | let f7_1 (x : t_bits8) = `A x;;
                                 ^
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
 
 let f7_2 (x : 'a t_bits8_id) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-35:
 1 | let f7_2 (x : 'a t_bits8_id) = `A x;;
                                       ^
 Error: The value "x" has type "'a t_bits8_id" = "('a : bits8)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_bits8_id is bits8
-         because of the definition of t_bits8_id at line 2, characters 0-33.
+         because of the definition of t_bits8_id at line 12, characters 0-33.
        But the layout of 'a t_bits8_id must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
 
 let f7_3 (x : int8#) = `A x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-27:
 1 | let f7_3 (x : int8#) = `A x;;
                               ^
@@ -244,19 +244,19 @@ Error: The value "x" has type "int8#" but an expression was expected of type
 |}];;
 
 type f7_4 = [ `A of t_bits8 ];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-27:
 1 | type f7_4 = [ `A of t_bits8 ];;
                         ^^^^^^^
 Error: Polymorphic variant constructor argument types must have layout value.
        The layout of "t_bits8" is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of "t_bits8" must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}];;
 
 type ('a : bits8) f7_5 = [ `A of 'a ];;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 33-35:
 1 | type ('a : bits8) f7_5 = [ `A of 'a ];;
                                      ^^
@@ -275,41 +275,41 @@ let make_t_bits8_id () : 'a t_bits8_id = assert false
 let make_int8u () : int8# = assert false
 
 let id_value x = x;;
-[%%expect{|
-val make_t_bits8 : unit -> t_bits8 = <fun>
-val make_t_bits8_id : ('a : bits8). unit -> 'a t_bits8_id = <fun>
-val make_int8u : unit -> int8# = <fun>
-val id_value : 'a -> 'a = <fun>
+[%%expect.type {|
+val make_t_bits8 : unit -> t_bits8
+val make_t_bits8_id : ('a : bits8). unit -> 'a t_bits8_id
+val make_int8u : unit -> int8#
+val id_value : 'a -> 'a
 |}];;
 
 let x8_1 = id_value (make_t_bits8 ());;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-37:
 1 | let x8_1 = id_value (make_t_bits8 ());;
                         ^^^^^^^^^^^^^^^^^
 Error: This expression has type "t_bits8"
        but an expression was expected of type "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_2 = id_value (make_t_bits8_id ());;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-40:
 1 | let x8_2 = id_value (make_t_bits8_id ());;
                         ^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "'a t_bits8_id" = "('a : bits8)"
        but an expression was expected of type "('b : value_or_null)"
        The layout of 'a t_bits8_id is bits8
-         because of the definition of t_bits8_id at line 2, characters 0-33.
+         because of the definition of t_bits8_id at line 12, characters 0-33.
        But the layout of 'a t_bits8_id must be a value layout
          because of the definition of id_value at line 5, characters 13-18.
 |}];;
 
 let x8_3 = id_value (make_int8u ());;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 20-35:
 1 | let x8_3 = id_value (make_int8u ());;
                         ^^^^^^^^^^^^^^^
@@ -329,14 +329,13 @@ let twice f (x : 'a t_bits8_id) = f (f x)
 let f9_1 () = twice f1_1 (make_t_bits8 ())
 let f9_2 () = twice f1_2 (make_t_bits8_id ())
 let f9_3 () = twice f1_3 (make_int8u ());;
-[%%expect{|
+[%%expect.type {|
 val twice :
   ('a : bits8).
-    ('a t_bits8_id -> 'a t_bits8_id) -> 'a t_bits8_id -> 'a t_bits8_id =
-  <fun>
-val f9_1 : unit -> t_bits8 t_bits8_id = <fun>
-val f9_2 : ('a : bits8). unit -> 'a t_bits8_id = <fun>
-val f9_3 : unit -> int8# t_bits8_id = <fun>
+    ('a t_bits8_id -> 'a t_bits8_id) -> 'a t_bits8_id -> 'a t_bits8_id
+val f9_1 : unit -> t_bits8 t_bits8_id
+val f9_2 : ('a : bits8). unit -> 'a t_bits8_id
+val f9_3 : unit -> int8# t_bits8_id
 |}];;
 
 (**************************************************)
@@ -353,7 +352,7 @@ val f9_3 : unit -> int8# t_bits8_id = <fun>
 *)
 
 external f10_1 : int -> bool -> int8# = "foo";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-45:
 1 | external f10_1 : int -> bool -> int8# = "foo";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -362,7 +361,7 @@ Error: The native code version of the primitive is mandatory
 |}];;
 
 external f10_2 : t_bits8 -> int = "foo";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 0-39:
 1 | external f10_2 : t_bits8 -> int = "foo";;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -371,7 +370,7 @@ Error: The native code version of the primitive is mandatory
 |}];;
 
 external f10_6 : (int8#[@unboxed]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-52:
 1 | external f10_6 : (int8#[@unboxed]) -> bool -> string  = "foo" "bar";;
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -385,7 +384,7 @@ Hint: Arguments with layout bits8 or bits16 are not allowed in C stubs
 
 external f10_6_1 : (int8#[@unboxed][@unsafe_unextended]) -> unit
   = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 27-34:
 1 | external f10_6_1 : (int8#[@unboxed][@unsafe_unextended]) -> unit
                                ^^^^^^^
@@ -393,7 +392,7 @@ Error: Too many "[@@unboxed]"/"[@@untagged]"/"[@@unpacked]"/"[@@unsafe_unextende
 |}];;
 
 external f10_6_2 : (#(int8# * int)[@unpacked]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 19-64:
 1 | external f10_6_2 : (#(int8# * int)[@unpacked]) -> bool -> string  = "foo" "bar";;
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -408,22 +407,22 @@ Hint: Arguments with layout bits8 or bits16 are not allowed in C stubs
 (* Without [@unpacked] the components are passed as C struct members, so the
    restriction does not apply. *)
 external f10_6_3 : #(int8# * int) -> bool -> string = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f10_6_3 : #(int8# * int) -> bool -> string = "foo" "bar"
 |}];;
 
 external f10_7 : string -> (int8#[@unboxed])  = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f10_7 : string -> int8# = "foo" "bar"
 |}];;
 
 external f10_8 : int8 -> int8#  = "foo" "bar" [@@unboxed];;
-[%%expect{|
+[%%expect.type {|
 external f10_8 : (int8 [@untagged]) -> int8# = "foo" "bar"
 |}];;
 
 external f10_9 : (int8#[@untagged]) -> bool -> string  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-23:
 1 | external f10_9 : (int8#[@untagged]) -> bool -> string  = "foo" "bar";;
                       ^^^^^
@@ -432,7 +431,7 @@ Error: Don't know how to untag this type. Only "int", and
 |}];;
 
 external f10_10 : string -> (int8#[@untagged])  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 29-34:
 1 | external f10_10 : string -> (int8#[@untagged])  = "foo" "bar";;
                                  ^^^^^
@@ -441,7 +440,7 @@ Error: Don't know how to untag this type. Only "int", and
 |}];;
 
 external f10_11 : string -> (int8#[@unsafe_unextended])  = "foo" "bar";;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 18-55:
 1 | external f10_11 : string -> (int8#[@unsafe_unextended])  = "foo" "bar";;
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -453,8 +452,7 @@ Hint: The "[@unsafe_unextended]" attribute is not allowed on C stub returns.
 type t10 : bits8 addressable
 
 external f10_12 : t10 -> unit = "foo" "bar";;
-[%%expect{|
-type t10 : bits8 addressable
+[%%expect.error {|
 Line 3, characters 18-29:
 3 | external f10_12 : t10 -> unit = "foo" "bar";;
                       ^^^^^^^^^^^
@@ -464,10 +462,13 @@ Hint: Arguments with layout bits8 or bits16 are not allowed in C stubs
       except in "[@@builtin]"s. You may also annotate such an argument with
       "[@unsafe_unextended]" if you are absolutely sure your C stub does not read
       the garbage upper bits.
+|}]
+[%%expect.type {|
+type t10 : bits8 addressable
 |}];;
 
 external f10_13 : (t10 [@unsafe_unextended]) -> unit = "foo" "bar";;
-[%%expect{|
+[%%expect.type {|
 external f10_13 : (t10 [@unsafe_unextended]) -> unit = "foo" "bar"
 |}];;
 
@@ -477,17 +478,19 @@ external f10_13 : (t10 [@unsafe_unextended]) -> unit = "foo" "bar"
 type t11_1 = ..
 
 type t11_1 += A of t_bits8;;
-[%%expect{|
-type t11_1 = ..
+[%%expect.error {|
 Line 3, characters 14-26:
 3 | type t11_1 += A of t_bits8;;
                   ^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
+[%%expect.type {|
+type t11_1 = ..
+|}]
 
 type t11_1 += B of int8#;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 14-24:
 1 | type t11_1 += B of int8#;;
                   ^^^^^^^^^^
@@ -500,21 +503,21 @@ type ('a : bits8) t11_2 = ..
 type 'a t11_2 += A of int
 
 type 'a t11_2 += B of 'a;;
-
-[%%expect{|
-type ('a : bits8) t11_2 = ..
-type 'a t11_2 += A of int
+[%%expect.error {|
 Line 5, characters 17-24:
 5 | type 'a t11_2 += B of 'a;;
                      ^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
+[%%expect.type {|
+type ('a : bits8) t11_2 = ..
+type 'a t11_2 += A of int
+|}]
 
 (* not allowed: extensible variant with unboxed field *)
 type 'a t11_2 += C : 'a * 'b -> 'a t11_2
-
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 17-40:
 1 | type 'a t11_2 += C : 'a * 'b -> 'a t11_2
                      ^^^^^^^^^^^^^^^^^^^^^^^
@@ -527,19 +530,19 @@ Error: Extensible types can't have fields of unboxed type.
 
 (* First, disallowed uses: in object types, class parameters, etc. *)
 type t12_1 = < x : t_bits8 >;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 15-26:
 1 | type t12_1 = < x : t_bits8 >;;
                    ^^^^^^^^^^^
 Error: Object field types must have layout value.
        The layout of "t_bits8" is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of "t_bits8" must be a value layout
          because it's the type of an object field.
 |}];;
 
 type ('a : bits8) t12_2 = < x : 'a >;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 28-34:
 1 | type ('a : bits8) t12_2 = < x : 'a >;;
                                 ^^^^^^
@@ -551,14 +554,14 @@ Error: Object field types must have layout value.
 |}]
 
 class c12_3 = object method x : t_bits8 = assert false end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 21-54:
 1 | class c12_3 = object method x : t_bits8 = assert false end;;
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The method "x" has type "t_bits8" but is expected to have type
          "('a : value)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of an object field.
 |}];;
@@ -566,7 +569,7 @@ Error: The method "x" has type "t_bits8" but is expected to have type
 class ['a] c12_4 = object
   method x : 'a t_bits8_id -> 'a t_bits8_id = assert false
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 13-15:
 2 |   method x : 'a t_bits8_id -> 'a t_bits8_id = assert false
                  ^^
@@ -574,23 +577,23 @@ Error: This type "('a : value)" should be an instance of type "('b : bits8)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with bits8
-         because of the definition of t_bits8_id at line 2, characters 0-33.
+         because of the definition of t_bits8_id at line 12, characters 0-33.
 |}];;
 
 class c12_5 = object val x : t_bits8 = assert false end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 25-26:
 1 | class c12_5 = object val x : t_bits8 = assert false end;;
                              ^
 Error: Variables bound in a class must have layout value.
        The layout of x is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of x must be a value layout
          because it's the type of a class field.
 |}];;
 
 class type c12_6 = object method x : int8# end;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-42:
 1 | class type c12_6 = object method x : int8# end;;
                               ^^^^^^^^^^^^^^^^
@@ -602,7 +605,7 @@ Error: The method "x" has type "int8#" but is expected to have type "('a : value
 |}];;
 
 class type c12_7 = object val x : int8# end
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-39:
 1 | class type c12_7 = object val x : int8# end
                               ^^^^^^^^^^^^^
@@ -616,7 +619,7 @@ Error: Variables bound in a class must have layout value.
 class type ['a] c12_8 = object
   val x : 'a t_bits8_id -> 'a t_bits8_id
 end
-[%%expect{|
+[%%expect.error {|
 Line 2, characters 10-12:
 2 |   val x : 'a t_bits8_id -> 'a t_bits8_id
               ^^
@@ -624,7 +627,7 @@ Error: This type "('a : value)" should be an instance of type "('b : bits8)"
        The layout of 'a is value
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with bits8
-         because of the definition of t_bits8_id at line 2, characters 0-33.
+         because of the definition of t_bits8_id at line 12, characters 0-33.
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -637,12 +640,12 @@ end;;
 class ['a] c12_12 = object
   method x : 'a -> t_bits8 = assert false
 end;;
-[%%expect{|
+[%%expect.type {|
 type t12_8 = < f : t_bits8 -> t_bits8 >
-val f12_9 : t12_8 -> t_bits8 -> t_bits8 = <fun>
+val f12_9 : t12_8 -> t_bits8 -> t_bits8
 val f12_10 :
   < baz : t_bits8 -> t_bits8 -> t_bits8 -> t_bits8; .. > ->
-  t_bits8 -> t_bits8 = <fun>
+  t_bits8 -> t_bits8
 class ['a] c12_11 : object method x : t_bits8 -> 'a end
 class ['a] c12_12 : object method x : 'a -> t_bits8 end
 |}];;
@@ -654,14 +657,14 @@ let f12_13 m1 m2 = object
     let _ = f1_1 m2 in
     ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-19:
 3 |     let _ = f1_1 m1 in
                      ^^
 Error: The value "m1" has type "('a : value_or_null)"
        but an expression was expected of type "t_bits8"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -672,13 +675,13 @@ let f12_14 (m1 : t_bits8) (m2 : t_bits8) = object
     let _ = f1_1 m2 in
     ()
 end;;
-[%%expect{|
+[%%expect.error {|
 Line 3, characters 17-19:
 3 |     let _ = f1_1 m1 in
                      ^^
 Error: "m1" must have a type of layout value because it is captured by an object.
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout
          because it's the type of a variable captured in an object.
 |}];;
@@ -690,49 +693,49 @@ Error: "m1" must have a type of layout value because it is captured by an object
    containing other layouts. *)
 
 let f13_1 (x : t_bits8) = x = x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 26-27:
 1 | let f13_1 (x : t_bits8) = x = x;;
                               ^
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;
 
 let f13_2 (x : t_bits8) = compare x x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-35:
 1 | let f13_2 (x : t_bits8) = compare x x;;
                                       ^
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;
 
 let f13_3 (x : t_bits8) = Marshal.to_bytes x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 43-44:
 1 | let f13_3 (x : t_bits8) = Marshal.to_bytes x;;
                                                ^
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value_or_null)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;
 
 let f13_4 (x : t_bits8) = Hashtbl.hash x;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 39-40:
 1 | let f13_4 (x : t_bits8) = Hashtbl.hash x;;
                                            ^
 Error: The value "x" has type "t_bits8" but an expression was expected of type
          "('a : value)"
        The layout of t_bits8 is bits8
-         because of the definition of t_bits8 at line 1, characters 0-20.
+         because of the definition of t_bits8 at line 11, characters 0-20.
        But the layout of t_bits8 must be a value layout.
 |}];;

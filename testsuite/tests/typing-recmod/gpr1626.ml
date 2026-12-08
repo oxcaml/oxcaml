@@ -1,14 +1,15 @@
 (* TEST
- expect;
+ oxpect;
 *)
+[@@@oxpect.stop_after "typing"]
 
 module type S = sig module M : sig end module N = M end;;
-[%%expect{|
+[%%expect.type {|
 module type S = sig module M : sig end module N = M end
 |}];;
 
 module rec M : S with module M := M = M;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 34-35:
 1 | module rec M : S with module M := M = M;;
                                       ^
@@ -18,7 +19,7 @@ Error: This module type is recursive. This use of the recursive module "M"
 |}];;
 
 module rec M : S = M and P : S with module M := M = P;;
-[%%expect{|
+[%%expect.error {|
 Line 1, characters 48-49:
 1 | module rec M : S = M and P : S with module M := M = P;;
                                                     ^
