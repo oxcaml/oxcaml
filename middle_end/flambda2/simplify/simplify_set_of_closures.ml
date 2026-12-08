@@ -359,10 +359,9 @@ type simplify_function_result =
     should_resimplify : bool
   }
 
-(* [code] may be the result of a previous run in the same [context].
-   [original_dbg] is the debuginfo of the code before the first run, and [dbg]
-   is [original_dbg] in the inlining context of [outer_dacc], which the
-   simplified code gets.*)
+(* [original_dbg] is the debuginfo of the code before its first run in
+   [context] ([code] may come from a previous run), and [dbg] is the debuginfo
+   of the simplified code. *)
 (* CR vlaviron: Ideally the debuginfo should be associated to the set of
    closures, not the code, but at the moment To_cmm looks at the debuginfo of
    the code to compute the debuginfo of the set of closures allocation. *)

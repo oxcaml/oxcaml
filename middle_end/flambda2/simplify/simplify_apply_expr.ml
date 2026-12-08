@@ -100,6 +100,9 @@ let loopify_decision_for_call dacc apply =
    [simplify_apply_shared] has already rewritten with the current inlining
    context: simplifying them with that context again would add its frames a
    second time. *)
+(* CR yusumez: The same goes for inlining histories, which this doesn't reset:
+   the rebuilt applications and partial application wrappers get the denv's
+   relative history twice. *)
 let dacc_for_terms_built_from_apply dacc =
   DA.map_denv dacc ~f:DE.clear_inlined_debuginfo
 
@@ -172,9 +175,8 @@ let simplify_direct_tuple_application ~simplify_expr dacc apply
     match over_application_args with
     | [] -> Expr.create_apply apply
     | _ ->
-      (* [apply] already got a correct relative_history and
-         [split_direct_over_application] infers the relative history from the
-         one on [apply] so there's nothing to do here. *)
+      (* This keeps [apply]'s relative history (see the CR on
+         [dacc_for_terms_built_from_apply]). *)
       Simplify_common.split_direct_over_application apply ~callee's_code_id
         ~callee's_code_metadata
   in
