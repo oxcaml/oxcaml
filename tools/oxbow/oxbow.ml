@@ -243,6 +243,7 @@ let create_synthetically_opaque_module_desc
 
 let seal_modules : Tast_mapper.mapper =
   let module_expr _ (m : Typedtree.module_expr) =
+    (* CR wsturgeon: enqueue this module/type pair instead of dropping it! *)
     { m with mod_desc = create_synthetically_opaque_module_desc m.mod_type }
   in
   { Tast_mapper.default with module_expr }

@@ -248,6 +248,7 @@ let rec expr : Model.Expr.t -> Json.t = function
     |> tag "letRec"
   | Module { signature } ->
     module_type signature
+    |> tag "signature"
     |> tag "opaqueModule"
   | Mutable_let { bound; body } ->
     Json.Object
