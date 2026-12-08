@@ -723,7 +723,9 @@ let no_code_needed env mty = no_code_needed_mod env Mp_present mty
 (* A module type is large if it contains the declaration of an abstract
    module type, including through module type definitions, functor
    parameters, and the types of aliased modules. Abstract module types range
-   over small module types, so a path to one is small. A module type whose
+   over small module types, so a path to one is small. Strengthening turns
+   abstract module type declarations into such paths, so strengthened module
+   types and aliases are measured after strengthening. A module type whose
    definition cannot be found, for instance because a .cmi file is missing,
    is conservatively considered large. *)
 
@@ -737,11 +739,14 @@ let check_small env mty =
   let memo = ref Path.Map.empty in
   let rec mty_ env = function
     | Mty_ident p -> path env p
-    | Mty_alias p ->
-        (match Env.find_module p env with
-         | md -> mty_ env md.md_type
-         | exception Not_found -> raise_notrace (Large (Unknown p)))
-    | Mty_strengthen (mty, _, _) -> mty_ env mty
+    | Mty_alias p as mty ->
+        (match reduce_alias_lazy env (Subst.Lazy.of_modtype mty) with
+         | Some mty -> mty_ env (Subst.Lazy.force_modtype mty)
+         | None -> raise_notrace (Large (Unknown p)))
+    | Mty_strengthen (inner, _, _) as mty ->
+        (match reduce_lazy env (Subst.Lazy.of_modtype mty) with
+         | Some mty -> mty_ env (Subst.Lazy.force_modtype mty)
+         | None -> mty_ env inner)
     | Mty_signature sg -> sig_ env sg
     | Mty_functor (Unit, res, _, _) -> mty_ env res
     | Mty_functor (Named (param, arg, _), res, _, _) ->
