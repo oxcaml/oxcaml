@@ -850,6 +850,33 @@ module Module_indices = struct
       absent
 end
 
+module Type_context = struct
+  type t =
+    { env : Env.t
+    ; modules : Module_indices.t list
+    ; type_variables : Types.type_expr list
+    }
+
+  let bind_type_variable (variable : Types.type_expr) (t : t) : t =
+    { t with type_variables = variable :: t.type_variables }
+
+  let enter_signature (items : Types.signature) (t : t) : t =
+    { t with
+      env = Env.add_signature items t.env
+    ; modules = Module_indices.of_signature items :: t.modules
+    }
+
+  let enter_functor_parameter
+      (id : Ident.t)
+      (parameter : Types.module_type)
+      (t : t)
+      : t =
+    { t with
+      env = Env.add_module id Mp_present parameter t.env
+    ; modules = Module_indices.{ absent = []; present = [ id ] } :: t.modules
+    }
+end
+
 let predef : string -> Model.Type.predef = function
   | "addr" -> Addr
   | "addr_imm" -> Addr_imm
@@ -952,14 +979,14 @@ let expr_path ~(env : Env.t) (context : context) (path : Path.t) : Model.Expr.t 
             "value kind not yet implemented: %a"
             (Format_doc.compat Path.print) path))
 
-let local_module ~(module_context : Module_indices.t list) (id : Ident.t)
+let local_module ~(type_context : Type_context.t) (id : Ident.t)
     : Model.module_path =
   let find (de_bruijn : int) (module_indices : Module_indices.t) =
     Module_indices.find_present (Ident.same id) module_indices
     |> Option.map (fun index ->
          Model.Submodule { within = In_context { de_bruijn }; index })
   in
-  match List.find_mapi find module_context with
+  match List.find_mapi find type_context.modules with
   | Some submodule -> submodule
   | None ->
     raise
@@ -967,23 +994,23 @@ let local_module ~(module_context : Module_indices.t list) (id : Ident.t)
          (Format.asprintf "module not in scope: %a" Ident.print id))
 
 let rec module_path
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     (path : Path.t)
     : Model.module_path =
-  match Env.normalize_module_path None env path with
+  match Env.normalize_module_path None type_context.env path with
   | Pident id when Ident.is_global id ->
     Compilation_unit { name = Ident.to_global_exn id }
-  | Pident id -> local_module ~module_context id
+  | Pident id -> local_module ~type_context id
   | Pdot (prefix, name) as path ->
-    let Types.{ md_type; _ } = Env.find_module prefix env in
+    let Types.{ md_type; _ } = Env.find_module prefix type_context.env in
     let named id = String.equal (Ident.name id) name in
     let module_indices =
-      Mtype.scrape_alias env md_type |> Module_indices.of_module_type
+      Mtype.scrape_alias type_context.env md_type
+      |> Module_indices.of_module_type
     in
     begin match Module_indices.find_present named module_indices with
     | Some index ->
-      Submodule { within = module_path ~env ~module_context prefix; index }
+      Submodule { within = module_path ~type_context prefix; index }
     | None ->
       raise
         (Error.Message
@@ -992,8 +1019,8 @@ let rec module_path
     end
   | Papply (functor_, argument) ->
     Apply
-      { functor_ = module_path ~env ~module_context functor_
-      ; argument = module_path ~env ~module_context argument
+      { functor_ = module_path ~type_context functor_
+      ; argument = module_path ~type_context argument
       }
   | Pextra_ty _ as path ->
     raise
@@ -1063,35 +1090,33 @@ let rec spec_expr ~(env : Env.t) (context : context)
   | Sexp_global path -> expr_path ~env context path
 
 let rec val_type
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
-    ~(type_context : Types.type_expr list)
+    ~(type_context : Type_context.t)
     (t : Types.type_expr)
     : Model.Type.t =
   match Types.get_desc t with
   | Tarrow (_, domain, codomain, _) ->
     Arrow
-      { domain = val_type ~env ~module_context ~type_context domain
-      ; codomain = val_type ~env ~module_context ~type_context codomain
+      { domain = val_type ~type_context domain
+      ; codomain = val_type ~type_context codomain
       }
   | Tconstr (path, args, _) ->
     Constr
-      { constr = type_constr ~env ~module_context path
-      ; args = List.map (val_type ~env ~module_context ~type_context) args
+      { constr = type_constr ~type_context path
+      ; args = List.map (val_type ~type_context) args
       }
   | Tpackage package ->
     First_class_module
       { signature =
-          Typemod.modtype_of_package env Location.none package
-          |> module_type ~env ~module_context
+          Typemod.modtype_of_package type_context.env Location.none package
+          |> module_type ~type_context
       }
   | Tpoly (body, variables) ->
-    poly ~env ~module_context ~type_context body variables
+    poly ~type_context body variables
   | Ttuple components ->
     Product
       { components =
           List.map
-            (fun (_, t) -> val_type ~env ~module_context ~type_context t)
+            (fun (_, t) -> val_type ~type_context t)
             components
       }
   | Tobject (fields, _) ->
@@ -1100,7 +1125,7 @@ let rec val_type
       List.filter_map
         (fun (name, kind, t) ->
            match Types.field_kind_repr kind with
-           | Fpublic -> Some (name, val_type ~env ~module_context ~type_context t)
+           | Fpublic -> Some (name, val_type ~type_context t)
            | Fprivate | Fabsent -> None)
         fields
     in
@@ -1110,13 +1135,15 @@ let rec val_type
       ; rest =
           begin match Types.get_desc rest with
           | Tnil -> None
-          | _ -> Some (val_type ~env ~module_context ~type_context rest)
+          | _ -> Some (val_type ~type_context rest)
           end
       }
   | Tquote body ->
-    Quote { body = val_type ~env ~module_context ~type_context body }
+    Quote { body = val_type ~type_context body }
   | Tvar _ ->
-    begin match List.find_index (Types.eq_type t) type_context with
+    begin match
+      List.find_index (Types.eq_type t) type_context.type_variables
+    with
     | Some de_bruijn -> Type_var { de_bruijn }
     | None ->
       raise
@@ -1133,8 +1160,7 @@ let rec val_type
             Printtyp.type_expr t))
 
 and type_constr
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     : Path.t -> Model.Type.constr = function
   | Pident id when Ident.is_predef id -> Predef (predef (Ident.name id))
   | Pident id ->
@@ -1144,7 +1170,7 @@ and type_constr
            Model.Type.In_module
              { within = In_context { de_bruijn }; index })
     in
-    begin match List.find_mapi find module_context with
+    begin match List.find_mapi find type_context.modules with
     | Some submodule -> submodule
     | None ->
       raise
@@ -1152,15 +1178,16 @@ and type_constr
            (Format.asprintf "type constructor not in scope: %a" Ident.print id))
     end
   | (Pdot (prefix, name) as qualified) ->
-    let Types.{ md_type; _ } = Env.find_module prefix env in
+    let Types.{ md_type; _ } = Env.find_module prefix type_context.env in
     let module_indices =
-      Mtype.scrape_alias env md_type |> Module_indices.of_module_type
+      Mtype.scrape_alias type_context.env md_type
+      |> Module_indices.of_module_type
     in
     let named id = String.equal (Ident.name id) name in
     begin match Module_indices.find_absent named module_indices with
     | Some index ->
       In_module
-        { within = module_path ~env ~module_context prefix; index }
+        { within = module_path ~type_context prefix; index }
     | None ->
       raise
         (Error.Message
@@ -1176,22 +1203,22 @@ and type_constr
             (Format_doc.compat Path.print) other))
 
 and poly
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
-    ~(type_context : Types.type_expr list)
+    ~(type_context : Type_context.t)
     (body : Types.type_expr)
     : Types.type_expr list -> Model.Type.t = function
-  | [] -> val_type ~env ~module_context ~type_context body
+  | [] -> val_type ~type_context body
   | var :: variables ->
-    let type_context = var :: type_context in
     Poly
-      { layout = layout_of_type_parameter ~env var
-      ; body = poly ~env ~module_context ~type_context body variables
+      { layout = layout_of_type_parameter ~env:type_context.env var
+      ; body =
+          poly
+            ~type_context:(Type_context.bind_type_variable var type_context)
+            body
+            variables
       }
 
 and type_decl
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     (id : Ident.t)
     (decl : Types.type_declaration)
     : Model.Type.decl =
@@ -1200,45 +1227,44 @@ and type_decl
     | Public, Some definition ->
       Manifest
         { definition =
-            val_type ~env ~module_context ~type_context:decl.type_params
+            val_type
+              ~type_context:
+                { type_context with type_variables = decl.type_params }
               definition
         }
     | Public, None | Private, _ ->
       let t = Ctype.newconstr (Pident id) decl.type_params in
-      Abstract { layout = layout_of_jkind ~env decl.type_jkind t }
+      Abstract
+        { layout = layout_of_jkind ~env:type_context.env decl.type_jkind t }
   in
   { manifest
   ; parameter_layouts =
-      List.map (layout_of_type_parameter ~env) decl.type_params
+      List.map (layout_of_type_parameter ~env:type_context.env) decl.type_params
   }
 
 and module_type
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     (modtype : Types.module_type)
     : Model.Type.module_type =
-  match Mtype.scrape_alias env modtype with
+  match Mtype.scrape_alias type_context.env modtype with
   | Mty_signature items ->
-    Signature (signature ~env ~module_context items)
+    Signature (signature ~type_context items)
   | Mty_functor (parameter, result, _, _) ->
     begin match parameter with
     | Named (Some id, parameter, _) ->
-      let parameter = Mtype.scrape env parameter in
-      let module_indices = Module_indices.{ absent = []; present = [id] } in
+      let parameter = Mtype.scrape type_context.env parameter in
       Functor
-        { parameter =
-            Applicative
-              (module_type ~env ~module_context parameter)
+        { parameter = Applicative (module_type ~type_context parameter)
         ; result =
             module_type
-              ~env:(Env.add_module id Mp_present parameter env)
-              ~module_context:(module_indices :: module_context)
+              ~type_context:
+                (Type_context.enter_functor_parameter id parameter type_context)
               result
         }
     | Unit ->
       Functor
         { parameter = Generative
-        ; result = module_type ~env ~module_context result
+        ; result = module_type ~type_context result
         }
     | Named (None, _, _) ->
       raise (Error.Message "Anonymous functor parameters are not yet supported")
@@ -1251,21 +1277,17 @@ and module_type
             Printtyp.modtype other))
 
 and signature
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     (items : Types.signature)
     : Model.Type.signature =
-  let env = Env.add_signature items env in
-  let module_indices = Module_indices.of_signature items in
-  let module_context = module_indices :: module_context in
   List.fold_right
-    (signature_item ~env ~module_context)
+    (signature_item
+       ~type_context:(Type_context.enter_signature items type_context))
     items
     Model.Type.{ absent = []; present = [] }
 
 and signature_item
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     (item : Types.signature_item)
     ({ absent; present } : Model.Type.signature)
     : Model.Type.signature =
@@ -1274,11 +1296,11 @@ and signature_item
   if Includemod.is_runtime_component item
   then
     let item =
-      signature_item_present_at_runtime ~env ~module_context item
+      signature_item_present_at_runtime ~type_context item
     in
     { absent; present = { kind; name; item } :: present }
   else
-    let item = signature_item_absent_at_runtime ~env ~module_context item in
+    let item = signature_item_absent_at_runtime ~type_context item in
     { absent = { kind; name; item } :: absent; present }
 
 and signature_item_kind : Types.signature_item -> Model.Kind.t = function
@@ -1296,11 +1318,10 @@ and signature_item_kind : Types.signature_item -> Model.Kind.t = function
             Printtyp.signature [other]))
 
 and signature_item_absent_at_runtime
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     : Types.signature_item -> Model.Type.module_item_absent_at_runtime = function
-  | Sig_law (_, decl, _) -> Law (law decl ~env ~module_context)
-  | Sig_type (id, decl, _, _) -> Type (type_decl ~env ~module_context id decl)
+  | Sig_law (_, decl, _) -> Law (law ~type_context decl)
+  | Sig_type (id, decl, _, _) -> Type (type_decl ~type_context id decl)
   | Sig_modtype _
   | Sig_module _
   | Sig_value _
@@ -1313,14 +1334,17 @@ and signature_item_absent_at_runtime
             Printtyp.signature [other]))
 
 and signature_item_present_at_runtime
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     : Types.signature_item -> Model.Type.module_item_present_at_runtime = function
   | Sig_value (_, { val_type = ty; _ }, _) ->
     let free_variables = Ctype.free_variables ty in
-    Val (poly ~env ~module_context ~type_context:[] ty free_variables)
+    Val
+      (poly
+         ~type_context:{ type_context with type_variables = [] }
+         ty
+         free_variables)
   | Sig_module (_, _, { md_type }, _, _) ->
-    Module (module_type ~env ~module_context md_type)
+    Module (module_type ~type_context md_type)
   | Sig_typext _ -> Type_extension
   | other ->
     raise
@@ -1330,8 +1354,7 @@ and signature_item_present_at_runtime
             Printtyp.signature [other]))
 
 and law
-    ~(env : Env.t)
-    ~(module_context : Module_indices.t list)
+    ~(type_context : Type_context.t)
     ({ law_flag; law_params; law_assumptions; law_conclusion; _ }
      : Types.law_declaration)
     : Model.Type.law_decl =
@@ -1343,10 +1366,14 @@ and law
     }
     |> List.fold_right
          (fun Module_indices.{ present; _ } -> bind_variables present)
-         module_context
+         type_context.modules
     |> bind_variables law_param_ids
   in
-  let type_context = law_param_types |> Ctype.free_variables_list in
+  let type_context =
+    { type_context with
+      type_variables = Ctype.free_variables_list law_param_types
+    }
+  in
   let rec clause : Types.law_clause -> Model.Type.law_clause = function
     | Evaluates_to_true condition ->
       clause
@@ -1359,15 +1386,18 @@ and law
            })
     | Compares_equal { type_of_lhs_and_rhs; lhs; rhs } ->
       { type_of_lhs_and_rhs =
-          val_type ~env ~module_context ~type_context type_of_lhs_and_rhs
-      ; lhs = spec_expr ~env context lhs
-      ; rhs = spec_expr ~env context rhs
+          val_type ~type_context type_of_lhs_and_rhs
+      ; lhs = spec_expr ~env:type_context.env context lhs
+      ; rhs = spec_expr ~env:type_context.env context rhs
       }
   in
   { flag = law_flag
-  ; type_parameter_layouts = List.map (layout_of_type_parameter ~env) type_context
+  ; type_parameter_layouts =
+      List.map
+        (layout_of_type_parameter ~env:type_context.env)
+        type_context.type_variables
   ; params =
-      List.map (val_type ~env ~module_context ~type_context) law_param_types
+      List.map (val_type ~type_context) law_param_types
   ; assumptions = List.map clause law_assumptions
   ; conclusion = clause law_conclusion
   }
@@ -1375,4 +1405,8 @@ and law
 let intf
     ({ sig_final_env; sig_type; _ } : Typedtree.signature)
     : Model.Type.module_type =
-  Signature (signature ~env:sig_final_env ~module_context:[] sig_type)
+  Signature
+    (signature
+       ~type_context:
+         Type_context.{ env = sig_final_env; modules = []; type_variables = [] }
+       sig_type)
