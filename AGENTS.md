@@ -68,6 +68,8 @@ Merlin (`external/merlin/`) vendors the compiler's frontend. Any frontend change
 - Don't disable warnings or tests unless prompted
 - Use pattern-matching and functional programming idioms
 - Avoid `assert false` and other unreachable code
+- Start every shell script with `set -eu`, or better `set -euo pipefail` when
+  the script runs under bash (not every `sh` has `pipefail`)
 - Rebuild the project often while using the LSP using `make -s boot-compiler`. When
   you don't rebuild, the LSP may give you stale information from a previous build
 
