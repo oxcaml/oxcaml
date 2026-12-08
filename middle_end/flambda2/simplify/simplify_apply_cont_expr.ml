@@ -51,11 +51,9 @@ let inline_linearly_used_continuation uacc ~params:params' ~handler apply_cont =
             Bound_var.create param_var param_uid Name_mode.normal
             |> Bound_pattern.singleton
           in
-          let machine_width = UE.machine_width (UA.uenv uacc) in
           Keep_binding
             { let_bound;
-              simplified_defining_expr =
-                Simplified_named.create ~machine_width named;
+              simplified_defining_expr = Simplified_named.create named;
               original_defining_expr = Some named
             })
   in

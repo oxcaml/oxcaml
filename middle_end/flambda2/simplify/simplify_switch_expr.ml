@@ -215,7 +215,7 @@ let fields_to_simples dbg simples =
   List.map (fun simple -> Simple.With_debuginfo.create simple dbg) simples
 
 let create_lookup_table_array_const dbg (array_kind : P.Array_kind.t) rebuilding
-    simples ~machine_width =
+    simples =
   let fields_to_or_variables prover simples =
     ListLabels.map simples ~f:(fun simple ->
         Simple.pattern_match simple
@@ -232,8 +232,7 @@ let create_lookup_table_array_const dbg (array_kind : P.Array_kind.t) rebuilding
                  values that could be poisoned. *)
               match RWC.is_poison cst with
               | None -> cst
-              | Some (kind, name) ->
-                RWC.of_int_of_kind machine_width kind (String.hash name)
+              | Some (kind, name) -> RWC.of_int_of_kind kind (String.hash name)
             in
             let cst =
               match prover cst with
@@ -303,7 +302,6 @@ let bound_lookup_table name ~element_kind ~array_kind simples dbg =
 
 let ( let$ ) expr k uacc ~shareable_constants ~typing_env_before_switch
     ~cse_before_switch ~local_cse =
-  let machine_width = TE.machine_width typing_env_before_switch in
   let[@local] already_bound simple =
     k simple uacc ~shareable_constants ~typing_env_before_switch
       ~cse_before_switch ~local_cse
@@ -314,7 +312,7 @@ let ( let$ ) expr k uacc ~shareable_constants ~typing_env_before_switch
     let array_const =
       create_lookup_table_array_const dbg array_kind
         (UA.are_rebuilding_terms uacc)
-        simples ~machine_width
+        simples
     in
     let[@local] create_lookup_table static_const =
       let symbol = Symbol.manufacture (Current_unit.get_cu_exn ()) name in
@@ -329,7 +327,7 @@ let ( let$ ) expr k uacc ~shareable_constants ~typing_env_before_switch
       let fields = List.map (T.alias_type_of (KS.kind element_kind)) simples in
       let block_type =
         T.immutable_array ~element_kind:(Ok element_kind) ~fields
-          Alloc_mode.For_types.heap ~machine_width
+          Alloc_mode.For_types.heap
       in
       let uacc =
         UA.add_lifted_constant uacc
@@ -370,12 +368,10 @@ let ( let$ ) expr k uacc ~shareable_constants ~typing_env_before_switch
           ~cse_before_switch ~local_cse
       in
       let duid = Flambda_debug_uid.none in
-      let machine_width = UE.machine_width (UA.uenv uacc) in
       let binding =
         Simplified_named.Keep_binding
           { let_bound = BPt.singleton (BV.create var duid NM.normal);
-            simplified_defining_expr =
-              Simplified_named.create ~machine_width named;
+            simplified_defining_expr = Simplified_named.create named;
             original_defining_expr = None
           }
       in
@@ -424,7 +420,7 @@ let recognize_affine_immediate_const const =
     None
   | Poison (_, _) -> None
 
-let recognize_affine_argument ~machine_width affine_argument discr const =
+let recognize_affine_argument affine_argument discr const =
   let[@local] affine kind ~offset ~slope = Affine (kind, offset, slope) in
   match affine_argument, recognize_affine_immediate_const const with
   | Not_affine, _ | _, None -> Not_affine
@@ -444,7 +440,7 @@ let recognize_affine_argument ~machine_width affine_argument discr const =
     (* which could be represented by [int_min * scrutinee], but is currently not
        recognized as affine because we compute [offset] and [slope] from the
        first two entries only. *)
-    if TI.equal (TI.zero machine_width) (TI.mod_ arg_diff arm_diff)
+    if TI.equal (TI.zero ()) (TI.mod_ arg_diff arm_diff)
     then
       let slope = TI.div arg_diff arm_diff in
       let offset = TI.sub arg (TI.mul slope arm) in
@@ -488,8 +484,7 @@ let enough_arms ~num_arms = function
 let bound_tagged_scrutinee scrutinee dbg =
   bound_prim "tagged_scrutinee" K.value (P.Unary (Tag_immediate, scrutinee)) dbg
 
-let rebuild_mergeable_argument ~machine_width ~scrutinee ~dbg mergeable_argument
-    k =
+let rebuild_mergeable_argument ~scrutinee ~dbg mergeable_argument k =
   match mergeable_argument with
   | Invariant_argument simple -> k simple
   | Affine_argument { kind; offset; slope } -> (
@@ -500,7 +495,7 @@ let rebuild_mergeable_argument ~machine_width ~scrutinee ~dbg mergeable_argument
         if TI.is_non_negative slope then false, slope else true, TI.neg slope
       in
       let$ scaled_arg =
-        if TI.equal slope (TI.one machine_width)
+        if TI.equal slope (TI.one ())
         then bound_simple scrutinee
         else
           bound_prim "scaled_arg" kind
@@ -511,7 +506,7 @@ let rebuild_mergeable_argument ~machine_width ~scrutinee ~dbg mergeable_argument
             dbg
       in
       let$ final_arg =
-        if TI.equal offset (TI.zero machine_width) && not must_negate
+        if TI.equal offset (TI.zero ()) && not must_negate
         then bound_simple scaled_arg
         else
           bound_prim "final_arg" kind
@@ -557,7 +552,7 @@ let rebuild_mergeable_argument ~machine_width ~scrutinee ~dbg mergeable_argument
         dbg
     in
     let$ offset_scrutinee =
-      if TI.equal first_discriminant (TI.zero machine_width)
+      if TI.equal first_discriminant (TI.zero ())
       then bound_simple tagged_scrutinee
       else
         bound_prim "offset_scrutinee" K.value
@@ -598,7 +593,7 @@ let recognize_invariant_argument required_names (arg : alias_set TI.Map.t) =
   in
   filter_and_choose_alias required_names shared_alias_set
 
-let recognize_mergeable_argument ~machine_width ~scrutinee required_names ~dbg
+let recognize_mergeable_argument ~scrutinee required_names ~dbg
     (arg : alias_set TI.Map.t) =
   let check_arm discr alias_set (affine_arg, args_rev_and_expected_discr) =
     let[@local] maybe_table_lookup_arg constant_arg simple =
@@ -614,13 +609,11 @@ let recognize_mergeable_argument ~machine_width ~scrutinee required_names ~dbg
              Flambda2). *)
           constant_arg, None
         else
-          let expected_discr = TI.add (TI.one machine_width) expected_discr in
+          let expected_discr = TI.add (TI.one ()) expected_discr in
           constant_arg, Some (simple :: args_rev, expected_discr)
     in
     let[@local] maybe_constant_arg const =
-      let constant_args =
-        recognize_affine_argument ~machine_width affine_arg discr const
-      in
+      let constant_args = recognize_affine_argument affine_arg discr const in
       maybe_table_lookup_arg constant_args (Simple.const const)
     in
     match alias_set with
@@ -659,18 +652,16 @@ let recognize_mergeable_argument ~machine_width ~scrutinee required_names ~dbg
     (* First discriminant is not necessarily zero, in which case the array
        lookup will be offset. *)
     let first_discr =
-      try TI.Map.min_binding arg |> fst
-      with Not_found -> TI.zero machine_width
+      try TI.Map.min_binding arg |> fst with Not_found -> TI.zero ()
     in
     let affine_is_identity ~offset ~slope =
-      TI.equal offset (TI.zero machine_width)
-      && TI.equal slope (TI.one machine_width)
+      TI.equal offset (TI.zero ()) && TI.equal slope (TI.one ())
     in
     let affine_is_boolean_not ~offset ~slope =
-      TI.equal offset (TI.one machine_width)
-      && TI.equal slope (TI.minus_one machine_width)
+      TI.equal offset (TI.one ())
+      && TI.equal slope (TI.minus_one ())
       && TI.Map.subset_domain arg
-           (TI.Map.of_set (fun _ -> ()) (TI.all_bools machine_width))
+           (TI.Map.of_set (fun _ -> ()) (TI.all_bools ()))
     in
     match TI.Map.fold check_arm arg (Maybe_affine, Some ([], first_discr)) with
     | (exception Argument_cannot_be_used_in_lookup_table) | Not_affine, None ->
@@ -761,7 +752,6 @@ let rebuild_switch
       typing_env_before_switch;
       cse_before_switch
     } uacc ~after_rebuild =
-  let machine_width = TE.machine_width typing_env_before_switch in
   let new_let_conts, arms, mergeable_arms =
     TI.Map.fold (rebuild_arm uacc) arms ([], TI.Map.empty, No_arms)
   in
@@ -773,8 +763,8 @@ let rebuild_switch
       let num_args = List.length args in
       let mergeable_args =
         List.filter_map
-          (recognize_mergeable_argument ~machine_width ~scrutinee
-             ~dbg:condition_dbg (UA.required_names uacc))
+          (recognize_mergeable_argument ~scrutinee ~dbg:condition_dbg
+             (UA.required_names uacc))
           args
       in
       if
@@ -827,8 +817,7 @@ let rebuild_switch
               (RE.create_apply_cont ~is_cold apply_cont
               |> RE.notify_removed ~operation:Removed_operations.branch)
           | special_arg :: special_args ->
-            rebuild_mergeable_argument ~machine_width ~scrutinee ~dbg
-              special_arg (fun arg ->
+            rebuild_mergeable_argument ~scrutinee ~dbg special_arg (fun arg ->
                 rebuild_merged_switch special_args (arg :: args_rev))
         in
         run uacc ~shareable_constants ~typing_env_before_switch

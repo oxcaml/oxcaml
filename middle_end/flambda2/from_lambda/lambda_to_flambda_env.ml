@@ -70,7 +70,6 @@ end
 
 type t =
   { current_unit : Compilation_unit.t;
-    machine_width : Target_system.Machine_width.t;
     current_values_of_mutables_in_scope :
       ((Ident.t * Flambda_debug_uid.t * Flambda_kind.With_subkind.full_kind)
        list
@@ -95,8 +94,8 @@ type t =
     fdo : (Fdo_function_naming.Context.t * Fdo_instrumentation.t) option
   }
 
-let create ~current_unit ~machine_width ~return_continuation ~exn_continuation
-    ~my_region ~my_alloc_region =
+let create ~current_unit ~return_continuation ~exn_continuation ~my_region
+    ~my_alloc_region =
   let mutables_needed_by_continuations =
     Continuation.Map.of_list
       [return_continuation, Ident.Set.empty; exn_continuation, Ident.Set.empty]
@@ -104,7 +103,6 @@ let create ~current_unit ~machine_width ~return_continuation ~exn_continuation
   let id = Ident.create_local "unused" in
   let ident_stamp_upon_starting = Ident.stamp id in
   { current_unit;
-    machine_width;
     current_values_of_mutables_in_scope = Ident.Map.empty;
     mutables_needed_by_continuations;
     unboxed_product_components_in_scope = Ident.Map.empty;
@@ -165,8 +163,6 @@ let fdo_branch_counters t n =
   match t.fdo with
   | None -> Array.make n Fdo_annotation.empty
   | Some (_, instrumentation) -> Fdo_instrumentation.branches instrumentation n
-
-let machine_width t = t.machine_width
 
 let ident_stamp_upon_starting t = t.ident_stamp_upon_starting
 

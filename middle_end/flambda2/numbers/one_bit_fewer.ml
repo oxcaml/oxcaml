@@ -73,7 +73,7 @@ module type S = sig
 
   val to_int64 : t -> int64
 
-  val to_targetint : Target_system.Machine_width.t -> t -> Targetint_32_64.t
+  val to_targetint : t -> Targetint_32_64.t
 
   val neg : t -> t
 
@@ -198,7 +198,7 @@ module Make (I : S) : S with type t = I.t = struct
 
   let to_int64 = I.to_int64
 
-  let to_targetint machine_width = I.to_targetint machine_width
+  let to_targetint = I.to_targetint
 
   let neg t = sign_extend (I.neg t)
 

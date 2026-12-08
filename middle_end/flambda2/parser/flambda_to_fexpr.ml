@@ -146,18 +146,10 @@ let const c : Fexpr.const =
   match Reg_width_const.descr c with
   | Naked_immediate imm ->
     Naked_immediate
-      (* CR mshinwell: machine_width should be passed through properly here *)
-      (let machine_width = Target_system.Machine_width.Sixty_four in
-       imm
-       |> Target_ocaml_int.to_targetint machine_width
-       |> Targetint_32_64.to_string)
+      (imm |> Target_ocaml_int.to_targetint |> Targetint_32_64.to_string)
   | Tagged_immediate imm ->
     Tagged_immediate
-      (* CR mshinwell: machine_width should be passed through properly here *)
-      (let machine_width = Target_system.Machine_width.Sixty_four in
-       imm
-       |> Target_ocaml_int.to_targetint machine_width
-       |> Targetint_32_64.to_string)
+      (imm |> Target_ocaml_int.to_targetint |> Targetint_32_64.to_string)
   | Naked_float f -> Naked_float (f |> float)
   | Naked_float32 f -> Naked_float32 (f |> float32)
   | Naked_int8 i -> Naked_int8 i
@@ -798,11 +790,7 @@ and switch_expr env switch : Fexpr.expr =
       (fun (imm, arm) ->
         let app_cont = Switch_arm.action arm in
         let tag =
-          (* TODO: machine_width should be passed through properly here *)
-          let machine_width = Target_system.Machine_width.Sixty_four in
-          imm
-          |> Target_ocaml_int.to_targetint machine_width
-          |> Targetint_32_64.to_int
+          imm |> Target_ocaml_int.to_targetint |> Targetint_32_64.to_int
         in
         let action = Fexpr.Named_cont (apply_cont env app_cont) in
         let annotations =

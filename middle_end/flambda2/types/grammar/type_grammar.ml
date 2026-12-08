@@ -55,11 +55,7 @@ module Relation : sig
 
   val get_tag : t
 
-  val of_const :
-    machine_width:Target_system.Machine_width.t ->
-    t ->
-    Reg_width_const.t ->
-    Target_ocaml_int.t Or_bottom.t
+  val of_const : t -> Reg_width_const.t -> Target_ocaml_int.t Or_bottom.t
 
   include Container_types.S with type t := t
 
@@ -103,14 +99,14 @@ end = struct
     | Is_int -> "%is_int"
     | Get_tag -> "%get_tag"
 
-  let of_const ~machine_width t const : _ Or_bottom.t =
+  let of_const t const : _ Or_bottom.t =
     match descr t with
-    | Is_null -> Ok (Target_ocaml_int.bool machine_width (RWC.is_null const))
+    | Is_null -> Ok (Target_ocaml_int.bool (RWC.is_null const))
     | Is_int ->
       (* Constants can never be blocks, so the result of [%is_int] on a constant
          is either [1] if the constant is not null, or [0] if the constant is
          null. *)
-      Ok (Target_ocaml_int.bool machine_width (not (RWC.is_null const)))
+      Ok (Target_ocaml_int.bool (not (RWC.is_null const)))
     | Get_tag -> Bottom
 
   module T0 = struct
@@ -3742,7 +3738,7 @@ module Row_like_for_blocks = struct
               Flambda_kind.print field_kind Flambda_kind.print shape_kind)
         field_tys
 
-  let create ~machine_width ~(shape : K.Block_shape.t) ~field_tys
+  let create ~(shape : K.Block_shape.t) ~field_tys
       (open_or_closed : open_or_closed) alloc_mode =
     check_field_tys ~shape ~field_tys;
     let tag : _ Or_unknown.t =
@@ -3774,7 +3770,7 @@ module Row_like_for_blocks = struct
           Known tag)
     in
     let product = Array.of_list field_tys in
-    let size = Target_ocaml_int.of_int machine_width (List.length field_tys) in
+    let size = Target_ocaml_int.of_int (List.length field_tys) in
     match open_or_closed with
     | Open _ -> (
       match tag with
@@ -3786,30 +3782,26 @@ module Row_like_for_blocks = struct
       | Unknown -> assert false)
   (* see above *)
 
-  let create_blocks_with_these_tags ~machine_width tags alloc_mode =
+  let create_blocks_with_these_tags tags alloc_mode =
     let maps_to = Product.Int_indexed.create_top () in
     let case shape =
       Or_unknown.map
         ~f:(fun shape ->
           { maps_to;
-            index =
-              { domain = At_least (Target_ocaml_int.zero machine_width); shape };
+            index = { domain = At_least (Target_ocaml_int.zero ()); shape };
             env_extension = { equations = Name.Map.empty }
           })
         shape
     in
     { known_tags = Tag.Map.map case tags; other_tags = Bottom; alloc_mode }
 
-  let create_exactly_multiple ~machine_width ~shape_and_field_tys_by_tag
-      alloc_mode =
+  let create_exactly_multiple ~shape_and_field_tys_by_tag alloc_mode =
     let known_tags =
       Tag.Map.map
         (Or_unknown.map ~f:(fun (shape, field_tys) ->
              check_field_tys ~shape ~field_tys;
              let maps_to = Array.of_list field_tys in
-             let size =
-               Target_ocaml_int.of_int machine_width (List.length field_tys)
-             in
+             let size = Target_ocaml_int.of_int (List.length field_tys) in
              { maps_to;
                index = { domain = Known size; shape };
                env_extension = { equations = Name.Map.empty }
@@ -3822,7 +3814,7 @@ module Row_like_for_blocks = struct
     (* CR-someday mshinwell: add invariant check? *)
     { known_tags; other_tags; alloc_mode }
 
-  let all_tags_and_sizes ~machine_width t :
+  let all_tags_and_sizes t :
       (Target_ocaml_int.t * K.Block_shape.t) Tag.Map.t Or_unknown.t =
     match t.other_tags with
     | Ok _ -> Unknown
@@ -3835,8 +3827,7 @@ module Row_like_for_blocks = struct
             | Unknown ->
               any_unknown := true;
               (* result doesn't matter as it's unused - see below *)
-              ( Target_ocaml_int.zero machine_width,
-                K.Block_shape.Scannable Value_only )
+              Target_ocaml_int.zero (), K.Block_shape.Scannable Value_only
             | Known { index = { domain; shape }; _ } -> (
               match domain with
               | Known size -> size, shape
@@ -4207,7 +4198,7 @@ let box_float (t : t) alloc_mode : t =
   | Naked_vec256 _ | Naked_vec512 _ | Naked_mask _ | Rec_info _ | Region _ ->
     Misc.fatal_errorf "Type of wrong kind for [box_float]: %a" print t
 
-let tag_int8 (t : t) ~machine_width : t =
+let tag_int8 (t : t) : t =
   match t with
   | Naked_int8 head -> (
     match TD.descr head with
@@ -4226,9 +4217,7 @@ let tag_int8 (t : t) ~machine_width : t =
       let ints =
         Int8.Set.fold
           (fun x acc ->
-            Target_ocaml_int.Set.add
-              (Target_ocaml_int.of_int8 machine_width x)
-              acc)
+            Target_ocaml_int.Set.add (Target_ocaml_int.of_int8 x) acc)
           ints Target_ocaml_int.Set.empty
       in
       non_null_value
@@ -4246,7 +4235,7 @@ let tag_int8 (t : t) ~machine_width : t =
   | Region _ ->
     Misc.fatal_errorf "Type of wrong kind for [tag_int8]: %a" print t
 
-let tag_int16 (t : t) ~machine_width : t =
+let tag_int16 (t : t) : t =
   match t with
   | Naked_int16 head -> (
     match TD.descr head with
@@ -4265,9 +4254,7 @@ let tag_int16 (t : t) ~machine_width : t =
       let ints =
         Int16.Set.fold
           (fun x acc ->
-            Target_ocaml_int.Set.add
-              (Target_ocaml_int.of_int16 machine_width x)
-              acc)
+            Target_ocaml_int.Set.add (Target_ocaml_int.of_int16 x) acc)
           ints Target_ocaml_int.Set.empty
       in
       non_null_value
@@ -4390,15 +4377,14 @@ let tagged_immediate_alias_to ~naked_immediate : t =
   tag_immediate
     (Naked_immediate (TD.create_equals (Simple.var naked_immediate)))
 
-let is_int_for_scrutinee ~machine_width ~scrutinee : t =
+let is_int_for_scrutinee ~scrutinee : t =
   let descr =
     Simple.pattern_match scrutinee
-      ~const:(fun _ ->
-        TD.create_equals (Simple.untagged_const_true machine_width))
+      ~const:(fun _ -> TD.create_equals (Simple.untagged_const_true ()))
       ~name:(fun name ~coercion:_ ->
         let head =
           create_head_of_kind_naked_immediate
-            ~naked_immediates:(Known (Target_ocaml_int.all_bools machine_width))
+            ~naked_immediates:(Known (Target_ocaml_int.all_bools ()))
             ~inverse_relations:
               (Relation.Map.singleton Relation.is_int (Name.Set.singleton name))
         in
@@ -4424,16 +4410,15 @@ let get_tag_for_block ~block : t =
   in
   Naked_immediate descr
 
-let is_null ~machine_width ~scrutinee : t =
+let is_null ~scrutinee : t =
   let descr =
     Simple.pattern_match scrutinee
       ~const:(fun const ->
-        TD.create_equals
-          (Simple.untagged_const_bool machine_width (RWC.is_null const)))
+        TD.create_equals (Simple.untagged_const_bool (RWC.is_null const)))
       ~name:(fun name ~coercion:_ ->
         let head =
           create_head_of_kind_naked_immediate
-            ~naked_immediates:(Known (Target_ocaml_int.all_bools machine_width))
+            ~naked_immediates:(Known (Target_ocaml_int.all_bools ()))
             ~inverse_relations:
               (Relation.Map.singleton Relation.is_null (Name.Set.singleton name))
         in
@@ -4487,13 +4472,12 @@ let mutable_array ~element_kind ~length alloc_mode =
   non_null_value
     (Array { element_kind; length; contents = Known Mutable; alloc_mode })
 
-let immutable_array ~element_kind ~fields alloc_mode ~machine_width =
+let immutable_array ~element_kind ~fields alloc_mode =
   non_null_value
     (Array
        { element_kind;
          length =
-           this_tagged_immediate
-             (Target_ocaml_int.of_int machine_width (List.length fields));
+           this_tagged_immediate (Target_ocaml_int.of_int (List.length fields));
          contents = Known (Immutable { fields = Array.of_list fields });
          alloc_mode
        })

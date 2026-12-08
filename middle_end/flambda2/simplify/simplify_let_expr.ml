@@ -103,12 +103,10 @@ let rebuild_let
                 with
                 | None -> binding
                 | Some dbg ->
-                  let machine_width = UE.machine_width (UA.uenv uacc) in
                   Keep_binding
                     { kept_binding with
                       simplified_defining_expr =
-                        Simplified_named.create ~machine_width
-                          (Named.create_prim prim dbg)
+                        Simplified_named.create (Named.create_prim prim dbg)
                     }))
             | Simple _ | Set_of_closures _ | Rec_info _ -> binding))
         bindings_to_place
@@ -265,7 +263,6 @@ let rebuild_let
               RE.notify_removed body
                 ~operation:(Removed_operations.prim original_prim)
             in
-            let machine_width = UE.machine_width (UA.uenv uacc) in
             let new_bindings =
               match prim_rewrite with
               | Remove_prim -> (
@@ -293,8 +290,7 @@ let rebuild_let
               | Invalid k ->
                 let prim : P.t = Nullary (Invalid k) in
                 let simplified_defining_expr =
-                  Simplified_named.create ~machine_width
-                    (Named.create_prim prim dbg)
+                  Simplified_named.create (Named.create_prim prim dbg)
                 in
                 [ Simplified_named.Keep_binding
                     { binding with simplified_defining_expr } ]
@@ -303,8 +299,7 @@ let rebuild_let
                 let var' = Bound_var.var bv in
                 assert (Variable.equal var var');
                 let simplified_defining_expr =
-                  Simplified_named.create ~machine_width
-                    (Named.create_simple bound_to)
+                  Simplified_named.create (Named.create_simple bound_to)
                 in
                 [ Simplified_named.Keep_binding
                     { binding with simplified_defining_expr } ]

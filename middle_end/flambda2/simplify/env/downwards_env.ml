@@ -52,7 +52,6 @@ end
 
 type t =
   { round : int;
-    machine_width : Target_system.Machine_width.t;
     typing_env : TE.t;
     inlined_debuginfo : Inlined_debuginfo.t;
     disable_inlining : Disable_inlining.t;
@@ -116,7 +115,6 @@ type t =
 
 let print ppf
     { round;
-      machine_width;
       typing_env;
       inlined_debuginfo;
       disable_inlining;
@@ -150,7 +148,6 @@ let print ppf
   let open! Misc.Sexp in
   print ppf
     [ d "round" round;
-      a "machine_width" machine_width Target_system.Machine_width.print;
       a "typing_env" typing_env TE.print;
       a "inlined_debuginfo" inlined_debuginfo Inlined_debuginfo.print;
       a "disable_inlining" disable_inlining Disable_inlining.print;
@@ -241,13 +238,12 @@ let define_variable t var kind =
 let define_extra_variable t var kind =
   (define_variable0 [@inlined hint]) ~extra:true t var kind
 
-let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
+let create ~ppf_dump ~round ~(resolver : resolver)
     ~(get_imported_code : get_imported_code) ~propagating_float_consts
     ~unit_toplevel_exn_continuation ~unit_toplevel_return_continuation
     ~toplevel_my_alloc_region =
-  let typing_env = TE.create ~machine_width ~resolver in
+  let typing_env = TE.create ~resolver in
   { round;
-    machine_width;
     typing_env;
     inlined_debuginfo = Inlined_debuginfo.none;
     disable_inlining = Do_not_disable_inlining;
@@ -283,8 +279,6 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
 let ppf_dump t = t.ppf_dump
 
 let all_code t = t.all_code
-
-let machine_width t = t.machine_width
 
 let resolver t = TE.resolver t.typing_env
 
@@ -345,8 +339,7 @@ let enter_stub_function t =
   }
 
 let enter_set_of_closures
-    { machine_width;
-      round;
+    { round;
       typing_env;
       inlined_debuginfo = _;
       disable_inlining;
@@ -377,8 +370,7 @@ let enter_set_of_closures
       is_cold = _;
       ppf_dump
     } =
-  { machine_width;
-    round;
+  { round;
     typing_env = TE.closure_env typing_env;
     inlined_debuginfo = Inlined_debuginfo.none;
     disable_inlining;
@@ -527,8 +519,7 @@ let add_parameters_with_unknown_types ~extra ?alloc_modes ?name_mode t params =
   in
   let param_types =
     ListLabels.map2 params alloc_modes ~f:(fun param alloc_mode ->
-        T.unknown_with_subkind ~alloc_mode (BP.kind param)
-          ~machine_width:t.machine_width)
+        T.unknown_with_subkind ~alloc_mode (BP.kind param))
   in
   add_parameters ~extra ?name_mode t params' ~param_types
 
@@ -918,7 +909,6 @@ let denv_for_lifted_continuation ~denv_for_join ~denv =
      And we need to decide which parts of denv to use to simplify the handler of
      k' after they are lifted out from the handler of k. *)
   { (* denv *)
-    machine_width = denv.machine_width;
     inlined_debuginfo = denv.inlined_debuginfo;
     disable_inlining = denv.disable_inlining;
     disable_partial_application_stub_generation =

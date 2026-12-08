@@ -25,12 +25,8 @@ type t_simplified =
 type t = t_simplified Simplified_named.or_rewritten
 
 let create named ~try_reify dacc : t =
-  let machine_width = Downwards_env.machine_width (Downwards_acc.denv dacc) in
   Simplified
-    { simplified_named = Ok (Simplified_named.create ~machine_width named);
-      try_reify;
-      dacc
-    }
+    { simplified_named = Ok (Simplified_named.create named); try_reify; dacc }
 
 let create_simplified simplified_named ~try_reify dacc : t =
   Simplified { simplified_named = Ok simplified_named; try_reify; dacc }
@@ -41,10 +37,7 @@ let create_invalid dacc : t =
 let create_unit dacc ~result_var ~original_term =
   (* CR gbury: would it make sense to have a Flambda2_types.unit instead of this
      ? *)
-  let machine_width = Downwards_env.machine_width (Downwards_acc.denv dacc) in
-  let ty =
-    Flambda2_types.this_tagged_immediate (Target_ocaml_int.zero machine_width)
-  in
+  let ty = Flambda2_types.this_tagged_immediate (Target_ocaml_int.zero ()) in
   let dacc = Downwards_acc.add_variable dacc result_var ty in
   create original_term ~try_reify:false dacc
 

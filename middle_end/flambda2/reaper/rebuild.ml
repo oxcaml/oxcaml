@@ -45,8 +45,7 @@ module SC = Static_const
    propagate debugging uids there? If so, where should they come from? *)
 
 type 'f env =
-  { machine_width : Target_system.Machine_width.t;
-    solution : 'f Analysis.Solution.t;
+  { solution : 'f Analysis.Solution.t;
     get_code_metadata : Code_id.t -> Code_metadata.t;
     (* TODO change names *)
     cont_params_to_keep :
@@ -535,8 +534,7 @@ let rewrite_static_const env ~(bound_to : Symbol.t) (sc : SC.t) =
   | Boxed_int32 n -> SC.boxed_int32 (rewrite_or_variable Int32.zero env n)
   | Boxed_int64 n -> SC.boxed_int64 (rewrite_or_variable Int64.zero env n)
   | Boxed_nativeint n ->
-    SC.boxed_nativeint
-      (rewrite_or_variable (Targetint_32_64.zero env.machine_width) env n)
+    SC.boxed_nativeint (rewrite_or_variable (Targetint_32_64.zero ()) env n)
   | Boxed_vec128 n ->
     SC.boxed_vec128
       (rewrite_or_variable Vector_types.Vec128.Bit_pattern.zero env n)
@@ -558,9 +556,7 @@ let rewrite_static_const env ~(bound_to : Symbol.t) (sc : SC.t) =
     SC.immutable_value_array (rewrite_simples_with_debuginfo env fields)
   | Immutable_int_array fields ->
     SC.immutable_int_array
-      (rewrite_or_variables
-         (Target_ocaml_int.zero env.machine_width)
-         env fields)
+      (rewrite_or_variables (Target_ocaml_int.zero ()) env fields)
   | Immutable_int8_array fields ->
     SC.immutable_int8_array
       (rewrite_or_variables Numeric_types.Int8.zero env fields)
@@ -573,7 +569,7 @@ let rewrite_static_const env ~(bound_to : Symbol.t) (sc : SC.t) =
     SC.immutable_int64_array (rewrite_or_variables Int64.zero env fields)
   | Immutable_nativeint_array fields ->
     SC.immutable_nativeint_array
-      (rewrite_or_variables (Targetint_32_64.zero env.machine_width) env fields)
+      (rewrite_or_variables (Targetint_32_64.zero ()) env fields)
   | Immutable_vec128_array fields ->
     SC.immutable_vec128_array
       (rewrite_or_variables Vector_types.Vec128.Bit_pattern.zero env fields)
@@ -609,8 +605,7 @@ let rebuild_named_default_case env (named : Named.t) =
           (Field.Map.keys arg)
       | Mutable ->
         let prim = P.Nullary (Invalid (Field.kind field)) in
-        ( Named.create_prim prim Debuginfo.none,
-          Code_size.prim ~machine_width:env.machine_width prim ))
+        Named.create_prim prim Debuginfo.none, Code_size.prim prim)
   in
   let[@local] rewrite_field_access_chg_repr ?(mut : Mutability.t = Immutable)
       arg field dbg =
@@ -630,8 +625,7 @@ let rebuild_named_default_case env (named : Named.t) =
             (Field.Map.keys arg_fields)
         | Mutable ->
           let prim = P.Nullary (Invalid (Field.kind field)) in
-          ( Named.create_prim prim dbg,
-            Code_size.prim ~machine_width:env.machine_width prim ))
+          Named.create_prim prim dbg, Code_size.prim prim)
     in
     let arg_repr = get_simple_changed_repr env arg in
     match arg_repr with
@@ -640,14 +634,13 @@ let rebuild_named_default_case env (named : Named.t) =
           let prim =
             P.Unary
               ( Block_load
-                  { field = Target_ocaml_int.of_int env.machine_width field;
+                  { field = Target_ocaml_int.of_int field;
                     kind;
                     mut = Immutable
                   },
                 arg )
           in
-          ( Named.create_prim prim dbg,
-            Code_size.prim ~machine_width:env.machine_width prim ))
+          Named.create_prim prim dbg, Code_size.prim prim)
     | Closure_representation (arg_fields, function_slots, current_function_slot)
       ->
       get_field arg_fields ~f:(fun value_slot ->
@@ -661,8 +654,7 @@ let rebuild_named_default_case env (named : Named.t) =
                   },
                 arg )
           in
-          ( Named.create_prim prim dbg,
-            Code_size.prim ~machine_width:env.machine_width prim ))
+          Named.create_prim prim dbg, Code_size.prim prim)
   in
   match[@ocaml.warning "-fragile-match"] named with
   | Simple simple ->
@@ -699,8 +691,7 @@ let rebuild_named_default_case env (named : Named.t) =
     rewrite_field_access_chg_repr arg Field.get_tag dbg
   | Prim (prim, dbg) ->
     let prim = P.map_args (rewrite_simple env) prim in
-    ( Named.create_prim prim dbg,
-      Code_size.prim ~machine_width:env.machine_width prim )
+    Named.create_prim prim dbg, Code_size.prim prim
   | Set_of_closures (s, _alloc_mode) ->
     Misc.fatal_errorf
       "[rebuild_named_default_case] called on set of closures:@ %a@."
@@ -1389,16 +1380,14 @@ let load_field_from_value_which_is_being_unboxed env ~to_bind field arg dbg
             let prim =
               P.Unary
                 ( Block_load
-                    { field = Target_ocaml_int.of_int env.machine_width field;
+                    { field = Target_ocaml_int.of_int field;
                       kind;
                       mut = Immutable
                     },
                   oarg )
             in
             let named = Named.create_prim prim dbg in
-            let size_of_defining_expr =
-              Code_size.prim ~machine_width:env.machine_width prim
-            in
+            let size_of_defining_expr = Code_size.prim prim in
             RE.create_let bp named ~size_of_defining_expr ~body:hole)
           (Unboxed to_bind) arg hole)
     | Closure_representation (arg_fields, function_slots, current_function_slot)
@@ -1428,9 +1417,7 @@ let load_field_from_value_which_is_being_unboxed env ~to_bind field arg dbg
                   oarg )
             in
             let named = Named.create_prim prim dbg in
-            let size_of_defining_expr =
-              Code_size.prim ~machine_width:env.machine_width prim
-            in
+            let size_of_defining_expr = Code_size.prim prim in
             RE.create_let bp named ~size_of_defining_expr ~body:hole)
           (Unboxed to_bind) arg hole))
 
@@ -1455,12 +1442,10 @@ let rebuild_singleton_binding_which_is_being_unboxed env bv ~to_bind
             if simple_is_unboxable env arg
             then Right (get_simple_unboxable env arg)
             else Left arg
-          | Is_int -> Left (Simple.untagged_const_false env.machine_width)
+          | Is_int -> Left (Simple.untagged_const_false ())
           | Get_tag ->
             let tag, _ = P.Block_kind.to_shape kind in
-            Left
-              (Simple.untagged_const_int
-                 (Tag.to_targetint_31_63 env.machine_width tag))
+            Left (Simple.untagged_const_int (Tag.to_targetint_31_63 tag))
           | Value_slot _ | Function_slot _ | Boxed_number _ | Call_witness _
           | Return_of_call _ | Code_id_of_call_witness ->
             Misc.fatal_errorf
@@ -1573,9 +1558,7 @@ let rebuild_singleton_binding_whose_representation_is_being_changed env bp bv
           arg )
     in
     let named = Named.create_prim prim dbg in
-    let size_of_defining_expr =
-      Code_size.prim ~machine_width:env.machine_width prim
-    in
+    let size_of_defining_expr = Code_size.prim prim in
     RE.create_let bp named ~size_of_defining_expr ~body:hole
   | Prim (Variadic (Make_block (kind, _mut, alloc_mode), args), dbg) ->
     let fields =
@@ -1614,10 +1597,8 @@ let rebuild_singleton_binding_whose_representation_is_being_changed env bp bv
             let tag =
               match kind with
               | Values (tag, _) | Mixed (tag, _) ->
-                Tag.to_targetint_31_63 env.machine_width
-                  (Tag.Scannable.to_tag tag)
-              | Naked_floats ->
-                Tag.to_targetint_31_63 env.machine_width Tag.double_array_tag
+                Tag.to_targetint_31_63 (Tag.Scannable.to_tag tag)
+              | Naked_floats -> Tag.to_targetint_31_63 Tag.double_array_tag
             in
             match uf with
             | Not_unboxed (ff, _) ->
@@ -1626,9 +1607,7 @@ let rebuild_singleton_binding_whose_representation_is_being_changed env bp bv
           | Is_int -> (
             match uf with
             | Not_unboxed (ff, _) ->
-              Int.Map.add ff
-                (rewrite_simple env (Simple.const_one env.machine_width))
-                mp
+              Int.Map.add ff (rewrite_simple env (Simple.const_one ())) mp
             | Unboxed _ -> Misc.fatal_errorf "trying to unbox simple")
           | Value_slot _ | Function_slot _ | Boxed_number _ | Return_of_call _
           | Call_witness _ | Code_id_of_call_witness ->
@@ -1641,7 +1620,7 @@ let rebuild_singleton_binding_whose_representation_is_being_changed env bp bv
     let args =
       List.init size (fun i ->
           match Int.Map.find_opt i mp with
-          | None -> Simple.const_zero env.machine_width
+          | None -> Simple.const_zero ()
           | Some x -> x)
     in
     let prim =
@@ -1654,9 +1633,7 @@ let rebuild_singleton_binding_whose_representation_is_being_changed env bp bv
           args )
     in
     let named = Named.create_prim prim dbg in
-    let size_of_defining_expr =
-      Code_size.prim ~machine_width:env.machine_width prim
-    in
+    let size_of_defining_expr = Code_size.prim prim in
     RE.create_let bp named ~size_of_defining_expr ~body:hole
   | _ ->
     (* In a situation such as:
@@ -1730,9 +1707,7 @@ let rebuild_make_block_default_case env (bp : Bound_pattern.t)
   in
   RE.create_let bp
     (Named.create_prim prim dbg)
-    ~size_of_defining_expr:
-      (Code_size.prim ~machine_width:env.machine_width prim)
-    ~body:hole
+    ~size_of_defining_expr:(Code_size.prim prim) ~body:hole
 
 let rebuild_let_expr_holed_set_of_closures env res bvs ~set_of_closures
     ~alloc_mode ~hole =
@@ -2337,7 +2312,7 @@ type 'f result =
     final_typing_env : ('f, typing_env) Traverse.With_types.t
   }
 
-let rebuild (type f) ~machine_width ~cmx_loader ~all_code ~skeleton
+let rebuild (type f) ~cmx_loader ~all_code ~skeleton
     ~(solution : f Analysis.Solution.t) =
   let { Traverse.Skeleton.toplevel_expr;
         code;
@@ -2386,8 +2361,7 @@ let rebuild (type f) ~machine_width ~cmx_loader ~all_code ~skeleton
           | None -> Exported_code.find_exn (load_code ()) code_id)
   in
   let env =
-    { machine_width;
-      solution;
+    { solution;
       get_code_metadata;
       cont_params_to_keep;
       should_keep_param;

@@ -56,14 +56,13 @@ let rebuild_naked_number_array dacc ~bind_result_sym kind type_creator creator
     |> List.split
   in
   let dacc =
-    let machine_width = DE.machine_width (DA.denv dacc) in
     bind_result_sym
       (T.immutable_array ~element_kind:(Ok kind) ~fields:field_tys
-         Alloc_mode.For_types.heap ~machine_width)
+         Alloc_mode.For_types.heap)
   in
   creator (DA.are_rebuilding_terms dacc) fields, dacc
 
-let simplify_static_const_block_type ~machine_width ~tag ~fields ~shape
+let simplify_static_const_block_type ~tag ~fields ~shape
     ~(is_mutable : Mutability.t) =
   (* Similar to Simplify_variadic_primitive.simplify_make_block_of_values *)
   let tag = Tag.Scannable.to_tag tag in
@@ -71,10 +70,10 @@ let simplify_static_const_block_type ~machine_width ~tag ~fields ~shape
   match is_mutable with
   | Immutable ->
     T.immutable_block ~is_unique:false tag ~shape ~fields
-      Alloc_mode.For_types.heap ~machine_width
+      Alloc_mode.For_types.heap
   | Immutable_unique ->
     T.immutable_block ~is_unique:true tag ~shape ~fields
-      Alloc_mode.For_types.heap ~machine_width
+      Alloc_mode.For_types.heap
   | Mutable -> T.mutable_block Alloc_mode.For_types.heap
 
 let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
@@ -99,7 +98,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let fields, field_tys = List.split fields_with_tys in
     let ty =
       simplify_static_const_block_type ~tag ~fields:field_tys ~shape ~is_mutable
-        ~machine_width:(DE.machine_width (DA.denv dacc))
     in
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_block
@@ -115,7 +113,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_float32
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_float or_var ->
@@ -127,7 +124,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_float
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_int32 or_var ->
@@ -139,7 +135,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_int32
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_int64 or_var ->
@@ -151,7 +146,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_int64
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_nativeint or_var ->
@@ -163,7 +157,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_nativeint
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_vec128 or_var ->
@@ -175,7 +168,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_vec128
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_vec256 or_var ->
@@ -187,7 +179,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_vec256
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_vec512 or_var ->
@@ -199,7 +190,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_vec512
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Boxed_mask or_var ->
@@ -211,7 +201,6 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc = bind_result_sym ty in
     ( Rebuilt_static_const.create_boxed_mask
         (DA.are_rebuilding_terms dacc)
-        ~machine_width:(DE.machine_width (DA.denv dacc))
         or_var,
       dacc )
   | Immutable_float_block fields ->
@@ -273,10 +262,9 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     in
     let fields, field_tys = List.split fields_with_tys in
     let dacc =
-      let machine_width = DE.machine_width (DA.denv dacc) in
       bind_result_sym
         (T.immutable_array ~element_kind:(Ok KS.any_value) ~fields:field_tys
-           Alloc_mode.For_types.heap ~machine_width)
+           Alloc_mode.For_types.heap)
     in
     ( Rebuilt_static_const.create_immutable_value_array
         (DA.are_rebuilding_terms dacc)
@@ -286,9 +274,7 @@ let simplify_static_const_of_kind_value dacc (static_const : Static_const.t)
     let dacc =
       bind_result_sym
         (T.array_of_length ~element_kind:Bottom
-           ~length:
-             (let machine_width = DE.machine_width (DA.denv dacc) in
-              T.this_tagged_immediate (Target_ocaml_int.zero machine_width))
+           ~length:(T.this_tagged_immediate (Target_ocaml_int.zero ()))
            Alloc_mode.For_types.heap)
     in
     ( Rebuilt_static_const.create_empty_array

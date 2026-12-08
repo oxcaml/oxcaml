@@ -56,57 +56,32 @@ val create_block :
 
 val create_boxed_float32 :
   Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
   Numeric_types.Float32_by_bit_pattern.t Or_variable.t ->
   t
 
 val create_boxed_float :
   Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
   Numeric_types.Float_by_bit_pattern.t Or_variable.t ->
   t
 
-val create_boxed_int32 :
-  Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
-  Int32.t Or_variable.t ->
-  t
+val create_boxed_int32 : Are_rebuilding_terms.t -> Int32.t Or_variable.t -> t
 
-val create_boxed_int64 :
-  Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
-  Int64.t Or_variable.t ->
-  t
+val create_boxed_int64 : Are_rebuilding_terms.t -> Int64.t Or_variable.t -> t
 
 val create_boxed_nativeint :
-  Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
-  Targetint_32_64.t Or_variable.t ->
-  t
+  Are_rebuilding_terms.t -> Targetint_32_64.t Or_variable.t -> t
 
 val create_boxed_vec128 :
-  Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
-  Vector_types.Vec128.Bit_pattern.t Or_variable.t ->
-  t
+  Are_rebuilding_terms.t -> Vector_types.Vec128.Bit_pattern.t Or_variable.t -> t
 
 val create_boxed_vec256 :
-  Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
-  Vector_types.Vec256.Bit_pattern.t Or_variable.t ->
-  t
+  Are_rebuilding_terms.t -> Vector_types.Vec256.Bit_pattern.t Or_variable.t -> t
 
 val create_boxed_vec512 :
-  Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
-  Vector_types.Vec512.Bit_pattern.t Or_variable.t ->
-  t
+  Are_rebuilding_terms.t -> Vector_types.Vec512.Bit_pattern.t Or_variable.t -> t
 
 val create_boxed_mask :
-  Are_rebuilding_terms.t ->
-  machine_width:Target_system.Machine_width.t ->
-  Vector_types.Mask.Bit_pattern.t Or_variable.t ->
-  t
+  Are_rebuilding_terms.t -> Vector_types.Mask.Bit_pattern.t Or_variable.t -> t
 
 val create_immutable_float_block :
   Are_rebuilding_terms.t ->

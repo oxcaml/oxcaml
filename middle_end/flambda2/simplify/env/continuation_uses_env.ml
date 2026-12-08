@@ -75,11 +75,10 @@ let add_continuation_use t cont kind ~id ~env_at_use ~arg_types =
   let arg_types, env_at_use =
     (* Refine types based on arity of continuation *)
     let tenv = DE.typing_env env_at_use in
-    let machine_width = T.Typing_env.machine_width tenv in
     let tenv, arg_types =
       Misc.Stdlib.List.fold_left_map2
         (fun tenv arg_type kind ->
-          let kind_ty = T.unknown_with_subkind ~machine_width kind in
+          let kind_ty = T.unknown_with_subkind kind in
           match T.meet tenv arg_type kind_ty with
           | Bottom ->
             (* CR bclement: We should make the use invalid, but it's annoying to

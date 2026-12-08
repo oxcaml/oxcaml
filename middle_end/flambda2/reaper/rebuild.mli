@@ -37,7 +37,6 @@ type 'f result = private
   }
 
 val rebuild :
-  machine_width:Target_system.Machine_width.t ->
   cmx_loader:Flambda_cmx.loader ->
   all_code:Exported_code.t ->
   skeleton:Traverse.Skeleton.t ->

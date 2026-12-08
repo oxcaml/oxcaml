@@ -22,26 +22,22 @@ type t =
       Continuation.t Rebuilt_expr.Unique_continuation_handlers.t;
     apply_cont_rewrites : Apply_cont_rewrite.t Continuation.Map.t;
     (* this [are_rebuilding_terms] is **only** used for printing *)
-    are_rebuilding_terms : Are_rebuilding_terms.t;
-    machine_width : Target_system.Machine_width.t
+    are_rebuilding_terms : Are_rebuilding_terms.t
   }
 
-let create are_rebuilding_terms ~machine_width =
+let create are_rebuilding_terms =
   { continuations = Continuation.Map.empty;
     cold_continuations = Continuation.Set.empty;
     continuation_shortcuts = Continuation.Map.empty;
     unique_handlers_map = Rebuilt_expr.Unique_continuation_handlers.empty;
     apply_cont_rewrites = Continuation.Map.empty;
-    are_rebuilding_terms;
-    machine_width
+    are_rebuilding_terms
   }
-
-let machine_width t = t.machine_width
 
 let [@ocamlformat "disable"] print ppf
     { continuations; cold_continuations; unique_handlers_map = _;
       apply_cont_rewrites; are_rebuilding_terms ;
-      continuation_shortcuts; machine_width = _ } =
+      continuation_shortcuts } =
   Format.fprintf ppf "@[<hov 1>(\
       @[<hov 1>(continuations@ %a)@]@ \
       @[<hov 1>(cold_continuations@ %a)@]@ \

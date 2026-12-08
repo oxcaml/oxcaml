@@ -176,7 +176,7 @@ let targetint ~dbg t =
   | Int32 i -> int32 ~dbg i
   | Int64 i -> int64 ~dbg i
 
-let tag_targetint t = Targetint_32_64.(add (shift_left t 1) (one Sixty_four))
+let tag_targetint t = Targetint_32_64.(add (shift_left t 1) (one ()))
 
 (* We shouldn't really be converting to [nativeint] but the definition of the
    Cmm term language currently requires this. *)
@@ -207,10 +207,9 @@ let name env name = name0 env name
 
 let rec const ~dbg cst =
   match Reg_width_const.descr cst with
-  | Naked_immediate i ->
-    targetint ~dbg (Target_ocaml_int.to_targetint Sixty_four i)
+  | Naked_immediate i -> targetint ~dbg (Target_ocaml_int.to_targetint i)
   | Tagged_immediate i ->
-    targetint ~dbg (tag_targetint (Target_ocaml_int.to_targetint Sixty_four i))
+    targetint ~dbg (tag_targetint (Target_ocaml_int.to_targetint i))
   | Naked_float32 f ->
     float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_bits f)
   | Naked_float f -> float ~dbg (Numeric_types.Float_by_bit_pattern.to_float f)
@@ -247,10 +246,9 @@ let rec const ~dbg cst =
     in
     mask ~dbg word0
   | Naked_nativeint t -> targetint ~dbg t
-  | Null -> targetint ~dbg (Targetint_32_64.zero Sixty_four)
+  | Null -> targetint ~dbg (Targetint_32_64.zero ())
   | Poison (kind, name) ->
-    const ~dbg
-      (Reg_width_const.of_int_of_kind Sixty_four kind (String.hash name))
+    const ~dbg (Reg_width_const.of_int_of_kind kind (String.hash name))
 
 let simple ?consider_inlining_effectful_expressions ~dbg env res s =
   Simple.pattern_match s
@@ -276,11 +274,11 @@ let name_static res name =
 let rec const_static cst : Cmm.data_item list =
   match Reg_width_const.descr cst with
   | Naked_immediate i ->
-    [cint (nativeint_of_targetint (Target_ocaml_int.to_targetint Sixty_four i))]
+    [cint (nativeint_of_targetint (Target_ocaml_int.to_targetint i))]
   | Tagged_immediate i ->
     [ cint
         (nativeint_of_targetint
-           (tag_targetint (Target_ocaml_int.to_targetint Sixty_four i))) ]
+           (tag_targetint (Target_ocaml_int.to_targetint i))) ]
   | Naked_float f -> [cfloat (Numeric_types.Float_by_bit_pattern.to_float f)]
   | Naked_float32 f ->
     (* Statically-allocated float32 values are zero padded. We must explicitly
@@ -332,8 +330,7 @@ let rec const_static cst : Cmm.data_item list =
     [cint (Int64.to_nativeint word0)]
   | Null -> [cint 0n]
   | Poison (kind, name) ->
-    const_static
-      (Reg_width_const.of_int_of_kind Sixty_four kind (String.hash name))
+    const_static (Reg_width_const.of_int_of_kind kind (String.hash name))
 
 let simple_static res s =
   Simple.pattern_match s

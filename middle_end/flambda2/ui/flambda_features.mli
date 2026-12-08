@@ -18,6 +18,13 @@ val debug_flambda2 : unit -> bool
 
 val debug_reaper : string -> bool
 
+(** The width of the target machine. This is set once at the start of
+    compilation, by [set_machine_width]; reading it beforehand is a fatal error.
+*)
+val machine_width : unit -> Target_system.Machine_width.t
+
+val set_machine_width : Target_system.Machine_width.t -> unit
+
 type 'a mode =
   | Normal : [`Normal] mode
   | Classic : [`Classic] mode

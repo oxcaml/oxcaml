@@ -97,15 +97,15 @@ type flambda_result =
 let finalize_offsets ~free_names slot_offsets =
   Slot_offsets.finalize_offsets_from_free_names slot_offsets ~free_names
 
-let run_reaper ~ppf ~prefixname ~machine_width ~cmx_loader ~all_code
-    ~final_typing_env ~free_names flambda =
+let run_reaper ~ppf ~prefixname ~cmx_loader ~all_code ~final_typing_env
+    ~free_names flambda =
   let { unit;
         exported_code;
         slot_offsets;
         final_typing_env = With_types final_typing_env
       } =
     Profile.record_call ~accumulate:true "reaper" (fun () ->
-        Flambda2_reaper.Reaper.run ~machine_width ~cmx_loader ~all_code
+        Flambda2_reaper.Reaper.run ~cmx_loader ~all_code
           ~final_typing_env:(With_types final_typing_env) ~free_names flambda)
   in
   print_flambda "reaper" (Flambda_features.dump_reaper ()) ppf unit;
@@ -150,15 +150,14 @@ let flambda_to_flambda0 : type m.
     ppf_dump:Format.formatter ->
     prefixname:string ->
     cmx_loader:Flambda_cmx.loader ->
-    machine_width:Target_system.Machine_width.t ->
     mode:m Flambda_features.mode ->
     close_prog_metadata:m Closure_conversion.close_program_metadata ->
     code_slot_offsets:Slot_offsets.t Flambda2_identifiers.Code_id.Map.t ->
     sections:File_sections.Builder.t ->
     Flambda_unit.t ->
     flambda_result =
- fun ~ppf_dump:ppf ~prefixname ~cmx_loader ~machine_width ~mode
-     ~close_prog_metadata ~code_slot_offsets ~sections raw_flambda ->
+ fun ~ppf_dump:ppf ~prefixname ~cmx_loader ~mode ~close_prog_metadata
+     ~code_slot_offsets ~sections raw_flambda ->
   Compiler_hooks.execute Raw_flambda2 raw_flambda;
   print_rawflambda ppf raw_flambda;
   dump_fexpr_annot ~prefixname "raw" raw_flambda;
@@ -186,13 +185,12 @@ let flambda_to_flambda0 : type m.
            convert the value approximations to a real typing environment. *)
         let final_typing_env =
           Flambda2_types.Typing_env.create_from_closure_conversion_approx
-            ~machine_width
             ~resolver:(Flambda_cmx.load_cmx_file_contents cmx_loader)
             approxs
         in
         let flambda, all_code, slot_offsets, final_typing_env =
-          run_reaper ~ppf ~prefixname ~machine_width ~cmx_loader ~all_code
-            ~final_typing_env ~free_names raw_flambda
+          run_reaper ~ppf ~prefixname ~cmx_loader ~all_code ~final_typing_env
+            ~free_names raw_flambda
         in
         let prepare_cmx ~module_symbol ~used_value_slots ~exported_offsets
             all_code =
@@ -209,9 +207,8 @@ let flambda_to_flambda0 : type m.
         let slot_offsets = finalize_offsets ~free_names slot_offsets in
         let prepare_cmx ~module_symbol ~used_value_slots ~exported_offsets
             all_code =
-          Flambda_cmx.prepare_cmx_from_approx ~machine_width ~approxs
-            ~module_symbol ~exported_offsets ~used_value_slots ~sections
-            all_code
+          Flambda_cmx.prepare_cmx_from_approx ~approxs ~module_symbol
+            ~exported_offsets ~used_value_slots ~sections all_code
         in
         ( raw_flambda,
           ~all_code,
@@ -233,9 +230,8 @@ let flambda_to_flambda0 : type m.
         in
         let prepare_cmx ~module_symbol ~used_value_slots ~exported_offsets
             all_code =
-          Flambda_cmx.prepare_cmx_from_approx ~machine_width ~approxs
-            ~module_symbol ~exported_offsets ~used_value_slots ~sections
-            all_code
+          Flambda_cmx.prepare_cmx_from_approx ~approxs ~module_symbol
+            ~exported_offsets ~used_value_slots ~sections all_code
         in
         ( raw_flambda,
           ~all_code,
@@ -252,8 +248,8 @@ let flambda_to_flambda0 : type m.
             unit = flambda
           } =
         Profile.record_call ~accumulate:true "simplify" (fun () ->
-            Simplify.run ~ppf_dump:ppf ~cmx_loader ~machine_width ~round
-              ~code_slot_offsets raw_flambda)
+            Simplify.run ~ppf_dump:ppf ~cmx_loader ~round ~code_slot_offsets
+              raw_flambda)
       in
       (if Flambda_features.inlining_report ()
        then
@@ -288,8 +284,8 @@ let flambda_to_flambda0 : type m.
             ~lto_info:None )
         | Single_unit_run ->
           let flambda, all_code, slot_offsets, final_typing_env =
-            run_reaper ~ppf ~prefixname ~machine_width ~cmx_loader ~all_code
-              ~final_typing_env ~free_names flambda
+            run_reaper ~ppf ~prefixname ~cmx_loader ~all_code ~final_typing_env
+              ~free_names flambda
           in
           if Symbol_check.cli_flag ()
           then Symbol_check.check (Flambda_unit.body flambda);
@@ -345,6 +341,7 @@ let flambda_to_flambda0 : type m.
 
 let flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
     (unit : Flambda_unit.t) =
+  Flambda_features.set_machine_width machine_width;
   (* CR bclement: this does not seem like the right place to set this up. *)
   Misc.Style.setup (Flambda_features.colour ());
   let cmx_loader = Flambda_cmx.create_loader ~get_module_info in
@@ -355,11 +352,12 @@ let flambda_to_flambda ~ppf_dump ~prefixname ~machine_width ~code_slot_offsets
       Misc.fatal_error "Unsupported classic mode in standalone middle-end pass"
   in
   let sections = Compilenv.current_sections () in
-  flambda_to_flambda0 ~ppf_dump ~prefixname ~cmx_loader ~machine_width ~mode
+  flambda_to_flambda0 ~ppf_dump ~prefixname ~cmx_loader ~mode
     ~close_prog_metadata ~code_slot_offsets ~sections unit
 
 let lambda_to_flambda ~ppf_dump:ppf ~prefixname ~machine_width
     (program : Lambda.program) =
+  Flambda_features.set_machine_width machine_width;
   let module_repr =
     Lambda.main_module_representation program.main_module_block_format
   in
@@ -406,13 +404,12 @@ let lambda_to_flambda ~ppf_dump:ppf ~prefixname ~machine_width
         needs_standard_library_default
       } =
     Profile.record_call "lambda_to_flambda" (fun () ->
-        Lambda_to_flambda.lambda_to_flambda ~mode ~machine_width
-          ~big_endian:Arch.big_endian ~cmx_loader ~compilation_unit ~module_repr
-          module_initializer)
+        Lambda_to_flambda.lambda_to_flambda ~mode ~big_endian:Arch.big_endian
+          ~cmx_loader ~compilation_unit ~module_repr module_initializer)
   in
   if needs_standard_library_default then Compilenv.need_stdlib_location ();
   invoke_compilation_unit_callbacks compilation_unit;
-  flambda_to_flambda0 ~ppf_dump:ppf ~prefixname ~cmx_loader ~machine_width ~mode
+  flambda_to_flambda0 ~ppf_dump:ppf ~prefixname ~cmx_loader ~mode
     ~close_prog_metadata ~code_slot_offsets ~sections raw_flambda
 
 let reset_symbol_tables () =
@@ -427,8 +424,7 @@ let lambda_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
       lambda_to_flambda ~ppf_dump ~prefixname ~machine_width program
     in
     let cmm =
-      Flambda2_to_cmm.To_cmm.unit flambda ~machine_width ~all_code ~offsets
-        ~reachable_names
+      Flambda2_to_cmm.To_cmm.unit flambda ~all_code ~offsets ~reachable_names
     in
     if not keep_symbol_tables then reset_symbol_tables ();
     cmm

@@ -665,8 +665,7 @@ and switch ~env ~res e =
           let res = To_jsir_result.end_block_with_last_exn res last in
           (res, invalid_block), (addr, []))
       (res, None)
-      (Array.init (max + 1)
-         (Target_ocaml_int.of_int (To_jsir_target.machine_width ())))
+      (Array.init (max + 1) Target_ocaml_int.of_int)
   in
   let last : Jsir.last =
     match Array.length arms with

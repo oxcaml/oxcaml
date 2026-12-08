@@ -144,9 +144,9 @@ let create_block are_rebuilding tag is_mutable shape ~fields =
   else
     create_normal_non_code ~cost_metrics (SC.block tag is_mutable shape fields)
 
-let create_boxed_float32 are_rebuilding ~machine_width or_var =
+let create_boxed_float32 are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_float32)
+    Cost_metrics.from_size (Code_size.box_number Naked_float32)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -154,9 +154,9 @@ let create_boxed_float32 are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_float32 or_var)
 
-let create_boxed_float are_rebuilding ~machine_width or_var =
+let create_boxed_float are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_float)
+    Cost_metrics.from_size (Code_size.box_number Naked_float)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -164,9 +164,9 @@ let create_boxed_float are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_float or_var)
 
-let create_boxed_int32 are_rebuilding ~machine_width or_var =
+let create_boxed_int32 are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_int32)
+    Cost_metrics.from_size (Code_size.box_number Naked_int32)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -174,9 +174,9 @@ let create_boxed_int32 are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_int32 or_var)
 
-let create_boxed_int64 are_rebuilding ~machine_width or_var =
+let create_boxed_int64 are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_int64)
+    Cost_metrics.from_size (Code_size.box_number Naked_int64)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -184,9 +184,9 @@ let create_boxed_int64 are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_int64 or_var)
 
-let create_boxed_nativeint are_rebuilding ~machine_width or_var =
+let create_boxed_nativeint are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_nativeint)
+    Cost_metrics.from_size (Code_size.box_number Naked_nativeint)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -194,9 +194,9 @@ let create_boxed_nativeint are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_nativeint or_var)
 
-let create_boxed_vec128 are_rebuilding ~machine_width or_var =
+let create_boxed_vec128 are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_vec128)
+    Cost_metrics.from_size (Code_size.box_number Naked_vec128)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -204,9 +204,9 @@ let create_boxed_vec128 are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_vec128 or_var)
 
-let create_boxed_vec256 are_rebuilding ~machine_width or_var =
+let create_boxed_vec256 are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_vec256)
+    Cost_metrics.from_size (Code_size.box_number Naked_vec256)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -214,9 +214,9 @@ let create_boxed_vec256 are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_vec256 or_var)
 
-let create_boxed_vec512 are_rebuilding ~machine_width or_var =
+let create_boxed_vec512 are_rebuilding or_var =
   let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_vec512)
+    Cost_metrics.from_size (Code_size.box_number Naked_vec512)
   in
   if ART.do_not_rebuild_terms are_rebuilding
   then
@@ -224,10 +224,8 @@ let create_boxed_vec512 are_rebuilding ~machine_width or_var =
       { free_names = Or_variable.free_names or_var; cost_metrics }
   else create_normal_non_code ~cost_metrics (SC.boxed_vec512 or_var)
 
-let create_boxed_mask are_rebuilding ~machine_width or_var =
-  let cost_metrics =
-    Cost_metrics.from_size (Code_size.box_number ~machine_width Naked_mask)
-  in
+let create_boxed_mask are_rebuilding or_var =
+  let cost_metrics = Cost_metrics.from_size (Code_size.box_number Naked_mask) in
   if ART.do_not_rebuild_terms are_rebuilding
   then
     Block_not_rebuilt

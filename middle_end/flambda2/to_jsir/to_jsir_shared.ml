@@ -44,10 +44,7 @@ type expr_binding =
   }
 
 let target_ocaml_int_to_jsir_const targetint : Jsir.constant =
-  let repr =
-    Target_ocaml_int.to_targetint (To_jsir_target.machine_width ()) targetint
-    |> Targetint_32_64.repr
-  in
+  let repr = Target_ocaml_int.to_targetint targetint |> Targetint_32_64.repr in
   let targetint =
     match repr with
     | Int32 int32 -> Targetint.of_int32_exn int32
@@ -94,10 +91,7 @@ let rec reg_width_const const : Jsir.constant =
   | Naked_nativeint nativeint -> nativeint_to_jsir_const nativeint
   | Null -> Jsir.Null_
   | Poison (kind, name) ->
-    reg_width_const
-      (Reg_width_const.of_int_of_kind
-         (To_jsir_target.machine_width ())
-         kind (String.hash name))
+    reg_width_const (Reg_width_const.of_int_of_kind kind (String.hash name))
   | Naked_vec128 _ | Naked_vec256 _ | Naked_vec512 _ | Naked_mask _ ->
     (* CR-someday selee: SIMD support *)
     Misc.fatal_errorf "Unsupported constant %a" Int_ids.Const.print const

@@ -1,6 +1,7 @@
 open Import
 
 let _ =
+  Flambda2_ui.Flambda_features.set_machine_width Sixty_four;
   try
     let file1 = Sys.argv.(1) in
     let file2 = Sys.argv.(2) in

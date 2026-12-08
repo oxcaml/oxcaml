@@ -42,7 +42,6 @@ val prepare_cmx_file_contents :
   Name_occurrences.t * Flambda_cmx_format.raw option
 
 val prepare_cmx_from_approx :
-  machine_width:Target_system.Machine_width.t ->
   approxs:Code_or_metadata.t Value_approximation.t Symbol.Map.t ->
   module_symbol:Symbol.t ->
   exported_offsets:Exported_offsets.t ->

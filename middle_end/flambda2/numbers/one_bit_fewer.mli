@@ -59,7 +59,7 @@ module type S = sig
 
   val to_int64 : t -> int64
 
-  val to_targetint : Target_system.Machine_width.t -> t -> Targetint_32_64.t
+  val to_targetint : t -> Targetint_32_64.t
 
   val neg : t -> t
 

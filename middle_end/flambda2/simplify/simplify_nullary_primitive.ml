@@ -32,9 +32,7 @@ let simplify_nullary_primitive dacc original_prim (prim : P.nullary_primitive)
     Simplify_primitive_result.create named ~try_reify:false dacc
   | Probe_is_enabled { name = _; enabled_at_init = _ } ->
     let named = Named.create_prim original_prim dbg in
-    let ty =
-      T.any_naked_bool ~machine_width:(DE.machine_width (DA.denv dacc))
-    in
+    let ty = T.any_naked_bool () in
     let dacc = DA.add_variable dacc result_var ty in
     Simplify_primitive_result.create named ~try_reify:false dacc
   | Enter_inlined_apply { dbg; inlined_attribute } ->
@@ -43,9 +41,8 @@ let simplify_nullary_primitive dacc original_prim (prim : P.nullary_primitive)
           DE.merge_inlined_debuginfo_and_forward_inlined_attribute denv
             ~from_apply_expr:dbg ~inlined_attribute)
     in
-    let machine_width = DE.machine_width (DA.denv dacc) in
-    let named = Named.create_simple (Simple.const_unit machine_width) in
-    let ty = T.this_tagged_immediate (Target_ocaml_int.zero machine_width) in
+    let named = Named.create_simple (Simple.const_unit ()) in
+    let ty = T.this_tagged_immediate (Target_ocaml_int.zero ()) in
     let dacc = DA.add_variable dacc result_var ty in
     Simplify_primitive_result.create named ~try_reify:false dacc
   | Dls_get ->
@@ -70,13 +67,11 @@ let simplify_nullary_primitive dacc original_prim (prim : P.nullary_primitive)
     Simplify_primitive_result.create named ~try_reify:false dacc
   | Poll ->
     let named = Named.create_prim original_prim dbg in
-    let machine_width = DE.machine_width (DA.denv dacc) in
-    let ty = T.this_tagged_immediate (Target_ocaml_int.zero machine_width) in
+    let ty = T.this_tagged_immediate (Target_ocaml_int.zero ()) in
     let dacc = DA.add_variable dacc result_var ty in
     Simplify_primitive_result.create named ~try_reify:false dacc
   | Cpu_relax ->
     let named = Named.create_prim original_prim dbg in
-    let machine_width = DE.machine_width (DA.denv dacc) in
-    let ty = T.this_tagged_immediate (Target_ocaml_int.zero machine_width) in
+    let ty = T.this_tagged_immediate (Target_ocaml_int.zero ()) in
     let dacc = DA.add_variable dacc result_var ty in
     Simplify_primitive_result.create named ~try_reify:false dacc

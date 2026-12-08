@@ -8,7 +8,7 @@ module T = Flambda2_types
 module TE = Flambda2_types.Typing_env
 
 let _test_recursive_meet () =
-  let env = TE.create ~resolver:(fun _ -> None) ~machine_width:Sixty_four in
+  let env = TE.create ~resolver:(fun _ -> None) in
   let var_x = Variable.create "x" Flambda_kind.value in
   let var_y = Variable.create "y" Flambda_kind.value in
   let var_z = Variable.create "z" Flambda_kind.value in
@@ -31,7 +31,6 @@ let _test_recursive_meet () =
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       Alloc_mode.For_types.heap
       ~fields:[alias name]
-      ~machine_width:Sixty_four
   in
   let env = TE.add_equation env n_x (mk_block_type n_y) in
   let env = TE.add_equation env n_y (mk_block_type n_z) in
@@ -40,13 +39,13 @@ let _test_recursive_meet () =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_v; alias n_v]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let ty2 =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_x; alias n_y]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   Format.eprintf "Environment: %a@." TE.print env;
   match T.meet env ty1 ty2 with
@@ -56,7 +55,7 @@ let _test_recursive_meet () =
   | Bottom -> Format.eprintf "Bottom@."
 
 let _test_bottom_detection () =
-  let env = TE.create ~resolver:(fun _ -> None) ~machine_width:Sixty_four in
+  let env = TE.create ~resolver:(fun _ -> None) in
   let var_x = Variable.create "x" Flambda_kind.value in
   let n_x = Name.var var_x in
   let nb_x = Bound_name.create n_x Name_mode.normal in
@@ -64,20 +63,19 @@ let _test_bottom_detection () =
   let alias name = T.alias_type_of Flambda_kind.value (Simple.name name) in
   let const n =
     T.alias_type_of Flambda_kind.value
-      (Simple.const
-         (Reg_width_const.const_int (Target_ocaml_int.of_int Sixty_four n)))
+      (Simple.const (Reg_width_const.const_int (Target_ocaml_int.of_int n)))
   in
   let ty1 =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_x; alias n_x]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let ty2 =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[const 0; const 1]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   Format.eprintf "Environment: %a@." TE.print env;
   match T.meet env ty1 ty2 with
@@ -87,7 +85,7 @@ let _test_bottom_detection () =
   | Bottom -> Format.eprintf "Bottom@."
 
 let _test_bottom_recursive () =
-  let env = TE.create ~resolver:(fun _ -> None) ~machine_width:Sixty_four in
+  let env = TE.create ~resolver:(fun _ -> None) in
   let var_x = Variable.create "x" Flambda_kind.value in
   let n_x = Name.var var_x in
   let nb_x = Bound_name.create n_x Name_mode.normal in
@@ -95,27 +93,26 @@ let _test_bottom_recursive () =
   let alias name = T.alias_type_of Flambda_kind.value (Simple.name name) in
   let const n =
     T.alias_type_of Flambda_kind.value
-      (Simple.const
-         (Reg_width_const.const_int (Target_ocaml_int.of_int Sixty_four n)))
+      (Simple.const (Reg_width_const.const_int (Target_ocaml_int.of_int n)))
   in
   let ty_x =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[T.unknown Flambda_kind.value; alias n_x]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let env = TE.add_equation env n_x ty_x in
   let ty_cell2 =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[const 1; T.unknown Flambda_kind.value]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let ty_cell1 =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[const 0; ty_cell2]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   Format.eprintf "Environment: %a@." TE.print env;
   match T.meet env (alias n_x) ty_cell1 with
@@ -128,7 +125,7 @@ let _test_bottom_recursive () =
     Format.eprintf "Bottom@."
 
 let test_double_recursion () =
-  let env = TE.create ~resolver:(fun _ -> None) ~machine_width:Sixty_four in
+  let env = TE.create ~resolver:(fun _ -> None) in
   let var_x = Variable.create "x" Flambda_kind.value in
   let var_y = Variable.create "y" Flambda_kind.value in
   let var_z = Variable.create "z" Flambda_kind.value in
@@ -146,19 +143,19 @@ let test_double_recursion () =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_x; alias n_y; alias n_z]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let ty_y =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_y; alias n_z; alias n_x]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let ty_z =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_z; alias n_x; alias n_y]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let env = TE.add_equation env n_x ty_x in
   let env = TE.add_equation env n_y ty_y in
@@ -175,8 +172,7 @@ let test_precision_loss () =
      order to avoid loss of precision -- we expect the second field of the block
      to have the singleton `{ 1 }` as a type, but with the DFS meet strategy it
      has the pair `{ 0, 1 }` as a type instead). *)
-  let env = TE.create ~resolver:(fun _ -> None) ~machine_width:Sixty_four in
-  let machine_width = TE.machine_width env in
+  let env = TE.create ~resolver:(fun _ -> None) in
   let var_x = Variable.create "x" Flambda_kind.value in
   let var_y = Variable.create "y" Flambda_kind.value in
   let var_z = Variable.create "z" Flambda_kind.value in
@@ -192,26 +188,25 @@ let test_precision_loss () =
   let alias name = T.alias_type_of Flambda_kind.value (Simple.name name) in
   let one_of ints =
     T.these_tagged_immediates
-      (Target_ocaml_int.Set.of_list
-         (List.map (Target_ocaml_int.of_int machine_width) ints))
+      (Target_ocaml_int.Set.of_list (List.map Target_ocaml_int.of_int ints))
   in
   let ty_x =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_y; T.any_value]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let ty_y =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[alias n_z; one_of [0; 1]]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let ty_z =
     T.immutable_block ~is_unique:false Tag.zero
       ~shape:(Flambda_kind.Block_shape.Scannable Value_only)
       ~fields:[T.any_value; one_of [1; 2]]
-      Alloc_mode.For_types.heap ~machine_width:Sixty_four
+      Alloc_mode.For_types.heap
   in
   let env = TE.add_equation env n_x ty_x in
   let env = TE.add_equation env n_y ty_y in
@@ -224,6 +219,7 @@ let test_precision_loss () =
   | Bottom -> Format.eprintf "Bottom@."
 
 let _ =
+  Flambda2_ui.Flambda_features.set_machine_width Sixty_four;
   let comp_unit =
     let linkage_name = Compilation_unit.Name.of_string "camlTest" in
     Compilation_unit.create Compilation_unit.Prefix.empty linkage_name

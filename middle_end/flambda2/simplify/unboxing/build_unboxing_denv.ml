@@ -54,7 +54,6 @@ let rec denv_of_decision denv ~param_var (decision : U.decision) : DE.t =
     let shape =
       T.immutable_block ~is_unique:false tag ~shape ~fields:field_types
         (Alloc_mode.For_types.unknown ())
-        ~machine_width:(DE.machine_width denv)
     in
     let denv = add_equation_on_var denv param_var shape in
     List.fold_left
@@ -198,8 +197,8 @@ let rec denv_of_decision denv ~param_var (decision : U.decision) : DE.t =
           denv )
     in
     let shape =
-      T.variant ~machine_width:(DE.machine_width denv) ~const_ctors
-        ~non_const_ctors ~is_int ~get_tag:(Some tag.param) ~extensions
+      T.variant ~const_ctors ~non_const_ctors ~is_int ~get_tag:(Some tag.param)
+        ~extensions
         (Alloc_mode.For_types.unknown ())
     in
     let denv = add_equation_on_var denv param_var shape in

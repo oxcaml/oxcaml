@@ -115,11 +115,10 @@ let these_tagged_immediates0 imms =
 
 let these_tagged_immediates imms = these_tagged_immediates0 imms
 
-let any_tagged_bool ~machine_width =
-  these_tagged_immediates (Target_ocaml_int.all_bools machine_width)
+let any_tagged_bool () = these_tagged_immediates (Target_ocaml_int.all_bools ())
 
-let any_naked_bool ~machine_width =
-  TG.these_naked_immediates (Target_ocaml_int.all_bools machine_width)
+let any_naked_bool () =
+  TG.these_naked_immediates (Target_ocaml_int.all_bools ())
 
 let this_boxed_float32 f alloc_mode =
   TG.box_float32 (TG.this_naked_float32 f) alloc_mode
@@ -218,22 +217,21 @@ let any_block =
     ~immediates:(Known TG.bottom_naked_immediate) ~blocks:Unknown ~is_int:None
     ~get_tag:None ~extensions:No_extensions
 
-let blocks_with_these_tags ~machine_width tags alloc_mode : _ Or_unknown.t =
+let blocks_with_these_tags tags alloc_mode : _ Or_unknown.t =
   if not (Tag.Set.for_all Tag.is_structured_block tags)
   then Unknown
   else
     let tags = Tag.Map.of_set (fun _ -> Or_unknown.Unknown) tags in
     let blocks =
-      TG.Row_like_for_blocks.create_blocks_with_these_tags ~machine_width tags
-        alloc_mode
+      TG.Row_like_for_blocks.create_blocks_with_these_tags tags alloc_mode
     in
     Known
       (TG.create_variant ~is_unique:false
          ~immediates:(Known TG.bottom_naked_immediate) ~blocks:(Known blocks)
          ~is_int:None ~get_tag:None ~extensions:No_extensions)
 
-let immutable_block ~machine_width ~is_unique tag ~shape alloc_mode ~fields =
-  match Target_ocaml_int.of_int_option machine_width (List.length fields) with
+let immutable_block ~is_unique tag ~shape alloc_mode ~fields =
+  match Target_ocaml_int.of_int_option (List.length fields) with
   | None ->
     (* CR-someday mshinwell: This should be a special kind of error. *)
     Misc.fatal_error "Block too long for target"
@@ -241,13 +239,12 @@ let immutable_block ~machine_width ~is_unique tag ~shape alloc_mode ~fields =
     TG.create_variant ~is_unique ~immediates:(Known TG.bottom_naked_immediate)
       ~blocks:
         (Known
-           (TG.Row_like_for_blocks.create ~machine_width ~shape
-              ~field_tys:fields (Closed tag) alloc_mode))
+           (TG.Row_like_for_blocks.create ~shape ~field_tys:fields (Closed tag)
+              alloc_mode))
       ~is_int:None ~get_tag:None ~extensions:No_extensions
 
-let immutable_block_non_null ~machine_width ~is_unique tag ~shape alloc_mode
-    ~fields =
-  match Target_ocaml_int.of_int_option machine_width (List.length fields) with
+let immutable_block_non_null ~is_unique tag ~shape alloc_mode ~fields =
+  match Target_ocaml_int.of_int_option (List.length fields) with
   | None ->
     (* CR-someday mshinwell: This should be a special kind of error. *)
     Misc.fatal_error "Block too long for target"
@@ -256,12 +253,11 @@ let immutable_block_non_null ~machine_width ~is_unique tag ~shape alloc_mode
       ~immediates:(Known TG.bottom_naked_immediate)
       ~blocks:
         (Known
-           (TG.Row_like_for_blocks.create ~machine_width ~shape
-              ~field_tys:fields (Closed tag) alloc_mode))
+           (TG.Row_like_for_blocks.create ~shape ~field_tys:fields (Closed tag)
+              alloc_mode))
       ~extensions:No_extensions ~is_int:None ~get_tag:None
 
-let immutable_block_with_size_at_least ~machine_width ~tag ~n ~shape
-    ~field_n_minus_one =
+let immutable_block_with_size_at_least ~tag ~n ~shape ~field_n_minus_one =
   let n = Target_ocaml_int.to_int n in
   let field_tys =
     List.init n (fun index ->
@@ -274,13 +270,12 @@ let immutable_block_with_size_at_least ~machine_width ~tag ~n ~shape
     ~immediates:(Known TG.bottom_naked_immediate)
     ~blocks:
       (Known
-         (TG.Row_like_for_blocks.create ~machine_width ~shape ~field_tys
-            (Open tag)
+         (TG.Row_like_for_blocks.create ~shape ~field_tys (Open tag)
             (Alloc_mode.For_types.unknown ())))
     ~is_int:None ~get_tag:None ~extensions:No_extensions
 
-let variant ~machine_width ~const_ctors ~non_const_ctors ~is_int ~get_tag
-    ~extensions alloc_mode =
+let variant ~const_ctors ~non_const_ctors ~is_int ~get_tag ~extensions
+    alloc_mode =
   let blocks =
     let shape_and_field_tys_by_tag =
       Tag.Scannable.Map.fold
@@ -289,13 +284,13 @@ let variant ~machine_width ~const_ctors ~non_const_ctors ~is_int ~get_tag
             non_const_ctors)
         non_const_ctors Tag.Map.empty
     in
-    TG.Row_like_for_blocks.create_exactly_multiple ~machine_width
-      ~shape_and_field_tys_by_tag alloc_mode
+    TG.Row_like_for_blocks.create_exactly_multiple ~shape_and_field_tys_by_tag
+      alloc_mode
   in
   TG.create_variant ~is_unique:false ~immediates:(Known const_ctors)
     ~blocks:(Known blocks) ~is_int ~get_tag ~extensions
 
-let variant_non_null ~machine_width ~const_ctors ~non_const_ctors alloc_mode =
+let variant_non_null ~const_ctors ~non_const_ctors alloc_mode =
   let blocks =
     let shape_and_field_tys_by_tag =
       Tag.Scannable.Map.fold
@@ -303,8 +298,8 @@ let variant_non_null ~machine_width ~const_ctors ~non_const_ctors alloc_mode =
           Tag.Map.add (Tag.Scannable.to_tag tag) ty non_const_ctors)
         non_const_ctors Tag.Map.empty
     in
-    TG.Row_like_for_blocks.create_exactly_multiple ~machine_width
-      ~shape_and_field_tys_by_tag alloc_mode
+    TG.Row_like_for_blocks.create_exactly_multiple ~shape_and_field_tys_by_tag
+      alloc_mode
   in
   TG.Head_of_kind_value_non_null.create_variant ~is_unique:false
     ~immediates:(Known const_ctors) ~blocks:(Known blocks)
@@ -491,7 +486,7 @@ let mutable_array_non_null ~element_kind ~length alloc_mode =
     ~length Unknown alloc_mode
 
 let rec unknown_with_subkind ?(alloc_mode = Alloc_mode.For_types.unknown ())
-    ~machine_width (kind : Flambda_kind.With_subkind.t) =
+    (kind : Flambda_kind.With_subkind.t) =
   (* CR mshinwell: use [alloc_mode] more *)
   match Flambda_kind.With_subkind.kind kind with
   | Naked_number Naked_immediate -> TG.any_naked_immediate
@@ -534,18 +529,15 @@ let rec unknown_with_subkind ?(alloc_mode = Alloc_mode.For_types.unknown ())
                 Or_unknown.Known
                   ( shape,
                     List.map
-                      (fun subkind ->
-                        unknown_with_subkind ~machine_width subkind)
+                      (fun subkind -> unknown_with_subkind subkind)
                       fields ))
             non_consts
         in
-        Ok
-          (variant_non_null ~machine_width ~const_ctors ~non_const_ctors
-             alloc_mode)
+        Ok (variant_non_null ~const_ctors ~non_const_ctors alloc_mode)
       | Float_block { num_fields } ->
         Ok
-          (immutable_block_non_null ~machine_width ~is_unique:false
-             Tag.double_array_tag ~shape:Flambda_kind.Block_shape.Float_record
+          (immutable_block_non_null ~is_unique:false Tag.double_array_tag
+             ~shape:Flambda_kind.Block_shape.Float_record
              ~fields:(List.init num_fields (fun _ -> TG.any_naked_float))
              alloc_mode)
       | Float_array ->
@@ -634,7 +626,5 @@ let rec unknown_with_subkind ?(alloc_mode = Alloc_mode.For_types.unknown ())
     in
     TG.create_from_head_value { non_null; is_null }
 
-let unknown_types_from_arity ?alloc_mode ~machine_width arity =
-  List.map
-    (unknown_with_subkind ?alloc_mode ~machine_width)
-    (Flambda_arity.unarize arity)
+let unknown_types_from_arity ?alloc_mode arity =
+  List.map (unknown_with_subkind ?alloc_mode) (Flambda_arity.unarize arity)

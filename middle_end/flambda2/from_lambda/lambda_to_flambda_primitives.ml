@@ -21,12 +21,12 @@ module I_or_f = K.Standard_int_or_float
 module L = Lambda
 module P = Flambda_primitive
 
-let supports_64_bit_primitives machine_width =
-  Target_system.Machine_width.is_64_bit machine_width
+let supports_64_bit_primitives () =
+  Target_system.Machine_width.is_64_bit (Flambda_features.machine_width ())
   || Clflags.target_is_jsir ()
 
-let needs_64_bit_target ~machine_width prim dbg =
-  if not (supports_64_bit_primitives machine_width)
+let needs_64_bit_target prim dbg =
+  if not (supports_64_bit_primitives ())
   then
     Misc.fatal_errorf
       "Primitive %a is not yet supported on 32-bit targets (this is not \
@@ -122,7 +122,7 @@ let convert_init_or_assign (i_or_a : L.initialization_or_assignment) :
   | Root_initialization ->
     Misc.fatal_error "[Root_initialization] should not appear in Flambda input"
 
-let convert_block_shape ~machine_width (shape : L.block_shape) ~num_fields =
+let convert_block_shape (shape : L.block_shape) ~num_fields =
   match shape with
   | All_value -> List.init num_fields (fun _field -> K.With_subkind.any_value)
   | Shape shape ->
@@ -130,8 +130,7 @@ let convert_block_shape ~machine_width (shape : L.block_shape) ~num_fields =
        products of values into individual value fields. *)
     let rec collect_value_fields acc (elem : unit L.mixed_block_element) =
       match elem with
-      | Value vk ->
-        K.With_subkind.from_lambda_value_kind ~machine_width vk :: acc
+      | Value vk -> K.With_subkind.from_lambda_value_kind vk :: acc
       | Void -> acc
       | Product elts -> Array.fold_left collect_value_fields acc elts
       | Float_boxed ()
@@ -805,13 +804,16 @@ let check_bound ~(index_kind : Lambda.array_index_kind) ~(bound_kind : I.t)
    the target architecture.
 
    It is equivalent to the `max_or_zero` function in `cmm_helpers.ml` *)
-let max_with_zero ~machine_width x =
-  let size_int = Target_system.Machine_width.size_in_bytes machine_width in
+let max_with_zero x =
+  let size_int =
+    Target_system.Machine_width.size_in_bytes
+      (Flambda_features.machine_width ())
+  in
   let register_bitsize_minus_one =
     H.Simple
       (Simple.const
          (Reg_width_const.naked_immediate
-            (Target_ocaml_int.of_int machine_width ((size_int * 8) - 1))))
+            (Target_ocaml_int.of_int ((size_int * 8) - 1))))
   in
   let sign =
     H.Prim
@@ -820,8 +822,7 @@ let max_with_zero ~machine_width x =
   let minus_one =
     H.Simple
       (Simple.const
-         (Reg_width_const.naked_nativeint
-            (Targetint_32_64.of_int machine_width (-1))))
+         (Reg_width_const.naked_nativeint (Targetint_32_64.of_int (-1))))
   in
   let sign_negation =
     H.Prim (Binary (Int_arith (Naked_nativeint, Xor), sign, minus_one))
@@ -832,13 +833,10 @@ let max_with_zero ~machine_width x =
   ret
 
 (* actual (strict) upper bound for an index in a string-like read/write *)
-let actual_max_length_for_string_like_access_as_nativeint ~machine_width
-    ~access_len length =
+let actual_max_length_for_string_like_access_as_nativeint ~access_len length =
   (* offset to subtract from the length depending on the size of the
      read/write *)
-  let length_offset_of_size size =
-    Targetint_32_64.of_int machine_width (size - 1)
-  in
+  let length_offset_of_size size = Targetint_32_64.of_int (size - 1) in
   (* We need to convert the length into a naked_nativeint because the optimised
      version of the max_with_zero function needs to be on machine-width integers
      to work (or at least on an integer number of bytes to work). *)
@@ -857,64 +855,60 @@ let actual_max_length_for_string_like_access_as_nativeint ~machine_width
              length,
              Simple (Simple.const (Reg_width_const.naked_nativeint offset)) ))
     in
-    max_with_zero ~machine_width reduced_length
+    max_with_zero reduced_length
 
 (* String-like validity conditions *)
 
-let string_like_access_validity_condition ~machine_width ~access_len ~length
-    ~index_kind index : H.expr_primitive =
+let string_like_access_validity_condition ~access_len ~length ~index_kind index
+    : H.expr_primitive =
   check_bound ~index_kind ~bound_kind:Naked_nativeint ~index
     ~bound:
-      (actual_max_length_for_string_like_access_as_nativeint ~machine_width
-         ~access_len length)
+      (actual_max_length_for_string_like_access_as_nativeint ~access_len length)
 
-let string_or_bytes_access_validity_condition ~machine_width str kind
-    ~access_len ~index_kind index : H.expr_primitive =
-  string_like_access_validity_condition ~index_kind index ~machine_width
-    ~access_len
+let string_or_bytes_access_validity_condition str kind ~access_len ~index_kind
+    index : H.expr_primitive =
+  string_like_access_validity_condition ~index_kind index ~access_len
     ~length:(Prim (Unary (String_length kind, str)))
 
-let bigstring_access_validity_condition ~machine_width big_str access_len
-    ~index_kind index : H.expr_primitive =
-  string_like_access_validity_condition ~index_kind index ~machine_width
-    ~access_len
+let bigstring_access_validity_condition big_str access_len ~index_kind index :
+    H.expr_primitive =
+  string_like_access_validity_condition ~index_kind index ~access_len
     ~length:(bigarray_dim_bound big_str 1)
 
-let bigstring_alignment_validity_condition ~machine_width bstr alignment
-    tagged_index : H.expr_primitive =
+let bigstring_alignment_validity_condition bstr alignment tagged_index :
+    H.expr_primitive =
   Binary
     ( Int_comp (I.Naked_immediate, Yielding_bool Eq),
       Prim
         (Binary (Bigarray_get_alignment alignment, bstr, untag_int tagged_index)),
-      Simple (Simple.untagged_const_zero machine_width) )
+      Simple (Simple.untagged_const_zero ()) )
 
-let checked_string_or_bytes_access ~dbg ~machine_width ~access_len ~align
-    ~primitive kind string ~index_kind index =
+let checked_string_or_bytes_access ~dbg ~access_len ~align ~primitive kind
+    string ~index_kind index =
   assert (align = 0);
   checked_access ~dbg ~primitive
     ~conditions:
-      [ string_or_bytes_access_validity_condition ~machine_width string kind
-          ~access_len ~index_kind index ]
+      [ string_or_bytes_access_validity_condition string kind ~access_len
+          ~index_kind index ]
 
-let checked_bigstring_access ~dbg ~machine_width ~access_len ~align ~primitive
-    arg1 ~index_kind arg2 =
+let checked_bigstring_access ~dbg ~access_len ~align ~primitive arg1 ~index_kind
+    arg2 =
   let primitive =
     match align > 0 with
     | true ->
       checked_alignment ~dbg ~primitive
         ~conditions:
-          [ bigstring_alignment_validity_condition ~machine_width arg1 align
+          [ bigstring_alignment_validity_condition arg1 align
               (convert_index_to_tagged_int ~index:arg2 ~index_kind) ]
     | false -> primitive
   in
   checked_access ~dbg ~primitive
     ~conditions:
-      [ bigstring_access_validity_condition ~machine_width arg1 access_len
-          ~index_kind arg2 ]
+      [bigstring_access_validity_condition arg1 access_len ~index_kind arg2]
 
 (* String-like loads *)
 let string_like_load ~dbg ~checks
-    ~(access_size : Flambda_primitive.string_accessor_width) ~machine_width
+    ~(access_size : Flambda_primitive.string_accessor_width)
     (kind : P.string_like_value) mode ~boxed_or_tagged string ~index_kind index
     ~current_alloc_region ~current_region =
   let unsafe_load =
@@ -971,8 +965,8 @@ let string_like_load ~dbg ~checks
       | Bytes -> checked_string_or_bytes_access Bytes
       | Bigstring -> checked_bigstring_access
     in
-    check_access ~dbg ~machine_width ~access_len:len ~align
-      ~primitive:unsafe_load string ~index_kind index
+    check_access ~dbg ~access_len:len ~align ~primitive:unsafe_load string
+      ~index_kind index
 
 let get_header obj mode ~current_alloc_region ~current_region =
   let wrap hd =
@@ -982,7 +976,7 @@ let get_header obj mode ~current_alloc_region ~current_region =
 
 (* Bytes-like set *)
 let bytes_like_set ~dbg ~checks
-    ~(access_size : Flambda_primitive.string_accessor_width) ~machine_width
+    ~(access_size : Flambda_primitive.string_accessor_width)
     (kind : P.bytes_like_value) ~boxed_or_tagged bytes ~index_kind index
     new_value =
   let unsafe_set =
@@ -1011,8 +1005,8 @@ let bytes_like_set ~dbg ~checks
       | Bytes -> checked_string_or_bytes_access Bytes
       | Bigstring -> checked_bigstring_access
     in
-    check_access ~dbg ~machine_width ~access_len:len ~align
-      ~primitive:unsafe_set bytes ~index_kind index
+    check_access ~dbg ~access_len:len ~align ~primitive:unsafe_set bytes
+      ~index_kind index
 
 (* Array bounds checks *)
 
@@ -1038,9 +1032,9 @@ let bytes_like_set ~dbg ~checks
 
 (* CR mshinwell: When considering vectors and unboxed products, we should think
    again about whether the abstractions/concepts here can be improved. *)
-let multiple_word_array_access_validity_condition array ~machine_width
-    array_length_kind (index_kind : L.array_index_kind)
-    ~num_consecutive_elements_being_accessed ~index =
+let multiple_word_array_access_validity_condition array array_length_kind
+    (index_kind : L.array_index_kind) ~num_consecutive_elements_being_accessed
+    ~index =
   let width_in_scalars_per_access =
     P.Array_kind_for_length.width_in_scalars array_length_kind
   in
@@ -1078,7 +1072,7 @@ let multiple_word_array_access_validity_condition array ~machine_width
                length_untagged,
                Simple
                  (Simple.untagged_const_int
-                    (Target_ocaml_int.of_int machine_width
+                    (Target_ocaml_int.of_int
                        (num_consecutive_elements_being_accessed - 1))) ))
     in
     (* We need to convert the length into a naked_nativeint because the
@@ -1091,9 +1085,7 @@ let multiple_word_array_access_validity_condition array ~machine_width
            ( Num_conv { src = Naked_immediate; dst = Naked_nativeint },
              reduced_length_untagged ))
     in
-    let nativeint_bound =
-      max_with_zero ~machine_width reduced_length_nativeint
-    in
+    let nativeint_bound = max_with_zero reduced_length_nativeint in
     let nativeint_bound : H.simple_or_prim =
       if width_in_scalars_per_access = 1
       then nativeint_bound
@@ -1108,8 +1100,7 @@ let multiple_word_array_access_validity_condition array ~machine_width
                Simple
                  (Simple.const
                     (Reg_width_const.naked_nativeint
-                       (Targetint_32_64.of_int machine_width
-                          width_in_scalars_per_access))) ))
+                       (Targetint_32_64.of_int width_in_scalars_per_access))) ))
     in
     check_bound ~index_kind ~bound_kind:Naked_nativeint ~index
       ~bound:nativeint_bound
@@ -1118,7 +1109,7 @@ let multiple_word_array_access_validity_condition array ~machine_width
 (* CR mshinwell: it seems like these could be folded into the normal array
    load/store functions below *)
 
-let array_vector_access_validity_condition array ~machine_width
+let array_vector_access_validity_condition array
     ~(vec_kind : Vector_types.Kind.t) (array_kind : P.Array_kind.t) ~index_kind
     index =
   let size_of_element =
@@ -1147,21 +1138,20 @@ let array_vector_access_validity_condition array ~machine_width
   let num_consecutive_elements_being_accessed =
     (size_of_access + (size_of_element - 1)) / size_of_element
   in
-  multiple_word_array_access_validity_condition array ~machine_width
-    (Array_kind array_kind) index_kind ~num_consecutive_elements_being_accessed
-    ~index
+  multiple_word_array_access_validity_condition array (Array_kind array_kind)
+    index_kind ~num_consecutive_elements_being_accessed ~index
 
-let check_array_vector_access ~dbg ~machine_width ~array array_kind ~index_kind
-    ~index ~vec_kind primitive : H.expr_primitive =
+let check_array_vector_access ~dbg ~array array_kind ~index_kind ~index
+    ~vec_kind primitive : H.expr_primitive =
   checked_access ~primitive
     ~conditions:
-      [ array_vector_access_validity_condition ~machine_width ~vec_kind array
-          array_kind ~index_kind index ]
+      [ array_vector_access_validity_condition ~vec_kind array array_kind
+          ~index_kind index ]
     ~dbg
 
-let array_like_load_vec ~dbg ~machine_width ~unsafe ~mode ~boxed
-    ~current_alloc_region ~current_region ~(vec_kind : Vector_types.Kind.t)
-    array_kind array ~index_kind index =
+let array_like_load_vec ~dbg ~unsafe ~mode ~boxed ~current_alloc_region
+    ~current_region ~(vec_kind : Vector_types.Kind.t) array_kind array
+    ~index_kind index =
   let load_kind, box =
     match vec_kind with
     | Vec128 -> P.Array_load_kind.Naked_vec128s, box_vec128
@@ -1180,12 +1170,11 @@ let array_like_load_vec ~dbg ~machine_width ~unsafe ~mode ~boxed
   if unsafe
   then primitive
   else
-    check_array_vector_access ~dbg ~machine_width ~array array_kind ~index_kind
-      ~index ~vec_kind primitive
+    check_array_vector_access ~dbg ~array array_kind ~index_kind ~index
+      ~vec_kind primitive
 
-let array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-    ~(vec_kind : Vector_types.Kind.t) array_kind array ~index_kind index
-    new_value =
+let array_like_set_vec ~dbg ~unsafe ~boxed ~(vec_kind : Vector_types.Kind.t)
+    array_kind array ~index_kind index new_value =
   let set_kind, unbox =
     match vec_kind with
     | Vec128 -> P.Array_set_kind.Naked_vec128s, unbox_vec128
@@ -1200,8 +1189,8 @@ let array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
   if unsafe
   then primitive
   else
-    check_array_vector_access ~dbg ~machine_width ~array array_kind ~index_kind
-      ~index ~vec_kind primitive
+    check_array_vector_access ~dbg ~array array_kind ~index_kind ~index
+      ~vec_kind primitive
 
 (* Bigarray accesses *)
 let bigarray_box_or_tag_raw_value_to_read kind alloc_mode =
@@ -1279,7 +1268,7 @@ let bigarray_unbox_or_untag_value_to_store kind =
    is done in the validity check, and one in the final offset computation,
    whereas cmmgen let-binds this access. It might matter for the performance,
    although the processor cache might make it not matter at all. *)
-let bigarray_indexing ~machine_width layout b args =
+let bigarray_indexing layout b args =
   let num_dim = List.length args in
   let rec aux dim delta_dim = function
     | [] -> assert false
@@ -1321,45 +1310,43 @@ let bigarray_indexing ~machine_width layout b args =
              (Binary
                 ( Int_arith (I.Tagged_immediate, Sub),
                   idx,
-                  H.Simple
-                    (Simple.const_int (Target_ocaml_int.one machine_width)) )))
+                  H.Simple (Simple.const_int (Target_ocaml_int.one ())) )))
          args)
 
-let bigarray_access ~machine_width ~dbg ~unsafe ~access layout b indexes =
+let bigarray_access ~dbg ~unsafe ~access layout b indexes =
   let num_dim = List.length indexes in
-  let checks, offset = bigarray_indexing ~machine_width layout b indexes in
+  let checks, offset = bigarray_indexing layout b indexes in
   let primitive = access num_dim offset in
   if unsafe
   then primitive
   else checked_access ~dbg ~conditions:checks ~primitive
 
-let bigarray_load ~machine_width ~dbg ~unsafe kind layout b indexes =
+let bigarray_load ~dbg ~unsafe kind layout b indexes =
   let access num_dim offset =
     H.Binary (Bigarray_load (num_dim, kind, layout), b, offset)
   in
-  bigarray_access ~machine_width ~dbg ~unsafe ~access layout b indexes
+  bigarray_access ~dbg ~unsafe ~access layout b indexes
 
-let bigarray_set ~machine_width ~dbg ~unsafe kind layout b indexes value =
+let bigarray_set ~dbg ~unsafe kind layout b indexes value =
   let access num_dim offset =
     H.Ternary (Bigarray_set (num_dim, kind, layout), b, offset, value)
   in
-  bigarray_access ~machine_width ~dbg ~unsafe ~access layout b indexes
+  bigarray_access ~dbg ~unsafe ~access layout b indexes
 
 (* Array accesses *)
 let array_access_validity_condition array array_kind index
-    ~(index_kind : L.array_index_kind) ~machine_width =
-  [ multiple_word_array_access_validity_condition array ~machine_width
-      array_kind index_kind ~num_consecutive_elements_being_accessed:1 ~index ]
+    ~(index_kind : L.array_index_kind) =
+  [ multiple_word_array_access_validity_condition array array_kind index_kind
+      ~num_consecutive_elements_being_accessed:1 ~index ]
 
-let check_array_access ~dbg ~array array_kind ~index ~index_kind ~machine_width
-    primitive : H.expr_primitive =
+let check_array_access ~dbg ~array array_kind ~index ~index_kind primitive :
+    H.expr_primitive =
   checked_access ~primitive
     ~conditions:
-      (array_access_validity_condition array array_kind index ~index_kind
-         ~machine_width)
+      (array_access_validity_condition array array_kind index ~index_kind)
     ~dbg
 
-let compute_array_indexes ~machine_width ~index ~num_elts =
+let compute_array_indexes ~index ~num_elts =
   if num_elts <= 0 then Misc.fatal_errorf "Illegal num_elts value: %d" num_elts;
   List.init num_elts (fun offset ->
       assert (offset >= 0);
@@ -1370,13 +1357,11 @@ let compute_array_indexes ~machine_width ~index ~num_elts =
           (Binary
              ( Int_arith (Tagged_immediate, Add),
                index,
-               Simple
-                 (Simple.const_int
-                    (Target_ocaml_int.of_int machine_width offset)) )))
+               Simple (Simple.const_int (Target_ocaml_int.of_int offset)) )))
 
-let rec array_load_unsafe ~machine_width ~array ~index
-    ~(mut : Lambda.mutable_flag) array_kind (array_ref_kind : Array_ref_kind.t)
-    ~current_alloc_region ~current_region : H.expr_primitive list =
+let rec array_load_unsafe ~array ~index ~(mut : Lambda.mutable_flag) array_kind
+    (array_ref_kind : Array_ref_kind.t) ~current_alloc_region ~current_region :
+    H.expr_primitive list =
   (* CR mshinwell/ncourant: can we avoid taking [array_kind] here? *)
   let mut' : Mutability.t =
     match mut with
@@ -1413,21 +1398,18 @@ let rec array_load_unsafe ~machine_width ~array ~index
     let unarized = List.concat_map unarize_kind array_ref_kinds in
     let index : H.expr_primitive =
       let multiplier =
-        List.length unarized
-        |> Target_ocaml_int.of_int machine_width
-        |> Simple.const_int
+        List.length unarized |> Target_ocaml_int.of_int |> Simple.const_int
       in
       Binary (Int_arith (Tagged_immediate, Mul), index, Simple multiplier)
     in
     let indexes =
       (* Reminder: all of the unarized components are machine word width. *)
-      compute_array_indexes ~machine_width ~index:(Prim index)
-        ~num_elts:(List.length unarized)
+      compute_array_indexes ~index:(Prim index) ~num_elts:(List.length unarized)
     in
     List.concat_map
       (fun (index, array_ref_kind) ->
-        array_load_unsafe ~machine_width ~array ~index ~mut array_kind
-          array_ref_kind ~current_alloc_region ~current_region)
+        array_load_unsafe ~array ~index ~mut array_kind array_ref_kind
+          ~current_alloc_region ~current_region)
       (List.combine indexes unarized)
   | No_float_array_opt
       (( Immediates | Gc_ignorable_values | Values | Naked_floats
@@ -1455,13 +1437,13 @@ let rec array_load_unsafe ~machine_width ~array ~index
     in
     [Binary (Array_load (array_kind, array_load_kind, mut'), array, index)]
 
-let array_load_unsafe ~machine_width ~array ~index ~mut array_kind
-    array_load_kind ~current_alloc_region ~current_region =
-  array_load_unsafe ~machine_width ~array ~index ~mut array_kind array_load_kind
+let array_load_unsafe ~array ~index ~mut array_kind array_load_kind
+    ~current_alloc_region ~current_region =
+  array_load_unsafe ~array ~index ~mut array_kind array_load_kind
     ~current_alloc_region ~current_region
   |> H.maybe_create_unboxed_product
 
-let rec array_set_unsafe ~machine_width dbg ~array ~index array_kind
+let rec array_set_unsafe dbg ~array ~index array_kind
     (array_set_kind : Array_set_kind.t) ~new_values : H.expr_primitive list =
   let[@local] normal_case array_set_kind new_values =
     match new_values with
@@ -1500,16 +1482,13 @@ let rec array_set_unsafe ~machine_width dbg ~array ~index array_kind
     let unarized = List.concat_map unarize_kind array_set_kinds in
     let index : H.expr_primitive =
       let multiplier =
-        List.length unarized
-        |> Target_ocaml_int.of_int machine_width
-        |> Simple.const_int
+        List.length unarized |> Target_ocaml_int.of_int |> Simple.const_int
       in
       Binary (Int_arith (Tagged_immediate, Mul), index, Simple multiplier)
     in
     let indexes =
       (* Reminder: all of the unarized components are machine word width. *)
-      compute_array_indexes ~machine_width ~index:(Prim index)
-        ~num_elts:(List.length unarized)
+      compute_array_indexes ~index:(Prim index) ~num_elts:(List.length unarized)
     in
     if List.compare_lengths indexes new_values <> 0
     then
@@ -1520,8 +1499,8 @@ let rec array_set_unsafe ~machine_width dbg ~array ~index array_kind
     [ H.Sequence
         (List.concat_map
            (fun (index, (array_set_kind, new_value)) ->
-             array_set_unsafe ~machine_width dbg ~array ~index array_kind
-               array_set_kind ~new_values:[new_value])
+             array_set_unsafe dbg ~array ~index array_kind array_set_kind
+               ~new_values:[new_value])
            (List.combine indexes (List.combine unarized new_values))) ]
   | No_float_array_opt
       (( Gc_ignorable_values | Values _ | Naked_floats | Naked_float32s
@@ -1545,10 +1524,8 @@ let rec array_set_unsafe ~machine_width dbg ~array ~index array_kind
     | Naked_masks -> normal_case Naked_masks new_values
     | Unboxed_product _ -> assert false)
 
-let array_set_unsafe ~machine_width dbg ~array ~index array_kind array_set_kind
-    ~new_values =
-  array_set_unsafe ~machine_width dbg ~array ~index array_kind array_set_kind
-    ~new_values
+let array_set_unsafe dbg ~array ~index array_kind array_set_kind ~new_values =
+  array_set_unsafe dbg ~array ~index array_kind array_set_kind ~new_values
   |> H.maybe_create_unboxed_product
 
 let[@inline always] match_on_array_ref_kind dbg ~array array_ref_kind f :
@@ -1589,11 +1566,10 @@ let[@inline always] match_on_array_set_kind dbg ~array array_set_kind f :
            a singleton. *)
         [K.With_subkind.tagged_immediate] )
 
-let const ~machine_width width i =
-  Simple.const_int_of_kind ~machine_width (I.to_kind width) i
+let const width i = Simple.const_int_of_kind (I.to_kind width) i
 
-let check_zero_division ~machine_width width arg1 arg2
-    (operator : P.binary_int_arith_op) dbg : H.expr_primitive =
+let check_zero_division width arg1 arg2 (operator : P.binary_int_arith_op) dbg :
+    H.expr_primitive =
   (* CR gbury: try and avoid the unboxing duplication of arg2. (the simplifier
      might cse the duplication away, but it won't be the case for classic
      mode). *)
@@ -1601,18 +1577,14 @@ let check_zero_division ~machine_width width arg1 arg2
     { primitive = Binary (Int_arith (width, operator), arg1, arg2);
       validity_conditions =
         [ Binary
-            ( Int_comp (width, Yielding_bool Neq),
-              arg2,
-              Simple (const ~machine_width width 0) ) ];
+            (Int_comp (width, Yielding_bool Neq), arg2, Simple (const width 0))
+        ];
       failure = Division_by_zero;
       dbg
     }
 
-let opaque ~machine_width layout arg ~middle_end_only : H.expr_primitive list =
-  let kinds =
-    Flambda_arity.unarize
-      (Flambda_arity.from_lambda_list [layout] ~machine_width)
-  in
+let opaque layout arg ~middle_end_only : H.expr_primitive list =
+  let kinds = Flambda_arity.unarize (Flambda_arity.from_lambda_list [layout]) in
   if List.compare_lengths kinds arg <> 0
   then
     Misc.fatal_error
@@ -1752,13 +1724,13 @@ let floating_scalar : P.float_bitwidth -> _ Scalar.t = function
 module MPB = Mixed_product_bytes
 module BC = Mixed_product_bytes.Byte_count
 
-let extract_block_index_offset ~machine_width idx =
+let extract_block_index_offset idx =
   (* Extract the lower MPB.block_index_offset_bits by shifting left to clear the
      gap bits, then logical right shifting back to zero-extend. This is
      equivalent to masking with ((1 << offset_bits) - 1) but avoids creating a
      large constant. *)
   let gap_bits = 64 - MPB.block_index_offset_bits in
-  let shift_amount = H.simple_untagged_int ~machine_width gap_bits in
+  let shift_amount = H.simple_untagged_int gap_bits in
   let shifted_left =
     H.Binary (Int_shift (Naked_int64, Lsl), idx, shift_amount)
   in
@@ -1766,21 +1738,16 @@ let extract_block_index_offset ~machine_width idx =
 
 (* Given an index that points to data of some layout, produce the list of
    offsets needed to access each element *)
-let block_index_access_offsets_and_kinds ~machine_width layout idx =
-  assert (supports_64_bit_primitives machine_width);
+let block_index_access_offsets_and_kinds layout idx =
+  assert (supports_64_bit_primitives ());
   let mbe = L.mixed_block_element_of_layout layout in
   let cts = MPB.count mbe in
-  let kinds =
-    Flambda_arity.unarize
-      (Flambda_arity.from_lambda_list [layout] ~machine_width)
-  in
+  let kinds = Flambda_arity.unarize (Flambda_arity.from_lambda_list [layout]) in
   if MPB.has_value_and_flat cts
   then
-    let offset = extract_block_index_offset ~machine_width idx in
+    let offset = extract_block_index_offset idx in
     let gap =
-      let shift =
-        H.simple_untagged_int ~machine_width MPB.block_index_offset_bits
-      in
+      let shift = H.simple_untagged_int MPB.block_index_offset_bits in
       H.Binary (Int_shift (Naked_int64, Lsr), idx, shift)
     in
     let f (to_left : MPB.t) (mbe : unit L.mixed_block_element) =
@@ -1840,11 +1807,9 @@ let check_single_element offsets kinds =
   then Misc.fatal_error "check_single_element: expected value for atomic op";
   offset, full_kind
 
-let idx_atomic_offset_and_field_kind ~machine_width primitive dbg layout ~idx =
-  needs_64_bit_target ~machine_width primitive dbg;
-  let offsets, kinds =
-    block_index_access_offsets_and_kinds ~machine_width layout idx
-  in
+let idx_atomic_offset_and_field_kind primitive dbg layout ~idx =
+  needs_64_bit_target primitive dbg;
+  let offsets, kinds = block_index_access_offsets_and_kinds layout idx in
   let offset, full_kind = check_single_element offsets kinds in
   let field_kind = P.Block_access_field_kind.from_kind full_kind in
   H.Prim offset, field_kind
@@ -1852,12 +1817,10 @@ let idx_atomic_offset_and_field_kind ~machine_width primitive dbg layout ~idx =
 let null_base : H.simple_or_prim =
   H.Simple (Simple.const Reg_width_const.const_null)
 
-let convert_pget_indirect ~machine_width ~dbg primitive layout
-    (mut : Asttypes.mutable_flag) ~ptr ~idx : H.expr_primitive list =
-  needs_64_bit_target ~machine_width primitive dbg;
-  let offsets, kinds =
-    block_index_access_offsets_and_kinds ~machine_width layout idx
-  in
+let convert_pget_indirect ~dbg primitive layout (mut : Asttypes.mutable_flag)
+    ~ptr ~idx : H.expr_primitive list =
+  needs_64_bit_target primitive dbg;
+  let offsets, kinds = block_index_access_offsets_and_kinds layout idx in
   let reads =
     List.map2
       (fun kind offset -> H.Binary (Read_offset (kind, mut), ptr, Prim offset))
@@ -1865,13 +1828,11 @@ let convert_pget_indirect ~machine_width ~dbg primitive layout
   in
   [H.maybe_create_unboxed_product reads]
 
-let convert_pset_indirect ~machine_width ~dbg primitive write_offset_kind layout
-    mode ~ptr ~idx ~new_values : H.expr_primitive list =
-  needs_64_bit_target ~machine_width primitive dbg;
+let convert_pset_indirect ~dbg primitive write_offset_kind layout mode ~ptr ~idx
+    ~new_values : H.expr_primitive list =
+  needs_64_bit_target primitive dbg;
   let mode = Alloc_mode.For_assignments.from_lambda mode in
-  let offsets, kinds =
-    block_index_access_offsets_and_kinds ~machine_width layout idx
-  in
+  let offsets, kinds = block_index_access_offsets_and_kinds layout idx in
   let writes =
     Misc.Stdlib.List.map3
       (fun kind offset new_value ->
@@ -1893,7 +1854,7 @@ let string_or_bytes_checks (size : Flambda_primitive.string_accessor_width)
       ( ~len:(Flambda_primitive.byte_width_of_string_accessor_width size),
         ~align:0 )
 
-let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
+let mixed_field_index_and_kind ~prim_name index shape =
   let shape =
     Mixed_block_shape.of_mixed_block_elements shape
       ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
@@ -1907,7 +1868,7 @@ let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
       Misc.fatal_errorf "%s: expected mixed block element to be a value"
         prim_name
   in
-  let imm = Target_ocaml_int.of_int machine_width field_index in
+  let imm = Target_ocaml_int.of_int field_index in
   check_non_negative_imm imm prim_name;
   imm, field_kind
 
@@ -1938,13 +1899,11 @@ let block_shape_for_boxing ~prim_name (layout : L.layout) : L.mixed_block_shape
     Misc.fatal_errorf "block_shape_for_boxing: %s: Pbottom layout" prim_name
   | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
 
-let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
-    mutability mode (args : H.simple_or_prim list) : H.expr_primitive list =
+let convert_block_creation ~prim_name tag (shape : L.block_shape) mutability
+    mode (args : H.simple_or_prim list) : H.expr_primitive list =
   match L.mixed_block_of_block_shape shape with
   | None ->
-    let shape =
-      convert_block_shape ~machine_width shape ~num_fields:(List.length args)
-    in
+    let shape = convert_block_shape shape ~num_fields:(List.length args) in
     [Variadic (Make_block (Values (tag, shape), mutability, mode), args)]
   | Some shape ->
     (* Mixed block *)
@@ -1993,7 +1952,7 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     in
     [Variadic (Make_block (Mixed (tag, kind_shape), mutability, mode), args)]
 
-let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
+let convert_block_unboxing tag (shape : L.mixed_block_shape) mut
     (arg : H.simple_or_prim) : H.expr_primitive list =
   let num_elements = Array.length shape in
   let shape =
@@ -2008,8 +1967,7 @@ let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
   let tag = Or_unknown.Known tag in
   let size =
     Or_unknown.Known
-      (Target_ocaml_int.of_int machine_width
-         (Array.length flattened_reordered_shape))
+      (Target_ocaml_int.of_int (Array.length flattened_reordered_shape))
   in
   let all_indices =
     List.init num_elements (fun i ->
@@ -2018,7 +1976,7 @@ let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
   in
   List.map
     (fun index : H.expr_primitive ->
-      let field = Target_ocaml_int.of_int machine_width index in
+      let field = Target_ocaml_int.of_int index in
       let kind =
         H.block_access_kind_of_mixed_field_element ~kind_shape ~tag ~size
           flattened_reordered_shape.(index)
@@ -2027,10 +1985,10 @@ let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
     all_indices
 
 (* Primitive conversion *)
-let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
-    (prim : L.primitive) (args : Simple.t list list) (dbg : Debuginfo.t)
-    ~current_alloc_region ~current_region ~current_ghost_region :
-    H.expr_primitive list =
+let convert_lprim ~big_endian (prim : L.primitive) (args : Simple.t list list)
+    (dbg : Debuginfo.t) ~current_alloc_region ~current_region
+    ~current_ghost_region : H.expr_primitive list =
+  let machine_width = Flambda_features.machine_width () in
   let orig_args = args in
   let args =
     List.map (List.map (fun arg : H.simple_or_prim -> Simple arg)) args
@@ -2055,8 +2013,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       then Mutability.Immutable
       else Mutability.from_lambda mutability
     in
-    convert_block_creation ~machine_width ~prim_name:"Pmakeblock" tag shape
-      mutability mode args
+    convert_block_creation ~prim_name:"Pmakeblock" tag shape mutability mode
+      args
   | Pmakelazyblock lazy_tag, [[arg]] ->
     [Unary (Make_lazy { lazy_tag; alloc_region = current_alloc_region }, arg)]
   | Pmake_unboxed_product layouts, _ ->
@@ -2074,15 +2032,13 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     let field_arity_component =
       (* N.B. The arity of the field being projected may in itself be an unboxed
          product. *)
-      layouts_array.(n)
-      |> Flambda_arity.Component_for_creation.from_lambda ~machine_width
+      layouts_array.(n) |> Flambda_arity.Component_for_creation.from_lambda
     in
     let field_arity = Flambda_arity.create [field_arity_component] in
     let num_fields_prior_to_projected_fields =
       Misc.Stdlib.List.split_at n layouts
       |> fst
-      |> List.map
-           (Flambda_arity.Component_for_creation.from_lambda ~machine_width)
+      |> List.map Flambda_arity.Component_for_creation.from_lambda
       |> Flambda_arity.create |> Flambda_arity.cardinal_unarized
     in
     let num_projected_fields = Flambda_arity.cardinal_unarized field_arity in
@@ -2096,17 +2052,17 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | Parray_element_size_in_bytes array_kind, [_witness] ->
     (* Also see comment in [L.array_element_size_in_bytes] about target word
        size *)
-    needs_64_bit_target ~machine_width prim dbg;
+    needs_64_bit_target prim dbg;
     (* This is implemented as a unary primitive, but from our point of view it's
        actually nullary. *)
     let num_bytes = L.array_element_size_in_bytes array_kind in
-    [Simple (Simple.const_int (Target_ocaml_int.of_int machine_width num_bytes))]
+    [Simple (Simple.const_int (Target_ocaml_int.of_int num_bytes))]
   | Pmake_idx_field pos, [] ->
-    needs_64_bit_target ~machine_width prim dbg;
+    needs_64_bit_target prim dbg;
     let idx_raw_value = Int64.mul (Int64.of_int pos) 8L in
     [H.simple_i64_expr idx_raw_value]
   | Pmake_idx_mixed_field (shape, pos, path), [] ->
-    needs_64_bit_target ~machine_width prim dbg;
+    needs_64_bit_target prim dbg;
     let module W = Mixed_product_bytes.Wrt_path in
     let { W.offset_bytes; gap_bytes } =
       match W.offset_and_gap (W.count_shape shape pos path) with
@@ -2124,7 +2080,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     in
     [H.simple_i64_expr idx_raw_value]
   | Pmake_idx_array (ak, ik, mbe, path), [[index]] ->
-    needs_64_bit_target ~machine_width prim dbg;
+    needs_64_bit_target prim dbg;
     let module W = Mixed_product_bytes.Wrt_path in
     let index_in_bytes =
       H.Prim
@@ -2153,7 +2109,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           H.simple_i64 (Int64.of_int (BC.on_64_bit_arch offset_after_index)) )
     ]
   | Pidx_deepen (mbe, field_path), [[idx]] -> (
-    needs_64_bit_target ~machine_width prim dbg;
+    needs_64_bit_target prim dbg;
     let module W = Mixed_product_bytes.Wrt_path in
     (* See [jane/doc/extensions/_03-unboxed-types/03-block-indices.md]. *)
     let cts = W.count mbe field_path in
@@ -2206,17 +2162,15 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       [Binary (Int_arith (Naked_int64, Add), idx, H.simple_i64 to_add)]
     | Mixed_product_to_all_values ->
       (* gap = 0; offset += left value *)
-      let gap_removed = extract_block_index_offset ~machine_width idx in
+      let gap_removed = extract_block_index_offset idx in
       [ Binary
           ( Int_arith (Naked_int64, Add),
             H.Prim gap_removed,
             H.simple_i64 (Int64.of_int (BC.on_64_bit_arch cts.left.value)) ) ]
     | Mixed_product_to_all_flats ->
       (* offset += gap + left value + right value + left flat; gap = 0 *)
-      let offset = extract_block_index_offset ~machine_width idx in
-      let shifter =
-        H.simple_untagged_int MPB.block_index_offset_bits ~machine_width
-      in
+      let offset = extract_block_index_offset idx in
+      let shifter = H.simple_untagged_int MPB.block_index_offset_bits in
       let gap = H.Binary (Int_shift (Naked_int64, Lsr), idx, shifter) in
       let to_add =
         Int64.of_int
@@ -2307,42 +2261,37 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       "Lambda_to_flambda_primitives.convert_lprim: Pmakearray_dynamic, \
        Parrayblit, Pjoin_vec256, or Psplit_vec256 should have been expanded in \
        [Lambda_to_lambda_transforms]"
-  | Popaque layout, [arg] ->
-    opaque ~machine_width layout arg ~middle_end_only:false
-  | Pobj_magic layout, [arg] ->
-    opaque ~machine_width layout arg ~middle_end_only:true
+  | Popaque layout, [arg] -> opaque layout arg ~middle_end_only:false
+  | Pobj_magic layout, [arg] -> opaque layout arg ~middle_end_only:true
   | Pduprecord (repr, num_fields), [[arg]] ->
     let kind : P.Duplicate_block_kind.t =
       match repr with
       | Record_boxed ->
         Values
           { tag = Tag.Scannable.zero;
-            length = Target_ocaml_int.of_int machine_width num_fields
+            length = Target_ocaml_int.of_int num_fields
           }
       | Record_float | Record_ufloat ->
-        Naked_floats
-          { length = Target_ocaml_int.of_int machine_width num_fields }
+        Naked_floats { length = Target_ocaml_int.of_int num_fields }
       | Record_inlined
           (Ordinary { runtime_tag; _ }, Constructor_mixed shape, Variant_boxed)
         when Mixed_product_bytes.shape_is_all_value shape ->
         let length = MPB.count (Product shape) |> MPB.value_prefix_len in
         Values
           { tag = Tag.Scannable.create_exn runtime_tag;
-            length = Target_ocaml_int.of_int machine_width length
+            length = Target_ocaml_int.of_int length
           }
       | Record_mixed shape when Mixed_product_bytes.shape_is_all_value shape ->
         let length = MPB.count (Product shape) |> MPB.value_prefix_len in
         Values
-          { tag = Tag.Scannable.zero;
-            length = Target_ocaml_int.of_int machine_width length
-          }
+          { tag = Tag.Scannable.zero; length = Target_ocaml_int.of_int length }
       | Record_inlined (_, Constructor_mixed _, _) | Record_mixed _ -> Mixed
       | Record_inlined
           (Ordinary { runtime_tag; _ }, Constructor_uniform_value, Variant_boxed)
         ->
         Values
           { tag = Tag.Scannable.create_exn runtime_tag;
-            length = Target_ocaml_int.of_int machine_width num_fields
+            length = Target_ocaml_int.of_int num_fields
           }
       | Record_inlined (Extension _, shape, Variant_extensible) -> (
         match shape with
@@ -2351,7 +2300,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
             { tag = Tag.Scannable.zero;
               (* The "+1" is because there is an extra field containing the
                  hashed constructor. *)
-              length = Target_ocaml_int.of_int machine_width (num_fields + 1)
+              length = Target_ocaml_int.of_int (num_fields + 1)
             }
         | Constructor_mixed _ ->
           (* CR layouts v5.9: support this *)
@@ -2392,15 +2341,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       let result : H.expr_primitive =
         match op with
         | Bswap -> Unary (Int_arith (width, Swap_byte_endianness), arg)
-        | Neg ->
-          Binary
-            (Int_arith (width, Sub), Simple (const ~machine_width width 0), arg)
-        | Succ ->
-          Binary
-            (Int_arith (width, Add), arg, Simple (const ~machine_width width 1))
-        | Pred ->
-          Binary
-            (Int_arith (width, Sub), arg, Simple (const ~machine_width width 1))
+        | Neg -> Binary (Int_arith (width, Sub), Simple (const width 0), arg)
+        | Succ -> Binary (Int_arith (width, Add), arg, Simple (const width 1))
+        | Pred -> Binary (Int_arith (width, Sub), arg, Simple (const width 1))
         | Not -> Unary (Int_arith (width, Not), arg)
       in
       [to_expr (maybe_wrap (Prim result))]
@@ -2451,11 +2394,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         | Mod (Unsafe, signedness) ->
           Binary (Int_arith (width, Mod signedness), arg1, arg2)
         | Div (Safe, signedness) ->
-          check_zero_division ~machine_width width arg1 arg2 (Div signedness)
-            dbg
+          check_zero_division width arg1 arg2 (Div signedness) dbg
         | Mod (Safe, signedness) ->
-          check_zero_division ~machine_width width arg1 arg2 (Mod signedness)
-            dbg
+          check_zero_division width arg1 arg2 (Mod signedness) dbg
       in
       [to_expr (maybe_wrap (Prim result))]
     | Shift (outer, op, rhs) ->
@@ -2638,8 +2579,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
          flambda_primitive.mli). *)
       let divisor =
         P.Array_kind.width_in_scalars array_kind
-        |> Target_ocaml_int.of_int machine_width
-        |> Simple.const_int
+        |> Target_ocaml_int.of_int |> Simple.const_int
       in
       [ Binary
           (Int_arith (Tagged_immediate, Div Signed), Prim prim, Simple divisor)
@@ -2684,144 +2624,144 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | Pbyteslength, [[arg]] -> [tag_int (Unary (String_length Bytes, arg))]
   | Pstringrefu, [[str]; [index]] ->
     let checks = string_or_bytes_checks Eight true in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Eight String
-        None ~boxed_or_tagged:true str ~index_kind:Ptagged_int_index index
+    [ string_like_load ~checks ~dbg ~access_size:Eight String None
+        ~boxed_or_tagged:true str ~index_kind:Ptagged_int_index index
         ~current_alloc_region ~current_region ]
   | Pbytesrefu, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Eight true in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Eight Bytes None
+    [ string_like_load ~checks ~dbg ~access_size:Eight Bytes None
         ~boxed_or_tagged:true bytes ~index_kind:Ptagged_int_index index
         ~current_alloc_region ~current_region ]
   | Pstringrefs, [[str]; [index]] ->
     let checks = string_or_bytes_checks Eight false in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Eight String
+    [ string_like_load ~checks ~dbg ~access_size:Eight String
         ~boxed_or_tagged:true None str ~index_kind:Ptagged_int_index index
         ~current_alloc_region ~current_region ]
   | Pbytesrefs, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Eight false in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Eight Bytes
+    [ string_like_load ~checks ~dbg ~access_size:Eight Bytes
         ~boxed_or_tagged:true None bytes ~index_kind:Ptagged_int_index index
         ~current_alloc_region ~current_region ]
   | Pstring_load_i8 { unsafe; index_kind; tagged }, [[str]; [index]] ->
     let checks = string_or_bytes_checks Eight_signed unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Eight_signed
-        String ~boxed_or_tagged:tagged None str ~index_kind index
-        ~current_alloc_region ~current_region ]
+    [ string_like_load ~checks ~dbg ~access_size:Eight_signed String
+        ~boxed_or_tagged:tagged None str ~index_kind index ~current_alloc_region
+        ~current_region ]
   | Pbytes_load_i8 { unsafe; index_kind; tagged }, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Eight_signed unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Eight_signed
-        Bytes ~boxed_or_tagged:tagged None bytes ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Eight_signed Bytes
+        ~boxed_or_tagged:tagged None bytes ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pstring_load_i16 { unsafe; index_kind; tagged }, [[str]; [index]] ->
     let checks = string_or_bytes_checks Sixteen_signed unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixteen_signed
-        String ~boxed_or_tagged:tagged None str ~index_kind index
-        ~current_alloc_region ~current_region ]
+    [ string_like_load ~checks ~dbg ~access_size:Sixteen_signed String
+        ~boxed_or_tagged:tagged None str ~index_kind index ~current_alloc_region
+        ~current_region ]
   | Pbytes_load_i16 { unsafe; index_kind; tagged }, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Sixteen_signed unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixteen_signed
-        Bytes ~boxed_or_tagged:tagged None bytes ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Sixteen_signed Bytes
+        ~boxed_or_tagged:tagged None bytes ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pstring_load_16 { unsafe; index_kind }, [[str]; [index]] ->
     let checks = string_or_bytes_checks Sixteen unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixteen String
+    [ string_like_load ~checks ~dbg ~access_size:Sixteen String
         ~boxed_or_tagged:true None str ~index_kind index ~current_alloc_region
         ~current_region ]
   | Pbytes_load_16 { unsafe; index_kind }, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Sixteen unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixteen Bytes
+    [ string_like_load ~checks ~dbg ~access_size:Sixteen Bytes
         ~boxed_or_tagged:true None bytes ~index_kind index ~current_alloc_region
         ~current_region ]
   | Pstring_load_32 { unsafe; index_kind; mode; boxed }, [[str]; [index]] ->
     let checks = string_or_bytes_checks Thirty_two unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Thirty_two
-        String ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Thirty_two String
+        ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pstring_load_f32 { unsafe; index_kind; mode; boxed }, [[str]; [index]] ->
     let checks = string_or_bytes_checks Single unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Single String
+    [ string_like_load ~checks ~dbg ~access_size:Single String
         ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbytes_load_32 { unsafe; index_kind; mode; boxed }, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Thirty_two unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Thirty_two Bytes
+    [ string_like_load ~checks ~dbg ~access_size:Thirty_two Bytes
         ~boxed_or_tagged:boxed (Some mode) bytes ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbytes_load_f32 { unsafe; index_kind; mode; boxed }, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Single unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Single Bytes
+    [ string_like_load ~checks ~dbg ~access_size:Single Bytes
         ~boxed_or_tagged:boxed (Some mode) bytes ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pstring_load_64 { unsafe; index_kind; mode; boxed }, [[str]; [index]] ->
     let checks = string_or_bytes_checks Sixty_four unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixty_four
-        String ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Sixty_four String
+        ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbytes_load_64 { unsafe; index_kind; mode; boxed }, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Sixty_four unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixty_four Bytes
+    [ string_like_load ~checks ~dbg ~access_size:Sixty_four Bytes
         ~boxed_or_tagged:boxed (Some mode) bytes ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pstring_load_vec { size; unsafe; index_kind; mode; boxed }, [[str]; [index]]
     ->
     let access_size = vec_accessor_width ~aligned:false size in
     let checks = string_or_bytes_checks access_size unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size String
-        ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
-        ~current_alloc_region ~current_region ]
+    [ string_like_load ~checks ~dbg ~access_size String ~boxed_or_tagged:boxed
+        (Some mode) str ~index_kind index ~current_alloc_region ~current_region
+    ]
   | Pbytes_load_vec { size; unsafe; index_kind; mode; boxed }, [[str]; [index]]
     ->
     let access_size = vec_accessor_width ~aligned:false size in
     let checks = string_or_bytes_checks access_size unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size Bytes
-        ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
-        ~current_alloc_region ~current_region ]
+    [ string_like_load ~checks ~dbg ~access_size Bytes ~boxed_or_tagged:boxed
+        (Some mode) str ~index_kind index ~current_alloc_region ~current_region
+    ]
   | Pstring_load_mask { unsafe; index_kind; mode; boxed }, [[str]; [index]] ->
     let checks = string_or_bytes_checks Mask unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Mask String
+    [ string_like_load ~checks ~dbg ~access_size:Mask String
         ~boxed_or_tagged:boxed (Some mode) str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbytes_load_mask { unsafe; index_kind; mode; boxed }, [[bytes]; [index]] ->
     let checks = string_or_bytes_checks Mask unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Mask Bytes
+    [ string_like_load ~checks ~dbg ~access_size:Mask Bytes
         ~boxed_or_tagged:boxed (Some mode) bytes ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbytes_set_8 { unsafe; index_kind; tagged }, [[bytes]; [index]; [new_value]]
     ->
     let checks = string_or_bytes_checks Eight unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Eight Bytes
+    [ bytes_like_set ~checks ~dbg ~access_size:Eight Bytes
         ~boxed_or_tagged:tagged bytes ~index_kind index new_value ]
   | Pbytes_set_16 { unsafe; index_kind; tagged }, [[bytes]; [index]; [new_value]]
     ->
     let checks = string_or_bytes_checks Sixteen unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Sixteen Bytes
+    [ bytes_like_set ~checks ~dbg ~access_size:Sixteen Bytes
         ~boxed_or_tagged:tagged bytes ~index_kind index new_value ]
   | Pbytes_set_32 { unsafe; index_kind; boxed }, [[bytes]; [index]; [new_value]]
     ->
     let checks = string_or_bytes_checks Thirty_two unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Thirty_two Bytes
+    [ bytes_like_set ~checks ~dbg ~access_size:Thirty_two Bytes
         ~boxed_or_tagged:boxed bytes ~index_kind index new_value ]
   | Pbytes_set_f32 { unsafe; index_kind; boxed }, [[bytes]; [index]; [new_value]]
     ->
     let checks = string_or_bytes_checks Single unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Single Bytes
+    [ bytes_like_set ~checks ~dbg ~access_size:Single Bytes
         ~boxed_or_tagged:boxed bytes ~index_kind index new_value ]
   | Pbytes_set_64 { unsafe; index_kind; boxed }, [[bytes]; [index]; [new_value]]
     ->
     let checks = string_or_bytes_checks Sixty_four unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Sixty_four Bytes
+    [ bytes_like_set ~checks ~dbg ~access_size:Sixty_four Bytes
         ~boxed_or_tagged:boxed bytes ~index_kind index new_value ]
   | ( Pbytes_set_vec { size; unsafe; index_kind; boxed },
       [[bytes]; [index]; [new_value]] ) ->
     let access_size = vec_accessor_width ~aligned:false size in
     let checks = string_or_bytes_checks access_size unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size Bytes
-        ~boxed_or_tagged:boxed bytes ~index_kind index new_value ]
+    [ bytes_like_set ~checks ~dbg ~access_size Bytes ~boxed_or_tagged:boxed
+        bytes ~index_kind index new_value ]
   | ( Pbytes_set_mask { unsafe; index_kind; boxed },
       [[bytes]; [index]; [new_value]] ) ->
     let checks = string_or_bytes_checks Mask unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Mask Bytes
-        ~boxed_or_tagged:boxed bytes ~index_kind index new_value ]
+    [ bytes_like_set ~checks ~dbg ~access_size:Mask Bytes ~boxed_or_tagged:boxed
+        bytes ~index_kind index new_value ]
   | Pisint { variant_only }, [[arg]] ->
     [tag_int (Unary (Is_int { variant_only }, arg))]
   | Pisnull, [[arg]] -> [tag_int (Unary (Is_null, arg))]
@@ -2833,7 +2773,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
              arg2 )) ]
   | Pfield (index, _int_or_ptr, sem), [[arg]] ->
     (* CR mshinwell: make use of the int-or-ptr flag (new in OCaml 5)? *)
-    let imm = Target_ocaml_int.of_int machine_width index in
+    let imm = Target_ocaml_int.of_int index in
     check_non_negative_imm imm "Pfield";
     let mutability = convert_field_read_semantics sem in
     let block_access : P.Block_access_kind.t =
@@ -2843,7 +2783,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         (Block_load { kind = block_access; mut = mutability; field = imm }, arg)
     ]
   | Pfloatfield (field, sem, mode), [[arg]] ->
-    let imm = Target_ocaml_int.of_int machine_width field in
+    let imm = Target_ocaml_int.of_int field in
     check_non_negative_imm imm "Pfloatfield";
     let mutability = convert_field_read_semantics sem in
     let block_access : P.Block_access_kind.t =
@@ -2855,7 +2795,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
              arg ))
         ~current_alloc_region ~current_region ]
   | Pufloatfield (field, sem), [[arg]] ->
-    let imm = Target_ocaml_int.of_int machine_width field in
+    let imm = Target_ocaml_int.of_int field in
     check_non_negative_imm imm "Pufloatfield";
     let mutability = convert_field_read_semantics sem in
     let block_access : P.Block_access_kind.t =
@@ -2880,7 +2820,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     in
     List.map
       (fun new_index ->
-        let imm = Target_ocaml_int.of_int machine_width new_index in
+        let imm = Target_ocaml_int.of_int new_index in
         check_non_negative_imm imm "Pmixedfield";
         let mutability = convert_field_read_semantics sem in
         let field_elt = flattened_reordered_shape.(new_index) in
@@ -2903,7 +2843,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | ( Psetfield (index, immediate_or_pointer, initialization_or_assignment),
       [[block]; [value]] ) ->
     let field_kind = convert_block_access_field_kind immediate_or_pointer in
-    let imm = Target_ocaml_int.of_int machine_width index in
+    let imm = Target_ocaml_int.of_int index in
     check_non_negative_imm imm "Psetfield";
     let init_or_assign = convert_init_or_assign initialization_or_assignment in
     let block_access : P.Block_access_kind.t =
@@ -2914,7 +2854,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           block,
           value ) ]
   | Psetfloatfield (field, initialization_or_assignment), [[block]; [value]] ->
-    let imm = Target_ocaml_int.of_int machine_width field in
+    let imm = Target_ocaml_int.of_int field in
     check_non_negative_imm imm "Psetfloatfield";
     let block_access : P.Block_access_kind.t =
       Naked_floats { size = Unknown }
@@ -2925,7 +2865,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           block,
           unbox_float value ) ]
   | Psetufloatfield (field, initialization_or_assignment), [[block]; [value]] ->
-    let imm = Target_ocaml_int.of_int machine_width field in
+    let imm = Target_ocaml_int.of_int field in
     check_non_negative_imm imm "Psetufloatfield";
     let block_access : P.Block_access_kind.t =
       Naked_floats { size = Unknown }
@@ -2959,7 +2899,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     let exprs =
       List.map2
         (fun new_index value : H.expr_primitive ->
-          let imm = Target_ocaml_int.of_int machine_width new_index in
+          let imm = Target_ocaml_int.of_int new_index in
           check_non_negative_imm imm "Psetmixedfield";
           let field_elt = flattened_reordered_shape.(new_index) in
           let block_access =
@@ -2991,7 +2931,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
        CSE the two accesses to the array's header word in the [Pgenarray]
        case. *)
     [ match_on_array_ref_kind dbg ~array array_ref_kind
-        (array_load_unsafe ~machine_width ~array ~mut
+        (array_load_unsafe ~array ~mut
            ~index:(convert_index_to_tagged_int ~index ~index_kind)
            ~current_alloc_region ~current_region) ]
   | Parrayrefs (array_ref_kind, index_kind, mut), [[array]; [index]] ->
@@ -2999,14 +2939,13 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       convert_array_ref_kind_for_length dbg array_ref_kind
     in
     [ check_array_access ~dbg ~array array_length_kind ~index ~index_kind
-        ~machine_width
         (match_on_array_ref_kind dbg ~array array_ref_kind
-           (array_load_unsafe ~machine_width ~array ~mut
+           (array_load_unsafe ~array ~mut
               ~index:(convert_index_to_tagged_int ~index ~index_kind)
               ~current_alloc_region ~current_region)) ]
   | Parraysetu (array_set_kind, index_kind), [[array]; [index]; new_values] ->
     [ match_on_array_set_kind dbg ~array array_set_kind
-        (array_set_unsafe ~machine_width dbg ~array
+        (array_set_unsafe dbg ~array
            ~index:(convert_index_to_tagged_int ~index ~index_kind)
            ~new_values) ]
   | Parraysets (array_set_kind, index_kind), [[array]; [index]; new_values] ->
@@ -3014,26 +2953,23 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       convert_array_set_kind_for_length dbg array_set_kind
     in
     [ check_array_access ~dbg ~array array_length_kind ~index ~index_kind
-        ~machine_width
         (match_on_array_set_kind dbg ~array array_set_kind
-           (array_set_unsafe ~machine_width dbg ~array
+           (array_set_unsafe dbg ~array
               ~index:(convert_index_to_tagged_int ~index ~index_kind)
               ~new_values)) ]
   | Pbytessetu (* unsafe *), [[bytes]; [index]; [new_value]] ->
     let checks = string_or_bytes_checks Eight true in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Eight Bytes
-        ~boxed_or_tagged:true bytes ~index_kind:Ptagged_int_index index
-        new_value ]
+    [ bytes_like_set ~checks ~dbg ~access_size:Eight Bytes ~boxed_or_tagged:true
+        bytes ~index_kind:Ptagged_int_index index new_value ]
   | Pbytessets, [[bytes]; [index]; [new_value]] ->
     let checks = string_or_bytes_checks Eight false in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Eight Bytes
-        ~boxed_or_tagged:true bytes ~index_kind:Ptagged_int_index index
-        new_value ]
+    [ bytes_like_set ~checks ~dbg ~access_size:Eight Bytes ~boxed_or_tagged:true
+        bytes ~index_kind:Ptagged_int_index index new_value ]
   | Poffsetref n, [[block]] ->
     let block_access : P.Block_access_kind.t =
       Values
         { tag = Known Tag.Scannable.zero;
-          size = Known (Target_ocaml_int.one machine_width);
+          size = Known (Target_ocaml_int.one ());
           field_kind = Immediate
         }
     in
@@ -3043,7 +2979,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
            ( Block_load
                { kind = block_access;
                  mut = Mutable;
-                 field = Target_ocaml_int.zero machine_width
+                 field = Target_ocaml_int.zero ()
                },
              block ))
     in
@@ -3051,14 +2987,14 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       H.Prim
         (Binary
            ( Int_arith (Tagged_immediate, Add),
-             Simple (Simple.const_int (Target_ocaml_int.of_int machine_width n)),
+             Simple (Simple.const_int (Target_ocaml_int.of_int n)),
              old_ref_value ))
     in
     [ Binary
         ( Block_set
             { kind = block_access;
               init = Assignment (Alloc_mode.For_assignments.local ());
-              field = Target_ocaml_int.zero machine_width
+              field = Target_ocaml_int.zero ()
             },
           block,
           new_ref_value ) ]
@@ -3071,44 +3007,32 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         Printlambda.primitive prim Debuginfo.print_compact dbg
     else
       match const with
-      | Big_endian -> [Simple (Simple.const_bool machine_width big_endian)]
+      | Big_endian -> [Simple (Simple.const_bool big_endian)]
       | Word_size ->
-        [ Simple
-            (Simple.const_int
-               (Target_ocaml_int.of_int machine_width (8 * size_int))) ]
+        [Simple (Simple.const_int (Target_ocaml_int.of_int (8 * size_int)))]
       | Int_size ->
         [ Simple
-            (Simple.const_int
-               (Target_ocaml_int.of_int machine_width ((8 * size_int) - 1))) ]
+            (Simple.const_int (Target_ocaml_int.of_int ((8 * size_int) - 1))) ]
       | Max_wosize ->
         [ Simple
             (Simple.const_int
-               (Target_ocaml_int.of_int machine_width
+               (Target_ocaml_int.of_int
                   ((1 lsl ((8 * size_int) - (10 + Config.reserved_header_bits)))
                   - 1))) ]
       | Ostype_unix ->
-        [ Simple
-            (Simple.const_bool machine_width
-               (String.equal Config.target_os_type "Unix")) ]
+        [Simple (Simple.const_bool (String.equal Config.target_os_type "Unix"))]
       | Ostype_win32 ->
-        [ Simple
-            (Simple.const_bool machine_width
-               (String.equal Config.target_os_type "Win32")) ]
+        [Simple (Simple.const_bool (String.equal Config.target_os_type "Win32"))]
       | Ostype_cygwin ->
         [ Simple
-            (Simple.const_bool machine_width
-               (String.equal Config.target_os_type "Cygwin")) ]
+            (Simple.const_bool (String.equal Config.target_os_type "Cygwin")) ]
       (* CR-someday gyorsh: replace string comparisons with dedicated types for
          [arch] and [os_type]. *)
       | Arch_amd64 ->
-        [ Simple
-            (Simple.const_bool machine_width
-               (String.equal Config.architecture "amd64")) ]
+        [Simple (Simple.const_bool (String.equal Config.architecture "amd64"))]
       | Arch_arm64 ->
-        [ Simple
-            (Simple.const_bool machine_width
-               (String.equal Config.architecture "arm64")) ]
-      | Backend_type -> [Simple (Simple.const_zero machine_width)]
+        [Simple (Simple.const_bool (String.equal Config.architecture "arm64"))]
+      | Backend_type -> [Simple (Simple.const_zero ())]
       | Standard_library_default ->
         let symbol =
           Symbol.create
@@ -3153,7 +3077,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         bigarray_box_or_tag_raw_value_to_read kind
           (Alloc_mode.For_allocations.heap ~alloc_region:current_alloc_region)
       in
-      [box (bigarray_load ~machine_width ~dbg ~unsafe kind layout b indexes)]
+      [box (bigarray_load ~dbg ~unsafe kind layout b indexes)]
     | None, _ ->
       Misc.fatal_errorf
         "Lambda_to_flambda_primitives.convert_lprim: Pbigarrayref primitives \
@@ -3187,8 +3111,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         | [] -> Misc.fatal_errorf "Pbigarrayset is missing its arguments"
       in
       let unbox = bigarray_unbox_or_untag_value_to_store kind in
-      [ bigarray_set ~machine_width ~dbg ~unsafe kind layout b indexes
-          (unbox value) ]
+      [bigarray_set ~dbg ~unsafe kind layout b indexes (unbox value)]
     | None, _ ->
       Misc.fatal_errorf
         "Lambda_to_flambda_primitives.convert_lprim: Pbigarrayref primitives \
@@ -3201,112 +3124,110 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     [tag_int (Unary (Bigarray_length { dimension }, arg))]
   | Pbigstring_load_i8 { unsafe; index_kind; tagged }, [[big_str]; [index]] ->
     let checks = string_or_bytes_checks Eight_signed unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Eight_signed
-        Bigstring ~boxed_or_tagged:tagged None big_str ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Eight_signed Bigstring
+        ~boxed_or_tagged:tagged None big_str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbigstring_load_i16 { unsafe; index_kind; tagged }, [[big_str]; [index]] ->
     let checks = string_or_bytes_checks Sixteen_signed unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixteen_signed
-        Bigstring ~boxed_or_tagged:tagged None big_str ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Sixteen_signed Bigstring
+        ~boxed_or_tagged:tagged None big_str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbigstring_load_16 { unsafe; index_kind }, [[big_str]; [index]] ->
     let checks = string_or_bytes_checks Sixteen unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixteen
-        Bigstring ~boxed_or_tagged:true None big_str ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Sixteen Bigstring
+        ~boxed_or_tagged:true None big_str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbigstring_load_32 { unsafe; index_kind; mode; boxed }, [[big_str]; [index]]
     ->
     let checks = string_or_bytes_checks Thirty_two unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Thirty_two
-        Bigstring (Some mode) ~boxed_or_tagged:boxed big_str ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Thirty_two Bigstring
+        (Some mode) ~boxed_or_tagged:boxed big_str ~index_kind index
         ~current_alloc_region ~current_region ]
   | Pbigstring_load_f32 { unsafe; index_kind; mode; boxed }, [[big_str]; [index]]
     ->
     let checks = string_or_bytes_checks Single unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Single Bigstring
-        (Some mode) ~boxed_or_tagged:boxed big_str ~index_kind index
-        ~current_alloc_region ~current_region ]
+    [ string_like_load ~checks ~dbg ~access_size:Single Bigstring (Some mode)
+        ~boxed_or_tagged:boxed big_str ~index_kind index ~current_alloc_region
+        ~current_region ]
   | Pbigstring_load_64 { unsafe; index_kind; mode; boxed }, [[big_str]; [index]]
     ->
     let checks = string_or_bytes_checks Sixty_four unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Sixty_four
-        Bigstring (Some mode) ~boxed_or_tagged:boxed big_str ~index_kind index
+    [ string_like_load ~checks ~dbg ~access_size:Sixty_four Bigstring
+        (Some mode) ~boxed_or_tagged:boxed big_str ~index_kind index
         ~current_alloc_region ~current_region ]
   | ( Pbigstring_load_vec { size; checks; aligned; index_kind; mode; boxed },
       [[big_str]; [index]] ) ->
     let access_size = vec_accessor_width ~aligned size in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size Bigstring
-        (Some mode) ~boxed_or_tagged:boxed big_str ~index_kind index
-        ~current_alloc_region ~current_region ]
+    [ string_like_load ~checks ~dbg ~access_size Bigstring (Some mode)
+        ~boxed_or_tagged:boxed big_str ~index_kind index ~current_alloc_region
+        ~current_region ]
   | ( Pbigstring_load_mask { unsafe; index_kind; mode; boxed },
       [[big_str]; [index]] ) ->
     let checks = string_or_bytes_checks Mask unsafe in
-    [ string_like_load ~checks ~dbg ~machine_width ~access_size:Mask Bigstring
-        (Some mode) ~boxed_or_tagged:boxed big_str ~index_kind index
-        ~current_alloc_region ~current_region ]
+    [ string_like_load ~checks ~dbg ~access_size:Mask Bigstring (Some mode)
+        ~boxed_or_tagged:boxed big_str ~index_kind index ~current_alloc_region
+        ~current_region ]
   | ( Pbigstring_set_8 { unsafe; index_kind; tagged },
       [[bigstring]; [index]; [new_value]] ) ->
     let checks = string_or_bytes_checks Eight unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Eight Bigstring
+    [ bytes_like_set ~checks ~dbg ~access_size:Eight Bigstring
         ~boxed_or_tagged:tagged bigstring ~index_kind index new_value ]
   | ( Pbigstring_set_16 { unsafe; index_kind; tagged },
       [[bigstring]; [index]; [new_value]] ) ->
     let checks = string_or_bytes_checks Sixteen unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Sixteen Bigstring
+    [ bytes_like_set ~checks ~dbg ~access_size:Sixteen Bigstring
         ~boxed_or_tagged:tagged bigstring ~index_kind index new_value ]
   | ( Pbigstring_set_32 { unsafe; index_kind; boxed },
       [[bigstring]; [index]; [new_value]] ) ->
     let checks = string_or_bytes_checks Thirty_two unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Thirty_two
-        Bigstring ~boxed_or_tagged:boxed bigstring ~index_kind index new_value
-    ]
+    [ bytes_like_set ~checks ~dbg ~access_size:Thirty_two Bigstring
+        ~boxed_or_tagged:boxed bigstring ~index_kind index new_value ]
   | ( Pbigstring_set_f32 { unsafe; index_kind; boxed },
       [[bigstring]; [index]; [new_value]] ) ->
     let checks = string_or_bytes_checks Single unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Single Bigstring
+    [ bytes_like_set ~checks ~dbg ~access_size:Single Bigstring
         ~boxed_or_tagged:boxed bigstring ~index_kind index new_value ]
   | ( Pbigstring_set_64 { unsafe; index_kind; boxed },
       [[bigstring]; [index]; [new_value]] ) ->
     let checks = string_or_bytes_checks Sixty_four unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Sixty_four
-        Bigstring ~boxed_or_tagged:boxed bigstring ~index_kind index new_value
-    ]
+    [ bytes_like_set ~checks ~dbg ~access_size:Sixty_four Bigstring
+        ~boxed_or_tagged:boxed bigstring ~index_kind index new_value ]
   | ( Pbigstring_set_vec { size; checks; aligned; index_kind; boxed },
       [[bigstring]; [index]; [new_value]] ) ->
     let access_size = vec_accessor_width ~aligned size in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size Bigstring
-        ~boxed_or_tagged:boxed bigstring ~index_kind index new_value ]
+    [ bytes_like_set ~checks ~dbg ~access_size Bigstring ~boxed_or_tagged:boxed
+        bigstring ~index_kind index new_value ]
   | ( Pbigstring_set_mask { unsafe; index_kind; boxed },
       [[bigstring]; [index]; [new_value]] ) ->
     let checks = string_or_bytes_checks Mask unsafe in
-    [ bytes_like_set ~checks ~dbg ~machine_width ~access_size:Mask Bigstring
+    [ bytes_like_set ~checks ~dbg ~access_size:Mask Bigstring
         ~boxed_or_tagged:boxed bigstring ~index_kind index new_value ]
   | ( Pfloatarray_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] )
   | ( Punboxed_float_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Naked_floats array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Naked_floats array ~index_kind
+        index ]
   | ( Punboxed_float32_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Naked_float32s array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Naked_float32s array ~index_kind
+        index ]
   | ( Pint_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
     (match machine_width with
     | Sixty_four -> ()
     | Thirty_two | Thirty_two_no_gc_tag_bit ->
       Misc.fatal_error "[Pint_array_load_vec]: immediates must be 64 bits.");
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Immediates array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Immediates array ~index_kind
+        index ]
   | ( Punboxed_int64_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Naked_int64s array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Naked_int64s array ~index_kind
+        index ]
   | ( Punboxed_nativeint_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
     (match machine_width with
@@ -3314,50 +3235,46 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     | Thirty_two | Thirty_two_no_gc_tag_bit ->
       Misc.fatal_error
         "[Punboxed_nativeint_array_load_vec]: nativeint must be 64 bits.");
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Naked_nativeints array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Naked_nativeints array
+        ~index_kind index ]
   | ( Punboxed_int32_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Naked_int32s array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Naked_int32s array ~index_kind
+        index ]
   | ( Puntagged_int8_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Naked_int8s array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Naked_int8s array ~index_kind
+        index ]
   | ( Puntagged_int16_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
-    [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
-        ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Naked_int16s array ~index_kind index ]
+    [ array_like_load_vec ~dbg ~current_alloc_region ~current_region ~unsafe
+        ~mode ~boxed ~vec_kind:(vec_kind size) Naked_int16s array ~index_kind
+        index ]
   | ( Pfloatarray_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] )
   | ( Punboxed_float_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Naked_floats array ~index_kind index new_value
-    ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Naked_floats array ~index_kind index new_value ]
   | ( Punboxed_float32_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Naked_float32s array ~index_kind index
-        new_value ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Naked_float32s array ~index_kind index new_value ]
   | ( Pint_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
     (match machine_width with
     | Sixty_four -> ()
     | Thirty_two | Thirty_two_no_gc_tag_bit ->
       Misc.fatal_error "[Pint_array_set_vec]: immediates must be 64 bits.");
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Immediates array ~index_kind index new_value
-    ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Immediates array ~index_kind index new_value ]
   | ( Punboxed_int64_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Naked_int64s array ~index_kind index new_value
-    ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Naked_int64s array ~index_kind index new_value ]
   | ( Punboxed_nativeint_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
     (match machine_width with
@@ -3365,24 +3282,20 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     | Thirty_two | Thirty_two_no_gc_tag_bit ->
       Misc.fatal_error
         "[Punboxed_nativeint_array_set_vec]: nativeint must be 64 bits.");
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Naked_nativeints array ~index_kind index
-        new_value ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Naked_nativeints array ~index_kind index new_value ]
   | ( Punboxed_int32_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Naked_int32s array ~index_kind index new_value
-    ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Naked_int32s array ~index_kind index new_value ]
   | ( Puntagged_int8_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Naked_int8s array ~index_kind index new_value
-    ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Naked_int8s array ~index_kind index new_value ]
   | ( Puntagged_int16_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
-    [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Naked_int16s array ~index_kind index new_value
-    ]
+    [ array_like_set_vec ~dbg ~unsafe ~boxed ~vec_kind:(vec_kind size)
+        Naked_int16s array ~index_kind index new_value ]
   | Pprobe_is_enabled { name; enabled_at_init }, [] ->
     [tag_int (Nullary (Probe_is_enabled { name; enabled_at_init }))]
   | Pobj_dup, [[v]] ->
@@ -3397,8 +3310,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           field ) ]
   | Patomic_load_mixed_field { index; shape }, [[atomic]] ->
     let imm, field_kind =
-      mixed_field_index_and_kind ~machine_width
-        ~prim_name:"Patomic_load_mixed_field" index shape
+      mixed_field_index_and_kind ~prim_name:"Patomic_load_mixed_field" index
+        shape
     in
     [ Binary
         ( Atomic_load (Field_index, field_kind),
@@ -3416,8 +3329,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           new_value ) ]
   | Patomic_set_mixed_field { index; shape; mode }, [[atomic]; [new_value]] ->
     let imm, field_kind =
-      mixed_field_index_and_kind ~machine_width
-        ~prim_name:"Patomic_set_mixed_field" index shape
+      mixed_field_index_and_kind ~prim_name:"Patomic_set_mixed_field" index
+        shape
     in
     [ Ternary
         ( Atomic_set
@@ -3476,12 +3389,12 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     [Ternary (Atomic_int_arith (Field_index, Xor), atomic, field, i)]
   | Patomic_load_idx { layout }, [[ptr]; [idx]] ->
     let offset, field_kind =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg layout ~idx
+      idx_atomic_offset_and_field_kind prim dbg layout ~idx
     in
     [Binary (Atomic_load (Byte_offset, field_kind), ptr, offset)]
   | Patomic_set_idx { layout; mode }, [[ptr]; [idx]; [new_value]] ->
     let offset, field_kind =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg layout ~idx
+      idx_atomic_offset_and_field_kind prim dbg layout ~idx
     in
     [ Ternary
         ( Atomic_set
@@ -3493,7 +3406,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           new_value ) ]
   | Patomic_exchange_idx { layout; mode }, [[ptr]; [idx]; [new_value]] ->
     let offset, field_kind =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg layout ~idx
+      idx_atomic_offset_and_field_kind prim dbg layout ~idx
     in
     [ Ternary
         ( Atomic_exchange
@@ -3506,7 +3419,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | ( Patomic_compare_exchange_idx { layout; mode },
       [[ptr]; [idx]; [comparison_value]; [new_value]] ) ->
     let offset, field_kind =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg layout ~idx
+      idx_atomic_offset_and_field_kind prim dbg layout ~idx
     in
     [ Quaternary
         ( Atomic_compare_exchange
@@ -3522,7 +3435,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | ( Patomic_compare_set_idx { layout; mode },
       [[ptr]; [idx]; [old_value]; [new_value]] ) ->
     let offset, field_kind =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg layout ~idx
+      idx_atomic_offset_and_field_kind prim dbg layout ~idx
     in
     [ Quaternary
         ( Atomic_compare_and_set
@@ -3535,32 +3448,32 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           new_value ) ]
   | Patomic_fetch_add_idx, [[ptr]; [idx]; [i]] ->
     let offset, _ =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg L.layout_int ~idx
+      idx_atomic_offset_and_field_kind prim dbg L.layout_int ~idx
     in
     [Ternary (Atomic_int_arith (Byte_offset, Fetch_add), ptr, offset, i)]
   | Patomic_add_idx, [[ptr]; [idx]; [i]] ->
     let offset, _ =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg L.layout_int ~idx
+      idx_atomic_offset_and_field_kind prim dbg L.layout_int ~idx
     in
     [Ternary (Atomic_int_arith (Byte_offset, Add), ptr, offset, i)]
   | Patomic_sub_idx, [[ptr]; [idx]; [i]] ->
     let offset, _ =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg L.layout_int ~idx
+      idx_atomic_offset_and_field_kind prim dbg L.layout_int ~idx
     in
     [Ternary (Atomic_int_arith (Byte_offset, Sub), ptr, offset, i)]
   | Patomic_land_idx, [[ptr]; [idx]; [i]] ->
     let offset, _ =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg L.layout_int ~idx
+      idx_atomic_offset_and_field_kind prim dbg L.layout_int ~idx
     in
     [Ternary (Atomic_int_arith (Byte_offset, And), ptr, offset, i)]
   | Patomic_lor_idx, [[ptr]; [idx]; [i]] ->
     let offset, _ =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg L.layout_int ~idx
+      idx_atomic_offset_and_field_kind prim dbg L.layout_int ~idx
     in
     [Ternary (Atomic_int_arith (Byte_offset, Or), ptr, offset, i)]
   | Patomic_lxor_idx, [[ptr]; [idx]; [i]] ->
     let offset, _ =
-      idx_atomic_offset_and_field_kind ~machine_width prim dbg L.layout_int ~idx
+      idx_atomic_offset_and_field_kind prim dbg L.layout_int ~idx
     in
     [Ternary (Atomic_int_arith (Byte_offset, Xor), ptr, offset, i)]
   | Pcpu_relax, _ -> [Nullary Cpu_relax]
@@ -3570,14 +3483,14 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | Pthread_self_id, _ -> [Nullary Thread_self_id]
   | Ppoll, _ -> [Nullary Poll]
   | Preinterpret_unboxed_int64_as_tagged_int63, [[i]] ->
-    if not (supports_64_bit_primitives machine_width)
+    if not (supports_64_bit_primitives ())
     then
       Misc.fatal_error
         "Preinterpret_unboxed_int64_as_tagged_int63 can only be used on 64-bit \
          targets";
     [Unary (Reinterpret_64_bit_word Unboxed_int64_as_tagged_int63, i)]
   | Preinterpret_tagged_int63_as_unboxed_int64, [[i]] ->
-    if not (supports_64_bit_primitives machine_width)
+    if not (supports_64_bit_primitives ())
     then
       Misc.fatal_error
         "Preinterpret_tagged_int63_as_unboxed_int64 can only be used on 64-bit \
@@ -3595,31 +3508,29 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     let kind = standard_int_or_float_of_peek_or_poke layout in
     [Binary (Poke kind, ptr, new_value)]
   | Pget_idx (layout, mut), [[ptr]; [idx]] ->
-    convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr ~idx
+    convert_pget_indirect ~dbg prim layout mut ~ptr ~idx
   | Pget_ptr (layout, mut), [[ptr; idx]] ->
-    convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr ~idx
+    convert_pget_indirect ~dbg prim layout mut ~ptr ~idx
   | Pget_ptr _, [([] | [_] | _ :: _ :: _ :: _)] ->
     Misc.fatal_errorf
       "Closure_convertion.convert_primitive: Expected unboxed product of \
        length 2 as first arg to ptr primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
   | Pset_idx (layout, mode), [[ptr]; [idx]; new_values] ->
-    convert_pset_indirect ~machine_width ~dbg prim Into_block layout mode ~ptr
-      ~idx ~new_values
+    convert_pset_indirect ~dbg prim Into_block layout mode ~ptr ~idx ~new_values
   | Pset_ptr (layout, mode), [[ptr; idx]; new_values] ->
-    convert_pset_indirect ~machine_width ~dbg prim Into_block_or_off_heap layout
-      mode ~ptr ~idx ~new_values
+    convert_pset_indirect ~dbg prim Into_block_or_off_heap layout mode ~ptr ~idx
+      ~new_values
   | Pset_ptr _, [([] | [_] | _ :: _ :: _ :: _); _] ->
     Misc.fatal_errorf
       "Closure_convertion.convert_primitive: Expected unboxed product of \
        length 2 as first arg to ptr primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
   | Pget_ext_ptr (layout, mut), [[idx]] ->
-    convert_pget_indirect ~machine_width ~dbg prim layout mut ~ptr:null_base
-      ~idx
+    convert_pget_indirect ~dbg prim layout mut ~ptr:null_base ~idx
   | Pset_ext_ptr (layout, mode), [[idx]; new_values] ->
-    convert_pset_indirect ~machine_width ~dbg prim Into_block_or_off_heap layout
-      mode ~ptr:null_base ~idx ~new_values
+    convert_pset_indirect ~dbg prim Into_block_or_off_heap layout mode
+      ~ptr:null_base ~idx ~new_values
   | Pbox (layout, mode), [args] ->
     let mode =
       Alloc_mode.For_allocations.from_lambda mode ~current_alloc_region
@@ -3636,15 +3547,15 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     let mutability =
       if List.is_empty args then Mutability.Immutable else Mutability.Mutable
     in
-    convert_block_creation ~machine_width ~prim_name:"Pbox" Tag.Scannable.zero
-      shape mutability mode args
+    convert_block_creation ~prim_name:"Pbox" Tag.Scannable.zero shape mutability
+      mode args
   | Punbox layout, [[arg]] ->
     let shape = block_shape_for_boxing ~prim_name:"Punbox" layout in
     (* CR box: always [Mutable], see [Pbox] above. In this case, we may actually
        want to store a list of mutabilities to determine which fields should be
        read (im)mutably. *)
     let mut = Mutability.Mutable in
-    convert_block_unboxing ~machine_width Tag.Scannable.zero shape mut arg
+    convert_block_unboxing Tag.Scannable.zero shape mut arg
   | (Praise _ | Pccall _), _ ->
     Misc.fatal_errorf
       "Closure_conversion.convert_primitive: Primitive %a (%a) shouldn't be \
@@ -3798,9 +3709,8 @@ let convert_and_bind acc ~big_endian exn_cont ~register_const0
     ~current_alloc_region ~current_region ~current_ghost_region
     (cont : Acc.t -> Flambda.Named.t list -> Expr_with_acc.t) : Expr_with_acc.t
     =
-  let machine_width = Acc.machine_width acc in
   let exprs =
-    convert_lprim ~machine_width ~big_endian prim args dbg ~current_alloc_region
+    convert_lprim ~big_endian prim args dbg ~current_alloc_region
       ~current_region ~current_ghost_region
   in
   H.bind_recs acc exn_cont ~register_const0

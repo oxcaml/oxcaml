@@ -1,15 +1,10 @@
 open Fexpr_to_flambda_commons
 
-(* CR mshinwell: This should not be hardcoded - machine_width should flow
-   through properly *)
-let machine_width = Target_system.Machine_width.Sixty_four
-
 let targetint (i : Fexpr.targetint) : Targetint_32_64.t =
-  Targetint_32_64.of_int64 machine_width i
+  Targetint_32_64.of_int64 i
 
 let targetint_31_63 (i : Fexpr.targetint) : Target_ocaml_int.t =
-  (* CR mshinwell: machine_width should be passed through properly here *)
-  Target_ocaml_int.of_int64 machine_width i
+  Target_ocaml_int.of_int64 i
 
 let vec128 bits : Vector_types.Vec128.Bit_pattern.t =
   Vector_types.Vec128.Bit_pattern.of_bits bits
@@ -27,11 +22,7 @@ let tag_scannable (tag : Fexpr.tag_scannable) : Tag.Scannable.t =
   Tag.Scannable.create_exn tag
 
 let immediate i =
-  (* CR mshinwell: This should not be hardcoded - machine_width should flow
-     through properly *)
-  i
-  |> Targetint_32_64.of_string machine_width
-  |> Target_ocaml_int.of_targetint machine_width
+  i |> Targetint_32_64.of_string |> Target_ocaml_int.of_targetint
 
 let float32 f = f |> Numeric_types.Float32_by_bit_pattern.create
 
@@ -295,8 +286,7 @@ let cost_metrics_of_set_of_closures set =
 let cost_metrics_of_named (named : Flambda.Named.t) =
   match named with
   | Simple simple -> Cost_metrics.from_size (Code_size.simple simple)
-  | Prim (prim, _) ->
-    Cost_metrics.from_size (Code_size.prim ~machine_width prim)
+  | Prim (prim, _) -> Cost_metrics.from_size (Code_size.prim prim)
   | Set_of_closures (set, _) -> cost_metrics_of_set_of_closures set
   | Static_consts _ ->
     (* We only care about the code size within closures, and those can't contain
@@ -519,11 +509,8 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
           let arm apply = Switch_arm.create ~annotations apply in
           match action with
           | Named_cont apply ->
-            (* CR mshinwell: Should get machine_width from fexpr context when
-               available *)
             let acc, apply = apply_cont env acc apply in
-            ( (acc, build_let_ks),
-              (Target_ocaml_int.of_int machine_width tag, arm apply) )
+            (acc, build_let_ks), (Target_ocaml_int.of_int tag, arm apply)
           | Inlined_goto body ->
             let (acc : Acc.t), build_let, (apply : Apply_cont_expr.t) =
               inlined_goto env acc body
@@ -532,8 +519,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
               let acc, let_k = build_let acc body in
               build_let_ks acc let_k
             in
-            ( (acc, build_let_ks),
-              (Target_ocaml_int.of_int machine_width tag, arm apply) ))
+            (acc, build_let_ks), (Target_ocaml_int.of_int tag, arm apply))
         (acc, fun acc e -> acc, e)
         cases
     in

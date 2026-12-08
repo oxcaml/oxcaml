@@ -19,17 +19,13 @@
    representation of sizes used by the rest of the compiler, and the arithmetic
    on them, are in [Code_size], which wraps this module. *)
 
-val box_number :
-  machine_width:Target_system.Machine_width.t ->
-  Flambda_kind.Boxable_number.t ->
-  int
+val box_number : Flambda_kind.Boxable_number.t -> int
 
 val block : int -> int
 
 val array : int -> int
 
-val prim :
-  machine_width:Target_system.Machine_width.t -> Flambda_primitive.t -> int
+val prim : Flambda_primitive.t -> int
 
 val simple : Simple.t -> int
 

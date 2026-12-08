@@ -801,10 +801,7 @@ let reduce_head_of_kind_naked_immediate env head : _ Or_bottom.t =
                 (TE.get_canonical_simple_ignoring_name_mode env
                    (Simple.name name))
                 ~const:(fun const : (_ Or_unknown.t * Name.Set.t) ->
-                  match
-                    TG.Relation.of_const ~machine_width:(TE.machine_width env)
-                      relation const
-                  with
+                  match TG.Relation.of_const relation const with
                   | Bottom ->
                     (* CR bclement: we need to ignore [Bottom] here because
                        unboxing can create inverse relations that wouldn't be
@@ -1343,11 +1340,9 @@ and reduce_inverse_relations env naked_immediates inverse_relations :
   let module I = struct
     include Target_ocaml_int
 
-    let machine_width = ME.machine_width env
+    let zero = zero ()
 
-    let zero = zero machine_width
-
-    let one = one machine_width
+    let one = one ()
   end in
   match (naked_immediates : _ Or_unknown.t) with
   | Unknown -> Ok env
@@ -1382,13 +1377,13 @@ and reduce_inverse_relations env naked_immediates inverse_relations :
                 let tags =
                   I.Set.fold
                     (fun tag tags ->
-                      match Tag.create_from_targetint I.machine_width tag with
+                      match Tag.create_from_targetint tag with
                       | Some tag -> Tag.Set.add tag tags
                       | None -> tags (* No blocks exist with this tag *))
                     imms Tag.Set.empty
                 in
                 match
-                  MTC.blocks_with_these_tags ~machine_width:I.machine_width tags
+                  MTC.blocks_with_these_tags tags
                     (Alloc_mode.For_types.unknown ())
                 with
                 | Known shape -> add_equation shape
