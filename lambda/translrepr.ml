@@ -29,11 +29,11 @@
 
 open Lambda
 
-let transl_instantiated_shape env loc sorts_and_types kind =
+let transl_instantiated_shape env loc fields kind =
   let consts =
     Array.map
-      (fun (sort, _ty) -> Jkind.Sort.default_for_transl_and_get sort)
-      sorts_and_types
+      (fun (sort, _ty, _operator) -> Jkind.Sort.default_for_transl_and_get sort)
+      fields
   in
   let all_scannable = Array.for_all Jkind.Sort.Const.is_scannable consts in
   let shape =
@@ -50,8 +50,9 @@ let transl_instantiated_shape env loc sorts_and_types kind =
          immediacy for values inside products. *)
       let shape =
         Iarray.init (Array.length consts) (fun i ->
-            let _sort, ty = sorts_and_types.(i) in
-            Typeopt.layout_of_sort loc consts.(i)
+            let _sort, ty, operator = fields.(i) in
+            Jkind.Sort.Const.apply_operator consts.(i) operator
+            |> Typeopt.layout_of_sort loc
             |> Typeopt.refine_layout env loc ty)
       in
       (* Shapes containing splices are checked after static evaluation *)
@@ -63,7 +64,12 @@ let transl_instantiated_shape env loc sorts_and_types kind =
 
 let transl_instantiated_constructor env loc sorts_and_types kind :
     Lambda.constructor_representation =
-  match transl_instantiated_shape env loc sorts_and_types kind with
+  let fields =
+    Array.map
+      (fun (sort, ty) -> sort, ty, Jkind_types.Kind_operator.Id)
+      sorts_and_types
+  in
+  match transl_instantiated_shape env loc fields kind with
   | `Not_mixed, _ -> Constructor_uniform_value
   | `Mixed shape, _ -> Constructor_mixed shape
 
@@ -90,14 +96,19 @@ let transl_variant_representation :
   | Variant_with_null -> Variant_with_null
 
 let transl_record_representation_and_sorts env loc
+    ~(labels : Data_types.label_description array)
     (repres : Types.record_representation) :
     Lambda.record_representation
     * variable_sorts:Jkind.Sort.Const.t array option =
   match repres with
   | Record_variable sorts_and_types ->
-    let shape, consts =
-      transl_instantiated_shape env loc sorts_and_types Record
+    let fields =
+      Array.map2
+        (fun (sort, ty) (lbl : Data_types.label_description) ->
+          sort, ty, Types.inherit_kind_operator lbl.lbl_inherit)
+        sorts_and_types labels
     in
+    let shape, consts = transl_instantiated_shape env loc fields Record in
     let repres : Lambda.record_representation =
       match shape with
       | `Not_mixed -> Record_boxed
@@ -105,9 +116,12 @@ let transl_record_representation_and_sorts env loc
     in
     repres, ~variable_sorts:(Some consts)
   | Record_inlined (tag, Constructor_variable sorts_and_types, vrep) ->
-    let shape, consts =
-      transl_instantiated_shape env loc sorts_and_types Cstr_record
+    let fields =
+      Array.map
+        (fun (sort, ty) -> sort, ty, Jkind_types.Kind_operator.Id)
+        sorts_and_types
     in
+    let shape, consts = transl_instantiated_shape env loc fields Cstr_record in
     let shape : Lambda.constructor_representation =
       match shape with
       | `Not_mixed -> Constructor_uniform_value
@@ -135,9 +149,9 @@ let transl_record_representation_and_sorts env loc
   | Record_mixed shape ->
     Record_mixed (Lambda.transl_mixed_product_shape shape), ~variable_sorts:None
 
-let transl_record_representation env loc repres =
+let transl_record_representation env loc ~labels repres =
   let repres, ~variable_sorts:_ =
-    transl_record_representation_and_sorts env loc repres
+    transl_record_representation_and_sorts env loc ~labels repres
   in
   repres
 
