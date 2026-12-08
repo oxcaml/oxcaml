@@ -723,18 +723,24 @@ let no_code_needed env mty = no_code_needed_mod env Mp_present mty
 (* A module type is large if it contains the declaration of an abstract
    module type, including through module type definitions, functor
    parameters, and the types of aliased modules. Abstract module types range
-   over small module types, so a path to one is small. *)
+   over small module types, so a path to one is small. A module type whose
+   definition cannot be found, for instance because a .cmi file is missing,
+   is conservatively considered large. *)
 
-exception Large of Ident.t
+type large_witness =
+  | Declares_abstract of Ident.t
+  | Unknown of Path.t
 
-let find_abstract_modtype env mty =
+exception Large of large_witness
+
+let check_small env mty =
   let memo = ref Path.Map.empty in
   let rec mty_ env = function
     | Mty_ident p -> path env p
     | Mty_alias p ->
         (match Env.find_module p env with
          | md -> mty_ env md.md_type
-         | exception Not_found -> ())
+         | exception Not_found -> raise_notrace (Large (Unknown p)))
     | Mty_strengthen (mty, _, _) -> mty_ env mty
     | Mty_signature sg -> sig_ env sg
     | Mty_functor (Unit, res, _, _) -> mty_ env res
@@ -749,7 +755,7 @@ let find_abstract_modtype env mty =
   and path env p =
     match Path.Map.find_opt p !memo with
     | Some None -> ()
-    | Some (Some id) -> raise_notrace (Large id)
+    | Some (Some l) -> raise_notrace (Large l)
     | None ->
         let result =
           match (Env.find_modtype p env).mtd_type with
@@ -757,14 +763,15 @@ let find_abstract_modtype env mty =
           | Some mty -> (
               match mty_ env mty with
               | () -> None
-              | exception Large id -> Some id)
-          | exception Not_found -> None
+              | exception Large l -> Some l)
+          | exception Not_found -> Some (Unknown p)
         in
         memo := Path.Map.add p result !memo;
-        Option.iter (fun id -> raise_notrace (Large id)) result
+        Option.iter (fun l -> raise_notrace (Large l)) result
   and sig_ env sg = ignore (List.fold_left item env sg : Env.t)
   and item env = function
-    | Sig_modtype (id, { mtd_type = None; _ }, _) -> raise_notrace (Large id)
+    | Sig_modtype (id, { mtd_type = None; _ }, _) ->
+        raise_notrace (Large (Declares_abstract id))
     | Sig_modtype (id, ({ mtd_type = Some mty; _ } as mtd), _) ->
         mty_ env mty;
         Env.add_modtype id mtd env
@@ -776,8 +783,8 @@ let find_abstract_modtype env mty =
         env
   in
   match mty_ env mty with
-  | () -> None
-  | exception Large id -> Some id
+  | () -> Ok ()
+  | exception Large l -> Error l
 
 (* Check whether a module type may return types *)
 

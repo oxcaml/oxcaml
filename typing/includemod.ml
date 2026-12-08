@@ -136,7 +136,7 @@ module Error = struct
     | Not_less_than of module_type_diff
     | Incomparable of
         {less_than:module_type_diff; greater_than: module_type_diff}
-    | Large_instantiation of Ident.t
+    | Large_instantiation of Mtype.large_witness
 
 
   type compilation_unit_comparison =
@@ -1262,9 +1262,9 @@ and modtype_infos ~core ~direction ~loc env subst id info1 info2 =
       (None, None) -> Ok Tcoerce_none
     | (Some mty1, None) ->
         let mty1 = Subst.Lazy.force_modtype mty1 in
-        begin match Mtype.find_abstract_modtype env mty1 with
-        | None -> Ok Tcoerce_none
-        | Some abstract -> Error Error.(Large_instantiation abstract)
+        begin match Mtype.check_small env mty1 with
+        | Ok () -> Ok Tcoerce_none
+        | Error witness -> Error Error.(Large_instantiation witness)
         end
     | (Some mty1, Some mty2) ->
         check_modtype_equiv ~core ~direction ~loc env mty1 mty2

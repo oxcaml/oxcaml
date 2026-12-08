@@ -125,7 +125,7 @@ module Error: sig
     | Not_less_than of module_type_diff
     | Incomparable of
         {less_than:module_type_diff; greater_than: module_type_diff}
-    | Large_instantiation of Ident.t
+    | Large_instantiation of Mtype.large_witness
 
   type compilation_unit_comparison =
     | Implementation_vs_interface
