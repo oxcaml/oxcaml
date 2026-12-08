@@ -3062,6 +3062,13 @@ let remove_mode_and_jkind_variables env sg =
     let rm_mty _env mty = remove_functor_mode_variables ~zap_scope mty in
     List.find_map (nongen_signature_item env rm_ty rm_mty) sg |> ignore)
 
+let remove_inference_variables_for_printing env sg =
+  remove_mode_and_jkind_variables env sg;
+  (* Printing [.mli] from [.ml], we zap to identity modality for legacy
+     compatibility. *)
+  let zap_modality = Ctype.zap_modalities_to_floor_if_modes_enabled_at Alpha in
+  remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg
+
 (* Helpers for typing recursive modules *)
 
 let anchor_submodule name anchor =
@@ -4901,15 +4908,8 @@ let type_implementation target modulename initial_env ast =
         cms_register_toplevel_struct_attributes ~sourcefile ~uid ast;
       let simple_sg = Signature_names.simplify finalenv names sg in
       if !Clflags.print_types then begin
-        remove_mode_and_jkind_variables finalenv sg;
-        let zap_modality =
-          Ctype.zap_modalities_to_floor_if_modes_enabled_at Alpha
-        in
         let simple_sg =
-          (* Printing [.mli] from [.ml], we zap to identity modality for legacy
-             compatibility. *)
-          remove_modality_and_zero_alloc_variables_sg finalenv ~zap_modality
-            simple_sg
+          remove_inference_variables_for_printing finalenv simple_sg
         in
         Typecore.force_delayed_checks ();
         Mode.erase_hints ();

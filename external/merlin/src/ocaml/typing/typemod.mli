@@ -73,6 +73,12 @@ val arg_signature:
 
 val check_nongen_signature:
         Env.t -> Types.signature -> unit
+
+(** Zap all the mode, jkind, modality and zero_alloc variables in an inferred
+    signature. *)
+val remove_inference_variables_for_printing:
+  Env.t -> Types.signature -> Types.signature
+
         (*
 val type_open_:
         ?used_slot:bool ref -> ?toplevel:bool ->
