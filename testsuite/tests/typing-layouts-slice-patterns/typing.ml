@@ -65,6 +65,12 @@ Line 1, characters 19-31:
 Error: Rests in slice patterns are not supported yet.
 |}]
 
+(* Slice patterns can be annotated with a polymorphic type *)
+let poly ([&| |] : 'a. 'a slice) = ()
+[%%expect{|
+val poly : ('a. 'a slice) -> unit = <fun>
+|}]
+
 (* Slices can't be matched with record patterns *)
 let record (s : int slice) = match s with #{ ptr = _; len = _ } -> 0
 [%%expect{|

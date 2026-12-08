@@ -449,10 +449,9 @@ let array_type_mut env ty =
   | _ -> Mutable
 
 let slice_type_kind env loc ty =
-  (* [array_type_kind] calls [scrape_poly] here, but this doesn't, because that
-     would unfold the private type abbreviation that defines a slice. This
-     doesn't make a difference, because typing already requires that this type
-     is syntactically a slice. *)
+  (* Unlike [array_type_kind], this doesn't [scrape_poly], which would expand
+     the private abbreviation that defines slices *)
+  let ty = match get_desc ty with Tpoly (ty, _) -> ty | _ -> ty in
   match get_desc (Ctype.expand_head env ty) with
   | Tconstr(p, [elt_ty], _)
     when Path.same p Predef.path_slice || Path.same p Predef.path_slice_imm ->
