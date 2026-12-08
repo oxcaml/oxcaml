@@ -45,14 +45,14 @@ The variable of a dereference pattern is an address.
   $ hover 2 36
   let f t = match t with { x = deref_ a } -> a
                                       ^
+  "a" : "int addr_imm"
   "deref_ a" : "int"
-  "{ x = deref_ a }" : "t"
 
   $ hover 3 41
   let g t = match t with { x = 0 as deref_ a } -> Some a | _ -> None
                                            ^
+  "a" : "int addr_imm"
   "0 as deref_ a" : "int"
-  "{ x = 0 as deref_ a }" : "t"
 
 The dereference pattern itself has the type of the value it matches.
 
