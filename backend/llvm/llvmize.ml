@@ -82,16 +82,34 @@ type trap_block_info =
     recover_rbp_var_ident : LL.Ident.t
   }
 
-(* CR yusumez: Refactor into its own sub-module *)
-type fun_info =
-  { emitter : LL.Function.Emitter.t;
-        (* Emitter responsible for producing LLVM IR of a function *)
-    reg2alloca : LL.Value.t Reg.Tbl.t;
-        (* Map [Reg.t]'s from OCaml to alloca'd identifiers in LLVM IR *)
-    trap_blocks : trap_block_info Label.Tbl.t
-        (* Identifiers created during a [Pushtrap] instruction needed for
-           [Poptrap] and trap handler entry *)
-  }
+(* The memory of a register: an alloca, or an extra parameter of the domain
+   state, at an offset in bytes. *)
+module Slot = struct
+  type t =
+    | Alloca of LL.Value.t
+    | Domain_state of { offset : int }
+end
+
+(* The state of the function being emitted *)
+module Fun_info = struct
+  type t =
+    { emitter : LL.Function.Emitter.t;
+      slots : Slot.t Reg.Tbl.t;
+      trap_blocks : trap_block_info Label.Tbl.t
+          (* Identifiers created during a [Pushtrap] instruction needed for
+             [Poptrap] and trap handler entry *)
+    }
+
+  let create emitter =
+    { emitter; slots = Reg.Tbl.create 0; trap_blocks = Label.Tbl.create 0 }
+
+  let slot t reg =
+    match Reg.Tbl.find_opt t.slots reg with
+    | Some slot -> slot
+    | None -> fail_msg ~name:"Fun_info.slot" "no slot for %a" Printreg.reg reg
+
+  let add_slot t reg slot = Reg.Tbl.add t.slots reg slot
+end
 
 type t =
   { llvmir_filename : string;
@@ -102,7 +120,7 @@ type t =
     mutable asm_filename : string option; (* gets set in [open_out] *)
     mutable obj_filename : string option;
         (* Set in [open_out] when llc emits the object file directly *)
-    mutable current_fun_info : fun_info option;
+    mutable current_fun_info : Fun_info.t option;
         (* Maintains the state of the current function (reset for every
            function) *)
     mutable function_defs : LL.Function.t list;
@@ -124,26 +142,13 @@ type t =
 
 (* current_fun_info interface *)
 
-let create_fun_info emitter =
-  { emitter; reg2alloca = Reg.Tbl.create 0; trap_blocks = Label.Tbl.create 0 }
-
 let get_fun_info t =
   match t.current_fun_info with
   | Some fun_info -> fun_info
   | None -> fail_msg ~name:"get_fun_info" "not_available"
 
 let reset_fun_info t emitter =
-  t.current_fun_info <- Some (create_fun_info emitter)
-
-let get_alloca_for_reg t reg =
-  let fun_info = get_fun_info t in
-  match Reg.Tbl.find_opt fun_info.reg2alloca reg with
-  | Some v -> v
-  | None -> fail_msg ~name:"get_alloca_for_reg" "reg not found"
-
-let set_alloca_for_reg t reg alloca =
-  let fun_info = get_fun_info t in
-  Reg.Tbl.add fun_info.reg2alloca reg alloca
+  t.current_fun_info <- Some (Fun_info.create emitter)
 (* t interface *)
 
 let current_compilation_unit = ref None
@@ -311,22 +316,6 @@ let do_offset ?(int_type = T.i64) t arg res_type offset =
     in
     cast t offset_val res_type
 
-(* Loading directly with the given type will put an explicit cast after the
-   mem2reg pass, so we don't need a cast here. *)
-let load_reg_to_temp ?typ t reg =
-  let ptr = get_alloca_for_reg t reg in
-  let typ = Option.value typ ~default:(T.of_reg reg) in
-  emit_ins t (I.load ~ptr ~typ)
-
-(* Although the same applies here as above, the cast happening any time later
-   for a store back would be problematic (e.g. consider setting a [ptr
-   addrspace(1)] as an [i64]. if it gets cast after a function call, it won't be
-   marked as live, which is bad). So, we put the cast explicitly. *)
-let store_into_reg t reg to_store =
-  let ptr = get_alloca_for_reg t reg in
-  let to_store = cast t to_store (T.of_reg reg) in
-  emit_ins_no_res t (I.store ~ptr ~to_store)
-
 let load_domainstate_addr ?ds_loc ?(offset = 0) t ds_field =
   let typ = T.ptr in
   let ds =
@@ -336,6 +325,28 @@ let load_domainstate_addr ?ds_loc ?(offset = 0) t ds_field =
   in
   let offset = offset + (Domainstate.idx_of_field ds_field * Arch.size_addr) in
   do_offset t ds typ offset
+
+(* The address of a slot in the domain state is computed at each access: the
+   domain state pointer changes when another domain resumes the fiber. *)
+let slot_ptr t reg =
+  match Fun_info.slot (get_fun_info t) reg with
+  | Alloca ptr -> ptr
+  | Domain_state { offset } ->
+    load_domainstate_addr ~offset t Domain_extra_params
+
+(* Loading directly with the given type will put an explicit cast after the
+   mem2reg pass, so we don't need a cast here. *)
+let load_reg_to_temp ?typ t reg =
+  let typ = Option.value typ ~default:(T.of_reg reg) in
+  emit_ins t (I.load ~ptr:(slot_ptr t reg) ~typ)
+
+(* Although the same applies here as above, the cast happening any time later
+   for a store back would be problematic (e.g. consider setting a [ptr
+   addrspace(1)] as an [i64]. if it gets cast after a function call, it won't be
+   marked as live, which is bad). So, we put the cast explicitly. *)
+let store_into_reg t reg to_store =
+  let to_store = cast t to_store (T.of_reg reg) in
+  emit_ins_no_res t (I.store ~ptr:(slot_ptr t reg) ~to_store)
 
 let load_address t addr_mode base typ =
   let offset = Arch.addressing_displacement_for_llvmize addr_mode in
@@ -1553,18 +1564,18 @@ let prepare_fun_info t (cfg : Cfg.t) =
   arg_regs
 
 (* Emits [alloca]'s in the entry block for all [Reg.t]s in [cfg] and runtime
-   registers and prepares the [t.reg2alloca] table. [arg_values] are all values
-   listed in the signature in LLVM IR (including runtime registers). [arg_regs]
-   are the [Reg.t]s corresponding to those present in the argument list.
+   registers and records them as the slots of the registers. [arg_values] are
+   all values listed in the signature in LLVM IR (including runtime registers).
+   [arg_regs] are the [Reg.t]s corresponding to those present in the argument
+   list.
 
    Our [Cfg.t] is not always in SSA form, and pinned registers also break SSA.
    Because of this, all [Reg.t]s and runtime registere are accessed through
    loads and stores to pointers returned by [alloca] instructions. These will
    then get optimised by LLVM as part of the mem2reg pass.
 
-   Note that arguments not passed in registers (e.g. in Domainstate) will point
-   to that block of memory instead of being allocated on the stack for
-   uniformity. *)
+   Registers in the domain state stay there instead of being allocated on the
+   stack. *)
 let alloca_regs t (cfg : Cfg.t) arg_values arg_regs =
   let alloca_runtime_reg ~runtime_reg_ident ~arg_value =
     let alloca'ed =
@@ -1587,15 +1598,12 @@ let alloca_regs t (cfg : Cfg.t) arg_values arg_regs =
           t
           (I.alloca (T.of_reg reg))
       in
-      set_alloca_for_reg t reg alloca'd;
+      Fun_info.add_slot (get_fun_info t) reg (Alloca alloca'd);
       match init with
       | None -> () (* Don't initialise *)
       | Some value -> store_into_reg t reg value)
-    | Stack (Domainstate idx) ->
-      (* Compute pointer to where [reg] is located - we can assume [ds] will not
-         change through the run of this function *)
-      let ds_loc = load_domainstate_addr ~offset:idx t Domain_extra_params in
-      set_alloca_for_reg t reg ds_loc
+    | Stack (Domainstate offset) ->
+      Fun_info.add_slot (get_fun_info t) reg (Domain_state { offset })
     | Stack (Local _) | Stack (Incoming _) ->
       fail_msg ~name:"alloca_regs" "unexpected register location"
   in
@@ -1679,159 +1687,105 @@ let cfg (cl : CL.t) =
    receive and decode it manually here. Ideally, [data_item]s would be
    represented in a more structured manner, but this should do for now. *)
 (* CR yusumez: [caml_startup_N] symbols are currently broken. *)
-let make_temp_data_symbol =
+(* A Cmm data list is emitted like the assembly emitter does: its items back to
+   back without padding, in a single block. The symbols it defines are aliases
+   into the block. *)
+module Data_block = struct
+  type t =
+    { size : int;
+      align : int;
+      items_rev : LL.Value.t list;
+      symbols_rev : (Cmm.symbol * int) list (* With their offsets *)
+    }
+
+  let empty =
+    { size = 0; align = Arch.size_addr; items_rev = []; symbols_rev = [] }
+
+  let add_value t ~size value =
+    { t with size = t.size + size; items_rev = value :: t.items_rev }
+
+  let zeros size =
+    V.zeroinitializer (T.Array { num_of_elems = size; elem_type = T.i8 })
+
+  let add_words t words =
+    List.fold_left
+      (fun t word -> add_value t ~size:8 (V.imm T.i64 (Int64.to_string word)))
+      t words
+
+  let add_item t (d : Cmm.data_item) =
+    match d with
+    | Cdefine_symbol sym ->
+      { t with symbols_rev = (sym, t.size) :: t.symbols_rev }
+    | Cint n -> add_value t ~size:8 (V.of_nativeint ~typ:T.i64 n)
+    | Cint8 n -> add_value t ~size:1 (V.of_int ~typ:T.i8 n)
+    | Cint16 n -> add_value t ~size:2 (V.of_int ~typ:T.i16 n)
+    | Cint32 n -> add_value t ~size:4 (V.of_nativeint ~typ:T.i32 n)
+    | Csingle bits -> add_value t ~size:4 (V.of_float32_bits bits)
+    | Cdouble f -> add_value t ~size:8 (V.of_float ~typ:T.double f)
+    | Csymbol_address { sym_name; sym_global = _; sym_type = _ } ->
+      add_value t ~size:8 (V.of_symbol sym_name)
+    | Csymbol_offset ({ sym_name; sym_global = _; sym_type = _ }, offset) ->
+      add_value t ~size:8 (V.symbol_offset sym_name offset)
+    | Cstring s -> add_value t ~size:(String.length s) (V.of_string_constant s)
+    | Cskip size -> add_value t ~size (zeros size)
+    | Calign align ->
+      let t = { t with align = Int.max t.align align } in
+      let padding = (align - (t.size mod align)) mod align in
+      if padding = 0 then t else add_value t ~size:padding (zeros padding)
+    | Cvec128 { word0; word1 } -> add_words t [word0; word1]
+    | Cvec256 { word0; word1; word2; word3 } ->
+      add_words t [word0; word1; word2; word3]
+    | Cvec512 { word0; word1; word2; word3; word4; word5; word6; word7 } ->
+      add_words t [word0; word1; word2; word3; word4; word5; word6; word7]
+
+  let of_items items = List.fold_left add_item empty items
+
+  (* Each symbol covers the bytes up to the next one. *)
+  let aliases t ~block =
+    List.fold_left
+      (fun (aliases, end_) ((sym : Cmm.symbol), offset) ->
+        let private_ =
+          match sym.sym_global with Local -> true | Global -> false
+        in
+        let alias =
+          LL.Data.alias ~name:sym.sym_name ~private_ ~block ~offset
+            ~size:(end_ - offset)
+        in
+        alias :: aliases, offset)
+      ([], t.size) t.symbols_rev
+    |> fst
+
+  let to_data t ~block =
+    let value = V.packed_struct_constant (List.rev t.items_rev) in
+    LL.Data.block ~name:block ~align:t.align value :: aliases t ~block
+end
+
+let fresh_block_name =
   let idx = ref 0 in
   fun () ->
     let module_name =
       Compilation_unit.(
         Current_unit.get_cu_or_dummy () |> name |> Name.to_string)
     in
-    let res = Format.asprintf "temp.%s.%d" module_name !idx in
+    let res = Format.asprintf "data.%s.%d" module_name !idx in
     incr idx;
     res
 
-let llvm_value_of_data_item (d : Cmm.data_item) =
-  match d with
-  | Cdefine_symbol _ -> fail_msg ~name:"llvm_value_of_data_item" "define_symbol"
-  | Calign _ | Csymbol_offset _ ->
-    (* [Calign] and [Csymbol_offset] are never produced *)
-    fail_msg ~name:"llvm_value_of_data_item" "unexpected data item"
-  | Cint n -> V.of_nativeint ~typ:T.i64 n
-  | Cint8 n -> V.of_int ~typ:T.i8 n
-  | Cint16 n -> V.of_int ~typ:T.i16 n
-  | Cint32 n -> V.of_nativeint ~typ:T.i32 n
-  | Csymbol_address { sym_name; sym_global = _; sym_type = _ } ->
-    V.of_symbol sym_name
-  | Cstring s -> V.of_string_constant s
-  | Cskip size ->
-    V.zeroinitializer (T.Array { num_of_elems = size; elem_type = T.i8 })
-  | Csingle bits -> V.of_float32_bits bits
-  | Cdouble f -> V.of_float ~typ:T.double f
-  | Cvec128 _ | Cvec256 _ | Cvec512 _ ->
-    fail_msg ~name:"llvm_value_of_data_item" "vector"
-
-let define_symbol t ~private_ ~header ~symbol (contents : Cmm.data_item list) =
-  let symbol =
-    match symbol with None -> make_temp_data_symbol () | Some symbol -> symbol
-  in
-  (match header with
-  | None -> ()
-  | Some header ->
-    let header_sym = "header." ^ symbol in
-    add_data_def t
-      (LL.Data.constant ~private_:true header_sym
-         (V.of_nativeint ~typ:T.i64 header)));
-  let value = V.struct_constant (List.map llvm_value_of_data_item contents) in
-  add_data_def t (LL.Data.constant ~private_ symbol value);
-  add_defined_symbol t symbol;
+let data (ds : Cmm.data_item list) =
+  let t = get_current_compilation_unit "data" in
+  let block = Data_block.of_items ds in
   List.iter
     (fun (d : Cmm.data_item) ->
       match[@warning "-fragile-match"] d with
-      | Csymbol_address { sym_name; sym_global = _; sym_type = _ } ->
+      | Cdefine_symbol { sym_name; sym_global = _; sym_type = _ } ->
+        add_defined_symbol t sym_name
+      | Csymbol_address { sym_name; sym_global = _; sym_type = _ }
+      | Csymbol_offset ({ sym_name; sym_global = _; sym_type = _ }, _) ->
         add_referenced_symbol t sym_name
       | _ -> ())
-    contents
-
-let data (ds : Cmm.data_item list) =
-  let t = get_current_compilation_unit "data" in
-  let define_symbol ~private_ ~header ~symbol contents =
-    if private_ && List.is_empty contents
-    then () (* No need to declare a private symbol with no contents *)
-    else define_symbol t ~private_ ~header ~symbol contents
-  in
-  let peek_int = function[@warning "-4"] Cmm.Cint n -> Some n | _ -> None in
-  let peek_define_symbol = function[@warning "-4"]
-    | Cmm.Cdefine_symbol { sym_name; sym_global = _; sym_type = _ } ->
-      Some sym_name
-    | _ -> None
-  in
-  let eat_if peek = function
-    | [] -> None
-    | d :: ds -> peek d |> Option.map (fun i -> i, ds)
-  in
-  let eat_header_and_symbol ds =
-    let header, ds = eat_if peek_int ds |> Option.get in
-    let symbol, ds = eat_if peek_define_symbol ds |> Option.get in
-    header, symbol, ds
-  in
-  let closure_block ds =
-    let function_slot ds =
-      let header, symbol, ds = eat_header_and_symbol ds in
-      (*= A function slot is either:
-          | code pointer | closinfo | (if the function has arity 0 or 1)
-          | code pointer | closinfo | second code pointer | (arity >= 2)
-          See mlvalues.h for details. *)
-      let closinfo = List.nth ds 1 |> peek_int |> Option.get in
-      let arity = Nativeint.shift_right_logical closinfo 56 in
-      let slot_size = if arity <= 1n then 2 else 3 in
-      let slot, tail = List.split_at slot_size ds in
-      define_symbol ~private_:false ~header:(Some header) ~symbol:(Some symbol)
-        slot;
-      let is_last =
-        Nativeint.(shift_right_logical (shift_left closinfo 8) (size - 1) = 1n)
-      in
-      tail, is_last
-    in
-    let rec iter_slots ds =
-      let tail, is_last = function_slot ds in
-      if is_last
-      then define_symbol ~private_:true ~header:None ~symbol:None tail
-      else iter_slots tail
-    in
-    iter_slots ds
-  in
-  (* Returns true if successful *)
-  let caml_startup ds =
-    let caml_startup_indices =
-      List.mapi
-        (fun i d ->
-          Option.bind (peek_define_symbol d) (fun sym ->
-              if String.begins_with ~prefix:"caml_startup" sym
-              then Some i
-              else None))
-        ds
-      |> List.filter_map (fun opt -> opt)
-    in
-    match caml_startup_indices with
-    | [idx] ->
-      let do_block ds =
-        let header, symbol, contents = eat_header_and_symbol ds in
-        define_symbol ~private_:false ~header:(Some header)
-          ~symbol:(Some symbol) contents
-      in
-      let exn_ds, caml_startup_ds = List.split_at (idx - 1) ds in
-      do_block exn_ds;
-      do_block caml_startup_ds;
-      true
-    | [] | _ :: _ :: _ -> false
-  in
-  let block ds =
-    match eat_if peek_int ds with
-    | Some (i, after_i) -> (
-      match eat_if peek_define_symbol after_i with
-      | Some (symbol, after_symbol) ->
-        (* [i] is a header *)
-        if Nativeint.(logand i 0xffn = of_int Obj.closure_tag)
-        then closure_block ds
-        else if caml_startup ds
-        then ()
-        else
-          define_symbol ~private_:false ~header:(Some i) ~symbol:(Some symbol)
-            after_symbol
-      | None ->
-        (* [i] is not a header *)
-        define_symbol ~private_:true ~header:None ~symbol:None ds)
-    | None -> (
-      (* No header *)
-      match eat_if peek_define_symbol ds with
-      | Some (symbol, after_symbol) ->
-        define_symbol ~private_:false ~header:None ~symbol:(Some symbol)
-          after_symbol
-      | None -> define_symbol ~private_:true ~header:None ~symbol:None ds)
-  in
-  try block ds
-  with _ ->
-    fail_msg ~name:"data" "error while decoding data items: %a" Printcmm.data ds
+    ds;
+  Data_block.to_data block ~block:(fresh_block_name ())
+  |> List.iter (add_data_def t)
 
 (* Wrapping up loose ends *)
 
@@ -2110,6 +2064,20 @@ let write_llvmir_to_file t =
   F.pp_line t.ppf "target triple = \"%s\"\n" target_triple;
   List.iter (LL.Function.pp_t t.ppf) (List.rev t.function_defs);
   List.iter (LL.Data.pp_t t.ppf) (List.rev t.data_defs);
+  (* Like the native backend, keep every data block, even if nothing refers to
+     it: e.g. Cmm emits references to external primitives as unnamed data, so
+     that the linker pulls in their definitions. *)
+  let blocks = List.filter_map LL.Data.block_name (List.rev t.data_defs) in
+  if not (List.is_empty blocks)
+  then
+    F.pp_line t.ppf
+      {|@llvm.compiler.used = appending global [%d x ptr] [%s], section "llvm.metadata"|}
+      (List.length blocks)
+      (String.concat ", "
+         (List.map
+            (fun block ->
+              F.asprintf "ptr %a" LL.Ident.pp_t (LL.Ident.global block))
+            blocks));
   F.pp_line t.ppf "";
   String.Map.iter
     (fun _ fundecl -> LL.Fundecl.pp_t t.ppf fundecl)

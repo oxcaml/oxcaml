@@ -38,6 +38,7 @@ module Type : sig
     | Float
     | Double
     | Struct of t list
+    | Packed_struct of t list
     | Array of
         { num_of_elems : int;
           elem_type : t
@@ -182,6 +183,11 @@ module Value : sig
   val imm : Type.t -> string -> t
 
   val struct_constant : t list -> t
+
+  val packed_struct_constant : t list -> t
+
+  (** The address [offset] bytes after a symbol, as a constant *)
+  val symbol_offset : string -> int -> t
 
   val blockaddress : func:Ident.t -> block:Ident.t -> t
 
@@ -471,7 +477,17 @@ module Data : sig
     Value.t ->
     t
 
+  (** A private global in the data section *)
+  val block : name:string -> align:int -> Value.t -> t
+
+  (** A symbol for [size] bytes at [offset] in the block called [block] *)
+  val alias :
+    name:string -> private_:bool -> block:string -> offset:int -> size:int -> t
+
   val external_ : string -> t
+
+  (** The name of a [block] *)
+  val block_name : t -> string option
 
   val pp_t : Format.formatter -> t -> unit
 end
