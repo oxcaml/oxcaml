@@ -343,6 +343,15 @@ module Stdlib : sig
         reducing the array length. *)
   end
 
+(** {2 Extensions to the Iarray module} *)
+  module Iarray : sig
+
+    val map_sharing : ('a -> 'a) -> 'a iarray -> 'a iarray
+    (** [map_sharing f a] is [map f a]. If for all elements of the array
+        [f e == e] then [map_sharing f a == a] *)
+
+  end
+
 (** {2 Extensions to the String module} *)
   module String : sig
     include module type of String
