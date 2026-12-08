@@ -63,7 +63,7 @@ let main argv ppf =
              -instantiate, -functorize";
       | Some ((P.Parsing | P.Typing | P.Transl | P.Lambda) as p) ->
         assert (P.is_compilation_pass p);
-        Printf.ksprintf Compenv.fatal
+        Compenv.fatalf
           "Options -i and -stop-after (%s) \
            are  incompatible with -pack, -a, -output-obj"
           (String.concat "|"
@@ -99,7 +99,8 @@ let main argv ppf =
         match Compenv.get_objfiles ~with_ocamlparam:false with
         | [] | [_] ->
             Printf.ksprintf Compenv.fatal
-              "Must specify at least two .cmo files with -instantiate"
+              "Must specify a .cmo file and at least one argument unit name \
+               with -instantiate"
         | src :: args ->
             src, args
       in

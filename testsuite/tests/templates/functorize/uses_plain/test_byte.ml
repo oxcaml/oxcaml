@@ -84,16 +84,16 @@
  (* Produce the fully-instantiated [Basic-P_int] via [-instantiate]
     (both the [Basic__] prelude and [Basic] body instances). *)
 
- flags = "$flg -I p -I p_int -I basic -instantiate";
+ flags = "$flg -I p -I p_int -I basic -instantiate basic/basic__.cmo P_int";
  module = "";
  program = "instances/basic__-P_int.cmo";
- all_modules = "basic/basic__.cmo p_int/p_int.cmo";
+ all_modules = "";
  ocamlc.byte;
 
- flags = "$flg -I p -I p_int -I basic -instantiate";
+ flags = "$flg -I p -I p_int -I basic -instantiate basic/basic.cmo P_int";
  module = "";
  program = "instances/basic-P_int.cmo";
- all_modules = "basic/basic.cmo p_int/p_int.cmo";
+ all_modules = "";
  ocamlc.byte;
 
  (* [Plain] is non-parameterised. *)

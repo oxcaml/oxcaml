@@ -107,6 +107,11 @@ let mk_custom f =
 let mk_dllib f =
   "-dllib", Arg.String f, "<lib>  Use the dynamically-loaded library <lib>"
 
+let mk_dllib_suffixed f =
+  "-dllib-suffixed", Arg.String f,
+  "<lib>  Use the dynamically-loaded library <lib>, with the runtime suffix \
+          appended to the name"
+
 let mk_dllpath f =
   "-dllpath", Arg.String f,
   "<dir>  Add <dir> to the run-time search path for shared libraries"
@@ -241,6 +246,10 @@ let mk_Hx_file f =
   "-Hx-file", Arg.String f, "<basename>:<actual_path>  Same as -H-file,\n\
   \    but indicates that the cmx file for the module is always available\n\
   \    (like -Ix)"
+
+let mk_set_runtime_default f =
+  "-set-runtime-default", Arg.String f, "<param>=<value>  Set the default for \
+      runtime parameter <param> to <value> (see the manual for further details)"
 
 let mk_impl f =
   "-impl", Arg.String f, "<file>  Compile <file> as a .ml file"
@@ -536,6 +545,20 @@ let mk_open_cmi_x f =
   "<file.cmi>  Same as -open-cmi, but indicates that the cmx file for\n\
   \    the module is always available (like -Ix)"
 
+let mk_open_global f =
+  "-open-global", Arg.String f,
+  "<unit>  Open the (possibly hidden) compilation unit <unit>"
+
+let mk_bind f =
+  let name = ref "" in
+  "-bind",
+    Arg.Tuple [
+      Arg.String (fun s -> name := s);
+      Arg.String (fun s -> f !name s);
+    ],
+    "<name> <unit>  Refer to the (possibly hidden) compilation unit <unit>\n\
+    \    as <name>"
+
 let mk_output_obj f =
   "-output-obj", Arg.Unit f, " Output an object file instead of an executable"
 
@@ -715,6 +738,25 @@ let mk_unsafe f =
   "-unsafe", Arg.Unit f,
   " Do not compile bounds checking on array and string access"
 
+let mk_launch_method f =
+  "-launch-method", Arg.String f,
+  "<method>  Specify the mechanism for the bytecode launcher:\n\
+  \          exe - use the executable launcher in runtime-launch-info\n\
+  \          sh - use a #!, using sh if the interpreter path cannot be used\n\
+  \          /path/interpreter - use #!, or the given sh-compatible \n\
+  \            interpreter if the interpreter path cannot be used"
+
+let mk_search_method f =
+  "-runtime-search", Arg.Symbol (["disable"; "fallback"; "enable"], f),
+  Printf.sprintf
+    "  Control the way the bytecode header searches for the interpreter\n\
+    \    The following settings are supported:\n\
+    \      disable  use a fixed absolute path to the interpreter\n\
+    \      fallback search for interpreter only if not found at the absolute \
+                    path\n\
+    \      enable   always search for the interpreter\n\
+    \    The default setting is 'disable'."
+
 let mk_use_runtime f =
   "-use-runtime", Arg.String f,
   "<file>  Generate bytecode for the given runtime system"
@@ -838,8 +880,8 @@ let mk_as_argument_for f =
 let mk_instantiate0 f ~ext =
   "-instantiate", Arg.Unit f,
   Printf.sprintf
-  "  Instantiates the first .%s file, with the remaining ones used as the\n\
-  \  arguments for its parameters." ext
+  "  Instantiates the given .%s file, with the remaining arguments naming\n\
+  \  the compilation units used as the arguments for its parameters." ext
 
 let mk_instantiate_byt = mk_instantiate0 ~ext:"cmo"
 
@@ -1183,6 +1225,18 @@ let mk_no_syntax_quotations f =
     \     #syntax quotations directive%s"
     (if Config.syntax_quotations then "" else " (default)")
 
+let mk_legacy_mode_syntax f =
+  "-legacy-mode-syntax", Arg.Unit f,
+  Printf.sprintf
+    " Accept the legacy local_ and global_ mode syntax%s"
+    (if Config.legacy_mode_syntax then " (default)" else "")
+
+let mk_no_legacy_mode_syntax f =
+  "-no-legacy-mode-syntax", Arg.Unit f,
+  Printf.sprintf
+    " Reject the legacy local_ and global_ mode syntax%s"
+    (if Config.legacy_mode_syntax then "" else " (default)")
+
 let mk_args f =
   "-args", Arg.Expand f,
   "<file> Read additional newline-terminated command line arguments\n\
@@ -1258,6 +1312,8 @@ module type Common_options = sig
   val _open : string -> unit
   val _open_cmi : string -> unit
   val _open_cmi_x : string -> unit
+  val _open_global : string -> unit
+  val _bind : string -> string -> unit
   val _ppx : string -> unit
   val _keywords: string -> unit
   val _principal : unit -> unit
@@ -1272,6 +1328,8 @@ module type Common_options = sig
   val _no_strict_formats : unit -> unit
   val _syntax_quotations : unit -> unit
   val _no_syntax_quotations : unit -> unit
+  val _legacy_mode_syntax : unit -> unit
+  val _no_legacy_mode_syntax : unit -> unit
   val _unboxed_types : unit -> unit
   val _no_unboxed_types : unit -> unit
   val _dump_debug_uids : unit -> unit
@@ -1368,6 +1426,7 @@ module type Compiler_options = sig
   val _ocamlrunparam : string -> unit
   val _with_runtime : unit -> unit
   val _without_runtime : unit -> unit
+  val _set_runtime_default : string -> unit
   val _short_paths : unit -> unit
   val _typing_recovery : unit -> unit
   val _thread : unit -> unit
@@ -1419,10 +1478,13 @@ module type Bytecomp_options = sig
   val _custom : unit -> unit
   val _no_check_prims : unit -> unit
   val _dllib : string -> unit
+  val _dllib_suffixed : string -> unit
   val _dllpath : string -> unit
   val _make_runtime : unit -> unit
   val _vmthread : unit -> unit
   val _use_runtime : string -> unit
+  val _launch_method : string -> unit
+  val _search_method : string -> unit
   val _output_complete_exe : unit -> unit
 
   val _dinstr : unit -> unit
@@ -1571,6 +1633,7 @@ struct
     mk_ikinds_debug F._ikinds_debug;
     mk_only_erasable_extensions F._only_erasable_extensions;
     mk_dllib F._dllib;
+    mk_dllib_suffixed F._dllib_suffixed;
     mk_dllpath F._dllpath;
     mk_dtypes F._annot;
     mk_extension F._extension;
@@ -1628,6 +1691,8 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
+    mk_open_global F._open_global;
+    mk_bind F._bind;
     mk_output_obj F._output_obj;
     mk_output_complete_obj F._output_complete_obj;
     mk_output_complete_exe F._output_complete_exe;
@@ -1645,6 +1710,7 @@ struct
     mk_without_runtime F._without_runtime;
     mk_safe_string;
     mk_safer_matching F._safer_matching;
+    mk_set_runtime_default F._set_runtime_default;
     mk_short_paths F._short_paths;
     mk_typing_recovery F._typing_recovery;
     mk_strict_sequence F._strict_sequence;
@@ -1653,6 +1719,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_thread F._thread;
     mk_unboxed_types F._unboxed_types;
     mk_no_unboxed_types F._no_unboxed_types;
@@ -1661,6 +1729,8 @@ struct
     mk_unsafe F._unsafe;
     mk_use_runtime F._use_runtime;
     mk_use_runtime_2 F._use_runtime;
+    mk_launch_method F._launch_method;
+    mk_search_method F._search_method;
     mk_v F._v;
     mk_verbose F._verbose;
     mk_verbose_types F._verbose_types;
@@ -1762,6 +1832,8 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
+    mk_open_global F._open_global;
+    mk_bind F._bind;
     mk_ppx F._ppx;
     mk_keywords F._keywords;
     mk_principal F._principal;
@@ -1778,6 +1850,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_unboxed_types F._unboxed_types;
     mk_no_unboxed_types F._no_unboxed_types;
     mk_dump_debug_uids F._dump_debug_uids;
@@ -1936,6 +2010,8 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
+    mk_open_global F._open_global;
+    mk_bind F._bind;
     mk_output_obj F._output_obj;
     mk_output_complete_obj F._output_complete_obj;
     mk_p F._p;
@@ -1957,6 +2033,7 @@ struct
     mk_S F._S;
     mk_safe_string;
     mk_safer_matching F._safer_matching;
+    mk_set_runtime_default F._set_runtime_default;
     mk_shared F._shared;
     mk_short_paths F._short_paths;
     mk_typing_recovery F._typing_recovery;
@@ -1966,6 +2043,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_thread F._thread;
     mk_unbox_closures F._unbox_closures;
     mk_unbox_closures_factor F._unbox_closures_factor;
@@ -2125,6 +2204,8 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
+    mk_open_global F._open_global;
+    mk_bind F._bind;
     mk_ppx F._ppx;
     mk_principal F._principal;
     mk_no_principal F._no_principal;
@@ -2142,6 +2223,8 @@ module Make_opttop_options (F : Opttop_options) = struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_unbox_closures F._unbox_closures;
     mk_unbox_closures_factor F._unbox_closures_factor;
     mk_unboxed_types F._unboxed_types;
@@ -2240,6 +2323,8 @@ struct
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
+    mk_open_global F._open_global;
+    mk_bind F._bind;
     mk_pp F._pp;
     mk_ppx F._ppx;
     mk_principal F._principal;
@@ -2254,6 +2339,8 @@ struct
     mk_no_strict_formats F._no_strict_formats;
     mk_syntax_quotations F._syntax_quotations;
     mk_no_syntax_quotations F._no_syntax_quotations;
+    mk_legacy_mode_syntax F._legacy_mode_syntax;
+    mk_no_legacy_mode_syntax F._no_legacy_mode_syntax;
     mk_thread F._thread;
     mk_unboxed_types F._unboxed_types;
     mk_no_unboxed_types F._no_unboxed_types;
@@ -2344,6 +2431,7 @@ module Default = struct
     let _no_strict_formats = clear strict_formats
     let _no_strict_sequence = clear strict_sequence
     let _no_syntax_quotations = clear syntax_quotations
+    let _no_legacy_mode_syntax = clear legacy_mode_syntax
     let _no_unboxed_types = clear unboxed_types
     let _no_verbose_types = clear verbose_types
     let _disable_all_extensions =
@@ -2361,11 +2449,18 @@ module Default = struct
     let _nostdlib = set no_std_include
     let _no_auto_include_otherlibs = set no_auto_include_otherlibs
     let _nocwd = set no_cwd
-    let _open s = open_args := Open s :: !open_args
+    let _open s = scope_args := Open s :: !scope_args
     let _open_cmi path =
-      open_args := Open_cmi { path; cmx_guaranteed = false } :: !open_args
+      scope_args := Open_cmi { path; cmx_guaranteed = false } :: !scope_args
     let _open_cmi_x path =
-      open_args := Open_cmi { path; cmx_guaranteed = true } :: !open_args
+      scope_args := Open_cmi { path; cmx_guaranteed = true } :: !scope_args
+    let _open_global s =
+      let intf = Compenv.unit_arg ~flag:"-open-global" s in
+      scope_args := Open_global intf :: !scope_args
+    let _bind name intf =
+      let name = Compenv.module_name_arg ~flag:"-bind" name in
+      let intf = Compenv.unit_arg ~flag:"-bind" intf in
+      scope_args := Bind (name, intf) :: !scope_args
     let _principal = set principal
     let _rectypes = set recursive_types
     let _safer_matching = set safer_matching
@@ -2373,6 +2468,7 @@ module Default = struct
     let _strict_formats = set strict_formats
     let _strict_sequence = set strict_sequence
     let _syntax_quotations = set syntax_quotations
+    let _legacy_mode_syntax = set legacy_mode_syntax
     let _unboxed_types = set unboxed_types
     let _dump_debug_uids = set dump_debug_uids
     let _dump_debug_uid_tables = set dump_debug_uid_tables
@@ -2599,6 +2695,7 @@ module Default = struct
     let _pp s = preprocessor := (Some s)
     let _runtime_variant s = runtime_variant := s
     let _ocamlrunparam s = ocamlrunparam := s
+    let _set_runtime_default s = Compenv.parse_runtime_parameter s
     let _stop_after pass =
       let module P = Compiler_pass in
         match P.of_string pass with
@@ -2782,7 +2879,9 @@ third-party libraries such as Lwt, but with a different API."
     let _custom = set custom_runtime
     let _dcamlprimc = set keep_camlprimc_file
     let _dinstr = set dump_instr
-    let _dllib s = Compenv.defer (ProcessDLLs (Misc.rev_split_words s))
+    let _dllib s = Compenv.defer (ProcessDLLs (false, Misc.rev_split_words s))
+    let _dllib_suffixed s =
+      Compenv.defer (ProcessDLLs (true, Misc.rev_split_words s))
     let _dllpath s = dllpaths := ((!dllpaths) @ [s])
     let _make_runtime () =
       custom_runtime := true; make_runtime := true; link_everything := true
@@ -2796,6 +2895,34 @@ third-party libraries such as Lwt, but with a different API."
     let _output_obj () = output_c_object := true; custom_runtime := true
     let _use_prims s = use_prims := s
     let _use_runtime s = use_runtime := s
+    let _launch_method s =
+      let setting =
+        try
+          let s, bindir = Misc.cut_at s ' ' in
+          target_bindir := bindir;
+          s
+        with Not_found ->
+          s
+      in
+      match setting with
+      | "exe" ->
+          launch_method := Config.Executable;
+      | "sh" ->
+          launch_method := Config.Shebang None
+      | s when s <> "" && s.[0] = '/' ->
+          launch_method := Config.Shebang (Some s)
+      | _ ->
+          Compenv.fatal
+            "-launch-method: expect sh, exe or an absolute path for <method>"
+    let _search_method = function
+    | "disable" ->
+        search_method := Config.Disable
+    | "fallback" ->
+        search_method := Config.Fallback
+    | "enable" ->
+        search_method := Config.Enable
+    | _ ->
+        assert false
     let _v () = Compenv.print_version_and_library "compiler"
     let _vmthread () = Compenv.fatal vmthread_removed_message
   end

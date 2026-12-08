@@ -352,12 +352,8 @@ module Value = struct
     (* Note that "%#x" formats 0 as "0", not "0x0"... *)
     Type.double, Immediate (Format.sprintf "0x%Lx" bits)
 
-  (* Strangely enough, all floating point numbers use the 64-bit representation
-     if written in hexadecimal. So we first convert that to a 64-bit float and
-     back to its bits. *)
   let of_float32_bits bits =
-    let bits = Int64.bits_of_float (Int32.float_of_bits bits) in
-    Type.float, Immediate (Format.sprintf "0x%Lx" bits)
+    Type.float, Immediate (Format.sprintf "bitcast (i32 %ld to float)" bits)
 
   let of_float ~(typ : Type.t) f =
     match typ with

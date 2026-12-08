@@ -30,6 +30,8 @@
 open Lambda
 module Fmt = Format_doc
 
+let errf fmt = Misc.fatal_errorf ("slambda eval: " ^^ fmt)
+
 type error =
   | Block_index_gap_overflow_possible
   | No_static_data of Compilation_unit.t
@@ -360,9 +362,7 @@ end = struct
   let find_layout t var =
     match Layout_ident.Map.find_opt var t.sort_vars with
     | Some layout -> layout
-    | None ->
-      Misc.fatal_errorf "Slambda: no layout bound for sort variable %a"
-        Layout_ident.print var
+    | None -> errf "no layout bound for sort variable %a" Layout_ident.print var
 
   let restrict t ~idents ~sort_vars =
     let idents =
@@ -370,9 +370,7 @@ end = struct
         (fun id restricted ->
           match Ident.Map.find_opt id t.idents with
           | Some entry -> Ident.Map.add id entry restricted
-          | None ->
-            Misc.fatal_errorf "Slambda: no layout bound for variable %a"
-              Ident.print id)
+          | None -> errf "no layout bound for variable %a" Ident.print id)
         idents Ident.Map.empty
     in
     let sort_vars =
@@ -381,8 +379,7 @@ end = struct
           match Layout_ident.Map.find_opt var t.sort_vars with
           | Some layout -> Layout_ident.Map.add var layout restricted
           | None ->
-            Misc.fatal_errorf "Slambda: no layout bound for sort variable %a"
-              Layout_ident.print var)
+            errf "no layout bound for sort variable %a" Layout_ident.print var)
         sort_vars Layout_ident.Map.empty
     in
     { idents; sort_vars }
@@ -674,8 +671,6 @@ end
 
 include Types
 
-let errf fmt = Misc.fatal_errorf ("slambda eval: " ^^ fmt)
-
 type _ value_type =
   | Tlayout : layout value_type
   | Trecord : record value_type
@@ -707,8 +702,13 @@ let expect (type a) (vty : a value_type) (v : value) : a =
     let (TP actual_vty) = typeof v in
     expect_err ~expected:vty ~actual:actual_vty
 
-let expect_not_missing (a : 'a Or_missing.t) : 'a =
-  match a with Present a -> a | Missing -> errf "unexpected missing value"
+let expect_not_missing ~loc ~reason (a : 'a Or_missing.t) : 'a =
+  let loc = Debuginfo.Scoped_location.to_location loc in
+  match a with
+  | Present a -> a
+  | Missing ->
+    errf "Expected value at %a@.to not be missing because %s"
+      Location.print_loc_in_lowercase loc reason
 
 let rec eval_structured_const env old_const =
   match old_const with
@@ -911,6 +911,32 @@ let rec eval_lam ?name ctx env old_lambda : halves =
   | Lconst old_const ->
     let new_const = eval_structured_const env old_const in
     dynamic (if new_const == old_const then old_lambda else Lconst new_const)
+  | Lapply
+      ({ ap_func = Lkindinstantiate kinst;
+         ap_args = old_args;
+         ap_result_layout = old_layout;
+         _
+       } as old_apply) ->
+    (* (kindinstantiate func [k1; ...; kn]) arg1 ... argm ~>
+         let { c = func_c; r = func_r } = eval_lam env func in
+         let { c = inst_c; r = inst_r } = func_c [k1; ...; kn] in
+         { c = Missing; r = << inst_r func_r arg1_r ... argm_r >> }
+
+       Applying the instantiation to the environment and the arguments at once
+       avoids allocating a partial application of it, which would also hide the
+       instantiation from inlining in classic mode. *)
+    let new_args = eval_dynamic_list_reverse ctx env old_args in
+    let instantiated, runtime_env, _result_layout, _result_mode =
+      eval_kindinstantiate ctx env kinst
+    in
+    let new_layout = eval_layout env old_layout in
+    dynamic
+      (Lapply
+         { old_apply with
+           ap_func = instantiated.slv_runtime;
+           ap_args = runtime_env :: new_args;
+           ap_result_layout = new_layout
+         })
   | Lapply
       ({ ap_func = old_func;
          ap_args = old_args;
@@ -1211,37 +1237,24 @@ let rec eval_lam ?name ctx env old_lambda : halves =
     }
   | Lkindtemplate template -> eval_template ?name ctx env (Kind template)
   | Ltemplate template -> eval_template ?name ctx env (Value template)
-  | Lkindinstantiate
-      { kinst_func = old_func;
-        kinst_args = old_args;
-        kinst_result_layout = old_layout;
-        kinst_mode;
-        kinst_loc
-      } ->
+  | Lkindinstantiate kinst ->
     (* kindinstantiate func [k1; ...; kn] ~>
          let { c = func_c; r = func_r } = eval_lam env func in
          let { c = inst_c; r = inst_r } = func_c [k1; ...; kn] in
          { c = inst_c; r = << inst_r func_r >> } *)
-    let new_args =
-      List.map
-        (fun old_layout_arg ->
-          Or_missing.Present (Vlayout (eval_layout env old_layout_arg)))
-        old_args
-    in
-    let new_func = eval_lam ctx env old_func in
-    let instantiated =
-      instantiate ctx ~loc:kinst_loc new_func.slv_comptime new_args
+    let instantiated, runtime_env, result_layout, result_mode =
+      eval_kindinstantiate ctx env kinst
     in
     { slv_comptime = instantiated.slv_comptime;
       slv_runtime =
         Lapply
           { ap_func = instantiated.slv_runtime;
-            ap_args = [new_func.slv_runtime];
-            ap_result_layout = eval_layout env old_layout;
+            ap_args = [runtime_env];
+            ap_result_layout = result_layout;
             ap_region_close = Rc_normal;
-            ap_mode = kinst_mode;
+            ap_mode = result_mode;
             ap_yielding = Unyielding;
-            ap_loc = kinst_loc;
+            ap_loc = kinst.kinst_loc;
             ap_tailcall = Default_tailcall;
             ap_inlined = Default_inlined;
             ap_specialised = Default_specialise;
@@ -1252,6 +1265,7 @@ let rec eval_lam ?name ctx env old_lambda : halves =
       ({ ap_func = old_func;
          ap_args = old_args;
          ap_result_layout = old_layout;
+         ap_loc;
          _
        } as old_apply) ->
     (* instantiate func arg1 ... argn ~>
@@ -1265,7 +1279,13 @@ let rec eval_lam ?name ctx env old_lambda : halves =
     let { slv_comptime = func_c; slv_runtime = new_func } =
       eval_lam ctx env old_func
     in
-    let instantiated = instantiate ctx ~loc:old_apply.ap_loc func_c args_c in
+    let closure =
+      func_c
+      |> expect_not_missing ~loc:ap_loc
+           ~reason:"it's a template being instantiated"
+      |> expect Tclosure
+    in
+    let instantiated = instantiate ctx ~loc:old_apply.ap_loc closure args_c in
     { slv_comptime = instantiated.slv_comptime;
       slv_runtime =
         Lapply
@@ -1302,6 +1322,33 @@ and eval_lfunction ctx env
     lfunction' ~kind ~params:new_params ~return:new_return ~body:new_body ~attr
       ~loc ~mode ~ret_mode
     |> lfunction_with_yielding yielding
+
+(** The instantiation, and the evaluated function. *)
+and eval_kindinstantiate ctx env
+    { kinst_func = old_func;
+      kinst_args = old_args;
+      kinst_result_layout;
+      kinst_mode;
+      kinst_loc
+    } =
+  let new_args =
+    List.map
+      (fun old_layout_arg ->
+        Or_missing.Present (Vlayout (eval_layout env old_layout_arg)))
+      old_args
+  in
+  let { slv_comptime = func_c; slv_runtime = new_func } =
+    eval_lam ctx env old_func
+  in
+  let closure =
+    func_c
+    |> expect_not_missing ~loc:kinst_loc
+         ~reason:"it's a kind template being instantiated"
+    |> expect Tclosure
+  in
+  let instantiated = instantiate ctx ~loc:kinst_loc closure new_args in
+  let new_result_layout = eval_layout env kinst_result_layout in
+  instantiated, new_func, new_result_layout, kinst_mode
 
 (* Still evaluates static content and records template instantiations; only the
    returned static value is discarded. *)
@@ -1595,7 +1642,8 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
   | Patomic_lor_idx | Patomic_lxor_idx | Pprobe_is_enabled _ | Pobj_dup
   | Punbox_unit | Punbox_vector _ | Pbox_vector _ | Punbox_mask | Pbox_mask _
   | Pjoin_vec256 | Psplit_vec256 | Preinterpret_boxed_vector_as_tuple _
-  | Preinterpret_tuple_as_boxed_vector _
+  | Preinterpret_tuple_as_boxed_vector _ | Preinterpret_boxed_mask_as_tuple
+  | Preinterpret_tuple_as_boxed_mask
   | Preinterpret_unboxed_int64_as_tagged_int63
   | Preinterpret_tagged_int63_as_unboxed_int64 | Parray_to_iarray
   | Parray_of_iarray | Pget_header _ | Ppeek _ | Ppoke _ | Pdls_get | Ptls_get
@@ -1663,8 +1711,7 @@ and eval_template ?name ctx env template =
           func.loc )
   }
 
-and instantiate ctx ~loc func args =
-  let closure = func |> expect_not_missing |> expect Tclosure in
+and instantiate ctx ~loc closure args =
   Ctx.instantiate ctx ~loc closure args ~eval_apply:(eval_apply ctx)
 
 (** Evaluate the compile-time application of a closure to its arguments.
@@ -1748,7 +1795,12 @@ and eval_apply ctx { clo_template; clo_runtime_env; clo_env } args =
       try
         List.fold_left2
           (fun env var arg ->
-            let layout = arg |> expect_not_missing |> expect Tlayout in
+            let layout =
+              arg
+              |> expect_not_missing ~loc:old_func.loc
+                   ~reason:"it's the layout argument to a kind template"
+              |> expect Tlayout
+            in
             (try assert_layout_contains_no_splices layout
              with Found_a_splice ->
                Misc.fatal_errorf

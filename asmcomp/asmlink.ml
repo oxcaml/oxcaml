@@ -36,20 +36,27 @@ type unit_link_info = Linkenv.unit_link_info =
     file_name : string;
     crc : Digest.t;
     imports_cmx : Import_info.t list;
+    need_stdlib : bool;
     (* for shared libs *)
     dynunit : Cmxs_format.dynunit option
   }
 
 let runtime_lib () =
-  let variant =
-    if !Clflags.runtime_variant = "nnp" then "" else !Clflags.runtime_variant
-  in
-  let libname = "libasmrun" ^ variant ^ ext_lib in
-  try
-    if !Clflags.nopervasives || not !Clflags.with_runtime
-    then []
-    else [Load_path.find libname]
-  with Not_found -> raise (Linkenv.Error (File_not_found libname))
+  if !Clflags.runtime_variant = "_shared"
+  then
+    if Config.suffixing
+    then [Misc.RuntimeID.shared_runtime Sys.Native]
+    else ["-lasmrun_shared"]
+  else
+    let variant =
+      if !Clflags.runtime_variant = "nnp" then "" else !Clflags.runtime_variant
+    in
+    let libname = "libasmrun" ^ variant ^ ext_lib in
+    try
+      if !Clflags.nopervasives || not !Clflags.with_runtime
+      then []
+      else [Load_path.find libname]
+    with Not_found -> raise (Linkenv.Error (File_not_found libname))
 
 (* Second pass: generate the startup file and link it with everything else *)
 
@@ -94,6 +101,10 @@ let emit_trace_pc_guard_gate () =
 
 let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
     cached_gen =
+  let need_stdlib =
+    let needs_stdlib { need_stdlib; _ } = need_stdlib in
+    List.exists needs_stdlib units
+  in
   Location.input_name := "caml_startup";
   (* set name of "current" input *)
   let startup_comp_unit =
@@ -124,6 +135,16 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   Array.iteri
     (fun i name -> compile_phrase (Cmm_helpers.predef_exception i name))
     Runtimedef.builtin_exceptions;
+  if need_stdlib
+  then begin
+    let standard_library_default =
+      Option.value ~default:Config.standard_library_default
+        !Clflags.standard_library_default
+    in
+    compile_phrase
+      (Cmm_helpers.emit_global_string_constant "caml_standard_library_nat"
+         standard_library_default)
+  end;
   compile_phrase (Cmm_helpers.global_table init_name_list);
   let globals_map = Linkenv.make_globals_map linkenv units in
   compile_phrase (Cmm_helpers.globals_map globals_map);

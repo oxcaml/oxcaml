@@ -45,6 +45,7 @@ type code_id =
 
 type t =
   { module_symbol : Symbol.t;
+    at_unit_toplevel : bool;
     return_continuation : Continuation.t;
     exn_continuation : Continuation.t;
     continuations : Jsir.Addr.t Continuation.Map.t;
@@ -60,6 +61,7 @@ type t =
 
 let create ~module_symbol ~return_continuation ~exn_continuation =
   { module_symbol;
+    at_unit_toplevel = true;
     return_continuation;
     exn_continuation;
     continuations = Continuation.Map.empty;
@@ -80,7 +82,9 @@ let return_continuation t = t.return_continuation
 let exn_continuation t = t.exn_continuation
 
 let enter_function_body t ~return_continuation ~exn_continuation =
-  { t with return_continuation; exn_continuation }
+  { t with return_continuation; exn_continuation; at_unit_toplevel = false }
+
+let at_unit_toplevel t = t.at_unit_toplevel
 
 let add_continuation t cont addr =
   { t with continuations = Continuation.Map.add cont addr t.continuations }

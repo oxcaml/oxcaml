@@ -147,8 +147,6 @@ module Env : sig
 
   val bind_bound_var : t -> Bound_var.t -> Fexpr.variable * t
 
-  val bind_symbol : t -> Symbol.t -> Fexpr.symbol * t
-
   val bind_code_id : t -> Code_id.t -> Fexpr.code_id * t
 
   val bind_named_continuation : t -> Continuation.t -> Fexpr.continuation_id * t
@@ -186,24 +184,6 @@ end = struct
     let add_tag = default_add_tag
 
     let mk_fexpr_id name = name |> nowhere
-  end)
-
-  module Symbol_name_map = Global_name_map (struct
-    include Symbol
-
-    (* We don't need the name map for non-local symbols, so only bother with
-     * the ident part of the symbol here *)
-    type fexpr_id = string
-
-    let desc = "symbol"
-
-    let name v = linkage_name v |> Linkage_name.to_string
-
-    let stamp _ = None
-
-    let add_tag = default_add_tag
-
-    let mk_fexpr_id name = name
   end)
 
   module Code_id_name_map = Global_name_map (struct
@@ -275,7 +255,6 @@ end = struct
 
   type t =
     { variables : Variable_name_map.t;
-      symbols : Symbol_name_map.t;
       code_ids : Code_id_name_map.t;
       function_slots : Function_slot_name_map.t;
       vars_within_closures : Value_slot_name_map.t;
@@ -285,7 +264,6 @@ end = struct
 
   let create () =
     { variables = Variable_name_map.empty;
-      symbols = Symbol_name_map.create ();
       code_ids = Code_id_name_map.create ();
       function_slots = Function_slot_name_map.create ();
       vars_within_closures = Value_slot_name_map.create ();
@@ -298,21 +276,6 @@ end = struct
     v, { t with variables }
 
   let bind_bound_var t v = bind_var t (v |> Bound_var.var)
-
-  let bind_symbol t s =
-    let is_local =
-      Compilation_unit.equal
-        (Symbol.compilation_unit s)
-        (Current_unit.get_cu_exn ())
-    in
-    if not is_local
-    then
-      Misc.fatal_errorf "Cannot bind non-local symbol %a@ Current unit is %a"
-        Symbol.print s
-        (Format_doc.compat Compilation_unit.print)
-        (Current_unit.get_cu_exn ());
-    let s = Symbol_name_map.translate t.symbols s in
-    (None, s) |> nowhere, t
 
   let bind_code_id t c =
     let c = Code_id_name_map.translate t.code_ids c in
@@ -333,24 +296,34 @@ end = struct
 
   let find_var_exn t v = Variable_name_map.find_exn t.variables v
 
-  let find_symbol_exn t s =
-    let cunit = Symbol.compilation_unit s in
-    let is_local = Compilation_unit.equal cunit (Current_unit.get_cu_exn ()) in
-    if is_local
-    then (None, Symbol_name_map.translate t.symbols s) |> nowhere
-    else
-      let cunit =
-        let ident =
-          Compilation_unit.name cunit |> Compilation_unit.Name.to_string
-        in
-        let linkage_name = Compilation_unit.full_path_as_string cunit in
-        let linkage_name =
-          if String.equal ident linkage_name then None else Some linkage_name
-        in
-        { Fexpr.ident; linkage_name }
+  let find_symbol_exn _t s =
+    match Symbol.as_compilation_unit_and_name s with
+    | Some (cunit, name) when Current_unit.is_current cunit ->
+      Fexpr.Unqualified name |> nowhere
+    | _ ->
+      let cunit = Symbol.compilation_unit s in
+      let name =
+        if Symbol.equal s (Symbol.for_compilation_unit cunit)
+        then None
+        else Some (Symbol.linkage_name_as_string s)
       in
-      let linkage_name = Symbol.linkage_name s |> Linkage_name.to_string in
-      (Some cunit, linkage_name) |> nowhere
+      let is_local =
+        Compilation_unit.equal cunit (Current_unit.get_cu_exn ())
+      in
+      if is_local
+      then Fexpr.Qualified (None, name) |> nowhere
+      else
+        let cunit =
+          let ident =
+            Compilation_unit.name cunit |> Compilation_unit.Name.to_string
+          in
+          let linkage_name = Compilation_unit.full_path_as_string cunit in
+          let linkage_name =
+            if String.equal ident linkage_name then None else Some linkage_name
+          in
+          { Fexpr.ident; linkage_name }
+        in
+        Fexpr.Qualified (Some cunit, name) |> nowhere
 
   let find_code_id_exn t c = Code_id_name_map.translate t.code_ids c
 

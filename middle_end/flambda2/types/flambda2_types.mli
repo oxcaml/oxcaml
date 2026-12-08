@@ -48,6 +48,9 @@ module Code_age_relation : sig
 
   val get_older_version_of : t -> Code_id.t -> Code_id.t option
 
+  val rewrite_newer_version_of :
+    t -> f:(newer:Code_id.t -> older:Code_id.t -> Code_id.t option) -> t
+
   val all_code_ids_for_export : t -> Code_id.Set.t
 
   val apply_renaming : t -> Renaming.t -> t
@@ -1137,6 +1140,13 @@ module Rewriter : sig
     val array_slot :
       t -> Target_ocaml_int.t -> typing_env -> flambda_type -> t Or_unknown.t
 
+    val boxed_number :
+      t ->
+      Flambda_kind.Boxable_number.t ->
+      typing_env ->
+      flambda_type ->
+      t Or_unknown.t
+
     type set_of_closures
 
     val set_of_closures :
@@ -1168,7 +1178,7 @@ module Rewriter : sig
 
     val rewrite_env_extension_with_extra_variables :
       Typing_env.t ->
-      ((string * X.t) pattern * Flambda_kind.t) Variable.Map.t ->
+      ((string * X.t Or_unknown.t) pattern * Flambda_kind.t) Variable.Map.t ->
       Typing_env_extension.With_extra_variables.t ->
       Var.t list ->
       Variable.t Var.Map.t * Typing_env_extension.With_extra_variables.t

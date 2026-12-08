@@ -159,6 +159,13 @@ module Make (X : sig
   val array_slot :
     t -> Target_ocaml_int.t -> Typing_env.t -> Type_grammar.t -> t Or_unknown.t
 
+  val boxed_number :
+    t ->
+    Flambda_kind.Boxable_number.t ->
+    Typing_env.t ->
+    Type_grammar.t ->
+    t Or_unknown.t
+
   type set_of_closures
 
   val set_of_closures :
@@ -194,7 +201,7 @@ end) : sig
 
   val rewrite_env_extension_with_extra_variables :
     Typing_env.t ->
-    ((string * X.t) pattern * Flambda_kind.t) Variable.Map.t ->
+    ((string * X.t Or_unknown.t) pattern * Flambda_kind.t) Variable.Map.t ->
     Typing_env_extension.With_extra_variables.t ->
     Var.t list ->
     Variable.t Var.Map.t * Typing_env_extension.With_extra_variables.t

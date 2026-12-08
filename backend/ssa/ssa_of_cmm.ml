@@ -278,7 +278,7 @@ and emit env c (exp : Cmm.expression) ~tail : result =
     | Cconst_natint (n, dbg) ->
       Ok (emit_op env c (SU.make_const_int n) dbg Cmm.typ_int [||])
     | Cconst_float32 (n, dbg) ->
-      let op = SU.make_const_float32 (Int32.bits_of_float n) in
+      let op = SU.make_const_float32 n in
       Ok (emit_op env c op dbg Cmm.typ_float32 [||])
     | Cconst_float (n, dbg) ->
       let op = SU.make_const_float (Int64.bits_of_float n) in
@@ -314,9 +314,9 @@ and emit env c (exp : Cmm.expression) ~tail : result =
     | Cop
         ( (( Ctuple_field _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _
            | Caddi128 | Csubi128 | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-           | Cclz | Cctz | Cpopcnt | Caddv | Cadda | Cpackf32 | Cbeginregion
-           | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
-           | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
+           | Cclz | Cctz | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32
+           | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
+           | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
            | Calloc (_, _)
            | Cstore (_, _)
            | Cmulhi _ | Cmuli64 _ | Cbswap _ | Ccsel _ | Cprefetch _ | Catomic _

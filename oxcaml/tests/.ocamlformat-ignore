@@ -3,6 +3,7 @@ backend/vectorizer/test_int64_unboxed.ml
 backend/vectorizer/test_float_unboxed.ml
 backend/vectorizer/test_int32_unboxed.ml
 backend/vectorizer/test_float32_unboxed.ml
+backend/vectorizer/test_simd_mem.ml
 simd/int128.ml
 simd/*_u.ml
 simd/avx512/*_u.ml
@@ -45,6 +46,7 @@ backend/llvmize/multi_ret.ml
 backend/llvmize/multi_ret_main.ml
 backend/llvmize/alloc.ml
 backend/llvmize/extcalls.ml
+backend/probes/region.ml
 backend/oxcaml_dwarf/test_unboxed_dwarf.ml
 backend/oxcaml_dwarf/test_addressable_dwarf.ml
 backend/oxcaml_dwarf/test_datatypes_dwarf.ml
