@@ -1817,6 +1817,15 @@ let check_modtype_equiv ~loc env id mty1 mty2 =
                    Error.(In_Module_type_substitution (id,diff mty1 mty2 e)))
             )
 
+let check_modtype_instantiation env id mty =
+  match Mtype.check_small env mty with
+  | Ok () -> ()
+  | Error witness ->
+      raise (Error(env,
+                   Error.(In_Module_type_substitution
+                            (id, diff mty (Mty_ident (Pident id))
+                                   (Large_instantiation witness)))))
+
 let item_ident_name item = item_ident_name (Subst.Lazy.of_signature_item item)
 let is_runtime_component item =
   is_runtime_component (Subst.Lazy.of_signature_item item)

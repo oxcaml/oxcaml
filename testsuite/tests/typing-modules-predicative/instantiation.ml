@@ -239,7 +239,14 @@ module type With_small = sig module type T = Small end
 
 module type With_large = sig module type T end with module type T = Large
 [%%expect{|
-module type With_large = sig module type T = Large end
+Line 1, characters 25-73:
+1 | module type With_large = sig module type T end with module type T = Large
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In this "with" constraint, the new definition of "T"
+       does not match its original definition in the constrained signature:
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 module type Subst_small = sig
@@ -255,7 +262,16 @@ module type Subst_large = sig
   module M : T
 end with module type T := Large
 [%%expect{|
-module type Subst_large = sig module M : Large end
+Lines 1-4, characters 26-31:
+1 | ..........................sig
+2 |   module type T
+3 |   module M : T
+4 | end with module type T := Large
+Error: In this "with" constraint, the new definition of "T"
+       does not match its original definition in the constrained signature:
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 (* A path to an abstract module type is small, since abstract module types
