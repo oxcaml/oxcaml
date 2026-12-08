@@ -15,6 +15,15 @@
 (*                                                                        *)
 (**************************************************************************)
 
+(** Operands used by a two-way branch when its condition is fused into the
+    terminator, or [None] when the condition cannot be fused. Their uses occur
+    at the branch, even if the comparison is defined in another block. [convert]
+    only fuses a condition whose operands can stay live until the branch, and
+    otherwise uses the condition itself: this over-approximates the operands
+    used at the branch. *)
+val fused_branch_args :
+  Ssa.finished Ssa.Value.t -> Ssa.finished Ssa.Value.t array option
+
 val convert :
   future_funcnames:Misc.Stdlib.String.Set.t ->
   Ssa.finished Ssa.graph ->
