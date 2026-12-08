@@ -3073,16 +3073,21 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
          projections from closures. *)
       List.fold_left
         (fun (acc, body) (var, move_to) ->
-          let move : Flambda_primitive.unary_primitive =
-            Project_function_slot { move_from = function_slot; move_to }
-          in
-          let var = VB.create var Flambda_debug_uid.none Name_mode.normal in
-          (* CR sspies: In the future, improve the debugging UIDs here if
-             possible. *)
-          let named =
-            Named.create_prim (Unary (move, my_closure')) Debuginfo.none
-          in
-          Let_with_acc.create acc (Bound_pattern.singleton var) named ~body)
+          (* Unused projections are dropped even outside classic mode: there are
+             O(n^2) of them for a set of n functions. *)
+          if not (Name_occurrences.mem_var (Acc.free_names acc) var)
+          then acc, body
+          else
+            let move : Flambda_primitive.unary_primitive =
+              Project_function_slot { move_from = function_slot; move_to }
+            in
+            let var = VB.create var Flambda_debug_uid.none Name_mode.normal in
+            (* CR sspies: In the future, improve the debugging UIDs here if
+               possible. *)
+            let named =
+              Named.create_prim (Unary (move, my_closure')) Debuginfo.none
+            in
+            Let_with_acc.create acc (Bound_pattern.singleton var) named ~body)
         (acc, body) closure_vars_to_bind
     in
     let acc, body =
