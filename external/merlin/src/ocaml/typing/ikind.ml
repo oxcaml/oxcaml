@@ -1104,8 +1104,8 @@ let label_mutability_contribution (type rep)
     (record_form : rep Data_types.record_form) (ctx : Solver.ctx)
     (lbl : Types.label_declaration) =
   match record_form, lbl.ld_mutable with
-  (* [immediate] is below every base this is summed into, so omitting it keeps
-     immutable fields out of the untracked part of a provenance residual. *)
+  (* Immutable fields add nothing beyond their contents. Returning [Ldd.bot]
+     also keeps them out of the untracked part of a provenance residual. *)
   | (Legacy | Unboxed_product), Immutable -> Ldd.bot
   | Legacy, Mutable { atomic = Atomic; _ } ->
     Solver.with_provenance_text ctx
@@ -1285,23 +1285,23 @@ let type_decl_rhs_kind_poly (ctx : Solver.ctx) (decl : Types.type_declaration) :
     | Types.Type_abstract _ | Types.Type_open -> use_decl_jkind ()
     | Types.Type_record (lbls, rep, _umc_opt) ->
       let base =
-        let base_lat, source =
-          match rep with
-          | Types.Record_unboxed -> Axis_lattice.immediate, "unboxed records"
-          (* CR box: This will no longer be [non_float] once we update the
-             representation of singleton float64 records *)
-          | _ -> Axis_lattice.immutable_data, "boxed records"
-        in
-        Ldd.const base_lat |> decl_base_provenance ctx source
+        match rep with
+        (* An unboxed record is represented as its field, so its kind is the
+           field's. *)
+        | Types.Record_unboxed -> Ldd.bot
+        (* CR box: This will no longer be [non_float] once we update the
+           representation of singleton float64 records *)
+        | _ ->
+          Ldd.const Axis_lattice.immutable_data
+          |> decl_base_provenance ctx "boxed records"
       in
       sum_record_label_contributions ~record_form:Legacy ~ctx ~base
         ~payload_kind:(fun ty -> Solver.kind ~use_tables:true ctx ty)
         lbls
     | Types.Type_record_unboxed_product (lbls, _rep, _umc_opt) ->
-      let base =
-        Ldd.const Axis_lattice.immediate
-        |> decl_base_provenance ctx "unboxed records"
-      in
+      (* An unboxed product is represented as its fields, so its kind comes from
+         the fields alone. *)
+      let base = Ldd.bot in
       sum_record_label_contributions ~record_form:Unboxed_product ~ctx ~base
         ~payload_kind:(fun ty -> Solver.kind ~use_tables:true ctx ty)
         lbls
@@ -1314,7 +1314,8 @@ let type_decl_rhs_kind_poly (ctx : Solver.ctx) (decl : Types.type_declaration) :
          modal axes. *)
       use_decl_jkind ()
     | Types.Type_variant (cstrs, rep, _umc_opt) ->
-      (* Choose base: immediate for constant-only variants; otherwise
+      (* Choose base: bottom for unboxed variants, which are represented as
+         their argument; immediate for constant-only variants; otherwise
          immutable. *)
       let all_immediate =
         match rep with
@@ -1325,15 +1326,15 @@ let type_decl_rhs_kind_poly (ctx : Solver.ctx) (decl : Types.type_declaration) :
           false
       in
       let base =
-        let base_lat, source =
-          match rep with
-          | Types.Variant_unboxed -> Axis_lattice.immediate, "unboxed variants"
-          | _ ->
+        match rep with
+        | Types.Variant_unboxed -> Ldd.bot
+        | _ ->
+          let base_lat, source =
             if all_immediate
             then Axis_lattice.immediate, "enumeration variants"
             else Axis_lattice.immutable_data, "boxed variants"
-        in
-        Ldd.const base_lat |> decl_base_provenance ctx source
+          in
+          Ldd.const base_lat |> decl_base_provenance ctx source
       in
       let payload_kind_of_constructor =
         make_gadt_payload_projector ~decl_params:decl.type_params ctx
