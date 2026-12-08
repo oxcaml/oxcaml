@@ -680,6 +680,7 @@ let operation_allocates = function
       (* Used by the zero_alloc checker that runs before the Llvmize. *)
       false
 
+(* hello world *)
 let operation_dbg_in_frame_descr = function
   | Ilea _ | Ibswap _ | Isextend32 | Izextend32 | Ineg
   | Ifloatarithmem _
