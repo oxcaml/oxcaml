@@ -55,9 +55,10 @@ val pop_lifted_constants_for_placement :
   (t * Lifted_constant.t list, unit) At_toplevel_or_in_a_closure.t
 
 (** Return all lifted constants from the accumulator, as well as a new
-    accumulator without these constants. *)
+    accumulator without these constants. Raises a fatal error if called when not
+    at toplevel. *)
 val pop_all_remaining_lifted_constants_to_place :
-  t -> (t * Lifted_constant.t list, unit) At_toplevel_or_in_a_closure.t
+  t -> t * Lifted_constant.t list
 
 (** Add a lifted constant to the accumulator. Works in both states. *)
 val add_required_lifted_constant : t -> Lifted_constant.t -> t
