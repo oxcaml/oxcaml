@@ -40,25 +40,6 @@ let get_intf_from_cmti (cmti : Cmt_format.cmt_infos)
     -> raise (Error.Message "input `.cmti` must come from a full `.mli` file")
   end
 
-(* CR-soon wsturgeon: remove *)
-let without_tail_mod_cons
-    ({ kind; params; return; body; attr; loc; mode; ret_mode; yielding }
-      : Lambda.lfunction)
-    : Lambda.lfunction =
-  Lambda.lfunction' ~kind ~params ~return ~body
-    ~attr:{ attr with tmc_candidate = false } ~loc ~mode ~ret_mode
-  |> Lambda.lfunction_with_yielding yielding
-
-let disable_tail_mod_cons : Lambda.lambda -> Lambda.lambda =
-  Lambda.map (function
-    | Lfunction lfun -> Lfunction (without_tail_mod_cons lfun)
-    | Lletrec (bindings, body) ->
-      let binding (binding : Lambda.rec_binding) : Lambda.rec_binding =
-        { binding with def = without_tail_mod_cons binding.def }
-      in
-      Lletrec (List.map binding bindings, body)
-    | lambda -> lambda)
-
 let get_impl_from_cmt (cmt : Cmt_format.cmt_infos)
     : Typedtree.structure =
   begin match cmt.cmt_annots with
@@ -98,6 +79,7 @@ let get_lambda_implementation_from_typedtree_implementation
     Translmod.transl_implementation cmt.cmt_modname
       (structure, coercion, None) ~loc:Location.none
   in
+  (*
   let cu_static_data (compilation_unit : Compilation_unit.t) : 'a =
     Compilation_unit.full_path_as_string compilation_unit
     |> Printf.sprintf "Cross-module static evaluation not yet supported: %s"
@@ -106,9 +88,29 @@ let get_lambda_implementation_from_typedtree_implementation
   let (_, rawlambda) : (Slambda.CU_data.t * Lambda.lambda) =
     Slambda.eval ~cu_static_data tlambda
   in
+  let without_tail_mod_cons
+      ({ kind; params; return; body; attr; loc; mode; ret_mode; yielding }
+        : Lambda.lfunction)
+      : Lambda.lfunction =
+    Lambda.lfunction' ~kind ~params ~return ~body
+      ~attr:{ attr with tmc_candidate = false } ~loc ~mode ~ret_mode
+    |> Lambda.lfunction_with_yielding yielding
+  in
+  let disable_tail_mod_cons : Lambda.lambda -> Lambda.lambda =
+    Lambda.map (function
+      | Lfunction lfun -> Lfunction (without_tail_mod_cons lfun)
+      | Lletrec (bindings, body) ->
+        let binding (binding : Lambda.rec_binding) : Lambda.rec_binding =
+          { binding with def = without_tail_mod_cons binding.def }
+        in
+        Lletrec (List.map binding bindings, body)
+      | lambda -> lambda)
+  in
   Simplif.simplify_lambda (disable_tail_mod_cons rawlambda)
     ~restrict_to_upstream_dwarf:!Clflags.restrict_to_upstream_dwarf
     ~gdwarf_may_alter_codegen:false
+  *)
+  tlambda
 
 let all_imports (cmt : Cmt_format.cmt_infos) : string list =
   let self = Compilation_unit.name cmt.cmt_modname in
