@@ -2360,23 +2360,21 @@ let fundecl fundecl =
   emit_debug_info fundecl.fun_dbg;
   D.cfi_startproc ();
   let num_call_gc_sites = relax_branches env fundecl.fun_body in
-  Emitted_counters.record (fun ~counters_enabled ->
-      let emitted_counters = Emitted_counters.create () in
+  Emitted_counters.record (fun emitted_counters ->
       let emit () =
         emit_all env fundecl.fun_body;
         (* The out-of-line code: GC calls, local and stack reallocations. *)
-        Emitted_counters.start_out_of_line emitted_counters;
+        Option.iter Emitted_counters.start_out_of_line emitted_counters;
         List.iter emit_call_gc (Env.call_gc_sites env);
         List.iter emit_local_realloc (Env.local_realloc_sites env);
         emit_stack_realloc env
       in
-      if counters_enabled
-      then
+      match emitted_counters with
+      | None -> emit ()
+      | Some emitted_counters ->
         A.with_observe_instruction ~f:emit ~observe_instruction:(fun instr ->
             Emitted_counters.count emitted_counters
-              (emitted_instruction_kind instr))
-      else emit ();
-      emitted_counters);
+              (emitted_instruction_kind instr)));
   let num_call_gc_sites_after_relaxation =
     List.length (Env.call_gc_sites env)
   in

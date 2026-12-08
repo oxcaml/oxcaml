@@ -209,17 +209,15 @@ module Emitted_counters : sig
     | Cmov
     | Other
 
-  val create : unit -> t
-
   val count : t -> instruction_kind -> unit
 
   (** To be called once the body of the function has been emitted: the
       instructions counted afterwards are also counted as out-of-line. *)
   val start_out_of_line : t -> unit
 
-  (** [record f] runs [f] as the [emit_final] pass of the profile; [f] returns
-      the counters of a function, which are added to the profile.
-      [counters_enabled] tells [f] whether the profile reports counters;
-      counting is useless otherwise. *)
-  val record : (counters_enabled:bool -> t) -> unit
+  (** [record f] runs [f] as the [emit_final] pass of the profile. If the
+      profile reports counters, [f] is passed the counters of the function, for
+      it to count the emitted instructions; they are then added to the profile.
+      [f] is passed [None] otherwise. *)
+  val record : (t option -> unit) -> unit
 end

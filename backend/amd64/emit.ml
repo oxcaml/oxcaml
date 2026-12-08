@@ -2964,8 +2964,7 @@ let emitted_instruction_kind (instr : X86_ast.instruction) :
 
 (* The out-of-line code is the code emitted after the body of the function: GC
    calls, local and stack reallocations, safety errors. *)
-let emitted_counters ~fun_start ~fun_body_end ~fun_end =
-  let counters = Emitted_counters.create () in
+let count_emitted_instructions ~fun_start ~fun_body_end ~fun_end counters =
   let count_range ~from_pos ~to_pos =
     List.iter
       (fun (line : X86_ast.asm_line) ->
@@ -2977,8 +2976,7 @@ let emitted_counters ~fun_start ~fun_body_end ~fun_end =
   in
   count_range ~from_pos:fun_start ~to_pos:fun_body_end;
   Emitted_counters.start_out_of_line counters;
-  count_range ~from_pos:fun_body_end ~to_pos:fun_end;
-  counters
+  count_range ~from_pos:fun_body_end ~to_pos:fun_end
 
 (* Emission of a function declaration *)
 
@@ -3067,10 +3065,8 @@ let fundecl fundecl =
   D.comment ("LLVM-MCA-END " ^ !function_name);
   D.cfi_endproc ();
   emit_function_type_and_size fundecl_sym;
-  Emitted_counters.record (fun ~counters_enabled ->
-      if counters_enabled
-      then emitted_counters ~fun_start ~fun_body_end ~fun_end
-      else Emitted_counters.create ())
+  Emitted_counters.record
+    (Option.iter (count_emitted_instructions ~fun_start ~fun_body_end ~fun_end))
 
 (* Emission of data *)
 

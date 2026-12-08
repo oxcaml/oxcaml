@@ -1057,9 +1057,16 @@ module Emitted_counters = struct
     |> Profile.Counters.set "emitted_cmov" t.cmovs
 
   let record f =
-    let (_ : t) =
-      Profile.record_call_with_gated_counters ~accumulate:true
-        ~counter_f:to_profile_counters "emit_final" f
-    in
-    ()
+    Profile.record_call_with_gated_counters ~accumulate:true "emit_final"
+      { f =
+          (fun (type c) (counting : c Profile.counting) : (unit * c) ->
+            match counting with
+            | Counting ->
+              let t = create () in
+              f (Some t);
+              (), to_profile_counters t
+            | Not_counting ->
+              f None;
+              (), ())
+      }
 end
