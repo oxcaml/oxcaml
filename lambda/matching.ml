@@ -268,23 +268,24 @@ let slice_length_scalar : locality_mode Scalar.Integral.t =
 let slice_field ~loc i slice =
   Lprim (Punboxed_product_field (i, slice_layouts), [ slice ], loc)
 
-(* The address of the element [n] positions after the start of the slice
-   [slice], where [n] is an integer of index kind [index_kind], and the elements
-   of the slice are as far apart as in an array of kind [array_kind]. *)
-let slice_element_address ~loc ~array_kind slice index_kind n =
+(* The address of the element at position [i] of [slice]. [array_kind] gives
+   the distance between elements. *)
+let slice_element_address ~loc ~array_kind slice i =
   let ptr = slice_field ~loc 0 slice in
-  let base =
-    Lprim (Punboxed_product_field (0, address_layouts), [ ptr ], loc)
-  in
-  let idx =
-    Lprim (Punboxed_product_field (1, address_layouts), [ ptr ], loc)
-  in
-  let idx =
-    match n with
-    | Lconst (Const_base (Const_int 0)) -> idx
-    | _ -> Lprim (Pidx_array_advance (array_kind, index_kind), [ idx; n ], loc)
-  in
-  Lprim (Pmake_unboxed_product address_layouts, [ base; idx ], loc)
+  if i = 0 then ptr
+  else
+    let base =
+      Lprim (Punboxed_product_field (0, address_layouts), [ ptr ], loc)
+    in
+    let idx =
+      Lprim (Punboxed_product_field (1, address_layouts), [ ptr ], loc)
+    in
+    let idx =
+      Lprim
+        (Pidx_array_advance (array_kind, Ptagged_int_index),
+         [ idx; Lconst (const_int i) ], loc)
+    in
+    Lprim (Pmake_unboxed_product address_layouts, [ base; idx ], loc)
 
 module General = struct
   include Patterns.General
@@ -2709,12 +2710,8 @@ let get_expr_args_slice ~scopes head { arg; mut; _ } rem =
   let array_kind =
     Typeopt.slice_type_kind head.pat_env head.pat_loc head.pat_type
   in
-  (* The element [i] positions after the start of the slice *)
   let element i =
-    let addr =
-      slice_element_address ~loc ~array_kind arg Ptagged_int_index
-        (Lconst (const_int i))
-    in
+    let addr = slice_element_address ~loc ~array_kind arg i in
     load_from_address ~loc head ~mutability ~sort ~mut addr
   in
   let elements = match shape with Closed n -> List.init n element in

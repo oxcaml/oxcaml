@@ -15,11 +15,7 @@ let sum = function [&| a; b |] -> a + b | _ -> 0
          (let
            (a =o?
               ((get_ptr ?)
-                (make_unboxed_product #(?, int64)
-                  (unboxed_product_field 0 #(?, int64)
-                    (unboxed_product_field 0 #(#(?, int64), nativeint) param))
-                  (unboxed_product_field 1 #(?, int64)
-                    (unboxed_product_field 0 #(#(?, int64), nativeint) param))))
+                (unboxed_product_field 0 #(#(?, int64), nativeint) param))
             b =o?
               ((get_ptr ?)
                 (make_unboxed_product #(?, int64)
@@ -46,11 +42,7 @@ let sum_imm = function [&: a; b :] -> a + b | _ -> 0
          0
          (%int_add
            ((get_ptr_imm ?)
-             (make_unboxed_product #(?, int64)
-               (unboxed_product_field 0 #(?, int64)
-                 (unboxed_product_field 0 #(#(?, int64), nativeint) param))
-               (unboxed_product_field 1 #(?, int64)
-                 (unboxed_product_field 0 #(#(?, int64), nativeint) param))))
+             (unboxed_product_field 0 #(#(?, int64), nativeint) param))
            ((get_ptr_imm ?)
              (make_unboxed_product #(?, int64)
                (unboxed_product_field 0 #(?, int64)
