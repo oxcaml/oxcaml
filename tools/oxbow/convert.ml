@@ -1,6 +1,143 @@
+module Module_indices = struct
+  type t =
+    { absent : Ident.t list
+    ; present : Ident.t list
+    }
+
+  let push (item : Types.signature_item) ({ absent; present } : t) : t =
+    let id = Types.signature_item_id item in
+    if Includemod.is_runtime_component item
+    then { absent; present = id :: present }
+    else { absent = id :: absent; present }
+
+  let of_signature (signature : Types.signature) : t =
+    List.fold_right push signature { absent = []; present = [] }
+
+  let of_module_type (modtype : Types.module_type) : t =
+    match modtype with
+    | Mty_signature signature -> of_signature signature
+    | _ ->
+      raise
+        (Error.Message
+           (Format.asprintf
+              "Module type to indices not yet implemented: %a"
+              Printtyp.modtype modtype))
+
+  let find_present (matches : Ident.t -> bool) ({ present; _ } : t)
+      : int option =
+    List.find_mapi
+      (fun index id -> if matches id then Some index else None)
+      present
+
+  let find_absent (matches : Ident.t -> bool) ({ absent; _ } : t)
+      : int option =
+    List.find_mapi
+      (fun index id -> if matches id then Some index else None)
+      absent
+end
+
+module Type_context = struct
+  type t =
+    { env : Env.t
+    ; modules : Module_indices.t list
+    ; type_variables : Types.type_expr list
+    }
+
+  let bind_type_variable (variable : Types.type_expr) (t : t) : t =
+    { t with type_variables = variable :: t.type_variables }
+
+  let enter_signature (items : Types.signature) (t : t) : t =
+    { t with
+      env = Env.add_signature items t.env
+    ; modules = Module_indices.of_signature items :: t.modules
+    }
+
+  let enter_functor_parameter
+      (id : Ident.t)
+      (parameter : Types.module_type)
+      (t : t)
+      : t =
+    { t with
+      env = Env.add_module id Mp_present parameter t.env
+    ; modules = Module_indices.{ absent = []; present = [ id ] } :: t.modules
+    }
+end
+
+let predef : string -> Model.Type.predef = function
+  | "addr" -> Addr
+  | "addr_imm" -> Addr_imm
+  | "array" -> Array
+  | "atomic_loc" -> Atomic_loc
+  | "bool" -> Bool
+  | "box" -> Box
+  | "bytes" -> Bytes
+  | "char" -> Char
+  | "continuation" -> Continuation
+  | "eff" -> Eff
+  | "eval" -> Eval
+  | "exn" -> Exn
+  | "expr" -> Expr
+  | "extension_constructor" -> Extension_constructor
+  | "float" -> Float
+  | "float16x16" -> Float16x16
+  | "float16x32" -> Float16x32
+  | "float16x8" -> Float16x8
+  | "float32" -> Float32
+  | "float32_u" -> Float32_u
+  | "float32x16" -> Float32x16
+  | "float32x4" -> Float32x4
+  | "float32x8" -> Float32x8
+  | "float64x2" -> Float64x2
+  | "float64x4" -> Float64x4
+  | "float64x8" -> Float64x8
+  | "floatarray" -> Floatarray
+  | "iarray" -> Iarray
+  | "idx_atomic" -> Idx_atomic
+  | "idx_imm" -> Idx_imm
+  | "idx_mut" -> Idx_mut
+  | "int" -> Int
+  | "int16" -> Int16
+  | "int16x16" -> Int16x16
+  | "int16x32" -> Int16x32
+  | "int16x8" -> Int16x8
+  | "int32" -> Int32
+  | "int32_u" -> Int32_u
+  | "int32x16" -> Int32x16
+  | "int32x4" -> Int32x4
+  | "int32x8" -> Int32x8
+  | "int64" -> Int64
+  | "int64_u" -> Int64_u
+  | "int64x2" -> Int64x2
+  | "int64x4" -> Int64x4
+  | "int64x8" -> Int64x8
+  | "int8" -> Int8
+  | "int8x16" -> Int8x16
+  | "int8x32" -> Int8x32
+  | "int8x64" -> Int8x64
+  | "lazy_t" -> Lazy_t
+  | "lexing_position" -> Lexing_position
+  | "list" -> List
+  | "mask" -> Mask
+  | "nativeint" -> Nativeint
+  | "nativeint_u" -> Nativeint_u
+  | "option" -> Option
+  | "or_null" -> Or_null
+  | "string" -> String
+  | "uint16_u" -> Uint16_u
+  | "uint32_u" -> Uint32_u
+  | "uint64_u" -> Uint64_u
+  | "uint8_u" -> Uint8_u
+  | "unativeint_u" -> Unativeint_u
+  | "unit" -> Unit
+  | other ->
+    raise
+      (Error.Message
+         (Format.sprintf "predef not yet implemented: %s" other))
+
 type context =
   { variables : Ident.t list
   ; labels : Static_label.t list
+  ; type_context : Type_context.t
   ; map_from_uid_to_type : Types.type_expr Shape.Uid.Tbl.t
   }
 
@@ -257,9 +394,109 @@ let layout_of_jkind ~env (jkind : Types.jkind_l) (t : Types.type_expr)
 let layout_of_type_parameter ~env (t : Types.type_expr) : Model.Layout.parameter =
   layout_of_jkind ~env (jkind_of_type_parameter t |> Jkind.disallow_right) t
 
-let type_of_uid (context : context) (uid : Shape.Uid.t) : Model.Type.t option =
-  let _type_opt = Shape.Uid.Tbl.find_opt context.map_from_uid_to_type uid in
-  failwith "TODO"
+let rec expr_address (context : context)
+    : Env.address -> Model.Expr.t = function
+  | Aunit (compilation_unit, _) ->
+    Compilation_unit
+      { name = Compilation_unit.to_global_name_exn compilation_unit }
+  | Adot (prefix, _, index) ->
+    Field { within = expr_address context prefix; index }
+  | Alocal id -> Var { de_bruijn = de_bruijn context id }
+
+let local_module ~(type_context : Type_context.t) (id : Ident.t)
+    : Model.module_path =
+  let find (de_bruijn : int) (module_indices : Module_indices.t) =
+    Module_indices.find_present (Ident.same id) module_indices
+    |> Option.map (fun index ->
+         Model.Submodule { within = In_context { de_bruijn }; index })
+  in
+  match List.find_mapi find type_context.modules with
+  | Some submodule -> submodule
+  | None ->
+    raise
+      (Error.Message
+         (Format.asprintf "module not in scope: %a" Ident.print id))
+
+let rec module_path
+    ~(type_context : Type_context.t)
+    (path : Path.t)
+    : Model.module_path =
+  match Env.normalize_module_path None type_context.env path with
+  | Pident id when Ident.is_global id ->
+    Compilation_unit { name = Ident.to_global_exn id }
+  | Pident id -> local_module ~type_context id
+  | Pdot (prefix, name) as path ->
+    let Types.{ md_type; _ } = Env.find_module prefix type_context.env in
+    let named id = String.equal (Ident.name id) name in
+    let module_indices =
+      Mtype.scrape_alias type_context.env md_type
+      |> Module_indices.of_module_type
+    in
+    begin match Module_indices.find_present named module_indices with
+    | Some index ->
+      Submodule { within = module_path ~type_context prefix; index }
+    | None ->
+      raise
+        (Error.Message
+           (Format.asprintf "module not in scope: %a"
+              (Format_doc.compat Path.print) path))
+    end
+  | Papply (functor_, argument) ->
+    Apply
+      { functor_ = module_path ~type_context functor_
+      ; argument = module_path ~type_context argument
+      }
+  | Pextra_ty _ as path ->
+    raise
+      (Error.Message
+         (Format.asprintf "module path not yet supported: %a"
+            (Format_doc.compat Path.print) path))
+
+let spec_constant : Spec.constant -> Model.Value.t = function
+  | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
+
+let spec_constructor ~(env : Env.t) ({ type_path; name } : Spec.constructor)
+    (args : (Model.Expr.t * Spec.sort) list) : Model.Expr.t =
+  let constructors =
+    match Env.find_type_descrs type_path env with
+    | Type_variant (constructors, _, _) -> constructors
+    | _ -> Misc.fatal_error "Convert.spec_constructor: not a variant"
+  in
+  let constructor =
+    List.find
+      (fun (c : Data_types.constructor_description) ->
+         String.equal c.cstr_name name)
+      constructors
+  in
+  let all_values =
+    List.for_all
+      (fun (_, (sort : Spec.sort)) ->
+         match sort with Base Scannable -> true | _ -> false)
+      args
+  in
+  match constructor, List.map fst args with
+  | { cstr_tag = Ordinary { runtime_tag; _ }
+    ; cstr_repr = Variant_boxed _
+    ; cstr_constant = true
+    ; _ }, [] ->
+    Value (Immediate { bits_above_lsb = runtime_tag })
+  | { cstr_tag = Ordinary { runtime_tag; _ }
+    ; cstr_repr = Variant_boxed _
+    ; cstr_inlined = None
+    ; cstr_constant = false
+    ; _ }, (_ :: _ as args) when all_values ->
+    let make_block : Model.Expr.Primitive.t =
+      Make_block
+        { mutability = Immutable; n_fields = List.length args; tag = runtime_tag }
+    in
+    List.fold_left
+      (fun func arg -> Model.Expr.Apply { func; arg })
+      (Model.Expr.Primitive make_block)
+      args
+  | _ ->
+    raise
+      (Error.Message
+         (Format.sprintf "constructor not yet implemented: %s" name))
 
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
@@ -809,155 +1046,7 @@ and switch_case
   ; body_if_matched = lambda context body_if_matched
   }
 
-let impl ~map_from_uid_to_type =
-  lambda { variables = []; labels = []; map_from_uid_to_type }
-
-module Module_indices = struct
-  type t =
-    { absent : Ident.t list
-    ; present : Ident.t list
-    }
-
-  let push (item : Types.signature_item) ({ absent; present } : t) : t =
-    let id = Types.signature_item_id item in
-    if Includemod.is_runtime_component item
-    then { absent; present = id :: present }
-    else { absent = id :: absent; present }
-
-  let of_signature (signature : Types.signature) : t =
-    List.fold_right push signature { absent = []; present = [] }
-
-  let of_module_type (modtype : Types.module_type) : t =
-    match modtype with
-    | Mty_signature signature -> of_signature signature
-    | _ ->
-      raise
-        (Error.Message
-           (Format.asprintf
-              "Module type to indices not yet implemented: %a"
-              Printtyp.modtype modtype))
-
-  let find_present (matches : Ident.t -> bool) ({ present; _ } : t)
-      : int option =
-    List.find_mapi
-      (fun index id -> if matches id then Some index else None)
-      present
-
-  let find_absent (matches : Ident.t -> bool) ({ absent; _ } : t)
-      : int option =
-    List.find_mapi
-      (fun index id -> if matches id then Some index else None)
-      absent
-end
-
-module Type_context = struct
-  type t =
-    { env : Env.t
-    ; modules : Module_indices.t list
-    ; type_variables : Types.type_expr list
-    }
-
-  let bind_type_variable (variable : Types.type_expr) (t : t) : t =
-    { t with type_variables = variable :: t.type_variables }
-
-  let enter_signature (items : Types.signature) (t : t) : t =
-    { t with
-      env = Env.add_signature items t.env
-    ; modules = Module_indices.of_signature items :: t.modules
-    }
-
-  let enter_functor_parameter
-      (id : Ident.t)
-      (parameter : Types.module_type)
-      (t : t)
-      : t =
-    { t with
-      env = Env.add_module id Mp_present parameter t.env
-    ; modules = Module_indices.{ absent = []; present = [ id ] } :: t.modules
-    }
-end
-
-let predef : string -> Model.Type.predef = function
-  | "addr" -> Addr
-  | "addr_imm" -> Addr_imm
-  | "array" -> Array
-  | "atomic_loc" -> Atomic_loc
-  | "bool" -> Bool
-  | "box" -> Box
-  | "bytes" -> Bytes
-  | "char" -> Char
-  | "continuation" -> Continuation
-  | "eff" -> Eff
-  | "eval" -> Eval
-  | "exn" -> Exn
-  | "expr" -> Expr
-  | "extension_constructor" -> Extension_constructor
-  | "float" -> Float
-  | "float16x16" -> Float16x16
-  | "float16x32" -> Float16x32
-  | "float16x8" -> Float16x8
-  | "float32" -> Float32
-  | "float32_u" -> Float32_u
-  | "float32x16" -> Float32x16
-  | "float32x4" -> Float32x4
-  | "float32x8" -> Float32x8
-  | "float64x2" -> Float64x2
-  | "float64x4" -> Float64x4
-  | "float64x8" -> Float64x8
-  | "floatarray" -> Floatarray
-  | "iarray" -> Iarray
-  | "idx_atomic" -> Idx_atomic
-  | "idx_imm" -> Idx_imm
-  | "idx_mut" -> Idx_mut
-  | "int" -> Int
-  | "int16" -> Int16
-  | "int16x16" -> Int16x16
-  | "int16x32" -> Int16x32
-  | "int16x8" -> Int16x8
-  | "int32" -> Int32
-  | "int32_u" -> Int32_u
-  | "int32x16" -> Int32x16
-  | "int32x4" -> Int32x4
-  | "int32x8" -> Int32x8
-  | "int64" -> Int64
-  | "int64_u" -> Int64_u
-  | "int64x2" -> Int64x2
-  | "int64x4" -> Int64x4
-  | "int64x8" -> Int64x8
-  | "int8" -> Int8
-  | "int8x16" -> Int8x16
-  | "int8x32" -> Int8x32
-  | "int8x64" -> Int8x64
-  | "lazy_t" -> Lazy_t
-  | "lexing_position" -> Lexing_position
-  | "list" -> List
-  | "mask" -> Mask
-  | "nativeint" -> Nativeint
-  | "nativeint_u" -> Nativeint_u
-  | "option" -> Option
-  | "or_null" -> Or_null
-  | "string" -> String
-  | "uint16_u" -> Uint16_u
-  | "uint32_u" -> Uint32_u
-  | "uint64_u" -> Uint64_u
-  | "uint8_u" -> Uint8_u
-  | "unativeint_u" -> Unativeint_u
-  | "unit" -> Unit
-  | other ->
-    raise
-      (Error.Message
-         (Format.sprintf "predef not yet implemented: %s" other))
-
-let rec expr_address (context : context)
-    : Env.address -> Model.Expr.t = function
-  | Aunit (compilation_unit, _) ->
-    Compilation_unit
-      { name = Compilation_unit.to_global_name_exn compilation_unit }
-  | Adot (prefix, _, index) ->
-    Field { within = expr_address context prefix; index }
-  | Alocal id -> Var { de_bruijn = de_bruijn context id }
-
-let expr_path ~(env : Env.t) (context : context) (path : Path.t) : Model.Expr.t =
+and expr_path ~(env : Env.t) (context : context) (path : Path.t) : Model.Expr.t =
   let Types.{ val_kind; val_type; _ } =
     Env.find_value path env
     |> Subst.Lazy.force_value_description
@@ -979,102 +1068,7 @@ let expr_path ~(env : Env.t) (context : context) (path : Path.t) : Model.Expr.t 
             "value kind not yet implemented: %a"
             (Format_doc.compat Path.print) path))
 
-let local_module ~(type_context : Type_context.t) (id : Ident.t)
-    : Model.module_path =
-  let find (de_bruijn : int) (module_indices : Module_indices.t) =
-    Module_indices.find_present (Ident.same id) module_indices
-    |> Option.map (fun index ->
-         Model.Submodule { within = In_context { de_bruijn }; index })
-  in
-  match List.find_mapi find type_context.modules with
-  | Some submodule -> submodule
-  | None ->
-    raise
-      (Error.Message
-         (Format.asprintf "module not in scope: %a" Ident.print id))
-
-let rec module_path
-    ~(type_context : Type_context.t)
-    (path : Path.t)
-    : Model.module_path =
-  match Env.normalize_module_path None type_context.env path with
-  | Pident id when Ident.is_global id ->
-    Compilation_unit { name = Ident.to_global_exn id }
-  | Pident id -> local_module ~type_context id
-  | Pdot (prefix, name) as path ->
-    let Types.{ md_type; _ } = Env.find_module prefix type_context.env in
-    let named id = String.equal (Ident.name id) name in
-    let module_indices =
-      Mtype.scrape_alias type_context.env md_type
-      |> Module_indices.of_module_type
-    in
-    begin match Module_indices.find_present named module_indices with
-    | Some index ->
-      Submodule { within = module_path ~type_context prefix; index }
-    | None ->
-      raise
-        (Error.Message
-           (Format.asprintf "module not in scope: %a"
-              (Format_doc.compat Path.print) path))
-    end
-  | Papply (functor_, argument) ->
-    Apply
-      { functor_ = module_path ~type_context functor_
-      ; argument = module_path ~type_context argument
-      }
-  | Pextra_ty _ as path ->
-    raise
-      (Error.Message
-         (Format.asprintf "module path not yet supported: %a"
-            (Format_doc.compat Path.print) path))
-
-let spec_constant : Spec.constant -> Model.Value.t = function
-  | Const_int bits_above_lsb -> Immediate { bits_above_lsb }
-
-let spec_constructor ~(env : Env.t) ({ type_path; name } : Spec.constructor)
-    (args : (Model.Expr.t * Spec.sort) list) : Model.Expr.t =
-  let constructors =
-    match Env.find_type_descrs type_path env with
-    | Type_variant (constructors, _, _) -> constructors
-    | _ -> Misc.fatal_error "Convert.spec_constructor: not a variant"
-  in
-  let constructor =
-    List.find
-      (fun (c : Data_types.constructor_description) ->
-         String.equal c.cstr_name name)
-      constructors
-  in
-  let all_values =
-    List.for_all
-      (fun (_, (sort : Spec.sort)) ->
-         match sort with Base Scannable -> true | _ -> false)
-      args
-  in
-  match constructor, List.map fst args with
-  | { cstr_tag = Ordinary { runtime_tag; _ }
-    ; cstr_repr = Variant_boxed _
-    ; cstr_constant = true
-    ; _ }, [] ->
-    Value (Immediate { bits_above_lsb = runtime_tag })
-  | { cstr_tag = Ordinary { runtime_tag; _ }
-    ; cstr_repr = Variant_boxed _
-    ; cstr_inlined = None
-    ; cstr_constant = false
-    ; _ }, (_ :: _ as args) when all_values ->
-    let make_block : Model.Expr.Primitive.t =
-      Make_block
-        { mutability = Immutable; n_fields = List.length args; tag = runtime_tag }
-    in
-    List.fold_left
-      (fun func arg -> Model.Expr.Apply { func; arg })
-      (Model.Expr.Primitive make_block)
-      args
-  | _ ->
-    raise
-      (Error.Message
-         (Format.sprintf "constructor not yet implemented: %s" name))
-
-let rec spec_expr ~(env : Env.t) (context : context)
+and spec_expr ~(env : Env.t) (context : context)
     : Spec.expression -> Model.Expr.t = function
   | Sexp_var id -> Var { de_bruijn = de_bruijn context id }
   | Sexp_constant c -> Value (spec_constant c)
@@ -1089,7 +1083,7 @@ let rec spec_expr ~(env : Env.t) (context : context)
       args
   | Sexp_global path -> expr_path ~env context path
 
-let rec val_type
+and val_type
     ~(type_context : Type_context.t)
     (t : Types.type_expr)
     : Model.Type.t =
@@ -1362,6 +1356,7 @@ and law
   let context =
     { variables = []
     ; labels = []
+    ; type_context
     ; map_from_uid_to_type = Shape.Uid.Tbl.create 0
     }
     |> List.fold_right
@@ -1401,6 +1396,25 @@ and law
   ; assumptions = List.map clause law_assumptions
   ; conclusion = clause law_conclusion
   }
+
+and type_of_uid (context : context) (uid : Shape.Uid.t) : Model.Type.t option =
+  match Shape.Uid.Tbl.find_opt context.map_from_uid_to_type uid with
+  | None -> None
+  | Some t ->
+    match
+      poly ~type_context:context.type_context t (Ctype.free_variables t)
+    with
+    | converted -> Some converted
+    | exception (Error.Message _ | Not_found) -> None
+
+let impl ~map_from_uid_to_type ~env ~inferred_signature =
+  let type_context : Type_context.t =
+    { env
+    ; modules = [ Module_indices.of_signature inferred_signature ]
+    ; type_variables = []
+    }
+  in
+  lambda { variables = []; labels = []; type_context; map_from_uid_to_type }
 
 let intf
     ({ sig_final_env; sig_type; _ } : Typedtree.signature)

@@ -158,13 +158,17 @@ let map_binder_uids_to_types
     (structure : Typedtree.structure)
     : Types.type_expr Shape.Uid.Tbl.t =
   let tbl = Shape.Uid.Tbl.create 0 in
+  let add (uid : Shape.Uid.t) (ty : Types.type_expr) : unit =
+    if Shape.Uid.for_actual_declaration uid
+    then Shape.Uid.Tbl.replace tbl uid ty
+  in
   let pat
       (type k)
       (iterator : Tast_iterator.iterator)
       (pattern : k Typedtree.general_pattern)
       : unit =
     Typedtree.pat_bound_idents_full pattern
-    |> List.iter (fun (_, _, ty, uid, _) -> Shape.Uid.Tbl.replace tbl uid ty);
+    |> List.iter (fun (_, _, ty, uid, _) -> add uid ty);
     Tast_iterator.default_iterator.pat iterator pattern
   in
   let expr
@@ -180,7 +184,7 @@ let map_binder_uids_to_types
            | Tparam_optional_default (pat, _, _) ->
              Predef.type_option pat.pat_type
            end
-           |> Shape.Uid.Tbl.replace tbl fp_param_debug_uid)
+           |> add fp_param_debug_uid)
         params
     | _ -> ()
     end;
@@ -205,17 +209,24 @@ let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
     map_implementations_to_interface_declarations ~cmt ~cmti
   in
   let intf = get_intf_from_cmti cmti in
-  let impl = get_impl_from_cmt cmt in
-  let map_from_uid_to_type = map_binder_uids_to_types impl in
+  let typedtree_impl = get_impl_from_cmt cmt in
+  let map_from_uid_to_type = map_binder_uids_to_types typedtree_impl in
   let impl =
-    get_lambda_implementation_from_typedtree_implementation intf cmt impl
+    get_lambda_implementation_from_typedtree_implementation
+      intf
+      cmt
+      typedtree_impl
   in
   let imports =
     all_imports cmti @ all_imports cmt
     |> List.sort_uniq String.compare
   in
   let intf = Convert.intf intf in
-  let impl = Convert.impl impl ~map_from_uid_to_type in
+  let impl =
+    Convert.impl impl ~map_from_uid_to_type
+      ~env:(rehydrate.env rehydrate typedtree_impl.str_final_env)
+      ~inferred_signature:typedtree_impl.str_type
+  in
   let filepath = Filename.remove_extension cmt_filename in
   let intf_filepath = filepath ^ ".intf.json" in
   let impl_filepath = filepath ^ ".impl.json" in
