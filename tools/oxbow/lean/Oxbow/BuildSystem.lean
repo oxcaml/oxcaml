@@ -124,7 +124,7 @@ namespace WorkaroundForPr14959
 
   section Expr
     variable
-      (BlockSwitchCase Binder Bound ImmediateSwitchCase ModuleType
+      (BlockSwitchCase Binder Bound ImmediateSwitchCase
         ScalarOperation StringSwitchCase Value : Type)
     inductive Expr : Type where
       | apply (func : Expr) (arg : Expr)
@@ -137,7 +137,6 @@ namespace WorkaroundForPr14959
       | letRec (bindings : List Bound) (body : Expr)
       | mutableLet (bound : Bound) (body : Expr)
       | mutableVar (deBruijn : Nat)
-      | opaqueModule (signature : ModuleType)
       | predefException (name : String)
       | primitive (primitive : Primitive)
       | scalarOperation (operation : ScalarOperation)
@@ -173,7 +172,6 @@ namespace WorkaroundForPr14959
           Lean.Expr
           (Binder Lean.Expr)
           (Bound Lean.Expr Lean.Expr)
-          Lean.Expr
           Lean.Expr
           Lean.Expr
           Lean.Expr
@@ -215,7 +213,6 @@ namespace WorkaroundForPr14959
       pure (mkApp2 (mkConst ``Model.Expr.mutableLet) bound.value body)
     | .mutableVar deBruijn =>
       pure (mkApp (mkConst ``Model.Expr.mutableVar) (toExpr deBruijn))
-    | .opaqueModule _ => pure (mkConst ``Model.Expr.opaqueModule)
     | .predefException name =>
       pure (mkApp (mkConst ``Model.Expr.predefException) (toExpr name))
     | .primitive p => pure (mkApp (mkConst ``Model.Expr.primitive) (toExpr p))
@@ -279,19 +276,21 @@ namespace WorkaroundForPr14959
       pure (mkApp2 (mkConst ``Model.Expr.whileLoop) condition body)
 
   section Value
-    variable (Indirection : Type)
+    variable (Indirection ModuleType : Type)
     inductive Value : Type where
       | block (indirection : Indirection)
       | immediate (imm : Immediate)
       | null
+      | opaqueModule (signature : ModuleType)
       | unboxed (bitWidth : Nat) (bits : BitVec bitWidth)
     deriving FromJson
   end Value
 
-  def Value.toTerm : Value Lean.Expr → Lean.Expr
+  def Value.toTerm : Value Lean.Expr Lean.Expr → Lean.Expr
     | .block indirection => mkApp (mkConst ``Model.Value.block) indirection
     | .immediate imm => mkApp (mkConst ``Model.Value.immediate) (toExpr imm)
     | .null => mkConst ``Model.Value.null
+    | .opaqueModule _ => mkConst ``Model.Value.opaqueModule
     | .unboxed bitWidth bits =>
       mkApp2 (mkConst ``Model.Value.unboxed) (toExpr bitWidth) (toExpr bits)
 
@@ -773,12 +772,10 @@ namespace WorkaroundForPr14959
         Lean.Expr
         Lean.Expr
         Lean.Expr
-        Lean.Expr
         ⟨BlockSwitchCase.fromJson? dependencyNames⟩
         ⟨Binder.fromJson? dependencyNames⟩
         ⟨Bound.fromJson? dependencyNames⟩
         ⟨ImmediateSwitchCase.fromJson? dependencyNames⟩
-        ⟨ModuleType.fromJson? dependencyNames⟩
         ⟨ScalarOperation.fromJson? dependencyNames⟩
         ⟨StringSwitchCase.fromJson? dependencyNames⟩
         ⟨Value.fromJson? dependencyNames⟩
@@ -805,7 +802,9 @@ namespace WorkaroundForPr14959
         : Except String Lean.Expr := do
       @instFromJsonValue
         Lean.Expr
+        Lean.Expr
         ⟨Indirection.fromJson? dependencyNames⟩
+        ⟨ModuleType.fromJson? dependencyNames⟩
       |>.fromJson? json
       |>.map (·.toTerm)
 

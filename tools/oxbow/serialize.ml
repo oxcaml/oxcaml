@@ -246,10 +246,6 @@ let rec expr : Model.Expr.t -> Json.t = function
       ; "body", expr body
       ]
     |> tag "letRec"
-  | Module { signature } ->
-    module_type signature
-    |> tag "signature"
-    |> tag "opaqueModule"
   | Mutable_let { bound; body } ->
     Json.Object
       [ "bound", expr_bound bound
@@ -362,6 +358,10 @@ and value : Model.Value.t -> Json.t = function
     |> tag "imm"
     |> tag "immediate"
   | Null -> Json.String "null"
+  | OpaqueModule { signature } ->
+    module_type signature
+    |> tag "signature"
+    |> tag "opaqueModule"
 
 and expr_binder
     ({ name_or_anonymous; layout; type_or_unknown } : Model.Expr.binder)

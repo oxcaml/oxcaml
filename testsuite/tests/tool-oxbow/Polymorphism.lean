@@ -5,8 +5,10 @@ open Oxbow.Model
 open Oxbow.Reduction
 open Oxbow.SemanticTypes
 
+@[simp]
+def either : ModulePath := .compilationUnit "Stdlib__Either"
+
 abbrev refinedInterface : ModuleType SemanticTypeConstructor :=
-  let either : ModulePath := .compilationUnit "Stdlib__Either"
   let t : ModuleItemAbsentAtRuntime _ :=
     .typeDecl (.mk [.genVal] (.abstract .genVal .parametric))
   let x : ModuleItemPresentAtRuntime _ :=
@@ -43,29 +45,6 @@ example
     : refinedInterface.validWrtExtraction
         Polymorphism.interface := by simp
 
-@[simp]
-abbrev expectedRelation : PER Value :=
-  Polymorphism.dependencies.enforceModularityAndPartialEquivalence
-    fun refinedSignatures =>
-      PER.moduleRuntimeBlock
-        (PER.cons
-          sorry
-          PER.emptyList)
-
-abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
-  Polymorphism.dependencies.enforceModularityAndPartialEquivalence
-    (fun refinedSignatures =>
-      @refinedInterface.structuralRelation! Step S refinedSignatures.reverse)
-
-example {Step} [S : StepRelation Step]
-    : @actualRelation Step S = @expectedRelation := by
-  unfold actualRelation expectedRelation
-  congr
-  funext refinedSignatures
-  simp
-  congr
-  sorry
-
 example
     : Polymorphism.implementation.wellTyped
         refinedInterface
@@ -75,4 +54,19 @@ example
     dependencies₂ dependenciesInhabitTheirSignatures implementation₁
     implementation₂ v₁ reduction₁ v₂ reduction₂
   subst context implementation₁ implementation₂
+  have R {dependencies}
+      : Reduce Step
+          (Polymorphism.implementation.substituteCompilationUnits! dependencies)
+          (.tagZeroImmutableBlock [.opaqueModule]) := by
+    simp [Expr.substituteCompilationUnits!]
+    apply Reduce.step; apply S.letBindingValue; constructor; constructor; constructor; simp
+    apply Reduce.step; apply S.makeBlock; rfl
+    apply Reduce.alreadyReduced
+  have E₁ : v₁ = .tagZeroImmutableBlock [.opaqueModule] := S.deterministic reduction₁ R
+  have E₂ : v₂ = .tagZeroImmutableBlock [.opaqueModule] := S.deterministic reduction₂ R
+  subst E₁ E₂; simp
+  constructor
+  constructor
+  case tailSatisfiesRelation => constructor
+  intro functorParameter functorParameterInhabitsItsModuleType
   sorry

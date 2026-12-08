@@ -660,8 +660,9 @@ mutual
               | .none => tail)
     | .functor (.applicative parameterModuleType) result =>
       PER.forAllWhere
-        (ModuleType.validWrtExtraction · parameterModuleType)
-        (fun functorParameter functorParameterInhabitsItsModuleType =>
+        (fun (functorParameter : ModuleType _) =>
+          functorParameter.validWrtExtraction parameterModuleType)
+        (fun functorParameter _functorParameterInhabitsItsModuleType =>
           let moduleContainingOnlyParameter : ModuleType _ :=
             .signature (absent := []) (present := [.mod functorParameter])
           @PER.closure Step S
@@ -677,7 +678,7 @@ mutual
   decreasing_by
     all_goals try decreasing_tactic
     have :=
-      functorParameterInhabitsItsModuleType ▸
+      _functorParameterInhabitsItsModuleType ▸
         sizeOf_le_sizeOf_parameterize functorParameter
     decreasing_tactic
 

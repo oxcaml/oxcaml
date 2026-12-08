@@ -494,7 +494,6 @@ mutual
     | letRec (bindings : List Expr) (body : Expr)
     | mutableLet (bound : Expr) (body : Expr)
     | mutableVar (deBruijn : Nat)
-    | opaqueModule
     | predefException (name : String)
     | primitive (primitive : Primitive)
     /- CR-soon wsturgeon: maybe applied without its arguments? -/
@@ -528,6 +527,7 @@ mutual
     | block (indirection : Indirection)
     | immediate (imm : Immediate)
     | null
+    | opaqueModule /- CR-soon wsturgeon: remove once nondeterministic -/
     | unboxed (bitWidth : Nat) (bits : BitVec bitWidth)
   deriving Repr
 
@@ -626,6 +626,9 @@ mutual
 
   inductive NonNullValueKind.CanRepresent
       : NonNullValueKind → Value → Prop where
+    | opaqueModule
+        : NonNullValueKind.generalValue
+          |>.CanRepresent .opaqueModule
     | generalValueBlock {block}
         : NonNullValueKind.generalValue
           |>.CanRepresent (.block (.noMutableFields block))
@@ -746,7 +749,7 @@ mutual
       match nullability with
       | .nullable => .isTrue .null
       | .nonNull => .isFalse nofun
-    | .block _ | .immediate _ | .unboxed _ _ =>
+    | .block _ | .immediate _ | .opaqueModule | .unboxed _ _ =>
       v ▸
       match nonNull.decideCanRepresent value with
       | .isTrue nonNullCanRepresentValue =>
@@ -764,6 +767,7 @@ mutual
       : Decidable (valueKind.CanRepresent value) :=
     match valueKind, value with
     | .generalValue, .block (.noMutableFields _) => .isTrue .generalValueBlock
+    | .generalValue, .opaqueModule => .isTrue .opaqueModule
     | .generalValue, .immediate _ => .isTrue .generalValueImmediate
     | .immediate, .immediate _ => .isTrue .immediate
     | .variant blockCtorKinds _, .block (.noMutableFields block) =>
@@ -784,11 +788,10 @@ mutual
       else
         .isFalse fun
           | .variantImmediate immInImmediates' => immInImmediates immInImmediates'
-    | .array _, _ | .boxedFloat _, _ | .boxedInt _, _
-    | .generalValue, .null | .generalValue, .unboxed _ _
-    | .immediate, .block _ | .immediate, .null | .immediate, .unboxed _ _
-    | .variant _ _, .null | .variant _ _, .unboxed _ _ =>
-      .isFalse nofun
+    | _, .null | _, .unboxed _ _
+    | .immediate, .block _ | .immediate, .opaqueModule
+    | .variant _ _, .opaqueModule
+    | .array _, _ | .boxedFloat _, _ | .boxedInt _, _ => .isFalse nofun
 
   def BlockConstructorKind.decideAnyCanRepresent
       (blockCtorKinds : List BlockConstructorKind)
@@ -888,7 +891,8 @@ instance Layout.decideCanRepresent (layout : Layout) (value : Value)
   | .void =>
     match value with
     | .unboxed 0 nil => .isTrue .void
-    | .unboxed (.succ _) _  | .block _ | .immediate _ | .null => .isFalse nofun
+    | .unboxed (.succ _) _  | .block _ | .immediate _ | .null | .opaqueModule =>
+      .isFalse nofun
 
 @[simp]
 def Nullability.subsumes : Nullability → Nullability → Bool
@@ -933,6 +937,7 @@ theorem NonNullValueKind.subsumes.canRepresent {sub super : NonNullValueKind}
     | exact .generalValueBlock
     | exact .generalValueImmediate
     | exact .immediate
+    | exact .opaqueModule
 
 theorem ValueKind.subsumes.canRepresent {sub super : ValueKind}
     (subsumes : sub.subsumes super = true) {value : Value}
@@ -1201,7 +1206,6 @@ mutual
         (body.substituteExpr replacement deBruijn.succ)
     | .mutableVar index =>
       .mutableVar (if index < deBruijn then index else index - 1)
-    | .opaqueModule => .opaqueModule
     | .predefException name => .predefException name
     | .primitive p => .primitive p
     | .scalarOperation operation =>
@@ -1380,7 +1384,6 @@ mutual
         (bound.substituteCompilationUnits! dependencies)
         (body.substituteCompilationUnits! dependencies)
     | .mutableVar index => .mutableVar index
-    | .opaqueModule => .opaqueModule
     | .predefException name => .predefException name
     | .primitive p => .primitive p
     | .scalarOperation operation =>
@@ -1513,9 +1516,9 @@ attribute [pp_nodot]
   -- Expr
   Expr.apply Expr.assign Expr.compilationUnit Expr.field Expr.forLoop
   Expr.function Expr.letBinding Expr.letRec Expr.mutableLet Expr.mutableVar
-  Expr.opaqueModule Expr.predefException Expr.primitive Expr.scalarOperation
-  Expr.staticCatch Expr.send Expr.staticRaise Expr.stringSwitch Expr.switch
-  Expr.tryWith Expr.val Expr.var Expr.whileLoop
+  Expr.predefException Expr.primitive Expr.scalarOperation Expr.staticCatch
+  Expr.send Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val
+  Expr.var Expr.whileLoop
   -- ModulePath
   ModulePath.apply ModulePath.compilationUnit ModulePath.inContext
   ModulePath.submodule

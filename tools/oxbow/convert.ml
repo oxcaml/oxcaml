@@ -672,8 +672,11 @@ let rec lambda (context : context)
   | Lvar id ->
     begin match Ident.Tbl.find_opt context.synthetically_opaque_modules id with
     | Some signature ->
-      Module
-        { signature = module_type ~type_context:context.type_context signature }
+      Value
+        (OpaqueModule
+           { signature =
+               module_type ~type_context:context.type_context signature
+           })
     | None -> Var { de_bruijn = de_bruijn context id }
     end
   | Lwhile { wh_cond; wh_body } ->
