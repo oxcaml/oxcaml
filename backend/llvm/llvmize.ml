@@ -1101,6 +1101,8 @@ let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
   in
   match memory_chunk with
   | Word_int -> basic T.i64
+  | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
+    basic T.ptr
   | Word_val -> basic T.val_ptr
   | Byte_unsigned -> extend Zext ~from:T.i8 ~to_:T.i64
   | Byte_signed -> extend Sext ~from:T.i8 ~to_:T.i64
@@ -1130,6 +1132,8 @@ let store t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
   in
   match memory_chunk with
   | Word_int -> basic T.i64
+  | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
+    basic T.ptr
   | Word_val -> basic T.val_ptr
   | Byte_unsigned | Byte_signed -> trunc Trunc T.i8
   | Sixteen_unsigned | Sixteen_signed -> trunc Trunc T.i16
@@ -1697,7 +1701,7 @@ let llvm_value_of_data_item (d : Cmm.data_item) =
   | Cstring s -> V.of_string_constant s
   | Cskip size ->
     V.zeroinitializer (T.Array { num_of_elems = size; elem_type = T.i8 })
-  | Csingle f -> V.of_float ~typ:T.float f
+  | Csingle bits -> V.of_float32_bits bits
   | Cdouble f -> V.of_float ~typ:T.double f
   | Cvec128 _ | Cvec256 _ | Cvec512 _ ->
     fail_msg ~name:"llvm_value_of_data_item" "vector"

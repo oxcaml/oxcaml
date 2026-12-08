@@ -32,6 +32,8 @@ utils/arrayset.ml* merlin-exclude
 utils/binutils.ml* merlin-exclude
 utils/ccomp.ml* merlin-exclude
 utils/clflags.ml* merlin-exclude
+utils/compression.ml merlin-exclude
+utils/compression.mli merlin-exclude
 utils/config.*.ml* merlin-exclude
 utils/debug.ml* merlin-exclude
 utils/domainstate.ml*.c merlin-exclude
@@ -52,3 +54,5 @@ utils/target_system.ml* merlin-exclude
 utils/terminfo.ml* merlin-exclude
 utils/id_counter.ml merlin-exclude
 utils/id_counter.mli merlin-exclude
+file_formats/laws_data.ml merlin-exclude
+file_formats/laws_data.mli merlin-exclude

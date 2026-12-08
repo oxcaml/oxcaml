@@ -19,6 +19,7 @@ module Toplevel = struct
   let initialize_toplevel_env = Toploop.initialize_toplevel_env
   let load_file fmt fname = Topeval.load_file false fmt fname
   let execute_phrase = Toploop.execute_phrase
+  let with_async_exns = Sys.with_async_exns
 end
 
 let read_anonymous_arg =

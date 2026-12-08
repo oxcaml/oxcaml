@@ -821,7 +821,8 @@ let preproc_stack_check ~fun_body ~frame_size ~trap_size =
     | Lop (Stackoffset n) ->
       let s = fs + n in
       loop i.next s (max s max_fs) nontail_flag
-    | Lcall_op (Lcall_ind | Lcall_imm _) -> loop i.next fs max_fs true
+    | Lcall_op (Lcall_ind | Lcall_imm _ | Lprobe _) ->
+      loop i.next fs max_fs true
     | Lprologue | Lepilogue_open | Lepilogue_close
     | Lop
         ( Move | Spill | Reload | Opaque | Begin_region | End_region | Dls_get
@@ -836,7 +837,7 @@ let preproc_stack_check ~fun_body ~frame_size ~trap_size =
         | Floatop (_, _)
         | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
         | Specific _ | Name_for_debugger _ | Alloc _ )
-    | Lcall_op (Ltailcall_ind | Ltailcall_imm _ | Lextcall _ | Lprobe _)
+    | Lcall_op (Ltailcall_ind | Ltailcall_imm _ | Lextcall _)
     | Lreloadretaddr | Lreturn | Llabel_for_jump_target _ | Llabel_for_dwarf _
     | Lbranch _ | Lcondbranch _ | Lcondbranch3 _ | Lswitch _ | Lentertrap
     | Lraise _ ->
@@ -950,7 +951,7 @@ let emit_data_item actions (d : Cmm.data_item) =
   | Cint32 n -> D.int32 (Numbers.Int64.to_int32_exn (Int64.of_nativeint n))
   (* CR mshinwell: Add [Targetint.of_nativeint] *)
   | Cint n -> D.targetint (Targetint.of_int64 (Int64.of_nativeint n))
-  | Csingle f -> D.float32 f
+  | Csingle bits -> D.float32_from_bits bits
   | Cdouble f -> D.float64 f
   (* SIMD vectors respect little-endian byte order *)
   | Cvec128 { word0; word1 } ->

@@ -432,6 +432,13 @@ module SpillCosts = struct
     | false -> Param.get normal_cost
     | true -> Param.get cold_cost
 
+  let block_cost : Cfg.basic_block -> loop_depth:int -> int =
+   fun block ~loop_depth ->
+    (* CR-soon xclerc for xclerc: consider adding an overflow check (See
+       tools/regalloc/regalloc.ml). Or better, share the code between the tool
+       and the allocators. *)
+    cost_for_block block * Misc.power ~base:(Param.get loop_cost) loop_depth
+
   let compute : Cfg_with_infos.t -> flat:bool -> unit -> t =
    fun cfg_with_infos ~flat () ->
     let costs = Reg.Tbl.create (List.length (Reg.all_relocatable_regs ())) in
@@ -455,19 +462,14 @@ module SpillCosts = struct
       else (Cfg_with_infos.loop_infos cfg_with_infos).loop_depths
     in
     Cfg.iter_blocks cfg ~f:(fun label block ->
-        let base_cost = cost_for_block block in
-        let cost_multiplier =
+        let loop_depth =
           match Label.Map.find_opt label loops_depths with
           | None ->
             assert flat;
-            1
-          | Some depth ->
-            (* CR-soon xclerc for xclerc: consider adding an overflow check (See
-               tools/regalloc/regalloc.ml). Or better, share the code between
-               the tool and the allocators. *)
-            Misc.power ~base:(Param.get loop_cost) depth
+            0
+          | Some depth -> depth
         in
-        let cost = base_cost * cost_multiplier in
+        let cost = block_cost block ~loop_depth in
         DLL.iter ~f:(fun instr -> update_instr cost instr) block.body;
         (* Ignore probes *)
         match block.terminator.desc with

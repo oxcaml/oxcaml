@@ -415,9 +415,6 @@ module Extended_machtype : sig
 
   val typ_mask : t
 
-  (** Conversion from a normal Cmm machtype. *)
-  val of_machtype : machtype -> t
-
   (** Conversion from a Lambda layout. *)
   val of_layout : Lambda.layout -> t
 
@@ -432,8 +429,14 @@ end
 
 (** Allocations *)
 
-(** Allocate a block of regular values with the given tag *)
+(** Allocate a block of regular values with the given tag.
+
+    When [strict_init] is true, the result of the allocation is not allowed to
+    be exposed to the GC before initialization is complete. This is currently
+    used for closures, where the start-of-env field has to be set to its correct
+    value before the block is published. *)
 val make_alloc :
+  strict_init:bool ->
   mode:Cmm.Alloc_mode.t ->
   Debuginfo.t ->
   tag:int ->
@@ -465,8 +468,11 @@ val make_closure_alloc :
 
 (** Allocate an mixed block of the corresponding tag and scannable prefix size.
     The [memory_chunk] list should give the memory_chunk corresponding to each
-    element from the [expression] list. *)
+    element from the [expression] list.
+
+    See {!make_alloc} for information about [~strict_init]. *)
 val make_mixed_alloc :
+  strict_init:bool ->
   mode:Cmm.Alloc_mode.t ->
   Debuginfo.t ->
   tag:int ->
@@ -786,6 +792,9 @@ val code_segment_table : Compilation_unit.t list -> phrase
 (** Generate data for a predefined exception *)
 val predef_exception : int -> string -> phrase
 
+(** Generate data for a global string constant *)
+val emit_global_string_constant : string -> string -> phrase
+
 val plugin_header : Cmxs_format.dynunit list -> phrase
 
 (** Emit constant symbols *)
@@ -799,7 +808,7 @@ val cdefine_symbol : symbol -> data_item list
 val emit_block : symbol -> nativeint -> data_item list -> data_item list
 
 (** Emit specific kinds of constant blocks as data items *)
-val emit_float32_constant : symbol -> float -> data_item list -> data_item list
+val emit_float32_constant : symbol -> int32 -> data_item list -> data_item list
 
 val emit_float_constant : symbol -> float -> data_item list -> data_item list
 
@@ -847,7 +856,7 @@ val symbol : dbg:Debuginfo.t -> Cmm.symbol -> Cmm.expression
 val float : dbg:Debuginfo.t -> float -> expression
 
 (** Create a constant float32 expression. *)
-val float32 : dbg:Debuginfo.t -> float -> expression
+val float32 : dbg:Debuginfo.t -> int32 -> expression
 
 (** Create a constant int expression. *)
 val int : dbg:Debuginfo.t -> int -> expression
@@ -955,6 +964,10 @@ val asr_int_caml_raw : dbg:Debuginfo.t -> expression -> expression -> expression
 val int64_as_float : dbg:Debuginfo.t -> expression -> expression
 
 val float_as_int64 : dbg:Debuginfo.t -> expression -> expression
+
+val int32_as_float32 : dbg:Debuginfo.t -> expression -> expression
+
+val float32_as_int32 : dbg:Debuginfo.t -> expression -> expression
 
 (** Conversions functions between integers and floats. *)
 
@@ -1160,7 +1173,7 @@ val cint : nativeint -> data_item
 val cint32 : int32 -> data_item
 
 (** Static float32. *)
-val cfloat32 : float -> data_item
+val cfloat32 : int32 -> data_item
 
 (** Static float. *)
 val cfloat : float -> data_item

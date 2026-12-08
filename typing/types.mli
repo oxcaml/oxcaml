@@ -1168,6 +1168,14 @@ type visibility =
   | Exported
   | Hidden
 
+(** Whether an item can be referred to by name in user code. An
+    [Unmentionable] item still has a path, which is its identity, but name
+    lookups do not resolve to it. Orthogonal to [visibility]. Only modules
+    carry a mentionability; items of the other kinds are always mentionable. *)
+type mentionability =
+  | Mentionable
+  | Unmentionable
+
 type rec_status =
     Trec_not                   (* first in a nonrecursive group *)
   | Trec_first                 (* first in a recursive group *)
@@ -1285,6 +1293,7 @@ module type Wrapped = sig
   | Sig_typext of Ident.t * extension_constructor * ext_status * visibility
   | Sig_module of
       Ident.t * module_presence * module_declaration * rec_status * visibility
+      * mentionability
   | Sig_modtype of Ident.t * modtype_declaration * visibility
   | Sig_class of Ident.t * class_declaration * rec_status * visibility
   | Sig_class_type of Ident.t * class_type_declaration * rec_status * visibility
@@ -1349,6 +1358,7 @@ end
 include Wrapped with type 'a wrapped = 'a
 
 val item_visibility : signature_item -> visibility
+val item_mentionability : signature_item -> mentionability
 
 (* Constructors are the same *)
 val equal_tag :  tag -> tag -> bool
@@ -1472,4 +1482,5 @@ val link_kind: inside:field_kind -> field_kind -> unit
 val link_commu: inside:commutable -> commutable -> unit
 val set_commu_ok: commutable -> unit
 val class_mode : Mode.With_regionality.lr
+val class_modality : Mode.Modality.Const.t
 val toplevel_mode : Mode.With_regionality.lr

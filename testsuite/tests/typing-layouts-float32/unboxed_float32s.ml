@@ -1,6 +1,7 @@
 (* TEST
  reference = "${test_source_directory}/unboxed_float32s.reference";
  include stdlib_stable;
+ include stdlib_upstream_compatible;
  flambda2;
  {
    flags = "-extension layouts_alpha";
@@ -973,3 +974,46 @@ let () =
   check_float32_constant 0x5e800000l #0x1p62s;
   check_float32_constant 0x61800000l #0x1p68s;
   check_float32_constant 0xde800000l (-#0x1p62s)
+
+(* Bit casts between float32 and int32. *)
+let[@inline never] float32_bits_roundtrip x =
+  Float32.of_bits (Float32.to_bits x)
+
+let[@inline never] int32_bits_roundtrip x =
+  Float32.to_bits (Float32.of_bits x)
+
+let[@inline always] check_float32_bits bits x =
+  let unknown_bits = Sys.opaque_identity bits in
+  let unknown_x = Sys.opaque_identity x in
+  let runtime_bits y = Float32.to_bits (Sys.opaque_identity y) in
+  (* On constants, where the simplifier folds the cast. *)
+  assert (Int32.equal unknown_bits (Float32.to_bits x));
+  assert (Int32.equal unknown_bits (runtime_bits (Float32.of_bits bits)));
+  (* On unknown values, where the cast happens at runtime. *)
+  assert (Int32.equal bits (Float32.to_bits unknown_x));
+  assert (Int32.equal bits (runtime_bits (Float32.of_bits unknown_bits)));
+  (* Round trips on unknown values, which the simplifier cancels. *)
+  assert (Int32.equal bits (int32_bits_roundtrip unknown_bits));
+  assert (Int32.equal bits (runtime_bits (float32_bits_roundtrip unknown_x)))
+
+let () =
+  check_float32_bits 0x00000000l 0.0s;
+  check_float32_bits 0x80000000l (-0.0s);
+  check_float32_bits 0x3f800000l 1.0s;
+  check_float32_bits 0xc0000000l (-2.0s);
+  check_float32_bits 0x3e000000l 0x1p-3s;
+  check_float32_bits 0x41f80000l 0x1.fp4s;
+  check_float32_bits 0x1e000000l 0x1p-67s;
+  check_float32_bits 0xde800000l (-0x1p62s);
+  match Sys.backend_type with
+  | Other "js_of_ocaml" | Other "wasm_of_ocaml" ->
+    (* CR jsir: js_of_ocaml stores float32s as `number`s instead of boxing them
+       into `Float32Array`s. This prevents the use of signaling NaNs, as in the
+       test below. wasm_of_ocaml's runtime does not make this mistake, but f32
+       constants are converted to f64 when stored as [Jsir.constant]s. *)
+    ()
+  | _ ->
+    check_float32_bits 0x7f800001l (Float32.of_bits 0x7f800001l);
+    assert (Stdlib_upstream_compatible.Int32_u.equal #0x7f800001l
+              (Float32_u.to_bits
+                (Sys.opaque_identity (Float32_u.of_bits #0x7f800001l))))

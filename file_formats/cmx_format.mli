@@ -33,7 +33,8 @@ open Misc
 
 (* Declare machtype here to avoid depending on [Cmm]. *)
 type machtype_component =
-  Val | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
+  Val | Addr | Int | Static_block | Code_pointer | Out_of_heap_data_pointer |
+  Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
 
 type machtype = machtype_component array
 
@@ -69,6 +70,9 @@ type unit_infos =
     ui_export_info: Flambda2_cmx.Flambda_cmx_format.raw option;
     ui_zero_alloc_info: Zero_alloc_info.t;
     ui_force_link: bool;          (* Always linked *)
+    ui_laws: Laws_data.Serializable.t File_sections.Idx.t option;
+                                  (* Section containing the laws data of the
+                                     unit, absent if it records none *)
     ui_requires_metaprogramming: bool;
                                   (* Requires metaprogramming libs *)
     ui_external_symbols: string list; (* Set of external symbols *)
@@ -81,6 +85,7 @@ type unit_infos =
                                      (see [Flambda2_reaper.Lto_info]),
                                      present iff compiled with -lto-support *)
     ui_file_sections: File_sections.t;
+    ui_need_stdlib: bool;         (* caml_standard_library_nat needed *)
   }
 
 type unit_infos_raw =
@@ -95,6 +100,7 @@ type unit_infos_raw =
     uir_export_info: Flambda2_cmx.Flambda_cmx_format.raw option;
     uir_zero_alloc_info: Zero_alloc_info.Raw.t;
     uir_force_link: bool;
+    uir_laws: Laws_data.Serializable.t File_sections.Idx.t option;
     uir_requires_metaprogramming: bool;
     uir_section_toc: int array;    (* Byte offsets of sections in .cmx
                                       relative to byte immediately after
@@ -104,6 +110,7 @@ type unit_infos_raw =
     uir_lto_info:
       Flambda2_reaper.Lto_info.t File_sections.Idx.t option;
     uir_sections_length: int;      (* Byte length of all sections *)
+    uir_need_stdlib: bool;         (* caml_standard_library_nat needed *)
   }
 
 (* Each .a library has a matching .cmxa file that provides the following
@@ -119,6 +126,7 @@ type lib_unit_info =
     li_quoted_cmi : Bitmap.t;   (* subset of lib_quoted_cmi *)
     li_quoted_cmx : Bitmap.t;   (* subset of lib_quoted_cmx *)
     li_external_symbols: string array;
+    li_need_stdlib: bool;       (* caml_standard_library_nat needed *)
   }
 
 type library_infos =

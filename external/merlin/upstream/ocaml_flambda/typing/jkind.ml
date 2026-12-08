@@ -316,15 +316,12 @@ module Layout = struct
 
   let rec get : Sort.t t -> Sort.Flat.t t =
     let rec flatten_sort (s : Sort.t) sa : Sort.Flat.t t =
-      match s with
+      match Sort.get_desc s with
       | Var v ->
-        (* [v.contents] guaranteed to be [None] *)
         if Sort.is_genvar v
         then Sort (Genvar v, sa)
         else Sort (Var (Sort.Var.get_id v), sa)
-      | Base b ->
-        Sort (Base b, sa)
-        (* No need to call [Sort.get] here, because one [get] is deep. *)
+      | Base b -> Sort (Base b, sa)
       | Product sorts ->
         Product (List.map (fun s -> flatten_sort s Scannable_axes.max) sorts)
       | Univar x -> Sort (Univar x, sa)
@@ -332,7 +329,7 @@ module Layout = struct
     in
     function
     | Any sa -> Any sa
-    | Sort (s, sa) -> flatten_sort (Sort.get s) sa
+    | Sort (s, sa) -> flatten_sort s sa
     | Product ts -> Product (List.map get ts)
     | Addressable t -> Addressable (get t)
     | Box (t, sa) -> Box (get t, sa)
@@ -645,7 +642,7 @@ module Layout = struct
     let rec pp_element ~nested ppf : _ Layout.t -> unit = function
       | Any sa -> pp_string_list ppf ("any" :: Scannable_axes.to_string_list sa)
       | Sort (s, sa) -> (
-        match Sort.get s with
+        match Sort.get_desc s with
         | Base Scannable ->
           pp_string_list ppf
             (Const.format_scannable_layout
@@ -1994,7 +1991,9 @@ module Jkind_desc = struct
       sort )
 
   let of_sort_univar univar =
-    let layout = Layout.Sort (Sort.Univar univar, Scannable_axes.max) in
+    let layout =
+      Layout.Sort (Sort.of_desc (Univar univar), Scannable_axes.max)
+    in
     { base = Layout layout;
       mod_bounds = Mod_bounds.max;
       with_bounds = No_with_bounds
@@ -3045,7 +3044,7 @@ let for_open_boxed_row =
     { base =
         Layout
           (Sort
-             ( Base Scannable,
+             ( Sort.scannable,
                { nullability = Non_null; separability = Non_float } ));
       mod_bounds;
       with_bounds = No_with_bounds
@@ -3093,7 +3092,7 @@ let for_arrow =
     { base =
         Layout
           (Sort
-             ( Base Scannable,
+             ( Sort.scannable,
                { nullability = Non_null; separability = Non_float } ));
       mod_bounds = Mod_bounds.for_arrow;
       with_bounds = No_with_bounds
@@ -3122,7 +3121,7 @@ let for_object =
     { base =
         Layout
           (Sort
-             ( Base Scannable,
+             ( Sort.scannable,
                { nullability = Non_null; separability = Non_float } ));
       mod_bounds =
         Mod_bounds.create { comonadic; monadic } ~externality:Externality.max;
@@ -3235,9 +3234,9 @@ let sort_option_of_jkind env (t : jkind_l) : sort option =
     | Product ls -> (
       match Misc.Stdlib.List.map_option sort_of_layout ls with
       | None -> None
-      | Some sorts -> Some (Sort.Product sorts))
+      | Some sorts -> Some (Sort.of_desc (Product sorts)))
     | Addressable l ->
-      Option.map (fun s -> Sort.Addressable s) (sort_of_layout l)
+      Option.map (fun s -> Sort.of_desc (Addressable s)) (sort_of_layout l)
     | Box _ -> Some Sort.scannable
   in
   match extract_layout env t with
@@ -3432,8 +3431,9 @@ let get_annotation jk = jk.annotation
 
 let decompose_product env jk =
   let mk_jkind layout = set_layout jk layout in
-  let rec deal_with_sort : Sort.t -> _ = function
-    | Var _ -> None (* we've called [get] and there's *still* a variable *)
+  let rec deal_with_sort (s : Sort.t) =
+    match Sort.get_desc s with
+    | Var _ -> None
     | Base _ -> None
     | Product sorts ->
       Some (List.map (fun sort -> Layout.Sort (sort, Scannable_axes.max)) sorts)
@@ -3458,7 +3458,7 @@ let decompose_product env jk =
           (List.map (fun l -> Layout.Addressable l))
           (deal_with_layout l)
       | Product layouts -> Some layouts
-      | Sort (s, _) -> deal_with_sort (Sort.get s)
+      | Sort (s, _) -> deal_with_sort s
       | Box _ -> None
     in
     (* CR layouts v7.1: The histories here are wrong (we are giving each
@@ -3639,6 +3639,8 @@ module Format_history = struct
     | Module_argument ->
       fprintf ppf
         "it's the type of an item in an argument for a parameterized library"
+    | Unannotated_newtype name ->
+      fprintf ppf "it's the unannotated locally abstract type %s" name
 
   let format_concrete_legacy_creation_reason ppf :
       History.concrete_legacy_creation_reason -> unit = function
@@ -5070,6 +5072,7 @@ module Debug_printers = struct
     | Module_inclusion -> fprintf ppf "Module_inclusion"
     | Module_open -> fprintf ppf "Module_open"
     | Module_argument -> fprintf ppf "Module_argument"
+    | Unannotated_newtype name -> fprintf ppf "Unannotated_newtype %s" name
 
   let concrete_legacy_creation_reason ppf :
       History.concrete_legacy_creation_reason -> unit = function

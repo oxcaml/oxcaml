@@ -653,20 +653,20 @@ let sort_var s var =
 
 let rec sort s srt =
   let open Jkind_types.Sort in
-  match srt with
+  match get_desc srt with
   | Base _ | Univar _ -> srt
   | Product sorts ->
     let sorts' = Misc.Stdlib.List.map_sharing (sort s) sorts in
     if sorts == sorts' then srt
-    else Product sorts'
+    else of_desc (Product sorts')
   | Var var ->
     let var' = sort_var s var in
     if var == var' then srt
-    else Var var'
+    else of_var var'
   | Addressable srt' ->
     let srt'' = sort s srt' in
     if srt' == srt'' then srt
-    else Addressable srt''
+    else of_desc (Addressable srt'')
 
 let rec layout s l =
   let open Jkind_types.Layout in
@@ -1270,12 +1270,12 @@ let rename_bound_idents scoping s sg =
           values
           (Sig_type(id', td, rs, vis) :: sg)
           rest
-    | Sig_module(id, pres, md, rs, vis) :: rest ->
+    | Sig_module(id, pres, md, rs, vis, ment) :: rest ->
         let id' = rename id in
         rename_bound_idents
           (add_module id (Pident id') s)
           values
-          (Sig_module (id', pres, md, rs, vis) :: sg)
+          (Sig_module (id', pres, md, rs, vis, ment) :: sg)
           rest
     | Sig_modtype(id, mtd, vis) :: rest ->
         let id' = rename id in
@@ -1470,9 +1470,9 @@ and subst_lazy_signature_item' copy_scope scoping s comp =
       Sig_type(id, type_declaration' copy_scope s d, rs, vis)
   | Sig_typext(id, ext, es, vis) ->
       Sig_typext(id, extension_constructor' copy_scope s ext, es, vis)
-  | Sig_module(id, pres, d, rs, vis) ->
+  | Sig_module(id, pres, d, rs, vis, ment) ->
       Sig_module(id, pres,
-                 subst_lazy_module_decl copy_scope scoping s d, rs, vis)
+                 subst_lazy_module_decl copy_scope scoping s d, rs, vis, ment)
   | Sig_modtype(id, d, vis) ->
       Sig_modtype(id, subst_lazy_modtype_decl copy_scope scoping s d, vis)
   | Sig_class(id, d, rs, vis) ->

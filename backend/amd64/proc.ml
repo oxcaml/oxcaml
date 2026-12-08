@@ -79,7 +79,10 @@ let win64 = Arch.win64
 
 let types_are_compatible (left : Reg.t)  (right : Reg.t) =
   match left.typ, right.typ with
-  | (Int | Val | Addr), (Int | Val | Addr)
+  | ( (Int | Val | Addr | Static_block | Code_pointer
+       | Out_of_heap_data_pointer),
+      (Int | Val | Addr | Static_block | Code_pointer
+       | Out_of_heap_data_pointer) )
   | Float, Float
   | Float32, Float32
   | (Valx2 | Vec128), (Valx2 | Vec128) ->
@@ -90,8 +93,8 @@ let types_are_compatible (left : Reg.t)  (right : Reg.t) =
     true
   | Mask, Mask ->
     true
-  | (Int | Val | Addr | Float | Float32 |
-     Vec128 | Vec256 | Vec512 | Mask | Valx2), _ -> false
+  | ( (Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
+      | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2), _ ) -> false
 
 (* Representation of hard registers by pseudo-registers *)
 
@@ -141,7 +144,7 @@ let all_phys_regs = lazy ((* To be forced after flags are parsed. *)
 let phys_reg ty (phys_reg : Regs.Phys_reg.t) =
   let index_in_class = Regs.index_in_class phys_reg in
   match (ty : machtype_component) with
-  | Int | Addr | Val ->
+  | Int | Addr | Val | Static_block | Code_pointer | Out_of_heap_data_pointer ->
     (* CR yusumez: We need physical registers to have the appropriate machtype
        for the LLVM backend. However, this breaks an invariant the IRC register
        allocator relies on. It is safe to guard it with this flag since the LLVM
@@ -208,7 +211,8 @@ let require_extension (ty : machtype_component) =
       ~ext:"AVX512F"
   | Mask ->
     require (Arch.Extension.enabled_vec512 ()) ~kind:"mask" ~ext:"AVX512F"
-  | Val | Int | Addr | Float | Float32 | Vec128 | Valx2 -> ()
+  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
+  | Float | Float32 | Vec128 | Valx2 -> ()
 
 let calling_conventions
       ~int_registers
@@ -235,7 +239,8 @@ let calling_conventions
     require_extension ty;
     let registers, size, ty =
       match ty with
-      | Val | Int | Addr -> int_registers, size_int, ty
+      | Val | Int | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer -> int_registers, size_int, ty
       | Float | Float32 -> float_registers, size_float, ty
       | Vec128 -> float_registers, size_vec128, ty
       | Vec256 -> float_registers, size_vec256, ty
@@ -380,7 +385,9 @@ let win64_loc_external_arguments arg =
     let ty : machtype_component = arg.(i) in
     let arguments, size =
       match ty with
-      | Val | Int | Addr -> win64_int_external_arguments, size_int
+      | Val | Int | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer ->
+        win64_int_external_arguments, size_int
       | Float | Float32 -> win64_float_external_arguments, size_float
       | Vec128 | Vec256 | Vec512 | Mask ->
         (* CR mslater: (SIMD) win64 calling convention requires pass by reference *)
@@ -422,7 +429,8 @@ let unix_loc_external_arguments_fat ty_args =
     Array.fold_left
       (fun k (c : machtype_component) ->
         match c with
-        | Val | Int | Addr -> k + 1
+        | Val | Int | Addr | Static_block | Code_pointer
+        | Out_of_heap_data_pointer -> k + 1
         | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2 -> k)
       0 reals
   in
@@ -553,10 +561,9 @@ let destroyed_at_large_memory_op =
     (* We need a scratch register [r11] to preform the address sanitizer check,
        and [rdi] might be destroyed in the event we need to call the ASAN error
        reporting function, since it's a C function accepting a single argument.
-       No other registers are destroyed because the ASAN report wrappers use a
-       special calling convention via the C attribute [__attribute__((preserve_all))]
-       such that all registers except for [r11] are callee-saved, in order to minimize
-       the amount of spilling we need to do. *)
+       No other registers are destroyed because the ASAN report wrappers
+       (in the runtime's amd64.S) preserve all registers except for [r11], in
+       order to minimize the amount of spilling we need to do. *)
     [| rdi; r11 |]
   else
     [||]
@@ -567,7 +574,8 @@ let destroyed_at_small_memory_op =
     (* Everything stated above in the comment for [destroyed_at_large_memory_op]
        applies here too, but in addition we need one more scratch register [r10]
        in order to compute the additional [SlowPathCheck] for memory accesses that
-       are smaller than one word. *)
+       are smaller than one word. This also applies to potentially-unaligned
+       SIMD memory operations. *)
     [| rdi; r10; r11 |]
   else
     [||]
@@ -601,7 +609,7 @@ let destroyed_by_simd_instr (instr : Simd.instr) =
     match instr.res with
     | Res_none | Arg _ -> [||]
     | Res rr ->
-      Array.fold_left (fun acc ({loc; _} : Simd.arg) ->
+      Iarray.fold_left (fun acc ({loc; _} : Simd.arg) ->
         match Simd.loc_is_pinned loc with
         | Some RAX -> rax :: acc
         | Some RDI -> rdi :: acc
@@ -629,7 +637,8 @@ let destroyed_by_simd_op (op : Simd.operation) =
 
 let destroyed_by_simd_mem_op (instr : Simd.Mem.operation) =
   match instr with
-  | Load op | Store op -> destroyed_by_simd_op op
+  | Load op | Store op ->
+    Array.append destroyed_at_small_memory_op (destroyed_by_simd_op op)
 
 let destroyed_at_raise () = Lazy.force all_phys_regs
 
@@ -668,11 +677,17 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
     Lazy.force destroyed_at_single_float64_store
   | Op (Store ((Byte_unsigned | Byte_signed | Sixteen_unsigned |
                 Sixteen_signed | Thirtytwo_unsigned | Thirtytwo_signed |
-                Single { reg = Float32 } ), _, _))
+                Single { reg = Float32 } |
+                Onetwentyeight_unaligned |
+                Twofiftysix_aligned | Twofiftysix_unaligned |
+                Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
   | Op (Load { memory_chunk =
                (Byte_unsigned | Byte_signed | Sixteen_unsigned |
                 Sixteen_signed | Thirtytwo_unsigned | Thirtytwo_signed |
-                Single _); _ })
+                Single _ |
+                Onetwentyeight_unaligned |
+                Twofiftysix_aligned | Twofiftysix_unaligned |
+                Fivetwelve_aligned | Fivetwelve_unaligned); _ })
   | Op(Specific (Ifloatarithmem (Float32, _, _)))
   | Op(Intop_atomic
          { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor | Exchange
@@ -680,15 +695,13 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
     destroyed_at_small_memory_op
   | Op(Intop_atomic { op = Compare_set; _ }) ->
     destroyed_at_atomic_compare_set
-  | Op(Store( (Word_int | Word_mask | Word_val | Double |
-               Onetwentyeight_aligned | Onetwentyeight_unaligned |
-               Twofiftysix_aligned | Twofiftysix_unaligned |
-               Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
+  | Op(Store( (Word_int | Word_static_block | Word_code_pointer |
+               Word_out_of_heap_data_pointer | Word_mask | Word_val | Double |
+               Onetwentyeight_aligned), _, _))
   | Op(Load { memory_chunk =
-                (Word_int | Word_mask | Word_val | Double |
-                 Onetwentyeight_aligned | Onetwentyeight_unaligned |
-                 Twofiftysix_aligned | Twofiftysix_unaligned |
-                 Fivetwelve_aligned | Fivetwelve_unaligned); _})
+                (Word_int | Word_static_block | Word_code_pointer |
+                 Word_out_of_heap_data_pointer | Word_mask | Word_val | Double |
+                 Onetwentyeight_aligned); _})
   | Op(Specific (Istore_int _))
   | Op(Specific (Ifloatarithmem (Float64, _, _)))
   | Op(Specific (Iprefetch _ | Icldemote _)) ->
@@ -705,7 +718,9 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
     (* The call to the coverage callback preserves all registers. *)
     [||]
   | Op (Specific (Isimd op)) ->
-    destroyed_by_simd_op op
+    if Simd.is_memory_operation op
+    then Array.append destroyed_at_small_memory_op (destroyed_by_simd_op op)
+    else destroyed_by_simd_op op
   | Op (Specific (Isimd_mem (op,_))) ->
     destroyed_by_simd_mem_op op
   | Op (Specific (Illvm_intrinsic intr)) ->
@@ -895,7 +910,7 @@ let operation_supported = function
   | Ccsel _
   | Cbswap _
   | Cclz | Cctz
-  | Ccmpi _ | Caddv | Cadda
+  | Ccmpi _ | Caddv | Cadda | Cadd_pointer
   | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
   | Ccmpf _
   | Craise _

@@ -81,6 +81,7 @@ let caml_sys_const name =
     | Ostype_win32 -> "ostype_win32"
     | Ostype_cygwin -> "ostype_cygwin"
     | Backend_type -> "backend_type"
+    | Standard_library_default -> "standard_library_default"
     | Arch_amd64 -> "arch_amd64"
     | Arch_arm64 -> "arch_arm64"
   in
@@ -360,7 +361,8 @@ let in_place_copy_array_slice ~(length : Blambda.blambda)
            },
          Var arr_id ))
 
-let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
+let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
+  let comp_expr = comp_expr ~machine_width in
   let comp_fun ({ params; body; loc = _ } as lfunction : Lambda.lfunction) :
       Blambda.bfunction =
     (* assume kind = Curried *)
@@ -1154,17 +1156,18 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
     | Punboxed_int64_array_set_vec _ | Punboxed_nativeint_array_set_vec _
     | Pbox_vector _ | Punbox_vector _ | Pbox_mask _ | Punbox_mask | Pjoin_vec256
     | Psplit_vec256 | Preinterpret_boxed_vector_as_tuple _
-    | Preinterpret_tuple_as_boxed_vector _ ->
+    | Preinterpret_tuple_as_boxed_vector _ | Preinterpret_boxed_mask_as_tuple
+    | Preinterpret_tuple_as_boxed_mask ->
       simd_is_not_supported ()
     | Preinterpret_tagged_int63_as_unboxed_int64 ->
-      if Target_system.is_64_bit ()
+      if Target_system.Machine_width.is_64_bit machine_width
       then unary (Ccall "caml_reinterpret_tagged_int63_as_unboxed_int64")
       else
         Misc.fatal_error
           "Preinterpret_tagged_int63_as_unboxed_int64 can only be used on \
            64-bit targets"
     | Preinterpret_unboxed_int64_as_tagged_int63 ->
-      if Target_system.is_64_bit ()
+      if Target_system.Machine_width.is_64_bit machine_width
       then unary (Ccall "caml_reinterpret_unboxed_int64_as_tagged_int63")
       else
         Misc.fatal_error
@@ -1643,8 +1646,8 @@ let thunkify_compilation_unit_initialization ~thunk_name blam =
           }
     }
 
-let blambda_of_lambda ~compilation_unit x =
-  let blam = comp_expr x in
+let blambda_of_lambda ~machine_width ~compilation_unit x =
+  let blam = comp_expr ~machine_width x in
   match compilation_unit with
   | None -> blam
   | Some cu ->
