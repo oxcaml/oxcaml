@@ -797,7 +797,11 @@ let of_node node =
              pat_desc;
            _
          } as pat) ->
-      (* The variable of a dereference pattern has no node in the typedtree. *)
+      (* For a deref pattern like [deref_ x] that matches on some type [t], [x]
+         binds an _address_ to a value of type [t] (e.g. [t addr], if in a
+         mutable position) yet doesn't have its own typedtree node. Here, we
+         materialize a fake [Tpat_var] so that asking the type of [x] gives the
+         address type rather than [t]. *)
       let var_pat =
         { pat with
           pat_desc = Tpat_var { id; name; uid; sort; mode };
