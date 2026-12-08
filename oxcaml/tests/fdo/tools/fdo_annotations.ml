@@ -21,7 +21,15 @@
    - [check <dump a> <dump b>] prints the counters of [dump a] that are neither
    in [dump b] nor dropped in it, then those of [dump b] that are not in [dump
    a]: both lists are empty when a compilation loses no counter, apart from
-   those of code removed as unreachable (see [Fdo_dropped_counters]). *)
+   those of code removed as unreachable (see [Fdo_dropped_counters]).
+
+   - [profile <input> <profile>] writes an FDO profile ([Fdo_profile]) from
+   lines of [<input>] (see [Hand_written_profile]).
+
+   - [renumber-blocks <dump>] prints a [-dfdo] dump with the labels of each
+   function numbered 1, 2, ... in increasing order, so that they do not depend
+   on the labels taken by the functions compiled before (e.g. for their stack
+   checks). *)
 
 (* CR yusumez: This is done to not dump the entire fexpr. I still find this a
    bit sad. *)
@@ -39,9 +47,9 @@ module Kind = struct
 
   (* What precedes the parenthesised contents of an annotation of this kind. *)
   let keyword = function
-    | Entry -> "fdo_entry_annotation"
-    | Callsite -> "callsite_counter"
-    | Branch -> "fdo_annotation"
+    | Entry -> Fdo_annotation.Keyword.entry
+    | Callsite -> Fdo_annotation.Keyword.callsite
+    | Branch -> Fdo_annotation.Keyword.edge
 
   let to_string = function
     | Entry -> "entry"
@@ -284,7 +292,7 @@ let compare_sets a b =
 (* The lines of the dropped counters, [<reason>: <counter>], which are the last
    thing a compilation dumps. *)
 let dropped_lines file =
-  let header = "*** FDO dropped counters" in
+  let header = Fdo_dropped_counters.dump_title in
   let rec after_header = function
     | [] -> []
     | line :: lines ->
@@ -306,6 +314,135 @@ let check a b =
   print_lines ("lost from " ^ a ^ ":") (only_in (only_in ca cb) dropped);
   print_lines ("added in " ^ b ^ ":") (only_in cb ca)
 
+(* A profile written by hand: each line that is not empty or a comment ([#]) is
+   [<count> <name> <discriminator> <body hash> <position>], for the position of
+   a function given by its name and discriminator and the body hash of its
+   interior positions (in hexadecimal, as -dfdo prints it), where the position
+   is [entry], [<index> call] or [<index> branch]. Every function named by a
+   line is recorded as compiled with that body hash. *)
+module Hand_written_profile = struct
+  let counter ~function_ ~body_hash words =
+    let position : Fdo_counter.Position.t =
+      match words with
+      | ["entry"] -> Fdo_counter.Position.create_function_entry function_
+      | [index; "call"] ->
+        Fdo_counter.Position.create_call ~function_ ~body_hash
+          ~index:(int_of_string index)
+      | [index; "branch"] ->
+        Fdo_counter.Position.create_branch ~function_ ~body_hash
+          ~index:(int_of_string index)
+      | _ -> failwith ("bad position: " ^ String.concat " " words)
+    in
+    Fdo_counter.of_position position
+
+  let add writer line =
+    match String.split_on_char ' ' (String.trim line) with
+    | [""] -> ()
+    | comment :: _ when String.starts_with ~prefix:"#" comment -> ()
+    | count :: name_str :: discriminator :: body_hash :: position ->
+      let function_ =
+        Fdo_counter.Function.create_original
+          (Fdo_counter.Name.create ~name_str
+             ~discriminator:(int_of_string discriminator))
+      in
+      let body_hash =
+        Fdo_counter.Body_hash.of_int32 (Int32.of_string ("0x" ^ body_hash))
+      in
+      Fdo_profile.Writer.add_body writer
+        (Fdo_counter.Function.entry_position_hash function_)
+        body_hash;
+      Fdo_profile.Writer.add_counter writer
+        (counter ~function_ ~body_hash position)
+        ~count:(Int64.of_string count)
+    | _ -> failwith ("bad profile line: " ^ line)
+
+  let write ~input ~output =
+    let writer = Fdo_profile.Writer.create () in
+    In_channel.with_open_text input In_channel.input_lines
+    |> List.iter (add writer);
+    Fdo_profile.Writer.write writer ~filename:output
+end
+
+module Renumber_blocks = struct
+  let section_header = "*** FDO block frequencies for "
+
+  (* The positions of the labels among the words of a line of a section. *)
+  let label_positions = function
+    | "block" :: _ -> [1]
+    | "edge" :: _ -> [1; 3]
+    | "layout:" :: labels -> List.mapi (fun i _ -> i + 1) labels
+    | "call" :: "from" :: "block" :: _ -> [3]
+    | _ -> []
+
+  (* The indentation and words of a line, each with its label if it is one
+     (followed by a colon in [block] and [edge] lines). The other ends of edges
+     ([entry], [exit], [escape]) are not labels. *)
+  let split line =
+    let indent =
+      String.to_seq line |> Seq.take_while (Char.equal ' ') |> Seq.length
+    in
+    let words =
+      String.split_on_char ' '
+        (String.sub line indent (String.length line - indent))
+    in
+    let positions = label_positions words in
+    let label i word =
+      let label, colon =
+        match String.index_opt word ':' with
+        | None -> word, ""
+        | Some j ->
+          String.sub word 0 j, String.sub word j (String.length word - j)
+      in
+      match int_of_string_opt label with
+      | Some label when List.mem i positions -> Some (label, colon)
+      | Some _ | None -> None
+    in
+    indent, List.mapi (fun i word -> word, label i word) words
+
+  let labels line =
+    snd (split line) |> List.filter_map (fun (_, label) -> Option.map fst label)
+
+  let map_labels line ~f =
+    let indent, words = split line in
+    String.make indent ' '
+    ^ String.concat " "
+        (List.map
+           (fun (word, label) ->
+             match label with
+             | None -> word
+             | Some (label, colon) -> f label ^ colon)
+           words)
+
+  let renumber section =
+    let numbers = Hashtbl.create 16 in
+    List.concat_map labels section
+    |> List.sort_uniq Int.compare
+    |> List.iteri (fun i label -> Hashtbl.replace numbers label (i + 1));
+    List.map
+      (map_labels ~f:(fun label -> Int.to_string (Hashtbl.find numbers label)))
+      section
+
+  let print file =
+    In_channel.with_open_text file In_channel.input_lines
+    |> List.fold_left
+         (fun sections line ->
+           match sections with
+           | section :: sections
+             when not (String.starts_with ~prefix:section_header line) ->
+             (line :: section) :: sections
+           | _ -> [line] :: sections)
+         []
+    |> List.rev_map List.rev
+    |> List.iter (fun section ->
+        let section =
+          match section with
+          | header :: _ when String.starts_with ~prefix:section_header header ->
+            renumber section
+          | _ -> section
+        in
+        List.iter print_endline section)
+end
+
 let () =
   match Sys.argv with
   | [| _; "list"; file |] -> list file
@@ -314,7 +451,11 @@ let () =
   | [| _; "compare-counters"; a; b |] -> compare_counters a b
   | [| _; "compare-sets"; a; b |] -> compare_sets a b
   | [| _; "check"; a; b |] -> check a b
+  | [| _; "profile"; input; output |] ->
+    Hand_written_profile.write ~input ~output
+  | [| _; "renumber-blocks"; file |] -> Renumber_blocks.print file
   | _ ->
     failwith
       "usage: fdo_annotations ((list | dropped) <dump> | (compare-entries | \
-       compare-counters | compare-sets | check) <dump a> <dump b>)"
+       compare-counters | compare-sets | check) <dump a> <dump b> | profile \
+       <input> <profile> | renumber-blocks <dump>)"
