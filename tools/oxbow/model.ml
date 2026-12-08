@@ -529,9 +529,6 @@ and Value : sig
         { bits_above_lsb : int
         }
     | Null
-    | OpaqueModule of
-        { signature : Type.module_type
-        }
     (* CR wsturgeon: unboxed types as bit/byte vectors *)
 
   and indirection =

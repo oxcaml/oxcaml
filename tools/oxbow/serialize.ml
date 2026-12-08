@@ -358,10 +358,6 @@ and value : Model.Value.t -> Json.t = function
     |> tag "imm"
     |> tag "immediate"
   | Null -> Json.String "null"
-  | OpaqueModule { signature } ->
-    module_type signature
-    |> tag "signature"
-    |> tag "opaqueModule"
 
 and expr_binder
     ({ name_or_anonymous; layout; type_or_unknown } : Model.Expr.binder)

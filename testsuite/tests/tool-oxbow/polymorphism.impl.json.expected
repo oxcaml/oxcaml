@@ -14,242 +14,255 @@
         "typeOrUnknown": null
       },
       "value": {
-        "val": {
-          "value": {
-            "opaqueModule": {
-              "signature": {
-                "functor": {
-                  "parameter": {
-                    "applicative": {
-                      "parameter": {
-                        "signature": {
-                          "absent": [
-                            {
-                              "kind": "Type",
-                              "name": "t",
-                              "item": {
-                                "typeDecl": {
-                                  "decl": {
-                                    "manifest": {
-                                      "abstract": {
-                                        "layout": {
-                                          "fixedLayout": {
-                                            "layout": {
-                                              "value": {
-                                                "valueKind": {
-                                                  "nullability": "nonNull",
-                                                  "nonNull": "generalValue"
-                                                }
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    },
-                                    "params": [
-                                      {
-                                        "fixedLayout": {
-                                          "layout": {
-                                            "value": {
-                                              "valueKind": {
-                                                "nullability": "nonNull",
-                                                "nonNull": "generalValue"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      }
-                                    ]
-                                  }
-                                }
-                              }
-                            }
-                          ],
-                          "present": [
-                            {
-                              "kind": "Val",
-                              "name": "x",
-                              "item": {
-                                "val": {
-                                  "valType": {
-                                    "poly": {
-                                      "layout": {
-                                        "fixedLayout": {
-                                          "layout": {
-                                            "value": {
-                                              "valueKind": {
-                                                "nullability": "nonNull",
-                                                "nonNull": "generalValue"
-                                              }
-                                            }
-                                          }
-                                        }
-                                      },
-                                      "body": {
-                                        "constr": {
-                                          "constructor": {
-                                            "inModule": {
-                                              "within": {
-                                                "compilationUnit": {
-                                                  "name": "Stdlib__Either"
-                                                }
-                                              },
-                                              "index": 0
-                                            }
-                                          },
-                                          "args": [
-                                            {
-                                              "constr": {
-                                                "constructor": {
-                                                  "inModule": {
-                                                    "within": {
-                                                      "inContext": {
-                                                        "deBruijn": 0
-                                                      }
-                                                    },
-                                                    "index": 0
-                                                  }
-                                                },
-                                                "args": [
-                                                  {"var": {"deBruijn": 0}}
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "constr": {
-                                                "constructor": {
-                                                  "inModule": {
-                                                    "within": {
-                                                      "inContext": {
-                                                        "deBruijn": 0
-                                                      }
-                                                    },
-                                                    "index": 0
-                                                  }
-                                                },
-                                                "args": [
-                                                  {"var": {"deBruijn": 0}}
-                                                ]
-                                              }
-                                            }
-                                          ]
-                                        }
-                                      }
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          ]
-                        }
+        "function": {
+          "parameter": {
+            "nameOrAnonymous": "X",
+            "layout": {
+              "value": {
+                "valueKind": {
+                  "nullability": "nonNull",
+                  "nonNull": "generalValue"
+                }
+              }
+            },
+            "typeOrUnknown": null
+          },
+          "body": {
+            "letBinding": {
+              "bound": {
+                "binder": {
+                  "nameOrAnonymous": "X",
+                  "layout": {
+                    "value": {
+                      "valueKind": {
+                        "nullability": "nonNull",
+                        "nonNull": "generalValue"
                       }
                     }
                   },
-                  "result": {
-                    "signature": {
-                      "absent": [],
-                      "present": [
-                        {
-                          "kind": "Val",
-                          "name": "y",
-                          "item": {
-                            "val": {
-                              "valType": {
-                                "poly": {
-                                  "layout": {
-                                    "fixedLayout": {
-                                      "layout": {
-                                        "value": {
-                                          "valueKind": {
+                  "typeOrUnknown": null
+                },
+                "value": {"var": {"deBruijn": 0}}
+              },
+              "body": {
+                "letBinding": {
+                  "bound": {
+                    "binder": {
+                      "nameOrAnonymous": "y",
+                      "layout": {
+                        "value": {
+                          "valueKind": {
+                            "nullability": "nonNull",
+                            "nonNull": {
+                              "variant": {
+                                "immediates": [],
+                                "blockCtorKinds": [
+                                  {
+                                    "tag": 1,
+                                    "shape": {
+                                      "uniform": {
+                                        "valueKinds": [
+                                          {
                                             "nullability": "nonNull",
                                             "nonNull": "generalValue"
                                           }
-                                        }
+                                        ]
                                       }
                                     }
                                   },
-                                  "body": {
-                                    "poly": {
-                                      "layout": {
-                                        "fixedLayout": {
-                                          "layout": {
-                                            "value": {
-                                              "valueKind": {
-                                                "nullability": "nonNull",
-                                                "nonNull": "generalValue"
-                                              }
-                                            }
+                                  {
+                                    "tag": 0,
+                                    "shape": {
+                                      "uniform": {
+                                        "valueKinds": [
+                                          {
+                                            "nullability": "nonNull",
+                                            "nonNull": "generalValue"
                                           }
-                                        }
-                                      },
-                                      "body": {
-                                        "constr": {
-                                          "constructor": {
-                                            "inModule": {
-                                              "within": {
-                                                "compilationUnit": {
-                                                  "name": "Stdlib__Either"
-                                                }
-                                              },
-                                              "index": 0
-                                            }
-                                          },
-                                          "args": [
-                                            {
-                                              "constr": {
-                                                "constructor": {
-                                                  "inModule": {
-                                                    "within": {
-                                                      "submodule": {
-                                                        "within": {
-                                                          "inContext": {
-                                                            "deBruijn": 1
-                                                          }
-                                                        },
-                                                        "index": 0
-                                                      }
-                                                    },
-                                                    "index": 0
-                                                  }
-                                                },
-                                                "args": [
-                                                  {"var": {"deBruijn": 0}}
-                                                ]
-                                              }
-                                            },
-                                            {
-                                              "constr": {
-                                                "constructor": {
-                                                  "inModule": {
-                                                    "within": {
-                                                      "submodule": {
-                                                        "within": {
-                                                          "inContext": {
-                                                            "deBruijn": 1
-                                                          }
-                                                        },
-                                                        "index": 0
-                                                      }
-                                                    },
-                                                    "index": 0
-                                                  }
-                                                },
-                                                "args": [
-                                                  {"var": {"deBruijn": 1}}
-                                                ]
-                                              }
-                                            }
-                                          ]
-                                        }
+                                        ]
                                       }
                                     }
                                   }
-                                }
+                                ]
                               }
                             }
                           }
                         }
-                      ]
+                      },
+                      "typeOrUnknown": null
+                    },
+                    "value": {
+                      "letBinding": {
+                        "bound": {
+                          "binder": {
+                            "nameOrAnonymous": "*match*",
+                            "layout": {
+                              "value": {
+                                "valueKind": {
+                                  "nullability": "nonNull",
+                                  "nonNull": {
+                                    "variant": {
+                                      "immediates": [],
+                                      "blockCtorKinds": [
+                                        {
+                                          "tag": 1,
+                                          "shape": {
+                                            "uniform": {
+                                              "valueKinds": [
+                                                {
+                                                  "nullability": "nonNull",
+                                                  "nonNull": "generalValue"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "tag": 0,
+                                          "shape": {
+                                            "uniform": {
+                                              "valueKinds": [
+                                                {
+                                                  "nullability": "nonNull",
+                                                  "nonNull": "generalValue"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "typeOrUnknown": null
+                          },
+                          "value": {
+                            "field": {
+                              "indexInto": {"var": {"deBruijn": 0}},
+                              "index": 0
+                            }
+                          }
+                        },
+                        "body": {
+                          "switch": {
+                            "scrutinee": {"var": {"deBruijn": 0}},
+                            "nImmediates": 0,
+                            "nBlocks": 2,
+                            "immediates": [],
+                            "blocks": [
+                              {
+                                "tag": 0,
+                                "body": {
+                                  "letBinding": {
+                                    "bound": {
+                                      "binder": {
+                                        "nameOrAnonymous": "x",
+                                        "layout": {
+                                          "value": {
+                                            "valueKind": {
+                                              "nullability": "nullable",
+                                              "nonNull": "generalValue"
+                                            }
+                                          }
+                                        },
+                                        "typeOrUnknown": null
+                                      },
+                                      "value": {
+                                        "field": {
+                                          "indexInto": {
+                                            "var": {"deBruijn": 0}
+                                          },
+                                          "index": 0
+                                        }
+                                      }
+                                    },
+                                    "body": {
+                                      "apply": {
+                                        "func": {
+                                          "primitive": {
+                                            "primitive": {
+                                              "makeBlock": {
+                                                "mutability": "immutable",
+                                                "nFields": 1,
+                                                "tag": 0
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "arg": {"var": {"deBruijn": 0}}
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "tag": 1,
+                                "body": {
+                                  "letBinding": {
+                                    "bound": {
+                                      "binder": {
+                                        "nameOrAnonymous": "x",
+                                        "layout": {
+                                          "value": {
+                                            "valueKind": {
+                                              "nullability": "nullable",
+                                              "nonNull": "generalValue"
+                                            }
+                                          }
+                                        },
+                                        "typeOrUnknown": null
+                                      },
+                                      "value": {
+                                        "field": {
+                                          "indexInto": {
+                                            "var": {"deBruijn": 0}
+                                          },
+                                          "index": 0
+                                        }
+                                      }
+                                    },
+                                    "body": {
+                                      "apply": {
+                                        "func": {
+                                          "primitive": {
+                                            "primitive": {
+                                              "makeBlock": {
+                                                "mutability": "immutable",
+                                                "nFields": 1,
+                                                "tag": 1
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "arg": {"var": {"deBruijn": 0}}
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ],
+                            "failAction": null
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "body": {
+                    "apply": {
+                      "func": {
+                        "primitive": {
+                          "primitive": {
+                            "makeBlock": {
+                              "mutability": "immutable",
+                              "nFields": 1,
+                              "tag": 0
+                            }
+                          }
+                        }
+                      },
+                      "arg": {"var": {"deBruijn": 0}}
                     }
                   }
                 }

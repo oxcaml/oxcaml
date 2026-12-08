@@ -276,21 +276,19 @@ namespace WorkaroundForPr14959
       pure (mkApp2 (mkConst ``Model.Expr.whileLoop) condition body)
 
   section Value
-    variable (Indirection ModuleType : Type)
+    variable (Indirection : Type)
     inductive Value : Type where
       | block (indirection : Indirection)
       | immediate (imm : Immediate)
       | null
-      | opaqueModule (signature : ModuleType)
       | unboxed (bitWidth : Nat) (bits : BitVec bitWidth)
     deriving FromJson
   end Value
 
-  def Value.toTerm : Value Lean.Expr Lean.Expr → Lean.Expr
+  def Value.toTerm : Value Lean.Expr → Lean.Expr
     | .block indirection => mkApp (mkConst ``Model.Value.block) indirection
     | .immediate imm => mkApp (mkConst ``Model.Value.immediate) (toExpr imm)
     | .null => mkConst ``Model.Value.null
-    | .opaqueModule _ => mkConst ``Model.Value.opaqueModule
     | .unboxed bitWidth bits =>
       mkApp2 (mkConst ``Model.Value.unboxed) (toExpr bitWidth) (toExpr bits)
 
@@ -802,9 +800,7 @@ namespace WorkaroundForPr14959
         : Except String Lean.Expr := do
       @instFromJsonValue
         Lean.Expr
-        Lean.Expr
         ⟨Indirection.fromJson? dependencyNames⟩
-        ⟨ModuleType.fromJson? dependencyNames⟩
       |>.fromJson? json
       |>.map (·.toTerm)
 
