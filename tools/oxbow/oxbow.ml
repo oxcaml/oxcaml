@@ -194,6 +194,57 @@ let map_binder_uids_to_types
   iterator.structure iterator structure;
   tbl
 
+let synthetically_opaque_modules : Types.module_type Ident.Tbl.t =
+  Ident.Tbl.create 0
+
+let create_synthetically_opaque_module_desc
+    (module_type : Types.module_type)
+    : Typedtree.module_expr_desc =
+  (* NOT SAFE FOR CONCURRENT USE! *)
+  let id =
+    let nth = Ident.Tbl.length synthetically_opaque_modules in
+    "oxbow_opaque_module_" ^ Int.to_string nth
+    |> Ident.create_persistent
+  in
+  Ident.Tbl.replace synthetically_opaque_modules id module_type;
+  let desc : Types.value_description =
+    { val_type = Predef.type_unit
+    ; val_modalities = Mode.Modality.undefined
+    ; val_kind = Val_reg (Representable Jkind.Sort.scannable)
+    ; val_lpoly = Types.Lpoly.determined []
+    ; val_loc = Location.none
+    ; val_zero_alloc = Zero_alloc.default
+    ; val_attributes = []
+    ; val_uid = Shape.Uid.internal_not_actually_unique
+    }
+  in
+  let expression : Typedtree.expression =
+    { exp_desc =
+        Typedtree.Texp_ident
+          { path = Pident id
+          ; lid = Location.mknoloc (Longident.Lident (Ident.name id))
+          ; desc
+          ; kind = Id_value
+          ; unique_use = Typedtree.aliased_many_use
+          ; staticity = Mode.Staticity.(disallow_left legacy)
+          ; mode = Mode.With_regionality.(disallow_right legacy)
+          }
+    ; exp_loc = Location.none
+    ; exp_extra = []
+    ; exp_type = Predef.type_unit
+    ; exp_env =
+        Env.add_value ~mode:Mode.With_regionality.legacy id desc Env.empty
+    ; exp_attributes = []
+    }
+  in
+  Tmod_unpack (expression, module_type)
+
+let seal_modules : Tast_mapper.mapper =
+  let module_expr _ (m : Typedtree.module_expr) =
+    { m with mod_desc = create_synthetically_opaque_module_desc m.mod_type }
+  in
+  { Tast_mapper.default with module_expr }
+
 (* Handle the user's supplied filenames. *)
 let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
   if Filename.extension cmti_filename <> ".cmti" then
@@ -209,7 +260,8 @@ let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
     map_implementations_to_interface_declarations ~cmt ~cmti
   in
   let intf = get_intf_from_cmti cmti in
-  let typedtree_impl = get_impl_from_cmt cmt in
+  let raw_typedtree_impl = get_impl_from_cmt cmt in
+  let typedtree_impl = seal_modules.structure seal_modules raw_typedtree_impl in
   let map_from_uid_to_type = map_binder_uids_to_types typedtree_impl in
   let impl =
     get_lambda_implementation_from_typedtree_implementation
@@ -226,6 +278,7 @@ let run ~(cmti_filename : string) ~(cmt_filename : string) : unit =
     Convert.impl impl ~map_from_uid_to_type
       ~env:(rehydrate.env rehydrate typedtree_impl.str_final_env)
       ~inferred_signature:typedtree_impl.str_type
+      ~synthetically_opaque_modules
   in
   let filepath = Filename.remove_extension cmt_filename in
   let intf_filepath = filepath ^ ".intf.json" in

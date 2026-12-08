@@ -440,6 +440,9 @@ module rec Expr : sig
         { bindings : bound list
         ; body : t
         }
+    | Module of
+        { signature : Type.module_type
+        }
     | Mutable_let of
         { bound : bound
         ; body : t

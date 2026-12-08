@@ -139,6 +139,7 @@ type context =
   ; labels : Static_label.t list
   ; type_context : Type_context.t
   ; map_from_uid_to_type : Types.type_expr Shape.Uid.Tbl.t
+  ; synthetically_opaque_modules : Types.module_type Ident.Tbl.t
   }
 
 let bind_variables (ids : Ident.t list) (context : context) : context =
@@ -283,7 +284,7 @@ let binary_operation ~(lhs : Model.Expr.t) ~(rhs : Model.Expr.t)
 
 let de_bruijn (context : context) (id : Ident.t) : int =
   match List.find_index (Ident.same id) context.variables with
-  | Some de_bruijn -> de_bruijn
+  | Some i -> i
   | None ->
     raise
       (Error.Message
@@ -668,7 +669,13 @@ let rec lambda (context : context)
           }
       ; handler = lambda (bind_variables [id] context) handler
       }
-  | Lvar id -> Var { de_bruijn = de_bruijn context id }
+  | Lvar id ->
+    begin match Ident.Tbl.find_opt context.synthetically_opaque_modules id with
+    | Some signature ->
+      Module
+        { signature = module_type ~type_context:context.type_context signature }
+    | None -> Var { de_bruijn = de_bruijn context id }
+    end
   | Lwhile { wh_cond; wh_body } ->
     While
       { condition = lambda context wh_cond; body = lambda context wh_body }
@@ -1358,6 +1365,7 @@ and law
     ; labels = []
     ; type_context
     ; map_from_uid_to_type = Shape.Uid.Tbl.create 0
+    ; synthetically_opaque_modules = Ident.Tbl.create 0
     }
     |> List.fold_right
          (fun Module_indices.{ present; _ } -> bind_variables present)
@@ -1407,14 +1415,24 @@ and type_of_uid (context : context) (uid : Shape.Uid.t) : Model.Type.t option =
     | converted -> Some converted
     | exception (Error.Message _ | Not_found) -> None
 
-let impl ~map_from_uid_to_type ~env ~inferred_signature =
+let impl
+    ~map_from_uid_to_type
+    ~env
+    ~inferred_signature
+    ~synthetically_opaque_modules =
   let type_context : Type_context.t =
     { env
     ; modules = [ Module_indices.of_signature inferred_signature ]
     ; type_variables = []
     }
   in
-  lambda { variables = []; labels = []; type_context; map_from_uid_to_type }
+  lambda
+    { variables = []
+    ; labels = []
+    ; type_context
+    ; map_from_uid_to_type
+    ; synthetically_opaque_modules
+    }
 
 let intf
     ({ sig_final_env; sig_type; _ } : Typedtree.signature)
