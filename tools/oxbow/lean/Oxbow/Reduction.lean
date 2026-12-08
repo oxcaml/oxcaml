@@ -82,6 +82,9 @@ def _root_.Oxbow.Model.Value.selectSwitchCase?
   | _ => .none
 
 /-- An incomplete axiomatic semantics without an elimination rule. -/
+def _root_.Oxbow.Model.Value.field? (v : Value) (index : Nat) : Option Value :=
+  v.valuesInBlock?.bind (·[index]?)
+
 class StepRelation (Step : Expr → Expr → Prop) where
   /--
   We can't require that steps are deterministic, because they really aren't:
@@ -120,15 +123,9 @@ class StepRelation (Step : Expr → Expr → Prop) where
               (.noMutableFields { tag := 247, contents := .closure layout body })))
           (.val arg))
         (body.substitute arg layoutCanRepresentArg)
-  fieldValues {fields : List Value} {index : Nat} {field : Value}
-    (lookup : fields[index]? = .some field)
-    : Step
-        (.field
-          (.val
-            (.block
-              (.noMutableFields { tag := 0, contents := .values fields })))
-          index)
-        (.val field)
+  fieldValues {v : Value} {index : Nat} {field : Value}
+    (lookup : v.field? index = some field)
+    : Step (.field (.val v) index) (.val field)
   function {layout body}
     : Step
         (.function layout body)
@@ -293,15 +290,9 @@ inductive MinimalStepRelation : Expr → Expr → Prop where
                 (.noMutableFields { tag := 247, contents := .closure layout body })))
             (.val arg))
           (body.substitute arg layoutCanRepresentArg)
-  | fieldValues {fields : List Value} {index : Nat} {field : Value}
-      (lookup : fields[index]? = .some field)
-      : MinimalStepRelation
-          (.field
-            (.val
-              (.block
-                (.noMutableFields { tag := 0, contents := .values fields })))
-            index)
-          (.val field)
+  | fieldValues {v : Value} {index : Nat} {field : Value}
+      (lookup : v.field? index = some field)
+      : MinimalStepRelation (.field (.val v) index) (.val field)
   | function {layout body}
       : MinimalStepRelation
           (.function layout body)
@@ -665,20 +656,10 @@ def _root_.Oxbow.Model.Expr.reduceStep? (recurse : Expr → Option Expr)
       then body.substitute argVal layoutCanRepresentArg |> recurse
       else .none
     | func, arg => pure (Expr.apply func arg).afterPrimitive
-  | .field
-      (.val
-        (.block
-          (.noMutableFields { tag := 0, contents := .values fields })))
-      index =>
-    match fields[index]? with
-    | .some field => pure (.val field)
-    | .none =>
-      pure
-        (.field
-          (.val
-            (.block
-              (.noMutableFields { tag := 0, contents := .values fields })))
-          index)
+  | .field (.val v) index =>
+    match v.field? index with
+    | some field => pure (.val field)
+    | none => pure (.field (.val v) index)
   | .function layout body =>
     pure
       (.val
