@@ -159,8 +159,8 @@ end = struct
          the frame allocated: [Lprologue] and [emit_cfi_for_frame] set it. It is
          not changed from [Lepilogue_open] to [Lepilogue_close], where there is
          only the return or the tail call, since [Lepilogue_close] restores the
-         CFA. [emit_stack_realloc], whose code comes last, does not keep it up
-         to date. *)
+         CFA. [emit_stack_realloc], whose code comes last, sets it to the state
+         at the stack check. *)
       mutable cfi_frame : bool;
       mutable call_gc_sites : gc_call list;
       mutable local_realloc_sites : local_realloc_call list;
@@ -896,6 +896,23 @@ let emit_intconst dst n =
           (O.optional_lsl_by_multiple_of_16_bits p);
         List.iter (emit_movk dst) l
 
+(* The offset of the CFA from sp, with or without the frame of the function. *)
+let cfa_offset env ~frame =
+  if frame then Env.frame_size env else Env.stack_offset env
+
+(* Emit the CFI rules of code that runs with the frame of the function, or
+   without it, if the directives emitted so far describe the other state. The
+   prologue saves the return address in the frame. *)
+let emit_cfi_for_frame env frame =
+  if not (Bool.equal frame (Env.cfi_frame env))
+  then (
+    Env.set_cfi_frame env frame;
+    D.cfi_def_cfa_offset ~bytes:(cfa_offset env ~frame);
+    if Env.contains_calls env
+    then
+      let reg = R.gp_encoding R.lr in
+      if frame then D.cfi_offset ~reg ~offset:(-8) else D.cfi_restore ~reg)
+
 (* Local stack reallocation *)
 
 let emit_stack_realloc env =
@@ -911,16 +928,11 @@ let emit_stack_realloc env =
     let lr = R.gp_encoding R.lr in
     let lr_saved = sc_frame && Env.contains_calls env in
     D.define_label sc_label;
-    (* This code runs with the stack as it is at the stack check, which the CFI
-       state left by the code emitted before it need not describe: start again
-       from the state at the start of the function, which [fundecl]
-       remembers. *)
-    D.cfi_restore_state ();
-    (* Needed even when the offset is 0: LLVM's assembler computes a later
-       [.cfi_adjust_cfa_offset] from the offset in force before
-       [.cfi_restore_state]. *)
+    (* This code runs with the stack as it is at the stack check: the frame
+       allocated or not, and the stack offset of the check, which need not be
+       the one of the code emitted last. *)
+    emit_cfi_for_frame env sc_frame;
     D.cfi_def_cfa_offset ~bytes:sc_cfa_offset;
-    if lr_saved then D.cfi_offset ~reg:lr ~offset:(-8);
     (* Pass the desired stack space, measured in words, on the stack, since all
        of the argument-passing registers may be in use. It can exceed the 16-bit
        immediate of a single MOVZ, so use [emit_intconst] which decomposes it
@@ -969,23 +981,6 @@ let emit_stack_adjustment n =
     if mh <> 0 then A.ins4 ADD_immediate O.sp O.sp (O.imm mh) O.optional_none;
     if ml <> 0 then A.ins4 ADD_immediate O.sp O.sp (O.imm ml) O.optional_none);
   if n <> 0 then D.cfi_adjust_cfa_offset ~bytes:(-n)
-
-(* The offset of the CFA from sp, with or without the frame of the function. *)
-let cfa_offset env ~frame =
-  if frame then Env.frame_size env else Env.stack_offset env
-
-(* Emit the CFI rules of code that runs with the frame of the function, or
-   without it, if the directives emitted so far describe the other state. The
-   prologue saves the return address in the frame. *)
-let emit_cfi_for_frame env frame =
-  if not (Bool.equal frame (Env.cfi_frame env))
-  then (
-    Env.set_cfi_frame env frame;
-    D.cfi_def_cfa_offset ~bytes:(cfa_offset env ~frame);
-    if Env.contains_calls env
-    then
-      let reg = R.gp_encoding R.lr in
-      if frame then D.cfi_offset ~reg ~offset:(-8) else D.cfi_restore ~reg)
 
 (* An unwinder looks up the CFI rules of a frame at the address before its
    return address, which is in the call, unless the function called is marked as
@@ -2413,20 +2408,6 @@ let rec emit_all env i =
     emit_instr env i;
     emit_all env i.next)
 
-(* Whether [op] is a stack check that branch relaxation has rewritten. *)
-let[@warning "-fragile-match"] is_far_stack_check : Operation.t -> bool =
-  function
-  | Specific (Ifar_stackcheck _) -> true
-  | _ -> false
-
-(* Whether [i] or an instruction after it is a stack check. *)
-let[@warning "-fragile-match"] rec has_stack_check (i : Linear.instruction) =
-  match i.desc with
-  | Lend -> false
-  | Lstackcheck _ -> true
-  | Lop op when is_far_stack_check op -> true
-  | _ -> has_stack_check i.next
-
 (* Whether the prologue is in the first block of the function. Every other block
    then runs with the frame of the function. *)
 let rec prologue_in_entry_block (i : Linear.instruction) =
@@ -2552,14 +2533,8 @@ let fundecl fundecl =
     | None -> None, fundecl
     | Some { fun_end_label; fundecl } -> Some fun_end_label, fundecl
   in
-  (* Only CFI directives depend on [stack_check]. They depend on
-     [frame_at_labels] too, and so does the [nop] of
+  (* The CFI directives depend on this, and so does the [nop] of
      [keep_cfi_of_return_address]. *)
-  let stack_check =
-    Config.asm_cfi_supported
-    && (not Config.no_stack_checks)
-    && has_stack_check fundecl.fun_body
-  in
   let frame_at_labels =
     if
       Config.asm_cfi_supported && fundecl.fun_prologue_required
@@ -2589,8 +2564,6 @@ let fundecl fundecl =
   let fun_start_label = L.create_label_for_local_symbol Text fun_sym in
   emit_debug_info fundecl.fun_dbg;
   D.cfi_startproc ();
-  (* [emit_stack_realloc] starts again from this state. *)
-  if stack_check then D.cfi_remember_state ();
   let num_call_gc_sites = relax_branches env fundecl.fun_body in
   emit_all env fundecl.fun_body;
   (* The out-of-line code of allocations and polls runs with the frame. *)
