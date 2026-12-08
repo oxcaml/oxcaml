@@ -142,7 +142,7 @@ let rec assert_constant_contains_no_splices = function
 
 let rec assert_no_splices (lam : Lambda.lambda) =
   (match lam with
-  | Lvar _ | Lmutvar _ -> ()
+  | Lvar _ | Lmutvar _ | Lcode_id _ -> ()
   | Lconst constant -> assert_constant_contains_no_splices constant
   | Lapply { ap_result_layout; _ } ->
     assert_layout_contains_no_splices ap_result_layout
@@ -631,7 +631,7 @@ end = struct
         slv_comptime
         end
     in
-    { Types.slv_comptime; slv_runtime = Lvar name }
+    { Types.slv_comptime; slv_runtime = Lcode_id name }
 
   let instantiations t = t.instantiations
 
@@ -878,7 +878,7 @@ let eval_lparam env
    is trivial when layout polymorphism is disabled. *)
 let rec eval_lam ?name ctx env old_lambda : halves =
   match old_lambda with
-  | Lvar id ->
+  | Lvar id | Lcode_id id ->
     { slv_comptime = Env.find_value env id; slv_runtime = old_lambda }
   | Lmutvar _ -> dynamic old_lambda
   | Lconst old_const ->

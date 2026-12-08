@@ -3412,11 +3412,7 @@ let close_functions acc external_env ~current_alloc_region ~current_region
             (Value_slot.create compilation_unit ~name ~is_always_immediate
                (Flambda_kind.With_subkind.kind kind))
             map)
-      (* Identifiers bound to [Lcode] have no value: calls to them are
-         direct. *)
-      (Ident.Set.filter
-         (fun id -> not (Env.is_lcode external_env id))
-         (Function_decls.all_free_idents function_declarations))
+      (Function_decls.all_free_idents function_declarations)
       Ident.Map.empty
   in
   let can_be_lifted =

@@ -493,6 +493,8 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     in
     let fields = List.map (fun (id, _, _) -> IR.Var id) new_ids_with_kinds in
     apply_cps_cont_simple k acc env ccenv fields before_unarization
+  | Lcode_id id ->
+    Misc.fatal_errorf "Code id %a appears in a non-callee context" Ident.print id
   | Lconst const ->
     apply_cps_cont_simple k acc env ccenv [IR.Const const]
       (Singleton
@@ -1289,14 +1291,11 @@ and cps_tail_apply acc env ccenv ap_func ap_args ap_region_close ap_mode
     k_exn
 
 and cps_callee acc env ccenv (ap_func : L.lambda) k k_exn =
-  let code_id =
-    match[@warning "-fragile-match"] ap_func with
-    | Lvar id -> CCenv.find_lcode_code_id ccenv id
-    | _ -> None
-  in
-  match code_id with
-  | Some code_id -> k acc env ccenv (IR.Code code_id)
-  | None ->
+  match[@warning "-fragile-match"] ap_func with
+  | Lcode_id id ->
+    let code_id = CCenv.lcode_code_id ccenv id in
+    k acc env ccenv (IR.Code code_id)
+  | _ ->
     cps_non_tail_var "func" acc env ccenv ap_func
       Flambda_kind.With_subkind.any_value
       (fun acc env ccenv func _func_arity -> k acc env ccenv (IR.Ident func))
@@ -1355,7 +1354,7 @@ and cps_function_bindings env (bindings : Lambda.rec_binding list) =
                  }
              } ->
         match
-          Simplif.split_default_wrapper ~id:fun_id ~debug_uid:fun_duid ~kind
+          Simplif.split_default_wrapper ~id:fun_id ~code_only ~debug_uid:fun_duid ~kind
             ~params ~body:fbody ~return ~attr ~loc ~ret_mode ~mode
         with
         | [{ id; debug_uid = duid; def = lfun }] -> [id, duid, lfun]
@@ -1375,7 +1374,7 @@ and cps_function_bindings env (bindings : Lambda.rec_binding list) =
     in
     List.fold_left
       (fun (free_ids, graph) (fun_id, _fun_uid, ({ body; _ } : L.lfunction)) ->
-        let free_ids_of_body = Lambda.free_variables body in
+        let free_ids_of_body = Lambda.free_variables ~count_code_ids:false body in
         let free_ids = Ident.Map.add fun_id free_ids_of_body free_ids in
         let free_fun_ids = Ident.Set.inter fun_ids free_ids_of_body in
         let graph = Ident.Map.add fun_id free_fun_ids graph in
@@ -1608,7 +1607,7 @@ and cps_function env ~fid ~fuid ~let_bound ~has_closure
   let free_idents_of_body =
     match precomputed_free_idents with
     | Some ids -> ids
-    | None -> Lambda.free_variables body
+    | None -> Lambda.free_variables ~count_code_ids:false body
   in
   let my_region_stack_elt, my_region, my_ghost_region =
     if contains_no_escaping_local_allocs
@@ -1776,6 +1775,8 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
             :: consts_rev
           in
           consts_rev, wrappers
+        | Lcode_id id ->
+          Misc.fatal_errorf "Code id %a appears in a non-callee context" Ident.print id
         | Lconst cst ->
           let k = restore_continuation_context_for_switch_arm env k in
           let extra_args =

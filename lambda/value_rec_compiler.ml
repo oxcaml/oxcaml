@@ -219,7 +219,7 @@ let compute_static_size lam =
           (fun { lambda; env } -> compute_expression_size env lambda)
           binding_size
       end
-    | Lmutvar _ -> dynamic_size lam
+    | Lmutvar _ | Lcode_id _ -> dynamic_size lam
     | Lconst _ -> Constant
     | Lapply _ -> dynamic_size lam
     | Lfunction lfun -> Function lfun
@@ -889,6 +889,7 @@ let rec split_static_function lfun block_var local_idents lam :
     ignore layout_fun;
     Lregion (lam, layout_block)
   | Lmutvar _
+  | Lcode_id _
   | Lconst _
   | Lapply _
   | Lprim _

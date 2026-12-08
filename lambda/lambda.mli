@@ -1038,6 +1038,7 @@ type pop_region =
 type lambda =
     Lvar of Ident.t
   | Lmutvar of Ident.t
+  | Lcode_id of Ident.t
   | Lconst of structured_constant
   | Lapply of lambda_apply
   | Lfunction of lfunction
@@ -1411,7 +1412,7 @@ val is_evaluated : lambda -> bool
 (** [is_evaluated lam] returns [true] if [lam] is either a constant, a variable
     or a function abstract. *)
 
-val free_variables: lambda -> Ident.Set.t
+val free_variables: ?count_code_ids:bool -> lambda -> Ident.Set.t
 
 val free_sort_vars: lambda -> Layout_ident.Set.t
 (** The sort variables in the layouts of a term, other than those bound by a

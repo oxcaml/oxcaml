@@ -246,14 +246,10 @@ module Env = struct
   let declare_lcode t id ~code_id =
     { t with lcodes = Ident.Map.add id code_id t.lcodes }
 
-  let find_lcode_code_id t id = Ident.Map.find_opt id t.lcodes
-
   let lcode_code_id t id =
-    match find_lcode_code_id t id with
+    match Ident.Map.find_opt id t.lcodes with
     | Some code_id -> code_id
-    | None -> Misc.fatal_errorf "%a is not bound to [Lcode]" Ident.print id
-
-  let is_lcode t id = Ident.Map.mem id t.lcodes
+    | None -> Misc.fatal_errorf "Unbound code ident %a" Ident.print id
 
   let with_depth t depth_var = { t with current_depth = Some depth_var }
 

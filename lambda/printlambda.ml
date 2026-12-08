@@ -1408,6 +1408,8 @@ let rec lam ppf = function
       Ident.print ppf id
   | Lmutvar id ->
       fprintf ppf "*%a" Ident.print id
+  | Lcode_id id ->
+      fprintf ppf "&%a" Ident.print id
   | Lconst cst ->
       struct_const ppf cst
   | Lapply ap ->
