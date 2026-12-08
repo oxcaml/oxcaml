@@ -1002,14 +1002,14 @@ let
 
   llvmizeLlvm = makeLlvm {
     pname = "llvm";
-    version = "oxcaml-llvmize-16.0.6-minus0";
+    version = "oxcaml-llvmize-21.1.0+oxcaml1";
 
     projects = [ "clang" ];
     src = pkgs.fetchFromGitHub {
       owner = "ocaml-flambda";
       repo = "llvm-project";
-      tag = "oxcaml-llvmize-16.0.6-minus0";
-      sha256 = "sha256-D3nqlXfj1CI3KaQrERRXaxYCwVDfycOpa0ryeZn8xz8=";
+      tag = "oxcaml-llvmize-21.1.0+oxcaml1";
+      sha256 = "sha256-2Ar1VtNJea8rvEaVbeCnN1Gw1IyVgY0zEikOC4Apju0=";
     };
   };
 in

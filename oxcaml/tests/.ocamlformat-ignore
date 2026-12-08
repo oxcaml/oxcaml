@@ -56,3 +56,12 @@ dissector/huge_module*.ml
 dissector/module_a.ml
 dissector/module_b.ml
 dissector/module_c.ml
+backend/llvmize/gc_roots.ml
+backend/llvmize/gc_roots_main.ml
+backend/llvmize/migrate.ml
+backend/llvmize/prims.ml
+backend/llvmize/stack_args.ml
+backend/llvmize/stack_args_lib.ml
+backend/llvmize/stack_args_llvm_lib.ml
+backend/llvmize/stack_args_native.ml
+backend/llvmize/tailcall_self.ml

@@ -12,3 +12,18 @@ round_trip: 30
 raise_in_loop
 catch_wildcard
 caught
+== exn_gc
+live_in_handler: minor 5150, compact 5150
+mutable_in_handler: minor 5150, compact 5150
+nested: minor 12, compact 12
+loop: minor 165, compact 165
+notrace: 6
+from_c: 42 3
+== raise_young
+1 100 200
+102
+== raise_ds
+caught 1376 10000
+finally 10000
+caught 1664 10000
+caught 1984 10000

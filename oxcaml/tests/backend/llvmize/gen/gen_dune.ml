@@ -50,8 +50,8 @@ module F = struct
       message
 
   let exe_rule ~deps ~output =
-    asprintf "(run ${ocamlopt} %a -opaque -o %s.exe)" (pp_strings pp_space) deps
-      output
+    asprintf "(run ${ocamlopt} %a -opaque ${link_flags}-o %s.exe)"
+      (pp_strings pp_space) deps output
 
   (* CR yusumez: Make one rule per task to better use incremental tests. *)
   let pp_compile_rule ppf ~targets ~deps ~task_rules =
@@ -153,17 +153,18 @@ let print_rule ~extra_subst ~buf rule_template =
     | None -> (
       match label with
       | "ocamlopt" -> "%{bin:ocamlopt.opt}"
+      | "link_flags" -> ""
       | "enabled_if" -> enabled_if
       | "enabled_if_without_llvm" -> enabled_if_without_llvm
       | "llvm_path" -> "%{env:OXCAML_LLVM_BIN_DIR=}"
       | "llvm_flags" ->
         (* We pass -dno-asm-comments to avoid printing flaky identifiers in Cfg
-           instructions *)
-        (* CR yusumez: remove -disable-poll-insertion once we can emit poll
-           insertions *)
+           instructions, -enable-poll-insertion to test polls even if the
+           compiler is configured without them, and -llvm-verify-safepoints to
+           check the GC rewriting, which is off by default. *)
         (* CR yusumez: find a better way to detect LLVM_PATH *)
         "-llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} \
-         -dno-asm-comments -disable-poll-insertion"
+         -dno-asm-comments -enable-poll-insertion -llvm-verify-safepoints"
       | "common_flags" ->
         "-g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm \
          -dcfg -dlinear"
@@ -219,8 +220,6 @@ let () =
   print_test_with_dep ~extra_dep_suffix:"data" "gcd";
   print_test_with_dep ~extra_dep_suffix:"data" "array_rev";
   print_test_with_main "float_ops";
-  print_test_with_dep ~extra_dep_suffix:"defn" ~extra_dep_with_llvm_backend:true
-    "many_args";
   print_test_with_main "multi_ret";
   print_test_with_main "indirect_call";
   print_test_c ~c_suffix:"defn" "extcalls";
@@ -237,4 +236,50 @@ let () =
   print_test_with_main "cold";
   print_test ~extra_subst:[] ~buf ~run:(Some "csel")
     ~tasks:[C "csel_stub"; Ocaml_llvm "csel"];
+  print_test ~extra_subst:[] ~buf ~run:(Some "gc_roots")
+    ~tasks:
+      [ C "gc_roots_stub";
+        Ocaml_default "gc_roots_lib";
+        Ocaml_llvm "gc_roots";
+        Ocaml_default "gc_roots_main" ];
+  print_test ~extra_subst:[] ~buf ~run:(Some "stack_args")
+    ~tasks:
+      [ Ocaml_default "stack_args_lib";
+        Ocaml_llvm "stack_args_llvm_lib";
+        Ocaml_llvm "stack_args";
+        Ocaml_default "stack_args_native";
+        Ocaml_default "stack_args_main" ];
+  print_test_c ~c_suffix:"stub" "prims";
+  print_test_with_main "nontail";
+  print_test_with_main "migrate";
+  print_test ~extra_subst:[] ~buf ~run:(Some "module_quote")
+    ~tasks:[Ocaml_llvm "module_quote'"; Ocaml_default "module_quote_main"];
+  (* The register type mismatch only shows up with -Oclassic. *)
+  print_test
+    ~extra_subst:
+      [ ( "common_flags",
+          "-g -Oclassic -extension layouts_alpha -no-flambda2-simplify-stubs \
+           -opaque -S -dump-into-file -dcmm -dcfg -dlinear" ) ]
+    ~buf ~run:(Some "tailcall_self")
+    ~tasks:[Ocaml_llvm "tailcall_self"];
+  print_test
+    ~extra_subst:
+      [ ( "common_flags",
+          "-g -O3 -afl-instrument -no-flambda2-simplify-stubs -opaque -S \
+           -dump-into-file -dcmm -dcfg -dlinear" ) ]
+    ~buf ~run:(Some "afl") ~tasks:[Ocaml_llvm "afl"];
+  (* Without -O3, a constant GC pointer is live into a landing pad *)
+  print_test
+    ~extra_subst:
+      [ ( "common_flags",
+          "-g -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm \
+           -dcfg -dlinear" ) ]
+    ~buf ~run:(Some "reraise_const")
+    ~tasks:[Ocaml_llvm "reraise_const"];
+  (* Linked with -llvm-backend, with a native module that needs caml_apply81 *)
+  print_test
+    ~extra_subst:
+      ["link_flags", "-llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} "]
+    ~buf ~run:(Some "startup_apply")
+    ~tasks:[Ocaml_default "startup_apply"; Ocaml_llvm "startup_apply_main"];
   ()
