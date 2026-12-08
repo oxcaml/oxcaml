@@ -73,8 +73,9 @@ module Definition = struct
          names, so that the definition doesn't get placed too high in the
          code. *)
       Variable.Map.fold
-        (fun _var proj free_names ->
-          Name_occurrences.add_symbol free_names
+        (fun var proj free_names ->
+          Name_occurrences.add_symbol
+            (Name_occurrences.remove_var ~var free_names)
             (Symbol_projection.symbol proj)
             Name_mode.normal)
         symbol_projections
