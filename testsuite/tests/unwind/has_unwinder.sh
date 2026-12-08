@@ -1,9 +1,12 @@
 #!/bin/sh
 
+set -eu
+
 # Skip unless a C program, linked like the OCaml ones, can walk its own stack
 # with _Unwind_Backtrace and find the function of a frame.
 
 dir=$(mktemp -d) || exit ${TEST_SKIP}
+trap 'rm -rf "$dir"' EXIT
 
 cat > "$dir/probe.c" <<PROBE
 #include <unwind.h>
@@ -36,5 +39,4 @@ else
     echo "_Unwind_Backtrace does not work" > ${ocamltest_response}
     result=${TEST_SKIP}
 fi
-rm -r "$dir"
 exit $result

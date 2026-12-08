@@ -650,18 +650,18 @@ let record_frame live dbg =
 (* Out-of-line code is emitted after the body of the function, in the CFI state
    that the body ends with, but runs with the stack of the instruction that
    branches to it: inside a [try], say, that frame is larger. [f] emits such
-   code at [label], for a site where the frame had the given size. When the CFA
-   changes right after the body, a [nop] keeps the address of the code apart
-   from the return address of a call that ends the body, which an unwinder may
-   look up as it is. *)
-let emit_out_of_line ~label ~frame_size:site_frame_size ~after_body f =
+   code at [label], for a site where the frame had size [site_frame_size]. If
+   that changes the CFA and the code comes [immediately_after_body], a [nop]
+   keeps its address apart from the return address of a call that ends the body,
+   which an unwinder may look up as it is. *)
+let emit_out_of_line ~label ~site_frame_size ~immediately_after_body f =
   let end_of_body_frame_size = frame_size () in
   if site_frame_size = end_of_body_frame_size || not Config.asm_cfi_supported
   then (
     D.define_label label;
     f ())
   else (
-    if after_body then I.nop ();
+    if immediately_after_body then I.nop ();
     D.define_label label;
     D.cfi_def_cfa_offset ~bytes:site_frame_size;
     f ();
@@ -691,9 +691,9 @@ let call_gc_local_sym ~simd : Cmm.symbol =
   Cmm.local_symbol ~ty:Cmm.typ_code_pointer
     (Format.sprintf "caml_call_gc%s_" (Regs.Save_simd_regs.symbol_suffix simd))
 
-let emit_call_gc ~after_body gc =
-  emit_out_of_line ~label:gc.gc_lbl ~frame_size:gc.gc_frame_size ~after_body
-    (fun () ->
+let emit_call_gc ~immediately_after_body gc =
+  emit_out_of_line ~label:gc.gc_lbl ~site_frame_size:gc.gc_frame_size
+    ~immediately_after_body (fun () ->
       emit_debug_info gc.gc_dbg;
       emit_call (call_gc_local_sym ~simd:gc.gc_save_simd);
       (* Record the frame descriptor here, where its return-address label is
@@ -716,9 +716,9 @@ type local_realloc_call =
 
 let local_realloc_sites = ref ([] : local_realloc_call list)
 
-let emit_local_realloc ~after_body lr =
-  emit_out_of_line ~label:lr.lr_lbl ~frame_size:lr.lr_frame_size ~after_body
-    (fun () ->
+let emit_local_realloc ~immediately_after_body lr =
+  emit_out_of_line ~label:lr.lr_lbl ~site_frame_size:lr.lr_frame_size
+    ~immediately_after_body (fun () ->
       emit_debug_info lr.lr_dbg;
       emit_call (global_gc_sym "caml_call_local_realloc" ~simd:lr.lr_save_simd);
       I.jmp (emit_asm_label_arg lr.lr_return_lbl))
@@ -2988,10 +2988,14 @@ let fundecl fundecl =
   emit_all ~first:true ~fallthrough:true fundecl.fun_body;
   X86_proc.peephole_optimize_from fun_body_start;
   let fun_body_end = current_output_pos () in
-  List.iteri (fun i gc -> emit_call_gc ~after_body:(i = 0) gc) !call_gc_sites;
+  List.iteri
+    (fun i gc -> emit_call_gc ~immediately_after_body:(i = 0) gc)
+    !call_gc_sites;
   List.iteri
     (fun i lr ->
-      emit_local_realloc ~after_body:(i = 0 && List.is_empty !call_gc_sites) lr)
+      emit_local_realloc
+        ~immediately_after_body:(i = 0 && List.is_empty !call_gc_sites)
+        lr)
     !local_realloc_sites;
   let gc_jump_pads_end = current_output_pos () in
   emit_call_safety_errors ();
