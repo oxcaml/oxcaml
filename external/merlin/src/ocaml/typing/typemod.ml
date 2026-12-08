@@ -75,6 +75,7 @@ type error =
       { vars : type_expr list; item : value_description; mty : module_type }
   | Implementation_is_required of string
   | Interface_not_compiled of string
+  | Pack_interface_is_static of string
   | Not_allowed_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_includable_in_functor_body of Mtype.Contains_type_or_jkind.t
   | Not_a_packed_module of type_expr
@@ -103,6 +104,7 @@ type error =
       old_source_file : Misc.filepath;
     }
   | Duplicate_parameter_name of Global_module.Parameter_name.t
+  | Laws_not_supported
   | Unrepresentable_include of Env.unrepresentable_item
   | Unrepresentable_open of Env.unrepresentable_item
   | Unrepresentable_argument of
@@ -246,13 +248,13 @@ let rebase_modalities_sg ~loc ~loc_md ~md_mode ~mode sg =
         in
         let vd = {vd with val_modalities} in
         Sig_value (id, vd, vis)
-    | Sig_module (id, pres, md, rec_, vis) ->
+    | Sig_module (id, pres, md, rec_, vis, ment) ->
         let md_modalities =
           md.md_modalities
           |> rebase_modalities ~loc ~loc_md (Module, id) ~md_mode ~mode
         in
         let md = {md with md_modalities} in
-        Sig_module (id, pres, md, rec_, vis)
+        Sig_module (id, pres, md, rec_, vis, ment)
     | item -> item
     ) sg
 
@@ -343,7 +345,8 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
       (Yielding.join [yielding funct_mode; yielding md_mode])
   in
   match Mtype.scrape_alias env mty with
-  | Mty_functor (Named (param, mty_param, mm_param),mty_result,mm_result)
+  | Mty_functor (Named (param, mty_param, mm_param),
+                 mty_result, mm_result, staticity)
     as mty_func ->
       let sg_param =
         match Mtype.scrape env mty_param with
@@ -380,19 +383,21 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
               sig..end -> () -> sig..end *)
         match Mtype.scrape extended_env mty_result with
         | Mty_signature sg_result ->
-            Tincl_functor { input_coercion; input_repr; yielding }, sg_result,
-            mm_result
-        | Mty_functor (Unit, mty_result, mm_result) -> begin
+            Tincl_functor { input_coercion; input_repr; yielding; staticity },
+            sg_result, mm_result
+        | Mty_functor (Unit, mty_result, mm_result, staticity') -> begin
+            assert (staticity' = Staticity.Dynamic);
             check_for_generated_type_or_jkind ~funct_body env loc mty
               (fun tj -> Not_includable_in_functor_body tj);
             match Mtype.scrape extended_env mty_result with
             | Mty_signature sg_result ->
-              Tincl_gen_functor { input_coercion; input_repr; yielding },
+              Tincl_gen_functor { input_coercion; input_repr;
+                                  yielding; staticity },
               sg_result, mm_result
             | sg ->
                 Error.log_and_raise loc env
                   (Signature_result_expected
-                     (Mty_functor (Unit,sg, mm_result)))
+                     (Mty_functor (Unit, sg, mm_result, Dynamic)))
           end
         | sg ->
             Error.log_and_raise loc env (Signature_result_expected sg)
@@ -409,8 +414,8 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
               (Cannot_eliminate_dependency (Functor_included, mty_func))
       in
       let mm = mm_result |> with_locality_as_regionality in
-      (sg, mm, incl_kind)
-  | Mty_functor (Unit,_,_) as mty ->
+      (sg, mm, incl_kind, staticity)
+  | Mty_functor (Unit,_,_,_) as mty ->
       Error.log_and_raise loc env
         (Signature_parameter_expected mty)
   | Mty_alias path ->
@@ -423,7 +428,7 @@ let extract_sig_functor_open funct_body env loc mty sig_acc md_mode
 let type_open_ ?(used_slot=ref false) ?(toplevel=false) ovf env loc lid =
   Env.open_signature ~loc ~used_slot ~toplevel ovf lid env
 
-let initial_env ~loc ~initially_opened_module ~open_implicit_args =
+let initial_env ~loc ~initially_opened_module ~scope_args =
   let env = Lazy.force Env.initial in
   let open_module env m =
     let open Asttypes in
@@ -446,12 +451,16 @@ let initial_env ~loc ~initially_opened_module ~open_implicit_args =
         Typing_recovery.log_or_raise exn;
         env
   in
-  let process_open_arg env (arg : Clflags.open_arg) =
+  let process_open_arg env (arg : Clflags.scope_arg) =
     match arg with
     | Open m -> open_module env m
-    | Open_cmi cmi ->
-        let _, env = Env.open_pers_signature_cmi cmi env in
+    | Open_cmi { path; cmx_guaranteed } ->
+        let _, env = Env.open_pers_signature_cmi ~cmx_guaranteed path env in
         env
+    | Open_global intf ->
+        Env.open_global ~loc (Compilation_unit.Name.of_string intf) env
+    | Bind (name, intf) ->
+        Env.bind_unit name (Compilation_unit.Name.of_string intf) env
   in
   let add_units env units =
     String.Set.fold
@@ -498,8 +507,9 @@ let initial_env ~loc ~initially_opened_module ~open_implicit_args =
   let env = add_units env units_from_filenames in
   (* Process [-open] and [-open-cmi] in command-line order, so an [-open]
      can refer to a module brought into scope by an earlier [-open-cmi]
-     (and vice-versa: a later [-open-cmi] shadows an earlier [-open]). *)
-  List.fold_left process_open_arg env open_implicit_args
+     (and vice-versa: a later [-open-cmi] shadows an earlier [-open]).
+     Likewise for [-open-global] and [-bind]. *)
+  List.fold_left process_open_arg env scope_args
 
 let type_open_descr ?used_slot ?toplevel env sod =
   let (path, _, newenv) =
@@ -642,7 +652,7 @@ let iterator_with_env super env =
       env := env_before
     );
     Btype.it_module_type = (fun self -> function
-    | Mty_functor (param, mty_body, _) ->
+    | Mty_functor (param, mty_body, _, _) ->
       let env_before = !env in
       begin match param with
       | Unit -> ()
@@ -671,7 +681,7 @@ let retype_applicative_functor_type ~loc env funct arg =
   let mty_arg = (Env.find_module arg env).md_type in
   let mty_param =
     match Mtype.scrape_alias env mty_functor with
-    | Mty_functor (Named (_, mty_param, _), _, _) -> mty_param
+    | Mty_functor (Named (_, mty_param, _), _, _, _) -> mty_param
     | _ -> assert false (* could trigger due to MPR#7611 *)
   in
   Includemod.check_functor_application ~loc env mty_arg arg mty_param
@@ -688,7 +698,7 @@ let retype_applicative_functor_type ~loc env funct arg =
 let check_usage_of_path_of_substituted_item paths ~loc ~lid env super =
     { super with
       Btype.it_signature_item = (fun self -> function
-      | Sig_module (id, _, { md_type = Mty_alias aliased_path; _ }, _, _)
+      | Sig_module (id, _, { md_type = Mty_alias aliased_path; _ }, _, _, _)
         when List.exists
                (fun path -> path_is_strict_prefix path ~prefix:aliased_path)
                paths
@@ -739,7 +749,7 @@ let check_usage_after_substitution env ~loc ~lid paths sg =
 (* After substitution one also needs to re-check the well-foundedness
    of type declarations in recursive modules *)
 let rec extract_next_modules = function
-  | Sig_module (id, _, mty, Trec_next, _) :: rem ->
+  | Sig_module (id, _, mty, Trec_next, _, _) :: rem ->
       let (id_mty_l, rem) = extract_next_modules rem in
       ((id, mty) :: id_mty_l, rem)
   | sg -> ([], sg)
@@ -751,7 +761,7 @@ let check_well_formed_module env loc context mty =
   let make_iterator mark =
     let rec check_signature env = function
       | [] -> ()
-      | Sig_module (id, _, mty, Trec_first, _) :: rem ->
+      | Sig_module (id, _, mty, Trec_first, _, _) :: rem ->
           let (id_mty_l, rem) = extract_next_modules rem in
           begin try
             check_recmod_decls (Lazy.force env) ((id, mty) :: id_mty_l)
@@ -860,7 +870,7 @@ let rec remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg =
         in
         let desc = {desc with val_modalities; val_zero_alloc} in
         Sig_value (id, desc, vis)
-    | Sig_module (id, pres, md, re, vis) ->
+    | Sig_module (id, pres, md, re, vis, ment) ->
         let md_type =
           remove_modality_and_zero_alloc_variables_mty env ~zap_modality
             md.md_type
@@ -869,7 +879,7 @@ let rec remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg =
           md.md_modalities |> zap_modality |> Mode.Modality.of_const
         in
         let md = {md with md_type; md_modalities} in
-        Sig_module (id, pres, md, re, vis)
+        Sig_module (id, pres, md, re, vis, ment)
     | item -> item
   in
   List.map sg_item sg
@@ -882,7 +892,7 @@ and remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty =
   | Mty_signature sg ->
     Mty_signature
       (remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg)
-  | Mty_functor (param, mty, mm) ->
+  | Mty_functor (param, mty, mm, st) ->
     let param : Types.functor_parameter =
       match param with
       | Named (id, mty, mm) ->
@@ -896,7 +906,7 @@ and remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty =
     let mty =
       remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
     in
-    Mty_functor (param, mty, mm)
+    Mty_functor (param, mty, mm, st)
   | Mty_strengthen (mty, path, alias) ->
       let mty =
         remove_modality_and_zero_alloc_variables_mty env
@@ -1031,7 +1041,7 @@ module Merge = struct
     | item, [s] -> patch item s env outer_sg ~ghosts
 
     (* Deep constraints *)
-    | Sig_module(id, _, md, rs, priv) as current_item, s :: namelist
+    | Sig_module(id, _, md, rs, priv, ment) as current_item, s :: namelist
       when Ident.name id = s ->
         let sig_env = Env.add_signature outer_sg env in
         let sg = extract_sig sig_env loc md.md_type in
@@ -1055,7 +1065,9 @@ module Merge = struct
                 ~replace_by:(Some current_item) path ~late_typedtree
           | _, _ ->
               let new_md = {md with md_type = Mty_signature newsg} in
-              let new_item = Sig_module(id, Mp_present, new_md, rs, priv) in
+              let new_item =
+                Sig_module(id, Mp_present, new_md, rs, priv, ment)
+              in
               return_payload ~ghosts ~replace_by:(Some new_item)
                 path ~paths ~late_typedtree
         end
@@ -1234,7 +1246,7 @@ module Merge = struct
       (md': Types.module_declaration) path remove_aliases =
     let patch item s sig_env sg_for_env ~ghosts =
       match item with
-      | Sig_module(id, pres, md, rs, priv) when Ident.name id = s ->
+      | Sig_module(id, pres, md, rs, priv, ment) when Ident.name id = s ->
           let sig_env = Env.add_signature sg_for_env sig_env in
           let real_path = Pident id in
           if destructive then
@@ -1262,7 +1274,7 @@ module Merge = struct
                ignore (Includemod.modtypes ~mark:true ~loc sig_env
                          ~modes:All newmd.md_type md.md_type) in
             return ~ghosts
-              ~replace_by:(Some(Sig_module(id, pres, newmd, rs, priv)))
+              ~replace_by:(Some(Sig_module(id, pres, newmd, rs, priv, ment)))
               real_path
       | _ -> None
     in
@@ -1500,13 +1512,13 @@ let rec apply_modalities_signature ~recursive env modalities sg =
       let val_modalities = concat_modalities vd.val_modalities in
       let vd = {vd with val_modalities = of_const val_modalities} in
       Sig_value (id, vd, vis)
-  | Sig_module (id, pres, md, rec_, vis) when recursive ->
+  | Sig_module (id, pres, md, rec_, vis, ment) when recursive ->
       let md_modalities = concat_modalities md.md_modalities in
       let md_type, md_modalities =
         apply_modalities_module_type env md_modalities md.md_type
       in
       let md = {md with md_type; md_modalities = of_const md_modalities} in
-      Sig_module (id, pres, md, rec_, vis)
+      Sig_module (id, pres, md, rec_, vis, ment)
   | item -> item
   ) sg
 
@@ -1566,6 +1578,32 @@ let apply_pmd_modalities env modalities mty =
     in
     mty, { modalities with moda_modalities }
 
+(** We distinguish template functors based on the annotation on their parameter.
+    Applicative functors are template functors ([Static]) if their parameter
+    is annotated [@ static], while generative functors are never templates.
+
+    Returned hints may be used to constrain the mode of the functor and result:
+    non-template functors are always [dynamic] and have [dynamic] results.
+
+    Note that the hints can only be used in lower bounds. Hence, they are
+    only non-trivial if the bound is [dynamic], like the hint acknowledges.  *)
+let transl_functor_staticity_of_parameter
+  : Parsetree.functor_parameter ->
+    Staticity.Const.t *
+    funct_hint:Allowance.left_only Allowance.neg Hint.const *
+    res_hint:Allowance.left_only Allowance.neg Hint.const =
+  function
+  | Unit ->
+    Dynamic,
+    ~funct_hint:(Mode_hint.Always_dynamic Generative_functor),
+    ~res_hint:(Mode_hint.Always_dynamic Generative_functor_application)
+  | Named (_, _, marg) ->
+    let { mode_modes } = Typemode.transl_mode_with_locality marg in
+    (With_locality.Const.split mode_modes).monadic.staticity,
+    ~funct_hint:(Mode_hint.Always_dynamic Non_template_functor),
+    ~res_hint:(Mode_hint.Always_dynamic Non_template_functor_application)
+
+
 (* Auxiliary for translating recursively-defined module types.
    Return a module type that approximates the shape of the given module
    type AST.  Retain only module, type, and module type
@@ -1588,6 +1626,11 @@ let rec approx_modtype env smty =
   | Pmty_signature ssg ->
       Mty_signature(approx_sig env ssg)
   | Pmty_functor(param, sres, mres) ->
+      (* Since we are only approximating the structure of the module types,
+         we do not incorporate mode constraints from the functor's staticity. *)
+      let staticity, ~funct_hint:_, ~res_hint:_ =
+        transl_functor_staticity_of_parameter param
+      in
       let (param, newenv) =
         match param with
         | Unit -> Types.Unit, env
@@ -1609,7 +1652,7 @@ let rec approx_modtype env smty =
       let res = approx_modtype newenv sres in
       let {mode_modes = mres} = Typemode.transl_mode_with_locality mres in
       let mres = With_locality.of_const mres in
-      Mty_functor(param, res, mres)
+      Mty_functor(param, res, mres, staticity)
   | Pmty_with(sbody, constraints) ->
       (* the module type body is approximated and resolved to a signature.*)
       let approx_body = approx_modtype env sbody in
@@ -1685,7 +1728,8 @@ and approx_sig_items env ssg=
             Env.enter_module_declaration ~scope (Option.get pmd.pmd_name.txt)
               pres md ~mode:With_regionality.legacy env
           in
-          Sig_module(id, pres, md, Trec_not, Exported) :: approx_sig_items newenv srem
+          Sig_module(id, pres, md, Trec_not, Exported, Mentionable)
+          :: approx_sig_items newenv srem
       | Psig_modsubst pms ->
           let scope = Ctype.create_scope () in
           let _, md, _ =
@@ -1719,11 +1763,13 @@ and approx_sig_items env ssg=
           let newenv =
             List.fold_left
               (fun env (id, md) -> Env.add_module_declaration ~check:false
-                  id Mp_present md ~mode:(With_regionality.min) env)
+                  ~ment:Mentionable id Mp_present md
+                  ~mode:(With_regionality.min) env)
               env decls
           in
           map_rec
-            (fun rs (id, md) -> Sig_module(id, Mp_present, md, rs, Exported))
+            (fun rs (id, md) ->
+               Sig_module(id, Mp_present, md, rs, Exported, Mentionable))
             decls
             (approx_sig_items newenv srem)
       | Psig_modtype d ->
@@ -2014,7 +2060,7 @@ end = struct
     let open Sig_component_kind in
     function
     | Sig_type(id, _, _, _) -> Type, id
-    | Sig_module(id, _, _, _, _) -> Module, id
+    | Sig_module(id, _, _, _, _, _) -> Module, id
     | Sig_modtype(id, _, _) -> Module_type, id
     | Sig_typext(id, _, _, _) -> Extension_constructor, id
     | Sig_value (id, _, _) -> Value, id
@@ -2068,7 +2114,7 @@ end = struct
         | Sig_value(id, v, _) -> Value, id, v.val_loc
         | Sig_type (id, td, _, _) -> Type, id, td.type_loc
         | Sig_typext (id, te, _, _) -> Extension_constructor, id, te.ext_loc
-        | Sig_module (id, _, md, _, _) -> Module, id, md.md_loc
+        | Sig_module (id, _, md, _, _, _) -> Module, id, md.md_loc
         | Sig_modtype (id, mtd, _) -> Module_type, id, mtd.mtd_loc
         | Sig_class (id, c, _, _) -> Class, id, c.cty_loc
         | Sig_class_type (id, ct, _, _) -> Class_type, id, ct.clty_loc
@@ -2186,6 +2232,14 @@ and transl_modtype_aux md_mode env smty =
   | Pmty_functor(sarg_opt, sres, mres) ->
       let tmres = Typemode.transl_mode_with_locality mres in
       let mres = tmres.mode_modes |> With_locality.of_const in
+      (* Since we are translating a module type, and module types have no modes,
+         there's no functor mode to constrain. *)
+      let staticity, ~funct_hint:_, ~res_hint =
+        transl_functor_staticity_of_parameter sarg_opt
+      in
+      Staticity.submode_err (loc, Functor_return)
+        (Staticity.of_const ~hint:res_hint staticity)
+        (With_locality.proj_monadic Staticity mres);
       let t_arg, ty_arg, newenv =
         match sarg_opt with
         | Unit -> Unit, Types.Unit, env
@@ -2218,7 +2272,7 @@ and transl_modtype_aux md_mode env smty =
       in
       let res = transl_modtype newenv sres in
       mkmty (Tmty_functor (t_arg, res, tmres))
-        (Mty_functor(ty_arg, res.mty_type, mres)) env loc
+        (Mty_functor(ty_arg, res.mty_type, mres, staticity)) env loc
         smty.pmty_attributes
   | Pmty_with(sbody, constraints) ->
       let body = transl_modtype env sbody in
@@ -2358,7 +2412,7 @@ and transl_signature ?(keep_warnings = false) ?(interface_toplevel = false) ~md_
       | Functor ->
         Language_extension.assert_enabled ~loc Include_functor ();
         let funct_mode = With_regionality.disallow_right With_regionality.max in
-        let sg, mode, incl_kind =
+        let sg, mode, incl_kind, _staticity =
           extract_sig_functor_open false env smty.pmty_loc mty sig_acc
             md_mode ~funct_mode ~input_repr:(fun _ -> ())
         in
@@ -2539,7 +2593,8 @@ and transl_signature ?(keep_warnings = false) ?(interface_toplevel = false) ~md_
         let tsg =
           match id with
           | None -> []
-          | Some id -> [Sig_module(id, pres, md, Trec_not, Exported)]
+          | Some id ->
+              [Sig_module(id, pres, md, Trec_not, Exported, Mentionable)]
         in
         sig_item, tsg, newenv
     | Psig_modsubst pms ->
@@ -2609,7 +2664,7 @@ and transl_signature ?(keep_warnings = false) ?(interface_toplevel = false) ~md_
                      md_loc = md.md_loc;
                      md_uid = uid;
                     } in
-            Sig_module(id, Mp_present, d, rs, Exported))
+            Sig_module(id, Mp_present, d, rs, Exported, Mentionable))
             decls []
         in
         mksig (Tsig_recmodule (List.map (fun (md, _, _, _) -> md) tdecls))
@@ -2704,6 +2759,8 @@ and transl_signature ?(keep_warnings = false) ?(interface_toplevel = false) ~md_
         Signature_names.check_jkind names decl.jkind_loc decl.jkind_id;
         let item = Sig_jkind(id, decl.jkind_jkind, Exported) in
         mksig (Tsig_jkind decl) env loc, [item], newenv
+    | Psig_law _ ->
+        Error.log_and_raise loc env Laws_not_supported
   in
   let rec transl_sig env sig_items sig_type sig_type_include_functor = function
     | [] -> List.rev sig_items, List.rev sig_type, env
@@ -2769,8 +2826,8 @@ and transl_recmodule_modtypes env ~sig_modalities ~md_mode sdecls =
     List.fold_left (fun env (id_shape, _, md, mode, _, _) ->
       let mode = Option.map (fun m -> m.mode_modes) mode in
       Option.fold ~none:env ~some:(fun (id, shape) ->
-        Env.add_module_declaration ~check:true ~shape ~arg:true
-          id Mp_present md ?mode env
+        Env.add_module_declaration ~check:true ~ment:Mentionable
+          ~shape ~arg:true id Mp_present md ?mode env
       ) id_shape
     ) env curr
   in
@@ -2861,6 +2918,10 @@ and transl_recmodule_modtypes env ~sig_modalities ~md_mode sdecls =
               |> With_locality.of_const
               |> with_locality_as_regionality
             in
+            Staticity.submode_err (pmd.pmd_name.loc, Module)
+              (Staticity.of_const ~hint:(Always_dynamic Recursive_module)
+                 Dynamic)
+              (With_regionality.proj_monadic Staticity mmode);
             { tmmode with mode_modes = mmode }) smmode
           in
          (id_shape, pmd.pmd_name, md, mmode, (), ()))
@@ -2926,7 +2987,7 @@ let rec nongen_modtype env f g = function
   | Mty_signature sg ->
       let env = Env.add_signature sg env in
       List.find_map (nongen_signature_item env f g) sg
-  | Mty_functor(arg_opt, body, _) as mty ->
+  | Mty_functor(arg_opt, body, _, _) as mty ->
       g env mty;
       let env =
         match arg_opt with
@@ -2954,12 +3015,12 @@ and nongen_signature_item env f g = function
   | Sig_value(_id, desc, _) ->
       f env desc.val_type
       |> Option.map (fun vars -> (vars, desc))
-  | Sig_module(_id, _, md, _, _) ->
+  | Sig_module(_id, _, md, _, _, _) ->
       nongen_modtype env f g md.md_type
   | _ -> None
 
 let remove_functor_mode_variables ~zap_scope = function
-  | Mty_functor (arg_opt, _, mres) ->
+  | Mty_functor (arg_opt, _, mres, _) ->
       let zap_mode ~arg mode =
         if Language_extension.(is_at_least Mode_polymorphism Alpha) then begin
           With_locality.add_mode_to_zap_scope ~arg mode zap_scope
@@ -2997,7 +3058,7 @@ let check_nongen_signature_item ~zap_scope env sig_item =
           in
           Error.log_and_raise vd.val_loc env error
         )
-  | Sig_module (_id, _, md, _, _) ->
+  | Sig_module (_id, _, md, _, _, _) ->
       check_nongen_modtype ~zap_scope env md.md_loc md.md_type
   | _ -> ()
 
@@ -3014,6 +3075,13 @@ let remove_mode_and_jkind_variables env sg =
     in
     let rm_mty _env mty = remove_functor_mode_variables ~zap_scope mty in
     List.find_map (nongen_signature_item env rm_ty rm_mty) sg |> ignore)
+
+let remove_inference_variables_for_printing env sg =
+  remove_mode_and_jkind_variables env sg;
+  (* Printing [.mli] from [.ml], we zap to identity modality for legacy
+     compatibility. *)
+  let zap_modality = Ctype.zap_modalities_to_floor_if_modes_enabled_at Alpha in
+  remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg
 
 (* Helpers for typing recursive modules *)
 
@@ -3209,7 +3277,7 @@ let rec package_constraints_sig env loc sg constrs =
               },
               rs,
               priv )
-      | Sig_module (id, pres, md, rs, priv) ->
+      | Sig_module (id, pres, md, rs, priv, ment) ->
           let rec aux = function
             | (m :: ((_ :: _) as l), t) :: rest when m = Ident.name id ->
                 (l, t) :: aux rest
@@ -3221,7 +3289,7 @@ let rec package_constraints_sig env loc sg constrs =
              md_type = package_constraints env loc md.md_type (aux constrs)
             }
           in
-          Sig_module (id, pres, md, rs, priv)
+          Sig_module (id, pres, md, rs, priv, ment)
       | item -> item
     )
     sg
@@ -3425,27 +3493,20 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
           (smod.pmod_loc, Functor)
           closed_over_mode.comonadic env
       in
-      let staticity =
-        With_regionality.proj_monadic Staticity closed_over_mode
+      let staticity, ~funct_hint, ~res_hint =
+        transl_functor_staticity_of_parameter arg_opt
       in
+      Staticity.submode_err (smod.pmod_loc, Functor)
+        (Staticity.of_const ~hint:funct_hint staticity)
+        (With_regionality.proj_monadic Staticity closed_over_mode);
       let t_arg, ty_arg, newenv, funct_shape_param, funct_body =
         match arg_opt with
         | Unit ->
-          Staticity.submode_err (smod.pmod_loc, Functor)
-            (Staticity.of_const ~hint:(Always_dynamic Generative_functor)
-               Dynamic)
-            staticity;
           Unit, Types.Unit, newenv, Shape.for_unnamed_functor_param, false
         | Named (param, smty, smode) ->
           (* unspecified mode axes defaults to legacy *)
           let tmode = Typemode.transl_mode_with_locality smode in
           let mode = With_locality.of_const tmode.mode_modes in
-          let param_st =
-            Staticity.apply_hint (Parameter_to_functor param.loc)
-              (With_locality.proj_monadic Staticity mode)
-          in
-          (* See Note [Staticity of functors] in [typedtree.mli] *)
-          Staticity.equate_err (smod.pmod_loc, Functor) staticity param_st;
           let mty = transl_modtype_functor_arg env smty in
           let scope = Ctype.create_scope () in
           let (id, newenv, var) =
@@ -3464,8 +3525,10 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
               let id = Ident.create_scoped ~scope name in
               let shape = Shape.var md_uid id in
               let mode = with_locality_as_regionality mode in
-              let newenv = Env.add_module_declaration
-                ~shape ~arg:true ~check:true id Mp_present arg_md ~mode newenv
+              let newenv =
+                Env.add_module_declaration ~ment:Mentionable
+                  ~shape ~arg:true ~check:true id Mp_present arg_md ~mode
+                  newenv
               in
               Some id, newenv, id
           in
@@ -3481,6 +3544,9 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
       With_regionality.submode_exn
         body_mode
         (ret_mode |> with_locality_as_regionality);
+      Staticity.submode_err (body.mod_loc, Module)
+        (Staticity.of_const ~hint:res_hint staticity)
+        (With_locality.proj_monadic Staticity ret_mode);
       (* Apply currying constraints if the body is a functor,
          similar to constraints for functions. *)
       (match body.mod_type with
@@ -3495,9 +3561,8 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
            (With_locality.partial_apply mode_with_locality)
            ret_mode
        | _ -> ());
-      { mod_desc =
-          Tmod_functor (t_arg, body, Staticity.disallow_left staticity);
-        mod_type = Mty_functor(ty_arg, body.mod_type, ret_mode);
+      { mod_desc = Tmod_functor (t_arg, body, staticity);
+        mod_type = Mty_functor(ty_arg, body.mod_type, ret_mode, staticity);
         mod_mode = With_regionality.disallow_right closed_over_mode, None;
         mod_env = env;
         mod_attributes = smod.pmod_attributes;
@@ -3650,7 +3715,6 @@ and type_module_path_aux ~alias ~hold_locks ~strengthen env path
     if alias && aliasable then
       (Env.add_required_global path env; md)
     else begin
-      Env.check_module_path_representable ~loc:lid.loc path env;
       let mty = Mtype.find_type_of_module
           ~strengthen ~aliasable env path
       in
@@ -3718,11 +3782,11 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
   (* Applying a functor runs its body, which can perform a free effect if the
      functor closes over a yielding value (its own mode) or is given a yielding
      argument (the argument's mode). *)
-  let functor_application_yielding ~funct ~arg_mode =
+  let functor_application_yielding ~funct_mode ~arg_mode =
     let yielding m = With_regionality.proj_comonadic Yielding m in
     Ctype.create_yielding_mode_l
       (Yielding.join
-         [yielding (mode_without_locks_exn funct.mod_mode); yielding arg_mode])
+         [yielding funct_mode; yielding arg_mode])
   in
   (* CR modes: Apply currying constraints if the application is partial
      and returns a functor, similar to constraints for functions.
@@ -3748,7 +3812,8 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
     | _ -> ()
   in
   match Mtype.scrape_alias env funct.mod_type with
-  | Mty_functor (Unit, mty_res, mm_res) ->
+  | Mty_functor (Unit, mty_res, mm_res, staticity) ->
+      assert (staticity = Staticity.Dynamic);
       begin match app_view.arg with
         | None -> ()
         | Some arg ->
@@ -3780,26 +3845,27 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
         mod_attributes = app_view.attributes;
         mod_loc = funct.mod_loc },
       Shape.app funct_shape ~arg:Shape.dummy_mod
-  | Mty_functor (Named (param, mty_param, mm_param), mty_res, mm_res)
+  | Mty_functor (Named (param, mty_param, mm_param), mty_res, mm_res, staticity)
       as mty_functor ->
       let mm_param = with_locality_as_regionality mm_param in
       let mm_res = with_locality_as_regionality mm_res in
-      let apply_error () =
+      let apply_error () : Includemod.Apply_error.t =
         let args = List.map simplify_app_summary args in
         let mty_f = md_f.mod_type in
         let app_name = match sfunct.pmod_desc with
           | Pmod_ident l -> Includemod.Named_leftmost_functor l.txt
           | _ -> Includemod.Anonymous_functor
         in
-        Includemod.Apply_error {loc=apply_loc;env;app_name;mty_f;args}
+        { loc=apply_loc;env;app_name;mty_f;args }
       in
+      let funct_mode = mode_without_locks_exn funct.mod_mode in
       begin match app_view with
       | { arg = None; loc = app_loc; attributes = app_attributes; _ } ->
-          Typing_recovery.log_or_raise (apply_error ());
+          Includemod.Apply_error.log_or_raise (apply_error ());
           { mod_desc =
               Tmod_apply_unit
                 (funct,
-                 functor_application_yielding ~funct
+                 functor_application_yielding ~funct_mode
                    ~arg_mode:
                      (With_regionality.disallow_right With_regionality.legacy));
             mod_type = mty_res;
@@ -3815,7 +3881,7 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
               arg.mod_type mty_param
               ~modes:(Specific (arg.mod_mode, mm_param))
         with Includemod.Error _ ->
-          Typing_recovery.log_or_raise (apply_error ());
+          Includemod.Apply_error.log_or_raise (apply_error ());
           Tcoerce_none
       in
       let mty_appl =
@@ -3881,32 +3947,17 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
       check_curried_application_complete
         ~loc:app_loc ~mty_res:mty_appl ~mode_res:mm_res
         ~mode_arg:(Some mm_param);
-      let mode_funct = mode_without_locks_exn funct.mod_mode in
-      let funct_staticity =
-        With_regionality.proj_monadic Staticity mode_funct
-      in
-      (* The following [submode] recovers the functor's original staticity [m].
-         See Note [Staticity of functors] in [typedtree.mli] *)
-      let staticity =
-        Staticity.apply_hint (Parameter_to_functor Location.none)
-          (With_regionality.proj_monadic Staticity mm_param)
-      in
-      Staticity.submode_err (funct.mod_loc, Functor) funct_staticity staticity;
-      let mm_res =
-        With_regionality.join
-          [ With_regionality.disallow_right mm_res;
-            With_regionality.min_with_monadic Staticity
-              (Staticity.apply_hint (Functor_to_application funct.mod_loc)
-                 funct_staticity) ]
-      in
+      Staticity.submode_err (funct.mod_loc, Functor)
+        (With_regionality.proj_monadic Staticity funct_mode)
+        (Staticity.of_const ~hint:Template_inst staticity);
       { mod_desc =
           Tmod_apply
             (funct, arg, coercion,
-             functor_application_yielding ~funct
+             functor_application_yielding ~funct_mode
                ~arg_mode:(fst arg.mod_mode),
-             Staticity.disallow_left staticity);
+             staticity);
         mod_type = mty_appl;
-        mod_mode = mm_res, None;
+        mod_mode = With_regionality.disallow_right mm_res, None;
         mod_env = env;
         mod_attributes = app_attributes;
         mod_loc = app_loc },
@@ -3921,8 +3972,8 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
         | Pmod_ident l -> Includemod.Named_leftmost_functor l.txt
         | _ -> Includemod.Anonymous_functor
       in
-      Typing_recovery.log_and_raise
-        (Includemod.Apply_error {loc=apply_loc;env;app_name;mty_f;args})
+      Includemod.Apply_error.log_and_raise
+        { loc=apply_loc;env;app_name;mty_f;args }
 
 and type_open_decl ?used_slot ?toplevel ~funct_body names env sod =
   Builtin_attributes.warning_scope sod.popen_attributes
@@ -3977,8 +4028,8 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
         | Sig_value(id, vd, _) -> Sig_value(id, vd, visibility)
         | Sig_type(id, td, rs, _) -> Sig_type(id, td, rs, visibility)
         | Sig_typext(id, ec, et, _) -> Sig_typext(id, ec, et, visibility)
-        | Sig_module(id, mp, md, rs, _) ->
-            Sig_module(id, mp, md, rs, visibility)
+        | Sig_module(id, mp, md, rs, _, ment) ->
+            Sig_module(id, mp, md, rs, visibility, ment)
         | Sig_modtype(id, mtd, _) -> Sig_modtype(id, mtd, visibility)
         | Sig_class(id, cd, rs, _) -> Sig_class(id, cd, rs, visibility)
         | Sig_class_type(id, ctd, rs, _) ->
@@ -4022,11 +4073,14 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
       | Functor ->
         Language_extension.assert_enabled ~loc Include_functor ();
         let funct_mode = Typedtree.mode_without_locks_exn modl.mod_mode in
-        let sg, mode, incl_kind =
+        let sg, mode, incl_kind, staticity =
           extract_sig_functor_open funct_body env smodl.pmod_loc
             modl.mod_type sig_acc md_mode ~funct_mode
             ~input_repr:(include_functor_input_repr env sig_acc)
         in
+        Staticity.submode_err (loc, Functor)
+          (With_regionality.proj_monadic Staticity funct_mode)
+          (Staticity.of_const ~hint:Template_inst staticity);
         incl_kind, sg, With_regionality.disallow_right mode
       | Structure ->
         Tincl_structure, extract_sig_open env smodl.pmod_loc modl.mod_type,
@@ -4256,7 +4310,7 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
                          md_attributes = attrs;
                          md_loc = pmb_loc;
                          md_uid;
-                        }, Trec_not, Exported)]
+                        }, Trec_not, Exported, Mentionable)]
         in
         let shape_map = match id with
           | Some id -> Shape.Map.add_module shape_map id md_shape
@@ -4332,7 +4386,8 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
                        md_uid = uid;
                      }
                    in
-                   Env.add_module_declaration ~check:true ~shape
+                   Env.add_module_declaration ~check:true
+                     ~ment:Mentionable ~shape
                      id Mp_present mdecl ~mode:mode.mode_modes env
             )
             env bindings1
@@ -4363,7 +4418,7 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
                 md_attributes=mb.mb_attributes;
                 md_loc=mb.mb_loc;
                 md_uid = uid;
-              }, rs, Exported))
+              }, rs, Exported, Mentionable))
            mbs [],
         shape_map,
         newenv
@@ -4395,7 +4450,10 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
           |> fun (cls : _ Typeclass.class_info) ->
               cls.cls_id, cls.cls_decl.cty_loc
         in
-        let mode = apply_is_contained_by ~loc_md (Class, first_id) md_mode in
+        let mode =
+          apply_is_contained_by ~loc_md (Class, first_id)
+            ~modalities:Types.class_modality md_mode
+        in
         With_regionality.submode_err (first_loc, Class) Types.class_mode mode;
         let shape_map = List.fold_left (fun acc cls ->
             let open Typeclass in
@@ -4474,6 +4532,8 @@ and type_structure ?(toplevel = None) ?(keep_warnings = false) ~funct_body
         in
         let item = Sig_jkind(id, decl.jkind_jkind, Exported) in
         Tstr_jkind decl, [item], shape_map, env
+    | Pstr_law _ ->
+        Error.log_and_raise loc env Laws_not_supported
   in
   let toplevel_sig =
     (* See comment on [type_structure] above *)
@@ -4576,14 +4636,14 @@ let rec normalize_modtype = function
   | Mty_alias _
   | Mty_for_hole -> ()
   | Mty_signature sg -> normalize_signature sg
-  | Mty_functor(_param, body, _) -> normalize_modtype body
+  | Mty_functor(_param, body, _, _) -> normalize_modtype body
   | Mty_strengthen (mty,_,_) -> normalize_modtype mty
 
 and normalize_signature sg = List.iter normalize_signature_item sg
 
 and normalize_signature_item = function
     Sig_value(_id, desc, _) -> Ctype.normalize_type desc.val_type
-  | Sig_module(_id, _, md, _, _) -> normalize_modtype md.md_type
+  | Sig_module(_id, _, md, _, _, _) -> normalize_modtype md.md_type
   | _ -> ()
 
 (* Extract the module type of a module expression *)
@@ -4641,7 +4701,7 @@ let lookup_type_in_sig sg =
              let types, modules = acc in
              let types = String.Map.add (Ident.name id) id types in
              types, modules
-         | Sig_module(id, _, _, _, _) ->
+         | Sig_module(id, _, _, _, _, _) ->
              let types, modules = acc in
              let modules = String.Map.add (Ident.name id) id modules in
              types, modules
@@ -4819,6 +4879,9 @@ let check_argument_type_if_given env sourcefile ~actual_staticity actual_sig
   match arg_module_opt with
   | None -> None
   | Some arg_param ->
+      (* CR-soon zqian: this conversion will not be needed once
+         [Global_module.Parameter_name.t] is an alias of
+         [Compilation_unit.Name.t]. *)
       let arg_import =
         Compilation_unit.Name.of_parameter_name arg_param
       in
@@ -4840,7 +4903,7 @@ let check_argument_type_if_given env sourcefile ~actual_staticity actual_sig
         Unit_info.Artifact.from_filename ~for_pack_prefix arg_filename
       in
       let arg_module = Global_module.Name.of_parameter_name arg_param in
-      let arg_sig, arg_staticity = Env.read_signature arg_module arg_cmi in
+      let arg_sig, arg_staticity = Env.read_signature arg_import arg_cmi in
       if not (Env.is_parameter_unit arg_module) then
         Error.log_and_raise Location.none env
           (Argument_for_non_parameter (arg_module, arg_filename));
@@ -4930,15 +4993,8 @@ let type_implementation target modulename initial_env ast =
         cms_register_toplevel_struct_attributes ~sourcefile ~uid ast;
       let simple_sg = Signature_names.simplify finalenv names sg in
       if !Clflags.print_types then begin
-        remove_mode_and_jkind_variables finalenv sg;
-        let zap_modality =
-          Ctype.zap_modalities_to_floor_if_modes_enabled_at Alpha
-        in
         let simple_sg =
-          (* Printing [.mli] from [.ml], we zap to identity modality for legacy
-             compatibility. *)
-          remove_modality_and_zero_alloc_variables_sg finalenv ~zap_modality
-            simple_sg
+          remove_inference_variables_for_printing finalenv simple_sg
         in
         Typecore.force_delayed_checks ();
         Mode.erase_hints ();
@@ -4964,6 +5020,9 @@ let type_implementation target modulename initial_env ast =
         let cu_name = Compilation_unit.name modulename in
         let basename = cu_name |> Compilation_unit.Name.to_string in
         let source_intf = Unit_info.mli_from_source target in
+        let static_attribute =
+          Builtin_attributes.static_attribute_of_str ast
+        in
         if !Clflags.cmi_file <> None
         || Sys.file_exists source_intf then begin
           let for_pack_prefix = Compilation_unit.for_pack_prefix modulename in
@@ -4988,16 +5047,27 @@ let type_implementation target modulename initial_env ast =
           let compiled_intf_file_name =
             Unit_info.Artifact.filename compiled_intf_file
           in
-          let global_name =
-            Compilation_unit.to_global_name_without_prefix modulename
-          in
           let dclsig, staticity =
-            Env.read_signature global_name compiled_intf_file
+            Env.read_signature cu_name compiled_intf_file
           in
-          if Env.is_parameter_unit global_name then
+          (* If the unit has [[@@@static]] but the interface is dynamic, then we
+             issue a misplaced attribute warning.
+
+             Even though the attribute is intended for [.mli]-less [.ml] files,
+             an [.ml] may still be compiled against the [.cmi] for its own
+             inferred signature, so we don't warn if the staticity agrees. *)
+          (match static_attribute, staticity with
+           | None, _ | Some _, Staticity.Static -> ()
+           | Some loc, Staticity.Dynamic ->
+             Location.prerr_warning loc
+               (Warnings.Misplaced_attribute "static"));
+          let { Persistent_env.imp_is_param; imp_arg_signature; _ } =
+            Env.find_import ~chain:[] cu_name
+          in
+          if imp_is_param then
             error (Cannot_implement_parameter (cu_name, source_intf));
           let arg_type_from_cmi =
-            (Env.find_import ~chain:[] cu_name).Persistent_env.imp_arg_signature
+            imp_arg_signature
             |> Option.map
                  (fun ({ arg_param; _ } : Types.arg_signature) -> arg_param)
           in
@@ -5047,14 +5117,20 @@ let type_implementation target modulename initial_env ast =
           Location.prerr_warning
             (Location.in_file sourcefile)
             Warnings.Missing_mli;
+          (* [.mli]-less [.ml]s are [static] iff they start with
+             [[@@@static]] *)
+          let staticity =
+            match static_attribute with
+            | None -> Staticity.Dynamic
+            | Some loc ->
+              Language_extension.assert_enabled ~loc Layout_poly
+                Language_extension.Alpha;
+              Staticity.Static
+          in
           let coercion, shape =
-            (* No [.mli], so the inferred signature has no file-level [@@]
-               and is at [Dynamic] on both sides. *)
             let modes =
-              let mode =
-                Persistent_env.mode_pers_mod Dynamic
-              in
-              Includecore.Specific ((mode, None), mode)
+              Includecore.Specific
+                ((mode, None), Persistent_env.mode_pers_mod staticity)
             in
             Profile.record_call "check_sig" (fun () ->
               Includemod.compunit initial_env ~mark:true sourcefile ~modes
@@ -5077,7 +5153,7 @@ let type_implementation target modulename initial_env ast =
           in
           let argument_interface =
             check_argument_type_if_given initial_env sourcefile
-              ~actual_staticity:Staticity.Dynamic simple_sg arg_type
+              ~actual_staticity:staticity simple_sg arg_type
           in
           Typecore.force_delayed_checks ();
           Mode.erase_hints ();
@@ -5100,7 +5176,7 @@ let type_implementation target modulename initial_env ast =
             in
             let cmi =
               Profile.record_call "save_cmi" (fun () ->
-                Env.save_signature ~alerts (simple_sg, Staticity.Dynamic)
+                Env.save_signature ~alerts (simple_sg, staticity)
                   name kind (Unit_info.cmi target))
             in
             Profile.record_call "save_cmt" (fun () ->
@@ -5231,14 +5307,16 @@ let functorize_signature ~params ~modules : Types.signature =
         Mty_functor
           (Named (Some param_id, param_type, With_locality.legacy),
            body,
-           With_locality.legacy))
+           With_locality.legacy,
+           Dynamic))
       params body
   in
   let body =
     List.map
-      (fun (id, sign) ->
+      (fun (id, ment, sign) ->
         Sig_module
-          (id, Mp_present, make_md (Mty_signature sign), Trec_not, Exported))
+          (id, Mp_present, make_md (Mty_signature sign), Trec_not, Exported,
+           ment))
       modules
   in
   let intf_id = Ident.create_local "Intf" in
@@ -5265,11 +5343,15 @@ let functorize_signature ~params ~modules : Types.signature =
       (Path.Pident intf_id) make_params
   in
   let make_result = Mty_ident (Path.Pdot (intf_applied_path, "S")) in
-  let make_with_unit = Mty_functor (Unit, make_result, With_locality.legacy) in
+  let make_with_unit =
+    Mty_functor (Unit, make_result, With_locality.legacy, Dynamic)
+  in
   let make_mty = wrap_in_named_functor_layers make_params make_with_unit in
   [
-    Sig_module (intf_id, Mp_present, make_md intf_mty, Trec_not, Exported);
-    Sig_module (make_id, Mp_present, make_md make_mty, Trec_not, Exported);
+    Sig_module (intf_id, Mp_present, make_md intf_mty, Trec_not, Exported,
+                Mentionable);
+    Sig_module (make_id, Mp_present, make_md make_mty, Trec_not, Exported,
+                Mentionable);
   ]
 
 let functorize_interface initial_env ~params ~module_sigs unit_info
@@ -5333,8 +5415,9 @@ let functorize_implementation initial_env ~params ~modules ~module_sigs
         let cmi_artifact =
           Unit_info.Artifact.from_filename ~for_pack_prefix cmi_file
         in
-        let name = Compilation_unit.to_global_name_without_prefix modulename in
-        let dclsig, staticity = Env.read_signature name cmi_artifact in
+        let dclsig, staticity =
+          Env.read_signature (Compilation_unit.name modulename) cmi_artifact
+        in
         let cc, _shape =
           let modes =
             Includecore.Specific
@@ -5389,7 +5472,7 @@ let package_signatures units =
           md_uid = Uid.mk ~current_unit:(Env.get_current_unit ());
         }
       in
-      Sig_module(newid, Mp_present, md, Trec_not, Exported))
+      Sig_module(newid, Mp_present, md, Trec_not, Exported, Mentionable))
     units_with_ids
 
 let package_units initial_env objfiles target_cmi modulename =
@@ -5400,11 +5483,9 @@ let package_units initial_env objfiles target_cmi modulename =
          let for_pack_prefix = Compilation_unit.to_prefix modulename in
          let artifact = Unit_info.Artifact.from_filename ~for_pack_prefix f in
          let modname = Unit_info.Artifact.modname artifact in
-         let global_name =
-           Compilation_unit.to_global_name_without_prefix modname
-         in
          let sg, _ =
-           Env.read_signature global_name (Unit_info.companion_cmi artifact)
+           Env.read_signature (Compilation_unit.name modname)
+             (Unit_info.companion_cmi artifact)
          in
          if Unit_info.is_cmi artifact &&
             not(Mtype.no_code_needed_sig (Lazy.force Env.initial) sg)
@@ -5432,13 +5513,15 @@ let package_units initial_env objfiles target_cmi modulename =
     if not (Sys.file_exists @@ Unit_info.Artifact.filename target_cmi) then
         Error.log_or_raise (Location.in_file mli) Env.empty
           (Interface_not_compiled mli);
-    let name = Compilation_unit.to_global_name_without_prefix modulename in
-    let dclsig, staticity = Env.read_signature name target_cmi in
-    (* [-pack] is a corner case feature that doesn't support staticity, so the
-       packed [.mli] should not carry a file-level [@@ static]/[@@ dynamic]. *)
-    Staticity.submode_err (Location.in_file mli, Module)
-      (Staticity.of_const staticity)
-      (Staticity.of_const Staticity.Dynamic);
+    let dclsig, staticity =
+      Env.read_signature (Compilation_unit.name modulename) target_cmi
+    in
+    begin match staticity with
+    | Dynamic -> ()
+    | Static ->
+        Error.log_or_raise (Location.in_file mli) Env.empty
+          (Pack_interface_is_static mli)
+    end;
     let cc, _shape =
       let modes =
         let mode = Persistent_env.mode_pers_mod Dynamic in
@@ -5665,6 +5748,13 @@ let report_error ~loc env = function
       Location.errorf ~loc
         "@[Could not find the .cmi file for interface@ %a.@]"
         Location.Doc.quoted_filename intf_name
+  | Pack_interface_is_static intf_name ->
+      Location.errorf ~loc
+        "@[The interface %a@ starts with %a or %a,@ \
+           which -pack does not support.@]"
+        Location.Doc.quoted_filename intf_name
+        Style.inline_code "@@ static"
+        Style.inline_code "@@ dynamic"
   | Not_allowed_in_functor_body tj ->
       Location.errorf ~loc
         "@[This expression creates fresh %s.@ %s@]"
@@ -5828,6 +5918,8 @@ let report_error ~loc env = function
       Location.errorf ~loc
         "This instance has multiple arguments with the name %a."
         (Style.as_inline_code Global_module.Parameter_name.print) name
+  | Laws_not_supported ->
+      Location.errorf ~loc "Laws are not supported yet."
   | Unrepresentable_include unrep ->
       Location.errorf ~loc ~sub:[unrepresentable_item_msg env unrep]
         "This module contains unrepresentable items, so it cannot be included."

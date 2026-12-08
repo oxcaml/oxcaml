@@ -17,7 +17,7 @@ let rec module_type =
     Ast_helper.Mty.ident (Location.mknoloc (Untypeast.lident_of_path path))
   | Mty_alias path ->
     Ast_helper.Mty.alias (Location.mknoloc (Untypeast.lident_of_path path))
-  | Mty_functor (param, type_out, ret_mode) ->
+  | Mty_functor (param, type_out, ret_mode, _) ->
     let param =
       match param with
       | Unit -> Parsetree.Unit
@@ -287,7 +287,7 @@ and signature_item (str_item : Types.signature_item) =
     Sig.type_ rec_flag [ type_declaration id type_decl ]
   | Sig_modtype (id, modtype_decl, _visibility) ->
     Sig.modtype @@ modtype_declaration id modtype_decl
-  | Sig_module (id, _, mod_decl, _, _) ->
+  | Sig_module (id, _, mod_decl, _, _, _) ->
     Sig.module_ @@ module_declaration id mod_decl
   | Sig_jkind (id, jkind_decl, _visibility) ->
     Sig.jkind @@ jkind_declaration id jkind_decl

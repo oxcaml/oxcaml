@@ -28,13 +28,13 @@ let rule ~subst template =
   Buffer.output_buffer Out_channel.stdout buf;
   Buffer.clear buf
 
-let compile ~enabled_if ~extra_flags name =
+let compile ?(stubs = []) ~enabled_if ~extra_flags name =
   let subst = function
     | "enabled_if" -> enabled_if
     | "flags" -> flags
     | "extra_flags" -> extra_flags
     | "runner" -> runner name
-    | "deps" -> String.concat " " [intf name; impl name]
+    | "deps" -> String.concat " " ([intf name; impl name] @ stubs)
     | "cmx_dump" -> cmx_dump name
     | _ -> assert false
   in
@@ -130,11 +130,11 @@ let copy_source_to_vectorize ~enabled_if name =
   copy_file ~enabled_if (name |> impl) (name |> vectorized |> impl);
   copy_file ~enabled_if (name |> intf) (name |> vectorized |> intf)
 
-let compile_no_vectorizer ~enabled_if name =
-  compile ~enabled_if ~extra_flags:"-no-vectorize" name
+let compile_no_vectorizer ?stubs ~enabled_if name =
+  compile ?stubs ~enabled_if ~extra_flags:"-no-vectorize" name
 
-let compile_with_vectorizer ~enabled_if name =
-  compile ~enabled_if ~extra_flags:"-vectorize" (vectorized name)
+let compile_with_vectorizer ?stubs ~enabled_if name =
+  compile ?stubs ~enabled_if ~extra_flags:"-vectorize" (vectorized name)
 
 let filter_vectorizer_dump ~enabled_if ~exit_code name =
   filter_dump ~enabled_if ~exit_code (name |> vectorized)
@@ -154,14 +154,15 @@ let diff_output_vectorized ~enabled_if name =
 let copy_expected_output ~enabled_if name =
   copy_file ~enabled_if (name |> expected) (name |> vectorized |> expected)
 
-let print_test ?(enabled_if = enabled_if_main) ?(filter_exit_code = 0) name =
+let print_test ?stubs ?(enabled_if = enabled_if_main) ?(filter_exit_code = 0)
+    name =
   (* check expected test output is up to date *)
-  compile_no_vectorizer ~enabled_if name;
+  compile_no_vectorizer ?stubs ~enabled_if name;
   run_no_vectorizer ~enabled_if name;
   diff_output_no_vectorizer ~enabled_if name;
   (* vectorizer *)
   copy_source_to_vectorize ~enabled_if name;
-  compile_with_vectorizer ~enabled_if name;
+  compile_with_vectorizer ?stubs ~enabled_if name;
   filter_vectorizer_dump name ~exit_code:filter_exit_code
     ~enabled_if:enabled_if_main_amd64;
   diff_vectorizer_dump name ~enabled_if:enabled_if_main_amd64;
@@ -182,6 +183,9 @@ let () =
   print_test "test_spill_valx2";
   (* can't vectorize *)
   print_test ~filter_exit_code:1 "test_register_compatible";
+  (* the intrinsics need a definition of their C symbols to link *)
+  print_test ~enabled_if:enabled_if_main_amd64 ~stubs:["stubs.c"]
+    "test_simd_mem";
   ()
 
 let () =

@@ -70,18 +70,20 @@ module Persistent_signature = struct
   type t =
     { filename : string;
       cmi : Cmi_format.cmi_infos_lazy;
-      visibility : Load_path.visibility }
+      include_flags : Load_path.include_flags }
 
   let load = ref (fun ~allow_hidden ~unit_name ->
     let unit_name = CU.Name.to_string unit_name in
-    match Load_path.find_normalized_with_visibility (unit_name ^ ".cmi") with
-    | filename, visibility when allow_hidden ->
+    match
+      Load_path.find_normalized_with_include_flags (unit_name ^ ".cmi")
+    with
+    | filename, include_flags when allow_hidden ->
       let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; visibility}
-    | filename, (Visible _ as visibility) ->
+      Some { filename; cmi; include_flags }
+    | filename, ({ visibility = Visible; _ } as include_flags) ->
       let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; visibility}
-    | _, Hidden
+      Some { filename; cmi; include_flags }
+    | _, { visibility = Hidden; _ }
     | exception Not_found -> None)
 end
 
@@ -109,7 +111,7 @@ type import = {
   imp_raw_sign : Signature_with_global_bindings.t;
   imp_filename : string;
   imp_uid : Shape.Uid.t;
-  imp_visibility: Load_path.visibility;
+  imp_include_flags: Load_path.include_flags;
   imp_crcs : Import_info.Intf.t array;
   imp_flags : Cmi_format.pers_flags list;
   imp_cmi_name : CU.Name.t;
@@ -369,7 +371,8 @@ let register_pers_for_short_paths penv modname ps components =
   in
   (* CR parameterized modules: [depends] and [alias_depends] are missing instantiation. *)
   Short_paths.Basis.load (short_paths_basis penv) modname
-    ~depends ~alias_depends desc ps.ps_name_info.pn_import.imp_visibility deprecated
+    ~depends ~alias_depends desc ps.ps_name_info.pn_import.imp_include_flags.visibility
+    deprecated
 (* Reading persistent structures from .cmi files *)
 
 let save_import penv crc modname impl flags filename =
@@ -387,7 +390,7 @@ let save_import penv crc modname impl flags filename =
    this .cmi. *)
 
 let acknowledge_import penv ~check modname pers_sig =
-  let { Persistent_signature.filename; cmi; visibility } = pers_sig in
+  let { Persistent_signature.filename; cmi; include_flags } = pers_sig in
   let found_name = cmi.cmi_name in
   let kind = cmi.cmi_kind in
   let params = cmi.cmi_params in
@@ -425,7 +428,7 @@ let acknowledge_import penv ~check modname pers_sig =
       imp_raw_sign = sign;
       imp_filename = filename;
       imp_uid = uid;
-      imp_visibility = visibility;
+      imp_include_flags = include_flags;
       imp_crcs = crcs;
       imp_flags = flags;
       imp_cmi_name = found_name;
@@ -468,14 +471,15 @@ let read_import penv ~check modname cmi =
   let cmi = Cmi_cache.read filename in
   let pers_sig =
     { Persistent_signature.filename; cmi;
-      visibility = Visible { cmx_guaranteed = false } }
+      include_flags =
+        { visibility = Visible; cmx_guaranteed = false } }
   in
   acknowledge_import penv ~check modname pers_sig
 
 let check_visibility ~allow_hidden imp =
-  match imp.imp_visibility with
+  match imp.imp_include_flags.visibility with
   | Hidden when not allow_hidden -> raise Not_found
-  | Hidden | Visible _ -> ()
+  | Hidden | Visible -> ()
 
 let find_import ~allow_hidden penv ~check modname =
   let {imports; _} = penv in
@@ -768,21 +772,6 @@ and acknowledge_new_pers_name penv check global_name global import =
   let pn_sign =
     let signature, staticity = sign.sign in
     let mode = Mode.With_regionality.disallow_right (mode_pers_mod staticity) in
-    let mode =
-      match import.imp_visibility with
-      | Visible { cmx_guaranteed = true } ->
-        mode
-      | Visible { cmx_guaranteed = false } | Hidden ->
-        (* Without a guaranteed [.cmx], the unit is not available for
-           compile-time evaluation, so its staticity is forced to [Dynamic]
-           regardless of what the [.cmi] claims. *)
-        Mode.With_regionality.join
-          [ mode;
-            Mode.With_regionality.min_with_monadic Staticity
-              (Mode.Staticity.of_const
-                 ~hint:(Cmx_not_guaranteed import.imp_impl)
-                 Mode.Staticity.Dynamic) ]
-    in
     signature, mode
   in
   let pn = { pn_import = import;
@@ -803,10 +792,9 @@ and find_pers_name ~allow_hidden penv ~check name ~allow_excess_args =
       let import = find_import ~allow_hidden penv ~check unit_name in
       acknowledge_pers_name penv check name import ~allow_excess_args
 
-let read_pers_name penv check name filename =
-  let unit_name = CU.Name.of_head_of_global_name name in
-  let import = read_import penv ~check unit_name filename in
-  acknowledge_pers_name penv check name import
+let read_pers_name penv check intf filename =
+  let import = read_import penv ~check intf filename in
+  acknowledge_pers_name penv check (CU.Name.to_global_name intf) import
 
 let normalize_global_name penv modname =
   let new_modname =
@@ -871,9 +859,10 @@ let make_binding penv (global : Global_module.t) (impl : CU.t option) : binding 
       match global.visible_args with
       | [] ->
           (* Make sure the names are consistent up to the pack prefix *)
-          assert (Global_module.Name.equal
-                    (unit_from_cmi |> CU.to_global_name_without_prefix)
-                    name);
+          assert (CU.Name.equal
+                    (CU.name unit_from_cmi)
+                    (CU.Name.of_head_of_global_name name));
+          assert (not (CU.is_instance unit_from_cmi));
           unit_from_cmi
       | _ ->
           (* Make sure the unit isn't supposed to be packed *)
@@ -903,7 +892,21 @@ let acknowledge_new_pers_struct penv modname pers_name val_of_pers_sig short_pat
   let {persistent_structures; locals_bound_to_runtime_parameters; _} = penv in
   let import = pers_name.pn_import in
   let global = pers_name.pn_global in
-  let (_, mode) as sign = pers_name.pn_sign in
+  let signature, mode = pers_name.pn_sign in
+  let mode =
+    if import.imp_include_flags.cmx_guaranteed then mode
+    else
+      (* Without a guaranteed [.cmx], the unit is not available for
+         compile-time evaluation, so its staticity is forced to [Dynamic]
+         regardless of what the [.cmi] claims. *)
+      Mode.With_regionality.join
+        [ mode;
+          Mode.With_regionality.min_with_monadic Staticity
+            (Mode.Staticity.of_const
+               ~hint:(Cmx_not_guaranteed import.imp_impl)
+               Mode.Staticity.Dynamic) ]
+  in
+  let sign = signature, mode in
   let is_param = import.imp_is_param in
   let impl = import.imp_impl in
   let filename = import.imp_filename in
@@ -962,9 +965,9 @@ let acknowledge_pers_struct penv modname pers_name val_of_pers_sig short_path_co
     Hashtbl.add persistent_structures modname { ps with ps_canonical = false };
   ps
 
-let read_pers_struct penv check modname cmi =
+let read_pers_struct penv check intf cmi =
   let pers_name =
-    read_pers_name penv check modname cmi ~allow_excess_args:false
+    read_pers_name penv check intf cmi ~allow_excess_args:false
   in
   pers_name.pn_sign
 
@@ -1056,10 +1059,10 @@ let check_pers_struct ~allow_hidden penv f1 f2 ~loc name =
       let warn = Warnings.No_cmi_file(name_as_string, Some msg) in
         Location.prerr_warning loc warn
 
-let read penv modname a =
-  read_pers_struct penv true modname a
+let read penv intf a =
+  read_pers_struct penv true intf a
 
-let read_cmi_file penv filename =
+let read_cmi_file penv ~cmx_guaranteed filename =
   let cmi = Cmi_cache.read filename in
   let unit_name = cmi.cmi_name in
   let modname = CU.Name.to_global_name unit_name in
@@ -1067,7 +1070,8 @@ let read_cmi_file penv filename =
   (* Register as hidden so that direct user-code references to the module
      are still reported as unbound; only transitive lookups can reach it. *)
   let pers_sig =
-    { Persistent_signature.filename; cmi; visibility = Load_path.Hidden }
+    { Persistent_signature.filename; cmi;
+      include_flags = { visibility = Hidden; cmx_guaranteed } }
   in
   let import = acknowledge_import penv ~check:true unit_name pers_sig in
   let pers_name =

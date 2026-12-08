@@ -400,6 +400,7 @@ module History = struct
     | Module_inclusion
     | Module_open
     | Module_argument
+    | Unannotated_newtype of string
 
   (* For sort variables that are in the "legacy" position
      on the jkind lattice, defaulting exactly to [value]. *)
@@ -466,6 +467,8 @@ module History = struct
     | Class_field
     | Boxed_record
     | Boxed_variant
+    | Unboxed_variant
+    | At_at_unboxed_record
     | Boxed
     | Extensible_variant
     | Primitive of Ident.t

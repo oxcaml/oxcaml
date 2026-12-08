@@ -26,11 +26,14 @@ parsing/parse.mli merlin-exclude
 
 typing/cmt2annot.ml* merlin-exclude
 
+utils/action_trace.ml* merlin-exclude
 utils/arg_helper.ml* merlin-exclude
 utils/arrayset.ml* merlin-exclude
 utils/binutils.ml* merlin-exclude
 utils/ccomp.ml* merlin-exclude
 utils/clflags.ml* merlin-exclude
+utils/compression.ml merlin-exclude
+utils/compression.mli merlin-exclude
 utils/config.*.ml* merlin-exclude
 utils/debug.ml* merlin-exclude
 utils/domainstate.ml*.c merlin-exclude
@@ -48,7 +51,8 @@ utils/strongly_connected_components.ml* merlin-exclude
 utils/structured_mangling.ml* merlin-exclude
 utils/symbol.ml* merlin-exclude
 utils/target_system.ml* merlin-exclude
-utils/targetint.ml* merlin-exclude
 utils/terminfo.ml* merlin-exclude
 utils/id_counter.ml merlin-exclude
 utils/id_counter.mli merlin-exclude
+file_formats/laws_data.ml merlin-exclude
+file_formats/laws_data.mli merlin-exclude

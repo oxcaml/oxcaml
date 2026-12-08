@@ -461,11 +461,19 @@ module Simplify_int_conv_naked_int64 = Make_simplify_int_conv (A.For_int64s)
 module Simplify_int_conv_naked_nativeint =
   Make_simplify_int_conv (A.For_nativeints)
 
-let simplify_boolean_not dacc ~original_term ~arg:_ ~arg_ty ~result_var =
+let simplify_boolean_not (repr : P.boolean_representation) dacc ~original_term
+    ~arg:_ ~arg_ty ~result_var =
   let denv = DA.denv dacc in
   let typing_env = DE.typing_env denv in
   let machine_width = DE.machine_width denv in
-  let proof = T.meet_equals_tagged_immediates typing_env arg_ty in
+  let proof, these_immediates =
+    match repr with
+    | Tagged_bool ->
+      ( T.meet_equals_tagged_immediates typing_env arg_ty,
+        T.these_tagged_immediates )
+    | Naked_bool ->
+      T.meet_naked_immediates typing_env arg_ty, T.these_naked_immediates
+  in
   match proof with
   | Known_result imms ->
     let imms =
@@ -482,21 +490,18 @@ let simplify_boolean_not dacc ~original_term ~arg:_ ~arg_ty ~result_var =
     if Target_ocaml_int.Set.is_empty imms
     then SPR.create_invalid dacc
     else
-      let ty = T.these_tagged_immediates imms in
+      let ty = these_immediates imms in
       let dacc = DA.add_variable dacc result_var ty in
       SPR.create original_term ~try_reify:true dacc
   | Need_meet ->
     (* CR-someday mshinwell: This could say something like (in the type) "when
        the input is 0, the value is 1" and vice-versa. *)
-    let machine_width = DE.machine_width denv in
-    let ty =
-      T.these_tagged_immediates (Target_ocaml_int.all_bools machine_width)
-    in
+    let ty = these_immediates (Target_ocaml_int.all_bools machine_width) in
     let dacc = DA.add_variable dacc result_var ty in
     SPR.create original_term ~try_reify:false dacc
   | Invalid -> SPR.create_invalid dacc
 
-module Make_simplify_reinterpret_64_bit_word (P : sig
+module Make_simplify_reinterpret_word (P : sig
   module Src : Container_types.S
 
   module Dst : Container_types.S
@@ -508,9 +513,12 @@ module Make_simplify_reinterpret_64_bit_word (P : sig
   val these : Dst.Set.t -> T.t
 
   val any_dst : T.t
+
+  (* The primitive, if any, that undoes this one for every possible input. *)
+  val inverse : Flambda_primitive.unary_primitive option
 end) =
 struct
-  let simplify dacc ~original_term ~arg:_ ~arg_ty ~result_var =
+  let simplify dacc ~original_term ~arg ~arg_ty ~result_var =
     let denv = DA.denv dacc in
     let typing_env = DE.typing_env denv in
     let machine_width = DE.machine_width denv in
@@ -527,12 +535,23 @@ struct
       SPR.create original_term ~try_reify:true dacc
     | Need_meet ->
       let dacc = DA.add_variable dacc result_var P.any_dst in
+      let dacc =
+        match P.inverse with
+        | None -> dacc
+        | Some inverse ->
+          DA.map_denv dacc ~f:(fun denv ->
+              DE.add_cse denv
+                (Flambda_primitive.Eligible_for_cse.create_exn
+                   (Unary (inverse, Simple.var (Bound_var.var result_var))))
+                ~bound_to:arg
+                ~name_mode:(Bound_var.name_mode result_var))
+      in
       SPR.create original_term ~try_reify:false dacc
     | Invalid -> SPR.create_invalid dacc
 end
 
 module Simplify_reinterpret_unboxed_int64_as_unboxed_float64 =
-Make_simplify_reinterpret_64_bit_word (struct
+Make_simplify_reinterpret_word (struct
   module Src = Int64
   module Dst = Float
 
@@ -543,10 +562,13 @@ Make_simplify_reinterpret_64_bit_word (struct
   let these = T.these_naked_floats
 
   let any_dst = T.any_naked_float
+
+  let inverse =
+    Some (P.Reinterpret_64_bit_word Unboxed_float64_as_unboxed_int64)
 end)
 
 module Simplify_reinterpret_unboxed_float64_as_unboxed_int64 =
-Make_simplify_reinterpret_64_bit_word (struct
+Make_simplify_reinterpret_word (struct
   module Src = Float
   module Dst = Int64
 
@@ -557,10 +579,13 @@ Make_simplify_reinterpret_64_bit_word (struct
   let these = T.these_naked_int64s
 
   let any_dst = T.any_naked_int64
+
+  let inverse =
+    Some (P.Reinterpret_64_bit_word Unboxed_int64_as_unboxed_float64)
 end)
 
 module Simplify_reinterpret_unboxed_int64_as_tagged_int63 =
-Make_simplify_reinterpret_64_bit_word (struct
+Make_simplify_reinterpret_word (struct
   module Src = Int64
   module Dst = Target_ocaml_int
 
@@ -575,10 +600,13 @@ Make_simplify_reinterpret_64_bit_word (struct
   let these = T.these_tagged_immediates
 
   let any_dst = T.any_tagged_immediate
+
+  (* No inverse, since tagging loses the least significant bit of the int64. *)
+  let inverse = None
 end)
 
 module Simplify_reinterpret_tagged_int63_as_unboxed_int64 =
-Make_simplify_reinterpret_64_bit_word (struct
+Make_simplify_reinterpret_word (struct
   module Src = Target_ocaml_int
   module Dst = Int64
 
@@ -592,6 +620,42 @@ Make_simplify_reinterpret_64_bit_word (struct
   let these = T.these_naked_int64s
 
   let any_dst = T.any_naked_int64
+
+  let inverse = Some (P.Reinterpret_64_bit_word Unboxed_int64_as_tagged_int63)
+end)
+
+module Simplify_reinterpret_unboxed_int32_as_unboxed_float32 =
+Make_simplify_reinterpret_word (struct
+  module Src = Int32
+  module Dst = Float32
+
+  let prover = T.meet_naked_int32s
+
+  let convert ~machine_width:_ = Float32.of_bits
+
+  let these = T.these_naked_float32s
+
+  let any_dst = T.any_naked_float32
+
+  let inverse =
+    Some (P.Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32)
+end)
+
+module Simplify_reinterpret_unboxed_float32_as_unboxed_int32 =
+Make_simplify_reinterpret_word (struct
+  module Src = Float32
+  module Dst = Int32
+
+  let prover = T.meet_naked_float32s
+
+  let convert ~machine_width:_ = Float32.to_bits
+
+  let these = T.these_naked_int32s
+
+  let any_dst = T.any_naked_int32
+
+  let inverse =
+    Some (P.Reinterpret_32_bit_word Unboxed_int32_as_unboxed_float32)
 end)
 
 let simplify_reinterpret_64_bit_word (reinterpret : P.Reinterpret_64_bit_word.t)
@@ -608,6 +672,16 @@ let simplify_reinterpret_64_bit_word (reinterpret : P.Reinterpret_64_bit_word.t)
       ~original_term ~arg ~arg_ty ~result_var
   | Tagged_int63_as_unboxed_int64 ->
     Simplify_reinterpret_tagged_int63_as_unboxed_int64.simplify dacc
+      ~original_term ~arg ~arg_ty ~result_var
+
+let simplify_reinterpret_32_bit_word (reinterpret : P.Reinterpret_32_bit_word.t)
+    dacc ~original_term ~arg ~arg_ty ~result_var =
+  match reinterpret with
+  | Unboxed_int32_as_unboxed_float32 ->
+    Simplify_reinterpret_unboxed_int32_as_unboxed_float32.simplify dacc
+      ~original_term ~arg ~arg_ty ~result_var
+  | Unboxed_float32_as_unboxed_int32 ->
+    Simplify_reinterpret_unboxed_float32_as_unboxed_int32.simplify dacc
       ~original_term ~arg ~arg_ty ~result_var
 
 module Make_simplify_float_arith_op (FP : sig
@@ -1054,9 +1128,11 @@ let simplify_unary_primitive dacc original_prim (prim : P.unary_primitive) ~arg
       | Naked_int32 -> Simplify_int_conv_naked_int32.simplify ~dst
       | Naked_int64 -> Simplify_int_conv_naked_int64.simplify ~dst
       | Naked_nativeint -> Simplify_int_conv_naked_nativeint.simplify ~dst)
-    | Boolean_not -> simplify_boolean_not
+    | Boolean_not repr -> simplify_boolean_not repr
     | Reinterpret_64_bit_word reinterpret ->
       simplify_reinterpret_64_bit_word reinterpret
+    | Reinterpret_32_bit_word reinterpret ->
+      simplify_reinterpret_32_bit_word reinterpret
     | Reinterpret_boxed_vector -> simplify_reinterpret_boxed_vector
     | Is_boxed_float -> simplify_is_boxed_float
     | Is_flat_float_array -> simplify_is_flat_float_array

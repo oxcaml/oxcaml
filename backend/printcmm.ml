@@ -36,6 +36,9 @@ let machtype_component ppf (ty : machtype_component) =
   | Val -> fprintf ppf "val"
   | Addr -> fprintf ppf "addr"
   | Int -> fprintf ppf "int"
+  | Static_block -> fprintf ppf "static_block"
+  | Code_pointer -> fprintf ppf "code_pointer"
+  | Out_of_heap_data_pointer -> fprintf ppf "out_of_heap_data_pointer"
   | Float -> fprintf ppf "float"
   | Vec128 -> fprintf ppf "vec128"
   | Vec256 -> fprintf ppf "vec256"
@@ -154,6 +157,9 @@ let chunk = function
   | Fivetwelve_unaligned -> "unaligned vec512"
   | Fivetwelve_aligned -> "aligned vec512"
   | Word_int -> "int"
+  | Word_static_block -> "static_block"
+  | Word_code_pointer -> "code_pointer"
+  | Word_out_of_heap_data_pointer -> "out_of_heap_data_pointer"
   | Word_mask -> "mask"
   | Word_val -> "val"
   | Single { reg = Float64 } -> "float32_as_float64"
@@ -261,7 +267,8 @@ let static_cast : Cmm.static_cast -> string = function
   | V512_of_scalar ty -> Printf.sprintf "scalar->%s" (vec512_name ty)
 
 let operation d = function
-  | Capply { result_type = _ty; region = _; callees = _ } -> "app" ^ location d
+  | Capply { result_type = _ty; region = _; callees = _; returns = _ } ->
+    "app" ^ location d
   | Cextcall { func = lbl; _ } ->
     Printf.sprintf "extcall \"%s\"%s" lbl (location d)
   | Cload { memory_chunk; mutability; is_atomic } -> (
@@ -303,6 +310,7 @@ let operation d = function
   | Ccmpi c -> integer_comparison c
   | Caddv -> "+v"
   | Cadda -> "+a"
+  | Cadd_pointer -> "+p"
   | Cnegf Float64 -> "~f"
   | Cabsf Float64 -> "absf"
   | Caddf Float64 -> "+f"
@@ -342,6 +350,7 @@ let operation d = function
   | Cdls_get -> "dls_get"
   | Ctls_get -> "tls_get"
   | Cdomain_index -> "domain_index"
+  | Cthread_self_id -> "thread_self_id"
   | Cpoll -> "poll"
   | Cpause -> "pause"
 
@@ -362,10 +371,11 @@ let rec expr ppf = function
     fprintf ppf "%016Lx:%016Lx:%016Lx:%016Lx:%016Lx:%016Lx:%016Lx:%016Lx" word7
       word6 word5 word4 word3 word2 word1 word0
   | Cconst_mask (n, _dbg) -> fprintf ppf "mask:%016Lx" n
-  | Cconst_float32 (n, _dbg) -> fprintf ppf "%Fs" n
+  | Cconst_float32 (n, _dbg) -> fprintf ppf "%Fs" (Int32.float_of_bits n)
   | Cconst_float (n, _dbg) -> fprintf ppf "%F" n
   | Cconst_symbol (s, _dbg) ->
-    fprintf ppf "%a:\"%s\"" is_global s.sym_global s.sym_name
+    fprintf ppf "%a:\"%s\":%a" is_global s.sym_global s.sym_name machtype
+      s.sym_type
   | Cvar id -> V.print ppf id
   | Clet (id, def, (Clet (_, _, _) as body)) ->
     let print_binding id ppf def =
@@ -416,7 +426,9 @@ let rec expr ppf = function
         fprintf ppf "@[<2>(%s" (operation dbg op);
         List.iter (fun e -> fprintf ppf "@ %a" expr e) el;
         (match[@warning "-4"] op with
-        | Capply { result_type = mty; _ } -> fprintf ppf "@ %a" machtype mty
+        | Capply { result_type = mty; returns; _ } ->
+          fprintf ppf "@ %a" machtype mty;
+          if not returns then fprintf ppf "@ ->."
         | Cextcall
             { ty;
               ty_args;
@@ -552,15 +564,15 @@ let fundecl ppf f =
         sequence f.fun_body)
 
 let data_item ppf = function
-  | Cdefine_symbol { sym_name; sym_global = Local } ->
+  | Cdefine_symbol { sym_name; sym_global = Local; _ } ->
     fprintf ppf "\"%s\":" sym_name
-  | Cdefine_symbol { sym_name; sym_global = Global } ->
+  | Cdefine_symbol { sym_name; sym_global = Global; _ } ->
     fprintf ppf "global \"%s\":" sym_name
   | Cint8 n -> fprintf ppf "byte %i" n
   | Cint16 n -> fprintf ppf "int16 %i" n
   | Cint32 n -> fprintf ppf "int32 %s" (Nativeint.to_string n)
   | Cint n -> fprintf ppf "int %s" (Nativeint.to_string n)
-  | Csingle f -> fprintf ppf "single %F" f
+  | Csingle bits -> fprintf ppf "single %F" (Int32.float_of_bits bits)
   | Cdouble f -> fprintf ppf "double %F" f
   | Cvec128 { word0; word1 } ->
     fprintf ppf "vec128 %s:%s" (Int64.to_string word1) (Int64.to_string word0)

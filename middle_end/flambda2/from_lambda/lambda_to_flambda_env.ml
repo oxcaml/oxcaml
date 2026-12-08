@@ -91,7 +91,8 @@ type t =
     region_closure_continuations :
       region_closure_continuation Region_stack_element.Map.t;
     my_alloc_region : Ident.t;
-    ident_stamp_upon_starting : int
+    ident_stamp_upon_starting : int;
+    fdo : (Fdo_function_naming.Context.t * Fdo_instrumentation.t) option
   }
 
 let create ~current_unit ~machine_width ~return_continuation ~exn_continuation
@@ -117,10 +118,53 @@ let create ~current_unit ~machine_width ~return_continuation ~exn_continuation
       Continuation.Map.singleton return_continuation [];
     region_closure_continuations = Region_stack_element.Map.empty;
     my_alloc_region;
-    ident_stamp_upon_starting
+    ident_stamp_upon_starting;
+    fdo = None
   }
 
 let current_unit t = t.current_unit
+
+let fdo_enter_toplevel t module_initializer =
+  if Flambda_features.fdo_counters ()
+  then
+    let fdo =
+      ( Fdo_function_naming.Context.toplevel t.current_unit,
+        Fdo_instrumentation.create
+          ~function_:(Fdo_function_naming.toplevel_function t.current_unit)
+          ~body_hash:(Fdo_body_hash.of_toplevel module_initializer) )
+    in
+    { t with fdo = Some fdo }
+  else t
+
+let fdo_enter_function t ~parent ~binder fn =
+  let fdo =
+    Option.map
+      (fun (naming_context, _) ->
+        let function_, naming_context =
+          Fdo_function_naming.of_function naming_context ~binder fn
+        in
+        ( naming_context,
+          Fdo_instrumentation.create ~function_
+            ~body_hash:(Fdo_body_hash.of_function fn) ))
+      parent.fdo
+  in
+  { t with fdo }
+
+let fdo_entry_annotation t =
+  Option.fold ~none:Fdo_annotation.With_body_hash.empty
+    ~some:(fun (_, instrumentation) ->
+      Fdo_instrumentation.entry_annotation instrumentation)
+    t.fdo
+
+let fdo_call_counter t loc =
+  Option.map
+    (fun (_, instrumentation) -> Fdo_instrumentation.call instrumentation loc)
+    t.fdo
+
+let fdo_branch_counters t n =
+  match t.fdo with
+  | None -> Array.make n Fdo_annotation.empty
+  | Some (_, instrumentation) -> Fdo_instrumentation.branches instrumentation n
 
 let machine_width t = t.machine_width
 

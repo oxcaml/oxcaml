@@ -183,8 +183,6 @@ type simplify_function_body_result =
     dacc_after_body : DA.t;
     free_names_of_code : NO.t;
     return_cont_uses : Continuation_uses.t option;
-    is_my_closure_used : bool;
-    recursive : Recursive.t;
     uacc_after_upwards_traversal : UA.t
   }
 
@@ -246,30 +244,16 @@ let simplify_function_body context ~outer_dacc function_slot_opt
         (DA.continuation_uses_env dacc_after_body)
         return_continuation
     in
-    let free_names_of_body = UA.name_occurrences uacc in
     let body_is_cold = RE.is_cold body in
     let params_and_body =
-      RE.Function_params_and_body.create ~free_names_of_body
-        ~return_continuation ~exn_continuation params ~body ~my_closure
-        ~my_alloc_mode ~my_depth
+      RE.Function_params_and_body.create ~return_continuation ~exn_continuation
+        params ~body ~my_closure ~my_alloc_mode ~my_depth
     in
-    let is_my_closure_used = NO.mem_var free_names_of_body my_closure in
     let previously_free_depth_variables =
       NO.create_variables (C.previously_free_depth_variables context) NM.normal
     in
-    let recursive : Recursive.t =
-      if Name_occurrences.mem_var free_names_of_body my_depth
-      then Recursive
-      else Non_recursive
-    in
     let free_names_of_code =
-      free_names_of_body
-      |> NO.remove_continuation ~continuation:return_continuation
-      |> NO.remove_continuation ~continuation:exn_continuation
-      |> NO.remove_var ~var:my_closure
-      |> NO.diff ~without:(Alloc_mode.For_applications.free_names my_alloc_mode)
-      |> NO.remove_var ~var:my_depth
-      |> NO.diff ~without:(Bound_parameters.free_names params)
+      RE.Function_params_and_body.free_names params_and_body
       |> NO.diff ~without:previously_free_depth_variables
     in
     if
@@ -294,8 +278,6 @@ let simplify_function_body context ~outer_dacc function_slot_opt
       dacc_after_body;
       free_names_of_code;
       return_cont_uses;
-      is_my_closure_used;
-      recursive;
       uacc_after_upwards_traversal = uacc
     }
   | exception Misc.Fatal_error ->
@@ -377,8 +359,14 @@ type simplify_function_result =
     should_resimplify : bool
   }
 
-let simplify_function0 context ~outer_dacc function_slot_opt code_id code
-    ~closure_bound_names_inside_function =
+(* [original_dbg] is the debuginfo of the code before its first run in
+   [context] ([code] may come from a previous run), and [dbg] is the debuginfo
+   of the simplified code. *)
+(* CR vlaviron: Ideally the debuginfo should be associated to the set of
+   closures, not the code, but at the moment To_cmm looks at the debuginfo of
+   the code to compute the debuginfo of the set of closures allocation. *)
+let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
+    code_id code ~closure_bound_names_inside_function =
   let original_outer_dacc = outer_dacc in
   let denv_prior_to_sets = C.dacc_prior_to_sets context |> DA.denv in
   let inlining_arguments_from_denv =
@@ -386,7 +374,7 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
   in
   let absolute_history, relative_history =
     DE.inlining_history_tracker denv_prior_to_sets
-    |> Inlining_history.Tracker.fundecl ~dbg:(Code.dbg code)
+    |> Inlining_history.Tracker.fundecl ~dbg:original_dbg
          ~function_relative_history:(Code.relative_history code)
          ~name:
            (match function_slot_opt with
@@ -424,8 +412,6 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
         dacc_after_body;
         free_names_of_code;
         return_cont_uses;
-        is_my_closure_used;
-        recursive;
         uacc_after_upwards_traversal
       } =
     Function_params_and_body.pattern_match
@@ -435,12 +421,16 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
            ~closure_bound_names_inside_function ~inlining_arguments
            ~absolute_history code_id code)
   in
+  let recursive = RE.Function_params_and_body.recursive params_and_body in
+  let is_my_closure_used =
+    RE.Function_params_and_body.is_my_closure_used params_and_body
+  in
   let should_resimplify = UA.resimplify uacc_after_upwards_traversal in
   let outer_dacc, lifted_consts_this_function =
     extract_accumulators_from_function outer_dacc ~dacc_after_body
       ~uacc_after_upwards_traversal
   in
-  let cost_metrics = UA.cost_metrics uacc_after_upwards_traversal in
+  let cost_metrics = RE.Function_params_and_body.cost_metrics params_and_body in
   let old_code_id = code_id in
   let code_id, newer_version_of =
     match
@@ -503,11 +493,6 @@ let simplify_function0 context ~outer_dacc function_slot_opt code_id code
     | Default_loopify_and_not_tailrec -> Never_loopify
   in
   let code_const, new_code =
-    (* CR vlaviron: Ideally the debuginfo should be associated to the set of
-       closures, not the code, but at the moment To_cmm looks at the debuginfo
-       of the code to compute the debuginfo of the set of closures
-       allocation. *)
-    let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) (Code.dbg code) in
     let cold = Code.cold code || body_is_cold in
     Rebuilt_static_const.create_code
       (DA.are_rebuilding_terms dacc_after_body)
@@ -589,10 +574,13 @@ let simplify_function context ~outer_dacc function_slot code_id
     | Code_present code
       when (not (Code.stub code))
            || C.stub_can_be_simplified (DA.denv outer_dacc) ->
+      let original_dbg = Code.dbg code in
+      let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) original_dbg in
       let rec run ~outer_dacc ~code count =
         let { code_id; code = new_code; outer_dacc; should_resimplify } =
-          simplify_function0 context ~outer_dacc (Some function_slot) code_id
-            code ~closure_bound_names_inside_function
+          simplify_function0 context ~outer_dacc ~original_dbg ~dbg
+            (Some function_slot) code_id code
+            ~closure_bound_names_inside_function
         in
         match new_code with
         | None -> code_id, outer_dacc
@@ -1220,8 +1208,10 @@ let simplify_static_stub_function dacc code ~all_code ~simplify_function_body =
     Function_slot.Map.empty
   in
   let { code_id = _; code; outer_dacc; should_resimplify = _ } =
-    simplify_function0 context ~outer_dacc:dacc None (Code.code_id code) code
-      ~closure_bound_names_inside_function
+    let original_dbg = Code.dbg code in
+    simplify_function0 context ~outer_dacc:dacc ~original_dbg
+      ~dbg:(DE.add_inlined_debuginfo (DA.denv dacc) original_dbg)
+      None (Code.code_id code) code ~closure_bound_names_inside_function
   in
   let code =
     match code with

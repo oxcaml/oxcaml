@@ -192,8 +192,11 @@ val mod_int :
 (** unsigned remainder of two register-width integers *)
 val unsigned_mod_int : expression -> expression -> Debuginfo.t -> expression
 
-(** Boolean negation *)
+(** Boolean negation of a tagged boolean *)
 val mk_not : Debuginfo.t -> expression -> expression
+
+(** Boolean negation of an untagged boolean (0 or 1) *)
+val mk_not_untagged : Debuginfo.t -> expression -> expression
 
 (** Conditional selection: [ifso] when [cond] is non-zero, [ifnot] otherwise.
     Both arms are always evaluated. Simplifies away the conditional move when
@@ -412,9 +415,6 @@ module Extended_machtype : sig
 
   val typ_mask : t
 
-  (** Conversion from a normal Cmm machtype. *)
-  val of_machtype : machtype -> t
-
   (** Conversion from a Lambda layout. *)
   val of_layout : Lambda.layout -> t
 
@@ -429,8 +429,14 @@ end
 
 (** Allocations *)
 
-(** Allocate a block of regular values with the given tag *)
+(** Allocate a block of regular values with the given tag.
+
+    When [strict_init] is true, the result of the allocation is not allowed to
+    be exposed to the GC before initialization is complete. This is currently
+    used for closures, where the start-of-env field has to be set to its correct
+    value before the block is published. *)
 val make_alloc :
+  strict_init:bool ->
   mode:Cmm.Alloc_mode.t ->
   Debuginfo.t ->
   tag:int ->
@@ -462,8 +468,11 @@ val make_closure_alloc :
 
 (** Allocate an mixed block of the corresponding tag and scannable prefix size.
     The [memory_chunk] list should give the memory_chunk corresponding to each
-    element from the [expression] list. *)
+    element from the [expression] list.
+
+    See {!make_alloc} for information about [~strict_init]. *)
 val make_mixed_alloc :
+  strict_init:bool ->
   mode:Cmm.Alloc_mode.t ->
   Debuginfo.t ->
   tag:int ->
@@ -724,7 +733,7 @@ val transl_switch_clambda :
   Debuginfo.t ->
   expression ->
   int array ->
-  (expression * Branch_annotations.t) array ->
+  (expression * Debuginfo.t * Branch_annotations.t) array ->
   expression
 
 (** Method call : [send kind met obj args dbg]
@@ -745,6 +754,7 @@ val send :
   Extended_machtype.t list ->
   Extended_machtype.t ->
   Lambda.region_close * Cmx_format.return_mode ->
+  returns:bool ->
   Debuginfo.t ->
   expression
 
@@ -782,6 +792,9 @@ val code_segment_table : Compilation_unit.t list -> phrase
 (** Generate data for a predefined exception *)
 val predef_exception : int -> string -> phrase
 
+(** Generate data for a global string constant *)
+val emit_global_string_constant : string -> string -> phrase
+
 val plugin_header : Cmxs_format.dynunit list -> phrase
 
 (** Emit constant symbols *)
@@ -795,7 +808,7 @@ val cdefine_symbol : symbol -> data_item list
 val emit_block : symbol -> nativeint -> data_item list -> data_item list
 
 (** Emit specific kinds of constant blocks as data items *)
-val emit_float32_constant : symbol -> float -> data_item list -> data_item list
+val emit_float32_constant : symbol -> int32 -> data_item list -> data_item list
 
 val emit_float_constant : symbol -> float -> data_item list -> data_item list
 
@@ -843,7 +856,7 @@ val symbol : dbg:Debuginfo.t -> Cmm.symbol -> Cmm.expression
 val float : dbg:Debuginfo.t -> float -> expression
 
 (** Create a constant float32 expression. *)
-val float32 : dbg:Debuginfo.t -> float -> expression
+val float32 : dbg:Debuginfo.t -> int32 -> expression
 
 (** Create a constant int expression. *)
 val int : dbg:Debuginfo.t -> int -> expression
@@ -951,6 +964,10 @@ val asr_int_caml_raw : dbg:Debuginfo.t -> expression -> expression -> expression
 val int64_as_float : dbg:Debuginfo.t -> expression -> expression
 
 val float_as_int64 : dbg:Debuginfo.t -> expression -> expression
+
+val int32_as_float32 : dbg:Debuginfo.t -> expression -> expression
+
+val float32_as_int32 : dbg:Debuginfo.t -> expression -> expression
 
 (** Conversions functions between integers and floats. *)
 
@@ -1090,6 +1107,7 @@ val caml_modify_local :
     If a closure needs to be passed, it must be included in [args]. *)
 val direct_call :
   dbg:Debuginfo.t ->
+  returns:bool ->
   machtype ->
   Lambda.region_close ->
   symbol ->
@@ -1099,6 +1117,7 @@ val direct_call :
 (** Same as {!direct_call} but for an indirect call. *)
 val indirect_call :
   dbg:Debuginfo.t ->
+  returns:bool ->
   Extended_machtype.t ->
   Lambda.region_close ->
   Cmx_format.return_mode ->
@@ -1111,6 +1130,7 @@ val indirect_call :
     application (since this enables a few optimisations). *)
 val indirect_full_call :
   dbg:Debuginfo.t ->
+  returns:bool ->
   Extended_machtype.t ->
   Lambda.region_close ->
   expression ->
@@ -1153,7 +1173,7 @@ val cint : nativeint -> data_item
 val cint32 : int32 -> data_item
 
 (** Static float32. *)
-val cfloat32 : float -> data_item
+val cfloat32 : int32 -> data_item
 
 (** Static float. *)
 val cfloat : float -> data_item
@@ -1243,7 +1263,7 @@ val emit_divide_by_zero_message : unit -> Cmm.phrase list
 
 val emit_gc_roots_table : symbols:symbol list -> phrase list -> phrase list
 
-val perform : dbg:Debuginfo.t -> expression -> expression
+val perform : dbg:Debuginfo.t -> returns:bool -> expression -> expression
 
 val with_stack :
   dbg:Debuginfo.t ->
@@ -1252,6 +1272,7 @@ val with_stack :
   effc:expression ->
   f:expression ->
   arg:expression ->
+  returns:bool ->
   expression
 
 val with_stack_preemptible :
@@ -1262,19 +1283,29 @@ val with_stack_preemptible :
   handle_tick:expression ->
   f:expression ->
   arg:expression ->
+  returns:bool ->
   expression
 
 val continue :
-  dbg:Debuginfo.t -> cont:expression -> value:expression -> expression
+  dbg:Debuginfo.t ->
+  cont:expression ->
+  value:expression ->
+  returns:bool ->
+  expression
 
 val discontinue :
-  dbg:Debuginfo.t -> cont:expression -> exn:expression -> expression
+  dbg:Debuginfo.t ->
+  cont:expression ->
+  exn:expression ->
+  returns:bool ->
+  expression
 
 val discontinue_with_backtrace :
   dbg:Debuginfo.t ->
   cont:expression ->
   exn:expression ->
   bt:expression ->
+  returns:bool ->
   expression
 
 val reperform :
@@ -1282,6 +1313,7 @@ val reperform :
   eff:expression ->
   cont:expression ->
   last_fiber:expression ->
+  returns:bool ->
   expression
 
 (* CR mshinwell: change unboxed scalar arrays to use mixed block (or similar)
@@ -1584,6 +1616,8 @@ val dls_get : dbg:Debuginfo.t -> expression
 val tls_get : dbg:Debuginfo.t -> expression
 
 val domain_index : dbg:Debuginfo.t -> expression
+
+val thread_self_id : dbg:Debuginfo.t -> expression
 
 val cpu_relax : dbg:Debuginfo.t -> expression
 

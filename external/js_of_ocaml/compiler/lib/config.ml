@@ -178,6 +178,13 @@ module Param = struct
   let inlining_limit =
     p ~name:"inlining-limit" ~desc:"set the size limit for inlining" (int 150)
 
+  let functor_inlining_limit =
+    p
+      ~name:"functor-inlining-limit"
+      ~desc:
+        "set the size limit for inlining functor-like functions"
+      (int 2000)
+
   let tailcall_max_depth =
     p
       ~name:"tc_depth"
@@ -189,6 +196,14 @@ module Param = struct
       ~name:"cst_depth"
       ~desc:"set the maximum depth of generated literal JavaScript values"
       (int 10)
+
+  let list_literal_max_length =
+    p
+      ~name:"list_depth"
+      ~desc:
+        "set the maximum number of list cells emitted as a nested JavaScript array \
+         literal; longer lists are built at runtime from a flat array"
+      (int 100)
 
   let merge_node_max =
     (* Above this many sibling merge-node branch targets, emit a flat

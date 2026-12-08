@@ -75,6 +75,7 @@ module IR : sig
       exn_continuation : exn_continuation;
       loc : Lambda.scoped_location;
       region_close : Lambda.region_close;
+      yielding : Lambda.yielding_kind;
       inlined : Lambda.inlined_attribute;
       probe : Lambda.probe;
       mode : Lambda.return_mode;
@@ -82,17 +83,22 @@ module IR : sig
       ghost_region : Ident.t option;
       alloc_region : Ident.t;
       args_arity : [`Complex] Flambda_arity.t;
-      return_arity : [`Complex] Flambda_arity.t
+      return_arity : [`Complex] Flambda_arity.t;
+      callsite_counter : Fdo_counter.t option
+    }
+
+  type switch_arm =
+    { cont : Continuation.t;
+      dbg : Debuginfo.t;
+      trap_action : trap_action option;
+      args : simple list;
+      annotations : Branch_annotations.t
     }
 
   type switch =
     { numconsts : int;
-      (* CR mshinwell: use record types *)
-      consts :
-        (int * Continuation.t * Debuginfo.t * trap_action option * simple list)
-        list;
-      failaction :
-        (Continuation.t * Debuginfo.t * trap_action option * simple list) option
+      consts : (int * switch_arm) list;
+      failaction : switch_arm option
     }
 
   val print_simple : Format.formatter -> simple -> unit
@@ -255,6 +261,10 @@ module Acc : sig
 
   val with_seen_a_function : t -> bool -> t
 
+  val needs_standard_library_default : t -> bool
+
+  val mark_needs_standard_library_default : t -> t
+
   val add_declared_symbol : symbol:Symbol.t -> constant:Static_const.t -> t -> t
 
   val add_lifted_set_of_closures :
@@ -380,6 +390,7 @@ module Function_decls : sig
       body:(Acc.t -> Env.t -> Acc.t * Flambda.Import.Expr.t) ->
       attr:Lambda.function_attribute ->
       loc:Lambda.scoped_location ->
+      fdo_entry_annotation:Fdo_annotation.With_body_hash.t ->
       free_idents_of_body:Ident.Set.t ->
       Recursive.t ->
       closure_alloc_mode:Lambda.locality_mode ->
@@ -438,6 +449,10 @@ module Function_decls : sig
     val stub : t -> bool
 
     val loc : t -> Lambda.scoped_location
+
+    (** The counters of the entry edge of the function's code and its body hash.
+    *)
+    val fdo_entry_annotation : t -> Fdo_annotation.With_body_hash.t
 
     val recursive : t -> Recursive.t
 

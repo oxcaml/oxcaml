@@ -784,6 +784,8 @@ static void domain_create(uintnat initial_minor_heap_wsize,
   /* [tls_state] is scanned directly in [caml_do_roots] and by the minor GC. */
   domain_state->tls_state = Atom(0) /* Empty array */;
 
+  domain_state->thread_id = caml_fresh_thread_id();
+
   // Must happen after taking the domain lock
   caml_enable_stack_caches(domain_state->stack_caches);
 
@@ -819,10 +821,10 @@ static void domain_create(uintnat initial_minor_heap_wsize,
 
   domain_state->local_roots = NULL;
 
+  domain_state->backtrace_pos = 0;
   domain_state->backtrace_buffer = NULL;
   /* This call may fail, but fatally so we don't need an error path */
   domain_root_register(&domain_state->backtrace_last_exn, Val_unit);
-  domain_state->backtrace_active = 0;
 
   domain_state->local_sp = 0;
   domain_state->local_top = NULL;
@@ -842,8 +844,9 @@ static void domain_create(uintnat initial_minor_heap_wsize,
 
   domain_state->parser_trace = 0;
 
-  if (caml_params->backtrace_enabled) {
-    caml_record_backtraces(1);
+  /* Copy the [backtrace_enabled] parameter to [backtrace_active] state once. */
+  if (domain_state->unique_id == 0 && caml_params->backtrace_enabled) {
+    caml_record_backtraces(true);
   }
 
   domain_state->raising_async_exn = 0;
@@ -1521,6 +1524,19 @@ CAMLprim value caml_ml_domain_index(value unit)
 {
   CAMLnoalloc;
   return Val_long(domain_self->id);
+}
+
+static atomic_uintnat next_thread_id = 0;
+
+CAMLexport value caml_fresh_thread_id(void)
+{
+  return Val_long(atomic_fetch_add(&next_thread_id, 1));
+}
+
+CAMLprim value caml_ml_thread_self_id(value unit)
+{
+  CAMLnoalloc;
+  return Caml_state->thread_id;
 }
 
 /* Global barrier implementation */

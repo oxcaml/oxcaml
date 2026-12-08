@@ -40,8 +40,11 @@ let tlambda_to_bytecode i tlambda =
     (fun { Lambda.code = tlambda; required_globals;
            main_module_block_format }  ->
        Builtin_attributes.warn_unused ();
+       if !Clflags.dump_tlambda then
+         Format.fprintf i.ppf_dump "%a@." Printlambda.lambda tlambda;
+       if Clflags.(should_stop_after Compiler_pass.Transl) then None
+       else
        tlambda
-       |> print_if i.ppf_dump Clflags.dump_tlambda Printlambda.lambda
        |> Slambda.eval
             ~cu_static_data:(fun _ ->
               Misc.fatal_errorf
@@ -56,12 +59,16 @@ let tlambda_to_bytecode i tlambda =
        |> Simplif.simplify_lambda_for_bytecode
        |> print_if i.ppf_dump Clflags.dump_lambda Printlambda.lambda
        |> Blambda_of_lambda.blambda_of_lambda
+            ~machine_width:
+              (if Sys.word_size = 64
+               then Target_system.Machine_width.Sixty_four
+               else Target_system.Machine_width.Thirty_two)
             ~compilation_unit:(Some i.module_name)
        |> print_if i.ppf_dump Clflags.dump_blambda Printblambda.blambda
        |> Bytegen.compile_implementation i.module_name
        |> print_if i.ppf_dump Clflags.dump_instr Printinstr.instrlist
        |> fun bytecode ->
-          bytecode, required_globals, main_module_block_format
+          Some (bytecode, required_globals, main_module_block_format)
     )
 
 let to_bytecode i Typedtree.{structure; coercion; argument_interface; _} =
@@ -77,20 +84,22 @@ let to_bytecode i Typedtree.{structure; coercion; argument_interface; _} =
     (Translmod.transl_implementation ~loc i.module_name)
   |> tlambda_to_bytecode i
 
-let emit_bytecode i
+let emit_bytecode i ~laws
       (bytecode, required_globals, main_module_block_format) =
   let cmo = Unit_info.cmo i.target in
   Misc.protect_output_to_file (Unit_info.Artifact.filename cmo) (fun oc ->
        bytecode
        |> Profile.(record ~accumulate:true generate)
          (Emitcode.to_file oc i.module_name cmo ~required_globals
-            ~main_module_block_format);
+            ~main_module_block_format ~laws);
     )
 
 let emit_lambda_program info program =
-  let bytecode = tlambda_to_bytecode info program in
-  if not (Clflags.should_stop_after Clflags.Compiler_pass.Lambda)
-  then emit_bytecode info bytecode
+  match tlambda_to_bytecode info program with
+  | Some bytecode
+    when not (Clflags.should_stop_after Clflags.Compiler_pass.Lambda) ->
+    emit_bytecode info ~laws:Laws_data.none bytecode
+  | Some _ | None -> ()
 
 type starting_point =
   | Parsing
@@ -116,8 +125,8 @@ let implementation_aux ~start_from ~source_file ~output_prefix
   match start_from with
   | Parsing ->
     let backend info typed =
-      let bytecode = to_bytecode info typed in
-      emit_bytecode info bytecode
+      let laws = Laws_gen.generate ~unit:info.module_name typed in
+      Option.iter (emit_bytecode info ~laws) (to_bytecode info typed)
     in
     Compile_common.implementation
       ~hook_parse_tree:Fun.id
@@ -136,8 +145,8 @@ let implementation_aux ~start_from ~source_file ~output_prefix
       Translmod.transl_instance info.module_name ~runtime_args
         ~main_module_block_repr
     in
-    let bytecode = tlambda_to_bytecode info impl in
-    emit_bytecode info bytecode
+    Option.iter (emit_bytecode info ~laws:Laws_data.none)
+      (tlambda_to_bytecode info impl)
 
 let implementation ~start_from ~source_file ~output_prefix ~keep_symbol_tables =
   let start_from = start_from |> starting_point_of_compiler_pass in

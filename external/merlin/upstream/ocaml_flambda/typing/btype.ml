@@ -486,7 +486,7 @@ let type_iterators_without_type_expr =
       Sig_value (_, vd, _)          -> it.it_value_description it vd
     | Sig_type (_, td, _, _)        -> it.it_type_declaration it td
     | Sig_typext (_, td, _, _)      -> it.it_extension_constructor it td
-    | Sig_module (_, _, md, _, _)   -> it.it_module_declaration it md
+    | Sig_module (_, _, md, _, _, _) -> it.it_module_declaration it md
     | Sig_modtype (_, mtd, _)       -> it.it_modtype_declaration it mtd
     | Sig_class (_, cd, _, _)       -> it.it_class_declaration it cd
     | Sig_class_type (_, ctd, _, _) -> it.it_class_type_declaration it ctd
@@ -535,7 +535,7 @@ let type_iterators_without_type_expr =
       Mty_ident p
     | Mty_alias p -> it.it_path p
     | Mty_signature sg -> it.it_signature it sg
-    | Mty_functor (p, mt, mm) ->
+    | Mty_functor (p, mt, mm, _) ->
         it.it_functor_param it p;
         it.it_module_type it mt;
         it.it_mode_expr mm
@@ -2262,7 +2262,7 @@ module Jkind0 = struct
         { base =
             Layout
               (Sort
-                 (Base Scannable,
+                 (Jkind_types.Sort.scannable,
                   { nullability = Non_null; separability = Non_float }));
           mod_bounds;
           with_bounds = No_with_bounds
@@ -2445,6 +2445,57 @@ module Jkind0 = struct
         (orphaned_type_var_list @ domain)
         (type_of_kind_list @ range)
 
+  let add_with_bounds_for_cstr ~decl_params ~type_apply ~get_free_vars
+    jkind_so_far cstr =
+    let cstr_arg_tys, cstr_arg_modalities =
+      match cstr.cd_args with
+      | Cstr_tuple args ->
+        List.fold_left
+          (fun (tys, ms) arg -> arg.ca_type :: tys, arg.ca_modalities :: ms)
+          ([], []) args
+      | Cstr_record lbls ->
+        List.fold_left
+          (fun (tys, ms) lbl -> lbl.ld_type :: tys, lbl.ld_modalities :: ms)
+          ([], []) lbls
+    in
+    let extra_substs =
+      gadt_payload_subst
+        ~projected_params:decl_params ~cstr_res:cstr.cd_res
+        ~payload_tys:cstr_arg_tys ~get_free_vars
+    in
+    let cstr_arg_tys =
+      match extra_substs with
+      | [] -> cstr_arg_tys
+      | _ ->
+        let domain, range = List.split extra_substs in
+        List.map (fun ty -> type_apply domain ty range) cstr_arg_tys
+    in
+    List.fold_left2
+      (fun jkind type_expr modality ->
+        add_with_bounds ~modality ~type_expr jkind)
+      jkind_so_far cstr_arg_tys cstr_arg_modalities
+
+  let for_unboxed_variant ~decl_params ~type_apply ~get_free_vars ~get_ty_base
+    cstr =
+    let inner_ty =
+      match cstr.cd_args with
+      | Cstr_tuple  [ { ca_type; _ } ] -> ca_type
+      | Cstr_record [ { ld_type; _ } ] -> ld_type
+      | (Cstr_tuple ([] | _ :: _ :: _) | Cstr_record ([] | _ :: _ :: _)) ->
+        assert false
+    in
+    let inner_jkind_base = get_ty_base inner_ty in
+    let jkind_of_base =
+      fresh_jkind
+        { base = inner_jkind_base;
+          mod_bounds = Mod_bounds.min;
+          with_bounds = No_with_bounds
+        }
+        ~annotation:None ~why:(Value_creation Unboxed_variant)
+    in
+    add_with_bounds_for_cstr ~decl_params ~type_apply ~get_free_vars
+      jkind_of_base cstr
+
   let for_boxed_variant ~loc ~decl_params ~type_apply ~get_free_vars
       ~cstr_layouts cstrs =
     let base =
@@ -2478,34 +2529,8 @@ module Jkind0 = struct
         |> jkind_of_mutability ~why:Boxed_variant
     in
     let base = mark_best base in
-    let add_with_bounds_for_cstr jkind_so_far cstr =
-      let cstr_arg_tys, cstr_arg_modalities =
-        match cstr.cd_args with
-        | Cstr_tuple args ->
-          List.fold_left
-            (fun (tys, ms) arg -> arg.ca_type :: tys, arg.ca_modalities :: ms)
-            ([], []) args
-        | Cstr_record lbls ->
-          List.fold_left
-            (fun (tys, ms) lbl -> lbl.ld_type :: tys, lbl.ld_modalities :: ms)
-            ([], []) lbls
-      in
-      let extra_substs =
-        gadt_payload_subst
-          ~projected_params:decl_params ~cstr_res:cstr.cd_res
-          ~payload_tys:cstr_arg_tys ~get_free_vars
-      in
-      let cstr_arg_tys =
-        match extra_substs with
-        | [] -> cstr_arg_tys
-        | _ ->
-          let domain, range = List.split extra_substs in
-          List.map (fun ty -> type_apply domain ty range) cstr_arg_tys
-      in
-      List.fold_left2
-        (fun jkind type_expr modality ->
-          add_with_bounds ~modality ~type_expr jkind)
-        jkind_so_far cstr_arg_tys cstr_arg_modalities
+    let add_with_bounds_for_cstr =
+      add_with_bounds_for_cstr ~type_apply ~decl_params ~get_free_vars
     in
     List.fold_left add_with_bounds_for_cstr base cstrs
 
@@ -2522,7 +2547,7 @@ module Jkind0 = struct
         { base =
             Layout
               (Sort
-                 (Base Scannable,
+                 (Jkind_types.Sort.scannable,
                   { nullability = Non_null; separability = Separable }));
           mod_bounds;
           with_bounds = No_with_bounds
@@ -2532,8 +2557,11 @@ module Jkind0 = struct
 
     let for_expr =
       fresh_jkind
-        { base = Layout (Sort (Base Scannable, { nullability = Non_null;
-                                                 separability = Separable }));
+        { base =
+            Layout
+              (Sort
+                 (Jkind_types.Sort.scannable,
+                  { nullability = Non_null; separability = Separable }));
           mod_bounds = Mod_bounds.for_arrow;
           with_bounds = No_with_bounds
         }
@@ -2563,7 +2591,7 @@ module Jkind0 = struct
         { base =
             Layout
               (Sort
-                 (Base Scannable,
+                 (Jkind_types.Sort.scannable,
                   { nullability = Non_null;
                     separability = Maybe_separable }));
           mod_bounds;

@@ -559,19 +559,28 @@ CAMLprim value caml_atomic_lxor(value obj, value incr)
 
 CAMLexport int caml_is_stack (value v)
 {
-  int i;
-  // We elide a call to caml_refresh_locals here for speed, since we never
-  // read the local sp.
-  struct caml_local_arenas* loc = Caml_state->current_stack->local_arenas;
   if (!Is_block(v)) return 0;
   if (Color_hd(Hd_val(v)) != NOT_MARKABLE) return 0;
-  if (loc == NULL) return 0;
 
-  /* Search local arenas, starting from the largest (last) */
-  for (i = 0; i < loc->count; i++) {
-    struct caml_local_arena arena = loc->arenas[i];
-    if (arena.base <= (char*)v && (char*)v < arena.base + arena.length)
-      return 1;
+  // We elide a call to caml_refresh_locals here for speed, since we never
+  // read the local sp.
+
+  /* [v] may be allocated on the local stack of the current fiber or any of
+     its ancestors. The ancestors are suspended beneath the current fiber, so
+     their local stacks are live and scanned by the GC. */
+  for (struct stack_info* stack = Caml_state->current_stack;
+       stack != NULL;
+       stack = Stack_parent(stack)) {
+
+    struct caml_local_arenas* loc = stack->local_arenas;
+    if (loc == NULL) continue;
+
+    /* Search local arenas, starting from the largest (last) */
+    for (int i = 0; i < loc->count; i++) {
+      struct caml_local_arena arena = loc->arenas[i];
+      if (arena.base <= (char*)v && (char*)v < arena.base + arena.length)
+        return 1;
+    }
   }
 
   return 0;
@@ -1136,9 +1145,13 @@ CAMLexport wchar_t* caml_stat_wcsconcat(int n, ...)
 
    Users can still customize the behavior of AddressSanitizer via the
    [ASAN_OPTIONS] environment variable at runtime.
+
+   This definition has no effect when it is in a shared library: a
+   program whose runtime is in one does not get these settings (see
+   "AddressSanitizer" in HACKING.adoc).
    */
 const char *
-#ifdef __clang___
+#if defined(__clang__) && __has_attribute(retain)
 __attribute__((used, retain))
 #else
 __attribute__((used))
@@ -1148,42 +1161,5 @@ __asan_default_options(void) {
          "halt_on_error=false,"
          "detect_stack_use_after_return=false";
 }
-
-// The point of these wrappers is to spill all caller-saved registers
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wexcessive-regsave"
-
-void __asan_report_load_n_noabort(const void* addr, size_t size);
-void __asan_report_store_n_noabort(const void* addr, size_t size);
-
-#define CREATE_ASAN_REPORT_WRAPPER(suffix, ext, memory_access, size) \
-CAMLexport void __attribute__((no_caller_saved_registers, disable_tail_calls, target(ext))) \
-  caml_asan_report_ ## memory_access ## size ## _noabort ## suffix(const void* addr) { \
-  __asan_report_ ## memory_access ## _n_noabort(addr, size); \
-}
-
-#define CREATE_ASAN_REPORT_WRAPPERS(memory_access, size) \
-CREATE_ASAN_REPORT_WRAPPER(, "sse2", memory_access, size) \
-CREATE_ASAN_REPORT_WRAPPER(_avx, "avx", memory_access, size) \
-CREATE_ASAN_REPORT_WRAPPER(_avx512, "avx512f", memory_access, size)
-
-CREATE_ASAN_REPORT_WRAPPERS(load, 1)
-CREATE_ASAN_REPORT_WRAPPERS(load, 2)
-CREATE_ASAN_REPORT_WRAPPERS(load, 4)
-CREATE_ASAN_REPORT_WRAPPERS(load, 8)
-CREATE_ASAN_REPORT_WRAPPERS(load, 16)
-CREATE_ASAN_REPORT_WRAPPERS(load, 32)
-CREATE_ASAN_REPORT_WRAPPERS(load, 64)
-CREATE_ASAN_REPORT_WRAPPERS(store, 1)
-CREATE_ASAN_REPORT_WRAPPERS(store, 2)
-CREATE_ASAN_REPORT_WRAPPERS(store, 4)
-CREATE_ASAN_REPORT_WRAPPERS(store, 8)
-CREATE_ASAN_REPORT_WRAPPERS(store, 16)
-CREATE_ASAN_REPORT_WRAPPERS(store, 32)
-CREATE_ASAN_REPORT_WRAPPERS(store, 64)
-
-#undef CREATE_ASAN_REPORT_WRAPPER
-
-#pragma clang diagnostic pop
 
 #endif

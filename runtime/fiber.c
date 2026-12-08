@@ -877,10 +877,12 @@ static void scan_local_allocations(scanning_action f, void* fdata,
     if (Color_hd(hd) == NOT_MARKABLE) {
       /* Local allocation, not marked */
 #ifdef DEBUG
-      /* We don't check the reserved bits here because this is OK even for mixed
-         blocks. */
-      for (i = 0; i < Wosize_hd(hd); i++)
-        Field(Val_hp(hp), i) = Debug_free_local;
+      /* Unscannable blocks may still be referenced by unmanaged pointers.
+         Scannable blocks can be overwritten in full, even if mixed. */
+      if (Scannable_hd(hd)) {
+        for (i = 0; i < Wosize_hd(hd); i++)
+          Field(Val_hp(hp), i) = Debug_free_local;
+      }
 #endif
       sp += Bhsize_hd(hd);
       continue;
@@ -1308,7 +1310,7 @@ int caml_try_realloc_stack(asize_t required_space)
     CAML_GC_MESSAGE(STACKS,
                     "Growing stack to %"
                     ARCH_INTNAT_PRINTF_FORMAT "u bytes\n",
-                    Bsize_wsize(wsize) * sizeof(value));
+                    Bsize_wsize(wsize));
   }
 
   new_stack = alloc_size_class_stack_noexc(wsize, stack_cache_bucket(wsize),

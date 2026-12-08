@@ -1,6 +1,6 @@
-type profile_column = [ `Time | `Alloc | `Top_heap | `Abs_top_heap | `Counters ]
+type profile_column = [ `Time | `Alloc | `Counters ]
 type shape_format = Old_merlin | Debugging_shapes
-type visible_include =
+type include_dir =
   { path : string;
     cmx_guaranteed : bool;
   }
@@ -24,12 +24,15 @@ let typing_recovery     = ref true
 let nopervasives        = ref false
 let strict_formats      = ref true
 let syntax_quotations   = ref Config.syntax_quotations
+let legacy_mode_syntax  = ref Config.legacy_mode_syntax
 
-type open_arg =
+type scope_arg =
   | Open of string
-  | Open_cmi of string
+  | Open_cmi of { path : string; cmx_guaranteed : bool }
+  | Open_global of string
+  | Bind of string * string
 
-let open_args           = ref ([] : open_arg list)
+let scope_args           = ref ([] : scope_arg list)
 let parameters          = ref ([] : string list)
 let as_parameter        = ref false
 let as_argument_for     = ref None
@@ -56,7 +59,9 @@ let debug               = ref false
 let unsafe              = ref false
 let opaque              = ref false
 let unboxed_types       = ref false
+let all_profile_columns : profile_column list = [ `Time; `Alloc; `Counters ]
 let profile_columns     = ref []
+let profile_level       = ref 0
 let dwarf_pedantic      = ref false
 let gdwarf_config_shape_eval_depth = ref None
 let type_to_shape_max_depth = ref None

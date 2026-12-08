@@ -70,7 +70,19 @@ Show that hidden deps are actually hidden:
       "col": 22
     },
     "type": "typer",
-    "sub": [],
+    "sub": [
+      {
+        "start": {
+          "line": 1,
+          "col": 18
+        },
+        "end": {
+          "line": 1,
+          "col": 22
+        },
+        "message": "Hint:    Did you mean Vlib?"
+      }
+    ],
     "valid": true,
     "message": "Unbound module Hlib"
   }

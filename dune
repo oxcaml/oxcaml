@@ -127,19 +127,32 @@
    ; remove -w -67 by adding the camlinternalMenhirLib hack like the Makefile
    ; -47 needed because [@inline available] is not recognized by the system compiler
    ))
+ ; FIXME dallsopp: comprmarsh_flags.sexp contains -cclib flags which are for
+ ;                 ocamlcommon.cmxa only. Dune doesn't at the moment provide the
+ ;                 ability for library flags to be native-only, so instead these
+ ;                 are included with every invocation of ocamlopt, relying
+ ;                 instead on the fact the compiler ignores them for anything
+ ;                 other than linking.
  (ocamlopt_flags
-  (:standard (:include %{project_root}/ocamlopt_flags.sexp)))
+  (:standard
+   (:include %{project_root}/ocamlopt_flags.sexp)
+   (:include comprmarsh_flags.sexp)))
  (preprocess
   (per_module
    ((action
      (progn
       (echo "module MenhirLib = CamlinternalMenhirLib")
       (run cat %{input-file})))
-    parser)))
+    parser)
+   ((action
+     (run sed -f %{dep:boot_primitives.sed} %{input-file}))
+    profile)))
  (modules_without_implementation parsetree)
  (modules
   ;; UTILS
+  action_trace
   json
+  compression
   arrayset
   config
   build_path_prefix_map
@@ -241,6 +254,19 @@
   (:standard (:include %{project_root}/ocamlopt_flags.sexp)))
  (library_flags -linkall)
  (libraries flambda2_floats ocamlcommon)
+ ; The system compiler used for the default (boot) context lacks the
+ ; caml_dynlink_parse_ld_conf primitive. The boot compiler never needs ld.conf,
+ ; so it behaves as though it were empty.
+ (preprocess
+  (per_module
+   ((action
+     (run sed -e
+        "\| b %{context_name}
+        "\| :default
+        "\| /^external ld_conf_contents/s/.*/let ld_conf_contents _ = []/
+        "\| :main
+        %{input-file}))
+    dll)))
  (modules_without_implementation
   annot
   value_rec_types
@@ -373,6 +399,8 @@
   main_args
   compmisc
   compile_common
+  laws_gen
+  laws_data
   instantiator
   functorizer
   ; manual update: mli only files
@@ -405,6 +433,7 @@
   bytepackager
   emitcode
   printinstr
+  byterntm
   instruct
   ;; driver/
   errors
@@ -416,12 +445,13 @@
  (modes byte)
  (flags
   (:standard -strict-sequence -w +67 -bin-annot -safe-string -strict-formats))
+ (link_flags (:standard (:include %{project_root}/bytecode_launcher_flags.sexp)))
  (libraries ocamlbytecomp ocamlfrontend)
  (modules main))
 
 (executable
  (name main_native)
- (modes native)
+ (modes native byte)
  (flags
   (:standard -strict-sequence -w +67 -bin-annot -safe-string -strict-formats))
  (libraries ocamlbytecomp ocamlfrontend)
@@ -468,6 +498,40 @@
  (action
   (copy %{project_root}/ocamlopt_oxcaml_flags.sexp %{targets})))
 
+; The system compiler's runtime lacks some primitives of the OxCaml runtime
+
+(rule
+ (targets boot_primitives.sed)
+ (enabled_if
+  (= %{context_name} "default"))
+ (action
+  (write-file %{targets} "s/caml_sys_gettimeofday/caml_sys_time/g\n")))
+
+(rule
+ (targets boot_primitives.sed)
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (write-file %{targets} "")))
+
+; Bytecode launcher flags: empty for the boot (system-compiler) context, which
+; does not understand -launch-method/-runtime-search, and the configured flags
+; for the main context (see Makefile.common-ox).
+
+(rule
+ (targets bytecode_launcher_flags.sexp)
+ (enabled_if
+  (= %{context_name} "default"))
+ (action
+  (write-file bytecode_launcher_flags.sexp "()")))
+
+(rule
+ (targets bytecode_launcher_flags.sexp)
+ (enabled_if
+  (= %{context_name} "main"))
+ (action
+  (copy %{project_root}/bytecode_launcher_flags_oxcaml.sexp %{targets})))
+
 ; Write empty files in an unconfigured tree
 (rule
  (target Makefile.config)
@@ -480,6 +544,28 @@
  (mode fallback)
  (action
   (write-file %{target} "")))
+
+; In bytecode, caml_zstd_initialize lives in libcamlrun; but is not included in
+; libasmrun for native code so that all executables linked by ocamlopt only link
+; with libzstd if they actually use compressed marshalling. ocamlcommon.cmxa
+; must include -cclib -lcomprmarsh, which provides this primitive in native mode.
+; That's needed in _both_ the default and main contexts.
+; We have to include compression_c_libraries because libcomprmarsh.a comes from
+; the system compiler, and will need libzstd if the system compiler was built
+; with compressed marshalling enabled. When building the final compiler in the
+; main context, ocamlopt refers to the boot ocamlopt, which doesn't at present
+; support compressed marshalling. i.e. _build/default/boot_ocamlopt.exe will be
+; linked against libzstd, if the system compiler is;
+; _build/main/oxcaml_main_native.exe is never linked against libzstd.
+(rule
+ (targets comprmarsh_flags.sexp)
+ (action
+  (with-stdout-to
+   %{targets}
+   (bash
+    "printf '(-cclib -lcomprmarsh'; \
+     for l in $(ocamlopt -config-var compression_c_libraries); do \
+       printf ' -cclib %s' \"$l\"; done; printf ')'"))))
 
 (install
  (files ocamlyacc)
@@ -598,6 +684,8 @@
   dsl_helpers
   binary_emitter_helpers
   emit
+  emit_sancov
+  emit_sancov_common
   emitaux
   fdo_info
   generic_fns
@@ -676,6 +764,7 @@
   cfg_stack_checks
   cfg_polling
   cfg_simplify
+  cfg_trace_pc_guard
   cfg_z3
   cfg_prologue
   cfg_merge_blocks
@@ -704,6 +793,7 @@
   regalloc_ls
   regalloc_ls_state
   regalloc_ls_utils
+  regalloc_rematerializations
   regalloc_rewrite
   regalloc_split
   regalloc_split_state
@@ -720,8 +810,11 @@
   ;; backend/ssa/
   ssa
   ssa_print
+  ssa_loops
+  ssa_post_dominators
   ssa_reducer
   ssa_simplify
+  ssa_sink
   ssa_tail_call
   ssa_of_cmm
   cfg_of_ssa
@@ -814,6 +907,7 @@
  (modes byte)
  (instrumentation
   (backend bisect_ppx))
+ (link_flags (:standard (:include %{project_root}/bytecode_launcher_flags.sexp)))
  (libraries
   memtrace
   flambda2
@@ -852,7 +946,7 @@
 
 (executable
  (name boot_ocamlopt)
- (modes native)
+ (modes native byte)
  (instrumentation
   (backend bisect_ppx))
  ; We don't use [unix] in [libraries] as that causes ocaml/otherlibs/unix/
@@ -866,6 +960,14 @@
   ocamloptcomp
   ocamlfrontend)
  (modules boot_ocamlopt))
+
+; To allow the boot compiler to be run in bytecode mode (for tests)
+(subdir boot_stublibs
+  (copy_files ../middle_end/flambda2/numbers/floats/dllflambda2_floats_stubs.so)
+  (copy_files ../middle_end/flambda2/algorithms/dllflambda2_algorithms_stubs.so)
+  (copy_files ../middle_end/flambda2/to_jsir/jsoo_imports/dlljsoo_imports_stubs.so)
+  (copy_files ../external/owee/dllcompiler_owee_stubs.so)
+  (copy_files ../external/gc-timings/dllgc_timings_stubs.so))
 
 ; The input archives (.a, .cma and .cmxa) to the following three rules
 ; must be kept in sync with each other and in a topological order.
@@ -901,6 +1003,7 @@
    %{dep:middle_end/flambda2/terms/flambda2_terms.a}
    %{dep:middle_end/flambda2/simplify_shared/flambda2_simplify_shared.a}
    %{dep:middle_end/flambda2/cmx/flambda2_cmx.a}
+   %{dep:middle_end/flambda2/fdo/flambda2_fdo.a}
    %{dep:middle_end/flambda2/from_lambda/flambda2_from_lambda.a}
    %{dep:middle_end/flambda2/simplify/flambda2_simplify.a}
    %{dep:middle_end/flambda2/reaper/flambda2_reaper.a}
@@ -944,6 +1047,7 @@
    %{dep:middle_end/flambda2/terms/flambda2_terms.cma}
    %{dep:middle_end/flambda2/simplify_shared/flambda2_simplify_shared.cma}
    %{dep:middle_end/flambda2/cmx/flambda2_cmx.cma}
+   %{dep:middle_end/flambda2/fdo/flambda2_fdo.cma}
    %{dep:middle_end/flambda2/from_lambda/flambda2_from_lambda.cma}
    %{dep:middle_end/flambda2/simplify/flambda2_simplify.cma}
    %{dep:middle_end/flambda2/reaper/flambda2_reaper.cma}
@@ -987,6 +1091,7 @@
    %{dep:middle_end/flambda2/terms/flambda2_terms.cmxa}
    %{dep:middle_end/flambda2/simplify_shared/flambda2_simplify_shared.cmxa}
    %{dep:middle_end/flambda2/cmx/flambda2_cmx.cmxa}
+   %{dep:middle_end/flambda2/fdo/flambda2_fdo.cmxa}
    %{dep:middle_end/flambda2/from_lambda/flambda2_from_lambda.cmxa}
    %{dep:middle_end/flambda2/simplify/flambda2_simplify.cmxa}
    %{dep:middle_end/flambda2/reaper/flambda2_reaper.cmxa}
@@ -1184,6 +1289,8 @@
    (middle_end/flambda2/compare/.flambda2_compare.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
   (glob_files
    (middle_end/flambda2/datalog/.flambda2_datalog.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
+  (glob_files
+   (middle_end/flambda2/fdo/.flambda2_fdo.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
   (glob_files
    (middle_end/flambda2/from_lambda/.flambda2_from_lambda.objs/byte/flambda2*.{cmi,cmsi,cms,cmti,cmt} with_prefix compiler-libs))
   (glob_files

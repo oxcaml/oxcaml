@@ -29,6 +29,7 @@ val print : Format.formatter -> t -> unit
 (** Create a new environment, marked as being at the toplevel of a compilation
     unit. *)
 val create :
+  ppf_dump:Format.formatter ->
   round:int ->
   machine_width:Target_system.Machine_width.t ->
   resolver:resolver ->
@@ -38,6 +39,8 @@ val create :
   unit_toplevel_return_continuation:Continuation.t ->
   toplevel_my_alloc_region:Variable.t ->
   t
+
+val ppf_dump : t -> Format.formatter
 
 val all_code : t -> Code.t Code_id.Map.t
 
@@ -143,6 +146,10 @@ val find_code_exn : t -> Code_id.t -> Code_or_metadata.t
 val find_code_metadata_exn : t -> Code_id.t -> Code_metadata.t
 
 val set_inlined_debuginfo : t -> from:t -> t
+
+(** For simplifying terms whose debuginfo is already in the current inlining
+    context. *)
+val clear_inlined_debuginfo : t -> t
 
 val merge_inlined_debuginfo_and_forward_inlined_attribute :
   t ->

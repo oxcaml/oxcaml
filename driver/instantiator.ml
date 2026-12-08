@@ -83,22 +83,13 @@ let instantiate
       let main_repr = Translmod.main_repr_of_argument_unit imp_raw_sign in
       arg_param, (compilation_unit, arg_block_idx, main_repr)
   in
-  let arg_info_of_cm_path cm_path =
-    arg_info (read_unit_info cm_path).ui_unit
-  in
-  (* Only the [.cmi]s of arguments given by name are loaded. *)
   let arg_info_of_unit_name unit_name =
     let lexbuf = Lexing.from_string unit_name in
     Location.init lexbuf
       (Printf.sprintf "command line argument: -instantiate %S" unit_name);
     arg_info (Parse.unprefixed_compilation_unit lexbuf)
   in
-  let arg_info_of_arg arg =
-    if Filename.check_suffix arg expected_extension
-    then arg_info_of_cm_path arg
-    else arg_info_of_unit_name arg
-  in
-  let arg_infos = List.map arg_info_of_arg args in
+  let arg_infos = List.map arg_info_of_unit_name args in
   let arg_pairs : CU.argument list =
     List.map
       (fun (param, (value, _, _)) : CU.argument ->

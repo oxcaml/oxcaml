@@ -30,6 +30,18 @@
    ]}
 *)
 
+type expectation_filter = Principal | X86_64 | Raw | Simplify | Reaper
+
+type expectation_kind =
+  | Expect_toplevel
+  | Expect_asm of { whole_function : bool }
+  | Expect_fexpr
+
+val map_expectations :
+  string ->
+  f:(expectation_kind -> expectation_filter list -> string -> string) ->
+  string
+
 module type Toplevel = sig
   val override_sys_argv : string array -> unit
   val initialize_toplevel_env : unit -> unit
@@ -38,6 +50,10 @@ module type Toplevel = sig
   (* Either [Toploop.execute_phrase] or [Opttoploop.execute_phrase] *)
   val execute_phrase :
     bool -> Format.formatter -> Parsetree.toplevel_phrase -> bool
+
+  (* [Sys.with_async_exns], so that e.g. stack overflows are reported as
+     errors of the phrase that caused them. *)
+  val with_async_exns : (unit -> 'a) -> 'a
 end
 
 (** Hook to capture assembly output for [%%expect_asm]. This function should be
