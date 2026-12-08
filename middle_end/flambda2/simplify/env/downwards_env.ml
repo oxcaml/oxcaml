@@ -55,6 +55,17 @@ type t =
     machine_width : Target_system.Machine_width.t;
     typing_env : TE.t;
     inlined_debuginfo : Inlined_debuginfo.t;
+    fdo_copy_context : Inlined_debuginfo.t;
+        (* FDO needs to rename the counters of specialized code due to inlining.
+           This field represents the inlinings that led to said specialisation.
+           Note that this is separate from [inlined_debuginfo] above because the
+           copy is not itself inlined, so its debuginfo shouldn't get extra
+           inlined frames. *)
+    fdo_unspecialized_copies : Inlined_debuginfo.t Code_id.Map.t;
+        (* Counters in specialized code get rewritten while they get simplified.
+           These copies might themselves get inlined during simplification. This
+           field allows us to look up what rewriting is to be done for such
+           counters. *)
     disable_inlining : Disable_inlining.t;
     disable_partial_application_stub_generation : bool;
     inlined_attribute_to_forward :
@@ -119,6 +130,8 @@ let print ppf
       machine_width;
       typing_env;
       inlined_debuginfo;
+      fdo_copy_context = _;
+      fdo_unspecialized_copies = _;
       disable_inlining;
       disable_partial_application_stub_generation;
       inlined_attribute_to_forward;
@@ -250,6 +263,8 @@ let create ~ppf_dump ~round ~machine_width ~(resolver : resolver)
     machine_width;
     typing_env;
     inlined_debuginfo = Inlined_debuginfo.none;
+    fdo_copy_context = Inlined_debuginfo.none;
+    fdo_unspecialized_copies = Code_id.Map.empty;
     disable_inlining = Do_not_disable_inlining;
     disable_partial_application_stub_generation = false;
     inlined_attribute_to_forward = None;
@@ -348,7 +363,9 @@ let enter_set_of_closures
     { machine_width;
       round;
       typing_env;
-      inlined_debuginfo = _;
+      inlined_debuginfo;
+      fdo_copy_context;
+      fdo_unspecialized_copies;
       disable_inlining;
       disable_partial_application_stub_generation;
       inlined_attribute_to_forward = _;
@@ -381,6 +398,11 @@ let enter_set_of_closures
     round;
     typing_env = TE.closure_env typing_env;
     inlined_debuginfo = Inlined_debuginfo.none;
+    fdo_copy_context =
+      (if Inlined_debuginfo.is_none inlined_debuginfo
+       then fdo_copy_context
+       else inlined_debuginfo);
+    fdo_unspecialized_copies;
     disable_inlining;
     disable_partial_application_stub_generation;
     inlined_attribute_to_forward = None;
@@ -677,10 +699,17 @@ let set_inlining_arguments arguments t =
    when mixing code compiled in classic and Simplify modes *)
 
 let set_inlined_debuginfo t ~from =
-  { t with inlined_debuginfo = from.inlined_debuginfo }
+  { t with
+    inlined_debuginfo = from.inlined_debuginfo;
+    fdo_copy_context = from.fdo_copy_context;
+    fdo_unspecialized_copies = from.fdo_unspecialized_copies
+  }
 
 let clear_inlined_debuginfo t =
   { t with inlined_debuginfo = Inlined_debuginfo.none }
+
+let clear_fdo_copy_context t =
+  { t with fdo_copy_context = Inlined_debuginfo.none }
 
 let inlined_attribute_to_forward_through_inlined_apply t ~from_apply_expr
     ~inlined_attribute =
@@ -710,6 +739,27 @@ let merge_inlined_debuginfo_and_forward_inlined_attribute t ~from_apply_expr
 
 let add_inlined_debuginfo t dbg =
   Inlined_debuginfo.rewrite t.inlined_debuginfo dbg
+
+let rewrite_fdo_counter t counter =
+  Inlined_debuginfo.inline_fdo_counter t.inlined_debuginfo
+    (Inlined_debuginfo.specialize_fdo_counter t.fdo_copy_context counter)
+
+let rewrite_fdo_annotation t annotation =
+  Fdo_annotation.map (rewrite_fdo_counter t) annotation
+
+let add_fdo_unspecialized_copy t code_id =
+  if
+    Flambda_features.fdo_counters ()
+    && not (Inlined_debuginfo.is_none t.fdo_copy_context)
+  then
+    { t with
+      fdo_unspecialized_copies =
+        Code_id.Map.add code_id t.fdo_copy_context t.fdo_unspecialized_copies
+    }
+  else t
+
+let fdo_stub_callsite_counter t =
+  Inlined_debuginfo.stub_callsite_counter t.inlined_debuginfo
 
 let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
   let arguments =
@@ -741,9 +791,16 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
     Inlining_state.with_arguments arguments
       (Inlining_state.increment_depth t.inlining_state ~is_stub ~by:increment)
   in
+  let called_code_is_stub = Code.stub called_code in
+  if
+    called_code_is_stub
+    && Flambda_features.fdo_counters ()
+    && Flambda_features.check_invariants ()
+  then Fdo_term_counters.check_stub_calls called_code;
   let inlined_debuginfo =
     Inlined_debuginfo.create ~called_code_id:(Code.code_id called_code)
-      ~apply_dbg:(Apply.dbg apply)
+      ~called_code_is_stub ~apply_dbg:(Apply.dbg apply)
+      ~apply_callsite_counter:(Apply.callsite_counter apply)
   in
   let inlined_attribute_to_forward =
     inlined_attribute_to_forward_through_inlined_apply t
@@ -752,6 +809,14 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
   in
   { t with
     inlined_debuginfo;
+    fdo_copy_context =
+      (* The code is already completely simplified (so the counters are
+         rewritten) except for the case when we inline code from the set of
+         closures currently being simplified. *)
+      Option.value
+        (Code_id.Map.find_opt (Code.code_id called_code)
+           t.fdo_unspecialized_copies)
+        ~default:Inlined_debuginfo.none;
     inlined_attribute_to_forward;
     inlining_state;
     inlining_history_tracker =
@@ -920,6 +985,8 @@ let denv_for_lifted_continuation ~denv_for_join ~denv =
   { (* denv *)
     machine_width = denv.machine_width;
     inlined_debuginfo = denv.inlined_debuginfo;
+    fdo_copy_context = denv.fdo_copy_context;
+    fdo_unspecialized_copies = denv.fdo_unspecialized_copies;
     disable_inlining = denv.disable_inlining;
     disable_partial_application_stub_generation =
       denv.disable_partial_application_stub_generation;

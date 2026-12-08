@@ -41,6 +41,8 @@
 module One_step = struct
   type t =
     { dbg : Debuginfo.t;
+      callsite_counter : Fdo_counter.t option;
+      called_code_is_stub : bool;
       function_symbol : Linkage_name.t;
       uid : string
     }
@@ -50,11 +52,18 @@ module One_step = struct
     then Format.pp_print_string ppf "None"
     else Debuginfo.print_compact ppf dbg
 
-  let print ppf { dbg; function_symbol; uid } =
+  let print_callsite_counter ppf = function
+    | None -> Format.pp_print_string ppf "None"
+    | Some counter -> Fdo_counter.print ppf counter
+
+  let print ppf
+      { dbg; callsite_counter; called_code_is_stub; function_symbol; uid } =
     Format.fprintf ppf
-      "@[<hov 1>(@[<hov 1>(dbg@ %a)@]@ @[<hov 1>(function_symbol@ %a)@]@ \
+      "@[<hov 1>(@[<hov 1>(dbg@ %a)@]@ @[<hov 1>(callsite_counter@ %a)@]@ \
+       @[<hov 1>(called_code_is_stub@ %b)@]@ @[<hov 1>(function_symbol@ %a)@]@ \
        @[<hov 1>(uid@ %a)@])@]"
-      print_debuginfo dbg Linkage_name.print function_symbol
+      print_debuginfo dbg print_callsite_counter callsite_counter
+      called_code_is_stub Linkage_name.print function_symbol
       Format.pp_print_string uid
 
   let compare t1 t2 =
@@ -106,7 +115,8 @@ let print ppf t =
 
 let inlining_counter = ref 0
 
-let create ~called_code_id ~apply_dbg =
+let create ~called_code_id ~called_code_is_stub ~apply_dbg
+    ~apply_callsite_counter =
   let function_symbol = Code_id.linkage_name called_code_id in
   let uid =
     incr inlining_counter;
@@ -114,7 +124,12 @@ let create ~called_code_id ~apply_dbg =
     Hashtbl.hash (apply_dbg, function_symbol, !inlining_counter)
     |> string_of_int
   in
-  [{ One_step.dbg = apply_dbg; function_symbol; uid }]
+  [ { One_step.dbg = apply_dbg;
+      callsite_counter = apply_callsite_counter;
+      called_code_is_stub;
+      function_symbol;
+      uid
+    } ]
 
 let merge t ~from_apply_expr = from_apply_expr @ t
 
@@ -124,3 +139,20 @@ let rewrite t dbg =
   (* This could be optimized in terms of freshening uids, but for the moment use
      a more obviously-correct implementation. *)
   List.fold_left (fun dbg one_step -> One_step.rewrite one_step dbg) dbg t
+
+let fold_callsite_counters t ~init ~f =
+  List.fold_left
+    (fun acc (one_step : One_step.t) ->
+      match one_step.callsite_counter with None -> acc | Some at -> f acc ~at)
+    init t
+
+let inline_fdo_counter t counter =
+  fold_callsite_counters t ~init:counter ~f:Fdo_counter.inline
+
+let specialize_fdo_counter t counter =
+  fold_callsite_counters t ~init:counter ~f:Fdo_counter.specialize
+
+let stub_callsite_counter (t : t) =
+  match t with
+  | { called_code_is_stub = true; callsite_counter; _ } :: _ -> callsite_counter
+  | [] | { called_code_is_stub = false; _ } :: _ -> None
