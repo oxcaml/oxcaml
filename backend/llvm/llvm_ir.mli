@@ -160,6 +160,8 @@ module Value : sig
 
   val get_contents : t -> contents
 
+  val is_constant : t -> bool
+
   val of_ident : typ:Type.t -> Ident.t -> t
 
   val of_symbol : ?typ:Type.t -> string -> t
@@ -190,8 +192,6 @@ module Value : sig
 
   val symbol_offset : string -> int -> t
 
-  val blockaddress : func:Ident.t -> block:Ident.t -> t
-
   val pp_contents : Format.formatter -> contents -> unit
 
   val pp_t : Format.formatter -> t -> unit
@@ -203,7 +203,6 @@ module Fn_attr : sig
     | Gc of string
     | Gc_leaf_function
     | Noinline
-    | Returns_twice
     | Statepoint_id of int
     | Frame_pointer of bool
 
@@ -266,6 +265,11 @@ module Instruction : sig
     | Atomicrmw_or
     | Atomicrmw_xor
     | Atomicrmw_xchg
+
+  type tail =
+    | Musttail
+    | Notail
+    | May_tail
 
   type convert_op =
     | Sext
@@ -387,14 +391,37 @@ module Instruction : sig
 
   val select : cond:Value.t -> ifso:Value.t -> ifnot:Value.t -> op
 
+  type operand_bundle =
+    { tag : string;
+      inputs : Value.t list
+    }
+
   val call :
+    ?bundles:operand_bundle list ->
     func:Ident.t ->
     args:Value.t list ->
     res_type:Type.Or_void.t ->
     attrs:Fn_attr.t list ->
     cc:Calling_conventions.t ->
-    musttail:bool ->
+    tail:tail ->
+    unit ->
     op
+
+  (** [normal] and [unwind] are labels. *)
+  val invoke :
+    ?bundles:operand_bundle list ->
+    func:Ident.t ->
+    args:Value.t list ->
+    res_type:Type.Or_void.t ->
+    attrs:Fn_attr.t list ->
+    cc:Calling_conventions.t ->
+    normal:Value.t ->
+    unwind:Value.t ->
+    unit ->
+    op
+
+  (** A [cleanup] landing pad. *)
+  val landingpad : Type.t -> op
 
   val inline_asm :
     args:Value.t list ->
@@ -427,6 +454,7 @@ module Function : sig
       }
 
     val create :
+      ?personality:string ->
       name:string ->
       args:Type.t list ->
       res:Type.Or_void.t ->
@@ -434,6 +462,7 @@ module Function : sig
       attrs:Fn_attr.t list ->
       dbg:Debuginfo.t ->
       private_:bool ->
+      unit ->
       t
 
     val get_fun : t -> funcdef
