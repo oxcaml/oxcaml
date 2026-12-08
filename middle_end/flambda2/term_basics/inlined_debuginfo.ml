@@ -42,6 +42,7 @@ module One_step = struct
   type t =
     { dbg : Debuginfo.t;
       callsite_counter : Fdo_counter.t option;
+      called_code_is_stub : bool;
       function_symbol : Linkage_name.t;
       uid : string
     }
@@ -55,12 +56,15 @@ module One_step = struct
     | None -> Format.pp_print_string ppf "None"
     | Some counter -> Fdo_counter.print ppf counter
 
-  let print ppf { dbg; callsite_counter; function_symbol; uid } =
+  let print ppf
+      { dbg; callsite_counter; called_code_is_stub; function_symbol; uid } =
     Format.fprintf ppf
       "@[<hov 1>(@[<hov 1>(dbg@ %a)@]@ @[<hov 1>(callsite_counter@ %a)@]@ \
-       @[<hov 1>(function_symbol@ %a)@]@ @[<hov 1>(uid@ %a)@])@]"
+       @[<hov 1>(called_code_is_stub@ %b)@]@ @[<hov 1>(function_symbol@ %a)@]@ \
+       @[<hov 1>(uid@ %a)@])@]"
       print_debuginfo dbg print_callsite_counter callsite_counter
-      Linkage_name.print function_symbol Format.pp_print_string uid
+      called_code_is_stub Linkage_name.print function_symbol
+      Format.pp_print_string uid
 
   let compare t1 t2 =
     let c = Debuginfo.compare t1.dbg t2.dbg in
@@ -111,7 +115,8 @@ let print ppf t =
 
 let inlining_counter = ref 0
 
-let create ~called_code_id ~apply_dbg ~apply_callsite_counter =
+let create ~called_code_id ~called_code_is_stub ~apply_dbg
+    ~apply_callsite_counter =
   let function_symbol = Code_id.linkage_name called_code_id in
   let uid =
     incr inlining_counter;
@@ -121,6 +126,7 @@ let create ~called_code_id ~apply_dbg ~apply_callsite_counter =
   in
   [ { One_step.dbg = apply_dbg;
       callsite_counter = apply_callsite_counter;
+      called_code_is_stub;
       function_symbol;
       uid
     } ]
@@ -145,3 +151,8 @@ let inline_fdo_counter t counter =
 
 let specialize_fdo_counter t counter =
   fold_callsite_counters t ~init:counter ~f:Fdo_counter.specialize
+
+let stub_callsite_counter (t : t) =
+  match t with
+  | { called_code_is_stub = true; callsite_counter; _ } :: _ -> callsite_counter
+  | [] | { called_code_is_stub = false; _ } :: _ -> None

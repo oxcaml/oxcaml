@@ -53,12 +53,14 @@ val none : t
 
 val is_none : t -> bool
 
-(** [create ~called_code_id ~apply_dbg ~apply_callsite_counter] should be used
-    when a function application (i.e. [Apply_expr] term) with debuginfo
-    [apply_dbg] and FDO counter [apply_callsite_counter] is to be inlined out.
-    [create] must be called for each such instance of inlining. *)
+(** [create ~called_code_id ~called_code_is_stub ~apply_dbg
+     ~apply_callsite_counter] should be used when a function application (i.e.
+    [Apply_expr] term) with debuginfo [apply_dbg] and FDO counter
+    [apply_callsite_counter] is to be inlined out. [create] must be called for
+    each such instance of inlining. *)
 val create :
   called_code_id:Code_id.t ->
+  called_code_is_stub:bool ->
   apply_dbg:Debuginfo.t ->
   apply_callsite_counter:Fdo_counter.t option ->
   t
@@ -184,3 +186,9 @@ val inline_fdo_counter : t -> Fdo_counter.t -> Fdo_counter.t
 (** Specializes an FDO counter from a function copied by the inlinings in [t]
     (see [Fdo_counter.specialize]). *)
 val specialize_fdo_counter : t -> Fdo_counter.t -> Fdo_counter.t
+
+(** The FDO counter of the call that the innermost inlining in [t] inlined, if
+    its callee is a stub. A stub's forwarding call is compiler-generated and has
+    no counter of its own: it takes this one, so that the counter of the call to
+    the stub isn't lost when the stub is inlined away. *)
+val stub_callsite_counter : t -> Fdo_counter.t option
