@@ -204,7 +204,9 @@ module Layout = struct
       assert (Option.is_none startenv);
       (* see comment above *)
       let acc_slots =
-        (offset, slot) :: (offset - 1, Infix_header) :: acc_slots
+        if Function_slot.header_size () = 0
+        then (offset, slot) :: acc_slots
+        else (offset, slot) :: (offset - 1, Infix_header) :: acc_slots
       in
       startenv, acc_slots
     | Value_slot { is_scanned; _ } ->
