@@ -1120,7 +1120,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     num_nodes_visited,
     non_nullable (Pvariant { consts = []; non_consts = [tag, fields] })
   in
-  let recompute make_rep =
+  let recompute ~operator make_rep =
     match
       List.map (fun (label : Types.label_declaration) ->
         { label with ld_type = Ctype.apply env params label.ld_type args })
@@ -1130,8 +1130,13 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
         (* Reachable if a cmi is missing *)
         num_nodes_visited, non_nullable Pgenval
     | labels ->
-        let types = List.map (fun label -> label.Types.ld_type) labels in
-        match Typedecl.compute_block_shape env types with
+        let fields =
+          List.map
+            (fun (label : Types.label_declaration) ->
+              label.ld_type, operator label)
+            labels
+        in
+        match Typedecl.compute_block_shape env fields with
         | `Undetermined ->
             of_shape num_nodes_visited Lambda.Constructor_shape_undetermined
         | (`Not_mixed | `Mixed _) as shape ->
@@ -1140,11 +1145,13 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
   in
   match rep with
   | Record_undetermined ->
-      recompute (function
+      recompute ~operator:Types.field_kind_operator (function
         | `Not_mixed -> Types.Record_boxed
         | `Mixed shape -> Types.Record_mixed shape)
   | Record_inlined (tag, Constructor_undetermined, vrep) ->
-      recompute (fun shape ->
+      (* CR zeisbach: consider computing this directly from the label, which
+         would require changing more sites that deal with [Record_inlined] *)
+      recompute ~operator:(fun _ -> Jkind_types.Kind_operator.Id) (fun shape ->
         let shape =
           match shape with
           | `Not_mixed -> Types.Constructor_uniform_value
@@ -1220,7 +1227,10 @@ and value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited elements =
   let tuple_kind constructor_shape =
     non_nullable (Pvariant { consts = []; non_consts = [0, constructor_shape] })
   in
-  match Typedecl.compute_block_shape env types with
+  match
+    Typedecl.compute_block_shape env
+      (List.map (fun ty -> ty, Jkind_types.Kind_operator.Id) types)
+  with
   | `Undetermined ->
     (* Some element's layout is unknown (e.g. [any]), so we can't know whether
        the tuple is mixed, but it is still a block with tag 0. *)

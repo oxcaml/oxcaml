@@ -1012,8 +1012,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                   of_location ~scopes e.exp_loc)
       end
   | Texp_record {fields; representation; extended_expression; locality_mode} ->
+      let labels = Array.map (fun (lbl, _, _) -> lbl) fields in
       let representation =
-        Translrepr.transl_record_representation e.exp_env e.exp_loc
+        Translrepr.transl_record_representation e.exp_env e.exp_loc ~labels
           representation
       in
       let extended_expression =
@@ -1021,7 +1022,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
           (fun (init_expr, sort, repres, ubr) ->
              let repres =
                Translrepr.transl_record_representation e.exp_env e.exp_loc
-                 repres
+                 ~labels repres
              in
              (init_expr, sort, repres, ubr))
           extended_expression
@@ -1044,7 +1045,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
       let record_repres =
         Translrepr.transl_record_representation e.exp_env e.exp_loc
-          record_repres
+          ~labels:lbl.lbl_all record_repres
       in
       let repres = match record_repres with
         | Record_boxed | Record_inlined (_, Constructor_uniform_value, _) ->
@@ -1074,6 +1075,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                  unique_barrier = ubr } ->
       let record_repres =
         Translrepr.transl_record_representation arg.exp_env e.exp_loc
+          ~labels:lbl.lbl_all
           record_repres
       in
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
@@ -1198,7 +1200,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       in
       let record_repres, ~variable_sorts =
         Translrepr.transl_record_representation_and_sorts arg.exp_env
-          e.exp_loc record_repres
+          e.exp_loc ~labels:lbl.lbl_all record_repres
       in
       let sort_newval =
         Translrepr.label_sort_for_representation lbl record_repres
@@ -3092,7 +3094,10 @@ and transl_idx ~scopes loc env ba uas =
              (of_location ~scopes loc))
     end
   | Baccess_field (_id, lbl, repres) ->
-    let repres = Translrepr.transl_record_representation env loc repres in
+    let repres =
+      Translrepr.transl_record_representation env loc ~labels:lbl.lbl_all
+        repres
+    in
     begin match repres with
     | Record_boxed
     | Record_float | Record_ufloat ->

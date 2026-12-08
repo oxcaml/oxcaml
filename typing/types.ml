@@ -1164,10 +1164,12 @@ let rec is_scannable_element = function
 
 let dummy_constructor_representation = Constructor_mixed [| Float32 |]
 
-let field_kind_operator ld : Jkind_types.Kind_operator.t =
-  match ld.ld_inherit with
+let inherit_kind_operator : inherit_flag -> Jkind_types.Kind_operator.t =
+  function
   | Not_inherited -> Addressable
   | Inherited -> Id
+
+let field_kind_operator ld = inherit_kind_operator ld.ld_inherit
 
 let find_unboxed_type decl =
   match decl.type_kind with

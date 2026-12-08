@@ -2755,7 +2755,7 @@ let get_expr_args_record ~scopes head
   in
   let lbl_repres, ~variable_sorts =
     Translrepr.transl_record_representation_and_sorts head.pat_env
-      head.pat_loc repres
+      head.pat_loc ~labels:all_labels repres
   in
   let rec make_args pos =
     if pos >= Array.length all_labels then

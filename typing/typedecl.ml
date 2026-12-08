@@ -2058,13 +2058,14 @@ let mixed_product_shape loc elts kind =
     check_mixed_product_shape loc shape kind;
     shape) elts
 
-let compute_block_shape env types =
+let compute_block_shape env fields =
   let ts =
     Misc.Stdlib.List.map_option
-      (fun ty ->
-        let jkind = Ctype.type_jkind env ty in
-        classify_element env jkind ~default_to_scannable:false)
-      types
+      (fun (ty, operator) ->
+        classify_element env
+          (Jkind.apply_operator_l operator (Ctype.type_jkind env ty))
+          ~default_to_scannable:false)
+      fields
   in
   match ts with
   | None -> `Undetermined
@@ -2225,7 +2226,10 @@ let compute_repr_summary env lbls =
   let reprs =
     List.map
       (fun ((lbl : Types.label_declaration), jkind) ->
-        let repr = mixed_block_element_of_jkind env jkind in
+        let repr =
+          mixed_block_element_of_jkind env
+            (Jkind.apply_operator_l (Types.field_kind_operator lbl) jkind)
+        in
         { lbl; jkind; repr })
       (update_label_sorts env lbls)
   in

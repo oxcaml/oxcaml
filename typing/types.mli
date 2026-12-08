@@ -1113,6 +1113,8 @@ and constructor_arguments =
 
 val tys_of_constr_args : constructor_arguments -> type_expr list
 
+val inherit_kind_operator : inherit_flag -> Jkind_types.Kind_operator.t
+
 val field_kind_operator :
   label_declaration -> Jkind_types.Kind_operator.t
 
