@@ -23,8 +23,8 @@ ignore it.
 
   $ is_excluded () {
   >   case "$1" in
-  >     "-args" | "-args0" | "-depend")
-  >       # These flags should be rejected by Merlin.
+  >     "-depend")
+  >       # This flag should be rejected by Merlin.
   >       return 0
   >       ;;
   >     -experimental-* | -no-experimental-*)

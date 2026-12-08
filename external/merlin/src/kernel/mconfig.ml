@@ -105,6 +105,17 @@ let marg_commandline f =
   Marg.param "command" (fun workval acc ->
       f { workdir = unsafe_get_cwd (); workval } acc)
 
+(** The arguments read from the file take the place of the flag, as for the
+    compiler's [-args] and [-args0]. *)
+let marg_args_file read : _ Marg.t =
+ fun args acc ->
+  match args with
+  | [] -> failwith "expects a file argument"
+  | file :: args -> (
+    match read (canonicalize_filename file) with
+    | extra_args -> (Array.to_list extra_args @ args, acc)
+    | exception Sys_error msg -> failwith msg)
+
 (** {1 Merlin high-level settings} *)
 
 type merlin =
@@ -1176,6 +1187,14 @@ let ocaml_flags =
             } )
         | _ -> failwith "expects a module name and a compilation unit"),
       "<name> <unit>  Refer to the compilation unit <unit> as <name>" );
+    ( "-args",
+      marg_args_file Arg.read_arg,
+      "<file> Read additional newline-terminated command line arguments from \
+       <file>" );
+    ( "-args0",
+      marg_args_file Arg.read_arg0,
+      "<file> Read additional null character terminated command line \
+       arguments from <file>" );
     ( "-ppx",
       marg_commandline (fun command ocaml ->
           { ocaml with ppx = command :: ocaml.ppx }),
