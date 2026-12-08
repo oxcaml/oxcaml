@@ -81,12 +81,15 @@ namespace PER
 
   def forAllWhere {α : Type a} {β : Type b}
       (precondition : α → Prop)
-      (parameterized : α → PER β)
+      (parameterized : (a : α) → (preconditionHolds : precondition a) → PER β)
       : PER β where
-    eq lhs rhs := ∀ a : α, precondition a → (parameterized a).eq lhs rhs
-    symmetric h a pre := parameterized a |>.symmetric (h a pre)
+    eq lhs rhs :=
+      (a : α) →
+      (preconditionHolds : precondition a) →
+      (parameterized a preconditionHolds).eq lhs rhs
+    symmetric h a pre := parameterized a pre |>.symmetric (h a pre)
     transitive xy yz a pre :=
-      parameterized a |>.transitive (xy a pre) (yz a pre)
+      parameterized a pre |>.transitive (xy a pre) (yz a pre)
 
   abbrev RelatesExpressionsAfterReduction
       (Step : Expr → Expr → Prop) (relation : PER Value) (lhs rhs : Expr)
@@ -600,6 +603,38 @@ def _root_.Oxbow.Model.LawClause.toProp (Step : Expr → Expr → Prop)
   | .comparesEqual relation lhs rhs =>
     relation.RelatesExpressionsAfterReduction Step lhs rhs
 
+private theorem sizeOf_le_sizeOf_map {α β} [SizeOf α] [SizeOf β]
+    {f : α → β} {xs : List α} (h : ∀ x ∈ xs, sizeOf x ≤ sizeOf (f x)) :
+    sizeOf xs ≤ sizeOf (xs.map f) := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    have headBound := h x (List.mem_cons_self ..)
+    have tailBound := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+    simp only [List.map_cons, List.cons.sizeOf_spec]
+    omega
+
+private theorem sizeOf_le_sizeOf_parameterize (s : ModuleType SemanticTypeConstructor) :
+    sizeOf s ≤ sizeOf s.parameterize := by
+  apply GenericOverFunctorParameters.ModuleType.parameterize.induct SemanticTypeConstructor
+    (fun x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun _ x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun x => sizeOf x ≤ sizeOf x.parameterize)
+  all_goals intros
+  all_goals try cases ‹TypeConstr SemanticTypeConstructor›
+  all_goals try cases ‹Option (ValType SemanticTypeConstructor)›
+  all_goals simp_all
+  all_goals repeat first
+    | assumption
+    | exact Nat.le_refl _
+    | apply Nat.add_le_add
+    | apply sizeOf_le_sizeOf_map
+
 mutual
   @[simp]
   def _root_.Oxbow.Model.GenericOverFunctorParameters.ModuleType.structuralRelationInScope!
@@ -623,8 +658,28 @@ mutual
               match opt with
               | .some head => PER.refine head tail
               | .none => tail)
-    | .functor _ _ => panic! "functors not yet implemented"
+    | .functor (.applicative parameterModuleType) result =>
+      PER.forAllWhere
+        (ModuleType.validWrtExtraction · parameterModuleType)
+        (fun functorParameter functorParameterInhabitsItsModuleType =>
+          let moduleContainingOnlyParameter : ModuleType _ :=
+            .signature (absent := []) (present := [.mod functorParameter])
+          @PER.closure Step S
+            (@functorParameter.structuralRelationInScope! Step S
+              context
+              dependencies)
+            (@result.structuralRelationInScope! Step S
+              (moduleContainingOnlyParameter :: context)
+              dependencies))
+    | .functor .generative _ =>
+      panic! "generative functors not yet implemented"
   termination_by (dependencies.length, sizeOf userSuppliedRefinedSignature, 0)
+  decreasing_by
+    all_goals try decreasing_tactic
+    have :=
+      functorParameterInhabitsItsModuleType ▸
+        sizeOf_le_sizeOf_parameterize functorParameter
+    decreasing_tactic
 
   @[simp]
   def _root_.Oxbow.Model.GenericOverFunctorParameters.ModuleItemAbsentAtRuntime.structuralRelationInScope!
@@ -986,7 +1041,7 @@ def _root_.List.enforceModularityAndPartialEquivalence {T : Type u}
           name₁ = name₂ ∧
           ModuleType.validWrtExtraction semantic parametric)
         dependencySignatures)
-    withRefinedSignatures
+    (fun signatures _ => withRefinedSignatures signatures)
 
 @[simp]
 def _root_.List.forAllDependencyValues
