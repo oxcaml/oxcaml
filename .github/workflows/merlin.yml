@@ -18,7 +18,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 # Overall approach to running the tests:
@@ -26,9 +26,6 @@ concurrency:
 #  - Build OxCaml (which also requires installing OCaml 5.4).
 #  - Build merlin using OCaml 5.4, and then run the tests while pointing merlin at
 #    OxCaml's stdlib and ocamlc.
-#
-# The second step's result is cached, keyed by the hash of the commit being
-# tested, so re-runs of the same commit can skip rebuilding the compiler.
 #
 # The check can be skipped by adding the merlin-emergency-skip label to the PR.
 
@@ -107,23 +104,15 @@ jobs:
       run: |
         opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
 
-    - name: Restore OxCaml build
-      if: env.MERLIN_EMERGENCY_SKIP != 'y'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      id: cache
-      with:
-        path: ${{ github.workspace }}/oxcaml-compiler/_install
-        key: cache-oxcaml-compiler-${{ matrix.name }}-${{ github.sha }}
-
     - name: Check out the OxCaml repo for the compiler build
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      if: env.MERLIN_EMERGENCY_SKIP != 'y' && steps.cache.outputs.cache-hit != 'true'
+      if: env.MERLIN_EMERGENCY_SKIP != 'y'
       with:
         path: 'oxcaml-compiler'
         persist-credentials: false
 
     - name: Install dependencies for OxCaml
-      if: env.MERLIN_EMERGENCY_SKIP != 'y' && steps.cache.outputs.cache-hit != 'true'
+      if: env.MERLIN_EMERGENCY_SKIP != 'y'
       working-directory: oxcaml-compiler
       run: |
         # We don't need the dev tool parts
@@ -131,7 +120,7 @@ jobs:
         opam pin add --yes oxcaml-dev .
 
     - name: Configure, build, and install OxCaml
-      if: env.MERLIN_EMERGENCY_SKIP != 'y' && steps.cache.outputs.cache-hit != 'true'
+      if: env.MERLIN_EMERGENCY_SKIP != 'y'
       working-directory: oxcaml-compiler
       run: |
         eval $(opam env)
@@ -141,13 +130,6 @@ jobs:
           --with-dune=$(which dune)
         make install
         opam pin remove oxcaml-dev
-
-    - name: Upload OxCaml cache
-      if: env.MERLIN_EMERGENCY_SKIP != 'y' && steps.cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ github.workspace }}/oxcaml-compiler/_install
-        key: cache-oxcaml-compiler-${{ matrix.name }}-${{ github.sha }}
 
     - name: Install dependencies
       if: env.MERLIN_EMERGENCY_SKIP != 'y'

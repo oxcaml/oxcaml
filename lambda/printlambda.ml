@@ -645,6 +645,7 @@ let primitive ppf = function
        | Ostype_win32 -> "ostype_win32"
        | Ostype_cygwin -> "ostype_cygwin"
        | Backend_type -> "backend_type"
+       | Standard_library_default -> "standard_library_default"
        | Arch_amd64 -> "arch_amd64"
        | Arch_arm64 -> "arch_arm64" in
      fprintf ppf "sys.constant_%s" const_name
@@ -979,6 +980,10 @@ let primitive ppf = function
       fprintf ppf "reinterpret_boxed_%s_as_tuple" (boxed_vector v)
   | Preinterpret_tuple_as_boxed_vector v ->
       fprintf ppf "reinterpret_tuple_as_boxed_%s" (boxed_vector v)
+  | Preinterpret_boxed_mask_as_tuple ->
+      fprintf ppf "reinterpret_boxed_mask_as_tuple"
+  | Preinterpret_tuple_as_boxed_mask ->
+      fprintf ppf "reinterpret_tuple_as_boxed_mask"
   | Ppeek layout ->
       fprintf ppf "(peek@ %a)"
         peek_or_poke layout
@@ -1217,6 +1222,10 @@ let name_of_primitive = function
       "Preinterpret_boxed_vector_as_tuple"
   | Preinterpret_tuple_as_boxed_vector _ ->
       "Preinterpret_tuple_as_boxed_vector"
+  | Preinterpret_boxed_mask_as_tuple ->
+      "Preinterpret_boxed_mask_as_tuple"
+  | Preinterpret_tuple_as_boxed_mask ->
+      "Preinterpret_tuple_as_boxed_mask"
   | Ppeek _ -> "Ppeek"
   | Ppoke _ -> "Ppoke"
   | Pget_idx _ -> "Pget_idx"

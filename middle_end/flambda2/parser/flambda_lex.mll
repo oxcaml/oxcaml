@@ -44,7 +44,6 @@ let keyword_table =
     "cached", KWD_CACHED;
     "closure", KWD_CLOSURE;
     "code", KWD_CODE;
-    "cont", KWD_CONT;
     "default", KWD_DEFAULT;
     "define_root_symbol", KWD_DEFINE_ROOT_SYMBOL;
     "deleted", KWD_DELETED;
@@ -53,10 +52,11 @@ let keyword_table =
     "do_not_inline", KWD_DO_NOT_INLINE;
     "done", KWD_DONE;
     "end", KWD_END;
-    "error", KWD_ERROR;
     "exn", KWD_EXN;
     "float", KWD_FLOAT;
     "float32", KWD_FLOAT32;
+    "forward", KWD_FORWARD;
+    "goto", KWD_GOTO;
     "halt_and_catch_fire", KWD_HCF;
     "hint", KWD_HINT;
     "id", KWD_ID;
@@ -92,6 +92,7 @@ let keyword_table =
     "push", KWD_PUSH;
     "rec", KWD_REC;
     "rec_info", KWD_REC_INFO;
+    "ret", KWD_RET;
     "region", KWD_REGION;
     "regular", KWD_REGULAR;
     "reraise", KWD_RERAISE;
@@ -131,6 +132,10 @@ let keyword_table =
     "Vec512_array", STATIC_CONST_VEC512_ARRAY;
     "Float_block", STATIC_CONST_FLOAT_BLOCK;
     "Empty_array", STATIC_CONST_EMPTY_ARRAY;
+
+    (* Built-in constants *)
+    "nan", FLOAT (nan, None);
+    "infinity", FLOAT (infinity, None);
 ]
 
 let ident_or_keyword str =
@@ -150,15 +155,17 @@ let unquote_ident str =
       | _ -> str
     end
 
-let symbol cunit_ident cunit_linkage_name ident =
+let qualified_symbol cunit_ident cunit_linkage_name ident =
   let cunit =
     Option.map (fun cunit_ident ->
       { Fexpr.ident = unquote_ident cunit_ident;
         linkage_name = Option.map unquote_ident cunit_linkage_name }
     ) cunit_ident
   in
-  SYMBOL (cunit, unquote_ident ident)
+  SYMBOL (Fexpr.Qualified (cunit, Option.map unquote_ident ident))
 
+let unqualified_symbol ident =
+  SYMBOL (Fexpr.Unqualified (unquote_ident ident))
 }
 
 let blank = [' ' '\009' '\012']
@@ -241,10 +248,13 @@ rule token = parse
          { IDENT (unquote_ident ident) }
   | '$'
     (((identchar* | quoted_ident) as cunit_ident)
-     ('/' ((identchar* | quoted_ident) as cunit_linkage_name))?
-     '.')?
+     ('/' ((identchar* | quoted_ident) as cunit_linkage_name))?)?
+    '.'
+    ((identchar+ | quoted_ident) as ident)?
+         { qualified_symbol cunit_ident cunit_linkage_name ident }
+  | '$'
     ((identchar+ | quoted_ident) as ident)
-         { symbol cunit_ident cunit_linkage_name ident }
+         { unqualified_symbol ident }
   | '%' identchar+ as p
          { PRIM p }
   | (int_literal as lit) (num_modifier as modif)?

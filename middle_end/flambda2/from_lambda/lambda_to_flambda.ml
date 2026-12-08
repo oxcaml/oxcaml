@@ -876,6 +876,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
         CC.close_let_cont acc ccenv ~name:continuation ~is_exn_handler:false
           ~params ~recursive ~body ~handler)
   | Lsend (meth_kind, meth, obj, args, pos, mode, loc, layout, yielding) ->
+    let callsite_counter = Env.fdo_call_counter env loc in
     cps_non_tail_simple acc env ccenv obj
       (fun acc env ccenv obj _obj_arity ->
         let obj = must_be_singleton_simple obj in
@@ -916,7 +917,8 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
                         return_arity =
                           Flambda_arity.create
                             [ Flambda_arity.Component_for_creation.from_lambda
-                                layout ~machine_width:(Acc.machine_width acc) ]
+                                layout ~machine_width:(Acc.machine_width acc) ];
+                        callsite_counter
                       }
                     in
                     wrap_return_continuation acc env ccenv apply))
@@ -1245,6 +1247,7 @@ and cps_non_tail_var :
 and cps_tail_apply acc env ccenv ap_func ap_args ap_region_close ap_mode
     ap_yielding ap_loc ap_inlined ap_probe ap_return (k : Continuation.t)
     (k_exn : Continuation.t) : Expr_with_acc.t =
+  let callsite_counter = Env.fdo_call_counter env ap_loc in
   cps_non_tail_list acc env ccenv ap_args
     (fun acc env ccenv args args_arity ->
       cps_non_tail_var "func" acc env ccenv ap_func
@@ -1276,7 +1279,8 @@ and cps_tail_apply acc env ccenv ap_func ap_args ap_region_close ap_mode
               return_arity =
                 Flambda_arity.create
                   [ Flambda_arity.Component_for_creation.from_lambda ap_return
-                      ~machine_width:(Acc.machine_width acc) ]
+                      ~machine_width:(Acc.machine_width acc) ];
+              callsite_counter
             }
           in
           wrap_return_continuation acc env ccenv apply)
@@ -1396,13 +1400,6 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     ({ kind; params; return; body; attr; loc; mode; ret_mode; yielding = _ } as
      func :
       L.lfunction) : Function_decl.t =
-  let fdo =
-    Option.map
-      (fun fdo ->
-        let binder = if let_bound then Some fid else None in
-        Fdo_from_lambda_env.enter_function fdo ~binder func)
-      (Env.fdo env)
-  in
   let contains_no_escaping_local_allocs =
     match ret_mode with Not_alloc_stack -> true | Maybe_alloc_stack -> false
   in
@@ -1416,6 +1413,12 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
   in
   let unboxing_kind (layout : Lambda.layout) :
       Function_decl.unboxing_kind option =
+    let unboxing_impossible () =
+      Location.prerr_warning
+        (Debuginfo.Scoped_location.to_location loc)
+        Warnings.Unboxing_impossible;
+      None
+    in
     match[@warning "-fragile-match"] layout with
     | Pvalue
         { nullable = Non_nullable;
@@ -1465,6 +1468,14 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
         | Boxed_nativeint -> Naked_nativeint
       in
       Some (Unboxed_number bn)
+    | Pvalue
+        { nullable = Non_nullable;
+          raw_kind =
+            Pboxedvectorval (Boxed_vec256 | Boxed_vec512) | Pboxedmaskval
+        }
+      when L.split_vectors ->
+      (* There are no naked numbers of these kinds on this target. *)
+      unboxing_impossible ()
     | Pvalue { nullable = Non_nullable; raw_kind = Pboxedvectorval bv } ->
       let bn : Flambda_kind.Boxable_number.t =
         match bv with
@@ -1482,10 +1493,7 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     | Pvalue { nullable = Nullable; raw_kind = _ }
     | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ ->
-      Location.prerr_warning
-        (Debuginfo.Scoped_location.to_location loc)
-        Warnings.Unboxing_impossible;
-      None
+      unboxing_impossible ()
     | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
   in
   let params_arity =
@@ -1601,7 +1609,12 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     Env.create ~current_unit:(Env.current_unit env)
       ~machine_width:(Env.machine_width env) ~return_continuation:body_cont
       ~exn_continuation:body_exn_cont ~my_region:my_region_stack_elt
-      ~my_alloc_region ~fdo
+      ~my_alloc_region
+  in
+  let new_env =
+    Env.fdo_enter_function new_env ~parent:env
+      ~binder:(if let_bound then Some fid else None)
+      func
   in
   let exn_continuation : IR.exn_continuation =
     { exn_handler = body_exn_cont; extra_args = [] }
@@ -1681,10 +1694,7 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     let ccenv = CCenv.set_not_at_toplevel ccenv in
     cps_tail acc new_env ccenv body body_cont body_exn_cont
   in
-  let fdo_entry_annotation =
-    Option.fold ~none:Fdo_annotation.With_body_hash.empty
-      ~some:Fdo_from_lambda_env.entry_annotation fdo
-  in
+  let fdo_entry_annotation = Env.fdo_entry_annotation new_env in
   Function_decl.create ~let_rec_ident:(Some fid) ~let_rec_uid:fuid
     ~function_slot ~kind ~params ~params_arity ~removed_params ~return
     ~calling_convention ~return_continuation:body_cont ~exn_continuation
@@ -1694,6 +1704,12 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
 
 and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
     ~scrutinee (k : Continuation.t) (k_exn : Continuation.t) : Expr_with_acc.t =
+  let is_int_counters = Env.fdo_branch_counters env 2 in
+  let const_counters = Env.fdo_branch_counters env (switch.sw_numconsts + 1) in
+  let block_counters = Env.fdo_branch_counters env (switch.sw_numblocks + 1) in
+  let branch_annotations counter =
+    Branch_annotations.(with_fdo_annotation default) counter
+  in
   let block_nums, sw_blocks = List.split switch.sw_blocks in
   List.iter
     (fun sw_tag ->
@@ -1718,9 +1734,10 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
        blocks that are not treated like variants; [Lswitch] can only be used \
        for variant matching"
       switch.sw_numblocks;
-  let convert_arms_rev env cases wrappers =
+  let convert_arms_rev env cases ~counters wrappers =
     List.fold_left
       (fun (consts_rev, wrappers) (arm, (action : L.lambda)) ->
+        let annotations = branch_annotations counters.(arm) in
         match action with
         | Lvar var ->
           assert (not (Env.is_mutable env var));
@@ -1732,10 +1749,12 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           in
           let consts_rev =
             ( arm,
-              k,
-              Debuginfo.none,
-              None,
-              get_unarized_vars var env @ extra_args )
+              { IR.cont = k;
+                dbg = Debuginfo.none;
+                trap_action = None;
+                args = get_unarized_vars var env @ extra_args;
+                annotations
+              } )
             :: consts_rev
           in
           consts_rev, wrappers
@@ -1747,7 +1766,13 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
               (Env.extra_args_for_continuation env k)
           in
           let consts_rev =
-            (arm, k, Debuginfo.none, None, IR.Const cst :: extra_args)
+            ( arm,
+              { IR.cont = k;
+                dbg = Debuginfo.none;
+                trap_action = None;
+                args = IR.Const cst :: extra_args;
+                annotations
+              } )
             :: consts_rev
           in
           consts_rev, wrappers
@@ -1763,7 +1788,10 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let cont = Continuation.create () in
           let dbg = L.try_to_find_debuginfo action in
           let action acc ccenv = cps_tail acc env ccenv action k k_exn in
-          let consts_rev = (arm, cont, dbg, None, []) :: consts_rev in
+          let consts_rev =
+            (arm, { IR.cont; dbg; trap_action = None; args = []; annotations })
+            :: consts_rev
+          in
           let wrappers = (cont, action) :: wrappers in
           consts_rev, wrappers
         | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
@@ -1774,9 +1802,13 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
     Flambda_kind.With_subkind.any_value
     (fun acc env ccenv scrutinee _arity ->
       let ccenv = CCenv.set_not_at_toplevel ccenv in
-      let consts_rev, wrappers = convert_arms_rev env switch.sw_consts [] in
+      let consts_rev, wrappers =
+        convert_arms_rev env switch.sw_consts ~counters:const_counters []
+      in
       let blocks_rev, wrappers =
-        convert_arms_rev env (List.combine block_nums sw_blocks) wrappers
+        convert_arms_rev env
+          (List.combine block_nums sw_blocks)
+          ~counters:block_counters wrappers
       in
       let consts = List.rev consts_rev in
       let blocks = List.rev blocks_rev in
@@ -1788,13 +1820,31 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let dbg = L.try_to_find_debuginfo action in
           let action acc ccenv = cps_tail acc env ccenv action k k_exn in
           let wrappers = (cont, action) :: wrappers in
-          Some (cont, dbg, None, []), wrappers
+          Some (cont, dbg), wrappers
+      in
+      (* The default arm of each side has its own counter. *)
+      let failaction_arm counters ~num =
+        Option.map
+          (fun (cont, dbg) : IR.switch_arm ->
+            { cont;
+              dbg;
+              trap_action = None;
+              args = [];
+              annotations = branch_annotations counters.(num)
+            })
+          failaction
       in
       let const_switch : IR.switch =
-        { numconsts = switch.sw_numconsts; consts; failaction }
+        { numconsts = switch.sw_numconsts;
+          consts;
+          failaction = failaction_arm const_counters ~num:switch.sw_numconsts
+        }
       in
       let block_switch : IR.switch =
-        { numconsts = switch.sw_numblocks; consts = blocks; failaction }
+        { numconsts = switch.sw_numblocks;
+          consts = blocks;
+          failaction = failaction_arm block_counters ~num:switch.sw_numblocks
+        }
       in
       let build_switch scrutinee wrappers =
         let const_switch acc ccenv =
@@ -1844,10 +1894,18 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let const_cont = Continuation.create () in
           let block_cont = Continuation.create () in
           let isint_switch : IR.switch =
+            let arm discriminant cont : int * IR.switch_arm =
+              ( discriminant,
+                { cont;
+                  dbg = condition_dbg;
+                  trap_action = None;
+                  args = [];
+                  annotations =
+                    branch_annotations is_int_counters.(discriminant)
+                } )
+            in
             { numconsts = 2;
-              consts =
-                [ 0, block_cont, condition_dbg, None, [];
-                  1, const_cont, condition_dbg, None, [] ];
+              consts = [arm 0 block_cont; arm 1 const_cont];
               failaction = None
             }
           in
@@ -1906,16 +1964,12 @@ let lambda_to_flambda ~mode ~machine_width ~big_endian ~cmx_loader
   let toplevel_my_alloc_region =
     Ident.create_local "toplevel_my_alloc_region"
   in
-  let fdo =
-    if Flambda_features.fdo_counters ()
-    then Some (Fdo_from_lambda_env.toplevel compilation_unit lam)
-    else None
-  in
   let env =
     Env.create ~current_unit:compilation_unit ~machine_width
       ~return_continuation ~exn_continuation ~my_region:None
-      ~my_alloc_region:toplevel_my_alloc_region ~fdo
+      ~my_alloc_region:toplevel_my_alloc_region
   in
+  let env = Env.fdo_enter_toplevel env lam in
   let program acc ccenv =
     cps_tail acc env ccenv lam return_continuation exn_continuation
   in

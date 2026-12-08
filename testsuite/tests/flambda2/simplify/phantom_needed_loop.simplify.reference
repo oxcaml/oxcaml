@@ -2,18 +2,17 @@ let code test_0 deleted in
 let code loopify(never) size(34) newer_version_of(test_0)
       test_0_1 (n : imm tagged)
         my_closure &my_alloc_region my_depth
-        -> k * k1
         : imm tagged =
   let `region` = %begin_region () in
   (let prim = %int_comp.le (1, n) in
    switch prim
-     | 0 -> k2 (1)
-     | 1 -> k3
-     where k3 =
+     | 0 -> k (1)
+     | 1 -> k1
+     where k1 =
        let prim_1 = %untag_imm (n) in
        let for_stop_naked = %num_conv.[`imm`].[`int64`] (prim_1) in
-       (cont k3 (1L, 1)
-          where rec k3
+       (goto k1 (1L, 1)
+          where rec k1
                       (needed_by_phantom_let for_counter_naked : int64,
                        needed_by_phantom_let acc_unboxed0 : imm tagged) =
             let phantom prim_2 =
@@ -34,13 +33,13 @@ let code loopify(never) size(34) newer_version_of(test_0)
               %int_comp.`int64`.le (for_next_naked, for_stop_naked)
             in
             switch prim_3
-              | 0 -> k2 (int_add)
-              | 1 -> k3 (for_next_naked, int_add)))
-    where k2 (acc_unboxed0 : imm tagged) =
+              | 0 -> k (int_add)
+              | 1 -> k1 (for_next_naked, int_add)))
+    where k (acc_unboxed0 : imm tagged) =
       let `unit` = %end_region (`region`) in
-      cont k (acc_unboxed0)
+      goto ret (acc_unboxed0)
 in
-let $camlPhantom_needed_loop__test_1 = closure test_0_1 @test &toplevel in
-let phantom test = $camlPhantom_needed_loop__test_1 in
-let $camlPhantom_needed_loop = Block 0 ($camlPhantom_needed_loop__test_1) in
-cont done ($camlPhantom_needed_loop)
+let $test_1 = closure test_0_1 @test &toplevel in
+let phantom test = $test_1 in
+let $. = Block 0 ($test_1) in
+goto ret ($.)

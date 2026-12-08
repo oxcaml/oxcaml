@@ -20,7 +20,12 @@ type compilation_unit =
     linkage_name : string option (* defaults to same as ident *)
   }
 
-type symbol = (compilation_unit option * string) located
+type qualname =
+  | Unqualified of string  (** `$shortname` *)
+  | Qualified of compilation_unit option * string option
+      (** `$.`, `$.longname`, `$Other_unit.` and `$Other_unit.longname` *)
+
+type symbol = qualname located
 
 type immediate = string
 
@@ -433,7 +438,7 @@ and code =
     recursive : is_recursive;
     inline : inline_attribute option;
     params_and_body : params_and_body;
-    code_size : code_size;
+    code_size : code_size option;
     is_tupled : bool;
     stub : bool;
     loopify : loopify_attribute option;
@@ -448,8 +453,6 @@ and params_and_body =
     closure_var : variable;
     region_vars : variable alloc_mode_for_applications;
     depth_var : variable;
-    ret_cont : continuation_id;
-    exn_cont : continuation_id;
     body : expr
   }
 

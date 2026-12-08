@@ -1910,7 +1910,7 @@ let transl_type_scheme_newlayout env mode attrs loc vars inner_type =
             | Some v ->
               let layout =
                 Jkind_types.Layout.apply_operator
-                  (Jkind_types.Layout.Sort (Jkind_types.Sort.Var v, sa))
+                  (Jkind_types.Layout.Sort (Jkind_types.Sort.of_var v, sa))
                   op
               in
               let base : Jkind_types.Sort.t Jkind_types.Layout.t jkind_base

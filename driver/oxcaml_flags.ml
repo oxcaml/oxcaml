@@ -67,6 +67,7 @@ let cfg_value_propagation_flow = ref false
 let cfg_copy_propagation = ref false    (* -[no]-cfg-copy-propagation *)
 
 let reorder_blocks_random = ref None    (* -reorder-blocks-random seed *)
+let align_loops = ref false             (* -[no-]align-loops *)
 (* -module-entry-functions-section *)
 let module_entry_functions_section = ref false
 
@@ -150,6 +151,8 @@ let caml_apply_inline_fast_path = ref false  (* -caml-apply-inline-fast-path *)
 let use_ssa = ref false                      (* -use-ssa *)
 
 let ssa_simplify = ref true                 (* -ssa-simplify *)
+
+let ssa_sink = ref true                     (* -ssa-sink *)
 
 let ssa_validate = ref true                 (* -ssa-validate *)
 
