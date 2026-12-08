@@ -1,7 +1,10 @@
 (* TEST
- flags = "-I +compiler-libs -I +unix -I +dynlink -I +ocaml-jit -linkall -w -58";
+ flags = "-I ${ocamlsrcdir}/stdlib/compiler-libs \
+          -I ${ocamlsrcdir}/stdlib/unix -I ${ocamlsrcdir}/stdlib/dynlink \
+          -I ${ocamlsrcdir}/stdlib/ocaml-jit -linkall -w -58";
  libraries = "unix dynlink ocamlcommon ocamlfrontend ocamloptcomp";
  libraries += " ocamlopttoplevel jit";
+ set OCAMLLIB = "${ocamlsrcdir}/stdlib";
  native;
 *)
 
@@ -13,7 +16,14 @@
    parameters.
 
    Warning 58 is disabled because the [.cmx] files of some modules of the
-   libraries are not installed. *)
+   libraries are not installed.
+
+   The directories of the libraries are named with [ocamlsrcdir] rather than
+   as [+dir], and OCAMLLIB is set for the toplevel in this program, because
+   the compiler finds its standard library relative to its executable, which
+   in the test tree is a symbolic link that the runtime resolves on Linux
+   but not on macOS. Naming [ocamlsrcdir] also leaves the test out of the
+   runs with the boot compiler, which does not have these libraries. *)
 
 let phrases =
   {|
