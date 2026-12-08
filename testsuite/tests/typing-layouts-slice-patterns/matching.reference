@@ -28,10 +28,14 @@ other
 1
 2
 other
+last_of_one_or_two_poly: b | 1.5
 1, empty
 empty, 2
 other
+only_one: Match_failure
 1
 0 1 20 3 4 
 #(0, a) #(1, b) #(2, x) #(3, d) #(4, e) 
 empty
+sum_alias: 3
+sum_gadt: 7

@@ -415,6 +415,23 @@ let () =
     (fun a -> print_endline (last_of_one_or_two (Slice.of_array a)))
     [ [| 1 |]; [| 1; 2 |]; [| 1; 2; 3 |] ]
 
+(* The same, for elements of a polymorphic type, here strings and a boxed
+   float *)
+let last_of_one_or_two_poly = function
+  | [&| x |] | [&| _; x |] -> Some x
+  | _ -> None
+
+type float_field = { mutable f : float; g : string }
+
+let () =
+  let r = { f = 1.5; g = "g" } in
+  let show = function Some s -> s | None -> "none" in
+  print_results "last_of_one_or_two_poly"
+    [ show (last_of_one_or_two_poly (Slice.of_array [| "a"; "b" |]));
+      show
+        (Option.map Float.to_string
+           (last_of_one_or_two_poly (Slice.of_addr (Addr.of_idx r (.f))))) ]
+
 (* Slices in several columns *)
 let columns s t =
   match #(s, t) with
@@ -427,11 +444,19 @@ let () =
   print_endline (columns (Slice.of_array [||]) (Slice.of_array [| 2; 3 |]));
   print_endline (columns (Slice.of_array [| 1 |]) (Slice.of_array [| 2 |]))
 
+(* A slice of a length that no row matches raises [Match_failure] *)
+let[@warning "-8"] only_one = function [&| x |] -> x
+
+let () =
+  match only_one (Slice.of_array [| 1; 2 |]) with
+  | x -> Printf.printf "only_one: %d\n" x
+  | exception Match_failure _ -> print_endline "only_one: Match_failure"
+
 (********************)
 (* Mutable elements *)
 
-(* As for mutable record fields, an element is read once, before the guard,
-   and later rows use the value read then *)
+(* As for mutable record fields, rows compiled together share one read of an
+   element: the second row sees the value read before the guard *)
 let read_before_guard arr =
   match Slice.of_array arr with
   | [&| _ |] when (arr.(0) <- 2; false) -> -1
@@ -490,3 +515,21 @@ external unsafe_slice_of_parts :
 let () =
   print_endline
     (first_or_empty (unsafe_slice_of_parts #(#(Null, #0L), #0n)))
+
+(*******************)
+(* Types of slices *)
+
+(* The type of a slice can be an abbreviation... *)
+type 'a t = 'a slice
+
+let sum_alias (s : int t) = match s with [&| a; b |] -> a + b | _ -> 0
+
+(* ...or known from a GADT equation *)
+type (_ : any) w = S : int slice w
+
+let sum_gadt : type (a : (value_or_null & bits64) & word). a w -> a -> int =
+  fun w s -> match w, s with S, [&| a; b |] -> a + b | _ -> 0
+
+let () =
+  Printf.printf "sum_alias: %d\n" (sum_alias (Slice.of_array [| 1; 2 |]));
+  Printf.printf "sum_gadt: %d\n" (sum_gadt S (Slice.of_array [| 3; 4 |]))
