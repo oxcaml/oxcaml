@@ -26,8 +26,8 @@ to_cmm.cmx.dump:
   call: "To_cmm.loop":0:ffb5c364:7:call
   branch: "To_cmm.loop":0:ffb5c364:2:branch
 only in to_cmm_fast_path/to_cmm.simplify.fl:
-only in to_cmm_fast_path/to_cmm.cmx.dump:
-to_cmm_fast_path/to_cmm.cmx.dump:
+only in to_cmm_fast_path.to_cmm.cmx.dump:
+to_cmm_fast_path.to_cmm.cmx.dump:
   entry: "To_cmm.side":0 body_hash:00000000
   entry: "To_cmm.jump_table":0 body_hash:2ac1e1a5
   branch: "To_cmm.jump_table":0:2ac1e1a5:2:branch
@@ -54,5 +54,3 @@ to_cmm_fast_path/to_cmm.cmx.dump:
   branch: "To_cmm.loop":0:ffb5c364:3:branch
   call: "To_cmm.loop":0:ffb5c364:7:call
   branch: "To_cmm.loop":0:ffb5c364:2:branch
-only in to_cmm_o3_reaper/simplify.reaper.fl:
-only in to_cmm_o3_reaper/simplify.cmx.dump:
