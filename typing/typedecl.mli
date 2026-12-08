@@ -123,7 +123,7 @@ val mixed_block_element_of_jkind :
 
 (* Does not default sorts or check whether the block can be constructed. *)
 val compute_block_shape :
-    Env.t -> type_expr list ->
+    Env.t -> (type_expr * Jkind_types.Kind_operator.t) list ->
     [ `Not_mixed | `Mixed of mixed_product_shape | `Undetermined ]
 
 type native_repr_kind =
