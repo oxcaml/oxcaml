@@ -1233,26 +1233,27 @@ let assembly_code_for_poll0 ~far ~return_label =
   let gc_return_lbl =
     match return_label with None -> L.create Text | Some lbl -> lbl
   in
+  (* same comparison as a heap allocation *)
   A.ins2 LDR reg_x_tmp1 (H.domainstate_field Domain_young_limit);
   A.ins_cmp_reg reg_x_alloc_ptr reg_x_tmp1 O.optional_none;
   (if not far
    then (
      match return_label with
      | None ->
-       A.ins1 (B_cond (Branch_cond.Int LS)) (local_label gc_lbl);
+       A.ins1 (B_cond (Branch_cond.Int CC)) (local_label gc_lbl);
        D.define_label gc_return_lbl
      | Some return_label ->
-       A.ins1 (B_cond (Branch_cond.Int HI)) (local_label return_label);
+       A.ins1 (B_cond (Branch_cond.Int CS)) (local_label return_label);
        A.ins1 B (local_label gc_lbl))
    else
      match return_label with
      | None ->
-       A.ins1 (B_cond (Branch_cond.Int HI)) (local_label gc_return_lbl);
+       A.ins1 (B_cond (Branch_cond.Int CS)) (local_label gc_return_lbl);
        A.ins1 B (local_label gc_lbl);
        D.define_label gc_return_lbl
      | Some return_label ->
        let lbl = L.create Text in
-       A.ins1 (B_cond (Branch_cond.Int LS)) (local_label lbl);
+       A.ins1 (B_cond (Branch_cond.Int CC)) (local_label lbl);
        A.ins1 B (local_label return_label);
        labelled_ins1 lbl B (local_label gc_lbl));
   gc_lbl, gc_return_lbl
@@ -1564,6 +1565,12 @@ let emit_instr env i =
   | Lend -> ()
   | Lprologue ->
     assert (Env.prologue_required env);
+    (* Shrink-wrap can place prologues in non-entry blocks. A Lepilogue_close on
+       an adjacent path may have left the CFA offset in a wrong state. Since any
+       prologue block is reachable only when stack_offset = 0 (guaranteed by
+       can_place_prologues), the CFA is always sp here; reset it explicitly
+       before the relative adjustments below. *)
+    D.cfi_def_cfa_offset ~bytes:0;
     let n = Env.frame_size env in
     if n > 0 then emit_stack_adjustment (-n);
     if Env.contains_calls env
@@ -2083,7 +2090,8 @@ let emit_instr env i =
         A.ins4 CSEL res_x (H.reg_x i.arg.(1)) (H.reg_x i.arg.(2)) (O.cond EQ))
   | Lreloadretaddr -> ()
   | Lreturn -> A.ins0 RET
-  | Llabel_for_jump_target lbl | Llabel_for_dwarf lbl ->
+  | Llabel_for_jump_target { label = lbl; is_loop_header = _ }
+  | Llabel_for_dwarf lbl ->
     let lbl = label_to_asm_label ~section:Text lbl in
     D.define_label lbl
   | Lbranch lbl -> emit_branch lbl
@@ -2358,7 +2366,7 @@ let stack_check_before_prologue (body : Linear.instruction) =
        let[@warning "-fragile-match"] rec add (i : Linear.instruction) =
          match i.desc with
          | Lend -> blocks
-         | Llabel_for_jump_target lbl ->
+         | Llabel_for_jump_target { label = lbl; is_loop_header = _ } ->
            Label.Tbl.replace blocks lbl i.next;
            add i.next
          | _ -> add i.next
@@ -2371,7 +2379,9 @@ let stack_check_before_prologue (body : Linear.instruction) =
     | Lstackcheck _ -> true
     | Lop op -> is_far_stack_check op || walk i.next todo
     | Lprologue | Lcall_op _ | Lreturn | Lraise _ | Lend -> next todo
-    | Lbranch lbl | Llabel_for_jump_target lbl -> next (lbl :: todo)
+    | Lbranch lbl | Llabel_for_jump_target { label = lbl; is_loop_header = _ }
+      ->
+      next (lbl :: todo)
     | Lswitch lbls -> next (Array.fold_right List.cons lbls todo)
     | Lcondbranch (_, lbl) -> walk i.next (lbl :: todo)
     | Lcondbranch3 (lbl0, lbl1, lbl2) ->

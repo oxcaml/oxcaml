@@ -31,7 +31,7 @@ no_alloc_loop:
   cmpq  %rax, %rbx
   jg    .L2
   cmpq  (%r14), %r15
-  jbe   .L4
+  jb    .L4
 .L1:
   jmp   .L0
 .L2:
@@ -92,7 +92,7 @@ heap_alloc_loop:
    [caml_local_realloc]), and is therefore not a safe point. *)
 let[@inline never] local_alloc_loop n =
   for i = 0 to n do
-    let local_ r = ref (opaque i) in
+    let r @ local = ref (opaque i) in
     let (_ : int ref) = opaque r in
     ()
   done
@@ -121,7 +121,7 @@ local_alloc_loop:
   cmpq  %rax, %rbx
   jg    .L3
   cmpq  (%r14), %r15
-  jbe   .L5
+  jb    .L5
 .L2:
   jmp   .L0
 .L3:

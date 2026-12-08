@@ -615,6 +615,9 @@ module Symbol = struct
 
   let external_symbols_compilation_unit () = extern_syms
 
+  let as_compilation_unit_and_name t =
+    Symbol0.as_compilation_unit_and_name (find_data t)
+
   let create compilation_unit linkage_name =
     let data =
       if Compilation_unit.equal compilation_unit extern_syms

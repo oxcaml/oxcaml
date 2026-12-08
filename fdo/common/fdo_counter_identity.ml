@@ -181,10 +181,7 @@ end
 module Edge = struct
   type t =
     | Entry
-    | Branch of
-        { position : Interior_position.t;
-          arm : int
-        }
+    | Branch of Interior_position.t
     | Call of Call_position.t
 
   let rank = function Entry -> 0 | Branch _ -> 1 | Call _ -> 2
@@ -192,26 +189,21 @@ module Edge = struct
   let compare a b =
     match a, b with
     | Entry, Entry -> 0
-    | Branch a, Branch b -> (
-      match Interior_position.compare a.position b.position with
-      | 0 -> Int.compare a.arm b.arm
-      | c -> c)
+    | Branch a, Branch b -> Interior_position.compare a b
     | Call a, Call b -> Call_position.compare a b
     | (Entry | Branch _ | Call _), _ -> Int.compare (rank a) (rank b)
 
   let prehash ~function_ = function
     | Entry -> function_
-    | Branch { position; arm } ->
-      Tag.node Branch
-        [function_; Interior_position.prehash position; Fdo_prehash.of_int arm]
+    | Branch position ->
+      Tag.node Branch [function_; Interior_position.prehash position]
     | Call call -> Call_position.prehash ~function_ call
 
   let to_string ~function_ = function
     | Entry -> function_
-    | Branch { position; arm } ->
-      Printf.sprintf "%s:%s:branch(%d)" function_
+    | Branch position ->
+      Printf.sprintf "%s:%s:branch" function_
         (Interior_position.to_string position)
-        arm
     | Call call -> Call_position.to_string ~function_ call
 end
 
@@ -295,8 +287,8 @@ module Position = struct
 
   let create_function_entry function_ = create function_ Entry
 
-  let create_branch ~function_ ~body_hash ~index ~arm =
-    create function_ (Branch { position = { body_hash; index }; arm })
+  let create_branch ~function_ ~body_hash ~index =
+    create function_ (Branch { body_hash; index })
 
   let create_call ~function_ ~body_hash ~index =
     create function_ (Call (Interior { body_hash; index }))
@@ -308,8 +300,7 @@ module Position = struct
 
   let body_hash t =
     match t.edge with
-    | Branch { position; _ } | Call (Interior position) ->
-      Some position.body_hash
+    | Branch position | Call (Interior position) -> Some position.body_hash
     | Entry | Call (Module_level _) -> None
 
   let is_function_entry t =

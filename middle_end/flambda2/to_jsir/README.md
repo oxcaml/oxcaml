@@ -47,7 +47,7 @@ Options passed in through `-jsoo-opt` are passed through to all `js_of_ocaml` co
 
 ## Debug information
 With `-g`, the JSIR of a unit carries the debug information that `js_of_ocaml` otherwise reads from bytecode:
-- debug events (source locations), at the start of functions, before calls (and after those that are not tail calls), before raises, and before the registration of closure symbols;
+- debug events (source locations), at the start of functions, before calls (and after those that can return and are not tail calls), before raises, and before the registration of closure symbols;
 - the names of the variables and functions of the source, which JSIR files record as `var_names` in [`Code.jsir_file`](../../../external/js_of_ocaml/compiler/lib/code.mli), and which the JSIR linker keeps.
 
 The debug location of code inlined by Flambda 2 is the one it had in the function it comes from.

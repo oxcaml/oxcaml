@@ -785,6 +785,8 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%ostype_unix" -> Primitive ((Pctconst Ostype_unix), 1)
     | "%ostype_win32" -> Primitive ((Pctconst Ostype_win32), 1)
     | "%ostype_cygwin" -> Primitive ((Pctconst Ostype_cygwin), 1)
+    | "%standard_library_default" ->
+      Primitive ((Pctconst Standard_library_default), 1)
     | "%arch_amd64" -> Primitive ((Pctconst Arch_amd64), 1)
     | "%arch_arm64" -> Primitive ((Pctconst Arch_arm64), 1)
     | "%frame_pointers" -> Frame_pointers
@@ -2855,8 +2857,6 @@ let lambda_primitive_needs_event_after = function
   | Punboxed_int32_array_set_vec _ | Punboxed_int64_array_set_vec _
   | Punboxed_nativeint_array_set_vec _
   | Pjoin_vec256 | Psplit_vec256
-  | Preinterpret_boxed_vector_as_tuple _
-  | Preinterpret_tuple_as_boxed_vector _
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
   | Pget_ext_ptr _ | Pset_ext_ptr _
@@ -2925,6 +2925,9 @@ let lambda_primitive_needs_event_after = function
   | Pbox_vector (_, _)
   | Pbox_mask _
   | Punbox_unit
+  | Preinterpret_boxed_vector_as_tuple _
+  | Preinterpret_tuple_as_boxed_vector _
+  | Preinterpret_boxed_mask_as_tuple | Preinterpret_tuple_as_boxed_mask
     -> false
   | Pmakearray (Punspecializedarray, _, _)
   | Pmakearray_dynamic (Punspecializedarray, _, _) ->

@@ -310,6 +310,7 @@ let operation d = function
   | Ccmpi c -> integer_comparison c
   | Caddv -> "+v"
   | Cadda -> "+a"
+  | Cadd_pointer -> "+p"
   | Cnegf Float64 -> "~f"
   | Cabsf Float64 -> "absf"
   | Caddf Float64 -> "+f"
@@ -370,7 +371,7 @@ let rec expr ppf = function
     fprintf ppf "%016Lx:%016Lx:%016Lx:%016Lx:%016Lx:%016Lx:%016Lx:%016Lx" word7
       word6 word5 word4 word3 word2 word1 word0
   | Cconst_mask (n, _dbg) -> fprintf ppf "mask:%016Lx" n
-  | Cconst_float32 (n, _dbg) -> fprintf ppf "%Fs" n
+  | Cconst_float32 (n, _dbg) -> fprintf ppf "%Fs" (Int32.float_of_bits n)
   | Cconst_float (n, _dbg) -> fprintf ppf "%F" n
   | Cconst_symbol (s, _dbg) ->
     fprintf ppf "%a:\"%s\":%a" is_global s.sym_global s.sym_name machtype
@@ -571,7 +572,7 @@ let data_item ppf = function
   | Cint16 n -> fprintf ppf "int16 %i" n
   | Cint32 n -> fprintf ppf "int32 %s" (Nativeint.to_string n)
   | Cint n -> fprintf ppf "int %s" (Nativeint.to_string n)
-  | Csingle f -> fprintf ppf "single %F" f
+  | Csingle bits -> fprintf ppf "single %F" (Int32.float_of_bits bits)
   | Cdouble f -> fprintf ppf "double %F" f
   | Cvec128 { word0; word1 } ->
     fprintf ppf "vec128 %s:%s" (Int64.to_string word1) (Int64.to_string word0)

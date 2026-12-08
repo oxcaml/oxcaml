@@ -31,11 +31,14 @@ val typing_recovery      : bool ref
 val nopervasives         : bool ref
 val strict_formats       : bool ref
 val syntax_quotations    : bool ref
-type open_arg =
+val legacy_mode_syntax   : bool ref
+type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
+  | Open_global of string
+  | Bind of string * string
 
-val open_args            : open_arg list ref
+val scope_args            : scope_arg list ref
 val parameters           : string list ref
 val as_parameter         : bool ref
 val as_argument_for      : string option ref

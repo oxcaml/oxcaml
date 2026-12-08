@@ -1310,24 +1310,46 @@ let move (src : Reg.t) (dst : Reg.t) =
       "Illegal move between registers of differing types (%a to %a)\n"
       Printreg.reg src Printreg.reg dst
 
+(* A stack slot that takes one word, as an integer. *)
+let stack_slot_as_int (r : Reg.t) : X86_ast.arg =
+  match reg r with
+  | Mem addr -> Mem { addr with typ = QWORD }
+  | Imm _ | Sym _ | Reg8L _ | Reg8H _ | Reg16 _ | Reg32 _ | Reg64 _ | Regf _
+  | Regmask _ | Mem64_RIP _ ->
+    Misc.fatal_errorf "Not a stack slot: %a" Printreg.reg r
+
 let stack_to_stack_move (src : Reg.t) (dst : Reg.t) =
   assert (Cmm.equal_machtype_component src.typ dst.typ);
   if not (Reg.equal_location src.loc dst.loc)
   then
     match src.typ with
-    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val ->
-      (* Not calling move because r15 is not in int_reg_name. *)
-      I.mov (reg src) r15;
-      I.mov r15 (reg dst)
-    | Float | Addr | Vec128 | Vec256 | Vec512 | Mask | Valx2 | Float32 ->
+    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val | Float
+    | Float32 | Mask ->
+      (* The slot takes one word, which is copied through r15 whatever its type.
+         Not calling move because r15 is not in int_reg_name. *)
+      I.mov (stack_slot_as_int src) r15;
+      I.mov r15 (stack_slot_as_int dst)
+    | Addr | Vec128 | Vec256 | Vec512 | Valx2 ->
       Misc.fatal_errorf
         "Unexpected register type for stack to stack move: from %a to %a\n"
         Printreg.reg src Printreg.reg dst
 
+(* A move between a register and a slot of a probe handler wrapper. These slots
+   are packed, which does not align those of 128-bit vectors. *)
+let move_wrapper_slot (src : Reg.t) (dst : Reg.t) =
+  match src.typ, dst.typ with
+  | (Vec128 | Valx2), (Vec128 | Valx2) ->
+    movpd ~unaligned:true (reg src) (reg dst)
+  | ( ( Vec128 | Valx2 | Int | Static_block | Code_pointer
+      | Out_of_heap_data_pointer | Val | Addr | Float | Float32 | Vec256
+      | Vec512 | Mask ),
+      _ ) ->
+    move src dst
+
 let move_allowing_stack_to_stack src dst =
   match Reg.is_stack src, Reg.is_stack dst with
   | true, true -> stack_to_stack_move src dst
-  | _ -> move src dst
+  | _ -> move_wrapper_slot src dst
 
 (* Entry point for tail recursive calls *)
 let tailrec_entry_point = ref None
@@ -1686,8 +1708,9 @@ end = struct
       | Store_initialize -> ()
       | Load | Store_modify -> (
         let report =
+          (* The instruction still needs its arguments after the report. *)
           asan_report_function
-            (must_save_simd_regs instr.live)
+            (must_save_simd_regs (Reg.add_set_array instr.live instr.arg))
             (Memory_chunk_size.of_memory_chunk memory_chunk)
             memory_access
         in
@@ -1879,7 +1902,7 @@ let check_simd_instr ?mode (simd : Simd.instr) imm instr =
     addr_used_or_not_provided := true
   in
   let args_used =
-    Array.fold_left
+    Iarray.fold_left
       (fun idx (arg : Simd.arg) ->
         if not (Simd.loc_allows_reg arg.loc) then assert (Option.is_some mode);
         match Simd.loc_allows_mem arg.loc, mode with
@@ -1897,9 +1920,9 @@ let check_simd_instr ?mode (simd : Simd.instr) imm instr =
     match simd.res with
     | Res_none -> 0
     | Arg rr ->
-      Array.fold_left
+      Iarray.fold_left
         (fun r a ->
-          let len = Simd.loc_reg_count simd.args.(a).loc in
+          let len = Simd.loc_reg_count (Iarray.get simd.args a).loc in
           let a = Simd.unarized_reg_index simd.args a in
           for idx = 0 to len - 1 do
             assert (Reg.same_loc instr.arg.(a + idx) instr.res.(r + idx))
@@ -1907,10 +1930,10 @@ let check_simd_instr ?mode (simd : Simd.instr) imm instr =
           r + len)
         0 rr
     | Res rr ->
-      Array.iteri
+      Iarray.iteri
         (fun i ({ loc; _ } : Simd.arg) -> assert_loc loc instr.res.(i))
         rr;
-      Array.length rr
+      Iarray.length rr
   in
   assert (res_used = Array.length instr.res);
   (* Gathers require that all args are distinct registers. *)
@@ -1984,7 +2007,7 @@ let emit_simd_sanitize ~address ~instr ~loc ~kind =
 let emit_simd_instr ?mode (simd : Simd.instr) imm instr =
   check_simd_instr ?mode simd imm instr;
   let args =
-    Array.fold_left
+    Iarray.fold_left
       (fun (idx, args) (arg : Simd.arg) ->
         if Simd.arg_is_implicit arg
         then idx + 1, args
@@ -2007,7 +2030,7 @@ let emit_simd_instr ?mode (simd : Simd.instr) imm instr =
     match simd.res with
     | Res_none | Arg _ -> args
     | Res rr ->
-      Array.fold_left
+      Iarray.fold_left
         (fun (idx, acc) ({ loc; enc } : Simd.arg) ->
           match enc with
           | Implicit | Immediate | Mask -> idx, acc
@@ -2108,12 +2131,23 @@ let prologue_stack_offset () =
   assert !frame_required;
   frame_size () - 8 - if fp then 8 else 0
 
-let emit_linear_label ~fallthrough ~is_dwarf_only_label label =
+let emit_linear_label ~fallthrough ~is_dwarf_only_label ~is_loop_header label =
   let lbl = L.create_int ~is_dwarf_only_label Text (Label.to_int label) in
   (* A label that only delimits a DWARF range is not a branch target: aligning
      it would make the generated code depend on debugging information. *)
-  if (not fallthrough) && !fastcode_flag && not is_dwarf_only_label
-  then D.align ~fill:Nop ~bytes:4;
+  if !fastcode_flag && not is_dwarf_only_label
+  then
+    (* Aligning loop headers to 16 bytes makes it less likely that a small loop
+       body straddles a 64-byte cache line boundary. AMD Zen 4 can only fetch
+       from a single 64-byte cache line per cycle, so a short loop crossing a
+       cache line boundary has a 1-cycle frontend penalty on every iteration. 16
+       bytes matches what GCC and Clang emit for -falign-loops. Padding before a
+       loop header that is entered by fallthrough from outside the loop is
+       executed (as nops) only once per loop entry. *)
+    if is_loop_header && !Oxcaml_flags.align_loops
+    then D.align ~fill:Nop ~bytes:16
+    else if not fallthrough
+    then D.align ~fill:Nop ~bytes:4;
   D.define_label lbl
 
 (* Emit an instruction *)
@@ -2465,11 +2499,12 @@ let emit_instr ~first ~last ~fallthrough i =
          }
          :: !local_realloc_sites
   | Lop Poll ->
+    (* same comparison as [Alloc] *)
     I.cmp (domain_field Domainstate.Domain_young_limit) r15;
     let gc_call_label = L.create Text in
     let lbl_after_poll = L.create Text in
     let lbl_frame = Cmm.new_label () in
-    I.jbe (emit_asm_label_arg gc_call_label);
+    I.jb (emit_asm_label_arg gc_call_label);
     call_gc_sites
       := { gc_lbl = gc_call_label;
            gc_return_lbl = lbl_after_poll;
@@ -2761,10 +2796,12 @@ let emit_instr ~first ~last ~fallthrough i =
     I.mov (domain_field Domainstate.Domain_thread_id) (res i 0)
   | Lreloadretaddr -> ()
   | Lreturn -> I.ret ()
-  | Llabel_for_jump_target label ->
-    emit_linear_label ~fallthrough ~is_dwarf_only_label:false label
+  | Llabel_for_jump_target { label; is_loop_header } ->
+    emit_linear_label ~fallthrough ~is_dwarf_only_label:false ~is_loop_header
+      label
   | Llabel_for_dwarf label ->
-    emit_linear_label ~fallthrough ~is_dwarf_only_label:true label
+    emit_linear_label ~fallthrough ~is_dwarf_only_label:true
+      ~is_loop_header:false label
   | Lbranch lbl -> I.jmp (emit_label_arg ~section:Text lbl)
   | Lcondbranch (tst, lbl) ->
     emit_test i tst ~taken:(fun c -> I.j c (emit_label_arg ~section:Text lbl))
@@ -3100,8 +3137,8 @@ let make_stack_loc ~offset n (r : Reg.t) =
   (* Use "Outgoing" stack locations, instead of "Local", because [slot_offset]
      emits (Outgoing n) directly as offset [n] from the stack pointer, rather
      than a calculation relative to the stack frame, which is incorrect for
-     naked floats (arising from live variables, not probe arguments) in the
-     wrapper's frame. *)
+     naked floats (arising from live variables or unboxed probe arguments) in
+     the wrapper's frame. *)
   let loc = Stack (Outgoing (offset + n)) in
   (* Manufacture stack entry with this register's type *)
   Reg.create_at_location r.typ loc
@@ -3147,11 +3184,9 @@ let make_stack_loc ~offset n (r : Reg.t) =
    is 16-byte aligned, we align this explicitly. It is a little wasteful,
    but reuses the calculation made by [Proc.loc_arguments].
 
-   [2] Stack to stack moves are only used for probe arguments, which must be
-   valid OCaml values and not naked floats, because probes are treated like
-   calls.
-   Therefore, for now, we do not need a temporary register of type float.
-   This assumption might no longer hold in the presence of unboxed types.
+   [2] Stack to stack moves are only used for probe arguments. An unboxed
+   float or mask is copied through r15 as well, as one word, so no temporary
+   register of another class is needed. Vectors are not supported there.
 *)
 
 let size_of_regs regs =
@@ -3240,20 +3275,25 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   assert (k mod 8 = 0);
   let padding = if wrapper_frame_size k mod 16 = 0 then 0 else 8 in
   let n = k + padding in
-  (* Allocate stack space *)
+  (* Allocate stack space. The wrapper calls the handler, so with stack checks
+     it checks the stack whatever the size of its frame, as a function that
+     makes a call does. *)
+  clear_stack_realloc ();
   if Config.no_stack_checks
   then (
     if Domainstate.stack_guard_stride > 0 && n >= Domainstate.stack_guard_stride
     then emit_stack_probes ~size_in_bytes:n ~save_registers:true)
-  else if n >= Stack_check.stack_threshold_size
-  then
+  else
+    (* The arguments of the probe are still in their registers. *)
     emit_stack_check ~size_in_bytes:n ~save_registers:true
-      ~save_simd:(must_save_simd_regs p.probe_insn.live);
+      ~save_simd:
+        (must_save_simd_regs
+           (Reg.add_set_array p.probe_insn.live p.probe_insn.arg));
   emit_stack_offset n;
   (* Save all live hard registers *)
   let offset = aux_offset + tmp_offset + loc_offset in
   let saved_live = stack_locations ~offset live in
-  Array.iteri (fun i reg -> move reg saved_live.(i)) live;
+  Array.iteri (fun i reg -> move_wrapper_slot reg saved_live.(i)) live;
   (* Spill r15 to free it to be used as a temporary register for stack to stack
      copying. *)
   let offset = tmp_offset + loc_offset in
@@ -3297,10 +3337,15 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   D.define_label (label_to_asm_label ~section:Text label);
   (* After the probe handler has finished executing, restore all live registers
      and free stack space. *)
-  Array.iteri (fun i reg -> move saved_live.(i) reg) live;
+  Array.iteri (fun i reg -> move_wrapper_slot saved_live.(i) reg) live;
   emit_stack_offset (-n);
   if fp then pop rbp;
   I.ret ();
+  if not Config.no_stack_checks
+  then (
+    (* The stack check is made once the frame pointer is pushed. *)
+    if fp then D.cfi_adjust_cfa_offset ~bytes:8;
+    emit_stack_realloc ());
   D.cfi_endproc ();
   emit_function_type_and_size wrap_label
 
