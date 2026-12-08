@@ -112,16 +112,19 @@ let code_age_relation t = TE.code_age_relation (DA.typing_env t.creation_dacc)
 let lifted_constants t = t.lifted_constants
 
 let pop_all_remaining_lifted_constants_to_place t =
-  At_toplevel_or_in_a_closure.map t.lifted_constants
-    ~toplevel:(fun sort_result ->
-      let l = LCS.Sorted.pop_all_remaining_lifted_constants sort_result in
-      let t =
-        { t with
-          lifted_constants = At_toplevel Lifted_constant_state.Sorted.empty
-        }
-      in
-      t, l)
-    ~in_a_closure:(fun _ -> ())
+  match t.lifted_constants with
+  | At_toplevel sort_result ->
+    let l = LCS.Sorted.pop_all_remaining_lifted_constants sort_result in
+    let t =
+      { t with
+        lifted_constants = At_toplevel Lifted_constant_state.Sorted.empty
+      }
+    in
+    t, l
+  | In_a_closure _ ->
+    Misc.fatal_errorf
+      "[UA.pop_all_remaining_lifted_constants] should only be called at \
+       toplevel"
 
 let pop_lifted_constants_for_placement ~bound_names t =
   At_toplevel_or_in_a_closure.map t.lifted_constants

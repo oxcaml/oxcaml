@@ -567,10 +567,7 @@ let place_required_lifted_constants ~bound_names body uacc =
     place_lifted_constants_if_used ~uacc ~body lifted_constants_to_place
 
 let place_all_remaining_lifted_constants expr uacc =
-  match UA.pop_all_remaining_lifted_constants_to_place uacc with
-  | At_toplevel (uacc, lifted_constants_to_place) ->
-    place_lifted_constants_if_used ~uacc ~body:expr lifted_constants_to_place
-  | In_a_closure _ ->
-    Misc.fatal_errorf
-      "[Lifted_constant_state]: Cannot place all remaining lifted constants \
-       inside of a closure !"
+  let uacc, lifted_constants_to_place =
+    UA.pop_all_remaining_lifted_constants_to_place uacc
+  in
+  place_lifted_constants_if_used ~uacc ~body:expr lifted_constants_to_place
