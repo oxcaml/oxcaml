@@ -211,9 +211,9 @@ end
 let bind_args_in_evaluation_order args =
   let is_trivial (expr : Cmm.expression) =
     match expr with
-    | Cvar _ | Cconst_int _ | Cconst_natint _ | Cconst_float32 _
-    | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _
-    | Cconst_vec512 _ | Cconst_mask _ ->
+    | Cvar _ | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _
+    | Cconst_float32 _ | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _
+    | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _ ->
       true
     | Clet _ | Cphantom_let _ | Cname_for_debugger _ | Ctuple _ | Cop _
     | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _

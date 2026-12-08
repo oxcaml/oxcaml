@@ -108,8 +108,9 @@ let float_join_is_int : type a. a float_repr * a -> bool = function
   | Two, x -> is_int x
 [%%expect_asm X86_64{|
 float_join_is_int:
-  andl  $1, %ebx
-  leaq  1(%rbx,%rbx), %rax
+  movq  %rbx, %rax
+  andl  $1, %eax
+  leaq  1(%rax,%rax), %rax
   ret
 |}]
 

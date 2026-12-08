@@ -57,6 +57,7 @@ let keyword_table =
     "if", IF;
     "int", INT;
     "int32", INT32;
+    "int64_of_pointer", INT64_OF_POINTER;
     "intoffloat", INTOFFLOAT;
     "intofvalue", INTOFVALUE;
     "string", KSTRING;

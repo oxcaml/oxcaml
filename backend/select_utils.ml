@@ -112,11 +112,11 @@ let dbg_of_test (test : Cmm.expression) dbg =
   else
     match test with
     | Cop (_, _, dbg) -> dbg
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-    | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _ | Cname_for_debugger _
-    | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _ | Cexit _
-    | Cinvalid _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _
+    | Cname_for_debugger _ | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _
+    | Ccatch _ | Cexit _ | Cinvalid _ ->
       Debuginfo.none
 
 let phantom_vars_from_env env =
@@ -229,17 +229,17 @@ let oper_result_type = function
   | Cstore (_c, _) -> typ_void
   | Cdls_get -> typ_val
   | Ctls_get -> typ_val
-  | Cdomain_index -> typ_int
-  | Cthread_self_id -> typ_int
+  | Cdomain_index -> typ_naked_int
+  | Cthread_self_id -> typ_tagged_int
   | Cprefetch _ -> typ_void
   | Catomic
       { op = Fetch_and_add | Compare_set | Exchange | Compare_exchange; _ } ->
-    typ_int
+    typ_naked_int
   | Catomic { op = Add | Sub | Land | Lor | Lxor; _ } -> typ_void
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
   | Cnot | Clsl | Clsr | Casr | Cclz | Cctz | Cpopcnt | Cbswap _ | Ccmpi _
   | Ccmpf _ ->
-    typ_int
+    typ_naked_int
   | Caddi128 | Csubi128 | Cmuli64 _ -> typ_int128
   | Caddv -> typ_val
   | Cadda -> typ_addr
@@ -261,6 +261,9 @@ let oper_result_type = function
   | Cpackf32 -> typ_float
   | Ccsel ty -> ty
   | Creinterpret_cast Value_of_int64 -> typ_val
+  | Creinterpret_cast Pointer_of_int64 -> typ_out_of_heap_data_pointer
+  | Creinterpret_cast Tagged_int_of_int64 -> typ_tagged_int
+  | Creinterpret_cast Int64_of_tagged_int -> typ_naked_int
   | Creinterpret_cast (V128_of_vec _) -> typ_vec128
   | Creinterpret_cast (V256_of_vec _) -> typ_vec256
   | Creinterpret_cast (V512_of_vec _) -> typ_vec512
@@ -268,45 +271,45 @@ let oper_result_type = function
   | Creinterpret_cast (Float32_of_int32 | Float32_of_float) -> typ_float32
   | Creinterpret_cast
       (Int64_of_value | Int64_of_pointer | Int64_of_float | Int32_of_float32) ->
-    typ_int
+    typ_naked_int
   | Creinterpret_cast Mask_of_int64 -> typ_mask
-  | Creinterpret_cast Int64_of_mask -> typ_int
-  | Cstatic_cast (Int_conv _) -> typ_int
-  | Cstatic_cast Tagged_int_of_int64 -> typ_int
-  | Cstatic_cast Int63_of_tagged_int -> typ_int
+  | Creinterpret_cast Int64_of_mask -> typ_naked_int
+  | Cstatic_cast (Int_conv _) -> typ_naked_int
+  | Cstatic_cast Tagged_int_of_int64 -> typ_tagged_int
+  | Cstatic_cast Int63_of_tagged_int -> typ_naked_int
   | Cstatic_cast (Float_of_float32 | Float_of_int64 Float64) -> typ_float
   | Cstatic_cast (Float32_of_float | Float_of_int64 Float32) -> typ_float32
-  | Cstatic_cast (Int64_of_float (Float64 | Float32)) -> typ_int
+  | Cstatic_cast (Int64_of_float (Float64 | Float32)) -> typ_naked_int
   | Cstatic_cast (V128_of_scalar _) -> typ_vec128
   | Cstatic_cast (Scalar_of_v128 Float64x2) -> typ_float
   | Cstatic_cast (Scalar_of_v128 Float32x4) -> typ_float32
   | Cstatic_cast (Scalar_of_v128 Float16x8) ->
     Misc.fatal_error "float16x8: scalar type not supported"
   | Cstatic_cast (Scalar_of_v128 (Int8x16 | Int16x8 | Int32x4 | Int64x2)) ->
-    typ_int
+    typ_naked_int
   | Cstatic_cast (V256_of_scalar _) -> typ_vec256
   | Cstatic_cast (Scalar_of_v256 Float64x4) -> typ_float
   | Cstatic_cast (Scalar_of_v256 Float32x8) -> typ_float32
   | Cstatic_cast (Scalar_of_v256 Float16x16) ->
     Misc.fatal_error "float16x16: scalar type not supported"
   | Cstatic_cast (Scalar_of_v256 (Int8x32 | Int16x16 | Int32x8 | Int64x4)) ->
-    typ_int
+    typ_naked_int
   | Cstatic_cast (V512_of_scalar _) -> typ_vec512
   | Cstatic_cast (Scalar_of_v512 Float64x8) -> typ_float
   | Cstatic_cast (Scalar_of_v512 Float32x16) -> typ_float32
   | Cstatic_cast (Scalar_of_v512 Float16x32) ->
     Misc.fatal_error "float16x32: scalar type not supported"
   | Cstatic_cast (Scalar_of_v512 (Int8x64 | Int16x32 | Int32x16 | Int64x8)) ->
-    typ_int
+    typ_naked_int
   | Craise _ -> typ_void
   | Cprobe _ -> typ_void
-  | Cprobe_is_enabled _ -> typ_int
+  | Cprobe_is_enabled _ -> typ_naked_int
   | Copaque ty -> ty
   | Cpoll | Cpause -> typ_void
   | Cbeginregion ->
     (* This must not be typ_val; the begin-region operation returns a naked
        pointer into the local allocation stack. *)
-    typ_int
+    typ_naked_int
   | Cendregion -> typ_void
   | Ctuple_field (field, fields_ty) -> fields_ty.(field)
 
@@ -318,7 +321,7 @@ let oper_result_type = function
 let size_component : machtype_component -> int = function
   | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
     Arch.size_addr
-  | Int ->
+  | Tagged_int | Naked_int ->
     assert (Int.equal Arch.size_int Arch.size_addr);
     Arch.size_int
   | Float -> Arch.size_float
@@ -349,7 +352,7 @@ let size_machtype mty =
 
 let size_expr_with ~size_of_var exp =
   let rec size localenv = function
-    | Cconst_int _ | Cconst_natint _ -> Arch.size_int
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ -> Arch.size_int
     | Cconst_symbol (s, _) -> size_machtype s.sym_type
     | Cconst_float _ -> Arch.size_float
     | Cconst_float32 _ ->
@@ -560,7 +563,8 @@ let chunk_of_machtype_component : Cmm.machtype_component -> Cmm.memory_chunk =
   | Vec512 -> Fivetwelve_unaligned
   | Mask -> Word_mask
   | Val | Addr -> Word_val
-  | Int -> Word_int
+  | Tagged_int -> Word_tagged_int
+  | Naked_int -> Word_int
   | Static_block -> Word_static_block
   | Code_pointer -> Word_code_pointer
   | Out_of_heap_data_pointer -> Word_out_of_heap_data_pointer
@@ -815,7 +819,7 @@ let insert_op_debug' (env : environment) sub_cfg op dbg rs rd =
 let insert_move env sub_cfg src dst =
   (* This should never be called on regs with incompatible [typ]s, but the
      zero-alloc checker may unconditionally assume the result of
-     caml_flambda2_invalid is typ_int. *)
+     caml_flambda2_invalid is typ_naked_int. *)
   if not (Reg.same src dst)
   then insert env sub_cfg (Op Move) [| src |] [| dst |]
 
@@ -847,7 +851,8 @@ let call_arg_for_terminator (call : Cfg.func_call_operation) args loc_arg =
 
 let result_needs_mask_of_int64 (src : Reg.t) (dst : Reg.t) =
   (* The C ABI passes masks in GPRs. *)
-  equal_machtype_component dst.typ Mask && equal_machtype_component src.typ Int
+  equal_machtype_component dst.typ Mask
+  && equal_machtype_component src.typ Naked_int
 
 let insert_move_result env sub_cfg (src : Reg.t) (dst : Reg.t) =
   if result_needs_mask_of_int64 src dst

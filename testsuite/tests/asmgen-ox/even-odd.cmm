@@ -4,11 +4,11 @@
  asmgen;
 *)
 
-(function "is_even" (b:int)
+(function "is_even" (b:int) : int
   (catch (exit even b)
-   with (odd v:val)
+   with (odd v:int)
      (if (== v 0) 0
          (exit even (- v 1)))
-   and (even v:val)
+   and (even v:int)
      (if (== v 0) 1
          (exit odd (- v 1)))))

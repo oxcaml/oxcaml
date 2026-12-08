@@ -12,7 +12,8 @@
 let mul5_var (x : int) = x * 5
 [%%expect_asm X86_64{|
 mul5_var:
-  leaq  -4(%rax,%rax,4), %rax
+  leaq  (%rax,%rax,4), %rax
+  addq  $-4, %rax
   ret
 |}]
 

@@ -21,7 +21,9 @@ module P = Flambda_primitive
 
 (* Note about [Int32]: values of this kind are stored in 64-bit registers and
    must be sign extended. We do this immediately after every operation unless it
-   is known that the sign extension can be elided. *)
+   is known that the sign extension can be elided.
+
+   CR jrayman *)
 
 (* Cmm helpers *)
 module C = struct
@@ -812,28 +814,22 @@ let dead_slots_msg dbg function_slots value_slots =
 
 (* Arithmetic primitives *)
 
-let naked_int8 : C.Scalar_type.Integral.t =
-  Untagged (C.Scalar_type.Integer.create_exn ~bit_width:8 ~signedness:Signed)
+let naked_int8 : C.Scalar_type.Integer.t = Naked_int Int8
 
-let naked_int16 : C.Scalar_type.Integral.t =
-  Untagged (C.Scalar_type.Integer.create_exn ~bit_width:16 ~signedness:Signed)
+let naked_int16 : C.Scalar_type.Integer.t = Naked_int Int16
 
-let naked_int32 : C.Scalar_type.Integral.t =
-  Untagged (C.Scalar_type.Integer.create_exn ~bit_width:32 ~signedness:Signed)
+let naked_int32 : C.Scalar_type.Integer.t = Naked_int Int32
 
-let naked_int64 : C.Scalar_type.Integral.t =
-  Untagged (C.Scalar_type.Integer.create_exn ~bit_width:64 ~signedness:Signed)
+let naked_int64 : C.Scalar_type.Integer.t = Naked_int Int64
 
-let naked_nativeint : C.Scalar_type.Integral.t =
-  Untagged C.Scalar_type.Integer.nativeint
+let naked_nativeint : C.Scalar_type.Integer.t = C.Scalar_type.Integer.nativeint
 
-let naked_immediate : C.Scalar_type.Integral.t =
-  Untagged C.Scalar_type.Tagged_integer.(untagged immediate)
+let naked_immediate : C.Scalar_type.Integer.t =
+  C.Scalar_type.Integer.naked_immediate
 
-let tagged_immediate : C.Scalar_type.Integral.t =
-  Tagged C.Scalar_type.Tagged_integer.immediate
+let tagged_immediate : C.Scalar_type.Integer.t = Tagged_int
 
-let integral_of_standard_int : K.Standard_int.t -> C.Scalar_type.Integral.t =
+let integral_of_standard_int : K.Standard_int.t -> C.Scalar_type.Integer.t =
   function
   | Naked_int8 -> naked_int8
   | Naked_int16 -> naked_int16
@@ -845,13 +841,13 @@ let integral_of_standard_int : K.Standard_int.t -> C.Scalar_type.Integral.t =
 
 let scalar_type_of_standard_int_or_float :
     K.Standard_int_or_float.t -> C.Scalar_type.t = function
-  | Naked_int8 -> Integral naked_int8
-  | Naked_int16 -> Integral naked_int16
-  | Naked_int32 -> Integral naked_int32
-  | Naked_int64 -> Integral naked_int64
-  | Naked_nativeint -> Integral naked_nativeint
-  | Naked_immediate -> Integral naked_immediate
-  | Tagged_immediate -> Integral tagged_immediate
+  | Naked_int8 -> Integer naked_int8
+  | Naked_int16 -> Integer naked_int16
+  | Naked_int32 -> Integer naked_int32
+  | Naked_int64 -> Integer naked_int64
+  | Naked_nativeint -> Integer naked_nativeint
+  | Naked_immediate -> Integer naked_immediate
+  | Tagged_immediate -> Integer tagged_immediate
   | Naked_float32 -> Float Float32
   | Naked_float -> Float Float64
 
@@ -859,7 +855,9 @@ let unary_int_arith_primitive _env dbg kind op arg =
   match (op : P.unary_int_arith_op) with
   | Not -> (
     match (kind : K.Standard_int.t) with
-    | Tagged_immediate -> C.xor_int arg (C.int ~dbg (-2)) dbg
+    | Tagged_immediate ->
+      C.int64_as_tagged_int ~dbg
+        (C.xor_int (C.tagged_int_as_int64 ~dbg arg) (C.int ~dbg (-2)) dbg)
     | Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
     | Naked_nativeint ->
       C.not_int arg dbg)
@@ -874,15 +872,15 @@ let unary_int_arith_primitive _env dbg kind op arg =
     match (kind : K.Standard_int.t) with
     | Tagged_immediate ->
       (* XXX mshinwell: Why does this case arise when it did not before? *)
-      C.Scalar_type.Integral.conjugate arg ~outer:tagged_immediate
-        ~inner:naked_immediate ~dbg ~f:(fun arg ->
+      C.Scalar_type.Integer.conjugate arg ~outer:tagged_immediate
+        ~inner:naked_immediate ~dbg ~signedness:Signed ~f:(fun arg ->
           C.bbswap Sixteen arg dbg |> C.zero_extend ~bits:16 ~dbg)
     | Naked_immediate ->
       (* This case should not have a sign extension, confusingly, because it
          arises from the [Pbswap16] Lambda primitive. That operation does not
          affect the sign of the resulting value. *)
-      C.Scalar_type.Integral.static_cast arg ~dbg ~src:naked_immediate
-        ~dst:naked_int16
+      C.Scalar_type.Integer.static_cast arg ~dbg ~src:naked_immediate
+        ~dst:naked_int16 ~signedness:Signed
       |> (fun arg -> C.bbswap Sixteen arg dbg)
       |> C.zero_extend ~bits:16 ~dbg
     | Naked_int8 -> arg
@@ -909,7 +907,7 @@ let unary_float_arith_primitive _env dbg width op arg =
   | Float32, Abs -> C.float32_abs ~dbg arg
   | Float32, Neg -> C.float32_neg ~dbg arg
 
-let arithmetic_conversion dbg src dst arg =
+let arithmetic_conversion dbg src dst arg ~signedness =
   if K.Standard_int_or_float.equal src dst
   then None, arg
   else
@@ -918,22 +916,26 @@ let arithmetic_conversion dbg src dst arg =
     let extra =
       (* CR-someday jvanburen: add Env.Tag? *)
       match src, dst with
-      | Integral (Tagged src), Integral (Untagged dst)
-        when C.Scalar_type.Integer.equal
-               (C.Scalar_type.Tagged_integer.untagged src)
-               dst ->
-        Some (Env.Untag arg)
-      | ( (Integral (Tagged _ | Untagged _) | Float (Float32 | Float64)),
-          (Integral (Tagged _ | Untagged _) | Float (Float32 | Float64)) ) ->
+      | Integer Tagged_int, Integer (Naked_int Int63) -> Some (Env.Untag arg)
+      | ( ( Integer
+              (Tagged_int | Naked_int (Int64 | Int63 | Int32 | Int16 | Int8))
+          | Float (Float32 | Float64) ),
+          ( Integer
+              (Tagged_int | Naked_int (Int64 | Int63 | Int32 | Int16 | Int8))
+          | Float (Float32 | Float64) ) ) ->
         None
     in
-    extra, C.Scalar_type.static_cast ~dbg ~src ~dst arg
+    extra, C.Scalar_type.static_cast ~dbg ~src ~dst ~signedness arg
 
 let phys_equal _env dbg op x y =
-  match (op : P.equality_comparison) with
-  (* General case *)
-  | Eq -> C.eq ~dbg x y
-  | Neq -> C.neq ~dbg x y
+  C.bind "phys_equal_y" y (fun y ->
+      C.bind "phys_equal_x" x (fun x ->
+          let y = C.value_as_int64 ~dbg y in
+          let x = C.value_as_int64 ~dbg x in
+          match (op : P.equality_comparison) with
+          (* General case *)
+          | Eq -> C.eq ~dbg x y
+          | Neq -> C.neq ~dbg x y))
 
 let requires_sign_or_zero_extended_operands : P.binary_int_arith_op -> bool =
   function
@@ -967,42 +969,38 @@ let requires_sign_or_zero_extended_operands : P.binary_int_arith_op -> bool =
 let binary_int_arith_primitive _env dbg (kind : K.Standard_int.t)
     (op : P.binary_int_arith_op) x y =
   let kind = integral_of_standard_int kind in
+  let signedness : Scalar.Signedness.t =
+    match op with
+    | Div Unsigned | Mod Unsigned -> Unsigned
+    | Div Signed | Mod Signed | Add | Sub | Mul | And | Or | Xor -> Signed
+  in
   let[@local] wrap operator_type operator =
     (* We cast the operands to the width that the operator expects, apply the
        operator, and cast the result back. *)
     let[@inline] prepare_operand operand =
       let operand =
-        C.Scalar_type.Integral.static_cast ~dbg ~src:kind ~dst:operator_type
-          operand
+        C.Scalar_type.Integer.static_cast ~dbg ~src:kind ~dst:operator_type
+          ~signedness operand
       in
       if requires_sign_or_zero_extended_operands op
       then operand
       else
-        let bits =
-          match kind with
-          | Untagged untagged -> C.Scalar_type.Integer.bit_width untagged
-          | Tagged tagged ->
-            C.Scalar_type.Tagged_integer.bit_width_including_tag_bit tagged
-        in
+        let bits = C.Scalar_type.Integer.bit_width kind in
         C.low_bits ~bits operand ~dbg
     in
     let x = prepare_operand x in
     let y = prepare_operand y in
     let result = operator x y dbg in
-    C.Scalar_type.Integral.static_cast ~dbg ~src:operator_type ~dst:kind result
+    C.Scalar_type.Integer.static_cast ~dbg ~src:operator_type ~dst:kind
+      ~signedness result
     (* Operations on integer arguments must return something in the range of
        their values, hence the [static_cast] here. The [C.low_bits] operations
        (see above in [prepare_operand]) are used to avoid unnecessary
        sign-extensions, e.g. when chaining additions together. Also see comment
        below about [C.low_bits] in the [Div] and [Mod] cases. *)
   in
-  let unsigned_wrap f =
-    (* Since all operands are sign-extended, unsigned operators must have the
-       same width as their inputs. *)
-    wrap (C.Scalar_type.Integral.with_signedness kind ~signedness:Unsigned) f
-  in
   match kind with
-  | Tagged _ -> (
+  | Tagged_int -> (
     (* the operators below operate on tagged immediates directly *)
     let wrap f = wrap tagged_immediate f in
     match op with
@@ -1010,26 +1008,26 @@ let binary_int_arith_primitive _env dbg (kind : K.Standard_int.t)
     | Sub -> wrap C.sub_int_caml
     | Mul -> wrap C.mul_int_caml
     | Div Signed -> wrap C.div_int_caml
-    | Div Unsigned -> unsigned_wrap C.unsigned_div_int_caml
+    | Div Unsigned -> wrap C.unsigned_div_int_caml
     | Mod Signed -> wrap C.mod_int_caml
-    | Mod Unsigned -> unsigned_wrap C.unsigned_mod_int_caml
+    | Mod Unsigned -> wrap C.unsigned_mod_int_caml
     | And -> wrap C.and_int_caml
     | Or -> wrap C.or_int_caml
     | Xor -> wrap C.xor_int_caml)
-  | Untagged untagged -> (
+  | Naked_int _ -> (
     (* the operators below operate on register-width naked nativeints *)
     let wrap f = wrap naked_nativeint f in
     let dividend_cannot_be_min_int =
-      C.Scalar_type.Integer.bit_width untagged < C.arch_bits
+      C.Scalar_type.Integer.bit_width kind < C.arch_bits
     in
     match op with
     | Add -> wrap C.add_int
     | Sub -> wrap C.sub_int
     | Mul -> wrap C.mul_int
     | Div Signed -> wrap (C.div_int ~dividend_cannot_be_min_int)
-    | Div Unsigned -> unsigned_wrap C.unsigned_div_int
+    | Div Unsigned -> wrap C.unsigned_div_int
     | Mod Signed -> wrap (C.mod_int ~dividend_cannot_be_min_int)
-    | Mod Unsigned -> unsigned_wrap C.unsigned_mod_int
+    | Mod Unsigned -> wrap C.unsigned_mod_int
     | And -> wrap C.and_int
     | Or -> wrap C.or_int
     | Xor -> wrap C.xor_int)
@@ -1050,36 +1048,33 @@ let binary_int_shift_primitive _env dbg kind (op : P.int_shift_op) x y =
     | Asr -> C.asr_int_caml_raw x y ~dbg)
   | kind ->
     let kind = integral_of_standard_int kind in
-    let right_shift_kind signedness =
-      (* right shifts can operate directly on any untagged integers of the
-         correct signedness, as they do not require sign- or zero-extension
-         after the shift, since the cmm scalar types are already stored sign- or
-         zero-extended *)
-      C.Scalar_type.Integer.with_signedness
-        (C.Scalar_type.Integral.untagged_or_identity kind)
-        ~signedness
-    in
-    let f, (op_kind : C.Scalar_type.Integer.t) =
+    let nativeint = C.Scalar_type.Integer.nativeint in
+    let f, (signedness : Scalar.Signedness.t), result_kind =
       match op with
-      | Asr -> C.asr_int, right_shift_kind Signed
-      | Lsr -> C.lsr_int, right_shift_kind Unsigned
-      | Lsl ->
-        (* Left shifts operate on nativeints since they might shift arbitrary
-           bits into the high bits of the register. *)
-        C.lsl_int, C.Scalar_type.Integer.nativeint
+      | Asr -> C.asr_int, Signed, kind
+      | Lsr -> C.lsr_int, Unsigned, nativeint
+      | Lsl -> C.lsl_int, Signed, nativeint
     in
     let y = C.low_bits ~bits:relevant_bits_for_shift_amount y ~dbg in
-    C.Scalar_type.Integral.conjugate ~outer:kind ~inner:(Untagged op_kind) ~dbg
-      ~f:(fun x ->
-        (* [kind] only applies to [x], the [y] argument is always a bare
-           register-sized integer *)
-        f x y dbg)
-      x
+    let x =
+      C.Scalar_type.Integer.static_cast ~src:kind ~dst:nativeint ~dbg
+        ~signedness x
+    in
+    C.Scalar_type.Integer.static_cast ~src:result_kind ~dst:kind ~dbg
+      ~signedness (f x y dbg)
+
+let widen_integer_for_comparison ~dbg (kind : C.Scalar_type.Integer.t) arg =
+  match kind with
+  | Tagged_int -> C.tagged_int_as_int64 ~dbg arg
+  | Naked_int _ ->
+    C.Scalar_type.Integer.static_cast arg ~dbg ~src:kind
+      ~dst:C.Scalar_type.Integer.nativeint ~signedness:Signed
 
 let binary_int_comp_primitive _env dbg kind cmp x y =
-  match
-    integral_of_standard_int kind, (cmp : P.signed_or_unsigned P.comparison)
-  with
+  let int_type = integral_of_standard_int kind in
+  let widen = widen_integer_for_comparison ~dbg int_type in
+  let x, y = widen x, widen y in
+  match int_type, (cmp : P.signed_or_unsigned P.comparison) with
   (* [x] and [y] are expressions yielding well-formed tagged immediates, that is
      to say, their least significant bit (LSB) is 1. However when comparing
      tagged immediates, there always exists one argument (i.e. either [x] or
@@ -1090,31 +1085,44 @@ let binary_int_comp_primitive _env dbg kind cmp x y =
 
      See middle_end/flambda2/z3/comparisons.smt2 for a Z3 script to prove
      this. *)
-  | Tagged _, Lt Signed -> C.lt ~dbg x (C.ignore_low_bit_int y)
-  | Tagged _, Le Signed -> C.le ~dbg (C.ignore_low_bit_int x) y
-  | Tagged _, Gt Signed -> C.gt ~dbg (C.ignore_low_bit_int x) y
-  | Tagged _, Ge Signed -> C.ge ~dbg x (C.ignore_low_bit_int y)
-  | Tagged _, Lt Unsigned -> C.ult ~dbg x (C.ignore_low_bit_int y)
-  | Tagged _, Le Unsigned -> C.ule ~dbg (C.ignore_low_bit_int x) y
-  | Tagged _, Gt Unsigned -> C.ugt ~dbg (C.ignore_low_bit_int x) y
-  | Tagged _, Ge Unsigned -> C.uge ~dbg x (C.ignore_low_bit_int y)
+  | Tagged_int, Lt Signed -> C.lt ~dbg x (C.ignore_low_bit_int y)
+  | Tagged_int, Le Signed -> C.le ~dbg (C.ignore_low_bit_int x) y
+  | Tagged_int, Gt Signed -> C.gt ~dbg (C.ignore_low_bit_int x) y
+  | Tagged_int, Ge Signed -> C.ge ~dbg x (C.ignore_low_bit_int y)
+  | Tagged_int, Lt Unsigned -> C.ult ~dbg x (C.ignore_low_bit_int y)
+  | Tagged_int, Le Unsigned -> C.ule ~dbg (C.ignore_low_bit_int x) y
+  | Tagged_int, Gt Unsigned -> C.ugt ~dbg (C.ignore_low_bit_int x) y
+  | Tagged_int, Ge Unsigned -> C.uge ~dbg x (C.ignore_low_bit_int y)
+  | Tagged_int, Eq -> C.eq ~dbg x y
+  | Tagged_int, Neq -> C.neq ~dbg x y
   (* Naked integers. *)
-  | Untagged _, Lt Signed -> C.lt ~dbg x y
-  | Untagged _, Le Signed -> C.le ~dbg x y
-  | Untagged _, Gt Signed -> C.gt ~dbg x y
-  | Untagged _, Ge Signed -> C.ge ~dbg x y
-  | Untagged _, Lt Unsigned -> C.ult ~dbg x y
-  | Untagged _, Le Unsigned -> C.ule ~dbg x y
-  | Untagged _, Gt Unsigned -> C.ugt ~dbg x y
-  | Untagged _, Ge Unsigned -> C.uge ~dbg x y
-  | (Tagged _ | Untagged _), Eq -> C.eq ~dbg x y
-  | (Tagged _ | Untagged _), Neq -> C.neq ~dbg x y
+  | Naked_int _, cmp ->
+    let f =
+      match cmp with
+      | Lt Signed -> C.lt
+      | Le Signed -> C.le
+      | Gt Signed -> C.gt
+      | Ge Signed -> C.ge
+      | Lt Unsigned -> C.ult
+      | Le Unsigned -> C.ule
+      | Gt Unsigned -> C.ugt
+      | Ge Unsigned -> C.uge
+      | Eq -> C.eq
+      | Neq -> C.neq
+    in
+    f ~dbg x y
 
-let binary_int_comp_primitive_yielding_int _env dbg _kind
+let binary_int_comp_primitive_yielding_int _env dbg kind
     (signed : P.signed_or_unsigned) x y =
+  (* Comparisons operate on register-width integers, so we widen naked operands
+     first. Tagged immediates can be compared directly since tagging is
+     monotone. *)
+  let widen =
+    widen_integer_for_comparison ~dbg (integral_of_standard_int kind)
+  in
   match signed with
-  | Signed -> C.mk_compare_ints_untagged dbg x y
-  | Unsigned -> C.mk_unsigned_compare_ints_untagged dbg x y
+  | Signed -> C.mk_compare_ints_untagged dbg (widen x) (widen y)
+  | Unsigned -> C.mk_unsigned_compare_ints_untagged dbg (widen x) (widen y)
 
 let binary_float_arith_primitive _env dbg width op x y =
   match (width : P.float_bitwidth), (op : P.binary_float_arith_op) with
@@ -1200,8 +1208,11 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
          ~effects:No_effects ~coeffects:Has_coeffects ~ty_args:[] "caml_obj_dup"
          Cmm.typ_val [arg])
         .extcall )
-  | Is_int _ -> None, res, C.and_int arg (C.int ~dbg 1) dbg
-  | Is_null -> None, res, C.eq ~dbg arg (C.nativeint ~dbg 0n)
+  | Is_int _ ->
+    let arg = C.value_as_int64 ~dbg arg in
+    None, res, C.and_int arg (C.int ~dbg 1) dbg
+  | Is_null ->
+    None, res, C.eq ~dbg (C.value_as_int64 ~dbg arg) (C.nativeint ~dbg 0n)
   | Get_tag -> None, res, C.get_tag arg dbg
   | Array_length (Array_kind array_kind) ->
     None, res, array_length ~dbg arg array_kind
@@ -1224,15 +1235,18 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
   | Float_arith (width, op) ->
     None, res, unary_float_arith_primitive env dbg width op arg
   | Num_conv { src; dst } ->
-    let extra, expr = arithmetic_conversion dbg src dst arg in
+    let extra, expr =
+      arithmetic_conversion dbg src dst arg ~signedness:Signed
+    in
     extra, res, expr
   | Boolean_not Tagged_bool -> None, res, C.mk_not dbg arg
   | Boolean_not Naked_bool -> None, res, C.mk_not_untagged dbg arg
   | Reinterpret_64_bit_word reinterpret ->
     let cmm =
       match reinterpret with
-      | Tagged_int63_as_unboxed_int64 -> arg
-      | Unboxed_int64_as_tagged_int63 -> C.or_int (C.int 1 ~dbg) arg dbg
+      | Tagged_int63_as_unboxed_int64 -> C.tagged_int_as_int64 ~dbg arg
+      | Unboxed_int64_as_tagged_int63 ->
+        C.int64_as_tagged_int ~dbg (C.or_int (C.int 1 ~dbg) arg dbg)
       | Unboxed_int64_as_unboxed_float64 -> C.int64_as_float ~dbg arg
       | Unboxed_float64_as_unboxed_int64 -> C.float_as_int64 ~dbg arg
     in
@@ -1309,10 +1323,11 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
     ( None,
       res,
       C.bind "arg" arg (fun arg ->
+          let arg_as_int64 = C.value_as_int64 ~dbg arg in
           C.ite
             (C.or_int
-               (C.and_int arg (C.int 1 ~dbg) dbg)
-               (C.eq arg (C.int 0 ~dbg) ~dbg)
+               (C.and_int arg_as_int64 (C.int 1 ~dbg) dbg)
+               (C.eq arg_as_int64 (C.int 0 ~dbg) ~dbg)
                dbg)
             ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
             ~then_annots:Branch_annotations.default
@@ -1330,7 +1345,7 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
       K.Standard_int_or_float.to_kind_with_subkind kind
       |> C.memory_chunk_of_kind
     in
-    None, res, C.load ~dbg memory_chunk Mutable ~addr:arg
+    None, res, C.load ~dbg memory_chunk Mutable ~addr:(C.int64_as_ptr ~dbg arg)
   | Make_lazy { lazy_tag; alloc_region = _ } ->
     (* CR alloc_regions: propagate alloc_regions to CMM. *)
     let tag = Tag.to_int (P.Lazy_block_tag.to_tag lazy_tag) in
@@ -1370,7 +1385,8 @@ let binary_primitive env dbg f (_x_simple : Simple.t option)
       K.Standard_int_or_float.to_kind_with_subkind kind
       |> C.memory_chunk_of_kind
     in
-    C.store ~dbg memory_chunk Assignment ~addr:x ~new_value:y
+    C.store ~dbg memory_chunk Assignment ~addr:(C.int64_as_ptr ~dbg x)
+      ~new_value:y
     |> C.return_unit dbg
   | Read_offset (kind, mut) ->
     let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
@@ -1437,10 +1453,13 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
           (* The base is used both in the test and in one of the arms, so it is
              bound. *)
           C.bind "base" x (fun x ->
-              let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
+              let base_is_null =
+                C.eq ~dbg (C.value_as_int64 ~dbg x) (C.nativeint ~dbg 0n)
+              in
               C.ite ~dbg base_is_null
                 ~then_:
-                  (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
+                  (C.store ~dbg memory_chunk Assignment
+                     ~addr:(C.int64_as_ptr ~dbg y) ~new_value:z)
                 ~else_:(write_into_block x) ~then_dbg:dbg ~else_dbg:dbg
                 ~then_annots:Branch_annotations.default
                 ~else_annots:Branch_annotations.default)

@@ -129,8 +129,9 @@ let is_rematerializable_shape : Cfg.basic Cfg.instruction -> bool =
   let is_not_heap_pointer (reg : Reg.t) =
     match reg.typ with
     | Val | Addr | Valx2 -> false
-    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-    | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
+    | Tagged_int | Naked_int | Static_block | Code_pointer
+    | Out_of_heap_data_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+    | Float32 ->
       true
   in
   match[@ocaml.warning "-fragile-match"] instr.desc with

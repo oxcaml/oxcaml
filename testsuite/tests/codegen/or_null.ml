@@ -36,7 +36,8 @@ let get_or (x : int or_null) ~default =
     match x with Null -> default | This v -> v
 [%%expect_asm X86_64{|
 get_or:
-  testq %rax, %rax
+  movq  %rax, %rdi
+  testq %rdi, %rdi
   jne   .L0
   movq  %rbx, %rax
   ret
@@ -55,15 +56,18 @@ let equal_int (a : int or_null) (b : int or_null) =
   equal Int.equal a b
 [%%expect_asm X86_64{|
 equal_int:
-  testq %rax, %rax
+  movq  %rax, %rdi
+  testq %rdi, %rdi
   jne   .L0
-  xorl  %eax, %eax
-  testq %rbx, %rbx
+  movq  %rbx, %rax
+  testq %rax, %rax
   sete  %al
+  movzbq %al, %rax
   leaq  1(%rax,%rax), %rax
   ret
 .L0:
-  testq %rbx, %rbx
+  movq  %rbx, %rdi
+  testq %rdi, %rdi
   jne   .L1
   movl  $1, %eax
   ret

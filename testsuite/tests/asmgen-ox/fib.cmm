@@ -19,7 +19,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(function "fib" (n: int)
+(function "fib" (n: int) : int
   (if (<s n 2)
       1
     (+ (app "fib":code_pointer (- n 1) int)

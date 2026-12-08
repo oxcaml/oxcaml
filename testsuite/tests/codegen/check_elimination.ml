@@ -11,17 +11,17 @@
 let unwrap_twice o = Option.value ~default:7 o + Option.value ~default:7 o
 [%%expect_asm X86_64{|
 unwrap_twice:
-  testb $1, %al
+  movq  %rax, %rbx
+  testb $1, %bl
   je    .L0
   movl  $15, %ebx
-  testb $1, %al
-  je    .L2
   jmp   .L1
 .L0:
   movq  (%rax), %rbx
-  testb $1, %al
-  je    .L2
 .L1:
+  movq  %rax, %rdi
+  testb $1, %dil
+  je    .L2
   movl  $15, %eax
   jmp   .L3
 .L2:
@@ -42,27 +42,30 @@ let arr_sum arr =
 ;;
 [%%expect_asm X86_64{|
 arr_sum:
-  movq  %rax, %rdx
-  movq  -8(%rdx), %rbx
+  movq  -8(%rax), %rbx
   salq  $8, %rbx
   shrq  $17, %rbx
   orq   $1, %rbx
-  leaq  -2(%rbx), %rdi
-  cmpq  $1, %rdi
+  movq  %rbx, %rcx
+  movq  %rcx, %rbx
+  addq  $-2, %rbx
+  cmpq  $1, %rbx
   jl    .L3
   subq  $8, %rsp
-  sarq  $1, %rdi
-  movl  $1, %eax
-  xorl  %esi, %esi
+  sarq  $1, %rbx
+  movl  $1, %esi
+  xorl  %edi, %edi
 .L0:
-  leaq  1(%rsi,%rsi), %rcx
-  cmpq  %rbx, %rcx
+  leaq  1(%rdi,%rdi), %rdx
+  movq  %rcx, %r8
+  cmpq  %r8, %rdx
   jae   .L1
-  movq  -4(%rdx,%rcx,4), %rcx
-  leaq  -1(%rax,%rcx), %rax
-  incq  %rsi
-  cmpq  %rdi, %rsi
+  movq  -4(%rax,%rdx,4), %rdx
+  leaq  -1(%rsi,%rdx), %rsi
+  incq  %rdi
+  cmpq  %rbx, %rdi
   jle   .L0
+  movq  %rsi, %rax
   addq  $8, %rsp
   ret
 .L1:
@@ -92,16 +95,19 @@ let search ~target (start : int list) =
 [%%expect_asm X86_64{|
 search:
   movq  %rax, %rsi
-  testb $1, %bl
-  je    .L1
 .L0:
+  movq  %rbx, %rax
+  testb $1, %al
+  je    .L1
   xorl  %edi, %edi
   movl  $1, %eax
   jmp   .L4
 .L1:
-  movq  (%rbx), %rdx
+  movq  (%rbx), %rax
+  movq  %rax, %rdx
+  movq  %rsi, %rcx
   xorl  %edi, %edi
-  cmpq  %rdx, %rsi
+  cmpq  %rdx, %rcx
   setl  %dil
   jge   .L2
   movq  8(%rbx), %rax
@@ -114,8 +120,6 @@ search:
   je    .L4
 .L3:
   movq  %rax, %rbx
-  testb $1, %bl
-  je    .L1
   jmp   .L0
 .L4:
   ret
@@ -164,16 +168,17 @@ let complex_branching_on_two_comparisons (x: int) (y: int) c1 c2 c3 =
 complex_branching_on_two_comparisons:
   movq  %rbx, %rcx
   movq  %rsi, %rbx
+  movq  %rcx, %rsi
   cmpq  $5, %rax
   jne   .L0
-  cmpq  $5, %rcx
+  cmpq  $5, %rsi
   jne   .L0
   movl  $1, %eax
   movq  (%rdi), %rsi
   movq  %rdi, %rbx
   jmp   *%rsi
 .L0:
-  cmpq  $5, %rcx
+  cmpq  $5, %rsi
   jne   .L1
   movl  $1, %eax
   movq  (%rdx), %rdi

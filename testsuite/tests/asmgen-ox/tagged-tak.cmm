@@ -19,12 +19,12 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(function "tak" (x:int y:int z:int)
+(function "tak" (x:int y:int z:int) : int
   (if (>s x y)
       (app "tak":code_pointer (app "tak":code_pointer (- x 2) y z int)
                               (app "tak":code_pointer (- y 2) z x int)
                               (app "tak":code_pointer (- z 2) x y int) int)
       z))
 
-(function "takmain" (dummy: int)
+(function "takmain" (dummy: int) : int
    (app "tak":code_pointer 37 25 13 int))

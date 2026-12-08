@@ -29,6 +29,7 @@
      L:"camlArray_kind__block_1":static_block)) )
 
 (function no_cse reduce_code_size linscan camlArray_kind__entry () : val
- (catch (exit 4 G:"camlArray_kind":static_block) with(4 *ret*/0: val) 1) )
+ (catch (exit 4 G:"camlArray_kind":static_block) with(4 *ret*/0: val)
+   0:tagged) )
 
 (data)

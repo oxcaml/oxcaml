@@ -69,7 +69,9 @@ type counters = { mutable foo : int; mutable bar : int }
 let incr_foo (t : counters) = t.foo <- t.foo + 1
 [%%expect_asm X86_64{|
 incr_foo:
-  addq  $2, (%rax)
+  movq  (%rax), %rbx
+  addq  $2, %rbx
+  movq  %rbx, (%rax)
   movl  $1, %eax
   ret
 |}]
@@ -77,7 +79,9 @@ incr_foo:
 let incr_bar (t : counters) = t.bar <- t.bar + 1
 [%%expect_asm X86_64{|
 incr_bar:
-  addq  $2, 8(%rax)
+  movq  8(%rax), %rbx
+  addq  $2, %rbx
+  movq  %rbx, 8(%rax)
   movl  $1, %eax
   ret
 |}]
@@ -87,7 +91,9 @@ incr_bar:
 let do_incr r = incr r
 [%%expect_asm X86_64{|
 do_incr:
-  addq  $2, (%rax)
+  movq  (%rax), %rbx
+  addq  $2, %rbx
+  movq  %rbx, (%rax)
   movl  $1, %eax
   ret
 |}]
@@ -95,7 +101,9 @@ do_incr:
 let do_decr r = decr r
 [%%expect_asm X86_64{|
 do_decr:
-  addq  $-2, (%rax)
+  movq  (%rax), %rbx
+  addq  $-2, %rbx
+  movq  %rbx, (%rax)
   movl  $1, %eax
   ret
 |}]

@@ -17,12 +17,15 @@
  addr G:"camlSwitch_num_occurrences__even_variant_0_1_code"
  int 108086391056891909)
 (function{switch_num_occurrences.ml:28,17-106}
- camlSwitch_num_occurrences__even_variant_0_1_code (t/2: int) : int
- (if (!= t/2 3) (+ (<< (<s t/2 7) 1) 1) 1) )
+ camlSwitch_num_occurrences__even_variant_0_1_code
+     (t/2: tagged_int) : tagged_int
+ (if (!= (tagged_int as int64 t/2) 3)
+   (int64 as tagged_int (+ (<< (<s (tagged_int as int64 t/2) 7) 1) 1))
+   0:tagged) )
 
 (function no_cse reduce_code_size linscan camlSwitch_num_occurrences__entry
      () : val
  (catch (exit 6 G:"camlSwitch_num_occurrences":static_block) with(6
-   *ret*/0: val) 1) )
+   *ret*/0: val) 0:tagged) )
 
 (data)

@@ -403,7 +403,8 @@ let force_slash = ref false             (* for ocamldep *)
 let clambda_checks = ref false          (* -clambda-checks *)
 let cmm_invariants =
   ref Config.with_cmm_invariants        (* -dcmm-invariants *)
-let check_machtypes = ref false         (* -dcmm-[no-]check-machtypes *)
+let check_machtypes = ref true          (* -dcmm-[no-]check-machtypes *)
+(* XXX jrayman: undo *)
 
 let parsetree_ghost_loc_invariant = ref false
   (* -dparsetree-ghost-loc-invariant *)

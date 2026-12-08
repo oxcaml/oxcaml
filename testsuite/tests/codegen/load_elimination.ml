@@ -10,7 +10,8 @@
 let immutable_load l = (List.hd l) + (List.hd l)
 [%%expect_asm X86_64{|
 immutable_load:
-  testb $1, %al
+  movq  %rax, %rbx
+  testb $1, %bl
   je    .L1
   subq  $8, %rsp
   movq  camlStdlib__List__Pmakeblock2543_19@GOTPCREL(%rip), %rax
@@ -35,7 +36,8 @@ mutable_load:
 let write_then_read r = r := 5; !r
 [%%expect_asm X86_64{|
 write_then_read:
-  movq  $11, (%rax)
+  movl  $11, %ebx
+  movq  %rbx, (%rax)
   movq  (%rax), %rax
   ret
 |}]
@@ -46,14 +48,16 @@ let mutable_load_branch r b =
 [%%expect_asm X86_64{|
 mutable_load_branch:
   movq  (%rax), %rdi
-  cmpq  $1, %rbx
+  movq  %rbx, %rax
+  cmpq  $1, %rax
   jne   .L0
   movl  $15, %eax
   jmp   .L1
 .L0:
   movq  %rdi, %rax
 .L1:
-  leaq  -1(%rdi,%rax), %rax
+  movq  %rdi, %rbx
+  leaq  -1(%rbx,%rax), %rax
   ret
 |}]
 
@@ -70,14 +74,15 @@ immutable_load_loop:
   movq  (%rax), %rdi
   movl  $21, %ebx
   movq  %rdi, %rax
-  jmp   .L1
 .L0:
+  movq  %rbx, %rsi
+  cmpq  $1, %rsi
+  jne   .L1
   ret
 .L1:
-  leaq  -1(%rax,%rdi), %rax
+  movq  %rdi, %rsi
+  leaq  -1(%rax,%rsi), %rax
   addq  $-2, %rbx
-  cmpq  $1, %rbx
-  jne   .L1
   jmp   .L0
 |}]
 
@@ -90,15 +95,15 @@ mutable_load_loop:
   movq  %rax, %rdi
   movq  (%rdi), %rax
   movl  $21, %ebx
-  jmp   .L1
 .L0:
+  movq  %rbx, %rsi
+  cmpq  $1, %rsi
+  jne   .L1
   ret
 .L1:
   movq  (%rdi), %rsi
   leaq  -1(%rax,%rsi), %rax
   addq  $-2, %rbx
-  cmpq  $1, %rbx
-  jne   .L1
   jmp   .L0
 |}]
 
@@ -108,10 +113,13 @@ let reload_after_nonaliasing_store r out =
   load r + load r
 [%%expect_asm X86_64{|
 reload_after_nonaliasing_store:
-  movq  $3, (%rbx)
+  movl  $3, %edi
+  movq  %rdi, (%rbx)
   movq  (%rax), %rdi
-  movq  $3, (%rbx)
+  movl  $3, %esi
+  movq  %rsi, (%rbx)
+  movq  %rdi, %rbx
   movq  (%rax), %rax
-  leaq  -1(%rax,%rdi), %rax
+  leaq  -1(%rax,%rbx), %rax
   ret
 |}]

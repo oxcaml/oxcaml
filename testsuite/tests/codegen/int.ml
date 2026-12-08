@@ -11,9 +11,9 @@
 let neg x = -x
 [%%expect_asm X86_64{|
 neg:
-  movl  $2, %ebx
-  subq  %rax, %rbx
-  movq  %rbx, %rax
+  movq  %rax, %rbx
+  movl  $2, %eax
+  subq  %rbx, %rax
   ret
 |}]
 
@@ -45,16 +45,17 @@ mul:
 let mul_3 x = x * 3
 [%%expect_asm X86_64{|
 mul_3:
-  leaq  -2(%rax,%rax,2), %rax
+  leaq  (%rax,%rax,2), %rax
+  addq  $-2, %rax
   ret
 |}]
 
 let div x y = x / y
 [%%expect_asm X86_64{|
 div:
-  cmpq  $1, %rbx
-  je    .L0
   movq  %rbx, %rcx
+  cmpq  $1, %rcx
+  je    .L0
   sarq  $1, %rcx
   sarq  $1, %rax
   cqto
@@ -97,17 +98,16 @@ div_2:
   movq  %rax, %rbx
   shrq  $63, %rbx
   addq  %rbx, %rax
-  sarq  $1, %rax
-  leaq  1(%rax,%rax), %rax
+  orq   $1, %rax
   ret
 |}]
 
 let rem x y = x mod y
 [%%expect_asm X86_64{|
 rem:
-  cmpq  $1, %rbx
-  je    .L0
   movq  %rbx, %rcx
+  cmpq  $1, %rcx
+  je    .L0
   sarq  $1, %rcx
   sarq  $1, %rax
   cqto
@@ -182,13 +182,13 @@ pred:
 let abs x = abs x
 [%%expect_asm X86_64{|
 abs:
-  cmpq  $1, %rax
+  movq  %rax, %rbx
+  cmpq  $1, %rbx
   jl    .L0
   ret
 .L0:
-  movl  $2, %ebx
-  subq  %rax, %rbx
-  movq  %rbx, %rax
+  movl  $2, %eax
+  subq  %rbx, %rax
   ret
 |}]
 
@@ -264,13 +264,14 @@ shift_right_logical:
 let compare (x : int) (y : int) = compare x y
 [%%expect_asm X86_64{|
 compare:
+  movq  %rbx, %rdi
   movq  %rax, %rsi
-  movq  $-1, %rdi
+  movq  $-1, %rbx
   xorl  %eax, %eax
-  cmpq  %rbx, %rsi
+  cmpq  %rdi, %rsi
   setg  %al
-  cmovge %rax, %rdi
-  leaq  1(%rdi,%rdi), %rax
+  cmovge %rax, %rbx
+  leaq  1(%rbx,%rbx), %rax
   ret
 |}]
 
@@ -302,7 +303,9 @@ equal_using_compare:
 let min (x : int) (y : int) = min x y
 [%%expect_asm X86_64{|
 min:
-  cmpq  %rbx, %rax
+  movq  %rbx, %rdi
+  movq  %rax, %rsi
+  cmpq  %rdi, %rsi
   jg    .L0
   ret
 .L0:
@@ -314,7 +317,9 @@ min:
 let max (x : int) (y : int) = max x y
 [%%expect_asm X86_64{|
 max:
-  cmpq  %rbx, %rax
+  movq  %rbx, %rdi
+  movq  %rax, %rsi
+  cmpq  %rdi, %rsi
   jl    .L0
   ret
 .L0:
@@ -349,31 +354,29 @@ collatz:
   movl  $1, %edi
   movq  %rax, %rbx
   movq  %rdi, %rax
-  cmpq  $3, %rbx
-  jg    .L1
 .L0:
+  movq  %rbx, %rdi
+  cmpq  $3, %rdi
+  jg    .L1
   ret
 .L1:
   addq  $2, %rax
-  movq  %rbx, %rdi
-  sarq  $1, %rdi
-  movq  %rdi, %rsi
+  movq  %rdi, %rbx
+  sarq  $1, %rbx
+  movq  %rbx, %rsi
   shrq  $63, %rsi
-  leaq  (%rdi,%rsi), %rdx
+  leaq  (%rbx,%rsi), %rdx
   movq  %rdx, %rsi
   andq  $-2, %rsi
-  subq  %rsi, %rdi
-  leaq  1(%rdi,%rdi), %rdi
-  cmpq  $1, %rdi
+  subq  %rsi, %rbx
+  leaq  1(%rbx,%rbx), %rbx
+  cmpq  $1, %rbx
   jne   .L2
-  sarq  $1, %rdx
-  leaq  1(%rdx,%rdx), %rbx
-  cmpq  $3, %rbx
-  jg    .L1
+  orq   $1, %rdx
+  movq  %rdx, %rbx
   jmp   .L0
 .L2:
-  leaq  (%rbx,%rbx,2), %rbx
-  cmpq  $3, %rbx
-  jg    .L1
+  leaq  (%rdi,%rdi,2), %rdi
+  movq  %rdi, %rbx
   jmp   .L0
 |}]

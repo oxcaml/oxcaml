@@ -2660,10 +2660,11 @@ end = struct
             | Ilsl | Ilsr | Iasr | Ipopcnt | Inot | Iclz | Ictz | Icomp _ )
         | Int128op (Iadd128 | Isub128 | Imul64 _)
         | Reinterpret_cast
-            ( Float32_of_float | Float_of_float32 | Float_of_int64
-            | Int64_of_float | Float32_of_int32 | Int32_of_float32
-            | Mask_of_int64 | Int64_of_mask | V128_of_vec _ | V256_of_vec _
-            | V512_of_vec _ )
+            ( Int64_of_pointer | Pointer_of_int64 | Int64_of_tagged_int
+            | Tagged_int_of_int64 | Float32_of_float | Float_of_float32
+            | Float_of_int64 | Int64_of_float | Float32_of_int32
+            | Int32_of_float32 | Mask_of_int64 | Int64_of_mask | V128_of_vec _
+            | V256_of_vec _ | V512_of_vec _ )
         | Static_cast _ | Csel _ ->
           if not (Operation.is_pure op)
           then
@@ -2675,7 +2676,7 @@ end = struct
           then
             Misc.fatal_errorf "Expected pure operation, got non-atomic load\n";
           next
-        | Reinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64)
+        | Reinterpret_cast (Int64_of_value | Value_of_int64)
         | Name_for_debugger _ | Stackoffset _ | Probe_is_enabled _ | Opaque
         | Begin_region | End_region | Intop_atomic _ | Store _ | Pause
         | Trace_pc_guard_gate | Trace_pc_guard _ ->

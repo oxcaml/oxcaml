@@ -18,7 +18,8 @@ let f1 : 'a s -> 'a r or_null = function
 
 [%%expect_asm X86_64{|
 f1:
-  testb $1, %al
+  movq  %rax, %rbx
+  testb $1, %bl
   je    .L0
   xorl  %eax, %eax
   ret
@@ -45,7 +46,8 @@ f2:
   movq  (%rbx), %rdi
   call  *%rdi
 .L0:
-  testb $1, %al
+  movq  %rax, %rbx
+  testb $1, %bl
   je    .L1
   xorl  %eax, %eax
   addq  $8, %rsp

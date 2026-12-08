@@ -18,7 +18,7 @@ module Width_in_bits = struct
     | Byte_unsigned | Byte_signed -> W8
     | Sixteen_unsigned | Sixteen_signed -> W16
     | Thirtytwo_unsigned | Thirtytwo_signed | Single _ -> W32
-    | Word_int | Word_static_block | Word_code_pointer
+    | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
     | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double ->
       W64
     | Onetwentyeight_unaligned | Onetwentyeight_aligned -> W128
@@ -136,13 +136,18 @@ let vectorizable_machtypes (r1 : Reg.t) (r2 : Reg.t) =
     false
   | Mask, _ | _, Mask -> false
   | ( (Vec128 | Vec256 | Vec512 | Valx2),
-      (Val | Int | Float | Float32 | Vec128 | Vec256 | Vec512 | Valx2) )
-  | (Val | Int | Float | Float32), (Vec128 | Vec256 | Vec512 | Valx2) ->
+      ( Val | Tagged_int | Naked_int | Float | Float32 | Vec128 | Vec256
+      | Vec512 | Valx2 ) )
+  | ( (Val | Tagged_int | Naked_int | Float | Float32),
+      (Vec128 | Vec256 | Vec512 | Valx2) ) ->
     Misc.fatal_errorf "Unexpected vector machtype: %a %a" Printreg.reg r1
       Printreg.reg r2
   | Val, Val -> true
-  | Val, (Int | Float | Float32) | (Int | Float | Float32), Val -> false
-  | (Int | Float | Float32), (Int | Float | Float32) ->
+  | Val, (Tagged_int | Naked_int | Float | Float32)
+  | (Tagged_int | Naked_int | Float | Float32), Val ->
+    false
+  | ( (Tagged_int | Naked_int | Float | Float32),
+      (Tagged_int | Naked_int | Float | Float32) ) ->
     (* It is safe to mix Float32, Float, and Int for the purpose of GC, because
        they are not scannable. It may not be possible to vectorize the
        operation. *)
@@ -161,7 +166,7 @@ let vectorize_machtypes (pack : Reg.t list) : Cmm.machtype_component =
     | (Addr | Static_block | Code_pointer | Out_of_heap_data_pointer), _ ->
       Misc.fatal_errorf "Unexpected machtype for %a" Printreg.reg hd
     | Float, 2 | Float32, 4 -> Vec128
-    | Int, _ ->
+    | (Tagged_int | Naked_int), _ ->
       (* [Int] may be used for int32, width should be correct by construction of
          [Group]. *)
       Vec128

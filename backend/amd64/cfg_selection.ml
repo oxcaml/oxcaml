@@ -99,11 +99,11 @@ let rec select_addr exp =
 
 exception Use_default_exn
 
-let rax = phys_reg Int (P RAX)
+let rax = phys_reg Naked_int (P RAX)
 
-let rcx = phys_reg Int (P RCX)
+let rcx = phys_reg Naked_int (P RCX)
 
-let rdx = phys_reg Int (P RDX)
+let rdx = phys_reg Naked_int (P RDX)
 
 let select_locality (l : Cmm.prefetch_temporal_locality_hint) :
     Arch.prefetch_temporal_locality_hint =
@@ -317,6 +317,7 @@ let select_store' ~is_assign addr (exp : Cmm.expression) :
   | Cconst_int _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
   | Cconst_mask _
   | Cconst_natint (_, _)
+  | Cconst_tagged_int _
   | Cconst_float32 (_, _)
   | Cconst_float (_, _)
   | Cconst_symbol (_, _)
@@ -355,7 +356,7 @@ let insert_move_extcall_arg _exttype (src : Reg.t array) (dst : Reg.t array) :
   match src, dst with
   | [| s |], [| d |]
     when Cmm.equal_machtype_component s.typ Mask
-         && Cmm.equal_machtype_component d.typ Int ->
+         && Cmm.equal_machtype_component d.typ Naked_int ->
     (* The C ABI passes masks in GPRs. *)
     Rewritten (Op (Reinterpret_cast Cmm.Int64_of_mask), src, dst)
   | _ -> Use_default
@@ -523,9 +524,9 @@ let select_operation'
       }
   | Cstore
       ( ( Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-        | Thirtytwo_unsigned | Thirtytwo_signed | Word_mask | Word_static_block
-        | Word_code_pointer | Word_out_of_heap_data_pointer | Single _ | Double
-        | Onetwentyeight_unaligned | Onetwentyeight_aligned
+        | Thirtytwo_unsigned | Thirtytwo_signed | Word_mask | Word_tagged_int
+        | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer
+        | Single _ | Double | Onetwentyeight_unaligned | Onetwentyeight_aligned
         | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
         | Fivetwelve_aligned ),
         _ )

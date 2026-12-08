@@ -188,7 +188,8 @@ let zmm_reg_name =
 let register_name typ phys_reg : X86_ast.arg =
   let reg_index = Regs.index_in_class phys_reg in
   match (typ : Cmm.machtype_component) with
-  | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val | Addr ->
+  | Tagged_int | Naked_int | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Val | Addr ->
     Reg64 int_reg_name.(reg_index)
   | Float | Float32 | Vec128 | Valx2 -> Regf xmm_reg_name.(reg_index)
   | Vec256 ->
@@ -201,13 +202,13 @@ let register_name typ phys_reg : X86_ast.arg =
     (* Indices [0..6] correspond to [k1..7]. *)
     Regmask (reg_index + 1)
 
-let phys_rax = phys_reg Int (P RAX)
+let phys_rax = phys_reg Naked_int (P RAX)
 
-let phys_rdi = phys_reg Int (P RDI)
+let phys_rdi = phys_reg Naked_int (P RDI)
 
-let phys_rdx = phys_reg Int (P RDX)
+let phys_rdx = phys_reg Naked_int (P RDX)
 
-let phys_rcx = phys_reg Int (P RCX)
+let phys_rcx = phys_reg Naked_int (P RCX)
 
 let phys_xmm0v () = phys_reg Vec128 (P MM0)
 
@@ -438,8 +439,8 @@ let x86_data_type_for_stack_slot : Cmm.machtype_component -> X86_ast.data_type =
     I.require_vec512 ();
     VEC512
   | Valx2 -> VEC128
-  | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Addr | Val
-  | Mask ->
+  | Tagged_int | Naked_int | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Addr | Val | Mask ->
     QWORD
   | Float32 -> REAL4
 
@@ -575,7 +576,7 @@ let must_save_simd_regs live : Regs.Save_simd_regs.t =
           (* Masks may be used with smaller vectors, but imply zmm support *)
           v512 := true
         | Float | Vec128 | Float32 | Valx2 -> v128 := true
-        | Val | Addr | Int | Static_block | Code_pointer
+        | Val | Addr | Tagged_int | Naked_int | Static_block | Code_pointer
         | Out_of_heap_data_pointer ->
           ())
     live;
@@ -621,8 +622,9 @@ let compute_live_offset live =
       | { typ = Val | Valx2; loc = Unknown; _ } as r ->
         Misc.fatal_errorf "Unknown location %a" Printreg.reg r
       | { typ =
-            ( Int | Static_block | Code_pointer | Out_of_heap_data_pointer
-            | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask );
+            ( Tagged_int | Naked_int | Static_block | Code_pointer
+            | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Vec256
+            | Vec512 | Mask );
           _
         } ->
         ())
@@ -1297,9 +1299,11 @@ let move (src : Reg.t) (dst : Reg.t) =
     if distinct then movsd (reg src) (reg dst)
   | Float32, (Reg _ | Stack _), Float32, (Reg _ | Stack _) ->
     if distinct then movss (reg src) (reg dst)
-  | ( (Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer),
+  | ( ( Tagged_int | Naked_int | Val | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer ),
       (Reg _ | Stack _),
-      (Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer),
+      ( Tagged_int | Naked_int | Val | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer ),
       (Reg _ | Stack _) ) ->
     if distinct then I.mov (reg src) (reg dst)
   | _, Unknown, _, (Reg _ | Stack _ | Unknown)
@@ -1307,8 +1311,9 @@ let move (src : Reg.t) (dst : Reg.t) =
     Misc.fatal_errorf
       "Illegal move with an unknown register location (%a to %a)\n" Printreg.reg
       src Printreg.reg dst
-  | ( ( Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Int | Val | Addr
-      | Static_block | Code_pointer | Out_of_heap_data_pointer | Valx2 ),
+  | ( ( Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Tagged_int
+      | Naked_int | Val | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer | Valx2 ),
       (Reg _ | Stack _),
       _,
       _ ) ->
@@ -1329,8 +1334,8 @@ let stack_to_stack_move (src : Reg.t) (dst : Reg.t) =
   if not (Reg.equal_location src.loc dst.loc)
   then
     match src.typ with
-    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val | Float
-    | Float32 | Mask ->
+    | Tagged_int | Naked_int | Static_block | Code_pointer
+    | Out_of_heap_data_pointer | Val | Float | Float32 | Mask ->
       (* The slot takes one word, which is copied through r15 whatever its type.
          Not calling move because r15 is not in int_reg_name. *)
       I.mov (stack_slot_as_int src) r15;
@@ -1346,7 +1351,7 @@ let move_wrapper_slot (src : Reg.t) (dst : Reg.t) =
   match src.typ, dst.typ with
   | (Vec128 | Valx2), (Vec128 | Valx2) ->
     movpd ~unaligned:true (reg src) (reg dst)
-  | ( ( Vec128 | Valx2 | Int | Static_block | Code_pointer
+  | ( ( Vec128 | Valx2 | Tagged_int | Naked_int | Static_block | Code_pointer
       | Out_of_heap_data_pointer | Val | Addr | Float | Float32 | Vec256
       | Vec512 | Mask ),
       _ ) ->
@@ -1485,7 +1490,7 @@ end = struct
       | Byte_unsigned | Byte_signed -> I8
       | Sixteen_unsigned | Sixteen_signed -> I16
       | Thirtytwo_unsigned | Thirtytwo_signed | Single _ -> I32
-      | Word_int | Word_static_block | Word_code_pointer
+      | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
       | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double ->
         I64
       | Onetwentyeight_unaligned | Onetwentyeight_aligned -> I128
@@ -1723,8 +1728,9 @@ end = struct
         match memory_chunk with
         | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
         | Thirtytwo_unsigned | Thirtytwo_signed | Single _ | Word_int
-        | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer
-        | Word_mask | Word_val | Double | Onetwentyeight_aligned ->
+        | Word_tagged_int | Word_static_block | Word_code_pointer
+        | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double
+        | Onetwentyeight_aligned ->
           emit_shadow_check ?dependencies ~address ~report memory_chunk
         | Onetwentyeight_unaligned ->
           emit_shadow_check ?dependencies ~address ~report Byte_unsigned;
@@ -1790,7 +1796,8 @@ let emit_reinterpret_cast (cast : Cmm.reinterpret_cast) i =
   let open Simd_instrs in
   let distinct = not (Reg.same_loc i.arg.(0) i.res.(0)) in
   match cast with
-  | Int64_of_value | Int64_of_pointer | Value_of_int64 ->
+  | Int64_of_value | Int64_of_pointer | Value_of_int64 | Pointer_of_int64
+  | Int64_of_tagged_int | Tagged_int_of_int64 ->
     if distinct then I.mov (arg i 0) (res i 0)
   | Float_of_float32 | Float32_of_float ->
     if distinct then movss (arg i 0) (res i 0)
@@ -2399,7 +2406,7 @@ let emit_instr ~first ~last ~fallthrough i =
       instruction address dest
     in
     match memory_chunk with
-    | Word_int | Word_static_block | Word_code_pointer
+    | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
     | Word_out_of_heap_data_pointer | Word_val ->
       load ~dest:(res i 0) QWORD I.mov
     | Word_mask ->
@@ -2443,7 +2450,7 @@ let emit_instr ~first ~last ~fallthrough i =
       instruction src address
     in
     match chunk with
-    | Word_int | Word_static_block | Word_code_pointer
+    | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
     | Word_out_of_heap_data_pointer | Word_val ->
       store QWORD arg I.mov
     | Word_mask ->
@@ -3228,7 +3235,7 @@ let size_of_regs regs =
   Array.fold_right
     (fun r acc ->
       match r.Reg.typ with
-      | Int | Addr | Val | Static_block | Code_pointer
+      | Tagged_int | Naked_int | Addr | Val | Static_block | Code_pointer
       | Out_of_heap_data_pointer ->
         acc + size_int
       | Float | Float32 ->
@@ -3248,7 +3255,7 @@ let stack_locations ~offset regs =
           n
           +
           match r.Reg.typ with
-          | Int | Val | Addr | Static_block | Code_pointer
+          | Tagged_int | Naked_int | Val | Addr | Static_block | Code_pointer
           | Out_of_heap_data_pointer ->
             size_int
           | Float | Float32 ->
@@ -3358,8 +3365,9 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
         | Stack (Outgoing k) -> (
           match r.typ with
           | Val -> k :: acc
-          | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-          | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
+          | Tagged_int | Naked_int | Static_block | Code_pointer
+          | Out_of_heap_data_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+          | Float32 ->
             acc
           | Valx2 -> k :: (k + Arch.size_addr) :: acc
           | Addr -> Misc.fatal_errorf "bad GC root %a" Printreg.reg r)

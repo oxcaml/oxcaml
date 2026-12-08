@@ -309,7 +309,8 @@ double_match:
   addq  72(%r14), %rax
   addq  $8, %rax
   movq  $1793, -8(%rax)
-  leaq  2(%rdi), %rbx
+  movq  %rdi, %rbx
+  addq  $2, %rbx
   movq  %rbx, (%rax)
 .L5:
   movq  (%rax), %rax

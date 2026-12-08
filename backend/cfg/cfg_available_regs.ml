@@ -294,7 +294,9 @@ module Transfer = struct
           dprintf "...avail_across %a\n%!" RD_quotient_set.print avail_before;
           dprintf "...avail_after %a\n%!" RD_quotient_set.print !avail_after;
           ok avail_before, ok !avail_after
-        | Op (Move | Reload | Spill) ->
+        | Op
+            ( Move | Reload | Spill
+            | Reinterpret_cast (Int64_of_tagged_int | Tagged_int_of_int64) ) ->
           (* Moves are special: they enable us to propagate names. No-op moves
              need to be handled specially---in this case, we may learn that a
              given hard register holds the value of multiple pseudoregisters

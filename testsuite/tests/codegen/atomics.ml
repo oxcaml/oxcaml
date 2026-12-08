@@ -29,6 +29,7 @@ let idx_set t v = Idx_atomic.set t (.y) v
 [%%expect_asm X86_64{|
 idx_set:
   xchg  %rbx, 8(%rax)
+  movq  %rbx, %rax
   movl  $1, %eax
   ret
 |}]
@@ -178,6 +179,7 @@ let ptr_set t v = Ptr_atomic.set #(t, (.y)) v
 [%%expect_asm X86_64{|
 ptr_set:
   xchg  %rbx, 8(%rax)
+  movq  %rbx, %rax
   movl  $1, %eax
   ret
 |}]
@@ -302,14 +304,17 @@ end
 let ext_ptr_get (p : Ext_ptr_atomic.t) : int = Ext_ptr_atomic.get p
 [%%expect_asm X86_64{|
 ext_ptr_get:
-  movq  (%rax), %rax
+  xorl  %ebx, %ebx
+  movq  (%rbx,%rax), %rax
   ret
 |}]
 
 let ext_ptr_set (p : Ext_ptr_atomic.t) (v : int) = Ext_ptr_atomic.set p v
 [%%expect_asm X86_64{|
 ext_ptr_set:
-  xchg  %rbx, (%rax)
+  xorl  %edi, %edi
+  xchg  %rbx, (%rdi,%rax)
+  movq  %rbx, %rax
   movl  $1, %eax
   ret
 |}]
@@ -318,7 +323,8 @@ let ext_ptr_exchange (p : Ext_ptr_atomic.t) (v : int) =
   Ext_ptr_atomic.exchange p v
 [%%expect_asm X86_64{|
 ext_ptr_exchange:
-  xchg  %rbx, (%rax)
+  xorl  %edi, %edi
+  xchg  %rbx, (%rdi,%rax)
   movq  %rbx, %rax
   ret
 |}]
@@ -328,8 +334,10 @@ let ext_ptr_compare_and_set (p : Ext_ptr_atomic.t) (old : int) new_ =
 [%%expect_asm X86_64{|
 ext_ptr_compare_and_set:
   movq  %rax, %rsi
+  xorl  %eax, %eax
+  movq  %rax, %rdx
   movq  %rbx, %rax
-  lock cmpxchgq %rdi, (%rsi)
+  lock cmpxchgq %rdi, (%rdx,%rsi)
   sete  %al
   movzbq %al, %rax
   leaq  1(%rax,%rax), %rax
@@ -341,8 +349,10 @@ let ext_ptr_compare_exchange (p : Ext_ptr_atomic.t) (old : int) new_ =
 [%%expect_asm X86_64{|
 ext_ptr_compare_exchange:
   movq  %rax, %rsi
+  xorl  %eax, %eax
+  movq  %rax, %rdx
   movq  %rbx, %rax
-  lock cmpxchgq %rdi, (%rsi)
+  lock cmpxchgq %rdi, (%rdx,%rsi)
   ret
 |}]
 
@@ -350,8 +360,9 @@ let ext_ptr_fetch_and_add (p : Ext_ptr_atomic.t) n =
   Ext_ptr_atomic.fetch_and_add p n
 [%%expect_asm X86_64{|
 ext_ptr_fetch_and_add:
+  xorl  %edi, %edi
   decq  %rbx
-  lock xaddq %rbx, (%rax)
+  lock xaddq %rbx, (%rdi,%rax)
   movq  %rbx, %rax
   ret
 |}]
@@ -359,8 +370,9 @@ ext_ptr_fetch_and_add:
 let ext_ptr_add (p : Ext_ptr_atomic.t) n = Ext_ptr_atomic.add p n
 [%%expect_asm X86_64{|
 ext_ptr_add:
+  xorl  %edi, %edi
   decq  %rbx
-  lock addq %rbx, (%rax)
+  lock addq %rbx, (%rdi,%rax)
   movl  $1, %eax
   ret
 |}]
@@ -368,8 +380,9 @@ ext_ptr_add:
 let ext_ptr_sub (p : Ext_ptr_atomic.t) n = Ext_ptr_atomic.sub p n
 [%%expect_asm X86_64{|
 ext_ptr_sub:
+  xorl  %edi, %edi
   decq  %rbx
-  lock subq %rbx, (%rax)
+  lock subq %rbx, (%rdi,%rax)
   movl  $1, %eax
   ret
 |}]
@@ -377,7 +390,8 @@ ext_ptr_sub:
 let ext_ptr_logand (p : Ext_ptr_atomic.t) n = Ext_ptr_atomic.logand p n
 [%%expect_asm X86_64{|
 ext_ptr_logand:
-  lock andq %rbx, (%rax)
+  xorl  %edi, %edi
+  lock andq %rbx, (%rdi,%rax)
   movl  $1, %eax
   ret
 |}]
@@ -385,7 +399,8 @@ ext_ptr_logand:
 let ext_ptr_logor (p : Ext_ptr_atomic.t) n = Ext_ptr_atomic.logor p n
 [%%expect_asm X86_64{|
 ext_ptr_logor:
-  lock orq %rbx, (%rax)
+  xorl  %edi, %edi
+  lock orq %rbx, (%rdi,%rax)
   movl  $1, %eax
   ret
 |}]
@@ -393,8 +408,9 @@ ext_ptr_logor:
 let ext_ptr_logxor (p : Ext_ptr_atomic.t) n = Ext_ptr_atomic.logxor p n
 [%%expect_asm X86_64{|
 ext_ptr_logxor:
+  xorl  %edi, %edi
   decq  %rbx
-  lock xorq %rbx, (%rax)
+  lock xorq %rbx, (%rdi,%rax)
   movl  $1, %eax
   ret
 |}]

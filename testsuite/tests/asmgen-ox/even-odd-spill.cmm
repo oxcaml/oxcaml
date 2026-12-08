@@ -7,19 +7,21 @@
 ("format_odd": string "odd %d\n\000")
 ("format_even": string "even %d\n\000")
 
-(function "force_spill" (a:int) 0)
+(function "force_spill" (a:int) : int 0)
 
-(function "is_even" (b:int)
+(function "is_even" (b:int) : int
   (catch (exit even b)
-   with (odd v:val)
+   with (odd v:int)
      (if (== v 0) 0
          (seq
-           (extcall "printf_int" "format_odd" v unit)
+           (extcall "printf_int" (int64_of_pointer "format_odd")
+             v unit [int int32])
            (let v2 (- v 1)
              (app "force_spill":code_pointer 0 int)
              (exit even v2))))
-   and (even v:val)
+   and (even v:int)
      (if (== v 0) 1
          (seq
-           (extcall "printf_int" "format_even" v unit)
+           (extcall "printf_int" (int64_of_pointer "format_even")
+             v unit [int int32])
            (exit odd (- v 1))))))

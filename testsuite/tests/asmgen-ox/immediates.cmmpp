@@ -1,25 +1,28 @@
 #define T TEST
 
 (* T
-readonly_files = "mainimmed.c"
-arguments = "-I ${test_source_directory} mainimmed.c"
-* asmgen
+ readonly_files = "mainimmed.c asan_report_wrappers.c";
+ arguments = "-I ${test_source_directory} mainimmed.c asan_report_wrappers.c";
+ asmgen;
 *)
 
 (* Regenerate with  cpp -P immediates.cmmpp > immediates.cmm *)
 
+#if __COUNTER__ != 0
+#error Unexpected starting index
+#endif
+
 #define F(N) \
-  (addraset r i (+ x N)) (assign i (+ i 1)) \
-  (addraset r i (- x N)) (assign i (+ i 1)) \
-  (addraset r i ( * x N)) (assign i (+ i 1)) \
-  (addraset r i (and x N)) (assign i (+ i 1)) \
-  (addraset r i (or x N)) (assign i (+ i 1)) \
-  (addraset r i (xor x N)) (assign i (+ i 1)) \
-  (addraset r i (< x N)) (assign i (+ i 1))
+  (intaset r __COUNTER__ (+ x N)) \
+  (intaset r __COUNTER__ (- x N)) \
+  (intaset r __COUNTER__ ( * x N)) \
+  (intaset r __COUNTER__ (and x N)) \
+  (intaset r __COUNTER__ (or x N)) \
+  (intaset r __COUNTER__ (xor x N)) \
+  (intaset r __COUNTER__ (<s x N))
 
 (function "testimm" () : unit
   (let x (load int "X")
   (let r "R"
-  (letmut i int 0
 #include "immediates.tbl"
-))))
+)))

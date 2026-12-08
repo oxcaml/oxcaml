@@ -40,7 +40,8 @@ let reg ppf r =
     (match (r.typ : Cmm.machtype_component) with
     | Val -> "V"
     | Addr -> "A"
-    | Int -> "I"
+    | Tagged_int -> "T"
+    | Naked_int -> "I"
     | Static_block -> "B"
     | Code_pointer -> "C"
     | Out_of_heap_data_pointer -> "P"
@@ -107,8 +108,9 @@ let regsetaddr' ?(print_reg = reg) ppf s =
       match r.typ with
       | Val -> fprintf ppf "*"
       | Addr -> fprintf ppf "!"
-      | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-      | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2 ->
+      | Tagged_int | Naked_int | Static_block | Code_pointer
+      | Out_of_heap_data_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+      | Float32 | Valx2 ->
         ())
     s
 

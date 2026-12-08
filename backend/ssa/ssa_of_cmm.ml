@@ -121,7 +121,7 @@ let bind_let env c v args =
 
 let emit_branch env c (test : Operation.test) rarg ~dbg ~true_block ~false_block
     =
-  let make_cond op args = (emit_op env c op dbg Cmm.typ_int args).(0) in
+  let make_cond op args = (emit_op env c op dbg Cmm.typ_naked_int args).(0) in
   (* A boolean branch is a two-target switch: [targets.(0)] is the false edge,
      [targets.(1)] the true edge. The condition is always a 0/1 comparison. *)
   let branch index ~true_block ~false_block : under_construction Terminator.t =
@@ -186,7 +186,7 @@ and emit_stores env c dbg (args : Cmm.expression list) regs_addr =
     let tmp =
       (emit_op env c
          (SU.make_const_int (Nativeint.of_int !byte_offset))
-         dbg Cmm.typ_int [||]).(0)
+         dbg Cmm.typ_naked_int [||]).(0)
     in
     assert (!byte_offset > 0);
     let new_base =
@@ -274,9 +274,12 @@ and emit env c (exp : Cmm.expression) ~tail : result =
     (* Leaf expressions *)
     | Cconst_int (n, dbg) ->
       let op = SU.make_const_int (Nativeint.of_int n) in
-      Ok (emit_op env c op dbg Cmm.typ_int [||])
+      Ok (emit_op env c op dbg Cmm.typ_naked_int [||])
     | Cconst_natint (n, dbg) ->
-      Ok (emit_op env c (SU.make_const_int n) dbg Cmm.typ_int [||])
+      Ok (emit_op env c (SU.make_const_int n) dbg Cmm.typ_naked_int [||])
+    | Cconst_tagged_int (n, dbg) ->
+      let op = SU.make_const_int (Cmm.encode_tagged_int n) in
+      Ok (emit_op env c op dbg Cmm.typ_tagged_int [||])
     | Cconst_float32 (n, dbg) ->
       let op = SU.make_const_float32 n in
       Ok (emit_op env c op dbg Cmm.typ_float32 [||])
@@ -347,7 +350,7 @@ and emit_invalid env c message symbol =
   if current_function_is_check_enabled
   then (
     let cont_block =
-      new_block env ~params:Cmm.typ_int ~entry_dbg:Debuginfo.none
+      new_block env ~params:Cmm.typ_tagged_int ~entry_dbg:Debuginfo.none
     in
     finish_block env c ~dbg:Debuginfo.none
       (Invalid { message; args = arg_instrs; continuation = Some cont_block });

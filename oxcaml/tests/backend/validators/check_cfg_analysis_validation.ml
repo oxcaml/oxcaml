@@ -17,7 +17,7 @@ let make_cfg blocks =
     { fun_args = [| int.(0); int.(1) |];
       blocks;
       fun_contains_calls = false;
-      fun_ret_type = Cmm.typ_int
+      fun_ret_type = Cmm.typ_naked_int
     }
 
 let validate_liveness cfg_with_infos =

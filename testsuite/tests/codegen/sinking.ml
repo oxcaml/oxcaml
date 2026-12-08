@@ -37,7 +37,8 @@ chain:
   movl  $3, %eax
   ret
 .L0:
-  leaq  -2(%rax,%rax,2), %rax
+  leaq  (%rax,%rax,2), %rax
+  addq  $-2, %rax
   xorq  $11, %rax
   orq   $1, %rax
   leaq  -1(%rax,%rax), %rax
@@ -57,18 +58,21 @@ not_into_loop:
   jle   .L1
   cmpq  $1, %rbx
   jl    .L1
-  leaq  -2(%rax,%rax,2), %rcx
+  leaq  (%rax,%rax,2), %rax
+  addq  $-2, %rax
+  movq  %rax, %rcx
   sarq  $1, %rbx
   movl  $1, %eax
   xorl  %edi, %edi
 .L0:
+  movq  %rcx, %r8
   movq  %rdi, %rsi
   salq  $1, %rsi
   sarq  $1, %rsi
-  leaq  -1(%rcx), %rdx
+  leaq  -1(%r8), %rdx
   imulq %rsi, %rdx
   addq  %rdx, %rax
-  leaq  -1(%rax,%rcx), %rax
+  leaq  -1(%rax,%r8), %rax
   incq  %rdi
   cmpq  %rbx, %rdi
   jle   .L0
@@ -89,7 +93,8 @@ let rec loop_exit (a : int array) i n =
 [%%expect_asm X86_64{|
 loop_exit:
 .L0:
-  cmpq  %rdi, %rbx
+  movq  %rdi, %rsi
+  cmpq  %rsi, %rbx
   jl    .L1
   movq  $-1, %rax
   ret
@@ -100,10 +105,11 @@ loop_exit:
   imulq $7, %rbx
   leaq  -6(%rbx), %rax
   movq  %rax, %rbx
-  sarq  $1, %rbx
-  decq  %rax
-  imulq %rbx, %rax
-  incq  %rax
+  movq  %rbx, %rax
+  sarq  $1, %rax
+  decq  %rbx
+  imulq %rax, %rbx
+  leaq  1(%rbx), %rax
   ret
 .L2:
   addq  $2, %rbx
@@ -138,15 +144,19 @@ handler_use:
   movq  8(%rsp), %rbx
   movq  %rbx, 64(%r14)
   movq  caml_exn_Not_found@GOTPCREL(%rip), %rbx
-  movq  (%rsp), %rdi
-  cmpq  %rbx, %rax
+  movq  %rax, %rdi
+  movq  (%rsp), %rsi
+  cmpq  %rbx, %rdi
   jne   .L4
-  leaq  -4(%rdi,%rdi,4), %rax
+  movq  %rsi, %rax
+  leaq  (%rax,%rax,4), %rax
+  addq  $-4, %rax
   movq  %rax, %rbx
-  sarq  $1, %rbx
-  decq  %rax
-  imulq %rbx, %rax
-  incq  %rax
+  movq  %rbx, %rax
+  sarq  $1, %rax
+  decq  %rbx
+  imulq %rax, %rbx
+  leaq  1(%rbx), %rax
   addq  $24, %rsp
   ret
 .L4:
@@ -165,12 +175,12 @@ immutable_load:
   movl  $1, %eax
   ret
 .L0:
-  movq  (%rax), %rax
-  movq  %rax, %rbx
-  sarq  $1, %rbx
-  decq  %rax
-  imulq %rbx, %rax
-  incq  %rax
+  movq  (%rax), %rbx
+  movq  %rbx, %rax
+  sarq  $1, %rax
+  decq  %rbx
+  imulq %rax, %rbx
+  leaq  1(%rbx), %rax
   ret
 |}]
 
@@ -187,10 +197,11 @@ mutable_load:
   ret
 .L0:
   movq  %rax, %rbx
-  sarq  $1, %rbx
-  decq  %rax
-  imulq %rbx, %rax
-  incq  %rax
+  movq  %rbx, %rax
+  sarq  $1, %rax
+  decq  %rbx
+  imulq %rax, %rbx
+  leaq  1(%rbx), %rax
   ret
 |}]
 

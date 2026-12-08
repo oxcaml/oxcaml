@@ -6,7 +6,7 @@
  check-program-output;
 *)
 
-(function "catch_rec_deadhandler" ()
+(function "catch_rec_deadhandler" () : int
   (let x
     (catch
       (exit one)

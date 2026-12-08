@@ -21,9 +21,10 @@ let select_identity x = Builtins.select x 1 0
 select_identity:
   movl  $1, %ebx
   movl  $3, %edi
-  cmpq  $1, %rax
-  cmovne %rdi, %rbx
+  movq  %rax, %rsi
   movq  %rbx, %rax
+  cmpq  $1, %rsi
+  cmovne %rdi, %rax
   ret
 |}]
 
@@ -34,7 +35,8 @@ let select_cmp (x : int) = Builtins.select (x > 10) x 55
 [%%expect_asm X86_64{|
 select_cmp:
   movl  $111, %ebx
-  cmpq  $21, %rax
+  movq  %rax, %rdi
+  cmpq  $21, %rdi
   cmovg %rax, %rbx
   movq  %rbx, %rax
   ret
@@ -45,16 +47,19 @@ let select_cmp_twice (x : int) (y: int) =
   (Builtins.select (x < y) x y) + (Builtins.select (x < y) 10 20)
 [%%expect_asm X86_64{|
 select_cmp_twice:
-  movq  %rax, %rdi
-  xorl  %eax, %eax
-  cmpq  %rbx, %rdi
+  movq  %rax, %rsi
+  movq  %rbx, %rax
+  movq  %rsi, %rdi
+  cmpq  %rax, %rdi
   setl  %al
-  leaq  1(%rax,%rax), %rsi
+  movzbq %al, %rax
+  leaq  1(%rax,%rax), %rax
+  movq  %rax, %rdi
   movl  $41, %eax
   movl  $21, %edx
-  cmpq  $1, %rsi
+  cmpq  $1, %rdi
   cmovne %rdx, %rax
-  cmovne %rdi, %rbx
+  cmovne %rsi, %rbx
   leaq  -1(%rbx,%rax), %rax
   ret
 |}]
@@ -72,9 +77,10 @@ let select_int32 b (x : int32_u) (y : int32_u) =
   Builtins.select_int32 b x y
 [%%expect_asm X86_64{|
 select_int32:
-  cmpq  $1, %rax
-  cmovne %rbx, %rdi
+  movq  %rax, %rsi
   movq  %rdi, %rax
+  cmpq  $1, %rsi
+  cmovne %rbx, %rax
   ret
 |}]
 
@@ -84,9 +90,10 @@ let select_int64 b (x : int64_u) (y : int64_u) =
   Builtins.select_int64 b x y
 [%%expect_asm X86_64{|
 select_int64:
-  cmpq  $1, %rax
-  cmovne %rbx, %rdi
+  movq  %rax, %rsi
   movq  %rdi, %rax
+  cmpq  $1, %rsi
+  cmovne %rbx, %rax
   ret
 |}]
 
@@ -96,9 +103,10 @@ let select_nativeint b (x : nativeint_u) (y : nativeint_u) =
   Builtins.select_nativeint b x y
 [%%expect_asm X86_64{|
 select_nativeint:
-  cmpq  $1, %rax
-  cmovne %rbx, %rdi
+  movq  %rax, %rsi
   movq  %rdi, %rax
+  cmpq  $1, %rsi
+  cmovne %rbx, %rax
   ret
 |}]
 
@@ -113,7 +121,8 @@ repeated_select_shared:
   cmpq  %rbx, %rax
   setl  %al
   movzbq %al, %rax
-  leaq  1(%rax,%rax), %r8
+  leaq  1(%rax,%rax), %rax
+  movq  %rax, %r8
   movq  %rsi, %rax
   cmpq  $1, %r8
   cmovne %rdi, %rax
@@ -136,7 +145,8 @@ repeated_select_repeated:
   cmpq  %rbx, %rax
   setl  %al
   movzbq %al, %rax
-  leaq  1(%rax,%rax), %r8
+  leaq  1(%rax,%rax), %rax
+  movq  %rax, %r8
   movq  %rsi, %rax
   cmpq  $1, %r8
   cmovne %rdi, %rax
@@ -199,6 +209,10 @@ select_same_arg:
 let select_equal (x : int) (y : int) = Builtins.select (x = y) x y
 [%%expect_asm X86_64{|
 select_equal:
+  movq  %rbx, %rdi
+  movq  %rax, %rsi
+  cmpq  %rdi, %rsi
+  cmove %rax, %rbx
   movq  %rbx, %rax
   ret
 |}]
@@ -257,8 +271,10 @@ let min_max (x : int) y =
   #(min x y, max x y)
 [%%expect_asm X86_64{|
 min_max:
+  movq  %rbx, %rsi
+  movq  %rax, %rdx
   movq  %rbx, %rdi
-  cmpq  %rbx, %rax
+  cmpq  %rsi, %rdx
   cmovge %rax, %rdi
   cmovle %rax, %rbx
   movq  %rbx, %rax

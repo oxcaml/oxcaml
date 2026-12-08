@@ -39,11 +39,13 @@ push:
   movq  -8(%rbx), %rax
   salq  $8, %rax
   shrq  $17, %rax
-  cmpq  %rax, %r12
+  movq  %r12, %rdi
+  cmpq  %rax, %rdi
   jae   .L0
-  leaq  -4(%rbx,%r12,4), %rdi
+  leaq  -4(%rbx,%rdi,4), %rdi
   call  caml_modify@PLT
-  leaq  2(%r12), %rax
+  movq  %r12, %rax
+  addq  $2, %rax
   addq  $8, %rsp
   ret
 .L0:
@@ -136,7 +138,8 @@ poly_unsafe_get:
   addq  $8, %rsp
   ret
 .L1:
-  movq  -4(%rdi,%rbx,4), %rax
+  movq  %rbx, %rax
+  movq  -4(%rdi,%rax,4), %rax
   ret
 |}]
 

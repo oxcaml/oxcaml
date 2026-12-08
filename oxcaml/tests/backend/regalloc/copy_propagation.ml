@@ -35,7 +35,7 @@ let cfg blocks =
       ~fun_codegen_options:[] ~fun_dbg:Debuginfo.none ~fun_contains_calls:false
       ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
       ~fun_poll:Lambda.Default_poll ~next_instruction_id:instruction_ids
-      ~fun_ret_type:[| Cmm.Int |] ~fun_phantom_lets:Backend_var.Map.empty
+      ~fun_ret_type:Cmm.typ_naked_int ~fun_phantom_lets:Backend_var.Map.empty
       ~allowed_to_be_irreducible:false
   in
   List.iter (Cfg.add_block_exn cfg) blocks;
@@ -57,13 +57,13 @@ let contains_instruction (block : Cfg.basic_block)
 
 let first_arg (instr : _ Cfg.instruction) = instr.arg.(0)
 
-let result_reg () = (Proc.loc_results_return [| Cmm.Int |]).(0)
+let result_reg () = (Proc.loc_results_return Cmm.typ_naked_int).(0)
 
 (* [dst] is written once, by the move, and read once shortly after in the same
    block: the move is deleted and the read goes directly to [src]. *)
 let test_propagates_single_use () =
-  let src = Reg.create Cmm.Int in
-  let dst = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let dst = Reg.create Cmm.Naked_int in
   let result = result_reg () in
   let copy = move src dst in
   let reader = move dst result in
@@ -80,9 +80,9 @@ let test_propagates_single_use () =
    read goes directly to the original source, i.e. substitutions are
    composed. *)
 let test_propagates_chain () =
-  let src = Reg.create Cmm.Int in
-  let first_tmp = Reg.create Cmm.Int in
-  let second_tmp = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let first_tmp = Reg.create Cmm.Naked_int in
+  let second_tmp = Reg.create Cmm.Naked_int in
   let result = result_reg () in
   let first_copy = move src first_tmp in
   let second_copy = move first_tmp second_tmp in
@@ -100,8 +100,8 @@ let test_propagates_chain () =
 (* The naming operand is the only read of [dst]: the move is deleted and the
    naming operand is rewritten to [src]. *)
 let test_propagates_debug_use () =
-  let src = Reg.create Cmm.Int in
-  let dst = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let dst = Reg.create Cmm.Naked_int in
   let result = result_reg () in
   let naming, named_regs = name dst in
   let copy = move src dst in
@@ -117,8 +117,8 @@ let test_propagates_debug_use () =
 (* The only read of [dst] is in the terminator: the move is deleted and the
    terminator reads [src]. *)
 let test_propagates_into_terminator () =
-  let src = Reg.create Cmm.Int in
-  let dst = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let dst = Reg.create Cmm.Naked_int in
   let result = result_reg () in
   let ifso = Label.new_label () in
   let ifnot = Label.new_label () in
@@ -135,8 +135,8 @@ let test_propagates_into_terminator () =
 (* [src] is redefined between the move and the read of [dst]: rewriting the read
    to [src] would observe the new value, so the move must be kept. *)
 let test_keeps_move_when_source_redefined () =
-  let src = Reg.create Cmm.Int in
-  let dst = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let dst = Reg.create Cmm.Naked_int in
   let result = result_reg () in
   let copy = move src dst in
   let reader = move dst result in
@@ -150,8 +150,8 @@ let test_keeps_move_when_source_redefined () =
   assert (Reg.same (first_arg reader) dst)
 
 let test_debug_use_in_another_block () =
-  let src = Reg.create Cmm.Int in
-  let dst = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let dst = Reg.create Cmm.Naked_int in
   let result = result_reg () in
   let next_label = Label.new_label () in
   let naming, named_regs = name dst in
@@ -173,8 +173,8 @@ let test_debug_use_in_another_block () =
 (* The naming operand is a second read of [dst], so the move must be kept even
    though every other condition for the substitution holds. *)
 let test_debug_use_counts_as_read () =
-  let src = Reg.create Cmm.Int in
-  let dst = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let dst = Reg.create Cmm.Naked_int in
   let result = result_reg () in
   let naming, named_regs = name dst in
   let copy = move src dst in
@@ -191,8 +191,8 @@ let test_debug_use_counts_as_read () =
    self-looping block and hence observes the value from the previous iteration;
    the move must be kept. *)
 let test_debug_use_before_write_in_loop () =
-  let src = Reg.create Cmm.Int in
-  let dst = Reg.create Cmm.Int in
+  let src = Reg.create Cmm.Naked_int in
+  let dst = Reg.create Cmm.Naked_int in
   let naming, named_regs = name dst in
   let copy = move src dst in
   let loop =
