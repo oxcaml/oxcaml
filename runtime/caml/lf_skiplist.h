@@ -28,6 +28,8 @@
 #ifdef CAML_INTERNALS
 
 #include "config.h"
+#include <assert.h>
+#include <stddef.h>
 
 #define LF_SKIPLIST_REPEAT_LEVELS(...) \
   __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ __VA_ARGS__ \
@@ -58,6 +60,11 @@ struct lf_skipcell_sentinel {
 
 Caml_inline struct lf_skipcell *_Atomic *
 caml_lf_skiplist_fwd(struct lf_skipcell *cell, int level) {
+  static_assert(offsetof(struct lf_skipcell_flexible, cell) == 0, "");
+  static_assert(offsetof(struct lf_skipcell_sentinel, cell) == 0, "");
+  static_assert(offsetof(struct lf_skipcell_flexible, forward) ==
+                offsetof(struct lf_skipcell_sentinel, forward), "");
+
   return &((struct lf_skipcell_flexible *)cell)->forward[level];
 }
 
