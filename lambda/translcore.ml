@@ -793,10 +793,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                      constructors with all-void inline records, which are stored
                      as immediates *)
                   let shape =
-                    (* This corresponds to the poly variant hash.  This will
-                       always stay in the same place because the reordering
-                       sorting is stable and immediates are always put in the
-                       value prefix of a mixed block. *)
+                    (* This corresponds to the poly variant hash. *)
                     Array.append [| Lambda.Value Lambda.generic_value |] shape
                   in
                   Pmakeblock(0, Immutable, Shape shape, locality_mode)

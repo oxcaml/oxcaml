@@ -250,20 +250,13 @@ let () =
   ()
 
 (***********************************************************************)
-(* Test 9: embedded mixed product, exercising a NONZERO gap.          *)
+(* Test 9: embedded mixed product.                                    *)
 (*                                                                    *)
-(* A block index for a mixed (value + flat) product packs a "gap" in  *)
-(* its top 12 bits and a byte offset in its low 52 bits. When the     *)
-(* product is embedded in a larger block, its value and flat halves   *)
-(* are physically separated, so the gap is nonzero.                   *)
-(*                                                                    *)
-(* An ext pointer can still address such a field: a block index is    *)
-(* [bits64], so we reinterpret it to [int64_u] and add the record's   *)
-(* base address. On conventional targets the address's top 12 bits    *)
-(* are zero, so the addition only changes the low 52 offset bits and  *)
-(* leaves the gap intact -- the codegen zeroes the gap to form the    *)
-(* value offset and re-adds it for the flat. The test asserts that    *)
-(* architectural assumption (and that the gap is genuinely nonzero).  *)
+(* A block index is the offset in bytes of its data from the start of *)
+(* the block, whatever the data's layout: the value and flat parts of *)
+(* a mixed product are adjacent, in declaration order. So an ext      *)
+(* pointer can address such a field: a block index is [bits64], so we *)
+(* reinterpret it to [int64_u] and add the record's base address.     *)
 
 type vf = #{ v : string; f : int64_u }
 type pt_vf_pair = { mutable a : vf; mutable b : vf }
@@ -278,8 +271,7 @@ external get_ext_ptr_g : ('a : any). int64_u -> 'a = "%unsafe_get_ext_ptr"
 external set_ext_ptr_g : ('a : any). int64_u -> 'a -> unit = "%unsafe_set_ext_ptr"
 [@@layout_poly]
 
-let gap_of idx =
-  Int64.shift_right_logical (Int64_u.to_int64 (idx_to_int64 idx)) 52
+let offset_of idx = Int64_u.to_int64 (idx_to_int64 idx)
 
 let[@inline never] get_vf_field pt idx =
   let addr = Int64_u.add (addr_of_value pt) (idx_to_int64 idx) in
@@ -290,15 +282,10 @@ let[@inline never] set_vf_field pt idx (y : vf) =
   set_ext_ptr_g addr y
 
 let () =
-  print_endline "Test 9: embedded mixed product (nonzero gap)";
+  print_endline "Test 9: embedded mixed product";
   let pt = { a = #{ v = "a"; f = #1L }; b = #{ v = "b"; f = #2L } } in
-  (* The construction requires the record's address to fit in the low 52 bits,
-     i.e. its top 12 bits must be zero. *)
-  assert (
-    Int64.shift_right_logical (Int64_u.to_int64 (addr_of_value pt)) 52 = 0L);
-  (* Both fields genuinely have a nonzero gap. *)
-  assert (gap_of (.a) <> 0L);
-  assert (gap_of (.b) <> 0L);
+  assert (offset_of (.a) = 0L);
+  assert (offset_of (.b) = 16L);
   let #{ v; f } : vf = get_vf_field pt (.b) in
   Printf.printf "  get b: expected (b, 2), got (%s, %Ld)\n"
     v (Int64_u.to_int64 f);

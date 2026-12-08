@@ -24,8 +24,7 @@ open P.Syntax
 open Cmm
 open Arch
 
-(* Tags for unboxed arrays using mixed block headers with scannable_prefix =
-   0 *)
+(* Tags for unboxed arrays using mixed block headers with no scannable words *)
 module Unboxed_or_untagged_array_tags = struct
   let _unboxed_product_array_tag = 0
 
@@ -199,21 +198,24 @@ type t =
   (* Regular blocks, including closures (with unboxed fields). Closures do *not*
      need to be mixed block because they can make use of the startenv to skip
      the unboxed part of the environment. *)
-  | Mixed_block of { scannable_prefix : int }
-  (* Mixed blocks, that need special header to specify the length of the
-     scannable prefix. *)
+  | Unscannable_block
+  (* Blocks with a scannable tag, none of whose words are scanned (unboxed
+     arrays, for instance). They have a mixed block header. *)
+  | Mixed_block of { unscannable : bool array }
+  (* Mixed blocks whose header says which words are scannable: word [i] is not
+     scanned iff [unscannable.(i)]. *)
   | Mixed_block_with_layout_block of { layout : Cmm.symbol }
-(* Mixed blocks whose scannable prefix is too long for the header. Their first
-   word, the layout word, points to the static layout block [layout], which says
-   which of the following words are scannable. *)
+(* Mixed blocks whose scannable words can't be described by the header. Their
+   first word, the layout word, points to the static layout block [layout],
+   which says which of the following words are scannable. *)
 
 module Mixed_block_support : sig
   val assert_mixed_block_support : unit -> unit
 
-  val max_scannable_prefix : int
+  val inline_reserved : unscannable:(int -> bool) -> wosize:int -> int
 
   val make_header :
-    Nativeint.t -> scannable_prefix:int -> wosize:int -> Nativeint.t
+    Nativeint.t -> unscannable:(int -> bool) -> wosize:int -> Nativeint.t
 
   val layout_block_reserved : int
 
@@ -224,10 +226,6 @@ end = struct
   let required_reserved_header_bits = Header_bits.reserved_bits
 
   let required_addr_size_bits = 64
-
-  (* The prefix must end within the header's inline scan mask; blocks with
-     larger prefixes have a layout block. *)
-  let max_scannable_prefix = Header_bits.scan_mask_bits - 1
 
   let max_header =
     (1 lsl (required_addr_size_bits - required_reserved_header_bits)) - 1
@@ -255,42 +253,23 @@ end = struct
 
   let assert_mixed_block_support () = Lazy.force assert_mixed_block_support
 
-  let make_header header ~scannable_prefix ~wosize =
+  let inline_reserved ~unscannable ~wosize =
     assert_mixed_block_support ();
-    if scannable_prefix > max_scannable_prefix
-    then
-      Misc.fatal_errorf "Scannable prefix too big (%d > %d)" scannable_prefix
-        max_scannable_prefix;
+    Mixed_block_shape.inline_reserved ~unscannable ~wosize
+
+  let make_header header ~unscannable ~wosize =
     if header > max_header
     then
       Misc.fatal_errorf
         "Header too big for the mixed block encoding to be added (%nd > %nd)"
         header max_header;
-    (* The inline (01) format: 16-bit scan mask (bit i = word i, 1 =
-       unscannable). Only a block longer than the mask has a repeat (of the
-       mask's last bit, for the rest of the flat suffix). Must match
-       [Reserved_mixed_block_scannable_wosize_native] in mlvalues.h exactly. *)
-    let repeat = if wosize > Header_bits.scan_mask_bits then 1 else 0 in
-    let mask =
-      ((1 lsl Header_bits.scan_mask_bits) - 1)
-      land lnot ((1 lsl scannable_prefix) - 1)
-    in
-    let reserved =
-      Header_bits.format_inline
-      lsl (Header_bits.format_shift - Header_bits.scan_mask_shift)
-      lor (repeat lsl (Header_bits.repeat_shift - Header_bits.scan_mask_shift))
-      lor mask
-    in
     Nativeint.add
       (Nativeint.shift_left
-         (Nativeint.of_int reserved)
+         (Nativeint.of_int (inline_reserved ~unscannable ~wosize))
          Header_bits.scan_mask_shift)
       header
 
-  (* The external (11) format: no scan mask or repeat in the header. *)
-  let layout_block_reserved =
-    Header_bits.format_external
-    lsl (Header_bits.format_shift - Header_bits.scan_mask_shift)
+  let layout_block_reserved = Mixed_block_shape.external_reserved
 
   let make_header_with_layout_block header =
     assert_mixed_block_support ();
@@ -305,65 +284,10 @@ end = struct
          Header_bits.scan_mask_shift)
       header
 
-  (* The scan words of a layout block, for a block whose user word [i] is
-     unscannable iff [unscannable.(i)]. Each scan word has a mask for the next
-     [Header_bits.scan_word_mask_bits] user words (1 = unscannable); the last
-     may also have a repeat, the number of its final mask bits which describe,
-     tiled, the user words beyond the masks. The result is the canonical form
-     which the runtime checks: as few scan words as possible; a repeat only if
-     the masks don't reach the end of the block; and ones in any mask bits
-     beyond the end of the block. *)
-  let layout_words ~unscannable =
-    let len = Array.length unscannable in
-    let bits = Header_bits.scan_word_mask_bits in
-    let scan_word j ~repeat =
-      let mask =
-        Seq.fold_left
-          (fun mask b ->
-            let i = (j * bits) + b in
-            if i >= len || unscannable.(i)
-            then Nativeint.logor mask (Nativeint.shift_left 1n b)
-            else mask)
-          0n (Seq.init bits Fun.id)
-      in
-      Nativeint.logor mask
-        (Nativeint.shift_left (Nativeint.of_int repeat)
-           Header_bits.scan_word_repeat_shift)
-    in
-    (* [k] scan words can be followed by a repeat of [n] iff every word beyond
-       their masks is the same as the word [n] before it: that is, iff the masks
-       reach past the last word which differs from the word [n] before it. So
-       one backward scan gives the fewest scan words for that repeat, and the
-       whole encoding takes time linear in the size of the block. *)
-    let words_for_repeat n =
-      let rec last_difference i =
-        if i < n
-        then -1
-        else if Bool.equal unscannable.(i) unscannable.(i - n)
-        then last_difference (i - 1)
-        else i
-      in
-      max 1 ((last_difference (len - 1) / bits) + 1)
-    in
-    let k, n =
-      List.init Header_bits.scan_word_repeat_max (fun i ->
-          let n = i + 1 in
-          words_for_repeat n, n)
-      |> List.fold_left
-           (fun ((best_k, _) as best) ((k, _) as candidate) ->
-             if k < best_k then candidate else best)
-           (max_int, 0)
-    in
-    let exact = ((len - 1) / bits) + 1 in
-    if k < exact
-    then List.init k (fun j -> scan_word j ~repeat:(if j = k - 1 then n else 0))
-    else List.init exact (fun j -> scan_word j ~repeat:0)
+  let layout_words = Mixed_block_shape.layout_words
 end
 
 let mixed_block_layout_words = Mixed_block_support.layout_words
-
-let mixed_block_has_layout_block ~value_prefix_size =
-  value_prefix_size > Mixed_block_support.max_scannable_prefix
 
 (* CR mshinwell: update to use NOT_MARKABLE terminology *)
 let block_header ?(block_kind = Regular_block) tag sz =
@@ -374,8 +298,15 @@ let block_header ?(block_kind = Regular_block) tag sz =
   in
   match block_kind with
   | Regular_block -> hdr
-  | Mixed_block { scannable_prefix } ->
-    Mixed_block_support.make_header hdr ~scannable_prefix ~wosize:sz
+  | Unscannable_block ->
+    Mixed_block_support.make_header hdr ~unscannable:(fun _ -> true) ~wosize:sz
+  | Mixed_block { unscannable } ->
+    if Array.length unscannable <> sz
+    then
+      Misc.fatal_errorf "Mixed block of %d words has a scan mask of %d words" sz
+        (Array.length unscannable);
+    Mixed_block_support.make_header hdr ~unscannable:(Array.get unscannable)
+      ~wosize:sz
   | Mixed_block_with_layout_block { layout = _ } ->
     Mixed_block_support.make_header_with_layout_block hdr
 
@@ -385,15 +316,13 @@ let block_header ?(block_kind = Regular_block) tag sz =
 let black_block_header tag sz = Nativeint.logor (block_header tag sz) caml_black
 
 (* Generic mixed block header creation *)
-let mixed_block_header tag sz ~scannable_prefix_len ~color =
-  let header =
-    block_header tag sz
-      ~block_kind:(Mixed_block { scannable_prefix = scannable_prefix_len })
-  in
-  Nativeint.logor header color
+let black_mixed_block_header tag sz ~unscannable =
+  Nativeint.logor
+    (block_header tag sz ~block_kind:(Mixed_block { unscannable }))
+    caml_black
 
-let black_mixed_block_header tag sz ~scannable_prefix_len =
-  mixed_block_header tag sz ~scannable_prefix_len ~color:caml_black
+let black_unscannable_block_header tag sz =
+  Nativeint.logor (block_header tag sz ~block_kind:Unscannable_block) caml_black
 
 let black_mixed_block_header_with_layout_block tag sz ~layout =
   Nativeint.logor
@@ -421,34 +350,27 @@ let float_local_header =
   local_block_header Obj.double_tag (size_float / size_addr)
 
 let boxedvec128_header =
-  block_header 0 (size_vec128 / size_addr)
-    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  block_header 0 (size_vec128 / size_addr) ~block_kind:Unscannable_block
 
 let boxedvec256_header =
-  block_header 0 (size_vec256 / size_addr)
-    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  block_header 0 (size_vec256 / size_addr) ~block_kind:Unscannable_block
 
 let boxedvec512_header =
-  block_header 0 (size_vec512 / size_addr)
-    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  block_header 0 (size_vec512 / size_addr) ~block_kind:Unscannable_block
 
-let boxedmask_header =
-  block_header 0 1 ~block_kind:(Mixed_block { scannable_prefix = 0 })
+let boxedmask_header = block_header 0 1 ~block_kind:Unscannable_block
 
 let boxedvec128_local_header =
-  local_block_header 0 (size_vec128 / size_addr)
-    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  local_block_header 0 (size_vec128 / size_addr) ~block_kind:Unscannable_block
 
 let boxedvec256_local_header =
-  local_block_header 0 (size_vec256 / size_addr)
-    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  local_block_header 0 (size_vec256 / size_addr) ~block_kind:Unscannable_block
 
 let boxedvec512_local_header =
-  local_block_header 0 (size_vec512 / size_addr)
-    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  local_block_header 0 (size_vec512 / size_addr) ~block_kind:Unscannable_block
 
 let boxedmask_local_header =
-  local_block_header 0 1 ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  local_block_header 0 1 ~block_kind:Unscannable_block
 
 let floatarray_header len =
   (* Zero-sized float arrays have tag zero for consistency with
@@ -2866,7 +2788,7 @@ let make_alloc_generic ~strict_init ~block_kind ~mode ~alloc_block_kind dbg tag
     in
     let args =
       match block_kind with
-      | Regular_block | Mixed_block _ -> args
+      | Regular_block | Unscannable_block | Mixed_block _ -> args
       | Mixed_block_with_layout_block { layout } ->
         Cconst_symbol (layout, dbg) :: args
     in
@@ -2916,10 +2838,22 @@ let make_alloc_generic ~strict_init ~block_kind ~mode ~alloc_block_kind dbg tag
           ( (if strict_init then "caml_alloc_shr_check_gc" else "caml_alloc"),
             [int wordsize; int tag],
             0 )
-        | Mixed_block { scannable_prefix } ->
-          Mixed_block_support.assert_mixed_block_support ();
-          ( "caml_alloc_mixed_shr_check_gc",
-            [int wordsize; int tag; int scannable_prefix],
+        | Unscannable_block ->
+          ( "caml_alloc_shr_reserved_check_gc",
+            [ int wordsize;
+              int tag;
+              int
+                (Mixed_block_support.inline_reserved
+                   ~unscannable:(fun _ -> true)
+                   ~wosize:wordsize) ],
+            0 )
+        | Mixed_block { unscannable } ->
+          ( "caml_alloc_shr_reserved_check_gc",
+            [ int wordsize;
+              int tag;
+              int
+                (Mixed_block_support.inline_reserved
+                   ~unscannable:(Array.get unscannable) ~wosize:wordsize) ],
             0 )
         | Mixed_block_with_layout_block { layout } ->
           Mixed_block_support.assert_mixed_block_support ();
@@ -2980,7 +2914,7 @@ let make_closure_alloc ~mode dbg ~tag args args_memory_chunks =
   make_alloc_generic ~strict_init:true ~block_kind:Regular_block ~mode dbg tag
     size args ~alloc_block_kind:Alloc_block_kind_closure args_memory_chunks
 
-let make_mixed_alloc ~strict_init ~mode dbg ~tag ~value_prefix_size ~layout args
+let make_mixed_alloc ~strict_init ~mode dbg ~tag ~unscannable ~layout args
     args_memory_chunks =
   let size =
     List.fold_left
@@ -2991,19 +2925,19 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~value_prefix_size ~layout args
         let error situation =
           Misc.fatal_errorf
             "Fields with memory chunk %s are not allowed in %s.@\n\
-             value_prefix_size: %d@\n\
+             offset: %d@\n\
              args: @[<v>%a@]@\n\
              chunks: @[<v>%a@]@."
             (Printcmm.chunk memory_chunk)
-            situation value_prefix_size
+            situation ofs
             (Format.pp_print_list Printcmm.expression)
             args
             (Format.pp_print_list Format.pp_print_string)
             (List.map Printcmm.chunk args_memory_chunks)
         in
-        if ofs < value_prefix_size
-        then
-          (* regular scanned part of a block *)
+        match unscannable with
+        | Some unscannable when not unscannable.(ofs) -> (
+          (* scanned part of a block *)
           match memory_chunk with
           | Word_int | Word_static_block | Word_val -> ok ()
           | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
@@ -3012,9 +2946,9 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~value_prefix_size ~layout args
           | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
           | Fivetwelve_aligned | Word_mask | Word_code_pointer
           | Word_out_of_heap_data_pointer ->
-            error "the value prefix of a mixed block"
-        else
-          (* flat suffix part of the block *)
+            error "a scanned word of a mixed block")
+        | None | Some _ -> (
+          (* flat part of the block *)
           match memory_chunk with
           | Word_int | Word_static_block | Word_code_pointer
           | Word_out_of_heap_data_pointer | Word_mask | Thirtytwo_unsigned
@@ -3023,19 +2957,19 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~value_prefix_size ~layout args
           | Fivetwelve_unaligned | Fivetwelve_aligned | Single _ | Byte_unsigned
           | Byte_signed | Sixteen_unsigned | Sixteen_signed ->
             ok ()
-          | Word_val -> error "the flat suffix of a mixed block")
+          | Word_val -> error "an unscanned word of a mixed block"))
       0 args_memory_chunks
   in
   let block_kind, size =
-    match layout with
-    | None -> Mixed_block { scannable_prefix = value_prefix_size }, size
-    | Some layout ->
-      if not (mixed_block_has_layout_block ~value_prefix_size)
-      then
-        Misc.fatal_errorf
-          "Layout block given for a mixed block with a value prefix of %d"
-          value_prefix_size;
+    match unscannable, layout with
+    | None, None -> Unscannable_block, size
+    | Some unscannable, None -> Mixed_block { unscannable }, size
+    | Some unscannable, Some layout ->
+      if not (Mixed_block_shape.needs_layout_word ~unscannable)
+      then Misc.fatal_error "Layout block given for a block not needing one";
       Mixed_block_with_layout_block { layout }, size + 1
+    | None, Some _ ->
+      Misc.fatal_error "Layout block given for an unscannable block"
   in
   make_alloc_generic ~strict_init ~block_kind
     ~alloc_block_kind:Alloc_block_kind_other ~mode dbg tag size args
@@ -5938,9 +5872,8 @@ let make_untagged_int8_array_payload dbg untagged_int8_list =
    filled (no [strict_init]). *)
 let allocate_non_scannable_block ~tag ~size ~alloc_kind ~memory_chunks payload
     mode dbg =
-  make_alloc_generic ~strict_init:false
-    ~block_kind:(Mixed_block { scannable_prefix = 0 })
-    ~mode ~alloc_block_kind:alloc_kind dbg tag size payload memory_chunks
+  make_alloc_generic ~strict_init:false ~block_kind:Unscannable_block ~mode
+    ~alloc_block_kind:alloc_kind dbg tag size payload memory_chunks
 
 let allocate_non_scannable_array ?(memory_chunk_of_last_word = Word_int)
     ?(memory_chunk = Word_int) ~make_payload ~tag_of_length ~alloc_kind

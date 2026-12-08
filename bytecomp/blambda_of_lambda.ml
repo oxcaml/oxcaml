@@ -1080,7 +1080,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
     | Patomic_load_mixed_field { index; shape = _ } -> (
       match args with
       | [record] ->
-        (* In bytecode, mixed record fields aren't reordered, so the shape
+        (* In bytecode, mixed record fields aren't flattened, so the shape
              index [index] is also a field index at runtime. *)
         Prim
           ( Ccall "caml_atomic_load_field",

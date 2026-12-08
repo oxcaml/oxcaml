@@ -507,8 +507,8 @@ let block_access_field_kind_of_value_kind
   | Pboxedvectorval _ | Pboxedmaskval ->
     Any_value
 
-(* This function shouldn't be used directly since lambda mixed blocks with an
-   empty flat suffix are translated to value-only blocks in flambda. *)
+(* This function shouldn't be used directly since lambda mixed blocks with no
+   flat elements are translated to value-only blocks in flambda. *)
 let mixed_block_access_field_kind
     (elt : 'a Mixed_block_shape.Singleton_mixed_block_element.t) :
     P.Mixed_block_access_field_kind.t =

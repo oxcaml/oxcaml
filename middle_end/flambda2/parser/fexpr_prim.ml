@@ -127,15 +127,37 @@ let flat_suffix_element =
         "vec512", Naked_vec512;
         "mask", Naked_mask ]
 
+(* A number of leading value fields, then the rest of the fields. *)
 let mixed_block_shape =
   let open D in
+  let field =
+    D.constructor_flag
+      K.
+        [ "val", None;
+          "float", Some Naked_float;
+          "float32", Some Naked_float32;
+          "int8", Some Naked_int8;
+          "int16", Some Naked_int16;
+          "int32", Some Naked_int32;
+          "int64", Some Naked_int64;
+          "nativeint", Some Naked_nativeint;
+          "imm", Some Naked_immediate;
+          "vec128", Some Naked_vec128;
+          "vec256", Some Naked_vec256;
+          "vec512", Some Naked_vec512;
+          "mask", Some Naked_mask ]
+  in
   maps
-    ~from:(fun _ (size, suffix) ->
-      K.Mixed_block_shape.from_prefix_size_and_suffix_elements size suffix)
+    ~from:(fun _ (size, rest) ->
+      K.Mixed_block_shape.from_fields
+        (Array.of_list (List.init size (fun _ -> None) @ rest)))
     ~to_:(fun _ shape ->
-      K.Mixed_block_shape.(
-        value_prefix_size shape, Array.to_list (flat_suffix shape)))
-    (param2 int (list flat_suffix_element))
+      let rec split size = function
+        | None :: rest -> split (size + 1) rest
+        | rest -> size, rest
+      in
+      split 0 (Array.to_list (K.Mixed_block_shape.fields shape)))
+    (param2 int (list field))
 
 let block_shape =
   let open D in

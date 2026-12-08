@@ -89,11 +89,10 @@ let interesting_type_trees test : Type_structure.t Tree.t list =
         (* Mixed then mixed *)
         [Branch [Leaf Int64_u; Leaf Int64]; Branch [Leaf Float32_u; Leaf Float]];
       Branch
-        (* An int64x2 that would be reordered to the gap of a "sibling"
-           record *)
+        (* An int64x2 before a value, beside a "sibling" record *)
         [Branch [Leaf Int64x2_u; Leaf String]; Branch [Leaf Int64; Leaf Float_u]];
       Branch
-        (* An int64x2 that would be reordered to the gap of an inner record *)
+        (* An int64x2 before the value of an inner record *)
         [Leaf Int64x2_u; Branch [Leaf String; Leaf Float_u]]
     ]
   in

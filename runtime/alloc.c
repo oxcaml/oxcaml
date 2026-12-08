@@ -171,8 +171,8 @@ CAMLexport value caml_alloc_shr_layout_check_gc(mlsize_t wosize, tag_t tag,
   return result;
 }
 
-value caml_alloc_shr_reserved_check_gc (mlsize_t wosize, tag_t tag,
-                                        reserved_t reserved)
+CAMLexport value caml_alloc_shr_reserved_check_gc(mlsize_t wosize, tag_t tag,
+                                                  reserved_t reserved)
 {
   return caml_alloc_shr_layout_check_gc (wosize, tag, reserved, 0);
 }
@@ -180,14 +180,6 @@ value caml_alloc_shr_reserved_check_gc (mlsize_t wosize, tag_t tag,
 CAMLexport value caml_alloc_shr_check_gc (mlsize_t wosize, tag_t tag)
 {
   return caml_alloc_shr_reserved_check_gc(wosize, tag, 0);
-}
-
-CAMLexport value caml_alloc_mixed_shr_check_gc (mlsize_t wosize, tag_t tag,
-                                                mlsize_t scannable_prefix_len)
-{
-  reserved_t reserved =
-    Reserved_mixed_block_scannable_wosize_native(scannable_prefix_len, wosize);
-  return caml_alloc_shr_reserved_check_gc(wosize, tag, reserved);
 }
 #endif
 

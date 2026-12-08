@@ -194,21 +194,14 @@ let access_kind_and_poison_const machine_width tag shape fields index :
       Const.const_poison K.naked_float "variant_unboxing_float_record" )
   | Scannable (Mixed_record shape) ->
     let field_kind, const =
-      if index < K.Mixed_block_shape.value_prefix_size shape
-      then
+      match (K.Mixed_block_shape.fields shape).(index) with
+      | None ->
         (* CR vlaviron: we're not trying to infer if this can only be an
            immediate. In most cases it should be fine, as the primitive will get
            simplified away. *)
         ( P.Mixed_block_access_field_kind.Value_prefix Any_value,
           Const.const_zero machine_width )
-      else
-        let field_kind =
-          let flat_suffix_index =
-            index - K.Mixed_block_shape.value_prefix_size shape
-          in
-          assert (flat_suffix_index >= 0);
-          (K.Mixed_block_shape.flat_suffix shape).(flat_suffix_index)
-        in
+      | Some field_kind ->
         ( P.Mixed_block_access_field_kind.Flat_suffix field_kind,
           Const.const_poison
             (K.Flat_suffix_element.kind field_kind)

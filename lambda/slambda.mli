@@ -51,9 +51,7 @@ val eval :
   Lambda.lambda ->
   CU_data.t * Lambda.lambda
 
-type error =
-  | Block_index_gap_overflow_possible
-  | No_static_data of Compilation_unit.t
+type error = No_static_data of Compilation_unit.t
 
 exception Error of Location.t * error
 

@@ -1,0 +1,6 @@
+heap: ok
+stack: ok
+static: ok
+recursive: ok
+tmc: ok
+indices: ok

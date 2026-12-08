@@ -620,14 +620,11 @@ module Block_access_kind = struct
       Values { tag = Unknown; size = Unknown; field_kind }
     | Float_record -> Naked_floats { size = Unknown }
     | Scannable (Mixed_record shape) ->
-      let value_prefix_size = K.Mixed_block_shape.value_prefix_size shape in
       let index_int = Target_ocaml_int.to_int_exn index in
       let field_kind : Mixed_block_access_field_kind.t =
-        if index_int < value_prefix_size
-        then Value_prefix (field_kind_of_value_subkind ())
-        else
-          let flat_suffix = K.Mixed_block_shape.flat_suffix shape in
-          Flat_suffix flat_suffix.(index_int - value_prefix_size)
+        match (K.Mixed_block_shape.fields shape).(index_int) with
+        | None -> Value_prefix (field_kind_of_value_subkind ())
+        | Some flat -> Flat_suffix flat
       in
       Mixed { tag = Unknown; size = Unknown; field_kind; shape }
 

@@ -182,7 +182,7 @@ let is_naked_float t =
   | Region | Rec_info ->
     false
 
-(* Note that the flat suffix cannot include tagged immediates, since we don't
+(* Note that the flat elements cannot include tagged immediates, since we don't
    have a global view as to whether they might end up being part of a type
    involving boxed values. *)
 type flat_suffix_element =
@@ -265,104 +265,86 @@ module Flat_suffix_element0 = struct
     | Value _ ->
       (* CR: consider printing the value kind *)
       Misc.fatal_error
-        "Cannot convert [Value] mixed block elements to flat suffix elements"
+        "Cannot convert [Value] mixed block elements to flat elements"
 end
 
 module Mixed_block_shape = struct
   type kind = t
 
   type t =
-    { value_prefix_size : int;
-      flat_suffix : Flat_suffix_element0.t array;
+    { fields : Flat_suffix_element0.t option array;
+          (* [None] is a value field. *)
       field_kinds : kind array
-          (* [field_kinds] is uniquely determined by [flat_suffix]. The kinds
-             are the thing used during most of Flambda 2, but the [flat_suffix]
-             is required for compilation to Cmm. We could also use a kind with
-             subkind, but that would require significant restructuring in this
-             file, and would provide an overly-permissive type in the face of
-             the various restrictions as to what suffix elements are
-             permitted. *)
+          (* [field_kinds] is uniquely determined by [fields]. The kinds are the
+             thing used during most of Flambda 2, but the [fields] are required
+             for compilation to Cmm. We could also use a kind with subkind, but
+             that would require significant restructuring in this file, and
+             would provide an overly-permissive type in the face of the various
+             restrictions as to what flat elements are permitted. *)
           (* Note: if we decide to use a kind with subkind, the shapes will
              have to be rewritten in the reaper, see reaper/rebuild.ml. *)
     }
 
-  let value_prefix_size t = t.value_prefix_size
-
-  let flat_suffix t = t.flat_suffix
+  let fields t = t.fields
 
   let field_kinds t = t.field_kinds
 
+  let field_size_in_words = function
+    | None -> 1
+    | Some flat -> Flat_suffix_element0.size_in_words flat
+
   let size_in_words t =
-    Array.fold_left
-      (fun acc x -> acc + Flat_suffix_element0.size_in_words x)
-      t.value_prefix_size t.flat_suffix
+    Array.fold_left (fun acc x -> acc + field_size_in_words x) 0 t.fields
+
+  let unscannable_words t =
+    Array.to_list t.fields
+    |> List.concat_map (fun field ->
+        List.init (field_size_in_words field) (fun _ -> Option.is_some field))
+    |> Array.of_list
 
   let has_layout_word t =
-    Array.length t.flat_suffix > 0
-    && t.value_prefix_size >= Header_bits.scan_mask_bits
+    Mixed_block_lambda_shape.needs_layout_word
+      ~unscannable:(unscannable_words t)
 
   let offset_in_words t index =
-    let layout_word = if has_layout_word t then 1 else 0 in
-    if index <= t.value_prefix_size
-    then layout_word + index
-    else
-      let o = ref (layout_word + t.value_prefix_size) in
-      let flat = index - t.value_prefix_size in
-      for i = 0 to flat - 1 do
-        o := !o + Flat_suffix_element0.size_in_words t.flat_suffix.(i)
-      done;
-      !o
+    let o = ref (if has_layout_word t then 1 else 0) in
+    for i = 0 to index - 1 do
+      o := !o + field_size_in_words t.fields.(i)
+    done;
+    !o
 
   (* This function has two meanings. The first is to say whether two shapes are
      equivalent. The second is to tell whether two shapes are compatible.
      Currently this matches with equivalence, but if we introduce subkinds this
      will have to be split into two functions. *)
-  let equal
-      { value_prefix_size = value_prefix_size1;
-        flat_suffix = flat_suffix1;
-        field_kinds = _
-      }
-      { value_prefix_size = value_prefix_size2;
-        flat_suffix = flat_suffix2;
-        field_kinds = _
-      } =
-    Int.equal value_prefix_size1 value_prefix_size2
-    && Int.equal (Array.length flat_suffix1) (Array.length flat_suffix2)
-    && Array.for_all2 Flat_suffix_element0.equal flat_suffix1 flat_suffix2
+  let equal { fields = fields1; field_kinds = _ }
+      { fields = fields2; field_kinds = _ } =
+    Int.equal (Array.length fields1) (Array.length fields2)
+    && Array.for_all2 (Option.equal Flat_suffix_element0.equal) fields1 fields2
+
+  let print_field ppf field =
+    match field with
+    | None -> Format.pp_print_string ppf "Value"
+    | Some flat -> Flat_suffix_element0.print ppf flat
 
   let print ppf t =
-    Format.fprintf ppf "@[<hov 1>((fields@ %a)@ (value_prefix_size@ %d))@]"
-      (Format.pp_print_list ~pp_sep:Format.pp_print_space
-         Flat_suffix_element0.print)
-      (Array.to_list t.flat_suffix)
-      t.value_prefix_size
+    Format.fprintf ppf "@[<hov 1>(fields@ %a)@]"
+      (Format.pp_print_list ~pp_sep:Format.pp_print_space print_field)
+      (Array.to_list t.fields)
 
-  let compare
-      { value_prefix_size = value_prefix_size1;
-        flat_suffix = flat_suffix1;
-        field_kinds = _
-      }
-      { value_prefix_size = value_prefix_size2;
-        flat_suffix = flat_suffix2;
-        field_kinds = _
-      } =
-    let c = Int.compare value_prefix_size1 value_prefix_size2 in
-    if c <> 0
-    then c
-    else
-      Misc.Stdlib.Array.compare Flat_suffix_element0.compare flat_suffix1
-        flat_suffix2
+  let compare { fields = fields1; field_kinds = _ }
+      { fields = fields2; field_kinds = _ } =
+    Misc.Stdlib.Array.compare
+      (Option.compare Flat_suffix_element0.compare)
+      fields1 fields2
 
-  let from_prefix_size_and_suffix_elements prefix_size suffix =
+  let from_fields fields =
     let field_kinds =
-      Array.of_list
-      @@ List.init prefix_size (fun _ -> Value)
-      @ List.map Flat_suffix_element0.kind suffix
+      Array.map
+        (function None -> Value | Some flat -> Flat_suffix_element0.kind flat)
+        fields
     in
-    { value_prefix_size = prefix_size;
-      flat_suffix = Array.of_list suffix;
-      field_kinds
-    }
+    { fields; field_kinds }
 end
 
 module Scannable_block_shape = struct
@@ -397,23 +379,20 @@ module Scannable_block_shape = struct
     | Mixed_record t -> (Mixed_block_shape.field_kinds t).(index)
 
   let from_mixed_block_shape (shape : _ Mixed_block_lambda_shape.t) : t =
-    let lambda_flat_suffix = Mixed_block_lambda_shape.flat_suffix shape in
-    if Array.length lambda_flat_suffix = 0
+    let fields =
+      Array.map
+        (fun (elt : _ Mixed_block_lambda_shape.Singleton_mixed_block_element.t)
+           ->
+          match elt with
+          | Value _ -> None
+          | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+          | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
+            Some (Flat_suffix_element0.from_singleton_mixed_block_element elt))
+        (Mixed_block_lambda_shape.flattened_shape shape)
+    in
+    if Array.for_all Option.is_none fields
     then Value_only
-    else
-      let value_prefix_kinds =
-        Array.map (fun _ -> value) (Mixed_block_lambda_shape.value_prefix shape)
-      in
-      let flat_suffix =
-        Array.map Flat_suffix_element0.from_singleton_mixed_block_element
-          lambda_flat_suffix
-      in
-      let flat_suffix_kinds = Array.map Flat_suffix_element0.kind flat_suffix in
-      Mixed_record
-        { flat_suffix;
-          value_prefix_size = Array.length value_prefix_kinds;
-          field_kinds = Array.concat [value_prefix_kinds; flat_suffix_kinds]
-        }
+    else Mixed_record (Mixed_block_shape.from_fields fields)
 end
 
 module Block_shape = struct
@@ -1120,13 +1099,12 @@ module With_subkind = struct
                         | Untagged_immediate -> naked_immediate
                       in
                       let fields : t list =
-                        let flattened_reordered_shape =
-                          Mixed_block_lambda_shape.flattened_reordered_shape
+                        let flattened_shape =
+                          Mixed_block_lambda_shape.flattened_shape
                             mixed_block_shape
                         in
                         Array.to_list
-                          (Array.map from_mixed_block_element
-                             flattened_reordered_shape)
+                          (Array.map from_mixed_block_element flattened_shape)
                       in
                       let block_shape : Block_shape.t =
                         Scannable

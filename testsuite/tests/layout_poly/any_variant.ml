@@ -502,20 +502,18 @@ type ('a : any) gap_record = {
 }
 |}]
 
-(* [float#] padding creates a gap that is too large to store in a block index. *)
+(* An index past 2^12 bytes of [float#] padding. This was once rejected, when a
+   mixed block's values were all laid out before its non-values and a block
+   index encoded the gap between the two. *)
 let float_index () : (float# gap_record, #(string * float#)) idx_imm =
   let poly_ target_index () = (.target) in
   target_index ()
 [%%expect{|
-Line 2, characters 30-39:
-2 |   let poly_ target_index () = (.target) in
-                                  ^^^^^^^^^
-Error: This block index cannot be created because it refers to values
-       and non-values that are separated by 2^12 or more bytes in their
-       block, or could be deepened to such an index.
+val float_index : unit -> (float# gap_record, #(string * float#)) idx_imm =
+  <fun>
 |}]
 
-(* [void] padding creates no such gap. *)
+(* [void] padding takes no space. *)
 let void_index () : (unit# gap_record, #(string * float#)) idx_imm =
   let poly_ target_index () = (.target) in
   target_index ()

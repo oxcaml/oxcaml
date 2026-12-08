@@ -38,7 +38,7 @@ type error =
   | Invalid_array_kind_for_uninitialized_makearray_dynamic
   | Invalid_stack_primitive of invalid_stack_primitive
   | Unable_to_specialize_array_idx_primitive of Types.type_expr
-  | Element_would_be_reordered_in_record
+  | Array_idx_element_not_representable
 
 exception Error of Location.t * error
 
@@ -2162,11 +2162,9 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     let mbe = Typedecl.mixed_block_element env elt_ty jkind in
     let mbe = Option.map (transl_mixed_block_element env loc elt_ty) mbe in
     begin match mbe with
-    | Some mbe when not (Lambda.will_be_reordered mbe) ->
+    | Some mbe ->
       Some (Primitive (Pmake_idx_array (ak, ik, mbe, path), arity))
-    | _ ->
-      (* Either something known to get reordered or an [any] that might be *)
-      raise (Error (loc, Element_would_be_reordered_in_record));
+    | None -> raise (Error (loc, Array_idx_element_not_representable));
     end
   | _ -> None
 
@@ -3069,10 +3067,10 @@ let report_error_doc ppf = function
          whose first parameter is equal to %a or %a.@]"
         Style.inline_code "(_, _) idx_mut" Style.inline_code "(_, _) idx_imm"
         Style.inline_code "_ array" Style.inline_code "_ iarray"
-  | Element_would_be_reordered_in_record ->
+  | Array_idx_element_not_representable ->
       fprintf ppf
-        "Block indices into arrays of unboxed products containing a@ \
-         non-value before a value are not yet supported."
+        "Block indices into arrays whose element layout is not known@ \
+         are not supported."
 
 let () =
   Location.register_error_of_exn

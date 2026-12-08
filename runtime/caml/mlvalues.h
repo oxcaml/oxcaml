@@ -297,32 +297,20 @@ mixed block (see below). They are defined in header_bits.h.
    a flat field, which could segfault (or worse).
 */
 
-/* The reserved field for a mixed block of [wosize] words: [sz]
-   scannable words, then a flat suffix reaching the end of the block.
-   Only a block longer than the mask has a repeat (of the mask's last
-   bit, for the rest of the suffix). Must match
-   [Mixed_block_support.make_header] in cmm_helpers.ml exactly:
-   weak.c and obj.c CAMLassert equality of independently produced
-   reserved fields. */
-Caml_inline reserved_t
-Reserved_mixed_block_scannable_wosize_native(mlsize_t sz, mlsize_t wosize)
+/* The reserved field for a block of [wosize] words which has a
+   scannable tag but no scannable word: a boxed vector or an unboxed
+   array, for instance. It uses the inline (01) format: every mask
+   bit is set, and only a block longer than the mask has a repeat (of
+   the mask's last bit). [Mixed_block_shape.inline_reserved] in the
+   compiler gives such a block the same reserved field. */
+Caml_inline reserved_t Reserved_unscannable_block(mlsize_t wosize)
 {
-  uintnat mask_all = Low_bits_mask(HEADER_SCAN_MASK_BITS);
   uintnat repeat = wosize > HEADER_SCAN_MASK_BITS ? 1 : 0;
-  CAMLassert(sz < HEADER_SCAN_MASK_BITS);
   return (reserved_t)
     (((uintnat)HEADER_FORMAT_INLINE
       << (HEADER_FORMAT_SHIFT - HEADER_SCAN_MASK_SHIFT))
      | (repeat << (HEADER_REPEAT_SHIFT - HEADER_SCAN_MASK_SHIFT))
-     | (mask_all & ~Low_bits_mask(sz)));
-}
-
-/* The reserved field for a block of [wosize] words which has a
-   scannable tag but no scannable word: a boxed vector or an unboxed
-   array, for instance. */
-Caml_inline reserved_t Reserved_unscannable_block(mlsize_t wosize)
-{
-  return Reserved_mixed_block_scannable_wosize_native(0, wosize);
+     | Low_bits_mask(HEADER_SCAN_MASK_BITS));
 }
 
 /* Bytecode doesn't represent mixed records as mixed blocks. They're
