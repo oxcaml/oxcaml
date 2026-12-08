@@ -51,7 +51,7 @@ val set_int_arg :
 val set_float_arg :
     int option -> Float_arg_helper.parsed ref -> float -> float option -> unit
 
-type profile_column = [ `Time | `Alloc | `Top_heap | `Abs_top_heap | `Counters ]
+type profile_column = [ `Time | `Alloc | `Counters ]
 type profile_granularity_level = File_level | Function_level | Block_level
 type flambda_invariant_checks = No_checks | Light_checks | Heavy_checks
 type dwarf_fission = Fission_none | Fission_objcopy | Fission_dsymutil
@@ -77,7 +77,7 @@ end
 
 val objfiles : string list ref
 val ccobjs : string list ref
-val dllibs : string list ref
+val dllibs : (suffixed:bool * string) list ref
 val cmi_file : string option ref
 val compile_only : bool ref
 val output_name : string option ref
@@ -95,6 +95,7 @@ type hidden_include_file =
 val hidden_include_files : hidden_include_file list ref
 val parse_hidden_include_file :
   cmx_guaranteed:bool -> string -> (hidden_include_file, string) result
+val standard_library_default : string option ref
 val no_std_include : bool ref
 val no_cwd : bool ref
 val print_types : bool ref
@@ -133,11 +134,13 @@ val classic : bool ref
 val nopervasives : bool ref
 val match_context_rows : int ref
 val safer_matching : bool ref
-type open_arg =
+type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
+  | Open_global of string
+  | Bind of string * string
 
-val open_args : open_arg list ref
+val scope_args : scope_arg list ref
 val preprocessor : string option ref
 val all_ppx : string list ref
 val absname : bool ref
@@ -160,6 +163,9 @@ val noinit : bool ref
 val noversion : bool ref
 val use_prims : string ref
 val use_runtime : string ref
+val target_bindir : string ref
+val launch_method : Config.launch_method ref
+val search_method : Config.search_method ref
 val plugin : bool ref
 val principal : bool ref
 val print_variance : bool ref
@@ -326,7 +332,11 @@ val keep_locs : bool ref
 val opaque : bool ref
 val default_timings_precision : int
 val timings_precision : int ref
+val all_profile_columns : profile_column list
 val profile_columns : profile_column list ref
+val profile_level : int ref
+val set_profile_columns : profile_column list -> unit
+val set_profile_level : int -> unit
 val profile_granularity : profile_granularity_level ref
 val profile_output_name : string option ref
 val all_profile_granularity_levels : string list
@@ -379,6 +389,10 @@ val parse_keyword_edition: string -> (int*int) option * string list
     [#syntax quotations] directive. Defaults to the configure-time setting. *)
 val syntax_quotations : bool ref
 
+(** Whether the legacy [local_] and [global_] mode syntax is accepted.
+    Defaults to the configure-time setting. *)
+val legacy_mode_syntax : bool ref
+
 (* Support for flags that can also be set from an environment variable *)
 type 'a env_reader = {
   parse : string -> 'a option;
@@ -429,7 +443,7 @@ module Compiler_ir : sig
 end
 
 module Compiler_pass : sig
-  type t = Parsing | Typing | Lambda | Middle_end
+  type t = Parsing | Typing | Transl | Lambda | Middle_end
          | Linearization | Emit | Simplify_cfg | Selection
          | Register_allocation | Llvmize
   val of_string : string -> t option

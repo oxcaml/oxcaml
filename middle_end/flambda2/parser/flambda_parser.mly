@@ -107,7 +107,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token SEMICOLON [@symbol ";"]
 %token STAR   [@symbol "*"]
 %token<string> STRING
-%token<Fexpr.compilation_unit option * string> SYMBOL
+%token<Fexpr.qualname> SYMBOL
 %token TILDE [@symbol "~"]
 %token EOF
 
@@ -126,7 +126,6 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_CACHED  [@symbol "cached"]
 %token KWD_CLOSURE  [@symbol "closure"]
 %token KWD_CODE  [@symbol "code"]
-%token KWD_CONT  [@symbol "cont"]
 %token KWD_DEFAULT [@symbol "default"]
 %token KWD_DEFINE_ROOT_SYMBOL [@symbol "define_root_symbol"]
 %token KWD_DELETED [@symbol "deleted"]
@@ -135,11 +134,12 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_DO_NOT_INLINE [@symbol "do_not_inline"]
 %token KWD_DONE  [@symbol "done"]
 %token KWD_END   [@symbol "end"]
-%token KWD_ERROR [@symbol "error"]
 %token KWD_EXN   [@symbol "exn"]
 %token KWD_FAT_PTR [@symbol "fat_ptr"]
 %token KWD_FLOAT [@symbol "float"]
 %token KWD_FLOAT32 [@symbol "float32"]
+%token KWD_FORWARD [@symbol "forward"]
+%token KWD_GOTO  [@symbol "goto"]
 %token KWD_HCF   [@symbol "halt_and_catch_fire"]
 %token KWD_HINT  [@symbol "hint"]
 %token KWD_ID    [@symbol "id"]
@@ -161,18 +161,21 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_MASK [@symbol "mask"]
 %token KWD_MUTABLE [@symbol "mutable"]
 %token KWD_NATIVEINT [@symbol "nativeint"]
+%token KWD_NEEDED_BY_PHANTOM_LET [@symbol "needed_by_phantom_let"]
 %token KWD_NEVER  [@symbol "never"]
 %token KWD_NEWER_VERSION_OF [@symbol "newer_version_of"]
 %token KWD_NOALLOC [@symbol "noalloc"]
 %token KWD_NOTRACE [@symbol "notrace"]
 %token KWD_NULL [@symbol "null"]
 %token KWD_OF     [@symbol "of"]
+%token KWD_PHANTOM [@symbol "phantom"]
 %token KWD_POISON [@symbol "poison"]
 %token KWD_POP    [@symbol "pop"]
 %token KWD_PRODUCT   [@symbol "product"]
 %token KWD_PUSH   [@symbol "push"]
 %token KWD_REC    [@symbol "rec"]
 %token KWD_REC_INFO [@symbol "rec_info"]
+%token KWD_RET [@symbol "ret"]
 %token KWD_REGION [@symbol "region"]
 %token KWD_REGULAR [@symbol "regular"]
 %token KWD_RERAISE [@symbol "reraise"]
@@ -242,7 +245,6 @@ let make_boxed_const_int (i, m) : static_data =
 %type <Fexpr.kind_with_subkind list> kinds_with_subkinds_nonempty
 %type <Fexpr.variable -> Fexpr.static_data> static_data_kind
 %type <Fexpr.symbol_binding> symbol_binding
-%type <Fexpr.is_recursive> recursive
 %type <Fexpr.is_cont_recursive> cont_recursive
 %%
 
@@ -273,10 +275,6 @@ exn_extra_args:
 exn_continuation:
   | STAR; cont = continuation; ea = loption(exn_extra_args) { cont, ea }
 
-exn_continuation_id:
-  | STAR cont = continuation_id { cont }
-;
-
 let_symbol(body):
   | KWD_LET;
     bindings = separated_nonempty_list(KWD_AND, symbol_binding);
@@ -302,8 +300,6 @@ code:
     closure_var = variable;
     region_vars = alloc_mode_for_function_params;
     depth_var = variable;
-    MINUSGREATER; ret_cont = continuation_id;
-    exn_cont = exn_continuation_id;
     ret_arity = return_arity;
     result_mode = boption(KWD_STACK);
     EQUAL; body = expr;
@@ -318,7 +314,7 @@ code:
       in
       { id; newer_version_of; param_arity = None; ret_arity; recursive; inline;
         params_and_body = { params; closure_var; region_vars; depth_var;
-                            ret_cont; exn_cont; body };
+                            body };
         code_size; is_tupled; stub; loopify; result_mode;
         (* CR yusumez: parse FDO annotations *)
         fdo_entry_annotation = None; } }
@@ -327,12 +323,12 @@ code:
 code_header:
   | KWD_CODE;
     recursive = recursive;
-    inline = option(inline);
+    inline = ioption(inline);
     loopify = loopify_opt;
-    KWD_SIZE LPAREN; code_size = code_size; RPAREN;
-    newer_version_of = option(newer_version_of);
-    is_tupled = boption(KWD_TUPLED);
-    stub = boption(KWD_STUB);
+    code_size = ioption(code_size_annotation);
+    newer_version_of = ioption(newer_version_of);
+    is_tupled = iboption(KWD_TUPLED);
+    stub = iboption(KWD_STUB);
     id = code_id;
     { recursive, inline, loopify, id, newer_version_of, code_size, is_tupled,
       stub }
@@ -353,9 +349,9 @@ static_set_of_closures:
     KWD_END
     { { bindings; elements } }
 
-recursive:
-  | { Nonrecursive }
-  | KWD_REC { Recursive }
+%inline recursive:
+  | { (Nonrecursive : is_recursive) }
+  | KWD_REC { (Recursive : is_recursive) }
 ;
 
 mutability:
@@ -375,6 +371,7 @@ empty_array_kind:
   | KWD_VEC128 { Naked_vec128s }
   | KWD_VEC256 { Naked_vec256s }
   | KWD_VEC512 { Naked_vec512s }
+  | KWD_MASK { Naked_masks }
   | KWD_PRODUCT { Unboxed_products }
 
 alloc_mode_for_allocations:
@@ -445,12 +442,15 @@ naked_number_kind:
   | KWD_IMM { Naked_immediate }
   | KWD_FLOAT { Naked_float }
   | KWD_FLOAT32 { Naked_float32 }
+  | KWD_INT8 { Naked_int8 }
+  | KWD_INT16 { Naked_int16 }
   | KWD_INT32 { Naked_int32 }
   | KWD_INT64 { Naked_int64 }
   | KWD_NATIVEINT { Naked_nativeint }
   | KWD_VEC128 { Naked_vec128 }
   | KWD_VEC256 { Naked_vec256 }
   | KWD_VEC512 { Naked_vec512 }
+  | KWD_MASK { Naked_mask }
 ;
 (*
 kind:
@@ -576,13 +576,14 @@ atomic_expr:
   | KWD_HCF { Invalid }
   | KWD_UNREACHABLE { Invalid }
   | KWD_INVALID { Invalid }
-  | KWD_CONT; ac = apply_cont_expr { Apply_cont ac }
+  | KWD_GOTO; ac = apply_cont_expr { Apply_cont ac }
   | KWD_APPLY e = apply_expr { Apply e }
   | LPAREN; e = expr; RPAREN { e }
 ;
 
 let_(body):
-  | bindings = separated_nonempty_list(KWD_AND, let_binding);
+  | is_phantom = boption(KWD_PHANTOM);
+    bindings = separated_nonempty_list(KWD_AND, let_binding);
 (*  CR lwhite: I think this closure elements stuff is a bit of a hangover from
     when closures definitions contained the code as well. I imagine the closures
     used to look like:
@@ -605,12 +606,13 @@ let_(body):
  *)
     value_slots = with_value_slots_opt;
     KWD_IN body = body;
-    { ({ bindings; value_slots; body } : let_) }
+    { ({ bindings; value_slots; body; is_phantom } : let_) }
 ;
 
 let_binding:
-  | var = variable EQUAL defining_expr = named
-    { { var; defining_expr } }
+  | needed_by_phantom_let = boption(KWD_NEEDED_BY_PHANTOM_LET);
+    var = variable EQUAL defining_expr = named
+    { { var; defining_expr; needed_by_phantom_let } }
 ;
 
 with_value_slots_opt:
@@ -642,9 +644,9 @@ apply_expr:
     inlining_state = option(inlining_state);
     func = func_name_with_optional_arities;
     args = simple_args;
-    MINUSGREATER
-    r = result_continuation e = exn_continuation
+    conts = apply_continuations
      { let (func, arities) = func in
+       let (r, e) = conts in
        let (call_kind, alloc_mode) = call_kind_and_alloc_mode in {
        func;
           continuation = r;
@@ -674,16 +676,12 @@ call_kind:
     RPAREN
     { (Function (Direct { code_id; function_slot; }), alloc) }
   | KWD_CCALL; noalloc = boption(KWD_NOALLOC);
-    fat_ptr_arg_starts = loption(fat_ptr_arg_starts); AMP;
-    alloc_region = region
-    { (C_call { alloc = not noalloc; fat_ptr_arg_starts },
-      (Not_alloc_stack { alloc_region }
-        : region alloc_mode_for_applications)) }
+    fat_ptr_arg_starts = loption(fat_ptr_arg_starts);
+    alloc = alloc_mode_for_applications
+    { (C_call { alloc = not noalloc; fat_ptr_arg_starts }, alloc) }
   | KWD_MCALL LPAREN; kind = method_kind; obj = simple; RPAREN;
-      AMP; alloc_region = region
-    { (Method { kind; obj },
-        (Not_alloc_stack { alloc_region }
-          : region alloc_mode_for_applications)) }
+      alloc = alloc_mode_for_applications
+    { (Method { kind; obj }, alloc) }
 ;
 
 inline:
@@ -697,6 +695,7 @@ inlined:
   | KWD_INLINED LPAREN KWD_ALWAYS RPAREN { Always_inlined }
   | KWD_INLINED LPAREN KWD_HINT RPAREN { Hint_inlined }
   | KWD_INLINED LPAREN KWD_NEVER RPAREN { Never_inlined }
+  | KWD_INLINED LPAREN KWD_FORWARD RPAREN { Forward_inlined }
   | KWD_UNROLL LPAREN; i = plain_int; RPAREN { Unroll i }
   | KWD_INLINED LPAREN KWD_DEFAULT RPAREN { Default_inlined }
 
@@ -711,7 +710,7 @@ inlining_state_depth:
   | KWD_DEPTH LPAREN; i = plain_int; RPAREN { i }
 ;
 
-loopify_opt:
+%inline loopify_opt:
   | { None }
   | KWD_LOOPIFY LPAREN; l = loopify; RPAREN { Some l }
 ;
@@ -732,6 +731,18 @@ region:
 result_continuation:
   | c = continuation { Return c }
   | KWD_NEVER { Never_returns }
+;
+
+apply_continuations:
+  | MINUSGREATER; r = blank_or(result_continuation);
+    e = option(apply_exn_continuation)
+    { Option.value r ~default:(Return (Special Done)),
+      Option.value e ~default:(Special Error, []) }
+;
+
+apply_exn_continuation:
+  | STAR; BLANK { Special Error, [] }
+  | e = exn_continuation { e }
 ;
 
 apply_cont_expr:
@@ -922,7 +933,9 @@ field_of_block:
 ;
 
 kinded_variable:
-  | param = variable; kind = kind_with_subkind_opt { { param; kind } }
+  | needed_by_phantom_let = boption(KWD_NEEDED_BY_PHANTOM_LET);
+    param = variable; kind = kind_with_subkind_opt
+    { { param; kind; needed_by_phantom_let } }
 ;
 
 kind_with_subkind_opt:
@@ -942,7 +955,7 @@ const:
     | Some 's' -> Naked_float32 (fst f)
     | Some c -> Misc.fatal_errorf "Invalid float modifier '%c'" c }
   | KWD_NULL { Null }
-  | KWD_POISON; DOT; k = kind_with_subkind; DOT; s = STRING { Poison (k, s) }
+  | KWD_POISON; DOT; k = kind_with_subkind; DOT; s = IDENT { Poison (k, s) }
 ;
 
 %inline func_name_with_optional_arities:
@@ -992,6 +1005,15 @@ code_id:
 
 code_size:
   | i = plain_int { i }
+;
+
+%inline iboption(X):
+  | { false }
+  | X { true }
+;
+
+code_size_annotation:
+  | KWD_SIZE LPAREN; size = code_size; RPAREN { size }
 
 function_slot:
   | v = variable { v }
@@ -1020,8 +1042,8 @@ continuation:
 ;
 
 special_continuation:
-  | KWD_DONE { Done }
-  | KWD_ERROR { Error }
+  | KWD_RET { Done }
+  | KWD_EXN { Error }
 ;
 
 value_slot_for_projection:

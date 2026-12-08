@@ -19,7 +19,8 @@ type ocaml =
     nopervasives : bool;
     strict_formats : bool;
     syntax_quotations : bool;
-    open_args : Clflags.open_arg list;
+    legacy_mode_syntax : bool;
+    scope_args : Clflags.scope_arg list;
     ppx : string with_workdir list;
     pp : string with_workdir option;
     warnings : Warnings.state;
@@ -57,16 +58,20 @@ let dump_ocaml x =
       ("nopervasives", `Bool x.nopervasives);
       ("strict_formats", `Bool x.strict_formats);
       ("syntax_quotations", `Bool x.syntax_quotations);
-      ( "open_args",
+      ("legacy_mode_syntax", `Bool x.legacy_mode_syntax);
+      ( "scope_args",
         Json.list
-          (fun (arg : Clflags.open_arg) ->
+          (fun (arg : Clflags.scope_arg) ->
             match arg with
             | Open md -> `Assoc [ ("open", `String md) ]
             | Open_cmi { path; cmx_guaranteed = false } ->
               `Assoc [ ("open-cmi", `String path) ]
             | Open_cmi { path; cmx_guaranteed = true } ->
-              `Assoc [ ("open-cmi-x", `String path) ])
-          x.open_args );
+              `Assoc [ ("open-cmi-x", `String path) ]
+            | Open_global intf -> `Assoc [ ("open-global", `String intf) ]
+            | Bind (name, intf) ->
+              `Assoc [ ("bind", `List [ `String name; `String intf ]) ])
+          x.scope_args );
       ("ppx", Json.list (dump_with_workdir Json.string) x.ppx);
       ("pp", Json.option (dump_with_workdir Json.string) x.pp);
       ("warnings", dump_warnings x.warnings);
@@ -716,12 +721,18 @@ let ocaml_ignored_flags =
     "-no-cfg-value-propagation-flow";
     "-cfg-copy-propagation";
     "-no-cfg-copy-propagation";
+    "-align-loops";
+    "-no-align-loops";
     "-use-ssa";
     "-no-use-ssa";
     "-ssa-simplify";
     "-no-ssa-simplify";
+    "-ssa-sink";
+    "-no-ssa-sink";
     "-ssa-validate";
     "-no-ssa-validate";
+    "-float-op-fusion";
+    "-no-float-op-fusion";
     "-dssa";
     "-gdwarf-pedantic";
     "-ddwarf-metrics";
@@ -807,6 +818,20 @@ let ocaml_ignored_flags =
     "-fno-avx512dq";
     "-favx512bf16";
     "-fno-avx512bf16";
+    "-favx512vbmi";
+    "-fno-avx512vbmi";
+    "-favx512vbmi2";
+    "-fno-avx512vbmi2";
+    "-fvaes";
+    "-fno-vaes";
+    "-favx512bitalg";
+    "-fno-avx512bitalg";
+    "-favx512vpopcntdq";
+    "-fno-avx512vpopcntdq";
+    "-favx512ifma";
+    "-fno-avx512ifma";
+    "-fgfni";
+    "-fno-gfni";
     "-fno-trap-notes";
     "-ftrap-notes";
     "-function-sections";
@@ -845,6 +870,7 @@ let ocaml_ignored_parametrized_flags =
     "-color";
     "-dflambda-let";
     "-dllib";
+    "-dllib-suffixed";
     "-dllpath";
     "-for-pack";
     "-impl";
@@ -862,11 +888,14 @@ let ocaml_ignored_parametrized_flags =
     "-intf";
     "-intf_suffix";
     "-intf-suffix";
+    "-launch-method";
     "-keywords";
     "-o";
     "-rounds";
+    "-runtime-search";
     "-runtime-variant";
     "-ocamlrunparam";
+    "-set-runtime-default";
     "-unbox-closures-factor";
     "-use-prims";
     "-use_runtime";
@@ -915,6 +944,7 @@ let ocaml_ignored_parametrized_flags =
     "-zero-alloc-checker-details-cutoff";
     "-zero-alloc-checker-join";
     "-dgranularity";
+    "-dprofile-level";
     "-flambda2-expert-cont-lifting-budget";
     "-vectorize-max-block-size";
     "-save-ir-before";
@@ -947,7 +977,6 @@ let ocaml_ignored_parametrized_flags =
     "-debug-long-frames-threshold";
     "-flambda2-expert-max-function-simplify-run";
     "-llvm-flags";
-    "-reaper-preserve-direct-calls";
     "-save-ir-after";
     "-X";
     "-dissector-max-linker-parallelism";
@@ -1062,28 +1091,50 @@ let ocaml_flags =
       Marg.unit (fun ocaml -> { ocaml with syntax_quotations = false }),
       " Do not lex quotation syntax in files without a #syntax quotations \
        directive" );
+    ( "-legacy-mode-syntax",
+      Marg.unit (fun ocaml -> { ocaml with legacy_mode_syntax = true }),
+      " Accept the legacy local_ and global_ mode syntax" );
+    ( "-no-legacy-mode-syntax",
+      Marg.unit (fun ocaml -> { ocaml with legacy_mode_syntax = false }),
+      " Reject the legacy local_ and global_ mode syntax" );
     ( "-open",
       Marg.param "module" (fun md ocaml ->
-          { ocaml with open_args = Clflags.Open md :: ocaml.open_args }),
+          { ocaml with scope_args = Clflags.Open md :: ocaml.scope_args }),
       "<module>  Opens the module <module> before typing" );
     ( "-open-cmi",
       Marg.param "file" (fun file ocaml ->
           { ocaml with
-            open_args =
+            scope_args =
               Clflags.Open_cmi { path = file; cmx_guaranteed = false }
-              :: ocaml.open_args
+              :: ocaml.scope_args
           }),
       "<file>  Opens the module whose compiled interface is <file> before \
        typing" );
     ( "-open-cmi-x",
       Marg.param "file" (fun file ocaml ->
           { ocaml with
-            open_args =
+            scope_args =
               Clflags.Open_cmi { path = file; cmx_guaranteed = true }
-              :: ocaml.open_args
+              :: ocaml.scope_args
           }),
       "<file>  Same as -open-cmi, but indicates that the cmx file for the \
        module is always available (like -Ix)" );
+    ( "-open-global",
+      Marg.param "unit" (fun intf ocaml ->
+          { ocaml with
+            scope_args = Clflags.Open_global intf :: ocaml.scope_args
+          }),
+      "<unit>  Opens the compilation unit <unit> before typing" );
+    ( "-bind",
+      (fun args ocaml ->
+        match args with
+        | name :: intf :: args ->
+          ( args,
+            { ocaml with
+              scope_args = Clflags.Bind (name, intf) :: ocaml.scope_args
+            } )
+        | _ -> failwith "expects a module name and a compilation unit"),
+      "<name> <unit>  Refer to the compilation unit <unit> as <name>" );
     ( "-ppx",
       marg_commandline (fun command ocaml ->
           { ocaml with ppx = command :: ocaml.ppx }),
@@ -1187,7 +1238,8 @@ let initial =
         nopervasives = false;
         strict_formats = false;
         syntax_quotations = Config.syntax_quotations;
-        open_args = [];
+        legacy_mode_syntax = Config.legacy_mode_syntax;
+        scope_args = [];
         ppx = [];
         pp = None;
         warnings = Warnings.backup ();

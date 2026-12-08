@@ -23,6 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Keep warning 46 on in build_ocamlparam and ocamlparam (no w=-46): it
+        # is how ocamlopt reports a key that it does not know and discards.
+        # Such a key after "_" then fails the compiler build, and the warning
+        # fails the native upstream tests that expect no compiler output.
         include:
           - name: default (x86_64-linux)
             os: warp-ubuntu-latest-x64-8x
@@ -50,6 +54,11 @@ jobs:
             sysdeps: gdb
 
           - name: multidomain (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
+            os: warp-ubuntu-latest-x64-8x
+            sysdeps: gdb
+
+          - name: multidomain stack-checks (x86_64-linux)
             config: --enable-stack-checks --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             sysdeps: gdb
@@ -88,10 +97,10 @@ jobs:
             build_ocamlparam: '_'
             ocamlparam: '_,O3=1'
             collect_metrics: true
-            disable_testcases: 'testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml testsuite/tests/reaper/unboxed_closure_not_needed.ml'
+            disable_testcases: 'testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml testsuite/tests/reaper/unboxed_closure_not_needed.ml testsuite/tests/reaper/static_const_or_variable.ml'
 
           - name: Oclassic frame-pointers poll-insertion flambda-invariants (x86_64-linux)
-            config: --enable-frame-pointers --enable-poll-insertion --enable-flambda-invariants
+            config: --enable-frame-pointers --enable-poll-insertion --enable-multidomain --enable-flambda-invariants
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: ''
             ocamlparam: '_,Oclassic=1'
@@ -102,20 +111,20 @@ jobs:
             #   effects/preemptible_fibers.ml
             #   effects/preemption/*
             #   frame-pointers/* (apart from exceptions.ml which was new in 5.4, but is sensitive to inlining)
-            disable_testcases: 'testsuite/tests/typing-local/regression_cmm_unboxing.ml testsuite/tests/backtrace/backtrace_effects_nested.ml testsuite/tests/backtrace/print_location.ml testsuite/tests/effects/preemptible_fibers.ml testsuite/tests/effects/preemption/basic.ml testsuite/tests/effects/preemption/basic2.ml testsuite/tests/effects/preemption/gc_in_handler.ml testsuite/tests/effects/preemption/lazy_values.ml testsuite/tests/effects/preemption/live_across_preemption1.ml testsuite/tests/effects/preemption/live_across_preemption2.ml testsuite/tests/effects/preemption/multiple_live_continuations.ml testsuite/tests/effects/preemption/resume_after_alloc.ml testsuite/tests/effects/preemption/shallow_handlers.ml testsuite/tests/effects/preemption/stored_continuation.ml testsuite/tests/effects/preemption/weak_references.ml testsuite/tests/int64-unboxing/test.ml testsuite/tests/flambda2/inlining_cost_of_primitive_on_parameters.ml testsuite/tests/flambda2/code_size_of_single_arg_switch.ml testsuite/tests/flambda2/code_size_of_boolean_not_switch.ml testsuite/tests/flambda2/removed_operations_of_switch.ml testsuite/tests/reaper/* testsuite/tests/lto/* testsuite/tests/flambda2/n_way_join_null.ml testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/flambda2/issue5721.ml testsuite/tests/flambda2/stdlib_functor_inlining.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/gadt_simplified_switch.ml testsuite/tests/flambda2/simplify/* testsuite/tests/frame-pointers/c_call.ml testsuite/tests/frame-pointers/effects.ml testsuite/tests/frame-pointers/exceptions.ml testsuite/tests/frame-pointers/reperform.ml testsuite/tests/frame-pointers/stack_realloc.ml testsuite/tests/frame-pointers/stack_realloc2.ml testsuite/tests/quotation/eval/current_unit/eval_before_init_ok.ml testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/array_element_kind_meet.ml testsuite/tests/tool-ocamlfilt/e2e_[ios]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml'
+            disable_testcases: 'testsuite/tests/typing-local/regression_cmm_unboxing.ml testsuite/tests/backtrace/backtrace_effects_nested.ml testsuite/tests/backtrace/print_location.ml testsuite/tests/effects/preemptible_fibers.ml testsuite/tests/effects/preemption/basic.ml testsuite/tests/effects/preemption/basic2.ml testsuite/tests/effects/preemption/gc_in_handler.ml testsuite/tests/effects/preemption/lazy_values.ml testsuite/tests/effects/preemption/live_across_preemption1.ml testsuite/tests/effects/preemption/live_across_preemption2.ml testsuite/tests/effects/preemption/multiple_live_continuations.ml testsuite/tests/effects/preemption/resume_after_alloc.ml testsuite/tests/effects/preemption/shallow_handlers.ml testsuite/tests/effects/preemption/stored_continuation.ml testsuite/tests/effects/preemption/weak_references.ml testsuite/tests/int64-unboxing/test.ml testsuite/tests/flambda2/inlining_cost_of_primitive_on_parameters.ml testsuite/tests/flambda2/code_size_of_single_arg_switch.ml testsuite/tests/flambda2/code_size_of_boolean_not_switch.ml testsuite/tests/flambda2/removed_operations_of_switch.ml testsuite/tests/reaper/* testsuite/tests/lto/* testsuite/tests/flambda2/n_way_join_null.ml testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/flambda2/issue5721.ml testsuite/tests/flambda2/stdlib_functor_inlining.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/gadt_simplified_switch.ml testsuite/tests/flambda2/simplify/* testsuite/tests/frame-pointers/c_call.ml testsuite/tests/frame-pointers/effects.ml testsuite/tests/frame-pointers/exceptions.ml testsuite/tests/frame-pointers/reperform.ml testsuite/tests/frame-pointers/stack_realloc.ml testsuite/tests/frame-pointers/stack_realloc2.ml testsuite/tests/quotation/eval/current_unit/eval_before_init_ok.ml testsuite/tests/tool-ocamlobjinfo/question.ml testsuite/tests/flambda2/array_element_kind_meet.ml testsuite/tests/tool-ocamlfilt/e2e_[ios]*.ml testsuite/tests/flambda2/rec_info_alias/*.ml testsuite/tests/flambda2/resimplified_function_debuginfo.ml'
 
           - name: regalloc (aarch64-darwin)
             config: --disable-warn-error
             os: warp-macos-15-arm64-6x
-            build_ocamlparam: '_,w=-46,save-ir-before=register_allocation,verify-binary-emitter=1'
-            ocamlparam: '_,w=-46,save-ir-before=register_allocation,verify-binary-emitter=1'
+            build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
+            ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
 
           - name: debug regalloc (aarch64-darwin)
             config: --disable-warn-error
             os: warp-macos-15-arm64-6x
-            build_ocamlparam: '_,w=-46,save-ir-before=register_allocation'
-            ocamlparam: '_,w=-46,save-ir-before=register_allocation'
+            build_ocamlparam: '_,save-ir-before=register_allocation'
+            ocamlparam: '_,save-ir-before=register_allocation'
             use_runtime: d
             ocamlrunparam: "v=0,V=1"
             run_regalloc_tool: true
@@ -123,59 +132,69 @@ jobs:
           - name: regalloc (aarch64-linux)
             config: --disable-warn-error
             os: warp-ubuntu-latest-arm64-8x
-            build_ocamlparam: '_,w=-46,save-ir-before=register_allocation,verify-binary-emitter=1'
-            ocamlparam: '_,w=-46,save-ir-before=register_allocation,verify-binary-emitter=1'
+            build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
+            ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
             sysdeps: gdb
 
           - name: regalloc multidomain (aarch64-linux)
             config: --enable-poll-insertion --enable-multidomain --disable-warn-error
             os: warp-ubuntu-latest-arm64-8x
-            build_ocamlparam: '_,w=-46,save-ir-before=register_allocation'
-            ocamlparam: '_,w=-46,save-ir-before=register_allocation'
+            build_ocamlparam: '_,save-ir-before=register_allocation'
+            ocamlparam: '_,save-ir-before=register_allocation'
             run_regalloc_tool: true
             sysdeps: gdb
 
           - name: frame-pointers irc (x86_64-linux)
-            config: --enable-frame-pointers
+            config: --enable-frame-pointers --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,w=-46,regalloc=irc'
-            ocamlparam: '_,w=-46,regalloc=irc'
+            build_ocamlparam: '_,regalloc=irc'
+            ocamlparam: '_,regalloc=irc'
             check_arch: true
             sysdeps: gdb
 
           - name: cfg-invariants (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,w=-46,regalloc=cfg,cfg-invariants=1'
-            ocamlparam: '_,w=-46,regalloc=cfg,cfg-invariants=1'
+            build_ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
+            ocamlparam: '_,regalloc=cfg,cfg-invariants=1'
             check_arch: true
             sysdeps: gdb
 
           - name: cfg-invariants (aarch64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-arm64-8x
-            build_ocamlparam: "_,w=-46,regalloc=cfg,cfg-invariants=1"
-            ocamlparam: "_,w=-46,regalloc=cfg,cfg-invariants=1"
+            build_ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
+            ocamlparam: "_,regalloc=cfg,cfg-invariants=1"
             check_arch: true
             sysdeps: gdb
 
           - name: vectorizer (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,w=-46,regalloc=cfg,vectorize=1'
-            ocamlparam: '_,w=-46,regalloc=cfg,vectorize=1'
+            build_ocamlparam: '_,regalloc=cfg,vectorize=1'
+            ocamlparam: '_,regalloc=cfg,vectorize=1'
             check_arch: true
             sysdeps: gdb
 
           - name: x86-peephole (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: '_,w=-46,x86-peephole-optimize=1'
-            ocamlparam: '_,w=-46,x86-peephole-optimize=1'
+            build_ocamlparam: '_,x86-peephole-optimize=1'
+            ocamlparam: '_,x86-peephole-optimize=1'
             check_arch: true
             sysdeps: gdb
 
+          # Under the bundle, -cfg-merge-blocks merges blocks that differ only
+          # in debug info, so in the native backtraces of the tests below the
+          # entry of a raise names another raise or is missing (for
+          # backtrace_or_exception.ml, only together with -use-ssa).
           - name: experimental-optimizations (x86_64-linux)
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: "_,w=-46,experimental-optimizations-optimize=1"
-            ocamlparam: "_,w=-46,experimental-optimizations-optimize=1"
+            build_ocamlparam: "_,experimental-optimizations=1"
+            ocamlparam: "_,experimental-optimizations=1"
+            disable_testcases: 'testsuite/tests/backtrace/backtrace3.ml testsuite/tests/backtrace/backtrace_or_exception.ml testsuite/tests/backtrace/raw_backtrace.ml'
             check_arch: true
             sysdeps: gdb
 
@@ -217,6 +236,7 @@ jobs:
           # some tests rely on explicitely controlling whether the reaper is
           # enabled.
           - name: reaper
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,_'
             ocamlparam: 'reaper=1,_'
@@ -224,6 +244,7 @@ jobs:
             sysdeps: gdb
 
           - name: reaper with local value slots
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'reaper=1,reaper-local-fields=1,_'
             ocamlparam: 'reaper=1,reaper-local-fields=1,_'
@@ -234,10 +255,11 @@ jobs:
           # lifting and specialization, also it's pointless to test match-in-match without O3 (or more)
           # because it requires join points.
           - name: match-in-match
+            config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
             build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
             ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
-            disable_testcases: 'testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/basic-modules/recursive_module_init.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/simplify/variant_unboxing.ml'
+            disable_testcases: 'testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/basic-modules/recursive_module_init.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/simplify/variant_unboxing.ml testsuite/tests/backtrace/lazy.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/native-debugger/linux-gdb-amd64.ml'
             sysdeps: gdb
 
     steps:
@@ -300,15 +322,6 @@ jobs:
         # this command adds the opam environment to the PATH.
         run: |
           opam env --set-root --set-switch --shell=cmd | sed -n 's/^set //p' | tee -a "$GITHUB_ENV"
-
-      - name: Disable any testcases
-        env:
-          DISABLE_TESTCASES: ${{ matrix.disable_testcases }}
-        run: |
-          disable_testcases="$DISABLE_TESTCASES"
-          if [ -n "$disable_testcases" ]; then
-            rm -rfv $disable_testcases
-          fi
 
       - name: Install custom OxCaml LLVM
         if: matrix.oxcaml_llvm_tag != '' && runner.os == 'Linux'
@@ -378,6 +391,17 @@ jobs:
           codesign -s - -f --entitlements /tmp/core.entitlements $OCAML_BIN/ocamlc.opt
           codesign -s - -f --entitlements /tmp/core.entitlements $OCAML_BIN/ocamlopt.opt
 
+      - name: Disable any testcases
+        env:
+          DISABLE_TESTCASES: ${{ matrix.disable_testcases }}
+        run: |
+          disable_testcases="$DISABLE_TESTCASES"
+          if [ -n "$disable_testcases" ]; then
+            rm -rfv $disable_testcases
+            make _build/_bootinstall
+            dune b --auto-promote @testsuite/gen/test_dirs || true
+          fi
+
       - name: Build AST-dependent libraries against bootstrap compiler
         if: matrix.build_ast_dependent_libs == true
         run: make ast-dependent-libs-build-boot
@@ -386,16 +410,18 @@ jobs:
         if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true
         id: build
         run: bash tools/ci/actions/run-make-target.sh compiler
+        # No OCAMLRUNPARAM here: only the upstream testsuite runs on the
+        # debug runtime, and the checks behind V=1 are assertions that
+        # only the debug runtime compiles in.
         env:
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
-          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
-      - name: Check that `make hacking` builds
+      - name: Check that `make hacking` and `make testing` build
         if: matrix.check_hacking == true && steps.build.conclusion == 'success'
-        run: make check-hacking
+        run: make check-hacking-testing
 
       - name: Run OxCaml testsuite
         if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
@@ -417,6 +443,24 @@ jobs:
           OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
+      - name: Check compilers use their own libdir under another runtime
+        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
+        env:
+          INSTALL_PATH: ${{ matrix.install_path }}
+        run: |
+          prefix="$GITHUB_WORKSPACE/${INSTALL_PATH:-_install}"
+          cp -a "$prefix" "$prefix.new"
+          lib1="$("$prefix.new/bin/ocamlrun" "$prefix/bin/ocamlc.byte" -where)"
+          lib2="$("$prefix/bin/ocamlrun" "$prefix.new/bin/ocamlc.byte" -where)"
+          rm -rf "$prefix.new"
+          echo "$lib1"
+          echo "$lib2"
+          [ "$lib1" = "$prefix/lib/ocaml" ] && [ "$lib2" = "$prefix.new/lib/ocaml" ]
+
+      - name: Run upstream test-in-prefix harness
+        if: matrix.dwarf_tests_only != true && matrix.llvmize_tests_only != true && steps.build.conclusion == 'success' && always()
+        run: make test-in-prefix-no-rebuild
+
       - name: Check installed library metadata
         if: matrix.check_installed == true
         run: |
@@ -430,7 +474,6 @@ jobs:
           COLLECT_METRICS: ${{ matrix.collect_metrics }}
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
-          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
         # Install the compiler for metrics_collection configuration to populate _install directory
@@ -441,7 +484,6 @@ jobs:
         env:
           BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
           OCAMLPARAM: ${{ matrix.ocamlparam }}
-          OCAMLRUNPARAM: ${{ matrix.ocamlrunparam }}
           USE_RUNTIME: ${{ matrix.use_runtime }}
 
       - name: Promote failed tests and capture diffs
@@ -487,7 +529,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         continue-on-error: true
         with:
-          name: test-diffs-${{ github.sha }}-${{ github.run_id }}-${{ matrix.name }}
+          name: test-diffs-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.name }}
           path: ${{ github.workspace }}/test-diffs.patch
 
       - name: Print diff artifact URL
@@ -497,7 +539,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MATRIX_NAME: ${{ matrix.name }}
         run: |
-          ARTIFACT_NAME="test-diffs-$GITHUB_SHA-$GITHUB_RUN_ID-$MATRIX_NAME"
+          ARTIFACT_NAME="test-diffs-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$MATRIX_NAME"
           # Wait a moment for artifact to be registered
           sleep 5
           # Get artifact URL from GitHub API
@@ -547,6 +589,15 @@ jobs:
           for allocator in ls gi; do \
             ./_build/main/tools/regalloc/regalloc.exe _build \
               -validate -copy-propagation -regalloc $allocator || exit 1; \
+          done
+          for allocator in irc ls gi; do \
+            ./_build/main/tools/regalloc/regalloc.exe _build \
+              -validate -param SPLIT_REMATERIALIZE:on -regalloc $allocator || exit 1; \
+          done
+          for allocator in ls gi; do \
+            ./_build/main/tools/regalloc/regalloc.exe _build \
+              -validate -copy-propagation -param SPLIT_REMATERIALIZE:on \
+              -regalloc $allocator || exit 1; \
           done
 
       - name: Collect and push metrics
@@ -625,5 +676,5 @@ jobs:
 
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true

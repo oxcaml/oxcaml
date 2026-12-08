@@ -170,6 +170,9 @@ let flambda_to_flambda0 : type m.
         ~lto_info ) =
     match mode, close_prog_metadata with
     | Classic, Classic (all_code, approxs, free_names, slot_offsets) -> (
+      (* CR gbury: consider running the symbol check here. Currently this cannot
+         be done because from_lambda does not produce code correct wrt that
+         check *)
       (if Flambda_features.inlining_report ()
        then
          let output_prefix = prefixname ^ ".cps_conv" in
@@ -288,6 +291,8 @@ let flambda_to_flambda0 : type m.
             run_reaper ~ppf ~prefixname ~machine_width ~cmx_loader ~all_code
               ~final_typing_env ~free_names flambda
           in
+          if Symbol_check.cli_flag ()
+          then Symbol_check.check (Flambda_unit.body flambda);
           ( flambda,
             ~all_code,
             ~slot_offsets,
@@ -397,13 +402,15 @@ let lambda_to_flambda ~ppf_dump:ppf ~prefixname ~machine_width
   let sections = Compilenv.current_sections () in
   let { Closure_conversion.unit = raw_flambda;
         code_slot_offsets;
-        metadata = close_prog_metadata
+        metadata = close_prog_metadata;
+        needs_standard_library_default
       } =
     Profile.record_call "lambda_to_flambda" (fun () ->
         Lambda_to_flambda.lambda_to_flambda ~mode ~machine_width
           ~big_endian:Arch.big_endian ~cmx_loader ~compilation_unit ~module_repr
           module_initializer)
   in
+  if needs_standard_library_default then Compilenv.need_stdlib_location ();
   invoke_compilation_unit_callbacks compilation_unit;
   flambda_to_flambda0 ~ppf_dump:ppf ~prefixname ~cmx_loader ~machine_width ~mode
     ~close_prog_metadata ~code_slot_offsets ~sections raw_flambda
@@ -420,7 +427,8 @@ let lambda_to_cmm ~ppf_dump ~prefixname ~machine_width ~keep_symbol_tables
       lambda_to_flambda ~ppf_dump ~prefixname ~machine_width program
     in
     let cmm =
-      Flambda2_to_cmm.To_cmm.unit flambda ~all_code ~offsets ~reachable_names
+      Flambda2_to_cmm.To_cmm.unit flambda ~machine_width ~all_code ~offsets
+        ~reachable_names
     in
     if not keep_symbol_tables then reset_symbol_tables ();
     cmm

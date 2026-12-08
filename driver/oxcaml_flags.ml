@@ -67,6 +67,7 @@ let cfg_value_propagation_flow = ref false
 let cfg_copy_propagation = ref false    (* -[no]-cfg-copy-propagation *)
 
 let reorder_blocks_random = ref None    (* -reorder-blocks-random seed *)
+let align_loops = ref false             (* -[no-]align-loops *)
 (* -module-entry-functions-section *)
 let module_entry_functions_section = ref false
 
@@ -121,6 +122,8 @@ end
 
 let function_layout = ref Function_layout.default   (* -function-layout *)
 
+let float_op_fusion = ref true          (* -[no-]float-op-fusion *)
+
 let disable_builtin_check = ref false   (* -disable-builtin-check *)
 let disable_poll_insertion = ref (not Config.poll_insertion)
                                         (* -disable-poll-insertion *)
@@ -149,11 +152,12 @@ let use_ssa = ref false                      (* -use-ssa *)
 
 let ssa_simplify = ref true                 (* -ssa-simplify *)
 
+let ssa_sink = ref true                     (* -ssa-sink *)
+
 let ssa_validate = ref true                 (* -ssa-validate *)
 
 type function_result_types = Never | Functors_only | All_functions
 type join_algorithm = Binary | N_way | Checked
-type reaper_preserve_direct_calls = Never | Always | Zero_alloc | Auto
 type opt_level = Oclassic | O2 | O3 | O4
 type 'a or_default = Set of 'a | Default
 
@@ -206,7 +210,6 @@ module Flambda2 = struct
     let join_algorithm = Binary
     let function_result_types : function_result_types = Never
     let enable_reaper = false
-    let reaper_preserve_direct_calls : reaper_preserve_direct_calls = Auto
     let reaper_local_fields = false
     let reaper_unbox = true
     let reaper_max_unbox_size = 10
@@ -230,7 +233,6 @@ module Flambda2 = struct
     join_algorithm : join_algorithm;
     function_result_types : function_result_types;
     enable_reaper : bool;
-    reaper_preserve_direct_calls : reaper_preserve_direct_calls;
     reaper_local_fields : bool;
     reaper_unbox : bool;
     reaper_max_unbox_size : int;
@@ -252,7 +254,6 @@ module Flambda2 = struct
     join_algorithm = Default.join_algorithm;
     function_result_types = Default.function_result_types;
     enable_reaper = Default.enable_reaper;
-    reaper_preserve_direct_calls = Default.reaper_preserve_direct_calls;
     reaper_local_fields = Default.reaper_local_fields;
     reaper_unbox = Default.reaper_unbox;
     reaper_max_unbox_size = Default.reaper_max_unbox_size;
@@ -304,7 +305,6 @@ module Flambda2 = struct
   let kind_checks = ref Default
   let function_result_types = ref Default
   let enable_reaper = ref Default
-  let reaper_preserve_direct_calls = ref Default
   let reaper_local_fields = ref Default
   let reaper_unbox = ref Default
   let reaper_max_unbox_size = ref Default

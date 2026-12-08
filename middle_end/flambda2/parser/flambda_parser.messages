@@ -6,22 +6,8 @@
 
 
 
-flambda_unit: KWD_APPLY KWD_WITH
-##
-## Ends in an error in state: 525.
-##
-## atomic_expr -> KWD_APPLY . apply_expr [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-##
-## The known suffix of the stack is as follows:
-## KWD_APPLY
-##
 
-Expected the name of a function to apply.
-Example of an application:
-  apply f (arg1 arg2) -> cont * exn_cont
-
-
-flambda_unit: KWD_CONT IDENT LPAREN SYMBOL KWD_WITH
+flambda_unit: KWD_GOTO IDENT LPAREN SYMBOL KWD_WITH
 ##
 ## Ends in an error in state: 231.
 ##
@@ -35,7 +21,7 @@ flambda_unit: KWD_CONT IDENT LPAREN SYMBOL KWD_WITH
 
 Expected a simple value (a symbol, variable, or literal).
 
-flambda_unit: KWD_CONT IDENT LPAREN KWD_WITH
+flambda_unit: KWD_GOTO IDENT LPAREN KWD_WITH
 ##
 ## Ends in an error in state: 230.
 ##
@@ -52,7 +38,7 @@ Examples of continuation calls:
   cont k ()
   cont k (arg1 arg2)
 
-flambda_unit: KWD_CONT IDENT KWD_VAL
+flambda_unit: KWD_GOTO IDENT KWD_VAL
 ##
 ## Ends in an error in state: 507.
 ##
@@ -68,14 +54,14 @@ Examples of continuation calls:
   cont k ()
   cont k (arg1 arg2)
 
-flambda_unit: KWD_CONT KWD_WITH
+flambda_unit: KWD_GOTO KWD_WITH
 ##
 ## Ends in an error in state: 502.
 ##
-## atomic_expr -> KWD_CONT . apply_cont_expr [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
+## atomic_expr -> KWD_GOTO . apply_cont_expr [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
 ##
 ## The known suffix of the stack is as follows:
-## KWD_CONT
+## KWD_GOTO
 ##
 
 Expected a continuation to call.
@@ -1858,7 +1844,7 @@ flambda_unit: KWD_LET IDENT EQUAL FLOAT SYMBOL
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT LPAREN FLOAT COMMA TILDE
+flambda_unit: KWD_GOTO IDENT LPAREN FLOAT COMMA TILDE
 ##
 ## Ends in an error in state: 232.
 ##
@@ -3267,102 +3253,6 @@ flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT 
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER TILDE
-##
-## Ends in an error in state: 482.
-##
-## code -> code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER . continuation_id exn_continuation_id return_arity boption(KWD_STACK) EQUAL expr [ KWD_WITH KWD_IN KWD_AND ]
-##
-## The known suffix of the stack is as follows:
-## code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER IDENT TILDE
-##
-## Ends in an error in state: 484.
-##
-## code -> code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id . exn_continuation_id return_arity boption(KWD_STACK) EQUAL expr [ KWD_WITH KWD_IN KWD_AND ]
-##
-## The known suffix of the stack is as follows:
-## code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER IDENT STAR TILDE
-##
-## Ends in an error in state: 485.
-##
-## exn_continuation_id -> STAR . continuation_id [ KWD_STACK EQUAL COLON ]
-##
-## The known suffix of the stack is as follows:
-## STAR
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER IDENT STAR IDENT TILDE
-##
-## Ends in an error in state: 487.
-##
-## code -> code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id . return_arity boption(KWD_STACK) EQUAL expr [ KWD_WITH KWD_IN KWD_AND ]
-##
-## The known suffix of the stack is as follows:
-## code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER IDENT STAR IDENT COLON TILDE
-##
-## Ends in an error in state: 488.
-##
-## return_arity -> COLON . kinds_with_subkinds [ KWD_STACK EQUAL ]
-##
-## The known suffix of the stack is as follows:
-## COLON
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER IDENT STAR IDENT COLON KWD_UNIT TILDE
-##
-## Ends in an error in state: 492.
-##
-## code -> code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id return_arity . boption(KWD_STACK) EQUAL expr [ KWD_WITH KWD_IN KWD_AND ]
-##
-## The known suffix of the stack is as follows:
-## code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id return_arity
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER IDENT STAR IDENT KWD_STACK TILDE
-##
-## Ends in an error in state: 494.
-##
-## code -> code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id return_arity boption(KWD_STACK) . EQUAL expr [ KWD_WITH KWD_IN KWD_AND ]
-##
-## The known suffix of the stack is as follows:
-## code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id return_arity boption(KWD_STACK)
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_LET KWD_CODE KWD_SIZE LPAREN INT RPAREN IDENT IDENT AMP IDENT IDENT MINUSGREATER IDENT STAR IDENT EQUAL TILDE
-##
-## Ends in an error in state: 495.
-##
-## code -> code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id return_arity boption(KWD_STACK) EQUAL . expr [ KWD_WITH KWD_IN KWD_AND ]
-##
-## The known suffix of the stack is as follows:
-## code_header kinded_args variable alloc_mode_for_function_params variable MINUSGREATER continuation_id exn_continuation_id return_arity boption(KWD_STACK) EQUAL
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
 flambda_unit: KWD_LET KWD_CODE IDENT KWD_DELETED KWD_WITH LBRACE RBRACE TILDE
 ##
 ## Ends in an error in state: 498.
@@ -3387,7 +3277,7 @@ flambda_unit: KWD_LET KWD_CODE IDENT KWD_DELETED KWD_IN TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_PUSH TILDE
+flambda_unit: KWD_GOTO IDENT KWD_PUSH TILDE
 ##
 ## Ends in an error in state: 508.
 ##
@@ -3399,7 +3289,7 @@ flambda_unit: KWD_CONT IDENT KWD_PUSH TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN TILDE
+flambda_unit: KWD_GOTO IDENT KWD_PUSH LPAREN TILDE
 ##
 ## Ends in an error in state: 509.
 ##
@@ -3411,7 +3301,7 @@ flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN IDENT TILDE
+flambda_unit: KWD_GOTO IDENT KWD_PUSH LPAREN IDENT TILDE
 ##
 ## Ends in an error in state: 510.
 ##
@@ -3423,7 +3313,7 @@ flambda_unit: KWD_CONT IDENT KWD_PUSH LPAREN IDENT TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP TILDE
 ##
 ## Ends in an error in state: 512.
 ##
@@ -3435,7 +3325,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN TILDE
 ##
 ## Ends in an error in state: 513.
 ##
@@ -3447,7 +3337,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP LPAREN TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN KWD_NOTRACE TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN KWD_NOTRACE TILDE
 ##
 ## Ends in an error in state: 518.
 ##
@@ -3459,7 +3349,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP LPAREN KWD_NOTRACE TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN IDENT TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN IDENT TILDE
 ##
 ## Ends in an error in state: 519.
 ##
@@ -3471,7 +3361,7 @@ flambda_unit: KWD_CONT IDENT KWD_POP LPAREN IDENT TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_CONT IDENT KWD_POP LPAREN IDENT RPAREN TILDE
+flambda_unit: KWD_GOTO IDENT KWD_POP LPAREN IDENT RPAREN TILDE
 ##
 ## Ends in an error in state: 522.
 ##
@@ -3540,18 +3430,6 @@ flambda_unit: KWD_APPLY KWD_MCALL LPAREN KWD_CACHED FLOAT RPAREN TILDE
 ##
 ## The known suffix of the stack is as follows:
 ## KWD_MCALL LPAREN method_kind simple RPAREN
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_APPLY KWD_MCALL LPAREN KWD_CACHED FLOAT RPAREN AMP TILDE
-##
-## Ends in an error in state: 534.
-##
-## call_kind -> KWD_MCALL LPAREN method_kind simple RPAREN AMP . region [ SYMBOL MINUSGREATER LPAREN KWD_UNROLL KWD_POISON KWD_NULL KWD_INLINING_STATE KWD_INLINED INT IDENT FLOAT ]
-##
-## The known suffix of the stack is as follows:
-## KWD_MCALL LPAREN method_kind simple RPAREN AMP
 ##
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
@@ -3704,39 +3582,6 @@ flambda_unit: KWD_APPLY KWD_CCALL KWD_NOALLOC TILDE
 ##
 ## The known suffix of the stack is as follows:
 ## KWD_CCALL boption(KWD_NOALLOC)
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_APPLY KWD_CCALL AMP TILDE
-##
-## Ends in an error in state: 551.
-##
-## call_kind -> KWD_CCALL boption(KWD_NOALLOC) AMP . region [ SYMBOL MINUSGREATER LPAREN KWD_UNROLL KWD_POISON KWD_NULL KWD_INLINING_STATE KWD_INLINED INT IDENT FLOAT ]
-##
-## The known suffix of the stack is as follows:
-## KWD_CCALL boption(KWD_NOALLOC) AMP
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_APPLY AMP IDENT RPAREN
-##
-## Ends in an error in state: 553.
-##
-## apply_expr -> call_kind . option(inlined) option(inlining_state) simple_args MINUSGREATER result_continuation exn_continuation [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-## apply_expr -> call_kind . option(inlined) option(inlining_state) simple simple_args MINUSGREATER result_continuation exn_continuation [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-## apply_expr -> call_kind . option(inlined) option(inlining_state) LPAREN simple COLON blank_or(kinds_with_subkinds) MINUSGREATER kinds_with_subkinds RPAREN simple_args MINUSGREATER result_continuation exn_continuation [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-##
-## The known suffix of the stack is as follows:
-## call_kind
-##
-## WARNING: This example involves spurious reductions.
-## This implies that, although the LR(1) items shown above provide an
-## accurate view of the past (what has been recognized so far), they
-## may provide an INCOMPLETE view of the future (what was expected next).
-## In state 541, spurious reduction of production alloc_mode_for_applications -> AMP region
-## In state 617, spurious reduction of production call_kind -> alloc_mode_for_applications
 ##
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
@@ -4165,30 +4010,6 @@ flambda_unit: KWD_APPLY AMP IDENT LPAREN RPAREN TILDE
 
 <YOUR SYNTAX ERROR MESSAGE HERE>
 
-flambda_unit: KWD_APPLY AMP IDENT MINUSGREATER TILDE
-##
-## Ends in an error in state: 606.
-##
-## apply_expr -> call_kind option(inlined) option(inlining_state) simple_args MINUSGREATER . result_continuation exn_continuation [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-##
-## The known suffix of the stack is as follows:
-## call_kind option(inlined) option(inlining_state) simple_args MINUSGREATER
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_APPLY AMP IDENT MINUSGREATER IDENT TILDE
-##
-## Ends in an error in state: 607.
-##
-## apply_expr -> call_kind option(inlined) option(inlining_state) simple_args MINUSGREATER result_continuation . exn_continuation [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-##
-## The known suffix of the stack is as follows:
-## call_kind option(inlined) option(inlining_state) simple_args MINUSGREATER result_continuation
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
 flambda_unit: KWD_APPLY AMP IDENT FLOAT SYMBOL
 ##
 ## Ends in an error in state: 609.
@@ -4210,30 +4031,6 @@ flambda_unit: KWD_APPLY AMP IDENT FLOAT LPAREN RPAREN TILDE
 ##
 ## The known suffix of the stack is as follows:
 ## call_kind option(inlined) option(inlining_state) simple simple_args
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_APPLY AMP IDENT FLOAT MINUSGREATER TILDE
-##
-## Ends in an error in state: 611.
-##
-## apply_expr -> call_kind option(inlined) option(inlining_state) simple simple_args MINUSGREATER . result_continuation exn_continuation [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-##
-## The known suffix of the stack is as follows:
-## call_kind option(inlined) option(inlining_state) simple simple_args MINUSGREATER
-##
-
-<YOUR SYNTAX ERROR MESSAGE HERE>
-
-flambda_unit: KWD_APPLY AMP IDENT FLOAT MINUSGREATER IDENT TILDE
-##
-## Ends in an error in state: 612.
-##
-## apply_expr -> call_kind option(inlined) option(inlining_state) simple simple_args MINUSGREATER result_continuation . exn_continuation [ RPAREN PIPE KWD_WITH KWD_WHERE KWD_IN KWD_ANDWHERE KWD_AND EOF ]
-##
-## The known suffix of the stack is as follows:
-## call_kind option(inlined) option(inlining_state) simple simple_args MINUSGREATER result_continuation
 ##
 
 <YOUR SYNTAX ERROR MESSAGE HERE>

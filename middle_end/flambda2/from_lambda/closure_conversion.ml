@@ -43,7 +43,9 @@ type 'a close_program_metadata =
 type 'a close_program_result =
   { unit : Flambda_unit.t;
     metadata : 'a close_program_metadata;
-    code_slot_offsets : Slot_offsets.t Code_id.Map.t
+    code_slot_offsets : Slot_offsets.t Code_id.Map.t;
+    needs_standard_library_default : bool
+        (* Whether some unit references [%standard_library_default]. *)
   }
 
 type close_functions_result =
@@ -947,17 +949,16 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
   in
   let call args acc =
     (* Some C primitives have implementations within Flambda itself. *)
-    let[@inline] unboxed_int64_to_and_from_unboxed_float ~src_kind ~dst_kind ~op
-        =
+    let[@inline] reinterpret ~src_kind ~dst_kind ~(op : P.unary_primitive) =
       if prim_apply_arity <> 1
       then Misc.fatal_errorf "Expected arity one for %s" prim_native_name
       else
-        match prim_native_repr_args, prim_native_repr_res with
-        | [(_, src)], (_, dst)
-          when Stdlib.( = ) src src_kind && Stdlib.( = ) dst dst_kind -> (
+        match unarized_params, unarized_results with
+        | [{ kind = src; _ }], [{ kind = dst; _ }]
+          when K.equal src src_kind && K.equal dst dst_kind -> (
           match args with
           | [arg] ->
-            let prim = P.Unary (Reinterpret_64_bit_word op, arg) in
+            let prim = P.Unary (op, arg) in
             let result =
               Variable.create "reinterpreted" (P.result_kind' prim)
             in
@@ -985,15 +986,17 @@ let close_c_call0 acc env ~loc ~let_bound_ids_with_kinds
     in
     match prim_native_name with
     | "caml_int64_float_of_bits_unboxed" ->
-      unboxed_int64_to_and_from_unboxed_float
-        ~src_kind:(Unboxed_or_untagged_integer Unboxed_int64)
-        ~dst_kind:(Unboxed_float Boxed_float64)
-        ~op:Unboxed_int64_as_unboxed_float64
+      reinterpret ~src_kind:K.naked_int64 ~dst_kind:K.naked_float
+        ~op:(Reinterpret_64_bit_word Unboxed_int64_as_unboxed_float64)
     | "caml_int64_bits_of_float_unboxed" ->
-      unboxed_int64_to_and_from_unboxed_float
-        ~src_kind:(Unboxed_float Boxed_float64)
-        ~dst_kind:(Unboxed_or_untagged_integer Unboxed_int64)
-        ~op:Unboxed_float64_as_unboxed_int64
+      reinterpret ~src_kind:K.naked_float ~dst_kind:K.naked_int64
+        ~op:(Reinterpret_64_bit_word Unboxed_float64_as_unboxed_int64)
+    | "caml_float32_of_bits" ->
+      reinterpret ~src_kind:K.naked_int32 ~dst_kind:K.naked_float32
+        ~op:(Reinterpret_32_bit_word Unboxed_int32_as_unboxed_float32)
+    | "caml_float32_to_bits" ->
+      reinterpret ~src_kind:K.naked_float32 ~dst_kind:K.naked_int32
+        ~op:(Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32)
     | _ ->
       let callee = Simple.symbol call_symbol in
       let apply =
@@ -1315,6 +1318,16 @@ let close_primitive acc env ~let_bound_ids_with_kinds named
     List.fold_left_map (fun acc arg -> find_simples acc env arg) acc args
   in
   let dbg = Debuginfo.from_location loc in
+  (* [%standard_library_default] is converted to a reference to the
+     [caml_standard_library_nat] symbol, which the native linker only emits when
+     a linked unit needs it. Record the dependency here, where the primitive is
+     seen, so it can later be reported to [Compilenv] (see {!Flambda2}). *)
+  let acc =
+    match prim with
+    | Pctconst Standard_library_default ->
+      Acc.mark_needs_standard_library_default acc
+    | _ -> acc
+  in
   match prim, args with
   | Pccall prim, args ->
     let exn_continuation =
@@ -1414,7 +1427,8 @@ let close_primitive acc env ~let_bound_ids_with_kinds named
       | Pbox_vector (_, _)
       | Punbox_mask | Pbox_mask _ | Pjoin_vec256 | Psplit_vec256
       | Preinterpret_boxed_vector_as_tuple _
-      | Preinterpret_tuple_as_boxed_vector _ | Pmake_unboxed_product _
+      | Preinterpret_tuple_as_boxed_vector _ | Preinterpret_boxed_mask_as_tuple
+      | Preinterpret_tuple_as_boxed_mask | Pmake_unboxed_product _
       | Punboxed_product_field _ | Parray_element_size_in_bytes _
       | Pget_header _ | Pwith_stack | Pwith_stack_preemptible | Pperform
       | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace | Preperform
@@ -1928,9 +1942,20 @@ let close_exact_or_unknown_apply acc env
        ghost_region;
        alloc_region;
        args_arity;
-       return_arity
+       return_arity;
+       callsite_counter
      } :
       IR.apply) callee_approx ~replace_region : Expr_with_acc.t =
+  (if
+     Flambda_features.fdo_counters ()
+     && Flambda_features.check_light_invariants ()
+   then
+     match kind, callsite_counter with
+     | (Function | Method _), None ->
+       Misc.fatal_errorf "Application of %a without an FDO counter:@ %a"
+         Ident.print func Debuginfo.print_compact
+         (Debuginfo.from_location loc)
+     | (Function | Method _), Some _ -> ());
   let callee = find_simple_from_id env func in
   let mode =
     let current_region, current_ghost_region =
@@ -2027,10 +2052,7 @@ let close_exact_or_unknown_apply acc env
         ~callee:(if can_erase_callee then None else Some callee)
         ~continuation:(Return continuation) apply_exn_continuation ~args
         ~args_arity ~return_arity ~call_kind ~return_mode:mode dbg
-        ~callsite_counter:None
-          (* CR yusumez: the counter of the source call, once calls have FDO
-             ids. *)
-        ~inlined:inlined_call
+        ~callsite_counter ~inlined:inlined_call
         ~inlining_state:(Inlining_state.default ~round:0)
         ~probe ~position ~yielding
         ~relative_history:(Env.relative_history_from_scoped ~loc env)
@@ -2096,7 +2118,10 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
   in
   let acc, arms =
     List.fold_left_map
-      (fun acc (case, cont, dbg, trap_action, args) ->
+      (fun acc
+           ( case,
+             ({ cont; dbg; trap_action; args; annotations } : IR.switch_arm) )
+         ->
         let trap_action = close_trap_action_opt trap_action in
         let acc, args = find_simples acc env args in
         let args_approx = List.map (find_value_approximation env) args in
@@ -2104,13 +2129,13 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
           Apply_cont_with_acc.create acc ?trap_action ~args_approx cont ~args
             ~dbg
         in
-        acc, (Target_ocaml_int.of_int (Acc.machine_width acc) case, action))
+        ( acc,
+          ( Target_ocaml_int.of_int (Acc.machine_width acc) case,
+            (action, annotations) ) ))
       acc sw.consts
   in
   match arms, sw.failaction with
-  | ( [(case, action)],
-      Some (default_action, dbg, default_trap_action, default_args) )
-    when sw.numconsts >= 3 ->
+  | [(case, (action, annotations))], Some default when sw.numconsts >= 3 ->
     (* Avoid enormous switches, where every arm goes to the same place except
        one, that arise from single-arm [Lambda] switches with a default case.
        (Seen in code generated by ppx_compare for variants, which exhibited
@@ -2129,9 +2154,10 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
       VB.create comparison_result comparison_result_duid Name_mode.normal
     in
     let acc, default_action =
-      let acc, args = find_simples acc env default_args in
-      let trap_action = close_trap_action_opt default_trap_action in
-      Apply_cont_with_acc.create acc ?trap_action default_action ~args ~dbg
+      let acc, args = find_simples acc env default.args in
+      let trap_action = close_trap_action_opt default.trap_action in
+      Apply_cont_with_acc.create acc ?trap_action default.cont ~args
+        ~dbg:default.dbg
     in
     let acc, switch =
       let scrutinee = Simple.var comparison_result in
@@ -2140,8 +2166,9 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
       (* CR bclement: use likelihood information from annotations. *)
       Expr_with_acc.create_switch acc
         (Switch.if_then_else ~machine_width ~condition_dbg ~scrutinee
-           ~if_true:(Switch_arm.from_apply_cont action)
-           ~if_false:(Switch_arm.from_apply_cont default_action))
+           ~if_true:(Switch_arm.create ~annotations action)
+           ~if_false:
+             (Switch_arm.create ~annotations:default.annotations default_action))
     in
     let acc, body =
       Let_with_acc.create acc
@@ -2155,19 +2182,23 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
     let acc, arms =
       match sw.failaction with
       | None -> acc, Target_ocaml_int.Map.of_list arms
-      | Some (default, dbg, trap_action, args) ->
+      | Some default ->
         Numeric_types.Int.Set.fold
           (fun case (acc, cases) ->
             let case = Target_ocaml_int.of_int (Acc.machine_width acc) case in
             if Target_ocaml_int.Map.mem case cases
             then acc, cases
             else
-              let acc, args = find_simples acc env args in
-              let trap_action = close_trap_action_opt trap_action in
-              let default acc =
-                Apply_cont_with_acc.create acc ?trap_action default ~args ~dbg
+              let acc, args = find_simples acc env default.args in
+              let trap_action = close_trap_action_opt default.trap_action in
+              let action acc =
+                Apply_cont_with_acc.create acc ?trap_action default.cont ~args
+                  ~dbg:default.dbg
               in
-              acc, Target_ocaml_int.Map.add case default cases)
+              ( acc,
+                Target_ocaml_int.Map.add case
+                  (action, default.annotations)
+                  cases ))
           (Numeric_types.Int.zero_to_n (sw.numconsts - 1))
           (acc, Target_ocaml_int.Map.of_list arms)
     in
@@ -2177,7 +2208,7 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
       let scrutinee = Simple.var untagged_scrutinee in
       let acc, body =
         match Target_ocaml_int.Map.get_singleton arms with
-        | Some (_discriminant, action) ->
+        | Some (_discriminant, (action, _annotations)) ->
           let acc, action = action acc in
           Expr_with_acc.create_apply_cont acc action
         | None -> (
@@ -2185,13 +2216,13 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
           | None ->
             let acc, arms =
               Target_ocaml_int.Map.fold
-                (fun case action (acc, arms) ->
+                (fun case (action, annotations) (acc, arms) ->
                   let acc, arm = action acc in
                   (* CR bclement: use likelihood annotations from lambda to
                      compute logits *)
                   ( acc,
                     Target_ocaml_int.Map.add case
-                      (Switch_arm.from_apply_cont arm)
+                      (Switch_arm.create ~annotations arm)
                       arms ))
                 arms
                 (acc, Target_ocaml_int.Map.empty)
@@ -2199,10 +2230,11 @@ let close_switch acc env ~condition_dbg scrutinee (sw : IR.switch) :
             Expr_with_acc.create_switch acc
               (Switch.create ~condition_dbg ~scrutinee ~arms)
           | Some case -> (
-            match Target_ocaml_int.Map.find case arms acc with
-            | acc, action -> Expr_with_acc.create_apply_cont acc action
-            | exception Not_found ->
-              Expr_with_acc.create_invalid acc Zero_switch_arms))
+            match Target_ocaml_int.Map.find_opt case arms with
+            | Some (action, _annotations) ->
+              let acc, action = action acc in
+              Expr_with_acc.create_apply_cont acc action
+            | None -> Expr_with_acc.create_invalid acc Zero_switch_arms))
       in
       Let_with_acc.create acc
         (Bound_pattern.singleton untagged_scrutinee')
@@ -3733,9 +3765,6 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
     else Some (Ident.create_local "my_ghost_region")
   in
   let fbody acc env =
-    (* CR yusumez: this call should carry the counter of the source partial
-       application [apply], as in
-       [Simplify_apply_expr.simplify_direct_partial_application]. *)
     close_exact_or_unknown_apply acc env
       { apply with
         kind = Function;
@@ -4512,7 +4541,11 @@ let close_program (type mode) ~(mode : mode Flambda_features.mode)
       Flambda_unit.create ~return_continuation:return_cont ~exn_continuation
         ~toplevel_my_alloc_region ~body ~module_symbol
     in
-    { unit; code_slot_offsets; metadata = Normal }
+    { unit;
+      code_slot_offsets;
+      metadata = Normal;
+      needs_standard_library_default = Acc.needs_standard_library_default acc
+    }
   | Classic ->
     let all_code =
       Exported_code.add_code (Acc.code_map acc)
@@ -4531,5 +4564,6 @@ let close_program (type mode) ~(mode : mode Flambda_features.mode)
           ( all_code,
             symbols_approximations,
             Acc.free_names acc,
-            Acc.slot_offsets acc )
+            Acc.slot_offsets acc );
+      needs_standard_library_default = Acc.needs_standard_library_default acc
     }

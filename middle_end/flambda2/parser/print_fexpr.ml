@@ -85,16 +85,24 @@ let symbol_part ppf s =
 let directive directive pp ppf v =
   Format.fprintf ppf "%t%a%t" directive pp v Flambda_colours.pop
 
-let symbol0 ppf { txt = cunit, s; loc = _ } =
+let compilation_unit ppf { ident; linkage_name } =
+  symbol_part ppf ident;
+  pp_option ~space:Neither
+    (fun ppf linkage_name -> Format.fprintf ppf "/%a" symbol_part linkage_name)
+    ppf linkage_name
+
+let qualname ppf = function
+  | Unqualified s -> symbol_part ppf s
+  | Qualified (cunit, s) ->
+    Format.fprintf ppf "%a.%a"
+      (pp_option ~space:Neither compilation_unit)
+      cunit
+      (pp_option ~space:Neither symbol_part)
+      s
+
+let symbol0 ppf { txt; loc = _ } =
   Format.pp_print_char ppf '$';
-  cunit
-  |> Option.iter (fun { ident; linkage_name } ->
-      symbol_part ppf ident;
-      linkage_name
-      |> Option.iter (fun linkage_name ->
-          Format.fprintf ppf "/%a" symbol_part linkage_name);
-      Format.pp_print_char ppf '.');
-  symbol_part ppf s
+  qualname ppf txt
 
 let symbol = directive Flambda_colours.symbol symbol0
 
@@ -120,8 +128,8 @@ let continuation_id ppf ({ txt = s; loc = _ } : continuation_id) =
 
 let special_continuation ppf special_cont =
   match special_cont with
-  | Done -> Format.fprintf ppf "done"
-  | Error -> Format.fprintf ppf "error"
+  | Done -> Format.fprintf ppf "ret"
+  | Error -> Format.fprintf ppf "exn"
 
 let continuation ppf (cont : continuation) =
   match cont with
@@ -513,7 +521,9 @@ let prim ppf ((op, args) : prim) =
     (simple_args ~space:Before ~omit_if_empty:false)
     args
 
-let parameter ppf { param; kind = k } = kinded_variable ppf (param, k)
+let parameter ppf { param; kind = k; needed_by_phantom_let } =
+  if needed_by_phantom_let then Format.fprintf ppf "needed_by_phantom_let ";
+  kinded_variable ppf (param, k)
 
 let kinded_parameters ~space ppf = function
   | [] -> ()
@@ -614,17 +624,21 @@ let call_kind_and_alloc_mode ~space ppf (ck, alloc_mode) =
            Format.pp_print_int)
         starts
     in
-    pp_spaced ~space ppf "ccall%a%a"
+    pp_spaced ~space ppf "ccall%a%a%a"
       (pp_option ~space:Before Format.pp_print_string)
       noalloc_kwd
       (pp_option ~space:Before pp_fat_ptr_arg_starts)
       (match fat_ptr_arg_starts with
       | [] -> None
       | _ :: _ -> Some fat_ptr_arg_starts)
+      (alloc_mode_for_applications region ~space:Before)
+      alloc_mode
   | Method { kind; obj } ->
-    pp_spaced ~space ppf "mcall(%a%a)" method_kind kind
+    pp_spaced ~space ppf "mcall(%a%a)%a" method_kind kind
       (fun ppf -> pp_spaced ~space:Before ppf "%a" simple)
       obj
+      (alloc_mode_for_applications region ~space:Before)
+      alloc_mode
 
 let inline_attribute ~space ppf (i : Inline_attribute.t) =
   let str =
@@ -702,7 +716,7 @@ let rec expr scope ppf = function
     Format.fprintf ppf "%tinvalid%t" Flambda_colours.invalid_keyword
       Flambda_colours.pop
   | Apply_cont ac ->
-    Format.fprintf ppf "@[%tcont%t %a@]" Flambda_colours.expr_keyword
+    Format.fprintf ppf "@[%tgoto%t %a@]" Flambda_colours.expr_keyword
       Flambda_colours.pop apply_cont ac
   | Let let_ ->
     parens ~if_scope_is:Where_body scope ppf (fun scope ppf ->
@@ -764,9 +778,14 @@ let rec expr scope ppf = function
             (Fdo_counter.to_string counter))
         ppf callsite_counter
     in
+    let non_default_exn_continuation ppf =
+      match ek with
+      | Special Error, [] -> ()
+      | Special Error, _ :: _ | (Special Done | Named _), _ ->
+        Format.fprintf ppf "@ %a" exn_continuation ek
+    in
     Format.fprintf ppf
-      "@[<hv 2>%tapply%t@[<2>%t%a%a%a%a%t@]@ @[<hv 2>%a%a@ @[<hov>-> %a@ \
-       %a@]@]@]"
+      "@[<hv 2>%tapply%t@[<2>%t%a%a%a%a%t@]@ @[<hv 2>%a%a@ @[<hov>-> %a%t@]@]@]"
       Flambda_colours.expr_keyword Flambda_colours.pop Flambda_colours.elide
       (call_kind_and_alloc_mode ~space:Before)
       (kind, alloc_mode)
@@ -774,7 +793,7 @@ let rec expr scope ppf = function
       inlined pp_inlining_state () pp_callsite_counter () Flambda_colours.pop
       func_name_with_optional_arities (func, arities)
       (simple_args ~space:Before ~omit_if_empty:true)
-      args result_continuation ret exn_continuation ek
+      args result_continuation ret non_default_exn_continuation
 
 (* CR keryan/bclement: Printing inlined goto only occurs when reprinting parsed
    fexpr, conversion to and from flambda does not preserve this.
@@ -799,15 +818,20 @@ and switch_case ~scale ppf ({ tag; action; annotations } : Fexpr.switch_case) =
     annotations apply_or_inlined_cont action
 
 and let_expr scope ppf : let_ -> unit = function
-  | { bindings = first :: rest; body; value_slots = ces } ->
-    Format.fprintf ppf "@[<v>@[<hv>@[<hv2>%tlet%t %a =@ %a@]"
-      Flambda_colours.expr_keyword Flambda_colours.pop variable first.var named
-      first.defining_expr;
+  | { bindings = first :: rest; body; value_slots = ces; is_phantom } ->
+    let binding_var ppf ({ var; needed_by_phantom_let; _ } : let_binding) =
+      if needed_by_phantom_let then Format.fprintf ppf "needed_by_phantom_let ";
+      variable ppf var
+    in
+    Format.fprintf ppf "@[<v>@[<hv>@[<hv2>%tlet%s%t %a =@ %a@]"
+      Flambda_colours.expr_keyword
+      (if is_phantom then " phantom" else "")
+      Flambda_colours.pop binding_var first named first.defining_expr;
     List.iter
-      (fun ({ var; defining_expr } : let_binding) ->
+      (fun ({ defining_expr; _ } as binding : let_binding) ->
         Format.fprintf ppf "@ @[<hv2>%tand%t %a =@ %a@]"
-          Flambda_colours.expr_keyword Flambda_colours.pop variable var named
-          defining_expr)
+          Flambda_colours.expr_keyword Flambda_colours.pop binding_var binding
+          named defining_expr)
       rest;
     Format.fprintf ppf "%a@ %tin%t@]@ %a@]"
       (value_slots Flambda_colours.expr_keyword)
@@ -883,13 +907,15 @@ and code_binding ppf
      } :
       code) =
   Format.fprintf ppf
-    "@[<hv 2>%tcode%t@[<h>%t%a%a%a@ size(%a)%a%a%a%a%t@]@ @[<hv2>@[<hv 2>%a"
+    "@[<hv 2>%tcode%t@[<h>%t%a%a%a%a%a%a%a%a%t@]@ @[<hv2>@[<hv 2>%a"
     Flambda_colours.static_keyword Flambda_colours.pop Flambda_colours.elide
     (recursive ~space:Before) rec_
     (inline_attribute_opt ~space:Before)
     inline
     (loopify_attribute_opt ~space:Before)
-    loopify code_size cs
+    loopify
+    (pp_option ~space:Before (pp_like "size(%a)" code_size))
+    cs
     (pp_option ~space:Before (pp_like "newer_version_of(%a)" code_id))
     newer_version_of
     (fun ppf is_tupled -> if is_tupled then Format.fprintf ppf "@ tupled@ ")
@@ -899,17 +925,12 @@ and code_binding ppf
     (pp_option ~space:Before
        (pp_like "fdo_entry_annotation%a" Fdo_annotation.With_body_hash.print))
     fdo_entry_annotation Flambda_colours.pop code_id id;
-  let { params; closure_var; region_vars; depth_var; ret_cont; exn_cont; body }
-      =
-    params_and_body
-  in
-  Format.fprintf ppf
-    "%a@]@ @[<hov 2>%a%a@ %a@]@ @[<hv 2>-> %a@ * %a@]%a%s@]@] =@ %a"
+  let { params; closure_var; region_vars; depth_var; body } = params_and_body in
+  Format.fprintf ppf "%a@]@ @[<hov 2>%a%a@ %a@]%a%s@]@] =@ %a"
     (kinded_parameters ~space:Before)
     params variable closure_var
     (alloc_mode_for_applications variable ~space:Before)
-    region_vars variable depth_var continuation_id ret_cont continuation_id
-    exn_cont
+    region_vars variable depth_var
     (pp_option ~space:Before (pp_like ": %a" arity))
     ret_arity
     (match result_mode with

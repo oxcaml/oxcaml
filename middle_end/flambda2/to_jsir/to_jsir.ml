@@ -107,18 +107,18 @@ let rec expr ~env ~res e =
 
 and let_expr ~env ~res e =
   Let.pattern_match' e
-    ~f:(fun bound_pattern ~num_normal_occurrences_of_bound_vars ~body ->
+    ~f:(fun bound_pattern ~num_occurrences_of_bound_vars ~body ->
       match Bound_pattern.name_mode bound_pattern with
       | Normal ->
         let_expr_normal ~env ~res e ~bound_pattern
-          ~num_normal_occurrences_of_bound_vars ~body
+          ~num_occurrences_of_bound_vars ~body
       | Phantom -> expr ~env ~res body
       | In_types ->
         Misc.fatal_errorf "Cannot bind In_types variables in terms:@ %a"
           Let.print e)
 
 and let_expr_normal ~env ~res e ~(bound_pattern : Bound_pattern.t)
-    ~num_normal_occurrences_of_bound_vars:_ ~body =
+    ~num_occurrences_of_bound_vars:_ ~body =
   let env, res =
     match bound_pattern, Let.defining_expr e with
     | Singleton v, Simple s ->
@@ -296,7 +296,12 @@ and apply_expr ~env ~res e =
   in
   let continuation =
     match Apply_expr.continuation e with
-    | Never_returns -> `Return
+    | Never_returns ->
+      (* The call never returns so the continuation is unreachable. In toplevel
+         code, we end with [Raise] because it allows the wasm_of_ocaml toplevel
+         splitting function to do its job properly. In function bodies, we keep
+         [Return] so that the call remains a tail call. *)
+      if To_jsir_env.at_unit_toplevel env then `Raise else `Return
     | Return cont ->
       if Continuation.equal (To_jsir_env.return_continuation env) cont
       then `Return
@@ -305,12 +310,17 @@ and apply_expr ~env ~res e =
   let return_var, res =
     To_jsir_result.with_debuginfo_exn res (Apply_expr.dbg e)
       ~event_after:
-        (match continuation with `Return -> false | `Branch _ -> true)
+        (match continuation with
+        | `Return | `Raise -> false
+        | `Branch _ -> true)
       ~f:(fun res -> apply_expr0 ~env ~res e)
   in
   match continuation with
   | `Return ->
     env, To_jsir_result.end_block_with_last_exn res (Return return_var)
+  | `Raise ->
+    ( env,
+      To_jsir_result.end_block_with_last_exn res (Raise (return_var, `Normal)) )
   | `Branch cont ->
     let addr = To_jsir_env.get_continuation_exn env cont in
     let arity = Apply_expr.return_arity e |> Flambda_arity.cardinal_unarized in

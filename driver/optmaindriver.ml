@@ -52,13 +52,13 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
     Compenv.warnings_for_discarded_params := true;
     Compenv.set_extra_params
       (Some Oxcaml_args.Extra_params.read_param);
+    Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
     Compenv.readenv ppf Before_args;
     Clflags.add_arguments __LOC__ (Arch.command_line_options @ Options.list);
     Clflags.add_arguments __LOC__
       ["-depend", Arg.Unit Makedepend.main_from_option,
        "<options> Compute dependencies \
         (use 'ocamlopt -depend -help' for details)"];
-    Clflags.Opt_flag_handler.set Oxcaml_flags.opt_flag_handler;
     Compenv.parse_arguments (ref argv) Compenv.anonymous "ocamlopt";
     Location.read_clflags_from_env ();
     (* Set platform-appropriate DWARF fission default when oxcaml-dwarf is
@@ -139,11 +139,12 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
       | None ->
           Compenv.fatal "Please specify at most one of -pack, -a, -shared, -c, \
                          -output-obj, -instantiate, -functorize";
-      | Some ((P.Parsing | P.Typing | P.Lambda | P.Middle_end | P.Linearization
+      | Some ((P.Parsing | P.Typing | P.Transl | P.Lambda | P.Middle_end
+              | P.Linearization
               | P.Simplify_cfg | P.Emit | P.Selection
               | P.Register_allocation | P.Llvmize) as p) ->
         assert (P.is_compilation_pass p);
-        Printf.ksprintf Compenv.fatal
+        Compenv.fatalf
           "Options -i and -stop-after (%s) \
            are  incompatible with -pack, -a, -shared, -output-obj"
           (String.concat "|"
@@ -174,7 +175,8 @@ let main unix argv ppf ~flambda2:(module Flambda2 : Optcomp_intf.Flambda2) =
         match Compenv.get_objfiles ~with_ocamlparam:false with
         | [] | [_] ->
           Printf.ksprintf Compenv.fatal
-            "Must specify at least two %s files with -instantiate"
+            "Must specify a %s file and at least one argument unit name \
+             with -instantiate"
             Compiler.ext_flambda_obj
         | src :: args ->
           src, args

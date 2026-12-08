@@ -308,14 +308,66 @@ let whole_cfg_counters (cfg : Cfg.t) =
   in
   Profile.Counters.create () |> Profile.Counters.set "stack_slot" stack_slots
 
-let cfg_profile to_cfg =
+let cfg_block_final_counters (block : Cfg.basic_block) =
+  let stack_operand_reads = ref 0 in
+  let stack_operand_writes = ref 0 in
+  let count_local_slots regs count =
+    Array.iter
+      (fun (reg : Reg.t) ->
+        match reg.loc with
+        | Stack (Local _) -> incr count
+        | Stack (Incoming _ | Outgoing _ | Domainstate _) | Reg _ | Unknown ->
+          ())
+      regs
+  in
+  let count_stack_operands (instr : _ Cfg.instruction) =
+    count_local_slots instr.arg stack_operand_reads;
+    count_local_slots instr.res stack_operand_writes
+  in
+  DLL.iter block.body ~f:(fun (instr : Cfg.basic Cfg.instruction) ->
+      match instr.desc with
+      | Op (Spill | Reload) ->
+        (* Already counted as [spill] and [reload]. *)
+        ()
+      | Op _ | Reloadretaddr | Pushtrap _ | Poptrap _ | Prologue | Epilogue
+      | Stack_check _ ->
+        count_stack_operands instr);
+  count_stack_operands block.terminator;
+  let cond_branches, switches =
+    match block.terminator.desc with
+    | Parity_test _ | Truth_test _ | Float_test _ | Int_test _ -> 1, 0
+    | Switch _ -> 0, 1
+    | Never | Always _ | Return | Raise _ | Tailcall_self _ | Tailcall_func _
+    | Call_no_return _ | External_call_no_return _ | Call _ | Prim _ | Invalid _
+      ->
+      0, 0
+  in
+  cfg_block_counters block
+  |> Profile.Counters.set "cond_branch" cond_branches
+  |> Profile.Counters.set "switch" switches
+  |> Profile.Counters.set "stack_operand_read" !stack_operand_reads
+  |> Profile.Counters.set "stack_operand_write" !stack_operand_writes
+
+let whole_cfg_final_counters (cfg : Cfg.t) =
+  let stack_slot_bytes =
+    Stack_class.Tbl.total_size_in_bytes cfg.fun_num_stack_slots
+  in
+  (* Summed over functions, [function] is a denominator for the other counters,
+     and [function_with_stack_slot] tells whether stack slots are spread over
+     many functions or concentrated in a few. *)
+  whole_cfg_counters cfg
+  |> Profile.Counters.set "stack_slot_bytes" stack_slot_bytes
+  |> Profile.Counters.set "function" 1
+  |> Profile.Counters.set "function_with_stack_slot"
+       (Bool.to_int (stack_slot_bytes > 0))
+
+let cfg_profile ~block_counters ~whole_cfg_counters to_cfg =
   let total_counters = ref (Profile.Counters.create ()) in
   let block_f label block =
     match !Clflags.profile_granularity with
     | Block_level ->
       let (_ : Cfg.basic_block) =
-        Profile.record_with_counters ~accumulate:true
-          ~counter_f:cfg_block_counters
+        Profile.record_with_counters ~accumulate:true ~counter_f:block_counters
           (Format.sprintf "block=%s" (Label.to_string label))
           Fun.id block
       in
@@ -324,7 +376,7 @@ let cfg_profile to_cfg =
       (* Manual counter accumulation to circumvent needing to register block as
          pass *)
       total_counters
-        := Profile.Counters.union !total_counters (cfg_block_counters block)
+        := Profile.Counters.union !total_counters (block_counters block)
   in
   let counter_f x =
     let cfg = to_cfg x in
@@ -334,10 +386,26 @@ let cfg_profile to_cfg =
   Profile.record_with_counters ~counter_f
 
 let cfg_with_layout_profile ?accumulate pass f x =
-  cfg_profile Cfg_with_layout.cfg ?accumulate pass f x
+  cfg_profile ~block_counters:cfg_block_counters ~whole_cfg_counters
+    Cfg_with_layout.cfg ?accumulate pass f x
 
 let cfg_with_infos_profile ?accumulate pass f x =
-  cfg_profile Cfg_with_infos.cfg ?accumulate pass f x
+  cfg_profile ~block_counters:cfg_block_counters ~whole_cfg_counters
+    Cfg_with_infos.cfg ?accumulate pass f x
+
+let cfg_final_profile cfg_with_layout =
+  cfg_profile ~block_counters:cfg_block_final_counters
+    ~whole_cfg_counters:whole_cfg_final_counters Cfg_with_layout.cfg
+    ~accumulate:true "cfg_final" Fun.id cfg_with_layout
+
+(* Like [cfg_with_infos_profile], for the register allocators, which also return
+   the rematerializations they performed (cf. [Regalloc_rematerializations]). *)
+let register_allocator_profile ?accumulate pass f x =
+  cfg_profile ~block_counters:cfg_block_counters ~whole_cfg_counters
+    (fun ((cfg_with_infos, _) :
+           Cfg_with_infos.t * Regalloc_rematerializations.t) ->
+      Cfg_with_infos.cfg cfg_with_infos)
+    ?accumulate pass f x
 
 let ( ++ ) x f = f x
 
@@ -363,13 +431,13 @@ let block_layout ppf_dump cl =
     pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg "After cfg_block_layout" cl
 
 let register_allocator_gi cfg_with_infos =
-  cfg_with_infos_profile ~accumulate:true "cfg_gi" Regalloc_gi.run
+  register_allocator_profile ~accumulate:true "cfg_gi" Regalloc_gi.run
     cfg_with_infos
 
 let register_allocator_irc cfg_with_infos =
   (* CR-soon xclerc for xclerc: we are mis-attributing the time to IRC even when
      we switch to linscan *)
-  cfg_with_infos_profile ~accumulate:true "cfg_irc"
+  register_allocator_profile ~accumulate:true "cfg_irc"
     (fun cfg_with_infos ->
       match Regalloc_irc.run cfg_with_infos with
       | Ok result -> result
@@ -377,11 +445,12 @@ let register_allocator_irc cfg_with_infos =
     cfg_with_infos
 
 let register_allocator_ls cfg_with_infos =
-  cfg_with_infos_profile ~accumulate:true "cfg_ls" Regalloc_ls.run
+  register_allocator_profile ~accumulate:true "cfg_ls" Regalloc_ls.run
     cfg_with_infos
 
 type register_allocator =
-  { allocator : Cfg_with_infos.t -> Cfg_with_infos.t;
+  { allocator :
+      Cfg_with_infos.t -> Cfg_with_infos.t * Regalloc_rematerializations.t;
     copy_propagation : bool
   }
 
@@ -486,9 +555,10 @@ let compile_cfg ppf_dump ~funcnames fd_cmm cfg_with_layout =
         Regalloc_validate.Description.create
           (Cfg_with_infos.cfg_with_layout cfg_with_infos)
       in
-      cfg_with_infos ++ allocator
+      let cfg_with_infos, rematerializations = allocator cfg_with_infos in
+      cfg_with_infos
       ++ cfg_with_infos_profile ~accumulate:true "cfg_validate_description"
-           (Regalloc_validate.run cfg_description)))
+           (Regalloc_validate.run cfg_description ~rematerializations)))
   ++ cfg_with_infos_profile ~accumulate:true "cfg_prologue" Cfg_prologue.run
   ++ cfg_with_infos_profile ~accumulate:true "cfg_prologue_validate"
        Cfg_prologue.validate
@@ -544,6 +614,7 @@ let compile_cfg ppf_dump ~funcnames fd_cmm cfg_with_layout =
           ~stack_slots:(fun x ->
             (Cfg_with_layout.cfg x).Cfg.fun_num_stack_slots)
           ~f:Cfg_available_regs.run)
+  ++ cfg_final_profile
   ++ Profile.record ~accumulate:true "cfg_to_linear" Cfg_to_linear.run
 
 let compile_via_llvm ~ppf_dump ~funcnames cfg_with_layout =
@@ -619,6 +690,12 @@ let compile_via_ssa ~ppf_dump ~funcnames (fd_cmm : Cmm.fundecl) :
   then
     Format.fprintf ppf_dump "*** SSA after Ssa_simplify@.@.%a" Ssa_print.print
       ssa;
+  let ssa =
+    if !Oxcaml_flags.ssa_sink then Ssa_sink.run ~ppf_dump ssa else ssa
+  in
+  if !Oxcaml_flags.dump_ssa && !Oxcaml_flags.ssa_sink
+  then
+    Format.fprintf ppf_dump "*** SSA after Ssa_sink@.@.%a" Ssa_print.print ssa;
   try
     (* Before creating the final CFG that will actually go through register
        allocation, make sure to clear the global list of relocatable registers
@@ -630,14 +707,16 @@ let compile_via_ssa ~ppf_dump ~funcnames (fd_cmm : Cmm.fundecl) :
 let compile_fundecl ~ppf_dump ~funcnames fd_cmm =
   Reg.clear_relocatable_regs ();
   fd_cmm
-  ++ Profile.record ~accumulate:true "cmm_invariants" (cmm_invariants ppf_dump)
+  ++ Profile.record ~accumulate:true ~level:2 "cmm_invariants"
+       (cmm_invariants ppf_dump)
   ++ (if !Oxcaml_flags.use_ssa
       then compile_via_ssa ~ppf_dump ~funcnames
       else Cfg_selection.emit_fundecl ~future_funcnames:funcnames)
   ++ pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg
        (if !Oxcaml_flags.use_ssa then "After SSA" else "After selection")
-  ++ Profile.record ~accumulate:true "cfg_invariants" (cfg_invariants ppf_dump)
-  ++ Profile.record ~accumulate:true "cfg" (fun cfg_with_layout ->
+  ++ Profile.record ~accumulate:true ~level:2 "cfg_invariants"
+       (cfg_invariants ppf_dump)
+  ++ Profile.record ~accumulate:true ~level:2 "cfg" (fun cfg_with_layout ->
       if !Clflags.llvm_backend
       then compile_via_llvm ~ppf_dump ~funcnames cfg_with_layout
       else compile_via_linear ~ppf_dump ~funcnames fd_cmm cfg_with_layout)
@@ -810,7 +889,8 @@ let end_gen_implementation unix ?toplevel ~ppf_dump ~sourcefile make_cmm =
             then None
             else
               Some
-                (Cmm.global_symbol ~ty:Cmm.typ_int (Primitive.native_name prim)))
+                (Cmm.global_symbol ~ty:Cmm.typ_code_pointer
+                   (Primitive.native_name prim)))
           !Translmod.primitive_declarations));
   emit_end_assembly ~sourcefile ()
 
