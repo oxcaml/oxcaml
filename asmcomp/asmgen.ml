@@ -429,12 +429,17 @@ let fdo_layout ppf_dump cl =
   | None -> cl
   | Some profile ->
     let dump = if !Oxcaml_flags.dump_fdo then Some ppf_dump else None in
-    if Option.is_none dump && not !Oxcaml_flags.fdo_reorder_blocks
+    let reorder_blocks = !Oxcaml_flags.fdo_reorder_blocks
+    and reorder_functions = !Oxcaml_flags.fdo_reorder_functions in
+    if Option.is_none dump && not (reorder_blocks || reorder_functions)
     then cl
     else
       let counts = Cfg_fdo_counts.compute profile cl in
       Option.iter (fun ppf -> Cfg_fdo_counts.dump ppf counts) dump;
-      if not !Oxcaml_flags.fdo_reorder_blocks
+      if reorder_functions
+      then
+        Cfg_fdo_call_graph.record ~dump profile counts (Cfg_with_layout.cfg cl);
+      if not reorder_blocks
       then cl
       else (
         Cfg_fdo_layout.reorder_blocks counts cl;

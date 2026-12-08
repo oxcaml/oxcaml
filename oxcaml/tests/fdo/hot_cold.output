@@ -17,5 +17,6 @@
   edge 4 -> exit: 100 (derived)
   edge 2 -> 3 ["Hot_cold.f":0:16665463:2:branch]: 0
   edge 3 -> exit: 0 (derived)
+  call from block 4 ["Hot_cold.f":0:16665463:7:call] to camlHot_cold__hot_0_3_code: 100
   layout: 1 2 4 3
 *** FDO block frequencies for camlHot_cold__entry: not profiled
