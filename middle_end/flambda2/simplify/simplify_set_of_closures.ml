@@ -368,13 +368,13 @@ type simplify_function_result =
   }
 
 (* [original_dbg] is the debuginfo of the code before its first run in
-   [context] ([code] may come from a previous run), and [dbg] is the debuginfo
-   of the simplified code. *)
+   [context], and [dbg] is the debuginfo of the simplified code. [resimplifying]
+   is set when [code] comes from a previous run. *)
 (* CR vlaviron: Ideally the debuginfo should be associated to the set of
    closures, not the code, but at the moment To_cmm looks at the debuginfo of
    the code to compute the debuginfo of the set of closures allocation. *)
-let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
-    code_id code ~closure_bound_names_inside_function =
+let simplify_function0 context ~outer_dacc ~original_dbg ~dbg ~resimplifying
+    function_slot_opt code_id code ~closure_bound_names_inside_function =
   let original_outer_dacc = outer_dacc in
   let denv_prior_to_sets = C.dacc_prior_to_sets context |> DA.denv in
   let inlining_arguments_from_denv =
@@ -595,7 +595,7 @@ let simplify_function context ~outer_dacc function_slot code_id
       let rec run ~outer_dacc ~code count =
         let { code_id; code = new_code; outer_dacc; should_resimplify } =
           simplify_function0 context ~outer_dacc ~original_dbg ~dbg
-            (Some function_slot) code_id code
+            ~resimplifying:(count > 0) (Some function_slot) code_id code
             ~closure_bound_names_inside_function
         in
         match new_code with
@@ -1227,7 +1227,8 @@ let simplify_static_stub_function dacc code ~all_code ~simplify_function_body =
     let original_dbg = Code.dbg code in
     simplify_function0 context ~outer_dacc:dacc ~original_dbg
       ~dbg:(DE.add_inlined_debuginfo (DA.denv dacc) original_dbg)
-      None (Code.code_id code) code ~closure_bound_names_inside_function
+      ~resimplifying:false None (Code.code_id code) code
+      ~closure_bound_names_inside_function
   in
   let code =
     match code with
