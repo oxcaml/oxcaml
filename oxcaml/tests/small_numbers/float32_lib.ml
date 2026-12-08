@@ -539,7 +539,12 @@ let () =
   let f = F32.ldexp (-0.5s) 3 in
   assert (f = -4.0s);
   let f = F32.ldexp 2.0s 9 in
-  assert (f = 1024.0s)
+  assert (f = 1024.0s);
+  assert (F32.ldexp 1.0s max_int = F32.infinity);
+  assert (F32.ldexp (-1.0s) max_int = F32.neg_infinity);
+  assert (F32.ldexp 1.0s (1 lsl 32) = F32.infinity);
+  assert (F32.ldexp 1.0s min_int = 0.0s);
+  assert (F32.ldexp 1.0s (-(1 lsl 32)) = 0.0s)
 
 let () =
   CF32.check_float32s (fun f1 f2 ->
