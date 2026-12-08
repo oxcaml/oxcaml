@@ -43,4 +43,6 @@ val arity : t -> [`Unarized] Flambda_arity.t
 
 val size_from_arity : num_complex_params:int -> is_tupled:bool -> int
 
+(** Number of words of header that precede each function slot in a set of
+    closures. *)
 val header_size : unit -> int
