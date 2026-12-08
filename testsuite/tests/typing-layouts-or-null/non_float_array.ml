@@ -1,102 +1,68 @@
 (* TEST
- flags = "-dlambda -dno-unique-ids -extension-universe upstream_compatible";
+ flags = "-extension-universe upstream_compatible";
+ flat-float-array;
  expect;
 *)
 
-(* For tests of [genarray] (polymorphic ['a array]), see
-   non_float_array-no-flat-float-array.ml: under the float array optimization a
-   polymorphic value array specializes to [genarray] (with dynamic
-   float-tag checks), whereas with the optimization disabled it
-   specializes to [addrarray] like a [non_float] array. *)
+(* Due to the float array optimization, float arrays are represented unboxed,
+   and code that accesses arrays generically needs to check their tag
+   at runtime.
 
-(* [non_float] arrays are [addrarray]s. Operations on [addrarray]s
-   skip checks related to floats.
+   [('a : value non_float) array]s should never contain floats, so we should be
+   able to skip this check. We test this by building a float array and using
+   [Obj.magic] to pass it to a function that expects a non-float array. If it
+   reinterprets the float as a tagged integer, we can be confident that it
+   bypassed the runtime tag check. *)
 
-   Here we can see that our operations are postfixed with [addr]. *)
-
-let mk (type t : value mod non_float) (x : t) = [| x |]
+type t_nonfloat : value non_float
+let float_array = [| 1.0000000000000002 |]
+let get_first : ('a : value non_float) array -> 'a = fun arr -> arr.(0)
 [%%expect{|
-(let (mk = (function {nlocal = 0} x : addrarray (makearray[addr] x)))
-  (apply (field_imm 1 (global Toploop!)) "mk" mk))
-val mk : ('t : value non_float). 't -> 't array = <fun>
+type t_nonfloat : value non_float
+val float_array : float array = [|1.00000000000000022|]
+val get_first : ('a : value non_float). 'a array -> 'a = <fun>
 |}]
 
-let get (type t : value mod non_float) (xs : t array) i = xs.(i)
+let x : int =
+  let arr : t_nonfloat array = Obj.magic float_array in
+  Obj.magic (get_first arr)
+
 [%%expect{|
-(let
-  (get =
-     (function {nlocal = 0} xs[value<addrarray>] i[value<int>]
-       (array.get[addr indexed by int] xs i)))
-  (apply (field_imm 1 (global Toploop!)) "get" get))
-val get : ('t : value non_float). 't array -> int -> 't = <fun>
+val x : int = 2303591209400008704
 |}]
 
-let set (type t : value mod non_float) (xs : t array) x i = xs.(i) <- x
+(* If we remove non_float, the following crashes after we try to dereference the
+   tagged integer 42. *)
 
+let set_first : ('a : value non_float) array -> 'a -> unit = fun arr a -> arr.(0) <- a
 [%%expect{|
-(let
-  (set =
-     (function {nlocal = 0} xs[value<addrarray>] x i[value<int>] : int
-       (array.set[addr indexed by int] xs i x)))
-  (apply (field_imm 1 (global Toploop!)) "set" set))
-val set : ('t : value non_float). 't array -> 't -> int -> unit = <fun>
+val set_first : ('a : value non_float). 'a array -> 'a -> unit = <fun>
 |}]
 
-(* A concrete example. *)
-
-module X : sig
-  type t : immutable_data
-
-  val x1 : t
-  val x2 : t
-end = struct
-  type t = { a: string; b: int }
-
-  let x1 = { a = "first"; b = 1 }
-  let x2 = { a = "second"; b = 2 }
-end
-
+let y : int =
+  let arr : t_nonfloat array = Obj.magic float_array in
+  set_first arr (Obj.magic 42);
+  Obj.magic (get_first arr)
 [%%expect{|
-(apply (field_imm 1 (global Toploop!)) "X/403"
-  (let
-    (x1 =[value<(consts ()) (non_consts ([0: *, value<int>]))>]
-       [0: "first" 1]
-     x2 =[value<(consts ()) (non_consts ([0: *, value<int>]))>]
-       [0: "second" 2])
-    (makeblock 0 x1 x2)))
-module X : sig type t : immutable_data val x1 : t val x2 : t end
+val y : int = 42
 |}]
 
-(* Create an [addrarray] and perform [addr] operations on it. *)
+(* Creating a generic array whose first element is a boxed float produces an
+   unboxed float array (tag [Obj.double_array_tag]). Creating a non-float array
+   should skip this check and produce an ordinary block with tag 0, even if we
+   sneak a float in. *)
 
-let () =
-  let xs = Array.make 4 X.x1 in
-  xs.(1) <- X.x2;
-  xs.(2) <- X.x2;
-  assert (xs.(0) = xs.(3));
-  assert (xs.(1) = xs.(2));
-  assert (not (xs.(0) = xs.(1)))
-;;
+(* If we remove non_float, [make_singleton] detects the float at runtime and sets
+   Double_array_tag (254). *)
 
+let make_singleton : ('a : value non_float) -> 'a array = fun x -> [| x |]
 [%%expect{|
-(let
-  (X =? (apply (field_imm 0 (global Toploop!)) "X/403")
-   *match* =[value<int>]
-     (let (xs =[value<addrarray>] (caml_array_make 4 (field_imm 0 X)))
-       (seq (array.set[addr indexed by int] xs 1 (field_imm 1 X))
-         (array.set[addr indexed by int] xs 2 (field_imm 1 X))
-         (if
-           (caml_equal (array.get[addr indexed by int] xs 0)
-             (array.get[addr indexed by int] xs 3))
-           0 (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 5 2])))
-         (if
-           (caml_equal (array.get[addr indexed by int] xs 1)
-             (array.get[addr indexed by int] xs 2))
-           0 (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 6 2])))
-         (if
-           (not
-             (caml_equal (array.get[addr indexed by int] xs 0)
-               (array.get[addr indexed by int] xs 1)))
-           0 (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 7 2]))))))
-  0)
+val make_singleton : ('a : value non_float). 'a -> 'a array = <fun>
+|}]
+
+let tag : int =
+  let x : t_nonfloat = Obj.magic 1.0 in
+  Obj.tag (Obj.repr (make_singleton x))
+[%%expect{|
+val tag : int = 0
 |}]
