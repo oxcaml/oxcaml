@@ -92,14 +92,33 @@ let low_bits_mask_width (mask : Cmm.expression) =
   | Cconst_natint (n, _) -> width_of n
   | _ -> None
 
-(* [Some (arg, lsb, width)] if [exp land mask] keeps bits [lsb] to [lsb + width
-   - 1] of [arg]. A logical and an arithmetic right shift agree on those bits
-   when [lsb + width <= 64]. *)
+(* [Some (x, lsb, width)] if [exp] is [(x lsl a) asr b] or [(x lsl a) lsr b]
+   with [a <= b], which keeps the [width] bits of [x] from [lsb], sign- or
+   zero-extended. With [a = b], this is a sign or zero extension. *)
+let bitfield_of_shift_pair (exp : Cmm.expression) =
+  match[@ocaml.warning "-fragile-match"] exp with
+  | Cop
+      ( (Casr | Clsr),
+        [Cop (Clsl, [x; Cconst_int (a, _)], _); Cconst_int (b, _)],
+        _ )
+    when 0 < a && a <= b && b < 64 ->
+    Some (x, b - a, 64 - b)
+  | _ -> None
+
+(* [Some (arg, lsb, width)] if [exp land mask] keeps the [width] bits of [arg]
+   from [lsb]. A logical and an arithmetic right shift agree on those bits when
+   [lsb + width <= 64]. If [arg] is itself a bitfield of [x] that contains those
+   bits (for instance a sign extension of the low 32 bits), they are taken from
+   [x] directly. *)
 let bitfield_of_shift (exp : Cmm.expression) ~mask =
   match[@ocaml.warning "-fragile-match"] exp with
   | Cop ((Clsr | Casr), [arg; Cconst_int (lsb, _)], _) -> (
     match low_bits_mask_width mask with
-    | Some width when 0 < lsb && lsb + width <= 64 -> Some (arg, lsb, width)
+    | Some width when 0 < lsb && lsb + width <= 64 -> (
+      match bitfield_of_shift_pair arg with
+      | Some (x, inner_lsb, inner_width) when lsb + width <= inner_width ->
+        Some (x, inner_lsb + lsb, width)
+      | Some _ | None -> Some (arg, lsb, width))
     | Some _ | None -> None)
   | _ -> None
 

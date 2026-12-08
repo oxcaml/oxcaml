@@ -5,8 +5,9 @@
  native;
 *)
 
-(* Bit fields on arm64: a shift and a mask (#8174), or a pair of shifts
-   (#8548), are selected as a single [ubfx] or [sbfx] ([ubfm] or [sbfm]). The
+(* Bit fields on arm64: a shift and a mask (#8174) or a pair of shifts (#8548)
+   is selected as a single [ubfx] or [sbfx] ([ubfm] or [sbfm]), and a field
+   within a sign extension is taken from the unextended value (#8545). The
    program checks every [bf_] function against a reference whose shift amounts
    and masks are opaque, so that the reference is compiled without these
    rewrites; bitfield_extract.run then counts the [ubfm]/[sbfm] and [and]
@@ -71,6 +72,15 @@ external swap32 : int32 -> int32 = "%bswap_int32"
 let[@inline never] bf_int32_store b off x =
   set32 b off (swap32 (Int32.of_int x))
 
+(* The example of #8545: the sign extension of the swapped [int32] does not
+   affect bits 16 to 26, so they are extracted from the [rev] result directly.
+   A field that crosses bit 32 still needs the sign extension. *)
+let[@inline never] bf_swapped_field x =
+  I.logand (I.shift_right_logical (I.of_int32 (swap32 x)) 16) #0x7ffL
+
+let[@inline never] bf_swapped_crossing x =
+  I.logand (I.shift_right_logical (I.of_int32 (swap32 x)) 24) #0xffffL
+
 let o = Sys.opaque_identity
 
 let inputs =
@@ -94,6 +104,19 @@ let check_int name f reference =
       let got = f (o x) and expected = reference x in
       if got <> expected
       then Printf.printf "%s %x: got %x, expected %x\n" name x got expected)
+    inputs
+
+let check_swapped name f ~shift ~mask =
+  List.iter
+    (fun x ->
+      let x = Int64.to_int32 x in
+      let got = I.to_int64 (f (o x)) in
+      let swapped = Int64.of_int32 (swap32 x) in
+      let expected =
+        Int64.logand (Int64.shift_right_logical swapped (o shift)) (o mask)
+      in
+      if not (Int64.equal got expected)
+      then Printf.printf "%s %lx: got %Lx, expected %Lx\n" name x got expected)
     inputs
 
 let check_int32_store () =
@@ -145,5 +168,8 @@ let () =
   check_int "bf_tagged_top" bf_tagged_top (fun x -> tagged ( lsr ) x 56 0x3f);
   check_int "bf_tagged_sparse" bf_tagged_sparse (fun x ->
       tagged ( lsr ) x 8 0x5);
+  check_swapped "bf_swapped_field" bf_swapped_field ~shift:16 ~mask:0x7ffL;
+  check_swapped "bf_swapped_crossing" bf_swapped_crossing ~shift:24
+    ~mask:0xffffL;
   check_int32_store ();
   print_endline "results: ok"

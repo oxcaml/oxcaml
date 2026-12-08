@@ -10,6 +10,8 @@ bf_sext_field: bitfield=1 and=0
 bf_sext_insert: bitfield=2 and=0
 bf_sext_low32: bitfield=1 and=0
 bf_sparse_mask: bitfield=1 and=1
+bf_swapped_crossing: bitfield=2 and=0
+bf_swapped_field: bitfield=1 and=0
 bf_tagged_asr: bitfield=1 and=0
 bf_tagged_middle: bitfield=1 and=0
 bf_tagged_sparse: bitfield=1 and=1
