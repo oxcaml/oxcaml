@@ -87,8 +87,6 @@ let f (p : program) =
         | Let (_, Field (x, _, _)) -> mark_var not_bool_only worklist x
         | Let (_, Closure (_, cont, _)) -> add_cont_edges cont
         | Let (_, (Constant _ | Special _)) -> ()
-        (* Flambda closures are unused by the JavaScript backend; treat
-           conservatively. *)
         | Let (_, Code { cont; _ }) -> add_cont_edges cont
         | Let (_, External_code _) -> ()
         | Let (_, Set_of_closures { function_slots; value_slots }) ->

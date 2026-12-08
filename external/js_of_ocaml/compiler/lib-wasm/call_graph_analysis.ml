@@ -62,8 +62,7 @@ let block_deps ~info ~non_escaping ~ambiguous ~blocks pc =
             | Set_of_closures _
             | Project_function_slot _
             | Project_value_slot _
-            | Apply_code _ ) ) ->
-          Code.flambda_closures_not_supported ~by:"The WebAssembly backend"
+            | Apply_code _ ) ) -> Code.flambda_closures_not_supported ()
       | Let (_, (Prim _ | Block _ | Constant _ | Field _ | Special _))
       | Event _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ -> ())
 
