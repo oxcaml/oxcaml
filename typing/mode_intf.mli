@@ -359,6 +359,10 @@ module type S = sig
       mode variables. (see [Subst.reset_additional_action_id]). *)
   val reset_persistent_id : unit -> unit
 
+  (** Forgets the cached answer to whether mode polymorphism is enabled at
+      [Alpha]. The next mode operation looks it up again. *)
+  val reset_mode_polymorphism_cache : unit -> unit
+
   module Hint = Mode_hint
 
   (** Prints a [pinpoint]. Say "a foo" if [definite] is [false], say "the foo"
