@@ -7,7 +7,7 @@ This file provides guidance to AI agents when working with code in this reposito
 Do not push your changes unless prompted to.
 Always check that your changes build with both (after configuration, see below):
 1. `make -s boot-compiler` - Quick build check
-2. `make -s test` - Full test suite (required before declaring success)
+2. `make -s ci` - Full test suite (required before declaring success)
 
 You are working on the OxCaml compiler, a performance-focused fork of OCaml with Jane Street extensions, including the Flambda 2 optimizer and CFG backend.
 
@@ -39,7 +39,9 @@ make -s fmt                   # Auto-format code (always run before committing)
 make -s test-one TEST=test-dir/path.ml      # Run a single test testsuite/tests/test-dir/path.ml
 make -s test-one DIR=test-dir               # Run all tests in testsuite/tests/test-dir
 make -s promote-one TEST=test-dir/path.ml   # Update expected test output
-make -s test                                # Run all tests
+make -s test                                # Run all tests in testsuite/tests
+make -s runtest                             # Run the Dune-based tests (OxCaml-specific)
+make -s ci                                  # Run the full suite, including runtest and test
 ```
 
 ## Configuration Commands
@@ -62,12 +64,15 @@ Merlin (`external/merlin/`) vendors the compiler's frontend. Any frontend change
 
 ## Development Guidelines
 - Always verify changes build with `make -s boot-compiler`
-- Run `make -s fmt` to ensure code formatting
-- Keep lines under 80 characters
+- Run `make -s fmt` to ensure code formatting. It can exit nonzero on the run
+  where it promotes fixes; rerun it to confirm it's clean
+- Keep lines under 80 characters (check this with `make -s fmt`)
 - Don't add excessive comments unless prompted
 - Don't disable warnings or tests unless prompted
 - Use pattern-matching and functional programming idioms
 - Avoid `assert false` and other unreachable code
+- Start every shell script with `set -eu`, or better `set -euo pipefail` when
+  the script runs under bash (not every `sh` has `pipefail`)
 - Rebuild the project often while using the LSP using `make -s boot-compiler`. When
   you don't rebuild, the LSP may give you stale information from a previous build
 

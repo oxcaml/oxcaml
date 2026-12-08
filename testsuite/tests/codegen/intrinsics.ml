@@ -907,6 +907,14 @@ module Float32 = struct
   external of_int : int -> float32 @@ portable = "%float32ofint"
   external to_int : (float32[@local_opt]) -> int @@ portable = "%intoffloat32"
 
+  external of_bits : (int32[@local_opt]) -> float32 @@ portable =
+    "caml_float32_of_bits_bytecode" "caml_float32_of_bits"
+    [@@unboxed] [@@noalloc] [@@builtin]
+
+  external to_bits : (float32[@local_opt]) -> int32 @@ portable =
+    "caml_float32_to_bits_bytecode" "caml_float32_to_bits"
+    [@@unboxed] [@@noalloc] [@@builtin]
+
   external eq :
     (float32[@local_opt]) -> (float32[@local_opt]) -> bool
     @@ portable = "%eqfloat32"
@@ -963,6 +971,10 @@ module Float32_u = struct
     of_float32 (Float32.of_int x)
   let[@inline always] to_int x =
     Float32.to_int (to_float32 x)
+  let[@inline always] of_bits x =
+    of_float32 (Float32.of_bits (Int32_u.to_int32 x))
+  let[@inline always] to_bits x =
+    Int32_u.of_int32 (Float32.to_bits (to_float32 x))
   let[@inline always] eq x y =
     Float32.eq (to_float32 x) (to_float32 y)
   let[@inline always] lt x y =

@@ -39,13 +39,17 @@ module Float_arg_helper = Arg_helper.Make (struct
   module Value = Numbers.Float
 end)
 
-type open_arg =
+type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
+  | Open_global of string
+  | Bind of string * string
 
-let objfiles = ref ([] : string list)   (* .cmo and .cma files *)
-and ccobjs = ref ([] : string list)     (* .o, .a, .so and -cclib -lxxx *)
-and dllibs = ref ([] : string list)     (* .so and -dllib -lxxx *)
+let objfiles = ref ([] : string list)         (* .cmo and .cma files *)
+and ccobjs = ref ([] : string list)           (* .o, .a, .so and -cclib -lxxx *)
+and dllibs = ref ([] : (suffixed:bool * string) list)
+                                              (* .so, -dllib -lxxx and
+                                                 -dllib-suffixed -lxxx *)
 
 let cmi_file = ref None
 
@@ -95,6 +99,7 @@ and include_manifests = ref ([] : string list) (* -I-manifest *)
 and hidden_include_manifests = ref ([] : string list) (* -H-manifest *)
 and hidden_include_files = (* -H-file, -Hx-file *)
   ref ([] : hidden_include_file list)
+and standard_library_default = ref None (* -set-runtime-default *)
 and no_std_include = ref false          (* -nostdlib *)
 and no_cwd = ref false                  (* -nocwd *)
 and print_types = ref false             (* -i *)
@@ -172,9 +177,16 @@ and noprompt = ref false                (* -noprompt *)
 and nopromptcont = ref false            (* -nopromptcont *)
 and init_file = ref (None : string option)   (* -init *)
 and noinit = ref false                  (* -noinit *)
-and open_args = ref ([] : open_arg list) (* -open / -open-cmi(-x) *)
+and scope_args = ref ([] : scope_arg list)
+    (* -open / -open-cmi(-x) / -open-global / -bind *)
 and use_prims = ref ""                  (* -use-prims ... *)
 and use_runtime = ref ""                (* -use-runtime ... *)
+and target_bindir =                     (* -launch-method ... *)
+  ref Config.target_bindir
+and launch_method =
+  ref Config.launch_method
+and search_method =                     (* -runtime-search ... *)
+  ref Config.search_method
 and plugin = ref false                  (* -plugin ... *)
 and principal = ref false               (* -principal *)
 and real_paths = ref true               (* -short-paths *)
@@ -224,6 +236,9 @@ let keyword_edition: string option ref = ref None
 
 let syntax_quotations = ref Config.syntax_quotations
                                         (* -[no-]syntax-quotations *)
+
+let legacy_mode_syntax = ref Config.legacy_mode_syntax
+                                        (* -[no-]legacy-mode-syntax *)
 
 let keep_asm_file = ref false           (* -S *)
 let optimize_for_speed = ref true       (* -compact *)

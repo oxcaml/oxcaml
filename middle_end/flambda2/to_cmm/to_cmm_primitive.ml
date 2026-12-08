@@ -1237,6 +1237,13 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
       | Unboxed_float64_as_unboxed_int64 -> C.float_as_int64 ~dbg arg
     in
     None, res, cmm
+  | Reinterpret_32_bit_word reinterpret ->
+    let cmm =
+      match reinterpret with
+      | Unboxed_int32_as_unboxed_float32 -> C.int32_as_float32 ~dbg arg
+      | Unboxed_float32_as_unboxed_int32 -> C.float32_as_int32 ~dbg arg
+    in
+    None, res, cmm
   | Reinterpret_boxed_vector -> None, res, arg
   | Unbox_number kind -> None, res, unbox_number ~dbg kind arg
   | Untag_immediate -> Some (Env.Untag arg), res, C.untag_int arg dbg
@@ -1301,15 +1308,16 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
        and the fact that they will be forbidden entirely in OCaml 5. *)
     ( None,
       res,
-      C.ite
-        (C.or_int
-           (C.and_int arg (C.int 1 ~dbg) dbg)
-           (C.eq arg (C.int 0 ~dbg) ~dbg)
-           dbg)
-        ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
-        ~then_annots:Branch_annotations.default
-        ~else_:(C.eq (C.get_tag arg dbg) (C.int Obj.double_tag ~dbg) ~dbg)
-        ~else_dbg:dbg ~else_annots:Branch_annotations.default )
+      C.bind "arg" arg (fun arg ->
+          C.ite
+            (C.or_int
+               (C.and_int arg (C.int 1 ~dbg) dbg)
+               (C.eq arg (C.int 0 ~dbg) ~dbg)
+               dbg)
+            ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
+            ~then_annots:Branch_annotations.default
+            ~else_:(C.eq (C.get_tag arg dbg) (C.int Obj.double_tag ~dbg) ~dbg)
+            ~else_dbg:dbg ~else_annots:Branch_annotations.default) )
   | Is_flat_float_array ->
     None, res, C.eq ~dbg (C.get_tag arg dbg) (C.floatarray_tag dbg)
   | End_region { ghost = false } | End_try_region { ghost = false } ->
@@ -1409,7 +1417,7 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       if KS.must_be_gc_scannable kind
       then
         (* x = base, y = byte offset, z = new value *)
-        let write_into_block =
+        let write_into_block x =
           match mode with
           | Heap ->
             let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
@@ -1424,14 +1432,18 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
            NULL, in which case byte_offset is a pointer we store to directly.
            See comment under [Write_offset] in [flambda_primitive.mli]. *)
         match write_offset_kind with
-        | Into_block -> write_into_block
+        | Into_block -> write_into_block x
         | Into_block_or_off_heap ->
-          let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
-          C.ite ~dbg base_is_null
-            ~then_:(C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
-            ~else_:write_into_block ~then_dbg:dbg ~else_dbg:dbg
-            ~then_annots:Branch_annotations.default
-            ~else_annots:Branch_annotations.default
+          (* The base is used both in the test and in one of the arms, so it is
+             bound. *)
+          C.bind "base" x (fun x ->
+              let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
+              C.ite ~dbg base_is_null
+                ~then_:
+                  (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
+                ~else_:(write_into_block x) ~then_dbg:dbg ~else_dbg:dbg
+                ~then_annots:Branch_annotations.default
+                ~else_annots:Branch_annotations.default)
       else
         let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
         C.store ~dbg memory_chunk Assignment ~addr ~new_value:z

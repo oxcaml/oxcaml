@@ -178,12 +178,11 @@ end = struct
       (Path.Cwd_relative.to_string path)
       (fun ic ->
         let rec loop () =
-          try
-            let line = String.trim (input_line ic) in
-            f line;
+          match In_channel.input_line ic with
+          | Some line ->
+            f (String.trim line);
             loop ()
-          with
-          | End_of_file -> ()
+          | None -> ()
         in
         loop ())
   ;;

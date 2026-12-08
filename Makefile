@@ -41,6 +41,9 @@ CLEAN_FILES = \
   oc_cflags.sexp \
   oc_cppflags.sexp \
   sharedlib_cflags.sexp \
+  build_map_cflags.sexp \
+  build_map_ccopt.sexp \
+  bytecode_launcher_flags_oxcaml.sexp \
   .rsync-output \
   .rsync-output-compare \
   ocamlc \
@@ -67,6 +70,7 @@ DISTCLEAN_FILES = \
   ocamltest/ocamltest_unix.ml \
   utils/config.common.ml \
   utils/config.generated.ml \
+  utils/config.fixed_libdir.ml \
   compilerlibs/META \
   external/ocaml-jit/lib/META \
   otherlibs/dynlink/dynlink_cmo_format.mli \
@@ -82,6 +86,7 @@ DISTCLEAN_FILES = \
   runtime/caml/m.h \
   runtime/caml/s.h \
   runtime/caml/version.h \
+  runtime/ld.conf \
   $(wildcard otherlibs/*/META)
 
 ifdef dune
@@ -122,8 +127,14 @@ distclean: clean
 	  rm -rf -- $$dirs; \
 	  rm -f -- $(DISTCLEAN_FILES)
 
-$(ocamldir)/duneconf/ox-extra.inc:
-	echo > $@
+# With a relative libdir, the boot compiler's target bindir is its own
+# directory, so the bytecode executables it links in the main context (e.g. the
+# tests of js_of_ocaml) expect the runtime alongside it. On Linux, that is
+# _build/default, as the symlinks of _build/_bootinstall are resolved.
+$(ocamldir)/duneconf/ox-extra.inc: Makefile Makefile.build_config
+	echo '(rule (alias runtime_all)' \
+	     '(enabled_if (= %{context_name} "default"))' \
+	     '(action (copy runtime/ocamlrun $(RUNTIME_NAME))))' > $@
 
 # Whether make test also runs the testsuite under JSIR (ocamlopt -target
 # js_of_ocaml and -target wasm_of_ocaml), which needs js_of_ocaml and
@@ -193,12 +204,18 @@ hacking-runtest: _build/_bootinstall
 test-tools: boot-compiler
 	$(dune) build $(ws_main) @middle_end/flambda2/tests/tools/all
 
+.PHONY: boot-test-tools
+boot-test-tools: boot-compiler
+	$(dune) build @middle_end/flambda2/tests/tools/all
+
 ARCHES=amd64 arm64
 .PHONY: check_all_arches
 check_all_arches: _build/_bootinstall
+	STATUS=0; \
 	for arch in $(ARCHES); do \
-	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma; \
-	done
+	  ARCH=$$arch $(dune) build $(ws_boot) ocamloptcomp.cma || STATUS=1; \
+	done; \
+	exit $$STATUS
 
 # Compare the OxCaml installation tree against the upstream one.
 

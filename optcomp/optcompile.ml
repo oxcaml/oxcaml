@@ -159,7 +159,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
     match start_from with
     | Parsing ->
       let backend info
-          ({ structure; coercion; argument_interface; _ } :
+          ({ structure; coercion; argument_interface; _ } as impl :
             Typedtree.implementation) =
         let argument_coercion =
           match argument_interface with
@@ -167,6 +167,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
             Some ai_coercion_from_primary
           | None -> None
         in
+        Compilenv.set_laws (Laws_gen.generate ~unit:info.module_name impl);
         let typed = structure, coercion, argument_coercion in
         if not (Config.flambda || Config.flambda2) then Clflags.set_oclassic ();
         compile_from_typed info typed ~keep_symbol_tables
@@ -299,8 +300,6 @@ let native unix
           (Direct_to_cmm (lambda_to_cmm ~machine_width ~keep_symbol_tables))
         ~sourcefile ~prefixname ~ppf_dump program
 
-    let extra_load_paths_for_eval = ["unix"; "compiler-libs"; "ocaml-jit"]
-
     (* These are the dependencies of otherlibs/eval. *)
     let extra_libraries_for_eval =
       [ "unix/unix";
@@ -314,11 +313,19 @@ let native unix
     let support_files_for_eval () =
       List.map (fun lib -> lib ^ ext_flambda_lib) extra_libraries_for_eval
 
+    (* Add the directories in which the support libraries are found, so that
+       their C stubs, and the .cmi and .cmx files needed for quotes, come from
+       the same place as the libraries themselves. A library which cannot be
+       found is reported when the linker reads it. *)
     let set_load_path_for_eval () =
-      List.iter
-        (fun lib ->
-          Load_path.add_dir
-            { visibility = Visible; cmx_guaranteed = true }
-            (Misc.expand_directory Config.standard_library ("+" ^ lib)))
-        extra_load_paths_for_eval
+      support_files_for_eval ()
+      |> List.filter_map (fun file ->
+          match Load_path.find file with
+          | path -> Some (Filename.dirname path)
+          | exception Not_found -> None)
+      |> List.fold_left
+           (fun dirs dir -> if List.mem dir dirs then dirs else dirs @ [dir])
+           []
+      |> List.iter
+           (Load_path.add_dir { visibility = Visible; cmx_guaranteed = true })
   end) : S)

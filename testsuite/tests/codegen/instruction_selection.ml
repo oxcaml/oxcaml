@@ -349,13 +349,21 @@ int64_to_int63:
   ret
 |}]
 
+let int63_roundtrip x =
+  reinterpret_unboxed_int64_as_tagged_int63
+    (reinterpret_tagged_int63_as_unboxed_int64 x)
+[%%expect_asm X86_64{|
+int63_roundtrip:
+  ret
+|}]
+
 let pause () = cpu_relax ()
 [%%expect_asm X86_64{|
 pause:
   subq  $8, %rsp
   pause
   cmpq  (%r14), %r15
-  jbe   <hidden GC jump pad>
+  jb    <hidden GC jump pad>
 .L0:
   movl  $1, %eax
   addq  $8, %rsp

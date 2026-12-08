@@ -291,6 +291,14 @@ let mk_reorder_blocks_random f =
       "<seed> Randomly reorder basic blocks in every function, using the \
        provided seed (intended for testing, off by default)." )
 
+let mk_align_loops f =
+  ( "-align-loops",
+    Arg.Unit f,
+    " Align loop headers to a 16-byte boundary (amd64 only)" )
+
+let mk_no_align_loops f =
+  ("-no-align-loops", Arg.Unit f, " Do not align loop headers (default)")
+
 let mk_module_entry_functions_section f =
   if Config.function_sections then
     ( "-module-entry-functions-section",
@@ -458,6 +466,12 @@ let mk_ssa_simplify f =
 
 let mk_no_ssa_simplify f =
   ("-no-ssa-simplify", Arg.Unit f, " Disable the SSA simplification pass")
+
+let mk_ssa_sink f =
+  ("-ssa-sink", Arg.Unit f, " Run the SSA sinking pass (EXPERIMENTAL)")
+
+let mk_no_ssa_sink f =
+  ("-no-ssa-sink", Arg.Unit f, " Disable the SSA sinking pass")
 
 let mk_ssa_validate f =
   ( "-ssa-validate",
@@ -1531,6 +1545,8 @@ module type Oxcaml_options = sig
   val no_cfg_copy_propagation : unit -> unit
   val experimental_optimizations : unit -> unit
   val reorder_blocks_random : int -> unit
+  val align_loops : unit -> unit
+  val no_align_loops : unit -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit
@@ -1562,6 +1578,8 @@ module type Oxcaml_options = sig
   val no_use_ssa : unit -> unit
   val ssa_simplify : unit -> unit
   val no_ssa_simplify : unit -> unit
+  val ssa_sink : unit -> unit
+  val no_ssa_sink : unit -> unit
   val ssa_validate : unit -> unit
   val no_ssa_validate : unit -> unit
   val internal_assembler : unit -> unit
@@ -1755,6 +1773,8 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_no_cfg_copy_propagation F.no_cfg_copy_propagation;
       mk_experimental_optimizations F.experimental_optimizations;
       mk_reorder_blocks_random F.reorder_blocks_random;
+      mk_align_loops F.align_loops;
+      mk_no_align_loops F.no_align_loops;
       mk_module_entry_functions_section F.module_entry_functions_section;
       mk_dasm_comments F.dasm_comments;
       mk_dno_asm_comments F.dno_asm_comments;
@@ -1777,7 +1797,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_disable_poll_insertion F.disable_poll_insertion;
       mk_enable_poll_insertion F.enable_poll_insertion;
       mk_symbol_visibility_protected F.symbol_visibility_protected;
-      mk_no_symbol_visibility_protected F.symbol_visibility_protected;
+      mk_no_symbol_visibility_protected F.no_symbol_visibility_protected;
       mk_long_frames F.long_frames;
       mk_no_long_frames F.no_long_frames;
       mk_debug_long_frames_threshold F.long_frames_threshold;
@@ -1788,6 +1808,8 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_no_use_ssa F.no_use_ssa;
       mk_ssa_simplify F.ssa_simplify;
       mk_no_ssa_simplify F.no_ssa_simplify;
+      mk_ssa_sink F.ssa_sink;
+      mk_no_ssa_sink F.no_ssa_sink;
       mk_ssa_validate F.ssa_validate;
       mk_no_ssa_validate F.no_ssa_validate;
       mk_internal_assembler F.internal_assembler;
@@ -2147,6 +2169,8 @@ module Oxcaml_options_impl = struct
 
   let cfg_copy_propagation = set' Oxcaml_flags.cfg_copy_propagation
   let no_cfg_copy_propagation = clear' Oxcaml_flags.cfg_copy_propagation
+  let align_loops = set' Oxcaml_flags.align_loops
+  let no_align_loops = clear' Oxcaml_flags.align_loops
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed
@@ -2246,6 +2270,8 @@ module Oxcaml_options_impl = struct
   let no_use_ssa = clear' Oxcaml_flags.use_ssa
   let ssa_simplify = set' Oxcaml_flags.ssa_simplify
   let no_ssa_simplify = clear' Oxcaml_flags.ssa_simplify
+  let ssa_sink = set' Oxcaml_flags.ssa_sink
+  let no_ssa_sink = clear' Oxcaml_flags.ssa_sink
   let ssa_validate = set' Oxcaml_flags.ssa_validate
   let no_ssa_validate = clear' Oxcaml_flags.ssa_validate
   let internal_assembler = set' Oxcaml_flags.internal_assembler
@@ -2530,9 +2556,11 @@ module Oxcaml_options_impl = struct
     x86_peephole_optimize ();
     regalloc_param "BIT_MATRIX_THRESHOLD:8192";
     regalloc_param "IRC_INTERF_THRESHOLD:4096";
+    regalloc_param "SPLIT_REMATERIALIZE:on";
     cfg_merge_blocks ();
     cfg_value_propagation_flow ();
-    use_ssa ()
+    use_ssa ();
+    align_loops ()
 end
 
 module type Debugging_options = sig
@@ -2680,6 +2708,7 @@ module Extra_params = struct
     match name with
     | "use-ssa" -> set' Oxcaml_flags.use_ssa
     | "ssa-simplify" -> set' Oxcaml_flags.ssa_simplify
+    | "ssa-sink" -> set' Oxcaml_flags.ssa_sink
     | "ssa-validate" -> set' Oxcaml_flags.ssa_validate
     | "internal-assembler" -> set' Oxcaml_flags.internal_assembler
     | "verify-binary-emitter" -> set' Oxcaml_flags.verify_binary_emitter
@@ -2751,6 +2780,7 @@ module Extra_params = struct
         true
     | "reorder-blocks-random" ->
         set_int_option' Oxcaml_flags.reorder_blocks_random
+    | "align-loops" -> set' Oxcaml_flags.align_loops
     | "module-entry-functions-section" ->
         set' Oxcaml_flags.module_entry_functions_section
     | "heap-reduction-threshold" ->

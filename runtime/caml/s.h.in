@@ -72,6 +72,8 @@
 
 #undef HAS_TIMES
 
+#undef HAS_STRLCPY
+
 #undef HAS_SECURE_GETENV
 
 #undef HAS___SECURE_GETENV
@@ -133,6 +135,10 @@
 #undef HAS_SETTHREADDESCRIPTION
 
 #undef HAS_DECL_SETTHREADDESCRIPTION
+
+#undef HAS_LIBGEN_H
+
+/* Define HAS_LIBGEN_H if you have /usr/include/libgen.h. */
 
 #undef HAS_DIRENT
 

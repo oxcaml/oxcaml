@@ -23,6 +23,7 @@ val print_version_and_library : string -> 'a
 val print_version_string : unit -> 'a
 val print_standard_library : unit -> 'a
 val fatal : string -> 'a
+val fatalf : ('a, unit, string, 'b) format4 -> 'a
 
 val first_ccopts : string list ref
 val first_ppx : string list ref
@@ -58,6 +59,12 @@ val check_int : Format.formatter -> string -> string -> int option
 val check_relative_path :
   on_error:(string -> unit) -> string -> string -> string option
 
+(* [unit_arg ~flag s] and [module_name_arg ~flag s] are [s] if it is a module
+   name, as the parser accepts in [module <name> = ...]. Both raise [Arg.Bad]
+   otherwise, naming what [flag] expects. *)
+val unit_arg : flag:string -> string -> string
+val module_name_arg : flag:string -> string -> string
+
 (* Deferred actions of the compiler, while parsing arguments *)
 
 type deferred_action =
@@ -66,7 +73,7 @@ type deferred_action =
   | ProcessCFile of string
   | ProcessOtherFile of string
   | ProcessObjects of string list
-  | ProcessDLLs of string list
+  | ProcessDLLs of bool * string list
 
 val c_object_of_filename : string -> string
 
@@ -91,3 +98,6 @@ val process_deferred_actions :
 *)
 val parse_arguments : ?current:(int ref)
       -> string array ref -> Arg.anon_fun -> string -> unit
+
+(** Validate a single -set-runtime-default parameter specification. *)
+val parse_runtime_parameter : string -> unit
