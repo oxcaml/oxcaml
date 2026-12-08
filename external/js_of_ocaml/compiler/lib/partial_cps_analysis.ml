@@ -53,9 +53,6 @@ let add_tail_dep deps x y =
       (fun s -> Some (Var.Set.add x (Option.value ~default:Var.Set.empty s)))
       !deps
 
-let flambda_closures_not_supported () =
-  Code.flambda_closures_not_supported ~by:"The CPS transformation"
-
 let rec block_iter_last ~f l =
   match l with
   | [] -> ()

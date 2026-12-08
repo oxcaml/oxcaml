@@ -719,11 +719,7 @@ let link_and_pack ?(standalone = true) ?(wrap_with_fun = `Iife) ?(link = `No) p 
   |> check_js
 
 let check_flambda_closures p =
-  if Code.uses_flambda_closures p
-  then
-    match Config.target () with
-    | `JavaScript -> Code.flambda_closures_not_supported ~by:"The JavaScript backend"
-    | `Wasm -> Code.flambda_closures_not_supported ~by:"The WebAssembly backend"
+  if Code.uses_flambda_closures p then Code.flambda_closures_not_supported ()
 
 let optimize ~shapes ~profile ~keep_flow_data p =
   check_flambda_closures p;

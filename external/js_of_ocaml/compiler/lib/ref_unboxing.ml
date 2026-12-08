@@ -176,7 +176,7 @@ let f p =
           | Let (_, Closure (_, (pc', _), _)) ->
               traverse [] (max_depth + 1) (max_depth + 1) pc' pc'
           | Let (_, Code { cont = pc', _; _ }) ->
-              (* Deferred until toplevel traversal finishes (see below). *)
+              (* Deferred until toplevel traversal finishes. *)
               code_bodies := pc' :: !code_bodies
           | Let (_, Field (x, 0, Non_float)) -> ignore (check_field_access depth x)
           | Offset_ref (x, _) ->
