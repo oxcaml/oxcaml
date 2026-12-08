@@ -333,10 +333,6 @@ module Value = struct
         { packed : bool;
           elems : t list
         }
-    | Blockaddress of
-        { func : Ident.t;
-          block : Ident.t
-        }
 
   and t = Type.t * contents
 
@@ -345,10 +341,14 @@ module Value = struct
   let get_ident_exn (_, contents) =
     match contents with
     | Ident ident -> ident
-    | Immediate _ | Blockaddress _ | Struct_constant _ ->
-      fail "Value.get_ident_exn"
+    | Immediate _ | Struct_constant _ -> fail "Value.get_ident_exn"
 
   let get_contents (_, contents) = contents
+
+  let is_constant (_, contents) =
+    match contents with
+    | Immediate _ | Struct_constant _ | Ident (Global _) -> true
+    | Ident (Local _) -> false
 
   let of_ident ~typ ident = typ, Ident ident
 
@@ -407,8 +407,6 @@ module Value = struct
         (Format.asprintf "getelementptr (i8, ptr %a, i64 %d)" Ident.pp_t
            (Ident.global symbol) offset) )
 
-  let blockaddress ~func ~block = Type.ptr, Blockaddress { func; block }
-
   let rec pp_contents ppf contents =
     let open Format in
     match contents with
@@ -417,7 +415,7 @@ module Value = struct
     | Struct_constant { packed; elems } ->
       let pp_elem ppf t =
         match get_contents t with
-        | Ident _ | Immediate _ | Blockaddress _ -> pp_t ppf t
+        | Ident _ | Immediate _ -> pp_t ppf t
         | Struct_constant _ ->
           fail_msg ~name:"Value.pp_value" "struct constants cannot nest"
       in
@@ -425,8 +423,6 @@ module Value = struct
       fprintf ppf "%s%a%s" left
         (pp_print_list ~pp_sep:pp_comma pp_elem)
         elems right
-    | Blockaddress { func; block } ->
-      fprintf ppf "blockaddress(%a, %a)" Ident.pp_t func Ident.pp_t block
 
   and pp_t ppf (typ, contents) =
     Format.fprintf ppf "%a %a" Type.pp_t typ pp_contents contents
@@ -438,7 +434,6 @@ module Fn_attr = struct
     | Gc of string
     | Gc_leaf_function
     | Noinline
-    | Returns_twice
     | Statepoint_id of int
     | Frame_pointer of bool
 
@@ -447,7 +442,6 @@ module Fn_attr = struct
     | Gc s -> Format.sprintf {|gc "%s"|} s
     | Gc_leaf_function -> {|"gc-leaf-function"="true"|}
     | Noinline -> "noinline"
-    | Returns_twice -> "returns_twice"
     | Statepoint_id i -> Format.sprintf {|"statepoint-id"="%d"|} i
     | Frame_pointer true -> {|"frame-pointer"="all"|}
     | Frame_pointer false -> {|"frame-pointer"="none"|}
@@ -459,8 +453,7 @@ module Fn_attr = struct
   let to_string t = Format.asprintf "%a" pp_t t
 
   let order = function
-    | Cold | Gc_leaf_function | Noinline | Returns_twice | Statepoint_id _
-    | Frame_pointer _ ->
+    | Cold | Gc_leaf_function | Noinline | Statepoint_id _ | Frame_pointer _ ->
       0
     | Gc _ -> 10
   (* [Gc] is not really an attribute, so it must occur after all attributes. It
@@ -491,8 +484,7 @@ module Calling_conventions = struct
 
   let to_string = function
     | Default -> ""
-    | Oxcaml ->
-      if Config.with_frame_pointers then "oxcaml_fpcc" else "oxcaml_nofpcc"
+    | Oxcaml -> "oxcamlcc"
     | Oxcaml_c_call -> "oxcaml_ccc"
     | Oxcaml_c_call_stack_args -> "oxcaml_c_stackcc"
     | Oxcaml_alloc -> "oxcaml_alloccc"
@@ -540,6 +532,11 @@ module Instruction = struct
     | Atomicrmw_or
     | Atomicrmw_xor
     | Atomicrmw_xchg
+
+  type tail =
+    | Musttail
+    | Notail
+    | May_tail
 
   type convert_op =
     (* Int *)
@@ -796,8 +793,11 @@ module Instruction = struct
           res_type : Type.Or_void.t;
           attrs : Fn_attr.t list;
           cc : Calling_conventions.t;
-          musttail : bool
+          tail : tail;
+          bundles : operand_bundle list;
+          invoke : invoke option
         }
+    | Landingpad of Type.t
     | Inline_asm of
         { asm : string;
           constraints : string;
@@ -806,6 +806,16 @@ module Instruction = struct
           sideeffect : bool;
           attrs : Fn_attr.t list
         }
+
+  and invoke =
+    { normal : Value.t;
+      unwind : Value.t
+    }
+
+  and operand_bundle =
+    { tag : string;
+      inputs : Value.t list
+    }
 
   type t =
     { op : op;
@@ -845,6 +855,7 @@ module Instruction = struct
     (* Control flow *)
     | Select { ifso; _ } -> Some (Value.get_type ifso)
     | Call { res_type; _ } -> res_type
+    | Landingpad typ -> Some typ
     | Inline_asm { res_type; _ } -> res_type
 
   let with_res op ident =
@@ -955,12 +966,30 @@ module Instruction = struct
     assert' "select" (Type.equal ifso_type ifnot_type);
     Select { cond; ifso; ifnot }
 
-  let call ~func ~args ~res_type ~attrs ~cc ~musttail =
+  let call ?(bundles = []) ~func ~args ~res_type ~attrs ~cc ~tail () =
     (* Statepoint insertion breaks musttail checks. We can't mark them as GC
        leaves here, as LLVM might inline them to a position where they aren't
        tail calls anymore and we'd need a statepoint there. So, we make LLVM
        skip `musttail` calls instead. *)
-    Call { func; args; res_type; attrs; cc; musttail }
+    Call { func; args; res_type; attrs; cc; tail; bundles; invoke = None }
+
+  let invoke ?(bundles = []) ~func ~args ~res_type ~attrs ~cc ~normal ~unwind ()
+      =
+    assert' "invoke" (Value.get_type normal |> Type.(equal label));
+    assert' "invoke" (Value.get_type unwind |> Type.(equal label));
+    Call
+      { func;
+        args;
+        res_type;
+        attrs;
+        cc;
+        tail = May_tail (* invokes are never tail calls *);
+        bundles;
+        invoke = Some { normal; unwind }
+      }
+
+  (* Landing pads only run cleanups: handlers are entered by branching. *)
+  let landingpad typ = Landingpad typ
 
   let inline_asm ~args ~res_type ~asm ~constraints ~sideeffect =
     (* Similarly, it makes no sense to put statepoints for inline asm. *)
@@ -1050,16 +1079,39 @@ module Instruction = struct
     | Select { cond; ifso; ifnot } ->
       ins_res "select %a, %a, %a" Value.pp_t cond Value.pp_t ifso Value.pp_t
         ifnot
-    | Call { func; args; res_type; attrs; cc; musttail } -> (
+    | Call { func; args; res_type; attrs; cc; tail; bundles; invoke } -> (
+      let pp_bundle ppf { tag; inputs } =
+        fprintf ppf "\"%s\"(%a)" tag
+          (pp_print_list ~pp_sep:pp_comma Value.pp_t)
+          inputs
+      in
+      let pp_bundles ppf = function
+        | [] -> ()
+        | bundles ->
+          fprintf ppf " [ %a ]"
+            (pp_print_list ~pp_sep:pp_comma pp_bundle)
+            bundles
+      in
+      let pp_invoke ppf { normal; unwind } =
+        fprintf ppf " to %a unwind %a" Value.pp_t normal Value.pp_t unwind
+      in
       let pp_call ppf () =
-        fprintf ppf "%acall %a %a %a(%a) %a" (pp_str_if "musttail ") musttail
+        fprintf ppf "%s%s %a %a %a(%a) %a%a%a"
+          (match tail with
+          | Musttail -> "musttail "
+          | Notail -> "notail "
+          | May_tail -> "")
+          (if Option.is_some invoke then "invoke" else "call")
           Calling_conventions.pp_t cc Type.Or_void.pp_t res_type Ident.pp_t func
           (pp_print_list ~pp_sep:pp_comma Value.pp_t)
-          args Fn_attr.pp_t_list attrs
+          args Fn_attr.pp_t_list attrs pp_bundles bundles
+          (pp_print_option pp_invoke)
+          invoke
       in
       match res with
       | Some _ -> ins_res "%a" pp_call ()
       | None -> ins "%a" pp_call ())
+    | Landingpad typ -> ins_res "landingpad %a cleanup" Type.pp_t typ
     | Inline_asm { args; res_type; asm; constraints; sideeffect; attrs } -> (
       let pp_call ppf () =
         fprintf ppf {|call %a asm %a "%s", "%s"(%a) %a|} Type.Or_void.pp_t
@@ -1089,6 +1141,7 @@ module Function = struct
       res : Type.Or_void.t;
       cc : Calling_conventions.t;
       attrs : Fn_attr.t list;
+      personality : string option;
       private_ : bool;
       dbg : Debuginfo.t;
       mutable body_rev : slot list
@@ -1101,7 +1154,8 @@ module Function = struct
 
   let add_comment t comment = t.body_rev <- Comment comment :: t.body_rev
 
-  let pp_t ppf { name; args; res; cc; attrs; private_; dbg; body_rev } =
+  let pp_t ppf
+      { name; args; res; cc; attrs; personality; private_; dbg; body_rev } =
     let open Format in
     (* Definition line *)
     do_if_comments_enabled (fun () ->
@@ -1112,9 +1166,14 @@ module Function = struct
       pp_print_list ~pp_sep:pp_comma (fun ppf (typ, ident) ->
           fprintf ppf "%a %a" Type.pp_t typ Ident.pp_t ident)
     in
-    pp_line ppf "define %a %a %a %a(%a) %a {" pp_private ()
+    let pp_personality =
+      pp_print_option (fun ppf personality ->
+          fprintf ppf " personality ptr %a" Ident.pp_t
+            (Ident.global personality))
+    in
+    pp_line ppf "define %a %a %a %a(%a) %a%a {" pp_private ()
       Calling_conventions.pp_t cc Type.Or_void.pp_t res Ident.pp_t name pp_args
-      args Fn_attr.pp_t_list attrs;
+      args Fn_attr.pp_t_list attrs pp_personality personality;
     (* Body *)
     let body = List.rev body_rev in
     List.iter
@@ -1135,7 +1194,7 @@ module Function = struct
         funcdef : funcdef
       }
 
-    let create ~name ~args ~res ~cc ~attrs ~dbg ~private_ =
+    let create ?personality ~name ~args ~res ~cc ~attrs ~dbg ~private_ () =
       let ident_gen = Ident.Gen.create () in
       let name = Ident.global name in
       let args =
@@ -1145,7 +1204,16 @@ module Function = struct
          entry label. *)
       Ident.Gen.get_fresh ident_gen |> ignore;
       let funcdef =
-        { name; args; res; cc; attrs; private_; dbg; body_rev = [] }
+        { name;
+          args;
+          res;
+          cc;
+          attrs;
+          personality;
+          private_;
+          dbg;
+          body_rev = []
+        }
       in
       { ident_gen; funcdef }
 

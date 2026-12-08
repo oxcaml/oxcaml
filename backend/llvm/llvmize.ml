@@ -68,21 +68,8 @@ let not_implemented_basic = not_implemented_aux Printcfg.basic
 
 let not_implemented_terminator = not_implemented_aux Printcfg.terminator
 
-type c_call_wrapper =
-  { args : LL.Type.t list;
-    res : LL.Type.t list;
-    c_fun_name : string
-  }
-
-type trap_block_info =
-  { trap_block : LL.Value.t;
-    stacksave_ptr : LL.Value.t;
-    exn_bucket : LL.Value.t;
-    recover_rbp_asm_ident : LL.Ident.t;
-    recover_rbp_var_ident : LL.Ident.t
-  }
-
-(* Where [Reg.t]s map to in the IR *)
+(* Where [Reg.t]s map to in the IR. Every access to a slot uses the type of its
+   register. *)
 module Slot = struct
   type t =
     | Alloca of LL.Value.t
@@ -93,21 +80,34 @@ end
 module Fun_info = struct
   type t =
     { emitter : LL.Function.Emitter.t;
+      params : Reg.t array; (* The function's parameters, at their locations *)
       slots : Slot.t Reg.Tbl.t;
-      trap_blocks : trap_block_info Label.Tbl.t
-          (* Identifiers created during a [Pushtrap] instruction needed for
-             [Poptrap] and trap handler entry *)
+      trap_blocks : LL.Value.t Label.Tbl.t; (* [prev_trap; handler_addr] *)
+      mutable extcall_stack_args_buffer : LL.Value.t option
+          (* Buffer for the stack arguments of C calls *)
     }
 
-  let create emitter =
-    { emitter; slots = Reg.Tbl.create 0; trap_blocks = Label.Tbl.create 0 }
+  let create emitter ~params =
+    { emitter;
+      params;
+      slots = Reg.Tbl.create 0;
+      trap_blocks = Label.Tbl.create 0;
+      extcall_stack_args_buffer = None
+    }
 
   let slot t reg =
     match Reg.Tbl.find_opt t.slots reg with
     | Some slot -> slot
     | None -> fail_msg ~name:"Fun_info.slot" "no slot for %a" Printreg.reg reg
 
+  let has_slot t reg = Reg.Tbl.mem t.slots reg
+
   let add_slot t reg slot = Reg.Tbl.add t.slots reg slot
+
+  let trap_block t label =
+    match Label.Tbl.find_opt t.trap_blocks label with
+    | Some trap_block -> trap_block
+    | None -> fail_msg ~name:"Fun_info.trap_block" "unknown handler"
 end
 
 type t =
@@ -132,22 +132,21 @@ type t =
            that external functions are treated as symbols and are not declared
            to avoid type mismatches, but intrinsics must be declared with their
            signatures. *)
-    mutable c_call_wrappers : c_call_wrapper String.Map.t;
-        (* Wrappers for noalloc C calls. This is currently needed since
-           manipulating the stack inline is broken. *)
-    mutable all_trap_blocks : trap_block_info list;
-    mutable module_asm : string list
+    mutable uses_personality : bool;
+    mutable frame_info_rev : int list list;
+        (* The lengths of the blocks allocated by each call to the GC, latest
+           first. See [statepoint_id_attr]. *)
+    mutable num_frame_info : int
   }
-
-(* current_fun_info interface *)
 
 let get_fun_info t =
   match t.current_fun_info with
   | Some fun_info -> fun_info
   | None -> fail_msg ~name:"get_fun_info" "not_available"
 
-let reset_fun_info t emitter =
-  t.current_fun_info <- Some (Fun_info.create emitter)
+let reset_fun_info t emitter ~params =
+  t.current_fun_info <- Some (Fun_info.create emitter ~params)
+
 (* t interface *)
 
 let current_compilation_unit = ref None
@@ -173,9 +172,9 @@ let create ~llvmir_filename ~ppf_dump =
     defined_symbols = String.Set.empty;
     referenced_symbols = String.Set.empty;
     called_intrinsics = String.Map.empty;
-    c_call_wrappers = String.Map.empty;
-    all_trap_blocks = [];
-    module_asm = []
+    uses_personality = false;
+    frame_info_rev = [];
+    num_frame_info = 0
   }
 
 let add_called_intrinsic t name ~args ~res =
@@ -189,21 +188,6 @@ let add_called_intrinsic t name ~args ~res =
       (LL.Fundecl.equal fundecl fundecl'));
   t.called_intrinsics <- String.Map.add name fundecl t.called_intrinsics
 
-let add_c_call_wrapper t c_fun_name ~args ~res =
-  let wrapper_name = "c_call_wrapper." ^ c_fun_name in
-  (match String.Map.find_opt wrapper_name t.c_call_wrappers with
-  | None -> ()
-  | Some { c_fun_name = c_fun_name'; args = args'; res = res' } ->
-    let all_equal =
-      String.equal c_fun_name c_fun_name'
-      && List.equal T.equal args args'
-      && List.equal T.equal res res'
-    in
-    fail_if_not ~msg:"incompatible signatures" "add_c_call_wrapper" all_equal);
-  t.c_call_wrappers
-    <- String.Map.add wrapper_name { c_fun_name; args; res } t.c_call_wrappers;
-  wrapper_name
-
 let add_defined_symbol t sym_name =
   t.defined_symbols <- String.Set.add sym_name t.defined_symbols
 
@@ -216,18 +200,35 @@ let add_function_def t fundef = t.function_defs <- fundef :: t.function_defs
 
 let add_data_def t data_def = t.data_defs <- data_def :: t.data_defs
 
-let add_module_asm t asm_lines = t.module_asm <- asm_lines @ t.module_asm
-
 let complete_func_def t =
   add_function_def t (E.get_fun (get_fun_info t).emitter);
-  t.all_trap_blocks
-    <- (Label.Tbl.to_list (get_fun_info t).trap_blocks |> List.map snd)
-       @ t.all_trap_blocks;
   t.current_fun_info <- None
 
 let gc_name = "oxcaml" (* The name of the [GCStrategy] we use in LLVM *)
 
 let target_triple = "x86_64-unknown-linux-gnu"
+
+let data_layout =
+  String.concat "-"
+    [ "e";
+      "m:e";
+      "p270:32:32";
+      "p271:32:32";
+      "p272:64:64";
+      "i64:64";
+      "i128:128";
+      "f80:128";
+      "n8:16:32:64";
+      "S128";
+      (* GC pointers ([addrspace(1)]) are non-integral, so that LLVM never
+         converts them to integers and back. *)
+      (* CR yusumez: Use "pu1" (unstable representation) once our LLVM is based
+         on LLVM >= 22. *)
+      "ni:1" ]
+
+(* The exception handling personality LLVM knows OxCaml exceptions by. It is
+   never called. *)
+let personality = "caml_oxcaml_personality"
 
 (* Runtime registers. These are registers that get threaded through function
    arguments and returns and are pinned to particular physical registers via the
@@ -235,6 +236,10 @@ let target_triple = "x86_64-unknown-linux-gnu"
    alloca them in the entry block and access them through load/stores. to be
    simplified by mem2reg in LLVM. We assume they are [i64]s while threading
    through functions. *)
+(* CR yusumez: [caml_raise_stack_overflow_nat] reads R14 and R15 at the
+   instruction that overflows the stack, where they only hold the runtime
+   registers if it is a call or the stack probe of a prologue (as in deep
+   recursions). *)
 
 let domainstate_ptr = V.of_ident ~typ:T.ptr (LL.Ident.local "ds")
 
@@ -242,20 +247,29 @@ let allocation_ptr = V.of_ident ~typ:T.ptr (LL.Ident.local "alloc")
 
 let runtime_regs = [domainstate_ptr; allocation_ptr]
 
-let domainstate_idx = 0
-
-let _allocation_idx = 1
-
 let runtime_reg_idents = List.map V.get_ident_exn runtime_regs
 
 (* Registers living in the domain state are already stored in the appropriate
    address as arguments or when returned, so we don't touch them while doing a
    call / return *)
-(* CR yusumez: We don't expect to get arguments from the stack, but this might
-   happen if we have too many arguments. There might be a way to limit this in
-   the frontend. *)
 let reg_list_for_call regs =
   Array.to_list regs |> List.filter (fun reg -> not (Reg.is_domainstate reg))
+
+(* Results that fit in neither registers nor the domain state go on the stack,
+   which the LLVM calling convention does not support (unlike arguments). *)
+(* CR yusumez: Support results on the stack. *)
+let reject_stack_results ~func (regs : Reg.t array) =
+  let on_stack (reg : Reg.t) =
+    match reg.loc with
+    | Stack (Incoming _ | Outgoing _ | Local _) -> true
+    | Stack (Domainstate _) | Unknown | Reg _ -> false
+  in
+  if Array.exists on_stack regs
+  then
+    fail_msg ~name:"stack_locations"
+      "%s has more results than fit in registers and the domain state, which \
+       the LLVM backend does not support"
+      func
 
 let make_ret_type ret_types =
   let runtime_reg_types = List.map (fun _ -> T.i64) runtime_regs in
@@ -263,8 +277,9 @@ let make_ret_type ret_types =
 
 (* Filters out return types to be passed via domain state since they aren't
    dealt with in LLVM's calling conventions *)
-let filter_ds_and_make_ret_type ret_machtype =
+let filter_ds_and_make_ret_type ~fun_name ret_machtype =
   let cc_regs = Proc.loc_results_return ret_machtype in
+  reject_stack_results ~func:fun_name cc_regs;
   let actual_ret_types = reg_list_for_call cc_regs |> List.map T.of_reg in
   make_ret_type actual_ret_types
 
@@ -289,17 +304,67 @@ let emit_comment t fmt =
 
 (* Common helpers *)
 
-let cast t arg to_ =
-  let from = V.get_type arg in
+let declare_llvm_intrinsic t name args res_type =
+  let name = "llvm." ^ name in
+  add_called_intrinsic t name ~args:(List.map V.get_type args) ~res:res_type;
+  LL.Ident.global name
+
+let llvm_intrinsic_call_ins t name args res_type =
+  I.call
+    ~func:(declare_llvm_intrinsic t name args res_type)
+    ~args ~res_type ~attrs:[] ~cc:Default ~tail:May_tail ()
+
+let call_llvm_intrinsic t name args res_type =
+  emit_ins t (llvm_intrinsic_call_ins t name args (Some res_type))
+
+let call_llvm_intrinsic_no_res t name args =
+  emit_ins_no_res t (llvm_intrinsic_call_ins t name args None)
+
+(* [llvm.oxcaml.gc.ptrtoint] and [llvm.oxcaml.gc.inttoptr] are opaque wrappers
+   around [inttoptr] and [ptrtoint] respectively. They are marked as writing
+   inaccessible memory so that LLVM doesn't move [Val]s across GC points. They
+   are then lowered by the RS4GC pass where proper relocations are inserted. *)
+
+let cast t arg (to_ : T.t) =
+  let from : T.t = V.get_type arg in
+  let convert op arg ~to_ = emit_ins t (I.convert op ~arg ~to_) in
+  let gc_ptrtoint arg =
+    call_llvm_intrinsic t "oxcaml.gc.ptrtoint" [arg] T.i64
+  in
+  let gc_inttoptr arg =
+    call_llvm_intrinsic t "oxcaml.gc.inttoptr" [arg] T.val_ptr
+  in
+  let is_gc_ptr typ = T.equal typ T.val_ptr in
   if T.equal from to_
   then arg
-  else if T.is_int from && T.is_ptr to_
-  then emit_ins t (I.convert Inttoptr ~arg ~to_)
-  else if T.is_ptr from && T.is_int to_
-  then emit_ins t (I.convert Ptrtoint ~arg ~to_)
-  else if T.is_ptr from && T.is_ptr to_
-  then emit_ins t (I.convert Addrspacecast ~arg ~to_)
-  else fail_msg ~name:"cast" "unexpected types: %a, %a" T.pp_t from T.pp_t to_
+  else
+    match from, to_ with
+    | Ptr _, Int { width_in_bits } ->
+      if is_gc_ptr from
+      then
+        let int = gc_ptrtoint arg in
+        if width_in_bits = 64 then int else convert Trunc int ~to_
+      else convert Ptrtoint arg ~to_
+    | Int { width_in_bits }, Ptr _ ->
+      if is_gc_ptr to_ && width_in_bits = 64 && not (V.is_constant arg)
+      then gc_inttoptr arg
+      else convert Inttoptr arg ~to_
+    | Ptr _, Ptr _ ->
+      if is_gc_ptr from
+      then convert Inttoptr (gc_ptrtoint arg) ~to_
+      else if is_gc_ptr to_ && not (V.is_constant arg)
+      then
+        (* E.g. a pointer to a static block moved to a [Val] register. RS4GC
+           does not support address space casts. *)
+        gc_inttoptr (convert Ptrtoint arg ~to_:T.i64)
+      else convert Addrspacecast arg ~to_
+    | (Int _ | Float | Double | Vector _), (Int _ | Float | Double | Vector _)
+      ->
+      convert Bitcast arg ~to_
+    | ( ( Int _ | Ptr _ | Float | Double | Vector _ | Struct _ | Packed_struct _
+        | Array _ | Label | Token | Metadata ),
+        _ ) ->
+      fail_msg ~name:"cast" "unexpected types: %a, %a" T.pp_t from T.pp_t to_
 
 let cast_to_ptr t arg =
   if T.is_ptr (V.get_type arg) then arg else cast t arg T.ptr
@@ -307,6 +372,15 @@ let cast_to_ptr t arg =
 let do_offset ?(int_type = T.i64) t arg res_type offset =
   if offset = 0
   then cast t arg res_type
+  else if T.is_ptr (V.get_type arg)
+  then
+    (* avoid a cast for offsets *)
+    let ptr =
+      emit_ins t
+        (I.getelementptr ~base_type:T.i8 ~base_ptr:arg
+           ~indices:[V.of_int offset])
+    in
+    cast t ptr res_type
   else
     let base = cast t arg int_type in
     let offset_val =
@@ -324,25 +398,23 @@ let load_domainstate_addr ?ds_loc ?(offset = 0) t ds_field =
   let offset = offset + (Domainstate.idx_of_field ds_field * Arch.size_addr) in
   do_offset t ds typ offset
 
-let slot_ptr t reg =
-  match Fun_info.slot (get_fun_info t) reg with
+let slot_ptr t (slot : Slot.t) =
+  match slot with
   | Alloca ptr -> ptr
   | Domain_state { offset } ->
     load_domainstate_addr ~offset t Domain_extra_params
 
-(* Loading directly with the given type will put an explicit cast after the
-   mem2reg pass, so we don't need a cast here. *)
 let load_reg_to_temp ?typ t reg =
-  let typ = Option.value typ ~default:(T.of_reg reg) in
-  emit_ins t (I.load ~ptr:(slot_ptr t reg) ~typ)
+  let slot = Fun_info.slot (get_fun_info t) reg in
+  let reg_typ = T.of_reg reg in
+  let typ = Option.value typ ~default:reg_typ in
+  let loaded = emit_ins t (I.load ~ptr:(slot_ptr t slot) ~typ:reg_typ) in
+  cast t loaded typ
 
-(* Although the same applies here as above, the cast happening any time later
-   for a store back would be problematic (e.g. consider setting a [ptr
-   addrspace(1)] as an [i64]. if it gets cast after a function call, it won't be
-   marked as live, which is bad). So, we put the cast explicitly. *)
 let store_into_reg t reg to_store =
+  let slot = Fun_info.slot (get_fun_info t) reg in
   let to_store = cast t to_store (T.of_reg reg) in
-  emit_ins_no_res t (I.store ~ptr:(slot_ptr t reg) ~to_store)
+  emit_ins_no_res t (I.store ~ptr:(slot_ptr t slot) ~to_store)
 
 let load_address t addr_mode base typ =
   let offset = Arch.addressing_displacement_for_llvmize addr_mode in
@@ -350,7 +422,7 @@ let load_address t addr_mode base typ =
 
 let load_address_from_reg t addr_mode reg =
   let base = load_reg_to_temp t reg in
-  load_address t addr_mode base (T.of_reg reg)
+  load_address t addr_mode base (V.get_type base)
 
 let assemble_struct t root_type vals_to_insert =
   let insert cur_struct (indices, to_insert) =
@@ -396,91 +468,110 @@ let assemble_return t res_type values =
   let actual_values = List.mapi (fun i v -> [1; i], v) values in
   assemble_struct t res_type (runtime_values @ actual_values)
 
+(* Helpers for exceptions *)
+
+let get_trap_block t label = Fun_info.trap_block (get_fun_info t) label
+
+let landing_pad t label =
+  let lp =
+    emit_ins t
+      (I.landingpad
+         (T.Struct
+            [ T.val_ptr (* exn bucket, normally in rax *);
+              T.i64 (* domainstate ptr, normally in r14 *);
+              T.i64 (* allocation ptr, normally in r15 *) ]))
+  in
+  call_llvm_intrinsic_no_res t "lifetime.end.p0"
+    [V.of_int 16; get_trap_block t label];
+  let exn_bucket = emit_ins t (I.extractvalue ~aggregate:lp ~indices:[0]) in
+  let alloc = emit_ins t (I.extractvalue ~aggregate:lp ~indices:[1]) in
+  let ds = emit_ins t (I.extractvalue ~aggregate:lp ~indices:[2]) in
+  emit_ins_no_res t (I.store ~ptr:allocation_ptr ~to_store:alloc);
+  emit_ins_no_res t (I.store ~ptr:domainstate_ptr ~to_store:ds);
+  (* subsequent code will use the [Reg.t] containing the exn bucket *)
+  if Fun_info.has_slot (get_fun_info t) Proc.loc_exn_bucket
+  then store_into_reg t Proc.loc_exn_bucket exn_bucket;
+  emit_ins_no_res t (I.br (V.of_label label))
+
+(* if [exn_handler] is [Some label], emits an [invoke] unwinding to [label].
+   Emits a plain [call] otherwise. *)
+let call_or_invoke t ~(tail : I.tail) ~exn_handler ~func ~args ~res_type ~attrs
+    ~cc =
+  let emit op =
+    match res_type with
+    | None ->
+      emit_ins_no_res t op;
+      None
+    | Some _ -> Some (emit_ins t op)
+  in
+  match exn_handler, tail with
+  | None, _ -> emit (I.call ~func ~args ~res_type ~attrs ~cc ~tail ())
+  | Some _, Musttail ->
+    fail_msg ~name:"call_or_invoke" "a tail call can't be an invoke"
+  | Some label, (Notail | May_tail) ->
+    let normal = V.of_label (Cmm.new_label ()) in
+    let unwind = V.of_label (Cmm.new_label ()) in
+    (* RS4GC duplicates a landing pad if multiple invokes unwind to it (since
+       the values live at every call is different, meaning the relocations might
+       be different). This means before each invoke, the handler code pointer in
+       the trap block must be rewritten to point to the landing pad copy
+       corresponding to the invoke. Our patched LLVM handles this for us, and
+       this operand bundle is how we tell it where the trap block is. *)
+    (* CR-someday yusumez: Test if having such duplicates causes significant
+       enough issues. *)
+    let bundles : I.operand_bundle list =
+      [{ tag = "oxcaml-trap"; inputs = [get_trap_block t label] }]
+    in
+    let res =
+      emit
+        (I.invoke ~bundles ~func ~args ~res_type ~attrs ~cc ~normal ~unwind ())
+    in
+    emit_label t unwind;
+    landing_pad t label;
+    emit_label t normal;
+    res
+
 (* Prepare and extract arguments following the OCaml calling convention in LLVM,
    handling the threading of runtime registers. *)
-let call_simple ?(attrs = []) ~cc t name args res_types =
+let call_simple ?(attrs = []) ?exn_handler ~cc t name args res_types =
   let args = prepare_call_args t args in
   let res_type = Some (make_ret_type res_types) in
   let func = LL.Ident.global name in
   let res =
-    emit_ins t (I.call ~func ~args ~res_type ~attrs ~cc ~musttail:false)
+    call_or_invoke t ~tail:Notail ~exn_handler ~func ~args ~res_type ~attrs ~cc
+    |> Option.get
   in
   extract_call_res t res (List.length res_types)
 
 (* We use statepoint IDs to smuggle information to the frametable printer in
-   LLVM. We encode the following as a 32-bit integer:
+   LLVM as a 32-bit integer.
 
-   * [alloc_size]: This lives in the most significant 16 bits. This is used for
-   calls to the GC generated by [Alloc] instructions which need to know how many
-   words have been allocated. See how [Emitaux.emit_frames] handles [Dbg_alloc]
-   for details. Note that we don't list allocations separately since we don't
-   have enough space - they are collected into one number.
+   * The least significant bit is set for calls to [caml_call_gc].
 
-   * [stack_offset]: This lives in the least significant 16 bits. This tells
-   LLVM to adjust the frame size for trap blocks. We need this since LLVM sees
-   alloca'd trap blocks as "dynamic objects" on the stack and doesn't keep track
-   of them statically.
-
-   Note that we multiply by 2 since our trap blocks are 4 words wide as opposed
-   to 2 for the normal compiler (without frame pointers). OCaml functions aren't
-   supposed to pass arguments via the stack, but C calls might, so we need to
-   account for [Stackoffset] instructions
-
-   * The least significant bit is set if this call is to [caml_call_gc]. We can
-   do this since [stack_offset] must be even. *)
-let statepoint_id_attr ?alloc_info _t (i : 'a Cfg.instruction) =
-  let stack_offset = i.stack_offset in
-  let statepoint_id =
-    match alloc_info with
-    | Some alloc_info ->
-      let alloc_size =
-        List.fold_left
-          (fun acc Cmm.{ alloc_words; _ } -> acc + alloc_words)
-          0 alloc_info
-      in
-      fail_if_not ~msg:"invalid alloc size or stack offset" "statepoint_id_attr"
-        (0 <= alloc_size && alloc_size < 65_536 && 0 <= stack_offset
-       && stack_offset < 65_536
-        && stack_offset land 1 = 0);
-      (alloc_size lsl 16) lor stack_offset lor 1
-    | None -> stack_offset
+   * The other bits are [0] if the descriptor carries nothing else, or [index +
+   1] where the [index] is an entry in the module's [oxcaml.frame_info]
+   metadata. Each entry lists the number of blocks allocated by the call and
+   their lengths in words, as in the descriptors of the native backend (see
+   [Emitaux.emit_frames]). *)
+let statepoint_id_attr t (frame : Emitaux.frame_debuginfo) : LL.Fn_attr.t =
+  let alloc, lengths =
+    match frame with
+    | Dbg_other _ | Dbg_raise _ -> false, []
+    | Dbg_alloc alloc_info ->
+      (* Empty for polls *)
+      true, List.map (fun Cmm.{ alloc_words; _ } -> alloc_words) alloc_info
   in
-  LL.Fn_attr.Statepoint_id statepoint_id
-
-let gc_attr ?alloc_info ~can_call_gc t i =
-  if can_call_gc
-  then [statepoint_id_attr ?alloc_info t i]
-  else [LL.Fn_attr.Gc_leaf_function]
-
-(* Helpers for LLVM intrinsics *)
-
-let call_llvm_intrinsic_aux ~emit_ins t name args res_type =
-  let arg_types = List.map V.get_type args in
-  let intrinsic_name = "llvm." ^ name in
-  let func = LL.Ident.global intrinsic_name in
-  add_called_intrinsic t intrinsic_name ~args:arg_types ~res:res_type;
-  emit_ins t
-    (I.call ~func ~args ~res_type ~attrs:[] ~cc:Default ~musttail:false)
-
-let call_llvm_intrinsic t name args res_type =
-  call_llvm_intrinsic_aux
-    ~emit_ins:(fun t -> emit_ins t)
-    t name args (Some res_type)
-
-let call_llvm_intrinsic_no_res t name args =
-  call_llvm_intrinsic_aux
-    ~emit_ins:(fun t -> emit_ins_no_res t)
-    t name args None
-
-let read_rsp t =
-  call_llvm_intrinsic t "read_register.i64"
-    [V.imm T.metadata {|!{!"rsp\00"}|}]
-    T.i64
-
-let write_rsp t v =
-  let v = cast t v T.i64 in
-  call_llvm_intrinsic_no_res t "write_register.i64"
-    [V.imm T.metadata {|!{!"rsp\00"}|}; v]
+  let index =
+    match lengths with
+    | [] -> 0
+    | _ :: _ ->
+      t.frame_info_rev <- lengths :: t.frame_info_rev;
+      t.num_frame_info <- t.num_frame_info + 1;
+      t.num_frame_info
+  in
+  fail_if_not ~msg:"too many frame descriptors" "statepoint_id_attr"
+    (index < 1 lsl 30);
+  Statepoint_id ((index lsl 1) lor if alloc then 1 else 0)
 
 (* Other miscellaneous stuff... *)
 
@@ -529,7 +620,7 @@ let test t (op : Operation.test) (i : _ Cfg.instruction) =
     let is_odd = odd_test t i in
     emit_ins t (I.binary Xor ~arg1:is_odd ~arg2:(V.of_int ~typ:T.i1 1))
 
-let call ?(tail = false) t (i : Cfg.terminator Cfg.instruction)
+let call t ~(tail : I.tail) ~exn_handler (i : Cfg.terminator Cfg.instruction)
     (op : Cfg.func_call_operation) =
   let args_begin, args_end =
     (* [Indirect] has the function in i.arg.(0) *)
@@ -539,12 +630,18 @@ let call ?(tail = false) t (i : Cfg.terminator Cfg.instruction)
   in
   let arg_regs = Array.sub i.arg args_begin args_end |> reg_list_for_call in
   let args = prepare_call_args_from_regs t arg_regs in
+  (let func =
+     match op with
+     | Direct { sym_name; sym_global = _; sym_type = _ } -> sym_name
+     | Indirect _ -> "An indirect call"
+   in
+   reject_stack_results ~func i.res);
   let res_regs = reg_list_for_call i.res in
   let res_type =
     (* This will always be [Some] *)
-    if tail
-    then E.get_res_type (get_fun_info t).emitter
-    else Some (make_ret_type (List.map T.of_reg res_regs))
+    match tail with
+    | Musttail -> E.get_res_type (get_fun_info t).emitter
+    | Notail | May_tail -> Some (make_ret_type (List.map T.of_reg res_regs))
   in
   let func =
     match op with
@@ -553,13 +650,20 @@ let call ?(tail = false) t (i : Cfg.terminator Cfg.instruction)
       LL.Ident.global sym_name
     | Indirect _ -> load_reg_to_temp ~typ:T.ptr t i.arg.(0) |> V.get_ident_exn
   in
-  let attrs = gc_attr ~can_call_gc:true t i in
-  let res =
-    emit_ins t (I.call ~func ~args ~res_type ~attrs ~cc:Oxcaml ~musttail:tail)
+  let attrs : LL.Fn_attr.t list =
+    match tail with
+    | Musttail ->
+      (* Tail calls leave the frame, so they have no frame descriptor *)
+      [Statepoint_id 0]
+    | Notail | May_tail -> [statepoint_id_attr t (Dbg_other i.dbg)]
   in
-  if tail
-  then emit_ins_no_res t (I.ret res)
-  else extract_call_res_into_regs t res res_regs
+  let res =
+    call_or_invoke t ~tail ~exn_handler ~func ~args ~res_type ~attrs ~cc:Oxcaml
+    |> Option.get
+  in
+  match tail with
+  | Musttail -> emit_ins_no_res t (I.ret res)
+  | Notail | May_tail -> extract_call_res_into_regs t res res_regs
 
 let return t (i : Cfg.terminator Cfg.instruction) =
   let res_regs = reg_list_for_call i.arg in
@@ -571,8 +675,20 @@ let return t (i : Cfg.terminator Cfg.instruction) =
     Option.bind (T.extract_struct res_type [1]) T.get_struct_elements
     |> Option.get
   in
-  if List.length res_type_elems <> List.length res_regs
-  then emit_ins_no_res t I.unreachable
+  (* The result registers of a function that never returns (e.g. one ending in a
+     raise) need not match its signature: that return is unreachable, so it
+     traps instead of returning ill-typed values. *)
+  let castable reg typ =
+    let from = T.of_reg reg in
+    let is_scalar typ = T.is_int typ || T.is_ptr typ in
+    T.equal from typ || (is_scalar from && is_scalar typ)
+  in
+  if
+    List.length res_type_elems <> List.length res_regs
+    || not (List.for_all2 castable res_regs res_type_elems)
+  then (
+    call_llvm_intrinsic_no_res t "trap" [];
+    emit_ins_no_res t I.unreachable)
   else
     let res_values =
       List.map2
@@ -582,69 +698,97 @@ let return t (i : Cfg.terminator Cfg.instruction) =
     let res = assemble_return t res_type res_values in
     emit_ins_no_res t (I.ret res)
 
-let extcall t (i : Cfg.terminator Cfg.instruction) ~func_symbol ~alloc
-    ~stack_ofs ~stack_align =
+(* Registers are slots indexed by [Reg.t], but the arguments of a self tail call
+   can be in different [Reg.t]s than the parameters at the same locations (e.g.
+   with an [Int] instead of a [Val] type). *)
+let tailcall_self_args t (i : Cfg.terminator Cfg.instruction) =
+  Array.iter
+    (fun (param : Reg.t) ->
+      match
+        Array.find_opt
+          (fun (arg : Reg.t) ->
+            Reg.same_loc arg param && not (Reg.same arg param))
+          i.arg
+      with
+      | Some arg -> store_into_reg t param (load_reg_to_temp t arg)
+      | None -> ())
+    (get_fun_info t).params
+
+let extcall_args t ~(ty_args : Cmm.exttype list) (arg_regs : Reg.t list) =
+  let arg (reg : Reg.t) = reg.loc, load_reg_to_temp t reg in
+  let rec fuse (ty_args : Cmm.exttype list) (regs : Reg.t list) =
+    match ty_args, regs with
+    | [], regs -> List.map arg regs
+    | XFat_pointer :: ty_args, base :: offset :: regs ->
+      (* Fat ptrs are lowered to one argument [base + offset] with the location
+         of its base (see [Proc.unix_loc_external_arguments_fat]) *)
+      let base_ptr = load_reg_to_temp t base in
+      let offset = load_reg_to_temp ~typ:T.i64 t offset in
+      let ptr =
+        emit_ins t (I.getelementptr ~base_type:T.i8 ~base_ptr ~indices:[offset])
+      in
+      (base.loc, ptr) :: fuse ty_args regs
+    | (XDummy_int | XDummy_float) :: ty_args, regs -> fuse ty_args regs
+    | ( ( XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32 | XVec128
+        | XVec256 | XVec512 | XMask )
+        :: ty_args,
+        reg :: regs ) ->
+      let first = arg reg in
+      first :: fuse ty_args regs
+    | XFat_pointer :: _, ([] | [_])
+    | ( ( XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32 | XVec128
+        | XVec256 | XVec512 | XMask )
+        :: _,
+        [] ) ->
+      fail_msg ~name:"extcall_args" "arguments do not match"
+  in
+  fuse ty_args arg_regs
+
+let extcall t ~exn_handler (i : Cfg.terminator Cfg.instruction) ~func_symbol
+    ~alloc ~ty_args ~stack_ofs ~stack_align =
   let func_ptr = V.of_symbol func_symbol in
   let make_ocaml_c_call ~cc caml_c_call_symbol args res_types =
     add_referenced_symbol t caml_c_call_symbol;
     add_referenced_symbol t func_symbol;
-    call_simple
-      ~attrs:(gc_attr ~can_call_gc:true t i)
+    call_simple ?exn_handler
+      ~attrs:[statepoint_id_attr t (Dbg_other i.dbg)]
       ~cc t caml_c_call_symbol args res_types
   in
-  let call_func arg_regs res_types =
+  let call_func args res_types =
     if stack_ofs > 0
     then (
-      (* We handle stack arguments manually as opposed to making LLVM's C
-         calling conventions handle it. The reason is twofold:
-
-         * We want to be able to get pointers delimiting the arguments to pass
-         to [caml_c_call_stack_args] so that it properly transfer them. Doing
-         this via reading the stack pointer is not reliable.
-
-         * We want LLVM to know the frame size statically for frametable
-         emission. We make sure that any additional tampering with the stack is
-         done by us, not by LLVM, since we can keep track of it ourselves and
-         give that information to the frametable printer. *)
-      let opaque_stack_ofs =
-        emit_ins t
-          (I.inline_asm ~asm:"" ~constraints:"=r,0"
-             ~args:[V.of_int stack_ofs]
-             ~res_type:(Some T.i64) ~sideeffect:true)
-      in
-      (* Save stack + make space for stack args *)
-      let stacksave_ptr = call_llvm_intrinsic t "stacksave" [] T.ptr in
+      (* [caml_c_call_stack_args] copies the stack arguments to the C stack from
+         the memory delimited by two pointers, which is a buffer in the
+         frame. *)
       let stack_args_alloca =
-        emit_ins t (I.alloca ~count:opaque_stack_ofs T.i8)
+        (* must be [Some] since this buffer gets allocated before any cfg
+           instruction is translated. *)
+        Option.get (get_fun_info t).extcall_stack_args_buffer
       in
       (* Determine which ones to pass directly and which ones via stack *)
-      let stack_arg_regs, direct_arg_regs =
-        List.partition
-          (fun (reg : Reg.t) ->
-            match reg.loc with
-            | Stack (Outgoing _) -> true
+      let stack_args, direct_args =
+        List.partition_map
+          (fun ((loc : Reg.location), arg) : _ Either.t ->
+            match loc with
+            | Stack (Outgoing n) -> Left (n, arg)
             | Stack (Local _ | Incoming _ | Domainstate _) | Unknown | Reg _ ->
-              false)
-          arg_regs
+              Right arg)
+          args
       in
       (* Fill up the slots *)
       List.iter
-        (fun (reg : Reg.t) ->
-          match reg.loc with
-          | Stack (Outgoing n) ->
-            let temp = load_reg_to_temp t reg in
-            let slot =
-              emit_ins t
-                (I.getelementptr ~base_type:T.i8 ~base_ptr:stack_args_alloca
-                   ~indices:[V.of_int n])
-            in
-            emit_ins_no_res t (I.store ~ptr:slot ~to_store:temp)
-          | Stack (Local _ | Incoming _ | Domainstate _) | Unknown | Reg _ ->
-            Misc.fatal_errorf
-              "Llvmize.extcall: unexpected non-Outgoing stack-argument \
-               location %a for call to %s"
-              Printreg.reg reg func_symbol)
-        stack_arg_regs;
+        (fun (n, arg) ->
+          (* Stack arguments are not GC roots of this frame. *)
+          let arg =
+            if T.is_ptr (V.get_type arg) then cast t arg T.i64 else arg
+          in
+          let slot =
+            emit_ins t
+              (I.getelementptr ~base_type:T.i8 ~base_ptr:stack_args_alloca
+                 ~indices:[V.of_int n])
+          in
+          emit_ins_no_res t (I.store ~ptr:slot ~to_store:arg))
+        stack_args;
       (* Prepare direct args + special values for [caml_c_call_stack_args] *)
       let stack_args_begin =
         emit_ins t (I.convert Ptrtoint ~arg:stack_args_alloca ~to_:T.i64)
@@ -653,10 +797,7 @@ let extcall t (i : Cfg.terminator Cfg.instruction) ~func_symbol ~alloc
         emit_ins t
           (I.binary Add ~arg1:stack_args_begin ~arg2:(V.of_int stack_ofs))
       in
-      let args =
-        [func_ptr; stack_args_begin; stack_args_end]
-        @ List.map (load_reg_to_temp t) direct_arg_regs
-      in
+      let args = [func_ptr; stack_args_begin; stack_args_end] @ direct_args in
       let caml_c_call_stack_args =
         "caml_c_call_stack_args"
         ^
@@ -669,73 +810,64 @@ let extcall t (i : Cfg.terminator Cfg.instruction) ~func_symbol ~alloc
         make_ocaml_c_call ~cc:Oxcaml_c_call_stack_args caml_c_call_stack_args
           args res_types
       in
-      call_llvm_intrinsic_no_res t "stackrestore" [stacksave_ptr];
       res_vals)
     else if alloc
     then
-      let args = [func_ptr] @ List.map (load_reg_to_temp t) arg_regs in
-      make_ocaml_c_call ~cc:Oxcaml_c_call "caml_c_call" args res_types
-    else
-      (* Wrap C calls to avoid reloading from the stack after overwriting the
-         stack pointer *)
-      let args = List.map (load_reg_to_temp t) arg_regs in
-      let wrapper_symbol =
-        add_c_call_wrapper t func_symbol ~args:(List.map V.get_type args)
-          ~res:res_types
-      in
+      make_ocaml_c_call ~cc:Oxcaml_c_call "caml_c_call"
+        (func_ptr :: List.map snd args)
+        res_types
+    else (
       add_referenced_symbol t func_symbol;
-      call_simple
-        ~attrs:(gc_attr ~can_call_gc:false t i)
-        ~cc:Oxcaml t wrapper_symbol args res_types
+      let res =
+        call_or_invoke t ~tail:Notail ~exn_handler
+          ~func:(LL.Ident.global func_symbol)
+          ~args:(List.map snd args) ~res_type:(Some (Struct res_types))
+          ~attrs:[Gc_leaf_function] ~cc:Default
+        |> Option.get
+      in
+      extract_struct t res (List.mapi (fun i _ -> [i]) res_types))
   in
-  let arg_regs = reg_list_for_call i.arg in
+  let args = extcall_args t ~ty_args (reg_list_for_call i.arg) in
   let res_regs = reg_list_for_call i.res in
   let res_types = List.map T.of_reg res_regs in
-  let res_values = call_func arg_regs res_types in
+  let res_values = call_func args res_types in
   List.iter2 (store_into_reg t) res_regs res_values
 
-let raise_ t (i : Cfg.terminator Cfg.instruction)
+let raise_ t ~exn_handler (i : Cfg.terminator Cfg.instruction)
     (raise_kind : Lambda.raise_kind) =
   let call_raise raise_fn_name =
     let exn_bucket = load_reg_to_temp t i.arg.(0) in
     add_referenced_symbol t raise_fn_name;
-    call_simple
-      ~attrs:(gc_attr ~can_call_gc:true t i)
+    call_simple ?exn_handler
+      ~attrs:[statepoint_id_attr t (Dbg_raise i.dbg)]
       ~cc:Oxcaml t raise_fn_name [exn_bucket] []
-    |> ignore;
-    emit_ins_no_res t I.unreachable
+    |> ignore
   in
-  match raise_kind with
+  (match raise_kind with
   | Raise_notrace ->
-    (* Get sp for trap block *)
-    let exn_sp_ptr = load_domainstate_addr t Domain_exn_handler in
-    let trap_block = emit_ins t (I.load ~ptr:exn_sp_ptr ~typ:T.ptr) in
-    (* Get contents of the trap block *)
-    let prev_exn_sp = emit_ins t (I.load ~ptr:trap_block ~typ:T.i64) in
-    let handler_addr =
-      let ptr = do_offset t trap_block T.ptr 8 in
-      emit_ins t (I.load ~ptr ~typ:T.i64)
+    let ds = emit_ins t (I.load ~ptr:domainstate_ptr ~typ:T.i64) in
+    let alloc = emit_ins t (I.load ~ptr:allocation_ptr ~typ:T.i64) in
+    let exn_bucket = load_reg_to_temp ~typ:T.val_ptr t i.arg.(0) in
+    let exn_handler_offset =
+      Domainstate.idx_of_field Domain_exn_handler * Arch.size_addr
     in
-    (* Pop trap block from linked list in the domain *)
-    emit_ins_no_res t (I.store ~ptr:exn_sp_ptr ~to_store:prev_exn_sp);
-    (* Get exn bucket *)
-    let exn_bucket = load_reg_to_temp t i.arg.(0) in
-    (* Pop trap block from stack + set my sp *)
-    let new_sp = do_offset t trap_block T.i64 16 in
-    write_rsp t new_sp;
-    (* Put exn bucket in RAX and jump to handler *)
-    emit_ins_no_res t
-      (I.inline_asm ~asm:"movq $0, %rax; jmpq *$1" ~constraints:"r,r,~{rax}"
-         ~args:[exn_bucket; handler_addr] ~res_type:T.Or_void.void
-         ~sideeffect:true);
-    emit_ins_no_res t I.unreachable
+    let args = [ds; alloc; exn_bucket; V.of_int exn_handler_offset] in
+    let func =
+      declare_llvm_intrinsic t "x86.oxcaml.raise.notrace.p1" args None
+    in
+    call_or_invoke t ~tail:Notail ~exn_handler ~func ~args ~res_type:None
+      ~attrs:[] ~cc:Default
+    |> ignore
   | Raise_regular ->
     let backtrace_pos = load_domainstate_addr t Domain_backtrace_pos in
     emit_ins_no_res t (I.store ~ptr:backtrace_pos ~to_store:(V.of_int 0));
     call_raise "caml_raise_exn"
-  | Raise_reraise -> call_raise "caml_reraise_exn"
+  | Raise_reraise -> call_raise "caml_reraise_exn");
+  emit_ins_no_res t I.unreachable
 
-let emit_terminator t (i : Cfg.terminator Cfg.instruction) =
+(* [exn_handler] is the handler of the exceptions raised by [i], if in this
+   function. *)
+let emit_terminator t ~exn_handler (i : Cfg.terminator Cfg.instruction) =
   emit_comment t "%a" F.pp_dbg_instr_terminator i;
   match i.desc with
   | Never -> fail "terminator.Never"
@@ -803,32 +935,37 @@ let emit_terminator t (i : Cfg.terminator Cfg.instruction) =
        [unreachable] instruction for every instance of this instruction. *)
     emit_label t default;
     emit_ins_no_res t I.unreachable
-  | Raise raise_kind -> raise_ t i raise_kind
+  | Raise raise_kind -> raise_ t ~exn_handler i raise_kind
   | Call { op; label_after } ->
     reject_addr_regs i.arg "call";
-    call t i op;
+    call t ~tail:Notail ~exn_handler i op;
     br_label t label_after
-  | Tailcall_self { destination } -> br_label t destination
+  | Tailcall_self { destination } ->
+    tailcall_self_args t i;
+    br_label t destination
   | Tailcall_func op ->
     reject_addr_regs i.arg "tailcall func";
-    call ~tail:true t i op
+    call t ~tail:Musttail ~exn_handler:None i op
   | Call_no_return op ->
     reject_addr_regs i.arg "call no return";
-    call t i op;
+    call t ~tail:Notail ~exn_handler i op;
     emit_ins_no_res t I.unreachable
-  | External_call_no_return { func_symbol; alloc; stack_ofs; stack_align; _ } ->
-    extcall t i ~func_symbol ~alloc ~stack_ofs ~stack_align;
+  | External_call_no_return
+      { func_symbol; alloc; ty_args; stack_ofs; stack_align; _ } ->
+    extcall t ~exn_handler i ~func_symbol ~alloc ~ty_args ~stack_ofs
+      ~stack_align;
     emit_ins_no_res t I.unreachable
   | Prim { op; label_after } -> (
     reject_addr_regs i.arg "prim";
     match op with
     | Probe _ -> not_implemented_terminator ~msg:"probe" i
-    | External { func_symbol; alloc; stack_ofs; stack_align; _ } ->
-      extcall t i ~func_symbol ~alloc ~stack_ofs ~stack_align;
+    | External { func_symbol; alloc; ty_args; stack_ofs; stack_align; _ } ->
+      extcall t ~exn_handler i ~func_symbol ~alloc ~ty_args ~stack_ofs
+        ~stack_align;
       br_label t label_after)
   | Invalid { message = _; stack_ofs; stack_align; label_after = _ } ->
-    extcall t i ~func_symbol:Cmm.caml_flambda2_invalid ~alloc:false ~stack_ofs
-      ~stack_align;
+    extcall t ~exn_handler i ~func_symbol:Cmm.caml_flambda2_invalid ~alloc:false
+      ~ty_args:[] ~stack_ofs ~stack_align;
     emit_ins_no_res t I.unreachable
 
 (* Basic instructions *)
@@ -870,7 +1007,11 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
   in
   let do_unary_intrinsic op_name = do_unary_intrinsic_extra_args op_name [] in
   let do_gep ~negate_arg =
-    let base_ptr = load_reg_to_temp t ~typ:T.val_ptr i.arg.(0) in
+    (* An address computed from an integer is not a GC pointer. *)
+    let base_ptr =
+      let base = load_reg_to_temp t i.arg.(0) in
+      if T.is_ptr (V.get_type base) then base else cast t base T.ptr
+    in
     let offset =
       match imm with
       | None ->
@@ -905,16 +1046,21 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
     in
     emit_ins t (I.convert Trunc ~arg:shifted ~to_:T.i64)
   in
+  (* Derived pointers and addresses into out-of-heap data (e.g. of bigarrays)
+     are offsets from their base. *)
+  let is_address (reg : Reg.t) =
+    match reg.typ with
+    | Addr | Out_of_heap_data_pointer -> true
+    | Val | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
+    | Static_block | Code_pointer ->
+      false
+  in
   let res =
     match op with
     | Iadd ->
-      if Cmm.is_addr i.res.(0).typ
-      then do_gep ~negate_arg:false
-      else do_binary Add
+      if is_address i.res.(0) then do_gep ~negate_arg:false else do_binary Add
     | Isub ->
-      if Cmm.is_addr i.res.(0).typ
-      then do_gep ~negate_arg:true
-      else do_binary Sub
+      if is_address i.res.(0) then do_gep ~negate_arg:true else do_binary Sub
     | Imul -> do_binary Mul
     | Imulh { signed } -> do_imulh ~signed
     | Idiv { signed = true } -> do_binary Sdiv
@@ -1155,18 +1301,21 @@ let store t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
   let ptr = load_address_from_reg t addr_mode i.arg.(1) |> cast_to_ptr t in
   let store to_store = emit_ins_no_res t (I.store ~ptr ~to_store) in
   let basic typ = store (load_reg_to_temp ~typ t i.arg.(0)) in
-  let trunc op to_ =
-    let arg = load_reg_to_temp t i.arg.(0) in
+  let trunc ?typ op to_ =
+    let arg = load_reg_to_temp ?typ t i.arg.(0) in
     store (emit_ins t (I.convert op ~arg ~to_))
   in
+  (* The low bits of the register, which may be a pointer (e.g. the Addr result
+     of the counter increment of -afl-instrument) *)
+  let low_bits to_ = trunc ~typ:T.i64 Trunc to_ in
   match memory_chunk with
   | Word_int -> basic (word_type i.arg.(0) ~default:T.i64)
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
     basic (word_type i.arg.(0) ~default:T.ptr)
   | Word_val -> basic (word_type i.arg.(0) ~default:T.val_ptr)
-  | Byte_unsigned | Byte_signed -> trunc Trunc T.i8
-  | Sixteen_unsigned | Sixteen_signed -> trunc Trunc T.i16
-  | Thirtytwo_signed | Thirtytwo_unsigned -> trunc Trunc T.i32
+  | Byte_unsigned | Byte_signed -> low_bits T.i8
+  | Sixteen_unsigned | Sixteen_signed -> low_bits T.i16
+  | Thirtytwo_signed | Thirtytwo_unsigned -> low_bits T.i32
   | Single { reg = Float32 } -> basic T.float
   | Double -> basic T.double
   | Single { reg = Float64 } -> trunc Fptrunc T.float
@@ -1174,6 +1323,13 @@ let store t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
   | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
   | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ->
     not_implemented_basic ~msg:"store vector" i
+
+(* The [Oxcaml_alloc] calling convention preserves XMM0-15, so we call the
+   variants of these runtime functions that save them: the unsuffixed ones save
+   no SIMD registers. LLVM saves wider or other vector registers itself. *)
+let caml_call_gc = "caml_call_gc_sse"
+
+let caml_call_local_realloc = "caml_call_local_realloc_sse"
 
 let local_alloc t (i : Cfg.basic Cfg.instruction) num_bytes =
   (* Make space on the local stack *)
@@ -1200,11 +1356,9 @@ let local_alloc t (i : Cfg.basic Cfg.instruction) num_bytes =
     (I.br_cond ~cond:skip_realloc_expect ~ifso:after_realloc ~ifnot:call_realloc);
   (* Call realloc *)
   emit_label t call_realloc;
-  (* CR yusumez: Handle SIMD regs appropriately once we have them *)
-  add_referenced_symbol t "caml_call_local_realloc";
-  call_simple
-    ~attrs:(gc_attr ~can_call_gc:false t i @ [LL.Fn_attr.Cold])
-    ~cc:Oxcaml_alloc t "caml_call_local_realloc" [] []
+  add_referenced_symbol t caml_call_local_realloc;
+  call_simple ~attrs:[Gc_leaf_function; Cold] ~cc:Oxcaml_alloc t
+    caml_call_local_realloc [] []
   |> ignore;
   emit_ins_no_res t (I.br after_realloc);
   (* After alloc *)
@@ -1219,20 +1373,17 @@ let local_alloc t (i : Cfg.basic Cfg.instruction) num_bytes =
   let res = do_offset t new_local_sp_addr T.val_ptr 8 in
   store_into_reg t i.res.(0) res
 
-let heap_alloc t (i : Cfg.basic Cfg.instruction) num_bytes alloc_info =
-  (* Make space on the minor heap *)
+(* Calls the GC if the allocation pointer is below the limit of the minor heap,
+   which is also how signals and other domains interrupt OCaml code. Polls pass
+   no allocations. *)
+let call_gc_if_below_limit t alloc_info =
   let alloc_ptr = emit_ins t (I.load ~ptr:allocation_ptr ~typ:T.i64) in
-  let new_alloc_ptr =
-    emit_ins t (I.binary Sub ~arg1:alloc_ptr ~arg2:(V.of_int num_bytes))
-  in
-  emit_ins_no_res t (I.store ~ptr:allocation_ptr ~to_store:new_alloc_ptr);
-  (* Check if we exceeded the limit *)
   let domain_young_limit =
     let ptr = load_domainstate_addr t Domain_young_limit in
     emit_ins t (I.load ~ptr ~typ:T.i64)
   in
   let skip_gc =
-    emit_ins t (I.icmp Iule ~arg1:domain_young_limit ~arg2:new_alloc_ptr)
+    emit_ins t (I.icmp Iule ~arg1:domain_young_limit ~arg2:alloc_ptr)
   in
   (* Let LLVM know calling GC isn't likely *)
   let skip_gc_expect =
@@ -1245,14 +1396,23 @@ let heap_alloc t (i : Cfg.basic Cfg.instruction) num_bytes alloc_info =
     (I.br_cond ~cond:skip_gc_expect ~ifso:after_gc ~ifnot:call_gc);
   (* Call GC *)
   emit_label t call_gc;
-  add_referenced_symbol t "caml_call_gc";
+  add_referenced_symbol t caml_call_gc;
   call_simple
-    ~attrs:(gc_attr ~alloc_info ~can_call_gc:true t i @ [LL.Fn_attr.Cold])
-    ~cc:Oxcaml_alloc t "caml_call_gc" [] []
+    ~attrs:[statepoint_id_attr t (Dbg_alloc alloc_info); Cold]
+    ~cc:Oxcaml_alloc t caml_call_gc [] []
   |> ignore;
   emit_ins_no_res t (I.br after_gc);
   (* After GC *)
-  emit_label t after_gc;
+  emit_label t after_gc
+
+let heap_alloc t (i : Cfg.basic Cfg.instruction) num_bytes alloc_info =
+  (* Make space on the minor heap *)
+  let alloc_ptr = emit_ins t (I.load ~ptr:allocation_ptr ~typ:T.i64) in
+  let new_alloc_ptr =
+    emit_ins t (I.binary Sub ~arg1:alloc_ptr ~arg2:(V.of_int num_bytes))
+  in
+  emit_ins_no_res t (I.store ~ptr:allocation_ptr ~to_store:new_alloc_ptr);
+  call_gc_if_below_limit t alloc_info;
   (* Load alloc ptr again since GC call might have changed it *)
   let alloc_ptr = emit_ins t (I.load ~ptr:allocation_ptr ~typ:T.i64) in
   (* Skip the header word *)
@@ -1379,8 +1539,8 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
     let thread_id_ptr = load_domainstate_addr t Domain_thread_id in
     let thread_id = emit_ins t (I.load ~ptr:thread_id_ptr ~typ:T.i64) in
     store_into_reg t i.res.(0) thread_id
-  | Poll -> () (* CR yusumez: insert poll call *)
-  | Stackoffset _ -> () (* Handled separately via [statepoint_id_attr] *)
+  | Poll -> call_gc_if_below_limit t []
+  | Stackoffset _ -> () (* C stack arguments are in a static buffer *)
   | Spill | Reload -> not_implemented_basic ~msg:"spill / reload" i
   | Probe_is_enabled _ | Name_for_debugger _ -> not_implemented_basic i
 
@@ -1394,127 +1554,22 @@ let emit_basic t (i : Cfg.basic Cfg.instruction) =
        step over the stack's guard page; llvmize does not emit the probes. *)
     fail_msg "stack probes for large frame (%d bytes) not supported"
       max_frame_size_bytes
-  | Poptrap { lbl_handler } -> (
-    match Label.Tbl.find_opt (get_fun_info t).trap_blocks lbl_handler with
-    | None -> fail_msg "unbalanced trap pop"
-    | Some { trap_block; stacksave_ptr; _ } ->
-      (* Restore previous exn handler sp (top word on trap block) *)
-      let exn_sp_ptr = load_domainstate_addr t Domain_exn_handler in
-      let prev_exn_sp = emit_ins t (I.load ~ptr:trap_block ~typ:T.i64) in
-      emit_ins_no_res t (I.store ~ptr:exn_sp_ptr ~to_store:prev_exn_sp);
-      (* Pop! *)
-      call_llvm_intrinsic_no_res t "stackrestore" [stacksave_ptr])
-  | Pushtrap { lbl_handler } -> (
-    (* Exception control flow is implemented in a way that emulates setjmp in C.
-       Namely. we call a function that "returns twice", first falling through to
-       the try block, second when an exception happens. This ensures that LLVM
-       is aware of potential control flow to the handler so that it doesn't
-       eliminate it as dead code or does other funny things moving blocks
-       around.
-
-       The wrapper function follows the OCaml calling conventions to handle
-       spilling/reloading registers. Note that here, we assume spill locations
-       are consistent across calls within the try block. We could solidify this
-       assumption via using native instructions like [invoke] or [callbr].
-
-       Due to an unfortunate series of interactions with LLVM (allocating after
-       the entry block causes LLVM to force the use of frame pointers, and it
-       fails to save RBP across OCaml calls when this happens), this only can
-       work with frame pointers enabled.
-
-       Because of this, trap blocks allocated by this backend are 4 words wide,
-       as opposed to 2, to account for RBP (and padding for alignment). These
-       two words are placed below the normal trap block so that the top two
-       words are handled as expected by the runtime and functions compiled
-       without the LLVM backend. Pushtrap sets this up, while they get torn down
-       at trap handler entry.
-
-       To recover RBP in the case of an exception, we can't put that bit of code
-       in the trap handler entry since things happen beforehand. So, we make
-       exceptions jump to some extra bit of asm written in the module-level that
-       recovers RBP. For it to know where to jump back, we have an extra global
-       variable where we write the code address for right after the [wrap_try]
-       call. *)
-    let wrap_try_res =
-      call_simple
-        ~attrs:[Returns_twice; Gc_leaf_function]
-        ~cc:Oxcaml t "wrap_try" [] [T.i64]
-    in
-    emit_ins_no_res t
-      (I.inline_asm ~asm:"movq $0, %rax" ~constraints:"r" ~args:wrap_try_res
-         ~res_type:T.Or_void.void ~sideeffect:true);
-    (* Record label here - we will jump here for the handler *)
-    let try_and_exn_entry = V.of_label (Cmm.new_label ()) in
-    let fun_name =
-      E.get_fun_ident (get_fun_info t).emitter |> LL.Ident.to_string_hum
-    in
-    let label_name =
-      LL.Ident.to_string_hum (V.get_ident_exn try_and_exn_entry)
-    in
-    let recover_rbp_asm_ident =
-      LL.Ident.global (fun_name ^ ".recover_rbp_asm." ^ label_name)
-    in
-    let recover_rbp_var_ident =
-      LL.Ident.global (fun_name ^ ".recover_rbp_var." ^ label_name)
-    in
-    emit_ins_no_res t (I.br try_and_exn_entry);
-    emit_label t try_and_exn_entry;
-    (* Extract the result of the call, or the exception bucket. *)
-    let exn_bucket =
-      emit_ins t
-        (I.inline_asm ~asm:"mov %rax, $0" ~constraints:"=r" ~args:[]
-           ~res_type:(Some T.i64) ~sideeffect:true)
-    in
-    (* If it's nonzero, we have an exception. Otherwise, go to the try block. *)
-    let exn_bucket_is_zero =
-      emit_ins t (I.icmp Ieq ~arg1:exn_bucket ~arg2:(V.of_int 0))
-    in
-    let try_label = V.of_label (Cmm.new_label ()) in
-    let exn_label = V.of_label lbl_handler in
-    emit_ins_no_res t
-      (I.br_cond ~cond:exn_bucket_is_zero ~ifso:try_label ~ifnot:exn_label);
-    (* Enter try block from this point onwards. *)
-    emit_label t try_label;
-    (* Take the address of common entry and put it somewhere accessible *)
-    emit_ins_no_res t
-      (I.store
-         ~ptr:(V.of_ident ~typ:T.ptr recover_rbp_var_ident)
-         ~to_store:
-           (V.blockaddress
-              ~func:(E.get_fun_ident (get_fun_info t).emitter)
-              ~block:(V.get_ident_exn try_and_exn_entry)));
-    (* Save state of stack *)
-    let stacksave_ptr = call_llvm_intrinsic t "stacksave" [] T.ptr in
-    (* Allocate trap block on stack. It will get allocated at the top of the
-       stack. The layout is [prev_sp; handler_addr; saved_rbp; padding] *)
-    let trap_block = emit_ins t (I.alloca T.(Struct [i64; i64; i64; i64])) in
-    (* Slots on the trap block *)
-    let rbp_slot = do_offset t trap_block T.ptr 16 in
-    let handler_slot = do_offset t trap_block T.ptr 8 in
-    let prev_sp_slot = do_offset t trap_block T.ptr 0 in
-    (* Push my trap block to the exn handler list *)
-    let exn_sp_ptr = load_domainstate_addr t Domain_exn_handler in
-    let prev_exn_sp = emit_ins t (I.load ~ptr:exn_sp_ptr ~typ:T.i64) in
-    emit_ins_no_res t (I.store ~ptr:exn_sp_ptr ~to_store:trap_block);
-    (* Fill up the slots *)
-    emit_ins_no_res t
-      (I.store ~ptr:handler_slot
-         ~to_store:(V.of_ident ~typ:T.ptr recover_rbp_asm_ident));
-    emit_ins_no_res t
-      (I.inline_asm ~asm:"mov %rbp, ($0)" ~constraints:"r" ~args:[rbp_slot]
-         ~res_type:T.Or_void.void ~sideeffect:true);
-    emit_ins_no_res t (I.store ~ptr:prev_sp_slot ~to_store:prev_exn_sp);
-    (* Save the trap block in [t] *)
-    match Label.Tbl.find_opt (get_fun_info t).trap_blocks lbl_handler with
-    | Some _ -> fail_msg "multiple pushtraps for the same handler"
-    | None ->
-      Label.Tbl.add (get_fun_info t).trap_blocks lbl_handler
-        { trap_block;
-          stacksave_ptr;
-          exn_bucket;
-          recover_rbp_asm_ident;
-          recover_rbp_var_ident
-        })
+  | Poptrap { lbl_handler } ->
+    let exn_handler_ptr = load_domainstate_addr t Domain_exn_handler in
+    let trap_block = get_trap_block t lbl_handler in
+    let prev_trap = emit_ins t (I.load ~ptr:trap_block ~typ:T.i64) in
+    emit_ins_no_res t (I.store ~ptr:exn_handler_ptr ~to_store:prev_trap);
+    call_llvm_intrinsic_no_res t "lifetime.end.p0" [V.of_int 16; trap_block]
+  | Pushtrap { lbl_handler } ->
+    let exn_handler_ptr = load_domainstate_addr t Domain_exn_handler in
+    let trap_block = get_trap_block t lbl_handler in
+    let prev_trap = emit_ins t (I.load ~ptr:exn_handler_ptr ~typ:T.i64) in
+    (* A trap block is only live between its [Pushtrap] and its [Poptrap] or the
+       landing pads of its handler (raises pop it), so that LLVM can share its
+       stack slot with other values. *)
+    call_llvm_intrinsic_no_res t "lifetime.start.p0" [V.of_int 16; trap_block];
+    emit_ins_no_res t (I.store ~ptr:trap_block ~to_store:prev_trap);
+    emit_ins_no_res t (I.store ~ptr:exn_handler_ptr ~to_store:trap_block)
 
 (* Cfg translation entry *)
 
@@ -1535,18 +1590,16 @@ let collect_body_regs cfg =
 
 let reg_listed_in_signature (reg : Reg.t) =
   match reg.loc with
-  | Reg _ -> true
-  | Stack _ -> false
+  | Reg _ | Stack (Incoming _) -> true
+  | Stack (Domainstate _ | Outgoing _ | Local _) -> false
   | Unknown -> fail "reg_listed_in_signature"
 
-let fun_attrs ~has_try codegen_options =
-  let open LL.Fn_attr in
-  let exn_attrs =
-    if has_try
-    then [Noinline] (* We need this for the statepoint-id trick to work *)
-    else []
+let fun_attrs codegen_options : LL.Fn_attr.t list =
+  let gc_attrs : LL.Fn_attr.t list =
+    [Gc gc_name; Frame_pointer Config.with_frame_pointers]
   in
-  let gc_attrs = [Gc gc_name; Frame_pointer Config.with_frame_pointers] in
+  (* Flambda has already inlined what it wanted to. *)
+  let inline_attrs : LL.Fn_attr.t list = [Noinline] in
   let codegen_attrs =
     List.concat_map
       (fun opt : LL.Fn_attr.t list ->
@@ -1557,7 +1610,7 @@ let fun_attrs ~has_try codegen_options =
           [] (* CR yusumez: Do these require any attributes? *))
       codegen_options
   in
-  exn_attrs @ gc_attrs @ codegen_attrs |> List.sort_uniq LL.Fn_attr.compare
+  gc_attrs @ inline_attrs @ codegen_attrs |> List.sort_uniq LL.Fn_attr.compare
 
 (* Returns argument registers listed in the signature *)
 let prepare_fun_info t (cfg : Cfg.t) =
@@ -1589,17 +1642,52 @@ let prepare_fun_info t (cfg : Cfg.t) =
     Array.to_list fun_args |> List.filter reg_listed_in_signature
   in
   let arg_types = List.map T.of_reg arg_regs |> make_arg_types in
-  let res_type = filter_ds_and_make_ret_type fun_ret_type in
-  let attrs = fun_attrs ~has_try fun_codegen_options in
+  let res_type = filter_ds_and_make_ret_type ~fun_name fun_ret_type in
+  let attrs = fun_attrs fun_codegen_options in
+  let personality = if has_try then Some personality else None in
+  if has_try then t.uses_personality <- true;
   let emitter =
-    E.create ~name:fun_name ~args:arg_types ~res:(Some res_type) ~cc:Oxcaml
-      ~attrs ~dbg:fun_dbg ~private_:false
+    E.create ?personality ~name:fun_name ~args:arg_types ~res:(Some res_type)
+      ~cc:Oxcaml ~attrs ~dbg:fun_dbg ~private_:false ()
   in
-  reset_fun_info t emitter;
+  reset_fun_info t emitter ~params:fun_args;
   arg_regs
 
+(* Trap blocks are static allocas, so that LLVM can restore the stack pointer at
+   landing pads from their position. *)
+let alloca_trap_blocks t (cfg : Cfg.t) =
+  Cfg.iter_blocks cfg ~f:(fun label block ->
+      if block.is_trap_handler
+      then
+        let trap_block =
+          emit_ins t (I.alloca T.(Array { num_of_elems = 2; elem_type = i64 }))
+        in
+        Label.Tbl.add (get_fun_info t).trap_blocks label trap_block)
+
+(* The buffer for the stack arguments of C calls, which is as large as the
+   largest of them. *)
+let alloca_extcall_stack_args_buffer t (cfg : Cfg.t) =
+  let size =
+    Cfg.fold_blocks cfg ~init:0 ~f:(fun _ (block : Cfg.basic_block) size ->
+        match block.terminator.desc with
+        | Prim { op = External { stack_ofs; _ }; _ }
+        | External_call_no_return { stack_ofs; _ }
+        | Invalid { stack_ofs; _ } ->
+          Int.max size stack_ofs
+        | Prim { op = Probe _; _ }
+        | Never | Always _ | Parity_test _ | Truth_test _ | Float_test _
+        | Int_test _ | Switch _ | Return | Raise _ | Tailcall_self _
+        | Tailcall_func _ | Call_no_return _ | Call _ ->
+          size)
+  in
+  if size > 0
+  then
+    let typ = T.Array { num_of_elems = size / 8; elem_type = T.i64 } in
+    (get_fun_info t).extcall_stack_args_buffer
+      <- Some (emit_ins t (I.alloca typ))
+
 (* Emits [alloca]'s in the entry block for all [Reg.t]s in [cfg] and runtime
-   registers and records them as the slots of the registers. [arg_values] are
+   registers, and records them as the slots of the registers. [arg_values] are
    all values listed in the signature in LLVM IR (including runtime registers).
    [arg_regs] are the [Reg.t]s corresponding to those present in the argument
    list.
@@ -1621,10 +1709,11 @@ let alloca_regs t (cfg : Cfg.t) arg_values arg_regs =
   in
   let alloca_reg ?init (reg : Reg.t) =
     match reg.loc with
-    (* [Outgoing] is for extcalls only - these will get put on the stack by
-       LLVM, so we treat them as normal temporaries. We don't expect OCaml calls
-       to use the stack for us... *)
-    | Unknown | Reg _ | Stack (Outgoing _) -> (
+    (* Arguments on the stack, outgoing (of calls) or incoming (parameters of
+       this function), are LLVM arguments that the calling convention puts in
+       the same slots as the native backend, so we treat them as normal
+       temporaries. *)
+    | Unknown | Reg _ | Stack (Outgoing _ | Incoming _) -> (
       let alloca'd =
         emit_ins
           ~comment:
@@ -1640,7 +1729,7 @@ let alloca_regs t (cfg : Cfg.t) arg_values arg_regs =
       | Some value -> store_into_reg t reg value)
     | Stack (Domainstate offset) ->
       Fun_info.add_slot (get_fun_info t) reg (Domain_state { offset })
-    | Stack (Local _) | Stack (Incoming _) ->
+    | Stack (Local _) ->
       fail_msg ~name:"alloca_regs" "unexpected register location"
   in
   (* First handle values passed from the arguments *)
@@ -1671,39 +1760,16 @@ let alloca_regs t (cfg : Cfg.t) arg_values arg_regs =
     Reg.Set.diff all_body_regs (Reg.Set.of_list arg_regs)
   in
   Reg.Set.iter (fun reg -> alloca_reg reg) body_regs;
+  alloca_extcall_stack_args_buffer t cfg;
+  alloca_trap_blocks t cfg;
   (* Jump to entry block *)
   emit_ins_no_res t (I.br (V.of_label cfg.entry_label))
-
-let trap_handler_entry t (block : Cfg.basic_block) label =
-  match[@ocaml.warning "-fragile-match"]
-    DLL.hd block.body |> Option.map (fun (i : _ Cfg.instruction) -> i, i.desc)
-  with
-  | Some (i, Op Move) -> (
-    match Label.Tbl.find_opt (get_fun_info t).trap_blocks label with
-    | Some { exn_bucket; _ } ->
-      (* Restore RBP (+ remove padding) *)
-      (* emit_ins_no_res t (I.inline_asm ~asm:"pop %rbp; addq $$8, %rsp"
-         ~constraints:"" ~args:[] ~res_type:T.Or_void.void ~sideeffect:true); *)
-      (* Restore allocation pointer *)
-      let new_alloc_ptr =
-        emit_ins t
-          (I.inline_asm ~asm:"movq %r15, $0" ~constraints:"=r" ~args:[]
-             ~res_type:(Some T.i64) ~sideeffect:true)
-      in
-      emit_ins_no_res t (I.store ~ptr:allocation_ptr ~to_store:new_alloc_ptr);
-      (* Move exn bucket to appropriate temp *)
-      store_into_reg t i.arg.(0) exn_bucket
-    | None -> ())
-  | _ ->
-    fail_msg ~name:"trap_handler_entry"
-      "first instruction of trap handler not a move"
 
 let emit_block t (cfg : Cfg.t) label =
   let block = Label.Tbl.find cfg.blocks label in
   emit_label t (V.of_label label);
-  if block.is_trap_handler then trap_handler_entry t block label;
-  DLL.iter ~f:(emit_basic t) block.body;
-  emit_terminator t block.terminator
+  DLL.iter block.body ~f:(emit_basic t);
+  emit_terminator t ~exn_handler:block.exn block.terminator
 
 let cfg (cl : CL.t) =
   let t = get_current_compilation_unit "cfg" in
@@ -1822,95 +1888,10 @@ let data (ds : Cmm.data_item list) =
 
 (* Wrapping up loose ends *)
 
-let define_c_call_wrappers t =
-  String.Map.iter
-    (fun wrapper_name { c_fun_name; args = c_arg_types; res = c_res_types } ->
-      let wrapper_res_type = make_ret_type c_res_types in
-      let wrapper_arg_types = make_arg_types c_arg_types in
-      let emitter =
-        E.create ~name:wrapper_name ~args:wrapper_arg_types
-          ~res:(Some wrapper_res_type) ~cc:Oxcaml ~attrs:[Noinline]
-          ~dbg:Debuginfo.none ~private_:true
-      in
-      reset_fun_info t emitter;
-      let runtime_args, c_fun_args =
-        List.split_at (List.length runtime_regs) (E.get_args_as_values emitter)
-      in
-      let ds = List.nth runtime_args domainstate_idx in
-      let c_sp =
-        let c_sp_ptr = load_domainstate_addr ~ds_loc:ds t Domain_c_stack in
-        emit_ins t (I.load ~ptr:c_sp_ptr ~typ:T.i64)
-      in
-      let ocaml_sp = read_rsp t in
-      write_rsp t c_sp;
-      let c_res =
-        emit_ins t
-          (I.call
-             ~func:(V.of_symbol c_fun_name |> V.get_ident_exn)
-             ~args:c_fun_args ~res_type:(Some (T.Struct c_res_types)) ~attrs:[]
-             ~cc:Default ~musttail:false)
-      in
-      write_rsp t ocaml_sp;
-      let wrapper_res =
-        assemble_struct t wrapper_res_type
-          (([1], c_res) :: List.mapi (fun i v -> [0; i], v) runtime_args)
-      in
-      emit_ins_no_res t (I.ret wrapper_res);
-      add_defined_symbol t wrapper_name;
-      complete_func_def t)
-    t.c_call_wrappers
-
-let define_wrap_try t =
-  let arg_types = make_arg_types [] in
-  let res_type = make_ret_type [T.i64] in
-  let emitter =
-    E.create ~name:"wrap_try" ~args:arg_types ~res:(Some res_type) ~cc:Oxcaml
-      ~attrs:[Returns_twice; Noinline] ~dbg:Debuginfo.none ~private_:true
-  in
-  reset_fun_info t emitter;
-  let runtime_args =
-    E.get_args_as_values emitter
-    (* All are runtime regs *)
-  in
-  let try_res = V.of_int ~typ:T.i64 0 in
-  let res =
-    assemble_struct t res_type
-      (([1; 0], try_res) :: List.mapi (fun i v -> [0; i], v) runtime_args)
-  in
-  emit_ins_no_res t (I.ret res);
-  complete_func_def t
-
-let define_restore_rbp t =
-  List.iter
-    (fun ({ recover_rbp_asm_ident; recover_rbp_var_ident; _ } : trap_block_info)
-       ->
-      let recover_rbp_asm = LL.Ident.to_string_encoded recover_rbp_asm_ident in
-      let recover_rbp_var = LL.Ident.to_string_encoded recover_rbp_var_ident in
-      add_module_asm t
-        [ "  .text";
-          recover_rbp_asm ^ ":";
-          "  pop %rbp";
-          "  addq $8, %rsp";
-          "  movq " ^ recover_rbp_var ^ "(%rip), %rbx";
-          "  jmpq *%rbx" ];
-      add_data_def t
-        (LL.Data.external_ (LL.Ident.to_string_hum recover_rbp_asm_ident));
-      add_data_def t
-        (LL.Data.global
-           ~name:(LL.Ident.to_string_hum recover_rbp_var_ident)
-           ~linkage:External ~section:(Some ".data")
-           ~align:(Some Arch.size_addr) (V.zeroinitializer T.ptr)))
-    t.all_trap_blocks
-
 (* Declare mentioned but not declared data items as extern *)
 let declare_data t =
   String.Set.diff t.referenced_symbols t.defined_symbols
   |> String.Set.iter (fun sym -> add_data_def t (LL.Data.external_ sym))
-
-let define_auxiliary_functions t =
-  define_c_call_wrappers t;
-  define_wrap_try t;
-  define_restore_rbp t
 
 (* Interface with the rest of the compiler *)
 
@@ -1997,6 +1978,12 @@ let run_llc ~input_filename ~(output : llc_output) =
        "-O3";
        (* opt already verified its output *)
        "-disable-verify";
+       (* GC pointers live across statepoints (at calls and invokes) are lowered
+          to virtual registers, which the register allocator spills once and
+          reloads where used, like the native backend. By default, every one of
+          them is stored and reloaded around each statepoint. *)
+       "-max-registers-for-gc-values=1000";
+       "-use-registers-for-gc-values-in-landing-pad";
        (* keep cold functions in code_{begin,end} *)
        "-profile-guided-section-prefix=false";
        relocation_model;
@@ -2053,26 +2040,58 @@ let begin_assembly ~sourcefile =
   let t = get_current_compilation_unit "begin_asm" in
   t.sourcefile <- sourcefile
 
+(* The symbols of the module that LLVM's frametable printer defines, each given
+   by the module flag "oxcaml_<name>" *)
+let printer_symbols =
+  ["code_begin"; "code_end"; "data_begin"; "data_end"; "frametable"]
+
+(* [write_module_metadata] numbers the module flags from 0, then the frame
+   information. *)
+let num_module_flags = List.length printer_symbols + 1
+
 (* CR yusumez: Lift this to [Llvm_ir] when we have proper metadata support *)
 let write_module_metadata t =
-  (* CR yusumez: Use [Cmm_helpers.make_symbol ""] instead and remove the special
-     handling of "caml" and "__" from LLVM *)
-  let module_name =
-    Compilation_unit.(Current_unit.get_cu_or_dummy () |> name |> Name.to_string)
-  in
   F.pp_line t.ppf "";
-  F.pp_line t.ppf {|!0 = !{ i32 1, !"oxcaml_module", !"%s" }|} module_name;
+  (* Encoded like the other symbols (see [Llvm_ir.Ident.pp_t]), e.g. for module
+     names with quotes *)
+  List.iteri
+    (fun i name ->
+      F.pp_line t.ppf {|!%d = !{ i32 1, !"oxcaml_%s", !"%s" }|} i name
+        (LL.Ident.to_string_encoded
+           (LL.Ident.global (Cmm_helpers.make_symbol name))))
+    printer_symbols;
   (* Tell LLVM's frametable printer to emit the short frame-descriptor format
      expected by this runtime: an escape byte before each descriptor, and no
      alignment padding. (The printer only emits escaped descriptors, whose wire
      format is shared with the classic layout.) *)
-  F.pp_line t.ppf {|!1 = !{ i32 1, !"oxcaml_short_frametables", i32 1 }|};
-  F.pp_line t.ppf {|!llvm.module.flags = !{ !0, !1 }|}
+  F.pp_line t.ppf {|!%d = !{ i32 1, !"oxcaml_short_frametables", i32 1 }|}
+    (List.length printer_symbols);
+  F.pp_line t.ppf "!llvm.module.flags = !{ %s }"
+    (String.concat ", "
+       (List.map (Printf.sprintf "!%d") (List.init num_module_flags Fun.id)));
+  (* In the order numbered by [statepoint_id_attr] *)
+  let frame_info = List.rev t.frame_info_rev in
+  let first_md = num_module_flags in
+  if not (List.is_empty frame_info)
+  then (
+    F.pp_line t.ppf "!oxcaml.frame_info = !{%s}"
+      (String.concat ", "
+         (List.mapi (fun i _ -> Printf.sprintf "!%d" (first_md + i)) frame_info));
+    List.iteri
+      (fun i lengths ->
+        let operands =
+          Printf.sprintf "i64 %d" (List.length lengths)
+          :: List.map (Printf.sprintf "i64 %d") lengths
+        in
+        F.pp_line t.ppf "!%d = !{%s}" (first_md + i)
+          (String.concat ", " operands))
+      frame_info)
 
 let write_llvmir_to_file t =
   (match t.sourcefile with
   | Some sourcefile -> F.pp_line t.ppf "source_filename = \"%s\"" sourcefile
   | None -> ());
+  F.pp_line t.ppf "target datalayout = \"%s\"" data_layout;
   F.pp_line t.ppf "target triple = \"%s\"\n" target_triple;
   List.iter (LL.Function.pp_t t.ppf) (List.rev t.function_defs);
   List.iter (LL.Data.pp_t t.ppf) (List.rev t.data_defs);
@@ -2092,15 +2111,13 @@ let write_llvmir_to_file t =
   String.Map.iter
     (fun _ fundecl -> LL.Fundecl.pp_t t.ppf fundecl)
     t.called_intrinsics;
+  if t.uses_personality
+  then LL.Fundecl.pp_t t.ppf (LL.Fundecl.create personality [] None);
   F.pp_line t.ppf "";
-  List.iter
-    (fun asm_line -> F.pp_line t.ppf {|module asm "%s"|} asm_line)
-    t.module_asm;
   write_module_metadata t
 
 let end_assembly () =
   let t = get_current_compilation_unit "end_asm" in
-  define_auxiliary_functions t;
   declare_data t;
   write_llvmir_to_file t;
   Out_channel.close t.oc;
