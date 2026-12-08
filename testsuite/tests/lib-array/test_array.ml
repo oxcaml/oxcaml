@@ -196,6 +196,23 @@ let a = Array.init_matrix 2 3 (fun i j -> 10 * i + j);;
 val a : int array array = [|[|0; 1; 2|]; [|10; 11; 12|]|]
 |}]
 
+let () = (* matrix dimensions above Sys.max_array_length are rejected *)
+  let raises f n =
+    match f n with
+    | _ -> false
+    | exception Invalid_argument _ -> true
+  in
+  let make n = Array.make_matrix 0 n 0 in
+  let init n = Array.init_matrix 0 n (fun _ _ -> 0) in
+  assert (raises make (Sys.max_array_length + 1));
+  assert (raises make max_int);
+  assert (raises init (Sys.max_array_length + 1));
+  assert (raises init max_int);
+  assert (make Sys.max_array_length = [||]);
+  assert (init Sys.max_array_length = [||])
+[%%expect{|
+|}]
+
 let () = (* Array.equal *)
   let test a b ~eq =
     assert (Array.equal Int.equal a b = eq);

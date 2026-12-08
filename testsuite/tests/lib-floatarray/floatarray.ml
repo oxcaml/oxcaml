@@ -177,6 +177,9 @@ module Test (A : S) : sig end = struct
   check_make_matrix 0 3;
   check_make_matrix 5 0;
   check_make_matrix 5 3;
+  check_inval (fun n -> A.make_matrix 0 n 42.) (-1);
+  check_inval (fun n -> A.make_matrix 0 n 42.) (A.max_length + 1);
+  check_inval (fun n -> A.make_matrix 0 n 42.) max_int;
 
   (* [init_matrix] *)
   let check_init_matrix m n =
@@ -194,6 +197,10 @@ module Test (A : S) : sig end = struct
   check_init_matrix 0 3;
   check_init_matrix 5 0;
   check_init_matrix 5 3;
+  let init_zero _ _ = 0. in
+  check_inval (fun n -> A.init_matrix 0 n init_zero) (-1);
+  check_inval (fun n -> A.init_matrix 0 n init_zero) (A.max_length + 1);
+  check_inval (fun n -> A.init_matrix 0 n init_zero) max_int;
 
   (* [append] *)
   let check m n =
