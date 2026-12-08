@@ -42,3 +42,9 @@ val map :
   in_a_closure:('in_a_closure_in -> 'in_a_closure_out) ->
   ('toplevel_in, 'in_a_closure_in) t ->
   ('toplevel_out, 'in_a_closure_out) t
+
+val fold :
+  toplevel:('toplevel_in -> 'res) ->
+  in_a_closure:('in_a_closure_in -> 'res) ->
+  ('toplevel_in, 'in_a_closure_in) t ->
+  'res
