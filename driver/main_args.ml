@@ -691,7 +691,8 @@ let mk_dprofile_level f =
   "<n>  Set the level of detail of -dprofile, -dtimings and -dcounters: \
    0 disables them, 1 records the main passes, 2 also records the passes \
    run for each function or continuation. By default, all passes are \
-   recorded"
+   recorded. Without -dprofile, -dtimings or -dcounters, the data is \
+   recorded but not printed."
 
 let mk_dgranularity f =
   "-dgranularity",
