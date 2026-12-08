@@ -50,6 +50,7 @@ and simplified_defining_expr =
      block). *)
   { bindings_to_place : Simplified_named.binding_to_place list;
     removed_operations : Removed_operations.t;
+    at_unit_toplevel : bool;
     rewrite_id : Named_rewrite_id.t
   }
 
@@ -125,6 +126,7 @@ val notify_removed : operation:Removed_operations.t -> t -> t
 val mark_as_cold : t -> t
 
 val simplified_let :
+  at_unit_toplevel:bool ->
   bindings_to_place:Simplified_named.binding_to_place list ->
   removed_operations:Removed_operations.t ->
   rewrite_id:Named_rewrite_id.t ->

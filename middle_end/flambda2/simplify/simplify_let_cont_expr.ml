@@ -464,7 +464,7 @@ let prepare_to_rebuild_body ~rebuild_body
   rebuild_body simplified_body uacc ~after_rebuild:(fun body uacc ->
       rebuild_let_cont data ~after_rebuild body uacc)
 
-let add_lets_around_handler ~bound_params cont uacc handler =
+let add_lets_around_handler ~at_unit_toplevel ~bound_params cont uacc handler =
   (* Lifted constant should be placed first, before the aliases of the Flow
      analysis.
 
@@ -475,7 +475,7 @@ let add_lets_around_handler ~bound_params cont uacc handler =
      deleted. *)
   let handler, uacc =
     Simplify_common.place_required_lifted_constants handler uacc
-      ~bound_names:bound_params
+      ~at_unit_toplevel ~bound_names:bound_params
   in
   let Flow_types.Alias_result.{ continuation_parameters; _ } =
     UA.continuation_param_aliases uacc
@@ -538,7 +538,7 @@ let add_phantom_params_bindings uacc handler new_phantom_params =
     ~bindings_outermost_first:new_phantom_param_bindings_outermost_first
 
 let rebuild_single_non_recursive_handler ~rebuild_expr ~is_single_inlinable_use
-    ~original_invariant_params cont
+    ~at_unit_toplevel ~original_invariant_params cont
     (handler_to_rebuild : Simplified_expr.simplified_handler) uacc k =
   let { Simplified_expr.is_exn_handler;
         is_cold;
@@ -589,6 +589,7 @@ let rebuild_single_non_recursive_handler ~rebuild_expr ~is_single_inlinable_use
       in
       let handler, uacc =
         add_lets_around_handler cont uacc handler ~bound_params
+          ~at_unit_toplevel
       in
       let exn_bucket =
         if is_exn_handler
@@ -736,6 +737,8 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
             ~without:bound_aliases
         in
         add_lets_around_handler cont uacc handler ~bound_params
+          ~at_unit_toplevel:false
+        (* the handler of a recursive continuation is never at toplevel *)
       in
       let new_phantom_params =
         Bound_parameters.filter
@@ -770,7 +773,7 @@ let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
     prepare_to_rebuild_body ~rebuild_body data uacc ~after_rebuild
   | Non_recursive { cont; handler; is_single_inlinable_use }
     :: groups_to_rebuild ->
-    rebuild_single_non_recursive_handler ~rebuild_expr
+    rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
       ~original_invariant_params ~is_single_inlinable_use cont handler uacc
       (fun rebuilt_handler uacc ->
         rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr

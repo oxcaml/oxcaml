@@ -37,3 +37,7 @@ let print ~toplevel ~in_a_closure ppf = function
 let map ~toplevel ~in_a_closure = function
   | At_toplevel x -> At_toplevel (toplevel x)
   | In_a_closure y -> In_a_closure (in_a_closure y)
+
+let fold ~toplevel ~in_a_closure = function
+  | At_toplevel x -> toplevel x
+  | In_a_closure y -> in_a_closure y
