@@ -690,6 +690,9 @@ let clear_inlined_debuginfo t =
     fdo = Fdo_downwards_env.clear_copy_context t.fdo
   }
 
+let clear_fdo_copy_context t =
+  { t with fdo = Fdo_downwards_env.clear_copy_context t.fdo }
+
 let inlined_attribute_to_forward_through_inlined_apply t ~from_apply_expr
     ~inlined_attribute =
   match (inlined_attribute : Inlined_attribute.t) with
