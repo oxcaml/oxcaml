@@ -70,6 +70,7 @@ type stack_realloc =
   { sc_label : L.t; (* Label of the reallocation code. *)
     sc_return : L.t; (* Label to return to after reallocation. *)
     sc_max_frame_size_in_bytes : int; (* Size for reallocation. *)
+    sc_frame : bool; (* Whether the frame is allocated at the stack check. *)
     sc_cfa_offset : int (* Offset of the CFA from sp at the stack check. *)
   }
 
@@ -85,7 +86,7 @@ module Env : sig
     contains_calls:bool ->
     function_name:string ->
     tailrec_entry_point:L.t option ->
-    frame_at_stack_check:bool ->
+    frame_at_labels:bool Label.Tbl.t ->
     t
 
   val copy : t -> t
@@ -100,7 +101,11 @@ module Env : sig
 
   val contains_calls : t -> bool
 
-  val frame_at_stack_check : t -> bool
+  val frame_at_label : t -> label -> bool option
+
+  val cfi_frame : t -> bool
+
+  val set_cfi_frame : t -> bool -> unit
 
   val call_gc_sites : t -> gc_call list
 
@@ -147,8 +152,16 @@ end = struct
       num_stack_slots : int Stack_class.Tbl.t;
       prologue_required : bool;
       contains_calls : bool;
-      (* Whether the frame is allocated when the stack check runs. *)
-      frame_at_stack_check : bool;
+      (* Whether the frame is allocated when control reaches a label: see
+         [compute_frame_at_labels]. *)
+      frame_at_labels : bool Label.Tbl.t;
+      (* Whether the CFI directives emitted so far describe code that runs with
+         the frame allocated: [Lprologue] and [emit_cfi_for_frame] set it. It is
+         not changed from [Lepilogue_open] to [Lepilogue_close], where there is
+         only the return or the tail call, since [Lepilogue_close] restores the
+         CFA. [emit_stack_realloc], whose code comes last, does not keep it up
+         to date. *)
+      mutable cfi_frame : bool;
       mutable call_gc_sites : gc_call list;
       mutable local_realloc_sites : local_realloc_call list;
       mutable stack_realloc : stack_realloc option;
@@ -160,13 +173,14 @@ end = struct
     }
 
   let create ~fastcode_flag ~num_stack_slots ~prologue_required ~contains_calls
-      ~function_name ~tailrec_entry_point ~frame_at_stack_check =
+      ~function_name ~tailrec_entry_point ~frame_at_labels =
     { fastcode_flag;
       stack_offset = 0;
       num_stack_slots = Stack_class.Tbl.copy num_stack_slots;
       prologue_required;
       contains_calls;
-      frame_at_stack_check;
+      frame_at_labels;
+      cfi_frame = false;
       call_gc_sites = [];
       local_realloc_sites = [];
       stack_realloc = None;
@@ -195,7 +209,16 @@ end = struct
 
   let contains_calls t = t.contains_calls
 
-  let frame_at_stack_check t = t.frame_at_stack_check
+  (* [None] for the labels of a function that [compute_frame_at_labels] was not
+     run on, for a label that its scan did not reach, and for a label that
+     branch relaxation created afterwards. The last is where a conditional
+     branch falls through, so the code after it runs in the state of the code
+     before it. *)
+  let frame_at_label t label = Label.Tbl.find_opt t.frame_at_labels label
+
+  let cfi_frame t = t.cfi_frame
+
+  let set_cfi_frame t v = t.cfi_frame <- v
 
   let call_gc_sites t = t.call_gc_sites
 
@@ -878,9 +901,15 @@ let emit_intconst dst n =
 let emit_stack_realloc env =
   match Env.stack_realloc env with
   | None -> ()
-  | Some { sc_label; sc_return; sc_max_frame_size_in_bytes; sc_cfa_offset } ->
+  | Some
+      { sc_label;
+        sc_return;
+        sc_max_frame_size_in_bytes;
+        sc_frame;
+        sc_cfa_offset
+      } ->
     let lr = R.gp_encoding R.lr in
-    let lr_saved = Env.frame_at_stack_check env && Env.contains_calls env in
+    let lr_saved = sc_frame && Env.contains_calls env in
     D.define_label sc_label;
     (* This code runs with the stack as it is at the stack check, which the CFI
        state left by the code emitted before it need not describe: start again
@@ -940,6 +969,54 @@ let emit_stack_adjustment n =
     if mh <> 0 then A.ins4 ADD_immediate O.sp O.sp (O.imm mh) O.optional_none;
     if ml <> 0 then A.ins4 ADD_immediate O.sp O.sp (O.imm ml) O.optional_none);
   if n <> 0 then D.cfi_adjust_cfa_offset ~bytes:(-n)
+
+(* The offset of the CFA from sp, with or without the frame of the function. *)
+let cfa_offset env ~frame =
+  if frame then Env.frame_size env else Env.stack_offset env
+
+(* Emit the CFI rules of code that runs with the frame of the function, or
+   without it, if the directives emitted so far describe the other state. The
+   prologue saves the return address in the frame. *)
+let emit_cfi_for_frame env frame =
+  if not (Bool.equal frame (Env.cfi_frame env))
+  then (
+    Env.set_cfi_frame env frame;
+    D.cfi_def_cfa_offset ~bytes:(cfa_offset env ~frame);
+    if Env.contains_calls env
+    then
+      let reg = R.gp_encoding R.lr in
+      if frame then D.cfi_offset ~reg ~offset:(-8) else D.cfi_restore ~reg)
+
+(* An unwinder looks up the CFI rules of a frame at the address before its
+   return address, which is in the call, unless the function called is marked as
+   a signal frame: it then looks up the return address itself. The functions so
+   marked are those with [CFI_SIGNAL_FRAME] in [runtime/arm64.S], and the calls
+   to this function are kept in step with that file by hand. They follow the
+   calls to such functions that can be the last instruction before a label,
+   which are the calls to [caml_c_call], [caml_c_call_stack_args] and
+   [caml_runstack]. [caml_raise_exn] and [caml_reraise_exn] are not marked on
+   arm64, so a raise needs nothing.
+
+   [next] is the instruction after the call. If the CFI rules change at the
+   label that follows the call, which can only be after a call that does not
+   return, a [nop] keeps the return address under the rules of the call. This
+   guards only the directives that [emit_cfi_for_frame] emits at labels. The
+   directive of an [Ladjust_stack_offset] that follows such a call, and the
+   directives of the out-of-line code after the last instruction of a function,
+   still take effect at the return address. *)
+let rec keep_cfi_of_return_address env (next : Linear.instruction) =
+  match next.desc with
+  | Ladjust_stack_offset _ | Llabel_for_dwarf _ ->
+    keep_cfi_of_return_address env next.next
+  | Llabel_for_jump_target { label; is_loop_header = _ } -> (
+    match Env.frame_at_label env label with
+    | Some frame when not (Bool.equal frame (Env.cfi_frame env)) -> A.ins0 NOP
+    | Some _ | None -> ())
+  | Lend | Lprologue | Lepilogue_open | Lepilogue_close | Lop _ | Lcall_op _
+  | Lreloadretaddr | Lreturn | Lbranch _ | Lcondbranch _ | Lcondbranch3 _
+  | Lswitch _ | Lentertrap | Lpushtrap _ | Lpoptrap _ | Lraise _ | Lstackcheck _
+    ->
+    ()
 
 (* Output add-immediate / sub-immediate / cmp-immediate instructions *)
 
@@ -1337,16 +1414,13 @@ let assembly_code_for_stack_check env ~far ~max_frame_size_bytes =
     let sc_label, sc_return =
       assembly_code_for_stack_check0 ~far ~max_frame_size_bytes
     in
-    let sc_cfa_offset =
-      if Env.frame_at_stack_check env
-      then Env.frame_size env
-      else Env.stack_offset env
-    in
+    let sc_frame = Env.cfi_frame env in
     Env.set_stack_realloc env
       { sc_label;
         sc_return;
         sc_max_frame_size_in_bytes = max_frame_size_bytes;
-        sc_cfa_offset
+        sc_frame;
+        sc_cfa_offset = cfa_offset env ~frame:sc_frame
       }
 
 (* Output .text section directive, or named .text.caml.<name> if enabled. *)
@@ -1576,7 +1650,8 @@ let emit_instr env i =
     if Env.contains_calls env
     then (
       D.cfi_offset ~reg:(R.gp_encoding R.lr) ~offset:(-8);
-      emit_str_sp_offset O.lr (n - 8))
+      emit_str_sp_offset O.lr (n - 8));
+    Env.set_cfi_frame env true
   | Lepilogue_open ->
     let n = Env.frame_size env in
     if Env.contains_calls env then emit_ldr_sp_offset O.lr (n - 8);
@@ -1648,7 +1723,10 @@ let emit_instr env i =
     record_frame env i.live (Dbg_other i.dbg)
   | Lcall_op (Lcall_imm { func }) ->
     A.ins1 BL (symbol (Needs_reloc CALL26) (symbol_of_cmm_symbol func));
-    record_frame env i.live (Dbg_other i.dbg)
+    record_frame env i.live (Dbg_other i.dbg);
+    (* The only signal frame that is called in this way. *)
+    if String.equal func.sym_name "caml_runstack"
+    then keep_cfi_of_return_address env i.next
   | Lcall_op Ltailcall_ind -> A.ins1 BR (H.reg_x i.arg.(0))
   | Lcall_op (Ltailcall_imm { func }) ->
     if String.equal func.sym_name (Env.function_name env)
@@ -1692,12 +1770,14 @@ let emit_instr env i =
         O.optional_none;
       emit_load_symbol_addr reg_x8 (S.create_global func);
       A.ins1 BL (runtime_function S.Predef.caml_c_call_stack_args);
-      record_frame env i.live (Dbg_other i.dbg))
+      record_frame env i.live (Dbg_other i.dbg);
+      keep_cfi_of_return_address env i.next)
     else if alloc
     then (
       emit_load_symbol_addr reg_x8 (S.create_global func);
       A.ins1 BL (runtime_function S.Predef.caml_c_call);
-      record_frame env i.live (Dbg_other i.dbg))
+      record_frame env i.live (Dbg_other i.dbg);
+      keep_cfi_of_return_address env i.next)
     else (
       (* Store OCaml stack pointer in x19, a callee-save register that the C
          call will preserve. We used to use x29 (frame pointer) here, but
@@ -2090,7 +2170,10 @@ let emit_instr env i =
         A.ins4 CSEL res_x (H.reg_x i.arg.(1)) (H.reg_x i.arg.(2)) (O.cond EQ))
   | Lreloadretaddr -> ()
   | Lreturn -> A.ins0 RET
-  | Llabel_for_jump_target { label = lbl; is_loop_header = _ }
+  | Llabel_for_jump_target { label; is_loop_header = _ } ->
+    D.define_label (label_to_asm_label ~section:Text label);
+    (* The code laid out before the label may run in the other state. *)
+    Option.iter (emit_cfi_for_frame env) (Env.frame_at_label env label)
   | Llabel_for_dwarf lbl ->
     let lbl = label_to_asm_label ~section:Text lbl in
     D.define_label lbl
@@ -2344,66 +2427,121 @@ let[@warning "-fragile-match"] rec has_stack_check (i : Linear.instruction) =
   | Lop op when is_far_stack_check op -> true
   | _ -> has_stack_check i.next
 
-(* Whether control can get from [body], the start of a function, to a stack
-   check without running a prologue. If it can, the frame is not allocated at
-   the check, and if it cannot, it is: [Cfg_prologue] places prologues so that
-   all the paths to an instruction that needs the frame run one, and only one,
-   and [Cfg_stack_checks] puts the check before such instructions. The check can
-   come before the prologue or after it, within one block too, and the search
-   tells these apart by taking the instructions in the order in which they run.
-   The order in which the blocks are laid out plays no part in this.
+(* Whether the prologue is in the first block of the function. Every other block
+   then runs with the frame of the function. *)
+let rec prologue_in_entry_block (i : Linear.instruction) =
+  match i.desc with
+  | Lprologue -> true
+  | Lop _ | Lreloadretaddr | Llabel_for_dwarf _ | Ladjust_stack_offset _
+  | Lstackcheck _ ->
+    prologue_in_entry_block i.next
+  | Lend | Lepilogue_open | Lepilogue_close | Lcall_op _ | Lreturn
+  | Llabel_for_jump_target _ | Lbranch _ | Lcondbranch _ | Lcondbranch3 _
+  | Lswitch _ | Lentertrap | Lpushtrap _ | Lpoptrap _ | Lraise _ ->
+    false
 
-   The search does not go past a call. A call that returns needs the frame, and
-   one that does not return, a tail call included, is followed by unrelated
-   code. A tail call to the function itself goes to the tail-recursion entry
-   point, which the start of the function reaches as well. Nor does the search
-   enter trap handlers: [Cfg_prologue.validate], which is on by default, checks
-   that they are entered with the frame allocated. *)
-let stack_check_before_prologue (body : Linear.instruction) =
-  let blocks =
-    lazy
-      (let blocks = Label.Tbl.create 16 in
-       let[@warning "-fragile-match"] rec add (i : Linear.instruction) =
-         match i.desc with
-         | Lend -> blocks
-         | Llabel_for_jump_target { label = lbl; is_loop_header = _ } ->
-           Label.Tbl.replace blocks lbl i.next;
-           add i.next
-         | _ -> add i.next
-       in
-       add body)
-  in
-  (* [todo] has the labels of blocks reached without running a prologue. *)
-  let rec walk (i : Linear.instruction) todo =
+(* With shrink-wrapped prologues, a block can be laid out after code that runs
+   with the frame of the function while the block runs without it, or the
+   reverse. The CFI directives describe the code in the order it is laid out, so
+   the rules are set again at the labels where the two differ. This computes,
+   for each label, whether the frame is allocated when control reaches it, by
+   taking the instructions in the order in which they run.
+
+   A label that follows a call takes its state from the branches that lead to
+   it, if there are any, since the call might never return. All code that runs
+   without the frame is reachable without passing a call, so it has its state
+   before labels after calls are considered. A block that needs no frame and is
+   reached in both states keeps the state in which the scan reaches it first. *)
+let compute_frame_at_labels (fundecl : Linear.fundecl) =
+  let frame_at_labels = Label.Tbl.create 16 in
+  let code_at = Label.Tbl.create 16 in
+  let rec index (i : Linear.instruction) =
     match i.desc with
-    | Lstackcheck _ -> true
-    | Lop op -> is_far_stack_check op || walk i.next todo
-    | Lprologue | Lcall_op _ | Lreturn | Lraise _ | Lend -> next todo
-    | Lbranch lbl | Llabel_for_jump_target { label = lbl; is_loop_header = _ }
-      ->
-      next (lbl :: todo)
-    | Lswitch lbls -> next (Array.fold_right List.cons lbls todo)
-    | Lcondbranch (_, lbl) -> walk i.next (lbl :: todo)
-    | Lcondbranch3 (lbl0, lbl1, lbl2) ->
-      let lbls = List.filter_map Fun.id [lbl0; lbl1; lbl2] in
-      (* With three targets, one of them is taken. *)
-      if List.length lbls = 3
-      then next (lbls @ todo)
-      else walk i.next (lbls @ todo)
-    | Lepilogue_open | Lepilogue_close | Lreloadretaddr | Llabel_for_dwarf _
-    | Lentertrap | Ladjust_stack_offset _ | Lpushtrap _ | Lpoptrap _ ->
-      walk i.next todo
-  and next = function
-    | [] -> false
-    | lbl :: todo -> (
-      let blocks = Lazy.force blocks in
-      match Label.Tbl.find_opt blocks lbl with
-      | None -> next todo
-      | Some i ->
-        Label.Tbl.remove blocks lbl;
-        walk i todo)
+    | Lend -> ()
+    | Llabel_for_jump_target { label; is_loop_header = _ } ->
+      Label.Tbl.replace code_at label i.next;
+      index i.next
+    | Lprologue | Lepilogue_open | Lepilogue_close | Lop _ | Lcall_op _
+    | Lreloadretaddr | Lreturn | Llabel_for_dwarf _ | Lbranch _ | Lcondbranch _
+    | Lcondbranch3 _ | Lswitch _ | Lentertrap | Ladjust_stack_offset _
+    | Lpushtrap _ | Lpoptrap _ | Lraise _ | Lstackcheck _ ->
+      index i.next
   in
-  walk body []
+  index fundecl.fun_body;
+  let branches = Stack.create () in
+  let after_calls = Queue.create () in
+  let branch frame label =
+    if not (Label.Tbl.mem frame_at_labels label)
+    then (
+      Label.Tbl.replace frame_at_labels label frame;
+      Stack.push label branches)
+  in
+  let rec scan ~after_call frame (i : Linear.instruction) =
+    match i.desc with
+    | Lend -> ()
+    | Llabel_for_jump_target { label; is_loop_header = _ } ->
+      if after_call
+      then Queue.push (label, frame) after_calls
+      else if not (Label.Tbl.mem frame_at_labels label)
+      then (
+        Label.Tbl.replace frame_at_labels label frame;
+        scan ~after_call:false frame i.next)
+    | Lprologue -> scan ~after_call:false true i.next
+    | Lepilogue_open -> scan ~after_call:false false i.next
+    | Lbranch label -> branch frame label
+    | Lcondbranch (_, label) ->
+      branch frame label;
+      scan ~after_call:false frame i.next
+    | Lcondbranch3 (label0, label1, label2) -> (
+      Option.iter (branch frame) label0;
+      Option.iter (branch frame) label1;
+      Option.iter (branch frame) label2;
+      match label0, label1, label2 with
+      | Some _, Some _, Some _ -> ()
+      | None, _, _ | _, None, _ | _, _, None ->
+        scan ~after_call:false frame i.next)
+    | Lswitch labels -> Array.iter (branch frame) labels
+    | Lpushtrap { lbl_handler } ->
+      branch frame lbl_handler;
+      scan ~after_call:false frame i.next
+    | Lcall_op (Ltailcall_imm { func }) ->
+      if String.equal func.sym_name fundecl.fun_name
+      then Option.iter (branch frame) fundecl.fun_tailrec_entry_point_label
+    | Lcall_op (Ltailcall_ind | Lextcall { returns = false; _ })
+    | Lreturn | Lraise _ | Lepilogue_close ->
+      ()
+    | Lcall_op (Lcall_ind | Lcall_imm _ | Lextcall { returns = true; _ }) ->
+      scan ~after_call:true frame i.next
+    | Ladjust_stack_offset _ | Llabel_for_dwarf _ ->
+      scan ~after_call frame i.next
+    | Lop _
+    | Lcall_op (Lprobe _)
+    | Lreloadretaddr | Lentertrap | Lpoptrap _ | Lstackcheck _ ->
+      scan ~after_call:false frame i.next
+  in
+  let scan_from label =
+    scan ~after_call:false
+      (Label.Tbl.find frame_at_labels label)
+      (Label.Tbl.find code_at label)
+  in
+  scan ~after_call:false false fundecl.fun_body;
+  let rec drain () =
+    match Stack.pop_opt branches with
+    | Some label ->
+      scan_from label;
+      drain ()
+    | None -> (
+      match Queue.take_opt after_calls with
+      | Some (label, frame) ->
+        if not (Label.Tbl.mem frame_at_labels label)
+        then (
+          Label.Tbl.replace frame_at_labels label frame;
+          scan_from label);
+        drain ()
+      | None -> ())
+  in
+  drain ();
+  frame_at_labels
 
 (* Emission of a function declaration *)
 
@@ -2414,15 +2552,20 @@ let fundecl fundecl =
     | None -> None, fundecl
     | Some { fun_end_label; fundecl } -> Some fun_end_label, fundecl
   in
-  (* Only CFI directives depend on these. *)
+  (* Only CFI directives depend on [stack_check]. They depend on
+     [frame_at_labels] too, and so does the [nop] of
+     [keep_cfi_of_return_address]. *)
   let stack_check =
     Config.asm_cfi_supported
     && (not Config.no_stack_checks)
     && has_stack_check fundecl.fun_body
   in
-  let frame_at_stack_check =
-    stack_check && fundecl.fun_prologue_required
-    && not (stack_check_before_prologue fundecl.fun_body)
+  let frame_at_labels =
+    if
+      Config.asm_cfi_supported && fundecl.fun_prologue_required
+      && not (prologue_in_entry_block fundecl.fun_body)
+    then compute_frame_at_labels fundecl
+    else Label.Tbl.create 0
   in
   let env =
     Env.create ~fastcode_flag:fundecl.fun_fast
@@ -2433,7 +2576,7 @@ let fundecl fundecl =
         (Option.map
            (label_to_asm_label ~section:Text)
            fundecl.fun_tailrec_entry_point_label)
-      ~frame_at_stack_check
+      ~frame_at_labels
   in
   emit_named_text_section (Env.function_name env);
   let fun_sym = S.create_global fundecl.fun_name in
@@ -2450,6 +2593,13 @@ let fundecl fundecl =
   if stack_check then D.cfi_remember_state ();
   let num_call_gc_sites = relax_branches env fundecl.fun_body in
   emit_all env fundecl.fun_body;
+  (* The out-of-line code of allocations and polls runs with the frame. *)
+  if
+    Env.prologue_required env
+    && not
+         (List.is_empty (Env.call_gc_sites env)
+         && List.is_empty (Env.local_realloc_sites env))
+  then emit_cfi_for_frame env true;
   List.iter emit_call_gc (Env.call_gc_sites env);
   List.iter emit_local_realloc (Env.local_realloc_sites env);
   emit_stack_realloc env;
