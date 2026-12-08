@@ -1,0 +1,12 @@
+results: ok
+extract_asr: extract=yes and=no
+extract_middle: extract=yes and=no
+extract_top_swapped: extract=yes and=no
+mask_to_top: extract=no and=no
+no_shift: extract=no and=yes
+overlong_mask: extract=no and=yes
+sparse_mask: extract=no and=yes
+tagged_asr: extract=yes and=no
+tagged_middle: extract=yes and=no
+tagged_sparse: extract=no and=yes
+tagged_top: extract=yes and=no

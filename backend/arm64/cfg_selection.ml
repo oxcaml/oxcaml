@@ -72,6 +72,61 @@ let select_bitwidth : Cmm.bswap_bitwidth -> Arch.bswap_bitwidth = function
 
 let specific x : Cfg.basic_or_terminator = Basic (Op (Specific x))
 
+(* [Some width] if [mask] is the constant [2^width - 1], with [width >= 1]. *)
+let low_bits_mask_width (mask : Cmm.expression) =
+  let width_of n =
+    if
+      Nativeint.equal n 0n
+      || not (Nativeint.equal (Nativeint.logand n (Nativeint.succ n)) 0n)
+    then None
+    else
+      let rec count n acc =
+        if Nativeint.equal n 0n
+        then acc
+        else count (Nativeint.shift_right_logical n 1) (acc + 1)
+      in
+      Some (count n 0)
+  in
+  match[@ocaml.warning "-fragile-match"] mask with
+  | Cconst_int (n, _) -> width_of (Nativeint.of_int n)
+  | Cconst_natint (n, _) -> width_of n
+  | _ -> None
+
+(* [Some (arg, lsb, width)] if [exp land mask] keeps bits [lsb] to [lsb + width
+   - 1] of [arg]. A logical and an arithmetic right shift agree on those bits
+   when [lsb + width <= 64]. *)
+let bitfield_of_shift (exp : Cmm.expression) ~mask =
+  match[@ocaml.warning "-fragile-match"] exp with
+  | Cop ((Clsr | Casr), [arg; Cconst_int (lsb, _)], _) -> (
+    match low_bits_mask_width mask with
+    | Some width when 0 < lsb && lsb + width <= 64 -> Some (arg, lsb, width)
+    | Some _ | None -> None)
+  | _ -> None
+
+(* Select [exp land mask] as an unsigned bitfield extract ([ubfx]). For tagged
+   integers, [exp] is [(x lsr lsb) lor 1]. When the bits of a constant [c] are
+   within [mask], [(y lor c) land mask] is [(y land mask) lor c], so that case
+   is selected as an [orr] of the extract. *)
+let select_bitfield_extract (exp : Cmm.expression) ~mask :
+    Cfg_selectgen_target_intf.select_operation_result option =
+  match bitfield_of_shift exp ~mask with
+  | Some (arg, lsb, width) ->
+    Some (Rewritten (specific (Ibitfield_extract { lsb; width }), [arg]))
+  | None -> (
+    match[@ocaml.warning "-fragile-match"] exp with
+    | Cop (Cor, ([shift; Cconst_int (c, _)] | [Cconst_int (c, _); shift]), dbg)
+      -> (
+      match bitfield_of_shift shift ~mask with
+      | Some (_, _, width)
+        when c >= 0
+             && (width >= 63 || c lsr width = 0)
+             && is_logical_immediate_int c ->
+        Some
+          (Rewritten
+             (Basic (Op (Intop_imm (Ior, c))), [Cop (Cand, [shift; mask], dbg)]))
+      | Some _ | None -> None)
+    | _ -> None)
+
 let is_immediate (op : Operation.integer_operation) n :
     Cfg_selectgen_target_intf.is_immediate_result =
   match op with
@@ -194,6 +249,17 @@ let select_operation' ~generic_select_condition:_ (op : Cmm.operation)
       when n' = n && 0 < n && n < 64 ->
       Rewritten (specific (Isignext (64 - n)), [k])
     | _ -> Use_default)
+  (* Recognize unsigned bitfield extraction *)
+  | Cand -> (
+    match[@ocaml.warning "-fragile-match"] args with
+    | [x; y] -> (
+      match select_bitfield_extract x ~mask:y with
+      | Some result -> result
+      | None -> (
+        match select_bitfield_extract y ~mask:x with
+        | Some result -> result
+        | None -> Use_default))
+    | _ -> Use_default)
   (* Use trivial addressing mode for atomic loads *)
   | Cload { memory_chunk; mutability; is_atomic = true } ->
     Rewritten
@@ -260,9 +326,9 @@ let select_operation' ~generic_select_condition:_ (op : Cmm.operation)
         coeffects = _
       }
   | Capply _ | Calloc _ | Cstore _ | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
-  | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr
-  | Ccsel _ | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _
-  | Cabsf _ | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _
+  | Caddi128 | Csubi128 | Cmuli64 _ | Cor | Cxor | Cnot | Clsl | Clsr | Ccsel _
+  | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Cabsf _
+  | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _
   | Craise _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion
   | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
   | Cthread_self_id | Cpoll | Cpause ->
@@ -321,7 +387,7 @@ let pseudoregs_for_operation op arg res =
       | Imulsubf | Inegmulsubf | Isqrtf | Imove8 | Imove16 | Imove32
       | Ifar_alloc _ | Ifar_stackcheck _
       | Ishiftarith (_, _)
-      | Ibswap _ | Isignext _ )
+      | Ibswap _ | Isignext _ | Ibitfield_extract _ )
   | Move | Spill | Reload | Pause | Trace_pc_guard_gate | Trace_pc_guard _
   | Begin_region | End_region | Dls_get | Tls_get | Domain_index
   | Thread_self_id | Poll | Const_int _ | Const_float32 _ | Const_float _
