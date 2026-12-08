@@ -884,8 +884,9 @@
       (with-stderr-to
        specialize.with_profile.specialize.cmx.dump
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo -dfdo
-        -color never -o specialize/with_profile/specialize.cmx specialize.ml)))
+        -no-cfg-stack-checks -O3 -fdo-profile specialize/specialize.fdo
+        -fdo-reorder-blocks -dfdo -color never -o
+        specialize/with_profile/specialize.cmx specialize.ml)))
      (run %{exe:tools/fdo_annotations.exe} renumber-blocks
       specialize.with_profile.specialize.cmx.dump))))))
 
@@ -937,8 +938,9 @@
       (with-stderr-to
        jump_table.with_profile.jump_table.cmx.dump
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo -dfdo
-        -color never -o jump_table/with_profile/jump_table.cmx jump_table.ml)))
+        -no-cfg-stack-checks -O3 -fdo-profile jump_table/jump_table.fdo
+        -fdo-reorder-blocks -dfdo -color never -o
+        jump_table/with_profile/jump_table.cmx jump_table.ml)))
      (run %{exe:tools/fdo_annotations.exe} renumber-blocks
       jump_table.with_profile.jump_table.cmx.dump))))))
 
@@ -973,8 +975,8 @@
       (with-stderr-to
        hot_cold.cmx.dump
        (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-        -no-cfg-stack-checks -O3 -fdo-profile hot_cold.fdo -dfdo -color never -o
-        hot_cold.cmx hot_cold.ml)))
+        -no-cfg-stack-checks -O3 -fdo-profile hot_cold.fdo -fdo-reorder-blocks
+        -dfdo -color never -o hot_cold.cmx hot_cold.ml)))
      (run %{exe:tools/fdo_annotations.exe} renumber-blocks hot_cold.cmx.dump))))))
 
 (rule
