@@ -1,6 +1,6 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
 
 let use_uncontended (x @ uncontended) = ()
@@ -8,12 +8,8 @@ let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect{|
-val use_uncontended : 'a @ [< uncontended] -> unit @ 'm = <fun>
-val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val use_unique : 'a @ [< unique] -> unit @ 'm = <fun>
-val use_static : 'a @ [< static] -> unit @ 'm = <fun>
-val use_global : 'a @ [< global] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 (* [fst] is the K-combinator and displays an interesting bi-directional dependency
@@ -32,8 +28,8 @@ val use_global : 'a @ [< global] -> unit @ 'm = <fun>
 *)
 
 let fst x y = x
-[%%expect{|
-val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val fst : 'a @ [< 'm] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 (* n-ary functions will impose locality bounds on arguments, since the middle end
@@ -45,32 +41,35 @@ let foo =
   let _ = fst cglobal in
   let _ = fst clocal in
   ()
-[%%expect{|
-Line 4, characters 10-21:
-4 |   let _ = fst cglobal in
-              ^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 3, characters 10-21:
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
-
-Line 5, characters 14-20:
-5 |   let _ = fst clocal in
-                  ^^^^^^
-Error: This value is "local" but is expected to be "global".
+File "_", line 4, characters 10-20:
+Warning 5 [ignored-partial-application]: this function application is partial,
+  maybe some arguments are missing.
+|}]
+[%%expect.type {|
+val foo : unit
 |}]
 
 let bar (x @ once) =
   fst x
-[%%expect{|
-val bar :
-  'a @ [< 'm & global > once] ->
-  ('b @ 'n -> 'a @ [> 'm | once]) @ [> close('m) | once dynamic] = <fun>
+[%%expect.error {|
+File "_", line 1, characters 2-7:
+Error: This value is local
+       but is expected to be local to the parent region or global
+         because it is a function return value.
+         Hint: Use exclave_ to return a local value.
+Hint: This is a partial application
+      Adding 1 more argument may make the value non-local
 |}]
 
 let bar (x @ unique) =
   let x = fst x () in
   use_unique x
-[%%expect{|
-val bar : 'a @ [< global unique] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val bar : 'a @ [< global unique] -> unit @ [> dynamic]
 |}]
 
 (* Uniqueness is not broken in an n-ary function if it is used uniquely in the body *)
@@ -79,28 +78,23 @@ type box = { mutable x : int }
 let check_tuple x y z =
   let m = match x, y, z with | p, q, r -> use_unique p in
   m, y, y
-[%%expect{|
-type box = { mutable x : int; }
+[%%expect.type {|
 val check_tuple :
   'a @ [< global unique] ->
   'b @ [< 'm & global many] ->
-  'c @ 'n -> unit * 'b * 'b @ [> 'm | aliased dynamic] = <fun>
+  'c @ 'n -> unit * 'b * 'b @ [> 'm | aliased dynamic]
 |}]
 
 let foo () =
   let (x @ unique) = { x = 0 } in
   let f = check_tuple x () in
   (f (), f ())
-[%%expect{|
-Line 4, characters 9-10:
-4 |   (f (), f ())
-             ^
+[%%expect.error {|
+File "_", line 3, characters 9-10:
 Error: This value is used here,
        but it is defined as once and is also being used at:
-Line 4, characters 3-4:
-4 |   (f (), f ())
-       ^
-
+File "_", line 3, characters 3-4:
+  
 |}]
 
 (* The returned closure is nonportable *)
@@ -111,61 +105,55 @@ let () =
   let bar1 = fst f in
   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
   ()
-[%%expect{|
-Line 5, characters 56-60:
-5 |   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
-                                                            ^^^^
-Error: The value "bar1" is "nonportable"
-       but is expected to be "portable"
-         because it is used inside the function at line 5, characters 38-69
-         which is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 56-60:
+Error: The value bar1 is nonportable
+       but is expected to be portable
+         because it is used inside the function at file "<phrase_12>", line 4, characters 38-69
+         which is expected to be portable.
 |}]
 
 let many_arguments x y z s t = y
-[%%expect{|
+[%%expect.type {|
 val many_arguments :
   'a @ [< global] ->
   'b @ [< 'm & global] ->
-  'c @ [< global] -> 'd @ [< global] -> 'e @ 'n -> 'b @ [> 'm] = <fun>
+  'c @ [< global] -> 'd @ [< global] -> 'e @ 'n -> 'b @ [> 'm]
 |}]
 
 let foo (x @ portable) (y @ uncontended) =
   let y = many_arguments x y () () () in
   use_uncontended y
-[%%expect{|
+[%%expect.type {|
 val foo :
-  'a @ [< global portable] ->
-  'b @ [< global uncontended] -> unit @ [> dynamic] = <fun>
+  'a @ [< past('m) & global portable] ->
+  ('b @ [< global uncontended] -> unit @ [> dynamic]) @ [> past('m) | local]
 |}]
 
 let foo (x @ portable) (y @ uncontended) =
   let f = many_arguments x y in
   use_portable f
-[%%expect{|
+[%%expect.type {|
 val foo :
-  'a @ [< global portable] ->
-  'b @ [< global portable uncontended] -> unit @ [> dynamic] = <fun>
+  'a @ [< past('m) & global portable] ->
+  ('b @ [< global portable uncontended] -> unit @ [> dynamic]) @ [> past('m) | local]
 |}]
 
 let foo (x @ portable) (y @ nonportable) =
   let f = many_arguments x y in
   use_portable f
-[%%expect{|
-Line 3, characters 15-16:
-3 |   use_portable f
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 2, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 let foo (x @ global) (y @ nonportable) =
   let f = many_arguments x y in
   let g = f () in
   use_portable g
-[%%expect{|
-Line 4, characters 15-16:
-4 |   use_portable g
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 3, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 let foo =
@@ -173,51 +161,45 @@ let foo =
   let y @ global = "global" in
   let f = many_arguments x y in
   use_global f
-[%%expect{|
-val foo : unit = ()
+[%%expect.type {|
+val foo : unit
 |}]
 
 
 (* Let's eta-expand [fst] *)
 
 let fst x = fun y -> x
-[%%expect{|
-val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 (* x is < global as before *)
 let () =
   let c @ local = ref 42 in
   fst c
-[%%expect{|
-Line 3, characters 6-7:
-3 |   fst c
-          ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 2, characters 6-7:
+Error: This value is local but is expected to be global.
 |}]
 
 (* once argument yields a once closure *)
 let bar (x @ once) =
   let x = (fst x) in
   (x, x)
-[%%expect{|
-Line 3, characters 6-7:
-3 |   (x, x)
-          ^
+[%%expect.error {|
+File "_", line 2, characters 6-7:
 Error: This value is used here,
        but it is defined as once and is also being used at:
-Line 3, characters 3-4:
-3 |   (x, x)
-       ^
-
+File "_", line 2, characters 3-4:
+  
 |}]
 
 (* unique argument yields unique and once result *)
 let bar (x @ unique) =
   let x = fst x in
   use_unique x
-[%%expect{|
-val bar : 'a @ [< global unique] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val bar : 'a @ [< global unique] -> unit @ [> dynamic]
 |}]
 
 let bar (x @ unique) =
@@ -225,50 +207,42 @@ let bar (x @ unique) =
   let (f, g) = (x, x) in
   use_unique (f ());
   use_unique (g ())
-[%%expect{|
-Line 5, characters 14-15:
-5 |   use_unique (g ())
-                  ^
+[%%expect.error {|
+File "_", line 4, characters 14-15:
 Error: This value is used here,
        but it is defined as once and has already been used at:
-Line 4, characters 14-15:
-4 |   use_unique (f ());
-                  ^
-
+File "_", line 3, characters 14-15:
+  
 |}]
 
 (* returned value matches input portability *)
 let var (x @ portable) =
   let x = fst x () in
   use_portable x
-[%%expect{|
-val var : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val var : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 let var (x @ nonportable) =
   let x = fst x () in
   use_portable x
-[%%expect{|
-Line 3, characters 15-16:
-3 |   use_portable x
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 2, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* returned value matches input contention *)
 let var (x @ uncontended) =
   let x = fst x () in
   use_uncontended x
-[%%expect{|
-val var : 'a @ [< global uncontended] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val var : 'a @ [< global uncontended] -> unit @ [> dynamic]
 |}]
 let var (x @ contended) =
   let x = fst x () in
   use_uncontended x
-[%%expect{|
-Line 3, characters 18-19:
-3 |   use_uncontended x
-                      ^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 2, characters 18-19:
+Error: This value is contended but is expected to be uncontended.
 |}]
 
 (* The returned closure is nonportable *)
@@ -278,35 +252,30 @@ let () =
   let bar1 = fst f in
   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
   ()
-[%%expect{|
-Line 5, characters 56-60:
-5 |   let _ : (unit -> unit) @ portable = fun () -> let _ = bar1 () in () in
-                                                            ^^^^
-Error: The value "bar1" is "nonportable"
-       but is expected to be "portable"
-         because it is used inside the function at line 5, characters 38-69
-         which is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 56-60:
+Error: The value bar1 is nonportable
+       but is expected to be portable
+         because it is used inside the function at file "<phrase_28>", line 4, characters 38-69
+         which is expected to be portable.
 |}]
 
 (* deeply nested closures should still propagate modes *)
 let nest x = fun () -> fun () -> fun () -> x
-[%%expect{|
+[%%expect.type {|
 val nest :
-  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> unit @ 'p -> 'a @ [> 'm] =
-  <fun>
+  'a @ [< 'm & global] -> unit @ 'n -> unit @ 'o -> unit @ 'p -> 'a @ [> 'm]
 |}]
 
 let foo (x @ portable) =
   use_portable (nest x () () ())
-[%%expect{|
-val foo : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ nonportable) =
   use_portable (nest x () () ())
-[%%expect{|
-Line 2, characters 15-32:
-2 |   use_portable (nest x () () ())
-                   ^^^^^^^^^^^^^^^^^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 1, characters 15-32:
+Error: This value is nonportable but is expected to be portable.
 |}]

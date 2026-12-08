@@ -1,6 +1,6 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
- expect;
+ oxpect;
 *)
 
 module type S = sig
@@ -13,7 +13,7 @@ module type S = sig
     -> 'key
     -> int option
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val binary_search :
@@ -53,53 +53,10 @@ module M : S = struct
     then find_first_satisfying t ~get ~length ~pred:(fun x -> compare x v >= 0)
     else find_last_satisfying t ~get ~length ~pred:(fun x -> compare x v <= 0)
 end
-[%%expect{|
-Lines 1-29, characters 15-3:
- 1 | ...............struct
- 2 |   let linear_search_first_satisfying t ~get ~lo ~hi ~pred = exclave_
- 3 |     if lo > hi
- 4 |     then None
- 5 |     else if pred (get t lo)
-...
-26 |     if compare (get t 0) v > 0
-27 |     then find_first_satisfying t ~get ~length ~pred:(fun x -> compare x v >= 0)
-28 |     else find_last_satisfying t ~get ~length ~pred:(fun x -> compare x v <= 0)
-29 | end
+[%%expect.error {|
+File "_", lines 1-28, characters 15-3:
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           val linear_search_first_satisfying :
-             'a @ [< 'm] ->
-             get:('a @ [> 'm] -> 'b @ [> 'n | aliased] -> 'c @ [< 'o]) @ 'p ->
-             lo:'b @ [< 'q & 'n & many uncontended read_write] ->
-             hi:'b @ [< many uncontended read_write] ->
-             pred:('c @ [> 'o | dynamic] -> bool @ 'mm0) @ 'mm1 ->
-             'b option @ [> 'q | local aliased dynamic]
-           val find_first_satisfying :
-             'a @ [< 'm & 'n & many] ->
-             get:('a @ [> 'n | aliased] -> int @ [> aliased] -> 'b @ [< 'o]) @ 'p ->
-             length:('a @ [> 'm | aliased] -> int @ 'q) @ 'mm0 ->
-             pred:('b @ [> 'o | dynamic] -> bool @ 'mm1) @ 'mm2 ->
-             int option @ [> local aliased dynamic]
-           val find_last_satisfying :
-             'a @ [< 'm & 'n & many] ->
-             pred:('b @ [> 'o | dynamic] -> bool @ 'p) @ 'q ->
-             get:('a @ [> 'n | aliased] -> int @ [> aliased] -> 'b @ [< 'o]) @ 'mm0 ->
-             length:('a @ [> 'm | aliased] ->
-                     int @ [< many uncontended read_write]) @ [< many] ->
-             int option @ [> local dynamic]
-           val binary_search :
-             'a @ [< 'm & 'n & many] ->
-             length:('a @ [> 'n | aliased] ->
-                     int @ [< many uncontended read_write]) @ [< many > local] ->
-             get:('a @ [> 'm | aliased] -> int @ [> aliased] -> 'b @ [< 'o]) @ [< many > local] ->
-             compare:('b @ [> 'o | dynamic] ->
-                      'c @ [> 'p | aliased] ->
-                      int @ [< many uncontended read_write]) @ [< many > local] ->
-             'c @ [< 'p & many] -> int option @ [> local aliased dynamic]
-         end
-       is not included in
-         S
+       ...
        Values do not match:
          val binary_search :
            'a @ [< 'm & 'n & many] ->
@@ -117,7 +74,7 @@ Error: Signature mismatch:
            get:('t -> int -> 'elt) @ local ->
            compare:('elt -> 'key -> int) @ local -> 'key -> int option
        The type
-         "'a @ [< 'm & 'n & global many uncontended forkable unyielding read_write] ->
+         'a @ [< 'm & 'n & global many uncontended forkable unyielding read_write] ->
          length:('a @ [< global many uncontended forkable unyielding read_write > 'n | aliased] ->
                  int @ [< many uncontended read_write > dynamic]) @ [< many > local] ->
          get:('a @ [< global many uncontended forkable unyielding read_write > 'm | aliased] ->
@@ -127,15 +84,17 @@ Error: Signature mismatch:
                   ('c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
                    int @ [< many uncontended read_write > dynamic]) @ [> local nonportable unforkable yielding stateful dynamic]) @ [< many > local] ->
          'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-         int option @ [> local aliased dynamic]"
+         int option @ [> local aliased dynamic]
        is not compatible with the type
-         "'a ->
+         'a ->
          length:('a -> int) @ local ->
          get:('a -> int -> 'b) @ local ->
-         compare:('b -> 'c -> int) @ local -> 'c -> int option"
+         compare:('b -> 'c -> int) @ local -> 'c -> int option
        Type
-         "'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
-         int option @ [> local aliased dynamic]"
-       is not compatible with type "'c -> int option"
-       The return mode was expected to be "global" but is "local"
+         'c @ [< global many uncontended forkable unyielding read_write > aliased nonportable stateful dynamic] ->
+         int option @ [> local aliased dynamic]
+       is not compatible with type 'c -> int option
+       The return mode was expected to be global but is local
+       File "<phrase_0>", lines 1-8, characters 2-17: Expected declaration
+       File "<phrase_1>", line 23, characters 6-19: Actual declaration
 |}]

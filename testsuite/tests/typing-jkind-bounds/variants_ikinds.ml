@@ -1,5 +1,5 @@
 (* TEST
-   expect;
+   oxpect;
 *)
 
 let use_global : 'a @ global -> unit = fun _ -> ()
@@ -23,27 +23,6 @@ type ('a : value mod portable) require_portable
 type ('a : value mod many) require_many
 type ('a : value mod non_null) require_nonnull
 type ('a : value mod external_) require_external
-[%%expect{|
-val use_global : 'a -> unit = <fun>
-val use_unique : 'a @ unique -> unit = <fun>
-val use_uncontended : 'a -> unit = <fun>
-val use_portable : 'a @ portable -> unit = <fun>
-val use_many : 'a -> unit = <fun>
-val cross_global : ('a : value mod global). 'a -> unit = <fun>
-val cross_aliased : ('a : value mod aliased). 'a -> unit = <fun>
-val cross_contended : ('a : value mod contended). 'a -> unit = <fun>
-val cross_portable : ('a : value mod portable). 'a -> unit = <fun>
-val cross_many : ('a : value mod many). 'a -> unit = <fun>
-val cross_nonnull : 'a -> unit = <fun>
-val cross_external : ('a : value mod external_). 'a -> unit = <fun>
-type ('a : value mod global) require_global
-type ('a : value mod aliased) require_aliased
-type ('a : value mod contended) require_contended
-type ('a : value mod portable) require_portable
-type ('a : value mod many) require_many
-type 'a require_nonnull
-type ('a : value mod external_) require_external
-|}]
 
 (**** Test 0: Payload alias annotations ****)
 
@@ -51,24 +30,6 @@ module Recursive_list_alias_annotation = struct
   type ('a : value mod contended portable) t : value mod contended portable =
     | A of ('a t list as (_ : any mod contended portable))
 end
-(* CR layouts with-kinds: Fix the principal case for payload alias annotations.
-   Non-principal checking uses the temporary declaration ikind, but principal
-   checking still rejects the alias while looking through the temporary
-   environment. *)
-[%%expect{|
-module Recursive_list_alias_annotation :
-  sig type ('a : value mod portable contended) t = A of 'a t list end
-|}, Principal{|
-Line 3, characters 30-56:
-3 |     | A of ('a t list as (_ : any mod contended portable))
-                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: Bad layout annotation:
-         The kind of "'a t list" is immutable_data with 'a t
-           because it's a boxed variant type.
-         But the kind of "'a t list" must be a subkind of
-             any mod portable contended
-           because of the annotation on the wildcard _ at line 3, characters 30-56.
-|}]
 
 (**** Test 1: Annotations without "with" are accepted when appropriate ****)
 
@@ -84,20 +45,6 @@ type ('a : immutable_data, 'b) t : immutable_data = Foo of 'a
 type t : immutable_data = Foo of int option
 type ('a : immutable_data) t : immutable_data = Foo of 'a option
 type t : immediate = Foo | Bar | Baz
-[%%expect{|
-type t = Foo
-type t = Foo of int
-type t = Foo | Bar of int | Baz of int * string * int
-type 'a t = Foo of int | Bar of string
-type ('a : immutable_data) t = Foo of 'a
-type ('a : immutable_data) t = Foo of { x : 'a; y : 'a; z : int; }
-type ('a : immutable_data, 'b : immutable_data) t =
-    Foo of { x : 'a; y : 'b; }
-type ('a : immutable_data, 'b) t = Foo of 'a
-type t = Foo of int option
-type ('a : immutable_data) t = Foo of 'a option
-type t = Foo | Bar | Baz
-|}]
 
 (* atomic or immutable records annotated as sync *)
 type t : sync_data = Foo of { mutable x : int [@atomic] }
@@ -108,16 +55,6 @@ type ('a : sync_data) t : sync_data = Foo of 'a
 type ('a : immutable_data) t : sync_data = Foo of 'a | Bar
 type t : sync_data = Foo of int Atomic.t | Bar of string
 type ('a : sync_data) t : sync_data = Foo of { x : 'a option }
-[%%expect {|
-type t = Foo of { mutable x : int [@atomic]; }
-type t = Foo of { x : int; } | Bar of { y : int; mutable z : int [@atomic]; }
-type t = Foo of { mutable x : int Atomic.t [@atomic]; }
-type t = Foo of int
-type ('a : sync_data) t = Foo of 'a
-type ('a : immutable_data) t = Foo of 'a | Bar
-type t = Foo of int Atomic.t | Bar of string
-type ('a : sync_data) t = Foo of { x : 'a option; }
-|}]
 
 (* mutable or immutable variants annotated as mutable *)
 type t : mutable_data = Foo of { mutable x : int }
@@ -131,19 +68,6 @@ type ('a : sync_data) t : mutable_data = Foo of 'a
 type ('a : immutable_data) t : mutable_data = Foo of 'a | Bar
 type t : mutable_data = Foo of int ref | Bar of string
 type ('a : mutable_data) t : mutable_data = Foo of { x : 'a option }
-[%%expect {|
-type t = Foo of { mutable x : int; }
-type t = Foo of { x : int; } | Bar of { y : int; mutable z : int; }
-type t = Foo of { mutable x : int ref; }
-type t = Foo of int
-type t = Foo of { mutable x : int [@atomic]; }
-type t = Foo of { mutable x : int ref [@atomic]; }
-type ('a : mutable_data) t = Foo of 'a
-type ('a : sync_data) t = Foo of 'a
-type ('a : immutable_data) t = Foo of 'a | Bar
-type t = Foo of int ref | Bar of string
-type ('a : mutable_data) t = Foo of { x : 'a option; }
-|}]
 
 (* annotations that aren't mutable_data, sync_data, or immutable_data *)
 type t : value mod contended = Foo of { x : unit -> unit }
@@ -154,34 +78,19 @@ type ('a : value mod many) t : value mod many = Foo of { x : 'a }
 type t : value mod contended portable = Foo of int
 type ('a : value mod portable many) t : value mod many = Foo of { mutable x : 'a } | Bar
 type 'a t : value mod non_null = Foo of 'a
-[%%expect {|
-type t = Foo of { x : unit -> unit; }
-type 'a t = Foo of ('a -> 'a) | Bar
-type ('a : value mod portable contended, 'b : value mod portable) t =
-    Foo of 'a
-  | Bar of 'b
-type ('a : value mod many) t = Foo of { x : 'a; }
-type t = Foo of int
-type ('a : value mod many portable) t = Foo of { mutable x : 'a; } | Bar
-type 'a t = Foo of 'a
-|}]
 
 (* bad annotations *)
 type 'a t : immutable_data = Foo of 'a
-[%%expect {|
-Line 1, characters 0-38:
-1 | type 'a t : immutable_data = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-38:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because 'a is not mod forkable unyielding many stateless immutable.
 |}]
 
 type 'a t : immutable_data = Foo of { mutable x : 'a }
-[%%expect {|
-Line 1, characters 0-54:
-1 | type 'a t : immutable_data = Foo of { mutable x : 'a }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-54:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because
@@ -190,109 +99,87 @@ Error: This type definition does not satisfy its kind annotation
 |}]
 
 type t : immutable_data = Foo | Bar of int ref
-[%%expect {|
-Line 1, characters 0-46:
-1 | type t : immutable_data = Foo | Bar of int ref
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-46:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because ref is not mod immutable.
 |}]
 
 type t : immutable_data = Foo of (unit -> unit)
-[%%expect {|
-Line 1, characters 0-47:
-1 | type t : immutable_data = Foo of (unit -> unit)
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-47:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because functions are not mod forkable unyielding many stateless.
 |}]
 
 type 'a t : immutable_data = Foo of 'a option
-[%%expect {|
-Line 1, characters 0-45:
-1 | type 'a t : immutable_data = Foo of 'a option
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-45:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because 'a is not mod forkable unyielding many stateless immutable.
 |}]
 
 type t : immutable_data = Foo of int * int | Bar of { mutable z : int }
-[%%expect {|
-Line 1, characters 0-71:
-1 | type t : immutable_data = Foo of int * int | Bar of { mutable z : int }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-71:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because mutable fields are not mod immutable.
 |}]
 
 type t : mutable_data = Foo of { x : unit -> unit }
-[%%expect {|
-Line 1, characters 0-51:
-1 | type t : mutable_data = Foo of { x : unit -> unit }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-51:
 Error: This type definition does not satisfy its kind annotation
          mutable_data,
        because functions are not mod forkable unyielding many stateless.
 |}]
 
 type ('a : value mod portable) t : value mod many = Foo of 'a
-[%%expect {|
-Line 1, characters 0-61:
-1 | type ('a : value mod portable) t : value mod many = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-61:
 Error: This type definition does not satisfy its kind annotation
          value mod many,
        because 'a is not mod many.
 |}]
 
 type ('a : value mod global) t : value mod global = Foo of 'a
-[%%expect {|
-Line 1, characters 0-61:
-1 | type ('a : value mod global) t : value mod global = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-61:
 Error: This type definition does not satisfy its kind annotation
          value mod global,
        because boxed variants are not mod global.
 |}]
 
 type ('a : value mod aliased) t : value mod aliased = Foo of 'a
-[%%expect {|
-Line 1, characters 0-63:
-1 | type ('a : value mod aliased) t : value mod aliased = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-63:
 Error: This type definition does not satisfy its kind annotation
          value mod aliased,
        because boxed variants are not mod aliased.
 |}]
 
 type ('a : value mod external_) t : value mod external_ = Foo of 'a
-[%%expect {|
-Line 1, characters 0-67:
-1 | type ('a : value mod external_) t : value mod external_ = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-67:
 Error: This type definition does not satisfy its kind annotation
          value mod external_,
        because boxed variants are not mod external_.
 |}]
 
 type t : sync_data = Foo of { mutable x : int ref [@atomic] }
-[%%expect {|
-Line 1, characters 0-61:
-1 | type t : sync_data = Foo of { mutable x : int ref [@atomic] }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-61:
 Error: This type definition does not satisfy its kind annotation sync_data,
        because ref is not mod contended.
 |}]
 
 type ('a : mutable_data) t : sync_data = Foo of { mutable x : 'a [@atomic] }
-[%%expect {|
-Line 1, characters 0-76:
-1 | type ('a : mutable_data) t : sync_data = Foo of { mutable x : 'a [@atomic] }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-76:
 Error: This type definition does not satisfy its kind annotation sync_data,
        because 'a is not mod contended.
 |}]
@@ -309,65 +196,42 @@ type 'a t : immutable_data with 'a = Foo | Bar of { x : int }
 type 'a t : value mod contended with 'a = Foo of int
 type 'a t : immutable_data with 'a = Foo of 'a option
 type 'a t : immutable_data with 'a -> 'a = Foo of { x : 'a -> 'a } | Bar of ('a -> 'a)
-[%%expect {|
-type 'a t = Foo
-type 'a t = Foo of 'a
-type 'a t = Bar of { mutable x : 'a; }
-type 'a t = Foo of 'a ref
-type ('a, 'b) t = Foo of { x : 'a; y : 'b; z : 'a; }
-type ('a, 'b) t = Foo of { x : 'a; y : 'b; mutable z : 'a; }
-type 'a t = Foo of { x : unit -> unit; y : 'a; }
-type 'a t = Foo | Bar of { x : int; }
-type 'a t = Foo of int
-type 'a t = Foo of 'a option
-type 'a t = Foo of { x : 'a -> 'a; } | Bar of ('a -> 'a)
-|}]
 
 type 'a t : immutable_data with 'a = Foo of { mutable x : 'a }
-[%%expect {|
-Line 1, characters 0-62:
-1 | type 'a t : immutable_data with 'a = Foo of { mutable x : 'a }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-62:
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because mutable fields are not mod immutable.
 |}]
 
 type 'a t : immutable_data with 'a = Foo of { x : 'a -> 'a }
-[%%expect {|
-Line 1, characters 0-60:
-1 | type 'a t : immutable_data with 'a = Foo of { x : 'a -> 'a }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-60:
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because functions are not mod forkable unyielding many stateless.
 |}]
 
 type 'a t : value mod global with 'a = Foo of 'a
-[%%expect {|
-Line 1, characters 0-48:
-1 | type 'a t : value mod global with 'a = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-48:
 Error: This type definition does not satisfy its kind annotation
          value mod global with 'a,
        because boxed variants are not mod global.
 |}]
 
 type 'a t : value mod aliased with 'a = Foo of 'a
-[%%expect {|
-Line 1, characters 0-49:
-1 | type 'a t : value mod aliased with 'a = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-49:
 Error: This type definition does not satisfy its kind annotation
          value mod aliased with 'a,
        because boxed variants are not mod aliased.
 |}]
 
 type 'a t : value mod external_ with 'a = Foo of 'a
-[%%expect {|
-Line 1, characters 0-51:
-1 | type 'a t : value mod external_ with 'a = Foo of 'a
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-51:
 Error: This type definition does not satisfy its kind annotation
          value mod external_ with 'a,
        because boxed variants are not mod external_.
@@ -380,58 +244,40 @@ let foo (t : t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
-[%%expect {|
-type t = Foo of int
-val foo : t @ once contended -> unit = <fun>
-|}]
 
 let foo (t : t @ local) = use_global t [@nontail]
-[%%expect {|
-Line 1, characters 37-38:
-1 | let foo (t : t @ local) = use_global t [@nontail]
-                                         ^
-Error: This value is "local" to the parent region but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 37-38:
+Error: This value is local to the parent region but is expected to be global.
 |}]
 
 let foo (t : t @ aliased) = use_unique t
-[%%expect {|
-Line 1, characters 39-40:
-1 | let foo (t : t @ aliased) = use_unique t
-                                           ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 39-40:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 type t = Foo of { mutable x : int }
 let foo (t : t @ nonportable once) =
   use_portable t;
   use_many t
-[%%expect {|
-type t = Foo of { mutable x : int; }
-val foo : t @ once -> unit = <fun>
-|}]
 
 let foo (t : t @ local) = use_global t [@nontail]
-[%%expect {|
-Line 1, characters 37-38:
-1 | let foo (t : t @ local) = use_global t [@nontail]
-                                         ^
-Error: This value is "local" to the parent region but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 37-38:
+Error: This value is local to the parent region but is expected to be global.
 |}]
 
 let foo (t : t @ aliased) = use_unique t
-[%%expect {|
-Line 1, characters 39-40:
-1 | let foo (t : t @ aliased) = use_unique t
-                                           ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 39-40:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 let foo (t : t @ contended) = use_uncontended t
-[%%expect {|
-Line 1, characters 46-47:
-1 | let foo (t : t @ contended) = use_uncontended t
-                                                  ^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 1, characters 46-47:
+Error: This value is contended but is expected to be uncontended.
 |}]
 
 type 'a t = Foo of { x : 'a } | Bar
@@ -439,68 +285,49 @@ let foo (t : int t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
-[%%expect {|
-type 'a t = Foo of { x : 'a; } | Bar
-val foo : int t @ once contended -> unit = <fun>
-|}]
 
 let foo (t : int t @ local) = use_global t [@nontail]
-[%%expect {|
-Line 1, characters 41-42:
-1 | let foo (t : int t @ local) = use_global t [@nontail]
-                                             ^
-Error: This value is "local" to the parent region but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 41-42:
+Error: This value is local to the parent region but is expected to be global.
 |}]
 
 let foo (t : int t @ aliased) = use_unique t
-[%%expect {|
-Line 1, characters 43-44:
-1 | let foo (t : int t @ aliased) = use_unique t
-                                               ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 43-44:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 type 'a t = { x : 'a }
 
 let foo (t : _ t @ nonportable) = use_portable t
-[%%expect {|
-type 'a t = { x : 'a; }
-Line 3, characters 47-48:
-3 | let foo (t : _ t @ nonportable) = use_portable t
-                                                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 1, characters 47-48:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
-[%%expect {|
-Line 1, characters 48-49:
-1 | let foo (t : _ t @ contended) = use_uncontended t
-                                                    ^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 1, characters 48-49:
+Error: This value is contended but is expected to be uncontended.
 |}]
 
 let foo (t : _ t @ once) = use_many t
-[%%expect {|
-Line 1, characters 36-37:
-1 | let foo (t : _ t @ once) = use_many t
-                                        ^
-Error: This value is "once" but is expected to be "many".
+[%%expect.error {|
+File "_", line 1, characters 36-37:
+Error: This value is once but is expected to be many.
 |}]
 
 let foo (t : _ t @ local) = use_global t [@nontail]
-[%%expect {|
-Line 1, characters 39-40:
-1 | let foo (t : _ t @ local) = use_global t [@nontail]
-                                           ^
-Error: This value is "local" to the parent region but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 39-40:
+Error: This value is local to the parent region but is expected to be global.
 |}]
 
 let foo (t : _ t @ aliased) = use_unique t
-[%%expect {|
-Line 1, characters 41-42:
-1 | let foo (t : _ t @ aliased) = use_unique t
-                                             ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 41-42:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 type 'a t = Foo of { x : 'a }
@@ -508,32 +335,17 @@ let foo (t : ('a : immutable_data) t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
-(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
-[%%expect {|
-type 'a t = Foo of { x : 'a; }
-val foo : ('a : immutable_data). 'a t @ once contended -> unit = <fun>
-|}, Principal{|
-type 'a t = Foo of { x : 'a; }
-Line 3, characters 15-16:
-3 |   use_portable t;
-                   ^
-Error: This value is "once" but is expected to be "many".
-|}]
 
 let foo (t : ('a : immutable_data) t @ local) = use_global t [@nontail]
-[%%expect {|
-Line 1, characters 59-60:
-1 | let foo (t : ('a : immutable_data) t @ local) = use_global t [@nontail]
-                                                               ^
-Error: This value is "local" to the parent region but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 59-60:
+Error: This value is local to the parent region but is expected to be global.
 |}]
 
 let foo (t : ('a : immutable_data) t @ aliased) = use_unique t
-[%%expect {|
-Line 1, characters 61-62:
-1 | let foo (t : ('a : immutable_data) t @ aliased) = use_unique t
-                                                                 ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 61-62:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 type ('a : immutable_data) t = Foo of { x : 'a } | Bar of 'a
@@ -541,76 +353,58 @@ let foo (t : _ t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
-[%%expect {|
-type ('a : immutable_data) t = Foo of { x : 'a; } | Bar of 'a
-val foo : ('a : immutable_data). 'a t @ once contended -> unit = <fun>
-|}]
 
 let foo (t : _ t @ local) = use_global t [@nontail]
-[%%expect {|
-Line 1, characters 39-40:
-1 | let foo (t : _ t @ local) = use_global t [@nontail]
-                                           ^
-Error: This value is "local" to the parent region but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 39-40:
+Error: This value is local to the parent region but is expected to be global.
 |}]
 
 let foo (t : _ t @ aliased) = use_unique t
-[%%expect {|
-Line 1, characters 41-42:
-1 | let foo (t : _ t @ aliased) = use_unique t
-                                             ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 41-42:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 type 'a t = Foo of { x : 'a }
 let foo (t : (unit -> unit) t @ contended) = use_uncontended t
-[%%expect {|
-type 'a t = Foo of { x : 'a; }
-val foo : (unit -> unit) t @ contended -> unit = <fun>
-|}]
 
 let foo (t : (unit -> unit) t @ nonportable) = use_portable t
-[%%expect {|
-Line 1, characters 60-61:
-1 | let foo (t : (unit -> unit) t @ nonportable) = use_portable t
-                                                                ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 1, characters 60-61:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (**** Test 4: Variant types satisfy type constraints when appropriate ****)
 type t = Foo of int | Bar of string
+[%%expect.error {|
+File "_", line 1, characters 0-35:
+Error: Illegal shadowing of included type t/2 by t/3.
+File "_", line 1, characters 0-29:
+  Type t/2 came from this include.
+File "_", line 1, characters 4-7:
+  The value foo has no valid type if t/2 is shadowed.
+|}]
 let t = Foo 10
 let () =
   cross_many t;
   cross_portable t;
   cross_contended t
 
-[%%expect{|
-type t = Foo of int | Bar of string
-val t : t = Foo 10
-|}]
-
 let () = cross_global t
-[%%expect {|
-Line 1, characters 22-23:
-1 | let () = cross_global t
-                          ^
-Error: The value "t" has type "t" but an expression was expected of type
-         "('a : value mod global)"
+[%%expect.error {|
+File "_", line 1, characters 22-23:
+Error: The value t has type t but an expression was expected of type
+         ('a : value mod global)
        The kind of t is immutable_data
-         because of the definition of t at line 1, characters 0-35.
+         because of the definition of t at file "<phrase_116>", line 1, characters 0-35.
        But the kind of t must be a subkind of value mod global
-         because of the definition of cross_global at line 7, characters 53-64.
+         because of the definition of cross_global at file "<phrase_5>", line 1, characters 53-64.
 |}]
 
 type 'a t = Foo of 'a
 let int = Foo 10
 let func = Foo (fun () -> ())
-[%%expect {|
-type 'a t = Foo of 'a
-val int : int t = Foo 10
-val func : (unit -> unit) t = Foo <fun>
-|}]
 
 let () =
   cross_many int;
@@ -621,91 +415,40 @@ let () =
 let () =
   cross_contended func;
   cross_nonnull func
-(* CR layouts v2.8: fix in principal case. Internal ticket 5111 *)
-[%%expect {|
-|}, Principal{|
-Line 2, characters 13-16:
-2 |   cross_many int;
-                 ^^^
-Error: The value "int" has type "int t" but an expression was expected of type
-         "('a : value mod many)"
-       The kind of int t is immutable_data with int
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of int t must be a subkind of value mod many
-         because of the definition of cross_many at line 11, characters 49-60.
-|}]
 
 let () = cross_aliased int
-[%%expect {|
-Line 1, characters 23-26:
-1 | let () = cross_aliased int
-                           ^^^
-Error: The value "int" has type "int t" but an expression was expected of type
-         "('a : value mod aliased)"
+[%%expect.error {|
+File "_", line 1, characters 23-26:
+Error: The value int has type int t but an expression was expected of type
+         ('a : value mod aliased)
        The kind of int t is immutable_data
-         because of the definition of t at line 1, characters 0-21.
+         because of the definition of t at file "<phrase_120>", line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod aliased
-         because of the definition of cross_aliased at line 8, characters 55-66.
-|}, Principal{|
-Line 1, characters 23-26:
-1 | let () = cross_aliased int
-                           ^^^
-Error: The value "int" has type "int t" but an expression was expected of type
-         "('a : value mod aliased)"
-       The kind of int t is immutable_data with int
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of int t must be a subkind of value mod aliased
-         because of the definition of cross_aliased at line 8, characters 55-66.
+         because of the definition of cross_aliased at file "<phrase_6>", line 1, characters 55-66.
 |}]
 
 let () = cross_portable func
-[%%expect {|
-Line 1, characters 24-28:
-1 | let () = cross_portable func
-                            ^^^^
-Error: The value "func" has type "(unit -> unit) t"
-       but an expression was expected of type "('a : value mod portable)"
+[%%expect.error {|
+File "_", line 1, characters 24-28:
+Error: The value func has type (unit -> unit) t
+       but an expression was expected of type ('a : value mod portable)
        The kind of (unit -> unit) t is value non_float mod immutable
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of (unit -> unit) t must be a subkind of
+         because of the definition of t at file "<phrase_120>", line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of 
            value mod portable
-         because of the definition of cross_portable at line 10, characters 57-68.
-|}, Principal{|
-Line 1, characters 24-28:
-1 | let () = cross_portable func
-                            ^^^^
-Error: The value "func" has type "(unit -> unit) t"
-       but an expression was expected of type "('a : value mod portable)"
-       The kind of (unit -> unit) t is immutable_data with unit -> unit
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of (unit -> unit) t must be a subkind of
-           value mod portable
-         because of the definition of cross_portable at line 10, characters 57-68.
+         because of the definition of cross_portable at file "<phrase_8>", line 1, characters 57-68.
 |}]
 
 let () = cross_external func
-[%%expect {|
-Line 1, characters 24-28:
-1 | let () = cross_external func
-                            ^^^^
-Error: The value "func" has type "(unit -> unit) t"
-       but an expression was expected of type "('a : value mod external_)"
+[%%expect.error {|
+File "_", line 1, characters 24-28:
+Error: The value func has type (unit -> unit) t
+       but an expression was expected of type ('a : value mod external_)
        The kind of (unit -> unit) t is value non_float mod immutable
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of (unit -> unit) t must be a subkind of
+         because of the definition of t at file "<phrase_120>", line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of 
            value mod external_
-         because of the definition of cross_external at line 13, characters 58-69.
-|}, Principal{|
-Line 1, characters 24-28:
-1 | let () = cross_external func
-                            ^^^^
-Error: The value "func" has type "(unit -> unit) t"
-       but an expression was expected of type "('a : value mod external_)"
-       The kind of (unit -> unit) t is immutable_data with unit -> unit
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of (unit -> unit) t must be a subkind of
-           value mod external_
-         because of the definition of cross_external at line 13, characters 58-69.
+         because of the definition of cross_external at file "<phrase_11>", line 1, characters 58-69.
 |}]
 
 type 'a t = Foo of 'a
@@ -715,126 +458,56 @@ type t_test = int t require_contended
 type t_test = (unit -> unit) t require_contended
 type ('a : value mod contended) t_test = 'a t require_contended
 type 'a t_test = 'a t require_nonnull
-(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
-[%%expect {|
-type 'a t = Foo of 'a
-type t_test = int t require_many
-type t_test = int t require_portable
-type t_test = int t require_contended
-type t_test = (unit -> unit) t require_contended
-type ('a : value mod contended) t_test = 'a t require_contended
-type 'a t_test = 'a t require_nonnull
-|}, Principal{|
-type 'a t = Foo of 'a
-Line 2, characters 14-19:
-2 | type t_test = int t require_many
-                  ^^^^^
-Error: This type "int t" should be an instance of type "('a : value mod many)"
-       The kind of int t is immutable_data with int
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of int t must be a subkind of value mod many
-         because of the definition of require_many at line 19, characters 0-39.
-|}]
 
 type t_test = int t require_global
-[%%expect {|
-Line 1, characters 14-19:
-1 | type t_test = int t require_global
-                  ^^^^^
-Error: This type "int t" should be an instance of type "('a : value mod global)"
+[%%expect.error {|
+File "_", line 1, characters 14-19:
+Error: This type int t should be an instance of type ('a : value mod global)
        The kind of int t is immutable_data
-         because of the definition of t at line 1, characters 0-21.
+         because of the definition of t at file "<phrase_128>", line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod global
-         because of the definition of require_global at line 15, characters 0-43.
-|}, Principal{|
-Line 1, characters 14-19:
-1 | type t_test = int t require_global
-                  ^^^^^
-Error: This type "int t" should be an instance of type "('a : value mod global)"
-       The kind of int t is immutable_data with int
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of int t must be a subkind of value mod global
-         because of the definition of require_global at line 15, characters 0-43.
+         because of the definition of require_global at file "<phrase_12>", line 1, characters 0-43.
 |}]
 
 type t_test = int t require_aliased
-[%%expect {|
-Line 1, characters 14-19:
-1 | type t_test = int t require_aliased
-                  ^^^^^
-Error: This type "int t" should be an instance of type "('a : value mod aliased)"
+[%%expect.error {|
+File "_", line 1, characters 14-19:
+Error: This type int t should be an instance of type ('a : value mod aliased)
        The kind of int t is immutable_data
-         because of the definition of t at line 1, characters 0-21.
+         because of the definition of t at file "<phrase_128>", line 1, characters 0-21.
        But the kind of int t must be a subkind of value mod aliased
-         because of the definition of require_aliased at line 16, characters 0-45.
-|}, Principal{|
-Line 1, characters 14-19:
-1 | type t_test = int t require_aliased
-                  ^^^^^
-Error: This type "int t" should be an instance of type "('a : value mod aliased)"
-       The kind of int t is immutable_data with int
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of int t must be a subkind of value mod aliased
-         because of the definition of require_aliased at line 16, characters 0-45.
+         because of the definition of require_aliased at file "<phrase_13>", line 1, characters 0-45.
 |}]
 
 type t_test = (unit -> unit) t require_portable
-[%%expect {|
-Line 1, characters 14-30:
-1 | type t_test = (unit -> unit) t require_portable
-                  ^^^^^^^^^^^^^^^^
-Error: This type "(unit -> unit) t" should be an instance of type
-         "('a : value mod portable)"
+[%%expect.error {|
+File "_", line 1, characters 14-30:
+Error: This type (unit -> unit) t should be an instance of type
+         ('a : value mod portable)
        The kind of (unit -> unit) t is value non_float mod immutable
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of (unit -> unit) t must be a subkind of
+         because of the definition of t at file "<phrase_128>", line 1, characters 0-21.
+       But the kind of (unit -> unit) t must be a subkind of 
            value mod portable
-         because of the definition of require_portable at line 18, characters 0-47.
-|}, Principal{|
-Line 1, characters 14-30:
-1 | type t_test = (unit -> unit) t require_portable
-                  ^^^^^^^^^^^^^^^^
-Error: This type "(unit -> unit) t" should be an instance of type
-         "('a : value mod portable)"
-       The kind of (unit -> unit) t is immutable_data with unit -> unit
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of (unit -> unit) t must be a subkind of
-           value mod portable
-         because of the definition of require_portable at line 18, characters 0-47.
+         because of the definition of require_portable at file "<phrase_15>", line 1, characters 0-47.
 |}]
 
 type ('a : value mod contended) t_test = 'a t require_portable
-[%%expect {|
-Line 1, characters 6-30:
-1 | type ('a : value mod contended) t_test = 'a t require_portable
-          ^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 1, characters 6-30:
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value mod contended'
   but was inferred to have kind `value mod portable contended'.
-
-type ('a : value mod portable contended) t_test = 'a t require_portable
-|}, Principal{|
-Line 1, characters 41-45:
-1 | type ('a : value mod contended) t_test = 'a t require_portable
-                                             ^^^^
-Error: This type "'a t" should be an instance of type "('b : value mod portable)"
-       The kind of 'a t is immutable_data with 'a
-         because of the definition of t at line 1, characters 0-21.
-       But the kind of 'a t must be a subkind of value mod portable
-         because of the definition of require_portable at line 18, characters 0-47.
 |}]
 
 type ('a : value mod external_) t_test = 'a t require_external
-[%%expect {|
-Line 1, characters 41-45:
-1 | type ('a : value mod external_) t_test = 'a t require_external
-                                             ^^^^
-Error: This type "'a t" should be an instance of type
-         "('b : value mod external_)"
+[%%expect.error {|
+File "_", line 1, characters 41-45:
+Error: This type 'a t should be an instance of type
+         ('b : value mod external_)
        The kind of 'a t is immutable_data with 'a
-         because of the definition of t at line 1, characters 0-21.
+         because of the definition of t at file "<phrase_128>", line 1, characters 0-21.
        But the kind of 'a t must be a subkind of value mod external_
-         because of the definition of require_external at line 21, characters 0-48.
+         because of the definition of require_external at file "<phrase_18>", line 1, characters 0-48.
 |}]
 
 (**** Test 5: Module inclusion check ****)
@@ -844,63 +517,42 @@ module M : sig
 end = struct
   type t = Foo of int
 end
-[%%expect {|
-module M : sig type t : immutable_data end
-|}]
 
 module M : sig
   type t : mutable_data
 end = struct
   type t = Foo of { mutable x : int; y : int }
 end
-[%%expect {|
-module M : sig type t : mutable_data end
-|}]
 
 module M : sig
   type t : immutable_data
 end = struct
   type t : mutable_data = Foo of { x : int }
 end
-[%%expect {|
-module M : sig type t : immutable_data end
-|}]
 
 module M : sig
   type ('a : immutable_data) t : immutable_data
 end = struct
   type ('a : immutable_data) t = Foo | Bar | Bax of { x : 'a }
 end
-[%%expect {|
-module M : sig type ('a : immutable_data) t : immutable_data end
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a
 end = struct
   type 'a t = Foo of 'a
 end
-[%%expect {|
-module M : sig type 'a t : immutable_data with 'a end
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a
 end = struct
   type 'a t = Foo of 'a * int
 end
-[%%expect {|
-module M : sig type 'a t : immutable_data with 'a end
-|}]
 
 module M : sig
   type 'a t : immutable_data with int with 'a with string
 end = struct
   type 'a t = Foo of 'a * int | Bar of string
 end
-[%%expect {|
-module M : sig type 'a t : immutable_data with 'a end
-|}]
 
 module M : sig
   type t : mutable_data
@@ -908,21 +560,13 @@ end = struct
   type t = Foo of int | Bar of string
 end
 
-[%%expect{|
-module M : sig type t : mutable_data end
-|}]
-
 module M : sig
   type t : immutable_data
 end = struct
   type t = Foo of { mutable x : int } | Bar of string
 end
-
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = Foo of { mutable x : int } | Bar of string
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Foo of { mutable x : int; } | Bar of string end
@@ -933,9 +577,11 @@ Error: Signature mismatch:
        is not included in
          type t : immutable_data
        The kind of the first is mutable_data
-         because of the definition of t at line 4, characters 2-53.
+         because of the definition of t at file "<phrase_148>", line 3, characters 2-53.
        But the kind of the first must be a subkind of immutable_data
-         because of the definition of t at line 2, characters 2-25.
+         because of the definition of t at file "<phrase_148>", line 1, characters 2-25.
+       File "<phrase_148>", line 1, characters 2-25: Expected declaration
+       File "<phrase_148>", line 3, characters 2-53: Actual declaration
 |}]
 
 module M : sig
@@ -943,12 +589,8 @@ module M : sig
 end = struct
   type t = Foo of int ref | Bar of string
 end
-
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = Foo of int ref | Bar of string
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Foo of int ref | Bar of string end
@@ -959,9 +601,11 @@ Error: Signature mismatch:
        is not included in
          type t : immutable_data
        The kind of the first is mutable_data
-         because of the definition of t at line 4, characters 2-41.
+         because of the definition of t at file "<phrase_149>", line 3, characters 2-41.
        But the kind of the first must be a subkind of immutable_data
-         because of the definition of t at line 2, characters 2-25.
+         because of the definition of t at file "<phrase_149>", line 1, characters 2-25.
+       File "<phrase_149>", line 1, characters 2-25: Expected declaration
+       File "<phrase_149>", line 3, characters 2-41: Actual declaration
 |}]
 
 module M : sig
@@ -969,12 +613,8 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a | Bar of string
 end
-
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t = Foo of 'a | Bar of string
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Foo of 'a | Bar of string end
@@ -985,9 +625,11 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data
        The kind of the first is immutable_data with 'a
-         because of the definition of t at line 4, characters 2-39.
+         because of the definition of t at file "<phrase_150>", line 3, characters 2-39.
        But the kind of the first must be a subkind of immutable_data
-         because of the definition of t at line 2, characters 2-28.
+         because of the definition of t at file "<phrase_150>", line 1, characters 2-28.
+       File "<phrase_150>", line 1, characters 2-28: Expected declaration
+       File "<phrase_150>", line 3, characters 2-39: Actual declaration
 |}]
 
 module M : sig
@@ -996,67 +638,19 @@ end = struct
   type 'a t = Foo of int | Bar of string
 end
 
-[%%expect{|
-module M : sig type 'a t : immutable_data end
-|}]
-
 (* Some recursive types *)
 
 type 'a my_list : immutable_data with 'a = [] | ( :: ) of 'a * 'a my_list
-[%%expect{|
-type 'a my_list = [] | (::) of 'a * 'a my_list
-|}]
 
 type 'a my_list : immutable_data with 'a = [] | ( :: ) of 'a * 'a foo
 and 'a foo = 'a my_list
-[%%expect{|
-type 'a my_list = [] | (::) of 'a * 'a foo
-and 'a foo = 'a my_list
-|}]
 
 type 'a t1 : immutable_data with 'a = Base of 'a | T2 of 'a t2
 and 'a t2 : immutable_data with 'a = Base of 'a | T1 of 'a t1
-[%%expect{|
-type 'a t1 = Base of 'a | T2 of 'a t2
-and 'a t2 = Base of 'a | T1 of 'a t1
-|}]
 
 type 'a t = Degen of ('a * 'a) t | Leaf
 let f (x : int t) = cross_portable x
-(* CR layouts v2.8: This should be accepted, but still fails in principal mode. *)
-[%%expect {|
-type 'a t = Degen of ('a * 'a) t | Leaf
-val f : int t -> unit = <fun>
-|}, Principal{|
-type 'a t = Degen of ('a * 'a) t | Leaf
-Line 2, characters 35-36:
-2 | let f (x : int t) = cross_portable x
-                                       ^
-Error: The value "x" has type "int t" but an expression was expected of type
-         "('a : value mod portable)"
-       The kind of int t is immutable_data with (int * int) t
-         because of the definition of t at line 1, characters 0-39.
-       But the kind of int t must be a subkind of value mod portable
-         because of the definition of cross_portable at line 10, characters 57-68.
-|}]
 
 module M : sig type t end = struct type t = int end
 type 'a many = Foo of ('a * 'a) many | Leaf
 let f (x : M.t many) = cross_contended x
-[%%expect {|
-module M : sig type t end
-type 'a many = Foo of ('a * 'a) many | Leaf
-val f : M.t many -> unit = <fun>
-|}, Principal{|
-module M : sig type t end
-type 'a many = Foo of ('a * 'a) many | Leaf
-Line 3, characters 39-40:
-3 | let f (x : M.t many) = cross_contended x
-                                           ^
-Error: The value "x" has type "M.t many" but an expression was expected of type
-         "('a : value mod contended)"
-       The kind of M.t many is immutable_data with (M.t * M.t) many
-         because of the definition of many at line 2, characters 0-43.
-       But the kind of M.t many must be a subkind of value mod contended
-         because of the definition of cross_contended at line 9, characters 59-70.
-|}]

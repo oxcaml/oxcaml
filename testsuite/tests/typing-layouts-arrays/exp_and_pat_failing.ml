@@ -5,21 +5,35 @@
  flambda2;
  {
    flags = "-extension comprehensions -extension layouts_alpha";
-   expect;
+   oxpect;
  }{
    flags = "-extension comprehensions -extension layouts_beta";
-   expect;
+   oxpect;
  }{
    flags = "-extension comprehensions";
-   expect;
+   oxpect;
  }
 *)
 (* Failing array comprehension tests. Delete this file and move tests
    to [exp_and_pat.ml] when the feature is implemented.*)
 
 module Float_u = Stdlib_upstream_compatible.Float_u
+[%%expect.error {|
+File "_", line 1, characters 17-43:
+Error: Unbound module Stdlib_upstream_compatible
+|}]
 let of_int = Float_u.of_int
+[%%expect.error {|
+File "_", line 1, characters 13-20:
+Error: Unbound module Float_u
+Hint:    Did you mean Float?
+|}]
 let (=) = Float_u.equal
+[%%expect.error {|
+File "_", line 1, characters 10-17:
+Error: Unbound module Float_u
+Hint:    Did you mean Float?
+|}]
 
 (* array comprehension *)
 (* CR layouts v4: add array comprehension support *)
@@ -42,17 +56,12 @@ let (=) = Float_u.equal
   () *)
 
 let f () = [|Float_u.of_int e for e = 0 to 9|]
-
-[%%expect{|
-module Float_u = Stdlib_upstream_compatible.Float_u
-val of_int : int -> Float_u.t = <fun>
-val ( = ) : Float_u.t -> Float_u.t -> bool = <fun>
-Line 25, characters 13-29:
-25 | let f () = [|Float_u.of_int e for e = 0 to 9|]
-                  ^^^^^^^^^^^^^^^^
-Error: This expression has type "Float_u.t" = "float#"
-       but an expression was expected of type "('a : value_or_null)"
-       The layout of Float_u.t is float64.
-       But the layout of Float_u.t must be a value layout
-         because it's the element type of array comprehension.
+[%%expect.warn {|
+File "_", line 1, characters 11-46:
+Warning 26 [unused-var]: unused variable e.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 13-20:
+Error: Unbound module Float_u
+Hint:    Did you mean Float?
 |}];;

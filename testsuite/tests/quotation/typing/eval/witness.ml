@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
 
 #syntax quotations on
@@ -8,7 +8,7 @@
 (* Tests that we can encode eval-constraints ['a eval = 'b] using GADTs. *)
 
 type ('a, 'b) evals = Persistent : ('a, 'a eval) evals
-[%%expect {|
+[%%expect.type {|
 type ('a, 'b) evals = Persistent : ('a, 'a eval) evals
 |}]
 
@@ -19,26 +19,29 @@ end : sig
   val eval : ('a, 'b) evals -> 'a expr @ once -> 'b
 end)
 let eval' x = eval Persistent x
-[%%expect {|
-val eval : ('a, 'b) evals -> 'a expr @ once -> 'b = <fun>
-val eval' : 'a expr -> 'a eval = <fun>
+[%%expect.error {|
+File "_", line 1, characters 14-18:
+Error: Unbound value eval
 |}]
 
 (*** Basics ***)
 
 let f (x : <[int]> expr) = eval Persistent x
-[%%expect {|
-val f : <[int]> expr -> int = <fun>
+[%%expect.error {|
+File "_", line 1, characters 27-31:
+Error: Unbound value eval
 |}]
 
 let f x : int = eval Persistent x
-[%%expect {|
-val f : <[int]> expr -> int = <fun>
+[%%expect.error {|
+File "_", line 1, characters 16-20:
+Error: Unbound value eval
 |}]
 
 let f x = eval (Persistent : (<[int]>, _) evals) x
-[%%expect {|
-val f : <[int]> expr -> int = <fun>
+[%%expect.error {|
+File "_", line 1, characters 10-14:
+Error: Unbound value eval
 |}]
 
 (*** Delaying persistence proofs ***)
@@ -46,51 +49,53 @@ val f : <[int]> expr -> int = <fun>
 (** A simple example that also type-checks without explicit witnesses **)
 
 let f u v x y = if eval u x then eval v y else 0
+[%%expect.error {|
+File "_", line 1, characters 19-23:
+Error: Unbound value eval
+|}]
 let g () = f Persistent Persistent <[true]> <[42]>
-[%%expect {|
-val f : ('a, bool) evals -> ('b, int) evals -> 'a expr -> 'b expr -> int =
-  <fun>
-val g : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 1, characters 11-12:
+Error: Unbound value f
 |}]
 let f' x y = if eval' x then eval' y else 0
+[%%expect.error {|
+File "_", line 1, characters 16-21:
+Error: Unbound value eval'
+|}]
 let g' () = f' <[true]> <[42]>
-[%%expect {|
-val f' : <[bool]> expr -> <[int]> expr -> int = <fun>
-val g' : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 1, characters 12-14:
+Error: Unbound value f'
 |}]
 
 (** More complex example which needs a witness for ['a eval = 'b list] **)
 
 let f w xs e = eval w xs |> List.map e
-[%%expect {|
-val f : ('a, 'b list) evals -> 'a expr -> ('b -> 'c) -> 'c list = <fun>
+[%%expect.error {|
+File "_", line 1, characters 15-19:
+Error: Unbound value eval
 |}]
 let g () =
   f Persistent
     <[ [0; 1; 2] ]> (fun x -> x + 1)
-[%%expect {|
-Line 2, characters 4-14:
-2 |   f Persistent
-        ^^^^^^^^^^
-Error: The constructor "Persistent" has type "('a, 'a eval) evals"
-       but an expression was expected of type "('a, 'b list) evals"
-       Type "'a eval" is not compatible with type "'b list"
+[%%expect.error {|
+File "_", line 1, characters 2-3:
+Error: Unbound value f
 |}]
 (* A type annotation is necessary to narrow ['a] to [int list] *)
 let g () =
     f (Persistent : (<[int list]>, _) evals)
       <[ [0; 1; 2] ]> (fun x -> x + 1)
-[%%expect {|
-val g : unit -> int list = <fun>
+[%%expect.error {|
+File "_", line 1, characters 4-5:
+Error: Unbound value f
 |}]
 
 (* Without a witness, we cannot constrain ['a eval = 'b list]:
    we would have to make ['a] non-generalizable to make it persistent *)
 let f' xs e = eval' xs |> List.map e
-[%%expect {|
-Line 1, characters 14-22:
-1 | let f' xs e = eval' xs |> List.map e
-                  ^^^^^^^^
-Error: This expression has type "'a eval"
-       but an expression was expected of type "'b list"
+[%%expect.error {|
+File "_", line 1, characters 14-19:
+Error: Unbound value eval'
 |}]

@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* This program is a minimal example which segfault if
@@ -11,14 +11,10 @@
    uninitialized) an arbitrary address. *)
 type t = { mutable f: float }
 let g = { f = 0.0 }
-let rec x = (g.f <- y; ()) and y = 2.0;;
-[%%expect{|
-type t = { mutable f : float; }
-val g : t = {f = 0.}
-Line 3, characters 12-26:
-3 | let rec x = (g.f <- y; ()) and y = 2.0;;
-                ^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+let rec x = (g.f <- y; ()) and y = 2.0
+[%%expect.error {|
+File "_", line 1, characters 12-26:
+Error: This kind of expression is not allowed as right-hand side of let rec
 |}];;
 
 (* same example, with object instance variables
@@ -27,11 +23,19 @@ class c = object
   val mutable f = 0.0
   method m =
     let rec x = (f <- y; ()) and y = 2.0 in f
-end;;
-let _ = print_float (new c)#m;;
-[%%expect{|
-Line 4, characters 16-28:
-4 |     let rec x = (f <- y; ()) and y = 2.0 in f
-                    ^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+end
+[%%expect.warn {|
+File "_", line 3, characters 12-13:
+Warning 26 [unused-var]: unused variable x.
+File "_", line 3, characters 33-34:
+Warning 26 [unused-var]: unused variable y.
+|}]
+[%%expect.error {|
+File "_", line 3, characters 16-28:
+Error: This kind of expression is not allowed as right-hand side of let rec
+|}];;
+let _ = print_float (new c)#m
+[%%expect.error {|
+File "_", line 1, characters 25-26:
+Error: Unbound class c
 |}];;

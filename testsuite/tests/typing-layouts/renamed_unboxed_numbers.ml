@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension small_numbers";
- expect;
+ oxpect;
 *)
 
 (* [nativeint#], [int32#], [int64#], and [float32#] were removed in favor of
@@ -9,48 +9,37 @@
    are custom blocks, so they should not have unboxed versions. *)
 
 type t = nativeint#
-[%%expect{|
-Line 1, characters 9-19:
-1 | type t = nativeint#
-             ^^^^^^^^^^
-Error: The type "nativeint" has no unboxed version.
-Hint: Did you mean "nativeint_u"?
+[%%expect.error {|
+File "_", line 1, characters 9-19:
+Error: The type nativeint has no unboxed version.
+Hint: Did you mean nativeint_u?
 |}]
 
 type t = int32#
-[%%expect{|
-Line 1, characters 9-15:
-1 | type t = int32#
-             ^^^^^^
-Error: The type "int32" has no unboxed version.
-Hint: Did you mean "int32_u"?
+[%%expect.error {|
+File "_", line 1, characters 9-15:
+Error: The type int32 has no unboxed version.
+Hint: Did you mean int32_u?
 |}]
 
 type t = int64#
-[%%expect{|
-Line 1, characters 9-15:
-1 | type t = int64#
-             ^^^^^^
-Error: The type "int64" has no unboxed version.
-Hint: Did you mean "int64_u"?
+[%%expect.error {|
+File "_", line 1, characters 9-15:
+Error: The type int64 has no unboxed version.
+Hint: Did you mean int64_u?
 |}]
 
 type t = float32#
-[%%expect{|
-Line 1, characters 9-17:
-1 | type t = float32#
-             ^^^^^^^^
-Error: The type "float32" has no unboxed version.
-Hint: Did you mean "float32_u"?
+[%%expect.error {|
+File "_", line 1, characters 9-17:
+Error: The type float32 has no unboxed version.
+Hint: Did you mean float32_u?
 |}]
 
 type nativeint_u_kind : word = nativeint_u
 type int32_u_kind : bits32 = int32_u
 type int64_u_kind : bits64 = int64_u
 type float32_u_kind : float32 = float32_u
-[%%expect{|
-type nativeint_u_kind = nativeint_u
-type int32_u_kind = int32_u
-type int64_u_kind = int64_u
+[%%expect.type {|
 type float32_u_kind = float32_u
 |}]

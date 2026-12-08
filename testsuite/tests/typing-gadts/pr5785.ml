@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module Add (T : sig type two end) =
@@ -11,15 +11,13 @@ struct
   let add (type a) : a t * a t -> string = function
     | One, One -> "two"
     | Two, Two -> "four"
-end;;
-[%%expect{|
-Lines 7-9, characters 43-24:
-7 | ...........................................function
-8 |     | One, One -> "two"
-9 |     | Two, Two -> "four"
+end
+[%%expect.warn {|
+File "_", lines 6-8, characters 43-24:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "(One, Two)"
-
+  Here is an example of a case that is not matched: (One, Two)
+|}]
+[%%expect.type {|
 module Add :
   functor (T : sig type two end) ->
     sig

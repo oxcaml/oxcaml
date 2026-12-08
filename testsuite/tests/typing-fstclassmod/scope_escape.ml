@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* Typing for recursive modules checks scope escape *)
@@ -13,16 +13,15 @@ let rec (module M : S) =
   end : S
     with type t = M.t)
 in
-();;
-[%%expect{|
-module type S = sig type t end
-Lines 6-9, characters 2-22:
-6 | ..(module struct
-7 |     type t = M.t
-8 |   end : S
-9 |     with type t = M.t)
-Error: This expression has type "(module S with type t = M.t)"
-       but an expression was expected of type "(module S)"
+()
+[%%expect.warn {|
+File "_", line 1, characters 16-17:
+Warning 26 [unused-var]: unused variable M.
+|}]
+[%%expect.error {|
+File "_", lines 1-4, characters 2-22:
+Error: This expression has type (module S with type t = M.t)
+       but an expression was expected of type (module S)
 |}];;
 
 let rec k =
@@ -38,17 +37,16 @@ and (module A : S) =
     let x = ()
   end)
 in
-();;
-[%%expect{|
-Lines 2-6, characters 2-22:
-2 | ..let (module K : S with type t = A.t) = k in
-3 |   (module struct
-4 |     type t = K.t
-5 |   end : S
-6 |     with type t = K.t)
-Error: This expression has type "(module S with type t = A.t)"
-       but an expression was expected of type "'a"
-       The type constructor "A.t" would escape its scope
+()
+[%%expect.warn {|
+File "_", line 1, characters 8-9:
+Warning 26 [unused-var]: unused variable k.
+|}]
+[%%expect.error {|
+File "_", lines 1-5, characters 2-22:
+Error: This expression has type (module S with type t = A.t)
+       but an expression was expected of type 'a
+       The type constructor A.t would escape its scope
 |}];;
 
 (* The locally abstract type lets us check the module's type
@@ -60,9 +58,8 @@ let f (type a) () =
     end : S with type t = M.t)
   in
   ()
-;;
-[%%expect{|
-val f : unit -> unit = <fun>
+[%%expect.type {|
+val f : unit -> unit
 |}];;
 
 let f (type a) () =
@@ -71,9 +68,9 @@ let f (type a) () =
       type t = M.t
     end : S with type t = a)
   in
-  ();;
-[%%expect{|
-val f : unit -> unit = <fun>
+  ()
+[%%expect.type {|
+val f : unit -> unit
 |}];;
 
 (* Reject scope escape via unification *)
@@ -93,12 +90,8 @@ let f () =
   in
   let unify x = if true then M.x else x in
   unify ()
-;;
-[%%expect{|
-module type S = sig type t val x : t end
-Line 15, characters 8-10:
-15 |   unify ()
-             ^^
-Error: The constructor "()" has type "unit"
-       but an expression was expected of type "M.t"
+[%%expect.error {|
+File "_", line 9, characters 8-10:
+Error: The constructor () has type unit
+       but an expression was expected of type M.t
 |}];;

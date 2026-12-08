@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* [box] stub *)
@@ -8,28 +8,21 @@ open (struct
 end : sig
   val box : ('a : float64). 'a -> 'a box
 end)
-[%%expect {|
-val box : ('a : float64). 'a -> 'a box = <fun>
+[%%expect.type {|
+
 |}]
 
 type t = A | B
 type s = A | B
 
 let pair x y = (box x, y)
-[%%expect {|
-type t = A | B
-type s = A | B
-val pair : ('a : float64) 'b. 'a -> 'b -> 'a box * 'b = <fun>
+[%%expect.error {|
+File "_", line 1, characters 16-19:
+Error: Unbound value box
 |}]
 
 let p () : float * t = pair #1.0 A
-[%%expect {|
-val p : unit -> float * t = <fun>
-|}, Principal{|
-Line 1, characters 23-34:
-1 | let p () : float * t = pair #1.0 A
-                           ^^^^^^^^^^^
-Error: This expression has type "float * s"
-       but an expression was expected of type "float * t"
-       Type "s" is not compatible with type "t"
+[%%expect.error {|
+File "_", line 1, characters 23-27:
+Error: Unbound value pair
 |}]

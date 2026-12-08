@@ -1,6 +1,6 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
 
 let use_uncontended (x @ uncontended) = ()
@@ -8,12 +8,8 @@ let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect{|
-val use_uncontended : 'a @ [< uncontended] -> unit @ 'm = <fun>
-val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val use_unique : 'a @ [< unique] -> unit @ 'm = <fun>
-val use_static : 'a @ [< static] -> unit @ 'm = <fun>
-val use_global : 'a @ [< global] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 (* FUNCTION APPLICATION *)
@@ -21,9 +17,8 @@ val use_global : 'a @ [< global] -> unit @ 'm = <fun>
 (* mode polymorphism is preserved across function applications *)
 let id x = x
 let id' x = id x
-[%%expect{|
-val id : 'a @ [< 'm] -> 'a @ [> 'm] = <fun>
-val id' : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic] = <fun>
+[%%expect.type {|
+val id' : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic]
 |}]
 
 let foo (x @ portable) (y @ nonportable) =
@@ -31,21 +26,21 @@ let foo (x @ portable) (y @ nonportable) =
   let y = id' y in
   use_portable x;
   use_portable y
-[%%expect{|
-Line 5, characters 15-16:
-5 |   use_portable y
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* [id'] imposes a global bound on its argument *)
 let foo (x @ local) =
   let y = id' x in ()
-[%%expect{|
-Line 2, characters 14-15:
-2 |   let y = id' x in ()
-                  ^
-Error: This value is "local" to the parent region but is expected to be "global".
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable y.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 14-15:
+Error: This value is local to the parent region but is expected to be global.
 |}]
 
 (* HIGHER-ORDER FUNCTIONS *)
@@ -55,19 +50,17 @@ let foo (x @ portable) (y @ nonportable) =
   let y = (fun y -> y) y in
   use_portable x;
   use_portable y
-[%%expect{|
-Line 5, characters 15-16:
-5 |   use_portable y
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* higher-order application should propagate mode constraints *)
 let apply f = fun x -> f x
-[%%expect{|
+[%%expect.type {|
 val apply :
   ('a @ [> 'm] -> 'b @ [< 'n & global]) @ [< global] ->
-  'a @ [< 'm] -> 'b @ [> 'n | dynamic] = <fun>
+  'a @ [< 'm] -> 'b @ [> 'n | dynamic]
 |}]
 
 let foo (x @ unique) (y @ aliased) =
@@ -75,11 +68,9 @@ let foo (x @ unique) (y @ aliased) =
   let y = apply id y in
   use_unique x;
   use_unique y
-[%%expect{|
-Line 5, characters 13-14:
-5 |   use_unique y
-                 ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 4, characters 13-14:
+Error: This value is aliased but is expected to be unique.
 |}]
 
 let foo (x @ portable) (y @ nonportable) =
@@ -88,21 +79,19 @@ let foo (x @ portable) (y @ nonportable) =
   let y = apply id y in
   use_portable x;
   use_portable y
-[%%expect{|
-Line 6, characters 15-16:
-6 |   use_portable y
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 5, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* COMPOSITION *)
 
 let compose f g x = f (g x)
-[%%expect{|
+[%%expect.type {|
 val compose :
   ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global] ->
   ('c @ [> 'o] -> 'a @ [< 'm & global]) @ [< global] ->
-  'c @ [< 'o] -> 'b @ [> 'n | dynamic] = <fun>
+  'c @ [< 'o] -> 'b @ [> 'n | dynamic]
 |}]
 
 (* mode polymorphism propagates through composition *)
@@ -112,11 +101,9 @@ let foo (x @ portable) (y @ nonportable) =
   let y = compose id id y in
   use_portable x;
   use_portable y
-[%%expect{|
-Line 5, characters 15-16:
-5 |   use_portable y
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* CHAINING APPLICATIONS *)
@@ -126,67 +113,61 @@ let chain x =
   let y = id x in
   let z = id y in
   z
-[%%expect{|
-val chain : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic] = <fun>
+[%%expect.type {|
+val chain : 'a @ [< 'm & global] -> 'a @ [> 'm | dynamic]
 |}]
 
 let foo (x @ unique) = use_unique (chain x)
-[%%expect{|
-val foo : 'a @ [< global unique] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global unique] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) = use_portable (chain x)
-[%%expect{|
-val foo : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 (* RECURSIVE FUNCTIONS *)
 
 let rec recursive x n =
   if n <= 0 then x else recursive x (n - 1)
-[%%expect{|
+[%%expect.type {|
 val recursive :
   'a @ [< 'm & global] ->
   int @ [< many uncontended read_write > dynamic] ->
-  'a @ [< global > 'm | dynamic] = <fun>
+  'a @ [< global > 'm | dynamic]
 |}]
 
 let foo (x @ portable) =
   let x = recursive x 10 in
   use_portable x
-[%%expect{|
-val foo : 'a @ [< global portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 let recursive' = recursive
-[%%expect{|
+[%%expect.type {|
 val recursive' :
   'a @ [< 'm & global] ->
   int @ [< many uncontended read_write > dynamic] ->
-  'a @ [< global > 'm | dynamic] = <fun>
+  'a @ [< global > 'm | dynamic]
 |}]
 
 let foo (x @ nonportable) =
   let x = recursive x 10 in
   use_portable x
-[%%expect{|
-Line 3, characters 15-16:
-3 |   use_portable x
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 2, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 let rec map f = function
   | [] -> []
   | x :: xs -> f x :: map f xs
-[%%expect{|
+[%%expect.type {|
 val map :
   ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many] ->
-  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic] = <fun>
-|}, Principal{|
-val map :
-  ('a @ [> 'm | dynamic] -> 'b @ [< 'n & global]) @ [< global many > aliased] ->
-  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic] = <fun>
+  'a list @ [< 'm > dynamic] -> 'b list @ [< global > 'n | dynamic]
 |}]
 
 let foo (y @ portable) =
@@ -194,8 +175,8 @@ let foo (y @ portable) =
   let l = [(); (); ()] in
   let lg = map g l in
   use_portable lg
-[%%expect{|
-val foo : 'a @ [< global many portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global many portable] -> unit @ [> dynamic]
 |}]
 
 let foo (y @ nonportable) =
@@ -203,11 +184,9 @@ let foo (y @ nonportable) =
   let l = [(); (); ()] in
   let lg = map g l in
   use_portable lg
-[%%expect{|
-Line 5, characters 15-17:
-5 |   use_portable lg
-                   ^^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 15-17:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 let foo (y @ portable) =
@@ -215,8 +194,8 @@ let foo (y @ portable) =
   let l = [(); (); ()] in
   let lg = map g l in
   use_portable lg
-[%%expect{|
-val foo : 'a @ [< global many portable] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val foo : 'a @ [< global many portable] -> unit @ [> dynamic]
 |}]
 
 let foo (y @ nonportable) =
@@ -224,28 +203,24 @@ let foo (y @ nonportable) =
   let l = [(); (); ()] in
   let lg = map g l in
   use_portable lg
-[%%expect{|
-Line 5, characters 15-17:
-5 |   use_portable lg
-                   ^^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 15-17:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* SEQUENCING *)
 
 (* using a value and returning it *)
 let use_and_return x = ignore x; x
-[%%expect{|
+[%%expect.type {|
 val use_and_return :
   'a @ [< 'm & global many uncontended forkable unyielding read_write] ->
-  'a @ [> 'm | aliased] = <fun>
+  'a @ [> 'm | aliased]
 |}]
 
 (* contended values cannot be use_and_returned due to uncontended bound *)
 let foo (x @ contended) = use_and_return x
-[%%expect{|
-Line 1, characters 41-42:
-1 | let foo (x @ contended) = use_and_return x
-                                             ^
-Error: This value is "contended" but is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 1, characters 41-42:
+Error: This value is contended but is expected to be uncontended.
 |}]

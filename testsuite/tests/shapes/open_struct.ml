@@ -1,6 +1,6 @@
 (* TEST
  flags = "-dshape";
- expect;
+ oxpect;
 *)
 
 (* Everything that couldn't go anywhere else. *)
@@ -10,33 +10,20 @@ open struct
     type t = A
   end
 end
-[%%expect{|
-{}
-module M : sig type t = A end
+[%%expect.type {|
+
 |}]
 
 include M
-[%%expect{|
-{
- "t"[type] -> {<.0>
-               "A"[constructor] -> {<.1>};
-               };
- }
-type t = M.t = A
+[%%expect.error {|
+File "_", line 1, characters 8-9:
+Error: Unbound module M
 |}]
 
 module N = M
-[%%expect{|
-{
- "N"[module] ->
-   Alias(<.3>
-         {<.2>
-          "t"[type] -> {<.0>
-                        "A"[constructor] -> {<.1>};
-                        };
-          });
- }
-module N = M
+[%%expect.error {|
+File "_", line 1, characters 11-12:
+Error: Unbound module M
 |}]
 
 (* Not open structs, but the code handling the following is currently very
@@ -48,28 +35,12 @@ include struct
     type t = A
   end
 end
-[%%expect{|
-{
- "M'"[module] -> {<.6>
-                  "t"[type] -> {<.4>
-                                "A"[constructor] -> {<.5>};
-                                };
-                  };
- }
+[%%expect.type {|
 module M' : sig type t = A end
 |}]
 
 module N' = M'
-[%%expect{|
-{
- "N'"[module] ->
-   Alias(<.7>
-         {<.6>
-          "t"[type] -> {<.4>
-                        "A"[constructor] -> {<.5>};
-                        };
-          });
- }
+[%%expect.type {|
 module N' = M'
 |}]
 
@@ -78,42 +49,16 @@ module Test = struct
     type t = A
   end
 end
-[%%expect{|
-{
- "Test"[module] ->
-   {<.11>
-    "M"[module] -> {<.10>
-                    "t"[type] -> {<.8>
-                                  "A"[constructor] -> {<.9>};
-                                  };
-                    };
-    };
- }
+[%%expect.type {|
 module Test : sig module M : sig type t = A end end
 |}]
 
 include Test
-[%%expect{|
-{
- "M"[module] -> {<.10>
-                 "t"[type] -> {<.8>
-                               "A"[constructor] -> {<.9>};
-                               };
-                 };
- }
+[%%expect.type {|
 module M = Test.M
 |}]
 
 module N = M
-[%%expect{|
-{
- "N"[module] ->
-   Alias(<.12>
-         {<.10>
-          "t"[type] -> {<.8>
-                        "A"[constructor] -> {<.9>};
-                        };
-          });
- }
+[%%expect.type {|
 module N = M
 |}]

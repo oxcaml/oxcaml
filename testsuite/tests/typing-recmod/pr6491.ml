@@ -1,31 +1,27 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module rec Foo : sig class type c = object method x : int end end = Foo
 and Bar : sig class type c = object inherit Foo.c end end = Bar
-and Baz : sig class type c = object inherit Bar.c end end = Baz;;
-[%%expect {|
-Line 2, characters 44-47:
-2 | and Bar : sig class type c = object inherit Foo.c end end = Bar
-                                                ^^^
-Error: This class type is recursive. This use of the class type "Foo.c"
-       from the recursive module "Foo" within the definition of
-       the class type "c" in the recursive module "Bar"
-       makes the module type of "Bar" depend on the module type of "Foo".
+and Baz : sig class type c = object inherit Bar.c end end = Baz
+[%%expect.error {|
+File "_", line 1, characters 44-47:
+Error: This class type is recursive. This use of the class type Foo.c
+       from the recursive module Foo within the definition of
+       the class type c in the recursive module Bar
+       makes the module type of Bar depend on the module type of Foo.
        Such recursive definitions of class types within recursive modules
        are not allowed.
 |}]
 
-module rec Foo : sig class type c = object inherit Foo.c end end = Foo;;
-[%%expect {|
-Line 1, characters 51-54:
-1 | module rec Foo : sig class type c = object inherit Foo.c end end = Foo;;
-                                                       ^^^
-Error: This class type is recursive. This use of the class type "Foo.c"
-       from the recursive module "Foo" within the definition of
-       the class type "c" in the recursive module "Foo"
-       makes the module type of "Foo" depend on itself.
+module rec Foo : sig class type c = object inherit Foo.c end end = Foo
+[%%expect.error {|
+File "_", line 1, characters 51-54:
+Error: This class type is recursive. This use of the class type Foo.c
+       from the recursive module Foo within the definition of
+       the class type c in the recursive module Foo
+       makes the module type of Foo depend on itself.
        Such recursive definitions of class types within recursive modules
        are not allowed.
 |}]
@@ -33,20 +29,30 @@ Error: This class type is recursive. This use of the class type "Foo.c"
 module rec Foo : sig class type c = object method x : int end end = Foo
 and Bar : sig class type c = Foo.c end = Bar
 and Baz : sig class type c = Bar.c end = Baz
-
-let foo (x : Foo.c) = x#x
-let bar (x : Bar.c) = x#x
-let baz (x : Baz.c) = x#x;;
-[%%expect{|
-Line 2, characters 29-32:
-2 | and Bar : sig class type c = Foo.c end = Bar
-                                 ^^^
-Error: This class type is recursive. This use of the class type "Foo.c"
-       from the recursive module "Foo" within the definition of
-       the class type "c" in the recursive module "Bar"
-       makes the module type of "Bar" depend on the module type of "Foo".
+[%%expect.error {|
+File "_", line 1, characters 29-32:
+Error: This class type is recursive. This use of the class type Foo.c
+       from the recursive module Foo within the definition of
+       the class type c in the recursive module Bar
+       makes the module type of Bar depend on the module type of Foo.
        Such recursive definitions of class types within recursive modules
        are not allowed.
+|}]
+
+let foo (x : Foo.c) = x#x
+[%%expect.error {|
+File "_", line 1, characters 13-16:
+Error: Unbound module Foo
+|}]
+let bar (x : Bar.c) = x#x
+[%%expect.error {|
+File "_", line 1, characters 13-16:
+Error: Unbound module Bar
+|}]
+let baz (x : Baz.c) = x#x
+[%%expect.error {|
+File "_", line 1, characters 13-16:
+Error: Unbound module Baz
 |}]
 
 (* #12480 *)
@@ -60,7 +66,7 @@ module rec TypedGui : sig
       inherit untyped
     end
 end = TypedGui
-[%%expect{|
+[%%expect.type {|
 module rec TypedGui :
   sig class type untyped = object  end class type t = object  end end
 |}]

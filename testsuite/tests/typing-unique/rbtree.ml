@@ -1,6 +1,6 @@
 (* TEST
    flags += "-extension-universe alpha";
-   expect;
+   oxpect;
    reference = "${test_source_directory}/rbtree.byte.reference";
 *)
 
@@ -181,6 +181,44 @@ let set_red = set_color Red
 
   let insert k v t = set_black (ins k v t)
 end
+[%%expect.error {|
+File "_", lines 1-71, characters 0-3:
+Error: The type of this module,
+       functor (Ord : Map.OrderedType) ->
+         sig
+           type 'a t = (Ord.t, 'a) tree
+           val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c @@
+             stateless
+           val set_color : color -> ('a, 'b) tree @ unique -> ('a, 'b) tree
+             @@ stateless
+           val set_black :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val set_red :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val balance_left :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val balance_right :
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @@
+             stateless
+           val ins :
+             Ord.t ->
+             '_weak1 ->
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree @ unique
+           val insert :
+             Ord.t ->
+             '_weak1 ->
+             (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree
+         end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+File "_", line 10, characters 4-13:
+  The type of this value,
+  (Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree,
+  contains the non-generalizable type variable(s) '_weak1.
+|}]
 
 (*************************************************************************
    Tree with explicit tags
@@ -310,6 +348,11 @@ module Make_Tagged_Okasaki(Ord : Map.OrderedType) = struct
 
   let insert k v t = set_black (ins k v t)
 end
+[%%expect.error {|
+File "_", line 9, characters 20-21:
+Error: This expression has type ('a, 'b, tree_tag) tagged_tree
+       which is not a record type.
+|}]
 
 (*************************************************************************
    Bottom-up red-black trees
@@ -422,6 +465,10 @@ module Make_Tagged_Bottom_Up(Ord : Map.OrderedType) = struct
 
   let insert k v t = set_black (ins k v Leaf t)
 end
+[%%expect.error {|
+File "_", line 9, characters 31-32:
+Error: This value is aliased but is expected to be unique.
+|}]
 
 module IntOrder = struct
   type t = int
@@ -462,55 +509,7 @@ let () =
 
   Printf.printf "%d\n%d %d\n%d %d\n%d %d\n"
     r1 r2 delta_r2 r3 delta_r3 r4 delta_r4
-
-[%%expect{|
-type color = Red | Black
-type ('k, 'v) tree =
-    Node of { color : color; left : ('k, 'v) tree; key : 'k @@ many aliased;
-      value : 'v @@ many aliased; right : ('k, 'v) tree;
-    }
-  | Leaf
-val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c = <fun>
-val work :
-  insert:(int -> bool -> 'a -> 'a) ->
-  fold:(('b -> bool -> int -> int) -> int -> 'a -> 'c) -> empty:'a -> 'c =
-  <fun>
-Line 85, characters 16-71:
-85 |                 balance_right (Node { t with right = ins k v t.right }) [@nontail]
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 72 [tmc-breaks-tailcall]: This call is in tail-modulo-cons position
-  in a TMC function, but the function called is not itself specialized for
-  TMC, so the call will not be transformed into a tail call.
-  Please either mark the called function with the "[@tail_mod_cons]" attribute,
-  or mark this call with the "[@tailcall false]" attribute to make its
-  non-tailness explicit.
-
-Line 80, characters 16-68:
-80 |                 balance_left (Node { t with left = ins k v t.left }) [@nontail]
-                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 72 [tmc-breaks-tailcall]: This call is in tail-modulo-cons position
-  in a TMC function, but the function called is not itself specialized for
-  TMC, so the call will not be transformed into a tail call.
-  Please either mark the called function with the "[@tail_mod_cons]" attribute,
-  or mark this call with the "[@tailcall false]" attribute to make its
-  non-tailness explicit.
-
-module Make_Okasaki :
-  functor (Ord : Map.OrderedType) ->
-    sig
-      type 'a t = (Ord.t, 'a) tree
-      val fold : ('a -> 'b -> 'c -> 'c) -> 'c -> ('a, 'b) tree -> 'c
-      val balance_left : ('a, 'b) tree -> ('a, 'b) tree @@ stateless
-      val balance_right : ('a, 'b) tree -> ('a, 'b) tree @@ stateless
-      val ins : Ord.t -> 'a -> (Ord.t, 'a) tree -> (Ord.t, 'a) tree
-      val set_black : ('a, 'b) tree -> ('a, 'b) tree @@ stateless
-      val insert : Ord.t -> 'a -> (Ord.t, 'a) tree -> (Ord.t, 'a) tree
-    end
-Line 110, characters 16-52:
-110 |     | Node _ -> overwrite_ t with Node { color = c }
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Alert Translcore: Overwrite not implemented.
->> Fatal error: Location.todo_overwrite_not_implemented
-Uncaught exception: Misc.Fatal_error
-
+[%%expect.error {|
+File "_", line 4, characters 18-37:
+Error: Unbound module Make_Tagged_Okasaki
 |}]

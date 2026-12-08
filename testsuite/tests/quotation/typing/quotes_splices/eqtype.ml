@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
 
 #syntax quotations on
@@ -12,7 +12,7 @@ module M : sig
 end = struct
   type 'a t = <[$('a) -> $('a)]> expr
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t = <[$('a) -> $('a)]> expr end
 |}]
 
@@ -21,7 +21,7 @@ module M : sig
 end = struct
   type t = <[int]> expr
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = <[int]> expr end
 |}]
 
@@ -30,11 +30,8 @@ module M : sig
 end = struct
   type t = <[string]> expr
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = <[string]> expr
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = <[string]> expr end
@@ -44,8 +41,10 @@ Error: Signature mismatch:
          type t = <[string]> expr
        is not included in
          type t = <[int]> expr
-       The type "<[string]> expr" is not equal to the type "<[int]> expr"
-       Type "string" is not equal to type "int"
+       The type <[string]> expr is not equal to the type <[int]> expr
+       Type string is not equal to type int
+       File "<phrase_2>", line 1, characters 2-23: Expected declaration
+       File "<phrase_2>", line 3, characters 2-26: Actual declaration
 |}]
 
 module M : sig
@@ -53,6 +52,6 @@ module M : sig
 end = struct
   type t = <[<[int]> expr -> <[int]> expr]> expr
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type t = <[<[int]> expr -> <[int]> expr]> expr end
 |}]

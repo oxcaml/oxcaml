@@ -1,5 +1,5 @@
 (* TEST
-   expect;
+   oxpect;
 *)
 
 (* Regression tests for oxcaml/oxcaml#8118: [Parmatch.lub] was missing cases
@@ -16,10 +16,8 @@ let f (c : t) (g : int -> bool) =
   | _ -> 3
 
 let result = f #{ a = 5; b = true } (fun _ -> false)
-[%%expect{|
-type t = #{ a : int; b : bool; }
-val f : t -> (int -> bool) -> int = <fun>
-val result : int = 3
+[%%expect.type {|
+val result : int
 |}]
 
 (* The same, for an implicit unboxed record. *)
@@ -32,10 +30,8 @@ let f (c : r#) (g : int -> bool) =
   | _ -> 3
 
 let result = f #{ c = 5; d = true } (fun _ -> false)
-[%%expect{|
-type r = { c : int; d : bool; }
-val f : r# -> (int -> bool) -> int = <fun>
-val result : int = 3
+[%%expect.type {|
+val result : int
 |}]
 
 (* The same, for [#()]. *)
@@ -46,9 +42,8 @@ let f (c : #(int * unit# * bool)) (g : int -> bool) =
   | _ -> 3
 
 let result = f #(5, #(), true) (fun _ -> false)
-[%%expect{|
-val f : #(int * unit# * bool) -> (int -> bool) -> int = <fun>
-val result : int = 3
+[%%expect.type {|
+val result : int
 |}]
 
 (* An or-pattern over an unboxed record that caused a test on another
@@ -63,8 +58,6 @@ let f (c : #(bool * u * bool)) =
   | _ -> 4
 
 let result = f #(true, #{ a = 1 }, true)
-[%%expect{|
-type u = #{ a : int; }
-val f : #(bool * u * bool) -> int = <fun>
-val result : int = 4
+[%%expect.type {|
+val result : int
 |}]

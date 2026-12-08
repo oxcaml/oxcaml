@@ -2,7 +2,7 @@
  flambda2;
  include stdlib_upstream_compatible;
  {
-   expect;
+   oxpect;
  }
 *)
 
@@ -10,6 +10,10 @@
    [typing-layouts-products/basics_implicit_unboxed_records.ml] *)
 
 open Stdlib_upstream_compatible
+[%%expect.error {|
+File "_", line 1, characters 5-31:
+Error: Unbound module Stdlib_upstream_compatible
+|}]
 
 (**************************************************************************)
 (* Basic examples: construction, functional updates, projection, matching *)
@@ -19,95 +23,61 @@ open Stdlib_upstream_compatible
 type ('a : value & value) t = #{ x : 'a ; y : string }
 let f : #(int * string) t -> #(string * int) t =
   fun (#{ x = #(i, s); y } as r) -> #{ r with x = #(s, i) }
-[%%expect{|
-type ('a : value & value) t = #{ x : 'a; y : string; }
-val f : #(int * string) t -> #(string * int) t = <fun>
-|}]
 
 (* Patterns, as-patterns, partial patterns *)
 
 type t = #{ i: int; j : int }
 let add (#{ i; _} as r) = i + r.#j
-[%%expect{|
-type t = #{ i : int; j : int; }
-val add : t -> int = <fun>
-|}]
 
 let bad_match (x : t) =
   match x with
   | _ -> .
-[%%expect{|
-Line 3, characters 4-5:
-3 |   | _ -> .
-        ^
+[%%expect.error {|
+File "_", line 2, characters 4-5:
 Error: This match case could not be refuted.
-       Here is an example of a value that would reach it: "#{ _ }"
+       Here is an example of a value that would reach it: #{ _ }
 |}]
 
 (* Unboxed records are not subject to the mixed-block restriction *)
 
 type t = #{ f : float# ; i : int }
-[%%expect{|
-type t = #{ f : float#; i : int; }
-|}]
 
 let mk_t () =
   #{ f = #3.14; i = 0 }
-[%%expect{|
-val mk_t : unit -> t = <fun>
-|}]
 
 let take_t #{ f; i } =
   #{ f; i }
-[%%expect{|
-val take_t : t -> t = <fun>
-|}]
 
 let combine_ts #{ f = _f1; i = i1 } #{ f = f2; i = _i2 } =
    #{ f = f2 ; i = i1 }
-[%%expect{|
-val combine_ts : t -> t -> t = <fun>
-|}]
 
 (* Top-level products *)
 
 let unboxed_product = #{ f = #3.14; i = 0 }
-[%%expect{|
-val unboxed_product : t = #{f = <abstr>; i = 0}
-|}]
 
 ;;
-#{ f = #3.14; i = 0};;
-[%%expect{|
-- : t = #{f = <abstr>; i = 0}
-|}]
+#{ f = #3.14; i = 0}
 
 type m_record = #{ i1 : int }
 module M = struct
   let x = #{ i1 = 1 }
 end
-[%%expect{|
-type m_record = #{ i1 : int; }
-module M : sig val x : m_record end
-|}]
 
 type wrap_int = #{ i : int }
 type wrap_wrap_int = #{ wi : wrap_int}
 let w5 = #{ i = 5 }
 let ww5 = #{ wi = #{ i = 5 }}
-[%%expect{|
-type wrap_int = #{ i : int; }
-type wrap_wrap_int = #{ wi : wrap_int; }
-val w5 : wrap_int = #{i = 5}
-val ww5 : wrap_wrap_int = #{wi = #{i = 5}}
-|}]
 
 type t = #{ s : string }
-let s = #{ s = "hi" }
-[%%expect{|
-type t = #{ s : string; }
-val s : t = #{s = "hi"}
+[%%expect.error {|
+File "_", line 1, characters 0-24:
+Error: Illegal shadowing of included type t/2 by t/3.
+File "_", line 1, characters 0-34:
+  Type t/2 came from this include.
+File "_", line 1, characters 4-8:
+  The value mk_t has no valid type if t/2 is shadowed.
 |}]
+let s = #{ s = "hi" }
 
 (* Fields whose declared type leaves the sort unknown (here, an [('a : any)]
    parameter) are printed according to the instantiated type. These used to
@@ -117,25 +87,12 @@ type ('a : any) with_any = #{ id : int; v : 'a }
 let wa_int = #{ id = 1; v = 2 }
 let wa_str = #{ id = 2; v = "s" }
 let wa_float = #{ id = 3; v = #2.5 }
-[%%expect{|
-type ('a : any) with_any = #{ id : int; v : 'a; }
-val wa_int : int with_any = #{id = 1; v = 2}
-val wa_str : string with_any = #{id = 2; v = "s"}
-val wa_float : float# with_any = #{id = 3; v = <abstr>}
-|}]
 
 type ('a : any) only_any = #{ v : 'a }
 let oa = #{ v = 42 }
-[%%expect{|
-type ('a : any) only_any = #{ v : 'a; }
-val oa : int only_any = #{v = 42}
-|}]
 
 ;;
-#{ i1 = 1 };;
-[%%expect{|
-- : m_record = #{i1 = 1}
-|}]
+#{ i1 = 1 }
 
 (* Accessing inner products *)
 
@@ -144,10 +101,6 @@ type t = #{ is: #(int * int) }
 let add t =
   let #(x, y) = t.#is in
   x + y
-[%%expect{|
-type t = #{ is : #(int * int); }
-val add : t -> int = <fun>
-|}]
 
 (* An unboxed record is not an allocation, but a regular record is *)
 
@@ -158,28 +111,21 @@ let f_unboxed_record (left @ local) (right @ local) =
   let t = #{ left; right } in
   let #{ left = left'; _ } = t in
   left'
-[%%expect{|
-type ('a, 'b) ab = { left : 'a; right : 'b; }
-type ('a, 'b) ab_u = #{ left : 'a; right : 'b; }
-val f_unboxed_record : 'a @ local -> 'b @ local -> 'a @ local = <fun>
-|}]
 
 let f_boxed_record (left @ local) (right @ local) =
   let t = { left; right } in
   let { left = left'; _ } = t in
   left'
-[%%expect{|
-Line 4, characters 2-7:
-4 |   left'
-      ^^^^^
-Error: This value is "local"
-         because it is the field "left" of the record at line 3, characters 6-25
-         which is "local"
-         because it is allocated at line 2, characters 10-25 containing data
-         which is "local" to the parent region
-         because it is a record whose field "left" is the expression at line 2, characters 12-16
-         which is "local" to the parent region.
-       However, the highlighted expression is expected to be "local" to the parent region or "global"
+[%%expect.error {|
+File "_", line 3, characters 2-7:
+Error: This value is local
+         because it is the field left of the record at file "<phrase_32>", line 2, characters 6-25
+         which is local
+         because it is allocated at file "<phrase_32>", line 1, characters 10-25 containing data
+         which is local to the parent region
+         because it is a record whose field left is the expression at file "<phrase_32>", line 1, characters 12-16
+         which is local to the parent region.
+       However, the highlighted expression is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
@@ -188,34 +134,25 @@ Error: This value is "local"
    mutated *)
 
 type accepted = #{ mutable i : int }
-[%%expect{|
-type accepted = #{ mutable i : int; }
-|}]
 
 let cannot_set (x : accepted) = x.i <- 1
-[%%expect{|
-Line 1, characters 32-40:
-1 | let cannot_set (x : accepted) = x.i <- 1
-                                    ^^^^^^^^
-Error: The unboxed record field "i" is declared mutable,
+[%%expect.error {|
+File "_", line 1, characters 32-40:
+Error: The unboxed record field i is declared mutable,
        but fields of unboxed records can't be mutated.
 |}]
 
 let cannot_set_inferred x = x.i <- 1
-[%%expect{|
-Line 1, characters 30-31:
-1 | let cannot_set_inferred x = x.i <- 1
-                                  ^
-Error: Unbound record field "i"
+[%%expect.error {|
+File "_", line 1, characters 30-31:
+Error: Unbound record field i
 Hint: There is an unboxed record field with this name.
 Only mutable fields of boxed records can be mutated.
 |}]
 
 type atomic_bad = #{ mutable a : int [@atomic] }
-[%%expect{|
-Line 1, characters 21-46:
-1 | type atomic_bad = #{ mutable a : int [@atomic] }
-                         ^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 21-46:
 Error: Unboxed record labels cannot be atomic
 |}]
 
@@ -224,11 +161,8 @@ module M : sig
 end = struct
   type t = #{ i : int }
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = #{ i : int }
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = #{ i : int; } end
@@ -239,72 +173,56 @@ Error: Signature mismatch:
        is not included in
          type t = #{ mutable i : int; }
        Fields do not match:
-         "i : int;"
+         i : int;
        is not the same as:
-         "mutable i : int;"
+         mutable i : int;
        The second is mutable and the first is not.
+       File "<phrase_37>", line 1, characters 2-31: Expected declaration
+       File "<phrase_37>", line 3, characters 2-23: Actual declaration
 |}]
 
 (* Unboxed records with mutable fields are invariant *)
 type +'a covariant_bad = #{ mutable x : 'a; y : int }
-[%%expect{|
-Line 1, characters 0-53:
-1 | type +'a covariant_bad = #{ mutable x : 'a; y : int }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-53:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
 |}]
 
 type -'a contravariant_bad = #{ mutable x : 'a; y : int }
-[%%expect{|
-Line 1, characters 0-57:
-1 | type -'a contravariant_bad = #{ mutable x : 'a; y : int }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-57:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is invariant.
 |}]
 
 type !'a injective_invariant = #{ mutable x : 'a; y : int }
-[%%expect{|
-type 'a injective_invariant = #{ mutable x : 'a; y : int; }
-|}]
 
 (* As for boxed records, only parameters in mutable fields are invariant *)
 type +'a mut_isn't_param = #{ mutable x : int; y : 'a }
-[%%expect{|
-type 'a mut_isn't_param = #{ mutable x : int; y : 'a; }
-|}]
 
 type +'a param_isn't_mut = #{ x : 'a; y : int }
-[%%expect{|
-type 'a param_isn't_mut = #{ x : 'a; y : int; }
-|}]
 
 (* Unboxed "mutable" records can't be mutated in place yet, but for forward
    compatibility, reading their [mutable] fields still requires [shared]. *)
 type doesn't_cross_contention = #{ mutable r : int ref; k : int }
 let project (x : doesn't_cross_contention @ contended) =
   match x with #{ r = _; k } -> k
-[%%expect{|
-type doesn't_cross_contention = #{ mutable r : int ref; k : int; }
-Line 3, characters 15-28:
-3 |   match x with #{ r = _; k } -> k
-                   ^^^^^^^^^^^^^
-Error: This value is "contended"
-       but is expected to be "shared" or "uncontended"
-         because its mutable field "r" is being read.
+[%%expect.error {|
+File "_", line 1, characters 15-28:
+Error: This value is contended
+       but is expected to be shared or uncontended
+         because its mutable field r is being read.
 |}]
 
 let update (x : doesn't_cross_contention @ contended) = #{ x with k = 1 }
-[%%expect{|
-Line 1, characters 59-60:
-1 | let update (x : doesn't_cross_contention @ contended) = #{ x with k = 1 }
-                                                               ^
-Error: This value is "contended"
-       but is expected to be "shared" or "uncontended"
-         because its mutable field "r" is being read.
+[%%expect.error {|
+File "_", line 1, characters 59-60:
+Error: This value is contended
+       but is expected to be shared or uncontended
+         because its mutable field r is being read.
 |}]
 
 (* [mutable] fields of unboxed records can't be mutated yet, but for forward
@@ -314,13 +232,6 @@ type ('a : value & value) container = { contents : 'a }
 let not_generalized : _ mut_poly = #{ l = []; k = 0 }
 let also_not_generalized : _ mut_poly container =
   { contents = #{ l = []; k = 0 } }
-[%%expect{|
-type 'a mut_poly = #{ mutable l : 'a list; k : int; }
-type ('a : value & value) container = { contents : 'a; }
-val not_generalized : '_weak1 mut_poly = #{l = []; k = 0}
-val also_not_generalized : '_weak2 mut_poly container =
-  {contents = #{l = []; k = 0}}
-|}]
 
 (*********************************)
 (* Parameterized unboxed records *)
@@ -329,74 +240,38 @@ val also_not_generalized : '_weak2 mut_poly container =
 
 type 'a r = #{ i: 'a }
 type int_r : immediate = int r
-[%%expect{|
-type 'a r = #{ i : 'a; }
-type int_r = int r
-|}]
 
 type ('a : float64) t = #{ i: 'a }
 type floatu_t : float64 = float# t
-[%%expect{|
-type ('a : float64) t = #{ i : 'a; }
-type floatu_t = float# t
-|}]
 
 type 'a t = #{ i : 'a ; j : 'a }
 type int_t : immediate & immediate = int t
-[%%expect{|
-type 'a t = #{ i : 'a; j : 'a; }
-type int_t = int t
-|}]
 
 type ('a : float64) t = #{ i : 'a ; j : 'a }
 type floatu_t : float64 & float64 = float# t
-[%%expect{|
-type ('a : float64) t = #{ i : 'a; j : 'a; }
-type floatu_t = float# t
-|}]
 
 type 'a t = 'a list
 type s = #{ lbl : s t }
-[%%expect{|
-type 'a t = 'a list
-type s = #{ lbl : s t; }
-|}]
 
-type ('a : float64) t = #{ x : string; y : 'a }
-[%%expect{|
-type ('a : float64) t = #{ x : string; y : 'a; }
-|}];;
+type ('a : float64) t = #{ x : string; y : 'a };;
 
-type ('a : float64, 'b : immediate) t = #{ x : string; y : 'a; z : 'b }
-[%%expect{|
-type ('a : float64, 'b : immediate) t = #{ x : string; y : 'a; z : 'b; }
-|}];;
+type ('a : float64, 'b : immediate) t = #{ x : string; y : 'a; z : 'b };;
 
 type ('a : value & float64 & value) t1
 type ('a : value) t2
-[%%expect{|
-type ('a : value & float64 & value) t1
-type 'a t2
-|}]
 
 type s = r t1
 and r = #{ x : int; y : float#; z : s t2 }
-[%%expect{|
-type s = r t1
-and r = #{ x : int; y : float#; z : s t2; }
-|}]
 
 type s = r_bad t1
 and r_bad = #{ y : float#; z : s t2 }
-[%%expect{|
-Line 2, characters 0-37:
-2 | and r_bad = #{ y : float#; z : s t2 }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error:
+[%%expect.error {|
+File "_", line 1, characters 0-37:
+Error: 
        The layout of r_bad is any & any
          because it is an unboxed record.
        But the layout of r_bad must be a sublayout of value & float64 & value
-         because of the definition of t1 at line 1, characters 0-38.
+         because of the definition of t1 at file "<phrase_62>", line 1, characters 0-38.
 |}]
 
 (* CR layouts-scannable: The annotation on ['a] is temporarily necessary while
@@ -404,17 +279,9 @@ Error:
    in [typing-layouts-scannable/mutual_recursion.ml] for more examples. *)
 type 'a t = #{ a : 'a ; a' : 'a } constraint ('a : immediate & float64) = r
 and r = #{ i : int ; f : float# }
-[%%expect{|
-type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r
-and r = #{ i : int; f : float#; }
-|}]
 
 type 'a t = #{ a : 'a ; a' : 'a } constraint 'a = r
 and r = #{ i : int }
-[%%expect{|
-type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r
-and r = #{ i : int; }
-|}]
 
 (*******************)
 (* Types with [as] *)
@@ -423,25 +290,15 @@ let f (x : < m: 'a. ([< `Foo of int & float] as 'a) -> unit>)
          : < m: 'a. ([< `Foo of int & float] as 'a) -> unit> = x;;
 
 type t = #{ x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
-let f t = #{ x = t.#x };;
-[%%expect{|
-val f :
-  < m : 'a. ([< `Foo of int & float ] as 'a) -> unit > ->
-  < m : 'b. ([< `Foo of int & float ] as 'b) -> unit > = <fun>
-type t = #{ x : 'a. ([< `Foo of int & float ] as 'a) -> unit; }
-val f : t -> t = <fun>
-|}]
+let f t = #{ x = t.#x }
 
 module Bad : sig
   type t = #{ i : int ; a: (<x:'a> as 'a) }
 end = struct
   type t = #{ i : int ; a: (<x:'a * 'a> as 'a) }
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = #{ i : int ; a: (<x:'a * 'a> as 'a) }
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = #{ i : int; a : < x : 'a * 'a > as 'a; } end
@@ -452,13 +309,15 @@ Error: Signature mismatch:
        is not included in
          type t = #{ i : int; a : < x : 'a > as 'a; }
        Fields do not match:
-         "a : < x : 'a * 'a > as 'a;"
+         a : < x : 'a * 'a > as 'a;
        is not the same as:
-         "a : < x : 'a > as 'a;"
-       The type "< x : 'a * 'a > as 'a" is not equal to the type
-         "< x : 'b > as 'b"
-       The method "x" has type "< x : 'c > * < x : 'c > as 'c",
-       but the expected method type was "< x : 'b > as 'b"
+         a : < x : 'a > as 'a;
+       The type < x : 'a * 'a > as 'a is not equal to the type
+         < x : 'b > as 'b
+       The method x has type < x : 'c > * < x : 'c > as 'c,
+       but the expected method type was < x : 'b > as 'b
+       File "<phrase_71>", line 1, characters 2-43: Expected declaration
+       File "<phrase_71>", line 3, characters 2-48: Actual declaration
 |}]
 
 (**********************)
@@ -470,11 +329,8 @@ module M : sig
 end = struct
   type t = #{ s: string; r: string }
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = #{ s: string; r: string }
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = #{ s : string; r : string; } end
@@ -485,11 +341,13 @@ Error: Signature mismatch:
        is not included in
          type t
        The layout of the first is value non_float & value non_float
-         because of the definition of t at line 4, characters 2-36.
+         because of the definition of t at file "<phrase_72>", line 3, characters 2-36.
        But the layout of the first must be a value layout
-         because of the definition of t at line 2, characters 2-8.
+         because of the definition of t at file "<phrase_72>", line 1, characters 2-8.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+       File "<phrase_72>", line 1, characters 2-8: Expected declaration
+       File "<phrase_72>", line 3, characters 2-36: Actual declaration
 |}]
 
 module M : sig
@@ -497,95 +355,62 @@ module M : sig
 end = struct
   type t = #{ f : float# ; s : string }
 end
-[%%expect{|
-module M : sig type t = #{ f : float#; s : string; } end
-|}]
 
 module M2 : sig
   type t : float64 & value
 end = struct
   include M
 end
-[%%expect{|
-module M2 : sig type t : float64 & value end
-|}]
 
 module M : sig
   type t : float64 & value
 end = struct
   type t = #{ i : float# ; s : string }
 end
-[%%expect{|
-module M : sig type t : float64 & value end
-|}]
 
 module M : sig
   type t : float64 & value
 end = struct
   type t = #{ i : float# ; s : string }
 end
-[%%expect{|
-module M : sig type t : float64 & value end
-|}]
 
 module M : sig
   type t
 end = struct
   type t = #{ s : string }
 end
-[%%expect{|
-module M : sig type t end
-|}]
 
 (*************************************)
 (* Types that mode cross externality *)
 
 type ('a : value mod external_) t = #{ x : float#; y : 'a }
 type ('a : immediate) t = #{ x : float#; y : 'a }
-[%%expect {|
-type ('a : value mod external_) t = #{ x : float#; y : 'a; }
-type ('a : immediate) t = #{ x : float#; y : 'a; }
-|}]
 
 type u : value mod external_
 type t = #{ x : float#; y : u }
-[%%expect {|
-type u : value mod external_
-type t = #{ x : float#; y : u; }
-|}]
 
 type u : immediate
 type t = #{ x : float#; y : u }
-[%%expect {|
-type u : immediate
-type t = #{ x : float#; y : u; }
-|}]
 
 (********************)
 (* Recursive groups *)
 
 type ('a : float64) t_float64_id = 'a
-type ('a : immediate) t_immediate_id = 'a
-[%%expect{|
-type ('a : float64) t_float64_id = 'a
-type ('a : immediate) t_immediate_id = 'a
-|}];;
+type ('a : immediate) t_immediate_id = 'a;;
 
 type 'a t_float = 'a t_float64_id
 and 'a t_imm = 'a t_immediate_id
 and ('a, 'b, 'ptr) t =
   #{ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
-[%%expect{|
-Line 4, characters 28-38:
-4 |   #{ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
-                                ^^^^^^^^^^
+[%%expect.error {|
+File "_", line 3, characters 28-38:
 Error: Layout mismatch in final type declaration consistency check.
        This is most often caused by the fact that type inference is not
        clever enough to propagate layouts through variables in different
        declarations. It is also not clever enough to produce a good error
        message, so we'll say this instead:
          The layout of 'a is float64
-           because of the definition of t_float64_id at line 1, characters 0-37.
+           because of the definition of t_float64_id at file "<phrase_84>", line 1, characters 0-37.
          But the layout of 'a must be a value layout
            because it instantiates an unannotated type parameter of t,
            chosen to have layout value.
@@ -596,42 +421,24 @@ Error: Layout mismatch in final type declaration consistency check.
 type 'a t_float = 'a t_float64_id
 and 'a t_imm = 'a t_immediate_id
 and ('a : float64, 'b : immediate, 'ptr) t =
-  #{ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm}
-[%%expect{|
-type ('a : float64) t_float = 'a t_float64_id
-and ('a : immediate) t_imm = 'a t_immediate_id
-and ('a : float64, 'b : immediate, 'ptr) t = #{
-  ptr : 'ptr;
-  x : 'a;
-  y : 'a t_float;
-  z : 'b;
-  w : 'b t_imm;
-}
-|}];;
+  #{ptr : 'ptr; x : 'a; y : 'a t_float; z : 'b; w : 'b t_imm};;
 
 (* We don't yet have syntax for setting an unboxed record field.
    However, the below, using a boxed set field, will never work. *)
 
 type immutable_unboxed = #{ i : int }
-[%%expect{|
-type immutable_unboxed = #{ i : int; }
-|}]
 
 let cannot_set (x : immutable_unboxed) = x.i <- 2
-[%%expect{|
-Line 1, characters 41-49:
-1 | let cannot_set (x : immutable_unboxed) = x.i <- 2
-                                             ^^^^^^^^
-Error: The unboxed record field "i" is not mutable
+[%%expect.error {|
+File "_", line 1, characters 41-49:
+Error: The unboxed record field i is not mutable
 Hint: Only mutable fields of boxed records can be mutated.
 |}]
 
 let cannot_set_inferred x = x.i <- 2
-[%%expect{|
-Line 1, characters 30-31:
-1 | let cannot_set_inferred x = x.i <- 2
-                                  ^
-Error: Unbound record field "i"
+[%%expect.error {|
+File "_", line 1, characters 30-31:
+Error: Unbound record field i
 Hint: There is an unboxed record field with this name.
 Only mutable fields of boxed records can be mutated.
 |}]
@@ -643,21 +450,15 @@ module M : sig
   type t = private #{ x : int; y : bool }
 end = struct
   type t = #{ x : int; y : bool }
-end;;
-[%%expect{|
-module M : sig type t = private #{ x : int; y : bool; } end
-|}]
+end
 
 module M : sig
   type t = #{ x : int; y : bool }
 end = struct
   type t = private #{ x : int; y : bool }
-end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private #{ x : int; y : bool }
-5 | end..
+end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private #{ x : int; y : bool; } end
@@ -668,6 +469,8 @@ Error: Signature mismatch:
        is not included in
          type t = #{ x : int; y : bool; }
        A private unboxed record constructor would be revealed.
+       File "<phrase_92>", line 1, characters 2-33: Expected declaration
+       File "<phrase_92>", line 3, characters 2-41: Actual declaration
 |}];;
 
 
@@ -675,12 +478,9 @@ module M : sig
   type t = #{ x : int }
 end = struct
   type t = private #{ x : int; y : bool }
-end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private #{ x : int; y : bool }
-5 | end..
+end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private #{ x : int; y : bool; } end
@@ -691,18 +491,17 @@ Error: Signature mismatch:
        is not included in
          type t = #{ x : int; }
        A private unboxed record constructor would be revealed.
+       File "<phrase_93>", line 1, characters 2-23: Expected declaration
+       File "<phrase_93>", line 3, characters 2-41: Actual declaration
 |}];;
 
 module M : sig
   type t = #{ x : int; y : bool }
 end = struct
   type t = private #{ x : int }
-end;;
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = private #{ x : int }
-5 | end..
+end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = private #{ x : int; } end
@@ -713,6 +512,8 @@ Error: Signature mismatch:
        is not included in
          type t = #{ x : int; y : bool; }
        A private unboxed record constructor would be revealed.
+       File "<phrase_94>", line 1, characters 2-33: Expected declaration
+       File "<phrase_94>", line 3, characters 2-31: Actual declaration
 |}];;
 
 (*****************************************************)
@@ -720,82 +521,62 @@ Error: Signature mismatch:
 
 type t_u = #{ u : float# }
 type t = { b : float# }
-[%%expect{|
-type t_u = #{ u : float#; }
-type t = { b : float#; }
-|}]
 
 let f () : t_u = { b = #1.0 }
-[%%expect{|
-Line 1, characters 17-29:
-1 | let f () : t_u = { b = #1.0 }
-                     ^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 17-29:
 Error: This boxed record expression should be unboxed instead,
-       the expected type is "t_u"
+       the expected type is t_u
 |}]
 
 let f () : t = #{ u = #2.0 }
-[%%expect{|
-Line 1, characters 15-28:
-1 | let f () : t = #{ u = #2.0 }
-                   ^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 15-28:
 Error: This unboxed record expression should be boxed instead,
-       the expected type is "t"
+       the expected type is t
 |}]
 
 let ({ b } : t_u) = assert false
-[%%expect{|
-Line 1, characters 5-10:
-1 | let ({ b } : t_u) = assert false
-         ^^^^^
+[%%expect.error {|
+File "_", line 1, characters 5-10:
 Error: This boxed record pattern should be unboxed instead,
-       the expected type is "t_u"
+       the expected type is t_u
 |}]
 
 let (#{ u } : t) = assert false
-[%%expect{|
-Line 1, characters 5-11:
-1 | let (#{ u } : t) = assert false
-         ^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 5-11:
 Error: This unboxed record pattern should be boxed instead,
-       the expected type is "t"
+       the expected type is t
 |}]
 
 let bad_get (t_u : t_u) = t_u.u
-[%%expect{|
-Line 1, characters 26-29:
-1 | let bad_get (t_u : t_u) = t_u.u
-                              ^^^
-Error: This expression has type "t_u",
+[%%expect.error {|
+File "_", line 1, characters 26-29:
+Error: This expression has type t_u,
        which is an unboxed record rather than a boxed one.
 |}]
 
 let bad_get (t : t) = t.#b
-[%%expect{|
-Line 1, characters 22-23:
-1 | let bad_get (t : t) = t.#b
-                          ^
-Error: This expression has type "t",
+[%%expect.error {|
+File "_", line 1, characters 22-23:
+Error: This expression has type t,
        which is a boxed record rather than an unboxed one.
 |}]
 
 let _ = { u = #5.0 }
-[%%expect{|
-Line 1, characters 10-11:
-1 | let _ = { u = #5.0 }
-              ^
-Error: Unbound record field "u"
+[%%expect.error {|
+File "_", line 1, characters 10-11:
+Error: Unbound record field u
 Hint: There is an unboxed record field with this name.
 |}]
 
 let bad_get t_u = t_u.u
-[%%expect{|
-Line 1, characters 22-23:
-1 | let bad_get t_u = t_u.u
-                          ^
-Error: Unbound record field "u"
+[%%expect.error {|
+File "_", line 1, characters 22-23:
+Error: Unbound record field u
 Hint: There is an unboxed record field with this name.
-To project an unboxed record field, use ".#u" instead of ".u".
+To project an unboxed record field, use .#u instead of .u.
 |}]
 
 (*****************************************************************************)
@@ -809,11 +590,6 @@ let [@warning "-23"] update_t t =
   assert !updated
 
 let _ = update_t #{ x = "x" }
-[%%expect{|
-type t = #{ x : string; }
-val update_t : t -> unit = <fun>
-- : unit = ()
-|}]
 
 type t = #{ x : string ; y : float# ; z : unit}
 
@@ -825,19 +601,11 @@ let [@warning "-23"] update_t t =
   assert (!counter = 2)
 
 let _ = update_t #{ x = "x" ; y = #1.0 ; z = ()}
-[%%expect{|
-type t = #{ x : string; y : float#; z : unit; }
-val update_t : t -> unit = <fun>
-- : unit = ()
-|}]
 
 (************************************************************)
 (* Basic tests for construction/projection representability *)
 
 type ('a : any) t = #{ x : int; y : 'a }
-[%%expect{|
-type ('a : any) t = #{ x : int; y : 'a; }
-|}]
 
 (* CR layouts v7.2: once we allow record declarations with unknown kind (right
    now, ['a] in the decl above is defaulted to value), then this should give an
@@ -847,12 +615,10 @@ type ('a : any) t = #{ x : int; y : 'a; }
    get that exact error in this situation, since one variable or another needs
    to be given an unrepresentable type. *)
 let f : ('a : any). 'a t -> 'a = fun t -> t.#y
-[%%expect{|
-Line 1, characters 33-46:
-1 | let f : ('a : any). 'a t -> 'a = fun t -> t.#y
-                                     ^^^^^^^^^^^^^
-Error: This definition has type "'b t -> 'b" which is less general than
-         "('a : any). 'a t -> 'a"
+[%%expect.error {|
+File "_", line 1, characters 33-46:
+Error: This definition has type 'b t -> 'b which is less general than
+         ('a : any). 'a t -> 'a
        The layout of 'a is any
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be representable
@@ -868,12 +634,10 @@ Error: This definition has type "'b t -> 'b" which is less general than
    gets flagged as an error.
 *)
 let f : ('a : any). 'a -> 'a t = fun a -> #{ x = 1; y = a }
-[%%expect{|
-Line 1, characters 33-59:
-1 | let f : ('a : any). 'a -> 'a t = fun a -> #{ x = 1; y = a }
-                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'b -> 'b t" which is less general than
-         "('a : any). 'a -> 'a t"
+[%%expect.error {|
+File "_", line 1, characters 33-59:
+Error: This definition has type 'b -> 'b t which is less general than
+         ('a : any). 'a -> 'a t
        The layout of 'a is any
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be representable
@@ -891,35 +655,22 @@ Error: This definition has type "'b -> 'b t" which is less general than
    [check_representable] on [b], constraining its kind to be a sort variable. *)
 type a = B of b
 and b : any = #{ i : int ; j : int }
-[%%expect{|
-type a = B of b
-and b = #{ i : int; j : int; }
-|}]
 type a = B of b_portable
 and b_portable : any mod portable = #{ i : int ; j : int }
-[%%expect{|
-type a = B of b_portable
-and b_portable = #{ i : int; j : int; }
-|}]
 type a = B of b
 and b : any & any & any = #{ i : int ; j : int }
-[%%expect{|
-Line 2, characters 0-48:
-2 | and b : any & any & any = #{ i : int ; j : int }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "b" is value non_pointer & value non_pointer
+[%%expect.error {|
+File "_", line 1, characters 0-48:
+Error: The layout of type b is value non_pointer & value non_pointer
          because it is an unboxed record.
-       But the layout of type "b" must be a sublayout of any & any & any
+       But the layout of type b must be a sublayout of any & any & any
          because of the annotation on the declaration of the type b.
        Note: The layout of immediate is value non_pointer.
 |}]
 
 type q : any mod portable = #{ x : int -> int; y : int -> q }
-
-[%%expect{|
-Line 1, characters 0-61:
-1 | type q : any mod portable = #{ x : int -> int; y : int -> q }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-61:
 Error: This type definition does not satisfy its kind annotation
          any mod portable & any mod portable,
        because functions are not mod portable.

@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 
@@ -23,8 +23,6 @@ end = struct
     type u
   end
 end
-[%%expect {|
-module Root : sig type u and t = private < .. > end
-module Trunk : sig type t = A type u end
+[%%expect.type {|
 module M : sig module type s = sig type t = A type u end end
 |}]

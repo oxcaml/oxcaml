@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (** Error message for trying to make private a row type variable
@@ -8,42 +8,34 @@
 type a = [`A | `C | `D]
 type b = [`B | `D | `E]
 type c = private [< a | b > `A `B `C `D `E]
-[%%expect {|
-type a = [ `A | `C | `D ]
-type b = [ `B | `D | `E ]
-Line 6, characters 0-43:
-6 | type c = private [< a | b > `A `B `C `D `E]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-43:
 Error: This private row type declaration is invalid.
        The type expression on the right-hand side reduces to
-         "[ `A | `B | `C | `D | `E ]"
+         [ `A | `B | `C | `D | `E ]
        which does not have a free row type variable.
 Hint: If you intended to define a private type abbreviation, write explicitly
-  "private [ `A | `B | `C | `D | `E ]"
+  private [ `A | `B | `C | `D | `E ]
 |}]
 
-type u = private < x:int; .. > as 'a constraint 'a = < x: int > ;;
-[%%expect {|
-Line 1, characters 0-63:
-1 | type u = private < x:int; .. > as 'a constraint 'a = < x: int > ;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+type u = private < x:int; .. > as 'a constraint 'a = < x: int >
+[%%expect.error {|
+File "_", line 1, characters 0-63:
 Error: This private row type declaration is invalid.
        The type expression on the right-hand side reduces to
-         "< x : int >"
+         < x : int >
        which does not have a free row type variable.
 Hint: If you intended to define a private type abbreviation, write explicitly
-  "private < x : int >"
+  private < x : int >
 |}]
 
-type u = private [> `A ] as 'a constraint 'a = [< `A ] ;;
-[%%expect {|
-Line 1, characters 0-54:
-1 | type u = private [> `A ] as 'a constraint 'a = [< `A ] ;;
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+type u = private [> `A ] as 'a constraint 'a = [< `A ]
+[%%expect.error {|
+File "_", line 1, characters 0-54:
 Error: This private row type declaration is invalid.
        The type expression on the right-hand side reduces to
-         "[ `A ]"
+         [ `A ]
        which does not have a free row type variable.
 Hint: If you intended to define a private type abbreviation, write explicitly
-  "private [ `A ]"
+  private [ `A ]
 |}]

@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* Injectivity *)
@@ -15,18 +15,22 @@ let magic : 'a 'b. 'a -> 'b =
        end)
         (struct type 'a t = unit end)
     in M.f Refl
-;;
-[%%expect{|
-type (_, _) eq = Refl : ('a, 'a) eq
-Line 8, characters 44-52:
-8 |          let f (Refl : (a T.t, b T.t) eq) = (x :> b)
-                                                ^^^^^^^^
-Error: Type "a" is not a subtype of "b"
+[%%expect.error {|
+File "_", line 5, characters 44-52:
+Error: Type a is not a subtype of b
 |}];;
 
 (* Variance and subtyping *)
 
 type (_, +_) eq = Refl : ('a, 'a) eq
+[%%expect.error {|
+File "_", line 1, characters 18-36:
+Error: In this GADT constructor definition, the variance of the 2nd parameter
+       cannot be checked, because the type variable 'a appears
+       in other parameters.
+       In GADTS, covariant or contravariant type parameters must not depend
+       on other parameters.
+|}]
 
 let magic : 'a 'b. 'a -> 'b =
   fun (type a) (type b) (x : a) ->
@@ -35,26 +39,22 @@ let magic : 'a 'b. 'a -> 'b =
     let downcast : type a. (a, < >) eq -> < > -> a =
       fun (type a) (Refl : (a, < >) eq) (s : < >) -> (s :> a) in
     (downcast bad_proof ((object method m = x end) :> < >)) # m
-;;
-[%%expect{|
-Line 1, characters 18-36:
-1 | type (_, +_) eq = Refl : ('a, 'a) eq
-                      ^^^^^^^^^^^^^^^^^^
-Error: In this GADT constructor definition, the variance of the 2nd parameter
-       cannot be checked, because the type variable "'a" appears
-       in other parameters.
-       In GADTS, covariant or contravariant type parameters must not depend
-       on other parameters.
+[%%expect.warn {|
+File "_", line 2, characters 8-17:
+Warning 26 [unused-var]: unused variable bad_proof.
+|}]
+[%%expect.error {|
+File "_", line 3, characters 6-58:
+Error: Type (< m : a >, < m : a >) eq is not a subtype of
+         (< m : a >, <  >) eq
+       The second object type has no method m
 |}];;
 
 type (_, +_) eq2 = Neq : ('a, 'b) eq2 | Refl : ('a, 'a) eq2
-;;
-[%%expect{|
-Line 1, characters 38-59:
-1 | type (_, +_) eq2 = Neq : ('a, 'b) eq2 | Refl : ('a, 'a) eq2
-                                          ^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 38-59:
 Error: In this GADT constructor definition, the variance of the 2nd parameter
-       cannot be checked, because the type variable "'a" appears
+       cannot be checked, because the type variable 'a appears
        in other parameters.
        In GADTS, covariant or contravariant type parameters must not depend
        on other parameters.
@@ -62,28 +62,20 @@ Error: In this GADT constructor definition, the variance of the 2nd parameter
 
 type q
 type (_, +_) eq3 = Refl : ('a, q) eq3
-;;
-[%%expect{|
-type q
-Line 2, characters 19-37:
-2 | type (_, +_) eq3 = Refl : ('a, q) eq3
-                       ^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 19-37:
 Error: In this GADT constructor definition, the variance of the 2nd parameter
-       cannot be checked, because it is instantiated to the type "q".
+       cannot be checked, because it is instantiated to the type q.
        Covariant or contravariant type parameters may only appear
        as type variables in GADT constructor definitions.
 |}];;
 
 type (_, +_) eq_ext = ..
 type (_,_) eq_ext += Refl : ('a, 'a) eq_ext
-;;
-[%%expect{|
-type (_, +_) eq_ext = ..
-Line 2, characters 21-43:
-2 | type (_,_) eq_ext += Refl : ('a, 'a) eq_ext
-                         ^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 21-43:
 Error: In this GADT constructor definition, the variance of the 2nd parameter
-       cannot be checked, because the type variable "'a" appears
+       cannot be checked, because the type variable 'a appears
        in other parameters.
        In GADTS, covariant or contravariant type parameters must not depend
        on other parameters.
@@ -100,17 +92,13 @@ type _ t =
 let check : type s . s t * s -> bool = function
   | BoolLit, false -> false
   | IntLit , 6 -> false
-;;
-[%%expect{|
-type _ t = IntLit : int t | BoolLit : bool t
-Lines 5-7, characters 39-23:
-5 | .......................................function
-6 |   | BoolLit, false -> false
-7 |   | IntLit , 6 -> false
+[%%expect.warn {|
+File "_", lines 1-2, characters 39-23:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "(BoolLit, true)"
-
-val check : 's t * 's -> bool = <fun>
+  Here is an example of a case that is not matched: (BoolLit, true)
+|}]
+[%%expect.type {|
+val check : 's t * 's -> bool
 |}];;
 
 type ('a, 'b) pair = { fst : 'a; snd : 'b }
@@ -118,15 +106,11 @@ type ('a, 'b) pair = { fst : 'a; snd : 'b }
 let check : type s . (s t, s) pair -> bool = function
   | {fst = BoolLit; snd = false} -> false
   | {fst = IntLit ; snd =  6} -> false
-;;
-[%%expect{|
-type ('a, 'b) pair = { fst : 'a; snd : 'b; }
-Lines 3-5, characters 45-38:
-3 | .............................................function
-4 |   | {fst = BoolLit; snd = false} -> false
-5 |   | {fst = IntLit ; snd =  6} -> false
+[%%expect.warn {|
+File "_", lines 1-2, characters 45-38:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "{fst=BoolLit; snd=true}"
-
-val check : ('s t, 's) pair -> bool = <fun>
+  Here is an example of a case that is not matched: {fst=BoolLit; snd=true}
+|}]
+[%%expect.type {|
+val check : ('s t, 's) pair -> bool
 |}];;

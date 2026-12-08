@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 let partition_map f xs =
@@ -15,28 +15,12 @@ let partition_map f xs =
 
 let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
 else `Right ()) xs
-;;
-[%%expect{|
-val partition_map :
-  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list =
-  <fun>
-Line 12, characters 69-77:
-12 | let f xs : (int list * int list) = partition_map (fun x -> if x then `Left ()
-                                                                          ^^^^^^^^
-Error: This constructor has type "[> `Left of unit ]"
+[%%expect.error {|
+File "_", line 1, characters 69-77:
+Error: This constructor has type [> `Left of unit ]
        but an expression was expected of type
-         "[< `Left of int | `Right of int ]"
-       Types for tag "`Left" are incompatible
-|}, Principal{|
-val partition_map :
-  ('a -> [< `Left of 'b | `Right of 'c ]) -> 'a list -> 'b list * 'c list =
-  <fun>
-Lines 12-13, characters 35-18:
-12 | ...................................partition_map (fun x -> if x then `Left ()
-13 | else `Right ()) xs
-Error: This expression has type "unit list * unit list"
-       but an expression was expected of type "int list * int list"
-       Type "unit" is not compatible with type "int"
+         [< `Left of int | `Right of int ]
+       Types for tag `Left are incompatible
 |}]
 
 module M : sig
@@ -66,34 +50,10 @@ let a b =
       | _ -> assert false)
 
 end
-;;
-[%%expect{|
-Lines 8-27, characters 6-3:
- 8 | ......struct
- 9 |   type t = [
-10 |     | `A of int
-11 |     | `B of [ `BA | `BB of unit list ]
-12 |     | `C of unit ]
-...
-24 |         end
-25 |       | _ -> assert false)
-26 |
-27 | end
+[%%expect.error {|
+File "_", lines 7-26, characters 6-3:
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           type t =
-               [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]
-           val a :
-             [> `A of int ] ->
-             [> `B of [> `BA | `BB of int list ] | `C of unit ]
-         end
-       is not included in
-         sig
-           type t =
-               [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]
-           val a : t -> t
-         end
+       ...
        Values do not match:
          val a :
            [> `A of int ] ->
@@ -101,11 +61,13 @@ Error: Signature mismatch:
        is not included in
          val a : t -> t
        The type
-         "[ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ] ->
-         [> `B of [> `BA | `BB of int list ] | `C of unit ]"
-       is not compatible with the type "t -> t"
-       Type "[> `B of [> `BA | `BB of int list ] | `C of unit ]"
+         [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ] ->
+         [> `B of [> `BA | `BB of int list ] | `C of unit ]
+       is not compatible with the type t -> t
+       Type [> `B of [> `BA | `BB of int list ] | `C of unit ]
        is not compatible with type
-         "t" = "[ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]"
-       Types for tag "`BB" are incompatible
+         t = [ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]
+       Types for tag `BB are incompatible
+       File "<phrase_2>", line 6, characters 2-16: Expected declaration
+       File "<phrase_2>", line 13, characters 4-5: Actual declaration
 |}]

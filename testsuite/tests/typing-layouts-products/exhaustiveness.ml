@@ -1,6 +1,6 @@
 (* TEST
    flags = "-w +8";
-   expect;
+   oxpect;
 *)
 
 (* This is a regression test. The example below used to give an exhaustiveness
@@ -12,9 +12,8 @@ let f t t' =
   match #(t,t') with
   | #(A, _) -> true
   | #(B, _) -> false
-[%%expect{|
-type t = A | B
-val f : t -> 'a -> bool = <fun>
+[%%expect.type {|
+val f : t -> ('a -> bool) @ local
 |}]
 
 type t = A | B
@@ -24,10 +23,8 @@ let f t t' =
   match #{ x = t; y = t' } with
   | #{ x = A; y = _ } -> true
   | #{ x = B; y = _ } -> false
-[%%expect{|
-type t = A | B
-type r = #{ x : t; y : t; }
-val f : t -> t -> bool = <fun>
+[%%expect.type {|
+val f : t -> (t -> bool) @ local
 |}]
 
 (* This is a regression test. The example below used to give
@@ -36,15 +33,13 @@ let g t t' =
   match #{ x = t; y = t' } with
   | #{ x = A; _ } -> true
   | #{ y = B; _ } -> false
-[%%expect{|
-Lines 2-4, characters 2-26:
-2 | ..match #{ x = t; y = t' } with
-3 |   | #{ x = A; _ } -> true
-4 |   | #{ y = B; _ } -> false
+[%%expect.warn {|
+File "_", lines 1-3, characters 2-26:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "#{y=A; x=B}"
-
-val g : t -> t -> bool = <fun>
+  Here is an example of a case that is not matched: #{y=A; x=B}
+|}]
+[%%expect.type {|
+val g : t -> (t -> bool) @ local
 |}]
 
 (* The same test as above, but for implicit unboxed records *)
@@ -54,24 +49,21 @@ let f t t' =
   match #{ x = t; y = t' } with
   | #{ x = A; y = _ } -> true
   | #{ x = B; y = _ } -> false
-[%%expect{|
-type r = { x : t; y : t; }
-val f : t -> t -> bool = <fun>
+[%%expect.type {|
+val f : t -> t -> bool
 |}]
 
 let g t t' =
   match #{ x = t; y = t' } with
   | #{ x = A; _ } -> true
   | #{ y = B; _ } -> false
-[%%expect{|
-Lines 2-4, characters 2-26:
-2 | ..match #{ x = t; y = t' } with
-3 |   | #{ x = A; _ } -> true
-4 |   | #{ y = B; _ } -> false
+[%%expect.warn {|
+File "_", lines 1-3, characters 2-26:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
-  Here is an example of a case that is not matched: "#{y=A; x=B}"
-
-val g : t -> t -> bool = <fun>
+  Here is an example of a case that is not matched: #{y=A; x=B}
+|}]
+[%%expect.type {|
+val g : t -> t -> bool
 |}]
 
 (* oxcaml/oxcaml#7450, the second case was not reported as unused. The
@@ -82,14 +74,12 @@ let redundant (x : u) =
   match x with
   | #{ a = _; b = _ } -> 0
   | #{ a = 1; b = _ } -> 1
-[%%expect{|
-type u = #{ a : int; b : int; }
-Line 6, characters 4-21:
-6 |   | #{ a = 1; b = _ } -> 1
-        ^^^^^^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 3, characters 4-21:
 Warning 11 [redundant-case]: this match case is unused.
-
-val redundant : u -> int = <fun>
+|}]
+[%%expect.type {|
+val redundant : u -> int
 |}]
 
 (* The same tests as above, but for implicit unboxed records *)
@@ -99,12 +89,10 @@ let redundant (x : u) =
   match #{ a = x.a; b = x.b } with
   | #{ a = _; b = _ } -> 0
   | #{ a = 1; b = _ } -> 1
-[%%expect{|
-type u = { a : int; b : int; }
-Line 6, characters 4-21:
-6 |   | #{ a = 1; b = _ } -> 1
-        ^^^^^^^^^^^^^^^^^
+[%%expect.warn {|
+File "_", line 3, characters 4-21:
 Warning 11 [redundant-case]: this match case is unused.
-
-val redundant : u -> int = <fun>
+|}]
+[%%expect.type {|
+val redundant : u -> int
 |}]

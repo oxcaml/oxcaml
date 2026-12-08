@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension runtime_metaprogramming";
- expect;
+ oxpect;
 *)
 
 #syntax quotations on
@@ -15,8 +15,7 @@ module M1 : sig
 end = struct
   let foo (x: 'a) = <[fun (y : $'a) -> 1]>;;
 end
-
-[%%expect{|
+[%%expect.type {|
 module M1 : sig val foo : 'a -> <[$('a) -> int]> expr end
 |}]
 
@@ -25,8 +24,7 @@ module M1' : sig
 end = struct
   let foo (x: 'a expr) = <[fun (y : $'a) -> 1]>;;
 end
-
-[%%expect{|
+[%%expect.type {|
 module M1' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 |}]
 
@@ -35,8 +33,7 @@ module M1'' : sig
 end = struct
   let foo (x: <['a]> expr) = <[fun (y : 'a) -> 1]>;;
 end
-
-[%%expect{|
+[%%expect.type {|
 module M1'' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 |}]
 
@@ -44,8 +41,7 @@ module M1'' : sig val foo : 'a expr -> <[$('a) -> int]> expr end
 module M2 = struct
   let f (x : <[ 'a ]> expr) = <[ ($x, $x) ]>
 end
-
-[%%expect{|
+[%%expect.type {|
 module M2 : sig val f : 'a expr -> <[$('a) * $('a)]> expr @ once end
 |}]
 
@@ -55,8 +51,7 @@ module M2 : sig val f : 'a expr -> <[$('a) * $('a)]> expr @ once end
 module M2' : sig
   val f : <[ int ]> expr -> <[ int * int ]> expr @ once
 end = M2
-
-[%%expect{|
+[%%expect.type {|
 module M2' : sig val f : <[int]> expr -> <[int * int]> expr @ once end
 |}]
 
@@ -67,8 +62,7 @@ module M3 = struct
     let (x : <[ 'a -> unit ]> expr) = <[ fun _ -> () ]> in
     <[ ($x, $x) ]>
 end
-
-[%%expect{|
+[%%expect.type {|
 module M3 :
   sig val f : unit -> <[($('a) -> unit) * ($('a) -> unit)]> expr @ once end
 |}]
@@ -77,8 +71,7 @@ module M3 :
 module M3' : sig
   val f : unit -> <[ (int -> unit) * (int -> unit) ]> expr @ once
 end = M3
-
-[%%expect{|
+[%%expect.type {|
 module M3' :
   sig val f : unit -> <[(int -> unit) * (int -> unit)]> expr @ once end
 |}]
@@ -89,11 +82,8 @@ module M3' :
 module M3'' : sig
   val f : unit -> <[ (string -> unit) * (int -> unit) ]> expr @ once
 end = M3
-
-[%%expect{|
-Line 3, characters 6-8:
-3 | end = M3
-          ^^
+[%%expect.error {|
+File "_", line 2, characters 6-8:
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -107,12 +97,14 @@ Error: Signature mismatch:
          val f : unit -> <[($('a) -> unit) * ($('a) -> unit)]> expr @ once
        is not included in
          val f : unit -> <[(string -> unit) * (int -> unit)]> expr @ once
-       The type "unit -> <[(string -> unit) * (string -> unit)]> expr @ once"
+       The type unit -> <[(string -> unit) * (string -> unit)]> expr @ once
        is not compatible with the type
-         "unit -> <[(string -> unit) * (int -> unit)]> expr @ once"
-       Type "(string -> unit) * (string -> unit)" is not compatible with type
-         "(string -> unit) * (int -> unit)"
-       Type "string" is not compatible with type "int"
+         unit -> <[(string -> unit) * (int -> unit)]> expr @ once
+       Type (string -> unit) * (string -> unit) is not compatible with type
+         (string -> unit) * (int -> unit)
+       Type string is not compatible with type int
+       File "<phrase_7>", line 1, characters 2-68: Expected declaration
+       File "<phrase_5>", line 1, characters 6-7: Actual declaration
 |}]
 
 (*  [M4] is analogous to [M3], but featuring an uninhabited type *)
@@ -122,16 +114,14 @@ module M4 : sig
 end = struct
   let x = Obj.magic_many <[ let y = Obj.magic () in (y, y) ]>
 end
-
-[%%expect{|
+[%%expect.type {|
 module M4 : sig val x : <[$('a) * $('a)]> expr end
 |}]
 
 module M4' : sig
   val x : <[ int * int ]> expr
 end = M4
-
-[%%expect{|
+[%%expect.type {|
 module M4' : sig val x : <[int * int]> expr end
 |}]
 
@@ -139,11 +129,8 @@ module M4' : sig val x : <[int * int]> expr end
 module M4'' : sig
   val x : <[ int * string ]> expr
 end = M4
-
-[%%expect{|
-Line 3, characters 6-8:
-3 | end = M4
-          ^^
+[%%expect.error {|
+File "_", line 2, characters 6-8:
 Error: Signature mismatch:
        Modules do not match:
          sig val x : <[$('a) * $('a)]> expr end
@@ -153,10 +140,12 @@ Error: Signature mismatch:
          val x : <[$('a) * $('a)]> expr
        is not included in
          val x : <[int * string]> expr
-       The type "<[int * int]> expr" is not compatible with the type
-         "<[int * string]> expr"
-       Type "int * int" is not compatible with type "int * string"
-       Type "int" is not compatible with type "string"
+       The type <[int * int]> expr is not compatible with the type
+         <[int * string]> expr
+       Type int * int is not compatible with type int * string
+       Type int is not compatible with type string
+       File "<phrase_10>", line 1, characters 2-33: Expected declaration
+       File "<phrase_8>", line 1, characters 2-28: Actual declaration
 |}]
 
 (* Some obvious cases with misplaced quotes/splices *)
@@ -167,11 +156,8 @@ module M : sig
 end = struct
   let e = <[ fun x -> () ]>
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let e = <[ fun x -> () ]>
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig val e : <[$('a) -> unit]> expr end
@@ -181,9 +167,11 @@ Error: Signature mismatch:
          val e : <[$('a) -> unit]> expr
        is not included in
          val e : ('a -> unit) expr
-       The type "<[$('a) -> unit]> expr" is not compatible with the type
-         "('b -> unit) expr"
-       Type "$('a) -> unit" is not compatible with type "$('b -> unit)"
+       The type <[$('a) -> unit]> expr is not compatible with the type
+         ('b -> unit) expr
+       Type $('a) -> unit is not compatible with type $('b -> unit)
+       File "<phrase_11>", line 1, characters 2-27: Expected declaration
+       File "<phrase_11>", line 3, characters 6-7: Actual declaration
 |}]
 
 (* error -- quote missing on expr's argument in structure (analogous) *)
@@ -192,11 +180,8 @@ module M : sig
 end = struct
   let e : (_ -> _) expr = Obj.magic <[ fun x -> () ]>
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let e : (_ -> _) expr = Obj.magic <[ fun x -> () ]>
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig val e : ('a : any) ('b : any). ('a -> 'b) expr end
@@ -206,9 +191,11 @@ Error: Signature mismatch:
          val e : ('a : any) ('b : any). ('a -> 'b) expr
        is not included in
          val e : <[$('a) -> unit]> expr
-       The type "('a -> 'b) expr" is not compatible with the type
-         "<[$('c) -> unit]> expr"
-       Type "'a -> 'b" is not compatible with type "<[$('c) -> unit]>"
+       The type ('a -> 'b) expr is not compatible with the type
+         <[$('c) -> unit]> expr
+       Type 'a -> 'b is not compatible with type <[$('c) -> unit]>
+       File "<phrase_12>", line 1, characters 2-30: Expected declaration
+       File "<phrase_12>", line 3, characters 6-7: Actual declaration
 |}]
 
 (* the correct version of the above *)
@@ -217,6 +204,6 @@ module M : sig
 end = struct
   let e = <[ fun x -> () ]>
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig val e : <[$('a) -> unit]> expr end
 |}]

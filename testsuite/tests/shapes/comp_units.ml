@@ -1,68 +1,43 @@
 (* TEST
  flags = "-dshape";
- expect;
+ oxpect;
 *)
 
 (* Make sure that shapes of compilation units are never eagerly loaded,
    regardless of the context. *)
 
 module Mdirect = Stdlib__Unit
-[%%expect{|
-{
- "Mdirect"[module] -> Alias(<.0>
-                            CU Stdlib__Unit);
- }
+[%%expect.type {|
 module Mdirect = Unit
 |}]
 
 module Mproj = Stdlib.Unit
-[%%expect{|
-{
- "Mproj"[module] -> Alias(<.1>
-                          CU Stdlib . "Unit"[module]);
- }
+[%%expect.type {|
 module Mproj = Unit
 |}]
 
 module F (X : sig type t end) = X
-[%%expect{|
-{
- "F"[module] -> Abs<.4>(X, X<.3>);
- }
+[%%expect.type {|
 module F : functor (X : sig type t end) -> sig type t = X.t end
 |}]
 
 module App_direct = F (Stdlib__Unit)
-[%%expect{|
-{
- "App_direct"[module] -> CU Stdlib__Unit;
- }
+[%%expect.type {|
 module App_direct : sig type t = Unit.t end
 |}]
 
 module App_proj = F (Stdlib.Unit)
-[%%expect{|
-{
- "App_proj"[module] -> (CU Stdlib . "Unit"[module])<.6>;
- }
+[%%expect.type {|
 module App_proj : sig type t = Unit.t end
 |}]
 
 module App_direct_indir = F (Mdirect)
-[%%expect{|
-{
- "App_direct_indir"[module] -> Alias(<.7>
-                                     CU Stdlib__Unit);
- }
+[%%expect.type {|
 module App_direct_indir : sig type t = Mdirect.t end
 |}]
 
 module App_proj_indir = F (Mproj)
-[%%expect{|
-{
- "App_proj_indir"[module] -> Alias(<.8>
-                                   CU Stdlib . "Unit"[module]);
- }
+[%%expect.type {|
 module App_proj_indir : sig type t = Mproj.t end
 |}]
 
@@ -70,39 +45,23 @@ module App_proj_indir : sig type t = Mproj.t end
    are and build shapes from them. *)
 
 include Stdlib__Unit
-[%%expect{|
-{
- "compare"[value] -> CU Stdlib__Unit . "compare"[value];
- "equal"[value] -> CU Stdlib__Unit . "equal"[value];
- "t"[type] -> CU Stdlib__Unit . "t"[type];
- "to_string"[value] -> CU Stdlib__Unit . "to_string"[value];
- }
+[%%expect.type {|
 type t = unit = ()
-val equal : t -> t -> bool = <fun>
-val compare : t -> t -> int = <fun>
-val to_string : t -> string = <fun>
+val equal : t -> t -> bool
+val compare : t -> t -> int
+val to_string : t -> string
 |}]
 
 include Stdlib.Unit
-[%%expect{|
-{
- "compare"[value] -> CU Stdlib . "Unit"[module] . "compare"[value];
- "equal"[value] -> CU Stdlib . "Unit"[module] . "equal"[value];
- "t"[type] -> CU Stdlib . "Unit"[module] . "t"[type];
- "to_string"[value] -> CU Stdlib . "Unit"[module] . "to_string"[value];
- }
+[%%expect.type {|
 type t = unit = ()
-val equal : t -> t -> bool = <fun>
-val compare : t -> t -> int = <fun>
-val to_string : t -> string = <fun>
+val equal : t -> t -> bool
+val compare : t -> t -> int
+val to_string : t -> string
 |}]
 
 module Without_constraint = Set.Make(Int)
-[%%expect{|
-{
- "Without_constraint"[module] ->
-   CU Stdlib . "Set"[module] . "Make"[module](CU Stdlib . "Int"[module])<.9>;
- }
+[%%expect.type {|
 module Without_constraint :
   sig
     type elt = Int.t
@@ -158,15 +117,7 @@ module With_identity_constraint : sig
 end = struct
   module M = Set.Make(Int)
 end
-[%%expect{|
-{
- "With_identity_constraint"[module] ->
-   {<.12>
-    "M"[module] ->
-      CU Stdlib . "Set"[module] . "Make"[module](
-      CU Stdlib . "Int"[module])<.10>;
-    };
- }
+[%%expect.type {|
 module With_identity_constraint : sig module M : Set.S end
 |}]
 
@@ -175,17 +126,6 @@ module With_constraining_constraint : sig
 end = struct
   module M = Set.Make(Int)
 end
-[%%expect{|
-{
- "With_constraining_constraint"[module] ->
-   {<.16>
-    "M"[module] ->
-      {<.13>
-       "t"[type] ->
-         CU Stdlib . "Set"[module] . "Make"[module](
-         CU Stdlib . "Int"[module])<.13> . "t"[type];
-       };
-    };
- }
+[%%expect.type {|
 module With_constraining_constraint : sig module M : sig type t end end
 |}]
