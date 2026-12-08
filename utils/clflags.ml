@@ -259,7 +259,8 @@ let profile_columns : profile_column list ref = ref [] (* -dprofile/-dtimings/-d
 let profile_level = ref 0 (* -dprofile-level *)
 let profile_granularity : profile_granularity_level ref = ref File_level (* -dgranularity *)
 
-(* Profiling is on iff [profile_level > 0] iff [profile_columns <> []] *)
+(* Profiling is on iff [profile_level > 0]. Its data is printed iff
+   [profile_columns <> []], which implies [profile_level > 0]. *)
 let set_profile_columns columns =
   profile_columns := columns;
   if columns = [] then profile_level := 0
@@ -268,7 +269,6 @@ let set_profile_columns columns =
 let set_profile_level level =
   profile_level := level;
   if level = 0 then profile_columns := []
-  else if !profile_columns = [] then profile_columns := all_profile_columns
 let profile_output_name : string option ref = ref None (* -dprofile-output *)
 
 let profile_granularity_level_mapping = [
