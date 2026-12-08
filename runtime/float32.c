@@ -306,12 +306,16 @@ CAMLprim value caml_float32_to_bits_bytecode(value f)
 
 float caml_ldexp_float32(float f, intnat i)
 {
+#if SIZEOF_PTR > SIZEOF_INT
+  if (i > INT_MAX) i = INT_MAX;
+  if (i < INT_MIN) i = INT_MIN;
+#endif
   return ldexpf(f, (int)i);
 }
 
 CAMLprim value caml_ldexp_float32_bytecode(value f, value i)
 {
-  return caml_copy_float32(caml_ldexp_float32(Float32_val(f), Int_val(i)));
+  return caml_copy_float32(caml_ldexp_float32(Float32_val(f), Long_val(i)));
 }
 
 float caml_simd_float32_min(float x, float y) {
