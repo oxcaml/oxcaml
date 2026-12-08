@@ -616,7 +616,7 @@ private theorem sizeOf_le_sizeOf_map {α β} [SizeOf α] [SizeOf β]
 
 private theorem sizeOf_le_sizeOf_parameterize (s : ModuleType SemanticTypeConstructor) :
     sizeOf s ≤ sizeOf s.parameterize := by
-  apply GenericOverFunctorParameters.ModuleType.parameterize.induct SemanticTypeConstructor
+  apply GenericOverFunctorParameters.ModuleType.parameterize.induct
     (fun x => sizeOf x ≤ sizeOf x.parameterize)
     (fun x => sizeOf x ≤ sizeOf x.parameterize)
     (fun x => sizeOf x ≤ sizeOf x.parameterize)

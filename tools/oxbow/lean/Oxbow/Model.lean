@@ -1051,9 +1051,9 @@ abbrev LawDecl := GenericOverFunctorParameters.LawDecl FunctorParameter
 
 mutual
   variable
-    (AbstractTypeConstructor
+    {AbstractTypeConstructor
       : (params : List TypeParameterLayout) → (result : TypeParameterLayout) →
-        Type u)
+        Type u}
 
   @[simp]
   def GenericOverFunctorParameters.ModuleType.parameterize
@@ -1135,6 +1135,8 @@ mutual
     | .inModule within index => .inModule within index
     | .predef predef => .predef predef
 end
+
+abbrev ModuleType.parameterize := @GenericOverFunctorParameters.ModuleType.parameterize
 
 instance : Inhabited Expr where
   default :=
