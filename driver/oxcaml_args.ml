@@ -641,12 +641,22 @@ let mk_keep_llvmir f =
     " Keep the LLVM IR file produced by -llvm-backend" )
 
 let mk_llvm_path f =
-  ("-llvm-path", Arg.String f, " Specify which LLVM compiler to use")
-
-let mk_llvm_flags f =
-  ( "-llvm-flags",
+  ( "-llvm-path",
     Arg.String f,
-    " Extra flags to pass to LLVM (like -march or -mtune)" )
+    " Directory of the LLVM tools (opt, llc) that -llvm-backend runs" )
+
+let mk_llvm_opt_flags f =
+  ("-llvm-opt-flags", Arg.String f, " Extra flags to pass to LLVM's opt")
+
+let mk_llvm_llc_flags f =
+  ( "-llvm-llc-flags",
+    Arg.String f,
+    " Extra flags to pass to LLVM's llc (like -mcpu)" )
+
+let mk_llvm_verify_safepoints f =
+  ( "-llvm-verify-safepoints",
+    Arg.Unit f,
+    " Check the LLVM IR after the GC rewriting pass of -llvm-backend (slow)" )
 
 let mk_fdo_counters f =
   ( "-fdo-counters",
@@ -1648,7 +1658,9 @@ module type Oxcaml_options = sig
   val dllvmir : unit -> unit
   val keep_llvmir : unit -> unit
   val llvm_path : string -> unit
-  val llvm_flags : string -> unit
+  val llvm_opt_flags : string -> unit
+  val llvm_llc_flags : string -> unit
+  val llvm_verify_safepoints : unit -> unit
   val fdo_counters : unit -> unit
   val flambda2_debug : unit -> unit
   val no_flambda2_debug : unit -> unit
@@ -1881,7 +1893,9 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_dllvmir F.dllvmir;
       mk_keep_llvmir F.keep_llvmir;
       mk_llvm_path F.llvm_path;
-      mk_llvm_flags F.llvm_flags;
+      mk_llvm_opt_flags F.llvm_opt_flags;
+      mk_llvm_llc_flags F.llvm_llc_flags;
+      mk_llvm_verify_safepoints F.llvm_verify_safepoints;
       mk_fdo_counters F.fdo_counters;
       mk_flambda2_debug F.flambda2_debug;
       mk_no_flambda2_debug F.no_flambda2_debug;
@@ -2347,7 +2361,9 @@ module Oxcaml_options_impl = struct
   let dllvmir () = set' Oxcaml_flags.dump_llvmir ()
   let keep_llvmir () = set' Oxcaml_flags.keep_llvmir ()
   let llvm_path s = Oxcaml_flags.llvm_path := Some s
-  let llvm_flags s = Oxcaml_flags.llvm_flags := s
+  let llvm_opt_flags s = Oxcaml_flags.llvm_opt_flags := s
+  let llvm_llc_flags s = Oxcaml_flags.llvm_llc_flags := s
+  let llvm_verify_safepoints = set' Oxcaml_flags.llvm_verify_safepoints
   let fdo_counters = set' Oxcaml_flags.fdo_counters
   let flambda2_debug = set' Oxcaml_flags.Flambda2.debug
   let no_flambda2_debug = clear' Oxcaml_flags.Flambda2.debug
@@ -2963,7 +2979,9 @@ module Extra_params = struct
         Oxcaml_flags.llvm_path := Some v;
         true
     | "keep-llvmir" -> set' Oxcaml_flags.keep_llvmir
-    | "llvm-flags" -> set_string Oxcaml_flags.llvm_flags
+    | "llvm-opt-flags" -> set_string Oxcaml_flags.llvm_opt_flags
+    | "llvm-llc-flags" -> set_string Oxcaml_flags.llvm_llc_flags
+    | "llvm-verify-safepoints" -> set' Oxcaml_flags.llvm_verify_safepoints
     | "fdo-counters" -> set' Oxcaml_flags.fdo_counters
     | "flambda2-debug" -> set' Oxcaml_flags.Flambda2.debug
     | "reaper-debug-flags" ->

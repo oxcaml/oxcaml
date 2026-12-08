@@ -43,7 +43,7 @@ module E = LL.Function.Emitter
 module I = LL.Instruction
 module F = LL.Format
 
-type error = Asm_generation of (string * int)
+type error = Llvm_tool_failed of (string * int)
 
 exception Error of error
 
@@ -100,7 +100,8 @@ type t =
     ppf_dump : Format.formatter;
     mutable sourcefile : string option; (* gets set in [begin_assembly] *)
     mutable asm_filename : string option; (* gets set in [open_out] *)
-    mutable is_startup : bool;
+    mutable obj_filename : string option;
+        (* Set in [open_out] when llc emits the object file directly *)
     mutable current_fun_info : fun_info option;
         (* Maintains the state of the current function (reset for every
            function) *)
@@ -157,8 +158,8 @@ let create ~llvmir_filename ~ppf_dump =
   let ppf = Format.formatter_of_out_channel oc in
   { llvmir_filename;
     asm_filename = None;
+    obj_filename = None;
     sourcefile = None;
-    is_startup = false;
     oc;
     ppf;
     ppf_dump;
@@ -221,6 +222,9 @@ let complete_func_def t =
   t.current_fun_info <- None
 
 let gc_name = "oxcaml" (* The name of the [GCStrategy] we use in LLVM *)
+
+(* CR yusumez: Only x86-64 Linux is supported for now. *)
+let target_triple = "x86_64-unknown-linux-gnu"
 
 (* Runtime registers. These are registers that get threaded through function
    arguments and returns and are pinned to particular physical registers via the
@@ -827,15 +831,28 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
   let do_binary op =
     let typ = T.i64 in
     reject_addr_regs i.res "int_op";
-    match imm with
-    | None ->
-      let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
-      let arg2 = load_reg_to_temp ~typ t i.arg.(1) in
-      emit_ins t (I.binary op ~arg1 ~arg2)
-    | Some n ->
-      let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
-      let arg2 = V.of_int ~typ n in
-      emit_ins t (I.binary op ~arg1 ~arg2)
+    let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
+    let arg2 =
+      match imm with
+      | None -> load_reg_to_temp ~typ t i.arg.(1)
+      | Some n -> V.of_int ~typ n
+    in
+    emit_ins t (I.binary op ~arg1 ~arg2)
+  in
+  (* Out-of-range shift counts give poison in LLVM, but an unspecified result in
+     OCaml: like the hardware, only use their low bits. *)
+  let do_shift op =
+    let typ = T.i64 in
+    reject_addr_regs i.res "int_op";
+    let arg1 = load_reg_to_temp ~typ t i.arg.(0) in
+    let arg2 =
+      match imm with
+      | None ->
+        let count = load_reg_to_temp ~typ t i.arg.(1) in
+        emit_ins t (I.binary And ~arg1:count ~arg2:(V.of_int ~typ 63))
+      | Some n -> V.of_int ~typ (n land 63)
+    in
+    emit_ins t (I.binary op ~arg1 ~arg2)
   in
   let do_unary_intrinsic_extra_args op_name extra_args =
     let typ = T.i64 in
@@ -904,9 +921,9 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
       reject_addr_regs i.res "int_op";
       let arg1 = load_reg_to_temp ~typ:T.i64 t i.arg.(0) in
       emit_ins t (I.binary Xor ~arg1 ~arg2:(V.of_int ~typ:T.i64 (-1)))
-    | Ilsl -> do_binary Shl
-    | Ilsr -> do_binary Lshr
-    | Iasr -> do_binary Ashr
+    | Ilsl -> do_shift Shl
+    | Ilsr -> do_shift Lshr
+    | Iasr -> do_shift Ashr
     | Icomp comp ->
       let bool_res = int_comp t comp i ~imm in
       (* convert i1 -> i64 *)
@@ -1087,23 +1104,31 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
     in
     store_into_reg t i.res.(0) selected
 
+(* Words are accessed with the type of the register, as the chunk does not say
+   whether the word is a value: e.g. selection uses [Word_val] for the
+   initialising stores of all registers. An integer must never become a GC
+   pointer. *)
+let word_type (reg : Reg.t) ~default =
+  match reg.typ with
+  | Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+    T.of_reg reg
+  | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2 -> default
+
 let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     (addr_mode : Arch.addressing_mode) =
   let ptr = load_address_from_reg t addr_mode i.arg.(0) |> cast_to_ptr t in
-  let basic typ =
-    let loaded = emit_ins t (I.load ~ptr ~typ) in
-    store_into_reg t i.res.(0) loaded
-  in
+  let load typ = emit_ins t (I.load ~ptr ~typ) in
+  let basic typ = store_into_reg t i.res.(0) (load typ) in
   let extend op ~from ~to_ =
-    let loaded = emit_ins t (I.load ~ptr ~typ:from) in
+    let loaded = load from in
     let extended = emit_ins t (I.convert op ~arg:loaded ~to_) in
     store_into_reg t i.res.(0) extended
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int -> basic (word_type i.res.(0) ~default:T.i64)
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
-    basic T.ptr
-  | Word_val -> basic T.val_ptr
+    basic (word_type i.res.(0) ~default:T.ptr)
+  | Word_val -> basic (word_type i.res.(0) ~default:T.val_ptr)
   | Byte_unsigned -> extend Zext ~from:T.i8 ~to_:T.i64
   | Byte_signed -> extend Sext ~from:T.i8 ~to_:T.i64
   | Sixteen_unsigned -> extend Zext ~from:T.i16 ~to_:T.i64
@@ -1121,20 +1146,17 @@ let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
 let store t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     (addr_mode : Arch.addressing_mode) =
   let ptr = load_address_from_reg t addr_mode i.arg.(1) |> cast_to_ptr t in
-  let basic typ =
-    let to_store = load_reg_to_temp ~typ t i.arg.(0) in
-    emit_ins_no_res t (I.store ~ptr ~to_store)
-  in
+  let store to_store = emit_ins_no_res t (I.store ~ptr ~to_store) in
+  let basic typ = store (load_reg_to_temp ~typ t i.arg.(0)) in
   let trunc op to_ =
     let arg = load_reg_to_temp t i.arg.(0) in
-    let to_store = emit_ins t (I.convert op ~arg ~to_) in
-    emit_ins_no_res t (I.store ~ptr ~to_store)
+    store (emit_ins t (I.convert op ~arg ~to_))
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int -> basic (word_type i.arg.(0) ~default:T.i64)
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
-    basic T.ptr
-  | Word_val -> basic T.val_ptr
+    basic (word_type i.arg.(0) ~default:T.ptr)
+  | Word_val -> basic (word_type i.arg.(0) ~default:T.val_ptr)
   | Byte_unsigned | Byte_signed -> trunc Trunc T.i8
   | Sixteen_unsigned | Sixteen_signed -> trunc Trunc T.i16
   | Thirtytwo_signed | Thirtytwo_unsigned -> trunc Trunc T.i32
@@ -1287,7 +1309,11 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
     | Float_of_int64 width ->
       do_conv Sitofp ~from:T.i64 ~to_:(T.of_float_width width)
     | Int64_of_float width ->
-      do_conv Fptosi ~from:(T.of_float_width width) ~to_:T.i64
+      (* Out-of-range floats give poison in LLVM, but an unspecified result in
+         OCaml. *)
+      let arg = load_reg_to_temp ~typ:(T.of_float_width width) t i.arg.(0) in
+      let converted = emit_ins t (I.convert Fptosi ~arg ~to_:T.i64) in
+      store_into_reg t i.res.(0) (emit_ins t (I.unary Freeze ~arg:converted))
     | Float_of_float32 -> do_conv Fpext ~from:T.float ~to_:T.double
     | Float32_of_float -> do_conv Fptrunc ~from:T.double ~to_:T.float
     | V128_of_scalar _ | Scalar_of_v128 _ | V256_of_scalar _ | Scalar_of_v256 _
@@ -1513,7 +1539,7 @@ let fun_attrs ~has_try codegen_options =
     then [Noinline] (* We need this for the statepoint-id trick to work *)
     else []
   in
-  let gc_attrs = [Gc gc_name] in
+  let gc_attrs = [Gc gc_name; Frame_pointer Config.with_frame_pointers] in
   let codegen_attrs =
     List.concat_map
       (fun opt : LL.Fn_attr.t list ->
@@ -1927,7 +1953,7 @@ let define_restore_rbp t =
            (V.zeroinitializer T.ptr)))
     t.all_trap_blocks
 
-(* Declare menitoned but not declared data items as extern *)
+(* Declare mentioned but not declared data items as extern *)
 let declare_data t =
   String.Set.diff t.referenced_symbols t.defined_symbols
   |> String.Set.iter (fun sym -> add_data_def t (LL.Data.external_ sym))
@@ -1941,6 +1967,8 @@ let define_auxiliary_functions t =
 
 let init ~output_prefix ~ppf_dump =
   fail_if_not ~msg:"stack checks not supported" "init" Config.no_stack_checks;
+  fail_if_not ~msg:"-internal-assembler not supported" "init"
+    (not !Emitaux.binary_backend_available);
   let llvmir_filename = output_prefix ^ ".ll" in
   current_compilation_unit := Some (create ~llvmir_filename ~ppf_dump)
 
@@ -1948,42 +1976,115 @@ let close_out () =
   match !current_compilation_unit with
   | None -> ()
   | Some t ->
-    (* Exception raised during llvmize, keep .ll file. *)
+    (* CR yusumez: Functions and data are only written to the .ll file in
+       [end_assembly], so after an exception raised before that, the kept file
+       is empty. Write them as they are translated, so the file shows where
+       compilation stopped. The file is also left behind (empty) when
+       [end_assembly] never runs, e.g. with -stop-after middle_end. *)
     Out_channel.close t.oc;
     current_compilation_unit := None
 
-let open_out ~asm_filename =
+let open_out ~asm_filename ~obj_filename =
   let t = get_current_compilation_unit "open_out" in
-  t.asm_filename <- Some asm_filename
+  t.asm_filename <- Some asm_filename;
+  t.obj_filename <- obj_filename
 
 let remove_file filename =
   try if Sys.file_exists filename then Sys.remove filename
   with Sys_error _msg -> ()
 
-let invoke_clang_with_llvmir ~output_filename ~input_filename ~extra_flags =
-  let cmd =
-    match !Oxcaml_flags.llvm_path with Some path -> path | None -> Config.asm
-  in
-  let fp_flags =
-    if Config.with_frame_pointers
-    then ["-fno-omit-frame-pointer"]
-    else ["-fomit-frame-pointer"; "-momit-leaf-frame-pointer"]
-  in
-  let llvm_flags = [!Oxcaml_flags.llvm_flags] in
-  Ccomp.command
-    (String.concat " "
-       ([cmd]
-       @ ["-o"; Filename.quote output_filename]
-       @ ["-x ir"; Filename.quote input_filename]
-       @ ["-O3"; "-S"; "-Wno-override-module"]
-       @ fp_flags @ llvm_flags @ extra_flags))
+(* The LLVM tools are taken from the directory given by [-llvm-path]. For
+   compatibility, [-llvm-path] may also point to a file in that directory (e.g.
+   clang). Without [-llvm-path], the tools are looked up in [PATH]. *)
+let llvm_tool name =
+  match !Oxcaml_flags.llvm_path with
+  | None -> name
+  | Some path ->
+    let dir = if Sys.is_directory path then path else Filename.dirname path in
+    Filename.concat dir name
 
-let llvmir_to_assembly t =
+let run_command args = Ccomp.command (String.concat " " args)
+
+(* CR yusumez: Experiment with the opt/llc pipeline + flags. *)
+
+let opt_pipeline () =
+  (* Pre-RS4GC passes run in the abstract model where GC pointers never move. *)
+  String.concat ","
+    (["default<O3>"; "rewrite-statepoints-for-gc"]
+    @
+    (* Check that no GC pointer is used after a safepoint without being
+       relocated. This is disabled by default since it's too slow on some large
+       and/or pathological cases *)
+    if !Oxcaml_flags.llvm_verify_safepoints
+    then ["function(verify<safepoint-ir>)"]
+    else [])
+
+let opt_output_is_text () =
+  !Oxcaml_flags.keep_llvmir || !Oxcaml_flags.dump_llvmir
+
+let run_opt ~input_filename ~output_filename =
+  run_command
+    ([Filename.quote (llvm_tool "opt")]
+    (* Output bytecode if we don't have to keep the textual IR around *)
+    @ (if opt_output_is_text () then ["-S"] else [])
+    @ [ (* O3's unroller also unrolls loops containing calls, which copies
+           statepoints and exacerbates spills. We set it to O2's default. *)
+        "-unroll-threshold-aggressive=150";
+        Printf.sprintf "-passes='%s'" (opt_pipeline ());
+        (* User flags override ours since they appear later. *)
+        !Oxcaml_flags.llvm_opt_flags;
+        "-o";
+        Filename.quote output_filename;
+        Filename.quote input_filename ])
+
+type llc_output =
+  | Asm of string
+  | Obj of string
+
+let run_llc ~input_filename ~(output : llc_output) =
+  let relocation_model =
+    if !Clflags.pic_code
+    then "-relocation-model=pic"
+    else "-relocation-model=static"
+  in
+  let output =
+    match output with
+    | Asm asm_filename -> ["-o"; Filename.quote asm_filename]
+    | Obj obj_filename -> ["-filetype=obj"; "-o"; Filename.quote obj_filename]
+  in
+  run_command
+    ([ Filename.quote (llvm_tool "llc");
+       "-O3";
+       (* opt already verified its output *)
+       "-disable-verify";
+       (* keep cold functions in code_{begin,end} *)
+       "-profile-guided-section-prefix=false";
+       relocation_model;
+       !Oxcaml_flags.llvm_llc_flags ]
+    @ output
+    @ [Filename.quote input_filename])
+
+let opt_llvmir_filename t =
+  t.llvmir_filename ^ if opt_output_is_text () then ".opt.ll" else ".opt.bc"
+
+let compile_llvmir t =
   match t.asm_filename with
   | None -> 0
   | Some asm_filename ->
-    invoke_clang_with_llvmir ~input_filename:t.llvmir_filename
-      ~output_filename:asm_filename ~extra_flags:[]
+    let opt_llvmir_filename = opt_llvmir_filename t in
+    let ret =
+      run_opt ~input_filename:t.llvmir_filename
+        ~output_filename:opt_llvmir_filename
+    in
+    if ret <> 0
+    then ret
+    else
+      let output : llc_output =
+        match t.obj_filename with
+        | Some obj_filename -> Obj obj_filename
+        | None -> Asm asm_filename
+      in
+      run_llc ~input_filename:opt_llvmir_filename ~output
 
 let dump_llvmir ~llvmir_filename ~message t =
   let ic = In_channel.open_text llvmir_filename in
@@ -1995,47 +2096,29 @@ let dump_llvmir_after_llvmize t =
   dump_llvmir ~llvmir_filename:t.llvmir_filename ~message:"After llvmize" t
 
 let dump_llvmir_after_opt t =
-  let opt_llvmir_filename = t.llvmir_filename ^ ".opt.ll" in
-  let _cmd_ret =
-    invoke_clang_with_llvmir ~input_filename:t.llvmir_filename
-      ~output_filename:opt_llvmir_filename ~extra_flags:["-emit-llvm"]
-  in
-  dump_llvmir ~llvmir_filename:opt_llvmir_filename ~message:"After llopt" t;
-  remove_file opt_llvmir_filename
+  let opt_llvmir_filename = opt_llvmir_filename t in
+  if Sys.file_exists opt_llvmir_filename
+  then dump_llvmir ~llvmir_filename:opt_llvmir_filename ~message:"After opt" t
 
 let assemble_file ~asm_filename ~obj_filename =
-  let cmd =
-    match !Oxcaml_flags.llvm_path with Some path -> path | None -> Config.asm
-  in
-  Ccomp.command
-    (String.concat " "
-       [ cmd;
-         "-c";
-         "-g";
-         "-o";
-         Filename.quote obj_filename;
-         Filename.quote asm_filename ])
+  run_command
+    [ Filename.quote (llvm_tool "llvm-mc");
+      "-filetype=obj";
+      "-triple=" ^ target_triple;
+      "-o";
+      Filename.quote obj_filename;
+      Filename.quote asm_filename ]
 
-(* CR yusumez: [begin_assembly] and [end_assembly] emit extra things to the .ll
-   file, so they always need to be called. However, this will still generate an
-   assembly file if -stop-after simplify_cfg or -stop_after linearization are
-   passed, which it shouldn't do. *)
-
-let begin_assembly ~is_startup ~sourcefile =
+let begin_assembly ~sourcefile =
   let t = get_current_compilation_unit "begin_asm" in
-  t.sourcefile <- sourcefile;
-  t.is_startup <- is_startup
+  t.sourcefile <- sourcefile
 
 (* CR yusumez: Lift this to [Llvm_ir] when we have proper metadata support *)
 let write_module_metadata t =
   (* CR yusumez: Use [Cmm_helpers.make_symbol ""] instead and remove the special
      handling of "caml" and "__" from LLVM *)
   let module_name =
-    if t.is_startup
-    then "_startup" (* LLVM will put the "caml" in front *)
-    else
-      Compilation_unit.(
-        Current_unit.get_cu_or_dummy () |> name |> Name.to_string)
+    Compilation_unit.(Current_unit.get_cu_or_dummy () |> name |> Name.to_string)
   in
   F.pp_line t.ppf "";
   F.pp_line t.ppf {|!0 = !{ i32 1, !"oxcaml_module", !"%s" }|} module_name;
@@ -2048,8 +2131,9 @@ let write_module_metadata t =
 
 let write_llvmir_to_file t =
   (match t.sourcefile with
-  | Some sourcefile -> F.pp_line t.ppf "source_filename = \"%s\"\n" sourcefile
+  | Some sourcefile -> F.pp_line t.ppf "source_filename = \"%s\"" sourcefile
   | None -> ());
+  F.pp_line t.ppf "target triple = \"%s\"\n" target_triple;
   List.iter (LL.Function.pp_t t.ppf) (List.rev t.function_defs);
   List.iter (LL.Data.pp_t t.ppf) (List.rev t.data_defs);
   F.pp_line t.ppf "";
@@ -2068,41 +2152,38 @@ let end_assembly () =
   declare_data t;
   write_llvmir_to_file t;
   Out_channel.close t.oc;
+  (* Optimise with opt and compile with llc *)
+  let ret_code = compile_llvmir t in
   (* Dump if -dllvmir passed *)
   if !Oxcaml_flags.dump_llvmir
   then (
     dump_llvmir_after_llvmize t;
     dump_llvmir_after_opt t);
-  (* Call clang to compile .ll to .s *)
-  let ret_code = llvmir_to_assembly t in
   if ret_code <> 0
   then
     raise
       (Error
-         (Asm_generation
+         (Llvm_tool_failed
             ( Option.value ~default:"(no source file specified)" t.sourcefile,
               ret_code )));
-  if not !Oxcaml_flags.keep_llvmir then remove_file t.llvmir_filename;
+  if not !Oxcaml_flags.keep_llvmir
+  then (
+    Misc.remove_file t.llvmir_filename;
+    Misc.remove_file (opt_llvmir_filename t));
   current_compilation_unit := None
 
 (* CR-someday gyorsh: currently, llvm backend can be selected at the compilation
    unit granularity only. It could be controlled at the function granularity. *)
-(* CR-someday gyorsh: Compiling directly to .o would involve more changes to
-   [Asmgen], [Asmlink], and drivers. It would improve compilation speed but not
-   as much as avoiding the textual representation entirely by linking in the
-   llvm library statically. *)
-(* CR-someday gyorsh: we could set [binary_backend_available] but it is
-   currently too tightly coupled with the [internal_assembler], especially in
-   [asmlink] for shared libraries. *)
+(* CR-someday gyorsh: Avoiding the textual representation entirely by linking
+   in the llvm library statically would improve compilation speed. *)
 (* CR gyorsh: assume 64-bit architecture *)
-(* CR yusumez: We ignore whether symbols are local/global. *)
+(* CR yusumez: Functions are always external, regardless of [sym_global]. *)
 
 (* Error report *)
 
 let report_error ppf = function
-  | Asm_generation (fn, ret_code) ->
-    Format_doc.fprintf ppf "Error producing assembly code for %s: %d" fn
-      ret_code
+  | Llvm_tool_failed (fn, ret_code) ->
+    Format_doc.fprintf ppf "Error running opt/llc on %s: %d" fn ret_code
 
 let () =
   Location.register_error_of_exn (function

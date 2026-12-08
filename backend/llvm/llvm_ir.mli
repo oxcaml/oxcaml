@@ -198,6 +198,7 @@ module Fn_attr : sig
     | Noinline
     | Returns_twice
     | Statepoint_id of int
+    | Frame_pointer of bool
 
   val pp_t : Format.formatter -> t -> unit
 
@@ -227,7 +228,9 @@ module Instruction : sig
       label : Value.t
     }
 
-  type unary_op = Fneg
+  type unary_op =
+    | Fneg
+    | Freeze
 
   type binary_op =
     | Add
