@@ -692,7 +692,6 @@ let operation_dbg_in_frame_descr = function
       (* Only selected for the LLVM backend, which does not use [Emit]. *)
       false
 
-
 open X86_ast
 
 (* Certain float conditions aren't represented directly in the opcode for
