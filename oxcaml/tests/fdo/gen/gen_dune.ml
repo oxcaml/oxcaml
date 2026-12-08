@@ -48,9 +48,11 @@ type step =
   | Annotations of string list  (** A command of [tools/fdo_annotations.exe]. *)
   | Decode of string list  (** A command of [oxcaml-fdo-decode]. *)
   | Link of
-      { objects : string list;
+      { flags : string list;
+        objects : string list;
         exe : string
       }
+  | Run of string list
   | Cat of string
   | To_file of string * step  (** The output of the step, in a file. *)
 
@@ -101,23 +103,28 @@ let diff ~platform name =
       field "deps" (atoms [output; corrected]);
       field "action" [field "diff" (atoms [output; corrected])] ]
 
-(* CI jobs set flags in OCAMLPARAM, which override those of the command line,
-   and configure the compiler with other defaults (poll insertion,
-   AddressSanitizer, stack checks inserted on the Cfg). The tests whose expected
-   output depends on the flags clear OCAMLPARAM and turn these defaults off; the
-   others ([ci_flags]) run with them, so that each CI configuration checks
-   them. *)
+(* CI jobs set flags in OCAMLPARAM, which override the command line, and build
+   the compiler with other defaults (poll insertion, AddressSanitizer, Cfg stack
+   checks). The tests whose output depends on them clear OCAMLPARAM and turn the
+   defaults off, when compiling and when linking (which compiles the startup
+   code). The others ([ci_flags]) keep them, so that each CI configuration
+   checks them. *)
+let fixed_flags ~ci_flags =
+  if ci_flags
+  then []
+  else ["-disable-poll-insertion"; "-fno-asan"; "-no-cfg-stack-checks"]
+
+let without_ocamlparam ~ci_flags action =
+  if ci_flags
+  then action
+  else field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; action]
+
 let compile_action ~ci_flags { flags; output; source; dump } =
-  let defaults =
-    if ci_flags
-    then []
-    else ["-disable-poll-insertion"; "-fno-asan"; "-no-cfg-stack-checks"]
-  in
   let run =
     field "run"
       (atoms
          (["%{bin:ocamlopt.opt}"; "-c"]
-         @ defaults @ flags @ ["-color"; "never"]
+         @ fixed_flags ~ci_flags @ flags @ ["-color"; "never"]
          @ (match output with None -> [] | Some output -> ["-o"; output])
          @ [source]))
   in
@@ -132,7 +139,7 @@ let compile_action ~ci_flags { flags; output; source; dump } =
       field "with-stderr-to" [Atom (dump_file cmx); run]
     else run
   in
-  if ci_flags then run else field "setenv" [Atom "OCAMLPARAM"; Atom "\"\""; run]
+  without_ocamlparam ~ci_flags run
 
 let mkdir = function
   | [] -> []
@@ -210,8 +217,15 @@ let stanzas = function
       | Annotations args ->
         field "run" (atoms ("%{exe:tools/fdo_annotations.exe}" :: args))
       | Decode args -> field "run" (atoms ("%{bin:oxcaml-fdo-decode}" :: args))
-      | Link { objects; exe } ->
-        field "run" (atoms (["%{bin:ocamlopt.opt}"; "-o"; exe] @ objects))
+      | Link { flags; objects; exe } ->
+        without_ocamlparam ~ci_flags
+          (field "run"
+             (atoms
+                (["%{bin:ocamlopt.opt}"] @ fixed_flags ~ci_flags @ flags
+               @ ["-o"; exe] @ objects)))
+      | Run command ->
+        (* Through the shell, as the program is not a target of a rule. *)
+        field "system" [Atom ("\"./" ^ String.concat " " command ^ "\"")]
       | Cat file -> field "run" (atoms ["cat"; file])
       | To_file (file, s) -> field "with-stdout-to" [Atom file; step s]
     in
@@ -309,16 +323,63 @@ let metadata name ~sources ~print =
        sources)
     (List.concat_map
        (fun source ->
-         [ Link { objects = [cmx source]; exe = exe source };
+         [ Link { flags = []; objects = [cmx source]; exe = exe source };
            To_file
              (metadata source, Decode ["-dump-metadata"; "-binary"; exe source]);
            compare_sets (dump_file (cmx source)) (metadata source) ])
        sources
     @ List.map (fun source -> Cat (metadata source)) print)
 
+(* A program that traces its hot part with the LBR emulator (see
+   tools/singlestep_profiler.c), compiled at -O3 with the metadata, in a
+   directory of its own. *)
+module Traced = struct
+  type t =
+    { dir : string;
+      source : string
+    }
+
+  let module_ t = Filename.chop_extension t.source
+
+  let path t ext = t.dir ^ "/" ^ module_ t ^ ext
+
+  let exe t = path t ".exe"
+
+  (* The trace, in the format of perf script. *)
+  let lbr t = path t ".lbr"
+
+  let cmx t source = t.dir ^ "/" ^ Filename.chop_extension source ^ ".cmx"
+
+  (* Another module of the program, without counters. *)
+  let compile_without_metadata t source =
+    compile ~output:(cmx t source) ["-O3"] source
+
+  let compile t =
+    compile ~output:(cmx t t.source)
+      ["-O3"; "-fdo-metadata"; "-fdo-metadata-names"; "-I"; t.dir]
+      t.source
+
+  (* Links the program, with the modules compiled without metadata first, and
+     runs it, printing its result. *)
+  let run ?(without_metadata = []) t =
+    [ Link
+        { flags = ["-ccopt"; "-no-pie"];
+          objects =
+            "%{dep:tools/singlestep_profiler.o}"
+            :: List.map (cmx t) without_metadata
+            @ [cmx t t.source];
+          exe = exe t
+        };
+      Run [exe t; lbr t] ]
+
+  let decode t args =
+    Decode (args @ ["-perf-script-output"; lbr t; "-binary"; exe t])
+end
+
 let tests =
   [ Unit { name = "fdo_counters"; libraries = "ocamlcommon" };
     Unit { name = "metadata_format"; libraries = "ocamlcommon" };
+    Unit { name = "perf_script_parsing"; libraries = "fdo_decode" };
     unit "cmm_switch_counters";
     unit "selection_counters";
     unit "simplify_terminator_counters";
@@ -415,6 +476,13 @@ let tests =
     metadata "metadata"
       ~sources:["actions.ml"; "linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
       ~print:["actions.ml"];
+    (* The decisions of the decoder for each sample of a trace. *)
+    (let traced = { Traced.dir = "decode_trace"; source = "decode_trace.ml" } in
+     let fold = "decode_trace_fold.ml" in
+     dumps "decode_trace" ~platform:Linux_amd64
+       [Traced.compile_without_metadata traced fold; Traced.compile traced]
+       (Traced.run traced ~without_metadata:[fold]
+       @ [Traced.decode traced ["-dump-trace"]]));
     Codegen
       { sources =
           [ "body_hash.ml";

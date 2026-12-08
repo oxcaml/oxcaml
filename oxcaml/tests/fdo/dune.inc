@@ -28,6 +28,24 @@
  (action (diff metadata_format.output metadata_format.output.corrected)))
 
 (executable
+ (name perf_script_parsing)
+ (modules perf_script_parsing)
+ (libraries fdo_decode))
+
+(rule
+ (enabled_if (= %{context_name} "main"))
+ (action
+  (with-stdout-to
+   perf_script_parsing.output.corrected
+   (run ./perf_script_parsing.exe))))
+
+(rule
+ (alias runtest)
+ (enabled_if (= %{context_name} "main"))
+ (deps perf_script_parsing.output perf_script_parsing.output.corrected)
+ (action (diff perf_script_parsing.output perf_script_parsing.output.corrected)))
+
+(executable
  (name cmm_switch_counters)
  (modules cmm_switch_counters)
  (libraries ocamloptcomp))
@@ -700,31 +718,51 @@
    (with-stdout-to
     metadata.output.corrected
     (progn
-     (run %{bin:ocamlopt.opt} -o metadata/actions.exe metadata/actions.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/actions.exe metadata/actions.cmx))
      (with-stdout-to
       metadata.actions.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/actions.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       metadata.actions.cmx.dump metadata.actions.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/linear.exe metadata/linear.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/linear.exe metadata/linear.cmx))
      (with-stdout-to
       metadata.linear.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/linear.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.linear.cmx.dump
       metadata.linear.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/cfg.exe metadata/cfg.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/cfg.exe metadata/cfg.cmx))
      (with-stdout-to
       metadata.cfg.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/cfg.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.cfg.cmx.dump
       metadata.cfg.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/to_cmm.exe metadata/to_cmm.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/to_cmm.exe metadata/to_cmm.cmx))
      (with-stdout-to
       metadata.to_cmm.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary metadata/to_cmm.exe))
      (run %{exe:tools/fdo_annotations.exe} compare-sets metadata.to_cmm.cmx.dump
       metadata.to_cmm.metadata)
-     (run %{bin:ocamlopt.opt} -o metadata/simplify.exe metadata/simplify.cmx)
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -o metadata/simplify.exe metadata/simplify.cmx))
      (with-stdout-to
       metadata.simplify.metadata
       (run %{bin:oxcaml-fdo-decode} -dump-metadata -binary
@@ -742,6 +780,53 @@
    (= %{architecture} "amd64")))
  (deps metadata.output metadata.output.corrected)
  (action (diff metadata.output metadata.output.corrected)))
+
+(rule
+ (targets decode_trace.output.corrected)
+ (deps decode_trace_fold.ml decode_trace.ml)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (action
+  (progn
+   (run mkdir -p decode_trace)
+   (setenv
+    OCAMLPARAM
+    ""
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -color never -o decode_trace/decode_trace_fold.cmx
+     decode_trace_fold.ml))
+   (setenv
+    OCAMLPARAM
+    ""
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -I decode_trace
+     -color never -o decode_trace/decode_trace.cmx decode_trace.ml))
+   (with-stdout-to
+    decode_trace.output.corrected
+    (progn
+     (setenv
+      OCAMLPARAM
+      ""
+      (run %{bin:ocamlopt.opt} -disable-poll-insertion -fno-asan
+       -no-cfg-stack-checks -ccopt -no-pie -o decode_trace/decode_trace.exe
+       %{dep:tools/singlestep_profiler.o} decode_trace/decode_trace_fold.cmx
+       decode_trace/decode_trace.cmx))
+     (system "./decode_trace/decode_trace.exe decode_trace/decode_trace.lbr")
+     (run %{bin:oxcaml-fdo-decode} -dump-trace -perf-script-output
+      decode_trace/decode_trace.lbr -binary decode_trace/decode_trace.exe))))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{system} "linux")
+   (= %{architecture} "amd64")))
+ (deps decode_trace.output decode_trace.output.corrected)
+ (action (diff decode_trace.output decode_trace.output.corrected)))
 
 (rule
  (targets body_hash.default.without.code body_hash.default.with.code)
