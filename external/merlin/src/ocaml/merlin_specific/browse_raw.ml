@@ -791,6 +791,23 @@ let of_node node =
   let without_attributes =
     match node with
     | Dummy -> id_fold
+    | Pattern
+        ({ pat_desc =
+             Tpat_deref { id; name; uid; sort; mode; type_expr; pattern = _ } as
+             pat_desc;
+           _
+         } as pat) ->
+      (* The variable of a dereference pattern has no node in the typedtree. *)
+      let var_pat =
+        { pat with
+          pat_desc = Tpat_var { id; name; uid; sort; mode };
+          pat_loc = name.loc;
+          pat_extra = [];
+          pat_type = type_expr;
+          pat_attributes = []
+        }
+      in
+      of_pattern_desc pat_desc ** of_pattern var_pat
     | Pattern { pat_desc; pat_extra = _ } -> of_pattern_desc pat_desc
     | Expression { exp_desc; exp_extra = _; exp_loc } ->
       of_expression_desc exp_loc exp_desc
