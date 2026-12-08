@@ -153,7 +153,7 @@ val set_inlined_debuginfo : t -> from:t -> t
 val clear_inlined_debuginfo : t -> t
 
 (** For simplifying terms whose FDO counters are already specialized with the
-    current copy context (see [rewrite_fdo_counter]). *)
+    current copy context. *)
 val clear_fdo_copy_context : t -> t
 
 val merge_inlined_debuginfo_and_forward_inlined_attribute :
@@ -176,7 +176,6 @@ val rewrite_fdo_annotation : t -> Fdo_annotation.t -> Fdo_annotation.t
     the current copy context if it is inlined. *)
 val add_fdo_unspecialized_copy : t -> Code_id.t -> t
 
-(** See [Inlined_debuginfo.stub_callsite_counter]. *)
 val fdo_stub_callsite_counter : t -> Fdo_counter.t option
 
 val round : t -> int

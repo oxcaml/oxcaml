@@ -56,26 +56,16 @@ type t =
     typing_env : TE.t;
     inlined_debuginfo : Inlined_debuginfo.t;
     fdo_copy_context : Inlined_debuginfo.t;
-        (** The inlinings that copied the code being simplified: the functions
-            of a set of closures met in an inlined body are copies. Their FDO
-            counters are specialized with it as Simplify meets them (see
-            [rewrite_fdo_counter]), so that they are not conflated with the
-            original's or other copies'.
-
-            This is separate from [inlined_debuginfo] because the copy is not
-            itself inlined, so its debuginfo gets no inlined frames.
-
-            [none] outside copies, and in inlined bodies, whose counters get the
-            copy context of the call through the call site's counter (see
-            [Fdo_counter.inline]), except for [fdo_unspecialized_copies]. *)
+        (* FDO needs to rename the counters of specialized code due to inlining.
+           This field represents the inlinings that led to said specialisation.
+           Note that this is separate from [inlined_debuginfo] above because the
+           copy is not itself inlined, so its debuginfo shouldn't get extra
+           inlined frames. *)
     fdo_unspecialized_copies : Inlined_debuginfo.t Code_id.Map.t;
-        (** The copy contexts of the functions of the sets of closures being
-            simplified, by their new code ids.
-
-            Until they are simplified, those code ids are bound to the original
-            code ([bind_existing_code_to_new_code_ids]), whose counters are not
-            specialized yet. If that code is inlined in the meantime, its
-            counters need the copy context of the set. *)
+        (* Counters in specialized code get rewritten while they get simplified.
+           These copies might themselves get inlined during simplification. This
+           field allows us to look up what rewriting is to be done for such
+           counters. *)
     disable_inlining : Disable_inlining.t;
     disable_partial_application_stub_generation : bool;
     inlined_attribute_to_forward :
@@ -409,7 +399,6 @@ let enter_set_of_closures
     typing_env = TE.closure_env typing_env;
     inlined_debuginfo = Inlined_debuginfo.none;
     fdo_copy_context =
-      (* The functions of a set met in an inlined body are copies. *)
       (if Inlined_debuginfo.is_none inlined_debuginfo
        then fdo_copy_context
        else inlined_debuginfo);
@@ -821,9 +810,9 @@ let enter_inlined_apply ~called_code ~apply ~was_inline_always t =
   { t with
     inlined_debuginfo;
     fdo_copy_context =
-      (* The counters of [called_code] are already specialized (if needed), and
-         the call site's counter carries the copy context of the function the
-         call is in, except for an unspecialized copy. *)
+      (* The code is already completely simplified (so the counters are
+         rewritten) except for the case when we inline code from the set of
+         closures currently being simplified. *)
       Option.value
         (Code_id.Map.find_opt (Code.code_id called_code)
            t.fdo_unspecialized_copies)
