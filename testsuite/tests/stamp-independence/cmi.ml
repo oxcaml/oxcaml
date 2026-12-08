@@ -2,6 +2,7 @@
  readonly_files = "perturb.ml poly.ml withc.mli";
  include ocamlcommon;
  setup-ocamlc.byte-build-env;
+ flags = "-dno-canonical-ids";
  module = "perturb.ml";
  ocamlc.byte;
  module = "poly.ml";
@@ -13,7 +14,7 @@
  script = "mkdir orig";
  script;
  copy;
- flags = "-open Perturb";
+ flags = "-dno-canonical-ids -open Perturb";
  module = "poly.ml";
  ocamlc.byte;
  module = "withc.mli";
@@ -30,7 +31,10 @@
 
    [poly.ml] used to leak a stamp through the jkind history of a generalized
    row variable, and [withc.mli] through the debugging reason recorded for a
-   type declaration created by a [with type] constraint. *)
+   type declaration created by a [with type] constraint.
+
+   ocamltest passes [-dcanonical-ids] by default, which makes printed stamps
+   deterministic and would hide the [withc.mli] leak, so it is disabled. *)
 
 let own_crc file =
   let cmi = Cmi_format.read_cmi file in
