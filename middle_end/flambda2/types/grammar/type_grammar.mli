@@ -514,6 +514,8 @@ module Function_type : sig
   val code_id : t -> Code_id.t
 
   val rec_info : t -> flambda_type
+
+  val apply_coercion : t -> Coercion.t -> t
 end
 
 module Closures_entry : sig

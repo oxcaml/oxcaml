@@ -123,6 +123,13 @@ end
 
 val expand_head : Typing_env.t -> Type_grammar.t -> Expanded_type.t
 
+(** Like [expand_head], but the coercion on the canonical alias is returned
+    instead of being applied to the head. Coercing a closures head rebuilds the
+    type of every function in the set, which callers that need a single function
+    type can avoid. *)
+val expand_head_without_coercion :
+  Typing_env.t -> Type_grammar.t -> Expanded_type.t * Coercion.t
+
 val expand_head0 :
   Typing_env.t ->
   Type_grammar.t ->

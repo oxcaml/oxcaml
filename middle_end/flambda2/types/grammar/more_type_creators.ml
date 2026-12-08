@@ -310,9 +310,8 @@ let variant_non_null ~machine_width ~const_ctors ~non_const_ctors alloc_mode =
     ~immediates:(Known const_ctors) ~blocks:(Known blocks)
     ~extensions:No_extensions ~is_int:None ~get_tag:None
 
-let exactly_this_closure function_slot ~all_function_slots_in_set:function_types
-    ~all_closure_types_in_set:closure_types
-    ~all_value_slots_in_set:value_slot_types alloc_mode =
+let exactly_closure_in_set ~function_types ~closure_types ~value_slot_types
+    alloc_mode =
   let closure_types = TG.Product.Function_slot_indexed.create closure_types in
   let closures_entry =
     let value_slot_types =
@@ -320,16 +319,34 @@ let exactly_this_closure function_slot ~all_function_slots_in_set:function_types
     in
     TG.Closures_entry.create ~function_types ~closure_types ~value_slot_types
   in
-  let by_function_slot =
-    let set_of_closures_contents =
-      Set_of_closures_contents.create
-        (Function_slot.Map.keys function_types)
-        (Value_slot.Map.keys value_slot_types)
-    in
-    TG.Row_like_for_closures.create_exactly function_slot
-      set_of_closures_contents closures_entry
+  let set_of_closures_contents =
+    Set_of_closures_contents.create
+      (Function_slot.Map.keys function_types)
+      (Value_slot.Map.keys value_slot_types)
   in
-  TG.create_closures alloc_mode by_function_slot
+  fun function_slot ->
+    TG.create_closures alloc_mode
+      (TG.Row_like_for_closures.create_exactly function_slot
+         set_of_closures_contents closures_entry)
+
+let exactly_this_closure function_slot ~all_function_slots_in_set:function_types
+    ~all_closure_types_in_set:closure_types
+    ~all_value_slots_in_set:value_slot_types alloc_mode =
+  exactly_closure_in_set ~function_types ~closure_types ~value_slot_types
+    alloc_mode function_slot
+
+let exactly_these_closures ~all_function_slots_in_set:function_types
+    ~all_closure_types_in_set:closure_types
+    ~all_value_slots_in_set:value_slot_types alloc_mode =
+  (* The closures entry is shared between the types of all closures in the set,
+     which would otherwise be quadratic in the size of the set. *)
+  let closure_type =
+    exactly_closure_in_set ~function_types ~closure_types ~value_slot_types
+      alloc_mode
+  in
+  Function_slot.Map.mapi
+    (fun function_slot _ -> closure_type function_slot)
+    function_types
 
 let at_least_this_closure function_slot
     ~at_least_these_function_slots:function_types

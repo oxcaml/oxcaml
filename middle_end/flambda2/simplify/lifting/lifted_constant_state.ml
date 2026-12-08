@@ -116,17 +116,34 @@ let build_dep_graph t =
             D.bound_static definition
             |> Bound_static.everything_being_defined_as_list
           in
-          List.fold_left
-            (fun (dep_graph, code_id_or_symbol_to_const) being_defined ->
-              let dep_graph = CIS.Lmap.add being_defined deps dep_graph in
-              let code_id_or_symbol_to_const =
+          (* Everything bound by [definition] has the same dependencies. Giving
+             them all to the first name and making the others depend on it keeps
+             the same strongly connected components with a linear number of
+             edges; a set of n closures would otherwise have n^2. *)
+          let dep_graph =
+            match being_defined with
+            | [] -> dep_graph
+            | first :: rest ->
+              let dep_graph =
+                CIS.Lmap.add first
+                  (CIS.Set.union deps (CIS.Set.of_list rest))
+                  dep_graph
+              in
+              let first = CIS.Set.singleton first in
+              List.fold_left
+                (fun dep_graph being_defined ->
+                  CIS.Lmap.add being_defined first dep_graph)
+                dep_graph rest
+          in
+          let code_id_or_symbol_to_const =
+            List.fold_left
+              (fun code_id_or_symbol_to_const being_defined ->
                 CIS.Map.add being_defined
                   (Lifted_constant.create_definition definition)
-                  code_id_or_symbol_to_const
-              in
-              dep_graph, code_id_or_symbol_to_const)
-            (dep_graph, code_id_or_symbol_to_const)
-            being_defined))
+                  code_id_or_symbol_to_const)
+              code_id_or_symbol_to_const being_defined
+          in
+          dep_graph, code_id_or_symbol_to_const))
 
 let remove_values_not_in_domain (m : CIS.Set.t CIS.Lmap.t) =
   let domain =

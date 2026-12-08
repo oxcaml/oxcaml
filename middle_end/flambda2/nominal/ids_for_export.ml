@@ -105,14 +105,21 @@ let from_simple simple =
           create ~simples ~symbols:(Symbol.Set.singleton sym) ()))
 
 let union t1 t2 =
-  { symbols = Symbol.Set.union t1.symbols t2.symbols;
-    variables = Variable.Set.union t1.variables t2.variables;
-    simples = Simple.Set.union t1.simples t2.simples;
-    consts = Reg_width_const.Set.union t1.consts t2.consts;
-    code_ids = Code_id.Set.union t1.code_ids t2.code_ids;
-    continuations = Continuation.Set.union t1.continuations t2.continuations;
-    fields = Field.Set.union t1.fields t2.fields
-  }
+  (* Preserving physical equality lets [ids_for_export_map] skip shared
+     values. *)
+  if t1 == empty
+  then t2
+  else if t2 == empty
+  then t1
+  else
+    { symbols = Symbol.Set.union t1.symbols t2.symbols;
+      variables = Variable.Set.union t1.variables t2.variables;
+      simples = Simple.Set.union t1.simples t2.simples;
+      consts = Reg_width_const.Set.union t1.consts t2.consts;
+      code_ids = Code_id.Set.union t1.code_ids t2.code_ids;
+      continuations = Continuation.Set.union t1.continuations t2.continuations;
+      fields = Field.Set.union t1.fields t2.fields
+    }
 
 let rec union_list ts =
   match ts with [] -> empty | t :: ts -> union t (union_list ts)
@@ -123,9 +130,21 @@ let ids_for_export_set ~fold ~add_ids_key set =
   fold (fun key ids -> add_ids_key ids key) set empty
 
 let ids_for_export_map ~fold ~add_ids_key ~ids_for_export_value map =
+  (* Consecutive values often have physically equal ids (e.g. the types of the
+     closures in one set), so only the first of a run is unioned: otherwise a
+     set of n closures costs O(n^2). *)
+  let previous = ref empty in
   fold
     (fun key value ids ->
-      union ids (add_ids_key (ids_for_export_value value) key))
+      let value_ids = ids_for_export_value value in
+      let ids =
+        if value_ids == !previous
+        then ids
+        else (
+          previous := value_ids;
+          union ids value_ids)
+      in
+      add_ids_key ids key)
     map empty
 
 let ids_for_export_name_set names =

@@ -833,10 +833,18 @@ let add_lifted_constant_state ?maybe_already_defined denv lifted =
         let types_of_symbols = LC.types_of_symbols lifted_constant in
         Symbol.Map.fold
           (fun sym (typing_env_at_definition, typ) typing_env ->
+            let sym_name = Name.symbol sym in
             if maybe_already_defined && mem_symbol initial_denv sym
             then typing_env
+            else if
+              (* Lifted sets of closures are added with the types they already
+                 have here; meeting each with itself would cost O(n) for each of
+                 the n closures. *)
+              TE.mem typing_env sym_name
+              && TE.find typing_env sym_name (Some (T.kind typ)) == typ
+            then typing_env
             else
-              let sym = Name.symbol sym in
+              let sym = sym_name in
               let env_extension =
                 (* CR mshinwell: Maybe sometimes this could be done at a time
                    previous to this point. *)

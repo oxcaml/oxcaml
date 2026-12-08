@@ -495,6 +495,20 @@ let expand_head env ty =
       expand_head_of_alias_type ~known_canonical_simple_at_in_types_mode:simple
         env kind)
 
+let expand_head_without_coercion env ty =
+  match TG.get_alias_opt ty with
+  | None -> expand_head env ty, Coercion.id
+  | Some simple -> (
+    match
+      TE.get_canonical_simple_exn env simple ~min_name_mode:Name_mode.in_types
+    with
+    | exception Not_found -> expand_head env ty, Coercion.id
+    | canonical ->
+      ( expand_head_of_alias_type env (TG.kind ty)
+          ~known_canonical_simple_at_in_types_mode:
+            (Simple.without_coercion canonical),
+        Simple.coercion canonical ))
+
 let is_bottom env t = ET.is_bottom (expand_head env t)
 
 let is_unknown env t = ET.is_unknown (expand_head env t)

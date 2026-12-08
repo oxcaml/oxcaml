@@ -636,6 +636,15 @@ val exactly_this_closure :
   Alloc_mode.For_types.t ->
   flambda_type
 
+(** [exactly_this_closure] for every function slot in the set, sharing the
+    description of the set between the resulting types. *)
+val exactly_these_closures :
+  all_function_slots_in_set:Function_type.t Or_unknown.t Function_slot.Map.t ->
+  all_closure_types_in_set:t Function_slot.Map.t ->
+  all_value_slots_in_set:flambda_type Value_slot.Map.t ->
+  Alloc_mode.For_types.t ->
+  flambda_type Function_slot.Map.t
+
 val closure_with_at_least_these_function_slots :
   this_function_slot:Function_slot.t ->
   Simple.t Function_slot.Map.t ->
@@ -849,6 +858,13 @@ val meet_single_closures_entry :
   * Closures_entry.t
   * Function_type.t)
   meet_shortcut
+
+(** Like [meet_single_closures_entry] without the closures entry, which avoids
+    coercing the types of the other functions in the set. *)
+val meet_single_function_type :
+  Typing_env.t ->
+  t ->
+  (Function_slot.t * Alloc_mode.For_types.t * Function_type.t) meet_shortcut
 
 val prove_single_closures_entry :
   Typing_env.t ->

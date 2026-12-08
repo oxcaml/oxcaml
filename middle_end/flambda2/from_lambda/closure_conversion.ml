@@ -2943,35 +2943,43 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
     then (* No projection needed *)
       [], closure_env
     else
+      let free_idents = Function_decl.free_idents decl in
       List.fold_left
         (fun (to_bind, env) function_decl ->
           let let_rec_ident = Function_decl.let_rec_ident function_decl in
-          let to_bind, var, function_slot =
-            if Ident.same our_let_rec_ident let_rec_ident && is_curried
-            then
-              (* When the function being compiled is tupled, my_closure points
-                 to the curried version but let_rec_ident is called with tuple
-                 arguments, so the correct closure to bind is the one in the
-                 function_slots_from_idents map. *)
-              to_bind, my_closure, Function_decl.function_slot decl
-              (* my_closure is already bound *)
-            else
-              let variable =
-                Variable.create_with_same_name_as_ident let_rec_ident K.value
-              in
-              let function_slot =
-                Ident.Map.find let_rec_ident function_slots_from_idents
-              in
-              (variable, function_slot) :: to_bind, variable, function_slot
-          in
-          let simple = Simple.with_coercion (Simple.var var) coerce_to_deeper in
-          let approx = Function_slot.Map.find function_slot approx_map in
-          let env =
-            Env.add_simple_to_substitute env let_rec_ident simple
-              K.With_subkind.any_value
-          in
-          let env = Env.add_var_approximation env var approx in
-          to_bind, env)
+          (* Only the siblings this body mentions: binding all of them would be
+             O(n^2) for a set of n functions. *)
+          if not (Ident.Set.mem let_rec_ident free_idents)
+          then to_bind, env
+          else
+            let to_bind, var, function_slot =
+              if Ident.same our_let_rec_ident let_rec_ident && is_curried
+              then
+                (* When the function being compiled is tupled, my_closure points
+                   to the curried version but let_rec_ident is called with tuple
+                   arguments, so the correct closure to bind is the one in the
+                   function_slots_from_idents map. *)
+                to_bind, my_closure, Function_decl.function_slot decl
+                (* my_closure is already bound *)
+              else
+                let variable =
+                  Variable.create_with_same_name_as_ident let_rec_ident K.value
+                in
+                let function_slot =
+                  Ident.Map.find let_rec_ident function_slots_from_idents
+                in
+                (variable, function_slot) :: to_bind, variable, function_slot
+            in
+            let simple =
+              Simple.with_coercion (Simple.var var) coerce_to_deeper
+            in
+            let approx = Function_slot.Map.find function_slot approx_map in
+            let env =
+              Env.add_simple_to_substitute env let_rec_ident simple
+                K.With_subkind.any_value
+            in
+            let env = Env.add_var_approximation env var approx in
+            to_bind, env)
         ([], closure_env)
         (Function_decls.to_list function_declarations)
   in

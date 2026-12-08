@@ -171,6 +171,15 @@ val exactly_this_closure :
   Alloc_mode.For_types.t ->
   Type_grammar.t
 
+(** The result of [exactly_this_closure] for every function slot in the set. *)
+val exactly_these_closures :
+  all_function_slots_in_set:
+    Type_grammar.function_type Or_unknown.t Function_slot.Map.t ->
+  all_closure_types_in_set:Type_grammar.t Function_slot.Map.t ->
+  all_value_slots_in_set:Type_grammar.t Value_slot.Map.t ->
+  Alloc_mode.For_types.t ->
+  Type_grammar.t Function_slot.Map.t
+
 val at_least_this_closure :
   Function_slot.t ->
   at_least_these_function_slots:

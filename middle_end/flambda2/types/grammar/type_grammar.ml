@@ -431,6 +431,31 @@ let create_head_of_kind_naked_immediate ~naked_immediates ~inverse_relations =
       Naked_immediates_and_inverse_relations
         { naked_immediates; inverse_relations }
 
+(* The type of each closure in a set of n functions holds the same closures
+   entry, so traversing each of those types separately is quadratic in n. The
+   results of such traversals are therefore cached for the most recently seen
+   entry; the closures of a set are usually traversed consecutively. *)
+type 'a closures_case_cache =
+  (Set_of_closures_contents.t * closures_entry * env_extension * 'a) option ref
+
+let cached_for_closures_case (cache : _ closures_case_cache) { known_closures }
+    ~compute =
+  match Function_slot.Map.get_singleton known_closures with
+  | None -> compute ()
+  | Some (_, { index = { domain; shape = () }; maps_to; env_extension }) -> (
+    let contents = match domain with Known c | At_least c -> c in
+    match !cache with
+    | Some (c, m, e, result)
+      when c == contents && m == maps_to && e == env_extension ->
+      result
+    | Some _ | None ->
+      let result = compute () in
+      cache := Some (contents, maps_to, env_extension, result);
+      result)
+
+let free_names_closures_case_cache : Name_occurrences.t closures_case_cache =
+  ref None
+
 let rec free_names0 ~follow_value_slots t =
   let[@inline] type_descr_free_names ~free_names_head ty =
     if follow_value_slots
@@ -636,10 +661,16 @@ and free_names_row_like_for_blocks ~follow_value_slots
     ~free_names_maps_to:free_names_int_indexed_product ~follow_value_slots
     ~known:known_tags ~other:other_tags ~fold_known
 
-and free_names_row_like_for_closures ~follow_value_slots { known_closures } =
-  free_names_row_like ~free_names_lattice:Set_of_closures_contents.free_names
-    ~free_names_maps_to:free_names_closures_entry ~follow_value_slots
-    ~known:known_closures ~other:Bottom ~fold_known:Function_slot.Map.fold
+and free_names_row_like_for_closures ~follow_value_slots
+    ({ known_closures } as row_like) =
+  let compute () =
+    free_names_row_like ~free_names_lattice:Set_of_closures_contents.free_names
+      ~free_names_maps_to:free_names_closures_entry ~follow_value_slots
+      ~known:known_closures ~other:Bottom ~fold_known:Function_slot.Map.fold
+  in
+  if follow_value_slots
+  then cached_for_closures_case free_names_closures_case_cache row_like ~compute
+  else compute ()
 
 and free_names_closures_entry ~follow_value_slots
     { function_types; closure_types; value_slot_types } =
@@ -1548,6 +1579,9 @@ and print_env_extension ppf { equations } =
   Format.fprintf ppf "@[<hov 1>(equations@ @[<v 1>%a@])@]" print_equations
     equations
 
+let ids_for_export_closures_case_cache : Ids_for_export.t closures_case_cache =
+  ref None
+
 let rec ids_for_export t =
   match t with
   | Value ty ->
@@ -1730,9 +1764,12 @@ and ids_for_export_row_like_for_blocks
     ~ids_for_export_maps_to:ids_for_export_int_indexed_product ~known:known_tags
     ~other:other_tags ~fold_known
 
-and ids_for_export_row_like_for_closures { known_closures } =
-  ids_for_export_row_like ~ids_for_export_maps_to:ids_for_export_closures_entry
-    ~known:known_closures ~other:Bottom ~fold_known:Function_slot.Map.fold
+and ids_for_export_row_like_for_closures ({ known_closures } as row_like) =
+  cached_for_closures_case ids_for_export_closures_case_cache row_like
+    ~compute:(fun () ->
+      ids_for_export_row_like
+        ~ids_for_export_maps_to:ids_for_export_closures_entry
+        ~known:known_closures ~other:Bottom ~fold_known:Function_slot.Map.fold)
 
 and ids_for_export_closures_entry
     { function_types; closure_types; value_slot_types } =
@@ -2154,6 +2191,16 @@ let apply_coercion t coercion =
         Flambda_colours.error Flambda_colours.pop Coercion.print coercion print
         t;
       Printexc.raise_with_backtrace Misc.Fatal_error bt
+
+(* See [closures_case_cache]: the n closures of a set share their entry. *)
+let remove_unused_closures_entry_cache :
+    (closures_entry
+    * Value_slot.Set.t
+    * (Simple.t -> Simple.t)
+    * closures_entry)
+    option
+    ref =
+  ref None
 
 let rec remove_unused_value_slots_and_shortcut_aliases t ~used_value_slots
     ~canonicalise =
@@ -2669,40 +2716,72 @@ and remove_unused_value_slots_and_shortcut_aliases_row_like_for_closures
       "Unexpected non-homogenous remove_unused_value_slots for row-like"
   | Some (known_closures, Bottom) -> { known_closures }
 
-and remove_unused_value_slots_and_shortcut_aliases_closures_entry
-    { function_types; closure_types; value_slot_types } ~used_value_slots
-    ~canonicalise =
-  { function_types =
-      Function_slot.Map.map_sharing
-        (fun function_type ->
-          Or_unknown.map function_type ~f:(fun function_type ->
-              remove_unused_value_slots_and_shortcut_aliases_function_type
-                function_type ~used_value_slots ~canonicalise))
-        function_types;
-    closure_types =
-      remove_unused_value_slots_and_shortcut_aliases_function_slot_indexed_product
-        closure_types ~used_value_slots ~canonicalise;
-    value_slot_types =
-      remove_unused_value_slots_and_shortcut_aliases_value_slot_indexed_product
-        value_slot_types ~used_value_slots ~canonicalise
-  }
+and remove_unused_value_slots_and_shortcut_aliases_closures_entry closures_entry
+    ~used_value_slots ~canonicalise =
+  match !remove_unused_closures_entry_cache with
+  | Some (entry, used, canon, result)
+    when entry == closures_entry && used == used_value_slots
+         && canon == canonicalise ->
+    result
+  | Some _ | None ->
+    let result =
+      remove_unused_value_slots_and_shortcut_aliases_closures_entry0
+        closures_entry ~used_value_slots ~canonicalise
+    in
+    remove_unused_closures_entry_cache
+      := Some (closures_entry, used_value_slots, canonicalise, result);
+    result
+
+and remove_unused_value_slots_and_shortcut_aliases_closures_entry0
+    ({ function_types; closure_types; value_slot_types } as closures_entry)
+    ~used_value_slots ~canonicalise =
+  let function_types' =
+    Function_slot.Map.map_sharing
+      (fun function_type ->
+        Or_unknown.map_sharing function_type ~f:(fun function_type ->
+            remove_unused_value_slots_and_shortcut_aliases_function_type
+              function_type ~used_value_slots ~canonicalise))
+      function_types
+  in
+  let closure_types' =
+    remove_unused_value_slots_and_shortcut_aliases_function_slot_indexed_product
+      closure_types ~used_value_slots ~canonicalise
+  in
+  let value_slot_types' =
+    remove_unused_value_slots_and_shortcut_aliases_value_slot_indexed_product
+      value_slot_types ~used_value_slots ~canonicalise
+  in
+  if
+    function_types == function_types'
+    && closure_types == closure_types'
+    && value_slot_types == value_slot_types'
+  then closures_entry
+  else
+    { function_types = function_types';
+      closure_types = closure_types';
+      value_slot_types = value_slot_types'
+    }
 
 and remove_unused_value_slots_and_shortcut_aliases_function_slot_indexed_product
-    { function_slot_components_by_index } ~used_value_slots ~canonicalise =
-  let function_slot_components_by_index =
+    ({ function_slot_components_by_index } as product) ~used_value_slots
+    ~canonicalise =
+  let function_slot_components_by_index' =
     Function_slot.Map.map_sharing
       (fun ty ->
         remove_unused_value_slots_and_shortcut_aliases ty ~used_value_slots
           ~canonicalise)
       function_slot_components_by_index
   in
-  { function_slot_components_by_index }
+  if function_slot_components_by_index == function_slot_components_by_index'
+  then product
+  else
+    { function_slot_components_by_index = function_slot_components_by_index' }
 
 and remove_unused_value_slots_and_shortcut_aliases_value_slot_indexed_product
-    { value_slot_components_by_index } ~used_value_slots ~canonicalise =
-  let value_slot_components_by_index =
-    (* CR-someday mshinwell: some loss of sharing here, potentially *)
-    Value_slot.Map.filter_map
+    ({ value_slot_components_by_index } as product) ~used_value_slots
+    ~canonicalise =
+  let value_slot_components_by_index' =
+    Value_slot.Map.filter_map_sharing
       (fun value_slot ty ->
         if
           (not
@@ -2716,7 +2795,9 @@ and remove_unused_value_slots_and_shortcut_aliases_value_slot_indexed_product
         else None)
       value_slot_components_by_index
   in
-  { value_slot_components_by_index }
+  if value_slot_components_by_index == value_slot_components_by_index'
+  then product
+  else { value_slot_components_by_index = value_slot_components_by_index' }
 
 and remove_unused_value_slots_and_shortcut_aliases_int_indexed_product fields
     ~used_value_slots ~canonicalise =
@@ -3573,6 +3654,11 @@ module Function_type = struct
   let code_id t = t.code_id
 
   let rec_info t = t.rec_info
+
+  let apply_coercion t coercion : t =
+    match apply_coercion_function_type (Known t) coercion with
+    | Known t -> t
+    | Unknown -> Misc.fatal_error "Coercing a known function type gave Unknown"
 end
 
 module Closures_entry = struct

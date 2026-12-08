@@ -408,8 +408,24 @@ let record_let_binding ~rewrite_id ~generate_phantom_lets ~let_bound
 
 (* Lifted symbols *)
 
-let record_lifted_function_slot_aux ~free_names ~value_slots _ (symbol, _) elt =
-  let elt = record_symbol_binding_aux symbol free_names elt in
+(* The closures of a set all have the same dependencies. Recording them on one
+   closure and making the others depend on it gives the same reachable names,
+   with a linear number of edges instead of a quadratic one. *)
+let closure_symbol_dependencies ~free_names closure_symbols_with_types =
+  match Function_slot.Lmap.data closure_symbols_with_types with
+  | [] -> fun _ -> free_names
+  | (representative, _) :: _ ->
+    let on_representative =
+      Name_occurrences.singleton_symbol representative Name_mode.normal
+    in
+    fun symbol ->
+      if Symbol.equal symbol representative
+      then free_names
+      else on_representative
+
+let record_lifted_function_slot_aux ~dependencies ~value_slots _ (symbol, _) elt
+    =
+  let elt = record_symbol_binding_aux symbol (dependencies symbol) elt in
   Value_slot.Map.fold
     (fun value_slot simple elt ->
       record_value_slot_aux (Name.symbol symbol) value_slot
@@ -439,16 +455,22 @@ let record_lifted_constant_definition_aux ~being_defined elt definition =
              (Set_of_closures.function_decls set_of_closures))
       in
       let value_slots = Set_of_closures.value_slots set_of_closures in
+      let dependencies =
+        closure_symbol_dependencies ~free_names closure_symbols_with_types
+      in
       Function_slot.Lmap.fold
-        (record_lifted_function_slot_aux ~free_names ~value_slots)
+        (record_lifted_function_slot_aux ~dependencies ~value_slots)
         closure_symbols_with_types elt
     | None | Some (Code _ | Deleted_code) ->
       let free_names =
         Name_occurrences.union being_defined (D.free_names definition)
       in
+      let dependencies =
+        closure_symbol_dependencies ~free_names closure_symbols_with_types
+      in
       Function_slot.Lmap.fold
         (fun _ (symbol, _) elt ->
-          record_symbol_binding_aux symbol free_names elt)
+          record_symbol_binding_aux symbol (dependencies symbol) elt)
         closure_symbols_with_types elt)
 
 let normalize_lifted_constant_aux lifted_constant (elt : cont_info) =

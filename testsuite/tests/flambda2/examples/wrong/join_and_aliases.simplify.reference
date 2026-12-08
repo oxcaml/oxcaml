@@ -11,7 +11,7 @@ let code loopify(never) size(35) newer_version_of(f_0)
   (let prim = %get_tag (r) in
    switch prim
      | 0 -> k
-     | 1 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42))
+     | 1 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1459_42))
     where k =
       ((let Popaque = %opaque (0) in
         let untagged = %untag_imm (Popaque) in

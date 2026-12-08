@@ -1232,12 +1232,10 @@ let simplify_function_call ~simplify_expr ~rebuild_expr dacc apply ~callee_ty
         "No callee provided for non-direct OCaml function call:@ %a" Apply.print
         apply)
   | Some callee_ty -> (
-    match T.meet_single_closures_entry (DE.typing_env denv) callee_ty with
+    match T.meet_single_function_type (DE.typing_env denv) callee_ty with
     | Known_result
-        ( callee's_function_slot,
-          closure_alloc_mode_from_type,
-          _closures_entry,
-          func_decl_type ) -> (
+        (callee's_function_slot, closure_alloc_mode_from_type, func_decl_type)
+      -> (
       let callee's_code_ids_from_call_kind : _ Or_unknown.t =
         match call with
         | Direct code_id -> Known (Code_id.Set.singleton code_id)

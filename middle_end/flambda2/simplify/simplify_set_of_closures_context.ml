@@ -161,13 +161,9 @@ let compute_closure_types_inside_functions ~denv ~all_sets_of_closures
                   function_decl_type old_code_id ~new_code_id ~rec_info))
             (Function_declarations.funs function_decls)
         in
-        Function_slot.Map.mapi
-          (fun function_slot _function_decl ->
-            T.exactly_this_closure function_slot ~all_function_slots_in_set
-              ~all_closure_types_in_set:closure_types_via_aliases
-              ~all_value_slots_in_set:value_slot_types_inside_function
-              alloc_mode)
-          all_function_slots_in_set)
+        T.exactly_these_closures ~all_function_slots_in_set
+          ~all_closure_types_in_set:closure_types_via_aliases
+          ~all_value_slots_in_set:value_slot_types_inside_function alloc_mode)
       all_sets_of_closures
       (List.combine closure_types_via_aliases_all_sets
          value_slot_types_inside_functions_all_sets)

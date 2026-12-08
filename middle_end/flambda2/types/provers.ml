@@ -90,8 +90,8 @@ let gen_value_to_proof prove_gen env t : _ proof_of_property =
   | Region _ ->
     wrong_kind "Value" t (Unknown : _ proof_of_property)
 
-let gen_value_to_meet prove_gen env t : _ meet_shortcut =
-  match expand_head env t with
+let gen_value_to_meet_expanded prove_gen env t expanded : _ meet_shortcut =
+  match (expanded : Expand_head.Expanded_type.descr_oub) with
   | Value Unknown | Value (Ok { is_null = _; non_null = Unknown }) -> Need_meet
   | Value Bottom | Value (Ok { is_null = _; non_null = Bottom }) -> Invalid
   | Value (Ok { is_null = _; non_null = Ok head }) ->
@@ -101,6 +101,9 @@ let gen_value_to_meet prove_gen env t : _ meet_shortcut =
   | Naked_vec128 _ | Naked_vec256 _ | Naked_vec512 _ | Naked_mask _ | Rec_info _
   | Region _ ->
     wrong_kind "Value" t (Invalid : _ meet_shortcut)
+
+let gen_value_to_meet prove_gen env t =
+  gen_value_to_meet_expanded prove_gen env t (expand_head env t)
 
 let prove_equals_to_simple_of_kind env t kind : Simple.t proof_of_property =
   let original_kind = TG.kind t in
@@ -860,6 +863,21 @@ let prove_single_closures_entry_generic_value _env
 
 let meet_single_closures_entry env t =
   gen_value_to_meet prove_single_closures_entry_generic_value env t
+
+let meet_single_function_type env t : _ meet_shortcut =
+  (* See [Expand_head.expand_head_without_coercion]. *)
+  let expanded, coercion = Expand_head.expand_head_without_coercion env t in
+  match
+    gen_value_to_meet_expanded prove_single_closures_entry_generic_value env t
+      (Expand_head.Expanded_type.descr_oub expanded)
+  with
+  | Known_result (function_slot, alloc_mode, _closures_entry, function_type) ->
+    Known_result
+      ( function_slot,
+        alloc_mode,
+        TG.Function_type.apply_coercion function_type coercion )
+  | Need_meet -> Need_meet
+  | Invalid -> Invalid
 
 let prove_single_closures_entry env t =
   gen_value_to_proof prove_single_closures_entry_generic_value env t

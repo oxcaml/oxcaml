@@ -77,15 +77,18 @@ let free_names { closures = _; value_slots } =
       Name_occurrences.add_value_slot_in_types free_names value_slot)
     value_slots Name_occurrences.empty
 
-let remove_unused_value_slots { closures; value_slots } ~used_value_slots =
-  let value_slots =
+let remove_unused_value_slots ({ closures; value_slots } as t) ~used_value_slots
+    =
+  let value_slots' =
     Value_slot.Set.filter
       (fun var ->
         (not (Value_slot.in_compilation_unit var (Current_unit.get_cu_exn ())))
         || Value_slot.Set.mem var used_value_slots)
       value_slots
   in
-  { closures; value_slots }
+  if value_slots' == value_slots
+  then t
+  else { closures; value_slots = value_slots' }
 
 module With_function_slot = struct
   type nonrec t = Function_slot.t * t

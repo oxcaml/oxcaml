@@ -706,20 +706,16 @@ let simplify_set_of_closures0 outer_dacc context set_of_closures alloc_mode
         closure_bound_names
     in
     Function_slot.Map.fold
-      (fun function_slot _function_decl_type closure_types ->
+      (fun function_slot closure_type closure_types ->
         match Function_slot.Map.find function_slot closure_bound_names with
         | exception Not_found ->
           Misc.fatal_errorf "No bound variable for function slot %a"
             Function_slot.print function_slot
-        | bound_name ->
-          let closure_type =
-            T.exactly_this_closure function_slot
-              ~all_function_slots_in_set:fun_types
-              ~all_closure_types_in_set:closure_types_via_aliases
-              ~all_value_slots_in_set:value_slot_types alloc_mode
-          in
-          (bound_name, closure_type) :: closure_types)
-      fun_types []
+        | bound_name -> (bound_name, closure_type) :: closure_types)
+      (T.exactly_these_closures ~all_function_slots_in_set:fun_types
+         ~all_closure_types_in_set:closure_types_via_aliases
+         ~all_value_slots_in_set:value_slot_types alloc_mode)
+      []
   in
   let dacc =
     DA.map_denv dacc ~f:(fun denv ->

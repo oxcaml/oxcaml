@@ -104,6 +104,10 @@ let create_loader ~get_module_info =
 let get_imported_code loader () = loader.imported_code
 
 let compute_reachable_names_and_code ~module_symbol ~free_names_of_name code =
+  (* The closures of one set have physically equal free names (see
+     [Type_grammar.cached_for_closures_case]); once one has been added, the
+     others add nothing. *)
+  let last_ty_names = ref Name_occurrences.empty in
   let rec fixpoint names_to_add names_already_added =
     if Name_occurrences.is_empty names_to_add
     then names_already_added
@@ -146,7 +150,9 @@ let compute_reachable_names_and_code ~module_symbol ~free_names_of_name code =
           names_to_add
         else
           match free_names_of_name name with
+          | Some ty_names when ty_names == !last_ty_names -> names_to_add
           | Some ty_names ->
+            last_ty_names := ty_names;
             let names_to_consider =
               Name_occurrences
               .with_only_names_and_code_ids_promoting_newer_version_of ty_names
