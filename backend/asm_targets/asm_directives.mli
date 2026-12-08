@@ -525,6 +525,10 @@ module Directive : sig
     | Delta_uleb128 of { delta : Constant.t }
         (** Variable-width return-address delta for a short frame descriptor *)
 
+  (** The directive that defines [label] in code. [define_label] emits it at the
+      current position instead. *)
+  val new_code_label : Asm_label.t -> t
+
   (** Translate the given directive to textual form. This produces output
       suitable for either gas or MASM as appropriate. *)
   val print : Buffer.t -> t -> unit
