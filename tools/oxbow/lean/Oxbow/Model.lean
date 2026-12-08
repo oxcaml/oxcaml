@@ -455,16 +455,26 @@ mutual
   deriving Repr
 end
 
+@[simp]
+def ValueKind.genVal : ValueKind :=
+  { nonNull := .generalValue, nullability := .nonNull }
+
 inductive Layout : Type where
   | top
   | value (valueKind : ValueKind)
   | void
 deriving Repr
 
+@[simp]
+def Layout.genVal : Layout := .value .genVal
+
 inductive TypeParameterLayout : Type where
   | fixedLayout (layout : Layout)
   | layoutPolymorphic
 deriving Repr
+
+@[simp]
+def TypeParameterLayout.genVal : TypeParameterLayout := .fixedLayout .genVal
 
 inductive LawFlag : Type where
   | testable
@@ -956,15 +966,13 @@ inductive LawClause (ValType : Type u) : Type u where
   | evaluatesToTrue (condition : Expr)
   | comparesEqual (typeOfLhsAndRhs : ValType) (lhs rhs : Expr)
 
+namespace GenericOverFunctorParameters
+
 mutual
-  variable
+  variable (FunctorParameter : Type)
     (AbstractTypeConstructor
       : (params : List TypeParameterLayout) → (result : TypeParameterLayout) →
         Type u)
-
-  inductive FunctorParameter : Type u where
-    | generative
-    | applicative (parameter : ModuleType)
 
   inductive ModuleType : Type u where
     | functor (parameter : FunctorParameter) (result : ModuleType)
@@ -1017,10 +1025,29 @@ mutual
     conclusion : LawClause ValType
 end
 
+end GenericOverFunctorParameters
+
 /-- Sentinel used to denote that abstract types are left undefined. -/
 inductive Parametric (params : List TypeParameterLayout) (result : TypeParameterLayout)
     : Type 0 where
   | parametric
+
+inductive FunctorParameter where
+  | generative
+  | applicative (parameter : GenericOverFunctorParameters.ModuleType FunctorParameter Parametric)
+
+abbrev ModuleType := GenericOverFunctorParameters.ModuleType FunctorParameter
+namespace ModuleType
+export GenericOverFunctorParameters.ModuleType (functor signature)
+end ModuleType
+
+abbrev ModuleItemAbsentAtRuntime := GenericOverFunctorParameters.ModuleItemAbsentAtRuntime FunctorParameter
+abbrev ModuleItemPresentAtRuntime := GenericOverFunctorParameters.ModuleItemPresentAtRuntime FunctorParameter
+abbrev TypeDecl := GenericOverFunctorParameters.TypeDecl FunctorParameter
+abbrev TypeManifest := GenericOverFunctorParameters.TypeManifest FunctorParameter
+abbrev ValType := GenericOverFunctorParameters.ValType FunctorParameter
+abbrev TypeConstr := GenericOverFunctorParameters.TypeConstr FunctorParameter
+abbrev LawDecl := GenericOverFunctorParameters.LawDecl FunctorParameter
 
 mutual
   variable
@@ -1029,24 +1056,17 @@ mutual
         Type u)
 
   @[simp]
-  def ModuleType.parameterize
+  def GenericOverFunctorParameters.ModuleType.parameterize
       : ModuleType AbstractTypeConstructor -> ModuleType Parametric
     | .signature absent present =>
       .signature
         (absent.map (·.parameterize))
         (present.map (·.parameterize))
     | .functor parameter result =>
-      .functor parameter.parameterize result.parameterize
+      .functor parameter result.parameterize
 
   @[simp]
-  def FunctorParameter.parameterize
-      : FunctorParameter AbstractTypeConstructor ->
-        FunctorParameter Parametric
-    | .generative => .generative
-    | .applicative parameter => .applicative parameter.parameterize
-
-  @[simp]
-  def ModuleItemAbsentAtRuntime.parameterize
+  def GenericOverFunctorParameters.ModuleItemAbsentAtRuntime.parameterize
       : ModuleItemAbsentAtRuntime AbstractTypeConstructor ->
         ModuleItemAbsentAtRuntime Parametric
     | .law decl => .law decl.parameterize
@@ -1054,7 +1074,7 @@ mutual
     | .erased => .erased
 
   @[simp]
-  def LawDecl.parameterize
+  def GenericOverFunctorParameters.LawDecl.parameterize
       : LawDecl AbstractTypeConstructor -> LawDecl Parametric
     | { flag, typeParameterLayouts, params, assumptions, conclusion } =>
       { flag
@@ -1073,7 +1093,7 @@ mutual
       .comparesEqual typeOfLhsAndRhs.parameterize lhs rhs
 
   @[simp]
-  def ModuleItemPresentAtRuntime.parameterize
+  def GenericOverFunctorParameters.ModuleItemPresentAtRuntime.parameterize
       : ModuleItemPresentAtRuntime AbstractTypeConstructor ->
       ModuleItemPresentAtRuntime Parametric
     | .typeExtension => .typeExtension
@@ -1081,19 +1101,19 @@ mutual
     | .val valType => .val valType.parameterize
 
   @[simp]
-  def TypeDecl.parameterize
+  def GenericOverFunctorParameters.TypeDecl.parameterize
       : TypeDecl AbstractTypeConstructor -> TypeDecl Parametric
     | { params, manifest } => { params, manifest := manifest.parameterize }
 
   @[simp]
-  def TypeManifest.parameterize {params}
+  def GenericOverFunctorParameters.TypeManifest.parameterize {params}
       : TypeManifest AbstractTypeConstructor params ->
         TypeManifest Parametric params
     | .abstract layout _ => .abstract layout .parametric
     | .manifest definition => .manifest definition.parameterize
 
   @[simp]
-  def ValType.parameterize
+  def GenericOverFunctorParameters.ValType.parameterize
       : ValType AbstractTypeConstructor -> ValType Parametric
     | .arrow domain codomain => .arrow domain.parameterize codomain.parameterize
     | .constr c args => .constr c.parameterize (args.map (·.parameterize))
@@ -1110,7 +1130,7 @@ mutual
     | .var deBruijn => .var deBruijn
 
   @[simp]
-  def TypeConstr.parameterize
+  def GenericOverFunctorParameters.TypeConstr.parameterize
       : TypeConstr AbstractTypeConstructor -> TypeConstr Parametric
     | .inModule within index => .inModule within index
     | .predef predef => .predef predef
@@ -1480,15 +1500,23 @@ def Expr.unrollRecursiveBindings (bindings : List Expr) (body : Expr) : Expr :=
 
 attribute [pp_nodot]
   -- ValType
-  ValType.arrow ValType.constr ValType.firstClassModule ValType.object
-  ValType.poly ValType.product ValType.quote ValType.var
+  GenericOverFunctorParameters.ValType.arrow
+  GenericOverFunctorParameters.ValType.constr
+  GenericOverFunctorParameters.ValType.firstClassModule
+  GenericOverFunctorParameters.ValType.object
+  GenericOverFunctorParameters.ValType.poly
+  GenericOverFunctorParameters.ValType.product
+  GenericOverFunctorParameters.ValType.quote
+  GenericOverFunctorParameters.ValType.var
   -- Expr
   Expr.apply Expr.assign Expr.compilationUnit Expr.field Expr.forLoop
   Expr.function Expr.letBinding Expr.letRec Expr.mutableLet Expr.mutableVar
-  Expr.opaqueModule Expr.predefException Expr.primitive Expr.scalarOperation Expr.staticCatch
-  Expr.send Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val
-  Expr.var
-  Expr.whileLoop
+  Expr.opaqueModule Expr.predefException Expr.primitive Expr.scalarOperation
+  Expr.staticCatch Expr.send Expr.staticRaise Expr.stringSwitch Expr.switch
+  Expr.tryWith Expr.val Expr.var Expr.whileLoop
+  -- ModulePath
+  ModulePath.apply ModulePath.compilationUnit ModulePath.inContext
+  ModulePath.submodule
   -- Please keep this up to date when adding new constructors!
 
 open Lean Meta PrettyPrinter Delaborator SubExpr

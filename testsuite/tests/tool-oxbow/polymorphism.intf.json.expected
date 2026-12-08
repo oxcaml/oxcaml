@@ -1,0 +1,252 @@
+{
+  "signature": {
+    "absent": [],
+    "present": [
+      {
+        "kind": "Module",
+        "name": "M",
+        "item": {
+          "mod": {
+            "moduleType": {
+              "functor": {
+                "parameter": {
+                  "applicative": {
+                    "parameter": {
+                      "signature": {
+                        "absent": [
+                          {
+                            "kind": "Type",
+                            "name": "t",
+                            "item": {
+                              "typeDecl": {
+                                "decl": {
+                                  "manifest": {
+                                    "abstract": {
+                                      "layout": {
+                                        "fixedLayout": {
+                                          "layout": {
+                                            "value": {
+                                              "valueKind": {
+                                                "nullability": "nonNull",
+                                                "nonNull": "generalValue"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "params": [
+                                    {
+                                      "fixedLayout": {
+                                        "layout": {
+                                          "value": {
+                                            "valueKind": {
+                                              "nullability": "nonNull",
+                                              "nonNull": "generalValue"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        ],
+                        "present": [
+                          {
+                            "kind": "Val",
+                            "name": "x",
+                            "item": {
+                              "val": {
+                                "valType": {
+                                  "poly": {
+                                    "layout": {
+                                      "fixedLayout": {
+                                        "layout": {
+                                          "value": {
+                                            "valueKind": {
+                                              "nullability": "nonNull",
+                                              "nonNull": "generalValue"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "body": {
+                                      "constr": {
+                                        "constructor": {
+                                          "inModule": {
+                                            "within": {
+                                              "compilationUnit": {
+                                                "name": "Stdlib__Either"
+                                              }
+                                            },
+                                            "index": 0
+                                          }
+                                        },
+                                        "args": [
+                                          {
+                                            "constr": {
+                                              "constructor": {
+                                                "inModule": {
+                                                  "within": {
+                                                    "inContext": {
+                                                      "deBruijn": 0
+                                                    }
+                                                  },
+                                                  "index": 0
+                                                }
+                                              },
+                                              "args": [
+                                                {"var": {"deBruijn": 0}}
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "constr": {
+                                              "constructor": {
+                                                "inModule": {
+                                                  "within": {
+                                                    "inContext": {
+                                                      "deBruijn": 0
+                                                    }
+                                                  },
+                                                  "index": 0
+                                                }
+                                              },
+                                              "args": [
+                                                {"var": {"deBruijn": 0}}
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "result": {
+                  "signature": {
+                    "absent": [],
+                    "present": [
+                      {
+                        "kind": "Val",
+                        "name": "y",
+                        "item": {
+                          "val": {
+                            "valType": {
+                              "poly": {
+                                "layout": {
+                                  "fixedLayout": {
+                                    "layout": {
+                                      "value": {
+                                        "valueKind": {
+                                          "nullability": "nonNull",
+                                          "nonNull": "generalValue"
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "body": {
+                                  "poly": {
+                                    "layout": {
+                                      "fixedLayout": {
+                                        "layout": {
+                                          "value": {
+                                            "valueKind": {
+                                              "nullability": "nonNull",
+                                              "nonNull": "generalValue"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "body": {
+                                      "constr": {
+                                        "constructor": {
+                                          "inModule": {
+                                            "within": {
+                                              "compilationUnit": {
+                                                "name": "Stdlib__Either"
+                                              }
+                                            },
+                                            "index": 0
+                                          }
+                                        },
+                                        "args": [
+                                          {
+                                            "constr": {
+                                              "constructor": {
+                                                "inModule": {
+                                                  "within": {
+                                                    "submodule": {
+                                                      "within": {
+                                                        "inContext": {
+                                                          "deBruijn": 1
+                                                        }
+                                                      },
+                                                      "index": 0
+                                                    }
+                                                  },
+                                                  "index": 0
+                                                }
+                                              },
+                                              "args": [
+                                                {"var": {"deBruijn": 0}}
+                                              ]
+                                            }
+                                          },
+                                          {
+                                            "constr": {
+                                              "constructor": {
+                                                "inModule": {
+                                                  "within": {
+                                                    "submodule": {
+                                                      "within": {
+                                                        "inContext": {
+                                                          "deBruijn": 1
+                                                        }
+                                                      },
+                                                      "index": 0
+                                                    }
+                                                  },
+                                                  "index": 0
+                                                }
+                                              },
+                                              "args": [
+                                                {"var": {"deBruijn": 1}}
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

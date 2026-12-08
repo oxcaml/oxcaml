@@ -248,3 +248,85 @@
    (diff downstream.impl.json.expected downstream.impl.json)
    (diff downstream.intf.json.expected downstream.intf.json)
    (run lean -DautoImplicit=false %{dep:Downstream.lean}))))
+
+(rule
+ (targets polymorphism.cmi polymorphism.cmti polymorphism.cmt)
+ (deps
+  (:src polymorphism.mli polymorphism.ml)
+  (glob_files ../../../stdlib/build/*.cmi))
+ (action
+  (run
+   %{exe:../../../main_native.exe}
+   -I
+   ../../../stdlib/build
+   -extension
+   laws
+   -bin-annot
+   -stop-after
+   typing
+   -c
+   %{src})))
+
+(rule
+ (targets polymorphism.intf.json polymorphism.impl.json extracted_oxcaml_polymorphism.lean)
+ (deps
+  (glob_files ../../../stdlib/build/*.cmi))
+ (mode
+  (promote
+   (until-clean)
+   (only *.json)))
+ (action
+  (run %{exe:../../../tools/oxbow/oxbow.exe} %{dep:polymorphism.cmti} %{dep:polymorphism.cmt})))
+
+(rule
+ (targets extracted_oxcaml_polymorphism.olean)
+ (deps
+  (sandbox preserve_file_kind)
+  polymorphism.intf.json
+  polymorphism.impl.json
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
+  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
+ (action
+  (run
+   lean
+   -DautoImplicit=false
+   -o
+   %{targets}
+   %{dep:extracted_oxcaml_polymorphism.lean})))
+
+(rule
+ (alias polymorphism)
+ (deps
+  polymorphism.intf.json
+  polymorphism.impl.json
+  extracted_oxcaml_polymorphism.olean
+  Polymorphism.lean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalFormatBasics.olean
+  ../../../stdlib/build/extracted_oxcaml_camlinternalLazy.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Atomic.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Either.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int32.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Int64.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Lazy.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Obj.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Option.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Seq.olean
+  ../../../stdlib/build/extracted_oxcaml_stdlib__Sys.olean
+  (glob_files ../../../tools/oxbow/lean/Oxbow/*.olean))
+ (action
+  (progn
+   (diff polymorphism.impl.json.expected polymorphism.impl.json)
+   (diff polymorphism.intf.json.expected polymorphism.intf.json)
+   (run lean -DautoImplicit=false %{dep:Polymorphism.lean}))))

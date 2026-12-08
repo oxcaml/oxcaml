@@ -55,7 +55,8 @@ deriving instance Lean.FromJson, Lean.ToExpr, Repr for PredefinedType
 deriving instance Repr for ModulePath
 
 def parametric (name : Name) : Lean.Expr :=
-  mkApp (mkConst name [.zero]) (mkConst ``Model.Parametric)
+  mkApp2 (mkConst name [.zero]) (mkConst ``Model.FunctorParameter)
+    (mkConst ``Model.Parametric)
 
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for IntegralWidth
 deriving instance Lean.FromJson, Lean.ToExpr, Repr for UnaryScalarOperation
@@ -459,9 +460,9 @@ namespace WorkaroundForPr14959
       : TypeConstr → Except String Lean.Expr
     | .inModule within index => do
       let within ← within.toTerm? dependencyNames
-      pure (mkApp2 (parametric ``Model.TypeConstr.inModule) within (toExpr index))
+      pure (mkApp2 (parametric ``GenericOverFunctorParameters.TypeConstr.inModule) within (toExpr index))
     | .predef predefined =>
-      pure (mkApp (parametric ``Model.TypeConstr.predef) (toExpr predefined))
+      pure (mkApp (parametric ``GenericOverFunctorParameters.TypeConstr.predef) (toExpr predefined))
 
   section ModuleType
     variable
@@ -478,14 +479,14 @@ namespace WorkaroundForPr14959
   def ModuleType.toTerm
       : ModuleType Lean.Expr (Named Lean.Expr) (Named Lean.Expr) → Lean.Expr
     | .functor parameter result =>
-      mkApp2 (parametric ``Model.ModuleType.functor) parameter result.toTerm
+      mkApp2 (parametric ``GenericOverFunctorParameters.ModuleType.functor) parameter result.toTerm
     | .signature absent present =>
-      mkApp2 (parametric ``Model.ModuleType.signature)
+      mkApp2 (parametric ``GenericOverFunctorParameters.ModuleType.signature)
         (Lean.Expr.mkList
-          (parametric ``Model.ModuleItemAbsentAtRuntime)
+          (parametric ``GenericOverFunctorParameters.ModuleItemAbsentAtRuntime)
           (absent.map (·.item)))
         (Lean.Expr.mkList
-          (parametric ``Model.ModuleItemPresentAtRuntime)
+          (parametric ``GenericOverFunctorParameters.ModuleItemPresentAtRuntime)
           (present.map (·.item)))
 
   section FunctorParameter
@@ -497,9 +498,9 @@ namespace WorkaroundForPr14959
   end FunctorParameter
 
   def FunctorParameter.toTerm : FunctorParameter Lean.Expr → Lean.Expr
-    | .generative => parametric ``Model.FunctorParameter.generative
+    | .generative => mkConst ``Model.FunctorParameter.generative
     | .applicative parameter =>
-      mkApp (parametric ``Model.FunctorParameter.applicative) parameter
+      mkApp (mkConst ``Model.FunctorParameter.applicative) parameter
 
   section ModuleItemAbsentAtRuntime
     variable (LawDecl TypeDecl : Type)
@@ -513,10 +514,10 @@ namespace WorkaroundForPr14959
   def ModuleItemAbsentAtRuntime.toTerm
       : ModuleItemAbsentAtRuntime Lean.Expr Lean.Expr → Lean.Expr
     | .law decl =>
-      mkApp (parametric ``Model.ModuleItemAbsentAtRuntime.law) decl
+      mkApp (parametric ``GenericOverFunctorParameters.ModuleItemAbsentAtRuntime.law) decl
     | .typeDecl decl =>
-      mkApp (parametric ``Model.ModuleItemAbsentAtRuntime.typeDecl) decl
-    | .erased => parametric ``Model.ModuleItemAbsentAtRuntime.erased
+      mkApp (parametric ``GenericOverFunctorParameters.ModuleItemAbsentAtRuntime.typeDecl) decl
+    | .erased => parametric ``GenericOverFunctorParameters.ModuleItemAbsentAtRuntime.erased
 
   section ModuleItemPresentAtRuntime
     variable (ModuleType ValType : Type)
@@ -530,11 +531,11 @@ namespace WorkaroundForPr14959
   def ModuleItemPresentAtRuntime.toTerm
       : ModuleItemPresentAtRuntime Lean.Expr Lean.Expr → Lean.Expr
     | .mod moduleType =>
-      mkApp (parametric ``Model.ModuleItemPresentAtRuntime.mod) moduleType
+      mkApp (parametric ``GenericOverFunctorParameters.ModuleItemPresentAtRuntime.mod) moduleType
     | .typeExtension =>
-      parametric ``Model.ModuleItemPresentAtRuntime.typeExtension
+      parametric ``GenericOverFunctorParameters.ModuleItemPresentAtRuntime.typeExtension
     | .val valType =>
-      mkApp (parametric ``Model.ModuleItemPresentAtRuntime.val) valType
+      mkApp (parametric ``GenericOverFunctorParameters.ModuleItemPresentAtRuntime.val) valType
 
   section TypeDecl
     variable (ValType : Type)
@@ -556,13 +557,13 @@ namespace WorkaroundForPr14959
         | .abstract layout =>
           let layout := toExpr layout
           mkApp3
-            (parametric ``Model.TypeManifest.abstract)
+            (parametric ``GenericOverFunctorParameters.TypeManifest.abstract)
             layout
             params
             (mkApp2 (mkConst ``Model.Parametric.parametric) params layout)
         | .manifest definition =>
-          mkApp2 (parametric ``Model.TypeManifest.manifest) params definition
-      mkApp2 (parametric ``Model.TypeDecl.mk) params manifest
+          mkApp2 (parametric ``GenericOverFunctorParameters.TypeManifest.manifest) params definition
+      mkApp2 (parametric ``GenericOverFunctorParameters.TypeDecl.mk) params manifest
 
   section LawDecl
     variable (LawClause ValType : Type)
@@ -577,13 +578,13 @@ namespace WorkaroundForPr14959
 
   def LawDecl.toTerm : LawDecl Lean.Expr Lean.Expr → Lean.Expr
     | { flag, typeParameterLayouts, params, assumptions, conclusion } =>
-      mkApp5 (parametric ``Model.LawDecl.mk)
+      mkApp5 (parametric ``GenericOverFunctorParameters.LawDecl.mk)
         (toExpr flag)
         (toExpr typeParameterLayouts)
-        (Lean.Expr.mkList (parametric ``Model.ValType) params)
+        (Lean.Expr.mkList (parametric ``GenericOverFunctorParameters.ValType) params)
         (Lean.Expr.mkList
           (mkApp (mkConst ``Model.LawClause [.zero])
-            (parametric ``Model.ValType))
+            (parametric ``GenericOverFunctorParameters.ValType))
           assumptions)
         conclusion
 
@@ -598,10 +599,10 @@ namespace WorkaroundForPr14959
   def LawClause.toTerm : LawClause Lean.Expr Lean.Expr → Lean.Expr
     | .evaluatesToTrue condition =>
       mkApp2 (mkConst ``Model.LawClause.evaluatesToTrue [.zero])
-        (parametric ``Model.ValType) condition
+        (parametric ``GenericOverFunctorParameters.ValType) condition
     | .comparesEqual typeOfLhsAndRhs lhs rhs =>
       mkApp4 (mkConst ``Model.LawClause.comparesEqual [.zero])
-        (parametric ``Model.ValType) typeOfLhsAndRhs lhs rhs
+        (parametric ``GenericOverFunctorParameters.ValType) typeOfLhsAndRhs lhs rhs
 
   section ValType
     variable (ModuleType : Type)
@@ -625,39 +626,39 @@ namespace WorkaroundForPr14959
     | .arrow domain codomain => do
       let domain ← domain.toTerm? dependencyNames
       let codomain ← codomain.toTerm? dependencyNames
-      pure (mkApp2 (parametric ``Model.ValType.arrow) domain codomain)
+      pure (mkApp2 (parametric ``GenericOverFunctorParameters.ValType.arrow) domain codomain)
     | .constr constructor args => do
       let constructor ← constructor.toTerm? dependencyNames
       let args ← args.mapM (·.toTerm? dependencyNames)
-      mkApp2 (parametric ``Model.ValType.constr) constructor
-        (Lean.Expr.mkList (parametric ``Model.ValType) args)
+      mkApp2 (parametric ``GenericOverFunctorParameters.ValType.constr) constructor
+        (Lean.Expr.mkList (parametric ``GenericOverFunctorParameters.ValType) args)
       |> pure
     | .firstClassModule signature =>
-      pure (mkApp (parametric ``Model.ValType.firstClassModule) signature)
+      pure (mkApp (parametric ``GenericOverFunctorParameters.ValType.firstClassModule) signature)
     | .object methodNames methodTypes rest => do
       let methodTypes ← methodTypes.mapM (·.toTerm? dependencyNames)
       let rest ←
         match rest with
         | .none => pure .none
         | .some rest => .some <$> rest.toTerm? dependencyNames
-      mkApp3 (parametric ``Model.ValType.object)
+      mkApp3 (parametric ``GenericOverFunctorParameters.ValType.object)
         (toExpr methodNames)
-        (Lean.Expr.mkList (parametric ``Model.ValType) methodTypes)
-        (Lean.Expr.mkOption (parametric ``Model.ValType) rest)
+        (Lean.Expr.mkList (parametric ``GenericOverFunctorParameters.ValType) methodTypes)
+        (Lean.Expr.mkOption (parametric ``GenericOverFunctorParameters.ValType) rest)
       |> pure
     | .quote body => do
       let body ← body.toTerm? dependencyNames
-      pure (mkApp (parametric ``Model.ValType.quote) body)
+      pure (mkApp (parametric ``GenericOverFunctorParameters.ValType.quote) body)
     | .poly layout body => do
       let body ← body.toTerm? dependencyNames
-      pure (mkApp2 (parametric ``Model.ValType.poly) (toExpr layout) body)
+      pure (mkApp2 (parametric ``GenericOverFunctorParameters.ValType.poly) (toExpr layout) body)
     | .product components => do
       let components ← components.mapM (·.toTerm? dependencyNames)
-      mkApp (parametric ``Model.ValType.product)
-        (Lean.Expr.mkList (parametric ``Model.ValType) components)
+      mkApp (parametric ``GenericOverFunctorParameters.ValType.product)
+        (Lean.Expr.mkList (parametric ``GenericOverFunctorParameters.ValType) components)
       |> pure
     | .var deBruijn =>
-      pure (mkApp (parametric ``Model.ValType.var) (toExpr deBruijn))
+      pure (mkApp (parametric ``GenericOverFunctorParameters.ValType.var) (toExpr deBruijn))
 
   mutual
     partial def ModuleType.fromJson?
@@ -877,7 +878,8 @@ def generalizeParametric
   let typeConstructor := mkFVar ⟨`AbstractTypeConstructor⟩
   let parametricReplaced :=
     term.replace fun subterm =>
-      if subterm.isConstOf ``Model.Parametric
+      if subterm.isAppOf ``Model.FunctorParameter.applicative then some subterm
+      else if subterm.isConstOf ``Model.Parametric
       then some typeConstructor
       else none
   binder `AbstractTypeConstructor .implicit
@@ -893,7 +895,10 @@ def addSignatureItem (namespace_ : Name) (itemType : Name)
   let { kind, name, item } := named
   let constant := namespace_ ++ .mkSimple kind ++ .mkSimple name
   let hasAbstractTypes :=
-    (item.find? (·.isConstOf ``Model.Parametric.parametric)).isSome
+    (item.findExt? fun term =>
+      if term.isAppOf ``Model.FunctorParameter.applicative then .done
+      else if term.isConstOf ``Model.Parametric.parametric then .found
+      else .visit).isSome
   let generalize binder term :=
     if hasAbstractTypes then term else generalizeParametric binder term
   liftCoreM <|
@@ -935,10 +940,10 @@ elab "_do_not_use_this_outside_automatically_generated_files%" : command => do
     | .signature absent present => do
       let absent ←
         addSignatureItems (prefixComponents ++ `Interface)
-          ``Model.ModuleItemAbsentAtRuntime absent
+          ``GenericOverFunctorParameters.ModuleItemAbsentAtRuntime absent
       let present ←
         addSignatureItems (prefixComponents ++ `Interface)
-          ``Model.ModuleItemPresentAtRuntime present
+          ``GenericOverFunctorParameters.ModuleItemPresentAtRuntime present
       pure (WorkaroundForPr14959.ModuleType.signature absent present).toTerm
     | functor => pure functor.toTerm
   let implementation : Lean.Expr ←
@@ -949,12 +954,12 @@ elab "_do_not_use_this_outside_automatically_generated_files%" : command => do
   let dependency : Lean.Expr :=
     mkApp2 (mkConst ``Prod [.zero, .zero])
       (mkConst ``String)
-      (parametric ``Model.ModuleType)
+      (parametric ``GenericOverFunctorParameters.ModuleType)
   let dependencies : Lean.Expr :=
     (dependencyNames.map fun name =>
       mkApp4 (mkConst ``Prod.mk [.zero, .zero])
         (mkConst ``String)
-        (parametric ``Model.ModuleType)
+        (parametric ``GenericOverFunctorParameters.ModuleType)
         (toExpr name)
         (mkConst (`Oxbow.Extracted ++ .mkSimple name ++ `interface)))
     |> Lean.Expr.mkList dependency
@@ -963,7 +968,7 @@ elab "_do_not_use_this_outside_automatically_generated_files%" : command => do
       (mkApp (mkConst ``List [Level.zero]) dependency)
       dependencies
     addTopLevelDefinition (prefixComponents ++ `interface)
-      (parametric ``Model.ModuleType) interface
+      (parametric ``GenericOverFunctorParameters.ModuleType) interface
     addTopLevelDefinition (prefixComponents ++ `implementation)
       (mkConst ``Model.Expr) implementation
   let simpDeps ←

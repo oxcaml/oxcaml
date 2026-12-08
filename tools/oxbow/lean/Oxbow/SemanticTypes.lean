@@ -602,7 +602,7 @@ def _root_.Oxbow.Model.LawClause.toProp (Step : Expr → Expr → Prop)
 
 mutual
   @[simp]
-  def _root_.Oxbow.Model.ModuleType.structuralRelationInScope!
+  def _root_.Oxbow.Model.GenericOverFunctorParameters.ModuleType.structuralRelationInScope!
       {Step} [S : StepRelation Step]
       (context : List (ModuleType SemanticTypeConstructor))
       (dependencies : List (String × ModuleType SemanticTypeConstructor))
@@ -627,7 +627,7 @@ mutual
   termination_by (dependencies.length, sizeOf userSuppliedRefinedSignature, 0)
 
   @[simp]
-  def _root_.Oxbow.Model.ModuleItemAbsentAtRuntime.structuralRelationInScope!
+  def _root_.Oxbow.Model.GenericOverFunctorParameters.ModuleItemAbsentAtRuntime.structuralRelationInScope!
       {Step} [S : StepRelation Step]
       (context : List (ModuleType SemanticTypeConstructor))
       (dependencies : List (String × ModuleType SemanticTypeConstructor))
@@ -642,7 +642,7 @@ mutual
   termination_by item => (dependencies.length, sizeOf item, 0)
 
   @[simp]
-  def _root_.Oxbow.Model.ModuleItemPresentAtRuntime.structuralRelationInScope!
+  def _root_.Oxbow.Model.GenericOverFunctorParameters.ModuleItemPresentAtRuntime.structuralRelationInScope!
       {Step} [S : StepRelation Step]
       (context : List (ModuleType SemanticTypeConstructor))
       (dependencies : List (String × ModuleType SemanticTypeConstructor))
@@ -657,7 +657,7 @@ mutual
   termination_by item => (dependencies.length, sizeOf item, 0)
 
   @[simp]
-  def _root_.Oxbow.Model.ValType.structuralRelationInScope!
+  def _root_.Oxbow.Model.GenericOverFunctorParameters.ValType.structuralRelationInScope!
       {Step} [S : StepRelation Step]
       (context : List (ModuleType SemanticTypeConstructor))
       (dependencies : List (String × ModuleType SemanticTypeConstructor))
@@ -681,7 +681,7 @@ mutual
         | .predef p => p.structuralRelation!
       let instantiated :=
         args.map
-          (@ValType.structuralRelationInScope! Step S context dependencies
+          (@·.structuralRelationInScope! Step S context dependencies
             typeVariables)
         |> constructor.instantiatedWithArguments!
       ⟨result, instantiated.val, instantiated.property⟩
@@ -704,7 +704,7 @@ mutual
   termination_by valType => (dependencies.length, sizeOf valType, 0)
 
   @[simp]
-  def _root_.Oxbow.Model.LawDecl.structuralRelationInScope!
+  def _root_.Oxbow.Model.GenericOverFunctorParameters.LawDecl.structuralRelationInScope!
       {Step} [S : StepRelation Step]
       (context : List (ModuleType SemanticTypeConstructor))
       (dependencies : List (String × ModuleType SemanticTypeConstructor))
@@ -813,6 +813,15 @@ mutual
     | _, _, _ => False
   termination_by dependencies _ _ => (dependencies.length, 0, 0)
 end
+
+namespace Oxbow.Model
+export _root_.Oxbow.Model.GenericOverFunctorParameters
+  (ModuleType.structuralRelationInScope!
+   ModuleItemAbsentAtRuntime.structuralRelationInScope!
+   ModuleItemPresentAtRuntime.structuralRelationInScope!
+   ValType.structuralRelationInScope!
+   LawDecl.structuralRelationInScope!)
+end Oxbow.Model
 
 theorem _root_.List.DependencyValuesRelated.nil
     {Step} [S : StepRelation Step]
