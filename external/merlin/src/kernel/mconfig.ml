@@ -1193,8 +1193,8 @@ let ocaml_flags =
        <file>" );
     ( "-args0",
       marg_args_file Arg.read_arg0,
-      "<file> Read additional null character terminated command line \
-       arguments from <file>" );
+      "<file> Read additional null character terminated command line arguments \
+       from <file>" );
     ( "-ppx",
       marg_commandline (fun command ocaml ->
           { ocaml with ppx = command :: ocaml.ppx }),
