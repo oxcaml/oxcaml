@@ -1,1 +1,37 @@
-Fatal error: exception Stack overflow
+File "girard.ml", line 45, characters 2-54:
+45 |   EqXY(functor (E : A.T) -> Eq(A)(E)(X))(EqRefl(A)(X))
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: This application of the functor EqXY is ill-typed.
+       These arguments:
+         $S1 EqRefl(A)(X)
+       do not match these parameters:
+         (P : Pred(A).T) P(X).T -> ...
+       1. Modules do not match:
+            $S1 :
+            functor (E : A.T) ->
+              sig
+                module type T = functor (P : Pred(A).T) -> P(E).T -> P(X).T
+              end
+          is not included in
+            Pred(A).T
+          Modules do not match:
+            sig
+              module type T = functor (P : Pred(A).T) -> P(E).T -> P(X).T
+            end
+          is not included in
+            Type
+          Module type declarations do not match:
+            module type T = functor (P : Pred(A).T) -> P(E).T -> P(X).T
+          does not match
+            module type T
+          An abstract module type can only be instantiated by a small module
+          type, but this module type is large because it contains the
+          abstract module type T.
+       2. Modules do not match:
+            EqRefl(A)(X) : Eq(A)(X)(X).T
+          is not included in
+            P(X).T
+          This module should not be a functor, a module with an abstract
+          module type was expected.
+          Moreover, the type of the functor body is incompatible with the
+          expected module type.

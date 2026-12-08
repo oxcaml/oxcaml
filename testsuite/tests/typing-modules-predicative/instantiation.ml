@@ -41,35 +41,110 @@ module Ascribe_large : sig module type T end = struct
   module type T = Large
 end
 [%%expect{|
-module Ascribe_large : sig module type T end
+Lines 1-3, characters 47-3:
+1 | ...............................................struct
+2 |   module type T = Large
+3 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig module type T = Large end
+       is not included in
+         sig module type T end
+       Module type declarations do not match:
+         module type T = Large
+       does not match
+         module type T
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 module Ascribe_large_via_definition : sig module type T end = struct
   module type T = Large_via_definition
 end
 [%%expect{|
-module Ascribe_large_via_definition : sig module type T end
+Lines 1-3, characters 62-3:
+1 | ..............................................................struct
+2 |   module type T = Large_via_definition
+3 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig module type T = Large_via_definition end
+       is not included in
+         sig module type T end
+       Module type declarations do not match:
+         module type T = Large_via_definition
+       does not match
+         module type T
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 module Ascribe_large_via_functor_param : sig module type T end = struct
   module type T = Large_via_functor_param
 end
 [%%expect{|
-module Ascribe_large_via_functor_param : sig module type T end
+Lines 1-3, characters 65-3:
+1 | .................................................................struct
+2 |   module type T = Large_via_functor_param
+3 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig module type T = Large_via_functor_param end
+       is not included in
+         sig module type T end
+       Module type declarations do not match:
+         module type T = Large_via_functor_param
+       does not match
+         module type T
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 module Ascribe_large_via_functor_result : sig module type T end = struct
   module type T = Large_via_functor_result
 end
 [%%expect{|
-module Ascribe_large_via_functor_result : sig module type T end
+Lines 1-3, characters 66-3:
+1 | ..................................................................struct
+2 |   module type T = Large_via_functor_result
+3 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig module type T = Large_via_functor_result end
+       is not included in
+         sig module type T end
+       Module type declarations do not match:
+         module type T = Large_via_functor_result
+       does not match
+         module type T
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 module Ascribe_large_via_generative_result : sig module type T end = struct
   module type T = Large_via_generative_result
 end
 [%%expect{|
-module Ascribe_large_via_generative_result : sig module type T end
+Lines 1-3, characters 69-3:
+1 | .....................................................................struct
+2 |   module type T = Large_via_generative_result
+3 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig module type T = Large_via_generative_result end
+       is not included in
+         sig module type T end
+       Module type declarations do not match:
+         module type T = Large_via_generative_result
+       does not match
+         module type T
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 (* Functor application *)
@@ -85,7 +160,18 @@ module Apply_small : sig end
 
 module Apply_large = Apply (struct module type T = Large end)
 [%%expect{|
-module Apply_large : sig end
+Line 1, characters 21-61:
+1 | module Apply_large = Apply (struct module type T = Large end)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: Modules do not match: sig module type T = Large end is not included in
+       sig module type T end
+     Module type declarations do not match:
+       module type T = Large
+     does not match
+       module type T
+     An abstract module type can only be instantiated by a small module type,
+     but this module type is large because it contains the abstract module
+     type "A".
 |}]
 
 (* Instantiation inside nested functor parameters, reached by signature
@@ -116,9 +202,33 @@ module Check_small :
 module Check_large (G : Takes_large) =
   (G : functor (F : functor (X : sig module type T end) -> sig end) -> sig end)
 [%%expect{|
-module Check_large :
-  functor (G : Takes_large)
-    (F : functor (X : sig module type T end) -> sig end) -> sig end
+Line 2, characters 3-4:
+2 |   (G : functor (F : functor (X : sig module type T end) -> sig end) -> sig end)
+       ^
+Error: Signature mismatch:
+       Modules do not match:
+         (F : $S1) -> ...
+       is not included in
+         (F : $T1) -> ...
+       Module types do not match:
+         $S1 = functor (X : sig module type T = Large end) -> sig end
+       does not include
+         $T1 = functor (X : sig module type T end) -> sig end
+       Modules do not match:
+         (X : $S1) -> ...
+       is not included in
+         (X : $T1) -> ...
+       Module types do not match:
+         $S1 = sig module type T end
+       does not include
+         $T1 = sig module type T = Large end
+       Module type declarations do not match:
+         module type T = Large
+       does not match
+         module type T
+       An abstract module type can only be instantiated by a small module
+       type, but this module type is large because it contains the abstract
+       module type "A".
 |}]
 
 (* Module type constraints on an abstract module type *)
