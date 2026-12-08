@@ -2,12 +2,22 @@
 
 set -eu
 
+# Arguments: $1=ocamlopt.opt $2=stdlib $3=otherlibs/dynlink $4=otherlibs/unix
+# The test names them on the command line of the script, rather than leaving
+# the script to find them from ocamlsrcdir, so that ocamltest knows what the
+# test depends on.
+
+ocamlopt_opt="$1"
+stdlib_dir="$2"
+dynlink_dir="$3"
+unix_dir="$4"
+
 ocamlopt () {
-  "$ocamlsrcdir"/ocamlopt.opt \
+  "$ocamlopt_opt" \
     -nostdlib \
-    -I "$ocamlsrcdir"/stdlib \
-    -I "$ocamlsrcdir"/otherlibs/dynlink \
-    -I "$ocamlsrcdir"/otherlibs/unix \
+    -I "$stdlib_dir" \
+    -I "$dynlink_dir" \
+    -I "$unix_dir" \
     "$@"
 }
 
