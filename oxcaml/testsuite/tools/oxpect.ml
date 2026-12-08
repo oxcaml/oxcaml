@@ -21,6 +21,7 @@ module Expect_kind = struct
     | Lambda
     | Rawlambda
     | Output
+    | Dump
 
   (* A plain [%%expect], as in expect tests, is taken as [%%expect.type]:
      it is written back as [%%expect.type], and the errors, warnings and
@@ -33,6 +34,7 @@ module Expect_kind = struct
     | "expect.lambda" -> Ok Lambda
     | "expect.rawlambda" -> Ok Rawlambda
     | "expect.output" -> Ok Output
+    | "expect.dump" -> Ok Dump
     | _ -> Result.Error ()
 
   let to_string = function
@@ -42,6 +44,7 @@ module Expect_kind = struct
     | Lambda -> "expect.lambda"
     | Rawlambda -> "expect.rawlambda"
     | Output -> "expect.output"
+    | Dump -> "expect.dump"
 end
 
 module StrTbl = Hashtbl.Make (String)
@@ -242,8 +245,108 @@ let print_response ppf env (str : Typedtree.structure) sg =
        | [] -> ()
        | items -> !Oprint.out_phrase ppf (Outcometree.Ophr_signature items))
 
+(* The dumps that the test asks for with -dparsetree, -dsource, -dtypedtree
+   and -dshape are printed for each item, as by the expect tool, into an
+   expectation [[%%expect.dump]], with the test's -dno-locations and
+   -dno-unique-ids. With -dlambda or -drawlambda, the items' Lambda code is
+   in [[%%expect.lambda]] or [[%%expect.rawlambda]] (as if the test had
+   such expectations). The compiler itself doesn't dump the whole
+   program. *)
+module Dumps = struct
+  type t = {
+    parsetree : bool;
+    source : bool;
+    typedtree : bool;
+    shape : bool;
+    lambda : bool;
+    rawlambda : bool;
+    locations : bool;
+    unique_ids : bool;
+  }
+
+  let requested =
+    ref { parsetree = false; source = false; typedtree = false;
+          shape = false; lambda = false; rawlambda = false;
+          locations = true; unique_ids = true }
+
+  (* Takes the dumps of the command line over from the compiler *)
+  let take () =
+    let open Clflags in
+    requested :=
+      { parsetree = !dump_parsetree; source = !dump_source;
+        typedtree = !dump_typedtree; shape = !dump_shape;
+        lambda = !dump_lambda; rawlambda = !dump_rawlambda;
+        locations = !locations; unique_ids = !unique_ids };
+    List.iter (fun r -> r := false)
+      [ dump_parsetree; dump_source; dump_typedtree; dump_shape;
+        dump_lambda; dump_rawlambda ]
+
+  let any () =
+    let r = !requested in
+    r.parsetree || r.source || r.typedtree || r.shape
+
+  (* [f ppf] with the test's -dno-locations and -dno-unique-ids *)
+  let print f ppf =
+    let l = !Clflags.locations and u = !Clflags.unique_ids in
+    Clflags.locations := !requested.locations;
+    Clflags.unique_ids := !requested.unique_ids;
+    Fun.protect (fun () -> f ppf)
+      ~finally:(fun () -> Clflags.locations := l; Clflags.unique_ids := u)
+
+  (* The items, with their tags, as [instrument] gives them to the
+     compiler *)
+  let items : (string * Parsetree.structure_item) list ref = ref []
+
+  let print_item ppf si =
+    let phr = Parsetree.Ptop_def [ si ] in
+    if !requested.parsetree then Printast.top_phrase ppf phr;
+    if !requested.source then Pprintast.top_phrase ppf phr
+
+  (* An item's shape, as the toplevel prints it: a structure of the
+     components that the item defines (their shapes are found in [env], the
+     environment after all the items), whose uids have no unit name ([<.1>]
+     rather than [<Program.1>]) *)
+  let print_shape env ppf (sg : Types.signature) =
+    let item : Types.signature_item -> Shape.Item.t = function
+      | Sig_value (id, _, _) -> Shape.Item.value id
+      | Sig_type (id, _, _, _) -> Shape.Item.type_ id
+      | Sig_typext (id, _, _, _) -> Shape.Item.extension_constructor id
+      | Sig_module (id, _, _, _, _, _) -> Shape.Item.module_ id
+      | Sig_modtype (id, _, _) -> Shape.Item.module_type id
+      | Sig_class (id, _, _, _) -> Shape.Item.class_ id
+      | Sig_class_type (id, _, _, _) -> Shape.Item.class_type id
+      | Sig_jkind (id, _, _) -> Shape.Item.jkind id
+    in
+    let map =
+      List.fold_left (fun map si ->
+        let item = item si in
+        let path = Path.Pident (Types.signature_item_id si) in
+        Shape.Map.add map item
+          (Env.shape_of_path ~namespace:(Shape.Item.kind item) env path))
+        Shape.Map.empty sg
+    in
+    let shape = Shape_reduce.local_reduce Env.empty (Shape.str map) in
+    let txt = Format.asprintf "%a" Shape.print shape in
+    let prefix = "<" ^ Env.get_current_unit_name () ^ "." in
+    let n = String.length prefix in
+    let buf = Buffer.create (String.length txt) in
+    let rec go i =
+      if i < String.length txt then
+        if i + n <= String.length txt && String.sub txt i n = prefix then begin
+          Buffer.add_string buf "<.";
+          go (i + n)
+        end else begin
+          Buffer.add_char buf txt.[i];
+          go (i + 1)
+        end
+    in
+    go 0;
+    Format.pp_print_string ppf (Buffer.contents buf)
+end
+
 let instrument (ss : Parsetree.structure) =
   let phrases = ref [] in
+  Dumps.items := [];
   let open Parsetree in
   (* Locations are as in the expect tool: no file name, and lines numbered
      from 1 at the item's first line. (Messages are attributed to items by
@@ -307,6 +410,7 @@ let instrument (ss : Parsetree.structure) =
          Str.eval (Exp.open_ (Opn.mk (Mod.ident (lid "Stdlib"))) cmd)
        in
        let si = remap_locations si in
+       if Dumps.any () then Dumps.items := (tag, si) :: !Dumps.items;
        let loc = si.pstr_loc in
        let si = Str.include_ ~loc (Incl.mk ~loc (Mod.structure ~loc [si])) in
        log :: si :: go (i+1) rest
@@ -318,6 +422,7 @@ let instrument (ss : Parsetree.structure) =
 let keep_original_error_size = ref false
 
 let run filename =
+  Dumps.take ();
   Clflags.set_target Native;
   Clflags.continue_on_type_error := true;
   (* Long messages aren't truncated, as in the expect tool *)
@@ -344,6 +449,10 @@ let run filename =
     (* Keep any errors that arose before parsing *)
     File.copy_all new_file !file;
     file := new_file;
+    if !Dumps.requested.parsetree || !Dumps.requested.source then
+      List.rev !Dumps.items |> List.iter (fun (tag, si) ->
+        File.add_ppf !file ~create:true ~tag ~kind:Dump
+          (Dumps.print (fun ppf -> Dumps.print_item ppf si)));
     ss);
 
   let reporter : Location.report_printer =
@@ -367,23 +476,32 @@ let run filename =
   Location.report_printer := (fun () -> Location.reset (); reporter);
   Compiler_hooks.register Typed_tree_impl
     (fun (tt : Typedtree.implementation) ->
-    if File.has_kind !file Type then begin
-      tt.structure.str_items
-      |> List.iter (fun (si : Typedtree.structure_item) ->
-        let loc = si.str_loc in
-        match si.str_desc with
-        | Tstr_include
-            ({ incl_mod = { mod_desc = Tmod_structure str; mod_env; _ };
-               _ } as incl) ->
+    tt.structure.str_items
+    |> List.iter (fun (si : Typedtree.structure_item) ->
+      let loc = si.str_loc in
+      match si.str_desc with
+      | Tstr_include
+          ({ incl_mod = { mod_desc = Tmod_structure str; mod_env; _ }; _ }
+           as incl) ->
+         let tag = File.tag_of_loc !file loc in
+         if !Dumps.requested.typedtree then
+           File.add_ppf !file ~create:true ~tag ~kind:Dump
+             (Dumps.print (fun ppf -> Printtyped.implementation ppf str));
+         if !Dumps.requested.shape then
+           File.add_ppf !file ~create:true ~tag ~kind:Dump
+             (Dumps.print (fun ppf ->
+                Dumps.print_shape tt.structure.str_final_env ppf
+                  incl.incl_type));
+         if File.has_kind !file Type then begin
            let txt =
              with_ppf_to_string (fun ppf ->
                print_response ppf mod_env str incl.incl_type)
            in
            if txt <> "" then
-             File.add_text !file ~create:false ~tag:(File.tag_of_loc !file loc)
-               ~kind:Type (Misc.delete_eol_spaces txt)
-        | _ -> ())
-      end);
+             File.add_text !file ~create:false ~tag ~kind:Type
+               (Misc.delete_eol_spaces txt)
+         end
+      | _ -> ()));
   (* Disassemble module-block Lambda terms *)
   let rec walk_lambda =
     let open Lambda in
@@ -391,6 +509,10 @@ let run filename =
     | Llet (_, _, id, uid, e, l)
          when Ident.name id = "include" && uid = Lambda.debug_uid_none ->
        walk_lambda e @ walk_lambda l
+    | Llet (_, _, _, _, Lprim (_, [Lvar incl], _), l)
+         when Ident.name incl = "include" ->
+       (* The included structure's fields *)
+       walk_lambda l
     | Llet (_, _, id, _, e, l) -> ([id],None,e) :: walk_lambda l
     | Lletrec (fns, l) ->
        List.map (fun (f : rec_binding) -> ([f.id], None, Lfunction f.def)) fns
@@ -402,14 +524,17 @@ let run filename =
        ([], None, e) :: walk_lambda l
     | _ -> []
   in
-  let print_lambda ~kind (lprog : Lambda.program) =
+  let print_lambda ?(create = false) ~kind (lprog : Lambda.program) =
     walk_lambda lprog.code |> List.iter (fun (ids, lbl, e) ->
       let loc =
         Lambda.try_to_find_location e
         |> Debuginfo.Scoped_location.to_location
       in
-      File.add_ppf !file ~create:false ~tag:(File.tag_of_loc !file loc) ~kind
-        (fun ppf ->
+      (* What belongs to no item (e.g. the lines that mark the items in the
+         program's output) isn't shown *)
+      let tag = File.tag_of_loc !file loc in
+      if tag <> "" then
+        File.add_ppf !file ~create ~tag ~kind (fun ppf ->
           let names =
             ((Option.to_list lbl |> List.map Static_label.to_string) @
              List.map Ident.name ids)
@@ -418,9 +543,13 @@ let run filename =
           Format.fprintf ppf "@[<2>%s =@ %a@]@." names Printlambda.lambda e))
   in
   Compiler_hooks.register Raw_lambda (fun lprog ->
-    if File.has_kind !file Rawlambda then print_lambda ~kind:Rawlambda lprog);
+    let create = !Dumps.requested.rawlambda in
+    if create || File.has_kind !file Rawlambda then
+      print_lambda ~create ~kind:Rawlambda lprog);
   Compiler_hooks.register Lambda (fun lprog ->
-    if File.has_kind !file Lambda then print_lambda ~kind:Lambda lprog);
+    let create = !Dumps.requested.lambda in
+    if create || File.has_kind !file Lambda then
+      print_lambda ~create ~kind:Lambda lprog);
 
   let (module Compiler : Optcompile.S) =
     Optcompile.native

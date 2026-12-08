@@ -42,11 +42,32 @@ include struct
     type t = A
   end
 end
+[%%expect.dump {|
+{
+ "M'"[module] ->
+   {<.5>
+    "t"[type] -> {<.3>
+                  "A"[constructor] -> {<.4>};
+                  };
+    };
+ }
+|}]
 [%%expect.type {|
 module M' : sig type t = A end
 |}]
 
 module N' = M'
+[%%expect.dump {|
+{
+ "N'"[module] ->
+   Alias(<.6>
+         {<.5>
+          "t"[type] -> {<.3>
+                        "A"[constructor] -> {<.4>};
+                        };
+          });
+ }
+|}]
 [%%expect.type {|
 module N' = M'
 |}]
@@ -56,16 +77,50 @@ module Test = struct
     type t = A
   end
 end
+[%%expect.dump {|
+{
+ "Test"[module] ->
+   {<.10>
+    "M"[module] ->
+      {<.9>
+       "t"[type] -> {<.7>
+                     "A"[constructor] -> {<.8>};
+                     };
+       };
+    };
+ }
+|}]
 [%%expect.type {|
 module Test : sig module M : sig type t = A end end
 |}]
 
 include Test
+[%%expect.dump {|
+{
+ "M"[module] ->
+   {<.9>
+    "t"[type] -> {<.7>
+                  "A"[constructor] -> {<.8>};
+                  };
+    };
+ }
+|}]
 [%%expect.type {|
 module M = Test.M
 |}]
 
 module N = M
+[%%expect.dump {|
+{
+ "N"[module] ->
+   Alias(<.11>
+         {<.9>
+          "t"[type] -> {<.7>
+                        "A"[constructor] -> {<.8>};
+                        };
+          });
+ }
+|}]
 [%%expect.type {|
 module N = M
 |}]

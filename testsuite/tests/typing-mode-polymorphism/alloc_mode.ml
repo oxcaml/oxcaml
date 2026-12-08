@@ -16,6 +16,9 @@ type 'a myref = { mutable i : 'a; }
 
 (* Must be [setfield_ptr(maybe-stack)] *)
 let foo r x = r.i <- x
+[%%expect.lambda {|
+foo = (function {nlocal = 2} r x : int (setfield_ptr 0 r x))
+|}]
 [%%expect.type {|
 val foo :
   'a myref @ [< corrupted write] ->
@@ -24,6 +27,9 @@ val foo :
 |}]
 
 let foo (r @ local) x = r.i <- x
+[%%expect.lambda {|
+foo = (function {nlocal = 2} r[L] x : int (setfield_ptr(maybe-stack) 0 r x))
+|}]
 [%%expect.type {|
 val foo :
   'a myref @ [< corrupted write > local] ->
@@ -33,6 +39,9 @@ val foo :
 
 (* Can be [setfield_ptr] *)
 let foo (r @ global) x = r.i <- x
+[%%expect.lambda {|
+foo = (function {nlocal = 2} r x : int (setfield_ptr 0 r x))
+|}]
 [%%expect.type {|
 val foo :
   'a myref @ [< past('m) & global corrupted write] ->
@@ -44,6 +53,14 @@ let foo () =
   let r = { i = "bar" } in
   let store r = r.i <- "foobar" in
   fun () -> store r
+[%%expect.lambda {|
+foo =
+  (function {nlocal = 0} param[value<int>]
+    (let
+      (r = (makemutable 0 (*) "bar")
+       store = (function {nlocal = 0} r : int (setfield_ptr 0 r "foobar")))
+      (function {nlocal = 0} param[value<int>] : int (apply store r))))
+|}]
 [%%expect.type {|
 val foo : unit @ 'm -> unit @ 'n -> unit @ [> dynamic]
 |}]
@@ -58,6 +75,13 @@ Line 2, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "r".
 |}]
+[%%expect.lambda {|
+foo =
+  (function {nlocal = 0} param[value<int>]
+    (region
+      (let (r =mut "bar")
+        (function {nlocal = 0} r : int (setfield_ptr 0 r "foobar")))))
+|}]
 [%%expect.type {|
 val foo : unit @ 'm -> string myref @ [< corrupted write] -> unit @ 'n
 |}]
@@ -66,6 +90,14 @@ let foo () =
   let r @ global = { i = "bar" } in
   let store r = r.i <- "foobar" in
   fun () -> store r
+[%%expect.lambda {|
+foo =
+  (function {nlocal = 0} param[value<int>]
+    (let
+      (r = (makemutable 0 (*) "bar")
+       store = (function {nlocal = 0} r : int (setfield_ptr 0 r "foobar")))
+      (function {nlocal = 0} param[value<int>] : int (apply store r))))
+|}]
 [%%expect.type {|
 val foo : unit @ 'm -> unit @ 'n -> unit @ [> dynamic]
 |}]
@@ -80,11 +112,17 @@ val foo : unit @ 'm -> unit @ 'n -> unit @ [> dynamic]
   The following tests assert the locality of returned functions *)
 
 let fst x = fun y -> x
+[%%expect.lambda {|
+fst = (function {nlocal = 0} x? (function {nlocal = 1} y[L]? x))
+|}]
 [%%expect.type {|
 val fst : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
 
 let fst' x y = x
+[%%expect.lambda {|
+fst' = (function {nlocal = 1} x[L]? y[L]? x)
+|}]
 [%%expect.type {|
 val fst' : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 |}]
@@ -92,17 +130,29 @@ val fst' : 'a @ [< 'm & global] -> 'b @ 'n -> 'a @ [> 'm]
 (* if explicitly annotated, the returned function is local [function[L]],
   the inner [x] is returned locally *)
 let fst_local (x @ local) = exclave_ fun y -> x
+[%%expect.lambda {|
+fst_local =
+  (function {nlocal = 1} x[L]? : stack (function[L] {nlocal = 1} y[L]? x))
+|}]
 [%%expect.type {|
 val fst_local : 'a @ [< 'm > local] -> 'b @ 'n -> 'a @ [> 'm | local]
 |}]
 
 let foo = fst 42
+[%%expect.lambda {|
+foo = (apply fst 42)
+|}]
 [%%expect.type {|
 val foo : '_weak1 -> int @ [> aliased]
 |}]
 
 let foo () =
   exclave_ (fst_local 42)
+[%%expect.lambda {|
+foo =
+  (function {nlocal = 1} param[L][value<int>] : stack
+    (apply[L] fst_local 42))
+|}]
 [%%expect.type {|
 val foo : unit @ 'm -> ('a @ 'n -> int @ [> local]) @ [> local dynamic]
 |}]
@@ -115,14 +165,27 @@ val foo : unit @ 'm -> ('a @ 'n -> int @ [> local]) @ [> local dynamic]
   are known to be unyielding. *)
 
 let use_yield (_ @ yielding) = ()
+[%%expect.lambda {|
+use_yield = (function {nlocal = 1} param[L]? : int 0)
+|}]
 let use_unyielding (_ @ unyielding) = ()
+[%%expect.lambda {|
+use_unyielding = (function {nlocal = 1} param[L]? : int 0)
+|}]
 let id x = x
+[%%expect.lambda {|
+id = (function {nlocal = 1} x[L]? x)
+|}]
 [%%expect.type {|
 val id : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 (* Toplevel [id] and constant [42] are unyielding: can be plain [apply]. *)
 let apply_unyielding () = id 42
+[%%expect.lambda {|
+apply_unyielding =
+  (function {nlocal = 1} param[L][value<int>] : int (apply id 42))
+|}]
 [%%expect.type {|
 val apply_unyielding : unit @ 'm -> int @ [> dynamic]
 |}]
@@ -130,6 +193,9 @@ val apply_unyielding : unit @ 'm -> int @ [> dynamic]
 (* [x] is yielding, despite [id] being mode-polymorphic: must be
   [apply[yielding]]. *)
 let apply_yielding (x @ yielding) = id x
+[%%expect.lambda {|
+apply_yielding = (function {nlocal = 0} x? (apply[yielding] id x))
+|}]
 [%%expect.type {|
 val apply_yielding :
   'a @ [< 'm & global > yielding] -> 'a @ [> 'm | yielding dynamic]
@@ -138,6 +204,9 @@ val apply_yielding :
 (* [f] and [x] have polymorphic modes, so either may be yielding: must be
   [apply[yielding]]. *)
 let app f x = f x
+[%%expect.lambda {|
+app = (function {nlocal = 1} f[L] x[L]? (apply[yielding] f x))
+|}]
 [%%expect.type {|
 val app :
   ('a @ [> 'm] -> 'b @ [< 'n & global]) @ [< global] ->
@@ -146,6 +215,9 @@ val app :
 
 (* Both arguments are yielding: must be [apply[yielding]]. *)
 let app_yielding (f @ yielding) (x @ yielding) = app f x
+[%%expect.lambda {|
+app_yielding = (function {nlocal = 1} f[L] x[L]? (apply[yielding] app f x))
+|}]
 [%%expect.type {|
 val app_yielding :
   ('a @ [> 'm | yielding] -> 'b @ [< 'n & global]) @ [< global > yielding] ->
@@ -172,6 +244,25 @@ let forward_yielding (y @ yielding) =
     g
   in
   f
+[%%expect.lambda {|
+forward_yielding =
+  (function {nlocal = 0} y?
+    (let (letrec_function_context =? (caml_alloc_dummy 1))
+      (letrec
+        (f
+           (function {nlocal = 1} x[L][value<int>] stub : int
+             (apply[yielding] (field_imm 0 letrec_function_context) x)))
+        (seq
+          (caml_update_dummy letrec_function_context
+            (let
+              (g =
+                 (function {nlocal = 1} x[L][value<int>] : int
+                   (seq (apply[yielding] use_yield y)
+                     (if (%int_lessequal x 0) 0
+                       (apply[yielding] f (%int_sub x 1))))))
+              (makeblock 0 g)))
+          f))))
+|}]
 [%%expect.type {|
 val forward_yielding :
   'a @ [< global many > yielding] ->
@@ -183,6 +274,9 @@ val forward_yielding :
   declared parameter modes, unyielding by default: can be plain [apply]. *)
 external revapply : 'a -> ('a -> 'b) -> 'b = "%revapply"
 let pipe = revapply
+[%%expect.lambda {|
+pipe = (function {nlocal = 0} prim prim stub (apply prim prim))
+|}]
 [%%expect.type {|
 val pipe : 'a -> ('a -> 'b) -> 'b
 |}]

@@ -34,5 +34,4 @@ let k x = let y = x * 2 in y
 k =
   (function {nlocal = 0} x[value<int>] : int
     (let (y =[value<int>] (%int_mul x 2)) y))
-k = (field_imm 0 include)
 |}]

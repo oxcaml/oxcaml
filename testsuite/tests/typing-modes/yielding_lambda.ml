@@ -10,8 +10,21 @@ end = struct
   type t = unit
   let[@inline never] with_ f = f (() : _ @ yielding)
 end
+[%%expect.lambda {|
+Yielding =
+  (let (with_ = (function {nlocal = 0} f never_inline (apply[yielding] f 0)))
+    (makeblock 0 with_))
+|}]
 let[@inline never] yield (_ : Yielding.t @ yielding) = ()
+[%%expect.lambda {|
+yield = (function {nlocal = 0} param never_inline : int 0)
+|}]
 let[@inline never] add x y = x + y
+[%%expect.lambda {|
+add =
+  (function {nlocal = 0} x[value<int>] y[value<int>] never_inline : int
+    (%int_add x y))
+|}]
 [%%expect.type {|
 val add : int -> int -> int
 |}]
@@ -25,6 +38,12 @@ let () = Yielding.with_ (fun y ->
   let _ = add 4 4 in
   ())
 (* Note the [yielding] marker only on the call to [yield] *)
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (seq (apply add 2 2) (apply[yielding] yield y) (apply add 4 4) 0)))
+|}]
 [%%expect.type {|
 |}]
 
@@ -34,6 +53,12 @@ let () = Yielding.with_ (fun y ->
   let _ = add 2 2 in
   yield y[@tail])
 (* Note the [yielding] marker only on the call to [yield] *)
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (seq (apply add 2 2) (apply[yielding] yield y))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -42,6 +67,12 @@ let () = Yielding.with_ (fun y ->
   let _ = add 2 2 in
   yield y[@nontail])
 (* Note the [yielding] marker only on the call to [yield] *)
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (seq (apply add 2 2) (applynontail[yielding] yield y))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -50,6 +81,12 @@ let (_ : int) = Yielding.with_ (fun y ->
   yield y;
   add 4 4 [@nontail])
 (* Note the [yielding] marker only on the call to [yield] *)
+[%%expect.lambda {|
+ =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (seq (apply add 2 2) (apply[yielding] yield y) (applynontail add 4 4))))
+|}]
 [%%expect.type {|
 - : int
 |}]
@@ -72,6 +109,55 @@ end = struct
     loop i |> List.rev
   ;;
 end
+[%%expect.lambda {|
+List =
+  (letrec
+    (map
+       (function {nlocal = 2} f[L]
+         param[value<
+                (consts (0))
+                 (non_consts ([0: ?,
+                               value<(consts (0)) (non_consts ([0: ?, *]))>]))>]
+         : (consts (0))
+            (non_consts ([0: ?, value<(consts (0)) (non_consts ([0: ?, *]))>]))
+         (if (isint param) 0
+           (makeblock 0 (?,value<
+                            (consts (0))
+                             (non_consts ([0: ?,
+                                           value<
+                                            (consts (0))
+                                             (non_consts ([0: ?, *]))>]))>)
+             (apply[yielding] f (field_imm 0 param))
+             (apply[yielding] map f (field_imm 1 param))))))
+    (let
+      (init =
+         (function {nlocal = 2} f[L] i[value<int>]
+           : (consts (0))
+              (non_consts ([0: ?,
+                            value<(consts (0)) (non_consts ([0: ?, *]))>]))
+           (region
+             (letrec
+               (loop
+                  (function[L] {nlocal = 1} i[value<int>]
+                    : (consts (0))
+                       (non_consts ([0: ?,
+                                     value<
+                                      (consts (0)) (non_consts ([0: ?, *]))>]))
+                    (if (%int_notequal i 0)
+                      (makeblock 0 (?,value<
+                                       (consts (0))
+                                        (non_consts ([0: ?,
+                                                      value<
+                                                       (consts (0))
+                                                        (non_consts (
+                                                        [0: ?, *]))>]))>)
+                        (apply[yielding] f i)
+                        (apply[yielding] loop (%int_sub i 1)))
+                      0)))
+               (applytail (field_imm 10 (global Stdlib__List!))
+                 (apply[yielding] loop i))))))
+      (makeblock 0 map init)))
+|}]
 [%%expect.type {|
 module List :
   sig
@@ -86,6 +172,32 @@ let f (l : int list) =
        also unyielding *)
     let (_ : int list) = List.map (fun x -> x + 7) l in
     List.map (fun x -> yield y; x + 4) l) [@nontail]
+[%%expect.lambda {|
+f =
+  (function {nlocal = 0}
+    l[value<
+       (consts (0))
+        (non_consts ([0: value<int>,
+                      value<(consts (0)) (non_consts ([0: value<int>, *]))>]))>]
+    : (consts (0))
+       (non_consts ([0: value<int>,
+                     value<(consts (0)) (non_consts ([0: value<int>, *]))>]))
+    (applynontail (field_imm 0 Yielding)
+      (function {nlocal = 0} y
+        : (consts (0))
+           (non_consts ([0: value<int>,
+                         value<
+                          (consts (0)) (non_consts ([0: value<int>, *]))>]))
+        (region
+          (seq
+            (apply[yielding] (field_imm 0 List)
+              (function[L] {nlocal = 1} x[value<int>] : int (%int_add x 7))
+              l)
+            (applytail[yielding] (field_imm 0 List)
+              (function {nlocal = 0} x[value<int>] : int
+                (seq (apply[yielding] yield y) (%int_add x 4)))
+              l))))))
+|}]
 [%%expect.type {|
 val f : int list -> int list
 |}]
@@ -103,6 +215,31 @@ let () =
     (* CR aspsmith: It would be nice if the application of List.init here were
        also unyielding *)
     ignore (List.init (fun _ -> don't_yield ()) 10))
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (region
+        (let
+          (do_yield =
+             (function[L] {nlocal = 1} param[value<int>] : int
+               (applynontail[yielding] yield y))
+           don't_yield =
+             (function[L] {nlocal = 1} param[value<int>] never_inline : int
+               (opaque 0)))
+          (seq (apply[yielding] do_yield 0) (apply don't_yield 0)
+            (apply[yielding] do_yield 0)
+            (ignore
+              (apply[yielding] (field_imm 1 List)
+                (function[L] {nlocal = 1} param[value<int>] : int
+                  (apply[yielding] do_yield 0))
+                10))
+            (ignore
+              (apply[yielding] (field_imm 1 List)
+                (function[L] {nlocal = 1} param[value<int>] : int
+                  (apply don't_yield 0))
+                10)))))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -140,6 +277,22 @@ let () =
   let lazy_val = lazy (2 + 2) in
   match lazy_val with
   | lazy n -> assert (n = 4)
+[%%expect.lambda {|
+*match* =
+  (let
+    (lazy_val =
+       (makelazyblock
+         (function {nlocal = 0} param[value<int>] (%int_add 2 2)))
+     n =?
+       (let (tag =a[value<int>] (caml_obj_tag lazy_val))
+         (if (%int_equal tag 250) (field_mut 0 lazy_val)
+           (if (|| (%int_equal tag 246) (%int_equal tag 244))
+             (apply (field_imm 1 (global CamlinternalLazy!))
+               (opaque lazy_val) never_inline)
+             lazy_val))))
+    (if (%eq n 4) 0
+      (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 4 14]))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -165,6 +318,16 @@ and B : sig val g : int -> int end
 let f x =
   let rec l = (let v = lazy x in v) in
   l
+[%%expect.lambda {|
+f =
+  (function {nlocal = 0} x
+    (let (l =? (caml_alloc_dummy_lazy 0))
+      (seq
+        (caml_update_dummy_lazy l
+          (apply (field_imm 3 (global CamlinternalLazy!))
+            (makeforwardblock x)))
+        l)))
+|}]
 [%%expect.type {|
 val f : 'a -> 'a lazy_t
 |}]
@@ -230,6 +393,31 @@ let (_ : int) =
     f y 5
   end
 ;;
+[%%expect.lambda {|
+ =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (let
+        (letrec_function_context =? (caml_alloc_dummy 1)
+         h =? (caml_alloc_dummy 2))
+        (letrec
+          (f
+             (function {nlocal = 2} y? x[value<int>] stub : int
+               (apply[yielding] (field_imm 0 letrec_function_context) y x)))
+          (seq
+            (caml_update_dummy letrec_function_context
+              (let
+                (g =
+                   (function {nlocal = 2} y? x[value<int>] : int
+                     (if (%int_lessequal x 0) 0
+                       (apply[yielding] (field_imm 1 h) y (%int_sub x 1)))))
+                (makeblock 0 g)))
+            (caml_update_dummy h
+              (makeblock 0 3505894
+                (function {nlocal = 2} y? x[value<int>] : int
+                  (apply[yielding] f y x))))
+            (apply[yielding] f y 5))))))
+|}]
 [%%expect.type {|
 - : int
 |}]
@@ -252,6 +440,32 @@ let (_ : int) =
       `Foo (fun x -> yield y; f x)
     in
     f 5)
+[%%expect.lambda {|
+ =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (let
+        (letrec_function_context =? (caml_alloc_dummy 1)
+         h =? (caml_alloc_dummy 2))
+        (letrec
+          (f
+             (function {nlocal = 0} x[value<int>] stub : int
+               (apply[yielding] (field_imm 0 letrec_function_context) x)))
+          (seq
+            (caml_update_dummy letrec_function_context
+              (let
+                (g =
+                   (function {nlocal = 0} x[value<int>] : int
+                     (seq (apply[yielding] yield y)
+                       (if (%int_lessequal x 0) 0
+                         (apply[yielding] (field_imm 1 h) (%int_sub x 1))))))
+                (makeblock 0 g)))
+            (caml_update_dummy h
+              (makeblock 0 3505894
+                (function {nlocal = 0} x[value<int>] : int
+                  (seq (apply[yielding] yield y) (apply[yielding] f x)))))
+            (apply[yielding] f 5))))))
+|}]
 [%%expect.type {|
 - : int
 |}]
@@ -269,6 +483,30 @@ let () =
     and h = `Foo (fun yarg -> yield yarg)
     in
     f y)
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (let
+        (letrec_function_context =? (caml_alloc_dummy 1)
+         h =? (caml_alloc_dummy 2))
+        (letrec
+          (f
+             (function {nlocal = 0} yarg stub : int
+               (apply[yielding] (field_imm 0 letrec_function_context) yarg)))
+          (seq
+            (caml_update_dummy letrec_function_context
+              (let
+                (g =
+                   (function {nlocal = 0} yarg : int
+                     (apply[yielding] (field_imm 1 h) yarg)))
+                (makeblock 0 g)))
+            (caml_update_dummy h
+              (makeblock 0 3505894
+                (function {nlocal = 0} yarg : int
+                  (apply[yielding] yield yarg))))
+            (apply[yielding] f y))))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -277,8 +515,16 @@ let () =
    functor closes over nothing yielding (its own mode) and is given no
    yielding argument (the argument's mode) -- as here. *)
 module F (X : sig val n : int end) = struct let m = X.n + 1 end
+[%%expect.lambda {|
+F =
+  (function {nlocal = 0} X is_a_functor never_loop
+    (let (m =[value<int>] (%int_add (field_imm 0 X) 1)) (makeblock 0 m)))
+|}]
 module N = struct let n = 41 end
 module R = F(N)
+[%%expect.lambda {|
+R = (apply (field_imm 0 include) N)
+|}]
 [%%expect.type {|
 module R : sig val m : int end
 |}]
@@ -289,6 +535,15 @@ module R : sig val m : int end
 module Yf (X : sig val f : unit -> unit end @ yielding) = struct
   let g () = X.f ()
 end
+[%%expect.lambda {|
+Yf =
+  (function {nlocal = 0} X is_a_functor never_loop
+    (let
+      (g =
+         (function {nlocal = 0} param[value<int>] : int
+           (apply[yielding] (field_imm 0 X) 0)))
+      (makeblock 0 g)))
+|}]
 [%%expect.type {|
 module Yf :
   functor (X : sig val f : unit -> unit end @ yielding) ->
@@ -298,6 +553,20 @@ let () =
   Yielding.with_ (fun y ->
     let module R = Yf (struct let f () = yield y end) in
     R.g ())
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (let
+        (R =
+           (apply[yielding] Yf
+             (let
+               (f =
+                  (function {nlocal = 0} param[value<int>] : int
+                    (apply[yielding] yield y)))
+               (makeblock 0 f))))
+        (apply[yielding] (field_imm 0 R) 0))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -307,9 +576,19 @@ let () =
    against. (The body call [R.g ()] still may yield, since [R]'s result mode is
    yielding.) *)
 module M = struct let f () = () end
+[%%expect.lambda {|
+M =
+  (let (f = (function {nlocal = 0} param[value<int>] : int 0))
+    (makeblock 0 f))
+|}]
 let h () =
   let module R = Yf (M) in
   R.g ()
+[%%expect.lambda {|
+h =
+  (function {nlocal = 0} param[value<int>] : int
+    (let (R = (apply Yf M)) (apply[yielding] (field_imm 0 R) 0)))
+|}]
 [%%expect.type {|
 val h : unit -> unit
 |}]
@@ -318,6 +597,15 @@ val h : unit -> unit
 module Uf (X : sig val f : unit -> unit end) = struct
   let g () = X.f ()
 end
+[%%expect.lambda {|
+Uf =
+  (function {nlocal = 0} X is_a_functor never_loop
+    (let
+      (g =
+         (function {nlocal = 0} param[value<int>] : int
+           (apply (field_imm 0 X) 0)))
+      (makeblock 0 g)))
+|}]
 let () =
   Yielding.with_ (fun y ->
     let module R = Uf (struct let f () = yield y end) in
@@ -352,6 +640,23 @@ let () =
     let module R2 = Cf (M) in
     R1.g ();
     R2.g ())
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (let
+        (Cf =
+           (function {nlocal = 0} X is_a_functor never_loop
+             (let
+               (g =
+                  (function {nlocal = 0} param[value<int>] : int
+                    (seq (apply (field_imm 0 X) 0) (apply[yielding] yield y))))
+               (makeblock 0 g)))
+         R1 = (apply[yielding] Cf M)
+         R2 = (apply[yielding] Cf M))
+        (seq (apply[yielding] (field_imm 0 R1) 0)
+          (apply[yielding] (field_imm 0 R2) 0)))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -362,6 +667,16 @@ let () =
     let module M = struct let () = yield y end in
     let module _ = M in
     ())
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (let
+        (M =
+           (let (*match* =[value<int>] (apply[yielding] yield y))
+             (makeblock 0)))
+        0)))
+|}]
 [%%expect.type {|
 |}]
 
@@ -449,6 +764,9 @@ Error: The value "y" is "yielding"
    [m self] -- the [super#m] call -- carry no [yielding] marker.) *)
 class c = object method m = 0 end
 let mk () = new c
+[%%expect.lambda {|
+mk = (function {nlocal = 0} param[value<int>] (apply (field_mut 0 c) 0))
+|}]
 class d = object inherit c as super method n = super#m end
 [%%expect.type {|
 class d : object method m : int method n : int end
@@ -460,6 +778,9 @@ class d : object method m : int method n : int end
    when the operator's parameter modes are unyielding (the default). *)
 external ( |> ) : 'a -> ('a -> 'b) -> 'b = "%revapply"
 let std_pipe = ( |> )
+[%%expect.lambda {|
+std_pipe = (function {nlocal = 0} prim prim stub (apply prim prim))
+|}]
 [%%expect.type {|
 val std_pipe : 'a -> ('a -> 'b) -> 'b
 |}]
@@ -470,6 +791,10 @@ val std_pipe : 'a -> ('a -> 'b) -> 'b
 external pipe_y :
   'a @ yielding -> ('a @ yielding -> 'b) @ yielding -> 'b = "%revapply"
 let yielding_pipe = pipe_y
+[%%expect.lambda {|
+yielding_pipe =
+  (function {nlocal = 0} prim prim stub (apply[yielding] prim prim))
+|}]
 [%%expect.type {|
 val yielding_pipe : 'a @ yielding -> ('a @ yielding -> 'b) @ yielding -> 'b
 |}]
@@ -484,6 +809,11 @@ end
 module F (M : S) = struct
   let y = M.x
 end
+[%%expect.lambda {|
+F =
+  (function {nlocal = 0} M is_a_functor never_loop
+    (let (y = (field_imm 0 M)) (makeblock 0 y)))
+|}]
 module M = struct
   type t = int
   let x = 42
@@ -499,6 +829,15 @@ module M : sig type t = int val x : int val y : int end
 module Gf (X : sig val f : unit -> unit end @ yielding) = struct
   let g () = X.f ()
 end
+[%%expect.lambda {|
+Gf =
+  (function {nlocal = 0} X is_a_functor never_loop
+    (let
+      (g =
+         (function {nlocal = 0} param[value<int>] : int
+           (apply[yielding] (field_imm 0 X) 0)))
+      (makeblock 0 g)))
+|}]
 let () =
   Yielding.with_ (fun y ->
     let module M = struct
@@ -506,6 +845,20 @@ let () =
       include functor Gf
     end in
     M.g ())
+[%%expect.lambda {|
+*match* =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (let
+        (M =
+           (let
+             (f =
+                (function {nlocal = 0} param[value<int>] : int
+                  (apply[yielding] yield y))
+              include = (apply[yielding] Gf (makeblock 0 f)))
+             (makeblock 0 f (field_imm 0 include))))
+        (apply[yielding] (field_imm 1 M) 0))))
+|}]
 [%%expect.type {|
 |}]
 
@@ -520,13 +873,25 @@ val o : < m : int -> int; uses : Yielding.t @ yielding -> int >
 |}]
 
 let bare = o#m
+[%%expect.lambda {|
+bare = (sendcache o 109 method_cache 1)
+|}]
 let applied = o#m 3
+[%%expect.lambda {|
+applied = (sendcache o 109 method_cache 1 3)
+|}]
 [%%expect.type {|
 val applied : int
 |}]
 
 (* Passing a yielding argument makes the send yielding *)
 let (_ : int) = Yielding.with_ (fun y -> o#uses y)
+[%%expect.lambda {|
+ =
+  (apply (field_imm 0 Yielding)
+    (function {nlocal = 0} y : int
+      (sendcache[yielding] o -844262836 method_cache 0 y)))
+|}]
 [%%expect.type {|
 - : int
 |}]
