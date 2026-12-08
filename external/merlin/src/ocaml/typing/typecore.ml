@@ -9237,36 +9237,8 @@ and type_expect_
       re { exp with exp_extra =
              (Texp_poly cty, loc, sexp.pexp_attributes) :: exp.exp_extra }
   | Pexp_newtype(name, jkind, sbody) ->
-<<<<<<< Merlin:tmp-lpoly-rename2
     type_newtype_expr ~loc ~env ~expected_mode ~rue ~attributes:sexp.pexp_attributes
-      ~lpoly_params name jkind sbody
-||||||| Compiler:last-imported
-      let body, ety, id, uid =
-        type_newtype env name jkind ~lpoly_param:lpoly_params (fun env ->
-          let expr = type_exp ~lpoly_params env expected_mode sbody in
-          expr, expr.exp_type)
-      in
-      (* non-expansive if the body is non-expansive, so we don't introduce
-         any new extra node in the typed AST. *)
-      rue { body with exp_loc = loc; exp_type = ety;
-            exp_extra =
-            (Texp_newtype (id, name, jkind, uid),
-             loc, sexp.pexp_attributes) :: body.exp_extra
-          }
-=======
-      let body, ety, id, uid =
-        type_newtype env name jkind ~is_lpoly (fun env ->
-          let expr = type_exp ~is_lpoly env expected_mode sbody in
-          expr, expr.exp_type)
-      in
-      (* non-expansive if the body is non-expansive, so we don't introduce
-         any new extra node in the typed AST. *)
-      rue { body with exp_loc = loc; exp_type = ety;
-            exp_extra =
-            (Texp_newtype (id, name, jkind, uid),
-             loc, sexp.pexp_attributes) :: body.exp_extra
-          }
->>>>>>> Compiler:HEAD
+      ~is_lpoly name jkind sbody
   | Pexp_pack (m, optyp) ->
       begin match optyp with
       | Some ptyp ->
@@ -10087,11 +10059,11 @@ and type_newtype
 
 (** [type_newtype] where the "body" is just an expression. *)
 and type_newtype_expr
-    ~loc ~env ~expected_mode ~rue ~attributes ~lpoly_params name
+    ~loc ~env ~expected_mode ~rue ~attributes ~is_lpoly name
     jkind_annot_opt sbody =
   let body, ety, id, uid =
-    type_newtype env name jkind_annot_opt ~lpoly_param:lpoly_params (fun env ->
-      let expr = type_exp ~lpoly_params env expected_mode sbody in
+    type_newtype env name jkind_annot_opt ~is_lpoly (fun env ->
+      let expr = type_exp ~is_lpoly env expected_mode sbody in
       expr, expr.exp_type)
   in
   rue { body with exp_loc = loc; exp_type = ety;
