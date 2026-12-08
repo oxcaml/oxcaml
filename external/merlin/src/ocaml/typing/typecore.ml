@@ -7336,10 +7336,78 @@ let add_zero_alloc_attribute expr attributes =
     end
   | _ -> expr
 
-let rec type_exp ?recarg ?(overwrite=No_overwrite) ?is_lpoly env
-    expected_mode sexp =
+(* Checks that [exp], the body of [stack_ exp] typed with [expected_mode],
+   allocates on the stack. *)
+let check_stack_expr ~loc ~env expected_mode exp =
+  let always_heap category =
+    Error.log_and_raise exp.exp_loc env (Always_heap_allocation category)
+  in
+  let always_static category =
+    Error.log_and_raise exp.exp_loc env (Always_static_allocation category)
+  in
+  begin match exp.exp_desc with
+  | Texp_function { locality_mode; _} | Texp_tuple (_, locality_mode)
+  | Texp_construct (_, _, _, _, Some locality_mode)
+  | Texp_variant (_, Some (_, locality_mode))
+  | Texp_record {locality_mode = Some locality_mode; _}
+  | Texp_array (_, _, _, locality_mode)
+  | Texp_field { boxing = Boxing (locality_mode, _); _ } ->
+    begin
+      submode ~loc ~env
+        With_regionality.(of_const ~hint_comonadic:Stack_expression
+          { Const.min with areality = Local })
+        expected_mode;
+      Typedtree.locality_mode_r_submode_err (exp.exp_loc, Allocation)
+        (Locality.of_const ~hint:Stack_expression Local)
+        locality_mode
+    end
+  | Texp_list_comprehension _ -> always_heap List_comprehension
+  | Texp_array_comprehension _ -> always_heap Array_comprehension
+  | Texp_new _ -> always_heap Object
+  | Texp_override _ -> always_heap Object
+  | Texp_lazy _ -> always_heap Lazy
+  | Texp_object _ -> always_heap Object
+  | Texp_pack _ -> always_heap Module
+  | Texp_constant _ -> always_static Constant
+  | Texp_src_pos -> always_static Src_pos
+  | Texp_unboxed_unit -> always_static Unboxed_unit
+  | Texp_unboxed_bool _ -> always_static Unboxed_bool
+  | Texp_apply({ exp_desc =
+      Texp_ident { desc = {val_kind = Val_prim _}; _ }}, _, _, _, _, _)
+      (* [stack_ (prim foo)] will be checked by [transl_primitive_application]. *)
+      (* CR zqian: Move/Copy [Lambda.primitive_may_allocate] to [typing], then we can
+      check primitive allocation here, and also improve the logic in [type_ident]. *)
+      ->
+      submode ~loc ~env
+        (With_regionality.min_with_comonadic Areality Regionality.local)
+        expected_mode;
+  | _ ->
+    Error.log_or_raise exp.exp_loc env Not_allocation
+  end;
+  let exp_extra = (Texp_stack, loc, []) :: exp.exp_extra in
+  {exp with exp_extra}
+
+(* Runs [type_sexp], which types [sexp], in the scope of [sexp]'s warning
+   attributes, recovering from typing errors when that is enabled. *)
+let with_type_expect_recovery env sexp ty_expected_explained type_sexp =
+  let save_part =
+    if !Clflags.typing_recovery then None
+    else Some (fun e -> Cmt_format.Partial_expression e)
+  in
+  Typing_recovery_state.with_saved_types ?save_part (fun () ->
+      try Builtin_attributes.warning_scope sexp.pexp_attributes type_sexp
+      with exn when !Clflags.typing_recovery
+                 && Typing_recovery.is_recoverable exn ->
+        Typing_recovery.erroneous_type_register ty_expected_explained.ty;
+        let loc = sexp.pexp_loc in
+        create_typing_recovery_error_node loc env ty_expected_explained.ty
+          ~attributes:(Typing_recovery_state.recovery_attributes
+                         sexp.pexp_attributes)
+    )
+
+let rec type_exp ?recarg ?(overwrite=No_overwrite) env expected_mode sexp =
   (* We now delegate everything to type_expect *)
-  type_expect ?recarg ~overwrite ?is_lpoly env expected_mode sexp
+  type_expect ?recarg ~overwrite env expected_mode sexp
     (mk_expected (newvar (Jkind.Builtin.any ~why:Dummy_jkind)))
 
 (* Typing of an expression with an expected type.
@@ -7353,31 +7421,14 @@ and check_layout_args_empty ~loc ~env layout_args ctx =
   if not (List.is_empty layout_args) then
     Error.log_and_raise loc env (Layout_poly_inst_not_yet_supported ctx)
 
-and type_expect ?recarg ?(overwrite=No_overwrite) ?is_lpoly env
+and type_expect ?recarg ?(overwrite=No_overwrite) env
       (expected_mode : expected_mode) sexp ty_expected_explained =
-  let save_part =
-    if !Clflags.typing_recovery then None
-    else Some (fun e -> Cmt_format.Partial_expression e)
-  in
-  Typing_recovery_state.with_saved_types ?save_part (fun () ->
-      try
-        Builtin_attributes.warning_scope sexp.pexp_attributes
-          (fun () ->
-             type_expect_ ?recarg ~overwrite ?is_lpoly env expected_mode
-               sexp ty_expected_explained)
-      with exn when !Clflags.typing_recovery
-                 && Typing_recovery.is_recoverable exn ->
-        Typing_recovery.erroneous_type_register ty_expected_explained.ty;
-        let loc = sexp.pexp_loc in
-        create_typing_recovery_error_node loc env ty_expected_explained.ty
-          ~attributes:(Typing_recovery_state.recovery_attributes
-                         sexp.pexp_attributes)
-    )
+  with_type_expect_recovery env sexp ty_expected_explained (fun () ->
+    type_expect_ ?recarg ~overwrite env expected_mode sexp
+      ty_expected_explained)
 
-(* Locally abstract types bound by a [let poly_] are given layout variables;
-   [is_lpoly] tracks whether that applies. *)
 and type_expect_
-    ?(recarg=Rejected) ?(overwrite=No_overwrite) ?(is_lpoly=false)
+    ?(recarg=Rejected) ?(overwrite=No_overwrite)
     env (expected_mode : expected_mode) sexp ty_expected_explained =
   let { ty = ty_expected; explanation } = ty_expected_explained in
   let loc = sexp.pexp_loc in
@@ -8006,8 +8057,7 @@ and type_expect_
         exp_env = env }
   | Pexp_function (params, body_constraint, body) ->
       type_n_ary_function ~loc ~env ~expected_mode ~ty_expected ~explanation
-        ~attributes:sexp.pexp_attributes ~is_lpoly
-        (params, body_constraint, body)
+        ~attributes:sexp.pexp_attributes (params, body_constraint, body)
   | Pexp_apply
       ({ pexp_desc = Pexp_extension({ txt }, PStr []) },
        [Nolabel, sbody]) when is_exclave_extension_node txt ->
@@ -8818,74 +8868,16 @@ and type_expect_
         exp_type = instance Predef.type_unit;
         exp_attributes = sexp.pexp_attributes;
         exp_env = env }
-  | Pexp_constraint (sarg, None, modes) ->
-      let modes = Typemode.transl_mode_annots modes in
-      let expected_mode =
-        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
-      in
-      let exp =
-        type_expect ~is_lpoly env expected_mode sarg
-          (mk_expected ty_expected ?explanation)
-      in
-      { exp with exp_loc = loc
-      ; exp_extra = (Texp_mode modes, loc, []) :: exp.exp_extra
-      }
-  | Pexp_constraint (sarg, Some sty, []) ->
-      let (ty, exp_extra) =
-        type_constraint
-          env
-          sty
-          Mode.With_locality.Const.legacy
-      in
-      let ty' = instance ty in
-      let error_message_attr_opt =
-        Builtin_attributes.error_message_attr sexp.pexp_attributes in
-      let explanation = Option.map (fun msg -> Error_message_attr msg)
-                          error_message_attr_opt in
-      let arg =
-        type_argument ~overwrite ~is_lpoly ?explanation env expected_mode
-          sarg ty (instance ty)
-      in
-      rue {
-        exp_desc = arg.exp_desc;
-        exp_loc = arg.exp_loc;
-        exp_type = ty';
-        exp_attributes = arg.exp_attributes;
-        exp_env = env;
-        exp_extra = (exp_extra, loc, sexp.pexp_attributes) :: arg.exp_extra;
-      }
-  | Pexp_constraint (sarg, Some sty, modes) ->
-      let modes = Typemode.transl_mode_annots modes in
-      let (ty, exp_extra) =
-        let mode_with_locality =
-          Mode.With_locality.Const.Option.value
-            (Mode.Const.apply_implications modes.mode_modes)
-            ~default:Mode.With_locality.Const.legacy
-        in
-        type_constraint env sty mode_with_locality
-      in
-      let expected_mode =
-        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
-      in
-      let ty' = instance ty in
-      let error_message_attr_opt =
-        Builtin_attributes.error_message_attr sexp.pexp_attributes in
-      let explanation = Option.map (fun msg -> Error_message_attr msg)
-                          error_message_attr_opt in
-      let arg =
-        type_argument ~overwrite ~is_lpoly ?explanation env expected_mode
-          sarg ty (instance ty)
-      in
-      rue {
-        exp_desc = arg.exp_desc;
-        exp_loc = arg.exp_loc;
-        exp_type = ty';
-        exp_attributes = arg.exp_attributes;
-        exp_env = env;
-        exp_extra =
-          (Texp_mode modes, loc, []) ::
-          (exp_extra, loc, sexp.pexp_attributes) :: arg.exp_extra;
-      }
+  | Pexp_constraint (sarg, sty, modes) ->
+      type_constraint_expr ~loc ~env ~expected_mode ~ty_expected ~explanation
+        ~attributes:sexp.pexp_attributes ~rue
+        ~type_expect:(fun env expected_mode sarg ty_expected_explained ->
+          type_expect env expected_mode sarg ty_expected_explained)
+        ~type_argument:(fun ~explanation env expected_mode sarg ty_expected'
+                          ty_expected ->
+          type_argument ~overwrite ?explanation env expected_mode sarg
+            ty_expected' ty_expected)
+        sarg sty modes
   | Pexp_coerce(sarg, sty, sty') ->
       let arg, ty', exp_extra =
         type_coerce (expression_constraint sarg) env expected_mode loc sty sty'
@@ -9237,8 +9229,36 @@ and type_expect_
       re { exp with exp_extra =
              (Texp_poly cty, loc, sexp.pexp_attributes) :: exp.exp_extra }
   | Pexp_newtype(name, jkind, sbody) ->
+<<<<<<< Merlin:tmp-lpoly-companion2
     type_newtype_expr ~loc ~env ~expected_mode ~rue ~attributes:sexp.pexp_attributes
       ~is_lpoly name jkind sbody
+||||||| Compiler:last-imported
+      let body, ety, id, uid =
+        type_newtype env name jkind ~is_lpoly (fun env ->
+          let expr = type_exp ~is_lpoly env expected_mode sbody in
+          expr, expr.exp_type)
+      in
+      (* non-expansive if the body is non-expansive, so we don't introduce
+         any new extra node in the typed AST. *)
+      rue { body with exp_loc = loc; exp_type = ety;
+            exp_extra =
+            (Texp_newtype (id, name, jkind, uid),
+             loc, sexp.pexp_attributes) :: body.exp_extra
+          }
+=======
+      let body, ety, id, uid =
+        type_newtype env name jkind (fun env ->
+          let expr = type_exp env expected_mode sbody in
+          expr, expr.exp_type)
+      in
+      (* non-expansive if the body is non-expansive, so we don't introduce
+         any new extra node in the typed AST. *)
+      rue { body with exp_loc = loc; exp_type = ety;
+            exp_extra =
+            (Texp_newtype (id, name, jkind, uid),
+             loc, sexp.pexp_attributes) :: body.exp_extra
+          }
+>>>>>>> Compiler:HEAD
   | Pexp_pack (m, optyp) ->
       begin match optyp with
       | Some ptyp ->
@@ -9574,56 +9594,8 @@ and type_expect_
            exp_attributes = sexp.pexp_attributes;
            exp_env = env }
   | Pexp_stack e ->
-      let exp =
-        type_expect ~is_lpoly env expected_mode e ty_expected_explained
-      in
-      let always_heap category =
-        Error.log_and_raise exp.exp_loc env (Always_heap_allocation category)
-      in
-      let always_static category =
-        Error.log_and_raise exp.exp_loc env (Always_static_allocation category)
-      in
-      begin match exp.exp_desc with
-      | Texp_function { locality_mode; _} | Texp_tuple (_, locality_mode)
-      | Texp_construct (_, _, _, _, Some locality_mode)
-      | Texp_variant (_, Some (_, locality_mode))
-      | Texp_record {locality_mode = Some locality_mode; _}
-      | Texp_array (_, _, _, locality_mode)
-      | Texp_field { boxing = Boxing (locality_mode, _); _ } ->
-        begin
-          submode ~loc ~env
-            With_regionality.(of_const ~hint_comonadic:Stack_expression
-              { Const.min with areality = Local })
-            expected_mode;
-          Typedtree.locality_mode_r_submode_err (exp.exp_loc, Allocation)
-            (Locality.of_const ~hint:Stack_expression Local)
-            locality_mode
-        end
-      | Texp_list_comprehension _ -> always_heap List_comprehension
-      | Texp_array_comprehension _ -> always_heap Array_comprehension
-      | Texp_new _ -> always_heap Object
-      | Texp_override _ -> always_heap Object
-      | Texp_lazy _ -> always_heap Lazy
-      | Texp_object _ -> always_heap Object
-      | Texp_pack _ -> always_heap Module
-      | Texp_constant _ -> always_static Constant
-      | Texp_src_pos -> always_static Src_pos
-      | Texp_unboxed_unit -> always_static Unboxed_unit
-      | Texp_unboxed_bool _ -> always_static Unboxed_bool
-      | Texp_apply({ exp_desc =
-          Texp_ident { desc = {val_kind = Val_prim _}; _ }}, _, _, _, _, _)
-          (* [stack_ (prim foo)] will be checked by [transl_primitive_application]. *)
-          (* CR zqian: Move/Copy [Lambda.primitive_may_allocate] to [typing], then we can
-          check primitive allocation here, and also improve the logic in [type_ident]. *)
-          ->
-          submode ~loc ~env
-            (With_regionality.min_with_comonadic Areality Regionality.local)
-            expected_mode;
-      | _ ->
-        Error.log_or_raise exp.exp_loc env Not_allocation
-      end;
-      let exp_extra = (Texp_stack, loc, []) :: exp.exp_extra in
-      {exp with exp_extra}
+      let exp = type_expect env expected_mode e ty_expected_explained in
+      check_stack_expr ~loc ~env expected_mode exp
   | Pexp_comprehension comp ->
       Language_extension.assert_enabled ~loc Comprehensions ();
       type_comprehension_expr
@@ -9998,6 +9970,140 @@ and type_constraint_expect
   unify_exp_types loc env ty (instance ty_expected);
   ret, ty, exp_extra
 
+(* Types the right-hand side of a non-recursive [let poly_] function, giving
+   its unannotated locally abstract type parameters layout variables. It looks
+   through the same expressions as [sexp_is_fun] in [type_let]. *)
+and type_lpoly_function env (expected_mode : expected_mode) sexp
+      ty_expected_explained =
+  with_type_expect_recovery env sexp ty_expected_explained (fun () ->
+    let { ty = ty_expected; explanation } = ty_expected_explained in
+    let loc = sexp.pexp_loc in
+    let rue exp =
+      with_explanation explanation (fun () ->
+        unify_exp ~sexp env (re exp) (instance ty_expected));
+      exp
+    in
+    match sexp.pexp_desc with
+    | Pexp_function (params, body_constraint, body) ->
+        type_n_ary_function ~loc ~env ~expected_mode ~ty_expected ~explanation
+          ~attributes:sexp.pexp_attributes ~is_lpoly:true
+          (params, body_constraint, body)
+    | Pexp_newtype (name, jkind, sbody) ->
+        let body, ety, id, uid =
+          type_newtype env name jkind ~jkind_default:`Sort (fun env ->
+            let expr =
+              type_lpoly_function env expected_mode sbody
+                (mk_expected (newvar (Jkind.Builtin.any ~why:Dummy_jkind)))
+            in
+            expr, expr.exp_type)
+        in
+        rue { body with exp_loc = loc; exp_type = ety;
+              exp_extra =
+              (Texp_newtype (id, name, jkind, uid),
+               loc, sexp.pexp_attributes) :: body.exp_extra
+            }
+    | Pexp_constraint (sarg, sty, modes) ->
+        type_constraint_expr ~loc ~env ~expected_mode ~ty_expected ~explanation
+          ~attributes:sexp.pexp_attributes ~rue
+          ~type_expect:type_lpoly_function ~type_argument:type_lpoly_argument
+          sarg sty modes
+    | Pexp_stack e ->
+        let exp =
+          type_lpoly_function env expected_mode e ty_expected_explained
+        in
+        check_stack_expr ~loc ~env expected_mode exp
+    | _ -> type_expect_ env expected_mode sexp ty_expected_explained)
+
+(* [type_argument] for the argument of a type constraint in
+   [type_lpoly_function]. [type_argument] types an argument that isn't inferred
+   with [type_expect] and then unifies, so we do the same with
+   [type_lpoly_function]. An inferred argument may be eta-expanded, so we leave
+   it to [type_argument]. *)
+and type_lpoly_argument ~explanation env mode sarg ty_expected' ty_expected =
+  if is_inferred sarg then
+    type_argument ~overwrite:No_overwrite ?explanation env mode sarg
+      ty_expected' ty_expected
+  else begin
+    let mode = expect_mode_cross env ty_expected' mode in
+    let texp =
+      type_lpoly_function env mode sarg (mk_expected ?explanation ty_expected')
+    in
+    unify_exp ~sexp:sarg env texp ty_expected;
+    texp
+  end
+
+(* Typing of [Pexp_constraint (sarg, sty, modes)]. [type_expect] types [sarg]
+   when there is no type annotation, and [type_argument] when there is. *)
+and type_constraint_expr ~loc ~env ~expected_mode ~ty_expected ~explanation
+      ~attributes ~rue ~type_expect ~type_argument sarg sty modes =
+  match sty, modes with
+  | None, modes ->
+      let modes = Typemode.transl_mode_annots modes in
+      let expected_mode =
+        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
+      in
+      let exp =
+        type_expect env expected_mode sarg
+          (mk_expected ty_expected ?explanation)
+      in
+      { exp with exp_loc = loc
+      ; exp_extra = (Texp_mode modes, loc, []) :: exp.exp_extra
+      }
+  | Some sty, [] ->
+      let (ty, exp_extra) =
+        type_constraint
+          env
+          sty
+          Mode.With_locality.Const.legacy
+      in
+      let ty' = instance ty in
+      let error_message_attr_opt =
+        Builtin_attributes.error_message_attr attributes in
+      let explanation = Option.map (fun msg -> Error_message_attr msg)
+                          error_message_attr_opt in
+      let arg =
+        type_argument ~explanation env expected_mode sarg ty (instance ty)
+      in
+      rue {
+        exp_desc = arg.exp_desc;
+        exp_loc = arg.exp_loc;
+        exp_type = ty';
+        exp_attributes = arg.exp_attributes;
+        exp_env = env;
+        exp_extra = (exp_extra, loc, attributes) :: arg.exp_extra;
+      }
+  | Some sty, modes ->
+      let modes = Typemode.transl_mode_annots modes in
+      let (ty, exp_extra) =
+        let mode_with_locality =
+          Mode.With_locality.Const.Option.value
+            (Mode.Const.apply_implications modes.mode_modes)
+            ~default:Mode.With_locality.Const.legacy
+        in
+        type_constraint env sty mode_with_locality
+      in
+      let expected_mode =
+        type_expect_mode ~loc ~env ~modes:modes.mode_modes expected_mode
+      in
+      let ty' = instance ty in
+      let error_message_attr_opt =
+        Builtin_attributes.error_message_attr attributes in
+      let explanation = Option.map (fun msg -> Error_message_attr msg)
+                          error_message_attr_opt in
+      let arg =
+        type_argument ~explanation env expected_mode sarg ty (instance ty)
+      in
+      rue {
+        exp_desc = arg.exp_desc;
+        exp_loc = arg.exp_loc;
+        exp_type = ty';
+        exp_attributes = arg.exp_attributes;
+        exp_env = env;
+        exp_extra =
+          (Texp_mode modes, loc, []) ::
+          (exp_extra, loc, attributes) :: arg.exp_extra;
+      }
+
 (** Typecheck the body of a newtype. The "body" of a newtype may be:
     - an expression
     - a suffix of function parameters together with a function body
@@ -10010,16 +10116,17 @@ and type_constraint_expect
       by the user.
 *)
 and type_newtype
-  : type a. _ -> _ -> _ -> is_lpoly:bool -> (Env.t -> a * type_expr)
-    -> a * type_expr * Ident.t * Uid.t =
-  fun env { txt = name; loc = name_loc } jkind_annot_opt ~is_lpoly
-    type_body ->
+  : type a. _ -> _ -> _ -> ?jkind_default:[ `Value | `Sort ]
+    -> (Env.t -> a * type_expr) -> a * type_expr * Ident.t * Uid.t =
+  fun env { txt = name; loc = name_loc } jkind_annot_opt
+    ?(jkind_default = `Value) type_body ->
   let jkind =
     let default =
-      if is_lpoly then
-        Jkind.of_new_sort ~why:(Unannotated_newtype name)
-          ~level:(get_current_level ())
-      else Jkind.Builtin.value ~why:Univar
+      match jkind_default with
+      | `Value -> Jkind.Builtin.value ~why:Univar
+      | `Sort ->
+          Jkind.of_new_sort ~why:(Unannotated_newtype name)
+            ~level:(get_current_level ())
     in
     Jkind.of_annotation_option_default env ~context:(Newtype_declaration name)
       ~default jkind_annot_opt
@@ -10230,8 +10337,8 @@ and type_function
       let (params, body, newtypes, contains_gadt, fun_alloc_mode, ret_info,
            calling_convention_sorts),
           exp_type, id, uid =
-        type_newtype env newtype_var jkind_annot ~is_lpoly
-          (fun env ->
+        type_newtype env newtype_var jkind_annot
+          ~jkind_default:(if is_lpoly then `Sort else `Value) (fun env ->
           let { function_ = exp_type, params, body;
                 newtypes; params_contain_gadt = contains_gadt;
                 fun_alloc_mode; ret_info; calling_convention_sorts;
@@ -11180,7 +11287,7 @@ and type_label_exp
   if is_poly then check_univars env "field value" arg label.lbl_arg vars;
   (lid, label, {arg with exp_type = instance arg.exp_type})
 
-and type_argument_ ?explanation ?recarg ~overwrite ?is_lpoly env
+and type_argument_ ?explanation ?recarg ~overwrite env
       (mode : expected_mode) sarg ty_expected' ty_expected =
   (* ty_expected' may be generic *)
   let no_labels ty =
@@ -11260,7 +11367,7 @@ and type_argument_ ?explanation ?recarg ~overwrite ?is_lpoly env
               |> expect_mode_cross env ty_expected'
             in
             let expected_mode = {expected_mode with position = RNontail} in
-            type_exp ~overwrite ?is_lpoly env expected_mode sarg)
+            type_exp ~overwrite env expected_mode sarg)
       in
       let rec make_args args ty_fun =
         match get_desc (expand_head env ty_fun) with
@@ -11432,15 +11539,15 @@ and type_argument_ ?explanation ?recarg ~overwrite ?is_lpoly env
       end
   | None ->
       let mode = expect_mode_cross env ty_expected' mode in
-      let texp = type_expect ?recarg ~overwrite ?is_lpoly env mode sarg
+      let texp = type_expect ?recarg ~overwrite env mode sarg
         (mk_expected ?explanation ty_expected') in
       unify_exp ~sexp:sarg env texp ty_expected;
       texp
 
-and type_argument ?explanation ?recarg ~overwrite ?is_lpoly env mode sarg
+and type_argument ?explanation ?recarg ~overwrite env mode sarg
       ty_expected' ty_expected =
   let delayed () =
-    type_argument_ ?explanation ?recarg ~overwrite ?is_lpoly env mode
+    type_argument_ ?explanation ?recarg ~overwrite env mode
       sarg ty_expected' ty_expected
   in
   if !Clflags.typing_recovery then
@@ -12744,12 +12851,14 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
                 in
                 exp, Some vars
             | _ ->
+                let type_expect =
+                  if is_lpoly && not is_recursive && sexp_is_fun sexp
+                  then type_lpoly_function
+                  else (fun env mode sexp ty -> type_expect env mode sexp ty)
+                in
                 let exp =
                   Builtin_attributes.warning_scope pvb_attributes (fun () ->
-                    type_expect
-                      ~is_lpoly:(is_lpoly && not is_recursive
-                                 && sexp_is_fun sexp)
-                      exp_env mode sexp (mk_expected expected_ty))
+                    type_expect exp_env mode sexp (mk_expected expected_ty))
                 in
                 exp, None)
       in
@@ -13114,7 +13223,7 @@ and type_expect_mode
 
 and type_n_ary_function
       ~loc ~env ~(expected_mode : expected_mode) ~ty_expected
-      ~explanation ~attributes ~is_lpoly
+      ~explanation ~attributes ?(is_lpoly = false)
       (params, constraint_, body)
     =
     let in_function = mk_expected (instance ty_expected) ?explanation, loc in
