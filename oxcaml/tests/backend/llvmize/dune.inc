@@ -20,7 +20,7 @@
  (deps const_val.ml const_val_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} const_val.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} const_val.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} const_val_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} const_val.cmx const_val_main.cmx -opaque -o const_val.output.exe))))
 
@@ -61,7 +61,7 @@
   (progn
    (run clang int_ops_stub.c -c -g -O3 -I %{project_root}/runtime)
    (run %{bin:ocamlopt.opt} int_ops_data.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} int_ops.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} int_ops.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} int_ops_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} int_ops_stub.o int_ops_data.cmx int_ops.cmx int_ops_main.cmx -opaque -o int_ops.output.exe))))
 
@@ -101,7 +101,7 @@
  (action
   (progn
    (run %{bin:ocamlopt.opt} gcd_data.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} gcd.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} gcd.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} gcd_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} gcd_data.cmx gcd.cmx gcd_main.cmx -opaque -o gcd.output.exe))))
 
@@ -141,7 +141,7 @@
  (action
   (progn
    (run %{bin:ocamlopt.opt} array_rev_data.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} array_rev.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} array_rev.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} array_rev_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} array_rev_data.cmx array_rev.cmx array_rev_main.cmx -opaque -o array_rev.output.exe))))
 
@@ -180,7 +180,7 @@
  (deps float_ops.ml float_ops_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} float_ops.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} float_ops.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} float_ops_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} float_ops.cmx float_ops_main.cmx -opaque -o float_ops.output.exe))))
 
@@ -219,8 +219,8 @@
  (deps many_args_defn.ml many_args.ml many_args_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} many_args_defn.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} many_args.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} many_args_defn.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} many_args.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} many_args_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} many_args_defn.cmx many_args.cmx many_args_main.cmx -opaque -o many_args.output.exe))))
 
@@ -259,7 +259,7 @@
  (deps multi_ret.ml multi_ret_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} multi_ret.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} multi_ret.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} multi_ret_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} multi_ret.cmx multi_ret_main.cmx -opaque -o multi_ret.output.exe))))
 
@@ -298,7 +298,7 @@
  (deps indirect_call.ml indirect_call_main.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} indirect_call.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} indirect_call.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} indirect_call_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} indirect_call.cmx indirect_call_main.cmx -opaque -o indirect_call.output.exe))))
 
@@ -338,7 +338,7 @@
  (action
   (progn
    (run clang extcalls_defn.c -c -g -O3 -I %{project_root}/runtime)
-   (run %{bin:ocamlopt.opt} extcalls.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} extcalls.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} extcalls_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} extcalls_defn.o extcalls.cmx extcalls_main.cmx -opaque -o extcalls.output.exe))))
 
@@ -377,7 +377,7 @@
  (deps data_decl.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} data_decl.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} data_decl.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} data_decl.cmx -opaque -o data_decl.output.exe))))
 
 (rule
@@ -416,7 +416,7 @@
  (action
   (progn
    (run %{bin:ocamlopt.opt} exn_part1.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} exn_part2.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} exn_part2.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} exn_part3.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} exn_part1.cmx exn_part2.cmx exn_part3.cmx -opaque -o exn.output.exe))))
 
@@ -455,7 +455,7 @@
  (deps alloc.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} alloc.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} alloc.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} alloc.cmx -opaque -o alloc.output.exe))))
 
 (rule
@@ -494,7 +494,7 @@
  (action
   (progn
    (run %{bin:ocamlopt.opt} tailcall2.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
-   (run %{bin:ocamlopt.opt} tailcall.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} tailcall.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} tailcall2.cmx tailcall.cmx -opaque -o tailcall.output.exe))))
 
 (rule
@@ -532,7 +532,7 @@
  (deps switch.ml)
  (action
   (progn
-   (run %{bin:ocamlopt.opt} switch.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} switch.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} switch.cmx -opaque -o switch.output.exe))))
 
 (rule
@@ -566,12 +566,51 @@
    (= %{context_name} "main")
    (= %{architecture} "amd64")
    (<> %{env:OXCAML_CLANG=} "")))
+ (targets cold.cmx cold_main.cmx cold.output.exe)
+ (deps cold.ml cold_main.ml)
+ (action
+  (progn
+   (run %{bin:ocamlopt.opt} cold.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} cold_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} cold.cmx cold_main.cmx -opaque -o cold.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_CLANG=} "")))
+ (alias runtest-llvmize)
+ (deps cold.output.exe)
+ (targets cold.output.corrected)
+ (action
+  (with-outputs-to
+   cold.output.corrected
+   (run ./cold.output.exe))))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_CLANG=} "")))
+ (alias runtest-llvmize)
+ (deps cold.output cold.output.corrected)
+ (action
+  (diff cold.output cold.output.corrected)))
+
+(rule
+ (enabled_if
+  (and
+   (= %{context_name} "main")
+   (= %{architecture} "amd64")
+   (<> %{env:OXCAML_CLANG=} "")))
  (targets csel_stub.o csel.cmx csel.output.exe)
  (deps csel_stub.c csel.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
   (progn
    (run clang csel_stub.c -c -g -O3 -I %{project_root}/runtime)
-   (run %{bin:ocamlopt.opt} csel.ml -c -llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
+   (run %{bin:ocamlopt.opt} csel.ml -c -llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} csel_stub.o csel.cmx -opaque -o csel.output.exe))))
 
 (rule

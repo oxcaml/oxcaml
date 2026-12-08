@@ -92,12 +92,18 @@ let emit_ocamlrunparam ~ppf_dump =
    of instrumented units. *)
 let emit_trace_pc_guard_gate () =
   if !Clflags.gated_trace_pc_guard_define_gate
-  then (
-    if !Clflags.llvm_backend
-    then
-      Misc.fatal_error
-        "-gated-trace-pc-guard-define-gate is not supported with -llvm-backend";
-    Emit_sancov_common.emit_gate_definition ~weak:false)
+  then Emit_sancov_common.emit_gate_definition ~weak:false
+
+(* Startup files are compiled by the native backend, even with -llvm-backend.
+   LLVM and native code call each other with the same conventions. *)
+(* CR yusumez: Compile startup files with the LLVM backend. Among other things,
+   their generic functions (caml_applyN, caml_curryN, ...) can have more results
+   than fit in registers and the domain state, which the LLVM backend does not
+   support, and startup files are emitted with [Emit] directly. *)
+let compile_startup_unit unix ~output_prefix ~asm_filename ~keep_asm
+    ~obj_filename ~ppf_dump gen =
+  Asmgen.compile_unit ~disable_llvmize:true unix ~output_prefix ~asm_filename
+    ~keep_asm ~obj_filename ~may_reduce_heap:true ~ppf_dump gen
 
 let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
     cached_gen =
@@ -117,9 +123,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   Emitaux.Dwarf_helpers.init ~ppf_dump
     ~disable_dwarf:(not !Dwarf_flags.dwarf_for_startup_file)
     ~sourcefile:sourcefile_for_dwarf;
-  if !Clflags.llvm_backend
-  then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
-  else Emit.begin_assembly unix;
+  Emit.begin_assembly unix;
   let compile_phrase p = Asmgen.compile_phrase ~ppf_dump p in
   let name_list = List.flatten (List.map (fun u -> u.defines) units) in
   (* In manual module init mode, entry_point and global_table should be empty *)
@@ -190,9 +194,7 @@ let make_startup_file linkenv unix ~ppf_dump ~sourcefile_for_dwarf genfns units
   compile_phrase (Cmm_helpers.unit_deps_table unit_deps);
   if !Clflags.output_complete_object then force_linking_of_startup ~ppf_dump;
   emit_trace_pc_guard_gate ();
-  if !Clflags.llvm_backend
-  then Llvmize.end_assembly ()
-  else Emit.end_assembly ()
+  Emit.end_assembly ()
 
 let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
   let compile_phrase p = Asmgen.compile_phrase ~ppf_dump p in
@@ -207,9 +209,7 @@ let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
   Emitaux.Dwarf_helpers.init ~ppf_dump
     ~disable_dwarf:(not !Dwarf_flags.dwarf_for_startup_file)
     ~sourcefile:sourcefile_for_dwarf;
-  if !Clflags.llvm_backend
-  then Llvmize.begin_assembly ~is_startup:true ~sourcefile:sourcefile_for_dwarf
-  else Emit.begin_assembly unix;
+  Emit.begin_assembly unix;
   emit_ocamlrunparam ~ppf_dump;
   List.iter compile_phrase
     (Cmm_helpers.emit_gc_roots_table ~symbols:[]
@@ -237,9 +237,7 @@ let make_shared_startup_file unix ~ppf_dump ~sourcefile_for_dwarf genfns units =
   if !Clflags.output_complete_object then force_linking_of_startup ~ppf_dump;
   (* this is to force a reference to all units, otherwise the linker might drop
      some of them (in case of libraries) *)
-  if !Clflags.llvm_backend
-  then Llvmize.end_assembly ()
-  else Emit.end_assembly ()
+  Emit.end_assembly ()
 
 let call_linker_shared ?(native_toplevel = false) file_list output_name =
   let exitcode =
@@ -276,9 +274,9 @@ let link_shared_actual unix ml_objfiles output_name ~genfns ~units_tolink
   in
   let startup_obj = output_name ^ ".startup" ^ ext_obj in
   let sourcefile_for_dwarf = sourcefile_for_dwarf ~named_startup_file startup in
-  Asmgen.compile_unit unix ~output_prefix:output_name ~asm_filename:startup
-    ~keep_asm:!Clflags.keep_startup_file ~obj_filename:startup_obj
-    ~may_reduce_heap:true ~ppf_dump (fun () ->
+  compile_startup_unit unix ~output_prefix:output_name ~asm_filename:startup
+    ~keep_asm:!Clflags.keep_startup_file ~obj_filename:startup_obj ~ppf_dump
+    (fun () ->
       Profile.record_call "make_shared_startup_file" (fun () ->
           without_trace_pc_guard @@ fun () ->
           make_shared_startup_file unix ~ppf_dump
@@ -478,9 +476,9 @@ let link_actual unix linkenv ml_objfiles output_name ~cached_genfns_imports
     | Some bundled_cm_obj ->
       { Linkenv.path = bundled_cm_obj; units = [] } :: ml_objfiles
   in
-  Asmgen.compile_unit unix ~output_prefix:output_name ~asm_filename:startup
-    ~keep_asm:!Clflags.keep_startup_file ~obj_filename:startup_obj
-    ~may_reduce_heap:true ~ppf_dump (fun () ->
+  compile_startup_unit unix ~output_prefix:output_name ~asm_filename:startup
+    ~keep_asm:!Clflags.keep_startup_file ~obj_filename:startup_obj ~ppf_dump
+    (fun () ->
       Profile.record_call "make_startup_file" (fun () ->
           without_trace_pc_guard @@ fun () ->
           make_startup_file linkenv unix ~ppf_dump

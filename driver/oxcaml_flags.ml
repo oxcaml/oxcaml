@@ -192,7 +192,11 @@ let keep_llvmir = ref false (* -keep-llvmir *)
 
 let llvm_path = ref None (* -llvm-path *)
 
-let llvm_flags = ref "" (* -llvm-flags *)
+let llvm_opt_flags = ref "" (* -llvm-opt-flags *)
+
+let llvm_llc_flags = ref "" (* -llvm-llc-flags *)
+
+let llvm_verify_safepoints = ref false (* -llvm-verify-safepoints *)
 
 let fdo_counters = ref false (* -fdo-counters *)
 

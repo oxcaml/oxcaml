@@ -154,14 +154,14 @@ let print_rule ~extra_subst ~buf rule_template =
       | "ocamlopt" -> "%{bin:ocamlopt.opt}"
       | "enabled_if" -> enabled_if
       | "enabled_if_without_llvm" -> enabled_if_without_llvm
-      | "llvm_path" -> "${OXCAML_CLANG}"
+      | "llvm_path" -> "%{env:OXCAML_CLANG=}"
       | "llvm_flags" ->
         (* We pass -dno-asm-comments to avoid printing flaky identifiers in Cfg
            instructions *)
         (* CR yusumez: remove -disable-poll-insertion once we can emit poll
            insertions *)
         (* CR yusumez: find a better way to detect LLVM_PATH *)
-        "-llvm-backend -llvm-path ${OXCAML_CLANG} -dno-asm-comments \
+        "-llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments \
          -disable-poll-insertion"
       | "common_flags" ->
         "-g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm \
@@ -233,6 +233,7 @@ let () =
   print_test ~extra_subst:[] ~buf ~run:(Some "tailcall")
     ~tasks:[Ocaml_default "tailcall2"; Ocaml_llvm "tailcall"];
   print_test_no_main "switch";
+  print_test_with_main "cold";
   print_test ~extra_subst:[] ~buf ~run:(Some "csel")
     ~tasks:[C "csel_stub"; Ocaml_llvm "csel"];
   ()

@@ -418,6 +418,7 @@ module Fn_attr = struct
     | Noinline
     | Returns_twice
     | Statepoint_id of int
+    | Frame_pointer of bool
 
   let to_string = function
     | Cold -> "cold"
@@ -426,6 +427,8 @@ module Fn_attr = struct
     | Noinline -> "noinline"
     | Returns_twice -> "returns_twice"
     | Statepoint_id i -> Format.sprintf {|"statepoint-id"="%d"|} i
+    | Frame_pointer true -> {|"frame-pointer"="all"|}
+    | Frame_pointer false -> {|"frame-pointer"="none"|}
 
   let pp_t ppf t = Format.pp_print_string ppf (to_string t)
 
@@ -434,7 +437,9 @@ module Fn_attr = struct
   let to_string t = Format.asprintf "%a" pp_t t
 
   let order = function
-    | Cold | Gc_leaf_function | Noinline | Returns_twice | Statepoint_id _ -> 0
+    | Cold | Gc_leaf_function | Noinline | Returns_twice | Statepoint_id _
+    | Frame_pointer _ ->
+      0
     | Gc _ -> 10
   (* [Gc] is not really an attribute, so it must occur after all attributes. It
      is included here because it basically behaves like one. *)

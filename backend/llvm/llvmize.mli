@@ -31,13 +31,15 @@ val cfg : Cfg_with_layout.t -> unit
 
 val data : Cmm.data_item list -> unit
 
-val begin_assembly : is_startup:bool -> sourcefile:string option -> unit
+val begin_assembly : sourcefile:string option -> unit
 
 val end_assembly : unit -> unit
 
 val close_out : unit -> unit
 
-val open_out : asm_filename:string -> unit
+(** With [~obj_filename], llc emits the object file directly, and no assembly
+    file is produced. *)
+val open_out : asm_filename:string -> obj_filename:string option -> unit
 
 val assemble_file : asm_filename:string -> obj_filename:string -> int
 
