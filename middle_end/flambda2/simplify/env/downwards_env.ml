@@ -146,23 +146,7 @@ type runtime_context =
 
 (* The environment is split into separate sections depending on how they get
    propagated during the traversal (we use [_info] when the information is
-   frozen, and [_context] when it can be updated as we explore the term):
-
-   - The [unit_info] contains information shared with all code in the current
-   compilation unit;
-
-   - The [closure_info] contains information shared with all code in the current
-   closure;
-
-   - The [continuation_context] contains information related to the current
-   continuation;
-
-   - The [source_context] contains information related to the position of the
-   environment in the source term, such as information related to inlining and
-   continuation lifting;
-
-   - The [runtime_context] contains approximations about how often the code is
-   expected to run.
+   frozen, and [_context] when it can be updated as we explore the term).
 
    The difference between the [continuation_context], [source_context], and
    [runtime_context] is in how they are propagated when entering a continuation
@@ -184,17 +168,27 @@ type runtime_context =
 
    - The [source_context] of the original location is preserved;
 
-   - The [continuation_context] of the destination is used;
-
    - The [runtime_context] is combined from that of the origin and destination.
 
    - All other fields are taken from the destination environment. *)
 type t =
   { unit_info : unit_info;
+        (** Information shared with all code in the current compilation unit. *)
     closure_info : Closure_info.t;
+        (** Information shared with all code in the current closure. *)
     continuation_context : continuation_context;
+        (** Information related to the current continuation.
+
+            Reset when entering a continuation handler. *)
     source_context : source_context;
+        (** Information related to the position in the source term (e.g.
+            information related to inlining and continuation lifting).
+
+            The [source_context] inside a continuation handler is the same as
+            the [source_context] of the [let cont], and when moving code, the
+            [source_context] is that of the original location of the code. *)
     runtime_context : runtime_context;
+        (** Approximations about how often the code is expected to run. *)
     typing_env : TE.t;
     variables_defined_at_toplevel : Variable.Set.t;
     cse : CSE.t;
