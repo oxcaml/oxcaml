@@ -683,7 +683,7 @@ let operation_allocates = function
 let operation_dbg_in_frame_descr = function
   | Ilea _ | Ibswap _ | Isextend32 | Izextend32 | Ineg
   | Ifloatarithmem _
-  | Irdtsc | Irdpmc  | Ipackf32
+  | Irdtsc | Irdpmc | Ipackf32
   | Isimd _ | Isimd_mem _
   | Ilfence | Isfence | Imfence
   | Istore_int (_, _, _) | Ioffset_loc (_, _)
