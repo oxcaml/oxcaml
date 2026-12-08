@@ -104,21 +104,39 @@ deriving FromJson
 
 -- TODO: remove when https://github.com/leanprover/lean4/pull/14959 is merged
 namespace WorkaroundForPr14959
+  section Binder
+    variable (ValType : Type)
+    structure Binder : Type where
+      nameOrAnonymous : Option String
+      layout : Layout
+      typeOrUnknown : Option ValType
+    deriving FromJson
+  end Binder
+
+  section Bound
+    variable (Expr ValType : Type)
+    structure Bound : Type where
+      binder : Binder ValType
+      value : Expr
+    deriving FromJson
+  end Bound
+
   section Expr
     variable
-      (BlockSwitchCase ImmediateSwitchCase ScalarOperation StringSwitchCase
-        Value : Type)
+      (BlockSwitchCase Binder Bound ImmediateSwitchCase ModuleType
+        ScalarOperation StringSwitchCase Value : Type)
     inductive Expr : Type where
       | apply (func : Expr) (arg : Expr)
       | assign (deBruijn : Nat) (value : Expr)
       | field (indexInto : Expr) (index : Nat)
       | forLoop
           (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
-      | function (layout : Layout) (body : Expr)
-      | letBinding (layout : Layout) (bound : Expr) (body : Expr)
-      | letRec (bindings : List Expr) (body : Expr)
-      | mutableLet (bound : Expr) (body : Expr)
+      | function (parameter : Binder) (body : Expr)
+      | letBinding (bound : Bound) (body : Expr)
+      | letRec (bindings : List Bound) (body : Expr)
+      | mutableLet (bound : Bound) (body : Expr)
       | mutableVar (deBruijn : Nat)
+      | opaqueModule (signature : ModuleType)
       | predefException (name : String)
       | primitive (primitive : Primitive)
       | scalarOperation (operation : ScalarOperation)
@@ -127,7 +145,8 @@ namespace WorkaroundForPr14959
           (method : Expr)
           (object : Expr)
           (args : List Expr)
-      | staticCatch (body : Expr) (nParams : Nat) (handler : Expr)
+      | staticCatch
+          (body : Expr) (parameters : List Binder) (handler : Expr)
       | staticRaise (label : Nat) (args : List Expr)
       | stringSwitch
           (scrutinee : Expr)
@@ -149,7 +168,15 @@ namespace WorkaroundForPr14959
   end Expr
 
   def Expr.toTerm? (dependencyNames : List String)
-      : Expr Lean.Expr Lean.Expr Lean.Expr Lean.Expr Lean.Expr →
+      : Expr
+          Lean.Expr
+          (Binder Lean.Expr)
+          (Bound Lean.Expr Lean.Expr)
+          Lean.Expr
+          Lean.Expr
+          Lean.Expr
+          Lean.Expr
+          Lean.Expr →
         Except String Lean.Expr
     | .apply func arg => do
       let func ← func.toTerm? dependencyNames
@@ -167,25 +194,27 @@ namespace WorkaroundForPr14959
       let body ← body.toTerm? dependencyNames
       mkApp4 (mkConst ``Model.Expr.forLoop) start stop (toExpr direction) body
       |> pure
-    | .function layout body => do
+    | .function parameter body => do
       let body ← body.toTerm? dependencyNames
-      pure (mkApp2 (mkConst ``Model.Expr.function) (toExpr layout) body)
-    | .letBinding layout bound body => do
-      let bound ← bound.toTerm? dependencyNames
+      mkApp2 (mkConst ``Model.Expr.function) (toExpr parameter.layout) body
+      |> pure
+    | .letBinding bound body => do
       let body ← body.toTerm? dependencyNames
-      pure (mkApp3 (mkConst ``Model.Expr.letBinding) (toExpr layout) bound body)
+      mkApp3 (mkConst ``Model.Expr.letBinding)
+        (toExpr bound.binder.layout) bound.value body
+      |> pure
     | .letRec bindings body => do
-      let bindings ← bindings.mapM (·.toTerm? dependencyNames)
       let body ← body.toTerm? dependencyNames
       mkApp2 (mkConst ``Model.Expr.letRec)
-        (Lean.Expr.mkList (mkConst ``Model.Expr) bindings) body
+        (Lean.Expr.mkList (mkConst ``Model.Expr) (bindings.map (·.value)))
+        body
       |> pure
     | .mutableLet bound body => do
-      let bound ← bound.toTerm? dependencyNames
       let body ← body.toTerm? dependencyNames
-      pure (mkApp2 (mkConst ``Model.Expr.mutableLet) bound body)
+      pure (mkApp2 (mkConst ``Model.Expr.mutableLet) bound.value body)
     | .mutableVar deBruijn =>
       pure (mkApp (mkConst ``Model.Expr.mutableVar) (toExpr deBruijn))
+    | .opaqueModule _ => pure (mkConst ``Model.Expr.opaqueModule)
     | .predefException name =>
       pure (mkApp (mkConst ``Model.Expr.predefException) (toExpr name))
     | .primitive p => pure (mkApp (mkConst ``Model.Expr.primitive) (toExpr p))
@@ -198,10 +227,11 @@ namespace WorkaroundForPr14959
       mkApp4 (mkConst ``Model.Expr.send) (toExpr kind) method object
         (Lean.Expr.mkList (mkConst ``Model.Expr) args)
       |> pure
-    | .staticCatch body nParams handler => do
+    | .staticCatch body parameters handler => do
       let body ← body.toTerm? dependencyNames
       let handler ← handler.toTerm? dependencyNames
-      mkApp3 (mkConst ``Model.Expr.staticCatch) body (toExpr nParams) handler
+      mkApp3 (mkConst ``Model.Expr.staticCatch)
+        body (toExpr parameters.length) handler
       |> pure
     | .staticRaise label args => do
       let args ← args.mapM (·.toTerm? dependencyNames)
@@ -393,82 +423,6 @@ namespace WorkaroundForPr14959
   def StringSwitchCase.toTerm : StringSwitchCase Lean.Expr → Lean.Expr
     | { bytes, body } =>
       mkApp2 (mkConst ``Model.StringSwitchCase.mk) (toExpr bytes) body
-
-  mutual
-    partial def Expr.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonExpr
-        Lean.Expr
-        Lean.Expr
-        Lean.Expr
-        Lean.Expr
-        Lean.Expr
-        ⟨BlockSwitchCase.fromJson? dependencyNames⟩
-        ⟨ImmediateSwitchCase.fromJson? dependencyNames⟩
-        ⟨ScalarOperation.fromJson? dependencyNames⟩
-        ⟨StringSwitchCase.fromJson? dependencyNames⟩
-        ⟨Value.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      >>= (·.toTerm? dependencyNames)
-
-    partial def Value.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonValue
-        Lean.Expr
-        ⟨Indirection.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def Indirection.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonIndirection
-        Lean.Expr
-        ⟨Block.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def Block.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonBlock
-        Lean.Expr
-        Lean.Expr
-        ⟨Expr.fromJson? dependencyNames⟩
-        ⟨Value.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      >>= Block.toTerm?
-
-    partial def ScalarOperation.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonScalarOperation
-        Lean.Expr
-        ⟨Expr.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def ImmediateSwitchCase.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonImmediateSwitchCase
-        Lean.Expr
-        ⟨Expr.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def BlockSwitchCase.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonBlockSwitchCase
-        Lean.Expr
-        ⟨Expr.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-
-    partial def StringSwitchCase.fromJson? (dependencyNames : List String) (json : Json)
-        : Except String Lean.Expr := do
-      @instFromJsonStringSwitchCase
-        Lean.Expr
-        ⟨Expr.fromJson? dependencyNames⟩
-      |>.fromJson? json
-      |>.map (·.toTerm)
-  end
 end WorkaroundForPr14959
 
 -- TODO: remove when https://github.com/leanprover/lean4/pull/14959 is merged
@@ -807,6 +761,102 @@ namespace WorkaroundForPr14959
         ⟨ModuleType.fromJson? dependencyNames⟩
       |>.fromJson? json
       >>= (·.toTerm? dependencyNames)
+
+    partial def Expr.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonExpr
+        Lean.Expr
+        (Binder Lean.Expr)
+        (Bound Lean.Expr Lean.Expr)
+        Lean.Expr
+        Lean.Expr
+        Lean.Expr
+        Lean.Expr
+        Lean.Expr
+        ⟨BlockSwitchCase.fromJson? dependencyNames⟩
+        ⟨Binder.fromJson? dependencyNames⟩
+        ⟨Bound.fromJson? dependencyNames⟩
+        ⟨ImmediateSwitchCase.fromJson? dependencyNames⟩
+        ⟨ModuleType.fromJson? dependencyNames⟩
+        ⟨ScalarOperation.fromJson? dependencyNames⟩
+        ⟨StringSwitchCase.fromJson? dependencyNames⟩
+        ⟨Value.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      >>= (·.toTerm? dependencyNames)
+
+    partial def Binder.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String (Binder Lean.Expr) := do
+      @instFromJsonBinder
+        Lean.Expr
+        ⟨ValType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+
+    partial def Bound.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String (Bound Lean.Expr Lean.Expr) := do
+      @instFromJsonBound
+        Lean.Expr
+        Lean.Expr
+        ⟨Expr.fromJson? dependencyNames⟩
+        ⟨ValType.fromJson? dependencyNames⟩
+      |>.fromJson? json
+
+    partial def Value.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonValue
+        Lean.Expr
+        ⟨Indirection.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def Indirection.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonIndirection
+        Lean.Expr
+        ⟨Block.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def Block.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonBlock
+        Lean.Expr
+        Lean.Expr
+        ⟨Expr.fromJson? dependencyNames⟩
+        ⟨Value.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      >>= Block.toTerm?
+
+    partial def ScalarOperation.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonScalarOperation
+        Lean.Expr
+        ⟨Expr.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def ImmediateSwitchCase.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonImmediateSwitchCase
+        Lean.Expr
+        ⟨Expr.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def BlockSwitchCase.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonBlockSwitchCase
+        Lean.Expr
+        ⟨Expr.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
+
+    partial def StringSwitchCase.fromJson? (dependencyNames : List String) (json : Json)
+        : Except String Lean.Expr := do
+      @instFromJsonStringSwitchCase
+        Lean.Expr
+        ⟨Expr.fromJson? dependencyNames⟩
+      |>.fromJson? json
+      |>.map (·.toTerm)
   end
 end WorkaroundForPr14959
 

@@ -1,25 +1,8 @@
 {
   "letBinding": {
-    "layout": {
-      "value": {
-        "valueKind": {"nullability": "nonNull", "nonNull": "generalValue"}
-      }
-    },
     "bound": {
-      "function": {
-        "layout": {
-          "value": {
-            "valueKind": {
-              "nullability": "nullable",
-              "nonNull": "generalValue"
-            }
-          }
-        },
-        "body": {"var": {"deBruijn": 0}}
-      }
-    },
-    "body": {
-      "letBinding": {
+      "binder": {
+        "nameOrAnonymous": "get",
         "layout": {
           "value": {
             "valueKind": {
@@ -28,46 +11,150 @@
             }
           }
         },
-        "bound": {
-          "function": {
+        "typeOrUnknown": {
+          "poly": {
             "layout": {
-              "value": {
-                "valueKind": {
-                  "nullability": "nonNull",
-                  "nonNull": "immediate"
+              "fixedLayout": {
+                "layout": {
+                  "value": {
+                    "valueKind": {
+                      "nullability": "nullable",
+                      "nonNull": "generalValue"
+                    }
+                  }
                 }
               }
             },
             "body": {
-              "switch": {
-                "scrutinee": {
-                  "apply": {
-                    "func": {
-                      "apply": {
-                        "func": {
-                          "primitive": {"primitive": "physicalEquality"}
-                        },
-                        "arg": {
-                          "scalarOperation": {
-                            "operation": {
-                              "binary": {
-                                "width": "int",
-                                "operation": {
-                                  "integral": {
+              "arrow": {
+                "domain": {"var": {"deBruijn": 0}},
+                "codomain": {"var": {"deBruijn": 0}}
+              }
+            }
+          }
+        }
+      },
+      "value": {
+        "function": {
+          "parameter": {
+            "nameOrAnonymous": "i",
+            "layout": {
+              "value": {
+                "valueKind": {
+                  "nullability": "nullable",
+                  "nonNull": "generalValue"
+                }
+              }
+            },
+            "typeOrUnknown": {
+              "poly": {
+                "layout": {
+                  "fixedLayout": {
+                    "layout": {
+                      "value": {
+                        "valueKind": {
+                          "nullability": "nullable",
+                          "nonNull": "generalValue"
+                        }
+                      }
+                    }
+                  }
+                },
+                "body": {"var": {"deBruijn": 0}}
+              }
+            }
+          },
+          "body": {"var": {"deBruijn": 0}}
+        }
+      }
+    },
+    "body": {
+      "letBinding": {
+        "bound": {
+          "binder": {
+            "nameOrAnonymous": "create",
+            "layout": {
+              "value": {
+                "valueKind": {
+                  "nullability": "nonNull",
+                  "nonNull": "generalValue"
+                }
+              }
+            },
+            "typeOrUnknown": {
+              "arrow": {
+                "domain": {
+                  "constr": {
+                    "constructor": {"predef": {"predef": "int"}},
+                    "args": []
+                  }
+                },
+                "codomain": {
+                  "constr": {
+                    "constructor": {"predef": {"predef": "option"}},
+                    "args": [
+                      {
+                        "constr": {
+                          "constructor": {"predef": {"predef": "int"}},
+                          "args": []
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "value": {
+            "function": {
+              "parameter": {
+                "nameOrAnonymous": "i",
+                "layout": {
+                  "value": {
+                    "valueKind": {
+                      "nullability": "nonNull",
+                      "nonNull": "immediate"
+                    }
+                  }
+                },
+                "typeOrUnknown": {
+                  "constr": {
+                    "constructor": {"predef": {"predef": "int"}},
+                    "args": []
+                  }
+                }
+              },
+              "body": {
+                "switch": {
+                  "scrutinee": {
+                    "apply": {
+                      "func": {
+                        "apply": {
+                          "func": {
+                            "primitive": {"primitive": "physicalEquality"}
+                          },
+                          "arg": {
+                            "scalarOperation": {
+                              "operation": {
+                                "binary": {
+                                  "width": "int",
+                                  "operation": {
                                     "integral": {
-                                      "modulo": {
-                                        "isSafe": true,
-                                        "signedness": "signed"
+                                      "integral": {
+                                        "modulo": {
+                                          "isSafe": true,
+                                          "signedness": "signed"
+                                        }
                                       }
                                     }
-                                  }
-                                },
-                                "lhs": {"var": {"deBruijn": 0}},
-                                "rhs": {
-                                  "val": {
-                                    "value": {
-                                      "immediate": {
-                                        "imm": {"bitsAboveLsb": 2}
+                                  },
+                                  "lhs": {"var": {"deBruijn": 0}},
+                                  "rhs": {
+                                    "val": {
+                                      "value": {
+                                        "immediate": {
+                                          "imm": {"bitsAboveLsb": 2}
+                                        }
                                       }
                                     }
                                   }
@@ -76,42 +163,46 @@
                             }
                           }
                         }
-                      }
-                    },
-                    "arg": {
-                      "val": {
-                        "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
-                      }
-                    }
-                  }
-                },
-                "nImmediates": 2,
-                "nBlocks": 0,
-                "immediates": [
-                  {
-                    "immediate": {"bitsAboveLsb": 0},
-                    "body": {
-                      "val": {
-                        "value": {"immediate": {"imm": {"bitsAboveLsb": 0}}}
-                      }
-                    }
-                  }
-                ],
-                "blocks": [],
-                "failAction": {
-                  "apply": {
-                    "func": {
-                      "primitive": {
-                        "primitive": {
-                          "makeBlock": {
-                            "mutability": "immutable",
-                            "nFields": 1,
-                            "tag": 0
+                      },
+                      "arg": {
+                        "val": {
+                          "value": {
+                            "immediate": {"imm": {"bitsAboveLsb": 0}}
                           }
                         }
                       }
-                    },
-                    "arg": {"var": {"deBruijn": 0}}
+                    }
+                  },
+                  "nImmediates": 2,
+                  "nBlocks": 0,
+                  "immediates": [
+                    {
+                      "immediate": {"bitsAboveLsb": 0},
+                      "body": {
+                        "val": {
+                          "value": {
+                            "immediate": {"imm": {"bitsAboveLsb": 0}}
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "blocks": [],
+                  "failAction": {
+                    "apply": {
+                      "func": {
+                        "primitive": {
+                          "primitive": {
+                            "makeBlock": {
+                              "mutability": "immutable",
+                              "nFields": 1,
+                              "tag": 0
+                            }
+                          }
+                        }
+                      },
+                      "arg": {"var": {"deBruijn": 0}}
+                    }
                   }
                 }
               }

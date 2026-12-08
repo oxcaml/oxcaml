@@ -484,6 +484,7 @@ mutual
     | letRec (bindings : List Expr) (body : Expr)
     | mutableLet (bound : Expr) (body : Expr)
     | mutableVar (deBruijn : Nat)
+    | opaqueModule
     | predefException (name : String)
     | primitive (primitive : Primitive)
     /- CR-soon wsturgeon: maybe applied without its arguments? -/
@@ -1178,6 +1179,7 @@ mutual
         (body.substituteExpr replacement deBruijn.succ)
     | .mutableVar index =>
       .mutableVar (if index < deBruijn then index else index - 1)
+    | .opaqueModule => .opaqueModule
     | .predefException name => .predefException name
     | .primitive p => .primitive p
     | .scalarOperation operation =>
@@ -1356,6 +1358,7 @@ mutual
         (bound.substituteCompilationUnits! dependencies)
         (body.substituteCompilationUnits! dependencies)
     | .mutableVar index => .mutableVar index
+    | .opaqueModule => .opaqueModule
     | .predefException name => .predefException name
     | .primitive p => .primitive p
     | .scalarOperation operation =>
@@ -1482,7 +1485,7 @@ attribute [pp_nodot]
   -- Expr
   Expr.apply Expr.assign Expr.compilationUnit Expr.field Expr.forLoop
   Expr.function Expr.letBinding Expr.letRec Expr.mutableLet Expr.mutableVar
-  Expr.predefException Expr.primitive Expr.scalarOperation Expr.staticCatch
+  Expr.opaqueModule Expr.predefException Expr.primitive Expr.scalarOperation Expr.staticCatch
   Expr.send Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val
   Expr.var
   Expr.whileLoop

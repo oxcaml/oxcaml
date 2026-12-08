@@ -1,39 +1,65 @@
 {
   "letBinding": {
-    "layout": {
-      "value": {
-        "valueKind": {
-          "nullability": "nonNull",
-          "nonNull": {
-            "variant": {
-              "immediates": [{"bitsAboveLsb": 0}],
-              "blockCtorKinds": [
-                {
-                  "tag": 0,
-                  "shape": {
-                    "uniform": {
-                      "valueKinds": [
-                        {"nullability": "nonNull", "nonNull": "generalValue"}
-                      ]
+    "bound": {
+      "binder": {
+        "nameOrAnonymous": "three_opt",
+        "layout": {
+          "value": {
+            "valueKind": {
+              "nullability": "nonNull",
+              "nonNull": {
+                "variant": {
+                  "immediates": [{"bitsAboveLsb": 0}],
+                  "blockCtorKinds": [
+                    {
+                      "tag": 0,
+                      "shape": {
+                        "uniform": {
+                          "valueKinds": [
+                            {
+                              "nullability": "nonNull",
+                              "nonNull": "generalValue"
+                            }
+                          ]
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
-              ]
+              }
             }
           }
-        }
-      }
-    },
-    "bound": {
-      "apply": {
-        "func": {
-          "field": {
-            "indexInto": {"compilationUnit": {"name": "Even"}},
-            "index": 0
-          }
         },
-        "arg": {
-          "val": {"value": {"immediate": {"imm": {"bitsAboveLsb": 3}}}}
+        "typeOrUnknown": {
+          "constr": {
+            "constructor": {"predef": {"predef": "option"}},
+            "args": [
+              {
+                "constr": {
+                  "constructor": {
+                    "inModule": {
+                      "within": {"compilationUnit": {"name": "Even"}},
+                      "index": 0
+                    }
+                  },
+                  "args": []
+                }
+              }
+            ]
+          }
+        }
+      },
+      "value": {
+        "apply": {
+          "func": {
+            "field": {
+              "indexInto": {"compilationUnit": {"name": "Even"}},
+              "index": 0
+            }
+          },
+          "arg": {
+            "val": {"value": {"immediate": {"imm": {"bitsAboveLsb": 3}}}}
+          }
         }
       }
     },
