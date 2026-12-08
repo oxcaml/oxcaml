@@ -88,8 +88,8 @@ type specific_operation =
   | Imove16       (* 16-bit integer move *)
   | Imove32       (* 32-bit integer move *)
   | Isignext of int (* sign extension *)
-  | Ibitfield_extract of { lsb : int; width : int }
-      (* unsigned bitfield extract *)
+  | Ibitfield_extract of { lsb : int; width : int; signed : bool }
+      (* bitfield extract, sign- or zero-extended *)
   | Isimd of Simd.operation
   | Illvm_intrinsic of string
 
@@ -267,9 +267,9 @@ let print_specific_operation printreg op ppf arg =
   | Isignext n ->
       fprintf ppf "signext%d %a"
         n printreg arg.(0)
-  | Ibitfield_extract { lsb; width } ->
-      fprintf ppf "bitfield_extract[%d, %d] %a"
-        lsb width printreg arg.(0)
+  | Ibitfield_extract { lsb; width; signed } ->
+      fprintf ppf "bitfield_extract%s[%d, %d] %a"
+        (if signed then "_signed" else "") lsb width printreg arg.(0)
   | Isimd op ->
     Simd.print_operation printreg op ppf arg
   | Illvm_intrinsic name ->
@@ -356,9 +356,12 @@ let equal_specific_operation left right =
   | Imove16, Imove16 -> true
   | Imove32, Imove32 -> true
   | Isignext left, Isignext right -> Int.equal left right
-  | Ibitfield_extract { lsb = lsb_left; width = width_left },
-    Ibitfield_extract { lsb = lsb_right; width = width_right } ->
+  | Ibitfield_extract
+      { lsb = lsb_left; width = width_left; signed = signed_left },
+    Ibitfield_extract
+      { lsb = lsb_right; width = width_right; signed = signed_right } ->
     Int.equal lsb_left lsb_right && Int.equal width_left width_right
+    && Bool.equal signed_left signed_right
   | Isimd left, Isimd right -> Simd.equal_operation left right
   | Illvm_intrinsic left, Illvm_intrinsic right -> String.equal left right
   | (Ifar_alloc _  | Ifar_poll | Ifar_stackcheck _ | Ishiftarith _

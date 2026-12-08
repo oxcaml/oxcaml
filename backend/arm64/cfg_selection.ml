@@ -111,7 +111,9 @@ let select_bitfield_extract (exp : Cmm.expression) ~mask :
     Cfg_selectgen_target_intf.select_operation_result option =
   match bitfield_of_shift exp ~mask with
   | Some (arg, lsb, width) ->
-    Some (Rewritten (specific (Ibitfield_extract { lsb; width }), [arg]))
+    Some
+      (Rewritten
+         (specific (Ibitfield_extract { lsb; width; signed = false }), [arg]))
   | None -> (
     match[@ocaml.warning "-fragile-match"] exp with
     | Cop (Cor, ([shift; Cconst_int (c, _)] | [Cconst_int (c, _); shift]), dbg)
@@ -242,12 +244,29 @@ let select_operation' ~generic_select_condition:_ (op : Cmm.operation)
     | [arg1; Cop (Cmuli, args2, dbg)] ->
       rewrite_multiply_add_or_sub Ishiftsub Imulsub ~arg1 ~args2 dbg
     | _ -> Use_default)
-  (* Recognize sign extension *)
+  (* Recognize sign extension, and bitfield extraction by a pair of shifts. When
+     [a <= b], both [(k lsl a) asr b] and [(k lsl a) lsr b] keep the bits of [k]
+     from [b - a] to [63 - a], sign- or zero-extended. *)
   | Casr -> (
     match[@ocaml.warning "-fragile-match"] args with
     | [Cop (Clsl, [k; Cconst_int (n, _)], _); Cconst_int (n', _)]
       when n' = n && 0 < n && n < 64 ->
       Rewritten (specific (Isignext (64 - n)), [k])
+    | [Cop (Clsl, [k; Cconst_int (a, _)], _); Cconst_int (b, _)]
+      when 0 < a && a < b && b < 64 ->
+      Rewritten
+        ( specific
+            (Ibitfield_extract { lsb = b - a; width = 64 - b; signed = true }),
+          [k] )
+    | _ -> Use_default)
+  | Clsr -> (
+    match[@ocaml.warning "-fragile-match"] args with
+    | [Cop (Clsl, [k; Cconst_int (a, _)], _); Cconst_int (b, _)]
+      when 0 < a && a <= b && b < 64 ->
+      Rewritten
+        ( specific
+            (Ibitfield_extract { lsb = b - a; width = 64 - b; signed = false }),
+          [k] )
     | _ -> Use_default)
   (* Recognize unsigned bitfield extraction *)
   | Cand -> (
@@ -326,12 +345,12 @@ let select_operation' ~generic_select_condition:_ (op : Cmm.operation)
         coeffects = _
       }
   | Capply _ | Calloc _ | Cstore _ | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
-  | Caddi128 | Csubi128 | Cmuli64 _ | Cor | Cxor | Cnot | Clsl | Clsr | Ccsel _
-  | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Cabsf _
-  | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _
-  | Craise _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion
-  | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
-  | Cthread_self_id | Cpoll | Cpause ->
+  | Caddi128 | Csubi128 | Cmuli64 _ | Cor | Cxor | Cnot | Clsl | Ccsel _ | Cclz
+  | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Cabsf _ | Cmulf _
+  | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _
+  | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+  | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
+  | Cpoll | Cpause ->
     Use_default
 
 let select_operation

@@ -5,10 +5,10 @@ exec > "${output}" 2>&1
 # First run the program, which checks the results of each function.
 "${program}" || exit $?
 
-# Then check the assembly produced during compilation. For each function,
-# report whether it contains a bitfield extract (a [ubfm] whose last immediate
-# is not 63; [ubfm xd, xn, #k, #63] is a plain [lsr]) and whether it contains an
-# [and]. Functions start at their [_code] label, which uses either the flat
+# Then check the assembly produced during compilation: for each [bf_]
+# function, count its bitfield instructions ([ubfm] and [sbfm], which also
+# encode [lsr], [asr], [ubfx] and [sbfx]) and its [and] instructions.
+# Functions start at their [_code] label, which uses either the flat
 # (camlBitfield_extract__<fn>_<stamps>_code) or the structured
 # (CamlU16Bitfield_extractF<len><fn>_<stamps>_code) mangling, with a leading
 # underscore and a local [L]-prefixed copy on macOS.
@@ -19,17 +19,16 @@ awk '
     sub(/^L?_?/, "", fn)
     if ((sub(/^camlBitfield_extract__/, "", fn) \
          || sub(/^CamlU16Bitfield_extractF[0-9]+/, "", fn)) \
-        && sub(/(_[0-9]+)+_code:$/, "", fn)) {
-      if (!(fn in extract)) { order[n++] = fn; extract[fn] = 0; ands[fn] = 0 }
+        && sub(/(_[0-9]+)+_code:$/, "", fn) && fn ~ /^bf_/) {
+      if (!(fn in bitfield)) { order[n++] = fn; bitfield[fn] = 0; ands[fn] = 0 }
     } else fn = ""
     next
   }
-  fn != "" && $1 == "ubfm" && $NF != "#63" { extract[fn] = 1 }
-  fn != "" && $1 == "and" { ands[fn] = 1 }
+  fn != "" && ($1 == "ubfm" || $1 == "sbfm") { bitfield[fn]++ }
+  fn != "" && $1 == "and" { ands[fn]++ }
   END {
     for (i = 0; i < n; i++)
-      if (order[i] ~ /^(extract_|mask_|overlong_|sparse_|no_shift|tagged_)/)
-        printf "%s: extract=%s and=%s\n", order[i],
-          (extract[order[i]] ? "yes" : "no"), (ands[order[i]] ? "yes" : "no")
+      printf "%s: bitfield=%d and=%d\n", order[i], bitfield[order[i]],
+        ands[order[i]]
   }
 ' "${asm}" | sort
