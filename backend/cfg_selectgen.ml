@@ -126,7 +126,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
             coeffects = Has_coeffects
           }
       | Capply _ | Calloc _ | Cstore _ | Craise _ | Catomic _ | Cprobe _
-      | Cprobe_is_enabled _ | Copaque _ | Cpoll | Cpause ->
+      | Cprobe_op _ | Copaque _ | Cpoll | Cpause ->
         false
       | Cprefetch _ | Cbeginregion | Cendregion ->
         false
@@ -201,7 +201,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           if is_atomic then EC.arbitrary else EC.coeffect_only Read_mutable
         | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id ->
           EC.coeffect_only Read_mutable
-        | Cprobe_is_enabled _ -> EC.coeffect_only Arbitrary
+        | Cprobe_op (Is_enabled _) -> EC.coeffect_only Arbitrary
+        | Cprobe_op (Point _) -> EC.arbitrary
         | Ctuple_field _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
         | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Cbswap _
         | Ccsel _ | Cclz | Cctz | Cpopcnt | Clsl | Clsr | Casr | Ccmpi _ | Caddv
@@ -276,7 +277,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Const_symbol _ | Const_vec128 _ | Const_vec256 _ | Const_vec512 _
     | Const_mask _ | Stackoffset _ | Load _ | Intop _ | Int128op _ | Intop_imm _
     | Intop_atomic _ | Floatop _ | Csel _ | Reinterpret_cast _ | Static_cast _
-    | Probe_is_enabled _ | Opaque | Begin_region | End_region | Specific _
+    | Probe_op _ | Opaque | Begin_region | End_region | Specific _
     | Name_for_debugger _ | Dls_get | Tls_get | Domain_index | Thread_self_id
     | Poll | Pause | Trace_pc_guard_gate | Trace_pc_guard _ | Alloc _ ->
       false
@@ -518,8 +519,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
                label_after
              }),
         args )
-    | Cprobe_is_enabled { name; enabled_at_init } ->
-      SU.basic_op (Probe_is_enabled { name; enabled_at_init }), []
+    | Cprobe_op op -> SU.basic_op (Probe_op op), []
     | Copaque _ -> SU.basic_op Opaque, args
     | Cbeginregion -> SU.basic_op Begin_region, []
     | Cendregion -> SU.basic_op End_region, args
@@ -937,9 +937,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
            | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Cprefetch _
            | Catomic _ | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cabsf _ | Caddf _
            | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
-           | Cstatic_cast _ | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _
-           | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get
-           | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause ) as op),
+           | Cstatic_cast _ | Ccmpf _ | Cprobe _ | Cprobe_op _ | Copaque _
+           | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
+           | Cdomain_index | Cthread_self_id | Cpoll | Cpause ) as op),
           args,
           dbg ) ->
       emit_expr_op env sub_cfg bound_name op args dbg
@@ -1006,8 +1006,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv
           | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
           | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _
-          | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion
-          | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
+          | Cprobe _ | Cprobe_op _ | Copaque _ | Cbeginregion | Cendregion
+          | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
           | Cthread_self_id | Cpoll | Cpause ),
           _,
           _ )
@@ -1201,7 +1201,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
               | Const_float _ | Const_symbol _ | Const_vec128 _ | Const_vec256 _
               | Const_vec512 _ | Const_mask _ | Stackoffset _ | Load _ | Store _
               | Intop _ | Int128op _ | Intop_imm _ | Intop_atomic _ | Floatop _
-              | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
+              | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_op _
               | Opaque | Begin_region | End_region | Specific _
               | Name_for_debugger _ | Dls_get | Tls_get | Domain_index
               | Thread_self_id | Poll | Pause | Trace_pc_guard_gate

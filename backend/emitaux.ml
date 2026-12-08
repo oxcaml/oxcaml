@@ -807,6 +807,8 @@ type preproc_stack_check_result =
     contains_nontail_calls : bool
   }
 
+let probe_point_stack_usage = 32
+
 let preproc_stack_check ~fun_body ~frame_size ~trap_size =
   let rec loop (i : Linear.instruction) fs max_fs nontail_flag =
     match i.desc with
@@ -823,6 +825,8 @@ let preproc_stack_check ~fun_body ~frame_size ~trap_size =
       loop i.next s (max s max_fs) nontail_flag
     | Lcall_op (Lcall_ind | Lcall_imm _ | Lprobe _) ->
       loop i.next fs max_fs true
+    | Lop (Probe_op (Point _)) ->
+      loop i.next fs (max (fs + probe_point_stack_usage) max_fs) nontail_flag
     | Lprologue | Lepilogue_open | Lepilogue_close
     | Lop
         ( Move | Spill | Reload | Opaque | Begin_region | End_region | Dls_get
@@ -835,7 +839,8 @@ let preproc_stack_check ~fun_body ~frame_size ~trap_size =
         | Intop_imm (_, _)
         | Intop_atomic _
         | Floatop (_, _)
-        | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
+        | Csel _ | Reinterpret_cast _ | Static_cast _
+        | Probe_op (Is_enabled _)
         | Specific _ | Name_for_debugger _ | Alloc _ )
     | Lcall_op (Ltailcall_ind | Ltailcall_imm _ | Lextcall _)
     | Lreloadretaddr | Lreturn | Llabel_for_jump_target _ | Llabel_for_dwarf _

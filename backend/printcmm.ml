@@ -332,11 +332,13 @@ let operation d = function
   | Cprobe { name; handler_code_sym; enabled_at_init } ->
     Printf.sprintf "probe[%s %s%s]" name handler_code_sym
       (if enabled_at_init then " enabled_at_init" else "")
-  | Cprobe_is_enabled { name; enabled_at_init } ->
+  | Cprobe_op (Is_enabled { name; enabled_at_init }) ->
     Printf.sprintf "probe_is_enabled[%s%s]" name
       (match enabled_at_init with
       | None | Some false -> ""
       | Some true -> " enabled_at_init")
+  | Cprobe_op (Point { name; counts; index }) ->
+    Printf.sprintf "probe_point[%s %s %d]" name counts.sym_name index
   | Cprefetch { is_write; locality } ->
     Printf.sprintf "prefetch is_write=%b prefetch_temporal_locality_hint=%s"
       is_write

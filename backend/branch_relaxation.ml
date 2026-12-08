@@ -102,7 +102,7 @@ module Make (T : Branch_relaxation_intf.S) = struct
           | Intop_imm (_, _)
           | Intop_atomic _
           | Floatop (_, _)
-          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
+          | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_op _
           | Name_for_debugger _ )
       | Lprologue | Lepilogue_open | Lepilogue_close | Lend | Lreloadretaddr
       | Lreturn | Lentertrap | Lpoptrap _ | Lcall_op _
@@ -242,7 +242,7 @@ module Make (T : Branch_relaxation_intf.S) = struct
               | Intop_imm (_, _)
               | Intop_atomic _
               | Floatop (_, _)
-              | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_is_enabled _
+              | Csel _ | Reinterpret_cast _ | Static_cast _ | Probe_op _
               | Name_for_debugger _ | Specific _ ) ->
             (* For every instruction reaching this point, [instr_overflows]
                above either raised a fatal error or returned [false], so

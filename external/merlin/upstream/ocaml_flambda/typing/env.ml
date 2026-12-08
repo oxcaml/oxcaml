@@ -868,6 +868,7 @@ type no_open_quotations_context =
   | Variant_tag_with_attribute_qt
   | Jkind_annotation_qt
   | Layout_polymorphism_qt
+  | Probe_point_qt
   | Tconst_pat_qt of Longident.t
   | Class_type_qt
 
@@ -1916,9 +1917,25 @@ let global_of_instance_compilation_unit cu =
   global
 
 let probes = ref String.Set.empty
-let reset_probes () = probes := String.Set.empty
+let probe_points = ref String.Map.empty
+let reset_probes () =
+  probes := String.Set.empty;
+  probe_points := String.Map.empty
 let add_probe name = probes := String.Set.add name !probes
 let has_probe name = String.Set.mem name !probes
+let add_probe_point name index =
+  add_probe name;
+  probe_points :=
+    String.Map.update name
+      (function
+        | None -> Some index
+        | Some max_index -> Some (Int.max index max_index))
+      !probe_points
+let probe_point_counts_length name =
+  Option.map (fun max_index -> max_index + 1)
+    (String.Map.find_opt name !probe_points)
+let probe_point_counts_lengths () =
+  String.Map.map (fun max_index -> max_index + 1) !probe_points
 
 let find_shape env (ns : Shape.Sig_component_kind.t) id =
   match ns with
@@ -5492,6 +5509,8 @@ let print_unsupported_quotation ppf =
       fprintf ppf "Annotating types with kinds"
   | Layout_polymorphism_qt ->
       fprintf ppf "Layout polymorphism"
+  | Probe_point_qt ->
+      fprintf ppf "Using probe points"
   | Tconst_pat_qt tconst ->
       fprintf ppf "Adding type constraint patterns (here #%s)"
         (Format.asprintf "%a" Pprintast.longident tconst)

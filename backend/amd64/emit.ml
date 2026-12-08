@@ -1310,10 +1310,10 @@ let move (src : Reg.t) (dst : Reg.t) =
       "Illegal move between registers of differing types (%a to %a)\n"
       Printreg.reg src Printreg.reg dst
 
-(* A stack slot that takes one word, as an integer. *)
-let stack_slot_as_int (r : Reg.t) : X86_ast.arg =
+(* The [i]th word of a stack slot, as an integer. *)
+let stack_slot_word (r : Reg.t) i : X86_ast.arg =
   match reg r with
-  | Mem addr -> Mem { addr with typ = QWORD }
+  | Mem addr -> Mem { addr with typ = QWORD; displ = addr.displ + (8 * i) }
   | Imm _ | Sym _ | Reg8L _ | Reg8H _ | Reg16 _ | Reg32 _ | Reg64 _ | Regf _
   | Regmask _ | Mem64_RIP _ ->
     Misc.fatal_errorf "Not a stack slot: %a" Printreg.reg r
@@ -1322,17 +1322,25 @@ let stack_to_stack_move (src : Reg.t) (dst : Reg.t) =
   assert (Cmm.equal_machtype_component src.typ dst.typ);
   if not (Reg.equal_location src.loc dst.loc)
   then
-    match src.typ with
-    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val | Float
-    | Float32 | Mask ->
-      (* The slot takes one word, which is copied through r15 whatever its type.
-         Not calling move because r15 is not in int_reg_name. *)
-      I.mov (stack_slot_as_int src) r15;
-      I.mov r15 (stack_slot_as_int dst)
-    | Addr | Vec128 | Vec256 | Vec512 | Valx2 ->
-      Misc.fatal_errorf
-        "Unexpected register type for stack to stack move: from %a to %a\n"
-        Printreg.reg src Printreg.reg dst
+    let words =
+      match src.typ with
+      | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val
+      | Float | Float32 | Mask ->
+        1
+      | Vec128 | Valx2 -> 2
+      | Vec256 -> 4
+      | Vec512 -> 8
+      | Addr ->
+        Misc.fatal_errorf
+          "Unexpected register type for stack to stack move: from %a to %a\n"
+          Printreg.reg src Printreg.reg dst
+    in
+    (* The slot is copied a word at a time through r15, whatever its type. Not
+       calling move because r15 is not in int_reg_name. *)
+    for i = 0 to words - 1 do
+      I.mov (stack_slot_word src i) r15;
+      I.mov r15 (stack_slot_word dst i)
+    done
 
 (* A move between a register and a slot of a probe handler wrapper. These slots
    are packed, which does not align those of 128-bit vectors. *)
@@ -2773,7 +2781,31 @@ let emit_instr ~first ~last ~fallthrough i =
        the correct place and managing the spilling/reloading of live registers.
        See [emit_probe_handler_wrapper] below. *)
     emit_call_probe_handler_wrapper i ~enabled_at_init ~probe_label
-  | Lop (Probe_is_enabled { name; enabled_at_init }) ->
+  | Lop (Probe_op (Point { name; counts; index })) ->
+    (* See [emit_probe_point_stub] below. The site is a [nopl] whose 32-bit
+       displacement is the index, then a disabled probe: a one-byte [nop] at the
+       address recorded in the note, and a [cmp] that is enabled by changing its
+       opcode to that of [call]. The bytes are emitted directly so that the
+       assembler cannot choose another encoding. *)
+    let byte b =
+      D.int8 (Numbers.Int8.of_int_exn (if b > 127 then b - 256 else b))
+    in
+    let stub = Probe_emission.find_or_add_point_stub counts in
+    let point_label = Cmm.new_label () in
+    Probe_emission.add_point ~name ~label:point_label ~dbg:i.dbg;
+    byte 0x0f;
+    byte 0x1f;
+    byte 0x80;
+    D.int32 (Int32.of_int index);
+    D.define_label (label_to_asm_label ~section:Text point_label);
+    byte 0x90;
+    byte 0x3d;
+    byte 0;
+    byte 0;
+    byte 0;
+    byte 0;
+    D.reloc_x86_64_plt32 ~offset_from_this:4L ~target_symbol:stub ~addend:4L
+  | Lop (Probe_op (Is_enabled { name; enabled_at_init })) ->
     let semaphore_sym =
       Probe_emission.find_or_add_semaphore name enabled_at_init i.dbg
     in
@@ -3184,9 +3216,9 @@ let make_stack_loc ~offset n (r : Reg.t) =
    is 16-byte aligned, we align this explicitly. It is a little wasteful,
    but reuses the calculation made by [Proc.loc_arguments].
 
-   [2] Stack to stack moves are only used for probe arguments. An unboxed
-   float or mask is copied through r15 as well, as one word, so no temporary
-   register of another class is needed. Vectors are not supported there.
+   [2] Stack to stack moves are only used for probe arguments. Unboxed
+   floats, masks and vectors are copied through r15 as well, a word at a time,
+   so no temporary register of another class is needed.
 *)
 
 let size_of_regs regs =
@@ -3229,6 +3261,45 @@ let stack_locations ~offset regs =
   in
   locs |> Array.of_list
 
+(* The stub called by enabled [%probe_point] sites incrementing the [counts]
+   array. Sites are 13 bytes long and the call is their last 5 bytes, so the
+   return address is the end of the site and the index is at offset -10 from it.
+   The stub preserves all registers except the flags, uses at most 32 bytes of
+   stack, and never allocates, polls or raises. *)
+let emit_probe_point_stub ((counts : Cmm.symbol), stub) =
+  let rcx = X86_ast.Reg64 RCX in
+  stack_offset := 0;
+  emit_named_text_section (S.encode stub);
+  D.align ~fill:Nop ~bytes:16;
+  D.define_symbol_label ~section:Text stub;
+  D.cfi_startproc ();
+  if fp
+  then (
+    D.cfi_remember_state ();
+    push rbp;
+    (* 6 is the DWARF register number of %rbp. *)
+    D.cfi_offset ~reg:6 ~offset:(-16);
+    I.mov rsp rbp);
+  push rax;
+  push rcx;
+  (* Load the return address. *)
+  if fp
+  then I.mov (mem64 QWORD 8 (Scalar RBP)) rcx
+  else I.mov (mem64 QWORD 16 (Scalar RSP)) rcx;
+  I.movsxd (mem64 DWORD (-10) (Scalar RCX)) rcx;
+  load_symbol_addr counts rax;
+  (* Counts are tagged integers. *)
+  I.lock_add (int 2) (mem64 QWORD ~scale:8 ~base:RAX 0 (Scalar RCX));
+  pop rcx;
+  pop rax;
+  if fp
+  then (
+    pop rbp;
+    D.cfi_restore_state ());
+  I.ret ();
+  D.cfi_endproc ();
+  emit_function_type_and_size stub
+
 let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   let wrap_label = probe_handler_wrapper_name p.probe_label in
   let probe_name = p.probe_name in
@@ -3268,7 +3339,8 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   (*= Ensure the stack is aligned.
      Assuming that the stack at the probe site is 16-byte aligned,
      [loc_arguments] ensures that [loc_offset] is 16-byte aligned.
-     All temporaries are 8 bytes long, the return address is already pushed,
+     All temporaries are a whole number of words long, the return address is
+     already pushed,
      and optionally the frame pointer is already pushed on the stack. *)
   let wrapper_frame_size k = 8 + (if fp then 8 else 0) + k in
   let k = live_offset + aux_offset + tmp_offset + loc_offset in
@@ -3406,6 +3478,7 @@ let end_assembly () =
   Emit_sancov.emit_data !sancov ~add_def_symbol ~emit_call;
   (* Emit probe handler wrappers *)
   List.iter emit_probe_handler_wrapper (Probe_emission.get_probes ());
+  List.iter emit_probe_point_stub (Probe_emission.get_point_stubs ());
   emit_named_text_section (Cmm_helpers.make_symbol "jump_tables");
   emit_jump_tables ();
   let code_end = Cmm_helpers.make_symbol "code_end" in

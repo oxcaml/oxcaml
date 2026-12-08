@@ -616,6 +616,17 @@ type alloc_dbginfo = alloc_dbginfo_item list
 let equal_alloc_dbginfo left right =
   List.equal equal_alloc_dbginfo_item left right
 
+type probe_op =
+  | Is_enabled of
+      { name : string;
+        enabled_at_init : bool option
+      }
+  | Point of
+      { name : string;
+        counts : symbol;
+        index : int
+      }
+
 type operation =
   | Capply of
       { result_type : machtype;
@@ -688,10 +699,7 @@ type operation =
         handler_code_sym : string;
         enabled_at_init : bool
       }
-  | Cprobe_is_enabled of
-      { name : string;
-        enabled_at_init : bool option
-      }
+  | Cprobe_op of probe_op
   | Copaque of machtype
   | Cbeginregion
   | Cendregion
@@ -884,7 +892,7 @@ let iter_shallow_tail f = function
         | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
         | Creinterpret_cast _ | Cstatic_cast _
         | Ccmpf (_, _)
-        | Cprobe _ | Cprobe_is_enabled _
+        | Cprobe _ | Cprobe_op _
         | Ctuple_field (_, _) ),
         _,
         _ ) ->
@@ -922,7 +930,7 @@ let map_shallow_tail f = function
           | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
           | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _
           | Ccmpf (_, _)
-          | Cprobe _ | Cprobe_is_enabled _
+          | Cprobe _ | Cprobe_op _
           | Ctuple_field (_, _) ),
           _,
           _ ) ) as cmm ->

@@ -536,7 +536,8 @@ module Instruction = struct
       | Intop_atomic _ -> true
       | Floatop _ | Csel _ -> false
       | Reinterpret_cast _ | Static_cast _ -> false
-      | Probe_is_enabled _ -> false
+      | Probe_op (Is_enabled _) -> false
+      | Probe_op (Point _) -> true
       | Opaque -> true
       | Begin_region | End_region -> true
       | Specific s -> not (Arch.operation_is_pure s)

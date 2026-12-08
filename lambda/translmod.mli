@@ -34,6 +34,10 @@ val transl_implementation:
       Compilation_unit.t -> structure * module_coercion * module_coercion option
         -> loc:Location.t -> program
 
+(* The [probe_point_counts] field of a [Lambda.program] for the current
+   compilation unit. *)
+val probe_point_counts : unit -> (string * int) list
+
 (* Can only be used when targeting bytecode *)
 val transl_toplevel_definition: structure -> lambda
 
