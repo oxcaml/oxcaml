@@ -97,13 +97,22 @@ let reset () = hierarchy := create ()
    least as detailed, so they are skipped too *)
 let skipping = ref false
 
-(* [f] is told whether [counter_f] is going to be called on its result *)
-let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
+type _ counting =
+  | Counting : Counters.t counting
+  | Not_counting : unit counting
+
+type 'a gated = { f : 'c. 'c counting -> 'a * 'c }
+
+let not_counting { f } =
+  let result, () = f Not_counting in
+  result
+
+let record_call_with_gated_counters ?(accumulate = false) ?(level = 1) name
+    gated =
   if !Clflags.profile_level = 0 || !skipping then
-    f ~counters_enabled:false
+    not_counting gated
   else if !Clflags.profile_level < level then
-    Misc.protect_refs [R (skipping, true)]
-      (fun () -> f ~counters_enabled:false)
+    Misc.protect_refs [R (skipping, true)] (fun () -> not_counting gated)
   else
   let E prev_hierarchy = !hierarchy in
   let start_measure = Measure.create () in
@@ -122,18 +131,13 @@ let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
   in
   hierarchy := E this_table;
   let counters = ref (Counters.create ()) in
-  Misc.try_finally (
-    match counter_f with
-    | Some counter_f ->
-        fun () ->
-          let counters_enabled =
-            List.mem `Counters !Clflags.profile_columns in
-          let result = f ~counters_enabled in
-          if counters_enabled then
-            counters := counter_f result;
-          result
-    | None -> fun () -> f ~counters_enabled:false
-    )
+  Misc.try_finally (fun () ->
+      if List.mem `Counters !Clflags.profile_columns then begin
+        let result, result_counters = gated.f Counting in
+        counters := result_counters;
+        result
+      end else
+        not_counting gated)
     ~always:(fun () ->
         hierarchy := E prev_hierarchy;
         let end_measure = Measure.create ~counters:(!counters) () in
@@ -141,24 +145,23 @@ let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
           Measure_diff.accumulate this_measure_diff start_measure end_measure in
         Hashtbl.add prev_hierarchy name (measure_diff, E this_table))
 
-let record_call ?accumulate ?level name f =
-  record_call_internal ?accumulate ?level name
-    (fun ~counters_enabled:_ -> f ())
-
 let record_call_with_counters ?accumulate ?level ~counter_f name f =
-  record_call_internal ?accumulate ?level ~counter_f name
-    (fun ~counters_enabled:_ -> f ())
+  record_call_with_gated_counters ?accumulate ?level name
+    { f = fun (type c) (counting : c counting) : (_ * c) ->
+        let result = f () in
+        match counting with
+        | Counting -> result, (counter_f result : Counters.t)
+        | Not_counting -> result, () }
 
-let record_call_with_gated_counters ?accumulate ?level ~counter_f name f =
-  record_call_internal ?accumulate ?level ~counter_f name f
+let record_call ?accumulate ?level name f =
+  record_call_with_counters ?accumulate ?level name f
+    ~counter_f:(fun _ -> Counters.create ())
 
 let record ?accumulate ?level pass f x =
-  record_call_internal ?accumulate ?level pass
-    (fun ~counters_enabled:_ -> f x)
+  record_call ?accumulate ?level pass (fun () -> f x)
 
 let record_with_counters ?accumulate ?level ~counter_f pass f x =
-  record_call_internal ?accumulate ?level ~counter_f pass
-    (fun ~counters_enabled:_ -> f x)
+  record_call_with_counters ?accumulate ?level ~counter_f pass (fun () -> f x)
 
 let file_prefix = "file="
 
