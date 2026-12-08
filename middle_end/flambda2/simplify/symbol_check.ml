@@ -161,7 +161,7 @@ end
 module Check_toplevel = struct
   let check_bound_code env named =
     match (named : Named.t) with
-    | Simple _ | Prim _ | Set_of_closures _ | Rec_info _ -> ()
+    | Simple _ | Prim _ | Set_of_closures _ | Rec_info _ | Template_env _ -> ()
     | Static_consts group ->
       Code_id.Map.iter
         (fun code_id code0 ->

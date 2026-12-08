@@ -710,6 +710,8 @@ let rebuild_named_default_case env (named : Named.t) =
       "[rebuild_named_default_case] called on static consts:@ %a@."
       Static_const_group.print sc
   | Rec_info r -> Named.create_rec_info r, Code_size.zero
+  | Template_env _ ->
+    Misc.fatal_error "[Template_env] should have been removed by Simplify"
 
 let rewrite_apply_cont_expr env ac =
   let cont = Apply_cont_expr.continuation ac in

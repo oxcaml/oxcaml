@@ -302,7 +302,7 @@ let cost_metrics_of_named (named : Flambda.Named.t) =
     (* We only care about the code size within closures, and those can't contain
        static consts. *)
     Cost_metrics.zero
-  | Rec_info _ -> Cost_metrics.zero
+  | Rec_info _ | Template_env _ -> Cost_metrics.zero
 
 let create_let bound named ~body =
   RE.create_let are_rebuilding bound (Or_null.this named) ~body
