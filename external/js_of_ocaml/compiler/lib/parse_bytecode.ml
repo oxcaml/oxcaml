@@ -3716,37 +3716,6 @@ let restore_source_paths (program : Code.program) =
       in
       { program with blocks }
 
-(* Hoist [Code] and [External_code] bindings to the start of the program.
-   Code variables are static names, which means that their bindings have no
-   runtime effect, and they may be referenced before their binding and from
-   blocks that it does not dominate. Hoisting ensures that the bindings
-   dominate all uses and survive if their original block becomes unreachable. *)
-let hoist_code_bindings (program : Code.program) =
-  let is_code_binding (i : Code.instr) =
-    match i with
-    | Let (_, (Code _ | External_code _)) -> true
-    | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> false
-  in
-  let coalesce_events (body : Code.instr list) =
-    List.fold_right body ~init:[] ~f:(fun i rem ->
-        match i, rem with
-        | Event _, Event _ :: _ -> rem
-        | _ -> i :: rem)
-  in
-  let bindings = ref [] in
-  let extract_bindings block =
-    if List.exists block.body ~f:is_code_binding
-    then (
-      let code, body = List.partition block.body ~f:is_code_binding in
-      bindings := code :: !bindings;
-      { block with body = coalesce_events body })
-    else block
-  in
-  let blocks = Addr.Map.map extract_bindings program.blocks in
-  match !bindings with
-  | [] -> program
-  | l -> Code.prepend { program with blocks } (List.concat (List.rev l))
-
 let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic =
   let magic = Magic_number.of_string (really_input_string ic Magic_number.size) in
   (match Magic_number.kind magic with
@@ -3775,7 +3744,6 @@ let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic 
   Code.Var.set_last last_var;
   List.iter var_names ~f:(fun (var, name) -> Code.Variable_name.set var name);
   let program = restore_source_paths (Code.Marshalable_program.to_program program) in
-  let program = hoist_code_bindings program in
   let program =
     if whole_program
     then Code.prepend program (register_predefined_exceptions ())
