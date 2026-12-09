@@ -1,6 +1,7 @@
 (* With --enable portable-int, OCaml integers that do not fit in 31 bits are
    boxed. They must be converted from and to JavaScript numbers at the
-   boundary, as integers that fit in 31 bits are. *)
+   boundary, as integers that fit in 31 bits are. Integers beyond JavaScript's
+   safe integer range (2^53 - 1) are rejected rather than rounded. *)
 
 open Js_of_ocaml
 
@@ -30,4 +31,22 @@ let () =
   in
   print_endline (Js.to_string s);
   Printf.printf "%nd\n" (nativeint_of_js (Js.Unsafe.eval_string "2**40 + 3"));
-  print_endline (describe (nativeint_to_js (Sys.opaque_identity 0x10000000003n)))
+  print_endline (describe (nativeint_to_js (Sys.opaque_identity 0x10000000003n)));
+  let max_safe = Sys.opaque_identity ((1 lsl 53) - 1) in
+  print_endline (describe (Js.Unsafe.inject max_safe));
+  print_endline (describe (Js.Unsafe.inject (-max_safe)));
+  let max_safe_n = Sys.opaque_identity (Nativeint.of_int max_safe) in
+  print_endline (describe (nativeint_to_js max_safe_n));
+  print_endline (describe (nativeint_to_js (Nativeint.neg max_safe_n)));
+  let rejected f =
+    match f () with
+    | (_ : string) -> print_endline "not rejected"
+    | exception Invalid_argument msg -> print_endline ("Invalid_argument: " ^ msg)
+  in
+  rejected (fun () -> describe (Js.Unsafe.inject (max_safe + 1)));
+  rejected (fun () -> describe (Js.Unsafe.inject (-max_safe - 1)));
+  rejected (fun () -> describe (Js.Unsafe.inject max_int));
+  rejected (fun () -> describe (Js.Unsafe.inject min_int));
+  rejected (fun () -> describe (nativeint_to_js (Nativeint.succ max_safe_n)));
+  rejected (fun () ->
+    describe (nativeint_to_js (Nativeint.pred (Nativeint.neg max_safe_n))))
