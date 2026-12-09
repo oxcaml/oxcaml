@@ -662,6 +662,18 @@ let
     pkgs.makeWrapper
   ];
 
+  # For make jsoo-build-boot (and ppxlib-jane-build-boot): js_of_ocaml's
+  # dependencies, built by the upstream boot compiler. The opam CI gets them
+  # from oxcaml-ci-deps.
+  jsooBootBuildInputs = with bootOcamlPackages; [
+    findlib # its setup hook puts the others on OCAMLPATH
+    ppxlib
+    sedlex
+    cmdliner
+    yojson
+    menhirLib
+  ];
+
   # wasm_of_ocaml runs the Binaryen tools from PATH.
   wrapWasmOfOcaml = ''
     wrapProgram "$out/bin/wasm_of_ocaml" \
@@ -902,7 +914,8 @@ stdenv.mkDerivation {
   buildInputs = [
     pkgs.llvm # llvm-objcopy is used for debuginfo
   ]
-  ++ lib.optionals withMerlin merlinDev.devBuildInputs;
+  ++ lib.optionals withMerlin merlinDev.devBuildInputs
+  ++ lib.optionals withJsoo jsooBootBuildInputs;
 
   # Nothing here runs libtool, so stop stdenv's configurePhase from rewriting
   # sys_lib_search_path in the checked-in build-aux/ltmain.sh.

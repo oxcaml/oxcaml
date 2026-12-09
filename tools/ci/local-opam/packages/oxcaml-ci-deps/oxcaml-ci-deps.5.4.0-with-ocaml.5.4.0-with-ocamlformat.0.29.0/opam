@@ -22,8 +22,6 @@ depends: [
   "menhirLib"
   "menhirSdk"
   "yojson" {>= "2.1"}
-  # wasm_of_ocaml-compiler dependencies
-  "binaryen-bin" {>= "119"}
 ]
 build: []
 install: []
