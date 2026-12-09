@@ -710,6 +710,21 @@ let bigarray_store ~dbg kind ~bigarray ~index ~new_value =
 (* String and bytes access. For these functions, [index] is an untagged
    integer. *)
 
+(* An index [(x + 2k) asr 1] is computed as [(x asr 1) + k], so that [k] can go
+   in the offset of the load or store and [x asr 1] can be shared between
+   accesses. The two differ only when [x + 2k] overflows. An index that
+   overflowed is out of bounds, so a checked access raises before using it, and
+   an unchecked access was already undefined. *)
+let string_like_index index dbg =
+  match[@warning "-fragile-match"] (index : Cmm.expression) with
+  | Cop (Casr, [Cop (Caddi, [x; Cconst_int (c, _)], _); Cconst_int (1, _)], _)
+    when c land 1 = 0 ->
+    C.add_int
+      (C.asr_int x (Cconst_int (1, dbg)) dbg)
+      (Cconst_int (c asr 1, dbg))
+      dbg
+  | index -> index
+
 let string_like_load_aux ~ptr_out_of_heap ~dbg width ~str ~index =
   match (width : P.string_accessor_width) with
   | Eight ->
@@ -743,6 +758,7 @@ let string_like_load_aux ~ptr_out_of_heap ~dbg width ~str ~index =
   | Mask -> C.load_mask ~ptr_out_of_heap str index dbg
 
 let string_like_load ~dbg kind width ~str ~index =
+  let index = string_like_index index dbg in
   match (kind : P.string_like_value) with
   | String | Bytes ->
     string_like_load_aux ~ptr_out_of_heap:false ~dbg width ~str ~index
@@ -780,6 +796,7 @@ let bytes_or_bigstring_set_aux ~ptr_out_of_heap ~dbg width ~bytes ~index
   | Mask -> C.set_mask ~ptr_out_of_heap bytes index new_value dbg
 
 let bytes_or_bigstring_set ~dbg kind width ~bytes ~index ~new_value =
+  let index = string_like_index index dbg in
   let expr =
     match (kind : P.bytes_like_value) with
     | Bytes ->
