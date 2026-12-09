@@ -943,23 +943,23 @@ val crossing_of_ty :
   Types.type_expr ->
   Mode.Crossing.t
 
-(** Raised when a delayed [cross_left] or [cross_right] fails. *)
+(** Raised when a delayed [cross_left] or [cross_right] fails. It {e must} be
+    handled with [Scheduler.Monitor.try_], not [try ... with]. *)
 exception Crossing_failed of Mode.With_regionality.error
 
-(** Cross a right mode according to a type wrapped in modalities. Non-principal
-    types don't cross.
+(** [cross_right env ?modalities ?pp ty m] crosses the right mode [m] by the
+    crossing [c] of [ty] wrapped in [modalities]. Non-principal types don't
+    cross.
 
-    Under [-extension omnidirectionality] (unless [-no-ikinds]), principality
-    is not checked, and the crossing is delayed if it depends on unsolved type
-    variables.
-    [cross_right] returns a fresh mode [m] and checks [m <= cross mode]
-    once the crossing is known, raising [Crossing_failed] if that fails. The
-    check may run after [cross_right] returns, but runs in the monitor current
-    when [cross_right] is called (see {!Scheduler.Monitor}), so callers should
-    convert [Crossing_failed] into their own error with [Scheduler.Monitor.try_]
-    rather than [try ... with].
+    Under [-extension omnidirectionality] (unless [-no-ikinds]), principality is
+    not checked, and [c] may not be known yet (e.g. when it depends on unsolved
+    type variables). If so, [cross_right] returns a fresh mode [m'], and checks
+    [m' <= Crossing.apply_right c m] (with [submode ?pp]) when [ty] is known.
 
-    [pp] is passed to the [submode] for that check. *)
+    @raise Crossing_failed
+      if the submode check fails. As this may happen after [cross_right]
+      returns, callers {e must} handle it with [Scheduler.Monitor.try_], not
+      [try ... with]. *)
 val cross_right :
   Env.t ->
   ?modalities:Mode.Modality.Const.t ->
@@ -968,9 +968,10 @@ val cross_right :
   Mode.With_regionality.r ->
   Mode.With_regionality.r
 
-(** Cross a left mode according to a type wrapped in modalities. Principality
-    and delayed crossings are as for [cross_right]; a delayed crossing returns
-    a fresh [m] and checks [cross mode <= m]. *)
+(** [cross_left env ?modalities ?pp ty m] is {!cross_right} for a left mode [m]:
+    a delayed crossing checks [Crossing.apply_left c m <= m'] instead.
+
+    @raise Crossing_failed as for {!cross_right}. *)
 val cross_left :
   Env.t ->
   ?modalities:Mode.Modality.Const.t ->

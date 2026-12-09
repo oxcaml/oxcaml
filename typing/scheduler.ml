@@ -39,7 +39,10 @@ module Monitor = struct
         let t = current () in
         with_current { t with frames = with_ :: t.frames } body
     with e -> (
-      (* [with_] cannot match on the [Goto] exception *)
+      (* [with_ e] cannot match on the [Goto] exception.
+
+         If [body ()] raises a [Recoverable e], then we raise [e] to match
+         the existing [Typing_recovery.log_and_raise] behaviour. *)
       match with_ e with
       | Recoverable e | e -> raise e)
 

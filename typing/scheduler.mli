@@ -34,13 +34,12 @@ module Monitor : sig
       monitor. [with_] decorates exceptions escaping [body].
 
       [with_] must not raise, and must return exceptions it doesn't recognise
-      unchanged. *)
+      unchanged. It may return [recoverable e] when [e] has already been
+      reported, so can be recovered from. A job recovers by being abandoned: [e]
+      escapes no further. *)
   val try_ : (unit -> 'a) -> with_:(exn -> exn) -> 'a
 
-  (** [with_] returns [recoverable e] when [e] has already been reported, so can
-      be recovered from. A job recovers by being abandoned: [e] escapes no
-      further. [body] itself has no result to recover with, so [try_] raises
-      [e]. *)
+  (** [recoverable e] marks [e] as recoverable, for [with_] in {!try_}. *)
   val recoverable : exn -> exn
 end
 
