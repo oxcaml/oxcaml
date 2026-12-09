@@ -249,7 +249,7 @@ let create_lookup_table_array_const dbg (array_kind : P.Array_kind.t) rebuilding
     creator rebuilding (fields_to_or_variables prover simples)
   in
   match array_kind with
-  | Values | Immediates ->
+  | Values _ ->
     RSC.create_immutable_value_array rebuilding (fields_to_simples dbg simples)
   | Naked_float32s ->
     naked_number_array RSC.create_immutable_float32_array RWC.is_naked_float32
@@ -276,7 +276,7 @@ let create_lookup_table_array_const dbg (array_kind : P.Array_kind.t) rebuilding
     naked_number_array RSC.create_immutable_vec512_array RWC.is_naked_vec512
   | Naked_masks ->
     naked_number_array RSC.create_immutable_mask_array RWC.is_naked_mask
-  | Gc_ignorable_values | Unboxed_product _ ->
+  | Unboxed_product _ ->
     Misc.fatal_errorf
       "Unexpected array kind %a when rebuilding switch lookup table at %a"
       P.Array_kind.print array_kind Debuginfo.print_compact dbg
@@ -473,8 +473,8 @@ type mergeable_argument =
         simples : Simple.t list
       }
       (** All arms are symbols or constants of the same [Flambda_kind.t]. For
-          the value kind (with [array_kind = Values]), this variant allows a mix
-          of symbols (including ones pointing at boxed numbers), tagged
+          the value kind (with [array_kind = Values _]), this variant allows a
+          mix of symbols (including ones pointing at boxed numbers), tagged
           immediates and nulls; for all other kinds symbols are forbidden, so
           every arm is a constant of the kind described by [array_load_kind]. *)
 
@@ -726,7 +726,9 @@ let recognize_mergeable_argument ~machine_width ~scrutinee required_names ~dbg
                   RWC.is_tagged_immediate
                 |> Option.is_some)
               args
-          then single_kind Immediates Immediates
+          then
+            single_kind (Values Lambda.tagged_int_class)
+              (Values Lambda.tagged_int_class)
           else
             (* It is possible that this array will contain only boxed floats
                even with the float array optimization enabled. These would not
@@ -735,7 +737,8 @@ let recognize_mergeable_argument ~machine_width ~scrutinee required_names ~dbg
                using array load kind [Values] (which does not do any float array
                optimization tests; all of those were expanded in
                [Lambda_to_flambda]). *)
-            single_kind Values Values
+            single_kind (Values Lambda.any_value_class)
+              (Values Lambda.any_value_class)
         | Naked_number nn -> (
           match nn with
           | Naked_immediate -> single_kind Naked_ints Naked_ints

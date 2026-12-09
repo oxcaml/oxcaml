@@ -6,7 +6,7 @@ let $empty_array_0 = Empty_array in
 let code f_2 deleted in
 let code inline(never) loopify(never) size(8) newer_version_of(index_0)
       index_0_1 (source) my_closure &my_alloc_region my_depth : imm array =
-  let Pmakearray = %array.`imm`.mut.my_alloc_region (0, 0) in
+  let Pmakearray = %array.tagged_int.mut.my_alloc_region (0, 0) in
   let Popaque = %opaque (Pmakearray) in
   goto ret (Popaque)
 in
@@ -27,13 +27,14 @@ let code inline(always) loopify(never) size(60) newer_version_of(convert_fast_1)
           | 1 -> k1
           where k2 =
             let int_sub = %int_barith.sub (line, 1) in
-            ((let prim_2 = %array_length.`imm` (index) in
+            ((let prim_2 = %array_length.tagged_int (index) in
               let prim_3 = %int_comp.unsigned.lt (int_sub, prim_2) in
               switch prim_3
                 | 0 -> k2
                 | 1 -> k3)
                where k3 =
-                 let Parrayrefs = %array_load.`imm`.mut (index, int_sub) in
+                 let Parrayrefs = %array_load.tagged_int.mut (index, int_sub)
+                 in
                  let int_sub_1 = %int_barith.sub (offset, Parrayrefs) in
                  let int_add = %int_barith.add (int_sub_1, 1) in
                  goto k (int_add)
@@ -72,13 +73,14 @@ let code loopify(never) size(75) newer_version_of(f_2)
                | 1 -> k1
                where k2 =
                  let int_sub = %int_barith.sub (line, 1) in
-                 ((let prim_2 = %array_length.`imm` (index) in
+                 ((let prim_2 = %array_length.tagged_int (index) in
                    let prim_3 = %int_comp.unsigned.lt (int_sub, prim_2) in
                    switch prim_3
                      | 0 -> k2
                      | 1 -> k3)
                     where k3 =
-                      let Parrayrefs = %array_load.`imm`.mut (index, int_sub)
+                      let Parrayrefs =
+                        %array_load.tagged_int.mut (index, int_sub)
                       in
                       let int_sub_1 = %int_barith.sub (offset, Parrayrefs) in
                       let int_add = %int_barith.add (int_sub_1, 1) in

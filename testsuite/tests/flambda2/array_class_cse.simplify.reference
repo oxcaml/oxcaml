@@ -1,0 +1,17 @@
+let code load_0 deleted in
+let code loopify(never) size(15) newer_version_of(load_0)
+      load_0_1 (w : imm tagged, arr : val array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let x = %array_load (arr, i) in
+  (let untagged = %untag_imm (w) in
+   switch untagged
+     | 0 -> k
+     | 1 -> ret (0))
+    where k =
+      let int_add = %int_barith.add (x, x) in
+      goto ret (int_add)
+in
+let $load_1 = closure load_0_1 @load &toplevel in
+let $. = Block 0 ($load_1) in
+goto ret ($.)

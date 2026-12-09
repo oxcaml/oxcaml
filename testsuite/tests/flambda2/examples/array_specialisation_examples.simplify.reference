@@ -34,7 +34,7 @@ let code loopify(never) size(8) newer_version_of(h_2)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let ifnot_result = %array.mut.my_alloc_region (x) in
-  let Parrayrefs = %array_load.`imm`.mut (ifnot_result, 0) in
+  let Parrayrefs = %array_load.tagged_int.mut (ifnot_result, 0) in
   goto ret (Parrayrefs)
 in
 let $h_4 = closure h_2_1 @h &toplevel in
@@ -62,14 +62,14 @@ let code loopify(never) size(62) newer_version_of(i_3)
           | 0 -> k1
           | 1 -> k (0))
          where k1 =
-           ((let prim = %array_length.`imm` (if_then_else_result) in
+           ((let prim = %array_length.tagged_int (if_then_else_result) in
              let prim_1 = %int_comp.unsigned.lt (0, prim) in
              switch prim_1
                | 0 -> k1
                | 1 -> k2)
               where k2 =
                 let Parrayrefs =
-                  %array_load.`imm`.mut (if_then_else_result, 0)
+                  %array_load.tagged_int.mut (if_then_else_result, 0)
                 in
                 goto k (Parrayrefs)
               where k1 =

@@ -1,0 +1,30 @@
+let $first_const_0 = Block 0 () in
+(let code size(3)
+       get_0 (a : imm array, i : imm tagged)
+         my_closure &my_alloc_region my_depth
+         : vec128 =
+   let next_depth = rec_info (succ my_depth) in
+   let Pint_array_load_vec =
+     %array_load.`tagged_int|null`.load[`vec128`].mut (a, i)
+   in
+   goto ret (Pint_array_load_vec)
+ in
+ let code size(3)
+       set_1 (a : imm array, i : imm tagged, x : vec128)
+         my_closure &my_alloc_region my_depth
+         : imm tagged =
+   let next_depth = rec_info (succ my_depth) in
+   let Pint_array_set_vec =
+     %array_set.`tagged_int|null`.set[`vec128`] (a, i, x)
+   in
+   goto ret (Pint_array_set_vec)
+ in
+ let get = closure get_0 @get &toplevel in
+ let set = closure set_1 @set &toplevel in
+ let Pmakeblock = %block.[`0`].`toplevel` (get, set) in
+ goto k (Pmakeblock))
+  where k define_root_symbol (module_block) =
+    let field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (module_block) in
+    let field_1 = %block_load.tag[`0`].`size`[`2`].[`1`] (module_block) in
+    let $. = Block 0 (field_0, field_1) in
+    goto ret ($.)
