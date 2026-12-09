@@ -205,13 +205,12 @@ Error: Types in an external must have a representable layout.
 (* Statement *)
 let _ = (assert false : t_any); ()
 
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 8-30:
 1 | let _ = (assert false : t_any); ()
             ^^^^^^^^^^^^^^^^^^^^^^
 Warning 10 [non-unit-statement]: this expression should have type unit.
-|}]
-[%%expect.error {|
+
 Line 1, characters 9-21:
 1 | let _ = (assert false : t_any); ()
              ^^^^^^^^^^^^

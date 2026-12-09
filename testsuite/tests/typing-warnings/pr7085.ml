@@ -49,8 +49,7 @@ Line 3, characters 30-31:
                                   ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "T (Is Eq)"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 11-27:
 2 |   type t = T of unit M.is_t
                ^^^^^^^^^^^^^^^^

@@ -56,7 +56,8 @@ in, about the items since the previous expectations (as in expect tests):
 
 - `[%%expect.error {|...|}]` and `[%%expect.warn {|...|}]`: the errors and
   warnings (and alerts) reported for the item, with locations relative to
-  it. An item with a type error is left out of the program, and the
+  it. When there is an error, all of them are in `[%%expect.error]`, in the
+  order they came. An item with a type error is left out of the program, and the
   following items are still type-checked and run.
 - `[%%expect.type {|...|}]`: the item's response, as the toplevel prints
   it but without values (`val x : t`, `- : t` for an expression). A plain

@@ -156,8 +156,7 @@ Line 3, characters 17-22:
 3 |     portable_use obj#m
                      ^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 8-11:
 2 |     let obj = new cla in
             ^^^

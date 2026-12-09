@@ -27,8 +27,7 @@ Error: The value "bar" is "nonportable"
        However, the value "bar" highlighted is expected to be "portable"
          because it is used inside the function at lines 9-10, characters 25-25
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 9, characters 9-12:
 9 |     let (baz @ portable) () =
              ^^^

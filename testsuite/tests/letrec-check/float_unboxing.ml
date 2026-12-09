@@ -42,8 +42,7 @@ Line 6, characters 25-26:
 6 | let _ = print_float (new c)#m;;
                              ^
 Error: Unbound class "c"
-|}]
-[%%expect.warn {|
+
 Line 4, characters 12-13:
 4 |     let rec x = (f <- y; ()) and y = 2.0 in f
                 ^

@@ -54,8 +54,7 @@ Line 3, characters 10-11:
               ^
 Error: The instance variable "x" cannot be accessed from the definition of
        another instance variable
-|}]
-[%%expect.warn {|
+
 Lines 1-4, characters 0-3:
 1 | class c = object
 2 |   val x = 0

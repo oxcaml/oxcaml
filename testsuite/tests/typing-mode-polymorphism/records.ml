@@ -72,8 +72,7 @@ Line 6, characters 13-22:
 Error: This value is "aliased"
          because it is the field "i" (with some modality) of the record at line 6, characters 13-20.
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.warn {|
+
 Line 5, characters 6-14:
 5 |   let yaliased = alloc z in
           ^^^^^^^^
