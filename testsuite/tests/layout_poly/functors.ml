@@ -252,6 +252,18 @@ let c3 =
 val c3 : int = 123
 |}]
 
+(* Overapplication of a partial application *)
+let c4 =
+  let module K (Z : S @ static) = struct let i = Z.y let extra = 0 end in
+  let module G (X : S @ static) (Y : S @ static) = K in
+  let module P = G (struct let y = 1 end) in
+  let module H = (P : T2 @ static) in
+  let module R = H (struct let y = 2 end) (struct let y = 3 end) in
+  R.i
+[%%expect{|
+val c4 : int = 3
+|}]
+
 (* The functor is aliased before being applied. *)
 let r9a =
   let module F (M : Id @ static) = struct let i = M.id 7 end in

@@ -1828,14 +1828,15 @@ and eval_instantiate ctx env
       Typeopt.assert_mixed_product_support_for_lambda_shape
         (Debuginfo.Scoped_location.to_location loc)
         Block shape;
-      (* Partial applications past the first [n - nlocal] arguments must be
-         local, see [curried_function_kind] and [lfunction']. *)
       let mode =
         match Ctx.function_kind template with
-        | Curried { nlocal } ->
-          if n_applied + n_args > List.length param_layouts - nlocal
-          then alloc_local
-          else alloc_heap
+        | Curried { nlocal = 0 } -> alloc_heap
+        | Curried { nlocal = _ } ->
+          (* Nothing generates locally allocated templates yet because functors
+             are always global. See [curried_function_kind] and [lfunction'] for
+             how this should work, it's not yet implemented because we have no
+             way to test it. *)
+          Misc.fatal_error "Slambda: local template functors are not supported"
         | Tupled ->
           Misc.fatal_error "Tupled static functions are not currently supported"
       in
