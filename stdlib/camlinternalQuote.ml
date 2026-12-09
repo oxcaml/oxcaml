@@ -1423,11 +1423,11 @@ module Ast = struct
     | UnboxedInt32 n -> pp fmt "%a" hash_prefix (Format.sprintf "%ldl" n)
     | UnboxedInt64 n -> pp fmt "%a" hash_prefix (Format.sprintf "%LdL" n)
     | UnboxedNativeint n -> pp fmt "%a" hash_prefix (Format.sprintf "%ndn" n)
-    | UntaggedUint8 n -> pp fmt "%d" (n land 0xff)
-    | UntaggedUint16 n -> pp fmt "%d" (n land 0xffff)
-    | UnboxedUint32 n -> pp fmt "%lu" n
-    | UnboxedUint64 n -> pp fmt "%Lu" n
-    | UnboxedUnativeint n -> pp fmt "%nu" n
+    | UntaggedUint8 n -> pp fmt "(%d : uint8_u)" (n land 0xff)
+    | UntaggedUint16 n -> pp fmt "(%d : uint16_u)" (n land 0xffff)
+    | UnboxedUint32 n -> pp fmt "(%lu : uint32_u)" n
+    | UnboxedUint64 n -> pp fmt "(%Lu : uint64_u)" n
+    | UnboxedUnativeint n -> pp fmt "(%nu : unativeint_u)" n
 
   and print_bool fmt = function
     | false -> pp fmt "false"

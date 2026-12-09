@@ -271,13 +271,14 @@
 - : <[nativeint_u]> expr = <[-#1n]>
 |}];;
 
-(* uint8_u: there is no literal syntax, so the type comes from the context
-   outside the quote and is lost when the quote is printed. *)
+(* uint8_u: there is no literal syntax, so the type may come from context
+   outside the quote. The printer adds an annotation to preserve it. *)
 let _ : <[uint8_u]> expr = <[ 200 ]>
 [%%expect {|
-- : <[uint8_u]> expr = <[200]>
+- : <[uint8_u]> expr = <[(200 : uint8_u)]>
 |}];;
 let _ : <[uint8_u -> bool]> expr = <[ function 200 -> true | _ -> false ]>
 [%%expect {|
-- : <[uint8_u -> bool]> expr = <[function | 200 -> true | _ -> false]>
+- : <[uint8_u -> bool]> expr =
+<[function | (200 : uint8_u) -> true | _ -> false]>
 |}];;
