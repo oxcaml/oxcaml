@@ -83,7 +83,6 @@ type after_downwards_traversal_of_body_and_handlers_data =
     cont_uses_env : CUE.t;
     (* total cont uses env in body + handlers, including the uses of the
        continuations currently being bound *)
-    at_unit_toplevel : bool;
     lifted_params : Lifted_cont_params.t;
     invariant_params : Bound_parameters.t;
     invariant_extra_params_and_args : EPA.t;
@@ -464,7 +463,7 @@ let prepare_to_rebuild_body ~rebuild_body
   rebuild_body simplified_body uacc ~after_rebuild:(fun body uacc ->
       rebuild_let_cont data ~after_rebuild body uacc)
 
-let add_lets_around_handler ~at_unit_toplevel ~bound_params cont uacc handler =
+let add_lets_around_handler ~bound_params cont uacc handler =
   (* Lifted constant should be placed first, before the aliases of the Flow
      analysis.
 
@@ -475,7 +474,7 @@ let add_lets_around_handler ~at_unit_toplevel ~bound_params cont uacc handler =
      deleted. *)
   let handler, uacc =
     Simplify_common.place_required_lifted_constants handler uacc
-      ~at_unit_toplevel ~bound_names:bound_params
+      ~bound_names:bound_params
   in
   let Flow_types.Alias_result.{ continuation_parameters; _ } =
     UA.continuation_param_aliases uacc
@@ -538,7 +537,7 @@ let add_phantom_params_bindings uacc handler new_phantom_params =
     ~bindings_outermost_first:new_phantom_param_bindings_outermost_first
 
 let rebuild_single_non_recursive_handler ~rebuild_expr ~is_single_inlinable_use
-    ~at_unit_toplevel ~original_invariant_params cont
+    ~original_invariant_params cont
     (handler_to_rebuild : Simplified_expr.simplified_handler) uacc k =
   let { Simplified_expr.is_exn_handler;
         is_cold;
@@ -589,7 +588,6 @@ let rebuild_single_non_recursive_handler ~rebuild_expr ~is_single_inlinable_use
       in
       let handler, uacc =
         add_lets_around_handler cont uacc handler ~bound_params
-          ~at_unit_toplevel
       in
       let exn_bucket =
         if is_exn_handler
@@ -737,8 +735,6 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
             ~without:bound_aliases
         in
         add_lets_around_handler cont uacc handler ~bound_params
-          ~at_unit_toplevel:false
-        (* the handler of a recursive continuation is never at toplevel *)
       in
       let new_phantom_params =
         Bound_parameters.filter
@@ -758,8 +754,8 @@ let rebuild_single_recursive_handler ~rebuild_expr cont
       k invariant_params cont_handler uacc)
 
 let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-    ~simplified_body ~uenv_of_subsequent_exprs ~at_unit_toplevel
-    ~original_invariant_params ~invariant_extra_params uacc ~after_rebuild
+    ~simplified_body ~uenv_of_subsequent_exprs ~original_invariant_params
+    ~invariant_extra_params uacc ~after_rebuild
     (groups_to_rebuild : Simplified_expr.simplified_handlers_group list)
     rebuilt_groups =
   match groups_to_rebuild with
@@ -773,13 +769,12 @@ let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
     prepare_to_rebuild_body ~rebuild_body data uacc ~after_rebuild
   | Non_recursive { cont; handler; is_single_inlinable_use }
     :: groups_to_rebuild ->
-    rebuild_single_non_recursive_handler ~rebuild_expr ~at_unit_toplevel
+    rebuild_single_non_recursive_handler ~rebuild_expr
       ~original_invariant_params ~is_single_inlinable_use cont handler uacc
       (fun rebuilt_handler uacc ->
         rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-          ~simplified_body ~uenv_of_subsequent_exprs ~at_unit_toplevel
-          ~original_invariant_params ~invariant_extra_params uacc ~after_rebuild
-          groups_to_rebuild
+          ~simplified_body ~uenv_of_subsequent_exprs ~original_invariant_params
+          ~invariant_extra_params uacc ~after_rebuild groups_to_rebuild
           (Non_recursive { cont; handler = rebuilt_handler } :: rebuilt_groups))
   | Recursive { simplified_continuation_handlers } :: groups_to_rebuild ->
     (* Common setup for recursive handlers: add rewrites; for now: always add
@@ -830,9 +825,8 @@ let rec rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
       (fun invariant_params rebuilt_handlers uacc ->
         (* Add all rewrites and continue rebuilding *)
         rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-          ~simplified_body ~uenv_of_subsequent_exprs ~at_unit_toplevel
-          ~original_invariant_params ~invariant_extra_params uacc ~after_rebuild
-          groups_to_rebuild
+          ~simplified_body ~uenv_of_subsequent_exprs ~original_invariant_params
+          ~invariant_extra_params uacc ~after_rebuild groups_to_rebuild
           (Recursive
              { continuation_handlers = rebuilt_handlers; invariant_params }
           :: rebuilt_groups))
@@ -867,8 +861,7 @@ let prepare_to_rebuild_handlers ~rebuild_body ~rebuild_expr
      metrics corresponding to each handler when rebuilding later. *)
   let uenv_of_subsequent_exprs = UA.uenv uacc in
   rebuild_continuation_handlers_loop ~rebuild_body ~rebuild_expr
-    ~simplified_body ~at_unit_toplevel:data.at_unit_toplevel
-    ~original_invariant_params:data.original_invariant_params
+    ~simplified_body ~original_invariant_params:data.original_invariant_params
     ~invariant_extra_params:data.invariant_extra_params
     ~uenv_of_subsequent_exprs uacc ~after_rebuild
     data.handlers_from_the_outside_to_the_inside []
@@ -1233,7 +1226,6 @@ and after_downwards_traversal_of_body_and_handlers ~simplify_expr ~denv_for_join
       let simplified_body = data.simplified_body in
       let data : Simplified_expr.simplified_let_cont_handlers =
         { handlers_from_the_outside_to_the_inside;
-          at_unit_toplevel = data.at_unit_toplevel;
           original_invariant_params = data.invariant_params;
           invariant_extra_params =
             EPA.extra_params data.invariant_extra_params_and_args
@@ -1449,8 +1441,7 @@ and simplify_recursive_handlers ~down_to_up ~data ~simplified_body
           lifted_params;
           invariant_params;
           invariant_extra_params_and_args = invariant_epa;
-          handlers = simplified_handlers;
-          at_unit_toplevel = false
+          handlers = simplified_handlers
         }
       in
       let dacc = DA.with_are_lifting_conts dacc previous_are_lifting_conts in
@@ -1516,8 +1507,7 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
           lifted_params = Lifted_cont_params.empty;
           invariant_params = Bound_parameters.empty;
           invariant_extra_params_and_args = EPA.empty;
-          handlers = Continuation.Map.empty;
-          at_unit_toplevel = false
+          handlers = Continuation.Map.empty
         }
       in
       after_downwards_traversal_of_body_and_handlers data dacc ~simplify_expr
@@ -1585,8 +1575,7 @@ and simplify_handlers ~simplify_expr ~down_to_up ~denv_for_join ~simplified_body
               lifted_params;
               invariant_params = Bound_parameters.empty;
               invariant_extra_params_and_args = EPA.empty;
-              handlers = Continuation.Map.singleton cont rebuild;
-              at_unit_toplevel
+              handlers = Continuation.Map.singleton cont rebuild
             }
           in
           after_downwards_traversal_of_body_and_handlers data dacc

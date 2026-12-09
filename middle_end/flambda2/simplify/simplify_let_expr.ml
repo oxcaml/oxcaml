@@ -16,9 +16,8 @@
 
 open! Simplify_import
 
-let rebuild_let
-    ( { SE.bindings_to_place; at_unit_toplevel; removed_operations; rewrite_id },
-      body ) uacc ~after_rebuild =
+let rebuild_let ({ SE.bindings_to_place; removed_operations; rewrite_id }, body)
+    uacc ~after_rebuild =
   (* CR gbury: this does not need to be a function anymore *)
   let put_bindings_around_body uacc ~body =
     let body = RE.notify_removed ~operation:removed_operations body in
@@ -64,7 +63,6 @@ let rebuild_let
           Name_occurrences.empty bindings_to_place
       in
       Simplify_common.place_required_lifted_constants body uacc ~bound_names
-        ~at_unit_toplevel
     in
     (* Phantom let creation *)
     let generate_phantom_lets = UA.generate_phantom_lets uacc in
@@ -366,14 +364,13 @@ let simplify_let0 ~simplify_expr ~simplify_function_body dacc let_expr
             (update_data_flow dacc closure_info ~rewrite_id
                ~lifted_constants_from_defining_expr simplify_named_result)
       in
-      let at_unit_toplevel = DE.at_unit_toplevel (DA.denv dacc) in
       (* Simplify the body of the let-expression and make the new [Let] bindings
          around the simplified body. [Simplify_named] will already have prepared
          [dacc] with the necessary bindings for the simplification of the
          body. *)
       let down_to_up dacc simplified_body =
         down_to_up dacc
-          (SE.simplified_let ~at_unit_toplevel
+          (SE.simplified_let
              ~bindings_to_place:
                (Simplify_named_result.bindings_to_place simplify_named_result)
              ~removed_operations ~rewrite_id simplified_body)

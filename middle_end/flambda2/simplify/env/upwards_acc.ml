@@ -126,33 +126,15 @@ let pop_all_remaining_lifted_constants_to_place t =
         "[UA.pop_all_remaining_lifted_constants] should only be called at \
          toplevel")
 
-let pop_lifted_constants_for_placement ~at_unit_toplevel ~bound_names t =
+let pop_lifted_constants_for_placement ~bound_names t =
   At_toplevel_or_in_a_closure.fold t.lifted_constants
-    ~in_a_closure:(fun _ ->
-      if not at_unit_toplevel
-      then t, []
-      else
-        Misc.fatal_errorf
-          "[UA.pop_lifted_constants_for_placement]: cannot be both at \
-           unit_toplevel and in a closure !")
+    ~in_a_closure:(fun _ -> t, [])
     ~toplevel:(fun sort_result ->
       let lifted_constants_to_place, sort_result =
         LCS.Sorted.pop_lifted_constants_to_place sort_result ~bound_names
       in
-      if not at_unit_toplevel
-      then
-        match lifted_constants_to_place with
-        | [] -> t, []
-        | _ :: _ as l ->
-          Misc.fatal_errorf
-            "[UA.pop_lifted_constants_for_placement]: found some constants to \
-             place, but we are **not** at unit toplevel !@\n\
-             %a"
-            (Format.pp_print_list Lifted_constant.print)
-            l
-      else
-        let t = { t with lifted_constants = At_toplevel sort_result } in
-        t, lifted_constants_to_place)
+      let t = { t with lifted_constants = At_toplevel sort_result } in
+      t, lifted_constants_to_place)
 
 let add_required_lifted_constant t lc =
   let lifted_constants : lifted_constants =
