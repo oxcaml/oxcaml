@@ -80,11 +80,15 @@ type result =
   }
 
 type calling_convention_change =
-  | Not_changing_calling_convention
+  | Not_changing_calling_convention of
+      { used_params : Points_to_analysis.keep_or_delete list;
+        never_returns : bool
+      }
   | Changing_calling_convention of
       { my_closure_decision : my_closure_param_decision;
         params_decisions : param_decision list;
-        return_decisions : param_decision list
+        return_decisions : param_decision list;
+        never_returns : bool
       }
 
 module Code_changes : sig
@@ -98,6 +102,7 @@ end
 val get_calling_convention_change :
   Code_changes.t ->
   analysis_scope:Analysis_scope.t ->
+  params_arity:[`Complex] Flambda_arity.t ->
   Code_id.t ->
   calling_convention_change
 
@@ -112,7 +117,24 @@ val find_code_metadata :
   Code_id.t ->
   Code_metadata.t option
 
+(* Can only be called for code ids which participated in the solve. *)
+val get_original_params_arity :
+  Code_changes.t ->
+  analysis_scope:Analysis_scope.t ->
+  Code_id.t ->
+  [`Complex] Flambda_arity.t
+
+(* Can only be called for code ids which participated in the solve. *)
+val get_original_result_arity :
+  Code_changes.t ->
+  analysis_scope:Analysis_scope.t ->
+  Code_id.t ->
+  [`Complex] Flambda_arity.t
+
 val pp_result : Format.formatter -> result -> unit
+
+(** The code changes of the given code ids, for those which have some. *)
+val restrict_code_changes : Code_changes.t -> Code_id.Set.t -> Code_changes.t
 
 val perform_analysis :
   ?stats:Datalog.Schedule.stats ->
