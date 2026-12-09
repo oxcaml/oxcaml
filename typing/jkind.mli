@@ -746,9 +746,33 @@ val get_layout : Env.t -> 'd Types.jkind -> Layout.Const.t option
     [Error p] if the kind is abstract (and its layout is therefore unknown). *)
 val extract_layout : Env.t -> 'd Types.jkind -> (Sort.t Layout.t, Path.t) result
 
+(** How to treat the parts of a kind that are not known exactly, such as
+    abstract types, type variables and non-principal types under [-principal].
+    [Round_up] replaces the kind by an upper bound in the subkind order (a
+    superkind). [Round_down] replaces it by a lower bound (a subkind). *)
+type kind_rounding_mode =
+  | Round_up
+  | Round_down
+
+(** How a crossing query approximates when parts of the kind are not known
+    exactly. With [At_least_crosses], the result is a lower bound: the type
+    crosses at least the result. With [At_most_crosses], the result is an upper
+    bound: the type crosses at most the result. *)
+type crossing_approximation_mode =
+  | At_least_crosses
+  | At_most_crosses
+
+(** The kind rounding that gives each crossing approximation. *)
+val kind_rounding_of_crossing_approximation_mode :
+  crossing_approximation_mode -> kind_rounding_mode
+
 (** Gets the mode crossing for types of this jkind. *)
 val get_mode_crossing :
-  context:jkind_context -> Env.t -> 'd Types.jkind -> Mode.Crossing.t
+  approximation_mode:crossing_approximation_mode ->
+  context:jkind_context ->
+  Env.t ->
+  'd Types.jkind ->
+  Mode.Crossing.t
 
 val to_unsafe_mode_crossing : Types.jkind_l -> Types.unsafe_mode_crossing
 
