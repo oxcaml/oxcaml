@@ -1144,6 +1144,12 @@ module Normalize_mode = struct
       (** Normalize a mode; do nothing if already normalized.
           Use the other two instead whenever possible *)
 
+  let is_contained_by item loc : Mode.Hint.is_contained_by option =
+    if Location.is_none loc then None
+    else
+      Some { containing = Structure (item, Modality);
+             container = (loc, Structure) }
+
   let modality ?is_contained_by t modality mode =
     let normalized = Mode.Modality.is_undefined modality in
     match t, normalized with
@@ -1167,8 +1173,10 @@ module Normalize_mode = struct
   let vda ?is_contained_by norm vda =
     vd ?is_contained_by norm vda.vda_description vda.vda_mode
 
-  let md t (md : Subst.Lazy.module_declaration) mode =
-    let md_modalities, mode = modality t md.md_modalities mode in
+  let md ?is_contained_by t (md : Subst.Lazy.module_declaration) mode =
+    let md_modalities, mode =
+      modality ?is_contained_by t md.md_modalities mode
+    in
     let md = {md with md_modalities} in
     md, mode
 
@@ -2774,10 +2782,15 @@ and check_value_name name loc =
         Error.log_or_raise (Illegal_value_name(loc, name))
     done
 
-and store_value ?check ~mode id addr decl shape env =
+and store_value
+      ?check ?(container_loc = Location.none) ~mode id addr decl shape env =
   let open Subst.Lazy in
   check_value_name (Ident.name id) decl.val_loc;
   Builtin_attributes.mark_alerts_used decl.val_attributes;
+  let is_contained_by =
+    Normalize_mode.is_contained_by (Value, Ident.name id) container_loc
+  in
+  let decl, mode = Normalize_mode.vd ?is_contained_by Normalize decl mode in
   Option.iter
     (fun f ->
       check_usage decl.val_loc id decl.val_uid f !value_declarations;
@@ -3000,7 +3013,8 @@ and store_extension ~check ~rebind id addr ext shape env =
     constrs = TycompTbl.add id cda env.constrs;
     summary = Env_extension(env.summary, id, ext) }
 
-and store_module ?(update_summary=true) ~full_env ~ment ~check
+and store_module ?(update_summary=true) ?(container_loc = Location.none)
+                 ~full_env ~ment ~check
                  id addr presence md mode shape alias_locks env =
   let open Subst.Lazy in
   let loc = md.md_loc in
@@ -3008,9 +3022,10 @@ and store_module ?(update_summary=true) ~full_env ~ment ~check
     (fun f -> check_usage loc id md.md_uid f !module_declarations) check;
   Builtin_attributes.mark_alerts_used md.md_attributes;
   let alerts = Builtin_attributes.alerts_of_attrs md.md_attributes in
-  (* CR-soon zqian: pass [is_contained_by], which requires the location of the
-     containing structure. *)
-  let md, mode = Normalize_mode.md Normalize md mode in
+  let is_contained_by =
+    Normalize_mode.is_contained_by (Module, Ident.name id) container_loc
+  in
+  let md, mode = Normalize_mode.md ?is_contained_by Normalize md mode in
   let comps =
     components_of_module ~alerts ~uid:md.md_uid
       full_env Subst.identity (Pident id) addr md.md_type mode shape
@@ -3132,11 +3147,11 @@ let add_functor_arg id env =
    functor_args = Ident.add id () env.functor_args;
    summary = Env_functor_arg (env.summary, id)}
 
-let add_value_lazy ?check ?shape ~mode id desc env =
+let add_value_lazy ?check ?shape ?container_loc ~mode id desc env =
   let addr = value_declaration_address env id desc in
   let shape = shape_or_leaf desc.Subst.Lazy.val_uid shape in
   let mode = Mode.With_regionality.disallow_right mode in
-  store_value ?check ~mode id addr desc shape env
+  store_value ?check ?container_loc ~mode id addr desc shape env
 
 let add_type_maybe_hidden ~check ~hidden ?shape id info env =
   let shape = shape_or_leaf info.type_uid shape in
@@ -3151,7 +3166,7 @@ and add_extension ~check ?shape ~rebind id ext env =
 
 and add_module_declaration_lazy
       ~update_summary ?(arg=false) ~(ment : mentionability) ?shape
-      ?full_env ~check id presence md
+      ?full_env ?container_loc ~check id presence md
       ?(mode = Mode.With_regionality.(allow_right max)) ?(locks = []) env =
   let check =
     if not check then
@@ -3168,7 +3183,7 @@ and add_module_declaration_lazy
   let shape = shape_or_leaf md.Subst.Lazy.md_uid shape in
   let mode = Mode.With_regionality.disallow_right mode in
   let env =
-    store_module ~update_summary ~full_env ~ment ~check id addr
+    store_module ~update_summary ?container_loc ~full_env ~ment ~check id addr
       presence md mode shape locks env
   in
   if arg then add_functor_arg id env else env
@@ -3376,6 +3391,7 @@ let proj_shape map mod_shape item =
 module Add_signature(T : Types.Wrapped)(M : sig
   val add_value:
     ?shape:Shape.t ->
+    ?container_loc:Location.t ->
     mode:(Mode.allowed * 'r0) Mode.With_regionality.t ->
     Ident.t ->
     T.value_description ->
@@ -3383,7 +3399,7 @@ module Add_signature(T : Types.Wrapped)(M : sig
     t
   val add_module_declaration: ?arg:bool -> ment:mentionability
     -> ?shape:Shape.t
-    -> full_env:t ref -> check:bool
+    -> full_env:t ref -> ?container_loc:Location.t -> check:bool
     -> Ident.t -> module_presence -> T.module_declaration
     -> ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> ?locks:locks ->
     t -> t
@@ -3391,11 +3407,11 @@ module Add_signature(T : Types.Wrapped)(M : sig
 end) = struct
   open T
 
-  let add_item map mod_shape comp mode ~full_env env =
+  let add_item map mod_shape comp mode ?container_loc ~full_env env =
     match comp with
     | Sig_value(id, decl, _) ->
         let map, shape = proj_shape map mod_shape (Shape.Item.value id) in
-        map, M.add_value ?shape ~mode id decl env
+        map, M.add_value ?shape ?container_loc ~mode id decl env
     | Sig_type(id, decl, _, _) ->
         let map, shape = proj_shape map mod_shape (Shape.Item.type_ id) in
         map, add_type ~check:false ?shape id decl env
@@ -3405,7 +3421,7 @@ end) = struct
     | Sig_module(id, presence, md, _, _, ment) ->
         let map, shape = proj_shape map mod_shape (Shape.Item.module_ id) in
         map, M.add_module_declaration ~check:false ~ment ?shape
-          ~full_env id presence md ~mode env
+          ~full_env ?container_loc id presence md ~mode env
     | Sig_modtype(id, decl, _)  ->
         let map, shape = proj_shape map mod_shape (Shape.Item.module_type id) in
         map, M.add_modtype ?shape id decl env
@@ -3424,12 +3440,15 @@ end) = struct
       mod_shape
       sg
       ?(mode = Mode.With_regionality.(allow_right max))
+      ?container_loc
       env =
     let full_env = ref env in
     let rec go map env = function
       | [] -> map, env
       | comp :: rem ->
-          let map, env = add_item map mod_shape comp mode ~full_env env in
+          let map, env =
+            add_item map mod_shape comp mode ?container_loc ~full_env env
+          in
           go map env rem
     in
     let map, env = go map env sg in
@@ -3437,48 +3456,55 @@ end) = struct
     map, env
 end
 
-let add_signature map mod_shape sg ?mode env =
+let add_signature map mod_shape sg ?mode ?container_loc env =
   let module M = Add_signature(Types)(struct
-    let add_value ?shape ~mode id vd =
-      add_value_lazy ?shape ~mode id (Subst.Lazy.of_value_description vd)
-    let add_module_declaration ?arg ~ment ?shape ~full_env ~check id
-      presence md ?mode ?locks env =
+    let add_value ?shape ?container_loc ~mode id vd =
+      add_value_lazy ?shape ?container_loc ~mode id
+        (Subst.Lazy.of_value_description vd)
+    let add_module_declaration ?arg ~ment ?shape ~full_env ?container_loc
+      ~check id presence md ?mode ?locks env =
       add_module_declaration_lazy ~update_summary:true ?arg ~ment
-        ?shape ~full_env ~check id presence (Subst.Lazy.of_module_decl md) ?mode
-        ?locks env
+        ?shape ~full_env ?container_loc ~check id presence
+        (Subst.Lazy.of_module_decl md) ?mode ?locks env
     let add_modtype = add_modtype
   end)
   in
-  M.add_signature map mod_shape sg ?mode env
+  M.add_signature map mod_shape sg ?mode ?container_loc env
 
 let add_signature_lazy =
   let module M = Add_signature(Subst.Lazy)(struct
-    let add_value ?shape ~mode = add_value_lazy ?check:None ?shape ~mode
-    let add_module_declaration ?arg ~ment ?shape ~full_env ~check id
-      pres md ?mode ?locks env =
+    let add_value ?shape ?container_loc ~mode =
+      add_value_lazy ?check:None ?shape ?container_loc ~mode
+    let add_module_declaration ?arg ~ment ?shape ~full_env ?container_loc
+      ~check id pres md ?mode ?locks env =
       add_module_declaration_lazy ~update_summary:true ?arg ~ment
-        ?shape ~full_env ~check id pres md ?mode ?locks env
+        ?shape ~full_env ?container_loc ~check id pres md ?mode ?locks env
     let add_modtype = add_modtype_lazy ~update_summary:true
   end)
   in
   M.add_signature
 
-let enter_signature_and_shape ~scope ~parent_shape mod_shape sg ?mode env =
+let enter_signature_and_shape
+      ~scope ~parent_shape mod_shape sg ?mode ?container_loc env =
   let sg = Subst.signature (Rescope scope) Subst.identity sg in
-  let shape, env = add_signature parent_shape mod_shape sg ?mode env in
+  let shape, env =
+    add_signature parent_shape mod_shape sg ?mode ?container_loc env
+  in
   sg, shape, env
 
-let enter_signature ?mod_shape ~scope sg ?mode env =
+let enter_signature ?mod_shape ~scope sg ?mode ?container_loc env =
   let sg, _, env =
     enter_signature_and_shape ~scope ~parent_shape:Shape.Map.empty
-      mod_shape sg ?mode env
+      mod_shape sg ?mode ?container_loc env
   in
   sg, env
 
-let enter_signature_and_shape ~scope ~parent_shape mod_shape sg ?mode env =
-  enter_signature_and_shape ~scope ~parent_shape (Some mod_shape) sg ?mode env
+let enter_signature_and_shape
+      ~scope ~parent_shape mod_shape sg ?mode ?container_loc env =
+  enter_signature_and_shape ~scope ~parent_shape (Some mod_shape) sg ?mode
+    ?container_loc env
 
-let add_value_lazy = add_value_lazy ?shape:None
+let add_value_lazy = add_value_lazy ?shape:None ?container_loc:None
 let add_value ?check ~mode id vd =
   add_value_lazy ?check ~mode id (Subst.Lazy.of_value_description vd)
 let add_class = add_class ?shape:None
@@ -3486,7 +3512,8 @@ let add_cltype = add_cltype ?shape:None
 let add_modtype_lazy = add_modtype_lazy ?shape:None
 let add_modtype = add_modtype ?shape:None
 let add_module_declaration_lazy ?(arg=false) =
-  add_module_declaration_lazy ~arg ?shape:None ?full_env:None ~check:false
+  add_module_declaration_lazy ~arg ?shape:None ?full_env:None
+    ?container_loc:None ~check:false
 let add_signature sg env =
   let _, env = add_signature Shape.Map.empty None sg env in
   env
@@ -4136,7 +4163,7 @@ let lookup_ident_value ~errors ~use ~loc name env =
         ~loc_def:vda.vda_description.val_loc env path (Lident name) stage_locks;
       use_value ~use ~loc path vda;
       (* CR-soon zqian: pass [is_contained_by] if the value comes from an
-         [open] or [include], which requires the location of that module. *)
+         [open], which requires the location of that module. *)
       let vd, mode = Normalize_mode.vda Normalize vda in
       path, locks, vd, mode
   | Ok (_, _, Val_unbound reason) ->

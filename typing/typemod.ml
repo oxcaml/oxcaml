@@ -2431,6 +2431,8 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
       | false ->
         apply_modalities_signature ~recursive env modalities.moda_modalities sg
     in
+    (* CR-soon zqian: pass [container_loc], the location of the enclosing
+       signature. *)
     let sg, newenv = Env.enter_signature ~scope sg ~mode:md_mode env in
     Signature_group.iter
       (Signature_names.check_sig_item names loc)
@@ -3975,7 +3977,10 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
         (extract_sig_open env md.mod_loc md.mod_type)
         ~error:(fun unrep -> Unrepresentable_open unrep)
     in
-    let sg, newenv = Env.enter_signature ~scope ~mod_shape sg ~mode env in
+    let sg, newenv =
+      Env.enter_signature ~scope ~mod_shape sg ~mode
+        ~container_loc:md.mod_loc env
+    in
     let info, visibility =
       match toplevel with
       | Some false | None -> Some `From_open, Hidden
@@ -4049,7 +4054,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
     (* Rename all identifiers bound by this signature to avoid clashes *)
     let sg, shape, new_env =
       Env.enter_signature_and_shape ~scope ~parent_shape:shape_map
-        modl_shape sg ~mode env
+        modl_shape sg ~mode ~container_loc:smodl.pmod_loc env
     in
     let sg =
       rebase_modalities_sg ~loc:smodl.pmod_loc ~loc_md ~md_mode ~mode sg
