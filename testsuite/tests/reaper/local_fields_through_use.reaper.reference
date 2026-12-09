@@ -14,7 +14,7 @@ let code loopify(never) size(6) newer_version_of(h_3)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let a = %project_value_slot.[h].[unboxed_field_a] (my_closure) in
-  let f' = %array_load (a, 0) in
+  let f' = %array_load.`tagged_int|ooh_block|heap_block` (a, 0) in
   apply direct(ignore_0_1 &my_alloc_region)
     ($ignore_2 : _ -> imm tagged) (poison.val.reaper_unused_argument) -> ret
 in
@@ -28,7 +28,7 @@ in
 let code inline(never) loopify(never) size(31) newer_version_of(g_1)
       g_1_1 (n : imm tagged) my_closure &my_alloc_region my_depth : val =
   let f = closure f_2_1 @f &my_alloc_region with { n = n } in
-  let a = %array.my_alloc_region (f) in
+  let a = %array.`tagged_int|ooh_block|heap_block`.my_alloc_region (f) in
   let h = closure h_3_1 @h &my_alloc_region with { unboxed_field_a = a } in
   goto ret (h)
 in

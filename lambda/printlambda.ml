@@ -64,20 +64,47 @@ let vector_width = function
   | Boxed_vec256 -> "256"
   | Boxed_vec512 -> "512"
 
+(* The classes that are printed by name. Null is printed separately. *)
+type scannable_class_name =
+  | Generic
+  | Int
+  | Gcignorable
+  | Unnamed
+
+let scannable_class_name cls =
+  match
+    Scannable.Class.may_be_tagged_int cls,
+    Scannable.Class.may_be_ooh_block cls,
+    Scannable.Class.may_be_heap_block cls
+  with
+  | true, true, true -> Generic
+  | true, false, false -> Int
+  | true, true, false -> Gcignorable
+  | _, _, _ -> Unnamed
+
+(* The class of the elements of an array of values. *)
+let array_element_class cls =
+  let or_null name =
+    if Scannable.Class.may_be_null cls then name ^ "_or_null" else name
+  in
+  match scannable_class_name cls with
+  | Generic -> or_null "addr"
+  | Int -> or_null "int"
+  | Gcignorable -> or_null "gcignorableaddr"
+  | Unnamed -> Format.asprintf "%a" Scannable.Class.print cls
+
 let rec scannable_product_element_kinds kinds =
   "[" ^ String.concat "; " (List.map scannable_product_element_kind kinds) ^ "]"
 
 and scannable_product_element_kind = function
-  | Pint_scannable -> "int"
-  | Paddr_scannable -> "addr"
+  | Pvalue_scannable cls -> array_element_class cls
   | Pproduct_scannable kinds -> scannable_product_element_kinds kinds
 
 let rec ignorable_product_element_kinds kinds =
   "[" ^ String.concat "; " (List.map ignorable_product_element_kind kinds) ^ "]"
 
 and ignorable_product_element_kind = function
-  | Pint_ignorable -> "int"
-  | Paddr_ignorable -> "addr"
+  | Pvalue_ignorable cls -> array_element_class (cls :> Scannable.Class.t)
   | Punboxedfloat_ignorable f -> unboxed_float f
   | Punboxedvector_ignorable v -> unboxed_vector v
   | Punboxedoruntaggedint_ignorable i -> unboxed_integer i
@@ -85,9 +112,7 @@ and ignorable_product_element_kind = function
 
 let array_kind = function
   | Pgenarray -> "gen"
-  | Paddrarray -> "addr"
-  | Pgcignorableaddrarray -> "gcignorableaddr"
-  | Pintarray -> "int"
+  | Pvaluearray cls -> array_element_class cls
   | Pfloatarray -> "float"
   | Punboxedfloatarray f -> unboxed_float f
   | Punboxedoruntaggedintarray i -> unboxed_integer i
@@ -110,9 +135,7 @@ let array_ref_kind ppf k =
   in
   match k with
   | Pgenarray_ref mode -> fprintf ppf "gen%a" pp_mode mode
-  | Paddrarray_ref -> fprintf ppf "addr"
-  | Pgcignorableaddrarray_ref -> fprintf ppf "gcignorableaddr"
-  | Pintarray_ref -> fprintf ppf "int"
+  | Pvaluearray_ref cls -> pp_print_string ppf (array_element_class cls)
   | Pfloatarray_ref mode -> fprintf ppf "float%a" pp_mode mode
   | Punboxedfloatarray_ref Unboxed_float64 -> fprintf ppf "unboxed_float"
   | Punboxedfloatarray_ref Unboxed_float32 -> fprintf ppf "unboxed_float32"
@@ -144,9 +167,10 @@ let array_set_kind ppf k =
   in
   match k with
   | Pgenarray_set mode -> fprintf ppf "gen%a" pp_mode mode
-  | Paddrarray_set mode -> fprintf ppf "addr%a" pp_mode mode
-  | Pgcignorableaddrarray_set -> fprintf ppf "gcignorableaddr"
-  | Pintarray_set -> fprintf ppf "int"
+  | Pvaluearray_set (cls, mode) ->
+    pp_print_string ppf (array_element_class cls);
+    (* The mode has no effect on a store that needs no write barrier. *)
+    if not (Scannable.Class.is_gc_ignorable cls) then pp_mode ppf mode
   | Pfloatarray_set -> fprintf ppf "float"
   | Punboxedfloatarray_set Unboxed_float64 -> fprintf ppf "unboxed_float"
   | Punboxedfloatarray_set Unboxed_float32 -> fprintf ppf "unboxed_float32"
@@ -220,24 +244,6 @@ let variant_kind print_value_kind ppf ~consts ~non_consts =
 
 let or_null_suffix ppf null =
   if null then fprintf ppf "_or_null"
-
-(* The classes that are printed by name. Null is printed separately. *)
-type scannable_class_name =
-  | Generic
-  | Int
-  | Gcignorable
-  | Unnamed
-
-let scannable_class_name cls =
-  match
-    Scannable.Class.may_be_tagged_int cls,
-    Scannable.Class.may_be_ooh_block cls,
-    Scannable.Class.may_be_heap_block cls
-  with
-  | true, true, true -> Generic
-  | true, false, false -> Int
-  | true, true, false -> Gcignorable
-  | _, _, _ -> Unnamed
 
 (* The kinds that have a short syntax. Null is printed separately. *)
 type value_kind_syntax =

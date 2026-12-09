@@ -146,6 +146,14 @@ module Phys_equal : sig
   type t = Eq | Noteq
 end
 
+(** A class of values that the GC can ignore. *)
+module Gc_ignorable_class : sig
+  type t = private Scannable.Class.t
+
+  (** Raises a fatal error if the GC cannot ignore the class. *)
+  val create : Scannable.Class.t -> t
+end
+
 type lazy_block_tag =
   | Lazy_tag
   | Forward_tag
@@ -529,7 +537,10 @@ and external_call_description =
   (extern_repr, extern_repr) Primitive.description_gen
 
 and array_kind =
-    Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+    Pgenarray
+  | Pvaluearray of Scannable.Class.t
+  (** An array of values of the given class that is not a flat float array. *)
+  | Pfloatarray
   | Punboxedfloatarray of unboxed_float
   | Punboxedoruntaggedintarray of unboxed_or_untagged_integer
   | Punboxedvectorarray of unboxed_vector
@@ -542,7 +553,7 @@ and array_kind =
      have not yet been specialized. Note that [Punspecializedarray] and
      [Pgenarray] are not the same thing:
 
-     - [Pgenarray] represent arrays that can be either [Paddrarray] or
+     - [Pgenarray] represent arrays that can be either [Pvaluearray] or
        [Pfloatarray]
      - [Punspecializedarray] is for arrays that can be of any kind, including
        [Pgenarray].
@@ -555,9 +566,7 @@ and array_kind =
     box the resulting float at. *)
 and array_ref_kind =
   | Pgenarray_ref of locality_mode (* This might be a flat float array *)
-  | Paddrarray_ref
-  | Pgcignorableaddrarray_ref
-  | Pintarray_ref
+  | Pvaluearray_ref of Scannable.Class.t
   | Pfloatarray_ref of locality_mode
   | Punboxedfloatarray_ref of unboxed_float
   | Punboxedoruntaggedintarray_ref of unboxed_or_untagged_integer
@@ -573,9 +582,9 @@ and array_ref_kind =
     mode they're at; otherwise, access is uniform. *)
 and array_set_kind =
   | Pgenarray_set of modify_mode (* This might be an array of pointers *)
-  | Paddrarray_set of modify_mode
-  | Pgcignorableaddrarray_set
-  | Pintarray_set
+  | Pvaluearray_set of Scannable.Class.t * modify_mode
+  (** The store needs no write barrier if the GC can ignore the class, in which
+      case the mode has no effect. *)
   | Pfloatarray_set
   | Punboxedfloatarray_set of unboxed_float
   | Punboxedoruntaggedintarray_set of unboxed_or_untagged_integer
@@ -589,10 +598,9 @@ and array_set_kind =
     (* See [Punspecializedarray]. *)
 
 and ignorable_product_element_kind =
-  | Pint_ignorable
-  | Paddr_ignorable
-      (** A value that the GC need not scan, but that is not known to be
-          immediate. *)
+  | Pvalue_ignorable of Gc_ignorable_class.t
+      (** A value. The GC never scans a [Pgcignorableproductarray], so it must
+          be able to ignore the class of each value in one. *)
   | Punboxedfloat_ignorable of unboxed_float
   | Punboxedvector_ignorable of unboxed_vector
   | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer
@@ -600,8 +608,7 @@ and ignorable_product_element_kind =
   (* Invariant: the product element kind list has length >= 2 *)
 
 and scannable_product_element_kind =
-  | Pint_scannable
-  | Paddr_scannable
+  | Pvalue_scannable of Scannable.Class.t
   | Pproduct_scannable of scannable_product_element_kind list
   (* Invariant: the product element kind list has length >= 2 *)
 
@@ -1649,7 +1656,9 @@ val array_kind_of_array_set_kind : array_set_kind -> array_kind
 (** The mode will be discarded if unnecessary for the given [array_kind] *)
 val array_ref_kind : locality_mode -> array_kind -> array_ref_kind
 
-(** The mode will be discarded if unnecessary for the given [array_kind] *)
+(** The mode is discarded if the [array_set_kind] for the given [array_kind]
+    takes no mode. [Pvaluearray_set] keeps the mode even if the GC can ignore
+    the class, in which case the mode has no effect. *)
 val array_set_kind : modify_mode -> array_kind -> array_set_kind
 
 (** Any mode information in the given [array_set_kind] is ignored.  Any mode

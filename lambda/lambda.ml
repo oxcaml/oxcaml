@@ -187,6 +187,18 @@ module Phys_equal = struct
   type t = Eq | Noteq
 end
 
+module Gc_ignorable_class = struct
+  type t = Scannable.Class.t
+
+  let create cls =
+    if not (Scannable.Class.is_gc_ignorable cls)
+    then
+      Misc.fatal_errorf
+        "Lambda.Gc_ignorable_class.create: the GC cannot ignore the class %a"
+        Scannable.Class.print cls;
+    cls
+end
+
 type lazy_block_tag =
   | Lazy_tag
   | Forward_tag
@@ -597,7 +609,9 @@ and constructor_shape =
   | Constructor_shape_undetermined
 
 and array_kind =
-    Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+    Pgenarray
+  | Pvaluearray of Scannable.Class.t
+  | Pfloatarray
   | Punboxedfloatarray of unboxed_float
   | Punboxedoruntaggedintarray of unboxed_or_untagged_integer
   | Punboxedvectorarray of unboxed_vector
@@ -608,9 +622,7 @@ and array_kind =
 
 and array_ref_kind =
   | Pgenarray_ref of locality_mode
-  | Paddrarray_ref
-  | Pgcignorableaddrarray_ref
-  | Pintarray_ref
+  | Pvaluearray_ref of Scannable.Class.t
   | Pfloatarray_ref of locality_mode
   | Punboxedfloatarray_ref of unboxed_float
   | Punboxedoruntaggedintarray_ref of unboxed_or_untagged_integer
@@ -622,9 +634,7 @@ and array_ref_kind =
 
 and array_set_kind =
   | Pgenarray_set of modify_mode
-  | Paddrarray_set of modify_mode
-  | Pgcignorableaddrarray_set
-  | Pintarray_set
+  | Pvaluearray_set of Scannable.Class.t * modify_mode
   | Pfloatarray_set
   | Punboxedfloatarray_set of unboxed_float
   | Punboxedoruntaggedintarray_set of unboxed_or_untagged_integer
@@ -636,16 +646,14 @@ and array_set_kind =
   | Punspecializedarray_set of modify_mode
 
 and ignorable_product_element_kind =
-  | Pint_ignorable
-  | Paddr_ignorable
+  | Pvalue_ignorable of Gc_ignorable_class.t
   | Punboxedfloat_ignorable of unboxed_float
   | Punboxedvector_ignorable of unboxed_vector
   | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer
   | Pproduct_ignorable of ignorable_product_element_kind list
 
 and scannable_product_element_kind =
-  | Pint_scannable
-  | Paddr_scannable
+  | Pvalue_scannable of Scannable.Class.t
   | Pproduct_scannable of scannable_product_element_kind list
 
 and array_index_kind =
@@ -1118,8 +1126,9 @@ let rec join_layout x y =
 
 let rec equal_ignorable_product_element_kind k1 k2 =
   match k1, k2 with
-  | Pint_ignorable, Pint_ignorable -> true
-  | Paddr_ignorable, Paddr_ignorable -> true
+  | Pvalue_ignorable cls1, Pvalue_ignorable cls2 ->
+    Scannable.Class.equal
+      (cls1 :> Scannable.Class.t) (cls2 :> Scannable.Class.t)
   | Punboxedfloat_ignorable f1, Punboxedfloat_ignorable f2 ->
     Primitive.equal_unboxed_float f1 f2
   | Punboxedvector_ignorable v1, Punboxedvector_ignorable v2 ->
@@ -1128,7 +1137,7 @@ let rec equal_ignorable_product_element_kind k1 k2 =
     Primitive.equal_unboxed_or_untagged_integer i1 i2
   | Pproduct_ignorable p1, Pproduct_ignorable p2 ->
     List.equal equal_ignorable_product_element_kind p1 p2
-  | ( Pint_ignorable | Paddr_ignorable | Punboxedfloat_ignorable _
+  | ( Pvalue_ignorable _ | Punboxedfloat_ignorable _
     | Punboxedoruntaggedint_ignorable _ | Pproduct_ignorable _
     | Punboxedvector_ignorable _), _ -> false
 
@@ -1724,8 +1733,6 @@ let layout_unboxed_unit = Pvoid
 let layout_void = Pvoid
 let layout_int = layout_of_scannable_class tagged_int_class
 let layout_int_or_null = layout_of_scannable_class tagged_int_or_null_class
-let layout_gc_ignorable_or_null =
-  layout_of_scannable_class gc_ignorable_or_null_class
 let layout_array kind = non_null_value (Parrayval kind)
 let layout_block = layout_non_null_value
 let layout_list =
@@ -3251,12 +3258,12 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Parraylength _ -> None
   | Parrayblit _
   | Parraysetu _ | Parraysets _
-  | Parrayrefu ((Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
+  | Parrayrefu ((Pvaluearray_ref _
       | Punboxedfloatarray_ref _ | Punboxedoruntaggedintarray_ref _
       | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
       | Pgcscannableproductarray_ref _
       | Pgcignorableproductarray_ref _), _, _)
-  | Parrayrefs ((Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
+  | Parrayrefs ((Pvaluearray_ref _
       | Punboxedfloatarray_ref _ | Punboxedoruntaggedintarray_ref _
       | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
       | Pgcscannableproductarray_ref _
@@ -3713,26 +3720,25 @@ let rec layout_of_scannable_kinds kinds =
   Punboxed_product (List.map layout_of_scannable_kind kinds)
 
 and layout_of_scannable_kind = function
-  | Pint_scannable -> layout_int_or_null
-  | Paddr_scannable -> layout_value_field
+  | Pvalue_scannable cls -> layout_of_scannable_class cls
   | Pproduct_scannable kinds -> layout_of_scannable_kinds kinds
 
 let rec layout_of_ignorable_kinds kinds =
   Punboxed_product (List.map layout_of_ignorable_kind kinds)
 
 and layout_of_ignorable_kind = function
-  | Pint_ignorable -> layout_int_or_null
-  | Paddr_ignorable -> layout_gc_ignorable_or_null
+  | Pvalue_ignorable cls ->
+    layout_of_scannable_class (cls :> Scannable.Class.t)
   | Punboxedfloat_ignorable f -> layout_unboxed_float f
   | Punboxedvector_ignorable v -> layout_unboxed_vector v
   | Punboxedoruntaggedint_ignorable i -> layout_unboxed_int i
   | Pproduct_ignorable kinds -> layout_of_ignorable_kinds kinds
 
 let element_layout_of_array_kind = function
-  | Pintarray -> layout_int
+  | Pvaluearray cls -> layout_of_scannable_class cls
   | Pfloatarray -> layout_boxed_float Boxed_float64
   | Punboxedfloatarray bf -> layout_unboxed_float bf
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray -> layout_value_field
+  | Pgenarray -> layout_value_field
   | Punboxedoruntaggedintarray i -> layout_unboxed_int i
   | Punboxedvectorarray bv -> layout_unboxed_vector bv
   | Punboxedmaskarray -> layout_unboxed_mask
@@ -3744,9 +3750,7 @@ let element_layout_of_array_kind = function
 
 let array_kind_of_array_ref_kind : array_ref_kind -> array_kind = function
   | Pgenarray_ref _ -> Pgenarray
-  | Paddrarray_ref -> Paddrarray
-  | Pgcignorableaddrarray_ref -> Pgcignorableaddrarray
-  | Pintarray_ref -> Pintarray
+  | Pvaluearray_ref cls -> Pvaluearray cls
   | Pfloatarray_ref _ -> Pfloatarray
   | Punboxedfloatarray_ref bf -> Punboxedfloatarray bf
   | Punboxedoruntaggedintarray_ref i -> Punboxedoruntaggedintarray i
@@ -3758,9 +3762,7 @@ let array_kind_of_array_ref_kind : array_ref_kind -> array_kind = function
 
 let array_kind_of_array_set_kind : array_set_kind -> array_kind = function
   | Pgenarray_set _ -> Pgenarray
-  | Paddrarray_set _ -> Paddrarray
-  | Pgcignorableaddrarray_set -> Pgcignorableaddrarray
-  | Pintarray_set -> Pintarray
+  | Pvaluearray_set (cls, _) -> Pvaluearray cls
   | Pfloatarray_set -> Pfloatarray
   | Punboxedfloatarray_set bf -> Punboxedfloatarray bf
   | Punboxedoruntaggedintarray_set i -> Punboxedoruntaggedintarray i
@@ -4153,9 +4155,7 @@ let primitive_result_layout (p : primitive) =
 
 let array_ref_kind mode = function
   | Pgenarray -> Pgenarray_ref mode
-  | Paddrarray -> Paddrarray_ref
-  | Pgcignorableaddrarray -> Pgcignorableaddrarray_ref
-  | Pintarray -> Pintarray_ref
+  | Pvaluearray cls -> Pvaluearray_ref cls
   | Pfloatarray -> Pfloatarray_ref mode
   | Punboxedoruntaggedintarray int_kind ->
     Punboxedoruntaggedintarray_ref int_kind
@@ -4168,9 +4168,7 @@ let array_ref_kind mode = function
 
 let array_set_kind mode = function
   | Pgenarray -> Pgenarray_set mode
-  | Paddrarray -> Paddrarray_set mode
-  | Pgcignorableaddrarray -> Pgcignorableaddrarray_set
-  | Pintarray -> Pintarray_set
+  | Pvaluearray cls -> Pvaluearray_set (cls, mode)
   | Pfloatarray -> Pfloatarray_set
   | Punboxedoruntaggedintarray int_kind ->
     Punboxedoruntaggedintarray_set int_kind
@@ -4184,7 +4182,7 @@ let array_set_kind mode = function
 let array_ref_kind_of_array_set_kind (kind : array_set_kind) mode
       : array_ref_kind =
   match kind with
-  | Pintarray_set -> Pintarray_ref
+  | Pvaluearray_set (cls, _) -> Pvaluearray_ref cls
   | Punboxedfloatarray_set uf -> Punboxedfloatarray_ref uf
   | Punboxedoruntaggedintarray_set ui -> Punboxedoruntaggedintarray_ref ui
   | Punboxedvectorarray_set uv -> Punboxedvectorarray_ref uv
@@ -4194,8 +4192,6 @@ let array_ref_kind_of_array_set_kind (kind : array_set_kind) mode
   | Pgcignorableproductarray_set ignorables ->
     Pgcignorableproductarray_ref ignorables
   | Pgenarray_set _ -> Pgenarray_ref mode
-  | Paddrarray_set _ -> Paddrarray_ref
-  | Pgcignorableaddrarray_set -> Pgcignorableaddrarray_ref
   | Pfloatarray_set -> Pfloatarray_ref mode
   | Punspecializedarray_set _ -> Punspecializedarray_ref mode
 
@@ -4272,7 +4268,7 @@ let simple_prim_on_values ~name ~arity ~alloc =
 let rec count_initializers_scannable
       (scannable : scannable_product_element_kind) =
   match scannable with
-  | Pint_scannable | Paddr_scannable -> 1
+  | Pvalue_scannable _ -> 1
   | Pproduct_scannable scannables ->
     List.fold_left
       (fun acc scannable -> acc + count_initializers_scannable scannable)
@@ -4281,8 +4277,7 @@ let rec count_initializers_scannable
 let rec count_initializers_ignorable
     (ignorable : ignorable_product_element_kind) =
   match ignorable with
-  | Pint_ignorable
-  | Paddr_ignorable
+  | Pvalue_ignorable _
   | Punboxedfloat_ignorable _
   | Punboxedoruntaggedint_ignorable _ -> 1
   | Punboxedvector_ignorable Unboxed_vec128 -> 2
@@ -4295,7 +4290,7 @@ let rec count_initializers_ignorable
 
 let count_initializers_array_kind (lambda_array_kind : array_kind) =
   match lambda_array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+  | Pgenarray | Pvaluearray _ | Pfloatarray
   | Punboxedfloatarray _
   | Punboxedoruntaggedintarray _
   | Punboxedmaskarray -> 1
@@ -4322,8 +4317,7 @@ let array_element_size_in_bytes (array_kind : array_kind) =
     8 * count_initializers_array_kind array_kind
   else
   match array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray ->
-    8
+  | Pgenarray | Pvaluearray _ | Pfloatarray -> 8
   | Punboxedfloatarray Unboxed_float32 ->
     (* float32_u arrays are packed *)
     4
@@ -4354,7 +4348,7 @@ let array_element_size_in_bytes (array_kind : array_kind) =
 let rec ignorable_product_element_kind_involves_value
     (kind : ignorable_product_element_kind) =
   match kind with
-  | Pint_ignorable | Paddr_ignorable -> true
+  | Pvalue_ignorable _ -> true
   | Punboxedfloat_ignorable _
   | Punboxedvector_ignorable _
   | Punboxedoruntaggedint_ignorable _ -> false

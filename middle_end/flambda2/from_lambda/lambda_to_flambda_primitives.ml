@@ -168,9 +168,7 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
   | Pgenarray ->
     check_float_array_optimisation_enabled dbg "Pgenarray";
     Float_array_opt_dynamic
-  | Paddrarray -> Array_kind (Values L.any_value_class)
-  | Pgcignorableaddrarray -> Array_kind (Values L.gc_ignorable_or_null_class)
-  | Pintarray -> Array_kind (Values L.tagged_int_class)
+  | Pvaluearray cls -> Array_kind (Values cls)
   | Pfloatarray | Punboxedfloatarray Unboxed_float64 -> Array_kind Naked_floats
   | Punboxedfloatarray Unboxed_float32 -> Array_kind Naked_float32s
   | Punboxedoruntaggedintarray Untagged_int -> Array_kind Naked_ints
@@ -187,8 +185,7 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
     let rec convert_kind (kind : L.scannable_product_element_kind) :
         P.Array_kind.t =
       match kind with
-      | Pint_scannable -> Values L.tagged_int_or_null_class
-      | Paddr_scannable -> Values L.any_value_class
+      | Pvalue_scannable cls -> Values cls
       | Pproduct_scannable kinds ->
         Unboxed_product (List.map convert_kind kinds)
     in
@@ -197,8 +194,7 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         P.Array_kind.t =
       match kind with
-      | Pint_ignorable -> Values L.tagged_int_or_null_class
-      | Paddr_ignorable -> Values L.gc_ignorable_or_null_class
+      | Pvalue_ignorable cls -> Values (cls :> Scannable.Class.t)
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -257,12 +253,7 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
   | Pgenarray_ref mode ->
     check_float_array_optimisation_enabled dbg "Pgenarray_ref";
     Float_array_opt_dynamic_ref mode
-  | Paddrarray_ref ->
-    Array_ref_kind (No_float_array_opt (Values L.any_value_class))
-  | Pgcignorableaddrarray_ref ->
-    Array_ref_kind (No_float_array_opt (Values L.gc_ignorable_or_null_class))
-  | Pintarray_ref ->
-    Array_ref_kind (No_float_array_opt (Values L.tagged_int_class))
+  | Pvaluearray_ref cls -> Array_ref_kind (No_float_array_opt (Values cls))
   | Pfloatarray_ref mode -> Array_ref_kind (Naked_floats_to_be_boxed mode)
   | Punboxedfloatarray_ref Unboxed_float64 ->
     Array_ref_kind (No_float_array_opt Naked_floats)
@@ -291,8 +282,7 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
     let rec convert_kind (kind : L.scannable_product_element_kind) :
         Array_ref_kind.no_float_array_opt =
       match kind with
-      | Pint_scannable -> Values L.tagged_int_or_null_class
-      | Paddr_scannable -> Values L.any_value_class
+      | Pvalue_scannable cls -> Values cls
       | Pproduct_scannable kinds ->
         Unboxed_product (List.map convert_kind kinds)
     in
@@ -302,8 +292,7 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         Array_ref_kind.no_float_array_opt =
       match kind with
-      | Pint_ignorable -> Values L.tagged_int_or_null_class
-      | Paddr_ignorable -> Values L.gc_ignorable_or_null_class
+      | Pvalue_ignorable cls -> Values (cls :> Scannable.Class.t)
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -419,8 +408,9 @@ type converted_array_set_kind =
   | Array_set_kind of Array_set_kind.t
   | Float_array_opt_dynamic_set of Alloc_mode.For_assignments.t
 
-(* [Lambda] gives no mode to a store into an array that the GC can ignore. Such
-   a store needs no write barrier, so the mode given here has no effect. *)
+(* [Lambda] gives no mode to a store into an unboxed product array that the GC
+   can ignore. Such a store needs no write barrier, so the mode given here has
+   no effect. *)
 let assignment_without_barrier : P.Init_or_assign.t =
   Assignment Alloc_mode.For_assignments.heap
 
@@ -430,20 +420,10 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
   | Pgenarray_set mode ->
     check_float_array_optimisation_enabled dbg "Pgenarray_set";
     Float_array_opt_dynamic_set (Alloc_mode.For_assignments.from_lambda mode)
-  | Paddrarray_set mode ->
+  | Pvaluearray_set (cls, mode) ->
     Array_set_kind
       (No_float_array_opt
-         (Values
-            ( L.any_value_class,
-              Assignment (Alloc_mode.For_assignments.from_lambda mode) )))
-  | Pgcignorableaddrarray_set ->
-    Array_set_kind
-      (No_float_array_opt
-         (Values (L.gc_ignorable_or_null_class, assignment_without_barrier)))
-  | Pintarray_set ->
-    Array_set_kind
-      (No_float_array_opt
-         (Values (L.tagged_int_class, assignment_without_barrier)))
+         (Values (cls, Assignment (Alloc_mode.For_assignments.from_lambda mode))))
   | Pfloatarray_set -> Array_set_kind Naked_floats_to_be_unboxed
   | Punboxedfloatarray_set Unboxed_float64 ->
     Array_set_kind (No_float_array_opt Naked_floats)
@@ -475,8 +455,7 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
         Assignment (Alloc_mode.For_assignments.from_lambda mode)
       in
       match kind with
-      | Pint_scannable -> Values (L.tagged_int_or_null_class, init_or_assign)
-      | Paddr_scannable -> Values (L.any_value_class, init_or_assign)
+      | Pvalue_scannable cls -> Values (cls, init_or_assign)
       | Pproduct_scannable kinds ->
         Unboxed_product (List.map convert_kind kinds)
     in
@@ -486,10 +465,8 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         Array_set_kind.no_float_array_opt =
       match kind with
-      | Pint_ignorable ->
-        Values (L.tagged_int_or_null_class, assignment_without_barrier)
-      | Paddr_ignorable ->
-        Values (L.gc_ignorable_or_null_class, assignment_without_barrier)
+      | Pvalue_ignorable cls ->
+        Values ((cls :> Scannable.Class.t), assignment_without_barrier)
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -587,10 +564,7 @@ let convert_array_kind_to_duplicate_array_kind dbg (kind : L.array_kind) :
   | Pgenarray ->
     check_float_array_optimisation_enabled dbg "Pgenarray";
     Float_array_opt_dynamic
-  | Paddrarray -> Duplicate_array_kind (Values L.any_value_class)
-  | Pgcignorableaddrarray ->
-    Duplicate_array_kind (Values L.gc_ignorable_or_null_class)
-  | Pintarray -> Duplicate_array_kind (Values L.tagged_int_class)
+  | Pvaluearray cls -> Duplicate_array_kind (Values cls)
   | Pfloatarray | Punboxedfloatarray Unboxed_float64 ->
     Duplicate_array_kind (Naked_floats { length = None })
   | Punboxedfloatarray Unboxed_float32 ->
@@ -2271,7 +2245,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     | Array_kind array_kind ->
       let args =
         match lambda_array_kind with
-        | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray
+        | Pgenarray | Pvaluearray _
         | Punboxedfloatarray (Unboxed_float64 | Unboxed_float32)
         | Punboxedoruntaggedintarray
             ( Untagged_int | Untagged_int8 | Untagged_int16 | Unboxed_int32
@@ -3709,19 +3683,19 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       | Punboxed_int32_array_load_vec _ | Punboxed_int64_array_load_vec _
       | Punboxed_nativeint_array_load_vec _
       | Parrayrefu
-          ( ( Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref
-            | Pintarray_ref | Pfloatarray_ref _ | Punboxedfloatarray_ref _
-            | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
-            | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-            | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ),
+          ( ( Pgenarray_ref _ | Pvaluearray_ref _ | Pfloatarray_ref _
+            | Punboxedfloatarray_ref _ | Punboxedoruntaggedintarray_ref _
+            | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
+            | Pgcscannableproductarray_ref _ | Pgcignorableproductarray_ref _
+            | Punspecializedarray_ref _ ),
             _,
             _ )
       | Parrayrefs
-          ( ( Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref
-            | Pintarray_ref | Pfloatarray_ref _ | Punboxedfloatarray_ref _
-            | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
-            | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
-            | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ),
+          ( ( Pgenarray_ref _ | Pvaluearray_ref _ | Pfloatarray_ref _
+            | Punboxedfloatarray_ref _ | Punboxedoruntaggedintarray_ref _
+            | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref
+            | Pgcscannableproductarray_ref _ | Pgcignorableproductarray_ref _
+            | Punspecializedarray_ref _ ),
             _,
             _ )
       | Patomic_load_field _ | Patomic_set_mixed_field _ | Ppoke _
@@ -3739,18 +3713,18 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
   | ( ( Psetfield_computed _ | Pbytessetu | Pbytessets
       | Parraysetu
-          ( ( Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
-            | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-            | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-            | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-            | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ),
+          ( ( Pgenarray_set _ | Pvaluearray_set _ | Pfloatarray_set
+            | Punboxedfloatarray_set _ | Punboxedoruntaggedintarray_set _
+            | Punboxedvectorarray_set _ | Punboxedmaskarray_set
+            | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _
+            | Punspecializedarray_set _ ),
             _ )
       | Parraysets
-          ( ( Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
-            | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
-            | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
-            | Punboxedmaskarray_set | Pgcscannableproductarray_set _
-            | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ),
+          ( ( Pgenarray_set _ | Pvaluearray_set _ | Pfloatarray_set
+            | Punboxedfloatarray_set _ | Punboxedoruntaggedintarray_set _
+            | Punboxedvectorarray_set _ | Punboxedmaskarray_set
+            | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _
+            | Punspecializedarray_set _ ),
             _ )
       | Pbytes_set_8 _ | Pbytes_set_16 _ | Pbytes_set_32 _ | Pbytes_set_f32 _
       | Pbytes_set_64 _ | Pbytes_set_vec _ | Pbigstring_set_8 _

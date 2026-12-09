@@ -1,0 +1,83 @@
+(let
+  (get_int =
+     (function {nlocal = 0} a[value<intarray>] : int
+       (array.unsafe_get[int indexed by int] a 0))
+   get_int_or_null =
+     (function {nlocal = 0} a[value<int_or_nullarray>]
+       (array.unsafe_get[int_or_null indexed by int] a 0))
+   get_ext =
+     (function {nlocal = 0} a[value<gcignorableaddrarray>] : gcignorable
+       (array.unsafe_get[gcignorableaddr indexed by int] a 0))
+   get_ext_or_null =
+     (function {nlocal = 0} a[value<gcignorableaddr_or_nullarray>]
+       (array.unsafe_get[gcignorableaddr_or_null indexed by int] a 0))
+   get_string =
+     (function {nlocal = 0} a[value<addrarray>]
+       (array.unsafe_get[addr indexed by int] a 0))
+   get_string_or_null =
+     (function {nlocal = 0} a[value<addr_or_nullarray>]
+       (array.unsafe_get[addr_or_null indexed by int] a 0))
+   set_int =
+     (function {nlocal = 0} a[value<intarray>] x[value<int>] : int
+       (array.unsafe_set[int indexed by int] a 0 x))
+   set_int_or_null =
+     (function {nlocal = 0} a[value<int_or_nullarray>] x? : int
+       (array.unsafe_set[int_or_null indexed by int] a 0 x))
+   set_ext =
+     (function {nlocal = 0} a[value<gcignorableaddrarray>]
+       x[value<gcignorable>] : int
+       (array.unsafe_set[gcignorableaddr indexed by int] a 0 x))
+   set_ext_or_null =
+     (function {nlocal = 0} a[value<gcignorableaddr_or_nullarray>] x? : int
+       (array.unsafe_set[gcignorableaddr_or_null indexed by int] a 0 x))
+   set_string =
+     (function {nlocal = 0} a[value<addrarray>] x : int
+       (array.unsafe_set[addr indexed by int] a 0 x))
+   set_string_or_null =
+     (function {nlocal = 0} a[value<addr_or_nullarray>] x? : int
+       (array.unsafe_set[addr_or_null indexed by int] a 0 x))
+   get_int_and_string =
+     (function {nlocal = 0} a[value<scannableproduct [int; addr]array>]
+       : #(?, ?)
+       (array.unsafe_get[scannableproduct [int; addr] indexed by int] a 0))
+   get_string_or_null_and_int =
+     (function {nlocal = 0}
+       a[value<scannableproduct [addr_or_null; int]array>] : #(?, ?)
+       (array.unsafe_get[scannableproduct [addr_or_null; int] indexed by int]
+         a 0))
+   get_int_and_int_or_null =
+     (function {nlocal = 0}
+       a[value<ignorableproduct [int; int_or_null]array>] : #(?, ?)
+       (array.unsafe_get[ignorableproduct [int; int_or_null] indexed by int]
+         a 0))
+   get_int_and_ext =
+     (function {nlocal = 0}
+       a[value<ignorableproduct [int; gcignorableaddr]array>] : #(?, ?)
+       (array.unsafe_get[ignorableproduct [int; gcignorableaddr] indexed by int]
+         a 0))
+   get_int_and_float =
+     (function {nlocal = 0}
+       a[value<ignorableproduct [int; unboxed_float]array>] : #(?, float)
+       (array.unsafe_get[ignorableproduct [int; unboxed_float] indexed by int]
+         a 0))
+   set_int_and_string =
+     (function {nlocal = 0} a[value<scannableproduct [int; addr]array>]
+       x[#(?, ?)] : int
+       (array.unsafe_set[scannableproduct [int; addr] indexed by int] a 0 x))
+   set_int_and_int_or_null =
+     (function {nlocal = 0}
+       a[value<ignorableproduct [int; int_or_null]array>] x[#(?, ?)] : int
+       (array.unsafe_set[ignorableproduct [int; int_or_null] indexed by int]
+         a 0 x))
+   set_int_and_ext =
+     (function {nlocal = 0}
+       a[value<ignorableproduct [int; gcignorableaddr]array>] x[#(?, ?)]
+       : int
+       (array.unsafe_set[ignorableproduct [int; gcignorableaddr] indexed by int]
+         a 0 x)))
+  (makeblock 0 get_int get_int_or_null get_ext get_ext_or_null get_string
+    get_string_or_null set_int set_int_or_null set_ext set_ext_or_null
+    set_string set_string_or_null get_int_and_string
+    get_string_or_null_and_int get_int_and_int_or_null get_int_and_ext
+    get_int_and_float set_int_and_string set_int_and_int_or_null
+    set_int_and_ext))

@@ -52,7 +52,7 @@ let unboxed_product_uninitialized_array_check loc array_kind =
   | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
   | Punboxedvectorarray _ | Punboxedmaskarray ->
     ()
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+  | Pgenarray | Pvaluearray _ | Pfloatarray
   | Pgcscannableproductarray _ | Pgcignorableproductarray _ ->
     raise (Error (loc, Invalid_array_kind_for_uninitialized_makearray_dynamic))
   | Punspecializedarray ->
@@ -178,13 +178,13 @@ let get_units_with_used_primitives () =
 (* For the [%obj_*] primitives, which re-use the array primitives but should
    not be specialized, we resolve the array kind right away. *)
 let gen_array_kind =
-  if Config.flat_float_array then Pgenarray else Paddrarray
+  if Config.flat_float_array then Pgenarray else Pvaluearray any_value_class
 
 let gen_array_ref_kind mode =
-  if Config.flat_float_array then Pgenarray_ref mode else Paddrarray_ref
+  Lambda.array_ref_kind mode gen_array_kind
 
 let gen_array_set_kind mode =
-  if Config.flat_float_array then Pgenarray_set mode else Paddrarray_set mode
+  Lambda.array_set_kind mode gen_array_kind
 
 let prim_sys_argv =
   Lambda.simple_prim_on_values ~name:"caml_sys_argv" ~arity:1 ~alloc:true
@@ -1469,13 +1469,12 @@ let rec glb_scannable_kinds kinds1 kinds2 =
 
 and glb_scannable_kind kind1 kind2 =
   match kind1, kind2 with
-  | Pint_scannable, (Paddr_scannable | Pint_scannable)
-  | Paddr_scannable, Pint_scannable -> Some Pint_scannable
-  | Paddr_scannable, Paddr_scannable -> Some Paddr_scannable
+  | Pvalue_scannable cls1, Pvalue_scannable cls2 ->
+    Some (Pvalue_scannable (Scannable.Class.glb cls1 cls2))
   | Pproduct_scannable kinds1, Pproduct_scannable kinds2 ->
     Option.map (fun x -> Pproduct_scannable x)
       (glb_scannable_kinds kinds1 kinds2)
-  | (Pint_scannable | Paddr_scannable | Pproduct_scannable _), _ -> None
+  | (Pvalue_scannable _ | Pproduct_scannable _), _ -> None
 
 (* The following function computes the greatest lower bound of array kinds:
 
@@ -1485,15 +1484,13 @@ and glb_scannable_kind kind1 kind2 =
          |
       /------\
       |      |
-    addr  float
-      |
- gcignorableaddr
-      |
-    int
+    value  float
 
    [unspecialized] sits above every other kind and is the placeholder used
-   for primitives that have not been specialized yet. For product kinds, we
-   take the product of this lattice.
+   for primitives that have not been specialized yet. The [value] kinds are
+   ordered by their class: the GLB of two of them has the GLB of their classes
+   (see [Scannable.Class.glb]). For product kinds, we take the product of this
+   lattice.
 
    Note that the GLB is not guaranteed to exist.
    In case of array kinds working with layout value, we return
@@ -1573,23 +1570,13 @@ let glb_array_type loc t1 t2 =
     unexpected () ~what:"unexpected Pgcscannableproductarray kind"
 
   (* No GLB; only used in the [Obj.magic] case *)
-  | Pfloatarray, (Paddrarray | Pgcignorableaddrarray | Pintarray)
-  | (Paddrarray | Pgcignorableaddrarray | Pintarray), Pfloatarray -> t1
+  | Pfloatarray, Pvaluearray _ | Pvaluearray _, Pfloatarray -> t1
 
   (* Compute the correct GLB *)
-  | Pgenarray,
-    ((Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray)
-      as x)
-  | ((Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray) as x),
-    Pgenarray -> x
-  | Paddrarray, Paddrarray -> Paddrarray
-  | Paddrarray, Pgcignorableaddrarray
-  | Pgcignorableaddrarray, Paddrarray -> Pgcignorableaddrarray
-  | Paddrarray, Pintarray | Pintarray, Paddrarray -> Pintarray
-  | Pgcignorableaddrarray, Pgcignorableaddrarray -> Pgcignorableaddrarray
-  | Pgcignorableaddrarray, Pintarray
-  | Pintarray, Pgcignorableaddrarray -> Pintarray
-  | Pintarray, Pintarray -> Pintarray
+  | Pgenarray, ((Pgenarray | Pvaluearray _ | Pfloatarray) as x)
+  | ((Pvaluearray _ | Pfloatarray) as x), Pgenarray -> x
+  | Pvaluearray cls1, Pvaluearray cls2 ->
+    Pvaluearray (Scannable.Class.glb cls1 cls2)
   | Pfloatarray, Pfloatarray -> Pfloatarray
 
 let glb_array_ref_type loc t1 t2 =
@@ -1671,34 +1658,18 @@ let glb_array_ref_type loc t1 t2 =
     unexpected () ~what:"unexpected Pgcscannableproductarray kind"
 
   (* No GLB; only used in the [Obj.magic] case *)
-  | Pfloatarray_ref _, (Paddrarray | Pgcignorableaddrarray | Pintarray)
-  | (Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref), Pfloatarray ->
-    t1
+  | Pfloatarray_ref _, Pvaluearray _ | Pvaluearray_ref _, Pfloatarray -> t1
 
   (* Compute the correct GLB *)
 
   (* Pgenarray >= _ *)
   | (Pgenarray_ref _ as x), Pgenarray -> x
-  | Pgenarray_ref _, Pintarray -> Pintarray_ref
-  | Pgenarray_ref _, Pgcignorableaddrarray -> Pgcignorableaddrarray_ref
-  | Pgenarray_ref _, Paddrarray -> Paddrarray_ref
+  | Pgenarray_ref _, Pvaluearray cls -> Pvaluearray_ref cls
   | Pgenarray_ref mode, Pfloatarray -> Pfloatarray_ref mode
-  | (Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-     | Pfloatarray_ref _ as x), Pgenarray -> x
+  | (Pvaluearray_ref _ | Pfloatarray_ref _ as x), Pgenarray -> x
 
-  (* Paddrarray > Pintarray *)
-  | Paddrarray_ref, Paddrarray -> Paddrarray_ref
-  | Paddrarray_ref, Pgcignorableaddrarray -> Pgcignorableaddrarray_ref
-  | Paddrarray_ref, Pintarray -> Pintarray_ref
-  | Pgcignorableaddrarray_ref, Paddrarray -> Pgcignorableaddrarray_ref
-  | Pgcignorableaddrarray_ref, Pgcignorableaddrarray ->
-    Pgcignorableaddrarray_ref
-  | Pgcignorableaddrarray_ref, Pintarray -> Pintarray_ref
-  | Pintarray_ref, Paddrarray -> Pintarray_ref
-  | Pintarray_ref, Pgcignorableaddrarray -> Pintarray_ref
-
-  (* Pintarray is a minimum *)
-  | Pintarray_ref, Pintarray -> Pintarray_ref
+  | Pvaluearray_ref cls1, Pvaluearray cls2 ->
+    Pvaluearray_ref (Scannable.Class.glb cls1 cls2)
 
   (* Pfloatarray is a minimum *)
   | (Pfloatarray_ref _ as x), Pfloatarray -> x
@@ -1783,34 +1754,18 @@ let glb_array_set_type loc t1 t2 =
     unexpected () ~what:"unexpected Pgcscannableproductarray_set kind"
 
   (* No GLB; only used in the [Obj.magic] case *)
-  | Pfloatarray_set, (Paddrarray | Pgcignorableaddrarray | Pintarray)
-  | (Paddrarray_set _ | Pgcignorableaddrarray_set | Pintarray_set),
-      Pfloatarray -> t1
+  | Pfloatarray_set, Pvaluearray _ | Pvaluearray_set _, Pfloatarray -> t1
 
   (* Compute the correct GLB *)
 
   (* Pgenarray >= _ *)
   | (Pgenarray_set _ as x), Pgenarray -> x
-  | Pgenarray_set _, Pintarray -> Pintarray_set
-  | Pgenarray_set _, Pgcignorableaddrarray -> Pgcignorableaddrarray_set
-  | Pgenarray_set mode, Paddrarray -> Paddrarray_set mode
+  | Pgenarray_set mode, Pvaluearray cls -> Pvaluearray_set (cls, mode)
   | Pgenarray_set _, Pfloatarray -> Pfloatarray_set
-  | (Paddrarray_set _ | Pgcignorableaddrarray_set | Pintarray_set
-     | Pfloatarray_set as x), Pgenarray -> x
+  | (Pvaluearray_set _ | Pfloatarray_set as x), Pgenarray -> x
 
-  (* Paddrarray > Pintarray *)
-  | (Paddrarray_set _ as x), Paddrarray -> x
-  | (Paddrarray_set _ as x), Pgcignorableaddrarray -> x
-  | Paddrarray_set _, Pintarray -> Pintarray_set
-  | Pgcignorableaddrarray_set, Paddrarray -> Pgcignorableaddrarray_set
-  | Pgcignorableaddrarray_set, Pgcignorableaddrarray ->
-    Pgcignorableaddrarray_set
-  | Pgcignorableaddrarray_set, Pintarray -> Pintarray_set
-  | Pintarray_set, Paddrarray -> Pintarray_set
-  | Pintarray_set, Pgcignorableaddrarray -> Pintarray_set
-
-  (* Pintarray is a minimum *)
-  | Pintarray_set, Pintarray -> Pintarray_set
+  | Pvaluearray_set (cls1, mode), Pvaluearray cls2 ->
+    Pvaluearray_set (Scannable.Class.glb cls1 cls2, mode)
 
   (* Pfloatarray is a minimum *)
   | Pfloatarray_set, Pfloatarray -> Pfloatarray_set
@@ -2898,12 +2853,12 @@ let lambda_primitive_needs_event_after = function
   | Psequor | Psequand | Pnot
   | Pstringlength | Pstringrefu | Pbyteslength | Pbytesrefu
   | Pbytessetu
-  | Pmakearray ((Pintarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
+  | Pmakearray ((Pvaluearray _ | Pfloatarray
                  | Punboxedfloatarray _
       | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
       | Pgcscannableproductarray _ | Pgcignorableproductarray _), _, _)
   | Pmakearray_dynamic
-      ((Pintarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
+      ((Pvaluearray _ | Pfloatarray
         | Punboxedfloatarray _
        | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
        | Punboxedmaskarray

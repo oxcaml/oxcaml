@@ -1395,8 +1395,10 @@ let transl_class ~scopes ids cl_id pub_meths cl vflag =
       else
         Llet(Strict, layout_tables, cached, cached_duid,
              mkappl (oo_prim "lookup_tables",
-                     [Lvar tables; Lprim(Pmakearray(Paddrarray, Immutable, alloc_heap),
-                                         inh_keys, Loc_unknown)], layout_tables),
+                     [Lvar tables;
+                      Lprim(Pmakearray(Pvaluearray any_value_class, Immutable,
+                                       alloc_heap),
+                            inh_keys, Loc_unknown)], layout_tables),
              lam)
     in
     lam, rkind

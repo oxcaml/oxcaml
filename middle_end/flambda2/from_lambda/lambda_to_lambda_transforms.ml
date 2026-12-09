@@ -527,14 +527,13 @@ let makearray_dynamic_scannable_unboxed_product env
     | Pgcscannableproductarray kinds ->
       let rec must_be_scanned (kind : L.scannable_product_element_kind) =
         match kind with
-        | Pint_scannable -> false
-        | Paddr_scannable -> true
+        | Pvalue_scannable cls -> not (Scannable.Class.is_gc_ignorable cls)
         | Pproduct_scannable kinds -> List.exists must_be_scanned kinds
       in
       List.exists must_be_scanned kinds
-    | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
-    | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-    | Punboxedvectorarray _ | Punboxedmaskarray ->
+    | Pgenarray | Pvaluearray _ | Pfloatarray | Punboxedfloatarray _
+    | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
+      ->
       Misc.fatal_errorf
         "%s: should have been sent to [makearray_dynamic_singleton]"
         (Printlambda.array_kind lambda_array_kind)
@@ -561,20 +560,19 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
     | Some init -> init
     | None -> (
       match lambda_array_kind with
-      | Pintarray | Pgcignorableproductarray _ ->
-        (* If we get here for [Pgcignorableproductarray] then a tagged immediate
-           is involved: see main [match] below. *)
+      | Pgcignorableproductarray _ ->
+        (* If we get here then the kind contains a value component: see main
+           [match] below. *)
         Misc.fatal_errorf
-          "Cannot compile Pmakearray_dynamic at layout %s without an \
-           initializer; otherwise it might be possible for values of type \
-           [int] having incorrect representations to be revealed, thus \
-           breaking soundness:@ %a"
+          "Cannot compile Pmakearray_dynamic at layout %s, which contains a \
+           value component, without an initializer; otherwise it might be \
+           possible for values having incorrect representations to be \
+           revealed, thus breaking soundness:@ %a"
           (Printlambda.array_kind lambda_array_kind)
           Debuginfo.print_compact dbg
-      | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
-      | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
-      | Punboxedvectorarray _ | Punboxedmaskarray | Pgcscannableproductarray _
-        ->
+      | Pgenarray | Pvaluearray _ | Pfloatarray | Punboxedfloatarray _
+      | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
+      | Pgcscannableproductarray _ ->
         Misc.fatal_errorf
           "Cannot compile Pmakearray_dynamic at layout %s without an \
            initializer:@ %a"
@@ -585,7 +583,7 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
           "makearray_dynamic0: Pmakearray_dynamic on Punspecializedarray")
   in
   match lambda_array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray ->
+  | Pgenarray | Pvaluearray _ | Pfloatarray ->
     let init = must_have_initializer () in
     ( env,
       Transformed
@@ -668,11 +666,10 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
     makearray_dynamic_scannable_unboxed_product env lambda_array_kind mode
       ~length ~init loc
   | Pgcignorableproductarray ignorable ->
-    (* Care: all (unarized) elements that are valid OCaml values, in this case
-       of type [int] or equivalent, must be initialized. This is to ensure
-       soundness in the event of a read occurring prior to initialization (e.g.
-       by ensuring that values without the bottom bit set cannot be returned at
-       type [int]). *)
+    (* Care: if the kind contains a value component, the array must be
+       initialized. This is to ensure soundness in the event of a read occurring
+       prior to initialization (e.g. by ensuring that words without the bottom
+       bit set cannot be returned at type [int]). *)
     let init =
       if List.exists L.ignorable_product_element_kind_involves_value ignorable
       then Some (must_have_initializer ())
@@ -692,9 +689,8 @@ let makearray_dynamic env (lambda_array_kind : L.array_kind)
    * heap and local modes.
    * Additionally, if the initializer is omitted, an uninitialized array will
    * be returned.  Initializers must however be provided when the array kind is
-   * Pgenarray, Paddrarray, Pgcignorableaddrarray, Pintarray, Pfloatarray or
-   * Pgcscannableproductarray; or when a Pgcignorableproductarray involves an
-   * [int].  (See comment below.)
+   * Pgenarray, Pvaluearray, Pfloatarray or Pgcscannableproductarray; or when a
+   * Pgcignorableproductarray contains a value component.  (See comment below.)
    *)
   let dbg = Debuginfo.from_location loc in
   let length_expr, init =
@@ -865,13 +861,17 @@ let arrayblit_runtime env args loc =
 let arrayblit env ~src_mutability ~(dst_array_set_kind : L.array_set_kind) args
     loc =
   match dst_array_set_kind with
-  | Pgenarray_set _ | Paddrarray_set _ ->
+  | Pgenarray_set _ ->
     (* Take advantage of various GC-related tricks in [caml_array_blit]. *)
     arrayblit_runtime env args loc
-  | Pintarray_set | Pgcignorableaddrarray_set | Pfloatarray_set
-  | Punboxedfloatarray_set _ | Punboxedoruntaggedintarray_set _
-  | Punboxedvectorarray_set _ | Punboxedmaskarray_set
-  | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _ ->
+  | Pvaluearray_set (cls, _) ->
+    if Scannable.Class.is_gc_ignorable cls
+    then arrayblit_expanded env ~src_mutability ~dst_array_set_kind args loc
+    else arrayblit_runtime env args loc
+  | Pfloatarray_set | Punboxedfloatarray_set _
+  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
+  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
+  | Pgcignorableproductarray_set _ ->
     arrayblit_expanded env ~src_mutability ~dst_array_set_kind args loc
   | Punspecializedarray_set _ ->
     Misc.fatal_error "arrayblit: Punspecializedarray_set"
