@@ -7018,46 +7018,44 @@ let cross_right_with_locality_ret env ?modalities ?pp ty mode =
             (With_locality.proj_comonadic Areality mode) ])
     env ?modalities ?pp ty mode
 
-let moregen_mode_with_locality env ~is_ret ty v a1 a2 =
-  let tighten () =
-    match v with
-    | Covariant ->
-      With_locality.Guts.zap_towards_floor_of a1 ~towards:a2 |> ignore
-    | Contravariant ->
-      With_locality.Guts.zap_towards_ceil_of a1 ~towards:a2 |> ignore
-    | Invariant | Bivariant -> ()
+let moregen_mode_mismatch ~is_ret v a1 a2 e =
+  (match v with
+  | Covariant ->
+    With_locality.Guts.zap_towards_floor_of a1 ~towards:a2 |> ignore
+  | Contravariant ->
+    With_locality.Guts.zap_towards_ceil_of a1 ~towards:a2 |> ignore
+  | Invariant | Bivariant -> ());
+  let pos : Errortrace.arrow_position = if is_ret then Return else Argument in
+  Moregen_trace [Mode_mismatch (pos, e)]
+
+let moregen_submode_with_cross_right env ~is_ret ty l r =
+  let r' =
+    if is_ret
+    then cross_right_with_locality_ret env ty r
+    else cross_right_with_locality env ty r
   in
-  let mismatch e =
-    tighten ();
-    let pos : Errortrace.arrow_position =
-      if is_ret then Return else Argument
-    in
-    Moregen_trace [Mode_mismatch (pos, e)]
-  in
-  let submode_with_cross l r =
-    let r' =
-      if is_ret then cross_right_with_locality_ret env ty r
-      else cross_right_with_locality env ty r
-    in
-    With_locality.submode l r'
-  in
-  match
-    (* A monitor frame, so that a delayed crossing fails as if here. *)
-    Scheduler.Monitor.try_
-      (fun () ->
-        match v with
-        | Invariant ->
-            Result.bind (submode_with_cross a1 a2)
-              (fun _ -> submode_with_cross a2 a1)
-        | Covariant -> submode_with_cross a1 a2
-        | Contravariant -> submode_with_cross a2 a1
-        | Bivariant -> Ok ())
-      ~with_:(function
-        | Crossing_failed_with_locality e -> mismatch e
-        | e -> e)
-  with
+  match With_locality.submode l r' with
   | Ok () -> ()
-  | Error e -> raise (mismatch e)
+  | Error e -> raise (Crossing_failed_with_locality e)
+
+let moregen_mode_with_locality env ~is_ret ty v a1 a2 =
+  let[@inline always] submode l r =
+    moregen_submode_with_cross_right env ~is_ret ty l r
+  in
+  (* A monitor frame, so that a delayed crossing fails as if here. *)
+  Scheduler.Monitor.try_
+    (fun () ->
+      match v with
+      | Invariant ->
+        submode a1 a2;
+        submode a2 a1
+      | Covariant -> submode a1 a2
+      | Contravariant -> submode a2 a1
+      | Bivariant -> ())
+    ~with_:(function
+      | Crossing_failed_with_locality e ->
+        moregen_mode_mismatch ~is_ret v a1 a2 e
+      | e -> e)
 
 let may_instantiate inst_nongen t1 =
   let level = get_level t1 in
