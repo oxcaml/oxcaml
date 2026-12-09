@@ -23,16 +23,15 @@ fi
 
 # The CFA is an offset from sp, which is 0 at the start of a function, and
 # register 30 holds the return address. The epilogue keeps the rule for
-# register 30 at its own return, which is the return that follows a negative
-# adjustment of the CFA in the same block; no other return has the rule.
+# register 30 at its own return, which is the instruction that follows a
+# negative adjustment of the CFA; no other return has the rule.
 wrong=$("${AWK:-awk}" '
   /^[ \t]*\.cfi_startproc/ {
     cfa = 0; saved = 0; depth = 0; epilogue = 0; next
   }
-  /^[._A-Za-z0-9$]+:/ { epilogue = 0; next }
-  /^[ \t]*\.cfi_def_cfa_offset[ \t]/ { cfa = $2; next }
+  /^[ \t]*\.cfi_def_cfa_offset[ \t]/ { cfa = $2; epilogue = 0; next }
   /^[ \t]*\.cfi_adjust_cfa_offset[ \t]/ {
-    cfa += $2; if ($2 < 0) epilogue = 1; next
+    cfa += $2; epilogue = ($2 < 0); next
   }
   /^[ \t]*\.cfi_offset[ \t]+30,/ { saved = 1; next }
   /^[ \t]*\.cfi_restore[ \t]+30[ \t]*$/ { saved = 0; next }
@@ -49,7 +48,8 @@ wrong=$("${AWK:-awk}" '
   }
   /^[ \t]*blr?[ \t]/ {
     if (!saved) printf "line %d: call without a rule for x30; ", NR
-  }' "$asm")
+  }
+  /^[ \t]+[a-z]/ { epilogue = 0 }' "$asm")
 
 [ -z "$wrong" ] || fail "$wrong"
 
