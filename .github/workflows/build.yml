@@ -30,6 +30,8 @@ jobs:
         include:
           - name: default (x86_64-linux)
             os: warp-ubuntu-latest-x64-8x
+            build_ocamlparam: '_,cmm-check-machtypes=1'
+            ocamlparam: '_,cmm-check-machtypes=1'
             build_debug: true
             build_ast_dependent_libs: true
             check_installed: true
@@ -252,8 +254,8 @@ jobs:
           - name: match-in-match
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
-            ocamlparam: 'O3=1,flambda2-match-in-match=1,_'
+            build_ocamlparam: 'O3=1,flambda2-match-in-match=1,_,cmm-check-machtypes=1'
+            ocamlparam: 'O3=1,flambda2-match-in-match=1,_,cmm-check-machtypes=1'
             disable_testcases: 'testsuite/tests/flambda2/n_way_join_preserves_null.ml testsuite/tests/basic-modules/recursive_module_init.ml testsuite/tests/flambda2/examples/unknown/* testsuite/tests/flambda2/examples/wrong/* testsuite/tests/flambda2/examples/*.[mf]l testsuite/tests/flambda2/simplify/variant_unboxing.ml testsuite/tests/backtrace/lazy.ml testsuite/tests/tool-ocamlfilt/e2e_[os]*.ml testsuite/tests/native-debugger/linux-gdb-amd64.ml'
             sysdeps: gdb
 

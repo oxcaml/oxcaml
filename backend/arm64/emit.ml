@@ -1448,7 +1448,7 @@ let emit_reinterpret_cast env (cast : Cmm.reinterpret_cast) i =
   | V128_of_vec (Vec256 | Vec512)
   | V256_of_vec _ | V512_of_vec _ | Mask_of_int64 | Int64_of_mask ->
     Misc.fatal_error "arm64: got 256/512 bit vector"
-  | Int_of_value | Value_of_int -> move env src dst
+  | Int_of_value | Int_of_pointer | Value_of_int -> move env src dst
 
 let emit_static_cast (cast : Cmm.static_cast) i =
   let dst = i.res.(0) in
@@ -1645,7 +1645,7 @@ let emit_instr env i =
               Misc.fatal_error
                 "Lextcall: fat-pointer offset has unknown location");
             k + 2
-          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32
+          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat | XFloat32
           | XVec128 | XVec256 | XVec512 ->
             k + 1
           | XDummy_int | XDummy_float -> k)
