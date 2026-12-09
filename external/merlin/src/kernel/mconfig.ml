@@ -836,6 +836,7 @@ let ocaml_ignored_flags =
     "-fgfni";
     "-fno-gfni";
     "-fno-trap-notes";
+    "-frametable-sections";
     "-ftrap-notes";
     "-function-sections";
     "-functorize";

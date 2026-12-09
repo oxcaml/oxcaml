@@ -65,6 +65,7 @@ let flat_float_array = true
 let align_double = true
 let align_int64 = true
 let function_sections = false
+let frametable_sections = false
 let afl_instrument = false
 let bytecode_runtime_id = ""
 let native_runtime_id = ""
