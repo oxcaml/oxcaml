@@ -26,4 +26,6 @@
  ******************************************************************************)
 
 val run :
-  ppf_dump:Format.formatter -> Ssa.finished Ssa.graph -> Ssa.finished Ssa.graph
+  ppf_dump:Format.formatter ->
+  Ssa.Selected.finished Ssa.Selected.graph ->
+  Ssa.Selected.finished Ssa.Selected.graph

@@ -193,6 +193,12 @@ module Or_never_returns : sig
   end
 end
 
+(** Whether an expression with (co)effects [ec] may be evaluated after the
+    expressions that follow it in evaluation order, whose (co)effects are
+    [effects_after]. *)
+val may_defer_evaluation :
+  Effect_and_coeffect.t -> effects_after:Effect_and_coeffect.t -> bool
+
 (** Prepare the arguments [exp_list] of an operation for right-to-left
     evaluation (as required by the Flambda [Un_anf] pass, and to be consistent
     with the bytecode compiler). Expressions that may safely be deferred (per

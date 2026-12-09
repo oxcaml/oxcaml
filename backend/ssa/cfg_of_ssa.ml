@@ -54,6 +54,7 @@ open! Int_replace_polymorphic_compare
     drop the body Op. *)
 
 module DLL = Doubly_linked_list
+module Ssa = Ssa.Selected
 open Ssa.Export
 
 (* CR ttebbi: [Ssa_of_cmm] drops [Cphantom_let], so there is no phantom
