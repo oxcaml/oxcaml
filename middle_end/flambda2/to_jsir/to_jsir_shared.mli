@@ -84,13 +84,27 @@ val simples :
   Simple.t list ->
   Jsir.Var.t list * To_jsir_result.t
 
+(** [with_void_placeholders arity l ~placeholder] takes one element per unarized
+    component of [arity], and adds a placeholder for each parameter of [arity]
+    that has no component. *)
+val with_void_placeholders :
+  [`Complex] Flambda_arity.t -> 'a list -> placeholder:(unit -> 'a) -> 'a list
+
+(** [with_void_placeholders] for the arguments of a call, with unit as the
+    placeholder. *)
+val args_with_void_placeholders :
+  res:To_jsir_result.t ->
+  [`Complex] Flambda_arity.t ->
+  Jsir.Var.t list ->
+  Jsir.Var.t list * To_jsir_result.t
+
 (** Take in [Bound_parameters.t] and bind each parameter to fresh JSIR variables
     in the environment, and return the variables in order *)
 val bound_parameters :
   env:To_jsir_env.t -> Bound_parameters.t -> Jsir.Var.t list * To_jsir_env.t
 
 (** The optimisation hint for a closure of code with metadata [code_metadata],
-    whose JSIR parameters are [params]. *)
+    whose JSIR parameters (with void placeholders) are [params]. *)
 val closure_hint :
   Code_metadata.t ->
   params:Jsir.Var.t list ->

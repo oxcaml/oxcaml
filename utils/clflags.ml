@@ -376,7 +376,7 @@ module Jsoo_effects = struct
   let supported_by (target : Jsir_target.t) =
     match target with
     | Js -> [Disabled; Cps; Double_translation]
-    | Wasm -> [Disabled; Jspi; Native]
+    | Wasm -> [Disabled; Cps; Jspi; Native]
 
   let default (target : Jsir_target.t) =
     match target with

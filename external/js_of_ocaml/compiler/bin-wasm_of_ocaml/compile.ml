@@ -390,13 +390,6 @@ let read_jsir_unit ~file ic =
          "%s was compiled for 63-bit integers; compiling it requires \
           --enable=portable-int"
          file);
-  (match Config.effects () with
-  | `Cps ->
-      failwith
-        (Printf.sprintf
-           "%s is a JSIR file, which cannot be compiled with --effects=cps"
-           file)
-  | `Disabled | `Double_translation | `Jspi | `Native -> ());
   unit
 
 let merge_shape a b = StringMap.union (fun _name _s1 _s2 -> assert false) a b

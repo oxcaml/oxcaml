@@ -120,6 +120,29 @@ let simples ~env ~res simples =
       var :: vars, res)
     simples ([], res)
 
+let with_void_placeholders arity l ~placeholder =
+  List.concat_map
+    (function [] -> [placeholder ()] | _ :: _ as components -> components)
+    (Flambda_arity.group_by_parameter arity l)
+
+let args_with_void_placeholders ~res arity args =
+  let args =
+    with_void_placeholders arity (List.map Option.some args)
+      ~placeholder:(fun () -> None)
+  in
+  List.fold_right
+    (fun arg (args, res) ->
+      match arg with
+      | Some arg -> arg :: args, res
+      | None ->
+        let unit = Jsir.Var.fresh () in
+        let res =
+          To_jsir_result.add_instr_exn res
+            (Let (unit, Constant (Int Targetint.zero)))
+        in
+        unit :: args, res)
+    args ([], res)
+
 let bound_parameters ~env bound_params =
   (* The natural fold instead of [List.fold_left] to preserve order of
      parameters *)
@@ -183,18 +206,20 @@ let return_repr_of_arity arity : Optimization_hint.repr option =
 
 let closure_hint code_metadata ~params : Optimization_hint.closure_hint option =
   let params_arity = Code_metadata.params_arity code_metadata in
-  if
-    List.compare_length_with params
-      (Flambda_arity.cardinal_unarized params_arity)
-    <> 0
-  then
-    Misc.fatal_errorf "%d closure parameters do not match the arity %a"
-      (List.length params) Flambda_arity.print params_arity;
+  let param_reprs =
+    Option.map
+      (with_void_placeholders params_arity ~placeholder:(fun () ->
+           (Int : Optimization_hint.repr)))
+      (reprs_of_arity params_arity)
+  in
   match
-    ( reprs_of_arity params_arity,
-      return_repr_of_arity (Code_metadata.result_arity code_metadata) )
+    param_reprs, return_repr_of_arity (Code_metadata.result_arity code_metadata)
   with
   | Some param_reprs, Some return ->
+    if List.compare_lengths params param_reprs <> 0
+    then
+      Misc.fatal_errorf "%d closure parameters do not match the arity %a"
+        (List.length params) Flambda_arity.print params_arity;
     let inline : Optimization_hint.inline_attribute =
       match Code_metadata.inline code_metadata with
       | Always_inline -> Always_inline

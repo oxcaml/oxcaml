@@ -40,8 +40,8 @@ Every `wasm_of_ocaml` command is given `--enable=portable-int`, as we use 63-bit
 We can print JSIR with `-djsir`, and `-verbose` shows the `js_of_ocaml` commands.
 C sources and objects and `-ccopt`/`-cclib` are ignored (with a warning under `-verbose`).
 
-`-jsoo-effects` selects the implementation of effect handlers, passed as `--effects` to `compile` and `build-runtime`: `disabled`, `cps` or `double-translation` (the default) for `js_of_ocaml`, and `disabled`, `jspi` (the default) or `native` for `wasm_of_ocaml` (`cps` is not supported there: see [Known limitations](#known-limitations)).
-Only `jspi` (and `disabled`, which uses the same runtime) has a precompiled `wasm_of_ocaml` runtime for 63-bit integers; with `native`, `build-runtime` compiles the runtime from its sources every time an executable is linked, which is slow.
+`-jsoo-effects` selects the implementation of effect handlers, passed as `--effects` to `compile` and `build-runtime`: `disabled`, `cps` or `double-translation` (the default) for `js_of_ocaml`, and `disabled`, `cps`, `jspi` (the default) or `native` for `wasm_of_ocaml`.
+Only `jspi` (and `disabled`, which uses the same runtime) has a precompiled `wasm_of_ocaml` runtime for 63-bit integers; with `cps` or `native`, `build-runtime` compiles the runtime from its sources every time an executable is linked, which is slow.
 
 Options passed in through `-jsoo-opt` are passed through to all `js_of_ocaml` commands. The flags `-jsoo-opt-compile`, `-jsoo-opt-archive`, `-jsoo-opt-runtime` and `-jsoo-opt-link` pass in arguments to one of them only: `js_of_ocaml compile` (for `-c`), `js_of_ocaml link -a` (for `-a`), `js_of_ocaml build-runtime` (the runtime and the stubs of an executable) and the `js_of_ocaml link` of an executable, respectively. They apply to the same `wasm_of_ocaml` commands. With `-link-jsir`, the only command is the `compile` of the whole program, so only `-jsoo-opt` and `-jsoo-opt-compile` have an effect. `OCAMLPARAM` accepts them as `jsoo-opt=`, `jsoo-opt-compile=`, etc., and also `target=` and `jsoo-effects=`.
 
@@ -107,6 +107,11 @@ Smallints (`Naked_int8` and `Naked_int16`) follow the same convention as bytecod
 This means that JavaScript stubs receive exactly the same values for `int8#`/`int16#` arguments as they do in bytecode, and must likewise return sign-extended values.
 Conversions between smallints and other integers go through ints (e.g. `caml_int32_of_int`), which are identities in JavaScript.
 
+## Void parameters
+Flambda erases void parameters and arguments. Native code still counts them in the arity of closures and of generic applications, but the only arity that `js_of_ocaml` and `wasm_of_ocaml` know is the number of values passed.
+So a parameter of a function (or an argument of a call to a closure) whose components are all void is passed as a placeholder (unit) in JSIR: otherwise, a partial application that stops before a void argument could not be told apart from a full one.
+Parameters with a non-void component, such as `#(int * void)`, and the arguments of `external`s get no placeholder.
+
 ## Block indices
 JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
 are represented as JavaScript arrays, and thus each (unarised) element always occupies one slot.
@@ -134,16 +139,6 @@ With `-jsoo-effects disabled`, performing an effect or installing a handler fail
 The following are not yet supported in JSIR translation, and will raise an exception in the compiler when encountered:
 
 1. SIMD/vector types: `vec128`, `vec256` and `vec512`
-
-### Partial applications of functions of void parameters
-Void parameters are erased in JSIR, so a function all of whose parameters are void is a closure of arity 0.
-When the callee is unknown, the generic application of `js_of_ocaml` and `wasm_of_ocaml` (`caml_call_gen`, `caml_apply0`) cannot tell a partial application supplying only some of its void arguments from a full one, and evaluates the function immediately (native and bytecode defer it).
-For example, given `let[@inline never] g (v : void) (w : void) = print_string "g"; 1` and `let[@inline never] partial2 (k : void -> void -> int) = let p = k (void ()) in print_string "a"; p (void ())`, `print_int (partial2 g)` prints `ga1` instead of `ag1` (and fails at runtime with the JavaScript target).
-Functions with at least one non-void parameter are unaffected.
-
-### CPS effects with `wasm_of_ocaml`
-`-jsoo-effects cps` is rejected with `-target wasm_of_ocaml`, and `wasm_of_ocaml compile` rejects JSIR files with `--effects=cps`.
-Its representation of CPS closures does not support the generic application of closures of arity 0.
 
 ## External stub behaviour
 For `external` declarations containing both bytecode and native names, the JSIR pass uses the **bytecode** name for most cases, and such JavaScript stubs are compatible with the existing `js_of_ocaml` stubs.
