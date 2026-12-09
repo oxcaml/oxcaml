@@ -28,7 +28,8 @@ let spill_cold_path x =
 spill_cold_path:
   subq  $8, %rsp
   addq  $2, %rax
-  cmpq  $201, %rax
+  movq  %rax, %rbx
+  cmpq  $201, %rbx
   jne   .L1
   movq  %rax, (%rsp)
   movl  $1, %eax
@@ -63,7 +64,8 @@ reduce:
   movq  8(%rax), %rdi
   leaq  2(%rbx), %rsi
   movq  %rsi, (%rax)
-  leaq  -1(%rbx,%rdi), %rax
+  movq  %rdi, %rax
+  leaq  -1(%rbx,%rax), %rax
   ret
 |}]
 
@@ -132,18 +134,18 @@ loop_readonly_use_spilled_var:
   subq  $8, %rsp
   movq  %rax, %rbx
   movq  %rbx, (%rsp)
-  cmpq  $1, %rax
-  jge   .L1
 .L0:
-  leaq  -1(%rbx,%rax), %rax
+  movq  %rax, %rdi
+  cmpq  $1, %rdi
+  jge   .L1
+  movq  %rbx, %rax
+  leaq  -1(%rax,%rdi), %rax
   addq  $8, %rsp
   ret
 .L1:
   call  camlTOP8__g_8_18_code@PLT
 .L2:
   movq  (%rsp), %rbx
-  cmpq  $1, %rax
-  jge   .L1
   jmp   .L0
 
 loop_readonly_use_spilled_var.g:
@@ -165,11 +167,11 @@ spill_unspill_loop_movement:
   subq  $40, %rsp
   movq  %rax, %rdi
   movq  %rbx, %rax
-  cmpq  $3, %rax
-  jl    .L4
-  movq  %rdi, 24(%rsp)
   movq  %rax, %rbx
+  cmpq  $3, %rbx
+  jl    .L4
   movq  %rax, (%rsp)
+  movq  %rdi, 24(%rsp)
   sarq  $1, %rbx
   movq  %rbx, 16(%rsp)
   movl  $1, %edi
@@ -202,7 +204,9 @@ spill_unspill_loop_movement:
 .L4:
   movl  $1, %edx
 .L5:
-  leaq  -1(%rdi,%rdx), %rax
+  movq  %rdx, %rax
+  movq  %rdi, %rbx
+  leaq  -1(%rbx,%rax), %rax
   addq  $40, %rsp
   ret
 
@@ -215,8 +219,9 @@ let f a b c = if a > 10 then b - c else a - b
 f:
   cmpq  $21, %rax
   jle   .L0
-  subq  %rdi, %rbx
-  leaq  1(%rbx), %rax
+  movq  %rbx, %rax
+  subq  %rdi, %rax
+  incq  %rax
   ret
 .L0:
   subq  %rbx, %rax
@@ -272,17 +277,19 @@ let unnecessary_moves (a : int) (b : int) (c : int) (d : int) f =
 ;;
 [%%expect_asm X86_64{|
 unnecessary_moves:
-  movq  %rbx, %rcx
+  movq  %rbx, %r8
   movq  %rdx, %rbx
-  cmpq  %rcx, %rax
+  movq  %r8, %rdx
+  movq  %rax, %rcx
+  cmpq  %rdx, %rcx
   jl    .L1
-  leaq  -1(%rax,%rcx), %rax
+  leaq  -1(%rcx,%rdx), %rax
   cmpq  %rsi, %rdi
   jge   .L1
   subq  $8, %rsp
   movq  %rax, (%rsp)
   movq  (%rbx), %rdi
-  movq  %rcx, %rax
+  movq  %r8, %rax
   call  *%rdi
 .L0:
   movq  (%rsp), %rax
@@ -309,9 +316,9 @@ spill_one_or_two:
   movq  %rdi, %rbx
   call  *%rsi
 .L0:
-  movq  (%rsp), %rax
-  movq  8(%rsp), %rbx
-  leaq  -1(%rax,%rbx), %rax
+  movq  8(%rsp), %rax
+  movq  (%rsp), %rbx
+  leaq  -1(%rbx,%rax), %rax
   addq  $24, %rsp
   ret
 |}]
@@ -333,13 +340,13 @@ let double_loop_no_definition_at_beginning array n list =
 [%%expect_asm X86_64{|
 double_loop_no_definition_at_beginning:
   subq  $72, %rsp
-  movq  64(%r14), %rsi
-  cmpq  $1, %rbx
+  movq  64(%r14), %rdx
+  movq  %rbx, %rsi
+  cmpq  $1, %rsi
   jl    .L5
-  movq  %rsi, 16(%rsp)
+  movq  %rdx, 16(%rsp)
   movq  %rdi, 32(%rsp)
   movq  %rax, 24(%rsp)
-  movq  %rbx, %rsi
   sarq  $1, %rsi
   movq  %rsi, 48(%rsp)
   xorl  %edx, %edx
@@ -365,9 +372,10 @@ double_loop_no_definition_at_beginning:
   movq  %rax, 24(%rbx)
   movq  %rbx, 56(%rsp)
   movq  %rdi, %rdx
-  testb $1, %dl
-  jne   .L4
 .L2:
+  movq  %rdx, %rcx
+  testb $1, %cl
+  jne   .L4
   movq  (%rdx), %rax
   movq  %rdx, 40(%rsp)
   call  camlTOP15__f_18_37_code@PLT
@@ -378,8 +386,7 @@ double_loop_no_definition_at_beginning:
   movq  32(%rsp), %rdi
   movq  48(%rsp), %rsi
   movq  56(%rsp), %rbx
-  testb $1, %dl
-  je    .L2
+  jmp   .L2
 .L4:
   movq  8(%rsp), %rbx
   movq  %rbx, 64(%r14)
@@ -387,9 +394,9 @@ double_loop_no_definition_at_beginning:
   incq  %rdx
   cmpq  %rsi, %rdx
   jle   .L0
-  movq  16(%rsp), %rsi
+  movq  16(%rsp), %rdx
 .L5:
-  movq  %rsi, 64(%r14)
+  movq  %rdx, 64(%r14)
   movl  $1, %eax
   addq  $72, %rsp
   ret
@@ -624,77 +631,76 @@ register_pressure:
   leaq  28(%rax), %r8
   movq  %r8, 16(%rcx)
   leaq  -32(%rcx), %r8
-  movq  %r8, 8(%rsp)
   movq  $3072, -8(%r8)
-  movq  8(%rsp), %r8
   movq  %rbx, (%r8)
-  movq  8(%rsp), %r8
   movq  %rdx, 8(%r8)
-  movq  8(%rsp), %r8
   movq  %rcx, 16(%r8)
-  movq  8(%rsp), %r8
-  addq  $-32, %r8
-  movq  $3072, -8(%r8)
-  movq  %rbx, (%r8)
-  movq  %rdi, 8(%r8)
-  movq  %rsi, 16(%r8)
   leaq  -32(%r8), %r9
   movq  $3072, -8(%r9)
-  leaq  54(%rax), %r12
-  movq  %r12, (%r9)
-  leaq  56(%rax), %r12
-  movq  %r12, 8(%r9)
-  leaq  58(%rax), %r12
-  movq  %r12, 16(%r9)
+  movq  %rbx, (%r9)
+  movq  %rdi, 8(%r9)
+  movq  %rsi, 16(%r9)
   leaq  -32(%r9), %r12
   movq  $3072, -8(%r12)
-  leaq  48(%rax), %r13
+  leaq  54(%rax), %r13
   movq  %r13, (%r12)
-  leaq  50(%rax), %r13
+  leaq  56(%rax), %r13
   movq  %r13, 8(%r12)
-  leaq  52(%rax), %r13
+  leaq  58(%rax), %r13
   movq  %r13, 16(%r12)
   leaq  -32(%r12), %r13
   movq  $3072, -8(%r13)
-  leaq  42(%rax), %r10
+  leaq  48(%rax), %r10
   movq  %r10, (%r13)
-  leaq  44(%rax), %r10
+  leaq  50(%rax), %r10
   movq  %r10, 8(%r13)
-  leaq  46(%rax), %r10
+  leaq  52(%rax), %r10
   movq  %r10, 16(%r13)
   leaq  -32(%r13), %r10
   movq  $3072, -8(%r10)
-  leaq  36(%rax), %r11
+  leaq  42(%rax), %r11
   movq  %r11, (%r10)
-  leaq  38(%rax), %r11
+  leaq  44(%rax), %r11
   movq  %r11, 8(%r10)
-  leaq  40(%rax), %r11
+  leaq  46(%rax), %r11
   movq  %r11, 16(%r10)
   leaq  -32(%r10), %r11
   movq  $3072, -8(%r11)
-  leaq  30(%rax), %rbp
-  movq  %rbp, (%rsp)
+  leaq  36(%rax), %rbp
   movq  %rbp, (%r11)
-  leaq  32(%rax), %rbp
-  movq  %rbp, (%rsp)
+  leaq  38(%rax), %rbp
   movq  %rbp, 8(%r11)
+  leaq  40(%rax), %rbp
+  movq  %rbp, 16(%r11)
+  leaq  -32(%r11), %rbp
+  movq  $3072, -8(%rbp)
+  movq  %rax, 8(%rsp)
+  addq  $30, %rax
+  movq  %rax, (%rsp)
+  movq  %rax, (%rsp)
+  movq  %rax, (%rbp)
+  movq  8(%rsp), %rax
+  addq  $32, %rax
+  movq  %rax, (%rsp)
+  movq  %rax, (%rsp)
+  movq  %rax, 8(%rbp)
+  movq  8(%rsp), %rax
   addq  $34, %rax
-  movq  %rax, 16(%r11)
-  leaq  -104(%r11), %rax
+  movq  %rax, 16(%rbp)
+  leaq  -104(%rbp), %rax
   movq  $12288, -8(%rax)
   movq  %rbx, (%rax)
   movq  %rdi, 8(%rax)
   movq  %rsi, 16(%rax)
   movq  %rdx, 24(%rax)
   movq  %rcx, 32(%rax)
-  movq  %r11, 40(%rax)
-  movq  %r10, 48(%rax)
-  movq  %r13, 56(%rax)
-  movq  %r12, 64(%rax)
-  movq  %r9, 72(%rax)
-  movq  %r8, 80(%rax)
-  movq  8(%rsp), %rbx
-  movq  %rbx, 88(%rax)
+  movq  %rbp, 40(%rax)
+  movq  %r11, 48(%rax)
+  movq  %r10, 56(%rax)
+  movq  %r13, 64(%rax)
+  movq  %r12, 72(%rax)
+  movq  %r9, 80(%rax)
+  movq  %r8, 88(%rax)
   addq  $24, %rsp
   ret
 |}]

@@ -10,7 +10,7 @@ catch_multiple(0) == -1
 catch_multiple(1) == 1
 *)
 
-(function "catch_multiple" (b:int)
+(function "catch_multiple" (b:int) : int
   (let x
     (catch
       (if (== b 0) (exit zero)

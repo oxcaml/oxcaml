@@ -69,7 +69,7 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   match Flambda_kind.With_subkind.kind kind with
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate -> Cmm.typ_int
+    | Tagged_immediate -> Cmm.typ_tagged_int
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array
@@ -88,8 +88,8 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Naked_number
       ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
       | Naked_nativeint ) ->
-    Cmm.typ_int
-  | Region -> Cmm.typ_int
+    Cmm.typ_naked_int
+  | Region -> Cmm.typ_naked_int
   | Rec_info -> Misc.fatal_error "[Rec_info] kind not expected here"
 
 let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
@@ -124,7 +124,7 @@ let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
   match Flambda_kind.With_subkind.kind kind with
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate -> Word_int
+    | Tagged_immediate -> Word_tagged_int
     | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array
@@ -160,7 +160,7 @@ let memory_chunk_of_non_scannable_kind kind : Cmm.memory_chunk =
     | Word_code_pointer | Word_out_of_heap_data_pointer | Single _ | Double
     | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
     | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned
-    | Word_mask ) as mem ->
+    | Word_tagged_int | Word_mask ) as mem ->
     mem
 
 let machtype_of_kinded_parameter p = Bound_parameter.kind p |> machtype_of_kind
@@ -209,8 +209,7 @@ let rec const ~dbg cst =
   match Reg_width_const.descr cst with
   | Naked_immediate i ->
     targetint ~dbg (Target_ocaml_int.to_targetint Sixty_four i)
-  | Tagged_immediate i ->
-    targetint ~dbg (tag_targetint (Target_ocaml_int.to_targetint Sixty_four i))
+  | Tagged_immediate i -> int_const dbg (Target_ocaml_int.to_int i)
   | Naked_float32 f ->
     float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_bits f)
   | Naked_float f -> float ~dbg (Numeric_types.Float_by_bit_pattern.to_float f)
@@ -247,7 +246,8 @@ let rec const ~dbg cst =
     in
     mask ~dbg word0
   | Naked_nativeint t -> targetint ~dbg t
-  | Null -> targetint ~dbg (Targetint_32_64.zero Sixty_four)
+  | Null ->
+    int64_as_value ~dbg (targetint ~dbg (Targetint_32_64.zero Sixty_four))
   | Poison (kind, name) ->
     const ~dbg
       (Reg_width_const.of_int_of_kind Sixty_four kind (String.hash name))
@@ -523,7 +523,7 @@ let make_update env res dbg ({ kind; stride } : Update_kind.t) ~symbol var
       let memory_chunk : Cmm.memory_chunk =
         match kind with
         | Pointer -> Word_val
-        | Immediate -> Word_int
+        | Immediate -> Word_tagged_int
         | Naked_int8 | Naked_int16 ->
           (* CR layouts v5.1: we only support small integers in being
              sign-extended in word fields *)

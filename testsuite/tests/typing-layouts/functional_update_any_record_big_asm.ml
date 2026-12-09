@@ -23,7 +23,8 @@ update_same:
   movq  caml_obj_dup@GOTPCREL(%rip), %rax
   call  caml_c_call@PLT
 .L0:
-  movq  $2001, 8(%rax)
+  movl  $2001, %ebx
+  movq  %rbx, 8(%rax)
   addq  $8, %rsp
   ret
 |}]

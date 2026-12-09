@@ -32,7 +32,9 @@ let () =
     (fun () ->
       seq := InstructionId.make_sequence ();
       let cfg : Cfg_desc.t =
-        let stack_loc = [| Reg.create_at_location Int (Stack (Local 0)) |] in
+        let stack_loc =
+          [| Reg.create_at_location Naked_int (Stack (Local 0)) |]
+        in
         { fun_args = [||];
           blocks =
             [ { start = entry_label;
@@ -90,7 +92,9 @@ let () =
   check "Missing prologue when using stack slots"
     (fun () ->
       seq := InstructionId.make_sequence ();
-      let stack_loc = [| Reg.create_at_location Int (Stack (Local 0)) |] in
+      let stack_loc =
+        [| Reg.create_at_location Naked_int (Stack (Local 0)) |]
+      in
       let cfg : Cfg_desc.t =
         { fun_args = [||];
           blocks =
@@ -125,7 +129,7 @@ let () =
         (fun () ->
           seq := InstructionId.make_sequence ();
           let incoming =
-            [| Reg.create_at_location Int (Stack (Incoming 0)) |]
+            [| Reg.create_at_location Naked_int (Stack (Incoming 0)) |]
           in
           let cfg : Cfg_desc.t =
             { fun_args = incoming;
@@ -146,7 +150,7 @@ let () =
                       }
                   } ];
               fun_contains_calls = fun_prologue_required;
-              fun_ret_type = Cmm.typ_int
+              fun_ret_type = Cmm.typ_naked_int
             }
           in
           let cfg = Cfg_desc.make_post_regalloc cfg in
@@ -166,7 +170,9 @@ let () =
   check "Incoming result written before epilogue and returned after it"
     (fun () ->
       seq := InstructionId.make_sequence ();
-      let incoming = [| Reg.create_at_location Int (Stack (Incoming 0)) |] in
+      let incoming =
+        [| Reg.create_at_location Naked_int (Stack (Incoming 0)) |]
+      in
       let cfg : Cfg_desc.t =
         { fun_args = [||];
           blocks =
@@ -185,7 +191,7 @@ let () =
                   { id = make_id (); desc = Return; arg = incoming; res = [||] }
               } ];
           fun_contains_calls = true;
-          fun_ret_type = Cmm.typ_int
+          fun_ret_type = Cmm.typ_naked_int
         }
       in
       let cfg = Cfg_desc.make_post_regalloc cfg in
@@ -416,7 +422,9 @@ let () =
     (fun () ->
       seq := InstructionId.make_sequence ();
       let second_label = new_label 1 in
-      let stack_loc = [| Reg.create_at_location Int (Stack (Local 0)) |] in
+      let stack_loc =
+        [| Reg.create_at_location Naked_int (Stack (Local 0)) |]
+      in
       let cfg : Cfg_desc.t =
         { fun_args = [||];
           blocks =

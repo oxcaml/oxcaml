@@ -57,8 +57,8 @@ module T = struct
     | Vector512 -> 64
 
   let of_machtype : Cmm.machtype_component -> t = function
-    | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-    | Mask ->
+    | Val | Tagged_int | Naked_int | Addr | Static_block | Code_pointer
+    | Out_of_heap_data_pointer | Mask ->
       Int64
     | Float | Float32 -> Float64
     | Vec128 | Valx2 -> Vector128

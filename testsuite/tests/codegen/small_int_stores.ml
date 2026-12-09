@@ -35,8 +35,9 @@ let int16_array_set_add (a : int16# array) (i : int) (x : int16#) (y : int16#) =
   Array.unsafe_set a i (Int16_u.add x y)
 [%%expect_asm X86_64{|
 int16_array_set_add:
-  addq  %rsi, %rdi
-  movw  %di, -1(%rax,%rbx)
+  movq  %rbx, %rdx
+  leaq  (%rdi,%rsi), %rbx
+  movw  %bx, -1(%rax,%rdx)
   movl  $1, %eax
   ret
 |}]
@@ -46,8 +47,9 @@ let int32_array_set_add (a : int32_u array) (i : int) (x : int32_u) (y : int32_u
   Array.unsafe_set a i (Int32_u.add x y)
 [%%expect_asm X86_64{|
 int32_array_set_add:
-  addq  %rsi, %rdi
-  movl  %edi, -2(%rax,%rbx,2)
+  movq  %rbx, %rdx
+  leaq  (%rdi,%rsi), %rbx
+  movl  %ebx, -2(%rax,%rdx,2)
   movl  $1, %eax
   ret
 |}]
@@ -67,8 +69,10 @@ let int16_array_set_of_int (a : int16# array) (i : int) (x : int) =
   Array.unsafe_set a i (Int16_u.of_int x)
 [%%expect_asm X86_64{|
 int16_array_set_of_int:
-  sarq  $1, %rdi
-  movw  %di, -1(%rax,%rbx)
+  movq  %rbx, %rsi
+  movq  %rdi, %rbx
+  sarq  $1, %rbx
+  movw  %bx, -1(%rax,%rsi)
   movl  $1, %eax
   ret
 |}]
@@ -77,8 +81,10 @@ let int32_array_set_of_int (a : int32_u array) (i : int) (x : int) =
   Array.unsafe_set a i (Int32_u.of_int x)
 [%%expect_asm X86_64{|
 int32_array_set_of_int:
-  sarq  $1, %rdi
-  movl  %edi, -2(%rax,%rbx,2)
+  movq  %rbx, %rsi
+  movq  %rdi, %rbx
+  sarq  $1, %rbx
+  movl  %ebx, -2(%rax,%rsi,2)
   movl  $1, %eax
   ret
 |}]

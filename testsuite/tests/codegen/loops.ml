@@ -32,7 +32,8 @@ loop_code_layout:
   subq  $8, %rsp
   movl  $1, %ebx
 .L0:
-  leaq  -1(%rbx,%rax), %rbx
+  movq  %rax, %rdi
+  leaq  -1(%rbx,%rdi), %rbx
   cmpq  $1, %rax
   jne   .L2
   movq  %rbx, (%rsp)
@@ -43,7 +44,7 @@ loop_code_layout:
   addq  $8, %rsp
   ret
 .L2:
-  addq  $-2, %rax
+  leaq  -2(%rdi), %rax
   jmp   .L0
 
 loop_code_layout.cold:
@@ -97,7 +98,10 @@ loop_with_non_dominating_load:
   movl  $1, %eax
   movl  $201, %edi
 .L0:
-  testb $1, %bl
+  cmpq  $1, %rdi
+  jle   .L3
+  movq  %rbx, %rsi
+  testb $1, %sil
   je    .L2
   movq  camlStdlib__List__Pmakeblock2543_19@GOTPCREL(%rip), %rax
   call  caml_reraise_exn@PLT
@@ -106,8 +110,8 @@ loop_with_non_dominating_load:
   movq  (%rbx), %rsi
   leaq  -1(%rax,%rsi), %rax
   addq  $-2, %rdi
-  cmpq  $1, %rdi
-  jg    .L0
+  jmp   .L0
+.L3:
   addq  $8, %rsp
   ret
 |}]
@@ -188,9 +192,9 @@ let f n =
   !sum
 [%%expect_asm X86_64{|
 f:
-  cmpq  $1, %rax
-  jl    .L1
   movq  %rax, %rbx
+  cmpq  $1, %rbx
+  jl    .L1
   sarq  $1, %rbx
   movl  $1, %eax
   xorl  %edi, %edi
@@ -248,8 +252,9 @@ M.f:
   movq  %rbx, %rdi
   imulq $6, %rdi
   incq  %rdi
-  vmovsd -4(%rsi,%rdi,4), %xmm1
-  vmulsd 4(%rsi,%rdi,4), %xmm1, %xmm1
+  movq  %rdi, %rdx
+  vmovsd -4(%rsi,%rdx,4), %xmm1
+  vmulsd 4(%rsi,%rdx,4), %xmm1, %xmm1
   vmulsd 12(%rsi,%rdi,4), %xmm1, %xmm1
   vaddsd %xmm1, %xmm0, %xmm0
   incq  %rbx
@@ -273,22 +278,19 @@ loop_invariant_code:
   movq  %rax, (%rsp)
   movq  %rbx, 8(%rsp)
   xorl  %edi, %edi
-  cmpq  $1, %rax
-  je    .L3
-  jmp   .L1
 .L0:
-  cmpq  $1, %rax
-  je    .L3
-.L1:
+  movq  %rax, %rsi
+  cmpq  $1, %rsi
+  je    .L2
   movq  %rdi, 16(%rsp)
   movl  $1, %eax
   movq  (%rbx), %rdi
   call  *%rdi
-.L2:
+.L1:
   movq  (%rsp), %rax
   movq  8(%rsp), %rbx
   movq  16(%rsp), %rdi
-.L3:
+.L2:
   incq  %rdi
   cmpq  $9, %rdi
   jle   .L0
@@ -306,7 +308,8 @@ let rec match_loop t = match t.next with
 match_loop:
 .L0:
   movq  (%rax), %rbx
-  testq %rbx, %rbx
+  movq  %rbx, %rdi
+  testq %rdi, %rdi
   jne   .L1
   ret
 .L1:

@@ -152,7 +152,9 @@ type arity =
 
 let bind name arg fn =
   match arg with
-  | Cvar _ | Cconst_int _ | Cconst_natint _ | Cconst_symbol _ -> fn arg
+  | Cvar _ | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _
+  | Cconst_symbol _ ->
+    fn arg
   | _ ->
     let id = V.create_local name in
     Clet (VP.create id, arg, fn (Cvar id))
@@ -465,24 +467,14 @@ let alloc_boxedintnat_header (mode : Cmm.Alloc_mode.t) dbg =
 
 (* Integers *)
 
-let max_repr_int = max_int asr 1
-
-let min_repr_int = min_int asr 1
-
-let int_const dbg n =
-  if n <= max_repr_int && n >= min_repr_int
-  then Cconst_int ((n lsl 1) + 1, dbg)
-  else
-    Cconst_natint
-      (Nativeint.add (Nativeint.shift_left (Nativeint.of_int n) 1) 1n, dbg)
+let int_const dbg n = Cconst_tagged_int (n, dbg)
 
 let natint_const_untagged dbg n =
   if n > Nativeint.of_int max_int || n < Nativeint.of_int min_int
   then Cconst_natint (n, dbg)
   else Cconst_int (Nativeint.to_int n, dbg)
 
-let cint_const n =
-  Cint (Nativeint.add (Nativeint.shift_left (Nativeint.of_int n) 1) 1n)
+let cint_const n = Cint (encode_tagged_int n)
 
 let add_no_overflow n x c dbg =
   let d = n + x in
@@ -516,16 +508,16 @@ let rec map_tail1 e ~f =
   | Cphantom_let (id, exp, body) -> Cphantom_let (id, exp, map_tail1 body ~f)
   | Cname_for_debugger (var, body) -> Cname_for_debugger (var, map_tail1 body ~f)
   | Csequence (e1, e2) -> Csequence (e1, map_tail1 e2 ~f)
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-  | Cconst_symbol _ | Cvar _ | Ctuple _ | Cop _ | Cifthenelse _ | Cexit _
-  | Ccatch _ | Cswitch _ | Cinvalid _ ->
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+  | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Ctuple _ | Cop _ | Cifthenelse _
+  | Cexit _ | Ccatch _ | Cswitch _ | Cinvalid _ ->
     f e
 
 let map_tail2 x y ~f = map_tail1 y ~f:(fun y -> map_tail1 x ~f:(fun x -> f x y))
 
 let[@inline] is_constant = function
-  | Cconst_int _ | Cconst_natint _ -> true
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ -> true
   | _ -> false
 
 let rec add_const c n dbg =
@@ -648,6 +640,10 @@ let rec sub_int' arg1 arg2 dbg =
 
 let sub_int = check_equal_3 "sub_int" sub_int ~engine:sub_int'
 
+let int64_as_ptr ~dbg arg =
+  map_tail1 arg ~f:(fun arg ->
+      Cop (Creinterpret_cast Pointer_of_int64, [arg], dbg))
+
 let add_int_addr c1 c2 dbg = Cop (Cadda, [c1; c2], dbg)
 
 let rec add_int_out_of_heap_ptr c1 c2 dbg =
@@ -704,7 +700,7 @@ and loaded_bit_length (memory_chunk : Cmm.memory_chunk) =
   | Byte_unsigned | Byte_signed -> 8
   | Sixteen_unsigned | Sixteen_signed -> 16
   | Thirtytwo_unsigned | Thirtytwo_signed -> 32
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
   | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
   | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ->
@@ -784,16 +780,20 @@ let ignore_low_bit_int =
 let[@inline] get_const = function
   | Cconst_int (i, _) -> Some (Nativeint.of_int i)
   | Cconst_natint (i, _) -> Some i
+  | Cconst_tagged_int (i, _) -> Some (encode_tagged_int i)
   | _ -> None
 
 let[@inline] const_exn = function
   | Cconst_int (i, _) -> Nativeint.of_int i
   | Cconst_natint (i, _) -> i
+  | Cconst_tagged_int (i, _) -> encode_tagged_int i
   | _ -> Misc.fatal_error "const_exn: not a constant"
 
 let replace x ~with_ =
   match x with
-  | Cconst_int _ | Cconst_natint _ | Cconst_symbol _ | Cvar _ | Ctuple [] ->
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_symbol _
+  | Cvar _
+  | Ctuple [] ->
     with_
   | inner -> Csequence (inner, with_)
 
@@ -1135,7 +1135,7 @@ let store ~dbg memory_chunk init ~addr ~new_value =
     | Byte_unsigned | Byte_signed -> low_bits ~bits:8 ~dbg new_value
     | Sixteen_unsigned | Sixteen_signed -> low_bits ~bits:16 ~dbg new_value
     | Thirtytwo_unsigned | Thirtytwo_signed -> low_bits ~bits:32 ~dbg new_value
-    | Word_int | Word_static_block | Word_code_pointer
+    | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
     | Word_out_of_heap_data_pointer | Word_mask | Word_val | Single _ | Double
     | Onetwentyeight_unaligned | Onetwentyeight_aligned | Twofiftysix_unaligned
     | Twofiftysix_aligned | Fivetwelve_unaligned | Fivetwelve_aligned ->
@@ -1143,54 +1143,78 @@ let store ~dbg memory_chunk init ~addr ~new_value =
   in
   Cop (Cstore (memory_chunk, init), [addr; new_value], dbg)
 
+let int64_as_value ~dbg arg = Cop (Creinterpret_cast Value_of_int64, [arg], dbg)
+
+let value_as_int64 ~dbg arg =
+  map_tail1 arg ~f:(function
+    | Cconst_tagged_int (n, _) ->
+      natint_const_untagged dbg (encode_tagged_int n)
+    | arg -> Cop (Creinterpret_cast Int64_of_value, [arg], dbg))
+
+let tagged_int_as_int64 ~dbg arg =
+  map_tail1 arg ~f:(function
+    | Cconst_tagged_int (n, _) ->
+      natint_const_untagged dbg (encode_tagged_int n)
+    | Cop (Creinterpret_cast Tagged_int_of_int64, [arg], _) -> arg
+    | arg -> Cop (Creinterpret_cast Int64_of_tagged_int, [arg], dbg))
+
+let int64_as_tagged_int ~dbg arg =
+  map_tail1 arg ~f:(function
+    | (Cconst_int _ | Cconst_natint _) as arg ->
+      let n = const_exn arg in
+      if Nativeint.logand n 1n <> 1n
+      then Misc.fatal_error "int64_as_tagged_int: expected an odd integer";
+      int_const dbg (Nativeint.to_int (Nativeint.shift_right n 1))
+    | Cop (Creinterpret_cast Int64_of_tagged_int, [arg], _) -> arg
+    | arg -> Cop (Creinterpret_cast Tagged_int_of_int64, [arg], dbg))
+
 let tag_int i dbg =
-  match low_bits i ~bits:(arch_bits - 1) ~dbg with
-  | Cconst_int (n, _) -> int_const dbg n
-  | Cop (Casr, [e; Cconst_int (right, _)], dbg_op) when right > 0 ->
-    or_const (asr_const e (right - 1) dbg_op) 1n dbg
-  | Cop (Clsr, [e; Cconst_int (right, _)], dbg_op) when right > 0 ->
-    or_const (lsr_const e (right - 1) dbg_op) 1n dbg
-  | c -> incr_int (lsl_const c 1 dbg) dbg
+  int64_as_tagged_int ~dbg
+    (map_tail1
+       (low_bits i ~bits:(arch_bits - 1) ~dbg)
+       ~f:(function
+         | Cconst_int (n, _) -> natint_const_untagged dbg (encode_tagged_int n)
+         | Cconst_natint (n, _) ->
+           natint_const_untagged dbg (encode_tagged_int (Nativeint.to_int n))
+         | Cop (Casr, [e; Cconst_int (right, _)], dbg_op) when right > 0 ->
+           or_const (asr_const e (right - 1) dbg_op) 1n dbg
+         | Cop (Clsr, [e; Cconst_int (right, _)], dbg_op) when right > 0 ->
+           or_const (lsr_const e (right - 1) dbg_op) 1n dbg
+         | c -> incr_int (lsl_const c 1 dbg) dbg))
 
-let untag_int i dbg =
-  match i with
-  | Cconst_int (n, _) -> Cconst_int (n asr 1, dbg)
-  | Cop (Cor, [Cop (Casr, [c; Cconst_int (n, _)], _); Cconst_int (1, _)], _)
-    when n > 0 && is_defined_shift (n + 1) ->
-    asr_const c (n + 1) dbg
-  | Cop (Cor, [Cop (Clsr, [c; Cconst_int (n, _)], _); Cconst_int (1, _)], _)
-    when n > 0 && is_defined_shift (n + 1) ->
-    lsr_const c (n + 1) dbg
-  | c -> asr_const c 1 dbg
+let untag_int_bits i dbg =
+  map_tail1 i ~f:(function
+    | Cconst_int (n, _) -> Cconst_int (n asr 1, dbg)
+    | Cop (Cor, [Cop (Casr, [c; Cconst_int (n, _)], _); Cconst_int (1, _)], _)
+      when n > 0 && is_defined_shift (n + 1) ->
+      asr_const c (n + 1) dbg
+    | Cop (Cor, [Cop (Clsr, [c; Cconst_int (n, _)], _); Cconst_int (1, _)], _)
+      when n > 0 && is_defined_shift (n + 1) ->
+      lsr_const c (n + 1) dbg
+    | c -> asr_const c 1 dbg)
 
-let unsigned_untag_int i dbg = lsr_const i 1 dbg
+let untag_int i dbg = untag_int_bits (tagged_int_as_int64 ~dbg i) dbg
+
+let unsigned_untag_int i dbg = lsr_const (tagged_int_as_int64 ~dbg i) 1 dbg
 
 let mk_not dbg cmm =
-  match cmm with
-  | Cop
-      ( (Caddi | Cor),
-        [Cop (Clsl, [c; Cconst_int (1, _)], _); Cconst_int (1, _)],
-        dbg' ) -> (
-    match c with
-    | Cop (Ccmpi cmp, [c1; c2], dbg'') ->
-      tag_int
-        (Cop (Ccmpi (negate_integer_comparison cmp), [c1; c2], dbg''))
-        dbg'
-    | Cop (Ccmpf (w, cmp), [c1; c2], dbg'') ->
-      tag_int
-        (Cop (Ccmpf (w, negate_float_comparison cmp), [c1; c2], dbg''))
-        dbg'
-    | _ ->
-      (* 0 -> 3, 1 -> 1 *)
-      Cop
-        ( Cxor,
-          [Cconst_int (3, dbg); Cop (Clsl, [c; Cconst_int (1, dbg)], dbg)],
-          dbg ))
-  | Cconst_int (3, _) -> Cconst_int (1, dbg)
-  | Cconst_int (1, _) -> Cconst_int (3, dbg)
-  | c ->
-    (* 1 -> 3, 3 -> 1 *)
-    Cop (Cxor, [Cconst_int (2, dbg); c], dbg)
+  map_tail1 (tagged_int_as_int64 ~dbg cmm) ~f:(function
+    | Cop
+        ( (Caddi | Cor),
+          [Cop (Clsl, [c; Cconst_int (1, _)], _); Cconst_int (1, _)],
+          dbg' ) -> (
+      match c with
+      | Cop (Ccmpi cmp, args, dbg'') ->
+        tag_int (Cop (Ccmpi (negate_integer_comparison cmp), args, dbg'')) dbg'
+      | Cop (Ccmpf (w, cmp), args, dbg'') ->
+        tag_int (Cop (Ccmpf (w, negate_float_comparison cmp), args, dbg'')) dbg'
+      | _ ->
+        int64_as_tagged_int ~dbg
+          (Cop
+             ( Cxor,
+               [Cconst_int (3, dbg); Cop (Clsl, [c; Cconst_int (1, dbg)], dbg)],
+               dbg )))
+    | c -> int64_as_tagged_int ~dbg (xor_const c 2n dbg))
 
 let mk_not_untagged dbg cmm =
   match cmm with
@@ -1210,7 +1234,9 @@ let mk_not_untagged dbg cmm =
 let same_simple_value (e1 : expression) (e2 : expression) =
   match e1, e2 with
   | Cvar v1, Cvar v2 -> V.same v1 v2
-  | Cconst_int (n1, _), Cconst_int (n2, _) -> Int.equal n1 n2
+  | Cconst_int (n1, _), Cconst_int (n2, _)
+  | Cconst_tagged_int (n1, _), Cconst_tagged_int (n2, _) ->
+    Int.equal n1 n2
   | Cconst_natint (n1, _), Cconst_natint (n2, _) -> Nativeint.equal n1 n2
   | Cconst_symbol (s1, _), Cconst_symbol (s2, _) -> equal_symbol s1 s2
   | _ -> false
@@ -1256,7 +1282,7 @@ let mk_compare_ints_untagged dbg a1 a2 =
           let cond = Cop (Ccmpi Cge, [a1; a2], dbg) in
           let ifso = Cop (Ccmpi Cgt, [a1; a2], dbg) in
           let ifnot = Cconst_int (-1, dbg) in
-          csel ~dbg typ_int ~cond ~ifso ~ifnot))
+          csel ~dbg typ_naked_int ~cond ~ifso ~ifnot))
 
 let mk_unsigned_compare_ints_untagged dbg a1 a2 =
   bind "uint_cmp" a2 (fun a2 ->
@@ -1266,7 +1292,7 @@ let mk_unsigned_compare_ints_untagged dbg a1 a2 =
           let cond = Cop (Ccmpi Cuge, [a1; a2], dbg) in
           let ifso = Cop (Ccmpi Cugt, [a1; a2], dbg) in
           let ifnot = Cconst_int (-1, dbg) in
-          csel ~dbg typ_int ~cond ~ifso ~ifnot))
+          csel ~dbg typ_naked_int ~cond ~ifso ~ifnot))
 
 let mk_compare_ints dbg a1 a2 =
   match a1, a2 with
@@ -1482,11 +1508,6 @@ let udivimm_parameters d =
       && (p = size || unsigned_compare2 (mul2 n r) (two_p ()) < 0)
                                                      (* n * (M*d - 2^P) < 2^P *)
  *)
-
-let[@inline] get_const = function
-  | Cconst_int (i, _) -> Some (Nativeint.of_int i)
-  | Cconst_natint (i, _) -> Some i
-  | _ -> None
 
 (** Division or modulo on registers. The overflow case min_int / -1 can occur,
     in which case we force x / -1 = -x and x mod -1 = 0. (PR#5513). In typical
@@ -1745,15 +1766,15 @@ let unsigned_mod_int c1 c2 dbg =
 (* Bool *)
 
 let test_bool dbg cmm =
-  match cmm with
-  | Cop
-      ( (Caddi | Cor),
-        [Cop (Clsl, [c; Cconst_int (1, _)], _); Cconst_int (1, _)],
-        _ ) ->
-    c
-  | Cconst_int (n, dbg) ->
-    if n = 1 then Cconst_int (0, dbg) else Cconst_int (1, dbg)
-  | c -> Cop (Ccmpi Cne, [c; Cconst_int (1, dbg)], dbg)
+  map_tail1 (tagged_int_as_int64 ~dbg cmm) ~f:(function
+    | Cop
+        ( (Caddi | Cor),
+          [Cop (Clsl, [c; Cconst_int (1, _)], _); Cconst_int (1, _)],
+          _ ) ->
+      c
+    | Cconst_int (n, dbg) ->
+      if n = 1 then Cconst_int (0, dbg) else Cconst_int (1, dbg)
+    | c -> Cop (Ccmpi Cne, [c; Cconst_int (1, dbg)], dbg))
 
 (* Float *)
 
@@ -1884,7 +1905,7 @@ let float_of_float16 dbg c =
           returns = true;
           effects = No_effects;
           coeffects = No_coeffects;
-          ty_args = [XInt]
+          ty_args = [XInt64]
         },
       [c],
       dbg )
@@ -1893,7 +1914,7 @@ let float16_of_float dbg c =
   Cop
     ( Cextcall
         { func = "caml_float16_of_double";
-          ty = typ_int;
+          ty = typ_naked_int;
           alloc = false;
           builtin = false;
           returns = true;
@@ -1924,15 +1945,15 @@ let complex_im c dbg =
 
 let return_unit dbg c =
   match c with
-  | Csequence (_, Cconst_int (1, _)) as c -> c
-  | c -> Csequence (c, Cconst_int (1, dbg))
+  | Csequence (_, Cconst_tagged_int (0, _)) as c -> c
+  | c -> Csequence (c, Cconst_tagged_int (0, dbg))
 
 let memory_chunk_width_in_bytes : memory_chunk -> int = function
   | Byte_unsigned | Byte_signed -> 1
   | Sixteen_unsigned | Sixteen_signed -> 2
   | Thirtytwo_unsigned | Thirtytwo_signed -> 4
   | Single { reg = Float64 | Float32 } -> 4
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer ->
     size_int
   | Word_mask -> size_int
@@ -2004,8 +2025,6 @@ let wordsize_shift = 9
 
 let numfloat_shift = 9 + log2_size_float - log2_size_addr
 
-let addr_array_length_shifted hdr dbg = lsr_const hdr wordsize_shift dbg
-
 (* Produces a pointer to the element of the array [ptr] on the position [ofs]
    with the given element [log2size] log2 element size.
 
@@ -2023,6 +2042,7 @@ let array_indexing ?typ log2size ptr ofs dbg =
     | Some Out_of_heap_data_pointer -> Cadd_pointer
     | _ -> assert false
   in
+  let ofs = tagged_int_as_int64 ~dbg ofs in
   match ofs with
   | Cconst_int (n, _) ->
     let i = n asr 1 in
@@ -2033,18 +2053,13 @@ let array_indexing ?typ log2size ptr ofs dbg =
       ( (Caddi | Cor),
         [Cop (Clsl, [c; Cconst_int (1, _)], _); Cconst_int (1, _)],
         dbg' ) ->
-    (* [c] is not necessarily sign-extended to [arch_bits - 1] bits. When
-       [log2size > 0], the left shift discards the top bit, so [c] can be used
-       directly. When [log2size = 0], [c] must be sign-extended; [untag_int]
-       takes care of this (and omits the extension when it can prove it
-       unnecessary). *)
     if log2size = 0
-    then Cop (add, [ptr; untag_int ofs dbg], dbg')
+    then Cop (add, [ptr; untag_int_bits ofs dbg], dbg')
     else Cop (add, [ptr; lsl_const c log2size dbg], dbg')
   | Cop (Caddi, [c; Cconst_int (n, _)], dbg') when log2size = 0 ->
     Cop
       ( add,
-        [Cop (add, [ptr; untag_int c dbg], dbg); Cconst_int (n asr 1, dbg)],
+        [Cop (add, [ptr; untag_int_bits c dbg], dbg); Cconst_int (n asr 1, dbg)],
         dbg' )
   | Cop (Caddi, [c; Cconst_int (n, _)], _) ->
     Cop
@@ -2052,7 +2067,7 @@ let array_indexing ?typ log2size ptr ofs dbg =
         [ Cop (add, [ptr; lsl_const c (log2size - 1) dbg], dbg);
           Cconst_int ((n - 1) lsl (log2size - 1), dbg) ],
         dbg )
-  | _ when log2size = 0 -> Cop (add, [ptr; untag_int ofs dbg], dbg)
+  | _ when log2size = 0 -> Cop (add, [ptr; untag_int_bits ofs dbg], dbg)
   | _ ->
     Cop
       ( add,
@@ -2114,7 +2129,10 @@ let addr_array_ref arr ofs dbg =
   Cop (mk_load_mut Word_val, [array_indexing log2_size_addr arr ofs dbg], dbg)
 
 let int_array_ref arr ofs dbg =
-  Cop (mk_load_mut Word_int, [array_indexing log2_size_addr arr ofs dbg], dbg)
+  Cop
+    ( mk_load_mut Word_tagged_int,
+      [array_indexing log2_size_addr arr ofs dbg],
+      dbg )
 
 let unboxed_mutable_float_array_ref arr ofs dbg =
   Cop (mk_load_mut Double, [array_indexing log2_size_float arr ofs dbg], dbg)
@@ -2183,7 +2201,7 @@ let caml_modify_local ~dbg addr i newval =
           returns = true;
           effects = Arbitrary_effects;
           coeffects = Has_coeffects;
-          ty_args = []
+          ty_args = [XInt; XInt64; XInt]
         },
       [addr; i; newval],
       dbg )
@@ -2203,7 +2221,7 @@ let addr_array_set (mode : Lambda.modify_mode) arr ofs newval dbg =
 
 let int_array_set arr ofs newval dbg =
   Cop
-    ( Cstore (Word_int, Assignment),
+    ( Cstore (Word_tagged_int, Assignment),
       [array_indexing log2_size_addr arr ofs dbg; newval],
       dbg )
 
@@ -2385,7 +2403,11 @@ let unboxed_float32_array_ref =
 let unboxed_or_untagged_int_or_int64_or_nativeint_array_ref arr ~array_index dbg
     =
   bind "arr" arr (fun arr ->
-      bind "index" array_index (fun index -> int_array_ref arr index dbg))
+      bind "index" array_index (fun index ->
+          Cop
+            ( mk_load_mut Word_int,
+              [array_indexing log2_size_addr arr index dbg],
+              dbg )))
 
 let unboxed_mask_array_ref arr ~array_index dbg =
   bind "arr" arr (fun arr ->
@@ -2424,7 +2446,10 @@ let unboxed_or_untagged_int_or_int64_or_nativeint_array_set arr ~index
   bind "arr" arr (fun arr ->
       bind "index" index (fun index ->
           bind "new_value" new_value (fun new_value ->
-              int_array_set arr index new_value dbg)))
+              Cop
+                ( Cstore (Word_int, Assignment),
+                  [array_indexing log2_size_addr arr index dbg; new_value],
+                  dbg ))))
 
 let unboxed_mask_array_set arr ~index ~new_value dbg =
   bind "arr" arr (fun arr ->
@@ -2454,7 +2479,7 @@ let get_field_unboxed ~dbg memory_chunk mutability block ~index_in_words =
 let get_field_computed imm_or_ptr mutability ~block ~index dbg =
   let memory_chunk =
     match imm_or_ptr with
-    | Lambda.Immediate -> Word_int
+    | Lambda.Immediate -> Word_tagged_int
     | Lambda.Pointer -> Word_val
   in
   get_field_unboxed ~dbg memory_chunk mutability block ~index_in_words:index
@@ -2559,7 +2584,8 @@ module Extended_machtype_component = struct
     match t with
     | Val -> Val
     | Addr -> Addr
-    | Val_and_int | Any_int -> Int
+    | Val_and_int -> Tagged_int
+    | Any_int -> Naked_int
     | Float -> Float
     | Vec128 -> Vec128
     | Vec256 -> Vec256
@@ -2572,7 +2598,7 @@ module Extended_machtype_component = struct
     | Val -> Val
     | Addr -> Addr
     | Val_and_int -> Val
-    | Any_int -> Int
+    | Any_int -> Naked_int
     | Float -> Float
     | Vec128 -> Vec128
     | Vec256 -> Vec256
@@ -2642,7 +2668,8 @@ let machtype_identifier t =
   let char_of_component (component : machtype_component) =
     match component with
     | Val -> 'V'
-    | Int -> 'I'
+    | Tagged_int -> 'T'
+    | Naked_int -> 'I'
     | Static_block -> 'B'
     | Code_pointer -> 'C'
     | Out_of_heap_data_pointer -> 'P'
@@ -2714,7 +2741,7 @@ let memory_chunk_size_in_words_for_mixed_block = function
         "Unable to compile mixed blocks on a platform where a float is not the \
          same width as a value.";
     1
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer | Word_mask | Word_val ->
     1
   | Onetwentyeight_unaligned | Onetwentyeight_aligned -> 2
@@ -2730,7 +2757,7 @@ let alloc_generic_set_fn block ofs newval memory_chunk dbg =
   | Word_val ->
     (* Values must go through "caml_initialize" *)
     addr_array_initialize block ofs newval dbg
-  | Word_int | Word_static_block | Word_code_pointer
+  | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
   | Word_out_of_heap_data_pointer | Word_mask ->
     generic_case ()
   (* Generic cases that may differ under big endian archs *)
@@ -2799,14 +2826,18 @@ let make_alloc_generic ~strict_init ~block_kind ~mode ~alloc_block_kind dbg tag
             "To_cmm_helpers.make_alloc_generic: mismatched list sizes between \
              fields and memory chunks"
       in
-      let caml_alloc_func, caml_alloc_args =
+      let size_type = if size_int = 8 then XInt64 else XInt32 in
+      let caml_alloc_func, caml_alloc_args, ty_args =
         match block_kind with
         | Regular_block ->
           ( (if strict_init then "caml_alloc_shr_check_gc" else "caml_alloc"),
-            [wordsize; tag] )
+            [wordsize; tag],
+            [size_type; XInt32] )
         | Mixed_block { scannable_prefix } ->
           Mixed_block_support.assert_mixed_block_support ();
-          "caml_alloc_mixed_shr_check_gc", [wordsize; tag; scannable_prefix]
+          ( "caml_alloc_mixed_shr_check_gc",
+            [wordsize; tag; scannable_prefix],
+            [size_type; XInt32; size_type] )
       in
       Clet
         ( VP.create id,
@@ -2819,7 +2850,7 @@ let make_alloc_generic ~strict_init ~block_kind ~mode ~alloc_block_kind dbg tag
                   returns = true;
                   effects = Arbitrary_effects;
                   coeffects = Has_coeffects;
-                  ty_args = []
+                  ty_args
                 },
               List.map (fun arg -> Cconst_int (arg, dbg)) caml_alloc_args,
               dbg ),
@@ -2883,7 +2914,7 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~value_prefix_size args
         then
           (* regular scanned part of a block *)
           match memory_chunk with
-          | Word_int | Word_static_block | Word_val -> ok ()
+          | Word_int | Word_tagged_int | Word_static_block | Word_val -> ok ()
           | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
           | Thirtytwo_unsigned | Thirtytwo_signed | Single _ | Double
           | Onetwentyeight_unaligned | Onetwentyeight_aligned
@@ -2894,7 +2925,7 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~value_prefix_size args
         else
           (* flat suffix part of the block *)
           match memory_chunk with
-          | Word_int | Word_static_block | Word_code_pointer
+          | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
           | Word_out_of_heap_data_pointer | Word_mask | Thirtytwo_unsigned
           | Thirtytwo_signed | Double | Onetwentyeight_unaligned
           | Onetwentyeight_aligned | Twofiftysix_unaligned | Twofiftysix_aligned
@@ -2939,7 +2970,10 @@ let curry_function_sym_name function_kind arity result =
     ^ result_layout_suffix result
     ^ if nlocal > 0 then "L" ^ Int.to_string nlocal else ""
   | Lambda.Tupled ->
-    if List.exists (function [| Val |] | [| Int |] -> false | _ -> true) arity
+    if
+      List.exists
+        (function [| Val |] | [| Tagged_int |] -> false | _ -> true)
+        arity
     then
       Misc.fatal_error
         "tuplify_function is currently unsupported if arity contains non-values";
@@ -3550,9 +3584,7 @@ let make_switch arg cases actions dbg =
   let extract_uconstant = function
     (* Constant integers loaded from a table should end in 1, so that Cload
        never produces untagged integers *)
-    | Cconst_int (n, _) when n land 1 = 1 -> Some (Cint (Nativeint.of_int n))
-    | Cconst_natint (n, _) when Nativeint.(to_int (logand n one) = 1) ->
-      Some (Cint n)
+    | Cconst_tagged_int (n, _) -> Some (Cint (encode_tagged_int n))
     | Cconst_symbol (s, _) -> Some (Csymbol_address s)
     | _ -> None
   in
@@ -3588,10 +3620,11 @@ let make_switch arg cases actions dbg =
   let make_affine_computation ~offset ~slope arg dbg =
     (* In case the resulting integers are an affine function of the index, we
        don't emit a table, and just compute the result directly *)
-    add_int
-      (mul_int arg (natint_const_untagged dbg slope) dbg)
-      (natint_const_untagged dbg offset)
-      dbg
+    int64_as_value ~dbg
+      (add_int
+         (mul_int arg (natint_const_untagged dbg slope) dbg)
+         (natint_const_untagged dbg offset)
+         dbg)
   in
   let module Classify = struct
     type elt =
@@ -3828,7 +3861,8 @@ let call_caml_apply extended_ty extended_args_type mut clos args pos mode
                   ( Ccmpi Ceq,
                     [ Cop
                         ( Casr,
-                          [ get_field_gen mut clos 1 dbg;
+                          [ get_field_gen_given_memory_chunk Word_int mut clos 1
+                              dbg;
                             Cconst_int (pos_arity_in_closinfo, dbg) ],
                           dbg );
                       Cconst_int (List.length extended_args_type, dbg) ],
@@ -3974,14 +4008,14 @@ let cache_public_method meths tag cache dbg =
        first label. *)
     Clet
       ( VP.create result,
-        Cop
-          ( Caddi,
-            [ lsl_const (Cvar result_label_index) log2_size_addr dbg;
-              cconst_int (1 - (3 * size_addr)) ],
-            dbg ),
+        tag_int
+          (lsl_const
+             (sub_int (Cvar result_label_index) (cconst_int 3) dbg)
+             (log2_size_addr - 1) dbg)
+          dbg,
         Csequence
-          ( Cop (Cstore (Word_int, Assignment), [cache; Cvar result], dbg),
-            Cvar result ) )
+          ( Cop (Cstore (Word_tagged_int, Assignment), [cache; Cvar result], dbg),
+            value_as_int64 ~dbg (Cvar result) ) )
   in
   let loop_cont = Lambda.next_raise_count () in
   let li = V.create_local "*li*" in
@@ -4015,7 +4049,7 @@ let cache_public_method meths tag cache dbg =
         Cifthenelse
           ( Cop
               ( Ccmpi Clt,
-                [ tag;
+                [ value_as_int64 ~dbg tag;
                   Cop
                     ( mk_load_mut Word_int,
                       [ Cop
@@ -4040,7 +4074,7 @@ let cache_public_method meths tag cache dbg =
   let loop_body =
     ccatch
       ( check_cont,
-        [VP.create check_li, typ_int; VP.create check_hi, typ_int],
+        [VP.create check_li, typ_naked_int; VP.create check_hi, typ_naked_int],
         dichotomy_expr,
         check_expr,
         dbg,
@@ -4050,11 +4084,11 @@ let cache_public_method meths tag cache dbg =
   let hi_vp = VP.create hi in
   ccatch
     ( found_cont,
-      [VP.create result_label_index, typ_int],
+      [VP.create result_label_index, typ_naked_int],
       Ccatch
         ( Recursive,
           [ { label = loop_cont;
-              params = [li_vp, typ_int; hi_vp, typ_int];
+              params = [li_vp, typ_naked_int; hi_vp, typ_naked_int];
               body = loop_body;
               dbg;
               is_cold = false
@@ -4157,7 +4191,8 @@ let apply_function_body arity result (mode : Cmx_format.return_mode) =
             ( Ccmpi Ceq,
               [ Cop
                   ( Casr,
-                    [ get_field_gen Asttypes.Immutable (Cvar clos) 1 (dbg ());
+                    [ get_field_gen_given_memory_chunk Word_int
+                        Asttypes.Immutable (Cvar clos) 1 (dbg ());
                       Cconst_int (pos_arity_in_closinfo, dbg ()) ],
                     dbg () );
                 Cconst_int (List.length arity, dbg ()) ],
@@ -4194,7 +4229,10 @@ let send_function (arity, result, mode) =
     and pos = Cvar pos in
     let meths = V.create_local "meths" and cached = V.create_local "cached" in
     let real = V.create_local "real" in
-    let mask = get_field_gen Asttypes.Mutable (Cvar meths) 1 (dbg ()) in
+    let mask =
+      get_field_gen_given_memory_chunk Word_int Asttypes.Mutable (Cvar meths) 1
+        (dbg ())
+    in
     let cache_ptr = V.create_local "cache_ptr" in
     let cache_ptr_cvar = Cvar cache_ptr in
     let cache_ptr_expr =
@@ -4204,7 +4242,7 @@ let send_function (arity, result, mode) =
     let tag_pos =
       Cop
         ( Cadda,
-          [ Cop (Cadda, [cached_pos; Cvar meths], dbg ());
+          [ Cop (Cadda, [Cvar meths; cached_pos], dbg ());
             cconst_int ((3 * size_addr) - 1) ],
           dbg () )
     in
@@ -4224,7 +4262,10 @@ let send_function (arity, result, mode) =
                 Clet
                   ( VP.create real,
                     Cifthenelse
-                      ( Cop (Ccmpi Cne, [tag'; tag], dbg ()),
+                      ( Cop
+                          ( Ccmpi Cne,
+                            [tag'; value_as_int64 ~dbg:(dbg ()) tag],
+                            dbg () ),
                         dbg (),
                         Branch_annotations.default,
                         cache_public_method (Cvar meths) tag cache_ptr_cvar
@@ -4237,7 +4278,7 @@ let send_function (arity, result, mode) =
                       ( mk_load_mut Word_val,
                         [ Cop
                             ( Cadda,
-                              [ Cop (Cadda, [Cvar real; Cvar meths], dbg ());
+                              [ Cop (Cadda, [Cvar meths; Cvar real], dbg ());
                                 cconst_int ((2 * size_addr) - 1) ],
                               dbg () ) ],
                         dbg () ) ) ) ) )
@@ -4245,7 +4286,7 @@ let send_function (arity, result, mode) =
   let body = Clet (VP.create clos', clos, body) in
   let fun_name = send_function_name arity result mode in
   let fun_args =
-    [obj, typ_val; tag, typ_int; cache, typ_val; pos, typ_int]
+    [obj, typ_val; tag, typ_tagged_int; cache, typ_val; pos, typ_tagged_int]
     @ List.combine (List.tl args) arity
   in
   let fun_dbg = placeholder_fun_dbg ~human_name:fun_name in
@@ -4282,7 +4323,10 @@ let apply_function (arity, result, mode) =
  *)
 
 let tuplify_function arity return =
-  if List.exists (function [| Val |] | [| Int |] -> false | _ -> true) arity
+  if
+    List.exists
+      (function [| Val |] | [| Tagged_int |] -> false | _ -> true)
+      arity
   then
     (* CR layouts-mixed-tuplify: eventually, we should support mixed tuplified
        functions *)
@@ -4370,7 +4414,8 @@ let machtype_stored_size t =
       match (c : machtype_component) with
       | Addr -> Misc.fatal_error "[Addr] cannot be stored"
       | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
-      | Val | Int | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+      | Val | Tagged_int | Naked_int | Static_block | Code_pointer
+      | Out_of_heap_data_pointer ->
         cur + 1
       | Float -> cur + ints_per_float
       | Float32 ->
@@ -4389,7 +4434,9 @@ let machtype_non_scanned_size t =
       | Addr -> Misc.fatal_error "[Addr] cannot be stored"
       | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
       | Val -> cur
-      | Int | Static_block | Code_pointer | Out_of_heap_data_pointer -> cur + 1
+      | Tagged_int | Naked_int | Static_block | Code_pointer
+      | Out_of_heap_data_pointer ->
+        cur + 1
       | Float -> cur + ints_per_float
       | Float32 ->
         (* Float32 slots still take up a full word *)
@@ -4410,8 +4457,9 @@ let value_slot_given_machtype vs =
     List.partition
       (fun (_, c) ->
         match (c : machtype_component) with
-        | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-        | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+        | Tagged_int | Naked_int | Static_block | Code_pointer
+        | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
+        | Mask ->
           true
         | Val -> false
         | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
@@ -4432,7 +4480,10 @@ let read_from_closure_given_machtype t clos base_offset dbg =
     List.fold_left_map
       (fun (non_scanned_pos, scanned_pos) c ->
         match (c : machtype_component) with
-        | Int ->
+        | Tagged_int ->
+          ( (non_scanned_pos + 1, scanned_pos),
+            load Word_tagged_int non_scanned_pos )
+        | Naked_int ->
           (non_scanned_pos + 1, scanned_pos), load Word_int non_scanned_pos
         | Static_block ->
           ( (non_scanned_pos + 1, scanned_pos),
@@ -4639,7 +4690,7 @@ let curry_function (kind, arity, return) =
 
 type unary_primitive = expression -> Debuginfo.t -> expression
 
-let int_as_pointer arg dbg = Cop (Caddi, [arg; Cconst_int (-1, dbg)], dbg)
+let int_as_pointer arg dbg = Cop (Caddv, [arg; Cconst_int (-1, dbg)], dbg)
 (* always a pointer outside the heap *)
 
 let raise_prim raise_kind ~extra_args arg dbg =
@@ -4647,11 +4698,11 @@ let raise_prim raise_kind ~extra_args arg dbg =
   then Cop (Craise raise_kind, arg :: extra_args, dbg)
   else Cop (Craise Lambda.Raise_notrace, arg :: extra_args, dbg)
 
-let negint arg dbg = Cop (Csubi, [Cconst_int (2, dbg); arg], dbg)
+let negint arg dbg =
+  int64_as_tagged_int ~dbg
+    (sub_int (Cconst_int (2, dbg)) (tagged_int_as_int64 ~dbg arg) dbg)
 
-let addr_array_length arg dbg =
-  let hdr = get_header_masked arg dbg in
-  Cop (Cor, [addr_array_length_shifted hdr dbg; Cconst_int (1, dbg)], dbg)
+let addr_array_length arg dbg = tag_int (get_size arg dbg) dbg
 
 (* CR-soon gyorsh: effects and coeffects for primitives are set conservatively
    to Arbitrary_effects and Has_coeffects, resp. Check if this can be improved
@@ -4681,7 +4732,7 @@ let bbswap (bitwidth : Cmm.bswap_bitwidth) arg dbg =
             returns = true;
             effects = No_effects;
             coeffects = No_coeffects;
-            ty = typ_int;
+            ty = typ_naked_int;
             alloc = false;
             ty_args = [tyarg]
           },
@@ -4734,27 +4785,33 @@ let setfield n ptr init arg1 arg2 dbg =
            dbg ))
   | Simple init -> return_unit dbg (set_field arg1 n arg2 init dbg)
 
-let add_int_caml arg1 arg2 dbg = decr_int (add_int arg1 arg2 dbg) dbg
+let add_int_caml arg1 arg2 dbg =
+  int64_as_tagged_int ~dbg
+    (decr_int
+       (add_int
+          (tagged_int_as_int64 ~dbg arg1)
+          (tagged_int_as_int64 ~dbg arg2)
+          dbg)
+       dbg)
 
-let sub_int_caml arg1 arg2 dbg = incr_int (sub_int arg1 arg2 dbg) dbg
+let sub_int_caml arg1 arg2 dbg =
+  int64_as_tagged_int ~dbg
+    (incr_int
+       (sub_int
+          (tagged_int_as_int64 ~dbg arg1)
+          (tagged_int_as_int64 ~dbg arg2)
+          dbg)
+       dbg)
 
 let mul_int_caml arg1 arg2 dbg =
-  (* decrementing the non-constant part helps when the multiplication is
-     followed by an addition; for example, using this trick compiles
-
-     (100 * a + 7)
-
-     into
-
-     (+ ( * a 100) -85)
-
-     rather than
-
-     (+ ( * 200 (>>s a 1)) 15) *)
-  match arg1, arg2 with
-  | (Cconst_int _ as c1), c2 ->
-    incr_int (mul_int (untag_int c1 dbg) (decr_int c2 dbg) dbg) dbg
-  | c1, c2 -> incr_int (mul_int (decr_int c1 dbg) (untag_int c2 dbg) dbg) dbg
+  let arg1 = tagged_int_as_int64 ~dbg arg1 in
+  let arg2 = tagged_int_as_int64 ~dbg arg2 in
+  int64_as_tagged_int ~dbg
+    (match arg1, arg2 with
+    | (Cconst_int _ as c1), c2 ->
+      incr_int (mul_int (untag_int_bits c1 dbg) (decr_int c2 dbg) dbg) dbg
+    | c1, c2 ->
+      incr_int (mul_int (decr_int c1 dbg) (untag_int_bits c2 dbg) dbg) dbg)
 
 let div_int_caml arg1 arg2 dbg =
   let dividend_cannot_be_min_int =
@@ -4798,16 +4855,25 @@ let unsigned_mod_int_caml arg1 arg2 dbg =
        dbg)
     dbg
 
-let and_int_caml arg1 arg2 dbg = and_int arg1 arg2 dbg
+let and_int_caml arg1 arg2 dbg =
+  int64_as_tagged_int ~dbg
+    (and_int
+       (tagged_int_as_int64 ~dbg arg1)
+       (tagged_int_as_int64 ~dbg arg2)
+       dbg)
 
-let or_int_caml arg1 arg2 dbg = or_int arg1 arg2 dbg
+let or_int_caml arg1 arg2 dbg =
+  int64_as_tagged_int ~dbg
+    (or_int (tagged_int_as_int64 ~dbg arg1) (tagged_int_as_int64 ~dbg arg2) dbg)
 
 let xor_int_caml arg1 arg2 dbg =
-  Cop
-    ( Cor,
-      [ xor_int (ignore_low_bit_int arg1) (ignore_low_bit_int arg2) dbg;
-        Cconst_int (1, dbg) ],
-      dbg )
+  int64_as_tagged_int ~dbg
+    (or_const
+       (xor_int
+          (ignore_low_bit_int (tagged_int_as_int64 ~dbg arg1))
+          (ignore_low_bit_int (tagged_int_as_int64 ~dbg arg2))
+          dbg)
+       1n dbg)
 
 type ternary_primitive =
   expression -> expression -> expression -> Debuginfo.t -> expression
@@ -5010,7 +5076,7 @@ let entry_point namelist =
                 callees = None;
                 returns = true
               },
-            [Cop (mk_load_immut Word_code_pointer, [f], dbg ())],
+            [get_field_codepointer Asttypes.Immutable f 0 (dbg ())],
             dbg () ),
         incr_global_inited () )
   in
@@ -5047,7 +5113,7 @@ let entry_point namelist =
         Ccatch
           ( Recursive,
             [ { label = cont;
-                params = [VP.create id, typ_int];
+                params = [VP.create id, typ_naked_int];
                 body =
                   Csequence
                     ( exit_if_last_iteration id,
@@ -5067,7 +5133,7 @@ let entry_point namelist =
     Cfunction
       { fun_name;
         fun_args = [];
-        fun_body = Csequence (body, cconst_int 1);
+        fun_body = return_unit (dbg ()) body;
         fun_codegen_options = [Reduce_code_size; Use_linscan_regalloc];
         fun_dbg;
         fun_poll = Default_poll;
@@ -5307,7 +5373,7 @@ let emit_gc_roots_table ~symbols cont =
 
 let void = Ctuple []
 
-let unit ~dbg = Cconst_int (1, dbg)
+let unit ~dbg = Cconst_tagged_int (0, dbg)
 
 let var v = Cvar v
 
@@ -5337,11 +5403,11 @@ let letin v ~defining_expr ~body =
   match body with
   | Cvar v' when Backend_var.same (Backend_var.With_provenance.var v) v' ->
     defining_expr
-  | Cvar _ | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
-  | Cconst_mask _ | Clet _ | Cphantom_let _ | Cname_for_debugger _ | Ctuple _
-  | Cop _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _ | Cexit _
-  | Cinvalid _ ->
+  | Cvar _ | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _
+  | Cconst_float32 _ | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _
+  | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _ | Clet _ | Cphantom_let _
+  | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
+  | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ ->
     Clet (v, defining_expr, body)
 
 let sequence x y =
@@ -5403,11 +5469,18 @@ let float32_of_float = unary (Cstatic_cast Float32_of_float)
 let float_of_float32 = unary (Cstatic_cast Float_of_float32)
 
 let lsl_int_caml_raw ~dbg arg1 arg2 =
-  incr_int (lsl_int (decr_int arg1 dbg) arg2 dbg) dbg
+  int64_as_tagged_int ~dbg
+    (incr_int
+       (lsl_int (decr_int (tagged_int_as_int64 ~dbg arg1) dbg) arg2 dbg)
+       dbg)
 
-let lsr_int_caml_raw ~dbg arg1 arg2 = or_const (lsr_int arg1 arg2 dbg) 1n dbg
+let lsr_int_caml_raw ~dbg arg1 arg2 =
+  int64_as_tagged_int ~dbg
+    (or_const (lsr_int (tagged_int_as_int64 ~dbg arg1) arg2 dbg) 1n dbg)
 
-let asr_int_caml_raw ~dbg arg1 arg2 = or_const (asr_int arg1 arg2 dbg) 1n dbg
+let asr_int_caml_raw ~dbg arg1 arg2 =
+  int64_as_tagged_int ~dbg
+    (or_const (asr_int (tagged_int_as_int64 ~dbg arg1) arg2 dbg) 1n dbg)
 
 let cmp_int cmp ~dbg x y =
   match x, y with
@@ -5582,8 +5655,7 @@ let indirect_full_call ~dbg ~returns ty pos f ~callees args_type args =
       | [] -> Misc.fatal_error "indirect_full_call: args_type was empty"
       | _ :: _ :: _ -> 2
     in
-    load ~dbg Word_code_pointer Asttypes.Mutable
-      ~addr:(field_address (Cvar v) offset dbg)
+    get_field_codepointer Asttypes.Mutable (Cvar v) offset dbg
   in
   letin v' ~defining_expr:f
     ~body:
@@ -5738,12 +5810,15 @@ let cmm_arith_size (e : Cmm.expression) =
           l,
           _ ) ->
       List.fold_left ( + ) 1 (List.map cmm_arith_size0 l)
+    | Cop (Creinterpret_cast (Int64_of_tagged_int | Tagged_int_of_int64), l, _)
+      ->
+      List.fold_left ( + ) 0 (List.map cmm_arith_size0 l)
     | _ -> 0
   in
   match e with
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_symbol _ | Cvar _ | Cconst_vec128 _ | Cconst_vec256 _
-  | Cconst_vec512 _ | Cconst_mask _ ->
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _ | Cconst_symbol _ | Cvar _ | Cconst_vec128 _
+  | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _ ->
     Some 0
   | Cop _ -> Some (cmm_arith_size0 e)
   | Clet _ | Cphantom_let _ | Cname_for_debugger _ | Ctuple _ | Csequence _
@@ -6131,7 +6206,7 @@ module Scalar_type = struct
       | Float64
       | Float32
 
-    let[@inline] static_cast ~dbg ~src ~dst exp =
+    let[@inline] static_cast ~dbg ~src ~dst ~signedness:_ exp =
       match src, dst with
       | Float64, Float64 -> exp
       | Float32, Float32 -> exp
@@ -6139,261 +6214,98 @@ module Scalar_type = struct
       | Float64, Float32 -> float32_of_float ~dbg exp
   end
 
-  module Signedness = struct
-    type t =
-      | Signed
-      | Unsigned
-
-    let equal (x : t) (y : t) = x = y
-
-    let print ppf t =
-      match t with
-      | Signed -> Format.pp_print_string ppf "signed"
-      | Unsigned -> Format.pp_print_string ppf "unsigned"
-  end
-
-  module Bit_width_and_signedness : sig
-    (** An integer with signedness [signedness t] that fits into a
-        general-purpose register. It is canonically stored in twos-complement
-        representation, in the lower [bits] bits of its container (whether that
-        be memory or a register), and is sign- or zero-extended to fill the
-        entire container. *)
-    type t [@@immediate]
-
-    val create_exn : bit_width:int -> signedness:Signedness.t -> t
-
-    val bit_width : t -> int
-
-    val signedness : t -> Signedness.t
-
-    val equal : t -> t -> bool
-  end = struct
-    (* [signedness t] is stored in the low bit of [t], and [bit_width t] is
-       stored in the remaining high bits of [t]. We use this encoding to fit [t]
-       into an immediate value. This is worth trying since we expect to create
-       one of these for ~every integer operation, so it should cut down on
-       garbage *)
-    type t = { bit_width_and_signedness : int } [@@unboxed]
-
-    let[@inline] equal { bit_width_and_signedness = x }
-        { bit_width_and_signedness = y } =
-      Int.equal x y
-
-    let[@inline] bit_width { bit_width_and_signedness } =
-      bit_width_and_signedness lsr 1
-
-    let[@inline] signedness { bit_width_and_signedness } =
-      match bit_width_and_signedness land 1 with
-      | 0 -> Signedness.Signed
-      | 1 -> Signedness.Unsigned
-      | _ -> assert false
-
-    let[@inline] int_of_signedness : Signedness.t -> int = function
-      | Signed -> 0
-      | Unsigned -> 1
-
-    let[@inline] create_exn ~bit_width ~signedness =
-      assert (0 < bit_width && bit_width <= arch_bits);
-      { bit_width_and_signedness =
-          (bit_width lsl 1) + int_of_signedness signedness
-      }
-  end
-
-  module Integral_type = struct
-    include Bit_width_and_signedness
-
-    let[@inline] with_signedness t ~signedness =
-      create_exn ~bit_width:(bit_width t) ~signedness
-
-    let[@inline] signed t = with_signedness t ~signedness:Signed
-
-    let[@inline] unsigned t = with_signedness t ~signedness:Unsigned
-
-    (** Determines whether [dst] can represent every value of [src], preserving
-        sign *)
-    let[@inline] can_cast_without_losing_information ~src ~dst =
-      match signedness src, signedness dst with
-      | Signed, Signed | Unsigned, Unsigned -> bit_width src <= bit_width dst
-      | Unsigned, Signed -> bit_width src < bit_width dst
-      | Signed, Unsigned -> false
-
-    let[@inline] static_cast ~dbg ~src ~dst exp =
-      if can_cast_without_losing_information ~src ~dst
-      then
-        (* Since [Bit_width_and_signedness] represents sign- or zero-extended
-           expressions, this is a no-op *)
-        exp
-      else
-        match signedness dst with
-        | Signed -> sign_extend ~bits:(bit_width dst) exp ~dbg
-        | Unsigned -> zero_extend ~bits:(bit_width dst) exp ~dbg
-
-    let[@inline] conjugate ~outer ~inner ~dbg ~f x =
-      x
-      |> static_cast ~src:outer ~dst:inner ~dbg
-      |> f
-      |> static_cast ~src:inner ~dst:outer ~dbg
-  end
-
   module Integer = struct
-    include Integral_type
-
-    let print ppf t =
-      Format.fprintf ppf "%a int%d" Signedness.print (signedness t)
-        (bit_width t)
-
-    let nativeint = create_exn ~bit_width:arch_bits ~signedness:Signed
-  end
-
-  (** An {!Integer.t} but with the additional stipulation that its container
-      must reserve its lowest bit to be 1. The [bit_width] field includes this
-      bit. *)
-  module Tagged_integer = struct
-    include Integral_type
-
-    let[@inline] create_exn ~bit_width_including_tag_bit:bit_width ~signedness =
-      assert (bit_width > 1);
-      create_exn ~bit_width ~signedness
-
-    let immediate =
-      create_exn ~bit_width_including_tag_bit:arch_bits ~signedness:Signed
-
-    let[@inline] bit_width_including_tag_bit t = bit_width t
-
-    let[@inline] bit_width_excluding_tag_bit t = bit_width t - 1
-
-    let[@inline] untagged t =
-      Integer.create_exn
-        ~bit_width:(bit_width_excluding_tag_bit t)
-        ~signedness:(signedness t)
-
-    let[@inline] untag ~dbg t exp =
-      match signedness t with
-      | Signed -> asr_const exp 1 dbg
-      | Unsigned -> lsr_const exp 1 dbg
-
-    let print ppf t =
-      Format.fprintf ppf "tagged %a int%d" Signedness.print (signedness t)
-        (bit_width_excluding_tag_bit t)
-  end
-
-  module Integral = struct
     type t =
-      | Untagged of Integer.t
-      | Tagged of Tagged_integer.t
+      | Naked_int of int_width
+      | Tagged_int
 
-    let nativeint = Untagged Integer.nativeint
+    let nativeint, naked_immediate =
+      assert (arch_bits = 64);
+      Naked_int Int64, Naked_int Int63
 
-    let[@inline] untagged_or_identity = function
-      | Untagged t -> t
-      | Tagged t -> Tagged_integer.untagged t
-
-    let signedness = function
-      | Untagged t -> Integer.signedness t
-      | Tagged t -> Tagged_integer.signedness t
-
-    let with_signedness t ~signedness =
-      match t with
-      | Untagged t -> Untagged (Integer.with_signedness t ~signedness)
-      | Tagged t -> Tagged (Tagged_integer.with_signedness t ~signedness)
-
-    let[@inline] signed t = with_signedness t ~signedness:Signed
-
-    let[@inline] unsigned t = with_signedness t ~signedness:Unsigned
+    let bit_width = function
+      | Naked_int width -> bits_of_int_width width
+      | Tagged_int -> arch_bits
 
     let[@inline] equal x y =
       match x, y with
-      | Untagged x, Untagged y -> Integer.equal x y
-      | Untagged _, _ -> false
-      | Tagged x, Tagged y -> Tagged_integer.equal x y
-      | Tagged _, _ -> false
+      | Naked_int x, Naked_int y -> equal_int_width x y
+      | Naked_int _, _ -> false
+      | Tagged_int, Tagged_int -> true
+      | Tagged_int, _ -> false
 
     let print ppf t =
       match t with
-      | Untagged untagged -> Integer.print ppf untagged
-      | Tagged tagged -> Tagged_integer.print ppf tagged
+      | Naked_int width -> Format.fprintf ppf "int%d" (bits_of_int_width width)
+      | Tagged_int -> Format.fprintf ppf "tagged_int"
 
-    let[@inline] can_cast_without_losing_information ~src ~dst =
-      Integer.can_cast_without_losing_information
-        ~src:(untagged_or_identity src) ~dst:(untagged_or_identity dst)
+    let int_conv ~dbg ~src ~dst ~signedness exp =
+      match class_of_int_conv { src; dst; signedness } with
+      | Identity -> exp
+      | Sign_extend width ->
+        sign_extend ~bits:(bits_of_int_width width) ~dbg exp
+      | Zero_extend width ->
+        zero_extend ~bits:(bits_of_int_width width) ~dbg exp
 
-    let static_cast ~dbg ~src ~dst exp =
+    let static_cast ~dbg ~src ~dst ~signedness exp =
       match src, dst with
-      | Untagged src, Untagged dst -> Integer.static_cast ~dbg ~src ~dst exp
-      | Tagged src, Tagged dst -> Tagged_integer.static_cast ~dbg ~src ~dst exp
-      | Untagged src, Tagged dst ->
-        tag_int
-          (Integer.static_cast ~dbg ~src ~dst:(Tagged_integer.untagged dst) exp)
-          dbg
-      | Tagged src, Untagged dst ->
-        Integer.static_cast ~dbg
-          ~src:(Tagged_integer.untagged src)
-          ~dst
-          (Tagged_integer.untag ~dbg src exp)
+      | Naked_int src, Naked_int dst -> int_conv ~dbg ~src ~dst ~signedness exp
+      | Tagged_int, Tagged_int -> exp
+      | Naked_int src, Tagged_int ->
+        int_conv ~dbg ~src ~dst:Int64 ~signedness exp |> fun exp ->
+        tag_int exp dbg
+      | Tagged_int, Naked_int dst ->
+        (match (signedness : Scalar.Signedness.t) with
+          | Signed -> untag_int exp dbg
+          | Unsigned -> unsigned_untag_int exp dbg)
+        |> int_conv ~dbg ~src:Int64 ~dst ~signedness
 
-    let[@inline] conjugate ~outer ~inner ~dbg ~f x =
+    let[@inline] conjugate ~outer ~inner ~dbg ~signedness ~f x =
       x
-      |> static_cast ~src:outer ~dst:inner ~dbg
+      |> static_cast ~src:outer ~dst:inner ~dbg ~signedness
       |> f
-      |> static_cast ~src:inner ~dst:outer ~dbg
+      |> static_cast ~src:inner ~dst:outer ~dbg ~signedness
   end
 
   type t =
-    | Integral of Integral.t
+    | Integer of Integer.t
     | Float of Float_width.t
 
-  let static_cast ~dbg ~src ~dst exp =
+  let static_cast ~dbg ~src ~dst ~(signedness : Scalar.Signedness.t) exp =
     match src, dst with
-    | Integral src, Integral dst -> Integral.static_cast ~dbg ~src ~dst exp
-    | Float src, Float dst -> Float_width.static_cast ~dbg ~src ~dst exp
-    | Integral src, Float dst ->
-      let float_of_int_arg = Integral.nativeint in
-      if
-        not
-          (Integral.can_cast_without_losing_information ~src
-             ~dst:float_of_int_arg)
-      then
-        Misc.fatal_errorf "static_cast: casting %a to float is not implemented"
-          Integral.print src
-      else
+    | Integer src, Integer dst ->
+      Integer.static_cast ~dbg ~src ~dst ~signedness exp
+    | Float src, Float dst ->
+      Float_width.static_cast ~dbg ~src ~dst ~signedness exp
+    | Integer src, Float dst -> (
+      let float_of_int_arg = Integer.nativeint in
+      match signedness with
+      | Unsigned ->
+        Misc.fatal_errorf
+          "static_cast: casting unsigned values to floats is not implemented"
+      | Signed ->
         unary (Cstatic_cast (Float_of_int64 dst)) ~dbg
-          (Integral.static_cast exp ~dbg ~src ~dst:float_of_int_arg)
-    | Float src, Integral dst -> (
-      match Integral.signedness dst with
+          (Integer.static_cast exp ~dbg ~src ~dst:float_of_int_arg ~signedness))
+    | Float src, Integer dst -> (
+      match signedness with
       | Unsigned ->
         Misc.fatal_errorf
           "static_cast: casting floats to unsigned values is not implemented"
       | Signed ->
         (* we can truncate because casting from float -> int is unspecified when
            the rounded value doesn't fit in the integral type. We can't promote
-           since nativeint is already the largest integral type supported
-           here. *)
+           since nativeint is already the largest integral type supported here.
+
+           XXX jrayman *)
         let exp = unary (Cstatic_cast (Int64_of_float src)) exp ~dbg in
-        let src = Integral.nativeint in
-        (* assert that nativeint is indeed the largest integer width *)
-        assert (Integral.can_cast_without_losing_information ~src:dst ~dst:src);
-        Integral.static_cast exp ~dbg ~src ~dst)
+        let src = Integer.nativeint in
+        Integer.static_cast exp ~dbg ~src ~dst ~signedness)
 
-  let[@inline] conjugate ~outer ~inner ~dbg ~f x =
+  let[@inline] conjugate ~outer ~inner ~dbg ~signedness ~f x =
     x
-    |> static_cast ~src:outer ~dst:inner ~dbg
+    |> static_cast ~src:outer ~dst:inner ~dbg ~signedness
     |> f
-    |> static_cast ~src:inner ~dst:outer ~dbg
-
-  module Untagged = struct
-    type numeric = t
-
-    type t =
-      | Untagged of Integer.t
-      | Float of float_width
-
-    let to_numeric : t -> numeric = function
-      | Untagged width -> Integral (Untagged width)
-      | Float float -> Float float
-
-    let[@inline] static_cast ~dbg ~src ~dst exp =
-      static_cast ~dbg ~src:(to_numeric src) ~dst:(to_numeric dst) exp
-  end
+    |> static_cast ~src:inner ~dst:outer ~dbg ~signedness
 end
 
 (* Atomics *)
@@ -6401,27 +6313,26 @@ end
 type atomic_offset =
   | Field_index of
       { index : expression;
-        index_type : Scalar_type.Integral.t
+        index_type : Scalar_type.Integer.t
       }
   | Byte_offset of
       { offset : expression;
-        offset_type : Scalar_type.Integral.t
+        offset_type : Scalar_type.Integer.t
       }
 
-let tagged_immediate =
-  Scalar_type.Integral.Tagged Scalar_type.Tagged_integer.immediate
+let tagged_immediate = Scalar_type.Integer.Tagged_int
 
-let untagged_nativeint = Scalar_type.Integral.nativeint
+let untagged_nativeint = Scalar_type.Integer.nativeint
 
 let atomic_field_index_for_extcall offset dbg =
   match offset with
   | Field_index { index; index_type } ->
-    Scalar_type.Integral.static_cast index ~dbg ~src:index_type
-      ~dst:tagged_immediate
+    Scalar_type.Integer.static_cast index ~dbg ~src:index_type
+      ~dst:tagged_immediate ~signedness:Signed
   | Byte_offset { offset; offset_type } ->
     let offset =
-      Scalar_type.Integral.static_cast offset ~dbg ~src:offset_type
-        ~dst:untagged_nativeint
+      Scalar_type.Integer.static_cast offset ~dbg ~src:offset_type
+        ~dst:untagged_nativeint ~signedness:Signed
     in
     (* can use lsr here because byte offset is nonnegative *)
     (* The following is only correct if [offset] is a multiple of the word size. Today,
@@ -6434,20 +6345,20 @@ let atomic_address block offset dbg =
   match offset with
   | Field_index { index; index_type } ->
     let index =
-      Scalar_type.Integral.static_cast index ~dbg ~src:index_type
-        ~dst:tagged_immediate
+      Scalar_type.Integer.static_cast index ~dbg ~src:index_type
+        ~dst:tagged_immediate ~signedness:Signed
     in
     field_address_computed block index dbg
   | Byte_offset { offset; offset_type } ->
     let offset =
-      Scalar_type.Integral.static_cast offset ~dbg ~src:offset_type
-        ~dst:untagged_nativeint
+      Scalar_type.Integer.static_cast offset ~dbg ~src:offset_type
+        ~dst:untagged_nativeint ~signedness:Signed
     in
     add_int_addr block offset dbg
 
 let atomic_load ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) block offset =
   let memory_chunk =
-    match imm_or_ptr with Immediate -> Word_int | Pointer -> Word_val
+    match imm_or_ptr with Immediate -> Word_tagged_int | Pointer -> Word_val
   in
   Cop (mk_load_atomic memory_chunk, [atomic_address block offset dbg], dbg)
 
@@ -6477,31 +6388,49 @@ let atomic_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode block
   | Immediate ->
     let op = Catomic { op = Exchange; size = Word } in
     if Proc.operation_supported op
-    then Cop (op, [new_value; atomic_address block offset dbg], dbg)
+    then
+      bind "atomic_new_value" new_value (fun new_value ->
+          int64_as_value ~dbg
+            (Cop
+               ( op,
+                 [value_as_int64 ~dbg new_value; atomic_address block offset dbg],
+                 dbg )))
     else atomic_exchange_extcall ~dbg ~mode block offset ~new_value
   | Pointer -> atomic_exchange_extcall ~dbg ~mode block offset ~new_value
 
 let atomic_arith ~dbg ~op ~untag ~ext_name block offset i =
-  let i = if untag then decr_int i dbg else i in
-  let op = Catomic { op; size = Word } in
-  if Proc.operation_supported op
-  then
-    (* input is a tagged integer *)
-    Cop (op, [i; atomic_address block offset dbg], dbg)
-  else
-    Cop
-      ( Cextcall
-          { func = ext_name;
-            builtin = false;
-            returns = true;
-            effects = Arbitrary_effects;
-            coeffects = Has_coeffects;
-            ty = typ_int;
-            ty_args = [];
-            alloc = false
-          },
-        [block; atomic_field_index_for_extcall offset dbg; i],
-        dbg )
+  bind "atomic_arg" i (fun i ->
+      let i =
+        if untag
+        then decr_int (tagged_int_as_int64 ~dbg i) dbg
+        else value_as_int64 ~dbg i
+      in
+      let atomic_op = Catomic { op; size = Word } in
+      if Proc.operation_supported atomic_op
+      then
+        (* input is a tagged integer *)
+        let result =
+          Cop (atomic_op, [i; atomic_address block offset dbg], dbg)
+        in
+        match op with
+        | Fetch_and_add | Exchange | Compare_exchange ->
+          int64_as_value ~dbg result
+        | Compare_set -> tag_int result dbg
+        | Add | Sub | Land | Lor | Lxor -> result
+      else
+        Cop
+          ( Cextcall
+              { func = ext_name;
+                builtin = false;
+                returns = true;
+                effects = Arbitrary_effects;
+                coeffects = Has_coeffects;
+                ty = typ_tagged_int;
+                ty_args = [XInt; XInt; XInt64];
+                alloc = false
+              },
+            [block; atomic_field_index_for_extcall offset dbg; i],
+            dbg ))
 
 let atomic_fetch_and_add ~dbg atomic offset i =
   atomic_arith ~dbg ~untag:true ~op:Fetch_and_add
@@ -6541,7 +6470,7 @@ let atomic_compare_and_set_extcall ~dbg ~mode block offset ~old_value ~new_value
           returns = true;
           effects = Arbitrary_effects;
           coeffects = Has_coeffects;
-          ty = typ_int;
+          ty = typ_tagged_int;
           ty_args = [];
           alloc = false
         },
@@ -6556,9 +6485,16 @@ let atomic_compare_and_set ~dbg (imm_or_ptr : Lambda.immediate_or_pointer) ~mode
     if Proc.operation_supported op
     then
       (* Use a bind to ensure [tag_int] gets optimised. *)
-      bind "res"
-        (Cop (op, [old_value; new_value; atomic_address block offset dbg], dbg))
-        (fun a2 -> tag_int a2 dbg)
+      bind "atomic_new_value" new_value (fun new_value ->
+          bind "atomic_old_value" old_value (fun old_value ->
+              bind "res"
+                (Cop
+                   ( op,
+                     [ value_as_int64 ~dbg old_value;
+                       value_as_int64 ~dbg new_value;
+                       atomic_address block offset dbg ],
+                     dbg ))
+                (fun a2 -> tag_int a2 dbg)))
     else
       atomic_compare_and_set_extcall ~dbg ~mode block offset ~old_value
         ~new_value
@@ -6587,7 +6523,16 @@ let atomic_compare_exchange ~dbg (imm_or_ptr : Lambda.immediate_or_pointer)
   | Immediate ->
     let op = Catomic { op = Compare_exchange; size = Word } in
     if Proc.operation_supported op
-    then Cop (op, [old_value; new_value; atomic_address block offset dbg], dbg)
+    then
+      bind "atomic_new_value" new_value (fun new_value ->
+          bind "atomic_old_value" old_value (fun old_value ->
+              int64_as_value ~dbg
+                (Cop
+                   ( op,
+                     [ value_as_int64 ~dbg old_value;
+                       value_as_int64 ~dbg new_value;
+                       atomic_address block offset dbg ],
+                     dbg ))))
     else
       atomic_compare_exchange_extcall ~dbg ~mode block offset ~old_value
         ~new_value

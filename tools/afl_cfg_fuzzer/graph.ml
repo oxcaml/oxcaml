@@ -96,14 +96,14 @@ let to_cfg (graph : t) ~keep =
       ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
       ~fun_poll:Lambda.Default_poll
       ~next_instruction_id:(InstructionId.make_sequence ())
-      ~fun_ret_type:Cmm.typ_int ~fun_phantom_lets:Backend_var.Map.empty
+      ~fun_ret_type:Cmm.typ_naked_int ~fun_phantom_lets:Backend_var.Map.empty
       ~allowed_to_be_irreducible:true
   in
   let entry_label = Cfg.entry_label cfg in
   let label_of_node node =
     Label.of_int_unsafe (Label.to_int entry_label + node)
   in
-  let reg = Reg.create Int in
+  let reg = Reg.create Naked_int in
   let sequence = InstructionId.make_sequence () in
   let terminator node : Cfg.terminator Cfg.instruction =
     let normal_labels = List.map label_of_node graph.normal_successors.(node) in

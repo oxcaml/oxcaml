@@ -17,27 +17,29 @@ let sum_loop (a : int array) =
   !acc
 [%%expect_asm X86_64{|
 sum_loop:
-  movq  -8(%rax), %rdi
-  salq  $8, %rdi
-  shrq  $17, %rdi
-  orq   $1, %rdi
-  leaq  -2(%rdi), %rsi
-  cmpq  $1, %rsi
+  movq  -8(%rax), %rbx
+  salq  $8, %rbx
+  shrq  $17, %rbx
+  orq   $1, %rbx
+  movq  %rbx, %rdi
+  addq  $-2, %rdi
+  cmpq  $1, %rdi
   jl    .L1
   subq  $8, %rsp
-  sarq  $1, %rsi
-  movl  $1, %ebx
-  xorl  %edx, %edx
+  sarq  $1, %rdi
+  movl  $1, %edx
+  xorl  %esi, %esi
 .L0:
-  leaq  1(%rdx,%rdx), %rcx
-  cmpq  %rdi, %rcx
+  leaq  1(%rsi,%rsi), %rcx
+  movq  %rbx, %r8
+  cmpq  %r8, %rcx
   jae   .L2
   movq  -4(%rax,%rcx,4), %rcx
-  leaq  -1(%rbx,%rcx), %rbx
-  incq  %rdx
-  cmpq  %rsi, %rdx
+  leaq  -1(%rdx,%rcx), %rdx
+  incq  %rsi
+  cmpq  %rdi, %rsi
   jle   .L0
-  movq  %rbx, %rax
+  movq  %rdx, %rax
   addq  $8, %rsp
   ret
 .L1:

@@ -691,9 +691,10 @@ sar_int64_u:
 let select x y z = Int8_u.select x y z
 [%%expect_asm X86_64{|
 select:
-  cmpq  $1, %rax
-  cmovne %rbx, %rdi
+  movq  %rax, %rsi
   movq  %rdi, %rax
+  cmpq  $1, %rsi
+  cmovne %rbx, %rax
   salq  $56, %rax
   sarq  $56, %rax
   ret

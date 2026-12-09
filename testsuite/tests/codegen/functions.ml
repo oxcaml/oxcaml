@@ -54,24 +54,26 @@ mutual_recursion:
   jmp   camlTOP3__f_3_8_code@PLT
 
 mutual_recursion.f:
-  movq  %rbx, %rdi
-  cmpq  $1, %rax
+  movq  %rbx, %rsi
+  movq  %rax, %rdi
+  cmpq  $1, %rdi
   jge   .L0
   ret
 .L0:
-  leaq  -24(%rdi), %rbx
-  movq  16(%rdi), %rdi
-  subq  %rdi, %rax
-  incq  %rax
+  leaq  -24(%rsi), %rbx
+  movq  16(%rsi), %rax
+  subq  %rax, %rdi
+  leaq  1(%rdi), %rax
   jmp   camlTOP3__g_4_9_code@PLT
 
 mutual_recursion.g:
-  cmpq  $1, %rax
+  movq  %rax, %rdi
+  cmpq  $1, %rdi
   jge   .L0
   ret
 .L0:
   addq  $24, %rbx
-  addq  $-60, %rax
+  leaq  -60(%rdi), %rax
   jmp   camlTOP3__f_3_8_code@PLT
 |}]
 
@@ -90,7 +92,8 @@ f.(fun):
 
 f:
   subq  $8, %rsp
-  cmpq  $1, %rax
+  movq  %rax, %rbx
+  cmpq  $1, %rbx
   jge   .L1
   subq  $32, %r15
   cmpq  (%r14), %r15

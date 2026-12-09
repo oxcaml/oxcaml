@@ -28,10 +28,13 @@ val string_of_int_width : int_width -> string
 
 val bits_of_int_width : int_width -> int
 
+val equal_int_width : int_width -> int_width -> bool
+
 type machtype_component = Cmx_format.machtype_component =
   | Val
   | Addr
-  | Int
+  | Tagged_int
+  | Naked_int
   | Static_block
   | Code_pointer
   | Out_of_heap_data_pointer
@@ -46,11 +49,11 @@ type machtype_component = Cmx_format.machtype_component =
 (*=- [Val] denotes a valid OCaml value: either a pointer to the beginning
      of a heap block, an infix pointer if it is preceded by the correct
      infix header, or a 2n+1 encoded integer.
-   - [Int] is for integers (not necessarily 2n+1 encoded).
+   - [Tagged_int] is for tagged integers; [Naked_int] is for untagged integers.
    - [Static_block] is for pointers to well-formed OCaml values that, if
      registered in the GC roots table, may be scanned by the GC.
-   - [Addr] denotes pointers that are neither [Val] nor [Int], i.e.
-     pointers into the heap that point in the middle of a heap block.
+   - [Addr] denotes pointers into the heap that point in the middle of a heap
+     block.
      Such derived pointers are produced by e.g. array indexing.
    - [Code_pointer] is for off-heap pointers to code.
    - [Out_of_heap_data_pointer] is for pointers to data that cannot necessarily
@@ -64,8 +67,8 @@ tracked by the GC:
    - Variables of type [Val] are GC roots.  If they are pointers, the
      GC will not deallocate the addressed heap block, and will update
      the local variable if the heap block moves.
-   - Variables of type [Int], [Static_block], [Code_pointer],
-     [Out_of_heap_data_pointer], and [Float] are ignored by the GC.
+   - Variables of type [Tagged_int], [Naked_int], [Static_block],
+     [Code_pointer], [Out_of_heap_data_pointer], and [Float] are ignored by the GC.
      The GC does not change their values.
    - Variables of type [Addr] must never be live across an allocation
      point or function call.  They cannot be given as roots to the GC
@@ -84,7 +87,9 @@ val typ_val : machtype
 
 val typ_addr : machtype
 
-val typ_int : machtype
+val typ_tagged_int : machtype
+
+val typ_naked_int : machtype
 
 val typ_static_block : machtype
 
@@ -105,6 +110,8 @@ val typ_vec512 : machtype
 val typ_mask : machtype
 
 val typ_int128 : machtype
+
+val encode_tagged_int : int -> nativeint
 
 (** Least upper bound of two [machtype_component]s. *)
 val lub_component :
@@ -366,6 +373,7 @@ type memory_chunk =
   | Word_code_pointer (* code pointer outside heap *)
   | Word_out_of_heap_data_pointer (* data pointer outside heap *)
   | Word_int (* integer *)
+  | Word_tagged_int
   | Word_mask (* integer-sized AVX512 mask *)
   | Word_val (* pointer inside heap or encoded int *)
   | Single of { reg : float_width }
@@ -389,6 +397,9 @@ type reinterpret_cast =
   | Int64_of_value
   | Int64_of_pointer
   | Value_of_int64
+  | Pointer_of_int64
+  | Int64_of_tagged_int
+  | Tagged_int_of_int64
   | Float_of_float32
     (* Only writes the bottom 32 bits of the target float register. All other
        bits are unspecified. *)
@@ -640,6 +651,7 @@ type static_handler =
 and expression =
   | Cconst_int of int * Debuginfo.t
   | Cconst_natint of nativeint * Debuginfo.t
+  | Cconst_tagged_int of int * Debuginfo.t
   | Cconst_float32 of int32 * Debuginfo.t
   | Cconst_float of float * Debuginfo.t
   | Cconst_vec128 of vec128_bits * Debuginfo.t

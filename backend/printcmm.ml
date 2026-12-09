@@ -35,7 +35,8 @@ let machtype_component ppf (ty : machtype_component) =
   match ty with
   | Val -> fprintf ppf "val"
   | Addr -> fprintf ppf "addr"
-  | Int -> fprintf ppf "int"
+  | Tagged_int -> fprintf ppf "tagged_int"
+  | Naked_int -> fprintf ppf "naked_int"
   | Static_block -> fprintf ppf "static_block"
   | Code_pointer -> fprintf ppf "code_pointer"
   | Out_of_heap_data_pointer -> fprintf ppf "out_of_heap_data_pointer"
@@ -158,6 +159,7 @@ let chunk = function
   | Fivetwelve_unaligned -> "unaligned vec512"
   | Fivetwelve_aligned -> "aligned vec512"
   | Word_int -> "int"
+  | Word_tagged_int -> "tagged_int"
   | Word_static_block -> "static_block"
   | Word_code_pointer -> "code_pointer"
   | Word_out_of_heap_data_pointer -> "out_of_heap_data_pointer"
@@ -243,8 +245,11 @@ let reinterpret_cast : Cmm.reinterpret_cast -> string = function
   | V256_of_vec w -> Printf.sprintf "%s as vec256" (vector_width w)
   | V512_of_vec w -> Printf.sprintf "%s as vec512" (vector_width w)
   | Value_of_int64 -> "int64 as value"
+  | Pointer_of_int64 -> "int64 as pointer"
   | Int64_of_value -> "value as int64"
   | Int64_of_pointer -> "pointer as int64"
+  | Tagged_int_of_int64 -> "int64 as tagged_int"
+  | Int64_of_tagged_int -> "tagged_int as int64"
   | Float32_of_float -> "float as float32"
   | Float_of_float32 -> "float32 as float"
   | Float_of_int64 -> "int64 as float"
@@ -374,6 +379,7 @@ let probability ~uniform ~total ppf likelihood =
 let rec expr ppf = function
   | Cconst_int (n, _dbg) -> fprintf ppf "%i" n
   | Cconst_natint (n, _dbg) -> fprintf ppf "%s" (Nativeint.to_string n)
+  | Cconst_tagged_int (n, _dbg) -> fprintf ppf "%i:tagged" n
   | Cconst_vec128 ({ word0; word1 }, _dbg) ->
     fprintf ppf "%016Lx:%016Lx" word1 word0
   | Cconst_vec256 ({ word0; word1; word2; word3 }, _dbg) ->

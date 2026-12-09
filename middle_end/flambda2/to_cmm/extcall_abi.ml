@@ -573,7 +573,7 @@ module Reg_unit = struct
   let machtype t =
     match contents t with
     | Component component -> To_cmm_shared.machtype_of_kind component.kind
-    | Int_bits -> Cmm.typ_int
+    | Int_bits -> Cmm.typ_naked_int
     | Float_bits -> Cmm.typ_float
 
   let of_layout apply (abi : Abi.t) ~what (layout : Struct_layout.t) =

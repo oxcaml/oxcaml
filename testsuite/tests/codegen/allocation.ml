@@ -20,7 +20,8 @@ one_or_two_element_list:
   leaq  8(%r15), %rdi
   movq  $2048, -8(%rdi)
   movq  %rbx, (%rdi)
-  movq  $1, 8(%rdi)
+  movl  $1, %esi
+  movq  %rsi, 8(%rdi)
   cmpq  $1, %rax
   jne   .L1
   movq  %rdi, %rax

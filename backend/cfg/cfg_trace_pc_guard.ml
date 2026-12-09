@@ -349,7 +349,7 @@ let instrument_block cfg_with_layout { label; dbg } ~index =
     (make_instruction
        (Op (Trace_pc_guard index) : Cfg.basic)
        ~arg:[||] ~res:[||]);
-  let gate = Reg.create Int in
+  let gate = Reg.create Naked_int in
   DLL.add_end block.body
     (make_instruction
        (Op Trace_pc_guard_gate : Cfg.basic)

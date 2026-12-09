@@ -105,6 +105,7 @@ let access_array base numelt size =
 %token IF
 %token INT
 %token INT32
+%token INT64_OF_POINTER
 %token <int> INTCONST
 %token INTOFFLOAT
 %token INTOFVALUE
@@ -212,7 +213,7 @@ machtype:
 component:
     VAL                         { Val }
   | ADDR                        { Addr }
-  | INT                         { Int }
+  | INT                         { Naked_int }
   | STATIC_BLOCK                { Static_block }
   | CODE_POINTER                { Code_pointer }
   | OUT_OF_HEAP_DATA_POINTER    { Out_of_heap_data_pointer }
@@ -244,13 +245,13 @@ expr:
                         returns = true
                       },
                       $4 :: List.rev $5, debuginfo ?loc:$3 ()) }
-  | LPAREN EXTCALL STRING exprlist machtype RPAREN
+  | LPAREN EXTCALL STRING exprlist machtype exttypes_opt RPAREN
                {Cop(Cextcall {func=$3; ty=$5; alloc=false;
                               builtin=false;
                               returns=true;
                               effects=Arbitrary_effects;
                               coeffects=Has_coeffects;
-                              ty_args=[];},
+                              ty_args=$6;},
                      List.rev $4, debuginfo ())}
   | LPAREN ALLOC exprlist RPAREN { Cop(Calloc (Cmm.Alloc_mode.Heap,
                                                Cmm.Alloc_block_kind_other),
@@ -361,6 +362,18 @@ exprlist:
     exprlist expr               { $2 :: $1 }
   | /**/                        { [] }
 ;
+exttypes_opt:
+    LBRACKET exttypes RBRACKET  { $2 }
+  | /**/                        { [] }
+;
+exttypes:
+    INT exttypes                { let word =
+                                    if Arch.size_int = 8 then XInt64 else XInt32
+                                  in
+                                  word :: $2 }
+  | INT32 exttypes              { XInt32 :: $2 }
+  | /**/                        { [] }
+;
 letdef:
     oneletdef                   { [$1] }
   | LPAREN letdefmult RPAREN    { $2 }
@@ -408,6 +421,7 @@ unaryop:
   | INTOFFLOAT                  { Cstatic_cast (Int64_of_float Float64) }
   | VALUEOFINT                  { Creinterpret_cast Value_of_int64 }
   | INTOFVALUE                  { Creinterpret_cast Int64_of_value }
+  | INT64_OF_POINTER            { Creinterpret_cast Int64_of_pointer }
   | RAISE                       { Craise $1 }
   | ABSF                        { Cabsf Float64 }
 ;

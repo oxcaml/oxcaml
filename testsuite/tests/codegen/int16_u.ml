@@ -692,9 +692,10 @@ shr:
 let select x y z = Int16_u.select x y z
 [%%expect_asm X86_64{|
 select:
-  cmpq  $1, %rax
-  cmovne %rbx, %rdi
+  movq  %rax, %rsi
   movq  %rdi, %rax
+  cmpq  $1, %rsi
+  cmovne %rbx, %rax
   salq  $48, %rax
   sarq  $48, %rax
   ret

@@ -61,6 +61,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     match expr with
     | Cconst_int _ -> true
     | Cconst_natint _ -> true
+    | Cconst_tagged_int _ -> true
     | Cconst_float32 _ -> true
     | Cconst_float _ -> true
     | Cconst_symbol _ -> true
@@ -162,9 +163,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
   let rec effects_of0 (exp : Cmm.expression) =
     let module EC = SU.Effect_and_coeffect in
     match exp with
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
-    | Cconst_mask _ | Cvar _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _
+    | Cconst_vec512 _ | Cconst_mask _ | Cvar _ ->
       EC.none
     | Ctuple el -> EC.join_list_map el effects_of
     | Clet (_id, arg, body) -> EC.join (effects_of arg) (effects_of body)
@@ -245,11 +246,11 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Cconst_natint (n, dbg)
       when Nativeint.equal (Nativeint.of_int (Nativeint.to_int n)) n ->
       Cconst_int (Nativeint.to_int n, dbg)
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-    | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _ | Cname_for_debugger _
-    | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _
-    | Cexit _ | Cinvalid _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _
+    | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
+    | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ ->
       expr
 
   (* Instruction selection for conditionals *)
@@ -424,7 +425,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         match init with Initialization -> false | Assignment -> true
       in
       match[@ocaml.warning "-fragile-match"] chunk with
-      | Word_int | Word_static_block | Word_code_pointer
+      | Word_int | Word_tagged_int | Word_static_block | Word_code_pointer
       | Word_out_of_heap_data_pointer | Word_val ->
         let op, newarg2 =
           match Target.is_store_out_of_range chunk ~byte_offset:0 with
@@ -600,7 +601,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
 
   let unreachable_handler : (Operation.trap_stack * Cmm.expression) Lazy.t =
     lazy
-      (let dummy_constant : Cmm.expression = Cconst_int (1, Debuginfo.none) in
+      (let dummy_constant : Cmm.expression =
+         Cconst_tagged_int (0, Debuginfo.none)
+       in
        let segfault : Cmm.expression =
          Cop
            ( Cload
@@ -608,7 +611,10 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
                  mutability = Mutable;
                  is_atomic = false
                },
-             [Cconst_int (0, Debuginfo.none)],
+             [ Cop
+                 ( Creinterpret_cast Pointer_of_int64,
+                   [Cconst_int (0, Debuginfo.none)],
+                   Debuginfo.none ) ],
              Debuginfo.none )
        in
        let dummy_raise : Cmm.expression =
@@ -776,7 +782,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     in
     let reset_addressing () =
       (* Use a temporary to store the address [!base + !byte_offset]. *)
-      let tmp = Reg.createv Cmm.typ_int in
+      let tmp = Reg.createv Cmm.typ_naked_int in
       (* CR-someday xclerc: Now that this code in the "generic" part, it is
          maybe a bit unexpected to assume there is no better sequence to emit x
          += k. That being said, it is a corner case. *)
@@ -853,12 +859,16 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       Reg.t array Or_never_returns.t =
     match exp with
     | Cconst_int (n, dbg) ->
-      let r = Reg.createv Cmm.typ_int in
+      let r = Reg.createv Cmm.typ_naked_int in
       let op = SU.make_const_int (Nativeint.of_int n) in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_natint (n, dbg) ->
-      let r = Reg.createv Cmm.typ_int in
+      let r = Reg.createv Cmm.typ_naked_int in
       Ok (insert_op_debug env sub_cfg (SU.make_const_int n) dbg [||] r)
+    | Cconst_tagged_int (n, dbg) ->
+      let r = Reg.createv Cmm.typ_tagged_int in
+      let op = SU.make_const_int (Cmm.encode_tagged_int n) in
+      Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_float32 (n, dbg) ->
       let r = Reg.createv Cmm.typ_float32 in
       let op = SU.make_const_float32 n in
@@ -1014,9 +1024,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           | Cdomain_index | Cthread_self_id | Cpoll | Cpause ),
           _,
           _ )
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
-    | Cconst_mask _ | Cvar _ | Ctuple _ | Cexit _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _
+    | Cconst_vec512 _ | Cconst_mask _ | Cvar _ | Ctuple _ | Cexit _ ->
       emit_return env sub_cfg exp (SU.pop_all_traps env)
 
   and emit_invalid env sub_cfg message symbol =
@@ -1030,7 +1040,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       (* For zero alloc checking we need to treat [Invalid] as returning. *)
       let label = Cmm.new_label () in
       let label_after = Some label in
-      let ty = Cmm.typ_int in
+      let ty = Cmm.typ_tagged_int in
       let rd = Reg.createv ty in
       let term = Cfg.Invalid { message; stack_ofs; stack_align; label_after } in
       let loc_res =
@@ -1442,8 +1452,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
                 "Cfg_selectgen.emit_expr_exit: unexpected machtype_component \
                  Addr in Ccatch register"
             | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
-            | Val | Int | Static_block | Code_pointer | Out_of_heap_data_pointer
-            | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
+            | Val | Tagged_int | Naked_int | Static_block | Code_pointer
+            | Out_of_heap_data_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+            | Float32 ->
               ())
           src;
         SU.insert_moves env sub_cfg src tmp_regs;

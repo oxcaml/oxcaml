@@ -45,9 +45,9 @@ open Arch
 
 let types_are_compatible left right =
   match left.typ, right.typ with
-  | ( (Int | Val | Addr | Static_block | Code_pointer
+  | ( (Tagged_int | Naked_int | Val | Addr | Static_block | Code_pointer
        | Out_of_heap_data_pointer),
-      (Int | Val | Addr | Static_block | Code_pointer
+      (Tagged_int | Naked_int | Val | Addr | Static_block | Code_pointer
        | Out_of_heap_data_pointer) )
   | Float, Float -> true
   | Float32, Float32 -> true
@@ -55,7 +55,8 @@ let types_are_compatible left right =
   | Valx2,Valx2 -> true
   | (Vec256 | Vec512 | Mask), _ | _, (Vec256 | Vec512 | Mask) ->
     Misc.fatal_error "arm64: got 256/512 bit vector or mask"
-  | ( (Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
+  | ( (Tagged_int | Naked_int | Val | Addr | Static_block | Code_pointer
+      | Out_of_heap_data_pointer
       | Float | Float32 | Vec128 | Valx2), _ ) ->
     false
 
@@ -67,7 +68,7 @@ let hard_reg_gen typ =
   |> Array.map (fun phys_reg ->
      Reg.create_at_location typ (Reg phys_reg))
 
-let hard_int_reg = hard_reg_gen Int
+let hard_int_reg = hard_reg_gen Naked_int
 let hard_float_reg = hard_reg_gen Float
 
 let hard_vec128_reg = Array.map (Reg.create_alias ~typ:Vec128) hard_float_reg
@@ -83,7 +84,8 @@ let precolored_regs =
 let phys_reg typ phys_reg =
   let index_in_class = Regs.index_in_class phys_reg in
   match (typ : Cmm.machtype_component) with
-  | Int | Addr | Val | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+  | Tagged_int | Naked_int | Addr | Val | Static_block | Code_pointer
+  | Out_of_heap_data_pointer ->
     (* CR yusumez: We need physical registers to have the appropriate machtype
        for the LLVM backend. However, this breaks an invariant the IRC register
        allocator relies on. It is safe to guard it with this flag since the LLVM
@@ -98,7 +100,7 @@ let phys_reg typ phys_reg =
   | Vec256 | Vec512 | Mask ->
     Misc.fatal_error "arm64: got 256/512 bit vector or mask"
 
-let reg_x8 = phys_reg Int X8
+let reg_x8 = phys_reg Naked_int X8
 
 let stack_slot slot ty =
   Reg.create_at_location ty (Stack slot)
@@ -117,7 +119,7 @@ let calling_conventions
     let ty : Cmm.machtype_component = arg.(i) in
     let registers, size =
       match ty with
-      | Val | Int | Addr | Static_block | Code_pointer
+      | Val | Tagged_int | Naked_int | Addr | Static_block | Code_pointer
       | Out_of_heap_data_pointer -> int_registers, size_int
       | Float | Float32 -> float_registers, Arch.size_float
       | Vec128 -> float_registers, Arch.size_vec128
@@ -199,17 +201,17 @@ let external_calling_conventions
   List.iteri (fun i (ty_arg : Cmm.exttype) ->
     let (ty : Cmm.machtype_component), registers, divisor, size =
       match ty_arg with
-      | XInt | XInt64 | XMask -> Int, int_registers, 1, size_int
-      | XInt32 -> Int, int_registers, 2, size_int
-      | XInt16 -> Int, int_registers, 4, size_int
-      | XInt8 -> Int, int_registers, 8, size_int
+      | XInt | XInt64 | XMask -> Naked_int, int_registers, 1, size_int
+      | XInt32 -> Naked_int, int_registers, 2, size_int
+      | XInt16 -> Naked_int, int_registers, 4, size_int
+      | XInt8 -> Naked_int, int_registers, 8, size_int
       | XFloat -> Float, float_registers, 1, size_float
       | XFloat32 -> Float32, float_registers, 2, size_float
       | XVec128 -> Vec128, float_registers, 1, size_vec128
       | XFat_pointer -> Val, int_registers, 1, size_int
       | XVec256 | XVec512 ->
         Misc.fatal_error "XVec256 and XVec512 not supported on ARM64"
-      | XDummy_int -> Int, int_registers, 1, size_int
+      | XDummy_int -> Naked_int, int_registers, 1, size_int
       | XDummy_float -> Float, float_registers, 1, size_float
     in
     match !registers with
@@ -242,11 +244,11 @@ let external_calling_conventions
         match !int_registers with
         | reg :: regs ->
           int_registers := regs;
-          phys_reg Int reg
+          phys_reg Naked_int reg
         | [] ->
           (* offset on stack after the real stack arguments. *)
           ofs := Misc.align !ofs size_int;
-          let slot = stack_slot (make_stack !ofs) Int in
+          let slot = stack_slot (make_stack !ofs) Naked_int in
           ofs := !ofs + size_int;
           slot
       in
@@ -268,7 +270,7 @@ let loc_external_results res =
   in
   loc
 
-let loc_exn_bucket = phys_reg Int X0
+let loc_exn_bucket = phys_reg Naked_int X0
 
 let stack_ptr_dwarf_register_number = 31
 
@@ -301,7 +303,7 @@ let destroyed_at_c_noalloc_call =
     hard_vec128_reg
   in
   Array.concat [
-    Array.map (phys_reg Int) int_regs_destroyed_at_c_noalloc_call;
+    Array.map (phys_reg Naked_int) int_regs_destroyed_at_c_noalloc_call;
     Array.map (phys_reg Float) float_regs_destroyed_at_c_noalloc_call;
     Array.map (phys_reg Float32) float_regs_destroyed_at_c_noalloc_call;
     vec128_regs_destroyed_at_c_noalloc_call;
@@ -354,14 +356,16 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
   | Op (Load
           {memory_chunk=(Byte_unsigned|Byte_signed|Sixteen_unsigned|
                          Sixteen_signed|Thirtytwo_unsigned|Thirtytwo_signed|
-                         Word_int|Word_static_block|Word_code_pointer|
+                         Word_int|Word_tagged_int|Word_static_block|
+                         Word_code_pointer|
                          Word_out_of_heap_data_pointer|Word_mask|Word_val|
                          Double|
                          Onetwentyeight_unaligned|Onetwentyeight_aligned);
            _ })
   | Op (Store
           ((Byte_unsigned|Byte_signed|Sixteen_unsigned|Sixteen_signed|
-            Thirtytwo_unsigned|Thirtytwo_signed|Word_int|Word_static_block|
+            Thirtytwo_unsigned|Thirtytwo_signed|Word_int|Word_tagged_int|
+            Word_static_block|
             Word_code_pointer|Word_out_of_heap_data_pointer|
             Word_mask|Word_val|Double|
             Onetwentyeight_unaligned|Onetwentyeight_aligned),
@@ -396,8 +400,9 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
         | Thread_self_id)
   | Poptrap _ | Prologue | Epilogue
   | Op (Reinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64 |
-                          Float_of_float32 | Float32_of_float |
-                          Float_of_int64 | Int64_of_float |
+                          Pointer_of_int64 | Int64_of_tagged_int |
+                          Tagged_int_of_int64 | Float_of_float32 |
+                          Float32_of_float | Float_of_int64 | Int64_of_float |
                           Float32_of_int32 | Int32_of_float32 |
                           V128_of_vec Vec128))
     -> [||]
@@ -597,6 +602,8 @@ let operation_supported : Cmm.operation -> bool = function
   | Cthread_self_id
   | Cpoll
   | Creinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64 |
+                       Pointer_of_int64 | Int64_of_tagged_int
+                       | Tagged_int_of_int64 |
                        Int64_of_float | Float_of_int64 |
                        Float32_of_float | Float_of_float32 |
                        Float32_of_int32 | Int32_of_float32 |
@@ -609,7 +616,8 @@ let operation_supported : Cmm.operation -> bool = function
     true
 
 let expression_supported : Cmm.expression -> bool = function
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _
+  | Cconst_float32 _ | Cconst_float _
   | Cconst_vec128 _ | Cconst_symbol _  | Cvar _ | Clet _ | Cphantom_let _
   | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
   | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ -> true

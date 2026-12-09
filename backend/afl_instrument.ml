@@ -42,6 +42,8 @@ let rec with_afl_logging b dbg =
     let cur_pos = V.create_local "pos" in
     let afl_area = V.create_local "shared_mem" in
     let op oper args = Cop (oper, args, dbg) in
+    let cur_addr =
+      op Cadd_pointer [Cvar afl_area; Cvar cur_pos] in
     Clet(VP.create afl_area,
          op (Cload ({memory_chunk=Word_out_of_heap_data_pointer;
                      mutability=Asttypes.Mutable;
@@ -52,11 +54,11 @@ let rec with_afl_logging b dbg =
         [afl_prev_loc dbg]; Cconst_int (cur_location, dbg)],
       Csequence(
         op (Cstore(Byte_unsigned, Assignment))
-          [op Cadd_pointer [Cvar afl_area; Cvar cur_pos];
+          [cur_addr;
            op Caddi [op (Cload {memory_chunk=Byte_unsigned;
                                 mutability=Asttypes.Mutable;
                                 is_atomic=false})
-                        [op Cadd_pointer [Cvar afl_area; Cvar cur_pos]];
+                        [cur_addr];
                       Cconst_int (1, dbg)]],
         op (Cstore(Word_int, Assignment))
           [afl_prev_loc dbg; Cconst_int (cur_location lsr 1, dbg)]))) in
@@ -101,7 +103,8 @@ and instrument = function
   | Cexit (ex, args, traps) -> Cexit (ex, List.map instrument args, traps)
 
   (* these are base cases and have no logging *)
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _
   | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
   | Cconst_symbol _
   | Cvar _ | Cinvalid _ as c -> c
@@ -119,7 +122,7 @@ let instrument_initialiser c dbg =
                      returns = true;
                      effects = Arbitrary_effects;
                      coeffects = Has_coeffects;
-                     ty = typ_int; alloc = false; ty_args = []; },
+                     ty = typ_naked_int; alloc = false; ty_args = [XInt64]; },
           [Cconst_int (0, dbg ())],
           dbg ()),
      with_afl_logging c (dbg ()))

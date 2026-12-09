@@ -1100,7 +1100,7 @@ let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     store_into_reg t i.res.(0) extended
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int | Word_tagged_int -> basic T.i64
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
     basic T.ptr
   | Word_val -> basic T.val_ptr
@@ -1131,7 +1131,7 @@ let store t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     emit_ins_no_res t (I.store ~ptr ~to_store)
   in
   match memory_chunk with
-  | Word_int -> basic T.i64
+  | Word_int | Word_tagged_int -> basic T.i64
   | Word_static_block | Word_code_pointer | Word_out_of_heap_data_pointer ->
     basic T.ptr
   | Word_val -> basic T.val_ptr
@@ -1309,15 +1309,11 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
       not_implemented_basic ~msg:"static cast" i)
   | Reinterpret_cast cast_op -> (
     match cast_op with
-    | Int64_of_pointer ->
-      let arg = load_reg_to_temp t i.arg.(0) in
-      let converted =
-        emit_ins t (I.convert Ptrtoint ~arg ~to_:(T.of_reg i.res.(0)))
-      in
-      store_into_reg t i.res.(0) converted
-    | Int64_of_value | Value_of_int64 | Float_of_int64 | Int64_of_float
-    | Float32_of_int32 | Int32_of_float32 | Float_of_float32 | Float32_of_float
-      ->
+    | Int64_of_value | Value_of_int64 | Int64_of_pointer | Pointer_of_int64
+    | Int64_of_tagged_int | Tagged_int_of_int64 ->
+      load_reg_to_temp t i.arg.(0) |> store_into_reg t i.res.(0)
+    | Float_of_int64 | Int64_of_float | Float32_of_int32 | Int32_of_float32
+    | Float_of_float32 | Float32_of_float ->
       let arg = load_reg_to_temp t i.arg.(0) in
       let converted =
         emit_ins t (I.convert Bitcast ~arg ~to_:(T.of_reg i.res.(0)))

@@ -32,10 +32,14 @@ let initialize_t t : unit =
 ;;
 [%%expect_asm X86_64{|
 initialize_t:
-  movq  $1, (%rax)
-  movq  $1, 8(%rax)
-  movq  $1, 16(%rax)
-  movq  $1, 24(%rax)
+  movl  $1, %ebx
+  movq  %rbx, (%rax)
+  movl  $1, %ebx
+  movq  %rbx, 8(%rax)
+  movl  $1, %ebx
+  movq  %rbx, 16(%rax)
+  movl  $1, %ebx
+  movq  %rbx, 24(%rax)
   movl  $1, %eax
   ret
 |}]
@@ -156,9 +160,10 @@ let combine_comparisons r f =
 [%%expect_asm X86_64{|
 combine_comparisons:
   movq  (%rax), %rax
-  cmpq  $11, %rax
+  movq  %rax, %rbx
+  cmpq  $11, %rbx
   jle   .L0
-  cmpq  $41, %rax
+  cmpq  $41, %rbx
   jge   .L0
   ret
 .L0:
@@ -195,21 +200,24 @@ let bad_max a b =
 bad_max:
   movq  %rax, %rsi
   movl  $1, %edi
-  cmpq  %rsi, %rdi
-  jge   .L1
 .L0:
+  movq  %rsi, %rdx
+  movq  %rdi, %rax
+  cmpq  %rdx, %rax
+  jge   .L1
   movl  $1, %eax
   jmp   .L2
 .L1:
-  xorl  %eax, %eax
-  cmpq  %rbx, %rdi
+  movq  %rbx, %rdx
+  cmpq  %rdx, %rax
   setl  %al
+  movzbq %al, %rax
   testq %rax, %rax
   je    .L3
 .L2:
-  addq  $2, %rdi
-  cmpq  %rsi, %rdi
-  jge   .L1
+  movq  %rdi, %rax
+  addq  $2, %rax
+  movq  %rax, %rdi
   jmp   .L0
 .L3:
   movq  %rdi, %rax
@@ -223,15 +231,16 @@ let int_compare x y =
   | r -> r
 [%%expect_asm X86_64{|
 int_compare:
+  movq  %rbx, %rdi
   movq  %rax, %rsi
-  cmpq  %rbx, %rsi
+  cmpq  %rdi, %rsi
   je    .L0
-  movq  $-1, %rdi
+  movq  $-1, %rbx
   xorl  %eax, %eax
-  cmpq  %rbx, %rsi
+  cmpq  %rdi, %rsi
   setg  %al
-  cmovge %rax, %rdi
-  leaq  1(%rdi,%rdi), %rax
+  cmovge %rax, %rbx
+  leaq  1(%rbx,%rbx), %rax
   ret
 .L0:
   movl  $1, %eax
@@ -244,7 +253,8 @@ let branch_and_return o =
 ;;
 [%%expect_asm X86_64{|
 branch_and_return:
-  cmpq  $1, %rax
+  movq  %rax, %rbx
+  cmpq  $1, %rbx
   je    .L0
   ret
 .L0:
@@ -267,7 +277,8 @@ two_element_list:
   addq  $24, %rdi
   movq  $2048, -8(%rdi)
   movq  %rax, (%rdi)
-  movq  $1, 8(%rdi)
+  movl  $1, %ebx
+  movq  %rbx, 8(%rdi)
   leaq  -24(%rdi), %rbx
   movq  $2048, -8(%rbx)
   movq  %rax, (%rbx)
@@ -287,8 +298,9 @@ let constant_folding (x : int) =
 constant_folding:
   cmpq  %rax, %rax
   jl    .L0
-  subq  %rax, %rax
-  incq  %rax
+  movq  %rax, %rbx
+  subq  %rax, %rbx
+  leaq  1(%rbx), %rax
   cmpq  $1, %rax
   jne   .L1
 .L0:
