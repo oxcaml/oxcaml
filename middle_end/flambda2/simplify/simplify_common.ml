@@ -422,9 +422,9 @@ let clear_demoted_trap_action_and_patch_unused_exn_bucket uacc apply_cont =
   let apply_cont = clear_demoted_trap_action uacc apply_cont in
   patch_unused_exn_bucket uacc apply_cont
 
-(* No array kind that [Lambda] gives has a class without null, other than the
-   class of tagged integers, so today only fexpr reaches the case that adds
-   null. *)
+(* An array kind has a class without null, other than the class of tagged
+   integers, when the element type of the array is not nullable, as for a
+   [string array]. *)
 let element_kind_of_made_array (element_kind : K.With_subkind.t) =
   match K.With_subkind.kind element_kind with
   | Value ->

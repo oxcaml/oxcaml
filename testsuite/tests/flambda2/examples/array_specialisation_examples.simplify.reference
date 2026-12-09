@@ -5,7 +5,7 @@ let code g_1 deleted in
 let code h_2 deleted in
 let code i_3 deleted in
 let code loopify(never) size(22) newer_version_of(f_0)
-      f_0_1 (arr : val array)
+      f_0_1 (arr : `tagged_int|ooh_block|heap_block` array)
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of imm tagged ] =
   (let prim = %array_length.generic (arr) in
@@ -24,7 +24,7 @@ let code loopify(never) size(8) newer_version_of(g_1)
       g_1_1 (x : [ 0 | 0 of imm tagged ])
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of imm tagged ] =
-  let a = %array.mut.my_alloc_region (x) in
+  let a = %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region (x) in
   let ifnot_result = %array_load.mut (a, 0) in
   goto ret (ifnot_result)
 in

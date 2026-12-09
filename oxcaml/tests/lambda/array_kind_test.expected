@@ -1,0 +1,57 @@
+Layout of the result of a load, by the kind of the load
+
+addr_or_null
+  ?
+
+addr
+  *
+
+int
+  value<int>
+
+int_or_null
+  value_or_null<int>
+
+gcignorableaddr
+  value<gcignorable>
+
+gcignorableaddr_or_null
+  value_or_null<gcignorable>
+
+gen
+  ?
+
+scannableproduct [int; addr]
+  #(value<int>, *)
+
+scannableproduct [addr_or_null; int]
+  #(?, value<int>)
+
+ignorableproduct [int; int_or_null]
+  #(value<int>, value_or_null<int>)
+
+ignorableproduct [int; gcignorableaddr]
+  #(value<int>, value<gcignorable>)
+
+ignorableproduct [int; unboxed_float]
+  #(value<int>, float)
+
+Gc_ignorable_class.create, by class
+
+tagged_int|null|ooh_block|heap_block
+  >> Fatal error: Lambda.Gc_ignorable_class.create: the GC cannot ignore the class tagged_int|null|ooh_block|heap_block
+
+tagged_int|ooh_block|heap_block
+  >> Fatal error: Lambda.Gc_ignorable_class.create: the GC cannot ignore the class tagged_int|ooh_block|heap_block
+
+tagged_int
+  tagged_int
+
+tagged_int|null
+  tagged_int|null
+
+tagged_int|ooh_block
+  tagged_int|ooh_block
+
+tagged_int|null|ooh_block
+  tagged_int|null|ooh_block

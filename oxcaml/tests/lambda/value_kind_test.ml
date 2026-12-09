@@ -49,7 +49,17 @@ let float = Lambda.block_value_kind (Pboxedfloatval Boxed_float64)
 
 let int64 = Lambda.block_value_kind (Pboxedintval Boxed_int64)
 
-let int_array = Lambda.block_value_kind (Parrayval Pintarray)
+let int_array =
+  Lambda.block_value_kind (Parrayval (Pvaluearray Lambda.tagged_int_class))
+
+(* An array whose elements are any values but null. *)
+let non_null_array =
+  Lambda.block_value_kind
+    (Parrayval (Pvaluearray Lambda.any_non_null_value_class))
+
+(* An array whose elements are any values. *)
+let any_array =
+  Lambda.block_value_kind (Parrayval (Pvaluearray Lambda.any_value_class))
 
 let float_array = Lambda.block_value_kind (Parrayval Pfloatarray)
 
@@ -136,6 +146,8 @@ let kinds =
     "float_or_null", or_null float;
     "int64", int64;
     "int_array", int_array;
+    "non_null_array", non_null_array;
+    "any_array", any_array;
     "float_array", float_array;
     "bool", bool;
     "option", option;
@@ -186,6 +198,9 @@ let pairs =
     (* Two blocks of different shapes. *)
     "float", "int64";
     "int_array", "float_array";
+    (* Two arrays of values whose elements are of different classes. *)
+    "non_null_array", "any_array";
+    "int_array", "non_null_array";
     "float", "pair";
     "float_or_null", "int64";
     (* Variants with different constructors. *)

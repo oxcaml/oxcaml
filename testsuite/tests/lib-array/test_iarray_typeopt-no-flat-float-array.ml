@@ -24,13 +24,13 @@ module Array = Array
 let _ = [: [: :] :];;
 
 [%%expect {|
-(makearray_imm[addr] (makearray_imm[addr]))
+(makearray_imm[addr] (makearray_imm[addr_or_null]))
 - : 'a iarray iarray = [:[::]:]
 |}]
 
 let _ = [| [: :] |];;
 
 [%%expect {|
-(makearray[addr] (makearray_imm[addr]))
+(makearray[addr] (makearray_imm[addr_or_null]))
 - : '_weak1 iarray array = [|[::]|]
 |}]

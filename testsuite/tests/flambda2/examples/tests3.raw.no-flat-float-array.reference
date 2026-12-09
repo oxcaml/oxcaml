@@ -1,11 +1,14 @@
 (let $string_0 = "index out of bounds" in
  let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
  let code size(48)
-       foo_0 (arr : val array, f : val, i : imm tagged)
+       foo_0
+         (arr : `tagged_int|ooh_block|heap_block` array,
+          f : val,
+          i : imm tagged)
          my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
-   (let prim = %array_length (arr) in
+   (let prim = %array_length.`tagged_int|ooh_block|heap_block` (arr) in
     let prim_1 = %int_comp.unsigned.lt (i, prim) in
     switch prim_1
       | 0 -> k3
@@ -15,10 +18,12 @@
      where k3 =
        goto exn pop(regular exn) ($block_1)
      where k2 =
-       let Parrayrefs = %array_load.mut (arr, i) in
+       let Parrayrefs =
+         %array_load.`tagged_int|ooh_block|heap_block`.mut (arr, i)
+       in
        apply &my_alloc_region f (Parrayrefs) -> k1
      where k1 (apply_result : val) =
-       ((let prim = %array_length (arr) in
+       ((let prim = %array_length.`tagged_int|ooh_block|heap_block` (arr) in
          let prim_1 = %int_comp.unsigned.lt (i, prim) in
          switch prim_1
            | 0 -> k2
@@ -28,7 +33,10 @@
           where k2 =
             goto exn pop(regular exn) ($block_1)
           where k1 =
-            let Parraysets = %array_set (arr, i, apply_result) in
+            let Parraysets =
+              %array_set.`tagged_int|ooh_block|heap_block`
+                (arr, i, apply_result)
+            in
             goto ret (Parraysets))
  in
  let code size(41)

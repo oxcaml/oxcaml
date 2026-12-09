@@ -11,6 +11,9 @@ body_hash.raw.fl:
   "Body_hash.keep_arguments":0 body_hash:e97a0351
   "Body_hash.keep_and":0 body_hash:64a59e5a
   "Body_hash.keep_raise":0 body_hash:ab50cd41
+  "Body_hash.keep_nullability":0 body_hash:f61c4060
+  "Body_hash.keep_int_or_null_blit":0 body_hash:b19ec075
+  "Body_hash.keep_int_or_null_make":0 body_hash:852418ad
   "Body_hash.change_folding":0 body_hash:bc0e5c55
   "Body_hash.change_not":0 body_hash:b4c145b7
   "Body_hash.change_string_keys":0 body_hash:96b4ec3f
@@ -31,6 +34,9 @@ body_hash.edited.raw.fl:
   "Body_hash.keep_arguments":0 body_hash:e97a0351
   "Body_hash.keep_and":0 body_hash:64a59e5a
   "Body_hash.keep_raise":0 body_hash:ab50cd41
+  "Body_hash.keep_nullability":0 body_hash:f61c4060
+  "Body_hash.keep_int_or_null_blit":0 body_hash:b19ec075
+  "Body_hash.keep_int_or_null_make":0 body_hash:852418ad
   "Body_hash.change_folding":0 body_hash:ad1a2a0c
   "Body_hash.change_not":0 body_hash:e321628d
   "Body_hash.change_string_keys":0 body_hash:263442e2
@@ -68,4 +74,7 @@ same body hash, same counters:
   "Body_hash.keep_arguments":0:e97a0351
   "Body_hash.keep_and":0:64a59e5a
   "Body_hash.keep_raise":0:ab50cd41
+  "Body_hash.keep_nullability":0:f61c4060
+  "Body_hash.keep_int_or_null_blit":0:b19ec075
+  "Body_hash.keep_int_or_null_make":0:852418ad
 same body hash, different counters:

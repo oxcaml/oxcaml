@@ -720,7 +720,7 @@ let initial_array ~loc ~array_kind ~array_size ~array_sizing =
       ( Mutable,
         Lprim (Pmakearray (Pgenarray, Immutable, Lambda.alloc_heap), [], loc) )
     (* Case 2: Fixed size, known array kind *)
-    | Fixed_size, (Pintarray | Paddrarray | Pgcignorableaddrarray) ->
+    | Fixed_size, Pvaluearray _ ->
       Immutable StrictOpt, make_vect ~loc ~length:array_size.var ~init:(int 0)
     | Fixed_size, (Pfloatarray | Punboxedfloatarray Unboxed_float64) ->
       (* The representations of these two are the same, it's only
@@ -741,7 +741,7 @@ let initial_array ~loc ~array_kind ~array_size ~array_sizing =
     | Fixed_size, Punboxedoruntaggedintarray Unboxed_nativeint ->
       Immutable StrictOpt, make_unboxed_nativeint_vect ~loc array_size.var
     (* Case 3: Unknown size, known array kind *)
-    | Dynamic_size, (Pintarray | Paddrarray | Pgcignorableaddrarray) ->
+    | Dynamic_size, Pvaluearray _ ->
       Mutable, Resizable_array.make ~loc array_kind (int 0)
     | Dynamic_size, Pfloatarray ->
       Mutable, Resizable_array.make ~loc array_kind (float 0.)
@@ -864,7 +864,7 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
              Lassign (array.id, make_array),
              set_element_in_bounds elt.var,
              layout_unit ))
-    | Pintarray | Paddrarray | Pgcignorableaddrarray | Pfloatarray
+    | Pvaluearray _ | Pfloatarray
     | Punboxedfloatarray (Unboxed_float64 | Unboxed_float32)
     | Punboxedoruntaggedintarray _ | Punboxedvectorarray _ | Punboxedmaskarray
       ->
@@ -880,8 +880,7 @@ let body ~loc ~array_kind ~array_size ~array_sizing ~array ~index ~body =
 let comprehension ~transl_exp ~scopes ~loc ~(array_kind : Lambda.array_kind)
     { comp_body; comp_clauses } =
   (match array_kind with
-  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray ->
-    ()
+  | Pgenarray | Pvaluearray _ | Pfloatarray -> ()
   | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
   | Punboxedmaskarray ->
     if not (Clflags.target_is_native ())

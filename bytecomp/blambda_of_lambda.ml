@@ -533,8 +533,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         let primitive : Blambda.primitive =
           match ref_kind, index_kind with
           | Pgenarray_ref _, _
-          | ( ( Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
-              | Pfloatarray_ref _
+          | ( ( Pvaluearray_ref _ | Pfloatarray_ref _
               | Punboxedfloatarray_ref (Unboxed_float64 | Unboxed_float32)
               | Punboxedoruntaggedintarray_ref _
               | Pgcscannableproductarray_ref _ | Pgcignorableproductarray_ref _
@@ -549,8 +548,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
                then "caml_floatarray_unsafe_get"
                else "caml_floatarray_get")
           | ( ( Punboxedfloatarray_ref Unboxed_float32
-              | Punboxedoruntaggedintarray_ref _ | Paddrarray_ref
-              | Pgcignorableaddrarray_ref | Pintarray_ref
+              | Punboxedoruntaggedintarray_ref _ | Pvaluearray_ref _
               | Pgcscannableproductarray_ref _ | Pgcignorableproductarray_ref _
                 ),
               Ptagged_int_index ) ->
@@ -581,8 +579,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         let primitive : Blambda.primitive =
           match set_kind, index_kind with
           | Pgenarray_set _, _
-          | ( ( Paddrarray_set _ | Pgcignorableaddrarray_set | Pintarray_set
-              | Pfloatarray_set
+          | ( ( Pvaluearray_set _ | Pfloatarray_set
               | Punboxedfloatarray_set (Unboxed_float64 | Unboxed_float32)
               | Punboxedoruntaggedintarray_set _
               | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _
@@ -597,8 +594,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
                then "caml_floatarray_unsafe_set"
                else "caml_floatarray_set")
           | ( ( Punboxedfloatarray_set Unboxed_float32
-              | Punboxedoruntaggedintarray_set _ | Paddrarray_set _
-              | Pgcignorableaddrarray_set | Pintarray_set
+              | Punboxedoruntaggedintarray_set _ | Pvaluearray_set _
               | Pgcscannableproductarray_set _ | Pgcignorableproductarray_set _
                 ),
               Ptagged_int_index ) ->
@@ -665,8 +661,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         (* arrays of unboxed types have the same representation as the boxed
            ones on bytecode. Product elements need an extra deep copy so the
            array slot does not alias the caller's product block. *)
-        | ( Pintarray | Paddrarray | Pgcignorableaddrarray
-          | Punboxedoruntaggedintarray _
+        | ( Pvaluearray _ | Punboxedoruntaggedintarray _
           | Punboxedfloatarray Unboxed_float32
           | Pgcscannableproductarray _ | Pgcignorableproductarray _ ) as kind ->
           let elt = element_of_array_kind kind in
@@ -700,8 +695,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       try
         let init : Lambda.lambda =
           match kind with
-          | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray
-          | Pfloatarray | Pgcscannableproductarray _ ->
+          | Pgenarray | Pvaluearray _ | Pfloatarray | Pgcscannableproductarray _
+            ->
             Misc.fatal_errorf
               "Array kind %s should have been ruled out by the frontend for \
                %%makearray_dynamic_uninit"
@@ -731,8 +726,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
             let rec convert_ignorable
                 (ign : Lambda.ignorable_product_element_kind) : Lambda.lambda =
               match ign with
-              | Pint_ignorable | Paddr_ignorable ->
-                Lconst (Const_base (Const_int 0))
+              | Pvalue_ignorable _ -> Lconst (Const_base (Const_int 0))
               | Punboxedfloat_ignorable Unboxed_float32 ->
                 Lconst (Const_base (Const_float32 "0.0"))
               | Punboxedfloat_ignorable Unboxed_float64 ->
@@ -799,9 +793,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
                   ~array:(Prim (Ccall "caml_obj_dup", [Var src_id]))
                   ~elt:(element_of_array_kind kind)
             }
-        | Pgenarray | Pintarray | Paddrarray | Pgcignorableaddrarray
-        | Punboxedoruntaggedintarray _ | Pfloatarray | Punboxedfloatarray _
-        | Punboxedvectorarray _ | Punboxedmaskarray ->
+        | Pgenarray | Pvaluearray _ | Punboxedoruntaggedintarray _ | Pfloatarray
+        | Punboxedfloatarray _ | Punboxedvectorarray _ | Punboxedmaskarray ->
           unary (Ccall "caml_obj_dup")
         | Punspecializedarray ->
           Misc.fatal_error "Blambda_of_lambda: Pduparray Punspecializedarray"))
@@ -1216,8 +1209,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         match locality with
         | Alloc_heap -> binary (Ccall "caml_floatarray_make")
         | Alloc_local -> binary (Ccall "caml_floatarray_make_local"))
-      | Pgenarray | Pintarray | Paddrarray | Pgcignorableaddrarray
-      | Punboxedoruntaggedintarray _
+      | Pgenarray | Pvaluearray _ | Punboxedoruntaggedintarray _
       | Punboxedfloatarray Unboxed_float32 -> (
         match locality with
         | Alloc_heap -> binary (Ccall "caml_array_make")
@@ -1266,8 +1258,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
             srcofs_id, srcofs_arg;
             src_id, src_arg ]
           (Sequence (Sequence (blit_call, copy_pass), unit))
-      | Pgenarray_set _ | Pintarray_set | Paddrarray_set _
-      | Pgcignorableaddrarray_set | Punboxedoruntaggedintarray_set _
+      | Pgenarray_set _ | Pvaluearray_set _ | Punboxedoruntaggedintarray_set _
       | Pfloatarray_set | Punboxedfloatarray_set _ ->
         n_ary (Ccall "caml_array_blit") ~arity:5
       | Punspecializedarray_set _ ->

@@ -12,6 +12,17 @@ let[@inline never] next x = x + 1
 
 external blit : 'a array -> int -> 'a array -> int -> int -> unit = "%arrayblit"
 
+external blit_string_or_null :
+  string or_null array -> int -> string or_null array -> int -> int -> unit
+  = "%arrayblit"
+
+external blit_int_or_null :
+  int or_null array -> int -> int or_null array -> int -> int -> unit
+  = "%arrayblit"
+
+external make_int_or_null : int -> int or_null -> int or_null array
+  = "%makearray_dynamic"
+
 (* Other constants *)
 let[@inline never] keep_constants x = if x > 10 then apply next x else 3
 
@@ -34,6 +45,15 @@ let[@inline never] keep_and x = x > 0 && apply is_pos x
 
 (* The exception raised *)
 let[@inline never] keep_raise x = if x > 0 then raise Exit else x
+
+(* Whether the elements of an array may be null *)
+let[@inline never] keep_nullability (a : string array) b = blit a 0 b 0 1
+
+(* An array of [int or_null] is hashed under the name that profiles were made
+   with, [gcignorableaddr]: the hashes of these two functions must not change *)
+let[@inline never] keep_int_or_null_blit a b = blit_int_or_null a 0 b 0 1
+
+let[@inline never] keep_int_or_null_make n x = make_int_or_null n x
 
 (* An [if] with the arms [1] and [0] is folded into its condition *)
 let[@inline never] change_folding x = if apply is_pos x then 1 else 0

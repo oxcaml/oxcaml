@@ -22,7 +22,7 @@ type (_ : value mod non_float) wit =
   | Other : _ wit
 
 let load (type a : value mod non_float) (w : a wit) (arr : a iarray) i =
-  (* The elements of [arr] are any values here, *)
+  (* The elements of [arr] are any non-null values here, *)
   let x = unsafe_get arr i in
   match w with
   | Int ->

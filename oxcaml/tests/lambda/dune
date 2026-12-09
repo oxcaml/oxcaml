@@ -4,6 +4,11 @@
  (libraries ocamlfrontend))
 
 (tests
+ (names array_kind_test)
+ (modules array_kind_test)
+ (libraries ocamlfrontend))
+
+(tests
  (names value_kind_test)
  (modules value_kind_test)
  (modes native)
