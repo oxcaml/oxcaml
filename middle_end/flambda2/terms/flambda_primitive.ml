@@ -417,8 +417,7 @@ end
 
 module Duplicate_array_kind = struct
   type t =
-    | Tagged_ints
-    | Values
+    | Values of Scannable.Class.t
     | Naked_floats of { length : Target_ocaml_int.t option }
     | Naked_float32s of { length : Target_ocaml_int.t option }
     | Naked_ints of { length : Target_ocaml_int.t option }
@@ -440,8 +439,8 @@ module Duplicate_array_kind = struct
 
   let print ppf t =
     match t with
-    | Tagged_ints -> Format.pp_print_string ppf "Tagged_ints"
-    | Values -> Format.pp_print_string ppf "Values"
+    | Values cls ->
+      Format.fprintf ppf "@[<hov 1>(Values@ %a)@]" Scannable.Class.print cls
     | Naked_floats { length } -> print_length ppf "Naked_floats" length
     | Naked_float32s { length } -> print_length ppf "Naked_float32s" length
     | Naked_ints { length } -> print_length ppf "Naked_ints" length
@@ -457,8 +456,7 @@ module Duplicate_array_kind = struct
 
   let element_kind t =
     match t with
-    | Tagged_ints -> K.With_subkind.tagged_immediate
-    | Values -> K.With_subkind.any_value
+    | Values cls -> K.With_subkind.of_scannable_class cls
     | Naked_floats _ -> K.With_subkind.naked_float
     | Naked_float32s _ -> K.With_subkind.naked_float32
     | Naked_ints _ -> K.With_subkind.naked_immediate
@@ -474,7 +472,7 @@ module Duplicate_array_kind = struct
 
   let compare t1 t2 =
     match t1, t2 with
-    | Tagged_ints, Tagged_ints | Values, Values -> 0
+    | Values cls1, Values cls2 -> Scannable.Class.compare cls1 cls2
     | Naked_floats { length = length1 }, Naked_floats { length = length2 }
     | Naked_float32s { length = length1 }, Naked_float32s { length = length2 }
     | Naked_ints { length = length1 }, Naked_ints { length = length2 }
@@ -489,10 +487,8 @@ module Duplicate_array_kind = struct
     | Naked_vec512s { length = length1 }, Naked_vec512s { length = length2 }
     | Naked_masks { length = length1 }, Naked_masks { length = length2 } ->
       Option.compare Target_ocaml_int.compare length1 length2
-    | Tagged_ints, _ -> -1
-    | _, Tagged_ints -> 1
-    | Values, _ -> -1
-    | _, Values -> 1
+    | Values _, _ -> -1
+    | _, Values _ -> 1
     | Naked_floats _, _ -> -1
     | _, Naked_floats _ -> 1
     | Naked_float32s _, _ -> -1

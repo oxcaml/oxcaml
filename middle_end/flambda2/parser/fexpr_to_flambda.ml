@@ -78,8 +78,7 @@ let rec subkind (sk : Fexpr.subkind) : Flambda_kind.With_subkind.t =
     Flambda_kind.With_subkind.variant ~consts ~non_consts Non_nullable
   | Float_block { num_fields } -> shaped (Float_block { num_fields })
   | Float_array -> shaped Float_array
-  | Immediate_array -> shaped Immediate_array
-  | Value_array -> shaped Value_array
+  | Value_array cls -> shaped (Value_array cls)
   | Generic_array -> shaped Generic_array
   | Unboxed_float32_array -> shaped Unboxed_float32_array
   | Untagged_int_array -> shaped Untagged_int_array

@@ -1,6 +1,6 @@
 let code f_0 deleted in
 let code loopify(never) size(1) newer_version_of(f_0)
-      f_0_1 (arr : imm array, i : imm tagged)
+      f_0_1 (arr : tagged_int array, i : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   goto ret (1)

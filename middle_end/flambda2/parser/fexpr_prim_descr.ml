@@ -309,17 +309,20 @@ module Describe = struct
 
   let todop s = value (todops s)
 
-  let int : int param_cons =
-    value
-      { encode = (fun _ i -> wrap_loc @@ string_of_int i);
-        decode = (fun _ s -> int_of_string (unwrap_loc s))
+  (* A parameter that is not of the right form is not matched. *)
+  let value_opt ~to_string ~of_string_opt : 'a param_cons =
+    let lens =
+      { encode = (fun _ p -> wrap_loc (to_string p), ());
+        decode = (fun _ (l, ()) -> of_string_opt (unwrap_loc l))
       }
+    in
+    CLabeled (lens, CVoid)
+
+  let int : int param_cons =
+    value_opt ~to_string:string_of_int ~of_string_opt:int_of_string_opt
 
   let bool : bool param_cons =
-    value
-      { encode = (fun _ i -> wrap_loc @@ string_of_bool i);
-        decode = (fun _ s -> bool_of_string (unwrap_loc s))
-      }
+    value_opt ~to_string:string_of_bool ~of_string_opt:bool_of_string_opt
 
   let string : string Fexpr.located param_cons =
     value { encode = (fun _ s -> s); decode = (fun _ s -> s) }

@@ -30,16 +30,22 @@ let[@inline] set a i x = unsafe_set a i x
 
 type ext : value mod external_ non_float
 
-(* The kind of a parameter says that the elements of an [int array] are tagged
-   integers. *)
+(* The kind of a parameter that is an array of values has the class of the
+   elements. The GC can ignore the elements of these arrays. *)
 
 let get_int (a : int array) i = get a i
 
 let set_int (a : int array) i x = set a i x
 
-(* The kind of a parameter says nothing more about the elements of the other
-   arrays than that they are values, but the type of an array that is made
-   here has the class of its elements. *)
+let get_int_or_null (a : int or_null array) i = get a i
+
+let set_int_or_null (a : int or_null array) i x = set a i x
+
+let get_ext (a : ext array) i = get a i
+
+let set_ext (a : ext array) i x = set a i x
+
+(* The type of an array that is made here has the class of its elements. *)
 
 let int_array (x : int) i =
   let a = [| x; x |] in
@@ -56,24 +62,28 @@ let ext_array (x : ext) i =
   set a i x;
   get a i
 
-(* The GC must scan the elements of this array. *)
+(* A mutable array of more than four constants is a copy of an immutable
+   array. The copy has the class of its own array kind. *)
+
+let int_or_null_literal i (x : int or_null) =
+  let a = [| Null; Null; Null; Null; Null; Null |] in
+  set a i x;
+  get a i
+
+(* The GC must scan the elements of these arrays. *)
+
+let get_string (a : string array) i = get a i
+
+let set_string (a : string array) i x = set a i x
 
 let string_array (x : string) i =
   let a = [| x; x |] in
   set a i x;
   get a i
 
-let get_string (a : string array) i = get a i
+(* The immutable array that this array is a copy of holds no block. *)
 
-let set_string (a : string array) i x = set a i x
-
-(* An access is not specialized to these parameters, whose elements are not
-   known to be of a class that the GC can ignore. *)
-
-let get_int_or_null (a : int or_null array) i = get a i
-
-let set_int_or_null (a : int or_null array) i x = set a i x
-
-let get_ext (a : ext array) i = get a i
-
-let set_ext (a : ext array) i x = set a i x
+let string_or_null_literal i (x : string or_null) =
+  let a = [| Null; Null; Null; Null; Null; Null |] in
+  set a i x;
+  get a i

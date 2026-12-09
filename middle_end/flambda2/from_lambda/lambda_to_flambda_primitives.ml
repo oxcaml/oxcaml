@@ -587,9 +587,10 @@ let convert_array_kind_to_duplicate_array_kind dbg (kind : L.array_kind) :
   | Pgenarray ->
     check_float_array_optimisation_enabled dbg "Pgenarray";
     Float_array_opt_dynamic
-  | Paddrarray -> Duplicate_array_kind Values
-  | Pgcignorableaddrarray -> Duplicate_array_kind Values
-  | Pintarray -> Duplicate_array_kind Tagged_ints
+  | Paddrarray -> Duplicate_array_kind (Values L.any_value_class)
+  | Pgcignorableaddrarray ->
+    Duplicate_array_kind (Values L.gc_ignorable_or_null_class)
+  | Pintarray -> Duplicate_array_kind (Values L.tagged_int_class)
   | Pfloatarray | Punboxedfloatarray Unboxed_float64 ->
     Duplicate_array_kind (Naked_floats { length = None })
   | Punboxedfloatarray Unboxed_float32 ->
@@ -2685,7 +2686,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
                 arg ),
             Unary
               ( Duplicate_array
-                  { kind = Values;
+                  { kind = Values L.any_value_class;
                     source_mutability;
                     destination_mutability;
                     alloc_region = current_alloc_region

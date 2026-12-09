@@ -21,7 +21,7 @@ let $empty = Empty_array in
 (* The elements of [a] are tagged integers. *)
 let code narrow_0 deleted in
 let code loopify(never) size(1) newer_version_of(narrow_0)
-      narrow_0_1 (a : imm array, i : imm tagged, x : imm tagged)
+      narrow_0_1 (a : tagged_int array, i : imm tagged, x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let set = %array_set (a, i, x) in
@@ -29,10 +29,26 @@ let code loopify(never) size(1) newer_version_of(narrow_0)
   goto ret (get)
 in
 let $narrow_1 = closure narrow_0_1 @narrow &toplevel in
+(* The GC can ignore the elements of [a]. *)
+let code narrow_ignorable_0 deleted in
+let code loopify(never) size(1) newer_version_of(narrow_ignorable_0)
+      narrow_ignorable_0_1
+        (a : `tagged_int|null|ooh_block` array,
+         i : imm tagged,
+         x : gc_ignorable?)
+        my_closure &my_alloc_region my_depth
+        : gc_ignorable? =
+  let set = %array_set (a, i, x) in
+  let get = %array_load.mut (a, i) in
+  goto ret (get)
+in
+let $narrow_ignorable_1 =
+  closure narrow_ignorable_0_1 @narrow_ignorable &toplevel
+in
 (* The load kind and the set kind are narrower than the array kind. *)
 let code narrow_each_0 deleted in
 let code loopify(never) size(1) newer_version_of(narrow_each_0)
-      narrow_each_0_1 (a : imm array, i : imm tagged, x : imm tagged)
+      narrow_each_0_1 (a : tagged_int array, i : imm tagged, x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let set = %array_set.set[`tagged_int|null|ooh_block`, lassign] (a, i, x) in
@@ -71,7 +87,7 @@ let $keep_1 = closure keep_0_1 @keep &toplevel in
 (* No tagged integer is a pointer to a block in the heap. *)
 let code no_element_load_0 deleted in
 let code loopify(never) size(1) newer_version_of(no_element_load_0)
-      no_element_load_0_1 (a : imm array, i : imm tagged)
+      no_element_load_0_1 (a : tagged_int array, i : imm tagged)
         my_closure &my_alloc_region my_depth
         : val =
   let removed = %int_barith.add (i, 1) in
@@ -83,7 +99,7 @@ let $no_element_load_1 =
 in
 let code no_element_set_0 deleted in
 let code loopify(never) size(1) newer_version_of(no_element_set_0)
-      no_element_set_0_1 (a : imm array, i : imm tagged, x : val)
+      no_element_set_0_1 (a : tagged_int array, i : imm tagged, x : val)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let removed = %int_barith.add (i, 1) in
@@ -152,6 +168,27 @@ let code loopify(never) size(1) newer_version_of(empty_set_0)
   goto ret (0)
 in
 let $empty_set_1 = closure empty_set_0_1 @empty_set &toplevel in
+(* Nor does an array of values of the class that no value is in: its length
+   is zero. *)
+let code bottom_load_0 deleted in
+let code loopify(never) size(1) newer_version_of(bottom_load_0)
+      bottom_load_0_1 (a : bottom array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (i, 1) in
+  let get = %array_load.mut (a, i) in
+  goto ret (get)
+in
+let $bottom_load_1 = closure bottom_load_0_1 @bottom_load &toplevel in
+let code bottom_length_0 deleted in
+let code loopify(never) size(1) newer_version_of(bottom_length_0)
+      bottom_length_0_1 (a : bottom array)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let length = %array_length (a) in
+  goto ret (length)
+in
+let $bottom_length_1 = closure bottom_length_0_1 @bottom_length &toplevel in
 (* The classes of an array of unboxed products are not specialized. *)
 let code pair_0 deleted in
 let code loopify(never) size(1) newer_version_of(pair_0)
@@ -166,6 +203,7 @@ in
 let $pair_1 = closure pair_0_1 @pair &toplevel in
 let $. =
   Block 0 ($narrow_1,
+           $narrow_ignorable_1,
            $narrow_each_1,
            $narrow_set_1,
            $keep_1,
@@ -176,6 +214,8 @@ let $. =
            $no_element_set_kind_reversed_1,
            $empty_load_1,
            $empty_set_1,
+           $bottom_load_1,
+           $bottom_length_1,
            $pair_1)
 in
 goto ret ($.)
