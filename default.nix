@@ -34,7 +34,7 @@
   pollInsertion ? multidomain,
   stackChecks ? false,
   warnError ? true,
-  oxcamlClang ? false,
+  oxcamlLlvm ? false,
   oxcamlLldb ? false,
   syntaxQuotations ? false,
   withMerlin ? true,
@@ -1000,7 +1000,7 @@ let
     };
   };
 
-  clang = makeLlvm {
+  llvmizeLlvm = makeLlvm {
     pname = "llvm";
     version = "oxcaml-llvmize-16.0.6-minus0";
 
@@ -1019,7 +1019,7 @@ stdenv.mkDerivation {
   inherit src configureFlags;
 
   OXCAML_LLDB = if oxcamlLldb then "${lldb}/bin/lldb" else null;
-  OXCAML_CLANG = if oxcamlClang then "${clang}/bin/clang" else null;
+  OXCAML_LLVM_BIN_DIR = if oxcamlLlvm then "${llvmizeLlvm}/bin" else null;
 
   enableParallelBuilding = true;
   separateDebugInfo = false;

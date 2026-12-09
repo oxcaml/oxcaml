@@ -1939,19 +1939,10 @@ let open_out ~asm_filename ~obj_filename =
   t.asm_filename <- Some asm_filename;
   t.obj_filename <- obj_filename
 
-let remove_file filename =
-  try if Sys.file_exists filename then Sys.remove filename
-  with Sys_error _msg -> ()
-
-(* The LLVM tools are taken from the directory given by [-llvm-path]. For
-   compatibility, [-llvm-path] may also point to a file in that directory (e.g.
-   clang). Without [-llvm-path], the tools are looked up in [PATH]. *)
 let llvm_tool name =
   match !Oxcaml_flags.llvm_path with
   | None -> name
-  | Some path ->
-    let dir = if Sys.is_directory path then path else Filename.dirname path in
-    Filename.concat dir name
+  | Some dir -> Filename.concat dir name
 
 let run_command args = Ccomp.command (String.concat " " args)
 
