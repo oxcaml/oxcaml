@@ -270,3 +270,14 @@
 [%%expect {|
 - : <[nativeint_u]> expr = <[-#1n]>
 |}];;
+
+(* uint8_u: there is no literal syntax, so the type comes from the context
+   outside the quote and is lost when the quote is printed. *)
+let _ : <[uint8_u]> expr = <[ 200 ]>
+[%%expect {|
+- : <[uint8_u]> expr = <[200]>
+|}];;
+let _ : <[uint8_u -> bool]> expr = <[ function 200 -> true | _ -> false ]>
+[%%expect {|
+- : <[uint8_u -> bool]> expr = <[function | 200 -> true | _ -> false]>
+|}];;
