@@ -417,6 +417,10 @@ module IdTbl =
               its local names to produce a valid path in the current
               environment. *)
 
+          root_loc: Location.t;
+          (** The location of the opened module in the [open], or
+              [Location.none] if there is none. *)
+
           components: 'b NameMap.t;
           (** Components from the opened module. *)
 
@@ -453,7 +457,7 @@ module IdTbl =
     let remove id tbl =
       {tbl with current = Ident.remove id tbl.current}
 
-    let add_open slot wrap root components locks next =
+    let add_open slot wrap root root_loc components locks next =
       let using =
         match slot with
         | None -> None
@@ -461,7 +465,7 @@ module IdTbl =
       in
       {
         current = Ident.empty;
-        layer = Open {using; root; components; next; locks};
+        layer = Open {using; root; root_loc; components; next; locks};
       }
 
     let remove_last_open rt tbl =
@@ -511,23 +515,25 @@ module IdTbl =
 
     let find_same_and_locks id tbl = find_same_and_locks id tbl []
 
+    (** If the name is found through an [open], also returns the location of
+        the opened module; otherwise returns [Location.none]. *)
     let rec find_name_and_locks wrap ~mark name tbl macc : _ Result.t =
       try
         let (id, desc) = Ident.find_name name tbl.current in
-        Ok (Pident id, macc, desc)
+        Ok (Pident id, macc, desc, Location.none)
       with Not_found ->
         begin match tbl.layer with
-        | Open {using; root; next; components; locks} ->
+        | Open {using; root; root_loc; next; components; locks} ->
             begin try
               let descr = wrap (NameMap.find name components) in
-              let res = Pdot (root, name), (locks @ macc), descr in
+              let res = Pdot (root, name), (locks @ macc), descr, root_loc in
               if mark then begin match using with
               | None -> ()
               | Some f -> begin match
                   (find_name_and_locks wrap ~mark:false name next macc : _ Result.t)
                   with
                   | Error _ -> f name None
-                  | Ok (_, _, descr') -> f name (Some (descr', descr))
+                  | Ok (_, _, descr', _) -> f name (Some (descr', descr))
                 end
               end;
               Ok res
@@ -536,7 +542,7 @@ module IdTbl =
             end
         | Map {f; next} ->
             find_name_and_locks wrap ~mark name next macc
-            |> Result.map (fun (p, macc, desc) -> p, macc, f desc)
+            |> Result.map (fun (p, macc, desc, loc) -> p, macc, f desc, loc)
         | Lock {lock; next} ->
             find_name_and_locks wrap ~mark name next (lock :: macc)
         | Nothing ->
@@ -562,9 +568,9 @@ module IdTbl =
         shouldn't encounter any locks. *)
     let find_name wrap ~mark name tbl =
       match (find_name_and_locks wrap ~mark name tbl
-        : (_ * empty list * _, empty list) Result.t) with
-      | Ok (id, [], desc) -> id, desc
-      | Ok (_, _ :: _, _) -> .
+        : (_ * empty list * _ * _, empty list) Result.t) with
+      | Ok (id, [], desc, _) -> id, desc
+      | Ok (_, _ :: _, _, _) -> .
       | Error [] -> raise Not_found
       | Error (_ :: _) -> .
 
@@ -1208,7 +1214,7 @@ let find_same_module id tbl =
 
 let find_name_module ~mark ~stage name tbl =
   match IdTbl.find_name_and_locks wrap_module ~mark name tbl with
-  | Ok x -> x
+  | Ok (path, locks, data, _) -> path, locks, data
   | Error locks when not (in_current_unit_and_stage ~name ~stage) ->
       let path = Pident(Ident.create_persistent name) in
       path, locks, Mod_persistent { bound_to = None }
@@ -1227,7 +1233,7 @@ let add_persistent_structure id env =
       match
         IdTbl.find_name_and_locks wrap_module ~mark:false (Ident.name id) env.modules
       with
-      | Error _ | Ok (_, _, Mod_persistent { bound_to = None }) -> false
+      | Error _ | Ok (_, _, Mod_persistent { bound_to = None }, _) -> false
       | _ -> true
     in
     let summary =
@@ -4124,7 +4130,7 @@ let walk_locks_for_mutable_mode ~errors ~loc ~env locks m0 =
 
 let lookup_ident_value ~errors ~use ~loc name env =
   match IdTbl.find_name_and_locks wrap_value ~mark:use name env.values with
-  | Ok (path, locks, Val_bound vda) ->
+  | Ok (path, locks, Val_bound vda, root_loc) ->
       let stage_locks, locks = partition_locks locks in
       begin match vda with
       | {vda_description={val_kind=Val_mut (m0, _); _}; _} ->
@@ -4136,27 +4142,33 @@ let lookup_ident_value ~errors ~use ~loc name env =
         ~loc_def:vda.vda_description.val_loc env path (Lident name) stage_locks;
       use_value ~use ~loc path vda;
       (* CR-soon zqian: pass [is_contained_by] if the value comes from an
-         [open] or [include], which requires the location of that module. *)
-      let vd, mode = Normalize_mode.vda Normalize vda in
+         [include], which requires the location of that module. *)
+      let is_contained_by : Mode.Hint.is_contained_by option =
+        if Location.is_none root_loc then None
+        else
+          Some { containing = Structure ((Value, name), Modality);
+                 container = (root_loc, Structure) }
+      in
+      let vd, mode = Normalize_mode.vda ?is_contained_by Normalize vda in
       path, locks, vd, mode
-  | Ok (_, _, Val_unbound reason) ->
+  | Ok (_, _, Val_unbound reason, _) ->
       report_value_unbound ~errors ~loc env reason (Lident name)
   | Error _ ->
       may_lookup_error errors loc env (Unbound_value (Lident name, No_hint))
 
 let lookup_ident_type ~errors ~use ~loc s env =
   match IdTbl.find_name_and_locks wrap_identity ~mark:use s env.types with
-  | Ok (path, locks, ({ tda_hidden = false; _ } as tda)) ->
+  | Ok (path, locks, ({ tda_hidden = false; _ } as tda), _) ->
       check_cross_quotation ~errors ~loc_use:loc
         ~loc_def:tda.tda_declaration.type_loc env path (Lident s) locks;
       use_type ~use ~loc path tda;
       path, tda
-  | Ok (_, _, { tda_hidden = true; _ }) | Error _ ->
+  | Ok (_, _, { tda_hidden = true; _ }, _) | Error _ ->
       may_lookup_error errors loc env (Unbound_type (Lident s))
 
 let lookup_ident_modtype ~errors ~use ~loc s env =
   match IdTbl.find_name_and_locks wrap_identity ~mark:use s env.modtypes with
-  | Ok (path, locks, data) ->
+  | Ok (path, locks, data, _) ->
       check_cross_quotation ~errors ~loc_use:loc
         ~loc_def:data.mtda_declaration.mtd_loc env path (Lident s) locks;
       use_modtype ~use ~loc path data.mtda_declaration;
@@ -4166,7 +4178,7 @@ let lookup_ident_modtype ~errors ~use ~loc s env =
 
 let lookup_ident_class ~errors ~use ~loc s env =
   match IdTbl.find_name_and_locks wrap_identity ~mark:use s env.classes with
-  | Ok (path, locks, clda) ->
+  | Ok (path, locks, clda, _) ->
       let stage_locks, locks = partition_locks locks in
       check_cross_quotation ~errors ~loc_def:loc
         ~loc_use:clda.clda_declaration.cty_loc env path (Lident s) stage_locks;
@@ -4511,7 +4523,7 @@ let lookup_all_dot_constructors ~errors ~use ~loc usage l s env =
 
 (* Open a signature path *)
 
-let add_components slot root env0 comps (locks : locks) =
+let add_components slot root root_loc env0 comps (locks : locks) =
   let locks' = List.map (fun lock -> Nonstage_lock lock) locks in
   let add_l w comps env0 =
     TycompTbl.add_open slot w root comps ([] : stage_lock list) env0
@@ -4520,13 +4532,13 @@ let add_components slot root env0 comps (locks : locks) =
     TycompTbl.add_open slot w root comps locks' env0
   in
   let add_v w comps env0 =
-    IdTbl.add_open slot w root comps locks' env0
+    IdTbl.add_open slot w root root_loc comps locks' env0
   in
   let add_s w comps env0 =
-    IdTbl.add_open slot w root comps ([] : stage_lock list) env0
+    IdTbl.add_open slot w root root_loc comps ([] : stage_lock list) env0
   in
   let add w comps env0 =
-    IdTbl.add_open slot w root comps ([] : empty list) env0
+    IdTbl.add_open slot w root root_loc comps ([] : empty list) env0
   in
   let constrs =
     add_c (fun x -> `Constructor x) comps.comp_constrs env0.constrs
@@ -4581,14 +4593,14 @@ let add_components slot root env0 comps (locks : locks) =
 
 let open_signature_by_path path env0 =
   let comps = find_structure_components path env0 in
-  add_components None path env0 comps locks_empty
+  add_components None path Location.none env0 comps locks_empty
 
 let open_signature ~errors slot lid env0 =
   let (root, mode_with_locks, comps) =
     lookup_structure_components ~errors ~use:true ~reason:Open lid env0
   in
   let _, locks = mode_with_locks in
-  root, mode_with_locks, add_components slot root env0 comps locks
+  root, mode_with_locks, add_components slot root lid.loc env0 comps locks
 
 let remove_last_open root env0 =
   let rec filter_summary summary =
@@ -4652,7 +4664,7 @@ let open_pers_signature_cmi ~cmx_guaranteed filename env =
     locks_for_pers_mod ~loc_use:Location.none
       ~loc_def:Location.none env path
   in
-  let env = add_components None path env comps locks in
+  let env = add_components None path Location.none env comps locks in
   path, env
 
 let bind_unit name intf env =
@@ -5090,7 +5102,7 @@ type settable_variable =
 
 let lookup_settable_variable ?(use=true) ~loc name env =
   match IdTbl.find_name_and_locks wrap_value ~mark:use name env.values with
-  | Ok (path, locks, Val_bound vda) -> begin
+  | Ok (path, locks, Val_bound vda, _) -> begin
       let stage_locks, locks = partition_locks locks in
       check_cross_quotation ~errors:true ~loc_use:loc
         ~loc_def:vda.vda_description.val_loc env path (Lident name) stage_locks;
@@ -5116,13 +5128,13 @@ let lookup_settable_variable ?(use=true) ~loc name env =
       | ((Val_reg _ | Val_prim _ | Val_self _ | Val_anc _), _) ->
           lookup_error loc env (Not_a_settable_variable name)
     end
-  | Ok (_, _, Val_unbound Val_unbound_instance_variable) ->
+  | Ok (_, _, Val_unbound Val_unbound_instance_variable, _) ->
       lookup_error loc env (Masked_instance_variable (Lident name))
-  | Ok (_, _, Val_unbound Val_unbound_self) ->
+  | Ok (_, _, Val_unbound Val_unbound_self, _) ->
       lookup_error loc env (Not_a_settable_variable name)
-  | Ok (_, _, Val_unbound Val_unbound_ancestor) ->
+  | Ok (_, _, Val_unbound Val_unbound_ancestor, _) ->
       lookup_error loc env (Not_a_settable_variable name)
-  | Ok (_, _, Val_unbound Val_unbound_ghost_recursive _) ->
+  | Ok (_, _, Val_unbound Val_unbound_ghost_recursive _, _) ->
       lookup_error loc env (Unbound_settable_variable name)
   | Error _ ->
       lookup_error loc env (Unbound_settable_variable name)
