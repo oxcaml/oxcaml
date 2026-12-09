@@ -252,8 +252,7 @@ let make_array ~dbg kind alloc_mode args =
   check_alloc_fields args;
   let mode = C.alloc_mode_for_allocations_to_cmm alloc_mode in
   match (kind : P.Array_kind.t) with
-  | Immediates | Gc_ignorable_values | Values ->
-    C.make_alloc ~strict_init:false ~mode dbg ~tag:0 args
+  | Values _ -> C.make_alloc ~strict_init:false ~mode dbg ~tag:0 args
   | Naked_floats ->
     C.make_float_alloc ~mode dbg ~tag:(Tag.to_int Tag.double_array_tag) args
   | Naked_float32s -> C.allocate_unboxed_float32_array ~elements:args mode dbg
@@ -289,8 +288,7 @@ let array_length ~dbg arr (kind : P.Array_kind.t) =
   | Naked_vec256s -> C.unboxed_vec256_array_length arr dbg
   | Naked_vec512s -> C.unboxed_vec512_array_length arr dbg
   | Naked_masks -> C.unboxed_mask_array_length arr dbg
-  | Immediates | Gc_ignorable_values | Values | Naked_floats | Unboxed_product _
-    ->
+  | Values _ | Naked_floats | Unboxed_product _ ->
     (* [Paddrarray] may be a lie sometimes, but we know for certain that the bit
        width of floats is equal to the machine word width (see flambda2.ml).
 
@@ -338,9 +336,20 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
     (load_kind : P.Array_load_kind.t) ~arr ~index =
   (* CR mshinwell: refactor this function in the same way as [block_load] *)
   match array_kind, load_kind with
-  | (Immediates | Gc_ignorable_values | Values | Unboxed_product _), Immediates
-    ->
-    C.int_array_ref arr index dbg
+  | (Values _ | Unboxed_product _), Values cls ->
+    (* A value that the GC can ignore is loaded as an integer, so that the
+       register holding it is not a root. Such a value may be a pointer to a
+       block outside the heap, which is then in a register of type [Int] rather
+       than [Static_block]; the GC ignores both. [C.get_field_computed] does the
+       same for the fields of blocks. *)
+    if Scannable.Class.is_gc_ignorable cls
+    then C.int_array_ref arr index dbg
+    else C.addr_array_ref arr index dbg
+  | Values cls, (Naked_vec128s | Naked_vec256s | Naked_vec512s)
+    when not (Scannable.Class.is_gc_ignorable cls) ->
+    Misc.fatal_error
+      "Attempted to load a SIMD vector from an array of values that the GC \
+       must scan."
   | ( (Naked_ints | Naked_int64s | Naked_nativeints),
       (Naked_ints | Naked_int64s | Naked_nativeints) ) ->
     C.unboxed_or_untagged_int_or_int64_or_nativeint_array_ref arr
@@ -350,9 +359,6 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
   | Unboxed_product _, (Naked_ints | Naked_int64s | Naked_nativeints) ->
     C.unboxed_or_untagged_int_or_int64_or_nativeint_array_ref arr
       ~array_index:index dbg
-  | ( (Immediates | Gc_ignorable_values | Values | Unboxed_product _),
-      (Gc_ignorable_values | Values) ) ->
-    C.addr_array_ref arr index dbg
   | Naked_floats, Naked_floats | Unboxed_product _, Naked_floats ->
     C.unboxed_float_array_ref Mutable ~block:arr ~index dbg
   | Naked_float32s, Naked_float32s -> C.unboxed_float32_array_ref arr index dbg
@@ -369,7 +375,7 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
   | Naked_int32s, Naked_int32s -> C.unboxed_int32_array_ref arr index dbg
   | Unboxed_product _, Naked_int32s ->
     C.unboxed_mutable_int32_unboxed_product_array_ref arr ~array_index:index dbg
-  | (Immediates | Naked_floats), Naked_vec128s ->
+  | (Values _ | Naked_floats), Naked_vec128s ->
     array_load_128 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
   | (Naked_ints | Naked_int64s | Naked_nativeints), Naked_vec128s ->
     array_load_128 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
@@ -390,7 +396,7 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
         | [Naked_vec128s; Naked_vec128s; Naked_vec128s; Naked_vec128s] ),
       Naked_vec128s ) ->
     array_load_128 ~ptr_out_of_heap:false ~dbg ~element_width_log2:4 arr index
-  | (Immediates | Naked_floats), Naked_vec256s ->
+  | (Values _ | Naked_floats), Naked_vec256s ->
     array_load_256 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
   | (Naked_ints | Naked_int64s | Naked_nativeints), Naked_vec256s ->
     array_load_256 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
@@ -406,7 +412,7 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
     array_load_256 ~ptr_out_of_heap:false ~dbg ~element_width_log2:5 arr index
   | Naked_vec256s, Naked_vec512s ->
     array_load_512 ~ptr_out_of_heap:false ~dbg ~element_width_log2:5 arr index
-  | (Immediates | Naked_floats), Naked_vec512s ->
+  | (Values _ | Naked_floats), Naked_vec512s ->
     array_load_512 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
   | (Naked_ints | Naked_int64s | Naked_nativeints), Naked_vec512s ->
     array_load_512 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
@@ -425,64 +431,51 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
   | ( ( Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
       | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
       | Naked_vec256s | Naked_vec512s | Naked_masks ),
-      (Gc_ignorable_values | Values) ) ->
+      Values _ ) ->
     Misc.fatal_errorf
       "Cannot use array load kind [Values] on naked number/vector arrays:@ %a"
       Debuginfo.print_compact dbg
-  | ( ( Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_vec128s | Naked_vec256s | Naked_vec512s
+      | Naked_masks ),
+      (Naked_ints | Naked_int64s | Naked_nativeints) )
+  | ( ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
       | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
       | Naked_vec256s | Naked_vec512s | Naked_masks ),
-      Immediates )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_int8s | Naked_int16s | Naked_int32s
-      | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ),
-      (Naked_ints | Naked_int64s | Naked_nativeints) )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s | Naked_ints
-      | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
       Naked_floats )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s | Naked_ints
-      | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_floats ),
+  | ( ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_floats ),
       Naked_masks ) ->
     Misc.fatal_errorf
       "Array reinterpret load operation (array kind %a, array ref kind %a) not \
        yet supported"
       P.Array_kind.print array_kind P.Array_load_kind.print load_kind
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats | Naked_ints
-      | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_ints | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_float32s )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+      | Naked_int16s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_int32s ) ->
     Misc.fatal_errorf
       "Array reinterpret loads with 32-bit load kinds are not supported:@ %a"
       Debuginfo.print_compact dbg
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_ints | Naked_int8s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_int16s ) ->
     Misc.fatal_errorf
       "Array reinterpret loads with 16-bit load kinds are not supported:@ %a"
       Debuginfo.print_compact dbg
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_ints | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_int8s ) ->
     Misc.fatal_errorf
       "Array reinterpret loads with 8-bit load kinds are not supported:@ %a"
       Debuginfo.print_compact dbg
-  | ( (Gc_ignorable_values | Values),
-      (Naked_vec128s | Naked_vec256s | Naked_vec512s) ) ->
-    Misc.fatal_error "Attempted to load a SIMD vector from a value array."
   | Naked_masks, (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
     Misc.fatal_errorf
       "Array reinterpret load from mask array to SIMD vector not supported:@ %a"
@@ -504,12 +497,17 @@ let addr_array_store init ~arr ~index ~new_value dbg =
 let array_set0 ~dbg (array_kind : P.Array_kind.t)
     (set_kind : P.Array_set_kind.t) ~arr ~index ~new_value =
   match array_kind, set_kind with
-  | ( (Immediates | Gc_ignorable_values | Values | Unboxed_product _),
-      (Immediates | Gc_ignorable_values) ) ->
-    C.int_array_set arr index new_value dbg
-  | (Immediates | Gc_ignorable_values | Values | Unboxed_product _), Values init
-    ->
-    addr_array_store init ~arr ~index ~new_value dbg
+  | (Values _ | Unboxed_product _), Values (cls, init) ->
+    (* The class is that of the values that the array may hold. A store needs no
+       write barrier if the GC can ignore all of them. *)
+    if Scannable.Class.is_gc_ignorable cls
+    then C.int_array_set arr index new_value dbg
+    else addr_array_store init ~arr ~index ~new_value dbg
+  | Values cls, (Naked_vec128s | Naked_vec256s | Naked_vec512s)
+    when not (Scannable.Class.is_gc_ignorable cls) ->
+    Misc.fatal_error
+      "Attempted to store a SIMD vector to an array of values that the GC must \
+       scan."
   | ( (Naked_ints | Naked_int64s | Naked_nativeints),
       (Naked_ints | Naked_int64s | Naked_nativeints) ) ->
     C.unboxed_or_untagged_int_or_int64_or_nativeint_array_set arr ~index
@@ -541,7 +539,7 @@ let array_set0 ~dbg (array_kind : P.Array_kind.t)
   | Unboxed_product _, Naked_int32s ->
     C.unboxed_mutable_int32_unboxed_product_array_set arr ~array_index:index
       ~new_value dbg
-  | (Immediates | Naked_floats), Naked_vec128s ->
+  | (Values _ | Naked_floats), Naked_vec128s ->
     array_set_128 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
       new_value
   | (Naked_ints | Naked_int64s | Naked_nativeints), Naked_vec128s ->
@@ -571,7 +569,7 @@ let array_set0 ~dbg (array_kind : P.Array_kind.t)
       Naked_vec128s ) ->
     array_set_128 ~ptr_out_of_heap:false ~dbg ~element_width_log2:4 arr index
       new_value
-  | (Immediates | Naked_floats), Naked_vec256s ->
+  | (Values _ | Naked_floats), Naked_vec256s ->
     array_set_256 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
       new_value
   | (Naked_ints | Naked_int64s | Naked_nativeints), Naked_vec256s ->
@@ -595,7 +593,7 @@ let array_set0 ~dbg (array_kind : P.Array_kind.t)
   | Naked_vec256s, Naked_vec512s ->
     array_set_512 ~ptr_out_of_heap:false ~dbg ~element_width_log2:5 arr index
       new_value
-  | (Immediates | Naked_floats), Naked_vec512s ->
+  | (Values _ | Naked_floats), Naked_vec512s ->
     array_set_512 ~ptr_out_of_heap:false ~dbg ~element_width_log2:3 arr index
       new_value
   | (Naked_ints | Naked_int64s | Naked_nativeints), Naked_vec512s ->
@@ -622,64 +620,51 @@ let array_set0 ~dbg (array_kind : P.Array_kind.t)
   | ( ( Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
       | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
       | Naked_vec256s | Naked_vec512s | Naked_masks ),
-      (Values _ | Gc_ignorable_values) ) ->
+      Values _ ) ->
     Misc.fatal_errorf
       "Cannot use array set kind [Values] on naked number/vector arrays:@ %a"
       Debuginfo.print_compact dbg
-  | ( ( Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_vec128s | Naked_vec256s | Naked_vec512s
+      | Naked_masks ),
+      (Naked_ints | Naked_int64s | Naked_nativeints) )
+  | ( ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
       | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
       | Naked_vec256s | Naked_vec512s | Naked_masks ),
-      Immediates )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_int8s | Naked_int16s | Naked_int32s
-      | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ),
-      (Naked_ints | Naked_int64s | Naked_nativeints) )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s | Naked_ints
-      | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
       Naked_floats )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_float32s | Naked_ints
-      | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_floats ),
+  | ( ( Values _ | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_floats ),
       Naked_masks ) ->
     Misc.fatal_errorf
       "Array reinterpret set operation (array kind %a, array ref kind %a) not \
        yet supported"
       P.Array_kind.print array_kind P.Array_set_kind.print set_kind
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats | Naked_ints
-      | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_ints | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_float32s )
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+      | Naked_int16s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_int32s ) ->
     Misc.fatal_errorf
       "Array reinterpret stores with 32-bit set kinds are not supported:@ %a"
       Debuginfo.print_compact dbg
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_ints | Naked_int8s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_int16s ) ->
     Misc.fatal_errorf
       "Array reinterpret stores with 16-bit set kinds are not supported:@ %a"
       Debuginfo.print_compact dbg
-  | ( ( Immediates | Gc_ignorable_values | Values | Naked_floats
-      | Naked_float32s | Naked_ints | Naked_int16s | Naked_int32s | Naked_int64s
-      | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-      | Naked_masks ),
+  | ( ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ),
       Naked_int8s ) ->
     Misc.fatal_errorf
       "Array reinterpret stores with 8-bit set kinds are not supported:@ %a"
       Debuginfo.print_compact dbg
-  | ( (Gc_ignorable_values | Values),
-      (Naked_vec128s | Naked_vec256s | Naked_vec512s) ) ->
-    Misc.fatal_error "Attempted to store a SIMD vector to a value array."
   | Naked_masks, (Naked_vec128s | Naked_vec256s | Naked_vec512s) ->
     Misc.fatal_errorf
       "Array reinterpret store from SIMD vector to mask array not supported:@ \
@@ -1216,7 +1201,7 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
     None, res, array_length ~dbg arg array_kind
   | Array_length Float_array_opt_dynamic ->
     (* See flambda2.ml (and comment in [array_length], above). *)
-    None, res, array_length ~dbg arg Values
+    None, res, array_length ~dbg arg (Values Lambda.any_value_class)
   | Bigarray_length { dimension } ->
     ( None,
       res,

@@ -116,9 +116,7 @@ end
 
 module Array_kind = struct
   type t =
-    | Immediates
-    | Gc_ignorable_values
-    | Values
+    | Values of Scannable.Class.t
     | Naked_floats
     | Naked_float32s
     | Naked_ints
@@ -135,11 +133,10 @@ module Array_kind = struct
 
   let rec print ppf t =
     match t with
-    | Immediates -> Format.pp_print_string ppf "Immediates"
-    | Gc_ignorable_values -> Format.pp_print_string ppf "Gc_ignorable_values"
+    | Values cls ->
+      Format.fprintf ppf "@[<hov 1>(Values@ %a)@]" Scannable.Class.print cls
     | Naked_floats -> Format.pp_print_string ppf "Naked_floats"
     | Naked_float32s -> Format.pp_print_string ppf "Naked_float32s"
-    | Values -> Format.pp_print_string ppf "Values"
     | Naked_ints -> Format.pp_print_string ppf "Naked_ints"
     | Naked_int8s -> Format.pp_print_string ppf "Naked_int8s"
     | Naked_int16s -> Format.pp_print_string ppf "Naked_int16s"
@@ -159,8 +156,7 @@ module Array_kind = struct
 
   let rec element_kinds t =
     match t with
-    | Immediates -> [K.With_subkind.tagged_immediate]
-    | Gc_ignorable_values | Values -> [K.With_subkind.any_value]
+    | Values cls -> [K.With_subkind.of_scannable_class cls]
     | Naked_floats -> [K.With_subkind.naked_float]
     | Naked_float32s -> [K.With_subkind.naked_float32]
     | Naked_ints -> [K.With_subkind.naked_immediate]
@@ -180,9 +176,7 @@ module Array_kind = struct
 
   let rec scannability_info t =
     match t with
-    | Immediates -> false, true
-    | Gc_ignorable_values -> false, true
-    | Values -> true, true
+    | Values cls -> Scannable.Class.may_be_heap_block cls, true
     | Naked_floats -> false, false
     | Naked_float32s -> false, false
     | Naked_ints -> false, false
@@ -217,22 +211,39 @@ module Array_kind = struct
 
   let rec width_in_scalars t =
     match t with
-    | Immediates | Gc_ignorable_values | Values | Naked_floats | Naked_float32s
-    | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-    | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-    | Naked_masks ->
+    | Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+    | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+    | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ->
       1
     | Unboxed_product kinds ->
       List.fold_left
         (fun width array_kind -> width + width_in_scalars array_kind)
         0 kinds
+
+  let erase_classes t ~values =
+    let values =
+      match scannability_info t with
+      | (_ : bool), true -> values
+      | (_ : bool), false ->
+        (* An unboxed product with a component that cannot be scanned has no
+           component that must be. *)
+        Lambda.gc_ignorable_or_null_class
+    in
+    let rec erase t =
+      match t with
+      | Values _ -> Values values
+      | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ->
+        t
+      | Unboxed_product kinds -> Unboxed_product (List.map erase kinds)
+    in
+    erase t
 end
 
 module Array_load_kind = struct
   type t =
-    | Immediates
-    | Gc_ignorable_values
-    | Values
+    | Values of Scannable.Class.t
     | Naked_floats
     | Naked_float32s
     | Naked_ints
@@ -248,9 +259,8 @@ module Array_load_kind = struct
 
   let print ppf t =
     match t with
-    | Immediates -> Format.pp_print_string ppf "Immediates"
-    | Gc_ignorable_values -> Format.pp_print_string ppf "Gc_ignorable_values"
-    | Values -> Format.pp_print_string ppf "Values"
+    | Values cls ->
+      Format.fprintf ppf "@[<hov 1>(Values@ %a)@]" Scannable.Class.print cls
     | Naked_floats -> Format.fprintf ppf "Naked_floats"
     | Naked_float32s -> Format.pp_print_string ppf "Naked_float32s"
     | Naked_ints -> Format.pp_print_string ppf "Naked_ints"
@@ -268,9 +278,7 @@ module Array_load_kind = struct
 
   let kind_of_loaded_value t =
     match t with
-    | Immediates -> Flambda_kind.With_subkind.tagged_immediate
-    | Gc_ignorable_values -> Flambda_kind.With_subkind.any_value
-    | Values -> Flambda_kind.With_subkind.any_value
+    | Values cls -> Flambda_kind.With_subkind.of_scannable_class cls
     | Naked_floats -> Flambda_kind.With_subkind.naked_float
     | Naked_float32s -> Flambda_kind.With_subkind.naked_float32
     | Naked_ints -> Flambda_kind.With_subkind.naked_immediate
@@ -283,13 +291,19 @@ module Array_load_kind = struct
     | Naked_vec256s -> Flambda_kind.With_subkind.naked_vec256
     | Naked_vec512s -> Flambda_kind.With_subkind.naked_vec512
     | Naked_masks -> Flambda_kind.With_subkind.naked_mask
+
+  let erase_class t =
+    match t with
+    | Values _ -> Values Lambda.any_value_class
+    | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+    | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+    | Naked_vec256s | Naked_vec512s | Naked_masks ->
+      t
 end
 
 module Array_set_kind = struct
   type t =
-    | Immediates
-    | Gc_ignorable_values
-    | Values of Init_or_assign.t
+    | Values of Scannable.Class.t * Init_or_assign.t
     | Naked_floats
     | Naked_float32s
     | Naked_ints
@@ -305,11 +319,9 @@ module Array_set_kind = struct
 
   let print ppf t =
     match t with
-    | Immediates -> Format.pp_print_string ppf "Immediates"
-    | Gc_ignorable_values -> Format.pp_print_string ppf "Gc_ignorable_values"
-    | Values init_or_assign ->
-      Format.fprintf ppf "@[<hov 1>(Values %a)@]" Init_or_assign.print
-        init_or_assign
+    | Values (cls, init_or_assign) ->
+      Format.fprintf ppf "@[<hov 1>(Values@ %a@ %a)@]" Scannable.Class.print cls
+        Init_or_assign.print init_or_assign
     | Naked_floats -> Format.fprintf ppf "Naked_floats"
     | Naked_float32s -> Format.pp_print_string ppf "Naked_float32s"
     | Naked_ints -> Format.pp_print_string ppf "Naked_ints"
@@ -327,9 +339,7 @@ module Array_set_kind = struct
 
   let kind_of_new_value t =
     match t with
-    | Immediates -> Flambda_kind.With_subkind.tagged_immediate
-    | Gc_ignorable_values -> Flambda_kind.With_subkind.any_value
-    | Values _ -> Flambda_kind.With_subkind.any_value
+    | Values (cls, _) -> Flambda_kind.With_subkind.of_scannable_class cls
     | Naked_floats -> Flambda_kind.With_subkind.naked_float
     | Naked_float32s -> Flambda_kind.With_subkind.naked_float32
     | Naked_ints -> Flambda_kind.With_subkind.naked_immediate
@@ -407,7 +417,7 @@ end
 
 module Duplicate_array_kind = struct
   type t =
-    | Immediates
+    | Tagged_ints
     | Values
     | Naked_floats of { length : Target_ocaml_int.t option }
     | Naked_float32s of { length : Target_ocaml_int.t option }
@@ -430,7 +440,7 @@ module Duplicate_array_kind = struct
 
   let print ppf t =
     match t with
-    | Immediates -> Format.pp_print_string ppf "Immediates"
+    | Tagged_ints -> Format.pp_print_string ppf "Tagged_ints"
     | Values -> Format.pp_print_string ppf "Values"
     | Naked_floats { length } -> print_length ppf "Naked_floats" length
     | Naked_float32s { length } -> print_length ppf "Naked_float32s" length
@@ -447,7 +457,7 @@ module Duplicate_array_kind = struct
 
   let compare t1 t2 =
     match t1, t2 with
-    | Immediates, Immediates | Values, Values -> 0
+    | Tagged_ints, Tagged_ints | Values, Values -> 0
     | Naked_floats { length = length1 }, Naked_floats { length = length2 }
     | Naked_float32s { length = length1 }, Naked_float32s { length = length2 }
     | Naked_ints { length = length1 }, Naked_ints { length = length2 }
@@ -462,8 +472,8 @@ module Duplicate_array_kind = struct
     | Naked_vec512s { length = length1 }, Naked_vec512s { length = length2 }
     | Naked_masks { length = length1 }, Naked_masks { length = length2 } ->
       Option.compare Target_ocaml_int.compare length1 length2
-    | Immediates, _ -> -1
-    | _, Immediates -> 1
+    | Tagged_ints, _ -> -1
+    | _, Tagged_ints -> 1
     | Values, _ -> -1
     | _, Values -> 1
     | Naked_floats _, _ -> -1
@@ -704,10 +714,10 @@ let reading_from_an_array (array_kind : Array_kind.t)
     (mutable_or_immutable : Mutability.t) : Effects_and_coeffects.t =
   let effects : Effects.t =
     match array_kind with
-    | Immediates | Values | Gc_ignorable_values | Naked_floats | Naked_float32s
-    | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-    | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-    | Naked_masks | Unboxed_product _ ->
+    | Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+    | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+    | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks
+    | Unboxed_product _ ->
       No_effects
   in
   let coeffects =
@@ -3155,8 +3165,38 @@ end = struct
     if not eligible
     then None
     else
+      (* Accesses to one array are built with element classes of different
+         precision. The class changes neither the length of an array nor the
+         value that a load returns, so it is erased here, for such accesses to
+         share an equation. *)
       let t =
-        match t with
+        match[@ocaml.warning "-fragile-match"] t with
+        | Unary (Array_length (Array_kind array_kind), arg) ->
+          Unary
+            ( Array_length
+                (Array_kind
+                   (Array_kind.erase_classes array_kind
+                      ~values:Lambda.any_value_class)),
+              arg )
+        | Binary (Array_load (array_kind, load_kind, mutability), arg1, arg2) ->
+          let values =
+            match load_kind with
+            | Naked_vec128s | Naked_vec256s | Naked_vec512s ->
+              (* Only an array of values that the GC can ignore may be loaded
+                 from as a vector. *)
+              Lambda.gc_ignorable_or_null_class
+            | Values _ | Naked_floats | Naked_float32s | Naked_ints
+            | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
+            | Naked_nativeints | Naked_masks ->
+              Lambda.any_value_class
+          in
+          Binary
+            ( Array_load
+                ( Array_kind.erase_classes array_kind ~values,
+                  Array_load_kind.erase_class load_kind,
+                  mutability ),
+              arg1,
+              arg2 )
         | Nullary _ | Unary _ | Binary _ | Ternary _ | Quaternary _ -> t
         | Variadic (prim, args) ->
           (* We can't recover subkind information from Flambda types, but
@@ -3169,7 +3209,21 @@ end = struct
             | Make_block (Values (tag, kinds), mutability, alloc_mode) ->
               let kinds = List.map K.With_subkind.erase_subkind kinds in
               Make_block (Values (tag, kinds), mutability, alloc_mode)
-            | Make_block ((Naked_floats | Mixed _), _, _) | Make_array _ -> prim
+            | Make_array (Values _, mutability, alloc_mode) ->
+              Make_array (Values Lambda.any_value_class, mutability, alloc_mode)
+            | Make_array (Unboxed_product _, _, _) ->
+              (* The classes of an unboxed product decide whether the GC scans
+                 the array, so they are kept. *)
+              prim
+            | Make_block ((Naked_floats | Mixed _), _, _)
+            | Make_array
+                ( ( Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+                  | Naked_int16s | Naked_int32s | Naked_int64s
+                  | Naked_nativeints | Naked_vec128s | Naked_vec256s
+                  | Naked_vec512s | Naked_masks ),
+                  _,
+                  _ ) ->
+              prim
           in
           Variadic (prim, args)
       in

@@ -168,9 +168,9 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
   | Pgenarray ->
     check_float_array_optimisation_enabled dbg "Pgenarray";
     Float_array_opt_dynamic
-  | Paddrarray -> Array_kind Values
-  | Pgcignorableaddrarray -> Array_kind Gc_ignorable_values
-  | Pintarray -> Array_kind Immediates
+  | Paddrarray -> Array_kind (Values L.any_value_class)
+  | Pgcignorableaddrarray -> Array_kind (Values L.gc_ignorable_or_null_class)
+  | Pintarray -> Array_kind (Values L.tagged_int_class)
   | Pfloatarray | Punboxedfloatarray Unboxed_float64 -> Array_kind Naked_floats
   | Punboxedfloatarray Unboxed_float32 -> Array_kind Naked_float32s
   | Punboxedoruntaggedintarray Untagged_int -> Array_kind Naked_ints
@@ -187,8 +187,8 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
     let rec convert_kind (kind : L.scannable_product_element_kind) :
         P.Array_kind.t =
       match kind with
-      | Pint_scannable -> Gc_ignorable_values
-      | Paddr_scannable -> Values
+      | Pint_scannable -> Values L.tagged_int_or_null_class
+      | Paddr_scannable -> Values L.any_value_class
       | Pproduct_scannable kinds ->
         Unboxed_product (List.map convert_kind kinds)
     in
@@ -197,7 +197,8 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         P.Array_kind.t =
       match kind with
-      | Pint_ignorable | Paddr_ignorable -> Gc_ignorable_values
+      | Pint_ignorable -> Values L.tagged_int_or_null_class
+      | Paddr_ignorable -> Values L.gc_ignorable_or_null_class
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -226,9 +227,7 @@ module Array_ref_kind = struct
   (* CR mshinwell/ncourant: just use [P.Array_ref_kind.t] if that can be
      engineered, and the same for the set kind. *)
   type no_float_array_opt =
-    | Immediates
-    | Gc_ignorable_values
-    | Values
+    | Values of Scannable.Class.t
     | Naked_floats
     | Naked_float32s
     | Naked_ints
@@ -258,10 +257,12 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
   | Pgenarray_ref mode ->
     check_float_array_optimisation_enabled dbg "Pgenarray_ref";
     Float_array_opt_dynamic_ref mode
-  | Paddrarray_ref -> Array_ref_kind (No_float_array_opt Values)
+  | Paddrarray_ref ->
+    Array_ref_kind (No_float_array_opt (Values L.any_value_class))
   | Pgcignorableaddrarray_ref ->
-    Array_ref_kind (No_float_array_opt Gc_ignorable_values)
-  | Pintarray_ref -> Array_ref_kind (No_float_array_opt Immediates)
+    Array_ref_kind (No_float_array_opt (Values L.gc_ignorable_or_null_class))
+  | Pintarray_ref ->
+    Array_ref_kind (No_float_array_opt (Values L.tagged_int_class))
   | Pfloatarray_ref mode -> Array_ref_kind (Naked_floats_to_be_boxed mode)
   | Punboxedfloatarray_ref Unboxed_float64 ->
     Array_ref_kind (No_float_array_opt Naked_floats)
@@ -290,8 +291,8 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
     let rec convert_kind (kind : L.scannable_product_element_kind) :
         Array_ref_kind.no_float_array_opt =
       match kind with
-      | Pint_scannable -> Gc_ignorable_values
-      | Paddr_scannable -> Values
+      | Pint_scannable -> Values L.tagged_int_or_null_class
+      | Paddr_scannable -> Values L.any_value_class
       | Pproduct_scannable kinds ->
         Unboxed_product (List.map convert_kind kinds)
     in
@@ -301,7 +302,8 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         Array_ref_kind.no_float_array_opt =
       match kind with
-      | Pint_ignorable | Paddr_ignorable -> Gc_ignorable_values
+      | Pint_ignorable -> Values L.tagged_int_or_null_class
+      | Paddr_ignorable -> Values L.gc_ignorable_or_null_class
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -326,9 +328,7 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
 let rec convert_unboxed_product_array_ref_kind
     (kind : Array_ref_kind.no_float_array_opt) : P.Array_kind.t =
   match kind with
-  | Immediates -> Immediates
-  | Values -> Values
-  | Gc_ignorable_values -> Gc_ignorable_values
+  | Values cls -> Values cls
   | Naked_floats -> Naked_floats
   | Naked_float32s -> Naked_float32s
   | Naked_ints -> Naked_ints
@@ -350,9 +350,7 @@ let convert_array_ref_kind_to_array_kind (array_ref_kind : Array_ref_kind.t) :
   | Naked_floats_to_be_boxed _ -> Naked_floats
   | No_float_array_opt nfo -> (
     match nfo with
-    | Values -> Values
-    | Gc_ignorable_values -> Gc_ignorable_values
-    | Immediates -> Immediates
+    | Values cls -> Values cls
     | Naked_floats -> Naked_floats
     | Naked_float32s -> Naked_float32s
     | Naked_ints -> Naked_ints
@@ -377,9 +375,7 @@ let convert_array_ref_kind_for_length dbg array_ref_kind :
     | Naked_floats_to_be_boxed _ -> Array_kind Naked_floats
     | No_float_array_opt nfo -> (
       match nfo with
-      | Values -> Array_kind Values
-      | Gc_ignorable_values -> Array_kind Gc_ignorable_values
-      | Immediates -> Array_kind Immediates
+      | Values cls -> Array_kind (Values cls)
       | Naked_floats -> Array_kind Naked_floats
       | Naked_float32s -> Array_kind Naked_float32s
       | Naked_ints -> Array_kind Naked_ints
@@ -399,8 +395,7 @@ let convert_array_ref_kind_for_length dbg array_ref_kind :
 
 module Array_set_kind = struct
   type no_float_array_opt =
-    | Values of P.Init_or_assign.t
-    | Gc_ignorable_values
+    | Values of Scannable.Class.t * P.Init_or_assign.t
     | Naked_floats
     | Naked_float32s
     | Naked_ints
@@ -424,6 +419,11 @@ type converted_array_set_kind =
   | Array_set_kind of Array_set_kind.t
   | Float_array_opt_dynamic_set of Alloc_mode.For_assignments.t
 
+(* [Lambda] gives no mode to a store into an array that the GC can ignore. Such
+   a store needs no write barrier, so the mode given here has no effect. *)
+let assignment_without_barrier : P.Init_or_assign.t =
+  Assignment Alloc_mode.For_assignments.heap
+
 let convert_array_set_kind dbg (kind : L.array_set_kind) :
     converted_array_set_kind =
   match kind with
@@ -433,10 +433,17 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
   | Paddrarray_set mode ->
     Array_set_kind
       (No_float_array_opt
-         (Values (Assignment (Alloc_mode.For_assignments.from_lambda mode))))
+         (Values
+            ( L.any_value_class,
+              Assignment (Alloc_mode.For_assignments.from_lambda mode) )))
   | Pgcignorableaddrarray_set ->
-    Array_set_kind (No_float_array_opt Gc_ignorable_values)
-  | Pintarray_set -> Array_set_kind (No_float_array_opt Gc_ignorable_values)
+    Array_set_kind
+      (No_float_array_opt
+         (Values (L.gc_ignorable_or_null_class, assignment_without_barrier)))
+  | Pintarray_set ->
+    Array_set_kind
+      (No_float_array_opt
+         (Values (L.tagged_int_class, assignment_without_barrier)))
   | Pfloatarray_set -> Array_set_kind Naked_floats_to_be_unboxed
   | Punboxedfloatarray_set Unboxed_float64 ->
     Array_set_kind (No_float_array_opt Naked_floats)
@@ -464,10 +471,12 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
   | Pgcscannableproductarray_set (mode, kinds) ->
     let rec convert_kind (kind : L.scannable_product_element_kind) :
         Array_set_kind.no_float_array_opt =
+      let init_or_assign : P.Init_or_assign.t =
+        Assignment (Alloc_mode.For_assignments.from_lambda mode)
+      in
       match kind with
-      | Pint_scannable -> Gc_ignorable_values
-      | Paddr_scannable ->
-        Values (Assignment (Alloc_mode.For_assignments.from_lambda mode))
+      | Pint_scannable -> Values (L.tagged_int_or_null_class, init_or_assign)
+      | Paddr_scannable -> Values (L.any_value_class, init_or_assign)
       | Pproduct_scannable kinds ->
         Unboxed_product (List.map convert_kind kinds)
     in
@@ -477,7 +486,10 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         Array_set_kind.no_float_array_opt =
       match kind with
-      | Pint_ignorable | Paddr_ignorable -> Gc_ignorable_values
+      | Pint_ignorable ->
+        Values (L.tagged_int_or_null_class, assignment_without_barrier)
+      | Paddr_ignorable ->
+        Values (L.gc_ignorable_or_null_class, assignment_without_barrier)
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -502,8 +514,7 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
 let rec convert_unboxed_product_array_set_kind
     (kind : Array_set_kind.no_float_array_opt) : P.Array_kind.t =
   match kind with
-  | Gc_ignorable_values -> Gc_ignorable_values
-  | Values _init_or_assign -> Values
+  | Values (cls, _init_or_assign) -> Values cls
   | Naked_floats -> Naked_floats
   | Naked_float32s -> Naked_float32s
   | Naked_ints -> Naked_ints
@@ -525,8 +536,7 @@ let convert_array_set_kind_to_array_kind (array_set_kind : Array_set_kind.t) :
   | Naked_floats_to_be_unboxed -> Naked_floats
   | No_float_array_opt nfo -> (
     match nfo with
-    | Gc_ignorable_values -> Gc_ignorable_values
-    | Values _ -> Values
+    | Values (cls, _) -> Values cls
     | Naked_floats -> Naked_floats
     | Naked_float32s -> Naked_float32s
     | Naked_ints -> Naked_ints
@@ -549,8 +559,7 @@ let convert_array_set_kind_for_length dbg array_set_kind :
   | Array_set_kind Naked_floats_to_be_unboxed -> Array_kind Naked_floats
   | Array_set_kind (No_float_array_opt nfo) -> (
     match nfo with
-    | Gc_ignorable_values -> Array_kind Gc_ignorable_values
-    | Values _ -> Array_kind Values
+    | Values (cls, _) -> Array_kind (Values cls)
     | Naked_floats -> Array_kind Naked_floats
     | Naked_float32s -> Array_kind Naked_float32s
     | Naked_ints -> Array_kind Naked_ints
@@ -580,7 +589,7 @@ let convert_array_kind_to_duplicate_array_kind dbg (kind : L.array_kind) :
     Float_array_opt_dynamic
   | Paddrarray -> Duplicate_array_kind Values
   | Pgcignorableaddrarray -> Duplicate_array_kind Values
-  | Pintarray -> Duplicate_array_kind Immediates
+  | Pintarray -> Duplicate_array_kind Tagged_ints
   | Pfloatarray | Punboxedfloatarray Unboxed_float64 ->
     Duplicate_array_kind (Naked_floats { length = None })
   | Punboxedfloatarray Unboxed_float32 ->
@@ -1129,15 +1138,16 @@ let array_vector_access_validity_condition array ~machine_width
     | Naked_vec128s -> 16
     | Naked_vec256s -> 32
     | Naked_vec512s -> 64
-    | Naked_floats | Immediates | Naked_ints | Naked_int64s | Naked_nativeints
+    | Values cls when not (Scannable.Class.is_gc_ignorable cls) ->
+      Misc.fatal_error
+        "Attempted to load/store a SIMD vector from/to an array of values that \
+         the GC must scan."
+    | Values _ | Naked_floats | Naked_ints | Naked_int64s | Naked_nativeints
     | Naked_masks ->
       8
     | Naked_int32s | Naked_float32s -> 4
     | Naked_int16s -> 2
     | Naked_int8s -> 1
-    | Gc_ignorable_values | Values ->
-      Misc.fatal_error
-        "Attempted to load/store a SIMD vector from/to a value array."
     | Unboxed_product _ ->
       (* CR mshinwell: support unboxed products involving vectors? *)
       Misc.fatal_error
@@ -1395,10 +1405,7 @@ let rec array_load_unsafe ~machine_width ~array ~index
     let rec unarize_kind (array_ref_kind : Array_ref_kind.no_float_array_opt) :
         Array_ref_kind.t list =
       match array_ref_kind with
-      | Immediates -> [Array_ref_kind.No_float_array_opt Immediates]
-      | Values -> [Array_ref_kind.No_float_array_opt Values]
-      | Gc_ignorable_values ->
-        [Array_ref_kind.No_float_array_opt Gc_ignorable_values]
+      | Values cls -> [Array_ref_kind.No_float_array_opt (Values cls)]
       | Naked_floats -> [Array_ref_kind.No_float_array_opt Naked_floats]
       | Naked_float32s -> [Array_ref_kind.No_float_array_opt Naked_float32s]
       | Naked_ints -> [Array_ref_kind.No_float_array_opt Naked_ints]
@@ -1433,15 +1440,13 @@ let rec array_load_unsafe ~machine_width ~array ~index
           array_ref_kind ~current_alloc_region ~current_region)
       (List.combine indexes unarized)
   | No_float_array_opt
-      (( Immediates | Gc_ignorable_values | Values | Naked_floats
-       | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s
-       | Naked_int64s | Naked_nativeints | Naked_vec128s | Naked_vec256s
-       | Naked_vec512s | Naked_masks ) as nfo) ->
+      (( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+       | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+       | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ) as nfo)
+    ->
     let array_load_kind : P.Array_load_kind.t =
       match nfo with
-      | Immediates -> Immediates
-      | Values -> Values
-      | Gc_ignorable_values -> Gc_ignorable_values
+      | Values cls -> Values cls
       | Naked_floats -> Naked_floats
       | Naked_float32s -> Naked_float32s
       | Naked_ints -> Naked_ints
@@ -1482,10 +1487,8 @@ let rec array_set_unsafe ~machine_width dbg ~array ~index array_kind
     let rec unarize_kind (array_set_kind : Array_set_kind.no_float_array_opt) :
         Array_set_kind.t list =
       match array_set_kind with
-      | Values init_or_assign ->
-        [Array_set_kind.No_float_array_opt (Values init_or_assign)]
-      | Gc_ignorable_values ->
-        [Array_set_kind.No_float_array_opt Gc_ignorable_values]
+      | Values (cls, init_or_assign) ->
+        [Array_set_kind.No_float_array_opt (Values (cls, init_or_assign))]
       | Naked_floats -> [Array_set_kind.No_float_array_opt Naked_floats]
       | Naked_float32s -> [Array_set_kind.No_float_array_opt Naked_float32s]
       | Naked_ints -> [Array_set_kind.No_float_array_opt Naked_ints]
@@ -1527,13 +1530,13 @@ let rec array_set_unsafe ~machine_width dbg ~array ~index array_kind
                array_set_kind ~new_values:[new_value])
            (List.combine indexes (List.combine unarized new_values))) ]
   | No_float_array_opt
-      (( Gc_ignorable_values | Values _ | Naked_floats | Naked_float32s
-       | Naked_ints | Naked_int8s | Naked_int16s | Naked_int32s | Naked_int64s
-       | Naked_nativeints | Naked_vec128s | Naked_vec256s | Naked_vec512s
-       | Naked_masks ) as nfo) -> (
+      (( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+       | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+       | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ) as nfo)
+    -> (
     match nfo with
-    | Values init_or_assign -> normal_case (Values init_or_assign) new_values
-    | Gc_ignorable_values -> normal_case Gc_ignorable_values new_values
+    | Values (cls, init_or_assign) ->
+      normal_case (Values (cls, init_or_assign)) new_values
     | Naked_floats -> normal_case Naked_floats new_values
     | Naked_float32s -> normal_case Naked_float32s new_values
     | Naked_ints -> normal_case Naked_ints new_values
@@ -1567,8 +1570,9 @@ let[@inline always] match_on_array_ref_kind dbg ~array array_ref_kind f :
       ( Unary (Is_flat_float_array, array),
         f P.Array_kind.Naked_floats
           (Array_ref_kind.Naked_floats_to_be_boxed mode),
-        f P.Array_kind.Values
-          (Array_ref_kind.No_float_array_opt Values : Array_ref_kind.t),
+        f (P.Array_kind.Values L.any_value_class)
+          (Array_ref_kind.No_float_array_opt (Values L.any_value_class)
+            : Array_ref_kind.t),
         (* There are never any unboxed products in this case, so we always have
            a singleton. *)
         [K.With_subkind.any_value] )
@@ -1585,8 +1589,9 @@ let[@inline always] match_on_array_set_kind dbg ~array array_set_kind f :
     If_then_else
       ( Unary (Is_flat_float_array, array),
         f P.Array_kind.Naked_floats Array_set_kind.Naked_floats_to_be_unboxed,
-        f P.Array_kind.Values
-          (Array_set_kind.No_float_array_opt (Values (Assignment mode))
+        f (P.Array_kind.Values L.any_value_class)
+          (Array_set_kind.No_float_array_opt
+             (Values (L.any_value_class, Assignment mode))
             : Array_set_kind.t),
         (* There are never any unboxed products in this case, so we always have
            a singleton. *)
@@ -2287,7 +2292,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       | [] ->
         [ Variadic
             ( Make_array
-                ( Values,
+                ( Values L.any_value_class,
                   Immutable,
                   Alloc_mode.For_allocations.heap
                     ~alloc_region:current_alloc_region ),
@@ -2300,7 +2305,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
               Variadic
                 ( Make_array (Naked_floats, mutability, mode),
                   List.map unbox_float args ),
-              Variadic (Make_array (Values, mutability, mode), args),
+              Variadic
+                (Make_array (Values L.any_value_class, mutability, mode), args),
               [K.With_subkind.any_value] ) ]))
   | Pmakearray_dynamic _, _
   | Parrayblit _, _
@@ -2606,7 +2612,10 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       H.Unary (Opaque_identity { middle_end_only = true; kind = K.value }, obj)
     in
     [ Binary
-        ( Array_load (Values, Values, convert_field_read_semantics sem),
+        ( Array_load
+            ( Values L.any_value_class,
+              Values L.any_value_class,
+              convert_field_read_semantics sem ),
           Prim obj,
           field ) ]
   | ( Psetfield_computed (imm_or_pointer, init_or_assign),
@@ -2616,28 +2625,24 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     let obj =
       H.Unary (Opaque_identity { middle_end_only = true; kind = K.value }, obj)
     in
-    let array_kind : P.Array_kind.t =
-      match imm_or_pointer with
-      | Immediate -> Immediates
-      | Gc_ignorable -> Gc_ignorable_values
-      | Pointer -> Values
+    let field_class =
+      L.scannable_class_of_immediate_or_pointer imm_or_pointer
     in
-    let array_set_kind : P.Array_set_kind.t =
-      match imm_or_pointer with
-      | Immediate -> Immediates
-      | Gc_ignorable -> Gc_ignorable_values
-      | Pointer -> Values (convert_init_or_assign init_or_assign)
-    in
-    [Ternary (Array_set (array_kind, array_set_kind), Prim obj, field, value)]
+    [ Ternary
+        ( Array_set
+            ( Values field_class,
+              Values (field_class, convert_init_or_assign init_or_assign) ),
+          Prim obj,
+          field,
+          value ) ]
   | Parraylength kind, [[arg]] -> (
     let array_kind = convert_array_kind_for_length dbg kind in
     let prim : H.expr_primitive = Unary (Array_length array_kind, arg) in
     match array_kind with
     | Array_kind
-        ( Immediates | Gc_ignorable_values | Values | Naked_floats
-        | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-        | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
-        | Naked_vec256s | Naked_vec512s | Naked_masks )
+        ( Values _ | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+        | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+        | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks )
     | Float_array_opt_dynamic ->
       [prim]
     | Array_kind (Unboxed_product _ as array_kind) ->
@@ -3305,10 +3310,11 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     (match machine_width with
     | Sixty_four -> ()
     | Thirty_two | Thirty_two_no_gc_tag_bit ->
-      Misc.fatal_error "[Pint_array_load_vec]: immediates must be 64 bits.");
+      Misc.fatal_error "[Pint_array_load_vec]: array elements must be 64 bits.");
+    (* The type of the array is not checked, so its elements can be null. *)
     [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
         ~current_region ~unsafe ~mode ~boxed ~vec_kind:(vec_kind size)
-        Immediates array ~index_kind index ]
+        (Values L.tagged_int_or_null_class) array ~index_kind index ]
   | ( Punboxed_int64_array_load_vec { size; unsafe; index_kind; mode; boxed },
       [[array]; [index]] ) ->
     [ array_like_load_vec ~dbg ~machine_width ~current_alloc_region
@@ -3356,10 +3362,11 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     (match machine_width with
     | Sixty_four -> ()
     | Thirty_two | Thirty_two_no_gc_tag_bit ->
-      Misc.fatal_error "[Pint_array_set_vec]: immediates must be 64 bits.");
+      Misc.fatal_error "[Pint_array_set_vec]: array elements must be 64 bits.");
+    (* The type of the array is not checked, so its elements can be null. *)
     [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
-        ~vec_kind:(vec_kind size) Immediates array ~index_kind index new_value
-    ]
+        ~vec_kind:(vec_kind size) (Values L.tagged_int_or_null_class) array
+        ~index_kind index new_value ]
   | ( Punboxed_int64_array_set_vec { size; unsafe; index_kind; boxed },
       [[array]; [index]; [new_value]] ) ->
     [ array_like_set_vec ~dbg ~machine_width ~unsafe ~boxed
