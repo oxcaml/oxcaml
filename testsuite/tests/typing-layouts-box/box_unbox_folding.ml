@@ -262,3 +262,228 @@ unbox_box_inherit_int8:
   sarq  $56, %rax
   ret
 |}]
+
+(* [box] and [unbox] agree with the dedicated primitives, so mixing them folds
+   in the same way, and a box made by one has the header of a box made by the
+   other. *)
+
+external box_float : float# -> float = "%box_float"
+external unbox_float : float -> float# = "%unbox_float"
+external tag_int : int# -> int = "%tag_int"
+external untag_int : int -> int# = "%untag_int"
+external tag_int8 : int8# -> int8 = "%tag_int8"
+external untag_int8 : int8 -> int8# = "%untag_int8"
+external tag_int16 : int16# -> int16 = "%tag_int16"
+external untag_int16 : int16 -> int16# = "%untag_int16"
+external box_vec128 : int64x2# -> int64x2 = "%box_vec128"
+external unbox_vec128 : int64x2 -> int64x2# = "%unbox_vec128"
+external box_vec256 : int64x4# -> int64x4 = "%box_vec256"
+external unbox_vec256 : int64x4 -> int64x4# = "%unbox_vec256"
+
+let unbox_float_of_box (x : float#) = unbox_float (box x)
+[%%expect_asm X86_64{|
+unbox_float_of_box:
+  ret
+|}]
+
+let unbox_of_box_float (x : float#) : float# = unbox (box_float x)
+[%%expect_asm X86_64{|
+unbox_of_box_float:
+  ret
+|}]
+
+(* CR box: allocates a fresh [float] instead of returning [x], as
+   [box_unbox_float] *)
+let box_of_unbox_float (x : float) : float = box (unbox_float x)
+[%%expect_asm X86_64{|
+box_of_unbox_float:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movq  $1277, -8(%rax)
+  vmovsd (%rbx), %xmm0
+  vmovsd %xmm0, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+(* CR box: allocates a fresh [float] instead of returning [x], as
+   [box_unbox_float] *)
+let box_float_of_unbox (x : float) = box_float (unbox x : float#)
+[%%expect_asm X86_64{|
+box_float_of_unbox:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $16, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movq  $1277, -8(%rax)
+  vmovsd (%rbx), %xmm0
+  vmovsd %xmm0, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+let untag_int_of_box (x : int#) = untag_int (box x)
+[%%expect_asm X86_64{|
+untag_int_of_box:
+  ret
+|}]
+
+let unbox_of_tag_int (x : int#) : int# = unbox (tag_int x)
+[%%expect_asm X86_64{|
+unbox_of_tag_int:
+  ret
+|}]
+
+(* CR box: redundant sign extension *)
+let untag_int8_of_box (x : int8#) = untag_int8 (box x)
+[%%expect_asm X86_64{|
+untag_int8_of_box:
+  salq  $56, %rax
+  sarq  $56, %rax
+  ret
+|}]
+
+(* CR box: redundant sign extension *)
+let unbox_of_tag_int8 (x : int8#) : int8# = unbox (tag_int8 x)
+[%%expect_asm X86_64{|
+unbox_of_tag_int8:
+  salq  $56, %rax
+  sarq  $56, %rax
+  ret
+|}]
+
+(* CR box: redundant sign extension *)
+let untag_int16_of_box (x : int16#) = untag_int16 (box x)
+[%%expect_asm X86_64{|
+untag_int16_of_box:
+  salq  $48, %rax
+  sarq  $48, %rax
+  ret
+|}]
+
+(* CR box: redundant sign extension *)
+let unbox_of_tag_int16 (x : int16#) : int16# = unbox (tag_int16 x)
+[%%expect_asm X86_64{|
+unbox_of_tag_int16:
+  salq  $48, %rax
+  sarq  $48, %rax
+  ret
+|}]
+
+(* CR box: does not fold, as [%unbox_vec128] does not see the contents of the
+   mutable block that [box] makes. *)
+let unbox_vec128_of_box (x : int64x2#) = unbox_vec128 (box x)
+[%%expect_asm X86_64{|
+unbox_vec128_of_box:
+  subq  $8, %rsp
+  subq  $24, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037929984, %rbx
+  movq  %rbx, -8(%rax)
+  vmovupd %xmm0, (%rax)
+  vmovupd (%rax), %xmm0
+  addq  $8, %rsp
+  ret
+|}]
+
+(* CR box: does not fold, as [unbox] is a mutable load. *)
+let unbox_of_box_vec128 (x : int64x2#) : int64x2# = unbox (box_vec128 x)
+[%%expect_asm X86_64{|
+unbox_of_box_vec128:
+  subq  $8, %rsp
+  subq  $24, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037929984, %rbx
+  movq  %rbx, -8(%rax)
+  vmovupd %xmm0, (%rax)
+  vmovupd (%rax), %xmm0
+  addq  $8, %rsp
+  ret
+|}]
+
+(* The box has the header of a boxed vector *)
+let box_of_unbox_vec128 (x : int64x2) : int64x2 = box (unbox_vec128 x)
+[%%expect_asm X86_64{|
+box_of_unbox_vec128:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $24, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037929984, %rdi
+  movq  %rdi, -8(%rax)
+  vmovupd (%rbx), %xmm0
+  vmovupd %xmm0, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+let box_vec128_of_unbox (x : int64x2) = box_vec128 (unbox x : int64x2#)
+[%%expect_asm X86_64{|
+box_vec128_of_unbox:
+  subq  $8, %rsp
+  movq  %rax, %rbx
+  subq  $24, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037929984, %rdi
+  movq  %rdi, -8(%rax)
+  vmovupd (%rbx), %xmm0
+  vmovupd %xmm0, (%rax)
+  addq  $8, %rsp
+  ret
+|}]
+
+(* CR box: does not fold, as for [unbox_vec128_of_box] *)
+let unbox_vec256_of_box (x : int64x4#) = unbox_vec256 (box x)
+[%%expect_asm X86_64{|
+unbox_vec256_of_box:
+  subq  $8, %rsp
+  subq  $40, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037932032, %rbx
+  movq  %rbx, -8(%rax)
+  vmovupd %ymm0, (%rax)
+  vmovupd (%rax), %ymm0
+  addq  $8, %rsp
+  ret
+|}]
+
+(* CR box: does not fold, as for [unbox_of_box_vec128] *)
+let unbox_of_box_vec256 (x : int64x4#) : int64x4# = unbox (box_vec256 x)
+[%%expect_asm X86_64{|
+unbox_of_box_vec256:
+  subq  $8, %rsp
+  subq  $40, %r15
+  cmpq  (%r14), %r15
+  jb    <hidden GC jump pad>
+.L0:
+  leaq  8(%r15), %rax
+  movabsq $72057594037932032, %rbx
+  movq  %rbx, -8(%rax)
+  vmovupd %ymm0, (%rax)
+  vmovupd (%rax), %ymm0
+  addq  $8, %rsp
+  ret
+|}]
