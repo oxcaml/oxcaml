@@ -9,11 +9,10 @@
 *)
 
 (* Each case declares a type named [probe] or, where it needs an expression,
-   binds a value named [probe] in a local function, and then calls
-   [test_probe_crossing ()]. That prints a table row for [probe]: what
-   [Ctype.crossing_of_ty] says it crosses at least, with [At_least_crosses],
-   and what it crosses at most, with [At_most_crosses], in addition to that,
-   and what it does not cross even at most.
+   binds a value named [probe] in a local function, and then prints a table
+   for [probe]: what [Ctype.crossing_of_ty] says it crosses at least, with
+   [At_least_crosses], and what it crosses at most, with [At_most_crosses], in
+   addition to that, and what it does not cross even at most.
 
    The test runs with and without [-no-ikinds]; the results should be the
    same. *)
