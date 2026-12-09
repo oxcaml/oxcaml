@@ -46,6 +46,8 @@ Error: The borrow_ operator must appear directly in a valid borrowing context:
        - On the right-hand side of a let binding
        - As the scrutinee of a pattern match
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
   let (y @ unique) = "hello" in
@@ -62,6 +64,8 @@ File "_", line 2, characters 10-19:
   The value is being borrowed
 File "_", lines 2-3, characters 2-14:
   during this borrow context
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -83,6 +87,8 @@ Error: The borrow_ operator must appear directly in a valid borrowing context:
        - As an argument to a function application
        - On the right-hand side of a let binding
        - As the scrutinee of a pattern match
+|}]
+[%%expect.type {|
 |}]
 
 (* the uniqueness analysis might pair a borrow with a borrowing context wider
@@ -116,6 +122,8 @@ File "_", line 2, characters 13-24:
 Error: This value is aliased because it is borrowed,
        but it is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 (* borrowed values are local and cannot escape *)
 let foo () =
@@ -131,6 +139,8 @@ File "_", line 2, characters 21-32:
 Error: This value is local because it is borrowed.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* borrowed values are local and cannot escape *)
 let foo () =
@@ -145,6 +155,8 @@ File "_", line 4, characters 4-5:
 Error: This value is local because it is borrowed.
        However, the highlighted expression is expected to be local to the parent region or global
          because it escapes the borrow region at file "<phrase_13>", lines 3-4, characters 4-5.
+|}]
+[%%expect.type {|
 |}]
 
 (* In the borrow region, you are not allowed to use the original value uniquely *)
@@ -166,6 +178,8 @@ File "_", line 2, characters 10-19:
 File "_", lines 2-4, characters 2-4:
   during this borrow context
 |}]
+[%%expect.type {|
+|}]
 
 (* borrowing is still counted even if you don't bind the borrowed value *)
 let foo () =
@@ -180,6 +194,8 @@ File "_", line 2, characters 10-19:
   The value is being borrowed
 File "_", lines 2-4, characters 2-4:
   during this borrow context
+|}]
+[%%expect.type {|
 |}]
 
 (* In the borrow region, you can use the original value as aliased *)
@@ -232,6 +248,8 @@ Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 File "_", line 2, characters 7-8:
 Warning 26 [unused-var]: unused variable y.
 |}]
+[%%expect.type {|
+|}]
 
 (* Typical usage - borrowed followed by unique is ok. *)
 let foo () =
@@ -255,6 +273,8 @@ let foo () =
 File "_", line 3, characters 24-25:
 Error: This value is local because it is borrowed.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let foo () =
@@ -289,6 +309,8 @@ File "_", line 2, characters 10-19:
 File "_", lines 2-4, characters 2-14:
   during this borrow context
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
   let x = "hello" in
@@ -320,6 +342,8 @@ Warning 26 [unused-var]: unused variable z.
 File "_", line 3, characters 31-32:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* CR-someday zqian: the following should be allowed by distinguishing stack region and ghost region *)
 let foo () =
@@ -339,6 +363,8 @@ Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be local to the parent region or global
          because it escapes the borrow region at file "<phrase_25>", lines 3-4, characters 4-19.
 |}]
+[%%expect.type {|
+|}]
 
 (* Borrowing in Texp_match/Texp_apply/Texp_let are very similar,
    there is no need to duplicate every test for each of them.
@@ -354,6 +380,8 @@ File "_", line 2, characters 8-17:
 Error: This value is aliased because it is borrowed,
        but it is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 (* borrowed values are local and cannot escape *)
 let foo () =
@@ -364,6 +392,8 @@ let foo () =
 File "_", line 3, characters 36-37:
 Error: This value is local because it is borrowed.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* During borrowing, you are not allowed to use the original value uniquely *)
@@ -378,6 +408,8 @@ File "_", line 2, characters 8-17:
   The value is being borrowed
 File "_", lines 2-3, characters 2-31:
   during this borrow context
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -394,6 +426,8 @@ File "_", line 2, characters 8-17:
   The value is being borrowed
 File "_", lines 2-3, characters 2-30:
   during this borrow context
+|}]
+[%%expect.type {|
 |}]
 
 (* but aliased use is fine *)
@@ -427,6 +461,8 @@ File "_", line 3, characters 28-29:
 File "_", line 3, characters 28-29:
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
+[%%expect.type {|
+|}]
 
 (* function application borrowing *)
 
@@ -441,6 +477,8 @@ File "_", line 3, characters 13-14:
 Error: This value is used here as unique, but it has already been used at:
 File "_", line 2, characters 21-22:
   
+|}]
+[%%expect.type {|
 |}]
 
 (* unless if you borrow it *)
@@ -465,6 +503,8 @@ Error: This value is borrowed here,
        but it has already been used as unique at:
 File "_", line 2, characters 13-14:
   
+|}]
+[%%expect.type {|
 |}]
 
 (* multiple borrowing is fine *)
@@ -494,6 +534,8 @@ File "_", line 2, characters 34-35:
 File "_", line 2, characters 34-35:
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
   let (x @ unique) = "hello" in
@@ -506,6 +548,8 @@ Error: This value is used here as unique, but it has already been used at:
 File "_", line 2, characters 49-50:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* borrowed values are aliased *)
 let foo () =
@@ -516,6 +560,8 @@ let foo () =
 File "_", line 2, characters 13-24:
 Error: This value is aliased because it is borrowed,
        but it is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 (* borrowed values are local and cannot escape *)
@@ -532,6 +578,8 @@ File "_", line 2, characters 21-32:
 Error: This value is local because it is borrowed.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* CR-soon zqian: The following should pass, once we distinguish stack region
 and ghost region, and allow functions to have "stack" as return mode. *)
@@ -545,6 +593,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it escapes the borrow region at file "<phrase_40>", line 2, characters 2-29.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
   let (x @ unique) = "hello" in
@@ -557,6 +607,8 @@ File "_", line 2, characters 21-32:
   The value is being borrowed
 File "_", line 2, characters 2-34:
   during this borrow context
+|}]
+[%%expect.type {|
 |}]
 
 (* Closing over borrowing *)
@@ -586,6 +638,8 @@ Error: This value is used here as unique,
 File "_", line 4, characters 24-35:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* Unique use is allowed after leaving the borrow region *)
 let foo () =
@@ -604,6 +658,8 @@ Error: This value is used here as unique,
        but it has already been borrowed in a closure that might be called later at:
 File "_", line 4, characters 24-35:
   
+|}]
+[%%expect.type {|
 |}]
 
 (* The function is local *)
@@ -645,6 +701,8 @@ Warning 26 [unused-var]: unused variable y.
 File "_", line 1, characters 10-19:
 Error: The value is once but expected to be many because it is to be borrowed.
 |}]
+[%%expect.type {|
+|}]
 
 let aliased_local_and_legacy_use (a @ aliased local) () = ();;
 let foo () =
@@ -665,6 +723,8 @@ Error: This value is local
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
+[%%expect.type {|
+|}]
 
 let rec foo x =
   let _ = foo (borrow_ x) in
@@ -684,6 +744,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it escapes the borrow region at file "<phrase_51>", line 1, characters 10-24.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
   let _ =
@@ -699,6 +761,8 @@ Error: The value y is local because it is borrowed.
          which is expected to be global because it is an allocation
          which is expected to be local to the parent region or global
          because it escapes the borrow region at file "<phrase_52>", lines 2-3, characters 4-17.
+|}]
+[%%expect.type {|
 |}]
 
 let foo () =
@@ -724,6 +788,8 @@ File "_", line 1, characters 10-21:
   The value is being borrowed
 File "_", lines 1-3, characters 2-21:
   during this borrow context
+|}]
+[%%expect.type {|
 |}]
 
 (* Borrowing a field, then using the parent as aliased *)

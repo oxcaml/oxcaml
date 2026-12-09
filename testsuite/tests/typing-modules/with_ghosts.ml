@@ -14,6 +14,8 @@ end with type c := <m : int >
 File "_", lines 1-2, characters 16-29:
 Error: The signature constrained by with has no component named c
 |}]
+[%%expect.type {|
+|}]
 
 
 module type s = sig
@@ -22,6 +24,8 @@ end with type ct := <m : int >
 [%%expect.error {|
 File "_", lines 1-2, characters 16-30:
 Error: The signature constrained by with has no component named ct
+|}]
+[%%expect.type {|
 |}]
 
 (** Check that we keep the same structure even after replacing a ghost item *)

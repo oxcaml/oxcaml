@@ -93,4 +93,6 @@ Error: This constructor has type [< inkind > `Nonlink ] inline_t
        is not compatible with type a = [< `Link | `Nonlink ]
        The second variant type is bound to $'a,
        it may not allow the tag(s) `Nonlink
+|}]
+[%%expect.type {|
 |}];;

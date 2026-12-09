@@ -9,6 +9,8 @@ type t = [ 'A_name | `Hi ]
 File "_", line 1, characters 11-18:
 Error:    The type 'A_name does not expand to a polymorphic variant type
 Hint: Did you mean `A_name?
+|}]
+[%%expect.type {|
 |}];;
 
 let f (x:'id_arg) = x
@@ -58,6 +60,8 @@ let x = X zeros
 File "_", line 1, characters 8-15:
 Error: Cannot create values of the private type (< next : int * 'a > as 'a) t
 |}]
+[%%expect.type {|
+|}]
 
 
 type ('a,'b) eq = Refl: ('a,'a) eq
@@ -70,6 +74,8 @@ Error: The value y has type a but an expression was expected of type t
        This instance of < m : int * 'a > as 'a is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 
 type t1 = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
@@ -81,6 +87,8 @@ Error: The value x has type t1 but an expression was expected of type t2
        The method m has type 'c. 'c * ('a * < m : 'c. 'b >) as 'b,
        but the expected method type was 'a. 'a * ('a * < m : 'a. 'd >) as 'd
        The universal variable 'a would escape its scope
+|}]
+[%%expect.type {|
 |}]
 
 (* #9739
@@ -100,6 +108,8 @@ Warning 26 [unused-var]: unused variable x.
 File "_", line 3, characters 26-27:
 Error: The constant 0 has type int but an expression was expected of type
          'a -> 'b
+|}]
+[%%expect.type {|
 |}]
 
 

@@ -16,7 +16,7 @@ val f :
 
 let _ = f ~b:pos_b ~a:pos_a ()
 [%%expect.type {|
-
+- : lexing_position * lexing_position
 |}]
 
 (* Partial application *)
@@ -36,7 +36,7 @@ val g :
 
 let _ = g ~b:pos_b ~a:pos_a ()
 [%%expect.type {|
-
+- : lexing_position * lexing_position * int
 |}]
 
 let h = fun ~(a:[%call_pos]) ~(b:int) () -> a, b
@@ -46,7 +46,7 @@ val h : a:[%call_pos] -> b:int -> unit -> lexing_position * int
 
 let _ = h ~b:0 ~a:pos_a ()
 [%%expect.type {|
-
+- : lexing_position * int
 |}]
 
 let k = fun ~(a:int) ~(a:[%call_pos])() -> a
@@ -60,10 +60,12 @@ File "_", line 1, characters 13-29:
 Error: The value Lexing.dummy_pos has type Lexing.position = lexing_position
        but an expression was expected of type int
 |}]
+[%%expect.type {|
+|}]
 
 let _ = k ~a:0 ~a:Lexing.dummy_pos ()
 [%%expect.type {|
-
+- : Lexing.position
 |}]
 
 (* Labels on source positions can't commute in definitions *)
@@ -73,6 +75,8 @@ File "_", line 1, characters 57-103:
 Error: This function should have type
          a:[%call_pos] -> b:[%call_pos] -> unit -> unit
        but its first argument is ~(b:[%call_pos]) instead of ~(a:[%call_pos])
+|}]
+[%%expect.type {|
 |}]
 
 (* Object system *)
@@ -106,6 +110,8 @@ Error: The class type b:[%call_pos] -> a:[%call_pos] -> unit -> object  end
        is not matched by the class type
          a:[%call_pos] -> b:[%call_pos] -> unit -> object  end
 |}]
+[%%expect.type {|
+|}]
 
 (* [%call_pos] is distinct from lexing_position *)
 class c :
@@ -122,5 +128,7 @@ Error: The class type
          a:lexing_position ->
          b:[%call_pos] ->
          unit -> object method x : lexing_position * lexing_position end
+|}]
+[%%expect.type {|
 |}]
 

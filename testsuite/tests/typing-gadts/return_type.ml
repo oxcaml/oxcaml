@@ -10,6 +10,8 @@ File "_", line 1, characters 16-17:
 Error: Constraints are not satisfied in this type.
        Type i should be an instance of 'a t
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = T : i t
 type 'a s = 'a t = T : i t
@@ -18,6 +20,8 @@ File "_", line 1, characters 23-26:
 Error: Constraints are not satisfied in this type.
        Type i t should be an instance of 'a s
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = T : i s
 and  'a s = 'a t
@@ -25,4 +29,6 @@ and  'a s = 'a t
 File "_", line 1, characters 16-19:
 Error: Constraints are not satisfied in this type.
        Type i s should be an instance of 'a t
+|}]
+[%%expect.type {|
 |}]

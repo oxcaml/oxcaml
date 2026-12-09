@@ -18,4 +18,6 @@ class foo =
 File "_", lines 1-5, characters 2-5:
 Error: This non-virtual class has undeclared virtual methods.
        The following methods were not declared : bar
+|}]
+[%%expect.type {|
 |}];;

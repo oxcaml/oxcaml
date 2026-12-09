@@ -20,6 +20,8 @@ Error: This type t_void = ('a : any) should be an instance of type
        But the layout of t_void must be a value layout
          because of the definition of value at file "<phrase_0>", line 1, characters 0-30.
 |}]
+[%%expect.type {|
+|}]
 
 (* Type_parameter *)
 type ('a : void) t = 'a value
@@ -30,6 +32,8 @@ Error: This type ('a : void) should be an instance of type ('b : value)
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
          because of the definition of value at file "<phrase_0>", line 1, characters 0-30.
+|}]
+[%%expect.type {|
 |}]
 
 (* Newtype_declaration *)
@@ -42,6 +46,8 @@ Error: This type a should be an instance of type ('a : value)
        But the layout of a must be a value layout
          because of the definition of value at file "<phrase_0>", line 1, characters 0-30.
 |}]
+[%%expect.type {|
+|}]
 
 (* Constructor_type_parameter *)
 type _ g = A : ('a: void) . 'a value -> unit g
@@ -53,6 +59,8 @@ Error: This type ('a : void) should be an instance of type ('b : value)
        But the layout of 'a must be a value layout
          because of the definition of value at file "<phrase_0>", line 1, characters 0-30.
 |}]
+[%%expect.type {|
+|}]
 
 (* Univar *)
 let f : ('a : void). 'a -> 'a value = assert false
@@ -63,6 +71,8 @@ Error: This type ('a : void) should be an instance of type ('b : value)
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be a value layout
          because of the definition of value at file "<phrase_0>", line 1, characters 0-30.
+|}]
+[%%expect.type {|
 |}]
 
 (* Type_variable *)
@@ -78,6 +88,8 @@ Error: This alias is bound to type 'a -> int
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (* Type_wildcard *)
 type t = 'a -> int as (_ : void)
@@ -90,4 +102,6 @@ Error: Bad layout annotation:
            because of the annotation on the wildcard _ at file "<phrase_7>", line 1, characters 27-31.
          Note: The kinds mutable_data, immutable_data, and sync_data have
          the layout value non_float.
+|}]
+[%%expect.type {|
 |}]

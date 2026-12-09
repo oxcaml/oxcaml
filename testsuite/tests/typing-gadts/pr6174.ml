@@ -8,4 +8,6 @@ let f : type a o. ((a -> o) -> o) t -> (a -> o) -> o =
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: The value x has type $0 but an expression was expected of type $1 = o
+|}]
+[%%expect.type {|
 |}];;

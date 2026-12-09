@@ -5,12 +5,18 @@
 
 type ('a : immutable_data) t
 type 'a u = 'a t
+[%%expect.type {|
+|}]
 
 type ('a : immutable_data) t
 type ('a : value) u = 'a t
+[%%expect.type {|
+|}]
 
 type ('a : immutable_data) t
 type 'a u = ('a * int) t
+[%%expect.type {|
+|}]
 
 (* Function types *)
 type t : immutable_data = int -> int
@@ -21,6 +27,8 @@ Error: The kind of type int -> int is value non_float mod aliased immutable
        But the kind of type int -> int must be a subkind of immutable_data
          because of the definition of t at file "<phrase_6>", line 1, characters 0-36.
 |}]
+[%%expect.type {|
+|}]
 
 type t : value mod contended
 external f : unit -> t @ contended = "%identity"
@@ -29,6 +37,8 @@ let _ : unit -> t = f
 File "_", line 1, characters 20-21:
 Error: The value f has type unit -> t @ contended
        but an expression was expected of type unit -> t
+|}]
+[%%expect.type {|
 |}]
 
 type t : value mod contended portable = { bar : exn * bool option * int option * t }
@@ -41,9 +51,13 @@ File "_", line 1, characters 0-48:
   The value f has no valid type if t/2 is shadowed.
 |}]
 type q : value mod contended portable = { foo : t }
+[%%expect.type {|
+|}]
 
 type ('a : any) t : value mod contended =
   { foo : ('b : any). 'b -> int }
+[%%expect.type {|
+|}]
 
 type 'witness wrap : value mod portable with 'witness =
   { dummy : 'witness }
@@ -70,6 +84,8 @@ module B : sig
 end = struct
   include Make_nonportable (A)
 end
+[%%expect.type {|
+|}]
 
 module Id(A : sig type t : value end) : sig type t : value = A.t end = struct
   type t = A.t
@@ -80,6 +96,8 @@ module M = struct
 end
 
 module S : sig type t : value mod portable end = Id(M)
+[%%expect.type {|
+|}]
 
 (* Example from Ben Peters *)
 
@@ -87,3 +105,5 @@ type 'a t : value mod portable with 'a @@ portable
 type t2 = A of int | B of t2 t
 type t3 : value mod portable = A of int | B of t2 t
 type t4 : value mod portable = t2
+[%%expect.type {|
+|}]

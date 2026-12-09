@@ -19,12 +19,16 @@ end = struct
   type t = unit
   let eq = Eq
 end
+[%%expect.type {|
+|}]
 
 (******************************************)
 
 (* This type used to cause an infinite loop between [Ctype.estimate_type_jkind]
    and [Jkind.normalize]. *)
 type 'a t = { f : 'b. 'b t }
+[%%expect.type {|
+|}]
 
 let rec v : 'a. 'a t = { f = v }
 let () = require_immutable_data v
@@ -39,6 +43,8 @@ Error: The value v has type 'a t but an expression was expected of type
        Note: I gave up trying to find the simplest kind for the first,
        as it is very large or deeply recursive.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : immutable_data = { f : 'b. 'b t }
 [%%expect.error {|
@@ -49,6 +55,8 @@ Error: The kind of type t is immutable_data with 'b. 'b t/2
          because of the annotation on the declaration of the type t.
        Note: I gave up trying to find the simplest kind for the first,
        as it is very large or deeply recursive.
+|}]
+[%%expect.type {|
 |}]
 
 (******************************************)
@@ -65,6 +73,8 @@ File "_", line 1, characters 8-9:
 
 type t = { foo : 'a. 'a ignore_type }
 let f (t : t) = require_immutable_data t
+[%%expect.type {|
+|}]
 
 (******************************************)
 
@@ -75,6 +85,8 @@ let f (t : t) =
   match Abs.eq with
   | Eq ->
     require_immutable_data t
+[%%expect.type {|
+|}]
 
 (******************************************)
 
@@ -88,8 +100,12 @@ Error: The kind of type t is immutable_data with 'a. 'a u
            immutable_data with (type : value) u
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 (******************************************)
 
 type 'a u = Foo of int [@@unboxed]
 type t : immutable_data = { foo : 'a. 'a u } [@@unboxed]
+[%%expect.type {|
+|}]

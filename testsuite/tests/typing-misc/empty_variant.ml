@@ -3,17 +3,27 @@
 *)
 
 (* empty variant *)
-type t = |;;
+type t = |
+[%%expect.type {|
+|}];;
 
-let f (x:t) = match x with _ -> .;;
+let f (x:t) = match x with _ -> .
+[%%expect.type {|
+|}];;
 
 type m = A of t | B of int * t | C of {g:t}
+[%%expect.type {|
+|}]
 
 let g (x:m) =
   match x with
   | A _ | B _ | C _ -> .
+[%%expect.type {|
+|}]
 
 let f : t option -> int = function None -> 3
+[%%expect.type {|
+|}]
 
 type nothing = |
 type ('a, 'b, 'c) t = | A of 'a | B of 'b | C of 'c
@@ -40,6 +50,8 @@ File "_", lines 4-5, characters 8-18:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: C ()
 |}]
+[%%expect.type {|
+|}]
 
 type nothing = |
 type 'b t = A | B of 'b | C
@@ -56,4 +68,6 @@ let g (x:nothing t) = match x with A -> ()
 File "_", line 1, characters 22-42:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: C
+|}]
+[%%expect.type {|
 |}]

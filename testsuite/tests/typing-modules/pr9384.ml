@@ -14,6 +14,8 @@ Error: Destructive substitutions are not supported for constrained
        types (other than when replacing a type constructor with 
        a type constructor with the same arguments).
 |}]
+[%%expect.type {|
+|}]
 
 type foo = { foo : 'a. ([< `A] as 'a) -> 'a }
 
@@ -25,6 +27,8 @@ File "_", line 1, characters 20-46:
 Error: Destructive substitutions are not supported for constrained 
        types (other than when replacing a type constructor with 
        a type constructor with the same arguments).
+|}]
+[%%expect.type {|
 |}]
 
 type bar = { bar : 'a. ([< `A] as 'a) -> 'a }

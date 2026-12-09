@@ -4,13 +4,14 @@
 
 open Set.Make(String)
 [%%expect.type {|
-
 |}]
 
 let e = empty
 [%%expect.error {|
 File "_", line 1, characters 8-13:
 Error: Unbound value empty
+|}]
+[%%expect.type {|
 |}]
 
 open struct
@@ -19,12 +20,16 @@ end
 [%%expect.error {|
 File "_", line 1, characters 10-19:
 Error: Unbound value singleton
+|}]
+[%%expect.type {|
 |}];;
 
 elements (union x (of_list ["a"; "b"]))
 [%%expect.error {|
 File "_", line 1, characters 0-8:
 Error: Unbound value elements
+|}]
+[%%expect.type {|
 |}]
 
 let f =
@@ -41,6 +46,8 @@ Warning 26 [unused-var]: unused variable e2.
 [%%expect.error {|
 File "_", line 6, characters 3-4:
 Error: Unbound value e
+|}]
+[%%expect.type {|
 |}]
 
 module type S = sig
@@ -59,7 +66,6 @@ val hd : 'a -> unit
 
 open (List : sig val map : ('a -> 'b) -> 'a list -> 'b list end)
 [%%expect.type {|
-
 |}]
 
 let l = map succ [0;1;2;3]
@@ -73,10 +79,14 @@ let () = hd l
 File "_", line 1, characters 12-13:
 Error: Unbound value l
 |}]
+[%%expect.type {|
+|}]
 
 let y = map succ []
 [%%expect.error {|
 File "_", line 1, characters 8-11:
 Error: Unbound value map
 Hint:   Did you mean max?
+|}]
+[%%expect.type {|
 |}]

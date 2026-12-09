@@ -25,6 +25,8 @@ Error: This pattern matches values of type
        but a pattern was expected which matches values of type
          ($0, $0 * insert, visit_action) context
        The type constructor $0 would escape its scope
+|}]
+[%%expect.type {|
 |}];;
 
 let vexpr (type visit_action)
@@ -39,6 +41,8 @@ Error: This pattern matches values of type
        but a pattern was expected which matches values of type
          ($'a, $'a * insert, visit_action) context
        The type constructor $'a would escape its scope
+|}]
+[%%expect.type {|
 |}];;
 
 let vexpr (type result) (type visit_action)

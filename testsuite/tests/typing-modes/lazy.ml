@@ -17,6 +17,8 @@ Error: This value is local
        but is expected to be global
          because it is a lazy expression and thus needs to be allocated on the heap.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ local) =
     lazy (let _ = x in ())
@@ -27,6 +29,8 @@ Error: The value x is local to the parent region
          because it is used inside the lazy expression at file "<phrase_2>", line 1, characters 4-26
          which is expected to be global
          because lazy expressions always need to be allocated on the heap.
+|}]
+[%%expect.type {|
 |}]
 
 (* For simplicity, we also require them to be [unyielding]. *)
@@ -39,6 +43,8 @@ Error: The value x is yielding
          because it is used inside the lazy expression at file "<phrase_3>", line 1, characters 4-26
          which is expected to be unyielding
          because lazy expressions always need to be allocated on the heap.
+|}]
+[%%expect.type {|
 |}]
 
 (* lazy expression is constructed as global *)
@@ -64,6 +70,8 @@ let foo () =
 File "_", line 2, characters 17-18:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
     let l = lazy (let x @ shareable = fun x -> x in x) in
@@ -72,6 +80,8 @@ let foo () =
 File "_", line 2, characters 17-18:
 Error: This value is shareable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
     let l = lazy (let x @ corruptible = fun x -> x in x) in
@@ -79,6 +89,8 @@ let foo () =
 [%%expect.error {|
 File "_", line 2, characters 17-18:
 Error: This value is corruptible but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -149,6 +161,8 @@ let foo (x @ shareable) =
 File "_", line 2, characters 29-30:
 Error: This value is shareable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* corruptible lazy gives corruptible result *)
 let foo (x @ corruptible) =
@@ -158,6 +172,8 @@ let foo (x @ corruptible) =
 File "_", line 2, characters 29-30:
 Error: This value is corruptible but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* Nonportable lazy gives nonportable result *)
 let foo (x @ nonportable) =
@@ -166,6 +182,8 @@ let foo (x @ nonportable) =
 [%%expect.error {|
 File "_", line 2, characters 29-30:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* forcing a lazy is not concurrency-safe; therefore, we require uncontended
@@ -179,6 +197,8 @@ Error: This value is contended
        but is expected to be uncontended
          because it is a lazy value being forced.
 |}]
+[%%expect.type {|
+|}]
 
 (* as above, but with shared *)
 let foo (x @ shared) =
@@ -190,6 +210,8 @@ Error: This value is shared
        but is expected to be uncontended
          because it is a lazy value being forced.
 |}]
+[%%expect.type {|
+|}]
 
 (* as above, but with corrupted *)
 let foo (x @ corrupted) =
@@ -200,6 +222,8 @@ File "_", line 2, characters 6-12:
 Error: This value is corrupted
        but is expected to be uncontended
          because it is a lazy value being forced.
+|}]
+[%%expect.type {|
 |}]
 
 (* stdlib's [Lazy.force] is a special case of lazy pattern *)

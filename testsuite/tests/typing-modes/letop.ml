@@ -25,6 +25,8 @@ let foo () =
 File "_", line 1, characters 13-32:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
     let* a = Some "hello"
@@ -33,6 +35,8 @@ let foo () =
 [%%expect.error {|
 File "_", line 2, characters 13-32:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* Bindings are avialable as legacy *)
@@ -47,6 +51,8 @@ Error: This value is nonportable
          which is nonportable.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
     let* a = Some (fun x -> x)
@@ -58,6 +64,8 @@ Error: This value is nonportable
          because it is an element of the tuple at file "<phrase_6>", line 1, characters 4-8
          which is nonportable.
        However, the highlighted expression is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Body required to be legacy *)
@@ -71,6 +79,8 @@ let foo () =
 File "_", line 3, characters 8-27:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* The whole letop is available as legacy *)
 let foo () =
@@ -81,4 +91,6 @@ let foo () =
 [%%expect.error {|
 File "_", lines 1-4, characters 17-5:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]

@@ -21,3 +21,5 @@ Error: The type of this class,
        contains the non-generalizable type variable(s): '_weak1.
        (see manual section 6.1.2)
 |}]
+[%%expect.type {|
+|}]

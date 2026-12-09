@@ -18,12 +18,16 @@ File "_", line 1, characters 40-54:
 Error: Type a addr is not a subtype of ab addr
        The first variant type does not allow tag(s) `B
 |}]
+[%%expect.type {|
+|}]
 
 let narrow_addr (x : ab addr) : a addr = (x :> a addr)
 [%%expect.error {|
 File "_", line 1, characters 41-54:
 Error: Type ab addr is not a subtype of a addr
        The second variant type does not allow tag(s) `B
+|}]
+[%%expect.type {|
 |}]
 
 (* [addr_imm] is covariant *)
@@ -39,6 +43,8 @@ File "_", line 1, characters 53-70:
 Error: Type ab addr_imm is not a subtype of a addr_imm
        Type ab = [ `A | `B ] is not a subtype of a = [ `A ]
        The second variant type does not allow tag(s) `B
+|}]
+[%%expect.type {|
 |}]
 
 (*****************)
@@ -56,6 +62,8 @@ Error: The kind of type 'a addr is
            value_or_null mod everything & bits64 mod everything
          because of the definition of t at file "<phrase_6>", line 1, characters 0-59.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : value_or_null & bits64 mod everything = 'a addr_imm
 [%%expect.error {|
@@ -69,6 +77,8 @@ Error: The kind of type 'a addr_imm is
        But the kind of type 'a addr_imm must be a subkind of 
            value_or_null mod everything & bits64 mod everything
          because of the definition of t at file "<phrase_7>", line 1, characters 0-63.
+|}]
+[%%expect.type {|
 |}]
 
 (* Upper and lower bounds using an abstract type *)
@@ -214,6 +224,8 @@ File "_", line 1, characters 42-43:
 Error: This variant pattern is expected to have type t
        There is no constructor C within type t
 |}]
+[%%expect.type {|
+|}]
 
 (***************)
 (* Type errors *)
@@ -226,6 +238,8 @@ File "_", line 1, characters 9-16:
 Error: This pattern matches values of type 'a addr
        but a pattern was expected which matches values of type int addr_imm
 |}]
+[%%expect.type {|
+|}]
 
 let bad (addr_imm_ x : int addr) = x
 [%%expect.error {|
@@ -233,12 +247,16 @@ File "_", line 1, characters 9-20:
 Error: This pattern matches values of type 'a addr_imm
        but a pattern was expected which matches values of type int addr
 |}]
+[%%expect.type {|
+|}]
 
 let bad = function addr_ x | addr_imm_ x -> x
 [%%expect.error {|
 File "_", line 1, characters 29-40:
 Error: This pattern matches values of type 'a addr_imm
        but a pattern was expected which matches values of type 'b addr
+|}]
+[%%expect.type {|
 |}]
 
 (* Address patterns only match addresses *)
@@ -248,12 +266,16 @@ File "_", line 1, characters 9-16:
 Error: This pattern matches values of type 'a addr
        but a pattern was expected which matches values of type int ref
 |}]
+[%%expect.type {|
+|}]
 
 let bad (addr_imm_ x : int ref) = x
 [%%expect.error {|
 File "_", line 1, characters 9-20:
 Error: This pattern matches values of type 'a addr_imm
        but a pattern was expected which matches values of type int ref
+|}]
+[%%expect.type {|
 |}]
 
 (* The type of the value at an address must match the inner pattern *)
@@ -263,12 +285,16 @@ File "_", line 1, characters 15-27:
 Error: This pattern matches values of type string
        but a pattern was expected which matches values of type int
 |}]
+[%%expect.type {|
+|}]
 
 let bad (addr_imm_ (x : string) : int addr_imm) = x
 [%%expect.error {|
 File "_", line 1, characters 19-31:
 Error: This pattern matches values of type string
        but a pattern was expected which matches values of type int
+|}]
+[%%expect.type {|
 |}]
 
 (***********)
@@ -309,6 +335,8 @@ Error: This definition has type 'b addr -> unit which is less general than
          because it's the type of the value at an address
          in an address pattern.
 |}]
+[%%expect.type {|
+|}]
 
 let bad : ('a : any). 'a addr_imm -> unit = fun (addr_imm_ _) -> ()
 [%%expect.error {|
@@ -320,6 +348,8 @@ Error: This definition has type 'b addr_imm -> unit
        But the layout of 'a must be representable
          because it's the type of the value at an address
          in an address pattern.
+|}]
+[%%expect.type {|
 |}]
 
 type t_any : any
@@ -338,6 +368,8 @@ Error: This pattern matches values of type 'a addr
          because it's the type of the value at an address
          in an address pattern.
 |}]
+[%%expect.type {|
+|}]
 
 let bad (addr_imm_ _ : t_any addr_imm) = ()
 [%%expect.error {|
@@ -349,6 +381,8 @@ Error: This pattern matches values of type 'a addr_imm
        But the layout of t_any must be representable
          because it's the type of the value at an address
          in an address pattern.
+|}]
+[%%expect.type {|
 |}]
 
 (* Sort variable inference *)
@@ -366,6 +400,8 @@ Error: The value a has type int64_u addr
        But the layout of int64_u must be a sublayout of bits32
          because of the definition of get at file "<phrase_78>", line 1, characters 10-39.
 |}]
+[%%expect.type {|
+|}]
 
 module M = struct
   let get a = match a with addr_imm_ x -> x
@@ -380,6 +416,8 @@ Error: The value a has type int64_u addr_imm
          because it is the primitive type int64_u.
        But the layout of int64_u must be a sublayout of bits32
          because of the definition of get at file "<phrase_79>", line 1, characters 10-43.
+|}]
+[%%expect.type {|
 |}]
 
 (***************************************)
@@ -407,6 +445,8 @@ Error: This value is local to the parent region
          which is local to the parent region.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let ok_local (a : string addr_imm @ local) : string @ local =
   match a with
@@ -432,6 +472,8 @@ Error: This value is nonportable
          which is nonportable.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_shareable (a : (unit -> unit) addr_imm @ shareable) =
   match a with
@@ -442,6 +484,8 @@ Error: This value is shareable
          because it is the value at the address at file "<phrase_91>", line 2, characters 4-15
          which is shareable.
        However, the highlighted expression is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 let bad_corruptible (a : (unit -> unit) addr_imm @ corruptible) =
@@ -454,6 +498,8 @@ Error: This value is corruptible
          which is corruptible.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_contended (a : int ref addr_imm @ contended) =
   match a with
@@ -464,6 +510,8 @@ Error: This value is contended
          because it is the value at the address at file "<phrase_93>", line 2, characters 4-15
          which is contended.
        However, the highlighted expression is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 let bad_shared (a : int ref addr_imm @ shared) =
@@ -476,6 +524,8 @@ Error: This value is shared
          which is shared.
        However, the highlighted expression is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_corrupted (a : int ref addr_imm @ corrupted) =
   match a with
@@ -486,6 +536,8 @@ Error: This value is corrupted
          because it is the value at the address at file "<phrase_95>", line 2, characters 4-15
          which is corrupted.
        However, the highlighted expression is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 let bad_read (a : int ref addr_imm @ read) =
@@ -499,6 +551,8 @@ Error: This value is read
        However, the highlighted expression is expected to be write or read_write
          because its mutable field contents is being written.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_immutable (a : int ref addr_imm @ immutable) =
   match a with
@@ -511,6 +565,8 @@ Error: This value is immutable
        However, the highlighted expression is expected to be read or read_write
          because its mutable field contents is being read.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_yielding (a : (unit -> unit) addr_imm @ yielding) =
   match a with
@@ -521,6 +577,8 @@ Error: This value is yielding
          because it is the value at the address at file "<phrase_98>", line 2, characters 4-15
          which is yielding.
        However, the highlighted expression is expected to be unyielding.
+|}]
+[%%expect.type {|
 |}]
 
 let ok_once (a : 'a addr_imm @ once) =
@@ -579,6 +637,8 @@ Error: This value is contended
        but is expected to be shared or uncontended
          because the value it points to is being read.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_corrupted (a : int addr @ corrupted) =
   match a with
@@ -588,6 +648,8 @@ File "_", line 2, characters 4-11:
 Error: This value is corrupted
        but is expected to be shared or uncontended
          because the value it points to is being read.
+|}]
+[%%expect.type {|
 |}]
 
 let ok_shared (a : int addr @ shared) =
@@ -607,6 +669,8 @@ Error: This value is immutable
        but is expected to be read or read_write
          because the value it points to is being read.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_write (a : int addr @ write) =
   match a with
@@ -616,6 +680,8 @@ File "_", line 2, characters 4-11:
 Error: This value is write
        but is expected to be read or read_write
          because the value it points to is being read.
+|}]
+[%%expect.type {|
 |}]
 
 let ok_read (a : int addr @ read) =
@@ -637,6 +703,8 @@ Error: This value is local to the parent region
          which is local to the parent region.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_once (a : (unit -> unit) addr @ once) =
   match a with
@@ -647,6 +715,8 @@ Error: This value is once
          because it is the value at the address at file "<phrase_112>", line 2, characters 4-11
          which is once.
        However, the highlighted expression is expected to be many.
+|}]
+[%%expect.type {|
 |}]
 
 let ok_many (a : (unit -> unit) addr @ many) =
@@ -665,6 +735,8 @@ Error: This value is aliased
          because it is the value (with some modality) at the address at file "<phrase_114>", line 2, characters 4-11.
        However, the highlighted expression is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_yielding (a : (unit -> unit) addr @ yielding) =
   match a with
@@ -676,6 +748,8 @@ Error: This value is yielding
          which is yielding.
        However, the highlighted expression is expected to be unyielding.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_unforkable (a : (unit -> unit) addr @ unforkable) =
   match a with
@@ -686,6 +760,8 @@ Error: This value is unforkable
          because it is the value at the address at file "<phrase_116>", line 2, characters 4-11
          which is unforkable.
        However, the highlighted expression is expected to be forkable.
+|}]
+[%%expect.type {|
 |}]
 
 (* ...but otherwise has the mode of the address *)
@@ -706,6 +782,8 @@ Error: This value is nonportable
          which is nonportable.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let bad_shared (a : int ref addr @ shared) =
   match a with
@@ -716,6 +794,8 @@ Error: This value is shared
          because it is the value at the address at file "<phrase_119>", line 2, characters 4-11
          which is shared.
        However, the highlighted expression is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 let bad_read (a : int ref addr @ read) =
@@ -728,6 +808,8 @@ Error: This value is read
          which is read.
        However, the highlighted expression is expected to be write or read_write
          because its mutable field contents is being written.
+|}]
+[%%expect.type {|
 |}]
 
 (**************)
@@ -761,6 +843,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 30-31:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* ...in separate matches on the same address *)
 let unique_use_in_separate_matches (a : bytes addr_imm @ unique) =
@@ -771,6 +855,8 @@ File "_", line 2, characters 42-43:
 Error: This value is used here, but it has already been used as unique at:
 File "_", line 1, characters 42-43:
   
+|}]
+[%%expect.type {|
 |}]
 
 (* ...in separate branches *)
@@ -807,6 +893,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 1, characters 47-48:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* Using both the value at a unique immutable address and the address
    uniquely *)
@@ -819,6 +907,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 1, characters 42-43:
   
 |}]
+[%%expect.type {|
+|}]
 
 let unique_addr_then_use (a : bytes addr_imm @ unique) =
   use_unique_addr_imm a;
@@ -828,6 +918,8 @@ File "_", line 2, characters 42-43:
 Error: This value is used here, but it has already been used as unique at:
 File "_", line 1, characters 22-23:
   
+|}]
+[%%expect.type {|
 |}]
 
 let unique_use_and_as_alias (a : bytes addr_imm @ unique) =
@@ -839,6 +931,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 36-37:
   
 |}]
+[%%expect.type {|
+|}]
 
 let unique_use_and_let_alias (a : bytes addr_imm @ unique) =
   let a' = a in
@@ -849,6 +943,8 @@ File "_", line 3, characters 43-44:
 Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 42-43:
   
+|}]
+[%%expect.type {|
 |}]
 
 (* Using the value at nested unique immutable addresses uniquely *)
@@ -869,6 +965,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 1, characters 54-55:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* An aliased immutable address gives an aliased value *)
 let unique_use_aliased (a : bytes addr_imm @ aliased) =
@@ -881,6 +979,8 @@ Error: This value is aliased
          which is aliased.
        However, the highlighted expression is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 (* The value at a mutable address is always aliased *)
 let unique_use_mut (a : bytes addr @ unique) =
@@ -891,6 +991,8 @@ File "_", line 2, characters 26-27:
 Error: This value is aliased
          because it is the value (with some modality) at the address at file "<phrase_138>", line 2, characters 4-11.
        However, the highlighted expression is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 (* Using a unique mutable address uniquely after matching on it *)
@@ -905,6 +1007,8 @@ Error: This value is used here as unique,
 File "_", line 2, characters 10-11:
   
 |}]
+[%%expect.type {|
+|}]
 
 let unique_addr_imm_after_match (a : int addr_imm @ unique) =
   match a with
@@ -916,6 +1020,8 @@ Error: This value is used here as unique,
        but it has already been used in a constant pattern at:
 File "_", line 2, characters 14-15:
   
+|}]
+[%%expect.type {|
 |}]
 (*************)
 (* Linearity *)
@@ -947,6 +1053,8 @@ Error: This value is used here,
 File "_", line 2, characters 19-20:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* ...in separate matches on the same address *)
 let once_use_in_separate_matches (a : (unit -> unit) addr_imm @ once) =
@@ -958,6 +1066,8 @@ Error: This value is used here,
        but it is defined as once and has already been used at:
 File "_", line 1, characters 31-32:
   
+|}]
+[%%expect.type {|
 |}]
 
 (* ...in separate branches *)
@@ -979,6 +1089,8 @@ Error: This value is used here,
 File "_", line 1, characters 31-32:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* The value at a many immutable address is many *)
 let many_use_twice (a : (unit -> unit) addr_imm @ many) =
@@ -998,6 +1110,8 @@ Error: This value is used here,
        but it is defined as once and has already been used at:
 File "_", line 2, characters 15-16:
   
+|}]
+[%%expect.type {|
 |}]
 
 (* The value at a many mutable address is many *)
@@ -1107,6 +1221,8 @@ let bad (a : empty Lazy.t) = match a with lazy _ -> .
 File "_", line 1, characters 42-48:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: lazy _
+|}]
+[%%expect.type {|
 |}]
 
 (****************)

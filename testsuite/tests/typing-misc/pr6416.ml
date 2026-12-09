@@ -31,6 +31,8 @@ Error: Signature mismatch:
        File "<phrase_0>", line 3, characters 4-21: Expected declaration
        File "<phrase_0>", line 6, characters 8-9: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module N = struct
   type t= A
@@ -60,6 +62,8 @@ Error: Signature mismatch:
        File "<phrase_1>", line 2, characters 16-31: Expected declaration
        File "<phrase_1>", line 3, characters 20-35: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module K = struct
   module type s
@@ -86,6 +90,8 @@ File "<phrase_2>", line 4, characters 6-19:
   Definition of module type s/1
 File "<phrase_2>", line 1, characters 2-15:
   Definition of module type s/2
+|}]
+[%%expect.type {|
 |}]
 
 module L = struct
@@ -119,6 +125,8 @@ Error: Signature mismatch:
        File "<phrase_3>", line 2, characters 16-33: Expected declaration
        File "<phrase_3>", line 5, characters 6-23: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module O = struct
   module type s
@@ -151,6 +159,8 @@ Error: Signature mismatch:
        File "<phrase_4>", line 3, characters 16-43: Expected declaration
        File "<phrase_4>", line 4, characters 38-39: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module P = struct
   module type a
@@ -179,6 +189,8 @@ Error: Signature mismatch:
        File "<phrase_5>", line 3, characters 18-45: Expected declaration
        File "<phrase_5>", line 4, characters 27-28: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Q = struct
   class a = object method m = () end
@@ -206,6 +218,8 @@ File "<phrase_6>", line 4, characters 4-74:
 File "<phrase_6>", line 1, characters 2-36:
   Definition of class type a/2
 |}]
+[%%expect.type {|
+|}]
 
 module R = struct
   class type a = object method m: unit end
@@ -231,6 +245,8 @@ File "<phrase_7>", line 4, characters 4-29:
   Definition of class type a/1
 File "<phrase_7>", line 1, characters 2-42:
   Definition of class type a/2
+|}]
+[%%expect.type {|
 |}]
 
 module S = struct
@@ -277,6 +293,8 @@ Error: Signature mismatch:
        File "<phrase_9>", line 8, characters 2-8:
          Definition of type t/2
 |}]
+[%%expect.type {|
+|}]
 ;;
 
 module rec M: sig type t type a = M.t end  =
@@ -299,6 +317,8 @@ Error: Signature mismatch:
          Definition of module M/2
        File "<phrase_10>", line 1, characters 25-37: Expected declaration
        File "<phrase_10>", line 1, characters 43-55: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -334,6 +354,8 @@ Error: Signature mismatch:
          Definition of type t/4
        File "<phrase_15>", line 1, characters 14-37: Expected declaration
        File "<phrase_15>", line 1, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (** Check interaction with no-alias-deps *)

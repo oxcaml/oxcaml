@@ -35,6 +35,8 @@ Error: This value is nonportable but is expected to be portable.
 Hint: All arguments of the constructor Nonportable
 must cross this axis to use it in this position.
 |}]
+[%%expect.type {|
+|}]
 
 let (foo @ portable) () =
     match x with
@@ -67,6 +69,8 @@ Error: This value is nonportable
          because it is contained (via constructor Nonportable) in the value at file "<phrase_8>", line 1, characters 10-25
          which is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let (foo @ portable) () =
     raise (Portable ())
@@ -90,6 +94,8 @@ let (foo @ portable) () =
 File "_", line 2, characters 33-44:
 Error: This constructor is at mode nonportable, but expected to be at mode portable.
 Hint: all argument types must mode-cross for rebinding to succeed.
+|}]
+[%%expect.type {|
 |}]
 
 (* Rebinding with crossing types succeeds. *)
@@ -119,6 +125,8 @@ File "_", line 2, characters 4-16:
 Error: This value is nonportable but is expected to be portable.
 Hint: All arguments of the constructor SemiPortable
 must cross this axis to use it in this position.
+|}]
+[%%expect.type {|
 |}]
 
 exception Uncontended of unit
@@ -163,6 +171,8 @@ Error: This value is contended
          which is expected to be portable.
        However, the highlighted expression is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let (foo @ portable) () =
     raise (Uncontended ())
@@ -187,6 +197,8 @@ Error: This value is contended
 Hint: All arguments of the constructor Contended
 must cross this axis to use it in this position.
 |}]
+[%%expect.type {|
+|}]
 
 (* rebinding counts as usage *)
 let (foo @ portable) () =
@@ -198,6 +210,8 @@ let (foo @ portable) () =
 File "_", line 2, characters 31-40:
 Error: This constructor is at mode contended, but expected to be at mode uncontended.
 Hint: all argument types must mode-cross for rebinding to succeed.
+|}]
+[%%expect.type {|
 |}]
 
 let (bar @ portable) () =
@@ -228,6 +242,8 @@ File "_", line 2, characters 6-17:
 Error: This value is stateful but is expected to be stateless.
 Hint: All arguments of the constructor StatefulFun
 must cross this axis to use it in this position.
+|}]
+[%%expect.type {|
 |}]
 
 let (foo @ stateless) f =
@@ -263,6 +279,8 @@ Error: This value is immutable
        However, the highlighted expression is expected to be write or read_write
          because its mutable field contents is being written.
 |}]
+[%%expect.type {|
+|}]
 
 let (foo @ stateless) () =
     let x = {contents = 0} in
@@ -277,6 +295,8 @@ Error: This value is writing
        However, the highlighted expression is expected to be stateless
          because it is contained (via constructor StatefulFun) in the value at file "<phrase_36>", line 3, characters 10-25
          which is expected to be stateless.
+|}]
+[%%expect.type {|
 |}]
 
 (* visibility axis *)
@@ -307,6 +327,8 @@ Error: This value is immutable
        However, the highlighted expression is expected to be write or read_write
          because its mutable field contents is being written.
 |}]
+[%%expect.type {|
+|}]
 
 let (foo @ stateless) f =
     try f () with
@@ -319,6 +341,8 @@ Error: This value is immutable
        However, the highlighted expression is expected to be write or read_write
          because its mutable field contents is being written.
 |}]
+[%%expect.type {|
+|}]
 
 let (foo @ stateless) () =
     raise (ReadWriteRef {contents = 0})
@@ -330,6 +354,8 @@ Error: This value is immutable
        However, the highlighted expression is expected to be read_write.
 Hint: All arguments of the constructor ReadWriteRef
 must cross this axis to use it in this position.
+|}]
+[%%expect.type {|
 |}]
 
 let (foo @ stateless) () =
@@ -354,6 +380,8 @@ Error: This value is contended
          because it is used inside the function at file "<phrase_47>", line 1, characters 21-29
          which is expected to be portable.
        However, the highlighted expression is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 module type S = sig
@@ -393,7 +421,7 @@ val bar : (unit -> string) -> string
 
 let _ = bar foo
 [%%expect.type {|
-
+- : string
 |}]
 
 (* Regression test for internal ticket 6242. *)
@@ -431,4 +459,6 @@ Error: Signature mismatch:
        However, the second is portable.
        File "<phrase_55>", line 1, characters 2-24: Expected declaration
        File "<phrase_55>", line 4, characters 6-10: Actual declaration
+|}]
+[%%expect.type {|
 |}]

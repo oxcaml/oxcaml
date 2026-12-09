@@ -95,6 +95,8 @@ Error: The value b has type b8a but an expression was expected of type
        But the layout of b8a must be a sublayout of bits8
          because of the definition of f at file "<phrase_4>", line 1, characters 2-68.
 |}]
+[%%expect.type {|
+|}]
 
 (* Unifies [bits8 addressable = x], then [bits8 addressable = x] *)
 module type Check_unswapped = module type of struct
@@ -124,6 +126,8 @@ Error: The value b has type b8 but an expression was expected of type
          because of the definition of b8 at file "<phrase_2>", line 1, characters 0-15.
        But the layout of b8 must be a sublayout of bits8 addressable
          because of the definition of f at file "<phrase_0>", line 1, characters 2-68.
+|}]
+[%%expect.type {|
 |}]
 
 (** Inclusion checks with [addressable] **)
@@ -177,6 +181,8 @@ Error: Signature mismatch:
        File "<phrase_11>", line 4, characters 4-41: Expected declaration
        File "<phrase_11>", line 2, characters 4-53: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* incomplete -- commits to [x = bits8] instead of [x = bits8 addressable] *)
 module type Inclusion_incomplete = module type of struct
@@ -207,6 +213,8 @@ Error: Signature mismatch:
          because of the definition of g at file "<phrase_12>", line 2, characters 4-62.
        File "<phrase_12>", line 4, characters 4-71: Expected declaration
        File "<phrase_12>", line 2, characters 4-62: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* fine -- we choose [x = bits8] anyway *)

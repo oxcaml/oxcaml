@@ -21,6 +21,8 @@ let b (x @ nonportable) = use_portable (M.id x)
 File "_", line 1, characters 39-47:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -64,4 +66,6 @@ let unpack_annotated_witness () =
 [%%expect.error {|
 File "_", line 6, characters 14-15:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]

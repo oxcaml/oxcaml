@@ -22,6 +22,8 @@ Error: This constructor has type [> `Left of unit ]
          [< `Left of int | `Right of int ]
        Types for tag `Left are incompatible
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = [
@@ -70,4 +72,6 @@ Error: Signature mismatch:
        Types for tag `BB are incompatible
        File "<phrase_2>", line 6, characters 2-16: Expected declaration
        File "<phrase_2>", line 13, characters 4-5: Actual declaration
+|}]
+[%%expect.type {|
 |}]

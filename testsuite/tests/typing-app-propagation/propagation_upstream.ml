@@ -17,6 +17,8 @@ let _ = (id A : t), (id A : s)
 File "_", line 1, characters 9-13:
 Error: This expression has type s but an expression was expected of type t
 |}]
+[%%expect.type {|
+|}]
 
 (* Coercing an application result still eliminates optional arguments. *)
 
@@ -24,7 +26,6 @@ let with_optional x ?(opt = 0) () = x + opt
 let h : unit -> int = with_optional 1
 let () = assert (h () = 1)
 [%%expect.type {|
-
 |}]
 
 (* Propagation must not introduce coercion into a pair component here. *)
@@ -42,4 +43,6 @@ Error: This expression has type (?opt:int -> int -> int) * int
        The first argument is labeled ?opt,
        but an unlabeled argument was expected
 Hint: This function application is partial, maybe some arguments are missing.
+|}]
+[%%expect.type {|
 |}]

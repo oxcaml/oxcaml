@@ -46,6 +46,8 @@ Error: Signature mismatch:
        File "<phrase_2>", line 1, characters 2-23: Expected declaration
        File "<phrase_2>", line 3, characters 2-26: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = <[<[int]> expr -> <[int]> expr]> expr

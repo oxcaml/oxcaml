@@ -24,6 +24,8 @@ Error: This pattern matches values of type t_any_mod_separable
        But the layout of t_any_mod_separable must be representable
          because we must know concretely how to pass a function argument.
 |}]
+[%%expect.type {|
+|}]
 
 type t = { x : t_any_mod_separable }
 [%%expect.type {|
@@ -38,6 +40,8 @@ Error: Record element types must have a representable layout.
          because of the definition of t_any_mod_separable at file "<phrase_1>", line 1, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because it's the type of a field in a record being projected from.
+|}]
+[%%expect.type {|
 |}]
 
 (* Unrepresentable type is allowed in a signature *)
@@ -68,6 +72,8 @@ Error: This expression has type t_any_mod_separable
          because of the definition of t_any_mod_separable at file "<phrase_1>", line 1, characters 0-44.
        But the layout of t_any_mod_separable must be representable
          because we must know concretely how to return a function result.
+|}]
+[%%expect.type {|
 |}]
 
 (* [value_or_null] is representable *)
@@ -136,6 +142,8 @@ Error: This type t_any should be an instance of type ('a : any separable)
        But the layout of t_any must be a sublayout of any separable
          because of the definition of id_any_mod_separable at file "<phrase_17>", line 1, characters 0-55.
 |}]
+[%%expect.type {|
+|}]
 
 module M (X : sig type t : any end) : sig type t : any mod separable end = X
 [%%expect.error {|
@@ -155,6 +163,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_24>", line 1, characters 42-68.
        File "<phrase_24>", line 1, characters 42-68: Expected declaration
        File "<phrase_24>", line 1, characters 18-30: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* [value] is a sublayout of [value_or_null] *)
@@ -180,6 +190,8 @@ Error: This type t_value_or_null should be an instance of type ('a : value)
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of id_value at file "<phrase_19>", line 1, characters 0-31.
 |}]
+[%%expect.type {|
+|}]
 
 module M (X : sig type t : value_or_null end) : sig type t : value end = X
 [%%expect.error {|
@@ -196,6 +208,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_28>", line 1, characters 52-66.
        File "<phrase_28>", line 1, characters 52-66: Expected declaration
        File "<phrase_28>", line 1, characters 18-40: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* [value] is a sublayout of [any mod separable] *)
@@ -222,6 +236,8 @@ Error: This type t_value_or_null should be an instance of type
        But the layout of t_value_or_null must be a sublayout of any separable
          because of the definition of id_any_mod_separable at file "<phrase_17>", line 1, characters 0-55.
 |}]
+[%%expect.type {|
+|}]
 
 module M (X : sig type t : value_or_null end) : sig type t : any mod separable end = X
 [%%expect.error {|
@@ -241,6 +257,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_32>", line 1, characters 52-78.
        File "<phrase_32>", line 1, characters 52-78: Expected declaration
        File "<phrase_32>", line 1, characters 18-40: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* [value_or_null] is a sublayout of [any] *)
@@ -281,6 +299,8 @@ Error: This type t_any_mod_separable should be an instance of type
        But the layout of t_any_mod_separable must be a value layout
          because of the definition of id_value at file "<phrase_19>", line 1, characters 0-31.
 |}]
+[%%expect.type {|
+|}]
 
 module M (X : sig type t : any mod separable end) : sig type t : value end = X
 [%%expect.error {|
@@ -298,6 +318,8 @@ Error: Signature mismatch:
        File "<phrase_38>", line 1, characters 56-70: Expected declaration
        File "<phrase_38>", line 1, characters 18-44: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* [any mod separable] is not a sublayout of [value_or_null] *)
 
@@ -310,6 +332,8 @@ Error: This type t_any_mod_separable should be an instance of type
          because of the definition of t_any_mod_separable at file "<phrase_1>", line 1, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
          because of the definition of id_value_or_null at file "<phrase_18>", line 1, characters 0-47.
+|}]
+[%%expect.type {|
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : value_or_null end = X
@@ -331,6 +355,8 @@ Error: Signature mismatch:
        File "<phrase_40>", line 1, characters 56-78: Expected declaration
        File "<phrase_40>", line 1, characters 18-44: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* [any mod separable] is not a sublayout of [bits64] (and presumably similar jkinds) *)
 
@@ -343,6 +369,8 @@ Error: This type t_any_mod_separable should be an instance of type
          because of the definition of t_any_mod_separable at file "<phrase_1>", line 1, characters 0-44.
        But the layout of t_any_mod_separable must be a sublayout of bits64
          because of the definition of id_bits64 at file "<phrase_20>", line 1, characters 0-33.
+|}]
+[%%expect.type {|
 |}]
 
 module M (X : sig type t : any mod separable end) : sig type t : bits64 end = X
@@ -363,6 +391,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_42>", line 1, characters 56-71.
        File "<phrase_42>", line 1, characters 56-71: Expected declaration
        File "<phrase_42>", line 1, characters 18-44: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* The meet of [any mod separable] and [value_or_null] is [value] *)
@@ -385,6 +415,8 @@ Error: This type t_value_or_null should be an instance of type ('a : value)
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t1 at file "<phrase_44>", line 1, characters 0-71.
 |}]
+[%%expect.type {|
+|}]
 
 type should_fail = t_any_mod_separable t1
 [%%expect.error {|
@@ -395,6 +427,8 @@ Error: This type t_any_mod_separable should be an instance of type
          because of the definition of t_any_mod_separable at file "<phrase_1>", line 1, characters 0-44.
        But the layout of t_any_mod_separable must be a value layout
          because of the definition of t1 at file "<phrase_44>", line 1, characters 0-71.
+|}]
+[%%expect.type {|
 |}]
 
 (* let-rec allows [value_or_null] *)

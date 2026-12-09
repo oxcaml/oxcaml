@@ -21,5 +21,7 @@ let f : type env a. (env, a) typ -> (env, a) typ -> int = fun ta tb ->
 File "_", line 5, characters 5-6:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: (Tint, Tvar Zero)
+|}]
+[%%expect.type {|
 |}];;
 (* let x = f Tint (Tvar Zero) ;; *)

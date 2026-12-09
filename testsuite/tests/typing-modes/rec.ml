@@ -46,6 +46,8 @@ Error: The value x is local to the parent region
          because it is used inside the function at file "<phrase_1>", lines 1-2, characters 16-15
          which is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* for mixed definitions, the other axes are not constrained. *)
 let te (x) =

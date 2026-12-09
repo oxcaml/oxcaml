@@ -52,6 +52,8 @@ let local_arg_bad (type a) (w : a dom) (g : a) (s : string @ local) =
 File "_", line 3, characters 11-12:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 type _ cross = Int : int cross | Str : string cross
 
@@ -70,6 +72,8 @@ let escapes (type a) (w : a cross) (x : a @ local) : a @ global =
 [%%expect.error {|
 File "_", line 3, characters 11-12:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 type packed = P : (int -> int) -> packed

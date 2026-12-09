@@ -28,6 +28,8 @@ Error: This value is local
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+|}]
 
 let f x =
     let #(_, x) : _ =
@@ -44,6 +46,8 @@ Error: This value is local
        However, the highlighted expression is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]
 
 let f e0 (e1 @ local) =
@@ -67,6 +71,8 @@ let f e0 (e1 @ local) =
 File "_", line 2, characters 42-44:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let f e0 (e1 @ local) =
     match #(e0, e1) with
@@ -74,6 +80,8 @@ let f e0 (e1 @ local) =
 [%%expect.error {|
 File "_", line 2, characters 45-47:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f e0 (e1 @ local) =
@@ -89,6 +97,8 @@ Error: This value is local
          which is local to the parent region.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let f e0 (e1 @ local) =
     match #(e0, e1) with
@@ -100,6 +110,8 @@ Error: This value is local to the parent region
          because it is a tuple that contains the expression at file "<phrase_11>", line 1, characters 16-18
          which is local to the parent region.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -139,6 +151,8 @@ Error: This value is local
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+|}]
 
 let f e0 (e1 @ local) =
     match #(e0, e1) with
@@ -160,6 +174,8 @@ Error: This value is local to the parent region
          which is local to the parent region.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let f b e0 (e1 @ local) (e @ local)=
     match if b then #(e0, e1) else e with
@@ -170,6 +186,8 @@ Error: This value is local to the parent region
          because it is an element of the tuple at file "<phrase_17>", line 1, characters 35-36
          which is local to the parent region.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f b e0 (e1 @ local) e2 e3 =
@@ -193,6 +211,8 @@ let f b e0 (e1 @ local) e2 e3 =
 File "_", line 2, characters 42-44:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let f b e0 (e1 @ local) e2 e3 =
     match if b then #(e0, e1) else #(e2, e3) with
@@ -200,6 +220,8 @@ let f b e0 (e1 @ local) e2 e3 =
 [%%expect.error {|
 File "_", line 2, characters 45-47:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* An unboxed tuple is not an allocation, but a regular tuple is *)
@@ -227,4 +249,6 @@ Error: This value is local
        However, the highlighted expression is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]

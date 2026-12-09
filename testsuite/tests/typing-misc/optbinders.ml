@@ -26,6 +26,8 @@ File "_", line 1, characters 41-60:
 Error: The universal type variable 'a cannot be generalized: it is bound to
        int.
 |}]
+[%%expect.type {|
+|}]
 
 (* with the usual caveat for row variables *)
 module type Row = sig val poly : 'a 'b . ([> `Foo of int] as 'a) * 'b end
@@ -34,6 +36,8 @@ module type NotRow = sig val poly : 'a 'b . (int as 'a) * 'b end
 File "_", line 1, characters 36-60:
 Error: The universal type variable 'a cannot be generalized: it is bound to
        int.
+|}]
+[%%expect.type {|
 |}]
 
 (* If present, the quantifier must quantify all variables *)
@@ -81,4 +85,6 @@ type 'a t =
 [%%expect.error {|
 File "_", line 3, characters 15-17:
 Error: The type variable 'a is unbound in this type declaration.
+|}]
+[%%expect.type {|
 |}]

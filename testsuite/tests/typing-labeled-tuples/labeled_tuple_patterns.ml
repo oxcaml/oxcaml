@@ -23,7 +23,7 @@ val foo : (x:int * 'a) -> (unit -> 'b) -> (unit -> 'b) -> 'b
 let _ = foo (~x:2, 5) (fun () -> true) (fun () -> false)
 let _ = foo (~x:3, 5) (fun () -> false) (fun () -> true)
 [%%expect.type {|
-
+- : bool
 |}]
 
 (* Test that the actions occur outside of the exception handler *)
@@ -36,7 +36,7 @@ let _ =
       foo (~x:3, 5) (fun () -> false) (fun () -> raise Odd)
    with Odd -> true
 [%%expect.type {|
-
+- : bool
 |}]
 
 (* Labeled tuple pattern *)
@@ -58,7 +58,7 @@ let f = fun (~foo, ~bar:bar) -> foo * 10 + bar
 let bar = 5
 let _ = f (~foo:1, ~bar)
 [%%expect.type {|
-
+- : int
 |}]
 
 (* Correct annotation *)
@@ -74,6 +74,8 @@ File "_", line 1, characters 54-68:
 Error: This expression has type int but an expression was expected of type
          foo:int * bar:int
 |}]
+[%%expect.type {|
+|}]
 
 (* Missing label *)
 let f : (int * bar:int) -> int = fun (~foo, ~bar:bar) -> foo * 10 + bar
@@ -82,12 +84,16 @@ File "_", line 1, characters 37-53:
 Error: This pattern was expected to match values of type int * bar:int,
        but it is missing an unlabeled component.
 |}]
+[%%expect.type {|
+|}]
 
 let f = fun (~foo, ~bar:bar) : (foo:int * int) -> foo * 10 + bar
 [%%expect.error {|
 File "_", line 1, characters 50-64:
 Error: This expression has type int but an expression was expected of type
          foo:int * int
+|}]
+[%%expect.type {|
 |}]
 
 (* Wrong label *)
@@ -99,6 +105,8 @@ Error: This pattern was expected to match values of type foo:int * foo':int,
        but it is missing a component with label foo'.
        Hint: use .. to ignore some components.
 |}]
+[%%expect.type {|
+|}]
 
 (* Wrong type *)
 let f : (foo:float * foo':int) -> int =
@@ -108,6 +116,8 @@ File "_", line 1, characters 7-23:
 Error: This pattern was expected to match values of type
        foo:float * foo':int, but it is missing a component with label foo'.
        Hint: use .. to ignore some components.
+|}]
+[%%expect.type {|
 |}]
 
 (* Annotated pattern *)
@@ -122,6 +132,8 @@ let f (~x,y : (int * int)) : int = x + y
 File "_", line 1, characters 7-11:
 Error: This pattern was expected to match values of type int * int,
        but it is missing an unlabeled component.
+|}]
+[%%expect.type {|
 |}]
 
 let f (~x,y : (int * x:int)) : int = x + y
@@ -150,6 +162,8 @@ let f (~(x:float),y) = x + y
 [%%expect.error {|
 File "_", line 1, characters 23-24:
 Error: The value x has type float but an expression was expected of type int
+|}]
+[%%expect.type {|
 |}]
 (* Reordering in functions *)
 type xy = (x:int * y:int)
@@ -183,6 +197,8 @@ Error: This expression has type x:'a * y:'b
        but an expression was expected of type yx = y:int * x:int
        Labels x and y do not match
 |}]
+[%%expect.type {|
+|}]
 
 let swap (pt : xy) : yx = pt
 [%%expect.error {|
@@ -190,6 +206,8 @@ File "_", line 1, characters 26-28:
 Error: The value pt has type xy = x:int * y:int
        but an expression was expected of type yx = y:int * x:int
        Labels x and y do not match
+|}]
+[%%expect.type {|
 |}]
 
 let swap : xy -> yx = Fun.id
@@ -200,6 +218,8 @@ Error: The value Fun.id has type xy -> xy
        Type xy = x:int * y:int is not compatible with type yx = y:int * x:int
        Labels x and y do not match
 |}]
+[%%expect.type {|
+|}]
 
 let swap : xy -> yx = xy_id
 [%%expect.error {|
@@ -209,6 +229,8 @@ Error: The value xy_id has type (y:int * x:int) -> xy
        Type y:int * x:int is not compatible with type xy = x:int * y:int
        Labels y and x do not match
 |}]
+[%%expect.type {|
+|}]
 
 let swap : xy -> yx = yx_id
 [%%expect.error {|
@@ -217,6 +239,8 @@ Error: The value yx_id has type yx -> yx
        but an expression was expected of type xy -> yx
        Type yx = y:int * x:int is not compatible with type xy = x:int * y:int
        Labels y and x do not match
+|}]
+[%%expect.type {|
 |}]
 
 (* Reordering and partial matches *)
@@ -238,6 +262,8 @@ let matches =
 File "_", line 1, characters 22-23:
 Error: Variable x is bound several times in this matching
 |}]
+[%%expect.type {|
+|}]
 
 let matches =
   let ~x, k1, ~y, ~z:x, k2, k3 = lt in
@@ -245,6 +271,8 @@ let matches =
 [%%expect.error {|
 File "_", line 1, characters 21-22:
 Error: Variable x is bound several times in this matching
+|}]
+[%%expect.type {|
 |}]
 
 (* Full match, missing label *)
@@ -258,6 +286,8 @@ Error: This pattern was expected to match values of type
        but it is missing a component with label z.
        Hint: use .. to ignore some components.
 |}]
+[%%expect.type {|
+|}]
 
 (* Full match, wrong label *)
 let matches =
@@ -270,6 +300,8 @@ Error: This pattern was expected to match values of type
        but it is missing a component with label z.
        Hint: use .. to ignore some components.
 |}]
+[%%expect.type {|
+|}]
 
 (* Full match, extra label *)
 let matches =
@@ -281,6 +313,8 @@ Error: This pattern was expected to match values of type
        x:int * int * y:int * z:int * int * int,
        but it contains an extra component with label w.
 |}]
+[%%expect.type {|
+|}]
 
 (* Full match, extra unlabeled label *)
 let matches =
@@ -291,6 +325,8 @@ File "_", line 1, characters 6-32:
 Error: This pattern was expected to match values of type
        x:int * int * y:int * z:int * int * int,
        but it contains an extra unlabeled component.
+|}]
+[%%expect.type {|
 |}]
 
 (* Partial match *)
@@ -316,6 +352,8 @@ let matches =
 [%%expect.error {|
 File "_", line 1, characters 9-10:
 Error: Variable x is bound several times in this matching
+|}]
+[%%expect.type {|
 |}]
 
 (* Partial match one *)
@@ -350,6 +388,8 @@ Error: This pattern was expected to match values of type
        x:int * int * y:int * z:int * int * int,
        but it contains an extra component with label y2.
 |}]
+[%%expect.type {|
+|}]
 
 (* Partial match bad name *)
 let matches =
@@ -360,6 +400,8 @@ File "_", line 1, characters 7-21:
 Error: This pattern was expected to match values of type
        x:int * int * y:int * z:int * int * int,
        but it contains an extra component with label w.
+|}]
+[%%expect.type {|
 |}]
 
 (* Nested pattern *)
@@ -375,11 +417,15 @@ let f (z, (~y, ~x, ..)) = x, y, z
 File "_", line 1, characters 10-22:
 Error: Could not determine the type of this partial tuple pattern.
 |}]
+[%%expect.type {|
+|}]
 
 let f (~x, ~y, ..) = x, y
 [%%expect.error {|
 File "_", line 1, characters 6-18:
 Error: Could not determine the type of this partial tuple pattern.
+|}]
+[%%expect.type {|
 |}]
 
 (* CR labeled tuples: One day, all the above should be supported for top-level
@@ -412,6 +458,8 @@ Error: This pattern was expected to match values of type
        x:int * y:int * int * z:int,
        but it contains an extra component with label w.
 |}]
+[%%expect.type {|
+|}]
 
 (* Missing unlabeled element *)
 let () = match x with
@@ -420,6 +468,8 @@ let () = match x with
 File "_", line 1, characters 15-25:
 Error: This pattern was expected to match values of type
        x:int * y:int * int * z:int, but it is missing an unlabeled component.
+|}]
+[%%expect.type {|
 |}]
 
 (* Extra unlabeled element *)
@@ -431,6 +481,8 @@ Error: This pattern was expected to match values of type
        x:int * y:int * int * z:int,
        but it contains an extra unlabeled component.
 |}]
+[%%expect.type {|
+|}]
 
 (* Extra unlabeled element, open *)
 let () = match x with
@@ -440,6 +492,8 @@ File "_", line 1, characters 15-37:
 Error: This pattern was expected to match values of type
        x:int * y:int * int * z:int,
        but it contains an extra unlabeled component.
+|}]
+[%%expect.type {|
 |}]
 
 (* Missing label *)
@@ -452,6 +506,8 @@ Error: This pattern was expected to match values of type
        but it is missing a component with label z.
        Hint: use .. to ignore some components.
 |}]
+[%%expect.type {|
+|}]
 
 (* Extra label *)
 let () = match x with
@@ -460,6 +516,8 @@ let () = match x with
 File "_", line 1, characters 15-29:
 Error: This pattern was expected to match values of type
        x:int * y:int * int * z:int, but it is missing an unlabeled component.
+|}]
+[%%expect.type {|
 |}]
 
 (* Behavior w.r.t whether types are principally known *)
@@ -489,6 +547,8 @@ Error: The value z has type y:int * x:int
        but an expression was expected of type x:int * y:int
        Labels y and x do not match
 |}]
+[%%expect.type {|
+|}]
 
 (* More re-ordering stress tests (these tests were more stressful when labels
    could be repeated) *)
@@ -511,28 +571,28 @@ let _ =
   let (~y2, ~y7, ~y10, ..) = t in
   y2, y7, y10
 [%%expect.type {|
-
+- : int * int * int
 |}]
 
 let _ =
   let (a, b, c, ..) = t in
   (a, b, c)
 [%%expect.type {|
-
+- : int * int * int
 |}]
 
 let _ =
   let (n3, ~y6:n6, ~y7, ~x1:n1, ..) = t in
   (n1, n6, n3, y7)
 [%%expect.type {|
-
+- : int * int * int * int
 |}]
 
 let _ =
   let (~x4, ~x1, ~x11, ~x5, ..) = t in
   (x1, x4, x5, x11)
 [%%expect.type {|
-
+- : int * int * int * int
 |}]
 
 let _ =
@@ -542,7 +602,7 @@ let _ =
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
 [%%expect.type {|
-
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]
 
 let _ =
@@ -552,7 +612,7 @@ let _ =
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
 [%%expect.type {|
-
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]
 
 let _ =
@@ -562,5 +622,5 @@ let _ =
   in
   (n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11)
 [%%expect.type {|
-
+- : int * int * int * int * int * int * int * int * int * int * int
 |}]

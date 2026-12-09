@@ -25,6 +25,8 @@ File "_", line 1, characters 52-53:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: B
 |}]
+[%%expect.type {|
+|}]
 
 (* Like [f], but [Yes] equates [a] with a closed type, rather than with the
    constructor's own (value-kinded) type variable as [V] does.
@@ -45,6 +47,8 @@ File "_", line 1, characters 6-9:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: No
 |}]
+[%%expect.type {|
+|}]
 
 (* The result sort is part of the calling convention for the same reason. *)
 let f_ret : type (a : any). a t -> unit -> a = fun V () -> assert false
@@ -59,6 +63,8 @@ Error: This function's result has type a,
 File "_", line 1, characters 51-52:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: B
+|}]
+[%%expect.type {|
 |}]
 
 (* Trailing [function] cases form one function with the preceding parameters,
@@ -77,6 +83,8 @@ File "_", line 1, characters 50-51:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: B
 |}]
+[%%expect.type {|
+|}]
 
 (* The pattern on the optional argument covers its payload, but a caller can
    omit the argument entirely. [g_opt #2L] used to segfault. *)
@@ -90,6 +98,8 @@ Error: This function's argument has type a,
        whose layout is known only from the GADT pattern match at file "<phrase_7>", line 1, characters 10-14.
        That pattern matches an optional argument that a caller could omit, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of the patterns of optional arguments.
+|}]
+[%%expect.type {|
 |}]
 
 (* Sound, as the later layouts do not rely on the optional argument's
@@ -174,6 +184,8 @@ File "_", line 1, characters 6-9:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: B64
 |}]
+[%%expect.type {|
+|}]
 
 (* Our check that sorts hold without pattern refinements also disallows
    sound programs that rely on an inner total match's narrowing, but not the
@@ -191,4 +203,6 @@ Error: This function's argument has type b,
 File "_", line 1, characters 6-7:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: C
+|}]
+[%%expect.type {|
 |}]

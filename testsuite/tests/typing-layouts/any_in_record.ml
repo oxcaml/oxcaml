@@ -11,8 +11,12 @@ Error: Unbound module Stdlib_stable
 |}]
 
 type ('a : any) t = { fst : 'a; mutable snd : 'a }
+[%%expect.type {|
+|}]
 
 let fst t = t.fst
+[%%expect.type {|
+|}]
 
 let fst (type a : any) (t : a t) = t.fst
 [%%expect.error {|
@@ -23,58 +27,106 @@ Error: Record element types must have a representable layout.
        But the layout of a must be representable
          because it's the type of a field in a record being projected from.
 |}]
+[%%expect.type {|
+|}]
 
 let fst (t : int t) = t.fst
+[%%expect.type {|
+|}]
 
 let fst (type a : value) (t : a t) = t.fst
+[%%expect.type {|
+|}]
 
 let fst (t : int64_u t) = t.fst
+[%%expect.type {|
+|}]
 
 let fst (t : int64_u t) =
   match t with { fst; _ } -> fst
+[%%expect.type {|
+|}]
 
 let fst (type a : bits64) (t : a t) = t.fst
+[%%expect.type {|
+|}]
 
 let fst (type a : bits64) (t : a t) =
   match t with { fst; _ } -> fst
+[%%expect.type {|
+|}]
 
 let set_snd t a = t.snd <- a
+[%%expect.type {|
+|}]
 
 let set_snd t (a : int64_u) = t.snd <- a
+[%%expect.type {|
+|}]
 
 let set_snd (type a : bits64) (t : a t) a = t.snd <- a
+[%%expect.type {|
+|}]
 
 let make fst snd = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make (fst : int) snd = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make (fst : int) (snd : int) = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make fst snd : int t = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make (type a : value) (fst : a) (snd : a) = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make (type a : value) fst snd : a t = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make (fst : int64_u) snd = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make (fst : int64_u) (snd : int64_u) = { fst; snd }
+[%%expect.type {|
+|}]
 
 let make (type a : bits64) (fst : a) (snd : a) = { fst; snd }
+[%%expect.type {|
+|}]
 
 external box_int64 : int64_u -> int64 = "%box_int64"
+[%%expect.type {|
+|}]
 
 (* Test that typing and genprintval work when the actual type has kind value *)
 let test_block_with_values = { fst = 1; snd = 2 } |> Sys.opaque_identity
+[%%expect.type {|
+|}]
 
 let make_test_block () = { fst = #1L; snd = #2L } |> Sys.opaque_identity
+[%%expect.type {|
+|}]
 
 let test_block = make_test_block ()
+[%%expect.type {|
+|}]
 
 let test_direct =
   (* Check that projecting from a block with an [any] accounts for the layouts
      of all previous fields in the block *)
   test_block.snd |> box_int64
+[%%expect.type {|
+|}]
 
 let test_via_index =
   (* Check that the same works when accessing through a block index *)
@@ -84,11 +136,15 @@ let test_via_index =
 File "_", line 3, characters 2-9:
 Error: Unbound module Idx_mut
 |}]
+[%%expect.type {|
+|}]
 
 let test_set_direct =
   let t = make_test_block () in
   t.snd <- #42L;
   (t |> Sys.opaque_identity).snd |> box_int64
+[%%expect.type {|
+|}]
 
 let test_set_via_index =
   let t = make_test_block () in
@@ -99,20 +155,30 @@ let test_set_via_index =
 File "_", line 3, characters 2-9:
 Error: Unbound module Idx_mut
 |}]
+[%%expect.type {|
+|}]
 
 let test_unboxed_pair_block : #(int64_u * int64_u) t =
   { fst = #(#1L, #2L); snd = #(#3L, #4L) }
 |> Sys.opaque_identity
+[%%expect.type {|
+|}]
 
 let test_unboxed_pair_direct =
   let #(_fst, snd) = test_unboxed_pair_block.snd in snd |> box_int64
+[%%expect.type {|
+|}]
 
 let test_nested_block : int64_u t# t =
   { fst = #{ fst = #1L; snd = #2L }; snd = #{ fst = #3L; snd = #4L } }
 |> Sys.opaque_identity
+[%%expect.type {|
+|}]
 
 let test_nested_direct =
   test_nested_block.snd.#snd |> box_int64
+[%%expect.type {|
+|}]
 
 let test_nested_via_index =
   let idx =
@@ -123,6 +189,8 @@ let test_nested_via_index =
 [%%expect.error {|
 File "_", line 5, characters 2-9:
 Error: Unbound module Idx_mut
+|}]
+[%%expect.type {|
 |}]
 
 (* Test that a record with [any] is never a flat float block *)
@@ -137,6 +205,8 @@ end = struct
   let to_float x = x
   let mk_pair () = { fst = 42.0; snd = 99.0 }
 end
+[%%expect.type {|
+|}]
 
 let test_secret_float =
   let t = Secret_float.mk_pair () in
@@ -145,6 +215,8 @@ let test_secret_float =
     Secret_float.to_float t.fst
   in
   f
+[%%expect.type {|
+|}]
 
 (* [@@unboxed] matches *)
 
@@ -168,29 +240,41 @@ Error: This expression has type ('a : '_representable_layout_1)
        But the layout of t must be representable
          because it's the record type used in a projection.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : any) t = { t : 'a } [@@unboxed]
 let f { t } = t
+[%%expect.type {|
+|}]
 
 (* Projecting a label other than the [any] *)
 
 type ('a : any) t = { i : int ; a : 'a }
 let foo t = (.a)
+[%%expect.type {|
+|}]
 
 (* Matching *)
 
 type ('a : any) t = { a : 'a }
 let foo { a } = ()
+[%%expect.type {|
+|}]
 
 (* Block indices *)
 
 type ('a : any) r = { t : 'a }
 let f = (.t)
+[%%expect.type {|
+|}]
 
 (* Any errors *)
 
 type a : any
 type t = { a : a }
+[%%expect.type {|
+|}]
 
 let f { a } = ()
 [%%expect.error {|
@@ -200,6 +284,8 @@ Error: Record element types must have a representable layout.
          because of the definition of a at file "<phrase_48>", line 1, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field in a record being projected from.
+|}]
+[%%expect.type {|
 |}]
 
 let i = (.a)
@@ -212,6 +298,8 @@ Error: Record element types must have a representable layout.
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
 |}]
+[%%expect.type {|
+|}]
 
 let f t = { t with a = assert false }
 [%%expect.error {|
@@ -222,6 +310,8 @@ Error: Values of fields must be representable.
        But the layout of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
+[%%expect.type {|
+|}]
 
 let f = { a = assert false }
 [%%expect.error {|
@@ -231,6 +321,8 @@ Error: Values of fields must be representable.
          because of the definition of a at file "<phrase_48>", line 1, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field being assigned a value.
+|}]
+[%%expect.type {|
 |}]
 
 (* Abstract kinds errors *)
@@ -238,6 +330,8 @@ Error: Values of fields must be representable.
 kind_ k
 type a : k
 type t = { a : a }
+[%%expect.type {|
+|}]
 
 let f { a } = ()
 [%%expect.error {|
@@ -247,6 +341,8 @@ Error: Record element types must have a representable layout.
          because of the definition of a at file "<phrase_55>", line 1, characters 0-10.
        But the kind of a/2 must be representable
          because it's the type of a field in a record being projected from.
+|}]
+[%%expect.type {|
 |}]
 
 let i = (.a)
@@ -259,6 +355,8 @@ Error: Record element types must have a representable layout.
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
 |}]
+[%%expect.type {|
+|}]
 
 let f t = { t with a = assert false }
 [%%expect.error {|
@@ -269,6 +367,8 @@ Error: Values of fields must be representable.
        But the kind of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
+[%%expect.type {|
+|}]
 
 let f = { a = assert false }
 [%%expect.error {|
@@ -278,6 +378,8 @@ Error: Values of fields must be representable.
          because of the definition of a at file "<phrase_55>", line 1, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field being assigned a value.
+|}]
+[%%expect.type {|
 |}]
 
 (* CR-soon rtjoa: The below two programs should work *)
@@ -302,6 +404,8 @@ Error: Signature mismatch:
        the first declaration has a fixed representation while the other varies.
        File "<phrase_61>", lines 1-3, characters 31-25: Expected declaration
        File "<phrase_61>", line 4, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Substitution_mismatch_with_abstract_kinds : sig
@@ -332,6 +436,8 @@ let f c { M.a = a } = if c then a else #0.
 File "_", line 1, characters 10-11:
 Error: Unbound module M
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   kind_ k
@@ -361,6 +467,8 @@ Error: Signature mismatch:
        File "<phrase_64>", lines 1-4, characters 11-44: Expected declaration
        File "<phrase_64>", line 5, characters 2-55: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* [@@flatten_floats] *)
 
@@ -372,6 +480,8 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
        non-atomic float fields, one or more float# fields, and all other fields
        void.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : any) t = { a : 'a; f : float }
 [@@flatten_floats]
@@ -380,6 +490,8 @@ File "_", line 1, characters 0-18:
 Error: The [@@flatten_floats] attribute is only allowed on records with one or more
        non-atomic float fields, one or more float# fields, and all other fields
        void.
+|}]
+[%%expect.type {|
 |}]
 
 type ('a : any) t = { a : 'a; f : float# }
@@ -390,6 +502,8 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
        non-atomic float fields, one or more float# fields, and all other fields
        void.
 |}]
+[%%expect.type {|
+|}]
 
 (* Projecting / setting / pattern-matching a representable field of a record
    that has an [any] field. Each operation must create a sort variable for the
@@ -397,12 +511,20 @@ Error: The [@@flatten_floats] attribute is only allowed on records with one or m
    computed. *)
 
 type ('a : any) t2 = { i : int; mutable j : int; a : 'a }
+[%%expect.type {|
+|}]
 
 let project_int (t : _ t2) = t.i
+[%%expect.type {|
+|}]
 
 let set_int (t : _ t2) = t.j <- 0
+[%%expect.type {|
+|}]
 
 let pat_int (t : _ t2) = match t with { i; _ } -> i
+[%%expect.type {|
+|}]
 
 let project_int_via_index (t : _ t2) =
   let idx = ((.i) : (('a : any) t2, int) idx_imm) in
@@ -410,6 +532,8 @@ let project_int_via_index (t : _ t2) =
 [%%expect.error {|
 File "_", line 2, characters 2-9:
 Error: Unbound module Idx_imm
+|}]
+[%%expect.type {|
 |}]
 
 (* A record field abstracted as [any] is printed as <abstr> as we can't tell its
@@ -423,19 +547,31 @@ end = struct
   type t = string
   let x = { id = 0; value = "s" }
 end
+[%%expect.type {|
+|}]
 
 let z = M.x
+[%%expect.type {|
+|}]
 
 (* When the field's sort is visible, the record prints as usual *)
 let w = { id = 1; value = "visible" }
+[%%expect.type {|
+|}]
 
 (* Functional updates that change the representation *)
 
 type ('a : any) fu = { a : 'a; i : int }
+[%%expect.type {|
+|}]
 
 let f (r : int fu) = { r with a = #2.5 }
+[%%expect.type {|
+|}]
 
 let f (r : 'a fu) = { r with a = "hi" }
+[%%expect.type {|
+|}]
 
 (* The original record isn't representable *)
 let bad (type a : any) (r : a fu) = { r with a = "hi" }
@@ -446,4 +582,6 @@ Error: Record element types must have a representable layout.
          because of the annotation on the abstract type declaration for a.
        But the layout of a must be representable
          because it's the type of a field involved in a functional update.
+|}]
+[%%expect.type {|
 |}]

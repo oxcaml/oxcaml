@@ -15,6 +15,8 @@ let rec x = (g.f <- y; ()) and y = 2.0
 [%%expect.error {|
 File "_", line 1, characters 12-26:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 (* same example, with object instance variables
@@ -38,4 +40,6 @@ let _ = print_float (new c)#m
 [%%expect.error {|
 File "_", line 1, characters 25-26:
 Error: Unbound class c
+|}]
+[%%expect.type {|
 |}];;

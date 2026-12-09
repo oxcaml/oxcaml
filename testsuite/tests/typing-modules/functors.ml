@@ -21,6 +21,8 @@ module Y: y = struct type y end
 module Z: z = struct type z end
 module W: w = struct type w end
 module F(X:x)(Y:y)(Z:z) = struct end
+[%%expect.type {|
+|}]
 
 
 module M = F(X)(Z)
@@ -35,6 +37,8 @@ Error: This application of the functor F is ill-typed.
        2. An argument appears to be missing with module type y
        3. Module Z matches the expected module type z
 |}]
+[%%expect.type {|
+|}]
 
 module M = F(W)
 [%%expect.error {|
@@ -43,6 +47,8 @@ Error: Modules do not match: sig type w = W.w end is not included in
        x
      The type x is required but not provided
      File "<phrase_3>", line 1, characters 20-26: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M = F(Y)
@@ -55,6 +61,8 @@ Error: This application of the functor F is ill-typed.
          (X : x) (Y : y) -> ...
        1. An argument appears to be missing with module type x
        2. Module Y matches the expected module type y
+|}]
+[%%expect.type {|
 |}]
 
 module M = F(X)(W)
@@ -73,6 +81,8 @@ Error: This application of the functor F is ill-typed.
           The type y is required but not provided
           File "<phrase_4>", line 1, characters 20-26: Expected declaration
 |}]
+[%%expect.type {|
+|}]
 
 module type f = functor (X:empty)(Y:empty) -> empty
 module F: f =
@@ -88,6 +98,8 @@ Error: Signature mismatch:
        2. Module types empty and empty match
        3. An extra argument is provided of module type empty
 |}]
+[%%expect.type {|
+|}]
 
 module type f = functor (X:a)(Y:b) -> c
 module F:f = functor (X:a)(Y:b)(Z:c) -> Empty
@@ -101,6 +113,8 @@ Error: Signature mismatch:
        1. Module types a and a match
        2. Module types b and b match
        3. An extra argument is provided of module type c
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig module F: functor (X:sig end) -> sig end end =
@@ -126,6 +140,8 @@ Error: Signature mismatch:
        The type t is required but not provided
        File "<phrase_22>", line 2, characters 19-25: Expected declaration
 |}]
+[%%expect.type {|
+|}]
 
 module F(X:sig type t end) = struct end
 module M = F(struct type x end)
@@ -134,6 +150,8 @@ File "_", line 1, characters 11-31:
 Error: Modules do not match: sig type x end is not included in sig type t end
      The type t is required but not provided
      File "<phrase_23>", line 1, characters 15-21: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F(X:sig type x end)(Y:sig type y end)(Z:sig type z end) = struct
@@ -152,6 +170,8 @@ Error: The functor application F(X)(Z) is ill-typed.
               $T2 = sig type y end
        3. Module Z matches the expected module type
 |}]
+[%%expect.type {|
+|}]
 
 module F()(X:sig type t end) = struct end
 module M = F()()
@@ -164,6 +184,8 @@ Error: This application of the functor F is ill-typed.
          () (X : $T2) -> ...
        1. Module () matches the expected module type
        2. The functor was expected to be applicative at this position
+|}]
+[%%expect.type {|
 |}]
 
 module M: sig
@@ -190,6 +212,8 @@ Error: Signature mismatch:
               $T1 = sig type x end
        2. Module types $S2 and $T2 match
 |}]
+[%%expect.type {|
+|}]
 
 
 module F(Ctx: sig
@@ -212,6 +236,8 @@ Error: This application of the functor F is ill-typed.
        1. Modules do not match: Ctx.Y : Ctx.u is not included in Ctx.t
        2. Modules do not match: Ctx.X : Ctx.t is not included in Ctx.u
 |}]
+[%%expect.type {|
+|}]
 
 (** Too many arguments *)
 module Ord = struct type t = unit let compare _ _ = 0 end
@@ -226,6 +252,8 @@ Error: This application of the functor Map.Make is ill-typed.
        1. Module Ord matches the expected module type Map.OrderedType
        2. The following extra argument is provided
               Ord : sig type t = unit val compare : 'a -> 'b -> int end
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -250,6 +278,8 @@ Error: This application of the functor F is ill-typed.
        2. Module $S2 matches the expected module type
        3. The functor was expected to be applicative at this position
 |}]
+[%%expect.type {|
+|}]
 
 module M = F(K)(struct type y = K.y end)
 [%%expect.error {|
@@ -263,6 +293,8 @@ Error: This application of the functor F is ill-typed.
        2. An argument appears to be missing with module type
               $T2 = sig type x = A.x end
        3. Module $S3 matches the expected module type
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -286,6 +318,8 @@ Error: This application of the functor F is ill-typed.
             $T3 = sig type y = A.y end
           The type y is required but not provided
           File "<phrase_35>", line 3, characters 11-23: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -314,6 +348,8 @@ Error: This application of the functor F is ill-typed.
               $T2 = sig type x = A.x end
        3. Module Defs.Y matches the expected module type
 |}]
+[%%expect.type {|
+|}]
 
 module Too_many_Xs = F(M.N)(Defs.X)(Defs.X)(Defs.Y)
 [%%expect.error {|
@@ -328,6 +364,8 @@ Error: This application of the functor F is ill-typed.
        3. The following extra argument is provided
               Defs.X : sig type x = M.N.x end
        4. Module Defs.Y matches the expected module type
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -346,6 +384,8 @@ Error: This application of the functor F is ill-typed.
               $T2 = sig type x = A.x end
        3. Module Y matches the expected module type
 |}]
+[%%expect.type {|
+|}]
 
 module Too_many_Xs_bis = F(struct type x = int type y = float end)(X)(X)(Y)
 [%%expect.error {|
@@ -359,6 +399,8 @@ Error: This application of the functor F is ill-typed.
        2. Module X matches the expected module type
        3. The following extra argument is provided X : sig type x = int end
        4. Module Y matches the expected module type
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -379,6 +421,8 @@ Error: Signature mismatch:
               $T2 = sig type x = A.x end
        3. Module types $S3 and $T3 match
 |}]
+[%%expect.type {|
+|}]
 
 
 module type f =
@@ -396,6 +440,8 @@ Error: Signature mismatch:
        2. An argument appears to be missing with module type
               $T2 = sig type yu = Y of B.u end
        3. Module types $S3 and $T3 match
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -427,6 +473,8 @@ Error: Signature mismatch:
        The type s is required but not provided
        File "<phrase_53>", line 3, characters 22-28: Expected declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M: sig
   module type S = sig type t type u end
@@ -453,6 +501,8 @@ Error: Signature mismatch:
        At position module type S = <here>
        The type u is required but not provided
        File "<phrase_54>", line 1, characters 29-35: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -481,6 +531,8 @@ File "<phrase_57>", line 1, characters 2-15:
 File "<phrase_1>", line 1, characters 0-13:
   Definition of module type b/2
 |}]
+[%%expect.type {|
+|}]
 
 module F(X:a) = struct type t end
 module M = struct
@@ -497,6 +549,8 @@ File "<phrase_59>", line 1, characters 2-15:
   Definition of module type a/1
 File "<phrase_0>", line 1, characters 0-13:
   Definition of module type a/2
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -530,6 +584,8 @@ File "<phrase_60>", line 3, characters 2-15:
 File "<phrase_0>", line 1, characters 0-13:
   Definition of module type a/2
 |}]
+[%%expect.type {|
+|}]
 
 module X: functor ( X: sig end) -> sig end = functor(X: Set.OrderedType) -> struct end
 [%%expect.error {|
@@ -547,6 +603,8 @@ Error: Signature mismatch:
        File "set.mli", line 57, characters 4-10: Expected declaration
        The value compare is required but not provided
        File "set.mli", line 60, characters 4-31: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 (** Deeply nested errors *)
@@ -615,6 +673,8 @@ Error: Signature mismatch:
           is not included in
             (A : $T1) (B : $T2) -> ...
 |}]
+[%%expect.type {|
+|}]
 
 
 module M: sig
@@ -652,6 +712,8 @@ Error: Signature mismatch:
        3. An argument appears to be missing with module type
               $T3 =
               functor (A : sig type za end) (B : sig type zb end) -> sig end
+|}]
+[%%expect.type {|
 |}]
 
 module M: sig
@@ -725,6 +787,8 @@ Error: Signature mismatch:
             (A : $S1) (B : $S2) -> ...
           is not included in
             (A : $T1) (B : $T2) -> ...
+|}]
+[%%expect.type {|
 |}]
 
 module A: sig
@@ -840,6 +904,8 @@ Error: Signature mismatch:
               $T3 = sig type z end
        4. Module types $S4 and $T4 match
 |}]
+[%%expect.type {|
+|}]
 
 
 (** Ugly cases *)
@@ -876,6 +942,8 @@ Error: The functor application G(X)(Y)(X)(Y)(X) is ill-typed.
        4. Module A.Y matches the expected module type A.A
        5. The following extra argument is provided
               A.X : A.Honorificabilitudinitatibus
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -991,6 +1059,8 @@ Error: Signature mismatch:
           does not include
             $T7 = sig type upon type the type heath end
 |}]
+[%%expect.type {|
+|}]
 
 
 (** Abstract module type woes *)
@@ -1005,6 +1075,8 @@ module PF = struct
 end
 
 module U = F(PF)(PF)(PF)
+[%%expect.type {|
+|}]
 
 module W = F(PF)(PF)(PF)(PF)(PF)(F)
 [%%expect.error {|
@@ -1029,6 +1101,8 @@ Error: This application of the functor F is ill-typed.
           Moreover, the type of the functor body is incompatible with the
           expected module type.
 |}]
+[%%expect.type {|
+|}]
 
 (** Divergent arities *)
 module type arg = sig type arg end
@@ -1046,6 +1120,8 @@ module Add_three = struct
   module type t = module type of M
   type witness
 end
+[%%expect.type {|
+|}]
 
 module Choose_one = F(Add_one')(Add_three)(A)(A)(A)
 [%%expect.error {|
@@ -1062,6 +1138,8 @@ Error: This application of the functor F is ill-typed.
        3. Module A matches the expected module type arg
        4. Module A matches the expected module type arg
        5. Module A matches the expected module type arg
+|}]
+[%%expect.type {|
 |}]
 
 (** Known limitation: we choose the wrong environment without the
@@ -1088,6 +1166,8 @@ Error: This application of the functor F is ill-typed.
               A : sig type arg = A.arg end
        5. The following extra argument is provided
               A : sig type arg = A.arg end
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1141,6 +1221,8 @@ Error: Signature mismatch:
               $T2 = sig type y end
        3. Module types $S3 and $T3 match
 |}]
+[%%expect.type {|
+|}]
 
 
 module M: sig
@@ -1173,6 +1255,8 @@ Error: Signature mismatch:
        4. Module types X/3.T and X/2.T match
 File "<phrase_44>", line 1, characters 0-34:
   Definition of module X/1
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1218,6 +1302,8 @@ Error: Signature mismatch:
        5. An extra argument is provided of module type X/2.T
 File "<phrase_44>", line 1, characters 0-34:
   Definition of module X/1
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1265,6 +1351,8 @@ Error: This application of the functor F is ill-typed.
 File "<phrase_90>", line 1, characters 0-32:
   Definition of module X/1
 |}]
+[%%expect.type {|
+|}]
 
 (** Final state in the presence of extensions
     Test provided by Leo White in
@@ -1299,6 +1387,8 @@ end
 module Bar (W : A) (X : Ext) (Y : B) (Z : Ext) = Z.X
 
 type fine = Bar(A)(FiveArgsExt)(B)(AExt).a
+[%%expect.type {|
+|}]
 
 type broken1 = Bar(B)(FiveArgsExt)(B)(AExt).a
 [%%expect.error {|
@@ -1321,6 +1411,8 @@ File "_none_", line 1:
   Definition of module Y/1
 File "<phrase_91>", line 1, characters 0-39:
   Definition of module Y/2
+|}]
+[%%expect.type {|
 |}]
 
 type broken2 = Bar(A)(FiveArgsExt)(TY)(TY)(TY)(TY)(TY).a
@@ -1346,6 +1438,8 @@ Error: The functor application Bar(A)(FiveArgsExt)(TY)(TY)(TY)(TY)(TY) is ill-ty
        5. The following extra argument is provided TY : sig type t = TY.t end
        6. The following extra argument is provided TY : sig type t = TY.t end
        7. The following extra argument is provided TY : sig type t = TY.t end
+|}]
+[%%expect.type {|
 |}]
 
 module Shape_arg = struct
@@ -1377,6 +1471,8 @@ module Shape_arg = struct
     type t = M5.t
   end
 end
+[%%expect.type {|
+|}]
 
 module F (X : sig module type S module M : S end) = struct
   module N = X.M
@@ -1392,6 +1488,8 @@ module A = struct
 end
 
 module B = G(A)
+[%%expect.type {|
+|}]
 
 (* Applicative or generative *)
 
@@ -1402,6 +1500,8 @@ File "_", line 1, characters 11-40:
 Error: Modules do not match: sig end is not included in A
      The type a is required but not provided
      File "<phrase_95>", line 1, characters 20-26: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F()(X:empty)()(Y:A) = struct end
@@ -1419,6 +1519,8 @@ Error: This application of the functor F is ill-typed.
        3. Module (struct end) matches the expected module type
        4. The functor was expected to be applicative at this position
 |}]
+[%%expect.type {|
+|}]
 
 
 module F(X:empty) = struct end
@@ -1433,6 +1535,8 @@ Error: This application of the functor F is ill-typed.
          (X : empty) -> ...
        1. Module (struct end) matches the expected module type empty
        2. The following extra argument is provided ()
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1482,6 +1586,8 @@ Error: This application of the functor F is ill-typed.
 File "<phrase_111>", lines 1-3, characters 0-3:
   Definition of module A/1
 |}]
+[%%expect.type {|
+|}]
 
 
 module G
@@ -1507,6 +1613,8 @@ Error: This application of the functor G is ill-typed.
           File "<phrase_123>", line 1, characters 13-32: Expected declaration
        2. Module $S2 matches the expected module type
 |}]
+[%%expect.type {|
+|}]
 
 module With_expansion
     (A: sig module type t module M:t end)
@@ -1531,6 +1639,8 @@ Error: This application of the functor With_expansion is ill-typed.
        3. Module () matches the expected module type
        4. Module () matches the expected module type
 |}]
+[%%expect.type {|
+|}]
 
 
 module R' = With_expansion(struct
@@ -1553,6 +1663,8 @@ Error: This application of the functor With_expansion is ill-typed.
        4. Module () matches the expected module type
 File "<phrase_111>", lines 1-3, characters 0-3:
   Definition of module A/1
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1612,6 +1724,8 @@ Error: This application of the functor H is ill-typed.
 File "<phrase_90>", line 1, characters 0-32:
   Definition of module X/1
 |}]
+[%%expect.type {|
+|}]
 
 
 (* Mixed information: the Y module is fine if we have both version of the
@@ -1644,6 +1758,8 @@ Error: Signature mismatch:
           File "<phrase_131>", line 1, characters 28-47: Actual declaration
        2. Module types $S2 and $T2 match
 |}]
+[%%expect.type {|
+|}]
 
 
 (** Application of non-functor *)
@@ -1653,11 +1769,15 @@ module K = List(A)(B)
 File "_", line 1, characters 11-21:
 Error: The module List is not a functor, it cannot be applied.
 |}]
+[%%expect.type {|
+|}]
 
 module Error = (struct end)(B)
 [%%expect.error {|
 File "_", line 1, characters 15-30:
 Error: This module is not a functor, it cannot be applied.
+|}]
+[%%expect.type {|
 |}]
 
 let f (x:Set.Make(Set)(A).t) = x
@@ -1688,6 +1808,8 @@ Error: The functor application Set.Make(Set)(A) is ill-typed.
        2. The following extra argument is provided
               A : sig module type S = A.S module M = A.M end
 |}]
+[%%expect.type {|
+|}]
 
 
 module F(X:a -> a): a = X
@@ -1698,6 +1820,8 @@ Error: Signature mismatch:
        type was expected.
        Hint: Did you forget to apply the functor?
 |}]
+[%%expect.type {|
+|}]
 
 module F(X:a -> a): empty = X
 [%%expect.error {|
@@ -1706,6 +1830,8 @@ Error: Signature mismatch:
        This module should not be a functor, a structure was expected.
        Moreover, the type of the functor body is incompatible with the
        expected module type.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1717,6 +1843,8 @@ Error: Signature mismatch:
        This module should not be a functor, a structure was expected.
        Hint: Did you forget to apply the functor?
 |}]
+[%%expect.type {|
+|}]
 
 module M: x = F_empty
 [%%expect.error {|
@@ -1725,6 +1853,8 @@ Error: Signature mismatch:
        This module should not be a functor, a structure was expected.
        Moreover, the type of the functor body is incompatible with the
        expected module type.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1736,6 +1866,8 @@ File "_", line 1, characters 11-19:
 Error: Modules do not match: sig end is not included in empty -> empty
      This module should not be a structure, a functor was expected.
 |}]
+[%%expect.type {|
+|}]
 
 module B = G(F_empty)
 [%%expect.error {|
@@ -1744,6 +1876,8 @@ Error: Modules do not match: functor (Arg : empty) -> sig end
      is not included in empty
      This module should not be a functor, a structure was expected.
      Hint: Did you forget to apply the functor?
+|}]
+[%%expect.type {|
 |}]
 
 module F(X:a): sig module F:empty -> empty end = struct module F = X end
@@ -1760,6 +1894,8 @@ Error: Signature mismatch:
        is not included in
          empty -> empty
 |}]
+[%%expect.type {|
+|}]
 
 (** Incorrect hint: the compatibility check consider that [X.T] can not be equal
     to [x] but this is false. However, anyone using abstract module types can
@@ -1771,6 +1907,8 @@ Error: Signature mismatch:
        This module should not be a functor, a structure was expected.
        Moreover, the type of the functor body is incompatible with the
        expected module type.
+|}]
+[%%expect.type {|
 |}]
 
 (** Keeping equations *)
@@ -1806,6 +1944,8 @@ File "<phrase_148>", line 5, characters 2-8:
 File "<phrase_148>", line 6, characters 2-33:
   Definition of module Inner/1
 |}]
+[%%expect.type {|
+|}]
 
 module M: sig
   type t
@@ -1839,4 +1979,6 @@ Error: Signature mismatch:
        2. Module types $S2 and $T2 match
        3. Module types a and a match
        4. Module types $S4 and $T4 match
+|}]
+[%%expect.type {|
 |}]

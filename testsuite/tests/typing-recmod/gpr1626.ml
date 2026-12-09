@@ -13,6 +13,8 @@ File "_", line 1, characters 34-35:
 Error: This module type is recursive. This use of the recursive module M
        within its own definition makes the module type of M depend on itself.
        Such recursive definitions of module types are not allowed.
+|}]
+[%%expect.type {|
 |}];;
 
 module rec M : S = M and P : S with module M := M = P
@@ -22,4 +24,6 @@ Error: This module type is recursive. This use of the recursive module M
        within the definition of the module P
        makes the module type of P depend on the module type of M.
        Such recursive definitions of module types are not allowed.
+|}]
+[%%expect.type {|
 |}];;

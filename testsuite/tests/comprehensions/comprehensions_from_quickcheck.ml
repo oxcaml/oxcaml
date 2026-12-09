@@ -24,7 +24,7 @@
    for t in [3; 1; -3; 2]
    for h = 2 downto 0]
 [%%expect.type {|
-
+- : ('a * int * int * int * int * int) list
 |}];;
 
 [|(e, f, h, o, t, w)
@@ -33,7 +33,7 @@
     for t in [|3; 1; -3; 2|]
     for h = 2 downto 0|]
 [%%expect.type {|
-
+- : ('_weak1 * int * int * int * int * int) array
 |}];;
 
 [:(e, f, h, o, t, w)
@@ -42,7 +42,7 @@
     for t in [:3; 1; -3; 2:]
     for h = 2 downto 0:]
 [%%expect.type {|
-
+- : ('a * int * int * int * int * int) iarray
 |}];;
 
 [(e, q, t)
@@ -52,7 +52,7 @@
    when abs q mod 2 = 1
    when abs e mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(e, q, t)
@@ -62,7 +62,7 @@
     when abs q mod 2 = 1
     when abs e mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(e, q, t)
@@ -72,7 +72,7 @@
     when abs q mod 2 = 1
     when abs e mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, j, s, u, z)
@@ -82,7 +82,7 @@
    for u = -3 to 0 and z = 0 downto -2
    for _ = 2 downto 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(a, j, s, u, z)
@@ -92,7 +92,7 @@
     for u = -3 to 0 and z = 0 downto -2
     for _ = 2 downto 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(a, j, s, u, z)
@@ -102,7 +102,7 @@
     for u = -3 to 0 and z = 0 downto -2
     for _ = 2 downto 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(a, g, r, s)
@@ -111,7 +111,7 @@
    when abs r mod 2 = 0
    when a <> 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, g, r, s)
@@ -120,7 +120,7 @@
     when abs r mod 2 = 0
     when a <> 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, g, r, s)
@@ -129,22 +129,22 @@
     when abs r mod 2 = 0
     when a <> 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(f, g, w) for g = 1 downto 1 and w in [-3; -3] and f in [1; 1]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(f, g, w) for g = 1 downto 1 and w in [|-3; -3|] and f in [|1; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(f, g, w) for g = 1 downto 1 and w in [:-3; -3:] and f in [:1; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(f, h, i, k, m, y)
@@ -157,7 +157,7 @@ File "_", lines 1-4, characters 0-15:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(f, h, i, k, m, y)
@@ -170,7 +170,7 @@ File "_", lines 1-4, characters 0-17:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(f, h, i, k, m, y)
@@ -183,7 +183,7 @@ File "_", lines 1-4, characters 0-17:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(d, j, r, s, w)
@@ -196,7 +196,7 @@ File "_", lines 1-4, characters 0-24:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(d, j, r, s, w)
@@ -209,7 +209,7 @@ File "_", lines 1-4, characters 0-26:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(d, j, r, s, w)
@@ -222,7 +222,7 @@ File "_", lines 1-4, characters 0-26:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(i, k, m, r)
@@ -237,7 +237,7 @@ File "_", line 1, characters 45-46:
 Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int) list
 |}];;
 
 [|(i, k, m, r)
@@ -252,7 +252,7 @@ File "_", line 1, characters 50-51:
 Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
-
+- : (int * '_weak2 * int * int) array
 |}];;
 
 [:(i, k, m, r)
@@ -267,22 +267,22 @@ File "_", line 1, characters 50-51:
 Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int) iarray
 |}];;
 
 [q for q = 3 downto -1 when q > 0 when q <> 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|q for q = 3 downto -1 when q > 0 when q <> 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:q for q = 3 downto -1 when q > 0 when q <> 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(g, i, n, t)
@@ -290,7 +290,7 @@ Warning 26 [unused-var]: unused variable k.
    for i = g downto 3
    for n = g downto 3]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(g, i, n, t)
@@ -298,7 +298,7 @@ Warning 26 [unused-var]: unused variable k.
     for i = g downto 3
     for n = g downto 3|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(g, i, n, t)
@@ -306,22 +306,22 @@ Warning 26 [unused-var]: unused variable k.
     for i = g downto 3
     for n = g downto 3:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [a for a = 0 to -2]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|a for a = 0 to -2|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:a for a = 0 to -2:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(g, k, u, x, y)
@@ -329,7 +329,7 @@ Warning 26 [unused-var]: unused variable k.
    for k in []
    for g in []]
 [%%expect.type {|
-
+- : ('a * 'b * int * int * int) list
 |}];;
 
 [|(g, k, u, x, y)
@@ -337,7 +337,7 @@ Warning 26 [unused-var]: unused variable k.
     for k in [||]
     for g in [||]|]
 [%%expect.type {|
-
+- : ('_weak3 * '_weak4 * int * int * int) array
 |}];;
 
 [:(g, k, u, x, y)
@@ -345,7 +345,7 @@ Warning 26 [unused-var]: unused variable k.
     for k in [::]
     for g in [::]:]
 [%%expect.type {|
-
+- : ('a * 'b * int * int * int) iarray
 |}];;
 
 [(g, n, u, v)
@@ -355,7 +355,7 @@ Warning 26 [unused-var]: unused variable k.
    and g in [-3; -1; -3; -2; -1]
    when n > 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(g, n, u, v)
@@ -365,7 +365,7 @@ Warning 26 [unused-var]: unused variable k.
     and g in [|-3; -1; -3; -2; -1|]
     when n > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(g, n, u, v)
@@ -375,22 +375,22 @@ Warning 26 [unused-var]: unused variable k.
     and g in [:-3; -1; -3; -2; -1:]
     when n > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(h, y) for y = 3 downto 3 when y > 0 when y > 0 for h = -1 downto -3]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(h, y) for y = 3 downto 3 when y > 0 when y > 0 for h = -1 downto -3|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(h, y) for y = 3 downto 3 when y > 0 when y > 0 for h = -1 downto -3:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, k, o, x)
@@ -399,7 +399,7 @@ Warning 26 [unused-var]: unused variable k.
    for e in [-3; -1; -3]
    for x in [0]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(e, k, o, x)
@@ -408,7 +408,7 @@ Warning 26 [unused-var]: unused variable k.
     for e in [|-3; -1; -3|]
     for x in [|0|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(e, k, o, x)
@@ -417,7 +417,7 @@ Warning 26 [unused-var]: unused variable k.
     for e in [:-3; -1; -3:]
     for x in [:0:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(j, s, x, y, z)
@@ -425,7 +425,7 @@ Warning 26 [unused-var]: unused variable k.
    for y = -2 downto 3
    when abs z mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(j, s, x, y, z)
@@ -433,7 +433,7 @@ Warning 26 [unused-var]: unused variable k.
     for y = -2 downto 3
     when abs z mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(j, s, x, y, z)
@@ -441,7 +441,7 @@ Warning 26 [unused-var]: unused variable k.
     for y = -2 downto 3
     when abs z mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(g, l, w, z)
@@ -455,7 +455,7 @@ File "_", lines 1-5, characters 0-19:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(g, l, w, z)
@@ -469,7 +469,7 @@ File "_", lines 1-5, characters 0-23:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(g, l, w, z)
@@ -483,22 +483,22 @@ File "_", lines 1-5, characters 0-23:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(g, h, t) for h = -2 downto 3 and g = 1 to 2 for t in [-2; -1; -2; 0; h; g]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, l, p) for l = 1 to 3 for d = 2 downto 1 and p = -1 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, l, p) for l = 1 to 3 for d = 2 downto 1 and p = -1 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(h, m, n, o, p, y)
@@ -508,7 +508,7 @@ Warning 26 [unused-var]: unused variable z.
    for o = 1 to n and y in [-1]
    for n = 2 to 2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(h, m, n, o, p, y)
@@ -518,7 +518,7 @@ Warning 26 [unused-var]: unused variable z.
     for o = 1 to n and y in [|-1|]
     for n = 2 to 2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(h, m, n, o, p, y)
@@ -528,58 +528,58 @@ Warning 26 [unused-var]: unused variable z.
     for o = 1 to n and y in [:-1:]
     for n = 2 to 2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(a, f, g, q, y)
    for g in [1; 2; 3] and q in [3; 3]
    for y = 3 to 0 and a in [] and f = -1 downto -3]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) list
 |}];;
 
 [|(a, f, g, q, y)
     for g in [|1; 2; 3|] and q in [|3; 3|]
     for y = 3 to 0 and a in [||] and f = -1 downto -3|]
 [%%expect.type {|
-
+- : ('_weak5 * int * int * int * int) array
 |}];;
 
 [:(a, f, g, q, y)
     for g in [:1; 2; 3:] and q in [:3; 3:]
     for y = 3 to 0 and a in [::] and f = -1 downto -3:]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) iarray
 |}];;
 
 [(c, e, o) for c in [-1] and o in [] and e = -2 to -3]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(c, e, o) for c in [|-1|] and o in [||] and e = -2 to -3|]
 [%%expect.type {|
-
+- : (int * int * '_weak6) array
 |}];;
 
 [:(c, e, o) for c in [:-1:] and o in [::] and e = -2 to -3:]
 [%%expect.type {|
-
+- : (int * int * 'a) iarray
 |}];;
 
 [(o, y) for y = 2 to 2 and o in [0; 0; -3; 2; 1; 1]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(o, y) for y = 2 to 2 and o in [|0; 0; -3; 2; 1; 1|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(o, y) for y = 2 to 2 and o in [:0; 0; -3; 2; 1; 1:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, j, m, p, q, s, u, w)
@@ -593,7 +593,7 @@ File "_", line 1, characters 7-8:
 Warning 26 [unused-var]: unused variable w.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(e, j, m, p, q, s, u, w)
@@ -607,7 +607,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable w.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(e, j, m, p, q, s, u, w)
@@ -621,7 +621,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable w.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, i, o, p, q, v)
@@ -633,7 +633,7 @@ File "_", line 1, characters 7-8:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(e, i, o, p, q, v)
@@ -645,7 +645,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(e, i, o, p, q, v)
@@ -657,7 +657,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(f, m, o, v)
@@ -665,7 +665,7 @@ Warning 26 [unused-var]: unused variable p.
    when v < 0
    for o = 3 to 2 and m in [-1; -1; -1; 1; -2; -1; -1] and f in [v; -2; -1]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(f, m, o, v)
@@ -675,7 +675,7 @@ Warning 26 [unused-var]: unused variable p.
     and m in [|-1; -1; -1; 1; -2; -1; -1|]
     and f in [|v; -2; -1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(f, m, o, v)
@@ -685,7 +685,7 @@ Warning 26 [unused-var]: unused variable p.
     and m in [:-1; -1; -1; 1; -2; -1; -1:]
     and f in [:v; -2; -1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(e, h, k, p, u, z)
@@ -694,7 +694,7 @@ Warning 26 [unused-var]: unused variable p.
    for u = 1 to -2 and e = 2 to 3
    for k in []]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) list
 |}];;
 
 [|(e, h, k, p, u, z)
@@ -703,7 +703,7 @@ Warning 26 [unused-var]: unused variable p.
     for u = 1 to -2 and e = 2 to 3
     for k in [||]|]
 [%%expect.type {|
-
+- : (int * int * '_weak7 * int * int * int) array
 |}];;
 
 [:(e, h, k, p, u, z)
@@ -712,7 +712,7 @@ Warning 26 [unused-var]: unused variable p.
     for u = 1 to -2 and e = 2 to 3
     for k in [::]:]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) iarray
 |}];;
 
 [(j, k, r, t)
@@ -722,7 +722,7 @@ Warning 26 [unused-var]: unused variable p.
    for k in [0]
    when j > 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(j, k, r, t)
@@ -732,7 +732,7 @@ Warning 26 [unused-var]: unused variable p.
     for k in [|0|]
     when j > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(j, k, r, t)
@@ -742,58 +742,58 @@ Warning 26 [unused-var]: unused variable p.
     for k in [:0:]
     when j > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(f, l) for f in [2; -3; -1; 2; 2; -2] and l in [-1; -1; -1; -2]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(f, l) for f in [|2; -3; -1; 2; 2; -2|] and l in [|-1; -1; -1; -2|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(f, l) for f in [:2; -3; -1; 2; 2; -2:] and l in [:-1; -1; -1; -2:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(b, r, u)
    for u in [-3; 0; -1; -2] and b in [-1; -3; 3]
    for r = b to -3]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(b, r, u)
     for u in [|-3; 0; -1; -2|] and b in [|-1; -3; 3|]
     for r = b to -3|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(b, r, u)
     for u in [:-3; 0; -1; -2:] and b in [:-1; -3; 3:]
     for r = b to -3:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [x for x in [3; 1; -2; 2; 0]]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|x for x in [|3; 1; -2; 2; 0|]|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:x for x in [:3; 1; -2; 2; 0:]:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(g, q, r, s, x, y, z)
@@ -803,7 +803,7 @@ Warning 26 [unused-var]: unused variable p.
    for s = r to -1 and g in [r; -3; 3; 0; 1]
    for y = -3 downto 3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(g, q, r, s, x, y, z)
@@ -813,7 +813,7 @@ Warning 26 [unused-var]: unused variable p.
     for s = r to -1 and g in [|r; -3; 3; 0; 1|]
     for y = -3 downto 3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(g, q, r, s, x, y, z)
@@ -823,7 +823,7 @@ Warning 26 [unused-var]: unused variable p.
     for s = r to -1 and g in [:r; -3; 3; 0; 1:]
     for y = -3 downto 3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(d, e, k, u, x)
@@ -839,7 +839,7 @@ File "_", lines 1-5, characters 0-15:
 Warning 26 [unused-var]: unused variable e.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int) list
 |}];;
 
 [|(d, e, k, u, x)
@@ -855,7 +855,7 @@ File "_", lines 1-5, characters 0-17:
 Warning 26 [unused-var]: unused variable e.
 |}]
 [%%expect.type {|
-
+- : (int * '_weak8 * int * int * int) array
 |}];;
 
 [:(d, e, k, u, x)
@@ -871,7 +871,7 @@ File "_", lines 1-5, characters 0-17:
 Warning 26 [unused-var]: unused variable e.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int) iarray
 |}];;
 
 [(h, l, m, p, q)
@@ -881,7 +881,7 @@ Warning 26 [unused-var]: unused variable e.
    for q in [p; 1; -3; 1; l; 2]
    for m in [-1; -2; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(h, l, m, p, q)
@@ -891,7 +891,7 @@ Warning 26 [unused-var]: unused variable e.
     for q in [|p; 1; -3; 1; l; 2|]
     for m in [|-1; -2; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(h, l, m, p, q)
@@ -901,7 +901,7 @@ Warning 26 [unused-var]: unused variable e.
     for q in [:p; 1; -3; 1; l; 2:]
     for m in [:-1; -2; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(b, e, f, x, y, z)
@@ -910,17 +910,17 @@ Warning 26 [unused-var]: unused variable e.
    for b in [1; 2; 2; -3; -2; 0] and _ = -3 downto 3 and e in [-1; -3; -2; 1]
    for z in [0; -2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|p for _ in [|-3; 2|] and p = -1 to 1 when abs p mod 2 = 1|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:p for _ in [:-3; 2:] and p = -1 to 1 when abs p mod 2 = 1:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(i, m, o, q, s, t, w)
@@ -930,7 +930,7 @@ Warning 26 [unused-var]: unused variable e.
    when s > 0
    for i = 1 to -2 and o in [-1; q; 0; 1]]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int * int * int) list
 |}];;
 
 [|(i, m, o, q, s, t, w)
@@ -940,7 +940,7 @@ Warning 26 [unused-var]: unused variable e.
     when s > 0
     for i = 1 to -2 and o in [|-1; q; 0; 1|]|]
 [%%expect.type {|
-
+- : (int * '_weak9 * int * int * int * int * int) array
 |}];;
 
 [:(i, m, o, q, s, t, w)
@@ -950,22 +950,22 @@ Warning 26 [unused-var]: unused variable e.
     when s > 0
     for i = 1 to -2 and o in [:-1; q; 0; 1:]:]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int * int * int) iarray
 |}];;
 
 [v for v in [3; 0; 2; -3; 1] for _ = 2 downto 2]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|v for v in [|3; 0; 2; -3; 1|] for _ = 2 downto 2|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:v for v in [:3; 0; 2; -3; 1:] for _ = 2 downto 2:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(a, i, v)
@@ -975,7 +975,7 @@ Warning 26 [unused-var]: unused variable e.
    when i < 0
    for v = -3 to 2]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, i, v)
@@ -985,7 +985,7 @@ Warning 26 [unused-var]: unused variable e.
     when i < 0
     for v = -3 to 2|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, i, v)
@@ -995,7 +995,7 @@ Warning 26 [unused-var]: unused variable e.
     when i < 0
     for v = -3 to 2:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, d, i, v, y)
@@ -1004,7 +1004,7 @@ Warning 26 [unused-var]: unused variable e.
    when abs v mod 2 = 1
    for y in [-2]]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) list
 |}];;
 
 [|(a, d, i, v, y)
@@ -1013,7 +1013,7 @@ Warning 26 [unused-var]: unused variable e.
     when abs v mod 2 = 1
     for y in [|-2|]|]
 [%%expect.type {|
-
+- : ('_weak10 * int * int * int * int) array
 |}];;
 
 [:(a, d, i, v, y)
@@ -1022,7 +1022,7 @@ Warning 26 [unused-var]: unused variable e.
     when abs v mod 2 = 1
     for y in [:-2:]:]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) iarray
 |}];;
 
 [(l, m, n, y)
@@ -1032,7 +1032,7 @@ Warning 26 [unused-var]: unused variable e.
    for m in [n; 2; n; 1; -2; -1; -1] and y in []
    when abs y mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(l, m, n, y)
@@ -1042,7 +1042,7 @@ Warning 26 [unused-var]: unused variable e.
     for m in [|n; 2; n; 1; -2; -1; -1|] and y in [||]
     when abs y mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(l, m, n, y)
@@ -1052,7 +1052,7 @@ Warning 26 [unused-var]: unused variable e.
     for m in [:n; 2; n; 1; -2; -1; -1:] and y in [::]
     when abs y mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(c, f, j, k, q, x)
@@ -1062,7 +1062,7 @@ Warning 26 [unused-var]: unused variable e.
    for f in [3; 0; 2; 3] and j in [-3]
    when c < 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(c, f, j, k, q, x)
@@ -1072,7 +1072,7 @@ Warning 26 [unused-var]: unused variable e.
     for f in [|3; 0; 2; 3|] and j in [|-3|]
     when c < 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(c, f, j, k, q, x)
@@ -1082,67 +1082,67 @@ Warning 26 [unused-var]: unused variable e.
     for f in [:3; 0; 2; 3:] and j in [:-3:]
     when c < 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(c, g) for c in [-2; -2] and g = 0 to 2]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(c, g) for c in [|-2; -2|] and g = 0 to 2|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(c, g) for c in [:-2; -2:] and g = 0 to 2:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [r for r = -1 downto 3 when r > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|r for r = -1 downto 3 when r > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:r for r = -1 downto 3 when r > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(n, s, u) for u = 1 downto -1 and s in [-1] and n = -2 to 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(n, s, u) for u = 1 downto -1 and s in [|-1|] and n = -2 to 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(n, s, u) for u = 1 downto -1 and s in [:-1:] and n = -2 to 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [w for w = 0 to -2 and _ in [3; -1] when w > 0 when abs w mod 2 = 1]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|w for w = 0 to -2 and _ in [|3; -1|] when w > 0 when abs w mod 2 = 1|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:w for w = 0 to -2 and _ in [:3; -1:] when w > 0 when abs w mod 2 = 1:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(e, h, k, p, s)
@@ -1152,7 +1152,7 @@ Warning 26 [unused-var]: unused variable e.
    for h in [3; 1; 0; 2; 0; 1] and s in [-2; p; 0; -1; 2; -3; 3]
    for p in [0; h]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(e, h, k, p, s)
@@ -1162,7 +1162,7 @@ Warning 26 [unused-var]: unused variable e.
     for h in [|3; 1; 0; 2; 0; 1|] and s in [|-2; p; 0; -1; 2; -3; 3|]
     for p in [|0; h|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(e, h, k, p, s)
@@ -1172,37 +1172,37 @@ Warning 26 [unused-var]: unused variable e.
     for h in [:3; 1; 0; 2; 0; 1:] and s in [:-2; p; 0; -1; 2; -3; 3:]
     for p in [:0; h:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(j, m, y) for y = 3 to 3 and j in [-2; 3; -1; -2; 1] and m = -2 to 2]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(j, m, y) for y = 3 to 3 and j in [|-2; 3; -1; -2; 1|] and m = -2 to 2|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(j, m, y) for y = 3 to 3 and j in [:-2; 3; -1; -2; 1:] and m = -2 to 2:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(r, x) for x in [2] and r = -1 downto -1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(r, x) for x in [|2|] and r = -1 downto -1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(r, x) for x in [:2:] and r = -1 downto -1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(q, w, z)
@@ -1214,7 +1214,7 @@ File "_", line 1, characters 28-29:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(q, w, z)
@@ -1226,7 +1226,7 @@ File "_", line 1, characters 29-30:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(q, w, z)
@@ -1238,7 +1238,7 @@ File "_", line 1, characters 29-30:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(o, p, u, w)
@@ -1248,7 +1248,7 @@ Warning 26 [unused-var]: unused variable z.
    for u = -1 to 0
    for w = -3 downto 2 and p in [o; -1]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(o, p, u, w)
@@ -1258,7 +1258,7 @@ Warning 26 [unused-var]: unused variable z.
     for u = -1 to 0
     for w = -3 downto 2 and p in [|o; -1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(o, p, u, w)
@@ -1268,7 +1268,7 @@ Warning 26 [unused-var]: unused variable z.
     for u = -1 to 0
     for w = -3 downto 2 and p in [:o; -1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(h, j, k, m, n, z)
@@ -1277,7 +1277,7 @@ Warning 26 [unused-var]: unused variable z.
    when abs k mod 2 = 1
    for h in [h; j; -1; -1; 3; -3] and m in [z; -3; 2; -1; -3; 3; -2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(h, j, k, m, n, z)
@@ -1286,7 +1286,7 @@ Warning 26 [unused-var]: unused variable z.
     when abs k mod 2 = 1
     for h in [|h; j; -1; -1; 3; -3|] and m in [|z; -3; 2; -1; -3; 3; -2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(h, j, k, m, n, z)
@@ -1295,7 +1295,7 @@ Warning 26 [unused-var]: unused variable z.
     when abs k mod 2 = 1
     for h in [:h; j; -1; -1; 3; -3:] and m in [:z; -3; 2; -1; -3; 3; -2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(d, n, p)
@@ -1305,7 +1305,7 @@ Warning 26 [unused-var]: unused variable z.
    when d < 0
    for n = -1 downto -2]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, n, p)
@@ -1315,7 +1315,7 @@ Warning 26 [unused-var]: unused variable z.
     when d < 0
     for n = -1 downto -2|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, n, p)
@@ -1325,7 +1325,7 @@ Warning 26 [unused-var]: unused variable z.
     when d < 0
     for n = -1 downto -2:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(e, i, k, n, r, w, x, y)
@@ -1334,7 +1334,7 @@ Warning 26 [unused-var]: unused variable z.
    for n = -1 to -3
    for n = n to -3 and r = -2 to 2 and k in [i; -1; i; 2; 3; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(e, i, k, n, r, w, x, y)
@@ -1349,7 +1349,7 @@ Warning 26 [unused-var]: unused variable z.
     and r = -2 to 2
     and k in [|i; -1; i; 2; 3; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(e, i, k, n, r, w, x, y)
@@ -1364,7 +1364,7 @@ Warning 26 [unused-var]: unused variable z.
     and r = -2 to 2
     and k in [:i; -1; i; 2; 3; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(r, s, v, w)
@@ -1373,7 +1373,7 @@ Warning 26 [unused-var]: unused variable z.
    for r in [-1] and v in [] and w = -3 to 1
    for r in [-3; r; 2; -1; -1; 2; 0]]
 [%%expect.type {|
-
+- : (int * int * 'a * int) list
 |}];;
 
 [|(r, s, v, w)
@@ -1382,7 +1382,7 @@ Warning 26 [unused-var]: unused variable z.
     for r in [|-1|] and v in [||] and w = -3 to 1
     for r in [|-3; r; 2; -1; -1; 2; 0|]|]
 [%%expect.type {|
-
+- : (int * int * '_weak11 * int) array
 |}];;
 
 [:(r, s, v, w)
@@ -1391,7 +1391,7 @@ Warning 26 [unused-var]: unused variable z.
     for r in [:-1:] and v in [::] and w = -3 to 1
     for r in [:-3; r; 2; -1; -1; 2; 0:]:]
 [%%expect.type {|
-
+- : (int * int * 'a * int) iarray
 |}];;
 
 [(d, e, n, p, w)
@@ -1401,7 +1401,7 @@ Warning 26 [unused-var]: unused variable z.
    for n = 1 to w
    for d in [-2; -2; 3; 2; 2; -1; 3]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(d, e, n, p, w)
@@ -1411,7 +1411,7 @@ Warning 26 [unused-var]: unused variable z.
     for n = 1 to w
     for d in [|-2; -2; 3; 2; 2; -1; 3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(d, e, n, p, w)
@@ -1421,7 +1421,7 @@ Warning 26 [unused-var]: unused variable z.
     for n = 1 to w
     for d in [:-2; -2; 3; 2; 2; -1; 3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(d, e, f, i, k, m, q, y)
@@ -1431,7 +1431,7 @@ Warning 26 [unused-var]: unused variable z.
    for k in []
    for y in [0; -3; 2] and f = 1 to f]
 [%%expect.type {|
-
+- : (int * int * int * int * 'a * int * int * int) list
 |}];;
 
 [|(d, e, f, i, k, m, q, y)
@@ -1441,7 +1441,7 @@ Warning 26 [unused-var]: unused variable z.
     for k in [||]
     for y in [|0; -3; 2|] and f = 1 to f|]
 [%%expect.type {|
-
+- : (int * int * int * int * '_weak12 * int * int * int) array
 |}];;
 
 [:(d, e, f, i, k, m, q, y)
@@ -1451,37 +1451,37 @@ Warning 26 [unused-var]: unused variable z.
     for k in [::]
     for y in [:0; -3; 2:] and f = 1 to f:]
 [%%expect.type {|
-
+- : (int * int * int * int * 'a * int * int * int) iarray
 |}];;
 
 [f for f in [-1] when abs f mod 2 = 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|f for f in [|-1|] when abs f mod 2 = 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:f for f in [:-1:] when abs f mod 2 = 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(k, m) for m = -3 to 2 when m > 0 for k in [1]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(k, m) for m = -3 to 2 when m > 0 for k in [|1|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(k, m) for m = -3 to 2 when m > 0 for k in [:1:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(f, o, p, t, y)
@@ -1495,7 +1495,7 @@ File "_", line 1, characters 7-8:
 Warning 26 [unused-var]: unused variable t.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(f, o, p, t, y)
@@ -1509,7 +1509,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable t.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(f, o, p, t, y)
@@ -1523,7 +1523,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable t.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(d, j, o, z)
@@ -1531,7 +1531,7 @@ Warning 26 [unused-var]: unused variable t.
    for j = -2 to 3
    for z in [2; 3; -3] and d = 0 downto 1]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(d, j, o, z)
@@ -1539,7 +1539,7 @@ Warning 26 [unused-var]: unused variable t.
     for j = -2 to 3
     for z in [|2; 3; -3|] and d = 0 downto 1|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(d, j, o, z)
@@ -1547,22 +1547,22 @@ Warning 26 [unused-var]: unused variable t.
     for j = -2 to 3
     for z in [:2; 3; -3:] and d = 0 downto 1:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [j for j in [-3; 0; 3; 2; -1] when abs j mod 2 = 1]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|j for j in [|-3; 0; 3; 2; -1|] when abs j mod 2 = 1|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:j for j in [:-3; 0; 3; 2; -1:] when abs j mod 2 = 1:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(e, f, l, t)
@@ -1570,7 +1570,7 @@ Warning 26 [unused-var]: unused variable t.
    when t > 0
    when e <> 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(e, f, l, t)
@@ -1581,7 +1581,7 @@ Warning 26 [unused-var]: unused variable t.
     when t > 0
     when e <> 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(e, f, l, t)
@@ -1592,7 +1592,7 @@ Warning 26 [unused-var]: unused variable t.
     when t > 0
     when e <> 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(e, g, n, o, p, s)
@@ -1602,7 +1602,7 @@ Warning 26 [unused-var]: unused variable t.
    for g in [1; -2; 3; -3; 0; 0]
    for _ = 0 downto 0 and e in [0; 3; 1; p]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(e, g, n, o, p, s)
@@ -1612,7 +1612,7 @@ Warning 26 [unused-var]: unused variable t.
     for g in [|1; -2; 3; -3; 0; 0|]
     for _ = 0 downto 0 and e in [|0; 3; 1; p|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(e, g, n, o, p, s)
@@ -1622,7 +1622,7 @@ Warning 26 [unused-var]: unused variable t.
     for g in [:1; -2; 3; -3; 0; 0:]
     for _ = 0 downto 0 and e in [:0; 3; 1; p:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(b, c, e, g, k, q, t)
@@ -1630,7 +1630,7 @@ Warning 26 [unused-var]: unused variable t.
    for e in [0; 1; -3; -2; 1] and t in [0]
    for g = b downto 1 and q = 3 to 2 and c = -3 downto 2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(b, c, e, g, k, q, t)
@@ -1638,7 +1638,7 @@ Warning 26 [unused-var]: unused variable t.
     for e in [|0; 1; -3; -2; 1|] and t in [|0|]
     for g = b downto 1 and q = 3 to 2 and c = -3 downto 2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(b, c, e, g, k, q, t)
@@ -1646,47 +1646,47 @@ Warning 26 [unused-var]: unused variable t.
     for e in [:0; 1; -3; -2; 1:] and t in [:0:]
     for g = b downto 1 and q = 3 to 2 and c = -3 downto 2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(f, t, u, z)
    for z in [2; 1; -1; 0; -3] and f in [2; 3; -1]
    for u = -1 downto 3 and t = -2 downto 3]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(f, t, u, z)
     for z in [|2; 1; -1; 0; -3|] and f in [|2; 3; -1|]
     for u = -1 downto 3 and t = -2 downto 3|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(f, t, u, z)
     for z in [:2; 1; -1; 0; -3:] and f in [:2; 3; -1:]
     for u = -1 downto 3 and t = -2 downto 3:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(l, o, q) for q in [-3; 2] and o in [3; -1; 1; 0; 1; -2] for l = -1 to -1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(l, o, q)
     for q in [|-3; 2|] and o in [|3; -1; 1; 0; 1; -2|]
     for l = -1 to -1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(l, o, q)
     for q in [:-3; 2:] and o in [:3; -1; 1; 0; 1; -2:]
     for l = -1 to -1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, s, v)
@@ -1695,7 +1695,7 @@ Warning 26 [unused-var]: unused variable t.
    and _ = 3 downto 2
    and v in [2; 0; 0; 1]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, s, v)
@@ -1704,7 +1704,7 @@ Warning 26 [unused-var]: unused variable t.
     and _ = 3 downto 2
     and v in [|2; 0; 0; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, s, v)
@@ -1713,7 +1713,7 @@ Warning 26 [unused-var]: unused variable t.
     and _ = 3 downto 2
     and v in [:2; 0; 0; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(i, k, p, q, t, v)
@@ -1727,7 +1727,7 @@ File "_", lines 1-5, characters 0-32:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(i, k, p, q, t, v)
@@ -1741,7 +1741,7 @@ File "_", lines 1-5, characters 0-36:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(i, k, p, q, t, v)
@@ -1755,12 +1755,12 @@ File "_", lines 1-5, characters 0-36:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(d, n, w) for w = -2 downto 2 and d = -3 to 3 and n = 3 downto 1 when d <> 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, i, j, k, n, t, u, v)
@@ -1769,7 +1769,7 @@ Warning 26 [unused-var]: unused variable p.
     for j = 1 downto -1 and v = 1 to -3 and a = 2 to t
     for u = -2 to 2 and k in [|-1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, i, j, k, n, t, u, v)
@@ -1778,7 +1778,7 @@ Warning 26 [unused-var]: unused variable p.
     for j = 1 downto -1 and v = 1 to -3 and a = 2 to t
     for u = -2 to 2 and k in [:-1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, l, q, z)
@@ -1788,7 +1788,7 @@ Warning 26 [unused-var]: unused variable p.
    for e in [1; 1; -1; 2; 0; -1]
    for z in [0]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(e, l, q, z)
@@ -1798,7 +1798,7 @@ Warning 26 [unused-var]: unused variable p.
     for e in [|1; 1; -1; 2; 0; -1|]
     for z in [|0|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(e, l, q, z)
@@ -1808,7 +1808,7 @@ Warning 26 [unused-var]: unused variable p.
     for e in [:1; 1; -1; 2; 0; -1:]
     for z in [:0:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(o, r, t, v, w)
@@ -1818,7 +1818,7 @@ Warning 26 [unused-var]: unused variable p.
    for v = 0 to r and t = 3 to -2
    for t = 0 downto t]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(o, r, t, v, w)
@@ -1828,7 +1828,7 @@ Warning 26 [unused-var]: unused variable p.
     for v = 0 to r and t = 3 to -2
     for t = 0 downto t|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(o, r, t, v, w)
@@ -1838,22 +1838,22 @@ Warning 26 [unused-var]: unused variable p.
     for v = 0 to r and t = 3 to -2
     for t = 0 downto t:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(s, u) for u = 3 downto 2 and s = 2 downto -2]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(s, u) for u = 3 downto 2 and s = 2 downto -2|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(s, u) for u = 3 downto 2 and s = 2 downto -2:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(k, l, o)
@@ -1861,7 +1861,7 @@ Warning 26 [unused-var]: unused variable p.
    when l > 0
    for _ = 1 to l and k = -3 downto -2 and o = -1 to 2]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(k, l, o)
@@ -1869,7 +1869,7 @@ Warning 26 [unused-var]: unused variable p.
     when l > 0
     for _ = 1 to l and k = -3 downto -2 and o = -1 to 2|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(k, l, o)
@@ -1877,7 +1877,7 @@ Warning 26 [unused-var]: unused variable p.
     when l > 0
     for _ = 1 to l and k = -3 downto -2 and o = -1 to 2:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, b, v)
@@ -1886,7 +1886,7 @@ Warning 26 [unused-var]: unused variable p.
    and a in [1; 1; 3; -3; 0; -2; 0]
    when abs b mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, b, v)
@@ -1895,7 +1895,7 @@ Warning 26 [unused-var]: unused variable p.
     and a in [|1; 1; 3; -3; 0; -2; 0|]
     when abs b mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, b, v)
@@ -1904,7 +1904,7 @@ Warning 26 [unused-var]: unused variable p.
     and a in [:1; 1; 3; -3; 0; -2; 0:]
     when abs b mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(b, c, i, p, w)
@@ -1914,7 +1914,7 @@ Warning 26 [unused-var]: unused variable p.
    for w = 0 to 2
    for i in [1; 3; 3; -3; -1; b] and c in [-3; 2; p; b; 2; 1; 1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(b, c, i, p, w)
@@ -1924,7 +1924,7 @@ Warning 26 [unused-var]: unused variable p.
     for w = 0 to 2
     for i in [|1; 3; 3; -3; -1; b|] and c in [|-3; 2; p; b; 2; 1; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(b, c, i, p, w)
@@ -1934,7 +1934,7 @@ Warning 26 [unused-var]: unused variable p.
     for w = 0 to 2
     for i in [:1; 3; 3; -3; -1; b:] and c in [:-3; 2; p; b; 2; 1; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(e, h, k, u)
@@ -1944,7 +1944,7 @@ Warning 26 [unused-var]: unused variable p.
    for u = -1 downto k
    when k < 0]
 [%%expect.type {|
-
+- : ('a * int * int * int) list
 |}];;
 
 [|(e, h, k, u)
@@ -1954,7 +1954,7 @@ Warning 26 [unused-var]: unused variable p.
     for u = -1 downto k
     when k < 0|]
 [%%expect.type {|
-
+- : ('_weak13 * int * int * int) array
 |}];;
 
 [:(e, h, k, u)
@@ -1964,7 +1964,7 @@ Warning 26 [unused-var]: unused variable p.
     for u = -1 downto k
     when k < 0:]
 [%%expect.type {|
-
+- : ('a * int * int * int) iarray
 |}];;
 
 [(d, k, x)
@@ -1972,7 +1972,7 @@ Warning 26 [unused-var]: unused variable p.
    for d in [2; -3; -3]
    when abs d mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, k, x)
@@ -1980,7 +1980,7 @@ Warning 26 [unused-var]: unused variable p.
     for d in [|2; -3; -3|]
     when abs d mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, k, x)
@@ -1988,12 +1988,12 @@ Warning 26 [unused-var]: unused variable p.
     for d in [:2; -3; -3:]
     when abs d mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, x, z) for a = 2 to 2 for z = 3 to 2 and x = -2 to 3 when abs a mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, x, z)
@@ -2001,7 +2001,7 @@ Warning 26 [unused-var]: unused variable p.
     for z = 3 to 2 and x = -2 to 3
     when abs a mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, x, z)
@@ -2009,7 +2009,7 @@ Warning 26 [unused-var]: unused variable p.
     for z = 3 to 2 and x = -2 to 3
     when abs a mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(e, g, h, j, y, z)
@@ -2019,7 +2019,7 @@ Warning 26 [unused-var]: unused variable p.
    for h in [-3; 0]
    when abs h mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(e, g, h, j, y, z)
@@ -2029,7 +2029,7 @@ Warning 26 [unused-var]: unused variable p.
     for h in [|-3; 0|]
     when abs h mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(e, g, h, j, y, z)
@@ -2039,22 +2039,22 @@ Warning 26 [unused-var]: unused variable p.
     for h in [:-3; 0:]
     when abs h mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [l for _ in [1; 2; 0; 2; 0] and l in [-1; -3; 0; 0]]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|l for _ in [|1; 2; 0; 2; 0|] and l in [|-1; -3; 0; 0|]|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:l for _ in [:1; 2; 0; 2; 0:] and l in [:-1; -3; 0; 0:]:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(c, d, f, g, m, o, q, r, y)
@@ -2062,7 +2062,7 @@ Warning 26 [unused-var]: unused variable p.
    for r = 1 to m and _ in [0] and c in [0; f; 2] and g = o downto 0
    for y = 1 downto 2 and d in [r; -2; 1; 0] and q in [-3; -1; 2; -1; -2; -3]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(c, d, f, g, m, o, q, r, y)
@@ -2077,7 +2077,7 @@ Warning 26 [unused-var]: unused variable p.
     and d in [|r; -2; 1; 0|]
     and q in [|-3; -1; 2; -1; -2; -3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(c, d, f, g, m, o, q, r, y)
@@ -2092,7 +2092,7 @@ Warning 26 [unused-var]: unused variable p.
     and d in [:r; -2; 1; 0:]
     and q in [:-3; -1; 2; -1; -2; -3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(h, k, n)
@@ -2102,7 +2102,7 @@ Warning 26 [unused-var]: unused variable p.
    for n in [1; -2]
    for h in [-3; 3; 1; n; 0; 1; -1]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(h, k, n)
@@ -2112,7 +2112,7 @@ Warning 26 [unused-var]: unused variable p.
     for n in [|1; -2|]
     for h in [|-3; 3; 1; n; 0; 1; -1|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(h, k, n)
@@ -2122,7 +2122,7 @@ Warning 26 [unused-var]: unused variable p.
     for n in [:1; -2:]
     for h in [:-3; 3; 1; n; 0; 1; -1:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, h, l, o)
@@ -2130,7 +2130,7 @@ Warning 26 [unused-var]: unused variable p.
    for h in [1] and l = 0 to -1
    for a = 0 downto 1]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, h, l, o)
@@ -2138,7 +2138,7 @@ Warning 26 [unused-var]: unused variable p.
     for h in [|1|] and l = 0 to -1
     for a = 0 downto 1|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, h, l, o)
@@ -2146,28 +2146,28 @@ Warning 26 [unused-var]: unused variable p.
     for h in [:1:] and l = 0 to -1
     for a = 0 downto 1:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(m, o, v)
    for o = 3 downto -1
    for v in [-1; -3; 1; 3] and o in [] and m = o to o]
 [%%expect.type {|
-
+- : (int * 'a * int) list
 |}];;
 
 [|(m, o, v)
     for o = 3 downto -1
     for v in [|-1; -3; 1; 3|] and o in [||] and m = o to o|]
 [%%expect.type {|
-
+- : (int * '_weak14 * int) array
 |}];;
 
 [:(m, o, v)
     for o = 3 downto -1
     for v in [:-1; -3; 1; 3:] and o in [::] and m = o to o:]
 [%%expect.type {|
-
+- : (int * 'a * int) iarray
 |}];;
 
 [(b, d, i, l, o, q, u, y)
@@ -2177,7 +2177,7 @@ Warning 26 [unused-var]: unused variable p.
    for u = -3 to y
    for q in [-3; -3] and i = 0 downto 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(b, d, i, l, o, q, u, y)
@@ -2187,7 +2187,7 @@ Warning 26 [unused-var]: unused variable p.
     for u = -3 to y
     for q in [|-3; -3|] and i = 0 downto 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(b, d, i, l, o, q, u, y)
@@ -2197,22 +2197,22 @@ Warning 26 [unused-var]: unused variable p.
     for u = -3 to y
     for q in [:-3; -3:] and i = 0 downto 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(g, o, p) for g = 1 to 2 and p in [1; 1; 0] for o in [1; 0; p]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(g, o, p) for g = 1 to 2 and p in [|1; 1; 0|] for o in [|1; 0; p|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(g, o, p) for g = 1 to 2 and p in [:1; 1; 0:] for o in [:1; 0; p:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, c, f, l, r, v, y)
@@ -2222,7 +2222,7 @@ Warning 26 [unused-var]: unused variable p.
    for r = -1 downto 2 and l = -3 downto -1
    for f in [0; 2; 2; 0; 0]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, c, f, l, r, v, y)
@@ -2232,7 +2232,7 @@ Warning 26 [unused-var]: unused variable p.
     for r = -1 downto 2 and l = -3 downto -1
     for f in [|0; 2; 2; 0; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, c, f, l, r, v, y)
@@ -2242,7 +2242,7 @@ Warning 26 [unused-var]: unused variable p.
     for r = -1 downto 2 and l = -3 downto -1
     for f in [:0; 2; 2; 0; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(r, t, v)
@@ -2252,7 +2252,7 @@ Warning 26 [unused-var]: unused variable p.
    when r <> 0
    when abs v mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(r, t, v)
@@ -2262,7 +2262,7 @@ Warning 26 [unused-var]: unused variable p.
     when r <> 0
     when abs v mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(r, t, v)
@@ -2272,7 +2272,7 @@ Warning 26 [unused-var]: unused variable p.
     when r <> 0
     when abs v mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, b, d, g, o, t, z)
@@ -2282,7 +2282,7 @@ Warning 26 [unused-var]: unused variable p.
    for b in [-1; -3; 0] and d = 1 to -1
    for z in [b; -2; 0; -1; -3; -1; d]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, b, d, g, o, t, z)
@@ -2292,7 +2292,7 @@ Warning 26 [unused-var]: unused variable p.
     for b in [|-1; -3; 0|] and d = 1 to -1
     for z in [|b; -2; 0; -1; -3; -1; d|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, b, d, g, o, t, z)
@@ -2302,7 +2302,7 @@ Warning 26 [unused-var]: unused variable p.
     for b in [:-1; -3; 0:] and d = 1 to -1
     for z in [:b; -2; 0; -1; -3; -1; d:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(c, f, l, p, x)
@@ -2312,7 +2312,7 @@ Warning 26 [unused-var]: unused variable p.
    for x in [2; -3; -3; f; c; 1]
    for l = 1 downto 2 and p in [-1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, f, l, p, x)
@@ -2322,7 +2322,7 @@ Warning 26 [unused-var]: unused variable p.
     for x in [|2; -3; -3; f; c; 1|]
     for l = 1 downto 2 and p in [|-1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, f, l, p, x)
@@ -2332,7 +2332,7 @@ Warning 26 [unused-var]: unused variable p.
     for x in [:2; -3; -3; f; c; 1:]
     for l = 1 downto 2 and p in [:-1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(c, d, f, h, k, l, n, r, w, y)
@@ -2341,7 +2341,7 @@ Warning 26 [unused-var]: unused variable p.
    for h = n downto -3 and w = 2 to -1 and l = r downto 0
    for y in [-1; 2; -3; -1; 1] and k = d downto 2 and f = 3 downto -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(c, d, f, h, k, l, n, r, w, y)
@@ -2350,7 +2350,7 @@ Warning 26 [unused-var]: unused variable p.
     for h = n downto -3 and w = 2 to -1 and l = r downto 0
     for y in [|-1; 2; -3; -1; 1|] and k = d downto 2 and f = 3 downto -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(c, d, f, h, k, l, n, r, w, y)
@@ -2359,37 +2359,37 @@ Warning 26 [unused-var]: unused variable p.
     for h = n downto -3 and w = 2 to -1 and l = r downto 0
     for y in [:-1; 2; -3; -1; 1:] and k = d downto 2 and f = 3 downto -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(a, b) for b in [2; -1; 2; -2; 3; 0; 0] and a = 3 to 3]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, b) for b in [|2; -1; 2; -2; 3; 0; 0|] and a = 3 to 3|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, b) for b in [:2; -1; 2; -2; 3; 0; 0:] and a = 3 to 3:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(m, r) for r in [] and m in []]
 [%%expect.type {|
-
+- : ('a * 'b) list
 |}];;
 
 [|(m, r) for r in [||] and m in [||]|]
 [%%expect.type {|
-
+- : ('_weak15 * '_weak16) array
 |}];;
 
 [:(m, r) for r in [::] and m in [::]:]
 [%%expect.type {|
-
+- : ('a * 'b) iarray
 |}];;
 
 [(d, j, l, o, u, v, w)
@@ -2402,7 +2402,7 @@ Warning 26 [unused-var]: unused variable p.
    and v in [j; 1; 2; -1; -1; 0]
    when o > 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, j, l, o, u, v, w)
@@ -2415,7 +2415,7 @@ Warning 26 [unused-var]: unused variable p.
     and v in [|j; 1; 2; -1; -1; 0|]
     when o > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, j, l, o, u, v, w)
@@ -2428,7 +2428,7 @@ Warning 26 [unused-var]: unused variable p.
     and v in [:j; 1; 2; -1; -1; 0:]
     when o > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(b, p, s, u)
@@ -2438,7 +2438,7 @@ Warning 26 [unused-var]: unused variable p.
    when s <> 0
    for u = 3 downto p]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(b, p, s, u)
@@ -2448,7 +2448,7 @@ Warning 26 [unused-var]: unused variable p.
     when s <> 0
     for u = 3 downto p|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(b, p, s, u)
@@ -2458,7 +2458,7 @@ Warning 26 [unused-var]: unused variable p.
     when s <> 0
     for u = 3 downto p:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, b, f, p, u, z)
@@ -2468,7 +2468,7 @@ Warning 26 [unused-var]: unused variable p.
    for f = -3 to 2
    for b = 3 downto 2 and z = 3 to p]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, b, f, p, u, z)
@@ -2478,7 +2478,7 @@ Warning 26 [unused-var]: unused variable p.
     for f = -3 to 2
     for b = 3 downto 2 and z = 3 to p|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, b, f, p, u, z)
@@ -2488,7 +2488,7 @@ Warning 26 [unused-var]: unused variable p.
     for f = -3 to 2
     for b = 3 downto 2 and z = 3 to p:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(g, h, n)
@@ -2497,7 +2497,7 @@ Warning 26 [unused-var]: unused variable p.
    when abs h mod 2 = 0
    for n = 3 to 3]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(g, h, n)
@@ -2506,7 +2506,7 @@ Warning 26 [unused-var]: unused variable p.
     when abs h mod 2 = 0
     for n = 3 to 3|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(g, h, n)
@@ -2515,7 +2515,7 @@ Warning 26 [unused-var]: unused variable p.
     when abs h mod 2 = 0
     for n = 3 to 3:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(b, x)
@@ -2524,7 +2524,7 @@ Warning 26 [unused-var]: unused variable p.
    when abs b mod 2 = 1
    when b > 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(b, x)
@@ -2533,7 +2533,7 @@ Warning 26 [unused-var]: unused variable p.
     when abs b mod 2 = 1
     when b > 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(b, x)
@@ -2542,22 +2542,22 @@ Warning 26 [unused-var]: unused variable p.
     when abs b mod 2 = 1
     when b > 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [w for w in [0; -3; 2] when w < 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|w for w in [|0; -3; 2|] when w < 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:w for w in [:0; -3; 2:] when w < 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(c, u, v, w, z)
@@ -2566,7 +2566,7 @@ Warning 26 [unused-var]: unused variable p.
    for w = 3 to 0
    when abs u mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, u, v, w, z)
@@ -2575,7 +2575,7 @@ Warning 26 [unused-var]: unused variable p.
     for w = 3 to 0
     when abs u mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, u, v, w, z)
@@ -2584,28 +2584,28 @@ Warning 26 [unused-var]: unused variable p.
     for w = 3 to 0
     when abs u mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(d, k, p, r, x)
    for x = 2 downto -1 and k = -1 to -1 and _ in [-2; 3; -3]
    for r = 2 to 1 and d in [] and p in [-1; -1; 2; 2; -1; -3; -2]]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) list
 |}];;
 
 [|(d, k, p, r, x)
     for x = 2 downto -1 and k = -1 to -1 and _ in [|-2; 3; -3|]
     for r = 2 to 1 and d in [||] and p in [|-1; -1; 2; 2; -1; -3; -2|]|]
 [%%expect.type {|
-
+- : ('_weak17 * int * int * int * int) array
 |}];;
 
 [:(d, k, p, r, x)
     for x = 2 downto -1 and k = -1 to -1 and _ in [:-2; 3; -3:]
     for r = 2 to 1 and d in [::] and p in [:-1; -1; 2; 2; -1; -3; -2:]:]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) iarray
 |}];;
 
 [(b, e, g, r, s, t)
@@ -2613,7 +2613,7 @@ Warning 26 [unused-var]: unused variable p.
    for t = 0 to -1 and s = -3 downto 3 and g in [] and r = 2 downto -1
    for e in [1; 3]]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) list
 |}];;
 
 [|(b, e, g, r, s, t)
@@ -2621,7 +2621,7 @@ Warning 26 [unused-var]: unused variable p.
     for t = 0 to -1 and s = -3 downto 3 and g in [||] and r = 2 downto -1
     for e in [|1; 3|]|]
 [%%expect.type {|
-
+- : (int * int * '_weak18 * int * int * int) array
 |}];;
 
 [:(b, e, g, r, s, t)
@@ -2629,7 +2629,7 @@ Warning 26 [unused-var]: unused variable p.
     for t = 0 to -1 and s = -3 downto 3 and g in [::] and r = 2 downto -1
     for e in [:1; 3:]:]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) iarray
 |}];;
 
 [(h, t)
@@ -2637,7 +2637,7 @@ Warning 26 [unused-var]: unused variable p.
    when h <> 0
    for t = 3 downto t]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(h, t)
@@ -2645,7 +2645,7 @@ Warning 26 [unused-var]: unused variable p.
     when h <> 0
     for t = 3 downto t|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(h, t)
@@ -2653,7 +2653,7 @@ Warning 26 [unused-var]: unused variable p.
     when h <> 0
     for t = 3 downto t:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(a, c, f, j, o, s)
@@ -2661,7 +2661,7 @@ Warning 26 [unused-var]: unused variable p.
    for s in [] and f = j downto 1 and j = -2 downto -1 and c = 2 downto j
    when f < 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * 'a) list
 |}];;
 
 [|(a, c, f, j, o, s)
@@ -2669,7 +2669,7 @@ Warning 26 [unused-var]: unused variable p.
     for s in [||] and f = j downto 1 and j = -2 downto -1 and c = 2 downto j
     when f < 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * '_weak19) array
 |}];;
 
 [:(a, c, f, j, o, s)
@@ -2677,7 +2677,7 @@ Warning 26 [unused-var]: unused variable p.
     for s in [::] and f = j downto 1 and j = -2 downto -1 and c = 2 downto j
     when f < 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * 'a) iarray
 |}];;
 
 [(h, m, o)
@@ -2687,7 +2687,7 @@ Warning 26 [unused-var]: unused variable p.
    for m in [h; 1]
    for o = 1 to 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(h, m, o)
@@ -2697,7 +2697,7 @@ Warning 26 [unused-var]: unused variable p.
     for m in [|h; 1|]
     for o = 1 to 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(h, m, o)
@@ -2707,44 +2707,44 @@ Warning 26 [unused-var]: unused variable p.
     for m in [:h; 1:]
     for o = 1 to 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(o, s) for o = 2 to -3 for s in [1; -3; 3; o; 0]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(o, s) for o = 2 to -3 for s in [|1; -3; 3; o; 0|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(o, s) for o = 2 to -3 for s in [:1; -3; 3; o; 0:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [a for a in [] when a < 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|a for a in [||] when a < 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:a for a in [::] when a < 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(d, g, i, n, o, p)
    for i in [-1; 3; -3; -1] and g in [3; -1; -2; -1; 1] and p = 0 to 3
    for d = -1 downto 2 and n = i downto 1 and o in [2; g] and i in [1; -2; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(d, g, i, n, o, p)
@@ -2756,7 +2756,7 @@ Warning 26 [unused-var]: unused variable p.
     and o in [|2; g|]
     and i in [|1; -2; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(d, g, i, n, o, p)
@@ -2768,7 +2768,7 @@ Warning 26 [unused-var]: unused variable p.
     and o in [:2; g:]
     and i in [:1; -2; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(b, g, p, q, w)
@@ -2778,7 +2778,7 @@ Warning 26 [unused-var]: unused variable p.
    for w = 3 downto q and b in [p]
    for g = 1 downto 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(b, g, p, q, w)
@@ -2788,7 +2788,7 @@ Warning 26 [unused-var]: unused variable p.
     for w = 3 downto q and b in [|p|]
     for g = 1 downto 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(b, g, p, q, w)
@@ -2798,12 +2798,12 @@ Warning 26 [unused-var]: unused variable p.
     for w = 3 downto q and b in [:p:]
     for g = 1 downto 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(i, p, v) for p = 2 to -2 for v = -3 downto 2 and i in [0; 2; 3; 0; -2; 0]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, c, g, o, p, v)
@@ -2816,7 +2816,7 @@ File "_", lines 1-4, characters 0-75:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, c, g, o, p, v)
@@ -2829,7 +2829,7 @@ File "_", lines 1-4, characters 0-75:
 Warning 26 [unused-var]: unused variable p.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(l, m, q)
@@ -2837,7 +2837,7 @@ Warning 26 [unused-var]: unused variable p.
    when abs l mod 2 = 1
    for q in [] and m = l downto -3]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(l, m, q)
@@ -2845,7 +2845,7 @@ Warning 26 [unused-var]: unused variable p.
     when abs l mod 2 = 1
     for q in [||] and m = l downto -3|]
 [%%expect.type {|
-
+- : (int * int * '_weak20) array
 |}];;
 
 [:(l, m, q)
@@ -2853,7 +2853,7 @@ Warning 26 [unused-var]: unused variable p.
     when abs l mod 2 = 1
     for q in [::] and m = l downto -3:]
 [%%expect.type {|
-
+- : (int * int * 'a) iarray
 |}];;
 
 [(b, e, g, h)
@@ -2863,7 +2863,7 @@ Warning 26 [unused-var]: unused variable p.
    and g in [1; 2; -3; 1; -2]
    and _ in [-1; 1; -2; 0; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(b, e, g, h)
@@ -2873,7 +2873,7 @@ Warning 26 [unused-var]: unused variable p.
     and g in [|1; 2; -3; 1; -2|]
     and _ in [|-1; 1; -2; 0; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(b, e, g, h)
@@ -2883,7 +2883,7 @@ Warning 26 [unused-var]: unused variable p.
     and g in [:1; 2; -3; 1; -2:]
     and _ in [:-1; 1; -2; 0; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, q, r, u, z)
@@ -2895,7 +2895,7 @@ File "_", line 2, characters 44-45:
 Warning 26 [unused-var]: unused variable u.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(a, q, r, u, z)
@@ -2907,7 +2907,7 @@ File "_", line 2, characters 47-48:
 Warning 26 [unused-var]: unused variable u.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(a, q, r, u, z)
@@ -2919,7 +2919,7 @@ File "_", line 2, characters 47-48:
 Warning 26 [unused-var]: unused variable u.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(a, c, d, h, n, u, z)
@@ -2928,7 +2928,7 @@ Warning 26 [unused-var]: unused variable u.
    for d in [0; a; -3; -1; -1]
    for n = 2 to 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, c, d, h, n, u, z)
@@ -2937,7 +2937,7 @@ Warning 26 [unused-var]: unused variable u.
     for d in [|0; a; -3; -1; -1|]
     for n = 2 to 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, c, d, h, n, u, z)
@@ -2946,7 +2946,7 @@ Warning 26 [unused-var]: unused variable u.
     for d in [:0; a; -3; -1; -1:]
     for n = 2 to 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(c, d, m, p, v)
@@ -2962,7 +2962,7 @@ File "_", line 5, characters 7-8:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, d, m, p, v)
@@ -2978,7 +2978,7 @@ File "_", line 5, characters 8-9:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, d, m, p, v)
@@ -2994,22 +2994,22 @@ File "_", line 5, characters 8-9:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [d for d in [-1; 0; -2; 2; -3; 2] when d > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|d for d in [|-1; 0; -2; 2; -3; 2|] when d > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:d for d in [:-1; 0; -2; 2; -3; 2:] when d > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(l, p, t, x, z)
@@ -3019,7 +3019,7 @@ Warning 26 [unused-var]: unused variable c.
    for x in [3; -3; -1; -2; -2; 0] and p in [2]
    when x <> 0]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) list
 |}];;
 
 [|(l, p, t, x, z)
@@ -3029,7 +3029,7 @@ Warning 26 [unused-var]: unused variable c.
     for x in [|3; -3; -1; -2; -2; 0|] and p in [|2|]
     when x <> 0|]
 [%%expect.type {|
-
+- : ('_weak21 * int * int * int * int) array
 |}];;
 
 [:(l, p, t, x, z)
@@ -3039,7 +3039,7 @@ Warning 26 [unused-var]: unused variable c.
     for x in [:3; -3; -1; -2; -2; 0:] and p in [:2:]
     when x <> 0:]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) iarray
 |}];;
 
 [(f, h, l, m, u)
@@ -3049,7 +3049,7 @@ Warning 26 [unused-var]: unused variable c.
    when abs l mod 2 = 1
    for u in [-2; 1; -2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(f, h, l, m, u)
@@ -3059,7 +3059,7 @@ Warning 26 [unused-var]: unused variable c.
     when abs l mod 2 = 1
     for u in [|-2; 1; -2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(f, h, l, m, u)
@@ -3069,22 +3069,22 @@ Warning 26 [unused-var]: unused variable c.
     when abs l mod 2 = 1
     for u in [:-2; 1; -2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(e, o) for e = 0 to -2 when e < 0 for o = -2 downto 3]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(e, o) for e = 0 to -2 when e < 0 for o = -2 downto 3|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(e, o) for e = 0 to -2 when e < 0 for o = -2 downto 3:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [d
@@ -3094,7 +3094,7 @@ Warning 26 [unused-var]: unused variable c.
    for _ = -2 downto 0
    when d < 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|d
@@ -3104,7 +3104,7 @@ Warning 26 [unused-var]: unused variable c.
     for _ = -2 downto 0
     when d < 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:d
@@ -3114,7 +3114,7 @@ Warning 26 [unused-var]: unused variable c.
     for _ = -2 downto 0
     when d < 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(e, h, s, v, x, y)
@@ -3124,7 +3124,7 @@ Warning 26 [unused-var]: unused variable c.
    when abs y mod 2 = 0
    for v in [-2; 1] and h in [-1; 3; e; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(e, h, s, v, x, y)
@@ -3134,7 +3134,7 @@ Warning 26 [unused-var]: unused variable c.
     when abs y mod 2 = 0
     for v in [|-2; 1|] and h in [|-1; 3; e; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(e, h, s, v, x, y)
@@ -3144,7 +3144,7 @@ Warning 26 [unused-var]: unused variable c.
     when abs y mod 2 = 0
     for v in [:-2; 1:] and h in [:-1; 3; e; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(b, g, l, s, v, x)
@@ -3152,7 +3152,7 @@ Warning 26 [unused-var]: unused variable c.
    for l = -3 downto v and x in [3; -1; -3] and g in [s; -2]
    for b in [s; -3; 1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(b, g, l, s, v, x)
@@ -3160,7 +3160,7 @@ Warning 26 [unused-var]: unused variable c.
     for l = -3 downto v and x in [|3; -1; -3|] and g in [|s; -2|]
     for b in [|s; -3; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(b, g, l, s, v, x)
@@ -3168,7 +3168,7 @@ Warning 26 [unused-var]: unused variable c.
     for l = -3 downto v and x in [:3; -1; -3:] and g in [:s; -2:]
     for b in [:s; -3; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(d, e, g, q, s, t)
@@ -3177,7 +3177,7 @@ Warning 26 [unused-var]: unused variable c.
    for e in [-2; 2; 0; 0; 1; -3] and d in []
    for t = -1 downto -2 and g in [1; -3; 0; -1; -2]]
 [%%expect.type {|
-
+- : ('a * int * int * int * 'b * int) list
 |}];;
 
 [|(d, e, g, q, s, t)
@@ -3186,7 +3186,7 @@ Warning 26 [unused-var]: unused variable c.
     for e in [|-2; 2; 0; 0; 1; -3|] and d in [||]
     for t = -1 downto -2 and g in [|1; -3; 0; -1; -2|]|]
 [%%expect.type {|
-
+- : ('_weak22 * int * int * int * '_weak23 * int) array
 |}];;
 
 [:(d, e, g, q, s, t)
@@ -3195,7 +3195,7 @@ Warning 26 [unused-var]: unused variable c.
     for e in [:-2; 2; 0; 0; 1; -3:] and d in [::]
     for t = -1 downto -2 and g in [:1; -3; 0; -1; -2:]:]
 [%%expect.type {|
-
+- : ('a * int * int * int * 'b * int) iarray
 |}];;
 
 [(c, e, f, n)
@@ -3208,7 +3208,7 @@ File "_", line 1, characters 7-8:
 Warning 26 [unused-var]: unused variable f.
 |}]
 [%%expect.type {|
-
+- : ('a * int * int * int) list
 |}];;
 
 [|(c, e, f, n)
@@ -3221,7 +3221,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable f.
 |}]
 [%%expect.type {|
-
+- : ('_weak24 * int * int * int) array
 |}];;
 
 [:(c, e, f, n)
@@ -3234,7 +3234,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable f.
 |}]
 [%%expect.type {|
-
+- : ('a * int * int * int) iarray
 |}];;
 
 [(d, g, m, n, o, r)
@@ -3242,7 +3242,7 @@ Warning 26 [unused-var]: unused variable f.
    for r in [0; -2; 2; -2; 0]
    for g = -2 downto 1 and o in [3; 3; r; 3; 0]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(d, g, m, n, o, r)
@@ -3253,7 +3253,7 @@ Warning 26 [unused-var]: unused variable f.
     for g = -2 downto 1
     and o in [|3; 3; r; 3; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(d, g, m, n, o, r)
@@ -3264,22 +3264,22 @@ Warning 26 [unused-var]: unused variable f.
     for g = -2 downto 1
     and o in [:3; 3; r; 3; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [c for c = -3 to -2 when c > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|c for c = -3 to -2 when c > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:c for c = -3 to -2 when c > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(a, b, e, k)
@@ -3289,7 +3289,7 @@ Warning 26 [unused-var]: unused variable f.
    when k <> 0
    for a in [2; 3]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, b, e, k)
@@ -3299,7 +3299,7 @@ Warning 26 [unused-var]: unused variable f.
     when k <> 0
     for a in [|2; 3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, b, e, k)
@@ -3309,7 +3309,7 @@ Warning 26 [unused-var]: unused variable f.
     when k <> 0
     for a in [:2; 3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(e, i, x)
@@ -3323,7 +3323,7 @@ File "_", line 1, characters 36-37:
 Warning 26 [unused-var]: unused variable i.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(e, i, x)
@@ -3337,7 +3337,7 @@ File "_", line 1, characters 39-40:
 Warning 26 [unused-var]: unused variable i.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(e, i, x)
@@ -3351,7 +3351,7 @@ File "_", line 1, characters 39-40:
 Warning 26 [unused-var]: unused variable i.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, k, p, z)
@@ -3361,7 +3361,7 @@ Warning 26 [unused-var]: unused variable i.
    for z = k to z
    for a = 1 to 1]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, k, p, z)
@@ -3371,7 +3371,7 @@ Warning 26 [unused-var]: unused variable i.
     for z = k to z
     for a = 1 to 1|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, k, p, z)
@@ -3381,7 +3381,7 @@ Warning 26 [unused-var]: unused variable i.
     for z = k to z
     for a = 1 to 1:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(b, e, q, u)
@@ -3390,7 +3390,7 @@ Warning 26 [unused-var]: unused variable i.
    when b <> 0
    when u < 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(b, e, q, u)
@@ -3399,7 +3399,7 @@ Warning 26 [unused-var]: unused variable i.
     when b <> 0
     when u < 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(b, e, q, u)
@@ -3408,7 +3408,7 @@ Warning 26 [unused-var]: unused variable i.
     when b <> 0
     when u < 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, d, e, j, n, p, s, v, y, z)
@@ -3417,7 +3417,7 @@ Warning 26 [unused-var]: unused variable i.
    for j in [-2; -1; -1; -3; p]
    for z = 3 downto 2 and d = y downto -3 and n = 1 to 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, d, e, j, n, p, s, v, y, z)
@@ -3426,7 +3426,7 @@ Warning 26 [unused-var]: unused variable i.
     for j in [|-2; -1; -1; -3; p|]
     for z = 3 downto 2 and d = y downto -3 and n = 1 to 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, d, e, j, n, p, s, v, y, z)
@@ -3435,22 +3435,22 @@ Warning 26 [unused-var]: unused variable i.
     for j in [:-2; -1; -1; -3; p:]
     for z = 3 downto 2 and d = y downto -3 and n = 1 to 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [i for i = 3 downto 1 when i < 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|i for i = 3 downto 1 when i < 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:i for i = 3 downto 1 when i < 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(f, l, m, s)
@@ -3460,7 +3460,7 @@ Warning 26 [unused-var]: unused variable i.
    when l > 0
    for m = -1 to 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(f, l, m, s)
@@ -3470,7 +3470,7 @@ Warning 26 [unused-var]: unused variable i.
     when l > 0
     for m = -1 to 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(f, l, m, s)
@@ -3480,7 +3480,7 @@ Warning 26 [unused-var]: unused variable i.
     when l > 0
     for m = -1 to 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(e, j, o, p, q, t, v, x, y)
@@ -3493,7 +3493,7 @@ File "_", line 2, characters 45-46:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(e, j, o, p, q, t, v, x, y)
@@ -3506,7 +3506,7 @@ File "_", line 2, characters 50-51:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(e, j, o, p, q, t, v, x, y)
@@ -3519,7 +3519,7 @@ File "_", line 2, characters 50-51:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(d, e, i, j, s, u, w)
@@ -3529,7 +3529,7 @@ Warning 26 [unused-var]: unused variable y.
    for e in [-3; 0; 2; 2; 1] and j = -1 to -2
    when s < 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, e, i, j, s, u, w)
@@ -3539,7 +3539,7 @@ Warning 26 [unused-var]: unused variable y.
     for e in [|-3; 0; 2; 2; 1|] and j = -1 to -2
     when s < 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, e, i, j, s, u, w)
@@ -3549,43 +3549,43 @@ Warning 26 [unused-var]: unused variable y.
     for e in [:-3; 0; 2; 2; 1:] and j = -1 to -2
     when s < 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(a, b) for b in [-1] and a in [0; 1; -3; 1; -3; 1; 1] when b <> 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, b) for b in [|-1|] and a in [|0; 1; -3; 1; -3; 1; 1|] when b <> 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, b) for b in [:-1:] and a in [:0; 1; -3; 1; -3; 1; 1:] when b <> 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(b, e, o, x, z)
    for o in [0; -2]
    for e in [3; 2; 0] and z = 0 to -2 and x = -3 to 1 and b = -1 downto 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(b, e, o, x, z)
     for o in [|0; -2|]
     for e in [|3; 2; 0|] and z = 0 to -2 and x = -3 to 1 and b = -1 downto 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(b, e, o, x, z)
     for o in [:0; -2:]
     for e in [:3; 2; 0:] and z = 0 to -2 and x = -3 to 1 and b = -1 downto 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(f, s, z)
@@ -3595,7 +3595,7 @@ Warning 26 [unused-var]: unused variable y.
    and _ in [-3; 2]
    and s = 0 to 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(f, s, z)
@@ -3605,7 +3605,7 @@ Warning 26 [unused-var]: unused variable y.
     and _ in [|-3; 2|]
     and s = 0 to 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(f, s, z)
@@ -3615,7 +3615,7 @@ Warning 26 [unused-var]: unused variable y.
     and _ in [:-3; 2:]
     and s = 0 to 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(e, q)
@@ -3624,7 +3624,7 @@ Warning 26 [unused-var]: unused variable y.
    for e = -3 downto 0
    when e < 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(e, q)
@@ -3633,7 +3633,7 @@ Warning 26 [unused-var]: unused variable y.
     for e = -3 downto 0
     when e < 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(e, q)
@@ -3642,24 +3642,24 @@ Warning 26 [unused-var]: unused variable y.
     for e = -3 downto 0
     when e < 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(p, t) for p in [-2; 3; 2; 1; 0; -3; 1] and t in [3; 3; -3; -2; 2; 1; -3]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(p, t)
     for p in [|-2; 3; 2; 1; 0; -3; 1|] and t in [|3; 3; -3; -2; 2; 1; -3|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(p, t)
     for p in [:-2; 3; 2; 1; 0; -3; 1:] and t in [:3; 3; -3; -2; 2; 1; -3:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(a, e, h, j, m, n)
@@ -3671,7 +3671,7 @@ File "_", lines 1-3, characters 0-65:
 Warning 26 [unused-var]: unused variable e.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, e, h, j, m, n)
@@ -3683,7 +3683,7 @@ File "_", lines 1-3, characters 0-69:
 Warning 26 [unused-var]: unused variable e.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, e, h, j, m, n)
@@ -3695,7 +3695,7 @@ File "_", lines 1-3, characters 0-69:
 Warning 26 [unused-var]: unused variable e.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(f, m, q, r, x)
@@ -3704,7 +3704,7 @@ Warning 26 [unused-var]: unused variable e.
    when abs x mod 2 = 1
    when abs x mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(f, m, q, r, x)
@@ -3713,7 +3713,7 @@ Warning 26 [unused-var]: unused variable e.
     when abs x mod 2 = 1
     when abs x mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(f, m, q, r, x)
@@ -3722,22 +3722,22 @@ Warning 26 [unused-var]: unused variable e.
     when abs x mod 2 = 1
     when abs x mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(x, z) for _ = 2 downto 0 and _ = -2 downto 3 and x = 3 to -3 for z = 1 to 3]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(b, v) for v in [|2; 3; 3; 0; -3; -2|] and b in [|2; -1; 2; 2; 0; 2; 0|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(b, v) for v in [:2; 3; 3; 0; -3; -2:] and b in [:2; -1; 2; 2; 0; 2; 0:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(a, b, e, p)
@@ -3747,7 +3747,7 @@ Warning 26 [unused-var]: unused variable e.
    for a in [2] and e in [-1; 2]
    for b = -3 downto 3]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, b, e, p)
@@ -3757,7 +3757,7 @@ Warning 26 [unused-var]: unused variable e.
     for a in [|2|] and e in [|-1; 2|]
     for b = -3 downto 3|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, b, e, p)
@@ -3767,7 +3767,7 @@ Warning 26 [unused-var]: unused variable e.
     for a in [:2:] and e in [:-1; 2:]
     for b = -3 downto 3:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(f, r, t, u, y)
@@ -3777,7 +3777,7 @@ Warning 26 [unused-var]: unused variable e.
    for r = 2 to 0 and f = 3 to -2
    when abs r mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(f, r, t, u, y)
@@ -3787,7 +3787,7 @@ Warning 26 [unused-var]: unused variable e.
     for r = 2 to 0 and f = 3 to -2
     when abs r mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(f, r, t, u, y)
@@ -3797,7 +3797,7 @@ Warning 26 [unused-var]: unused variable e.
     for r = 2 to 0 and f = 3 to -2
     when abs r mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(e, o, s)
@@ -3806,7 +3806,7 @@ Warning 26 [unused-var]: unused variable e.
    for e = 0 to 1
    when abs e mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(e, o, s)
@@ -3815,7 +3815,7 @@ Warning 26 [unused-var]: unused variable e.
     for e = 0 to 1
     when abs e mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(e, o, s)
@@ -3824,7 +3824,7 @@ Warning 26 [unused-var]: unused variable e.
     for e = 0 to 1
     when abs e mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(f, h, j, q, s, v, w)
@@ -3836,7 +3836,7 @@ Warning 26 [unused-var]: unused variable e.
    and w in [3; 1; 2; 2; -1; 1; 1]
    for s in [-3]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(f, h, j, q, s, v, w)
@@ -3848,7 +3848,7 @@ Warning 26 [unused-var]: unused variable e.
     and w in [|3; 1; 2; 2; -1; 1; 1|]
     for s in [|-3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(f, h, j, q, s, v, w)
@@ -3860,7 +3860,7 @@ Warning 26 [unused-var]: unused variable e.
     and w in [:3; 1; 2; 2; -1; 1; 1:]
     for s in [:-3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(c, l, m, p, u, y)
@@ -3874,7 +3874,7 @@ File "_", lines 1-5, characters 0-38:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(c, l, m, p, u, y)
@@ -3888,7 +3888,7 @@ File "_", lines 1-5, characters 0-40:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(c, l, m, p, u, y)
@@ -3902,52 +3902,52 @@ File "_", lines 1-5, characters 0-40:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(b, e) for e = 2 to -1 and b = -2 to -2]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(b, e) for e = 2 to -1 and b = -2 to -2|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(b, e) for e = 2 to -1 and b = -2 to -2:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [z for z = 0 to 3 when z > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|z for z = 0 to 3 when z > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:z for z = 0 to 3 when z > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(a, h) for h in [3; -2; -1] and _ in [] and a in [2; -3; 1; -2; 1]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, h) for h in [|3; -2; -1|] and _ in [||] and a in [|2; -3; 1; -2; 1|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, h) for h in [:3; -2; -1:] and _ in [::] and a in [:2; -3; 1; -2; 1:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(b, k, p, r, x)
@@ -3961,7 +3961,7 @@ File "_", lines 1-5, characters 0-23:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) list
 |}];;
 
 [|(b, k, p, r, x)
@@ -3975,7 +3975,7 @@ File "_", lines 1-5, characters 0-25:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * '_weak25 * int * int) array
 |}];;
 
 [:(b, k, p, r, x)
@@ -3989,7 +3989,7 @@ File "_", lines 1-5, characters 0-25:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) iarray
 |}];;
 
 [(f, h, l, n, r, t, u, v, w)
@@ -4002,7 +4002,7 @@ File "_", lines 1-4, characters 0-59:
 Warning 26 [unused-var]: unused variable n.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(f, h, l, n, r, t, u, v, w)
@@ -4015,7 +4015,7 @@ File "_", lines 1-4, characters 0-63:
 Warning 26 [unused-var]: unused variable n.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(f, h, l, n, r, t, u, v, w)
@@ -4028,7 +4028,7 @@ File "_", lines 1-4, characters 0-63:
 Warning 26 [unused-var]: unused variable n.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(d, h, i, j, p, v)
@@ -4037,7 +4037,7 @@ Warning 26 [unused-var]: unused variable n.
    for v = 1 to -1 and j = j to -1
    for h = -1 downto 2 and p in [1; 3; -3] and d in [-2; j; 0; i; 3; 0; -2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(d, h, i, j, p, v)
@@ -4049,7 +4049,7 @@ Warning 26 [unused-var]: unused variable n.
     and p in [|1; 3; -3|]
     and d in [|-2; j; 0; i; 3; 0; -2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(d, h, i, j, p, v)
@@ -4061,7 +4061,7 @@ Warning 26 [unused-var]: unused variable n.
     and p in [:1; 3; -3:]
     and d in [:-2; j; 0; i; 3; 0; -2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(a, h, j, n, r, u, z)
@@ -4070,7 +4070,7 @@ Warning 26 [unused-var]: unused variable n.
    for r = 3 downto h and z in [-3; 3; -1] and a = 1 to -1
    for j = 0 to 3 and u in [-3; 2; a] and n in [0; -2; 1; 2; 3; 0]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, h, j, n, r, u, z)
@@ -4079,7 +4079,7 @@ Warning 26 [unused-var]: unused variable n.
     for r = 3 downto h and z in [|-3; 3; -1|] and a = 1 to -1
     for j = 0 to 3 and u in [|-3; 2; a|] and n in [|0; -2; 1; 2; 3; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, h, j, n, r, u, z)
@@ -4088,7 +4088,7 @@ Warning 26 [unused-var]: unused variable n.
     for r = 3 downto h and z in [:-3; 3; -1:] and a = 1 to -1
     for j = 0 to 3 and u in [:-3; 2; a:] and n in [:0; -2; 1; 2; 3; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, f, h, n, o, s, t, v, y)
@@ -4096,17 +4096,17 @@ Warning 26 [unused-var]: unused variable n.
    for t in [] and n = -1 to -2 and o in [0; -2; 2] and h in [1; v; 2; -2; 2; 1]
    for e in [-3; -3; -2] and y = v to 2 and f in [1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * 'a * int * int) list
 |}];;
 
 [|(p, t) for t in [|1; -2; 3|] and p = 1 downto 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(p, t) for t in [:1; -2; 3:] and p = 1 downto 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(g, m, o, p)
@@ -4116,7 +4116,7 @@ Warning 26 [unused-var]: unused variable n.
    for g = -1 downto -2
    for m = -3 to 3]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(g, m, o, p)
@@ -4126,7 +4126,7 @@ Warning 26 [unused-var]: unused variable n.
     for g = -1 downto -2
     for m = -3 to 3|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(g, m, o, p)
@@ -4136,7 +4136,7 @@ Warning 26 [unused-var]: unused variable n.
     for g = -1 downto -2
     for m = -3 to 3:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, l, n, t, v, w, x)
@@ -4146,7 +4146,7 @@ Warning 26 [unused-var]: unused variable n.
    for x in [3; 1; 3] and w in []
    for _ = 0 downto -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * 'a * int) list
 |}];;
 
 [|(a, l, n, t, v, w, x)
@@ -4156,7 +4156,7 @@ Warning 26 [unused-var]: unused variable n.
     for x in [|3; 1; 3|] and w in [||]
     for _ = 0 downto -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * '_weak26 * int) array
 |}];;
 
 [:(a, l, n, t, v, w, x)
@@ -4166,7 +4166,7 @@ Warning 26 [unused-var]: unused variable n.
     for x in [:3; 1; 3:] and w in [::]
     for _ = 0 downto -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * 'a * int) iarray
 |}];;
 
 [(a, f, j, k, z)
@@ -4175,7 +4175,7 @@ Warning 26 [unused-var]: unused variable n.
    when z <> 0
    for a = 3 downto -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(a, b, g, s, v)
@@ -4186,7 +4186,7 @@ Warning 26 [unused-var]: unused variable n.
     and v = a downto 2
     when a > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(a, b, g, s, v)
@@ -4197,7 +4197,7 @@ Warning 26 [unused-var]: unused variable n.
     and v = a downto 2
     when a > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(b, d, e, n)
@@ -4205,7 +4205,7 @@ Warning 26 [unused-var]: unused variable n.
    for e = -1 to 1 and n in [2]
    when abs e mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(b, d, e, n)
@@ -4213,7 +4213,7 @@ Warning 26 [unused-var]: unused variable n.
     for e = -1 to 1 and n in [|2|]
     when abs e mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(b, d, e, n)
@@ -4221,14 +4221,14 @@ Warning 26 [unused-var]: unused variable n.
     for e = -1 to 1 and n in [:2:]
     when abs e mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, d, s, t, w)
    for _ in [-3] and t in [-2] and w in [1; -2; -1; 1] and d = 0 downto -2
    for s in [w; -2] and a = 3 to 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(h, m, u, x)
@@ -4238,7 +4238,7 @@ Warning 26 [unused-var]: unused variable n.
     for m = 0 to -2 and h in [|0; 1|]
     when m < 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(h, m, u, x)
@@ -4248,7 +4248,7 @@ Warning 26 [unused-var]: unused variable n.
     for m = 0 to -2 and h in [:0; 1:]
     when m < 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(i, m, o, x)
@@ -4259,19 +4259,19 @@ File "_", lines 1-2, characters 0-77:
 Warning 26 [unused-var]: unused variable i.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(d, o, u)
     for u = 2 downto -3 and d = -1 downto -1 and o in [|-1; -3; -1; -3|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, o, u)
     for u = 2 downto -3 and d = -1 downto -1 and o in [:-1; -3; -1; -3:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, d, p, w, y)
@@ -4284,7 +4284,7 @@ File "_", line 2, characters 23-24:
 Warning 26 [unused-var]: unused variable a.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(a, d, p, w, y)
@@ -4297,7 +4297,7 @@ File "_", line 2, characters 24-25:
 Warning 26 [unused-var]: unused variable a.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(a, d, p, w, y)
@@ -4310,7 +4310,7 @@ File "_", line 2, characters 24-25:
 Warning 26 [unused-var]: unused variable a.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(j, o, t, v)
@@ -4321,7 +4321,7 @@ Warning 26 [unused-var]: unused variable a.
    when abs j mod 2 = 1
    when v <> 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(j, o, t, v)
@@ -4332,7 +4332,7 @@ Warning 26 [unused-var]: unused variable a.
     when abs j mod 2 = 1
     when v <> 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(j, o, t, v)
@@ -4343,7 +4343,7 @@ Warning 26 [unused-var]: unused variable a.
     when abs j mod 2 = 1
     when v <> 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(h, l, o, q, u)
@@ -4353,7 +4353,7 @@ Warning 26 [unused-var]: unused variable a.
    for q in []
    for o in [0; 2; 0; -2]]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) list
 |}];;
 
 [|(h, l, o, q, u)
@@ -4363,7 +4363,7 @@ Warning 26 [unused-var]: unused variable a.
     for q in [||]
     for o in [|0; 2; 0; -2|]|]
 [%%expect.type {|
-
+- : (int * int * int * '_weak27 * int) array
 |}];;
 
 [:(h, l, o, q, u)
@@ -4373,7 +4373,7 @@ Warning 26 [unused-var]: unused variable a.
     for q in [::]
     for o in [:0; 2; 0; -2:]:]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) iarray
 |}];;
 
 [(e, m, o, q, u)
@@ -4381,7 +4381,7 @@ Warning 26 [unused-var]: unused variable a.
    for o in [] and e = -2 to 1
    for u in [3; -3; -1; q] and m = -3 to 3]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) list
 |}];;
 
 [|(e, m, o, q, u)
@@ -4389,7 +4389,7 @@ Warning 26 [unused-var]: unused variable a.
     for o in [||] and e = -2 to 1
     for u in [|3; -3; -1; q|] and m = -3 to 3|]
 [%%expect.type {|
-
+- : (int * int * '_weak28 * int * int) array
 |}];;
 
 [:(e, m, o, q, u)
@@ -4397,67 +4397,67 @@ Warning 26 [unused-var]: unused variable a.
     for o in [::] and e = -2 to 1
     for u in [:3; -3; -1; q:] and m = -3 to 3:]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) iarray
 |}];;
 
 [(n, t) for n = -1 to 0 for t = 1 downto -1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(n, t) for n = -1 to 0 for t = 1 downto -1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(n, t) for n = -1 to 0 for t = 1 downto -1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(q, t) for t in [1; -1; 1] and q = 2 downto 3]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(q, t) for t in [|1; -1; 1|] and q = 2 downto 3|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(q, t) for t in [:1; -1; 1:] and q = 2 downto 3:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(d, n, y) for n = 0 to 1 and d in [] and y = 0 downto 1]
 [%%expect.type {|
-
+- : ('a * int * int) list
 |}];;
 
 [|(d, n, y) for n = 0 to 1 and d in [||] and y = 0 downto 1|]
 [%%expect.type {|
-
+- : ('_weak29 * int * int) array
 |}];;
 
 [:(d, n, y) for n = 0 to 1 and d in [::] and y = 0 downto 1:]
 [%%expect.type {|
-
+- : ('a * int * int) iarray
 |}];;
 
 [(a, m) for a = 2 to 1 for m = -3 to a]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, m) for a = 2 to 1 for m = -3 to a|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, m) for a = 2 to 1 for m = -3 to a:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, l, p, w, y)
@@ -4467,7 +4467,7 @@ Warning 26 [unused-var]: unused variable a.
    for _ = -2 downto -2 and c in [2; -3]
    for p = -1 to 2]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, l, p, w, y)
@@ -4477,7 +4477,7 @@ Warning 26 [unused-var]: unused variable a.
     for _ = -2 downto -2 and c in [|2; -3|]
     for p = -1 to 2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, l, p, w, y)
@@ -4487,7 +4487,7 @@ Warning 26 [unused-var]: unused variable a.
     for _ = -2 downto -2 and c in [:2; -3:]
     for p = -1 to 2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(a, l, t, u, w)
@@ -4495,7 +4495,7 @@ Warning 26 [unused-var]: unused variable a.
    for l in [-3; 3] and u in []
    for t = -3 to 1 and _ in [a; 1; w; 1]]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) list
 |}];;
 
 [|(a, l, t, u, w)
@@ -4503,7 +4503,7 @@ Warning 26 [unused-var]: unused variable a.
     for l in [|-3; 3|] and u in [||]
     for t = -3 to 1 and _ in [|a; 1; w; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int * '_weak30 * int) array
 |}];;
 
 [:(a, l, t, u, w)
@@ -4511,7 +4511,7 @@ Warning 26 [unused-var]: unused variable a.
     for l in [:-3; 3:] and u in [::]
     for t = -3 to 1 and _ in [:a; 1; w; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) iarray
 |}];;
 
 [(b, m, s)
@@ -4524,7 +4524,7 @@ File "_", lines 1-4, characters 0-55:
 Warning 26 [unused-var]: unused variable s.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(b, m, s)
@@ -4537,7 +4537,7 @@ File "_", lines 1-4, characters 0-57:
 Warning 26 [unused-var]: unused variable s.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(b, m, s)
@@ -4550,7 +4550,7 @@ File "_", lines 1-4, characters 0-57:
 Warning 26 [unused-var]: unused variable s.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(c, g, j, t, x, y)
@@ -4568,7 +4568,7 @@ File "_", lines 1-5, characters 0-19:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(c, g, j, t, x, y)
@@ -4586,7 +4586,7 @@ File "_", lines 1-5, characters 0-23:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(c, g, j, t, x, y)
@@ -4604,7 +4604,7 @@ File "_", lines 1-5, characters 0-23:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(a, d)
@@ -4612,7 +4612,7 @@ Warning 26 [unused-var]: unused variable y.
    when d > 0
    when abs d mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, d)
@@ -4620,7 +4620,7 @@ Warning 26 [unused-var]: unused variable y.
     when d > 0
     when abs d mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, d)
@@ -4628,7 +4628,7 @@ Warning 26 [unused-var]: unused variable y.
     when d > 0
     when abs d mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, o, p, r)
@@ -4638,7 +4638,7 @@ Warning 26 [unused-var]: unused variable y.
    for p = 3 downto -3 and o = 1 downto e
    for r = 1 downto -1]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(e, o, p, r)
@@ -4648,7 +4648,7 @@ Warning 26 [unused-var]: unused variable y.
     for p = 3 downto -3 and o = 1 downto e
     for r = 1 downto -1|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(e, o, p, r)
@@ -4658,7 +4658,7 @@ Warning 26 [unused-var]: unused variable y.
     for p = 3 downto -3 and o = 1 downto e
     for r = 1 downto -1:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(c, i, o, s, u, y)
@@ -4667,7 +4667,7 @@ Warning 26 [unused-var]: unused variable y.
    for i in []
    for s in [1; 2; 3; 0; 0; -1; i] and u = 3 downto -3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(c, i, o, s, u, y)
@@ -4676,7 +4676,7 @@ Warning 26 [unused-var]: unused variable y.
     for i in [||]
     for s in [|1; 2; 3; 0; 0; -1; i|] and u = 3 downto -3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(c, i, o, s, u, y)
@@ -4685,7 +4685,7 @@ Warning 26 [unused-var]: unused variable y.
     for i in [::]
     for s in [:1; 2; 3; 0; 0; -1; i:] and u = 3 downto -3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(b, c, p, q, r, x)
@@ -4697,7 +4697,7 @@ File "_", line 2, characters 7-8:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int * 'b) list
 |}];;
 
 [|(b, c, p, q, r, x)
@@ -4709,7 +4709,7 @@ File "_", line 2, characters 8-9:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * '_weak31 * int * int * int * '_weak32) array
 |}];;
 
 [:(b, c, p, q, r, x)
@@ -4721,7 +4721,7 @@ File "_", line 2, characters 8-9:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int * 'b) iarray
 |}];;
 
 [(e, o, q, w, y)
@@ -4733,7 +4733,7 @@ Warning 26 [unused-var]: unused variable r.
    and _ in [0; 3]
    and w = 2 to o]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(e, o, q, w, y)
@@ -4745,7 +4745,7 @@ Warning 26 [unused-var]: unused variable r.
     and _ in [|0; 3|]
     and w = 2 to o|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(e, o, q, w, y)
@@ -4757,7 +4757,7 @@ Warning 26 [unused-var]: unused variable r.
     and _ in [:0; 3:]
     and w = 2 to o:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(n, o, q, t, w, z)
@@ -4772,7 +4772,7 @@ File "_", lines 1-4, characters 0-36:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(n, o, q, t, w, z)
@@ -4787,7 +4787,7 @@ File "_", lines 1-4, characters 0-38:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(n, o, q, t, w, z)
@@ -4802,37 +4802,37 @@ File "_", lines 1-4, characters 0-38:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [n for n = -1 downto 3 when n < 0 when n < 0 when abs n mod 2 = 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|n for n = -1 downto 3 when n < 0 when n < 0 when abs n mod 2 = 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:n for n = -1 downto 3 when n < 0 when n < 0 when abs n mod 2 = 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(i, k) for k in [-3; 1] and i = -1 to -2 and _ = 1 downto -3]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(i, k) for k in [|-3; 1|] and i = -1 to -2 and _ = 1 downto -3|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(i, k) for k in [:-3; 1:] and i = -1 to -2 and _ = 1 downto -3:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, f, p, v, w)
@@ -4840,7 +4840,7 @@ Warning 26 [unused-var]: unused variable o.
    for w in [-3; f; -2]
    for p = -2 to 3 and e = 0 to -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(e, f, p, v, w)
@@ -4848,7 +4848,7 @@ Warning 26 [unused-var]: unused variable o.
     for w in [|-3; f; -2|]
     for p = -2 to 3 and e = 0 to -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(e, f, p, v, w)
@@ -4856,7 +4856,7 @@ Warning 26 [unused-var]: unused variable o.
     for w in [:-3; f; -2:]
     for p = -2 to 3 and e = 0 to -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(a, d, g, s, t)
@@ -4865,7 +4865,7 @@ Warning 26 [unused-var]: unused variable o.
    for s in []
    for d in [3; -2; 2; 3; 3] and g = 3 to 3]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) list
 |}];;
 
 [|(a, d, g, s, t)
@@ -4874,7 +4874,7 @@ Warning 26 [unused-var]: unused variable o.
     for s in [||]
     for d in [|3; -2; 2; 3; 3|] and g = 3 to 3|]
 [%%expect.type {|
-
+- : (int * int * int * '_weak33 * int) array
 |}];;
 
 [:(a, d, g, s, t)
@@ -4883,54 +4883,54 @@ Warning 26 [unused-var]: unused variable o.
     for s in [::]
     for d in [:3; -2; 2; 3; 3:] and g = 3 to 3:]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) iarray
 |}];;
 
 [(n, v) for n in [-2] when abs n mod 2 = 0 for v = 3 to 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(n, v) for n in [|-2|] when abs n mod 2 = 0 for v = 3 to 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(n, v) for n in [:-2:] when abs n mod 2 = 0 for v = 3 to 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, f, z) for f = 1 downto -2 and c = -3 to 0 and z in [] when f > 0]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(c, f, z) for f = 1 downto -2 and c = -3 to 0 and z in [||] when f > 0|]
 [%%expect.type {|
-
+- : (int * int * '_weak34) array
 |}];;
 
 [:(c, f, z) for f = 1 downto -2 and c = -3 to 0 and z in [::] when f > 0:]
 [%%expect.type {|
-
+- : (int * int * 'a) iarray
 |}];;
 
 [(p, q, u) for q = -2 downto -3 and p in [2; -3; -2; 0; 2] and u in [1; -2]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(p, q, u)
     for q = -2 downto -3 and p in [|2; -3; -2; 0; 2|] and u in [|1; -2|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(p, q, u)
     for q = -2 downto -3 and p in [:2; -3; -2; 0; 2:] and u in [:1; -2:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(c, m, q, v, w)
@@ -4940,7 +4940,7 @@ Warning 26 [unused-var]: unused variable o.
    for w = c to -3
    when abs c mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, m, q, v, w)
@@ -4950,7 +4950,7 @@ Warning 26 [unused-var]: unused variable o.
     for w = c to -3
     when abs c mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, m, q, v, w)
@@ -4960,7 +4960,7 @@ Warning 26 [unused-var]: unused variable o.
     for w = c to -3
     when abs c mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(f, k, l, r, v, z)
@@ -4968,7 +4968,7 @@ Warning 26 [unused-var]: unused variable o.
    for f in [] and z = -2 to 0 and r = -3 downto -3 and l = 0 to 1
    for k in [1; -3; 2; 3; 0]]
 [%%expect.type {|
-
+- : ('a * int * int * int * int * int) list
 |}];;
 
 [|(f, k, l, r, v, z)
@@ -4976,7 +4976,7 @@ Warning 26 [unused-var]: unused variable o.
     for f in [||] and z = -2 to 0 and r = -3 downto -3 and l = 0 to 1
     for k in [|1; -3; 2; 3; 0|]|]
 [%%expect.type {|
-
+- : ('_weak35 * int * int * int * int * int) array
 |}];;
 
 [:(f, k, l, r, v, z)
@@ -4984,37 +4984,37 @@ Warning 26 [unused-var]: unused variable o.
     for f in [::] and z = -2 to 0 and r = -3 downto -3 and l = 0 to 1
     for k in [:1; -3; 2; 3; 0:]:]
 [%%expect.type {|
-
+- : ('a * int * int * int * int * int) iarray
 |}];;
 
 [(b, x) for x = 3 downto -3 and b in [-1; 1]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(b, x) for x = 3 downto -3 and b in [|-1; 1|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(b, x) for x = 3 downto -3 and b in [:-1; 1:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(d, e) for d = 1 downto 3 and e = 3 downto -2 and _ in []]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(d, e) for d = 1 downto 3 and e = 3 downto -2 and _ in [||]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(d, e) for d = 1 downto 3 and e = 3 downto -2 and _ in [::]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(i, o, s, t)
@@ -5022,7 +5022,7 @@ Warning 26 [unused-var]: unused variable o.
    when t > 0
    for i in [-3]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(i, o, s, t)
@@ -5030,7 +5030,7 @@ Warning 26 [unused-var]: unused variable o.
     when t > 0
     for i in [|-3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(i, o, s, t)
@@ -5038,37 +5038,37 @@ Warning 26 [unused-var]: unused variable o.
     when t > 0
     for i in [:-3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [i for i = -1 downto 3 when abs i mod 2 = 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|i for i = -1 downto 3 when abs i mod 2 = 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:i for i = -1 downto 3 when abs i mod 2 = 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(a, o) for a in [0; 0; 2; -3; -3; 3; 2] for o = -1 downto -1 when o < 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, o) for a in [|0; 0; 2; -3; -3; 3; 2|] for o = -1 downto -1 when o < 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, o) for a in [:0; 0; 2; -3; -3; 3; 2:] for o = -1 downto -1 when o < 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, l, n, p, v)
@@ -5077,7 +5077,7 @@ Warning 26 [unused-var]: unused variable o.
    for v = -2 downto 2
    for c in [3; l; 3; 3; 2; 2; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, l, n, p, v)
@@ -5086,7 +5086,7 @@ Warning 26 [unused-var]: unused variable o.
     for v = -2 downto 2
     for c in [|3; l; 3; 3; 2; 2; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, l, n, p, v)
@@ -5095,7 +5095,7 @@ Warning 26 [unused-var]: unused variable o.
     for v = -2 downto 2
     for c in [:3; l; 3; 3; 2; 2; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(b, c, f, i, k, m, q, s, t, w, x)
@@ -5104,7 +5104,7 @@ Warning 26 [unused-var]: unused variable o.
    for q in [] and k = 3 downto -1 and f in []
    for s in [] and m = 2 to w and t in [2; 3; -2; 3; 3; 0; 0]]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int * 'b * 'c * int * int * int) list
 |}];;
 
 [|(b, c, f, i, k, m, q, s, t, w, x)
@@ -5113,7 +5113,9 @@ Warning 26 [unused-var]: unused variable o.
     for q in [||] and k = 3 downto -1 and f in [||]
     for s in [||] and m = 2 to w and t in [|2; 3; -2; 3; 3; 0; 0|]|]
 [%%expect.type {|
-
+- : (int * int * '_weak36 * int * int * int * '_weak37 * '_weak38 * int *
+     int * int)
+    array
 |}];;
 
 [:(b, c, f, i, k, m, q, s, t, w, x)
@@ -5122,7 +5124,7 @@ Warning 26 [unused-var]: unused variable o.
     for q in [::] and k = 3 downto -1 and f in [::]
     for s in [::] and m = 2 to w and t in [:2; 3; -2; 3; 3; 0; 0:]:]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int * 'b * 'c * int * int * int) iarray
 |}];;
 
 [(h, k, n, o, t)
@@ -5130,7 +5132,7 @@ Warning 26 [unused-var]: unused variable o.
    when abs o mod 2 = 1
    for n = 2 downto 1 and o = 1 downto 3 and t in [-1; 1] and h = 2 downto -1]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(h, r, x)
@@ -5138,7 +5140,7 @@ Warning 26 [unused-var]: unused variable o.
     and h in [|-1; -2; -3; 3; 2; -3; -2|]
     and r in [|0; -3; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(h, r, x)
@@ -5146,52 +5148,52 @@ Warning 26 [unused-var]: unused variable o.
     and h in [:-1; -2; -3; 3; 2; -3; -2:]
     and r in [:0; -3; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(p, y, z) for z in [0; 0; 1; 2] and y = 3 to 1 and p = 3 downto 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(p, y, z) for z in [|0; 0; 1; 2|] and y = 3 to 1 and p = 3 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(p, y, z) for z in [:0; 0; 1; 2:] and y = 3 to 1 and p = 3 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(q, s) for q = 1 downto -2 and s = -2 downto 2 when q <> 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(q, s) for q = 1 downto -2 and s = -2 downto 2 when q <> 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(q, s) for q = 1 downto -2 and s = -2 downto 2 when q <> 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, u) for c in [-3] and u = -2 downto 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(c, u) for c in [|-3|] and u = -2 downto 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(c, u) for c in [:-3:] and u = -2 downto 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(f, m, n)
@@ -5201,7 +5203,7 @@ Warning 26 [unused-var]: unused variable o.
    for f = 1 downto -2
    for m = -3 downto 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(f, m, n)
@@ -5211,7 +5213,7 @@ Warning 26 [unused-var]: unused variable o.
     for f = 1 downto -2
     for m = -3 downto 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(f, m, n)
@@ -5221,7 +5223,7 @@ Warning 26 [unused-var]: unused variable o.
     for f = 1 downto -2
     for m = -3 downto 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(d, f, j, n, o, y, z)
@@ -5235,7 +5237,7 @@ File "_", lines 1-5, characters 0-56:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, f, j, n, o, y, z)
@@ -5249,7 +5251,7 @@ File "_", lines 1-5, characters 0-62:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, f, j, n, o, y, z)
@@ -5263,7 +5265,7 @@ File "_", lines 1-5, characters 0-62:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(m, q, t, v)
@@ -5271,7 +5273,7 @@ Warning 26 [unused-var]: unused variable j.
    when q <> 0
    for v in [1; -1; 1; 3; -1; q; -3] and m = q to -3 and t = 3 downto 2]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(m, q, t, v)
@@ -5279,7 +5281,7 @@ Warning 26 [unused-var]: unused variable j.
     when q <> 0
     for v in [|1; -1; 1; 3; -1; q; -3|] and m = q to -3 and t = 3 downto 2|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(m, q, t, v)
@@ -5287,7 +5289,7 @@ Warning 26 [unused-var]: unused variable j.
     when q <> 0
     for v in [:1; -1; 1; 3; -1; q; -3:] and m = q to -3 and t = 3 downto 2:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(f, g, n, x)
@@ -5297,7 +5299,7 @@ Warning 26 [unused-var]: unused variable j.
    for x in []
    when f > 0]
 [%%expect.type {|
-
+- : (int * int * int * 'a) list
 |}];;
 
 [|(f, g, n, x)
@@ -5307,7 +5309,7 @@ Warning 26 [unused-var]: unused variable j.
     for x in [||]
     when f > 0|]
 [%%expect.type {|
-
+- : (int * int * int * '_weak39) array
 |}];;
 
 [:(f, g, n, x)
@@ -5317,24 +5319,24 @@ Warning 26 [unused-var]: unused variable j.
     for x in [::]
     when f > 0:]
 [%%expect.type {|
-
+- : (int * int * int * 'a) iarray
 |}];;
 
 [(d, u, v) for d in [3; 0; 0; -3; 1] and u in [-3; -1; 0] and v in [0; 1]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, u, v)
     for d in [|3; 0; 0; -3; 1|] and u in [|-3; -1; 0|] and v in [|0; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, u, v)
     for d in [:3; 0; 0; -3; 1:] and u in [:-3; -1; 0:] and v in [:0; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(k, t)
@@ -5342,7 +5344,7 @@ Warning 26 [unused-var]: unused variable j.
    when abs t mod 2 = 0
    when abs t mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(k, t)
@@ -5350,7 +5352,7 @@ Warning 26 [unused-var]: unused variable j.
     when abs t mod 2 = 0
     when abs t mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(k, t)
@@ -5358,7 +5360,7 @@ Warning 26 [unused-var]: unused variable j.
     when abs t mod 2 = 0
     when abs t mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(a, c, i, m, n, o, q, w)
@@ -5366,7 +5368,7 @@ Warning 26 [unused-var]: unused variable j.
    for q in [2; n; 0; 2; 2; -2] and w in [2; -2]
    for i = 1 to 0 and c = -1 downto 0 and m = n downto -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, c, i, m, n, o, q, w)
@@ -5374,7 +5376,7 @@ Warning 26 [unused-var]: unused variable j.
     for q in [|2; n; 0; 2; 2; -2|] and w in [|2; -2|]
     for i = 1 to 0 and c = -1 downto 0 and m = n downto -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, c, i, m, n, o, q, w)
@@ -5382,7 +5384,7 @@ Warning 26 [unused-var]: unused variable j.
     for q in [:2; n; 0; 2; 2; -2:] and w in [:2; -2:]
     for i = 1 to 0 and c = -1 downto 0 and m = n downto -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, j, s)
@@ -5392,7 +5394,7 @@ Warning 26 [unused-var]: unused variable j.
    for e in [-1; -3; 0; -2; 0; 3] and j = 0 to e
    for s = 1 downto 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(e, j, s)
@@ -5402,7 +5404,7 @@ Warning 26 [unused-var]: unused variable j.
     for e in [|-1; -3; 0; -2; 0; 3|] and j = 0 to e
     for s = 1 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(e, j, s)
@@ -5412,7 +5414,7 @@ Warning 26 [unused-var]: unused variable j.
     for e in [:-1; -3; 0; -2; 0; 3:] and j = 0 to e
     for s = 1 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(c, e, u, z)
@@ -5426,7 +5428,7 @@ File "_", lines 1-5, characters 0-22:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(c, e, u, z)
@@ -5440,7 +5442,7 @@ File "_", lines 1-5, characters 0-24:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(c, e, u, z)
@@ -5454,7 +5456,7 @@ File "_", lines 1-5, characters 0-24:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(b, e, f, o, r, u, v, w)
@@ -5472,7 +5474,7 @@ File "_", line 4, characters 7-8:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(b, e, f, o, r, u, v, w)
@@ -5490,7 +5492,7 @@ File "_", line 4, characters 8-9:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(b, e, f, o, r, u, v, w)
@@ -5508,7 +5510,7 @@ File "_", line 4, characters 8-9:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(f, w, x)
@@ -5522,7 +5524,7 @@ File "_", line 1, characters 23-24:
 Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(f, w, x)
@@ -5536,7 +5538,7 @@ File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(f, w, x)
@@ -5550,7 +5552,7 @@ File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(r, x, y)
@@ -5560,7 +5562,7 @@ Warning 26 [unused-var]: unused variable x.
    for x in [0; 3; 2; y; 1; 3]
    when abs y mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(r, x, y)
@@ -5570,7 +5572,7 @@ Warning 26 [unused-var]: unused variable x.
     for x in [|0; 3; 2; y; 1; 3|]
     when abs y mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(r, x, y)
@@ -5580,7 +5582,7 @@ Warning 26 [unused-var]: unused variable x.
     for x in [:0; 3; 2; y; 1; 3:]
     when abs y mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(c, g, j, m, t, v, y, z)
@@ -5593,7 +5595,7 @@ File "_", lines 1-4, characters 0-22:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(c, g, j, m, t, v, y, z)
@@ -5606,7 +5608,7 @@ File "_", lines 1-4, characters 0-24:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(c, g, j, m, t, v, y, z)
@@ -5619,7 +5621,7 @@ File "_", lines 1-4, characters 0-24:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, p, r, v, x, y)
@@ -5629,7 +5631,7 @@ Warning 26 [unused-var]: unused variable j.
    for p in [-2; 0; 3; 0; 1; 2; -3]
    for y in [-1; 2; -2; 2; -3]]
 [%%expect.type {|
-
+- : (int * int * int * int * 'a * int) list
 |}];;
 
 [|(e, p, r, v, x, y)
@@ -5639,7 +5641,7 @@ Warning 26 [unused-var]: unused variable j.
     for p in [|-2; 0; 3; 0; 1; 2; -3|]
     for y in [|-1; 2; -2; 2; -3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * '_weak40 * int) array
 |}];;
 
 [:(e, p, r, v, x, y)
@@ -5649,7 +5651,7 @@ Warning 26 [unused-var]: unused variable j.
     for p in [:-2; 0; 3; 0; 1; 2; -3:]
     for y in [:-1; 2; -2; 2; -3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * 'a * int) iarray
 |}];;
 
 [(b, c, k, l, u)
@@ -5657,68 +5659,68 @@ Warning 26 [unused-var]: unused variable j.
    for u in [-1; -1; 1; 3; -3] and k = -3 to -3 and b = -2 to -1 and l in []
    when c <> 0]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) list
 |}];;
 
 [|(n, v) for v in [|-2; 1; 3|] and n in [||] when n < 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(n, v) for v in [:-2; 1; 3:] and n in [::] when n < 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(b, z) for b in [-1] when abs b mod 2 = 1 for z = 1 to 0 and b = 2 to 1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(b, z) for b in [|-1|] when abs b mod 2 = 1 for z = 1 to 0 and b = 2 to 1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(b, z) for b in [:-1:] when abs b mod 2 = 1 for z = 1 to 0 and b = 2 to 1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(n, o) for o = -1 to 1 and n in [0; -3; 2; 2]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(n, o) for o = -1 to 1 and n in [|0; -3; 2; 2|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(n, o) for o = -1 to 1 and n in [:0; -3; 2; 2:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(b, f, i, l, r, z)
    for r in [1] and f in [-2] and i in [0; -3] and b in [0]
    for z = 1 to f and l in [-2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(b, f, i, l, r, z)
     for r in [|1|] and f in [|-2|] and i in [|0; -3|] and b in [|0|]
     for z = 1 to f and l in [|-2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(b, f, i, l, r, z)
     for r in [:1:] and f in [:-2:] and i in [:0; -3:] and b in [:0:]
     for z = 1 to f and l in [:-2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(h, t, y)
@@ -5727,7 +5729,7 @@ Warning 26 [unused-var]: unused variable j.
    when abs y mod 2 = 1
    for t = 0 to -1 and h in [-2; -1; 0]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(h, t, y)
@@ -5736,7 +5738,7 @@ Warning 26 [unused-var]: unused variable j.
     when abs y mod 2 = 1
     for t = 0 to -1 and h in [|-2; -1; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(h, t, y)
@@ -5745,54 +5747,54 @@ Warning 26 [unused-var]: unused variable j.
     when abs y mod 2 = 1
     for t = 0 to -1 and h in [:-2; -1; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, l) for a = -1 downto 3 and l in [-1; 1; 3]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, l) for a = -1 downto 3 and l in [|-1; 1; 3|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, l) for a = -1 downto 3 and l in [:-1; 1; 3:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, n, r) for r = 0 downto -2 and e in [1; 1; -2] and n in [0; 2; 0; -2; 1]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(e, n, r)
     for r = 0 downto -2 and e in [|1; 1; -2|] and n in [|0; 2; 0; -2; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(e, n, r)
     for r = 0 downto -2 and e in [:1; 1; -2:] and n in [:0; 2; 0; -2; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(h, s, w) for w = 2 to -3 and h = -1 to 3 and s = -2 downto 3]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(h, s, w) for w = 2 to -3 and h = -1 to 3 and s = -2 downto 3|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(h, s, w) for w = 2 to -3 and h = -1 to 3 and s = -2 downto 3:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, h, o, r, t, y)
@@ -5806,7 +5808,7 @@ File "_", line 1, characters 7-8:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, h, o, r, t, y)
@@ -5820,7 +5822,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, h, o, r, t, y)
@@ -5834,28 +5836,28 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(d, h, i, t, v, w, z)
    for z in [2; 3; 3; 2; 0; -1; -3] and h in [0; -1] and t in [2; -1]
    for i = 2 downto -3 and w = -2 to -2 and v = -1 to -2 and d = 3 downto t]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, h, i, t, v, w, z)
     for z in [|2; 3; 3; 2; 0; -1; -3|] and h in [|0; -1|] and t in [|2; -1|]
     for i = 2 downto -3 and w = -2 to -2 and v = -1 to -2 and d = 3 downto t|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, h, i, t, v, w, z)
     for z in [:2; 3; 3; 2; 0; -1; -3:] and h in [:0; -1:] and t in [:2; -1:]
     for i = 2 downto -3 and w = -2 to -2 and v = -1 to -2 and d = 3 downto t:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(a, c, m, q, v, z)
@@ -5865,7 +5867,7 @@ Warning 26 [unused-var]: unused variable o.
    when abs z mod 2 = 0
    for v = -2 downto 0 and c = 1 to -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, c, m, q, v, z)
@@ -5875,7 +5877,7 @@ Warning 26 [unused-var]: unused variable o.
     when abs z mod 2 = 0
     for v = -2 downto 0 and c = 1 to -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, c, m, q, v, z)
@@ -5885,7 +5887,7 @@ Warning 26 [unused-var]: unused variable o.
     when abs z mod 2 = 0
     for v = -2 downto 0 and c = 1 to -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(b, d, i, l, m, o, s, v, y)
@@ -5895,7 +5897,7 @@ Warning 26 [unused-var]: unused variable o.
    for s = -3 downto 1 and o in [2; -2; v]
    for d = 0 to 0 and i = -2 downto -3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * 'a) list
 |}];;
 
 [|(b, d, i, l, m, o, s, v, y)
@@ -5905,7 +5907,7 @@ Warning 26 [unused-var]: unused variable o.
     for s = -3 downto 1 and o in [|2; -2; v|]
     for d = 0 to 0 and i = -2 downto -3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * '_weak41) array
 |}];;
 
 [:(b, d, i, l, m, o, s, v, y)
@@ -5915,7 +5917,7 @@ Warning 26 [unused-var]: unused variable o.
     for s = -3 downto 1 and o in [:2; -2; v:]
     for d = 0 to 0 and i = -2 downto -3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * 'a) iarray
 |}];;
 
 [(a, j, l, q, u, v)
@@ -5923,7 +5925,7 @@ Warning 26 [unused-var]: unused variable o.
    for j in [j; v; 1; 2; 1; 1; 0] and a in [0]
    for q = -3 downto 0 and l in [2; -1; -3; -3; -1] and u = -3 downto 3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, j, l, q, u, v)
@@ -5931,7 +5933,7 @@ Warning 26 [unused-var]: unused variable o.
     for j in [|j; v; 1; 2; 1; 1; 0|] and a in [|0|]
     for q = -3 downto 0 and l in [|2; -1; -3; -3; -1|] and u = -3 downto 3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, j, l, q, u, v)
@@ -5939,7 +5941,7 @@ Warning 26 [unused-var]: unused variable o.
     for j in [:j; v; 1; 2; 1; 1; 0:] and a in [:0:]
     for q = -3 downto 0 and l in [:2; -1; -3; -3; -1:] and u = -3 downto 3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(a, p, r, t, y)
@@ -5953,7 +5955,7 @@ File "_", line 2, characters 7-8:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) list
 |}];;
 
 [|(a, p, r, t, y)
@@ -5967,7 +5969,7 @@ File "_", line 2, characters 8-9:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * '_weak42 * int) array
 |}];;
 
 [:(a, p, r, t, y)
@@ -5981,22 +5983,22 @@ File "_", line 2, characters 8-9:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int) iarray
 |}];;
 
 [(p, q) for q = 2 downto 3 for p = -2 to q]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(p, q) for q = 2 downto 3 for p = -2 to q|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(p, q) for q = 2 downto 3 for p = -2 to q:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(d, e, j, l)
@@ -6005,7 +6007,7 @@ Warning 26 [unused-var]: unused variable y.
    for d = j downto 2
    for e = 0 downto -1]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(d, e, j, l)
@@ -6014,7 +6016,7 @@ Warning 26 [unused-var]: unused variable y.
     for d = j downto 2
     for e = 0 downto -1|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(d, e, j, l)
@@ -6023,7 +6025,7 @@ Warning 26 [unused-var]: unused variable y.
     for d = j downto 2
     for e = 0 downto -1:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, g, r)
@@ -6033,7 +6035,7 @@ Warning 26 [unused-var]: unused variable y.
    when abs a mod 2 = 1
    for g = r downto 0 and r in [-3; 2; 0]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, g, r)
@@ -6043,7 +6045,7 @@ Warning 26 [unused-var]: unused variable y.
     when abs a mod 2 = 1
     for g = r downto 0 and r in [|-3; 2; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, g, r)
@@ -6053,43 +6055,43 @@ Warning 26 [unused-var]: unused variable y.
     when abs a mod 2 = 1
     for g = r downto 0 and r in [:-3; 2; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(n, q, s) for s = 3 to 0 and q = 2 downto 3 and n = -1 downto 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(n, q, s) for s = 3 to 0 and q = 2 downto 3 and n = -1 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(n, q, s) for s = 3 to 0 and q = 2 downto 3 and n = -1 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(h, p, w)
    for h in [3; 1; 3; 0; -1; 3; -1]
    for w in [1] and p = 2 downto h and h = 1 downto h]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(h, p, w)
     for h in [|3; 1; 3; 0; -1; 3; -1|]
     for w in [|1|] and p = 2 downto h and h = 1 downto h|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(h, p, w)
     for h in [:3; 1; 3; 0; -1; 3; -1:]
     for w in [:1:] and p = 2 downto h and h = 1 downto h:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(k, n, o)
@@ -6097,7 +6099,7 @@ Warning 26 [unused-var]: unused variable y.
    when abs k mod 2 = 1
    for n = -3 downto 0 and o in [3; 0]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(k, n, o)
@@ -6105,7 +6107,7 @@ Warning 26 [unused-var]: unused variable y.
     when abs k mod 2 = 1
     for n = -3 downto 0 and o in [|3; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(k, n, o)
@@ -6113,22 +6115,22 @@ Warning 26 [unused-var]: unused variable y.
     when abs k mod 2 = 1
     for n = -3 downto 0 and o in [:3; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [a for a = 2 downto 2 when abs a mod 2 = 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|a for a = 2 downto 2 when abs a mod 2 = 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:a for a = 2 downto 2 when abs a mod 2 = 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(f, i, j, n, r, z)
@@ -6142,7 +6144,7 @@ File "_", lines 1-5, characters 0-32:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) list
 |}];;
 
 [|(f, i, j, n, r, z)
@@ -6156,7 +6158,7 @@ File "_", lines 1-5, characters 0-36:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * '_weak43 * int * int * int) array
 |}];;
 
 [:(f, i, j, n, r, z)
@@ -6170,7 +6172,7 @@ File "_", lines 1-5, characters 0-36:
 Warning 26 [unused-var]: unused variable j.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) iarray
 |}];;
 
 [(g, l, w, y)
@@ -6179,7 +6181,7 @@ Warning 26 [unused-var]: unused variable j.
    when abs g mod 2 = 1
    when abs l mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(g, l, w, y)
@@ -6188,7 +6190,7 @@ Warning 26 [unused-var]: unused variable j.
     when abs g mod 2 = 1
     when abs l mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(g, l, w, y)
@@ -6197,25 +6199,25 @@ Warning 26 [unused-var]: unused variable j.
     when abs g mod 2 = 1
     when abs l mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, c, l, r)
    for c = -2 to 1 and l = 2 downto -2 and a = 3 downto 3 and r in [3; 1]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, c, l, r)
     for c = -2 to 1 and l = 2 downto -2 and a = 3 downto 3 and r in [|3; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, c, l, r)
     for c = -2 to 1 and l = 2 downto -2 and a = 3 downto 3 and r in [:3; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, f, h, j, l, u)
@@ -6228,7 +6230,7 @@ File "_", line 1, characters 7-8:
 Warning 26 [unused-var]: unused variable l.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, f, h, j, l, u)
@@ -6241,7 +6243,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable l.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, f, h, j, l, u)
@@ -6254,22 +6256,22 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable l.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(g, p, u) for p = 1 downto -3 and g = -1 downto 3 and u = 0 to -3]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(g, p, u) for p = 1 downto -3 and g = -1 downto 3 and u = 0 to -3|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(g, p, u) for p = 1 downto -3 and g = -1 downto 3 and u = 0 to -3:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(m, u)
@@ -6279,7 +6281,7 @@ Warning 26 [unused-var]: unused variable l.
    when u > 0
    when abs m mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(m, u)
@@ -6289,7 +6291,7 @@ Warning 26 [unused-var]: unused variable l.
     when u > 0
     when abs m mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(m, u)
@@ -6299,7 +6301,7 @@ Warning 26 [unused-var]: unused variable l.
     when u > 0
     when abs m mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, s)
@@ -6314,7 +6316,7 @@ File "_", lines 1-4, characters 0-24:
 Warning 26 [unused-var]: unused variable s.
 |}]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(c, s)
@@ -6329,7 +6331,7 @@ File "_", lines 1-4, characters 0-26:
 Warning 26 [unused-var]: unused variable s.
 |}]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(c, s)
@@ -6344,7 +6346,7 @@ File "_", lines 1-4, characters 0-26:
 Warning 26 [unused-var]: unused variable s.
 |}]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, d, j, q)
@@ -6352,7 +6354,7 @@ Warning 26 [unused-var]: unused variable s.
    when q > 0
    for d = -2 downto 2 and j = 0 to 2]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(c, d, j, q)
@@ -6360,7 +6362,7 @@ Warning 26 [unused-var]: unused variable s.
     when q > 0
     for d = -2 downto 2 and j = 0 to 2|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(c, d, j, q)
@@ -6368,7 +6370,7 @@ Warning 26 [unused-var]: unused variable s.
     when q > 0
     for d = -2 downto 2 and j = 0 to 2:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(j, k, l, r, v)
@@ -6381,7 +6383,7 @@ File "_", lines 1-4, characters 0-53:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) list
 |}];;
 
 [|(j, k, l, r, v)
@@ -6394,7 +6396,7 @@ File "_", lines 1-4, characters 0-59:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * '_weak44 * int * int) array
 |}];;
 
 [:(j, k, l, r, v)
@@ -6407,7 +6409,7 @@ File "_", lines 1-4, characters 0-59:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) iarray
 |}];;
 
 [(c, g, m, v, x)
@@ -6416,7 +6418,7 @@ Warning 26 [unused-var]: unused variable r.
    for x in [-2; -3; -1]
    for v = 1 to 2]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, g, m, v, x)
@@ -6425,7 +6427,7 @@ Warning 26 [unused-var]: unused variable r.
     for x in [|-2; -3; -1|]
     for v = 1 to 2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, g, m, v, x)
@@ -6434,22 +6436,22 @@ Warning 26 [unused-var]: unused variable r.
     for x in [:-2; -3; -1:]
     for v = 1 to 2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(a, m, t) for m in [2; -1] and a = -1 downto 2 and t in [1; -2; 1; 0]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, m, t) for m in [|2; -1|] and a = -1 downto 2 and t in [|1; -2; 1; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, m, t) for m in [:2; -1:] and a = -1 downto 2 and t in [:1; -2; 1; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(j, k, s, t, v, z)
@@ -6459,7 +6461,7 @@ Warning 26 [unused-var]: unused variable r.
    for k = 0 downto 1 and v = -2 downto 0
    when j <> 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(j, k, s, t, v, z)
@@ -6469,7 +6471,7 @@ Warning 26 [unused-var]: unused variable r.
     for k = 0 downto 1 and v = -2 downto 0
     when j <> 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(j, k, s, t, v, z)
@@ -6479,22 +6481,22 @@ Warning 26 [unused-var]: unused variable r.
     for k = 0 downto 1 and v = -2 downto 0
     when j <> 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(n, y) for n = -3 to -2 and y = 0 downto -3 when abs y mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(n, y) for n = -3 to -2 and y = 0 downto -3 when abs y mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(n, y) for n = -3 to -2 and y = 0 downto -3 when abs y mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(d, e, i)
@@ -6502,7 +6504,7 @@ Warning 26 [unused-var]: unused variable r.
    when abs d mod 2 = 1
    when d > 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, e, i)
@@ -6510,7 +6512,7 @@ Warning 26 [unused-var]: unused variable r.
     when abs d mod 2 = 1
     when d > 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, e, i)
@@ -6518,7 +6520,7 @@ Warning 26 [unused-var]: unused variable r.
     when abs d mod 2 = 1
     when d > 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(c, h, k, u, x)
@@ -6528,7 +6530,7 @@ Warning 26 [unused-var]: unused variable r.
    for u = -2 downto 3 and k = 3 to 2
    for _ = x downto 1 and c in [2; 3; 2; 1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(c, h, k, u, x)
@@ -6538,7 +6540,7 @@ Warning 26 [unused-var]: unused variable r.
     for u = -2 downto 3 and k = 3 to 2
     for _ = x downto 1 and c in [|2; 3; 2; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(c, h, k, u, x)
@@ -6548,22 +6550,22 @@ Warning 26 [unused-var]: unused variable r.
     for u = -2 downto 3 and k = 3 to 2
     for _ = x downto 1 and c in [:2; 3; 2; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [l for l = -1 downto 1 when l > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|l for l = -1 downto 1 when l > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:l for l = -1 downto 1 when l > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(e, j, o, q, u)
@@ -6571,7 +6573,7 @@ Warning 26 [unused-var]: unused variable r.
    for o = 1 to e
    for u = -2 downto o]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(e, j, o, q, u)
@@ -6579,7 +6581,7 @@ Warning 26 [unused-var]: unused variable r.
     for o = 1 to e
     for u = -2 downto o|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(e, j, o, q, u)
@@ -6587,7 +6589,7 @@ Warning 26 [unused-var]: unused variable r.
     for o = 1 to e
     for u = -2 downto o:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(d, e, l, u, w, x)
@@ -6605,7 +6607,7 @@ File "_", line 3, characters 19-20:
 Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int * int) list
 |}];;
 
 [|(d, e, l, u, w, x)
@@ -6623,7 +6625,7 @@ File "_", line 3, characters 22-23:
 Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * '_weak45 * int * int) array
 |}];;
 
 [:(d, e, l, u, w, x)
@@ -6641,7 +6643,7 @@ File "_", line 3, characters 22-23:
 Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int * int) iarray
 |}];;
 
 [(a, n, r)
@@ -6649,7 +6651,7 @@ Warning 26 [unused-var]: unused variable x.
    when r > 0
    when abs n mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, n, r)
@@ -6657,7 +6659,7 @@ Warning 26 [unused-var]: unused variable x.
     when r > 0
     when abs n mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, n, r)
@@ -6665,22 +6667,22 @@ Warning 26 [unused-var]: unused variable x.
     when r > 0
     when abs n mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, e, i) for a = -1 to -3 and e = -3 downto -2 and i = -1 to 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, e, i) for a = -1 to -3 and e = -3 downto -2 and i = -1 to 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, e, i) for a = -1 to -3 and e = -3 downto -2 and i = -1 to 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(c, d, x)
@@ -6690,7 +6692,7 @@ Warning 26 [unused-var]: unused variable x.
    for x = 2 downto d
    when c > 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(c, d, x)
@@ -6700,7 +6702,7 @@ Warning 26 [unused-var]: unused variable x.
     for x = 2 downto d
     when c > 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(c, d, x)
@@ -6710,7 +6712,7 @@ Warning 26 [unused-var]: unused variable x.
     for x = 2 downto d
     when c > 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(h, u, z)
@@ -6723,7 +6725,7 @@ File "_", line 2, characters 26-27:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(h, u, z)
@@ -6736,7 +6738,7 @@ File "_", line 2, characters 27-28:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * '_weak46) array
 |}];;
 
 [:(h, u, z)
@@ -6749,7 +6751,7 @@ File "_", line 2, characters 27-28:
 Warning 26 [unused-var]: unused variable z.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a) iarray
 |}];;
 
 [(b, e, k, r, u, z)
@@ -6759,7 +6761,7 @@ Warning 26 [unused-var]: unused variable z.
    for k in []
    for r = -3 downto 1 and e = -3 downto 2]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) list
 |}];;
 
 [|(b, e, k, r, u, z)
@@ -6769,7 +6771,7 @@ Warning 26 [unused-var]: unused variable z.
     for k in [||]
     for r = -3 downto 1 and e = -3 downto 2|]
 [%%expect.type {|
-
+- : (int * int * '_weak47 * int * int * int) array
 |}];;
 
 [:(b, e, k, r, u, z)
@@ -6779,7 +6781,7 @@ Warning 26 [unused-var]: unused variable z.
     for k in [::]
     for r = -3 downto 1 and e = -3 downto 2:]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) iarray
 |}];;
 
 [(h, i, q, t)
@@ -6789,7 +6791,7 @@ Warning 26 [unused-var]: unused variable z.
    for q = 3 downto 1 and h = -1 to -2
    when t > 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(h, i, q, t)
@@ -6799,7 +6801,7 @@ Warning 26 [unused-var]: unused variable z.
     for q = 3 downto 1 and h = -1 to -2
     when t > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(h, i, q, t)
@@ -6809,7 +6811,7 @@ Warning 26 [unused-var]: unused variable z.
     for q = 3 downto 1 and h = -1 to -2
     when t > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(j, o, y, z)
@@ -6817,7 +6819,7 @@ Warning 26 [unused-var]: unused variable z.
    for y = 0 downto 0
    when abs z mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(j, o, y, z)
@@ -6825,7 +6827,7 @@ Warning 26 [unused-var]: unused variable z.
     for y = 0 downto 0
     when abs z mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(j, o, y, z)
@@ -6833,7 +6835,7 @@ Warning 26 [unused-var]: unused variable z.
     for y = 0 downto 0
     when abs z mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(f, j, q, t)
@@ -6841,7 +6843,7 @@ Warning 26 [unused-var]: unused variable z.
    for q = 2 to -3 and _ = 2 to 2
    for j = -3 downto t]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(f, j, q, t)
@@ -6849,7 +6851,7 @@ Warning 26 [unused-var]: unused variable z.
     for q = 2 to -3 and _ = 2 to 2
     for j = -3 downto t|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(f, j, q, t)
@@ -6857,7 +6859,7 @@ Warning 26 [unused-var]: unused variable z.
     for q = 2 to -3 and _ = 2 to 2
     for j = -3 downto t:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(i, k, u, w)
@@ -6865,17 +6867,17 @@ Warning 26 [unused-var]: unused variable z.
    when u < 0
    for u in [0; -3] and i = 0 downto 3 and w in [0; 2; 2] and k in [1]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(i, r) for i = 1 downto 2 and r = 2 downto 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(i, r) for i = 1 downto 2 and r = 2 downto 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(g, k, p, u, v, x, y)
@@ -6888,7 +6890,7 @@ Warning 26 [unused-var]: unused variable z.
    for g = -1 to -3
    and p = v downto 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(g, k, p, u, v, x, y)
@@ -6901,7 +6903,7 @@ Warning 26 [unused-var]: unused variable z.
     for g = -1 to -3
     and p = v downto 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(g, k, p, u, v, x, y)
@@ -6914,22 +6916,22 @@ Warning 26 [unused-var]: unused variable z.
     for g = -1 to -3
     and p = v downto 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(k, r, y) for y = -2 to 0 for k = -3 downto y and r = -2 downto y]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(k, r, y) for y = -2 to 0 for k = -3 downto y and r = -2 downto y|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(k, r, y) for y = -2 to 0 for k = -3 downto y and r = -2 downto y:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(b, g, m, y)
@@ -6943,7 +6945,7 @@ File "_", line 2, characters 22-23:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(b, g, m, y)
@@ -6957,7 +6959,7 @@ File "_", line 2, characters 23-24:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(b, g, m, y)
@@ -6971,7 +6973,7 @@ File "_", line 2, characters 23-24:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(c, s, t, y)
@@ -6981,7 +6983,7 @@ Warning 26 [unused-var]: unused variable m.
    when s > 0
    for t = 0 to -1 and y in [-2; -3]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(c, s, t, y)
@@ -6991,7 +6993,7 @@ Warning 26 [unused-var]: unused variable m.
     when s > 0
     for t = 0 to -1 and y in [|-2; -3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(c, s, t, y)
@@ -7001,37 +7003,37 @@ Warning 26 [unused-var]: unused variable m.
     when s > 0
     for t = 0 to -1 and y in [:-2; -3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(l, u) for l = 1 downto -3 and u = -3 to 0 when abs l mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(l, u) for l = 1 downto -3 and u = -3 to 0 when abs l mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(l, u) for l = 1 downto -3 and u = -3 to 0 when abs l mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, p, z) for c = 0 downto 0 and p in [-1; 3] and z = 3 to 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(c, p, z) for c = 0 downto 0 and p in [|-1; 3|] and z = 3 to 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(c, p, z) for c = 0 downto 0 and p in [:-1; 3:] and z = 3 to 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, b, f, i, j, m, s, z)
@@ -7040,7 +7042,7 @@ Warning 26 [unused-var]: unused variable m.
    for j in [-3; -2; -2; 0; -2; 2; -1]
    for s = 3 downto 0 and b in [1; -2; 3; 3; -3] and z = -3 downto -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, b, f, i, j, m, s, z)
@@ -7049,7 +7051,7 @@ Warning 26 [unused-var]: unused variable m.
     for j in [|-3; -2; -2; 0; -2; 2; -1|]
     for s = 3 downto 0 and b in [|1; -2; 3; 3; -3|] and z = -3 downto -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, b, f, i, j, m, s, z)
@@ -7058,22 +7060,22 @@ Warning 26 [unused-var]: unused variable m.
     for j in [:-3; -2; -2; 0; -2; 2; -1:]
     for s = 3 downto 0 and b in [:1; -2; 3; 3; -3:] and z = -3 downto -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(k, u, w) for w in [] and k = -1 to 0 and u = 1 downto 1]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(k, u, w) for w in [||] and k = -1 to 0 and u = 1 downto 1|]
 [%%expect.type {|
-
+- : (int * int * '_weak48) array
 |}];;
 
 [:(k, u, w) for w in [::] and k = -1 to 0 and u = 1 downto 1:]
 [%%expect.type {|
-
+- : (int * int * 'a) iarray
 |}];;
 
 [(a, k, r, u)
@@ -7081,7 +7083,7 @@ Warning 26 [unused-var]: unused variable m.
    for r = -3 to -3 and k in [-1; 3; -3; 0] and a = 2 to 0
    when abs u mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, k, r, u)
@@ -7089,7 +7091,7 @@ Warning 26 [unused-var]: unused variable m.
     for r = -3 to -3 and k in [|-1; 3; -3; 0|] and a = 2 to 0
     when abs u mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, k, r, u)
@@ -7097,22 +7099,22 @@ Warning 26 [unused-var]: unused variable m.
     for r = -3 to -3 and k in [:-1; 3; -3; 0:] and a = 2 to 0
     when abs u mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [b for b = -3 to 0 when b <> 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|b for b = -3 to 0 when b <> 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:b for b = -3 to 0 when b <> 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(h, u, v)
@@ -7121,7 +7123,7 @@ Warning 26 [unused-var]: unused variable m.
    when u <> 0
    when v <> 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(h, u, v)
@@ -7130,7 +7132,7 @@ Warning 26 [unused-var]: unused variable m.
     when u <> 0
     when v <> 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(h, u, v)
@@ -7139,7 +7141,7 @@ Warning 26 [unused-var]: unused variable m.
     when u <> 0
     when v <> 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(q, r, s, v)
@@ -7153,7 +7155,7 @@ File "_", line 3, characters 7-8:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(q, r, s, v)
@@ -7167,7 +7169,7 @@ File "_", line 3, characters 8-9:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(q, r, s, v)
@@ -7181,7 +7183,7 @@ File "_", line 3, characters 8-9:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(j, l, q, r, s, v, z)
@@ -7191,7 +7193,7 @@ Warning 26 [unused-var]: unused variable r.
    for j in [-1; -1; 2; 0; -1]
    for l = 1 to -1 and q in [-2; 1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * 'a) list
 |}];;
 
 [|(j, l, q, r, s, v, z)
@@ -7201,7 +7203,7 @@ Warning 26 [unused-var]: unused variable r.
     for j in [|-1; -1; 2; 0; -1|]
     for l = 1 to -1 and q in [|-2; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * '_weak49) array
 |}];;
 
 [:(j, l, q, r, s, v, z)
@@ -7211,7 +7213,7 @@ Warning 26 [unused-var]: unused variable r.
     for j in [:-1; -1; 2; 0; -1:]
     for l = 1 to -1 and q in [:-2; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * 'a) iarray
 |}];;
 
 [(a, j, m, v)
@@ -7219,7 +7221,7 @@ Warning 26 [unused-var]: unused variable r.
    for v in [-3; 3]
    for a = -2 to -3 and m = -3 to 2]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, j, m, v)
@@ -7227,7 +7229,7 @@ Warning 26 [unused-var]: unused variable r.
     for v in [|-3; 3|]
     for a = -2 to -3 and m = -3 to 2|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, j, m, v)
@@ -7235,7 +7237,7 @@ Warning 26 [unused-var]: unused variable r.
     for v in [:-3; 3:]
     for a = -2 to -3 and m = -3 to 2:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(c, q, r, x)
@@ -7245,7 +7247,7 @@ Warning 26 [unused-var]: unused variable r.
    when x > 0
    for r in [q; 1; -2; 0; 2; -1; -3] and c = 3 downto 2]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(c, q, r, x)
@@ -7255,7 +7257,7 @@ Warning 26 [unused-var]: unused variable r.
     when x > 0
     for r in [|q; 1; -2; 0; 2; -1; -3|] and c = 3 downto 2|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(c, q, r, x)
@@ -7265,7 +7267,7 @@ Warning 26 [unused-var]: unused variable r.
     when x > 0
     for r in [:q; 1; -2; 0; 2; -1; -3:] and c = 3 downto 2:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0]
@@ -7274,7 +7276,7 @@ File "_", line 1, characters 0-76:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0|]
@@ -7283,7 +7285,7 @@ File "_", line 1, characters 0-78:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(c, s) for _ = 3 to -1 and c = 1 to -1 and s = -3 to -1 for c = 0 downto 0:]
@@ -7292,12 +7294,12 @@ File "_", line 1, characters 0-78:
 Warning 26 [unused-var]: unused variable c.
 |}]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(i, n, t) for i = -2 to -3 for n in [-1; 0; i] and t in [0; -2; 1; -2; 2]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, q, v, w, y)
@@ -7305,7 +7307,7 @@ Warning 26 [unused-var]: unused variable c.
     for w = -2 downto -2 and a = v downto -3 and y = -1 to -3
     for v in [||]|]
 [%%expect.type {|
-
+- : (int * int * '_weak50 * int * int) array
 |}];;
 
 [:(a, q, v, w, y)
@@ -7313,22 +7315,22 @@ Warning 26 [unused-var]: unused variable c.
     for w = -2 downto -2 and a = v downto -3 and y = -1 to -3
     for v in [::]:]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) iarray
 |}];;
 
 [(f, v) for v in [3; -3] and f in [-3] when v > 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(f, v) for v in [|3; -3|] and f in [|-3|] when v > 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(f, v) for v in [:3; -3:] and f in [:-3:] when v > 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(l, m, s, v)
@@ -7342,7 +7344,7 @@ File "_", lines 1-5, characters 0-22:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(l, m, s, v)
@@ -7356,7 +7358,7 @@ File "_", lines 1-5, characters 0-26:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(l, m, s, v)
@@ -7370,7 +7372,7 @@ File "_", lines 1-5, characters 0-26:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(c, k, y, z)
@@ -7383,7 +7385,7 @@ File "_", line 3, characters 27-28:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(c, k, y, z)
@@ -7396,7 +7398,7 @@ File "_", line 3, characters 28-29:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(c, k, y, z)
@@ -7409,22 +7411,22 @@ File "_", line 3, characters 28-29:
 Warning 26 [unused-var]: unused variable y.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, v) for a = 0 to -3 for v = -3 downto -1]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(a, v) for a = 0 to -3 for v = -3 downto -1|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(a, v) for a = 0 to -3 for v = -3 downto -1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(o, q, v, y)
@@ -7438,7 +7440,7 @@ File "_", lines 1-5, characters 0-34:
 Warning 26 [unused-var]: unused variable q.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(o, q, v, y)
@@ -7452,7 +7454,7 @@ File "_", lines 1-5, characters 0-36:
 Warning 26 [unused-var]: unused variable q.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(o, q, v, y)
@@ -7466,7 +7468,7 @@ File "_", lines 1-5, characters 0-36:
 Warning 26 [unused-var]: unused variable q.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(b, e, n, s, t, u, w)
@@ -7476,7 +7478,7 @@ Warning 26 [unused-var]: unused variable q.
    for n in [-1; 3; u; 2; 2] and s in [-3; -1; 3; 0; w; 3; 2]
    for t in [3; 0; 0; 2; 1; -1; 0]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(b, e, n, s, t, u, w)
@@ -7486,7 +7488,7 @@ Warning 26 [unused-var]: unused variable q.
     for n in [|-1; 3; u; 2; 2|] and s in [|-3; -1; 3; 0; w; 3; 2|]
     for t in [|3; 0; 0; 2; 1; -1; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(b, e, n, s, t, u, w)
@@ -7496,7 +7498,7 @@ Warning 26 [unused-var]: unused variable q.
     for n in [:-1; 3; u; 2; 2:] and s in [:-3; -1; 3; 0; w; 3; 2:]
     for t in [:3; 0; 0; 2; 1; -1; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(b, f, m, n, p, q, s)
@@ -7505,7 +7507,7 @@ Warning 26 [unused-var]: unused variable q.
    for f in [1; -3; -3; -1] and q = 1 downto b
    for n = 0 downto 1 and s in [2; -1; 3; 0; -3; -3] and m = 0 downto 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(b, f, m, n, p, q, s)
@@ -7514,7 +7516,7 @@ Warning 26 [unused-var]: unused variable q.
     for f in [|1; -3; -3; -1|] and q = 1 downto b
     for n = 0 downto 1 and s in [|2; -1; 3; 0; -3; -3|] and m = 0 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(b, f, m, n, p, q, s)
@@ -7523,22 +7525,22 @@ Warning 26 [unused-var]: unused variable q.
     for f in [:1; -3; -3; -1:] and q = 1 downto b
     for n = 0 downto 1 and s in [:2; -1; 3; 0; -3; -3:] and m = 0 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(a, t, x) for a in [-1; 3; 0] and t = 2 to -1 and x = 3 to -2]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, t, x) for a in [|-1; 3; 0|] and t = 2 to -1 and x = 3 to -2|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, t, x) for a in [:-1; 3; 0:] and t = 2 to -1 and x = 3 to -2:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(b, c, f, l, y)
@@ -7548,7 +7550,7 @@ Warning 26 [unused-var]: unused variable q.
    when abs b mod 2 = 0
    for l in [-1; -1; 1] and c = 3 to -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(b, c, f, l, y)
@@ -7558,7 +7560,7 @@ Warning 26 [unused-var]: unused variable q.
     when abs b mod 2 = 0
     for l in [|-1; -1; 1|] and c = 3 to -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(b, c, f, l, y)
@@ -7568,43 +7570,43 @@ Warning 26 [unused-var]: unused variable q.
     when abs b mod 2 = 0
     for l in [:-1; -1; 1:] and c = 3 to -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(b, i, j, u)
    for b in [-1; -2; 3] and u in [3] and j = 2 downto 0 and i in [1]
    when u > 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(b, i, j, u)
     for b in [|-1; -2; 3|] and u in [|3|] and j = 2 downto 0 and i in [|1|]
     when u > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(b, i, j, u)
     for b in [:-1; -2; 3:] and u in [:3:] and j = 2 downto 0 and i in [:1:]
     when u > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(a, h, t) for t = -3 to -2 and a = 0 downto 3 and h = -2 to -3]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, h, t) for t = -3 to -2 and a = 0 downto 3 and h = -2 to -3|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, h, t) for t = -3 to -2 and a = 0 downto 3 and h = -2 to -3:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(o, t, w)
@@ -7617,7 +7619,7 @@ File "_", lines 1-4, characters 0-50:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(o, t, w)
@@ -7630,7 +7632,7 @@ File "_", lines 1-4, characters 0-54:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(o, t, w)
@@ -7643,7 +7645,7 @@ File "_", lines 1-4, characters 0-54:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(f, j, n, p, q)
@@ -7653,7 +7655,7 @@ Warning 26 [unused-var]: unused variable o.
    for q in [1]
    for f = 2 downto 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(f, j, n, p, q)
@@ -7663,7 +7665,7 @@ Warning 26 [unused-var]: unused variable o.
     for q in [|1|]
     for f = 2 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(f, j, n, p, q)
@@ -7673,7 +7675,7 @@ Warning 26 [unused-var]: unused variable o.
     for q in [:1:]
     for f = 2 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(f, i, j, n, o, u, z)
@@ -7682,7 +7684,7 @@ Warning 26 [unused-var]: unused variable o.
    for z in [-1; z; 1; 3; -1] and f = 1 downto z and i = 3 downto 3
    for n = 3 downto f and o = 3 to -3 and f = -3 downto 3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(f, i, j, n, o, u, z)
@@ -7691,7 +7693,7 @@ Warning 26 [unused-var]: unused variable o.
     for z in [|-1; z; 1; 3; -1|] and f = 1 downto z and i = 3 downto 3
     for n = 3 downto f and o = 3 to -3 and f = -3 downto 3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(f, i, j, n, o, u, z)
@@ -7700,37 +7702,37 @@ Warning 26 [unused-var]: unused variable o.
     for z in [:-1; z; 1; 3; -1:] and f = 1 downto z and i = 3 downto 3
     for n = 3 downto f and o = 3 to -3 and f = -3 downto 3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, l) for l = -3 downto 3 and e = 0 downto -2]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(e, l) for l = -3 downto 3 and e = 0 downto -2|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(e, l) for l = -3 downto 3 and e = 0 downto -2:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(j, m) for j = -1 to 1 and m in [-1; -1] when j > 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(j, m) for j = -1 to 1 and m in [|-1; -1|] when j > 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(j, m) for j = -1 to 1 and m in [:-1; -1:] when j > 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(g, p, r)
@@ -7739,7 +7741,7 @@ Warning 26 [unused-var]: unused variable o.
    when abs r mod 2 = 0
    when abs g mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(g, p, r)
@@ -7748,7 +7750,7 @@ Warning 26 [unused-var]: unused variable o.
     when abs r mod 2 = 0
     when abs g mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(g, p, r)
@@ -7757,7 +7759,7 @@ Warning 26 [unused-var]: unused variable o.
     when abs r mod 2 = 0
     when abs g mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(c, m, s)
@@ -7765,7 +7767,7 @@ Warning 26 [unused-var]: unused variable o.
    for m in [1; 2; 1]
    when abs m mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(c, m, s)
@@ -7773,7 +7775,7 @@ Warning 26 [unused-var]: unused variable o.
     for m in [|1; 2; 1|]
     when abs m mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(c, m, s)
@@ -7781,12 +7783,12 @@ Warning 26 [unused-var]: unused variable o.
     for m in [:1; 2; 1:]
     when abs m mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(f, m, x) for m in [2; -3; 3; 3; 3] and x in [] and f in [-2; 2; -2; -1; 3]]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(l, t, y, z)
@@ -7795,7 +7797,7 @@ Warning 26 [unused-var]: unused variable o.
     and z in [|0; -3|]
     and t = 0 to 1|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(l, t, y, z)
@@ -7804,7 +7806,7 @@ Warning 26 [unused-var]: unused variable o.
     and z in [:0; -3:]
     and t = 0 to 1:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(i, j, n, q, v)
@@ -7815,7 +7817,7 @@ Warning 26 [unused-var]: unused variable o.
    and q in [1; -2; -2; -2; -1; -1]
    when n < 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(i, j, n, q, v)
@@ -7826,7 +7828,7 @@ Warning 26 [unused-var]: unused variable o.
     and q in [|1; -2; -2; -2; -1; -1|]
     when n < 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(i, j, n, q, v)
@@ -7837,7 +7839,7 @@ Warning 26 [unused-var]: unused variable o.
     and q in [:1; -2; -2; -2; -1; -1:]
     when n < 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(a, c, k, l, n, v, x)
@@ -7847,7 +7849,7 @@ Warning 26 [unused-var]: unused variable o.
    for l in []
    for x = 3 downto k and a in [0; 3; l; 2; -3; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, c, k, l, n, v, x)
@@ -7857,7 +7859,7 @@ Warning 26 [unused-var]: unused variable o.
     for l in [||]
     for x = 3 downto k and a in [|0; 3; l; 2; -3; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, c, k, l, n, v, x)
@@ -7867,7 +7869,7 @@ Warning 26 [unused-var]: unused variable o.
     for l in [::]
     for x = 3 downto k and a in [:0; 3; l; 2; -3; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(i, t, w)
@@ -7877,7 +7879,7 @@ Warning 26 [unused-var]: unused variable o.
    for i = 3 to 0 and w in [t; -1; -1; -2; -3; -3; 0]
    when t <> 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(i, t, w)
@@ -7887,7 +7889,7 @@ Warning 26 [unused-var]: unused variable o.
     for i = 3 to 0 and w in [|t; -1; -1; -2; -3; -3; 0|]
     when t <> 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(i, t, w)
@@ -7897,7 +7899,7 @@ Warning 26 [unused-var]: unused variable o.
     for i = 3 to 0 and w in [:t; -1; -1; -2; -3; -3; 0:]
     when t <> 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(d, l, s)
@@ -7906,7 +7908,7 @@ Warning 26 [unused-var]: unused variable o.
    when l > 0
    for d = -2 to -1 and s in [1; 2; -1; -2; 3] and l in [-3]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, l, s)
@@ -7915,7 +7917,7 @@ Warning 26 [unused-var]: unused variable o.
     when l > 0
     for d = -2 to -1 and s in [|1; 2; -1; -2; 3|] and l in [|-3|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, l, s)
@@ -7924,37 +7926,37 @@ Warning 26 [unused-var]: unused variable o.
     when l > 0
     for d = -2 to -1 and s in [:1; 2; -1; -2; 3:] and l in [:-3:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(b, c, s) for c = 0 to -1 and s = 3 downto -1 and b = 2 downto -2]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(b, c, s) for c = 0 to -1 and s = 3 downto -1 and b = 2 downto -2|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(b, c, s) for c = 0 to -1 and s = 3 downto -1 and b = 2 downto -2:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(g, m, s) for g = 0 to 0 and m = 2 downto 1 and s in [0]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(g, m, s) for g = 0 to 0 and m = 2 downto 1 and s in [|0|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(g, m, s) for g = 0 to 0 and m = 2 downto 1 and s in [:0:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(e, g, s, v)
@@ -7962,7 +7964,7 @@ Warning 26 [unused-var]: unused variable o.
    for e = 0 downto 0
    for g = 1 to 0 and v = e downto -3]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(e, g, s, v)
@@ -7970,7 +7972,7 @@ Warning 26 [unused-var]: unused variable o.
     for e = 0 downto 0
     for g = 1 to 0 and v = e downto -3|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(e, g, s, v)
@@ -7978,7 +7980,7 @@ Warning 26 [unused-var]: unused variable o.
     for e = 0 downto 0
     for g = 1 to 0 and v = e downto -3:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(e, g, i, j, m, x, y)
@@ -7987,7 +7989,7 @@ Warning 26 [unused-var]: unused variable o.
    for g = 2 downto 2
    for y in [-2; -1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(e, g, i, j, m, x, y)
@@ -7996,7 +7998,7 @@ Warning 26 [unused-var]: unused variable o.
     for g = 2 downto 2
     for y in [|-2; -1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(e, g, i, j, m, x, y)
@@ -8005,7 +8007,7 @@ Warning 26 [unused-var]: unused variable o.
     for g = 2 downto 2
     for y in [:-2; -1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, n, q)
@@ -8013,7 +8015,7 @@ Warning 26 [unused-var]: unused variable o.
    when abs e mod 2 = 1
    for q in [] and n = -1 to -3]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(e, n, q)
@@ -8021,7 +8023,7 @@ Warning 26 [unused-var]: unused variable o.
     when abs e mod 2 = 1
     for q in [||] and n = -1 to -3|]
 [%%expect.type {|
-
+- : (int * int * '_weak51) array
 |}];;
 
 [:(e, n, q)
@@ -8029,13 +8031,13 @@ Warning 26 [unused-var]: unused variable o.
     when abs e mod 2 = 1
     for q in [::] and n = -1 to -3:]
 [%%expect.type {|
-
+- : (int * int * 'a) iarray
 |}];;
 
 [(a, h, i, p)
    for h in [3; -2; -2; 2] and i = 0 downto -1 and p in [-3] and a in [0; -2]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(a, h, i, p)
@@ -8044,7 +8046,7 @@ Warning 26 [unused-var]: unused variable o.
     and p in [|-3|]
     and a in [|0; -2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(a, h, i, p)
@@ -8053,7 +8055,7 @@ Warning 26 [unused-var]: unused variable o.
     and p in [:-3:]
     and a in [:0; -2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(e, h, o, q, y)
@@ -8063,7 +8065,7 @@ Warning 26 [unused-var]: unused variable o.
    for o in [] and y in [0; 3; -2]
    for q in [-3; 2; 1; 2; 2; -3]]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) list
 |}];;
 
 [|(e, h, o, q, y)
@@ -8073,7 +8075,7 @@ Warning 26 [unused-var]: unused variable o.
     for o in [||] and y in [|0; 3; -2|]
     for q in [|-3; 2; 1; 2; 2; -3|]|]
 [%%expect.type {|
-
+- : (int * int * '_weak52 * int * int) array
 |}];;
 
 [:(e, h, o, q, y)
@@ -8083,43 +8085,43 @@ Warning 26 [unused-var]: unused variable o.
     for o in [::] and y in [:0; 3; -2:]
     for q in [:-3; 2; 1; 2; 2; -3:]:]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int) iarray
 |}];;
 
 [w for w = 1 downto -1 when w > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|w for w = 1 downto -1 when w > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:w for w = 1 downto -1 when w > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(a, b, d, h, n, x)
    for d in [-1; 0; -1; -3; -2] and n = 1 downto -1
    for b = 0 downto -1 and a = n to -3 and x = -3 downto -2 and h in []]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int * int) list
 |}];;
 
 [|(a, b, d, h, n, x)
     for d in [|-1; 0; -1; -3; -2|] and n = 1 downto -1
     for b = 0 downto -1 and a = n to -3 and x = -3 downto -2 and h in [||]|]
 [%%expect.type {|
-
+- : (int * int * int * '_weak53 * int * int) array
 |}];;
 
 [:(a, b, d, h, n, x)
     for d in [:-1; 0; -1; -3; -2:] and n = 1 downto -1
     for b = 0 downto -1 and a = n to -3 and x = -3 downto -2 and h in [::]:]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int * int) iarray
 |}];;
 
 [(b, c, e, l, m, s, z)
@@ -8129,7 +8131,7 @@ Warning 26 [unused-var]: unused variable o.
    for s in [2; 1] and l in [3]
    for b = 0 downto 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(b, c, e, l, m, s, z)
@@ -8139,7 +8141,7 @@ Warning 26 [unused-var]: unused variable o.
     for s in [|2; 1|] and l in [|3|]
     for b = 0 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(b, c, e, l, m, s, z)
@@ -8149,7 +8151,7 @@ Warning 26 [unused-var]: unused variable o.
     for s in [:2; 1:] and l in [:3:]
     for b = 0 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(e, g, m, n)
@@ -8157,7 +8159,7 @@ Warning 26 [unused-var]: unused variable o.
    for g = 0 downto 3 and e in [] and m = -1 downto n and n = 2 to 0
    when abs n mod 2 = 0]
 [%%expect.type {|
-
+- : ('a * int * int * int) list
 |}];;
 
 [|(e, g, m, n)
@@ -8165,7 +8167,7 @@ Warning 26 [unused-var]: unused variable o.
     for g = 0 downto 3 and e in [||] and m = -1 downto n and n = 2 to 0
     when abs n mod 2 = 0|]
 [%%expect.type {|
-
+- : ('_weak54 * int * int * int) array
 |}];;
 
 [:(e, g, m, n)
@@ -8173,7 +8175,7 @@ Warning 26 [unused-var]: unused variable o.
     for g = 0 downto 3 and e in [::] and m = -1 downto n and n = 2 to 0
     when abs n mod 2 = 0:]
 [%%expect.type {|
-
+- : ('a * int * int * int) iarray
 |}];;
 
 [(l, n, s)
@@ -8186,7 +8188,7 @@ File "_", lines 1-4, characters 0-22:
 Warning 26 [unused-var]: unused variable l.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int) list
 |}];;
 
 [|(l, n, s)
@@ -8199,7 +8201,7 @@ File "_", lines 1-4, characters 0-24:
 Warning 26 [unused-var]: unused variable l.
 |}]
 [%%expect.type {|
-
+- : (int * '_weak55 * int) array
 |}];;
 
 [:(l, n, s)
@@ -8212,22 +8214,22 @@ File "_", lines 1-4, characters 0-24:
 Warning 26 [unused-var]: unused variable l.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int) iarray
 |}];;
 
 [(s, u) for s in [1; -3; 1] and u in [-3; 3] when abs u mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(s, u) for s in [|1; -3; 1|] and u in [|-3; 3|] when abs u mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(s, u) for s in [:1; -3; 1:] and u in [:-3; 3:] when abs u mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(k, u, v, w)
@@ -8236,7 +8238,7 @@ Warning 26 [unused-var]: unused variable l.
    for w = 0 to -1
    when w > 0]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(k, u, v, w)
@@ -8245,7 +8247,7 @@ Warning 26 [unused-var]: unused variable l.
     for w = 0 to -1
     when w > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(k, u, v, w)
@@ -8254,7 +8256,7 @@ Warning 26 [unused-var]: unused variable l.
     for w = 0 to -1
     when w > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(o, s, z)
@@ -8263,7 +8265,7 @@ Warning 26 [unused-var]: unused variable l.
    for s in [3; 1; -1; -1; 3; -3] and z = -1 to 0
    for o = 1 downto -3]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(o, s, z)
@@ -8272,7 +8274,7 @@ Warning 26 [unused-var]: unused variable l.
     for s in [|3; 1; -1; -1; 3; -3|] and z = -1 to 0
     for o = 1 downto -3|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(o, s, z)
@@ -8281,24 +8283,24 @@ Warning 26 [unused-var]: unused variable l.
     for s in [:3; 1; -1; -1; 3; -3:] and z = -1 to 0
     for o = 1 downto -3:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(f, w) for w in [0; -3; -2; -3; -3] and _ = 2 downto -1 and f = 3 downto 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(f, w)
     for w in [|0; -3; -2; -3; -3|] and _ = 2 downto -1 and f = 3 downto 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(f, w)
     for w in [:0; -3; -2; -3; -3:] and _ = 2 downto -1 and f = 3 downto 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(b, j, l, o, r)
@@ -8309,7 +8311,7 @@ File "_", lines 1-2, characters 0-66:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(b, j, l, o, r)
@@ -8320,7 +8322,7 @@ File "_", lines 1-2, characters 0-70:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(b, j, l, o, r)
@@ -8331,7 +8333,7 @@ File "_", lines 1-2, characters 0-70:
 Warning 26 [unused-var]: unused variable o.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(b, h, j, l, r, s, v)
@@ -8340,7 +8342,7 @@ Warning 26 [unused-var]: unused variable o.
    for s = -1 to 0 and _ in [3; -1; h; -1; 3]
    for _ in [-3; 3; -1; -1]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(b, h, j, l, r, s, v)
@@ -8349,7 +8351,7 @@ Warning 26 [unused-var]: unused variable o.
     for s = -1 to 0 and _ in [|3; -1; h; -1; 3|]
     for _ in [|-3; 3; -1; -1|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(b, h, j, l, r, s, v)
@@ -8358,28 +8360,28 @@ Warning 26 [unused-var]: unused variable o.
     for s = -1 to 0 and _ in [:3; -1; h; -1; 3:]
     for _ in [:-3; 3; -1; -1:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(c, f, v)
    for f in [-3] and v in [0; 3; -3; 0; 0] and c in [1; 0; -3; 3; -2; 3]
    when c < 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(c, f, v)
     for f in [|-3|] and v in [|0; 3; -3; 0; 0|] and c in [|1; 0; -3; 3; -2; 3|]
     when c < 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(c, f, v)
     for f in [:-3:] and v in [:0; 3; -3; 0; 0:] and c in [:1; 0; -3; 3; -2; 3:]
     when c < 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(d, g, i, k, p)
@@ -8388,7 +8390,7 @@ Warning 26 [unused-var]: unused variable o.
    for g in [1; -3; 3; -3] and _ = -3 to -3 and k in [-1; 2; -1; g]
    when i > 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(d, g, i, k, p)
@@ -8397,7 +8399,7 @@ Warning 26 [unused-var]: unused variable o.
     for g in [|1; -3; 3; -3|] and _ = -3 to -3 and k in [|-1; 2; -1; g|]
     when i > 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(d, g, i, k, p)
@@ -8406,22 +8408,22 @@ Warning 26 [unused-var]: unused variable o.
     for g in [:1; -3; 3; -3:] and _ = -3 to -3 and k in [:-1; 2; -1; g:]
     when i > 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(f, t) for f in [-1; -3; 0] for t = f to -2]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(f, t) for f in [|-1; -3; 0|] for t = f to -2|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(f, t) for f in [:-1; -3; 0:] for t = f to -2:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(a, d, k)
@@ -8435,7 +8437,7 @@ File "_", lines 1-5, characters 0-24:
 Warning 26 [unused-var]: unused variable d.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, d, k)
@@ -8449,7 +8451,7 @@ File "_", lines 1-5, characters 0-26:
 Warning 26 [unused-var]: unused variable d.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, d, k)
@@ -8463,7 +8465,7 @@ File "_", lines 1-5, characters 0-26:
 Warning 26 [unused-var]: unused variable d.
 |}]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(e, i, j, k, w, z)
@@ -8479,7 +8481,7 @@ File "_", lines 1-5, characters 0-46:
 Warning 26 [unused-var]: unused variable i.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(e, i, j, k, w, z)
@@ -8495,7 +8497,7 @@ File "_", lines 1-5, characters 0-50:
 Warning 26 [unused-var]: unused variable i.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(e, i, j, k, w, z)
@@ -8511,7 +8513,7 @@ File "_", lines 1-5, characters 0-50:
 Warning 26 [unused-var]: unused variable i.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(d, h, t, x)
@@ -8522,7 +8524,7 @@ Warning 26 [unused-var]: unused variable i.
    and t in [-2; d; h; 3; 0; 1]
    and _ = 3 downto 2]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(d, h, t, x)
@@ -8533,7 +8535,7 @@ Warning 26 [unused-var]: unused variable i.
     and t in [|-2; d; h; 3; 0; 1|]
     and _ = 3 downto 2|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(d, h, t, x)
@@ -8544,37 +8546,37 @@ Warning 26 [unused-var]: unused variable i.
     and t in [:-2; d; h; 3; 0; 1:]
     and _ = 3 downto 2:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(e, l, r) for r = -1 downto -2 and l in [3] and e in [2]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(e, l, r) for r = -1 downto -2 and l in [|3|] and e in [|2|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(e, l, r) for r = -1 downto -2 and l in [:3:] and e in [:2:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [n for _ = 3 downto -1 and n in [2]]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|n for _ = 3 downto -1 and n in [|2|]|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:n for _ = 3 downto -1 and n in [:2:]:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(a, e, h, i, l, p)
@@ -8588,7 +8590,7 @@ File "_", lines 1-5, characters 0-29:
 Warning 26 [unused-var]: unused variable a.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) list
 |}];;
 
 [|(a, e, h, i, l, p)
@@ -8602,7 +8604,7 @@ File "_", lines 1-5, characters 0-35:
 Warning 26 [unused-var]: unused variable a.
 |}]
 [%%expect.type {|
-
+- : (int * int * '_weak56 * int * int * int) array
 |}];;
 
 [:(a, e, h, i, l, p)
@@ -8616,7 +8618,7 @@ File "_", lines 1-5, characters 0-35:
 Warning 26 [unused-var]: unused variable a.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * int * int * int) iarray
 |}];;
 
 [(c, f, m, s, x)
@@ -8626,7 +8628,7 @@ Warning 26 [unused-var]: unused variable a.
    for c in [] and x = -2 downto 0
    for f = -3 downto 2]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) list
 |}];;
 
 [|(c, f, m, s, x)
@@ -8636,7 +8638,7 @@ Warning 26 [unused-var]: unused variable a.
     for c in [||] and x = -2 downto 0
     for f = -3 downto 2|]
 [%%expect.type {|
-
+- : ('_weak57 * int * int * int * int) array
 |}];;
 
 [:(c, f, m, s, x)
@@ -8646,7 +8648,7 @@ Warning 26 [unused-var]: unused variable a.
     for c in [::] and x = -2 downto 0
     for f = -3 downto 2:]
 [%%expect.type {|
-
+- : ('a * int * int * int * int) iarray
 |}];;
 
 [(a, c, o, r, v)
@@ -8656,7 +8658,7 @@ Warning 26 [unused-var]: unused variable a.
    for v = -3 downto -2 and a = -2 downto 3
    when abs r mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(a, c, o, r, v)
@@ -8666,7 +8668,7 @@ Warning 26 [unused-var]: unused variable a.
     for v = -3 downto -2 and a = -2 downto 3
     when abs r mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(a, c, o, r, v)
@@ -8676,7 +8678,7 @@ Warning 26 [unused-var]: unused variable a.
     for v = -3 downto -2 and a = -2 downto 3
     when abs r mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(g, k, l, p, u, z)
@@ -8686,7 +8688,7 @@ Warning 26 [unused-var]: unused variable a.
    for u = -3 downto -2
    for g in [3; 3; -3]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(g, k, l, p, u, z)
@@ -8696,7 +8698,7 @@ Warning 26 [unused-var]: unused variable a.
     for u = -3 downto -2
     for g in [|3; 3; -3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(g, k, l, p, u, z)
@@ -8706,7 +8708,7 @@ Warning 26 [unused-var]: unused variable a.
     for u = -3 downto -2
     for g in [:3; 3; -3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(d, g, j, m, n, o, u, v, w)
@@ -8715,7 +8717,7 @@ Warning 26 [unused-var]: unused variable a.
    for u in [1; 2; n] and m in [j; -3; -3; 3; -3; 0] and d = -1 to -2
    for o in [-2; -3; 0; 1; 0; -3; 1] and v = 0 to -3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, g, j, m, n, o, u, v, w)
@@ -8724,7 +8726,7 @@ Warning 26 [unused-var]: unused variable a.
     for u in [|1; 2; n|] and m in [|j; -3; -3; 3; -3; 0|] and d = -1 to -2
     for o in [|-2; -3; 0; 1; 0; -3; 1|] and v = 0 to -3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, g, j, m, n, o, u, v, w)
@@ -8733,22 +8735,22 @@ Warning 26 [unused-var]: unused variable a.
     for u in [:1; 2; n:] and m in [:j; -3; -3; 3; -3; 0:] and d = -1 to -2
     for o in [:-2; -3; 0; 1; 0; -3; 1:] and v = 0 to -3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(i, r, z) for z in [1; 2] and r = -1 downto 3 and i = 0 to 1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(i, r, z) for z in [|1; 2|] and r = -1 downto 3 and i = 0 to 1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(i, r, z) for z in [:1; 2:] and r = -1 downto 3 and i = 0 to 1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, b, i, m, t, v)
@@ -8758,7 +8760,7 @@ Warning 26 [unused-var]: unused variable a.
    for v = -3 downto 3
    for t = 1 downto 0 and i = 1 downto 2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, b, i, m, t, v)
@@ -8768,7 +8770,7 @@ Warning 26 [unused-var]: unused variable a.
     for v = -3 downto 3
     for t = 1 downto 0 and i = 1 downto 2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, b, i, m, t, v)
@@ -8778,22 +8780,22 @@ Warning 26 [unused-var]: unused variable a.
     for v = -3 downto 3
     for t = 1 downto 0 and i = 1 downto 2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(k, o, v) for v = 2 downto 0 and k in [-3; 0; 1] and o = 2 downto 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(k, o, v) for v = 2 downto 0 and k in [|-3; 0; 1|] and o = 2 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(k, o, v) for v = 2 downto 0 and k in [:-3; 0; 1:] and o = 2 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(f, m, q)
@@ -8802,7 +8804,7 @@ Warning 26 [unused-var]: unused variable a.
    when abs m mod 2 = 0
    for q = 3 to -1 and f in [0; -3; -3; 0; 3]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(f, m, q)
@@ -8811,7 +8813,7 @@ Warning 26 [unused-var]: unused variable a.
     when abs m mod 2 = 0
     for q = 3 to -1 and f in [|0; -3; -3; 0; 3|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(f, m, q)
@@ -8820,22 +8822,22 @@ Warning 26 [unused-var]: unused variable a.
     when abs m mod 2 = 0
     for q = 3 to -1 and f in [:0; -3; -3; 0; 3:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(h, l) for l in [3; 1; -2; 1; -1; -2; -1] and h in [1; -2; -1; -1; 1]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(h, l) for l in [|3; 1; -2; 1; -1; -2; -1|] and h in [|1; -2; -1; -1; 1|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(h, l) for l in [:3; 1; -2; 1; -1; -2; -1:] and h in [:1; -2; -1; -1; 1:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(a, f, j)
@@ -8845,7 +8847,7 @@ Warning 26 [unused-var]: unused variable a.
    when a < 0
    when abs j mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(a, f, j)
@@ -8855,7 +8857,7 @@ Warning 26 [unused-var]: unused variable a.
     when a < 0
     when abs j mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(a, f, j)
@@ -8865,7 +8867,7 @@ Warning 26 [unused-var]: unused variable a.
     when a < 0
     when abs j mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(b, h, j, k, n, p, u, z)
@@ -8880,7 +8882,7 @@ File "_", line 3, characters 32-33:
 Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * 'b * int * int * int * int) list
 |}];;
 
 [|(b, h, j, k, n, p, u, z)
@@ -8895,7 +8897,7 @@ File "_", line 3, characters 37-38:
 Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
-
+- : (int * int * '_weak58 * '_weak59 * int * int * int * int) array
 |}];;
 
 [:(b, h, j, k, n, p, u, z)
@@ -8910,7 +8912,7 @@ File "_", line 3, characters 37-38:
 Warning 26 [unused-var]: unused variable k.
 |}]
 [%%expect.type {|
-
+- : (int * int * 'a * 'b * int * int * int * int) iarray
 |}];;
 
 [(a, n, q, r, s, t)
@@ -8920,7 +8922,7 @@ Warning 26 [unused-var]: unused variable k.
    for s = -1 to 2 and q = -2 downto 0
    for n = -3 downto -1 and a = 0 downto 3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, n, q, r, s, t)
@@ -8930,7 +8932,7 @@ Warning 26 [unused-var]: unused variable k.
     for s = -1 to 2 and q = -2 downto 0
     for n = -3 downto -1 and a = 0 downto 3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, n, q, r, s, t)
@@ -8940,28 +8942,28 @@ Warning 26 [unused-var]: unused variable k.
     for s = -1 to 2 and q = -2 downto 0
     for n = -3 downto -1 and a = 0 downto 3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(e, j, q) for j = 2 downto 0 and q in [3; 0; -2] and e = 3 downto -1]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(e, j, q) for j = 2 downto 0 and q in [|3; 0; -2|] and e = 3 downto -1|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(e, j, q) for j = 2 downto 0 and q in [:3; 0; -2:] and e = 3 downto -1:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(j, o, r)
    for r in [-3; 0; -1; -3; 3; 0; -2] and j in [-3; 0; -2] and o in [-1; 1]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(j, o, r)
@@ -8969,7 +8971,7 @@ Warning 26 [unused-var]: unused variable k.
     and j in [|-3; 0; -2|]
     and o in [|-1; 1|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(j, o, r)
@@ -8977,7 +8979,7 @@ Warning 26 [unused-var]: unused variable k.
     and j in [:-3; 0; -2:]
     and o in [:-1; 1:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(a, e, i, o, r, t)
@@ -8991,7 +8993,7 @@ File "_", lines 1-5, characters 0-24:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, e, i, o, r, t)
@@ -9005,7 +9007,7 @@ File "_", lines 1-5, characters 0-26:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, e, i, o, r, t)
@@ -9019,7 +9021,7 @@ File "_", lines 1-5, characters 0-26:
 Warning 26 [unused-var]: unused variable r.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(f, k, t, y)
@@ -9028,7 +9030,7 @@ Warning 26 [unused-var]: unused variable r.
    for k = -1 downto 3 and f = 3 downto k
    for y in [2; -3]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(f, k, t, y)
@@ -9037,7 +9039,7 @@ Warning 26 [unused-var]: unused variable r.
     for k = -1 downto 3 and f = 3 downto k
     for y in [|2; -3|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(f, k, t, y)
@@ -9046,58 +9048,58 @@ Warning 26 [unused-var]: unused variable r.
     for k = -1 downto 3 and f = 3 downto k
     for y in [:2; -3:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(d, g, m, p)
    for g = -3 to -1 and d in [1; -2; 1] and m = -3 to 1
    for p = 2 to -3]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(d, g, m, p)
     for g = -3 to -1 and d in [|1; -2; 1|] and m = -3 to 1
     for p = 2 to -3|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(d, g, m, p)
     for g = -3 to -1 and d in [:1; -2; 1:] and m = -3 to 1
     for p = 2 to -3:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(k, y) for y = -1 to 3 and k = 3 to 2]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(k, y) for y = -1 to 3 and k = 3 to 2|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(k, y) for y = -1 to 3 and k = 3 to 2:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(f, p) for f = 3 to -1 and p = 2 downto -2]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(f, p) for f = 3 to -1 and p = 2 downto -2|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(f, p) for f = 3 to -1 and p = 2 downto -2:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(f, k, q, u, v, z)
@@ -9107,7 +9109,7 @@ Warning 26 [unused-var]: unused variable r.
    for q = -2 downto -1 and u = -3 to 1
    when f < 0]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(f, k, q, u, v, z)
@@ -9117,7 +9119,7 @@ Warning 26 [unused-var]: unused variable r.
     for q = -2 downto -1 and u = -3 to 1
     when f < 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(f, k, q, u, v, z)
@@ -9127,43 +9129,43 @@ Warning 26 [unused-var]: unused variable r.
     for q = -2 downto -1 and u = -3 to 1
     when f < 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(e, k) for e = -3 to 0 and k in [-1; -2; -1] when abs k mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(e, k) for e = -3 to 0 and k in [|-1; -2; -1|] when abs k mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(e, k) for e = -3 to 0 and k in [:-1; -2; -1:] when abs k mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, l, r, w, y)
    for l = 2 downto 2 and w = 1 to 3 and r in [2; -3] and y in [0; 3; -3]
    for e = 2 downto 2]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(e, l, r, w, y)
     for l = 2 downto 2 and w = 1 to 3 and r in [|2; -3|] and y in [|0; 3; -3|]
     for e = 2 downto 2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(e, l, r, w, y)
     for l = 2 downto 2 and w = 1 to 3 and r in [:2; -3:] and y in [:0; 3; -3:]
     for e = 2 downto 2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(i, m, q, u, w, x)
@@ -9177,7 +9179,7 @@ File "_", lines 1-5, characters 0-35:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(i, m, q, u, w, x)
@@ -9191,7 +9193,7 @@ File "_", lines 1-5, characters 0-37:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(i, m, q, u, w, x)
@@ -9205,7 +9207,7 @@ File "_", lines 1-5, characters 0-37:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(i, j, k, q, r, t, u, y)
@@ -9214,7 +9216,7 @@ Warning 26 [unused-var]: unused variable m.
    for y in [j; 2; 3; 2; -1; 3; u] and t = 1 downto 1 and i = 1 to -1
    for k = 2 downto -3 and _ = u downto 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(i, j, k, q, r, t, u, y)
@@ -9223,7 +9225,7 @@ Warning 26 [unused-var]: unused variable m.
     for y in [|j; 2; 3; 2; -1; 3; u|] and t = 1 downto 1 and i = 1 to -1
     for k = 2 downto -3 and _ = u downto 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(i, j, k, q, r, t, u, y)
@@ -9232,7 +9234,7 @@ Warning 26 [unused-var]: unused variable m.
     for y in [:j; 2; 3; 2; -1; 3; u:] and t = 1 downto 1 and i = 1 to -1
     for k = 2 downto -3 and _ = u downto 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(j, m, n, p, r, v, z)
@@ -9248,7 +9250,7 @@ File "_", line 2, characters 20-21:
 Warning 26 [unused-var]: unused variable n.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int * int * int) list
 |}];;
 
 [|(j, m, n, p, r, v, z)
@@ -9264,7 +9266,7 @@ File "_", line 2, characters 23-24:
 Warning 26 [unused-var]: unused variable n.
 |}]
 [%%expect.type {|
-
+- : (int * '_weak60 * int * int * int * int * int) array
 |}];;
 
 [:(j, m, n, p, r, v, z)
@@ -9280,22 +9282,22 @@ File "_", line 2, characters 23-24:
 Warning 26 [unused-var]: unused variable n.
 |}]
 [%%expect.type {|
-
+- : (int * 'a * int * int * int * int * int) iarray
 |}];;
 
 [(n, q, v) for q = 2 downto 2 and n = -3 to 0 for v in []]
 [%%expect.type {|
-
+- : (int * int * 'a) list
 |}];;
 
 [|(n, q, v) for q = 2 downto 2 and n = -3 to 0 for v in [||]|]
 [%%expect.type {|
-
+- : (int * int * '_weak61) array
 |}];;
 
 [:(n, q, v) for q = 2 downto 2 and n = -3 to 0 for v in [::]:]
 [%%expect.type {|
-
+- : (int * int * 'a) iarray
 |}];;
 
 [(a, c, f, i, m, s, v, w, y)
@@ -9308,7 +9310,7 @@ File "_", lines 1-4, characters 0-71:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(a, c, f, i, m, s, v, w, y)
@@ -9321,7 +9323,7 @@ File "_", lines 1-4, characters 0-77:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(a, c, f, i, m, s, v, w, y)
@@ -9334,7 +9336,7 @@ File "_", lines 1-4, characters 0-77:
 Warning 26 [unused-var]: unused variable m.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [(f, i, o, r, t, w)
@@ -9342,7 +9344,7 @@ Warning 26 [unused-var]: unused variable m.
    for o in [-1; -3; -2; -3] and t in [0; 2; 1]
    for r = -2 downto 2 and f = -1 to -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(f, i, o, r, t, w)
@@ -9350,7 +9352,7 @@ Warning 26 [unused-var]: unused variable m.
     for o in [|-1; -3; -2; -3|] and t in [|0; 2; 1|]
     for r = -2 downto 2 and f = -1 to -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(f, i, o, r, t, w)
@@ -9358,34 +9360,34 @@ Warning 26 [unused-var]: unused variable m.
     for o in [:-1; -3; -2; -3:] and t in [:0; 2; 1:]
     for r = -2 downto 2 and f = -1 to -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(f, j, t, u)
    for f = -1 downto -2 and j in [1]
    for t = 1 to 2 and u in [-2; 1; -1; -3; 1; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int) list
 |}];;
 
 [|(f, j, t, u)
     for f = -1 downto -2 and j in [|1|]
     for t = 1 to 2 and u in [|-2; 1; -1; -3; 1; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int) array
 |}];;
 
 [:(f, j, t, u)
     for f = -1 downto -2 and j in [:1:]
     for t = 1 to 2 and u in [:-2; 1; -1; -3; 1; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int) iarray
 |}];;
 
 [(d, m, o)
    for m in [1; -2; 3] and d in [-2; 1; -2; 0; 1; -1] and o in [2; 1; 1; -3]]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, m, o)
@@ -9393,7 +9395,7 @@ Warning 26 [unused-var]: unused variable m.
     and d in [|-2; 1; -2; 0; 1; -1|]
     and o in [|2; 1; 1; -3|]|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, m, o)
@@ -9401,7 +9403,7 @@ Warning 26 [unused-var]: unused variable m.
     and d in [:-2; 1; -2; 0; 1; -1:]
     and o in [:2; 1; 1; -3:]:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(d, g, h, k, m, p, t)
@@ -9411,7 +9413,7 @@ Warning 26 [unused-var]: unused variable m.
    when abs d mod 2 = 1
    for m = -1 downto 2 and p = 1 to 3]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, g, h, k, m, p, t)
@@ -9421,7 +9423,7 @@ Warning 26 [unused-var]: unused variable m.
     when abs d mod 2 = 1
     for m = -1 downto 2 and p = 1 to 3|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, g, h, k, m, p, t)
@@ -9431,7 +9433,7 @@ Warning 26 [unused-var]: unused variable m.
     when abs d mod 2 = 1
     for m = -1 downto 2 and p = 1 to 3:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(a, d, e, g, v, z)
@@ -9445,7 +9447,7 @@ File "_", lines 1-3, characters 0-55:
 Warning 26 [unused-var]: unused variable g.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(b, c, r, t, z)
@@ -9454,7 +9456,7 @@ Warning 26 [unused-var]: unused variable g.
     when abs t mod 2 = 1
     when abs r mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(b, c, r, t, z)
@@ -9463,7 +9465,7 @@ Warning 26 [unused-var]: unused variable g.
     when abs t mod 2 = 1
     when abs r mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(b, c, d, j, t, x)
@@ -9472,7 +9474,7 @@ Warning 26 [unused-var]: unused variable g.
    when j <> 0
    for c = -3 downto x and t in [1; 2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(b, c, d, j, t, x)
@@ -9481,7 +9483,7 @@ Warning 26 [unused-var]: unused variable g.
     when j <> 0
     for c = -3 downto x and t in [|1; 2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(b, c, d, j, t, x)
@@ -9490,22 +9492,22 @@ Warning 26 [unused-var]: unused variable g.
     when j <> 0
     for c = -3 downto x and t in [:1; 2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(h, w) for w in [0; -1] and h in [-2; 1; -3; 3; -3; -2; -3]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(h, w) for w in [|0; -1|] and h in [|-2; 1; -3; 3; -3; -2; -3|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(h, w) for w in [:0; -1:] and h in [:-2; 1; -3; 3; -3; -2; -3:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, h, k, p, t, v)
@@ -9518,7 +9520,7 @@ File "_", line 1, characters 7-8:
 Warning 26 [unused-var]: unused variable v.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * 'a * int) list
 |}];;
 
 [|(e, h, k, p, t, v)
@@ -9531,7 +9533,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable v.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * '_weak62 * int) array
 |}];;
 
 [:(e, h, k, p, t, v)
@@ -9544,22 +9546,22 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable v.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * 'a * int) iarray
 |}];;
 
 [b for b = 3 to -3 when abs b mod 2 = 0 when b > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|b for b = 3 to -3 when abs b mod 2 = 0 when b > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:b for b = 3 to -3 when abs b mod 2 = 0 when b > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(b, f, l, p, q, u)
@@ -9568,7 +9570,7 @@ Warning 26 [unused-var]: unused variable v.
    for f = -1 to 0 and q = 2 downto 3 and b = 2 to l
    for p = l downto 3 and u in [2]]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(b, f, l, p, q, u)
@@ -9577,7 +9579,7 @@ Warning 26 [unused-var]: unused variable v.
     for f = -1 to 0 and q = 2 downto 3 and b = 2 to l
     for p = l downto 3 and u in [|2|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(b, f, l, p, q, u)
@@ -9586,43 +9588,43 @@ Warning 26 [unused-var]: unused variable v.
     for f = -1 to 0 and q = 2 downto 3 and b = 2 to l
     for p = l downto 3 and u in [:2:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [(a, l, s, t, v, z)
    for a in [-3] and v in [0; 1; 3; 0; -1; -3]
    for t in [2] and s = 0 to 2 and l = 1 to a and z = 1 to 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) list
 |}];;
 
 [|(a, l, s, t, v, z)
     for a in [|-3|] and v in [|0; 1; 3; 0; -1; -3|]
     for t in [|2|] and s = 0 to 2 and l = 1 to a and z = 1 to 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) array
 |}];;
 
 [:(a, l, s, t, v, z)
     for a in [:-3:] and v in [:0; 1; 3; 0; -1; -3:]
     for t in [:2:] and s = 0 to 2 and l = 1 to a and z = 1 to 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int) iarray
 |}];;
 
 [y for y = 2 downto 3 when abs y mod 2 = 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|y for y = 2 downto 3 when abs y mod 2 = 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:y for y = 2 downto 3 when abs y mod 2 = 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(d, f, g, h, p, u, z)
@@ -9632,7 +9634,7 @@ Warning 26 [unused-var]: unused variable v.
    for p in [2; 0]
    when abs u mod 2 = 1]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, f, g, h, p, u, z)
@@ -9642,7 +9644,7 @@ Warning 26 [unused-var]: unused variable v.
     for p in [|2; 0|]
     when abs u mod 2 = 1|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, f, g, h, p, u, z)
@@ -9652,22 +9654,22 @@ Warning 26 [unused-var]: unused variable v.
     for p in [:2; 0:]
     when abs u mod 2 = 1:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int) iarray
 |}];;
 
 [(r, s) for r in [0; 2; -2] and s in [1; -1]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(r, s) for r in [|0; 2; -2|] and s in [|1; -1|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(r, s) for r in [:0; 2; -2:] and s in [:1; -1:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(e, h, i, r, y)
@@ -9676,7 +9678,7 @@ Warning 26 [unused-var]: unused variable v.
    for e = -1 downto 3 and i = 0 downto -1
    for y = 3 to 3 and r in [-2; 1; 0; 0; 0]]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(e, h, i, r, y)
@@ -9685,7 +9687,7 @@ Warning 26 [unused-var]: unused variable v.
     for e = -1 downto 3 and i = 0 downto -1
     for y = 3 to 3 and r in [|-2; 1; 0; 0; 0|]|]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(e, h, i, r, y)
@@ -9694,37 +9696,37 @@ Warning 26 [unused-var]: unused variable v.
     for e = -1 downto 3 and i = 0 downto -1
     for y = 3 to 3 and r in [:-2; 1; 0; 0; 0:]:]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(e, j) for e in [3; 0; -1] and j in [3; 3; -1; 1; 3]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(e, j) for e in [|3; 0; -1|] and j in [|3; 3; -1; 1; 3|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(e, j) for e in [:3; 0; -1:] and j in [:3; 3; -1; 1; 3:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(r, u) for r in [2; 0] for u in [-2; r; 2]]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(r, u) for r in [|2; 0|] for u in [|-2; r; 2|]|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(r, u) for r in [:2; 0:] for u in [:-2; r; 2:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(c, d, k, o, t, v)
@@ -9732,7 +9734,7 @@ Warning 26 [unused-var]: unused variable v.
    for o = 2 to -2 and k in [-2; 3; -3; c; -1] and _ in [2; 2] and t in []
    for d in [3; -1; -3; -3; -3; -1]]
 [%%expect.type {|
-
+- : (int * int * int * int * 'a * int) list
 |}];;
 
 [|(n, r, w)
@@ -9742,7 +9744,7 @@ Warning 26 [unused-var]: unused variable v.
     when abs n mod 2 = 0
     when r > 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(n, r, w)
@@ -9752,7 +9754,7 @@ Warning 26 [unused-var]: unused variable v.
     when abs n mod 2 = 0
     when r > 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(d, e, l, n, u)
@@ -9765,7 +9767,7 @@ File "_", lines 1-4, characters 0-58:
 Warning 26 [unused-var]: unused variable u.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) list
 |}];;
 
 [|(d, e, l, n, u)
@@ -9778,7 +9780,7 @@ File "_", lines 1-4, characters 0-62:
 Warning 26 [unused-var]: unused variable u.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) array
 |}];;
 
 [:(d, e, l, n, u)
@@ -9791,22 +9793,22 @@ File "_", lines 1-4, characters 0-62:
 Warning 26 [unused-var]: unused variable u.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * int * int) iarray
 |}];;
 
 [(c, v) for c = 3 downto -1 and v in [0; -3; -3; 2] when abs c mod 2 = 0]
 [%%expect.type {|
-
+- : (int * int) list
 |}];;
 
 [|(c, v) for c = 3 downto -1 and v in [|0; -3; -3; 2|] when abs c mod 2 = 0|]
 [%%expect.type {|
-
+- : (int * int) array
 |}];;
 
 [:(c, v) for c = 3 downto -1 and v in [:0; -3; -3; 2:] when abs c mod 2 = 0:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [(d, e, x)
@@ -9814,7 +9816,7 @@ Warning 26 [unused-var]: unused variable u.
    when abs x mod 2 = 1
    for d = 2 to -3 and e = 0 downto 0]
 [%%expect.type {|
-
+- : (int * int * int) list
 |}];;
 
 [|(d, e, x)
@@ -9822,7 +9824,7 @@ Warning 26 [unused-var]: unused variable u.
     when abs x mod 2 = 1
     for d = 2 to -3 and e = 0 downto 0|]
 [%%expect.type {|
-
+- : (int * int * int) array
 |}];;
 
 [:(d, e, x)
@@ -9830,7 +9832,7 @@ Warning 26 [unused-var]: unused variable u.
     when abs x mod 2 = 1
     for d = 2 to -3 and e = 0 downto 0:]
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 [(d, h, k, m, r, s, w, x)
@@ -9843,7 +9845,7 @@ File "_", line 3, characters 19-20:
 Warning 26 [unused-var]: unused variable h.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int * int * int * int) list
 |}];;
 
 [|(d, h, k, m, r, s, w, x)
@@ -9856,7 +9858,7 @@ File "_", line 3, characters 22-23:
 Warning 26 [unused-var]: unused variable h.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * '_weak63 * int * int * int * int) array
 |}];;
 
 [:(d, h, k, m, r, s, w, x)
@@ -9869,7 +9871,7 @@ File "_", line 3, characters 22-23:
 Warning 26 [unused-var]: unused variable h.
 |}]
 [%%expect.type {|
-
+- : (int * int * int * 'a * int * int * int * int) iarray
 |}];;
 
 [(d, f, g, l, o, p, t, z)
@@ -9878,7 +9880,7 @@ Warning 26 [unused-var]: unused variable h.
    for l = -1 to -3
    for z in [1; 1; 0; 3; -3] and g = 3 downto 1 and t = -2 to -2]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) list
 |}];;
 
 [|(d, f, g, l, o, p, t, z)
@@ -9887,7 +9889,7 @@ Warning 26 [unused-var]: unused variable h.
     for l = -1 to -3
     for z in [|1; 1; 0; 3; -3|] and g = 3 downto 1 and t = -2 to -2|]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) array
 |}];;
 
 [:(d, f, g, l, o, p, t, z)
@@ -9896,22 +9898,22 @@ Warning 26 [unused-var]: unused variable h.
     for l = -1 to -3
     for z in [:1; 1; 0; 3; -3:] and g = 3 downto 1 and t = -2 to -2:]
 [%%expect.type {|
-
+- : (int * int * int * int * int * int * int * int) iarray
 |}];;
 
 [s for s in [3; -3; 0; -3; -2; -2; 1] when s > 0]
 [%%expect.type {|
-
+- : int list
 |}];;
 
 [|s for s in [|3; -3; 0; -3; -2; -2; 1|] when s > 0|]
 [%%expect.type {|
-
+- : int array
 |}];;
 
 [:s for s in [:3; -3; 0; -3; -2; -2; 1:] when s > 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [(c, h, l, n)
@@ -9921,7 +9923,7 @@ Warning 26 [unused-var]: unused variable h.
    for n in [] and h in [1; 3; -3; 1; 3; 0]
    when c > 0]
 [%%expect.type {|
-
+- : (int * int * int * 'a) list
 |}];;
 
 [|(c, h, l, n)
@@ -9931,7 +9933,7 @@ Warning 26 [unused-var]: unused variable h.
     for n in [||] and h in [|1; 3; -3; 1; 3; 0|]
     when c > 0|]
 [%%expect.type {|
-
+- : (int * int * int * '_weak64) array
 |}];;
 
 [:(c, h, l, n)
@@ -9941,5 +9943,5 @@ Warning 26 [unused-var]: unused variable h.
     for n in [::] and h in [:1; 3; -3; 1; 3; 0:]
     when c > 0:]
 [%%expect.type {|
-
+- : (int * int * int * 'a) iarray
 |}];;

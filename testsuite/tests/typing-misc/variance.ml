@@ -12,6 +12,8 @@ type + 'a t;;
 type - 'a t;;
 type +- 'a t;;
 type -+ 'a t
+[%%expect.type {|
+|}]
 (* Expect doesn't support syntax errors
 type + - 'a t
 [%%expect]
@@ -21,6 +23,8 @@ type + - 'a t
 
 (* Actually, this is not a bug *)
 type +'a t = [> `Foo of 'a -> unit] as 'a
+[%%expect.type {|
+|}]
 
 (* strengthening *)
 
@@ -32,14 +36,20 @@ Error: The type of this expression, (('_a -> unit) -> unit) list,
        contains the non-generalizable type variable(s): '_a.
        (see manual section 6.1.2)
 |}]
+[%%expect.type {|
+|}]
 
 type 'a u = U of (('a -> unit) -> unit);;
 let ul = !(ref ([] : 'a u list))
+[%%expect.type {|
+|}]
 
 (* #11869 *)
 
 module type s = sig type t end;;
 type !'a t = (module s with type t = 'a)
+[%%expect.type {|
+|}]
 
 (* Composition *)
 type -'a n
@@ -53,6 +63,8 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
 |}]
+[%%expect.type {|
+|}]
 
 
 type +'a error_pn = 'a p n
@@ -62,6 +74,8 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
 |}]
+[%%expect.type {|
+|}]
 
 type -'a error_pp = 'a p p
 [%%expect.error {|
@@ -69,6 +83,8 @@ File "_", line 1, characters 0-26:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is covariant.
+|}]
+[%%expect.type {|
 |}]
 
 type -'a error_nn = 'a n n
@@ -78,6 +94,8 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is covariant.
 |}]
+[%%expect.type {|
+|}]
 
 type !'a inj_in = 'a i n
 [%%expect.error {|
@@ -86,6 +104,8 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
 |}]
+[%%expect.type {|
+|}]
 
 type !'a inj_in = 'a n i
 [%%expect.error {|
@@ -93,6 +113,8 @@ File "_", line 1, characters 0-24:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
+|}]
+[%%expect.type {|
 |}]
 
 module Make_covariant(M: sig type 'a t end): sig
@@ -114,6 +136,8 @@ module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
 File "_", line 1, characters 22-36:
 Error: Unbound module Make_covariant
 |}]
+[%%expect.type {|
+|}]
 
 
 (* #14200 *)
@@ -129,6 +153,8 @@ end = struct
   type bar = private int
   let foo = "foo"
 end
+[%%expect.type {|
+|}]
 
 module Coerce : sig
   type +'a pos = private string
@@ -169,6 +195,8 @@ let bar : M.bar M.t =
 File "_", line 6, characters 5-11:
 Error: Unbound module Coerce
 |}]
+[%%expect.type {|
+|}]
 
 type 'a priv = private int
 
@@ -204,4 +232,6 @@ let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj
 [%%expect.error {|
 File "_", line 1, characters 56-59:
 Error: Unbound module Bad
+|}]
+[%%expect.type {|
 |}]

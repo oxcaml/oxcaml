@@ -4,6 +4,8 @@
 
 (* not really an application, since Obj.magic doesn't do anything *)
 let f : 'a. 'a -> 'a = Obj.magic Fun.id
+[%%expect.type {|
+|}]
 
 
 (* not a value, since it's actually an application *)
@@ -13,4 +15,6 @@ File "_", line 1, characters 4-5:
 Error: The type of this expression, '_a -> '_a,
        contains the non-generalizable type variable(s): '_a.
        (see manual section 6.1.2)
+|}]
+[%%expect.type {|
 |}]

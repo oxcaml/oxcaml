@@ -12,6 +12,8 @@ let rec x = f ~x
 [%%expect.error {|
 File "_", line 1, characters 12-16:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 (* Passing self after an omitted argument: allowed *)
@@ -25,6 +27,8 @@ let rec x = f ~x ~z:0
 [%%expect.error {|
 File "_", line 1, characters 12-21:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 (* Calling self: allowed if the first argument is omitted *)
@@ -41,4 +45,6 @@ let rec f : omitted_g:_ -> omitted_f:_ -> given:_ -> _ =
 [%%expect.error {|
 File "_", line 1, characters 2-37:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;

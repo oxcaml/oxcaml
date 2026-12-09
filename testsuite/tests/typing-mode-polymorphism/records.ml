@@ -46,6 +46,8 @@ let () =
 File "_", line 5, characters 15-16:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* mutable fields are not polymorphic *)
 let foo () =
@@ -64,6 +66,8 @@ File "_", line 5, characters 13-22:
 Error: This value is aliased
          because it is the field i (with some modality) of the record at file "<phrase_10>", line 5, characters 13-20.
        However, the highlighted expression is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a myrecord = { j : 'a }
@@ -87,6 +91,8 @@ Error: This value is aliased
          which is aliased.
        However, the highlighted expression is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
   use_portable (alloc (fun () -> ()))
@@ -94,17 +100,23 @@ let foo () =
 File "_", line 1, characters 15-37:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ local) = alloc x
 [%%expect.error {|
 File "_", line 1, characters 28-29:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ once) = alloc x
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This value is once but is expected to be many.
+|}]
+[%%expect.type {|
 |}]
 
 let foo (x @ contended) = alloc x

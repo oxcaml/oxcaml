@@ -16,3 +16,5 @@ File "_", line 1, characters 8-11:
 Error: Unbound value fox
 Hint:   Did you mean foo?
 |}]
+[%%expect.type {|
+|}]

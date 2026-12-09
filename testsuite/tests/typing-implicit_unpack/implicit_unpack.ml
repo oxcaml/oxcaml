@@ -16,92 +16,140 @@
 
 (* Use a module pattern *)
 let sort (type s) (module Set : Set.S with type elt = s) l =
-  Set.elements (List.fold_right Set.add l Set.empty);;
+  Set.elements (List.fold_right Set.add l Set.empty)
+[%%expect.type {|
+|}];;
 
 (* No real improvement here? *)
 let make_set (type s) cmp : (module Set.S with type elt = s) =
-  (module Set.Make (struct type t = s let compare = cmp end));;
+  (module Set.Make (struct type t = s let compare = cmp end))
+[%%expect.type {|
+|}];;
 
 (* No type annotation here *)
 let sort_cmp (type s) cmp =
-  sort (module Set.Make (struct type t = s let compare = cmp end));;
+  sort (module Set.Make (struct type t = s let compare = cmp end))
+[%%expect.type {|
+|}];;
 
-module type S = sig type t val x : t end;;
+module type S = sig type t val x : t end
+[%%expect.type {|
+|}];;
 
-let f (module M : S with type t = int) = M.x;;
+let f (module M : S with type t = int) = M.x
+[%%expect.type {|
+|}];;
 
 let f (module M : S with type t = 'a) = M.x
 [%%expect.error {|
 File "_", line 1, characters 14-15:
 Error: The type of this packed module contains variables:
        (module S with type t = 'a)
+|}]
+[%%expect.type {|
 |}];;
 
 let f (type a) (module M : S with type t = a) = M.x;;
-f (module struct type t = int let x = 1 end);;
+f (module struct type t = int let x = 1 end)
+[%%expect.type {|
+|}];;
 
 (***)
 
-type 'a s = {s: (module S with type t = 'a)};;
+type 'a s = {s: (module S with type t = 'a)}
+[%%expect.type {|
+|}];;
 
-{s=(module struct type t = int let x = 1 end)};;
+{s=(module struct type t = int let x = 1 end)}
+[%%expect.type {|
+|}];;
 
 let f {s=(module M)} = M.x
 [%%expect.error {|
 File "_", line 1, characters 9-19:
 Error: The type of this packed module contains variables:
        (module S with type t = 'a)
+|}]
+[%%expect.type {|
 |}];;
 
-let f (type a) ({s=(module M)} : a s) = M.x;;
+let f (type a) ({s=(module M)} : a s) = M.x
+[%%expect.type {|
+|}];;
 
 type s = {s: (module S with type t = int)};;
 let f {s=(module M)} = M.x;;
-let f {s=(module M)} {s=(module N)} = M.x + N.x;;
+let f {s=(module M)} {s=(module N)} = M.x + N.x
+[%%expect.type {|
+|}];;
 
 (***)
 
-module type S = sig val x : int end;;
+module type S = sig val x : int end
+[%%expect.type {|
+|}];;
 
-let f (module M : S) y (module N : S) = M.x + y + N.x;;
+let f (module M : S) y (module N : S) = M.x + y + N.x
+[%%expect.type {|
+|}];;
 
 let m = (module struct let x = 3 end)
 [%%expect.error {|
 File "_", line 1, characters 8-37:
 Error: The signature for this packaged module couldn't be inferred.
+|}]
+[%%expect.type {|
 |}];;
 
-let m = (module struct let x = 3 end : S);;
+let m = (module struct let x = 3 end : S)
+[%%expect.type {|
+|}];;
 
-f m 1 m;;
-f m 1 (module struct let x = 2 end);;
+f m 1 m
+[%%expect.type {|
+|}];;
+f m 1 (module struct let x = 2 end)
+[%%expect.type {|
+|}];;
 
 (***)
 
-let (module M) = m in M.x;;
+let (module M) = m in M.x
+[%%expect.type {|
+|}];;
 
 let (module M) = m
 [%%expect.error {|
 File "_", line 1, characters 4-14:
 Error: Modules are not allowed in this pattern.
+|}]
+[%%expect.type {|
 |}];;
 
 class c = let (module M) = m in object end
 [%%expect.error {|
 File "_", line 1, characters 14-24:
 Error: Modules are not allowed in this pattern.
+|}]
+[%%expect.type {|
 |}];;
 
-module M = (val m);;
+module M = (val m)
+[%%expect.type {|
+|}];;
 
 (***)
 
-module type S' = sig val f : int -> int end;;
+module type S' = sig val f : int -> int end
+[%%expect.type {|
+|}];;
 
 (* Even works with recursion, but must be fully explicit *)
 let rec (module M : S') =
   (module struct let f n = if n <= 0 then 1 else n * M.f (n-1) end : S')
-in M.f 3;;
+in M.f 3
+[%%expect.type {|
+|}];;
 
 (* Subtyping *)
 
@@ -116,7 +164,9 @@ File "_", line 1, characters 4-5:
 |}]
 
 let f (l : (module S with type t = int and type u = bool) list) =
-  (l :> (module S with type u = bool) list);;
+  (l :> (module S with type u = bool) list)
+[%%expect.type {|
+|}];;
 
 (* GADTs from the manual *)
 (* the only modification is in to_string *)
@@ -174,6 +224,8 @@ let rec to_string: 'a. 'a Typ.typ -> 'a -> string =
 [%%expect.error {|
 File "_", line 2, characters 17-20:
 Error: Unbound type constructor typ
+|}]
+[%%expect.type {|
 |}];;
 
 (* Wrapping maps *)
@@ -199,27 +251,41 @@ module SSMap = struct
   type map = data t
   let of_t x = x
   let to_t x = x
-end;;
+end
+[%%expect.type {|
+|}];;
 
 let ssmap =
   (module SSMap:
-   MapT with type key = string and type data = string and type map = SSMap.map);;
+   MapT with type key = string and type data = string and type map = SSMap.map)
+[%%expect.type {|
+|}];;
 
 let ssmap =
   (module struct include SSMap end :
-   MapT with type key = string and type data = string and type map = SSMap.map);;
+   MapT with type key = string and type data = string and type map = SSMap.map)
+[%%expect.type {|
+|}];;
 
 let ssmap =
   (let module S = struct include SSMap end in (module S) :
   (module
-   MapT with type key = string and type data = string and type map = SSMap.map));;
+   MapT with type key = string and type data = string and type map = SSMap.map))
+[%%expect.type {|
+|}];;
 
 let ssmap =
-  (module SSMap: MapT with type key = _ and type data = _ and type map = _);;
+  (module SSMap: MapT with type key = _ and type data = _ and type map = _)
+[%%expect.type {|
+|}];;
 
-let ssmap : (_,_,_) map = (module SSMap);;
+let ssmap : (_,_,_) map = (module SSMap)
+[%%expect.type {|
+|}];;
 
-add ssmap;;
+add ssmap
+[%%expect.type {|
+|}];;
 
 (*****)
 
@@ -231,17 +297,25 @@ let x =
 File "_", line 1, characters 10-51:
 Error: The type t in this module cannot be exported.
        Its type contains local dependencies: elt list
+|}]
+[%%expect.type {|
 |}];;
 
-type 'a s = (module S with type t = 'a);;
+type 'a s = (module S with type t = 'a)
+[%%expect.type {|
+|}];;
 
-let x : 'a s = (module struct type t = int end);;
+let x : 'a s = (module struct type t = int end)
+[%%expect.type {|
+|}];;
 
 let x : 'a s = (module struct type t = A end)
 [%%expect.error {|
 File "_", line 1, characters 23-44:
 Error: The type t in this module cannot be exported.
        Its type contains local dependencies: t
+|}]
+[%%expect.type {|
 |}];;
 
 let x : 'a s = (module struct end)
@@ -251,4 +325,6 @@ Error: Signature mismatch:
        Modules do not match: sig end is not included in S
        The type t is required but not provided
        File "<phrase_46>", line 1, characters 20-26: Expected declaration
+|}]
+[%%expect.type {|
 |}];;

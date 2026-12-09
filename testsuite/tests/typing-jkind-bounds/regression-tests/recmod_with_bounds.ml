@@ -56,3 +56,5 @@ Error: The kind of type t is immutable_data with int T1.t
        But the kind of type t must be a subkind of value mod portable
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]

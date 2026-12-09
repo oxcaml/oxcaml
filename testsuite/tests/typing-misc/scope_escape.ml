@@ -16,3 +16,5 @@ Error: The value x has type 'a list ref
        but an expression was expected of type t list ref
        The type constructor t would escape its scope
 |}]
+[%%expect.type {|
+|}]

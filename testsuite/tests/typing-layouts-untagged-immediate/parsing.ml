@@ -65,6 +65,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 let f (_ : int#c) = ()
@@ -75,6 +77,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C of int#c
@@ -85,6 +89,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C : int#c -> t
@@ -95,6 +101,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Syntax: int# c
@@ -108,6 +116,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 let f (_ : int# c) = ()
@@ -118,6 +128,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C of int# c
@@ -128,6 +140,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C : int# c -> t
@@ -138,6 +152,8 @@ Error: This type int# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int.
        But the layout of int# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Syntax: int #c
@@ -152,12 +168,16 @@ type t = int #c
 File "_", line 1, characters 0-15:
 Error: A type variable is unbound in this type declaration.
        In type int #c as 'a the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type t = C of int #c
 [%%expect.error {|
 File "_", line 1, characters 0-20:
 Error: A type variable is unbound in this type declaration.
        In case C of (int #c as 'a) the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type 'a t = (int #c as 'a);;
 let f (_ : int #c) = ();;
@@ -180,12 +200,16 @@ type t = int # c
 File "_", line 1, characters 0-16:
 Error: A type variable is unbound in this type declaration.
        In type int #c as 'a the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type t = C of int # c
 [%%expect.error {|
 File "_", line 1, characters 0-21:
 Error: A type variable is unbound in this type declaration.
        In case C of (int #c as 'a) the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 
 type 'a t = (int # c as 'a);;
@@ -204,6 +228,8 @@ type t = int int#
 File "_", line 1, characters 9-17:
 Error: The type constructor int# expects 0 argument(s),
        but is here applied to 1 argument(s)
+|}]
+[%%expect.type {|
 |}];;
 
 type t = (int, int) int#
@@ -211,4 +237,6 @@ type t = (int, int) int#
 File "_", line 1, characters 9-24:
 Error: The type constructor int# expects 0 argument(s),
        but is here applied to 2 argument(s)
+|}]
+[%%expect.type {|
 |}];;

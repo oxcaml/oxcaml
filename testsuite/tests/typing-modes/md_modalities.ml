@@ -148,6 +148,8 @@ Error: Signature mismatch:
        File "<phrase_4>", line 1, characters 2-20: Expected declaration
        File "<phrase_4>", line 1, characters 2-20: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* nested default modalities on different axes *)
 module type S = sig @@ portable

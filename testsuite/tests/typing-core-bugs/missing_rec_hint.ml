@@ -9,6 +9,8 @@ File "_", line 1, characters 28-33:
 Error: Unbound value facto
 Hint: If this is a recursive definition,
 you should add the rec keyword on line 0
+|}]
+[%%expect.type {|
 |}];;
 
 let x = 3 in
@@ -25,6 +27,8 @@ File "_", line 1, characters 10-11:
 Error: Unbound value f
 Hint: If this is a recursive definition,
 you should add the rec keyword on line 1
+|}]
+[%%expect.type {|
 |}];;
 
 let f x = if x < 0 then x else h (x-1)
@@ -35,6 +39,8 @@ File "_", line 1, characters 31-32:
 Error: Unbound value h
 Hint: If this is a recursive definition,
 you should add the rec keyword on line 0
+|}]
+[%%expect.type {|
 |}];;
 
 let value1 = 3 in
@@ -50,6 +56,8 @@ Warning 26 [unused-var]: unused variable value2.
 File "_", line 1, characters 13-19:
 Error: Unbound value value2
 Hint:   Did you mean value1?
+|}]
+[%%expect.type {|
 |}];;
 
 let foobar1 () = () in
@@ -67,4 +75,6 @@ Error: Unbound value foobar2
 Hint:   Did you mean foobar1?
 Hint: If this is a recursive definition,
 you should add the rec keyword on line 1
+|}]
+[%%expect.type {|
 |}];;

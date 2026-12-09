@@ -15,12 +15,16 @@ File "_", line 1, characters 12-31:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let f = ref (stack_ (42, 42))
 [%%expect.error {|
 File "_", line 1, characters 12-29:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f () =
@@ -35,6 +39,8 @@ File "_", line 1, characters 18-26:
 Error: The allocation is local because it is stack_-allocated.
        However, the allocation highlighted is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let f () =
   let g = ref (stack_ ((42, 42) : _ @ global )) in
@@ -47,6 +53,8 @@ Warning 26 [unused-var]: unused variable g.
 File "_", line 1, characters 14-47:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f () =
@@ -61,6 +69,8 @@ File "_", line 1, characters 18-30:
 Error: The allocation is local because it is stack_-allocated.
        However, the allocation highlighted is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let f () =
   let g = ref (stack_ (fun x y -> x : 'a -> 'a -> 'a)) in
@@ -74,6 +84,8 @@ File "_", line 1, characters 14-54:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 
 let f = ref (stack_ (2, 3))
@@ -81,6 +93,8 @@ let f = ref (stack_ (2, 3))
 File "_", line 1, characters 12-27:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f = ignore_local (stack_ (2, 3))
@@ -95,12 +109,16 @@ let f = ref (stack_ Foo)
 File "_", line 1, characters 20-23:
 Error: This expression is not an allocation site.
 |}]
+[%%expect.type {|
+|}]
 
 let f = ref (stack_ (Bar 42))
 [%%expect.error {|
 File "_", line 1, characters 12-29:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f = ignore_local (stack_ (Bar 42))
@@ -113,12 +131,16 @@ let f = ref (stack_ `Foo)
 File "_", line 1, characters 20-24:
 Error: This expression is not an allocation site.
 |}]
+[%%expect.type {|
+|}]
 
 let f = ref (stack_ (`Bar 42))
 [%%expect.error {|
 File "_", line 1, characters 12-30:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f = ignore_local (stack_ (`Bar 42))
@@ -133,6 +155,8 @@ let f = ref (stack_ {x = "hello"})
 File "_", line 1, characters 20-33:
 Error: This expression is not an allocation site.
 |}]
+[%%expect.type {|
+|}]
 
 type r = {x : string}
 
@@ -141,6 +165,8 @@ let f = ref (stack_ {x = "hello"})
 File "_", line 1, characters 12-34:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f = ignore_local (stack_ {x = "hello"})
@@ -155,6 +181,8 @@ let f (r : r) = ref (stack_ r.x)
 File "_", line 1, characters 28-31:
 Error: This expression is not an allocation site.
 |}]
+[%%expect.type {|
+|}]
 
 type r = {x : float; y : float}
 let f (r : r) = ref (stack_ r.x)
@@ -162,6 +190,8 @@ let f (r : r) = ref (stack_ r.x)
 File "_", line 1, characters 20-32:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f (r : r) = ignore_local (stack_ r.x) [@nontail]
@@ -174,6 +204,8 @@ let f = ref (stack_ [| 42; 56 |])
 File "_", line 1, characters 12-33:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f = ignore_local (stack_ [| 42; 56 |])
@@ -190,6 +222,8 @@ Error: This value is local because it is stack_-allocated.
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+|}]
 
 let f () = exclave_ stack_ (3, 5)
 [%%expect.type {|
@@ -205,6 +239,8 @@ Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be local to the parent region or global
          because it is the function in a tail call.
 |}]
+[%%expect.type {|
+|}]
 
 let f () =
     (stack_ fun x -> x) 42
@@ -214,6 +250,8 @@ Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be local to the parent region or global
          because it is the function in a tail call.
 |}]
+[%%expect.type {|
+|}]
 
 let f () =
     List.length (stack_ [1; 2; 3])
@@ -221,6 +259,8 @@ let f () =
 File "_", line 1, characters 16-34:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f2 () =
@@ -230,6 +270,8 @@ let f2 () =
 File "_", line 1, characters 24-42:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let f3 () =
@@ -241,12 +283,16 @@ Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be local to the parent region or global
          because it is an argument in a tail call.
 |}]
+[%%expect.type {|
+|}]
 
 let f4 (x @ local) =
     List.length x
 [%%expect.error {|
 File "_", line 1, characters 16-17:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* Allocations that are not supported for stack *)
@@ -256,12 +302,16 @@ File "_", line 1, characters 18-36:
 Error: Stack allocating list comprehensions is not yet supported;
        they are currently always heap allocated.
 |}]
+[%%expect.type {|
+|}]
 
 let f () = stack_ [|i for i = 0 to 9|]
 [%%expect.error {|
 File "_", line 1, characters 18-38:
 Error: Stack allocating array comprehensions is not yet supported;
        they are currently always heap allocated.
+|}]
+[%%expect.type {|
 |}]
 
 class foo cla = object end
@@ -271,12 +321,16 @@ let f () = stack_ (new cla)
 File "_", line 1, characters 23-26:
 Error: Unbound class cla
 |}]
+[%%expect.type {|
+|}]
 
 class foo cla = object method bar = stack_ {< >} end
 [%%expect.error {|
 File "_", line 1, characters 43-48:
 Error: Stack allocating objects is not yet supported;
        they are currently always heap allocated.
+|}]
+[%%expect.type {|
 |}]
 
 let f() = stack_ (object end)
@@ -285,12 +339,16 @@ File "_", line 1, characters 17-29:
 Error: Stack allocating objects is not yet supported;
        they are currently always heap allocated.
 |}]
+[%%expect.type {|
+|}]
 
 let f() = stack_ (lazy "hello")
 [%%expect.error {|
 File "_", line 1, characters 17-31:
 Error: Stack allocating lazy expressions is not yet supported;
        they are currently always heap allocated.
+|}]
+[%%expect.type {|
 |}]
 
 module M = struct end
@@ -302,12 +360,16 @@ File "_", line 1, characters 17-31:
 Error: Stack allocating modules is not yet supported;
        they are currently always heap allocated.
 |}]
+[%%expect.type {|
+|}]
 
 let f() = stack_ 42
 [%%expect.error {|
 File "_", line 1, characters 17-19:
 Error: Stack allocating literals is not supported;
        they are not allocated at runtime. 
+|}]
+[%%expect.type {|
 |}]
 
 let f() = stack_ "hello"
@@ -316,12 +378,16 @@ File "_", line 1, characters 17-24:
 Error: Stack allocating literals is not supported;
        they are not allocated at runtime. 
 |}]
+[%%expect.type {|
+|}]
 
 let f() = stack_ [%src_pos]
 [%%expect.error {|
 File "_", line 1, characters 17-27:
 Error: Stack allocating source position literals is not supported;
        they are not allocated at runtime. 
+|}]
+[%%expect.type {|
 |}]
 
 let f() = stack_ #()
@@ -330,12 +396,16 @@ File "_", line 1, characters 17-20:
 Error: Stack allocating unboxed unit literals is not supported;
        they are not allocated at runtime. 
 |}]
+[%%expect.type {|
+|}]
 
 let f() = stack_ #true
 [%%expect.error {|
 File "_", line 1, characters 17-22:
 Error: Stack allocating unboxed boolean literals is not supported;
        they are not allocated at runtime. 
+|}]
+[%%expect.type {|
 |}]
 
 (* stack_ works shallowly *)
@@ -375,6 +445,8 @@ Error: This value is local
        However, the highlighted expression is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]
 
 (* Testing primitives *)
@@ -467,6 +539,8 @@ let f x =
 File "_", line 3, characters 6-9:
 Error: This value is local because it is stack_-allocated.
        However, the highlighted expression is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* Type information propagates through stack_ (even though the labels are flipped, it

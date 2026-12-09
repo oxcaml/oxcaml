@@ -2,20 +2,30 @@
  oxpect;
 *)
 
-module M = struct type t = A | B end;;
+module M = struct type t = A | B end
+[%%expect.type {|
+|}];;
 
-type 'a t = I : int t | M : M.t t;;
+type 'a t = I : int t | M : M.t t
+[%%expect.type {|
+|}];;
 
-type dyn = Sigma : 'a t * 'a -> dyn;;
+type dyn = Sigma : 'a t * 'a -> dyn
+[%%expect.type {|
+|}];;
 
 let f = function Sigma (M, A) -> ()
 [%%expect.warn {|
 File "_", line 1, characters 8-35:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Sigma (M, B)
+|}]
+[%%expect.type {|
 |}];;
 
 type _ t = IntLit : int t | BoolLit : bool t
+[%%expect.type {|
+|}]
 
 (* The following should warn *)
 
@@ -24,12 +34,16 @@ let f (type a) t (x : a) =
   match t, x with
   | IntLit, n -> n+1
   | BoolLit, b -> 1
+[%%expect.type {|
+|}]
 
 let f (type a) t (x : a) =
   ignore  (t : a t);
   match t, x with
   | IntLit, n -> n+1
   | _, _ -> 1
+[%%expect.type {|
+|}]
 
 
 let f (type a) t (x : a) =
@@ -44,6 +58,8 @@ Error: This pattern matches values of type bool t
        but a pattern was expected which matches values of type int t
        Type bool is not compatible with type int
 |}]
+[%%expect.type {|
+|}]
 
 let f (type a) t (x : a) =
   begin match t, x with
@@ -54,6 +70,8 @@ let f (type a) t (x : a) =
 [%%expect.error {|
 File "_", line 2, characters 17-18:
 Error: The value n has type a but an expression was expected of type int
+|}]
+[%%expect.type {|
 |}]
 
 (**********************)
@@ -69,8 +87,12 @@ end = struct
   type 'a mab = 'a ab = A | B
   type _ t = AB : unit ab t | MAB : unit mab t
 end
+[%%expect.type {|
+|}]
 
 open M
+[%%expect.type {|
+|}]
 
 let f1 t1 =
   match t1 with
@@ -79,6 +101,8 @@ let f1 t1 =
 [%%expect.error {|
 File "_", line 2, characters 4-6:
 Error: Unbound constructor AB
+|}]
+[%%expect.type {|
 |}]
 
 let f2 (type x) t1 =
@@ -90,6 +114,8 @@ let f2 (type x) t1 =
 File "_", line 3, characters 4-6:
 Error: This variant pattern is expected to have type x t
        There is no constructor AB within type t
+|}]
+[%%expect.type {|
 |}]
 
 (* This should warn *)
@@ -103,17 +129,25 @@ File "_", line 3, characters 4-6:
 Error: This variant pattern is expected to have type unit ab t
        There is no constructor AB within type t
 |}]
+[%%expect.type {|
+|}]
 
 (* Example showing we need to warn when any part of the type is non generic. *)
 type (_,_) eq = Refl : ('a,'a) eq
+[%%expect.type {|
+|}]
 
 let g1 (type x) (e : (x, int option) eq) (x : x) : int option =
    let Refl = e in x
+[%%expect.type {|
+|}]
 
 (* This should warn *)
 let g2 (type x) (e : (x, _ option) eq) (x : x) : int option =
    ignore (e : (x, int option) eq);
    let Refl = e in x
+[%%expect.type {|
+|}]
 
 (* Issues with "principal level" *)
 
@@ -134,11 +168,15 @@ File "_", line 1, characters 0-44:
 File "_", line 1, characters 4-5:
   The value f has no valid type if t/2 is shadowed.
 |}]
+[%%expect.type {|
+|}]
 
 let () =
   match [] with
   | [ { a = 3; _ } ; { b = F; _ }] -> ()
   | _ -> ()
+[%%expect.type {|
+|}]
 
 let () =
   match [] with
@@ -149,34 +187,48 @@ File "_", line 2, characters 27-28:
 Error: This pattern matches values of type int
        but a pattern was expected which matches values of type Foo.t
 |}]
+[%%expect.type {|
+|}]
 
 type (_, _, _) eq3 = Refl3 : ('a, 'a, 'a) eq3
 
 type  'a t = { a: 'a; b: (int, Foo.t, 'a) eq3 }
+[%%expect.type {|
+|}]
 
 let () =
   match [] with
   | [ { a = 3; _ }; { b = Refl3 ; _ }] -> ()
   | _ -> ()
+[%%expect.type {|
+|}]
 
 let () =
   match [] with
   | [ { b = Refl3 ; _ }; { a = 3; _ } ] -> ()
   | _ -> ()
+[%%expect.type {|
+|}]
 
 (* Unify with 'a first *)
 
 type  'a t = { a: 'a; b: ('a, int, Foo.t) eq3 }
+[%%expect.type {|
+|}]
 
 let () =
   match [] with
   | [ { a = 3; _ }; { b = Refl3 ; _ }] -> ()
   | _ -> ()
+[%%expect.type {|
+|}]
 
 let () =
   match [] with
   | [ { b = Refl3 ; _ }; { a = 3; _ } ] -> ()
   | _ -> ()
+[%%expect.type {|
+|}]
 
 
 (*************)
@@ -185,16 +237,24 @@ let () =
 
 module M : sig type t end = struct type t = int end
 module N : sig type t end = struct type t = int end
+[%%expect.type {|
+|}]
 
 type 'a foo = { x : 'a; eq : (M.t, N.t, 'a) eq3 }
+[%%expect.type {|
+|}]
 
 let foo x =
   match x with
   | { x = x; eq = Refl3 } -> x
+[%%expect.type {|
+|}]
 
 let foo x =
   match x with
   | { x = (x : int); eq = Refl3 } -> x
+[%%expect.type {|
+|}]
 
 let foo x =
   match x with
@@ -206,31 +266,47 @@ Error: This pattern matches values of type N.t foo
        This instance of M.t is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let foo x =
   match x with
   | { x = (x : string); eq = Refl3 } -> x
+[%%expect.type {|
+|}]
 
 let bar x =
   match x with
   | { x = x; _ } -> x
+[%%expect.type {|
+|}]
 
 let bar x =
   match x with
   | { x = (x : int); _ } -> x
+[%%expect.type {|
+|}]
 
 let bar x =
   match x with
   | { x = (x : N.t); _ } -> x
+[%%expect.type {|
+|}]
 
 let bar x =
   match x with
   | { x = (x : string); _ } -> x
+[%%expect.type {|
+|}]
 
 (* #10822 *)
 type t
 type u = private t
 type ('a, 'b) eq = Refl : ('a, 'a) eq
+[%%expect.type {|
+|}]
 
 let foo (type s) x (Refl : (s, u) eq) =
   (x : s :> t)
+[%%expect.type {|
+|}]

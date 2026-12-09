@@ -52,5 +52,5 @@ module P :
 
 P.to_string (0, ("!=", 1))
 [%%expect.type {|
-
+- : string
 |}]

@@ -24,5 +24,5 @@ Fatal error: exception Match_failure("<phrase_1>", 0, 36)
 [Process exit 2]
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;

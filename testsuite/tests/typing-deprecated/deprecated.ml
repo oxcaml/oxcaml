@@ -19,17 +19,23 @@ end
 File "_", line 4, characters 9-10:
 Alert deprecated: t
 |}]
+[%%expect.type {|
+|}]
 
 type t = X.t
 [%%expect.warn {|
 File "_", line 1, characters 9-12:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 let x = X.x
 [%%expect.warn {|
 File "_", line 1, characters 8-11:
 Alert deprecated: X.x
+|}]
+[%%expect.type {|
 |}]
 
 (* Patterns *)
@@ -41,16 +47,22 @@ foo
 File "_", line 1, characters 0-3:
 Alert deprecated: foo
 |}]
+[%%expect.type {|
+|}]
 
 let (_, foo, bar) [@deprecated] = 1, (), 3
 ;;
 foo
+[%%expect.type {|
+|}]
 
 let f = function
   | bar, cho [@deprecated], _ -> cho + 1
 [%%expect.warn {|
 File "_", line 1, characters 33-36:
 Alert deprecated: cho
+|}]
+[%%expect.type {|
 |}]
 
 class c (_, (foo [@deprecated] : int)) =
@@ -60,6 +72,8 @@ class c (_, (foo [@deprecated] : int)) =
 [%%expect.warn {|
 File "_", line 2, characters 12-15:
 Alert deprecated: foo
+|}]
+[%%expect.type {|
 |}]
 
 (* Type declarations *)
@@ -71,8 +85,12 @@ Alert deprecated: X.t
 File "_", line 1, characters 15-18:
 Alert deprecated: X.s
 |}]
+[%%expect.type {|
+|}]
 
 type t = X.t * X.s [@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 type t1 = X.t [@@ocaml.warning "-3"]
 and t2 = X.s
@@ -80,30 +98,42 @@ and t2 = X.s
 File "_", line 1, characters 9-12:
 Alert deprecated: X.s
 |}]
+[%%expect.type {|
+|}]
 
 type t = A of t [@@ocaml.deprecated]
 [%%expect.warn {|
 File "_", line 1, characters 14-15:
 Alert deprecated: t
 |}]
+[%%expect.type {|
+|}]
 
 type t = A of t
   [@@ocaml.deprecated]
   [@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 (* Type expressions *)
 
 type t = (X.t * X.s) [@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 type t = (X.t [@ocaml.warning "-3"]) * X.s
 [%%expect.warn {|
 File "_", line 1, characters 39-42:
 Alert deprecated: X.s
 |}]
+[%%expect.type {|
+|}]
 
 
 type t = A of (t [@ocaml.warning "-3"])
   [@@ocaml.deprecated]
+[%%expect.type {|
+|}]
 
 (* Pattern expressions *)
 
@@ -112,8 +142,12 @@ let _ = function (_ : X.t) -> ()
 File "_", line 1, characters 22-25:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 let _ = function (_ : X.t)[@ocaml.warning "-3"] -> ()
+[%%expect.type {|
+|}]
 
 
 (* Module expressions and module declarations *)
@@ -123,10 +157,16 @@ module M = struct let x = X.x end
 File "_", line 1, characters 26-29:
 Alert deprecated: X.x
 |}]
+[%%expect.type {|
+|}]
 
 module M = (struct let x = X.x end)[@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 module M = struct let x = X.x end [@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 
 module rec M : sig val x: X.t end = struct let x = X.x end
@@ -136,15 +176,21 @@ Alert deprecated: X.t
 File "_", line 1, characters 51-54:
 Alert deprecated: X.x
 |}]
+[%%expect.type {|
+|}]
 
 module rec M : sig val x: X.t end =
   struct
     let x = X.x
   end [@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 module rec M :
   (sig val x: X.t end)[@ocaml.warning "-3"] =
   (struct let x = X.x end)[@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 module rec M :
   (sig val x: X.t end)[@ocaml.warning "-3"] =
@@ -152,6 +198,8 @@ module rec M :
 [%%expect.warn {|
 File "_", line 2, characters 17-20:
 Alert deprecated: X.x
+|}]
+[%%expect.type {|
 |}]
 
 (* Module type expressions and module type declarations *)
@@ -161,10 +209,16 @@ module type S = sig type t = X.t end
 File "_", line 1, characters 29-32:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 module type S = (sig type t = X.t end)[@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 module type S = sig type t = X.t end[@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 
 (* Class expressions, class declarations and class fields *)
@@ -174,12 +228,20 @@ class c = object method x = X.x end
 File "_", line 1, characters 28-31:
 Alert deprecated: X.x
 |}]
+[%%expect.type {|
+|}]
 
 class c = object method x = X.x end[@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 class c = (object method x = X.x end)[@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 class c = object method x = X.x [@@ocaml.warning "-3"] end
+[%%expect.type {|
+|}]
 
 (* Class type expressions, class type declarations
    and class type fields *)
@@ -189,12 +251,20 @@ class type c = object method x : X.t end
 File "_", line 1, characters 33-36:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 class type c = object method x : X.t end[@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 class type c = object method x : X.t end[@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 class type c = object method x : X.t [@@ocaml.warning "-3"] end
+[%%expect.type {|
+|}]
 
 
 
@@ -205,8 +275,12 @@ external foo: unit -> X.t = "foo"
 File "_", line 1, characters 22-25:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 external foo: unit -> X.t = "foo"[@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 
 (* Eval *)
@@ -216,12 +290,16 @@ X.x
 File "_", line 1, characters 0-3:
 Alert deprecated: X.x
 |}]
+[%%expect.type {|
+|}]
 
 ;;
 X.x
 [%%expect.warn {|
 File "_", line 1, characters 0-3:
 Alert deprecated: X.x
+|}]
+[%%expect.type {|
 |}]
 
 (* Open / include *)
@@ -233,21 +311,31 @@ open D
 File "_", line 1, characters 5-6:
 Alert deprecated: module D
 |}]
+[%%expect.type {|
+|}]
 
 open D [@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 include D
 [%%expect.warn {|
 File "_", line 1, characters 8-9:
 Alert deprecated: module D
 |}]
+[%%expect.type {|
+|}]
 
 include D [@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 
 (* Type extensions *)
 
 type ext = ..
+[%%expect.type {|
+|}]
 
 type ext +=
   | A of X.t
@@ -257,10 +345,14 @@ type ext +=
 File "_", line 1, characters 9-12:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 type ext +=
   | C of X.t
   [@@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 
 exception Foo of X.t
@@ -268,8 +360,12 @@ exception Foo of X.t
 File "_", line 1, characters 17-20:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 exception Foo of X.t [@ocaml.warning "-3"]
+[%%expect.type {|
+|}]
 
 
 (* Labels/constructors/fields *)
@@ -282,6 +378,8 @@ type t =
 File "_", line 1, characters 9-12:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 type t =
   {
@@ -292,6 +390,8 @@ type t =
 [%%expect.warn {|
 File "_", line 2, characters 7-10:
 Alert deprecated: X.t
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -305,6 +405,8 @@ type t =
 File "_", line 2, characters 7-10:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 
 type t =
@@ -317,6 +419,8 @@ type t =
 File "_", line 2, characters 10-13:
 Alert deprecated: X.t
 |}]
+[%%expect.type {|
+|}]
 
 
 (* Test for ocaml.ppwarning, and its interactions with ocaml.warning *)
@@ -326,6 +430,8 @@ Alert deprecated: X.t
 [%%expect.warn {|
 File "_", line 1, characters 20-33:
 Warning 22 [preprocessor]: Pp warning!
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -337,12 +443,16 @@ Warning 22 [preprocessor]: Pp warning 2!
 File "_", line 1, characters 29-44:
 Warning 22 [preprocessor]: Pp warning 1!
 |}]
+[%%expect.type {|
+|}]
 
 type t = unit
     [@ocaml.ppwarning "Pp warning!"]
 [%%expect.warn {|
 File "_", line 1, characters 22-35:
 Warning 22 [preprocessor]: Pp warning!
+|}]
+[%%expect.type {|
 |}]
 
 module X = struct
@@ -366,6 +476,8 @@ File "_", lines 1-2, characters 0-24:
 File "_", line 7, characters 22-36:
 Warning 22 [preprocessor]: Pp warning2!
 |}]
+[%%expect.type {|
+|}]
 
 let x =
   ((() [@ocaml.ppwarning "Pp warning 1!"]) [@ocaml.warning "-22"])
@@ -373,6 +485,8 @@ let x =
 [%%expect.warn {|
 File "_", line 2, characters 23-38:
 Warning 22 [preprocessor]: Pp warning 2!
+|}]
+[%%expect.type {|
 |}]
 
 type t =
@@ -387,6 +501,8 @@ Warning 22 [preprocessor]: Pp warning 2!
 File "_", line 3, characters 21-36:
 Warning 22 [preprocessor]: Pp warning 3!
 |}]
+[%%expect.type {|
+|}]
 
 let ([][@ocaml.ppwarning "XX"]) = []
 [%%expect.warn {|
@@ -396,4 +512,8 @@ File "_", line 1, characters 4-31:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: _::_
 |}]
+[%%expect.type {|
+|}]
 let[@ocaml.warning "-8-22"] ([][@ocaml.ppwarning "XX"]) = []
+[%%expect.type {|
+|}]

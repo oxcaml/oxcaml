@@ -15,6 +15,8 @@ Error: The value x has type t/2 but an expression was expected of type t/1
        File "<phrase_0>", line 1, characters 0-10:
          Definition of type t/2
 |}]
+[%%expect.type {|
+|}]
 
 module M = struct type t = B end
 let y = M.B
@@ -32,6 +34,8 @@ Error: The value y has type M/2.t but an expression was expected of type
          Definition of module M/1
        File "<phrase_3>", line 1, characters 0-32:
          Definition of module M/2
+|}]
+[%%expect.type {|
 |}]
 
 type t = D
@@ -52,10 +56,14 @@ Error: The value x has type t/2 but an expression was expected of type t/1
        File "<phrase_0>", line 1, characters 0-10:
          Definition of type t/2
 |}]
+[%%expect.type {|
+|}]
 
 type ttt
 type ttt = A of ttt | B of uuu
 and uuu  = C of uuu | D of ttt
+[%%expect.type {|
+|}]
 
 type nonrec ttt = X of ttt
 let x: ttt = let rec y = A y in y
@@ -67,4 +75,6 @@ Error: The value y has type ttt/2 but an expression was expected of type
          Definition of type ttt/1
        File "<phrase_9>", line 1, characters 0-30:
          Definition of type ttt/2
+|}]
+[%%expect.type {|
 |}]

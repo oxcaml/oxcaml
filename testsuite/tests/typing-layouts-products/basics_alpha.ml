@@ -75,6 +75,8 @@ Error: The layout of type #(t1 * t2) is any & any separable non_null
            any non_null & any separable non_null
          because of the definition of t4 at file "<phrase_21>", line 1, characters 0-72.
 |}]
+[%%expect.type {|
+|}]
 type t5 : (any mod separable) & (any mod non_null separable) = #(t1 * t2)
 [%%expect.error {|
 File "_", line 1, characters 0-73:
@@ -83,4 +85,6 @@ Error: The layout of type #(t1 * t2) is any & any separable non_null
        But the layout of type #(t1 * t2) must be a sublayout of 
            any separable & any separable non_null
          because of the definition of t5 at file "<phrase_22>", line 1, characters 0-73.
+|}]
+[%%expect.type {|
 |}]

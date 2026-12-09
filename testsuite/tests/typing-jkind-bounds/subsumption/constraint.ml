@@ -47,6 +47,8 @@ Error: Signature mismatch:
        File "<phrase_2>", line 1, characters 2-43: Expected declaration
        File "<phrase_2>", line 3, characters 2-43: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a, 'b) t : immutable_data with 'b * 'b constraint 'a = 'b * 'b
@@ -112,6 +114,8 @@ Error: Signature mismatch:
        File "<phrase_6>", line 1, characters 2-96: Expected declaration
        File "<phrase_6>", line 3, characters 2-84: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : immutable_data with 'b constraint 'a = 'b option
@@ -150,6 +154,8 @@ Error: Signature mismatch:
          visibility: mod read_write ≰ mod immutable with 'b
        File "<phrase_8>", line 1, characters 2-59: Expected declaration
        File "<phrase_8>", line 3, characters 2-46: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -202,4 +208,6 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_12>", line 1, characters 2-69.
        File "<phrase_12>", line 1, characters 2-69: Expected declaration
        File "<phrase_12>", line 3, characters 2-64: Actual declaration
+|}]
+[%%expect.type {|
 |}]

@@ -22,7 +22,6 @@ let () =
   let y = id ~label1:x in
   use_uncontended y
 [%%expect.type {|
-
 |}]
 
 let fst ~label1 ~label2 = label1
@@ -35,7 +34,6 @@ let () =
   let f = fst ~label1:x in
   use_uncontended (f ~label2:())
 [%%expect.type {|
-
 |}]
 
 let () =
@@ -43,7 +41,6 @@ let () =
   let f = fst ~label2:() in
   use_uncontended (f ~label1:x)
 [%%expect.type {|
-
 |}]
 
 let () =
@@ -51,7 +48,6 @@ let () =
   let y = fst ~label1:x ~label2:() in
   use_global y
 [%%expect.type {|
-
 |}]
 
 let () =
@@ -62,13 +58,14 @@ let () =
 File "_", line 3, characters 13-14:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let () =
   let (x @ global) = "global" in
   let y = fst ~label2:() ~label2:x in
   use_global y
 [%%expect.type {|
-
 |}]
 
 let () =
@@ -78,6 +75,8 @@ let () =
 [%%expect.error {|
 File "_", line 3, characters 13-14:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let snd ~label1 ~label2 = label2
@@ -90,7 +89,6 @@ let () =
   let f = snd ~label2:x in
   use_uncontended (f ~label1:())
 [%%expect.type {|
-
 |}]
 
 let foo = fst ~label2:()
@@ -109,13 +107,14 @@ let () =
 File "_", line 3, characters 13-16:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let () =
   let label2 = "global" in
   let foo = fst ~label2 in
   use_global foo
 [%%expect.type {|
-
 |}]
 
 let foo = fun x -> fst ~label1:x
@@ -128,6 +127,8 @@ Error: This value is local
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
+[%%expect.type {|
+|}]
 
 let foo ?label1 x = x
 [%%expect.type {|
@@ -139,7 +140,6 @@ let () =
   let y = foo x in
   use_global y
 [%%expect.type {|
-
 |}]
 
 let () =
@@ -149,6 +149,8 @@ let () =
 [%%expect.error {|
 File "_", line 3, characters 13-14:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let foo x ?label1 = x
@@ -162,7 +164,6 @@ let () =
   let y = foo x in
   use_global y
 [%%expect.type {|
-
 |}]
 
 let () =
@@ -177,6 +178,8 @@ Warning 26 [unused-var]: unused variable y.
 File "_", line 2, characters 14-15:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let bar (x @ nonportable) =
   let f = foo x in
@@ -184,6 +187,8 @@ let bar (x @ nonportable) =
 [%%expect.error {|
 File "_", line 2, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 let bar (x @ uncontended) =

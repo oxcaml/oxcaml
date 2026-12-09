@@ -10,31 +10,47 @@ type t1 = float# box
 type t2 = int# box
 type t3 = #(float# * string) box
 type 'a t4 = 'a ref# box
+[%%expect.type {|
+|}]
 
 let g (x : float# box) : float# box = x
+[%%expect.type {|
+|}]
 
 (* Test 2: box through type aliases *)
 
 type u = float#
 type t = u box;;
 let f (x : t) : float = x
+[%%expect.type {|
+|}]
 
 type ('a : any) b = 'a box
 type t1' = float# b
 let check : float -> t1' = fun x -> x
+[%%expect.type {|
+|}]
 
 let g' (x : float# b) : float# b = x
+[%%expect.type {|
+|}]
 
 (* Test 3: [float# box] unifies with [float] *)
 
 let h (x : 'a box) (y : 'a) : #(float * float#) = #(x, (y : float#))
+[%%expect.type {|
+|}]
 
 let i (x : float) : float# box = x
+[%%expect.type {|
+|}]
 
 (* Test 4: records too *)
 
 type r = { x : int }
 let r_id (rub : r# box) : r = rub
+[%%expect.type {|
+|}]
 
 (* but records are still nominally typed *)
 type u = #{ x : int }
@@ -43,6 +59,8 @@ let bad (ub : u box) : r = ub
 File "_", line 1, characters 27-29:
 Error: The value ub has type u box but an expression was expected of type r
        Type u is not compatible with type r#
+|}]
+[%%expect.type {|
 |}]
 
 (* and float records don't get unboxed versions *)
@@ -53,12 +71,18 @@ File "_", line 1, characters 35-38:
 Error: The value rub has type 'a box but an expression was expected of type
          r_float
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 5: box types unify with themselves in function types *)
 
 let eq_box (x : int box) (y : int box) = x = y
+[%%expect.type {|
+|}]
 
 let eq_float_box (x : float# box) (y : float# box) = x = y
+[%%expect.type {|
+|}]
 
 (* Test 6: box in module signatures *)
 
@@ -66,24 +90,34 @@ module type S = sig
   type t = float# box
   val x : t
 end
+[%%expect.type {|
+|}]
 
 module M : S = struct
   type t = float# box
   let x = 1.0
 end
+[%%expect.type {|
+|}]
 
 (* Test 7: Using the module's type *)
 
 let use_m : float = M.x
+[%%expect.type {|
+|}]
 
 
 (* Test 8: Polymorphic box with explicit jkind annotation *)
 
 let check_boxed_by : type (a : float64). a -> a box -> unit =
   fun _ _ -> ()
+[%%expect.type {|
+|}]
 
 type uf = float#
 let test_check (u : uf) (f : float) = check_boxed_by u f
+[%%expect.type {|
+|}]
 
 (* Test 9: Multiple levels of type aliasing - the inner type of box
    must be fully expanded to find the unboxed type *)
@@ -91,65 +125,105 @@ let test_check (u : uf) (f : float) = check_boxed_by u f
 type f = float#
 type g = f
 let test_multi_alias (x : g box) : float = x
+[%%expect.type {|
+|}]
 
 type h = g
 let test_three_levels (x : h box) : float = x
+[%%expect.type {|
+|}]
 
 (* Test 10: box on types without unboxed versions *)
 
 type abstract_type
 type boxed_abstract = abstract_type box
+[%%expect.type {|
+|}]
 
 (* Test 11: char# box = char *)
 
 type t_char = char# box
+[%%expect.type {|
+|}]
 
 let f_char (x : t_char) : char = x
+[%%expect.type {|
+|}]
 
 let g_char (x : char) : char# box = x
+[%%expect.type {|
+|}]
 
 (* Test 12: Implicit unboxed records - t# box = t
    Mixed records (not float-only) have implicit unboxed versions *)
 
 type mixed_record = { i : int; s : string }
+[%%expect.type {|
+|}]
 
 let mixed_of_unboxed (p : mixed_record# box) : mixed_record = p
+[%%expect.type {|
+|}]
 
 let unboxed_of_mixed (p : mixed_record) : mixed_record# box = p
+[%%expect.type {|
+|}]
 
 type umixed = mixed_record#
 type boxed_umixed = umixed box
+[%%expect.type {|
+|}]
 
 let convert_alias (x : boxed_umixed) : mixed_record = x
+[%%expect.type {|
+|}]
 
 (* Float-only records don't have unboxed versions *)
 type float_point = { fx : float#; fy : float# }
+[%%expect.type {|
+|}]
 
 let float_point_no_unboxed (p : float_point# box) : float_point = p
+[%%expect.type {|
+|}]
 
 (* Test 13: Boxing unboxed tuples *)
 
 type ut = #(int * string)
+[%%expect.type {|
+|}]
 
 type boxed_ut = ut box;;
 let check : int * string -> boxed_ut = fun x -> x
+[%%expect.type {|
+|}]
 
 let eq_ut (x : #(int * string) box) (y : ut box) = x = y
+[%%expect.type {|
+|}]
 
 (* Test 14: Additional jkinds - bits32, bits64, word. The unboxed versions
    of singleton mixed records have these layouts. *)
 
 let check_bits32 : type (a : bits32). a -> a box -> unit =
   fun _ _ -> ()
+[%%expect.type {|
+|}]
 
 type r32 = { i32 : int32_u }
 let test_bits32 (u : r32#) (b : r32) = check_bits32 u b
+[%%expect.type {|
+|}]
 
 let check_bits64 : type (a : bits64). a -> a box -> unit =
   fun _ _ -> ()
+[%%expect.type {|
+|}]
 
 type r64 = { i64 : int64_u }
 let test_bits64 (u : r64#) (b : r64) = check_bits64 u b
+[%%expect.type {|
+|}]
 
 (* [int64] is not the boxed version of [int64_u] *)
 let bad_bits64 (u : int64_u) (b : int64) = check_bits64 u b
@@ -158,27 +232,41 @@ File "_", line 1, characters 58-59:
 Error: The value b has type int64 but an expression was expected of type
          int64_u box
 |}]
+[%%expect.type {|
+|}]
 
 let check_word : type (a : word). a -> a box -> unit =
   fun _ _ -> ()
+[%%expect.type {|
+|}]
 
 type rw = { n : nativeint_u }
 let test_word (u : rw#) (b : rw) = check_word u b
+[%%expect.type {|
+|}]
 
 (* Test 15: Parameterized box type alias *)
 
 type ('a : float64) boxed = 'a box
+[%%expect.type {|
+|}]
 
 let use_boxed (x : float# boxed) : float = x
+[%%expect.type {|
+|}]
 
 type alias_float = float#
 let use_boxed_alias (x : alias_float boxed) : float = x
+[%%expect.type {|
+|}]
 
 (* Test 16: Nested box - float# box expands to float, but float is not an
    unboxed version, so float box does NOT expand further to float.
    This tests that box only expands for actual unboxed versions. *)
 
 type nested = float# box box
+[%%expect.type {|
+|}]
 
 (* nested = float# box box = float box, which does NOT equal float *)
 let nested_to_float (x : nested) : float = x
@@ -188,9 +276,13 @@ Error: The value x has type nested = float box
        but an expression was expected of type float
        Type float is not compatible with type float#
 |}]
+[%%expect.type {|
+|}]
 
 (* But nested types still unify with each other *)
 let nested_eq (x : nested) (y : float# box box) = x = y
+[%%expect.type {|
+|}]
 
 (* Test 17: Type error cases *)
 
@@ -200,12 +292,16 @@ File "_", line 1, characters 39-40:
 Error: The value x has type float# box = float
        but an expression was expected of type int
 |}]
+[%%expect.type {|
+|}]
 
 let mismatch2 (x : int# box) : int64 = x
 [%%expect.error {|
 File "_", line 1, characters 39-40:
 Error: The value x has type int# box = int
        but an expression was expected of type int64
+|}]
+[%%expect.type {|
 |}]
 
 type uf1 = float#
@@ -216,22 +312,32 @@ File "_", line 1, characters 40-41:
 Error: The value x has type uf1 box = float
        but an expression was expected of type uf2 box = int
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 18: Type inference *)
 
 let infer1 x = (x : float# box)
+[%%expect.type {|
+|}]
 
 let infer2 () =
   let f (x : float# box) = x in
   f 1.0
+[%%expect.type {|
+|}]
 
 type ufl = float#
 let infer3 (x : ufl box) = x +. 1.0
+[%%expect.type {|
+|}]
 
 (* Test 19: Distinct vs same underlying box types *)
 
 type t_float_box = float# box
 type t_int_box = int# box
+[%%expect.type {|
+|}]
 
 let distinct1 (x : t_float_box) (y : t_int_box) = x = y
 [%%expect.error {|
@@ -239,13 +345,19 @@ File "_", line 1, characters 54-55:
 Error: The value y has type t_int_box = int
        but an expression was expected of type t_float_box = float
 |}]
+[%%expect.type {|
+|}]
 
 type ua = float#
 type ub = float#
 type ta = ua box
 type tb = ub box
+[%%expect.type {|
+|}]
 
 let same_underlying (x : ta) (y : tb) = x = y
+[%%expect.type {|
+|}]
 
 (* Test 20: With constraints in module types *)
 
@@ -253,15 +365,23 @@ module type S_box = sig
   type t
   val x : t
 end
+[%%expect.type {|
+|}]
 
 module type S_float_box = S_box with type t = float# box
+[%%expect.type {|
+|}]
 
 module M_float_box : S_float_box = struct
   type t = float# box
   let x = 1.0
 end
+[%%expect.type {|
+|}]
 
 let use_m_float_box : float = M_float_box.x
+[%%expect.type {|
+|}]
 
 (* Test 21: Functors with box *)
 
@@ -269,6 +389,8 @@ module type UNBOXED = sig
   type t : float64
   val zero : t
 end
+[%%expect.type {|
+|}]
 
 (* Can't yet convert U.t to U.t box generically *)
 module type BOXED = sig
@@ -277,12 +399,16 @@ module type BOXED = sig
   (* CR box: once we have the box primitive, change to [val zero : t] *)
   val zero : unboxed
 end
+[%%expect.type {|
+|}]
 
 module MakeBoxed (U : UNBOXED) : BOXED with type unboxed = U.t = struct
   type unboxed = U.t
   type t = unboxed box
   let zero = U.zero
 end
+[%%expect.type {|
+|}]
 
 
 (* Test 22: First-class modules *)
@@ -292,6 +418,8 @@ module type T_FCM = sig
   type t = u box
   val value : t
 end
+[%%expect.type {|
+|}]
 
 let fcm : (module T_FCM with type u = float#) =
   (module struct
@@ -299,12 +427,18 @@ let fcm : (module T_FCM with type u = float#) =
     type t = float# box
     let value = 3.14
   end)
+[%%expect.type {|
+|}]
 
 let extract_fcm () =
   let module M = (val fcm) in
   M.value
+[%%expect.type {|
+|}]
 
 let fcm_as_float : float = extract_fcm ()
+[%%expect.type {|
+|}]
 
 (* Test 23: box on value types (int, string)
 
@@ -312,6 +446,8 @@ let fcm_as_float : float = extract_fcm ()
    but they can still be extra-boxed. *)
 
 type boxed_int = int box
+[%%expect.type {|
+|}]
 
 (* int box is not equal to int *)
 let int_box_is_int (x : int box) : int = x
@@ -321,6 +457,8 @@ Error: The value x has type int box but an expression was expected of type
          int
        Type int is not compatible with type int#
 |}]
+[%%expect.type {|
+|}]
 
 let int_is_int_box (x : int) : int box = x
 [%%expect.error {|
@@ -329,8 +467,12 @@ Error: The value x has type int but an expression was expected of type
          int box
        Type int# is not compatible with type int
 |}]
+[%%expect.type {|
+|}]
 
 type boxed_string = string box
+[%%expect.type {|
+|}]
 
 (* string box is NOT equal to string *)
 let string_box_roundtrip (x : string) : string box = x
@@ -339,37 +481,57 @@ File "_", line 1, characters 53-54:
 Error: The value x has type string but an expression was expected of type
          string box
 |}]
+[%%expect.type {|
+|}]
 
 (* But box types still unify with themselves *)
 let int_box_eq (x : int box) (y : int box) = x = y
+[%%expect.type {|
+|}]
 
 (* Test 24: Recursive types with box *)
 
 type ('a : any) box_tree = Leaf | Node of 'a box * 'a box_tree * 'a box_tree
 
 type float_tree = float# box_tree
+[%%expect.type {|
+|}]
 
 let make_float_tree () : float_tree =
   Node (1.0, Node (2.0, Leaf, Leaf), Leaf)
+[%%expect.type {|
+|}]
 
 let sum_tree t =
   let rec go acc = function
     | Leaf -> acc
     | Node (x, l, r) -> go (go (acc +. x) l) r
   in go 0.0 t
+[%%expect.type {|
+|}]
 
 let sum_float_tree (t : float_tree) = sum_tree t
+[%%expect.type {|
+|}]
 
 (* Test 25: Polymorphic box unification with concrete boxed types *)
 
 let f_box : 'a box -> 'a box = fun x -> x
+[%%expect.type {|
+|}]
 
 let _ = f_box 5.
+[%%expect.type {|
+|}]
 
 let _ = f_box 'x'
+[%%expect.type {|
+|}]
 
 (* int also has an unboxed version (int#) *)
 let _ = f_box 42
+[%%expect.type {|
+|}]
 
 (* Test that this does NOT work for types without unboxed versions *)
 let _ = f_box "hello"
@@ -377,6 +539,8 @@ let _ = f_box "hello"
 File "_", line 1, characters 14-21:
 Error: This constant has type string but an expression was expected of type
          'a box
+|}]
+[%%expect.type {|
 |}]
 
 (* ... including int32, whose unboxed version was removed *)
@@ -386,13 +550,19 @@ File "_", line 1, characters 14-17:
 Error: The constant 42l has type int32 but an expression was expected of type
          'a box
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 26: Subtyping with polymorphic variants and box *)
 
 type ab = [ `A | `B ]
 type a  = [ `A ]
+[%%expect.type {|
+|}]
 
 let coerce_box (x : a box) : ab box = (x :> ab box)
+[%%expect.type {|
+|}]
 
 (* Also test the other direction fails *)
 let coerce_box_fail (x : ab box) : a box = (x :> a box)
@@ -402,25 +572,37 @@ Error: Type ab box = [ `A | `B ] box is not a subtype of a box = [ `A ] box
        Type ab = [ `A | `B ] is not a subtype of a = [ `A ]
        The second variant type does not allow tag(s) `B
 |}]
+[%%expect.type {|
+|}]
 
 (* [float# box] unifies with [float] across a subtype coercion *)
 let coerce_unbox (x : [ `A of float# box ]) =
   (x :> [ `A of float | `B ])
+[%%expect.type {|
+|}]
 
 (* Test 27: Recursive type declarations with box
    These test well-foundedness and infinite size checks *)
 
 type a_rec = { a_rec : a_rec box } [@@unboxed]
+[%%expect.type {|
+|}]
 
 type t1_rec = { t2_rec : t2_rec box } [@@unboxed]
 and t2_rec = t1_rec box
+[%%expect.type {|
+|}]
 
 (* Recursive types with box that are NOT unboxed also work *)
 type b_rec = { b_rec_field : b_rec box }
+[%%expect.type {|
+|}]
 
 (* Mutually recursive with box *)
 type c1 = { c2_field : c2 box }
 and c2 = { c1_field : c1 box }
+[%%expect.type {|
+|}]
 
 
 (* Test 28: [any] in [box] is representable *)
@@ -428,6 +610,8 @@ and c2 = { c1_field : c1 box }
 type t : any
 type foo = t box
 let f (foo : foo) = foo
+[%%expect.type {|
+|}]
 
 
 (* Test 29: GADTs *)
@@ -436,15 +620,21 @@ let require_boxed (_ : _ box) = ()
 type 'a st = T : string st
 type 'a ft = T : float ft
 type 'a bt = T : _ box bt
+[%%expect.type {|
+|}]
 
 (* We can match on a GADT to learn that something is boxed *)
 let ok_bt (type a) (a : a) (x : a bt) =
   match x with
   | T -> require_boxed a
+[%%expect.type {|
+|}]
 
 let ok_ft (type a) (a : a) (x : a ft) =
   match x with
   | T -> require_boxed a
+[%%expect.type {|
+|}]
 
 let bad_st (type a) (a : a) (x : a st) =
   match x with
@@ -453,6 +643,8 @@ let bad_st (type a) (a : a) (x : a st) =
 File "_", line 2, characters 23-24:
 Error: The value a has type a = string but an expression was expected of type
          'a box
+|}]
+[%%expect.type {|
 |}]
 
 (* We can't discover something is boxed, then lower the GADT type (this would be
@@ -470,6 +662,8 @@ Error: This pattern matches values of type string st
        Type string is not compatible with type $0 box
        The type constructor $0 would escape its scope
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 30: [(T box)#] = [T] -- the unboxed version of a [_ box] alias is
    the inner type. *)
@@ -478,6 +672,8 @@ type t = int box
 type u = t#
 let u_is_int (x : u) : int = x
 let int_is_u (x : int) : u = x
+[%%expect.type {|
+|}]
 
 (* The same property holds parametrically. *)
 
@@ -485,30 +681,44 @@ type ('a : any) my_box = 'a box
 type 'a uu = 'a my_box#
 let probe (x : 'a uu) : 'a = x
 let probe_inv (x : 'a) : 'a uu = x
+[%%expect.type {|
+|}]
 
 (* Test 31: [box] on object types *)
 
 type obj = < m : int >
 type t_obj_box = obj box
+[%%expect.type {|
+|}]
 
 let obj_box_eq (x : obj box) (y : obj box) = x = y
+[%%expect.type {|
+|}]
 
 (* Object subtyping is preserved through [box] *)
 type obj_more = < m : int; n : int >
 let widen (x : obj_more box) = (x :> obj box)
+[%%expect.type {|
+|}]
 
 (* Test 32: Box creates an unboxed version *)
 
 type t = string box
 type u = t#
 let check : u -> string = fun x -> x
+[%%expect.type {|
+|}]
 
 type 'a t = 'a box
 type 'a u = 'a t#
 let check : 'a -> 'a u = fun x -> x
+[%%expect.type {|
+|}]
 
 type i = int t#
 let check : i -> int = fun x -> x
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) b = 'a box
@@ -523,6 +733,8 @@ end = struct
   type s = string b#
   type tup = #(int * int) b
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) b = 'a box
@@ -537,6 +749,8 @@ end = struct
   type s = string
   type tup = int * int
 end
+[%%expect.type {|
+|}]
 
 (* Test 33: multiple layers of [box] *)
 
@@ -567,6 +781,8 @@ let check : int_b_b_u_u_u -> int# = fun x -> x
 File "_", line 1, characters 12-25:
 Error: Unbound type constructor int_b_b_u_u_u
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type t
@@ -578,6 +794,8 @@ end = struct
   type t_box_unbox_box = t_box_unbox box
   type t_box_unbox_box_unbox = t_box_unbox_box#
 end
+[%%expect.type {|
+|}]
 
 (* Test 34: shadowing the predef [box] disambiguates with [box/2] *)
 
@@ -586,6 +804,8 @@ module Shadowing = struct
   type 'a box = Mine of 'a
   let still_id = id_box
 end
+[%%expect.type {|
+|}]
 
 (* Test 35: type compatibility *)
 
@@ -594,42 +814,56 @@ module Inst_value : sig
 end = struct
   type t
 end
+[%%expect.type {|
+|}]
 
 module NonInst_value : sig
   type _ t
 end = struct
   type _ t
 end
+[%%expect.type {|
+|}]
 
 module Inst_value_value : sig
   type t : value & value
 end = struct
   type t : value & value
 end
+[%%expect.type {|
+|}]
 
 module NonInst_value_value : sig
   type _ t : value & value
 end = struct
   type _ t : value & value
 end
+[%%expect.type {|
+|}]
 
 module Inst_value2 : sig
   type t
 end = struct
   type t
 end
+[%%expect.type {|
+|}]
 
 module Inst_untagged_immediate : sig
   type t : untagged_immediate
 end = struct
   type t : untagged_immediate
 end
+[%%expect.type {|
+|}]
 
 module Inst_bits64 : sig
   type t : bits64
 end = struct
   type t = int64_u
 end
+[%%expect.type {|
+|}]
 
 module Comp = struct
   type _ t  = |
@@ -647,6 +881,8 @@ File "_", line 1, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Equal
 |}]
+[%%expect.type {|
+|}]
 
 (* as well as *aliasable* type that could be hiding an unboxed version.
    (Techically, this exact test case is conservative, as a type cannot be the
@@ -658,16 +894,22 @@ File "_", line 1, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Equal
 |}]
+[%%expect.type {|
+|}]
 
 (* We can refute the below, as we can see that the unboxed version of [int]
    isn't [value] *)
 let f (eq : (Inst_value.t box, int) Type.eq) : unit =
   match eq with _ -> .
+[%%expect.type {|
+|}]
 
 (* Boxed types are also incompatible with un-aliasable type without unboxed
    versions *)
 let f (eq : (Inst_value.t box, string) Type.eq) : unit =
   match eq with _ -> .
+[%%expect.type {|
+|}]
 
 (* ['a box] and ['b box] are compatible if ['a] and ['b] are *)
 
@@ -678,13 +920,19 @@ File "_", line 1, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Equal
 |}]
+[%%expect.type {|
+|}]
 
 let f (eq : (int box, string box) Type.eq) : unit =
   match eq with _ -> .
+[%%expect.type {|
+|}]
 
 
 let f (eq : (Inst_value.t box, Inst_bits64.t box) Type.eq) : unit =
   match eq with _ -> .
+[%%expect.type {|
+|}]
 
 (* ['a box] is compatible with tuples *)
 
@@ -695,12 +943,16 @@ File "_", line 1, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Equal
 |}]
+[%%expect.type {|
+|}]
 let f (eq : (_ NonInst_value_value.t box, int * int) Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
 File "_", line 1, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Equal
+|}]
+[%%expect.type {|
 |}]
 let f (eq : (_ NonInst_value_value.t box Comp.t, (int * int) Comp.t') Type.eq) : unit =
   match eq with _ -> .
@@ -709,14 +961,22 @@ File "_", line 1, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Equal
 |}]
+[%%expect.type {|
+|}]
 
 (* We refute this one because #(int * int) is not [value] *)
 let f (eq : (Inst_value.t box, int * int) Type.eq) : unit =
   match eq with _ -> .
+[%%expect.type {|
+|}]
 let f (eq : (_ NonInst_value.t box, int * int) Type.eq) : unit =
   match eq with _ -> .
+[%%expect.type {|
+|}]
 let f (eq : (_ NonInst_value.t box Comp.t, (int * int) Comp.t') Type.eq) : unit =
   match eq with _ -> .
+[%%expect.type {|
+|}]
 
 (* Test 36: preliminary testing of boxing primitives *)
 
@@ -732,6 +992,8 @@ end : sig
   val box : ('a : any). 'a -> 'a box
   val unbox : ('a : any). 'a box -> 'a
 end)
+[%%expect.type {|
+|}]
 
 let box_float : float# -> float = box
 [%%expect.error {|
@@ -755,6 +1017,8 @@ File "_", line 1, characters 20-25:
 Error: Unbound value unbox
 Hint:   Did you mean f_box?
 |}]
+[%%expect.type {|
+|}]
 
 (* ref *)
 open (struct
@@ -766,6 +1030,8 @@ end : sig
   val box : ('a : any). 'a -> 'a box
   val unbox : ('a : any). 'a box -> 'a
 end)
+[%%expect.type {|
+|}]
 
 let box_ref : 'a ref# -> 'a ref = box
 [%%expect.error {|
@@ -789,10 +1055,14 @@ File "_", line 1, characters 18-23:
 Error: Unbound value unbox
 Hint:   Did you mean f_box?
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 37: Private type abbreviations *)
 
 type t = private int box
+[%%expect.type {|
+|}]
 
 (* hence [t# =/= int] *)
 let id (x : t#) = (x : int)
@@ -800,9 +1070,13 @@ let id (x : t#) = (x : int)
 File "_", line 1, characters 19-20:
 Error: The value x has type t# but an expression was expected of type int
 |}]
+[%%expect.type {|
+|}]
 
 (* but [t#] is coercible to [int] *)
 let id (x : t#) = (x :> int)
+[%%expect.type {|
+|}]
 
 (* Test 38: Unboxing through abbreviations *)
 
@@ -816,6 +1090,8 @@ type c = b#
 File "_", line 1, characters 9-11:
 Error: The type b has no unboxed version.
 |}]
+[%%expect.type {|
+|}]
 
 (* ... *)
 
@@ -823,16 +1099,22 @@ type 'x id = 'x
 
 type 'x s1 = 'x id box
 type 'x s2 = 'x s1 box
+[%%expect.type {|
+|}]
 
 type ('a, 'b) t = ('a * 'b) s1
 type ('a, 'b) t' = ('a, 'b) t#
 
 let id (x : (int, string) t') : int * string = x
+[%%expect.type {|
+|}]
 
 type ('a, 'b) t'' = ('a, 'b) t'#
 [%%expect.error {|
 File "_", line 1, characters 29-32:
 Error: The type t' has no unboxed version.
+|}]
+[%%expect.type {|
 |}]
 
 type ('a, 'b) t = ('a * 'b) s2
@@ -850,6 +1132,8 @@ File "_", line 1, characters 26-29:
 Error: Unbound type constructor t''
 Hint:              Did you mean t' or t1'?
 |}]
+[%%expect.type {|
+|}]
 
 (* CR box rtjoa: this should typecheck, but unboxing is approximate *)
 type ('a, 'b) t'' = ('a, 'b) t'#
@@ -857,11 +1141,15 @@ type ('a, 'b) t'' = ('a, 'b) t'#
 File "_", line 1, characters 29-32:
 Error: The type t' has no unboxed version.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a, 'b) t'' = ('a, 'b) t''#
 [%%expect.error {|
 File "_", line 1, characters 0-33:
 Error: The type t'' has no unboxed version.
+|}]
+[%%expect.type {|
 |}]
 
 (* Test 38: Unboxing through tuple type abbreviation *)
@@ -870,6 +1158,8 @@ type ('a, 'b) t = 'a * 'b
 type 'a t' = ('a, 'a) t#
 
 let id (x : int t') : #(int * int) = x
+[%%expect.type {|
+|}]
 
 (* Test 39: Cycles *)
 
@@ -886,6 +1176,8 @@ Error: The definition of s contains a cycle:
          t box# = t,
          t = s#
 |}]
+[%%expect.type {|
+|}]
 
 (* CR box jbachurski: This should probably complain about the cycle instead
    once we expand abbreviations when determining unboxed versions. *)
@@ -897,6 +1189,8 @@ and t2 = t1#
 File "_", line 3, characters 0-12:
 Error: The type t1 has no unboxed version.
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 40: GADT equations commute *)
 
@@ -905,18 +1199,24 @@ Error: The type t1 has no unboxed version.
    typechecks regardless of which equation comes first. *)
 
 type (_, _ : any) boxes = Boxes : ('a : any). ('a box, 'a) boxes
+[%%expect.type {|
+|}]
 
 (* Matching [Boxes] before [Equal] *)
 let f (type a) (type (au : float64))
       (Boxes : (a, au) boxes) (Equal : (a, float) Type.eq)
       (au : au) : au =
   let z : a# = au in z
+[%%expect.type {|
+|}]
 
 (* Matching [Equal] before [Boxes] *)
 let f (type a) (type (au : float64))
       (Equal : (a, float) Type.eq) (Boxes : (a, au) boxes)
       (au : au) : au =
   let z : a# = au in z
+[%%expect.type {|
+|}]
 
 (* Same examples, using intermediate modules *)
 
@@ -930,6 +1230,8 @@ let f (type a) (type (au : float64))
     let z : b# = au
   end in
   M.z
+[%%expect.type {|
+|}]
 
 (* Matching [Equal] before [Boxes] *)
 let f (type a) (type (au : float64))
@@ -941,6 +1243,8 @@ let f (type a) (type (au : float64))
     let z : b# = au
   end in
   M.z
+[%%expect.type {|
+|}]
 
 (* Test 41: GADTs refine unboxed versions *)
 
@@ -958,10 +1262,16 @@ end
 
 (* The lookup for [M.t#] cannot succeed until we match on [Equal] *)
 let f (Equal : (M.t, float) Type.eq) (x : float#) = (x : M.t#)
+[%%expect.type {|
+|}]
 
 let f (Equal : (M.r, r) Type.eq) (x : r#) = (x : M.r#)
+[%%expect.type {|
+|}]
 
 let f (Equal : (M.r_box, r box) Type.eq) (x : r) = (x : M.r_box#)
+[%%expect.type {|
+|}]
 
 (* Introducing unboxed versions with a GADT equation *)
 
@@ -973,17 +1283,23 @@ let f (Equal : (M.t#, float#) Type.eq) (x : float#) = (x : M.t#)
 File "_", line 1, characters 16-20:
 Error: The type M.t has no unboxed version.
 |}]
+[%%expect.type {|
+|}]
 
 let f (Equal : (M.t#, float#) Type.eq) (x : float) = (x : M.t)
 [%%expect.error {|
 File "_", line 1, characters 16-20:
 Error: The type M.t has no unboxed version.
 |}]
+[%%expect.type {|
+|}]
 
 let f (Equal : (M.t#, string) Type.eq) (x : string box) = (x : M.t)
 [%%expect.error {|
 File "_", line 1, characters 16-20:
 Error: The type M.t has no unboxed version.
+|}]
+[%%expect.type {|
 |}]
 
 (* Test 42: Subsumption checks with [box] *)
@@ -1001,6 +1317,8 @@ File "_", lines 1-8, characters 0-3:
   Module M/2 came from this include.
 File "_", line 1, characters 4-5:
   The value f has no valid type if M/2 is shadowed.
+|}]
+[%%expect.type {|
 |}]
 
 (* [box] is not surjective *)
@@ -1025,6 +1343,8 @@ Error: Signature mismatch:
        File "<phrase_235>", line 1, characters 2-18: Expected declaration
        File "<phrase_235>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* [box] is covariant *)
 module M : sig
@@ -1032,6 +1352,8 @@ module M : sig
 end = struct
   type 'a t = 'a box
 end
+[%%expect.type {|
+|}]
 
 (* [box] can reduce [moregen]s via unboxing - [int * string < 'a box] *)
 module M : sig
@@ -1039,6 +1361,8 @@ module M : sig
 end = struct
   let unbox (x : 'a box) : 'a = Obj.magic Obj.magic x
 end
+[%%expect.type {|
+|}]
 
 (* same test, simpler unification order - [#(int * string) < a] happens first *)
 module M : sig
@@ -1046,6 +1370,8 @@ module M : sig
 end = struct
   let unbox (x : 'a) : 'a box = Obj.magic Obj.magic x
 end
+[%%expect.type {|
+|}]
 
 (* Modes under [box] in signature inclusion *)
 module M : sig
@@ -1053,6 +1379,8 @@ module M : sig
 end = struct
   let f : (string @ local -> unit) box = Obj.magic ()
 end
+[%%expect.type {|
+|}]
 
 (* Test 43: Type equality checks with [box] *)
 
@@ -1062,6 +1390,8 @@ module M : sig
 end = struct
   type 'a t = 'a box
 end
+[%%expect.type {|
+|}]
 
 (* reductions still happen *)
 module M : sig
@@ -1069,6 +1399,8 @@ module M : sig
 end = struct
   type t = float# box
 end
+[%%expect.type {|
+|}]
 
 (* Test 44: Signature avoidance can cause errors at functor application *)
 
@@ -1089,6 +1421,8 @@ File "_", lines 1-2, characters 11-4:
 Error: In the signature of this functor application: The type y
        has no unboxed version.
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 45: [box]ed unboxed versions of records have variance based on the
    record's mutability. *)
@@ -1101,6 +1435,8 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
 |}]
+[%%expect.type {|
+|}]
 
 type base = < m : int >
 type derived = < m : int; n : int >
@@ -1111,11 +1447,15 @@ Error: Type derived t# box = derived t is not a subtype of
          base t# box = base t
        The second object type has no method n
 |}]
+[%%expect.type {|
+|}]
 
 (* Immutable records are covariant when boxed. *)
 
 type 'a imm = { a : 'a }
 type +'a imm_box = 'a imm# box
+[%%expect.type {|
+|}]
 
 let not_a_leak (x : derived imm# box) : base imm# box =
   ((x : derived imm) :> base imm);;
@@ -1124,3 +1464,5 @@ let not_a_leak (x : derived imm# box) : base imm# box =
    subtyping does not reduce the [imm# box] to [imm] and instead descends
    through [box] and uses [imm#]'s variance. *)
 let not_a_leak_unreduced (x : derived imm# box) = (x :> base imm# box)
+[%%expect.type {|
+|}]

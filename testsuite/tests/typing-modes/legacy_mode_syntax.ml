@@ -42,5 +42,5 @@ val \#local_ : int
 
 let _ = (1 [@local_])
 [%%expect.type {|
-
+- : int
 |}]

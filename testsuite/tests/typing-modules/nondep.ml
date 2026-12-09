@@ -17,6 +17,8 @@ Error: This functor has type
        The parameter cannot be eliminated in the result type.
        Please bind the argument to a module identifier.
 |}]
+[%%expect.type {|
+|}]
 
 module M (X : sig type 'a t constraint 'a = float end) = struct
   module type S = sig
@@ -59,4 +61,6 @@ Error: This functor has type
          sig module type A = sig type u = Y.t end end
        The parameter cannot be eliminated in the result type.
        Please bind the argument to a module identifier.
+|}]
+[%%expect.type {|
 |}]

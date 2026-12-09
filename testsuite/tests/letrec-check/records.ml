@@ -30,4 +30,6 @@ let () = match u with
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: Unbound value u
+|}]
+[%%expect.type {|
 |}];;

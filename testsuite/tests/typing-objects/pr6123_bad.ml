@@ -34,3 +34,5 @@ Error: The value self has type < arguments : 'a; .. >
        but an expression was expected of type 'b
        Self type cannot escape its class
 |}]
+[%%expect.type {|
+|}]

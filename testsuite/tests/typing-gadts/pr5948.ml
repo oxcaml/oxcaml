@@ -35,10 +35,14 @@ Error: The value intA has type [< `TagA of 'a ] -> 'a
        Type [< `TagA of 'a ] is not compatible with type
          a = [< `TagA of int | `TagB ]
        The first variant type does not allow tag(s) `TagB
+|}]
+[%%expect.type {|
 |}];;
 
 let _ =  example6 (WrapPoly AandBTags) `TagB
 [%%expect.error {|
 File "_", line 1, characters 9-17:
 Error: Unbound value example6
+|}]
+[%%expect.type {|
 |}];;

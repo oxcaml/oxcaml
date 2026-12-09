@@ -16,6 +16,8 @@ module Termsig = struct
     end
   end
 end
+[%%expect.type {|
+|}]
 
 module Make1 (T' : Termsig.Term.S) = struct
   module T = struct
@@ -23,6 +25,8 @@ module Make1 (T' : Termsig.Term.S) = struct
     let u = 1
   end
 end
+[%%expect.type {|
+|}]
 
 module Make2 (T' : Termsig.Term.S) = struct
   module T = struct
@@ -31,6 +35,8 @@ module Make2 (T' : Termsig.Term.S) = struct
     let u = 1
   end
 end
+[%%expect.type {|
+|}]
 
 module Make3 (T' : Termsig.Term.S) = struct
   module T = struct
@@ -40,6 +46,8 @@ module Make3 (T' : Termsig.Term.S) = struct
     let u = 1
   end
 end
+[%%expect.type {|
+|}]
 
 (* cannot_alias2.ml *)
 module type S = sig
@@ -51,6 +59,8 @@ module Make1 (T' : S)  = struct
   module Id = T'.T.Id
   module Id2 = Id
 end
+[%%expect.type {|
+|}]
 
 module Make2 (T' : S) : sig module Id : sig end module Id2 = Id end
                         with module Id := T'.Term0.Id  = struct
@@ -67,6 +77,8 @@ Error: Signature mismatch:
        In module Id2:
        Module T'.Term0.Id cannot be aliased
 |}]
+[%%expect.type {|
+|}]
 
 module Make3 (T' : S) = struct
   module T = struct
@@ -76,6 +88,8 @@ module Make3 (T' : S) = struct
     let u = 1
   end
 end
+[%%expect.type {|
+|}]
 
 (* unsoundness if Make1 returned an Id.x field *)
 module M = Make1 (struct module Term0 =
@@ -84,6 +98,8 @@ M.Id.x
 [%%expect.error {|
 File "_", line 1, characters 0-6:
 Error: Unbound value M.Id.x
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -108,6 +124,8 @@ module IS = struct
 end;;
 
 module M = Make1(IS)
+[%%expect.type {|
+|}]
 
 
 (* cannot_alias4.ml *)
@@ -156,4 +174,6 @@ let (E eq : M1.u) = (E Eq : M1.t)
 [%%expect.error {|
 File "_", line 1, characters 12-14:
 Error: Unbound module M1
+|}]
+[%%expect.type {|
 |}]

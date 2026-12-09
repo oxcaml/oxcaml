@@ -25,6 +25,8 @@ let arrow_arg_local : (unit -> unit) @ local -> unit =
 File "_", line 1, characters 31-32:
 Error: This value is yielding but is expected to be unyielding.
 |}]
+[%%expect.type {|
+|}]
 
 module Arrow_ret_local : sig
   val f : int -> (unit -> int) @ local
@@ -41,6 +43,8 @@ let use_arrow_ret_local () =
 [%%expect.error {|
 File "_", line 2, characters 22-23:
 Error: This value is yielding but is expected to be unyielding.
+|}]
+[%%expect.type {|
 |}]
 
 module Arrow_eq : sig
@@ -59,6 +63,8 @@ Error: The value requires_unyielding has type 'a @ local unyielding -> unit
        but an expression was expected of type
          (string -> unit) @ local -> unit
 |}]
+[%%expect.type {|
+|}]
 
 let storage = ref ""
 
@@ -72,7 +78,7 @@ let () = with_effect (fun k -> run_default k)
 
 let _ = !storage
 [%%expect.type {|
-
+- : string
 |}]
 
 let arrow_arg_read : 'a ref @ read -> unit =
@@ -80,6 +86,8 @@ let arrow_arg_read : 'a ref @ read -> unit =
 [%%expect.error {|
 File "_", line 1, characters 32-33:
 Error: This value is shared but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 module Arrow_ret_read : sig
@@ -96,12 +104,16 @@ let () = requires_uncontended (Arrow_ret_read.peek (ref (ref 0)))
 File "_", line 1, characters 30-65:
 Error: This value is shared but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let arrow_arg_reading : (unit -> unit) @ reading -> unit =
   fun f -> requires_portable f
 [%%expect.error {|
 File "_", line 1, characters 29-30:
 Error: This value is shareable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 let take_reading : (unit -> unit) @ reading -> unit = fun f -> f ()
@@ -113,6 +125,8 @@ let pass_nonportable_to_reading () =
 File "_", line 2, characters 15-17:
 Error: This value is nonportable but is expected to be shareable.
 |}]
+[%%expect.type {|
+|}]
 
 module rec Rec_annotated : Runnable @ stateless = struct
   let run () = ()
@@ -120,7 +134,6 @@ end
 
 let () = requires_portable (module Rec_annotated : Runnable)
 [%%expect.type {|
-
 |}]
 
 module rec Rec_plain : Runnable = struct
@@ -131,6 +144,8 @@ let () = requires_portable (module Rec_plain : Runnable)
 [%%expect.error {|
 File "_", line 1, characters 27-56:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Part 2: flexible sites. *)
@@ -150,6 +165,8 @@ let param_explicit_yielding (x @ local yielding) = requires_unyielding x
 File "_", line 1, characters 71-72:
 Error: This value is yielding but is expected to be unyielding.
 |}]
+[%%expect.type {|
+|}]
 
 let let_local_unyielding () =
   let g @ local = fun () -> () in
@@ -167,6 +184,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]
 
 let constraint_mode_only () =
@@ -242,7 +261,6 @@ val get : 'a ref @ read uncontended -> 'a @ read uncontended
 
 let () = requires_uncontended (get { contents = ref 0 })
 [%%expect.type {|
-
 |}]
 
 let ret_read (x @ read uncontended) : _ @ read = x.contents
@@ -252,7 +270,6 @@ val ret_read : 'a ref @ read uncontended -> 'a @ read uncontended
 
 let () = requires_uncontended (ret_read { contents = ref 0 })
 [%%expect.type {|
-
 |}]
 
 let ret_write (x @ write uncontended) : _ @ write = x
@@ -362,6 +379,8 @@ Error: Signature mismatch:
        File "<phrase_56>", line 1, characters 2-42: Expected declaration
        File "<phrase_56>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Zap_before = struct
   module M = struct
@@ -389,6 +408,8 @@ end
 [%%expect.error {|
 File "_", line 7, characters 48-49:
 Error: This value is yielding but is expected to be unyielding.
+|}]
+[%%expect.type {|
 |}]
 
 module Self = struct
@@ -432,6 +453,8 @@ Error: Modules do not match: sig val run : unit -> unit end @ nonportable
      File "<phrase_4>", line 1, characters 27-49: Expected declaration
      File "<phrase_4>", line 1, characters 27-49: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Functor_ret_stateless : sig end -> Runnable @ stateless =
   functor (M : sig end) -> struct
@@ -442,7 +465,6 @@ module Functor_ret_applied = Functor_ret_stateless (struct end)
 
 let () = requires_portable Functor_ret_applied.run
 [%%expect.type {|
-
 |}]
 
 let partial_app_arg_local (g1 : (int @ local -> int -> unit)) =
@@ -451,12 +473,16 @@ let partial_app_arg_local (g1 : (int @ local -> int -> unit)) =
 File "_", line 1, characters 30-36:
 Error: This value is yielding but is expected to be unyielding.
 |}]
+[%%expect.type {|
+|}]
 
 let partial_app_fn_local (g2 : (int -> int -> unit) @ local) =
   let _ = requires_unyielding (g2 1) in ()
 [%%expect.error {|
 File "_", line 1, characters 30-36:
 Error: This value is yielding but is expected to be unyielding.
+|}]
+[%%expect.type {|
 |}]
 
 (* Middle comonadic modes infer the best implied mode for the position. *)

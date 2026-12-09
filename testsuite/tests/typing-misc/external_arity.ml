@@ -6,7 +6,7 @@ let f a b c = a + b + c
 
 let _ : int = Obj.magic f None None None
 [%%expect.type {|
-
+- : int
 |}]
 
 external cmp : 'a -> 'b = "%compare"

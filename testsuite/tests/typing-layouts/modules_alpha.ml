@@ -35,6 +35,8 @@ Error: The type constraints are not consistent.
        But the layout of 'a must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
+|}]
+[%%expect.type {|
 |}];;
 
 module type S1'' = S1 with type s = t_void
@@ -52,6 +54,8 @@ Error: In this with constraint, the new definition of s
          because of the definition of s at file "<phrase_5>", line 2, characters 2-8.
        File "<phrase_5>", line 2, characters 2-8: Expected declaration
        File "<phrase_10>", line 1, characters 27-42: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module type S1_2 = sig
@@ -112,6 +116,8 @@ Error: This constant has type string but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (******************************************************************)
 (* Test 3: Recursive modules, with and without jkind annotations *)
@@ -165,6 +171,8 @@ Error: The layout of type Bar3.t is value
        But the layout of type Bar3.t must be a sublayout of value non_pointer
          because of the definition of t at file "<phrase_25>", line 1, characters 2-29.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 module rec Foo3 : sig
@@ -202,6 +210,8 @@ Error: This type ('a : void) should be an instance of type
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
          because of the definition of value_list at file "<phrase_8>", line 1, characters 0-46.
+|}]
+[%%expect.type {|
 |}];;
 
 (* One downside of the current approach - this could be allowed, but isn't.  You
@@ -230,6 +240,8 @@ Error: This type Foo3.t should be an instance of type ('a : void)
          because an abstract type has the value layout by default.
        But the layout of Foo3.t must be a sublayout of void
          because of the definition of t at file "<phrase_29>", line 7, characters 2-20.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Previous example works with annotation *)
@@ -280,6 +292,8 @@ Error: This type M4.s should be an instance of type ('a : void)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 module F4'(X : sig type t : immediate end) = struct
   type s : immediate = Foo of X.t [@@unboxed]
@@ -303,6 +317,8 @@ Error: This type M4'.s should be an instance of type ('a : void)
        But the layout of M4'.s must be a sublayout of void
          because of the definition of t4_void at file "<phrase_34>", line 1, characters 0-24.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 (************************************)
@@ -333,6 +349,8 @@ Error: This constant has type string but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 module type S3_2 = sig
   type t : immediate
@@ -356,6 +374,8 @@ Error: In this with constraint, the new definition of t
        the layout value non_float.
        File "<phrase_47>", line 1, characters 2-20: Expected declaration
        File "<phrase_48>", line 1, characters 30-46: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (*****************************************)
@@ -382,6 +402,8 @@ Error: In this with constraint, the new definition of t
        Note: The layout of immediate is value non_pointer.
        File "<phrase_49>", line 1, characters 2-15: Expected declaration
        File "<phrase_50>", line 1, characters 18-40: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_3 = sig
@@ -405,6 +427,8 @@ Error: In this with constraint, the new definition of t
          because of the definition of t at file "<phrase_51>", line 1, characters 2-16.
        File "<phrase_51>", line 1, characters 2-16: Expected declaration
        File "<phrase_52>", line 1, characters 18-43: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_5 = sig
@@ -431,6 +455,8 @@ Error: In this with constraint, the new definition of t
        the layout value non_float.
        File "<phrase_53>", line 1, characters 2-20: Expected declaration
        File "<phrase_54>", line 1, characters 18-43: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_6' = sig
@@ -452,6 +478,8 @@ Error: In this with constraint, the new definition of t
        Note: The layout of immediate is value non_pointer.
        File "<phrase_53>", line 1, characters 2-20: Expected declaration
        File "<phrase_55>", line 2, characters 18-38: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_6'' = sig

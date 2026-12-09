@@ -106,6 +106,8 @@ Error: Signature mismatch:
        File "<phrase_7>", line 1, characters 2-68: Expected declaration
        File "<phrase_5>", line 1, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (*  [M4] is analogous to [M3], but featuring an uninhabited type *)
 
@@ -147,6 +149,8 @@ Error: Signature mismatch:
        File "<phrase_10>", line 1, characters 2-33: Expected declaration
        File "<phrase_8>", line 1, characters 2-28: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Some obvious cases with misplaced quotes/splices *)
 
@@ -173,6 +177,8 @@ Error: Signature mismatch:
        File "<phrase_11>", line 1, characters 2-27: Expected declaration
        File "<phrase_11>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* error -- quote missing on expr's argument in structure (analogous) *)
 module M : sig
@@ -196,6 +202,8 @@ Error: Signature mismatch:
        Type 'a -> 'b is not compatible with type <[$('c) -> unit]>
        File "<phrase_12>", line 1, characters 2-30: Expected declaration
        File "<phrase_12>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* the correct version of the above *)

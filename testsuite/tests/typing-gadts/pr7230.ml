@@ -11,5 +11,5 @@ Fatal error: exception Not_found
 [Process exit 2]
 |}]
 [%%expect.type {|
-
+- : 'a
 |}];;

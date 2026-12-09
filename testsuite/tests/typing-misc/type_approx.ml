@@ -8,3 +8,5 @@ and f x = (0:int), (1.:float)
 File "_", line 1, characters 36-37:
 Error: The value y has type float but an expression was expected of type int
 |}]
+[%%expect.type {|
+|}]

@@ -23,6 +23,8 @@ let () = use_portable (No_modality.f 42)
 File "_", line 1, characters 22-40:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 module type Modality = sig
   val f : 'a @ portable contended -> unit -> unit @@ portable
@@ -37,7 +39,6 @@ module Modality : Modality
 
 let () = use_portable (Modality.f 42)
 [%%expect.type {|
-
 |}]
 
 module type Modality_uncontended_arg = sig
@@ -56,6 +57,8 @@ let () = use_portable (Modality_uncontended_arg.f 42)
 File "_", line 1, characters 22-53:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 module type Default = sig @@ portable
   val f : 'a @ portable contended -> unit -> unit
@@ -72,13 +75,14 @@ module Default : Default
 
 let () = use_portable (Default.f 42)
 [%%expect.type {|
-
 |}]
 
 let () = use_portable (Default.g 42)
 [%%expect.error {|
 File "_", line 1, characters 22-36:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* The curry mode of [f] is fixed when [No_modality] is translated.
@@ -98,13 +102,14 @@ module Module_modality : Module_modality
 
 let () = use_portable Module_modality.M.f
 [%%expect.type {|
-
 |}]
 
 let () = use_portable (Module_modality.M.f 42)
 [%%expect.error {|
 File "_", line 1, characters 22-46:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Same as [Module_modality]: the curry mode of [f] is not recomputed and
@@ -124,6 +129,8 @@ let () = use_portable (Module_modality_prefix.M.f 42)
 [%%expect.error {|
 File "_", line 1, characters 22-53:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 module type Default_module = sig @@ portable
@@ -161,6 +168,8 @@ Error: Signature mismatch:
        File "<phrase_21>", line 2, characters 4-51: Expected declaration
        File "<phrase_1>", line 1, characters 2-49: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 (* Same as [Module_modality]: [include] of a named module type reuses its
@@ -178,4 +187,6 @@ let () = use_portable (Include_modality.f 42)
 [%%expect.error {|
 File "_", line 1, characters 22-45:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]

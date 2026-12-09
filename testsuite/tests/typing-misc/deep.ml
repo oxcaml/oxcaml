@@ -23,6 +23,8 @@ Error: Signature mismatch:
        File "<phrase_0>", line 1, characters 2-20: Expected declaration
        File "<phrase_0>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module T : sig
   val f : int -> (float * string option) list
@@ -45,6 +47,8 @@ Error: Signature mismatch:
        Type int is not compatible with type (float * string option) list
        File "<phrase_1>", line 1, characters 2-45: Expected declaration
        File "<phrase_1>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* Alpha-equivalence *)
@@ -70,6 +74,8 @@ Error: Signature mismatch:
        File "<phrase_2>", line 1, characters 2-36: Expected declaration
        File "<phrase_2>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module T : sig
   type t = int * float
@@ -91,4 +97,6 @@ Error: Signature mismatch:
        Type bool is not equal to type int
        File "<phrase_3>", line 1, characters 2-22: Expected declaration
        File "<phrase_3>", line 3, characters 2-23: Actual declaration
+|}]
+[%%expect.type {|
 |}]

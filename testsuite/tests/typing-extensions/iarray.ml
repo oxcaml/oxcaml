@@ -21,7 +21,7 @@ match iarray with
 | [|1;2;3;4;5|] -> "1--5"
 | _             -> "who knows?"
 [%%expect.type {|
-
+- : string
 |}];;
 
 match ifarray with
@@ -29,7 +29,7 @@ match ifarray with
 | [|1.5;2.5;3.5;4.5;5.5|] -> "1.5--5.5"
 | _                       -> "who knows?"
 [%%expect.type {|
-
+- : string
 |}];;
 
 match iarray with
@@ -37,7 +37,7 @@ match iarray with
 | [|1;2;3;4;6|] -> "1--5"
 | _             -> "who knows?"
 [%%expect.type {|
-
+- : string
 |}];;
 
 match ifarray with
@@ -49,6 +49,8 @@ File "_", line 2, characters 4-5:
 Error: This pattern matches values of type int
        but a pattern was expected which matches values of type float
 Hint: Did you mean 1.?
+|}]
+[%%expect.type {|
 |}];;
 
 match marray with
@@ -59,6 +61,8 @@ match marray with
 File "_", line 1, characters 2-19:
 Error: This pattern matches values of type 'a iarray
        but a pattern was expected which matches values of type int array
+|}]
+[%%expect.type {|
 |}];;
 
 match iarray with
@@ -69,4 +73,6 @@ match iarray with
 File "_", line 1, characters 2-18:
 Error: This pattern matches values of type 'a array
        but a pattern was expected which matches values of type int iarray
+|}]
+[%%expect.type {|
 |}];;

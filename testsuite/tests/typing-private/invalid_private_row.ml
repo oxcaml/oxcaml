@@ -17,6 +17,8 @@ Error: This private row type declaration is invalid.
 Hint: If you intended to define a private type abbreviation, write explicitly
   private [ `A | `B | `C | `D | `E ]
 |}]
+[%%expect.type {|
+|}]
 
 type u = private < x:int; .. > as 'a constraint 'a = < x: int >
 [%%expect.error {|
@@ -28,6 +30,8 @@ Error: This private row type declaration is invalid.
 Hint: If you intended to define a private type abbreviation, write explicitly
   private < x : int >
 |}]
+[%%expect.type {|
+|}]
 
 type u = private [> `A ] as 'a constraint 'a = [< `A ]
 [%%expect.error {|
@@ -38,4 +42,6 @@ Error: This private row type declaration is invalid.
        which does not have a free row type variable.
 Hint: If you intended to define a private type abbreviation, write explicitly
   private [ `A ]
+|}]
+[%%expect.type {|
 |}]

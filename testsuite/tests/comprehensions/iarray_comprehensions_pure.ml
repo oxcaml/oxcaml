@@ -8,6 +8,8 @@ module Iarray = Stdlib_stable.IarrayLabels
 [%%expect.error {|
 File "_", line 1, characters 16-29:
 Error: Unbound module Stdlib_stable
+|}]
+[%%expect.type {|
 |}];;
 
 (******************************************************************************
@@ -25,32 +27,32 @@ Error: Unbound module Stdlib_stable
 
 [:i for i = 0 to 9:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 9 downto 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:s for s in [:"hello"; "world"; "!":]:]
 [%%expect.type {|
-
+- : string iarray
 |}];;
 
 [:i,s for i = 0 to 3 and s in [:'a'; 'b'; 'c':]:]
 [%%expect.type {|
-
+- : (int * char) iarray
 |}];;
 
 [:i,s for i = 0 to 3 for s in [:'a'; 'b'; 'c':]:]
 [%%expect.type {|
-
+- : (int * char) iarray
 |}];;
 
 [:i,j for i = 1 to 3 for j in [:i*10; i*100:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 [:x for xs in [:[:"this"; "is"; "one":];
@@ -59,17 +61,17 @@ Error: Unbound module Stdlib_stable
                 [:"a"; "nested"; "array":]:]
     for x in xs:]
 [%%expect.type {|
-
+- : string iarray
 |}];;
 
 [:i for i = 0 to 10 when i mod 2 = 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:() for _ = 1 to 10:]
 [%%expect.type {|
-
+- : unit iarray
 |}];;
 
 (******************************************************************************)
@@ -80,7 +82,7 @@ let pythagorean_triples n =
 in
 pythagorean_triples 10
 [%%expect.type {|
-
+- : (int * int * int) iarray
 |}];;
 
 let tails xs =
@@ -100,12 +102,14 @@ File "_", line 2, characters 27-73:
 Error: The function applied to this argument has type
          (int -> 'a) @ local -> 'a iarray
 This argument cannot be applied with label ~f
+|}]
+[%%expect.type {|
 |}];;
 
 let xs = [:2;7;18;28:] in
 [:x + 1000*y for x in xs and y in xs:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (******************************************************************************)
@@ -113,44 +117,44 @@ let xs = [:2;7;18;28:] in
 
 [:42 when true:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:42 when false:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:x for x in [::]:]
 [%%expect.type {|
-
+- : 'a iarray
 |}];;
 
 [:i for i = 0 to -1:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 downto 1:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 to 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 [:i for i = 0 downto 0:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (* This would take ~forever if the empty array were iterated over later;
    however, for arrays, using [and] lets us get more flexibility (see below). *)
 [:i,j,k for i in [::] for j = 0 to Int.max_int for k = 0 downto Int.min_int:]
 [%%expect.type {|
-
+- : ('a * int * int) iarray
 |}];;
 
 (* This works no matter where the empty array is, but would take ~forever for
@@ -159,7 +163,7 @@ let xs = [:2;7;18;28:] in
    with arrays. *)
 [:i,j,k for i in [::] and j = 0 to Int.max_int and k = 0 downto Int.min_int:]
 [%%expect.type {|
-
+- : ('a * int * int) iarray
 |}];;
 
 [:x for x in [:"one"; "two"; "three":] for x in [:10; 20; 30:]:]
@@ -168,7 +172,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable x.
 |}]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (******************************************************************************)
@@ -189,7 +193,7 @@ File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable a.
 |}]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (* Python: {v
@@ -202,7 +206,7 @@ Warning 26 [unused-var]: unused variable a.
    v} *)
 [:(a, b) for b in [:0:] for _ in [:0; 0:] for a in [:b:] and b = 0 downto -1:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 (* Python: {v
@@ -210,7 +214,7 @@ Warning 26 [unused-var]: unused variable a.
    v} *)
 [:(a, b) for b in [:1:] for b in [:0:] and a in [:b:]:]
 [%%expect.type {|
-
+- : (int * int) iarray
 |}];;
 
 (* Python: {v
@@ -218,7 +222,7 @@ Warning 26 [unused-var]: unused variable a.
    v} *)
 [:a for a in [:1:] and _ in [:0; 0:] when a > 0 for a in [:0:]:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (* Python: {v
@@ -226,7 +230,7 @@ Warning 26 [unused-var]: unused variable a.
    v} *)
 [:a for a in [:0:] and _ in [:0; 0:] for a in [:a; 1:]:]
 [%%expect.type {|
-
+- : int iarray
 |}];;
 
 (******************************************************************************)
@@ -237,7 +241,7 @@ Warning 26 [unused-var]: unused variable a.
    a list comprehension. *)
 [:() for _ = 0 to 0:]
 [%%expect.type {|
-
+- : unit iarray
 |}];;
 
 (******************************************************************************)
@@ -251,6 +255,8 @@ File "_", line 1, characters 13-16:
 Error: The constant 100 has type int but an expression was expected of type
          'a iarray
        because it is in a for-in iterator in an immutable array comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 (* No mixing immutable arrays and either lists or mutable arrays *)
@@ -262,6 +268,8 @@ File "_", line 1, characters 13-15:
 Error: The constructor [] has type 'a list
        but an expression was expected of type 'b iarray
        because it is in a for-in iterator in an immutable array comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 (* As above, but don't trigger type-based disambiguation; this affects the error
@@ -273,6 +281,8 @@ File "_", line 1, characters 13-18:
 Error: The value empty has type 'a list
        but an expression was expected of type 'b iarray
        because it is in a for-in iterator in an immutable array comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 List.length [:i for i = 0 to 3:]
@@ -280,6 +290,8 @@ List.length [:i for i = 0 to 3:]
 File "_", line 1, characters 12-32:
 Error: This expression has type 'a iarray
        but an expression was expected of type 'b list
+|}]
+[%%expect.type {|
 |}];;
 
 [:x for x in ([||] : _ array):]
@@ -287,6 +299,8 @@ Error: This expression has type 'a iarray
 File "_", line 1, characters 13-29:
 Error: This expression has type 'a array
        but an expression was expected of type 'b iarray
+|}]
+[%%expect.type {|
 |}];;
 
 let empty = [||] in
@@ -296,6 +310,8 @@ File "_", line 1, characters 13-18:
 Error: The value empty has type 'a array
        but an expression was expected of type 'b iarray
        because it is in a for-in iterator in an immutable array comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 Array.length [:i for i = 0 to 3:]
@@ -303,6 +319,8 @@ Array.length [:i for i = 0 to 3:]
 File "_", line 1, characters 13-33:
 Error: This expression has type 'a iarray
        but an expression was expected of type 'b array
+|}]
+[%%expect.type {|
 |}];;
 
 (* No mixing immutable arrays with anything else; we check these here so we
@@ -315,6 +333,8 @@ File "_", line 1, characters 12-16:
 Error: This expression has type 'a iarray
        but an expression was expected of type 'b list
        because it is in a for-in iterator in a list comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 (* As above, but don't trigger type-based disambiguation; this is invisible for
@@ -326,6 +346,8 @@ File "_", line 1, characters 12-17:
 Error: The value empty has type 'a iarray
        but an expression was expected of type 'b list
        because it is in a for-in iterator in a list comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 Iarray.length [i for i = 0 to 3]
@@ -333,6 +355,8 @@ Iarray.length [i for i = 0 to 3]
 File "_", line 1, characters 14-32:
 Error: This expression has type 'a list
        but an expression was expected of type 'b iarray
+|}]
+[%%expect.type {|
 |}];;
 
 [|x for x in [::]|]
@@ -341,6 +365,8 @@ File "_", line 1, characters 13-17:
 Error: This expression has type 'a iarray
        but an expression was expected of type 'b array
        because it is in a for-in iterator in an array comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 (* As above, but don't trigger type-based disambiguation; this is invisible for
@@ -352,6 +378,8 @@ File "_", line 1, characters 13-18:
 Error: The value empty has type 'a iarray
        but an expression was expected of type 'b array
        because it is in a for-in iterator in an array comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 Iarray.length [i for i = 0 to 3]
@@ -359,6 +387,8 @@ Iarray.length [i for i = 0 to 3]
 File "_", line 1, characters 14-32:
 Error: This expression has type 'a list
        but an expression was expected of type 'b iarray
+|}]
+[%%expect.type {|
 |}];;
 
 (* to/downto are only for ints *)
@@ -369,6 +399,8 @@ File "_", line 1, characters 12-15:
 Error: The constant 1.5 has type float but an expression was expected of type
          int
        because it is in a range-based for iterator start index in a comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 [:x for x = 4.2 downto 1.5:]
@@ -377,6 +409,8 @@ File "_", line 1, characters 12-15:
 Error: The constant 4.2 has type float but an expression was expected of type
          int
        because it is in a range-based for iterator start index in a comprehension
+|}]
+[%%expect.type {|
 |}];;
 
 (* Using first-class module patterns isn't supported yet *)
@@ -398,6 +432,8 @@ val t : (module S)
 [%%expect.error {|
 File "_", line 1, characters 19-20:
 Error: Modules are not allowed in this pattern.
+|}]
+[%%expect.type {|
 |}];;
 
 [: M.x
@@ -411,6 +447,8 @@ Error: Modules are not allowed in this pattern.
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: Modules are not allowed in this pattern.
+|}]
+[%%expect.type {|
 |}];;
 
 [: M.x
@@ -422,6 +460,8 @@ Error: Modules are not allowed in this pattern.
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: Modules are not allowed in this pattern.
+|}]
+[%%expect.type {|
 |}];;
 
 (* No duplicating variables in a for-and clause *)
@@ -430,6 +470,8 @@ Error: Modules are not allowed in this pattern.
 [%%expect.error {|
 File "_", line 1, characters 0-39:
 Error: Variable i is bound several times in this matching
+|}]
+[%%expect.type {|
 |}];;
 
 (* Variables bind from left to right, not right to left *)
@@ -439,6 +481,8 @@ Error: Variable i is bound several times in this matching
 File "_", line 1, characters 26-31:
 Error: Unbound value inner
 Hint:   Did you mean incr?
+|}]
+[%%expect.type {|
 |}];;
 
 (* The element type is handled correctly *)
@@ -447,6 +491,8 @@ Iarray.append [:true:] [:i for i = 0 to 10:]
 [%%expect.error {|
 File "_", line 1, characters 25-26:
 Error: The value i has type int but an expression was expected of type bool
+|}]
+[%%expect.type {|
 |}];;
 
 (******************************************************************************)
@@ -469,9 +515,11 @@ val x : M.t iarray
 [%%expect.error {|
 File "_", line 1, characters 2-3:
 Error: Unbound constructor A
+|}]
+[%%expect.type {|
 |}];;
 
 Iarray.append [:M.B:] [:A for _ = 1 to 3:]
 [%%expect.type {|
-
+- : M.t iarray
 |}];;

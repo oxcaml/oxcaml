@@ -9,17 +9,27 @@ File "_", line 1, characters 32-35:
 Error: This pattern matches values of type [? `A | `B ]
        but a pattern was expected which matches values of type [ `A ]
        The second variant type does not allow tag(s) `B
+|}]
+[%%expect.type {|
 |}];;
-let f x = ignore (match x with #ab -> 1); ignore (x : [`A]);;
-let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A]);;
+let f x = ignore (match x with #ab -> 1); ignore (x : [`A])
+[%%expect.type {|
+|}];;
+let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A])
+[%%expect.type {|
+|}];;
 
-let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0;;
+let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0
+[%%expect.type {|
+|}];;
 let f (x : [`A | `B]) = match x with `A | `B | `C -> 0
 [%%expect.error {|
 File "_", line 1, characters 47-49:
 Error: This pattern matches values of type [? `C ]
        but a pattern was expected which matches values of type [ `A | `B ]
        The second variant type does not allow tag(s) `C
+|}]
+[%%expect.type {|
 |}];;
 
 (* imported from in poly.ml *)
@@ -49,6 +59,8 @@ function 1,`B -> 1 | 1,_ -> 2
 File "_", line 1, characters 0-29:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: (0, _)
+|}]
+[%%expect.type {|
 |}];;
 
 (* PR#6787 *)
@@ -56,7 +68,9 @@ let revapply x f = f x;;
 
 let f x (g : [< `Foo]) =
   let y = `Bar x, g in
-  revapply y (fun ((`Bar i), _) -> i);;
+  revapply y (fun ((`Bar i), _) -> i)
+[%%expect.type {|
+|}];;
 
 (* PR#6124 *)
 let f : ([`A | `B ] as 'a) -> [> 'a] -> unit = fun x (y : [> 'a]) -> ()
@@ -70,6 +84,8 @@ let f (x : [`A | `B] as 'a) (y : [> 'a]) = ()
 File "_", line 1, characters 36-38:
 Error:    The type 'a does not expand to a polymorphic variant type
 Hint: Did you mean `a?
+|}]
+[%%expect.type {|
 |}]
 
 (* CR reisenberg: This test is disabled. It only barely works in `main`
@@ -89,6 +105,8 @@ File "_", line 1, characters 0-24:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: `<some private tag>
 |}]
+[%%expect.type {|
+|}]
 
 let f = function `AnyOtherTag, _ -> 1 | _, (`AnyOtherTag|`AnyOtherTag') -> 2
 [%%expect.warn {|
@@ -96,6 +114,8 @@ File "_", line 1, characters 8-76:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
     (`AnyOtherTag', `AnyOtherTag'')
+|}]
+[%%expect.type {|
 |}]
 
 let x:(([`A] as 'a)* ([`B] as 'a)) = [`A]
@@ -105,6 +125,8 @@ Error: This alias is bound to type [ `B ] but is used as an instance of type
          [ `A ]
        These two variant types have no intersection
 |}]
+[%%expect.type {|
+|}]
 
 type t = private [< `A]
 let f: t -> [ `A ] = fun x -> x
@@ -112,6 +134,8 @@ let f: t -> [ `A ] = fun x -> x
 File "_", line 1, characters 30-31:
 Error: The value x has type t but an expression was expected of type [ `A ]
        The first variant type is private, it may not allow the tag(s) `A
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -135,6 +159,8 @@ Error: This recursive type is not regular.
          [ `C of ('e, 'c, 'b, 'd, 'a) a ] contains ('e, 'c, 'b, 'd, 'a) a
        All uses need to match the definition for the recursive type to be regular.
 |}]
+[%%expect.type {|
+|}]
 
 (* PR 10762 *)
 type a = int
@@ -142,9 +168,13 @@ type t = [ `A of a ]
 let inspect: [< t ] -> unit = function
   | `A 0 -> ()
   | `A _ -> ()
+[%%expect.type {|
+|}]
 
 (** Error messages with weakly polymorphic row variables *)
 let x = !(ref (function `X -> () | _ -> ()))
+[%%expect.type {|
+|}]
 
 let x = let rec x = `X (`Y (fun y -> x = y)) in !(ref x)
 [%%expect.error {|
@@ -153,6 +183,8 @@ Error: The type of this expression,
        [> `X of [> `Y of '_weak1 -> bool ] as '_weak2 ] as '_weak1,
        contains the non-generalizable type variable(s): '_weak1, '_weak2.
        (see manual section 6.1.2)
+|}]
+[%%expect.type {|
 |}]
 
 (** Code coverage for [unify_row_field] errors *)
@@ -166,6 +198,8 @@ Error: The value x has type [ `X of int ]
        but an expression was expected of type [ `X ]
        Types for tag `X are incompatible
 |}]
+[%%expect.type {|
+|}]
 
 
 let f (x:[`X of int]) = (x:[<`X of & int])
@@ -174,6 +208,8 @@ File "_", line 1, characters 25-26:
 Error: The value x has type [ `X of int ]
        but an expression was expected of type [< `X of & int ]
        Types for tag `X are incompatible
+|}]
+[%%expect.type {|
 |}]
 
 (** Inconsistent type *)
@@ -184,6 +220,8 @@ File "_", line 1, characters 36-37:
 Error: The value x has type [< `X of & int & float ]
        but an expression was expected of type [ `X ]
        Types for tag `X are incompatible
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -200,6 +238,8 @@ Error: The value x has type [ `A | `R of rt ]
          [< `A | `R of 'a ] as 'a
        The second variant type does not allow tag(s) `B
 |}]
+[%%expect.type {|
+|}]
 
 
 (** [subtype_row] errors *)
@@ -211,6 +251,8 @@ File "_", line 1, characters 10-50:
 Error: Type [ `Foo of int ] is not a subtype of [ `Bar | `Foo ]
        Types for tag `Foo are incompatible
 |}]
+[%%expect.type {|
+|}]
 
 let f x = (x : [ `Foo of int ] list :> [ `Foo | `Bar ] list)
 [%%expect.error {|
@@ -218,4 +260,6 @@ File "_", line 1, characters 10-60:
 Error: Type [ `Foo of int ] list is not a subtype of [ `Bar | `Foo ] list
        Type [ `Foo of int ] is not a subtype of [ `Bar | `Foo ]
        Types for tag `Foo are incompatible
+|}]
+[%%expect.type {|
 |}]

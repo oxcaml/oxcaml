@@ -15,6 +15,8 @@ let free_field (i @ unique) = ()
 let store : t @ aliased -> unit = fun t -> ()
 let store_field i = ()
 let flip_coin () = true
+[%%expect.type {|
+|}]
 
 let test () =
   let dup : t -> t * t @ aliased = function t -> t, t in
@@ -22,15 +24,21 @@ let test () =
   let alias : 'a @ unique -> 'a @ aliased = fun x -> x in
   let linearize : 'a @ many -> 'a @ once = fun x -> x in
   ()
+[%%expect.type {|
+|}]
 
 type 'a aliased = { a : 'a @@ aliased } [@@unboxed]
 
 let cons : 'a @ aliased -> 'a aliased list @ unique -> 'a aliased list @ unique =
   fun x xs -> { a = x } :: xs
+[%%expect.type {|
+|}]
 
 type delayed_free = { id : int; callback : unit -> unit }
 
 let get_id : delayed_free @ once -> int @ many = fun d -> d.id
+[%%expect.type {|
+|}]
 
 type delayed_free = { ids : int list; callback : unit -> unit }
 [%%expect.error {|
@@ -43,10 +51,14 @@ File "_", line 1, characters 4-10:
 |}]
 
 let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
+[%%expect.type {|
+|}]
 
 let okay t =
   match t with
   | Con { field } -> free t
+[%%expect.type {|
+|}]
 
 let bad t =
   match t with
@@ -60,6 +72,8 @@ Error: This value is used here,
 File "_", line 3, characters 15-20:
   
 |}]
+[%%expect.type {|
+|}]
 
 let okay t =
   match t with
@@ -67,12 +81,16 @@ let okay t =
     if flip_coin ()
     then free_field field
     else free t
+[%%expect.type {|
+|}]
 
 let okay t =
   match t with
   | Con { field } ->
     store_field field;
     store t
+[%%expect.type {|
+|}]
 
 (****************)
 (* pitfalls.md *)
@@ -81,6 +99,8 @@ let module_ret_unique =
   let mk () = Con { field = [1] } in
   let use () = free (mk ()) in
   ()
+[%%expect.type {|
+|}]
 
 module Mk = struct
   let mk () = Con { field = [1] }
@@ -89,11 +109,15 @@ end
 let module_ret_unique =
   let use () = free (Mk.mk ()) in
   ()
+[%%expect.type {|
+|}]
 
 module Unique_array = struct
   let set : 'a @ unique -> int -> 'b -> 'a @ unique = fun arr -> fun i -> fun x -> arr
   let size arr = 10
 end
+[%%expect.type {|
+|}]
 
 let set_all_zero arr =
   for i = 0 to Unique_array.size arr do
@@ -104,6 +128,8 @@ File "_", line 2, characters 21-24:
 Error: This value is aliased
          because it is used in a loop (at file "<phrase_21>", lines 1-3, characters 2-6).
        However, the highlighted expression is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 let set_all_zero arr =
@@ -117,6 +143,8 @@ Error: The value set is once
        but is expected to be many
          because it is used in a loop (at file "<phrase_22>", lines 2-4, characters 2-6).
 |}]
+[%%expect.type {|
+|}]
 
 let set_all_zero arr =
   let size (arr @ unique) = 10, arr in
@@ -126,6 +154,8 @@ let set_all_zero arr =
   in
   let size, arr = size arr in
   loop size arr
+[%%expect.type {|
+|}]
 
 (****************)
 (* reference.md *)
@@ -137,16 +167,22 @@ let free_field (i @ unique) = ()
 let store : t @ aliased -> unit = fun t -> ()
 let store_field i = ()
 let flip_coin () = true
+[%%expect.type {|
+|}]
 
 let okay t =
   if flip_coin ()
   then free t
   else (store t; store t)
+[%%expect.type {|
+|}]
 
 let okay r =
   free r.field1;
   match r with
   | { field2; _ } -> free field2
+[%%expect.type {|
+|}]
 
 let bad r =
   free r.field1;
@@ -159,14 +195,20 @@ Error: This value is used here,
 File "_", line 1, characters 7-15:
   
 |}]
+[%%expect.type {|
+|}]
 
 let okay r =
   let x = r in
   free x.field1;
   match r with
   | { field2; _ } -> free field2
+[%%expect.type {|
+|}]
 
 let id : 'a @ unique -> 'a @ unique = fun t -> t
+[%%expect.type {|
+|}]
 
 let bad r =
   let x = id r in
@@ -180,6 +222,8 @@ Error: This value is read from here,
 File "_", line 1, characters 13-14:
   
 |}]
+[%%expect.type {|
+|}]
 
 let bad r =
   let x = { field1 = r.field1; field2 = r.field2 } in
@@ -192,16 +236,22 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 1, characters 40-48:
   
 |}]
+[%%expect.type {|
+|}]
 
 let check_tuple x y z =
   let m =
     match x, y, z with
     | p, q, r -> free p
   in m, y, y
+[%%expect.type {|
+|}]
 
 let okay x y z =
   match x, y, z with
   | p, q, r -> free x.field1; free p.field2
+[%%expect.type {|
+|}]
 
 let bad x y z =
   match x, y, z with
@@ -212,4 +262,6 @@ Error: This value is read from here,
        but it has already been used as unique at:
 File "_", line 1, characters 8-9:
   
+|}]
+[%%expect.type {|
 |}]

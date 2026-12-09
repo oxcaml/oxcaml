@@ -32,11 +32,15 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
 File "_", line 1, characters 23-24:
 Error: Unbound type constructor t
 |}]
+[%%expect.type {|
+|}]
 
 let () = ignore (f M.ab MAB A)
 [%%expect.error {|
 File "_", line 1, characters 17-18:
 Error: Unbound value f
+|}]
+[%%expect.type {|
 |}]
 
 (* variant *)
@@ -80,12 +84,16 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
 File "_", line 1, characters 23-24:
 Error: Unbound type constructor t
 |}]
+[%%expect.type {|
+|}]
 
 (* the answer shouldn't be 3 *)
 let x = f MAB M.ab M.a
 [%%expect.error {|
 File "_", line 1, characters 8-9:
 Error: Unbound value f
+|}]
+[%%expect.type {|
 |}]
 
 (* using records *)
@@ -129,11 +137,15 @@ let f (type x) (t1 : x t) (t2 : x t) (x : x) =
 File "_", line 1, characters 23-24:
 Error: Unbound type constructor t
 |}]
+[%%expect.type {|
+|}]
 
 let p = f M.ab MAB { a = 42 }
 [%%expect.error {|
 File "_", line 1, characters 8-9:
 Error: Unbound value f
+|}]
+[%%expect.type {|
 |}]
 
 

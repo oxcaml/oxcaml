@@ -41,3 +41,5 @@ Error: The class type
        is not matched by the class type foo_t
        The public method cast cannot be hidden
 |}]
+[%%expect.type {|
+|}]

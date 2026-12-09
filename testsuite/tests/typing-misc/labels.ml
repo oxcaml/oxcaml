@@ -10,7 +10,7 @@ File "_", line 1, characters 5-6:
 Warning 43 [nonoptional-label]: the label x is not optional.
 |}]
 [%%expect.type {|
-
+- : int
 |}];;
 
 (* PR#6352 *)
@@ -18,7 +18,7 @@ let foo (f : unit -> unit) = ();;
 let g ?x () = ();;
 foo ((); g)
 [%%expect.type {|
-
+- : unit
 |}];;
 
 (* PR#5748 *)
@@ -27,6 +27,8 @@ foo (fun ?opt () -> ())
 File "_", line 1, characters 4-23:
 Error: This function should have type unit -> unit
        but its first argument is labeled ?opt instead of being unlabeled
+|}]
+[%%expect.type {|
 |}];;
 
 (* filter_arrow *)
@@ -36,6 +38,8 @@ let (f : x:int -> int) = fun y -> y
 File "_", line 1, characters 25-35:
 Error: This function should have type x:int -> int
        but its first argument is unlabeled instead of being labeled ~x
+|}]
+[%%expect.type {|
 |}];;
 
 let (f : int -> int) = fun ~y -> y
@@ -43,6 +47,8 @@ let (f : int -> int) = fun ~y -> y
 File "_", line 1, characters 23-34:
 Error: This function should have type int -> int
        but its first argument is labeled ~y instead of being unlabeled
+|}]
+[%%expect.type {|
 |}];;
 
 let (f : x:int -> int) = fun ~y -> y
@@ -50,6 +56,8 @@ let (f : x:int -> int) = fun ~y -> y
 File "_", line 1, characters 25-36:
 Error: This function should have type x:int -> int
        but its first argument is labeled ~y instead of ~x
+|}]
+[%%expect.type {|
 |}];;
 
 (* More examples *)
@@ -60,6 +68,8 @@ File "_", line 1, characters 37-38:
 Error: This function is applied to arguments
        in an order different from other calls.
        This is only allowed when the real type is known.
+|}]
+[%%expect.type {|
 |}];;
 
 let f g = let _ = g ?x:(Some 2) () in g ~x:3 ()
@@ -68,6 +78,8 @@ File "_", line 1, characters 38-39:
 Error: This function is applied to arguments
        in an order different from other calls.
        This is only allowed when the real type is known.
+|}]
+[%%expect.type {|
 |}];;
 
 (* principality warning *)
@@ -127,6 +139,8 @@ Error: The value labeled has type x:'a -> unit
        The first argument is labeled x,
        but an unlabeled argument was expected
 |}]
+[%%expect.type {|
+|}]
 
 let () = expect_labeled unlabeled
 [%%expect.error {|
@@ -135,6 +149,8 @@ Error: The value unlabeled has type 'a -> unit
        but an expression was expected of type x:'b -> unit
        A label x was expected
 |}]
+[%%expect.type {|
+|}]
 
 let () = expect_labeled wrong_label
 [%%expect.error {|
@@ -142,4 +158,6 @@ File "_", line 1, characters 24-35:
 Error: The value wrong_label has type y:'a -> unit
        but an expression was expected of type x:'b -> unit
        Labels y and x do not match
+|}]
+[%%expect.type {|
 |}]

@@ -48,6 +48,8 @@ Error: This value is nonportable
          which is nonportable.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let dupl x = (x, x)
 [%%expect.type {|
@@ -61,12 +63,16 @@ let foo (x @ local) (y @ global) =
 File "_", line 1, characters 17-18:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (y @ local) (x @ global) =
     let _ = prod y x in ()
 [%%expect.error {|
 File "_", line 1, characters 17-18:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* They can be local using exclave_ *)
@@ -76,6 +82,8 @@ let foo (x @ local) (y @ local) =
 [%%expect.error {|
 File "_", line 2, characters 13-20:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* [dupl] uses an argument twice and the polymorphic mode must be many *)
@@ -89,6 +97,8 @@ Warning 26 [unused-var]: unused variable p.
 File "_", line 1, characters 15-16:
 Error: This value is once but is expected to be many.
 |}]
+[%%expect.type {|
+|}]
 
 (* [dupl] makes unique arguments aliased *)
 let foo (x @ unique) =
@@ -97,6 +107,8 @@ let foo (x @ unique) =
 [%%expect.error {|
 File "_", line 2, characters 13-20:
 Error: This value is aliased but is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 (* mode polymorphism works over tuples *)
@@ -127,6 +139,8 @@ Error: This value is local to the parent region
          because it is an element of the tuple at file "<phrase_18>", line 1, characters 15-21
          which is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ global) (y @ local) =
   let p = swap_local (x, y) in
@@ -135,6 +149,8 @@ let foo (x @ global) (y @ local) =
 File "_", line 2, characters 13-20:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ global) (y @ global) =
   let p = swap_local (x, y) in
@@ -142,4 +158,6 @@ let foo (x @ global) (y @ global) =
 [%%expect.error {|
 File "_", line 2, characters 13-14:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]

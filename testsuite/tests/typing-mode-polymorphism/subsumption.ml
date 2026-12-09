@@ -9,8 +9,12 @@ module M = struct
   let compose f g x = f (g x)
   let curried a b c d = (a, b, c, d)
 end
+[%%expect.type {|
+|}]
 
 module M_self : module type of M = M
+[%%expect.type {|
+|}]
 
 module M_restruct : module type of M = struct
   let id x = x
@@ -18,14 +22,20 @@ module M_restruct : module type of M = struct
   let compose f g x = f (g x)
   let curried a b c d = (a, b, c, d)
 end
+[%%expect.type {|
+|}]
 
 module type S = module type of M
 
 module M_via_sig : S = M
+[%%expect.type {|
+|}]
 
 let use_portable (x @ portable) = x
 
 let use_local (x @ local) = ()
+[%%expect.type {|
+|}]
 
 module Bounded = struct
   let annotated_arg (x @ portable) = x
@@ -40,8 +50,12 @@ module Bounded = struct
       incr r;
       !r
 end
+[%%expect.type {|
+|}]
 
 module Bounded_self : module type of Bounded = Bounded
+[%%expect.type {|
+|}]
 
 module Bounded_restruct : module type of Bounded = struct
   let annotated_arg (x @ portable) = x
@@ -56,40 +70,58 @@ module Bounded_restruct : module type of Bounded = struct
       incr r;
       !r
 end
+[%%expect.type {|
+|}]
 
 module Pass_stronger_sig : sig
   val f : 'a @ portable -> 'a
 end = struct
   let f x = x
 end
+[%%expect.type {|
+|}]
 
 module Portable_arg = struct
   let f (x @ portable) = x
 end
+[%%expect.type {|
+|}]
 
 module More_general_than_portable : module type of Portable_arg = struct
   let f x = x
 end
+[%%expect.type {|
+|}]
 
 module Local_arg = struct
   let f (x @ local) = ()
 end
+[%%expect.type {|
+|}]
 
 module More_general_than_local : module type of Local_arg = struct
   let f x = ()
 end
+[%%expect.type {|
+|}]
 
 module Use_constrained = struct
   let f x = use_portable x
 end
+[%%expect.type {|
+|}]
 
 module More_general_than_use : module type of Use_constrained = struct
   let f x = x
 end
+[%%expect.type {|
+|}]
 
 module Base = struct
   let f x = x
 end
+[%%expect.type {|
+|}]
 
 module Fail_less_polymorphic_local : module type of Base = struct
   let f (x @ local) = x
@@ -110,6 +142,8 @@ Error: Signature mismatch:
        The return mode was expected to be global but is local
        File "<phrase_17>", line 1, characters 6-7: Expected declaration
        File "<phrase_18>", line 1, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Fail_less_polymorphic_unique : module type of Base = struct
@@ -132,6 +166,8 @@ Error: Signature mismatch:
        File "<phrase_17>", line 1, characters 6-7: Expected declaration
        File "<phrase_19>", line 1, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Fail_less_polymorphic_global : module type of Base = struct
   let f (x @ global) = x
@@ -152,6 +188,8 @@ Error: Signature mismatch:
        The argument mode was expected to be global but is local
        File "<phrase_17>", line 1, characters 6-7: Expected declaration
        File "<phrase_20>", line 1, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Fail_less_polymorphic_portable : module type of Base = struct
@@ -174,10 +212,14 @@ Error: Signature mismatch:
        File "<phrase_17>", line 1, characters 6-7: Expected declaration
        File "<phrase_21>", line 1, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Producer = struct
   let f x y = y
 end
+[%%expect.type {|
+|}]
 
 module Good_client : module type of Producer = struct
   let f x y = y
@@ -190,6 +232,8 @@ Error: The type of this expression,
        '_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic],
        contains the non-generalizable type variable(s): '_weak1.
        (see manual section 6.1.2)
+|}]
+[%%expect.type {|
 |}]
 
 (* Without subsumption, the following inclusion is wrongly accepted and the
@@ -219,6 +263,8 @@ Error: Signature mismatch:
        File "<phrase_22>", line 1, characters 6-7: Expected declaration
        File "<phrase_25>", line 1, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Fail_local_escapes : sig
   val f : 'a @ local -> 'a
@@ -244,6 +290,8 @@ Error: Signature mismatch:
        File "<phrase_26>", line 1, characters 2-26: Expected declaration
        File "<phrase_26>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Fail_arg_needs_portable : sig
   val f : 'a -> 'a
@@ -268,6 +316,8 @@ Error: Signature mismatch:
        The argument mode was expected to be portable but is nonportable
        File "<phrase_27>", line 1, characters 2-18: Expected declaration
        File "<phrase_27>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Fail_nonportable_modality : sig
@@ -297,6 +347,8 @@ Error: Signature mismatch:
        File "<phrase_28>", line 1, characters 2-33: Expected declaration
        File "<phrase_28>", line 5, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Self_simplified : sig
   val f : 'a @ local -> ('a @ local -> unit) -> unit
@@ -306,6 +358,8 @@ end = struct
 
   let f x apply = apply x
 end
+[%%expect.type {|
+|}]
 
 module Self_simplified_self : sig
   val f : 'a @ local -> ('a @ local -> unit) -> unit
@@ -314,3 +368,5 @@ end = struct
 
   let f x apply = apply x
 end
+[%%expect.type {|
+|}]

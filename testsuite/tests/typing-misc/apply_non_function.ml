@@ -16,6 +16,8 @@ File "_", line 1, characters 55-57:
 File "_", line 2, characters 2-15:
   This extra argument is not expected.
 |}]
+[%%expect.type {|
+|}]
 
 type t = { f : int -> unit }
 
@@ -30,6 +32,8 @@ File "_", line 1, characters 6-8:
 File "_", line 1, characters 8-9:
   This extra argument is not expected.
 |}]
+[%%expect.type {|
+|}]
 
 let f (t : < f : int -> unit >) =
   t#f 1 2
@@ -41,6 +45,8 @@ File "_", line 1, characters 6-8:
   Hint: Did you forget a ';'?
 File "_", line 1, characters 8-9:
   This extra argument is not expected.
+|}]
+[%%expect.type {|
 |}]
 
 let () =
@@ -57,6 +63,8 @@ File "_", line 3, characters 17-19:
 File "_", line 3, characters 19-20:
   This extra argument is not expected.
 |}]
+[%%expect.type {|
+|}]
 
 (* The result of [(+) 1 2] is not [unit], we don't expect the hint to insert a
    ';'. *)
@@ -69,6 +77,8 @@ Error: The function (+) has type int -> int -> int
        It is applied to too many arguments
 File "_", line 1, characters 10-11:
   This extra argument is not expected.
+|}]
+[%%expect.type {|
 |}]
 
 (* The arrow type might be hidden behind a constructor. *)
@@ -84,6 +94,8 @@ File "_", line 1, characters 18-20:
 File "_", line 1, characters 20-21:
   This extra argument is not expected.
 |}]
+[%%expect.type {|
+|}]
 
 type t = int -> unit
 let f (x:int -> t) = x 0 1 2
@@ -95,4 +107,6 @@ File "_", line 1, characters 25-27:
   Hint: Did you forget a ';'?
 File "_", line 1, characters 27-28:
   This extra argument is not expected.
+|}]
+[%%expect.type {|
 |}]

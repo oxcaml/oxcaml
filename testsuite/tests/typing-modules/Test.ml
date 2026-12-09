@@ -5,10 +5,14 @@
 (* with module *)
 
 module type S = sig type t and s = t end;;
-module type S' = S with type t := int;;
+module type S' = S with type t := int
+[%%expect.type {|
+|}];;
 
 module type S = sig module rec M : sig end and N : sig end end;;
-module type S' = S with module M := String;;
+module type S' = S with module M := String
+[%%expect.type {|
+|}];;
 
 (* with module type *)
 (*
@@ -33,15 +37,21 @@ end;;
 type -'a t
 class type c = object method m : [ `A ] t end;;
 module M : sig val v : (#c as 'a) -> 'a end =
-  struct let v x = ignore (x :> c); x end;;
+  struct let v x = ignore (x :> c); x end
+[%%expect.type {|
+|}];;
 
 (* PR#4838 *)
 
-let id = let module M = struct end in fun x -> x;;
+let id = let module M = struct end in fun x -> x
+[%%expect.type {|
+|}];;
 
 (* PR#4511 *)
 
-let ko = let module M = struct end in fun _ -> ();;
+let ko = let module M = struct end in fun _ -> ()
+[%%expect.type {|
+|}];;
 
 (* PR#5993 *)
 
@@ -61,6 +71,8 @@ Error: Signature mismatch:
        Their variances do not agree.
        File "<phrase_9>", line 1, characters 15-39: Expected declaration
        File "<phrase_9>", line 1, characters 9-33: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (* PR#6005 *)
@@ -76,6 +88,8 @@ Error: This variant or record definition does not match that of type u
        is not the same as:
          X of int
        The type bool is not equal to the type int
+|}]
+[%%expect.type {|
 |}];;
 
 (* PR#5815 *)
@@ -86,6 +100,8 @@ module type S = sig exception Foo of int  exception Foo of bool end
 File "_", line 1, characters 42-63:
 Error: Multiple definition of the extension constructor name Foo.
        Names must be unique in a given structure or signature.
+|}]
+[%%expect.type {|
 |}];;
 
 (* PR#6410 *)
@@ -95,6 +111,8 @@ F.x
 [%%expect.error {|
 File "_", line 1, characters 0-1:
 Error: The module F is a functor, it cannot have any components
+|}]
+[%%expect.type {|
 |}];;
 
 type t = ..
@@ -105,6 +123,8 @@ File "_", line 1, characters 0-10:
   Type t/2 came from this include.
 File "_", line 1, characters 0-45:
   The class type c has no valid type if t/2 is shadowed.
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig type t += E end = struct type t += E of int end
@@ -126,6 +146,8 @@ Error: Signature mismatch:
        They have different arities.
        File "<phrase_17>", line 1, characters 25-26: Expected declaration
        File "<phrase_17>", line 1, characters 50-58: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig type t += E of char end = struct type t += E of int end
@@ -147,6 +169,8 @@ Error: Signature mismatch:
        The type int is not equal to the type char
        File "<phrase_18>", line 1, characters 25-34: Expected declaration
        File "<phrase_18>", line 1, characters 58-66: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig type t += C of int end = struct type t += E of int end
@@ -159,6 +183,8 @@ Error: Signature mismatch:
          sig type t += C of int end
        The extension constructor C is required but not provided
        File "<phrase_19>", line 1, characters 25-33: Expected declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -184,4 +210,6 @@ Error: Signature mismatch:
        The second uses inline records and the first doesn't.
        File "<phrase_20>", line 1, characters 12-28: Expected declaration
        File "<phrase_20>", line 3, characters 12-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;

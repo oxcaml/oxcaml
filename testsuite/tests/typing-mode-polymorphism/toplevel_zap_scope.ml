@@ -7,5 +7,5 @@
 
 fun x -> x
 [%%expect.type {|
-
+- : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]

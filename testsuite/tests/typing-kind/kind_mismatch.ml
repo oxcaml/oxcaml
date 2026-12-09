@@ -11,6 +11,8 @@ File "_", line 1, characters 0-29:
 Error: This variant or record definition does not match that of type T0.t
        The original is abstract, but this is a record.
 |}]
+[%%expect.type {|
+|}]
 
 type t2a = ..
 type t2b = t2a = A2 | B2
@@ -18,4 +20,6 @@ type t2b = t2a = A2 | B2
 File "_", line 1, characters 0-24:
 Error: This variant or record definition does not match that of type t2a
        The original is an extensible variant, but this is a variant.
+|}]
+[%%expect.type {|
 |}]

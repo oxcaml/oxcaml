@@ -20,15 +20,15 @@ val p : point
 
 p#get_x
 [%%expect.type {|
-
+- : int
 |}];;
 p#move 3
 [%%expect.type {|
-
+- : unit
 |}];;
 p#get_x
 [%%expect.type {|
-
+- : int
 |}];;
 
 let q = Oo.copy p
@@ -38,7 +38,7 @@ val q : point
 
 q#move 7; p#get_x, q#get_x
 [%%expect.type {|
-
+- : int * int
 |}];;
 
 class color_point x (c : string) = object
@@ -66,7 +66,7 @@ val p' : color_point
 
 p'#get_x, p'#color
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let l = [p; (p' :> point)]
@@ -84,7 +84,7 @@ val set_x : < set_x : 'a; .. > -> 'a
 |}];;
 List.map get_x l
 [%%expect.type {|
-
+- : int list
 |}];;
 
 class ref x_init = object
@@ -103,6 +103,8 @@ Error: Some type variables are unbound in this type:
              method set : 'a -> unit
            end
        The method get has type 'a where 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 
 class ref (x_init:int) = object
@@ -128,7 +130,7 @@ class ['a] ref :
 
 let r = new ref 1 in r#set 2; (r#get)
 [%%expect.type {|
-
+- : int
 |}];;
 
 class ['a] circle (c : 'a) = object
@@ -198,6 +200,8 @@ File "_", line 1, characters 27-28:
 Error: The value p has type point but an expression was expected of type
          #color_point
        The first object type has no method color
+|}]
+[%%expect.type {|
 |}];;
 let c'' = new color_circle p'
 [%%expect.type {|
@@ -206,7 +210,7 @@ val c'' : color_point color_circle
 
 (c'' :> color_point circle)
 [%%expect.type {|
-
+- : color_point circle
 |}];;
 (c'' :> point circle)
 [%%expect.error {|
@@ -220,6 +224,8 @@ Error: Type
            < center : point; move : int -> unit; set_center : point -> unit >
        Type point is not a subtype of color_point
        The first object type has no method color
+|}]
+[%%expect.type {|
 |}];;                 (* Fail *)
 fun x -> (x : color_point color_circle :> point circle)
 [%%expect.error {|
@@ -233,6 +239,8 @@ Error: Type
            < center : point; move : int -> unit; set_center : point -> unit >
        Type point is not a subtype of color_point
        The first object type has no method color
+|}]
+[%%expect.type {|
 |}];;
 
 class printable_point y = object (s)
@@ -259,7 +267,7 @@ p#print; Format.print_newline ()
 7
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 
 class printable_color_point y c = object (self)
@@ -300,7 +308,7 @@ p'#print; Format.print_newline ()
 (7, red)
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 
 class functional_point y = object
@@ -321,20 +329,20 @@ val p : functional_point
 
 p#get_x
 [%%expect.type {|
-
+- : int
 |}];;
 (p#move 3)#get_x
 [%%expect.type {|
-
+- : int
 |}];;
 p#get_x
 [%%expect.type {|
-
+- : int
 |}];;
 
 fun x -> (x :> functional_point)
 [%%expect.type {|
-
+- : #functional_point -> functional_point
 |}];;
 
 (*******************************************************************)
@@ -418,7 +426,7 @@ l1#print Format.print_int; Format.print_newline ()
 (3::10::[])
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let l2 = l1#map (fun x -> x + 1)
@@ -430,7 +438,7 @@ l2#print Format.print_int; Format.print_newline ()
 (4::11::[])
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let rec map_list f (x:'a lst) =
@@ -449,7 +457,7 @@ p1#print (fun x -> x#print); Format.print_newline ()
 ((3, red)::(10, red)::[])
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 
 (*******************************************************************)
@@ -523,7 +531,7 @@ val c : int_comparable
 |}];;
 l#add c
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let c2 = new int_comparable2 15
@@ -540,10 +548,12 @@ Error: Type
          int_comparable = < cmp : int_comparable -> int; x : int >
        Type int_comparable is not a subtype of int_comparable2
        The first object type has no method set_x
+|}]
+[%%expect.type {|
 |}];;      (* Fail : 'a comp2 is not a subtype *)
 (new sorted_list ())#add c2
 [%%expect.type {|
-
+- : unit
 |}];;
 
 class int_comparable3 (x : int) = object
@@ -569,7 +579,7 @@ val c3 : int_comparable3
 |}];;
 l#add (c3 :> int_comparable)
 [%%expect.type {|
-
+- : unit
 |}];;
 (new sorted_list ())#add c3
 [%%expect.error {|
@@ -583,6 +593,8 @@ Error: The value c3 has type
        is not compatible with type
          #comparable as 'a = < cmp : 'a -> int; .. >
        The first object type has no method setx
+|}]
+[%%expect.type {|
 |}];;   (* Error; strange message with -principal *)
 
 let sort (l : #comparable list) = List.sort (fun x -> x#cmp) l
@@ -609,14 +621,14 @@ pr l
 5 2 4 
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 pr (sort l)
 [%%expect.output {|
 2 4 5 
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 let l = [new int_comparable2 2; new int_comparable2 0]
 [%%expect.type {|
@@ -627,14 +639,14 @@ pr l
 2 0 
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 pr (sort l)
 [%%expect.output {|
 0 2 
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 
 let min (x : #comparable) y =
@@ -645,11 +657,11 @@ val min : (#comparable as 'a) -> 'a -> 'a
 
 (min (new int_comparable  7) (new int_comparable 11))#x
 [%%expect.type {|
-
+- : int
 |}];;
 (min (new int_comparable2 5) (new int_comparable2 3))#x
 [%%expect.type {|
-
+- : int
 |}];;
 
 (*******************************************************************)
@@ -754,15 +766,15 @@ class calculator :
 
 ((new calculator ())#enter 5.)#equals
 [%%expect.type {|
-
+- : float
 |}];;
 (((new calculator ())#enter 5.)#sub#enter 3.5)#equals
 [%%expect.type {|
-
+- : float
 |}];;
 ((new calculator ())#enter 5.)#add#add#equals
 [%%expect.type {|
-
+- : float
 |}];;
 
 class calculator () = object (self)
@@ -794,15 +806,15 @@ class calculator :
 
 ((new calculator ())#enter 5.)#equals
 [%%expect.type {|
-
+- : float
 |}];;
 (((new calculator ())#enter 5.)#sub#enter 3.5)#equals
 [%%expect.type {|
-
+- : float
 |}];;
 ((new calculator ())#enter 5.)#add#add#equals
 [%%expect.type {|
-
+- : float
 |}];;
 
 class calculator arg acc = object (self)
@@ -864,13 +876,13 @@ val calculator : calculator
 
 (calculator#enter 5.)#equals
 [%%expect.type {|
-
+- : float
 |}];;
 ((calculator#enter 5.)#sub#enter 3.5)#equals
 [%%expect.type {|
-
+- : float
 |}];;
 (calculator#enter 5.)#add#add#equals
 [%%expect.type {|
-
+- : float
 |}];;

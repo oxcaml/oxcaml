@@ -48,3 +48,5 @@ File "_", line 1, characters 37-36:
 Error: This definition has type 'c. 'c -> 'c which is less general than
          'a 'b. 'a -> 'b
 |}]
+[%%expect.type {|
+|}]

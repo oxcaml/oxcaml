@@ -29,6 +29,8 @@ Error: The value bar is nonportable
          because it is used inside the function at file "<phrase_0>", lines 8-9, characters 25-25
          which is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 
 module M = struct
@@ -48,6 +50,8 @@ Error: The value bar is nonportable
        However, the value bar highlighted is expected to be portable
          because it is used inside the function at file "<phrase_1>", line 5, characters 25-47
          which is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -85,4 +89,6 @@ Error: Signature mismatch:
        However, the second is portable.
        File "<phrase_2>", line 1, characters 4-38: Expected declaration
        File "<phrase_2>", line 7, characters 8-11: Actual declaration
+|}]
+[%%expect.type {|
 |}]

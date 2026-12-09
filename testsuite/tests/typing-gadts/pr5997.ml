@@ -28,7 +28,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Eq
 |}]
 [%%expect.type {|
-
+- : bool
 |}];;
 
 module U = struct type t = {x : int} end;;
@@ -48,5 +48,5 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Eq
 |}]
 [%%expect.type {|
-
+- : bool
 |}];;

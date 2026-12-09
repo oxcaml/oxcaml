@@ -14,7 +14,6 @@ let () =
   unbox_unit ();
   ()
 [%%expect.type {|
-
 |}]
 
 type unit_u : void mod everything
@@ -52,6 +51,8 @@ Error: The layout of type bad is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (* With-bounds for all-void variants *)
 
@@ -70,11 +71,15 @@ File "_", line 1, characters 0-65:
 Error: This type definition does not satisfy its kind annotation immediate,
        because key is not mod global many stateless immutable.
 |}]
+[%%expect.type {|
+|}]
 type bad : immediate = A of #(unit_u * key r) [@immediate_all_void_constructor]
 [%%expect.error {|
 File "_", line 1, characters 0-79:
 Error: This type definition does not satisfy its kind annotation immediate,
        because key is not mod global many stateless immutable.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -106,6 +111,8 @@ Error: This type definition does not satisfy its kind annotation
          immediate with v1,
        because v2 is not mod global many stateless immutable.
 |}]
+[%%expect.type {|
+|}]
 
 type vme : void
 type t : value mod external_ = A of vme [@immediate_all_void_constructor]
@@ -134,6 +141,8 @@ let set (A r) = r.x <- #()
 File "_", line 1, characters 16-26:
 Error: The record field x is not mutable
 |}]
+[%%expect.type {|
+|}]
 
 type t : immutable_data = { mutable x : unit# }
 [%%expect.error {|
@@ -141,6 +150,8 @@ File "_", line 1, characters 0-47:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because mutable fields are not mod immutable.
+|}]
+[%%expect.type {|
 |}]
 
 module Bad : sig type t : immutable_data end = struct
@@ -164,6 +175,8 @@ Error: Signature mismatch:
        File "<phrase_31>", line 1, characters 17-40: Expected declaration
        File "<phrase_31>", line 1, characters 2-37: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* An abstract void field contributes with-bounds despite occupying no space. *)
 
@@ -180,6 +193,8 @@ Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because key is not mod forkable unyielding many stateless immutable.
 |}]
+[%%expect.type {|
+|}]
 
 type bad : immutable_data = A of { x : key }
 [%%expect.error {|
@@ -187,6 +202,8 @@ File "_", line 1, characters 0-44:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because key is not mod forkable unyielding many stateless immutable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Refining a generic field to void preserves mutability. *)
@@ -199,6 +216,8 @@ Error: The kind of type unit# generic is mutable_data
          because of the definition of generic at file "<phrase_36>", line 1, characters 0-49.
        But the kind of type unit# generic must be a subkind of immutable_data
          because of the definition of bad at file "<phrase_37>", line 1, characters 0-41.
+|}]
+[%%expect.type {|
 |}]
 
 (* [void] in arrays is not yet allowed *)

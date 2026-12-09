@@ -18,5 +18,4 @@ type (_, _) eq = Refl : ('a, 'a) eq
 let () =
   let (Refl : (bool X.t, bool t) eq) as t = Obj.magic  () in ignore t
 [%%expect.type {|
-
 |}]

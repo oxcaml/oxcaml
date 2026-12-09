@@ -63,6 +63,8 @@ Error: This type tup should be an instance of type ('a : any mod external_)
        But the kind of tup must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
 |}]
+[%%expect.type {|
+|}]
 
 (* Kind aliases *)
 
@@ -126,6 +128,8 @@ Error: This type X.t should be an instance of type ('a : any mod external_)
        But the kind of X.t must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
 |}]
+[%%expect.type {|
+|}]
 
 (* ...but a kind alias in a signature resolves to its manifest *)
 
@@ -159,6 +163,8 @@ Error: This type t_any should be an instance of type ('a : any mod external_)
        But the kind of t_any must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
 |}]
+[%%expect.type {|
+|}]
 
 type pa : bits8 & any
 type bad_pa = pa require_external
@@ -169,6 +175,8 @@ Error: This type pa should be an instance of type ('a : any mod external_)
          because of the definition of pa at file "<phrase_26>", line 1, characters 0-21.
        But the kind of pa must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+|}]
+[%%expect.type {|
 |}]
 
 (* For a kind that crosses externality due to its layout despite its with-bound,
@@ -246,6 +254,8 @@ Error: This type np64 should be an instance of type ('a : any mod external_)
        But the kind of np64 must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
 |}]
+[%%expect.type {|
+|}]
 
 (* Products *)
 
@@ -275,6 +285,8 @@ Error: This type vv should be an instance of type ('a : any mod external_)
        But the kind of vv must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
 |}]
+[%%expect.type {|
+|}]
 
 type anp : any non_pointer
 type bad_any_np = anp require_external
@@ -285,6 +297,8 @@ Error: This type anp should be an instance of type ('a : any mod external_)
          because of the definition of anp at file "<phrase_50>", line 1, characters 0-26.
        But the kind of anp must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+|}]
+[%%expect.type {|
 |}]
 
 (* Similarly, [non_pointer] abstract kinds are not [mod external_], since [k]
@@ -305,6 +319,8 @@ Error: This type X.t should be an instance of type ('a : any mod external_)
          because of the definition of t at file "<phrase_52>", line 3, characters 4-26.
        But the kind of X.t must be a subkind of any mod external_
          because of the definition of require_external at file "<phrase_0>", line 1, characters 0-46.
+|}]
+[%%expect.type {|
 |}]
 
 (* We don't print [mod external_] implied by [non_pointer], nor [mod external64]

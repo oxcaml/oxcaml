@@ -14,6 +14,8 @@ Error: The layout of type t_vn is value_or_null
        But the layout of type t_vn must be a sublayout of value
          because of the definition of q_v at file "<phrase_1>", line 1, characters 0-23.
 |}]
+[%%expect.type {|
+|}]
 
 (* any is not a sublayout of any mod separable *)
 type t_any : any
@@ -24,6 +26,8 @@ Error: The layout of type t_any is any
          because of the definition of t_any at file "<phrase_2>", line 1, characters 0-16.
        But the layout of type t_any must be a sublayout of any separable
          because of the definition of q_any_sep at file "<phrase_3>", line 1, characters 0-42.
+|}]
+[%%expect.type {|
 |}]
 
 (* any mod separable is a sublayout of any *)
@@ -49,6 +53,8 @@ Error: The layout of type t_vn2 is value_or_null
          because of the definition of t_vn2 at file "<phrase_8>", line 1, characters 0-26.
        But the layout of type t_vn2 must be a sublayout of any separable
          because of the definition of q_sep2 at file "<phrase_9>", line 1, characters 0-39.
+|}]
+[%%expect.type {|
 |}]
 
 (* bits64 is a sublayout of any mod separable *)

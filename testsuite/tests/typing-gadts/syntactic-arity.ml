@@ -25,7 +25,7 @@ Fatal error: exception Assert_failure("<phrase_2>", 0, 50)
 [Process exit 2]
 |}]
 [%%expect.type {|
-
+- : nothing
 |}];;
 
 (* Notably you can't give [x] non-arrow types; that would be unsound *)
@@ -35,6 +35,8 @@ File "_", line 1, characters 14-21:
 Error: This expression has type 'a -> 'b
        but an expression was expected of type string
 Hint: This function application is partial, maybe some arguments are missing.
+|}]
+[%%expect.type {|
 |}];;
 
 (* And the fully polymorphic definition is rejected. *)
@@ -49,6 +51,8 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           fun ... gadt_pat -> fun ...
           where gadt_pat is the pattern with the GADT constructor that
           introduces the local type equation on a.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Workaround 1: no GADT in default argument pattern *)
@@ -107,6 +111,8 @@ Error: The syntactic arity of the function doesn't match the type constraint:
 File "_", line 1, characters 6-38:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Neq
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -128,6 +134,8 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           fun ... gadt_pat -> fun ...
           where gadt_pat is the pattern with the GADT constructor that
           introduces the local type equation on a.
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -144,4 +152,6 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           fun ... gadt_pat -> fun ...
           where gadt_pat is the pattern with the GADT constructor that
           introduces the local type equation on a.
+|}]
+[%%expect.type {|
 |}];;

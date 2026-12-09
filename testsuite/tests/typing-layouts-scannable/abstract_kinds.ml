@@ -4,38 +4,54 @@
 *)
 
 type ('a : any non_pointer) require_non_pointer
+[%%expect.type {|
+|}]
 
 type ('a : any non_null) require_non_null
+[%%expect.type {|
+|}]
 
 (* [non_pointer] works on kind constructor when it's concrete *)
 kind_ k = value
 type t : k non_pointer
 type check = t require_non_pointer
+[%%expect.type {|
+|}]
 
 (* As well as abstract *)
 kind_ k
 type t : k non_pointer
 type check = t require_non_pointer
+[%%expect.type {|
+|}]
 
 (* [mod non_pointer] works the same *)
 kind_ k2
 type t2 : k2 mod non_pointer
 type check2 = t2 require_non_pointer
+[%%expect.type {|
+|}]
 
 (* [non_null] works on kind constructor when it's concrete *)
 kind_ kn = value_or_null
 type tn : kn non_null
 type checkn = tn require_non_null
+[%%expect.type {|
+|}]
 
 (* As well as abstract *)
 kind_ kn
 type tn : kn non_null
 type checkn = tn require_non_null
+[%%expect.type {|
+|}]
 
 (* [mod non_null] works the same *)
 kind_ kn2
 type tn2 : kn2 mod non_null
 type checkn2 = tn2 require_non_null
+[%%expect.type {|
+|}]
 
 (* Separate scannable axis and k constraints combine *)
 module type S = sig
@@ -45,6 +61,8 @@ module type S = sig
   type ('a : any) ab = 'a a * 'a b
   val f : ('a : k mod separable). 'a a -> 'a b
 end
+[%%expect.type {|
+|}]
 
 (* Same as above, but the scannable axis constraint is less than
    the universally quantified kind
@@ -61,32 +79,54 @@ Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k non_float
          because of the definition of a at file "<phrase_21>", line 2, characters 2-28.
 |}]
+[%%expect.type {|
+|}]
 
 (* Substitution *)
 module type S_float64 = S with kind_ k = float64
+[%%expect.type {|
+|}]
 
 module type S_value = S with kind_ k = value
+[%%expect.type {|
+|}]
 
 module type S_any = S with kind_ k = any
+[%%expect.type {|
+|}]
 
 kind_ k2
 module type S_k2 = S with kind_ k = k2
+[%%expect.type {|
+|}]
 
 kind_ k2 = value non_float
 module type S_k2 = S with kind_ k = k2
+[%%expect.type {|
+|}]
 
 (* Destructive substitution *)
 module type S_float64 = S with kind_ k := float64
+[%%expect.type {|
+|}]
 
 module type S_value = S with kind_ k := value
+[%%expect.type {|
+|}]
 
 module type S_any = S with kind_ k := any
+[%%expect.type {|
+|}]
 
 kind_ k2
 module type S_k2 = S with kind_ k := k2
+[%%expect.type {|
+|}]
 
 kind_ k2 = value non_float
 module type S_k2 = S with kind_ k := k2
+[%%expect.type {|
+|}]
 
 (* Abstract kind has a lower scannable axis *)
 module type S = sig
@@ -96,6 +136,8 @@ module type S = sig
   type ('a : any) ab = 'a a * 'a b
   val f : ('a : k mod non_float non_null). 'a a -> 'a b
 end
+[%%expect.type {|
+|}]
 
 (* [any] has a lower scannable axis *)
 module type S = sig
@@ -105,6 +147,8 @@ module type S = sig
   type ('a : any) ab = 'a a * 'a b
   val f : ('a : k mod non_float non_null). 'a a -> 'a b
 end
+[%%expect.type {|
+|}]
 
 (* Scannable axes accumulate through a chain of kind aliases. *)
 kind_ k
@@ -118,6 +162,8 @@ File "_", line 1, characters 0-22:
 |}]
 kind_ k2 = k mod separable
 kind_ k3 = k2 mod non_null
+[%%expect.type {|
+|}]
 
 (* Two Kconstrs with the same path but different sa are incomparable on an
    abstract kind: neither [k mod non_null] nor [k mod separable] refines the
@@ -133,6 +179,8 @@ Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k separable non_null
          because of the definition of a at file "<phrase_42>", line 1, characters 2-30.
 |}]
+[%%expect.type {|
+|}]
 
 (* Recursive jkind cycle reporting *)
 module rec M : sig
@@ -145,6 +193,8 @@ File "_", lines 1-4, characters 0-3:
 Error: The kind M.k is cyclic:
          M.k = M.k separable
 |}]
+[%%expect.type {|
+|}]
 
 module rec M : sig
   kind_ k = M.k separable mod global
@@ -156,4 +206,6 @@ File "_", lines 1-4, characters 0-3:
 Error: The kind M.k is cyclic:
          M.k = M.k separable mod global,
          M.k separable mod global contains M.k
+|}]
+[%%expect.type {|
 |}]

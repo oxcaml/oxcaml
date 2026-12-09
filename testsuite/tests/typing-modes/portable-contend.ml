@@ -30,6 +30,8 @@ Error: This value is contended
        but is expected to be corrupted or uncontended
          because its mutable field a is being written.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (r @ contended) = r.a
 [%%expect.error {|
@@ -37,6 +39,8 @@ File "_", line 1, characters 26-27:
 Error: This value is contended
        but is expected to be shared or uncontended
          because its mutable field a is being read.
+|}]
+[%%expect.type {|
 |}]
 
 let foo (r @ contended) = {r with a = best_bytes ()}
@@ -51,6 +55,8 @@ Error: This value is contended
        but is expected to be shared or uncontended
          because its mutable field a is being read.
 |}]
+[%%expect.type {|
+|}]
 
 (* Writing to a mutable field in a shared record is rejected *)
 let foo (r @ shared) = r.a <- 42
@@ -59,6 +65,8 @@ File "_", line 1, characters 23-24:
 Error: This value is shared
        but is expected to be corrupted or uncontended
          because its mutable field a is being written.
+|}]
+[%%expect.type {|
 |}]
 
 (* reading mutable field from shared record is fine *)
@@ -110,6 +118,8 @@ Error: This value is contended
        but is expected to be shared or uncontended
          because its mutable field a is being read.
 |}]
+[%%expect.type {|
+|}]
 
 let read_mutable_from_contended_implicit (r : r# @ contended) = r.#a
 [%%expect.error {|
@@ -117,6 +127,8 @@ File "_", line 1, characters 64-65:
 Error: This value is contended
        but is expected to be shared or uncontended
          because its mutable field a is being read.
+|}]
+[%%expect.type {|
 |}]
 
 let update_overriding_mutable_from_contended (r : unboxed_r @ contended) =
@@ -136,6 +148,8 @@ Error: This value is contended
        but is expected to be shared or uncontended
          because its mutable field a is being read.
 |}]
+[%%expect.type {|
+|}]
 
 let update_keeping_mutable_from_contended_implicit (r : r# @ contended) =
   #{ r with b = best_bytes () }
@@ -144,6 +158,8 @@ File "_", line 1, characters 5-6:
 Error: This value is contended
        but is expected to be shared or uncontended
          because its mutable field a is being read.
+|}]
+[%%expect.type {|
 |}]
 
 (* reading mutable field from shared unboxed record is fine *)
@@ -206,6 +222,8 @@ Error: This value is corruptible
          because its mutable field a is being written.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* Closing over reading mutable field gives shareable *)
 let foo () =
@@ -220,6 +238,8 @@ Error: This value is shareable
          which is expected to be shared or uncontended
          because its mutable field a is being read.
        However, the highlighted expression is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Closing over reading and writing mutable field gives nonportable *)
@@ -251,6 +271,8 @@ Error: Signature mismatch:
        File "<phrase_38>", line 1, characters 2-36: Expected declaration
        File "<phrase_38>", line 4, characters 6-9: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* For completeness: the error we get for shareable *)
 module _ : sig
@@ -277,6 +299,8 @@ Error: Signature mismatch:
        However, the second is portable.
        File "<phrase_39>", line 1, characters 2-36: Expected declaration
        File "<phrase_39>", line 4, characters 6-9: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* For completeness: the error we get for corruptible *)
@@ -305,6 +329,8 @@ Error: Signature mismatch:
        File "<phrase_40>", line 1, characters 2-36: Expected declaration
        File "<phrase_40>", line 4, characters 6-9: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Closing over reading mutable field from shared value is shareable *)
 let foo (r @ shared) =
@@ -318,6 +344,8 @@ Error: This value is shareable
          which is expected to be shared or uncontended
          because its mutable field a is being read.
        However, the highlighted expression is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Closing over reading immutable field is OK *)
@@ -338,10 +366,14 @@ let foo (r @ contended) = Array.set r 42 (best_bytes ())
 File "_", line 1, characters 36-37:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 let foo (r @ contended) = Array.get r 42
 [%%expect.error {|
 File "_", line 1, characters 36-37:
 Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 let foo (r @ contended) =
     match r with
@@ -352,12 +384,16 @@ Error: This value is contended
        but is expected to be shared or uncontended
          because its array elements is being read.
 |}]
+[%%expect.type {|
+|}]
 (* CR modes: Error message should mention array, not record. *)
 
 let foo (r @ shared) = Array.set r 42 (best_bytes ())
 [%%expect.error {|
 File "_", line 1, characters 33-34:
 Error: This value is shared but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* The signature of Array.get could be generalized to expect shared rather than
@@ -368,6 +404,8 @@ let foo (r @ shared) = Array.get r 42
 [%%expect.error {|
 File "_", line 1, characters 33-34:
 Error: This value is shared but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* Reading from a shared array is fine *)
@@ -392,6 +430,8 @@ Error: This value is nonportable
          which is expected to be uncontended.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* Closing over read gives nonportable *)
 let foo () =
@@ -405,6 +445,8 @@ Error: This value is nonportable
          because it contains a usage (of the value r at file "<phrase_50>", line 2, characters 27-28)
          which is expected to be uncontended.
        However, the highlighted expression is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Closing over Array.length doesn't force nonportable; but that needs a
@@ -454,6 +496,8 @@ Error: This value is nonportable
          which is nonportable.
        However, the highlighted expression is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* closing over nonportable gives nonportable *)
 let foo : 'a @ nonportable contended -> (unit -> unit) @ portable = fun a () -> ()
@@ -461,6 +505,8 @@ let foo : 'a @ nonportable contended -> (unit -> unit) @ portable = fun a () -> 
 File "_", line 1, characters 68-82:
 Error: This function when partially applied returns a value which is nonportable,
        but expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* closing over an uncontended use of a variable gives nonportable *)
@@ -476,6 +522,8 @@ Error: The pattern is contended
          because it is used inside the function at file "<phrase_57>", line 1, characters 67-96
          which is expected to be portable.
        However, the pattern highlighted is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* closing over an uncontended variable without using it can be portable *)
@@ -498,6 +546,8 @@ Error: The pattern is contended
          which is expected to be portable.
        However, the pattern highlighted is expected to be shared or uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 (* closing over a shared variable without using it can be portable *)
 let foo : 'a @ shared portable -> (unit -> unit) @ portable = fun a () -> ()
@@ -519,6 +569,8 @@ Error: The pattern is contended
          which is expected to be portable.
        However, the pattern highlighted is expected to be corrupted or uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 (* closing over corrupted without using it can be portable *)
 let foo : 'a @ corrupted portable -> (unit -> unit) @ portable = fun a () -> ()
@@ -532,12 +584,16 @@ File "_", line 1, characters 106-119:
 Error: This expression has type bytes but an expression was expected of type
          string
 |}]
+[%%expect.type {|
+|}]
 
 let foo : ('a @ contended portable -> (string -> string) @ portable) @ uncontended portable = fun a b -> best_bytes ()
 [%%expect.error {|
 File "_", line 1, characters 105-118:
 Error: This expression has type bytes but an expression was expected of type
          string
+|}]
+[%%expect.type {|
 |}]
 
 (* immediates crosses portability and contention *)
@@ -581,6 +637,8 @@ let foo (r @ contended) = Iarray.get r 42
 File "_", line 1, characters 37-38:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 (* CR zqian: add portable/uncontended modality and test. *)
 
@@ -592,11 +650,15 @@ let foo (x @ corrupted) = (x : @ shared)
 File "_", line 1, characters 27-28:
 Error: This value is corrupted but is expected to be shared or uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ shared) = (x : @ corrupted)
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: This value is shared but is expected to be corrupted or uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* corrupted submodes to contended *)
@@ -625,6 +687,8 @@ Error: This value is corrupted
        but is expected to be shared or uncontended
          because its mutable field a is being read.
 |}]
+[%%expect.type {|
+|}]
 
 (* Reading an immutable field from a corrupted record is fine *)
 let foo (r @ corrupted) = r.b
@@ -640,11 +704,15 @@ let foo (x @ corruptible) = (x : @ shareable)
 File "_", line 1, characters 29-30:
 Error: This value is corruptible but is expected to be shareable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ shareable) = (x : @ corruptible)
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This value is shareable but is expected to be corruptible.
+|}]
+[%%expect.type {|
 |}]
 
 (* portable submodes to corruptible *)
@@ -669,6 +737,8 @@ Error: This value is contended
        However, the highlighted expression is expected to be corrupted or uncontended
          because its mutable field a is being written.
 |}]
+[%%expect.type {|
+|}]
 
 (* A corruptible function closes over corrupted values *)
 let foo (x @ contended) = (fun () -> x.a <- best_bytes () : @ corruptible)
@@ -677,6 +747,8 @@ File "_", line 1, characters 37-38:
 Error: This value is contended
        but is expected to be corrupted or uncontended
          because its mutable field a is being written.
+|}]
+[%%expect.type {|
 |}]
 
 (* TESTING implication: write implies corrupted *)
@@ -808,6 +880,8 @@ Error: This value is shared
          because it is the field shared (with some modality) of the record at file "<phrase_112>", line 1, characters 6-20.
        However, the highlighted expression is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let f { shared = x } = (x : @ shared)
 [%%expect.type {|
@@ -820,6 +894,8 @@ File "_", line 1, characters 24-25:
 Error: This value is shared
          because it is the field shared (with some modality) of the record at file "<phrase_114>", line 1, characters 6-20.
        However, the highlighted expression is expected to be corrupted or uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 let f { shared = x } = (x : @ contended)
@@ -834,6 +910,8 @@ Error: This value is corrupted
          because it is the field corrupted (with some modality) of the record at file "<phrase_116>", line 1, characters 6-23.
        However, the highlighted expression is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let f { corrupted = x } = (x : @ shared)
 [%%expect.error {|
@@ -841,6 +919,8 @@ File "_", line 1, characters 27-28:
 Error: This value is corrupted
          because it is the field corrupted (with some modality) of the record at file "<phrase_117>", line 1, characters 6-23.
        However, the highlighted expression is expected to be shared or uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 let f { corrupted = x } = (x : @ corrupted)
@@ -860,6 +940,8 @@ Error: This value is contended
          because it is the field contended (with some modality) of the record at file "<phrase_120>", line 1, characters 6-23.
        However, the highlighted expression is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let f { contended = x } = (x : @ shared)
 [%%expect.error {|
@@ -868,6 +950,8 @@ Error: This value is contended
          because it is the field contended (with some modality) of the record at file "<phrase_121>", line 1, characters 6-23.
        However, the highlighted expression is expected to be shared or uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let f { contended = x } = (x : @ corrupted)
 [%%expect.error {|
@@ -875,6 +959,8 @@ File "_", line 1, characters 27-28:
 Error: This value is contended
          because it is the field contended (with some modality) of the record at file "<phrase_122>", line 1, characters 6-23.
        However, the highlighted expression is expected to be corrupted or uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 let f { contended = x } = (x : @ contended)
@@ -919,6 +1005,8 @@ Error: This value is nonportable
        but is expected to be shareable
          because it is the field shareable (with some modality) of the record at file "<phrase_132>", line 1, characters 26-43.
 |}]
+[%%expect.type {|
+|}]
 
 let f (x @ shareable) = { shareable = x }
 [%%expect.type {|
@@ -931,6 +1019,8 @@ File "_", line 1, characters 40-41:
 Error: This value is corruptible
        but is expected to be shareable
          because it is the field shareable (with some modality) of the record at file "<phrase_134>", line 1, characters 26-43.
+|}]
+[%%expect.type {|
 |}]
 
 let f (x @ portable) = { shareable = x }
@@ -945,6 +1035,8 @@ Error: This value is nonportable
        but is expected to be corruptible
          because it is the field corruptible (with some modality) of the record at file "<phrase_136>", line 1, characters 26-45.
 |}]
+[%%expect.type {|
+|}]
 
 let f (x @ shareable) = { corruptible = x }
 [%%expect.error {|
@@ -952,6 +1044,8 @@ File "_", line 1, characters 40-41:
 Error: This value is shareable
        but is expected to be corruptible
          because it is the field corruptible (with some modality) of the record at file "<phrase_137>", line 1, characters 24-43.
+|}]
+[%%expect.type {|
 |}]
 
 let f (x @ corruptible) = { corruptible = x }
@@ -971,6 +1065,8 @@ Error: This value is nonportable
        but is expected to be portable
          because it is the field portable (with some modality) of the record at file "<phrase_140>", line 1, characters 26-42.
 |}]
+[%%expect.type {|
+|}]
 
 let f (x @ shareable) = { portable = x }
 [%%expect.error {|
@@ -979,6 +1075,8 @@ Error: This value is shareable
        but is expected to be portable
          because it is the field portable (with some modality) of the record at file "<phrase_141>", line 1, characters 24-40.
 |}]
+[%%expect.type {|
+|}]
 
 let f (x @ corruptible) = { portable = x }
 [%%expect.error {|
@@ -986,6 +1084,8 @@ File "_", line 1, characters 39-40:
 Error: This value is corruptible
        but is expected to be portable
          because it is the field portable (with some modality) of the record at file "<phrase_142>", line 1, characters 26-42.
+|}]
+[%%expect.type {|
 |}]
 
 let f (x @ portable) = { portable = x }

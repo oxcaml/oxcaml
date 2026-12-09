@@ -14,7 +14,6 @@ end : sig
   val eval : 'a expr @ once -> 'a eval
 end)
 [%%expect.type {|
-
 |}]
 
 let f x = eval x
@@ -22,17 +21,23 @@ let f x = eval x
 File "_", line 1, characters 10-14:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 
 let f (x : <[int]> expr) = eval x
 [%%expect.error {|
 File "_", line 1, characters 27-31:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 
 let f x : int = eval x
 [%%expect.error {|
 File "_", line 1, characters 16-20:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 (** Unification **)
@@ -43,11 +48,15 @@ let f x : int = eval x
 File "_", line 1, characters 16-20:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 
 let f x : int list = eval x
 [%%expect.error {|
 File "_", line 1, characters 21-25:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 let f x : 'a list = eval x
@@ -55,11 +64,15 @@ let f x : 'a list = eval x
 File "_", line 1, characters 20-24:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 
 let f (type t) x : t = eval x
 [%%expect.error {|
 File "_", line 1, characters 23-27:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 (* Arrows *)
@@ -68,10 +81,14 @@ let f x : string -> int = eval x
 File "_", line 1, characters 26-30:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 let f x : 'a -> 'b = eval x
 [%%expect.error {|
 File "_", line 1, characters 21-25:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 (* Tuples *)
@@ -80,10 +97,14 @@ let f x : int * string = eval x
 File "_", line 1, characters 25-29:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 let f x : 'a * 'b = eval x
 [%%expect.error {|
 File "_", line 1, characters 20-24:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 (* Unboxed tuples *)
@@ -97,6 +118,8 @@ File "_", line 1, characters 23-35:
 Error: This expression has type 'c eval
        but an expression was expected of type #('a * 'b)
 |}]
+[%%expect.type {|
+|}]
 
 (* Objects *)
 let f x : <a: int; b: string> = eval x
@@ -104,10 +127,14 @@ let f x : <a: int; b: string> = eval x
 File "_", line 1, characters 32-36:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 let f x : <a: int; b: string; ..> = eval x
 [%%expect.error {|
 File "_", line 1, characters 36-40:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 (* Polymorphic variants *)
@@ -116,15 +143,21 @@ let f x : [ `A of int | `B of string | `C ] = eval x
 File "_", line 1, characters 46-50:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 let f x : [> `A of int | `B of string | `C ] = eval x
 [%%expect.error {|
 File "_", line 1, characters 47-51:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 let f x : [< `A of int | `B of string | `C ] = eval x
 [%%expect.error {|
 File "_", line 1, characters 47-51:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 (* Quantifiers *)
@@ -133,12 +166,16 @@ let f x : ('a. 'a -> 'a) -> int = eval x
 File "_", line 1, characters 34-38:
 Error: Unbound value eval
 |}]
+[%%expect.type {|
+|}]
 
 (* Package types *)
 let f x : (module Map.OrderedType with type t = int) -> unit = eval x
 [%%expect.error {|
 File "_", line 1, characters 63-67:
 Error: Unbound value eval
+|}]
+[%%expect.type {|
 |}]
 
 (** Subsumption **)
@@ -172,6 +209,8 @@ Error: Signature mismatch:
        File "<phrase_24>", line 3, characters 2-17: Expected declaration
        File "<phrase_24>", line 1, characters 2-17: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* should pass: [eval] is surjective *)
 module F (M : sig
@@ -191,6 +230,8 @@ Error: Signature mismatch:
        File "<phrase_25>", line 3, characters 2-12: Expected declaration
        File "<phrase_25>", line 1, characters 2-17: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* should fail *)
 module F (M : sig
@@ -209,4 +250,6 @@ Error: Signature mismatch:
        The type int is not compatible with the type 'a eval
        File "<phrase_26>", line 3, characters 2-17: Expected declaration
        File "<phrase_26>", line 1, characters 2-13: Actual declaration
+|}]
+[%%expect.type {|
 |}]

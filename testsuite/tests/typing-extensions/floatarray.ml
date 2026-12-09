@@ -24,7 +24,7 @@ val f : floatarray @ local -> float
 
 let _ = f [|1.|]
 [%%expect.type {|
-
+- : float
 |}]
 
 (* Does not work without the annotation *)
@@ -34,6 +34,8 @@ let f a = match a with [|_|] -> Float.Array.length a | _ -> assert false
 File "_", line 1, characters 51-52:
 Error: The value a has type 'a array but an expression was expected of type
          Float.Array.t = floatarray
+|}]
+[%%expect.type {|
 |}]
 
 type s = floatarray

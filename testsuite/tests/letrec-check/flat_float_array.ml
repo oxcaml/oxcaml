@@ -35,6 +35,8 @@ let f z = let rec x = [| y; z |] and y = z in x
 File "_", line 1, characters 22-32:
 Error: This kind of expression is not allowed as right-hand side of let rec
 |}]
+[%%expect.type {|
+|}]
 
 (* In this test, `z` is known to be a float, so a float array will be
    created. When the flat-float-array optimization is active, the
@@ -44,6 +46,8 @@ let f (z: float) = let rec x = [| y; z |] and y = z in x
 [%%expect.error {|
 File "_", line 1, characters 31-41:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}]
 
 (* PR #14993: on 32-bit systems, doubles and addresses are different

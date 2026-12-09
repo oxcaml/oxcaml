@@ -14,6 +14,8 @@ end;;
 
 module F(X:sig end) = struct type u = .. type t += Gamma type u += Gamme end;;
 module X = struct end
+[%%expect.type {|
+|}]
 
 let x: t = Alph
 [%%expect.error {|
@@ -22,6 +24,8 @@ Error: This variant expression is expected to have type t
        There is no constructor Alph within type t
 Hint:             Did you mean Aleph or Alpha?
 |}]
+[%%expect.type {|
+|}]
 
 open M;;
 let y : w = Alha
@@ -29,12 +33,16 @@ let y : w = Alha
 File "_", line 1, characters 8-9:
 Error: Unbound type constructor w
 |}]
+[%%expect.type {|
+|}]
 
 let z: t = Bet
 [%%expect.error {|
 File "_", line 1, characters 11-14:
 Error: This variant expression is expected to have type t
        There is no constructor Bet within type t
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -45,6 +53,8 @@ let g = (Gamm:t)
 File "_", line 1, characters 9-13:
 Error: This variant expression is expected to have type t
        There is no constructor Gamm within type t
+|}]
+[%%expect.type {|
 |}];;
 
 raise Not_Found
@@ -53,6 +63,8 @@ File "_", line 1, characters 6-15:
 Error: This variant expression is expected to have type exn
        There is no constructor Not_Found within type exn
 Hint:             Did you mean Not_found?
+|}]
+[%%expect.type {|
 |}]
 
 (** Aliasing *)
@@ -75,6 +87,8 @@ File "_", line 1, characters 12-15:
 Error: This variant expression is expected to have type r
        There is no constructor Foo within type r
 |}]
+[%%expect.type {|
+|}]
 
 (** Closed open extensible type support *)
 
@@ -88,8 +102,12 @@ end;;
 open M;;
 
 type exn += Aleph
+[%%expect.type {|
+|}]
 
 let x : t = Aleph
+[%%expect.type {|
+|}]
 
 module F(X: sig type t = .. end ) = struct type X.t+= Beth end
 module X = struct type t = .. end
@@ -100,6 +118,8 @@ let x : X.t = Beth
 File "_", line 1, characters 14-18:
 Error: This variant expression is expected to have type X.t
        There is no constructor Beth within type X.t
+|}]
+[%%expect.type {|
 |}]
 
 (** Aliasing *)
@@ -115,6 +135,8 @@ Error: This variant expression is expected to have type P.p
        There is no constructor Alha within type x
 Hint:             Did you mean Alpha?
 |}]
+[%%expect.type {|
+|}]
 
 module M = struct type t = .. type t += T end
 module N = struct type s = M.t end
@@ -123,6 +145,8 @@ let y: N.s = T
 File "_", line 1, characters 13-14:
 Error: This variant expression is expected to have type N.s
        There is no constructor T within type M.t
+|}]
+[%%expect.type {|
 |}]
 
 (** Pattern matching *)
@@ -140,6 +164,8 @@ type u = A | B
 module M = struct type y = .. type y+= A|B end
 open M
 let f: x -> int = function A -> 1 | B -> 2 | _ -> 0
+[%%expect.type {|
+|}]
 
 (** Local exception *)
 let x =
@@ -151,12 +177,16 @@ Error: This variant expression is expected to have type exn
        There is no constructor Locl within type exn
 Hint:             Did you mean Local?
 |}]
+[%%expect.type {|
+|}]
 
 let x =
   let exception Local in
   let module M = struct type t = .. type t+= Local end in
   let open M in
   (Local:exn)
+[%%expect.type {|
+|}]
 
 (** Path capture *)
 module M = struct type t = .. type t += T end
@@ -170,6 +200,8 @@ File "_", line 1, characters 10-11:
 Error: This variant expression is expected to have type M/2.t
        There is no constructor T within type M/2.t
 |}]
+[%%expect.type {|
+|}]
 
 (** Amniguity warning *)
 [@@@warning "+41"];;
@@ -179,6 +211,8 @@ type t += Unique
 module M = struct type s = .. type s+= Unique end open M
 type b = Unique
 let x = Unique
+[%%expect.type {|
+|}]
 
 (* Optional argument defaults *)
 module M = struct
@@ -188,3 +222,5 @@ end;;
 let f1 ?(x : M.t = A) () = ();;
 let f2 ?x:(_ : M.t = A) () = ();;
 let f3 ?x:((_ : M.t) = A) () = ()
+[%%expect.type {|
+|}]

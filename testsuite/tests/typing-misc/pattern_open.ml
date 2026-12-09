@@ -18,7 +18,6 @@ module N = struct
 end
 open N
 [%%expect.type {|
-
 |}]
 
 let f M.{ x=B C } y  = M.C,y;;
@@ -40,7 +39,6 @@ let f2 = function
 (* () constructor *)
 let M.() = ()
 [%%expect.type {|
-
 |}]
 
 (* Pattern open separation*)
@@ -78,7 +76,6 @@ let () =
 Right value K.x
 |}]
 [%%expect.type {|
-
 |}]
 
 module Exterior = struct
@@ -143,7 +140,6 @@ Right function print
 Right function print
 |}]
 [%%expect.type {|
-
 |}]
 (* existential type *)
 module Existential = struct
@@ -177,17 +173,23 @@ let test_separation = function
 File "_", line 1, characters 27-30:
 Error: Unbound constructor Sep
 |}]
+[%%expect.type {|
+|}]
 let test_separation_2 = function
   | S.(Ex(a,b)), Ex(c,d) -> ()
 [%%expect.error {|
 File "_", line 1, characters 17-19:
 Error: Unbound constructor Ex
 |}]
+[%%expect.type {|
+|}]
 let test_separation_3 = function
   | S.(Sep) -> s
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: Unbound value s
+|}]
+[%%expect.type {|
 |}]
 
 (* Testing interaction of local open in pattern and backtracking *)

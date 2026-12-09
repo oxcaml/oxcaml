@@ -17,7 +17,7 @@ Fatal error: exception Match_failure("<phrase_2>", 0, 6)
 [Process exit 2]
 |}]
 [%%expect.type {|
-
+- : unit
 |}];;
 
 module M : sig
@@ -37,7 +37,6 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: T (`Conj _)
 |}]
 [%%expect.type {|
-
 |}];;
 
 
@@ -60,5 +59,4 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: `Conj _
 |}]
 [%%expect.type {|
-
 |}];;

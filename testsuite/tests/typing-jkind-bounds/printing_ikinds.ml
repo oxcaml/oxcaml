@@ -16,6 +16,8 @@ Error: The layout of type t is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : immutable_data = A of 'a
 [%%expect.error {|
@@ -23,6 +25,8 @@ File "_", line 1, characters 0-36:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because 'a is not mod forkable unyielding many stateless immutable.
+|}]
+[%%expect.type {|
 |}]
 
 type ('a, 'b) t : immutable_data with 'a = { a : 'a; b : 'b }
@@ -32,6 +36,8 @@ Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because 'b is not mod forkable unyielding many stateless immutable.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : immutable_data = Foo of 'a @@ portable
 [%%expect.error {|
@@ -39,6 +45,8 @@ File "_", line 1, characters 0-50:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because 'a is not mod forkable unyielding many stateless immutable.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a shared_direct : value mod shared with 'a
@@ -82,6 +90,8 @@ Error: Signature mismatch:
        File "<phrase_17>", line 1, characters 2-25: Expected declaration
        File "<phrase_17>", line 3, characters 2-23: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : immutable_data
@@ -113,6 +123,8 @@ Error: Signature mismatch:
        File "<phrase_18>", line 1, characters 2-28: Expected declaration
        File "<phrase_18>", line 3, characters 2-41: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type a
@@ -143,6 +155,8 @@ Error: Signature mismatch:
        File "<phrase_19>", line 2, characters 2-44: Expected declaration
        File "<phrase_19>", line 5, characters 4-45: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 type a
 type ('a : immutable_data) t
@@ -157,6 +171,8 @@ Error: This type a should be an instance of type ('a : immutable_data)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 type a = int ref
 type ('a : immutable_data) t
@@ -168,6 +184,8 @@ Error: This type a = int ref should be an instance of type
        The kind of a is mutable_data.
        But the kind of a must be a subkind of immutable_data
          because of the definition of t at file "<phrase_24>", line 1, characters 0-28.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a u = Foo of 'a @@ portable
@@ -181,6 +199,8 @@ Error: This type (int -> int) u should be an instance of type
          because of the definition of u at file "<phrase_26>", line 1, characters 0-33.
        But the kind of (int -> int) u must be a subkind of immutable_data
          because of the definition of t at file "<phrase_27>", line 1, characters 0-28.
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -205,6 +225,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_29>", line 1, characters 2-29.
        File "<phrase_29>", line 1, characters 2-29: Expected declaration
        File "<phrase_29>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -231,6 +253,8 @@ Error: Signature mismatch:
        File "<phrase_30>", line 1, characters 2-40: Expected declaration
        File "<phrase_30>", line 3, characters 2-41: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : value mod portable contended with 'a
@@ -256,6 +280,8 @@ Error: Signature mismatch:
        File "<phrase_31>", line 1, characters 2-50: Expected declaration
        File "<phrase_31>", line 3, characters 2-41: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : value mod portable with 'a @@ portable
@@ -279,6 +305,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_32>", line 1, characters 2-52.
        File "<phrase_32>", line 1, characters 2-52: Expected declaration
        File "<phrase_32>", line 3, characters 2-40: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -310,6 +338,8 @@ Error: Signature mismatch:
        File "<phrase_33>", line 1, characters 2-40: Expected declaration
        File "<phrase_33>", line 3, characters 2-34: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : value mod portable with 'a @@ portable
@@ -333,6 +363,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_34>", line 1, characters 2-52.
        File "<phrase_34>", line 1, characters 2-52: Expected declaration
        File "<phrase_34>", line 3, characters 2-60: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t_mutable : mutable_data with 'a
@@ -358,6 +390,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_36>", line 1, characters 2-56.
        File "<phrase_36>", line 1, characters 2-56: Expected declaration
        File "<phrase_36>", line 3, characters 2-46: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -387,4 +421,6 @@ Error: Signature mismatch:
          visibility: mod read_write ≰ mod immutable with 'a
        File "<phrase_37>", line 1, characters 2-56: Expected declaration
        File "<phrase_37>", line 3, characters 2-40: Actual declaration
+|}]
+[%%expect.type {|
 |}]

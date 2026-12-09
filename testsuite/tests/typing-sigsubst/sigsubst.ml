@@ -28,6 +28,8 @@ File "_", line 1, characters 2-19:
 File "_", line 2, characters 2-23:
   The value print has no valid type if t/2 is shadowed.
 |}]
+[%%expect.type {|
+|}]
 
 module type Sunderscore = sig
   type (_, _) t
@@ -149,6 +151,8 @@ Error: Destructive substitutions are not supported for constrained
        types (other than when replacing a type constructor with 
        a type constructor with the same arguments).
 |}]
+[%%expect.type {|
+|}]
 
 (* Issue where the typer weakens an alias, which breaks the typing of the rest
    of the signature. (MPR#7723)*)
@@ -189,6 +193,8 @@ end
 [%%expect.error {|
 File "_", line 5, characters 4-16:
 Error: Functor arguments, such as M, cannot be aliased
+|}]
+[%%expect.type {|
 |}]
 
 (* Checking that the uses of M.t are rewritten regardless of how they
@@ -240,6 +246,8 @@ File "_", lines 1-3, characters 16-26:
 Error: This with constraint on M.t changes M, which is aliased 
        in the constrained signature (as A).
 |}]
+[%%expect.type {|
+|}]
 
 (* And more corner cases with applicative functors: *)
 
@@ -274,6 +282,8 @@ File "<phrase_2>", line 2, characters 26-36:
 File "<phrase_0>", line 1, characters 2-8:
   Definition of type t/2
 |}]
+[%%expect.type {|
+|}]
 
 (* However if the applicative functor doesn't care about the type
    we're removing, the typer accepts the removal. *)
@@ -302,6 +312,8 @@ Error: This with constraint on M2.t makes the applicative functor
        Modules do not match: sig end is not included in sig type t end
        The type t is required but not provided
        File "<phrase_33>", line 1, characters 18-24: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -338,4 +350,6 @@ end with module M.N := A
 File "_", lines 1-9, characters 16-24:
 Error: This with constraint on M.N changes M, which is aliased 
        in the constrained signature (as Alias).
+|}]
+[%%expect.type {|
 |}]

@@ -11,6 +11,8 @@ let rec x = f ~x
 [%%expect.error {|
 File "_", line 1, characters 12-16:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 let f x ~y = x + y
@@ -25,4 +27,6 @@ and y =
 [%%expect.error {|
 File "_", line 1, characters 12-38:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}]

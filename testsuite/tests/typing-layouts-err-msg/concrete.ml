@@ -20,6 +20,8 @@ Error: This expression has type t_any but an expression was expected of type
        But the layout of t_any must be representable
          because a value of this type is matched against a pattern.
 |}]
+[%%expect.type {|
+|}]
 
 (* Constructor_arg_projection *)
 type t = A of t_any
@@ -32,6 +34,8 @@ Error: Constructor arguments being projected must be representable.
        But the layout of t_any must be representable
          because it's the type of a constructor argument being projected.
 |}]
+[%%expect.type {|
+|}]
 
 (* Constructor_arg_assignment *)
 let _ = A (assert false)
@@ -42,6 +46,8 @@ Error: Constructor arguments must be representable.
          because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a constructor argument being assigned a value.
+|}]
+[%%expect.type {|
 |}]
 
 (* Unannotated_type_parameter *)
@@ -56,6 +62,8 @@ Error: This type t_any should be an instance of type
        But the layout of t_any must be representable
          because it instantiates an unannotated type parameter of t.
 |}]
+[%%expect.type {|
+|}]
 
 (* Record_projection *)
 type t = {a: t_any}
@@ -68,6 +76,8 @@ Error: Record element types must have a representable layout.
        But the layout of t_any must be representable
          because it's the type of a field in a record being projected from.
 |}]
+[%%expect.type {|
+|}]
 
 (* Record_assignment *)
 let _ = { a = assert false }
@@ -78,6 +88,8 @@ Error: Values of fields must be representable.
          because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of a field being assigned a value.
+|}]
+[%%expect.type {|
 |}]
 
 (* Let_binding *)
@@ -92,6 +104,8 @@ Error: This pattern matches values of type t_any
        But the layout of t_any must be representable
          because it's the type of a variable bound by a `let`.
 |}]
+[%%expect.type {|
+|}]
 
 (* Function_argument *)
 let f (x: t_any) = ()
@@ -105,6 +119,8 @@ Error: This pattern matches values of type t_any
        But the layout of t_any must be representable
          because we must know concretely how to pass a function argument.
 |}]
+[%%expect.type {|
+|}]
 
 (* Function_result *)
 let f (): t_any = assert false
@@ -116,6 +132,8 @@ Error: This expression has type t_any but an expression was expected of type
          because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because we must know concretely how to return a function result.
+|}]
+[%%expect.type {|
 |}]
 
 (* Structure_item_expression *)
@@ -134,6 +152,8 @@ Error: Types in an external must have a representable layout.
        But the layout of t_any must be representable
          because it's the type of an argument in an external declaration.
 |}]
+[%%expect.type {|
+|}]
 (* Shadowed by Function_argument *)
 
 (* External_result *)
@@ -145,6 +165,8 @@ Error: Types in an external must have a representable layout.
          because of the definition of t_any at file "<phrase_0>", line 1, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of the result of an external declaration.
+|}]
+[%%expect.type {|
 |}]
 (* Shadowed by Function_result *)
 
@@ -163,6 +185,8 @@ Error: This expression has type t_any but an expression was expected of type
 [%%expect.warn {|
 File "_", line 1, characters 8-30:
 Warning 10 [non-unit-statement]: this expression should have type unit.
+|}]
+[%%expect.type {|
 |}]
 
 (* Module_projection *)
@@ -220,6 +244,8 @@ Error: Modules do not match: sig val x : t_any val y : int end
      But the layout of t_any must be representable
        because it's the type of an item in a module being coerced.
 |}]
+[%%expect.type {|
+|}]
 
 (* Module_inclusion *)
 module F(M : sig val x : t_any end) = struct
@@ -235,6 +261,8 @@ File "_", line 1, characters 17-30:
   But the layout of t_any must be representable
     because it's the type of an item in a module being included.
 |}]
+[%%expect.type {|
+|}]
 
 (* Module_open *)
 module F(M : sig val x : t_any end) = struct
@@ -249,4 +277,6 @@ File "_", line 1, characters 16-29:
     because of the definition of t_any at file "<phrase_16>", line 1, characters 0-16.
   But the layout of t_any must be representable
     because it's the type of an item in a module being opened.
+|}]
+[%%expect.type {|
 |}]

@@ -20,4 +20,6 @@ Error: The value it has type [< `Bar | `Foo > `Bar ]
        The second variant type is bound to $a,
        it may not allow the tag(s) `Bar
        Hint: $a is an existential type bound by the constructor Aux.
+|}]
+[%%expect.type {|
 |}];;

@@ -61,7 +61,6 @@ val f3' : unit -> unit
 
 let (Left () : (unit, empty) t) = Left ()
 [%%expect.type {|
-
 |}]
 
 let f () =

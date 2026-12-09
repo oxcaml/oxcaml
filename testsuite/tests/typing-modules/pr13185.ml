@@ -10,3 +10,5 @@ module type S2 = functor (X : S1) -> sig module M = X end
 File "_", line 1, characters 41-53:
 Error: Functor arguments, such as X, cannot be aliased
 |}]
+[%%expect.type {|
+|}]

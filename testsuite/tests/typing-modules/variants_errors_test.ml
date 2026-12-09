@@ -27,6 +27,8 @@ Error: Signature mismatch:
        The type float is not equal to the type int
        File "<phrase_0>", lines 1-2, characters 2-22: Expected declaration
        File "<phrase_0>", lines 4-5, characters 2-24: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M2 : sig
@@ -54,6 +56,8 @@ Error: Signature mismatch:
        They have different arities.
        File "<phrase_1>", lines 1-2, characters 2-22: Expected declaration
        File "<phrase_1>", lines 4-5, characters 2-18: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M3 : sig
@@ -85,6 +89,8 @@ Error: Signature mismatch:
        The type float is not equal to the type int
        File "<phrase_2>", lines 1-2, characters 2-31: Expected declaration
        File "<phrase_2>", lines 4-5, characters 2-33: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -112,6 +118,8 @@ Error: Signature mismatch:
        The second uses inline records and the first doesn't.
        File "<phrase_3>", lines 1-2, characters 2-31: Expected declaration
        File "<phrase_3>", lines 4-5, characters 2-18: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M5 : sig
@@ -139,6 +147,8 @@ Error: Signature mismatch:
        The second has explicit return type and the first doesn't.
        File "<phrase_4>", lines 1-2, characters 2-24: Expected declaration
        File "<phrase_4>", lines 4-5, characters 2-15: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -164,6 +174,8 @@ Error: Signature mismatch:
        The type 'b is not equal to the type 'a
        File "<phrase_5>", line 1, characters 2-27: Expected declaration
        File "<phrase_5>", line 3, characters 2-27: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -189,6 +201,8 @@ Error: Signature mismatch:
        The type 'b is not equal to the type 'a
        File "<phrase_6>", line 1, characters 2-27: Expected declaration
        File "<phrase_6>", line 3, characters 2-27: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -224,6 +238,8 @@ Error: Signature mismatch:
        File "<phrase_8>", lines 1-5, characters 2-7: Expected declaration
        File "<phrase_8>", lines 7-12, characters 2-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module Addition : sig
@@ -252,6 +268,8 @@ Error: Signature mismatch:
        A constructor, C, is missing in the first declaration.
        File "<phrase_9>", lines 1-5, characters 2-7: Expected declaration
        File "<phrase_9>", lines 7-10, characters 2-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -292,6 +310,8 @@ Error: Signature mismatch:
        File "<phrase_10>", lines 1-8, characters 2-7: Expected declaration
        File "<phrase_10>", lines 10-18, characters 2-9: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 (** Swaps and moves *)
@@ -326,6 +346,8 @@ Error: Signature mismatch:
        2<->5. Constructors B and E have been swapped.
        File "<phrase_12>", lines 1-6, characters 2-7: Expected declaration
        File "<phrase_12>", lines 8-13, characters 2-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -366,6 +388,8 @@ Error: Signature mismatch:
        File "<phrase_13>", lines 1-7, characters 2-7: Expected declaration
        File "<phrase_13>", lines 9-15, characters 2-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module Imperfect_match: sig
@@ -395,6 +419,8 @@ Error: Signature mismatch:
        File "<phrase_14>", line 1, characters 2-23: Expected declaration
        File "<phrase_14>", line 3, characters 1-43: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Very_imperfect_match: sig
   type t = A | B of int
@@ -418,4 +444,6 @@ Error: Signature mismatch:
        5. Constructors have different names, D and B.
        File "<phrase_15>", line 1, characters 2-23: Expected declaration
        File "<phrase_15>", line 3, characters 1-43: Actual declaration
+|}]
+[%%expect.type {|
 |}]

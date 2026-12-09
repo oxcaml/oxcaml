@@ -6,10 +6,16 @@
    represented as blocks. *)
 
 type t = A of unit#
+[%%expect.type {|
+|}]
 
 type t = A of #(unit# * unit#) | B of int
+[%%expect.type {|
+|}]
 
 type t : immutable_data with unit# = A of unit#
+[%%expect.type {|
+|}]
 
 (* Without the attribute, the constructor is a block, so the variant is not
    immediate. *)
@@ -24,6 +30,8 @@ Error: The layout of type t is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 (* Inclusion must not conflate immediate and block all-void constructors. *)
@@ -52,6 +60,8 @@ Error: Signature mismatch:
        File "<phrase_4>", line 1, characters 2-21: Expected declaration
        File "<phrase_4>", line 3, characters 2-55: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = A of unit# [@immediate_all_void_constructor]
@@ -77,6 +87,8 @@ Error: Signature mismatch:
        File "<phrase_5>", line 1, characters 2-55: Expected declaration
        File "<phrase_5>", line 3, characters 2-21: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit#
@@ -88,6 +100,8 @@ Error: This variant or record definition does not match that of type u
        is not the same as:
          A of unit#
        The original is annotated with [@immediate_all_void_constructor] and this isn't.
+|}]
+[%%expect.type {|
 |}]
 
 type u = A of unit#
@@ -101,6 +115,8 @@ Error: This variant or record definition does not match that of type u
          A of unit#
        This is annotated with [@immediate_all_void_constructor] and the original isn't.
 |}]
+[%%expect.type {|
+|}]
 
 (* Agreement on the attribute is fine. *)
 
@@ -109,15 +125,21 @@ module M : sig
 end = struct
   type t = A of unit# [@immediate_all_void_constructor]
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = A of unit#
 end = struct
   type t = A of unit#
 end
+[%%expect.type {|
+|}]
 
 type u = A of unit# [@immediate_all_void_constructor]
 type t = u = A of unit# [@immediate_all_void_constructor]
+[%%expect.type {|
+|}]
 
 (* Constructor shapes can mismatch before any other inclusion error when the
    layout-mismatched type comes later in a recursive group. *)
@@ -149,20 +171,28 @@ Error: Signature mismatch:
        File "<phrase_14>", line 1, characters 2-17: Expected declaration
        File "<phrase_14>", line 4, characters 2-17: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Arguments of all-void constructors are Guard in the recursive value check,
    with or without the attribute. *)
 
 type imm = A of unit# [@immediate_all_void_constructor]
 let rec x = A (let _ = ref x in #())
+[%%expect.type {|
+|}]
 
 type blk = A of unit#
 let rec x = A (let _ = ref x in #())
+[%%expect.type {|
+|}]
 
 (* Mode-crossing *)
 
 type imm : immediate = A of unit# [@immediate_all_void_constructor]
 let crosses_local (x : imm @ local) = (x : imm @ global)
+[%%expect.type {|
+|}]
 
 (* We could likely make this cross more if we choose to guarantee it's either
    immediate or statically-allocated. *)
@@ -180,5 +210,9 @@ let crosses_local (x : blk @ local) = (x : blk @ global)
 File "_", line 1, characters 39-40:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 type blk : immutable_data = A of unit#
+[%%expect.type {|
+|}]

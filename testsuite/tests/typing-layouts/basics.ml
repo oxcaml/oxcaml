@@ -13,23 +13,35 @@ type t_imm   : immediate
 type t_imm64 : immediate64
 type t_float64 : float64;;
 type t_any   : any
+[%%expect.type {|
+|}]
 
-type t_void  : void;;
+type t_void  : void
+[%%expect.type {|
+|}];;
 
 type t_any_mod_separable : any mod separable
+[%%expect.type {|
+|}]
 
 type t_value_or_null : value_or_null
+[%%expect.type {|
+|}]
 
 (******************************************************************)
 (* Test 1: Allow non-representable function args/returns in types *)
 
 module type S1 = sig
   val f : int -> t_any
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S1 = sig
   val f : t_any -> int
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S1 = sig
   type t : any
@@ -38,6 +50,8 @@ module type S1 = sig
 
   type q = t s
 end
+[%%expect.type {|
+|}]
 
 module type S1 = sig
   type t : any
@@ -56,6 +70,8 @@ Error: The type constraints are not consistent.
        But the layout of t must be representable
          because it instantiates an unannotated type parameter of s.
 |}]
+[%%expect.type {|
+|}]
 
 module type S1 = sig
   type t : any
@@ -64,6 +80,8 @@ module type S1 = sig
 
   type q = t s
 end
+[%%expect.type {|
+|}]
 
 module M1 = struct
   type t : any
@@ -79,6 +97,8 @@ end
 [%%expect.error {|
 File "_", line 7, characters 36-62:
 Error: Unbound module Stdlib_upstream_compatible
+|}]
+[%%expect.type {|
 |}]
 
 module M1 = struct
@@ -96,6 +116,8 @@ end
 File "_", line 7, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
 |}]
+[%%expect.type {|
+|}]
 
 module M1 = struct
   type t : any
@@ -111,6 +133,8 @@ end
 [%%expect.error {|
 File "_", line 7, characters 38-64:
 Error: Unbound module Stdlib_upstream_compatible
+|}]
+[%%expect.type {|
 |}]
 
 module M1 = struct
@@ -131,6 +155,8 @@ end
 File "_", line 10, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
 |}]
+[%%expect.type {|
+|}]
 
 module M1 = struct
   type t : any
@@ -150,6 +176,8 @@ end
 File "_", line 10, characters 28-54:
 Error: Unbound module Stdlib_upstream_compatible
 |}]
+[%%expect.type {|
+|}]
 
 module type S1 = sig
   type t : any
@@ -158,6 +186,8 @@ module type S1 = sig
 
   type q = t s
 end
+[%%expect.type {|
+|}]
 
 module M1 = struct
   type ('a : any) s = A : { a: 'a -> 'b -> 'a } -> 'a s
@@ -168,6 +198,8 @@ end
 File "_", line 3, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
 |}]
+[%%expect.type {|
+|}]
 
 module type S1 = sig
   type t : any
@@ -176,6 +208,8 @@ module type S1 = sig
 
   type q = t s
 end
+[%%expect.type {|
+|}]
 
 module M1 = struct
   type ('a : any) s = A : ('a -> 'b -> 'a) -> 'a s
@@ -185,6 +219,8 @@ end
 [%%expect.error {|
 File "_", line 3, characters 28-54:
 Error: Unbound module Stdlib_upstream_compatible
+|}]
+[%%expect.type {|
 |}]
 
 module M1 = struct
@@ -196,6 +232,8 @@ end
 File "_", line 3, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
 |}]
+[%%expect.type {|
+|}]
 
 module M1 = struct
   type ('a : any) s = A : ('a : any) 'b. ('a -> 'b -> 'a) -> 'a s
@@ -205,6 +243,8 @@ end
 [%%expect.error {|
 File "_", line 3, characters 28-54:
 Error: Unbound module Stdlib_upstream_compatible
+|}]
+[%%expect.type {|
 |}]
 
 module type S1 = sig
@@ -222,6 +262,8 @@ Error: The type constraints are not consistent.
        But the layout of t must be representable
          because it instantiates an unannotated type parameter of s.
 |}]
+[%%expect.type {|
+|}]
 
 module type S1 = sig
   type t : any
@@ -238,6 +280,8 @@ Error: The type constraints are not consistent.
        But the layout of t must be representable
          because it instantiates an unannotated type parameter of s.
 |}]
+[%%expect.type {|
+|}]
 
 let f1 () : t_any = assert false
 [%%expect.error {|
@@ -248,6 +292,8 @@ Error: This expression has type t_any but an expression was expected of type
          because of the definition of t_any at file "<phrase_4>", line 1, characters 0-18.
        But the layout of t_any must be representable
          because we must know concretely how to return a function result.
+|}]
+[%%expect.type {|
 |}];;
 
 let f1 (x : t_any) = ()
@@ -260,6 +306,8 @@ Error: This pattern matches values of type t_any
          because of the definition of t_any at file "<phrase_4>", line 1, characters 0-18.
        But the layout of t_any must be representable
          because we must know concretely how to pass a function argument.
+|}]
+[%%expect.type {|
 |}];;
 
 (*****************************************************)
@@ -270,46 +318,66 @@ Error: This pattern matches values of type t_any
 module type S = sig
   val f1 : t_value -> t_value
   val f2 : t_imm -> t_imm64
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S2 = sig
   val g : float# -> int
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S2 = sig
   val g : int -> float#
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S2 = sig
   type t' : float64
   type s' = r' -> int
   and r' = t'
 end
+[%%expect.type {|
+|}]
 
 module type S2 = sig
   val f : int -> t_float64
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S = sig
   type t' : float64
   type 'a s' = 'a -> int constraint 'a = t'
 end
+[%%expect.type {|
+|}]
 
 module F2 (X : sig val x : t_float64 end) = struct
   let f () = X.x
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module F2 (X : sig val f : t_float64 -> unit end) = struct
   let g z = X.f z
-end;;
+end
+[%%expect.type {|
+|}];;
 
 (**************************************)
 (* Test 3: basic annotated parameters *)
-type ('a : immediate) imm_id = 'a;;
+type ('a : immediate) imm_id = 'a
+[%%expect.type {|
+|}];;
 
 type my_int = int imm_id
 let plus_3 (x : my_int) = x + 3
-let plus_3' (x : int imm_id) = x + 3;;
+let plus_3' (x : int imm_id) = x + 3
+[%%expect.type {|
+|}];;
 
 let string_id (x : string imm_id) = x
 [%%expect.error {|
@@ -322,12 +390,16 @@ Error: This type string should be an instance of type ('a : immediate)
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}];;
 
 let id_for_imms (x : 'a imm_id) = x
 
 let three = id_for_imms 3
 let true_ = id_for_imms true
+[%%expect.type {|
+|}]
 
 let not_helloworld = id_for_imms "hello world"
 [%%expect.error {|
@@ -341,6 +413,8 @@ Error: This constant has type string but an expression was expected of type
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 (************************************)
@@ -357,6 +431,8 @@ Error: This type string should be an instance of type ('a : immediate)
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}];;
 
 type s4 = string t4
@@ -372,13 +448,19 @@ Error: This type string should be an instance of type ('a : immediate)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 type s4 = int t4
 and ('a : immediate) t4
+[%%expect.type {|
+|}]
 
 type s4 = s5 t4
 and ('a : immediate) t4
 and s5 = int
+[%%expect.type {|
+|}]
 
 type s4 = s5 t4
 and ('a : immediate) t4
@@ -394,16 +476,26 @@ Error:
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : any) t4 = 'a
-and s4 = string t4;;
+and s4 = string t4
+[%%expect.type {|
+|}];;
 
 type s4 = string t4
-and ('a : any) t4;;
+and ('a : any) t4
+[%%expect.type {|
+|}];;
 
-type ('a : void) void4 = Void4  of 'a [@immediate_all_void_constructor];;
+type ('a : void) void4 = Void4  of 'a [@immediate_all_void_constructor]
+[%%expect.type {|
+|}];;
 
-type ('a : any) any4 = Any4 of 'a;;
+type ('a : any) any4 = Any4 of 'a
+[%%expect.type {|
+|}];;
 
 (************************************************************)
 (* Test 5: You can touch a void, but not return it directly *)
@@ -414,10 +506,14 @@ type ('a : any) any4 = Any4 of 'a;;
 (****************************************)
 (* Test 6: explicitly polymorphic types *)
 type ('a : immediate) t6_imm = T6imm of 'a
-type ('a : value) t6_val = T6val of 'a;;
+type ('a : value) t6_val = T6val of 'a
+[%%expect.type {|
+|}];;
 
 let ignore_val6 : 'a . 'a -> unit =
-  fun a -> let _ = T6val a in ();;
+  fun a -> let _ = T6val a in ()
+[%%expect.type {|
+|}];;
 
 let ignore_imm6 : 'a . 'a -> unit =
   fun a -> let _ = T6imm a in ()
@@ -430,6 +526,8 @@ Error: This definition has type 'b -> unit which is less general than
        But the layout of 'a must be a sublayout of value non_pointer
          because of the definition of t6_imm at file "<phrase_54>", line 1, characters 0-42.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 let o6 = object
@@ -445,6 +543,8 @@ Error: This method has type 'b -> unit which is less general than
        But the layout of 'a must be a sublayout of value non_pointer
          because of the definition of t6_imm at file "<phrase_54>", line 1, characters 0-42.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 (* CR layouts v1.5: add more tests here once you can annotate these types with
@@ -467,6 +567,8 @@ Error: This type int * int should be an instance of type ('a : immediate)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (**********************************************************)
 (* Test 8: Polymorphic variants take value args (for now) *)
@@ -483,6 +585,8 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of the field of a polymorphic variant.
+|}]
+[%%expect.type {|
 |}];;
 
 module M8_2f = struct
@@ -495,6 +599,8 @@ end
 [%%expect.error {|
 File "_", line 3, characters 17-43:
 Error: Unbound module Stdlib_upstream_compatible
+|}]
+[%%expect.type {|
 |}];;
 
 module M8_3f = struct
@@ -509,6 +615,8 @@ Error: This type t_float64 should be an instance of type ('a : value)
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of t at file "<phrase_63>", line 1, characters 2-42.
+|}]
+[%%expect.type {|
 |}];;
 
 module M8_4f = struct
@@ -523,6 +631,8 @@ Error: The type constraints are not consistent.
        But the layout of t_float64 must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
+|}]
+[%%expect.type {|
 |}];;
 
 module type S8_5f = sig
@@ -536,6 +646,8 @@ Error: Polymorphic variant constructor argument types must have layout value.
        But the layout of t_float64 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
+[%%expect.type {|
+|}]
 
 (***************************************)
 (* Test 9: Tuples work with non-values *)
@@ -543,11 +655,15 @@ Error: Polymorphic variant constructor argument types must have layout value.
 (* CR layouts v5: bring over void tests. *)
 module M9_1f = struct
   type foo1 = int * t_float64 * [ `Foo1 of int | `Bar1 of string ];;
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module M9_2f = struct
   type result = V of (string * t_float64) | I of int
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module M9_4f = struct
   let f_id (x : float#) = x
@@ -555,7 +671,9 @@ module M9_4f = struct
   let foo x =
     match x with
     | (a, _) -> f_id a
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module M9_5f = struct
   type 'a t = (int * 'a)
@@ -569,15 +687,21 @@ Error: This type t_float64 should be an instance of type ('a : value)
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of t at file "<phrase_69>", line 1, characters 2-24.
+|}]
+[%%expect.type {|
 |}];;
 
 module M9_6f = struct
   type 'a t = int * 'a constraint 'a = t_float64
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S9_7f = sig
   val x : int * t_float64
-end;;
+end
+[%%expect.type {|
+|}];;
 
 (*************************************************)
 (* Test 10: jkinds are checked by "more general" *)
@@ -618,6 +742,8 @@ Error: Signature mismatch:
        the layout value non_float.
        File "<phrase_72>", line 1, characters 2-16: Expected declaration
        File "<phrase_72>", line 7, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (* This hits the second linktype in moregen (requires expansion to see it's a
@@ -658,6 +784,8 @@ Error: Signature mismatch:
        File "<phrase_73>", line 1, characters 2-16: Expected declaration
        File "<phrase_73>", line 7, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (**********************************************************************)
 (* Test 11: objects are values.  methods may take/return other sorts. *)
@@ -677,6 +805,8 @@ Error: Object types must have layout value.
        But the layout of the type of this expression must be a value layout
          because it's the type of an object.
 |}]
+[%%expect.type {|
+|}]
 
 module M11_1f = struct
   type ('a : float64) t = 'a
@@ -692,6 +822,8 @@ Error: Object types must have layout value.
        But the layout of the type of this expression must be a value layout
          because it's the type of an object.
 |}]
+[%%expect.type {|
+|}]
 
 module M11_2f = struct
   type ('a : float64) t = 'a
@@ -706,13 +838,17 @@ Error: The method call x#getfloat has type ('a : value)
          because of the definition of t at file "<phrase_76>", line 1, characters 2-28.
        But the layout of 'a t must be a value layout
          because it's the type of an object field.
+|}]
+[%%expect.type {|
 |}];;
 
 module M11_3f = struct
   type ('a : float64) t = 'a
 
   let foo o (x : 'a t) = o # usefloat x
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module M11_4f = struct
   val x : < l : t_float64 >
@@ -724,6 +860,8 @@ Error: Object field types must have layout value.
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of an object field.
+|}]
+[%%expect.type {|
 |}];;
 
 module M11_5f = struct
@@ -737,6 +875,8 @@ Error:
          because of the annotation on 'a in the declaration of the type s.
        But the layout of 'a s must be a value layout
          because it's the type of an object field.
+|}]
+[%%expect.type {|
 |}];;
 
 module M11_6f = struct
@@ -750,6 +890,8 @@ Error: The type constraints are not consistent.
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of an object field.
+|}]
+[%%expect.type {|
 |}];;
 
 (*******************************************************************)
@@ -770,6 +912,8 @@ end
 File "_", line 3, characters 8-9:
 Error: The types of variables bound by a 'let' in a class function
        must have layout value. Instead, d's type has layout float64.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Hits the Cfk_concrete case of Pcf_val *)
@@ -787,6 +931,8 @@ Error: Variables bound in a class must have layout value.
          because of the definition of f at file "<phrase_82>", line 1, characters 6-7.
        But the layout of bar must be a value layout
          because it's the type of a class field.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Hits the Cfk_virtual case of Pcf_val *)
@@ -803,6 +949,8 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of bar must be a value layout
          because it's the type of a class field.
+|}]
+[%%expect.type {|
 |}];;
 
 module M12_4f = struct
@@ -820,6 +968,8 @@ Error: This type ('a : value) should be an instance of type ('b : float64)
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float64
          because of the definition of t at file "<phrase_84>", line 1, characters 2-23.
+|}]
+[%%expect.type {|
 |}];;
 
 module M12_5f = struct
@@ -837,6 +987,8 @@ Error: This type ('a : value) should be an instance of type ('b : float64)
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float64
          because of the definition of t at file "<phrase_85>", line 1, characters 2-28.
+|}]
+[%%expect.type {|
 |}];;
 
 module type S12_6f = sig
@@ -855,6 +1007,8 @@ Error: This type ('a : value) should be an instance of type ('b : float64)
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with float64
          because of the definition of t at file "<phrase_86>", line 1, characters 2-28.
+|}]
+[%%expect.type {|
 |}];;
 
 module type S12_7f = sig
@@ -870,6 +1024,8 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of baz must be a value layout
          because it's the type of an instance variable.
+|}]
+[%%expect.type {|
 |}];;
 
 (*************************************************************************)
@@ -886,6 +1042,8 @@ Error: This type t_float64 should be an instance of type ('a : value)
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because the type argument of Lazy.t has this layout.
+|}]
+[%%expect.type {|
 |}];;
 
 let x13f (v : t_float64) = lazy v
@@ -897,6 +1055,8 @@ Error: The value v has type t_float64 but an expression was expected of type
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a lazy expression.
+|}]
+[%%expect.type {|
 |}];;
 
 let f_id (x : t_float64) = x
@@ -911,43 +1071,65 @@ Error: The value v has type ('a : value)
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a lazy expression.
+|}]
+[%%expect.type {|
 |}];;
 
 (* option *)
-type t13f = t_float64 option;;
+type t13f = t_float64 option
+[%%expect.type {|
+|}];;
 
-let x13f (v : t_float64) = Some v;;
+let x13f (v : t_float64) = Some v
+[%%expect.type {|
+|}];;
 
 let x13f v =
   match v with
   | Some v -> f_id v
-  | None -> assert false;;
+  | None -> assert false
+[%%expect.type {|
+|}];;
 
 (* list *)
-type t13f = t_float64 list;;
+type t13f = t_float64 list
+[%%expect.type {|
+|}];;
 
-let x13 (v : t_float64) = [v];;
+let x13 (v : t_float64) = [v]
+[%%expect.type {|
+|}];;
 
 let x13 v =
   match v with
   | [v] -> f_id v
-  | _ -> assert false;;
+  | _ -> assert false
+[%%expect.type {|
+|}];;
 
 (* array *)
-type t13f = t_float64 array;;
+type t13f = t_float64 array
+[%%expect.type {|
+|}];;
 
-let x13f (v : t_float64) = [| v |];;
+let x13f (v : t_float64) = [| v |]
+[%%expect.type {|
+|}];;
 
 let x13f v =
   match v with
   | [| v |] -> f_id v
-  | _ -> assert false;;
+  | _ -> assert false
+[%%expect.type {|
+|}];;
 
 (****************************************************************************)
 (* Test 14: Examples motivating the trick with the manifest in [enter_type] *)
 
 type t14 = foo14 list
-and foo14 = string;;
+and foo14 = string
+[%%expect.type {|
+|}];;
 
 (* CR layouts v5: Bring back void version from basics_alpha. *)
 
@@ -963,6 +1145,8 @@ Error:
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of foo14 must be a value layout
          because of the definition of value_list at file "<phrase_102>", line 1, characters 0-46.
+|}]
+[%%expect.type {|
 |}];;
 
 (****************************************************)
@@ -972,6 +1156,8 @@ Error:
 
 type ('a : float64) t15
 type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15
+[%%expect.type {|
+|}]
 
 
 (********************************************************)
@@ -980,14 +1166,18 @@ type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15
 (* CR layouts v5: This test moved to [basics_alpha.ml] as it needs a non-value
    sort in a variant.  Bring back here when we have one. *)
 
-type 'a t_void_16 : void;;
+type 'a t_void_16 : void
+[%%expect.type {|
+|}];;
 
 (**************************************************************************)
 (* Test 17: incremental jkind checking of @@unboxed types - see comment on
    [constrain_type_jkind]. *)
 
 type 'a t17 = 'a list
-type s17 = { lbl : s17 t17 } [@@unboxed];;
+type s17 = { lbl : s17 t17 } [@@unboxed]
+[%%expect.type {|
+|}];;
 
 (*****************************************)
 (* Test 18: expansion in [check_univars] *)
@@ -998,7 +1188,9 @@ type 'a t18 = 'a
 
 let id18 (x : 'a t18) = x
 
-let f18 : 'a . 'a -> 'a = fun x -> id18 x;;
+let f18 : 'a . 'a -> 'a = fun x -> id18 x
+[%%expect.type {|
+|}];;
 
 (********************************)
 (* Test 19: non-value coercions *)
@@ -1008,7 +1200,9 @@ let f18 : 'a . 'a -> 'a = fun x -> id18 x;;
 let f19f () =
   let x : t_float64 = assert false in
   let _y = (x :> t_float64) in
-  ();;
+  ()
+[%%expect.type {|
+|}];;
 
 (********************************************)
 (* Test 20: Non-value bodies for let module *)
@@ -1021,7 +1215,9 @@ let f20f () =
     let module M = struct end in
     x
   in
-  ();;
+  ()
+[%%expect.type {|
+|}];;
 
 (**********************************)
 (* Test 21: Non-value unpack body *)
@@ -1035,7 +1231,9 @@ let f21f () =
     let (module M) = (module struct end : M21) in
     x
   in
-  ();;
+  ()
+[%%expect.type {|
+|}];;
 
 (***************************************************************)
 (* Test 22: approx_type catch-all can't be restricted to value *)
@@ -1046,7 +1244,9 @@ type ('a : float64) t22f = 'a
 
 let f () =
   let rec g x : _ t22f = g x in
-  g (assert false);;
+  g (assert false)
+[%%expect.type {|
+|}];;
 
 
 (********************************************************************)
@@ -1079,6 +1279,8 @@ Error: This pattern matches values of type (Mf.t_float64, Mf.t_float64) eq
        But the layout of Mf.t_float64 must be a value layout
          because of the definition of t_imm at file "<phrase_119>", line 2, characters 2-24.
 |}]
+[%%expect.type {|
+|}]
 
 (*****************************************************)
 (* Test 24: Polymorphic parameter with exotic layout *)
@@ -1087,6 +1289,8 @@ Error: This pattern matches values of type (Mf.t_float64, Mf.t_float64) eq
 type 'a t2_float : float64
 
 let f (x : 'a. 'a t2_float) = x
+[%%expect.type {|
+|}]
 
 (**************************************************)
 (* Test 25: Optional parameter with exotic layout *)
@@ -1094,14 +1298,22 @@ let f (x : 'a. 'a t2_float) = x
 (* CR layouts v5: bring void version here from layouts_alpha *)
 
 let f : ?x:t_float64 -> unit -> unit = fun ?x () -> ignore x
+[%%expect.type {|
+|}]
 
 let f (g : ?x:t_float64 -> unit) = g
+[%%expect.type {|
+|}]
 
 let f ?x:(y : t_float64 option) () = ignore y
+[%%expect.type {|
+|}]
 
 let f (x : t_float64) =
   let _g ?(x2 = x) () = () in
   ()
+[%%expect.type {|
+|}]
 
 (* Payloads of kind [any] are also allowed in optional argument types; what
    requires a representable layout is passing a value with [~] (which must
@@ -1110,8 +1322,12 @@ let f (x : t_float64) =
    type. *)
 
 let f_any : ?x:t_any -> unit -> unit = fun ?x () -> ignore x
+[%%expect.type {|
+|}]
 
 let higher_order (g : ?x:t_any -> unit) = g
+[%%expect.type {|
+|}]
 
 (* This one used to reach a fatal error in [type_option_some] via the
    unchecked [val] declaration. *)
@@ -1119,19 +1335,31 @@ let higher_order (g : ?x:t_any -> unit) = g
 module type S_any = sig
   val f : ?x:t_any -> unit -> unit
 end
+[%%expect.type {|
+|}]
 
 let infer ?x () = (x : t_any option)
+[%%expect.type {|
+|}]
 
 let f_univ : ('a : any). ?x:'a -> unit -> unit = fun ?x () -> ignore x
+[%%expect.type {|
+|}]
 
 (* Calls that never construct or deconstruct the [Some] are fine... *)
 
 let call_omitted () = f_any ()
+[%%expect.type {|
+|}]
 
 let call_passthrough (o : t_any option) = f_any ?x:o ()
+[%%expect.type {|
+|}]
 
 let apply_thunk (h : unit -> unit) = h ()
 let call_eliminated () = apply_thunk f_any
+[%%expect.type {|
+|}]
 
 (* ...but passing a value must build a [Some], so it needs the payload to be
    representable, just like passing any other function argument. *)
@@ -1145,6 +1373,8 @@ Error: Function arguments and returns must be representable.
        But the layout of t_any must be representable
          because we must know concretely how to pass a function argument.
 |}]
+[%%expect.type {|
+|}]
 
 let call_some () = f_any ?x:(Some (assert false)) ()
 [%%expect.error {|
@@ -1154,6 +1384,8 @@ Error: Constructor arguments must be representable.
          because of the definition of t_any at file "<phrase_4>", line 1, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of a constructor argument being assigned a value.
+|}]
+[%%expect.type {|
 |}]
 
 (* Likewise, a default must take the [Some] apart. *)
@@ -1167,6 +1399,8 @@ Error: Optional arguments with defaults must be representable.
        But the layout of t_any must be representable
          because it's the type of an optional argument default.
 |}]
+[%%expect.type {|
+|}]
 
 let default_annotated ?(x : t_any = assert false) () = ()
 [%%expect.error {|
@@ -1178,6 +1412,8 @@ Error: This expression has type t_any but an expression was expected of type
        But the layout of t_any must be representable
          because it's the type of an optional argument default.
 |}]
+[%%expect.type {|
+|}]
 
 (*********************************************************)
 (* Test 26: Inferring an application to an exotic layout *)
@@ -1185,6 +1421,8 @@ Error: This expression has type t_any but an expression was expected of type
 (* CR layouts v5: bring void version here from layouts_alpha *)
 
 let g f (x : t_float64) : t_float64 = f x
+[%%expect.type {|
+|}]
 
 (******************************************)
 (* Test 27: Exotic layouts in approx_type *)
@@ -1192,6 +1430,8 @@ let g f (x : t_float64) : t_float64 = f x
 (* CR layouts v5: bring void version here from layouts_alpha *)
 
 let rec f : _ -> _ = fun (x : t_float64) -> x
+[%%expect.type {|
+|}]
 
 (************************************)
 (* Test 28: Exotic layouts in letop *)
@@ -1204,6 +1444,8 @@ let ( let* ) (x : t_float64) f = ()
 let q () =
   let* x = assert false in
   ()
+[%%expect.type {|
+|}]
 
 (* 28.2: non-value letop binder arg without and *)
 let ( let* ) x (f : t_float64 -> _) = ()
@@ -1211,6 +1453,8 @@ let ( let* ) x (f : t_float64 -> _) = ()
 let q () =
   let* x = assert false in
   ()
+[%%expect.type {|
+|}]
 
 (* 28.3: non-value letop binder result *)
 let ( let* ) x (f : _ -> t_float64) = ()
@@ -1218,6 +1462,8 @@ let ( let* ) x (f : _ -> t_float64) = ()
 let q () =
   let* x = assert false in
   assert false
+[%%expect.type {|
+|}]
 
 (* 28.4: non-value letop result *)
 let ( let* ) x f : t_float64 = assert false
@@ -1225,6 +1471,8 @@ let ( let* ) x f : t_float64 = assert false
 let q () =
   let* x = 5 in
   ()
+[%%expect.type {|
+|}]
 
 (* 28.5: non-value andop second arg *)
 let ( let* ) x f = ()
@@ -1234,6 +1482,8 @@ let q () =
     and* y = assert false
     in
     ()
+[%%expect.type {|
+|}]
 
 (* 28.6: non-value andop first arg *)
 let ( let* ) x f = ()
@@ -1243,6 +1493,8 @@ let q () =
     and* y = 5
     in
     ()
+[%%expect.type {|
+|}]
 
 (* 28.7: non-value andop result *)
 let ( let* ) (x : (_ : float64))  f = ()
@@ -1252,6 +1504,8 @@ let q () =
     and* y = 5
     in
     ()
+[%%expect.type {|
+|}]
 
 (* 28.8: non-value letop binder arg with and *)
 let ( let* ) x f = ()
@@ -1261,6 +1515,8 @@ let q () =
     and* y = 5
     in
     ()
+[%%expect.type {|
+|}]
 
 (*******************************************)
 (* Test 29: [external]s default to [value] *)
@@ -1278,6 +1534,8 @@ Error: This expression has type t_float64
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of eq at file "<phrase_162>", line 1, characters 0-41.
+|}]
+[%%expect.type {|
 |}]
 
 (**************************************)
@@ -1301,6 +1559,8 @@ Error: The value x has type t_float64 but an expression was expected of type
        But the layout of t_float64 must be a value layout
          because of the definition of f at file "<phrase_165>", line 1, characters 2-18.
 |}]
+[%%expect.type {|
+|}]
 
 (**************************************************)
 (* Test 31: checking that #poly_var patterns work *)
@@ -1310,6 +1570,8 @@ Error: The value x has type t_float64 but an expression was expected of type
 type ('a : float64) poly_var = [`A of int * 'a | `B]
 
 let f #poly_var = "hello"
+[%%expect.type {|
+|}]
 
 (*********************************************************)
 (* Test 32: Polymorphic variant constructors take values *)
@@ -1326,6 +1588,8 @@ Error: This expression has type t_float64
        But the layout of t_float64 must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
+[%%expect.type {|
+|}]
 
 (****************************************************)
 (* Test 33: Externals must have representable types *)
@@ -1339,6 +1603,8 @@ Error: Types in an external must have a representable layout.
        But the layout of t_any must be representable
          because it's the type of the result of an external declaration.
 |}]
+[%%expect.type {|
+|}]
 
 external foo44 : ('a : any). 'a -> unit = "foo44"
 [%%expect.error {|
@@ -1349,6 +1615,8 @@ Error: Types in an external must have a representable layout.
        But the layout of 'a must be representable
          because it's the type of an argument in an external declaration.
 |}]
+[%%expect.type {|
+|}]
 
 external foo55 : ('a : any). unit -> 'a = "foo55"
 [%%expect.error {|
@@ -1358,6 +1626,8 @@ Error: Types in an external must have a representable layout.
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be representable
          because it's the type of the result of an external declaration.
+|}]
+[%%expect.type {|
 |}]
 
 (****************************************************)
@@ -1382,6 +1652,8 @@ Error: Layout mismatch in final type declaration consistency check.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
+[%%expect.type {|
+|}]
 
 (****************************************************)
 (* Test 35: check bad layout error in filter_arrow *)
@@ -1398,6 +1670,8 @@ Error:
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 (**************************************************)
@@ -1418,6 +1692,8 @@ Error: This expression has type t_any but an expression was expected of type
 File "_", line 1, characters 9-31:
 Warning 10 [non-unit-statement]: this expression should have type unit.
 |}]
+[%%expect.type {|
+|}]
 
 let () = while false do (assert false : t_any); done
 [%%expect.error {|
@@ -1434,6 +1710,8 @@ Error: This expression has type t_any but an expression was expected of type
 File "_", line 1, characters 24-46:
 Warning 10 [non-unit-statement]: this expression should have type unit.
 |}]
+[%%expect.type {|
+|}]
 
 let () = for i = 0 to 0 do (assert false : t_any); done
 [%%expect.error {|
@@ -1449,6 +1727,8 @@ Error: This expression has type t_any but an expression was expected of type
 [%%expect.warn {|
 File "_", line 1, characters 27-49:
 Warning 10 [non-unit-statement]: this expression should have type unit.
+|}]
+[%%expect.type {|
 |}]
 
 (******************************************************)
@@ -1478,12 +1758,16 @@ Error: Signature mismatch:
        File "<phrase_180>", line 1, characters 2-30: Expected declaration
        File "<phrase_180>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M1 : sig
   val f : unit -> 'a -> 'a
 end = struct
   let rec f : type (a : any). unit -> a -> a = fun _ -> f ()
 end
+[%%expect.type {|
+|}]
 
 module type S_any = sig
   val f : ('a : any). 'a -> 'a
@@ -1496,8 +1780,12 @@ end
 module type S_float64 = sig
   val f : ('a : float64). 'a -> 'a
 end
+[%%expect.type {|
+|}]
 
 module F (X : S_any) : S_value = X
+[%%expect.type {|
+|}]
 
 module F (X : S_value) : S_any = X
 [%%expect.error {|
@@ -1519,6 +1807,8 @@ Error: Signature mismatch:
        File "<phrase_182>", line 1, characters 2-30: Expected declaration
        File "<phrase_183>", line 1, characters 2-18: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module F (X : S_value) : S_float64 = X
 [%%expect.error {|
@@ -1539,6 +1829,8 @@ Error: Signature mismatch:
          because of the definition of f at file "<phrase_183>", line 1, characters 2-18.
        File "<phrase_184>", line 1, characters 2-34: Expected declaration
        File "<phrase_183>", line 1, characters 2-18: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M2 : sig
@@ -1565,6 +1857,8 @@ Error: Signature mismatch:
        File "<phrase_188>", line 1, characters 2-24: Expected declaration
        File "<phrase_188>", line 3, characters 2-26: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M3 : sig
   type ('a : any) t = 'a -> 'a
@@ -1589,6 +1883,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_189>", line 3, characters 2-22.
        File "<phrase_189>", line 1, characters 2-30: Expected declaration
        File "<phrase_189>", line 3, characters 2-22: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M4 : sig
@@ -1616,6 +1912,8 @@ Error: Signature mismatch:
        File "<phrase_190>", line 1, characters 2-39: Expected declaration
        File "<phrase_190>", line 3, characters 2-31: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M5 : sig
   type t = { f : 'a. 'a -> 'a }
@@ -1642,6 +1940,8 @@ Error: Signature mismatch:
        File "<phrase_191>", line 1, characters 2-31: Expected declaration
        File "<phrase_191>", line 3, characters 2-39: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M6 : sig
   val f : ('a. 'a -> unit) -> unit
@@ -1652,6 +1952,8 @@ end
 [%%expect.error {|
 File "_", line 4, characters 15-41:
 Error: Unbound module Stdlib_upstream_compatible
+|}]
+[%%expect.type {|
 |}]
 
 module M7 : sig
@@ -1676,6 +1978,8 @@ Error: Signature mismatch:
        Type 'a is not compatible with type 'a0
        File "<phrase_193>", line 1, characters 2-40: Expected declaration
        File "<phrase_193>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M8 : sig
@@ -1702,12 +2006,16 @@ Error: Signature mismatch:
        File "<phrase_194>", line 1, characters 2-37: Expected declaration
        File "<phrase_194>", line 3, characters 2-29: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M9 : sig
   type 'a t = K of ('a -> 'a)
 end = struct
   type ('a : any) t = K of ('a -> 'a)
 end
+[%%expect.type {|
+|}]
 
 (*****************************************************)
 (* Test 38: Ensure Univar unification checks layouts *)
@@ -1719,6 +2027,8 @@ File "_", line 1, characters 7-38:
 Error: This pattern matches values of type ('a : immediate). 'a -> 'a
        but a pattern was expected which matches values of type 'a. 'a -> 'a
        Type 'a is not compatible with type 'a0
+|}]
+[%%expect.type {|
 |}]
 (* CR layouts: This one should be fine to accept *)
 
@@ -1735,26 +2045,38 @@ Error: The value x has type < foo : ('a : float64). 'a foo bar >
        The method foo has type ('a : float64). 'a foo bar,
        but the expected method type was 'a0. 'a0 foo bar
 |}]
+[%%expect.type {|
+|}]
 
 (*************************************************************)
 (* Test 39: Inference of functions that don't bind arguments *)
 
 let rec f () : 'a -> 'a = f ()
+[%%expect.type {|
+|}]
 
 module M = struct
   let rec f () : 'a -> 'a = f ()
 end
+[%%expect.type {|
+|}]
 
 let rec f () : 'a -> 'a = f ()
 let g : ('a : any). unit -> 'a -> 'a = f
+[%%expect.type {|
+|}]
 
 module M : sig
   val f : ('a : any). unit -> 'a -> 'a
 end = struct
   let rec f () : 'a -> 'a = f ()
 end
+[%%expect.type {|
+|}]
 
 let rec f : ('a : any). unit -> 'a -> 'a = fun () -> f ()
+[%%expect.type {|
+|}]
 
 (****************************************************************)
 (* Test 40: unannotated type parameter defaults to layout value *)
@@ -1769,6 +2091,8 @@ Error: The value x has type t_float64 but an expression was expected of type
          because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of t_float64 must be a value layout
          because of the definition of t40 at file "<phrase_206>", line 1, characters 0-16.
+|}]
+[%%expect.type {|
 |}]
 
 (**********************************************************************)
@@ -1793,6 +2117,8 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
+[%%expect.type {|
+|}]
 
 type t1 = string t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
@@ -1806,6 +2132,8 @@ Error: This type string should be an instance of type ('a : immediate)
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 (* This example is unfortunately rejected as a consequence of the fix for the
@@ -1830,9 +2158,13 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t1 = 'a t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
+[%%expect.type {|
+|}]
 
 (* This one also unfortunately rejected for the same reason. *)
 type t1 = int t2 as (_ : immediate)
@@ -1853,9 +2185,13 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
+[%%expect.type {|
+|}]
 
 type t1 = int t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
+[%%expect.type {|
+|}]
 
 (**********************************************************************)
 (* Test 42: Externals for built-in primitives have some safety checks *)
@@ -1867,6 +2203,8 @@ File "_", line 1, characters 13-28:
 Error: The primitive [%unbox_float] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
+[%%expect.type {|
+|}]
 
 (* using the wrong primitive *)
 external f : ('a : bits64). 'a -> int64 = "%box_int32"
@@ -1874,6 +2212,8 @@ external f : ('a : bits64). 'a -> int64 = "%box_int32"
 File "_", line 1, characters 13-39:
 Error: The primitive [%box_int32] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
+|}]
+[%%expect.type {|
 |}]
 
 (* can't use primitives for jkind conversions *)
@@ -1883,12 +2223,16 @@ File "_", line 1, characters 13-30:
 Error: The primitive [%identity] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
+[%%expect.type {|
+|}]
 
 external f : float# -> int32_u = "%opaque"
 [%%expect.error {|
 File "_", line 1, characters 13-30:
 Error: The primitive [%opaque] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
+|}]
+[%%expect.type {|
 |}]
 
 external f : float# -> int32_u = "%obj_magic"
@@ -1897,10 +2241,14 @@ File "_", line 1, characters 13-30:
 Error: The primitive [%obj_magic] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
+[%%expect.type {|
+|}]
 
 (* not smart enough to stop this
    but the middle end should error in this case *)
 external f : (float# -> int32_u) -> int32_u -> int32_u = "%apply"
+[%%expect.type {|
+|}]
 
 external f : float# -> int -> int = "%send"
 [%%expect.error {|
@@ -1909,6 +2257,8 @@ Error: The primitive [%send] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 Hint: This was expected to be a value-only primitive. You might've
       misspelled the primitive name.
+|}]
+[%%expect.type {|
 |}]
 
 external f : int -> int -> float# = "%sendself"
@@ -1919,6 +2269,8 @@ Error: The primitive [%sendself] is used in an invalid declaration.
 Hint: This was expected to be a value-only primitive. You might've
       misspelled the primitive name.
 |}]
+[%%expect.type {|
+|}]
 
 external f : int -> float# -> int -> int -> int = "%sendcache"
 [%%expect.error {|
@@ -1927,6 +2279,8 @@ Error: The primitive [%sendcache] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 Hint: This was expected to be a value-only primitive. You might've
       misspelled the primitive name.
+|}]
+[%%expect.type {|
 |}]
 
 (*********************************************************)
@@ -1938,6 +2292,8 @@ type ('a : any) t_gadt_simple =
 let f_match_allowed (type a : any) (x : a t_gadt_simple) : int =
   match x with
   | Float64 -> 1
+[%%expect.type {|
+|}]
 
 let not_magic  (type a : any) (x : a t_gadt_simple) : 'b =
   match x with
@@ -1946,6 +2302,8 @@ let not_magic  (type a : any) (x : a t_gadt_simple) : 'b =
 File "_", line 2, characters 4-5:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Float64
+|}]
+[%%expect.type {|
 |}]
 
 type ('a : any) t =
@@ -1958,6 +2316,8 @@ let make_pi (type a : any) (x : a t) : unit -> a =
   | UFloat -> fun () -> #3.14
   | Float -> fun () -> 3.14
   | Int -> fun () -> 3
+[%%expect.type {|
+|}]
 
 type ('a : any) repr =
   | Float64 : ('a : float64) repr
@@ -1967,6 +2327,8 @@ let lpoly_id (type a : any) (x : a repr) : a -> a =
   match x with
   | Float64 -> fun x -> x
   | Value -> fun x -> x
+[%%expect.type {|
+|}]
 
 type 'a s = 'a
 
@@ -1982,6 +2344,8 @@ module N = struct
     match x with
     | Refl -> 42
 end
+[%%expect.type {|
+|}]
 
 module N2 = struct
   type ('a, 'b) eq =
@@ -1991,6 +2355,8 @@ module N2 = struct
     match x with
     | Refl -> 42
 end
+[%%expect.type {|
+|}]
 
 type ('a : immediate) s_imm = 'a
 
@@ -2002,6 +2368,8 @@ module N3 = struct
     match x with
     | Refl -> 42
 end
+[%%expect.type {|
+|}]
 
 module M2 = struct
   type t : value
@@ -2023,6 +2391,8 @@ Error: This pattern matches values of type (M2.t, M2.t) eq
        Type M2.t is not compatible with type $'a s_imm = $'a
        The type constructor $'a would escape its scope
 |}]
+[%%expect.type {|
+|}]
 
 module N5 = struct
   type ('a : any, 'b : any) eq =
@@ -2038,6 +2408,8 @@ Error: This pattern matches values of type (M2.t, M2.t) eq
        but a pattern was expected which matches values of type (M2.t, $'a) eq
        The type constructor $'a would escape its scope
 |}]
+[%%expect.type {|
+|}]
 
 module M2 = struct
   type 'a t : immediate
@@ -2051,6 +2423,8 @@ module N6 = struct
     match x with
     | Refl -> 42
 end
+[%%expect.type {|
+|}]
 
 type ('a : any) is_value =
   | V : ('a : value) is_value
@@ -2079,6 +2453,8 @@ let not_so_good : 'b = magic A.is_value
 File "_", line 1, characters 23-28:
 Error: Unbound value magic
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : any) is_value =
   | V : ('a : value) is_value
@@ -2096,6 +2472,8 @@ File "_", line 1, characters 4-11:
 let refute (x : t is_value) =
   match x with
   | _ -> .
+[%%expect.type {|
+|}]
 
 type ('a : any) is_value =
   | V : ('a : value) is_value
@@ -2105,6 +2483,8 @@ type 'a t : float64
 let refute (x : 'a t is_value) =
   match x with
   | _ -> .
+[%%expect.type {|
+|}]
 
 (***********************************)
 (* Test 44: Kind-checking in mcomp *)
@@ -2135,6 +2515,8 @@ module F (X : S) = struct
   let f6 : ([ `K of ('b : value) s inj ], [ `K of 'a X.bits64 s inj ]) eq -> _ =
     function _ -> .
 end
+[%%expect.type {|
+|}]
 
 (* This naturally doesn't work if the type isn't injective *)
 type ('a : any) not_inj
@@ -2147,6 +2529,8 @@ end
 File "_", line 2, characters 13-14:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: Refl
+|}]
+[%%expect.type {|
 |}]
 
 (********************************************************)
@@ -2164,6 +2548,8 @@ Error: This constant has type float# but an expression was expected of type
        But the layout of float# must be a value layout
          because it's the type of the recursive variable x.
 |}]
+[%%expect.type {|
+|}]
 
 (**********************************************************)
 (* Test 46: errors when functions don't have layout value *)
@@ -2176,6 +2562,8 @@ Error: This function application uses an expression with type 'a
        be the kind of a function.
        (Functions always have kind value non_float mod aliased immutable.)
 |}]
+[%%expect.type {|
+|}]
 
 let f (x : ('a : value mod portable)) = x ()
 [%%expect.error {|
@@ -2185,9 +2573,13 @@ Error: This function application uses an expression with type 'a
        be the kind of a function.
        (Functions always have kind value non_float mod aliased immutable.)
 |}]
+[%%expect.type {|
+|}]
 
 let f (x : ('a : value)) = x ()
 let f (x : ('a : value mod aliased)) = x ()
+[%%expect.type {|
+|}]
 
 (***************************************)
 (* Test 47: Error message on bad label *)
@@ -2211,6 +2603,8 @@ Error: This function application uses an expression with type 'a
        (Functions always have kind value non_float mod aliased immutable.)
        Hint: Perhaps you have over-applied the function or used an incorrect label.
 |}]
+[%%expect.type {|
+|}]
 
 let h t = M.f ~key:0 t
 [%%expect.error {|
@@ -2221,6 +2615,8 @@ Error: This function application uses an expression with type 'a
        (Functions always have kind value non_float mod aliased immutable.)
        Hint: Perhaps you have over-applied the function or used an incorrect label.
 |}]
+[%%expect.type {|
+|}]
 
 (********************************************************************)
 (* Test 48: not changing the kinds of existentially bound variables *)
@@ -2228,6 +2624,8 @@ Error: This function application uses an expression with type 'a
 (* this uses products only to avoid the separability restriction *)
 type t1 = T1 : ('a : value). #('a * 'a) -> t1 [@@unboxed]
 type ('a : immediate & immediate) t2
+[%%expect.type {|
+|}]
 
 type t3 = t1 t2
 [%%expect.error {|
@@ -2240,4 +2638,6 @@ Error: This type t1 should be an instance of type
            value non_pointer & value non_pointer
          because of the definition of t2 at file "<phrase_267>", line 1, characters 0-36.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}]

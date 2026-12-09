@@ -45,6 +45,8 @@ Error: This type ('a : x) should be an instance of type ('b : value)
        But the layout of 'a must overlap with value
          because of the definition of t at file "<phrase_3>", line 1, characters 2-21.
 |}]
+[%%expect.type {|
+|}]
 
 (* implementation has more variables than the interface *)
 module F2 (M : sig
@@ -141,6 +143,8 @@ Error: Signature mismatch:
        File "<phrase_10>", line 3, characters 2-39: Expected declaration
        File "<phrase_10>", line 1, characters 2-18: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module F_value_inst (M : sig
   val f : layout_ x. ('a : x separable non_null). 'a -> 'a
@@ -176,6 +180,8 @@ Error: Signature mismatch:
          because of the definition of f at file "<phrase_12>", line 1, characters 2-18.
        File "<phrase_12>", line 3, characters 2-58: Expected declaration
        File "<phrase_12>", line 1, characters 2-18: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F_bits64_inst (M : sig
@@ -213,6 +219,8 @@ Error: Signature mismatch:
        File "<phrase_14>", line 3, characters 2-39: Expected declaration
        File "<phrase_14>", line 1, characters 2-33: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* sort variables cannot instantiate to [any] *)
 module F_any_inst (M : sig
@@ -238,6 +246,8 @@ Error: Signature mismatch:
          because of the definition of f at file "<phrase_15>", line 1, characters 2-39.
        File "<phrase_15>", line 3, characters 2-30: Expected declaration
        File "<phrase_15>", line 1, characters 2-39: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* [any]-bounded variables can be used to generalize over all layouts *)
@@ -311,11 +321,15 @@ let _ = (fun (x : layout_ a. ('t : a). 't) -> x)
 File "_", line 1, characters 18-41:
 Error: Layout polymorphism is not supported in term-level type annotations
 |}]
+[%%expect.type {|
+|}]
 
 let f : layout_ a. ('t : a). 't -> 't = fun x -> x
 [%%expect.error {|
 File "_", line 1, characters 8-37:
 Error: Layout polymorphism is not supported in term-level type annotations
+|}]
+[%%expect.type {|
 |}]
 
 (* layout_ in a record field type is not yet supported *)
@@ -323,6 +337,8 @@ type t = { id : layout_ k. ('a : k). 'a -> 'a }
 [%%expect.error {|
 File "_", line 1, characters 16-45:
 Error: Layout polymorphism is not supported in term-level type annotations
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : sig val f : layout_ x. ('a : x). 'a -> 'a end  @ static) = struct
@@ -389,6 +405,8 @@ Error: Signature mismatch:
        File "<phrase_27>", line 3, characters 2-50: Expected declaration
        File "<phrase_27>", line 1, characters 2-64: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module F (M : sig
@@ -432,6 +450,8 @@ Error: Signature mismatch:
          because of the definition of bar at file "<phrase_29>", line 1, characters 2-78.
        File "<phrase_29>", line 3, characters 2-64: Expected declaration
        File "<phrase_29>", line 1, characters 2-78: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : sig
@@ -503,6 +523,8 @@ end
 File "_", line 1, characters 18-61:
 Error: The layout_ keyword is not supported inside layout-polymorphic
        value descriptions introduced using val poly_.
+|}]
+[%%expect.type {|
 |}]
 
 (* Interaction with type variables that are explicitly constrained. *)
@@ -631,6 +653,8 @@ end
 File "_", line 1, characters 27-36:
 Error: Abstract kinds are not yet supported in products.
 |}]
+[%%expect.type {|
+|}]
 
 (* CR-soon layouts aivaskovic: uncomment this test once layout variables can
    appear in products *)
@@ -665,4 +689,6 @@ end
 [%%expect.error {|
 File "_", line 1, characters 12-30:
 Error: Defining layout-polymorphic values is not yet supported in classes.
+|}]
+[%%expect.type {|
 |}]

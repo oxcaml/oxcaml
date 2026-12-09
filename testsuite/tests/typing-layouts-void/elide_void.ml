@@ -6,6 +6,8 @@
 
 type w : void
 external w : unit -> w = "%unbox_unit"
+[%%expect.type {|
+|}]
 
 external id_first : (w [@elide_void]) -> 'a -> 'b = "%identity"
 external add_mid : int -> (w [@ocaml.elide_void]) -> int -> int
@@ -19,12 +21,16 @@ external untagged :
   = "elide_bytecode" "elide_native" [@@noalloc]
 external hypot : float -> (w [@elide_void]) -> float -> float
   = "caml_hypot_float" "caml_hypot" [@@unboxed] [@@noalloc]
+[%%expect.type {|
+|}]
 
 (* Six source arguments but three runtime ones: one name suffices. *)
 external six_source :
   int -> (w [@elide_void]) -> int -> (w [@elide_void]) -> int
   -> (w [@elide_void]) -> int
   = "elide_stub"
+[%%expect.type {|
+|}]
 
 (* Reject the legacy float form *)
 external hyp : (w [@elide_void]) -> float -> float -> float
@@ -38,18 +44,26 @@ let f x = hyp (w ()) x 4.0
 File "_", line 1, characters 10-13:
 Error: Unbound value hyp
 |}]
+[%%expect.type {|
+|}]
 
 (* Without the attribute, the void argument counts. *)
 external id_no_attr : w -> int -> int = "%identity"
+[%%expect.type {|
+|}]
 
 (* Elided arguments do not satisfy the primitive's required arity. *)
 external add_one_retained : (w [@elide_void]) -> int -> int = "%addint"
+[%%expect.type {|
+|}]
 
 (* C calls cannot have zero runtime arguments. *)
 external no_runtime_args : (w [@elide_void]) -> int = "elide_stub"
 [%%expect.error {|
 File "_", line 1, characters 27-51:
 Error: An external must have at least one non-elided argument.
+|}]
+[%%expect.type {|
 |}]
 
 (* Non-void arguments *)
@@ -58,6 +72,8 @@ external on_int : (int [@elide_void]) -> int -> int = "elide_stub"
 [%%expect.error {|
 File "_", line 1, characters 25-35:
 Error: Only external arguments of layout void can be marked [@elide_void].
+|}]
+[%%expect.type {|
 |}]
 
 (* We could try to be more permissive here, but it is not necessary for our
@@ -68,6 +84,8 @@ external on_void_product : (#(w * w) [@elide_void]) -> int -> int
 File "_", line 1, characters 39-49:
 Error: Only external arguments of layout void can be marked [@elide_void].
 |}]
+[%%expect.type {|
+|}]
 
 external on_result : int -> (w [@elide_void])
   = "elide_bytecode" "elide_native"
@@ -75,22 +93,30 @@ external on_result : int -> (w [@elide_void])
 File "_", line 1, characters 33-43:
 Error: [@elide_void] is not allowed in return position.
 |}]
+[%%expect.type {|
+|}]
 
 (* Misplaced *)
 
 module type S = sig
   val f : (w [@elide_void]) -> int -> int
 end
+[%%expect.type {|
+|}]
 
 (* The source type still requires the witness. *)
 
 let partial = add_mid 1
 let full = add_mid 1 (w ()) 2
+[%%expect.type {|
+|}]
 
 let omitted : int = add_mid 1 2
 [%%expect.error {|
 File "_", line 1, characters 30-31:
 Error: The constant 2 has type int but an expression was expected of type w
+|}]
+[%%expect.type {|
 |}]
 
 let omitted_label : int = lab ~a:1 2
@@ -100,12 +126,16 @@ Error: This expression has type w:w -> int
        but an expression was expected of type int
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
+[%%expect.type {|
+|}]
 
 let wrong : int = add_mid 1 #() 2
 [%%expect.error {|
 File "_", line 1, characters 28-31:
 Error: This expression has type unit# but an expression was expected of type
          w
+|}]
+[%%expect.type {|
 |}]
 
 (* Only the retained argument matters for the value restriction. *)
@@ -120,6 +150,8 @@ Error: The type of this expression, '_weak1 list ref,
        (see manual section 6.1.2)
 |}]
 let weak_over = id_w ~w:(w ()) (fun () -> ref []) ()
+[%%expect.type {|
+|}]
 
 (* The second runtime operand, not the second source argument, is in tail
    position for short-circuiting primitives. *)
@@ -128,6 +160,8 @@ external and_witness : (unit# [@elide_void]) -> bool -> bool -> bool
 let lhs f =
   let r @ local = ref 42 in
   and_witness #() (f r) true
+[%%expect.type {|
+|}]
 
 let rhs f =
   let r @ local = ref 42 in
@@ -138,6 +172,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it is an argument in a tail call.
 |}]
+[%%expect.type {|
+|}]
 
 (* A witness between the operands is not in tail position. *)
 external or_mid : bool -> (unit# [@elide_void]) -> bool -> bool
@@ -145,6 +181,8 @@ external or_mid : bool -> (unit# [@elide_void]) -> bool -> bool
 let witness_not_tail f =
   let r @ local = ref 42 in
   or_mid false (f r) true
+[%%expect.type {|
+|}]
 
 (* Witness modes print, reparse and are still checked. *)
 
@@ -158,11 +196,15 @@ end = struct
     = "%identity"
 end
 let local_ok (x : w @ local) = Modes.local_w x 1 + Modes.poly_w x 2
+[%%expect.type {|
+|}]
 
 let global_bad (x : w @ local) = add_mid 1 x 2
 [%%expect.error {|
 File "_", line 1, characters 43-44:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* Inclusion *)
@@ -172,6 +214,8 @@ module As_val : sig
 end = struct
   external f : int -> (w [@elide_void]) -> int -> int = "%addint"
 end
+[%%expect.type {|
+|}]
 
 module Elided_in_impl_only : sig
   external f : int -> w -> int -> int = "elide_bytecode" "elide_native"
@@ -201,6 +245,8 @@ Error: Signature mismatch:
        The two primitives elide different arguments
        File "<phrase_38>", line 1, characters 2-71: Expected declaration
        File "<phrase_38>", lines 3-4, characters 2-37: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Different_elided_arg : sig
@@ -232,4 +278,6 @@ Error: Signature mismatch:
        The two primitives elide different arguments
        File "<phrase_39>", lines 1-2, characters 2-37: Expected declaration
        File "<phrase_39>", lines 4-5, characters 2-37: Actual declaration
+|}]
+[%%expect.type {|
 |}]

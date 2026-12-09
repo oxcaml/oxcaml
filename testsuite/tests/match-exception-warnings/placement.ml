@@ -52,6 +52,8 @@ let f x =
 File "_", line 2, characters 7-18:
 Error: Exception patterns are not allowed in this position.
 |}]
+[%%expect.type {|
+|}]
 ;;
 
 let f x =
@@ -62,6 +64,8 @@ let f x =
 File "_", line 2, characters 4-17:
 Error: Exception patterns are not allowed in this position.
 |}]
+[%%expect.type {|
+|}]
 ;;
 
 let f x =
@@ -70,6 +74,8 @@ let f x =
 [%%expect.error {|
 File "_", line 2, characters 8-19:
 Error: Exception patterns are not allowed in this position.
+|}]
+[%%expect.type {|
 |}]
 ;;
 
@@ -81,6 +87,8 @@ let f x =
 File "_", line 2, characters 9-22:
 Error: Exception patterns are not allowed in this position.
 |}]
+[%%expect.type {|
+|}]
 ;;
 
 let f x =
@@ -89,6 +97,8 @@ let f x =
 [%%expect.error {|
 File "_", line 2, characters 17-28:
 Error: Exception patterns are not allowed in this position.
+|}]
+[%%expect.type {|
 |}]
 ;;
 
@@ -99,6 +109,8 @@ let f x =
 File "_", line 2, characters 7-18:
 Error: Exception patterns are not allowed in this position.
 |}]
+[%%expect.type {|
+|}]
 ;;
 
 let f x =
@@ -107,6 +119,8 @@ let f x =
 [%%expect.error {|
 File "_", line 2, characters 9-22:
 Error: Exception patterns are not allowed in this position.
+|}]
+[%%expect.type {|
 |}]
 ;;
 
@@ -117,6 +131,8 @@ let f x =
 File "_", line 2, characters 7-20:
 Error: Exception patterns are not allowed in this position.
 |}]
+[%%expect.type {|
+|}]
 ;;
 
 let f = function
@@ -125,4 +141,6 @@ let f = function
 [%%expect.error {|
 File "_", line 1, characters 4-15:
 Error: Exception patterns are not allowed in this position.
+|}]
+[%%expect.type {|
 |}]

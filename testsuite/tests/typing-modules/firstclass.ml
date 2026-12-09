@@ -39,6 +39,8 @@ Error: The value x has type (module S2 with type t = 'a)
        Modules do not match: S is not included in S2
        The type w is required but not provided
        File "<phrase_4>", line 1, characters 35-41: Expected declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (* but you cannot forget values (no physical coercions) *)
@@ -50,6 +52,8 @@ File "_", line 1, characters 2-67:
 Error: Type (module S3 with type t = int and type u = bool)
        is not a subtype of (module S')
        The two first-class module types differ by their runtime size.
+|}]
+[%%expect.type {|
 |}];;
 
 (* but you cannot move values (no physical coercions) *)
@@ -64,6 +68,8 @@ Error: Type (module S4) is not a subtype of (module S5)
        the same positions for runtime components.
        For example, the value mid occurs at the expected position of
        the value y.
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -75,6 +81,8 @@ Error: Type (module S5) is not a subtype of (module S4)
        Modules do not match: S5 is not included in S4
        The value mid is required but not provided
        File "<phrase_11>", line 1, characters 34-45: Expected declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type Prim_Id = sig external id: 'a -> 'a = "%identity" end
@@ -93,6 +101,8 @@ Error: Type (module Prim_Id) is not a subtype of (module Id)
        The two first-class module types differ by a coercion of
        the primitive %identity to a value.
 |}]
+[%%expect.type {|
+|}]
 
 let coerce_alias x = (x:(module Alias):>(module Nested))
 [%%expect.error {|
@@ -100,6 +110,8 @@ File "_", line 1, characters 21-56:
 Error: Type (module Alias) is not a subtype of (module Nested)
        The two first-class module types differ by a coercion of
        a module alias Named to a module.
+|}]
+[%%expect.type {|
 |}]
 
 module type Nested_coercion = sig
@@ -123,6 +135,8 @@ Error: Type (module Nested_coercion) is not a subtype of
        The two first-class module types differ by a coercion of
        the primitive %identity to a value, in module M.
 |}]
+[%%expect.type {|
+|}]
 
 (* Test if it is typed correctly *)
 module type T = sig type t end
@@ -137,4 +151,6 @@ let x = (module struct end : T with type t2 = int)
 [%%expect.error {|
 File "_", line 1, characters 29-49:
 Error: The signature constrained by with has no component named t2
+|}]
+[%%expect.type {|
 |}]

@@ -23,6 +23,8 @@ Error: Modules do not match:
      The value compare is required but not provided
      File "set.mli", line 60, characters 4-31: Expected declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 (* We would report the wrong error here if we didn't strengthen the
@@ -48,6 +50,8 @@ Error: Modules do not match:
      File "<phrase_3>", line 1, characters 30-46: Expected declaration
      File "<phrase_1>", line 1, characters 29-34: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 (* MPR#7611 *)
@@ -62,6 +66,8 @@ File "_", line 1, characters 9-19:
 Error: The functor Generative is generative, it cannot be applied in type
        expressions
 |}]
+[%%expect.type {|
+|}]
 
 
 
@@ -71,4 +77,6 @@ end
 [%%expect.error {|
 File "_", line 1, characters 11-14:
 Error: The module X.F is of abstract type S, it cannot be applied
+|}]
+[%%expect.type {|
 |}]

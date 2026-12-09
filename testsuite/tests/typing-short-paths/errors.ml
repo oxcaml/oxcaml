@@ -13,6 +13,8 @@ File "_", line 1, characters 14-15:
 Error: This variant expression is expected to have type t
        There is no constructor S within type t
 |}]
+[%%expect.type {|
+|}]
 
 module M = struct
   class c = object method foo = 3 end
@@ -25,6 +27,8 @@ let () = (new M.c)#bar
 File "_", line 1, characters 9-18:
 Error: This expression has type c
        It has no method bar
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -42,6 +46,8 @@ File "_", line 1, characters 22-23:
 Error: The value x has type $a but an expression was expected of type int
        Hint: $a is an existential type bound by the constructor Pair.
 |}]
+[%%expect.type {|
+|}]
 
 type _ ty = Char : char ty
 type pair = Pair : 'a ty * 'a -> pair
@@ -57,6 +63,8 @@ Error: The value x has type $a but an expression was expected of type 'a
        it would escape the scope of its equation
        Hint: $a is an existential type bound by the constructor Pair.
 |}]
+[%%expect.type {|
+|}]
 
 (** Cycle type definitions *)
 
@@ -65,6 +73,8 @@ type 'a t = 'a t
 File "_", line 1, characters 0-16:
 Error: The type abbreviation t is cyclic:
          'a t = 'a t
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t = 'a u
@@ -83,6 +93,8 @@ Error: The type abbreviation t is cyclic:
          'a w = 'a option z,
          'a option z = 'a option t
 |}]
+[%%expect.type {|
+|}]
 
 
 type 'a u = < x : 'a>
@@ -93,6 +105,8 @@ Error: The type abbreviation t is cyclic:
          'a t u contains 'a t,
          'a t = 'a t u,
          'a t u contains 'a t
+|}]
+[%%expect.type {|
 |}];; (* fails since 4.04 *)
 
 
@@ -107,6 +121,8 @@ Error: The definition of A.t contains a cycle:
          A.t -> int contains A.t,
          A.t = A.t
 |}]
+[%%expect.type {|
+|}]
 
 (** Cycle type definitions *)
 
@@ -115,6 +131,8 @@ type 'a t = 'a t
 File "_", line 1, characters 0-16:
 Error: The type abbreviation t is cyclic:
          'a t = 'a t
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t = 'a u
@@ -133,6 +151,8 @@ Error: The type abbreviation t is cyclic:
          'a w = 'a option z,
          'a option z = 'a option t
 |}]
+[%%expect.type {|
+|}]
 
 
 type 'a u = < x : 'a>
@@ -143,6 +163,8 @@ Error: The type abbreviation t is cyclic:
          'a t u contains 'a t,
          'a t = 'a t u,
          'a t u contains 'a t
+|}]
+[%%expect.type {|
 |}];; (* fails since 4.04 *)
 
 
@@ -156,4 +178,6 @@ Error: The definition of A.t contains a cycle:
          A.t = A.t -> int,
          A.t -> int contains A.t,
          A.t = A.t
+|}]
+[%%expect.type {|
 |}]

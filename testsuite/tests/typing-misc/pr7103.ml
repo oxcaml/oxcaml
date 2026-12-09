@@ -20,6 +20,8 @@ File "_", line 1, characters 27-28:
 Error: The value x has type a t but an expression was expected of type
          < .. > t
        Type a is not compatible with type < .. >
+|}]
+[%%expect.type {|
 |}];;
 
 let _ = fun (x : a t) -> g x
@@ -28,6 +30,8 @@ File "_", line 1, characters 27-28:
 Error: The value x has type a t but an expression was expected of type
          [< `b ] t
        Type a is not compatible with type [< `b ]
+|}]
+[%%expect.type {|
 |}];;
 
 let _ = fun (x : a t) -> h x
@@ -36,4 +40,6 @@ File "_", line 1, characters 27-28:
 Error: The value x has type a t but an expression was expected of type
          [> `b ] t
        Type a is not compatible with type [> `b ]
+|}]
+[%%expect.type {|
 |}];;

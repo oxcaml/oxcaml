@@ -30,6 +30,8 @@ Error: Signature mismatch:
        File "<phrase_0>", line 1, characters 2-36: Expected declaration
        File "<phrase_0>", line 3, characters 2-11: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* This appears sound to accept. But it isn't. See the following test. *)
 module M : sig
@@ -58,6 +60,8 @@ Error: Signature mismatch:
        File "<phrase_1>", line 2, characters 2-36: Expected declaration
        File "<phrase_1>", line 5, characters 2-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* This test demonstrates why the above shouldn't be accepted. We can learn more about
    a via gadt refinement *)
@@ -76,6 +80,8 @@ end
 let f (x : M.t @ nonportable) : M.t @ portable =
   match M.a_is_int with
   | Eq -> x
+[%%expect.type {|
+|}]
 
 type a
 type b = a
@@ -86,6 +92,8 @@ File "_", line 1, characters 0-36:
 Error: This type definition does not satisfy its kind annotation
          value mod global with a,
        because u is not mod global.
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : sig type t end) = struct
@@ -110,6 +118,8 @@ Error: In this with constraint, the new definition of t
          because of the definition of t at file "<phrase_9>", line 2, characters 4-38.
        File "<phrase_9>", line 2, characters 4-38: Expected declaration
        File "<phrase_9>", line 5, characters 25-35: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module type S = sig
@@ -153,6 +163,8 @@ Error: Signature mismatch:
        File "<phrase_13>", line 1, characters 2-48: Expected declaration
        File "<phrase_13>", line 3, characters 2-29: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -189,6 +201,8 @@ Error: Signature mismatch:
        File "<phrase_17>", line 1, characters 2-48: Expected declaration
        File "<phrase_17>", line 3, characters 2-29: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type a = [`a of string | `b]
@@ -219,6 +233,8 @@ Error: Signature mismatch:
        File "<phrase_18>", line 2, characters 2-34: Expected declaration
        File "<phrase_18>", line 5, characters 2-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a u = [< `a of string | `b] as 'a
@@ -243,6 +259,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_19>", line 2, characters 2-40.
        File "<phrase_19>", line 2, characters 2-40: Expected declaration
        File "<phrase_19>", line 5, characters 2-49: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -269,6 +287,8 @@ Error: Signature mismatch:
        File "<phrase_20>", line 2, characters 2-42: Expected declaration
        File "<phrase_20>", line 5, characters 2-55: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a u = [> `a of string | `b] as 'a
@@ -293,6 +313,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_21>", line 2, characters 2-42.
        File "<phrase_21>", line 2, characters 2-42: Expected declaration
        File "<phrase_21>", line 5, characters 2-49: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -320,6 +342,8 @@ Error: Signature mismatch:
        File "<phrase_22>", line 2, characters 2-34: Expected declaration
        File "<phrase_22>", line 5, characters 2-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 type gadt = Foo : int -> gadt
 module M : sig
@@ -327,6 +351,8 @@ module M : sig
 end = struct
   type t : value mod portable
 end
+[%%expect.type {|
+|}]
 
 type gadt = Foo : int -> gadt
 module M : sig
@@ -353,6 +379,8 @@ Error: Signature mismatch:
        File "<phrase_26>", line 1, characters 2-37: Expected declaration
        File "<phrase_26>", line 3, characters 2-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 type gadt = Foo : int -> gadt [@@unboxed]
 module M : sig
@@ -378,6 +406,8 @@ Error: Signature mismatch:
        File "<phrase_28>", line 1, characters 2-39: Expected declaration
        File "<phrase_28>", line 3, characters 2-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type a = int ref * int
@@ -386,6 +416,8 @@ end = struct
   type a = int ref * int
   type t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type a = #(int ref * int)
@@ -394,6 +426,8 @@ end = struct
   type a = #(int ref * int)
   type t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type a = int -> int
@@ -402,6 +436,8 @@ end = struct
   type a = int -> int
   type t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type a = { foo : 'a. 'a ref } [@@unboxed]
@@ -410,6 +446,8 @@ end = struct
   type a = { foo : 'a. 'a ref } [@@unboxed]
   type t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type a = { foo : ('a : value). 'a }
@@ -418,6 +456,8 @@ end = struct
   type a = { foo : ('a : value). 'a }
   type t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type a = { foo : ('a : value). 'a } [@@unboxed]
@@ -426,6 +466,8 @@ end = struct
   type a = { foo : ('a : value). 'a } [@@unboxed]
   type t
 end
+[%%expect.type {|
+|}]
 
 module type S = sig
   val nonportable_f : int -> int
@@ -455,6 +497,8 @@ Error: Signature mismatch:
        File "<phrase_37>", line 1, characters 2-36: Expected declaration
        File "<phrase_37>", line 3, characters 2-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 type a : value = private int
 module M : sig
@@ -479,6 +523,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_39>", line 1, characters 2-36.
        File "<phrase_39>", line 1, characters 2-36: Expected declaration
        File "<phrase_39>", line 3, characters 2-8: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 type a : value mod many = private string
@@ -505,6 +551,8 @@ Error: Signature mismatch:
        File "<phrase_41>", line 1, characters 2-41: Expected declaration
        File "<phrase_41>", line 3, characters 2-25: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 type a = { foo : int -> int }
 module M : sig
@@ -512,6 +560,8 @@ module M : sig
 end = struct
   type t
 end
+[%%expect.type {|
+|}]
 
 type a = Foo of (int -> int)
 module M : sig
@@ -519,6 +569,8 @@ module M : sig
 end = struct
   type t
 end
+[%%expect.type {|
+|}]
 
 type a = ..
 module M : sig
@@ -526,3 +578,5 @@ module M : sig
 end = struct
   type t
 end
+[%%expect.type {|
+|}]

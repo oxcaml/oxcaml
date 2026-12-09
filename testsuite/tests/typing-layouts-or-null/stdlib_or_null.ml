@@ -8,6 +8,8 @@ module Or_null = Stdlib_stable.Or_null
 File "_", line 1, characters 17-30:
 Error: Unbound module Stdlib_stable
 |}]
+[%%expect.type {|
+|}]
 
 let _ = Or_null.null
 [%%expect.error {|
@@ -18,6 +20,8 @@ let _ = Or_null.this 3.14
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]
 
 let _ = Or_null.value Null ~default:3
@@ -30,6 +34,8 @@ let _ = Or_null.value (This 5) ~default:3
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
 |}]
+[%%expect.type {|
+|}]
 
 let _ = Or_null.get (This "foo")
 [%%expect.error {|
@@ -40,6 +46,8 @@ let _ = Or_null.get (Null)
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]
 
 let _ = Or_null.bind Null (fun x -> This (x + 5))
@@ -57,6 +65,8 @@ let _ = Or_null.bind (This 3) (fun x -> This (x + 5))
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
 |}]
+[%%expect.type {|
+|}]
 
 let _ = Or_null.map ((+) 5) Null
 [%%expect.error {|
@@ -68,6 +78,8 @@ let _ = Or_null.map ((+) 5) (This 3)
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
 |}]
+[%%expect.type {|
+|}]
 
 let _ = Or_null.fold ~null:3 ~this:((+) 5) Null
 [%%expect.error {|
@@ -78,6 +90,8 @@ let _ = Or_null.fold ~null:3 ~this:((+) 5) (This 9)
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]
 
 let cell = ref 0
@@ -94,7 +108,7 @@ Error: Unbound module Or_null
 |}]
 let _ = !cell
 [%%expect.type {|
-
+- : int
 |}]
 
 let _ = Or_null.is_null Null
@@ -116,6 +130,8 @@ let _ = Or_null.is_this (This "42")
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]
 
 let _ = Or_null.equal (=) Null Null
@@ -142,6 +158,8 @@ let _ = Or_null.equal (=) (This 3) (This 5)
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]
 
 let _ = Or_null.compare Int.compare Null Null
@@ -174,6 +192,8 @@ let _ = Or_null.compare Int.compare (This 5) (This 0)
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
 |}]
+[%%expect.type {|
+|}]
 
 let _ = Or_null.to_result ~null:"null" Null
 [%%expect.error {|
@@ -185,6 +205,8 @@ let _ = Or_null.to_result ~null:"null" (This "this")
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
 |}]
+[%%expect.type {|
+|}]
 
 let _ = Or_null.to_list Null
 [%%expect.error {|
@@ -195,6 +217,8 @@ let _ = Or_null.to_list (This 1.)
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]
 
 let _ = Or_null.to_seq Null ()
@@ -211,6 +235,8 @@ let _ = Seq.drop 1 (Or_null.to_seq (This 5.)) ()
 [%%expect.error {|
 File "_", line 1, characters 20-27:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]
 
 let _ = Or_null.to_option Null
@@ -232,4 +258,6 @@ let _ = Or_null.of_option (Some "test")
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Unbound module Or_null
+|}]
+[%%expect.type {|
 |}]

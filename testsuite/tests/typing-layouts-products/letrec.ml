@@ -20,6 +20,8 @@ let rec t = #{ t = t }
 File "_", line 1, characters 15-16:
 Error: Unbound unboxed record field t
 |}]
+[%%expect.type {|
+|}]
 
 
 type t : value = { u : t }
@@ -28,20 +30,34 @@ let rec t = #{ u = t }
 File "_", line 1, characters 12-22:
 Error: This expression has type t# but an expression was expected of type t
 |}]
+[%%expect.type {|
+|}]
 
 type bx = { bx : ubx }
 and ubx = #{ ubx : bx }
+[%%expect.type {|
+|}]
 
 let rec t = #{ ubx = { bx = t } }
+[%%expect.type {|
+|}]
 
 let rec t = { bx = #{ ubx = t } }
+[%%expect.type {|
+|}]
 
 type bx = { bx : bx2# }
 and bx2 = { bx2 : bx }
+[%%expect.type {|
+|}]
 
 let rec t = #{ bx2 = { bx = t } }
+[%%expect.type {|
+|}]
 
 let rec t = { bx = #{ bx2 = t } }
+[%%expect.type {|
+|}]
 
 (* The cycle-finding algorithm in genprintval does not store non-values in its
    [ObjTbl.t]. As a result, a cyclic unboxed record may be printed twice
@@ -54,6 +70,8 @@ let unboxed_cycle =
   let t = { a = #{ b = None; name = "t" } } in
   t.a <- #{ b = Some t; name = "t" };
   t.a
+[%%expect.type {|
+|}]
 
 (* The below is adapted from [testsuite/tests/letrec-check/unboxed.ml]. *)
 
@@ -62,6 +80,8 @@ let rec x = #{x = y} and y = 3L
 [%%expect.error {|
 File "_", line 1, characters 12-20:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 type t = {x: int64}
@@ -69,6 +89,8 @@ let rec x = #{x = y} and y = 3L
 [%%expect.error {|
 File "_", line 1, characters 12-20:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 (* This test is not allowed if 'a' is unboxed, but should be accepted
@@ -81,7 +103,9 @@ let rec a =
     (if Sys.opaque_identity true then
        X a
      else
-       Y)};;
+       Y)}
+[%%expect.type {|
+|}];;
 
 type a = #{ a: b }
 and b = X of a | Y
@@ -103,6 +127,8 @@ let rec a =
 [%%expect.error {|
 File "_", lines 1-5, characters 2-10:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 type a = { a: b }
@@ -117,4 +143,6 @@ let rec a =
 [%%expect.error {|
 File "_", lines 1-5, characters 2-10:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;

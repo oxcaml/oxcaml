@@ -12,7 +12,7 @@ let z = 5
 let punned = 2
 let _ = ~x: 5, 2, ~z, ~(punned:int)
 [%%expect.type {|
-
+- : x:int * int * z:int * punned:int
 |}]
 
 (* Basic annotations *)
@@ -35,12 +35,16 @@ Error: This expression has type x:'a * 'b
        The first tuple element is labeled x,
        but an unlabeled element was expected
 |}]
+[%%expect.type {|
+|}]
 
 let (x : x:string * int) = ~x:1, 2
 [%%expect.error {|
 File "_", line 1, characters 30-31:
 Error: The constant 1 has type int but an expression was expected of type
          string
+|}]
+[%%expect.type {|
 |}]
 
 let (x : int * y:int) = ~x:1, 2
@@ -50,6 +54,8 @@ Error: This expression has type x:'a * 'b
        but an expression was expected of type int * y:int
        The first tuple element is labeled x,
        but an unlabeled element was expected
+|}]
+[%%expect.type {|
 |}]
 
 (* Happy case *)
@@ -74,6 +80,8 @@ Error: This expression has type a:string * int * c:'a
        The first tuple element is labeled c,
        but an unlabeled element was expected
 |}]
+[%%expect.type {|
+|}]
 
 (* Missing labeled component *)
 let foo b = if b then
@@ -84,6 +92,8 @@ else
 File "_", line 3, characters 3-24:
 Error: This expression has type a:'a * 'b * c:'c
        but an expression was expected of type a:string * int
+|}]
+[%%expect.type {|
 |}]
 
 (* Wrong label *)
@@ -96,6 +106,8 @@ File "_", line 3, characters 3-25:
 Error: This expression has type a1:string * int * c:'a
        but an expression was expected of type a1:string * int * a2:string
        Labels c and a2 do not match
+|}]
+[%%expect.type {|
 |}]
 
 (* Types in function argument/return *)
@@ -123,6 +135,8 @@ Error: This expression has type y:'a * x:'b
        but an expression was expected of type x:int * y:int
        Labels y and x do not match
 |}]
+[%%expect.type {|
+|}]
 
 (* Mutually-recursive definitions *)
 let rec a = 1, ~lbl:b
@@ -132,6 +146,8 @@ File "_", line 1, characters 16-17:
 Error: The value a has type int * lbl:(int * lbl:'a)
        but an expression was expected of type 'a
        The type variable 'a occurs inside int * lbl:(int * lbl:'a)
+|}]
+[%%expect.type {|
 |}]
 
 let rec l = ~lbl: 5, ~lbl2: 10 :: l
@@ -188,6 +204,8 @@ let z = ~(x:string), ~y:"baz"
 [%%expect.error {|
 File "_", line 1, characters 10-11:
 Error: The value x has type int but an expression was expected of type string
+|}]
+[%%expect.type {|
 |}];;
 
 (* Take a [a:'a * b:'a] and an int, and returns a
@@ -222,6 +240,8 @@ File "_", line 1, characters 30-42:
 Error: This expression has type lbl:'a * 'b
        but an expression was expected of type string * a:int * int
 |}]
+[%%expect.type {|
+|}]
 
 (* Well-typed *)
 let x: string * a:int * int = "hi", ~a:1, 2
@@ -248,6 +268,8 @@ File "_", line 1, characters 22-30:
 Error: Unbound type constructor bad_type
 Hint:              Did you mean bad_t?
 |}]
+[%%expect.type {|
+|}]
 
 type tx = { x : foo:int * bar:int }
 type tx_unlabeled = { x : int * int }
@@ -264,10 +286,12 @@ Error: This expression has type foo:'a * bar:'b
        The first tuple element is labeled foo,
        but an unlabeled element was expected
 |}]
+[%%expect.type {|
+|}]
 
 let _ : tx = { x = ~foo:1, ~bar:2 }
 [%%expect.type {|
-
+- : tx
 |}]
 
 let _ : tx = {x = 1, ~bar:2}
@@ -277,6 +301,8 @@ Error: This expression has type 'a * bar:'b
        but an expression was expected of type foo:int * bar:int
        A label foo was expected
 |}]
+[%%expect.type {|
+|}]
 
 let _ : tx = { x = ~foo:1, 2}
 [%%expect.error {|
@@ -284,6 +310,8 @@ File "_", line 1, characters 19-28:
 Error: This expression has type foo:int * 'a
        but an expression was expected of type foo:int * bar:int
        A label bar was expected
+|}]
+[%%expect.type {|
 |}]
 
 let _ : tx = { x = 1, 2}
@@ -293,10 +321,12 @@ Error: This expression has type 'a * 'b
        but an expression was expected of type foo:int * bar:int
        A label foo was expected
 |}]
+[%%expect.type {|
+|}]
 
 let _ = { x = 1, 2 }
 [%%expect.type {|
-
+- : tx_unlabeled
 |}]
 
 (* Module inclusion *)
@@ -372,7 +402,7 @@ module StringableIntString :
 
 let _ = StringableIntString.to_string (StringableIntString.mk (~x:1, "hi"))
 [%%expect.type {|
-
+- : string
 |}]
 
 module M : sig
@@ -411,6 +441,8 @@ Error: Signature mismatch:
        File "<phrase_52>", line 1, characters 3-23: Expected declaration
        File "<phrase_51>", line 1, characters 3-23: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Int_int : sig
    type t = int * int
@@ -429,6 +461,8 @@ Error: Signature mismatch:
        The type x:int * int is not equal to the type int * int
        File "<phrase_53>", line 1, characters 3-21: Expected declaration
        File "<phrase_51>", line 1, characters 3-23: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* Recursive modules *)
@@ -460,7 +494,7 @@ let tree_abc = Tree.Branch ("b", (~left:(leaf "a"), ~right:(leaf "c")))
 let tree_abcde = Tree.Branch ("d", (~left:tree_abc, ~right:(leaf "e")))
 let _ = Tree.in_order tree_abcde
 [%%expect.type {|
-
+- : string list
 |}]
 
 (* Motivating example *)
@@ -475,5 +509,5 @@ let two_kinds_of_sums ints =
 let _ = two_kinds_of_sums [1;2;3;4]
 let _ = two_kinds_of_sums [1;2;-3;42;-17]
 [%%expect.type {|
-
+- : normal_sum:int * absolute_value_sum:int
 |}]

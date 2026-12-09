@@ -139,6 +139,8 @@ Error: In this with constraint, the new definition of t
        File "<phrase_16>", line 1, characters 23-53: Expected declaration
        File "<phrase_17>", line 3, characters 22-46: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (** First class module types require an identity *)
 
@@ -162,6 +164,8 @@ File "_", line 1, characters 25-58:
 Error: This with constraint t := sig end makes a packed module ill-formed.
        (see manual section 12.7.3)
 |}]
+[%%expect.type {|
+|}]
 
 module type fst_ok = fst with module type t = sig end
 [%%expect.type {|
@@ -181,6 +185,8 @@ File "_", line 1, characters 16-49:
 Error: This with constraint M.T := sig end makes a packed module ill-formed.
        (see manual section 12.7.3)
 |}]
+[%%expect.type {|
+|}]
 
 
 module type S = sig
@@ -195,6 +201,8 @@ module type R = S with module type M.T := sig end
 File "_", line 1, characters 16-49:
 Error: This with constraint T := sig end makes a packed module ill-formed.
        (see manual section 12.7.3)
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -222,6 +230,8 @@ end
 File "_", line 2, characters 33-42:
 Error: Multiple definition of the type name a.
        Names must be unique in a given structure or signature.
+|}]
+[%%expect.type {|
 |}]
 
 (* Only local module type substitutions resulting in paths may
@@ -272,6 +282,8 @@ Error: The module type t is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
 |}]
+[%%expect.type {|
+|}]
 
 
 module type hidden = sig
@@ -295,6 +307,8 @@ Error: The module type t is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
 |}]
+[%%expect.type {|
+|}]
 
 module type s = sig
   module type t := sig end
@@ -306,6 +320,8 @@ File "_", line 3, characters 2-22:
 Error: The module type r is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
+|}]
+[%%expect.type {|
 |}]
 
 module type s = sig
@@ -320,6 +336,8 @@ File "_", lines 2-4, characters 2-5:
 Error: The module type t is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
+|}]
+[%%expect.type {|
 |}]
 
 (** Approximation and substitutions **)
@@ -540,4 +558,6 @@ Error: In this with constraint, the new definition of A
        The type bool is not equal to the type int
        File "<phrase_53>", line 4, characters 33-45: Expected declaration
        File "<phrase_53>", line 2, characters 26-39: Actual declaration
+|}]
+[%%expect.type {|
 |}]

@@ -16,4 +16,6 @@ Error: The value x has type float# but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because of the annotation on the type variable 'a.
+|}]
+[%%expect.type {|
 |}];;

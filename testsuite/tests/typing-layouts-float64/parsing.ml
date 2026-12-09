@@ -61,6 +61,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 let f (_ : float#c) = ()
@@ -71,6 +73,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C of float#c
@@ -81,6 +85,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C : float#c -> t
@@ -91,6 +97,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Syntax: float# c
@@ -104,6 +112,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 let f (_ : float# c) = ()
@@ -114,6 +124,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C of float# c
@@ -124,6 +136,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C : float# c -> t
@@ -134,6 +148,8 @@ Error: This type float# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Syntax: float #c
@@ -148,12 +164,16 @@ type t = float #c
 File "_", line 1, characters 0-17:
 Error: A type variable is unbound in this type declaration.
        In type float #c as 'a the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type t = C of float #c
 [%%expect.error {|
 File "_", line 1, characters 0-22:
 Error: A type variable is unbound in this type declaration.
        In case C of (float #c as 'a) the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type 'a t = (float #c as 'a);;
 let f (_ : float #c) = ();;
@@ -176,12 +196,16 @@ type t = float # c
 File "_", line 1, characters 0-18:
 Error: A type variable is unbound in this type declaration.
        In type float #c as 'a the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type t = C of float # c
 [%%expect.error {|
 File "_", line 1, characters 0-23:
 Error: A type variable is unbound in this type declaration.
        In case C of (float #c as 'a) the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 
 type 'a t = (float # c as 'a);;
@@ -200,6 +224,8 @@ type t = int float#
 File "_", line 1, characters 9-19:
 Error: The type constructor float# expects 0 argument(s),
        but is here applied to 1 argument(s)
+|}]
+[%%expect.type {|
 |}];;
 
 type t = (int, int) float#
@@ -207,6 +233,8 @@ type t = (int, int) float#
 File "_", line 1, characters 9-26:
 Error: The type constructor float# expects 0 argument(s),
        but is here applied to 2 argument(s)
+|}]
+[%%expect.type {|
 |}];;
 
 (*******************)
@@ -216,6 +244,8 @@ type t = #float
 File "_", line 1, characters 9-15:
 Error: float isn't a class type. Did you mean the unboxed type float#?
 |}]
+[%%expect.type {|
+|}]
 
 (* Hint should not show up in this case *)
 class type floot = object end
@@ -224,4 +254,6 @@ class type c = float
 File "_", line 1, characters 15-20:
 Error: Unbound class type float
 Hint:        Did you mean floot?
+|}]
+[%%expect.type {|
 |}]

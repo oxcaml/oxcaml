@@ -14,6 +14,8 @@ Error: This class type is recursive. This use of the class type Foo.c
        Such recursive definitions of class types within recursive modules
        are not allowed.
 |}]
+[%%expect.type {|
+|}]
 
 module rec Foo : sig class type c = object inherit Foo.c end end = Foo
 [%%expect.error {|
@@ -24,6 +26,8 @@ Error: This class type is recursive. This use of the class type Foo.c
        makes the module type of Foo depend on itself.
        Such recursive definitions of class types within recursive modules
        are not allowed.
+|}]
+[%%expect.type {|
 |}]
 
 module rec Foo : sig class type c = object method x : int end end = Foo
@@ -53,6 +57,8 @@ let baz (x : Baz.c) = x#x
 [%%expect.error {|
 File "_", line 1, characters 13-16:
 Error: Unbound module Baz
+|}]
+[%%expect.type {|
 |}]
 
 (* #12480 *)

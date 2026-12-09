@@ -18,6 +18,8 @@ type +-!'a t = A
 type !+-'a t
 type -+! 'a t = A
 type !-+ 'a t
+[%%expect.type {|
+|}]
 (* Expect doesn't support syntax errors
 type +- ! 'a t
 [%%expect]
@@ -28,11 +30,17 @@ type -!! 'a t
 (* Define an injective abstract type, and use it in a GADT
    and a constrained type *)
 module M : sig type +!'a t end = struct type 'a t = 'a list end
+[%%expect.type {|
+|}]
 type _ t = M : 'a -> 'a M.t t (* OK *)
 type 'a u = 'b constraint 'a = 'b M.t
+[%%expect.type {|
+|}]
 
 (* Without the injectivity annotation, the cannot be defined *)
 module N : sig type +'a t end = struct type 'a t = 'a list end
+[%%expect.type {|
+|}]
 type _ t = N : 'a -> 'a N.t t
 [%%expect.error {|
 File "_", line 1, characters 0-29:
@@ -40,12 +48,16 @@ Error: In the GADT constructor
          N : 'a -> 'a N.t t
        the type variable 'a cannot be deduced from the type parameters.
 |}]
+[%%expect.type {|
+|}]
 type 'a u = 'b constraint 'a = 'b N.t
 [%%expect.error {|
 File "_", line 1, characters 0-37:
 Error: In the definition
          type !'a u = 'b constraint 'a = 'b N.t
        the type variable 'b cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}]
 
 (* Of course, the internal type should be injective in this parameter *)
@@ -65,6 +77,8 @@ Error: Signature mismatch:
        File "<phrase_19>", line 1, characters 15-26: Expected declaration
        File "<phrase_19>", line 1, characters 40-55: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Annotations in type abbreviations allow to check injectivity *)
 type !'a t = 'a list
@@ -75,6 +89,8 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
 |}]
+[%%expect.type {|
+|}]
 type !'a t = private 'a list
 type !'a t = private int
 [%%expect.error {|
@@ -83,11 +99,15 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
 |}]
+[%%expect.type {|
+|}]
 
 (* Can also use to add injectivity in private row types *)
 module M : sig type !'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int ; n : 'a > end
 type 'a u = M : 'a -> 'a M.t u
+[%%expect.type {|
+|}]
 module M : sig type 'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int ; n : 'a > end
 type 'a u = M : 'a -> 'a M.t u
@@ -96,6 +116,8 @@ File "_", line 1, characters 0-30:
 Error: In the GADT constructor
          M : 'a -> 'a M.t u
        the type variable 'a cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}]
 module M : sig type !'a t = private < m : int ; .. > end =
   struct type 'a t = < m : int > end
@@ -114,17 +136,25 @@ Error: Signature mismatch:
        File "<phrase_28>", line 1, characters 15-52: Expected declaration
        File "<phrase_28>", line 1, characters 9-32: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Injectivity annotations are inferred correctly for constrained parameters *)
 type 'a t = 'b constraint 'a = <b:'b>
 type !'b u = <b:'b> t
+[%%expect.type {|
+|}]
 
 (* Ignore injectivity for nominal types *)
 type !_ t = X
+[%%expect.type {|
+|}]
 
 (* Beware of constrained parameters *)
 type (_,_) eq = Refl : ('a,'a) eq
 type !'a t = private 'b constraint 'a = < b : 'b >
+[%%expect.type {|
+|}]
 
 type !'a t = private 'b constraint 'a = < b : 'b; c : 'c >
 [%%expect.error {|
@@ -164,6 +194,8 @@ Error: This pattern matches values of type
          < b : 'a; c : b > M.t
        The type constructor $0 would escape its scope
 |}]
+[%%expect.type {|
+|}]
 
 (* Injective bivariance in a signature is respected in its structures *)
 type +-!'a u;;
@@ -184,6 +216,8 @@ Error: Signature mismatch:
        Their variances do not agree.
        File "<phrase_40>", line 1, characters 15-27: Expected declaration
        File "<phrase_40>", line 1, characters 41-56: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* One cannot assume that abstract types are not injective *)
@@ -207,13 +241,19 @@ let M.G (x : bool) = M.G 3
 File "_", line 1, characters 4-7:
 Error: Unbound constructor M.G
 |}]
+[%%expect.type {|
+|}]
 
 (* Try to be clever *)
 type 'a t = unit
 type !'a u = int constraint 'a = 'b t
+[%%expect.type {|
+|}]
 module F(X : sig type 'a t end) = struct
   type !'a u = 'b constraint 'a = <b : 'b> constraint 'b = _ X.t
 end
+[%%expect.type {|
+|}]
 (* But not too clever *)
 module F(X : sig type 'a t end) = struct
   type !'a u = 'b X.t constraint 'a = <b : 'b X.t>
@@ -224,9 +264,13 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
 |}]
+[%%expect.type {|
+|}]
 module F(X : sig type 'a t end) = struct
   type !'a u = 'b constraint 'a = <b : _ X.t as 'b>
 end
+[%%expect.type {|
+|}]
 
 (* Motivating examples with GADTs *)
 
@@ -282,6 +326,8 @@ File "_", line 1, characters 4-11:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: None
 |}]
+[%%expect.type {|
+|}]
 
 (* Break it (using magic) *)
 module Vec : sig
@@ -314,13 +360,21 @@ File "_", line 2, characters 2-30:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Vec (Vec Int)
 |}]
+[%%expect.type {|
+|}]
 
 (* Not directly related: injectivity and constraints *)
 type 'a t = 'b constraint 'a = <b : 'b>
 class type ['a] ct = object method m : 'b constraint 'a = < b : 'b > end
+[%%expect.type {|
+|}]
 
 type _ u = M : 'a -> 'a t u
+[%%expect.type {|
+|}]
 type _ v = M : 'a -> 'a ct v
+[%%expect.type {|
+|}]
 
 type 'a t = 'b constraint 'a = <b : 'b; c : 'c>
 type _ u = M : 'a -> 'a t u
@@ -329,6 +383,8 @@ File "_", line 1, characters 0-27:
 Error: In the GADT constructor
          M : < b : 'a; c : 'b > -> < b : 'a; c : 'b > t u
        the type variable 'b cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -343,6 +399,8 @@ sig val uninj : ('a X.t, 'b X.t) eql -> ('a, 'b) eql end =
 struct let uninj : type a b. (a X.t, b X.t) eql -> (a, b) eql = fun Refl -> Refl end
 
 let coerce : type a b. (a, b) eql -> a -> b = fun Refl x -> x
+[%%expect.type {|
+|}]
 
 (* Now the questionable part, defining two "injective" type definitions in
    a pair of mutually-recursive modules. These definitions are correctly
@@ -358,6 +416,8 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
 |}]
+[%%expect.type {|
+|}]
 
 (* The parameter of R.t is never used, so we can build an equality witness
    for any instantiation: *)
@@ -372,6 +432,8 @@ let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
 File "_", line 1, characters 32-33:
 Error: Unbound module R
 |}]
+[%%expect.type {|
+|}]
 
 (* #10028 by Stephen Dolan *)
 
@@ -380,6 +442,8 @@ module rec A : sig
   type 'a s = T of 'a
 end =
   A
+[%%expect.type {|
+|}]
 
 (* #12878 *)
 module Priv1 :
@@ -403,6 +467,8 @@ let boom_1 = let module U = Uninj (Priv1) in print_endline (coerce (U.uninj Priv
 File "_", line 1, characters 35-40:
 Error: Unbound module Priv1
 |}]
+[%%expect.type {|
+|}]
 
 module Priv2 :
 sig
@@ -424,4 +490,6 @@ let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv
 [%%expect.error {|
 File "_", line 1, characters 35-40:
 Error: Unbound module Priv2
+|}]
+[%%expect.type {|
 |}]

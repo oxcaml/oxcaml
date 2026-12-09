@@ -6,7 +6,9 @@
 *)
 
 type r = R of r list [@@unboxed]
-let rec a = R [a];;
+let rec a = R [a]
+[%%expect.type {|
+|}];;
 
 
 type t = {x: int64} [@@unboxed]
@@ -14,6 +16,8 @@ let rec x = {x = y} and y = 3L
 [%%expect.error {|
 File "_", line 1, characters 12-19:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 (* This test was made to error by disallowing singleton recursive unboxed types.
@@ -29,6 +33,8 @@ let rec y = A y
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: Unbound constructor A
+|}]
+[%%expect.type {|
 |}];;
 
 (* This test is not allowed if 'a' is unboxed, but should be accepted
@@ -41,7 +47,9 @@ let rec a =
     (if Sys.opaque_identity true then
        X a
      else
-       Y)};;
+       Y)}
+[%%expect.type {|
+|}];;
 
 type a = {a: b }[@@unboxed]
 and b = X of a | Y
@@ -63,19 +71,25 @@ let rec a =
 [%%expect.error {|
 File "_", lines 1-5, characters 2-10:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;
 
 (* This test is not allowed if 'c' is unboxed, but should be accepted
    as written *)
 type d = D of e
-and e = V of d | W;;
+and e = V of d | W
+[%%expect.type {|
+|}];;
 
 let rec d =
   D
     (if Sys.opaque_identity true then
        V d
      else
-       W);;
+       W)
+[%%expect.type {|
+|}];;
 
 type d = D of e [@@unboxed]
 and e = V of d | W;;
@@ -89,4 +103,6 @@ let rec d =
 [%%expect.error {|
 File "_", lines 1-5, characters 2-9:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;

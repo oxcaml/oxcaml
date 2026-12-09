@@ -32,6 +32,8 @@ Error: In this strengthened module type, the type of M
        does not match the underlying type
        Modules do not match: sig end is not included in T
 |}]
+[%%expect.type {|
+|}]
 
 module type S3 = sig
   module type T = sig type t end
@@ -64,6 +66,8 @@ Error: In this with constraint, the new definition of t
        File "<phrase_3>", line 1, characters 22-28: Expected declaration
        File "<phrase_3>", line 3, characters 27-39: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Must_be_subtype = struct
   module M = struct type t1 end
@@ -79,6 +83,8 @@ Error: In this strengthened module type, the type of M
          sig type t1 type t2 end
        The type t2 is required but not provided
        File "<phrase_4>", line 2, characters 30-37: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Unaliasable = struct
@@ -253,6 +259,8 @@ Error: Signature mismatch:
        In module N.A:
        Module X.A cannot be aliased
 |}]
+[%%expect.type {|
+|}]
 
 module Destructive_with3 = struct
   module type S
@@ -275,6 +283,8 @@ Error: Signature mismatch:
          sig module N : (S with X) end
        In module N:
        Module X cannot be aliased
+|}]
+[%%expect.type {|
 |}]
 
 module Remove_aliases = struct
@@ -342,4 +352,6 @@ Error: This module type is recursive. This use of the recursive module N
        within the definition of the module M
        makes the module type of M depend on the module type of N.
        Such recursive definitions of module types are not allowed.
+|}]
+[%%expect.type {|
 |}]

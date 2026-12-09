@@ -25,3 +25,5 @@ Error: Signature mismatch:
        File "<phrase_0>", line 1, characters 2-29: Expected declaration
        File "<phrase_0>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]

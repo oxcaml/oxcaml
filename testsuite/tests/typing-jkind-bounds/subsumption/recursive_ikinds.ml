@@ -72,6 +72,8 @@ Error: This type definition does not satisfy its kind annotation
        because My_list.t is not mod forkable unyielding many stateless
                  immutable.
 |}]
+[%%expect.type {|
+|}]
 
 module rec My_list : sig
   type 'a t = Nil | Cons of 'a * 'a My_list.t

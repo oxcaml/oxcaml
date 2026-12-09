@@ -37,7 +37,6 @@ let () =
   let _ = id y in
   ()
 [%%expect.type {|
-
 |}]
 
 (* instantiation [id] does not make it less polymorphic *)
@@ -53,6 +52,8 @@ let foo (x @ nonportable) =
 [%%expect.error {|
 File "_", line 2, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 let bar (c @ unique) =
@@ -76,6 +77,8 @@ let bar (x @ aliased) =
 File "_", line 2, characters 21-22:
 Error: This value is aliased but is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 let bar (x @ many) =
   let y @ once = x in
@@ -88,6 +91,8 @@ Error: This value is used here,
 File "_", line 3, characters 3-4:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* the result of a mode polymorphic function can't be static *)
 let foo (x @ static) =
@@ -98,6 +103,8 @@ File "_", line 2, characters 13-14:
 Error: This value is dynamic
          because function applications are always dynamic.
        However, the highlighted expression is expected to be static.
+|}]
+[%%expect.type {|
 |}]
 
 (* mode polymorphism allows us to combine take combine the bounds of two
@@ -141,6 +148,8 @@ let foo (x @ nonportable) =
 File "_", line 1, characters 5-6:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* but they remain polymorphic on the other axes *)
 
@@ -152,6 +161,8 @@ let foo (x @ contended) (y @ uncontended) =
 [%%expect.error {|
 File "_", line 4, characters 18-19:
 Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* CLOSING OVER MODE VARIABLES *)
@@ -171,6 +182,8 @@ let foo (x @ portable) (y @ nonportable) =
 File "_", line 4, characters 15-27:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let close_over x = fun () -> fun () -> x
 [%%expect.type {|
@@ -186,6 +199,8 @@ let foo (x @ portable) (y @ nonportable) =
 [%%expect.error {|
 File "_", line 4, characters 15-30:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* partially applying a nested closure similarly depends on input mode *)
@@ -226,6 +241,8 @@ let foo (x @ local) =
 File "_", line 2, characters 13-14:
 Error: This value is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* if the return value is allocated, its locality is restricted to global *)
 let some x = Some x
@@ -241,6 +258,8 @@ Warning 26 [unused-var]: unused variable x.
 File "_", line 1, characters 15-16:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* unless there is an exclave_ *)
 let some x = exclave_ (Some x)
@@ -251,6 +270,8 @@ let foo (x @ local) =
 [%%expect.error {|
 File "_", line 2, characters 13-14:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* local values stay local through id_local - can't return without exclave_ *)
@@ -265,6 +286,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]
 
 (* with exclave_ it works *)

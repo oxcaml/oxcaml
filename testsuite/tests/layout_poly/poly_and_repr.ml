@@ -13,6 +13,8 @@ let const_one : (repr_ 'a). 'a -> int =
 File "_", line 1, characters 17-18:
 Error: The value f has type 'b -> int but an expression was expected of type
          (repr_ 'a). 'a -> int
+|}]
+[%%expect.type {|
 |}];;
 
 (** [(repr_ 'a). t] and [t] do not unify. *)
@@ -22,6 +24,8 @@ let const_one_with_fun : (repr_ 'a). 'a -> int =
 File "_", line 1, characters 2-20:
 Error: This expression should not be a function, the expected type is
        (repr_ 'a). 'a -> int
+|}]
+[%%expect.type {|
 |}];;
 
 (** Polymorphic identity, should succeed with [let]. Currently fails. *)
@@ -31,6 +35,8 @@ let ident : (repr_ 'a). 'a -> 'a =
 File "_", line 1, characters 17-18:
 Error: The value f has type 'b -> 'b but an expression was expected of type
          (repr_ 'a). 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 (** Polymorphic identity, fails with [fun x -> x]. *)
@@ -40,6 +46,8 @@ let ident : (repr_ 'a). 'a -> 'a =
 File "_", line 1, characters 2-12:
 Error: This expression should not be a function, the expected type is
        (repr_ 'a). 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 (** These test the interaction between Tpoly and Trepr. *)
@@ -97,6 +105,8 @@ Error: Signature mismatch:
        File "<phrase_11>", line 1, characters 2-42: Expected declaration
        File "<phrase_11>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (** [Trepr] is not an instance of [Tpoly]. *)
 module Test_2 : sig
@@ -120,6 +130,8 @@ Error: Signature mismatch:
        Type (repr_ 'a). 'a -> unit is not compatible with type 'a -> unit
        File "<phrase_12>", line 1, characters 2-34: Expected declaration
        File "<phrase_12>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (** Is alpha-conversion performed? *)
@@ -151,6 +163,8 @@ Error: Signature mismatch:
        Type unit is not compatible with type 'b
        File "<phrase_14>", line 1, characters 8-36: Expected declaration
        File "<phrase_14>", line 1, characters 25-55: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (** Test alpha conversion for multiple variables. *)
@@ -185,6 +199,8 @@ Error: Signature mismatch:
        File "<phrase_16>", line 1, characters 8-46: Expected declaration
        File "<phrase_16>", line 1, characters 23-53: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (** Order of [repr_]-bound type variables matters. *)
 
@@ -208,6 +224,8 @@ Error: Signature mismatch:
        Type 'a is not compatible with type 'b
        File "<phrase_18>", line 1, characters 8-47: Expected declaration
        File "<phrase_18>", line 1, characters 23-62: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Test_5' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
@@ -241,6 +259,8 @@ Error: Signature mismatch:
          'b -> unit
        File "<phrase_20>", line 1, characters 8-26: Expected declaration
        File "<phrase_20>", line 1, characters 23-53: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (** Check that type-checking works end-to-end. *)
@@ -279,6 +299,8 @@ Error: This type ('a : a) should be an instance of type ('b : value)
        But the layout of 'a must be a value layout
          because of the definition of r at file "<phrase_25>", line 1, characters 0-20.
 |}]
+[%%expect.type {|
+|}]
 
 type r = {a : int}
 
@@ -288,11 +310,15 @@ let f (r : (repr_ 'a). r) = r.a
 File "_", line 1, characters 28-29:
 Error: This expression has type r which is not a record type.
 |}]
+[%%expect.type {|
+|}]
 
 type t = Foo of { a : (repr_ 'a). 'a }
 [%%expect.error {|
 File "_", line 1, characters 22-36:
 Error: Layout polymorphism is unsupported in this context.
+|}]
+[%%expect.type {|
 |}]
 
 type t = Foo of { a : (repr_ 'a). 'a -> 'a }
@@ -300,15 +326,21 @@ type t = Foo of { a : (repr_ 'a). 'a -> 'a }
 File "_", line 1, characters 22-42:
 Error: Layout polymorphism is unsupported in this context.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = Foo of { a : (repr_ 'a). 'a t }
 [%%expect.error {|
 File "_", line 1, characters 25-41:
 Error: Layout polymorphism is unsupported in this context.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = Foo of { a : (repr_ 'a). ('a -> 'a) t }
 [%%expect.error {|
 File "_", line 1, characters 25-49:
 Error: Layout polymorphism is unsupported in this context.
+|}]
+[%%expect.type {|
 |}]

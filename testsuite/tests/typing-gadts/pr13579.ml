@@ -18,6 +18,8 @@ Error: The constructor Equal has type (m1, m1) Type.eq
        but an expression was expected of type (m1, m2) Type.eq
        Type m1 is not compatible with type m2
 |}]
+[%%expect.type {|
+|}]
 
 (* could cause unsoundness
 module Z = F(struct type 'a t = unit end)
@@ -35,12 +37,20 @@ let () =
 
 module M = struct type 'a p end
 type _ t = W: int M.p t
+[%%expect.type {|
+|}]
 
 let f (W: _ M.p t) = ()
+[%%expect.type {|
+|}]
 
 let f (W: _ t) = ()
+[%%expect.type {|
+|}]
 
 type _ t = W: int M.p t | W2: float M.p t
+[%%expect.type {|
+|}]
 
 let f (W: _ M.p t) = ()
 [%%expect.warn {|
@@ -48,12 +58,20 @@ File "_", line 1, characters 6-18:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: W2
 |}]
+[%%expect.type {|
+|}]
 
 let f =  function W -> () | W2 -> ()
+[%%expect.type {|
+|}]
 
 let f =  function (W: _ M.p t) -> () | W2 -> ()
+[%%expect.type {|
+|}]
 
 let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
+[%%expect.type {|
+|}]
 
 let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ()
 [%%expect.error {|
@@ -62,6 +80,8 @@ Error: This pattern matches values of type ($'a M.p * a, $'a M.p * a) Type.eq
        but a pattern was expected which matches values of type
          ($'a M.p * a, 'b M.p * int) Type.eq
        The type constructor $'a would escape its scope
+|}]
+[%%expect.type {|
 |}]
 
 (** Counter-example side *)
@@ -73,6 +93,8 @@ type ab = A of x | B of x
 let test = function
    | A a -> [a]
    | B a -> [a]
+[%%expect.type {|
+|}]
 
 (** Need to reify even when we do not unify *)
 
@@ -87,6 +109,8 @@ File "_", line 1, characters 4-5:
   The value f has no valid type if M/2 is shadowed.
 |}];;
 type 'a u = U : 'b M.t -> 'b M.t u
+[%%expect.type {|
+|}]
 let f : type a b. a M.t u -> b M.t = fun (U x) -> x
 [%%expect.error {|
 File "_", line 1, characters 50-51:
@@ -99,4 +123,6 @@ let g x = M.unwrap (f (U (M.wrap x)))
 File "_", line 1, characters 23-24:
 Error: This variant expression is expected to have type 'a M/2.p t
        There is no constructor U within type t
+|}]
+[%%expect.type {|
 |}]

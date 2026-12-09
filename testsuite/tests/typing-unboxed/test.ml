@@ -24,6 +24,8 @@ end = struct
   external a : int -> (int [@untagged]) = "a" "a_nat"
   external b : (int [@untagged]) -> int = "b" "b_nat"
 end
+[%%expect.type {|
+|}]
 
 module Global_attributes = struct
   [@@@ocaml.alert "-deprecated"]
@@ -46,6 +48,8 @@ File "_", line 10, characters 2-71:
 Error: The native code version of the primitive is mandatory
        when attributes [@untagged] or [@unboxed] are present.
 |}]
+[%%expect.type {|
+|}]
 
 module Old_style_warning = struct
   [@@@ocaml.warning "+3"]
@@ -66,6 +70,8 @@ Alert deprecated: [@@unboxed] + [@@noalloc] should be used
 instead of "float"
 File "_", line 5, characters 2-45:
 Alert deprecated: [@@noalloc] should be used instead of "noalloc"
+|}]
+[%%expect.type {|
 |}]
 
 (* Bad: attributes not reported in the interface *)
@@ -90,6 +96,8 @@ Error: Signature mismatch:
        File "<phrase_10>", line 1, characters 2-39: Expected declaration
        File "<phrase_10>", line 3, characters 2-53: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad2 : sig
   external f : int -> int = "f" "f_nat"
@@ -110,6 +118,8 @@ Error: Signature mismatch:
        The two primitives' 1st arguments have different representations
        File "<phrase_11>", line 1, characters 2-39: Expected declaration
        File "<phrase_11>", line 3, characters 2-53: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Bad3 : sig
@@ -132,6 +142,8 @@ Error: Signature mismatch:
        File "<phrase_12>", line 1, characters 2-39: Expected declaration
        File "<phrase_12>", line 3, characters 2-53: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad4 : sig
   external f : float -> float = "f" "f_nat"
@@ -152,6 +164,8 @@ Error: Signature mismatch:
        The two primitives' results have different representations
        File "<phrase_13>", line 1, characters 2-43: Expected declaration
        File "<phrase_13>", line 3, characters 2-56: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Bad5 : sig
@@ -174,6 +188,8 @@ Error: Signature mismatch:
        File "<phrase_14>", line 1, characters 2-43: Expected declaration
        File "<phrase_14>", line 3, characters 2-56: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad6 : sig
   external f : float -> float = "a" "a_nat"
@@ -195,6 +211,8 @@ Error: Signature mismatch:
        File "<phrase_15>", line 1, characters 2-43: Expected declaration
        File "<phrase_15>", line 3, characters 2-56: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad7 : sig
   external f : int -> int = "f" "f_nat"
@@ -215,6 +233,8 @@ Error: Signature mismatch:
        The first primitive is [@@noalloc] but the second is not
        File "<phrase_16>", line 1, characters 2-39: Expected declaration
        File "<phrase_16>", line 3, characters 2-51: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* Bad: attributes in the interface but not in the implementation *)
@@ -239,6 +259,8 @@ Error: Signature mismatch:
        File "<phrase_17>", line 1, characters 2-53: Expected declaration
        File "<phrase_17>", line 3, characters 2-39: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad9 : sig
   external f : (int [@untagged]) -> int = "f" "f_nat"
@@ -259,6 +281,8 @@ Error: Signature mismatch:
        The two primitives' 1st arguments have different representations
        File "<phrase_18>", line 1, characters 2-53: Expected declaration
        File "<phrase_18>", line 3, characters 2-39: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Bad10 : sig
@@ -281,6 +305,8 @@ Error: Signature mismatch:
        File "<phrase_19>", line 1, characters 2-53: Expected declaration
        File "<phrase_19>", line 3, characters 2-39: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad11 : sig
   external f : float -> (float [@unboxed]) = "f" "f_nat"
@@ -301,6 +327,8 @@ Error: Signature mismatch:
        The two primitives' results have different representations
        File "<phrase_20>", line 1, characters 2-56: Expected declaration
        File "<phrase_20>", line 3, characters 2-43: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Bad12 : sig
@@ -323,6 +351,8 @@ Error: Signature mismatch:
        File "<phrase_21>", line 1, characters 2-56: Expected declaration
        File "<phrase_21>", line 3, characters 2-43: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad13 : sig
   external f : (float [@unboxed]) -> float = "f" "f_nat"
@@ -344,6 +374,8 @@ Error: Signature mismatch:
        File "<phrase_22>", line 1, characters 2-56: Expected declaration
        File "<phrase_22>", line 3, characters 2-43: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad14 : sig
   external f : int -> int = "f" "f_nat" [@@noalloc]
@@ -364,6 +396,8 @@ Error: Signature mismatch:
        The second primitive is [@@noalloc] but the first is not
        File "<phrase_23>", line 1, characters 2-51: Expected declaration
        File "<phrase_23>", line 3, characters 2-39: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* Bad: claiming something is a primitive when it isn't *)
@@ -388,6 +422,8 @@ Error: Signature mismatch:
        File "<phrase_24>", line 1, characters 2-39: Expected declaration
        File "<phrase_24>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Good: not claiming something is a primitive when it is *)
 
@@ -396,6 +432,8 @@ module Good16 : sig
 end = struct
   external f : int -> int = "f" "f_nat"
 end
+[%%expect.type {|
+|}]
 
 (* Bad: mismatched names and native names *)
 
@@ -419,6 +457,8 @@ Error: Signature mismatch:
        File "<phrase_26>", line 1, characters 2-39: Expected declaration
        File "<phrase_26>", line 3, characters 2-40: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad18 : sig
   external f : int -> int = "f" "f_nat"
@@ -440,6 +480,8 @@ Error: Signature mismatch:
        File "<phrase_27>", line 1, characters 2-39: Expected declaration
        File "<phrase_27>", line 3, characters 2-40: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad19 : sig
   external f : int -> int = "f" "f_nat"
@@ -460,6 +502,8 @@ Error: Signature mismatch:
        The names of the primitives are not the same
        File "<phrase_28>", line 1, characters 2-39: Expected declaration
        File "<phrase_28>", line 3, characters 2-41: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* Bad: mismatched arities *)
@@ -491,6 +535,8 @@ Error: Signature mismatch:
        File "<phrase_29>", line 2, characters 2-43: Expected declaration
        File "<phrase_29>", line 4, characters 2-46: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Bad21 : sig
   external f : int -> int -> int = "f" "f_nat"
@@ -517,6 +563,8 @@ Error: Signature mismatch:
        File "<phrase_30>", line 1, characters 2-46: Expected declaration
        File "<phrase_30>", line 4, characters 2-43: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* This will fail with a *type* error, instead of an arity mismatch *)
 module Bad22 : sig
@@ -540,6 +588,8 @@ Error: Signature mismatch:
        File "<phrase_31>", line 1, characters 2-39: Expected declaration
        File "<phrase_31>", line 3, characters 2-46: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Bad: unboxed or untagged with the wrong type *)
 
@@ -549,12 +599,16 @@ File "_", line 1, characters 14-19:
 Error: Don't know how to untag this type. Only int, and
        other immediate types can be untagged.
 |}]
+[%%expect.type {|
+|}]
 external h : (int [@unboxed]) -> float = "h" "h_nat"
 [%%expect.error {|
 File "_", line 1, characters 14-17:
 Error: Don't know how to unbox this type.
        Only float, int8, int16, int32, int64, nativeint, vector primitives, and
        the corresponding unboxed types can be marked unboxed.
+|}]
+[%%expect.type {|
 |}]
 
 (* Bad: unboxing the function type *)
@@ -565,6 +619,8 @@ Error: Don't know how to unbox this type.
        Only float, int8, int16, int32, int64, nativeint, vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
+[%%expect.type {|
+|}]
 
 (* Bad: unboxing a "deep" sub-type. *)
 external j : int -> (float [@unboxed]) * float = "j" "j_nat"
@@ -574,11 +630,15 @@ Error: The attribute @unboxed should be attached to
        a direct argument or result of the primitive,
        it should not occur deeply into its type.
 |}]
+[%%expect.type {|
+|}]
 
 (* This should be rejected, but it is quite complicated to do
    in the current state of things *)
 
 external k : int -> (float [@unboxd]) = "k" "k_nat"
+[%%expect.type {|
+|}]
 
 (* Bad: old style annotations + new style attributes *)
 
@@ -587,15 +647,21 @@ external l : float -> float = "l" "l_nat" "float" [@@unboxed]
 File "_", line 1, characters 0-61:
 Error: Cannot use float in conjunction with [@unboxed]/[@untagged].
 |}]
+[%%expect.type {|
+|}]
 external m : (float [@unboxed]) -> float = "m" "m_nat" "float"
 [%%expect.error {|
 File "_", line 1, characters 0-62:
 Error: Cannot use float in conjunction with [@unboxed]/[@untagged].
 |}]
+[%%expect.type {|
+|}]
 external n : float -> float = "n" "noalloc" [@@noalloc]
 [%%expect.error {|
 File "_", line 1, characters 0-55:
 Error: Cannot use noalloc in conjunction with [@@noalloc].
+|}]
+[%%expect.type {|
 |}]
 
 (* Warnings: unboxed / untagged without any native implementation *)
@@ -605,11 +671,15 @@ File "_", line 1, characters 0-45:
 Error: The native code version of the primitive is mandatory
        when attributes [@untagged] or [@unboxed] are present.
 |}]
+[%%expect.type {|
+|}]
 external p : float -> (float[@unboxed]) = "p"
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: The native code version of the primitive is mandatory
        when attributes [@untagged] or [@unboxed] are present.
+|}]
+[%%expect.type {|
 |}]
 external q : (int[@untagged]) -> float = "q"
 [%%expect.error {|
@@ -617,11 +687,15 @@ File "_", line 1, characters 0-44:
 Error: The native code version of the primitive is mandatory
        when attributes [@untagged] or [@unboxed] are present.
 |}]
+[%%expect.type {|
+|}]
 external r : int -> (int[@untagged]) = "r"
 [%%expect.error {|
 File "_", line 1, characters 0-42:
 Error: The native code version of the primitive is mandatory
        when attributes [@untagged] or [@unboxed] are present.
+|}]
+[%%expect.type {|
 |}]
 external s : int -> int = "s" [@@untagged]
 [%%expect.error {|
@@ -629,11 +703,15 @@ File "_", line 1, characters 0-42:
 Error: The native code version of the primitive is mandatory
        when attributes [@untagged] or [@unboxed] are present.
 |}]
+[%%expect.type {|
+|}]
 external t : float -> float = "t" [@@unboxed]
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: The native code version of the primitive is mandatory
        when attributes [@untagged] or [@unboxed] are present.
+|}]
+[%%expect.type {|
 |}]
 
 (* PR#7424 *)
@@ -642,6 +720,8 @@ type 'a b = B of 'a b b [@@unboxed]
 File "_", line 1, characters 0-35:
 Error: The definition of b is recursive without boxing:
          'a b contains 'a b b
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -657,6 +737,8 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type i
   of the compiler, breaking the primitive implementation. You should
   explicitly annotate the declaration of i with [@@boxed] or [@@unboxed], so
   that its external interface remains stable in the future.
+|}]
+[%%expect.type {|
 |}];;
 
 type i = I of int
@@ -679,13 +761,19 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type j
   of the compiler, breaking the primitive implementation. You should
   explicitly annotate the declaration of j with [@@boxed] or [@@unboxed], so
   that its external interface remains stable in the future.
+|}]
+[%%expect.type {|
 |}];;
 
 type ib = I of int [@@boxed]
-external idb : ib -> ib = "%identity";;
+external idb : ib -> ib = "%identity"
+[%%expect.type {|
+|}];;
 
 type iub = I of int [@@unboxed]
-external idub : iub -> iub = "%identity";;
+external idub : iub -> iub = "%identity"
+[%%expect.type {|
+|}];;
 
 (* #9607: separability was not computed on with-constraints *)
 module type T  = sig type 'k t end
@@ -700,4 +788,6 @@ File "_", line 1, characters 0-20:
   Type t/2 came from this include.
 File "_", line 1, characters 0-50:
   The value f has no valid type if t/2 is shadowed.
+|}]
+[%%expect.type {|
 |}];;

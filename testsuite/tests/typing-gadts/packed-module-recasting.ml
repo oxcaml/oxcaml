@@ -3,6 +3,8 @@
 *)
 
 type (_, _) eq = Refl : ('a, 'a) eq
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -19,6 +21,8 @@ let cast_type_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -46,6 +50,8 @@ let cast_value_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -67,6 +73,8 @@ let cast_value_under_manifest_equality (type t) (module M : S' with type t = t)
     : (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -86,6 +94,8 @@ let cast_constructor_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -107,6 +117,8 @@ let cast_extension_constructor_under_equality (type t)
     (module M : S' with type t = t) : (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -126,6 +138,8 @@ let cast_record_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -145,6 +159,8 @@ let cast_indirect_under_equality (type t)
   let Refl = M.eq in
   let Refl = N.eq in
   if true then (module M) else (module N)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -164,6 +180,8 @@ let cast_functor_argument_under_equality (type t)
     =
   let Refl = M.eq in
   (module F (M))
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -187,6 +205,8 @@ let cast_functor_argument_signature_under_equality (type t)
     =
   let Refl = M.eq in
   (module M : F(M).S)
+[%%expect.type {|
+|}]
 
 let cast_double_functor_argument_signature_under_equality (type t)
     (module M : S' with type t = t) (module F : F) : (module S with type t = t)
@@ -195,6 +215,8 @@ let cast_double_functor_argument_signature_under_equality (type t)
   let module N : F(M).S = M in
   let module O : F(N).S = N in
   (module (O : F(M).S) : F(M).S)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -219,6 +241,8 @@ let cast_module_type_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
   (module M)
+[%%expect.type {|
+|}]
 
 module type S = sig
   type t
@@ -238,6 +262,8 @@ let cast_via_module_type_under_equality (type t) (module M : S' with type t = t)
     module M : S' with type t = t = M
   end in
   (module N.M)
+[%%expect.type {|
+|}]
 
 let cast_via_module_type_under_equality2 (type t) (module M : S' with type t = t)
     : (module S with type t = t) =
@@ -246,6 +272,8 @@ let cast_via_module_type_under_equality2 (type t) (module M : S' with type t = t
     module M : S' with type t = M.t = M
   end in
   (module N.M)
+[%%expect.type {|
+|}]
 
 (* Test from issue #10768 *)
 type _ t
@@ -279,6 +307,8 @@ let get (type a) : a t -> (module S with type t = a)  = fun index ->
         | None -> unpack list'
   in
   unpack dispatch
+[%%expect.type {|
+|}]
 
 
 (* Ambivalance via module expression *)
@@ -286,9 +316,13 @@ let get (type a) : a t -> (module S with type t = a)  = fun index ->
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
   let module M = struct let g = g end in
   let Refl = w1 in let Refl = w2 in M.g 3
+[%%expect.type {|
+|}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
    let module M = struct let g = g end in
    let Refl = w2 in let Refl = w1 in M.g 3
+[%%expect.type {|
+|}]
 
 (* Ambivalance via packed module *)
 (* Both should fail *)
@@ -299,9 +333,13 @@ end;;
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq)
     (module M : S with type a = a) =
   let Refl = w1 in let Refl = w2 in M.g 3
+[%%expect.type {|
+|}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq)
     (module M : S with type a = a) =
   let Refl = w2 in let Refl = w1 in M.g 3
+[%%expect.type {|
+|}]
 
 (* Ambivalance in module expression *)
 (* Both should fail *)
@@ -309,7 +347,11 @@ let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
   let Refl = w1 in let Refl = w2 in
   let module M = struct let res = g 3 end in
   M.res
+[%%expect.type {|
+|}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
    let Refl = w2 in let Refl = w1 in
    let module M = struct let res = g 3 end in
    M.res
+[%%expect.type {|
+|}]

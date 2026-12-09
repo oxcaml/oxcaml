@@ -8,11 +8,15 @@ type t = {x:int;y:int};;
 [%%expect.error {|
 File "_", line 1, characters 5-6:
 Error: Unbound record field z
+|}]
+[%%expect.type {|
 |}];;
 fun {x=3;z=2} -> ()
 [%%expect.error {|
 File "_", line 1, characters 9-10:
 Error: Unbound record field z
+|}]
+[%%expect.type {|
 |}];;
 
 (* mixed labels *)
@@ -21,6 +25,8 @@ Error: Unbound record field z
 File "_", line 1, characters 6-14:
 Error: The record field contents belongs to the type 'a ref
        but is mixed here with fields of type t
+|}]
+[%%expect.type {|
 |}];;
 
 (* private types *)
@@ -29,21 +35,29 @@ type u = private {mutable u:int};;
 [%%expect.error {|
 File "_", line 1, characters 0-5:
 Error: Cannot create values of the private type u
+|}]
+[%%expect.type {|
 |}];;
 fun x -> x.u <- 3
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: Cannot assign field u of the private type u
+|}]
+[%%expect.type {|
 |}];;
 
 (* Punning and abbreviations *)
 module M = struct
   type t = {x: int; y: int}
-end;;
+end
+[%%expect.type {|
+|}];;
 
 let f {M.x; y} = x+y;;
 let r = {M.x=1; y=2};;
-let z = f r;;
+let z = f r
+[%%expect.type {|
+|}];;
 
 (* messages *)
 type foo = { mutable y:int };;
@@ -52,6 +66,8 @@ let f (r: int) = r.y <- 3
 File "_", line 1, characters 17-18:
 Error: This expression has type int but an expression was expected of type
          foo
+|}]
+[%%expect.type {|
 |}];;
 
 let f (r: int) =
@@ -61,6 +77,8 @@ let f (r: int) =
 File "_", line 2, characters 4-20:
 Error: This pattern matches values of type int ref
        but a pattern was expected which matches values of type int
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -73,6 +91,8 @@ let f (r: bar) = ({ r with z = 3 } : foo)
 File "_", line 1, characters 20-21:
 Error: This expression has type bar but an expression was expected of type
          foo
+|}]
+[%%expect.type {|
 |}];;
 
 type foo = { x: int };;
@@ -80,12 +100,16 @@ let r : foo = { ZZZ.x = 2 }
 [%%expect.error {|
 File "_", line 1, characters 16-19:
 Error: Unbound module ZZZ
+|}]
+[%%expect.type {|
 |}];;
 
 (ZZZ.X : int option)
 [%%expect.error {|
 File "_", line 1, characters 1-4:
 Error: Unbound module ZZZ
+|}]
+[%%expect.type {|
 |}];;
 
 (* PR#5865 *)
@@ -93,6 +117,8 @@ let f (x : Complex.t) = x.Complex.z
 [%%expect.error {|
 File "_", line 1, characters 26-35:
 Error: Unbound record field Complex.z
+|}]
+[%%expect.type {|
 |}];;
 
 (* PR#6608 *)
@@ -100,11 +126,15 @@ Error: Unbound record field Complex.z
 [%%expect.error {|
 File "_", line 1, characters 0-26:
 Error: This expression has type bool which is not a record type.
+|}]
+[%%expect.type {|
 |}];;
 
 type ('a, 'b) t = { fst : 'a; snd : 'b };;
 let with_fst r fst = { r with fst };;
-with_fst { fst=""; snd="" } 2;;
+with_fst { fst=""; snd="" } 2
+[%%expect.type {|
+|}];;
 
 (* PR#7695 *)
 type 'a t = { f : 'a; g : 'a }
@@ -124,6 +154,8 @@ Error: This expression has type string t
        but an expression was expected of type int t
        Type string is not compatible with type int
 |}]
+[%%expect.type {|
+|}]
 
 (* PR#7696 *)
 let r = { (assert false) with contents = 1 }
@@ -131,6 +163,8 @@ let r = { (assert false) with contents = 1 }
 File "_", line 1, characters 8-44:
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
   the with clause is useless.
+|}]
+[%%expect.type {|
 |}]
 
 (* reexport *)
@@ -144,6 +178,8 @@ Error: This variant or record definition does not match that of type
          (int, [ `A ]) def
        They have different arities.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a,'b) ct = (int,'b) def = {x:int}
 [%%expect.error {|
@@ -153,6 +189,8 @@ Error: This variant or record definition does not match that of type
        Their parameters differ:
        The type int is not equal to the type 'a
 |}]
+[%%expect.type {|
+|}]
 
 type ('a,'b) kind = ('a, 'b) def = A constraint 'b = [> `A]
 [%%expect.error {|
@@ -160,6 +198,8 @@ File "_", line 1, characters 0-59:
 Error: This variant or record definition does not match that of type
          ('a, [> `A ]) def
        The original is a record, but this is a variant.
+|}]
+[%%expect.type {|
 |}]
 
 type d = { x:int; y : int }
@@ -173,12 +213,16 @@ Error: This variant or record definition does not match that of type d
          mutable y : int;
        This is mutable and the original is not.
 |}]
+[%%expect.type {|
+|}]
 
 type missing = d = { x:int }
 [%%expect.error {|
 File "_", line 1, characters 0-28:
 Error: This variant or record definition does not match that of type d
        An extra field, y, is provided in the original definition.
+|}]
+[%%expect.type {|
 |}]
 
 type wrong_type = d = {x:float}
@@ -192,6 +236,8 @@ Error: This variant or record definition does not match that of type d
        The type int is not equal to the type float
        2. An extra field, y, is provided in the original definition.
 |}]
+[%%expect.type {|
+|}]
 
 type mono = {foo:int}
 type unboxed = mono = {foo:int} [@@unboxed]
@@ -201,12 +247,16 @@ Error: This variant or record definition does not match that of type mono
        Their internal representations differ:
        this definition uses unboxed representation.
 |}]
+[%%expect.type {|
+|}]
 
 type perm = d = {y:int; x:int}
 [%%expect.error {|
 File "_", line 1, characters 0-30:
 Error: This variant or record definition does not match that of type d
        Fields x and y have been swapped.
+|}]
+[%%expect.type {|
 |}]
 
 type t = { f1 : int ; f2 : int }
@@ -216,6 +266,8 @@ let f () = { f1 = 0
 [%%expect.error {|
 File "_", line 1, characters 10-17:
 Error: Unbound module Coq__10
+|}]
+[%%expect.type {|
 |}]
 
 module Coq__11 = struct
@@ -230,6 +282,8 @@ File "_", line 1, characters 13-20:
 Error: Unbound module Coq__10
 Hint:    Did you mean Coq__11?
 |}]
+[%%expect.type {|
+|}]
 
 type a = unit
 type b = a = { a : int }
@@ -238,6 +292,8 @@ File "_", line 1, characters 0-24:
 Error: This variant or record definition does not match that of type a
        The original is abstract, but this is a record.
 |}]
+[%%expect.type {|
+|}]
 
 type a = unit
 type b = a = { a : int }
@@ -245,4 +301,6 @@ type b = a = { a : int }
 File "_", line 1, characters 0-24:
 Error: This variant or record definition does not match that of type a/2
        The original is abstract, but this is a record.
+|}]
+[%%expect.type {|
 |}]

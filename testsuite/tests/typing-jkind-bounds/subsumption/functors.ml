@@ -26,6 +26,8 @@ Error: The kind of type F(T).t is immutable_data with T.t
        But the kind of type F(T).t must be a subkind of immutable_data
          because of the definition of t at file "<phrase_4>", line 1, characters 0-32.
 |}]
+[%%expect.type {|
+|}]
 
 module F (M : sig type 'a t end) = struct
   type 'a t : immutable_data with 'a M.t
@@ -56,6 +58,8 @@ Error: The kind of type 'a F/2(Ref).t is
          contention: mod uncontended ≰ mod contended with 'a
          visibility: mod read_write ≰ mod immutable with 'a
 |}]
+[%%expect.type {|
+|}]
 
 module Ref = struct
   type 'a t = 'a ref
@@ -72,6 +76,8 @@ Error: The kind of type 'a F/2(Ref/2).t is
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
          statefulness: mod stateless with 'a ≰ mod stateless
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : sig
@@ -108,4 +114,6 @@ Error: The kind of type F/3(Int_abstract).t is immediate with Int_abstract.u
        But the kind of type F/3(Int_abstract).t must be a subkind of 
            value mod portable
          because of the definition of t at file "<phrase_18>", line 1, characters 0-47.
+|}]
+[%%expect.type {|
 |}]

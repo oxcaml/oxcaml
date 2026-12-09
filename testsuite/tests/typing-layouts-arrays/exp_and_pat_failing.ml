@@ -64,4 +64,6 @@ Warning 26 [unused-var]: unused variable e.
 File "_", line 1, characters 13-20:
 Error: Unbound module Float_u
 Hint:    Did you mean Float?
+|}]
+[%%expect.type {|
 |}];;

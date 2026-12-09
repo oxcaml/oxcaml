@@ -12,3 +12,5 @@ Error: Some type variables are unbound in this type:
          class test : 'a -> 'b -> object method b : 'b end
        The method b has type 'b where 'b is unbound
 |}]
+[%%expect.type {|
+|}]

@@ -11,7 +11,6 @@ open struct
   end
 end
 [%%expect.type {|
-
 |}]
 
 include M
@@ -19,11 +18,15 @@ include M
 File "_", line 1, characters 8-9:
 Error: Unbound module M
 |}]
+[%%expect.type {|
+|}]
 
 module N = M
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: Unbound module M
+|}]
+[%%expect.type {|
 |}]
 
 (* Not open structs, but the code handling the following is currently very

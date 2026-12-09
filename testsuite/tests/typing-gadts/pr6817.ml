@@ -40,4 +40,6 @@ let rec get_var : type stk ret. (stk s, ret) var -> stk lst -> ret = fun n s ->
 [%%expect.error {|
 File "_", line 1, characters 45-48:
 Error: Unbound type constructor var
+|}]
+[%%expect.type {|
 |}];;

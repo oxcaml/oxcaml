@@ -32,7 +32,6 @@ Fatal error: exception Match_failure("<phrase_2>", 0, 39)
 [Process exit 2]
 |}]
 [%%expect.type {|
-
 |}];;
 
 module N :

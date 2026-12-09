@@ -25,6 +25,8 @@ File "_", line 1, characters 23-30:
 Error: Unbound module Float_u
 Hint:    Did you mean Float?
 |}]
+[%%expect.type {|
+|}]
 
 let box_array x = [| Float_u.to_float a for a in x |]
 [%%expect.warn {|
@@ -35,6 +37,8 @@ Warning 26 [unused-var]: unused variable a.
 File "_", line 1, characters 21-28:
 Error: Unbound module Float_u
 Hint:    Did you mean Float?
+|}]
+[%%expect.type {|
 |}]
 
 (* Although [list] takes an [any] parameter, list comprehensions require value
@@ -49,6 +53,8 @@ File "_", line 1, characters 21-28:
 Error: Unbound module Float_u
 Hint:    Did you mean Float?
 |}]
+[%%expect.type {|
+|}]
 
 let box_list x = [ Float_u.to_float a for a in x ]
 [%%expect.warn {|
@@ -59,4 +65,6 @@ Warning 26 [unused-var]: unused variable a.
 File "_", line 1, characters 19-26:
 Error: Unbound module Float_u
 Hint:    Did you mean Float?
+|}]
+[%%expect.type {|
 |}]

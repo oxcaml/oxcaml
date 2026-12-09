@@ -98,3 +98,5 @@ Error: Signature mismatch:
        File "<phrase_0>", lines 1-8, characters 2-17: Expected declaration
        File "<phrase_1>", line 23, characters 6-19: Actual declaration
 |}]
+[%%expect.type {|
+|}]

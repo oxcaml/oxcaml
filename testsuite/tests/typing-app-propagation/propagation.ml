@@ -14,7 +14,7 @@ let id x = x
 
 let _ = (id A : t), (id A : s)
 [%%expect.type {|
-
+- : t * s
 |}]
 
 (* Constructor disambiguation into the argument of a higher-order
@@ -55,6 +55,8 @@ File "_", line 1, characters 52-55:
 Error: The field access r.x has type bool
        but an expression was expected of type int
 |}]
+[%%expect.type {|
+|}]
 
 (* Record literal disambiguated by the expected result type. *)
 
@@ -92,12 +94,13 @@ Error: This expression has type unit -> s
        but an expression was expected of type unit -> t
        Type s is not compatible with type t
 |}]
+[%%expect.type {|
+|}]
 
 let with_optional x ?(opt = 0) () = x + opt
 let h : unit -> int = with_optional 1
 let () = assert (h () = 1)
 [%%expect.type {|
-
 |}]
 
 (* An omitted optional parameter is part of the propagated result type. *)
@@ -127,7 +130,6 @@ val with_default : ?opt:int -> int -> int
 let h : (int -> int) * int = (fun x -> x, 0) with_default
 let () = assert (fst h 2 = 2)
 [%%expect.type {|
-
 |}]
 
 (* Propagation from a function's result type is not principal: [k] admits
@@ -168,6 +170,8 @@ let f (c : container) =
 File "_", line 1, characters 46-47:
 Error: This expression has type showable
        It has no method to_string
+|}]
+[%%expect.type {|
 |}]
 
 (* Kind constraints propagate through the result before typing [Box x]. *)
@@ -222,6 +226,8 @@ Error: The constant 1 has type int but an expression was expected of type
        This instance of int is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let test2 : type a. a g -> _ = function Int -> if true then (1 : a) else 1
 [%%expect.error {|
@@ -230,6 +236,8 @@ Error: The constant 1 has type int but an expression was expected of type
          a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 (* A phantom alias exported by an abstract functor can discard the existential
@@ -274,6 +282,8 @@ Error: The value col has type $a Field.t
        The type constructor $a would escape its scope
        Hint: $a is an existential type bound by the constructor T.
 |}]
+[%%expect.type {|
+|}]
 
 module Escape (M : Map) = struct
   module Field = struct
@@ -291,6 +301,8 @@ Error: The value col has type $a Field.t
        but an expression was expected of type 'a Field.t
        The type constructor $a would escape its scope
        Hint: $a is an existential type bound by the constructor T.
+|}]
+[%%expect.type {|
 |}]
 
 let fold : init:'a -> f:('a -> 'a) -> 'a = fun ~init ~f -> f init
@@ -319,6 +331,8 @@ Error: The value f has type int -> int but an expression was expected of type
        But the kind of int -> int must be a subkind of 
            any mod portable contended
          because of the definition of portable at file "<phrase_56>", line 1, characters 4-12.
+|}]
+[%%expect.type {|
 |}]
 
 

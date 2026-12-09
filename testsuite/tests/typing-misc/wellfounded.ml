@@ -17,4 +17,6 @@ File "_", line 3, characters 6-20:
 Error: The type abbreviation d is cyclic:
          d = d * d,
          d * d contains d
+|}]
+[%%expect.type {|
 |}];;

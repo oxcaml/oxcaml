@@ -18,3 +18,5 @@ Error: This value is local
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+|}]

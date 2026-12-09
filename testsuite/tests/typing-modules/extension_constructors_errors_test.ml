@@ -23,6 +23,8 @@ Error: Signature mismatch:
        They have different arities.
        File "<phrase_1>", line 1, characters 27-30: Expected declaration
        File "<phrase_1>", line 1, characters 56-66: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M1 : sig type t += A end = struct type t += private A end
@@ -40,6 +42,8 @@ Error: Signature mismatch:
        Private extension constructor(s) would be revealed.
        File "<phrase_2>", line 1, characters 26-27: Expected declaration
        File "<phrase_2>", line 1, characters 59-60: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M2 : sig type t += A end = struct type t += private A | B end
@@ -57,4 +61,6 @@ Error: Signature mismatch:
        Private extension constructor(s) would be revealed.
        File "<phrase_3>", line 1, characters 26-27: Expected declaration
        File "<phrase_3>", line 1, characters 59-60: Actual declaration
+|}]
+[%%expect.type {|
 |}];;

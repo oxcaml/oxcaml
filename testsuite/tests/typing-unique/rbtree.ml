@@ -513,3 +513,5 @@ let () =
 File "_", line 4, characters 18-37:
 Error: Unbound module Make_Tagged_Okasaki
 |}]
+[%%expect.type {|
+|}]

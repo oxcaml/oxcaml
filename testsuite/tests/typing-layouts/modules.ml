@@ -12,9 +12,13 @@ type t_value : value
 type t_imm   : immediate
 type t_imm64 : immediate64
 type t_float64 : float64
-type t_any   : any;;
+type t_any   : any
+[%%expect.type {|
+|}];;
 
-type t_void  : void;;
+type t_void  : void
+[%%expect.type {|
+|}];;
 
 (*********************************************************)
 (* Test 1: Simple with type constraints respect jkinds. *)
@@ -24,7 +28,9 @@ type t_void  : void;;
 module type S1 = sig
   type ('a : void) t
   type s
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module type S1f = sig
   type ('a : float64) t
@@ -33,7 +39,9 @@ end;;
 
 type ('a : float64) t1;;
 
-module type S1f' = S1f with type 'a t = t_float64 t1 and type s = t_float64 t1;;
+module type S1f' = S1f with type 'a t = t_float64 t1 and type s = t_float64 t1
+[%%expect.type {|
+|}];;
 
 type ('a : value_or_null) value_list = 'a list
 
@@ -47,6 +55,8 @@ Error: The type constraints are not consistent.
        But the layout of 'a must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
+|}]
+[%%expect.type {|
 |}];;
 
 module type S1f'' = S1f with type s = t_float64
@@ -65,6 +75,8 @@ Error: In this with constraint, the new definition of s
        File "<phrase_7>", line 2, characters 2-8: Expected declaration
        File "<phrase_12>", line 1, characters 29-47: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module type S1_2 = sig
   type ('a : immediate) t
@@ -75,14 +87,20 @@ module type S1_2' = S1_2 with type 'a t = 'a list
 module M1_2' : S1_2' = struct
   type ('a : immediate) t = 'a list
 end
+[%%expect.type {|
+|}]
 
 module M1_2'': S1_2' = struct
   type 'a t = 'a list
 end
+[%%expect.type {|
+|}]
 
 module M1_2''' : S1_2 = struct
   type 'a t = 'a list
 end
+[%%expect.type {|
+|}]
 
 (************************************************************************)
 (* Test 2: with type constraints for fixed types (the complicated case of
@@ -99,6 +117,8 @@ module type T2 = S2 with type 'a t = 'a s2
 module F2 (X : T2) = struct
   let f () : 'a X.t = `A R
 end
+[%%expect.type {|
+|}]
 
 type ('a : immediate) s2' = private [> `B of 'a]
 module type T2' = S2 with type 'a t = 'a s2'
@@ -118,6 +138,8 @@ Error: This constant has type string but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (******************************************************************)
 (* Test 3: Recursive modules, with and without jkind annotations *)
@@ -134,7 +156,9 @@ and Bar3 : sig
   type t
 end = struct
   type t = unit
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module rec Foo3 : sig
   val create : Bar3.t -> unit
@@ -146,7 +170,9 @@ and Bar3 : sig
   type t : void
 end = struct
   type t : void
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module rec Foo3f : sig
   val create : Bar3f.t -> unit
@@ -158,7 +184,9 @@ and Bar3f : sig
   type t : float64
 end = struct
   type t : float64
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module rec Foo3 : sig
   type t : immediate = Bar3.t
@@ -178,6 +206,8 @@ Error: The layout of type Bar3.t is value
        But the layout of type Bar3.t must be a sublayout of value non_pointer
          because of the definition of t at file "<phrase_29>", line 1, characters 2-29.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 module rec Foo3 : sig
@@ -190,7 +220,9 @@ and Bar3 : sig
   type t : immediate
 end = struct
   type t = A
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module rec Foo3f : sig
   type 'a t = 'a Bar3f.t * 'a value_list
@@ -211,6 +243,8 @@ Error: This type ('a : float64) should be an instance of type
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
          because of the definition of value_list at file "<phrase_10>", line 1, characters 0-46.
+|}]
+[%%expect.type {|
 |}];;
 
 type t3f : float64
@@ -236,6 +270,8 @@ Error: This type Foo3f.t should be an instance of type ('a : float64)
          because an abstract type has the value layout by default.
        But the layout of Foo3f.t must be a sublayout of float64
          because of the definition of t at file "<phrase_33>", line 7, characters 2-23.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Previous example works with annotation *)
@@ -252,7 +288,9 @@ and Bar3 : sig
 end = struct
   type ('a : float64) t
   type s = Foo3f.t t
-end;;
+end
+[%%expect.type {|
+|}];;
 
 (*************************************************************************)
 (* Test 4: Nondep typedecl jkind approximation in the Nondep_cannot_erase
@@ -268,6 +306,8 @@ module M4 = F4(struct type t = T end)
 type ('a : value) t4_val
 
 type t4 = M4.s t4_val
+[%%expect.type {|
+|}]
 
 type ('a : float64) t4_float64
 type t4f' = M4.s t4_float64
@@ -281,6 +321,8 @@ Error: This type M4.s should be an instance of type ('a : float64)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 module F4'(X : sig type t : immediate end) = struct
   type s : immediate = Foo of X.t [@@unboxed]
@@ -290,7 +332,9 @@ module M4' = F4'(struct type t = T end)
 
 type ('a : immediate) t4_imm
 
-type t4 = M4'.s t4_imm;;
+type t4 = M4'.s t4_imm
+[%%expect.type {|
+|}];;
 
 type t4 = M4'.s t4_float64
 [%%expect.error {|
@@ -301,6 +345,8 @@ Error: This type M4'.s should be an instance of type ('a : float64)
        But the layout of M4'.s must be a sublayout of float64
          because of the definition of t4_float64 at file "<phrase_39>", line 1, characters 0-30.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -332,6 +378,8 @@ Error: This constant has type string but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 module type S3_2 = sig
   type t : immediate
@@ -356,6 +404,8 @@ Error: In this with constraint, the new definition of t
        File "<phrase_51>", line 1, characters 2-20: Expected declaration
        File "<phrase_52>", line 1, characters 30-46: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (*****************************************)
 (* Test 6: With constraints on packages. *)
@@ -364,6 +414,8 @@ Error: In this with constraint, the new definition of t
 module type S6_1 = sig
   type t : void
 end
+[%%expect.type {|
+|}]
 
 module type S6_1f = sig
   type t : float64
@@ -387,6 +439,8 @@ Error: In this with constraint, the new definition of t
        Note: The layout of immediate is value non_pointer.
        File "<phrase_54>", line 1, characters 2-18: Expected declaration
        File "<phrase_55>", line 1, characters 18-41: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_3 = sig
@@ -410,6 +464,8 @@ Error: In this with constraint, the new definition of t
          because of the definition of t at file "<phrase_56>", line 1, characters 2-16.
        File "<phrase_56>", line 1, characters 2-16: Expected declaration
        File "<phrase_57>", line 1, characters 18-46: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_5 = sig
@@ -436,6 +492,8 @@ Error: In this with constraint, the new definition of t
        the layout value non_float.
        File "<phrase_58>", line 1, characters 2-20: Expected declaration
        File "<phrase_59>", line 1, characters 18-43: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_6' = sig
@@ -457,23 +515,31 @@ Error: In this with constraint, the new definition of t
        Note: The layout of immediate is value non_pointer.
        File "<phrase_58>", line 1, characters 2-20: Expected declaration
        File "<phrase_60>", line 2, characters 18-38: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module type S6_6'' = sig
   type s = int
   val m : (module S6_5 with type t = int)
-end;;
+end
+[%%expect.type {|
+|}];;
 
 (*****************************************)
 (* Test 7: "any" is allowed in Tstr_eval *)
 module F (_ : sig end) = struct
   assert false
-end;;
+end
+[%%expect.type {|
+|}];;
 
 (****************************************)
 (* Test 8: [val]s may be unrepresentable *)
 
 module type S = sig val x : t_any end
+[%%expect.type {|
+|}]
 
 (****************************************************************)
 (* Test 9: Non-values temporarily banned in recmod safety check *)
@@ -482,6 +548,8 @@ module type S = sig
 end
 
 module rec M : S = M
+[%%expect.type {|
+|}]
 
 (*******************************)
 (* Test 10: Specializing [any] *)
@@ -514,6 +582,8 @@ module Stringy : S with type t := string = struct
   let one () = "one"
   let print t = Printf.printf "%s" t
 end
+[%%expect.type {|
+|}]
 
 module F1 (X : S with type t := float#) : sig
   val print_one : unit -> unit
@@ -526,6 +596,8 @@ module F2 (X : S with type t := string) : sig
 end = struct
   let print_one () = X.print (X.one ())
 end
+[%%expect.type {|
+|}]
 
 module F_bad (X : S) : sig
   val print_one : unit -> unit
@@ -540,6 +612,8 @@ Error: Function arguments and returns must be representable.
        But the layout of X.t must be representable
          because we must know concretely how to pass a function argument.
 |}]
+[%%expect.type {|
+|}]
 
 (***********************************)
 (* Test 11: [any] in package types *)
@@ -553,6 +627,8 @@ module C : S = struct
 end
 
 let x = (module C : S with type t = 'a)
+[%%expect.type {|
+|}]
 
 (*************************************************)
 (* Test 12: equations on layout of packaged type *)
@@ -577,6 +653,8 @@ end
 module Choice2 = struct
   type t = int32
 end
+[%%expect.type {|
+|}]
 
 (* Failure: attempt to package without the needed
    equation.
@@ -596,6 +674,8 @@ Error: Signature mismatch:
        File "<phrase_77>", line 1, characters 2-19: Expected declaration
        File "<phrase_79>", line 1, characters 2-16: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Pass: package with needed equation. *)
 
@@ -603,6 +683,8 @@ let m : (module S) =
   match Repr32.repr with
   | Immediate -> (module Choice1)
   | Non_immediate -> (module Choice2)
+[%%expect.type {|
+|}]
 
 (*********************************************)
 (* Test 13: contravariance of type arguments *)
@@ -612,6 +694,8 @@ module M : sig
 end = struct
   type ('a : any) t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t
@@ -637,6 +721,8 @@ Error: Signature mismatch:
        File "<phrase_83>", line 1, characters 2-19: Expected declaration
        File "<phrase_83>", line 3, characters 2-11: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module M : sig
@@ -644,6 +730,8 @@ module M : sig
 end = struct
   type ('a : any) t = 'a
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t
@@ -669,6 +757,8 @@ Error: Signature mismatch:
        File "<phrase_85>", line 1, characters 2-19: Expected declaration
        File "<phrase_85>", line 3, characters 2-16: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 (* this should still fail, in order to remain upstream-compatible *)
@@ -693,12 +783,16 @@ Error: Signature mismatch:
        File "<phrase_86>", line 1, characters 2-31: Expected declaration
        File "<phrase_86>", line 3, characters 2-11: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t = 'a
 end = struct
   type ('a : any) t = 'a
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t = 'a
@@ -724,6 +818,8 @@ Error: Signature mismatch:
        File "<phrase_88>", line 1, characters 2-24: Expected declaration
        File "<phrase_88>", line 3, characters 2-26: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t2
@@ -732,6 +828,8 @@ end = struct
   type ('a : any) t
   type ('a : any) t2 = 'a t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t2
@@ -759,12 +857,16 @@ Error: Signature mismatch:
        File "<phrase_90>", line 1, characters 2-20: Expected declaration
        File "<phrase_90>", line 5, characters 2-29: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t = Mk of ('a -> 'a)
 end = struct
   type ('a : any) t = Mk of ('a -> 'a)
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t = Mk of ('a -> 'a)
@@ -790,12 +892,16 @@ Error: Signature mismatch:
        File "<phrase_92>", line 1, characters 2-38: Expected declaration
        File "<phrase_92>", line 3, characters 2-40: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t = { x : 'a -> 'a }
 end = struct
   type ('a : any) t = { x : 'a -> 'a }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t = { x : 'a -> 'a }
@@ -821,12 +927,16 @@ Error: Signature mismatch:
        File "<phrase_94>", line 1, characters 2-38: Expected declaration
        File "<phrase_94>", line 3, characters 2-40: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t = Mk of { x : 'a -> 'a }
 end = struct
   type ('a : any) t = Mk of { x : 'a -> 'a }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t = Mk of { x : 'a -> 'a }
@@ -852,12 +962,16 @@ Error: Signature mismatch:
        File "<phrase_96>", line 1, characters 2-44: Expected declaration
        File "<phrase_96>", line 3, characters 2-46: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type _ t = Mk : 'a. 'a -> 'a t
 end = struct
   type (_ : any) t = Mk : 'a. 'a -> 'a t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type (_ : any) t = Mk : 'a. 'a -> 'a t
@@ -882,6 +996,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_98>", line 3, characters 2-32.
        File "<phrase_98>", line 1, characters 2-40: Expected declaration
        File "<phrase_98>", line 3, characters 2-32: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -913,6 +1029,8 @@ Error: Signature mismatch:
        File "<phrase_99>", line 1, characters 2-54: Expected declaration
        File "<phrase_99>", line 3, characters 2-50: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type (_ : any) t = Mk : ('a : value). 'a -> 'a t
@@ -943,24 +1061,32 @@ Error: Signature mismatch:
        File "<phrase_100>", line 1, characters 2-50: Expected declaration
        File "<phrase_100>", line 3, characters 2-54: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type (_ : any) t = Mk : ('a : value). 'a -> 'a t
 end = struct
   type (_ : any) t = Mk : ('a : value). 'a -> 'a t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
 end = struct
   type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = Mk : ('a : any). ('a -> 'a) -> t
 end = struct
   type t = Mk : ('a : any). ('a -> 'a) -> t
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = Mk : ('a : value). ('a -> 'a) -> t
@@ -990,6 +1116,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_104>", line 1, characters 2-45.
        File "<phrase_104>", line 1, characters 2-45: Expected declaration
        File "<phrase_104>", line 3, characters 2-43: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -1021,12 +1149,16 @@ Error: Signature mismatch:
        File "<phrase_105>", line 1, characters 2-43: Expected declaration
        File "<phrase_105>", line 3, characters 2-45: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = Mk : ('a : value). ('a -> 'a) -> t
 end = struct
   type t = Mk : ('a : value). ('a -> 'a) -> t
 end
+[%%expect.type {|
+|}]
 
 (* This would be safe to accept. *)
 module M : sig
@@ -1055,6 +1187,8 @@ Error: Signature mismatch:
        File "<phrase_107>", line 1, characters 2-64: Expected declaration
        File "<phrase_107>", line 3, characters 2-56: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t constraint 'a = ('b : value) -> ('c : value)
@@ -1082,12 +1216,16 @@ Error: Signature mismatch:
        File "<phrase_108>", line 1, characters 2-56: Expected declaration
        File "<phrase_108>", line 3, characters 2-64: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t = private 'a
 end = struct
   type ('a : any) t = 'a
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t = private 'a
@@ -1113,12 +1251,16 @@ Error: Signature mismatch:
        File "<phrase_110>", line 1, characters 2-32: Expected declaration
        File "<phrase_110>", line 3, characters 2-26: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t = private 'a
 end = struct
   type ('a : any) t = private 'a
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t = private 'a
@@ -1144,14 +1286,20 @@ Error: Signature mismatch:
        File "<phrase_112>", line 1, characters 2-32: Expected declaration
        File "<phrase_112>", line 3, characters 2-34: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : any) iddy = private 'a
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : value) t = private 'a
 end = struct
   type ('a : any) t = 'a iddy
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : any) t = private 'a
@@ -1176,4 +1324,6 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_115>", line 3, characters 2-31.
        File "<phrase_115>", line 1, characters 2-32: Expected declaration
        File "<phrase_115>", line 3, characters 2-31: Actual declaration
+|}]
+[%%expect.type {|
 |}]

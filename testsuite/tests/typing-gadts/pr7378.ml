@@ -24,6 +24,8 @@ Error: This variant or record definition does not match that of type X.t
        The type 'a -> unit is not equal to the type 'b -> unit
        Type 'a is not equal to type 'b
 |}]
+[%%expect.type {|
+|}]
 
 (* would segfault
 let () =

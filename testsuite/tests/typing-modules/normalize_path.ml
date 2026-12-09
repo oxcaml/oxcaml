@@ -11,5 +11,5 @@ end
 
 let _ = X.B {x=2}
 [%%expect.type {|
-
+- : exn
 |}]

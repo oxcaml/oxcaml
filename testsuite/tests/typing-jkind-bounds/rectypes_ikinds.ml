@@ -24,3 +24,5 @@ Error: This type definition does not satisfy its kind annotation
        - bad is not mod contended
        - ref is not mod contended
 |}]
+[%%expect.type {|
+|}]

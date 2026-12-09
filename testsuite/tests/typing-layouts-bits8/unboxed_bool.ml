@@ -57,10 +57,14 @@ File "_", line 1, characters 28-34:
 Error: This pattern matches values of type bool#
        but a pattern was expected which matches values of type bool
 |}]
+[%%expect.type {|
+|}]
 
 let f = function #true -> #false | #false -> true
 [%%expect.error {|
 File "_", line 1, characters 45-49:
 Error: The constructor true has type bool
        but an expression was expected of type bool#
+|}]
+[%%expect.type {|
 |}]

@@ -14,4 +14,6 @@ type bar = Bar : foo
 File "_", line 1, characters 17-20:
 Error: Constraints are not satisfied in this type.
        Type foo should be an instance of bar
+|}]
+[%%expect.type {|
 |}];;

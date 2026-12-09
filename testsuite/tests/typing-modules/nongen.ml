@@ -25,3 +25,5 @@ File "_", line 1, characters 6-7:
   The type of this value, '_weak1 option ref,
   contains the non-generalizable type variable(s) '_weak1.
 |}]
+[%%expect.type {|
+|}]

@@ -27,6 +27,8 @@ Error: Signature mismatch:
        File "<phrase_0>", line 1, characters 2-23: Expected declaration
        File "<phrase_0>", line 3, characters 2-16: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module rec B : sig
   type 'a t = 'a
@@ -52,6 +54,8 @@ Error: Signature mismatch:
        The type 'a B.t is not equal to the type 'a
        File "<phrase_1>", line 1, characters 2-16: Expected declaration
        File "<phrase_1>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module rec C : sig
@@ -78,6 +82,8 @@ Error: Signature mismatch:
        The first is a variant, but the second is a record.
        File "<phrase_2>", line 1, characters 2-24: Expected declaration
        File "<phrase_2>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -105,6 +111,8 @@ Error: Signature mismatch:
        The type 'a D.t is not equal to the type int
        File "<phrase_3>", line 1, characters 2-17: Expected declaration
        File "<phrase_3>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module rec E : sig
@@ -132,6 +140,8 @@ Error: Signature mismatch:
        The type 'a is not equal to the type [> `Foo ]
        File "<phrase_4>", line 1, characters 2-29: Expected declaration
        File "<phrase_4>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module rec E2 : sig
@@ -158,6 +168,8 @@ Error: Signature mismatch:
        The type 'a E2.t is not equal to the type [ `Foo ]
        File "<phrase_5>", line 1, characters 2-22: Expected declaration
        File "<phrase_5>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module rec E3 : sig
@@ -185,6 +197,8 @@ Error: Signature mismatch:
        The type 'a is not equal to the type [< `Foo ]
        File "<phrase_6>", line 1, characters 2-29: Expected declaration
        File "<phrase_6>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -218,4 +232,6 @@ Error: Signature mismatch:
        The type 'b is not equal to the type 'a
        File "<phrase_7>", line 1, characters 2-29: Expected declaration
        File "<phrase_7>", line 3, characters 2-29: Actual declaration
+|}]
+[%%expect.type {|
 |}];;

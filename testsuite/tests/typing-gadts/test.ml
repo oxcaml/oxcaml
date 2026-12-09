@@ -29,7 +29,9 @@ module Exp =
       | Pair _ -> 3
       | App _ -> 4
       | Abs _ -> 5
-  end;;
+  end
+[%%expect.type {|
+|}];;
 
 module List =
   struct
@@ -47,7 +49,9 @@ module List =
       function
         | Nil -> 0
         | Cons (a,b) -> length b
-  end;;
+  end
+[%%expect.type {|
+|}];;
 
 module Nonexhaustive =
   struct
@@ -83,6 +87,8 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 File "_", lines 23-25, characters 6-30:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: (Foo _, Bar _)
+|}]
+[%%expect.type {|
 |}];;
 
 module Exhaustive =
@@ -97,7 +103,9 @@ module Exhaustive =
       function
         | Foo _ , Foo _ -> true
         | Bar _, Bar _ -> true
-  end;;
+  end
+[%%expect.type {|
+|}];;
 
 module PR6862 = struct
   class c (Some x) = object method x : int = x end
@@ -111,12 +119,16 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 File "_", line 3, characters 10-18:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Nothing
+|}]
+[%%expect.type {|
 |}];;
 
 module Exhaustive2 = struct
   type _ t = Int : int t
   let f (x : bool t option) = match x with None -> ()
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module PR6220 = struct
   type 'a t = I : int t | F : float t
@@ -127,6 +139,8 @@ end
 File "_", line 3, characters 43-44:
 Warning 56 [unreachable-case]: this match case is unreachable.
   Consider replacing it with a refutation case <pat> -> .
+|}]
+[%%expect.type {|
 |}];;
 
 module PR6403 = struct
@@ -136,7 +150,9 @@ module PR6403 = struct
 
   let notequal : ((int, bool) eq, empty) sum -> empty = function
     | Right empty -> empty
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module PR6437 = struct
   type ('a, 'b) ctx =
@@ -152,7 +168,9 @@ module PR6437 = struct
     | Cons g, S n -> S (f (g, n))
     | _ -> .
   (*| Nil, _ -> (assert false) *)  (* warns, but shouldn't *)
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module PR6801 = struct
   type _ value =
@@ -168,6 +186,8 @@ end
 File "_", lines 7-8, characters 4-33:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Any
+|}]
+[%%expect.type {|
 |}];;
 
 module Existential_escape =
@@ -181,6 +201,8 @@ File "_", line 4, characters 21-22:
 Error: The value x has type $a t but an expression was expected of type 'a
        The type constructor $a would escape its scope
        Hint: $a is an existential type bound by the constructor D.
+|}]
+[%%expect.type {|
 |}];;
 
 module Rectype =
@@ -188,7 +210,9 @@ module Rectype =
     type (_,_) t = C : ('a,'a) t
     let f : type s. (s, s*s) t -> unit =
       fun C -> () (* here s = s*s! *)
-  end;;
+  end
+[%%expect.type {|
+|}];;
 
 module Or_patterns =
   struct
@@ -200,7 +224,9 @@ module Or_patterns =
       function
         | (IntLit _ | BoolLit _) -> ()
 
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module Polymorphic_variants =
   struct
@@ -212,7 +238,9 @@ module Polymorphic_variants =
       function
         | `A, IntLit _ -> ()
         | `A, BoolLit _ -> ()
-  end;;
+  end
+[%%expect.type {|
+|}];;
 
 module Propagation = struct
   type _ t =
@@ -228,7 +256,9 @@ module Propagation = struct
     | IntLit n -> (n : s )
     | BoolLit b -> b
     in r
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module Normal_constrs = struct
   type a = A
@@ -240,6 +270,8 @@ end
 File "_", line 4, characters 28-29:
 Error: This variant pattern is expected to have type a
        There is no constructor B within type a
+|}]
+[%%expect.type {|
 |}];;
 
 module PR6849 = struct
@@ -252,6 +284,8 @@ end
 File "_", line 4, characters 6-9:
 Error: This pattern matches values of type 'a t
        but a pattern was expected which matches values of type int
+|}]
+[%%expect.type {|
 |}];;
 
 type _ t = Int : int t ;;
@@ -259,13 +293,19 @@ type _ t = Int : int t ;;
 let ky x y = ignore (x = y); x ;;
 
 let test : type a. a t -> a =
-  function Int -> ky (1 : a) 1;;
+  function Int -> ky (1 : a) 1
+[%%expect.type {|
+|}];;
 
 let rec test : type a. a t -> a =
-  function Int -> (1 : a);;
+  function Int -> (1 : a)
+[%%expect.type {|
+|}];;
 
 let test : type a. a t -> _ =
-  function Int -> 1;;
+  function Int -> 1
+[%%expect.type {|
+|}];;
 
 let test : type a. a t -> _ =
   function Int -> ky (1 : a) 1
@@ -275,6 +315,8 @@ Error: The constant 1 has type int but an expression was expected of type
          a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let test : type a. a t -> a = fun x ->
@@ -286,6 +328,8 @@ Error: The constant 1 has type int but an expression was expected of type
          a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let test : type a. a t -> a = fun x ->
@@ -297,39 +341,55 @@ Error: This expression has type a = int
        but an expression was expected of type int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let test (type a) x =
   let r = match (x : a t) with Int -> ky 1 1
-  in r;;
+  in r
+[%%expect.type {|
+|}];;
 
 let test : type a. a t -> a = fun x ->
   let r = match x with Int -> (1 : a)       (* ok! *)
-  in r;;
+  in r
+[%%expect.type {|
+|}];;
 
 let test : type a. a t -> _ = fun x ->
   let r = match x with Int -> 1       (* ok! *)
-  in r;;
+  in r
+[%%expect.type {|
+|}];;
 
 let test : type a. a t -> a = fun x ->
   let r : a = match x with Int -> 1
-  in r;;
+  in r
+[%%expect.type {|
+|}];;
 
 let test2 : type a. a t -> a option = fun x ->
   let r = ref None in
   begin match x with Int -> r := Some (1 : a) end;
-  !r;;
+  !r
+[%%expect.type {|
+|}];;
 
 let test2 : type a. a t -> a option = fun x ->
   let r : a option ref = ref None in
   begin match x with Int -> r := Some 1 end;
-  !r;;
+  !r
+[%%expect.type {|
+|}];;
 
 let test2 : type a. a t -> a option = fun x ->
   let r : a option ref = ref None in
   let u = ref None in
   begin match x with Int -> r := Some 1; u := !r end;
-  !u;;
+  !u
+[%%expect.type {|
+|}];;
 
 let test2 : type a. a t -> a option = fun x ->
   let r : a option ref = ref None in
@@ -343,13 +403,17 @@ Error: The value u has type int option ref
        Type int is not compatible with type a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let test2 : type a. a t -> a option = fun x ->
   let u = ref None in
   let r : a option ref = ref None in
   begin match x with Int -> r := Some 1; u := !r end;
-  !u;;
+  !u
+[%%expect.type {|
+|}];;
 
 let test2 : type a. a t -> a option = fun x ->
   let u = ref None in
@@ -357,7 +421,9 @@ let test2 : type a. a t -> a option = fun x ->
     let r : a option ref = ref None in
     begin match x with Int -> r := Some 1; u := !r end;
     !u
-  in a;;
+  in a
+[%%expect.type {|
+|}];;
 
 let either = ky
 let we_y1x (type a) (x : a) (v : a t) =
@@ -367,43 +433,59 @@ File "_", line 1, characters 44-45:
 Error: The value y has type int but an expression was expected of type 'a
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 (* Effect of external consraints *)
 let f (type a) (x : a t) y =
   ignore (y : a);
   let r = match x with Int -> (y : a) in (* ok *)
-  r;;
+  r
+[%%expect.type {|
+|}];;
 
 let f (type a) (x : a t) y =
   let r = match x with Int -> (y : a) in
   ignore (y : a); (* ok *)
-  r;;
+  r
+[%%expect.type {|
+|}];;
 
 let f (type a) (x : a t) y =
   ignore (y : a);
   let r = match x with Int -> y in (* ok *)
-  r;;
+  r
+[%%expect.type {|
+|}];;
 
 let f (type a) (x : a t) y =
   let r = match x with Int -> y in
   ignore (y : a); (* ok *)
-  r;;
+  r
+[%%expect.type {|
+|}];;
 
 let f (type a) (x : a t) (y : a) =
-  match x with Int -> y;;
+  match x with Int -> y
+[%%expect.type {|
+|}];;
 
 (* Combination with local modules *)
 
 let f (type a) (x : a t) y =
   match x with Int ->
     let module M = struct type b = a let z = (y : b) end
-    in M.z;;
+    in M.z
+[%%expect.type {|
+|}];;
 
 let f (type a) (x : a t) y =
   match x with Int ->
     let module M = struct type b = int let z = (y : b) end
-    in M.z;;
+    in M.z
+[%%expect.type {|
+|}];;
 
 (* Objects and variants *)
 
@@ -413,7 +495,9 @@ type _ h =
 
 let f : type a. a h -> a = function
   | Has_m -> object method m = 1 end
-  | Has_b -> object method b = true end;;
+  | Has_b -> object method b = true end
+[%%expect.type {|
+|}];;
 
 type _ j =
   | Has_A : [`A of int] j
@@ -421,7 +505,9 @@ type _ j =
 
 let f : type a. a j -> a = function
   | Has_A -> `A 1
-  | Has_B -> `B true;;
+  | Has_B -> `B true
+[%%expect.type {|
+|}];;
 
 type (_,_) eq = Eq : ('a,'a) eq ;;
 
@@ -431,6 +517,8 @@ let f : type a b. (a,b) eq -> (<m : a; ..> as 'c) -> (<m : b; ..> as 'c) =
 File "_", line 1, characters 18-72:
 Error: The universal type variable 'b cannot be generalized:
        it is already bound to another variable.
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a,b) eq -> <m : a; ..> -> <m : b; ..> =
@@ -442,6 +530,8 @@ Error: The value o has type < m : a; .. >
        Type a is not compatible with type b = a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f (type a) (type b) (eq : (a,b) eq) (o : <m : a; ..>) : <m : b; ..> =
@@ -453,10 +543,14 @@ Error: The value o has type < m : a; .. >
        Type a is not compatible with type b = a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a,b) eq -> <m : a> -> <m : b> =
-  fun Eq o -> o;;
+  fun Eq o -> o
+[%%expect.type {|
+|}];;
 
 let int_of_bool : (bool,int) eq = Obj.magic Eq;;
 
@@ -464,13 +558,17 @@ let x = object method m = true end;;
 let y = (x, f int_of_bool x);;
 
 let f : type a. (a, int) eq -> <m : a> -> bool =
-  fun Eq o -> ignore (o : <m : int; ..>); o#m = 3;;
+  fun Eq o -> ignore (o : <m : int; ..>); o#m = 3
+[%%expect.type {|
+|}];;
 
 let f : type a b. (a,b) eq -> < m : a; .. > -> < m : b > =
   fun eq o ->
     ignore (o : < m : a >);
     let r : < m : b > = match eq with Eq -> o in (* fail with principal *)
-    r;;
+    r
+[%%expect.type {|
+|}];;
 
 let f : type a b. (a,b) eq -> < m : a; .. > -> < m : b > =
   fun eq o ->
@@ -484,6 +582,8 @@ Error: The value o has type < m : a; .. >
        Type a is not compatible with type b = a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a,b) eq -> [> `A of a] -> [> `A of b] =
@@ -495,6 +595,8 @@ Error: The value o has type [> `A of a ]
        Type a is not compatible with type b = a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f (type a b) (eq : (a,b) eq) (v : [> `A of a]) : [> `A of b] =
@@ -506,6 +608,8 @@ Error: The value v has type [> `A of a ]
        Type a is not compatible with type b = a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a,b) eq -> [< `A of a | `B] -> [< `A of b | `B] =
@@ -518,13 +622,19 @@ Error: This definition has type
          'e 'f 'a 'b.
            ('a, 'b) eq ->
            ([< `A of 'a | `B ] as 'f) -> ([< `A of 'b | `B ] as 'e)
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a,b) eq -> [`A of a | `B] -> [`A of b | `B] =
-  fun Eq o -> o;;
+  fun Eq o -> o
+[%%expect.type {|
+|}];;
 
 let f : type a. (a, int) eq -> [`A of a] -> bool =
-  fun Eq v -> match v with `A 1 -> true | _ -> false;;
+  fun Eq v -> match v with `A 1 -> true | _ -> false
+[%%expect.type {|
+|}];;
 
 let f : type a b. (a,b) eq -> [> `A of a | `B] -> [`A of b | `B] =
   fun eq o ->
@@ -539,6 +649,8 @@ Error: This expression has type
          ('a, 'b) eq -> [> `A of 'a | `B ] -> [ `A of 'b | `B ]
        The second variant type is bound to the universal type variable 'c,
        it cannot be closed
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a,b) eq -> [> `A of a | `B] -> [`A of b | `B] =
@@ -553,6 +665,8 @@ Error: The value o has type [> `A of a | `B ]
        Type a is not compatible with type b = a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 (* Pattern matching *)
@@ -587,7 +701,9 @@ let f : type a. a ty -> a t -> int = fun x y ->
   | TD "hello", D true -> 12
  (* | TB, D z -> if z then 1 else 2 *)
   | TC, D z -> truncate z
-  | _, D _ -> 0;;
+  | _, D _ -> 0
+[%%expect.type {|
+|}];;
 
 let f : type a. a ty -> a t -> int = fun x y ->
   match x, y with
@@ -601,6 +717,8 @@ let f : type a. a ty -> a t -> int = fun x y ->
 File "_", lines 1-7, characters 2-16:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: (TE TC, D [| 0. |])
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a. a ty -> a t -> int = fun x y ->
@@ -615,6 +733,8 @@ let f : type a. a ty -> a t -> int = fun x y ->
 File "_", line 5, characters 6-13:
 Error: This pattern matches values of type 'a array
        but a pattern was expected which matches values of type a
+|}]
+[%%expect.type {|
 |}];;
 
 type ('a,'b) pair = {right:'a; left:'b}
@@ -631,6 +751,8 @@ let f : type a. a ty -> a t -> int = fun x y ->
 File "_", line 5, characters 25-32:
 Error: This pattern matches values of type 'a array
        but a pattern was expected which matches values of type a
+|}]
+[%%expect.type {|
 |}];;
 
 type ('a,'b) pair = {left:'a; right:'b}
@@ -648,6 +770,8 @@ File "_", lines 1-7, characters 2-29:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched:
     {left=TE TC; right=D [| 0. |]}
+|}]
+[%%expect.type {|
 |}];;
 
 (* Injectivity *)
@@ -663,13 +787,19 @@ File "_", line 1, characters 17-19:
 Error: The constructor Eq has type (a, a) eq
        but an expression was expected of type (a, b) eq
        Type a is not compatible with type b
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a M.t * a, b M.t * b) eq -> (a, b) eq =
-  function Eq -> Eq;;
+  function Eq -> Eq
+[%%expect.type {|
+|}];;
 
 let f : type a b. (a * a M.t, b * b M.t) eq -> (a, b) eq =
-  function Eq -> Eq;;
+  function Eq -> Eq
+[%%expect.type {|
+|}];;
 
 (* Applications of polymorphic variants *)
 
@@ -682,7 +812,9 @@ let f : type a. a t -> a = function
   | V2 -> `C
 ;;
 
-f V1;;
+f V1
+[%%expect.type {|
+|}];;
 
 (* PR#5425 and PR#5427 *)
 
@@ -702,6 +834,8 @@ Error: The value x has type t = < foo : int; .. >
        but an expression was expected of type < foo : int >
        Type $0 = < bar : int; .. > is not compatible with type <  >
        The second object type has no method bar
+|}]
+[%%expect.type {|
 |}];;
 
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
@@ -713,6 +847,8 @@ Error: The value x has type t = < foo : int; .. >
        but an expression was expected of type < bar : int; foo : int >
        Type $0 = < bar : int; .. > is not compatible with type < bar : int >
        The first object type has an abstract row, it cannot be closed
+|}]
+[%%expect.type {|
 |}];;
 
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
@@ -723,15 +859,21 @@ File "_", line 2, characters 2-26:
 Error: This expression has type < bar : int; foo : int; .. >
        but an expression was expected of type 'a
        The type constructor $1 would escape its scope
+|}]
+[%%expect.type {|
 |}];;
 
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) : t =
   let IF_constr, IB_constr = e, e' in
-  (x:<foo:int;bar:int;..>);;
+  (x:<foo:int;bar:int;..>)
+[%%expect.type {|
+|}];;
 
 let g (type t) (x:t) (e : t int_foo) (e' : t int_bar) =
   let IF_constr, IB_constr = e, e' in
-  x, x#foo, x#bar;;
+  x, x#foo, x#bar
+[%%expect.type {|
+|}];;
 
 (* PR#5554 *)
 
@@ -742,13 +884,17 @@ let f : type a. a ty -> a =
 
 let g : type a. a ty -> a =
   let () = () in
-  fun x -> match x with Int y -> y;;
+  fun x -> match x with Int y -> y
+[%%expect.type {|
+|}];;
 
 (* Printing of anonymous variables *)
 
 module M = struct type _ t = int end;;
 module M = struct type _ t = T : int t end;;
-module N = M;;
+module N = M
+[%%expect.type {|
+|}];;
 
 (* Principality *)
 
@@ -758,14 +904,18 @@ let f : type a b. (a,b) eq -> (a,int) eq -> a -> b -> _ = fun ab aint a b ->
   let x =
     let Eq = aint in
     if true then a else b
-  in ignore x;;
+  in ignore x
+[%%expect.type {|
+|}];;
 
 let f : type a b. (a,b) eq -> (b,int) eq -> a -> b -> _ = fun ab bint a b ->
   let Eq = ab in
   let x =
     let Eq = bint in
     if true then a else b
-  in ignore x;;
+  in ignore x
+[%%expect.type {|
+|}];;
 
 let f : type a b. (a,b) eq -> (a,int) eq -> a -> b -> _ = fun ab aint a b ->
   let Eq = aint in
@@ -779,6 +929,8 @@ Error: The value b has type b = int but an expression was expected of type
          a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f : type a b. (a,b) eq -> (b,int) eq -> a -> b -> _ = fun ab bint a b ->
@@ -793,6 +945,8 @@ Error: The value b has type b = int but an expression was expected of type
          a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f (type a b c) (b : bool) (w1 : (a,b) eq) (w2 : (a,int) eq) (x : a) (y : b) =
@@ -805,6 +959,8 @@ Error: The value y has type b = int but an expression was expected of type
          a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 let f (type a b c) (b : bool) (w1 : (a,b) eq) (w2 : (a,int) eq) (x : a) (y : b) =
@@ -817,6 +973,8 @@ Error: The value x has type a = int but an expression was expected of type
          b = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}];;
 
 module M = struct
@@ -832,6 +990,8 @@ Error: This expression has type 'a -> 'b
        but an expression was expected of type M.t = int -> int
        This instance of int -> int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 (* Check got/expected when the order changes *)
@@ -849,6 +1009,8 @@ Error: The value x has type M.t = int -> int
        This instance of int -> int is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 module M = struct
   type t
@@ -864,6 +1026,8 @@ Error: This expression has type M.t but an expression was expected of type
          < m : 'a; .. >
        This instance of < m : int > is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 (* Check got/expected when the order changes *)
@@ -881,6 +1045,8 @@ Error: This expression has type M.t but an expression was expected of type
          < m : 'a; .. >
        This instance of < m : int > is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 type (_,_) eq = Refl: ('a,'a) eq
@@ -901,6 +1067,8 @@ Error: This expression has type $a = < b : bool >
        it would escape the scope of its equation
        Hint: $a is an existential type bound by the constructor C.
 |}]
+[%%expect.type {|
+|}]
 
 (* Check got/expected when the order changes *)
 type (_,_) eq = Refl: ('a,'a) eq
@@ -920,4 +1088,6 @@ Error: This expression has type $a = < b : bool >
        This instance of < b : bool > is ambiguous:
        it would escape the scope of its equation
        Hint: $a is an existential type bound by the constructor C.
+|}]
+[%%expect.type {|
 |}]

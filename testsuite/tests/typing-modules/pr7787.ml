@@ -39,5 +39,4 @@ and T2 : sig module N = T.N @@ portable end
 
 let () = ignore (M.go ())
 [%%expect.type {|
-
 |}]

@@ -27,6 +27,8 @@ end
 File "_", line 1, characters 26-29:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 module F (M : S) @ portable = struct
     let g = M.f
@@ -37,6 +39,8 @@ Error: The module is nonportable
          because it contains the value g defined as the expression at file "<phrase_4>", line 1, characters 8-9
          which is nonportable.
        However, the module highlighted is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : S) : T @ portable = struct
@@ -57,6 +61,8 @@ Error: Signature mismatch:
        but the second is portable.
        File "<phrase_2>", line 1, characters 4-24: Expected declaration
        File "<phrase_5>", line 1, characters 8-9: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F : S -> T = functor (M : S) -> struct
@@ -110,7 +116,6 @@ module M : sig val f : unit -> unit end @@ stateless
 
 module _ @ portable = F(M)
 [%%expect.type {|
-
 |}]
 
 (* To avoid zapping, explicitly annotate the functor type like below. *)
@@ -149,7 +154,6 @@ let () =
     let module M' @ portable = F (M) in
     use_portable M'.g
 [%%expect.type {|
-
 |}]
 
 module M = struct
@@ -166,7 +170,6 @@ let () =
     let module M' = F (M) in
     ()
 [%%expect.type {|
-
 |}]
 
 module M = struct
@@ -194,6 +197,8 @@ Error: Modules do not match: sig val f : unit -> unit end @ nonportable
      File "<phrase_1>", line 1, characters 4-24: Expected declaration
      File "<phrase_19>", line 1, characters 8-9: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* testing generative functor *)
 let () =
@@ -205,7 +210,6 @@ let () =
     let module M = F () in
     use_portable M.f
 [%%expect.type {|
-
 |}]
 
 (* testing include functor in signature *)
@@ -226,6 +230,8 @@ Error: Signature mismatch in included functor's parameter:
        but the second is portable.
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_23>", line 1, characters 4-24: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module type U = sig
@@ -254,6 +260,8 @@ Error: Signature mismatch in included functor's parameter:
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_25>", line 1, characters 18-38: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* CR-soon zqian: the following should be allowed *)
 module Foo : sig val f : unit -> unit include functor FT end @ portable = struct
@@ -269,6 +277,8 @@ Error: Signature mismatch in included functor's parameter:
        but the second is portable.
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_26>", line 1, characters 17-37: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -290,6 +300,8 @@ Error: Signature mismatch in included functor's parameter:
        However, the second is portable.
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_27>", line 1, characters 8-9: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M = struct
@@ -327,6 +339,8 @@ Error: This value is local but is expected to be global.
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
+[%%expect.type {|
+|}]
 
 (* However, for [f : (A -> (B -> C) @ mode1) @ mode2], we presume that [f]
    itself returns a new closure at [mode1]. *)
@@ -352,6 +366,8 @@ end
 File "_", line 1, characters 25-29:
 Error: The module is local but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* For functions we can infer the more permissive choice. *)
 
@@ -360,7 +376,6 @@ let () =
   let (_f @ stateless) = f () in
   ()
 [%%expect.type {|
-
 |}]
 
 let () =
@@ -370,6 +385,8 @@ let () =
 [%%expect.error {|
 File "_", line 2, characters 25-29:
 Error: This value is stateful but is expected to be stateless.
+|}]
+[%%expect.type {|
 |}]
 
 (* Functor behavior here is stricter. *)
@@ -384,6 +401,8 @@ let () =
 [%%expect.error {|
 File "_", line 5, characters 32-36:
 Error: The module is stateful but is expected to be stateless.
+|}]
+[%%expect.type {|
 |}]
 
 (* Closing over arguments: given [f : A -> B -> C] and [a : A @ mode], [f a] must close
@@ -424,6 +443,8 @@ Warning 26 [unused-var]: unused variable f_app.
 File "_", line 1, characters 28-40:
 Error: This value is stateful but is expected to be stateless.
 |}]
+[%%expect.type {|
+|}]
 
 module F_stateful_app (M : S @ stateful) = struct
   module (F_app @ stateless) = F (M)
@@ -431,6 +452,8 @@ end
 [%%expect.error {|
 File "_", line 1, characters 31-36:
 Error: The module is stateful but is expected to be stateless.
+|}]
+[%%expect.type {|
 |}]
 
 module F : functor (M : S @ stateful) -> (functor () -> sig end) @ stateless =
@@ -444,6 +467,8 @@ Error: Signature mismatch:
          functor (M : S) -> (functor () -> sig end) @ stateless
        Got stateful
        but expected stateless.
+|}]
+[%%expect.type {|
 |}]
 
 let f_stateful_app2 (x @ stateful) =
@@ -458,6 +483,8 @@ Warning 26 [unused-var]: unused variable f_app'.
 File "_", line 2, characters 29-34:
 Error: This value is stateful but is expected to be stateless.
 |}]
+[%%expect.type {|
+|}]
 
 module F_stateful_app2 (M : S @ stateful) = struct
   module F_app = F (M)
@@ -466,6 +493,8 @@ end
 [%%expect.error {|
 File "_", line 2, characters 32-37:
 Error: The module is stateful but is expected to be stateless.
+|}]
+[%%expect.type {|
 |}]
 
 module F : functor (M : S @ stateful) -> (functor () -> sig end) @ stateless =
@@ -479,6 +508,8 @@ Error: Signature mismatch:
          functor (M : S) -> (functor () -> sig end) @ stateless
        Got stateful
        but expected stateless.
+|}]
+[%%expect.type {|
 |}]
 
 let f_read_write (x @ read_write) () = ()
@@ -505,6 +536,8 @@ end
 File "_", line 1, characters 31-36:
 Error: The module is stateful but is expected to be stateless.
 |}]
+[%%expect.type {|
+|}]
 
 module F : functor (M : S @ read_write) -> (functor () -> sig end) @ stateless =
   functor (M : S @ read_write) () -> struct end
@@ -517,6 +550,8 @@ Error: Signature mismatch:
          functor (M : S) -> (functor () -> sig end) @ stateless
        Got stateful
        but expected stateless.
+|}]
+[%%expect.type {|
 |}]
 
 let f_read_write_app2 (x @ read_write) =
@@ -535,6 +570,8 @@ end
 File "_", line 2, characters 32-37:
 Error: The module is stateful but is expected to be stateless.
 |}]
+[%%expect.type {|
+|}]
 
 module F : functor (_ : S @ read_write) -> (functor () -> sig end) @ stateless =
   functor (_ : S @ read_write) () -> struct end
@@ -547,6 +584,8 @@ Error: Signature mismatch:
          S -> (functor () -> sig end) @ stateless
        Got stateful
        but expected stateless.
+|}]
+[%%expect.type {|
 |}]
 
 let f_read_write_ret (_x @ read_write) =
@@ -608,6 +647,8 @@ Warning 26 [unused-var]: unused variable f1_app_2.
 File "_", line 2, characters 31-40:
 Error: This value is stateful but is expected to be stateless.
 |}]
+[%%expect.type {|
+|}]
 
 module A (M1 : S @ read_write) (M2 : S @ stateless) (M3 : S @ stateless) = struct
   module F1_applied = F1 (M1)
@@ -616,6 +657,8 @@ end
 [%%expect.error {|
 File "_", line 2, characters 38-53:
 Error: The module is stateful but is expected to be stateless.
+|}]
+[%%expect.type {|
 |}]
 
 let f2 (x1 @ stateless) (x2 @ stateful) (x3 @ stateless) =
@@ -672,6 +715,8 @@ Error: The value x is stateful
          because it is used inside the function at file "<phrase_67>", line 1, characters 2-28
          which is expected to be stateless.
 |}]
+[%%expect.type {|
+|}]
 
 module F2 (M1 : S @ stateful) : (functor () -> sig end) @ stateless =
   functor () -> struct module M2 = M1 end
@@ -682,6 +727,8 @@ Error: Signature mismatch:
          because it closes over the module M1 at file "<phrase_68>", line 1, characters 35-37
          which is stateful.
        However, expected stateless.
+|}]
+[%%expect.type {|
 |}]
 
 (* testing functor type inclusion *)
@@ -737,6 +784,8 @@ Error: Signature mismatch:
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_1>", line 1, characters 4-24: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module F (M : Portable_Nonportable) = (M : Portable_Portable)
 [%%expect.error {|
@@ -769,6 +818,8 @@ Error: Signature mismatch:
        File "<phrase_2>", line 1, characters 4-24: Expected declaration
        File "<phrase_2>", line 1, characters 4-24: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module F (M : Portable_Portable) = (M : Portable_Nonportable)
 [%%expect.type {|
@@ -796,6 +847,8 @@ Error: Signature mismatch:
        but the second is shareable.
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_1>", line 1, characters 4-24: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : S -> S) = (M : S @ shareable -> S)
@@ -829,6 +882,8 @@ Error: Signature mismatch:
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_1>", line 1, characters 4-24: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module type T = sig val t : int * int ref end
 
@@ -852,6 +907,8 @@ Error: Signature mismatch:
        but the second is read_write.
        File "<phrase_81>", line 1, characters 20-41: Expected declaration
        File "<phrase_81>", line 1, characters 20-41: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : T @ immutable -> S) = (M : T -> S)
@@ -884,6 +941,8 @@ Error: Signature mismatch:
        but the second is read_write.
        File "<phrase_81>", line 1, characters 20-41: Expected declaration
        File "<phrase_81>", line 1, characters 20-41: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* refering to [F(M).t] is allowed even if [M] is weaker than what [F] wants *)
@@ -920,6 +979,8 @@ Error: The value f in the structure is local
          because it is the value f in the structure at file "<phrase_92>", line 1, characters 47-56
          which is expected to be global
          because modules always need to be allocated on the heap.
+|}]
+[%%expect.type {|
 |}]
 
 (* some higher order functor *)
@@ -959,6 +1020,8 @@ Error: Signature mismatch:
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_1>", line 1, characters 4-24: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module F(G : S @ portable-> S) = struct
   module H : S -> S
@@ -976,6 +1039,8 @@ Error: Modules do not match: sig val f : unit -> unit end @ nonportable
      but the second is portable.
      File "<phrase_1>", line 1, characters 4-24: Expected declaration
      File "<phrase_1>", line 1, characters 4-24: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F(G : S -> S) = struct
@@ -1019,6 +1084,8 @@ Error: Signature mismatch:
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_1>", line 1, characters 4-24: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module F (M : (S -> S @ portable) -> S) = (M : (S -> S) -> S)
 [%%expect.error {|
@@ -1038,6 +1105,8 @@ Error: Signature mismatch:
        but the second is portable.
        File "<phrase_1>", line 1, characters 4-24: Expected declaration
        File "<phrase_1>", line 1, characters 4-24: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module F (M : (S -> S) -> S) = (M : (S -> S @ portable) -> S)
@@ -1109,6 +1178,8 @@ let use_functor_without_modality
 File "_", line 2, characters 28-31:
 Error: The module is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* Test 4: Compare type inclusion with and without modalities on functors.
    A signature with @@ portable is stronger than one without. *)
@@ -1140,6 +1211,8 @@ Error: Signature mismatch:
        In module F:
        Got nonportable
        but expected portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Test 5: Default modalities like `sig @@ portable` apply to the functor. *)
@@ -1175,4 +1248,6 @@ let test_overridden_modality
 [%%expect.error {|
 File "_", line 2, characters 28-31:
 Error: The module is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]

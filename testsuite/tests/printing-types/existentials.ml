@@ -16,6 +16,8 @@ Error: The value a has type $a * $b * $c * $d * $e * $f
        Hint: $a, $b, $c, $d, $e and $f are existential types
          bound by the constructor Foo.
 |}]
+[%%expect.type {|
+|}]
 
 type foo2 =
   | Foo1 : 'a -> foo2
@@ -42,6 +44,8 @@ Error: The value x has type $a * $a1 * $a2 * $a3 * $a4 * $a5 * $a6
        Hint: $a4 is an existential type bound by the constructor Foo5.
        Hint: $a5 is an existential type bound by the constructor Foo6.
        Hint: $a6 is an existential type bound by the constructor Foo7.
+|}]
+[%%expect.type {|
 |}]
 
 type foo3 =
@@ -83,4 +87,6 @@ Error: The value x has type
          bound by the constructor Foo6.
        Hint: $a6, $b6, $c6, $d6, $e6 and $f6 are existential types
          bound by the constructor Foo7.
+|}]
+[%%expect.type {|
 |}]

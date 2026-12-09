@@ -4,9 +4,13 @@
 
 type _ ty = Int : int ty
 type dyn = Dyn : 'a ty * 'a -> dyn
+[%%expect.type {|
+|}]
 
 let ok1 = function Dyn (type a) (w, x : a ty * a) -> ignore (x : a)
 let ok2 = function Dyn (type a) (w, x : _ * a) -> ignore (x : a)
+[%%expect.type {|
+|}]
 
 let ko1 = function Dyn (type a) (w, x) -> ()
 [%%expect.error {|
@@ -14,11 +18,15 @@ File "_", line 1, characters 32-38:
 Error: Existential types introduced in a constructor pattern
        must be bound by a type constraint on the argument.
 |}]
+[%%expect.type {|
+|}]
 let ko1 = function Dyn (type a) (w, x : _) -> ()
 [%%expect.error {|
 File "_", line 1, characters 40-41:
 Error: This type does not bind all existentials in the constructor:
          type a. 'a ty * 'a
+|}]
+[%%expect.type {|
 |}]
 let ko2 = function Dyn (type a b) (a, x : a ty * b) -> ignore (x : b)
 [%%expect.error {|
@@ -28,15 +36,21 @@ Error: The local name b can only be given to an existential variable
        The type annotation tries to bind it to the name a
        that is already bound.
 |}]
+[%%expect.type {|
+|}]
 
 type u = C : 'a * ('a -> 'b list) -> u
 let f = function C (type a b) (x, f : _ * (a -> b list)) -> ignore (x : a)
+[%%expect.type {|
+|}]
 
 let f = function C (type a) (x, f : a * (a -> a list)) -> ignore (x : a)
 [%%expect.error {|
 File "_", line 1, characters 36-53:
 Error: This type does not bind all existentials in the constructor:
          type a. a * (a -> a list)
+|}]
+[%%expect.type {|
 |}]
 
 (* with GADT unification *)
@@ -49,6 +63,8 @@ let rec eval : type t. t expr -> t = function
     Int n -> n
   | Add -> (+)
   | App (type a) (f, x : _ * a expr) -> eval f (eval x : a)
+[%%expect.type {|
+|}]
 
 let rec test : type a. a expr -> a = function
   | Int (type b) (n : a) -> n
@@ -60,6 +76,8 @@ Error: The local name b can only be given to an existential variable
        introduced by this GADT constructor.
        The type annotation tries to bind it to the type 'a
        that is not a locally abstract type.
+|}]
+[%%expect.type {|
 |}]
 
 (* Strange wildcard *)
@@ -74,6 +92,8 @@ File "_", line 2, characters 4-31:
 Error: The constructor None expects 0 argument(s),
        but is applied here to 1 argument(s)
 |}]
+[%%expect.type {|
+|}]
 
 let () =
   match None with
@@ -83,11 +103,15 @@ let () =
 File "_", line 2, characters 9-10:
 Warning 28 [wildcard-arg-to-constant-constr]: wildcard pattern given as argument to a constant constructor
 |}]
+[%%expect.type {|
+|}]
 
 (* Also allow annotations on multiary constructors *)
 type ('a,'b) pair = Pair of 'a * 'b
 
 let f = function Pair (x, y : int * _) -> x + y
+[%%expect.type {|
+|}]
 
 
 (* #11891: allow naming more types *)
@@ -102,6 +126,8 @@ let rec example : type a . a ty -> a = function
 let rec example : type a . a ty -> a = function
 | Int -> 0
 | Pair (type b c) (x, y : b ty * c ty) -> (example x, example y)
+[%%expect.type {|
+|}]
 
 let rec example : type a . a ty -> a = function
 | Int -> 0
@@ -110,6 +136,8 @@ let rec example : type a . a ty -> a = function
 File "_", line 2, characters 71-72:
 Error: The value x has type b ty but an expression was expected of type $1 ty
        Type b = $0 is not compatible with type $1
+|}]
+[%%expect.type {|
 |}]
 
 type _ th =
@@ -125,6 +153,8 @@ Error: The local name c can only be given to an existential variable
        The type annotation tries to bind it to the name a
        that was defined before.
 |}]
+[%%expect.type {|
+|}]
 (* Do not allow to deduce extra assumptions *)
 let ko1 (type a) : a th -> a = function
   | Thunk (type b c) (x, f : b * (b -> c option)) -> f x
@@ -133,6 +163,8 @@ File "_", line 1, characters 29-48:
 Error: This pattern matches values of type b * (b -> c option)
        but a pattern was expected which matches values of type b * (b -> a)
        Type c option is not compatible with type a
+|}]
+[%%expect.type {|
 |}]
 (* Can only name fresh existentials *)
 let ko2 = function
@@ -143,6 +175,8 @@ Error: The local name c can only be given to an existential variable
        introduced by this GADT constructor.
        The type annotation tries to bind it to the type 'a
        that is not a locally abstract type.
+|}]
+[%%expect.type {|
 |}]
 let ko3 () =
   match [] with
@@ -155,11 +189,15 @@ Error: The local name c can only be given to an existential variable
        The type annotation tries to bind it to the type 'a
        that is not a locally abstract type.
 |}]
+[%%expect.type {|
+|}]
 
 type _ tho =
   | Thunk_opt : 'b * ('b -> 'c option) -> 'c option tho
 let f3 (type a) : a tho -> a = function
   | Thunk_opt (type b c) (x, f : b * (b -> c option)) -> f x
+[%%expect.type {|
+|}]
 
 
 (* check locality *)
@@ -178,6 +216,8 @@ let rec default : type a. a ty -> a = function
   | Int -> 0
   | Pair (type b c) (Wrap (b, c) : (b ty * c ty) wrap) ->
       (default b : b), (default c : c)
+[%%expect.type {|
+|}]
 (* ko *)
 let rec default : type a. a ty -> a = function
   | Int -> 0
@@ -189,4 +229,6 @@ Error: The local name b can only be given to an existential variable
        introduced by this GADT constructor.
        The type annotation tries to bind it to the name $0
        that was defined before.
+|}]
+[%%expect.type {|
 |}]

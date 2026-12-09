@@ -5,6 +5,8 @@
 type i = <m : 'c. 'c -> 'c >
 type ('a, 'b) j = <m : 'c. 'a -> 'b >
 type _ t = A : i t
+[%%expect.type {|
+|}]
 
 let f (type a b) (y : (a, b) j t) : a -> b =
   let A = y in fun x -> x
@@ -18,9 +20,13 @@ Error: This pattern matches values of type i t
        a -> b
        The universal variable 'c would escape its scope
 |}]
+[%%expect.type {|
+|}]
 
 let g (type a b) (y : (a,b) j t option) =
   let None = y in ()
+[%%expect.type {|
+|}]
 
 module M = struct
   type 'a d = D
@@ -28,6 +34,8 @@ module M = struct
 end ;;
 let g (y : M.j t option) =
   let None = y in ()
+[%%expect.type {|
+|}]
 
 module M = struct
   type 'a d
@@ -39,6 +47,8 @@ let g (y : M.j t option) =
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Some A
+|}]
+[%%expect.type {|
 |}]
 
 module M = struct
@@ -55,6 +65,8 @@ File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Some A
 |}]
+[%%expect.type {|
+|}]
 
 module M = struct
   type 'a d
@@ -69,6 +81,8 @@ let g (y : 'a M.j t option) =
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: Some A
+|}]
+[%%expect.type {|
 |}]
 
 (* more examples by @lpw25 *)
@@ -87,6 +101,8 @@ File "_", line 1, characters 4-5:
   The value g has no valid type if t/2 is shadowed.
 |}];;
 let f (y : M.j t) = match y with _ -> .
+[%%expect.type {|
+|}]
 
 module M = struct
   type a
@@ -95,6 +111,8 @@ module M = struct
 end
 type _ t = A : M.i t;;
 let f (y : M.j t) = match y with _ -> .
+[%%expect.type {|
+|}]
 
 module M = struct
   type 'a a
@@ -107,6 +125,8 @@ let f (y : M.j t) = match y with _ -> .
 File "_", line 1, characters 33-34:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: A
+|}]
+[%%expect.type {|
 |}]
 
 module rec M: sig
@@ -138,4 +158,6 @@ Error: Signature mismatch:
        'a. 'a -> x
        File "<phrase_24>", line 2, characters 2-49: Expected declaration
        File "<phrase_24>", line 5, characters 2-49: Actual declaration
+|}]
+[%%expect.type {|
 |}]

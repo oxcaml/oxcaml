@@ -39,6 +39,8 @@ Error: Signature mismatch:
        Type string is not equal to type int
        File "<phrase_0>", lines 1-2, characters 2-63: Expected declaration
        File "<phrase_0>", lines 4-5, characters 2-66: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -77,6 +79,8 @@ Error: Signature mismatch:
        Type string is not equal to type int
        File "<phrase_1>", lines 1-2, characters 2-63: Expected declaration
        File "<phrase_1>", lines 4-5, characters 2-66: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M3 : sig
@@ -98,6 +102,8 @@ Error: Signature mismatch:
        Fields have different names, f1 and f0.
        File "<phrase_2>", line 1, characters 2-22: Expected declaration
        File "<phrase_2>", line 3, characters 2-22: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -119,6 +125,8 @@ Error: Signature mismatch:
        A field, f1, is missing in the first declaration.
        File "<phrase_3>", line 1, characters 2-33: Expected declaration
        File "<phrase_3>", line 3, characters 2-22: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -146,6 +154,8 @@ Error: Signature mismatch:
        File "<phrase_5>", line 1, characters 2-51: Expected declaration
        File "<phrase_5>", line 3, characters 2-63: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module Deletion : sig
@@ -167,6 +177,8 @@ Error: Signature mismatch:
        A field, b, is missing in the first declaration.
        File "<phrase_6>", line 1, characters 2-51: Expected declaration
        File "<phrase_6>", line 3, characters 2-41: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -247,6 +259,8 @@ Error: Signature mismatch:
        File "<phrase_7>", lines 1-9, characters 2-3: Expected declaration
        File "<phrase_7>", lines 11-20, characters 2-3: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 (** Multiple errors *)
@@ -273,6 +287,8 @@ Error: Signature mismatch:
        2<->5. Fields b and e have been swapped.
        File "<phrase_9>", line 1, characters 2-48: Expected declaration
        File "<phrase_9>", line 3, characters 2-52: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -313,6 +329,8 @@ Error: Signature mismatch:
        File "<phrase_10>", line 1, characters 2-57: Expected declaration
        File "<phrase_10>", line 4, characters 2-55: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (** Existential types introduce equations that must be taken in account
     when diffing
@@ -347,6 +365,8 @@ Error: Signature mismatch:
        File "<phrase_12>", line 1, characters 2-39: Expected declaration
        File "<phrase_12>", line 3, characters 2-39: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module Not_a_swap: sig
@@ -374,6 +394,8 @@ Error: Signature mismatch:
        File "<phrase_13>", line 1, characters 2-44: Expected declaration
        File "<phrase_13>", line 3, characters 2-44: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Swap: sig
   type t = A: { x:'a; a:'a; b:'b; y:'b} -> t
@@ -398,6 +420,8 @@ Error: Signature mismatch:
        Fields x and y have been swapped.
        File "<phrase_14>", line 1, characters 2-44: Expected declaration
        File "<phrase_14>", line 3, characters 2-44: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -426,6 +450,8 @@ Error: Signature mismatch:
        File "<phrase_15>", line 1, characters 2-38: Expected declaration
        File "<phrase_15>", line 3, characters 2-38: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module Move: sig
@@ -451,6 +477,8 @@ Error: Signature mismatch:
        Field x has been moved from position 3 to 1.
        File "<phrase_16>", line 1, characters 2-38: Expected declaration
        File "<phrase_16>", line 3, characters 2-38: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -483,6 +511,8 @@ Error: Signature mismatch:
        File "<phrase_17>", line 1, characters 2-28: Expected declaration
        File "<phrase_17>", line 3, characters 1-52: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module Very_imperfect_match: sig
@@ -509,4 +539,6 @@ Error: Signature mismatch:
        5. Fields have different names, d and b.
        File "<phrase_18>", line 1, characters 2-28: Expected declaration
        File "<phrase_18>", line 3, characters 1-52: Actual declaration
+|}]
+[%%expect.type {|
 |}]

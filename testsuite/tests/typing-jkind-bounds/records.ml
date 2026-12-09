@@ -24,6 +24,8 @@ type ('a : value mod portable) require_portable
 type ('a : value mod many) require_many
 type ('a : value mod non_null) require_nonnull
 type ('a : value mod external_) require_external
+[%%expect.type {|
+|}]
 
 (**** Test 1: Annotations without "with" are accepted when appropriate ****)
 
@@ -37,6 +39,8 @@ type ('a : immutable_data, 'b : immutable_data) t : immutable_data = { x : 'a; y
 type ('a : immutable_data, 'b) t : immutable_data = { x : 'a }
 type t : immutable_data = { x : int option }
 type ('a : immutable_data) t : immutable_data = { x : 'a option }
+[%%expect.type {|
+|}]
 
 (* atomic or immutable records annotated as sync *)
 type t : sync_data = { mutable x : int [@atomic] }
@@ -47,6 +51,8 @@ type ('a : sync_data) t : sync_data = { x : 'a }
 type ('a : immutable_data) t : sync_data = { x : 'a }
 type t : sync_data = { x : int Atomic.t; y : string }
 type ('a : sync_data) t : sync_data = { x : 'a option }
+[%%expect.type {|
+|}]
 
 (* mutable or immutable records annotated as mutable *)
 type t : mutable_data = { mutable x : int }
@@ -60,6 +66,8 @@ type ('a : sync_data) t : mutable_data = { x : 'a }
 type ('a : immutable_data) t : mutable_data = { x : 'a }
 type t : mutable_data = { x : int ref; y : string }
 type ('a : mutable_data) t : mutable_data = { x : 'a option }
+[%%expect.type {|
+|}]
 
 (* annotations that aren't mutable_data, sync_data, or immutable_data *)
 type t : value mod contended = { x : unit -> unit }
@@ -70,6 +78,8 @@ type ('a : value mod many) t : value mod many = { x : 'a }
 type t : value mod contended portable = { x : int }
 type ('a : value mod portable many) t : value mod many = { mutable x : 'a }
 type 'a t : value mod non_null = { x : 'a }
+[%%expect.type {|
+|}]
 
 (* bad annotations *)
 type 'a t : immutable_data = { x : 'a }
@@ -79,6 +89,8 @@ Error: The kind of type t is immutable_data with 'a
          because it's a boxed record type.
        But the kind of type t must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t : immutable_data = { mutable x : 'a }
@@ -95,6 +107,8 @@ Error: The kind of type t is mutable_data with 'a @@ forkable unyielding many
          statefulness: mod stateless with 'a ≰ mod stateless
          visibility: mod read_write ≰ mod immutable
 |}]
+[%%expect.type {|
+|}]
 
 type t : immutable_data = { x : int ref }
 [%%expect.error {|
@@ -103,6 +117,8 @@ Error: The kind of type t is mutable_data
          because it's a boxed record type.
        But the kind of type t must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type t : immutable_data = { x : unit -> unit }
@@ -113,6 +129,8 @@ Error: The kind of type t is value non_float mod immutable
        But the kind of type t must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : immutable_data = { x : 'a option }
 [%%expect.error {|
@@ -121,6 +139,8 @@ Error: The kind of type t is immutable_data with 'a
          because it's a boxed record type.
        But the kind of type t must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type t : immutable_data = { x : int; y : int; mutable z : int }
@@ -131,6 +151,8 @@ Error: The kind of type t is mutable_data
        But the kind of type t must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 type t : mutable_data = { x : unit -> unit }
 [%%expect.error {|
@@ -139,6 +161,8 @@ Error: The kind of type t is value non_float mod immutable
          because it's a boxed record type.
        But the kind of type t must be a subkind of mutable_data
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type ('a : value mod portable) t : value mod many = { x : 'a }
@@ -149,6 +173,8 @@ Error: The kind of type t is immutable_data with 'a
        But the kind of type t must be a subkind of value mod many
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : value mod global) t : value mod global = { x : 'a }
 [%%expect.error {|
@@ -157,6 +183,8 @@ Error: The kind of type t is immutable_data with 'a
          because it's a boxed record type.
        But the kind of type t must be a subkind of value mod global
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type ('a : value mod aliased) t : value mod aliased = { x : 'a }
@@ -167,6 +195,8 @@ Error: The kind of type t is immutable_data with 'a
        But the kind of type t must be a subkind of value mod aliased
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : value mod external_) t : value mod external_ = { x : 'a }
 [%%expect.error {|
@@ -176,6 +206,8 @@ Error: The kind of type t is immutable_data with 'a
        But the kind of type t must be a subkind of value mod external_
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 type t : sync_data = { mutable x : int ref [@atomic] }
 [%%expect.error {|
@@ -184,6 +216,8 @@ Error: The kind of type t is mutable_data
          because it's a boxed record type.
        But the kind of type t must be a subkind of sync_data
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type ('a : mutable_data) t : sync_data = { mutable x : 'a [@atomic] }
@@ -196,6 +230,8 @@ Error: The kind of type t is sync_data with 'a @@ forkable unyielding many
        
        The first mode-crosses less than the second along:
          contention: mod contended with 'a ≰ mod contended
+|}]
+[%%expect.type {|
 |}]
 
 (**** Test 2: Annotations with "with" are accepted when appropriate ****)
@@ -211,6 +247,8 @@ type 'a t : immutable_data with 'a = { x : int }
 type 'a t : value mod contended with 'a = { x : int }
 type 'a t : immutable_data with 'a = { x : 'a option }
 type 'a t : immutable_data with 'a -> 'a = { x : 'a -> 'a }
+[%%expect.type {|
+|}]
 
 type 'a t : immutable_data with 'a = { mutable x : 'a }
 [%%expect.error {|
@@ -224,6 +262,8 @@ Error: The kind of type t is mutable_data with 'a @@ forkable unyielding many
          contention: mod uncontended ≰ mod contended with 'a
          visibility: mod read_write ≰ mod immutable with 'a
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : immutable_data with 'a = { x : 'a -> 'a }
 [%%expect.error {|
@@ -232,6 +272,8 @@ Error: The kind of type t is value non_float mod immutable
          because it's a boxed record type.
        But the kind of type t must be a subkind of immutable_data with 'a
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t : value mod global with 'a = { x : 'a }
@@ -242,6 +284,8 @@ Error: The kind of type t is immutable_data with 'a
        But the kind of type t must be a subkind of value mod global with 'a
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : value mod aliased with 'a = { x : 'a }
 [%%expect.error {|
@@ -250,6 +294,8 @@ Error: The kind of type t is immutable_data with 'a
          because it's a boxed record type.
        But the kind of type t must be a subkind of value mod aliased with 'a
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t : value mod external_ with 'a = { x : 'a }
@@ -261,6 +307,8 @@ Error: The kind of type t is immutable_data with 'a
            value mod external_ with 'a
          because of the annotation on the declaration of the type t.
 |}]
+[%%expect.type {|
+|}]
 
 (**** Test 3: Record values cross when appropriate ****)
 
@@ -269,34 +317,46 @@ let foo (t : t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+[%%expect.type {|
+|}]
 
 let foo (t : t @ local) = use_global t [@nontail]
 [%%expect.error {|
 File "_", line 1, characters 37-38:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (t : t @ aliased) = use_unique t
 [%%expect.error {|
 File "_", line 1, characters 39-40:
 Error: This value is aliased but is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 type t = { mutable x : int }
 let foo (t : t @ nonportable once) =
   use_portable t;
   use_many t
+[%%expect.type {|
+|}]
 
 let foo (t : t @ local) = use_global t [@nontail]
 [%%expect.error {|
 File "_", line 1, characters 37-38:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (t : t @ aliased) = use_unique t
 [%%expect.error {|
 File "_", line 1, characters 39-40:
 Error: This value is aliased but is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 let foo (t : t @ contended) = use_uncontended t
@@ -304,23 +364,31 @@ let foo (t : t @ contended) = use_uncontended t
 File "_", line 1, characters 46-47:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = { x : 'a }
 let foo (t : int t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+[%%expect.type {|
+|}]
 
 let foo (t : int t @ local) = use_global t [@nontail]
 [%%expect.error {|
 File "_", line 1, characters 41-42:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (t : int t @ aliased) = use_unique t
 [%%expect.error {|
 File "_", line 1, characters 43-44:
 Error: This value is aliased but is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t = { x : 'a }
@@ -330,11 +398,15 @@ let foo (t : _ t @ nonportable) = use_portable t
 File "_", line 1, characters 47-48:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (t : _ t @ contended) = use_uncontended t
 [%%expect.error {|
 File "_", line 1, characters 48-49:
 Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 let foo (t : _ t @ once) = use_many t
@@ -342,17 +414,23 @@ let foo (t : _ t @ once) = use_many t
 File "_", line 1, characters 36-37:
 Error: This value is once but is expected to be many.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (t : _ t @ local) = use_global t [@nontail]
 [%%expect.error {|
 File "_", line 1, characters 39-40:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (t : _ t @ aliased) = use_unique t
 [%%expect.error {|
 File "_", line 1, characters 41-42:
 Error: This value is aliased but is expected to be unique.
+|}]
+[%%expect.type {|
 |}]
 
 type 'a t = { x : 'a }
@@ -360,11 +438,15 @@ let foo (t : ('a : immutable_data) t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+[%%expect.type {|
+|}]
 
 let foo (t : ('a : immutable_data) t @ local) = use_global t [@nontail]
 [%%expect.error {|
 File "_", line 1, characters 59-60:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let foo (t : ('a : immutable_data) t @ aliased) = use_unique t
@@ -372,17 +454,23 @@ let foo (t : ('a : immutable_data) t @ aliased) = use_unique t
 File "_", line 1, characters 61-62:
 Error: This value is aliased but is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : immutable_data) t = { x : 'a }
 let foo (t : _ t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+[%%expect.type {|
+|}]
 
 let foo (t : _ t @ local) = use_global t [@nontail]
 [%%expect.error {|
 File "_", line 1, characters 39-40:
 Error: This value is local to the parent region but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 let foo (t : _ t @ aliased) = use_unique t
@@ -390,14 +478,20 @@ let foo (t : _ t @ aliased) = use_unique t
 File "_", line 1, characters 41-42:
 Error: This value is aliased but is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = { x : 'a }
 let foo (t : (unit -> unit) t @ contended) = use_uncontended t
+[%%expect.type {|
+|}]
 
 let foo (t : (unit -> unit) t @ nonportable) = use_portable t
 [%%expect.error {|
 File "_", line 1, characters 60-61:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (**** Test 4: Record types satisfy type constraints when appropriate ****)
@@ -415,6 +509,8 @@ let () =
   cross_many t;
   cross_portable t;
   cross_contended t
+[%%expect.type {|
+|}]
 
 let () = cross_global t
 [%%expect.error {|
@@ -426,10 +522,14 @@ Error: The value t has type t but an expression was expected of type
        But the kind of t must be a subkind of value mod global
          because of the definition of cross_global at file "<phrase_5>", line 1, characters 53-64.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = { x : 'a }
 let int = { x = 10 }
 let func = { x = fun () -> () }
+[%%expect.type {|
+|}]
 
 let () =
   cross_many int;
@@ -440,6 +540,8 @@ let () =
 let () =
   cross_contended func;
   cross_nonnull func
+[%%expect.type {|
+|}]
 
 let () = cross_aliased int
 [%%expect.error {|
@@ -450,6 +552,8 @@ Error: The value int has type int t but an expression was expected of type
          because of the definition of t at file "<phrase_118>", line 1, characters 0-22.
        But the kind of int t must be a subkind of value mod aliased
          because of the definition of cross_aliased at file "<phrase_6>", line 1, characters 55-66.
+|}]
+[%%expect.type {|
 |}]
 
 let () = cross_portable func
@@ -463,6 +567,8 @@ Error: The value func has type (unit -> unit) t
            value mod portable
          because of the definition of cross_portable at file "<phrase_8>", line 1, characters 57-68.
 |}]
+[%%expect.type {|
+|}]
 
 let () = cross_external func
 [%%expect.error {|
@@ -475,6 +581,8 @@ Error: The value func has type (unit -> unit) t
            value mod external_
          because of the definition of cross_external at file "<phrase_11>", line 1, characters 58-69.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t = { x : 'a }
 type t_test = int t require_many
@@ -483,6 +591,8 @@ type t_test = int t require_contended
 type t_test = (unit -> unit) t require_contended
 type ('a : value mod contended) t_test = 'a t require_contended
 type 'a t_test = 'a t require_nonnull
+[%%expect.type {|
+|}]
 
 type t_test = int t require_global
 [%%expect.error {|
@@ -493,6 +603,8 @@ Error: This type int t should be an instance of type ('a : value mod global)
        But the kind of int t must be a subkind of value mod global
          because of the definition of require_global at file "<phrase_12>", line 1, characters 0-43.
 |}]
+[%%expect.type {|
+|}]
 
 type t_test = int t require_aliased
 [%%expect.error {|
@@ -502,6 +614,8 @@ Error: This type int t should be an instance of type ('a : value mod aliased)
          because of the definition of t at file "<phrase_126>", line 1, characters 0-22.
        But the kind of int t must be a subkind of value mod aliased
          because of the definition of require_aliased at file "<phrase_13>", line 1, characters 0-45.
+|}]
+[%%expect.type {|
 |}]
 
 type t_test = (unit -> unit) t require_portable
@@ -515,6 +629,8 @@ Error: This type (unit -> unit) t should be an instance of type
            value mod portable
          because of the definition of require_portable at file "<phrase_15>", line 1, characters 0-47.
 |}]
+[%%expect.type {|
+|}]
 
 type ('a : value mod contended) t_test = 'a t require_portable
 [%%expect.error {|
@@ -524,6 +640,8 @@ Error: This type 'a t should be an instance of type ('b : value mod portable)
          because of the definition of t at file "<phrase_126>", line 1, characters 0-22.
        But the kind of 'a t must be a subkind of value mod portable
          because of the definition of require_portable at file "<phrase_15>", line 1, characters 0-47.
+|}]
+[%%expect.type {|
 |}]
 
 type ('a : value mod external_) t_test = 'a t require_external
@@ -536,6 +654,8 @@ Error: This type 'a t should be an instance of type
        But the kind of 'a t must be a subkind of value mod external_
          because of the definition of require_external at file "<phrase_18>", line 1, characters 0-48.
 |}]
+[%%expect.type {|
+|}]
 
 (**** Test 5: Module inclusion check ****)
 
@@ -544,48 +664,64 @@ module M : sig
 end = struct
   type t = { x : int }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : mutable_data
 end = struct
   type t = { mutable x : int; y : int }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : immutable_data
 end = struct
   type t : mutable_data = { x : int }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type ('a : immutable_data) t : immutable_data
 end = struct
   type ('a : immutable_data) t = { x : 'a }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : immutable_data with 'a
 end = struct
   type 'a t = { x : 'a }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : immutable_data with 'a
 end = struct
   type 'a t = { x : 'a; y : int }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : immutable_data with int with 'a
 end = struct
   type 'a t = { x : 'a; y : int }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : mutable_data
 end = struct
   type t = { x : int; y : string }
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : immutable_data
@@ -609,6 +745,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_146>", line 1, characters 2-25.
        File "<phrase_146>", line 1, characters 2-25: Expected declaration
        File "<phrase_146>", line 3, characters 2-42: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -634,6 +772,8 @@ Error: Signature mismatch:
        File "<phrase_147>", line 1, characters 2-25: Expected declaration
        File "<phrase_147>", line 3, characters 2-38: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : immutable_data
@@ -658,31 +798,43 @@ Error: Signature mismatch:
        File "<phrase_148>", line 1, characters 2-28: Expected declaration
        File "<phrase_148>", line 3, characters 2-36: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type 'a t : immutable_data
 end = struct
   type 'a t = { x : int; y : string }
 end
+[%%expect.type {|
+|}]
 
 (****************************************)
 
 type ('a : immutable_data) t : immutable_data = { x : 'a list }
+[%%expect.type {|
+|}]
 
 type ('a : immutable_data) t : immutable_data = { x : 'a option }
 type ('a : immutable_data) t : immutable_data = { x : 'a }
 type ('a : immutable_data) t : immutable_data = 'a list
+[%%expect.type {|
+|}]
 
 (***************************************************)
 (* Unboxed versions of records with mutable fields *)
 
 type t = { mutable x : int; y : int }
+[%%expect.type {|
+|}]
 
 (* Unboxed records, mutable or not, aren't blocks, so they cross locality,
    uniqueness, and externality. *)
 let f (x : t# @ local) : t# = x
 let f (x : t# @ aliased) : t# @ unique = x
 type k : (value mod external_) & (value mod external_) = t#
+[%%expect.type {|
+|}]
 
 (* Like mutable boxed records, they don't cross contention or visibility.
    These are the axes on which [mutable_data] and [immutable_data] differ. *)
@@ -691,11 +843,15 @@ let f (x : t# @ contended) : t# @ uncontended = x
 File "_", line 1, characters 48-49:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 let f (x : t# @ immutable) : t# @ read_write = x
 [%%expect.error {|
 File "_", line 1, characters 47-48:
 Error: This value is immutable but is expected to be read_write.
+|}]
+[%%expect.type {|
 |}]
 
 type k : immutable_data & immutable_data = t#
@@ -709,6 +865,8 @@ Error: The kind of type t# is
            immutable_data & immutable_data
          because of the definition of k at file "<phrase_160>", line 1, characters 0-45.
 |}]
+[%%expect.type {|
+|}]
 
 type int_ref = { mutable x : int }
 let f (x : int_ref# @ contended) = use_uncontended x
@@ -716,12 +874,16 @@ let f (x : int_ref# @ contended) = use_uncontended x
 File "_", line 1, characters 51-52:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 type wrapper = #{ inner : int_ref# }
 let f (x : wrapper @ contended) = use_uncontended x
 [%%expect.error {|
 File "_", line 1, characters 50-51:
 Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* The modalities implied by [mutable] still apply *)
@@ -733,12 +895,16 @@ let no_implied_portable_modality (x : t_ref# @ nonportable) = use_portable x
 File "_", line 1, characters 75-76:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* A [contended] modality above a mutable label hides its mutability on
    contention... *)
 type mut_inner = #{ mutable y : int }
 type mod_outer = #{ x : mut_inner @@ contended }
 let f (x : mod_outer @ contended) = use_uncontended x
+[%%expect.type {|
+|}]
 
 (* ...but not on visibility *)
 let f (x : mod_outer @ immutable) : mod_outer @ read_write = x
@@ -746,11 +912,15 @@ let f (x : mod_outer @ immutable) : mod_outer @ read_write = x
 File "_", line 1, characters 61-62:
 Error: This value is immutable but is expected to be read_write.
 |}]
+[%%expect.type {|
+|}]
 
 (* A [shared] modality above a mutable label only partly hides its mutability:
    [shared_outer] crosses contention from [shared], but not from [contended] *)
 type shared_outer = #{ s : mut_inner @@ shared }
 let f (x : shared_outer @ shared) = use_uncontended x
+[%%expect.type {|
+|}]
 
 let f (x : shared_outer @ contended) = use_uncontended x
 [%%expect.error {|
@@ -758,6 +928,8 @@ File "_", line 1, characters 55-56:
 Error: This value is corrupted because it crosses with something
          which is contended.
        However, the highlighted expression is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* As a kind, it crosses contention only up to [shared] *)
@@ -774,6 +946,8 @@ Error: The value x has type shared_outer
        But the kind of shared_outer must be a subkind of value mod contended
          because of the annotation on the wildcard _ at file "<phrase_177>", line 1, characters 27-52.
 |}]
+[%%expect.type {|
+|}]
 
 (* In contrast, a [contended] modality below a mutable label doesn't impact the
    wrapper's crossing *)
@@ -784,6 +958,8 @@ let f (x : mut_outer @ contended) = use_uncontended x
 File "_", line 1, characters 52-53:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 (* Nor does one on the mutable label itself, since it applies only to the
    label's contents *)
@@ -792,6 +968,8 @@ let f (x : mut_mod @ contended) = use_uncontended x
 [%%expect.error {|
 File "_", line 1, characters 50-51:
 Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 (* With an [any] field, the declared kind is imprecise, so the kind of an
@@ -804,6 +982,8 @@ let but_not_contention (x : int any_mut @ contended) : int any_mut @ uncontended
 File "_", line 1, characters 83-84:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 (* Single-label unboxed records are looked through when checking a kind, which
    can refine the declared layout. But no contents could make [ref_hash] cross
@@ -811,6 +991,8 @@ Error: This value is contended but is expected to be uncontended.
    contents. *)
 type 'a ref_hash = #{ mutable contents : 'a }
 let f (x : int ref_hash) : (_ : value non_pointer) = x
+[%%expect.type {|
+|}]
 
 let f (x : int ref_hash) : (_ : immediate) = x
 [%%expect.error {|
@@ -822,6 +1004,8 @@ Error: The value x has type int ref_hash
          because of the definition of ref_hash at file "<phrase_186>", line 1, characters 0-45.
        But the kind of int ref_hash must be a subkind of immediate
          because of the annotation on the wildcard _ at file "<phrase_188>", line 1, characters 27-42.
+|}]
+[%%expect.type {|
 |}]
 
 (* The kind reported here is recomputed from the contents, so the failure
@@ -839,6 +1023,8 @@ Error: The value x has type int port ref_hash
        But the kind of int port ref_hash must be a subkind of immutable_data
          because of the annotation on the wildcard _ at file "<phrase_190>", line 1, characters 32-52.
 |}]
+[%%expect.type {|
+|}]
 
 (* A mutable label contributes to the kind of an unboxed record declaration,
    so it can violate the declaration's kind annotation *)
@@ -850,4 +1036,6 @@ Error: The kind of type t is
          because it is an unboxed record.
        But the kind of type t must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
+|}]
+[%%expect.type {|
 |}]

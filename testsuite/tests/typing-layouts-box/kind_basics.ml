@@ -11,24 +11,44 @@
 (**** Basic box kinds and printing ****)
 
 type t : bits8 box
+[%%expect.type {|
+|}]
 
 type t : void box
+[%%expect.type {|
+|}]
 
 type t : any box
+[%%expect.type {|
+|}]
 
 type t : value box
+[%%expect.type {|
+|}]
 
 type t : (bits64 & float64) box
+[%%expect.type {|
+|}]
 
 type t : bits8 box box
+[%%expect.type {|
+|}]
 
 type t : any box box
+[%%expect.type {|
+|}]
 
 type t : any box non_null box
+[%%expect.type {|
+|}]
 
 type t : bits8 box & bits16
+[%%expect.type {|
+|}]
 
 type t : bits8 addressable box
+[%%expect.type {|
+|}]
 
 (**** Scannable axes of box kinds are implied by their contents ****)
 
@@ -37,20 +57,30 @@ type ('a : value non_pointer64) np64_req
 type ('a : value non_float) nf_req
 type ('a : value) v_req
 type ('a : value_or_null) von_req
+[%%expect.type {|
+|}]
 
 (* [void box], [bits8 box], [bits16 box], and [untagged_immediate box] are
    [value non_pointer] *)
 type t : void box
 type ok = t np_req
+[%%expect.type {|
+|}]
 
 type t : bits8 box
 type ok = t np_req
+[%%expect.type {|
+|}]
 
 type t : bits16 box
 type ok = t np_req
+[%%expect.type {|
+|}]
 
 type t : untagged_immediate box
 type ok = t np_req
+[%%expect.type {|
+|}]
 
 (* [bits32 box] and [float32 box] are [value non_pointer64] *)
 type t : bits32 box
@@ -66,6 +96,8 @@ Error: This type t should be an instance of type ('a : value non_pointer)
        Note: The layout of immediate is value non_pointer.
        Note: The layout of immediate64 is value non_pointer64.
 |}]
+[%%expect.type {|
+|}]
 
 type t : float32 box
 type ok = t np64_req
@@ -79,6 +111,8 @@ Error: This type t should be an instance of type ('a : value non_pointer)
          because of the definition of np_req at file "<phrase_10>", line 1, characters 0-36.
        Note: The layout of immediate is value non_pointer.
        Note: The layout of immediate64 is value non_pointer64.
+|}]
+[%%expect.type {|
 |}]
 
 (* [float64 box] is [value] *)
@@ -95,17 +129,25 @@ Error: This type t should be an instance of type ('a : value non_float)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (* Other concrete layouts are [value non_float] when boxed *)
 
 type t : bits64 box
 type ok = t nf_req
+[%%expect.type {|
+|}]
 
 type t : value box
 type ok = t nf_req
+[%%expect.type {|
+|}]
 
 type t : (bits64 & float64) box
 type ok = t nf_req
+[%%expect.type {|
+|}]
 
 type t : bits8 addressable box
 type ok = t nf_req
@@ -120,6 +162,8 @@ Error: This type t should be an instance of type ('a : value non_pointer)
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 type t : (bits8 & bits8) addressable box
@@ -136,19 +180,29 @@ Error: This type t should be an instance of type ('a : value non_pointer)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (* Unlike [float64 box], [float64 addressable box] is a non-float block *)
 type t : float64 addressable box
 type ok = t nf_req
+[%%expect.type {|
+|}]
 
 type t : (float64 & float64) addressable box
 type ok = t nf_req
+[%%expect.type {|
+|}]
 
 type t : word box
 type ok = t nf_req
+[%%expect.type {|
+|}]
 
 type t : vec128 box
 type ok = t nf_req
+[%%expect.type {|
+|}]
 
 (* Including box layouts: the outer box is a pointer even when the inner box
    is not *)
@@ -166,6 +220,8 @@ Error: This type t should be an instance of type ('a : value non_pointer)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (* No axes are implied for payloads with unknown representations *)
 
@@ -180,6 +236,8 @@ Error: This type t should be an instance of type ('a : value)
        But the layout of t must be a sublayout of value
          because of the definition of v_req at file "<phrase_13>", line 1, characters 0-23.
 |}]
+[%%expect.type {|
+|}]
 
 type t : any addressable box
 type bad = t v_req
@@ -190,6 +248,8 @@ Error: This type t should be an instance of type ('a : value)
          because of the definition of t at file "<phrase_58>", line 1, characters 0-28.
        But the layout of t must be a sublayout of value
          because of the definition of v_req at file "<phrase_13>", line 1, characters 0-23.
+|}]
+[%%expect.type {|
 |}]
 
 type t : (any & value) box
@@ -202,12 +262,16 @@ Error: This type t should be an instance of type ('a : value)
        But the layout of t must be a sublayout of value
          because of the definition of v_req at file "<phrase_13>", line 1, characters 0-23.
 |}]
+[%%expect.type {|
+|}]
 
 
 (* [box] is monotonic *)
 type ('a : any box) any_box_req
 type t : bits8 box
 type ok = t any_box_req
+[%%expect.type {|
+|}]
 
 (* Not all [value]s are box *)
 type bad = string any_box_req
@@ -221,9 +285,13 @@ Error: This type string should be an instance of type ('a : any box)
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (* [_ box] is representable (as it's < scannable) *)
 let f (x : 'a) (_ : 'a any_box_req) = x
+[%%expect.type {|
+|}]
 
 (**** Calling [@layout_poly] primitives with box kinds ****)
 
@@ -233,6 +301,8 @@ external get : ('a : any separable). 'a array -> int -> 'a
 type t : bits8 box
 let f (x : t) = id x
 let g (a : t array) = get a 0
+[%%expect.type {|
+|}]
 
 (* Calls to layout poly functions share a sort among the [any] variables.
    We can observe that [_ box] has sort [scannable] via the below error. *)
@@ -251,6 +321,8 @@ Error: The value x has type t but an expression was expected of type
          representable at call sites).
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+|}]
 
 (* [any box] is not treated as poly by [@layout_poly]. (Observable as this
    binding of [%identity] then fails the "same arg/return layout" check.) *)
@@ -260,6 +332,8 @@ external magic : ('a : any) ('b : any box). 'a -> 'b = "%identity"
 File "_", line 1, characters 17-52:
 Error: The primitive [%identity] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -274,6 +348,8 @@ File "_", line 1, characters 0-18:
 File "_", line 1, characters 4-5:
   The value f has no valid type if t/2 is shadowed.
 |}]
+[%%expect.type {|
+|}]
 
 (* Redundant axes on box warn *)
 type t : void box non_null
@@ -282,14 +358,20 @@ File "_", line 1, characters 18-26:
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind void box.
 |}]
+[%%expect.type {|
+|}]
 
 (**** Mod bounds print after the box operator ****)
 
 (* Written outside the operator *)
 type t : value box mod portable
+[%%expect.type {|
+|}]
 
 (* Written on the payload (kind_crossing.ml tests the resulting crossing) *)
 type t : (value mod portable) box
+[%%expect.type {|
+|}]
 
 (**** Interplay with [addressable] ****)
 
@@ -297,12 +379,16 @@ type t : (value mod portable) box
 type ('a : any addressable) addr_req
 type t : bits8 box
 type ok = t addr_req
+[%%expect.type {|
+|}]
 
 type t : bits8 box addressable
 [%%expect.warn {|
 File "_", line 1, characters 19-30:
 Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind bits8 box.
+|}]
+[%%expect.type {|
 |}]
 
 (**** Kind aliases expand under [box], but truly-abstract kinds and layout
@@ -311,6 +397,8 @@ Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
 kind_ kb = bits8 box
 type t : kb
 type t2 : kb box
+[%%expect.type {|
+|}]
 
 (* Kind aliases involving box match in inclusion up to implied axes *)
 module M : sig
@@ -318,6 +406,8 @@ module M : sig
 end = struct
   kind_ k = any box
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   kind_ k = any box
@@ -339,12 +429,16 @@ Error: Signature mismatch:
        File "<phrase_87>", line 1, characters 2-19: Expected declaration
        File "<phrase_87>", line 3, characters 2-28: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 kind_ k
 type t : k box
 [%%expect.error {|
 File "_", line 1, characters 11-14:
 Error: The kind constructor box cannot yet be applied to the abstract kind k.
+|}]
+[%%expect.type {|
 |}]
 
 module type S = sig
@@ -353,6 +447,8 @@ end
 [%%expect.error {|
 File "_", line 1, characters 29-32:
 Error: The kind constructor box cannot yet be applied to the abstract kind x.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -363,6 +459,8 @@ module M : sig
 end = struct
   type t : bits8 box
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : bits8 box
@@ -386,6 +484,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_92>", line 1, characters 2-20.
        File "<phrase_92>", line 1, characters 2-20: Expected declaration
        File "<phrase_92>", line 3, characters 2-16: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -411,6 +511,8 @@ Error: Signature mismatch:
        File "<phrase_93>", line 1, characters 2-20: Expected declaration
        File "<phrase_93>", line 3, characters 2-16: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (**** [or_null] of a box kind is not a box kind ****)
 
@@ -426,6 +528,8 @@ Error: This type n = t or_null should be an instance of type ('a : value)
        But the layout of n must be a sublayout of value
          because of the definition of v_req at file "<phrase_13>", line 1, characters 0-23.
 |}]
+[%%expect.type {|
+|}]
 
 type t : value box
 type n = t or_null
@@ -437,6 +541,8 @@ Error: This type n = t or_null should be an instance of type ('a : any box)
          because it is the primitive type or_null.
        But the layout of n must be a sublayout of any box
          because of the definition of any_box_req at file "<phrase_62>", line 1, characters 0-31.
+|}]
+[%%expect.type {|
 |}]
 
 (* The kind of [_ or_null] is never box-headed, even below box kinds whose
@@ -451,6 +557,8 @@ Error: This type u or_null should be an instance of type ('a : any box)
        But the layout of u or_null must be a sublayout of any box
          because of the definition of any_box_req at file "<phrase_62>", line 1, characters 0-31.
 |}]
+[%%expect.type {|
+|}]
 
 type u : value
 type bad = u or_null any_box_req
@@ -462,6 +570,8 @@ Error: This type u or_null should be an instance of type ('a : any box)
        But the layout of u or_null must be a sublayout of any box
          because of the definition of any_box_req at file "<phrase_62>", line 1, characters 0-31.
 |}]
+[%%expect.type {|
+|}]
 
 (* No kind for ['a] can give ['a or_null] a box kind *)
 type 'a w = 'a or_null any_box_req
@@ -472,6 +582,8 @@ Error: This type 'a or_null should be an instance of type ('b : any box)
          because it is the primitive type or_null.
        But the layout of 'a or_null must be a sublayout of any box
          because of the definition of any_box_req at file "<phrase_62>", line 1, characters 0-31.
+|}]
+[%%expect.type {|
 |}]
 
 (**** Scannable axes of [_ box or_null] ****)
@@ -494,6 +606,8 @@ Error: This type t32 or_null should be an instance of type
            value_or_null non_pointer
          because of the definition of vonp_req at file "<phrase_106>", line 1, characters 0-46.
 |}]
+[%%expect.type {|
+|}]
 
 (* Contents-implied [separable] from [float64 box] is weakened to
    [maybe_separable] *)
@@ -510,6 +624,8 @@ Error: This type tf or_null should be an instance of type
        But the layout of tf or_null must be a sublayout of value_maybe_null
          because of the definition of vmn_req at file "<phrase_113>", line 1, characters 0-36.
 |}]
+[%%expect.type {|
+|}]
 
 (**** Products are not below box kinds ****)
 
@@ -523,12 +639,16 @@ Error: This type t should be an instance of type ('a : any box)
        But the layout of t must be a value layout
          because of the definition of any_box_req at file "<phrase_62>", line 1, characters 0-31.
 |}]
+[%%expect.type {|
+|}]
 
 (**** Test [Jkind.equate] by unifying univars ****)
 
 type pa = { f : ('a : bits8 box). 'a -> 'a }
 type pb = { f : ('b : bits8 box). 'b -> 'b }
 let ok (x : pa) : pb = { f = x.f }
+[%%expect.type {|
+|}]
 
 type pc = { f : ('c : bits16 box). 'c -> 'c }
 let bad (x : pa) : pc = { f = x.f }
@@ -540,6 +660,8 @@ Error: The field access x.f has type 'a -> 'a
          because of the definition of pc at file "<phrase_122>", line 1, characters 0-45.
        But the layout of 'a must overlap with bits8 box
          because of the definition of pa at file "<phrase_119>", line 1, characters 0-44.
+|}]
+[%%expect.type {|
 |}]
 
 type pd = { f : ('d : bits8). 'd -> 'd }
@@ -553,6 +675,8 @@ Error: The field access x.f has type 'a -> 'a
        But the layout of 'a must be a value layout
          because of the definition of pa at file "<phrase_119>", line 1, characters 0-44.
 |}]
+[%%expect.type {|
+|}]
 
 let bad (x : pd) : pa = { f = x.f }
 [%%expect.error {|
@@ -565,6 +689,8 @@ Error: The field access x.f has type 'a -> 'a
          because of the definition of pd at file "<phrase_124>", line 1, characters 0-40.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+|}]
 
 (* Boxes whose axes differ only by axes the contents imply are equal *)
 type pe = { f : ('e : bits8 box non_null). 'e -> 'e }
@@ -574,6 +700,8 @@ Warning 183 [redundant-kind-modifier]: This kind modifier, or a stronger one,
   is already implied by the kind bits8 box.
 |}]
 let ok (x : pa) : pe = { f = x.f }
+[%%expect.type {|
+|}]
 
 (* Boxes whose axes differ meaningfully are unequal, even when comparable *)
 let bad (x : < m : ('f : any box). 'f -> 'f >)
@@ -586,6 +714,8 @@ Error: The value x has type < m : ('f : any box). 'f -> 'f >
        The method m has type ('f : any box). 'f -> 'f,
        but the expected method type was ('g : any box non_null). 'g -> 'g
 |}]
+[%%expect.type {|
+|}]
 
 let bad (x : < m : ('g : any box non_null). 'g -> 'g >)
     : < m : ('f : any box). 'f -> 'f > = x
@@ -596,6 +726,8 @@ Error: The value x has type < m : ('g : any box non_null). 'g -> 'g >
          < m : ('f : any box). 'f -> 'f >
        The method m has type ('g : any box non_null). 'g -> 'g,
        but the expected method type was ('f : any box). 'f -> 'f
+|}]
+[%%expect.type {|
 |}]
 
 (* An explicitly-polymorphic variable can be inferred to need a box kind *)
@@ -609,6 +741,8 @@ Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind bits8 box
          because of the definition of b8_box_req at file "<phrase_131>", line 1, characters 0-32.
 |}]
+[%%expect.type {|
+|}]
 
 (**** Test subkinding by generalizing field values ****)
 
@@ -617,6 +751,8 @@ Error: The universal type variable 'a was defaulted to have kind value.
 type pf = { f : ('f : any box). 'f -> 'f }
 type pg = { f : ('g : any box non_null). 'g -> 'g }
 let ok (x : pf) : pg = { f = x.f }
+[%%expect.type {|
+|}]
 
 let bad (x : pg) : pf = { f = x.f }
 [%%expect.error {|
@@ -627,6 +763,8 @@ Error: This field value has type 'a -> 'a which is less general than
          because of the definition of pf at file "<phrase_133>", line 1, characters 0-42.
        But the layout of 'a must be a sublayout of any box non_null
          because of the definition of pg at file "<phrase_134>", line 1, characters 0-51.
+|}]
+[%%expect.type {|
 |}]
 
 (* Boxes with incomparable axes are accepted in neither direction *)
@@ -641,6 +779,8 @@ Error: This field value has type 'a -> 'a which is less general than
        But the layout of 'a must be a sublayout of any box non_float non_null
          because of the definition of pg at file "<phrase_134>", line 1, characters 0-51.
 |}]
+[%%expect.type {|
+|}]
 
 let bad (x : ph) : pg = { f = x.f }
 [%%expect.error {|
@@ -651,6 +791,8 @@ Error: This field value has type 'a -> 'a which is less general than
          because of the definition of pg at file "<phrase_134>", line 1, characters 0-51.
        But the layout of 'a must be a sublayout of any box non_float non_null
          because of the definition of ph at file "<phrase_137>", line 1, characters 0-52.
+|}]
+[%%expect.type {|
 |}]
 
 (**** GADT refines a type to box ****)
@@ -666,12 +808,16 @@ end = struct
   let witness = T
   let t = Obj.magic 1.
 end
+[%%expect.type {|
+|}]
 
 let require_box (type a : any box) (_ : a) = ()
 
 let ok () =
   let T = M.witness in
   require_box M.t
+[%%expect.type {|
+|}]
 
 let fail () = require_box M.t
 [%%expect.error {|
@@ -683,26 +829,38 @@ Error: The value M.t has type M.t but an expression was expected of type
        But the layout of M.t must be a sublayout of any box
          because of the definition of require_box at file "<phrase_142>", line 1, characters 16-47.
 |}]
+[%%expect.type {|
+|}]
 
 (**** Intersecting a box kind with a scannable sort ****)
 
 (* The meet of [value non_pointer] and [any box] is
    [any box non_pointer non_null] *)
 let ok (x : 'a) (_ : 'a np_req) (_ : 'a any_box_req) = x
+[%%expect.type {|
+|}]
 
 (* The meet of two box kinds meets the payloads and the applied axes *)
 type ('a : any box non_null) box_nn_req
 type ('a : any box non_float) box_nf_req
 let ok (x : 'a) (_ : 'a box_nn_req) (_ : 'a box_nf_req) = x
+[%%expect.type {|
+|}]
 
 (* Meets of boxed concrete kinds (implying axes) *)
 let ok (x : 'a) (_ : 'a b8_box_req) (_ : 'a box_nn_req) = x
+[%%expect.type {|
+|}]
 
 let ok (x : 'a) (_ : 'a b8_box_req) (_ : 'a nf_req) = x
+[%%expect.type {|
+|}]
 
 (* Applied axes stronger than the implied ones do print *)
 type ('a : bits32 box) b32_box_req
 let ok (x : 'a) (_ : 'a b32_box_req) (_ : 'a np_req) = x
+[%%expect.type {|
+|}]
 
 (* Box kinds with incompatible payloads do not overlap *)
 type ('a : bits16 box) b16_box_req
@@ -716,10 +874,14 @@ Error: This type ('a : bits16 box) should be an instance of type
        But the layout of 'a must overlap with bits16 box
          because of the definition of b16_box_req at file "<phrase_153>", line 1, characters 0-34.
 |}]
+[%%expect.type {|
+|}]
 
 (* Meeting with [any] applies its axes to the box *)
 type ('a : any non_null) any_nn_req
 let ok (x : 'a) (_ : 'a any_nn_req) (_ : 'a any_box_req) = x
+[%%expect.type {|
+|}]
 
 (**** Inclusion between boxes with different payloads ****)
 
@@ -746,6 +908,8 @@ Error: Signature mismatch:
        File "<phrase_157>", line 1, characters 2-20: Expected declaration
        File "<phrase_157>", line 3, characters 2-21: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (**** Boxes inside products ****)
 
@@ -754,6 +918,8 @@ module M : sig
 end = struct
   type t : bits8 box & bits16
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : bits8 box & bits16
@@ -778,6 +944,8 @@ Error: Signature mismatch:
        File "<phrase_159>", line 1, characters 2-29: Expected declaration
        File "<phrase_159>", line 3, characters 2-25: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Box kinds and product kinds do not overlap *)
 type ('a : bits8 & bits8) prod_req
@@ -791,4 +959,6 @@ Error: This type ('a : bits8 & bits8) should be an instance of type
        But the layout of 'a must overlap with bits8 & bits8
          because of the definition of prod_req at file "<phrase_160>", line 1, characters 0-34.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}]

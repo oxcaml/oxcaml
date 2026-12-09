@@ -11,10 +11,14 @@ let underscore = _
 File "_", line 1, characters 17-18:
 Error: wildcard "_" not expected.
 |}]
+[%%expect.type {|
+|}]
 
 let overwriting t = overwrite_ t with (a, b)
 [%%expect.error {|
 File "_", line 1, characters 20-44:
 Error: The overwriting extension is disabled
        To enable it, pass the '-extension overwriting' flag
+|}]
+[%%expect.type {|
 |}]

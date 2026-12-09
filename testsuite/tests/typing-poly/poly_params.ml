@@ -9,7 +9,7 @@ val poly1 : ('a. 'a -> 'a) -> int * string
 
 let _ = poly1 (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly1 (fun x -> x + 1)
@@ -17,12 +17,14 @@ let _ = poly1 (fun x -> x + 1)
 File "_", line 1, characters 14-30:
 Error: This argument has type int -> int which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let id x = x
 let _ = poly1 id
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly1 (id (fun x -> x))
@@ -30,6 +32,8 @@ let _ = poly1 (id (fun x -> x))
 File "_", line 1, characters 14-31:
 Error: This argument has type 'b -> 'b which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
@@ -37,6 +41,8 @@ let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
 File "_", line 1, characters 14-59:
 Error: This argument has type 'b -> 'b which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let escape f = poly1 (fun x -> f x; x)
@@ -44,6 +50,8 @@ let escape f = poly1 (fun x -> f x; x)
 File "_", line 1, characters 21-38:
 Error: This argument has type 'b -> 'b which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let poly2 : ('a. 'a -> 'a) -> int * string =
@@ -54,7 +62,7 @@ val poly2 : ('a. 'a -> 'a) -> int * string
 
 let _ = poly2 (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly2 (fun x -> x + 1)
@@ -62,6 +70,8 @@ let _ = poly2 (fun x -> x + 1)
 File "_", line 1, characters 14-30:
 Error: This argument has type int -> int which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let poly3 : 'b. ('a. 'a -> 'a) -> 'b -> 'b * 'b option =
@@ -72,7 +82,7 @@ val poly3 : ('a. 'a -> 'a) -> 'b -> 'b * 'b option
 
 let _ = poly3 (fun x -> x) 8
 [%%expect.type {|
-
+- : int * int option
 |}];;
 
 let _ = poly3 (fun x -> x + 1) 8
@@ -80,6 +90,8 @@ let _ = poly3 (fun x -> x + 1) 8
 File "_", line 1, characters 14-30:
 Error: This argument has type int -> int which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let rec poly4 p (id : 'a. 'a -> 'a) =
@@ -90,7 +102,7 @@ val poly4 : bool -> ('a. 'a -> 'a) -> int * string
 
 let _ = poly4 true (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly4 true (fun x -> x + 1)
@@ -98,6 +110,8 @@ let _ = poly4 true (fun x -> x + 1)
 File "_", line 1, characters 19-35:
 Error: This argument has type int -> int which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let rec poly5 : bool -> ('a. 'a -> 'a) -> int * string =
@@ -109,7 +123,7 @@ val poly5 : bool -> ('a. 'a -> 'a) -> int * string
 
 let _ = poly5 true (fun x -> x)
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let _ = poly5 true (fun x -> x + 1)
@@ -117,6 +131,8 @@ let _ = poly5 true (fun x -> x + 1)
 File "_", line 1, characters 19-35:
 Error: This argument has type int -> int which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -129,7 +145,7 @@ val poly6 : bool -> ('a. 'a -> 'a) -> 'b -> 'b * 'b option
 
 let _ = poly6 true (fun x -> x) 8
 [%%expect.type {|
-
+- : int * int option
 |}];;
 
 let _ = poly6 true (fun x -> x + 1) 8
@@ -137,6 +153,8 @@ let _ = poly6 true (fun x -> x + 1) 8
 File "_", line 1, characters 19-35:
 Error: This argument has type int -> int which is less general than
          'a. 'a -> 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let needs_magic (magic : 'a 'b. 'a -> 'b) = (magic 5 : string)
@@ -145,6 +163,8 @@ let _ = needs_magic (fun x -> x)
 File "_", line 1, characters 20-32:
 Error: This argument has type 'c. 'c -> 'c which is less general than
          'a 'b. 'a -> 'b
+|}]
+[%%expect.type {|
 |}];;
 
 let with_id (f : ('a. 'a -> 'a) -> 'b) = f (fun x -> x)
@@ -154,7 +174,7 @@ val with_id : (('a. 'a -> 'a) -> 'b) -> 'b
 
 let _ = with_id (fun id -> id 4, id "four")
 [%%expect.type {|
-
+- : int * string
 |}];;
 
 let non_principal1 p f =
@@ -172,6 +192,8 @@ File "_", line 2, characters 15-16:
 Error: The value f has type ('b -> 'b) -> 'c
        but an expression was expected of type ('a. 'a -> 'a) -> 'c
        The universal variable 'a would escape its scope
+|}]
+[%%expect.type {|
 |}];;
 
 let principal1 p (f : ('a. 'a -> 'a) -> 'b) =
@@ -210,6 +232,8 @@ let non_principal4 =
 File "_", line 1, characters 26-35:
 Error: This constant has type string but an expression was expected of type
          int
+|}]
+[%%expect.type {|
 |}];;
 
 (* These examples are similar to the above, but demonstrate we only issue
@@ -257,6 +281,8 @@ File "_", line 1, characters 20-44:
 Error: This type ('a. 'a -> 'a) -> string should be an instance of type
          'b -> 'c
        The universal variable 'a would escape its scope
+|}]
+[%%expect.type {|
 |}];;
 
 (* Polymorphic parameters are (mostly) treated as invariant *)
@@ -272,6 +298,8 @@ File "_", line 1, characters 24-25:
 Error: The value f has type p1 = ('a. 'a -> 'a) -> int
        but an expression was expected of type ('a 'b. 'a -> 'b) -> int
        Type 'a is not compatible with type 'b
+|}]
+[%%expect.type {|
 |}];;
 
 let foo f = (f : p1 :> p2)
@@ -280,6 +308,8 @@ File "_", line 1, characters 12-26:
 Error: Type p1 = ('a. 'a -> 'a) -> int is not a subtype of
          p2 = ('a 'b. 'a -> 'b) -> int
        Type 'b is not a subtype of 'a
+|}]
+[%%expect.type {|
 |}];;
 
 module Foo (X : sig val f : p1 end) : sig val f : p2 end = X
@@ -296,6 +326,8 @@ Error: Signature mismatch:
        Type 'a is not compatible with type 'b
        File "<phrase_48>", line 1, characters 42-52: Expected declaration
        File "<phrase_48>", line 1, characters 20-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 let foo (f : p1) : p2 = (fun id -> f id)
@@ -315,6 +347,8 @@ File "_", line 1, characters 24-25:
 Error: The value x has type p1 = (bool -> bool) -> int
        but an expression was expected of type ('a. 'a -> 'a) -> int
        Type bool is not compatible with type 'a
+|}]
+[%%expect.type {|
 |}];;
 
 let foo x = (x : p1 :> p2)
@@ -336,6 +370,8 @@ Error: Signature mismatch:
        Type bool is not compatible with type 'a
        File "<phrase_54>", line 1, characters 42-52: Expected declaration
        File "<phrase_54>", line 1, characters 20-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 let foo (f : p1) : p2 = (fun id -> f id)
@@ -376,6 +412,8 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           fun ... gadt_pat -> fun ...
           where gadt_pat is the pattern with the GADT constructor that
           introduces the local type equation on a.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Check that we are getting the right behaviour for polymorphic variants
@@ -387,5 +425,4 @@ let accept_poly_poly_var (g : 'a. ([< `A | `B ] as 'a) -> unit) = g `A
 
 let () = accept_poly_poly_var poly_poly_var
 [%%expect.type {|
-
 |}]

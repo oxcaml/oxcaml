@@ -26,3 +26,5 @@ Error: This pattern matches values of type ('a * 'a, 'a * 'a) segment
          ('a * 'a, 'a) segment
        The type variable 'a occurs inside 'a * 'a
 |}]
+[%%expect.type {|
+|}]

@@ -13,3 +13,5 @@ Error: The value self has type < .. > but an expression was expected of type
          <  >
        Self type cannot be unified with a closed object type
 |}]
+[%%expect.type {|
+|}]

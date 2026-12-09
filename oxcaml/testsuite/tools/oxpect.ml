@@ -131,9 +131,10 @@ module File = struct
           (fun (e : expectation) ->
             e.loc |> Option.iter (fun (l : Location.t) ->
               pos := l.loc_end.pos_cnum);
-            match e.body_rev with
-            | [] -> ""
-            | body_rev ->
+            (* An existing expectation that is now empty stays, empty *)
+            match e.body_rev, e.loc with
+            | [], None -> ""
+            | body_rev, _ ->
                Printf.sprintf "\n[%%%%%s {|\n%s|}]"
                  (Expect_kind.to_string e.kind)
                  (String.concat "" (List.rev body_rev)))
@@ -181,6 +182,29 @@ module Unix_for_owee = struct
 end
 
 let oxpect_magic = "OXPECT 98eb574af4572afa"
+
+(* An item's response, as the toplevel prints it but without values:
+   [val x : t], and [- : t] for an expression. It is empty for an item that
+   defines nothing, e.g. [let () = ...]. *)
+let print_response ppf env (str : Typedtree.structure) sg =
+  Printtyp.wrap_printing_env ~error:false env (fun () ->
+    (* As in [Topcommon.find_eval_phrase] *)
+    match str.str_items with
+    | [ { str_desc =
+            ( Tstr_eval (exp, _, _)
+            | Tstr_value
+                (Nonrecursive, [ { vb_pat = { pat_desc = Tpat_any; _ };
+                                   vb_expr = exp; _ } ]) ); _ } ] ->
+       let ty =
+         let base = Mode.With_locality.Const.legacy in
+         Out_type.prepare_for_printing [exp.exp_type];
+         Out_type.tree_of_typexp ~base Type_scheme exp.exp_type
+       in
+       Format.fprintf ppf "@[- : %a@]@." (Format_doc.compat !Oprint.out_type) ty
+    | _ ->
+       match Out_type.print_items (fun _ _ -> None) env sg with
+       | [] -> ()
+       | items -> !Oprint.out_phrase ppf (Outcometree.Ophr_signature items))
 
 let instrument (ss : Parsetree.structure) =
   let phrases = ref [] in
@@ -293,14 +317,16 @@ let run filename =
       |> List.iter (fun (si : Typedtree.structure_item) ->
         let loc = si.str_loc in
         match si.str_desc with
-        | Tstr_include incl ->
-           File.add_ppf !file ~create:false ~tag:loc.loc_start.pos_fname
-             ~kind:Type
-             (fun ppf ->
-               Printtyp.wrap_printing_env ~error:false incl.incl_mod.mod_env
-                 (fun () ->
-                   Format.fprintf ppf "%a@."
-                     (Printtyp.printed_signature "_") incl.incl_type))
+        | Tstr_include
+            ({ incl_mod = { mod_desc = Tmod_structure str; mod_env; _ };
+               _ } as incl) ->
+           let txt =
+             with_ppf_to_string (fun ppf ->
+               print_response ppf mod_env str incl.incl_type)
+           in
+           if txt <> "" then
+             File.add_text !file ~create:false ~tag:loc.loc_start.pos_fname
+               ~kind:Type (Misc.delete_eol_spaces txt)
         | _ -> ())
       end);
   (* Disassemble module-block Lambda terms *)

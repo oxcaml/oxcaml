@@ -142,6 +142,8 @@ let let_unbound =
 [%%expect.error {|
 File "_", line 2, characters 4-8:
 Error: Unbound value (let+)
+|}]
+[%%expect.type {|
 |}];;
 
 module And_unbound = struct
@@ -160,6 +162,8 @@ let and_unbound =
 [%%expect.error {|
 File "_", line 3, characters 4-8:
 Error: Unbound value (and+)
+|}]
+[%%expect.type {|
 |}];;
 
 module Ill_typed_1 = struct
@@ -180,6 +184,8 @@ let ill_typed_1 =
 File "_", line 2, characters 13-14:
 Error: The constant 1 has type int but an expression was expected of type
          bool
+|}]
+[%%expect.type {|
 |}];;
 
 module Ill_typed_2 = struct
@@ -207,6 +213,8 @@ File "_", line 2, characters 13-14:
 Error: The constant 1 has type int but an expression was expected of type
          float
 Hint: Did you mean 1.?
+|}]
+[%%expect.type {|
 |}];;
 
 module Ill_typed_3 = struct
@@ -227,6 +235,8 @@ let ill_typed_3 =
 File "_", line 2, characters 4-8:
 Error: The operator let+ has type int but it was expected to have type
          'a -> ('b -> 'c) -> 'd
+|}]
+[%%expect.type {|
 |}];;
 
 module Ill_typed_4 = struct
@@ -251,6 +261,8 @@ File "_", line 3, characters 4-8:
 Error: The operator and+ has type bool -> bool
        but it was expected to have type bool -> 'a -> 'b
        Type bool is not compatible with type 'a -> 'b
+|}]
+[%%expect.type {|
 |}];;
 
 module Ill_typed_5 = struct
@@ -278,6 +290,8 @@ let ill_typed_5 =
 File "_", lines 2-4, characters 9-14:
 Error: These bindings have type (int * int) * int
        but bindings were expected of type bool
+|}]
+[%%expect.type {|
 |}];;
 
 module Ill_typed_6 = struct
@@ -305,6 +319,8 @@ let ill_typed_6 =
 File "_", lines 2-3, characters 9-14:
 Error: These bindings have type int * int but bindings were expected of type
          int
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -333,6 +349,8 @@ File "_", line 2, characters 4-8:
 Error: The operator let+ has type (int -> 'a) -> int -> 'a
        but it was expected to have type (int -> 'a) -> ('b * 'c -> 'd) -> 'e
        Type int is not compatible with type 'b * 'c -> 'd
+|}]
+[%%expect.type {|
 |}];;
 
 module Indexed_monad = struct
@@ -469,6 +487,8 @@ Error: This expression has type
          (Indexed_monad.opened, 'a, 'b) Indexed_monad.t
        Type Indexed_monad.closed is not compatible with type
          Indexed_monad.opened
+|}]
+[%%expect.type {|
 |}];;
 
 let indexed_monad4 =
@@ -487,6 +507,8 @@ Error: This expression has type
          (Indexed_monad.closed, 'a, 'b) Indexed_monad.t
        Type Indexed_monad.opened is not compatible with type
          Indexed_monad.closed
+|}]
+[%%expect.type {|
 |}];;
 
 (* Test principality using constructor disambiguation *)
@@ -588,6 +610,8 @@ let let_not_propagated : A.t =
 [%%expect.error {|
 File "_", line 3, characters 4-5:
 Error: Unbound constructor A
+|}]
+[%%expect.type {|
 |}];;
 
 module Side_effects_ordering = struct

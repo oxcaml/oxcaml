@@ -13,6 +13,8 @@ Error: The expression is local
          which is expected to be global
          because modules always need to be allocated on the heap.
 |}]
+[%%expect.type {|
+|}]
 
 let foo @ local unique = "hello"
 [%%expect.error {|
@@ -23,6 +25,8 @@ Error: The expression is local
          which is expected to be global
          because modules always need to be allocated on the heap.
 |}]
+[%%expect.type {|
+|}]
 
 let foo : 'a. ('a -> 'a) @ local unique = fun x -> x
 [%%expect.error {|
@@ -32,6 +36,8 @@ Error: The expression is local
          because it is the value foo in the structure at file "<phrase_2>", line 1, characters 0-52
          which is expected to be global
          because modules always need to be allocated on the heap.
+|}]
+[%%expect.type {|
 |}]
 
 let foo : type a. (a -> a) @ unique = fun x -> x
@@ -50,6 +56,8 @@ Error: The expression is local
          which is expected to be global
          because modules always need to be allocated on the heap.
 |}]
+[%%expect.type {|
+|}]
 
 let (x, y) : _ @ local unique = "hello", "world"
 [%%expect.error {|
@@ -62,11 +70,15 @@ Error: The expression is local
          which is expected to be global
          because modules always need to be allocated on the heap.
 |}]
+[%%expect.type {|
+|}]
 
 let foo @ foo = "hello"
 [%%expect.error {|
 File "_", line 1, characters 10-13:
 Error: Unrecognized mode foo.
+|}]
+[%%expect.type {|
 |}]
 
 let foo () =
@@ -75,6 +87,8 @@ let foo () =
 [%%expect.error {|
 File "_", line 1, characters 18-23:
 Error: The locality axis has already been specified.
+|}]
+[%%expect.type {|
 |}]
 
 let foo a b @ local = ("hello" : @ local)
@@ -85,6 +99,8 @@ Error: This value is local
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+|}]
 
 let foo = fun a b @ local -> ("hello" : @ local)
 [%%expect.error {|
@@ -93,6 +109,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]
 
 let foo a b @ local = exclave_ "hello"
@@ -114,6 +132,8 @@ Error: This value is local
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+|}]
 
 let foo = fun a b @ local -> (42 : @ local)
 [%%expect.error {|
@@ -122,6 +142,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]
 
 let foo a b : int @ local = (42 : @ local)
@@ -142,6 +164,8 @@ Error: This value is local
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
+[%%expect.type {|
+|}]
 
 let foo = fun a b @ local -> (42 : @ local)
 [%%expect.error {|
@@ -150,6 +174,8 @@ Error: This value is local
        but is expected to be local to the parent region or global
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -180,6 +206,8 @@ Error: The expression is local
          which is expected to be global
          because modules always need to be allocated on the heap.
 |}]
+[%%expect.type {|
+|}]
 
 (* this is not mode annotation *)
 let foo = ("hello" @ local)
@@ -187,6 +215,8 @@ let foo = ("hello" @ local)
 File "_", line 1, characters 11-18:
 Error: This constant has type string but an expression was expected of type
          'a list
+|}]
+[%%expect.type {|
 |}]
 
 (* CR zqian: Support the following in the future. Currently skipped for
@@ -283,11 +313,15 @@ type r = string @ local foo -> string
 File "_", line 1, characters 24-27:
 Error: Unrecognized mode foo.
 |}]
+[%%expect.type {|
+|}]
 
 type r = string @ local local -> string
 [%%expect.error {|
 File "_", line 1, characters 24-29:
 Error: The locality axis has already been specified.
+|}]
+[%%expect.type {|
 |}]
 
 (* Mixing legacy and new modes *)
@@ -324,6 +358,8 @@ type t = Foo of string @@ foo
 File "_", line 1, characters 26-29:
 Error: Unrecognized modality foo.
 |}]
+[%%expect.type {|
+|}]
 
 type t = Foo of string @@ global global
 [%%expect.type {|
@@ -343,6 +379,8 @@ type r = {
 [%%expect.error {|
 File "_", line 1, characters 16-19:
 Error: Unrecognized modality foo.
+|}]
+[%%expect.type {|
 |}]
 
 type r = {
@@ -406,6 +444,8 @@ let foo ?(x : 'a. ('a -> 'a) @ local unique once) = ()
 File "_", line 1, characters 10-48:
 Error: Optional parameters cannot be polymorphic
 |}]
+[%%expect.type {|
+|}]
 
 let foo ?x:((x,y) @ local unique once = (42, 42)) () = ()
 [%%expect.type {|
@@ -421,6 +461,8 @@ let foo ?x:((x,y) : 'a.('a->'a) @ local unique once) () = ()
 [%%expect.error {|
 File "_", line 1, characters 12-51:
 Error: Optional parameters cannot be polymorphic
+|}]
+[%%expect.type {|
 |}]
 
 (* let-bound function *)
@@ -438,6 +480,8 @@ let foo () =
 [%%expect.error {|
 File "_", line 1, characters 25-28:
 Error: Unrecognized mode foo.
+|}]
+[%%expect.type {|
 |}]
 
 let foo () =
@@ -475,6 +519,8 @@ File "_", line 1, characters 29-38:
 Error: The value local_ret has type 'a -> 'a option @ local
        but an expression was expected of type 'b -> 'c
 |}]
+[%%expect.type {|
+|}]
 
 let use_nonportable_ret (f : _ -> (_ -> _) @ nonportable) x y =
   f x y
@@ -495,6 +541,8 @@ File "_", line 1, characters 31-46:
 Error: The value nonportable_ret has type string -> string -> string
        but an expression was expected of type 'a -> ('b -> 'c) @ portable
 |}]
+[%%expect.type {|
+|}]
 
 let use_contended_ret (f : _ -> _ @ contended) x =
   let _ = f x in ()
@@ -514,6 +562,8 @@ let bad_use = use_uncontended_ret contended_ret "hello"
 File "_", line 1, characters 34-47:
 Error: The value contended_ret has type string -> string @ contended
        but an expression was expected of type 'a -> 'b
+|}]
+[%%expect.type {|
 |}]
 
 (*
@@ -548,6 +598,8 @@ File "_", line 1, characters 24-27:
 Error: The value bar has type float @ local -> float @ local -> unit
        but an expression was expected of type 'a @ local -> ('b -> 'c)
 |}]
+[%%expect.type {|
+|}]
 
 let use_portable_arg (f : (_ -> _) @ portable -> _) g = f g
 let nonportable_arg (f @ nonportable) = f ()
@@ -563,6 +615,8 @@ let bad_use = use_nonportable_arg portable_arg (fun () -> ())
 File "_", line 1, characters 34-46:
 Error: The value portable_arg has type (unit -> 'a) @ portable -> 'a
        but an expression was expected of type ('b -> 'c) -> 'd
+|}]
+[%%expect.type {|
 |}]
 
 let use_uncontended_arg (f : _ @ uncontended -> _) x = f x
@@ -580,6 +634,8 @@ File "_", line 1, characters 32-47:
 Error: The value uncontended_arg has type 'a -> unit
        but an expression was expected of type 'b @ contended -> 'c
 |}]
+[%%expect.type {|
+|}]
 
 let f : unit -> (unit -> string) @ local = fun () -> fun () -> "hello"
 [%%expect.type {|
@@ -594,4 +650,6 @@ Error: This expression has type unit -> string
        but an expression was expected of type string
        Hint: Did you forget to provide () as argument?
 Hint: This function application is partial, maybe some arguments are missing.
+|}]
+[%%expect.type {|
 |}]

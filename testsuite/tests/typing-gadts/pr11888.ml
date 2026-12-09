@@ -13,6 +13,8 @@ File "_", lines 1-3, characters 0-27:
 Error: In the GADT constructor
          Nss : 'd nat -> 'd s s nat
        the type variable 'd cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;
 
 type z
@@ -25,6 +27,8 @@ File "_", line 1, characters 0-40:
 Error: In the extension constructor
          type _ nat += Nss : 'd nat -> 'd s s nat
        the type variable 'd cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;
 
 type 'any any = int
@@ -35,4 +39,6 @@ File "_", line 1, characters 0-30:
 Error: In the extension constructor
          type 'b t += A : 'b -> 'b any t
        the type variable 'b cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}]

@@ -4,7 +4,9 @@
 
 [@@@warning "-8-11-12"] (* reduce the noise. *)
 
-type ('a, 'b) eq = Refl : ('a, 'a) eq;;
+type ('a, 'b) eq = Refl : ('a, 'a) eq
+[%%expect.type {|
+|}];;
 
 let ret_e1 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
@@ -16,6 +18,8 @@ Error: The value y has type b = a but an expression was expected of type a
        This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let ret_e2 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
@@ -26,6 +30,8 @@ File "_", line 2, characters 29-30:
 Error: The value y has type b = a but an expression was expected of type a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 let ret_ei1 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
@@ -39,6 +45,8 @@ Error: The constant 0 has type int but an expression was expected of type
        This instance of int is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let ret_ei2 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
   match wit with
@@ -50,6 +58,8 @@ Error: The constant 0 has type int but an expression was expected of type
          a = int
        This instance of int is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -63,6 +73,8 @@ Error: The value y has type b = a but an expression was expected of type a
        This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let ret_g1 (type a b) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
@@ -73,6 +85,8 @@ File "_", line 2, characters 16-17:
 Error: The value y has type b = a but an expression was expected of type a
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 (* First reported in MPR#7617: the typechecker arbitrarily picks a
@@ -92,6 +106,8 @@ Error: This pattern matches values of type (a, b) eq * a list
        This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let g1 (type a b) (x : (a, b) eq) =
   match x, [] with
@@ -102,6 +118,8 @@ File "_", line 2, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 let g2 (type a b) (x : (a, b) eq) =
@@ -114,6 +132,8 @@ Error: This pattern matches values of type (a, b) eq * b list
        This instance of b is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let h1 (type a b) (x : (a, b) eq) =
   match x, [] with
@@ -124,6 +144,8 @@ File "_", line 3, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
        This instance of a is ambiguous:
        it would escape the scope of its equation
+|}]
+[%%expect.type {|
 |}]
 
 let h2 (type a b) (x : (a, b) eq) =
@@ -136,6 +158,8 @@ Error: This pattern matches values of type (a, b) eq * a list
        This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 let h3 (type a b) (x : (a, b) eq) =
   match x, [] with
@@ -147,6 +171,8 @@ Error: This pattern matches values of type (a, b) eq * b list
        This instance of b is ambiguous:
        it would escape the scope of its equation
 |}]
+[%%expect.type {|
+|}]
 
 module T : sig
   type t
@@ -157,6 +183,8 @@ end = struct
   type u = int
   let eq = Refl
 end
+[%%expect.type {|
+|}]
 
 module M = struct
   let r = ref []
@@ -198,6 +226,8 @@ Error: The type of this module, sig val r : '_weak1 list ref end,
 File "_", line 1, characters 6-7:
   The type of this value, '_weak1 list ref,
   contains the non-generalizable type variable(s) '_weak1.
+|}]
+[%%expect.type {|
 |}]
 
 module M = struct
@@ -250,4 +280,6 @@ Error: The type of this module, sig val r : '_weak2 list ref end,
 File "_", line 1, characters 6-7:
   The type of this value, '_weak2 list ref,
   contains the non-generalizable type variable(s) '_weak2.
+|}]
+[%%expect.type {|
 |}]

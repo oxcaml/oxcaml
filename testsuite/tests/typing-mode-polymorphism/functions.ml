@@ -30,6 +30,8 @@ let foo (x @ portable) (y @ nonportable) =
 File "_", line 4, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* [id'] imposes a global bound on its argument *)
 let foo (x @ local) =
@@ -42,6 +44,8 @@ Warning 26 [unused-var]: unused variable y.
 File "_", line 1, characters 14-15:
 Error: This value is local to the parent region but is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* HIGHER-ORDER FUNCTIONS *)
 
@@ -53,6 +57,8 @@ let foo (x @ portable) (y @ nonportable) =
 [%%expect.error {|
 File "_", line 4, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* higher-order application should propagate mode constraints *)
@@ -72,6 +78,8 @@ let foo (x @ unique) (y @ aliased) =
 File "_", line 4, characters 13-14:
 Error: This value is aliased but is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (x @ portable) (y @ nonportable) =
   let id x = x in
@@ -82,6 +90,8 @@ let foo (x @ portable) (y @ nonportable) =
 [%%expect.error {|
 File "_", line 5, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* COMPOSITION *)
@@ -104,6 +114,8 @@ let foo (x @ portable) (y @ nonportable) =
 [%%expect.error {|
 File "_", line 4, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* CHAINING APPLICATIONS *)
@@ -160,6 +172,8 @@ let foo (x @ nonportable) =
 File "_", line 2, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let rec map f = function
   | [] -> []
@@ -188,6 +202,8 @@ let foo (y @ nonportable) =
 File "_", line 4, characters 15-17:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo (y @ portable) =
   let g () = y in
@@ -207,6 +223,8 @@ let foo (y @ nonportable) =
 File "_", line 4, characters 15-17:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* SEQUENCING *)
 
@@ -223,4 +241,6 @@ let foo (x @ contended) = use_and_return x
 [%%expect.error {|
 File "_", line 1, characters 41-42:
 Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]

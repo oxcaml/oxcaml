@@ -54,6 +54,8 @@ Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
          because of the annotation on the type variable 'a.
 |}]
+[%%expect.type {|
+|}]
 
 (* Binding site says 'any' but usage site requires 'value' *)
 module type S2b = sig
@@ -64,6 +66,8 @@ File "_", line 1, characters 10-58:
 Error: The universal type variable 'a was declared to have kind any.
        But it was inferred to have kind value
          because of the annotation on the type variable 'a.
+|}]
+[%%expect.type {|
 |}]
 
 (*********************************************************)
@@ -204,6 +208,8 @@ Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
          because of the definition of imm_list at file "<phrase_13>", line 1, characters 0-40.
 |}]
+[%%expect.type {|
+|}]
 
 (* Let with newtypes in parameter position *)
 let f7e (type (a : any)) (x : a) : a list = [x]
@@ -216,6 +222,8 @@ Error: This pattern matches values of type a
          because of the annotation on the abstract type declaration for a.
        But the layout of a must be representable
          because we must know concretely how to pass a function argument.
+|}]
+[%%expect.type {|
 |}]
 
 (*********************************************************)
@@ -267,7 +275,7 @@ Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value' but was inferred to have kind `immediate'.
 |}]
 [%%expect.type {|
-
+- : int imm_list
 |}]
 
 let _ =
@@ -278,6 +286,8 @@ File "_", line 1, characters 28-43:
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
          because of the definition of imm_list at file "<phrase_13>", line 1, characters 0-40.
+|}]
+[%%expect.type {|
 |}]
 
 (*********************************************************)

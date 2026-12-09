@@ -12,6 +12,8 @@ module type S = sig
   val x : t
   val y : int
 end
+[%%expect.type {|
+|}]
 
 (* We can't project out of a module without knowing its representation. *)
 module M : S = struct
@@ -21,11 +23,17 @@ module M : S = struct
 end
 
 let y = M.y
+[%%expect.type {|
+|}]
 
 let f (module M : S) = M.y
+[%%expect.type {|
+|}]
 
 (* We can project out of the module if we know [t]'s layout. *)
 let f (type a : value) (module M : S with type t = a) = M.y
+[%%expect.type {|
+|}]
 
 (* The same rules apply for projecting out submodules, exceptions, and classes. *)
 module type Inner = sig
@@ -42,27 +50,47 @@ module type S2 = sig
       method bar : unit
   end
 end
+[%%expect.type {|
+|}]
 
 let f (module M : S2) = (module M.N : Inner)
+[%%expect.type {|
+|}]
 
 let f (type a : value) (module M : S2 with type t = a) = (module M.N : Inner)
+[%%expect.type {|
+|}]
 
 let f (module M : S2) = raise M.Failure
+[%%expect.type {|
+|}]
 
 let f (type a : value) (module M : S2 with type t = a) = raise M.Failure
+[%%expect.type {|
+|}]
 
 let f (module M : S2) = new M.foo
+[%%expect.type {|
+|}]
 
 let f (type a : value) (module M : S2 with type t = a) = new M.foo
+[%%expect.type {|
+|}]
 
 (* Same rules apply to submodules of functor arguments. *)
 module F (M : S2) = struct module A = M.N end
+[%%expect.type {|
+|}]
 
 module type Value_witness = sig
   type t : value
 end
+[%%expect.type {|
+|}]
 
 module F (V : Value_witness) (M : S2 with type t = V.t) = struct module A = M.N end
+[%%expect.type {|
+|}]
 
 (* Paths that only mention types or module types don't project anything at
    runtime, so they don't require the module to be representable. *)
@@ -81,6 +109,8 @@ module F (M : S3) = struct
   type u = M.N.u
   module type T = module type of M.N
 end
+[%%expect.type {|
+|}]
 
 (* Like projections from unrepresentable modules, addresses inside functor
    applications can't be computed. Accessing types through them mustn't
@@ -90,6 +120,8 @@ module G (X : sig end) = struct
 end
 module Empty = struct end
 type u = G(Empty).N.u
+[%%expect.type {|
+|}]
 
 (* Addresses of non-primitive externals need to record a compilation unit,
    but that shouldn't force the address. *)
@@ -101,15 +133,21 @@ module type S4 = sig
     external getenv : string -> string = "caml_sys_getenv"
   end
 end
+[%%expect.type {|
+|}]
 
 module F (M : S4) = struct
   let home = M.N.getenv "HOME"
 end
+[%%expect.type {|
+|}]
 
 (* Can include in signatures without knowing the module representation. *)
 module type Including_S = sig
   include S
 end
+[%%expect.type {|
+|}]
 
 (* But we need to know the module representation to include in structures. *)
 module F(M : S) = struct
@@ -125,12 +163,16 @@ File "_", line 2, characters 2-11:
   But the layout of t must be representable
     because it's the type of an item in a module being included.
 |}]
+[%%expect.type {|
+|}]
 
 module F
     (V : Value_witness)
     (M : S with type t = V.t) = struct
   include M
 end
+[%%expect.type {|
+|}]
 
 (* Regression test: templates can close over included values that were originally
    unrepresentable. *)
@@ -139,11 +181,15 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
   include M
   let poly_ g y = (x, y)
 end
+[%%expect.type {|
+|}]
 
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   include M
   module G (X : sig end @ static) = struct let y = x end
 end
+[%%expect.type {|
+|}]
 
 (* Same for [open]ed values. *)
 
@@ -151,22 +197,30 @@ module F (V : Value_witness) (M : S with type t = V.t) = struct
   open M
   let poly_ g y = (x, y)
 end
+[%%expect.type {|
+|}]
 
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   open M
   module G (X : sig end @ static) = struct let y = x end
 end
+[%%expect.type {|
+|}]
 
 (* [open]ing a module expression binds its items like an [include] does *)
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   open (M : S with type t = V.t)
   let poly_ g y = (x, y)
 end
+[%%expect.type {|
+|}]
 
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   open (M : S with type t = V.t)
   module G (X : sig end @ static) = struct let y = x end
 end
+[%%expect.type {|
+|}]
 
 (* In general, we can't open a module without knowing its representation. *)
 
@@ -174,12 +228,16 @@ module F (M : S) = struct
   (* This is permitted because its addresses gets resolved lazily *)
   open M
 end
+[%%expect.type {|
+|}]
 
 module F (M : S) = struct
   open M
   (* ...but this isn't, because it gets compiled as the projection [M.y]. *)
   let y = y
 end
+[%%expect.type {|
+|}]
 
 module F (M : S) = struct
   open (M : S)
@@ -194,10 +252,14 @@ File "_", line 2, characters 2-11:
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
 |}]
+[%%expect.type {|
+|}]
 
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   open (M : S with type t = V.t)
 end
+[%%expect.type {|
+|}]
 
 let f (m : (module S)) =
   let open (val m) in
@@ -212,16 +274,22 @@ File "_", line 2, characters 2-11:
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
 |}]
+[%%expect.type {|
+|}]
 
 let f (type a : value) (m : (module S with type t = a)) =
   let open (val m) in
   ()
+[%%expect.type {|
+|}]
 
 module G (X : sig end) : S = struct
   type t = int
   let x = 1
   let y = 2
 end
+[%%expect.type {|
+|}]
 
 module F (X : sig end) = struct
   open G(X)
@@ -236,6 +304,8 @@ File "_", line 2, characters 2-11:
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
 |}]
+[%%expect.type {|
+|}]
 
 (* Opens in signatures only take paths and bind nothing at runtime, so they
    don't require the module to be representable. *)
@@ -244,6 +314,8 @@ module type U = sig
   open M
   val z : t
 end
+[%%expect.type {|
+|}]
 
 (* Signature inclusion checks with t at different layouts *)
 module Sig_ok : S = struct
@@ -251,12 +323,16 @@ module Sig_ok : S = struct
   let x = 1
   let y = 2
 end
+[%%expect.type {|
+|}]
 
 module Sig_ok2 : S = struct
   type t = float#
   let x = #42.5
   let y = 2
 end
+[%%expect.type {|
+|}]
 
 (* Signature inclusion with nontrivial coercions *)
 module Sig_extra : S = struct
@@ -265,12 +341,16 @@ module Sig_extra : S = struct
   let y = 2
   let z = 3 (* This gets dropped *)
 end
+[%%expect.type {|
+|}]
 
 module Sig_reorder : S = struct
   type t = int
   let y = 2 (* These get reordered *)
   let x = 1
 end
+[%%expect.type {|
+|}]
 
 (* Signature inclusion *)
 
@@ -279,6 +359,8 @@ module type U = sig
 end
 
 module G (X : U) = struct type u = int end
+[%%expect.type {|
+|}]
 
 (* CR-soon jkerrigan: The only reason this is rejected is because we check
    signature inclusion by building a coercion. Fix this by introducing a
@@ -299,10 +381,14 @@ Error: Modules do not match: sig type t = M.t val x : t val y : int end
      But the layout of t must be representable
        because it's the type of an item in a module being coerced.
 |}]
+[%%expect.type {|
+|}]
 
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   type v = G(M).u
 end
+[%%expect.type {|
+|}]
 
 (* Coercing out of a module requires knowing the input's representation. *)
 module Sig_from_unrepresentable (M : S) = struct
@@ -322,6 +408,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_0>", line 1, characters 2-14.
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
+|}]
+[%%expect.type {|
 |}]
 
 (* The same, in a submodule. *)
@@ -349,6 +437,8 @@ Error: Signature mismatch:
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
 |}]
+[%%expect.type {|
+|}]
 
 (* We can obtain sorts for things that don't have a runtime representation in
    the structure but do in the signature. *)
@@ -356,20 +446,30 @@ module Sig_primitive : sig type t : any val f : t end = struct
   type t = int -> int
   external f : int -> int = "%identity"
 end
+[%%expect.type {|
+|}]
 
 (* The constant and identity functors can take unrepresentable modules. *)
 module F (M : S) = struct end
+[%%expect.type {|
+|}]
 
 module F (M : S) = M
+[%%expect.type {|
+|}]
 
 (* We're even able to take M's module type. *)
 module F (M : S) = struct
   module type S1 = module type of M
 end
+[%%expect.type {|
+|}]
 
 (* Unpacking and repacking an unrepresentable module is allowed, since no
    conversion is needed. *)
 let f (module M : S) = (module M : S)
+[%%expect.type {|
+|}]
 
 module type S2 = sig
   type t : any
@@ -393,24 +493,34 @@ Error: Signature mismatch:
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
 |}]
+[%%expect.type {|
+|}]
 
 let f (type a : value) (module M : S with type t = a) = (module M : S2)
+[%%expect.type {|
+|}]
 
 (* Test [include functor]. *)
 module type S = sig
   type t : any
   val x : t
 end
+[%%expect.type {|
+|}]
 
 module F(M : S) = struct
   let y = 42
 end
+[%%expect.type {|
+|}]
 
 module M1 = struct
   type t = int
   let x = 42
   include functor F
 end
+[%%expect.type {|
+|}]
 
 (* Same signature can be used at two different layouts *)
 module M2 = struct
@@ -418,6 +528,8 @@ module M2 = struct
   let x = #42.0
   include functor F
 end
+[%%expect.type {|
+|}]
 
 (* Generative functor *)
 module F_gen(M : S)() = struct
@@ -429,6 +541,8 @@ module M3 = struct
   let x = 42
   include functor F_gen
 end
+[%%expect.type {|
+|}]
 
 (* Includes in signatures have no runtime argument, so the items passed to the
    functor don't need to be representable. *)
@@ -438,6 +552,8 @@ module type T = sig
   val x : t
   include functor F_type
 end
+[%%expect.type {|
+|}]
 
 (* Module aliases. A bare alias to a path inside an unrepresentable module is
    fine, because nothing is projected at runtime. *)
@@ -462,12 +578,18 @@ module P : S2 = struct
 end
 
 module A = P.N
+[%%expect.type {|
+|}]
 
 (* Constraining an alias makes the module exist at runtime, which requires
    projecting [N] out of [P]. *)
 module A : Inner = P.N
+[%%expect.type {|
+|}]
 
 module M : sig module A : Inner end = struct module A = P.N end
+[%%expect.type {|
+|}]
 
 (* Like [any], abstract kinds are unrepresentable. *)
 
@@ -477,14 +599,20 @@ module type S = sig
   val x : t
   val y : int
 end
+[%%expect.type {|
+|}]
 
 module F(M : S) = struct
   let f () = M.y
 end
+[%%expect.type {|
+|}]
 
 module F(M : S with kind_ k = value) = struct
   let f () = M.y
 end
+[%%expect.type {|
+|}]
 
 (* Interaction with GADTs *)
 
@@ -494,6 +622,8 @@ module type S = sig
 end
 
 type ('a : any) repr = Int : int repr
+[%%expect.type {|
+|}]
 
 (* This test demonstrates a limitation of the current approach. [M]'s
    representation is computed lazily in the environment where [M] was bound, so
@@ -501,12 +631,16 @@ type ('a : any) repr = Int : int repr
 
 let read (type a : any) (repr : a repr) (module M : S with type t = a) : int =
   match repr with Int -> M.x
+[%%expect.type {|
+|}]
 
 (* Typing of recursive modules is unique in that it
    constructs [Tcoerce_invalid] *)
 module rec M : sig val f : int -> int end = struct
   external f : int -> int = "%identity"
 end
+[%%expect.type {|
+|}]
 
 (* Regression test: typing identifiers in signature contexts does not force
    addresses unnecessarily. *)
@@ -516,11 +650,15 @@ module M = struct
 end
 
 module F(M : sig val x : int end) = M
+[%%expect.type {|
+|}]
 
 module type S = sig
   open F (M)
   module type T = module type of struct let y = x end
 end
+[%%expect.type {|
+|}]
 
 (* Regression test: aliasable strengthening turns submodules into aliases,
    which does not require the enclosing module to be representable. A functor
@@ -535,6 +673,8 @@ end = struct
   let x = 0
   module O = struct end
 end
+[%%expect.type {|
+|}]
 
 (* Test printing an exception declared in a module with unrepresentable values.
 
@@ -557,3 +697,5 @@ end = struct
 end
 
 let _ = !saved
+[%%expect.type {|
+|}]

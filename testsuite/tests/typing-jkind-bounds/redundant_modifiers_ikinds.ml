@@ -18,11 +18,15 @@ type t : value mod portable nonportable
 File "_", line 1, characters 28-39:
 Error: The portability axis has already been specified.
 |}]
+[%%expect.type {|
+|}]
 
 type t : value mod contended uncontended
 [%%expect.error {|
 File "_", line 1, characters 29-40:
 Error: The contention axis has already been specified.
+|}]
+[%%expect.type {|
 |}]
 
 type t : value mod portable shareable
@@ -30,11 +34,15 @@ type t : value mod portable shareable
 File "_", line 1, characters 28-37:
 Error: The portability axis has already been specified.
 |}]
+[%%expect.type {|
+|}]
 
 type t : value mod static static
 [%%expect.error {|
 File "_", line 1, characters 26-32:
 Error: The staticity axis has already been specified.
+|}]
+[%%expect.type {|
 |}]
 
 (**************************************************************************)
@@ -164,11 +172,15 @@ type t : value mod global unique
 File "_", line 1, characters 19-32:
 Error: The modifier global can't be used together with unique
 |}]
+[%%expect.type {|
+|}]
 
 type t : value mod unique global
 [%%expect.error {|
 File "_", line 1, characters 19-32:
 Error: The modifier global can't be used together with unique
+|}]
+[%%expect.type {|
 |}]
 
 (**************************************************************************)
@@ -187,11 +199,15 @@ type t : value mod everything portable
 File "_", line 1, characters 30-38:
 Error: The portability axis has already been specified.
 |}]
+[%%expect.type {|
+|}]
 
 type t : value mod portable everything
 [%%expect.error {|
 File "_", line 1, characters 28-38:
 Error: The portability axis has already been specified.
+|}]
+[%%expect.type {|
 |}]
 
 (* ... and with externality modifiers. *)
@@ -201,17 +217,23 @@ type t : value mod everything external_
 File "_", line 1, characters 30-39:
 Error: The externality axis has already been specified.
 |}]
+[%%expect.type {|
+|}]
 
 type t : value mod external_ everything
 [%%expect.error {|
 File "_", line 1, characters 29-39:
 Error: The externality axis has already been specified.
 |}]
+[%%expect.type {|
+|}]
 
 type t : value mod everything everything
 [%%expect.error {|
 File "_", line 1, characters 30-40:
 Error: The externality axis has already been specified.
+|}]
+[%%expect.type {|
 |}]
 
 (* [everything] does not specify staticity, so [static] is allowed (but
@@ -252,6 +274,8 @@ type t : value mod external_ external64
 [%%expect.error {|
 File "_", line 1, characters 29-39:
 Error: The externality axis has already been specified.
+|}]
+[%%expect.type {|
 |}]
 
 (**************************************************************************)

@@ -18,12 +18,16 @@ module M : sig
 end = struct
   type t : immediate box
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : immediate box
 end = struct
   type t : immediate box mod many forkable stateless unyielding
 end
+[%%expect.type {|
+|}]
 
 module Not_mod_contended : sig
   type t : immediate box mod contended
@@ -48,6 +52,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_2>", line 1, characters 2-38.
        File "<phrase_2>", line 1, characters 2-38: Expected declaration
        File "<phrase_2>", line 3, characters 2-24: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Not_mod_external : sig
@@ -74,6 +80,8 @@ Error: Signature mismatch:
        File "<phrase_3>", line 1, characters 2-38: Expected declaration
        File "<phrase_3>", line 3, characters 2-24: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (**** Mod bounds beneath a box ****)
 
@@ -82,35 +90,47 @@ module M : sig
 end = struct
   type t : (value mod portable) box
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : (value mod portable) box
 end = struct
   type t : value box mod portable
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : bits64 box mod many forkable stateless unyielding
 end = struct
   type t : (bits64 mod everything) box
 end
+[%%expect.type {|
+|}]
 
 module M : sig
   type t : (bits64 mod everything) box
 end = struct
   type t : bits64 box mod many forkable stateless unyielding
 end
+[%%expect.type {|
+|}]
 
 (**** Values of box kinds cross accordingly ****)
 
 type t : immediate box
 let cross (x : t @ nonportable) : _ @ portable = x
+[%%expect.type {|
+|}]
 
 type u : value box
 let no_cross (x : u @ nonportable) : _ @ portable = x
 [%%expect.error {|
 File "_", line 1, characters 52-53:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (**** With-bounds beneath a [box] ****)
@@ -123,4 +143,6 @@ File "_", line 1, characters 0-22:
   Type t/2 came from this include.
 File "_", line 1, characters 4-9:
   The value cross has no valid type if t/2 is shadowed.
+|}]
+[%%expect.type {|
 |}]

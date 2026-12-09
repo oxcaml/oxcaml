@@ -29,3 +29,5 @@ let () = g M.x
 File "_", line 1, characters 9-10:
 Error: Unbound value g
 |}]
+[%%expect.type {|
+|}]

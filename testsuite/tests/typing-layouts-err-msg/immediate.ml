@@ -18,6 +18,8 @@ Error: The layout of type bad is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
+[%%expect.type {|
+|}]
 
 (* All-void inline records are empty blocks, not immediates. *)
 
@@ -31,6 +33,8 @@ Error: The layout of type t is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+|}]
+[%%expect.type {|
 |}]
 
 (* Enumeration *)
@@ -47,6 +51,8 @@ Error: The value x has type v = unit but an expression was expected of type
          because of the definition of t at file "<phrase_2>", line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
 |}]
+[%%expect.type {|
+|}]
 
 (* Primitive *)
 type ('a: void) t = 'a
@@ -60,6 +66,8 @@ Error: The value x has type int but an expression was expected of type
        But the layout of int must be a sublayout of void
          because of the definition of t at file "<phrase_5>", line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Immediate_polymorphic_variant *)
@@ -74,4 +82,6 @@ Error: The value x has type [ `A | `B ]
        But the layout of [ `A | `B ] must be a sublayout of void
          because of the definition of t at file "<phrase_7>", line 1, characters 0-22.
        Note: The layout of immediate is value non_pointer.
+|}]
+[%%expect.type {|
 |}]

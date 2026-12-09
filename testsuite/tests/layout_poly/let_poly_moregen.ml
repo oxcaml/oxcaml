@@ -16,7 +16,7 @@ module type Id = sig val poly_ id : 'a -> 'a end
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -35,6 +35,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_1>", line 1, characters 2-25: Expected declaration
        File "<phrase_3>", line 1, characters 6-8: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (module struct
@@ -55,6 +57,8 @@ Error: Signature mismatch:
          because of the definition of id at file "<phrase_4>", line 1, characters 9-30.
        File "<phrase_1>", line 1, characters 2-25: Expected declaration
        File "<phrase_4>", line 1, characters 6-8: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (** layout-polymorphic K combinator **)
@@ -70,7 +74,7 @@ module type K = sig val poly_ k : 'a -> 'b -> 'a end
   let poly_ k x y = x
 end : K)
 [%%expect.type {|
-
+- : (module K)
 |}];;
 
 (module struct
@@ -93,6 +97,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_6>", line 1, characters 2-30: Expected declaration
        File "<phrase_8>", line 2, characters 12-13: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (module struct
@@ -115,6 +121,8 @@ Error: Signature mismatch:
        but 'b is not layout polymorphic.
        File "<phrase_6>", line 1, characters 2-30: Expected declaration
        File "<phrase_9>", line 2, characters 12-13: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (module struct
@@ -136,6 +144,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_6>", line 1, characters 2-30: Expected declaration
        File "<phrase_10>", line 1, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (** partially layout-polymorphic K combinator **)
@@ -153,7 +163,7 @@ module type K = sig val poly_ k : 'b. 'a -> 'b -> 'a end
   let poly_ k x y = x
 end : K)
 [%%expect.type {|
-
+- : (module K)
 |}];;
 
 (module struct
@@ -176,6 +186,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_12>", line 1, characters 2-45: Expected declaration
        File "<phrase_14>", line 2, characters 12-13: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (module struct
@@ -183,7 +195,7 @@ Error: Signature mismatch:
   let poly_ k x y = ignore y; x
 end : K)
 [%%expect.type {|
-
+- : (module K)
 |}];;
 
 (module struct
@@ -205,6 +217,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_12>", line 1, characters 2-45: Expected declaration
        File "<phrase_16>", line 1, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (** Product layout with polymorphic components **)
@@ -226,7 +240,7 @@ module type Id =
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -254,6 +268,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_18>", line 1, characters 12-14: Expected declaration
        File "<phrase_20>", line 1, characters 6-8: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (* Alternative construction with a product _sort_ *)
@@ -284,7 +300,7 @@ module type Id =
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -303,6 +319,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_22>", line 1, characters 12-14: Expected declaration
        File "<phrase_24>", line 1, characters 6-8: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (** Product layout with one polymorphic component **)
@@ -321,7 +339,7 @@ module type Id =
   let poly_ id x = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -345,13 +363,15 @@ Error: Signature mismatch:
          because of the definition at file "<phrase_28>", line 1, characters 15-42.
        File "<phrase_26>", line 1, characters 12-14: Expected declaration
        File "<phrase_28>", line 1, characters 12-14: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (module struct
   let poly_ id (x : (_ : value & any)) = x
 end : Id)
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (** Product _type_ with one polymorphic component **)
@@ -374,7 +394,7 @@ Error: Coercing this module constructs a new layout-polymorphic value,
        which is not supported yet.
 |}]
 [%%expect.type {|
-
+- : (module Id)
 |}];;
 
 (module struct
@@ -403,6 +423,8 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_31>", line 1, characters 2-43: Expected declaration
        File "<phrase_33>", line 1, characters 6-8: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (** Product layout with weakly- and generically-polymorphic components **)
@@ -471,4 +493,6 @@ Error: Signature mismatch:
        but 'a is not layout polymorphic.
        File "<phrase_37>", line 1, characters 21-44: Expected declaration
        File "<phrase_38>", line 1, characters 23-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;

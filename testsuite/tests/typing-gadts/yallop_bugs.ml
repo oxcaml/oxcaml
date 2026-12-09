@@ -18,6 +18,8 @@ let magic : 'a 'b. 'a -> 'b =
 [%%expect.error {|
 File "_", line 5, characters 44-52:
 Error: Type a is not a subtype of b
+|}]
+[%%expect.type {|
 |}];;
 
 (* Variance and subtyping *)
@@ -48,6 +50,8 @@ File "_", line 3, characters 6-58:
 Error: Type (< m : a >, < m : a >) eq is not a subtype of
          (< m : a >, <  >) eq
        The second object type has no method m
+|}]
+[%%expect.type {|
 |}];;
 
 type (_, +_) eq2 = Neq : ('a, 'b) eq2 | Refl : ('a, 'a) eq2
@@ -58,6 +62,8 @@ Error: In this GADT constructor definition, the variance of the 2nd parameter
        in other parameters.
        In GADTS, covariant or contravariant type parameters must not depend
        on other parameters.
+|}]
+[%%expect.type {|
 |}];;
 
 type q
@@ -68,6 +74,8 @@ Error: In this GADT constructor definition, the variance of the 2nd parameter
        cannot be checked, because it is instantiated to the type q.
        Covariant or contravariant type parameters may only appear
        as type variables in GADT constructor definitions.
+|}]
+[%%expect.type {|
 |}];;
 
 type (_, +_) eq_ext = ..
@@ -79,6 +87,8 @@ Error: In this GADT constructor definition, the variance of the 2nd parameter
        in other parameters.
        In GADTS, covariant or contravariant type parameters must not depend
        on other parameters.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Record patterns *)

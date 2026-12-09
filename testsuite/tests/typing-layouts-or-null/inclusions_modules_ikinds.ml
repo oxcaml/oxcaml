@@ -23,6 +23,8 @@ Error: Signature mismatch:
        File "<phrase_0>", line 1, characters 16-30: Expected declaration
        File "<phrase_0>", line 1, characters 2-24: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module A2 : sig type t : any mod separable end = struct
   type t : any
@@ -45,6 +47,8 @@ Error: Signature mismatch:
        File "<phrase_1>", line 1, characters 16-42: Expected declaration
        File "<phrase_1>", line 1, characters 2-14: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* value_or_null is not a sublayout of value (module inclusion) *)
 module M1 (X : sig type t : value_or_null end) : sig type t : value end = X
@@ -62,6 +66,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_2>", line 1, characters 53-67.
        File "<phrase_2>", line 1, characters 53-67: Expected declaration
        File "<phrase_2>", line 1, characters 19-41: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* any is not a sublayout of any mod separable (module inclusion) *)
@@ -84,6 +90,8 @@ Error: Signature mismatch:
        File "<phrase_3>", line 1, characters 43-69: Expected declaration
        File "<phrase_3>", line 1, characters 19-31: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* value is not a subkind of value mod portable (module inclusion) *)
 module M3 (X : sig type t : value end) : sig type t : value mod portable end = X
@@ -104,4 +112,6 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_4>", line 1, characters 45-72.
        File "<phrase_4>", line 1, characters 45-72: Expected declaration
        File "<phrase_4>", line 1, characters 19-33: Actual declaration
+|}]
+[%%expect.type {|
 |}]

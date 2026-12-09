@@ -9,6 +9,8 @@ Error: The constant 1 has type int but an expression was expected of type
          int32
 Hint: Did you mean 1l?
 |}]
+[%%expect.type {|
+|}]
 
 let _ : int32 * int32 = 42l, 43
 [%%expect.error {|
@@ -16,6 +18,8 @@ File "_", line 1, characters 29-31:
 Error: The constant 43 has type int but an expression was expected of type
          int32
 Hint: Did you mean 43l?
+|}]
+[%%expect.type {|
 |}]
 
 let _ : int32 * nativeint = 42l, 43
@@ -25,6 +29,8 @@ Error: The constant 43 has type int but an expression was expected of type
          nativeint
 Hint: Did you mean 43n?
 |}]
+[%%expect.type {|
+|}]
 
 let _ = min 6L 7
 [%%expect.error {|
@@ -32,6 +38,8 @@ File "_", line 1, characters 15-16:
 Error: The constant 7 has type int but an expression was expected of type
          int64
 Hint: Did you mean 7L?
+|}]
+[%%expect.type {|
 |}]
 
 let _ : float = 123
@@ -41,6 +49,8 @@ Error: The constant 123 has type int but an expression was expected of type
          float
 Hint: Did you mean 123.?
 |}]
+[%%expect.type {|
+|}]
 
 (* no hint *)
 let x = 0
@@ -48,6 +58,8 @@ let _ = Int32.(add x 2l)
 [%%expect.error {|
 File "_", line 1, characters 19-20:
 Error: The value x has type int but an expression was expected of type int32
+|}]
+[%%expect.type {|
 |}]
 
 (* pattern *)
@@ -60,6 +72,8 @@ Error: This pattern matches values of type int
        but a pattern was expected which matches values of type int32
 Hint: Did you mean 0l?
 |}]
+[%%expect.type {|
+|}]
 
 let _ : int64 -> int64 = function
   | 1L | 2 -> 3L
@@ -70,6 +84,8 @@ Error: This pattern matches values of type int
        but a pattern was expected which matches values of type int64
 Hint: Did you mean 2L?
 |}]
+[%%expect.type {|
+|}]
 
 (* symmetric *)
 let _ : int32 = 1L
@@ -79,12 +95,16 @@ Error: The constant 1L has type int64 but an expression was expected of type
          int32
 Hint: Did you mean 1l?
 |}]
+[%%expect.type {|
+|}]
 let _ : float = 1L
 [%%expect.error {|
 File "_", line 1, characters 16-18:
 Error: The constant 1L has type int64 but an expression was expected of type
          float
 Hint: Did you mean 1.?
+|}]
+[%%expect.type {|
 |}]
 let _ : int64 = 1n
 [%%expect.error {|
@@ -93,12 +113,16 @@ Error: The constant 1n has type nativeint
        but an expression was expected of type int64
 Hint: Did you mean 1L?
 |}]
+[%%expect.type {|
+|}]
 let _ : nativeint = 1l
 [%%expect.error {|
 File "_", line 1, characters 20-22:
 Error: The constant 1l has type int32 but an expression was expected of type
          nativeint
 Hint: Did you mean 1n?
+|}]
+[%%expect.type {|
 |}]
 
 (* not implemented *)
@@ -108,11 +132,15 @@ File "_", line 1, characters 16-18:
 Error: The constant 0. has type float but an expression was expected of type
          int64
 |}]
+[%%expect.type {|
+|}]
 let _ : int = 1L
 [%%expect.error {|
 File "_", line 1, characters 14-16:
 Error: The constant 1L has type int64 but an expression was expected of type
          int
+|}]
+[%%expect.type {|
 |}]
 
 (* Check that the hint preserves formatting of int, int32, int64 and nativeint
@@ -124,12 +152,16 @@ Error: The constant 1_000 has type int but an expression was expected of type
          int64
 Hint: Did you mean 1_000L?
 |}]
+[%%expect.type {|
+|}]
 let _ : nativeint * nativeint = 0n, 0xAA_BBL
 [%%expect.error {|
 File "_", line 1, characters 36-44:
 Error: The constant 0xAA_BBL has type int64
        but an expression was expected of type nativeint
 Hint: Did you mean 0xAA_BBn?
+|}]
+[%%expect.type {|
 |}]
 let _ : int32 -> int32 = function
   | 1l | 0o2_345 -> 3l
@@ -140,6 +172,8 @@ Error: This pattern matches values of type int
        but a pattern was expected which matches values of type int32
 Hint: Did you mean 0o2_345l?
 |}]
+[%%expect.type {|
+|}]
 let _ : int32 -> int32 = fun x -> match x with
   | 1l | 0b1000_1101 -> 3l
   | x -> x
@@ -149,10 +183,14 @@ Error: This pattern matches values of type int
        but a pattern was expected which matches values of type int32
 Hint: Did you mean 0b1000_1101l?
 |}]
+[%%expect.type {|
+|}]
 type t1 = {mutable f1: int32};; let _ = fun x -> x.f1 <- 1_000n
 [%%expect.error {|
 File "_", line 1, characters 57-63:
 Error: The constant 1_000n has type nativeint
        but an expression was expected of type int32
 Hint: Did you mean 1_000l?
+|}]
+[%%expect.type {|
 |}]

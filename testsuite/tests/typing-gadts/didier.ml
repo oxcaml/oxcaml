@@ -54,6 +54,8 @@ let g (type t) (x : t) (tag : t ty) =
 File "_", line 3, characters 11-16:
 Error: This expression has type bool but an expression was expected of type
          t = int
+|}]
+[%%expect.type {|
 |}];;
 (* Error: This expression has type bool but an expression was expected of type
 t = int *)

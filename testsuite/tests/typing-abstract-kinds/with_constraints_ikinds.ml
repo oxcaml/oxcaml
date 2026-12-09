@@ -39,6 +39,8 @@ Error: Signature mismatch:
        File "<phrase_4>", line 1, characters 19-35: Expected declaration
        File "<phrase_1>", line 1, characters 2-17: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* You can see that the update from the substitution has happened in uses. *)
 module F(X : S with kind_ k = float64) = struct
@@ -62,6 +64,8 @@ Error: This type X.t should be an instance of type ('a : bits64)
          because of the definition of t at file "<phrase_0>", line 2, characters 2-12.
        But the layout of X.t must be a sublayout of bits64
          because of the definition of t at file "<phrase_6>", line 1, characters 2-22.
+|}]
+[%%expect.type {|
 |}]
 
 (***********************************************)
@@ -112,6 +116,8 @@ Error: Signature mismatch:
        File "<phrase_12>", line 1, characters 12-36: Expected declaration
        File "<phrase_8>", line 2, characters 2-14: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M3' : S with kind_ k := value = struct
   type t : bits64
@@ -133,6 +139,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_7>", line 2, characters 2-12.
        File "<phrase_13>", line 1, characters 13-36: Expected declaration
        File "<phrase_13>", line 1, characters 2-17: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* You can see that the update from the substitution has happened in uses. *)
@@ -157,6 +165,8 @@ Error: This type X.t should be an instance of type ('a : bits64)
          because of the definition of t at file "<phrase_7>", line 2, characters 2-12.
        But the layout of X.t must be a sublayout of bits64
          because of the definition of t at file "<phrase_15>", line 1, characters 2-22.
+|}]
+[%%expect.type {|
 |}]
 
 (*************************************************************************)
@@ -204,6 +214,8 @@ Error: In this with constraint, the new definition of k
        File "<phrase_18>", line 1, characters 2-17: Expected declaration
        File "<phrase_20>", line 1, characters 24-43: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module type S' = S with kind_ k = any
 [%%expect.error {|
@@ -217,6 +229,8 @@ Error: In this with constraint, the new definition of k
        Their definitions are not equal.
        File "<phrase_18>", line 1, characters 2-17: Expected declaration
        File "<phrase_21>", line 1, characters 24-37: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module type S' = S with kind_ k := value
@@ -237,6 +251,8 @@ Error: In this with constraint, the new definition of k
        File "<phrase_18>", line 1, characters 2-17: Expected declaration
        File "<phrase_23>", line 1, characters 24-44: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module type S' = S with kind_ k := any
 [%%expect.error {|
@@ -250,6 +266,8 @@ Error: In this with constraint, the new definition of k
        Their definitions are not equal.
        File "<phrase_18>", line 1, characters 2-17: Expected declaration
        File "<phrase_24>", line 1, characters 24-38: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (******************************)
@@ -318,6 +336,8 @@ Error: This type X.A.M.t4 should be an instance of type ('a : float64)
        But the kind of X.A.M.t4 must be a subkind of float64
          because of the definition of require_float64 at file "<phrase_28>", line 1, characters 2-37.
 |}]
+[%%expect.type {|
+|}]
 
 (* Similarly for a destructive update. *)
 module type S' = S with kind_ M.k := float64
@@ -351,6 +371,8 @@ Error: This type X.A.M.t4 should be an instance of type ('a : float64)
        But the kind of X.A.M.t4 must be a subkind of float64
          because of the definition of require_float64 at file "<phrase_31>", line 1, characters 2-37.
 |}]
+[%%expect.type {|
+|}]
 
 (*************************************************************)
 (* Test: Only destructive update can save illegal shadowing. *)
@@ -373,6 +395,8 @@ File "_", line 1, characters 2-12:
   Kind k/2 came from this include.
 File "_", line 2, characters 2-13:
   The type t1 has no valid kind if k/2 is shadowed.
+|}]
+[%%expect.type {|
 |}]
 
 module type S1 = sig
@@ -444,6 +468,8 @@ File "<phrase_34>", line 2, characters 18-29:
 File "<phrase_32>", line 1, characters 2-9:
   Definition of kind k/2
 |}]
+[%%expect.type {|
+|}]
 
 (* Loops are caught. *)
 module type S = sig
@@ -458,6 +484,8 @@ Error: The kind M.k1 is cyclic:
          M.k1 = M.k2,
          M.k2 = M.k1
 |}]
+[%%expect.type {|
+|}]
 
 module type S = sig kind_ k end
 
@@ -468,6 +496,8 @@ File "_", line 1, characters 0-39:
 Error: The kind M.k is cyclic:
          M.k = N.k,
          N.k = M.k
+|}]
+[%%expect.type {|
 |}]
 
 module type S = sig
@@ -481,6 +511,8 @@ File "_", line 1, characters 0-43:
 Error: The kind N.M.k1 is cyclic:
          N.M.k1 = N.k2,
          N.k2 = N.M.k1
+|}]
+[%%expect.type {|
 |}]
 
 (* This next loopy example adapted from a comment on [check_well_founded] in
@@ -503,6 +535,8 @@ Error: In the signature of this functor application:
          Fixed.k = F(Fixed).k,
          F(Fixed).k = Fixed.k
 |}]
+[%%expect.type {|
+|}]
 
 (* Test adapted from a similar one for types in [typing-sigsubst/sigsubst.ml]:
    In the presence of recursive modules, the use of a module can come before its
@@ -523,6 +557,8 @@ Error: This with constraint on M2.k makes the applicative functor
        Modules do not match: sig end is not included in sig kind_ k end
        The kind k is required but not provided
        File "<phrase_49>", line 1, characters 18-25: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 (*************************************************)
@@ -573,6 +609,8 @@ Error: Signature mismatch:
        File "<phrase_51>", line 4, characters 2-14: Expected declaration
        File "<phrase_55>", line 2, characters 2-17: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M2 : S with module K := K' = struct
   type t = int64_u
@@ -594,6 +632,8 @@ Error: Signature mismatch:
          because of the definition of t at file "<phrase_51>", line 4, characters 2-14.
        File "<phrase_56>", line 1, characters 12-33: Expected declaration
        File "<phrase_56>", line 1, characters 2-18: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (***************************)
@@ -652,6 +692,8 @@ File "_", lines 1-3, characters 16-29:
 Error: This with constraint on M.k changes M, which is aliased 
        in the constrained signature (as A).
 |}]
+[%%expect.type {|
+|}]
 
 (**********************************************)
 (* Destructive substitution breaking functors *)
@@ -683,6 +725,8 @@ Error: This with constraint on M.k1 makes the applicative functor
          sig kind_ k1 end
        The kind k1 is required but not provided
        File "<phrase_61>", line 2, characters 19-27: Expected declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* But this one is fine *)
@@ -731,6 +775,8 @@ Error: The kind of type X.s is value mod portable with X.t
        But the kind of type X.s must be a subkind of value mod portable
          because of the definition of r at file "<phrase_67>", line 1, characters 2-35.
 |}]
+[%%expect.type {|
+|}]
 
 module F2(X : S with kind_ k := value) = struct
   type r : value mod portable = X.s
@@ -741,6 +787,8 @@ Error: The kind of type X/2.s is value mod portable with X/2.t
          because of the definition of s at file "<phrase_64>", line 3, characters 2-36.
        But the kind of type X/2.s must be a subkind of value mod portable
          because of the definition of r at file "<phrase_68>", line 1, characters 2-35.
+|}]
+[%%expect.type {|
 |}]
 
 (**************************************************)
@@ -801,6 +849,8 @@ Error: The layout of type X/3.t is value
        But the layout of type X/3.t must be a sublayout of any non_pointer
          because of the definition of s at file "<phrase_75>", line 1, characters 2-32.
 |}]
+[%%expect.type {|
+|}]
 
 module F2(X : S with kind_ k := value) = struct
   type s : any non_pointer = X.t
@@ -811,6 +861,8 @@ Error: The layout of type X/4.t is value
          because of the definition of t at file "<phrase_72>", line 2, characters 2-12.
        But the layout of type X/4.t must be a sublayout of any non_pointer
          because of the definition of s at file "<phrase_76>", line 1, characters 2-32.
+|}]
+[%%expect.type {|
 |}]
 
 (****************************)

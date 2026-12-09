@@ -19,6 +19,8 @@ Error: This value is aliased
          because it is used in an object (at file "<phrase_1>", lines 2-4, characters 2-5).
        However, the highlighted expression is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 (* you can use env vars as aliased and many, but they might collide with the external uses *)
 let texp_object () =
@@ -33,6 +35,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 12-13:
   
 |}]
+[%%expect.type {|
+|}]
 
 (* you are not allowed to use x uniquely inside the module *)
 let texp_letmodule () =
@@ -46,6 +50,8 @@ let texp_letmodule () =
 File "_", line 3, characters 12-26:
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
+|}]
+[%%expect.type {|
 |}]
 
 (* you can use x as aliased and many, but it might collide with external uses. *)
@@ -63,6 +69,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 12-13:
   
 |}]
+[%%expect.type {|
+|}]
 
 let texp_open () =
   let x = "foo" in
@@ -72,6 +80,8 @@ let texp_open () =
 File "_", line 2, characters 27-41:
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
+|}]
+[%%expect.type {|
 |}]
 
 let texp_open () =
@@ -84,6 +94,8 @@ File "_", line 3, characters 27-28:
 Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 12-13:
   
+|}]
+[%%expect.type {|
 |}]
 
 module type bar = sig val y : string end
@@ -101,6 +113,8 @@ File "_", line 2, characters 33-47:
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
 |}]
+[%%expect.type {|
+|}]
 
 let texp_pack () =
   let x = "foo" in
@@ -117,6 +131,8 @@ Error: This value is used here, but it has already been used as unique at:
 File "_", line 2, characters 12-13:
   
 |}]
+[%%expect.type {|
+|}]
 
 module M = struct
   let foo = "hello"
@@ -129,6 +145,8 @@ let value_from_module () =
 File "_", line 1, characters 12-17:
 Error: This value is aliased but used as unique.
 Hint: This value comes from another module or class.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -153,5 +171,4 @@ let () =
         end
     in ()
 [%%expect.type {|
-
 |}]

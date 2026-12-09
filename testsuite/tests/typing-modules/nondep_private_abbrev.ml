@@ -128,6 +128,8 @@ Error: Signature mismatch:
        File "<phrase_15>", line 1, characters 2-60: Expected declaration
        File "<phrase_15>", line 3, characters 2-12: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* nondep_type_decl + nondep_type_rec *)
 

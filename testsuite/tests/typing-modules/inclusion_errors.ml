@@ -24,6 +24,8 @@ Error: Signature mismatch:
        Type 'a is not equal to type 'b
        File "<phrase_0>", line 1, characters 2-27: Expected declaration
        File "<phrase_0>", line 3, characters 2-27: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -46,6 +48,8 @@ Error: Signature mismatch:
        Type 'b is not equal to type 'a
        File "<phrase_1>", line 1, characters 2-27: Expected declaration
        File "<phrase_1>", line 3, characters 2-27: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 type 'a x
@@ -71,6 +75,8 @@ Error: Signature mismatch:
        File "<phrase_3>", line 1, characters 2-48: Expected declaration
        File "<phrase_3>", line 3, characters 2-48: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   type t = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
@@ -95,9 +101,13 @@ Error: Signature mismatch:
        The universal variable 'b would escape its scope
        File "<phrase_4>", line 1, characters 2-58: Expected declaration
        File "<phrase_4>", line 3, characters 2-45: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
-type s = private < m : int; .. >;;
+type s = private < m : int; .. >
+[%%expect.type {|
+|}];;
 
 module M : sig
   type t = s
@@ -119,6 +129,8 @@ Error: Signature mismatch:
        The second object type has an abstract row, it cannot be closed
        File "<phrase_6>", line 1, characters 2-12: Expected declaration
        File "<phrase_6>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -141,6 +153,8 @@ Error: Signature mismatch:
        The first object type has an abstract row, it cannot be closed
        File "<phrase_7>", line 1, characters 2-20: Expected declaration
        File "<phrase_7>", line 3, characters 2-12: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -168,6 +182,8 @@ Error: Signature mismatch:
        The type int * int is not equal to the type int
        File "<phrase_8>", lines 1-2, characters 2-24: Expected declaration
        File "<phrase_8>", lines 4-5, characters 2-28: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -189,6 +205,8 @@ Error: Signature mismatch:
        The type int * float * int is not equal to the type int * float
        File "<phrase_9>", line 1, characters 2-24: Expected declaration
        File "<phrase_9>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -212,6 +230,8 @@ Error: Signature mismatch:
        The second object type has no method f
        File "<phrase_10>", line 1, characters 2-31: Expected declaration
        File "<phrase_10>", line 3, characters 2-31: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -234,6 +254,8 @@ Error: Signature mismatch:
        The first object type has no method m
        File "<phrase_11>", line 1, characters 2-31: Expected declaration
        File "<phrase_11>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -258,6 +280,8 @@ Error: Signature mismatch:
        float * int
        File "<phrase_12>", line 1, characters 2-37: Expected declaration
        File "<phrase_12>", line 3, characters 2-29: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -287,6 +311,8 @@ Error: Signature mismatch:
        The first variant type does not allow tag(s) `Foo
        File "<phrase_13>", lines 1-2, characters 2-46: Expected declaration
        File "<phrase_13>", lines 4-5, characters 2-29: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -309,6 +335,8 @@ Error: Signature mismatch:
        Types for tag `C are incompatible
        File "<phrase_14>", line 1, characters 2-30: Expected declaration
        File "<phrase_14>", line 3, characters 2-23: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -331,13 +359,17 @@ Error: Signature mismatch:
        Types for tag `C are incompatible
        File "<phrase_15>", line 1, characters 2-23: Expected declaration
        File "<phrase_15>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
   type t = [`C of [< `A] | `C of [`A]]
 end = struct
   type t = [`C of [< `A | `B] | `C of [`A]]
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module M : sig
   type t = private [> `A of int]
@@ -359,6 +391,8 @@ Error: Signature mismatch:
        The second variant type is open and the first is not
        File "<phrase_17>", line 1, characters 2-32: Expected declaration
        File "<phrase_17>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -381,6 +415,8 @@ Error: Signature mismatch:
        The first variant type is open and the second is not
        File "<phrase_18>", line 1, characters 2-30: Expected declaration
        File "<phrase_18>", line 3, characters 2-32: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -405,6 +441,8 @@ Error: Signature mismatch:
        The first variant type does not allow tag(s) `B
        File "<phrase_19>", line 1, characters 2-46: Expected declaration
        File "<phrase_19>", line 3, characters 2-34: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -429,13 +467,17 @@ Error: Signature mismatch:
        The second variant type does not allow tag(s) `C
        File "<phrase_20>", line 1, characters 2-34: Expected declaration
        File "<phrase_20>", line 3, characters 2-48: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
   type t = [`C of [< `A | `B] | `C of [`A]]
 end = struct
   type t = [`C of [< `A] | `C of [`A]]
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module M : sig
   type t = private [< `C]
@@ -456,6 +498,8 @@ Error: Signature mismatch:
        Types for tag `C are incompatible
        File "<phrase_22>", line 1, characters 2-25: Expected declaration
        File "<phrase_22>", line 3, characters 2-38: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (********************************** Moregen ***********************************)
@@ -505,6 +549,8 @@ Error: Modules do not match:
      The type constructor Choice.t would escape its scope
      File "<phrase_25>", line 2, characters 2-31: Expected declaration
      File "<phrase_27>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module O = struct
@@ -536,6 +582,8 @@ Error: Signature mismatch:
          Definition of module type s/2
        File "<phrase_29>", line 3, characters 4-29: Expected declaration
        File "<phrase_29>", line 6, characters 8-9: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -562,6 +610,8 @@ Error: Signature mismatch:
        The universal variable 'b would escape its scope
        File "<phrase_30>", line 1, characters 2-63: Expected declaration
        File "<phrase_30>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 type s = private < m : int; .. >;;
@@ -588,6 +638,8 @@ Error: Signature mismatch:
        The second object type has an abstract row, it cannot be closed
        File "<phrase_32>", line 1, characters 2-16: Expected declaration
        File "<phrase_32>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -611,6 +663,8 @@ Error: Signature mismatch:
        File "<phrase_33>", line 1, characters 2-21: Expected declaration
        File "<phrase_33>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   val x : 'a list ref
@@ -632,6 +686,8 @@ Error: Signature mismatch:
        Type '_weak2 is not compatible with type 'a
        File "<phrase_34>", line 1, characters 2-21: Expected declaration
        File "<phrase_34>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M = struct let r = ref [] end;;
@@ -652,6 +708,8 @@ Error: Signature mismatch:
        The type constructor t would escape its scope
        File "<phrase_37>", line 1, characters 15-33: Expected declaration
        File "<phrase_35>", line 1, characters 22-23: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
@@ -693,6 +751,8 @@ Error: Signature mismatch:
        it would escape the scope of its equation
        File "<phrase_41>", line 5, characters 48-49: Expected declaration
        File "<phrase_40>", line 1, characters 22-23: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M: sig
@@ -715,6 +775,8 @@ Error: Signature mismatch:
        Type int is not compatible with type float
        File "<phrase_42>", line 1, characters 2-22: Expected declaration
        File "<phrase_42>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M: sig
@@ -738,6 +800,8 @@ Error: Signature mismatch:
        Type int * int is not compatible with type int * float * int
        File "<phrase_43>", line 1, characters 2-45: Expected declaration
        File "<phrase_43>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M: sig
@@ -762,6 +826,8 @@ Error: Signature mismatch:
        The second object type has no method f
        File "<phrase_44>", line 1, characters 2-54: Expected declaration
        File "<phrase_44>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -785,6 +851,8 @@ Error: Signature mismatch:
        The second variant type does not allow tag(s) `Bar
        File "<phrase_45>", line 1, characters 2-24: Expected declaration
        File "<phrase_45>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -808,6 +876,8 @@ Error: Signature mismatch:
        The second variant type is open and the first is not
        File "<phrase_46>", line 1, characters 2-25: Expected declaration
        File "<phrase_46>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -831,6 +901,8 @@ Error: Signature mismatch:
        The first variant type does not allow tag(s) `Bar
        File "<phrase_47>", line 1, characters 2-33: Expected declaration
        File "<phrase_47>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -855,6 +927,8 @@ Error: Signature mismatch:
        but the expected method type was [< `Foo ]
        File "<phrase_48>", line 1, characters 2-34: Expected declaration
        File "<phrase_48>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -879,6 +953,8 @@ Error: Signature mismatch:
        'b. [< `Foo ] as 'b
        File "<phrase_49>", line 1, characters 2-44: Expected declaration
        File "<phrase_49>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -902,6 +978,8 @@ Error: Signature mismatch:
        Types for tag `C are incompatible
        File "<phrase_50>", line 1, characters 2-24: Expected declaration
        File "<phrase_50>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -925,6 +1003,8 @@ Error: Signature mismatch:
        Types for tag `Foo are incompatible
        File "<phrase_51>", line 1, characters 2-24: Expected declaration
        File "<phrase_51>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -948,13 +1028,17 @@ Error: Signature mismatch:
        Types for tag `Foo are incompatible
        File "<phrase_52>", line 1, characters 2-31: Expected declaration
        File "<phrase_52>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
   val f : [< `Foo | `Bar | `Baz] -> unit
 end = struct
   let f (x : [< `Foo | `Bar | `Baz]) = ()
-end;;
+end
+[%%expect.type {|
+|}];;
 
 module M : sig
   val f : [< `Foo | `Bar | `Baz] -> unit
@@ -978,6 +1062,8 @@ Error: Signature mismatch:
        but not in the second
        File "<phrase_54>", line 1, characters 2-40: Expected declaration
        File "<phrase_54>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 (******************************* Type manifests *******************************)
@@ -1001,6 +1087,8 @@ Error: Signature mismatch:
        The constructor C is only present in the second declaration.
        File "<phrase_55>", line 1, characters 2-30: Expected declaration
        File "<phrase_55>", line 3, characters 2-15: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1022,6 +1110,8 @@ Error: Signature mismatch:
        The second is private and closed, but the first is not closed
        File "<phrase_56>", line 1, characters 2-30: Expected declaration
        File "<phrase_56>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1043,6 +1133,8 @@ Error: Signature mismatch:
        The constructor A is only present in the first declaration.
        File "<phrase_57>", line 1, characters 2-35: Expected declaration
        File "<phrase_57>", line 3, characters 2-15: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1064,6 +1156,8 @@ Error: Signature mismatch:
        Types for tag `A are incompatible
        File "<phrase_58>", line 1, characters 2-32: Expected declaration
        File "<phrase_58>", line 3, characters 2-15: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1085,6 +1179,8 @@ Error: Signature mismatch:
        Types for tag `A are incompatible
        File "<phrase_59>", line 1, characters 3-33: Expected declaration
        File "<phrase_59>", line 3, characters 3-35: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -1107,6 +1203,8 @@ Error: Signature mismatch:
        Types for tag `A are incompatible
        File "<phrase_60>", line 1, characters 2-32: Expected declaration
        File "<phrase_60>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -1129,6 +1227,8 @@ Error: Signature mismatch:
        Types for tag `A are incompatible
        File "<phrase_61>", line 1, characters 2-40: Expected declaration
        File "<phrase_61>", line 3, characters 2-25: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1150,6 +1250,8 @@ Error: Signature mismatch:
        The type float is not equal to the type int
        File "<phrase_62>", line 1, characters 2-32: Expected declaration
        File "<phrase_62>", line 3, characters 2-24: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1173,6 +1275,8 @@ Error: Signature mismatch:
        but not in the second
        File "<phrase_63>", line 1, characters 2-30: Expected declaration
        File "<phrase_63>", line 3, characters 2-28: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1194,6 +1298,8 @@ Error: Signature mismatch:
        A private type abbreviation would be revealed.
        File "<phrase_64>", line 1, characters 2-20: Expected declaration
        File "<phrase_64>", line 3, characters 2-28: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1216,6 +1322,8 @@ Error: Signature mismatch:
        but might not be in the the first
        File "<phrase_65>", line 1, characters 2-35: Expected declaration
        File "<phrase_65>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1237,6 +1345,8 @@ Error: Signature mismatch:
        The implementation is missing the method a
        File "<phrase_66>", line 1, characters 2-32: Expected declaration
        File "<phrase_66>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1259,6 +1369,8 @@ Error: Signature mismatch:
        Type int is not equal to type float
        File "<phrase_67>", line 1, characters 2-34: Expected declaration
        File "<phrase_67>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 type w = private float
@@ -1284,6 +1396,8 @@ Error: Signature mismatch:
        Type q is not equal to type int * int
        File "<phrase_71>", line 1, characters 2-38: Expected declaration
        File "<phrase_71>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 type w = float
@@ -1310,6 +1424,8 @@ Error: Signature mismatch:
        Type w = float is not equal to type int
        File "<phrase_75>", line 1, characters 2-38: Expected declaration
        File "<phrase_75>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 type s = private int
@@ -1333,6 +1449,8 @@ Error: Signature mismatch:
        The type int is not equal to the type float
        File "<phrase_77>", line 1, characters 2-24: Expected declaration
        File "<phrase_77>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1354,6 +1472,8 @@ Error: Signature mismatch:
        Private variant constructor(s) would be revealed.
        File "<phrase_78>", line 1, characters 2-12: Expected declaration
        File "<phrase_78>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1375,6 +1495,8 @@ Error: Signature mismatch:
        Private variant constructor(s) would be revealed.
        File "<phrase_79>", line 1, characters 2-16: Expected declaration
        File "<phrase_79>", line 3, characters 2-24: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1396,6 +1518,8 @@ Error: Signature mismatch:
        Private variant constructor(s) would be revealed.
        File "<phrase_80>", line 1, characters 2-37: Expected declaration
        File "<phrase_80>", line 3, characters 2-45: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1417,6 +1541,8 @@ Error: Signature mismatch:
        A private record constructor would be revealed.
        File "<phrase_81>", line 1, characters 2-32: Expected declaration
        File "<phrase_81>", line 3, characters 2-40: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1438,6 +1564,8 @@ Error: Signature mismatch:
        Private variant constructor(s) would be revealed.
        File "<phrase_82>", line 1, characters 2-12: Expected declaration
        File "<phrase_82>", line 3, characters 2-24: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1459,6 +1587,8 @@ Error: Signature mismatch:
        Private variant constructor(s) would be revealed.
        File "<phrase_83>", line 1, characters 2-16: Expected declaration
        File "<phrase_83>", line 3, characters 2-20: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1480,6 +1610,8 @@ Error: Signature mismatch:
        A private record constructor would be revealed.
        File "<phrase_84>", line 1, characters 2-22: Expected declaration
        File "<phrase_84>", line 3, characters 2-40: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1501,6 +1633,8 @@ Error: Signature mismatch:
        A private record constructor would be revealed.
        File "<phrase_85>", line 1, characters 2-32: Expected declaration
        File "<phrase_85>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1522,6 +1656,8 @@ Error: Signature mismatch:
        The first is a record, but the second is a variant.
        File "<phrase_86>", line 1, characters 2-16: Expected declaration
        File "<phrase_86>", line 3, characters 2-40: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1543,6 +1679,8 @@ Error: Signature mismatch:
        The first is a variant, but the second is a record.
        File "<phrase_87>", line 1, characters 2-32: Expected declaration
        File "<phrase_87>", line 3, characters 2-24: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1564,6 +1702,8 @@ Error: Signature mismatch:
        A private row type would be revealed.
        File "<phrase_88>", line 1, characters 2-15: Expected declaration
        File "<phrase_88>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1585,6 +1725,8 @@ Error: Signature mismatch:
        A private row type would be revealed.
        File "<phrase_89>", line 1, characters 2-15: Expected declaration
        File "<phrase_89>", line 3, characters 2-30: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1606,6 +1748,8 @@ Error: Signature mismatch:
        A private row type would be revealed.
        File "<phrase_90>", line 1, characters 2-15: Expected declaration
        File "<phrase_90>", line 3, characters 2-35: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1627,6 +1771,8 @@ Error: Signature mismatch:
        A private row type would be revealed.
        File "<phrase_91>", line 1, characters 2-22: Expected declaration
        File "<phrase_91>", line 3, characters 2-34: Actual declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -1660,6 +1806,8 @@ Error: Signature mismatch:
        File "<phrase_92>", line 1, characters 2-51: Expected declaration
        File "<phrase_92>", line 3, characters 2-56: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 module R: sig
   type t = { a: (<x:'a> as 'a) }
 end = struct
@@ -1686,6 +1834,8 @@ Error: Signature mismatch:
        but the expected method type was < x : 'b > as 'b
        File "<phrase_93>", line 1, characters 2-32: Expected declaration
        File "<phrase_93>", line 3, characters 2-37: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 type _ ext = ..
 module Ext: sig
@@ -1719,6 +1869,8 @@ Error: Signature mismatch:
        but the expected method type was < x : 'b > as 'b
        File "<phrase_95>", line 1, characters 16-56: Expected declaration
        File "<phrase_95>", line 3, characters 17-62: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (********************************** Nested modules ****************************)
@@ -1757,6 +1909,8 @@ Error: Signature mismatch:
        File "<phrase_96>", line 3, characters 4-13: Expected declaration
        The value y is required but not provided
        File "<phrase_96>", line 4, characters 4-13: Expected declaration
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -1782,6 +1936,8 @@ Error: Signature mismatch:
        File "<phrase_97>", line 1, characters 2-21: Expected declaration
        File "<phrase_97>", line 3, characters 2-23: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Eq_label2: sig
   type t = y:int -> int
@@ -1803,6 +1959,8 @@ Error: Signature mismatch:
        Labels x and y do not match
        File "<phrase_98>", line 1, characters 2-23: Expected declaration
        File "<phrase_98>", line 3, characters 2-23: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Label1 : sig
@@ -1826,6 +1984,8 @@ Error: Signature mismatch:
        but an unlabeled argument was expected
        File "<phrase_99>", line 1, characters 2-20: Expected declaration
        File "<phrase_99>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 module Label2 : sig
@@ -1854,6 +2014,8 @@ Error: Signature mismatch:
 File "_", line 3, characters 9-10:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
+[%%expect.type {|
+|}]
 
 
 module Label3 : sig
@@ -1880,6 +2042,8 @@ Error: Signature mismatch:
 [%%expect.warn {|
 File "_", line 3, characters 9-10:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -1908,6 +2072,8 @@ Error: Signature mismatch:
 File "_", line 3, characters 9-10:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 |}]
+[%%expect.type {|
+|}]
 
 
 module Label5 : sig
@@ -1930,4 +2096,6 @@ Error: Signature mismatch:
        A label ?x was expected
        File "<phrase_103>", line 1, characters 2-23: Expected declaration
        File "<phrase_103>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]

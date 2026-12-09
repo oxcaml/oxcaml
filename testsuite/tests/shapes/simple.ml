@@ -40,7 +40,6 @@ type ext = ..
 type ext += A | B
 [%%expect.type {|
 type ext += A | B
-
 |}]
 
 module M = struct
@@ -54,7 +53,6 @@ module _ = struct
   type t = Should_not_appear_in_shape
 end
 [%%expect.type {|
-
 |}]
 
 module rec M1 : sig

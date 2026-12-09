@@ -22,6 +22,8 @@ Warning 26 [unused-var]: unused variable M.
 File "_", lines 1-4, characters 2-22:
 Error: This expression has type (module S with type t = M.t)
        but an expression was expected of type (module S)
+|}]
+[%%expect.type {|
 |}];;
 
 let rec k =
@@ -47,6 +49,8 @@ File "_", lines 1-5, characters 2-22:
 Error: This expression has type (module S with type t = A.t)
        but an expression was expected of type 'a
        The type constructor A.t would escape its scope
+|}]
+[%%expect.type {|
 |}];;
 
 (* The locally abstract type lets us check the module's type
@@ -94,4 +98,6 @@ let f () =
 File "_", line 9, characters 8-10:
 Error: The constructor () has type unit
        but an expression was expected of type M.t
+|}]
+[%%expect.type {|
 |}];;

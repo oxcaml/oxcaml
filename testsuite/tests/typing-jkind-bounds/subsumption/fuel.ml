@@ -31,6 +31,8 @@ Error: The kind of type int list list list list list list list list list list
        Note: I gave up trying to find the simplest kind for the first,
        as it is very large or deeply recursive.
 |}]
+[%%expect.type {|
+|}]
 
 type 'a t : immutable_data with 'a = 'a list list list list list list list list list list list list list
 [%%expect.error {|
@@ -46,6 +48,8 @@ Error: The kind of type 'a list list list list list list list list list list
          because of the definition of t at file "<phrase_3>", line 1, characters 0-104.
        Note: I gave up trying to find the simplest kind for the first,
        as it is very large or deeply recursive.
+|}]
+[%%expect.type {|
 |}]
 
 (* Differences in fuel consumption do not cause errors for module inclusion check

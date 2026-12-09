@@ -72,6 +72,8 @@ let f (x : float# iarray) = x.:(0)
 [%%expect.error {|
 File "_", line 1, characters 28-34:
 Error: Unbound value (.:())
+|}]
+[%%expect.type {|
 |}];;
 
 (****************************************************)
@@ -171,6 +173,8 @@ end
 File "_", line 8, characters 18-44:
 Error: Unbound module Stdlib_upstream_compatible
 |}]
+[%%expect.type {|
+|}]
 
 module M6_2 = struct
   (* sort var in exp *)
@@ -191,6 +195,8 @@ Error: The value arr has type 'a iarray
          because it is the primitive type int32_u.
        But the layout of int32_u must be a sublayout of float64
          because of the definition of arr at file "<phrase_41>", line 6, characters 12-16.
+|}]
+[%%expect.type {|
 |}]
 
 (**********************)
@@ -214,6 +220,8 @@ Error: This constant has type float# but an expression was expected of type
        But the layout of float# must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.type {|
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42l in
@@ -230,6 +238,8 @@ Error: This constant has type int32_u but an expression was expected of type
          because it is the primitive type int32_u.
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
+|}]
+[%%expect.type {|
 |}]
 
 let _ =
@@ -248,6 +258,8 @@ Error: This constant has type int64_u but an expression was expected of type
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.type {|
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42n in
@@ -265,6 +277,8 @@ Error: This constant has type nativeint_u
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
 |}]
+[%%expect.type {|
+|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0s in
@@ -281,6 +295,8 @@ Error: This constant has type float32_u
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
+|}]
+[%%expect.type {|
 |}]
 
 (*******************************************************************)
@@ -312,6 +328,8 @@ Error: This value is local
          because it is an element of the tuple at file "<phrase_49>", line 2, characters 37-45
          which is expected to be global
          because it is an element (with some modality) of the array at file "<phrase_49>", line 2, characters 34-48.
+|}]
+[%%expect.type {|
 |}]
 
 (* Extracting local values from iarrays via pattern matching:

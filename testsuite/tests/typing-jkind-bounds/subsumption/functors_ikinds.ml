@@ -26,6 +26,8 @@ Error: The kind of type F(T).t is immutable_data with T.t
        But the kind of type F(T).t must be a subkind of immutable_data
          because of the definition of t at file "<phrase_4>", line 1, characters 0-32.
 |}]
+[%%expect.type {|
+|}]
 
 module F (M : sig type 'a t end) = struct
   type 'a t : immutable_data with 'a M.t
@@ -48,6 +50,8 @@ File "_", line 1, characters 0-48:
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because F/2(Ref).t is not mod immutable.
+|}]
+[%%expect.type {|
 |}]
 
 module Ref = struct
@@ -92,4 +96,6 @@ Error: The kind of type F(Int_abstract).t is immediate with Int_abstract.u
        But the kind of type F(Int_abstract).t must be a subkind of 
            value mod portable
          because of the definition of t at file "<phrase_18>", line 1, characters 0-47.
+|}]
+[%%expect.type {|
 |}]

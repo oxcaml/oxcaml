@@ -15,3 +15,5 @@ Error: Identifier a is used at file "<phrase_0>", line 1, characters 34-35,
        it is introduced at file "<phrase_0>", line 1, characters 24-25,
        outside any quotations.
 |}]
+[%%expect.type {|
+|}]

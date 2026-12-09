@@ -66,6 +66,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 let f (_ : int16#c) = ()
@@ -76,6 +78,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C of int16#c
@@ -86,6 +90,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C : int16#c -> t
@@ -96,6 +102,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Syntax: int16# c
@@ -109,6 +117,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 let f (_ : int16# c) = ()
@@ -119,6 +129,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C of int16# c
@@ -129,6 +141,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 type t = C : int16# c -> t
@@ -139,6 +153,8 @@ Error: This type int16# should be an instance of type ('a : value)
          because it is the unboxed version of the primitive type int16.
        But the layout of int16# must be a value layout
          because it's a type argument to a class constructor.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Syntax: int16 #c
@@ -153,12 +169,16 @@ type t = int16 #c
 File "_", line 1, characters 0-17:
 Error: A type variable is unbound in this type declaration.
        In type int16 #c as 'a the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type t = C of int16 #c
 [%%expect.error {|
 File "_", line 1, characters 0-22:
 Error: A type variable is unbound in this type declaration.
        In case C of (int16 #c as 'a) the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type 'a t = (int16 #c as 'a);;
 let f (_ : int16 #c) = ();;
@@ -181,12 +201,16 @@ type t = int16 # c
 File "_", line 1, characters 0-18:
 Error: A type variable is unbound in this type declaration.
        In type int16 #c as 'a the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 type t = C of int16 # c
 [%%expect.error {|
 File "_", line 1, characters 0-23:
 Error: A type variable is unbound in this type declaration.
        In case C of (int16 #c as 'a) the variable 'a is unbound
+|}]
+[%%expect.type {|
 |}];;
 
 type 'a t = (int16 # c as 'a);;
@@ -205,6 +229,8 @@ type t = int int16#
 File "_", line 1, characters 9-19:
 Error: The type constructor int16# expects 0 argument(s),
        but is here applied to 1 argument(s)
+|}]
+[%%expect.type {|
 |}];;
 
 type t = (int, int) int16#
@@ -212,4 +238,6 @@ type t = (int, int) int16#
 File "_", line 1, characters 9-26:
 Error: The type constructor int16# expects 0 argument(s),
        but is here applied to 2 argument(s)
+|}]
+[%%expect.type {|
 |}];;

@@ -25,6 +25,8 @@ Error: The constructor Refl has type (a, a) eq
        but an expression was expected of type (a, t) eq
        Type a is not compatible with type t = [ `Rec of 'a ] X.t as 'a
 |}]
+[%%expect.type {|
+|}]
 
 (* Trigger the unsoundness if Fix were definable *)
 module Id = struct
@@ -43,6 +45,8 @@ let magic : type a b. a -> b =
 File "_", line 2, characters 35-38:
 Error: Unbound module Bad
 |}]
+[%%expect.type {|
+|}]
 
 (* addendum: ensure that hidden paths are checked too *)
 module F (X : sig type 'a t end) = struct
@@ -56,4 +60,6 @@ Error: The constructor Refl has type (a, a) eq
        but an expression was expected of type (a, a X.t X.t) eq
        Type a = b X.t is not compatible with type a X.t X.t
        Type b is not compatible with type a X.t
+|}]
+[%%expect.type {|
 |}]

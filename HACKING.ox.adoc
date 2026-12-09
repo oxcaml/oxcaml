@@ -58,7 +58,8 @@ in:
   warnings (and alerts) reported for the item, with locations relative to
   it. An item with a type error is left out of the program, and the
   following items are still type-checked and run.
-- `[%%expect.type {|...|}]`: the item's signature. A plain
+- `[%%expect.type {|...|}]`: the item's response, as the toplevel prints
+  it but without values (`val x : t`, `- : t` for an expression). A plain
   `[%%expect {|...|}]`, as in expect tests, is taken as one and written
   back as `[%%expect.type]`.
 - `[%%expect.lambda {|...|}]` and `[%%expect.rawlambda {|...|}]`: its

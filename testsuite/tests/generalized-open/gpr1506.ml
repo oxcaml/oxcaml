@@ -3,23 +3,31 @@
 *)
 
 type t = A
+[%%expect.type {|
+|}]
 
 module M = struct
     open struct type t' = t end
     type t = B of t * t' | C
 end
+[%%expect.type {|
+|}]
 
 (* test *)
 include struct
   open M
   let test = B (B (C, A), A)
 end
+[%%expect.type {|
+|}]
 
 include struct
   open struct let aux x y = x / y end
   let f x = aux x 2
   let g y = aux 3 y
-end;;
+end
+[%%expect.type {|
+|}];;
 
 include struct
   open struct exception Interrupt end
@@ -27,7 +35,9 @@ include struct
     raise Interrupt
   let () =
     match run() with exception Interrupt -> () | _ -> assert false
-end;;
+end
+[%%expect.type {|
+|}];;
 
 (* It was decided to not allow this anymore. *)
 (*
@@ -61,6 +71,8 @@ File "_", line 2, characters 7-20:
 Error: This module is not a structure; it has type
        functor (X : sig end) -> sig end
 |}]
+[%%expect.type {|
+|}]
 
 open struct
   open struct let counter = ref 0 end
@@ -68,6 +80,8 @@ open struct
   let dec () = decr counter
   let current () = !counter
 end
+[%%expect.type {|
+|}]
 
 let () =
   inc(); inc(); dec ();
@@ -76,6 +90,8 @@ let () =
 File "_", line 1, characters 2-5:
 Error: Unbound value inc
 Hint:   Did you mean incr?
+|}]
+[%%expect.type {|
 |}];;
 
 include struct open struct type t = T end let x = T end
@@ -84,6 +100,8 @@ File "_", line 1, characters 15-41:
 Error: The type t introduced by this open appears in the signature.
 File "_", line 1, characters 46-47:
   The value x has no valid type if t is hidden.
+|}]
+[%%expect.type {|
 |}];;
 
 module A = struct
@@ -100,6 +118,8 @@ File "_", lines 2-5, characters 4-7:
 Error: The type t introduced by this open appears in the signature.
 File "_", line 6, characters 8-9:
   The value y has no valid type if t is hidden.
+|}]
+[%%expect.type {|
 |}];;
 
 module A = struct
@@ -116,6 +136,8 @@ File "_", lines 2-4, characters 4-7:
 Error: The type t introduced by this open appears in the signature.
 File "_", line 5, characters 8-9:
   The value y has no valid type if t is hidden.
+|}]
+[%%expect.type {|
 |}]
 
 (* It was decided to not allow this anymore. *)
@@ -171,10 +193,14 @@ module type S = sig
   *)
   type s = int
 end
+[%%expect.type {|
+|}]
 
 module type T = sig type s = int end
 module F(X:S) : T = X
 module G(X:T) : S = X
+[%%expect.type {|
+|}]
 
 module Counter : sig val inc : unit -> unit val current : unit -> int val z : int val zz : int end = struct
   open struct let counter = ref 0 end
@@ -224,10 +250,14 @@ module Counter : sig val inc : unit -> unit val current : unit -> int val z : in
   let zz = 5
   let current () = !counter
 end
+[%%expect.type {|
+|}]
 
 let () = begin
   assert (Counter.z = 21)
 end
+[%%expect.type {|
+|}]
 
 (* It was decided to not allow parts of this example anymore, see below for a
    slightly simpler version. *)
@@ -252,6 +282,8 @@ module N = struct
   let () =
     assert(y = 1)
 end
+[%%expect.type {|
+|}]
 
 module M = struct
   open struct
@@ -273,6 +305,8 @@ File "_", lines 1-3, characters 0-3:
 File "_", line 2, characters 6-10:
   The value test has no valid type if M/2 is shadowed.
 |}]
+[%%expect.type {|
+|}]
 
 (* It was decided to not allow this anymore *)
 (*
@@ -290,17 +324,23 @@ Error: The module identifier M#32 cannot be eliminated from val x : M#32.t
 *)
 
 let x = let open struct open struct let y = 1 end let x = y + 1 end in x
+[%%expect.type {|
+|}]
 
 let y =
   let
     open ((functor (X: sig val x : int end) -> struct X.x end)(struct let x = 1 end))
   in x
+[%%expect.type {|
+|}]
 
 let x = let open struct type t = T end in T
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: The constructor T has type t but an expression was expected of type 'a
        The type constructor t would escape its scope
+|}]
+[%%expect.type {|
 |}]
 
 module type Print = sig
@@ -316,10 +356,14 @@ module Print_list(P: Print): Print with type t = P.t list = struct
   let print = List.iter P.print
 end
 let print_list_of_int = let open Print_list(Print_int) in print
+[%%expect.type {|
+|}]
 
 let f () = let open functor(X: sig end) -> struct end in ()
 [%%expect.error {|
 File "_", line 1, characters 27-53:
 Error: This module is not a structure; it has type
        functor (X : sig end) -> sig end
+|}]
+[%%expect.type {|
 |}]

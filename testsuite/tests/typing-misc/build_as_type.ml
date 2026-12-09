@@ -104,6 +104,8 @@ Error: This pattern matches values of type [? `C ]
        but a pattern was expected which matches values of type t
        The second variant type does not allow tag(s) `C
 |}]
+[%%expect.type {|
+|}]
 
 let f = function (`A, _ : _ * int) as x -> x
 [%%expect.type {|

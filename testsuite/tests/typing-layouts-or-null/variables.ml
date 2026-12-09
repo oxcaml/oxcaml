@@ -32,6 +32,8 @@ Error: This type t_value_or_null should be an instance of type ('a : value)
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of should_not_accept_or_null at file "<phrase_2>", line 1, characters 0-55.
 |}]
+[%%expect.type {|
+|}]
 
 (* [value_or_null] is accepted for function arguments and results. *)
 
@@ -68,6 +70,8 @@ Error: Signature mismatch:
        File "<phrase_7>", line 1, characters 2-57: Expected declaration
        File "<phrase_6>", line 1, characters 2-34: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Type parameters default to [value] for fully abstract types *)
 
@@ -91,6 +95,8 @@ Error: Signature mismatch:
        File "<phrase_8>", line 1, characters 39-66: Expected declaration
        File "<phrase_8>", line 1, characters 18-27: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Ttype parameters default to [value] for abstract types with equalities. *)
 
@@ -106,6 +112,8 @@ Error: This type t_value_or_null should be an instance of type ('a : value)
          because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t at file "<phrase_9>", line 1, characters 2-16.
+|}]
+[%%expect.type {|
 |}]
 
 module M : sig
@@ -131,6 +139,8 @@ Error: This type t_value_or_null should be an instance of type ('a : value)
          because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t at file "<phrase_11>", line 1, characters 2-25.
+|}]
+[%%expect.type {|
 |}]
 
 (* Rigid type variables default to [value]. *)
@@ -159,6 +169,8 @@ Error: Signature mismatch:
        File "<phrase_12>", line 1, characters 2-40: Expected declaration
        File "<phrase_12>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   val f : ('a : value_or_null). 'a -> 'a
@@ -183,6 +195,8 @@ Error: Signature mismatch:
          because of the definition of f at file "<phrase_13>", line 3, characters 6-7.
        File "<phrase_13>", line 1, characters 2-40: Expected declaration
        File "<phrase_13>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -210,6 +224,8 @@ Error: Signature mismatch:
        File "<phrase_14>", line 1, characters 2-41: Expected declaration
        File "<phrase_14>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 
 module M : sig
@@ -235,6 +251,8 @@ Error: Signature mismatch:
          because of the definition of f at file "<phrase_15>", line 3, characters 6-7.
        File "<phrase_15>", line 1, characters 2-41: Expected declaration
        File "<phrase_15>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* CR layouts v3.0: this should work. *)
@@ -262,6 +280,8 @@ Error: Signature mismatch:
          because of the definition of f at file "<phrase_16>", line 3, characters 6-7.
        File "<phrase_16>", line 1, characters 2-41: Expected declaration
        File "<phrase_16>", line 3, characters 6-7: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 (* CR layouts v3.0: annotations on non-rigid type variables are upper bounds.
@@ -313,6 +333,8 @@ type fails = bool constrained
 File "_", line 1, characters 13-17:
 Error: This type bool should be an instance of type 'a dummy
 |}]
+[%%expect.type {|
+|}]
 
 type fails = (t_value_or_null dummy) constrained
 [%%expect.error {|
@@ -322,6 +344,8 @@ Error: This type t_value_or_null dummy should be an instance of type 'a dummy
          because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of constrained at file "<phrase_22>", line 1, characters 0-49.
+|}]
+[%%expect.type {|
 |}]
 
 type succeeds = (int dummy) constrained
@@ -346,6 +370,8 @@ Error: This type t_value_or_null dummy should be an instance of type 'a dummy
          because of the definition of t_value_or_null at file "<phrase_0>", line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of constrained' at file "<phrase_26>", line 1, characters 0-44.
+|}]
+[%%expect.type {|
 |}]
 
 (* Copied from the tree, should work. *)

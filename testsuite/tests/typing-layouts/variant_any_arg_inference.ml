@@ -31,7 +31,7 @@ val f : ('a : float64). 'a -> 'a t
 
 let _ = f #3.14
 [%%expect.type {|
-
+- : float# t
 |}]
 
 let h (A x : _ t) : float# = x

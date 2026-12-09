@@ -58,6 +58,8 @@ Error: The expression is local
          which is expected to be global
          because modules always need to be allocated on the heap.
 |}]
+[%%expect.type {|
+|}]
 
 module M @ many = struct
     let (foo @ once) () = ()
@@ -68,6 +70,8 @@ Error: The module is once
          because it contains the value foo defined as the expression at file "<phrase_9>", line 1, characters 9-12
          which is once.
        However, the module highlighted is expected to be many.
+|}]
+[%%expect.type {|
 |}]
 
 (* Monadic axes don't have such constraint *)
@@ -143,6 +147,8 @@ Error: Signature mismatch:
        File "<phrase_12>", line 4, characters 8-9: Expected declaration
        File "<phrase_12>", line 10, characters 8-9: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Module_type_of_monadic = struct
     module M = struct
@@ -157,6 +163,8 @@ end
 [%%expect.error {|
 File "_", line 8, characters 17-18:
 Error: The module is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 module Module_type_nested = struct
@@ -216,6 +224,8 @@ end
 File "_", line 4, characters 26-29:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 module Inclusion_fail = struct
     module M : sig
@@ -252,6 +262,8 @@ Error: Signature mismatch:
        File "<phrase_18>", line 2, characters 6-24: Expected declaration
        File "<phrase_18>", line 4, characters 10-11: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module Inclusion_weakens_monadic = struct
     module M : sig
@@ -264,6 +276,8 @@ end
 [%%expect.error {|
 File "_", line 6, characters 28-31:
 Error: This value is contended but is expected to be uncontended.
+|}]
+[%%expect.type {|
 |}]
 
 module Inclusion_weakens_comonadic = struct
@@ -290,6 +304,8 @@ end
 [%%expect.error {|
 File "_", line 6, characters 23-26:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 module Inclusion_match = struct
@@ -345,6 +361,8 @@ Error: This value is contended
          which is expected to be portable.
        However, the highlighted expression is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 module Close_over_value_comonadic = struct
   module M = struct
@@ -360,6 +378,8 @@ Error: The value M.x is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_26>", lines 4-6, characters 23-6
          which is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Modalities on primitives are supported, but are interpreted differently in
@@ -392,6 +412,8 @@ Error: Signature mismatch:
        File "<phrase_27>", line 1, characters 2-64: Expected declaration
        File "<phrase_27>", line 4, characters 2-52: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   external length : string -> int @@ portable = "%string_length"
@@ -401,7 +423,7 @@ end
 
 let _ = portable_use M.length
 [%%expect.type {|
-
+- : unit
 |}]
 
 (* weakening to non-portable *)
@@ -414,7 +436,6 @@ end
 (* the whole module is portable *)
 let () = portable_use M.length
 [%%expect.type {|
-
 |}]
 
 module M' = (M @ nonportable)
@@ -422,6 +443,8 @@ let () = portable_use M'.length
 [%%expect.error {|
 File "_", line 1, characters 22-31:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* The example below demonstrates the need to zap modalities from [with module]
@@ -495,6 +518,8 @@ Error: Signature mismatch:
        but the second is portable.
        File "<phrase_37>", line 2, characters 4-34: Expected declaration
        File "<phrase_37>", line 8, characters 9-10: Actual declaration
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -585,6 +610,8 @@ Error: Signature mismatch:
        File "<phrase_43>", line 1, characters 2-80: Expected declaration
        File "<phrase_43>", line 3, characters 6-7: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* module constraint inclusion check looks at the modes of modules *)
 module F (M : sig val foo : 'a -> 'a end) = struct
@@ -660,6 +687,8 @@ Error: Type (module S') is not a subtype of (module S)
        Modalities on foo do not match:
        The second is global and the first is not.
 |}]
+[%%expect.type {|
+|}]
 
 (* module equality/substitution inclusion check doesn't look at modes of modules
 since we dont know the mode of the LHS. *)
@@ -688,6 +717,8 @@ Error: In this with constraint, the new definition of M
        Modalities on foo do not match:
        The second is global and the first is not.
 |}]
+[%%expect.type {|
+|}]
 
 module type F = functor (M':sig val foo : 'a -> 'a end) -> sig
   module Eq : sig
@@ -708,6 +739,8 @@ Error: In this with constraint, the new definition of M
        Modalities on foo do not match:
        The second is global and the first is not.
 |}]
+[%%expect.type {|
+|}]
 
 
 (* strenghtening inclusion check doesn't look at module modes, since we don't
@@ -725,6 +758,8 @@ Error: In this strengthened module type, the type of M
          sig val foo : 'a -> 'a @@ global many end
        Modalities on foo do not match:
        The second is global and the first is not.
+|}]
+[%%expect.type {|
 |}]
 
 
@@ -754,6 +789,8 @@ Error: Signature mismatch:
        At position module type S = <here>
        Modalities on foo do not match:
        The second is empty and the first is aliased.
+|}]
+[%%expect.type {|
 |}]
 
 (* Module declaration inclusion check inside a module type declaration inclusion
@@ -797,6 +834,8 @@ Error: Signature mismatch:
        At position module type N = sig module M : <here> end
        Modalities on foo do not match:
        The second is empty and the first is aliased.
+|}]
+[%%expect.type {|
 |}]
 
 (* functor type inclusion: the following two functor types are equivalent,
@@ -897,6 +936,8 @@ Error: The value f is nonportable
          because it is used inside the function at file "<phrase_70>", lines 1-3, characters 21-6
          which is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let (_foo @ portable) () =
     let open M_portable in
@@ -924,6 +965,8 @@ Error: The value f is nonportable
          because it is used inside the function at file "<phrase_72>", lines 2-4, characters 23-6
          which is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let () =
   let open M_portable in
@@ -933,7 +976,6 @@ let () =
   in
   ()
 [%%expect.type {|
-
 |}]
 
 module type Int_nonportable = sig
@@ -1031,6 +1073,8 @@ Error: The value M.baz is nonportable
          because it is used inside the function at file "<phrase_86>", lines 1-2, characters 21-3
          which is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* global function can't close over a local module, even though it's coerced
 into empty signature. *)
@@ -1050,6 +1094,8 @@ Error: The module M is local
        but is expected to be global
          because it is used inside the function at file "<phrase_87>", lines 2-3, characters 21-22
          which is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* similar test to above but checks that a mode error is given even when
@@ -1071,6 +1117,8 @@ Error: The module M is local
          because it is used inside the function at file "<phrase_88>", lines 2-3, characters 21-22
          which is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* Empty signature crosses linearity and portability *)
 let _ =
@@ -1080,7 +1128,7 @@ let _ =
   in
   foo
 [%%expect.type {|
-
+- : unit -> (module Empty)
 |}]
 
 (* Functor crosses uniqueness and contention *)
@@ -1092,7 +1140,7 @@ let _ =
   in
   foo
 [%%expect.type {|
-
+- : unit -> unit
 |}]
 
 (* closing over M.x crosses modes *)
@@ -1131,6 +1179,8 @@ Error: The module M_Func_portable' is nonportable
          because it is used inside the function at file "<phrase_95>", lines 1-2, characters 21-3
          which is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* Moreover, note that modules don't cross locality *)
 let _ =
@@ -1153,6 +1203,8 @@ Error: The module M_Func_portable' is local
          because it is used inside the function at file "<phrase_96>", lines 2-4, characters 21-5
          which is expected to be global.
 |}]
+[%%expect.type {|
+|}]
 
 (* Closing over a module in a module. *)
 let (bar @ portable) () =
@@ -1168,6 +1220,8 @@ Error: The value M'.M.baz is nonportable
        but is expected to be portable
          because it is used inside the function at file "<phrase_97>", lines 1-2, characters 21-3
          which is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 module type S'_Func_portable = sig module M : Func_portable end
@@ -1196,6 +1250,8 @@ Error: The module F is nonportable
          because it is used inside the function at file "<phrase_102>", lines 1-2, characters 21-3
          which is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* closing over a portable functor is fine *)
 module type F = sig end -> sig end
@@ -1223,6 +1279,8 @@ Error: The class M.cla is nonportable
        However, the class M.cla highlighted is expected to be portable
          because it is used inside the function at file "<phrase_106>", lines 1-2, characters 21-3
          which is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* Pmod_unpack requires type equality instead of inclusion, so for a closing-over
@@ -1307,6 +1365,8 @@ Error: Signature mismatch:
        File "<phrase_114>", line 6, characters 2-30: Expected declaration
        File "<phrase_114>", line 8, characters 7-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module rec M0 : sig
   val f : 'a -> 'a
@@ -1334,6 +1394,8 @@ Error: Signature mismatch:
        File "<phrase_115>", line 1, characters 2-18: Expected declaration
        File "<phrase_115>", line 3, characters 7-8: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* nested signature *)
 module M : sig
@@ -1356,6 +1418,8 @@ Error: The module is nonportable
          which is nonportable because classes are always at the legacy modes.
        However, the module highlighted is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 module M @ nonportable = struct class foo = object end end
 module N = (M : sig class foo : object end end @ portable)
@@ -1371,6 +1435,8 @@ Error: Signature mismatch:
          because it contains the class foo defined as the class at file "<phrase_118>", line 1, characters 32-54
          which is nonportable because classes are always at the legacy modes.
        However, second is portable.
+|}]
+[%%expect.type {|
 |}]
 
 module M = struct

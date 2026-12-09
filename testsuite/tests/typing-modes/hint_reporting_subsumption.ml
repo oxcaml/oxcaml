@@ -33,6 +33,8 @@ Error: Signature mismatch:
        File "<phrase_0>", line 1, characters 2-42: Expected declaration
        File "<phrase_0>", line 4, characters 6-11: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 (* Putting an unyielding annotation in the signature fixes the inclusion error *)
 module M : sig
@@ -78,6 +80,8 @@ Error: Signature mismatch:
        File "<phrase_2>", line 1, characters 2-40: Expected declaration
        File "<phrase_2>", line 4, characters 6-11: Actual declaration
 |}]
+[%%expect.type {|
+|}]
 
 module M : sig
   val local_ret : 'a @ local -> 'a @ local unyielding
@@ -101,4 +105,6 @@ Error: Signature mismatch:
        The return mode was expected to be unyielding but is yielding
        File "<phrase_3>", line 1, characters 2-53: Expected declaration
        File "<phrase_3>", line 4, characters 6-15: Actual declaration
+|}]
+[%%expect.type {|
 |}]

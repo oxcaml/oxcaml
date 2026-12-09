@@ -12,6 +12,8 @@ File "_", line 2, characters 2-29:
 Error: In the GADT constructor
          T : 'a -> 'a s t
        the type variable 'a cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;
 (*
 module M = F (struct type 'a s = int end) ;;
@@ -40,6 +42,8 @@ File "_", lines 1-2, characters 2-67:
 Error: In the definition
          type 'a c = < x : 'b > constraint 'a = 'b T.t
        the type variable 'b cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;
 
 (* Another (more direct) instance using polymorphic variants *)
@@ -57,6 +61,8 @@ let magic (x : int) : bool  =
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: Unbound constructor A
+|}]
+[%%expect.type {|
 |}];;
 
 type 'a t = A : 'a -> [< `X of 'a ] t
@@ -65,6 +71,8 @@ File "_", line 1, characters 0-37:
 Error: In the GADT constructor
          A : 'a -> [< `X of 'a ] t
        the type variable 'a cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;
 
 (* It is not OK to allow modules exported by other compilation units *)
@@ -77,6 +85,8 @@ File "_", line 1, characters 0-46:
 Error: In the GADT constructor
          T : 'a -> ('a, 'b) Ephemeron.K1.t t
        the type variable 'a cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;
 (*
 let castT (type a) (type b) (x : a t) (e: (a, b) eq) : b t =
@@ -94,12 +104,16 @@ File "_", line 2, characters 2-29:
 Error: In the GADT constructor
          T : 'a -> 'a s t
        the type variable 'a cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;
 (* Otherwise we can write the following *)
 module rec M : (S with type 'a s = unit) = M
 [%%expect.error {|
 File "_", line 1, characters 16-17:
 Error: Unbound module type S
+|}]
+[%%expect.type {|
 |}];;
 (* For the above reason, we cannot allow the abstract declaration
    of s and the definition of t to be in the same module, as
@@ -126,11 +140,15 @@ Error: In the definition
        the type variable 'b has a variance that
        cannot be deduced from the type parameters.
        It was expected to be unrestricted, but it is covariant.
+|}]
+[%%expect.type {|
 |}];;
 (* should fail: we do not know for sure the variance of Queue.t *)
 
 type +'a t = T of 'a;;
-type +'a s = 'b constraint 'a = 'b t;;
+type +'a s = 'b constraint 'a = 'b t
+[%%expect.type {|
+|}];;
 type -'a s = 'b constraint 'a = 'b t
 [%%expect.error {|
 File "_", line 1, characters 0-36:
@@ -139,11 +157,17 @@ Error: In the definition
        the type variable 'b has a variance that
        is not reflected by its occurrence in type parameters.
        It was expected to be contravariant, but it is covariant.
+|}]
+[%%expect.type {|
 |}];;
 type +'a u = 'a t;;
 type 'a t = T of ('a -> 'a);;
-type -'a s = 'b constraint 'a = 'b t;;
-type +'a s = 'b constraint 'a = 'b q t;;
+type -'a s = 'b constraint 'a = 'b t
+[%%expect.type {|
+|}];;
+type +'a s = 'b constraint 'a = 'b q t
+[%%expect.type {|
+|}];;
 type +'a s = 'b constraint 'a = 'b t q
 [%%expect.error {|
 File "_", line 1, characters 0-38:
@@ -152,6 +176,8 @@ Error: In the definition
        the type variable 'b has a variance that
        cannot be deduced from the type parameters.
        It was expected to be unrestricted, but it is covariant.
+|}]
+[%%expect.type {|
 |}];;
 
 
@@ -185,4 +211,6 @@ File "_", line 1, characters 0-27:
 Error: In the GADT constructor
          G : 'a list -> 'a list t g
        the type variable 'a cannot be deduced from the type parameters.
+|}]
+[%%expect.type {|
 |}];;

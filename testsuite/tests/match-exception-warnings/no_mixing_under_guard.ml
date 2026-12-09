@@ -13,3 +13,5 @@ let guarded f =
 File "_", line 2, characters 4-25:
 Error: Mixing value and exception patterns under when-guards is not supported.
 |}]
+[%%expect.type {|
+|}]

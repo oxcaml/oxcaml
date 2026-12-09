@@ -20,4 +20,6 @@ and (m : (module T)) =
 [%%expect.error {|
 File "_", lines 1-2, characters 2-8:
 Error: This kind of expression is not allowed as right-hand side of let rec
+|}]
+[%%expect.type {|
 |}];;

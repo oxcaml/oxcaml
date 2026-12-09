@@ -28,6 +28,8 @@ Error: The value s is local
        but is expected to be global
          because it is used in a class (at file "<phrase_2>", lines 3-5, characters 16-7).
 |}]
+[%%expect.type {|
+|}]
 
 (* class can refer to external unique things, but only as aliased. *)
 let foo () =
@@ -43,6 +45,8 @@ Error: This value is aliased
          because it is used in a class (at file "<phrase_3>", lines 3-5, characters 16-7).
        However, the highlighted expression is expected to be unique.
 |}]
+[%%expect.type {|
+|}]
 
 (* instance variables need to be defined as legacy *)
 class cla = object
@@ -51,6 +55,8 @@ end
 [%%expect.error {|
 File "_", line 1, characters 12-33:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 (* instance variables are available as legacy to methods *)
@@ -63,6 +69,8 @@ end
 File "_", line 3, characters 30-31:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 (* values written to instance variables need to be legacy *)
 class cla = object
@@ -73,6 +81,8 @@ end
 [%%expect.error {|
 File "_", line 3, characters 22-43:
 Error: This value is local but is expected to be global.
+|}]
+[%%expect.type {|
 |}]
 
 class cla = object
@@ -118,6 +128,8 @@ let foo (obj : cla @ contended) =
 File "_", line 1, characters 26-29:
 Error: This value is contended but is expected to be uncontended.
 |}]
+[%%expect.type {|
+|}]
 
 (* methods are available as legacy *)
 let u =
@@ -130,6 +142,8 @@ Warning 26 [unused-var]: unused variable obj.
 [%%expect.error {|
 File "_", line 2, characters 17-22:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 (* for methods, arguments can be of any modes *)
@@ -149,6 +163,8 @@ let foo () =
 File "_", line 3, characters 10-11:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 
 (* Closing over classes affects closure's mode *)
@@ -161,6 +177,8 @@ Error: This value is nonportable
          because it closes over the class cla at file "<phrase_16>", line 1, characters 21-24
          which is nonportable because classes are always at the legacy modes.
        However, the highlighted expression is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 module type SC = sig
@@ -189,6 +207,8 @@ let u =
 File "_", line 2, characters 17-20:
 Error: This value is nonportable but is expected to be portable.
 |}]
+[%%expect.type {|
+|}]
 
 let foo () =
     let x = object end in
@@ -196,6 +216,8 @@ let foo () =
 [%%expect.error {|
 File "_", line 2, characters 17-18:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
 
 class cla = object
@@ -206,4 +228,6 @@ end
 [%%expect.error {|
 File "_", line 3, characters 21-22:
 Error: This value is nonportable but is expected to be portable.
+|}]
+[%%expect.type {|
 |}]
