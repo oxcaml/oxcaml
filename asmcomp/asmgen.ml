@@ -744,7 +744,11 @@ let compile_unit' unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
   in
   let assemble_file () =
     if !Clflags.llvm_backend
-    then Llvmize.assemble_file ~asm_filename ~obj_filename
+    then
+      (* Without [keep_asm], llvmize emits the object file directly. *)
+      if create_asm && keep_asm
+      then Llvmize.assemble_file ~asm_filename ~obj_filename
+      else 0
     else if not (should_emit ())
     then 0
     else (

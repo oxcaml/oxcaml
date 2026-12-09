@@ -43,7 +43,7 @@ module E = LL.Function.Emitter
 module I = LL.Instruction
 module F = LL.Format
 
-type error = Asm_generation of (string * int)
+type error = Llvm_tool_failed of (string * int)
 
 exception Error of error
 
@@ -82,8 +82,7 @@ type trap_block_info =
     recover_rbp_var_ident : LL.Ident.t
   }
 
-(* The memory of a register: an alloca, or an extra parameter of the domain
-   state, at an offset in bytes. *)
+(* Where [Reg.t]s map to in the IR *)
 module Slot = struct
   type t =
     | Alloca of LL.Value.t
@@ -326,8 +325,6 @@ let load_domainstate_addr ?ds_loc ?(offset = 0) t ds_field =
   let offset = offset + (Domainstate.idx_of_field ds_field * Arch.size_addr) in
   do_offset t ds typ offset
 
-(* The address of a slot in the domain state is computed at each access: the
-   domain state pointer changes when another domain resumes the fiber. *)
 let slot_ptr t reg =
   match Fun_info.slot (get_fun_info t) reg with
   | Alloca ptr -> ptr
@@ -1574,8 +1571,9 @@ let prepare_fun_info t (cfg : Cfg.t) =
    loads and stores to pointers returned by [alloca] instructions. These will
    then get optimised by LLVM as part of the mem2reg pass.
 
-   Registers in the domain state stay there instead of being allocated on the
-   stack. *)
+   Note that arguments not passed in registers (e.g. in Domainstate) will point
+   to that block of memory instead of being allocated on the stack for
+   uniformity. *)
 let alloca_regs t (cfg : Cfg.t) arg_values arg_regs =
   let alloca_runtime_reg ~runtime_reg_ident ~arg_value =
     let alloca'ed =
@@ -1683,13 +1681,9 @@ let cfg (cl : CL.t) =
 
 (* Data declarations *)
 
-(* CR yusumez: We make some assumptions about the structure of the data items we
-   receive and decode it manually here. Ideally, [data_item]s would be
-   represented in a more structured manner, but this should do for now. *)
-(* CR yusumez: [caml_startup_N] symbols are currently broken. *)
-(* A Cmm data list is emitted like the assembly emitter does: its items back to
-   back without padding, in a single block. The symbols it defines are aliases
-   into the block. *)
+(* A Cmm data list is emitted as a single block of back-to-back items without
+   padding (like how [Emit] does it). Symbols are then aliases into the
+   block. *)
 module Data_block = struct
   type t =
     { size : int;
@@ -1740,24 +1734,23 @@ module Data_block = struct
 
   let of_items items = List.fold_left add_item empty items
 
-  (* Each symbol covers the bytes up to the next one. *)
   let aliases t ~block =
-    List.fold_left
-      (fun (aliases, end_) ((sym : Cmm.symbol), offset) ->
-        let private_ =
-          match sym.sym_global with Local -> true | Global -> false
+    (* Native doesn't emit a size for symbols, so they end up defaulting to size
+       0. *)
+    let typ = T.Array { num_of_elems = 0; elem_type = T.i8 } in
+    List.rev_map
+      (fun ((sym : Cmm.symbol), offset) ->
+        let linkage : LL.Linkage.t =
+          match sym.sym_global with Local -> Private | Global -> External
         in
-        let alias =
-          LL.Data.alias ~name:sym.sym_name ~private_ ~block ~offset
-            ~size:(end_ - offset)
-        in
-        alias :: aliases, offset)
-      ([], t.size) t.symbols_rev
-    |> fst
+        LL.Data.alias ~name:sym.sym_name ~linkage ~aliasee:block ~offset ~typ)
+      t.symbols_rev
 
   let to_data t ~block =
     let value = V.packed_struct_constant (List.rev t.items_rev) in
-    LL.Data.block ~name:block ~align:t.align value :: aliases t ~block
+    LL.Data.global ~name:block ~linkage:Private ~section:(Some ".data")
+      ~align:(Some t.align) value
+    :: aliases t ~block
 end
 
 let fresh_block_name =
@@ -1776,13 +1769,15 @@ let data (ds : Cmm.data_item list) =
   let block = Data_block.of_items ds in
   List.iter
     (fun (d : Cmm.data_item) ->
-      match[@warning "-fragile-match"] d with
+      match d with
       | Cdefine_symbol { sym_name; sym_global = _; sym_type = _ } ->
         add_defined_symbol t sym_name
       | Csymbol_address { sym_name; sym_global = _; sym_type = _ }
       | Csymbol_offset ({ sym_name; sym_global = _; sym_type = _ }, _) ->
         add_referenced_symbol t sym_name
-      | _ -> ())
+      | Cint8 _ | Cint16 _ | Cint32 _ | Cint _ | Csingle _ | Cdouble _
+      | Cvec128 _ | Cvec256 _ | Cvec512 _ | Cstring _ | Cskip _ | Calign _ ->
+        ())
     ds;
   Data_block.to_data block ~block:(fresh_block_name ())
   |> List.iter (add_data_def t)
@@ -1863,12 +1858,13 @@ let define_restore_rbp t =
       add_data_def t
         (LL.Data.external_ (LL.Ident.to_string_hum recover_rbp_asm_ident));
       add_data_def t
-        (LL.Data.constant
-           (LL.Ident.to_string_hum recover_rbp_var_ident)
-           (V.zeroinitializer T.ptr)))
+        (LL.Data.global
+           ~name:(LL.Ident.to_string_hum recover_rbp_var_ident)
+           ~linkage:External ~section:(Some ".data")
+           ~align:(Some Arch.size_addr) (V.zeroinitializer T.ptr)))
     t.all_trap_blocks
 
-(* Declare menitoned but not declared data items as extern *)
+(* Declare mentioned but not declared data items as extern *)
 let declare_data t =
   String.Set.diff t.referenced_symbols t.defined_symbols
   |> String.Set.iter (fun sym -> add_data_def t (LL.Data.external_ sym))
@@ -1882,6 +1878,8 @@ let define_auxiliary_functions t =
 
 let init ~output_prefix ~ppf_dump =
   fail_if_not ~msg:"stack checks not supported" "init" Config.no_stack_checks;
+  fail_if_not ~msg:"-internal-assembler not supported" "init"
+    (not !Emitaux.binary_backend_available);
   let llvmir_filename = output_prefix ^ ".ll" in
   current_compilation_unit := Some (create ~llvmir_filename ~ppf_dump)
 
@@ -1889,7 +1887,11 @@ let close_out () =
   match !current_compilation_unit with
   | None -> ()
   | Some t ->
-    (* Exception raised during llvmize, keep .ll file. *)
+    (* CR yusumez: Functions and data are only written to the .ll file in
+       [end_assembly], so after an exception raised before that, the kept file
+       is empty. Write them as they are translated, so the file shows where
+       compilation stopped. The file is also left behind (empty) when
+       [end_assembly] never runs, e.g. with -stop-after middle_end. *)
     Out_channel.close t.oc;
     current_compilation_unit := None
 
@@ -1898,12 +1900,6 @@ let open_out ~asm_filename ~obj_filename =
   t.asm_filename <- Some asm_filename;
   t.obj_filename <- obj_filename
 
-let remove_file filename =
-  try if Sys.file_exists filename then Sys.remove filename
-  with Sys_error _msg -> ()
-
-(* The LLVM tools are taken from the directory given by [-llvm-path], or looked
-   up in [PATH] without it. *)
 let llvm_tool name =
   match !Oxcaml_flags.llvm_path with
   | None -> name
@@ -1911,46 +1907,43 @@ let llvm_tool name =
 
 let run_command args = Ccomp.command (String.concat " " args)
 
-(* The GC rewriting pass must run after all IR optimisations, which are done in
-   the abstract model where GC pointers never move. Loop strength reduction runs
-   before it, since it is not aware of statepoints. The safepoint verifier,
-   which checks that no GC pointer is used after a safepoint without being
-   relocated, is slow, so it only runs with -llvm-verify-safepoints. *)
+(* CR yusumez: Experiment with the opt/llc pipeline + flags. *)
+
 let opt_pipeline () =
+  (* Pre-RS4GC passes run in the abstract model where GC pointers never move. *)
   String.concat ","
-    (["default<O3>"; "function(loop(loop-reduce))"; "rewrite-statepoints-for-gc"]
+    (["default<O3>"; "rewrite-statepoints-for-gc"]
     @
+    (* Check that no GC pointer is used after a safepoint without being
+       relocated. This is disabled by default since it's too slow on some large
+       and/or pathological cases *)
     if !Oxcaml_flags.llvm_verify_safepoints
     then ["function(verify<safepoint-ir>)"]
     else [])
 
-(* The optimised IR is only kept, as text, for -keep-llvmir and -dllvmir.
-   Otherwise opt passes it to llc as bitcode, which llc reads faster. *)
 let opt_output_is_text () =
   !Oxcaml_flags.keep_llvmir || !Oxcaml_flags.dump_llvmir
 
-(* O3's unroller (threshold 300, O2's is 150) also unrolls loops that contain
-   calls, which copies the calls with their statepoints and spills for little
-   gain in OCaml code.
-
-   The flags given by the user come last, so that they override ours. *)
 let run_opt ~input_filename ~output_filename =
   run_command
     ([Filename.quote (llvm_tool "opt")]
+    (* Output bytecode if we don't have to keep the textual IR around *)
     @ (if opt_output_is_text () then ["-S"] else [])
-    @ [ "-unroll-threshold-aggressive=150";
+    @ [ (* O3's unroller also unrolls loops containing calls, which copies
+           statepoints and exacerbates spills. We set it to O2's default. *)
+        "-unroll-threshold-aggressive=150";
         Printf.sprintf "-passes='%s'" (opt_pipeline ());
+        (* User flags override ours since they appear later. *)
         !Oxcaml_flags.llvm_opt_flags;
         "-o";
         Filename.quote output_filename;
         Filename.quote input_filename ])
 
-(* opt verifies its output, so llc does not verify its input again.
+type llc_output =
+  | Asm of string
+  | Obj of string
 
-   Cold functions stay in the text section, between the code_begin and code_end
-   symbols of the module, like the rest of its code: the runtime only knows code
-   in that range (e.g. to marshal closures). *)
-let run_llc ~input_filename ~output =
+let run_llc ~input_filename ~(output : llc_output) =
   let relocation_model =
     if !Clflags.pic_code
     then "-relocation-model=pic"
@@ -1958,14 +1951,15 @@ let run_llc ~input_filename ~output =
   in
   let output =
     match output with
-    | `Asm asm_filename -> ["-o"; Filename.quote asm_filename]
-    | `Obj obj_filename -> ["-filetype=obj"; "-o"; Filename.quote obj_filename]
+    | Asm asm_filename -> ["-o"; Filename.quote asm_filename]
+    | Obj obj_filename -> ["-filetype=obj"; "-o"; Filename.quote obj_filename]
   in
   run_command
     ([ Filename.quote (llvm_tool "llc");
        "-O3";
-       "-disable-lsr";
+       (* opt already verified its output *)
        "-disable-verify";
+       (* keep cold functions in code_{begin,end} *)
        "-profile-guided-section-prefix=false";
        relocation_model;
        !Oxcaml_flags.llvm_llc_flags ]
@@ -1975,12 +1969,7 @@ let run_llc ~input_filename ~output =
 let opt_llvmir_filename t =
   t.llvmir_filename ^ if opt_output_is_text () then ".opt.ll" else ".opt.bc"
 
-(* Whether llc emitted the object file of the last compilation unit, which then
-   needs no assembling. *)
-let emitted_object = ref false
-
-let llvmir_to_assembly t =
-  emitted_object := false;
+let compile_llvmir t =
   match t.asm_filename with
   | None -> 0
   | Some asm_filename ->
@@ -1992,12 +1981,11 @@ let llvmir_to_assembly t =
     if ret <> 0
     then ret
     else
-      let output =
+      let output : llc_output =
         match t.obj_filename with
-        | Some obj_filename -> `Obj obj_filename
-        | None -> `Asm asm_filename
+        | Some obj_filename -> Obj obj_filename
+        | None -> Asm asm_filename
       in
-      emitted_object := Option.is_some t.obj_filename;
       run_llc ~input_filename:opt_llvmir_filename ~output
 
 let dump_llvmir ~llvmir_filename ~message t =
@@ -2015,24 +2003,13 @@ let dump_llvmir_after_opt t =
   then dump_llvmir ~llvmir_filename:opt_llvmir_filename ~message:"After opt" t
 
 let assemble_file ~asm_filename ~obj_filename =
-  if !emitted_object
-  then (
-    emitted_object := false;
-    0)
-  else
-    run_command
-      [ Filename.quote (llvm_tool "llvm-mc");
-        "-filetype=obj";
-        "-triple=" ^ target_triple;
-        "-g";
-        "-o";
-        Filename.quote obj_filename;
-        Filename.quote asm_filename ]
-
-(* CR yusumez: [begin_assembly] and [end_assembly] emit extra things to the .ll
-   file, so they always need to be called. However, this will still generate an
-   assembly file if -stop-after simplify_cfg or -stop_after linearization are
-   passed, which it shouldn't do. *)
+  run_command
+    [ Filename.quote (llvm_tool "llvm-mc");
+      "-filetype=obj";
+      "-triple=" ^ target_triple;
+      "-o";
+      Filename.quote obj_filename;
+      Filename.quote asm_filename ]
 
 let begin_assembly ~sourcefile =
   let t = get_current_compilation_unit "begin_asm" in
@@ -2061,20 +2038,18 @@ let write_llvmir_to_file t =
   F.pp_line t.ppf "target triple = \"%s\"\n" target_triple;
   List.iter (LL.Function.pp_t t.ppf) (List.rev t.function_defs);
   List.iter (LL.Data.pp_t t.ppf) (List.rev t.data_defs);
-  (* Like the native backend, keep every data block, even if nothing refers to
-     it: e.g. Cmm emits references to external primitives as unnamed data, so
-     that the linker pulls in their definitions. *)
-  let blocks = List.filter_map LL.Data.block_name (List.rev t.data_defs) in
-  if not (List.is_empty blocks)
+  (* Prevent globals from being reaped by global dead-code elimination. *)
+  let globals = List.filter_map LL.Data.global_name (List.rev t.data_defs) in
+  if not (List.is_empty globals)
   then
     F.pp_line t.ppf
       {|@llvm.compiler.used = appending global [%d x ptr] [%s], section "llvm.metadata"|}
-      (List.length blocks)
+      (List.length globals)
       (String.concat ", "
          (List.map
-            (fun block ->
-              F.asprintf "ptr %a" LL.Ident.pp_t (LL.Ident.global block))
-            blocks));
+            (fun global ->
+              F.asprintf "ptr %a" LL.Ident.pp_t (LL.Ident.global global))
+            globals));
   F.pp_line t.ppf "";
   String.Map.iter
     (fun _ fundecl -> LL.Fundecl.pp_t t.ppf fundecl)
@@ -2092,7 +2067,7 @@ let end_assembly () =
   write_llvmir_to_file t;
   Out_channel.close t.oc;
   (* Optimise with opt and compile with llc *)
-  let ret_code = llvmir_to_assembly t in
+  let ret_code = compile_llvmir t in
   (* Dump if -dllvmir passed *)
   if !Oxcaml_flags.dump_llvmir
   then (
@@ -2102,31 +2077,27 @@ let end_assembly () =
   then
     raise
       (Error
-         (Asm_generation
+         (Llvm_tool_failed
             ( Option.value ~default:"(no source file specified)" t.sourcefile,
               ret_code )));
   if not !Oxcaml_flags.keep_llvmir
   then (
-    remove_file t.llvmir_filename;
-    remove_file (opt_llvmir_filename t));
+    Misc.remove_file t.llvmir_filename;
+    Misc.remove_file (opt_llvmir_filename t));
   current_compilation_unit := None
 
 (* CR-someday gyorsh: currently, llvm backend can be selected at the compilation
    unit granularity only. It could be controlled at the function granularity. *)
 (* CR-someday gyorsh: Avoiding the textual representation entirely by linking
    in the llvm library statically would improve compilation speed. *)
-(* CR-someday gyorsh: we could set [binary_backend_available] but it is
-   currently too tightly coupled with the [internal_assembler], especially in
-   [asmlink] for shared libraries. *)
 (* CR gyorsh: assume 64-bit architecture *)
-(* CR yusumez: We ignore whether symbols are local/global. *)
+(* CR yusumez: Functions are always external, regardless of [sym_global]. *)
 
 (* Error report *)
 
 let report_error ppf = function
-  | Asm_generation (fn, ret_code) ->
-    Format_doc.fprintf ppf "Error producing assembly code for %s: %d" fn
-      ret_code
+  | Llvm_tool_failed (fn, ret_code) ->
+    Format_doc.fprintf ppf "Error running opt/llc on %s: %d" fn ret_code
 
 let () =
   Location.register_error_of_exn (function

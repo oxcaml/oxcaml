@@ -10,7 +10,7 @@ let rule_of_task = function
   | Ocaml_llvm filename ->
     Format.sprintf "(run ${ocamlopt} %s.ml -c ${llvm_flags} ${common_flags})"
       filename
-  | C filename -> Format.sprintf "(run clang %s.c ${c_flags})" filename
+  | C filename -> Format.sprintf "(run %%{cc} %s.c ${c_flags})" filename
 
 let dependency_of_task = function
   | Ocaml_llvm filename | Ocaml_default filename -> filename ^ ".ml"

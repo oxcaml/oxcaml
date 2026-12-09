@@ -59,7 +59,7 @@
  (deps int_ops_stub.c int_ops_data.ml int_ops.ml int_ops_main.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
   (progn
-   (run clang int_ops_stub.c -c -g -O3 -I %{project_root}/runtime)
+   (run %{cc} int_ops_stub.c -c -g -O3 -I %{project_root}/runtime)
    (run %{bin:ocamlopt.opt} int_ops_data.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} int_ops.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} int_ops_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
@@ -337,7 +337,7 @@
  (deps extcalls_defn.c extcalls.ml extcalls_main.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
   (progn
-   (run clang extcalls_defn.c -c -g -O3 -I %{project_root}/runtime)
+   (run %{cc} extcalls_defn.c -c -g -O3 -I %{project_root}/runtime)
    (run %{bin:ocamlopt.opt} extcalls.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} extcalls_main.ml -c -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} extcalls_defn.o extcalls.cmx extcalls_main.cmx -opaque -o extcalls.output.exe))))
@@ -609,7 +609,7 @@
  (deps csel_stub.c csel.ml (glob_files %{project_root}/runtime/caml/*.h) %{project_root}/runtime/caml/domain_state.tbl)
  (action
   (progn
-   (run clang csel_stub.c -c -g -O3 -I %{project_root}/runtime)
+   (run %{cc} csel_stub.c -c -g -O3 -I %{project_root}/runtime)
    (run %{bin:ocamlopt.opt} csel.ml -c -llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} -dno-asm-comments -disable-poll-insertion -g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm -dcfg -dlinear)
    (run %{bin:ocamlopt.opt} csel_stub.o csel.cmx -opaque -o csel.output.exe))))
 

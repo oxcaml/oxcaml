@@ -83,9 +83,6 @@ val report_error : error Format_doc.format_printer
 
 val report_error_doc : error Format_doc.printer
 
-(** With [~disable_llvmize:true], the unit is compiled with the native backend
-    even with [-llvm-backend]: the units the linker generates (startup files,
-    eval bundles) use [Emit] directly. *)
 val compile_unit :
   ?disable_llvmize:bool ->
   (module Compiler_owee.Unix_intf.S) ->

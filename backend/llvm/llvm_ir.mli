@@ -186,7 +186,6 @@ module Value : sig
 
   val packed_struct_constant : t list -> t
 
-  (** The address [offset] bytes after a symbol, as a constant *)
   val symbol_offset : string -> int -> t
 
   val blockaddress : func:Ident.t -> block:Ident.t -> t
@@ -466,28 +465,36 @@ module Fundecl : sig
   val equal : t -> t -> bool
 end
 
+module Linkage : sig
+  type t =
+    | Private
+    | External
+end
+
 module Data : sig
   type t
 
-  val constant :
-    ?section:string option ->
-    ?align:int option ->
-    ?private_:bool ->
-    string ->
+  val global :
+    name:string ->
+    linkage:Linkage.t ->
+    section:string option ->
+    align:int option ->
     Value.t ->
     t
 
-  (** A private global in the data section *)
-  val block : name:string -> align:int -> Value.t -> t
-
-  (** A symbol for [size] bytes at [offset] in the block called [block] *)
+  (** A symbol at [offset] in the global [aliasee], whose value has type [typ]
+  *)
   val alias :
-    name:string -> private_:bool -> block:string -> offset:int -> size:int -> t
+    name:string ->
+    linkage:Linkage.t ->
+    aliasee:string ->
+    offset:int ->
+    typ:Type.t ->
+    t
 
   val external_ : string -> t
 
-  (** The name of a [block] *)
-  val block_name : t -> string option
+  val global_name : t -> string option
 
   val pp_t : Format.formatter -> t -> unit
 end

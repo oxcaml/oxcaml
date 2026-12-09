@@ -94,8 +94,6 @@ let emit_trace_pc_guard_gate () =
   if !Clflags.gated_trace_pc_guard_define_gate
   then Emit_sancov_common.emit_gate_definition ~weak:false
 
-(* Startup files are compiled by the native backend, even with -llvm-backend.
-   LLVM and native code call each other with the same conventions. *)
 (* CR yusumez: Compile startup files with the LLVM backend. Among other things,
    their generic functions (caml_applyN, caml_curryN, ...) can have more results
    than fit in registers and the domain state, which the LLVM backend does not

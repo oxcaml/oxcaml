@@ -114,8 +114,6 @@ let make_bundled_cm_file unix ~ppf_dump ~quoted_cmi ~quoted_cmx ~output_name
      extension is used on purpose (e.g. by scripts or for statistics) before
      changing it. *)
   let bundled_cm_obj = Filename.temp_file "bundled_cm" ".cmx" in
-  (* Like startup files, the bundle is emitted with [Emit], so it's compiled by
-     the native backend even with -llvm-backend. *)
   Asmgen.compile_unit ~disable_llvmize:true unix ~output_prefix:output_name
     ~asm_filename:bundled_cm ~keep_asm:!Clflags.keep_startup_file
     ~obj_filename:bundled_cm_obj ~may_reduce_heap:true ~ppf_dump (fun () ->

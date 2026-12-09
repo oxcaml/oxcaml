@@ -224,9 +224,9 @@ module Type = struct
       false
 
   let get_struct_elements = function
-    | Struct elems -> Some elems
-    | Int _ | Ptr _ | Float | Double | Packed_struct _ | Array _ | Vector _
-    | Label | Token | Metadata ->
+    | Struct elems | Packed_struct elems -> Some elems
+    | Int _ | Ptr _ | Float | Double | Array _ | Vector _ | Label | Token
+    | Metadata ->
       None
 
   let rec extract_struct t indices =
@@ -393,12 +393,12 @@ module Value = struct
 
   let imm typ s = typ, Immediate s
 
-  let struct_constant ts =
-    ( Type.Struct (List.map get_type ts),
+  let struct_constant ts : t =
+    ( Struct (List.map get_type ts),
       Struct_constant { packed = false; elems = ts } )
 
-  let packed_struct_constant ts =
-    ( Type.Packed_struct (List.map get_type ts),
+  let packed_struct_constant ts : t =
+    ( Packed_struct (List.map get_type ts),
       Struct_constant { packed = true; elems = ts } )
 
   let symbol_offset symbol offset =
@@ -1199,49 +1199,48 @@ module Fundecl = struct
     && Type.Or_void.equal res res'
 end
 
+module Linkage = struct
+  type t =
+    | Private
+    | External
+
+  let pp_t ppf = function
+    | Private -> Format.pp_print_string ppf "private "
+    | External -> () (* The default *)
+end
+
 module Data = struct
   type t =
-    | Constant of
-        { name : string;
-          value : Value.t; (* CR yusumez: check this is actually a constant? *)
-          section : string option;
-          align : int option;
-          private_ : bool
-        }
-    | Block of
+    | Global of
         { name : string;
           value : Value.t;
-          align : int
+          linkage : Linkage.t;
+          section : string option;
+          align : int option
         }
     | Alias of
         { name : string;
-          private_ : bool;
-          block : string;
+          linkage : Linkage.t;
+          aliasee : string;
           offset : int;
-          size : int
+          typ : Type.t
         }
     | External of string
 
-  let block ~name ~align value = Block { name; value; align }
+  let global ~name ~linkage ~section ~align value =
+    Global { name; value; linkage; section; align }
 
-  let alias ~name ~private_ ~block ~offset ~size =
-    Alias { name; private_; block; offset; size }
-
-  let block_name = function
-    | Block { name; _ } -> Some name
-    | Constant _ | Alias _ | External _ -> None
-
-  let constant ?(section = Some ".data") ?(align = Some Arch.size_addr)
-      ?(private_ = false) name value =
-    Constant { name; value; section; align; private_ }
+  let alias ~name ~linkage ~aliasee ~offset ~typ =
+    Alias { name; linkage; aliasee; offset; typ }
 
   let external_ name = External name
 
+  let global_name = function
+    | Global { name; _ } -> Some name
+    | Alias _ | External _ -> None
+
   let pp_t ppf = function
-    | Constant { name; value; section; align; private_ = _ } ->
-      (* CR yusumez: If private global variables are not referenced anywhere
-         directly, LLVM will delete them in the globaldce (dead global
-         elimination) pass, so we don't mark anything as private for now. *)
+    | Global { name; value; linkage; section; align } ->
       let open Format in
       let pp_section =
         pp_print_option (fun ppf section ->
@@ -1250,18 +1249,12 @@ module Data = struct
       let pp_align =
         pp_print_option (fun ppf align -> fprintf ppf ", align %d" align)
       in
-      let ident = Ident.global name in
-      pp_line ppf "%a = global %a%a%a" Ident.pp_t ident Value.pp_t value
-        pp_section section pp_align align
-    | Block { name; value; align } ->
-      Format.pp_line ppf {|%a = private global %a, section ".data", align %d|}
-        Ident.pp_t (Ident.global name) Value.pp_t value align
-    | Alias { name; private_; block; offset; size } ->
-      Format.pp_line ppf "%a = %aalias [%d x i8], %a" Ident.pp_t
-        (Ident.global name)
-        (Format.pp_str_if "private ")
-        private_ size Value.pp_t
-        (Value.symbol_offset block offset)
+      pp_line ppf "%a = %aglobal %a%a%a" Ident.pp_t (Ident.global name)
+        Linkage.pp_t linkage Value.pp_t value pp_section section pp_align align
+    | Alias { name; linkage; aliasee; offset; typ } ->
+      Format.pp_line ppf "%a = %aalias %a, %a" Ident.pp_t (Ident.global name)
+        Linkage.pp_t linkage Type.pp_t typ Value.pp_t
+        (Value.symbol_offset aliasee offset)
     | External name ->
       (* CR yusumez: We don't need that ptr there... *)
       Format.pp_line ppf "%a = external global ptr" Ident.pp_t
