@@ -1,0 +1,10 @@
+law rev_rev:
+  parameters: (xs : int list)
+  conclusion: Export_unit.same_list (Export_unit.rev (Export_unit.rev xs)) xs
+law Make.mem_add:
+  scope: functor Export_unit.Make
+    (Key : sig type t val equal : t -> t -> bool end) as I
+  type variables: 'a
+  parameters: (k : Key.t) (v : 'a) (m : 'a I.t)
+  conclusion: I.mem k (I.add k v m)
+
