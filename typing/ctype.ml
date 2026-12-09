@@ -8481,6 +8481,13 @@ and build_subtype_tuple env visited loops posi level t labeled_tlist
     (newty (constructor (List.combine labels (List.map fst tlist'))), c)
   else (t, Unchanged)
 
+let subtype_error ~env ~trace ~unification_trace =
+  (Subtype (Subtype.error
+                    ~trace:(expand_subtype_trace env (List.rev trace))
+                    ~unification_trace))
+
+let raise_subtype_error ~env ~trace ~unification_trace =
+  raise (subtype_error ~env ~trace ~unification_trace)
 
 let enlarge_type env ty =
   warn := false;
@@ -8495,12 +8502,9 @@ let enlarge_type env ty =
       (fun () -> build_subtype env [] [] true 4 ty)
       ~with_:(function
         | Crossing_failed_with_locality _ ->
-          Subtype
-            (Subtype.error
-               ~trace:
-                 (expand_subtype_trace env
-                    [Subtype.Diff {got = !enlarged; expected = ty}])
-               ~unification_trace:[])
+          subtype_error ~env
+            ~trace:[Subtype.Diff { got = !enlarged; expected = ty }]
+            ~unification_trace:[]
         | e -> e)
   in
   enlarged := ty';
@@ -8524,15 +8528,10 @@ let enlarge_type env ty =
 
 let subtypes = TypePairs.create 17
 
-let subtype_error ~env ~trace ~unification_trace =
-  raise (Subtype (Subtype.error
-                    ~trace:(expand_subtype_trace env (List.rev trace))
-                    ~unification_trace))
-
 let subtype_mode_with_locality env trace a1 a2 =
   match With_locality.submode a1 a2 with
   | Ok () -> ()
-  | Error _ -> subtype_error ~env ~trace ~unification_trace:[]
+  | Error _ -> raise_subtype_error ~env ~trace ~unification_trace:[]
 
 let rec subtype_rec env trace t1 t2 cstrs =
   if eq_type t1 t2 then cstrs else
@@ -8575,10 +8574,7 @@ let rec subtype_rec env trace t1 t2 cstrs =
             subtype_mode_with_locality env trace r1 r2)
           ~with_:(function
             | Crossing_failed_with_locality _ ->
-              Subtype
-                (Subtype.error
-                   ~trace:(expand_subtype_trace env (List.rev trace))
-                   ~unification_trace:[])
+              subtype_error ~env ~trace ~unification_trace:[]
             | e -> e);
         subtype_rec
           env
@@ -8686,11 +8682,11 @@ let rec subtype_rec env trace t1 t2 cstrs =
 
 and subtype_labeled_list env trace labeled_tl1 labeled_tl2 cstrs =
   if 0 <> List.compare_lengths labeled_tl1 labeled_tl2 then
-    subtype_error ~env ~trace ~unification_trace:[];
+    raise_subtype_error ~env ~trace ~unification_trace:[];
   List.fold_left2
     (fun cstrs (label1, ty1) (label2, ty2) ->
       if not (Option.equal String.equal label1 label2) then
-        subtype_error ~env ~trace ~unification_trace:[];
+        raise_subtype_error ~env ~trace ~unification_trace:[];
       subtype_rec
         env
         (Subtype.Diff { got = ty1; expected = ty2 } :: trace)
@@ -8794,7 +8790,7 @@ and subtype_row env trace row1 row2 cstrs =
           | Rabsent, _ -> cstrs
           | Rpresent None, Rpresent (Some _)
           | Rpresent (Some _), Rpresent None ->
-              subtype_error ~env ~trace
+              raise_subtype_error ~env ~trace
                 ~unification_trace:[Variant (Incompatible_types_for l)]
           | _ ->
               raise Exit)
@@ -8840,7 +8836,7 @@ let subtype env ty1 ty2 =
       List.iter
         (function (trace0, t1, t2, pairs) ->
            try unify_pairs env t1 t2 pairs with Unify {trace} ->
-           subtype_error
+           raise_subtype_error
              ~env
              ~trace:trace0
              ~unification_trace:(List.tl trace))
