@@ -133,7 +133,7 @@ type continuation_context =
        be specialized, or whether there are reasons why it could not (or rather
        why it would not be beneficial) *)
     join_analysis : Apply_cont_rewrite_id.t Join_analysis.t option;
-    (* Analysis from the latest join point. *)
+    (* Analysis since the start of this continuation. *)
     lifting_analysis : lifting_analysis
   }
 
