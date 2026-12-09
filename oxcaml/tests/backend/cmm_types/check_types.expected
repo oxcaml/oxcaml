@@ -1,0 +1,432 @@
+a heap value joined with a pointer outside the heap is not a value:
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the result of the function has type addr but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value joined with a naked integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       two branches of one control flow construct have the incompatible types val and int.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a tagged integer joined with a naked integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       two branches of one control flow construct have the incompatible types val[tagged_int] and int.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value joined with a code pointer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       two branches of one control flow construct have the incompatible types val and code_pointer.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer joined with a pointer outside the heap:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       two branches of one control flow construct have the incompatible types int and out_of_heap_data_pointer.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a pointer outside the heap used as a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 7 has type out_of_heap_data_pointer but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a pointer outside the heap used as a static block:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 8 has type out_of_heap_data_pointer but type val[ooh_block] was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an address used as a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 9 has type addr but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a heap value used as a pointer outside the heap:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 10 has type val[heap_block] but type out_of_heap_data_pointer was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an address used as a pointer outside the heap:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 11 has type addr but type out_of_heap_data_pointer was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer used as a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 12 has type int but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer used as a tagged integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 13 has type int but type val[tagged_int] was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a tagged integer used as a naked integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 14 has type val[tagged_int] but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer used as an address:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [load_mut int] has type int but type addr was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a code pointer used as a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 15 has type code_pointer but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer cast to a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a word is cast to type val, which may point into the heap.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer cast to a heap value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a word is cast to type val[heap_block], which may point into the heap.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a pointer outside the heap cast to a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a word is cast to type val, which may point into the heap.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value cast to a pointer outside the heap:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a word of type val is cast to type out_of_heap_data_pointer.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer cast to an address:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a word is cast to type addr, which may point into the heap.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a raise cast to a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a word is cast to type val, which may point into the heap.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+tagged integers are added without a cast:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [+] has type val[tagged_int] but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an offset added to a heap value is not a pointer outside the heap:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the result of the function has type addr but type out_of_heap_data_pointer was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value is compared with a naked integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a word of type val is compared with one of type int.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an offset added to a value that is projected as a static block is not a pointer outside the heap:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the result of the function has type addr but type out_of_heap_data_pointer was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer is a field of a block that the GC scans:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 3 of the operation [alloc] has type int but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer is a field in the scannable prefix of a mixed block:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [alloc] has type int but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a block has fewer fields than its header says:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the header of a new block gives it 2 words but its fields occupy 1.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a block has more fields than its header says:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the header of a new block gives it 2 words but its fields occupy 3.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+the scannable prefix of a mixed block is longer than the block:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the header of a new block gives it 1 words but tells the GC to scan 2.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value is a field after the scannable prefix of a mixed block:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 3 of the operation [alloc] has type val but the GC does not scan this field of the new block.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value is a field of a block that the GC does not scan:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [alloc] has type val but the GC does not scan this field of the new block.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an address is a field of a block that the GC does not scan:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [alloc] has type addr but the GC does not scan this field of the new block.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+the header of a boxed float says that the GC scans its field:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the header of a new block of unboxed fields tells the GC to scan it.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a boxed float has more fields than its header says:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the header of a new block gives it 1 words but its fields occupy 2.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value is the payload of a boxed integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 3 of the operation [alloc] has type val but the GC does not scan this field of the new block.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer is a field of a closure whose header is that of a block of values:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 3 of the operation [alloc] has type int but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a pair of values is the two fields of a mixed block:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       word 2 of argument 2 of the operation [alloc] has type val but the GC does not scan this field of the new block.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value and a naked integer are the two fields of a block:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       word 2 of argument 2 of the operation [alloc] has type int but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value is the third word of a field that the GC does not scan:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       word 3 of argument 2 of the operation [alloc] has type val but the GC does not scan this field of the new block.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a block has an infix header:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the header of a new block is an infix header.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value is a field of a continuation:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 3 of the operation [alloc] has type val but the GC does not scan this field of the new block.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a closure has the header of a continuation:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a new block has the header of a continuation, but not the kind, the size or the allocation mode of one.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a continuation has one field:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a new block has the header of a continuation, but not the kind, the size or the allocation mode of one.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a continuation is allocated in a local region:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a new block has the header of a continuation, but not the kind, the size or the allocation mode of one.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a naked integer is the field of a forwarding block whose header says that the GC does not scan it:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a new block has the header of a lazy or forwarding block, but not exactly one field, which the GC scans.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a forwarding block has two fields:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a new block has the header of a lazy or forwarding block, but not exactly one field, which the GC scans.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a lazy block has two fields:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       a new block has the header of a lazy or forwarding block, but not exactly one field, which the GC scans.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a tagged integer is added to the contents of an atomic:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the operation [atomic xadd] does arithmetic on a value.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a raise passes a value to a handler that takes a naked integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [raise_notrace] has type val but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a raise passes a naked integer to a handler that takes a value:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [raise_notrace] has type int but type val was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a raise passes no argument to a handler that takes one:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the operation [raise_notrace] expects 2 arguments but is given 1.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a raise passes two arguments to a handler that takes one:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the operation [raise_notrace] expects 2 arguments but is given 3.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+a value joined with a naked integer, in a function with a location:
+
+File "located.ml", line 1:
+Error: In the Cmm of the function f,
+       two branches of one control flow construct have the incompatible types val and int.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+accepted: 40
