@@ -31,10 +31,11 @@ module F = struct
 
   let check_env_rule =
     let message =
-      "ERROR: OXCAML_CLANG environment variable not set.\n\
+      "ERROR: OXCAML_LLVM_BIN_DIR environment variable not set.\n\
        Llvmize tests require a custom LLVM build.\n\
-       Please set OXCAML_CLANG to the path of your custom Clang binary.\n\
-       Example: export OXCAML_CLANG=/path/to/custom/clang\n"
+       Please set OXCAML_LLVM_BIN_DIR to the bin directory of your custom LLVM \
+       build.\n\
+       Example: export OXCAML_LLVM_BIN_DIR=/path/to/custom/llvm/bin\n"
     in
     asprintf
       {|(rule
@@ -134,14 +135,14 @@ let print_rule ~extra_subst ~buf rule_template =
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (<> %{env:OXCAML_CLANG=} "")))|}
+   (<> %{env:OXCAML_LLVM_BIN_DIR=} "")))|}
   in
   let enabled_if_without_llvm =
     {|(enabled_if
   (and
    (= %{context_name} "main")
    (= %{architecture} "amd64")
-   (= %{env:OXCAML_CLANG=} "")))|}
+   (= %{env:OXCAML_LLVM_BIN_DIR=} "")))|}
   in
   (* Prioritise [extra_subst] *)
   let subst label =
@@ -154,15 +155,15 @@ let print_rule ~extra_subst ~buf rule_template =
       | "ocamlopt" -> "%{bin:ocamlopt.opt}"
       | "enabled_if" -> enabled_if
       | "enabled_if_without_llvm" -> enabled_if_without_llvm
-      | "llvm_path" -> "%{env:OXCAML_CLANG=}"
+      | "llvm_path" -> "%{env:OXCAML_LLVM_BIN_DIR=}"
       | "llvm_flags" ->
         (* We pass -dno-asm-comments to avoid printing flaky identifiers in Cfg
            instructions *)
         (* CR yusumez: remove -disable-poll-insertion once we can emit poll
            insertions *)
         (* CR yusumez: find a better way to detect LLVM_PATH *)
-        "-llvm-backend -llvm-path %{env:OXCAML_CLANG=} -dno-asm-comments \
-         -disable-poll-insertion"
+        "-llvm-backend -llvm-path %{env:OXCAML_LLVM_BIN_DIR=} \
+         -dno-asm-comments -disable-poll-insertion"
       | "common_flags" ->
         "-g -O3 -no-flambda2-simplify-stubs -opaque -S -dump-into-file -dcmm \
          -dcfg -dlinear"
