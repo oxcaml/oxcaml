@@ -557,11 +557,11 @@ let rec place_lifted_constants_if_used ~uacc ~body = function
     in
     place_lifted_constants_if_used ~uacc ~body other_lifted_constants
 
-let place_required_lifted_constants ~at_unit_toplevel ~bound_names body uacc =
+let place_required_lifted_constants ~bound_names body uacc =
   (* Determine which lifted constants need to be placed based on the names being
      bound. *)
   let uacc, lifted_constants_to_place =
-    UA.pop_lifted_constants_for_placement ~at_unit_toplevel ~bound_names uacc
+    UA.pop_lifted_constants_for_placement ~bound_names uacc
   in
   place_lifted_constants_if_used ~uacc ~body lifted_constants_to_place
 

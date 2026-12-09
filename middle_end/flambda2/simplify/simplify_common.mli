@@ -177,7 +177,6 @@ val add_symbol_projection :
   Downwards_acc.t
 
 val place_required_lifted_constants :
-  at_unit_toplevel:bool ->
   bound_names:Name_occurrences.t ->
   Rebuilt_expr.t ->
   Upwards_acc.t ->

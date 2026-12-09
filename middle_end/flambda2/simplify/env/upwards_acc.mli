@@ -50,10 +50,7 @@ val fold_lifted_constants :
 
 (** Return the sorted lifted constants for placement. *)
 val pop_lifted_constants_for_placement :
-  at_unit_toplevel:bool ->
-  bound_names:Name_occurrences.t ->
-  t ->
-  t * Lifted_constant.t list
+  bound_names:Name_occurrences.t -> t -> t * Lifted_constant.t list
 
 (** Return all lifted constants from the accumulator, as well as a new
     accumulator without these constants. Raises a fatal error if called when not

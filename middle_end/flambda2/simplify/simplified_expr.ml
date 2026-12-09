@@ -48,7 +48,6 @@ and simplified_lets_and_let_conts =
 and simplified_defining_expr =
   { bindings_to_place : Simplified_named.binding_to_place list;
     removed_operations : Removed_operations.t;
-    at_unit_toplevel : bool;
     rewrite_id : Named_rewrite_id.t
   }
 
@@ -75,8 +74,7 @@ and simplified_handlers_group =
       }
 
 and simplified_let_cont_handlers =
-  { at_unit_toplevel : bool;
-    handlers_from_the_outside_to_the_inside : simplified_handlers_group list;
+  { handlers_from_the_outside_to_the_inside : simplified_handlers_group list;
     original_invariant_params : Bound_parameters.t;
     invariant_extra_params : Bound_parameters.t
   }
@@ -147,11 +145,6 @@ and print_rewrite_id_exn ppf id =
   Format.fprintf ppf "%t<exn:%a>%t" Flambda_colours.elide
     Apply_cont_rewrite_id.print id Flambda_colours.pop
 
-and print_toplevel ppf toplevel =
-  if toplevel
-  then Format.fprintf ppf "%t{top}%t" Flambda_colours.elide Flambda_colours.pop
-  else ()
-
 and print_removed_operations ppf removed_operations =
   if not (print_conf_removed_operations ())
   then ()
@@ -167,12 +160,10 @@ and print_lets_and_let_conts ~ctx ppf = function
     print_let_cont ~ctx ppf ~body let_cont
 
 and print_let_expr ~ctx ~body ppf
-    { bindings_to_place; at_unit_toplevel; removed_operations = _; rewrite_id }
-    =
-  Format.fprintf ppf "@[<hv 2>let%a%a@ %a@;<1 -2>in@]@\n"
+    { bindings_to_place; removed_operations = _; rewrite_id } =
+  Format.fprintf ppf "@[<hv 2>let%a@ %a@;<1 -2>in@]@\n"
     (print_elide Named_rewrite_id.print)
-    rewrite_id print_toplevel at_unit_toplevel print_bindings_to_place
-    bindings_to_place;
+    rewrite_id print_bindings_to_place bindings_to_place;
   print_lets_and_let_conts ~ctx ppf body
 
 and print_bindings_to_place ppf = function
@@ -203,13 +194,11 @@ and print_bound_pattern ppf bound_pattern =
     Flambda_colours.pop
 
 and print_let_cont ~ctx ~body ppf
-    { at_unit_toplevel;
-      handlers_from_the_outside_to_the_inside = handlers;
+    { handlers_from_the_outside_to_the_inside = handlers;
       original_invariant_params;
       invariant_extra_params
     } =
-  Format.fprintf ppf "@[<hv 2>let_cont%a@ %a@;<1 -2>in@]@\n" print_toplevel
-    at_unit_toplevel
+  Format.fprintf ppf "@[<hv 2>let_cont@ %a@;<1 -2>in@]@\n"
     (print_handlers ~ctx ~original_invariant_params ~invariant_extra_params)
     handlers;
   print_lets_and_let_conts ~ctx ppf body
@@ -385,12 +374,11 @@ let notify_removed ~operation t =
 
 let mark_as_cold t = if t.is_cold then t else { t with is_cold = true }
 
-let simplified_let ~at_unit_toplevel ~bindings_to_place ~removed_operations
-    ~rewrite_id t =
+let simplified_let ~bindings_to_place ~removed_operations ~rewrite_id t =
   { t with
     simplified_lets_and_let_conts =
       Simplified_let
-        ( { at_unit_toplevel; bindings_to_place; removed_operations; rewrite_id },
+        ( { bindings_to_place; removed_operations; rewrite_id },
           t.simplified_lets_and_let_conts )
   }
 
