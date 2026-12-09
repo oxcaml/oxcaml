@@ -203,7 +203,13 @@ val without_cmis : 'a t -> ('b -> 'c) -> 'b -> 'c
 val import_crcs : 'a t -> source:filepath ->
   Import_info.Intf.t array -> unit
 
-(* Return the set of compilation units imported, with their CRC *)
+(* Return the compilation units imported by this compilation: those whose
+   interface it read or wrote, with their CRC, and those it only referred to
+   without reading their interface (e.g. through a module alias), without a
+   CRC. Units whose CRC was only learned from another interface are not
+   listed, except this unit's parameters and the units of the incomplete
+   instances recorded for substitution in the .cmi; the CRCs of all units are
+   still checked for consistency when learned. *)
 val imports : 'a t -> Import_info.Intf.t list
 
 (* Require that the provided interface will be available at quotation
