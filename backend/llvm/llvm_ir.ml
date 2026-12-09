@@ -154,21 +154,21 @@ module Type = struct
 
   let _token = Token
 
-  let of_machtype_component (c : Cmm.machtype_component) =
+  let of_reg_type (c : Reg_type.t) =
     match c with
-    | Int -> i64
-    | Val -> val_ptr
-    | Addr ->
+    | Bits64 -> i64
+    | Gc_root -> val_ptr
+    | Derived_heap_pointer ->
       val_ptr
-      (* We interpret [Addr]s as [val_ptr]s to let the RS4GC pass in LLVM to
-         handle derived pointers for us. *)
+      (* We interpret [Derived_heap_pointer]s as [val_ptr]s to let the RS4GC
+         pass in LLVM to handle derived pointers for us. *)
     | Static_block | Code_pointer | Out_of_heap_data_pointer -> ptr
     | Float -> double
     | Float32 -> float
-    | Vec128 | Vec256 | Vec512 | Mask | Valx2 ->
-      fail_msg ~name:"Type.of_machtype_component" "not_implemented"
+    | Vec128 | Vec256 | Vec512 | Mask | Gc_rootx2 ->
+      fail_msg ~name:"Type.of_reg_type" "not_implemented"
 
-  let of_reg (reg : Reg.t) = of_machtype_component reg.typ
+  let of_reg (reg : Reg.t) = of_reg_type reg.typ
 
   let of_float_width (width : Cmm.float_width) =
     match width with Float64 -> Double | Float32 -> Float

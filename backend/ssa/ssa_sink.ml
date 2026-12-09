@@ -62,7 +62,7 @@ let has_gc_root_arg (op : finished Instruction.op_data) : bool =
   Array.exists
     (fun arg ->
       match Value.typ arg with
-      | Val | Valx2 -> true
+      | Val -> true
       | Addr | Int | Static_block | Code_pointer | Out_of_heap_data_pointer
       | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
         false)

@@ -28,7 +28,7 @@ module Location : sig
 
   val to_loc_lossy : t -> Reg.location
 
-  val print : Cmm.machtype_component -> Format.formatter -> t -> unit
+  val print : Reg_type.t -> Format.formatter -> t -> unit
 
   val compare : t -> t -> int
 
@@ -142,7 +142,7 @@ end = struct
       Some
         (Stack
            (Stack.of_stack_loc
-              ~stack_class:(Stack_class.of_machtype reg.Reg.typ)
+              ~stack_class:(Stack_class.of_reg_type reg.Reg.typ)
               stack))
 
   let of_reg_exn reg = of_reg reg |> Option.get
@@ -238,7 +238,7 @@ module Register : sig
 
   val print : Format.formatter -> t -> unit
 
-  val typ : t -> Cmm.machtype_component
+  val typ : t -> Reg_type.t
 
   module Set : Set.S with type elt = t
 
@@ -249,7 +249,7 @@ end = struct
       { name : Reg.Name.t;
         stamp : Reg.Stamp.t;
         preassigned : bool;
-        typ : Cmm.machtype_component
+        typ : Reg_type.t
       }
   end
 
@@ -642,7 +642,7 @@ end = struct
      execution.
 
      - Same value: [reg] is the source's result, or is reached from it through
-     moves between registers of the same machtype.
+     moves between registers of the same type.
 
      - Safe load placement: the source load's original block strictly dominates
      [instr]'s block, so the copy does not introduce a speculative load.
@@ -738,8 +738,8 @@ end = struct
                arg = [| move_arg |];
                res = [| move_res |]
              }
-           when Cmm.equal_machtype_component (Register.typ move_arg)
-                  (Register.typ move_res) ->
+           when Reg_type.equal (Register.typ move_arg) (Register.typ move_res)
+           ->
            let (_ : Register.t) =
              check_chain ~visited:(stamp :: visited)
                (stamp_of ~what:"register" move_arg)

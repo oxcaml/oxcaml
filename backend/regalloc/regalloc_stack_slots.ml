@@ -34,7 +34,7 @@ let[@inline] get_or_create t reg =
   | Some slot -> slot
   | None ->
     let res =
-      get_and_incr t ~stack_class:(Stack_class.of_machtype reg.Reg.typ)
+      get_and_incr t ~stack_class:(Stack_class.of_reg_type reg.Reg.typ)
     in
     Reg.Tbl.replace t.stack_slots reg res;
     res
@@ -158,7 +158,7 @@ with type slots := t = struct
 
   let visit_reg (t : t) (point : Point.t) (reg : Reg.t) : unit =
     apply_reg_stack_local reg ~f:(fun slot_index ->
-        let stack_class = Stack_class.of_machtype reg.typ in
+        let stack_class = Stack_class.of_reg_type reg.typ in
         let interval = (Stack_class.Tbl.find t stack_class).(slot_index) in
         if interval.start == Point.dummy then interval.start <- point;
         interval.end_ <- point)
@@ -325,7 +325,7 @@ let remove_unused_slots (t : t) (cfg_with_infos : Cfg_with_infos.t) : unit =
     Array.iter regs ~f:(fun (reg : Reg.t) ->
         apply_reg_stack_local reg ~f:(fun slot_index ->
             let used_in_class =
-              Stack_class.Tbl.find used (Stack_class.of_machtype reg.typ)
+              Stack_class.Tbl.find used (Stack_class.of_reg_type reg.typ)
             in
             used_in_class.(slot_index) <- true))
   in
@@ -355,7 +355,7 @@ let remove_unused_slots (t : t) (cfg_with_infos : Cfg_with_infos.t) : unit =
               else -1))
     in
     let new_index_of (reg : Reg.t) (slot_index : int) : int =
-      let stack_class = Stack_class.of_machtype reg.typ in
+      let stack_class = Stack_class.of_reg_type reg.typ in
       (Stack_class.Tbl.find renumbering stack_class).(slot_index)
     in
     List.iter (Reg.all_relocatable_regs ()) ~f:(fun (reg : Reg.t) ->
@@ -365,7 +365,7 @@ let remove_unused_slots (t : t) (cfg_with_infos : Cfg_with_infos.t) : unit =
             then
               Format.eprintf "slot %d of %a (class %a) ~> %d\n%!" slot_index
                 Printreg.reg reg Stack_class.print
-                (Stack_class.of_machtype reg.typ)
+                (Stack_class.of_reg_type reg.typ)
                 new_index;
             if new_index < 0
             then Reg.set_loc reg Unknown
@@ -409,7 +409,7 @@ let optimize (t : t) (cfg_with_infos : Cfg_with_infos.t) : unit =
       let max_bucket_indices = Stack_class.Tbl.make (-1) in
       List.iter (Reg.all_relocatable_regs ()) ~f:(fun (reg : Reg.t) ->
           apply_reg_stack_local reg ~f:(fun slot_index ->
-              let stack_class = Stack_class.of_machtype reg.typ in
+              let stack_class = Stack_class.of_reg_type reg.typ in
               match Buckets.find_bucket buckets ~stack_class ~slot_index with
               | None ->
                 fatal "slot %d (stack_class=%a) is not in any of the buckets"

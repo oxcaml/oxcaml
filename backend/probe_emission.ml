@@ -127,13 +127,13 @@ let emit_probe_notes0 () =
         match arg.loc with
         | Stack s ->
           Printf.sprintf "%d(%%rsp)"
-            (slot_offset s (Stack_class.of_machtype arg.Reg.typ))
+            (slot_offset s (Stack_class.of_reg_type arg.Reg.typ))
         | Reg reg -> Regs.register_name arg.Reg.typ reg
         | Unknown ->
           Misc.fatal_errorf "Cannot create probe: illegal argument: %a"
             Printreg.reg arg
       in
-      Printf.sprintf "%d@%s" (Select_utils.size_component arg.Reg.typ) arg_name
+      Printf.sprintf "%d@%s" (Select_utils.size_reg_type arg.Reg.typ) arg_name
     in
     let probe_name = p.probe_name in
     let enabled_at_init = p.probe_enabled_at_init in

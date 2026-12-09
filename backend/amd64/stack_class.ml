@@ -56,12 +56,12 @@ module T = struct
     | Vector256 -> 32
     | Vector512 -> 64
 
-  let of_machtype : Cmm.machtype_component -> t = function
-    | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-    | Mask ->
+  let of_reg_type : Reg_type.t -> t = function
+    | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+    | Out_of_heap_data_pointer | Mask ->
       Int64
     | Float | Float32 -> Float64
-    | Vec128 | Valx2 -> Vector128
+    | Vec128 | Gc_rootx2 -> Vector128
     | Vec256 -> Vector256
     | Vec512 -> Vector512
 end

@@ -199,7 +199,7 @@ let blockers_of_args (args : value array) =
   Array.fold_left
     (fun blockers (arg : value) : blockers ->
       match Value.typ arg with
-      | Val | Valx2 -> { blockers with end_region = true }
+      | Val -> { blockers with end_region = true }
       | Addr -> { blockers with gc = true }
       | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
       | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
@@ -454,8 +454,8 @@ let convert_block (env : env) (block : block) : Cfg.basic_block =
       | Op ({ id; op; args; dbg; typ; usage_count = _; name } as operation) ->
         let regs =
           match name with
-          | None -> Reg.createv typ
-          | Some name -> Reg.createv_with_id ~id:name typ
+          | None -> Select_utils.create_regs typ
+          | Some name -> Select_utils.create_regs_with_id ~id:name typ
         in
         Instruction.Id.Tbl.replace env.op_regs id regs;
         if
@@ -595,7 +595,7 @@ let convert_block (env : env) (block : block) : Cfg.basic_block =
       let virt_args = Array.map (get_reg env) args in
       let ocaml_call (call_op : Cfg_intf.S.func_call_operation) =
         let loc_arg, loc_res, _stack_ofs =
-          move_to_call_arg_locs body call_op virt_args Cmm.typ_void
+          move_to_call_arg_locs body call_op virt_args [||]
         in
         make_instr (Cfg.Call_no_return call_op) loc_arg loc_res dbg
       in
@@ -609,7 +609,7 @@ let convert_block (env : env) (block : block) : Cfg.basic_block =
         make_instr
           (Cfg.External_call_no_return { ext with stack_ofs; stack_align })
           loc_arg
-          (Proc.loc_external_results ty_res)
+          (Proc.loc_external_results (Reg_type.of_cmm_machtype ty_res))
           dbg
       | Probe _ ->
         Misc.fatal_error
@@ -739,7 +739,7 @@ let allocate_block_labels_and_param_regs env =
       Block.Tbl.replace env.block_params_regs block
         (Block.params block
         |> Array.map (fun param ->
-            let typ = Value.typ param in
+            let typ = Reg_type.of_cmm_component (Value.typ param) in
             match Value.name param with
             | None -> Reg.create typ
             | Some name -> Reg.create_with_id ~id:name typ)))

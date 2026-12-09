@@ -1,5 +1,5 @@
-(* Test that spilled registers of type [Valx2] are correctly registered with the
-   GC.
+(* Test that spilled registers of type [Gc_rootx2] are correctly registered with
+   the GC.
 
    Need at least 16 registers of 128 bit to trigger the spill on amd64.
 
