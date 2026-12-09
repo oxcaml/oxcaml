@@ -655,9 +655,11 @@ val enter_jkind:
   scope:int -> string -> jkind_declaration -> t -> Ident.t * t
 
 (* Same as [add_signature] but refreshes (new stamp) and rescopes bound idents
-   in the process. *)
+   in the process. [container_loc] is the location of the structure at [mode]
+   that contains the items. *)
 val enter_signature: ?mod_shape:Shape.t -> scope:int -> signature ->
-  ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> t -> signature * t
+  ?mode:(Mode.allowed * 'r) Mode.With_regionality.t ->
+  ?container_loc:Location.t -> t -> signature * t
 
 (* Same as [enter_signature] but also extends the shape map ([parent_shape])
    with all the the items from the signature, their shape being a projection
@@ -668,6 +670,7 @@ val enter_signature_and_shape:
   Shape.t ->
   signature ->
   ?mode:(Mode.allowed * 'r) Mode.With_regionality.t ->
+  ?container_loc:Location.t ->
   t ->
   signature * Shape.Map.t * t
 

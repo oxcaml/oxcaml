@@ -151,7 +151,6 @@ Error: The value "f" is "nonportable"
          which is expected to be "portable".
 |}]
 
-(* CR-soon zqian: the following is missing the hint that [f] is in [M]. *)
 module F (M : S) = struct
     include M
     let (foo @ portable) () = f ()
@@ -161,12 +160,13 @@ Line 3, characters 30-31:
 3 |     let (foo @ portable) () = f ()
                                   ^
 Error: The value "f" is "nonportable"
-       but is expected to be "portable"
+         because it is the value "f" in the structure at line 2, characters 12-13
+         which is "nonportable".
+       However, the value "f" highlighted is expected to be "portable"
          because it is used inside the function at line 3, characters 25-34
          which is expected to be "portable".
 |}]
 
-(* CR-soon zqian: the following is missing the hint that [N] is in [M]. *)
 module F (M : S) = struct
     include M
     let (foo @ portable) () = N.g ()
@@ -177,8 +177,26 @@ Line 3, characters 30-33:
                                   ^^^
 Error: The value "N.g" is "nonportable"
          because it is the value "g" in the structure at line 3, characters 30-31
+         which is "nonportable"
+         because it is the module "N" in the structure at line 2, characters 12-13
          which is "nonportable".
        However, the value "N.g" highlighted is expected to be "portable"
          because it is used inside the function at line 3, characters 25-36
+         which is expected to be "portable".
+|}]
+
+module F (M : S) (G : S -> S) = struct
+    open G(M)
+    let (foo @ portable) () = f ()
+end
+[%%expect{|
+Line 3, characters 30-31:
+3 |     let (foo @ portable) () = f ()
+                                  ^
+Error: The value "f" is "nonportable"
+         because it is the value "f" in the structure at line 2, characters 9-13
+         which is "nonportable".
+       However, the value "f" highlighted is expected to be "portable"
+         because it is used inside the function at line 3, characters 25-34
          which is expected to be "portable".
 |}]
