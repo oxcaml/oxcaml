@@ -110,7 +110,7 @@ Conversions between smallints and other integers go through ints (e.g. `caml_int
 ## Void parameters
 Flambda erases void parameters and arguments. Native code still counts them in the arity of closures and of generic applications, but the only arity that `js_of_ocaml` and `wasm_of_ocaml` know is the number of values passed.
 So a parameter of a function (or an argument of a call to a closure) whose components are all void is passed as a placeholder (unit) in JSIR: otherwise, a partial application that stops before a void argument could not be told apart from a full one.
-Parameters with a non-void component, such as `#(int * void)`, and the arguments of `external`s get no placeholder.
+Parameters with a non-void component, such as `#(int * void)`, and the arguments of `external`s get no placeholder (see [External stub behaviour](#external-stub-behaviour)).
 
 ## Block indices
 JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
@@ -142,9 +142,10 @@ The following are not yet supported in JSIR translation, and will raise an excep
 
 ## External stub behaviour
 For `external` declarations containing both bytecode and native names, the JSIR pass uses the **bytecode** name for most cases, and such JavaScript stubs are compatible with the existing `js_of_ocaml` stubs.
-However, when **unboxed products** are involved (as arguments or return type), we instead use the **native** name. In this case, we use a slightly different convention to that of both existing JS/bytecode stubs and native C stubs:
+However, when **unboxed products** or **void** are involved (as arguments or return type), we instead use the **native** name. In this case, we use a slightly different convention to that of both existing JS/bytecode stubs and native C stubs:
 - Suppose an `external` takes an unboxed product, e.g. `[#(int * int)]`. In bytecode, this is passed as a single argument, containing a pointer to a pair; however, in JSIR, this will be passed as two arguments, in the same way as for native compilation.
 - If the return type for an external is a nested unboxed product such as `[#(#(int * int) * int)]`, bytecode stubs need to return a nested tuple, while JSIR stubs need to return a single flat (i.e. non-nested) tuple containing the unarised arguments. Unlike the parameter passing case above, this is different from native code compilation, where multiple return values are supported to some extent.
+- A void argument of an `external` is passed as unit in bytecode; in JSIR, it is not passed at all, in the same way as for native compilation. The result of a stub that returns void is ignored.
 - `[@untagged]` and `[@unboxed]` on externals are irrelevant for what JS stubs should look like, since there is no tagging in JSIR and naked integers look just like boxed ones.
 
 ## Optimisation hints
