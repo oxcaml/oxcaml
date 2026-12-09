@@ -25,16 +25,17 @@ let $first_const_0 = Block 0 () in
 (let code size(13)
        get_pair_0 (a : product array, i : imm tagged)
          my_closure &my_alloc_region my_depth
-         : val * float =
+         : val? * float =
    let next_depth = rec_info (succ my_depth) in
    let prim = %int_barith.mul (i, 2) in
    let prim_1 = %int_barith.mul (i, 2) in
    let prim_2 = %int_barith.add (prim_1, 1) in
    let Parrayrefu_unboxed0 =
-     %array_load.[gc_ign, `float`].load[gc_ign].mut (a, prim)
+     %array_load.[`tagged_int|null`, `float`].load[`tagged_int|null`].mut
+       (a, prim)
    in
    let Parrayrefu_unboxed1 =
-     %array_load.[gc_ign, `float`].load[`float`].mut (a, prim_2)
+     %array_load.[`tagged_int|null`, `float`].load[`float`].mut (a, prim_2)
    in
    goto ret (Parrayrefu_unboxed0, Parrayrefu_unboxed1)
  in
@@ -44,10 +45,15 @@ let $first_const_0 = Block 0 () in
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let prim = %int_barith.mul (i, 2) in
-   let seq = %array_set.[values, values].set[value] (a, prim, x_unboxed0) in
+   let seq =
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set (a, prim, x_unboxed0)
+   in
    let prim_1 = %int_barith.mul (i, 2) in
    let prim_2 = %int_barith.add (prim_1, 1) in
-   let seq_1 = %array_set.[values, values].set[value] (a, prim_2, x_unboxed1)
+   let seq_1 =
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set (a, prim_2, x_unboxed1)
    in
    goto ret (0)
  in
@@ -59,12 +65,16 @@ let $first_const_0 = Block 0 () in
    let next_depth = rec_info (succ my_depth) in
    let prim = %int_barith.mul (i, 2) in
    let seq =
-     %array_set.[values, values].set[value, lassign] (a, prim, x_unboxed0)
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set[lassign]
+       (a, prim, x_unboxed0)
    in
    let prim_1 = %int_barith.mul (i, 2) in
    let prim_2 = %int_barith.add (prim_1, 1) in
    let seq_1 =
-     %array_set.[values, values].set[value, lassign] (a, prim_2, x_unboxed1)
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set[lassign]
+       (a, prim_2, x_unboxed1)
    in
    goto ret (0)
  in
@@ -73,7 +83,7 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
-   let Parraysetu = %array_set.set[value, lassign] (a, i, x) in
+   let Parraysetu = %array_set.set[lassign] (a, i, x) in
    goto ret (Parraysetu)
  in
  let code size(3)
@@ -81,7 +91,9 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : vec128 =
    let next_depth = rec_info (succ my_depth) in
-   let Pint_array_load_vec = %array_load.`imm`.load[`vec128`].mut (a, i) in
+   let Pint_array_load_vec =
+     %array_load.`tagged_int|null`.load[`vec128`].mut (a, i)
+   in
    goto ret (Pint_array_load_vec)
  in
  let code size(7)
@@ -89,7 +101,9 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
-   let prim = %array_length.[[gc_ign, `float`], gc_ign] (a) in
+   let prim =
+     %array_length.[[`tagged_int|null`, `float`], `tagged_int|null`] (a)
+   in
    let Parraylength = %int_barith.div (prim, 3) in
    goto ret (Parraylength)
  in
@@ -98,7 +112,7 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
-   let Parraysetu = %array_set.set[value, init] (a, i, x) in
+   let Parraysetu = %array_set.set[init] (a, i, x) in
    goto ret (Parraysetu)
  in
  let get_pair = closure get_pair_0 @get_pair &toplevel in

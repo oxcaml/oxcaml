@@ -1,0 +1,9 @@
+Array_load: one key
+Array_load from an array of unboxed products of values: one key
+Array_load from an array of unboxed products with floats: one key
+Array_load of a vector: one key
+Array_length: one key
+Make_array: one key
+Make_array of unboxed products: two keys
+Key of a vector load: the GC can ignore the array
+Key of a load from an array of unboxed products with floats: the GC can ignore the array

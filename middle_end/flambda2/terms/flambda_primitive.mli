@@ -52,13 +52,9 @@ end
 
 module Array_kind : sig
   type t =
-    | Immediates  (** An array consisting only of immediate values. *)
-    | Gc_ignorable_values
-        (** An array consisting of [value]-kind elements that the GC may ignore.
-        *)
-    | Values
-        (** An array consisting of elements of kind [value]. With the float
-            array optimisation enabled, such elements must never be [float]s. *)
+    | Values of Scannable.Class.t
+        (** An array whose elements are values of the given class. The array is
+            never a flat float array. *)
     | Naked_floats
         (** An array consisting of naked floats, represented using
             [Double_array_tag]. *)
@@ -105,15 +101,13 @@ module Init_or_assign : sig
   val to_lambda : t -> Lambda.initialization_or_assignment
 end
 
+(** What a load reads from the slot of the array that it selects. For an array
+    of unboxed products, that slot is one component of an element. *)
 module Array_load_kind : sig
   type t =
-    | Immediates  (** An array consisting only of immediate values. *)
-    | Gc_ignorable_values
-        (** An array consisting of [value]-kind elements that the GC may ignore.
-        *)
-    | Values
-        (** An array consisting of elements of kind [value]. With the float
-            array optimisation enabled, such elements must never be [float]s. *)
+    | Values of Scannable.Class.t
+        (** The slot holds a value of the given class. The array is never a flat
+            float array. *)
     | Naked_floats
         (** An array consisting of naked floats, represented using
             [Double_array_tag]. *)
@@ -136,14 +130,18 @@ module Array_load_kind : sig
   val kind_of_loaded_value : t -> Flambda_kind.With_subkind.t
 end
 
+(** What a store writes to the slot of the array that it selects. For an array
+    of unboxed products, that slot is one component of an element. *)
 module Array_set_kind : sig
   type t =
-    | Immediates  (** An array consisting only of immediate values. *)
-    | Gc_ignorable_values
-        (** An array of [value]-kind elements that the GC may ignore. *)
-    | Values of Init_or_assign.t
-        (** An array consisting of elements of kind [value]. With the float
-            array optimisation enabled, such elements must never be [float]s. *)
+    | Values of Scannable.Class.t * Init_or_assign.t
+        (** The slot holds values of the given class: both the value that the
+            store overwrites and the new one are of that class. The array is
+            never a flat float array.
+
+            The store needs no write barrier if the GC can ignore the class, in
+            which case the [Init_or_assign.t] does not affect the code
+            generated. *)
     | Naked_floats
         (** An array consisting of naked floats, represented using
             [Double_array_tag]. *)
@@ -183,7 +181,7 @@ end
 
 module Duplicate_array_kind : sig
   type t =
-    | Immediates
+    | Tagged_ints
     | Values
     | Naked_floats of { length : Target_ocaml_int.t option }
     | Naked_float32s of { length : Target_ocaml_int.t option }

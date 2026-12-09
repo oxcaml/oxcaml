@@ -40,3 +40,49 @@
  (instrumentation (backend bisect_ppx))
  (modules datalog)
  (libraries flambda2_datalog))
+
+(rule
+ (target cse_array_class.output)
+ (deps cse_array_class.exe)
+ (action
+  (with-stderr-to
+   %{target}
+   (run %{deps}))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff cse_array_class.expected cse_array_class.output)))
+
+(executable
+ (name cse_array_class)
+ (modes native)
+ (instrumentation (backend bisect_ppx))
+ (modules cse_array_class)
+ (libraries
+  ocamloptcomp ocamlfrontend
+  flambda2_bound_identifiers flambda2_identifiers flambda2_kinds
+  flambda2_term_basics flambda2_terms))
+
+(rule
+ (target to_cmm_array_vectors.output)
+ (deps to_cmm_array_vectors.exe)
+ (action
+  (with-stderr-to
+   %{target}
+   (run %{deps}))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff to_cmm_array_vectors.expected to_cmm_array_vectors.output)))
+
+(executable
+ (name to_cmm_array_vectors)
+ (modes native)
+ (instrumentation (backend bisect_ppx))
+ (modules to_cmm_array_vectors)
+ (libraries
+  ocamloptcomp ocamlfrontend
+  flambda2_cmx flambda2_identifiers flambda2_nominal flambda2_simplify_shared
+  flambda2_terms flambda2_to_cmm))

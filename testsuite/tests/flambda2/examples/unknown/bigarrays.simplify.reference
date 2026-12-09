@@ -1,7 +1,7 @@
 let $string_0 = "index out of bounds" in
 let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
 (let `region` = %begin_region () in
- (let Pmakearray = %array.`imm`.mut.`toplevel`.local[`region`] (3, 3) in
+ (let Pmakearray = %array.tagged_int.mut.`toplevel`.local[`region`] (3, 3) in
   apply ccall &toplevel inlining_state(depth(10))
     ($`*extern*`.caml_ba_create : val? * val? * val? -> val?)
       (8, 0, Pmakearray)

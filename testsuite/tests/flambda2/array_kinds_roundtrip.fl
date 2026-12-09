@@ -1,0 +1,133 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ stack-allocation;
+ setup-simple-build-env;
+ fexpr with dump-raw;
+*)
+
+(* The reference is this file: every array kind, load kind and set kind below
+   is read back as it is written. The first four functions are those of
+
+     let get_pair (a : #(string * string) array) i = unsafe_get a i
+     let set_pair (a : #(string * string) array) i x = unsafe_set a i x
+     let set_pair_local (a : #(string * string) array @ local) i x =
+       unsafe_set a i x
+     let get_nested (a : #(int * #(int * float#)) array) i = unsafe_get a i
+
+   and the last has accesses whose load or set kind is not the one that the
+   array kind gives. *)
+
+let $first_const_0 = Block 0 () in
+(let code size(13)
+       get_pair_0 (a : product array, i : imm tagged)
+         my_closure &my_alloc_region my_depth
+         : val? * val? =
+   let next_depth = rec_info (succ my_depth) in
+   let prim = %int_barith.mul (i, 2) in
+   let prim_1 = %int_barith.mul (i, 2) in
+   let prim_2 = %int_barith.add (prim_1, 1) in
+   let Parrayrefu_unboxed0 =
+     %array_load.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].load.mut (a, prim)
+   in
+   let Parrayrefu_unboxed1 =
+     %array_load.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].load.mut (a, prim_2)
+   in
+   goto ret (Parrayrefu_unboxed0, Parrayrefu_unboxed1)
+ in
+ let code size(19)
+       set_pair_1 (a : product array, i : imm tagged, x_unboxed0, x_unboxed1)
+         my_closure &my_alloc_region my_depth
+         : imm tagged =
+   let next_depth = rec_info (succ my_depth) in
+   let prim = %int_barith.mul (i, 2) in
+   let seq =
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set (a, prim, x_unboxed0)
+   in
+   let prim_1 = %int_barith.mul (i, 2) in
+   let prim_2 = %int_barith.add (prim_1, 1) in
+   let seq_1 =
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set (a, prim_2, x_unboxed1)
+   in
+   goto ret (0)
+ in
+ let code size(13)
+       set_pair_local_2
+         (a : product array, i : imm tagged, x_unboxed0, x_unboxed1)
+         my_closure &my_alloc_region my_depth
+         : imm tagged =
+   let next_depth = rec_info (succ my_depth) in
+   let prim = %int_barith.mul (i, 2) in
+   let seq =
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set[lassign]
+       (a, prim, x_unboxed0)
+   in
+   let prim_1 = %int_barith.mul (i, 2) in
+   let prim_2 = %int_barith.add (prim_1, 1) in
+   let seq_1 =
+     %array_set.[`tagged_int|null|ooh_block|heap_block`,
+       `tagged_int|null|ooh_block|heap_block`].set[lassign]
+       (a, prim_2, x_unboxed1)
+   in
+   goto ret (0)
+ in
+ let code size(20)
+       get_nested_3 (a : product array, i : imm tagged)
+         my_closure &my_alloc_region my_depth
+         : val? * val? * float =
+   let next_depth = rec_info (succ my_depth) in
+   let prim = %int_barith.mul (i, 3) in
+   let prim_1 = %int_barith.mul (i, 3) in
+   let prim_2 = %int_barith.add (prim_1, 1) in
+   let prim_3 = %int_barith.mul (i, 3) in
+   let prim_4 = %int_barith.add (prim_3, 2) in
+   let Parrayrefu_unboxed0 =
+     %array_load.[`tagged_int|null`, [`tagged_int|null`,
+       `float`]].load[`tagged_int|null`].mut (a, prim)
+   in
+   let Parrayrefu_unboxed1 =
+     %array_load.[`tagged_int|null`, [`tagged_int|null`,
+       `float`]].load[`tagged_int|null`].mut (a, prim_2)
+   in
+   let Parrayrefu_unboxed2 =
+     %array_load.[`tagged_int|null`, [`tagged_int|null`,
+       `float`]].load[`float`].mut (a, prim_4)
+   in
+   goto ret (Parrayrefu_unboxed0, Parrayrefu_unboxed1, Parrayrefu_unboxed2)
+ in
+ let code size(2)
+       set_local_4 (a : val array, i : imm tagged, x : val)
+         my_closure &my_alloc_region my_depth
+         : imm tagged =
+   let next_depth = rec_info (succ my_depth) in
+   let Parraysetu = %array_set.set[lassign] (a, i, x) in
+   let set_init = %array_set.set[init] (a, i, x) in
+   let set_int = %array_set.tagged_int.set[lassign] (a, i, i) in
+   let load_any = %array_load.tagged_int.load.mut (a, i) in
+   let load_null = %array_load.load[`tagged_int|null`].mut (a, i) in
+   let load_vec = %array_load.tagged_int.load[`vec128`].mut (a, i) in
+   goto ret (Parraysetu)
+ in
+ let get_pair = closure get_pair_0 @get_pair &toplevel in
+ let set_pair = closure set_pair_1 @set_pair &toplevel in
+ let set_pair_local = closure set_pair_local_2 @set_pair_local &toplevel in
+ let get_nested = closure get_nested_3 @get_nested &toplevel in
+ let set_local = closure set_local_4 @set_local &toplevel in
+ let Pmakeblock =
+   %block.[`0`].`toplevel`
+     (get_pair, set_pair, set_pair_local, get_nested, set_local)
+ in
+ goto k (Pmakeblock))
+  where k define_root_symbol (module_block) =
+    let field_0 = %block_load.tag[`0`].`size`[`5`].[`0`] (module_block) in
+    let field_1 = %block_load.tag[`0`].`size`[`5`].[`1`] (module_block) in
+    let field_2 = %block_load.tag[`0`].`size`[`5`].[`2`] (module_block) in
+    let field_3 = %block_load.tag[`0`].`size`[`5`].[`3`] (module_block) in
+    let field_4 = %block_load.tag[`0`].`size`[`5`].[`4`] (module_block) in
+    let $. = Block 0 (field_0, field_1, field_2, field_3, field_4) in
+    goto ret ($.)

@@ -115,8 +115,8 @@ let code loopify(never) size(3) newer_version_of(multiple_lookup_tables_4)
       multiple_lookup_tables_4_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : val? * val? =
-  let arg = %array_load.`imm` ($switch_block_18, param) in
-  let arg_1 = %array_load.`imm` ($switch_block_19, param) in
+  let arg = %array_load.tagged_int ($switch_block_18, param) in
+  let arg_1 = %array_load.tagged_int ($switch_block_19, param) in
   goto ret (arg, arg_1)
 in
 let $multiple_lookup_tables_17 =
@@ -158,7 +158,8 @@ let code loopify(never) size(30) newer_version_of(offset_lookup_table_5)
     where k (naked_immediate : imm) =
       let tagged_scrutinee = %tag_imm (naked_immediate) in
       let offset_scrutinee = %int_barith.add (tagged_scrutinee, -1) in
-      let arg = %array_load.`imm` ($switch_block_25, offset_scrutinee) in
+      let arg = %array_load.tagged_int ($switch_block_25, offset_scrutinee)
+      in
       goto ret (arg)
 in
 let $offset_lookup_table_24 =
