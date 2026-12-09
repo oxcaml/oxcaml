@@ -564,7 +564,10 @@ let use_portable_module ((module M) : (module SigWithModalModule) @ nonportable)
 Line 2, characters 28-31:
 2 |   let module _ @ portable = M.M in ()
                                 ^^^
-Error: The module is "nonportable" but is expected to be "portable".
+Error: The module is "nonportable"
+         because it is the module "M" in the structure at line 1, characters 33-34
+         which is "nonportable".
+       However, the module highlighted is expected to be "portable".
 |}]
 
 let use_nonportable_module
@@ -574,7 +577,10 @@ let use_nonportable_module
 Line 3, characters 28-31:
 3 |   let module _ @ portable = M.M in ()
                                 ^^^
-Error: The module is "nonportable" but is expected to be "portable".
+Error: The module is "nonportable"
+         because it is the module "M" in the structure at line 2, characters 13-14
+         which is "nonportable".
+       However, the module highlighted is expected to be "portable".
 |}]
 
 (* However, a module satisfying SigWithModalModule can be used as
@@ -650,7 +656,10 @@ module type SigWithNonmodalAlias = sig module M = AliasTarget end
 Line 7, characters 28-31:
 7 |   let module _ @ portable = X.M in
                                 ^^^
-Error: The module is "nonportable" but is expected to be "portable".
+Error: The module is "nonportable"
+         because it is the module "M" in the structure at line 6, characters 13-14
+         which is "nonportable".
+       However, the module highlighted is expected to be "portable".
 |}]
 
 (* Explicit modality on alias: `module M = AliasTarget @@ portable` syntax *)
@@ -732,7 +741,9 @@ Error: Signature mismatch:
          sig module N = X.M @@ portable end @ nonportable
        In module "N":
        Got "nonportable"
-       but expected "portable".
+         because it is the module "M" in the structure at line 6, characters 28-29
+         which is "nonportable".
+       However, expected "portable".
 |}]
 
 (* Nonportable contents prevent crossing. *)

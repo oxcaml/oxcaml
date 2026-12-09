@@ -120,7 +120,6 @@ Error: The value "M.f" is "nonportable"
          which is expected to be "portable".
 |}]
 
-(* CR-soon zqian: the following is missing the hint that [N] is in [M]. *)
 module F (M : S) = struct
     let (foo @ portable) () = M.N.g ()
 end
@@ -130,6 +129,8 @@ Line 2, characters 30-35:
                                   ^^^^^
 Error: The value "M.N.g" is "nonportable"
          because it is the value "g" in the structure at line 2, characters 30-33
+         which is "nonportable"
+         because it is the module "N" in the structure at line 1, characters 10-11
          which is "nonportable".
        However, the value "M.N.g" highlighted is expected to be "portable"
          because it is used inside the function at line 2, characters 25-38

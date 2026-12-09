@@ -714,6 +714,7 @@ and components_maker = {
   cm_addr: address_lazy;
   cm_mty: Subst.Lazy.module_type;
   cm_mode : Mode.With_regionality.l;
+  cm_loc : Location.t;
   cm_shape: Shape.t;
 }
 
@@ -1167,8 +1168,10 @@ module Normalize_mode = struct
   let vda ?is_contained_by norm vda =
     vd ?is_contained_by norm vda.vda_description vda.vda_mode
 
-  let md t (md : Subst.Lazy.module_declaration) mode =
-    let md_modalities, mode = modality t md.md_modalities mode in
+  let md ?is_contained_by t (md : Subst.Lazy.module_declaration) mode =
+    let md_modalities, mode =
+      modality ?is_contained_by t md.md_modalities mode
+    in
     let md = {md with md_modalities} in
     md, mode
 
@@ -1247,7 +1250,7 @@ let add_persistent_structure id env =
     { env with modules; summary }
   end
 
-let components_of_module ~alerts ~uid env ps path addr mty mode shape =
+let components_of_module ~alerts ~uid ~loc env ps path addr mty mode shape =
   {
     alerts;
     uid;
@@ -1258,6 +1261,7 @@ let components_of_module ~alerts ~uid env ps path addr mty mode shape =
       cm_addr = addr;
       cm_mty = mty;
       cm_mode = mode;
+      cm_loc = loc;
       cm_shape = shape;
     }
   }
@@ -1283,7 +1287,7 @@ let read_sign_of_cmi (sign, mda_mode) name uid ~shape ~address:addr ~flags =
   let mda_shape = shape in
   let mda_components =
     let mty = md.md_type in
-    components_of_module ~alerts ~uid:md.md_uid
+    components_of_module ~alerts ~uid:md.md_uid ~loc:md.md_loc
       (ref empty) Subst.identity
       path mda_address mty mda_mode mda_shape
   in
@@ -2512,7 +2516,7 @@ let module_declaration_address env id presence md =
 
 let rec components_of_module_maker
           {cm_env; cm_prefixing_subst;
-           cm_path; cm_addr; cm_mty; cm_mode; cm_shape} : _ result =
+           cm_path; cm_addr; cm_mty; cm_mode; cm_loc; cm_shape} : _ result =
   let cm_env = !cm_env in
   match !scrape_alias cm_env cm_mty with
     Mty_signature sg ->
@@ -2641,9 +2645,16 @@ let rec components_of_module_maker
             in
             c.comp_constrs <- add_to_tbl (Ident.name id) cda c.comp_constrs
         | Sig_module(id, pres, md, _, _, ment) ->
-            (* CR-soon zqian: pass [is_contained_by], which requires the
-               location of the module at [cm_path]. *)
-            let md, mode = Normalize_mode.md Normalize_exn md cm_mode in
+            let is_contained_by : Mode.Hint.is_contained_by option =
+              if Location.is_none cm_loc then None
+              else
+                Some { containing =
+                         Structure ((Module, Ident.name id), Modality);
+                       container = (cm_loc, Structure) }
+            in
+            let md, mode =
+              Normalize_mode.md ?is_contained_by Normalize_exn md cm_mode
+            in
             let md' =
               (* The prefixed items get the same scope as [cm_path], which is
                  the prefix. *)
@@ -2666,8 +2677,8 @@ let rec components_of_module_maker
             in
             let shape = Shape.proj cm_shape (Shape.Item.module_ id) in
             let comps =
-              components_of_module ~alerts ~uid:md.md_uid inner_full_env
-                sub path addr md.md_type mode shape
+              components_of_module ~alerts ~uid:md.md_uid ~loc:md.md_loc
+                inner_full_env sub path addr md.md_type mode shape
             in
             let mda =
               { mda_declaration = md';
@@ -3012,7 +3023,7 @@ and store_module ?(update_summary=true) ~full_env ~ment ~check
      containing structure. *)
   let md, mode = Normalize_mode.md Normalize md mode in
   let comps =
-    components_of_module ~alerts ~uid:md.md_uid
+    components_of_module ~alerts ~uid:md.md_uid ~loc
       full_env Subst.identity (Pident id) addr md.md_type mode shape
   in
   let mda =
@@ -3113,6 +3124,7 @@ let components_of_functor_appl ~loc ~f_path ~f_comp ~arg env =
       components_of_module ~alerts:Misc.Stdlib.String.Map.empty
         ~uid:Uid.internal_not_actually_unique
         (*???*)
+        ~loc
         (ref env) Subst.identity p addr
         (Subst.Lazy.of_modtype mty) fcomp_res_mode shape
     in
