@@ -768,6 +768,7 @@ let check_small env mty =
           | None -> env
         in
         mty_ env res
+    | Mty_for_hole -> ()
   and path env p =
     match Path.Map.find_opt p !memo with
     | Some None -> ()

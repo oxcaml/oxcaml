@@ -1006,7 +1006,7 @@ let large_instantiation : Mtype.large_witness -> _ = function
         "@[An@ abstract@ module@ type@ can@ only@ be@ instantiated@ by@ a@ \
          small@ module@ type,@ but@ this@ module@ type@ may@ be@ large@ \
          because@ the@ definition@ of@ %a@ is@ not@ available.@]"
-        (Style.as_inline_code Printtyp.path) path
+        (Style.as_inline_code Printtyp.Doc.path) path
 
 let interface_mismatch ppf (diff: _ Err.diff) =
   Fmt.fprintf ppf
