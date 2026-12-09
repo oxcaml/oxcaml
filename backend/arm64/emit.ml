@@ -983,20 +983,28 @@ let emit_stack_adjustment n =
   if n <> 0 then D.cfi_adjust_cfa_offset ~bytes:(-n)
 
 (* An unwinder looks up the CFI rules of a frame at the address before its
-   return address, which is in the call, unless the function called is marked as
-   a signal frame: it then looks up the return address itself. The functions so
-   marked are those with [CFI_SIGNAL_FRAME] in [runtime/arm64.S], and the calls
-   to this function are kept in step with that file by hand. They follow the
-   calls to such functions that can be the last instruction before a label,
-   which are the calls to [caml_c_call], [caml_c_call_stack_args] and
-   [caml_runstack]. [caml_raise_exn] and [caml_reraise_exn] are not marked on
-   arm64, so a raise needs nothing.
+   return address, which is in the call, unless it found that address with the
+   rules of a function marked as a signal frame ([CFI_SIGNAL_FRAME] in
+   [runtime/arm64.S]): it then looks up the return address itself. The function
+   called does not tell whether that can happen. [caml_perform] and the
+   functions that resume a continuation jump to [caml_c_call], which is marked,
+   with the return address of their caller. A function that resumes a
+   continuation also saves that address, when it switches stacks, where the
+   rules of [caml_runstack], marked too, find it. An OCaml function can end with
+   a tail call to one of them, and an indirect call can reach one.
 
-   [next] is the instruction after the call. If the CFI rules change at the
-   label that follows the call, which can only be after a call that does not
-   return, a [nop] keeps the return address under the rules of the call. This
-   guards only the directives that [emit_cfi_for_frame] emits at labels. The
-   directive of an [Ladjust_stack_offset] that follows such a call, and the
+   This is therefore called after every [Lcall_imm] and [Lcall_ind], and after
+   the calls to [caml_c_call] and [caml_c_call_stack_args] of an [Lextcall],
+   with [next] the instruction after the call. If the CFI rules change at the
+   label that follows the call, a [nop] keeps the return address under the rules
+   of the call. A raise needs none: it calls [caml_raise_exn] or
+   [caml_reraise_exn], which are not marked and do not pass their return address
+   on to a function that is. Nor does a call to a C function on the C stack: it
+   returns to the instruction that switches back to the OCaml stack, which is
+   under the rules of the call.
+
+   This guards only the directives that [emit_cfi_for_frame] emits at labels.
+   The directive of an [Ladjust_stack_offset] that follows a call, and the
    directives of the out-of-line code after the last instruction of a function,
    still take effect at the return address. *)
 let rec keep_cfi_of_return_address env (next : Linear.instruction) =
@@ -1715,13 +1723,12 @@ let emit_instr env i =
     emit_load_symbol_addr i.res.(0) (symbol_of_cmm_symbol s)
   | Lcall_op Lcall_ind ->
     A.ins1 BLR (H.reg_x i.arg.(0));
-    record_frame env i.live (Dbg_other i.dbg)
+    record_frame env i.live (Dbg_other i.dbg);
+    keep_cfi_of_return_address env i.next
   | Lcall_op (Lcall_imm { func }) ->
     A.ins1 BL (symbol (Needs_reloc CALL26) (symbol_of_cmm_symbol func));
     record_frame env i.live (Dbg_other i.dbg);
-    (* The only signal frame that is called in this way. *)
-    if String.equal func.sym_name "caml_runstack"
-    then keep_cfi_of_return_address env i.next
+    keep_cfi_of_return_address env i.next
   | Lcall_op Ltailcall_ind -> A.ins1 BR (H.reg_x i.arg.(0))
   | Lcall_op (Ltailcall_imm { func }) ->
     if String.equal func.sym_name (Env.function_name env)
