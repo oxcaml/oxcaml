@@ -55,6 +55,7 @@ let raw_symbol res ~global:(sym_global : Cmm.is_global) ~ty sym_name :
       match sym_global with
       | Local -> Cmm.local_symbol ~ty sym_name
       | Global -> Cmm.global_symbol ~ty sym_name
+      | Weak -> Cmm.weak_symbol ~ty sym_name
     in
     let symbols = String.Map.add sym_name sym res.symbols in
     { res with symbols }, sym
