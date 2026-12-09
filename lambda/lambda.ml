@@ -1413,7 +1413,8 @@ let rec try_to_find_location lam =
   | Ltrywith (lam, _, _, _, _)
   | Lcode (_, lam) ->
     try_to_find_location lam
-  | Lvar _ | Lmutvar _ | Lcode_id _ | Lconst _ | Lletrec _ | Lstaticraise (_, []) ->
+  | Lvar _ | Lmutvar _ | Lcode_id _ | Lconst _ | Lletrec _
+  | Lstaticraise (_, []) ->
     Debuginfo.Scoped_location.Loc_unknown
 
 let try_to_find_debuginfo lam =
@@ -2000,7 +2001,10 @@ let free_variables ?(count_code_ids = true) lam =
 let rec free_variables = function
   | Lvar id
   | Lmutvar id -> Ident.Set.singleton id
-  | Lcode_id id -> if count_code_ids then Ident.Set.singleton id else Ident.Set.empty
+  | Lcode_id id ->
+      if count_code_ids
+      then Ident.Set.singleton id
+      else Ident.Set.empty
   | Lconst _ -> Ident.Set.empty
   | Lapply{ap_func = fn; ap_args = args} ->
       free_variables_list (free_variables fn) args

@@ -873,8 +873,8 @@ and emit_tail_infos_lfunction _is_tail lfun =
    closure conversion is confusing, and flambda2 behaves exactly as if the two
    returned functions were written separately by the user. *)
 
-let split_default_wrapper ~id:fun_id ~code_only ~debug_uid:fun_duid ~kind ~params
-    ~return ~body ~attr ~loc ~mode ~ret_mode =
+let split_default_wrapper ~id:fun_id ~code_only ~debug_uid:fun_duid ~kind
+    ~params ~return ~body ~attr ~loc ~mode ~ret_mode =
   let rec aux map add_region = function
     (* When compiling [fun ?(x=expr) -> body], this is first translated
        to:

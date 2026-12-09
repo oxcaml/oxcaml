@@ -494,7 +494,8 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     let fields = List.map (fun (id, _, _) -> IR.Var id) new_ids_with_kinds in
     apply_cps_cont_simple k acc env ccenv fields before_unarization
   | Lcode_id id ->
-    Misc.fatal_errorf "Code id %a appears in a non-callee context" Ident.print id
+    Misc.fatal_errorf "Code id %a appears in a non-callee context" Ident.print
+      id
   | Lconst const ->
     apply_cps_cont_simple k acc env ccenv [IR.Const const]
       (Singleton
@@ -574,7 +575,8 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     ->
     (* This case is here to get function names right. *)
     let bindings =
-      cps_function_bindings ~code_only:false env [L.{ id = fun_id; debug_uid = duid; def = func }]
+      cps_function_bindings ~code_only:false env
+        [L.{ id = fun_id; debug_uid = duid; def = func }]
     in
     let body acc ccenv = cps acc env ccenv body k k_exn in
     let let_expr =
@@ -734,7 +736,9 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
    * in
    * cps_non_tail_simple acc env ccenv defining_expr k k_exn *)
   | Lletrec (bindings, body) ->
-    let function_declarations = cps_function_bindings ~code_only:false env bindings in
+    let function_declarations =
+      cps_function_bindings ~code_only:false env bindings
+    in
     let body acc ccenv = cps acc env ccenv body k k_exn in
     CC.close_let_rec acc ccenv ~function_declarations ~body
       ~current_alloc_region:(Env.current_alloc_region env)
@@ -1211,8 +1215,13 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
                               (get_unarized_vars wrap_return env)))))))
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
     Lambda.fatal_error_invalid_constructor lam
-  | Lcode ({ code_name = id; code_debug_uid = debug_uid;
-             code_template = template; code_fun = def}, body) ->
+  | Lcode
+      ( { code_name = id;
+          code_debug_uid = debug_uid;
+          code_template = template;
+          code_fun = def
+        },
+        body ) ->
     let bindings =
       cps_function_bindings ~code_only:true env [L.{ id; debug_uid; def }]
     in
@@ -1365,8 +1374,9 @@ and cps_function_bindings ~code_only env (bindings : Lambda.rec_binding list) =
                  }
              } ->
         match
-          Simplif.split_default_wrapper ~id:fun_id ~code_only ~debug_uid:fun_duid ~kind
-            ~params ~body:fbody ~return ~attr ~loc ~ret_mode ~mode
+          Simplif.split_default_wrapper ~id:fun_id ~code_only
+            ~debug_uid:fun_duid ~kind ~params ~body:fbody ~return ~attr ~loc
+            ~ret_mode ~mode
         with
         | [{ id; debug_uid = duid; def = lfun }] -> [id, duid, lfun]
         | [ { id = id1; debug_uid = duid1; def = lfun1 };
@@ -1385,7 +1395,9 @@ and cps_function_bindings ~code_only env (bindings : Lambda.rec_binding list) =
     in
     List.fold_left
       (fun (free_ids, graph) (fun_id, _fun_uid, ({ body; _ } : L.lfunction)) ->
-        let free_ids_of_body = Lambda.free_variables ~count_code_ids:false body in
+        let free_ids_of_body =
+          Lambda.free_variables ~count_code_ids:false body
+        in
         let free_ids = Ident.Map.add fun_id free_ids_of_body free_ids in
         let free_fun_ids = Ident.Set.inter fun_ids free_ids_of_body in
         let graph = Ident.Map.add fun_id free_fun_ids graph in
@@ -1407,18 +1419,19 @@ and cps_function_bindings ~code_only env (bindings : Lambda.rec_binding list) =
   in
   let recursive fun_id : Recursive.t =
     if Ident.Set.mem fun_id recursive_functions
-    then (if code_only
-          then Misc.fatal_errorf "Recursive layout-poly function %a"
-              Ident.print fun_id
-          else Recursive)
+    then
+      if code_only
+      then
+        Misc.fatal_errorf "Recursive layout-poly function %a" Ident.print fun_id
+      else Recursive
     else Non_recursive
   in
   let bindings_with_wrappers = List.flatten bindings_with_wrappers in
   List.map
     (fun (fun_id, fun_uid, def) ->
       let fuid = Flambda_debug_uid.of_lambda_debug_uid fun_uid in
-      cps_function env ~fid:fun_id ~fuid ~let_bound:true ~has_closure:(not code_only)
-        ~recursive:(recursive fun_id)
+      cps_function env ~fid:fun_id ~fuid ~let_bound:true
+        ~has_closure:(not code_only) ~recursive:(recursive fun_id)
         ~precomputed_free_idents:(Ident.Map.find fun_id free_idents)
         def)
     bindings_with_wrappers
@@ -1790,7 +1803,8 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           in
           consts_rev, wrappers
         | Lcode_id id ->
-          Misc.fatal_errorf "Code id %a appears in a non-callee context" Ident.print id
+          Misc.fatal_errorf "Code id %a appears in a non-callee context"
+            Ident.print id
         | Lconst cst ->
           let k = restore_continuation_context_for_switch_arm env k in
           let extra_args =

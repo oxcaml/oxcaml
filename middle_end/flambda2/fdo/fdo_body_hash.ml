@@ -161,11 +161,12 @@ let bool_constant (lam : L.lambda) =
           | Const_unboxed_int64 _ | Const_unboxed_nativeint _ )
       | Const_block _ | Const_mixed_block _ | Const_float_array _
       | Const_immstring _ | Const_float_block _ | Const_null )
-  | Lvar _ | Lmutvar _ | Lcode_id _ | Lapply _ | Lfunction _ | Llet _ | Lmutlet _ | Lletrec _
-  | Lprim _ | Lswitch _ | Lstringswitch _ | Lstaticraise _ | Lstaticcatch _
-  | Ltrywith _ | Lifthenelse _ | Lsequence _ | Lwhile _ | Lfor _ | Lassign _
-  | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lkindtemplate _
-  | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ | Lcode _ ->
+  | Lvar _ | Lmutvar _ | Lcode_id _ | Lapply _ | Lfunction _ | Llet _
+  | Lmutlet _ | Lletrec _ | Lprim _ | Lswitch _ | Lstringswitch _
+  | Lstaticraise _ | Lstaticcatch _ | Ltrywith _ | Lifthenelse _ | Lsequence _
+  | Lwhile _ | Lfor _ | Lassign _ | Lsend _ | Levent _ | Lifused _ | Lregion _
+  | Lexclave _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Linstantiate _ | Lcode _ ->
     None
 
 let bool_node b = H.node ~tag:(if b then Tag.true_ else Tag.false_) []
@@ -320,11 +321,12 @@ and condition handlers (cond : L.lambda) =
       | (None | Some false), (None | Some true) ->
         H.node ~tag:Tag.nested_if
           [condition handlers a; condition handlers b; condition handlers c])
-    | Lvar _ | Lmutvar _ | Lcode_id _ | Lconst _ | Lapply _ | Lfunction _ | Llet _
-    | Lmutlet _ | Lletrec _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
-    | Lstaticcatch _ | Ltrywith _ | Lsequence _ | Lwhile _ | Lfor _ | Lassign _
-    | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lkindtemplate _
-    | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ | Lcode _ ->
+    | Lvar _ | Lmutvar _ | Lcode_id _ | Lconst _ | Lapply _ | Lfunction _
+    | Llet _ | Lmutlet _ | Lletrec _ | Lswitch _ | Lstringswitch _
+    | Lstaticraise _ | Lstaticcatch _ | Ltrywith _ | Lsequence _ | Lwhile _
+    | Lfor _ | Lassign _ | Lsend _ | Levent _ | Lifused _ | Lregion _
+    | Lexclave _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+    | Linstantiate _ | Lcode _ ->
       test handlers cond)
 
 and condition_primitive handlers (prim : L.primitive) args ~cond =

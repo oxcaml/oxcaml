@@ -42,7 +42,11 @@ val close_let_rec :
 
 (** Close the code of instantiations of templates, which have no closure. *)
 val close_lcode :
-  Acc.t -> Env.t -> id:Ident.t -> template:Template_id.t -> Function_decl.t ->
+  Acc.t ->
+  Env.t ->
+  id:Ident.t ->
+  template:Template_id.t ->
+  Function_decl.t ->
   body:(Acc.t -> Env.t -> Expr_with_acc.t) ->
   Expr_with_acc.t
 
