@@ -6904,13 +6904,13 @@ let crossing_of_ty env ?modalities ty =
 let () =
   Defined_later.Fun.define_exn Ikind.upon_shape_later upon_shape
 
-let upon_crossing env ?modalities ty ~cross ~later =
+let upon_crossing env ?modalities ty ~cross ~if_delayed =
   if Language_extension.is_enabled Omnidirectionality && !Clflags.ikinds
   then
     Ikind.upon_crossing_of_type env ty
       ~cross:(fun crossing ->
         cross (apply_crossing_modalities ?modalities crossing))
-      ~later
+      ~if_delayed
   else cross (crossing_of_ty env ?modalities ty)
 
 exception Crossing_failed of Mode.With_regionality.error
@@ -6950,7 +6950,7 @@ end) = struct
     let mode = M.disallow_right mode in
     upon_crossing env ?modalities ty
       ~cross:(fun crossing -> apply crossing mode)
-      ~later:(fun () ->
+      ~if_delayed:(fun () ->
         let mode' = M.newvar (get_current_level ()) in
         ( M.disallow_right mode',
           ~run:(fun crossed -> check ?pp crossed mode') ))
@@ -6961,7 +6961,7 @@ end) = struct
     let mode = M.disallow_left mode in
     upon_crossing env ?modalities ty
       ~cross:(fun crossing -> apply crossing mode)
-      ~later:(fun () ->
+      ~if_delayed:(fun () ->
         let mode' = M.newvar (get_current_level ()) in
         ( M.disallow_left mode',
           ~run:(fun crossed -> check ?pp mode' crossed) ))

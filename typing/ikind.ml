@@ -1887,12 +1887,12 @@ let rec when_crossing_known env ~kind ~(placeholders : Placeholder.t list)
           solve kind_of_p ~new_placeholders:(Placeholder.Ctx.take ()))
         ~default
 
-let upon_crossing_of_type env (ty : Types.type_expr) ~cross ~later =
+let upon_crossing_of_type env (ty : Types.type_expr) ~cross ~if_delayed =
   let kind = kind_with_placeholders env ty in
   match Placeholder.Ctx.take () with
   | [] -> cross (crossing_of_kind kind)
   | _ :: _ as placeholders ->
-    let result, ~run = later () in
+    let result, ~run = if_delayed () in
     when_crossing_known env ~kind ~placeholders ~known:(fun crossing ->
         run (cross crossing));
     result
