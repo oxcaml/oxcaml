@@ -15,6 +15,14 @@
 
 [@@@alert "-do_not_spawn_domains"]
 
+module Semaphore = struct
+  type t : sync_data
+
+  external create : unit -> t @@ portable = "caml_multicore_sem_create"
+  external wait : t -> unit @@ portable = "caml_multicore_sem_wait"
+  external post : t -> unit @@ portable = "caml_multicore_sem_post"
+end
+
 type ('a : value_or_null) spawn_result =
   | Spawned
   | Failed of 'a * exn @@ aliased many * Printexc.raw_backtrace @@ aliased many
@@ -22,8 +30,8 @@ type ('a : value_or_null) spawn_result =
 type ('a : value_or_null) request_inner : value mod contended portable =
   { action : 'a @ contended once portable unique -> unit @@ portable
   ; argument : 'a @@ contended portable
-  ; mutable spawn_result : 'a spawn_result Modes.Portended.t or_null [@atomic]
-  ; sender_domain : int
+  ; mutable spawn_result : 'a spawn_result Modes.Portended.t [@atomic]
+  ; result_ready : Semaphore.t
   }
 
 type request : value mod contended portable =
@@ -34,9 +42,7 @@ type t : value mod contended portable =
   { mutable threads : int [@atomic]
   ; mutable incoming : request list [@atomic]
   (** Closures which have been requested to be run on this domain *)
-  ; mutex : Mutex.t
-  ; condition_incoming : Condition.t
-  ; condition_spawn_result : Condition.t
+  ; work_available : Semaphore.t
   }
 
 (* CR-someday vkarvonen: Implement an API in the runtime to directly allow
@@ -61,9 +67,7 @@ let domains =
     (fun i ->
       { threads = Bool.to_int (i = 0)
       ; incoming = []
-      ; mutex = Stdlib.Mutex.create ()
-      ; condition_incoming = Stdlib.Condition.create ()
-      ; condition_spawn_result = Stdlib.Condition.create ()
+      ; work_available = Semaphore.create ()
       })
 
 let[@inline] max_domains () =
@@ -76,52 +80,22 @@ let get i =
   let domains = Obj.magic_uncontended domains in
   Array.unsafe_get domains i
 
-let wait_incoming t =
-  Mutex.lock t.mutex;
-  if [] == Atomic.Loc.get [%atomic.loc t.incoming]
-  then Condition.wait t.condition_incoming t.mutex;
-  Mutex.unlock t.mutex
-
-let wakeup_incoming t =
-  Mutex.lock t.mutex;
-  Mutex.unlock t.mutex;
-  Condition.broadcast t.condition_incoming
-
 external magic_unique__contended_portable
   :  ('a : value_or_null).
      'a @ contended portable
   -> 'a @ contended portable unique @@ portable
   = "%identity"
 
-let wait_spawn_result req =
-  let sender_domain = get req.sender_domain in
-  Mutex.lock sender_domain.mutex;
-  let rec loop () =
-    match req.spawn_result with
-    | This result ->
-      Mutex.unlock sender_domain.mutex;
-      magic_unique__contended_portable result.portended
-    | Null ->
-      Condition.wait sender_domain.condition_spawn_result sender_domain.mutex;
-      loop ()
-  in
-  loop ()
-
-let wakeup_spawn_result req =
-  let sender_domain = get req.sender_domain in
-  Mutex.lock sender_domain.mutex;
-  Mutex.unlock sender_domain.mutex;
-  Condition.broadcast sender_domain.condition_spawn_result
-
 let[@inline] push t request =
-  let backoff = ref Backoff.default in
-  while
+  let rec loop backoff =
     let before = Atomic.Loc.get [%atomic.loc t.incoming] in
     let after = request :: before in
-    not (Atomic.Loc.compare_and_set [%atomic.loc t.incoming] before after)
-  do
-    backoff := Backoff.once !backoff
-  done
+    if Atomic.Loc.compare_and_set [%atomic.loc t.incoming] before after then (
+      (* One permit per batch, consumed before the manager takes the list. *)
+      if before == [] then Semaphore.post t.work_available)
+    else loop (Backoff.once backoff)
+  in
+  loop Backoff.default
 
 (** Run some function on a new thread. *)
 let thread (Request { action; argument; _ })=
@@ -141,26 +115,19 @@ let thread (Request { action; argument; _ })=
 
 (* The manager thread, one of which runs per domain *)
 let rec manager_loop t =
-  match Atomic.Loc.get [%atomic.loc t.incoming] with
-  | [] ->
-    wait_incoming t;
-    manager_loop t
-  | _ ->
-    let requests = Atomic.Loc.exchange [%atomic.loc t.incoming] [] in
-    List.iter (fun ((Request req) as request) ->
-      let spawn_result =
-        match Thread.Portable.create thread request with
-        | _ -> Spawned
-        | exception exn ->
-          (* This might fail if the user tries to create too many threads *)
-          let bt = Printexc.get_raw_backtrace () in
-          Atomic.Loc.decr [%atomic.loc t.threads];
-          Failed (req.argument, exn, bt)
-      in
-      req.spawn_result <- This { portended = spawn_result };
-      wakeup_spawn_result req)
-      requests;
-    manager_loop t
+  Semaphore.wait t.work_available;
+  let requests = Atomic.Loc.exchange [%atomic.loc t.incoming] [] in
+  List.iter (fun ((Request req) as request) ->
+    (match Thread.Portable.create thread request with
+     | _ -> ()
+     | exception exn ->
+       (* This might fail if the user tries to create too many threads *)
+       let bt = Printexc.get_raw_backtrace () in
+       Atomic.Loc.decr [%atomic.loc t.threads];
+       req.spawn_result <- { portended = Failed (req.argument, exn, bt) });
+    Semaphore.post req.result_ready)
+    requests;
+  manager_loop t
 
 let manager () =
   let i = current_domain () in
@@ -211,17 +178,16 @@ let spawn_on ~domain:i f a =
   let f = magic_many__contended_portable f in
   let a = magic_many__contended_portable a in
   let target_domain = get i in
-  Atomic.Loc.incr [%atomic.loc target_domain.threads];
   let req =
     { action = f;
       argument = a;
-      spawn_result = Null;
-      sender_domain = current_domain () }
+      spawn_result = { portended = Spawned };
+      result_ready = Semaphore.create () }
   in
+  Atomic.Loc.incr [%atomic.loc target_domain.threads];
   push target_domain (Request req);
-  (* We have added incoming work and must wakeup the manager thread. *)
-  wakeup_incoming target_domain;
-  wait_spawn_result req
+  Semaphore.wait req.result_ready;
+  magic_unique__contended_portable req.spawn_result.portended
 
 let spawn f =
   let i =
