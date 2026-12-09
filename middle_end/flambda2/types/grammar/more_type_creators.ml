@@ -637,16 +637,20 @@ let rec unknown_with_subkind ?(alloc_mode = Alloc_mode.For_types.unknown ())
           block
             (mutable_array_non_null ~element_kind:Unknown
                ~length:any_tagged_immediate alloc_mode)
-        | Immediate_array ->
+        | Value_array cls ->
+          let element_kind = Flambda_kind.With_subkind.of_scannable_class cls in
           block
-            (mutable_array_non_null
-               ~element_kind:(Ok Flambda_kind.With_subkind.tagged_immediate)
-               ~length:any_tagged_immediate alloc_mode)
-        | Value_array ->
-          block
-            (mutable_array_non_null
-               ~element_kind:(Ok Flambda_kind.With_subkind.any_value)
-               ~length:any_tagged_immediate alloc_mode)
+            (if Flambda_kind.With_subkind.has_empty_scannable_class element_kind
+             then
+               (* An array of values of a class that no value is in is empty. *)
+               mutable_array_non_null ~element_kind:Bottom
+                 ~length:
+                   (TG.this_tagged_immediate
+                      (Target_ocaml_int.zero machine_width))
+                 alloc_mode
+             else
+               mutable_array_non_null ~element_kind:(Ok element_kind)
+                 ~length:any_tagged_immediate alloc_mode)
         | Generic_array ->
           block
             (mutable_array_non_null ~element_kind:Unknown

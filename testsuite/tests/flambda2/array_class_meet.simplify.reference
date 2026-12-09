@@ -1,6 +1,6 @@
 let code narrow_0_1 deleted in
 let code loopify(never) size(3) newer_version_of(narrow_0_1)
-      narrow_0_1_1 (a : imm array, i : imm tagged, x : imm tagged)
+      narrow_0_1_1 (a : tagged_int array, i : imm tagged, x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let set = %array_set.tagged_int (a, i, x) in
@@ -8,9 +8,25 @@ let code loopify(never) size(3) newer_version_of(narrow_0_1)
   goto ret (get)
 in
 let $narrow_1 = closure narrow_0_1_1 @narrow &toplevel in
+let code narrow_ignorable_0_1 deleted in
+let code loopify(never) size(3) newer_version_of(narrow_ignorable_0_1)
+      narrow_ignorable_0_1_1
+        (a : `tagged_int|null|ooh_block` array,
+         i : imm tagged,
+         x : gc_ignorable?)
+        my_closure &my_alloc_region my_depth
+        : gc_ignorable? =
+  let set = %array_set.`tagged_int|null|ooh_block` (a, i, x) in
+  let get = %array_load.`tagged_int|null|ooh_block`.mut (a, i) in
+  goto ret (get)
+in
+let $narrow_ignorable_1 =
+  closure narrow_ignorable_0_1_1 @narrow_ignorable &toplevel
+in
 let code narrow_each_0_1 deleted in
 let code loopify(never) size(3) newer_version_of(narrow_each_0_1)
-      narrow_each_0_1_1 (a : imm array, i : imm tagged, x : imm tagged)
+      narrow_each_0_1_1
+        (a : tagged_int array, i : imm tagged, x : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let set = %array_set.tagged_int.set[tagged_int, lassign] (a, i, x) in
@@ -43,7 +59,7 @@ in
 let $keep_1 = closure keep_0_1_1 @keep &toplevel in
 let code no_element_load_0_1 deleted in
 let code loopify(never) size(0) newer_version_of(no_element_load_0_1)
-      no_element_load_0_1_1 (a : imm array, i : imm tagged)
+      no_element_load_0_1_1 (a : tagged_int array, i : imm tagged)
         my_closure &my_alloc_region my_depth
         : val =
   invalid
@@ -53,7 +69,7 @@ let $no_element_load_1 =
 in
 let code no_element_set_0_1 deleted in
 let code loopify(never) size(0) newer_version_of(no_element_set_0_1)
-      no_element_set_0_1_1 (a : imm array, i : imm tagged, x : val)
+      no_element_set_0_1_1 (a : tagged_int array, i : imm tagged, x : val)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   invalid
@@ -109,6 +125,23 @@ let code loopify(never) size(0) newer_version_of(empty_set_0_1)
   invalid
 in
 let $empty_set_1 = closure empty_set_0_1_1 @empty_set &toplevel in
+let code bottom_load_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(bottom_load_0_1)
+      bottom_load_0_1_1 (a : bottom array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  invalid
+in
+let $bottom_load_1 = closure bottom_load_0_1_1 @bottom_load &toplevel in
+let code bottom_length_0_1 deleted in
+let code loopify(never) size(1) newer_version_of(bottom_length_0_1)
+      bottom_length_0_1_1 (a : bottom array)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  goto ret (0)
+in
+let $bottom_length_1 = closure bottom_length_0_1_1 @bottom_length &toplevel
+in
 let code pair_0_1 deleted in
 let code loopify(never) size(6) newer_version_of(pair_0_1)
       pair_0_1_1 (a : product array, i : imm tagged, x : imm tagged)
@@ -121,6 +154,7 @@ in
 let $pair_1 = closure pair_0_1_1 @pair &toplevel in
 let $. =
   Block 0 ($narrow_1,
+           $narrow_ignorable_1,
            $narrow_each_1,
            $narrow_set_1,
            $keep_1,
@@ -131,6 +165,8 @@ let $. =
            $no_element_set_kind_reversed_1,
            $empty_load_1,
            $empty_set_1,
+           $bottom_load_1,
+           $bottom_length_1,
            $pair_1)
 in
 goto ret ($.)

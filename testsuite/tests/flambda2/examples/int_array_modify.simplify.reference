@@ -1,6 +1,8 @@
 let code f_0 deleted in
 let code loopify(never) size(12) newer_version_of(f_0)
-      f_0_1 (x : imm tagged) my_closure &my_alloc_region my_depth : imm array =
+      f_0_1 (x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : tagged_int array =
   apply ccall &my_alloc_region
     ($`*extern*`.caml_array_make : val? * val? -> val?) (42, 0) -> k
     where k (a) =

@@ -14,6 +14,11 @@ let make_located txt (startpos, endpos) =
   let loc = make_loc (startpos, endpos) in
   { txt; loc }
 
+let make_scannable_class name loc =
+  match List.assoc_opt name scannable_classes_by_name with
+  | Some cls -> cls
+  | None -> raise (Parse_error ("Unknown class of values: " ^ name, loc))
+
 let make_plain_int = function
   | s, None -> Int64.of_string s |> Int64.to_int
   | _, Some _ ->
@@ -489,8 +494,9 @@ subkind:
   | LBRACK; ctors = ctors; RBRACK
     { let consts, non_consts = ctors in Variant { consts; non_consts; }}
   | KWD_FLOAT KWD_ARRAY { Float_array }
-  | KWD_IMM KWD_ARRAY { Immediate_array }
-  | KWD_VAL KWD_ARRAY { Value_array }
+  | KWD_VAL KWD_ARRAY { Value_array Lambda.any_value_class }
+  | cls = IDENT KWD_ARRAY
+    { Value_array (make_scannable_class cls $loc(cls)) }
   | KWD_ANY KWD_ARRAY { Generic_array }
   | KWD_FLOAT32 KWD_ARRAY { Unboxed_float32_array }
   | KWD_INT KWD_ARRAY { Untagged_int_array }

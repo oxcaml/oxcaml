@@ -120,6 +120,9 @@ let tagged_int_or_heap_block = class_kind ~tagged_int:true ~heap_block:true ()
 
 let any_block = class_kind ~ooh_block:true ~heap_block:true ()
 
+(* An array of values of the class of the given kind. *)
+let array_of kind = K.create (Value_array (K.scannable_class kind)) Non_nullable
+
 let () =
   check "null is not a tagged integer" (incomparable null_only tagged_int);
   check "nothing is both null and a tagged integer"
@@ -202,6 +205,45 @@ let () =
     (join_is K.naked_float K.any_value None)
 
 let () =
+  check "an array of tagged integers may be used as an array of a larger class"
+    (K.compatible (array_of tagged_int)
+       ~when_used_at:(array_of tagged_int_or_null));
+  check "an array of a class may not be used as an array of a smaller class"
+    (not
+       (K.compatible
+          (array_of tagged_int_or_null)
+          ~when_used_at:(array_of tagged_int)));
+  check "an array of values of any class may be used as an array of any values"
+    (K.compatible
+       (array_of tagged_int_or_ooh_block)
+       ~when_used_at:K.value_array);
+  check "an array of values may be used as a generic array"
+    (K.compatible (array_of tagged_int) ~when_used_at:K.generic_array);
+  check "a generic array may not be used as an array of values"
+    (not (K.compatible K.generic_array ~when_used_at:K.value_array));
+  check "arrays of classes that overlap are incomparable"
+    (incomparable
+       (array_of tagged_int_or_ooh_block)
+       (array_of tagged_int_or_heap_block));
+  check "arrays of classes that overlap meet at an array of what they share"
+    (meet_is
+       (array_of tagged_int_or_ooh_block)
+       (array_of tagged_int_or_heap_block)
+       (Some (array_of tagged_int)));
+  check "the empty array is an array of each of two classes that share no value"
+    (meet_is (array_of null_only) (array_of tagged_int)
+       (Some (array_of bottom)));
+  check "an array of values that is a generic array is that array of values"
+    (meet_is (array_of tagged_int) K.generic_array (Some (array_of tagged_int)));
+  check "the join of arrays of values is an array of the join of the classes"
+    (join_is (array_of null_only) (array_of tagged_int)
+       (Some (array_of tagged_int_or_null)));
+  check "the join of an array of values and a generic array is a generic array"
+    (join_is (array_of tagged_int) K.generic_array (Some K.generic_array));
+  check "an array of values is not a tagged integer"
+    (meet_is (array_of tagged_int) tagged_int None)
+
+let () =
   let kinds =
     [ bottom;
       null_only;
@@ -225,6 +267,11 @@ let () =
       K.float_block ~num_fields:3;
       K.float_array;
       K.value_array;
+      array_of bottom;
+      array_of tagged_int;
+      array_of tagged_int_or_null;
+      array_of tagged_int_or_ooh_block;
+      array_of tagged_int_or_heap_block;
       K.generic_array;
       K.any_non_null_value;
       K.any_value ]

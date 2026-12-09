@@ -615,8 +615,7 @@ module With_subkind = struct
       | Variant of { non_consts : constructor_shape Tag.Scannable.Map.t }
       | Float_block of { num_fields : int }
       | Float_array
-      | Immediate_array
-      | Value_array
+      | Value_array of Scannable.Class.t
       | Generic_array
       | Unboxed_float32_array
       | Untagged_int_array
@@ -659,8 +658,6 @@ module With_subkind = struct
       | Boxed_vec512, Boxed_vec512
       | Boxed_mask, Boxed_mask
       | Float_array, Float_array
-      | Immediate_array, Immediate_array
-      | Value_array, Value_array
       | Generic_array, Generic_array
       | Unboxed_float32_array, Unboxed_float32_array
       | Untagged_int_array, Untagged_int_array
@@ -709,22 +706,22 @@ module With_subkind = struct
       | ( Float_block { num_fields = num_fields1 },
           Float_block { num_fields = num_fields2 } ) ->
         num_fields1 = num_fields2
+      (* An array of values may be used as an array of the values of any larger
+         class: *)
+      | Value_array cls, Value_array when_used_at ->
+        Scannable.Class.le cls when_used_at
       (* All specialised (boxed) array kinds may be used at kind
-         [Generic_array], and [Immediate_array] may be used at kind
-         [Value_array]: *)
-      | (Float_array | Immediate_array | Value_array), Generic_array
-      | Immediate_array, Value_array ->
-        true
+         [Generic_array]: *)
+      | (Float_array | Value_array _), Generic_array -> true
       (* All other combinations are incompatible: *)
       | ( ( Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
           | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-          | Boxed_mask | Variant _ | Float_block _ | Float_array
-          | Immediate_array | Value_array | Generic_array
-          | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-          | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-          | Unboxed_nativeint_array | Unboxed_product_array
-          | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
-          | Unboxed_mask_array ),
+          | Boxed_mask | Variant _ | Float_block _ | Float_array | Value_array _
+          | Generic_array | Unboxed_float32_array | Untagged_int_array
+          | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+          | Unboxed_int64_array | Unboxed_nativeint_array
+          | Unboxed_product_array | Unboxed_vec128_array | Unboxed_vec256_array
+          | Unboxed_vec512_array | Unboxed_mask_array ),
           _ ) ->
         false
 
@@ -834,10 +831,9 @@ module With_subkind = struct
             Flambda_colours.pop
         | Float_array ->
           Format.fprintf ppf "%t=Float_array%t" colour Flambda_colours.pop
-        | Immediate_array ->
-          Format.fprintf ppf "%t=Immediate_array%t" colour Flambda_colours.pop
-        | Value_array ->
-          Format.fprintf ppf "%t=Value_array%t" colour Flambda_colours.pop
+        | Value_array cls ->
+          Format.fprintf ppf "%t=Value_array(%a)%t" colour Scannable.Class.print
+            cls Flambda_colours.pop
         | Generic_array ->
           Format.fprintf ppf "%t=Generic_array%t" colour Flambda_colours.pop
         | Unboxed_float32_array ->
@@ -1039,7 +1035,7 @@ module With_subkind = struct
       | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask -> `Boxed_vector
       | Variant _ -> `Variant
       | Float_block _ -> `Float_block
-      | Float_array | Immediate_array | Value_array | Generic_array -> `Array
+      | Float_array | Value_array _ | Generic_array -> `Array
       | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
       | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
       | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
@@ -1058,12 +1054,12 @@ module With_subkind = struct
       num_fields1 <> num_fields2
     | ( ( Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
         | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-        | Boxed_mask | Variant _ | Float_block _ | Float_array | Immediate_array
-        | Value_array | Generic_array | Unboxed_float32_array
-        | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
-        | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
-        | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
-        | Unboxed_mask_array | Unboxed_product_array ),
+        | Boxed_mask | Variant _ | Float_block _ | Float_array | Value_array _
+        | Generic_array | Unboxed_float32_array | Untagged_int_array
+        | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+        | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
+        | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
+        | Unboxed_product_array ),
         _ ) -> (
       match group subkind1, group subkind2 with
       | `Boxed_number, `Boxed_number | `Boxed_vector, `Boxed_vector ->
@@ -1089,6 +1085,8 @@ module With_subkind = struct
         blocks = No_blocks | Blocks _
       } ->
       false
+
+  let has_empty_scannable_class (t : t) = no_values t.value_subkind
 
   (* Kinds are compared structurally and equal sets can be different trees, so
      [meet] and [join] return an argument's set of integers or shape where
@@ -1120,7 +1118,25 @@ module With_subkind = struct
             (shape2 : Non_null_value_subkind.t option) =
           match shape1, shape2 with
           | None, shape | shape, None -> Some shape
-          | Some subkind1, Some subkind2 ->
+          | Some (Value_array cls1), Some (Value_array cls2) ->
+            (* If no value is of both classes, this is the shape of the empty
+               array. *)
+            Some
+              (Some
+                 (Non_null_value_subkind.Value_array
+                    (Scannable.Class.glb cls1 cls2)))
+          | ( Some
+                (( Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
+                 | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
+                 | Boxed_mask | Variant _ | Float_block _ | Float_array
+                 | Value_array _ | Generic_array | Unboxed_float32_array
+                 | Untagged_int_array | Untagged_int8_array
+                 | Untagged_int16_array | Unboxed_int32_array
+                 | Unboxed_int64_array | Unboxed_nativeint_array
+                 | Unboxed_vec128_array | Unboxed_vec256_array
+                 | Unboxed_vec512_array | Unboxed_mask_array
+                 | Unboxed_product_array ) as subkind1),
+              Some subkind2 ) ->
             if Non_null_value_subkind.compatible subkind1 ~when_used_at:subkind2
             then Some shape1
             else if
@@ -1158,7 +1174,22 @@ module With_subkind = struct
             (shape2 : Non_null_value_subkind.t option) =
           match shape1, shape2 with
           | None, (None | Some _) | Some _, None -> None
-          | Some subkind1, Some subkind2 ->
+          | Some (Value_array cls1), Some (Value_array cls2) ->
+            Some
+              (Non_null_value_subkind.Value_array
+                 (Scannable.Class.lub cls1 cls2))
+          | ( Some
+                (( Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
+                 | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
+                 | Boxed_mask | Variant _ | Float_block _ | Float_array
+                 | Value_array _ | Generic_array | Unboxed_float32_array
+                 | Untagged_int_array | Untagged_int8_array
+                 | Untagged_int16_array | Unboxed_int32_array
+                 | Unboxed_int64_array | Unboxed_nativeint_array
+                 | Unboxed_vec128_array | Unboxed_vec256_array
+                 | Unboxed_vec512_array | Unboxed_mask_array
+                 | Unboxed_product_array ) as subkind1),
+              Some subkind2 ) ->
             if Non_null_value_subkind.compatible subkind1 ~when_used_at:subkind2
             then shape2
             else if
@@ -1234,9 +1265,7 @@ module With_subkind = struct
 
   let float_array = create Float_array Non_nullable
 
-  let immediate_array = create Immediate_array Non_nullable
-
-  let value_array = create Value_array Non_nullable
+  let value_array = create (Value_array any_value_class) Non_nullable
 
   let generic_array = create Generic_array Non_nullable
 
@@ -1410,9 +1439,10 @@ module With_subkind = struct
         in
         Some (Variant { non_consts }))
     | Parrayval Pfloatarray -> Some Float_array
-    | Parrayval Pintarray -> Some Immediate_array
-    | Parrayval Paddrarray -> Some Value_array
-    | Parrayval Pgcignorableaddrarray -> Some Value_array
+    | Parrayval Pintarray -> Some (Value_array Lambda.tagged_int_class)
+    | Parrayval Paddrarray -> Some (Value_array Lambda.any_value_class)
+    | Parrayval Pgcignorableaddrarray ->
+      Some (Value_array Lambda.gc_ignorable_or_null_class)
     | Parrayval Pgenarray -> Some Generic_array
     | Parrayval (Punboxedfloatarray Unboxed_float64) -> Some Float_array
     | Parrayval (Punboxedfloatarray Unboxed_float32) ->

@@ -377,11 +377,19 @@ let rec rewrite_kind_with_subkind context metadata kind =
            it will still be a poison of kind [Naked_float]. That means we can
            still keep the subkind without rewriting. *)
         kind
-      | Float_array | Immediate_array | Value_array | Generic_array
-      | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-      | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-      | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-      | Unboxed_vec512_array | Unboxed_mask_array | Unboxed_product_array ->
+      | Value_array cls ->
+        (* An element of an immutable array that is not read may be replaced by
+           a poison value, which is a tagged integer. *)
+        let cls = Scannable.Class.lub cls Lambda.tagged_int_class in
+        Flambda_kind.With_subkind.of_value_subkind
+          { (Flambda_kind.With_subkind.value_subkind kind) with
+            blocks = Blocks { shape = Some (Value_array cls); location }
+          }
+      | Float_array | Generic_array | Unboxed_float32_array | Untagged_int_array
+      | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+      | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
+      | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
+      | Unboxed_product_array ->
         (* For all these subkinds, we don't track fields (for now). *)
         kind
       | Variant { non_consts } ->

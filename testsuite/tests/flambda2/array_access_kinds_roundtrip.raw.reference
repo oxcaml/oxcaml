@@ -64,7 +64,7 @@ let $first_const_0 = Block 0 () in
    goto ret (Parraysetu)
  in
  let code size(3)
-       get_vec_4 (a : imm array, i : imm tagged)
+       get_vec_4 (a : tagged_int array, i : imm tagged)
          my_closure &my_alloc_region my_depth
          : vec128 =
    let next_depth = rec_info (succ my_depth) in
