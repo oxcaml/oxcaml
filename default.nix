@@ -904,6 +904,11 @@ stdenv.mkDerivation {
   ]
   ++ lib.optionals withMerlin merlinDev.devBuildInputs;
 
+  # The installed compiler runs its C compiler by name, and through it the
+  # assembler and the linker. Naming that C compiler here makes Nix put it on
+  # PATH wherever it puts this package there (nix shell, profiles, buildEnv).
+  propagatedUserEnvPkgs = [ stdenv.cc ];
+
   # Nothing here runs libtool, so stop stdenv's configurePhase from rewriting
   # sys_lib_search_path in the checked-in build-aux/ltmain.sh.
   dontFixLibtool = true;
