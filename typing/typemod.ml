@@ -4531,6 +4531,7 @@ let type_toplevel_phrase env sig_acc s =
   Env.reset_required_globals ();
   Env.reset_probes ();
   Typecore.reset_allocations ();
+  Mode.reset_mode_polymorphism_cache ();
   let (str, sg, mode, to_remove_from_sg, shape, env) =
     type_structure ~toplevel:(Some sig_acc) ~funct_body:false None env s in
   With_regionality.submode_err (Location.none, Structure) mode toplevel_mode;
@@ -4884,6 +4885,7 @@ let type_implementation target modulename initial_env ast =
       Typecore.reset_allocations ();
       Env.reset_required_globals ();
       Env.reset_probes ();
+      Mode.reset_mode_polymorphism_cache ();
       if !Clflags.print_types then (* #7656 *)
         ignore @@ Warnings.parse_options false "-32-34-37-38-60-191";
       if !Clflags.as_parameter then
@@ -5134,6 +5136,7 @@ let cms_register_toplevel_signature_attributes ~sourcefile ~uid ast =
         | _ -> None)
 
 let type_interface target modulename env ast =
+  Mode.reset_mode_polymorphism_cache ();
   let sourcefile = Unit_info.original_source_file target in
   let error e =
     Error.log_and_raise Location.none Env.empty e
