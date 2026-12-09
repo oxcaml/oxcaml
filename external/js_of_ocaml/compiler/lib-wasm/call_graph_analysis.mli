@@ -23,13 +23,4 @@ val direct_calls_only : t -> Code.Var.t -> bool
     alone (when [optcall] is enabled). Always [false] for a [Code.Code]
     variable. *)
 
-val code_calls_can_be_specialized : t -> Code.Var.t -> bool
-(** Whether [Code.Apply_code] calls to this [Code.Code] variable may use a
-    specialized calling convention (when [optcall] is enabled). Indirect and
-    cross-unit calls go through a closure or an export, which use the generic
-    convention. Always [false] for a [Code.Closure] variable. *)
-
 val f : Code.program -> Global_flow.info -> t
-
-val has_code : t -> bool
-(** Whether the program defines at least one [Code.Code]. *)
