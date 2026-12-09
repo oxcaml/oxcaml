@@ -233,6 +233,10 @@ module With_subkind : sig
       | Boxed_vec512
       | Boxed_mask
       | Tagged_immediate
+      | Gc_ignorable
+          (** A value that the GC need not scan, but that is not known to be a
+              tagged immediate: it may be a pointer to a block outside the OCaml
+              heap. *)
       | Variant of
           { consts : Target_ocaml_int.Set.t;
             non_consts : constructor_shape Tag.Scannable.Map.t

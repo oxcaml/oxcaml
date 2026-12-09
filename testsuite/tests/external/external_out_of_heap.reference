@@ -1,0 +1,22 @@
+t block, Obj.is_int (Obj.repr x) is false: ok
+t block, %obj_is_int is false: ok
+t block, branch on Obj.is_int takes the block branch: ok
+t block, branch on %obj_is_int reads Obj.field 0: ok
+t block, Obj.tag (Obj.repr x) is the header tag: ok
+t block, field 0 is 42: ok
+t block, survives Gc.minor and Gc.full_major: ok
+t block, polymorphic compare of equal blocks is 0: ok
+t block, equal blocks are =: ok
+t block, two distinct equal blocks are =: ok
+t block, polymorphic compare of two distinct equal blocks is 0: ok
+t immediate, Obj.is_int (Obj.repr x) is true: ok
+t immediate, %obj_is_int is true: ok
+t64 block, Obj.is_int (Obj.repr x) is false: ok
+t64 block, %obj_is_int is false: ok
+t64 block, branch on Obj.is_int takes the block branch: ok
+t64 block, branch on %obj_is_int reads Obj.field 0: ok
+t64 block, Obj.tag (Obj.repr x) is the header tag: ok
+t64 block, field 0 is 42: ok
+t64 block, survives Gc.minor and Gc.full_major: ok
+t64 immediate, Obj.is_int (Obj.repr x) is true: ok
+t64 immediate, %obj_is_int is true: ok

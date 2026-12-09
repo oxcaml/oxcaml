@@ -290,7 +290,7 @@ let metadata_for_name context name =
    nullability part instead. *)
 let[@inline] erase_subkind kind =
   match Flambda_kind.With_subkind.non_null_value_subkind kind with
-  | Anything | Tagged_immediate ->
+  | Anything | Tagged_immediate | Gc_ignorable ->
     (* The poison value is an immediate, allowing us to keep tagged_immediate
        subkinds. This is important, because there is a range of optimizations
        that apply to tagged_immediates which we may want to preserve. *)
@@ -349,7 +349,7 @@ let rec rewrite_kind_with_subkind context metadata kind =
   | Single_source _ | Many_sources_usages _ -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Anything -> kind
-    | Tagged_immediate -> kind
+    | Tagged_immediate | Gc_ignorable -> kind
     | Boxed_float32 ->
       rewrite_boxed_number_kind context metadata kind Naked_float32
     | Boxed_float -> rewrite_boxed_number_kind context metadata kind Naked_float

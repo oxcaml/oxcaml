@@ -221,6 +221,7 @@ let rec subkind ppf (k : subkind) =
   | Boxed_mask -> str "mask boxed"
   | Variant { consts; non_consts } -> variant_subkind ppf consts non_consts
   | Tagged_immediate -> str "imm tagged"
+  | Gc_ignorable -> str "gc_ignorable"
   | Float_array -> str "float array"
   | Immediate_array -> str "imm array"
   | Value_array -> str "val array"

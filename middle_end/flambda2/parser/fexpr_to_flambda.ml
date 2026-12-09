@@ -51,6 +51,7 @@ let rec subkind :
   | Boxed_vec512 -> Boxed_vec512
   | Boxed_mask -> Boxed_mask
   | Tagged_immediate -> Tagged_immediate
+  | Gc_ignorable -> Gc_ignorable
   | Variant { consts; non_consts } ->
     let consts =
       consts |> List.map targetint_31_63 |> Target_ocaml_int.Set.of_list
