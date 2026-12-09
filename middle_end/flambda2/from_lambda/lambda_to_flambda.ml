@@ -574,7 +574,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     ->
     (* This case is here to get function names right. *)
     let bindings =
-      cps_function_bindings env [L.{ id = fun_id; debug_uid = duid; def = func }]
+      cps_function_bindings ~code_only:false env [L.{ id = fun_id; debug_uid = duid; def = func }]
     in
     let body acc ccenv = cps acc env ccenv body k k_exn in
     let let_expr =
@@ -734,7 +734,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
    * in
    * cps_non_tail_simple acc env ccenv defining_expr k k_exn *)
   | Lletrec (bindings, body) ->
-    let function_declarations = cps_function_bindings env bindings in
+    let function_declarations = cps_function_bindings ~code_only:false env bindings in
     let body acc ccenv = cps acc env ccenv body k k_exn in
     CC.close_let_rec acc ccenv ~function_declarations ~body
       ~current_alloc_region:(Env.current_alloc_region env)
@@ -1211,8 +1211,19 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
                               (get_unarized_vars wrap_return env)))))))
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
     Lambda.fatal_error_invalid_constructor lam
-  | Lcode _ ->
-    Misc.fatal_error "Lambda_to_flambda.cps: [Lcode] below the top of the unit"
+  | Lcode ({ code_name = id; code_debug_uid = debug_uid;
+             code_template = template; code_fun = def}, body) ->
+    let bindings =
+      cps_function_bindings ~code_only:true env [L.{ id; debug_uid; def }]
+    in
+    let body acc ccenv = cps acc env ccenv body k k_exn in
+    let let_expr =
+      List.fold_left
+        (fun body func acc ccenv ->
+          CC.close_lcode acc ccenv ~id ~template func ~body)
+        body bindings
+    in
+    let_expr acc ccenv
 
 and cps_non_tail_simple :
     Acc.t ->
@@ -1335,7 +1346,7 @@ and cps_non_tail_list_core acc env ccenv (lams : L.lambda list)
           k_exn)
       k_exn
 
-and cps_function_bindings env (bindings : Lambda.rec_binding list) =
+and cps_function_bindings ~code_only env (bindings : Lambda.rec_binding list) =
   let bindings_with_wrappers =
     List.map
       (fun L.
@@ -1396,14 +1407,17 @@ and cps_function_bindings env (bindings : Lambda.rec_binding list) =
   in
   let recursive fun_id : Recursive.t =
     if Ident.Set.mem fun_id recursive_functions
-    then Recursive
+    then (if code_only
+          then Misc.fatal_errorf "Recursive layout-poly function %a"
+              Ident.print fun_id
+          else Recursive)
     else Non_recursive
   in
   let bindings_with_wrappers = List.flatten bindings_with_wrappers in
   List.map
     (fun (fun_id, fun_uid, def) ->
       let fuid = Flambda_debug_uid.of_lambda_debug_uid fun_uid in
-      cps_function env ~fid:fun_id ~fuid ~let_bound:true ~has_closure:true
+      cps_function env ~fid:fun_id ~fuid ~let_bound:true ~has_closure:(not code_only)
         ~recursive:(recursive fun_id)
         ~precomputed_free_idents:(Ident.Map.find fun_id free_idents)
         def)
@@ -1976,15 +1990,6 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
       switch_expr acc ccenv)
     k_exn
 
-(* Slambda binds the code of every instantiation of a template at the top of the
-   unit. *)
-let rec split_lcodes (lam : L.lambda) =
-  match[@warning "-fragile-match"] lam with
-  | Lcode (lcode, body) ->
-    let lcodes, body = split_lcodes body in
-    lcode :: lcodes, body
-  | _ -> [], lam
-
 (* CR pchambart: define a record `target_config` to hold things like
    `big_endian` *)
 let lambda_to_flambda ~mode ~machine_width ~big_endian ~cmx_loader
@@ -2000,22 +2005,7 @@ let lambda_to_flambda ~mode ~machine_width ~big_endian ~cmx_loader
       ~my_alloc_region:toplevel_my_alloc_region
   in
   let env = Env.fdo_enter_toplevel env lam in
-  let lcodes, lam = split_lcodes lam in
   let program acc ccenv =
-    let lcodes =
-      List.map
-        (fun ({ code_name; code_debug_uid; code_template; code_fun } : L.lcode)
-           ->
-          ( code_name,
-            code_template,
-            cps_function env ~fid:code_name
-              ~fuid:(Flambda_debug_uid.of_lambda_debug_uid code_debug_uid)
-              ~let_bound:true ~has_closure:false ~recursive:Non_recursive
-              code_fun ))
-        lcodes
-    in
-    let acc, ccenv = CC.declare_lcodes acc ccenv lcodes in
-    let acc = CC.close_lcodes acc ccenv lcodes in
     cps_tail acc env ccenv lam return_continuation exn_continuation
   in
   CC.close_program ~mode ~machine_width ~big_endian ~cmx_loader
