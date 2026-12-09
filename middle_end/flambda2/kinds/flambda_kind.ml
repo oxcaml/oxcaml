@@ -1439,10 +1439,7 @@ module With_subkind = struct
         in
         Some (Variant { non_consts }))
     | Parrayval Pfloatarray -> Some Float_array
-    | Parrayval Pintarray -> Some (Value_array Lambda.tagged_int_class)
-    | Parrayval Paddrarray -> Some (Value_array Lambda.any_value_class)
-    | Parrayval Pgcignorableaddrarray ->
-      Some (Value_array Lambda.gc_ignorable_or_null_class)
+    | Parrayval (Pvaluearray cls) -> Some (Value_array cls)
     | Parrayval Pgenarray -> Some Generic_array
     | Parrayval (Punboxedfloatarray Unboxed_float64) -> Some Float_array
     | Parrayval (Punboxedfloatarray Unboxed_float32) ->

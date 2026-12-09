@@ -1,0 +1,7 @@
+(let
+  (lazy_int = (function {nlocal = 0} x[value<int>] x)
+   lazy_string = (function {nlocal = 0} x x)
+   lazy_ext =
+     (function {nlocal = 0} x[value<gcignorable>] (makeforwardblock x))
+   lazy_any = (function {nlocal = 0} x (makeforwardblock x)))
+  (makeblock 0 lazy_int lazy_string lazy_ext lazy_any))

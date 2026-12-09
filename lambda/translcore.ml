@@ -1124,8 +1124,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         begin match List.map extract_constant ll with
         | exception Not_constant
           when kind = Pfloatarray && Types.is_mutable amut ->
-            (* We cannot currently lift mutable [Pintarray] arrays safely in
-               Flambda because [caml_modify] might be called upon them
+            (* We cannot currently lift mutable arrays of tagged integers safely
+               in Flambda because [caml_modify] might be called upon them
                (e.g. from code operating on polymorphic arrays, or functions
                such as [caml_array_blit].
                To avoid having different Lambda code for bytecode/Closure
@@ -1143,7 +1143,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                 imm_array
               else
                 match kind with
-                | Paddrarray | Pgcignorableaddrarray | Pintarray ->
+                | Pvaluearray _ ->
                   Lconst(Const_block(0, cl))
                 | Pfloatarray ->
                   Lconst(Const_float_array(List.map extract_float cl))
@@ -1174,7 +1174,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       let loc = of_location ~scopes e.exp_loc in
       let array_kind = Typeopt.array_kind e in
       begin match array_kind with
-      | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+      | Pgenarray | Pvaluearray _ | Pfloatarray
       | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ -> ()
       | Punboxedvectorarray _ | Punboxedmaskarray ->
         raise (Error(e.exp_loc, Unboxed_vector_or_mask_in_array_comprehension))

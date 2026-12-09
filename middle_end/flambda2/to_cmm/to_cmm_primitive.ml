@@ -289,8 +289,8 @@ let array_length ~dbg arr (kind : P.Array_kind.t) =
   | Naked_vec512s -> C.unboxed_vec512_array_length arr dbg
   | Naked_masks -> C.unboxed_mask_array_length arr dbg
   | Values _ | Naked_floats | Unboxed_product _ ->
-    (* [Paddrarray] may be a lie sometimes, but we know for certain that the bit
-       width of floats is equal to the machine word width (see flambda2.ml).
+    (* [Pvaluearray] may be a lie sometimes, but we know for certain that the
+       bit width of floats is equal to the machine word width (see flambda2.ml).
 
        For unboxed products, note that [Array_length] in [Flambda_primitive] is
        a unarized-array-length operation, that arrays of unboxed products are

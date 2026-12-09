@@ -3,21 +3,28 @@ let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
 let code foo_0 deleted in
 let code f_1 deleted in
 let code loopify(never) size(29) newer_version_of(foo_0)
-      foo_0_1 (arr : val array, f : val, i : imm tagged)
+      foo_0_1
+        (arr : `tagged_int|ooh_block|heap_block` array,
+         f : val,
+         i : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  (let prim = %array_length (arr) in
+  (let prim = %array_length.`tagged_int|ooh_block|heap_block` (arr) in
    let prim_1 = %int_comp.unsigned.lt (i, prim) in
    switch prim_1
      | 0 -> k1
      | 1 -> k2)
     where k2 =
-      let Parrayrefs = %array_load.mut (arr, i) in
+      let Parrayrefs =
+        %array_load.`tagged_int|ooh_block|heap_block`.mut (arr, i)
+      in
       apply &my_alloc_region f (Parrayrefs) -> k
     where k1 =
       goto exn pop(regular exn) ($block_1)
     where k (apply_result : val) =
-      let Parraysets = %array_set (arr, i, apply_result) in
+      let Parraysets =
+        %array_set.`tagged_int|ooh_block|heap_block` (arr, i, apply_result)
+      in
       goto ret (0)
 in
 let $foo_2 = closure foo_0_1 @foo &toplevel in

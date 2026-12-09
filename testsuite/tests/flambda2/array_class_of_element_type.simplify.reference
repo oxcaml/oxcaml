@@ -1,0 +1,132 @@
+let code get_string_0 deleted in
+let code get_string_or_null_1 deleted in
+let code get_int_or_null_2 deleted in
+let code set_string_3 deleted in
+let code set_string_or_null_4 deleted in
+let code set_int_or_null_5 deleted in
+let code get_int_and_string_6 deleted in
+let code get_int_or_null_and_string_7 deleted in
+let code set_int_and_string_8 deleted in
+let code loopify(never) size(2) newer_version_of(get_string_0)
+      get_string_0_1 (a : `tagged_int|ooh_block|heap_block` array)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let Parrayrefu = %array_load.`tagged_int|ooh_block|heap_block`.mut (a, 0)
+  in
+  goto ret (Parrayrefu)
+in
+let $get_string_1 = closure get_string_0_1 @get_string &toplevel in
+let code loopify(never) size(2) newer_version_of(get_string_or_null_1)
+      get_string_or_null_1_1 (a : val array)
+        my_closure &my_alloc_region my_depth =
+  let Parrayrefu = %array_load.mut (a, 0) in
+  goto ret (Parrayrefu)
+in
+let $get_string_or_null_2 =
+  closure get_string_or_null_1_1 @get_string_or_null &toplevel
+in
+let code loopify(never) size(2) newer_version_of(get_int_or_null_2)
+      get_int_or_null_2_1 (a : `tagged_int|null` array)
+        my_closure &my_alloc_region my_depth =
+  let Parrayrefu = %array_load.`tagged_int|null`.mut (a, 0) in
+  goto ret (Parrayrefu)
+in
+let $get_int_or_null_3 =
+  closure get_int_or_null_2_1 @get_int_or_null &toplevel
+in
+let code loopify(never) size(5) newer_version_of(set_string_3)
+      set_string_3_1 (a : `tagged_int|ooh_block|heap_block` array, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set.`tagged_int|ooh_block|heap_block` (a, 0, x) in
+  goto ret (0)
+in
+let $set_string_4 = closure set_string_3_1 @set_string &toplevel in
+let code loopify(never) size(5) newer_version_of(set_string_or_null_4)
+      set_string_or_null_4_1 (a : val array, x)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set (a, 0, x) in
+  goto ret (0)
+in
+let $set_string_or_null_5 =
+  closure set_string_or_null_4_1 @set_string_or_null &toplevel
+in
+let code loopify(never) size(2) newer_version_of(set_int_or_null_5)
+      set_int_or_null_5_1 (a : `tagged_int|null` array, x)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set.`tagged_int|null` (a, 0, x) in
+  goto ret (0)
+in
+let $set_int_or_null_6 =
+  closure set_int_or_null_5_1 @set_int_or_null &toplevel
+in
+let code loopify(never) size(3) newer_version_of(get_int_and_string_6)
+      get_int_and_string_6_1 (a : product array)
+        my_closure &my_alloc_region my_depth
+        : val? * val? =
+  let Parrayrefu_unboxed0 =
+    %array_load.[tagged_int,
+      `tagged_int|ooh_block|heap_block`].load[tagged_int].mut (a, 0)
+  in
+  let Parrayrefu_unboxed1 =
+    %array_load.[tagged_int,
+      `tagged_int|ooh_block|heap_block`].load[`tagged_int|ooh_block|heap_block`].mut
+      (a, 1)
+  in
+  goto ret (Parrayrefu_unboxed0, Parrayrefu_unboxed1)
+in
+let $get_int_and_string_7 =
+  closure get_int_and_string_6_1 @get_int_and_string &toplevel
+in
+let code loopify(never) size(3) newer_version_of(get_int_or_null_and_string_7)
+      get_int_or_null_and_string_7_1 (a : product array)
+        my_closure &my_alloc_region my_depth
+        : val? * val? =
+  let Parrayrefu_unboxed0 =
+    %array_load.[`tagged_int|null`,
+      `tagged_int|ooh_block|heap_block`].load[`tagged_int|null`].mut (
+      a, 0)
+  in
+  let Parrayrefu_unboxed1 =
+    %array_load.[`tagged_int|null`,
+      `tagged_int|ooh_block|heap_block`].load[`tagged_int|ooh_block|heap_block`].mut
+      (a, 1)
+  in
+  goto ret (Parrayrefu_unboxed0, Parrayrefu_unboxed1)
+in
+let $get_int_or_null_and_string_8 =
+  closure get_int_or_null_and_string_7_1 @get_int_or_null_and_string
+    &toplevel
+in
+let code loopify(never) size(6) newer_version_of(set_int_and_string_8)
+      set_int_and_string_8_1 (a : product array, x_unboxed0, x_unboxed1)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let seq =
+    %array_set.[tagged_int,
+      `tagged_int|ooh_block|heap_block`].set[tagged_int] (a, 0, x_unboxed0)
+  in
+  let seq_1 =
+    %array_set.[tagged_int,
+      `tagged_int|ooh_block|heap_block`].set[`tagged_int|ooh_block|heap_block`]
+      (a, 1, x_unboxed1)
+  in
+  goto ret (0)
+in
+let $set_int_and_string_9 =
+  closure set_int_and_string_8_1 @set_int_and_string &toplevel
+in
+let $. =
+  Block 0 ($get_string_1,
+           $get_string_or_null_2,
+           $get_int_or_null_3,
+           $set_string_4,
+           $set_string_or_null_5,
+           $set_int_or_null_6,
+           $get_int_and_string_7,
+           $get_int_or_null_and_string_8,
+           $set_int_and_string_9)
+in
+goto ret ($.)
