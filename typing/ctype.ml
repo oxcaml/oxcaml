@@ -111,7 +111,7 @@ let extend_trace_for (type a) (tr_exn : a trace_exn)
       | Unify, Unify_trace tr -> Unify_trace (elt :: tr)
       | Equality, Equality_trace tr -> Equality_trace (elt :: tr)
       | Moregen, Moregen_trace tr -> Moregen_trace (elt :: tr)
-      | _ -> e)
+      | ((Unify | Equality | Moregen), _) -> e)
 
 (* Thrown from [moregen_kind] *)
 exception Public_method_to_private_method
