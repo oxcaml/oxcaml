@@ -26,11 +26,8 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-let generate_laws ~unit (_ : Typedtree.implementation) =
-  Laws_data.of_string
-    (Printf.sprintf "(* Laws of %s *)\n"
-       (Compilation_unit.Name.to_string (Compilation_unit.name unit)))
+let generate_laws (_ : Typedtree.implementation) = Laws_data.of_laws []
 
-let generate ~unit impl =
-  if Language_extension.is_enabled Laws then generate_laws ~unit impl
+let generate impl =
+  if Language_extension.is_enabled Laws then generate_laws impl
   else Laws_data.none
