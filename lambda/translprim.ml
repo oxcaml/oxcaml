@@ -48,7 +48,7 @@ let unboxed_product_uninitialized_array_check loc array_kind =
   match array_kind with
   | Pgcignorableproductarray igns
     when not (List.exists
-        Lambda.ignorable_product_element_kind_involves_int igns) -> ()
+        Lambda.ignorable_product_element_kind_involves_value igns) -> ()
   | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
   | Punboxedvectorarray _ | Punboxedmaskarray ->
     ()
@@ -1906,7 +1906,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Psetfield(n, Pointer, init), arity), [_; p2] -> begin
       match fst (maybe_pointer_type env p2) with
       | Pointer -> None
-      | Immediate -> Some (Primitive (Psetfield(n, Immediate, init), arity))
+      | (Immediate | Gc_ignorable) as ptr ->
+        Some (Primitive (Psetfield(n, ptr, init), arity))
     end
   | Primitive (Pfield (n, Pointer, mut), arity), _ ->
       (* try strength reduction based on the *result type* *)
@@ -2048,7 +2049,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       Some (Comparison(comp, Compare_ints))
     end else if (is_base_type env p1 Predef.path_int
         || is_base_type env p1 Predef.path_char
-        || ((* Non-null external types are always represented by tagged integers. *)
+        || ((* Non-null immediate types are always represented by tagged
+               integers. *)
             maybe_pointer_type env p1 = (Immediate, Non_nullable))) then begin
       Some (Comparison(comp, Compare_ints))
     end else if is_base_type env p1 Predef.path_float then begin
@@ -2091,7 +2093,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Atomic (Load, Field_like ((Ref | Loc | Field) as kind, Pointer)), _ ->
     (match fst (maybe_pointer_type env res_ty) with
     | Pointer -> None
-    | Immediate -> Some (Atomic (Load, Field_like (kind, Immediate))))
+    | (Immediate | Gc_ignorable) as ptr ->
+      Some (Atomic (Load, Field_like (kind, ptr))))
   | Atomic (Set _ as op, Field_like ((Ref | Loc) as kind, Pointer)), [_; v]
   | Atomic (Set _ as op, Field_like (Field as kind, Pointer)), [_; _; v]
   | Atomic (Exchange _ as op, Field_like ((Ref | Loc) as kind, Pointer)),
@@ -2108,7 +2111,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     (* Checking [v] is sufficient for CAS: we only need the contents' type. *)
     (match fst (maybe_pointer_type env v) with
     | Pointer -> None
-    | Immediate -> Some (Atomic (op, Field_like (kind, Immediate))))
+    | (Immediate | Gc_ignorable) as ptr ->
+      Some (Atomic (op, Field_like (kind, ptr))))
   | Atomic (Set _ as op, Idx_like (Idx, _)), [_; _; v]
   | Atomic (Exchange _ as op, Idx_like (Idx, _)), [_; _; v]
   | Atomic (Compare_and_set _ as op, Idx_like (Idx, _)), [_; _; _; v]

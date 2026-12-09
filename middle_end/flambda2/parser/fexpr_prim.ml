@@ -109,7 +109,9 @@ let binary_float_arith_op =
 let block_access_field_kind =
   D.(
     default ~def:P.Block_access_field_kind.Any_value
-    @@ constructor_flag ["imm", P.Block_access_field_kind.Immediate])
+    @@ constructor_flag
+         P.Block_access_field_kind.
+           ["imm", Immediate; "gc_ignorable", Gc_ignorable_value])
 
 let flat_suffix_element =
   D.constructor_flag
@@ -570,6 +572,7 @@ let kind_with_subkind =
         let open K.With_subkind.Non_null_value_subkind in
         let| anything = flag_case "value" Anything in
         let| tagged_imm = flag_case "tagged_imm" Tagged_immediate in
+        let| gc_ignorable = flag_case "gc_ignorable" Gc_ignorable in
         let| boxed_float = flag_case "boxed_float" Boxed_float in
         let| boxed_float32 = flag_case "boxed_float32" Boxed_float32 in
         let| boxed_int32 = flag_case "boxed_int32" Boxed_int32 in
@@ -660,6 +663,7 @@ let kind_with_subkind =
           | Boxed_vec512 -> boxed_vec512 ()
           | Boxed_mask -> boxed_mask ()
           | Tagged_immediate -> tagged_imm ()
+          | Gc_ignorable -> gc_ignorable ()
           | Float_array -> float_array ()
           | Immediate_array -> imm_array ()
           | Value_array -> value_array ()

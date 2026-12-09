@@ -112,7 +112,10 @@ let vec_kind = function
   | L.Boxed_vec512 -> Vector_types.Kind.Vec512
 
 let convert_block_access_field_kind i_or_p : P.Block_access_field_kind.t =
-  match i_or_p with L.Immediate -> Immediate | L.Pointer -> Any_value
+  match i_or_p with
+  | L.Immediate -> Immediate
+  | L.Gc_ignorable -> Gc_ignorable_value
+  | L.Pointer -> Any_value
 
 let convert_init_or_assign (i_or_a : L.initialization_or_assignment) :
     P.Init_or_assign.t =
@@ -194,7 +197,7 @@ let convert_array_kind dbg (kind : L.array_kind) : converted_array_kind =
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         P.Array_kind.t =
       match kind with
-      | Pint_ignorable -> Gc_ignorable_values
+      | Pint_ignorable | Paddr_ignorable -> Gc_ignorable_values
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -298,7 +301,7 @@ let convert_array_ref_kind dbg (kind : L.array_ref_kind) :
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         Array_ref_kind.no_float_array_opt =
       match kind with
-      | Pint_ignorable -> Gc_ignorable_values
+      | Pint_ignorable | Paddr_ignorable -> Gc_ignorable_values
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -474,7 +477,7 @@ let convert_array_set_kind dbg (kind : L.array_set_kind) :
     let rec convert_kind (kind : L.ignorable_product_element_kind) :
         Array_set_kind.no_float_array_opt =
       match kind with
-      | Pint_ignorable -> Gc_ignorable_values
+      | Pint_ignorable | Paddr_ignorable -> Gc_ignorable_values
       | Punboxedfloat_ignorable Unboxed_float32 -> Naked_float32s
       | Punboxedfloat_ignorable Unboxed_float64 -> Naked_floats
       | Punboxedvector_ignorable Unboxed_vec128 -> Naked_vec128s
@@ -2614,11 +2617,15 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       H.Unary (Opaque_identity { middle_end_only = true; kind = K.value }, obj)
     in
     let array_kind : P.Array_kind.t =
-      match imm_or_pointer with Immediate -> Immediates | Pointer -> Values
+      match imm_or_pointer with
+      | Immediate -> Immediates
+      | Gc_ignorable -> Gc_ignorable_values
+      | Pointer -> Values
     in
     let array_set_kind : P.Array_set_kind.t =
       match imm_or_pointer with
       | Immediate -> Immediates
+      | Gc_ignorable -> Gc_ignorable_values
       | Pointer -> Values (convert_init_or_assign init_or_assign)
     in
     [Ternary (Array_set (array_kind, array_set_kind), Prim obj, field, value)]
