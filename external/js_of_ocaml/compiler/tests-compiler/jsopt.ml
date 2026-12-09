@@ -288,6 +288,203 @@ let%expect_test "meth_call2" =
     function meth_call_c(o, x){return o.npiπ(x);}
     //end |}]
 
+(* [caml_js_fun_call], [caml_js_call], [caml_js_meth_call] and [caml_js_new]
+   are turned into plain JavaScript calls when the array of arguments is known
+   statically. *)
+
+let%expect_test "call with a known array of arguments" =
+  let program =
+    compile_and_parse
+      {|
+      let fun_call f x y = Js.fun_call f [| x; y |]
+      let call f o x y = Js.call f o [| x; y |]
+      let meth_call o x y = Js.meth_call o "m" [| x; y |]
+      let new_obj c x y = Js.new_obj c [| x; y |]
+      let empty f = Js.fun_call f [||]
+      let make_empty f x = Js.fun_call f (Array.make 0 x)
+      let same_elements f c x y =
+        Js.fun_call f (if c then [| x; y |] else [| x; y |])
+      |}
+  in
+  print_fun_decl program (Some "fun_call");
+  print_fun_decl program (Some "call");
+  print_fun_decl program (Some "meth_call");
+  print_fun_decl program (Some "new_obj");
+  print_fun_decl program (Some "empty");
+  print_fun_decl program (Some "make_empty");
+  print_fun_decl program (Some "same_elements");
+  [%expect
+    {|
+    function fun_call(f, x, y){return f(x, y);}
+    //end
+    function call(f, o, x, y){return f.call(o, x, y);}
+    //end
+    function meth_call(o, x, y){return o.m(x, y);}
+    //end
+    function new_obj(c, x, y){return new c(x, y);}
+    //end
+    function empty(f){return f();}
+    //end
+    function make_empty(f, x){
+     return caml_js_fun_call(f, runtime.caml_array_make(0, x));
+    }
+    //end
+    function same_elements(f, c, x, y){
+     var _a_ = c ? [0, x, y] : [0, x, y];
+     return caml_js_fun_call(f, _a_);
+    }
+    //end
+    |}]
+
+let%expect_test "call with an unknown array of arguments" =
+  let program =
+    compile_and_parse
+      {|
+      let make f x = Js.fun_call f (Array.make 2 x)
+      let mutated f x y =
+        let a = [| x; y |] in
+        a.(0) <- y;
+        Js.fun_call f a
+      let escaping f g x y =
+        let a = [| x; y |] in
+        g a;
+        Js.fun_call f a
+      let returned f x y =
+        let a = [| x; y |] in
+        Js.fun_call f a, a
+      let different_elements f c x y =
+        Js.fun_call f (if c then [| x; y |] else [| y; x |])
+      let different_lengths f c x y =
+        Js.fun_call f (if c then [| x |] else [| x; y |])
+      let same_elements_mutated f c x y =
+        let a = if c then [| x; y |] else [| x; y |] in
+        a.(0) <- y;
+        Js.fun_call f a
+      |}
+  in
+  print_fun_decl program (Some "make");
+  print_fun_decl program (Some "mutated");
+  print_fun_decl program (Some "escaping");
+  print_fun_decl program (Some "returned");
+  print_fun_decl program (Some "different_elements");
+  print_fun_decl program (Some "different_lengths");
+  print_fun_decl program (Some "same_elements_mutated");
+  [%expect
+    {|
+    function make(f, x){
+     return caml_js_fun_call(f, runtime.caml_array_make(2, x));
+    }
+    //end
+    function mutated(f, x, y){
+     var a = [0, x, y];
+     caml_check_bound(a, 0)[1] = y;
+     return caml_js_fun_call(f, a);
+    }
+    //end
+    function escaping(f, g, x, y){
+     var a = [0, x, y];
+     caml_call1(g, a);
+     return caml_js_fun_call(f, a);
+    }
+    //end
+    function returned(f, x, y){
+     var a = [0, x, y];
+     return [0, caml_js_fun_call(f, a), a];
+    }
+    //end
+    function different_elements(f, c, x, y){
+     var _a_ = c ? [0, x, y] : [0, y, x];
+     return caml_js_fun_call(f, _a_);
+    }
+    //end
+    function different_lengths(f, c, x, y){
+     var _a_ = c ? [0, x] : [0, x, y];
+     return caml_js_fun_call(f, _a_);
+    }
+    //end
+    function same_elements_mutated(f, c, x, y){
+     var a = c ? [0, x, y] : [0, x, y];
+     caml_check_bound(a, 0)[1] = y;
+     return caml_js_fun_call(f, a);
+    }
+    //end
+    |}]
+
+let%expect_test "call with an array of arguments: behaviour" =
+  compile_and_run
+    (header
+    ^ {|
+      let f : Js.t =
+        Js.js_expr "(function (...args) { return '[' + args.join(',') + ']'; })"
+
+      let o : Js.t =
+        Js.js_expr
+          "({ m: function (...args) { return 'o.m[' + args.join(',') + ']'; } })"
+
+      let c : Js.t =
+        Js.js_expr "(function (...args) { this.s = 'new[' + args.join(',') + ']'; })"
+
+      (* Overwrite the first element of an OCaml array. *)
+      let set_first : Js.t = Js.js_expr "(function (a, x) { a[1] = x; })"
+
+      let print r = print_endline (Js.to_string r)
+
+      let a = Js.string "a"
+
+      let b = Js.string "b"
+
+      let () =
+        print (Js.fun_call f [| a; b |]);
+        print (Js.call f o [| a; b |]);
+        print (Js.meth_call o "m" [| a; b |]);
+        print (Js.get (Js.new_obj c [| a; b |]) (Js.string "s"));
+        print (Js.fun_call f [||]);
+        print (Js.fun_call f (Array.make 0 a));
+        print (Js.fun_call f (Array.make 2 a));
+        let args = [| a; b |] in
+        args.(0) <- b;
+        print (Js.fun_call f args);
+        List.iter
+          (fun cond ->
+     print (Js.fun_call f (if cond then [| a; b |] else [| b; a |]));
+     print (Js.fun_call f (if cond then [| a |] else [| a; b |]));
+     print (Js.fun_call f (if cond then [| a; b |] else [| a; b |]));
+     (* Mutated directly. *)
+     let args = if cond then [| a; b |] else [| a; b |] in
+     if cond then args.(1) <- a;
+     print (Js.fun_call f args);
+     (* Mutated by a JavaScript function that receives the array as
+        an argument. *)
+     let args = if cond then [| a; b |] else [| a; b |] in
+     ignore
+       (Js.fun_call
+          set_first
+          (if cond then [| Obj.magic args; b |] else [| Obj.magic args; b |]));
+     print (Js.fun_call f args))
+          [ true; false ]
+      |});
+  [%expect
+    {|
+    [a,b]
+    [a,b]
+    o.m[a,b]
+    new[a,b]
+    []
+    []
+    [a,a]
+    [b,b]
+    [a,b]
+    [a]
+    [a,b]
+    [a,a]
+    [b,b]
+    [b,a]
+    [a,b]
+    [a,b]
+    [a,b]
+    [b,b]
+    |}]
+
 let%expect_test "jstring / bytestring " =
   let program =
     compile_and_parse
