@@ -19,5 +19,5 @@ module Fun = struct
     t.f <- f;
     t.defined <- true
 
-  let get t x = t.f x
+  let get t = t.f
 end
