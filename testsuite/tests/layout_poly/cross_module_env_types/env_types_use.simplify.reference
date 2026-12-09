@@ -1,12 +1,5 @@
-let code `Env_types_lib/top/0_value_or_null_0` deleted in
-let code `Env_types_lib/h/2_value_or_null_1` deleted in
-let code use_top_2 deleted in
-let code use_h1_3 deleted in
-let code use_h2_4 deleted in
-let $immstring_0 = " " in
-let code print_ints_5 deleted in
-let code inline(never) loopify(never) size(8) newer_version_of(`Env_types_lib/top/0_value_or_null_0`)
-      `Env_types_lib/top/0_value_or_null_0_1` (`closure` : val, x)
+let code inline(never) loopify(never) size(8)
+      `Env_types_lib/top/0_value_or_null` (`closure` : val, x)
         my_closure &my_alloc_region my_depth
         : val * val =
   (let Pmixedfield = %block_load.[`0`] (`closure`) in
@@ -14,12 +7,8 @@ let code inline(never) loopify(never) size(8) newer_version_of(`Env_types_lib/to
     where k (apply_result : imm tagged) =
       goto ret (apply_result, x)
 in
-let $`Env_types_lib/top/0_value_or_null_1` =
-  closure `Env_types_lib/top/0_value_or_null_0_1`
-    @`Env_types_lib/top/0_value_or_null` &toplevel
-in
-let code inline(never) loopify(never) size(18) newer_version_of(`Env_types_lib/h/2_value_or_null_1`)
-      `Env_types_lib/h/2_value_or_null_1_1` (`closure` : val, x)
+let code inline(never) loopify(never) size(18)
+      `Env_types_lib/h/2_value_or_null` (`closure` : val, x)
         my_closure &my_alloc_region my_depth
         : val * val * val =
   let Pmixedfield = %block_load.[`1`] (`closure`) in
@@ -33,34 +22,29 @@ let code inline(never) loopify(never) size(18) newer_version_of(`Env_types_lib/h
     where k (apply_result : imm tagged) =
       goto ret (apply_result, x, Pfield)
 in
-let $`Env_types_lib/h/2_value_or_null_2` =
-  closure `Env_types_lib/h/2_value_or_null_1_1`
-    @`Env_types_lib/h/2_value_or_null` &toplevel
-in
+let code use_top_2 deleted in
+let code use_h1_3 deleted in
+let code use_h2_4 deleted in
+let $immstring_0 = " " in
+let code print_ints_5 deleted in
 let code inline(never) loopify(never) size(4) newer_version_of(use_top_2)
       use_top_2_1 (x) my_closure &my_alloc_region my_depth : val * val =
-  apply direct(`Env_types_lib/top/0_value_or_null_0_1` &my_alloc_region)
-    ($`Env_types_lib/top/0_value_or_null_1` : _ -> val * val)
-      ($Env_types_lib.camlEnv_types_lib__top_5, x)
-      -> ret
+  apply direct(`Env_types_lib/top/0_value_or_null` &my_alloc_region)
+     ($Env_types_lib.camlEnv_types_lib__top_2, x) -> ret
 in
-let $use_top_3 = closure use_top_2_1 @use_top &toplevel in
+let $use_top_1 = closure use_top_2_1 @use_top &toplevel in
 let code inline(never) loopify(never) size(4) newer_version_of(use_h1_3)
       use_h1_3_1 (x) my_closure &my_alloc_region my_depth : val * val * val =
-  apply direct(`Env_types_lib/h/2_value_or_null_1_1` &my_alloc_region)
-    ($`Env_types_lib/h/2_value_or_null_2` : _ -> val * val * val)
-      ($Env_types_lib.camlEnv_types_lib__h_9, x)
-      -> ret
+  apply direct(`Env_types_lib/h/2_value_or_null` &my_alloc_region)
+     ($Env_types_lib.camlEnv_types_lib__h_6, x) -> ret
 in
-let $use_h1_4 = closure use_h1_3_1 @use_h1 &toplevel in
+let $use_h1_2 = closure use_h1_3_1 @use_h1 &toplevel in
 let code inline(never) loopify(never) size(4) newer_version_of(use_h2_4)
       use_h2_4_1 (x) my_closure &my_alloc_region my_depth : val * val * val =
-  apply direct(`Env_types_lib/h/2_value_or_null_1_1` &my_alloc_region)
-    ($`Env_types_lib/h/2_value_or_null_2` : _ -> val * val * val)
-      ($Env_types_lib.camlEnv_types_lib__h_13, x)
-      -> ret
+  apply direct(`Env_types_lib/h/2_value_or_null` &my_alloc_region)
+     ($Env_types_lib.camlEnv_types_lib__h_10, x) -> ret
 in
-let $use_h2_5 = closure use_h2_4_1 @use_h2 &toplevel in
+let $use_h2_3 = closure use_h2_4_1 @use_h2 &toplevel in
 let code inline(never) loopify(never) size(48) newer_version_of(print_ints_5)
       print_ints_5_1
         (ints : [ 0 | 0 of imm tagged * [ 0 | 0 of imm tagged * val ] ])
@@ -100,80 +84,80 @@ let code inline(never) loopify(never) size(48) newer_version_of(print_ints_5)
                 apply ccall &my_alloc_region inlining_state(depth(10))
                   ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> ret))
 in
-let $print_ints_6 = closure print_ints_5_1 @print_ints &toplevel in
-apply direct(use_top_2_1 &toplevel) ($use_top_3 : _ -> val * val) (5) -> k1
+let $print_ints_4 = closure print_ints_5_1 @print_ints &toplevel in
+apply direct(use_top_2_1 &toplevel) ($use_top_1 : _ -> val * val) (5) -> k1
   where k1 (`*match*_unboxed0`, `*match*_unboxed1`) =
-    ((let $Pmakeblock_7 = Block 0 (`*match*_unboxed1`, 0) in
-      let $Pmakeblock_8 = Block 0 (`*match*_unboxed0`, $Pmakeblock_7) in
+    ((let $Pmakeblock_5 = Block 0 (`*match*_unboxed1`, 0) in
+      let $Pmakeblock_6 = Block 0 (`*match*_unboxed0`, $Pmakeblock_5) in
       apply direct(print_ints_5_1 &toplevel)
-        ($print_ints_6 : _ -> imm tagged) ($Pmakeblock_8) -> k2
+        ($print_ints_4 : _ -> imm tagged) ($Pmakeblock_6) -> k2
         where k2 (param : imm tagged) =
           goto k1)
        where k1 =
          (apply direct(use_h1_3_1 &toplevel)
-            ($use_h1_4 : _ -> val * val * val) (7) -> k1
+            ($use_h1_2 : _ -> val * val * val) (7) -> k1
             where k1
                     (`*match*_unboxed0_1`,
                      `*match*_unboxed1_1`,
                      `*match*_unboxed2`) =
-              ((let $Pmakeblock_9 = Block 0 (`*match*_unboxed2`, 0) in
-                let $Pmakeblock_10 =
-                  Block 0 (`*match*_unboxed1_1`, $Pmakeblock_9)
+              ((let $Pmakeblock_7 = Block 0 (`*match*_unboxed2`, 0) in
+                let $Pmakeblock_8 =
+                  Block 0 (`*match*_unboxed1_1`, $Pmakeblock_7)
                 in
-                let $Pmakeblock_11 =
-                  Block 0 (`*match*_unboxed0_1`, $Pmakeblock_10)
+                let $Pmakeblock_9 =
+                  Block 0 (`*match*_unboxed0_1`, $Pmakeblock_8)
                 in
                 apply direct(print_ints_5_1 &toplevel)
-                  ($print_ints_6 : _ -> imm tagged) ($Pmakeblock_11) -> k2
+                  ($print_ints_4 : _ -> imm tagged) ($Pmakeblock_9) -> k2
                   where k2 (param : imm tagged) =
                     goto k1)
                  where k1 =
                    (apply direct(use_h2_4_1 &toplevel)
-                      ($use_h2_5 : _ -> val * val * val) (8) -> k1
+                      ($use_h2_3 : _ -> val * val * val) (8) -> k1
                       where k1
                               (`*match*_unboxed0_2`,
                                `*match*_unboxed1_2`,
                                `*match*_unboxed2_1`) =
-                        ((let $Pmakeblock_12 =
+                        ((let $Pmakeblock_10 =
                             Block 0 (`*match*_unboxed2_1`, 0)
                           in
-                          let $Pmakeblock_13 =
-                            Block 0 (`*match*_unboxed1_2`, $Pmakeblock_12)
+                          let $Pmakeblock_11 =
+                            Block 0 (`*match*_unboxed1_2`, $Pmakeblock_10)
                           in
-                          let $Pmakeblock_14 =
-                            Block 0 (`*match*_unboxed0_2`, $Pmakeblock_13)
+                          let $Pmakeblock_12 =
+                            Block 0 (`*match*_unboxed0_2`, $Pmakeblock_11)
                           in
                           apply direct(print_ints_5_1 &toplevel)
-                            ($print_ints_6 : _ -> imm tagged)
-                              ($Pmakeblock_14)
+                            ($print_ints_4 : _ -> imm tagged)
+                              ($Pmakeblock_12)
                               -> k2
                             where k2 (param : imm tagged) =
                               goto k1)
                            where k1 =
                              (apply direct(top_in_lib_5 &toplevel)
-                                ($Env_types_lib.camlEnv_types_lib__top_in_lib_15
+                                ($Env_types_lib.camlEnv_types_lib__top_in_lib_12
                                  : _ -> val * val)
                                   (6)
                                   -> k1
                                 where k1
                                         (`*match*_unboxed0_3`,
                                          `*match*_unboxed1_3`) =
-                                  ((let $Pmakeblock_15 =
+                                  ((let $Pmakeblock_13 =
                                       Block 0 (`*match*_unboxed1_3`, 0)
                                     in
-                                    let $Pmakeblock_16 =
+                                    let $Pmakeblock_14 =
                                       Block 0 (`*match*_unboxed0_3`,
-                                               $Pmakeblock_15)
+                                               $Pmakeblock_13)
                                     in
                                     apply direct(print_ints_5_1 &toplevel)
-                                      ($print_ints_6 : _ -> imm tagged)
-                                        ($Pmakeblock_16)
+                                      ($print_ints_4 : _ -> imm tagged)
+                                        ($Pmakeblock_14)
                                         -> k2
                                       where k2 (param : imm tagged) =
                                         goto k1)
                                      where k1 =
                                        (apply direct(h_in_lib_6 &toplevel)
-                                          ($Env_types_lib.camlEnv_types_lib__h_in_lib_16
+                                          ($Env_types_lib.camlEnv_types_lib__h_in_lib_13
                                            : _ -> val * val * val)
                                             (9)
                                             -> k1
@@ -181,27 +165,27 @@ apply direct(use_top_2_1 &toplevel) ($use_top_3 : _ -> val * val) (5) -> k1
                                                   (`*match*_unboxed0_4`,
                                                    `*match*_unboxed1_4`,
                                                    `*match*_unboxed2_2`) =
-                                            let $Pmakeblock_17 =
+                                            let $Pmakeblock_15 =
                                               Block 0 (`*match*_unboxed2_2`,
                                                        0)
                                             in
-                                            let $Pmakeblock_18 =
+                                            let $Pmakeblock_16 =
                                               Block 0 (`*match*_unboxed1_4`,
-                                                       $Pmakeblock_17)
+                                                       $Pmakeblock_15)
                                             in
-                                            let $Pmakeblock_19 =
+                                            let $Pmakeblock_17 =
                                               Block 0 (`*match*_unboxed0_4`,
-                                                       $Pmakeblock_18)
+                                                       $Pmakeblock_16)
                                             in
                                             (apply
                                                     direct(print_ints_5_1
                                                     &toplevel)
-                                               ($print_ints_6
+                                               ($print_ints_4
                                                 : _ -> imm tagged)
-                                                 ($Pmakeblock_19)
+                                                 ($Pmakeblock_17)
                                                  -> k1
                                                where k1 (param : imm tagged) =
                                                  goto k)))))))))
   where k =
-    let $. = Block 0 ($use_top_3, $use_h1_4, $use_h2_5, $print_ints_6) in
+    let $. = Block 0 ($use_top_1, $use_h1_2, $use_h2_3, $print_ints_4) in
     goto ret ($.)

@@ -525,7 +525,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
        Consider introducing a special debug UID for closures. See #3967. *)
     let dbg = Debuginfo.from_location func.loc in
     let func =
-      cps_function env ~fid:id ~fuid:id_duid ~let_bound:false
+      cps_function env ~fid:id ~fuid:id_duid ~let_bound:false ~has_closure:true
         ~recursive:(Non_recursive : Recursive.t)
         func
     in
@@ -569,12 +569,8 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
               (Simple (Var temp_id)) ~body)
           body new_ids_with_kinds temp_id_unarized acc ccenv)
   | Llet ((Strict | Alias | StrictOpt), _, fun_id, duid, Lfunction func, body)
-  | Lcode
-      ({ code_name = fun_id; code_debug_uid = duid; code_fun = func; _ }, body)
     ->
     (* This case is here to get function names right. *)
-    (* CR layout poly: compile the code of instantiations ([Lcode]) without
-       closures. *)
     let bindings =
       cps_function_bindings env [L.{ id = fun_id; debug_uid = duid; def = func }]
     in
@@ -900,7 +896,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
                     let current_alloc_region = Env.current_alloc_region env in
                     let apply : IR.apply =
                       { kind = Method { kind = meth_kind; obj };
-                        func = meth;
+                        func = Ident meth;
                         continuation = k;
                         exn_continuation;
                         args = List.flatten args;
@@ -1213,6 +1209,8 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
                               (get_unarized_vars wrap_return env)))))))
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
     Lambda.fatal_error_invalid_constructor lam
+  | Lcode _ ->
+    Misc.fatal_error "Lambda_to_flambda.cps: [Lcode] below the top of the unit"
 
 and cps_non_tail_simple :
     Acc.t ->
@@ -1254,9 +1252,8 @@ and cps_tail_apply acc env ccenv ap_func ap_args ap_region_close ap_mode
   let callsite_counter = Env.fdo_call_counter env ap_loc in
   cps_non_tail_list acc env ccenv ap_args
     (fun acc env ccenv args args_arity ->
-      cps_non_tail_var "func" acc env ccenv ap_func
-        Flambda_kind.With_subkind.any_value
-        (fun acc env ccenv func _func_arity ->
+      cps_callee acc env ccenv ap_func
+        (fun acc env ccenv func ->
           let exn_continuation : IR.exn_continuation =
             { exn_handler = k_exn;
               extra_args = extra_args_for_exn_continuation env k_exn
@@ -1290,6 +1287,20 @@ and cps_tail_apply acc env ccenv ap_func ap_args ap_region_close ap_mode
           wrap_return_continuation acc env ccenv apply)
         k_exn)
     k_exn
+
+and cps_callee acc env ccenv (ap_func : L.lambda) k k_exn =
+  let code_id =
+    match[@warning "-fragile-match"] ap_func with
+    | Lvar id -> CCenv.find_lcode_code_id ccenv id
+    | _ -> None
+  in
+  match code_id with
+  | Some code_id -> k acc env ccenv (IR.Code code_id)
+  | None ->
+    cps_non_tail_var "func" acc env ccenv ap_func
+      Flambda_kind.With_subkind.any_value
+      (fun acc env ccenv func _func_arity -> k acc env ccenv (IR.Ident func))
+      k_exn
 
 and cps_tail acc env ccenv (lam : L.lambda) (k : Continuation.t)
     (k_exn : Continuation.t) : Expr_with_acc.t =
@@ -1393,14 +1404,14 @@ and cps_function_bindings env (bindings : Lambda.rec_binding list) =
   List.map
     (fun (fun_id, fun_uid, def) ->
       let fuid = Flambda_debug_uid.of_lambda_debug_uid fun_uid in
-      cps_function env ~fid:fun_id ~fuid ~let_bound:true
+      cps_function env ~fid:fun_id ~fuid ~let_bound:true ~has_closure:true
         ~recursive:(recursive fun_id)
         ~precomputed_free_idents:(Ident.Map.find fun_id free_idents)
         def)
     bindings_with_wrappers
 
-and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
-    ?precomputed_free_idents
+and cps_function env ~fid ~fuid ~let_bound ~has_closure
+    ~(recursive : Recursive.t) ?precomputed_free_idents
     ({ kind; params; return; body; attr; loc; mode; ret_mode; yielding = _ } as
      func :
       L.lfunction) : Function_decl.t =
@@ -1515,12 +1526,15 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
        work, so we ignore [@unboxable] attributes. If we want to support them
        in the future, there is a bit of work to do for the case where the
        closures are lifted. *)
+    (* The unboxed calling convention needs a closure, for the function slot of
+       the unboxed version of the function, so [@unboxable] attributes are also
+       ignored for the code of instantiations of templates. *)
     let is_a_param_unboxed =
       List.exists (fun (p : Lambda.lparam) -> p.attributes.unbox_param) params
     in
     if
       Flambda_features.classic_mode ()
-      || attr.stub
+      || attr.stub || (not has_closure)
       || ((not (Option.is_some attr.unbox_return)) && not is_a_param_unboxed)
     then Normal_calling_convention
     else
@@ -1784,7 +1798,7 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
         | Lprim _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
         | Lstaticcatch _ | Ltrywith _ | Lifthenelse _ | Lsequence _ | Lwhile _
         | Lfor _ | Lassign _ | Lsend _ | Levent _ | Lifused _ | Lregion _
-        | Lexclave _ | Lcode _ ->
+        | Lexclave _ ->
           (* The continuations created here (and for failactions) are local. The
              bodies of the let_conts will not modify mutable variables. Hence,
              it is safe to exclude them from passing along the extra arguments
@@ -1799,7 +1813,9 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
           let wrappers = (cont, action) :: wrappers in
           consts_rev, wrappers
         | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
-          Lambda.fatal_error_invalid_constructor action)
+          Lambda.fatal_error_invalid_constructor action
+        | Lcode _ ->
+          Misc.fatal_error "Lambda_to_flambda.cps_switch: [Lcode] in a switch")
       ([], wrappers) cases
   in
   cps_non_tail_var "scrutinee" acc env ccenv scrutinee
@@ -1959,6 +1975,15 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
       switch_expr acc ccenv)
     k_exn
 
+(* Slambda binds the code of every instantiation of a template at the top of the
+   unit. *)
+let rec split_lcodes (lam : L.lambda) =
+  match[@warning "-fragile-match"] lam with
+  | Lcode (lcode, body) ->
+    let lcodes, body = split_lcodes body in
+    lcode :: lcodes, body
+  | _ -> [], lam
+
 (* CR pchambart: define a record `target_config` to hold things like
    `big_endian` *)
 let lambda_to_flambda ~mode ~machine_width ~big_endian ~cmx_loader
@@ -1974,7 +1999,22 @@ let lambda_to_flambda ~mode ~machine_width ~big_endian ~cmx_loader
       ~my_alloc_region:toplevel_my_alloc_region
   in
   let env = Env.fdo_enter_toplevel env lam in
+  let lcodes, lam = split_lcodes lam in
   let program acc ccenv =
+    let lcodes =
+      List.map
+        (fun ({ code_name; code_debug_uid; code_template; code_fun } : L.lcode)
+           ->
+          ( code_name,
+            code_template,
+            cps_function env ~fid:code_name
+              ~fuid:(Flambda_debug_uid.of_lambda_debug_uid code_debug_uid)
+              ~let_bound:true ~has_closure:false ~recursive:Non_recursive
+              code_fun ))
+        lcodes
+    in
+    let acc, ccenv = CC.declare_lcodes acc ccenv lcodes in
+    let acc = CC.close_lcodes acc ccenv lcodes in
     cps_tail acc env ccenv lam return_continuation exn_continuation
   in
   CC.close_program ~mode ~machine_width ~big_endian ~cmx_loader

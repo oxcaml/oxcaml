@@ -880,6 +880,7 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
             ~absolute_history:
               (Inlining_history.Absolute.empty (Current_unit.get_cu_exn ()))
             ~relative_history:Inlining_history.Relative.empty ~loopify
+            ~template_key:None
         in
         acc, Flambda.Static_const_or_code.create_code code
     in

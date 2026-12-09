@@ -368,7 +368,8 @@ module Inlining = struct
     | Some (Value_const _)
     | Some (Block_approximation _) ->
       assert false
-    | Some (Closure_approximation { code; _ }) ->
+    | Some (Closure_approximation { code; _ } | Lcode_approximation { code; _ })
+      ->
       let metadata = Code_or_metadata.code_metadata code in
       (* CR-someday mshinwell/bclement: we should handle tupled functions
          correctly here rather than bailing out. (Tupled functions have detupled
@@ -1301,6 +1302,18 @@ let close_effect_primitive acc env ~dbg exn_continuation
        (%d args)"
       Printlambda.primitive prim (List.length args)
 
+(* The symbol naming [template] in Flambda, if it belongs to a unit. *)
+let template_key template =
+  match Template_id.owner template with
+  | Some owner ->
+    (* The symbol has no value, so its name only needs to be unique: no symbol
+       created from an identifier contains a [#]. *)
+    Some
+      (Symbol.create owner
+         (Linkage_name.of_string
+            (Printf.sprintf "template#%d" (Template_id.stamp template))))
+  | None -> None
+
 let close_primitive acc env ~let_bound_ids_with_kinds named
     (prim : Lambda.primitive) ~args loc
     (exn_continuation : IR.exn_continuation option) ~current_alloc_region
@@ -1544,7 +1557,9 @@ let simplify_block_load acc body_env ~block ~field ~result_kind :
     simplified_block_load =
   match find_value_approximation_through_symbol acc body_env block with
   | Unknown _ -> Unknown
-  | Closure_approximation _ | Value_symbol _ | Value_const _ -> Not_a_block
+  | Closure_approximation _ | Lcode_approximation _ | Value_symbol _
+  | Value_const _ ->
+    Not_a_block
   | Block_approximation (_tag, _shape, approx, _alloc_mode) -> (
     let approx =
       let i = Target_ocaml_int.to_int field in
@@ -1954,10 +1969,9 @@ let close_exact_or_unknown_apply acc env
      match kind, callsite_counter with
      | (Function | Method _), None ->
        Misc.fatal_errorf "Application of %a without an FDO counter:@ %a"
-         Ident.print func Debuginfo.print_compact
+         IR.print_callee func Debuginfo.print_compact
          (Debuginfo.from_location loc)
      | (Function | Method _), Some _ -> ());
-  let callee = find_simple_from_id env func in
   let mode =
     let current_region, current_ghost_region =
       match replace_region with
@@ -2005,7 +2019,7 @@ let close_exact_or_unknown_apply acc env
                 "Wrong arity for direct OCaml function call to %a@ (expected \
                  parameters (%a) and result (%a),@ found arguments (%a) and \
                  return (%a)):@ %a@ code metadata:@ %a"
-                Ident.print func Flambda_arity.print
+                IR.print_callee func Flambda_arity.print
                 (Code_metadata.params_arity meta)
                 Flambda_arity.print result_arity_from_code Flambda_arity.print
                 args_arity Flambda_arity.print return_arity
@@ -2017,6 +2031,10 @@ let close_exact_or_unknown_apply acc env
               && not (Code_metadata.is_my_closure_used meta)
             in
             acc, Call_kind.direct_function_call code_id, can_erase_callee, false
+      | Some (Lcode_approximation { code_id; code = _ }) ->
+        (* Slambda never creates tupled code for instantiations, and
+           [close_apply_function] only gets here with exactly their arity. *)
+        acc, Call_kind.direct_function_call code_id, true, false
       | None ->
         acc, Call_kind.indirect_function_call_unknown_arity, false, false
       | Some (Unknown _ | Value_symbol _ | Value_const _ | Block_approximation _)
@@ -2048,12 +2066,16 @@ let close_exact_or_unknown_apply acc env
       | Rc_nontail -> Apply.Position.Nontail
     in
     let yielding = Apply.Yielding.from_lambda yielding in
+    let callee =
+      match func with
+      | Ident func ->
+        if can_erase_callee then None else Some (find_simple_from_id env func)
+      | Code _ -> None
+    in
     let apply =
-      Apply.create
-        ~callee:(if can_erase_callee then None else Some callee)
-        ~continuation:(Return continuation) apply_exn_continuation ~args
-        ~args_arity ~return_arity ~call_kind ~return_mode:mode dbg
-        ~callsite_counter ~inlined:inlined_call
+      Apply.create ~callee ~continuation:(Return continuation)
+        apply_exn_continuation ~args ~args_arity ~return_arity ~call_kind
+        ~return_mode:mode dbg ~callsite_counter ~inlined:inlined_call
         ~inlining_state:(Inlining_state.default ~round:0)
         ~probe ~position ~yielding
         ~relative_history:(Env.relative_history_from_scoped ~loc env)
@@ -2825,7 +2847,7 @@ let make_unboxed_function_wrapper acc function_slot ~unarized_params:params
         (* The wrapper isn't in the source: the function's entry counter is on
            [main_code]. *)
       ~is_tupled ~is_my_closure_used:true ~inlining_decision ~absolute_history
-      ~relative_history ~loopify:Never_loopify
+      ~relative_history ~loopify:Never_loopify ~template_key:None
   in
   let main_approx =
     let code = Code_or_metadata.create main_code in
@@ -2851,7 +2873,8 @@ let make_unboxed_function_wrapper acc function_slot ~unarized_params:params
 
 let close_one_function acc ~code_id ~external_env ~by_function_slot
     ~function_code_ids decl ~has_lifted_closure ~value_slots_from_idents
-    ~function_slots_from_idents ~approx_map function_declarations =
+    ~function_slots_from_idents ~approx_map ~template_key function_declarations
+    =
   let acc = Acc.with_free_names Name_occurrences.empty acc in
   let body = Function_decl.body decl in
   let loc = Function_decl.loc decl in
@@ -3250,6 +3273,7 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
       ~is_my_closure_used:
         (Function_params_and_body.is_my_closure_used params_and_body)
       ~inlining_decision ~absolute_history ~relative_history ~loopify
+      ~template_key
   in
   let function_code_ids = (function_slot, code_id) :: function_code_ids in
   let code, by_function_slot, function_code_ids, acc =
@@ -3290,6 +3314,62 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
   ( acc,
     ( Function_slot.Map.add function_slot approx by_function_slot,
       function_code_ids ) )
+
+let metadata_only_code decl ~code_id =
+  let compilation_unit = Current_unit.get_cu_exn () in
+  (* The only fields of metadata which are used for this pass are params_arity,
+     param_modes, is_tupled, first_complex_local_param, result_mode, and
+     result_arity. We try to populate the different fields as much as possible,
+     but put dummy values when they are not yet computed or simply too expensive
+     to compute for the other fields. *)
+  let params = Function_decl.params decl in
+  let params_arity = Function_decl.params_arity decl in
+  let param_modes =
+    List.map
+      (fun (p : Function_decl.param) -> Alloc_mode.For_types.from_lambda p.mode)
+      params
+  in
+  let result_arity = Function_decl.return decl in
+  let poll_attribute =
+    Poll_attribute.from_lambda (Function_decl.poll_attribute decl)
+  in
+  let regalloc_attribute =
+    Regalloc_attribute.from_lambda (Function_decl.regalloc_attribute decl)
+  in
+  let regalloc_param_attribute =
+    Regalloc_param_attribute.from_lambda
+      (Function_decl.regalloc_param_attribute decl)
+  in
+  let zero_alloc_attribute =
+    Zero_alloc_attribute.from_lambda (Function_decl.zero_alloc_attribute decl)
+  in
+  let cost_metrics = Cost_metrics.zero in
+  let dbg = Debuginfo.from_location (Function_decl.loc decl) in
+  let fdo_entry_annotation = Function_decl.fdo_entry_annotation decl in
+  let is_tupled =
+    match Function_decl.kind decl with Curried _ -> false | Tupled -> true
+  in
+  let metadata =
+    Code_metadata.create code_id ~params_arity
+      ~first_complex_local_param:
+        (first_complex_local_param_of_function_decl decl)
+      ~param_modes ~result_arity ~result_types:Unknown
+      ~result_mode:(Function_decl.result_mode decl)
+      ~stub:(Function_decl.stub decl) ~inline:Never_inline ~zero_alloc_attribute
+      ~poll_attribute ~regalloc_attribute ~regalloc_param_attribute
+      ~cold:(Function_decl.cold decl)
+      ~is_a_functor:(Function_decl.is_a_functor decl)
+      ~is_opaque:(Function_decl.is_opaque decl)
+      ~recursive:(Function_decl.recursive decl)
+      ~newer_version_of:None ~cost_metrics
+      ~inlining_arguments:(Inlining_arguments.create ~round:0)
+      ~dbg ~fdo_entry_annotation ~is_tupled ~is_my_closure_used:true
+      ~inlining_decision:Recursive
+      ~absolute_history:(Inlining_history.Absolute.empty compilation_unit)
+      ~relative_history:Inlining_history.Relative.empty ~loopify:Never_loopify
+      ~template_key:None
+  in
+  Code_or_metadata.create_metadata_only metadata
 
 let close_functions acc external_env ~current_alloc_region ~current_region
     function_declarations =
@@ -3332,7 +3412,11 @@ let close_functions acc external_env ~current_alloc_region ~current_region
             (Value_slot.create compilation_unit ~name ~is_always_immediate
                (Flambda_kind.With_subkind.kind kind))
             map)
-      (Function_decls.all_free_idents function_declarations)
+      (* Identifiers bound to [Lcode] have no value: calls to them are
+         direct. *)
+      (Ident.Set.filter
+         (fun id -> not (Env.is_lcode external_env id))
+         (Function_decls.all_free_idents function_declarations))
       Ident.Map.empty
   in
   let can_be_lifted =
@@ -3365,69 +3449,15 @@ let close_functions acc external_env ~current_alloc_region ~current_region
   let approx_map =
     List.fold_left
       (fun approx_map decl ->
-        (* The only fields of metadata which are used for this pass are
-           params_arity, param_modes, is_tupled, first_complex_local_param,
-           result_mode, and result_arity. We try to populate the different
-           fields as much as possible, but put dummy values when they are not
-           yet computed or simply too expensive to compute for the other
-           fields. *)
         let function_slot = Function_decl.function_slot decl in
         let code_id = Function_slot.Map.find function_slot function_code_ids in
-        let params = Function_decl.params decl in
-        let params_arity = Function_decl.params_arity decl in
-        let param_modes =
-          List.map
-            (fun (p : Function_decl.param) ->
-              Alloc_mode.For_types.from_lambda p.mode)
-            params
-        in
-        let result_arity = Function_decl.return decl in
-        let poll_attribute =
-          Poll_attribute.from_lambda (Function_decl.poll_attribute decl)
-        in
-        let regalloc_attribute =
-          Regalloc_attribute.from_lambda (Function_decl.regalloc_attribute decl)
-        in
-        let regalloc_param_attribute =
-          Regalloc_param_attribute.from_lambda
-            (Function_decl.regalloc_param_attribute decl)
-        in
-        let zero_alloc_attribute =
-          Zero_alloc_attribute.from_lambda
-            (Function_decl.zero_alloc_attribute decl)
-        in
-        let cost_metrics = Cost_metrics.zero in
-        let dbg = Debuginfo.from_location (Function_decl.loc decl) in
-        let fdo_entry_annotation = Function_decl.fdo_entry_annotation decl in
-        let is_tupled =
-          match Function_decl.kind decl with
-          | Curried _ -> false
-          | Tupled -> true
-        in
-        let metadata =
-          Code_metadata.create code_id ~params_arity
-            ~first_complex_local_param:
-              (first_complex_local_param_of_function_decl decl)
-            ~param_modes ~result_arity ~result_types:Unknown
-            ~result_mode:(Function_decl.result_mode decl)
-            ~stub:(Function_decl.stub decl) ~inline:Never_inline
-            ~zero_alloc_attribute ~poll_attribute ~regalloc_attribute
-            ~regalloc_param_attribute ~cold:(Function_decl.cold decl)
-            ~is_a_functor:(Function_decl.is_a_functor decl)
-            ~is_opaque:(Function_decl.is_opaque decl)
-            ~recursive:(Function_decl.recursive decl)
-            ~newer_version_of:None ~cost_metrics
-            ~inlining_arguments:(Inlining_arguments.create ~round:0)
-            ~dbg ~fdo_entry_annotation ~is_tupled ~is_my_closure_used:true
-            ~inlining_decision:Recursive
-            ~absolute_history:(Inlining_history.Absolute.empty compilation_unit)
-            ~relative_history:Inlining_history.Relative.empty
-            ~loopify:Never_loopify
-        in
-        let code = Code_or_metadata.create_metadata_only metadata in
         let approx =
           Value_approximation.Closure_approximation
-            { code_id; function_slot; code; symbol = None }
+            { code_id;
+              function_slot;
+              code = metadata_only_code decl ~code_id;
+              symbol = None
+            }
         in
         Function_slot.Map.add function_slot approx approx_map)
       Function_slot.Map.empty func_decl_list
@@ -3469,7 +3499,8 @@ let close_functions acc external_env ~current_alloc_region ~current_region
               close_one_function acc ~code_id ~external_env ~by_function_slot
                 ~function_code_ids:function_code_ids_in_order function_decl
                 ~has_lifted_closure:can_be_lifted ~value_slots_from_idents
-                ~function_slots_from_idents ~approx_map function_declarations)
+                ~function_slots_from_idents ~approx_map ~template_key:None
+                function_declarations)
         in
         acc, approxs_and_code_ids)
       (acc, (Function_slot.Map.empty, []))
@@ -3567,6 +3598,63 @@ let close_functions acc external_env ~current_alloc_region ~current_region
     let acc = Acc.add_lifted_set_of_closures ~symbols ~set_of_closures acc in
     acc, Lifted symbols_with_approx
   else acc, Dynamic (set_of_closures, alloc_mode, approximations)
+
+let declare_lcodes acc env lcodes =
+  List.fold_left
+    (fun (acc, env) (lcode, _template, decl) ->
+      let code_id =
+        Code_id.create ~name:(Ident.name lcode) ~slot_stamp:None
+          ~debug:(Debuginfo.from_location (Function_decl.loc decl))
+          (Current_unit.get_cu_exn ())
+      in
+      let acc =
+        Acc.add_lcode_approximation acc code_id
+          (Lcode_approximation
+             { code_id; code = metadata_only_code decl ~code_id })
+      in
+      acc, Env.declare_lcode env lcode ~code_id)
+    (acc, env) lcodes
+
+let close_lcode acc env ~lcode ~template decl =
+  (match Function_decl.calling_convention decl with
+  | Normal_calling_convention -> ()
+  | Unboxed_calling_convention _ ->
+    Misc.fatal_errorf
+      "Unboxed parameters or results are not supported for the code of \
+       template instantiation %a"
+      Ident.print lcode);
+  let code_id = Env.lcode_code_id env lcode in
+  let function_slot = Function_decl.function_slot decl in
+  let function_declarations =
+    Function_decls.create [decl] (Function_decl.closure_alloc_mode decl)
+  in
+  (* The code has no closure, so it isn't part of the term being closed: closing
+     it mustn't change that term's free names, or whether it contains a function
+     (for inlining decisions). *)
+  let free_names = Acc.free_names acc in
+  let seen_a_function = Acc.seen_a_function acc in
+  let _, _, acc, (approxs, _) =
+    Acc.measure_cost_metrics acc ~f:(fun acc ->
+        close_one_function acc ~code_id ~external_env:env
+          ~by_function_slot:Function_slot.Map.empty ~function_code_ids:[] decl
+          ~has_lifted_closure:false ~value_slots_from_idents:Ident.Map.empty
+          ~function_slots_from_idents:Ident.Map.empty
+          ~approx_map:
+            (Function_slot.Map.singleton function_slot
+               (Value_approximation.Unknown K.value))
+          ~template_key:(template_key template) function_declarations)
+  in
+  let acc = Acc.with_free_names free_names acc in
+  let acc = Acc.with_seen_a_function acc seen_a_function in
+  Acc.add_lcode_approximation acc code_id
+    (Value_approximation.Lcode_approximation
+       { code_id; code = Function_slot.Map.find function_slot approxs })
+
+let close_lcodes acc env lcodes =
+  List.fold_left
+    (fun acc (lcode, template, decl) ->
+      close_lcode acc env ~lcode ~template decl)
+    acc lcodes
 
 let close_let_rec acc env ~function_declarations
     ~(body : Acc.t -> Env.t -> Expr_with_acc.t) ~current_alloc_region
@@ -3694,9 +3782,16 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
       Misc.fatal_errorf
         "Partial application of %a, whose code metadata states that it is \
          never partially applied"
-        Ident.print apply.func
+        IR.print_callee apply.func
   in
-  let wrapper_id = Ident.create_local ("partial_" ^ Ident.name apply.func) in
+  let wrapper_id =
+    let func_name =
+      match apply.func with
+      | Ident id -> Ident.name id
+      | Code code_id -> Code_id.name code_id
+    in
+    Ident.create_local ("partial_" ^ func_name)
+  in
   let wrapper_id_duid = Flambda_debug_uid.none in
   (* CR sspies: In the future, improve the debugging UIDs here if possible. *)
   let function_slot =
@@ -3718,7 +3813,7 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
          partial application of %a in [Closure_conversion]@ (location: %s):@ \
          provided_arity = %a@ missing_arity (unarized) = (%a)@ \
          missing_param_modes = (%a)"
-        Ident.print apply.func
+        IR.print_callee apply.func
         (Debuginfo.Scoped_location.string_of_scoped_location
            ~include_zero_alloc:false apply.loc)
         Flambda_arity.print provided_arity
@@ -3809,7 +3904,9 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
     List.fold_left
       (fun ids -> function
         | IR.Var id -> Ident.Set.add id ids | IR.Const _ -> ids)
-      (Ident.Set.singleton apply.func)
+      (match apply.func with
+      | Ident id -> Ident.Set.singleton id
+      | Code _ -> Ident.Set.empty)
       all_args
   in
   let closure_alloc_mode, first_complex_local_param =
@@ -4037,11 +4134,16 @@ type call_args_split =
       }
 
 let close_apply_function acc env (apply : IR.apply) : Expr_with_acc.t =
-  let callee = find_simple_from_id env apply.func in
-  let approx = find_value_approximation_through_symbol acc env callee in
+  let approx =
+    match apply.func with
+    | Ident id ->
+      find_value_approximation_through_symbol acc env
+        (find_simple_from_id env id)
+    | Code code_id -> Acc.lcode_approximation acc code_id
+  in
   let code_info =
     match approx with
-    | Closure_approximation { code; _ } ->
+    | Closure_approximation { code; _ } | Lcode_approximation { code; _ } ->
       let metadata = Code_or_metadata.code_metadata code in
       Some
         ( Code_metadata.params_arity metadata,
@@ -4057,7 +4159,7 @@ let close_apply_function acc env (apply : IR.apply) : Expr_with_acc.t =
         Misc.fatal_errorf
           "Unexpected approximation for callee %a in [Closure_conversion], \
            expected a closure approximation."
-          Simple.print callee
+          IR.print_callee apply.func
       else None
   in
   match code_info with
