@@ -325,14 +325,9 @@ let%expect_test "call with a known array of arguments" =
     //end
     function empty(f){return f();}
     //end
-    function make_empty(f, x){
-     return caml_js_fun_call(f, runtime.caml_array_make(0, x));
-    }
+    function make_empty(f, x){runtime.caml_array_make(0, x); return f();}
     //end
-    function same_elements(f, c, x, y){
-     var _a_ = c ? [0, x, y] : [0, x, y];
-     return caml_js_fun_call(f, _a_);
-    }
+    function same_elements(f, c, x, y){return f(x, y);}
     //end
     |}]
 
