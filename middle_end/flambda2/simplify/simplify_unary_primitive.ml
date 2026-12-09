@@ -823,9 +823,12 @@ let simplify_duplicate_array ~kind ~(source_mutability : Mutability.t)
           (Array.length fields |> Target_ocaml_int.of_int machine_width)
       in
       (* The copy is mutable, so it may come to hold elements that the source
-         does not: its element kind is that of the copy, not of the source. *)
+         does not: its element kind is that of the copy, not of the source, with
+         null added as for a [Make_array]. *)
       let element_kind : _ Or_unknown_or_bottom.t =
-        Ok (P.Duplicate_array_kind.element_kind kind)
+        Ok
+          (Simplify_common.element_kind_of_made_array
+             (P.Duplicate_array_kind.element_kind kind))
       in
       let ty = T.mutable_array ~element_kind ~length alloc_mode in
       let dacc = DA.add_variable dacc result_var ty in

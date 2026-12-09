@@ -1,0 +1,49 @@
+let code merge_usages_0 deleted in
+let code inline(never) loopify(never) size(1)
+      merge_usages_0_1 (u) my_closure &my_alloc_region my_depth =
+  goto ret (u)
+in
+let $merge_usages = closure merge_usages_0_1 @merge_usages &toplevel in
+let $one = Value_array [|poison.val.reaper_unused_name|] in
+let $two =
+  Value_array [|poison.val.reaper_unused_name;
+  poison.val.reaper_unused_name|]
+in
+let code f_0 deleted in
+let code loopify(never) size(48) newer_version_of(f_0)
+      f_0_1 (c : imm tagged, z : int64 boxed)
+        my_closure &my_alloc_region my_depth
+        : int64 boxed =
+  (let untagged = %untag_imm (c) in
+   switch untagged
+     | 0 -> k_one
+     | 1 -> k_two)
+    where k_two =
+      let contents = %unbox_num.`int64` (z) in
+      let doubled = %int_barith.`int64`.add (contents, contents) in
+      let result = %box_num.`int64`.my_alloc_region (doubled) in
+      goto joined ($two, result)
+    where k_one =
+      let contents = %unbox_num.`int64` (z) in
+      let squared = %int_barith.`int64`.mul (contents, contents) in
+      let result = %box_num.`int64`.my_alloc_region (squared) in
+      goto joined ($one, result)
+    where joined (a : `tagged_int|ooh_block` array, b : int64 boxed) =
+      (apply direct(merge_usages_0_1 &my_alloc_region)
+         $merge_usages (a) -> k1
+         where k1 (function_return_0_merge_usages_0) =
+           goto k
+         where k =
+           goto k_a
+         where k_a =
+           (apply direct(merge_usages_0_1 &my_alloc_region)
+              $merge_usages (b) -> k_ret
+              where k_ret (b_1 : int64 boxed) =
+                let contents = %unbox_num.`int64` (b_1) in
+                let doubled = %int_barith.`int64`.add (contents, contents) in
+                let result = %box_num.`int64`.my_alloc_region (doubled) in
+                goto ret (result)))
+in
+let $f = closure f_0_1 @f &toplevel in
+let $. = Block 0 ($f) in
+goto ret ($.)

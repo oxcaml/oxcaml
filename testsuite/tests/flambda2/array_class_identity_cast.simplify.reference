@@ -5,7 +5,7 @@ let code load_1 deleted in
 let code store_magic_2 deleted in
 let code load_magic_3 deleted in
 let code loopify(never) size(19) newer_version_of(store_0)
-      store_0_1 (a : imm array, s : val)
+      store_0_1 (a : tagged_int array, s : val)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   (let prim = %array_length (a) in
@@ -21,7 +21,9 @@ let code loopify(never) size(19) newer_version_of(store_0)
 in
 let $store_2 = closure store_0_1 @store &toplevel in
 let code loopify(never) size(19) newer_version_of(load_1)
-      load_1_1 (a : imm array) my_closure &my_alloc_region my_depth : val =
+      load_1_1 (a : tagged_int array)
+        my_closure &my_alloc_region my_depth
+        : val =
   (let prim = %array_length (a) in
    let prim_1 = %int_comp.unsigned.lt (0, prim) in
    switch prim_1
@@ -35,7 +37,7 @@ let code loopify(never) size(19) newer_version_of(load_1)
 in
 let $load_3 = closure load_1_1 @load &toplevel in
 let code loopify(never) size(22) newer_version_of(store_magic_2)
-      store_magic_2_1 (a : imm array, s : val)
+      store_magic_2_1 (a : tagged_int array, s : val)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let Pobj_magic = %opaque (a) in
@@ -52,7 +54,7 @@ let code loopify(never) size(22) newer_version_of(store_magic_2)
 in
 let $store_magic_4 = closure store_magic_2_1 @store_magic &toplevel in
 let code loopify(never) size(19) newer_version_of(load_magic_3)
-      load_magic_3_1 (a : imm array)
+      load_magic_3_1 (a : tagged_int array)
         my_closure &my_alloc_region my_depth
         : val =
   let Pobj_magic = %opaque (a) in

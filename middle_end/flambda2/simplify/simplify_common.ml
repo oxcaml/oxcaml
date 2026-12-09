@@ -422,6 +422,21 @@ let clear_demoted_trap_action_and_patch_unused_exn_bucket uacc apply_cont =
   let apply_cont = clear_demoted_trap_action uacc apply_cont in
   patch_unused_exn_bucket uacc apply_cont
 
+(* No array kind that [Lambda] gives has a class without null, other than the
+   class of tagged integers, so today only fexpr reaches the case that adds
+   null. *)
+let element_kind_of_made_array (element_kind : K.With_subkind.t) =
+  match K.With_subkind.kind element_kind with
+  | Value ->
+    if
+      Scannable.Class.is_tagged_int
+        (K.With_subkind.scannable_class element_kind)
+    then element_kind
+    else
+      K.With_subkind.of_value_subkind
+        { (K.With_subkind.value_subkind element_kind) with null = true }
+  | Naked_number _ | Region | Rec_info -> element_kind
+
 (* The class of an access of class [cls] to an array whose elements are of class
    [element_cls]. If no value is of both classes, the array has no element. If
    the GC can ignore the values of both classes, they are the class of the

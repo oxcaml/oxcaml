@@ -167,6 +167,17 @@ val narrow_array_element_class :
   Scannable.Class.t ->
   Scannable.Class.t Or_bottom.t
 
+(** The kind of the elements that an array holds when it is made, by a
+    [Make_array] or as the copy of a [Duplicate_array], for an array kind whose
+    elements have kind [element_kind]. Null is added to every class of values in
+    which some value is not a tagged integer: not to the class of tagged
+    integers, nor to the class that no value is in. This keeps what Simplify
+    knew of such an array before an array kind had a class: only the elements of
+    an array of tagged integers were known not to be null, and a [Make_array] of
+    tagged integers with a null element was invalid. *)
+val element_kind_of_made_array :
+  Flambda_kind.With_subkind.t -> Flambda_kind.With_subkind.t
+
 (** General notes about symbol projections (applicable to [Block_load] and
     [Project_value_slot] primitives):
 

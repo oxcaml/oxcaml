@@ -1,0 +1,29 @@
+A name that is not that of a class, in the kind of a variable
+  a : not_a_class array
+  let x = %array_load.mut (a, i)
+Parse error at line 2, characters 15-26: Unknown class of values: not_a_class
+
+A name that is not that of a class, in a parameter of a primitive
+  a : val array
+  let x = %read_offset.kind[value_array[not_a_class]] (a, i)
+>> Fatal error: Missing parameter for
+%read_offset.kind[value_array[not_a_class]]
+
+A number of fields that is not an integer
+  a : val array
+  let x = %read_offset.kind[float_block[two]] (a, i)
+>> Fatal error: Missing parameter for
+%read_offset.kind[float_block[two]]
+
+A dimension that is not an integer
+  a : val array
+  let x = %bigarray_length.[one] (a)
+>> Fatal error: Missing parameter for
+%bigarray_length.[one]
+
+A parameter that is not a boolean
+  a : val array
+  let x = %probe_is_enabled.name[p].enabled_at_init[maybe] ()
+>> Fatal error: Unexpected parameter .enabled_at_init[maybe] in
+%probe_is_enabled.name[p].enabled_at_init[maybe]
+

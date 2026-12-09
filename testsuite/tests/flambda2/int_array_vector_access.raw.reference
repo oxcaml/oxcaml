@@ -1,6 +1,6 @@
 let $first_const_0 = Block 0 () in
 (let code size(3)
-       get_0 (a : imm array, i : imm tagged)
+       get_0 (a : tagged_int array, i : imm tagged)
          my_closure &my_alloc_region my_depth
          : vec128 =
    let next_depth = rec_info (succ my_depth) in
@@ -10,7 +10,7 @@ let $first_const_0 = Block 0 () in
    goto ret (Pint_array_load_vec)
  in
  let code size(3)
-       set_1 (a : imm array, i : imm tagged, x : vec128)
+       set_1 (a : tagged_int array, i : imm tagged, x : vec128)
          my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in

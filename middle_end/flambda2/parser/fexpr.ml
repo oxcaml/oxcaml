@@ -56,7 +56,17 @@ type region =
   | Named of variable
   | Toplevel_alloc_region
 
+(* Raised by the parser for input that the grammar accepts and that means
+   nothing. *)
+exception Parse_error of string * (Lexing.position * Lexing.position)
+
 type tag_scannable = int
+
+(* Each class, with what [Scannable.Class.print] prints for it. *)
+let scannable_classes_by_name =
+  List.map
+    (fun cls -> Format.asprintf "%a" Scannable.Class.print cls, cls)
+    Scannable.Class.all
 
 type nullable = Flambda_kind.With_subkind.Nullable.t =
   | Nullable
@@ -81,8 +91,7 @@ type subkind =
       }
   | Float_block of { num_fields : int }
   | Float_array
-  | Immediate_array
-  | Value_array
+  | Value_array of Scannable.Class.t
   | Generic_array
   | Unboxed_float32_array
   | Untagged_int_array

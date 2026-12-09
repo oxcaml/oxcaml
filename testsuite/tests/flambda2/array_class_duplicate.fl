@@ -6,12 +6,24 @@
  check-fexpr-dump;
 *)
 
-(* The elements of a mutable copy of an immutable array are those of the kind
-   of the copy, whatever the immutable array holds. [template] holds only
-   tagged integers. A copy of it that is an array of values may be given any
-   value, so the accesses to that copy keep their classes and the store keeps
-   its write barrier. The accesses to the copy that is an array of tagged
-   integers are specialized.
+(* A mutable copy of an immutable array may be given any value of the class of
+   its kind. That class may be larger than the class that the elements of the
+   immutable array are known to be in.
+
+   [template] holds only tagged integers. A copy of it that is an array of
+   values may be given any value, so the accesses to that copy keep their
+   classes and the store keeps its write barrier. The accesses to the other
+   copies are specialized to the class of the copy: to the tagged integers,
+   and to the values that the GC can ignore, which is a larger class than that
+   of the elements of [template].
+
+   No value is in the class of the copy in [no_value], so that copy is empty
+   and the load from it is invalid.
+
+   As an array that is made with a null element, a copy of an array that holds
+   null may hold null even if its kind says that no element is null, unless
+   every value of the class of that kind is a tagged integer. So the load of
+   null from the copy in [copy_of_null] is not invalid.
 
    A function is rebuilt only if an operation is removed from it, which is why
    [removed] is there. *)
@@ -37,12 +49,63 @@ let code loopify(never) size(1) newer_version_of(tagged_ints_0)
   let removed = %int_barith.add (n, 1) in
   let template = %array.tagged_int.my_alloc_region (n, n) in
   let a =
-    %duplicate_array.tagged_int.[immut].[mut].my_alloc_region (template)
+    %duplicate_array.kind[tagged_int].[immut].[mut].my_alloc_region
+      (template)
   in
   let set = %array_set (a, 0, x) in
   let get = %array_load.mut (a, 1) in
   goto ret (get)
 in
 let $tagged_ints_1 = closure tagged_ints_0_1 @tagged_ints &toplevel in
-let $. = Block 0 ($values_1, $tagged_ints_1) in
+let code ignorable_0 deleted in
+let code loopify(never) size(1) newer_version_of(ignorable_0)
+      ignorable_0_1 (n : imm tagged, x : gc_ignorable?)
+        my_closure &my_alloc_region my_depth
+        : gc_ignorable? =
+  let removed = %int_barith.add (n, 1) in
+  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let a =
+    %duplicate_array.kind[`tagged_int|null|ooh_block`].[immut].[mut].my_alloc_region
+      (template)
+  in
+  let set = %array_set (a, 0, x) in
+  let get = %array_load.mut (a, 1) in
+  goto ret (get)
+in
+let $ignorable_1 = closure ignorable_0_1 @ignorable &toplevel in
+let code no_value_0 deleted in
+let code loopify(never) size(1) newer_version_of(no_value_0)
+      no_value_0_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (n, 1) in
+  let template = %array.bottom.my_alloc_region () in
+  let a =
+    %duplicate_array.kind[bottom].[immut].[mut].my_alloc_region (template)
+  in
+  let get = %array_load.mut (a, n) in
+  goto ret (get)
+in
+let $no_value_1 = closure no_value_0_1 @no_value &toplevel in
+let code copy_of_null_0 deleted in
+let code loopify(never) size(1) newer_version_of(copy_of_null_0)
+      copy_of_null_0_1 (n : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val? =
+  let removed = %int_barith.add (n, 1) in
+  let template =
+    %array.`tagged_int|ooh_block|heap_block`.my_alloc_region (null)
+  in
+  let a =
+    %duplicate_array.kind[`tagged_int|ooh_block|heap_block`].[immut].[mut].my_alloc_region
+      (template)
+  in
+  let get = %array_load.`null`.mut (a, 0) in
+  goto ret (get)
+in
+let $copy_of_null_1 = closure copy_of_null_0_1 @copy_of_null &toplevel in
+let $. =
+  Block 0
+    ($values_1, $tagged_ints_1, $ignorable_1, $no_value_1, $copy_of_null_1)
+in
 goto ret ($.)

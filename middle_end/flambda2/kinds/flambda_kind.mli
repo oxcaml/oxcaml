@@ -237,8 +237,8 @@ module With_subkind : sig
               [No_blocks]. *)
       | Float_block of { num_fields : int }
       | Float_array
-      | Immediate_array
-      | Value_array
+      | Value_array of Scannable.Class.t
+          (** An array of values, all of this class. *)
       | Generic_array
       | Unboxed_float32_array
       | Untagged_int_array
@@ -425,8 +425,7 @@ module With_subkind : sig
 
   val float_array : t
 
-  val immediate_array : t
-
+  (** An array of any values. *)
   val value_array : t
 
   val generic_array : t
@@ -484,14 +483,19 @@ module With_subkind : sig
       first kind, so the result is not [compatible] with the second kind, and
       [meet t1 t2] and [meet t2 t1] have different shapes. For example, two
       variants with one block of tag 0, of one field and of two fields, give the
-      first of the two. *)
+      first of the two.
+
+      Two arrays of values are not in that case: they give the array of the
+      values of both classes, which is the empty array if there is no such
+      value. *)
   val meet : t -> t -> t option
 
   (** A kind that every value of either kind has, or [None] if the [kind]s of
       the two kinds differ. Not always the least such kind: two block shapes
       neither of which may be used as the other give blocks of unknown shape. So
       joining the same kinds in a different order or grouping can give a less
-      precise kind. *)
+      precise kind. Two arrays of values give the array of the values that are
+      of either class. *)
   val join : t -> t -> t option
 
   val erase_subkind : t -> t
