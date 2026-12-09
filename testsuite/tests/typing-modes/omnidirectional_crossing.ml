@@ -284,6 +284,20 @@ Line 12, characters 8-9:
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
+module M : sig end = struct
+  (* [check_coercions] registers a crossing after the class's level has been
+     drained. *)
+  class ['a] c =
+    object (self)
+      method m : local_ 'a -> unit = fun _ -> ()
+
+      method coerce = (self :> 'a c)
+    end
+end
+[%%expect {|
+module M : sig end
+|}]
+
 module M : sig
   val f : local_ 'a -> local_ 'b -> unit
 end = struct
