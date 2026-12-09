@@ -507,7 +507,9 @@ let execute_phrase print_outcome ppf phr =
       let coercion =
         Includemod.signatures oldenv ~mark:true ~modes sg sg'
       in
+      let laws = Typemod.laws_of_toplevel_phrase oldenv sg' str in
       Typecore.force_delayed_checks ();
+      if !Clflags.dump_laws then Laws_data.print ppf laws;
       let str, sg', rewritten =
         match str.str_items with
         | [ { str_desc = Tstr_eval (e, sort, attrs) ; str_loc = loc } ]

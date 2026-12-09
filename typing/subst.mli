@@ -87,6 +87,7 @@ val reset_additional_action_id: unit -> unit
 
 val change_locs: 'k subst -> Location.t -> 'k subst
 
+val value_path: t -> Path.t -> Path.t
 val module_path: t -> Path.t -> Path.t
 exception Not_path
 val type_path: t -> Path.t -> Path.t
