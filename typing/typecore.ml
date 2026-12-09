@@ -1299,19 +1299,19 @@ type int_literal_type =
   | Int8_u
   | Nativeint_u
 
-let int_literal_disambiguation_types =
-  [ Int64, Predef.path_int64
-  ; Int32, Predef.path_int32
-  ; Int16, Predef.path_int16
-  ; Int8, Predef.path_int8
-  ; Nativeint, Predef.path_nativeint
-  ; Int_u, Predef.path_unboxed_int
-  ; Int64_u, Predef.path_int64_u
-  ; Int32_u, Predef.path_int32_u
-  ; Int16_u, Predef.path_unboxed_int16
-  ; Int8_u, Predef.path_unboxed_int8
-  ; Nativeint_u, Predef.path_nativeint_u
-  ]
+let int_literal_type_of_path = function
+  | p when Path.same p Predef.path_int64 -> Some Int64
+  | p when Path.same p Predef.path_int32 -> Some Int32
+  | p when Path.same p Predef.path_int16 -> Some Int16
+  | p when Path.same p Predef.path_int8 -> Some Int8
+  | p when Path.same p Predef.path_nativeint -> Some Nativeint
+  | p when Path.same p Predef.path_unboxed_int -> Some Int_u
+  | p when Path.same p Predef.path_int64_u -> Some Int64_u
+  | p when Path.same p Predef.path_int32_u -> Some Int32_u
+  | p when Path.same p Predef.path_unboxed_int16 -> Some Int16_u
+  | p when Path.same p Predef.path_unboxed_int8 -> Some Int8_u
+  | p when Path.same p Predef.path_nativeint_u -> Some Nativeint_u
+  | _ -> None
 
 let int_literal_type_to_string = function
   | Int -> "int"
@@ -1834,19 +1834,15 @@ let disambiguate_integer_literal ~loc env ty_expected i =
      (Language_extension.is_enabled Type_directed_scalar_literal_disambiguation)
   then None
   else
-    let ty_expected = expand_head env (protect_expansion env ty_expected) in
-    match get_desc ty_expected with
-    | Tconstr (ty_expected_path, _, _) ->
-      List.find_map
-        (fun (literal_type, literal_type_path) ->
-          if Path.same ty_expected_path literal_type_path then begin
-            check_disambiguation_principality ~loc ~name:"integer literal"
-              ty_expected;
-            Some
-              (constant_result_or_raise env loc
-                 (int_constant_of_string literal_type i))
-          end else None)
-        int_literal_disambiguation_types
+    match get_desc (expand_head env (protect_expansion env ty_expected)) with
+    | Tconstr (path, _, _) ->
+      Option.map
+        (fun literal_type ->
+          check_disambiguation_principality ~loc ~name:"integer literal"
+            ty_expected;
+          constant_result_or_raise env loc
+            (int_constant_of_string literal_type i))
+        (int_literal_type_of_path path)
     | _ -> None
 
 let disambiguated_constant_or_raise env loc cst ~ty_expected =
