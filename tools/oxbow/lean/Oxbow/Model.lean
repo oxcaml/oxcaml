@@ -31,52 +31,6 @@ inductive _root_.List.ForAllTriples {A : Type a} {B : Type b} {C : Type c}
           (bHead :: bTail)
           (cHead :: cTail)
 
-def _root_.List.decideForAllPairsCons {L : Type l} {R : Type r}
-    {condition : L → R → Prop} {lhsHead : L} {rhsHead : R}
-    {lhsTail : List L} {rhsTail : List R}
-    (decideHeads : Decidable (condition lhsHead rhsHead))
-    (decideTails : Decidable (lhsTail.ForAllPairs condition rhsTail))
-    : Decidable ((lhsHead :: lhsTail).ForAllPairs condition (rhsHead :: rhsTail)) :=
-  match decideHeads, decideTails with
-  | .isTrue headsHold, .isTrue tailsHold => .isTrue (.cons headsHold tailsHold)
-  | .isFalse headsDon'tHold, _ =>
-    .isFalse fun | .cons headsHold _ => headsDon'tHold headsHold
-  | _, .isFalse tailsDon'tHold =>
-    .isFalse fun | .cons _ tailsHold => tailsDon'tHold tailsHold
-
-instance _root_.List.decideForAllPairs {L : Type l} {R : Type r}
-    {condition : L → R → Prop}
-    [decideCondition : ∀ lhs rhs, Decidable (condition lhs rhs)]
-    : (lhs : List L) → (rhs : List R) → Decidable (lhs.ForAllPairs condition rhs)
-  | [], [] => .isTrue .nil
-  | lhsHead :: lhsTail, rhsHead :: rhsTail =>
-    List.decideForAllPairsCons
-      (decideCondition lhsHead rhsHead)
-      (List.decideForAllPairs lhsTail rhsTail)
-  | [], _ :: _ | _ :: _, [] => .isFalse nofun
-
-theorem _root_.List.ForAllTriples.ForAllPairs
-    {A : Type a} {B : Type b} {C : Type c}
-    {condition : A → B → C → Prop} {condition' : A → B → Prop}
-    (project : ∀ {a b c}, condition a b c → condition' a b)
-    {as : List A} {bs : List B} {cs : List C}
-    (triples : as.ForAllTriples condition bs cs)
-    : as.ForAllPairs condition' bs := by
-  induction triples with
-  | nil => exact .nil
-  | cons headsHold _ tailsHold => exact .cons (project headsHold) tailsHold
-
-theorem _root_.List.ForAllTriples.flip
-    {A : Type a} {B : Type b} {C : Type c}
-    {condition : A → B → C → Prop}
-    {as : List A} {bs : List B} {cs : List C}
-    (triples : as.ForAllTriples condition bs cs)
-    : as.ForAllTriples (fun a c b => condition a b c) cs bs := by
-  induction triples with
-  | nil => exact .nil
-  | cons headsHold _ tailsHold =>
-    exact .cons (condition := fun a c b => condition a b c) headsHold tailsHold
-
 namespace Oxbow.Model
 
 inductive PredefinedType : Type where
@@ -455,26 +409,16 @@ mutual
   deriving Repr
 end
 
-@[simp]
-def ValueKind.genVal : ValueKind :=
-  { nonNull := .generalValue, nullability := .nonNull }
-
 inductive Layout : Type where
   | top
   | value (valueKind : ValueKind)
   | void
 deriving Repr
 
-@[simp]
-def Layout.genVal : Layout := .value .genVal
-
 inductive TypeParameterLayout : Type where
   | fixedLayout (layout : Layout)
   | layoutPolymorphic
 deriving Repr
-
-@[simp]
-def TypeParameterLayout.genVal : TypeParameterLayout := .fixedLayout .genVal
 
 inductive LawFlag : Type where
   | testable
@@ -585,36 +529,6 @@ mutual
   deriving Repr
 end
 
-@[simp]
-def Value.valuesInBlock? : Value → Option (List Value)
-  | .block (.noMutableFields { tag, contents }) =>
-    match kind : BlockKind.ofTag tag with
-    | .values =>
-      let .values fields := kind ▸ contents
-      .some fields
-    | _ => .none
-  | _ => .none
-
-@[simp]
-def Value.predicateOnValuesInBlock
-    (predicate : List Value → Prop)
-    (value : Value)
-    : Prop :=
-  match value.valuesInBlock? with
-  | .some valuesInBlock => predicate valuesInBlock
-  | .none => False
-
-@[simp]
-def Value.string (bytes : List UInt8) : Value :=
-  .block (.noMutableFields { tag := 252, contents := .bytes bytes })
-
-instance : Inhabited Value where
-  default :=
-    "This is the default `Value` from its `Inhabited Value` instance."
-    |>.toUTF8
-    |>.toList
-    |> Value.string
-
 mutual
   inductive ValueKind.CanRepresent : ValueKind → Value → Prop where
     | null {nonNull}
@@ -669,6 +583,186 @@ inductive Layout.CanRepresent : Layout → Value → Prop where
       (valueKindCanRepresentValue : valueKind.CanRepresent value)
       : Layout.value valueKind |>.CanRepresent value
   | void {nil : BitVec 0} : Layout.void |>.CanRepresent (.unboxed 0 nil)
+
+structure ValueInLayout : Type where
+  layout : Layout
+  value : Value
+  layoutCanRepresentValue : layout.CanRepresent value
+
+inductive LawClause (ValType : Type u) : Type u where
+  | evaluatesToTrue (condition : Expr)
+  | comparesEqual (typeOfLhsAndRhs : ValType) (lhs rhs : Expr)
+
+namespace GenericOverFunctorParameters
+
+mutual
+  variable (FunctorParameter : Type)
+    (AbstractTypeConstructor
+      : (params : List TypeParameterLayout) → (result : TypeParameterLayout) →
+        Type u)
+
+  inductive ModuleType : Type u where
+    | functor (parameter : FunctorParameter) (result : ModuleType)
+    | signature
+        (absent : List ModuleItemAbsentAtRuntime)
+        (present : List ModuleItemPresentAtRuntime)
+
+  inductive ModuleItemAbsentAtRuntime : Type u where
+    | law (decl : LawDecl)
+    | typeDecl (decl : TypeDecl)
+    | erased
+
+  inductive ModuleItemPresentAtRuntime : Type u where
+    | mod (moduleType : ModuleType)
+    | typeExtension
+    | val (valType : ValType)
+
+  structure TypeDecl : Type u where
+    params : List TypeParameterLayout
+    manifest : TypeManifest params
+
+  inductive TypeManifest : (params : List TypeParameterLayout) → Type u where
+    | abstract (layout : TypeParameterLayout) {params}
+        (abstractType : AbstractTypeConstructor params layout)
+        : TypeManifest params
+    | variant {params} (layout : TypeParameterLayout) (nConstants : Nat)
+        (blockFields : List (List ValType)) : TypeManifest params
+    | manifest {params} (definition : ValType) : TypeManifest params
+
+  inductive ValType : Type u where
+    | arrow (domain : ValType) (codomain : ValType)
+    | constr (constructor : TypeConstr) (args : List ValType)
+    | firstClassModule (signature : ModuleType)
+    | object
+        (methodNames : List String)
+        (methodTypes : List ValType)
+        (rest : Option ValType)
+    | poly (layout : TypeParameterLayout) (body : ValType)
+    | product (components : List ValType)
+    | quote (body : ValType)
+    | var (deBruijn : Nat)
+
+  inductive TypeConstr : Type u where
+    | inModule (within : ModulePath) (index : Nat)
+    | predef (predef : PredefinedType)
+
+  structure LawDecl : Type u where
+    flag : LawFlag
+    typeParameterLayouts : List TypeParameterLayout
+    params : List ValType
+    assumptions : List (LawClause ValType)
+    conclusion : LawClause ValType
+end
+
+end GenericOverFunctorParameters
+
+/-- Sentinel used to denote that abstract types are left undefined. -/
+inductive Parametric (params : List TypeParameterLayout) (result : TypeParameterLayout)
+    : Type 0 where
+  | parametric
+
+inductive FunctorParameter where
+  | generative
+  | applicative (parameter : GenericOverFunctorParameters.ModuleType FunctorParameter Parametric)
+
+abbrev ModuleType := GenericOverFunctorParameters.ModuleType FunctorParameter
+namespace ModuleType
+export GenericOverFunctorParameters.ModuleType (functor signature)
+end ModuleType
+
+abbrev ModuleItemAbsentAtRuntime := GenericOverFunctorParameters.ModuleItemAbsentAtRuntime FunctorParameter
+abbrev ModuleItemPresentAtRuntime := GenericOverFunctorParameters.ModuleItemPresentAtRuntime FunctorParameter
+abbrev TypeDecl := GenericOverFunctorParameters.TypeDecl FunctorParameter
+abbrev TypeManifest := GenericOverFunctorParameters.TypeManifest FunctorParameter
+abbrev ValType := GenericOverFunctorParameters.ValType FunctorParameter
+abbrev TypeConstr := GenericOverFunctorParameters.TypeConstr FunctorParameter
+abbrev LawDecl := GenericOverFunctorParameters.LawDecl FunctorParameter
+
+def _root_.List.decideForAllPairsCons {L : Type l} {R : Type r}
+    {condition : L → R → Prop} {lhsHead : L} {rhsHead : R}
+    {lhsTail : List L} {rhsTail : List R}
+    (decideHeads : Decidable (condition lhsHead rhsHead))
+    (decideTails : Decidable (lhsTail.ForAllPairs condition rhsTail))
+    : Decidable ((lhsHead :: lhsTail).ForAllPairs condition (rhsHead :: rhsTail)) :=
+  match decideHeads, decideTails with
+  | .isTrue headsHold, .isTrue tailsHold => .isTrue (.cons headsHold tailsHold)
+  | .isFalse headsDon'tHold, _ =>
+    .isFalse fun | .cons headsHold _ => headsDon'tHold headsHold
+  | _, .isFalse tailsDon'tHold =>
+    .isFalse fun | .cons _ tailsHold => tailsDon'tHold tailsHold
+
+instance _root_.List.decideForAllPairs {L : Type l} {R : Type r}
+    {condition : L → R → Prop}
+    [decideCondition : ∀ lhs rhs, Decidable (condition lhs rhs)]
+    : (lhs : List L) → (rhs : List R) → Decidable (lhs.ForAllPairs condition rhs)
+  | [], [] => .isTrue .nil
+  | lhsHead :: lhsTail, rhsHead :: rhsTail =>
+    List.decideForAllPairsCons
+      (decideCondition lhsHead rhsHead)
+      (List.decideForAllPairs lhsTail rhsTail)
+  | [], _ :: _ | _ :: _, [] => .isFalse nofun
+
+theorem _root_.List.ForAllTriples.ForAllPairs
+    {A : Type a} {B : Type b} {C : Type c}
+    {condition : A → B → C → Prop} {condition' : A → B → Prop}
+    (project : ∀ {a b c}, condition a b c → condition' a b)
+    {as : List A} {bs : List B} {cs : List C}
+    (triples : as.ForAllTriples condition bs cs)
+    : as.ForAllPairs condition' bs := by
+  induction triples with
+  | nil => exact .nil
+  | cons headsHold _ tailsHold => exact .cons (project headsHold) tailsHold
+
+theorem _root_.List.ForAllTriples.flip
+    {A : Type a} {B : Type b} {C : Type c}
+    {condition : A → B → C → Prop}
+    {as : List A} {bs : List B} {cs : List C}
+    (triples : as.ForAllTriples condition bs cs)
+    : as.ForAllTriples (fun a c b => condition a b c) cs bs := by
+  induction triples with
+  | nil => exact .nil
+  | cons headsHold _ tailsHold =>
+    exact .cons (condition := fun a c b => condition a b c) headsHold tailsHold
+
+@[simp]
+def ValueKind.genVal : ValueKind :=
+  { nonNull := .generalValue, nullability := .nonNull }
+
+@[simp]
+def Layout.genVal : Layout := .value .genVal
+
+@[simp]
+def TypeParameterLayout.genVal : TypeParameterLayout := .fixedLayout .genVal
+
+@[simp]
+def Value.valuesInBlock? : Value → Option (List Value)
+  | .block (.noMutableFields { tag, contents }) =>
+    match kind : BlockKind.ofTag tag with
+    | .values =>
+      let .values fields := kind ▸ contents
+      .some fields
+    | _ => .none
+  | _ => .none
+
+@[simp]
+def Value.predicateOnValuesInBlock
+    (predicate : List Value → Prop)
+    (value : Value)
+    : Prop :=
+  match value.valuesInBlock? with
+  | .some valuesInBlock => predicate valuesInBlock
+  | .none => False
+
+@[simp]
+def Value.string (bytes : List UInt8) : Value :=
+  .block (.noMutableFields { tag := 252, contents := .bytes bytes })
+
+instance : Inhabited Value where
+  default :=
+    "This is the default `Value` from its `Inhabited Value` instance."
+    |>.toUTF8
+    |>.toList
+    |> Value.string
 
 theorem NonNullValueKind.can'tRepresentNull (valueKind : NonNullValueKind)
     : ¬ valueKind.CanRepresent .null := by
@@ -953,100 +1047,6 @@ theorem Layout.subsumes.canRepresent {sub super : Layout}
     exact .value
       (ValueKind.subsumes.canRepresent (by simpa using subsumes) representable)
   case void.void => exact .void
-
-structure ValueInLayout : Type where
-  layout : Layout
-  value : Value
-  layoutCanRepresentValue : layout.CanRepresent value
-
-inductive LawClause (ValType : Type u) : Type u where
-  | evaluatesToTrue (condition : Expr)
-  | comparesEqual (typeOfLhsAndRhs : ValType) (lhs rhs : Expr)
-
-namespace GenericOverFunctorParameters
-
-mutual
-  variable (FunctorParameter : Type)
-    (AbstractTypeConstructor
-      : (params : List TypeParameterLayout) → (result : TypeParameterLayout) →
-        Type u)
-
-  inductive ModuleType : Type u where
-    | functor (parameter : FunctorParameter) (result : ModuleType)
-    | signature
-        (absent : List ModuleItemAbsentAtRuntime)
-        (present : List ModuleItemPresentAtRuntime)
-
-  inductive ModuleItemAbsentAtRuntime : Type u where
-    | law (decl : LawDecl)
-    | typeDecl (decl : TypeDecl)
-    | erased
-
-  inductive ModuleItemPresentAtRuntime : Type u where
-    | mod (moduleType : ModuleType)
-    | typeExtension
-    | val (valType : ValType)
-
-  structure TypeDecl : Type u where
-    params : List TypeParameterLayout
-    manifest : TypeManifest params
-
-  inductive TypeManifest : (params : List TypeParameterLayout) → Type u where
-    | abstract (layout : TypeParameterLayout) {params}
-        (abstractType : AbstractTypeConstructor params layout)
-        : TypeManifest params
-    | variant {params} (layout : TypeParameterLayout) (nConstants : Nat)
-        (blockFields : List (List ValType)) : TypeManifest params
-    | manifest {params} (definition : ValType) : TypeManifest params
-
-  inductive ValType : Type u where
-    | arrow (domain : ValType) (codomain : ValType)
-    | constr (constructor : TypeConstr) (args : List ValType)
-    | firstClassModule (signature : ModuleType)
-    | object
-        (methodNames : List String)
-        (methodTypes : List ValType)
-        (rest : Option ValType)
-    | poly (layout : TypeParameterLayout) (body : ValType)
-    | product (components : List ValType)
-    | quote (body : ValType)
-    | var (deBruijn : Nat)
-
-  inductive TypeConstr : Type u where
-    | inModule (within : ModulePath) (index : Nat)
-    | predef (predef : PredefinedType)
-
-  structure LawDecl : Type u where
-    flag : LawFlag
-    typeParameterLayouts : List TypeParameterLayout
-    params : List ValType
-    assumptions : List (LawClause ValType)
-    conclusion : LawClause ValType
-end
-
-end GenericOverFunctorParameters
-
-/-- Sentinel used to denote that abstract types are left undefined. -/
-inductive Parametric (params : List TypeParameterLayout) (result : TypeParameterLayout)
-    : Type 0 where
-  | parametric
-
-inductive FunctorParameter where
-  | generative
-  | applicative (parameter : GenericOverFunctorParameters.ModuleType FunctorParameter Parametric)
-
-abbrev ModuleType := GenericOverFunctorParameters.ModuleType FunctorParameter
-namespace ModuleType
-export GenericOverFunctorParameters.ModuleType (functor signature)
-end ModuleType
-
-abbrev ModuleItemAbsentAtRuntime := GenericOverFunctorParameters.ModuleItemAbsentAtRuntime FunctorParameter
-abbrev ModuleItemPresentAtRuntime := GenericOverFunctorParameters.ModuleItemPresentAtRuntime FunctorParameter
-abbrev TypeDecl := GenericOverFunctorParameters.TypeDecl FunctorParameter
-abbrev TypeManifest := GenericOverFunctorParameters.TypeManifest FunctorParameter
-abbrev ValType := GenericOverFunctorParameters.ValType FunctorParameter
-abbrev TypeConstr := GenericOverFunctorParameters.TypeConstr FunctorParameter
-abbrev LawDecl := GenericOverFunctorParameters.LawDecl FunctorParameter
 
 mutual
   variable
