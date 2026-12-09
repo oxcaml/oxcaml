@@ -329,6 +329,9 @@ ppxlib-jane-build-boot:
 	  --build-dir="$(CURDIR)/_build/ppxlib-jane-boot" \
 	  @default
 
+.PHONY: ast-dependent-libs-build-boot
+ast-dependent-libs-build-boot: ppxlib-jane-build-boot
+
 # js_of_ocaml against the upstream compiler. It needs to be copied into a separate
 # directory in order to run [unprivatize_deps], which find-and-replaces e.g.
 # OxCaml's [oxcaml_private_cmdliner] -> upstream [cmdliner].
@@ -345,8 +348,6 @@ jsoo-build-boot:
 	cd $(jsoo_boot_src) && $(opam_exec) ocaml -noinit tools/unprivatize_deps.ml
 	cd $(jsoo_boot_src) && $(dune) build -p $(JSOO_BOOT_PACKAGES) @install
 
-.PHONY: ast-dependent-libs-build-boot
-ast-dependent-libs-build-boot: ppxlib-jane-build-boot jsoo-build-boot
 
 $(ast_dependent_libs_deps)/ppx_derivers: src_var = PPXLIB_PPX_DERIVERS_SRC
 $(ast_dependent_libs_deps)/sexp_type: src_var = PPXLIB_SEXP_TYPE_SRC
