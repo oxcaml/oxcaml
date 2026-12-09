@@ -100,7 +100,7 @@ and block blocks pc visited pure_blocks funs =
   in
   List.fold_left b.body ~init:pure ~f:(fun pure i ->
       (match i with
-      | Let (x, Closure (_, (pc, _), _)) ->
+      | Let (x, (Closure (_, (pc, _), _) | Code { cont = pc, _; _ })) ->
           let pure = traverse blocks pc visited pure_blocks funs in
           if pure then funs := Var.Set.add x !funs
       | _ -> ());
