@@ -29,6 +29,8 @@ val log_substitutions : Regalloc_substitution.map -> unit
 
 val log_stack_subst : Regalloc_substitution.t -> unit
 
+val live_before_block : Cfg_with_infos.t -> Label.t -> Reg.Set.t
+
 val live_at_block_beginning : Cfg_with_infos.t -> Label.t -> Reg.Set.t
 
 type destruction_kind =
