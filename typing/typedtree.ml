@@ -1228,6 +1228,7 @@ type implementation = {
   signature: Types.signature;
   argument_interface: argument_interface option;
   shape: Shape.t;
+  laws: Laws_data.t;
 }
 
 type item_declaration =

@@ -44,3 +44,5 @@ spec.ml
 spec.mli
 translspec.ml
 translspec.mli
+laws_export.ml
+laws_export.mli

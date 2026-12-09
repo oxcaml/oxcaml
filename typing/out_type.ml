@@ -3976,6 +3976,9 @@ let annotate_first_occurrences kinds params =
   in
   List.map (fun (x, ty) -> (x, annotate ty)) params
 
+let tree_of_jkind env jkind =
+  out_jkind_option_of_jkind ~ignore_null:false env jkind
+
 let tree_of_law_params params =
   let tys = List.map snd params in
   let base = With_locality.Const.legacy in

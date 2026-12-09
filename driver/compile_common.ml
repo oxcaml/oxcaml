@@ -185,6 +185,8 @@ let typecheck_impl i parsetree =
     Printtyped.implementation_with_coercion
   |> print_if i.ppf_dump Clflags.dump_shape
     (fun fmt {Typedtree.shape; _} -> Shape.print fmt shape)
+  |> print_if i.ppf_dump Clflags.dump_laws
+    (fun fmt {Typedtree.laws; _} -> Laws_data.print fmt laws)
 
 let implementation ~hook_parse_tree ~hook_typed_tree info ~backend =
   Profile.(record_call (annotate_file_name (
