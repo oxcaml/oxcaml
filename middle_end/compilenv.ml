@@ -346,12 +346,26 @@ let write_unit_info info filename =
     uir_sections_length = total_length;
     uir_need_stdlib = info.ui_need_stdlib;
   } in
+  (* The CRC of a .cmx identifies the implementation information that
+     other units can depend on (and record in their own import tables). Like
+     for a .cmi (see [Cmi_format.output_cmi]), it is not a digest of the
+     import tables themselves: they are still written, and checked when
+     units are linked, but a change that only affects them doesn't change
+     the CRC. *)
+  let crc =
+    let raw_info_without_imports =
+      { raw_info with uir_imports_cmi = [||]; uir_imports_cmx = [||] }
+    in
+    Digest.string
+      (String.concat ""
+         (cmx_magic_number
+          :: Marshal.to_string raw_info_without_imports []
+          :: Array.to_list serialized_sections))
+  in
   Misc.protect_output_to_file filename (fun oc ->
   output_string oc cmx_magic_number;
   output_value oc raw_info;
   Array.iter (fun v -> output_string oc v) serialized_sections;
-  flush oc;
-  let crc = Digest.file filename in
   Digest.output oc crc)
 
 let build_unit_info ~main_module_block_format ~static_data =
