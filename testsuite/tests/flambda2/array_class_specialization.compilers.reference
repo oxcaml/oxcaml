@@ -133,104 +133,150 @@
  int 180143985094819847
  addr G:"camlArray_class_specialization__get_0_16_code")
 (function camlArray_class_specialization__get_0_16_code
-     (a/0: val i/0: int) : val
- (load_mut val (+a (+a a/0 (<< i/0 2)) -4)) )
+     (a/0: val[ooh_block|heap_block] i/0: val[tagged_int]) : val
+ (load_mut val (+a (+a a/0 (<< (as int i/0) 2)) -4)) )
 
 (function camlArray_class_specialization__set_1_17_code
-     (a/1: val i/1: int x/0: val) : int
+     (a/1: val[ooh_block|heap_block] i/1: val[tagged_int]
+      x/0: val) : val[tagged_int]
  (let
    Parraysetu/0
-     (seq (extcall "caml_modify" (+a (+a a/1 (<< i/1 2)) -4) x/0 ->unit) 1)
-   1) )
+     (seq
+       (extcall "caml_modify" (+a (+a a/1 (<< (as int i/1) 2)) -4) x/0
+         ->unit)
+       0:tagged)
+   0:tagged) )
 
 (function camlArray_class_specialization__get_int_2_18_code
-     (a/2: val i/2: int) : int
- (load_mut int (+a (+a a/2 (<< i/2 2)) -4)) )
+     (a/2: val[ooh_block|heap_block] i/2: val[tagged_int]) : val[tagged_int]
+ (as val[tagged_int] (load_mut int (+a (+a a/2 (<< (as int i/2) 2)) -4))) )
 
 (function camlArray_class_specialization__set_int_3_19_code
-     (a/3: val i/3: int x/1: int) : int
- (let Parraysetu/1 (seq (store int (+a (+a a/3 (<< i/3 2)) -4) x/1) 1) 1) )
+     (a/3: val[ooh_block|heap_block] i/3: val[tagged_int]
+      x/1: val[tagged_int]) : val[tagged_int]
+ (let
+   Parraysetu/1
+     (seq (store int (+a (+a a/3 (<< (as int i/3) 2)) -4) (as int x/1))
+       0:tagged)
+   0:tagged) )
 
 (function camlArray_class_specialization__get_int_or_null_4_20_code
-     (a/4: val i/4: int) : val
- (load_mut int (+a (+a a/4 (<< i/4 2)) -4)) )
+     (a/4: val[ooh_block|heap_block] i/4: val[tagged_int]) : val
+ (as val[tagged_int|null]
+   (load_mut int (+a (+a a/4 (<< (as int i/4) 2)) -4))) )
 
 (function camlArray_class_specialization__set_int_or_null_5_21_code
-     (a/5: val i/5: int x/2: val) : int
- (let Parraysetu/2 (seq (store int (+a (+a a/5 (<< i/5 2)) -4) x/2) 1) 1) )
+     (a/5: val[ooh_block|heap_block] i/5: val[tagged_int]
+      x/2: val) : val[tagged_int]
+ (let
+   Parraysetu/2
+     (seq (store int (+a (+a a/5 (<< (as int i/5) 2)) -4) (as int x/2))
+       0:tagged)
+   0:tagged) )
 
 (function camlArray_class_specialization__get_ext_6_22_code
-     (a/6: val i/6: int) : int
- (load_mut int (+a (+a a/6 (<< i/6 2)) -4)) )
+     (a/6: val[ooh_block|heap_block]
+      i/6: val[tagged_int]) : val[tagged_int|ooh_block]
+ (as val[tagged_int|ooh_block]
+   (load_mut int (+a (+a a/6 (<< (as int i/6) 2)) -4))) )
 
 (function camlArray_class_specialization__set_ext_7_23_code
-     (a/7: val i/7: int x/3: int) : int
- (let Parraysetu/3 (seq (store int (+a (+a a/7 (<< i/7 2)) -4) x/3) 1) 1) )
+     (a/7: val[ooh_block|heap_block] i/7: val[tagged_int]
+      x/3: val[tagged_int|ooh_block]) : val[tagged_int]
+ (let
+   Parraysetu/3
+     (seq (store int (+a (+a a/7 (<< (as int i/7) 2)) -4) (as int x/3))
+       0:tagged)
+   0:tagged) )
 
 (function camlArray_class_specialization__int_array_8_24_code
-     (x/4: int i/8: int) : int
+     (x/4: val[tagged_int] i/8: val[tagged_int]) : val[tagged_int]
  (let
    (a/8 (alloc 2048 x/4 x/4)
-    Parraysetu/4 (seq (store int (+a (+a a/8 (<< i/8 2)) -4) x/4) 1))
-   (load_mut int (+a (+a a/8 (<< i/8 2)) -4))) )
+    Parraysetu/4
+      (seq (store int (+a (+a a/8 (<< (as int i/8) 2)) -4) (as int x/4))
+        0:tagged))
+   (as val[tagged_int] (load_mut int (+a (+a a/8 (<< (as int i/8) 2)) -4)))) )
 
 (function camlArray_class_specialization__int_or_null_array_9_25_code
-     (x/5: val i/9: int) : val
+     (x/5: val i/9: val[tagged_int]) : val
  (let
    (a/9 (alloc 2048 x/5 x/5)
-    Parraysetu/5 (seq (store int (+a (+a a/9 (<< i/9 2)) -4) x/5) 1))
-   (load_mut int (+a (+a a/9 (<< i/9 2)) -4))) )
+    Parraysetu/5
+      (seq (store int (+a (+a a/9 (<< (as int i/9) 2)) -4) (as int x/5))
+        0:tagged))
+   (as val[tagged_int|null]
+     (load_mut int (+a (+a a/9 (<< (as int i/9) 2)) -4)))) )
 
 (function camlArray_class_specialization__ext_array_10_26_code
-     (x/6: int i/10: int) : int
+     (x/6: val[tagged_int|ooh_block]
+      i/10: val[tagged_int]) : val[tagged_int|ooh_block]
  (let
    (a/10 (alloc 2048 x/6 x/6)
-    Parraysetu/6 (seq (store int (+a (+a a/10 (<< i/10 2)) -4) x/6) 1))
-   (load_mut int (+a (+a a/10 (<< i/10 2)) -4))) )
+    Parraysetu/6
+      (seq (store int (+a (+a a/10 (<< (as int i/10) 2)) -4) (as int x/6))
+        0:tagged))
+   (as val[tagged_int|ooh_block]
+     (load_mut int (+a (+a a/10 (<< (as int i/10) 2)) -4)))) )
 
 (function camlArray_class_specialization__int_or_null_literal_11_27_code
-     (i/11: int x/7: val) : val
+     (i/11: val[tagged_int] x/7: val) : val
  (let
    (a/11
       (extcall "caml_obj_dup"
-        G:"camlArray_class_specialization__Pmakearray_13":static_block ->val)
-    Parraysetu/7 (seq (store int (+a (+a a/11 (<< i/11 2)) -4) x/7) 1))
-   (load_mut int (+a (+a a/11 (<< i/11 2)) -4))) )
+        G:"camlArray_class_specialization__Pmakearray_13":val[ooh_block]
+        ->val)
+    Parraysetu/7
+      (seq (store int (+a (+a a/11 (<< (as int i/11) 2)) -4) (as int x/7))
+        0:tagged))
+   (as val[tagged_int|null]
+     (load_mut int (+a (+a a/11 (<< (as int i/11) 2)) -4)))) )
 
 (function camlArray_class_specialization__get_string_12_28_code
-     (a/12: val i/12: int) : val
- (load_mut val (+a (+a a/12 (<< i/12 2)) -4)) )
+     (a/12: val[ooh_block|heap_block]
+      i/12: val[tagged_int]) : val[tagged_int|ooh_block|heap_block]
+ (load_mut val (+a (+a a/12 (<< (as int i/12) 2)) -4)) )
 
 (function camlArray_class_specialization__set_string_13_29_code
-     (a/13: val i/13: int x/8: val) : int
+     (a/13: val[ooh_block|heap_block] i/13: val[tagged_int]
+      x/8: val[tagged_int|ooh_block|heap_block]) : val[tagged_int]
  (let
    Parraysetu/8
-     (seq (extcall "caml_modify" (+a (+a a/13 (<< i/13 2)) -4) x/8 ->unit) 1)
-   1) )
+     (seq
+       (extcall "caml_modify" (+a (+a a/13 (<< (as int i/13) 2)) -4) x/8
+         ->unit)
+       0:tagged)
+   0:tagged) )
 
 (function camlArray_class_specialization__string_array_14_30_code
-     (x/9: val i/14: int) : val
+     (x/9: val[tagged_int|ooh_block|heap_block]
+      i/14: val[tagged_int]) : val[tagged_int|ooh_block|heap_block]
  (let
    (a/14 (alloc 2048 x/9 x/9)
     Parraysetu/9
-      (seq (extcall "caml_modify" (+a (+a a/14 (<< i/14 2)) -4) x/9 ->unit)
-        1))
-   (load_mut val (+a (+a a/14 (<< i/14 2)) -4))) )
+      (seq
+        (extcall "caml_modify" (+a (+a a/14 (<< (as int i/14) 2)) -4) x/9
+          ->unit)
+        0:tagged))
+   (load_mut val (+a (+a a/14 (<< (as int i/14) 2)) -4))) )
 
 (function camlArray_class_specialization__string_or_null_literal_15_31_code
-     (i/15: int x/10: val) : val
+     (i/15: val[tagged_int] x/10: val) : val
  (let
    (a/15
       (extcall "caml_obj_dup"
-        G:"camlArray_class_specialization__Pmakearray_18":static_block ->val)
+        G:"camlArray_class_specialization__Pmakearray_18":val[ooh_block]
+        ->val)
     Parraysetu/10
-      (seq (extcall "caml_modify" (+a (+a a/15 (<< i/15 2)) -4) x/10 ->unit)
-        1))
-   (load_mut val (+a (+a a/15 (<< i/15 2)) -4))) )
+      (seq
+        (extcall "caml_modify" (+a (+a a/15 (<< (as int i/15) 2)) -4) x/10
+          ->unit)
+        0:tagged))
+   (load_mut val (+a (+a a/15 (<< (as int i/15) 2)) -4))) )
 
 (function no_cse reduce_code_size linscan
  camlArray_class_specialization__entry () : val
- (catch (exit 38 G:"camlArray_class_specialization":static_block) with(38
-   *ret*/0: val) 1) )
+ (catch (exit 38 G:"camlArray_class_specialization":val[ooh_block]) with(38
+   *ret*/0: val) 0:tagged) )
 
 (data)

@@ -15,10 +15,11 @@
    function, which is accepted without the flag. *)
 let store p x = Wrong_builtin.store_float p x
 [%%expect{|
->> Fatal error: Cmm machtype check failed at :1,16--45:
-  operation: store int
-  argument machtypes: [int; float]
-  argument 2 has machtype float but int was expected
-Uncaught exception: Misc.Fatal_error
-
+Line 1, characters 16-45:
+1 | let store p x = Wrong_builtin.store_float p x
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: In the Cmm of the function camlTOP1__store_0_1_code,
+       argument 2 of the operation [store int] has type float but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
 |}]

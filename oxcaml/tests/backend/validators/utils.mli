@@ -40,7 +40,7 @@ module Cfg_desc : sig
     { mutable fun_args : Reg.t array;
       blocks : Block.t list;
       fun_contains_calls : bool;
-      fun_ret_type : Cmm.machtype
+      fun_ret_type : Cmm.typ
     }
 
   val make : remove_regalloc:bool -> remove_locs:bool -> t -> Cfg_with_infos.t

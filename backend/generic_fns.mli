@@ -40,19 +40,19 @@ end
 
 module Cache : sig
   type send =
-    Cmm.machtype_component array list
-    * Cmm.machtype_component array
+    Cmx_format.Stub_type.t array list
+    * Cmx_format.Stub_type.t array
     * Cmx_format.return_mode
 
   type apply =
-    Cmm.machtype_component array list
-    * Cmm.machtype_component array
+    Cmx_format.Stub_type.t array list
+    * Cmx_format.Stub_type.t array
     * Cmx_format.return_mode
 
   type curry =
     Lambda.function_kind
-    * Cmm.machtype_component array list
-    * Cmm.machtype_component array
+    * Cmx_format.Stub_type.t array list
+    * Cmx_format.Stub_type.t array
 
   val mem_send : send -> bool
 

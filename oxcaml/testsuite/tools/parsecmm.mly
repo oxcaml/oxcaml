@@ -192,8 +192,8 @@ fundecl:
          fun_ret_type = $7 } }
 ;
 return_type:
-    COLON machtype              { $2 }
-  |                             { typ_val }
+    COLON typ                   { $2 }
+  | /**/                        { typ_naked_int }
 ;
 fun_name:
     STRING              { Cmm.global_symbol ~ty:typ_code_pointer $1 }
@@ -203,17 +203,17 @@ params:
   | /**/                { [] }
 ;
 oneparam:
-    IDENT COLON machtype { (bind_ident $1, $3) }
+    IDENT COLON typ { (bind_ident $1, $3) }
 ;
-machtype:
+typ:
     UNIT                        { [||] }
   | componentlist               { Array.of_list(List.rev $1) }
 ;
 component:
-    VAL                         { Val }
+    VAL                         { Val Cmm.any_value_class }
   | ADDR                        { Addr }
-  | INT                         { Int }
-  | STATIC_BLOCK                { Static_block }
+  | INT                         { Naked_int }
+  | STATIC_BLOCK                { Val Cmm.ooh_block_class }
   | CODE_POINTER                { Code_pointer }
   | OUT_OF_HEAP_DATA_POINTER    { Out_of_heap_data_pointer }
   | FLOAT                       { Float }
@@ -231,12 +231,12 @@ expr:
   | STRING      { Cconst_symbol
                     (Cmm.global_symbol ~ty:typ_out_of_heap_data_pointer $1,
                      debuginfo ()) }
-  | STRING COLON machtype
+  | STRING COLON typ
                 { Cconst_symbol (Cmm.global_symbol ~ty:$3 $1, debuginfo ()) }
   | IDENT       { Cvar(find_ident $1) }
   | LBRACKET RBRACKET { Ctuple [] }
   | LPAREN LET letdef sequence RPAREN { make_letdef $3 $4 }
-  | LPAREN APPLY location expr exprlist machtype RPAREN
+  | LPAREN APPLY location expr exprlist typ RPAREN
                 { Cop(Capply {
                         result_type = $6;
                         region = Lambda.Rc_normal;
@@ -244,7 +244,7 @@ expr:
                         returns = true
                       },
                       $4 :: List.rev $5, debuginfo ?loc:$3 ()) }
-  | LPAREN EXTCALL STRING exprlist machtype RPAREN
+  | LPAREN EXTCALL STRING exprlist typ RPAREN
                {Cop(Cextcall {func=$3; ty=$5; alloc=false;
                               builtin=false;
                               returns=true;
@@ -292,7 +292,7 @@ expr:
         List.iter (fun (x, _) -> unbind_ident x) l) handlers;
       Ccatch(Recursive, handlers, $3) }
   | EXIT        { Cexit(Cmm.Lbl Static_label.fail,[],[]) }
-  | LPAREN TRY machtype sequence WITH bind_ident sequence RPAREN
+  | LPAREN TRY typ sequence WITH bind_ident sequence RPAREN
       { let after_push_k = Lambda.next_raise_count () in
         let after_pop_k = Lambda.next_raise_count () in
         let exn_k = Lambda.next_raise_count () in
@@ -381,7 +381,7 @@ letmutdefmult:
   | oneletmutdef letmutdefmult  { $1 :: $2 }
 ;
 oneletmutdef:
-    IDENT machtype expr         { (bind_ident $1, $2, $3) }
+    IDENT typ expr         { (bind_ident $1, $2, $3) }
 ;
 chunk:
     UNSIGNED BYTE               { Byte_unsigned }

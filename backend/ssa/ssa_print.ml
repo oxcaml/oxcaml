@@ -42,7 +42,7 @@ let print_typed_params ppf (blk : block) =
     (fun i p ->
       if i > 0 then Format.fprintf ppf ", ";
       Value.print ppf p;
-      Format.fprintf ppf " : %a" Printcmm.machtype_component (Value.typ p))
+      Format.fprintf ppf " : %a" Printcmm.type_component (Value.typ p))
     (Block.params blk)
 
 let print_block_header ppf (blk : block) =
@@ -73,7 +73,7 @@ let print_block ppf (blk : block) =
 
 let print_parameter ppf (var, typ) =
   Format.fprintf ppf "%a : %a" Backend_var.With_provenance.print var
-    Printcmm.machtype typ
+    Printcmm.typ typ
 
 let print ppf (g : Ssa.finished Ssa.graph) =
   let function_info = Ssa.function_info g in
@@ -81,6 +81,6 @@ let print ppf (g : Ssa.finished Ssa.graph) =
     (Format.pp_print_list
        ~pp_sep:(fun ppf () -> Format.fprintf ppf ", ")
        print_parameter)
-    function_info.parameters Printcmm.machtype function_info.ret_type;
+    function_info.parameters Printcmm.typ function_info.ret_type;
   List.iter (print_block ppf) (Ssa.blocks g);
   Format.fprintf ppf "@."

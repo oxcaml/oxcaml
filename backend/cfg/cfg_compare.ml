@@ -868,7 +868,7 @@ let compare ~old_cfg ~new_cfg ppf =
         Debuginfo.print_compact old_fun_dbg Debuginfo.print_compact new_fun_dbg;
     if Stdlib.( <> ) old_fun_poll new_fun_poll
     then Format.fprintf ppf_m "fun_poll mismatch@.";
-    if not (Cmm.equal_machtype old_fun_ret_type new_fun_ret_type)
+    if not (Cmm.equal_typ old_fun_ret_type new_fun_ret_type)
     then Format.fprintf ppf_m "fun_ret_type mismatch@.";
     if
       not

@@ -84,7 +84,7 @@ module Cfg_desc = struct
     { mutable fun_args : Reg.t array;
       blocks : Block.t list;
       fun_contains_calls : bool;
-      fun_ret_type : Cmm.machtype
+      fun_ret_type : Cmm.typ
     }
 
   let make ~remove_regalloc ~remove_locs

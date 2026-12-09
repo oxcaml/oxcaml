@@ -19,9 +19,9 @@ module Ece = Effects_and_coeffects
 let remove_skipped_params params_with_types =
   List.filter_map
     (fun (v, param_type) ->
-      match (param_type : Cmm.machtype To_cmm_env.param_type) with
+      match (param_type : Cmm.typ To_cmm_env.param_type) with
       | Skip_param -> None
-      | Param machtype -> Some (v, machtype))
+      | Param typ -> Some (v, typ))
     params_with_types
 
 let rec remove_skipped_args args param_types =
@@ -42,9 +42,9 @@ let remove_var_opt_with_provenance free_vars var =
   | None -> free_vars
   | Some var -> remove_var_with_provenance free_vars var
 
-let remove_vars_with_machtype free_vars vars =
+let remove_vars_with_typ free_vars vars =
   List.fold_left
-    (fun free_vars (cmm_var, _machtype) ->
+    (fun free_vars (cmm_var, _typ) ->
       remove_var_with_provenance free_vars cmm_var)
     free_vars vars
 
@@ -65,14 +65,10 @@ let exttype_of_kind (k : Flambda_kind.t) : Cmm.exttype =
   | Region -> Misc.fatal_error "[Region] kind not expected here"
   | Rec_info -> Misc.fatal_error "[Rec_info] kind not expected here"
 
-let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
+let typ_of_kind (kind : Flambda_kind.With_subkind.t) =
   match Flambda_kind.With_subkind.kind kind with
   | Value ->
-    if
-      Scannable.Class.is_gc_ignorable
-        (Flambda_kind.With_subkind.scannable_class kind)
-    then Cmm.typ_int
-    else Cmm.typ_val
+    Cmm.typ_of_scannable_class (Flambda_kind.With_subkind.scannable_class kind)
   | Naked_number Naked_float -> Cmm.typ_float
   | Naked_number Naked_float32 -> Cmm.typ_float32
   | Naked_number Naked_vec128 -> Cmm.typ_vec128
@@ -82,31 +78,8 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Naked_number
       ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
       | Naked_nativeint ) ->
-    Cmm.typ_int
-  | Region -> Cmm.typ_int
-  | Rec_info -> Misc.fatal_error "[Rec_info] kind not expected here"
-
-let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
-  match Flambda_kind.With_subkind.kind kind with
-  | Value ->
-    if
-      Scannable.Class.is_gc_ignorable
-        (Flambda_kind.With_subkind.scannable_class kind)
-    then
-      (* Like a tagged integer, such a value is valid as both [Val] and [Int] *)
-      Extended_machtype.typ_tagged_int
-    else Extended_machtype.typ_val
-  | Naked_number Naked_float -> Extended_machtype.typ_float
-  | Naked_number Naked_float32 -> Extended_machtype.typ_float32
-  | Naked_number Naked_vec128 -> Extended_machtype.typ_vec128
-  | Naked_number Naked_vec256 -> Extended_machtype.typ_vec256
-  | Naked_number Naked_vec512 -> Extended_machtype.typ_vec512
-  | Naked_number Naked_mask -> Extended_machtype.typ_mask
-  | Naked_number
-      ( Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
-      | Naked_nativeint ) ->
-    Extended_machtype.typ_any_int
-  | Region -> Misc.fatal_error "[Region] kind not expected here"
+    Cmm.typ_naked_int
+  | Region -> Cmm.typ_naked_int
   | Rec_info -> Misc.fatal_error "[Rec_info] kind not expected here"
 
 let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
@@ -136,6 +109,25 @@ let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
     Misc.fatal_errorf "Bad kind %a for [memory_chunk_of_kind]"
       Flambda_kind.With_subkind.print kind
 
+let loaded_as_kind ~dbg (kind : Flambda_kind.With_subkind.t) expr =
+  match Flambda_kind.With_subkind.kind kind with
+  | Value ->
+    let cls = Flambda_kind.With_subkind.scannable_class kind in
+    if Scannable.Class.is_gc_ignorable cls
+    then naked_int_as_val ~dbg cls expr
+    else expr
+  | Naked_number _ | Region | Rec_info -> expr
+
+let stored_as_kind ~dbg (kind : Flambda_kind.With_subkind.t) expr =
+  match Flambda_kind.With_subkind.kind kind with
+  | Value ->
+    if
+      Scannable.Class.is_gc_ignorable
+        (Flambda_kind.With_subkind.scannable_class kind)
+    then as_naked_int ~dbg expr
+    else expr
+  | Naked_number _ | Region | Rec_info -> expr
+
 let memory_chunk_of_non_scannable_kind kind : Cmm.memory_chunk =
   match memory_chunk_of_kind kind with
   | Word_val -> Word_int
@@ -147,13 +139,13 @@ let memory_chunk_of_non_scannable_kind kind : Cmm.memory_chunk =
     | Word_mask ) as mem ->
     mem
 
-let machtype_of_kinded_parameter p = Bound_parameter.kind p |> machtype_of_kind
+let typ_of_kinded_parameter p = Bound_parameter.kind p |> typ_of_kind
 
-let param_machtype_of_kinded_parameter bp : _ To_cmm_env.param_type =
+let param_typ_of_kinded_parameter bp : _ To_cmm_env.param_type =
   let k = Bound_parameter.kind bp in
   match[@ocaml.warning "-4"] Flambda_kind.With_subkind.kind k with
   | Rec_info -> Skip_param
-  | _ -> Param (machtype_of_kind k)
+  | _ -> Param (typ_of_kind k)
 
 let targetint ~dbg t =
   match Targetint_32_64.repr t with
@@ -193,8 +185,7 @@ let rec const ~dbg cst =
   match Reg_width_const.descr cst with
   | Naked_immediate i ->
     targetint ~dbg (Target_ocaml_int.to_targetint Sixty_four i)
-  | Tagged_immediate i ->
-    targetint ~dbg (tag_targetint (Target_ocaml_int.to_targetint Sixty_four i))
+  | Tagged_immediate i -> int_const dbg (Target_ocaml_int.to_int i)
   | Naked_float32 f ->
     float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_bits f)
   | Naked_float f -> float ~dbg (Numeric_types.Float_by_bit_pattern.to_float f)
@@ -231,7 +222,9 @@ let rec const ~dbg cst =
     in
     mask ~dbg word0
   | Naked_nativeint t -> targetint ~dbg t
-  | Null -> targetint ~dbg (Targetint_32_64.zero Sixty_four)
+  | Null ->
+    naked_int_as_val ~dbg Cmm.null_class
+      (targetint ~dbg (Targetint_32_64.zero Sixty_four))
   | Poison (kind, name) ->
     const ~dbg
       (Reg_width_const.of_int_of_kind Sixty_four kind (String.hash name))
@@ -362,8 +355,8 @@ let continuation_bound_parameters env l ~num_occurrences_of_params =
          (Variable.Map.find_opt var num_occurrences_of_params))
       var
   in
-  bound_parameters_aux ~f:param_machtype_of_kinded_parameter
-    ~needed_by_phantom_let env l
+  bound_parameters_aux ~f:param_typ_of_kinded_parameter ~needed_by_phantom_let
+    env l
 
 let function_bound_parameters env l ~free_names_of_body =
   let needed_by_phantom_let var =
@@ -372,8 +365,7 @@ let function_bound_parameters env l ~free_names_of_body =
     | Known free_names ->
       Name_occurrences.variable_needed_by_phantom_let free_names var
   in
-  bound_parameters_aux ~f:machtype_of_kinded_parameter ~needed_by_phantom_let
-    env l
+  bound_parameters_aux ~f:typ_of_kinded_parameter ~needed_by_phantom_let env l
 
 let invalid res ~message =
   let message_sym, res =
@@ -532,6 +524,16 @@ let make_update env res dbg ({ kind; stride } : Update_kind.t) ~symbol var
         | Naked_vec512 -> Fivetwelve_unaligned
         | Naked_mask -> Word_mask
       in
+      let field_value =
+        match kind with
+        | Immediate ->
+          (* A tagged integer is stored as a naked integer. *)
+          as_naked_int ~dbg field_value
+        | Pointer | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
+        | Naked_float | Naked_float32 | Naked_vec128 | Naked_vec256
+        | Naked_vec512 | Naked_mask ->
+          field_value
+      in
       let addr = strided_field_address symbol ~stride ~index dbg in
       store ~dbg memory_chunk Initialization ~addr ~new_value:field_value
   in
@@ -554,19 +556,19 @@ let make_update env res dbg ({ kind; stride } : Update_kind.t) ~symbol var
 let check_arity arity args =
   Flambda_arity.cardinal_unarized arity = List.length args
 
-let extended_machtype_of_return_arity arity =
+let typ_of_return_arity arity =
   match Flambda_arity.unarize arity with
   | [] ->
     (* Functions that never return have arity 0. In that case, we use the most
-       restrictive machtype to ensure that the return value of the function is
-       not used. *)
-    Extended_machtype.typ_void
+       restrictive typ to ensure that the return value of the function is not
+       used. *)
+    Cmm.typ_void
   | [k] ->
     (* Regular functions with a single return value *)
-    extended_machtype_of_kind k
+    typ_of_kind k
   | arity ->
     (* Functions returning multiple values *)
-    List.map extended_machtype_of_kind arity |> Array.concat
+    List.map typ_of_kind arity |> Array.concat
 
 let alloc_mode_for_applications_to_cmx t =
   match t with

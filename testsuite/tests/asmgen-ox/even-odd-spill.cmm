@@ -11,14 +11,14 @@
 
 (function "is_even" (b:int)
   (catch (exit even b)
-   with (odd v:val)
+   with (odd v:int)
      (if (== v 0) 0
          (seq
            (extcall "printf_int" "format_odd" v unit)
            (let v2 (- v 1)
              (app "force_spill":code_pointer 0 int)
              (exit even v2))))
-   and (even v:val)
+   and (even v:int)
      (if (== v 0) 1
          (seq
            (extcall "printf_int" "format_even" v unit)

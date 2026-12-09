@@ -41,7 +41,7 @@ module S = struct
       alloc : bool;
       (* CR mshinwell: rename [alloc] -> [needs_caml_c_call] *)
       effects : Cmm.effects;
-      ty_res : Cmm.machtype;
+      ty_res : Cmm.typ;
       ty_args : Cmm.exttype list;
       stack_ofs : int;
       stack_align : Cmm.stack_align

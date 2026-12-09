@@ -218,8 +218,7 @@ end = struct
       let locs, _, _ = Proc.loc_external_arguments ty_args in
       let expected_args = [count_regs_in_locs locs] in
       let expected_res =
-        [ Array.length
-            (Proc.loc_external_results (Reg_type.of_cmm_machtype ty_res)) ]
+        [Array.length (Proc.loc_external_results (Reg_type.of_cmm_typ ty_res))]
       in
       check ~expected_args ~expected_res
     in
@@ -245,7 +244,7 @@ end = struct
         if String.starts_with t.cfg.fun_name ~prefix:"caml_curry"
         then []
         else
-          [ Proc.loc_results_return (Reg_type.of_cmm_machtype t.cfg.fun_ret_type)
+          [ Proc.loc_results_return (Reg_type.of_cmm_typ t.cfg.fun_ret_type)
             |> Array.length ]
       in
       check ~expected_args ~expected_res:[0]
@@ -296,7 +295,9 @@ end = struct
          alloc checking is enabled it returns an [int] (so there is a successor
          and one result register), otherwise it never returns. *)
       let ty_res =
-        match label_after with None -> Cmm.typ_void | Some _ -> Cmm.typ_int
+        match label_after with
+        | None -> Cmm.typ_void
+        | Some _ -> Cmm.typ_naked_int
       in
       check_external ~ty_args:[Cmm.XInt] ~ty_res
 

@@ -31,12 +31,14 @@ let ccatch_flag ppf = function
   | Recursive -> fprintf ppf " rec"
   | Exn_handler -> fprintf ppf " exn"
 
-let machtype_component ppf (ty : machtype_component) =
+let type_component ppf (ty : type_component) =
   match ty with
-  | Val -> fprintf ppf "val"
+  | Val cls ->
+    if Scannable.Class.equal cls Cmm.any_value_class
+    then fprintf ppf "val"
+    else fprintf ppf "val[%a]" Scannable.Class.print cls
   | Addr -> fprintf ppf "addr"
-  | Int -> fprintf ppf "int"
-  | Static_block -> fprintf ppf "static_block"
+  | Naked_int -> fprintf ppf "int"
   | Code_pointer -> fprintf ppf "code_pointer"
   | Out_of_heap_data_pointer -> fprintf ppf "out_of_heap_data_pointer"
   | Float -> fprintf ppf "float"
@@ -46,13 +48,13 @@ let machtype_component ppf (ty : machtype_component) =
   | Mask -> fprintf ppf "mask"
   | Float32 -> fprintf ppf "float32"
 
-let machtype ppf mty =
+let typ ppf mty =
   match Array.length mty with
   | 0 -> fprintf ppf "unit"
   | n ->
-    machtype_component ppf mty.(0);
+    type_component ppf mty.(0);
     for i = 1 to n - 1 do
-      fprintf ppf "*%a" machtype_component mty.(i)
+      fprintf ppf "*%a" type_component mty.(i)
     done
 
 let exttype ppf = function
@@ -79,7 +81,7 @@ let extcall_signature ppf (ty_res, ty_args) =
     List.iter (fun ty -> fprintf ppf ",%a" exttype ty) ty_args);
   match ty_res with
   | None -> fprintf ppf "->."
-  | Some ty_res -> fprintf ppf "->%a" machtype ty_res
+  | Some ty_res -> fprintf ppf "->%a" typ ty_res
 
 let is_global ppf = function
   | Global -> fprintf ppf "G"
@@ -167,8 +169,7 @@ let chunk = function
   | Double -> "float64"
 
 let atomic_bitwidth : Cmm.atomic_bitwidth -> string = function
-  | Word_int -> "int"
-  | Word_val -> "val"
+  | Word_val _ -> "val"
   | Thirtytwo -> "int32"
   | Sixtyfour -> "int64"
 
@@ -312,7 +313,6 @@ let operation d = function
   | Ccmpi c -> integer_comparison c
   | Caddv -> "+v"
   | Cadda -> "+a"
-  | Cadd_pointer -> "+p"
   | Cnegf Float64 -> "~f"
   | Cabsf Float64 -> "absf"
   | Caddf Float64 -> "+f"
@@ -326,9 +326,10 @@ let operation d = function
   | Cmulf Float32 -> "*f32"
   | Cdivf Float32 -> "/f32"
   | Cpackf32 -> "packf32"
-  | Ccsel ret_typ -> to_string "csel %a" machtype ret_typ
+  | Ccsel ret_typ -> to_string "csel %a" typ ret_typ
   | Creinterpret_cast cast -> reinterpret_cast cast
   | Cstatic_cast cast -> static_cast cast
+  | Cword_cast ty -> to_string "as %a" type_component ty
   | Ccmpf (Float64, c) -> Printf.sprintf "%sf" (float_comparison c)
   | Ccmpf (Float32, c) -> Printf.sprintf "%sf32" (float_comparison c)
   | Craise k -> Lambda.raise_kind k ^ location d
@@ -345,7 +346,7 @@ let operation d = function
       is_write
       (temporal_locality locality)
   | Catomic { op; size = _ } -> Printf.sprintf "atomic %s" (atomic_op op)
-  | Copaque ty -> to_string "opaque %a" machtype ty
+  | Copaque ty -> to_string "opaque %a" typ ty
   | Cbeginregion -> "beginregion"
   | Cendregion -> "endregion"
   | Ctuple_field (field, _ty) -> to_string "tuple_field %i" field
@@ -364,6 +365,7 @@ let probability ~uniform ~total ppf likelihood =
 let rec expr ppf = function
   | Cconst_int (n, _dbg) -> fprintf ppf "%i" n
   | Cconst_natint (n, _dbg) -> fprintf ppf "%s" (Nativeint.to_string n)
+  | Cconst_tagged_int (n, _dbg) -> fprintf ppf "%i:tagged" n
   | Cconst_vec128 ({ word0; word1 }, _dbg) ->
     fprintf ppf "%016Lx:%016Lx" word1 word0
   | Cconst_vec256 ({ word0; word1; word2; word3 }, _dbg) ->
@@ -376,8 +378,7 @@ let rec expr ppf = function
   | Cconst_float32 (n, _dbg) -> fprintf ppf "%Fs" (Int32.float_of_bits n)
   | Cconst_float (n, _dbg) -> fprintf ppf "%F" n
   | Cconst_symbol (s, _dbg) ->
-    fprintf ppf "%a:\"%s\":%a" is_global s.sym_global s.sym_name machtype
-      s.sym_type
+    fprintf ppf "%a:\"%s\":%a" is_global s.sym_global s.sym_name typ s.sym_type
   | Cvar id -> V.print ppf id
   | Clet (id, def, (Clet (_, _, _) as body)) ->
     let print_binding id ppf def =
@@ -429,7 +430,7 @@ let rec expr ppf = function
         List.iter (fun e -> fprintf ppf "@ %a" expr e) el;
         (match[@warning "-4"] op with
         | Capply { result_type = mty; returns; _ } ->
-          fprintf ppf "@ %a" machtype mty;
+          fprintf ppf "@ %a" typ mty;
           if not returns then fprintf ppf "@ ->."
         | Cextcall
             { ty;
@@ -503,7 +504,7 @@ let rec expr ppf = function
           fprintf ppf "(%a%a)%s@ %a" Static_label.format i
             (fun ppf ids ->
               List.iter
-                (fun (id, ty) -> fprintf ppf "@ %a: %a" VP.print id machtype ty)
+                (fun (id, ty) -> fprintf ppf "@ %a: %a" VP.print id typ ty)
                 ids)
             ids
             (if is_cold then "(cold)" else "")
@@ -556,14 +557,14 @@ let fundecl ppf f =
     List.iter
       (fun (id, ty) ->
         if !first then first := false else fprintf ppf "@ ";
-        fprintf ppf "%a: %a" VP.print id machtype ty)
+        fprintf ppf "%a: %a" VP.print id typ ty)
       cases
   in
   with_location_mapping ~label:"Function" ~dbg:f.fun_dbg ppf (fun () ->
       fprintf ppf "@[<1>(function%s%a@ %s@;<1 4>@[<1>(%a) : %a@]@ @[%a@] )@]@."
         (location f.fun_dbg) print_codegen_options f.fun_codegen_options
-        f.fun_name.sym_name print_cases f.fun_args machtype f.fun_ret_type
-        sequence f.fun_body)
+        f.fun_name.sym_name print_cases f.fun_args typ f.fun_ret_type sequence
+        f.fun_body)
 
 let data_item ppf = function
   | Cdefine_symbol { sym_name; sym_global = Local; _ } ->

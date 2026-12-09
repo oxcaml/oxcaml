@@ -17,100 +17,140 @@
 
 [@@@ocaml.warning "+a-40-41-42"]
 
-type machtype_component = Cmx_format.machtype_component =
-  | Val
-  | Addr
-  | Int
-  | Static_block
-  | Code_pointer
+(** The type of one word (or one register, for floats and vectors) of a Cmm
+    value.
+
+    [type_component] and [typ] are called [machtype_component] and [machtype]
+    upstream. *)
+type type_component =
+  | Val of Scannable.Class.t
+      (** A valid OCaml value, which is one of the given classes of word: a
+          [2n + 1] integer, null, or a pointer to the first field of a block (an
+          infix pointer, if it is preceded by an infix header). *)
   | Out_of_heap_data_pointer
-  | Float
+      (** A pointer to data outside the OCaml heap that need not be a
+          well-formed block, so the GC cannot scan it. A [Val] that the GC can
+          ignore may also be used at this type. *)
+  | Addr
+      (** A pointer that may point into the middle of a heap block, as produced
+          by e.g. array indexing. Any [Val] or [Out_of_heap_data_pointer] may
+          also be used at this type. *)
+  | Naked_int
+      (** An integer that is not an OCaml value: it is not necessarily [2n + 1]
+          encoded. *)
+  | Code_pointer  (** A pointer to code, outside the heap. *)
+  | Float  (** An unboxed double-precision float. *)
+  | Float32
   | Vec128
   | Vec256
   | Vec512
   | Mask
-  | Float32
 
-(*=- [Val] denotes a valid OCaml value: either a pointer to the beginning
-     of a heap block, an infix pointer if it is preceded by the correct
-     infix header, or a 2n+1 encoded integer.
-   - [Int] is for integers (not necessarily 2n+1 encoded).
-   - [Static_block] is for pointers to well-formed OCaml values that, if
-     registered in the GC roots table, may be scanned by the GC.
-   - [Addr] denotes pointers that are neither [Val] nor [Int], i.e.
-     pointers into the heap that point in the middle of a heap block.
-     Such derived pointers are produced by e.g. array indexing.
-   - [Code_pointer] is for off-heap pointers to code.
-   - [Out_of_heap_data_pointer] is for pointers to data that cannot necessarily
-     be scanned by the GC (and will not be in the GC roots table).
-   - [Float] is for unboxed floating-point numbers.
-
-The purpose of these types is twofold.  First, instruction selection
-derives from them the types of the registers it creates (see [Reg_type]),
-which guide register allocation.  Second, they determine how local
-variables are tracked by the GC:
-   - Variables of type [Val] are GC roots.  If they are pointers, the
-     GC will not deallocate the addressed heap block, and will update
-     the local variable if the heap block moves.
-   - Variables of type [Int], [Static_block], [Code_pointer],
-     [Out_of_heap_data_pointer], and [Float] are ignored by the GC.
-     The GC does not change their values.
-   - Variables of type [Addr] must never be live across an allocation
-     point or function call.  They cannot be given as roots to the GC
-     because they don't point after a well-formed block header of the
-     kind that the GC needs.  However, the GC may move the block pointed
-     into, invalidating the value of the [Addr] variable.
+(*= These types determine how the word is treated when instruction selection
+    assigns it a register (see [Reg_type.of_cmm_component]):
+   - A [Val] that may be a heap block is a GC root.  If it is a pointer, the
+     GC will not deallocate the addressed block, and will update the register
+     if the block moves.
+   - A [Val] that cannot be a heap block, an [Out_of_heap_data_pointer], a
+     [Naked_int], a [Code_pointer] and the float and vector types are ignored
+     by the GC.
+   - An [Addr] must never be live across an allocation point or function call.
+     It cannot be given as a root to the GC because it does not point after a
+     well-formed block header of the kind that the GC needs.  However, the GC
+     may move the block pointed into, invalidating the [Addr].
 *)
 
-type machtype = machtype_component array
+type typ = type_component array
 
-val equal_machtype : machtype -> machtype -> bool
+val equal_typ : typ -> typ -> bool
 
-val typ_void : machtype
+(** Every value. *)
+val any_value_class : Scannable.Class.t
 
-val typ_val : machtype
+(** Every value that the GC can ignore. *)
+val gc_ignorable_value_class : Scannable.Class.t
 
-val typ_addr : machtype
+val tagged_int_class : Scannable.Class.t
 
-val typ_int : machtype
+val null_class : Scannable.Class.t
 
-val typ_static_block : machtype
+(** Pointers to well-formed blocks outside the heap, such as statically
+    allocated ones. *)
+val ooh_block_class : Scannable.Class.t
 
-val typ_code_pointer : machtype
+val heap_block_class : Scannable.Class.t
 
-val typ_out_of_heap_data_pointer : machtype
+val typ_void : typ
 
-val typ_float : machtype
+val typ_of_scannable_class : Scannable.Class.t -> typ
 
-val typ_float32 : machtype
+(** [typ_of_scannable_class any_value_class] *)
+val typ_val : typ
 
-val typ_vec128 : machtype
+val typ_tagged_int : typ
 
-val typ_vec256 : machtype
+(** A pointer to a statically allocated block. *)
+val typ_static_block : typ
 
-val typ_vec512 : machtype
+val typ_addr : typ
 
-val typ_mask : machtype
+val typ_naked_int : typ
 
-val typ_int128 : machtype
+val typ_code_pointer : typ
 
-(** Least upper bound of two [machtype_component]s. *)
-val lub_component :
-  machtype_component -> machtype_component -> machtype_component
+val typ_out_of_heap_data_pointer : typ
 
-(** Version of [lub_component] that returns [None] for incomparable components.
-*)
+val typ_float : typ
+
+val typ_float32 : typ
+
+val typ_vec128 : typ
+
+val typ_vec256 : typ
+
+val typ_vec512 : typ
+
+val typ_mask : typ
+
+val typ_int128 : typ
+
+(** The machine word [2n + 1] that represents the OCaml integer [n]. *)
+val encode_tagged_int : int -> nativeint
+
+(** The least upper bound of two [type_component]s: the type of a word that may
+    have come from either of two code paths. The order is
+
+    {v
+               Addr
+              ^    ^
+             /      \
+      Val (may be   Out_of_heap_data_pointer
+      heap block)     ^
+             ^       /
+              \     /
+          Val (GC-ignorable)
+    v}
+
+    with [Val]s ordered by inclusion of their classes. All other
+    [type_component]s are comparable only with themselves.
+
+    A join of a [Val] that may be a heap block with an
+    [Out_of_heap_data_pointer] is an [Addr], which must not be live across a
+    safepoint: the GC can neither ignore a heap pointer nor scan a pointer that
+    does not follow a block header.
+
+    It is a fatal error if the two have no upper bound. *)
+val lub_component : type_component -> type_component -> type_component
+
+(** Like [lub_component], but [None] if the two have no upper bound. *)
 val lub_component_opt :
-  machtype_component -> machtype_component -> machtype_component option
+  type_component -> type_component -> type_component option
 
-(** Returns [true] iff the first supplied [machtype_component] is greater than
-    or equal to the second under the relation used by [lub_component]. *)
-val ge_component : machtype_component -> machtype_component -> bool
+(** [ge_component c1 c2] is whether [c1] is greater than or equal to [c2] under
+    the order of [lub_component]. *)
+val ge_component : type_component -> type_component -> bool
 
-(** Version of [ge_component] that doesn't raise for incomparable components. *)
-val ge_component_bool : machtype_component -> machtype_component -> bool
-
-(** A variant of [machtype] used to describe arguments to external C functions.
+(** A variant of [typ] used to describe arguments to external C functions.
     [XMask] and [XVec128/256/512] are not supported on Win64. *)
 type exttype =
   | XInt  (**r OCaml value, word-sized integer *)
@@ -129,14 +169,14 @@ type exttype =
   | XFat_pointer
       (**r A fat pointer, passed to C as a single raw pointer. Occupies one
          argument slot of the C calling convention but corresponds to two Cmm
-         arguments: a [Val] base and an [Int] byte offset. The addition
+         arguments: a [Val] base and a [Naked_int] byte offset. The addition
          [base + offset] is performed when the call itself is emitted. *)
 
 val is_dummy_exttype : exttype -> bool
 
-val machtype_of_exttype : exttype -> machtype
+val typ_of_exttype : exttype -> typ
 
-val machtype_of_exttype_list : exttype list -> machtype
+val typ_of_exttype_list : exttype list -> typ
 
 type stack_align =
   | Align_16
@@ -209,10 +249,12 @@ type atomic_op =
 val equal_atomic_op : atomic_op -> atomic_op -> bool
 
 type atomic_bitwidth =
-  | Thirtytwo
-  | Sixtyfour
-  | Word_int  (** An immediate word *)
-  | Word_val  (** A word that can hold a pointer into the OCaml heap *)
+  | Thirtytwo  (** A 32-bit naked integer *)
+  | Sixtyfour  (** A 64-bit naked integer *)
+  | Word_val of Scannable.Class.t
+      (** An OCaml value. The class describes the values that the atomic
+          location can hold, and so the result of an [Exchange] or
+          [Compare_exchange]. *)
 
 val equal_atomic_bitwidth : atomic_bitwidth -> atomic_bitwidth -> bool
 
@@ -247,7 +289,7 @@ val equal_is_global : is_global -> is_global -> bool
 type symbol = private
   { sym_name : string;
     sym_global : is_global;
-    sym_type : machtype
+    sym_type : typ
   }
 
 val equal_symbol : symbol -> symbol -> bool
@@ -370,7 +412,8 @@ type memory_chunk =
 (** Size in bytes of a memory access for the given chunk type. *)
 val size_of_memory_chunk : memory_chunk -> int
 
-val machtype_of_memory_chunk : memory_chunk -> machtype
+(** The type of the result of a load, or of the value stored. *)
+val typ_of_memory_chunk : memory_chunk -> typ
 
 (* These casts compile to a single move instruction. If the operands are
    assigned the same physical register, the move will be omitted entirely. *)
@@ -465,7 +508,7 @@ val equal_alloc_dbginfo : alloc_dbginfo -> alloc_dbginfo -> bool
 
 type operation =
   | Capply of
-      { result_type : machtype;
+      { result_type : typ;
         region : Lambda.region_close;
         callees : symbol list option;
             (* List of possible callees, or [None] if not known. The actual
@@ -474,7 +517,7 @@ type operation =
       }
   | Cextcall of
       { func : string;
-        ty : machtype;
+        ty : typ;
         ty_args : exttype list;
         alloc : bool;
         builtin : bool;
@@ -482,7 +525,7 @@ type operation =
         effects : effects;
         coeffects : coeffects
       }
-      (** The [machtype] is the machine type of the result. The [exttype list]
+      (** The [typ] is the machine type of the result. The [exttype list]
           describes the unboxing types of the arguments. An empty list means
           "all arguments are machine words [XInt]". The boolean indicates
           whether the function may allocate. *)
@@ -510,7 +553,7 @@ type operation =
   | Clsr
   | Casr
   | Cbswap of { bitwidth : bswap_bitwidth }
-  | Ccsel of machtype
+  | Ccsel of typ
   | Cclz
   | Cctz
   | Cpopcnt
@@ -524,9 +567,11 @@ type operation =
       }
   | Ccmpi of integer_comparison
   | Caddv (* pointer addition that produces a [Val] (well-formed Caml value) *)
-  | Cadda (* pointer addition that produces a [Addr] (derived heap pointer) *)
-  | Cadd_pointer
-    (* pointer addition that produces an [Out_of_heap_data_pointer] *)
+  | Cadda
+    (* Pointer addition that does not produce a [Val]. The sum of an
+       [Out_of_heap_data_pointer], or of a [Val] that the GC can ignore, and an
+       offset is an [Out_of_heap_data_pointer]; any other sum is an [Addr]
+       (derived heap pointer). *)
   | Cnegf of float_width
   | Cabsf of float_width
   | Caddf of float_width
@@ -536,6 +581,21 @@ type operation =
   | Cpackf32
   | Creinterpret_cast of reinterpret_cast
   | Cstatic_cast of static_cast
+  | Cword_cast of type_component
+      (** Gives a word a different type, without changing its bits. The types
+          that occupy a word of an integer register are [Val],
+          [Out_of_heap_data_pointer], [Addr], [Code_pointer] and [Naked_int].
+          Any of them can be cast to [Naked_int], and a [Naked_int] to any of
+          them except [Addr].
+
+          The result is in a register of the type that the cast gives it (see
+          [Reg_type.of_cmm_component]): a register that the GC scans for a [Val]
+          that may be a heap block, and one that it ignores for a [Naked_int].
+          The cast takes a move if its argument is in a register of another
+          type, and generates no code otherwise. So the GC does not update a
+          heap pointer once it is cast to a [Naked_int], and treats a
+          [Naked_int] as a root once it is cast to a [Val] that may be a heap
+          block. *)
   | Ccmpf of float_width * float_comparison
   | Craise of Lambda.raise_kind
   | Cprobe of
@@ -547,11 +607,11 @@ type operation =
       { name : string;
         enabled_at_init : bool option
       }
-  | Copaque of machtype (* Sys.opaque_identity *)
+  | Copaque of typ (* Sys.opaque_identity *)
   | Cbeginregion
   | Cendregion
-  | Ctuple_field of int * machtype array
-    (* the [machtype array] refers to the whole tuple *)
+  | Ctuple_field of int * typ array
+    (* the [typ array] refers to the whole tuple *)
   | Cdls_get
   | Ctls_get
   | Cdomain_index
@@ -584,9 +644,9 @@ type vec512_bits =
     word7 : int64
   }
 
-val global_symbol : ty:machtype -> string -> symbol
+val global_symbol : ty:typ -> string -> symbol
 
-val local_symbol : ty:machtype -> string -> symbol
+val local_symbol : ty:typ -> string -> symbol
 
 type ccatch_flag =
   | Normal
@@ -597,15 +657,17 @@ type ccatch_flag =
     beginning. *)
 type static_handler =
   { label : Lambda.static_label;
-    params : (Backend_var.With_provenance.t * machtype) list;
+    params : (Backend_var.With_provenance.t * typ) list;
     body : expression;
     dbg : Debuginfo.t;
     is_cold : bool
   }
 
 and expression =
-  | Cconst_int of int * Debuginfo.t
-  | Cconst_natint of nativeint * Debuginfo.t
+  | Cconst_int of int * Debuginfo.t  (** A [Naked_int] *)
+  | Cconst_natint of nativeint * Debuginfo.t  (** A [Naked_int] *)
+  | Cconst_tagged_int of int * Debuginfo.t
+      (** The OCaml integer [n], a [Val] represented as [2n + 1] *)
   | Cconst_float32 of int32 * Debuginfo.t
   | Cconst_float of float * Debuginfo.t
   | Cconst_vec128 of vec128_bits * Debuginfo.t
@@ -663,12 +725,12 @@ type codegen_option =
 
 type fundecl =
   { fun_name : symbol;
-    fun_args : (Backend_var.With_provenance.t * machtype) list;
+    fun_args : (Backend_var.With_provenance.t * typ) list;
     fun_body : expression;
     fun_codegen_options : codegen_option list;
     fun_poll : Lambda.poll_attribute;
     fun_dbg : Debuginfo.t;
-    fun_ret_type : machtype
+    fun_ret_type : typ
   }
 
 (** When data items that are less than 64 bits wide occur in blocks, whose
@@ -700,7 +762,7 @@ type phrase =
 
 val ccatch :
   Lambda.static_label
-  * (Backend_var.With_provenance.t * machtype) list
+  * (Backend_var.With_provenance.t * typ) list
   * expression
   * expression
   * Debuginfo.t
@@ -711,7 +773,7 @@ val ctrywith :
   expression
   * trywith_shared_label
   * Backend_var.With_provenance.t
-  * (Backend_var.With_provenance.t * machtype) list
+  * (Backend_var.With_provenance.t * typ) list
   * expression
   * Debuginfo.t ->
   expression
@@ -743,9 +805,11 @@ val iter_shallow : (expression -> unit) -> expression -> unit
     information ([Cphantom_let] and [Cname_for_debugger]). *)
 val contains_debug_only_constructs : expression -> bool
 
-val compare_machtype_component : machtype_component -> machtype_component -> int
+val compare_type_component : type_component -> type_component -> int
 
-val equal_machtype_component : machtype_component -> machtype_component -> bool
+val string_of_type_component : type_component -> string
+
+val equal_type_component : type_component -> type_component -> bool
 
 val equal_exttype : exttype -> exttype -> bool
 

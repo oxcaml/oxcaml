@@ -88,9 +88,12 @@ type fun_info =
         (* Emitter responsible for producing LLVM IR of a function *)
     reg2alloca : LL.Value.t Reg.Tbl.t;
         (* Map [Reg.t]'s from OCaml to alloca'd identifiers in LLVM IR *)
-    trap_blocks : trap_block_info Label.Tbl.t
+    trap_blocks : trap_block_info Label.Tbl.t;
         (* Identifiers created during a [Pushtrap] instruction needed for
            [Poptrap] and trap handler entry *)
+    liveness : Cfg_with_infos.liveness
+        (* The registers live at each instruction of the function. Empty for
+           functions that are not translated from a [Cfg.t]. *)
   }
 
 type t =
@@ -123,16 +126,22 @@ type t =
 
 (* current_fun_info interface *)
 
-let create_fun_info emitter =
-  { emitter; reg2alloca = Reg.Tbl.create 0; trap_blocks = Label.Tbl.create 0 }
+let create_fun_info ~liveness emitter =
+  { emitter;
+    reg2alloca = Reg.Tbl.create 0;
+    trap_blocks = Label.Tbl.create 0;
+    liveness
+  }
 
 let get_fun_info t =
   match t.current_fun_info with
   | Some fun_info -> fun_info
   | None -> fail_msg ~name:"get_fun_info" "not_available"
 
-let reset_fun_info t emitter =
-  t.current_fun_info <- Some (create_fun_info emitter)
+let reset_fun_info t ~liveness emitter =
+  t.current_fun_info <- Some (create_fun_info ~liveness emitter)
+
+let no_liveness () : Cfg_with_infos.liveness = InstructionId.Tbl.create 0
 
 let get_alloca_for_reg t reg =
   let fun_info = get_fun_info t in
@@ -256,10 +265,8 @@ let make_ret_type ret_types =
 
 (* Filters out return types to be passed via domain state since they aren't
    dealt with in LLVM's calling conventions *)
-let filter_ds_and_make_ret_type ret_machtype =
-  let cc_regs =
-    Proc.loc_results_return (Reg_type.of_cmm_machtype ret_machtype)
-  in
+let filter_ds_and_make_ret_type ret_typ =
+  let cc_regs = Proc.loc_results_return (Reg_type.of_cmm_typ ret_typ) in
   let actual_ret_types = reg_list_for_call cc_regs |> List.map T.of_reg in
   make_ret_type actual_ret_types
 
@@ -438,9 +445,32 @@ let statepoint_id_attr ?alloc_info _t (i : 'a Cfg.instruction) =
   in
   LL.Fn_attr.Statepoint_id statepoint_id
 
+(* No [Derived_heap_pointer] register may be live across a statepoint: see
+   [Reg_type]. Such a register has the type [val_ptr], so without this check the
+   RS4GC pass would relocate it on the assumption that it is derived from a
+   value. A register that holds either a heap value or a pointer outside the
+   heap is not. *)
+let reject_derived_heap_pointers_live_across t (i : 'a Cfg.instruction) =
+  match InstructionId.Tbl.find_opt (get_fun_info t).liveness i.id with
+  | None ->
+    fail_msg ~name:"reject_derived_heap_pointers_live_across"
+      "no liveness information for instruction %a" InstructionId.format i.id
+  | Some { before = _; across } ->
+    Reg.Set.iter
+      (fun (reg : Reg.t) ->
+        if Reg_type.is_derived_heap_pointer reg.typ
+        then
+          fail_msg ~name:"reject_derived_heap_pointers_live_across"
+            "the derived heap pointer %a is live across the statepoint of \
+             instruction %a"
+            Printreg.reg reg InstructionId.format i.id)
+      across
+
 let gc_attr ?alloc_info ~can_call_gc t i =
   if can_call_gc
-  then [statepoint_id_attr ?alloc_info t i]
+  then (
+    reject_derived_heap_pointers_live_across t i;
+    [statepoint_id_attr ?alloc_info t i])
   else [LL.Fn_attr.Gc_leaf_function]
 
 (* Helpers for LLVM intrinsics *)
@@ -1056,7 +1086,7 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
   let typ =
     match (size : Cmm.atomic_bitwidth) with
     | Thirtytwo -> T.i32
-    | Sixtyfour | Word_int | Word_val -> T.i64
+    | Sixtyfour | Word_val _ -> T.i64
   in
   let arg = load_reg_to_temp ~typ t i.arg.(ptr_arg_idx - 1) in
   let ptr = load_address_from_reg t addr i.arg.(ptr_arg_idx) |> cast_to_ptr t in
@@ -1085,12 +1115,10 @@ let atomic t (i : Cfg.basic Cfg.instruction) (op : Cmm.atomic_op) ~size ~addr =
     let res = emit_ins t (I.convert Zext ~arg:success ~to_:typ) in
     store_into_reg t i.res.(0) res
   | Compare_exchange ->
-    let loaded, success = do_cmpxchg () in
-    let orig = load_reg_to_temp ~typ t i.res.(0) in
-    let selected =
-      emit_ins t (I.select ~cond:success ~ifso:orig ~ifnot:loaded)
-    in
-    store_into_reg t i.res.(0) selected
+    (* The result is the previous contents of the location, whether or not the
+       exchange happened. *)
+    let loaded, (_success : V.t) = do_cmpxchg () in
+    store_into_reg t i.res.(0) loaded
 
 let load t (i : Cfg.basic Cfg.instruction) (memory_chunk : Cmm.memory_chunk)
     (addr_mode : Arch.addressing_mode) =
@@ -1532,7 +1560,7 @@ let fun_attrs ~has_try codegen_options =
   exn_attrs @ gc_attrs @ codegen_attrs |> List.sort_uniq LL.Fn_attr.compare
 
 (* Returns argument registers listed in the signature *)
-let prepare_fun_info t (cfg : Cfg.t) =
+let prepare_fun_info t (cfg : Cfg.t) ~liveness =
   let { Cfg.blocks = _;
         entry_label = _;
         fun_name;
@@ -1567,7 +1595,7 @@ let prepare_fun_info t (cfg : Cfg.t) =
     E.create ~name:fun_name ~args:arg_types ~res:(Some res_type) ~cc:Oxcaml
       ~attrs ~dbg:fun_dbg ~private_:false
   in
-  reset_fun_info t emitter;
+  reset_fun_info t ~liveness emitter;
   arg_regs
 
 (* Emits [alloca]'s in the entry block for all [Reg.t]s in [cfg] and runtime
@@ -1684,7 +1712,8 @@ let cfg (cl : CL.t) =
   let layout = CL.layout cl in
   let cfg = CL.cfg cl in
   reject_addr_regs cfg.fun_args "fun args";
-  let arg_regs = prepare_fun_info t cfg in
+  let liveness = Cfg_with_infos.liveness (Cfg_with_infos.make cl) in
+  let arg_regs = prepare_fun_info t cfg ~liveness in
   let arg_values = E.get_args_as_values (get_fun_info t).emitter in
   alloca_regs t cfg arg_values arg_regs;
   DLL.iter ~f:(emit_block t cfg) layout;
@@ -1863,7 +1892,7 @@ let define_c_call_wrappers t =
           ~res:(Some wrapper_res_type) ~cc:Oxcaml ~attrs:[Noinline]
           ~dbg:Debuginfo.none ~private_:true
       in
-      reset_fun_info t emitter;
+      reset_fun_info t ~liveness:(no_liveness ()) emitter;
       let runtime_args, c_fun_args =
         List.split_at (List.length runtime_regs) (E.get_args_as_values emitter)
       in
@@ -1898,7 +1927,7 @@ let define_wrap_try t =
     E.create ~name:"wrap_try" ~args:arg_types ~res:(Some res_type) ~cc:Oxcaml
       ~attrs:[Returns_twice; Noinline] ~dbg:Debuginfo.none ~private_:true
   in
-  reset_fun_info t emitter;
+  reset_fun_info t ~liveness:(no_liveness ()) emitter;
   let runtime_args =
     E.get_args_as_values emitter
     (* All are runtime regs *)

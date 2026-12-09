@@ -124,9 +124,9 @@ module Return : sig
 
   val create : Flambda.Apply.t -> [`Complex] Flambda_arity.t -> t
 
-  (** The machtype of the [Cextcall]'s result, where [return_ty] is that of the
+  (** The typ of the [Cextcall]'s result, where [return_ty] is that of the
       unarized return value. *)
-  val machtype : t -> return_ty:Cmm.machtype -> Cmm.machtype
+  val typ : t -> return_ty:Cmm.typ -> Cmm.typ
 
   (** A generic function that, given the return value from the "raw" call,
       returns the unarized return value.
@@ -139,7 +139,7 @@ module Return : sig
   val unpack :
     t ->
     scalar:(Flambda_kind.With_subkind.t -> 'a -> 'a) ->
-    unit_value:('a -> component_tys:Cmm.machtype array -> int -> 'a) ->
+    unit_value:('a -> component_tys:Cmm.typ array -> int -> 'a) ->
     component:(Reg_unit.t -> Component.t -> 'a -> 'a) ->
     tuple:('a list -> 'a) ->
     'a ->

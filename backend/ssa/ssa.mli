@@ -85,14 +85,14 @@ type call_op =
 module Function_info : sig
   type t =
     { sym_name : string;
-      parameters : (Backend_var.With_provenance.t * Cmm.machtype) list;
+      parameters : (Backend_var.With_provenance.t * Cmm.typ) list;
       codegen_options : Cmm.codegen_option list;
       dbg : Debuginfo.t;
       poll : Lambda.poll_attribute;
-      ret_type : Cmm.machtype
+      ret_type : Cmm.typ
     }
 
-  val flattened_parameters : t -> Cmm.machtype
+  val flattened_parameters : t -> Cmm.typ
 end
 
 (** Phantom tags for a graph's construction state. They are abstract, so a
@@ -145,7 +145,7 @@ module Instruction : sig
   type 'g op_data = private
     { id : 'g Id.t;
       op : op;
-      typ : Cmm.machtype;
+      typ : Cmm.typ;
       args : 'g value array;
       dbg : Debuginfo.t;
       mutable usage_count : usage_count;
@@ -193,7 +193,7 @@ module Value : sig
 
   val equal : 'g t -> 'g t -> bool
 
-  val typ : 'g t -> Cmm.machtype_component
+  val typ : 'g t -> Cmm.type_component
 
   (** Set the [name] hint on the value's defining [Op] (for a [Res]) or block
       parameter (for a [Block_param]); a no-op for values that already have a
@@ -292,7 +292,7 @@ module Block : sig
   *)
   val create :
     under_construction graph ->
-    params:Cmm.machtype ->
+    params:Cmm.typ ->
     cold:bool ->
     handler_dbg:Debuginfo.t ->
     entry_dbg:Debuginfo.t ->
@@ -300,7 +300,7 @@ module Block : sig
 
   val create_with_names :
     under_construction graph ->
-    params:(Cmm.machtype_component * Backend_var.t option) array ->
+    params:(Cmm.type_component * Backend_var.t option) array ->
     cold:bool ->
     handler_dbg:Debuginfo.t ->
     entry_dbg:Debuginfo.t ->
@@ -329,7 +329,7 @@ module Block : sig
   val param : 'g t -> int -> 'g Value.t
 
   (** The machine types of the block parameters. *)
-  val params_machtype : 'g t -> Cmm.machtype
+  val params_typ : 'g t -> Cmm.typ
 
   (** Whether the block was created cold (see [create]). *)
   val cold : 'g t -> bool
@@ -400,16 +400,15 @@ module Cursor : sig
   val is_finished : t -> bool
 
   (** Emit an [Op] into the cursor's block, allocating a fresh
-      [Instruction.Id.t]. Returns one [Res] value per result in the
-      [Cmm.machtype]. This is the only way to produce [Res] values, which
-      guarantees they always refer to an emitted instruction with an in-range
-      output index. *)
+      [Instruction.Id.t]. Returns one [Res] value per result in the [Cmm.typ].
+      This is the only way to produce [Res] values, which guarantees they always
+      refer to an emitted instruction with an in-range output index. *)
   val emit_op :
     under_construction graph ->
     t ->
     op ->
     Debuginfo.t ->
-    Cmm.machtype ->
+    Cmm.typ ->
     under_construction Value.t array ->
     under_construction Value.t array
 

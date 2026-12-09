@@ -61,11 +61,14 @@ val set_laws : Laws_data.t -> unit
            data has already been recorded for the unit. *)
 
 val need_curry_fun:
-  Lambda.function_kind -> Cmm.machtype list -> Cmm.machtype -> unit
+  Lambda.function_kind -> Cmx_format.Stub_type.t array list ->
+  Cmx_format.Stub_type.t array -> unit
 val need_apply_fun:
-  Cmm.machtype list -> Cmm.machtype -> Cmx_format.return_mode -> unit
+  Cmx_format.Stub_type.t array list -> Cmx_format.Stub_type.t array ->
+  Cmx_format.return_mode -> unit
 val need_send_fun:
-  Cmm.machtype list -> Cmm.machtype -> Cmx_format.return_mode -> unit
+  Cmx_format.Stub_type.t array list -> Cmx_format.Stub_type.t array ->
+  Cmx_format.return_mode -> unit
         (* Record the need of a currying (resp. application,
            message sending) function with the given arity *)
 

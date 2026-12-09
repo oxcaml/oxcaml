@@ -5,7 +5,7 @@ let tags : (Reg_type.t * int) list =
   [ Gc_root, 0;
     Derived_heap_pointer, 1;
     Bits64, 2;
-    Static_block, 3;
+    Out_of_heap_val, 3;
     Code_pointer, 4;
     Out_of_heap_data_pointer, 5;
     Float, 6;

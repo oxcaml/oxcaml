@@ -52,11 +52,11 @@ let rec with_afl_logging b dbg =
         [afl_prev_loc dbg]; Cconst_int (cur_location, dbg)],
       Csequence(
         op (Cstore(Byte_unsigned, Assignment))
-          [op Cadd_pointer [Cvar afl_area; Cvar cur_pos];
+          [op Cadda [Cvar afl_area; Cvar cur_pos];
            op Caddi [op (Cload {memory_chunk=Byte_unsigned;
                                 mutability=Asttypes.Mutable;
                                 is_atomic=false})
-                        [op Cadd_pointer [Cvar afl_area; Cvar cur_pos]];
+                        [op Cadda [Cvar afl_area; Cvar cur_pos]];
                       Cconst_int (1, dbg)]],
         op (Cstore(Word_int, Assignment))
           [afl_prev_loc dbg; Cconst_int (cur_location lsr 1, dbg)]))) in
@@ -101,9 +101,9 @@ and instrument = function
   | Cexit (ex, args, traps) -> Cexit (ex, List.map instrument args, traps)
 
   (* these are base cases and have no logging *)
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-  | Cconst_symbol _
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+  | Cconst_mask _ | Cconst_symbol _
   | Cvar _ | Cinvalid _ as c -> c
 
 let instrument_function c dbg =
@@ -119,7 +119,7 @@ let instrument_initialiser c dbg =
                      returns = true;
                      effects = Arbitrary_effects;
                      coeffects = Has_coeffects;
-                     ty = typ_int; alloc = false; ty_args = []; },
+                     ty = typ_tagged_int; alloc = false; ty_args = []; },
           [Cconst_int (0, dbg ())],
           dbg ()),
      with_afl_logging c (dbg ()))

@@ -92,7 +92,7 @@ module Context : sig
       t ->
       Ssa.op ->
       Debuginfo.t ->
-      Cmm.machtype ->
+      Cmm.typ ->
       out Value.t array ->
       out Value.t array
 
@@ -171,7 +171,7 @@ module type Reducer = sig
     t ->
     op:Ssa.op ->
     dbg:Debuginfo.t ->
-    typ:Cmm.machtype ->
+    typ:Cmm.typ ->
     args:Context.out Value.t array ->
     Context.out Value.t array reduction
 
@@ -213,7 +213,7 @@ module Default_reducer : sig
     't ->
     op:Ssa.op ->
     dbg:Debuginfo.t ->
-    typ:Cmm.machtype ->
+    typ:Cmm.typ ->
     args:Context.out Value.t array ->
     Context.out Value.t array reduction
 

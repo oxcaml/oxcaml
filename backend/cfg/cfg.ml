@@ -135,7 +135,7 @@ type t =
     mutable fun_prologue_required : bool;
     fun_poll : Lambda.poll_attribute;
     next_instruction_id : InstructionId.sequence;
-    fun_ret_type : Cmm.machtype;
+    fun_ret_type : Cmm.typ;
     fun_phantom_lets :
       (Backend_var.Provenance.t option * phantom_defining_expr)
       Backend_var.Map.t;
@@ -863,7 +863,7 @@ let equal_external_call_operation
   String.equal left_func_symbol right_func_symbol
   && Bool.equal left_alloc right_alloc
   && Cmm.equal_effects left_effects right_effects
-  && Cmm.equal_machtype left_ty_res right_ty_res
+  && Cmm.equal_typ left_ty_res right_ty_res
   && List.equal Cmm.equal_exttype left_ty_args right_ty_args
   && Int.equal left_stack_ofs right_stack_ofs
   && Cmm.equal_stack_align left_stack_align right_stack_align

@@ -103,7 +103,7 @@ module Context = struct
         Ssa.Cursor.t ->
         op:Ssa.op ->
         dbg:Debuginfo.t ->
-        typ:Cmm.machtype ->
+        typ:Cmm.typ ->
         args:under_construction Value.t array ->
         under_construction Value.t array
     }
@@ -218,7 +218,7 @@ module type Reducer = sig
     t ->
     op:Ssa.op ->
     dbg:Debuginfo.t ->
-    typ:Cmm.machtype ->
+    typ:Cmm.typ ->
     args:Context.out Value.t array ->
     Context.out Value.t array reduction
 
@@ -239,7 +239,7 @@ module Default_reducer = struct
 
   let visit_terminator _ (_ : finished Block.t) = Unchanged
 
-  let emit_op _ ~op:(_ : Ssa.op) ~dbg:(_ : Debuginfo.t) ~typ:(_ : Cmm.machtype)
+  let emit_op _ ~op:(_ : Ssa.op) ~dbg:(_ : Debuginfo.t) ~typ:(_ : Cmm.typ)
       ~args:(_ : Context.out Value.t array) =
     Unchanged
 

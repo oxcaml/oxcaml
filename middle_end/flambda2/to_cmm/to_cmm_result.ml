@@ -61,10 +61,10 @@ let raw_symbol res ~global:(sym_global : Cmm.is_global) ~ty sym_name :
     then
       Misc.fatal_errorf "The symbol %s is declared as both local and global"
         sym_name;
-    if not (Cmm.equal_machtype ty sym.sym_type)
+    if not (Cmm.equal_typ ty sym.sym_type)
     then
       Misc.fatal_errorf "The symbol %s is declared with types %a and %a"
-        sym_name Printcmm.machtype sym.sym_type Printcmm.machtype ty;
+        sym_name Printcmm.typ sym.sym_type Printcmm.typ ty;
     res, sym
 
 let symbol res sym =

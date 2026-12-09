@@ -79,9 +79,9 @@ let win64 = Arch.win64
 
 let types_are_compatible (left : Reg.t)  (right : Reg.t) =
   match left.typ, right.typ with
-  | ( (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | ( (Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
        | Out_of_heap_data_pointer),
-      (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+      (Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
        | Out_of_heap_data_pointer) )
   | Float, Float
   | Float32, Float32
@@ -93,7 +93,7 @@ let types_are_compatible (left : Reg.t)  (right : Reg.t) =
     true
   | Mask, Mask ->
     true
-  | ( (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | ( (Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
       | Mask | Gc_rootx2), _ ) -> false
 
@@ -145,7 +145,7 @@ let all_phys_regs = lazy ((* To be forced after flags are parsed. *)
 let phys_reg ty (phys_reg : Regs.Phys_reg.t) =
   let index_in_class = Regs.index_in_class phys_reg in
   match (ty : Reg_type.t) with
-  | Bits64 | Derived_heap_pointer | Gc_root | Static_block | Code_pointer
+  | Bits64 | Derived_heap_pointer | Gc_root | Out_of_heap_val | Code_pointer
   | Out_of_heap_data_pointer ->
     (* CR yusumez: We need physical registers to have the appropriate type
        for the LLVM backend. However, this breaks an invariant the IRC register
@@ -213,7 +213,7 @@ let require_extension (ty : Reg_type.t) =
       ~ext:"AVX512F"
   | Mask ->
     require (Arch.Extension.enabled_vec512 ()) ~kind:"mask" ~ext:"AVX512F"
-  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val | Code_pointer
   | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Gc_rootx2 -> ()
 
 let calling_conventions
@@ -241,7 +241,7 @@ let calling_conventions
     require_extension ty;
     let registers, size, ty =
       match ty with
-      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+      | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer -> int_registers, size_int, ty
       | Float | Float32 -> float_registers, size_float, ty
       | Vec128 -> float_registers, size_vec128, ty
@@ -387,7 +387,7 @@ let win64_loc_external_arguments arg =
     let ty : Reg_type.t = arg.(i) in
     let arguments, size =
       match ty with
-      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+      | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ->
         win64_int_external_arguments, size_int
       | Float | Float32 -> win64_float_external_arguments, size_float
@@ -431,8 +431,8 @@ let unix_loc_external_arguments_fat ty_args =
     Array.fold_left
       (fun k (c : Reg_type.t) ->
         match c with
-        | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
-        | Out_of_heap_data_pointer -> k + 1
+        | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val
+        | Code_pointer | Out_of_heap_data_pointer -> k + 1
         | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Gc_rootx2 -> k)
       0 reals
   in
@@ -490,7 +490,7 @@ let loc_external_arguments ty_args =
         "Fat-pointer external arguments are not supported on Win64"
     else unix_loc_external_arguments_fat ty_args
   else
-    let arg = Reg_type.of_cmm_machtype (Cmm.machtype_of_exttype_list ty_args) in
+    let arg = Reg_type.of_cmm_typ (Cmm.typ_of_exttype_list ty_args) in
     let loc, stack_ofs, align =
       if win64
       then win64_loc_external_arguments arg
@@ -914,7 +914,7 @@ let operation_supported = function
   | Ccsel _
   | Cbswap _
   | Cclz | Cctz
-  | Ccmpi _ | Caddv | Cadda | Cadd_pointer
+  | Ccmpi _ | Caddv | Cadda
   | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
   | Ccmpf _
   | Craise _
@@ -926,6 +926,7 @@ let operation_supported = function
   | Cthread_self_id
   | Cpoll
   | Cpause
+  | Cword_cast _
   | Creinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64 |
                        Int64_of_float | Float_of_int64 |
                        Float32_of_float | Float_of_float32 |
@@ -938,7 +939,8 @@ let operation_supported = function
     true
 
 let expression_supported = function
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _
   | Cconst_vec128 _ | Cconst_symbol _  | Cvar _ | Clet _ | Cphantom_let _
   | Cname_for_debugger _
   | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _

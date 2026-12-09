@@ -329,16 +329,9 @@ let print_global_table table =
 open Cmx_format
 open Cmxs_format
 
-let unique_arity_identifier arity =
-  if List.for_all (function [|Cmm.Val|] -> true | _ -> false) arity then
-    Int.to_string (List.length arity)
-  else
-    String.concat "_" (List.map Cmm_helpers.machtype_identifier arity)
+let unique_arity_identifier = Cmm_helpers.unique_arity_identifier
 
-let return_arity_identifier t =
-  match t with
-  | [|Cmm.Val|] -> ""
-  | _ -> "_R" ^ Cmm_helpers.machtype_identifier t
+let return_arity_identifier = Cmm_helpers.result_layout_suffix
 
 let print_generic_fns gfns =
   let pr_afuns _ fns =

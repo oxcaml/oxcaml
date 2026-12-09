@@ -1079,7 +1079,7 @@ let guarded_load_templ () =
   let templ : Cfg_desc.t =
     { fun_args = [| arg |];
       fun_contains_calls = false;
-      fun_ret_type = Cmm.typ_int;
+      fun_ret_type = Cmm.typ_naked_int;
       blocks =
         [ { start = entry_label;
             exn = None;
@@ -1507,7 +1507,7 @@ module Calls_cfg () = struct
         ~fun_dbg:Debuginfo.none ~fun_contains_calls:true
         ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
         ~fun_poll:Lambda.Default_poll ~next_instruction_id:ids
-        ~fun_ret_type:Cmm.typ_int ~fun_phantom_lets:Backend_var.Map.empty
+        ~fun_ret_type:Cmm.typ_naked_int ~fun_phantom_lets:Backend_var.Map.empty
         ~allowed_to_be_irreducible:false
     in
     List.iter (Cfg.add_block_exn cfg) blocks;

@@ -41,7 +41,7 @@ let reg ppf r =
     | Gc_root -> "V"
     | Derived_heap_pointer -> "A"
     | Bits64 -> "I"
-    | Static_block -> "B"
+    | Out_of_heap_val -> "B"
     | Code_pointer -> "C"
     | Out_of_heap_data_pointer -> "P"
     | Float -> "F"
@@ -107,8 +107,8 @@ let regsetaddr' ?(print_reg = reg) ppf s =
       match r.typ with
       | Gc_root -> fprintf ppf "*"
       | Derived_heap_pointer -> fprintf ppf "!"
-      | Bits64 | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-      | Vec128 | Vec256 | Vec512 | Mask | Float32 | Gc_rootx2 ->
+      | Bits64 | Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer
+      | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Gc_rootx2 ->
         ())
     s
 

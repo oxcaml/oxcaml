@@ -61,16 +61,17 @@ type sinkable =
 let has_gc_root_arg (op : finished Instruction.op_data) : bool =
   Array.exists
     (fun arg ->
-      match Value.typ arg with
-      | Val -> true
-      | Addr | Int | Static_block | Code_pointer | Out_of_heap_data_pointer
-      | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
+      match Reg_type.of_cmm_component (Value.typ arg) with
+      | Gc_root | Gc_rootx2 -> true
+      | Derived_heap_pointer | Bits64 | Out_of_heap_val | Code_pointer
+      | Out_of_heap_data_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+      | Float32 ->
         false)
     op.args
 
 let has_addr_arg (op : finished Instruction.op_data) : bool =
   Array.exists
-    (fun arg -> Cmm.equal_machtype_component (Value.typ arg) Addr)
+    (fun arg -> Cmm.equal_type_component (Value.typ arg) Addr)
     op.args
 
 (* Checks (C1) and (C2): [None] if either does not hold. *)

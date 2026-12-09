@@ -115,19 +115,53 @@ val pop_all_traps : environment -> Cmm.trap_action list
 
 val select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag
 
-val oper_result_type : Cmm.operation -> Cmm.machtype
+(** The body of a function, prepared for instruction selection:
+    [Cconst_tagged_int] becomes an integer constant, and a [Cword_cast] is
+    removed where no register needs the type that the cast asks for: where its
+    argument is known to be in a register of that type, where it is a cast to a
+    type that the GC ignores and an operation, an exit or the return of the
+    function only reads its result, and where it is in the address of a load or
+    of a store that reads it before any safepoint. The patterns of instruction
+    selection need not see through such casts.
 
-val size_component : Cmm.machtype_component -> int
+    [invalid_returns] is whether instruction selection gives [Cinvalid] a
+    result, which it does where the zero-alloc check is enabled.
 
-val size_machtype : Cmm.machtype -> int
+    Instruction selection must give the result of each remaining [Cword_cast ty]
+    a register of type [Reg_type.of_cmm_component ty]: the register of the
+    result of its argument, if [cast_can_type_result_of] the operation that
+    computes it, and otherwise a new register that the argument is moved into if
+    it is in a register of another type. *)
+val erase_word_types : Cmm.fundecl -> invalid_returns:bool -> Cmm.expression
+
+(** Whether instruction selection can give the result of an operation the type
+    of a cast that is applied to it, so that the cast takes no move. *)
+val cast_can_type_result_of : Cmm.operation -> bool
+
+(** The type of the result of an operation. For [Cadda] this is [Addr]; use
+    [pointer_sum_type] for the type that accounts for the base. *)
+val oper_result_type : Cmm.operation -> Cmm.typ
+
+(** The type of [Cadda (base, offset)]: [Out_of_heap_data_pointer] if [base] is
+    known to be in a register that the GC ignores, and [Addr] otherwise.
+    [reg_type_of_var] gives the type of the register of a variable that holds
+    one word. *)
+val pointer_sum_type :
+  reg_type_of_var:(Backend_var.t -> Reg_type.t option) ->
+  base:Cmm.expression ->
+  Cmm.typ
+
+val size_component : Cmm.type_component -> int
+
+val size_typ : Cmm.typ -> int
 
 val size_reg_type : Reg_type.t -> int
 
 (** Fresh registers to hold a Cmm value of the given type. *)
-val create_regs : Cmm.machtype -> Reg.t array
+val create_regs : Cmm.typ -> Reg.t array
 
 (** Like [create_regs], naming the registers after [id]. *)
-val create_regs_with_id : id:Ident.t -> Cmm.machtype -> Reg.t array
+val create_regs_with_id : id:Ident.t -> Cmm.typ -> Reg.t array
 
 (** Compute the size in bytes of a (simple) Cmm expression, using [size_of_var]
     to determine the size of free variables. *)
@@ -219,10 +253,10 @@ val emit_parts_list :
 
 (** The memory chunk to use when storing one component of a value, e.g. when
     initialising the fields of a freshly allocated block ([emit_stores]). *)
-val chunk_of_machtype_component : Cmm.machtype_component -> Cmm.memory_chunk
+val chunk_of_type_component : Cmm.type_component -> Cmm.memory_chunk
 
-(** Like [chunk_of_machtype_component], for a component held in a register of
-    the given type. *)
+(** Like [chunk_of_type_component], for a component held in a register of the
+    given type. *)
 val chunk_of_reg_type : Reg_type.t -> Cmm.memory_chunk
 
 (** Whether moving a call result out of its ABI location [src] into [dst] needs

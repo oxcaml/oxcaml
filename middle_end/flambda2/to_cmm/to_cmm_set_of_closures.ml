@@ -46,19 +46,10 @@ let get_func_decl_params_arity t code_id =
      cmm_helpers.ml. *)
   let params_ty =
     List.map
-      (fun ks ->
-        List.map
-          (fun k ->
-            C.extended_machtype_of_kind k
-            |> C.Extended_machtype.change_tagged_int_to_val)
-          ks
-        |> Array.concat)
+      (fun ks -> List.map (fun k -> C.typ_of_kind k) ks |> Array.concat)
       (Flambda_arity.unarize_per_parameter (Code_metadata.params_arity info))
   in
-  let result_machtype =
-    C.extended_machtype_of_return_arity (Code_metadata.result_arity info)
-    |> C.Extended_machtype.change_tagged_int_to_val
-  in
+  let result_typ = C.typ_of_return_arity (Code_metadata.result_arity info) in
   let kind : Lambda.function_kind =
     if Code_metadata.is_tupled info
     then Lambda.Tupled
@@ -81,7 +72,7 @@ let get_func_decl_params_arity t code_id =
     | Curried _, ([] | [_]) -> Full_application_only
     | (Curried _ | Tupled), _ -> Full_and_partial_application
   in
-  let arity = kind, params_ty, result_machtype in
+  let arity = kind, params_ty, result_typ in
   arity, closure_code_pointers, Code_metadata.dbg info
 
 type for_static_sets =
@@ -542,7 +533,7 @@ let params_and_body0 env res code_id ~result_arity ~fun_dbg
   (* Init the env and create a jump id for the return continuation in case a
      trap action is attached to one of its calls *)
   let return_continuation_arity =
-    List.map To_cmm_shared.machtype_of_kind (Flambda_arity.unarize result_arity)
+    List.map To_cmm_shared.typ_of_kind (Flambda_arity.unarize result_arity)
   in
   let env =
     Env.enter_function_body env ~return_continuation ~return_continuation_arity
@@ -586,7 +577,7 @@ let params_and_body0 env res code_id ~result_arity ~fun_dbg
       "Found leftover symbol initializations statements in a function body: %a"
       To_cmm_env.Symbol_inits.print fun_body_symbol_inits;
   let fun_free_vars =
-    C.remove_vars_with_machtype
+    C.remove_vars_with_typ
       (C.remove_var_opt_with_provenance
          (C.remove_var_opt_with_provenance fun_body_free_vars
             my_ghost_region_var)
@@ -629,8 +620,7 @@ let params_and_body0 env res code_id ~result_arity ~fun_dbg
   in
   let fun_ret_type =
     Env.get_code_metadata env code_id
-    |> Code_metadata.result_arity |> C.extended_machtype_of_return_arity
-    |> C.Extended_machtype.to_machtype
+    |> Code_metadata.result_arity |> C.typ_of_return_arity
   in
   ( C.fundecl fun_sym fun_params fun_body fun_flags fun_dbg fun_poll fun_ret_type,
     res )

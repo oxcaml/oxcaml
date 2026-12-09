@@ -107,11 +107,11 @@ type call_op =
 module Function_info = struct
   type t =
     { sym_name : string;
-      parameters : (Backend_var.With_provenance.t * Cmm.machtype) list;
+      parameters : (Backend_var.With_provenance.t * Cmm.typ) list;
       codegen_options : Cmm.codegen_option list;
       dbg : Debuginfo.t;
       poll : Lambda.poll_attribute;
-      ret_type : Cmm.machtype
+      ret_type : Cmm.typ
     }
 
   let flattened_parameters function_info =
@@ -119,7 +119,7 @@ module Function_info = struct
 end
 
 type block_param =
-  { typ : Cmm.machtype_component;
+  { typ : Cmm.type_component;
     mutable name : Backend_var.t option;
     mutable usage_count : usage_count
   }
@@ -153,7 +153,7 @@ and 'g dominator_info =
 and 'g op_data =
   { id : Instruction_id.t;
     op : Operation.t;
-    typ : Cmm.machtype;
+    typ : Cmm.typ;
     args : 'g value array;
     dbg : Debuginfo.t;
     mutable usage_count : usage_count;
@@ -255,7 +255,7 @@ let create_block ~block_id_gen ~(params : block_param array) ~(cold : bool)
 module Block = struct
   type nonrec 'g t = 'g block
 
-  let create (graph : under_construction graph) ~(params : Cmm.machtype)
+  let create (graph : under_construction graph) ~(params : Cmm.typ)
       ~(cold : bool) ~(handler_dbg : Debuginfo.t) ~(entry_dbg : Debuginfo.t) :
       under_construction t =
     create_block ~block_id_gen:graph.block_id_gen ~cold ~handler_dbg ~entry_dbg
@@ -265,7 +265,7 @@ module Block = struct
             { typ; name = None; usage_count = removal_sentinel }))
 
   let create_with_names (graph : under_construction graph)
-      ~(params : (Cmm.machtype_component * Backend_var.t option) array)
+      ~(params : (Cmm.type_component * Backend_var.t option) array)
       ~(cold : bool) ~(handler_dbg : Debuginfo.t) ~(entry_dbg : Debuginfo.t) :
       under_construction t =
     create_block ~block_id_gen:graph.block_id_gen ~cold ~handler_dbg ~entry_dbg
@@ -320,7 +320,7 @@ module Block = struct
 
   let predecessors (block : finished t) : finished t list = block.predecessors
 
-  let params_machtype (block : 'g t) : Cmm.machtype =
+  let params_typ (block : 'g t) : Cmm.typ =
     Array.map (fun (p : block_param) -> p.typ) block.params
 
   let non_exn_successors_of_continuation (cont : 'g continuation) :
@@ -428,7 +428,7 @@ module Value = struct
       Block.equal b1 b2 && Int.equal n1 n2
     | (Res _ | Block_param _), _ -> false
 
-  let typ (value : 'g t) : Cmm.machtype_component =
+  let typ (value : 'g t) : Cmm.type_component =
     match value with
     | Res ({ typ; _ }, i) -> typ.(i)
     | Block_param (block, i) -> block.params.(i).typ
@@ -495,7 +495,7 @@ module Instruction = struct
   type nonrec 'g op_data = 'g op_data =
     { id : 'g Id.t;
       op : Operation.t;
-      typ : Cmm.machtype;
+      typ : Cmm.typ;
       args : 'g value array;
       dbg : Debuginfo.t;
       mutable usage_count : usage_count;
@@ -719,7 +719,7 @@ module Cursor = struct
     then Misc.fatal_errorf "Ssa.Cursor.%s: block already finished" fun_name
 
   let emit_op (graph : under_construction graph) (c : t) (op : op)
-      (dbg : Debuginfo.t) (typ : Cmm.machtype)
+      (dbg : Debuginfo.t) (typ : Cmm.typ)
       (args : under_construction value array) : under_construction value array =
     check_not_finished c ~fun_name:"emit_op";
     let operation =
@@ -774,10 +774,10 @@ let create_graph (function_info : Function_info.t) ~keep_unused_ops :
             { typ; name = None; usage_count = removal_sentinel }))
   in
   (* Initialize names from the function's argument names; each parameter covers
-     one flattened entry param per machtype component. *)
+     one flattened entry param per typ component. *)
   let (_ : int) =
     List.fold_left
-      (fun pos (var, (ty : Cmm.machtype)) ->
+      (fun pos (var, (ty : Cmm.typ)) ->
         let name = Backend_var.With_provenance.var var in
         for i = 0 to Array.length ty - 1 do
           entry.params.(pos + i).name <- Some name

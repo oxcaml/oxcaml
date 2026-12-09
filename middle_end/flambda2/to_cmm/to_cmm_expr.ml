@@ -110,7 +110,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
   let return_arity = Apply.return_arity apply in
   let args_ty =
     List.map
-      (fun kinds -> List.map C.extended_machtype_of_kind kinds |> Array.concat)
+      (fun kinds -> List.map C.typ_of_kind kinds |> Array.concat)
       args_arity
   in
   let split_args () =
@@ -128,7 +128,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
     in
     aux args args_arity
   in
-  let return_ty = C.extended_machtype_of_return_arity return_arity in
+  let return_ty = C.typ_of_return_arity return_arity in
   let returns = Apply.returns apply in
   match Apply.call_kind apply with
   | Function { function_call = Direct code_id } -> (
@@ -157,9 +157,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
     in
     match Apply.probe apply with
     | None ->
-      ( C.direct_call ~dbg ~returns
-          (C.Extended_machtype.to_machtype return_ty)
-          pos code_sym args,
+      ( C.direct_call ~dbg ~returns return_ty pos code_sym args,
         free_vars,
         env,
         res,
@@ -414,10 +412,7 @@ let translate_apply env res apply =
     let extra_args = List.rev extra_args_rev in
     let exn_var = Backend_var.create_local "*exn*" in
     let result_var = Backend_var.create_local "*res*" in
-    let result_type =
-      Apply.return_arity apply |> C.extended_machtype_of_return_arity
-      |> C.Extended_machtype.to_machtype
-    in
+    let result_type = Apply.return_arity apply |> C.typ_of_return_arity in
     let pop_handler_params =
       [Backend_var.With_provenance.create result_var, result_type]
     in
@@ -522,7 +517,7 @@ let translate_jump_to_continuation ~dbg_with_inlined:dbg env res apply types
   else
     Misc.fatal_errorf "Types (%a) do not match arguments of@ %a"
       (Format.pp_print_list ~pp_sep:Format.pp_print_space
-         (To_cmm_env.print_param_type Printcmm.machtype))
+         (To_cmm_env.print_param_type Printcmm.typ))
       types Apply_cont.print apply
 
 (* A call to the return continuation of the current block simply is the return
@@ -556,7 +551,7 @@ let translate_jump_to_return_continuation ~dbg_with_inlined:dbg env res apply
         Continuation.print return_cont
   else
     Misc.fatal_errorf "Types (%a) do not match arguments of@ %a"
-      (Format.pp_print_list ~pp_sep:Format.pp_print_space Printcmm.machtype)
+      (Format.pp_print_list ~pp_sep:Format.pp_print_space Printcmm.typ)
       types Apply_cont.print apply
 
 (* Invalid expressions *)
@@ -791,7 +786,7 @@ and let_cont_not_inlined env res k handler body =
       in
       let free_vars =
         Backend_var.Set.union free_vars_of_body
-          (C.remove_vars_with_machtype free_vars_of_handler vars)
+          (C.remove_vars_with_typ free_vars_of_handler vars)
       in
       ( C.create_ccatch ~rec_flag:false ~body
           ~handlers:
@@ -822,7 +817,7 @@ and let_cont_exn_handler env res k body vars handler free_vars_of_handler
     List.filter_map
       (fun (var, (param_type : _ Env.param_type)) ->
         match param_type with
-        | Param machtype -> Some (var, machtype)
+        | Param typ -> Some (var, typ)
         | Skip_param -> None)
       extra_params
   in
@@ -835,7 +830,7 @@ and let_cont_exn_handler env res k body vars handler free_vars_of_handler
   in
   let free_vars =
     Backend_var.Set.union free_vars_of_body
-      (C.remove_vars_with_machtype free_vars_of_handler vars)
+      (C.remove_vars_with_typ free_vars_of_handler vars)
   in
   (* CR mshinwell: fix debuginfo *)
   (* CR gbury: once we get proper debuginfo here, remember to apply
@@ -864,7 +859,7 @@ and let_cont_rec env res invariant_params ~num_occurrences_of_invariant_params
         let continuation_arg_tys =
           Continuation_handler.pattern_match' handler
             ~f:(fun params ~num_occurrences_of_params:_ ~handler:_ ->
-              List.map C.param_machtype_of_kinded_parameter
+              List.map C.param_typ_of_kinded_parameter
                 (Bound_parameters.to_list
                    (Bound_parameters.append invariant_params params)))
         in
@@ -907,7 +902,7 @@ and let_cont_rec env res invariant_params ~num_occurrences_of_invariant_params
       (fun k (vars, handler, free_vars_of_handler) (handlers, free_vars) ->
         let free_vars =
           Backend_var.Set.union free_vars
-            (C.remove_vars_with_machtype free_vars_of_handler vars)
+            (C.remove_vars_with_typ free_vars_of_handler vars)
         in
         let id = Env.get_cmm_continuation env k in
         ( C.handler ~dbg id (C.remove_skipped_params vars) handler false
@@ -984,7 +979,7 @@ and apply_expr env res apply =
       else
         Misc.fatal_errorf
           "Types (%a) do not match arguments for the return cont of@ %a"
-          (Format.pp_print_list ~pp_sep:Format.pp_print_space Printcmm.machtype)
+          (Format.pp_print_list ~pp_sep:Format.pp_print_space Printcmm.typ)
           param_types Apply.print apply
     | Jump { param_types = _; cont } ->
       (* Case 2 *)
@@ -1039,10 +1034,9 @@ and apply_expr env res apply =
                params)
         in
         let label = Lambda.next_raise_count () in
-        let params_with_machtype =
+        let params_with_typ =
           List.map2
-            (fun cmm_param param ->
-              cmm_param, C.machtype_of_kinded_parameter param)
+            (fun cmm_param param -> cmm_param, C.typ_of_kinded_parameter param)
             cmm_params params
         in
         let env =
@@ -1052,13 +1046,13 @@ and apply_expr env res apply =
           expr env res body
         in
         let expr, free_vars_of_handler, symbol_inits =
-          Env.place_symbol_inits ~params:params_with_machtype expr
+          Env.place_symbol_inits ~params:params_with_typ expr
             free_vars_of_handler handler_symbol_inits
         in
         (* we know the handler can't be cold, or it wouldn't have been
            inlined. *)
         let handler =
-          C.handler ~dbg:(Apply.dbg apply) label params_with_machtype expr false
+          C.handler ~dbg:(Apply.dbg apply) label params_with_typ expr false
         in
         let expr =
           C.create_ccatch ~rec_flag:false ~handlers:[handler]
@@ -1066,8 +1060,7 @@ and apply_expr env res apply =
         in
         let free_vars =
           Backend_var.Set.union free_vars
-            (C.remove_vars_with_machtype free_vars_of_handler
-               params_with_machtype)
+            (C.remove_vars_with_typ free_vars_of_handler params_with_typ)
         in
         let cmm, free_vars, symbol_inits = wrap expr free_vars symbol_inits in
         cmm, free_vars, symbol_inits, res))
@@ -1177,7 +1170,7 @@ and switch env res switch =
           Option.value (C.cmm_arith_size tagged_scrutinee_cmm) ~default:max_int
         in
         if size_tagged < size_untagged
-        then tagged_scrutinee_cmm, true
+        then C.as_naked_int ~dbg tagged_scrutinee_cmm, true
         else untagged_scrutinee_cmm, false)
     | _ -> untagged_scrutinee_cmm, false
   in

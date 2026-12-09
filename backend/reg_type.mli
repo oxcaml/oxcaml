@@ -7,8 +7,7 @@
     safepoint.
 
     Registers are marshaled into .cmir-cfg and .cmir-linear files, so the order
-    of the constructors is part of those formats. It matches the order of the
-    corresponding constructors of [Cmm.machtype_component]. *)
+    of the constructors is part of those formats. *)
 
 type t =
   | Gc_root
@@ -19,10 +18,13 @@ type t =
       (** A pointer into the middle of a heap block, as produced by e.g. array
           indexing. It must never be live across a safepoint: it cannot be given
           to the GC as a root, yet the GC may move the block it points into. *)
-  | Bits64  (** A word that never needs rooting, such as an integer. *)
-  | Static_block
-      (** A pointer to a well-formed OCaml block outside the heap. Ignored by
-          the GC. *)
+  | Bits64
+      (** A word that never needs rooting and is never a pointer to a block: an
+          integer, which may be an OCaml value, or null. *)
+  | Out_of_heap_val
+      (** A valid OCaml value that cannot point into the heap, but may point to
+          a well-formed block outside it. It may also be an integer or null.
+          Ignored by the GC. *)
   | Code_pointer  (** A pointer to code. Ignored by the GC. *)
   | Out_of_heap_data_pointer
       (** A pointer to data outside the heap that the GC cannot necessarily
@@ -37,10 +39,16 @@ type t =
       (** Two [Gc_root]s held in one 128-bit register or stack slot. Only the
           vectorizer creates registers of this type. *)
 
-(** The type of a register holding a Cmm value of the given type. *)
-val of_cmm_component : Cmm.machtype_component -> t
+(** The type of a register holding a Cmm value of the given type. A [Val] is a
+    [Gc_root] if it may be a heap block, else an [Out_of_heap_val] if it may be
+    a block outside the heap, else [Bits64].
 
-val of_cmm_machtype : Cmm.machtype -> t array
+    This preserves joins: [of_cmm_component (Cmm.lub_component c1 c2)] is
+    [lub_component (of_cmm_component c1) (of_cmm_component c2)] whenever
+    [Cmm.lub_component c1 c2] is defined. *)
+val of_cmm_component : Cmm.type_component -> t
+
+val of_cmm_typ : Cmm.typ -> t array
 
 val equal : t -> t -> bool
 
@@ -54,24 +62,23 @@ val print : Format.formatter -> t -> unit
     under this partial order:
 
     {v
-       Derived_heap_pointer
-            ^      ^
-           /        \
-      Gc_root      Out_of_heap_data_pointer
-       ^   ^
-      /     \
-    Bits64  Static_block
+            Derived_heap_pointer
+               ^            ^
+              /              \
+         Gc_root        Out_of_heap_data_pointer
+              ^              ^
+               \            /
+               Out_of_heap_val
+                     ^
+                     |
+                   Bits64
     v}
 
-    [Derived_heap_pointer] is above [Gc_root] so that a join of the two is
-    treated as a derived pointer into the heap. All other types are comparable
-    only with themselves. Joining two types with no common upper bound is a
-    fatal error, as is joining [Gc_rootx2] with anything.
-
-    [Bits64] is below [Gc_root] only for the joins that instruction selection
-    makes between branches of well-typed Cmm code. There, a [Bits64] that is
-    joined with a [Gc_root] holds an OCaml value that the GC can ignore, such as
-    a tagged integer, and never an arbitrary integer. *)
+    A join of [Gc_root] and [Out_of_heap_data_pointer] is a
+    [Derived_heap_pointer]: the GC can neither ignore a heap pointer nor scan a
+    pointer that does not follow a block header. All other types are comparable
+    only with themselves, and joining two incomparable types is a fatal error,
+    as is joining [Gc_rootx2] with anything. *)
 val lub_component : t -> t -> t
 
 val is_derived_heap_pointer : t -> bool
