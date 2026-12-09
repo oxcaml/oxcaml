@@ -162,6 +162,13 @@ module Block_shape : sig
   val print : Format.formatter -> t -> unit
 
   val element_kind : t -> int -> kind
+
+  (** Whether this shape, with no value fields and a single vector or mask
+      field, is that of a boxed vector or mask, which a block of this shape and
+      tag 0 then has the representation of. Such a block (as made by [%box]) may
+      be read by [Unbox_number], and a boxed vector or mask may be read by
+      [Block_load] at this shape (as by [%unbox]). *)
+  val is_boxed_vector_or_mask : t -> bool
 end
 
 module Standard_int : sig

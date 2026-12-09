@@ -516,12 +516,19 @@ let rewrite_static_const env ~(bound_to : Symbol.t) (sc : SC.t) =
   | Block (tag, mut, shape, fields) ->
     (* Note: shape contains only kinds, no subkinds: no need to rewrite. *)
     let bound_name = Code_id_or_name.symbol bound_to in
+    (* The fields of a block that may be a boxed vector or mask are not tracked
+       (see [Traverse]), so they are all kept. *)
+    let fields_are_tracked =
+      not (K.Block_shape.is_boxed_vector_or_mask (Scannable shape))
+    in
     let fields =
       List.mapi
         (fun i field ->
           let kind = K.Scannable_block_shape.element_kind shape i in
           let f = Field.block i kind in
-          if Analysis.field_used env.solution bound_name f
+          if
+            (not fields_are_tracked)
+            || Analysis.field_used env.solution bound_name f
           then rewrite_simple_with_debuginfo env field
           else
             Simple.With_debuginfo.create
@@ -1724,12 +1731,18 @@ let rebuild_make_block_default_case env (bp : Bound_pattern.t)
       | _ -> default ())
   in
   let bound_name = Code_id_or_name.name bound_name in
+  (* See [rewrite_static_const]. *)
+  let fields_are_tracked =
+    not (K.Block_shape.is_boxed_vector_or_mask block_shape)
+  in
   let fields =
     List.mapi
       (fun i field ->
         let kind = K.Block_shape.element_kind block_shape i in
         let f = Field.block i kind in
-        if Analysis.field_used env.solution bound_name f
+        if
+          (not fields_are_tracked)
+          || Analysis.field_used env.solution bound_name f
         then rewrite_simple env field
         else poison "reaper_unused_field_of_block" kind)
       fields

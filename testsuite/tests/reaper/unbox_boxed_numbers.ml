@@ -62,3 +62,12 @@ let[@inline never] [@local never] pair_first (p : int64 * int64) =
   Int64.to_int (fst p)
 
 let test_pair a b = pair_first (Int64.of_int a, Int64.of_int b)
+
+(* Boxed vectors are unboxed too. *)
+external box_vec128 : int64x2# -> int64x2 = "%box_vec128"
+
+external unbox_vec128 : int64x2 -> int64x2# = "%unbox_vec128"
+
+let[@inline never] [@local never] id_vec128 (x : int64x2) = x
+
+let test_vec128 v = unbox_vec128 (id_vec128 (box_vec128 v))

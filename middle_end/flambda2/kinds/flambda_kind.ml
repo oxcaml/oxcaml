@@ -308,6 +308,16 @@ module Mixed_block_shape = struct
       done;
       !o
 
+  let is_boxed_vector_or_mask t =
+    t.value_prefix_size = 0
+    && Array.length t.flat_suffix = 1
+    &&
+    match t.flat_suffix.(0) with
+    | Naked_vec128 | Naked_vec256 | Naked_vec512 | Naked_mask -> true
+    | Naked_float | Naked_float32 | Naked_int8 | Naked_int16 | Naked_int32
+    | Naked_int64 | Naked_nativeint | Naked_immediate ->
+      false
+
   (* This function has two meanings. The first is to say whether two shapes are
      equivalent. The second is to tell whether two shapes are compatible.
      Currently this matches with equivalence, but if we introduce subkinds this
@@ -441,6 +451,12 @@ module Block_shape = struct
     match t with
     | Scannable shape -> Scannable_block_shape.element_kind shape index
     | Float_record -> Naked_number Naked_float
+
+  let is_boxed_vector_or_mask t =
+    match t with
+    | Scannable (Mixed_record shape) ->
+      Mixed_block_shape.is_boxed_vector_or_mask shape
+    | Scannable Value_only | Float_record -> false
 end
 
 module Standard_int = struct

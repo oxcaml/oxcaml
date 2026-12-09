@@ -165,9 +165,10 @@ let traverse_block_allocation denv acc ~base block_shape fields =
   Acc.add_constructor_dep acc ~base Field.is_int ~from:all_constants;
   Acc.add_constructor_dep acc ~base Field.get_tag ~from:all_constants
 
-let traverse_array_allocation acc ~base free_names =
-  (* The fields of arrays are not tracked. However, they must be kept if the
-     array is used. *)
+let traverse_opaque_allocation acc ~base free_names =
+  (* The fields of arrays, and of blocks that may be boxed vectors or masks (see
+     [traverse_prim]), are not tracked. However, they must be kept if the
+     allocation is used. *)
   Acc.add_any_source acc base;
   Name_occurrences.fold_names free_names ~init:() ~f:(fun () name ->
       Acc.add_use_dep acc ~to_:base ~from:(Code_id_or_name.name name))
@@ -175,6 +176,14 @@ let traverse_array_allocation acc ~base free_names =
 let traverse_prim denv acc ~bound_pattern (prim : Flambda_primitive.t) ~default
     ~(default_bp : (Code_id_or_name.t -> unit) -> unit) =
   match prim with
+  | Variadic (Make_block (block_kind, _, _), _)
+    when K.Block_shape.is_boxed_vector_or_mask
+           (snd (Flambda_primitive.Block_kind.to_shape block_kind)) ->
+    (* Such a block, as made by [%box], may be read by [Unbox_number], which
+       reads a [Boxed_number] field, not the [Block] field of the contents. So
+       the contents are not tracked. *)
+    let free_names = Flambda_primitive.free_names prim in
+    default_bp (fun base -> traverse_opaque_allocation acc ~base free_names)
   | Variadic (Make_block (block_kind, _mutability, _), fields) ->
     let _tag, block_shape = Flambda_primitive.Block_kind.to_shape block_kind in
     let fields = List.map (Acc.simple_to_node acc ~denv) fields in
@@ -182,7 +191,7 @@ let traverse_prim denv acc ~bound_pattern (prim : Flambda_primitive.t) ~default
         traverse_block_allocation denv acc ~base block_shape fields)
   | Variadic (Make_array _, _) ->
     let free_names = Flambda_primitive.free_names prim in
-    default_bp (fun base -> traverse_array_allocation acc ~base free_names)
+    default_bp (fun base -> traverse_opaque_allocation acc ~base free_names)
   | Unary (Project_function_slot { move_from = _; move_to }, block) ->
     let block = Acc.simple_to_node acc ~denv block in
     default_bp (fun to_ ->
@@ -191,6 +200,14 @@ let traverse_prim denv acc ~bound_pattern (prim : Flambda_primitive.t) ~default
     let block = Acc.simple_to_node acc ~denv block in
     default_bp (fun to_ ->
         Acc.add_accessor_dep acc ~to_ (Field.value_slot value_slot) ~base:block)
+  | Unary (Block_load { kind; mut = _; field = _ }, _)
+    when K.Block_shape.is_boxed_vector_or_mask
+           (Flambda_primitive.Block_access_kind.to_block_shape kind) ->
+    (* Likewise, such a load, as by [%unbox], may read a boxed vector or mask
+       made by [Box_number], whose contents are a [Boxed_number] field, not a
+       [Block] field. So the whole block is used. *)
+    default_bp (fun to_ -> Acc.add_any_source acc to_);
+    default acc
   | Unary (Block_load { kind; mut; field }, block) -> (
     (* Loads from mutable blocks are also tracked here. This is ok because
        stores automatically cause the block to escape. *)
@@ -319,6 +336,11 @@ let traverse_block_like_static_const denv acc symbol
       fields
   in
   match static_const with
+  | Block (_, _, shape, _)
+    when K.Block_shape.is_boxed_vector_or_mask (Scannable shape) ->
+    (* See the case of [Make_block] in [traverse_prim]. *)
+    traverse_opaque_allocation acc ~base:name
+      (Static_const.free_names static_const)
   | Block (_, _, shape, fields) ->
     traverse_block_allocation denv acc ~base:name (Scannable shape)
       (simples_to_nodes fields)
@@ -348,7 +370,7 @@ let traverse_block_like_static_const denv acc symbol
   | Immutable_vec128_array _ | Immutable_vec256_array _
   | Immutable_vec512_array _ | Immutable_mask_array _ | Empty_array _
   | Immutable_string _ ->
-    traverse_array_allocation acc ~base:name
+    traverse_opaque_allocation acc ~base:name
       (Static_const.free_names static_const)
 
 let traverse_static_consts denv acc ~(bound_pattern : Bound_pattern.t) group =
