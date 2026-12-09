@@ -144,6 +144,31 @@ module Make (Target : Target_sig.S) = struct
 
   let curry ~arity ~name = curry ~arity arity ~name
 
+  (* Entry point for applying a 0-arity closure to one argument (for over-applications).
+     We invoke the 0-arity function, then apply its result to the argument. *)
+  let apply_nullary ~context ~name =
+    let x = Code.Var.fresh_n "x" in
+    let f = Code.Var.fresh_n "f" in
+    let body =
+      let* () = no_event in
+      let* _ = add_var x in
+      let* _ = add_var f in
+      let* x = load x in
+      let* e = call ~cps:false ~arity:1 (call ~cps:false ~arity:0 (load f) []) [ x ] in
+      instr (W.Push e)
+    in
+    let param_names = [ x; f ] in
+    let locals, body = function_body ~context ~param_names ~body in
+    W.Function
+      { name
+      ; exported_name = None
+      ; typ = None
+      ; signature = Type.func_type 1
+      ; param_names
+      ; locals
+      ; body
+      }
+
   let cps_curry_app_name n m = Printf.sprintf "cps_curry_app %d_%d" n m
 
   let cps_curry_app ~context ~arity m ~name =
@@ -365,7 +390,11 @@ module Make (Target : Target_sig.S) = struct
       context.cps_apply_funs;
     IntMap.iter
       (fun arity name ->
-        let l = curry ~context ~arity ~name in
+        let l =
+          if arity = 0
+          then [ apply_nullary ~context ~name ]
+          else curry ~context ~arity ~name
+        in
         context.other_fields <- List.rev_append l context.other_fields)
       context.curry_funs;
     IntMap.iter
