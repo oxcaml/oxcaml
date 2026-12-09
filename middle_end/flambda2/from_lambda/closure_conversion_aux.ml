@@ -1096,7 +1096,7 @@ module Apply_cont_with_acc = struct
 end
 
 module Let_with_acc = struct
-  let create acc let_bound named ~body =
+  let create ?(delete_if_unused = false) acc let_bound named ~body =
     let is_unused_singleton =
       match Bound_pattern.must_be_singleton_opt let_bound with
       | Some var ->
@@ -1111,7 +1111,7 @@ module Let_with_acc = struct
     let keep_bindings_for_simplify =
       (* When using Simplify, we don't delete unused bindings here, to increase
          the chance that invalid code is actually simplified to [Invalid]. *)
-      not (Flambda_features.classic_mode ())
+      (not delete_if_unused) && not (Flambda_features.classic_mode ())
     in
     if is_unused_singleton && has_no_effects && not keep_bindings_for_simplify
     then acc, body

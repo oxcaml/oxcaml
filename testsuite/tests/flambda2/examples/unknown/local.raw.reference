@@ -98,7 +98,7 @@
            (Pfield_1, Pmakeblock)
            -> ret
  in
- let code rec size(65)
+ let code rec size(64)
        find_span_6
          (break_here : val,
           l : [ 0 | 0 of val * [ 0 | 0 of val * val ] ],
@@ -106,7 +106,6 @@
          my_closure &my_alloc_region &my_region &my_ghost_region my_depth
          : [ 0 of [ 0 | 0 of val * val ] * [ 0 | 0 of val * val ] ] stack =
    let next_depth = rec_info (succ my_depth) in
-   let rev_app = %project_value_slot.[find_span].[rev_app] (my_closure) in
    (let prim = %is_int (l) in
     let Pisint = %tag_imm (prim) in
     (let untagged = %untag_imm (Pisint) in
