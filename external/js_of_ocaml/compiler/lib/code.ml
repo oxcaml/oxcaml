@@ -1334,13 +1334,14 @@ let invariant ({ blocks; start; _ } as p) =
           ()
       | Set_of_closures { function_slots; value_slots } ->
           assert (not (List.is_empty function_slots));
-          let check_offsets offsets =
-            List.iter offsets ~f:(fun offset -> assert (offset >= 0));
-            assert (
-              List.compare_lengths (List.sort_uniq ~cmp:Int.compare offsets) offsets = 0)
+          (* Function slots and value slots share one offset space. *)
+          let offsets =
+            List.map function_slots ~f:(fun (slot, _) -> slot.offset)
+            @ List.map value_slots ~f:fst
           in
-          check_offsets (List.map function_slots ~f:(fun (slot, _) -> slot.offset));
-          check_offsets (List.map value_slots ~f:fst)
+          List.iter offsets ~f:(fun offset -> assert (offset >= 0));
+          assert (
+            List.compare_lengths (List.sort_uniq ~cmp:Int.compare offsets) offsets = 0)
     in
     let check_instr i =
       match i with
