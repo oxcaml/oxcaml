@@ -296,23 +296,24 @@ let array_length ~dbg arr (kind : P.Array_kind.t) =
        elements occupy 64 bits). Each unarized component must occupy a single
        machine word (multi-word vector products other than the special-cased
        vec128 ones above are not supported). *)
+    let element_takes_one_word element_kind =
+      match Flambda_kind.With_subkind.kind element_kind with
+      | Value
+      | Naked_number
+          ( Naked_immediate | Naked_float32 | Naked_float | Naked_int8
+          | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint
+          | Naked_mask ) ->
+        true
+      | Region | Rec_info
+      | Naked_number (Naked_vec128 | Naked_vec256 | Naked_vec512) ->
+        false
+    in
     if
-      List.exists
-        (fun element_kind ->
-          match Flambda_kind.With_subkind.kind element_kind with
-          | Naked_number
-              (Naked_vec128 | Naked_vec256 | Naked_vec512 | Naked_mask) ->
-            true
-          | Value | Region | Rec_info
-          | Naked_number
-              ( Naked_immediate | Naked_float32 | Naked_float | Naked_int8
-              | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint ) ->
-            false)
-        (P.Array_kind.element_kinds kind)
+      not
+        (List.for_all element_takes_one_word (P.Array_kind.element_kinds kind))
     then
       Misc.fatal_errorf
-        "Unsupported unboxed product array kind containing SIMD vectors or \
-         masks in [array_length]:@ %a"
+        "Unsupported unboxed product array kind in [array_length]:@ %a"
         P.Array_kind.print kind;
     assert (C.wordsize_shift = C.numfloat_shift);
     C.addr_array_length arr dbg
