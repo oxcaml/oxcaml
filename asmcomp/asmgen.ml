@@ -595,9 +595,16 @@ let compile_via_ssa ~ppf_dump ~funcnames (fd_cmm : Cmm.fundecl) :
     Format.fprintf ppf_dump "*** SSA:@.%a@." Ssa_print.print ssa;
     Printexc.raise_with_backtrace exn backtrace
   in
+  let ssa, cmm_lets =
+    Ssa_of_cmm.convert ~ppf_dump fd_cmm ~keep_unused_ops:true
+  in
+  if !Oxcaml_flags.dump_ssa
+  then
+    Format.fprintf ppf_dump "*** SSA before Ssa_selection@.@.%a"
+      Ssa_print.Unselected.print ssa;
   let ssa =
-    fd_cmm
-    ++ Ssa_of_cmm.convert ~ppf_dump ~keep_unused_ops:true
+    ssa
+    ++ Ssa_selection.run ~ppf_dump ~keep_unused_ops:true ~cmm_lets
     ++ Ssa_tail_call.run ~ppf_dump ~keep_unused_ops:true
   in
   if !Oxcaml_flags.ssa_validate
