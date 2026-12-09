@@ -144,7 +144,7 @@ end
 module Solver = struct
   type mode =
     | Normal
-    | Round_up
+    | Round of Jkind.kind_rounding_mode
 
   let rec uid_is_reliable_identity = function
     | Types.Uid.Internal -> false
@@ -242,8 +242,15 @@ module Solver = struct
 
   let rigid_name (ctx : ctx) (name : Ldd.Name.t) : Ldd.node =
     match ctx.mode, name with
-    | Normal, _ | Round_up, Provenance _ -> Ldd.node_of_var (Ldd.rigid name)
-    | Round_up, _ -> Ldd.const Axis_lattice.top
+    | Normal, _ | Round _, Provenance _ -> Ldd.node_of_var (Ldd.rigid name)
+    | Round Round_up, _ -> Ldd.const Axis_lattice.top
+    | Round Round_down, _ -> Ldd.const Axis_lattice.bot
+
+  (** A fresh unknown: a part of a kind that is not known exactly, such as
+      abstract types and non-principal types under [-principal]. It stands for
+      any kind. *)
+  let unknown (ctx : ctx) : Ldd.node =
+    rigid_name ctx (Ldd.Name.unknown (fresh_unknown_uid ()))
 
   (** A rigid variable corresponding to a type parameter [t]. *)
   let rigid (ctx : ctx) (ty : Types.type_expr) : Ldd.node =
@@ -568,7 +575,7 @@ module Solver = struct
   and kind ?(check_principality = true) ~use_tables (ctx : ctx)
       (ty : Types.type_expr) : Ldd.node =
     if check_principality && not (is_principal_type ty)
-    then Ldd.const Axis_lattice.top
+    then unknown ctx
     else (
       if Btype.is_Tvar ty then ctx.on_type_var ty;
       match TyTbl.find_opt ctx.ty_to_kind ty with
@@ -664,8 +671,8 @@ module Solver = struct
     | Types.Tnil -> failwith "Tnil shouldn't appear in kind"
     | Types.Tquote _ | Types.Tsplice _ | Types.Tquote_eval _ ->
       (* Treat quoted/spliced/evaluated quoted types conservatively as
-         boxed values. *)
-      self_provenance (Ldd.const Axis_lattice.value)
+         unknown. *)
+      self_provenance (unknown ctx)
     | Types.Tvariant row ->
       if Btype.tvariant_not_immediate row
       then
@@ -719,7 +726,9 @@ module Solver = struct
     Ldd.solve_pending ();
     base, coeffs
 
-  let round_up (k : Ldd.node) : Axis_lattice.t = Ldd.round_up k
+  let round : Jkind.kind_rounding_mode -> Ldd.node -> Axis_lattice.t = function
+    | Round_up -> Ldd.round_up
+    | Round_down -> Ldd.round_down
 end
 
 let constructor_ikind ~base ~coeffs : Types.constructor_ikind =
@@ -1534,7 +1543,7 @@ let compute_bound_polys env (super : ('l2 * 'r2) Types.jkind)
     | None ->
       let lhs_ctx =
         if super_is_constant
-        then Solver.reset_for_mode ctx ~mode:Solver.Round_up
+        then Solver.reset_for_mode ctx ~mode:(Solver.Round Round_up)
         else ctx
       in
       let lhs_poly = lhs lhs_ctx in
@@ -1731,10 +1740,11 @@ let check_type_decl_bound ?allow_any_crossing ?origin ~type_equal ~context env
     ~decl_uid_under_check:(Some decl.Types.type_uid) ~type_equal ~context env
     ~actual ~bound ~provenance_lhs:(fun ctx -> type_decl_rhs_kind_poly ctx decl)
 
-let crossing_of_jkind ~(context : Jkind.jkind_context) env
-    (jkind : ('l * 'r) Types.jkind) : Mode.Crossing.t =
+let crossing_of_jkind (type l r) ~approximation_mode
+    ~(context : Jkind.jkind_context) env (jkind : (l * r) Types.jkind) :
+    Mode.Crossing.t =
   if not (enable_crossing && !Clflags.ikinds)
-  then Jkind.get_mode_crossing ~context env jkind
+  then Jkind.get_mode_crossing ~approximation_mode ~context env jkind
   else
     let with_bounds_is_empty : type l r. (l * r) Types.with_bounds -> bool =
       function
@@ -1743,19 +1753,30 @@ let crossing_of_jkind ~(context : Jkind.jkind_context) env
     in
     match jkind.jkind.base with
     | Types.Layout _ when with_bounds_is_empty jkind.jkind.with_bounds ->
-      Jkind.get_mode_crossing ~context env jkind
+      Jkind.get_mode_crossing ~approximation_mode ~context env jkind
     | _ ->
-      let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
-      let lat = Solver.round_up (Solver.ckind_of_jkind ctx jkind) in
-      Axis_lattice.to_mode_crossing lat
+      let rounding =
+        Jkind.kind_rounding_of_crossing_approximation_mode approximation_mode
+      in
+      let ctx = create_ctx ~mode:(Solver.Round rounding) ~env:(Some env) in
+      let kind = Solver.ckind_of_jkind ctx jkind in
+      let kind =
+        (* A kind that is not best is only an upper bound, so we meet this with
+           an unknown. *)
+        match jkind.quality with
+        | Types.Best -> kind
+        | Types.Not_best -> Ldd.meet kind (Solver.unknown ctx)
+      in
+      Solver.round rounding kind |> Axis_lattice.to_mode_crossing
 
-let round_up_type env (ty : Types.type_expr) : Axis_lattice.t =
-  let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
-  Solver.round_up (Solver.kind ~use_tables:false ctx ty)
-
-let crossing_of_type env (ty : Types.type_expr) : Mode.Crossing.t =
-  let lat = round_up_type env ty in
-  Axis_lattice.to_mode_crossing lat
+let crossing_of_type ~approximation_mode env (ty : Types.type_expr) :
+    Mode.Crossing.t =
+  let rounding =
+    Jkind.kind_rounding_of_crossing_approximation_mode approximation_mode
+  in
+  let ctx = create_ctx ~mode:(Solver.Round rounding) ~env:(Some env) in
+  Solver.round rounding (Solver.kind ~use_tables:false ctx ty)
+  |> Axis_lattice.to_mode_crossing
 
 type sub_or_intersect = Jkind.sub_or_intersect
 

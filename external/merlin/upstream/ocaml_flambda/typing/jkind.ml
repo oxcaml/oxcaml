@@ -3151,6 +3151,23 @@ type normalize_mode = Base_and_axes.normalize_mode =
   | Require_best
   | Ignore_best
 
+type kind_rounding_mode =
+  | Round_up
+  | Round_down
+
+type crossing_approximation_mode =
+  | At_least_crosses
+  | At_most_crosses
+
+(* Mode crossing is order-reversing in the kind: a superkind crosses at most
+   what the kind crosses. So rounding the kind up gives a lower bound on what
+   the type crosses (it crosses at least that), and rounding it down gives an
+   upper bound (it crosses at most that). *)
+let kind_rounding_of_crossing_approximation_mode :
+    crossing_approximation_mode -> kind_rounding_mode = function
+  | At_least_crosses -> Round_up
+  | At_most_crosses -> Round_down
+
 let[@inline] normalize ~mode ~context env t =
   let mode : Base_and_axes.normalize_mode =
     match mode with Require_best -> Require_best | Ignore_best -> Ignore_best
@@ -3254,31 +3271,57 @@ let sort_of_jkind env (t : jkind_l) : sort =
   | Some sort -> sort
   | None -> Misc.fatal_error "Jkind.sort_of_jkind: layout is any"
 
-let get_mod_bounds (type l r) ~context ~ambient_bounds env (jk : (l * r) jkind)
-    =
-  let jk, _ =
-    Base_and_axes.normalize ~mode:Ignore_best ~ambient_bounds
+let get_mod_bounds (type l r) ~rounding ~context ~ambient_bounds env
+    (jk : (l * r) jkind) =
+  let normalized, fuel_status =
+    let mode =
+      (* [Round_up] wants an upper bound on the kind. A kind that is not best is
+         an upper bound on the real kind, so we may expand with-bound types
+         using such kinds. [Round_down] wants a lower bound, and a kind that is
+         not best gives none. So it normalizes with [Require_best], which
+         expands only kinds that are exactly known. *)
+      match rounding with
+      | Round_up -> Ignore_best
+      | Round_down -> Require_best
+    in
+    Base_and_axes.normalize ~mode ~ambient_bounds
       ~previously_ran_out_of_fuel:jk.ran_out_of_fuel_during_normalize ~context
       env jk.jkind
   in
-  match jk with
-  | { base = Kconstr _; with_bounds = With_bounds _; _ } ->
-    (* We could do something more precise here, only setting axes that have
-       with_bounds to max. But as such kinds already aren't representable, and
-       this function is mainly used for mode crossing or optimizations, we don't
-       expect this to come up much. *)
-    Mod_bounds.max
-  | { base = Kconstr _ | Layout _; with_bounds = No_with_bounds; mod_bounds } ->
-    mod_bounds
-  | { base = Layout _; with_bounds = With_bounds _; _ } ->
-    Misc.fatal_error
-      "Jkind.get_mod_bounds: violated Ignore_best normalize invariant."
+  match rounding with
+  | Round_up -> (
+    match normalized with
+    | { base = Kconstr _; with_bounds = With_bounds _; _ } ->
+      (* We could do something more precise here, only setting axes that have
+         with_bounds to max. But as such kinds already aren't representable, and
+         this function is mainly used for mode crossing or optimizations, we
+         don't expect this to come up much. *)
+      Mod_bounds.max
+    | { base = Kconstr _ | Layout _; with_bounds = No_with_bounds; mod_bounds }
+      ->
+      mod_bounds
+    | { base = Layout _; with_bounds = With_bounds _; _ } ->
+      Misc.fatal_error
+        "Jkind.get_mod_bounds: violated Ignore_best normalize invariant.")
+  | Round_down -> (
+    match jk.quality, fuel_status, normalized.base with
+    | Best, Base_and_axes.Fuel_status.Sufficient_fuel, Layout _ ->
+      (* The kind is exactly known, fully normalized and has a concrete layout,
+         so its mod-bounds hold for the type. We return only the mod-bounds and
+         drop the with-bounds that normalization could not expand. With-bounds
+         can only raise the kind, so this is a lower bound. *)
+      normalized.mod_bounds
+    | _, _, _ -> Mod_bounds.min)
 
 let all_nonmodal_axes = Axis_lattice.of_axis_set Axis_set.all_nonmodal_axes
 
-let get_mode_crossing (type l r) ~context env (jk : (l * r) jkind) =
+let get_mode_crossing (type l r) ~approximation_mode ~context env
+    (jk : (l * r) jkind) =
+  let rounding =
+    kind_rounding_of_crossing_approximation_mode approximation_mode
+  in
   let mod_bounds =
-    get_mod_bounds ~context ~ambient_bounds:all_nonmodal_axes env jk
+    get_mod_bounds ~rounding ~context ~ambient_bounds:all_nonmodal_axes env jk
   in
   Mod_bounds.crossing mod_bounds
 
@@ -3291,7 +3334,8 @@ let all_except_externality = Axis_lattice.of_axis_set Axis_set.all_modal_axes
 
 let get_externality_upper_bound ~context env jk =
   let mod_bounds =
-    get_mod_bounds ~context ~ambient_bounds:all_except_externality env jk
+    get_mod_bounds ~rounding:Round_up ~context
+      ~ambient_bounds:all_except_externality env jk
   in
   Mod_bounds.get mod_bounds ~axis:(Nonmodal Externality)
 

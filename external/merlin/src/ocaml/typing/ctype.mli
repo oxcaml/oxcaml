@@ -914,14 +914,20 @@ type global_state
 val global_state : global_state
 val print_global_state : Format.formatter -> global_state -> unit
 
-(** Get the crossing of a jkind  *)
-val crossing_of_jkind : Env.t -> 'd Types.jkind -> Mode.Crossing.t
+(** Get the crossing of a jkind, approximated as [approximation_mode] says (see
+    [Jkind.crossing_approximation_mode]; default [At_least_crosses]). *)
+val crossing_of_jkind :
+Env.t ->
+  ?approximation_mode:Jkind.crossing_approximation_mode ->
+  'd Types.jkind ->
+  Mode.Crossing.t
 
-(** Get the crossing of a type wrapped in modalities. Non-principal types get
-    trivial crossing. *)
+(** Get the crossing of a type wrapped in modalities, as for
+    [crossing_of_jkind]. Non-principal types count as not known exactly. *)
 val crossing_of_ty :
   Env.t ->
   ?modalities:Mode.Modality.Const.t ->
+  ?approximation_mode:Jkind.crossing_approximation_mode ->
   Types.type_expr ->
   Mode.Crossing.t
 
