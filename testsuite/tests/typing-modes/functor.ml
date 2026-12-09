@@ -1177,7 +1177,10 @@ module type SigWithFunctorNoModality =
 Line 7, characters 28-31:
 7 |   let module _ @ portable = M.F in ()
                                 ^^^
-Error: The module is "nonportable" but is expected to be "portable".
+Error: The module is "nonportable"
+         because it is the module "F" in the structure at line 6, characters 13-14
+         which is "nonportable".
+       However, the module highlighted is expected to be "portable".
 |}]
 
 (* Test 4: Compare type inclusion with and without modalities on functors.
@@ -1253,5 +1256,8 @@ let test_overridden_modality
 Line 3, characters 28-31:
 3 |   let module _ @ portable = M.F in
                                 ^^^
-Error: The module is "nonportable" but is expected to be "portable".
+Error: The module is "nonportable"
+         because it is the module "F" in the structure at line 2, characters 13-14
+         which is "nonportable".
+       However, the module highlighted is expected to be "portable".
 |}]
