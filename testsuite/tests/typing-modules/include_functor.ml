@@ -75,8 +75,7 @@ Line 5, characters 18-20:
                       ^^
 Error: Signature mismatch in included functor's parameter:
        The value "x" is required but not provided
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let y = 5
           ^
@@ -260,8 +259,7 @@ Error: This functor has type
        "functor (X : Set.OrderedType) -> sig val s : Set.Make(X).t end"
        The parameter cannot be eliminated in the result type.
        This functor can't be included directly; please apply it to an explicit argument.
-|}]
-[%%expect.warn {|
+
 Line 6, characters 11-12:
 6 |   type t = T
                ^
@@ -290,8 +288,7 @@ Line 6, characters 28-29:
 6 | let () = assert (Int.(equal y 5));;
                                 ^
 Error: Unbound value "y"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 4-5:
 2 | let x : t = 3
         ^
@@ -326,8 +323,7 @@ Line 6, characters 28-29:
 6 | let () = assert (Int.(equal y 5));;
                                 ^
 Error: Unbound value "y"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 4-5:
 2 | let x : t = 5
         ^
@@ -649,8 +645,7 @@ Line 6, characters 18-23:
 Error: The type of this functor is:
        "functor () (X : S17) -> sig val z : X.t end".
        Its parameter is not a signature.
-|}]
-[%%expect.warn {|
+
 Line 5, characters 2-11:
 5 |   val x : t
       ^^^^^^^^^

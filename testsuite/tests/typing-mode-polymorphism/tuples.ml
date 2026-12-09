@@ -107,8 +107,7 @@ Line 2, characters 15-16:
 2 |   let p = dupl x in ()
                    ^
 Error: This value is "once" but is expected to be "many".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let p = dupl x in ()
           ^

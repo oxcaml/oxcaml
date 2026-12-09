@@ -69,8 +69,7 @@ Lines 3-4, characters 2-14:
 3 | ..let x = borrow_ y in
 4 |   unique_use y
   during this borrow context
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let x = borrow_ y in
           ^
@@ -94,8 +93,7 @@ Error: The borrow_ operator must appear directly in a valid borrowing context:
        - As an argument to a function application
        - On the right-hand side of a let binding
        - As the scrutinee of a pattern match
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-8:
 3 |   let y0, y1 = borrow_ y, borrow_ y in
           ^^
@@ -158,8 +156,7 @@ Line 3, characters 21-32:
                          ^^^^^^^^^^^
 Error: This value is "local" because it is borrowed.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let x = "hello" in
           ^
@@ -208,8 +205,7 @@ Lines 3-5, characters 2-4:
 4 |   unique_use x;
 5 |   ()
   during this borrow context
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let y = borrow_ x in
           ^
@@ -283,18 +279,12 @@ let foo () =
   global_aliased_use x);
   unique_use x;
   ()
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 21-22:
 4 |   global_aliased_use x);
                          ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
 
-Line 3, characters 7-8:
-3 |   (let y = borrow_ x in
-           ^
-Warning 26 [unused-var]: unused variable "y".
-|}]
-[%%expect.error {|
 Line 5, characters 13-14:
 5 |   unique_use x;
                  ^
@@ -304,6 +294,11 @@ Line 4, characters 21-22:
 4 |   global_aliased_use x);
                          ^
 
+
+Line 3, characters 7-8:
+3 |   (let y = borrow_ x in
+           ^
+Warning 26 [unused-var]: unused variable "y".
 |}]
 [%%expect.type {|
 |}]
@@ -370,8 +365,7 @@ Lines 3-5, characters 2-14:
 4 |   (let z = borrow_ x in ());
 5 |   unique_use x
   during this borrow context
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let y = borrow_ x in
           ^
@@ -417,8 +411,7 @@ Line 4, characters 31-32:
 4 |   ignore (let z = borrow_ y in y)
                                    ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 4, characters 14-15:
 4 |   ignore (let z = borrow_ y in y)
                   ^
@@ -442,8 +435,7 @@ Line 5, characters 4-19:
 Error: This value is "local" because it is "stack_"-allocated.
        However, the highlighted expression is expected to be "local" to the parent region or "global"
          because it escapes the borrow region at lines 4-5, characters 4-19.
-|}]
-[%%expect.warn {|
+
 Line 4, characters 8-9:
 4 |     let y = borrow_ x in
             ^
@@ -555,13 +547,12 @@ let foo () =
   | _ -> global_aliased_use x
   );
   ignore (unique_use x)
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 28-29:
 4 |   | _ -> global_aliased_use x
                                 ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-|}]
-[%%expect.error {|
+
 Line 6, characters 21-22:
 6 |   ignore (unique_use x)
                          ^
@@ -642,13 +633,12 @@ let foo () =
   aliased_aliased_use (borrow_ x) x;
   unique_use x;
   ()
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 34-35:
 3 |   aliased_aliased_use (borrow_ x) x;
                                       ^
 Warning 216 [use-during-borrowing]: This value is used while being borrowed.
-|}]
-[%%expect.error {|
+
 Line 4, characters 13-14:
 4 |   unique_use x;
                  ^
@@ -706,8 +696,7 @@ Line 3, characters 21-32:
                          ^^^^^^^^^^^
 Error: This value is "local" because it is borrowed.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 7-8:
 2 |   let (x @ unique) = "hello" in
            ^
@@ -778,8 +767,7 @@ Line 5, characters 24-35:
 5 |       local_aliased_use (borrow_ x);
                             ^^^^^^^^^^^
 
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-9:
 3 |   let bar () =
           ^^^
@@ -854,8 +842,7 @@ Line 2, characters 10-19:
 2 |   let y = borrow_ x in
               ^^^^^^^^^
 Error: The value is "once" but expected to be "many" because it is to be borrowed.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let y = borrow_ x in
           ^
@@ -880,8 +867,7 @@ Error: This value is "local"
          because it escapes the borrow region at line 4, characters 10-50.
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
-|}]
-[%%expect.warn {|
+
 Line 4, characters 6-7:
 4 |   let f = aliased_local_and_legacy_use (borrow_ x) in
           ^

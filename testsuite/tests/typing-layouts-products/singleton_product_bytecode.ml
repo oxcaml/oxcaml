@@ -107,8 +107,7 @@ Line 14, characters 2-9:
 14 |   Idx_mut.set r (.idx_mut(i).#b) 20;
        ^^^^^^^
 Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
+
 Line 13, characters 6-7:
 13 |   let i : (rn, pair) idx_mut = (.n.#inner) in
            ^
@@ -267,8 +266,7 @@ Line 16, characters 2-9:
 16 |   Idx_mut.set r (.idx_mut(whole ()).#w.#w.#b) 8;
        ^^^^^^^
 Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
+
 Line 8, characters 6-7:
 8 |   let p = (Idx_mut.get r (whole ())).#w.#w in
           ^
@@ -299,8 +297,7 @@ Line 4, characters 10-17:
 4 |   let v = Idx_mut.get r i in
               ^^^^^^^
 Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let r = { p = #{ a = 1; b = 2 } } in
           ^
@@ -337,8 +334,7 @@ Line 7, characters 2-9:
 7 |   Idx_mut.set r i (mk_wp 3 4).#w.#w;
       ^^^^^^^
 Error: Unbound module "Idx_mut"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let r = { wp = mk_wp 1 2 } in
           ^

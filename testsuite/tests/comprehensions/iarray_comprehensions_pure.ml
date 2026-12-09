@@ -101,8 +101,7 @@ Line 3, characters 27-73:
 Error: The function applied to this argument has type
          (int -> 'a) @ local -> 'a iarray
 This argument cannot be applied with label "~f"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-9:
 1 | let tails xs =
         ^^^^^

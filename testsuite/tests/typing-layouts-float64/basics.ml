@@ -857,8 +857,7 @@ Line 40, characters 2-4:
 40 |   FU.add x y
        ^^
 Error: Unbound module "FU"
-|}]
-[%%expect.warn {|
+
 Line 14, characters 20-21:
 14 | let f14_2 ({y;_} as r) = FU.sub r.x y
                          ^

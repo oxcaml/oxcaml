@@ -638,14 +638,13 @@ module Fails : sig
 end = struct
   type 'a t : value mod internal with 'a @@ external_
 end
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 24-32:
 4 |   type 'a t : value mod internal with 'a @@ external_
                             ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
   because "internal" is the default bound on its axis, so it has no effect.
-|}]
-[%%expect.error {|
+
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod internal with 'a @@ external_
@@ -672,14 +671,13 @@ module Fails : sig
 end = struct
   type 'a t : value mod internal with 'a @@ internal
 end
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 24-32:
 4 |   type 'a t : value mod internal with 'a @@ internal
                             ^^^^^^^^
 Warning 211 [redundant-modifier]: This modifier is redundant
   because "internal" is the default bound on its axis, so it has no effect.
-|}]
-[%%expect.error {|
+
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   type 'a t : value mod internal with 'a @@ internal

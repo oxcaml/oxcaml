@@ -130,8 +130,7 @@ Line 5, characters 33-47:
                                      ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
-|}]
-[%%expect.warn {|
+
 Line 5, characters 6-7:
 5 |   let z = (module struct let y = (x : @ unique) end : bar) in
           ^
@@ -155,8 +154,7 @@ Line 3, characters 12-13:
 3 |   unique_id x;
                 ^
 
-|}]
-[%%expect.warn {|
+
 Line 4, characters 6-7:
 4 |   let z = (module struct let y = x end : bar) in
           ^

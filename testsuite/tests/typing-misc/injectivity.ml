@@ -368,14 +368,13 @@ let coe : type a b. (a,b) eq -> a ty -> b ty =
 let eq_int_any : type a.  unit -> (int, a) eq = fun () ->
   let vec_ty : a Vec.t ty = coe Vec.eqt (Vec Int) in
   let Vec Int = vec_ty in Refl
-[%%expect.warn {|
+[%%expect.error {|
 Line 17, characters 2-30:
 17 |   let Vec Int = vec_ty in Refl
        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Vec (Vec Int)"
-|}]
-[%%expect.error {|
+
 Lines 9-11, characters 0-30:
  9 | type _ ty =
 10 |   | Int : int ty

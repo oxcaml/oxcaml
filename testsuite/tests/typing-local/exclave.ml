@@ -90,8 +90,7 @@ Line 3, characters 10-25:
 3 |   let z = exclave_ Some y in
               ^^^^^^^^^^^^^^^
 Error: Exclave expression should only be in tail position of the current region.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let y @ local = "foo" in
           ^

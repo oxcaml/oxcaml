@@ -51,8 +51,7 @@ Line 7, characters 3-4:
 7 |   (e, e2, y);;
        ^
 Error: Unbound value "e"
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-8:
 3 |   let e2 = empty in
           ^^

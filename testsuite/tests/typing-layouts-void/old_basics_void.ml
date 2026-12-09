@@ -610,8 +610,7 @@ Line 13, characters 13-30:
 13 | let (x, _) = let_rec_of_void_1 vh 42
                   ^^^^^^^^^^^^^^^^^
 Error: Unbound value "let_rec_of_void_1"
-|}]
-[%%expect.warn {|
+
 Line 8, characters 10-11:
 8 |   let rec y = (cons_r 1; x)
               ^
@@ -665,8 +664,7 @@ Line 14, characters 19-36:
 14 | let (x, _, _, _) = let_rec_of_void_2 vh 42
                         ^^^^^^^^^^^^^^^^^
 Error: Unbound value "let_rec_of_void_2"
-|}]
-[%%expect.warn {|
+
 Line 8, characters 10-12:
 8 |   let rec v1 = cons_r 1; v
               ^^

@@ -31,8 +31,7 @@ Line 1, characters 23-26:
                            ^^^
 Error: The "[@fat_ptr]" attribute may only be used on external arguments
        whose layout is "value_or_null & bits64" (a fat pointer).
-|}]
-[%%expect.warn {|
+
 Line 1, characters 59-66:
 1 | external bad_layout : (int[@fat_ptr]) -> unit = "b" "n" [@@noalloc]
                                                                ^^^^^^^
@@ -50,8 +49,7 @@ Line 2, characters 3-21:
        ^^^^^^^^^^^^^^^^^^
 Error: The "[@fat_ptr]" attribute may only be used on external arguments
        whose layout is "value_or_null & bits64" (a fat pointer).
-|}]
-[%%expect.warn {|
+
 Line 2, characters 54-61:
 2 |   (#(int64_u * bytes)[@fat_ptr]) -> unit = "b" "n" [@@noalloc]
                                                           ^^^^^^^
@@ -104,8 +102,7 @@ Line 2, characters 34-42:
 2 |   (#(bytes * int64_u)[@fat_ptr] [@unpacked]) -> unit = "b" "n" [@@noalloc]
                                       ^^^^^^^^
 Error: Too many "[@@unboxed]"/"[@@untagged]"/"[@@unpacked]"/"[@@unsafe_unextended]"/"[@@fat_ptr]" attributes
-|}]
-[%%expect.warn {|
+
 Line 2, characters 66-73:
 2 |   (#(bytes * int64_u)[@fat_ptr] [@unpacked]) -> unit = "b" "n" [@@noalloc]
                                                                       ^^^^^^^

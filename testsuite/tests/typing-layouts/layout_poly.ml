@@ -296,8 +296,7 @@ Error: Types in an external must have a representable layout.
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be representable
          because it's the type of an argument in an external declaration.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 12-23:
 2 |   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
                 ^^^^^^^^^^^
@@ -684,8 +683,7 @@ Line 2, characters 28-60:
 Error: The universal type variable 'a was declared to have kind any.
        But it was inferred to have kind value_or_null
          because of the definition of value at line 1, characters 0-36.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 10-21:
 2 | external[@layout_poly] id : ('a : any). 'a value -> 'a value = "%identity"
               ^^^^^^^^^^^

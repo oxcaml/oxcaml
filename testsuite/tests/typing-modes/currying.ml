@@ -339,8 +339,7 @@ Error: This application is complete, but surplus arguments were provided afterwa
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try splitting the application in two. The arguments that come
 after a in the function's type should be applied separately.
-|}]
-[%%expect.warn {|
+
 Line 5, characters 6-9:
 5 |   let bar = (foo ~b:"hello" : @ local) in
           ^^^
@@ -373,8 +372,7 @@ Error: The value "a" is "local" to the parent region
        but is expected to be "global"
          because it is used inside the function at line 3, characters 14-64
          which is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-9:
 2 |   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
           ^^^
@@ -465,8 +463,7 @@ Error: This value is "local"
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
-|}]
-[%%expect.warn {|
+
 Line 3, characters 7-11:
 3 |   let (perm @ local) ~foo = f ~foo in
            ^^^^
@@ -511,8 +508,7 @@ Error: This value is "aliased"
          because it is used inside the function at line 2, characters 44-68
          which is expected to be "many".
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let f : _ @ unique -> (_ -> _) = fun y -> fun x -> use_unique y; x in
           ^

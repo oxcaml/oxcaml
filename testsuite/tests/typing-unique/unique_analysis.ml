@@ -781,14 +781,13 @@ let foo () =
   let r = {x = "hello"; y = "world" } in
   ignore (unique_id r);
   ignore ({r with x = "hello again"; y = "world again"})
-[%%expect.warn {|
+[%%expect.error {|
 Line 5, characters 9-56:
 5 |   ignore ({r with x = "hello again"; y = "world again"})
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
   the "with" clause is useless.
-|}]
-[%%expect.error {|
+
 Line 5, characters 11-12:
 5 |   ignore ({r with x = "hello again"; y = "world again"})
                ^

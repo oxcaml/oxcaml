@@ -345,8 +345,7 @@ Line 2, characters 22-26:
 Error: This value is "local" but is expected to be "global".
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
-|}]
-[%%expect.warn {|
+
 Line 2, characters 7-9:
 2 |   let (k' @ global) = k () in
            ^^
@@ -460,8 +459,7 @@ Line 2, characters 28-40:
 2 |   let (f_app @ stateless) = f_stateful x in
                                 ^^^^^^^^^^^^
 Error: This value is "stateful" but is expected to be "stateless".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 7-12:
 2 |   let (f_app @ stateless) = f_stateful x in
            ^^^^^
@@ -508,8 +506,7 @@ Line 3, characters 29-34:
 3 |   let (f_app' @ stateless) = f_app in
                                  ^^^^^
 Error: This value is "stateful" but is expected to be "stateless".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 7-13:
 3 |   let (f_app' @ stateless) = f_app in
            ^^^^^^
@@ -688,8 +685,7 @@ Line 3, characters 31-40:
 3 |   let (f1_app_2 @ stateless) = f1_app x2 in
                                    ^^^^^^^^^
 Error: This value is "stateful" but is expected to be "stateless".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 7-15:
 3 |   let (f1_app_2 @ stateless) = f1_app x2 in
            ^^^^^^^^

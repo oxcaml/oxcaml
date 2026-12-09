@@ -55,8 +55,7 @@ Line 6, characters 6-58:
 Error: Type "(< m : a >, < m : a >) eq" is not a subtype of
          "(< m : a >, <  >) eq"
        The second object type has no method "m"
-|}]
-[%%expect.warn {|
+
 Line 5, characters 8-17:
 5 |     let bad_proof (type a) =
             ^^^^^^^^^

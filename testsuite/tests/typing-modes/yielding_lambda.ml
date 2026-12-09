@@ -261,8 +261,7 @@ Error: The value "do_yield" is "yielding"
          because it is used inside the lazy expression at line 4, characters 19-44
          which is expected to be "unyielding"
          because lazy expressions always need to be allocated on the heap.
-|}]
-[%%expect.warn {|
+
 Line 4, characters 8-16:
 4 |     let lazy_val = lazy (do_yield (); 2 + 2) in
             ^^^^^^^^

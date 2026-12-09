@@ -28,8 +28,7 @@ Line 2, characters 10-11:
 Error: Unbound value "f"
 Hint: If this is a recursive definition,
 you should add the "rec" keyword on line 2
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-5:
 1 | let x = 3 in
         ^
@@ -68,8 +67,7 @@ Line 2, characters 13-19:
                  ^^^^^^
 Error: Unbound value "value2"
 Hint:   Did you mean "value1"?
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-10:
 1 | let value1 = 3 in
         ^^^^^^
@@ -95,8 +93,7 @@ Error: Unbound value "foobar2"
 Hint:   Did you mean "foobar1"?
 Hint: If this is a recursive definition,
 you should add the "rec" keyword on line 2
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-11:
 1 | let foobar1 () = () in
         ^^^^^^^

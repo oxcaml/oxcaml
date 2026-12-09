@@ -67,8 +67,7 @@ Line 25, characters 13-20:
                   ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
-|}]
-[%%expect.warn {|
+
 Line 25, characters 11-46:
 25 | let f () = [|Float_u.of_int e for e = 0 to 9|]
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

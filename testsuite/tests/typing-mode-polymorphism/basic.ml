@@ -288,8 +288,7 @@ Line 4, characters 15-16:
 4 |   let x = some x in
                    ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 4, characters 6-7:
 4 |   let x = some x in
           ^

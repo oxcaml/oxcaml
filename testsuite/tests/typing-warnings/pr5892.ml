@@ -12,8 +12,7 @@ Line 3, characters 23-28:
 3 | type _ choice = Left : label choice | Right : tag choice;;
                            ^^^^^
 Error: Unbound type constructor "label"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 0-19:
 1 | open CamlinternalOO;;
     ^^^^^^^^^^^^^^^^^^^

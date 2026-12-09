@@ -40,8 +40,7 @@ Error: Signature mismatch:
        The type "fpclass -> Stdlib.fpclass" is not compatible with the type
          "fpclass -> fpclass"
        Type "Stdlib.fpclass" is not compatible with type "fpclass"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 14-39:
 1 | module B: sig val f: fpclass -> fpclass end =
                   ^^^^^^^^^^^^^^^^^^^^^^^^^

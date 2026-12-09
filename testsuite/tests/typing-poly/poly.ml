@@ -921,14 +921,13 @@ let o = object (_ : 's)
   method private m =
     object (self: 's) method x = 3 method private m = self end
 end;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 11-60:
 4 | let f () = object method private n = 1 method m = {<>}#n end;;
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 15 [implicit-public-methods]: the following private methods were made
   public implicitly: "n".
-|}]
-[%%expect.error {|
+
 Line 5, characters 27-39:
 5 | let f () = object (self:c) method n = 1 method m = 2 end;;
                                ^^^^^^^^^^^^

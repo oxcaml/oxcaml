@@ -660,15 +660,14 @@ module type S17 = sig
   val i : ('a : value mod external_) -> 'a
 end
 
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 10-36:
 3 |   val i : ('a : value mod external_) -> 'a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `value mod external_'
   but was inferred to have kind `value mod immutable external_'.
-|}]
-[%%expect.error {|
+
 Line 3, characters 10-36:
 3 |   val i : ('a : value mod external_) -> 'a
               ^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -1001,14 +1000,13 @@ module type S35_fail = sig
   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
 end
 
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 34-44:
 4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
                                       ^^^^^^^^^^
 Warning 181 [imprecise-kind-annotation]: The type variable `'a'
   was annotated with kind `any' but was inferred to have kind `word'.
-|}]
-[%%expect.error {|
+
 Line 4, characters 34-52:
 4 |   external[@layout_poly] ignore : ('a : any) -> unit = "%ignore"
                                       ^^^^^^^^^^^^^^^^^^
@@ -1032,8 +1030,7 @@ Line 4, characters 36-37:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation any
        but was already implicitly annotated with word
-|}]
-[%%expect.warn {|
+
 Line 4, characters 12-23:
 4 |   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
                 ^^^^^^^^^^^

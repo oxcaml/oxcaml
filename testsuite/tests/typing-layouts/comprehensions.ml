@@ -24,8 +24,7 @@ Line 6, characters 23-30:
                            ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
-|}]
-[%%expect.warn {|
+
 Line 6, characters 46-47:
 6 | let unbox_array x = [| Float_u.of_float a for a in x |]
                                                   ^
@@ -41,8 +40,7 @@ Line 1, characters 21-28:
                          ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
-|}]
-[%%expect.warn {|
+
 Line 1, characters 44-45:
 1 | let box_array x = [| Float_u.to_float a for a in x |]
                                                 ^
@@ -60,8 +58,7 @@ Line 1, characters 21-28:
                          ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
-|}]
-[%%expect.warn {|
+
 Line 1, characters 44-45:
 1 | let unbox_list x = [ Float_u.of_float a for a in x ]
                                                 ^
@@ -77,8 +74,7 @@ Line 1, characters 19-26:
                        ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
-|}]
-[%%expect.warn {|
+
 Line 1, characters 42-43:
 1 | let box_list x = [ Float_u.to_float a for a in x ]
                                               ^

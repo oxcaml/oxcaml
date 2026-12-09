@@ -985,8 +985,7 @@ Line 1, characters 10-54:
 1 | class a = let x() = new a in let y = x() in object end;;
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of recursive class expression is not allowed
-|}]
-[%%expect.warn {|
+
 Line 1, characters 33-34:
 1 | class a = let x() = new a in let y = x() in object end;;
                                      ^
@@ -1002,8 +1001,7 @@ Line 2, characters 8-52:
 2 | and b = let x() = new a in let y = x() in object end;;
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of recursive class expression is not allowed
-|}]
-[%%expect.warn {|
+
 Line 2, characters 31-32:
 2 | and b = let x() = new a in let y = x() in object end;;
                                    ^

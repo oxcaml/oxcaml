@@ -36,8 +36,7 @@ Line 3, characters 6-7:
           ^
 Error: The types of variables bound by a 'let' in a class function
        must have layout value. Instead, v's type has layout float64.
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let v = f () in
           ^
@@ -367,8 +366,7 @@ Error: The value "x" has type "t_float64" but an expression was expected of type
          because of the definition of t_float64 at line 5, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the element type of array comprehension.
-|}]
-[%%expect.warn {|
+
 Line 1, characters 24-46:
 1 | let f (x : t_float64) = [| x for i = 0 to 1 |]
                             ^^^^^^^^^^^^^^^^^^^^^^

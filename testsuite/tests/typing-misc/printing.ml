@@ -124,8 +124,7 @@ Line 4, characters 26-27:
                               ^
 Error: The constant "0" has type "int" but an expression was expected of type
          "'a -> 'b"
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let x = foo () in
           ^

@@ -67,6 +67,9 @@ module File = struct
     phrase_table: phrase StrTbl.t;
     misc: phrase;
     kinds_present: Expect_kind.t list;
+    (* The errors and warnings of each item, in the order they came, with
+       what separates them from the previous ones *)
+    messages: (Expect_kind.t * string * string) list ref StrTbl.t;
   }
 
   let of_phrases phrases misc_exps =
@@ -91,7 +94,8 @@ module File = struct
         p.expectations |> List.map (fun (e : expectation) -> e.kind))
       |> List.sort_uniq compare
     in
-    { phrase_list; phrase_table; misc; kinds_present }
+    { phrase_list; phrase_table; misc; kinds_present;
+      messages = StrTbl.create 10 }
 
   let empty () = of_phrases [] []
 
@@ -111,6 +115,16 @@ module File = struct
   let add_text' ?(sep = "") (t : t) ~create ~tag ~kind txt_fn =
     let phrase =
       Option.value (StrTbl.find_opt t.phrase_table tag) ~default:t.misc
+    in
+    let txt_fn =
+      match (kind : Expect_kind.t) with
+      | Error | Warn ->
+         let txt = txt_fn () in
+         (match StrTbl.find_opt t.messages phrase.tag with
+          | Some l -> l := (kind, sep, txt) :: !l
+          | None -> StrTbl.add t.messages phrase.tag (ref [kind, sep, txt]));
+         fun () -> txt
+      | _ -> txt_fn
     in
     match List.find_opt (fun e -> e.kind = kind) phrase.expectations with
     | Some e ->
@@ -147,7 +161,26 @@ module File = struct
 
   let misc_failed = ref false
 
+  (* When an item's messages include an error, they all go in its
+     [[%%expect.error]], in the order they came, as in an expect test (and
+     its [[%%expect.warn]] is empty). *)
+  let single_blocks (t : t) =
+    t.phrase_list |> List.iter (fun (p : phrase) ->
+      match StrTbl.find_opt t.messages p.tag with
+      | Some l when List.exists (fun (k, _, _) -> k = Expect_kind.Error) !l ->
+         let body_rev =
+           List.mapi (fun i (_, sep, txt) ->
+             if i = List.length !l - 1 then txt else sep ^ txt) !l
+         in
+         p.expectations |> List.iter (fun (e : expectation) ->
+           match e.kind with
+           | Error -> e.body_rev <- body_rev
+           | Warn -> e.body_rev <- []
+           | _ -> ())
+      | _ -> ())
+
   let reassemble t original oc =
+    single_blocks t;
     let output_exps pos exps =
       let pos = ref pos in
       (* Existing expectations are replaced where they are, and what is

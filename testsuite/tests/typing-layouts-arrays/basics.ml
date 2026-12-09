@@ -285,8 +285,7 @@ Error: This constant has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
                               ^
@@ -309,8 +308,7 @@ Error: This constant has type "int32_u" but an expression was expected of type
          because it is the primitive type int32_u.
        But the layout of int32_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [| x |]; #42l in
                               ^
@@ -333,8 +331,7 @@ Error: This constant has type "int64_u" but an expression was expected of type
          because it is the primitive type int64_u.
        But the layout of int64_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [| x |]; #42L in
                               ^
@@ -357,8 +354,7 @@ Error: This constant has type "nativeint_u"
          because it is the primitive type nativeint_u.
        But the layout of nativeint_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [| x |]; #42n in
                               ^
@@ -381,8 +377,7 @@ Error: This constant has type "float32_u"
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout
          because it's the type of an array element.
-|}]
-[%%expect.warn {|
+
 Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
                               ^

@@ -1589,13 +1589,12 @@ Error:
 (* Test 36: Disallow non-representable statements *)
 
 let () = (assert false : t_any); ()
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 9-31:
 1 | let () = (assert false : t_any); ()
              ^^^^^^^^^^^^^^^^^^^^^^
 Warning 10 [non-unit-statement]: this expression should have type unit.
-|}]
-[%%expect.error {|
+
 Line 1, characters 10-22:
 1 | let () = (assert false : t_any); ()
               ^^^^^^^^^^^^
@@ -1611,13 +1610,12 @@ Error: This expression has type "t_any" but an expression was expected of type
 |}]
 
 let () = while false do (assert false : t_any); done
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 24-46:
 1 | let () = while false do (assert false : t_any); done
                             ^^^^^^^^^^^^^^^^^^^^^^
 Warning 10 [non-unit-statement]: this expression should have type unit.
-|}]
-[%%expect.error {|
+
 Line 1, characters 25-37:
 1 | let () = while false do (assert false : t_any); done
                              ^^^^^^^^^^^^
@@ -1633,13 +1631,12 @@ Error: This expression has type "t_any" but an expression was expected of type
 |}]
 
 let () = for i = 0 to 0 do (assert false : t_any); done
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 27-49:
 1 | let () = for i = 0 to 0 do (assert false : t_any); done
                                ^^^^^^^^^^^^^^^^^^^^^^
 Warning 10 [non-unit-statement]: this expression should have type unit.
-|}]
-[%%expect.error {|
+
 Line 1, characters 28-40:
 1 | let () = for i = 0 to 0 do (assert false : t_any); done
                                 ^^^^^^^^^^^^

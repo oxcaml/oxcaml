@@ -87,13 +87,18 @@ module F1 = struct
   open M1
   let f r = match r with {x; y} -> y + y
 end;; (* fails *)
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 25-31:
 3 |   let f r = match r with {x; y} -> y + y
                              ^^^^^^
 Warning 41 [ambiguous-name]: these field labels belong to several types:
     "M1.u" "M1.t".
   The first one was selected. Please disambiguate if this is wrong.
+
+Line 3, characters 35-36:
+3 |   let f r = match r with {x; y} -> y + y
+                                       ^
+Error: The value "y" has type "bool" but an expression was expected of type "int"
 
 Line 3, characters 6-7:
 3 |   let f r = match r with {x; y} -> y + y
@@ -104,12 +109,6 @@ Line 3, characters 26-27:
 3 |   let f r = match r with {x; y} -> y + y
                               ^
 Warning 27 [unused-var-strict]: unused variable "x".
-|}]
-[%%expect.error {|
-Line 3, characters 35-36:
-3 |   let f r = match r with {x; y} -> y + y
-                                       ^
-Error: The value "y" has type "bool" but an expression was expected of type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -408,12 +407,17 @@ module F3 = struct
   open M
   let r = {x=true;z='z'}
 end;; (* fail for missing label *)
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 11-12:
 3 |   let r = {x=true;z='z'}
                ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 3, characters 10-24:
+3 |   let r = {x=true;z='z'}
+              ^^^^^^^^^^^^^^
+Error: Some record fields are undefined: "y"
 
 Line 2, characters 2-8:
 2 |   open M
@@ -424,12 +428,6 @@ Line 3, characters 6-7:
 3 |   let r = {x=true;z='z'}
           ^
 Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.error {|
-Line 3, characters 10-24:
-3 |   let r = {x=true;z='z'}
-              ^^^^^^^^^^^^^^
-Error: Some record fields are undefined: "y"
 |}]
 [%%expect.type {|
 |}]
@@ -474,8 +472,7 @@ Line 4, characters 22-23:
                           ^
 Error: This record expression is expected to have type "bar"
        There is no field "y" within type "bar"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 2-27:
 2 |   type foo = {x:int; y:int}
       ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -520,8 +517,7 @@ Line 1, characters 19-22:
                        ^^^
 Error: The record field "N.y" belongs to the type "N.bar"
        but is mixed here with fields of type "M.foo"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-5:
 1 | let r = { M.x = 3; N.y = 4; };; (* error: different definitions *)
         ^
@@ -545,7 +541,7 @@ module NM :
   end
 |}]
 let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 8-28:
 1 | let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
             ^^^^^^^^^^^^^^^^^^^^
@@ -558,17 +554,16 @@ Line 1, characters 8-28:
 Warning 41 [ambiguous-name]: "y" belongs to several types: "NM.foo" "NM.bar".
   The first one was selected. Please disambiguate if this is wrong.
 
-Line 1, characters 4-5:
-1 | let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
-        ^
-Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.error {|
 Line 1, characters 19-23:
 1 | let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
                        ^^^^
 Error: The record field "NM.y" belongs to the type "NM.foo" = "M.foo"
        but is mixed here with fields of type "MN.bar" = "N.bar"
+
+Line 1, characters 4-5:
+1 | let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "r".
 |}]
 [%%expect.type {|
 |}]
@@ -623,24 +618,23 @@ module F5 = struct
   open M
   let f r = ignore (r: foo); {r with x = 2; z = 3}
 end;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 37-38:
 3 |   let f r = ignore (r: foo); {r with x = 2; z = 3}
                                          ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 3, characters 6-7:
-3 |   let f r = ignore (r: foo); {r with x = 2; z = 3}
-          ^
-Warning 32 [unused-value-declaration]: unused value "f".
-|}]
-[%%expect.error {|
 Line 3, characters 44-45:
 3 |   let f r = ignore (r: foo); {r with x = 2; z = 3}
                                                 ^
 Error: This record expression is expected to have type "M.foo"
        There is no field "z" within type "M.foo"
+
+Line 3, characters 6-7:
+3 |   let f r = ignore (r: foo); {r with x = 2; z = 3}
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 |}]
@@ -671,24 +665,23 @@ module F6 = struct
   open M
   let f r = ignore (r: foo); { r with x = 3; a = 4 }
 end;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 38-39:
 3 |   let f r = ignore (r: foo); { r with x = 3; a = 4 }
                                           ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 3, characters 6-7:
-3 |   let f r = ignore (r: foo); { r with x = 3; a = 4 }
-          ^
-Warning 32 [unused-value-declaration]: unused value "f".
-|}]
-[%%expect.error {|
 Line 3, characters 45-46:
 3 |   let f r = ignore (r: foo); { r with x = 3; a = 4 }
                                                  ^
 Error: This record expression is expected to have type "M.foo"
        There is no field "a" within type "M.foo"
+
+Line 3, characters 6-7:
+3 |   let f r = ignore (r: foo); { r with x = 3; a = 4 }
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 |}]
@@ -697,7 +690,7 @@ module F7 = struct
   let r = {x=1; y=2}
   let r: other = {x=1; y=2}
 end;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 11-12:
 3 |   let r = {x=1; y=2}
                ^
@@ -710,6 +703,12 @@ Line 3, characters 16-17:
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
+Line 4, characters 18-19:
+4 |   let r: other = {x=1; y=2}
+                      ^
+Error: This record expression is expected to have type "M.other"
+       There is no field "x" within type "M.other"
+
 Line 3, characters 6-7:
 3 |   let r = {x=1; y=2}
           ^
@@ -719,13 +718,6 @@ Line 4, characters 6-7:
 4 |   let r: other = {x=1; y=2}
           ^
 Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.error {|
-Line 4, characters 18-19:
-4 |   let r: other = {x=1; y=2}
-                      ^
-Error: This record expression is expected to have type "M.other"
-       There is no field "x" within type "M.other"
 |}]
 [%%expect.type {|
 |}]
@@ -743,8 +735,7 @@ Line 1, characters 20-23:
                         ^^^
 Error: The field "A.x" belongs to the record type "A.t"
        but a field was expected belonging to the record type "B.t"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-5:
 1 | let f (r : B.t) = r.A.x;; (* fail *)
         ^
@@ -766,8 +757,7 @@ Line 3, characters 19-22:
 Error: This record expression is expected to have type "t"
        There is no field "yyz" within type "t"
 Hint:       Did you mean "yyy"?
-|}]
-[%%expect.warn {|
+
 Line 2, characters 12-18:
 2 |   type t = {x:int; yyy:int}
                 ^^^^^^
@@ -964,8 +954,7 @@ Line 5, characters 12-15:
                 ^^^
 Error: The field "M.x" belongs to the record type "M.t"
        but a field was expected belonging to the record type "u"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 2-26:
 2 |   type t = { x:int; y:int}
       ^^^^^^^^^^^^^^^^^^^^^^^^

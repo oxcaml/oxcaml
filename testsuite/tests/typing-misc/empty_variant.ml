@@ -59,14 +59,13 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 type nothing = |
 type 'b t = A | B of 'b | C
 let g (x:nothing t) = match x with A -> ()
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 22-42:
 3 | let g (x:nothing t) = match x with A -> ()
                           ^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "C"
-|}]
-[%%expect.error {|
+
 Line 2, characters 0-27:
 2 | type 'b t = A | B of 'b | C
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^

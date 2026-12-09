@@ -29,8 +29,7 @@ Line 1, characters 12-27:
 1 | let rec x = let y = () in x;;
                 ^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 16-17:
 1 | let rec x = let y = () in x;;
                     ^

@@ -934,8 +934,7 @@ Line 3, characters 16-17:
 Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in an object (at lines 2-4, characters 10-5).
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let o = object
           ^
@@ -976,8 +975,7 @@ Line 3, characters 13-14:
 Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in an object (at lines 2-4, characters 10-5).
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let o = object
           ^
@@ -999,8 +997,7 @@ Line 4, characters 10-11:
 4 |       let y = x in
               ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 4, characters 10-11:
 4 |       let y = x in
               ^
@@ -1046,8 +1043,7 @@ Line 5, characters 15-16:
 Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in a class (at lines 4-6, characters 10-29).
-|}]
-[%%expect.warn {|
+
 Line 5, characters 10-11:
 5 |       let y = !x in
               ^
@@ -1105,8 +1101,7 @@ Line 3, characters 31-32:
 Error: The value "x" is "local" to the parent region
        but is expected to be "global"
          because it is used in an object (at lines 2-4, characters 10-5).
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let o = object
           ^
@@ -1144,8 +1139,7 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is contained (via constructor "::") in the value at line 3, characters 14-20
          which is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 10-11:
 3 |   let rec g = x :: g in
               ^

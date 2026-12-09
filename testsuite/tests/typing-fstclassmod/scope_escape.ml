@@ -23,8 +23,7 @@ Lines 6-9, characters 2-22:
 9 |     with type t = M.t)
 Error: This expression has type "(module S with type t = M.t)"
        but an expression was expected of type "(module S)"
-|}]
-[%%expect.warn {|
+
 Line 5, characters 16-17:
 5 | let rec (module M : S) =
                     ^
@@ -58,8 +57,7 @@ Lines 2-6, characters 2-22:
 Error: This expression has type "(module S with type t = A.t)"
        but an expression was expected of type "'a"
        The type constructor "A.t" would escape its scope
-|}]
-[%%expect.warn {|
+
 Line 1, characters 8-9:
 1 | let rec k =
             ^

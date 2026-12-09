@@ -19,19 +19,13 @@ Error: Unbound module "Stdlib_upstream_compatible"
 (* Needs a string payload *)
 
 let f (v: float#): ((_ : value)[@error_message]) = v
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 31-47:
 1 | let f (v: float#): ((_ : value)[@error_message]) = v
                                    ^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "error_message".
   error_message attribute expects a string argument
 
-Line 1, characters 33-46:
-1 | let f (v: float#): ((_ : value)[@error_message]) = v
-                                     ^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
-|}]
-[%%expect.error {|
 Line 1, characters 51-52:
 1 | let f (v: float#): ((_ : value)[@error_message]) = v
                                                        ^
@@ -41,24 +35,23 @@ Error: The value "v" has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because of the annotation on the wildcard _ at line 1, characters 20-31.
+
+Line 1, characters 33-46:
+1 | let f (v: float#): ((_ : value)[@error_message]) = v
+                                     ^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 |}]
 
 let f (v: float#): ((_ : value)[@error_message 1]) = v
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 31-49:
 1 | let f (v: float#): ((_ : value)[@error_message 1]) = v
                                    ^^^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "error_message".
   error_message attribute expects a string argument
 
-Line 1, characters 33-46:
-1 | let f (v: float#): ((_ : value)[@error_message 1]) = v
-                                     ^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
-|}]
-[%%expect.error {|
 Line 1, characters 53-54:
 1 | let f (v: float#): ((_ : value)[@error_message 1]) = v
                                                          ^
@@ -68,6 +61,11 @@ Error: The value "v" has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because of the annotation on the wildcard _ at line 1, characters 20-31.
+
+Line 1, characters 33-46:
+1 | let f (v: float#): ((_ : value)[@error_message 1]) = v
+                                     ^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 |}]
@@ -193,23 +191,22 @@ Error: Bad layout annotation:
 
 (* Needs a string body *)
 let f (x : bool) = (x : int)[@error_message]
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 28-44:
 1 | let f (x : bool) = (x : int)[@error_message]
                                 ^^^^^^^^^^^^^^^^
 Warning 47 [attribute-payload]: illegal payload for attribute "error_message".
   error_message attribute expects a string argument
 
-Line 1, characters 30-43:
-1 | let f (x : bool) = (x : int)[@error_message]
-                                  ^^^^^^^^^^^^^
-Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
-|}]
-[%%expect.error {|
 Line 1, characters 20-21:
 1 | let f (x : bool) = (x : int)[@error_message]
                         ^
 Error: The value "x" has type "bool" but an expression was expected of type "int"
+
+Line 1, characters 30-43:
+1 | let f (x : bool) = (x : int)[@error_message]
+                                  ^^^^^^^^^^^^^
+Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
 |}]
 [%%expect.type {|
 |}]
@@ -222,8 +219,7 @@ Line 1, characters 20-21:
                         ^
 Error: The value "x" has type "bool" but an expression was expected of type "int"
        A
-|}]
-[%%expect.warn {|
+
 Line 1, characters 50-63:
 1 | let f (x : bool) = (x : int)[@error_message "A"][@error_message "B"]
                                                       ^^^^^^^^^^^^^

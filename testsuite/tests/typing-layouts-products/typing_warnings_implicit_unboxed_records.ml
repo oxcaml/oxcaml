@@ -181,13 +181,18 @@ module F1 = struct
   open M1
   let f r = match r with #{x; y} -> y + y
 end;; (* fails *)
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 25-32:
 3 |   let f r = match r with #{x; y} -> y + y
                              ^^^^^^^
 Warning 41 [ambiguous-name]: these field labels belong to several types:
     "M1.u#" "M1.t#".
   The first one was selected. Please disambiguate if this is wrong.
+
+Line 3, characters 36-37:
+3 |   let f r = match r with #{x; y} -> y + y
+                                        ^
+Error: The value "y" has type "bool" but an expression was expected of type "int"
 
 Line 3, characters 6-7:
 3 |   let f r = match r with #{x; y} -> y + y
@@ -198,12 +203,6 @@ Line 3, characters 27-28:
 3 |   let f r = match r with #{x; y} -> y + y
                                ^
 Warning 27 [unused-var-strict]: unused variable "x".
-|}]
-[%%expect.error {|
-Line 3, characters 36-37:
-3 |   let f r = match r with #{x; y} -> y + y
-                                        ^
-Error: The value "y" has type "bool" but an expression was expected of type "int"
 |}]
 [%%expect.type {|
 |}]
@@ -502,12 +501,17 @@ module F3 = struct
   open M
   let r = #{x=true;z='z'}
 end;; (* fail for missing label *)
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 12-13:
 3 |   let r = #{x=true;z='z'}
                 ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
+
+Line 3, characters 10-25:
+3 |   let r = #{x=true;z='z'}
+              ^^^^^^^^^^^^^^^
+Error: Some unboxed record fields are undefined: "y"
 
 Line 2, characters 2-8:
 2 |   open M
@@ -518,12 +522,6 @@ Line 3, characters 6-7:
 3 |   let r = #{x=true;z='z'}
           ^
 Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.error {|
-Line 3, characters 10-25:
-3 |   let r = #{x=true;z='z'}
-              ^^^^^^^^^^^^^^^
-Error: Some unboxed record fields are undefined: "y"
 |}]
 [%%expect.type {|
 |}]
@@ -568,8 +566,7 @@ Line 4, characters 16-27:
                     ^^^^^^^^^^^
 Error: This unboxed record expression should be boxed instead,
        the expected type is "bar"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 2-27:
 2 |   type foo = {x:int; y:int}
       ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -613,8 +610,7 @@ Line 1, characters 20-23:
                         ^^^
 Error: The unboxed record field "N.y" belongs to the type "N.bar#"
        but is mixed here with fields of type "M.foo#"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-5:
 1 | let r = #{ M.x = 3; N.y = 4; };; (* error: different definitions *)
         ^
@@ -638,7 +634,7 @@ module NM :
   end
 |}]
 let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 8-29:
 1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
             ^^^^^^^^^^^^^^^^^^^^^
@@ -651,17 +647,16 @@ Line 1, characters 8-29:
 Warning 41 [ambiguous-name]: "y" belongs to several types: "NM.foo#" "NM.bar#".
   The first one was selected. Please disambiguate if this is wrong.
 
-Line 1, characters 4-5:
-1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
-        ^
-Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.error {|
 Line 1, characters 20-24:
 1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
                         ^^^^
 Error: The unboxed record field "NM.y" belongs to the type "NM.foo#" = "M.foo#"
        but is mixed here with fields of type "MN.bar#" = "N.bar#"
+
+Line 1, characters 4-5:
+1 | let r = #{MN.x = 3; NM.y = 4};; (* error: type would change with order *)
+        ^
+Warning 32 [unused-value-declaration]: unused value "r".
 |}]
 [%%expect.type {|
 |}]
@@ -716,24 +711,23 @@ module F5 = struct
   open M
   let f r = ignore_product (r: foo#); #{r with x = 2; z = 3}
 end;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 47-48:
 3 |   let f r = ignore_product (r: foo#); #{r with x = 2; z = 3}
                                                    ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 3, characters 6-7:
-3 |   let f r = ignore_product (r: foo#); #{r with x = 2; z = 3}
-          ^
-Warning 32 [unused-value-declaration]: unused value "f".
-|}]
-[%%expect.error {|
 Line 3, characters 54-55:
 3 |   let f r = ignore_product (r: foo#); #{r with x = 2; z = 3}
                                                           ^
 Error: This unboxed record expression is expected to have type "M.foo#"
        There is no unboxed record field "z" within type "M.foo#"
+
+Line 3, characters 6-7:
+3 |   let f r = ignore_product (r: foo#); #{r with x = 2; z = 3}
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 |}]
@@ -764,24 +758,23 @@ module F6 = struct
   open M
   let f r = ignore_product (r: foo#); #{ r with x = 3; a = 4 }
 end;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 48-49:
 3 |   let f r = ignore_product (r: foo#); #{ r with x = 3; a = 4 }
                                                     ^
 Warning 42 [disambiguated-name]: this use of "x" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
-Line 3, characters 6-7:
-3 |   let f r = ignore_product (r: foo#); #{ r with x = 3; a = 4 }
-          ^
-Warning 32 [unused-value-declaration]: unused value "f".
-|}]
-[%%expect.error {|
 Line 3, characters 55-56:
 3 |   let f r = ignore_product (r: foo#); #{ r with x = 3; a = 4 }
                                                            ^
 Error: This unboxed record expression is expected to have type "M.foo#"
        There is no unboxed record field "a" within type "M.foo#"
+
+Line 3, characters 6-7:
+3 |   let f r = ignore_product (r: foo#); #{ r with x = 3; a = 4 }
+          ^
+Warning 32 [unused-value-declaration]: unused value "f".
 |}]
 [%%expect.type {|
 |}]
@@ -790,7 +783,7 @@ module F7 = struct
   let r () = #{x=1; y=2}
   let r () : other# = #{x=1; y=2}
 end;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 3, characters 15-16:
 3 |   let r () = #{x=1; y=2}
                    ^
@@ -803,6 +796,12 @@ Line 3, characters 20-21:
 Warning 42 [disambiguated-name]: this use of "y" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 
+Line 4, characters 24-25:
+4 |   let r () : other# = #{x=1; y=2}
+                            ^
+Error: This unboxed record expression is expected to have type "M.other#"
+       There is no unboxed record field "x" within type "M.other#"
+
 Line 3, characters 6-7:
 3 |   let r () = #{x=1; y=2}
           ^
@@ -812,13 +811,6 @@ Line 4, characters 6-7:
 4 |   let r () : other# = #{x=1; y=2}
           ^
 Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.error {|
-Line 4, characters 24-25:
-4 |   let r () : other# = #{x=1; y=2}
-                            ^
-Error: This unboxed record expression is expected to have type "M.other#"
-       There is no unboxed record field "x" within type "M.other#"
 |}]
 [%%expect.type {|
 |}]
@@ -837,8 +829,7 @@ Line 1, characters 22-25:
 Error: The unboxed record field "A.x" belongs to the unboxed record type "A.t#"
        but a unboxed record field was expected belonging to the unboxed record type
          "B.t#"
-|}]
-[%%expect.warn {|
+
 Line 1, characters 4-5:
 1 | let f (r : B.t#) = r.#A.x;; (* fail *)
         ^
@@ -859,8 +850,7 @@ Line 3, characters 15-26:
                    ^^^^^^^^^^^
 Error: This boxed record expression should be unboxed instead,
        the expected type is "t#"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 12-18:
 2 |   type t = {x:int; yyy:int}
                 ^^^^^^
@@ -1008,8 +998,7 @@ Line 5, characters 13-16:
 Error: The unboxed record field "M.x" belongs to the unboxed record type "M.t#"
        but a unboxed record field was expected belonging to the unboxed record type
          "u#"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 2-26:
 2 |   type t = { x:int; y:int}
       ^^^^^^^^^^^^^^^^^^^^^^^^

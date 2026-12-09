@@ -223,8 +223,7 @@ Line 3, characters 8-15:
 3 |   match perform Need_unit with
             ^^^^^^^
 Error: Unbound value "perform"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 7-8:
 2 |   let (r @ local) = ref 0 in
            ^
@@ -247,8 +246,7 @@ Line 3, characters 8-15:
 3 |   match perform Need_unit with
             ^^^^^^^
 Error: Unbound value "perform"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 7-8:
 2 |   let (r @ local) = ref 0 in
            ^
@@ -322,8 +320,7 @@ Line 4, characters 4-11:
 4 |     perform Need_unit;
         ^^^^^^^
 Error: Unbound value "perform"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 7-8:
 2 |   let (r @ local) = ref 0 in
            ^
@@ -609,8 +606,7 @@ Line 3, characters 8-15:
 3 |   match perform Need_unit with
             ^^^^^^^
 Error: Unbound value "perform"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let r = ref 7 in
           ^
@@ -649,8 +645,7 @@ Line 4, characters 4-11:
 4 |     perform Need_unit;
         ^^^^^^^
 Error: Unbound value "perform"
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let r = ref 9 in
           ^
@@ -713,8 +708,7 @@ Error: The pattern match with effect cases is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 1-7, characters 51-6
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let g () =
           ^

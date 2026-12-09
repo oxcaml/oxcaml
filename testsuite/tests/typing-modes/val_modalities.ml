@@ -1054,8 +1054,7 @@ Error: The value "f" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 3-5, characters 23-6
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 7-10:
 3 |   let (foo @ portable) () =
            ^^^
@@ -1201,8 +1200,7 @@ Error: The value "M.baz" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let k = (module M : Func_nonportable) in
           ^
@@ -1227,8 +1225,7 @@ Error: The module "M" is "local"
        but is expected to be "global"
          because it is used inside the function at lines 3-4, characters 21-22
          which is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 7-10:
 3 |   let (foo @ global) () =
            ^^^
@@ -1253,8 +1250,7 @@ Error: The module "M" is "local"
        but is expected to be "global"
          because it is used inside the function at lines 3-4, characters 21-22
          which is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 7-10:
 3 |   let (foo @ global) () =
            ^^^
@@ -1320,8 +1316,7 @@ Error: The module "M_Func_portable'" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 2-4, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let k = (module M_Func_portable' : Func_portable) in
           ^
@@ -1347,8 +1342,7 @@ Error: The module "M_Func_portable'" is "local"
        but is expected to be "global"
          because it is used inside the function at lines 3-5, characters 21-5
          which is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 7-10:
 3 |   let (bar @ global) () =
            ^^^
@@ -1374,8 +1368,7 @@ Error: The value "M'.M.baz" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let k = (module M' : Module) in
           ^
@@ -1408,8 +1401,7 @@ Error: The module "F" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 3-5, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 4, characters 6-7:
 4 |   let k = (module F : F) in
           ^
@@ -1449,8 +1441,7 @@ Error: The class "M.cla" is "nonportable"
        However, the class "M.cla" highlighted is expected to be "portable"
          because it is used inside the function at lines 1-3, characters 21-3
          which is expected to be "portable".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-7:
 2 |   let k = (module M : Class) in
           ^

@@ -86,8 +86,7 @@ Error: The value "k" is "unforkable"
        but is expected to be "forkable"
          because it is used inside the function at line 2, characters 33-47
          which is expected to be "forkable".
-|}]
-[%%expect.warn {|
+
 Line 2, characters 6-13:
 2 |   let closure @ local forkable = fun () -> k () in
           ^^^^^^^

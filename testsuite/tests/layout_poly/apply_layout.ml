@@ -222,8 +222,7 @@ Line 3, characters 18-19:
 3 |   let mutable g = f in
                       ^
 Error: Unbound value "f"
-|}]
-[%%expect.warn {|
+
 Line 3, characters 14-15:
 3 |   let mutable g = f in
                   ^

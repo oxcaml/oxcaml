@@ -14,14 +14,13 @@ type ('a : any) t = V : 'a t | B : ('a : bits64). 'a t
    of [V], yet a caller could pass [B], causing a segfault during the function
    call before a match error can be raised. *)
 let f : type (a : any). a t -> a -> unit -> a = fun V x () -> x
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 52-53:
 1 | let f : type (a : any). a t -> a -> unit -> a = fun V x () -> x
                                                         ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "B"
-|}]
-[%%expect.error {|
+
 Line 1, characters 54-55:
 1 | let f : type (a : any). a t -> a -> unit -> a = fun V x () -> x
                                                           ^
@@ -40,14 +39,13 @@ type ('a : any) isf = Yes : (int -> int) isf | No : ('a : bits64) isf
 
 let g : type (a : any). a isf -> a -> unit -> (int -> int) =
   fun Yes x () -> x
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 6-9:
 4 |   fun Yes x () -> x
           ^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "No"
-|}]
-[%%expect.error {|
+
 Line 4, characters 10-11:
 4 |   fun Yes x () -> x
               ^
@@ -62,14 +60,13 @@ type ('a : any) isf = Yes : (int -> int) isf | No : ('a : bits64). 'a isf
 
 (* The result sort is part of the calling convention for the same reason. *)
 let f_ret : type (a : any). a t -> unit -> a = fun V () -> assert false
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 51-52:
 1 | let f_ret : type (a : any). a t -> unit -> a = fun V () -> assert false
                                                        ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "B"
-|}]
-[%%expect.error {|
+
 Line 1, characters 53-71:
 1 | let f_ret : type (a : any). a t -> unit -> a = fun V () -> assert false
                                                          ^^^^^^^^^^^^^^^^^^
@@ -85,14 +82,13 @@ Error: This function's result has type a,
    so their argument and result sorts are part of the calling convention
    too. *)
 let f_cases : type (a : any). a t -> a -> a = fun V -> function x -> x
-[%%expect.warn {|
+[%%expect.error {|
 Line 1, characters 50-51:
 1 | let f_cases : type (a : any). a t -> a -> a = fun V -> function x -> x
                                                       ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "B"
-|}]
-[%%expect.error {|
+
 Line 1, characters 55-70:
 1 | let f_cases : type (a : any). a t -> a -> a = fun V -> function x -> x
                                                            ^^^^^^^^^^^^^^^
@@ -201,14 +197,13 @@ type ('x : any, 'y : any) eq = Refl : ('z : any). ('z, 'z) eq
 
 let f_eq : type (a : any) (b : any). a tv -> (a, b) eq -> b -> unit -> unit =
   fun Val Refl x () -> ()
-[%%expect.warn {|
+[%%expect.error {|
 Line 5, characters 6-9:
 5 |   fun Val Refl x () -> ()
           ^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "B64"
-|}]
-[%%expect.error {|
+
 Line 5, characters 15-16:
 5 |   fun Val Refl x () -> ()
                    ^
@@ -227,14 +222,13 @@ type ('x : any, 'y : any) eq = Refl : ('z : any). ('z, 'z) eq
    enclosing partial match's. *)
 let partial_then_total : type a (b : any). a v -> b s -> b -> unit =
   fun A I _x -> ()
-[%%expect.warn {|
+[%%expect.error {|
 Line 2, characters 6-7:
 2 |   fun A I _x -> ()
           ^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "C"
-|}]
-[%%expect.error {|
+
 Line 2, characters 10-12:
 2 |   fun A I _x -> ()
               ^^

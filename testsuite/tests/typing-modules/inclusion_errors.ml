@@ -2079,13 +2079,12 @@ module Label2 : sig
 end = struct
   let f ?x = ()
 end
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 9-10:
 4 |   let f ?x = ()
              ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-|}]
-[%%expect.error {|
+
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f ?x = ()
@@ -2112,13 +2111,12 @@ module Label3 : sig
 end = struct
   let f ?x = ()
 end
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 9-10:
 4 |   let f ?x = ()
              ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-|}]
-[%%expect.error {|
+
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f ?x = ()
@@ -2144,13 +2142,12 @@ module Label4 : sig
 end = struct
   let f ?y = ()
 end
-[%%expect.warn {|
+[%%expect.error {|
 Line 4, characters 9-10:
 4 |   let f ?y = ()
              ^
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-|}]
-[%%expect.error {|
+
 Lines 3-5, characters 6-3:
 3 | ......struct
 4 |   let f ?y = ()

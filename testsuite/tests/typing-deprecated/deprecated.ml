@@ -579,13 +579,12 @@ module X = struct
   [@@@ocaml.ppwarning "Pp warning2!"]
 end
 ;;
-[%%expect.warn {|
+[%%expect.error {|
 Line 8, characters 22-36:
 8 |   [@@@ocaml.ppwarning "Pp warning2!"]
                           ^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning2!
-|}]
-[%%expect.error {|
+
 Lines 1-9, characters 0-3:
 1 | module X = struct
 2 |   [@@@ocaml.warning "-22"]

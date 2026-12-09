@@ -190,8 +190,7 @@ Line 3, characters 14-15:
 3 |   let y = foo x in
                   ^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.warn {|
+
 Line 3, characters 6-7:
 3 |   let y = foo x in
           ^

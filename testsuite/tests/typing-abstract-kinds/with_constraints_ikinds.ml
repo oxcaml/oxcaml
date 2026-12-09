@@ -519,8 +519,7 @@ Line 11, characters 18-29:
   Definition of kind "k/1"
 Line 2, characters 2-9:
   Definition of kind "k/2"
-|}]
-[%%expect.warn {|
+
 Line 6, characters 4-19:
 6 |     kind_ k = value
         ^^^^^^^^^^^^^^^
@@ -626,8 +625,7 @@ Error: This "with" constraint on "M2.k" makes the applicative functor
        type "Id(M2).k" ill-typed in the constrained signature:
        Modules do not match: sig end is not included in sig kind_ k end
        The kind "k" is required but not provided
-|}]
-[%%expect.warn {|
+
 Line 3, characters 21-39:
 3 |   module rec M : sig kind_ k = Id(M2).k end
                          ^^^^^^^^^^^^^^^^^^

@@ -109,8 +109,7 @@ Error: This constructor has type "[< inkind > `Nonlink ] inline_t"
        is not compatible with type "a" = "[< `Link | `Nonlink ]"
        The second variant type is bound to "$'a",
        it may not allow the tag(s) "`Nonlink"
-|}]
-[%%expect.warn {|
+
 Line 4, characters 8-15:
 4 | let rec process : type a. a linkp2 -> ast_t -> a inline_t =
             ^^^^^^^

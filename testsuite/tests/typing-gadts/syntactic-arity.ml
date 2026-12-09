@@ -110,14 +110,13 @@ val ok :
 let bad : type a. (a, int -> int) eq_or_not -> a =
   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
 
-[%%expect.warn {|
+[%%expect.error {|
 Line 2, characters 6-38:
 2 |   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Neq"
-|}]
-[%%expect.error {|
+
 Line 2, characters 2-49:
 2 |   fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
