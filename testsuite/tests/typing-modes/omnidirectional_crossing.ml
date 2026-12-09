@@ -283,3 +283,29 @@ Line 12, characters 8-9:
              ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
+
+module M : sig
+  val f : local_ 'a -> local_ 'b -> unit
+end = struct
+  let f : 'a -> 'b -> unit = fun _ _ -> ()
+end
+
+[%%expect {|
+Lines 3-5, characters 6-3:
+3 | ......struct
+4 |   let f : 'a -> 'b -> unit = fun _ _ -> ()
+5 | end
+Error: Signature mismatch:
+       Modules do not match:
+         sig val f : 'a -> 'b -> unit end
+       is not included in
+         sig val f : 'a @ local -> 'b @ local -> unit end
+       Values do not match:
+         val f : 'a -> 'b -> unit
+       is not included in
+         val f : 'a @ local -> 'b @ local -> unit
+       The type "'a -> 'b -> unit" is not compatible with the type
+         "'a @ local -> 'b @ local -> unit"
+       The argument mode was expected to be "global"
+       because it crosses with something but is "local"
+|}]
