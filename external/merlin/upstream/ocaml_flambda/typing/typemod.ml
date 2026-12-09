@@ -1291,12 +1291,16 @@ module Merge = struct
       | Sig_modtype(id, mtd, priv)
         when Ident.name id = s ->
           (* Check for equivalence if the previous module type was not
-             abstract. In approximation mode, the check is ignored *)
+             abstract, and that an abstract one is instantiated by a small
+             module type. In approximation mode, the checks are ignored *)
           let () = match mtd.mtd_type, approx with
             | Some previous_mty, false ->
                 let sig_env = Env.add_signature sg_for_env sig_env in
                 Includemod.check_modtype_equiv ~loc sig_env id previous_mty mty
-            | _, _ -> ()
+            | None, false ->
+                let sig_env = Env.add_signature sg_for_env sig_env in
+                Includemod.check_modtype_instantiation sig_env id mty
+            | _, true -> ()
           in
           (* Create replacement item *)
           let new_item =
