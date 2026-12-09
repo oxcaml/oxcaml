@@ -55,12 +55,12 @@ example
         Oxbow.Extracted.Downstream.interface := by simp
 
 @[simp]
-abbrev expectedRelation : PER Value :=
+abbrev expectedRelation {Step} [S : StepRelation Step] : PER Value :=
   Oxbow.Extracted.Downstream.dependencies.enforceModularityAndPartialEquivalence
     fun refinedSignatures =>
       let context := refinedSignatures.reverse
       let even := context.getDependencyCompilationUnit! "Even"
-      let { constructor := even_t, .. } := even.getTypeConstructor! 0
+      let { constructor := even_t, .. } := @even.getTypeConstructor! Step S 0 [] context
       PER.moduleRuntimeBlock
         (PER.cons
           (PER.option (even_t.instantiatedWithArguments! []).val)
@@ -72,7 +72,26 @@ abbrev actualRelation {Step} [S : StepRelation Step] : PER Value :=
       @refinedInterface.structuralRelation! Step S refinedSignatures.reverse)
 
 example {Step} [S : StepRelation Step]
-    : @actualRelation Step S = @expectedRelation := by simp
+    : @actualRelation Step S = @expectedRelation Step S := by
+  unfold actualRelation expectedRelation List.enforceModularityAndPartialEquivalence
+  congr 1
+  funext signatures valid
+  iterate 12 cases valid; rename_i _ _ _ valid
+  cases valid with | @cons even _ evenValid _ _ tailValid =>
+  cases tailValid
+  obtain ⟨name, sig⟩ := even
+  obtain ⟨rfl, refines⟩ := evenValid
+  cases sig with simp at refines | signature absent present =>
+  obtain ⟨absentValid, _⟩ := refines
+  cases absent with simp at absentValid | cons first rest =>
+  obtain ⟨firstValid, _⟩ := absentValid
+  cases first with simp at firstValid | typeDecl decl =>
+  obtain ⟨params, manifest⟩ := decl
+  cases params with simp at firstValid | nil =>
+  cases manifest with simp at firstValid | abstract layout ctor =>
+  simp [List.reverse, List.reverseAux]
+  rw [ModuleType.getTypeConstructorInScope?.eq_1]
+  rfl
 
 abbrev evenTLayout : Layout :=
   .value { nonNull := .generalValue, nullability := .nonNull }

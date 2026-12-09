@@ -588,6 +588,11 @@ and Type : sig
     | Abstract of
         { layout : Layout.parameter
         }
+    | Variant of
+        { layout : Layout.parameter
+        ; n_constants : int
+        ; block_fields : t list list
+        }
     | Manifest of
         { definition : t
         }

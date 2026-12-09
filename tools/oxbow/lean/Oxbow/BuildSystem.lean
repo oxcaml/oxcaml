@@ -538,6 +538,8 @@ namespace WorkaroundForPr14959
     variable (ValType : Type)
     inductive TypeManifest : Type where
       | abstract (layout : TypeParameterLayout)
+      | variant (layout : TypeParameterLayout) (nConstants : Nat)
+          (blockFields : List (List ValType))
       | manifest (definition : ValType)
     deriving FromJson
 
@@ -558,6 +560,12 @@ namespace WorkaroundForPr14959
             layout
             params
             (mkApp2 (mkConst ``Model.Parametric.parametric) params layout)
+        | .variant layout nConstants blocks =>
+          let fieldType := parametric ``GenericOverFunctorParameters.ValType
+          let blockType := mkApp (mkConst ``List [.zero]) fieldType
+          mkApp4 (parametric ``GenericOverFunctorParameters.TypeManifest.variant)
+            params (toExpr layout) (toExpr nConstants)
+            (Lean.Expr.mkList blockType (blocks.map (Lean.Expr.mkList fieldType)))
         | .manifest definition =>
           mkApp2 (parametric ``GenericOverFunctorParameters.TypeManifest.manifest) params definition
       mkApp2 (parametric ``GenericOverFunctorParameters.TypeDecl.mk) params manifest

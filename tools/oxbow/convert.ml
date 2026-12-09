@@ -498,6 +498,31 @@ let spec_constructor ~(env : Env.t) ({ type_path; name } : Spec.constructor)
       (Error.Message
          (Format.sprintf "constructor not yet implemented: %s" name))
 
+let variant_manifest id (decl : Types.type_declaration) layout ~field_type =
+  let constructor (_, (c : Data_types.constructor_description)) =
+    match c with
+    | { cstr_generalized = false; cstr_inlined = None; cstr_args = [];
+        cstr_constant = true; _ } -> Some (Either.Left ())
+    | { cstr_generalized = false; cstr_inlined = None; cstr_constant = false;
+        cstr_shape = (Constructor_uniform_value | Constructor_undetermined);
+        cstr_args; _ } ->
+      Some (Either.Right cstr_args)
+    | _ -> None
+  in
+  match decl.type_private, decl.type_kind with
+  | Public, Type_variant (_, Variant_boxed _, _) ->
+    Datarepr.constructors_of_type ~current_unit:None (Pident id) decl
+    |> Misc.Stdlib.List.map_option constructor
+    |> Option.map (fun constructors ->
+      let constants, blocks = List.partition_map Fun.id constructors in
+      let field (arg : Types.constructor_argument) = field_type arg.ca_type in
+      Model.Type.Variant
+        { layout
+        ; n_constants = List.length constants
+        ; block_fields = List.map (List.map field) blocks
+        })
+  | _ -> None
+
 let rec lambda (context : context)
     : Lambda.lambda -> Model.Expr.t =
   begin function
@@ -1216,20 +1241,18 @@ and type_decl
     (id : Ident.t)
     (decl : Types.type_declaration)
     : Model.Type.decl =
+  let type_context = { type_context with type_variables = decl.type_params } in
+  let field_type = val_type ~type_context in
   let manifest : Model.Type.manifest =
     match decl.type_private, decl.type_manifest with
-    | Public, Some definition ->
-      Manifest
-        { definition =
-            val_type
-              ~type_context:
-                { type_context with type_variables = decl.type_params }
-              definition
-        }
+    | Public, Some definition -> Manifest { definition = field_type definition }
     | Public, None | Private, _ ->
       let t = Ctype.newconstr (Pident id) decl.type_params in
-      Abstract
-        { layout = layout_of_jkind ~env:type_context.env decl.type_jkind t }
+      let layout = layout_of_jkind ~env:type_context.env decl.type_jkind t in
+      begin match variant_manifest id decl layout ~field_type with
+      | Some variant -> variant
+      | None -> Abstract { layout }
+      end
   in
   { manifest
   ; parameter_layouts =

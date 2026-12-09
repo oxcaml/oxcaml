@@ -329,6 +329,45 @@ namespace PER
         .cons
           (headRelation.transitive abHead bcHead)
           (tailRelation.transitive abTail bcTail)
+
+  inductive Variant (nConstants : Nat) (fields : UInt8 → PER (List Value))
+      : Value → Value → Prop where
+    | immediate {imm : Model.Immediate}
+        (constantInRange : imm.bitsAboveLsb.toNat < nConstants)
+        : Variant nConstants fields (.immediate imm) (.immediate imm)
+    | block {tag} (tagDenotesValues : BlockKind.ofTag tag = .values)
+        {lhs rhs : List Value} (fieldsMatch : fields tag |>.eq lhs rhs)
+        : Variant nConstants fields
+            (.block
+              (.noMutableFields
+                { tag, contents := tagDenotesValues ▸ .values lhs }))
+            (.block
+              (.noMutableFields
+                { tag, contents := tagDenotesValues ▸ .values rhs }))
+
+  @[pp_nodot]
+  def variant (nConstants : Nat) (fields : UInt8 → PER (List Value)) : PER Value where
+    eq := Variant nConstants fields
+    symmetric
+      | .immediate valid => .immediate valid
+      | .block tagDenotesValues related =>
+        .block tagDenotesValues ((fields _).symmetric related)
+    transitive ab bc := by
+      cases ab with
+      | immediate inRange => cases bc; exact .immediate inRange
+      | @block tag tagDenotesValues lhs middle lhsMiddle =>
+        generalize middleEq :
+          Value.block (.noMutableFields ⟨tag, tagDenotesValues ▸ .values middle⟩) = value at bc
+        cases bc with
+        | immediate => cases middleEq
+        | @block _ _ middle' _ middleRhs =>
+          obtain ⟨rfl, contentsEq⟩ :=
+            Block.mk.inj (Indirection.noMutableFields.inj (Value.block.inj middleEq))
+          have fieldsEq : BlockContents.values middle = .values middle' :=
+            eq_of_heq ((eqRec_heq _ _).symm.trans (contentsEq.trans (eqRec_heq _ _)))
+          cases fieldsEq
+          exact .block tagDenotesValues ((fields _).transitive lhsMiddle middleRhs)
+
   theorem closure.applies {Step} [S : StepRelation Step]
       {domain codomain : PER Value} {f argument}
       (fRelated : (@closure Step S domain codomain).eq f f)
@@ -496,6 +535,25 @@ def SemanticTypeConstructor
   | param :: params, result =>
     PER.InLayout param → SemanticTypeConstructor params result
 
+def SemanticTypeConstructor.curry {result : TypeParameterLayout}
+    (params : List TypeParameterLayout) (body : List PER.WithLayout → PER.InLayout result) :
+    SemanticTypeConstructor params result :=
+  match params with
+  | [] => body []
+  | param :: tail => fun arg => curry tail (fun args => body (⟨param, arg.val, arg.property⟩ :: args))
+
+def Oxbow.SemanticTypes.PER.variantInLayout (layout : TypeParameterLayout) (nConstants : Nat)
+    (blocks : List (List (PER Value))) : PER.InLayout layout :=
+  let fields (tag : UInt8) :=
+    match blocks[tag.toNat]? with
+    | none => PER.never
+    | some relations => relations.foldr PER.cons PER.emptyList
+  let relation := PER.variant nConstants fields
+  match layout with
+  | .fixedLayout layout =>
+    ⟨PER.refine layout.CanRepresent relation, fun ⟨_, lhsRepresentable, _⟩ => lhsRepresentable⟩
+  | .layoutPolymorphic => ⟨relation, trivial⟩
+
 structure AnySemanticTypeConstructor : Type 0 where
   params : List TypeParameterLayout
   result : TypeParameterLayout
@@ -529,22 +587,6 @@ instance : Inhabited (ModuleType SemanticTypeConstructor) where
   default := .signature [] []
 
 @[simp]
-def _root_.Oxbow.Model.ModuleType.getTypeConstructor!
-    (index : Nat)
-    : ModuleType SemanticTypeConstructor → AnySemanticTypeConstructor
-  | .signature absent _ =>
-    match absent[index]? with
-    | .some (.typeDecl { params, manifest := .abstract result constructor }) =>
-      ⟨params, result, constructor⟩
-    | .some (.typeDecl { manifest := .manifest _, .. }) =>
-      panic! "types with manifests not yet implemented"
-    | .some (.law _) | .some .erased =>
-      panic! s!"type constructor index not populated: #{index} of {absent.length}"
-    | .none =>
-      panic! s!"type constructor index out of bounds: #{index} of {absent.length}"
-  | .functor _ _ => panic! "functors not yet implemented"
-
-@[simp]
 def SemanticTypeConstructor.instantiatedWithArguments!
     : {params : List TypeParameterLayout} → {result : TypeParameterLayout} →
       SemanticTypeConstructor params result → List PER.WithLayout →
@@ -572,28 +614,128 @@ def _root_.List.getDependencyCompilationUnit!
   | .some refinedSignature => refinedSignature
 
 @[simp]
-def _root_.Oxbow.Model.ModulePath.resolve!
+def _root_.Oxbow.Model.ModulePath.resolveInScope!
     (context : List (ModuleType SemanticTypeConstructor))
     (dependencies : List (String × ModuleType SemanticTypeConstructor))
     (modulePath : ModulePath)
-    : ModuleType SemanticTypeConstructor :=
+    : ModuleType SemanticTypeConstructor × List (ModuleType SemanticTypeConstructor) :=
   match modulePath with
   | .apply _ _ => panic! "functor applications not yet implemented"
   | .inContext deBruijn =>
     match context[deBruijn]? with
     | .none => panic s!"module de Bruijn index out of bounds: #{deBruijn} of {context.length}"
-    | .some moduleType => moduleType
+    | .some moduleType => (moduleType, context.drop (deBruijn + 1))
   | .submodule within index =>
-    match within.resolve! context dependencies with
+    let (parent, outer) := within.resolveInScope! context dependencies
+    match parent with
     | .signature _ present =>
       match present[index]? with
-      | .some (.mod submodule) => submodule
+      | .some (.mod submodule) => (submodule, parent :: outer)
       | .some (.val _) | .some .typeExtension =>
         panic s!"submodule index not populated: #{index} of {present.length}"
       | .none => panic s!"submodule index out of bounds: #{index} of {present.length}"
     | .functor _ _ => panic! "functors not yet implemented"
   | .compilationUnit fullyQualifiedName =>
-    dependencies.getDependencyCompilationUnit! fullyQualifiedName
+    (dependencies.getDependencyCompilationUnit! fullyQualifiedName, [])
+
+@[simp]
+def _root_.Oxbow.Model.ModulePath.resolve!
+    (context : List (ModuleType SemanticTypeConstructor))
+    (dependencies : List (String × ModuleType SemanticTypeConstructor))
+    (modulePath : ModulePath) : ModuleType SemanticTypeConstructor :=
+  (modulePath.resolveInScope! context dependencies).1
+
+private abbrev OpenType := (Nat → PER.WithLayout) → PER.WithLayout
+
+@[simp]
+def _root_.Oxbow.Model.GenericOverFunctorParameters.ValType.toOpenType
+    {Step} [S : StepRelation Step]
+    (lookupConstructor : ModulePath → Nat → Option AnySemanticTypeConstructor) :
+    ValType SemanticTypeConstructor → Option OpenType
+  | .var index => .some fun vars => vars index
+  | .arrow domain codomain => do
+    let domain ← @domain.toOpenType Step S lookupConstructor
+    let codomain ← @codomain.toOpenType Step S lookupConstructor
+    .some fun vars => ⟨.generalValue,
+      @PER.closure Step S (domain vars).relation (codomain vars).relation,
+      PER.closure.respectsLayout⟩
+  | .constr c args => do
+    let ctor ← match c with
+      | .predef p => .some p.structuralRelation!
+      | .inModule within index => lookupConstructor within index
+    let args ← args.attach.mapM (fun arg => @arg.val.toOpenType Step S lookupConstructor)
+    .some fun vars =>
+      let per := ctor.constructor.instantiatedWithArguments! (args.map (· vars))
+      ⟨ctor.result, per.val, per.property⟩
+  | .poly layout body => do
+    let body ← @body.toOpenType Step S lookupConstructor
+    .some fun vars =>
+      let instantiate (arg : PER.InLayout layout) :=
+        body (fun | 0 => ⟨layout, arg.val, arg.property⟩ | n + 1 => vars n)
+      let empty := instantiate .never
+      ⟨empty.layout, PER.forAll (fun arg => (instantiate arg).relation),
+        .ofImplies (fun related => related .never) empty.respectsLayout⟩
+  | .firstClassModule _ | .object _ _ _ | .quote _ | .product _ =>
+    .none
+termination_by t => sizeOf t
+decreasing_by
+  all_goals try decreasing_tactic
+  have := List.sizeOf_lt_of_mem arg.property
+  decreasing_tactic
+
+open Lean.Order in
+@[partial_fixpoint_monotone]
+private theorem toOpenType_monotone {α : Type} [PartialOrder α] {Step} [S : StepRelation Step]
+    (lookupConstructor : α → ModulePath → Nat → Option AnySemanticTypeConstructor)
+    (h : monotone lookupConstructor) (t : ValType SemanticTypeConstructor) :
+    monotone (fun x => @t.toOpenType Step S (lookupConstructor x)) := by
+  induction t using (@GenericOverFunctorParameters.ValType.toOpenType.induct
+      Step S (fun _ _ => none)) <;>
+    simp only [GenericOverFunctorParameters.ValType.toOpenType] <;>
+    repeat first
+      | assumption
+      | solve_by_elim
+      | monotonicity
+      | apply monotone_of_monotone_apply; intro _
+
+@[simp]
+def _root_.Oxbow.Model.ModuleType.getTypeConstructorInScope?
+    {Step} [S : StepRelation Step]
+    (outer : List (ModuleType SemanticTypeConstructor))
+    (dependencies : List (String × ModuleType SemanticTypeConstructor))
+    (index : Nat) (owner : ModuleType SemanticTypeConstructor) : Option AnySemanticTypeConstructor := do
+  let .signature absent _ := owner | none
+  let some (.typeDecl decl) := absent[index]? | none
+  match decl.manifest with
+  | .abstract layout constructor => return ⟨decl.params, layout, constructor⟩
+  | .variant layout nConstants blocks =>
+    let lookupConstructor (within : ModulePath) (index : Nat) :=
+      let (target, parents) := within.resolveInScope! (owner :: outer) dependencies
+      @ModuleType.getTypeConstructorInScope? Step S parents dependencies index target
+    let fields ← blocks.mapM fun block => block.mapM (@·.toOpenType Step S lookupConstructor)
+    return ⟨decl.params, layout, .curry decl.params fun args =>
+      PER.variantInLayout layout nConstants (fields.map fun block =>
+        block.map fun field => (field (fun index => args[index]!)).relation)⟩
+  | .manifest _ => none
+partial_fixpoint
+
+@[simp]
+def _root_.Oxbow.Model.ModuleType.getTypeConstructor!
+    {Step} [S : StepRelation Step] (index : Nat) (owner : ModuleType SemanticTypeConstructor)
+    (outer : List (ModuleType SemanticTypeConstructor) := [])
+    (dependencies : List (String × ModuleType SemanticTypeConstructor) := []) : AnySemanticTypeConstructor :=
+  (@ModuleType.getTypeConstructorInScope? Step S outer dependencies index owner).get!
+
+@[simp]
+def _root_.Oxbow.Model.GenericOverFunctorParameters.ValType.structuralRelationInScope!
+    {Step} [S : StepRelation Step]
+    (context : List (ModuleType SemanticTypeConstructor))
+    (dependencies : List (String × ModuleType SemanticTypeConstructor))
+    (typeVariables : Nat → PER.WithLayout) (type : ValType SemanticTypeConstructor) : PER.WithLayout :=
+  let lookupConstructor (within : ModulePath) (index : Nat) :=
+    let (owner, outer) := within.resolveInScope! context dependencies
+    @ModuleType.getTypeConstructorInScope? Step S outer dependencies index owner
+  (@type.toOpenType Step S lookupConstructor).get! typeVariables
 
 @[simp]
 def _root_.Oxbow.Model.LawClause.toProp (Step : Expr → Expr → Prop)
@@ -623,6 +765,7 @@ private theorem sizeOf_le_sizeOf_parameterize (s : ModuleType SemanticTypeConstr
     (fun x => sizeOf x ≤ sizeOf x.parameterize)
     (fun x => sizeOf x ≤ sizeOf x.parameterize)
     (fun _ x => sizeOf x ≤ sizeOf x.parameterize)
+    (fun xs => sizeOf xs ≤ sizeOf xs.parameterize)
     (fun x => sizeOf x ≤ sizeOf x.parameterize)
     (fun x => sizeOf x ≤ sizeOf x.parameterize)
   all_goals intros
@@ -711,53 +854,6 @@ mutual
       (@v.structuralRelationInScope! Step S context dependencies
         panicOnFreeTypeVariables).relation
   termination_by item => (dependencies.length, sizeOf item, 0)
-
-  @[simp]
-  def _root_.Oxbow.Model.GenericOverFunctorParameters.ValType.structuralRelationInScope!
-      {Step} [S : StepRelation Step]
-      (context : List (ModuleType SemanticTypeConstructor))
-      (dependencies : List (String × ModuleType SemanticTypeConstructor))
-      (typeVariables : Nat → PER.WithLayout)
-      : ValType SemanticTypeConstructor → PER.WithLayout
-    | .arrow domain codomain =>
-      let domain :=
-        @domain.structuralRelationInScope! Step S context dependencies
-          typeVariables
-      let codomain :=
-        @codomain.structuralRelationInScope! Step S context dependencies
-          typeVariables
-      ⟨.generalValue,
-        @PER.closure Step S domain.relation codomain.relation,
-        PER.closure.respectsLayout⟩
-    | .constr c args =>
-      let { params := _, result, constructor } : AnySemanticTypeConstructor :=
-        match c with
-        | .inModule within index =>
-          within.resolve! context dependencies |>.getTypeConstructor! index
-        | .predef p => p.structuralRelation!
-      let instantiated :=
-        args.map
-          (@·.structuralRelationInScope! Step S context dependencies
-            typeVariables)
-        |> constructor.instantiatedWithArguments!
-      ⟨result, instantiated.val, instantiated.property⟩
-    | .firstClassModule _ => panic! "first-class modules not yet implemented"
-    | .object _ _ _ => panic! "object types not yet implemented"
-    | .quote _ => panic! "quote types not yet implemented"
-    | .poly parameterLayout body =>
-      let instantiated (typeVariable : PER.InLayout parameterLayout) :=
-        @body.structuralRelationInScope! Step S context dependencies
-          fun
-          | .zero => ⟨parameterLayout, typeVariable.val, typeVariable.property⟩
-          | .succ pred => typeVariables pred
-      let instantiatedWithNever := instantiated .never
-      ⟨instantiatedWithNever.layout,
-        PER.forAll (fun typeVariable => (instantiated typeVariable).relation),
-        .ofImplies (fun related => related .never)
-          instantiatedWithNever.respectsLayout⟩
-    | .product _ => panic! "products not yet implemented"
-    | .var deBruijn => typeVariables deBruijn
-  termination_by valType => (dependencies.length, sizeOf valType, 0)
 
   @[simp]
   def _root_.Oxbow.Model.GenericOverFunctorParameters.LawDecl.structuralRelationInScope!

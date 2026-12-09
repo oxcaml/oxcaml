@@ -995,6 +995,8 @@ mutual
     | abstract (layout : TypeParameterLayout) {params}
         (abstractType : AbstractTypeConstructor params layout)
         : TypeManifest params
+    | variant {params} (layout : TypeParameterLayout) (nConstants : Nat)
+        (blockFields : List (List ValType)) : TypeManifest params
     | manifest {params} (definition : ValType) : TypeManifest params
 
   inductive ValType : Type u where
@@ -1107,7 +1109,15 @@ mutual
       : TypeManifest AbstractTypeConstructor params ->
         TypeManifest Parametric params
     | .abstract layout _ => .abstract layout .parametric
+    | .variant layout nConstants blocks =>
+      .variant layout nConstants (blocks.map (·.parameterize))
     | .manifest definition => .manifest definition.parameterize
+
+  @[simp]
+  def _root_.List.parameterize
+      (fields : List (ValType AbstractTypeConstructor))
+      : List (ValType Parametric) :=
+    fields.map (·.parameterize)
 
   @[simp]
   def GenericOverFunctorParameters.ValType.parameterize

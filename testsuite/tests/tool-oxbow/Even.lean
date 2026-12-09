@@ -487,7 +487,8 @@ example
       | _ + 1 => .never
     have getSome := getSomeHolds typeVariables
     simp only [LawDecl.toProp!, List.toProp!, LawClause.structuralRelationInScope!,
-      ValType.structuralRelationInScope!, List.map, List.foldr] at getSome
+      ValType.structuralRelationInScope!, GenericOverFunctorParameters.ValType.toOpenType,
+      List.map, List.foldr] at getSome
     have getSomeAtI := getSome (.immediate ⟨i⟩) .imm .top .top tail₁ tail₂ tailsRelated
     simp only [LawClause.mapExprs, LawClause.mapSides, LawClause.toProp] at getSomeAtI
     obtain ⟨getResult, i', getReduces, iReduces, getResultIsI⟩ := getSomeAtI

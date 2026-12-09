@@ -735,6 +735,13 @@ and type_decl ({ manifest; parameter_layouts } : Model.Type.decl) : Json.t =
 and type_manifest : Model.Type.manifest -> Json.t = function
   | Abstract { layout } ->
     parameter_layout layout |> tag "layout" |> tag "abstract"
+  | Variant { layout; n_constants; block_fields } ->
+    Json.Object
+      [ "layout", parameter_layout layout
+      ; "nConstants", Json.int n_constants
+      ; "blockFields", array (array type_expr) block_fields
+      ]
+    |> tag "variant"
   | Manifest { definition } ->
     type_expr definition |> tag "definition" |> tag "manifest"
 

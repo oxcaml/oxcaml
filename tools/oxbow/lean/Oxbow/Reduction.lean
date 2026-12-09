@@ -81,10 +81,10 @@ def _root_.Oxbow.Model.Value.selectSwitchCase?
     (blocks.find? (·.tag = block.tag)).map (·.body) <|> failAction
   | _ => .none
 
-/-- An incomplete axiomatic semantics without an elimination rule. -/
 def _root_.Oxbow.Model.Value.field? (v : Value) (index : Nat) : Option Value :=
   v.valuesInBlock?.bind (·[index]?)
 
+/-- An incomplete axiomatic semantics without an elimination rule. -/
 class StepRelation (Step : Expr → Expr → Prop) where
   /--
   We can't require that steps are deterministic, because they really aren't:
