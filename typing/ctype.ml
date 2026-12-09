@@ -6860,6 +6860,11 @@ let zap_modalities_to_floor_if_at_least level =
     then Mode.Modality.zap_to_floor
     else Mode.Modality.zap_to_id
 
+let apply_crossing_modalities ?modalities crossing =
+  match modalities with
+  | None -> crossing
+  | Some m -> Crossing.modality m crossing
+
 let crossing_of_jkind env jkind =
   let context = mk_jkind_context_check_principal env in
   Ikind.crossing_of_jkind ~context env jkind
@@ -6894,9 +6899,7 @@ let crossing_of_ty env ?modalities ty =
       else
         jkind_crossing ()
   in
-  match modalities with
-  | None -> crossing
-  | Some m -> Crossing.modality m crossing
+  apply_crossing_modalities ?modalities crossing
 
 let () =
   Defined_later.Fun.define_exn Ikind.upon_shape_later upon_shape
@@ -6906,10 +6909,7 @@ let upon_crossing env ?modalities ty ~cross ~later =
   then
     Ikind.upon_crossing_of_type env ty
       ~cross:(fun crossing ->
-        cross
-          (match modalities with
-          | None -> crossing
-          | Some m -> Crossing.modality m crossing))
+        cross (apply_crossing_modalities ?modalities crossing))
       ~later
   else cross (crossing_of_ty env ?modalities ty)
 
