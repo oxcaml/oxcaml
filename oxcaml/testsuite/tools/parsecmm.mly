@@ -193,7 +193,7 @@ fundecl:
 ;
 return_type:
     COLON machtype              { $2 }
-  |                             { typ_val }
+  |                             { typ_naked_int }
 ;
 fun_name:
     STRING              { Cmm.global_symbol ~ty:typ_code_pointer $1 }
@@ -210,10 +210,10 @@ machtype:
   | componentlist               { Array.of_list(List.rev $1) }
 ;
 component:
-    VAL                         { Val }
+    VAL                         { Val Cmm.any_value_class }
   | ADDR                        { Addr }
-  | INT                         { Int }
-  | STATIC_BLOCK                { Static_block }
+  | INT                         { Naked_int }
+  | STATIC_BLOCK                { Val Cmm.ooh_block_class }
   | CODE_POINTER                { Code_pointer }
   | OUT_OF_HEAP_DATA_POINTER    { Out_of_heap_data_pointer }
   | FLOAT                       { Float }

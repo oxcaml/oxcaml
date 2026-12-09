@@ -198,11 +198,11 @@ type blockers =
 let blockers_of_args (args : value array) =
   Array.fold_left
     (fun blockers (arg : value) : blockers ->
-      match Value.typ arg with
-      | Val -> { blockers with end_region = true }
-      | Addr -> { blockers with gc = true }
-      | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-      | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+      match Reg_type.of_cmm_component (Value.typ arg) with
+      | Gc_root | Gc_rootx2 -> { blockers with end_region = true }
+      | Derived_heap_pointer -> { blockers with gc = true }
+      | Bits64 | Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer
+      | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
         blockers)
     { end_region = false; gc = false }
     args

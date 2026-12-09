@@ -43,6 +43,9 @@ let cmm_invariants ppf fd_cmm =
   then
     Misc.fatal_errorf "Cmm invariants failed on following fundecl:@.%a@."
       print_fundecl fd_cmm;
+  (* Without [Simplify], unreachable code survives to Cmm, such as the arms of a
+     match on a GADT that the type checker cannot see to be dead. Such code need
+     not be well-typed. *)
   if
     !Clflags.check_machtypes
     && not (Flambda2_ui.Flambda_features.classic_mode ())

@@ -102,6 +102,18 @@ val floatarray_tag : Debuginfo.t -> expression
     [size] *)
 val block_header : int -> int -> nativeint
 
+type decoded_block_header =
+  { tag : int;
+    wosize : int;  (** The size of the block in words, without its header. *)
+    scannable_prefix : int option
+        (** The number of fields that the GC scans at the start of a mixed
+            block. [None] if the block is not a mixed block. *)
+  }
+
+(** The inverse of [block_header] and of the functions below that make the
+    header of a mixed block. *)
+val decode_block_header : nativeint -> decoded_block_header
+
 (** Same as block_header, but with GC bits set to black *)
 val black_block_header : int -> int -> nativeint
 
@@ -130,10 +142,29 @@ val closure_info' :
 (** Wrappers *)
 val alloc_infix_header : int -> Debuginfo.t -> expression
 
-(** Make an integer constant from the given integer (tags the integer) *)
+(** The given OCaml integer, as a [Val] *)
 val int_const : Debuginfo.t -> int -> expression
 
-(** Arithmetical operations on integers *)
+(** Casts between the types of words: see [Cmm.Cword_cast]. *)
+
+(** The bits of a [Val], [Out_of_heap_data_pointer], [Addr] or [Code_pointer],
+    as a [Naked_int]. The argument may already be a [Naked_int]. *)
+val as_naked_int : dbg:Debuginfo.t -> expression -> expression
+
+(** A [Naked_int] whose bits are those of a value of the given class, as a
+    [Val]. It is a fatal error if the GC cannot ignore the class: a cast gives
+    no type that may point into the heap (see [Cmm.is_cast_target]). *)
+val naked_int_as_val :
+  dbg:Debuginfo.t -> Scannable.Class.t -> expression -> expression
+
+(** A [Naked_int] of the form [2n + 1], as the OCaml integer [n]. See [tag_int]
+    to tag an integer instead. *)
+val naked_int_as_tagged_int : dbg:Debuginfo.t -> expression -> expression
+
+val naked_int_as_out_of_heap_data_pointer :
+  dbg:Debuginfo.t -> expression -> expression
+
+(** Arithmetical operations on [Naked_int]s *)
 val add_int : expression -> expression -> Debuginfo.t -> expression
 
 val sub_int : expression -> expression -> Debuginfo.t -> expression
@@ -156,15 +187,19 @@ val xor_int : expression -> expression -> Debuginfo.t -> expression
 
 val not_int : expression -> Debuginfo.t -> expression
 
-(** Similar to [add_int]. Produces a result with machtype [Addr] if
-    [ptr_out_of_heap] is [false], else [Out_of_heap_data_pointer]. *)
+(** Similar to [add_int]. If [ptr_out_of_heap] is [true], the sum is an
+    [Out_of_heap_data_pointer]. Otherwise it is a [Cadda], whose type depends on
+    the pointer: an [Addr], unless the GC can ignore the pointer. A sum with
+    zero is the pointer itself. *)
 val add_int_ptr :
   ptr_out_of_heap:bool -> expression -> expression -> Debuginfo.t -> expression
 
-(** Integer tagging. [tag_int x = (x lsl 1) + 1] *)
+(** Integer tagging: the OCaml integer [x], given the [Naked_int] [x].
+    [tag_int x = (x lsl 1) + 1] *)
 val tag_int : expression -> Debuginfo.t -> expression
 
-(** Integer untagging. [untag_int x = (x asr 1)] *)
+(** Integer untagging: the [Naked_int] [x], given the OCaml integer [x].
+    [untag_int x = (x asr 1)] *)
 val untag_int : expression -> Debuginfo.t -> expression
 
 (** Unsigned integer untagging. [untag_int x = (x lsr 1)] *)
@@ -331,7 +366,10 @@ val numfloat_shift : int
     result; [float_array_set] takes an unboxed float *)
 val addr_array_ref : expression -> expression -> Debuginfo.t -> expression
 
-val int_array_ref : expression -> expression -> Debuginfo.t -> expression
+(** Loads an element of an array of values of the given class. The result has
+    that class if the GC can ignore it, and is any value otherwise. *)
+val value_array_ref :
+  Scannable.Class.t -> expression -> expression -> Debuginfo.t -> expression
 
 val unboxed_float_array_ref :
   Asttypes.mutable_flag ->
@@ -373,58 +411,34 @@ val string_length : expression -> Debuginfo.t -> expression
 val bigstring_get_alignment :
   expression -> expression -> int -> Debuginfo.t -> expression
 
-module Extended_machtype_component : sig
-  (** Like [Cmm.machtype_component] but has a case explicitly for tagged
-      integers. This enables caml_apply functions to be insensitive to whether a
-      particular argument or return value is a tagged integer or a normal value.
-      In turn this significantly reduces the number of caml_apply functions that
-      are generated. *)
-  type t =
+(** The types of the arguments and results of generic functions (caml_curry,
+    caml_apply and caml_send). A generic function treats every OCaml value
+    alike, so that e.g. a polymorphic function and a call site that passes it a
+    tagged integer share one generic function. *)
+module Stub_type : sig
+  type t = Cmx_format.Stub_type.t =
     | Val
-    | Addr
-    | Val_and_int
-    | Any_int
+    | Naked_int64
     | Float
+    | Float32
     | Vec128
     | Vec256
     | Vec512
     | Mask
-    | Float32
-end
 
-module Extended_machtype : sig
-  type t = Extended_machtype_component.t array
+  (** Fatal error for [Out_of_heap_data_pointer], [Addr] and [Code_pointer],
+      which cannot be arguments or results of generic functions. *)
+  val of_machtype_component : machtype_component -> t
 
-  val typ_val : t
+  (** [Val] is the type of every value: [Val any_value_class]. *)
+  val to_machtype_component : t -> machtype_component
 
-  val typ_tagged_int : t
+  val of_machtype : machtype -> t array
 
-  val typ_any_int : t
+  val to_machtype : t array -> machtype
 
-  val typ_float : t
-
-  val typ_float32 : t
-
-  val typ_void : t
-
-  val typ_vec128 : t
-
-  val typ_vec256 : t
-
-  val typ_vec512 : t
-
-  val typ_mask : t
-
-  (** Conversion from a Lambda layout. *)
-  val of_layout : Lambda.layout -> t
-
-  (** Conversion to a normal Cmm machtype. *)
-  val to_machtype : t -> machtype
-
-  (** Like [to_machtype] but tagged integer extended machtypes are mapped to
-      value machtypes. This is used to avoid excessive numbers of generic
-      functions being generated (see comments in cmm_helpers.ml). *)
-  val change_tagged_int_to_val : t -> machtype
+  (** Whether this is a single value. *)
+  val is_value : t array -> bool
 end
 
 (** Allocations *)
@@ -486,9 +500,12 @@ val opaque : ty:machtype -> expression -> Debuginfo.t -> expression
 
 (** Generic application functions *)
 
-(** Get an identifier for a given machtype, used in the name of the generic
-    functions. *)
-val machtype_identifier : machtype -> string
+(** Identifies the arity of a generic function in its name. *)
+val unique_arity_identifier : Stub_type.t array list -> string
+
+(** Identifies the result of a generic function in its name. This is the empty
+    string if the result is a single value. *)
+val result_layout_suffix : Stub_type.t array -> string
 
 (** Get the symbol for the generic currying or tuplifying wrapper with [n]
     arguments, and ensure its presence in the set of defined symbols. *)
@@ -672,8 +689,13 @@ val set_mask :
 
 type unary_primitive = expression -> Debuginfo.t -> expression
 
-(** Int_as_pointer primitive *)
-val int_as_pointer : unary_primitive
+(** The address that a tagged integer stands for, as a [Naked_int]: the integer
+    whose representation is the address with its low bit set. *)
+val address_of_int : unary_primitive
+
+(** The pointer outside the heap that an [ext_pointer] stands for: see
+    [address_of_int]. *)
+val ext_pointer_as_out_of_heap_data_pointer : unary_primitive
 
 (** Raise primitive *)
 val raise_prim :
@@ -751,8 +773,8 @@ val send :
   expression ->
   expression ->
   expression list ->
-  Extended_machtype.t list ->
-  Extended_machtype.t ->
+  machtype list ->
+  machtype ->
   Lambda.region_close * Cmx_format.return_mode ->
   returns:bool ->
   Debuginfo.t ->
@@ -1118,11 +1140,11 @@ val direct_call :
 val indirect_call :
   dbg:Debuginfo.t ->
   returns:bool ->
-  Extended_machtype.t ->
+  machtype ->
   Lambda.region_close ->
   Cmx_format.return_mode ->
   expression ->
-  Extended_machtype.t list ->
+  machtype list ->
   expression list ->
   expression
 
@@ -1131,11 +1153,11 @@ val indirect_call :
 val indirect_full_call :
   dbg:Debuginfo.t ->
   returns:bool ->
-  Extended_machtype.t ->
+  machtype ->
   Lambda.region_close ->
   expression ->
   callees:symbol list option ->
-  Extended_machtype.t list ->
+  machtype list ->
   expression list ->
   expression
 
@@ -1238,10 +1260,6 @@ val make_symbol : ?compilation_unit:Compilation_unit.t -> string -> string
 *)
 val entry_symbol_name : ?compilation_unit:Compilation_unit.t -> unit -> string
 
-val machtype_of_layout : Lambda.layout -> machtype
-
-val machtype_of_layout_changing_tagged_int_to_val : Lambda.layout -> machtype
-
 val make_tuple : expression list -> expression
 
 val tuple_field :
@@ -1249,13 +1267,16 @@ val tuple_field :
 
 (* Generated functions *)
 val curry_function :
-  Lambda.function_kind * Cmm.machtype list * Cmm.machtype -> Cmm.phrase list
+  Lambda.function_kind * Stub_type.t array list * Stub_type.t array ->
+  Cmm.phrase list
 
 val send_function :
-  Cmm.machtype list * Cmm.machtype * Cmx_format.return_mode -> Cmm.phrase
+  Stub_type.t array list * Stub_type.t array * Cmx_format.return_mode ->
+  Cmm.phrase
 
 val apply_function :
-  Cmm.machtype list * Cmm.machtype * Cmx_format.return_mode -> Cmm.phrase
+  Stub_type.t array list * Stub_type.t array * Cmx_format.return_mode ->
+  Cmm.phrase
 
 val fail_if_called_indirectly_function : unit -> Cmm.phrase list
 

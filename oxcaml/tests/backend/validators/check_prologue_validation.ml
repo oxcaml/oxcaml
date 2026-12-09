@@ -146,7 +146,7 @@ let () =
                       }
                   } ];
               fun_contains_calls = fun_prologue_required;
-              fun_ret_type = Cmm.typ_int
+              fun_ret_type = Cmm.typ_naked_int
             }
           in
           let cfg = Cfg_desc.make_post_regalloc cfg in
@@ -185,7 +185,7 @@ let () =
                   { id = make_id (); desc = Return; arg = incoming; res = [||] }
               } ];
           fun_contains_calls = true;
-          fun_ret_type = Cmm.typ_int
+          fun_ret_type = Cmm.typ_naked_int
         }
       in
       let cfg = Cfg_desc.make_post_regalloc cfg in

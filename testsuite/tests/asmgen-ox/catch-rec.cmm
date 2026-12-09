@@ -6,6 +6,6 @@
 
 (function "catch_fact" (b:int)
   (catch (exit fact b 1)
-   with (fact c:val acc:val)
+   with (fact c:int acc:int)
      (if (== c 0) acc
          (exit fact (- c 1) ( * c acc)))))

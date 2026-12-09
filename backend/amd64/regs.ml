@@ -66,7 +66,7 @@ module T = struct
     type t = reg_class
 
     let of_reg_type : Reg_type.t -> t = function
-      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+      | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ->
         GPR
       | Float | Float32 | Vec128 | Vec256 | Vec512 | Gc_rootx2 -> SIMD
@@ -230,7 +230,7 @@ module T = struct
     let index_in_class = index_in_class phys_reg in
     let names =
       match (typ : Reg_type.t) with
-      | Bits64 | Derived_heap_pointer | Gc_root | Static_block | Code_pointer
+      | Bits64 | Derived_heap_pointer | Gc_root | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ->
         gpr_name
       | Float | Float32 | Vec128 | Gc_rootx2 -> xmm_name

@@ -41,10 +41,25 @@ val exttype_of_kind : Flambda_kind.t -> Cmm.exttype
 
 val machtype_of_kind : Flambda_kind.With_subkind.t -> Cmm.machtype
 
-val extended_machtype_of_kind :
-  Flambda_kind.With_subkind.t -> Cmm_helpers.Extended_machtype.t
-
 val machtype_of_kinded_parameter : Bound_parameter.t -> Cmm.machtype
+
+(** [memory_chunk_of_kind] loads and stores a value that the GC can ignore as a
+    naked integer ([Word_int]). [loaded_as_kind ~dbg kind expr] gives such a
+    load [expr] the type of the value: [machtype_of_kind kind]. *)
+val loaded_as_kind :
+  dbg:Debuginfo.t ->
+  Flambda_kind.With_subkind.t ->
+  Cmm.expression ->
+  Cmm.expression
+
+(** The inverse of [loaded_as_kind]: [stored_as_kind ~dbg kind expr] gives
+    [expr], of type [machtype_of_kind kind], the type at which
+    [memory_chunk_of_kind kind] stores it. *)
+val stored_as_kind :
+  dbg:Debuginfo.t ->
+  Flambda_kind.With_subkind.t ->
+  Cmm.expression ->
+  Cmm.expression
 
 val param_machtype_of_kinded_parameter :
   Bound_parameter.t -> Cmm.machtype To_cmm_env.param_type
@@ -196,8 +211,7 @@ val make_update :
 
 val check_arity : _ Flambda_arity.t -> _ list -> bool
 
-val extended_machtype_of_return_arity :
-  _ Flambda_arity.t -> Cmm_helpers.Extended_machtype.t
+val machtype_of_return_arity : _ Flambda_arity.t -> Cmm.machtype
 
 val alloc_mode_for_applications_to_cmx :
   Alloc_mode.For_applications.t -> Cmx_format.return_mode

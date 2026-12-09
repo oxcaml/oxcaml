@@ -85,14 +85,16 @@ let () =
   then (
     Clflags.llvm_backend := true;
     Oxcaml_flags.keep_llvmir := true;
-    check "Float_of_int64" ~arg:typ_int ~returns:typ_float Float_of_int64;
-    check "Int64_of_float" ~arg:typ_float ~returns:typ_int Int64_of_float;
-    check "Float32_of_int32" ~arg:typ_int ~returns:typ_float32 Float32_of_int32;
-    check "Int32_of_float32" ~arg:typ_float32 ~returns:typ_int Int32_of_float32;
+    check "Float_of_int64" ~arg:typ_naked_int ~returns:typ_float Float_of_int64;
+    check "Int64_of_float" ~arg:typ_float ~returns:typ_naked_int Int64_of_float;
+    check "Float32_of_int32" ~arg:typ_naked_int ~returns:typ_float32
+      Float32_of_int32;
+    check "Int32_of_float32" ~arg:typ_float32 ~returns:typ_naked_int
+      Int32_of_float32;
     check "Float_of_float32" ~arg:typ_float32 ~returns:typ_float
       Float_of_float32;
     check "Float32_of_float" ~arg:typ_float ~returns:typ_float32
       Float32_of_float;
-    check "Int64_of_value" ~arg:typ_val ~returns:typ_int Int64_of_value;
-    check "Value_of_int64" ~arg:typ_int ~returns:typ_val Value_of_int64);
+    check "Int64_of_value" ~arg:typ_val ~returns:typ_naked_int Int64_of_value;
+    check "Value_of_int64" ~arg:typ_naked_int ~returns:typ_val Value_of_int64);
   print_endline "OK"

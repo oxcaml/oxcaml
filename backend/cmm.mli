@@ -17,64 +17,86 @@
 
 [@@@ocaml.warning "+a-40-41-42"]
 
-type machtype_component = Cmx_format.machtype_component =
-  | Val
-  | Addr
-  | Int
-  | Static_block
-  | Code_pointer
+(** The type of one word (or one register, for floats and vectors) of a Cmm
+    value. *)
+type machtype_component =
+  | Val of Scannable.Class.t
+      (** A valid OCaml value, which is one of the given classes of word: a
+          [2n + 1] integer, null, or a pointer to the first field of a block (an
+          infix pointer, if it is preceded by an infix header). *)
   | Out_of_heap_data_pointer
-  | Float
+      (** A pointer to data outside the OCaml heap that need not be a
+          well-formed block, so the GC cannot scan it. A [Val] that the GC can
+          ignore may also be used at this type. *)
+  | Addr
+      (** A pointer that may point into the middle of a heap block, as produced
+          by e.g. array indexing. Any [Val] or [Out_of_heap_data_pointer] may
+          also be used at this type. *)
+  | Naked_int
+      (** An integer that is not an OCaml value: it is not necessarily [2n + 1]
+          encoded. *)
+  | Code_pointer  (** A pointer to code, outside the heap. *)
+  | Float  (** An unboxed double-precision float. *)
+  | Float32
   | Vec128
   | Vec256
   | Vec512
   | Mask
-  | Float32
 
-(*=- [Val] denotes a valid OCaml value: either a pointer to the beginning
-     of a heap block, an infix pointer if it is preceded by the correct
-     infix header, or a 2n+1 encoded integer.
-   - [Int] is for integers (not necessarily 2n+1 encoded).
-   - [Static_block] is for pointers to well-formed OCaml values that, if
-     registered in the GC roots table, may be scanned by the GC.
-   - [Addr] denotes pointers that are neither [Val] nor [Int], i.e.
-     pointers into the heap that point in the middle of a heap block.
-     Such derived pointers are produced by e.g. array indexing.
-   - [Code_pointer] is for off-heap pointers to code.
-   - [Out_of_heap_data_pointer] is for pointers to data that cannot necessarily
-     be scanned by the GC (and will not be in the GC roots table).
-   - [Float] is for unboxed floating-point numbers.
-
-The purpose of these types is twofold.  First, instruction selection
-derives from them the types of the registers it creates (see [Reg_type]),
-which guide register allocation.  Second, they determine how local
-variables are tracked by the GC:
-   - Variables of type [Val] are GC roots.  If they are pointers, the
-     GC will not deallocate the addressed heap block, and will update
-     the local variable if the heap block moves.
-   - Variables of type [Int], [Static_block], [Code_pointer],
-     [Out_of_heap_data_pointer], and [Float] are ignored by the GC.
-     The GC does not change their values.
-   - Variables of type [Addr] must never be live across an allocation
-     point or function call.  They cannot be given as roots to the GC
-     because they don't point after a well-formed block header of the
-     kind that the GC needs.  However, the GC may move the block pointed
-     into, invalidating the value of the [Addr] variable.
+(*= These types determine how the word is treated when instruction selection
+    assigns it a register (see [Reg_type.of_cmm_component]):
+   - A [Val] that may be a heap block is a GC root.  If it is a pointer, the
+     GC will not deallocate the addressed block, and will update the register
+     if the block moves.
+   - A [Val] that cannot be a heap block, an [Out_of_heap_data_pointer], a
+     [Naked_int], a [Code_pointer] and the float and vector types are ignored
+     by the GC.
+   - An [Addr] must never be live across an allocation point or function call.
+     It cannot be given as a root to the GC because it does not point after a
+     well-formed block header of the kind that the GC needs.  However, the GC
+     may move the block pointed into, invalidating the [Addr].
 *)
 
 type machtype = machtype_component array
 
 val equal_machtype : machtype -> machtype -> bool
 
+(** Every value: [Lambda.any_value_class]. *)
+val any_value_class : Scannable.Class.t
+
+(** Every value that the GC can ignore: [Lambda.gc_ignorable_or_null_class]. *)
+val gc_ignorable_value_class : Scannable.Class.t
+
+(** [Lambda.tagged_int_class] *)
+val tagged_int_class : Scannable.Class.t
+
+(** Null only. *)
+val null_class : Scannable.Class.t
+
+(** Pointers to well-formed blocks outside the heap, such as statically
+    allocated ones. *)
+val ooh_block_class : Scannable.Class.t
+
 val typ_void : machtype
 
+val machtype_of_scannable_class : Scannable.Class.t -> machtype
+
+(** Whether [Cword_cast] can give a word this type: a [Naked_int], or a type of
+    word that the GC ignores, which is a [Val] that cannot be a heap block, an
+    [Out_of_heap_data_pointer] or a [Code_pointer]. *)
+val is_cast_target : machtype_component -> bool
+
+(** [machtype_of_scannable_class any_value_class] *)
 val typ_val : machtype
+
+val typ_tagged_int : machtype
+
+(** A pointer to a statically allocated block. *)
+val typ_static_block : machtype
 
 val typ_addr : machtype
 
-val typ_int : machtype
-
-val typ_static_block : machtype
+val typ_naked_int : machtype
 
 val typ_code_pointer : machtype
 
@@ -94,21 +116,38 @@ val typ_mask : machtype
 
 val typ_int128 : machtype
 
-(** Least upper bound of two [machtype_component]s. *)
-val lub_component :
-  machtype_component -> machtype_component -> machtype_component
+(** The machine word [2n + 1] that represents the OCaml integer [n]. *)
+val encode_tagged_int : int -> nativeint
 
-(** Version of [lub_component] that returns [None] for incomparable components.
-*)
+(** The least upper bound of two [machtype_component]s: the type of a word that
+    may have come from either of two code paths. The order is
+
+    {v
+               Addr
+              ^    ^
+             /      \
+      Val (may be   Out_of_heap_data_pointer
+      heap block)     ^
+             ^       /
+              \     /
+          Val (GC-ignorable)
+    v}
+
+    with [Val]s ordered by inclusion of their classes. All other
+    [machtype_component]s are comparable only with themselves.
+
+    A join of a [Val] that may be a heap block with an
+    [Out_of_heap_data_pointer] is an [Addr], which must not be live across a
+    safepoint: the GC can neither ignore a heap pointer nor scan a pointer that
+    does not follow a block header.
+
+    [None] if the two have no upper bound. *)
 val lub_component_opt :
   machtype_component -> machtype_component -> machtype_component option
 
-(** Returns [true] iff the first supplied [machtype_component] is greater than
-    or equal to the second under the relation used by [lub_component]. *)
+(** [ge_component c1 c2] is whether [c1] is greater than or equal to [c2] under
+    the order of [lub_component_opt]. *)
 val ge_component : machtype_component -> machtype_component -> bool
-
-(** Version of [ge_component] that doesn't raise for incomparable components. *)
-val ge_component_bool : machtype_component -> machtype_component -> bool
 
 (** A variant of [machtype] used to describe arguments to external C functions.
     [XMask] and [XVec128/256/512] are not supported on Win64. *)
@@ -129,7 +168,7 @@ type exttype =
   | XFat_pointer
       (**r A fat pointer, passed to C as a single raw pointer. Occupies one
          argument slot of the C calling convention but corresponds to two Cmm
-         arguments: a [Val] base and an [Int] byte offset. The addition
+         arguments: a [Val] base and a [Naked_int] byte offset. The addition
          [base + offset] is performed when the call itself is emitted. *)
 
 val is_dummy_exttype : exttype -> bool
@@ -209,10 +248,12 @@ type atomic_op =
 val equal_atomic_op : atomic_op -> atomic_op -> bool
 
 type atomic_bitwidth =
-  | Thirtytwo
-  | Sixtyfour
-  | Word_int  (** An immediate word *)
-  | Word_val  (** A word that can hold a pointer into the OCaml heap *)
+  | Thirtytwo  (** A 32-bit naked integer *)
+  | Sixtyfour  (** A 64-bit naked integer *)
+  | Word_val of Scannable.Class.t
+      (** An OCaml value. The class describes the values that the atomic
+          location can hold, and so the result of an [Exchange] or
+          [Compare_exchange]. *)
 
 val equal_atomic_bitwidth : atomic_bitwidth -> atomic_bitwidth -> bool
 
@@ -370,6 +411,7 @@ type memory_chunk =
 (** Size in bytes of a memory access for the given chunk type. *)
 val size_of_memory_chunk : memory_chunk -> int
 
+(** The type of the result of a load, or of the value stored. *)
 val machtype_of_memory_chunk : memory_chunk -> machtype
 
 (* These casts compile to a single move instruction. If the operands are
@@ -378,6 +420,13 @@ type reinterpret_cast =
   | Int64_of_value
   | Int64_of_pointer
   | Value_of_int64
+    (* For the builtin [caml_native_pointer_to_value]. The result is a [Val] of
+       every class, in a register that the GC scans: it can be a pointer to a
+       block in a local region, for example. The argument is an integer, which
+       the GC does not see, and the conversion can be evaluated later than where
+       it is written. So the argument must be a word that the GC does not move.
+       Unlike this operation, a [Cword_cast] never gives a type that the GC
+       scans. *)
   | Float_of_float32
     (* Only writes the bottom 32 bits of the target float register. All other
        bits are unspecified. *)
@@ -524,9 +573,11 @@ type operation =
       }
   | Ccmpi of integer_comparison
   | Caddv (* pointer addition that produces a [Val] (well-formed Caml value) *)
-  | Cadda (* pointer addition that produces a [Addr] (derived heap pointer) *)
-  | Cadd_pointer
-    (* pointer addition that produces an [Out_of_heap_data_pointer] *)
+  | Cadda
+    (* Pointer addition that does not produce a [Val]. The sum of an
+       [Out_of_heap_data_pointer], or of a [Val] that the GC can ignore, and an
+       offset is an [Out_of_heap_data_pointer]; any other sum is an [Addr]
+       (derived heap pointer). *)
   | Cnegf of float_width
   | Cabsf of float_width
   | Caddf of float_width
@@ -536,6 +587,43 @@ type operation =
   | Cpackf32
   | Creinterpret_cast of reinterpret_cast
   | Cstatic_cast of static_cast
+  | Cword_cast of machtype_component
+      (** Gives a word a different type, without changing its bits. The types
+          that occupy a word of an integer register are [Val],
+          [Out_of_heap_data_pointer], [Addr], [Code_pointer] and [Naked_int].
+          Any of them can be cast to [Naked_int]. A [Naked_int] can be cast to
+          those of them that the GC ignores (see [is_cast_target]): an
+          [Out_of_heap_data_pointer], a [Code_pointer], and a [Val] that cannot
+          be a heap block.
+
+          No [Cword_cast] gives a word a type that may point into the heap. A
+          [Val] that may be a heap block has that type from the operation that
+          produces it, such as a load of a value, a call, an allocation or a
+          [Creinterpret_cast Value_of_int64], and the GC tracks it from there;
+          an [Addr] comes from the value that it is derived from. So a
+          [Cword_cast] never decides from where the GC sees a word: like
+          arithmetic, it can be evaluated later than where it is written, or
+          more than once.
+
+          If the result is in a register of its own, the register has the type
+          that the cast gives it (see [Reg_type.of_cmm_component]), which is one
+          that the GC ignores. The cast then takes a move if its argument is in
+          a register of another type. Often it takes none: see
+          [Select_utils.erase_word_types] for where an operation reads the
+          argument of the cast, or writes its result into the register of the
+          cast.
+
+          The GC never updates a [Naked_int]. The cast of a heap pointer to a
+          [Naked_int] does not say when the bits are read: an operation that
+          only reads the result reads the pointer itself, which can be after a
+          safepoint that follows the cast, and CSE can reuse an earlier load of
+          the same immutable field. So if the GC can move the block, the result
+          is good only for what a move preserves: whether the word is a tagged
+          integer, and whether it is null. Two pointers are compared as
+          pointers: [Ccmpi] takes two values, and not an integer and a pointer.
+          A result that is bound to a variable must not be compared with the
+          result of another such cast. This is as for a pointer that is loaded
+          with [Word_int]. *)
   | Ccmpf of float_width * float_comparison
   | Craise of Lambda.raise_kind
   | Cprobe of
@@ -604,8 +692,10 @@ type static_handler =
   }
 
 and expression =
-  | Cconst_int of int * Debuginfo.t
-  | Cconst_natint of nativeint * Debuginfo.t
+  | Cconst_int of int * Debuginfo.t  (** A [Naked_int] *)
+  | Cconst_natint of nativeint * Debuginfo.t  (** A [Naked_int] *)
+  | Cconst_tagged_int of int * Debuginfo.t
+      (** The OCaml integer [n], a [Val] represented as [2n + 1] *)
   | Cconst_float32 of int32 * Debuginfo.t
   | Cconst_float of float * Debuginfo.t
   | Cconst_vec128 of vec128_bits * Debuginfo.t
@@ -742,6 +832,8 @@ val iter_shallow : (expression -> unit) -> expression -> unit
 (** Whether an expression contains constructs that only arise from debugging
     information ([Cphantom_let] and [Cname_for_debugger]). *)
 val contains_debug_only_constructs : expression -> bool
+
+val string_of_machtype_component : machtype_component -> string
 
 val equal_machtype_component : machtype_component -> machtype_component -> bool
 

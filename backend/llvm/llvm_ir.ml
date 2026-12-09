@@ -162,7 +162,7 @@ module Type = struct
       val_ptr
       (* We interpret [Derived_heap_pointer]s as [val_ptr]s to let the RS4GC
          pass in LLVM to handle derived pointers for us. *)
-    | Static_block | Code_pointer | Out_of_heap_data_pointer -> ptr
+    | Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer -> ptr
     | Float -> double
     | Float32 -> float
     | Vec128 | Vec256 | Vec512 | Mask | Gc_rootx2 ->

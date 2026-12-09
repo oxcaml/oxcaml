@@ -57,7 +57,7 @@ module T = struct
     | Vector512 -> 64
 
   let of_reg_type : Reg_type.t -> t = function
-    | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+    | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val | Code_pointer
     | Out_of_heap_data_pointer | Mask ->
       Int64
     | Float | Float32 -> Float64

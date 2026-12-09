@@ -45,9 +45,9 @@ open Arch
 
 let types_are_compatible left right =
   match left.typ, right.typ with
-  | ( (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | ( (Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
        | Out_of_heap_data_pointer),
-      (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+      (Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
        | Out_of_heap_data_pointer) )
   | Float, Float -> true
   | Float32, Float32 -> true
@@ -55,7 +55,7 @@ let types_are_compatible left right =
   | Gc_rootx2,Gc_rootx2 -> true
   | (Vec256 | Vec512 | Mask), _ | _, (Vec256 | Vec512 | Mask) ->
     Misc.fatal_error "arm64: got 256/512 bit vector or mask"
-  | ( (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | ( (Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Gc_rootx2), _ ) ->
     false
 
@@ -83,7 +83,7 @@ let precolored_regs =
 let phys_reg typ phys_reg =
   let index_in_class = Regs.index_in_class phys_reg in
   match (typ : Reg_type.t) with
-  | Bits64 | Derived_heap_pointer | Gc_root | Static_block | Code_pointer
+  | Bits64 | Derived_heap_pointer | Gc_root | Out_of_heap_val | Code_pointer
   | Out_of_heap_data_pointer ->
     (* CR yusumez: We need physical registers to have the appropriate type
        for the LLVM backend. However, this breaks an invariant the IRC register
@@ -118,7 +118,7 @@ let calling_conventions
     let ty : Reg_type.t = arg.(i) in
     let registers, size =
       match ty with
-      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+      | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer -> int_registers, size_int
       | Float | Float32 -> float_registers, Arch.size_float
       | Vec128 -> float_registers, Arch.size_vec128
@@ -583,7 +583,7 @@ let operation_supported : Cmm.operation -> bool = function
   | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _
   | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-  | Ccmpi _ | Caddv | Cadda | Cadd_pointer
+  | Ccmpi _ | Caddv | Cadda
   | Cnegf Float64 | Cabsf Float64 | Caddf Float64
   | Csubf Float64 | Cmulf Float64 | Cdivf Float64
   | Ccmpf _
@@ -596,6 +596,7 @@ let operation_supported : Cmm.operation -> bool = function
   | Cdomain_index
   | Cthread_self_id
   | Cpoll
+  | Cword_cast _
   | Creinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64 |
                        Int64_of_float | Float_of_int64 |
                        Float32_of_float | Float_of_float32 |
@@ -608,7 +609,8 @@ let operation_supported : Cmm.operation -> bool = function
     true
 
 let expression_supported : Cmm.expression -> bool = function
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _
   | Cconst_vec128 _ | Cconst_symbol _  | Cvar _ | Clet _ | Cphantom_let _
   | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
   | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ -> true
