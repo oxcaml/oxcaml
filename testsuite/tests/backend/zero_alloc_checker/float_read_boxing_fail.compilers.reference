@@ -1,0 +1,29 @@
+File "float_read_boxing_fail.ml", line 24, characters 5-15:
+24 | let[@zero_alloc] crossing_float_iarray (a : float g iarray @ local) =
+          ^^^^^^^^^^
+Error: Annotation check for zero_alloc failed on function Float_read_boxing_fail.crossing_float_iarray (camlFloat_read_boxing_fail__crossing_float_iarray_0_3).
+
+File "float_read_boxing_fail.ml", line 25, characters 11-19:
+25 |   exclave_ iget a 0
+                ^^^^^^^^
+Error: allocation of 16 bytes for float
+
+File "float_read_boxing_fail.ml", line 28, characters 5-15:
+28 | let[@zero_alloc] generic_iarray (a : 'a iarray @ local) = exclave_ iget a 0
+          ^^^^^^^^^^
+Error: Annotation check for zero_alloc failed on function Float_read_boxing_fail.generic_iarray (camlFloat_read_boxing_fail__generic_iarray_1_4).
+
+File "float_read_boxing_fail.ml", line 28, characters 67-75:
+28 | let[@zero_alloc] generic_iarray (a : 'a iarray @ local) = exclave_ iget a 0
+                                                                        ^^^^^^^^
+Error: allocation of 16 bytes for float
+
+File "float_read_boxing_fail.ml", line 31, characters 5-15:
+31 | let[@zero_alloc] crossing_field (r : r @ local) = exclave_ r.a
+          ^^^^^^^^^^
+Error: Annotation check for zero_alloc failed on function Float_read_boxing_fail.crossing_field (camlFloat_read_boxing_fail__crossing_field_2_5).
+
+File "float_read_boxing_fail.ml", line 31, characters 59-62:
+31 | let[@zero_alloc] crossing_field (r : r @ local) = exclave_ r.a
+                                                                ^^^
+Error: allocation of 16 bytes for float

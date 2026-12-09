@@ -33,3 +33,21 @@ val transl_modify_mode : (allowed * 'r) Locality.t -> Lambda.modify_mode
 val transl_unique_barrier : Typedtree.Unique_barrier.t -> Lambda.unique_barrier
 
 val transl_staticity_mode : Staticity.Const.t -> Lambda.staticity
+
+(** The mode at which to allocate a box that the compiler creates implicitly for
+    a value of type [ty], e.g. a float read from a flat float array or record,
+    given the mode [val_mode] of that value. Boxing locally is unsound if [ty]
+    crosses locality at all, e.g. [float g] for
+    [type 'a g = { g : 'a @@ global } [@@unboxed]]: a local box would then be
+    usable beyond its region. Those values are boxed on the heap instead. So are
+    values of a type whose kind is not known exactly, e.g. an abstract type,
+    because such a type may cross locality.
+
+    [ty] is [None] if the type is not known statically, e.g. for a generic array
+    read. A caller can instantiate it with a type that crosses locality, so
+    those values are always boxed on the heap. *)
+val safe_boxing_locality_mode :
+  Env.t ->
+  ty:Types.type_expr option ->
+  val_mode:Lambda.locality_mode ->
+  Lambda.locality_mode
