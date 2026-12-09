@@ -538,16 +538,6 @@ let sync_data : t =
     ~visibility:Mode.Visibility.Const.Read_write
     ~staticity:Mode.Staticity.Static ~externality:Jkind_axis.Externality.max
 
-let value : t =
-  create ~areality:Mode.Regionality.Const.max
-    ~linearity:Mode.Linearity.Const.max ~uniqueness:Mode.Uniqueness.Const.Unique
-    ~portability:Mode.Portability.Const.max
-    ~contention:Mode.Contention.Const.Uncontended
-    ~forkable:Mode.Forkable.Const.min ~yielding:Mode.Yielding.Const.max
-    ~statefulness:Mode.Statefulness.Const.max
-    ~visibility:Mode.Visibility.Const.Read_write
-    ~staticity:Mode.Staticity.Static ~externality:Jkind_axis.Externality.max
-
 let arrow : t =
   create ~areality:Mode.Regionality.Const.max
     ~linearity:Mode.Linearity.Const.max
