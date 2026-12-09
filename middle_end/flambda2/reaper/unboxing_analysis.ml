@@ -644,6 +644,17 @@ type calling_convention_change =
 
 let pp_result ppf res = Format.fprintf ppf "%a@." Datalog.print res.db
 
+(* We must *not* follow the usages through function slots if the allocation is
+   not a set of closures, as it would introduce more usages than the analysis
+   has seen, causing a crash with a unboxed variable seemingly flowing to both
+   unboxed and non-unboxed variables. *)
+let add_usages_through_function_slots ~follow_known_arity_calls allocation db
+    usages =
+  match PTA.is_set_of_closures_def db allocation with
+  | Not_a_set_of_closures -> usages
+  | Set_of_closures () ->
+    PTA.add_usages_through_function_slots ~follow_known_arity_calls db usages
+
 let rec mk_unboxed_fields ~has_to_be_unboxed ~mk db unboxed_block fields
     name_prefix =
   Field.Map.filter_map
@@ -691,8 +702,9 @@ let rec mk_unboxed_fields ~has_to_be_unboxed ~mk db unboxed_block fields
               let unboxed_fields =
                 mk_unboxed_fields ~has_to_be_unboxed ~mk db new_unboxed_block
                   (PTA.get_fields db
-                     (PTA.add_usages_through_function_slots
-                        ~follow_known_arity_calls:true db usages))
+                     (add_usages_through_function_slots
+                        ~follow_known_arity_calls:true new_unboxed_block db
+                        usages))
                   new_name
               in
               Some (Unboxed_fields.Unboxed unboxed_fields)
@@ -830,8 +842,8 @@ let perform_analysis0 ?stats db ~analysis_scope =
                       kind)
                   db code_or_name
                   (PTA.get_fields db
-                     (PTA.add_usages_through_function_slots
-                        ~follow_known_arity_calls:true db usages))
+                     (add_usages_through_function_slots
+                        ~follow_known_arity_calls:true code_or_name db usages))
                   new_name
               in
               Code_id_or_name.Map.add to_patch fields unboxed)
@@ -876,13 +888,9 @@ let perform_analysis0 ?stats db ~analysis_scope =
                   PTA.get_direct_usages db
                     (Code_id_or_name.Map.singleton code_id_or_name ())
                 in
-                let uses =
-                  PTA.add_usages_through_function_slots
-                    ~follow_known_arity_calls:false db usages
-                in
                 let repr =
                   mk_unboxed_fields ~has_to_be_unboxed ~mk db code_id_or_name
-                    (PTA.get_fields db uses) ""
+                    (PTA.get_fields db usages) ""
                 in
                 add_to_s (Block_representation (repr, !r + 1)) code_id_or_name
               | Set_of_closures l ->
