@@ -97,11 +97,7 @@ let traverse_expression x e st =
           | Pc _ -> st)
         ~init:st
         args
-  | Code _ | External_code _ ->
-      (* Code variables are not runtime values. The code generator makes the
-         variables referenced by [Code] bodies global, from the set that
-         [Closure_conversion.f] computes. *)
-      st
+  | Code _ | External_code _ -> st
   | Set_of_closures { function_slots = _; value_slots } ->
       List.fold_left ~f:(fun st (_, x) -> use x st) ~init:st value_slots
   | Project_function_slot { closure; _ } | Project_value_slot { closure; _ } ->
@@ -171,8 +167,7 @@ let propagate_instruction st i =
     when (not (Code.Var.Set.mem x st.globals))
          && List.for_all ~f:(fun (_, v) -> available v st) value_slots ->
       (* A single-function set of closures does not store its closure in the
-         environment (see [Gc_target.Closure.flambda_set_of_closures]), so it
-         can be globalized when all its value slots are available. *)
+         environment, so it can be globalized when all its value slots are available. *)
       globalize st x
   | _ -> st
 

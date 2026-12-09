@@ -32,14 +32,13 @@ let effects_cps () =
 module Generate (Target : Target_sig.S) = struct
   open Target
 
-  (* Information for a code variable bound by [Code.Code] or
-     [Code.External_code]; [arity] excludes the trailing closure parameter. *)
   type code =
     | Local_code of
         { arity : int
+          (** Excludes the extra closure parameter. *)
         ; export : string option
         ; params : Var.t list
-        }  (** Generic Wasm function has the same name as the code variable. *)
+        }
     | Imported_code of
         { name : string
         ; arity : int
@@ -55,7 +54,7 @@ module Generate (Target : Target_sig.S) = struct
     ; closures : Closure_conversion.closure Var.Map.t
     ; codes : code Var.Hashtbl.t
     ; exported_codes : Var.t String.Hashtbl.t
-          (** Maps raw export name (without ["code:"]) to its code variable. *)
+          (** Maps raw export name to its code variable. *)
     ; directly_called_codes : unit Var.Hashtbl.t
     ; direct_functions : Var.t Var.Hashtbl.t
           (** Maps a code variable to its specialized unboxed Wasm function;
@@ -3078,7 +3077,7 @@ module Generate (Target : Target_sig.S) = struct
             | _ -> false)
           c
     | Code _ | External_code _ ->
-        (* Handled in [translate_instr]; code variables are not values. *)
+        (* Handled in [translate_instr]. *)
         assert false
     | Set_of_closures { function_slots; value_slots } ->
         translate_set_of_closures ctx x ~function_slots ~value_slots
@@ -3997,7 +3996,9 @@ module Generate (Target : Target_sig.S) = struct
       ~fun_info
       ~types =
     global_context.unit_name <- unit_name;
-    let p, closures, code_free_variables = Closure_conversion.f p in
+    let { Closure_conversion.program = p; closures; code_free_variables } =
+      Closure_conversion.f p
+    in
     (*
   Code.Print.program (fun _ _ -> "") p;
 *)

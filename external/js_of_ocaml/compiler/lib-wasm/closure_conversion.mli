@@ -22,10 +22,21 @@ type closure =
   ; mutable id : int option
   }
 
-val f : Code.program -> Code.program * closure Code.Var.Map.t * Code.Var.Set.t
-(** Returns the program with consecutive [Closure] bindings put in dependency
-    order, the closure info map, and the set of toplevel variables referenced
-    by [Code] bodies (which must be made globally accessible). *)
+type result =
+  { program : Code.program
+        (** The program with consecutive [Closure] bindings put in dependency
+            order. *)
+  ; closures : closure Code.Var.Map.t
+        (** For each variable bound by a [Closure], its group of mutually
+            recursive functions (with their arities) and the variables that
+            the group captures. The functions of a group share one [closure]
+            value. *)
+  ; code_free_variables : Code.Var.Set.t
+        (** The toplevel variables referenced by [Code] bodies (which must be
+            made globally accessible). *)
+  }
+
+val f : Code.program -> result
 
 val code_variables : Code.program -> Code.Var.Set.t
 (** Variables bound by [Code] or [External_code] in the program. *)

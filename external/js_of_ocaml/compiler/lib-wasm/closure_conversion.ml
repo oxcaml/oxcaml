@@ -25,6 +25,12 @@ type closure =
   ; mutable id : int option
   }
 
+type result =
+  { program : Code.program
+  ; closures : closure Var.Map.t
+  ; code_free_variables : Var.Set.t
+  }
+
 module SCC = Strongly_connected_components.Make (Var)
 
 let iter_closures ~f instrs =
@@ -218,8 +224,8 @@ let f p =
   let code_vars = code_variables p in
   let code_bodies = ref [] in
   let p = traverse ~code_vars ~code_bodies var_depth closures p p.start 0 in
-  let p, code_free_variables =
+  let program, code_free_variables =
     traverse_code_bodies ~code_vars ~code_bodies var_depth closures (p, Var.Set.empty)
   in
   if Debug.find "times" () then Format.eprintf "  closure conversion: %a@." Timer.print t;
-  p, !closures, code_free_variables
+  { program; closures = !closures; code_free_variables }
