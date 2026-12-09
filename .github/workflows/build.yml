@@ -187,11 +187,11 @@ jobs:
             check_arch: true
             sysdeps: gdb
 
-          - name: experimental-optimizations (x86_64-linux)
+          - name: test-optimizations (x86_64-linux)
             config: --enable-poll-insertion --enable-multidomain
             os: warp-ubuntu-latest-x64-8x
-            build_ocamlparam: "_,experimental-optimizations=1"
-            ocamlparam: "_,experimental-optimizations=1"
+            build_ocamlparam: "_,test-optimizations=1"
+            ocamlparam: "_,test-optimizations=1"
             check_arch: true
             sysdeps: gdb
 

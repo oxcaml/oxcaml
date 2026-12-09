@@ -1,7 +1,7 @@
 """Run with: python3 -m unittest discover -s scrutiny -v."""
 
 import io
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 import tempfile
@@ -14,6 +14,9 @@ MODELS = "model\nmodel:high\nold retired\nold:high retired\n"
 HEADER = ("(*= OxCaml-Written-By: human\n"
           "    OxCaml-Review-Status: ai:model:high *)\n")
 REGISTRATION = "flag sample\nlevel ai-reviewed\n"
+DUNE = ("(rule\n (deps\n  (:registrations\n"
+        "   (glob_files_rec feature/SCRUTINY)\n"
+        "   (glob_files_rec other/SCRUTINY))))\n")
 
 
 def first_stanza(text, syntax=check.OCAML):
@@ -70,6 +73,14 @@ class MetadataTests(unittest.TestCase):
                 with self.assertRaisesRegex(check.CheckError, "reserved flag"):
                     check.parse_registration(
                         "a/SCRUTINY", "flag " + name + "\nlevel ai-reviewed")
+
+    def test_searched_directories_come_from_globs_outside_comments(self):
+        self.assertEqual(check.searched_directories(
+            "; (glob_files_rec a/SCRUTINY)\n"
+            "(deps (glob_files_rec b/c/SCRUTINY)\n"
+            " (glob_files_rec SCRUTINY)) ; (glob_files_rec d/SCRUTINY)\n"
+            "(glob_files_rec e/OTHER) (glob_files f/SCRUTINY)\n"),
+            [PurePosixPath("b/c"), PurePosixPath(".")])
 
     def test_header_sets_and_locations(self):
         fields = header("(* License *)\n" + HEADER)
@@ -232,6 +243,7 @@ class RepositoryTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.git("init", "-q")
         self.write("scrutiny/models", MODELS)
+        self.write("dune", DUNE)
         self.write("feature/SCRUTINY", REGISTRATION)
         self.write("feature/a.ml", HEADER + "let x = 1\n")
         self.git("add", ".")
@@ -360,6 +372,22 @@ class RepositoryTests(unittest.TestCase):
         self.git("add", "feature/sub")
         self.assert_error("registered directory is nested under feature")
 
+    def test_registration_must_be_where_the_build_searches(self):
+        self.write("elsewhere/deep/SCRUTINY",
+                   REGISTRATION.replace("sample", "elsewhere"))
+        self.write("elsewhere/deep/a.ml", HEADER)
+        self.git("add", "elsewhere")
+        unsearched = ("elsewhere/deep/SCRUTINY:1: the build does not search "
+                      "this directory for registrations; see the registry "
+                      "rule in dune")
+        self.assertEqual(self.run_check(), [unsearched])
+        self.write("dune", DUNE + "; (glob_files_rec elsewhere/SCRUTINY)\n")
+        self.assertEqual(self.run_check(), [unsearched])
+        self.write("dune", DUNE + "(glob_files_rec elsewhere/SCRUTINY)\n")
+        self.assertEqual(self.run_check(update=True), [])
+        (self.root / "dune").unlink()
+        self.assert_error("dune:1: ")
+
     def test_empty_directory_and_duplicate_flag_are_rejected(self):
         self.write("other/SCRUTINY", REGISTRATION)
         self.git("add", "other")
@@ -370,6 +398,7 @@ class RepositoryTests(unittest.TestCase):
             any("no tracked .ml/.mli/.v files" in e for e in errors), errors)
 
     def test_root_registration_owns_files_and_disallows_nesting(self):
+        self.write("dune", "(rule (deps (glob_files_rec SCRUTINY)))\n")
         self.write("SCRUTINY", REGISTRATION.replace("sample", "root"))
         self.git("add", "SCRUTINY")
         self.assert_error("registered directory is nested under .")
