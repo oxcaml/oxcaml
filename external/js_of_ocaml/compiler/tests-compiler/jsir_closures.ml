@@ -729,7 +729,7 @@ let%expect_test "unboxed floats" =
     {|
     (module
       (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
-      (elem declare func $f_code)
+      (elem declare func $f_code$1)
       (type $float (struct (field f64)))
       (global $symbol (export "symbol:Test:s") (mut (ref eq))
         (ref.i31 (i32.const 0)))
@@ -744,15 +744,21 @@ let%expect_test "unboxed floats" =
         (ref.i31 (i32.const 0)))
       (func
         $f_code
-        (param $x (ref eq))
+        (param $x f64)
         (param $f_closure (ref eq))
         (result (ref eq))
         (local $r (ref $float))
         (local.set $r
-          (struct.new $float
-            (f64.add (struct.get $float 0 (ref.cast (ref $float) (local.get $x)))
-              (struct.get $float 0 (ref.cast (ref $float) (local.get $x))))))
+          (struct.new $float (f64.add (local.get $x) (local.get $x))))
         (local.get $r))
+      (func
+        $f_code$1
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (return_call $f_code
+          (struct.get $float 0 (ref.cast (ref $float) (local.get $x)))
+          (local.get $f_closure)))
       (func
         $toplevel
         (export "Test.init")
@@ -766,10 +772,13 @@ let%expect_test "unboxed floats" =
           (struct.new $float
             (f64.add (struct.get $float 0 (ref.cast (ref $float) (local.get $a)))
               (struct.get $float 0 (ref.cast (ref $float) (local.get $a))))))
-        (local.set $s (call $f_code (local.get $b) (ref.i31 (i32.const 0))))
+        (local.set $s
+          (call $f_code
+            (struct.get $float 0 (ref.cast (ref $float) (local.get $b)))
+            (ref.i31 (i32.const 0))))
         (global.set $symbol (local.get $s))
         (local.set $f
-          (struct.new $flambda_closure_1 (ref.func $f_code)
+          (struct.new $flambda_closure_1 (ref.func $f_code$1)
             (array.new_fixed $block 3 (ref.i31 (i32.const 0))
               (ref.i31 (i32.const 0)) (local.get $b))))
         (global.set $symbol$1 (local.get $f))
