@@ -19,7 +19,9 @@ Line 2, characters 10-13:
 2 |   let h = M.f
               ^^^
 Error: The value "M.f" is "dynamic"
-       but is expected to be "static"
+         because it is the value "f" in the structure at line 2, characters 10-11
+         which is "dynamic".
+       However, the value "M.f" highlighted is expected to be "static"
          because it is layout-polymorphic and being instantiated here.
 |}]
 

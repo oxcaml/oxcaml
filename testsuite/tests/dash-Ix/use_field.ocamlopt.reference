@@ -1,4 +1,8 @@
 File "use_field.ml", line 8, characters 20-23:
 8 | let () = use_static S.x
                         ^^^
-Error: This value is dynamic but is expected to be static.
+Error: This value is dynamic
+         because it is the value x in the structure at file "use_field.ml", line 8, characters 20-21
+         which is dynamic
+         because S is neither a core library nor the current library, and only those can currently be static.
+       However, the highlighted expression is expected to be static.
