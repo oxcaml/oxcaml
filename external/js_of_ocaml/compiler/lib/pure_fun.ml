@@ -47,7 +47,9 @@ let pure_expr pure_funs e =
       Option.is_none export
   | External_code _ | Set_of_closures _ | Project_function_slot _ | Project_value_slot _
     -> true
-  | Apply_code _ -> false
+  | Apply_code { code; _ } ->
+      (* Always an exact application. *)
+      Var.Set.mem code pure_funs
 
 let pure_instr pure_funs i =
   match i with
