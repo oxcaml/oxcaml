@@ -1771,11 +1771,6 @@ let transform_primitive0 env (prim : L.primitive) args loc =
       ~arr ~idx ~value
   | Pccall desc, _ when L.split_vectors && ccall_involves_split_vectors desc ->
     Transformed (split_vectors_in_ccall ~loc desc args)
-  | Ptemplate_env { template = _; shape; mode }, _ ->
-    (* CR layout poly: use the definitions of templates to optimise their
-       instantiations. *)
-    Transformed
-      (L.Lprim (Pmakeblock (0, Immutable, Shape shape, mode), args, loc))
   | _, _ -> Primitive (prim, args, loc)
 [@@ocaml.warning "-fragile-match"]
 
