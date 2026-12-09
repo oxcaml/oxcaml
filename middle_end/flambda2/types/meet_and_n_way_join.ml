@@ -772,6 +772,22 @@ let join_alloc_mode (alloc_mode1 : Alloc_mode.For_types.t)
     Alloc_mode.For_types.unknown ()
   | Heap, Heap -> Alloc_mode.For_types.heap
 
+(* [%box] of a vector or mask layout makes a mutable block with a single field,
+   which has the representation of a boxed vector or mask, so a mutable block
+   may also be a boxed vector or mask. The meet is the boxed vector or mask,
+   with its contents: a value is only seen as a boxed vector or mask if it has a
+   vector or mask type, and a value of such a type is never written to (only a
+   record with a mutable field, of a different type, is). *)
+let meet_mutable_block_and_boxed_vector_or_mask env ~block_alloc_mode
+    ~boxed_alloc_mode ~create : TG.head_of_kind_value_non_null meet_result =
+  match meet_alloc_mode env block_alloc_mode boxed_alloc_mode with
+  | Bottom r -> Bottom r
+  | Ok (alloc_mode, env) ->
+    let alloc_mode =
+      extract_value alloc_mode block_alloc_mode boxed_alloc_mode
+    in
+    Ok (New_result (create alloc_mode), env)
+
 let[@inline always] meet_unknown meet_contents ~contents_is_bottom env
     (or_unknown1 : _ Or_unknown.t) (or_unknown2 : _ Or_unknown.t) :
     _ Or_unknown.t meet_result =
@@ -1303,6 +1319,34 @@ and meet_head_of_kind_value_non_null env
       ~rebuild:TG.Head_of_kind_value_non_null.create_boxed_mask ~meet_a:meet
       ~meet_b:meet_alloc_mode ~left_a:n1 ~right_a:n2 ~left_b:alloc_mode1
       ~right_b:alloc_mode2
+  | ( Mutable_block { alloc_mode = block_alloc_mode },
+      Boxed_vec128 (n, boxed_alloc_mode) )
+  | ( Boxed_vec128 (n, boxed_alloc_mode),
+      Mutable_block { alloc_mode = block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_vector_or_mask env ~block_alloc_mode
+      ~boxed_alloc_mode
+      ~create:(TG.Head_of_kind_value_non_null.create_boxed_vec128 n)
+  | ( Mutable_block { alloc_mode = block_alloc_mode },
+      Boxed_vec256 (n, boxed_alloc_mode) )
+  | ( Boxed_vec256 (n, boxed_alloc_mode),
+      Mutable_block { alloc_mode = block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_vector_or_mask env ~block_alloc_mode
+      ~boxed_alloc_mode
+      ~create:(TG.Head_of_kind_value_non_null.create_boxed_vec256 n)
+  | ( Mutable_block { alloc_mode = block_alloc_mode },
+      Boxed_vec512 (n, boxed_alloc_mode) )
+  | ( Boxed_vec512 (n, boxed_alloc_mode),
+      Mutable_block { alloc_mode = block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_vector_or_mask env ~block_alloc_mode
+      ~boxed_alloc_mode
+      ~create:(TG.Head_of_kind_value_non_null.create_boxed_vec512 n)
+  | ( Mutable_block { alloc_mode = block_alloc_mode },
+      Boxed_mask (n, boxed_alloc_mode) )
+  | ( Boxed_mask (n, boxed_alloc_mode),
+      Mutable_block { alloc_mode = block_alloc_mode } ) ->
+    meet_mutable_block_and_boxed_vector_or_mask env ~block_alloc_mode
+      ~boxed_alloc_mode
+      ~create:(TG.Head_of_kind_value_non_null.create_boxed_mask n)
   | ( Closures { by_function_slot = by_function_slot1; alloc_mode = alloc_mode1 },
       Closures
         { by_function_slot = by_function_slot2; alloc_mode = alloc_mode2 } ) ->
