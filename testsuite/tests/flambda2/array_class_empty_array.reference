@@ -1,0 +1,8 @@
+get int: Invalid_argument "index out of bounds"
+set int: Invalid_argument "index out of bounds"
+get string: Invalid_argument "index out of bounds"
+set string: Invalid_argument "index out of bounds"
+get at unknown index: Invalid_argument "index out of bounds"
+set at unknown index: Invalid_argument "index out of bounds"
+get after a join: Invalid_argument "index out of bounds"
+set after a join: Invalid_argument "index out of bounds"

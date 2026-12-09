@@ -389,29 +389,47 @@ let () =
       && Tag.Scannable.Map.is_empty non_consts
     | Shaped (Block _) | Class _ | Unabbreviated _ -> false)
 
-(* The proof that every element of an array is a tagged integer. *)
+(* The class that the elements of an array of values are proved to be in. *)
 
 let () =
-  let proved kind =
+  let elements_are kind expected =
     match
-      T.prove_is_immediates_array typing_env
-        (T.mutable_array ~element_kind:(Ok kind) ~length:T.any_tagged_immediate
-           Flambda2_bound_identifiers.Alloc_mode.For_types.heap)
+      ( T.meet_is_array_of_values typing_env
+          (T.mutable_array ~element_kind:(Ok kind)
+             ~length:T.any_tagged_immediate
+             Flambda2_bound_identifiers.Alloc_mode.For_types.heap),
+        expected )
     with
-    | Proved () -> true
-    | Unknown -> false
+    | Known_result cls, Some expected ->
+      Scannable.Class.equal cls (K.scannable_class expected)
+    | Invalid, None -> true
+    | Known_result _, None | Invalid, Some _ | Need_meet, _ -> false
   in
   let kind letter = List.assoc letter table_kinds in
-  check "an array of tagged integers" (proved (kind 'f'));
-  check "an array of tagged integers or null" (not (proved (kind 'e')));
-  check "an array of the constant constructors 0 and 1" (proved (kind 'g'));
-  check "an array of the kind with no value" (proved (kind 'q'));
+  check "an array of tagged integers"
+    (elements_are (kind 'f') (Some tagged_integer));
+  check "an array of tagged integers or null"
+    (elements_are (kind 'e') (Some tagged_integer_or_null));
+  check "an array of the constant constructors 0 and 1"
+    (elements_are (kind 'g') (Some tagged_integer));
+  check "an array of the kind with no value"
+    (elements_are (kind 'q')
+       (Some (K.of_scannable_class Scannable.Class.bottom)));
   check "an array of the variant with no constructors, or null"
-    (not (proved (K.variant ~consts:no_ints ~non_consts:no_tags Nullable)));
+    (elements_are
+       (K.variant ~consts:no_ints ~non_consts:no_tags Nullable)
+       (Some
+          (K.of_scannable_class
+             (Scannable.Class.create ~may_be_tagged_int:false ~may_be_null:true
+                ~may_be_ooh_block:false ~may_be_heap_block:false))));
   check "an array of values that may be blocks that the GC does not manage"
-    (not (proved (kind 'd')));
-  check "an array of any values" (not (proved (kind 'b')));
-  check "an array of naked floats" (not (proved (kind 'B')))
+    (elements_are (kind 'd') (Some (gc_ignorable_value Non_nullable)));
+  check "an array of any values but null"
+    (elements_are (kind 'b') (Some (value Non_nullable)));
+  check "an array of any values"
+    (elements_are (kind 'a') (Some (value Nullable)));
+  check "an array of naked floats is not an array of values"
+    (elements_are (kind 'B') None)
 
 let compatible_table =
   [ "  abcdefghijklmnopqrstuvwxyzABC";
