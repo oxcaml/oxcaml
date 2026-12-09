@@ -297,9 +297,6 @@ let mixed_block_header tag sz ~scannable_prefix_len ~color =
 let black_mixed_block_header tag sz ~scannable_prefix_len =
   mixed_block_header tag sz ~scannable_prefix_len ~color:caml_black
 
-let white_mixed_block_header tag sz ~scannable_prefix_len =
-  mixed_block_header tag sz ~scannable_prefix_len ~color:0n
-
 let local_block_header ?block_kind tag sz =
   Nativeint.logor (block_header ?block_kind tag sz) caml_local
 
@@ -653,13 +650,25 @@ let sub_int = check_equal_3 "sub_int" sub_int ~engine:sub_int'
 
 let add_int_addr c1 c2 dbg = Cop (Cadda, [c1; c2], dbg)
 
+let rec add_int_out_of_heap_ptr c1 c2 dbg =
+  map_tail2 c1 c2 ~f:(fun c1 c2 ->
+      match c1, prefer_add c2 with
+      | c, (Cconst_int (0, _) | Cconst_natint (0n, _)) -> c
+      | Cop (Cadd_pointer, [c1; offset], _), c2 ->
+        add_int_out_of_heap_ptr c1 (add_int offset c2 dbg) dbg
+      | c1, Cop (Caddi, [offset1; (Cconst_int _ as offset2)], _) ->
+        Cop
+          (Cadd_pointer, [add_int_out_of_heap_ptr c1 offset1 dbg; offset2], dbg)
+      | c1, c2 -> Cop (Cadd_pointer, [c1; c2], dbg))
+
 let add_int_ptr ~ptr_out_of_heap c1 c2 dbg =
   (* It seems unlikely that the more complicated optimizations done for
      [add_int] will apply in the [add_int_addr] case.
 
-     For out-of-heap accesses, we use [add_int], thus allowing more CSE. *)
+     For out-of-heap accesses, we use [add_int_out_of_heap_ptr], thus allowing
+     more CSE. *)
   if ptr_out_of_heap
-  then add_int c1 c2 dbg
+  then add_int_out_of_heap_ptr c1 c2 dbg
   else
     match c1, c2 with
     | Cconst_int (0, _), c | c, Cconst_int (0, _) -> c
@@ -1766,7 +1775,8 @@ let unbox_float32 dbg =
       c
     | Cconst_symbol (s, _dbg) as cmm -> (
       match Cmmgen_state.structured_constant_of_sym s.sym_name with
-      | Some (Const_float32 x) -> Cconst_float32 (x, dbg) (* or keep _dbg? *)
+      | Some (Const_float32 bits) ->
+        Cconst_float32 (bits, dbg) (* or keep _dbg? *)
       | _ ->
         Cop
           ( mk_load_immut (Single { reg = Float32 }),
@@ -2004,13 +2014,13 @@ let addr_array_length_shifted hdr dbg = lsr_const hdr wordsize_shift dbg
    The optional ?typ argument is the C-- type of the result. By default, it is
    Addr, meaning we are constructing a derived pointer into the heap. If we know
    the pointer is outside the heap (this is the case for bigarray indexing), we
-   give type Int instead. *)
+   give type Out_of_heap_data_pointer instead. *)
 
 let array_indexing ?typ log2size ptr ofs dbg =
   let add =
     match typ with
     | None | Some Addr -> Cadda
-    | Some Int -> Caddi
+    | Some Out_of_heap_data_pointer -> Cadd_pointer
     | _ -> assert false
   in
   match ofs with
@@ -2502,7 +2512,11 @@ let bigstring_get_alignment ba idx align dbg =
     (fun ba_data ->
       Cop
         ( Cand,
-          [Cconst_int (align - 1, dbg); Cop (Caddi, [ba_data; idx], dbg)],
+          [ Cconst_int (align - 1, dbg);
+            Cop
+              ( Creinterpret_cast Int_of_pointer,
+                [Cop (Cadd_pointer, [ba_data; idx], dbg)],
+                dbg ) ],
           dbg ))
 
 (* Message sending *)
@@ -4983,7 +4997,7 @@ let entry_point namelist =
   let call i =
     let f =
       Cop
-        ( Cadda,
+        ( Cadd_pointer,
           [ cconst_symbol table_symbol;
             Cop (Cmuli, [Cconst_int (Arch.size_addr, dbg ()); i], dbg ()) ],
           dbg () )
@@ -5266,6 +5280,10 @@ let predef_exception i name =
   let data_items = emit_block exn_sym (block_header tag size) fields in
   Cdata data_items
 
+let emit_global_string_constant name value =
+  let symbol = global_symbol ~ty:typ_static_block name in
+  Cdata (emit_string_constant symbol value [])
+
 (* Header for a plugin *)
 
 let plugin_header units =
@@ -5366,6 +5384,11 @@ let binary op ~dbg x y = Cop (op, [x; y], dbg)
 let int64_as_float = unary (Creinterpret_cast Float_of_int64)
 
 let float_as_int64 = unary (Creinterpret_cast Int64_of_float)
+
+let int32_as_float32 = unary (Creinterpret_cast Float32_of_int32)
+
+let float32_as_int32 ~dbg x =
+  sign_extend ~bits:32 ~dbg (unary (Creinterpret_cast Int32_of_float32) ~dbg x)
 
 let int_of_float = unary (Cstatic_cast (Int_of_float Float64))
 
@@ -5580,7 +5603,8 @@ let bigarray_load ~dbg ~elt_kind ~elt_size ~elt_chunk ~bigarray ~index =
     load ~dbg Word_out_of_heap_data_pointer Mutable ~addr:ba_data_f
   in
   let addr ~ba_data_p ~index =
-    array_indexing ~typ:Addr (Misc.log2 elt_size) ba_data_p index dbg
+    array_indexing ~typ:Out_of_heap_data_pointer (Misc.log2 elt_size) ba_data_p
+      index dbg
   in
   match (elt_kind : Lambda.bigarray_kind) with
   | Pbigarray_complex32 | Pbigarray_complex64 ->
@@ -5590,7 +5614,11 @@ let bigarray_load ~dbg ~elt_kind ~elt_size ~elt_chunk ~bigarray ~index =
     bind "index" index (fun index ->
         bind "ba_data" ba_data_p (fun ba_data_p ->
             let addr = addr ~ba_data_p ~index in
-            let addr' = binary Cadda ~dbg addr (int ~dbg (elt_size / 2)) in
+            let addr' =
+              add_int_ptr ~ptr_out_of_heap:true addr
+                (int ~dbg (elt_size / 2))
+                dbg
+            in
             box_complex dbg
               (load ~dbg elt_chunk Mutable ~addr)
               (load ~dbg elt_chunk Mutable ~addr:addr')))
@@ -5612,7 +5640,8 @@ let bigarray_store ~dbg ~(elt_kind : Lambda.bigarray_kind) ~elt_size ~elt_chunk
     load ~dbg Word_out_of_heap_data_pointer Mutable ~addr:ba_data_f
   in
   let addr ~ba_data_p ~index =
-    array_indexing ~typ:Addr (Misc.log2 elt_size) ba_data_p index dbg
+    array_indexing ~typ:Out_of_heap_data_pointer (Misc.log2 elt_size) ba_data_p
+      index dbg
   in
   match elt_kind with
   | Pbigarray_complex32 | Pbigarray_complex64 ->
@@ -5624,7 +5653,11 @@ let bigarray_store ~dbg ~(elt_kind : Lambda.bigarray_kind) ~elt_size ~elt_chunk
         bind "index" index (fun index ->
             bind "ba_data" ba_data_p (fun ba_data_p ->
                 let addr = addr ~ba_data_p ~index in
-                let addr' = binary Cadda ~dbg addr (int ~dbg (elt_size / 2)) in
+                let addr' =
+                  add_int_ptr ~ptr_out_of_heap:true addr
+                    (int ~dbg (elt_size / 2))
+                    dbg
+                in
                 return_unit dbg
                   (sequence
                      (store ~dbg elt_chunk Assignment ~addr
@@ -5760,22 +5793,35 @@ let make_untagged_int8_array_payload dbg untagged_int8_list =
   in
   aux [] untagged_int8_list
 
-let allocate_array ~make_payload ~tag_of_length ~alloc_kind ~elements mode dbg =
+(* Allocation of a block with no scannable fields (an unboxed array) whose
+   contents are [payload]: one expression per element of [memory_chunks], [size]
+   words in all. A block too large for the minor heap is allocated first and
+   then filled, from right to left as [Calloc] evaluates its arguments; the GC
+   never reads the fields of such a block, so it may be exposed before it is
+   filled (no [strict_init]). *)
+let allocate_non_scannable_block ~tag ~size ~alloc_kind ~memory_chunks payload
+    mode dbg =
+  make_alloc_generic ~strict_init:false
+    ~block_kind:(Mixed_block { scannable_prefix = 0 })
+    ~mode ~alloc_block_kind:alloc_kind dbg tag size payload memory_chunks
+
+let allocate_non_scannable_array ?(memory_chunk_of_last_word = Word_int)
+    ?(memory_chunk = Word_int) ~make_payload ~tag_of_length ~alloc_kind
+    ~elements mode dbg =
   let payload = make_payload dbg elements in
   let tag = tag_of_length (List.length elements) in
-  let header =
-    let size = List.length payload in
-    match mode with
-    | Cmm.Alloc_mode.Heap ->
-      white_mixed_block_header tag size ~scannable_prefix_len:0
-    | Cmm.Alloc_mode.Local ->
-      local_block_header tag size
-        ~block_kind:(Mixed_block { scannable_prefix = 0 })
+  let size = List.length payload in
+  let memory_chunks =
+    List.mapi
+      (fun i _ ->
+        if i = size - 1 then memory_chunk_of_last_word else memory_chunk)
+      payload
   in
-  Cop (Calloc (mode, alloc_kind), Cconst_natint (header, dbg) :: payload, dbg)
+  allocate_non_scannable_block ~tag ~size ~alloc_kind ~memory_chunks payload
+    mode dbg
 
 let allocate_untagged_int8_array ~elements mode dbg =
-  allocate_array ~make_payload:make_untagged_int8_array_payload
+  allocate_non_scannable_array ~make_payload:make_untagged_int8_array_payload
     ~tag_of_length:Unboxed_or_untagged_array_tags.untagged_int8_array_tag
     ~alloc_kind:Alloc_block_kind_int8_u_array ~elements mode dbg
 
@@ -5792,7 +5838,7 @@ let make_untagged_int16_array_payload dbg untagged_int16_list =
   aux [] untagged_int16_list
 
 let allocate_untagged_int16_array ~elements mode dbg =
-  allocate_array ~make_payload:make_untagged_int16_array_payload
+  allocate_non_scannable_array ~make_payload:make_untagged_int16_array_payload
     ~tag_of_length:Unboxed_or_untagged_array_tags.untagged_int16_array_tag
     ~alloc_kind:Alloc_block_kind_int16_u_array ~elements mode dbg
 
@@ -5832,7 +5878,7 @@ let make_unboxed_int32_array_payload dbg unboxed_int32_list =
   aux [] unboxed_int32_list
 
 let allocate_unboxed_int32_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array ~make_payload:make_unboxed_int32_array_payload
+  allocate_non_scannable_array ~make_payload:make_unboxed_int32_array_payload
     ~tag_of_length:Unboxed_or_untagged_array_tags.unboxed_int32_array_tag
     ~alloc_kind:Alloc_block_kind_int32_u_array ~elements mode dbg
 
@@ -5856,13 +5902,19 @@ let make_unboxed_float32_array_payload dbg unboxed_float32_list =
   aux [] unboxed_float32_list
 
 let allocate_unboxed_float32_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array ~make_payload:make_unboxed_float32_array_payload
+  (* Each word holds two packed elements, except for the last one when the
+     number of elements is odd. *)
+  let memory_chunk_of_last_word : memory_chunk =
+    if List.length elements mod 2 = 0 then Double else Single { reg = Float32 }
+  in
+  allocate_non_scannable_array ~memory_chunk:Double ~memory_chunk_of_last_word
+    ~make_payload:make_unboxed_float32_array_payload
     ~alloc_kind:Alloc_block_kind_float32_u_array
     ~tag_of_length:Unboxed_or_untagged_array_tags.unboxed_float32_array_tag
     ~elements mode dbg
 
 let allocate_untagged_int_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array
+  allocate_non_scannable_array
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_int_u_array
     ~tag_of_length:(fun _ ->
@@ -5870,7 +5922,7 @@ let allocate_untagged_int_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
     ~elements mode dbg
 
 let allocate_unboxed_int64_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array
+  allocate_non_scannable_array
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_int64_u_array
     ~tag_of_length:(fun _ ->
@@ -5878,7 +5930,7 @@ let allocate_unboxed_int64_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
     ~elements mode dbg
 
 let allocate_unboxed_nativeint_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array
+  allocate_non_scannable_array
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_int64_u_array
     ~tag_of_length:(fun _ ->
@@ -5886,40 +5938,40 @@ let allocate_unboxed_nativeint_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
     ~elements mode dbg
 
 let allocate_unboxed_mask_array ~elements (mode : Cmm.Alloc_mode.t) dbg =
-  allocate_array
+  allocate_non_scannable_array ~memory_chunk:Word_mask
+    ~memory_chunk_of_last_word:Word_mask
     ~make_payload:(fun _ l -> l)
     ~alloc_kind:Alloc_block_kind_mask_u_array
     ~tag_of_length:(fun _ ->
       Unboxed_or_untagged_array_tags.unboxed_mask_array_tag)
     ~elements mode dbg
 
-let allocate_unboxed_vector_array ~ints_per_vec ~alloc_kind ~tag ~elements
-    (mode : Cmm.Alloc_mode.t) dbg =
-  let header =
-    let size = ints_per_vec * List.length elements in
-    match mode with
-    | Heap -> white_mixed_block_header tag size ~scannable_prefix_len:0
-    | Local ->
-      local_block_header tag size
-        ~block_kind:(Mixed_block { scannable_prefix = 0 })
-  in
-  Cop (Calloc (mode, alloc_kind), Cconst_natint (header, dbg) :: elements, dbg)
+let allocate_unboxed_vector_array ~ints_per_vec ~alloc_kind ~memory_chunk ~tag
+    ~elements mode dbg =
+  allocate_non_scannable_block ~tag
+    ~size:(ints_per_vec * List.length elements)
+    ~alloc_kind
+    ~memory_chunks:(List.map (fun _ -> memory_chunk) elements)
+    elements mode dbg
 
 let allocate_unboxed_vec128_array ~elements mode dbg =
   allocate_unboxed_vector_array ~ints_per_vec:ints_per_vec128
     ~alloc_kind:Alloc_block_kind_vec128_u_array
+    ~memory_chunk:Onetwentyeight_unaligned
     ~tag:Unboxed_or_untagged_array_tags.unboxed_vec128_array_tag ~elements mode
     dbg
 
 let allocate_unboxed_vec256_array ~elements mode dbg =
   allocate_unboxed_vector_array ~ints_per_vec:ints_per_vec256
     ~alloc_kind:Alloc_block_kind_vec256_u_array
+    ~memory_chunk:Twofiftysix_unaligned
     ~tag:Unboxed_or_untagged_array_tags.unboxed_vec256_array_tag ~elements mode
     dbg
 
 let allocate_unboxed_vec512_array ~elements mode dbg =
   allocate_unboxed_vector_array ~ints_per_vec:ints_per_vec512
     ~alloc_kind:Alloc_block_kind_vec512_u_array
+    ~memory_chunk:Fivetwelve_unaligned
     ~tag:Unboxed_or_untagged_array_tags.unboxed_vec512_array_tag ~elements mode
     dbg
 

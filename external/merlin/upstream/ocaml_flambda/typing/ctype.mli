@@ -433,11 +433,11 @@ val filter_method: Env.t -> string -> type_expr -> type_expr
         (* A special case of unification (with {m : 'a; 'b}).  Raises
            [Filter_method_failed] instead of [Unify]. *)
 val occur_in: Env.t -> type_expr -> type_expr -> bool
-val moregeneral: self_check:bool -> Env.t -> bool ->
+val moregeneral: Env.t -> bool ->
   Jkind_types.Sort.var list -> Jkind_types.Sort.var list ->
   type_expr -> Subst.t -> type_expr -> type_expr Lazy.t ->
   Jkind_types.Sort.Const.t option list
-        (* [moregeneral ~self_check _ _ sv1 sv2 t1 s t2 (lazy s(t2))] checks
+        (* [moregeneral _ _ sv1 sv2 t1 s t2 (lazy s(t2))] checks
            whether the type scheme [t1] is more general than [s(t2)].
            The lazy [s(t2)] is forced only if the check needs it, so a caller
            that also needs [s(t2)] can share the substitution by forcing it.

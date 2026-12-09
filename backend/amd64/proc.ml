@@ -413,7 +413,7 @@ let unix_loc_external_arguments_fat ty_args =
   let real_component (t : Cmm.exttype) : machtype_component =
     match t with
     | XFat_pointer -> Val
-    | XInt | XInt8 | XInt16 | XInt32 | XInt64 -> Int
+    | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask -> Int
     | XFloat -> Float
     | XFloat32 -> Float32
     | XVec128 -> Vec128
@@ -466,8 +466,8 @@ let unix_loc_external_arguments_fat ty_args =
           | Stack _ | Unknown ->
             Misc.fatal_error
               "Proc.loc_external_arguments: no register left for a dummy")
-        | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32 | XVec128
-        | XVec256 | XVec512 ->
+        | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat | XFloat32
+        | XVec128 | XVec256 | XVec512 ->
           [| loc.(i) |])
       ty_args
   in
@@ -574,7 +574,8 @@ let destroyed_at_small_memory_op =
     (* Everything stated above in the comment for [destroyed_at_large_memory_op]
        applies here too, but in addition we need one more scratch register [r10]
        in order to compute the additional [SlowPathCheck] for memory accesses that
-       are smaller than one word. *)
+       are smaller than one word. This also applies to potentially-unaligned
+       SIMD memory operations. *)
     [| rdi; r10; r11 |]
   else
     [||]
@@ -636,7 +637,8 @@ let destroyed_by_simd_op (op : Simd.operation) =
 
 let destroyed_by_simd_mem_op (instr : Simd.Mem.operation) =
   match instr with
-  | Load op | Store op -> destroyed_by_simd_op op
+  | Load op | Store op ->
+    Array.append destroyed_at_small_memory_op (destroyed_by_simd_op op)
 
 let destroyed_at_raise () = Lazy.force all_phys_regs
 
@@ -675,11 +677,17 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
     Lazy.force destroyed_at_single_float64_store
   | Op (Store ((Byte_unsigned | Byte_signed | Sixteen_unsigned |
                 Sixteen_signed | Thirtytwo_unsigned | Thirtytwo_signed |
-                Single { reg = Float32 } ), _, _))
+                Single { reg = Float32 } |
+                Onetwentyeight_unaligned |
+                Twofiftysix_aligned | Twofiftysix_unaligned |
+                Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
   | Op (Load { memory_chunk =
                (Byte_unsigned | Byte_signed | Sixteen_unsigned |
                 Sixteen_signed | Thirtytwo_unsigned | Thirtytwo_signed |
-                Single _); _ })
+                Single _ |
+                Onetwentyeight_unaligned |
+                Twofiftysix_aligned | Twofiftysix_unaligned |
+                Fivetwelve_aligned | Fivetwelve_unaligned); _ })
   | Op(Specific (Ifloatarithmem (Float32, _, _)))
   | Op(Intop_atomic
          { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor | Exchange
@@ -689,15 +697,11 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
     destroyed_at_atomic_compare_set
   | Op(Store( (Word_int | Word_static_block | Word_code_pointer |
                Word_out_of_heap_data_pointer | Word_mask | Word_val | Double |
-               Onetwentyeight_aligned | Onetwentyeight_unaligned |
-               Twofiftysix_aligned | Twofiftysix_unaligned |
-               Fivetwelve_aligned | Fivetwelve_unaligned), _, _))
+               Onetwentyeight_aligned), _, _))
   | Op(Load { memory_chunk =
                 (Word_int | Word_static_block | Word_code_pointer |
                  Word_out_of_heap_data_pointer | Word_mask | Word_val | Double |
-                 Onetwentyeight_aligned | Onetwentyeight_unaligned |
-                 Twofiftysix_aligned | Twofiftysix_unaligned |
-                 Fivetwelve_aligned | Fivetwelve_unaligned); _})
+                 Onetwentyeight_aligned); _})
   | Op(Specific (Istore_int _))
   | Op(Specific (Ifloatarithmem (Float64, _, _)))
   | Op(Specific (Iprefetch _ | Icldemote _)) ->
@@ -714,7 +718,9 @@ let destroyed_at_basic (basic : Cfg_intf.S.basic) =
     (* The call to the coverage callback preserves all registers. *)
     [||]
   | Op (Specific (Isimd op)) ->
-    destroyed_by_simd_op op
+    if Simd.is_memory_operation op
+    then Array.append destroyed_at_small_memory_op (destroyed_by_simd_op op)
+    else destroyed_by_simd_op op
   | Op (Specific (Isimd_mem (op,_))) ->
     destroyed_by_simd_mem_op op
   | Op (Specific (Illvm_intrinsic intr)) ->
@@ -904,7 +910,7 @@ let operation_supported = function
   | Ccsel _
   | Cbswap _
   | Cclz | Cctz
-  | Ccmpi _ | Caddv | Cadda
+  | Ccmpi _ | Caddv | Cadda | Cadd_pointer
   | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
   | Ccmpf _
   | Craise _
@@ -916,7 +922,7 @@ let operation_supported = function
   | Cthread_self_id
   | Cpoll
   | Cpause
-  | Creinterpret_cast (Int_of_value | Value_of_int |
+  | Creinterpret_cast (Int_of_value | Int_of_pointer | Value_of_int |
                        Int64_of_float | Float_of_int64 |
                        Float32_of_float | Float_of_float32 |
                        Float32_of_int32 | Int32_of_float32 |

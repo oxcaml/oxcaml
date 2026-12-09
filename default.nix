@@ -19,9 +19,9 @@
   dev ? false,
   flambdaInvariants ? false,
   framePointers ? addressSanitizer,
-  multidomain ? false,
+  multidomain ? true,
   ocamltest ? true,
-  pollInsertion ? false,
+  pollInsertion ? multidomain,
   stackChecks ? false,
   warnError ? true,
   oxcamlClang ? false,
@@ -904,6 +904,11 @@ stdenv.mkDerivation {
   ]
   ++ lib.optionals withMerlin merlinDev.devBuildInputs;
 
+  # The installed compiler runs its C compiler by name, and through it the
+  # assembler and the linker. Naming that C compiler here makes Nix put it on
+  # PATH wherever it puts this package there (nix shell, profiles, buildEnv).
+  propagatedUserEnvPkgs = [ stdenv.cc ];
+
   # Nothing here runs libtool, so stop stdenv's configurePhase from rewriting
   # sys_lib_search_path in the checked-in build-aux/ltmain.sh.
   dontFixLibtool = true;
@@ -991,6 +996,12 @@ stdenv.mkDerivation {
     in
     ''
       prefix="$(pwd)/_install"
+
+      # So that builds and tests don't depend on what the calling environment
+      # sets: the expected outputs of tests assume that OCAMLRUNPARAM does not
+      # ask for backtraces, which some machines export by default. Export them
+      # inside the shell to use them.
+      unset OCAMLRUNPARAM CAMLRUNPARAM OCAMLPARAM
 
       cat >&2 << EOF
       OxCaml $version Development Environment

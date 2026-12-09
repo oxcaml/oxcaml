@@ -28,7 +28,7 @@ let rebuild_terminator (terminator : Simplified_expr.simplified_terminator) uacc
     Simplify_switch_expr.rebuild_switch simplified_switch uacc ~after_rebuild
   | Simplified_invalid invalid -> EB.rebuild_invalid uacc invalid ~after_rebuild
 
-let rec rebuild_expr (expr : Simplified_expr.t) uacc ~after_rebuild =
+let rec rebuild_expr0 (expr : Simplified_expr.t) uacc ~after_rebuild =
   let { Simplified_expr.simplified_lets_and_let_conts;
         simplified_terminator;
         removed_operations;
@@ -54,11 +54,15 @@ let rec rebuild_expr (expr : Simplified_expr.t) uacc ~after_rebuild =
             ~after_rebuild)
     | Simplified_let_cont (let_cont, simplified_lets_and_let_conts) ->
       Simplify_let_cont_expr.rebuild_let_cont
-        ~rebuild_body:rebuild_lets_and_let_conts ~rebuild_expr
+        ~rebuild_body:rebuild_lets_and_let_conts ~rebuild_expr:rebuild_expr0
         (let_cont, simplified_lets_and_let_conts)
         uacc ~after_rebuild
   in
   rebuild_lets_and_let_conts simplified_lets_and_let_conts uacc ~after_rebuild
+
+let rebuild_expr expr uacc ~after_rebuild =
+  Profile.record_call ~accumulate:true "rebuild" (fun () ->
+      rebuild_expr0 expr uacc ~after_rebuild)
 
 let simplify_toplevel_common dacc simplify ~params ~implicit_params
     ~return_continuation ~return_arity ~exn_continuation =

@@ -278,11 +278,51 @@ let mk_no_cfg_copy_propagation f =
     Arg.Unit f,
     " Disables copy propagation before register allocation" )
 
-let mk_experimental_optimizations f =
-  ( "-experimental-optimizations",
+let experimental_universes =
+  [
+    ("none", None);
+    ("ai-reviewed", Some Experimental_feature_registry.Ai_reviewed);
+    ("human-reviewed", Some Experimental_feature_registry.Human_reviewed);
+  ]
+
+(* Names are shared by the command-line and OCAMLPARAM parsers. The boolean
+   is the state selected by the command-line option, or by an environment
+   parameter whose value is 1. *)
+let experimental_feature_options =
+  List.concat_map
+    (fun feature ->
+      let name = Experimental_feature_registry.flag_name feature in
+      [
+        ("experimental-" ^ name, feature, true);
+        ("no-experimental-" ^ name, feature, false);
+      ])
+    Experimental_feature_registry.all
+
+let mk_experimental_universe f =
+  ( "-experimental-universe",
+    Arg.Symbol
+      ( List.map fst experimental_universes,
+        (* [Arg.Symbol] only accepts the names of [experimental_universes]. *)
+        fun name -> Option.iter f (List.assoc_opt name experimental_universes)
+      ),
+    " Select registered experimental features by minimum review level \
+     (default: none)" )
+
+let mk_experimental_features f =
+  List.map
+    (fun (name, feature, enabled) ->
+      ( "-" ^ name,
+        Arg.Unit (fun () -> f feature ~enabled),
+        Printf.sprintf " %s experimental feature %s"
+          (if enabled then "Enable" else "Disable")
+          (Experimental_feature_registry.flag_name feature) ))
+    experimental_feature_options
+
+let mk_test_optimizations f =
+  ( "-test-optimizations",
     Arg.Unit f,
-    " Enable a bundle of experimental codegen optimizations that are not yet \
-     on by default (subject to change)" )
+    " Enable the codegen test bundle and the ai-reviewed experimental universe"
+  )
 
 let mk_reorder_blocks_random f =
   ( "-reorder-blocks-random",
@@ -290,6 +330,14 @@ let mk_reorder_blocks_random f =
     Printf.sprintf
       "<seed> Randomly reorder basic blocks in every function, using the \
        provided seed (intended for testing, off by default)." )
+
+let mk_align_loops f =
+  ( "-align-loops",
+    Arg.Unit f,
+    " Align loop headers to a 16-byte boundary (amd64 only)" )
+
+let mk_no_align_loops f =
+  ("-no-align-loops", Arg.Unit f, " Do not align loop headers (default)")
 
 let mk_module_entry_functions_section f =
   if Config.function_sections then
@@ -458,6 +506,12 @@ let mk_ssa_simplify f =
 
 let mk_no_ssa_simplify f =
   ("-no-ssa-simplify", Arg.Unit f, " Disable the SSA simplification pass")
+
+let mk_ssa_sink f =
+  ("-ssa-sink", Arg.Unit f, " Run the SSA sinking pass (EXPERIMENTAL)")
+
+let mk_no_ssa_sink f =
+  ("-no-ssa-sink", Arg.Unit f, " Disable the SSA sinking pass")
 
 let mk_ssa_validate f =
   ( "-ssa-validate",
@@ -1529,8 +1583,17 @@ module type Oxcaml_options = sig
   val no_cfg_value_propagation_flow : unit -> unit
   val cfg_copy_propagation : unit -> unit
   val no_cfg_copy_propagation : unit -> unit
-  val experimental_optimizations : unit -> unit
+
+  val experimental_feature :
+    Experimental_feature_registry.t -> enabled:bool -> unit
+
+  val experimental_universe :
+    Experimental_feature_registry.review_level option -> unit
+
+  val test_optimizations : unit -> unit
   val reorder_blocks_random : int -> unit
+  val align_loops : unit -> unit
+  val no_align_loops : unit -> unit
   val module_entry_functions_section : unit -> unit
   val dasm_comments : unit -> unit
   val dno_asm_comments : unit -> unit
@@ -1562,6 +1625,8 @@ module type Oxcaml_options = sig
   val no_use_ssa : unit -> unit
   val ssa_simplify : unit -> unit
   val no_ssa_simplify : unit -> unit
+  val ssa_sink : unit -> unit
+  val no_ssa_sink : unit -> unit
   val ssa_validate : unit -> unit
   val no_ssa_validate : unit -> unit
   val internal_assembler : unit -> unit
@@ -1753,8 +1818,11 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_no_cfg_value_propagation_flow F.no_cfg_value_propagation_flow;
       mk_cfg_copy_propagation F.cfg_copy_propagation;
       mk_no_cfg_copy_propagation F.no_cfg_copy_propagation;
-      mk_experimental_optimizations F.experimental_optimizations;
+      mk_experimental_universe F.experimental_universe;
+      mk_test_optimizations F.test_optimizations;
       mk_reorder_blocks_random F.reorder_blocks_random;
+      mk_align_loops F.align_loops;
+      mk_no_align_loops F.no_align_loops;
       mk_module_entry_functions_section F.module_entry_functions_section;
       mk_dasm_comments F.dasm_comments;
       mk_dno_asm_comments F.dno_asm_comments;
@@ -1777,7 +1845,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_disable_poll_insertion F.disable_poll_insertion;
       mk_enable_poll_insertion F.enable_poll_insertion;
       mk_symbol_visibility_protected F.symbol_visibility_protected;
-      mk_no_symbol_visibility_protected F.symbol_visibility_protected;
+      mk_no_symbol_visibility_protected F.no_symbol_visibility_protected;
       mk_long_frames F.long_frames;
       mk_no_long_frames F.no_long_frames;
       mk_debug_long_frames_threshold F.long_frames_threshold;
@@ -1788,6 +1856,8 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_no_use_ssa F.no_use_ssa;
       mk_ssa_simplify F.ssa_simplify;
       mk_no_ssa_simplify F.no_ssa_simplify;
+      mk_ssa_sink F.ssa_sink;
+      mk_no_ssa_sink F.no_ssa_sink;
       mk_ssa_validate F.ssa_validate;
       mk_no_ssa_validate F.no_ssa_validate;
       mk_internal_assembler F.internal_assembler;
@@ -1941,6 +2011,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_x F.x;
     ]
     @ mk_jsoo_opt F.jsoo_opt
+    @ mk_experimental_features F.experimental_feature
 end
 
 let set_dissector_partition_size f =
@@ -2147,6 +2218,8 @@ module Oxcaml_options_impl = struct
 
   let cfg_copy_propagation = set' Oxcaml_flags.cfg_copy_propagation
   let no_cfg_copy_propagation = clear' Oxcaml_flags.cfg_copy_propagation
+  let align_loops = set' Oxcaml_flags.align_loops
+  let no_align_loops = clear' Oxcaml_flags.align_loops
 
   let reorder_blocks_random seed =
     Oxcaml_flags.reorder_blocks_random := Some seed
@@ -2246,6 +2319,8 @@ module Oxcaml_options_impl = struct
   let no_use_ssa = clear' Oxcaml_flags.use_ssa
   let ssa_simplify = set' Oxcaml_flags.ssa_simplify
   let no_ssa_simplify = clear' Oxcaml_flags.ssa_simplify
+  let ssa_sink = set' Oxcaml_flags.ssa_sink
+  let no_ssa_sink = clear' Oxcaml_flags.ssa_sink
   let ssa_validate = set' Oxcaml_flags.ssa_validate
   let no_ssa_validate = clear' Oxcaml_flags.ssa_validate
   let internal_assembler = set' Oxcaml_flags.internal_assembler
@@ -2523,16 +2598,20 @@ module Oxcaml_options_impl = struct
   let jsir_inlined_frames () = Clflags.jsir_inlined_frames := true
   let djsir () = Clflags.dump_jsir := true
   let x = Extra_options.parse_one_arg
+  let experimental_feature = Oxcaml_flags.Experimental.set_enabled
+  let experimental_universe = Oxcaml_flags.Experimental.set_universe
 
-  (* Bundle of experimental codegen optimizations enabled by
-     [-experimental-optimizations]. *)
-  let experimental_optimizations () =
+  (* Testing preset: the legacy codegen bundle plus reviewed experiments. *)
+  let test_optimizations () =
     x86_peephole_optimize ();
     regalloc_param "BIT_MATRIX_THRESHOLD:8192";
     regalloc_param "IRC_INTERF_THRESHOLD:4096";
+    regalloc_param "SPLIT_REMATERIALIZE:on";
     cfg_merge_blocks ();
     cfg_value_propagation_flow ();
-    use_ssa ()
+    use_ssa ();
+    align_loops ();
+    Oxcaml_flags.Experimental.set_universe (Some Ai_reviewed)
 end
 
 module type Debugging_options = sig
@@ -2635,6 +2714,31 @@ module Debugging_options_impl = struct
 end
 
 module Extra_params = struct
+  let read_experimental_feature ppf name value =
+    (* [Option.fold] also works when the generated feature type is empty. *)
+    Option.fold ~none:false
+      ~some:(fun (_, feature, enabled_by_one) ->
+        let enabled = Compenv.check_bool ppf name value in
+        (* [check_bool] warns and returns false for an invalid value. In that
+           case, leave the selection unchanged. *)
+        (match value with
+        | "0" | "1" ->
+            Oxcaml_flags.Experimental.set_enabled feature
+              ~enabled:(if enabled_by_one then enabled else not enabled)
+        | _ -> ());
+        true)
+      (List.find_opt
+         (fun (parameter, _, _) -> String.equal parameter name)
+         experimental_feature_options)
+
+  let read_experimental_universe ppf name value =
+    match List.assoc_opt value experimental_universes with
+    | Some level -> Oxcaml_flags.Experimental.set_universe level
+    | None ->
+        Printf.ksprintf (Compenv.print_error ppf)
+          "bad value %s for %s (expected one of: %s)" value name
+          (String.concat ", " (List.map fst experimental_universes))
+
   let read_param ppf position name v =
     let set option =
       let b = Compenv.check_bool ppf name v in
@@ -2680,6 +2784,7 @@ module Extra_params = struct
     match name with
     | "use-ssa" -> set' Oxcaml_flags.use_ssa
     | "ssa-simplify" -> set' Oxcaml_flags.ssa_simplify
+    | "ssa-sink" -> set' Oxcaml_flags.ssa_sink
     | "ssa-validate" -> set' Oxcaml_flags.ssa_validate
     | "internal-assembler" -> set' Oxcaml_flags.internal_assembler
     | "verify-binary-emitter" -> set' Oxcaml_flags.verify_binary_emitter
@@ -2734,9 +2839,12 @@ module Extra_params = struct
     | "cfg-value-propagation-flow" ->
         set' Oxcaml_flags.cfg_value_propagation_flow
     | "cfg-copy-propagation" -> set' Oxcaml_flags.cfg_copy_propagation
-    | "experimental-optimizations" ->
+    | "experimental-universe" ->
+        read_experimental_universe ppf name v;
+        true
+    | "test-optimizations" ->
         if Compenv.check_bool ppf name v then
-          Oxcaml_options_impl.experimental_optimizations ();
+          Oxcaml_options_impl.test_optimizations ();
         true
     | "dump-inlining-paths" -> set' Oxcaml_flags.dump_inlining_paths
     | "davail" -> set' Oxcaml_flags.davail
@@ -2751,6 +2859,7 @@ module Extra_params = struct
         true
     | "reorder-blocks-random" ->
         set_int_option' Oxcaml_flags.reorder_blocks_random
+    | "align-loops" -> set' Oxcaml_flags.align_loops
     | "module-entry-functions-section" ->
         set' Oxcaml_flags.module_entry_functions_section
     | "heap-reduction-threshold" ->
@@ -3083,7 +3192,9 @@ module Extra_params = struct
     | "no-manual-module-init" ->
         Oxcaml_flags.manual_module_init := false;
         true
-    | _ -> Extra_options.read_one_param ppf name v
+    | _ ->
+        read_experimental_feature ppf name v
+        || Extra_options.read_one_param ppf name v
 end
 
 module type Optcomp_options = sig

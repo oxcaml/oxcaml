@@ -99,18 +99,27 @@ val typ_int128 : machtype
 val lub_component :
   machtype_component -> machtype_component -> machtype_component
 
+(** Version of [lub_component] that returns [None] for incomparable components.
+*)
+val lub_component_opt :
+  machtype_component -> machtype_component -> machtype_component option
+
 (** Returns [true] iff the first supplied [machtype_component] is greater than
     or equal to the second under the relation used by [lub_component]. *)
 val ge_component : machtype_component -> machtype_component -> bool
 
-(** A variant of [machtype] used to describe arguments to external C functions
-*)
+(** Version of [ge_component] that doesn't raise for incomparable components. *)
+val ge_component_bool : machtype_component -> machtype_component -> bool
+
+(** A variant of [machtype] used to describe arguments to external C functions.
+    [XMask] and [XVec128/256/512] are not supported on Win64. *)
 type exttype =
   | XInt  (**r OCaml value, word-sized integer *)
   | XInt8  (**r 8-bit integer *)
   | XInt16  (**r 16-bit integer *)
   | XInt32  (**r 32-bit integer *)
   | XInt64  (**r 64-bit integer *)
+  | XMask  (**r mask passed as a 64-bit integer according to the C ABI *)
   | XFloat32  (**r single-precision FP number *)
   | XFloat  (**r double-precision FP number *)
   | XVec128  (**r 128-bit vector *)
@@ -361,10 +370,13 @@ type memory_chunk =
 (** Size in bytes of a memory access for the given chunk type. *)
 val size_of_memory_chunk : memory_chunk -> int
 
+val machtype_of_memory_chunk : memory_chunk -> machtype
+
 (* These casts compile to a single move instruction. If the operands are
    assigned the same physical register, the move will be omitted entirely. *)
 type reinterpret_cast =
   | Int_of_value
+  | Int_of_pointer
   | Value_of_int
   | Float_of_float32
     (* Only writes the bottom 32 bits of the target float register. All other
@@ -513,6 +525,8 @@ type operation =
   | Ccmpi of integer_comparison
   | Caddv (* pointer addition that produces a [Val] (well-formed Caml value) *)
   | Cadda (* pointer addition that produces a [Addr] (derived heap pointer) *)
+  | Cadd_pointer
+    (* pointer addition that produces an [Out_of_heap_data_pointer] *)
   | Cnegf of float_width
   | Cabsf of float_width
   | Caddf of float_width
@@ -592,7 +606,7 @@ type static_handler =
 and expression =
   | Cconst_int of int * Debuginfo.t
   | Cconst_natint of nativeint * Debuginfo.t
-  | Cconst_float32 of float * Debuginfo.t
+  | Cconst_float32 of int32 * Debuginfo.t
   | Cconst_float of float * Debuginfo.t
   | Cconst_vec128 of vec128_bits * Debuginfo.t
   | Cconst_vec256 of vec256_bits * Debuginfo.t
@@ -669,7 +683,7 @@ type data_item =
   | Cint16 of int
   | Cint32 of nativeint
   | Cint of nativeint
-  | Csingle of float
+  | Csingle of int32
   | Cdouble of float
   | Cvec128 of vec128_bits
   | Cvec256 of vec256_bits

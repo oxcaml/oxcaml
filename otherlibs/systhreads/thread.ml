@@ -103,7 +103,10 @@ let create (fn @ once) arg =
     raise exn
 
 module Portable = struct
-  let create (fn @ once portable) arg = create fn arg
+  let create (fn @ once portable) arg =
+    create
+      (fun { Modes.Portended.portended = arg } -> fn arg)
+      { Modes.Portended.portended = arg }
 end
 
 let create (fn @ many) arg = create fn arg

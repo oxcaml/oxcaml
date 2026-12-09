@@ -41,11 +41,13 @@ type unit_infos_builder =
     mutable uib_export_info: Flambda2_cmx.Flambda_cmx_format.raw option;
     uib_zero_alloc_info: Zero_alloc_info.t;
     mutable uib_force_link : bool;
+    mutable uib_laws : Laws_data.Serializable.t File_sections.Idx.t option;
     mutable uib_requires_metaprogramming : bool;
     mutable uib_external_symbols : string list;
     mutable uib_lto_info :
       Flambda2_reaper.Lto_info.t File_sections.Idx.t option;
     uib_file_sections : File_sections.Builder.t;
+    mutable uib_need_stdlib : bool;
   }
 
 module Infos_table = CU.Tbl
@@ -70,10 +72,12 @@ let current_unit =
     uib_export_info = None;
     uib_zero_alloc_info = Zero_alloc_info.create ();
     uib_force_link = false;
+    uib_laws = None;
     uib_requires_metaprogramming = false;
     uib_external_symbols = [];
     uib_lto_info = None;
     uib_file_sections = File_sections.Builder.create 0;
+    uib_need_stdlib = false;
   }
 
 let current_zero_alloc_info () = current_unit.uib_zero_alloc_info
@@ -95,11 +99,22 @@ let reset unit_info =
   current_unit.uib_export_info <- None;
   Zero_alloc_info.reset current_unit.uib_zero_alloc_info;
   current_unit.uib_force_link <- !Clflags.link_everything;
+  current_unit.uib_laws <- None;
   current_unit.uib_requires_metaprogramming <-
     !Clflags.requires_metaprogramming;
   current_unit.uib_external_symbols <- [];
   current_unit.uib_lto_info <- None;
   File_sections.Builder.clear current_unit.uib_file_sections
+
+let set_laws laws =
+  match Laws_data.serialize laws with
+  | None -> ()
+  | Some laws ->
+    (* Adding a second section would leave the previous one unreachable. *)
+    if Option.is_some current_unit.uib_laws then
+      Misc.fatal_error "Compilenv.set_laws: laws already set for this unit";
+    current_unit.uib_laws <-
+      Some (File_sections.Builder.add current_unit.uib_file_sections laws)
 
 let record_external_symbols () =
   current_unit.uib_external_symbols <- (List.filter_map (fun prim ->
@@ -133,11 +148,13 @@ let read_unit_info filename =
       ui_export_info = uir.uir_export_info;
       ui_zero_alloc_info = Zero_alloc_info.of_raw uir.uir_zero_alloc_info;
       ui_force_link = uir.uir_force_link;
+      ui_laws = uir.uir_laws;
       ui_requires_metaprogramming = uir.uir_requires_metaprogramming;
       ui_external_symbols = uir.uir_external_symbols |> Array.to_list;
       ui_static_data = uir.uir_static_data;
       ui_lto_info = uir.uir_lto_info;
       ui_file_sections = sections;
+      ui_need_stdlib = uir.uir_need_stdlib;
     }
     in
     (ui, crc)
@@ -275,6 +292,11 @@ let need_send_fun arity result mode =
     current_unit.uib_generic_fns <-
       { fns with send_fun = (arity, result, mode) :: fns.send_fun }
 
+(* Record that caml_standard_library_nat is needed *)
+
+let need_stdlib_location () =
+  current_unit.uib_need_stdlib <- true
+
 (* Write the description of the current unit *)
 
 (* CR mshinwell: let's think about this later, quadratic algorithm
@@ -315,12 +337,14 @@ let write_unit_info info filename =
     uir_export_info = info.ui_export_info;
     uir_zero_alloc_info = Zero_alloc_info.to_raw info.ui_zero_alloc_info;
     uir_force_link = info.ui_force_link;
+    uir_laws = info.ui_laws;
     uir_requires_metaprogramming = info.ui_requires_metaprogramming;
     uir_section_toc = toc;
     uir_external_symbols = Array.of_list info.ui_external_symbols;
     uir_static_data = info.ui_static_data;
     uir_lto_info = info.ui_lto_info;
     uir_sections_length = total_length;
+    uir_need_stdlib = info.ui_need_stdlib;
   } in
   Misc.protect_output_to_file filename (fun oc ->
   output_string oc cmx_magic_number;
@@ -354,12 +378,14 @@ let build_unit_info ~main_module_block_format ~static_data =
     ui_export_info = current_unit.uib_export_info;
     ui_zero_alloc_info = current_unit.uib_zero_alloc_info;
     ui_force_link = current_unit.uib_force_link;
+    ui_laws = current_unit.uib_laws;
     ui_requires_metaprogramming = current_unit.uib_requires_metaprogramming;
     ui_static_data = static_data;
     ui_external_symbols = current_unit.uib_external_symbols;
     ui_lto_info = current_unit.uib_lto_info;
     ui_file_sections =
       File_sections.Builder.build current_unit.uib_file_sections;
+    ui_need_stdlib = current_unit.uib_need_stdlib;
   }
 
 let save_unit_info filename ~main_module_block_format ~static_data =

@@ -77,7 +77,7 @@ end
 
 val objfiles : string list ref
 val ccobjs : string list ref
-val dllibs : string list ref
+val dllibs : (suffixed:bool * string) list ref
 val cmi_file : string option ref
 val compile_only : bool ref
 val output_name : string option ref
@@ -95,6 +95,7 @@ type hidden_include_file =
 val hidden_include_files : hidden_include_file list ref
 val parse_hidden_include_file :
   cmx_guaranteed:bool -> string -> (hidden_include_file, string) result
+val standard_library_default : string option ref
 val no_std_include : bool ref
 val no_cwd : bool ref
 val print_types : bool ref
@@ -133,11 +134,13 @@ val classic : bool ref
 val nopervasives : bool ref
 val match_context_rows : int ref
 val safer_matching : bool ref
-type open_arg =
+type scope_arg =
   | Open of string
   | Open_cmi of { path : string; cmx_guaranteed : bool }
+  | Open_global of string
+  | Bind of string * string
 
-val open_args : open_arg list ref
+val scope_args : scope_arg list ref
 val preprocessor : string option ref
 val all_ppx : string list ref
 val absname : bool ref
@@ -160,6 +163,9 @@ val noinit : bool ref
 val noversion : bool ref
 val use_prims : string ref
 val use_runtime : string ref
+val target_bindir : string ref
+val launch_method : Config.launch_method ref
+val search_method : Config.search_method ref
 val plugin : bool ref
 val principal : bool ref
 val print_variance : bool ref
@@ -343,6 +349,7 @@ val unbox_free_vars_of_closures : bool ref
 val unbox_specialised_args : bool ref
 val clambda_checks : bool ref
 val cmm_invariants : bool ref
+val check_machtypes : bool ref
 val parsetree_ghost_loc_invariant : bool ref
 val default_inline_max_depth : int
 val inline_max_depth : Int_arg_helper.parsed ref

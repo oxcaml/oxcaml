@@ -1295,6 +1295,12 @@ let basic_op t (i : Cfg.basic Cfg.instruction) (op : Operation.t) =
       not_implemented_basic ~msg:"static cast" i)
   | Reinterpret_cast cast_op -> (
     match cast_op with
+    | Int_of_pointer ->
+      let arg = load_reg_to_temp t i.arg.(0) in
+      let converted =
+        emit_ins t (I.convert Ptrtoint ~arg ~to_:(T.of_reg i.res.(0)))
+      in
+      store_into_reg t i.res.(0) converted
     | Int_of_value | Value_of_int | Float_of_int64 | Int64_of_float
     | Float32_of_int32 | Int32_of_float32 | Float_of_float32 | Float32_of_float
       ->
@@ -1701,7 +1707,7 @@ let llvm_value_of_data_item (d : Cmm.data_item) =
   | Cstring s -> V.of_string_constant s
   | Cskip size ->
     V.zeroinitializer (T.Array { num_of_elems = size; elem_type = T.i8 })
-  | Csingle f -> V.of_float ~typ:T.float f
+  | Csingle bits -> V.of_float32_bits bits
   | Cdouble f -> V.of_float ~typ:T.double f
   | Cvec128 _ | Cvec256 _ | Cvec512 _ ->
     fail_msg ~name:"llvm_value_of_data_item" "vector"

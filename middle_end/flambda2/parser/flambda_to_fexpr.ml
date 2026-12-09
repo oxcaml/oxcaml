@@ -410,24 +410,6 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
     Named.must_be_static_consts defining_expr |> Static_const_group.to_list
   in
   let bound_static = bound_static |> Bound_static.to_list in
-  let env =
-    let bind_names env (pat : Bound_static.Pattern.t) =
-      match pat with
-      | Code _code_id ->
-        (* Already bound at the beginning; see [bind_all_code_ids] *)
-        env
-      | Block_like symbol ->
-        let _, env = Env.bind_symbol env symbol in
-        env
-      | Set_of_closures closure_symbols ->
-        Function_slot.Lmap.fold
-          (fun _function_slot symbol env ->
-            let _, env = Env.bind_symbol env symbol in
-            env)
-          closure_symbols env
-    in
-    List.fold_left bind_names env bound_static
-  in
   let translate_const (pat : Bound_static.Pattern.t)
       (const : Static_const_or_code.t) : Fexpr.symbol_binding =
     match pat, const with
@@ -507,11 +489,11 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
               :
               Fexpr.params_and_body
             ->
-            let ret_cont, env =
-              Env.bind_named_continuation env return_continuation
+            let env =
+              Env.bind_special_continuation env return_continuation ~to_:Done
             in
-            let exn_cont, env =
-              Env.bind_named_continuation env exn_continuation
+            let env =
+              Env.bind_special_continuation env exn_continuation ~to_:Error
             in
             let needed_by_phantom_let var =
               match (free_names_of_body : _ Or_unknown.t) with
@@ -543,15 +525,8 @@ and static_let_expr env bound_static defining_expr body : Fexpr.expr =
             in
             let depth_var, env = Env.bind_var env my_depth in
             let body = expr env body in
-            (* CR-someday lmaurer: Omit exn_cont, closure_var if not used *)
-            { params;
-              ret_cont;
-              exn_cont;
-              closure_var;
-              region_vars;
-              depth_var;
-              body
-            })
+            (* CR-someday lmaurer: Omit closure_var if not used *)
+            { params; closure_var; region_vars; depth_var; body })
       in
       let code_size =
         Some (Code.cost_metrics code |> Cost_metrics.size |> Code_size.to_int)

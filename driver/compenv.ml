@@ -43,6 +43,8 @@ let fatal err =
   prerr_endline err;
   raise (Exit_with_status 2)
 
+let fatalf fmt = Printf.ksprintf fatal fmt
+
 let extract_output = function
   | Some s -> s
   | None ->
@@ -214,6 +216,24 @@ let check_relative_path ~on_error name s =
     None
   end
 
+let uident_arg ~flag ~expected s =
+  match Parse.simple_module_path (Lexing.from_string s) with
+  | Lident name -> name
+  | Ldot _ | Lapply _ | exception (Syntaxerr.Error _ | Lexer.Error _) ->
+      raise (Arg.Bad (Printf.sprintf "%s expects %s, got %s" flag expected s))
+
+let unit_arg ~flag s = uident_arg ~flag ~expected:"a compilation unit" s
+
+let module_name_arg ~flag s = uident_arg ~flag ~expected:"a module name" s
+
+let add_scope_args ppf v scope_arg =
+  List.iter
+    (fun s ->
+       match scope_arg s with
+       | arg -> scope_args := arg :: !scope_args
+       | exception Arg.Bad msg -> print_error ppf msg)
+    (String.split_on_char ',' v)
+
 let decode_compiler_pass ppf v ~name ~filter =
   let module P = Clflags.Compiler_pass in
   let passes = P.available_pass_names ~filter ~native:(target_is_native ()) in
@@ -376,17 +396,22 @@ let read_one_param ppf position name v =
   | "pp" -> preprocessor := Some v
   | "runtime-variant" -> runtime_variant := v
   | "with-runtime" -> set "with-runtime" [ with_runtime ] v
-  | "open" ->
-      let names = String.split_on_char ',' v in
-      open_args :=
-        List.rev_append (List.map (fun n -> Open n) names) !open_args
-  | "open-cmi" | "open-cmi-x" ->
-      let cmx_guaranteed = String.equal name "open-cmi-x" in
-      let names = String.split_on_char ',' v in
-      open_args :=
-        List.rev_append
-          (List.map (fun path -> Open_cmi { path; cmx_guaranteed }) names)
-          !open_args
+  | "open" -> add_scope_args ppf v (fun n -> Open n)
+  | "open-cmi" ->
+      add_scope_args ppf v (fun path ->
+        Open_cmi { path; cmx_guaranteed = false })
+  | "open-cmi-x" ->
+      add_scope_args ppf v (fun path ->
+        Open_cmi { path; cmx_guaranteed = true })
+  | "open-global" ->
+      add_scope_args ppf v (fun s -> Open_global (unit_arg ~flag:name s))
+  | "bind" ->
+      add_scope_args ppf v (fun s ->
+        match Misc.cut_at s '=' with
+        | bound, intf ->
+            Bind (module_name_arg ~flag:name bound, unit_arg ~flag:name intf)
+        | exception Not_found ->
+            raise (Arg.Bad (name ^ " expects <name>=<unit>, got " ^ s)))
   | "cc" -> c_compiler := Some v
 
   | "clambda-checks" -> set "clambda-checks" [ clambda_checks ] v
@@ -506,6 +531,7 @@ let read_one_param ppf position name v =
     set_flambda_invariants ppf ~name v flambda_invariant_checks
   | "cmm-invariants" ->
       set "cmm-invariants" [ cmm_invariants ] v
+  | "cmm-check-machtypes" -> set "cmm-check-machtypes" [ check_machtypes ] v
   | "linscan" ->
       set "linscan" [ use_linscan ] v
   | "insn-sched" -> set "insn-sched" [ insn_sched ] v
@@ -836,7 +862,7 @@ type deferred_action =
   | ProcessCFile of string
   | ProcessOtherFile of string
   | ProcessObjects of string list
-  | ProcessDLLs of string list
+  | ProcessDLLs of bool * string list
 
 let c_object_of_filename name =
   Filename.chop_suffix (Filename.basename name) ".c" ^ Config.ext_obj
@@ -881,8 +907,8 @@ let process_action
       | None ->
         ccobjs := names @ !ccobjs
       end
-  | ProcessDLLs names ->
-      dllibs := names @ !dllibs
+  | ProcessDLLs (suffixed, names) ->
+      dllibs := (List.map (fun n -> (~suffixed, n)) names) @ !dllibs
   | ProcessOtherFile name ->
       if !Clflags.functorize then
         (* Anonymous args are module names, not filepaths. *)
@@ -891,7 +917,7 @@ let process_action
       || Filename.check_suffix name ocaml_lib_ext then
         objfiles := name :: !objfiles
       else if !Clflags.instantiate then
-        (* Other anonymous args are argument units (names or paths). *)
+        (* Other anonymous args are the names of argument units. *)
         objfiles := name :: !objfiles
       else if Filename.check_suffix name ".cmi" && !make_package then
         objfiles := name :: !objfiles
@@ -909,7 +935,7 @@ let process_action
       end
       else if not (target_is_native ())
            && Filename.check_suffix name Config.ext_dll then
-        dllibs := name :: !dllibs
+        dllibs := (~suffixed:false, name) :: !dllibs
       else
         match Compiler_pass.of_input_filename name with
         | Some start_from ->
@@ -1013,3 +1039,14 @@ let parse_arguments ?(current=ref 0) argv f program =
         Printf.sprintf "Usage: %s <options> <files>\nOptions are:" program in
       Printf.printf "%s\n%s" help_msg err_msg;
       raise (Exit_with_status 0)
+
+let parse_runtime_parameter opt =
+  let k, setting =
+    try Misc.cut_at opt '='
+    with Not_found ->
+      fatalf "-set-runtime-default: invalid runtime parameter '%s'. \
+              Expected <name>=<value>." opt in
+    if k = "standard_library_default" then
+      Clflags.standard_library_default := Some setting
+    else
+      fatalf "-set-runtime-default: unrecognized runtime parameter %s." k

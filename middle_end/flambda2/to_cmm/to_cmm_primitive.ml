@@ -1237,6 +1237,13 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
       | Unboxed_float64_as_unboxed_int64 -> C.float_as_int64 ~dbg arg
     in
     None, res, cmm
+  | Reinterpret_32_bit_word reinterpret ->
+    let cmm =
+      match reinterpret with
+      | Unboxed_int32_as_unboxed_float32 -> C.int32_as_float32 ~dbg arg
+      | Unboxed_float32_as_unboxed_int32 -> C.float32_as_int32 ~dbg arg
+    in
+    None, res, cmm
   | Reinterpret_boxed_vector -> None, res, arg
   | Unbox_number kind -> None, res, unbox_number ~dbg kind arg
   | Untag_immediate -> Some (Env.Untag arg), res, C.untag_int arg dbg
@@ -1301,15 +1308,16 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
        and the fact that they will be forbidden entirely in OCaml 5. *)
     ( None,
       res,
-      C.ite
-        (C.or_int
-           (C.and_int arg (C.int 1 ~dbg) dbg)
-           (C.eq arg (C.int 0 ~dbg) ~dbg)
-           dbg)
-        ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
-        ~then_annots:Branch_annotations.default
-        ~else_:(C.eq (C.get_tag arg dbg) (C.int Obj.double_tag ~dbg) ~dbg)
-        ~else_dbg:dbg ~else_annots:Branch_annotations.default )
+      C.bind "arg" arg (fun arg ->
+          C.ite
+            (C.or_int
+               (C.and_int arg (C.int 1 ~dbg) dbg)
+               (C.eq arg (C.int 0 ~dbg) ~dbg)
+               dbg)
+            ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
+            ~then_annots:Branch_annotations.default
+            ~else_:(C.eq (C.get_tag arg dbg) (C.int Obj.double_tag ~dbg) ~dbg)
+            ~else_dbg:dbg ~else_annots:Branch_annotations.default) )
   | Is_flat_float_array ->
     None, res, C.eq ~dbg (C.get_tag arg dbg) (C.floatarray_tag dbg)
   | End_region { ghost = false } | End_try_region { ghost = false } ->

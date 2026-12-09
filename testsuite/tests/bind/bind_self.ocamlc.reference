@@ -1,0 +1,4 @@
+File "withmli.ml", line 3, characters 8-11:
+3 | let w = Foo.x
+            ^^^
+Error: Unbound module Withmli (bound as Foo by -bind)

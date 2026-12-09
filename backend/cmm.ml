@@ -104,7 +104,9 @@ let string_of_machtype_component (comp : machtype_component) =
     pointer arithmetic and loads/stores. The order is used only in selection,
     Valx2 is generated after selection. *)
 
-let lub_component comp1 comp2 =
+exception Incomparable_components
+
+let lub_component_result comp1 comp2 =
   match comp1, comp2 with
   | Int, Int -> Int
   | Static_block, Static_block -> Static_block
@@ -148,15 +150,24 @@ let lub_component comp1 comp2 =
   | (Float | Float32), Mask
   | Float32, Float
   | Float, Float32 ->
+    raise Incomparable_components
+  | Valx2, _ | _, Valx2 ->
+    Misc.fatal_errorf "Unexpected machtype_component Valx2"
+
+let lub_component comp1 comp2 =
+  try lub_component_result comp1 comp2
+  with Incomparable_components ->
     (* Float unboxing code must be sure to avoid this case. *)
     Misc.fatal_errorf
       "Cmm.lub_component: unexpected machtype_component combination (%s, %s)"
       (string_of_machtype_component comp1)
       (string_of_machtype_component comp2)
-  | Valx2, _ | _, Valx2 ->
-    Misc.fatal_errorf "Unexpected machtype_component Valx2"
 
-let ge_component comp1 comp2 =
+let lub_component_opt comp1 comp2 =
+  try Some (lub_component_result comp1 comp2)
+  with Incomparable_components -> None
+
+let ge_component_result comp1 comp2 =
   match comp1, comp2 with
   | Int, Int -> true
   | Static_block, Static_block -> true
@@ -198,12 +209,20 @@ let ge_component comp1 comp2 =
   | (Float | Float32), Mask
   | Float32, Float
   | Float, Float32 ->
+    raise Incomparable_components
+  | Valx2, _ | _, Valx2 ->
+    Misc.fatal_error "Unexpected machtype_component Valx2"
+
+let ge_component comp1 comp2 =
+  try ge_component_result comp1 comp2
+  with Incomparable_components ->
     Misc.fatal_errorf
       "Cmm.ge_component: unexpected machtype_component combination (%s, %s)"
       (string_of_machtype_component comp1)
       (string_of_machtype_component comp2)
-  | Valx2, _ | _, Valx2 ->
-    Misc.fatal_error "Unexpected machtype_component Valx2"
+
+let ge_component_bool comp1 comp2 =
+  try ge_component_result comp1 comp2 with Incomparable_components -> false
 
 type exttype =
   | XInt
@@ -211,6 +230,7 @@ type exttype =
   | XInt16
   | XInt32
   | XInt64
+  | XMask
   | XFloat32
   | XFloat
   | XVec128
@@ -222,8 +242,8 @@ type exttype =
 
 let is_dummy_exttype = function
   | XDummy_int | XDummy_float -> true
-  | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat32 | XFloat | XVec128
-  | XVec256 | XVec512 | XFat_pointer ->
+  | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat32 | XFloat
+  | XVec128 | XVec256 | XVec512 | XFat_pointer ->
     false
 
 let machtype_of_exttype = function
@@ -235,6 +255,7 @@ let machtype_of_exttype = function
   | XInt16 -> typ_int
   | XInt32 -> typ_int
   | XInt64 -> typ_int
+  | XMask -> typ_mask
   | XFloat -> typ_float
   | XFloat32 -> typ_float32
   | XVec128 -> typ_vec128
@@ -484,8 +505,24 @@ let size_of_memory_chunk : memory_chunk -> int = function
   | Twofiftysix_unaligned | Twofiftysix_aligned -> 32
   | Fivetwelve_unaligned | Fivetwelve_aligned -> 64
 
+let machtype_of_memory_chunk : memory_chunk -> machtype = function
+  | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
+  | Thirtytwo_unsigned | Thirtytwo_signed | Word_int ->
+    typ_int
+  | Word_val -> typ_val
+  | Word_static_block -> typ_static_block
+  | Word_code_pointer -> typ_code_pointer
+  | Word_out_of_heap_data_pointer -> typ_out_of_heap_data_pointer
+  | Word_mask -> typ_mask
+  | Single { reg = Float64 } | Double -> typ_float
+  | Single { reg = Float32 } -> typ_float32
+  | Onetwentyeight_unaligned | Onetwentyeight_aligned -> typ_vec128
+  | Twofiftysix_unaligned | Twofiftysix_aligned -> typ_vec256
+  | Fivetwelve_unaligned | Fivetwelve_aligned -> typ_vec512
+
 type reinterpret_cast =
   | Int_of_value
+  | Int_of_pointer
   | Value_of_int
   | Float_of_float32
   | Float32_of_float
@@ -672,6 +709,7 @@ type operation =
   | Ccmpi of integer_comparison
   | Caddv
   | Cadda
+  | Cadd_pointer
   | Cnegf of float_width
   | Cabsf of float_width
   | Caddf of float_width
@@ -747,7 +785,7 @@ type static_handler =
 and expression =
   | Cconst_int of int * Debuginfo.t
   | Cconst_natint of nativeint * Debuginfo.t
-  | Cconst_float32 of float * Debuginfo.t
+  | Cconst_float32 of int32 * Debuginfo.t
   | Cconst_float of float * Debuginfo.t
   | Cconst_vec128 of vec128_bits * Debuginfo.t
   | Cconst_vec256 of vec256_bits * Debuginfo.t
@@ -818,7 +856,7 @@ type data_item =
   | Cint16 of int
   | Cint32 of nativeint
   | Cint of nativeint
-  | Csingle of float
+  | Csingle of int32
   | Cdouble of float
   | Cvec128 of vec128_bits
   | Cvec256 of vec256_bits
@@ -876,9 +914,9 @@ let iter_shallow_tail f = function
   | Cop
       ( ( Calloc _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _ | Caddi128
         | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-        | Cpopcnt | Caddv | Cadda | Cpackf32 | Copaque _ | Cbeginregion
-        | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
-        | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
+        | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32 | Copaque _
+        | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
+        | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
         | Cstore (_, _)
         | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _ | Catomic _
         | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
@@ -914,9 +952,9 @@ let map_shallow_tail f = function
     | Cop
         ( ( Calloc _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _ | Caddi128
           | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-          | Cpopcnt | Caddv | Cadda | Cpackf32 | Copaque _ | Cbeginregion
-          | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
-          | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
+          | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32 | Copaque _
+          | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
+          | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
           | Cstore (_, _)
           | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _
           | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
@@ -1027,9 +1065,9 @@ let equal_symbol left right =
   && equal_machtype left.sym_type right.sym_type
 
 let equal_exttype
-    (( XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat32 | XFloat | XVec128
-     | XVec256 | XVec512 | XDummy_int | XDummy_float | XFat_pointer ) as left)
-    right =
+    (( XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat32 | XFloat
+     | XVec128 | XVec256 | XVec512 | XDummy_int | XDummy_float | XFat_pointer )
+     as left) right =
   (* we can use polymorphic compare as long as exttype is all constant
      constructors *)
   Stdlib.( = ) left right
@@ -1092,6 +1130,7 @@ let equal_reinterpret_cast (left : reinterpret_cast) (right : reinterpret_cast)
     =
   match left, right with
   | Int_of_value, Int_of_value -> true
+  | Int_of_pointer, Int_of_pointer -> true
   | Value_of_int, Value_of_int -> true
   | Float_of_float32, Float_of_float32 -> true
   | Float32_of_float, Float32_of_float -> true
@@ -1105,10 +1144,10 @@ let equal_reinterpret_cast (left : reinterpret_cast) (right : reinterpret_cast)
   | V256_of_vec w1, V256_of_vec w2
   | V512_of_vec w1, V512_of_vec w2 ->
     equal_vector_width w1 w2
-  | ( ( Int_of_value | Value_of_int | Float_of_float32 | Float32_of_float
-      | Float_of_int64 | Int64_of_float | Float32_of_int32 | Int32_of_float32
-      | Mask_of_int64 | Int64_of_mask | V128_of_vec _ | V256_of_vec _
-      | V512_of_vec _ ),
+  | ( ( Int_of_value | Int_of_pointer | Value_of_int | Float_of_float32
+      | Float32_of_float | Float_of_int64 | Int64_of_float | Float32_of_int32
+      | Int32_of_float32 | Mask_of_int64 | Int64_of_mask | V128_of_vec _
+      | V256_of_vec _ | V512_of_vec _ ),
       _ ) ->
     false
 

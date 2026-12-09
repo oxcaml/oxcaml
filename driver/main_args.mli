@@ -52,6 +52,8 @@ module type Common_options = sig
   val _open : string -> unit
   val _open_cmi : string -> unit
   val _open_cmi_x : string -> unit
+  val _open_global : string -> unit
+  val _bind : string -> string -> unit
   val _ppx : string -> unit
   val _keywords: string -> unit
   val _principal : unit -> unit
@@ -163,6 +165,7 @@ module type Compiler_options = sig
   val _ocamlrunparam : string -> unit
   val _with_runtime : unit -> unit
   val _without_runtime : unit -> unit
+  val _set_runtime_default : string -> unit
   val _short_paths : unit -> unit
   val _typing_recovery : unit -> unit
   val _thread : unit -> unit
@@ -215,10 +218,13 @@ module type Bytecomp_options = sig
   val _custom : unit -> unit
   val _no_check_prims : unit -> unit
   val _dllib : string -> unit
+  val _dllib_suffixed : string -> unit
   val _dllpath : string -> unit
   val _make_runtime : unit -> unit
   val _vmthread : unit -> unit
   val _use_runtime : string -> unit
+  val _launch_method : string -> unit
+  val _search_method : string -> unit
   val _output_complete_exe : unit -> unit
 
   val _dinstr : unit -> unit
@@ -274,6 +280,8 @@ module type Optcommon_options = sig
   val _drawclambda : unit -> unit
   val _dclambda : unit -> unit
   val _dcmm_invariants : unit -> unit
+  val _dcmm_check_machtypes : unit -> unit
+  val _dcmm_no_check_machtypes : unit -> unit
   val _dcmm : unit -> unit
   val _dcse : unit -> unit
   val _dlinear :  unit -> unit

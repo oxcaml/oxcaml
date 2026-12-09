@@ -107,7 +107,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token SEMICOLON [@symbol ";"]
 %token STAR   [@symbol "*"]
 %token<string> STRING
-%token<Fexpr.compilation_unit option * string> SYMBOL
+%token<Fexpr.qualname> SYMBOL
 %token TILDE [@symbol "~"]
 %token EOF
 
@@ -126,7 +126,6 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_CACHED  [@symbol "cached"]
 %token KWD_CLOSURE  [@symbol "closure"]
 %token KWD_CODE  [@symbol "code"]
-%token KWD_CONT  [@symbol "cont"]
 %token KWD_DEFAULT [@symbol "default"]
 %token KWD_DEFINE_ROOT_SYMBOL [@symbol "define_root_symbol"]
 %token KWD_DELETED [@symbol "deleted"]
@@ -135,11 +134,12 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_DO_NOT_INLINE [@symbol "do_not_inline"]
 %token KWD_DONE  [@symbol "done"]
 %token KWD_END   [@symbol "end"]
-%token KWD_ERROR [@symbol "error"]
 %token KWD_EXN   [@symbol "exn"]
 %token KWD_FAT_PTR [@symbol "fat_ptr"]
 %token KWD_FLOAT [@symbol "float"]
 %token KWD_FLOAT32 [@symbol "float32"]
+%token KWD_FORWARD [@symbol "forward"]
+%token KWD_GOTO  [@symbol "goto"]
 %token KWD_HCF   [@symbol "halt_and_catch_fire"]
 %token KWD_HINT  [@symbol "hint"]
 %token KWD_ID    [@symbol "id"]
@@ -175,6 +175,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token KWD_PUSH   [@symbol "push"]
 %token KWD_REC    [@symbol "rec"]
 %token KWD_REC_INFO [@symbol "rec_info"]
+%token KWD_RET [@symbol "ret"]
 %token KWD_REGION [@symbol "region"]
 %token KWD_REGULAR [@symbol "regular"]
 %token KWD_RERAISE [@symbol "reraise"]
@@ -274,10 +275,6 @@ exn_extra_args:
 exn_continuation:
   | STAR; cont = continuation; ea = loption(exn_extra_args) { cont, ea }
 
-exn_continuation_id:
-  | STAR cont = continuation_id { cont }
-;
-
 let_symbol(body):
   | KWD_LET;
     bindings = separated_nonempty_list(KWD_AND, symbol_binding);
@@ -303,8 +300,6 @@ code:
     closure_var = variable;
     region_vars = alloc_mode_for_function_params;
     depth_var = variable;
-    MINUSGREATER; ret_cont = continuation_id;
-    exn_cont = exn_continuation_id;
     ret_arity = return_arity;
     result_mode = boption(KWD_STACK);
     EQUAL; body = expr;
@@ -319,7 +314,7 @@ code:
       in
       { id; newer_version_of; param_arity = None; ret_arity; recursive; inline;
         params_and_body = { params; closure_var; region_vars; depth_var;
-                            ret_cont; exn_cont; body };
+                            body };
         code_size; is_tupled; stub; loopify; result_mode;
         (* CR yusumez: parse FDO annotations *)
         fdo_entry_annotation = None; } }
@@ -376,6 +371,7 @@ empty_array_kind:
   | KWD_VEC128 { Naked_vec128s }
   | KWD_VEC256 { Naked_vec256s }
   | KWD_VEC512 { Naked_vec512s }
+  | KWD_MASK { Naked_masks }
   | KWD_PRODUCT { Unboxed_products }
 
 alloc_mode_for_allocations:
@@ -446,12 +442,15 @@ naked_number_kind:
   | KWD_IMM { Naked_immediate }
   | KWD_FLOAT { Naked_float }
   | KWD_FLOAT32 { Naked_float32 }
+  | KWD_INT8 { Naked_int8 }
+  | KWD_INT16 { Naked_int16 }
   | KWD_INT32 { Naked_int32 }
   | KWD_INT64 { Naked_int64 }
   | KWD_NATIVEINT { Naked_nativeint }
   | KWD_VEC128 { Naked_vec128 }
   | KWD_VEC256 { Naked_vec256 }
   | KWD_VEC512 { Naked_vec512 }
+  | KWD_MASK { Naked_mask }
 ;
 (*
 kind:
@@ -577,7 +576,7 @@ atomic_expr:
   | KWD_HCF { Invalid }
   | KWD_UNREACHABLE { Invalid }
   | KWD_INVALID { Invalid }
-  | KWD_CONT; ac = apply_cont_expr { Apply_cont ac }
+  | KWD_GOTO; ac = apply_cont_expr { Apply_cont ac }
   | KWD_APPLY e = apply_expr { Apply e }
   | LPAREN; e = expr; RPAREN { e }
 ;
@@ -696,6 +695,7 @@ inlined:
   | KWD_INLINED LPAREN KWD_ALWAYS RPAREN { Always_inlined }
   | KWD_INLINED LPAREN KWD_HINT RPAREN { Hint_inlined }
   | KWD_INLINED LPAREN KWD_NEVER RPAREN { Never_inlined }
+  | KWD_INLINED LPAREN KWD_FORWARD RPAREN { Forward_inlined }
   | KWD_UNROLL LPAREN; i = plain_int; RPAREN { Unroll i }
   | KWD_INLINED LPAREN KWD_DEFAULT RPAREN { Default_inlined }
 
@@ -955,7 +955,7 @@ const:
     | Some 's' -> Naked_float32 (fst f)
     | Some c -> Misc.fatal_errorf "Invalid float modifier '%c'" c }
   | KWD_NULL { Null }
-  | KWD_POISON; DOT; k = kind_with_subkind; DOT; s = STRING { Poison (k, s) }
+  | KWD_POISON; DOT; k = kind_with_subkind; DOT; s = IDENT { Poison (k, s) }
 ;
 
 %inline func_name_with_optional_arities:
@@ -1042,8 +1042,8 @@ continuation:
 ;
 
 special_continuation:
-  | KWD_DONE { Done }
-  | KWD_ERROR { Error }
+  | KWD_RET { Done }
+  | KWD_EXN { Error }
 ;
 
 value_slot_for_projection:

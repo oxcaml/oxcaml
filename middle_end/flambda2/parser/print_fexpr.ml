@@ -85,16 +85,24 @@ let symbol_part ppf s =
 let directive directive pp ppf v =
   Format.fprintf ppf "%t%a%t" directive pp v Flambda_colours.pop
 
-let symbol0 ppf { txt = cunit, s; loc = _ } =
+let compilation_unit ppf { ident; linkage_name } =
+  symbol_part ppf ident;
+  pp_option ~space:Neither
+    (fun ppf linkage_name -> Format.fprintf ppf "/%a" symbol_part linkage_name)
+    ppf linkage_name
+
+let qualname ppf = function
+  | Unqualified s -> symbol_part ppf s
+  | Qualified (cunit, s) ->
+    Format.fprintf ppf "%a.%a"
+      (pp_option ~space:Neither compilation_unit)
+      cunit
+      (pp_option ~space:Neither symbol_part)
+      s
+
+let symbol0 ppf { txt; loc = _ } =
   Format.pp_print_char ppf '$';
-  cunit
-  |> Option.iter (fun { ident; linkage_name } ->
-      symbol_part ppf ident;
-      linkage_name
-      |> Option.iter (fun linkage_name ->
-          Format.fprintf ppf "/%a" symbol_part linkage_name);
-      Format.pp_print_char ppf '.');
-  symbol_part ppf s
+  qualname ppf txt
 
 let symbol = directive Flambda_colours.symbol symbol0
 
@@ -120,8 +128,8 @@ let continuation_id ppf ({ txt = s; loc = _ } : continuation_id) =
 
 let special_continuation ppf special_cont =
   match special_cont with
-  | Done -> Format.fprintf ppf "done"
-  | Error -> Format.fprintf ppf "error"
+  | Done -> Format.fprintf ppf "ret"
+  | Error -> Format.fprintf ppf "exn"
 
 let continuation ppf (cont : continuation) =
   match cont with
@@ -708,7 +716,7 @@ let rec expr scope ppf = function
     Format.fprintf ppf "%tinvalid%t" Flambda_colours.invalid_keyword
       Flambda_colours.pop
   | Apply_cont ac ->
-    Format.fprintf ppf "@[%tcont%t %a@]" Flambda_colours.expr_keyword
+    Format.fprintf ppf "@[%tgoto%t %a@]" Flambda_colours.expr_keyword
       Flambda_colours.pop apply_cont ac
   | Let let_ ->
     parens ~if_scope_is:Where_body scope ppf (fun scope ppf ->
@@ -770,9 +778,14 @@ let rec expr scope ppf = function
             (Fdo_counter.to_string counter))
         ppf callsite_counter
     in
+    let non_default_exn_continuation ppf =
+      match ek with
+      | Special Error, [] -> ()
+      | Special Error, _ :: _ | (Special Done | Named _), _ ->
+        Format.fprintf ppf "@ %a" exn_continuation ek
+    in
     Format.fprintf ppf
-      "@[<hv 2>%tapply%t@[<2>%t%a%a%a%a%t@]@ @[<hv 2>%a%a@ @[<hov>-> %a@ \
-       %a@]@]@]"
+      "@[<hv 2>%tapply%t@[<2>%t%a%a%a%a%t@]@ @[<hv 2>%a%a@ @[<hov>-> %a%t@]@]@]"
       Flambda_colours.expr_keyword Flambda_colours.pop Flambda_colours.elide
       (call_kind_and_alloc_mode ~space:Before)
       (kind, alloc_mode)
@@ -780,7 +793,7 @@ let rec expr scope ppf = function
       inlined pp_inlining_state () pp_callsite_counter () Flambda_colours.pop
       func_name_with_optional_arities (func, arities)
       (simple_args ~space:Before ~omit_if_empty:true)
-      args result_continuation ret exn_continuation ek
+      args result_continuation ret non_default_exn_continuation
 
 (* CR keryan/bclement: Printing inlined goto only occurs when reprinting parsed
    fexpr, conversion to and from flambda does not preserve this.
@@ -912,17 +925,12 @@ and code_binding ppf
     (pp_option ~space:Before
        (pp_like "fdo_entry_annotation%a" Fdo_annotation.With_body_hash.print))
     fdo_entry_annotation Flambda_colours.pop code_id id;
-  let { params; closure_var; region_vars; depth_var; ret_cont; exn_cont; body }
-      =
-    params_and_body
-  in
-  Format.fprintf ppf
-    "%a@]@ @[<hov 2>%a%a@ %a@]@ @[<hv 2>-> %a@ * %a@]%a%s@]@] =@ %a"
+  let { params; closure_var; region_vars; depth_var; body } = params_and_body in
+  Format.fprintf ppf "%a@]@ @[<hov 2>%a%a@ %a@]%a%s@]@] =@ %a"
     (kinded_parameters ~space:Before)
     params variable closure_var
     (alloc_mode_for_applications variable ~space:Before)
-    region_vars variable depth_var continuation_id ret_cont continuation_id
-    exn_cont
+    region_vars variable depth_var
     (pp_option ~space:Before (pp_like ": %a" arity))
     ret_arity
     (match result_mode with

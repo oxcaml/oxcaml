@@ -61,7 +61,7 @@ let exttype_of_kind (k : Flambda_kind.t) : Cmm.exttype =
   | Naked_number Naked_vec128 -> XVec128
   | Naked_number Naked_vec256 -> XVec256
   | Naked_number Naked_vec512 -> XVec512
-  | Naked_number Naked_mask -> XInt64
+  | Naked_number Naked_mask -> XMask
   | Region -> Misc.fatal_error "[Region] kind not expected here"
   | Rec_info -> Misc.fatal_error "[Rec_info] kind not expected here"
 
@@ -212,7 +212,7 @@ let rec const ~dbg cst =
   | Tagged_immediate i ->
     targetint ~dbg (tag_targetint (Target_ocaml_int.to_targetint Sixty_four i))
   | Naked_float32 f ->
-    float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_float f)
+    float32 ~dbg (Numeric_types.Float32_by_bit_pattern.to_bits f)
   | Naked_float f -> float ~dbg (Numeric_types.Float_by_bit_pattern.to_float f)
   | Naked_int8 i -> int32 ~dbg (Int32.of_int (Numeric_types.Int8.to_int i))
   | Naked_int16 i -> int32 ~dbg (Int32.of_int (Numeric_types.Int16.to_int i))
@@ -287,7 +287,7 @@ let rec const_static cst : Cmm.data_item list =
        add the padding otherwise subsequent values will be misaligned. If this
        code is ever used on big-endian systems (which seems unlikely), this
        needs checking. (It should be fine so long as a 32-bit load is used.) *)
-    [cfloat32 (Numeric_types.Float32_by_bit_pattern.to_float f); cint32 0l]
+    [cfloat32 (Numeric_types.Float32_by_bit_pattern.to_bits f); cint32 0l]
   | Naked_int32 i ->
     (* Just in case of future big endian support, this is also written
        explicitly in two halves. *)

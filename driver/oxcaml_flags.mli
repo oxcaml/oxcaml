@@ -16,6 +16,18 @@
 
 (** OxCaml specific command line flags *)
 
+module Experimental : sig
+  (** All registered features are initially disabled. *)
+  val is_enabled : Experimental_feature_registry.t -> bool
+
+  val set_enabled : Experimental_feature_registry.t -> enabled:bool -> unit
+
+  (** Reset the selection to features at or above the given review level.
+      [None] disables all registered features. Ordinary compiler flags are
+      unaffected. *)
+  val set_universe : Experimental_feature_registry.review_level option -> unit
+end
+
 val dump_cfg : bool ref
 val dump_ssa : bool ref
 val cfg_invariants : bool ref
@@ -62,6 +74,7 @@ val cfg_value_propagation_flow : bool ref
 val cfg_copy_propagation : bool ref
 
 val reorder_blocks_random : int option ref
+val align_loops : bool ref
 val module_entry_functions_section : bool ref
 
 val dasm_comments : bool ref
@@ -123,6 +136,8 @@ val caml_apply_inline_fast_path : bool ref
 val use_ssa : bool ref
 
 val ssa_simplify : bool ref
+
+val ssa_sink : bool ref
 
 val ssa_validate : bool ref
 

@@ -308,7 +308,7 @@ let iter_on_occurrences
       | Tpat_fun_layout _
       | Tpat_unboxed_unit | Tpat_unboxed_bool _
       | Tpat_unboxed_tuple _ | Tpat_variant _ | Tpat_array _
-      | Tpat_addr _ | Tpat_lazy _
+      | Tpat_addr _ | Tpat_deref _ | Tpat_lazy _
       | Tpat_value _ | Tpat_exception _ | Tpat_or _ -> ());
       List.iter  (fun (pat_extra, _, _) ->
         match pat_extra with
@@ -445,21 +445,11 @@ let index_occurrences binary_annots =
 
 exception Error of error
 
-let input_cmt ic : cmt_infos =
-  (* CR ocaml 5 compressed-marshal mshinwell:
-     (Compression.input_value ic : cmt_infos)
-  *)
-  Marshal.from_channel ic
+let input_cmt ic = (Compression.input_value ic : cmt_infos)
 
 let output_cmt oc cmt =
   output_string oc Config.cmt_magic_number;
-  (* BACKPORT BEGIN *)
-  (* CR ocaml 5 compressed-marshal mshinwell:
-     upstream uses [Compression] here:
-     Compression.output_value oc (cmt : cmt_infos)
-  *)
-  Marshal.(to_channel oc (cmt : cmt_infos) [])
-  (* BACKPORT END *)
+  Compression.output_value oc (cmt : cmt_infos)
 
 let read filename =
 (*  Printf.fprintf stderr "Cmt_format.read %s\n%!" filename; *)
@@ -553,6 +543,14 @@ let save_cmt target cu binary_annots initial_env cmi shape =
            let cmt_args = Array.copy Sys.argv in
            cmt_args.(0) <- Location.rewrite_absolute_path Sys.argv.(0);
            cmt_args in
+         let cmt_loadpath =
+           let { Load_path.visible; hidden } = Load_path.get_paths () in
+           let rewrite (incl : Clflags.include_dir) =
+             { incl with
+               Clflags.path = Location.rewrite_absolute_path incl.path }
+           in
+           { Load_path.visible = List.map rewrite visible;
+             hidden = List.map rewrite hidden } in
          let cmt = {
            cmt_modname = cu;
            cmt_annots;
@@ -561,7 +559,7 @@ let save_cmt target cu binary_annots initial_env cmi shape =
            cmt_args;
            cmt_sourcefile = sourcefile;
            cmt_builddir = Location.rewrite_absolute_path (Sys.getcwd ());
-           cmt_loadpath = Load_path.get_paths ();
+           cmt_loadpath;
            cmt_source_digest = source_digest;
            cmt_initial_env = if need_to_clear_env then
                keep_only_summary initial_env else initial_env;

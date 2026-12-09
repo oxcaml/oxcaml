@@ -86,11 +86,13 @@ let read_bundles ~marshalled_cmi_bundle ~marshalled_cmx_bundle =
             ui_export_info = uir.uir_export_info;
             ui_zero_alloc_info = Zero_alloc_info.of_raw uir.uir_zero_alloc_info;
             ui_force_link = uir.uir_force_link;
+            ui_laws = uir.uir_laws;
             ui_requires_metaprogramming = uir.uir_requires_metaprogramming;
             ui_external_symbols = uir.uir_external_symbols |> Array.to_list;
             ui_static_data = uir.uir_static_data;
             ui_lto_info = uir.uir_lto_info;
-            ui_file_sections = sections
+            ui_file_sections = sections;
+            ui_need_stdlib = uir.uir_need_stdlib
           }
         in
         ui)

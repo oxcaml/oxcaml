@@ -21,14 +21,16 @@
 let boot_cannot_call s = "/ The boot compiler should not call " ^ s
 
 let bindir = "/tmp"
-let standard_library_default = "/tmp"
+let target_bindir = bindir
 let ccomp_type = "n/a"
 let c_compiler = boot_cannot_call "the C compiler"
+let c_compiler_vendor = ""
 let c_output_obj = ""
 let c_has_debug_prefix_map = false
 let as_debug_prefix_map_flag = ""
 let as_compress_debug_sections_flag = ""
 let cc_compress_debug_sections_flag = ""
+let as_is_cc = false
 let bytecode_cflags = ""
 let bytecode_cppflags = ""
 let native_cflags = ""
@@ -64,6 +66,8 @@ let align_double = true
 let align_int64 = true
 let function_sections = false
 let afl_instrument = false
+let bytecode_runtime_id = ""
+let native_runtime_id = ""
 let native_compiler = false
 let tsan = false
 let architecture = "none"
@@ -74,6 +78,7 @@ let target_os_type =
 let asm = boot_cannot_call "the assembler"
 let asm_cfi_supported = false
 let asm_size_type_directives = false
+let asm_dwarf_version = None
 let with_frame_pointers = false
 let with_address_sanitizer = false
 let reserved_header_bits = 0
@@ -87,7 +92,12 @@ let host = "zinc-boot-ocaml"
 let target = host
 let systhread_supported = false
 let flexdll_dirs = []
+let ar_supports_deterministic_archives = false
 let ar_supports_response_files = true
+let shebangscripts = false
+let suffixing = false
+let launch_method = "sh"
+let search_method = "enable"
 
 let no_stack_checks = false
 (* This setting is only for bootstrap, does not affect dune-built compilers: *)

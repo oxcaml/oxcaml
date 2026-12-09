@@ -20,7 +20,7 @@ type ocaml =
     strict_formats : bool;
     syntax_quotations : bool;
     legacy_mode_syntax : bool;
-    open_args : Clflags.open_arg list;
+    scope_args : Clflags.scope_arg list;
     ppx : string with_workdir list;
     pp : string with_workdir option;
     warnings : Warnings.state;
@@ -59,16 +59,19 @@ let dump_ocaml x =
       ("strict_formats", `Bool x.strict_formats);
       ("syntax_quotations", `Bool x.syntax_quotations);
       ("legacy_mode_syntax", `Bool x.legacy_mode_syntax);
-      ( "open_args",
+      ( "scope_args",
         Json.list
-          (fun (arg : Clflags.open_arg) ->
+          (fun (arg : Clflags.scope_arg) ->
             match arg with
             | Open md -> `Assoc [ ("open", `String md) ]
             | Open_cmi { path; cmx_guaranteed = false } ->
               `Assoc [ ("open-cmi", `String path) ]
             | Open_cmi { path; cmx_guaranteed = true } ->
-              `Assoc [ ("open-cmi-x", `String path) ])
-          x.open_args );
+              `Assoc [ ("open-cmi-x", `String path) ]
+            | Open_global intf -> `Assoc [ ("open-global", `String intf) ]
+            | Bind (name, intf) ->
+              `Assoc [ ("bind", `List [ `String name; `String intf ]) ])
+          x.scope_args );
       ("ppx", Json.list (dump_with_workdir Json.string) x.ppx);
       ("pp", Json.option (dump_with_workdir Json.string) x.pp);
       ("warnings", dump_warnings x.warnings);
@@ -237,6 +240,44 @@ let arguments_table = Hashtbl.create 67
    flags of merlin commands (e.g. [jump -target]). *)
 let config_only_ignored_parametrized_flags = [ "-target" ]
 
+(* The compiler derives [-experimental-<name>] and [-no-experimental-<name>]
+   from each experimental feature registered in its tree (see
+   scrutiny/README.md). Merlin is also built without that tree, so it does not
+   know the names: it ignores every flag of that shape. The names that cannot
+   be registered (see tools/gen_experimental_features.ml) are left out, so
+   that the former [-experimental-optimizations] is still reported. *)
+let is_experimental_feature_switch flag =
+  let is_lowercase_or_digit = function
+    | 'a' .. 'z' | '0' .. '9' -> true
+    | _ -> false
+  in
+  let is_name name =
+    match name with
+    | "" | "all" | "universe" | "optimizations" -> false
+    | _ ->
+      is_lowercase_or_digit name.[0]
+      && String.for_all
+           (fun c -> is_lowercase_or_digit c || c = '.' || c = '-')
+           name
+  in
+  List.exists [ "-experimental-"; "-no-experimental-" ] ~f:(fun prefix ->
+      match String.chop_prefix ~prefix flag with
+      | Some name -> is_name name
+      | None -> false)
+
+(* [Marg.parse_all] on the global flags, also ignoring the experimental
+   feature switches among [args]. *)
+let parse_flags ~warning local_spec args =
+  let experimental_feature_switches =
+    List.filter_map args ~f:(fun arg ->
+        if is_experimental_feature_switch arg then
+          Some (arg, "", Marg.unit_ignore)
+        else None)
+  in
+  Marg.parse_all ~warning arguments_table
+    (local_spec @ experimental_feature_switches)
+    args
+
 let stdlib =
   let env =
     try Some (Sys.getenv "OCAMLLIB")
@@ -276,7 +317,7 @@ let normalize_step t =
         ~f:(fun t { workdir; workval } ->
           fst
             (let_ref cwd (Some workdir)
-               (Marg.parse_all ~warning arguments_table local_spec workval t)))
+               (parse_flags ~warning local_spec workval t)))
         ~init:t flagss
     in
     { t with
@@ -659,7 +700,7 @@ let ocaml_ignored_flags =
     "-dzero-alloc";
     "-dletreclambda";
     "-dcounters";
-    "-experimental-optimizations";
+    "-test-optimizations";
     "-vectorize";
     "-no-vectorize";
     "-dvectorize";
@@ -718,10 +759,14 @@ let ocaml_ignored_flags =
     "-no-cfg-value-propagation-flow";
     "-cfg-copy-propagation";
     "-no-cfg-copy-propagation";
+    "-align-loops";
+    "-no-align-loops";
     "-use-ssa";
     "-no-use-ssa";
     "-ssa-simplify";
     "-no-ssa-simplify";
+    "-ssa-sink";
+    "-no-ssa-sink";
     "-ssa-validate";
     "-no-ssa-validate";
     "-float-op-fusion";
@@ -789,6 +834,8 @@ let ocaml_ignored_flags =
     "-dcfg";
     "-dcfg-invariants";
     "-dcmm-invariants";
+    "-dcmm-check-machtypes";
+    "-dcmm-no-check-machtypes";
     "-ddebug-avail-sets";
     "-ddebug-available-regs";
     "-dfexpr";
@@ -857,12 +904,14 @@ let ocaml_ignored_flags =
   ]
 
 let ocaml_ignored_parametrized_flags =
-  [ "-cc";
+  [ "-experimental-universe";
+    "-cc";
     "-cclib";
     "-ccopt";
     "-color";
     "-dflambda-let";
     "-dllib";
+    "-dllib-suffixed";
     "-dllpath";
     "-for-pack";
     "-impl";
@@ -880,11 +929,14 @@ let ocaml_ignored_parametrized_flags =
     "-intf";
     "-intf_suffix";
     "-intf-suffix";
+    "-launch-method";
     "-keywords";
     "-o";
     "-rounds";
+    "-runtime-search";
     "-runtime-variant";
     "-ocamlrunparam";
+    "-set-runtime-default";
     "-unbox-closures-factor";
     "-use-prims";
     "-use_runtime";
@@ -1088,26 +1140,42 @@ let ocaml_flags =
       " Reject the legacy local_ and global_ mode syntax" );
     ( "-open",
       Marg.param "module" (fun md ocaml ->
-          { ocaml with open_args = Clflags.Open md :: ocaml.open_args }),
+          { ocaml with scope_args = Clflags.Open md :: ocaml.scope_args }),
       "<module>  Opens the module <module> before typing" );
     ( "-open-cmi",
       Marg.param "file" (fun file ocaml ->
           { ocaml with
-            open_args =
+            scope_args =
               Clflags.Open_cmi { path = file; cmx_guaranteed = false }
-              :: ocaml.open_args
+              :: ocaml.scope_args
           }),
       "<file>  Opens the module whose compiled interface is <file> before \
        typing" );
     ( "-open-cmi-x",
       Marg.param "file" (fun file ocaml ->
           { ocaml with
-            open_args =
+            scope_args =
               Clflags.Open_cmi { path = file; cmx_guaranteed = true }
-              :: ocaml.open_args
+              :: ocaml.scope_args
           }),
       "<file>  Same as -open-cmi, but indicates that the cmx file for the \
        module is always available (like -Ix)" );
+    ( "-open-global",
+      Marg.param "unit" (fun intf ocaml ->
+          { ocaml with
+            scope_args = Clflags.Open_global intf :: ocaml.scope_args
+          }),
+      "<unit>  Opens the compilation unit <unit> before typing" );
+    ( "-bind",
+      (fun args ocaml ->
+        match args with
+        | name :: intf :: args ->
+          ( args,
+            { ocaml with
+              scope_args = Clflags.Bind (name, intf) :: ocaml.scope_args
+            } )
+        | _ -> failwith "expects a module name and a compilation unit"),
+      "<name> <unit>  Refer to the compilation unit <unit> as <name>" );
     ( "-ppx",
       marg_commandline (fun command ocaml ->
           { ocaml with ppx = command :: ocaml.ppx }),
@@ -1212,7 +1280,7 @@ let initial =
         strict_formats = false;
         syntax_quotations = Config.syntax_quotations;
         legacy_mode_syntax = Config.legacy_mode_syntax;
-        open_args = [];
+        scope_args = [];
         ppx = [];
         pp = None;
         warnings = Warnings.backup ();
@@ -1264,7 +1332,7 @@ let initial =
 
 let parse_arguments ~wd ~warning local_spec args t local =
   let_ref cwd (Some wd) @@ fun () ->
-  Marg.parse_all ~warning arguments_table local_spec args t local
+  parse_flags ~warning local_spec args t local
 
 let global_flags =
   [ ( "-filename",

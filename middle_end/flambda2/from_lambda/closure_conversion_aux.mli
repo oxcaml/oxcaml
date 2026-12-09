@@ -83,17 +83,22 @@ module IR : sig
       ghost_region : Ident.t option;
       alloc_region : Ident.t;
       args_arity : [`Complex] Flambda_arity.t;
-      return_arity : [`Complex] Flambda_arity.t
+      return_arity : [`Complex] Flambda_arity.t;
+      callsite_counter : Fdo_counter.t option
+    }
+
+  type switch_arm =
+    { cont : Continuation.t;
+      dbg : Debuginfo.t;
+      trap_action : trap_action option;
+      args : simple list;
+      annotations : Branch_annotations.t
     }
 
   type switch =
     { numconsts : int;
-      (* CR mshinwell: use record types *)
-      consts :
-        (int * Continuation.t * Debuginfo.t * trap_action option * simple list)
-        list;
-      failaction :
-        (Continuation.t * Debuginfo.t * trap_action option * simple list) option
+      consts : (int * switch_arm) list;
+      failaction : switch_arm option
     }
 
   val print_simple : Format.formatter -> simple -> unit
@@ -255,6 +260,10 @@ module Acc : sig
   val seen_a_function : t -> bool
 
   val with_seen_a_function : t -> bool -> t
+
+  val needs_standard_library_default : t -> bool
+
+  val mark_needs_standard_library_default : t -> t
 
   val add_declared_symbol : symbol:Symbol.t -> constant:Static_const.t -> t -> t
 
@@ -441,8 +450,8 @@ module Function_decls : sig
 
     val loc : t -> Lambda.scoped_location
 
-    (** The counters of the entry edge of the function's code and its body hash
-        (see [Fdo_from_lambda_env]), empty if it has no FDO identity. *)
+    (** The counters of the entry edge of the function's code and its body hash.
+    *)
     val fdo_entry_annotation : t -> Fdo_annotation.With_body_hash.t
 
     val recursive : t -> Recursive.t

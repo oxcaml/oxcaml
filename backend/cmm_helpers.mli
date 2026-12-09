@@ -156,8 +156,8 @@ val xor_int : expression -> expression -> Debuginfo.t -> expression
 
 val not_int : expression -> Debuginfo.t -> expression
 
-(** Similar to [add_int] but produces a result with machtype [Addr] iff
-    [ptr_out_of_heap] is [false]. *)
+(** Similar to [add_int]. Produces a result with machtype [Addr] if
+    [ptr_out_of_heap] is [false], else [Out_of_heap_data_pointer]. *)
 val add_int_ptr :
   ptr_out_of_heap:bool -> expression -> expression -> Debuginfo.t -> expression
 
@@ -792,6 +792,9 @@ val code_segment_table : Compilation_unit.t list -> phrase
 (** Generate data for a predefined exception *)
 val predef_exception : int -> string -> phrase
 
+(** Generate data for a global string constant *)
+val emit_global_string_constant : string -> string -> phrase
+
 val plugin_header : Cmxs_format.dynunit list -> phrase
 
 (** Emit constant symbols *)
@@ -805,7 +808,7 @@ val cdefine_symbol : symbol -> data_item list
 val emit_block : symbol -> nativeint -> data_item list -> data_item list
 
 (** Emit specific kinds of constant blocks as data items *)
-val emit_float32_constant : symbol -> float -> data_item list -> data_item list
+val emit_float32_constant : symbol -> int32 -> data_item list -> data_item list
 
 val emit_float_constant : symbol -> float -> data_item list -> data_item list
 
@@ -853,7 +856,7 @@ val symbol : dbg:Debuginfo.t -> Cmm.symbol -> Cmm.expression
 val float : dbg:Debuginfo.t -> float -> expression
 
 (** Create a constant float32 expression. *)
-val float32 : dbg:Debuginfo.t -> float -> expression
+val float32 : dbg:Debuginfo.t -> int32 -> expression
 
 (** Create a constant int expression. *)
 val int : dbg:Debuginfo.t -> int -> expression
@@ -961,6 +964,10 @@ val asr_int_caml_raw : dbg:Debuginfo.t -> expression -> expression -> expression
 val int64_as_float : dbg:Debuginfo.t -> expression -> expression
 
 val float_as_int64 : dbg:Debuginfo.t -> expression -> expression
+
+val int32_as_float32 : dbg:Debuginfo.t -> expression -> expression
+
+val float32_as_int32 : dbg:Debuginfo.t -> expression -> expression
 
 (** Conversions functions between integers and floats. *)
 
@@ -1166,7 +1173,7 @@ val cint : nativeint -> data_item
 val cint32 : int32 -> data_item
 
 (** Static float32. *)
-val cfloat32 : float -> data_item
+val cfloat32 : int32 -> data_item
 
 (** Static float. *)
 val cfloat : float -> data_item
