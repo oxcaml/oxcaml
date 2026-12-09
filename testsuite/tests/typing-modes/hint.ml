@@ -91,3 +91,84 @@ Error: Signature mismatch:
          which is expected to be "uncontended".
        However, the second is "portable".
 |}]
+
+(* Values projected out of modules *)
+
+module type S = sig
+    val f : unit -> unit
+    module N : sig
+        val g : unit -> unit
+    end
+end
+[%%expect{|
+module type S =
+  sig val f : unit -> unit module N : sig val g : unit -> unit end end
+|}]
+
+module F (M : S) = struct
+    let (foo @ portable) () = M.f ()
+end
+[%%expect{|
+Line 2, characters 30-33:
+2 |     let (foo @ portable) () = M.f ()
+                                  ^^^
+Error: The value "M.f" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 2, characters 25-36
+         which is expected to be "portable".
+|}]
+
+module F (M : S) = struct
+    let (foo @ portable) () = M.N.g ()
+end
+[%%expect{|
+Line 2, characters 30-35:
+2 |     let (foo @ portable) () = M.N.g ()
+                                  ^^^^^
+Error: The value "M.N.g" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 2, characters 25-38
+         which is expected to be "portable".
+|}]
+
+module F (M : S) = struct
+    open M
+    let (foo @ portable) () = f ()
+end
+[%%expect{|
+Line 3, characters 30-31:
+3 |     let (foo @ portable) () = f ()
+                                  ^
+Error: The value "f" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 3, characters 25-34
+         which is expected to be "portable".
+|}]
+
+module F (M : S) = struct
+    include M
+    let (foo @ portable) () = f ()
+end
+[%%expect{|
+Line 3, characters 30-31:
+3 |     let (foo @ portable) () = f ()
+                                  ^
+Error: The value "f" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 3, characters 25-34
+         which is expected to be "portable".
+|}]
+
+module F (M : S) = struct
+    include M
+    let (foo @ portable) () = N.g ()
+end
+[%%expect{|
+Line 3, characters 30-33:
+3 |     let (foo @ portable) () = N.g ()
+                                  ^^^
+Error: The value "N.g" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 3, characters 25-36
+         which is expected to be "portable".
+|}]
