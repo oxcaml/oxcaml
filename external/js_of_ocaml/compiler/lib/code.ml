@@ -1320,7 +1320,11 @@ let invariant ({ blocks; start; _ } as p) =
       | Apply _ -> ()
       | Block (_, _, _, _) -> ()
       | Field (_, _, _) -> ()
-      | Closure (l, cont, _) | Code { params = l; cont; _ } ->
+      | Closure (l, cont, _) ->
+          List.iter l ~f:define;
+          check_cont cont
+      | Code { params = l; cont; _ } ->
+          assert (not (List.is_empty l));
           List.iter l ~f:define;
           check_cont cont
       | Constant _ -> ()
@@ -1330,8 +1334,13 @@ let invariant ({ blocks; start; _ } as p) =
           ()
       | Set_of_closures { function_slots; value_slots } ->
           assert (not (List.is_empty function_slots));
-          List.iter function_slots ~f:(fun (slot, _) -> assert (slot.offset >= 0));
-          List.iter value_slots ~f:(fun (offset, _) -> assert (offset >= 0))
+          let check_offsets offsets =
+            List.iter offsets ~f:(fun offset -> assert (offset >= 0));
+            assert (
+              List.compare_lengths (List.sort_uniq ~cmp:Int.compare offsets) offsets = 0)
+          in
+          check_offsets (List.map function_slots ~f:(fun (slot, _) -> slot.offset));
+          check_offsets (List.map value_slots ~f:fst)
     in
     let check_instr i =
       match i with
