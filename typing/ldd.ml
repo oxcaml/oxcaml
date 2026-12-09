@@ -109,8 +109,9 @@ module Make (V : Ordered) = struct
   (* Safety: [var] is non-rigid. *)
   let solve_var var node =
     match var.state with
+    | Rigid _ -> Misc.fatal_error "Ldd.solve_var: expected non-rigid variable"
     | Solved node' when node == node' -> ()
-    | _ ->
+    | Solved _ | Unsolved ->
       if Var_id.needs_log var.id then log (Solve_var (var, var.state));
       var.state <- Solved node
 
