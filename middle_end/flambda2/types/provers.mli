@@ -197,8 +197,8 @@ val prove_is_immutable_array :
   * Alloc_mode.For_types.t)
   proof_of_property
 
-val prove_is_immediates_array :
-  Typing_env.t -> Type_grammar.t -> unit proof_of_property
+val prove_array_element_scannable_class :
+  Typing_env.t -> Type_grammar.t -> Scannable.Class.t proof_of_property
 
 val meet_single_closures_entry :
   Typing_env.t ->

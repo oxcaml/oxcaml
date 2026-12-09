@@ -1,0 +1,28 @@
+let code values_0_1 deleted in
+let code loopify(never) size(24) newer_version_of(values_0_1)
+      values_0_1_1 (n : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let a = %duplicate_array.[immut].[mut].my_alloc_region (template) in
+  let set = %array_set (a, 0, x) in
+  let get = %array_load.mut (a, 1) in
+  goto ret (get)
+in
+let $values_1 = closure values_0_1_1 @values &toplevel in
+let code tagged_ints_0_1 deleted in
+let code loopify(never) size(21) newer_version_of(tagged_ints_0_1)
+      tagged_ints_0_1_1 (n : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let a =
+    %duplicate_array.tagged_int.[immut].[mut].my_alloc_region (template)
+  in
+  let set = %array_set.tagged_int (a, 0, x) in
+  let get = %array_load.tagged_int.mut (a, 1) in
+  goto ret (get)
+in
+let $tagged_ints_1 = closure tagged_ints_0_1_1 @tagged_ints &toplevel in
+let $. = Block 0 ($values_1, $tagged_ints_1) in
+goto ret ($.)

@@ -1073,16 +1073,30 @@ let simplify_array_load (array_kind : P.Array_kind.t)
     | Naked_vec512s -> K.naked_vec512
     | Naked_masks -> K.naked_mask
   in
-  let array_kind =
-    Simplify_common.specialise_array_kind dacc array_kind ~array_ty
+  let array_kind_and_load_kind =
+    Or_bottom.bind
+      (Simplify_common.specialise_array_kind dacc array_kind ~array_ty)
+      ~f:(fun array_kind : (_ * P.Array_load_kind.t) Or_bottom.t ->
+        match array_load_kind with
+        | Values cls ->
+          (* A load of values finds only the values that the array may hold. The
+             class does not affect the type of the result, only whether the
+             result is loaded as a value that the GC must scan. *)
+          Simplify_common.narrow_array_element_class array_kind cls
+          |> Or_bottom.map ~f:(fun cls ->
+              array_kind, P.Array_load_kind.Values cls)
+        | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
+        | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
+        | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ->
+          Ok (array_kind, array_load_kind))
   in
   (* CR-someday mshinwell: should do a meet on the new value too *)
-  match array_kind with
+  match array_kind_and_load_kind with
   | Bottom ->
     let ty = T.bottom result_kind in
     let dacc = DA.add_variable dacc result_var ty in
     SPR.create_invalid dacc
-  | Ok array_kind -> (
+  | Ok (array_kind, array_load_kind) -> (
     let prim : P.t =
       Binary (Array_load (array_kind, array_load_kind, mutability), array, index)
     in

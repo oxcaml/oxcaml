@@ -804,27 +804,34 @@ let meet_is_non_empty_naked_number_array naked_number_kind env t =
     (meet_is_non_empty_naked_number_array_value naked_number_kind)
     env t
 
-let prove_is_immediates_array_value _env
-    (value_head : TG.head_of_kind_value_non_null) : unit generic_proof =
+let no_value_class =
+  Scannable.Class.create ~may_be_tagged_int:false ~may_be_null:false
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
+let prove_array_element_scannable_class_value _env
+    (value_head : TG.head_of_kind_value_non_null) :
+    Scannable.Class.t generic_proof =
   match value_head with
   | Array { element_kind = Unknown; _ } -> Unknown
   | Array { element_kind = Bottom; _ } ->
-    (* Empty array case. We cannot return Invalid, but it's correct to state
-       that any value contained in this array must be an immediate. *)
-    Proved ()
-  | Array { element_kind = Ok element_kind; _ } ->
-    if
-      Scannable.Class.is_tagged_int
-        (K.With_subkind.scannable_class element_kind)
-    then Proved ()
-    else Unknown
+    (* Empty array case. We cannot return Invalid, but an empty array has no
+       element, so it's correct to state that any value contained in this array
+       is of the class that no value is in. *)
+    Proved no_value_class
+  | Array { element_kind = Ok element_kind; _ } -> (
+    match K.With_subkind.kind element_kind with
+    | Value -> Proved (K.With_subkind.scannable_class element_kind)
+    | Naked_number _ -> Unknown
+    | Region | Rec_info ->
+      Misc.fatal_errorf "Wrong element kind for array: %a" K.With_subkind.print
+        element_kind)
   | Variant _ | Mutable_block _ | Boxed_float _ | Boxed_float32 _
   | Boxed_int32 _ | Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _
   | Boxed_mask _ | Boxed_int64 _ | Boxed_nativeint _ | Closures _ | String _ ->
     Unknown
 
-let prove_is_immediates_array env t =
-  gen_value_to_proof prove_is_immediates_array_value env t
+let prove_array_element_scannable_class env t =
+  gen_value_to_proof prove_array_element_scannable_class_value env t
 
 let prove_single_closures_entry_generic_value _env
     (value_head : TG.head_of_kind_value_non_null) : _ generic_proof =

@@ -199,6 +199,10 @@ module Duplicate_array_kind : sig
   val print : Format.formatter -> t -> unit
 
   val compare : t -> t -> int
+
+  (** The kind of the elements that the copy may hold. An array of [Values] may
+      be given any value, whatever the array that it is a copy of holds. *)
+  val element_kind : t -> Flambda_kind.With_subkind.t
 end
 
 module Block_access_field_kind : sig

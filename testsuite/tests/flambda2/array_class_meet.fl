@@ -1,0 +1,181 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ setup-simple-build-env;
+ fexpr with dump-simplify;
+ check-fexpr-dump;
+*)
+
+(* The array kind, the load kind and the set kind of an access to an array of
+   values each have a class. The class of the array kind is met with the class
+   that the type of the array gives its elements, and the class of the load
+   kind or of the set kind is then met with the class of the resulting array
+   kind. If no value is in a meet, the array has no element and the access is
+   invalid. If the GC can ignore the values in a meet, they replace the class;
+   otherwise the class is left as it is.
+
+   A function is rebuilt only if an operation is removed from it, which is why
+   [removed] is there. *)
+
+let $empty = Empty_array in
+(* The elements of [a] are tagged integers. *)
+let code narrow_0 deleted in
+let code loopify(never) size(1) newer_version_of(narrow_0)
+      narrow_0_1 (a : imm array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let set = %array_set (a, i, x) in
+  let get = %array_load.mut (a, i) in
+  goto ret (get)
+in
+let $narrow_1 = closure narrow_0_1 @narrow &toplevel in
+(* The load kind and the set kind are narrower than the array kind. *)
+let code narrow_each_0 deleted in
+let code loopify(never) size(1) newer_version_of(narrow_each_0)
+      narrow_each_0_1 (a : imm array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let set = %array_set.set[`tagged_int|null|ooh_block`, lassign] (a, i, x) in
+  let get = %array_load.load[`tagged_int|null`].mut (a, i) in
+  goto ret (get)
+in
+let $narrow_each_1 = closure narrow_each_0_1 @narrow_each &toplevel in
+(* The set kind is narrower than the array kind, whose values the GC must
+   scan. *)
+let code narrow_set_0 deleted in
+let code loopify(never) size(1) newer_version_of(narrow_set_0)
+      narrow_set_0_1 (a : val array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (i, 1) in
+  let set = %array_set.set[tagged_int] (a, i, x) in
+  goto ret (0)
+in
+let $narrow_set_1 = closure narrow_set_0_1 @narrow_set &toplevel in
+(* The elements of [a] are any values and those of [b] are unknown, so the
+   accesses keep their classes. *)
+let code keep_0 deleted in
+let code loopify(never) size(1) newer_version_of(keep_0)
+      keep_0_1 (a : val array, b : any array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (i, 1) in
+  let set = %array_set.`tagged_int|null` (a, i, x) in
+  let set_1 = %array_set.`tagged_int|null` (b, i, x) in
+  let get = %array_load.`tagged_int|null`.mut (a, i) in
+  let get_1 = %array_load.`tagged_int|null`.mut (b, i) in
+  let sum = %int_barith.add (get, get_1) in
+  goto ret (sum)
+in
+let $keep_1 = closure keep_0_1 @keep &toplevel in
+(* No tagged integer is a pointer to a block in the heap. *)
+let code no_element_load_0 deleted in
+let code loopify(never) size(1) newer_version_of(no_element_load_0)
+      no_element_load_0_1 (a : imm array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (i, 1) in
+  let get = %array_load.heap_block.mut (a, i) in
+  goto ret (get)
+in
+let $no_element_load_1 =
+  closure no_element_load_0_1 @no_element_load &toplevel
+in
+let code no_element_set_0 deleted in
+let code loopify(never) size(1) newer_version_of(no_element_set_0)
+      no_element_set_0_1 (a : imm array, i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (i, 1) in
+  let set = %array_set.heap_block (a, i, x) in
+  goto ret (0)
+in
+let $no_element_set_1 = closure no_element_set_0_1 @no_element_set &toplevel in
+(* The array kind and the load kind have no value in common, nor do the array
+   kind and the set kind, whichever of the two has the values that the GC must
+   scan. *)
+let code no_element_load_kind_0 deleted in
+let code loopify(never) size(1) newer_version_of(no_element_load_kind_0)
+      no_element_load_kind_0_1 (a : val array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (i, 1) in
+  let get = %array_load.tagged_int.load[heap_block].mut (a, i) in
+  goto ret (get)
+in
+let $no_element_load_kind_1 =
+  closure no_element_load_kind_0_1 @no_element_load_kind &toplevel
+in
+let code no_element_set_kind_0 deleted in
+let code loopify(never) size(1) newer_version_of(no_element_set_kind_0)
+      no_element_set_kind_0_1 (a : val array, i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (i, 1) in
+  let set = %array_set.tagged_int.set[heap_block] (a, i, x) in
+  goto ret (0)
+in
+let $no_element_set_kind_1 =
+  closure no_element_set_kind_0_1 @no_element_set_kind &toplevel
+in
+let code no_element_set_kind_reversed_0 deleted in
+let code loopify(never) size(1) newer_version_of(no_element_set_kind_reversed_0)
+      no_element_set_kind_reversed_0_1 (a : val array, i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (i, 1) in
+  let set = %array_set.heap_block.set[tagged_int] (a, i, x) in
+  goto ret (0)
+in
+let $no_element_set_kind_reversed_1 =
+  closure no_element_set_kind_reversed_0_1 @no_element_set_kind_reversed
+    &toplevel
+in
+(* The empty array has no element. *)
+let code empty_load_0 deleted in
+let code loopify(never) size(1) newer_version_of(empty_load_0)
+      empty_load_0_1 (i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (i, 1) in
+  let get = %array_load.mut ($empty, i) in
+  goto ret (get)
+in
+let $empty_load_1 = closure empty_load_0_1 @empty_load &toplevel in
+let code empty_set_0 deleted in
+let code loopify(never) size(1) newer_version_of(empty_set_0)
+      empty_set_0_1 (i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (i, 1) in
+  let set = %array_set ($empty, i, x) in
+  goto ret (0)
+in
+let $empty_set_1 = closure empty_set_0_1 @empty_set &toplevel in
+(* The classes of an array of unboxed products are not specialized. *)
+let code pair_0 deleted in
+let code loopify(never) size(1) newer_version_of(pair_0)
+      pair_0_1 (a : product array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (i, 1) in
+  let set = %array_set.[tagged_int, heap_block].set (a, i, x) in
+  let get = %array_load.[tagged_int, heap_block].load.mut (a, i) in
+  goto ret (get)
+in
+let $pair_1 = closure pair_0_1 @pair &toplevel in
+let $. =
+  Block 0 ($narrow_1,
+           $narrow_each_1,
+           $narrow_set_1,
+           $keep_1,
+           $no_element_load_1,
+           $no_element_set_1,
+           $no_element_load_kind_1,
+           $no_element_set_kind_1,
+           $no_element_set_kind_reversed_1,
+           $empty_load_1,
+           $empty_set_1,
+           $pair_1)
+in
+goto ret ($.)

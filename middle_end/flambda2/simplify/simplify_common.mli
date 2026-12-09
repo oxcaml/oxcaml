@@ -140,7 +140,13 @@ val apply_cont_use_kind :
 val clear_demoted_trap_action_and_patch_unused_exn_bucket :
   Upwards_acc.t -> Apply_cont.t -> Apply_cont.t
 
-(** Warning: This function relies on [T.meet_is_flat_float_array], which could
+(** The array kind, made as precise as the type of the array allows. An array of
+    values is specialized to the values that are both of the class of the array
+    kind and of the class that the type gives the elements, if the GC can ignore
+    them. The result is [Bottom] if the type shows that the array has no element
+    of the array kind.
+
+    Warning: This function relies on [T.meet_is_flat_float_array], which could
     return any kind for empty arrays. So this function is only safe for
     operations that are invalid on empty arrays. *)
 val specialise_array_kind :
@@ -148,6 +154,17 @@ val specialise_array_kind :
   Flambda_primitive.Array_kind.t ->
   array_ty:Flambda2_types.t ->
   Flambda_primitive.Array_kind.t Or_bottom.t
+
+(** The class of an array load or of an array set, specialized to an array kind
+    that [specialise_array_kind] returned. The result is [Bottom] if the array
+    may hold no value of the class, so this function too is only safe for
+    operations that are invalid on empty arrays. Otherwise it is the values of
+    the class that the array may hold if the GC can ignore them, and the class
+    unchanged if not, or if the array kind is not that of an array of values. *)
+val narrow_array_element_class :
+  Flambda_primitive.Array_kind.t ->
+  Scannable.Class.t ->
+  Scannable.Class.t Or_bottom.t
 
 (** General notes about symbol projections (applicable to [Block_load] and
     [Project_value_slot] primitives):

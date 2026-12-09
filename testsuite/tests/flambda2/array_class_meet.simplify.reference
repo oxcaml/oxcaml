@@ -1,0 +1,136 @@
+let code narrow_0_1 deleted in
+let code loopify(never) size(3) newer_version_of(narrow_0_1)
+      narrow_0_1_1 (a : imm array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let set = %array_set.tagged_int (a, i, x) in
+  let get = %array_load.tagged_int.mut (a, i) in
+  goto ret (get)
+in
+let $narrow_1 = closure narrow_0_1_1 @narrow &toplevel in
+let code narrow_each_0_1 deleted in
+let code loopify(never) size(3) newer_version_of(narrow_each_0_1)
+      narrow_each_0_1_1 (a : imm array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let set = %array_set.tagged_int.set[tagged_int, lassign] (a, i, x) in
+  let get = %array_load.tagged_int.mut (a, i) in
+  goto ret (get)
+in
+let $narrow_each_1 = closure narrow_each_0_1_1 @narrow_each &toplevel in
+let code narrow_set_0_1 deleted in
+let code loopify(never) size(2) newer_version_of(narrow_set_0_1)
+      narrow_set_0_1_1 (a : val array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let set = %array_set.set[tagged_int] (a, i, x) in
+  goto ret (0)
+in
+let $narrow_set_1 = closure narrow_set_0_1_1 @narrow_set &toplevel in
+let code keep_0_1 deleted in
+let code loopify(never) size(7) newer_version_of(keep_0_1)
+      keep_0_1_1
+        (a : val array, b : any array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let set = %array_set.`tagged_int|null` (a, i, x) in
+  let set_1 = %array_set.`tagged_int|null` (b, i, x) in
+  let get = %array_load.`tagged_int|null`.mut (a, i) in
+  let get_1 = %array_load.`tagged_int|null`.mut (b, i) in
+  let sum = %int_barith.add (get, get_1) in
+  goto ret (sum)
+in
+let $keep_1 = closure keep_0_1_1 @keep &toplevel in
+let code no_element_load_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(no_element_load_0_1)
+      no_element_load_0_1_1 (a : imm array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  invalid
+in
+let $no_element_load_1 =
+  closure no_element_load_0_1_1 @no_element_load &toplevel
+in
+let code no_element_set_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(no_element_set_0_1)
+      no_element_set_0_1_1 (a : imm array, i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  invalid
+in
+let $no_element_set_1 =
+  closure no_element_set_0_1_1 @no_element_set &toplevel
+in
+let code no_element_load_kind_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(no_element_load_kind_0_1)
+      no_element_load_kind_0_1_1 (a : val array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  invalid
+in
+let $no_element_load_kind_1 =
+  closure no_element_load_kind_0_1_1 @no_element_load_kind &toplevel
+in
+let code no_element_set_kind_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(no_element_set_kind_0_1)
+      no_element_set_kind_0_1_1 (a : val array, i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  invalid
+in
+let $no_element_set_kind_1 =
+  closure no_element_set_kind_0_1_1 @no_element_set_kind &toplevel
+in
+let code no_element_set_kind_reversed_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(no_element_set_kind_reversed_0_1)
+      no_element_set_kind_reversed_0_1_1
+        (a : val array, i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  invalid
+in
+let $no_element_set_kind_reversed_1 =
+  closure no_element_set_kind_reversed_0_1_1 @no_element_set_kind_reversed
+    &toplevel
+in
+let code empty_load_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(empty_load_0_1)
+      empty_load_0_1_1 (i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  invalid
+in
+let $empty_load_1 = closure empty_load_0_1_1 @empty_load &toplevel in
+let code empty_set_0_1 deleted in
+let code loopify(never) size(0) newer_version_of(empty_set_0_1)
+      empty_set_0_1_1 (i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  invalid
+in
+let $empty_set_1 = closure empty_set_0_1_1 @empty_set &toplevel in
+let code pair_0_1 deleted in
+let code loopify(never) size(6) newer_version_of(pair_0_1)
+      pair_0_1_1 (a : product array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let set = %array_set.[tagged_int, heap_block].set (a, i, x) in
+  let get = %array_load.[tagged_int, heap_block].load.mut (a, i) in
+  goto ret (get)
+in
+let $pair_1 = closure pair_0_1_1 @pair &toplevel in
+let $. =
+  Block 0 ($narrow_1,
+           $narrow_each_1,
+           $narrow_set_1,
+           $keep_1,
+           $no_element_load_1,
+           $no_element_set_1,
+           $no_element_load_kind_1,
+           $no_element_set_kind_1,
+           $no_element_set_kind_reversed_1,
+           $empty_load_1,
+           $empty_set_1,
+           $pair_1)
+in
+goto ret ($.)
