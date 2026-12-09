@@ -385,8 +385,7 @@ let rec subst_patt initial ~by patt =
     | Tpat_var _
     | Tpat_constant _
     | Tpat_unboxed_bool _
-    | Tpat_unboxed_unit
-    | Tpat_fun_layout _ -> patt
+    | Tpat_unboxed_unit -> patt
     | Tpat_alias ({ pattern = p; _ } as alias) ->
       { patt with pat_desc = Tpat_alias { alias with pattern = f p } }
     | Tpat_tuple lst ->
@@ -441,8 +440,7 @@ let rec rm_sub patt sub =
   | Tpat_var _
   | Tpat_constant _
   | Tpat_unboxed_bool _
-  | Tpat_unboxed_unit
-  | Tpat_fun_layout _ -> patt
+  | Tpat_unboxed_unit -> patt
   | Tpat_alias ({ pattern = p; _ } as alias) ->
     { patt with pat_desc = Tpat_alias { alias with pattern = f p } }
   | Tpat_tuple lst ->
@@ -588,7 +586,7 @@ let find_branch patterns sub =
       match patt.pat_desc with
       | Tpat_any | Tpat_var _ | Tpat_constant _
       | Tpat_variant (_, None, _)
-      | Tpat_unboxed_bool _ | Tpat_unboxed_unit | Tpat_fun_layout _
+      | Tpat_unboxed_bool _ | Tpat_unboxed_unit
       | Tpat_deref { pattern = None; _ } -> false
       | Tpat_alias { pattern = p; _ }
       | Tpat_deref { pattern = Some p; _ }
@@ -675,8 +673,8 @@ module Conv = struct
       | Tpat_var { name = { txt = "*extension*"; _ } as nm; _ } ->
         (* PR#7330 *)
         mkpat (Ppat_var nm)
-      | Tpat_any | Tpat_var _ | Tpat_fun_layout _
-      | Tpat_deref { pattern = None; _ } -> mkpat Ppat_any
+      | Tpat_any | Tpat_var _ | Tpat_deref { pattern = None; _ } ->
+        mkpat Ppat_any
       | Tpat_constant c -> mkpat (Ppat_constant (Untypeast.constant c))
       | Tpat_alias { pattern = p; _ } | Tpat_deref { pattern = Some p; _ } ->
         loop p
