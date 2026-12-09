@@ -1891,22 +1891,11 @@ let upon_crossing_of_type env (ty : Types.type_expr) ~cross ~later =
   let kind = kind_with_placeholders env ty in
   match Placeholder.Ctx.take () with
   | [] -> cross (crossing_of_kind kind)
-  | _ :: _ as placeholders -> (
-    (* Fast-path optimization: if the crossing is immediately known,
-       we can return [cross crossing] instead of allocating a temporary
-       mode variable via [later ()]. *)
-    let known_now = ref None in
-    let run_later = ref None in
+  | _ :: _ as placeholders ->
+    let result, ~run = later () in
     when_crossing_known env ~kind ~placeholders ~known:(fun crossing ->
-        match !run_later with
-        | None -> known_now := Some crossing
-        | Some run -> run (cross crossing));
-    match !known_now with
-    | Some crossing -> cross crossing
-    | None ->
-      let result, ~run = later () in
-      run_later := Some run;
-      result)
+        run (cross crossing));
+    result
 
 type sub_or_intersect = Jkind.sub_or_intersect
 
