@@ -769,6 +769,8 @@ let global_symbol ~ty sym_name =
 
 let local_symbol ~ty sym_name = { sym_name; sym_global = Local; sym_type = ty }
 
+let weak_symbol = global_symbol
+
 type ccatch_flag =
   | Normal
   | Recursive

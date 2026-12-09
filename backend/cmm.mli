@@ -588,6 +588,11 @@ val global_symbol : ty:machtype -> string -> symbol
 
 val local_symbol : ty:machtype -> string -> symbol
 
+(* A symbol for a function that several compilation units may define, for the
+   linker to deduplicate. Such definitions are not yet implemented (see
+   [Oxcaml_flags.weak_functions_supported]), so this is [global_symbol]. *)
+val weak_symbol : ty:machtype -> string -> symbol
+
 type ccatch_flag =
   | Normal
   | Recursive
