@@ -201,12 +201,9 @@ let argument_types_useful dacc ~apply ~code_metadata =
               | Some const ->
                 not
                   (Flambda_kind.With_subkind.equal full_kind
-                     (Flambda_kind.With_subkind.create Flambda_kind.value
-                        (Variant
-                           { consts = Target_ocaml_int.Set.singleton const;
-                             non_consts = Tag.Scannable.Map.empty
-                           })
-                        Non_nullable))))
+                     (Flambda_kind.With_subkind.variant
+                        ~consts:(Target_ocaml_int.Set.singleton const)
+                        ~non_consts:Tag.Scannable.Map.empty Non_nullable))))
         (Flambda_arity.unarize arity)
         (Apply.args apply)
 

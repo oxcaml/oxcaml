@@ -582,8 +582,7 @@ and print_function_params_and_body ppf t =
       ~is_my_closure_used:_ ~my_alloc_region ~my_region ~my_ghost_region
       ~my_depth ~free_names_of_body:_ =
     let my_closure =
-      Bound_parameter.create my_closure
-        (K.With_subkind.create K.value Anything Non_nullable)
+      Bound_parameter.create my_closure K.With_subkind.any_non_null_value
         Flambda_debug_uid.none
     in
     fprintf ppf

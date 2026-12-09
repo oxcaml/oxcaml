@@ -2625,11 +2625,15 @@ module Extended_machtype = struct
     | Punboxed_or_untagged_integer _ ->
       (* Only 64-bit architectures, so this is always [typ_int] *)
       typ_any_int
-    | Pvalue { raw_kind = Pintval; _ } -> typ_tagged_int
-    | Pvalue { raw_kind = Pgcignorableval; _ } ->
-      (* Like a tagged integer, such a value is valid as both [Val] and [Int] *)
-      typ_tagged_int
-    | Pvalue _ -> typ_val
+    | Pvalue kind ->
+      if
+        Scannable.Class.is_gc_ignorable
+          (Lambda.scannable_class_of_value_kind kind)
+      then
+        (* Like a tagged integer, such a value is valid as both [Val] and
+           [Int] *)
+        typ_tagged_int
+      else typ_val
     | Pvoid -> [||]
     | Punboxed_product fields -> Array.concat (List.map of_layout fields)
 end

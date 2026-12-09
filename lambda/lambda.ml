@@ -521,26 +521,12 @@ and extern_repr =
 and external_call_description =
   (extern_repr, extern_repr) Primitive.description_gen
 
-and nullable =
-  | Nullable
-  | Non_nullable
+and value_kind = (int list, value_shape option) Scannable.t
 
-and value_kind =
-  (* CR vlaviron: find a better name for raw_kind *)
-  { raw_kind : value_kind_non_null;
-    nullable : nullable;
-  }
-
-and value_kind_non_null =
-  | Pgenval
-  | Pintval
-  | Pgcignorableval
+and value_shape =
   | Pboxedfloatval of boxed_float
   | Pboxedintval of boxed_integer
-  | Pvariant of {
-      consts : int list;
-      non_consts : (int * constructor_shape) list;
-    }
+  | Pconstructors of (int * constructor_shape) list
   | Parrayval of array_kind
   | Pboxedvectorval of boxed_vector
   | Pboxedmaskval
@@ -741,9 +727,55 @@ let fatal_error_unevaluated_splice_var ident =
     "Splice variable %a should have been evaluated"
     Layout_ident.print ident
 
-let generic_value =
-  { raw_kind = Pgenval;
-    nullable = Nullable;
+let any_value_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:true ~may_be_heap_block:true
+
+let any_non_null_value_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
+    ~may_be_ooh_block:true ~may_be_heap_block:true
+
+let tagged_int_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
+let tagged_int_or_null_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
+let gc_ignorable_or_null_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:true ~may_be_heap_block:false
+
+let scannable_class_of_immediate_or_pointer = function
+  | Immediate -> tagged_int_or_null_class
+  | Gc_ignorable -> gc_ignorable_or_null_class
+  | Pointer -> any_value_class
+
+let value_kind_of_scannable_class : Scannable.Class.t -> value_kind =
+  Scannable.of_class ~any_block:None
+
+let scannable_class_of_value_kind : value_kind -> Scannable.Class.t =
+  Scannable.to_class
+
+let generic_value = value_kind_of_scannable_class any_value_class
+
+let block_value_kind shape : value_kind =
+  { null = false;
+    tagged_ints = No_tagged_ints;
+    blocks = Blocks { location = Ooh_or_heap; shape = Some shape }
+  }
+
+let variant_value_kind ~consts ~non_consts : value_kind =
+  { null = false;
+    tagged_ints =
+      (match consts with [] -> No_tagged_ints | _ :: _ -> Tagged_ints consts);
+    blocks =
+      (match non_consts with
+       | [] -> No_blocks
+       | _ :: _ ->
+         Blocks
+           { location = Ooh_or_heap; shape = Some (Pconstructors non_consts) })
   }
 
 let print_boxed_vector ppf t =
@@ -752,42 +784,31 @@ let print_boxed_vector ppf t =
   | Boxed_vec256 -> Format.pp_print_string ppf "Vec256"
   | Boxed_vec512 -> Format.pp_print_string ppf "Vec512"
 
-let equal_nullable x y =
+let rec equal_value_shape x y =
   match x, y with
-  | Nullable, Nullable
-  | Non_nullable, Non_nullable -> true
-  | Nullable, Non_nullable
-  | Non_nullable, Nullable -> false
-
-let rec equal_value_kind_non_null x y =
-  match x, y with
-  | Pgenval, Pgenval -> true
   | Pboxedfloatval f1, Pboxedfloatval f2 -> Primitive.equal_boxed_float f1 f2
   | Pboxedintval bi1, Pboxedintval bi2 -> Primitive.equal_boxed_integer bi1 bi2
   | Pboxedvectorval v1, Pboxedvectorval v2 -> Primitive.equal_boxed_vector v1 v2
   | Pboxedmaskval, Pboxedmaskval -> true
-  | Pintval, Pintval -> true
-  | Pgcignorableval, Pgcignorableval -> true
   | Parrayval elt_kind1, Parrayval elt_kind2 -> elt_kind1 = elt_kind2
-  | Pvariant { consts = consts1; non_consts = non_consts1; },
-    Pvariant { consts = consts2; non_consts = non_consts2; } ->
-    let consts1 = List.sort Int.compare consts1 in
-    let consts2 = List.sort Int.compare consts2 in
+  | Pconstructors non_consts1, Pconstructors non_consts2 ->
     let compare_by_tag (tag1, _) (tag2, _) = Int.compare tag1 tag2 in
     let non_consts1 = List.sort compare_by_tag non_consts1 in
     let non_consts2 = List.sort compare_by_tag non_consts2 in
-    List.equal Int.equal consts1 consts2
-      && List.equal (fun (tag1, cstr1) (tag2, cstr2) ->
-             Int.equal tag1 tag2
-             && equal_constructor_shape cstr1 cstr2)
-           non_consts1 non_consts2
-  | (Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pintval | Pgcignorableval
-      | Pvariant _ | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval), _ ->
+    List.equal (fun (tag1, cstr1) (tag2, cstr2) ->
+        Int.equal tag1 tag2
+        && equal_constructor_shape cstr1 cstr2)
+      non_consts1 non_consts2
+  | (Pboxedfloatval _ | Pboxedintval _ | Pconstructors _ | Parrayval _
+      | Pboxedvectorval _ | Pboxedmaskval), _ ->
     false
 
 and equal_value_kind x y =
-  equal_value_kind_non_null x.raw_kind y.raw_kind
-  && equal_nullable x.nullable y.nullable
+  Scannable.equal x y
+    ~equal_shape:(Option.equal equal_value_shape)
+    ~equal_ints:(fun consts1 consts2 ->
+      List.equal Int.equal
+        (List.sort Int.compare consts1) (List.sort Int.compare consts2))
 
 and equal_mixed_block_element :
   type p.
@@ -872,38 +893,7 @@ let equal_record_representation_up_to_value_kinds r1 r2 =
   | (Record_unboxed | Record_inlined _ | Record_boxed | Record_float
     | Record_ufloat | Record_mixed _), _ -> false
 
-let join_nullable x y =
-  match x, y with
-  | Non_nullable, Non_nullable -> Non_nullable
-  | Nullable, _ | _, Nullable -> Nullable
-
-let rec join_value_kind_non_null x y =
-  if equal_value_kind_non_null x y then x
-  else
-    match x, y with
-    | Pvariant { consts = consts1; non_consts = non_consts1 },
-      Pvariant { consts = consts2; non_consts = non_consts2 } ->
-        let non_consts = join_non_consts non_consts1 non_consts2 in
-        let consts = List.sort_uniq Int.compare (consts1 @ consts2) in
-        (* A float record is a [Pvariant] whose only constructor has tag
-           [Obj.double_array_tag]. Its fields are flat floats, although its
-           shape gives them the kinds of boxed floats, so this tag must not
-           appear next to another constructor. *)
-        let has_float_record =
-          List.mem_assoc Obj.double_array_tag non_consts
-        in
-        let has_one_constructor =
-          match consts, non_consts with
-          | [], [_] -> true
-          | _, _ -> false
-        in
-        if has_float_record && not has_one_constructor
-        then Pgenval
-        else Pvariant { consts; non_consts }
-    | Pintval, Pgcignorableval | Pgcignorableval, Pintval -> Pgcignorableval
-    | _, _ -> Pgenval
-
-and join_constructor_shape shape1 shape2 =
+let rec join_constructor_shape shape1 shape2 =
   match shape1, shape2 with
   | Constructor_shape_undetermined, _ | _, Constructor_shape_undetermined ->
       Constructor_shape_undetermined
@@ -968,10 +958,96 @@ and join_non_consts non_consts1 non_consts2 =
   in
   merge (sorted non_consts1) (sorted non_consts2)
 
-and join_value_kind x y =
-  { raw_kind = join_value_kind_non_null x.raw_kind y.raw_kind;
-    nullable = join_nullable x.nullable y.nullable;
-  }
+(* A join keeps less than a least upper bound would: for example, the least
+   upper bound of an integer and a block of known shape keeps the shape. Such a
+   kind changes what the middle end unboxes. So a join gives up everything but
+   null, unless the kinds differ only in outer nullability and outer block
+   location, are both variants, or are both classes. Kinds whose fields differ
+   in nullability or block location are different kinds here. *)
+and join_value_kind (x : value_kind) (y : value_kind) : value_kind =
+  let null = x.null || y.null in
+  let anywhere (kind : value_kind) : value_kind =
+    match kind.blocks with
+    | No_blocks -> kind
+    | Blocks { shape; location = _ } ->
+      { kind with blocks = Blocks { shape; location = Ooh_or_heap } }
+  in
+  (* A kind with no tagged integers and no blocks is the variant with no
+     constructors. *)
+  let constructors (kind : value_kind) =
+    match kind with
+    | { tagged_ints = No_tagged_ints; blocks = No_blocks; null = _ } ->
+      Some ([], [])
+    | { tagged_ints = Tagged_ints consts; blocks = No_blocks; null = _ } ->
+      Some (consts, [])
+    | { tagged_ints = No_tagged_ints;
+        blocks =
+          Blocks { shape = Some (Pconstructors non_consts); location = _ };
+        null = _ } ->
+      Some ([], non_consts)
+    | { tagged_ints = Tagged_ints consts;
+        blocks =
+          Blocks { shape = Some (Pconstructors non_consts); location = _ };
+        null = _ } ->
+      Some (consts, non_consts)
+    | { tagged_ints = No_tagged_ints | Tagged_ints _ | Any_tagged_int;
+        blocks = No_blocks | Blocks _;
+        null = _ } ->
+      None
+  in
+  (* A class that holds every tagged integer, with no block shape. *)
+  let is_class (kind : value_kind) =
+    match kind with
+    | { tagged_ints = Any_tagged_int;
+        blocks = No_blocks | Blocks { shape = None; location = _ };
+        null = _ } ->
+      true
+    | { tagged_ints = No_tagged_ints | Tagged_ints _ | Any_tagged_int;
+        blocks = No_blocks | Blocks _;
+        null = _ } ->
+      false
+  in
+  if equal_value_kind { (anywhere x) with null } { (anywhere y) with null }
+  then
+    (* The kinds differ only in outer nullability and outer block location.
+       The result is the first kind, or null if either may be null, with
+       blocks where either has them. Its constructors stay in the order of the
+       first kind. *)
+    Scannable.lub x y
+      ~lub_ints:(fun ints _ -> ints)
+      ~lub_shape:(fun shape _ -> shape)
+  else
+    match constructors x, constructors y with
+    | Some (consts1, non_consts1), Some (consts2, non_consts2) ->
+      let non_consts = join_non_consts non_consts1 non_consts2 in
+      let consts = List.sort_uniq Int.compare (consts1 @ consts2) in
+      (* A float record is a variant with no constant constructor whose only
+         constructor has tag [Obj.double_array_tag]. Its fields are flat
+         floats, although its shape gives them the kinds of boxed floats, so
+         this tag must not appear next to another constructor. *)
+      let has_float_record =
+        List.mem_assoc Obj.double_array_tag non_consts
+      in
+      let has_one_constructor =
+        match consts, non_consts with
+        | [], [_] -> true
+        | _, _ -> false
+      in
+      if has_float_record && not has_one_constructor
+      then { generic_value with null }
+      else
+        (* [variant_value_kind] lets the blocks be anywhere. That is an upper
+           bound of both locations, and all that the old type could say of a
+           variant, so the join does not compute a narrower one. *)
+        { (variant_value_kind ~consts ~non_consts) with null }
+    | None, (None | Some _) | Some _, None ->
+      if is_class x && is_class y
+      then
+        value_kind_of_scannable_class
+          (Scannable.Class.lub
+             (scannable_class_of_value_kind x)
+             (scannable_class_of_value_kind y))
+      else { generic_value with null }
 
 let block_shape_of_value_kinds (vks : value_kind list option) : block_shape =
   match vks with
@@ -1061,7 +1137,7 @@ let must_be_value layout =
   | Pvalue v -> v
   | Pbottom ->
       (* Here, we want to get the [value_kind] corresponding to
-         a [Pbottom] layout. Anything will do, we return [Pgenval]
+         a [Pbottom] layout. Anything will do, we return [generic_value]
          as a default. *)
       generic_value
   | _ -> Misc.fatal_error "Layout is not a value"
@@ -1546,7 +1622,7 @@ let const_unit = const_int 0
 let dummy_constant = tagged_immediate (0xBBBB / 2)
 
 let array_index_to_layout = function
-  | Ptagged_int_index -> Pvalue { raw_kind = Pintval; nullable = Non_nullable }
+  | Ptagged_int_index -> Pvalue (value_kind_of_scannable_class tagged_int_class)
   | Punboxed_or_untagged_integer_index Untagged_int ->
     Punboxed_or_untagged_integer Untagged_int
   | Punboxed_or_untagged_integer_index Untagged_int8 ->
@@ -1631,10 +1707,9 @@ let of_bool = function
   | false -> tagged_immediate 0
 
 (* CR vlaviron: review the following cases *)
-let non_null_value raw_kind =
-  Pvalue { raw_kind; nullable = Non_nullable }
-let nullable_value raw_kind =
-  Pvalue { raw_kind; nullable = Nullable }
+let non_null_value shape = Pvalue (block_value_kind shape)
+let layout_of_scannable_class cls = Pvalue (value_kind_of_scannable_class cls)
+let layout_non_null_value = layout_of_scannable_class any_non_null_value_class
 
 let split_vectors =
   match Target_system.architecture () with
@@ -1643,35 +1718,35 @@ let split_vectors =
   | IA32 | ARM | POWER | Z | Riscv ->
     Misc.fatal_error "Only x86-64 and arm64 are supported"
 
-let layout_unit = non_null_value Pintval
-let layout_bool = non_null_value (Pvariant { consts = [0; 1]; non_consts = []})
+let layout_unit = layout_of_scannable_class tagged_int_class
+let layout_bool = Pvalue (variant_value_kind ~consts:[0; 1] ~non_consts:[])
 let layout_unboxed_unit = Pvoid
 let layout_void = Pvoid
-let layout_int = non_null_value Pintval
-let layout_int_or_null = nullable_value Pintval
-let layout_gc_ignorable_or_null = nullable_value Pgcignorableval
+let layout_int = layout_of_scannable_class tagged_int_class
+let layout_int_or_null = layout_of_scannable_class tagged_int_or_null_class
+let layout_gc_ignorable_or_null =
+  layout_of_scannable_class gc_ignorable_or_null_class
 let layout_array kind = non_null_value (Parrayval kind)
-let layout_block = non_null_value Pgenval
+let layout_block = layout_non_null_value
 let layout_list =
-  non_null_value
-    (Pvariant
-       { consts = [0];
-         non_consts =
-           [0,
-            Constructor_shape_uniform
-              [generic_value;
-               { generic_value with nullable = Non_nullable}]] })
-let layout_value_field = nullable_value Pgenval
-let layout_variant_arg = nullable_value Pgenval
-let layout_extensible_variant_constructor = non_null_value Pgenval
+  Pvalue
+    (variant_value_kind ~consts:[0]
+       ~non_consts:
+         [0,
+          Constructor_shape_uniform
+            [generic_value;
+             value_kind_of_scannable_class any_non_null_value_class]])
+let layout_value_field = Pvalue generic_value
+let layout_variant_arg = Pvalue generic_value
+let layout_extensible_variant_constructor = layout_non_null_value
 let layout_exception = layout_extensible_variant_constructor
-let layout_function = non_null_value Pgenval
-let layout_object = non_null_value Pgenval
-let layout_poly_variant = non_null_value Pgenval
-let layout_class = non_null_value Pgenval
-let layout_module = non_null_value Pgenval
-let layout_functor = non_null_value Pgenval
-let layout_template_env = non_null_value Pgenval
+let layout_function = layout_non_null_value
+let layout_object = layout_non_null_value
+let layout_poly_variant = layout_non_null_value
+let layout_class = layout_non_null_value
+let layout_module = layout_non_null_value
+let layout_functor = layout_non_null_value
+let layout_template_env = layout_non_null_value
 let layout_boxed_float f = non_null_value (Pboxedfloatval f)
 let layout_unboxed_float f = Punboxed_float f
 let layout_unboxed_nativeint = Punboxed_or_untagged_integer Unboxed_nativeint
@@ -1679,7 +1754,7 @@ let layout_unboxed_int64 = Punboxed_or_untagged_integer Unboxed_int64
 let layout_unboxed_int32 = Punboxed_or_untagged_integer Unboxed_int32
 let layout_unboxed_int16 = Punboxed_or_untagged_integer Untagged_int16
 let layout_unboxed_int8 = Punboxed_or_untagged_integer Untagged_int8
-let layout_string = non_null_value Pgenval
+let layout_string = layout_non_null_value
 let layout_unboxed_int ubi = Punboxed_or_untagged_integer ubi
 let layout_boxed_int bi = non_null_value (Pboxedintval bi)
 let layout_unboxed_mask =
@@ -1717,34 +1792,23 @@ let layout_tupled_vector v =
     | Boxed_vec256 -> [| Vec128; Vec128 |]
     | Boxed_vec512 -> [| Vec128; Vec128; Vec128; Vec128 |]
   in
-  Pvalue
-    { raw_kind =
-        Pvariant
-          { consts = []; non_consts = [0, Constructor_shape_mixed fields] };
-      nullable = Non_nullable
-    }
+  non_null_value (Pconstructors [0, Constructor_shape_mixed fields])
 
 let layout_tupled_mask =
-  Pvalue
-    { raw_kind =
-        Pvariant
-          { consts = [];
-            non_consts = [0, Constructor_shape_mixed [| Bits64 |]] };
-      nullable = Non_nullable
-    }
+  non_null_value (Pconstructors [0, Constructor_shape_mixed [| Bits64 |]])
 
-let layout_predef_value = nullable_value Pgenval
+let layout_predef_value = Pvalue generic_value
 
-let layout_lazy = nullable_value Pgenval
-let layout_lazy_contents = nullable_value Pgenval
-let layout_any_value = nullable_value Pgenval
+let layout_lazy = Pvalue generic_value
+let layout_lazy_contents = Pvalue generic_value
+let layout_any_value = Pvalue generic_value
 let layout_letrec = layout_any_value
-let layout_instance_var = nullable_value Pgenval
-let layout_method = nullable_value Pgenval
-let layout_initializer = nullable_value Pgenval
-let layout_array_comprehension_element = nullable_value Pgenval
-let layout_list_comprehension_element = nullable_value Pgenval
-let layout_probe_arg = nullable_value Pgenval
+let layout_instance_var = Pvalue generic_value
+let layout_method = Pvalue generic_value
+let layout_initializer = Pvalue generic_value
+let layout_array_comprehension_element = Pvalue generic_value
+let layout_list_comprehension_element = Pvalue generic_value
+let layout_probe_arg = Pvalue generic_value
 let layout_block_idx = layout_unboxed_int64
 
 let layout_unboxed_product layouts = Punboxed_product layouts
@@ -2126,14 +2190,20 @@ let rec sort_vars_of_layout = function
   | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom ->
       Layout_ident.Set.empty
 
-and sort_vars_of_value_kind { raw_kind; nullable = _ } =
-  match raw_kind with
-  | Pvariant { consts = _; non_consts } ->
+and sort_vars_of_value_kind (kind : value_kind) =
+  match kind.blocks with
+  | Blocks { shape = Some (Pconstructors non_consts); location = _ } ->
       sort_vars_of_list
         (fun (_, shape) -> sort_vars_of_constructor_shape shape)
         non_consts
-  | Pgenval | Pintval | Pgcignorableval | Pboxedfloatval _ | Pboxedintval _
-  | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
+  | No_blocks
+  | Blocks
+      { shape =
+          ( None
+          | Some
+              ( Pboxedfloatval _ | Pboxedintval _ | Parrayval _
+              | Pboxedvectorval _ | Pboxedmaskval ) );
+        location = _ } ->
       Layout_ident.Set.empty
 
 and sort_vars_of_constructor_shape = function
@@ -2357,23 +2427,17 @@ let rec patch_guarded patch = function
       Levent (patch_guarded patch lam, ev)
   | _ -> fatal_error "Lambda.patch_guarded"
 
-let value_kind_of_pointerness = function
-  | Immediate -> Pintval
-  | Gc_ignorable -> Pgcignorableval
-  | Pointer -> Pgenval
-
-let pointerness_of_separability sep =
+let scannable_class_of_separability sep =
   if Jkind_axis.Separability.(le sep (upper_bound_if_is_always_gc_ignorable ()))
-  then Immediate else Pointer
+  then tagged_int_or_null_class else any_value_class
 
 let rec transl_mixed_product_element (element : Types.mixed_block_element)
   : unit mixed_block_element
   = match element with
   | Scannable { separability; _ } ->
-    let raw_kind =
-      value_kind_of_pointerness (pointerness_of_separability separability)
-    in
-    Value { generic_value with raw_kind }
+    Value
+      (value_kind_of_scannable_class
+         (scannable_class_of_separability separability))
   | Float_boxed -> Float_boxed ()
   | Float64 -> Float64
   | Float32 -> Float32
@@ -2414,7 +2478,9 @@ let mixed_block_shape_has_splices shape =
 let rec mixed_block_element_for_read ~get_value_kind ~get_mode i
     (elt : unit mixed_block_element) =
   match elt with
-  | Value { raw_kind; _ } -> Value { (get_value_kind i) with raw_kind }
+  | Value kind ->
+    let for_read : value_kind = get_value_kind i in
+    Value { kind with null = for_read.null }
   | Float_boxed () -> Float_boxed (get_mode i)
   | Float64 -> Float64
   | Float32 -> Float32
@@ -3538,8 +3604,8 @@ let primitive_can_raise prim =
 
 let constant_layout: constant -> layout = function
   | Const_int _ | Const_int8 _ | Const_int16 _ | Const_char _ ->
-    non_null_value Pintval
-  | Const_string _ -> non_null_value Pgenval
+    layout_of_scannable_class tagged_int_class
+  | Const_string _ -> layout_non_null_value
   | Const_int32 _ -> non_null_value (Pboxedintval Boxed_int32)
   | Const_int64 _ -> non_null_value (Pboxedintval Boxed_int64)
   | Const_nativeint _ -> non_null_value (Pboxedintval Boxed_nativeint)
@@ -3558,10 +3624,10 @@ let constant_layout: constant -> layout = function
 let structured_constant_layout = function
   | Const_base const -> constant_layout const
   | Const_mixed_block _ | Const_block _ | Const_immstring _ ->
-    non_null_value Pgenval
+    layout_non_null_value
   | Const_float_array _ | Const_float_block _ ->
     non_null_value (Parrayval Pfloatarray)
-  | Const_null -> nullable_value Pgenval
+  | Const_null -> Pvalue generic_value
 
 let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   match c with
@@ -3766,9 +3832,9 @@ let rec mixed_block_element_of_layout (layout : layout) :
   | Pvoid -> Void
   | Psplicevar id -> Splice_variable id
 
-let pointerness_of_scannable_with_externality ext =
+let scannable_class_of_externality ext =
   if Jkind_axis.Externality.(le ext (upper_bound_if_is_always_gc_ignorable ()))
-  then Gc_ignorable else Pointer
+  then gc_ignorable_or_null_class else any_value_class
 
 let rec layout_of_mixed_block_element_for_idx_set
   ext (mbe : _ mixed_block_element)
@@ -3779,12 +3845,10 @@ let rec layout_of_mixed_block_element_for_idx_set
     Punboxed_product
       (Array.to_list
         (Array.map (layout_of_mixed_block_element_for_idx_set ext) mbes))
-  | Value ({ raw_kind = Pgenval; _ } as value_kind) ->
-    let raw_kind =
-      value_kind_of_pointerness (pointerness_of_scannable_with_externality ext)
-    in
-    Pvalue { value_kind with raw_kind }
-  | Value value_kind -> Pvalue value_kind
+  | Value value_kind ->
+    Pvalue
+      (Scannable.restrict value_kind
+         (scannable_class_of_externality ext))
   | Float64 | Float_boxed _ -> Punboxed_float Unboxed_float64
   | Float32 -> Punboxed_float Unboxed_float32
   | Bits64 -> Punboxed_or_untagged_integer Unboxed_int64
@@ -4021,13 +4085,15 @@ let primitive_result_layout (p : primitive) =
   | Pperform | Preperform ->
     layout_any_value
   | Patomic_load_field { immediate_or_pointer } ->
-    nullable_value (value_kind_of_pointerness immediate_or_pointer)
+    layout_of_scannable_class
+      (scannable_class_of_immediate_or_pointer immediate_or_pointer)
   | Patomic_load_mixed_field { index ; shape } ->
     layout_of_mixed_block_shape shape ~path:[index]
   | Patomic_set_field _ | Patomic_set_mixed_field _ -> layout_unit
   | Patomic_exchange_field { immediate_or_pointer; _ }
   | Patomic_compare_exchange_field { immediate_or_pointer; _ } ->
-    nullable_value (value_kind_of_pointerness immediate_or_pointer)
+    layout_of_scannable_class
+      (scannable_class_of_immediate_or_pointer immediate_or_pointer)
   | Patomic_compare_set_field _
   | Patomic_fetch_add_field -> layout_int
   | Patomic_load_idx { layout } -> layout

@@ -183,6 +183,7 @@
   mixed_product_bytes
   runtimedef
   runtimetags
+  scannable
   structured_mangling
   instruct
   opcodes
@@ -227,6 +228,8 @@
 ;; .ml:
 
 (copy_files ../../utils/runtimetags.ml)
+
+(copy_files ../../utils/scannable.ml)
 
 (copy_files ../../utils/structured_mangling.ml)
 
@@ -453,6 +456,8 @@
 ;; .mli:
 
 (copy_files ../../utils/runtimetags.mli)
+
+(copy_files ../../utils/scannable.mli)
 
 (copy_files ../../utils/structured_mangling.mli)
 
@@ -860,6 +865,7 @@
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Typing_recovery_state.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Static_label.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Layout_ident.cmo
+  .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Scannable.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Lambda.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Mixed_product_bytes.cmo
   .dynlink_compilerlibs.objs/byte/dynlink_compilerlibs__Typedecl_properties.cmo
@@ -1007,6 +1013,7 @@
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Typing_recovery_state.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Static_label.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Layout_ident.cmx
+  .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Scannable.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Lambda.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Mixed_product_bytes.cmx
   .dynlink_compilerlibs.objs/native/dynlink_compilerlibs__Typedecl_properties.cmx

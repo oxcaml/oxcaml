@@ -37,21 +37,27 @@ let float32 f = f |> Numeric_types.Float32_by_bit_pattern.create
 
 let float f = f |> Numeric_types.Float_by_bit_pattern.create
 
-let rec subkind :
-    Fexpr.subkind -> Flambda_kind.With_subkind.Non_null_value_subkind.t =
-  function
-  | Anything -> Anything
-  | Boxed_float32 -> Boxed_float32
-  | Boxed_float -> Boxed_float
-  | Boxed_int32 -> Boxed_int32
-  | Boxed_int64 -> Boxed_int64
-  | Boxed_nativeint -> Boxed_nativeint
-  | Boxed_vec128 -> Boxed_vec128
-  | Boxed_vec256 -> Boxed_vec256
-  | Boxed_vec512 -> Boxed_vec512
-  | Boxed_mask -> Boxed_mask
-  | Tagged_immediate -> Tagged_immediate
-  | Gc_ignorable -> Gc_ignorable
+let value_class ~may_be_ooh_block ~may_be_heap_block =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
+    ~may_be_ooh_block ~may_be_heap_block
+
+let rec subkind (sk : Fexpr.subkind) : Flambda_kind.With_subkind.t =
+  let shaped subkind = Flambda_kind.With_subkind.create subkind Non_nullable in
+  match sk with
+  | Anything -> Flambda_kind.With_subkind.any_non_null_value
+  | Boxed_float32 -> shaped Boxed_float32
+  | Boxed_float -> shaped Boxed_float
+  | Boxed_int32 -> shaped Boxed_int32
+  | Boxed_int64 -> shaped Boxed_int64
+  | Boxed_nativeint -> shaped Boxed_nativeint
+  | Boxed_vec128 -> shaped Boxed_vec128
+  | Boxed_vec256 -> shaped Boxed_vec256
+  | Boxed_vec512 -> shaped Boxed_vec512
+  | Boxed_mask -> shaped Boxed_mask
+  | Tagged_immediate -> Flambda_kind.With_subkind.tagged_immediate
+  | Gc_ignorable ->
+    Flambda_kind.With_subkind.of_scannable_class
+      (value_class ~may_be_ooh_block:true ~may_be_heap_block:false)
   | Variant { consts; non_consts } ->
     let consts =
       consts |> List.map targetint_31_63 |> Target_ocaml_int.Set.of_list
@@ -69,29 +75,34 @@ let rec subkind :
                   List.map value_kind_with_subkind sk ) ))
       |> Tag.Scannable.Map.of_list
     in
-    Variant { consts; non_consts }
-  | Float_block { num_fields } -> Float_block { num_fields }
-  | Float_array -> Float_array
-  | Immediate_array -> Immediate_array
-  | Value_array -> Value_array
-  | Generic_array -> Generic_array
-  | Unboxed_float32_array -> Unboxed_float32_array
-  | Untagged_int_array -> Untagged_int_array
-  | Untagged_int8_array -> Untagged_int8_array
-  | Untagged_int16_array -> Untagged_int16_array
-  | Unboxed_int32_array -> Unboxed_int32_array
-  | Unboxed_int64_array -> Unboxed_int64_array
-  | Unboxed_nativeint_array -> Unboxed_nativeint_array
-  | Unboxed_vec128_array -> Unboxed_vec128_array
-  | Unboxed_vec256_array -> Unboxed_vec256_array
-  | Unboxed_vec512_array -> Unboxed_vec512_array
-  | Unboxed_mask_array -> Unboxed_mask_array
-  | Unboxed_product_array -> Unboxed_product_array
+    Flambda_kind.With_subkind.variant ~consts ~non_consts Non_nullable
+  | Float_block { num_fields } -> shaped (Float_block { num_fields })
+  | Float_array -> shaped Float_array
+  | Immediate_array -> shaped Immediate_array
+  | Value_array -> shaped Value_array
+  | Generic_array -> shaped Generic_array
+  | Unboxed_float32_array -> shaped Unboxed_float32_array
+  | Untagged_int_array -> shaped Untagged_int_array
+  | Untagged_int8_array -> shaped Untagged_int8_array
+  | Untagged_int16_array -> shaped Untagged_int16_array
+  | Unboxed_int32_array -> shaped Unboxed_int32_array
+  | Unboxed_int64_array -> shaped Unboxed_int64_array
+  | Unboxed_nativeint_array -> shaped Unboxed_nativeint_array
+  | Unboxed_vec128_array -> shaped Unboxed_vec128_array
+  | Unboxed_vec256_array -> shaped Unboxed_vec256_array
+  | Unboxed_vec512_array -> shaped Unboxed_vec512_array
+  | Unboxed_mask_array -> shaped Unboxed_mask_array
+  | Unboxed_product_array -> shaped Unboxed_product_array
 
 and value_kind_with_subkind :
     Fexpr.kind_with_subkind -> Flambda_kind.With_subkind.t = function
-  | Value (sk, nullable) ->
-    Flambda_kind.With_subkind.create Flambda_kind.value (sk |> subkind) nullable
+  | Value (sk, nullable) -> (
+    let kind = subkind sk in
+    match nullable with
+    | Non_nullable -> kind
+    | Nullable ->
+      Flambda_kind.With_subkind.of_value_subkind
+        { (Flambda_kind.With_subkind.value_subkind kind) with null = true })
   | Naked_number nnk -> Flambda_kind.With_subkind.of_naked_number_kind nnk
   | Region -> Flambda_kind.With_subkind.region
   | Rec_info -> Flambda_kind.With_subkind.rec_info

@@ -691,7 +691,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
   in
   let i = Scalar.integral in
   let f = Scalar.floating in
-  let int_layout = Pvalue { raw_kind = Pintval; nullable = Non_nullable } in
+  let int_layout = Lambda.layout_int in
   let get_arg_layouts () =
     List.map
       (fun (_, repr) -> Lambda.layout_of_extern_repr repr)
@@ -1827,7 +1827,9 @@ let peek_or_poke_layout ~prim_name error_loc env ~poly_sort contents_repr ty
   | Punboxed_or_untagged_integer Unboxed_int64 -> Ppp_unboxed_int64
   | Punboxed_or_untagged_integer Unboxed_nativeint -> Ppp_unboxed_nativeint
   | Punboxed_or_untagged_integer Untagged_int -> Ppp_untagged_immediate
-  | Pvalue { raw_kind = Pintval ; _ } -> Ppp_tagged_immediate
+  | Pvalue { blocks = No_blocks; null = _; tagged_ints = _ } ->
+    (* A tagged integer or null: one word that is not a pointer. *)
+    Ppp_tagged_immediate
   | Psplicevar _ ->
     (* CR layout poly: We can't pick a [Lambda.peek_or_poke] constructor here
        if the argument is layout polymorphic; we'd have to wait until after
@@ -1904,14 +1906,14 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   in
   match prim, param_tys with
   | Primitive (Psetfield(n, Pointer, init), arity), [_; p2] -> begin
-      match fst (maybe_pointer_type env p2) with
+      match maybe_pointer_type env p2 with
       | Pointer -> None
       | (Immediate | Gc_ignorable) as ptr ->
         Some (Primitive (Psetfield(n, ptr, init), arity))
     end
   | Primitive (Pfield (n, Pointer, mut), arity), _ ->
       (* try strength reduction based on the *result type* *)
-      let is_int = fst (maybe_pointer_type env res_ty) in
+      let is_int = maybe_pointer_type env res_ty in
       Some (Primitive (Pfield (n, is_int, mut), arity))
   | Primitive (Psetmixedfield ([0], [| elt |], init), arity), [_; p2] ->
       (* CR-someday lmaurer: What's really important here is to find out whether
@@ -2051,7 +2053,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
         || is_base_type env p1 Predef.path_char
         || ((* Non-null immediate types are always represented by tagged
                integers. *)
-            maybe_pointer_type env p1 = (Immediate, Non_nullable))) then begin
+            Scannable.Class.is_tagged_int (scannable_class_of_type env p1)))
+    then begin
       Some (Comparison(comp, Compare_ints))
     end else if is_base_type env p1 Predef.path_float then begin
       Some (Comparison(comp, Compare_floats))
@@ -2091,7 +2094,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       Misc.fatal_error "Translprim.specialize_primitive: wrong arity for Poke"
   )
   | Atomic (Load, Field_like ((Ref | Loc | Field) as kind, Pointer)), _ ->
-    (match fst (maybe_pointer_type env res_ty) with
+    (match maybe_pointer_type env res_ty with
     | Pointer -> None
     | (Immediate | Gc_ignorable) as ptr ->
       Some (Atomic (Load, Field_like (kind, ptr))))
@@ -2109,7 +2112,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Atomic (Compare_exchange _ as op, Field_like (Field as kind, Pointer)),
       [_; _; _; v] ->
     (* Checking [v] is sufficient for CAS: we only need the contents' type. *)
-    (match fst (maybe_pointer_type env v) with
+    (match maybe_pointer_type env v with
     | Pointer -> None
     | (Immediate | Gc_ignorable) as ptr ->
       Some (Atomic (op, Field_like (kind, ptr))))
@@ -2449,7 +2452,8 @@ let lambda_of_atomic prim_name loc op (kind : atomic_kind) args =
           in
           let args = ptr :: ofs :: rest in
           Llet (
-            Strict, Pvalue { raw_kind = Pgenval; nullable = Non_nullable},
+            Strict,
+            Pvalue (value_kind_of_scannable_class any_non_null_value_class),
             varg, Lambda.debug_uid_none, loc_arg, Lprim (prim, args, loc))
       end
   | Idx_like (Ptr, _) ->

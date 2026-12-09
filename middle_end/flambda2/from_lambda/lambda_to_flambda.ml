@@ -1419,79 +1419,64 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
         Warnings.Unboxing_impossible;
       None
     in
-    match[@warning "-fragile-match"] layout with
+    match layout with
     | Pvalue
-        { nullable = Non_nullable;
-          raw_kind =
-            Pvariant
-              { consts = [];
-                non_consts = [(0, Constructor_shape_uniform field_kinds)]
-              }
-        } ->
-      Some
-        (Fields_of_block_with_tag_zero
-           (List.map
-              (Flambda_kind.With_subkind.from_lambda_value_kind
-                 ~machine_width:(Env.machine_width env))
-              field_kinds))
+        { null = false;
+          tagged_ints = No_tagged_ints;
+          blocks = Blocks { shape = Some shape; location = _ }
+        } -> (
+      match[@warning "-fragile-match"] shape with
+      | Pconstructors [(0, Constructor_shape_uniform field_kinds)] ->
+        Some
+          (Fields_of_block_with_tag_zero
+             (List.map
+                (Flambda_kind.With_subkind.from_lambda_value_kind
+                   ~machine_width:(Env.machine_width env))
+                field_kinds))
+      | Pconstructors [(tag, Constructor_shape_uniform field_kinds)]
+        when tag = Obj.double_array_tag ->
+        assert (
+          List.for_all
+            (fun (kind : Lambda.value_kind) ->
+              match kind.tagged_ints, kind.blocks with
+              | ( No_tagged_ints,
+                  Blocks
+                    { shape = Some (Pboxedfloatval Boxed_float64);
+                      location = _
+                    } ) ->
+                true
+              | _ -> false)
+            field_kinds);
+        Some (Unboxed_float_record (List.length field_kinds))
+      | Pboxedfloatval Boxed_float64 -> Some (Unboxed_number Naked_float)
+      | Pboxedfloatval Boxed_float32 -> Some (Unboxed_number Naked_float32)
+      | Pboxedintval bi ->
+        let bn : Flambda_kind.Boxable_number.t =
+          match bi with
+          | Boxed_int32 -> Naked_int32
+          | Boxed_int64 -> Naked_int64
+          | Boxed_nativeint -> Naked_nativeint
+        in
+        Some (Unboxed_number bn)
+      | (Pboxedvectorval (Boxed_vec256 | Boxed_vec512) | Pboxedmaskval)
+        when L.split_vectors ->
+        (* There are no naked numbers of these kinds on this target. *)
+        unboxing_impossible ()
+      | Pboxedvectorval bv ->
+        let bn : Flambda_kind.Boxable_number.t =
+          match bv with
+          | Boxed_vec128 -> Naked_vec128
+          | Boxed_vec256 -> Naked_vec256
+          | Boxed_vec512 -> Naked_vec512
+        in
+        Some (Unboxed_number bn)
+      | Pboxedmaskval -> Some (Unboxed_number Naked_mask)
+      | Pconstructors _ | Parrayval _ -> unboxing_impossible ())
     | Pvalue
-        { nullable = Non_nullable;
-          raw_kind =
-            Pvariant
-              { consts = [];
-                non_consts = [(tag, Constructor_shape_uniform field_kinds)]
-              }
+        { null = true | false;
+          tagged_ints = No_tagged_ints | Tagged_ints _ | Any_tagged_int;
+          blocks = No_blocks | Blocks { shape = None | Some _; location = _ }
         }
-      when tag = Obj.double_array_tag ->
-      assert (
-        List.for_all
-          (fun (kind : Lambda.value_kind) ->
-            match kind.raw_kind with
-            | Pboxedfloatval Boxed_float64 -> true
-            | Pboxedfloatval Boxed_float32
-            | Pgenval | Pintval | Pgcignorableval | Pboxedintval _ | Pvariant _
-            | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
-              false)
-          field_kinds);
-      Some (Unboxed_float_record (List.length field_kinds))
-    | Pvalue
-        { nullable = Non_nullable; raw_kind = Pboxedfloatval Boxed_float64 } ->
-      Some (Unboxed_number Naked_float)
-    | Pvalue
-        { nullable = Non_nullable; raw_kind = Pboxedfloatval Boxed_float32 } ->
-      Some (Unboxed_number Naked_float32)
-    | Pvalue { nullable = Non_nullable; raw_kind = Pboxedintval bi } ->
-      let bn : Flambda_kind.Boxable_number.t =
-        match bi with
-        | Boxed_int32 -> Naked_int32
-        | Boxed_int64 -> Naked_int64
-        | Boxed_nativeint -> Naked_nativeint
-      in
-      Some (Unboxed_number bn)
-    | Pvalue
-        { nullable = Non_nullable;
-          raw_kind =
-            Pboxedvectorval (Boxed_vec256 | Boxed_vec512) | Pboxedmaskval
-        }
-      when L.split_vectors ->
-      (* There are no naked numbers of these kinds on this target. *)
-      unboxing_impossible ()
-    | Pvalue { nullable = Non_nullable; raw_kind = Pboxedvectorval bv } ->
-      let bn : Flambda_kind.Boxable_number.t =
-        match bv with
-        | Boxed_vec128 -> Naked_vec128
-        | Boxed_vec256 -> Naked_vec256
-        | Boxed_vec512 -> Naked_vec512
-      in
-      Some (Unboxed_number bn)
-    | Pvalue { nullable = Non_nullable; raw_kind = Pboxedmaskval } ->
-      Some (Unboxed_number Naked_mask)
-    | Pvalue
-        { nullable = Non_nullable;
-          raw_kind =
-            Pgenval | Pintval | Pgcignorableval | Pvariant _ | Parrayval _
-        }
-    | Pvalue { nullable = Nullable; raw_kind = _ }
     | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ ->
       unboxing_impossible ()
