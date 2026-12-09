@@ -1,5 +1,5 @@
 (* TEST
- readonly_files = "perturb.ml poly.ml withc.mli";
+ readonly_files = "perturb.ml poly.ml withc.mli strengthen.ml pkg.ml";
  include ocamlcommon;
  setup-ocamlc.byte-build-env;
  flags = "-dno-canonical-ids";
@@ -9,7 +9,11 @@
  ocamlc.byte;
  module = "withc.mli";
  ocamlc.byte;
- src = "poly.cmi withc.cmi";
+ module = "strengthen.ml";
+ ocamlc.byte;
+ module = "pkg.ml";
+ ocamlc.byte;
+ src = "poly.cmi withc.cmi strengthen.cmi pkg.cmi";
  dst = "orig/";
  script = "mkdir orig";
  script;
@@ -18,6 +22,10 @@
  module = "poly.ml";
  ocamlc.byte;
  module = "withc.mli";
+ ocamlc.byte;
+ module = "strengthen.ml";
+ ocamlc.byte;
+ module = "pkg.ml";
  ocamlc.byte;
  flags = "-I ${ocamlsrcdir}/utils -I ${ocamlsrcdir}/parsing \
           -I ${ocamlsrcdir}/typing -I ${ocamlsrcdir}/file_formats";
@@ -30,11 +38,14 @@
    same CRC.
 
    [poly.ml] used to leak a stamp through the jkind history of a generalized
-   row variable, and [withc.mli] through the debugging reason recorded for a
-   type declaration created by a [with type] constraint.
+   row variable. The other files used to leak one through the debugging
+   reason recorded for a type declaration created by a [with type]
+   constraint ([withc.mli]), by strengthening ([strengthen.ml]) or by a
+   package constraint ([pkg.ml]).
 
    ocamltest passes [-dcanonical-ids] by default, which makes printed stamps
-   deterministic and would hide the [withc.mli] leak, so it is disabled. *)
+   deterministic and would hide the debugging-reason leaks, so it is
+   disabled. *)
 
 let own_crc file =
   let cmi = Cmi_format.read_cmi file in
@@ -46,10 +57,10 @@ let same file =
   own_crc ("ocamlc.byte/orig/" ^ file) = own_crc ("ocamlc.byte/" ^ file)
 ;;
 
-same "poly.cmi", same "withc.cmi"
+List.map same ["poly.cmi"; "withc.cmi"; "strengthen.cmi"; "pkg.cmi"]
 ;;
 [%%expect {|
 val own_crc : string -> string option = <fun>
 val same : string -> bool = <fun>
-- : bool * bool = (true, true)
+- : bool list = [true; true; true; true]
 |}]
