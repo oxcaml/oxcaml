@@ -94,19 +94,17 @@ let names_escaping_from_mutable_prim ~(result_required : bool)
 
 let names_used_in_new_let_binding (elt : T.Continuation_info.t) =
   Continuation.Map.fold
-    (fun _cont apply_cont_args vars ->
+    (fun _cont apply_cont_args names ->
       Apply_cont_rewrite_id.Map.fold
-        (fun _ args vars ->
+        (fun _ args names ->
           Numeric_types.Int.Map.fold
-            (fun _ (arg : T.Cont_arg.t) vars ->
+            (fun _ (arg : T.Cont_arg.t) names ->
               match arg with
-              | Function_result | Simple _ -> vars
-              | New_let_binding (_, deps) ->
-                Name_occurrences.fold_variables deps ~init:vars
-                  ~f:(fun vars v -> Variable.Set.add v vars))
-            args vars)
-        apply_cont_args vars)
-    elt.apply_cont_args Variable.Set.empty
+              | Function_result | Simple _ -> names
+              | New_let_binding (_, deps) -> Name_occurrences.union deps names)
+            args names)
+        apply_cont_args names)
+    elt.apply_cont_args Name_occurrences.empty
 
 let escaping_by_use_for_one_continuation ~required_names
     ~(dom : Dominator_graph.alias_map) (elt : T.Continuation_info.t) =
@@ -133,13 +131,7 @@ let escaping_by_use_for_one_continuation ~required_names
        (mainly [Block_load]), but the usefulness of this is unclear for now.
 
        See [flambda2/tests/ref_to_var/unboxing_cse.ml] *)
-    Variable.Set.fold
-      (fun var escaping ->
-        match Variable.Map.find_or_null var dom with
-        | Null -> escaping
-        | This simple -> Simple.Set.add simple escaping)
-      (names_used_in_new_let_binding elt)
-      escaping
+    add_name_occurrences (names_used_in_new_let_binding elt) escaping
   in
   let escaping =
     Value_slot.Map.fold
