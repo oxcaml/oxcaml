@@ -546,19 +546,22 @@ val match_class_declarations:
         class_type -> class_match_failure list
         (* Check if the first class type is more general than the second. *)
 
+(** [enlarge_type env ty] makes [ty] larger. The flag is [true] if some pruning
+    had to be done.
+
+    @raise Subtype
+      if a delayed mode crossing fails. Callers {e must} handle it with
+      [Scheduler.Monitor.try_], not [try ... with]. *)
 val enlarge_type: Env.t -> type_expr -> type_expr * bool
-        (* Make a type larger, flag is true if some pruning had to be done.
-           A mode crossing delayed by omnidirectionality may raise [Subtype]
-           later, in the monitor current when [enlarge_type] is called (see
-           [Scheduler.Monitor]). *)
+
+(** [subtype env t1 t2] checks that [t1] is a subtype of [t2]. It accumulates
+    the constraints the type variables must enforce, and returns a function that
+    enforces them.
+
+    @raise Subtype
+      if [t1] is not a subtype of [t2]. Callers {e must} handle it with
+      [Scheduler.Monitor.try_], not [try ... with]. *)
 val subtype: Env.t -> type_expr -> type_expr -> unit -> unit
-        (* [subtype env t1 t2] checks that [t1] is a subtype of [t2].
-           It accumulates the constraints the type variables must
-           enforce and returns a function that enforces these
-           constraints. As for [enlarge_type], [Subtype] may also be raised
-           later, in the monitor current when [subtype] is called; this
-           includes failures triggered while calling the returned
-           function. *)
 
 (* This module allows a type to become "rigid": after unifying such a type,
    we can check to see whether any of its variables were unified, issuing
