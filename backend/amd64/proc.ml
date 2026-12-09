@@ -79,13 +79,13 @@ let win64 = Arch.win64
 
 let types_are_compatible (left : Reg.t)  (right : Reg.t) =
   match left.typ, right.typ with
-  | ( (Int | Val | Addr | Static_block | Code_pointer
+  | ( (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
        | Out_of_heap_data_pointer),
-      (Int | Val | Addr | Static_block | Code_pointer
+      (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
        | Out_of_heap_data_pointer) )
   | Float, Float
   | Float32, Float32
-  | (Valx2 | Vec128), (Valx2 | Vec128) ->
+  | (Gc_rootx2 | Vec128), (Gc_rootx2 | Vec128) ->
     true
   | Vec256, Vec256 ->
     true
@@ -93,15 +93,16 @@ let types_are_compatible (left : Reg.t)  (right : Reg.t) =
     true
   | Mask, Mask ->
     true
-  | ( (Int | Val | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-      | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2), _ ) -> false
+  | ( (Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+      | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
+      | Mask | Gc_rootx2), _ ) -> false
 
 (* Representation of hard registers by pseudo-registers *)
 
 let hard_int_reg =
   Regs.phys_gpr_regs
   |> Array.map (fun phys_gpr_reg ->
-     Reg.create_at_location Int (Reg phys_gpr_reg))
+     Reg.create_at_location Bits64 (Reg phys_gpr_reg))
 
 let hard_float_reg =
   Regs.phys_simd_regs
@@ -143,9 +144,10 @@ let all_phys_regs = lazy ((* To be forced after flags are parsed. *)
 
 let phys_reg ty (phys_reg : Regs.Phys_reg.t) =
   let index_in_class = Regs.index_in_class phys_reg in
-  match (ty : machtype_component) with
-  | Int | Addr | Val | Static_block | Code_pointer | Out_of_heap_data_pointer ->
-    (* CR yusumez: We need physical registers to have the appropriate machtype
+  match (ty : Reg_type.t) with
+  | Bits64 | Derived_heap_pointer | Gc_root | Static_block | Code_pointer
+  | Out_of_heap_data_pointer ->
+    (* CR yusumez: We need physical registers to have the appropriate type
        for the LLVM backend. However, this breaks an invariant the IRC register
        allocator relies on. It is safe to guard it with this flag since the LLVM
        backend doesn't get that far. *)
@@ -155,25 +157,25 @@ let phys_reg ty (phys_reg : Regs.Phys_reg.t) =
     else r
   | Float -> hard_float_reg.(index_in_class)
   | Float32 -> hard_float32_reg.(index_in_class)
-  | Vec128 | Valx2 -> hard_vec128_reg.(index_in_class)
+  | Vec128 | Gc_rootx2 -> hard_vec128_reg.(index_in_class)
   | Vec256 -> hard_vec256_reg.(index_in_class)
   | Vec512 -> hard_vec512_reg.(index_in_class)
   | Mask -> hard_mask_reg.(index_in_class)
 
-let rax = phys_reg Int (P RAX)
-let rdi = phys_reg Int (P RDI)
-let rdx = phys_reg Int (P RDX)
-let rcx = phys_reg Int (P RCX)
-let r10 = phys_reg Int (P R10)
-let r11 = phys_reg Int (P R11)
-let rbp = phys_reg Int (P RBP)
+let rax = phys_reg Bits64 (P RAX)
+let rdi = phys_reg Bits64 (P RDI)
+let rdx = phys_reg Bits64 (P RDX)
+let rcx = phys_reg Bits64 (P RCX)
+let r10 = phys_reg Bits64 (P R10)
+let r11 = phys_reg Bits64 (P R11)
+let rbp = phys_reg Bits64 (P RBP)
 
 (* CSE needs to know that all versions of xmm15 are destroyed. *)
 let destroy_xmm =
   let types = lazy ((* To be forced after flags are parsed. *)
-    ([ Float; Float32; Vec128 ] : machtype_component list)
-    |> add_hard_vec256_regs ~f:(fun _ : machtype_component -> Vec256)
-    |> add_hard_vec512_regs ~f:(fun _ : machtype_component -> Vec512)
+    ([ Float; Float32; Vec128 ] : Reg_type.t list)
+    |> add_hard_vec256_regs ~f:(fun _ : Reg_type.t -> Vec256)
+    |> add_hard_vec512_regs ~f:(fun _ : Reg_type.t -> Vec512)
     |> Array.of_list)
   in
   fun (mm_reg : [`SIMD] Regs.phys_reg_classed) ->
@@ -192,7 +194,7 @@ let size_domainstate_args = 64 * size_int
 
 (* The register allocators only know about the physical registers of enabled
    extensions, so wide registers must be rejected before they get that far. *)
-let require_extension (ty : machtype_component) =
+let require_extension (ty : Reg_type.t) =
   let require enabled ~kind ~ext =
     if not enabled
     then
@@ -211,8 +213,8 @@ let require_extension (ty : machtype_component) =
       ~ext:"AVX512F"
   | Mask ->
     require (Arch.Extension.enabled_vec512 ()) ~kind:"mask" ~ext:"AVX512F"
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Float32 | Vec128 | Valx2 -> ()
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Gc_rootx2 -> ()
 
 let calling_conventions
       ~int_registers
@@ -235,11 +237,11 @@ let calling_conventions
     else Misc.align ofs size
   in
   for i = 0 to Array.length arg - 1 do
-    let ty : machtype_component = arg.(i) in
+    let ty : Reg_type.t = arg.(i) in
     require_extension ty;
     let registers, size, ty =
       match ty with
-      | Val | Int | Addr | Static_block | Code_pointer
+      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
       | Out_of_heap_data_pointer -> int_registers, size_int, ty
       | Float | Float32 -> float_registers, size_float, ty
       | Vec128 -> float_registers, size_vec128, ty
@@ -249,10 +251,10 @@ let calling_conventions
         match mask_registers with
         | Some mask_registers -> mask_registers, size_int, ty
         | None ->
-          (* The C ABI passes masks in GPRs. The location is typed [Int] so
+          (* The C ABI passes masks in GPRs. The location is typed [Bits64] so
              that instruction selection inserts the mask<->GPR conversions. *)
-          int_registers, size_int, Int)
-      | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
+          int_registers, size_int, Reg_type.Bits64)
+      | Gc_rootx2 -> Misc.fatal_error "Unexpected register type Gc_rootx2"
     in
     match !registers with
     | reg :: regs ->
@@ -382,18 +384,18 @@ let win64_loc_external_arguments arg =
   let reg = ref 0
   and ofs = ref 0 in
   for i = 0 to Array.length arg - 1 do
-    let ty : machtype_component = arg.(i) in
+    let ty : Reg_type.t = arg.(i) in
     let arguments, size =
       match ty with
-      | Val | Int | Addr | Static_block | Code_pointer
+      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
       | Out_of_heap_data_pointer ->
         win64_int_external_arguments, size_int
       | Float | Float32 -> win64_float_external_arguments, size_float
       | Vec128 | Vec256 | Vec512 | Mask ->
         (* CR mslater: (SIMD) win64 calling convention requires pass by reference *)
         Misc.fatal_error "SIMD external arguments are not supported on Win64"
-      | Valx2 ->
-        Misc.fatal_error "Unexpected machtype_component Valx2"
+      | Gc_rootx2 ->
+        Misc.fatal_error "Unexpected register type Gc_rootx2"
     in
     if !reg < Array.length arguments then begin
       loc.(i) <- phys_reg ty (P arguments.(!reg));
@@ -410,16 +412,16 @@ let win64_loc_external_arguments arg =
    addition is emitted as part of the call itself. *)
 let unix_loc_external_arguments_fat ty_args =
   let int_arg_regs = Regs.[RDI; RSI; RDX; RCX; R8; R9] in
-  let real_component (t : Cmm.exttype) : machtype_component =
+  let real_component (t : Cmm.exttype) : Reg_type.t =
     match t with
-    | XFat_pointer -> Val
-    | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask -> Int
+    | XFat_pointer -> Gc_root
+    | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask -> Bits64
     | XFloat -> Float
     | XFloat32 -> Float32
     | XVec128 -> Vec128
     | XVec256 -> Vec256
     | XVec512 -> Vec512
-    | XDummy_int -> Int
+    | XDummy_int -> Bits64
     | XDummy_float -> Float
   in
   let reals = Array.of_list (List.map real_component ty_args) in
@@ -427,11 +429,11 @@ let unix_loc_external_arguments_fat ty_args =
   let next_stack_ofs = ref stack_ofs in
   let ints_consumed =
     Array.fold_left
-      (fun k (c : machtype_component) ->
+      (fun k (c : Reg_type.t) ->
         match c with
-        | Val | Int | Addr | Static_block | Code_pointer
+        | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
         | Out_of_heap_data_pointer -> k + 1
-        | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Valx2 -> k)
+        | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Gc_rootx2 -> k)
       0 reals
   in
   let leftover_int_regs =
@@ -452,12 +454,12 @@ let unix_loc_external_arguments_fat ty_args =
             match !leftover_int_regs with
             | offset_reg :: rest ->
               leftover_int_regs := rest;
-              phys_reg Int (P offset_reg)
+              phys_reg Bits64 (P offset_reg)
             | [] ->
               (* Stash offset in an extra stack word after the real arguments.*)
               let ofs = !next_stack_ofs in
               next_stack_ofs := ofs + size_int;
-              stack_slot (Outgoing ofs) Int
+              stack_slot (Outgoing ofs) Bits64
           in
           [| loc.(i); offset_loc |]
         | XDummy_int | XDummy_float -> (
@@ -488,7 +490,7 @@ let loc_external_arguments ty_args =
         "Fat-pointer external arguments are not supported on Win64"
     else unix_loc_external_arguments_fat ty_args
   else
-    let arg = Cmm.machtype_of_exttype_list ty_args in
+    let arg = Reg_type.of_cmm_machtype (Cmm.machtype_of_exttype_list ty_args) in
     let loc, stack_ofs, align =
       if win64
       then win64_loc_external_arguments arg
@@ -525,7 +527,9 @@ let int_regs_destroyed_at_c_call =
 
 let destroyed_at_c_call_win64 = lazy ((* To be forced after flags are parsed. *)
   (* Win64: rbx, rbp, rsi, rdi, r12-r15, xmm6-xmm15 preserved *)
-  [ Array.map (fun p -> phys_reg Int (P p)) int_regs_destroyed_at_c_call_win64;
+  [ Array.map
+      (fun p -> phys_reg Bits64 (P p))
+      int_regs_destroyed_at_c_call_win64;
     Array.sub hard_float_reg 0 6;
     Array.sub hard_float32_reg 0 6;
     Array.sub hard_vec128_reg 0 6 ]
@@ -536,7 +540,7 @@ let destroyed_at_c_call_win64 = lazy ((* To be forced after flags are parsed. *)
 
 let destroyed_at_c_call_unix = lazy ((* To be forced after flags are parsed. *)
   (* Unix: rbx, rbp, r12-r15 preserved *)
-  [ Array.map (fun p -> phys_reg Int (P p)) int_regs_destroyed_at_c_call;
+  [ Array.map (fun p -> phys_reg Bits64 (P p)) int_regs_destroyed_at_c_call;
     hard_float_reg;
     hard_float32_reg;
     hard_vec128_reg ]

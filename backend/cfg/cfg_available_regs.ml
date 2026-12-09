@@ -169,7 +169,7 @@ module Transfer = struct
         (* CR gyorsh/mshinwell: There are some tricky corner cases here. I just
            wanted to write down a comment about it, nothing to fix here.
 
-           Machtypes associated with Reg.t may be wrong at this point due to
+           Types associated with Reg.t may be wrong at this point due to
            aliasing with hardregs and elided moves, even for instructions that
            need a frametable entry. The only guarantee we have for these program
            points is that for every physical location that may have a value that
@@ -207,7 +207,7 @@ module Transfer = struct
               || is_end_region instr.desc
               || (not (RD.assigned_to_stack reg))
               || RD_quotient_set.mem reg made_unavailable_1
-              || Reg.is_of_type_addr (RD.reg reg)
+              || Reg_type.is_derived_heap_pointer (RD.reg reg).typ
             then not remains_available
             else (
               instr.live <- Reg.Set.add (RD.reg reg) instr.live;

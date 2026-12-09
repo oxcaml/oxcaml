@@ -67,5 +67,4 @@ module Save_simd_regs : sig
   val symbol_suffix : t -> string
 end
 
-val gc_regs_offset :
-  simd:Save_simd_regs.t -> Cmm.machtype_component -> Phys_reg.t -> int
+val gc_regs_offset : simd:Save_simd_regs.t -> Reg_type.t -> Phys_reg.t -> int

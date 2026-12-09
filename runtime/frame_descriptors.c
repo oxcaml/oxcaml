@@ -803,7 +803,7 @@ Caml_inline void count_item(size_t item, size_t *max, size_t *smalls,
 
 /* Record a single GCable register: register numbers are normally small
    (we have never observed one larger than MAX_REG_IN_SMALL_MAP), but the
-   format permits large ones (e.g. Valx2 values held in SIMD registers),
+   format permits large ones (e.g. Gc_rootx2 values held in SIMD registers),
    so we guard the fixed-size tables and count the outliers separately. */
 
 static void add_reg(size_t reg, size_t *regs, size_t *max_reg,

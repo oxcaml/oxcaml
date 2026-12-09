@@ -6,7 +6,7 @@ module type T = sig
   module Reg_class : sig
     type t [@@immediate]
 
-    val of_machtype : Cmm.machtype_component -> t
+    val of_reg_type : Reg_type.t -> t
 
     val equal : t -> t -> bool
 
@@ -33,9 +33,9 @@ module type T = sig
 
   val num_available_registers : Reg_class.t -> int
 
-  val register_name : Cmm.machtype_component -> Phys_reg.t -> string
+  val register_name : Reg_type.t -> Phys_reg.t -> string
 
-  val dwarf_reg_number : Cmm.machtype_component -> Phys_reg.t -> int
+  val dwarf_reg_number : Reg_type.t -> Phys_reg.t -> int
 end
 
 module type Reg_class_tbl = sig

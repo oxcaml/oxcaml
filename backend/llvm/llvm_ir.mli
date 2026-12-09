@@ -78,7 +78,7 @@ module Type : sig
 
   val _token : t
 
-  val of_machtype_component : Cmm.machtype_component -> t
+  val of_reg_type : Reg_type.t -> t
 
   val of_reg : Reg.t -> t
 

@@ -257,7 +257,9 @@ let make_ret_type ret_types =
 (* Filters out return types to be passed via domain state since they aren't
    dealt with in LLVM's calling conventions *)
 let filter_ds_and_make_ret_type ret_machtype =
-  let cc_regs = Proc.loc_results_return ret_machtype in
+  let cc_regs =
+    Proc.loc_results_return (Reg_type.of_cmm_machtype ret_machtype)
+  in
   let actual_ret_types = reg_list_for_call cc_regs |> List.map T.of_reg in
   make_ret_type actual_ret_types
 
@@ -474,7 +476,10 @@ let write_rsp t v =
 (* Other miscellaneous stuff... *)
 
 let reject_addr_regs (regs : Reg.t array) msg =
-  if Array.exists (fun (reg : Reg.t) -> Cmm.is_addr reg.typ) regs
+  if
+    Array.exists
+      (fun (reg : Reg.t) -> Reg_type.is_derived_heap_pointer reg.typ)
+      regs
   then fail_msg ~name:"reject_addr_regs" "%s" msg
 
 let br_label t label = emit_ins_no_res t (I.br (V.of_label label))
@@ -884,11 +889,11 @@ let int_op t (i : Cfg.basic Cfg.instruction) (op : Operation.integer_operation)
   let res =
     match op with
     | Iadd ->
-      if Cmm.is_addr i.res.(0).typ
+      if Reg_type.is_derived_heap_pointer i.res.(0).typ
       then do_gep ~negate_arg:false
       else do_binary Add
     | Isub ->
-      if Cmm.is_addr i.res.(0).typ
+      if Reg_type.is_derived_heap_pointer i.res.(0).typ
       then do_gep ~negate_arg:true
       else do_binary Sub
     | Imul -> do_binary Mul

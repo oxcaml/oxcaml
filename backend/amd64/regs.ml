@@ -65,11 +65,11 @@ module T = struct
   module Reg_class = struct
     type t = reg_class
 
-    let of_machtype : Cmm.machtype_component -> t = function
-      | Val | Int | Addr | Static_block | Code_pointer
+    let of_reg_type : Reg_type.t -> t = function
+      | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
       | Out_of_heap_data_pointer ->
         GPR
-      | Float | Float32 | Vec128 | Vec256 | Vec512 | Valx2 -> SIMD
+      | Float | Float32 | Vec128 | Vec256 | Vec512 | Gc_rootx2 -> SIMD
       | Mask -> MASK
 
     let all = [GPR; SIMD; MASK]
@@ -187,7 +187,7 @@ module T = struct
     | P K5 -> 123 | P K6 -> 124 | P K7 -> 125
 
   let check_typ_reg_class typ phys_reg =
-    let typ_reg_class = Reg_class.of_machtype typ in
+    let typ_reg_class = Reg_class.of_reg_type typ in
     let phys_reg_reg_class = Phys_reg.reg_class phys_reg in
     if not (Reg_class.equal typ_reg_class phys_reg_reg_class)
     then
@@ -229,11 +229,11 @@ module T = struct
     let _ : reg_class = check_typ_reg_class typ phys_reg in
     let index_in_class = index_in_class phys_reg in
     let names =
-      match (typ : Cmm.machtype_component) with
-      | Int | Addr | Val | Static_block | Code_pointer
+      match (typ : Reg_type.t) with
+      | Bits64 | Derived_heap_pointer | Gc_root | Static_block | Code_pointer
       | Out_of_heap_data_pointer ->
         gpr_name
-      | Float | Float32 | Vec128 | Valx2 -> xmm_name
+      | Float | Float32 | Vec128 | Gc_rootx2 -> xmm_name
       | Vec256 -> ymm_name
       | Vec512 -> zmm_name
       | Mask -> mask_name

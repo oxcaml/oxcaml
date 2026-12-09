@@ -432,7 +432,7 @@ module Hardware_registers = struct
   let of_reg (t : t) (reg : Reg.t) : Hardware_register.t option =
     match reg.loc with
     | Reg phys_reg ->
-      let reg_class : Regs.Reg_class.t = Regs.Reg_class.of_machtype reg.typ in
+      let reg_class : Regs.Reg_class.t = Regs.Reg_class.of_reg_type reg.typ in
       let reg_index_in_class : int = Regs.index_in_class phys_reg in
       let hw_regs = Regs.Reg_class_tbl.find t reg_class in
       if reg_index_in_class < Array.length hw_regs
@@ -443,13 +443,13 @@ module Hardware_registers = struct
 
   let find_in_class (t : t) ~(of_reg : Reg.t) ~(f : Hardware_register.t -> bool)
       =
-    let reg_class = Regs.Reg_class.of_machtype of_reg.typ in
+    let reg_class = Regs.Reg_class.of_reg_type of_reg.typ in
     Array.find_opt (Regs.Reg_class_tbl.find t reg_class) ~f
 
   let fold_class : type a.
       t -> of_reg:Reg.t -> f:(a -> Hardware_register.t -> a) -> init:a -> a =
    fun t ~of_reg ~f ~init ->
-    let reg_class = Regs.Reg_class.of_machtype of_reg.typ in
+    let reg_class = Regs.Reg_class.of_reg_type of_reg.typ in
     Array.fold_left (Regs.Reg_class_tbl.find t reg_class) ~f ~init
 
   let actual_cost (costs : SpillCosts.t) (reg : Reg.t) : int =
@@ -482,7 +482,7 @@ module Hardware_registers = struct
 
   let find_using_affinities (t : t) (affinities : Regalloc_affinity.t)
       (reg : Reg.t) (interval : Interval.t) : Hardware_register.t option =
-    let reg_class = Regs.Reg_class.of_machtype reg.typ in
+    let reg_class = Regs.Reg_class.of_reg_type reg.typ in
     let hardware_regs = Regs.Reg_class_tbl.find t reg_class in
     let rec find aff =
       match Regalloc_affinity.next aff with
