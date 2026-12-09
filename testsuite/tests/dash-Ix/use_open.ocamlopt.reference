@@ -1,4 +1,8 @@
-File "use_open.ml", line 11, characters 20-21:
-11 | let () = use_static x
-                         ^
-Error: This value is dynamic but is expected to be static.
+File "use_open.ml", line 7, characters 20-21:
+7 | let () = use_static x
+                        ^
+Error: This value is dynamic
+         because it is the value x in the structure at file "use_open.ml", line 1, characters 5-6
+         which is dynamic
+         because S is neither a core library nor the current library, and only those can currently be static.
+       However, the highlighted expression is expected to be static.
