@@ -423,6 +423,19 @@ class type dt = M.ct
 - : unit = ()
 |}];;
 
+(* Self variables: the path of [self] is an internal identifier. *)
+run {|
+  class c = object (self)
+    method m = 1
+    method n = self#m
+  end
+|};;
+
+[%%expect{|
+class c = object (self) method m = 1 method n = self-4#m end
+- : unit = ()
+|}];;
+
 (* Variant abbreviation patterns: [#t] resolves to [M.t]. *)
 run {|
   module M = struct type t = [ `A | `B ] end

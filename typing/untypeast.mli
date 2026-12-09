@@ -48,10 +48,16 @@ type mapper = {
   expr: mapper -> Typedtree.expression -> expression;
   extension_constructor: mapper -> Typedtree.extension_constructor
                          -> extension_constructor;
-  (* [ident] excludes constructors except extension constructors, record fields,
-     instance variables, mutable variables, binding operators (e.g., [let*]),
-     and the identifiers in kind annotations and attributes. The path of the
-     self variable of an object is an internal identifier (e.g., [self-1]). *)
+  (* [ident] is called on identifiers that have a path in the typedtree. It is
+     not called on:
+     - record fields and normal constructors (no path),
+     - identifiers in kind annotations and attributes (no path),
+     - instance variables, mutable variables, and binding operators such as
+       [let*] (no long identifier),
+     - the constrained item of a [with] constraint (path relative to the
+       constrained signature).
+     Extension constructors have a path and are mapped. The path of the self
+     variable of an object is an internal identifier (e.g., [self-1]). *)
   ident: mapper -> ident_namespace -> Path.t -> Longident.t Location.loc
          -> Longident.t Location.loc;
   include_declaration:
