@@ -246,10 +246,9 @@ module Solver = struct
     | Round Round_up, _ -> Ldd.const Axis_lattice.top
     | Round Round_down, _ -> Ldd.const Axis_lattice.bot
 
-  (** A fresh unknown: a part of a kind that is not known exactly, such as
-      abstract types and non-principal types under [-principal]. It stands for
-      any kind. *)
-  let unknown (ctx : ctx) : Ldd.node =
+  (** A part of a kind that is not known exactly, such as abstract types and
+      non-principal types under [-principal]. It stands for any kind. *)
+  let fresh_unknown (ctx : ctx) : Ldd.node =
     rigid_name ctx (Ldd.Name.unknown (fresh_unknown_uid ()))
 
   (** A rigid variable corresponding to a type parameter [t]. *)
@@ -575,7 +574,7 @@ module Solver = struct
   and kind ?(check_principality = true) ~use_tables (ctx : ctx)
       (ty : Types.type_expr) : Ldd.node =
     if check_principality && not (is_principal_type ty)
-    then unknown ctx
+    then fresh_unknown ctx
     else (
       if Btype.is_Tvar ty then ctx.on_type_var ty;
       match TyTbl.find_opt ctx.ty_to_kind ty with
@@ -672,7 +671,7 @@ module Solver = struct
     | Types.Tquote _ | Types.Tsplice _ | Types.Tquote_eval _ ->
       (* Treat quoted/spliced/evaluated quoted types conservatively as
          unknown. *)
-      self_provenance (unknown ctx)
+      self_provenance (fresh_unknown ctx)
     | Types.Tvariant row ->
       if Btype.tvariant_not_immediate row
       then
@@ -1765,7 +1764,7 @@ let crossing_of_jkind (type l r) ~approximation_mode
            an unknown. *)
         match jkind.quality with
         | Types.Best -> kind
-        | Types.Not_best -> Ldd.meet kind (Solver.unknown ctx)
+        | Types.Not_best -> Ldd.meet kind (Solver.fresh_unknown ctx)
       in
       Solver.round rounding kind |> Axis_lattice.to_mode_crossing
 
