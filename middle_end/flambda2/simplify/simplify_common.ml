@@ -422,10 +422,38 @@ let clear_demoted_trap_action_and_patch_unused_exn_bucket uacc apply_cont =
   let apply_cont = clear_demoted_trap_action uacc apply_cont in
   patch_unused_exn_bucket uacc apply_cont
 
+let no_value_class =
+  Scannable.Class.create ~may_be_tagged_int:false ~may_be_null:false
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
+(* The class of an access of class [cls] to an array whose elements are of class
+   [element_cls]. If no value is of both classes, the array has no element. If
+   the GC can ignore the values of both classes, they are the class of the
+   access. Otherwise the class is unchanged: the same code is generated for all
+   classes that the GC must scan, and an access that Simplify changes counts as
+   a removed primitive when an inlining is evaluated. *)
+let meet_element_classes cls element_cls : _ Or_bottom.t =
+  let narrowed = Scannable.Class.glb cls element_cls in
+  if Scannable.Class.equal narrowed no_value_class
+  then Bottom
+  else if Scannable.Class.is_gc_ignorable narrowed
+  then Ok narrowed
+  else Ok cls
+
+let narrow_array_element_class (array_kind : P.Array_kind.t) cls : _ Or_bottom.t
+    =
+  match array_kind with
+  | Values array_cls -> meet_element_classes cls array_cls
+  | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+  | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+  | Naked_vec256s | Naked_vec512s | Naked_masks | Unboxed_product _ ->
+    Ok cls
+
 (* Warning: This function relies on [T.meet_is_flat_float_array], which could
    return any kind for empty arrays. So this function is only safe for
    operations that are invalid on empty arrays.
-   [T.meet_is_non_empty_naked_number_array] also has the same restriction. *)
+   [T.meet_is_non_empty_naked_number_array] also has the same restriction, as
+   does [meet_element_classes]. *)
 let specialise_array_kind dacc (array_kind : P.Array_kind.t) ~array_ty :
     _ Or_bottom.t =
   let typing_env = DA.typing_env dacc in
@@ -449,24 +477,28 @@ let specialise_array_kind dacc (array_kind : P.Array_kind.t) ~array_ty :
   | Naked_vec512s -> for_naked_number Naked_vec512
   | Naked_masks -> for_naked_number Naked_mask
   | Values cls -> (
-    let[@inline] check_for_float_arrays () : _ Or_bottom.t =
-      match T.meet_is_flat_float_array typing_env array_ty with
-      | Known_result false | Need_meet -> Ok array_kind
-      | Known_result true | Invalid -> Bottom
-    in
-    if Scannable.Class.is_tagged_int cls
-    then
-      (* The only thing worth checking is for float arrays, as that would allow
-         us to remove the branch *)
-      check_for_float_arrays ()
-    else
-      (* Try to specialize to tagged integers *)
-      match T.prove_is_immediates_array typing_env array_ty with
-      | Proved () -> Ok (P.Array_kind.Values Lambda.tagged_int_class)
-      | Unknown -> check_for_float_arrays ())
+    (* Checking for float arrays allows us to remove the branch *)
+    match T.meet_is_flat_float_array typing_env array_ty with
+    | Known_result true | Invalid -> Bottom
+    | Known_result false | Need_meet -> (
+      (* Try to specialize to the class of the elements. That class is taken on
+         trust from the type of the array, which comes from the type under which
+         the array was made or received, as the declared type of a scalar is
+         trusted. An external declared as ["%identity"] that changes the element
+         type of an array leaves no primitive, so an access through it uses the
+         class of the array's own type: if it presents an [int array] as an
+         array of strings, a load is of an integer and a store does not call
+         [caml_modify]. [Obj.magic] is not affected, because it is
+         [Opaque_identity], whose result has no known type. See
+         [testsuite/tests/flambda2/array_class_identity_cast.ml]. *)
+      match T.prove_array_element_scannable_class typing_env array_ty with
+      | Unknown -> Ok array_kind
+      | Proved element_cls ->
+        meet_element_classes cls element_cls
+        |> Or_bottom.map ~f:(fun cls -> P.Array_kind.Values cls)))
   | Unboxed_product _ ->
-    (* No float array optimization here. We could potentially specialize to
-       immediates, but not yet. *)
+    (* No float array optimization here. We could potentially specialize the
+       classes of the values, but not yet. *)
     Ok array_kind
 
 let add_symbol_projection dacc ~projected_from projection ~projection_bound_to

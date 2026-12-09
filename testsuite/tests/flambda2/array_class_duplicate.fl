@@ -1,0 +1,48 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ setup-simple-build-env;
+ fexpr with dump-simplify;
+ check-fexpr-dump;
+*)
+
+(* The elements of a mutable copy of an immutable array are those of the kind
+   of the copy, whatever the immutable array holds. [template] holds only
+   tagged integers. A copy of it that is an array of values may be given any
+   value, so the accesses to that copy keep their classes and the store keeps
+   its write barrier. The accesses to the copy that is an array of tagged
+   integers are specialized.
+
+   A function is rebuilt only if an operation is removed from it, which is why
+   [removed] is there. *)
+
+let code values_0 deleted in
+let code loopify(never) size(1) newer_version_of(values_0)
+      values_0_1 (n : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let removed = %int_barith.add (n, 1) in
+  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let a = %duplicate_array.[immut].[mut].my_alloc_region (template) in
+  let set = %array_set (a, 0, x) in
+  let get = %array_load.mut (a, 1) in
+  goto ret (get)
+in
+let $values_1 = closure values_0_1 @values &toplevel in
+let code tagged_ints_0 deleted in
+let code loopify(never) size(1) newer_version_of(tagged_ints_0)
+      tagged_ints_0_1 (n : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let removed = %int_barith.add (n, 1) in
+  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let a =
+    %duplicate_array.tagged_int.[immut].[mut].my_alloc_region (template)
+  in
+  let set = %array_set (a, 0, x) in
+  let get = %array_load.mut (a, 1) in
+  goto ret (get)
+in
+let $tagged_ints_1 = closure tagged_ints_0_1 @tagged_ints &toplevel in
+let $. = Block 0 ($values_1, $tagged_ints_1) in
+goto ret ($.)

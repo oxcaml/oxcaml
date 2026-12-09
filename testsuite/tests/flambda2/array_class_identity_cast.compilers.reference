@@ -1,0 +1,69 @@
+(data global "camlArray_class_identity_cast__gc_roots": int 0)
+(data
+ int 4864
+ global "camlArray_class_identity_cast":
+ addr G:"camlArray_class_identity_cast__store_2"
+ addr G:"camlArray_class_identity_cast__load_3"
+ addr G:"camlArray_class_identity_cast__store_magic_4"
+ addr G:"camlArray_class_identity_cast__load_magic_5")
+(data
+ int 3063
+ global "camlArray_class_identity_cast__load_magic_5":
+ addr G:"camlArray_class_identity_cast__load_magic_3_7_code"
+ int 108086391056891909)
+(data
+ int 4087
+ global "camlArray_class_identity_cast__store_magic_4":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_identity_cast__store_magic_2_6_code")
+(data
+ int 3063
+ global "camlArray_class_identity_cast__load_3":
+ addr G:"camlArray_class_identity_cast__load_1_5_code"
+ int 108086391056891909)
+(data
+ int 4087
+ global "camlArray_class_identity_cast__store_2":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_identity_cast__store_0_4_code")
+(data
+ int 2816
+ global "camlArray_class_identity_cast__block_1":
+ addr G:"caml_exn_Invalid_argument"
+ addr G:"camlArray_class_identity_cast__string_0")
+(data
+ int 4092
+ global "camlArray_class_identity_cast__string_0":
+ string "index out of bounds"
+ skip 4
+ byte 4)
+(function camlArray_class_identity_cast__store_0_4_code
+     (a/0: val s/0: val) : int
+ (if[likely] (<u 1 (>>u (<< (load_mut int (+a a/0 -8)) 8) 17))
+   (let Parraysets/0 (seq (store int a/0 s/0) 1) 1)
+   (raise_notrace G:"camlArray_class_identity_cast__block_1":static_block)) )
+
+(function camlArray_class_identity_cast__load_1_5_code (a/1: val) : val
+ (if[likely] (<u 1 (>>u (<< (load_mut int (+a a/1 -8)) 8) 17))
+   (load_mut int a/1)
+   (raise_notrace G:"camlArray_class_identity_cast__block_1":static_block)) )
+
+(function camlArray_class_identity_cast__store_magic_2_6_code
+     (a/2: val s/1: val) : int
+ (if[likely] (<u 1 (>>u (<< (load_mut int (+a a/2 -8)) 8) 17))
+   (let Parraysets/1 (seq (extcall "caml_modify" a/2 s/1 ->unit) 1) 1)
+   (raise_notrace G:"camlArray_class_identity_cast__block_1":static_block)) )
+
+(function camlArray_class_identity_cast__load_magic_3_7_code (a/3: val) : val
+ (if[likely] (<u 1 (>>u (<< (load_mut int (+a a/3 -8)) 8) 17))
+   (load_mut val a/3)
+   (raise_notrace G:"camlArray_class_identity_cast__block_1":static_block)) )
+
+(function no_cse reduce_code_size linscan
+ camlArray_class_identity_cast__entry () : val
+ (catch (exit 7 G:"camlArray_class_identity_cast":static_block) with(7
+   *ret*/0: val) 1) )
+
+(data)

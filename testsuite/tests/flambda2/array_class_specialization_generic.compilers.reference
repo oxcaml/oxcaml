@@ -1,0 +1,132 @@
+(data global "camlArray_class_specialization_generic__gc_roots": int 0)
+(data
+ int 9984
+ global "camlArray_class_specialization_generic":
+ addr G:"camlArray_class_specialization_generic__get_1"
+ addr G:"camlArray_class_specialization_generic__set_2"
+ addr G:"camlArray_class_specialization_generic__get_int_3"
+ addr G:"camlArray_class_specialization_generic__set_int_4"
+ addr G:"camlArray_class_specialization_generic__int_or_null_array_5"
+ addr G:"camlArray_class_specialization_generic__ext_array_6"
+ addr G:"camlArray_class_specialization_generic__get_string_7"
+ addr G:"camlArray_class_specialization_generic__set_string_8"
+ addr G:"camlArray_class_specialization_generic__string_array_9")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__string_array_9":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_specialization_generic__string_array_8_17_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__set_string_8":
+ addr G:"caml_curry3"
+ int 252201579132747783
+ addr G:"camlArray_class_specialization_generic__set_string_7_16_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__get_string_7":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_specialization_generic__get_string_6_15_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__ext_array_6":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_specialization_generic__ext_array_5_14_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__int_or_null_array_5":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_specialization_generic__int_or_null_array_4_13_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__set_int_4":
+ addr G:"caml_curry3"
+ int 252201579132747783
+ addr G:"camlArray_class_specialization_generic__set_int_3_12_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__get_int_3":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_specialization_generic__get_int_2_11_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__set_2":
+ addr G:"caml_curry3"
+ int 252201579132747783
+ addr G:"camlArray_class_specialization_generic__set_1_10_code")
+(data
+ int 4087
+ global "camlArray_class_specialization_generic__get_1":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlArray_class_specialization_generic__get_0_9_code")
+(function camlArray_class_specialization_generic__get_0_9_code
+     (a/0: val i/0: int) : val
+ (if (== (load unsigned int8 (+a a/0 -8)) 254)
+   (alloc 1277 (load_mut float64 (+a (+a a/0 (<< i/0 2)) -4)))
+   (load_mut val (+a (+a a/0 (<< i/0 2)) -4))) )
+
+(function camlArray_class_specialization_generic__set_1_10_code
+     (a/1: val i/1: int x/0: val) : int
+ (if (== (load unsigned int8 (+a a/1 -8)) 254)
+   (let
+     ifso_result/0
+       (seq (store float64 (+a (+a a/1 (<< i/1 2)) -4) (load float64 x/0)) 1)
+     1)
+   (let
+     ifnot_result/0
+       (seq (extcall "caml_modify" (+a (+a a/1 (<< i/1 2)) -4) x/0 ->unit) 1)
+     1)) )
+
+(function camlArray_class_specialization_generic__get_int_2_11_code
+     (a/2: val i/2: int) : int
+ (load_mut int (+a (+a a/2 (<< i/2 2)) -4)) )
+
+(function camlArray_class_specialization_generic__set_int_3_12_code
+     (a/3: val i/3: int x/1: int) : int
+ (let ifnot_result/1 (seq (store int (+a (+a a/3 (<< i/3 2)) -4) x/1) 1) 1) )
+
+(function camlArray_class_specialization_generic__int_or_null_array_4_13_code
+     (x/2: val i/4: int) : val
+ (let
+   (a/4 (alloc 2048 x/2 x/2)
+    ifnot_result/2 (seq (store int (+a (+a a/4 (<< i/4 2)) -4) x/2) 1))
+   (load_mut int (+a (+a a/4 (<< i/4 2)) -4))) )
+
+(function camlArray_class_specialization_generic__ext_array_5_14_code
+     (x/3: int i/5: int) : int
+ (let
+   (a/5 (alloc 2048 x/3 x/3)
+    ifnot_result/3 (seq (store int (+a (+a a/5 (<< i/5 2)) -4) x/3) 1))
+   (load_mut int (+a (+a a/5 (<< i/5 2)) -4))) )
+
+(function camlArray_class_specialization_generic__get_string_6_15_code
+     (a/6: val i/6: int) : val
+ (load_mut val (+a (+a a/6 (<< i/6 2)) -4)) )
+
+(function camlArray_class_specialization_generic__set_string_7_16_code
+     (a/7: val i/7: int x/4: val) : int
+ (let
+   ifnot_result/4
+     (seq (extcall "caml_modify" (+a (+a a/7 (<< i/7 2)) -4) x/4 ->unit) 1)
+   1) )
+
+(function camlArray_class_specialization_generic__string_array_8_17_code
+     (x/5: val i/8: int) : val
+ (let
+   (a/8 (alloc 2048 x/5 x/5)
+    ifnot_result/5
+      (seq (extcall "caml_modify" (+a (+a a/8 (<< i/8 2)) -4) x/5 ->unit) 1))
+   (load_mut val (+a (+a a/8 (<< i/8 2)) -4))) )
+
+(function no_cse reduce_code_size linscan
+ camlArray_class_specialization_generic__entry () : val
+ (catch (exit 22 G:"camlArray_class_specialization_generic":static_block)
+ with(22 *ret*/0: val) 1) )
+
+(data)

@@ -26,18 +26,17 @@ let simplify_array_set (array_kind : P.Array_kind.t)
   in
   match array_kind with
   | Bottom -> SPR.create_invalid dacc
-  | Ok array_kind ->
+  | Ok array_kind -> (
     let () =
       match array_kind with
       | Values array_class when Scannable.Class.may_be_heap_block array_class
         -> (
         match array_set_kind with
-        | Values (set_class, _) when Scannable.Class.may_be_heap_block set_class
-          ->
+        | Values _ ->
+          (* The classes of the two kinds are reconciled below. *)
           ()
-        | Values _
-        (* We don't expect specialization regressions from a class that the GC
-           can ignore to one that it cannot. *)
+        (* We don't expect specialization regressions from naked numbers to
+           values that the GC must scan. *)
         | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s
         | Naked_int16s | Naked_int32s | Naked_int64s | Naked_nativeints
         | Naked_vec128s | Naked_vec256s | Naked_vec512s | Naked_masks ->
@@ -52,18 +51,36 @@ let simplify_array_set (array_kind : P.Array_kind.t)
       | Unboxed_product _ ->
         ()
     in
-    let named =
-      Named.create_prim
-        (Ternary
-           (Array_set (array_kind, array_set_kind), array, index, new_value))
-        dbg
+    let array_set_kind : P.Array_set_kind.t Or_bottom.t =
+      match array_set_kind with
+      | Values (cls, init_or_assign) ->
+        (* The class is that of the values that the array may hold, which are
+           those that the specialized array kind allows. The store loses its
+           write barrier if the GC can ignore all of them. *)
+        Simplify_common.narrow_array_element_class array_kind cls
+        |> Or_bottom.map ~f:(fun cls ->
+            P.Array_set_kind.Values (cls, init_or_assign))
+      | Naked_floats | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
+      | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
+      | Naked_vec256s | Naked_vec512s | Naked_masks ->
+        Ok array_set_kind
     in
-    let machine_width = DE.machine_width (DA.denv dacc) in
-    let unit_ty =
-      Flambda2_types.this_tagged_immediate (Target_ocaml_int.zero machine_width)
-    in
-    let dacc = DA.add_variable dacc result_var unit_ty in
-    SPR.create named ~try_reify:false dacc
+    match array_set_kind with
+    | Bottom -> SPR.create_invalid dacc
+    | Ok array_set_kind ->
+      let named =
+        Named.create_prim
+          (Ternary
+             (Array_set (array_kind, array_set_kind), array, index, new_value))
+          dbg
+      in
+      let machine_width = DE.machine_width (DA.denv dacc) in
+      let unit_ty =
+        Flambda2_types.this_tagged_immediate
+          (Target_ocaml_int.zero machine_width)
+      in
+      let dacc = DA.add_variable dacc result_var unit_ty in
+      SPR.create named ~try_reify:false dacc)
 
 let simplify_bytes_or_bigstring_set _bytes_like_value _string_accessor_width
     dacc ~original_term _dbg ~arg1:_ ~arg1_ty:_ ~arg2:_ ~arg2_ty:_ ~arg3:_

@@ -1,0 +1,154 @@
+let code get_0 deleted in
+let code set_1 deleted in
+let code get_int_2 deleted in
+let code set_int_3 deleted in
+let code int_array_4 deleted in
+let code int_or_null_array_5 deleted in
+let code ext_array_6 deleted in
+let code string_array_7 deleted in
+let code get_string_8 deleted in
+let code set_string_9 deleted in
+let code get_int_or_null_10 deleted in
+let code set_int_or_null_11 deleted in
+let code get_ext_12 deleted in
+let code set_ext_13 deleted in
+let code inline(always) loopify(never) size(2) newer_version_of(get_0)
+      get_0_1 (a : val array, i : imm tagged)
+        my_closure &my_alloc_region my_depth =
+  let Parrayrefu = %array_load.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $get_1 = closure get_0_1 @get &toplevel in
+let code inline(always) loopify(never) size(5) newer_version_of(set_1)
+      set_1_1 (a : val array, i : imm tagged, x)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set (a, i, x) in
+  goto ret (0)
+in
+let $set_2 = closure set_1_1 @set &toplevel in
+let code loopify(never) size(2) newer_version_of(get_int_2)
+      get_int_2_1 (a : imm array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parrayrefu = %array_load.tagged_int.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $get_int_3 = closure get_int_2_1 @get_int &toplevel in
+let code loopify(never) size(2) newer_version_of(set_int_3)
+      set_int_3_1 (a : imm array, i : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set.tagged_int (a, i, x) in
+  goto ret (0)
+in
+let $set_int_4 = closure set_int_3_1 @set_int &toplevel in
+let code loopify(never) size(10) newer_version_of(int_array_4)
+      int_array_4_1 (x : imm tagged, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let a = %array.tagged_int.mut.my_alloc_region (x, x) in
+  let Parraysetu = %array_set.tagged_int (a, i, x) in
+  let Parrayrefu = %array_load.tagged_int.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $int_array_5 = closure int_array_4_1 @int_array &toplevel in
+let code loopify(never) size(10) newer_version_of(int_or_null_array_5)
+      int_or_null_array_5_1 (x, i : imm tagged)
+        my_closure &my_alloc_region my_depth =
+  let a = %array.`tagged_int|null|ooh_block`.mut.my_alloc_region (x, x) in
+  let Parraysetu = %array_set.`tagged_int|null|ooh_block` (a, i, x) in
+  let Parrayrefu = %array_load.`tagged_int|null|ooh_block`.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $int_or_null_array_6 =
+  closure int_or_null_array_5_1 @int_or_null_array &toplevel
+in
+let code loopify(never) size(10) newer_version_of(ext_array_6)
+      ext_array_6_1 (x : gc_ignorable, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : gc_ignorable =
+  let a = %array.`tagged_int|null|ooh_block`.mut.my_alloc_region (x, x) in
+  let Parraysetu = %array_set.`tagged_int|null|ooh_block` (a, i, x) in
+  let Parrayrefu = %array_load.`tagged_int|null|ooh_block`.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $ext_array_7 = closure ext_array_6_1 @ext_array &toplevel in
+let code loopify(never) size(13) newer_version_of(string_array_7)
+      string_array_7_1 (x : val, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let a = %array.mut.my_alloc_region (x, x) in
+  let Parraysetu = %array_set (a, i, x) in
+  let Parrayrefu = %array_load.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $string_array_8 = closure string_array_7_1 @string_array &toplevel in
+let code loopify(never) size(2) newer_version_of(get_string_8)
+      get_string_8_1 (a : val array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : val =
+  let Parrayrefu = %array_load.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $get_string_9 = closure get_string_8_1 @get_string &toplevel in
+let code loopify(never) size(5) newer_version_of(set_string_9)
+      set_string_9_1 (a : val array, i : imm tagged, x : val)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set (a, i, x) in
+  goto ret (0)
+in
+let $set_string_10 = closure set_string_9_1 @set_string &toplevel in
+let code loopify(never) size(2) newer_version_of(get_int_or_null_10)
+      get_int_or_null_10_1 (a : val array, i : imm tagged)
+        my_closure &my_alloc_region my_depth =
+  let Parrayrefu = %array_load.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $get_int_or_null_11 =
+  closure get_int_or_null_10_1 @get_int_or_null &toplevel
+in
+let code loopify(never) size(5) newer_version_of(set_int_or_null_11)
+      set_int_or_null_11_1 (a : val array, i : imm tagged, x)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set (a, i, x) in
+  goto ret (0)
+in
+let $set_int_or_null_12 =
+  closure set_int_or_null_11_1 @set_int_or_null &toplevel
+in
+let code loopify(never) size(2) newer_version_of(get_ext_12)
+      get_ext_12_1 (a : val array, i : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : gc_ignorable =
+  let Parrayrefu = %array_load.mut (a, i) in
+  goto ret (Parrayrefu)
+in
+let $get_ext_13 = closure get_ext_12_1 @get_ext &toplevel in
+let code loopify(never) size(5) newer_version_of(set_ext_13)
+      set_ext_13_1 (a : val array, i : imm tagged, x : gc_ignorable)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Parraysetu = %array_set (a, i, x) in
+  goto ret (0)
+in
+let $set_ext_14 = closure set_ext_13_1 @set_ext &toplevel in
+let $. =
+  Block 0 ($get_1,
+           $set_2,
+           $get_int_3,
+           $set_int_4,
+           $int_array_5,
+           $int_or_null_array_6,
+           $ext_array_7,
+           $string_array_8,
+           $get_string_9,
+           $set_string_10,
+           $get_int_or_null_11,
+           $set_int_or_null_12,
+           $get_ext_13,
+           $set_ext_14)
+in
+goto ret ($.)
