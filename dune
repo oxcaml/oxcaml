@@ -183,6 +183,7 @@
   linkage_name
   opt_fuel
   runtimetags
+  scannable
   structured_mangling
   symbol
   lazy_backtrack

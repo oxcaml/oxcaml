@@ -1691,10 +1691,9 @@ let rebuild_make_block_default_case env (bp : Bound_pattern.t)
     | Mixed _ | Naked_floats -> block_kind
     | Values (tag, subkinds) -> (
       let ks =
-        KS.create K.value
+        KS.create
           (Variant
-             { consts = Target_ocaml_int.Set.empty;
-               non_consts =
+             { non_consts =
                  Tag.Scannable.Map.singleton tag
                    (KS.Non_null_value_subkind.Determined (block_shape, subkinds))
              })
@@ -1707,8 +1706,12 @@ let rebuild_make_block_default_case env (bp : Bound_pattern.t)
       let[@local] default () =
         with_subkinds (List.map (fun ks -> KS.erase_subkind ks) subkinds)
       in
-      match[@ocaml.warning "-fragile-match"] KS.non_null_value_subkind ks with
-      | Variant { consts = _; non_consts } -> (
+      match[@ocaml.warning "-fragile-match"] KS.value_subkind ks with
+      | { blocks =
+            Blocks { shape = Some (Variant { non_consts }); location = _ };
+          tagged_ints = _;
+          null = _
+        } -> (
         match Tag.Scannable.Map.get_singleton non_consts with
         | Some (_, Determined (_, subkinds)) -> with_subkinds subkinds
         | Some (_, Undetermined) | None -> default ())

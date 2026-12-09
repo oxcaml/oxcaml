@@ -275,7 +275,7 @@ let transl_meth_list lst =
             (0, List.map (fun lab -> Const_immstring lab) lst))
 
 let set_inst_var ~scopes obj id expr =
-  let ptr_or_imm, _ = Typeopt.maybe_pointer expr in
+  let ptr_or_imm = Typeopt.maybe_pointer expr in
   Lprim(Psetfield_computed (ptr_or_imm, Assignment modify_heap),
     [Lvar obj; Lvar id; transl_exp ~scopes Lambda.layout_instance_var expr],
         Loc_unknown)

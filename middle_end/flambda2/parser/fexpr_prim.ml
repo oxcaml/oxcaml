@@ -568,63 +568,63 @@ let kind_with_subkind =
       ~to_:(fun _ -> function Nullable -> true | Non_nullable -> false)
   in
   recursive_patterns (fun full_kind ->
-      let|= non_null_value_subkind =
+      let|= shaped_value_syntax =
         let open K.With_subkind.Non_null_value_subkind in
-        let| anything = flag_case "value" Anything in
-        let| tagged_imm = flag_case "tagged_imm" Tagged_immediate in
-        let| gc_ignorable = flag_case "gc_ignorable" Gc_ignorable in
-        let| boxed_float = flag_case "boxed_float" Boxed_float in
-        let| boxed_float32 = flag_case "boxed_float32" Boxed_float32 in
-        let| boxed_int32 = flag_case "boxed_int32" Boxed_int32 in
-        let| boxed_int64 = flag_case "boxed_int64" Boxed_int64 in
-        let| boxed_nativeint = flag_case "boxed_nativeint" Boxed_nativeint in
-        let| boxed_vec128 = flag_case "boxed_vec128" Boxed_vec128 in
-        let| boxed_vec256 = flag_case "boxed_vec256" Boxed_vec256 in
-        let| boxed_vec512 = flag_case "boxed_vec512" Boxed_vec512 in
-        let| boxed_mask = flag_case "boxed_mask" Boxed_mask in
-        let| value_array = flag_case "value_array" Value_array in
-        let| imm_array = flag_case "imm_array" Immediate_array in
-        let| float_array = flag_case "float_array" Float_array in
-        let| generic_array = flag_case "generic_array" Generic_array in
+        let open! K.With_subkind.Syntax in
+        let| boxed_float = flag_case "boxed_float" (Block Boxed_float) in
+        let| boxed_float32 = flag_case "boxed_float32" (Block Boxed_float32) in
+        let| boxed_int32 = flag_case "boxed_int32" (Block Boxed_int32) in
+        let| boxed_int64 = flag_case "boxed_int64" (Block Boxed_int64) in
+        let| boxed_nativeint =
+          flag_case "boxed_nativeint" (Block Boxed_nativeint)
+        in
+        let| boxed_vec128 = flag_case "boxed_vec128" (Block Boxed_vec128) in
+        let| boxed_vec256 = flag_case "boxed_vec256" (Block Boxed_vec256) in
+        let| boxed_vec512 = flag_case "boxed_vec512" (Block Boxed_vec512) in
+        let| boxed_mask = flag_case "boxed_mask" (Block Boxed_mask) in
+        let| value_array = flag_case "value_array" (Block Value_array) in
+        let| imm_array = flag_case "imm_array" (Block Immediate_array) in
+        let| float_array = flag_case "float_array" (Block Float_array) in
+        let| generic_array = flag_case "generic_array" (Block Generic_array) in
         let| untagged_int_array =
-          flag_case "untagged_int_array" Untagged_int_array
+          flag_case "untagged_int_array" (Block Untagged_int_array)
         in
         let| untagged_int8_array =
-          flag_case "untagged_int8_array" Untagged_int8_array
+          flag_case "untagged_int8_array" (Block Untagged_int8_array)
         in
         let| untagged_int16_array =
-          flag_case "untagged_int16_array" Untagged_int16_array
+          flag_case "untagged_int16_array" (Block Untagged_int16_array)
         in
         let| unboxed_int32_array =
-          flag_case "unboxed_int32_array" Unboxed_int32_array
+          flag_case "unboxed_int32_array" (Block Unboxed_int32_array)
         in
         let| unboxed_int64_array =
-          flag_case "unboxed_int64_array" Unboxed_int64_array
+          flag_case "unboxed_int64_array" (Block Unboxed_int64_array)
         in
         let| unboxed_nativeint_array =
-          flag_case "unboxed_nativeint_array" Unboxed_nativeint_array
+          flag_case "unboxed_nativeint_array" (Block Unboxed_nativeint_array)
         in
         let| unboxed_float32_array =
-          flag_case "unboxed_float32_array" Unboxed_float32_array
+          flag_case "unboxed_float32_array" (Block Unboxed_float32_array)
         in
         let| unboxed_vec128_array =
-          flag_case "unboxed_vec128_array" Unboxed_vec128_array
+          flag_case "unboxed_vec128_array" (Block Unboxed_vec128_array)
         in
         let| unboxed_vec256_array =
-          flag_case "unboxed_vec256_array" Unboxed_vec256_array
+          flag_case "unboxed_vec256_array" (Block Unboxed_vec256_array)
         in
         let| unboxed_vec512_array =
-          flag_case "unboxed_vec512_array" Unboxed_vec512_array
+          flag_case "unboxed_vec512_array" (Block Unboxed_vec512_array)
         in
         let| unboxed_mask_array =
-          flag_case "unboxed_mask_array" Unboxed_mask_array
+          flag_case "unboxed_mask_array" (Block Unboxed_mask_array)
         in
         let| unboxed_product_array =
-          flag_case "unboxed_product_array" Unboxed_product_array
+          flag_case "unboxed_product_array" (Block Unboxed_product_array)
         in
         let| float_block =
           ( labeled "float_block" int,
-            fun _ num_fields -> Float_block { num_fields } )
+            fun _ num_fields -> Block (Float_block { num_fields }) )
         in
         let| variant =
           let item =
@@ -649,39 +649,40 @@ let kind_with_subkind =
               ~to_:(fun _ m -> Target_ocaml_int.Set.elements m)
           in
           param2_case target_int_set tag_map ~decode:(fun _ consts non_consts ->
-              Variant { consts; non_consts })
+              K.With_subkind.Syntax.Variant { consts; non_consts })
         in
         return_either (function
-          | Anything -> anything ()
-          | Boxed_float32 -> boxed_float32 ()
-          | Boxed_float -> boxed_float ()
-          | Boxed_int32 -> boxed_int32 ()
-          | Boxed_int64 -> boxed_int64 ()
-          | Boxed_nativeint -> boxed_nativeint ()
-          | Boxed_vec128 -> boxed_vec128 ()
-          | Boxed_vec256 -> boxed_vec256 ()
-          | Boxed_vec512 -> boxed_vec512 ()
-          | Boxed_mask -> boxed_mask ()
-          | Tagged_immediate -> tagged_imm ()
-          | Gc_ignorable -> gc_ignorable ()
-          | Float_array -> float_array ()
-          | Immediate_array -> imm_array ()
-          | Value_array -> value_array ()
-          | Generic_array -> generic_array ()
-          | Unboxed_float32_array -> unboxed_float32_array ()
-          | Untagged_int_array -> untagged_int_array ()
-          | Untagged_int8_array -> untagged_int8_array ()
-          | Untagged_int16_array -> untagged_int16_array ()
-          | Unboxed_int32_array -> unboxed_int32_array ()
-          | Unboxed_int64_array -> unboxed_int64_array ()
-          | Unboxed_nativeint_array -> unboxed_nativeint_array ()
-          | Unboxed_vec128_array -> unboxed_vec128_array ()
-          | Unboxed_vec256_array -> unboxed_vec256_array ()
-          | Unboxed_vec512_array -> unboxed_vec512_array ()
-          | Unboxed_mask_array -> unboxed_mask_array ()
-          | Unboxed_product_array -> unboxed_product_array ()
-          | Float_block { num_fields } -> float_block num_fields
-          | Variant { consts; non_consts } -> variant (consts, non_consts))
+          | Block Boxed_float32 -> boxed_float32 ()
+          | Block Boxed_float -> boxed_float ()
+          | Block Boxed_int32 -> boxed_int32 ()
+          | Block Boxed_int64 -> boxed_int64 ()
+          | Block Boxed_nativeint -> boxed_nativeint ()
+          | Block Boxed_vec128 -> boxed_vec128 ()
+          | Block Boxed_vec256 -> boxed_vec256 ()
+          | Block Boxed_vec512 -> boxed_vec512 ()
+          | Block Boxed_mask -> boxed_mask ()
+          | Block Float_array -> float_array ()
+          | Block Immediate_array -> imm_array ()
+          | Block Value_array -> value_array ()
+          | Block Generic_array -> generic_array ()
+          | Block Unboxed_float32_array -> unboxed_float32_array ()
+          | Block Untagged_int_array -> untagged_int_array ()
+          | Block Untagged_int8_array -> untagged_int8_array ()
+          | Block Untagged_int16_array -> untagged_int16_array ()
+          | Block Unboxed_int32_array -> unboxed_int32_array ()
+          | Block Unboxed_int64_array -> unboxed_int64_array ()
+          | Block Unboxed_nativeint_array -> unboxed_nativeint_array ()
+          | Block Unboxed_vec128_array -> unboxed_vec128_array ()
+          | Block Unboxed_vec256_array -> unboxed_vec256_array ()
+          | Block Unboxed_vec512_array -> unboxed_vec512_array ()
+          | Block Unboxed_mask_array -> unboxed_mask_array ()
+          | Block Unboxed_product_array -> unboxed_product_array ()
+          | Block (Float_block { num_fields }) -> float_block num_fields
+          | Block (Variant { non_consts }) ->
+            variant (Target_ocaml_int.Set.empty, non_consts)
+          | Variant { consts; non_consts } -> variant (consts, non_consts)
+          | Class _ | Unabbreviated ->
+            Misc.fatal_error "Not the syntax of a shaped value")
       in
       let| region = flag_case "region" K.With_subkind.region in
       let| rec_info = flag_case "rec_info" K.With_subkind.rec_info in
@@ -699,9 +700,35 @@ let kind_with_subkind =
       let| naked_vec256 = flag_case "vec256" K.With_subkind.naked_vec256 in
       let| naked_vec512 = flag_case "vec512" K.With_subkind.naked_vec512 in
       let| naked_mask = flag_case "mask" K.With_subkind.naked_mask in
+      let class_case flag_name ~may_be_ooh_block ~may_be_heap_block =
+        param2_case (flag flag_name) nullable
+          ~decode:(fun _ () (nullable : K.With_subkind.Nullable.t) ->
+            let may_be_null =
+              match nullable with Nullable -> true | Non_nullable -> false
+            in
+            K.With_subkind.of_scannable_class
+              (Scannable.Class.create ~may_be_tagged_int:true ~may_be_null
+                 ~may_be_ooh_block ~may_be_heap_block))
+      in
+      let| anything =
+        class_case "value" ~may_be_ooh_block:true ~may_be_heap_block:true
+      in
+      let| tagged_imm =
+        class_case "tagged_imm" ~may_be_ooh_block:false ~may_be_heap_block:false
+      in
+      let| gc_ignorable =
+        class_case "gc_ignorable" ~may_be_ooh_block:true
+          ~may_be_heap_block:false
+      in
       let| value =
-        param2_case non_null_value_subkind nullable ~decode:(fun _ sk n ->
-            K.With_subkind.create K.value sk n)
+        param2_case shaped_value_syntax nullable
+          ~decode:(fun _ (syntax : K.With_subkind.Syntax.t) n ->
+            match syntax with
+            | Block sk -> K.With_subkind.create sk n
+            | Variant { consts; non_consts } ->
+              K.With_subkind.variant ~consts ~non_consts n
+            | Class _ | Unabbreviated ->
+              Misc.fatal_error "Not the syntax of a shaped value")
       in
       return_either (fun full_kind ->
           match K.With_subkind.kind full_kind with
@@ -721,10 +748,19 @@ let kind_with_subkind =
           | Naked_number K.Naked_number_kind.Naked_vec256 -> naked_vec256 ()
           | Naked_number K.Naked_number_kind.Naked_vec512 -> naked_vec512 ()
           | Naked_number K.Naked_number_kind.Naked_mask -> naked_mask ()
-          | Value ->
-            value
-              ( K.With_subkind.non_null_value_subkind full_kind,
-                K.With_subkind.nullable full_kind )))
+          | Value -> (
+            let nullable = K.With_subkind.nullable full_kind in
+            match K.With_subkind.syntax full_kind with
+            | (Block _ | Variant _) as syntax -> value (syntax, nullable)
+            | Class _ | Unabbreviated ->
+              (* Other kinds are written as the nearest class that has a
+                 name. *)
+              let cls = K.With_subkind.scannable_class full_kind in
+              if Scannable.Class.may_be_heap_block cls
+              then anything ((), nullable)
+              else if Scannable.Class.may_be_ooh_block cls
+              then gc_ignorable ((), nullable)
+              else tagged_imm ((), nullable))))
 
 (* Nullaries *)
 let invalid =

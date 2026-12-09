@@ -852,7 +852,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       let shape =
         (Shape
             [| Value (Typeopt.value_kind arg.exp_env arg.exp_loc arg.exp_type);
-               Value { raw_kind = Pintval; nullable = Non_nullable }
+               Value (value_kind_of_scannable_class tagged_int_class)
             |])
       in
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
@@ -901,7 +901,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         match record_repres with
           Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-          let immediate_or_pointer, _ = maybe_pointer e in
+          let immediate_or_pointer = maybe_pointer e in
           if Types.is_atomic lbl.lbl_mut
           then
             Some
@@ -923,7 +923,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         | Record_ufloat ->
           Some (Pufloatfield (lbl.lbl_pos, sem), [targ])
         | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-          let immediate_or_pointer, _ = maybe_pointer e in
+          let immediate_or_pointer = maybe_pointer e in
           if Types.is_atomic lbl.lbl_mut
           then
             Some
@@ -947,9 +947,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
               ~get_value_kind:(fun i ->
                 if i <> lbl.lbl_pos then Lambda.generic_value
                 else
-                  let pointerness, nullable = maybe_pointer e in
-                  let raw_kind = value_kind_of_pointerness pointerness in
-                  Lambda.{ raw_kind; nullable })
+                  value_kind_of_scannable_class
+                    (scannable_class_of_type e.exp_env e.exp_type))
               ~get_mode:(fun i ->
                 if i <> lbl.lbl_pos then Lambda.alloc_heap
                 else
@@ -1041,7 +1040,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         match record_repres with
           Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-          let immediate_or_pointer, _ = maybe_pointer newval in
+          let immediate_or_pointer = maybe_pointer newval in
           if Types.is_atomic lbl.lbl_mut
           then
             Patomic_set_field { immediate_or_pointer; mode = modify_mode },
@@ -1058,7 +1057,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         | Record_ufloat ->
           Psetufloatfield (lbl.lbl_pos, mode), [arg_lambda; newval_lambda]
         | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-          let immediate_or_pointer, _ = maybe_pointer newval in
+          let immediate_or_pointer = maybe_pointer newval in
           if Types.is_atomic lbl.lbl_mut
           then
             Patomic_set_field { immediate_or_pointer; mode = modify_mode },
@@ -2009,10 +2008,13 @@ and transl_tupled_function
         let tuple_value_kinds arg_layout =
           match arg_layout with
           | Pvalue {
-              nullable = Non_nullable;
-              raw_kind =
-                Pvariant { consts = [];
-                           non_consts = [0, Constructor_shape_uniform kinds] }
+              null = false;
+              tagged_ints = No_tagged_ints;
+              blocks =
+                Blocks {
+                  shape =
+                    Some (Pconstructors [0, Constructor_shape_uniform kinds]);
+                  location = _ }
             } ->
               (* CR layouts-mixed-tuplify: we should support the
                  [Constructor_mixed] case, once the backend supports this
@@ -2335,7 +2337,7 @@ and transl_curried_function ~scopes loc repr params body
             ~attr:function_attribute_disallowing_arity_fusion
             ~loc
         in
-        (* we return Pgenval (for a function) after the rightmost chunk *)
+        (* we return a function's layout after the rightmost chunk *)
         { body;
           return_layout = Lambda.layout_function;
           return_mode =
@@ -2537,7 +2539,7 @@ and transl_letmutable ~scopes ~return_layout
     pat body
 
 and transl_setinstvar ~scopes loc self var expr =
-  let ptr_or_imm, _ = maybe_pointer expr in
+  let ptr_or_imm = maybe_pointer expr in
   Lprim(Psetfield_computed (ptr_or_imm, Assignment modify_heap),
     [self; var; transl_exp ~scopes Lambda.layout_instance_var expr], loc)
 
@@ -2575,7 +2577,7 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
             match repres with
               Record_boxed
             | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-                let ptr, _ = maybe_pointer expr in
+                let ptr = maybe_pointer expr in
                 Psetfield(lbl.lbl_pos, ptr, Assignment modify_heap)
             | Record_unboxed | Record_inlined (_, _, Variant_unboxed) ->
                 assert false
@@ -2585,7 +2587,7 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                 Psetufloatfield (lbl.lbl_pos, Assignment modify_heap)
             | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
                 let pos = lbl.lbl_pos + 1 in
-                let ptr, _ = maybe_pointer expr in
+                let ptr = maybe_pointer expr in
                 Psetfield(pos, ptr, Assignment modify_heap)
             | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
                 (* CR layouts v5.9: support this *)
@@ -2654,12 +2656,12 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                    Record_boxed
                  | Record_inlined
                      (_, Constructor_uniform_value, Variant_boxed) ->
-                   let ptr, _ = maybe_pointer_type env typ in
+                   let ptr = maybe_pointer_type env typ in
                    Pfield (i, ptr, sem)
                  | Record_unboxed | Record_inlined (_, _, Variant_unboxed) ->
                    assert false
                  | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-                   let ptr, _ = maybe_pointer_type env typ in
+                   let ptr = maybe_pointer_type env typ in
                    Pfield (i + 1, ptr, sem)
                  | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
                      (* CR layouts v5.9: support this *)
@@ -2680,13 +2682,8 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                        ~get_value_kind:(fun i ->
                          if i <> lbl.lbl_pos then Lambda.generic_value
                          else
-                           let pointerness, nullable =
-                             maybe_pointer_type env typ
-                           in
-                           let raw_kind =
-                             value_kind_of_pointerness pointerness
-                           in
-                           Lambda.{ raw_kind; nullable })
+                           value_kind_of_scannable_class
+                             (scannable_class_of_type env typ))
                        ~get_mode:(fun _i ->
                           (* See the handling of [Record_float] above for
                              why we choose Alloc_heap. *)

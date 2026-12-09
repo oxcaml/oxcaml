@@ -102,7 +102,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token PIPE [@symbol "|"]
 %token RBRACE [@symbol "}"]
 %token RBRACK [@symbol "]"]
-%token QMARK [@symbol "?"]
+%token QMARK  [@symbol "?"]
 %token RBRACKPIPE [@symbol "|]"]
 %token RPAREN [@symbol ")"]
 %token SEMICOLON [@symbol ";"]

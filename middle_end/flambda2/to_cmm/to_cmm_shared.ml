@@ -67,18 +67,12 @@ let exttype_of_kind (k : Flambda_kind.t) : Cmm.exttype =
 
 let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   match Flambda_kind.With_subkind.kind kind with
-  | Value -> (
-    match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate | Gc_ignorable -> Cmm.typ_int
-    | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
-    | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-    | Variant _ | Float_block _ | Float_array | Immediate_array
-    | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-    | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-    | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-    | Unboxed_vec512_array | Unboxed_mask_array | Value_array | Generic_array
-    | Unboxed_product_array ->
-      Cmm.typ_val)
+  | Value ->
+    if
+      Scannable.Class.is_gc_ignorable
+        (Flambda_kind.With_subkind.scannable_class kind)
+    then Cmm.typ_int
+    else Cmm.typ_val
   | Naked_number Naked_float -> Cmm.typ_float
   | Naked_number Naked_float32 -> Cmm.typ_float32
   | Naked_number Naked_vec128 -> Cmm.typ_vec128
@@ -94,21 +88,14 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
 
 let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   match Flambda_kind.With_subkind.kind kind with
-  | Value -> (
-    match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate -> Extended_machtype.typ_tagged_int
-    | Gc_ignorable ->
+  | Value ->
+    if
+      Scannable.Class.is_gc_ignorable
+        (Flambda_kind.With_subkind.scannable_class kind)
+    then
       (* Like a tagged integer, such a value is valid as both [Val] and [Int] *)
       Extended_machtype.typ_tagged_int
-    | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
-    | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-    | Variant _ | Float_block _ | Float_array | Immediate_array
-    | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-    | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-    | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-    | Unboxed_vec512_array | Unboxed_mask_array | Value_array | Generic_array
-    | Unboxed_product_array ->
-      Extended_machtype.typ_val)
+    else Extended_machtype.typ_val
   | Naked_number Naked_float -> Extended_machtype.typ_float
   | Naked_number Naked_float32 -> Extended_machtype.typ_float32
   | Naked_number Naked_vec128 -> Extended_machtype.typ_vec128
@@ -125,18 +112,12 @@ let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
 let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
     =
   match Flambda_kind.With_subkind.kind kind with
-  | Value -> (
-    match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate | Gc_ignorable -> Word_int
-    | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
-    | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
-    | Variant _ | Float_block _ | Float_array | Immediate_array
-    | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-    | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-    | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
-    | Unboxed_vec512_array | Unboxed_mask_array | Value_array | Generic_array
-    | Unboxed_product_array ->
-      Word_val)
+  | Value ->
+    if
+      Scannable.Class.is_gc_ignorable
+        (Flambda_kind.With_subkind.scannable_class kind)
+    then Word_int
+    else Word_val
   | Naked_number (Naked_int64 | Naked_nativeint | Naked_immediate) -> Word_int
   | Naked_number Naked_int32 ->
     (* This only reads and writes 32 bits, but will sign extend upon reading. *)

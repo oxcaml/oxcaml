@@ -508,131 +508,159 @@ let rec unknown_with_subkind ?(alloc_mode = Alloc_mode.For_types.unknown ())
   | Naked_number Naked_mask -> TG.any_naked_mask
   | Rec_info -> TG.any_rec_info
   | Region -> TG.any_region
-  | Value ->
+  | Value -> (
     let non_null : _ Or_unknown_or_bottom.t =
-      match Flambda_kind.With_subkind.non_null_value_subkind kind with
-      | Anything | Gc_ignorable -> Unknown
-      | Boxed_float -> Ok any_boxed_float_non_null
-      | Boxed_float32 -> Ok any_boxed_float32_non_null
-      | Boxed_int32 -> Ok any_boxed_int32_non_null
-      | Boxed_int64 -> Ok any_boxed_int64_non_null
-      | Boxed_nativeint -> Ok any_boxed_nativeint_non_null
-      | Boxed_vec128 -> Ok any_boxed_vec128_non_null
-      | Boxed_vec256 -> Ok any_boxed_vec256_non_null
-      | Boxed_vec512 -> Ok any_boxed_vec512_non_null
-      | Boxed_mask -> Ok any_boxed_mask_non_null
-      | Tagged_immediate -> Ok any_tagged_immediate_non_null
-      | Variant { consts; non_consts } ->
-        let const_ctors = these_naked_immediates consts in
-        let non_const_ctors =
-          Tag.Scannable.Map.map
-            (fun (shape :
-                   K.With_subkind.Non_null_value_subkind.constructor_shape) ->
-              match shape with
-              | Undetermined -> Or_unknown.Unknown
-              | Determined (shape, fields) ->
-                Or_unknown.Known
-                  ( shape,
-                    List.map
-                      (fun subkind ->
-                        unknown_with_subkind ~machine_width subkind)
-                      fields ))
-            non_consts
-        in
-        Ok
-          (variant_non_null ~machine_width ~const_ctors ~non_const_ctors
-             alloc_mode)
-      | Float_block { num_fields } ->
-        Ok
-          (immutable_block_non_null ~machine_width ~is_unique:false
-             Tag.double_array_tag ~shape:Flambda_kind.Block_shape.Float_record
-             ~fields:(List.init num_fields (fun _ -> TG.any_naked_float))
-             alloc_mode)
-      | Float_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_float)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_float32_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_float32)
-             ~length:any_tagged_immediate alloc_mode)
-      | Untagged_int_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_immediate)
-             ~length:any_tagged_immediate alloc_mode)
-      | Untagged_int8_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_int8)
-             ~length:any_tagged_immediate alloc_mode)
-      | Untagged_int16_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_int16)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_int32_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_int32)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_int64_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_int64)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_nativeint_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_nativeint)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_vec128_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_vec128)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_vec256_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_vec256)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_vec512_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_vec512)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_mask_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.naked_mask)
-             ~length:any_tagged_immediate alloc_mode)
-      | Unboxed_product_array ->
-        Ok
-          (mutable_array_non_null ~element_kind:Unknown
-             ~length:any_tagged_immediate alloc_mode)
-      | Immediate_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.tagged_immediate)
-             ~length:any_tagged_immediate alloc_mode)
-      | Value_array ->
-        Ok
-          (mutable_array_non_null
-             ~element_kind:(Ok Flambda_kind.With_subkind.any_value)
-             ~length:any_tagged_immediate alloc_mode)
-      | Generic_array ->
-        Ok
-          (mutable_array_non_null ~element_kind:Unknown
-             ~length:any_tagged_immediate alloc_mode)
+      let { Scannable.tagged_ints; blocks; null = _ } =
+        Flambda_kind.With_subkind.value_subkind kind
+      in
+      (* No type describes an integer or a block that is not a variant. *)
+      let block head : _ Or_unknown_or_bottom.t =
+        match tagged_ints with
+        | No_tagged_ints -> Ok head
+        | Tagged_ints _ | Any_tagged_int -> Unknown
+      in
+      match blocks with
+      | No_blocks -> (
+        match tagged_ints with
+        | No_tagged_ints -> Bottom
+        | Any_tagged_int -> Ok any_tagged_immediate_non_null
+        | Tagged_ints consts ->
+          Ok
+            (variant_non_null ~machine_width
+               ~const_ctors:(these_naked_immediates consts)
+               ~non_const_ctors:Tag.Scannable.Map.empty alloc_mode))
+      | Blocks { shape = None; location = _ } -> Unknown
+      | Blocks { shape = Some subkind; location = _ } -> (
+        match subkind with
+        | Boxed_float -> block any_boxed_float_non_null
+        | Boxed_float32 -> block any_boxed_float32_non_null
+        | Boxed_int32 -> block any_boxed_int32_non_null
+        | Boxed_int64 -> block any_boxed_int64_non_null
+        | Boxed_nativeint -> block any_boxed_nativeint_non_null
+        | Boxed_vec128 -> block any_boxed_vec128_non_null
+        | Boxed_vec256 -> block any_boxed_vec256_non_null
+        | Boxed_vec512 -> block any_boxed_vec512_non_null
+        | Boxed_mask -> block any_boxed_mask_non_null
+        | Variant { non_consts } ->
+          let const_ctors =
+            match tagged_ints with
+            | No_tagged_ints ->
+              these_naked_immediates Target_ocaml_int.Set.empty
+            | Tagged_ints consts -> these_naked_immediates consts
+            | Any_tagged_int -> TG.any_naked_immediate
+          in
+          let non_const_ctors =
+            Tag.Scannable.Map.map
+              (fun (shape :
+                     K.With_subkind.Non_null_value_subkind.constructor_shape) ->
+                match shape with
+                | Undetermined -> Or_unknown.Unknown
+                | Determined (shape, fields) ->
+                  Or_unknown.Known
+                    ( shape,
+                      List.map
+                        (fun subkind ->
+                          unknown_with_subkind ~machine_width subkind)
+                        fields ))
+              non_consts
+          in
+          Ok
+            (variant_non_null ~machine_width ~const_ctors ~non_const_ctors
+               alloc_mode)
+        | Float_block { num_fields } ->
+          block
+            (immutable_block_non_null ~machine_width ~is_unique:false
+               Tag.double_array_tag ~shape:Flambda_kind.Block_shape.Float_record
+               ~fields:(List.init num_fields (fun _ -> TG.any_naked_float))
+               alloc_mode)
+        | Float_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_float)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_float32_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_float32)
+               ~length:any_tagged_immediate alloc_mode)
+        | Untagged_int_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_immediate)
+               ~length:any_tagged_immediate alloc_mode)
+        | Untagged_int8_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_int8)
+               ~length:any_tagged_immediate alloc_mode)
+        | Untagged_int16_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_int16)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_int32_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_int32)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_int64_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_int64)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_nativeint_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_nativeint)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_vec128_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_vec128)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_vec256_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_vec256)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_vec512_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_vec512)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_mask_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.naked_mask)
+               ~length:any_tagged_immediate alloc_mode)
+        | Unboxed_product_array ->
+          block
+            (mutable_array_non_null ~element_kind:Unknown
+               ~length:any_tagged_immediate alloc_mode)
+        | Immediate_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.tagged_immediate)
+               ~length:any_tagged_immediate alloc_mode)
+        | Value_array ->
+          block
+            (mutable_array_non_null
+               ~element_kind:(Ok Flambda_kind.With_subkind.any_value)
+               ~length:any_tagged_immediate alloc_mode)
+        | Generic_array ->
+          block
+            (mutable_array_non_null ~element_kind:Unknown
+               ~length:any_tagged_immediate alloc_mode))
     in
     let is_null : TG.is_null =
       match Flambda_kind.With_subkind.nullable kind with
       | Nullable -> Maybe_null { is_null = None }
       | Non_nullable -> Not_null
     in
-    TG.create_from_head_value { non_null; is_null }
+    match non_null, is_null with
+    | Bottom, Not_null -> TG.bottom_value
+    | (Unknown | Bottom | Ok _), (Not_null | Maybe_null _) ->
+      TG.create_from_head_value { non_null; is_null })
 
 let unknown_types_from_arity ?alloc_mode ~machine_width arity =
   List.map

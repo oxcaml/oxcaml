@@ -33,7 +33,12 @@ let code loopify(never) size(1) newer_version_of(kinds_3)
          b,
          c : float boxed?,
          d : [ 0 |1 ]?,
-         e : [ 0 | 0 of val? * imm tagged ])
+         e : [ 0 | 0 of val? * imm tagged ],
+         f : gc_ignorable?,
+         g : imm tagged?,
+         h : imm tagged,
+         i : [ ],
+         j : [ ]?)
         my_closure &my_alloc_region my_depth
         : float boxed? =
   goto ret (c)

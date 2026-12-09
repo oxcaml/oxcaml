@@ -931,14 +931,22 @@ let meet_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
     | true, true -> Both_inputs
     | true, false -> Left_input
     | false, true -> Right_input
-    | false, false -> New_result Bottom)
+    | false, false -> (
+      match Flambda_kind.With_subkind.meet element_kind1 element_kind2 with
+      | None -> New_result Bottom
+      | Some element_kind ->
+        if Flambda_kind.With_subkind.equal element_kind element_kind1
+        then Left_input
+        else if Flambda_kind.With_subkind.equal element_kind element_kind2
+        then Right_input
+        else New_result (Ok element_kind)))
 
 let join_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
     (element_kind2 : _ Or_unknown_or_bottom.t) : _ Or_unknown_or_bottom.t =
   match element_kind1, element_kind2 with
   | Unknown, _ | _, Unknown -> Unknown
   | Bottom, element_kind | element_kind, Bottom -> element_kind
-  | Ok element_kind1, Ok element_kind2 ->
+  | Ok element_kind1, Ok element_kind2 -> (
     if
       Flambda_kind.With_subkind.compatible element_kind1
         ~when_used_at:element_kind2
@@ -947,7 +955,10 @@ let join_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
       Flambda_kind.With_subkind.compatible element_kind2
         ~when_used_at:element_kind1
     then Ok element_kind1
-    else Unknown
+    else
+      match Flambda_kind.With_subkind.join element_kind1 element_kind2 with
+      | Some element_kind -> Ok element_kind
+      | None -> Unknown)
 
 let reduce_head_of_kind_naked_immediate env head : _ Or_bottom.t =
   let descr = TG.Head_of_kind_naked_immediate.descr head in

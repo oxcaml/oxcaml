@@ -329,7 +329,7 @@ let initialize_array0 env loc ~length array_set_kind width ~init creation_expr =
   let term =
     L.Llet
       ( Strict,
-        Pvalue { raw_kind = Pgenval; nullable = Non_nullable },
+        Pvalue (L.value_kind_of_scannable_class L.any_non_null_value_class),
         array,
         array_duid,
         creation_expr,
