@@ -217,7 +217,10 @@ end = struct
       in
       let locs, _, _ = Proc.loc_external_arguments ty_args in
       let expected_args = [count_regs_in_locs locs] in
-      let expected_res = [Array.length (Proc.loc_external_results ty_res)] in
+      let expected_res =
+        [ Array.length
+            (Proc.loc_external_results (Reg_type.of_cmm_machtype ty_res)) ]
+      in
       check ~expected_args ~expected_res
     in
     match term.desc with
@@ -241,7 +244,9 @@ end = struct
       let expected_args =
         if String.starts_with t.cfg.fun_name ~prefix:"caml_curry"
         then []
-        else [Proc.loc_results_return t.cfg.fun_ret_type |> Array.length]
+        else
+          [ Proc.loc_results_return (Reg_type.of_cmm_machtype t.cfg.fun_ret_type)
+            |> Array.length ]
       in
       check ~expected_args ~expected_res:[0]
     | Raise _ -> check ~expected_args:[1] ~expected_res:[0]

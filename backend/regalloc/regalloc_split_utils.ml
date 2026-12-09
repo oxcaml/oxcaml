@@ -128,8 +128,8 @@ let is_rematerializable_shape : Cfg.basic Cfg.instruction -> bool =
  fun instr ->
   let is_not_heap_pointer (reg : Reg.t) =
     match reg.typ with
-    | Val | Addr | Valx2 -> false
-    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
+    | Gc_root | Derived_heap_pointer | Gc_rootx2 -> false
+    | Bits64 | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
     | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
       true
   in
@@ -202,8 +202,7 @@ module Uses = struct
     then Rematerializable instr
     else
       match[@ocaml.warning "-fragile-match"] instr.desc with
-      | Op Move
-        when Cmm.equal_machtype_component instr.arg.(0).typ instr.res.(0).typ ->
+      | Op Move when Reg_type.equal instr.arg.(0).typ instr.res.(0).typ ->
         Move instr.arg.(0)
       | _ -> Other
 

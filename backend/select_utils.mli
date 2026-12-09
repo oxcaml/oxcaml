@@ -117,9 +117,17 @@ val select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag
 
 val oper_result_type : Cmm.operation -> Cmm.machtype
 
-val size_component : Cmx_format.machtype_component -> int
+val size_component : Cmm.machtype_component -> int
 
-val size_machtype : Cmx_format.machtype_component array -> int
+val size_machtype : Cmm.machtype -> int
+
+val size_reg_type : Reg_type.t -> int
+
+(** Fresh registers to hold a Cmm value of the given type. *)
+val create_regs : Cmm.machtype -> Reg.t array
+
+(** Like [create_regs], naming the registers after [id]. *)
+val create_regs_with_id : id:Ident.t -> Cmm.machtype -> Reg.t array
 
 (** Compute the size in bytes of a (simple) Cmm expression, using [size_of_var]
     to determine the size of free variables. *)
@@ -213,9 +221,13 @@ val emit_parts_list :
     initialising the fields of a freshly allocated block ([emit_stores]). *)
 val chunk_of_machtype_component : Cmm.machtype_component -> Cmm.memory_chunk
 
+(** Like [chunk_of_machtype_component], for a component held in a register of
+    the given type. *)
+val chunk_of_reg_type : Reg_type.t -> Cmm.memory_chunk
+
 (** Whether moving a call result out of its ABI location [src] into [dst] needs
     a [Reinterpret_cast Mask_of_int64] rather than a plain [Move]. [Proc] types
-    a C-ABI mask location as [Int] so that whoever materialises ABI locations
+    a C-ABI mask location as [Bits64] so that whoever materialises ABI locations
     inserts the conversion; targets with mask registers type it [Mask]. *)
 val result_needs_mask_of_int64 : Reg.t -> Reg.t -> bool
 

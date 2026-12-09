@@ -30,7 +30,6 @@ type machtype_component = Cmx_format.machtype_component =
   | Vec512
   | Mask
   | Float32
-  | Valx2
 
 type machtype = machtype_component array
 
@@ -80,7 +79,6 @@ let string_of_machtype_component (comp : machtype_component) =
   | Vec512 -> "Vec512"
   | Mask -> "Mask"
   | Float32 -> "Float32"
-  | Valx2 -> "Valx2"
 
 (** [machtype_component]s are partially ordered as follows:
 
@@ -101,8 +99,7 @@ let string_of_machtype_component (comp : machtype_component) =
     result is treated as a derived pointer into the heap (i.e. [Addr]). (Such a
     result may not be live across any call site or a fatal compiler error will
     result.) [Out_of_heap_data_pointer] is below [Addr] so it can be used for
-    pointer arithmetic and loads/stores. The order is used only in selection,
-    Valx2 is generated after selection. *)
+    pointer arithmetic and loads/stores. *)
 
 exception Incomparable_components
 
@@ -151,8 +148,6 @@ let lub_component_result comp1 comp2 =
   | Float32, Float
   | Float, Float32 ->
     raise Incomparable_components
-  | Valx2, _ | _, Valx2 ->
-    Misc.fatal_errorf "Unexpected machtype_component Valx2"
 
 let lub_component comp1 comp2 =
   try lub_component_result comp1 comp2
@@ -210,8 +205,6 @@ let ge_component_result comp1 comp2 =
   | Float32, Float
   | Float, Float32 ->
     raise Incomparable_components
-  | Valx2, _ | _, Valx2 ->
-    Misc.fatal_error "Unexpected machtype_component Valx2"
 
 let ge_component comp1 comp2 =
   try ge_component_result comp1 comp2
@@ -1041,20 +1034,19 @@ let rank_machtype_component : machtype_component -> int = function
   | Vec512 -> 6
   | Mask -> 7
   | Float32 -> 8
-  | Valx2 -> 9
   | Code_pointer -> 10
   | Static_block -> 11
   | Out_of_heap_data_pointer -> 12
 
 let compare_machtype_component
     (( Val | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
-     | Valx2 | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
+     | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
       machtype_component) (right : machtype_component) =
   rank_machtype_component left - rank_machtype_component right
 
 let equal_machtype_component
     (( Val | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
-     | Valx2 | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
+     | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
       machtype_component) (right : machtype_component) =
   rank_machtype_component left = rank_machtype_component right
 
@@ -1357,27 +1349,6 @@ let equal_memory_chunk left right =
 let equal_integer_comparison = Scalar.Integer_comparison.equal
 
 let caml_flambda2_invalid = "caml_flambda2_invalid"
-
-let is_val (m : machtype_component) =
-  match m with
-  | Val -> true
-  | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
-  | Static_block | Code_pointer | Out_of_heap_data_pointer ->
-    false
-
-let is_int (m : machtype_component) =
-  match m with
-  | Int -> true
-  | Addr | Val | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
-  | Static_block | Code_pointer | Out_of_heap_data_pointer ->
-    false
-
-let is_addr (m : machtype_component) =
-  match m with
-  | Addr -> true
-  | Val | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
-  | Static_block | Code_pointer | Out_of_heap_data_pointer ->
-    false
 
 let is_exn_handler (flag : ccatch_flag) =
   match flag with Exn_handler -> true | Normal | Recursive -> false

@@ -82,7 +82,7 @@ let[@inline] update_intervals state map =
     (fun reg interval ->
       match reg.loc with
       | Reg _ ->
-        let reg_class = Regs.Reg_class.of_machtype reg.typ in
+        let reg_class = Regs.Reg_class.of_reg_type reg.typ in
         add_class_interval_array
           (Regs.Reg_class_tbl.find active' reg_class)
           interval

@@ -359,14 +359,14 @@ end
 let same_reg_class : Reg.t -> Reg.t -> bool =
  fun reg1 reg2 ->
   Regs.Reg_class.equal
-    (Regs.Reg_class.of_machtype reg1.typ)
-    (Regs.Reg_class.of_machtype reg2.typ)
+    (Regs.Reg_class.of_reg_type reg1.typ)
+    (Regs.Reg_class.of_reg_type reg2.typ)
 
 let same_stack_class : Reg.t -> Reg.t -> bool =
  fun reg1 reg2 ->
   Stack_class.equal
-    (Stack_class.of_machtype reg1.typ)
-    (Stack_class.of_machtype reg2.typ)
+    (Stack_class.of_reg_type reg1.typ)
+    (Stack_class.of_reg_type reg2.typ)
 
 let simplify_cfg : Cfg_with_layout.t -> Cfg_with_layout.t =
  fun cfg_with_layout ->

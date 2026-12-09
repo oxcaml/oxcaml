@@ -41,12 +41,12 @@ module T = struct
     | Float64 -> 8
     | Vector128 -> 16
 
-  let of_machtype : Cmm.machtype_component -> t = function
-    | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-      ->
+  let of_reg_type : Reg_type.t -> t = function
+    | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+    | Out_of_heap_data_pointer ->
       Int64
     | Float | Float32 -> Float64
-    | Vec128 | Valx2 -> Vector128
+    | Vec128 | Gc_rootx2 -> Vector128
     | Vec256 | Vec512 | Mask ->
       Misc.fatal_error "Vec256, Vec512 and Mask not supported on ARM64"
 end

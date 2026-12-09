@@ -122,7 +122,7 @@ let allocate_free_register : State.t -> Interval.t -> spilling_reg =
   let reg = interval.reg in
   match reg.loc with
   | Unknown -> (
-    let reg_class = Regs.Reg_class.of_machtype reg.typ in
+    let reg_class = Regs.Reg_class.of_reg_type reg.typ in
     let intervals = State.active state ~reg_class in
     match Regs.num_available_registers reg_class with
     | 0 ->
@@ -194,7 +194,7 @@ let allocate_free_register : State.t -> Interval.t -> spilling_reg =
 let allocate_blocked_register : State.t -> Interval.t -> spilling_reg =
  fun state interval ->
   let reg = interval.reg in
-  let reg_class = Regs.Reg_class.of_machtype reg.typ in
+  let reg_class = Regs.Reg_class.of_reg_type reg.typ in
   let intervals = State.active state ~reg_class in
   match DLL.hd_cell intervals.active_dll with
   | Some hd_cell ->

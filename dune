@@ -711,6 +711,7 @@
   stack_check
   sub_cfg
   reg
+  reg_type
   regs
   regs_utils
   relocation_entry

@@ -17,7 +17,7 @@
 
 (* Processor descriptions *)
 
-val phys_reg : Cmm.machtype_component -> Regs.Phys_reg.t -> Reg.t
+val phys_reg : Reg_type.t -> Regs.Phys_reg.t -> Reg.t
 
 val precolored_regs : unit -> Reg.Set.t
 
@@ -29,13 +29,13 @@ val precolored_regs : unit -> Reg.Set.t
 val types_are_compatible : Reg.t -> Reg.t -> bool
 
 (* Calling conventions *)
-val loc_arguments : Cmm.machtype -> Reg.t array * int
+val loc_arguments : Reg_type.t array -> Reg.t array * int
 
-val loc_results_call : Cmm.machtype -> Reg.t array * int
+val loc_results_call : Reg_type.t array -> Reg.t array * int
 
-val loc_parameters : Cmm.machtype -> Reg.t array
+val loc_parameters : Reg_type.t array -> Reg.t array
 
-val loc_results_return : Cmm.machtype -> Reg.t array
+val loc_results_return : Reg_type.t array -> Reg.t array
 
 (* Whether float/float32 arithmetic allows three operands. *)
 val has_three_operand_float_ops : unit -> bool
@@ -47,7 +47,7 @@ val has_three_operand_float_ops : unit -> bool
 val loc_external_arguments :
   Cmm.exttype list -> Reg.t array array * int * Cmm.stack_align
 
-val loc_external_results : Cmm.machtype -> Reg.t array
+val loc_external_results : Reg_type.t array -> Reg.t array
 
 val loc_exn_bucket : Reg.t
 

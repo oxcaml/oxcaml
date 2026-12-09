@@ -53,7 +53,7 @@ end
 type t = private
   { name : Name.t; (* Name *)
     stamp : Stamp.t; (* Unique stamp *)
-    typ : Cmm.machtype_component; (* Type of contents *)
+    typ : Reg_type.t; (* Type of contents *)
     preassigned : bool; (* Pinned to a hardware register or stack slot *)
     mutable loc : location
   }
@@ -106,30 +106,26 @@ val dummy : t
    based on its own non-domain-specific notion of a dummy... *)
 val dummy_for_regalloc : t
 
-val create : Cmm.machtype_component -> t
+val create : Reg_type.t -> t
 
-val create_with_id : id:Ident.t -> Cmm.machtype_component -> t
+val create_with_id : id:Ident.t -> Reg_type.t -> t
 
 val create_with_typ : t -> t
 
 val create_with_typ_and_name : ?prefix_if_var:string -> t -> t
 
-val create_at_location : Cmm.machtype_component -> location -> t
+val create_at_location : Reg_type.t -> location -> t
 
 (* [create_alias t typ] given a physical register [t], creates a [Reg.t] with
    the same stamp and location as [t], but with type [typ]. This is not related
    to IRC's notion of alias. *)
-val create_alias : t -> typ:Cmm.machtype_component -> t
-
-val createv : Cmm.machtype -> t array
-
-val createv_with_id : id:Ident.t -> Cmm.machtype -> t array
+val create_alias : t -> typ:Reg_type.t -> t
 
 val createv_with_typs : t array -> t array
 
 val createv_with_typs_and_id : id:Ident.t -> t array -> t array
 
-val typv : t array -> Cmm.machtype
+val typv : t array -> Reg_type.t array
 
 (* Check [t]'s location *)
 val is_reg : t -> bool
@@ -203,7 +199,7 @@ module For_printing : sig
       registers, and therefore should not be kept around after printing. *)
   val create :
     name:Name.t ->
-    typ:Cmm.machtype_component ->
+    typ:Reg_type.t ->
     stamp:Stamp.t ->
     preassigned:bool ->
     loc:location ->

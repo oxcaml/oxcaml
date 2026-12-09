@@ -14,7 +14,6 @@
 (**************************************************************************)
 
 open! Int_replace_polymorphic_compare
-open Cmm
 module V = Backend_var
 
 module Name = struct
@@ -50,7 +49,7 @@ end
 type t =
   { name : Name.t;
     stamp : Stamp.t;
-    typ : Cmm.machtype_component;
+    typ : Reg_type.t;
     preassigned : bool;
     mutable loc : location
   }
@@ -82,7 +81,12 @@ let format_location fmt loc =
 type reg = t
 
 let dummy =
-  { name = Name.Anon; stamp = 0; typ = Int; preassigned = false; loc = Unknown }
+  { name = Name.Anon;
+    stamp = 0;
+    typ = Bits64;
+    preassigned = false;
+    loc = Unknown
+  }
 
 let dummy_for_regalloc = { dummy with stamp = -1 }
 
@@ -148,10 +152,6 @@ let createv_gen ~name ~typs =
   done;
   rv
 
-let createv typs = createv_gen ~name:Name.Anon ~typs
-
-let createv_with_id ~id typs = createv_gen ~name:(Name.Var id) ~typs
-
 let createv_with_typs rs =
   createv_gen ~name:Name.Anon ~typs:(Array.map (fun r -> r.typ) rs)
 
@@ -200,10 +200,9 @@ let all_relocatable_regs () = !all_relocatable_regs
 
 let compare r1 r2 =
   let c = Int.compare r1.stamp r2.stamp in
-  if c <> 0 then c else Cmm.compare_machtype_component r1.typ r2.typ
+  if c <> 0 then c else Reg_type.compare r1.typ r2.typ
 
-let same r1 r2 =
-  r1.stamp = r2.stamp && Cmm.equal_machtype_component r1.typ r2.typ
+let same r1 r2 = r1.stamp = r2.stamp && Reg_type.equal r1.typ r2.typ
 
 module RegOrder = struct
   type t = reg
@@ -341,12 +340,12 @@ let same_loc left right =
   | Unknown -> true
   | Reg _ ->
     Regs.Reg_class.equal
-      (Regs.Reg_class.of_machtype left.typ)
-      (Regs.Reg_class.of_machtype right.typ)
+      (Regs.Reg_class.of_reg_type left.typ)
+      (Regs.Reg_class.of_reg_type right.typ)
   | Stack _ ->
     Stack_class.equal
-      (Stack_class.of_machtype left.typ)
-      (Stack_class.of_machtype right.typ)
+      (Stack_class.of_reg_type left.typ)
+      (Stack_class.of_reg_type right.typ)
 
 let same_loc_fatal_on_unknown ~fatal_message left right =
   match left.loc with
@@ -365,12 +364,12 @@ let compare_loc left right =
     | Unknown -> 0
     | Reg _ ->
       Stdlib.compare
-        (Regs.Reg_class.of_machtype left.typ)
-        (Regs.Reg_class.of_machtype right.typ)
+        (Regs.Reg_class.of_reg_type left.typ)
+        (Regs.Reg_class.of_reg_type right.typ)
     | Stack _ ->
       Stdlib.compare
-        (Stack_class.of_machtype left.typ)
-        (Stack_class.of_machtype right.typ)
+        (Stack_class.of_reg_type left.typ)
+        (Stack_class.of_reg_type right.typ)
 
 let compare_loc_fatal_on_unknown ~fatal_message left right =
   match left.loc with
@@ -391,12 +390,7 @@ let hash_loc = function
   | Reg r -> Regs.Phys_reg.hash r
   | Stack stack_loc -> hash_stack_loc stack_loc
 
-let is_of_type_addr t =
-  match t.typ with
-  | Addr -> true
-  | Val | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-  | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2 ->
-    false
+let is_of_type_addr t = Reg_type.is_derived_heap_pointer t.typ
 
 module UsingLocEquality = struct
   module RegOrder = struct

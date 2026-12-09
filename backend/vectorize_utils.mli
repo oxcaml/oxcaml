@@ -94,11 +94,11 @@ end
 
 (** Given two registers of non-vector types, return true iff there exist a
     vector type that can contain both of them. Currently distinguishes between
-    [Val] and other types. Mixing [Val] with non-Val in a vector is not yet
-    supported. *)
-val vectorizable_machtypes : Reg.t -> Reg.t -> bool
+    [Gc_root] and other types. Mixing [Gc_root] with other types in a vector is
+    not yet supported. *)
+val vectorizable_reg_types : Reg.t -> Reg.t -> bool
 
-val vectorize_machtypes : Reg.t list -> Cmm.machtype_component
-(* CR-someday gyorsh: [vectorizable_machtypes] should take a [Reg.t list]
+val vectorize_reg_types : Reg.t list -> Reg_type.t
+(* CR-someday gyorsh: [vectorizable_reg_types] should take a [Reg.t list]
    instead of a pair, to handle longer vectors, and to present a uniform
-   interface with [vectorize_machtypes]. *)
+   interface with [vectorize_reg_types]. *)

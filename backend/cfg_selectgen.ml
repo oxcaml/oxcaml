@@ -778,7 +778,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     in
     let reset_addressing () =
       (* Use a temporary to store the address [!base + !byte_offset]. *)
-      let tmp = Reg.createv Cmm.typ_int in
+      let tmp = SU.create_regs Cmm.typ_int in
       (* CR-someday xclerc: Now that this code in the "generic" part, it is
          maybe a bit unexpected to assume there is no better sequence to emit x
          += k. That being said, it is a corner case. *)
@@ -787,7 +787,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         dbg [||] tmp;
       (* The new base is a pointer into the middle of an ocaml value. *)
       assert (!byte_offset > 0);
-      let new_base = Reg.createv Cmm.typ_addr in
+      let new_base = SU.create_regs Cmm.typ_addr in
       insert_debug env sub_cfg (Op (Operation.Intop Iadd)) dbg
         (Array.append !base tmp) new_base;
       (* Use the temporary as the new base address. *)
@@ -824,13 +824,13 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         | None ->
           for i = 0 to Array.length regs - 1 do
             let r = regs.(i) in
-            let chunk = SU.chunk_of_machtype_component r.Reg.typ in
+            let chunk = SU.chunk_of_reg_type r.Reg.typ in
             insert_debug env sub_cfg
               (Op (Store (chunk, !addressing_mode, false)))
               dbg
               (Array.append [| r |] !base)
               [||];
-            advance (SU.size_component r.Reg.typ)
+            advance (SU.size_reg_type r.Reg.typ)
           done
         | Some op ->
           insert_debug env sub_cfg (Op op) dbg (Array.append regs regs_addr) [||];
@@ -855,34 +855,34 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       Reg.t array Or_never_returns.t =
     match exp with
     | Cconst_int (n, dbg) ->
-      let r = Reg.createv Cmm.typ_int in
+      let r = SU.create_regs Cmm.typ_int in
       let op = SU.make_const_int (Nativeint.of_int n) in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_natint (n, dbg) ->
-      let r = Reg.createv Cmm.typ_int in
+      let r = SU.create_regs Cmm.typ_int in
       Ok (insert_op_debug env sub_cfg (SU.make_const_int n) dbg [||] r)
     | Cconst_float32 (n, dbg) ->
-      let r = Reg.createv Cmm.typ_float32 in
+      let r = SU.create_regs Cmm.typ_float32 in
       let op = SU.make_const_float32 n in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_float (n, dbg) ->
-      let r = Reg.createv Cmm.typ_float in
+      let r = SU.create_regs Cmm.typ_float in
       let op = SU.make_const_float (Int64.bits_of_float n) in
       Ok (insert_op_debug env sub_cfg op dbg [||] r)
     | Cconst_vec128 (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_vec128 in
+      let r = SU.create_regs Cmm.typ_vec128 in
       Ok (insert_op_debug env sub_cfg (SU.make_const_vec128 bits) dbg [||] r)
     | Cconst_vec256 (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_vec256 in
+      let r = SU.create_regs Cmm.typ_vec256 in
       Ok (insert_op_debug env sub_cfg (Operation.Const_vec256 bits) dbg [||] r)
     | Cconst_vec512 (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_vec512 in
+      let r = SU.create_regs Cmm.typ_vec512 in
       Ok (insert_op_debug env sub_cfg (Operation.Const_vec512 bits) dbg [||] r)
     | Cconst_mask (bits, dbg) ->
-      let r = Reg.createv Cmm.typ_mask in
+      let r = SU.create_regs Cmm.typ_mask in
       Ok (insert_op_debug env sub_cfg (Operation.Const_mask bits) dbg [||] r)
     | Cconst_symbol (n, dbg) ->
-      let r = Reg.createv n.sym_type in
+      let r = SU.create_regs n.sym_type in
       Ok (insert_op_debug env sub_cfg (SU.make_const_symbol n) dbg [||] r)
     | Cvar v -> (
       try Ok (SU.env_find v env)
@@ -1033,7 +1033,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       let label = Cmm.new_label () in
       let label_after = Some label in
       let ty = Cmm.typ_int in
-      let rd = Reg.createv ty in
+      let rd = SU.create_regs ty in
       let term = Cfg.Invalid { message; stack_ofs; stack_align; label_after } in
       let loc_res =
         SU.insert_op_debug' env sub_cfg term Debuginfo.none loc_arg
@@ -1104,7 +1104,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       | Terminator (Call { op = Indirect _; label_after } as term) ->
         let* r1 = emit_tuple env sub_cfg new_args in
         let rarg = Array.sub r1 1 (Array.length r1 - 1) in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let loc_arg, stack_ofs_args = Proc.loc_arguments (Reg.typv rarg) in
         let loc_res, stack_ofs_res = Proc.loc_results_call (Reg.typv rd) in
         let stack_ofs = Stdlib.Int.max stack_ofs_args stack_ofs_res in
@@ -1122,7 +1122,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         Ok rd
       | Terminator (Call { op = Direct _; label_after } as term) ->
         let* r1 = emit_tuple env sub_cfg new_args in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let loc_arg, stack_ofs_args = Proc.loc_arguments (Reg.typv r1) in
         let loc_res, stack_ofs_res = Proc.loc_results_call (Reg.typv rd) in
         let stack_ofs = Stdlib.Int.max stack_ofs_args stack_ofs_res in
@@ -1138,7 +1138,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let* loc_arg, stack_ofs, stack_align =
           emit_extcall_args env sub_cfg ty_args new_args dbg
         in
-        let rd = Reg.createv ty_res in
+        let rd = SU.create_regs ty_res in
         let term =
           Cfg.Prim
             { op = External { r with stack_ofs; stack_align }; label_after }
@@ -1154,7 +1154,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         Ok rd
       | Terminator (Prim { op = Probe _; label_after } as term) ->
         let* r1 = emit_tuple env sub_cfg new_args in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let rd = SU.insert_op_debug' env sub_cfg term dbg r1 rd in
         SU.set_traps_for_raise env;
         Sub_cfg.add_never_block sub_cfg ~label:label_after;
@@ -1171,7 +1171,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         let* loc_arg, stack_ofs, stack_align =
           emit_extcall_args env sub_cfg ty_args new_args dbg
         in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         let r = { r with stack_ofs; stack_align } in
         let term : Cfg.terminator = External_call_no_return r in
         let (_ : Reg.t array) =
@@ -1181,7 +1181,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         SU.set_traps_for_raise env;
         Never_returns
       | Basic (Op (Alloc { bytes = _; mode; dbginfo = [placeholder] })) ->
-        let rd = Reg.createv Cmm.typ_val in
+        let rd = SU.create_regs Cmm.typ_val in
         let bytes = SU.size_expr env (Ctuple new_args) in
         let alloc_words = (bytes + Arch.size_addr - 1) / Arch.size_addr in
         let op =
@@ -1212,7 +1212,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
               | Thread_self_id | Poll | Pause | Trace_pc_guard_gate
               | Trace_pc_guard _ ) as op)) ->
         let* r1 = emit_tuple env sub_cfg new_args in
-        let rd = Reg.createv ty in
+        let rd = SU.create_regs ty in
         add_naming_op_for_bound_name sub_cfg rd;
         Ok (insert_op_debug env sub_cfg op dbg r1 rd)
       | Basic
@@ -1304,7 +1304,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           let rs =
             List.map
               (fun (id, typ) ->
-                let r = Reg.createv_with_id ~id:(VP.var id) typ in
+                let r = SU.create_regs_with_id ~id:(VP.var id) typ in
                 r)
               ids
           in
@@ -1438,15 +1438,11 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         (* Ccatch registers must not contain derived pointers *)
         Array.iter
           (fun reg ->
-            match reg.Reg.typ with
-            | Addr ->
+            if Reg.is_of_type_addr reg
+            then
               Misc.fatal_error
-                "Cfg_selectgen.emit_expr_exit: unexpected machtype_component \
-                 Addr in Ccatch register"
-            | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
-            | Val | Int | Static_block | Code_pointer | Out_of_heap_data_pointer
-            | Float | Vec128 | Vec256 | Vec512 | Mask | Float32 ->
-              ())
+                "Cfg_selectgen.emit_expr_exit: unexpected Derived_heap_pointer \
+                 in Ccatch register")
           src;
         SU.insert_moves env sub_cfg src tmp_regs;
         SU.insert_moves env sub_cfg tmp_regs (Array.concat handler.regs);
@@ -1519,7 +1515,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           Misc.fatal_error "Cfg_selectgen.emit_tail"
       in
       let** r1 = emit_tuple env sub_cfg new_args in
-      let rd = Reg.createv res_ty in
+      let rd = SU.create_regs res_ty in
       let rarg, loc_arg, stack_ofs_args = SU.call_arg_locations call r1 in
       let loc_res, stack_ofs_res = Proc.loc_results_call (Reg.typv rd) in
       let stack_ofs = Stdlib.Int.max stack_ofs_args stack_ofs_res in
@@ -1615,7 +1611,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           let rs =
             List.map
               (fun (id, typ) ->
-                let r = Reg.createv_with_id ~id:(VP.var id) typ in
+                let r = SU.create_regs_with_id ~id:(VP.var id) typ in
                 r)
               ids
           in
@@ -1773,7 +1769,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     let rargs =
       List.mapi
         (fun arg_index (var, ty) ->
-          let r = Reg.createv_with_id ~id:(VP.var var) ty in
+          let r = SU.create_regs_with_id ~id:(VP.var var) ty in
           num_regs_per_arg.(arg_index) <- Array.length r;
           r)
         f.Cmm.fun_args

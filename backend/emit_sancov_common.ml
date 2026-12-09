@@ -62,7 +62,7 @@ let registers_to_save ~live =
       (fun (r : Reg.t) (saved, offset) ->
         if Proc.may_be_destroyed_by_c_function r
         then
-          let size = Select_utils.size_component r.typ in
+          let size = Select_utils.size_reg_type r.typ in
           let offset = Misc.align offset (Int.min size 16) in
           let slot = Reg.create_at_location r.typ (Stack (Outgoing offset)) in
           (r, slot) :: saved, offset + size

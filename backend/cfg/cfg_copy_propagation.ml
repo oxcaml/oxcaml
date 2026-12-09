@@ -171,7 +171,7 @@ let compute_subst :
               && Reg.is_unknown arg.(0)
               && Reg.is_unknown res.(0)
               && (not (Reg.same arg.(0) res.(0)))
-              && Cmm.equal_machtype_component arg.(0).typ res.(0).typ
+              && Reg_type.equal arg.(0).typ res.(0).typ
               (* The source of the move must not be redefined between the move
                  and the read, otherwise the rewritten read would see the new
                  value. We conservatively require that the source has no write
