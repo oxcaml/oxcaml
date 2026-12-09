@@ -4692,10 +4692,10 @@ module Report = struct
     | Constructor -> print_article_noun Consonant "constructor"
 
   let print_structure_item : structure_item -> _ =
-   fun (category, id) ~capitalize ->
+   fun (category, name) ~capitalize ->
     Fmt.dprintf "%t %a"
       (print_lock_item ~definite:true ~capitalize category)
-      Misc.Style.inline_code (Ident.name id)
+      Misc.Style.inline_code name
 
   let print_pinpoint_desc : pinpoint_desc -> _ = function
     | Unknown -> None
