@@ -1950,7 +1950,7 @@ let disambiguate_array_literal ~loc env expected_ty =
   else
     { ty_elt = None; mut = Mutable }
 
-let ty_expected_path_for_scalar_literal_for_disambiguation env ty_expected =
+let ty_expected_path_for_scalar_literal_disambiguation env ty_expected =
   if not
      (Language_extension.is_enabled Type_directed_scalar_literal_disambiguation)
   then None
@@ -1962,7 +1962,7 @@ let ty_expected_path_for_scalar_literal_for_disambiguation env ty_expected =
 
 let disambiguate_integer_literal ~loc env ty_expected i =
   Option.bind
-    (ty_expected_path_for_scalar_literal_for_disambiguation env ty_expected)
+    (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
     int_literal_type_of_path
   |> Option.map
        (fun literal_type ->
@@ -1976,7 +1976,7 @@ let disambiguate_char_literal ~loc env ty_expected c =
   then None
   else
     Option.bind
-      (ty_expected_path_for_scalar_literal_for_disambiguation env ty_expected)
+      (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
       (fun path ->
          if Path.same path Predef.path_uint8_u then begin
            check_disambiguation_principality ~loc ~name:"char literal"
@@ -4380,6 +4380,8 @@ and type_pat_aux
         pat_env = !!penv;
         pat_unique_barrier = Unique_barrier.not_computed () }
   | Ppat_interval (l, r) ->
+      (* CR frontend: this method of expanding intervals can result in
+         duplicated nonprincipal errors (e.g. with type-based disambiguation) *)
       let open Ast_helper in
       let expand_interval lo hi ~make =
         let gloc = {loc with Location.loc_ghost=true} in
