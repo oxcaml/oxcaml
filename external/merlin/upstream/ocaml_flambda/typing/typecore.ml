@@ -292,6 +292,7 @@ type error =
   | Int8_literal of string
   | Int16_literal of string
   | Untagged_char_literal of char
+  | Unsigned_literal of string
   | Illegal_letrec_pat
   | Illegal_letrec_expr
   | Illegal_mutable_pat
@@ -1329,6 +1330,11 @@ let type_constant: Typedtree.constant -> type_expr = function
   | Const_unboxed_int32 _ -> instance Predef.type_int32_u
   | Const_unboxed_int64 _ -> instance Predef.type_int64_u
   | Const_unboxed_nativeint _ -> instance Predef.type_nativeint_u
+  | Const_untagged_uint8 _ -> instance Predef.type_uint8_u
+  | Const_untagged_uint16 _ -> instance Predef.type_uint16_u
+  | Const_unboxed_uint32 _ -> instance Predef.type_uint32_u
+  | Const_unboxed_uint64 _ -> instance Predef.type_uint64_u
+  | Const_unboxed_unativeint _ -> instance Predef.type_unativeint_u
 
 type int_literal_type =
   | Int
@@ -1343,6 +1349,11 @@ type int_literal_type =
   | Int16_u
   | Int8_u
   | Nativeint_u
+  | Uint64_u
+  | Uint32_u
+  | Uint16_u
+  | Uint8_u
+  | Unativeint_u
 
 let int_literal_type_of_path = function
   | p when Path.same p Predef.path_int64 -> Some Int64
@@ -1356,6 +1367,11 @@ let int_literal_type_of_path = function
   | p when Path.same p Predef.path_unboxed_int16 -> Some Int16_u
   | p when Path.same p Predef.path_unboxed_int8 -> Some Int8_u
   | p when Path.same p Predef.path_nativeint_u -> Some Nativeint_u
+  | p when Path.same p Predef.path_uint64_u -> Some Uint64_u
+  | p when Path.same p Predef.path_uint32_u -> Some Uint32_u
+  | p when Path.same p Predef.path_uint16_u -> Some Uint16_u
+  | p when Path.same p Predef.path_uint8_u -> Some Uint8_u
+  | p when Path.same p Predef.path_unativeint_u -> Some Unativeint_u
   | _ -> None
 
 let int_literal_type_to_string = function
@@ -1371,32 +1387,64 @@ let int_literal_type_to_string = function
   | Int16_u -> "int16#"
   | Int8_u -> "int8#"
   | Nativeint_u -> "nativeint_u"
+  | Uint64_u -> "uint64_u"
+  | Uint32_u -> "uint32_u"
+  | Uint16_u -> "uint16_u"
+  | Uint8_u -> "uint8_u"
+  | Unativeint_u -> "unativeint_u"
 
 let int_constant_of_string (literal_type : int_literal_type) i : _ result =
   let module I = Misc.Int_literal_converter in
+  (* int_of_string interprets strings with prefixes (like "0x" and "0b") as
+     unsigned. Thus, to interpret an unsigned int literal, before passing it to
+     of_string, we check for a prefix and prepend "0u" if there is none.
+     Precondition: [s] does not start with "-". *)
+  let unsigned_literal s =
+    let char_at i =
+      if String.length s > i
+      then Some s.[i]
+      else None
+    in
+    match char_at 0, char_at 1 with
+    | Some '0', Some ('x' | 'X' | 'o' | 'O' | 'b' | 'B' | 'u' | 'U') -> s
+    | _ -> "0u" ^ s
+  in
   try
     match literal_type with
-    | Int8 when not (Language_extension.is_enabled Small_numbers) ->
+    | Int8 | Uint8_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int8_literal i)
     | Int8_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int8_literal (Misc.format_as_unboxed_literal i))
-    | Int16 when not (Language_extension.is_enabled Small_numbers) ->
+    | Int16 | Uint16_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int16_literal i)
     | Int16_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int16_literal (Misc.format_as_unboxed_literal i))
+    | Uint8_u | Uint16_u | Uint32_u | Uint64_u | Unativeint_u
+      when String.starts_with ~prefix:"-" i ->
+      Error (Unsigned_literal (int_literal_type_to_string literal_type))
     | Int8 -> Ok (Const_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
     | Int8_u -> Ok (Const_untagged_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
+    | Uint8_u ->
+      Ok (Const_untagged_uint8
+            (I.int8 (unsigned_literal i) |> Numbers.Int8.of_int_exn))
     | Int16 -> Ok (Const_int16 (I.int16 i |> Numbers.Int16.of_int_exn))
     | Int16_u ->
       Ok (Const_untagged_int16 (I.int16 i |> Numbers.Int16.of_int_exn))
+    | Uint16_u ->
+      Ok (Const_untagged_uint16
+            (I.int16 (unsigned_literal i) |> Numbers.Int16.of_int_exn))
     | Int -> Ok (Const_int (I.int i))
     | Int_u -> Ok (Const_untagged_int (I.int i))
     | Int32 -> Ok (Const_int32 (I.int32 i))
     | Int32_u -> Ok (Const_unboxed_int32 (I.int32 i))
+    | Uint32_u -> Ok (Const_unboxed_uint32 (I.int32 (unsigned_literal i)))
     | Int64 -> Ok (Const_int64 (I.int64 i))
     | Int64_u -> Ok (Const_unboxed_int64 (I.int64 i))
+    | Uint64_u -> Ok (Const_unboxed_uint64 (I.int64 (unsigned_literal i)))
     | Nativeint -> Ok (Const_nativeint (Targetint.of_string i))
     | Nativeint_u -> Ok (Const_unboxed_nativeint (Targetint.of_string i))
+    | Unativeint_u ->
+      Ok (Const_unboxed_unativeint (Targetint.of_string (unsigned_literal i)))
   with
   | Failure _ ->
     Error (Literal_overflow (int_literal_type_to_string literal_type))
@@ -1469,6 +1517,11 @@ let constant_result_or_raise env loc (result : _ result) =
        | Const_unboxed_int32 _
        | Const_unboxed_int64 _
        | Const_unboxed_nativeint _
+       | Const_untagged_uint8 _
+       | Const_untagged_uint16 _
+       | Const_unboxed_uint32 _
+       | Const_unboxed_uint64 _
+       | Const_unboxed_unativeint _
        | Const_unboxed_float _
        | Const_unboxed_float32 _ ->
            Language_extension.assert_enabled ~loc Layouts
@@ -5188,7 +5241,6 @@ let rec check_counter_example_pat
       solve_expected
         (mp (Tpat_unboxed_bool b) ~pat_type:(instance Predef.type_unboxed_bool))
   | Tpat_constant cst ->
-      let cst = constant_or_raise !!penv loc (Untypeast.constant cst) in
       k @@ solve_expected (mp (Tpat_constant cst) ~pat_type:(type_constant cst))
   | Tpat_tuple tpl ->
       type_tuple_pats ~is_unboxed:false tpl
@@ -14680,6 +14732,10 @@ let report_error ~loc env =
   | Literal_overflow ty ->
       Location.errorf ~loc
         "Integer literal exceeds the range of representable integers of type %a"
+        Style.inline_code ty
+  | Unsigned_literal ty ->
+      Location.errorf ~loc
+        "Found signed literal, but expected a literal of type %a."
         Style.inline_code ty
   | Unknown_literal (n, m) ->
       let pp_lit ppf (n,m) = fprintf ppf "%s%c" n m in

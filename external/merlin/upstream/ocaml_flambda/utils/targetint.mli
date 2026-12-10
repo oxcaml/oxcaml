@@ -172,6 +172,10 @@ val to_int64 : t -> int64
 (** Convert the given target integer to a
     64-bit integer (type [int64]). *)
 
+val unsigned_to_int64 : t -> int64
+(** Convert the given target integer to a
+    64-bit integer (type [int64]), zero-extending if necessary. *)
+
 val of_string : string -> t
 (** Convert the given string to a target integer.
     The string is read in decimal (by default) or in hexadecimal,
