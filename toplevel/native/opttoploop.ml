@@ -359,16 +359,16 @@ let default_load ppf (program : Lambda.program) =
 
 let load_tlambda ppf ~compilation_unit ~required_globals tlam repr =
   if !Clflags.dump_debug_uid_tables then Type_shape.print_debug_uid_tables ppf;
-  if !Clflags.dump_tlambda then fprintf ppf "%a@." Printlambda.lambda tlam;
-  let (static_data, rawlam) = Slambda.eval ~cu_static_data tlam in
-  Compilation_unit.Tbl.replace phrase_static_data compilation_unit static_data;
-  if !Clflags.dump_rawlambda then fprintf ppf "%a@." Printlambda.lambda rawlam;
-  let lam =
-    Simplif.simplify_lambda rawlam
+  if !Clflags.dump_rawlambda then fprintf ppf "%a@." Printlambda.lambda tlam;
+  let tlam =
+    Simplif.simplify_lambda tlam
       ~restrict_to_upstream_dwarf:
         !Clflags.restrict_to_upstream_dwarf
       ~gdwarf_may_alter_codegen:!Dwarf_flags.gdwarf_may_alter_codegen
   in
+  if !Clflags.dump_tlambda then fprintf ppf "%a@." Printlambda.lambda tlam;
+  let (static_data, lam) = Slambda.eval ~cu_static_data tlam in
+  Compilation_unit.Tbl.replace phrase_static_data compilation_unit static_data;
   if !Clflags.dump_lambda then fprintf ppf "%a@." Printlambda.lambda lam;
   let program =
     { Lambda.

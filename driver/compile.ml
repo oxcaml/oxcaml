@@ -40,11 +40,13 @@ let tlambda_to_bytecode i tlambda =
     (fun { Lambda.code = tlambda; required_globals;
            main_module_block_format }  ->
        Builtin_attributes.warn_unused ();
-       if !Clflags.dump_tlambda then
+       if !Clflags.dump_rawlambda then
          Format.fprintf i.ppf_dump "%a@." Printlambda.lambda tlambda;
        if Clflags.(should_stop_after Compiler_pass.Transl) then None
        else
        tlambda
+       |> Simplif.simplify_lambda_for_bytecode
+       |> print_if i.ppf_dump Clflags.dump_tlambda Printlambda.lambda
        |> Slambda.eval
             ~cu_static_data:(fun _ ->
               Misc.fatal_errorf
@@ -55,8 +57,6 @@ let tlambda_to_bytecode i tlambda =
           lambda
        |> print_if i.ppf_dump Clflags.dump_debug_uid_tables
           (fun ppf _ -> Type_shape.print_debug_uid_tables ppf)
-       |> print_if i.ppf_dump Clflags.dump_rawlambda Printlambda.lambda
-       |> Simplif.simplify_lambda_for_bytecode
        |> print_if i.ppf_dump Clflags.dump_lambda Printlambda.lambda
        |> Blambda_of_lambda.blambda_of_lambda
             ~machine_width:
