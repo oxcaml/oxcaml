@@ -23,10 +23,18 @@ open Cmxs_format
 module DC = Dynlink_common
 module DT = Dynlink_types
 
+(* An import with a recorded location leaves the imports of its .cmi to be
+   checked, which cannot be done here: a shared library to be loaded has to
+   be linked without -persistent-deps. *)
 let convert_cmi_import import =
   let name = Import_info.name import |> Compilation_unit.Name.to_string in
-  let crc = Import_info.crc import in
-  name, crc
+  match
+    Compilation_unit.Name.Found.cmi_path (Import_info.Intf.found import)
+  with
+  | Some _ -> raise (DT.Error (Persistent_dependency name))
+  | None ->
+    let crc = Import_info.crc import in
+    name, crc
 
 type global_map = {
   name : Compilation_unit.t;
@@ -188,6 +196,7 @@ type error = DT.error =
   | Module_already_loaded of string
   | Private_library_cannot_implement_interface of string
   | Library_file_already_loaded_privately of { filename : string; }
+  | Persistent_dependency of string
 
 exception Error = DT.Error
 let error_message = DT.error_message

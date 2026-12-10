@@ -42,6 +42,7 @@ type error =
   | Module_already_loaded of string
   | Private_library_cannot_implement_interface of string
   | Library_file_already_loaded_privately of { filename : string; }
+  | Persistent_dependency of string
 
 exception Error of error
 
@@ -81,6 +82,9 @@ let error_message = function
   | Library_file_already_loaded_privately { filename } ->
     "The dynamic library file `" ^ filename ^ "' has already been loaded \
       privately (make a copy of the file to load it a second time)"
+  | Persistent_dependency name ->
+    "The interface `" ^ name ^ "' is a persistent dependency of the file, \
+      which is not supported (build the file without -persistent-deps)"
 
 let () =
   Printexc.Safe.register_printer (function
@@ -114,6 +118,8 @@ let () =
         Printf.sprintf "Private_library_cannot_implement_interface %S" name
       | Library_file_already_loaded_privately { filename } ->
         Printf.sprintf "Library_file_already_loaded_privately %S" filename
+      | Persistent_dependency name ->
+        Printf.sprintf "Persistent_dependency %S" name
       in
       Some (Printf.sprintf "Dynlink.Error (Dynlink.%s)" msg)
     | _ -> None)

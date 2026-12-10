@@ -58,6 +58,24 @@ module Name : sig
   val print_as_inline_code : Fmt.formatter -> t -> unit
 
   val print : Fmt.formatter -> t -> unit
+
+  module Found : sig
+    type name := t
+
+    type t
+
+    val create : name -> cmi_path:Misc.filepath -> t
+
+    val without_cmi_path : name -> t
+
+    val intf : t -> name
+
+    val cmi_path : t -> Misc.filepath option
+
+    include Identifiable.S with type t := t
+
+    val print : Fmt.formatter -> t -> unit
+  end
 end = struct
   (* Be VERY careful changing this. Anything not equivalent to [string] will
      require bumping magic numbers due to changes in file formats, in addition
@@ -119,6 +137,43 @@ end = struct
   let to_string t = t
 
   let print_as_inline_code ppf t = Misc.Style.inline_code ppf (to_string t)
+
+  module Found = struct
+    type name = t
+
+    (* The path is ignored by [compare], [equal] and [hash]. The empty string
+       means no location is recorded. *)
+    type t =
+      { intf : name;
+        cmi_path : Misc.filepath
+      }
+
+    let create intf ~cmi_path = { intf; cmi_path }
+
+    let without_cmi_path intf = create intf ~cmi_path:""
+
+    let intf t = t.intf
+
+    let cmi_path t = match t.cmi_path with "" -> None | path -> Some path
+
+    let doc_print ppf t = doc_print ppf t.intf
+
+    include Identifiable.Make (struct
+      type nonrec t = t
+
+      let compare t1 t2 = String.compare t1.intf t2.intf
+
+      let equal t1 t2 = String.equal t1.intf t2.intf
+
+      let hash t = Hashtbl.hash t.intf
+
+      let print ppf t = Fmt.compat doc_print ppf t
+
+      let output = Misc.output_of_doc_print doc_print
+    end)
+
+    let print = doc_print
+  end
 end
 
 module Prefix : sig
