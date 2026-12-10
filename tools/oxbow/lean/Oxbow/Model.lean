@@ -103,12 +103,6 @@ deriving Repr
 
 inductive ModulePath : Type where
   | apply (functor : ModulePath) (argument : ModulePath)
-  /--
-  An imported dependency.
-  Note that only its signature is accessible;
-  its implementation is invisible for modularity.
-  -/
-  | compilationUnit (fullyQualifiedName : String)
   | inContext (deBruijn : Nat)
   | submodule (within : ModulePath) (index : Nat)
 deriving Repr
@@ -429,7 +423,6 @@ mutual
   inductive Expr : Type where
     | apply (func : Expr) (arg : Expr)
     | assign (deBruijn : Nat) (value : Expr)
-    | compilationUnit (fullyQualifiedName : String)
     | field (indexInto : Expr) (index : Nat)
     | forLoop (start : Expr) (stop : Expr) (direction : Direction) (body : Expr)
     | function (layout : Layout) (body : Expr)
@@ -1145,11 +1138,6 @@ end
 
 abbrev ModuleType.parameterize := @GenericOverFunctorParameters.ModuleType.parameterize
 
-instance : Inhabited Expr where
-  default :=
-    .compilationUnit
-      "This is the default `Expr` from its `Inhabited Expr` instance."
-
 @[simp]
 abbrev Expr.imm (n : Nat) : Expr := .val (.immediate ⟨BitVec.ofNat 63 n⟩)
 
@@ -1181,7 +1169,6 @@ mutual
       .assign
         (if index < deBruijn then index else index - 1)
         (value.substituteExpr replacement deBruijn)
-    | .compilationUnit fullyQualifiedName => .compilationUnit fullyQualifiedName
     | .field indexInto index =>
       .field (indexInto.substituteExpr replacement deBruijn) index
     | .forLoop start stop direction body =>
@@ -1346,159 +1333,6 @@ abbrev LawClause.mapExprs {Ty : Type u} (f : Expr → Expr)
     : LawClause Ty → LawClause Ty :=
   mapSides f f
 
-mutual
-  @[simp]
-  def Expr.substituteCompilationUnits!
-      (dependencies : List (String × Value))
-      : Expr → Expr
-    | .apply func arg =>
-      .apply
-        (func.substituteCompilationUnits! dependencies)
-        (arg.substituteCompilationUnits! dependencies)
-    | .assign index value =>
-      .assign index (value.substituteCompilationUnits! dependencies)
-    | .compilationUnit fullyQualifiedName =>
-      match List.lookup fullyQualifiedName dependencies with
-      | .some dependency => .val dependency
-      | .none =>
-        panic! s!"no dependency compilation unit named \"{fullyQualifiedName}\""
-    | .field indexInto index =>
-      .field (indexInto.substituteCompilationUnits! dependencies) index
-    | .forLoop start stop direction body =>
-      .forLoop
-        (start.substituteCompilationUnits! dependencies)
-        (stop.substituteCompilationUnits! dependencies)
-        direction
-        (body.substituteCompilationUnits! dependencies)
-    | .function layout body =>
-      .function layout (body.substituteCompilationUnits! dependencies)
-    | .letBinding layout bound body =>
-      .letBinding
-        layout
-        (bound.substituteCompilationUnits! dependencies)
-        (body.substituteCompilationUnits! dependencies)
-    | .letRec bindings body =>
-      .letRec
-        (Expr.substituteCompilationUnitsInAll! dependencies bindings)
-        (body.substituteCompilationUnits! dependencies)
-    | .mutableLet bound body =>
-      .mutableLet
-        (bound.substituteCompilationUnits! dependencies)
-        (body.substituteCompilationUnits! dependencies)
-    | .mutableVar index => .mutableVar index
-    | .predefException name => .predefException name
-    | .primitive p => .primitive p
-    | .scalarOperation operation =>
-      .scalarOperation (operation.substituteCompilationUnits! dependencies)
-    | .send kind method object args =>
-      .send kind
-        (method.substituteCompilationUnits! dependencies)
-        (object.substituteCompilationUnits! dependencies)
-        (Expr.substituteCompilationUnitsInAll! dependencies args)
-    | .staticCatch body nParams handler =>
-      .staticCatch
-        (body.substituteCompilationUnits! dependencies)
-        nParams
-        (handler.substituteCompilationUnits! dependencies)
-    | .staticRaise label args =>
-      .staticRaise label
-        (Expr.substituteCompilationUnitsInAll! dependencies args)
-    | .stringSwitch scrutinee cases default =>
-      .stringSwitch
-        (scrutinee.substituteCompilationUnits! dependencies)
-        (StringSwitchCase.substituteCompilationUnitsInAll! dependencies cases)
-        (Expr.substituteCompilationUnitsInOption! dependencies default)
-    | .switch scrutinee nImmediates nBlocks immediates blocks failAction =>
-      .switch
-        (scrutinee.substituteCompilationUnits! dependencies)
-        nImmediates
-        nBlocks
-        (ImmediateSwitchCase.substituteCompilationUnitsInAll!
-          dependencies immediates)
-        (BlockSwitchCase.substituteCompilationUnitsInAll! dependencies blocks)
-        (Expr.substituteCompilationUnitsInOption! dependencies failAction)
-    | .tryWith body handler =>
-      .tryWith
-        (body.substituteCompilationUnits! dependencies)
-        (handler.substituteCompilationUnits! dependencies)
-    | .val value => .val value
-    | .var index => .var index
-    | .whileLoop condition body =>
-      .whileLoop
-        (condition.substituteCompilationUnits! dependencies)
-        (body.substituteCompilationUnits! dependencies)
-  termination_by structural expr => expr
-
-  @[simp]
-  def ScalarOperation.substituteCompilationUnits!
-      (dependencies : List (String × Value))
-      : ScalarOperation → ScalarOperation
-    | .cast source destination arg =>
-      .cast source destination (arg.substituteCompilationUnits! dependencies)
-    | .unary width operation arg =>
-      .unary width operation (arg.substituteCompilationUnits! dependencies)
-    | .binary width operation lhs rhs =>
-      .binary width operation
-        (lhs.substituteCompilationUnits! dependencies)
-        (rhs.substituteCompilationUnits! dependencies)
-    | .floatUnary width operation arg =>
-      .floatUnary width operation
-        (arg.substituteCompilationUnits! dependencies)
-    | .floatBinary width operation lhs rhs =>
-      .floatBinary width operation
-        (lhs.substituteCompilationUnits! dependencies)
-        (rhs.substituteCompilationUnits! dependencies)
-  termination_by structural operation => operation
-
-  @[simp]
-  def Expr.substituteCompilationUnitsInAll!
-      (dependencies : List (String × Value))
-      : List Expr → List Expr
-    | [] => []
-    | expr :: exprs =>
-      expr.substituteCompilationUnits! dependencies ::
-        Expr.substituteCompilationUnitsInAll! dependencies exprs
-  termination_by structural exprs => exprs
-
-  @[simp]
-  def Expr.substituteCompilationUnitsInOption!
-      (dependencies : List (String × Value))
-      : Option Expr → Option Expr
-    | .none => .none
-    | .some expr => .some (expr.substituteCompilationUnits! dependencies)
-  termination_by structural expr => expr
-
-  @[simp]
-  def ImmediateSwitchCase.substituteCompilationUnitsInAll!
-      (dependencies : List (String × Value))
-      : List ImmediateSwitchCase → List ImmediateSwitchCase
-    | [] => []
-    | { immediate, body } :: cases =>
-      { immediate, body := body.substituteCompilationUnits! dependencies } ::
-        ImmediateSwitchCase.substituteCompilationUnitsInAll! dependencies cases
-  termination_by structural cases => cases
-
-  @[simp]
-  def BlockSwitchCase.substituteCompilationUnitsInAll!
-      (dependencies : List (String × Value))
-      : List BlockSwitchCase → List BlockSwitchCase
-    | [] => []
-    | { tag, body } :: cases =>
-      { tag, body := body.substituteCompilationUnits! dependencies } ::
-        BlockSwitchCase.substituteCompilationUnitsInAll! dependencies cases
-  termination_by structural cases => cases
-
-  @[simp]
-  def StringSwitchCase.substituteCompilationUnitsInAll!
-      (dependencies : List (String × Value))
-      : List StringSwitchCase → List StringSwitchCase
-    | [] => []
-    | { bytes, body } :: cases =>
-      { bytes, body := body.substituteCompilationUnits! dependencies } ::
-        StringSwitchCase.substituteCompilationUnitsInAll! dependencies cases
-  termination_by structural cases => cases
-end
-
 @[simp]
 def Expr.unrollRecursiveBindings (bindings : List Expr) (body : Expr) : Expr :=
   bindings.foldr
@@ -1516,14 +1350,13 @@ attribute [pp_nodot]
   GenericOverFunctorParameters.ValType.quote
   GenericOverFunctorParameters.ValType.var
   -- Expr
-  Expr.apply Expr.assign Expr.compilationUnit Expr.field Expr.forLoop
-  Expr.function Expr.letBinding Expr.letRec Expr.mutableLet Expr.mutableVar
-  Expr.predefException Expr.primitive Expr.scalarOperation Expr.staticCatch
-  Expr.send Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val
-  Expr.var Expr.whileLoop
+  Expr.apply Expr.assign Expr.field Expr.forLoop Expr.function Expr.letBinding
+  Expr.letRec Expr.mutableLet Expr.mutableVar Expr.predefException
+  Expr.primitive Expr.scalarOperation Expr.staticCatch Expr.send
+  Expr.staticRaise Expr.stringSwitch Expr.switch Expr.tryWith Expr.val Expr.var
+  Expr.whileLoop
   -- ModulePath
-  ModulePath.apply ModulePath.compilationUnit ModulePath.inContext
-  ModulePath.submodule
+  ModulePath.apply ModulePath.inContext ModulePath.submodule
   -- Please keep this up to date when adding new constructors!
 
 open Lean Meta PrettyPrinter Delaborator SubExpr

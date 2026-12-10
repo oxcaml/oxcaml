@@ -1,5 +1,5 @@
 import Lean
-import Oxbow.Model
+import Oxbow.SemanticTypes
 
 open Oxbow.Model Lean Elab Command
 

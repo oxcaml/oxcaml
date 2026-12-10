@@ -12,15 +12,6 @@
   (run lean -DautoImplicit=false -R .. -o %{targets} %{dep:Model.lean})))
 
 (rule
- (targets BuildSystem.olean)
- (deps
-  (sandbox preserve_file_kind)
-  BuildSystem.lean
-  Model.olean)
- (action
-  (run lean -DautoImplicit=false -R .. -o %{targets} %{dep:BuildSystem.lean})))
-
-(rule
  (targets Reduction.olean)
  (deps
   (sandbox preserve_file_kind)
@@ -45,3 +36,14 @@
    -o
    %{targets}
    %{dep:SemanticTypes.lean})))
+
+(rule
+ (targets BuildSystem.olean)
+ (deps
+  (sandbox preserve_file_kind)
+  BuildSystem.lean
+  Model.olean
+  Reduction.olean
+  SemanticTypes.olean)
+ (action
+  (run lean -DautoImplicit=false -R .. -o %{targets} %{dep:BuildSystem.lean})))
