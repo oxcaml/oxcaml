@@ -12,7 +12,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(** Pointer to an ['a] in mutable memory. May be null or dangling. *)
+(** Mutable pointer to an ['a]. May be null or dangling. *)
 type ('a : any) t :
   value_or_null & bits64 mod forkable unyielding many stateless with 'a
   = 'a ptr

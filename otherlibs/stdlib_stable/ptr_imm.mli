@@ -12,7 +12,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(** Pointer to an ['a] in immutable memory. May be null or dangling. *)
+(** Immutable pointer to an ['a]. May be null or dangling. *)
 type ('a : any) t :
   value_or_null & bits64 mod forkable unyielding many stateless immutable
   with 'a

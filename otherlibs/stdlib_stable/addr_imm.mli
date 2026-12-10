@@ -12,7 +12,7 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(** Reference to an ['a] in immutable memory. *)
+(** Immutable reference to an ['a]. *)
 type ('a : any) t :
   value_or_null & bits64 mod forkable unyielding many stateless immutable
   with 'a
