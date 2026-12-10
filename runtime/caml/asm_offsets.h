@@ -35,15 +35,17 @@
 #endif
 
 /* struct stack_info */
-#define Stack_sp_offset                 0
-#define Stack_exception_offset          8
-#define Stack_handler_offset            16
-#define Stack_id_offset                 48
-#define Stack_local_sp_offset           64
-#define Stack_local_top_offset          72
-#define Stack_local_limit_offset        80
-#define Stack_tls_state_offset          88
-#define Stack_idled_from_high_offset    112
+#define Stack_cont_fiber_offset         8
+#define Stack_sp_offset                 32
+#define Stack_exception_offset          40
+#define Stack_handler_offset            48
+#define Stack_id_offset                 80
+#define Stack_local_sp_offset           96
+#define Stack_local_top_offset          104
+#define Stack_local_limit_offset        112
+#define Stack_tls_state_offset          120
+#define Stack_idled_from_high_offset    144
+#define Stack_dirty_minor_cycle_offset  168
 
 /* The handler field as addressed from a tagged continuation-fiber
    pointer. */

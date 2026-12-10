@@ -107,6 +107,8 @@ static atomic_uintnat num_domains_to_final_update_last;
 static atomic_uintnat num_domains_orphaning_finalisers = 0;
 
 gc_phase_t caml_gc_phase;
+static_assert(Phase_sweep_main == 0 && sizeof(caml_gc_phase) == 4,
+              "amd64.S DO_RESUME_SWITCH assumes 4-byte Phase_sweep_main == 0");
 
 /* The caml_gc_phase global is only ever updated at the end of the STW
    section, by the last domain leaving a barrier. This means that no
@@ -1512,6 +1514,7 @@ static void shrink_mark_stack (void)
 }
 
 void caml_darken_cont(value cont);
+static bool try_darken_cont(value cont, bool *newly_marked);
 
 /* Mark a single block's header. Lifted from the various marking
  * functions to ensure the lazy logic is consistently correct.
@@ -1558,17 +1561,16 @@ static void mark_slice_darken(struct mark_stack* stk, value child,
     CAMLassert(!Has_status_hd(chd, caml_global_heap_state.GARBAGE));
     if (Has_status_hd(chd, caml_global_heap_state.UNMARKED)){
       Caml_state->stat_blocks_marked++;
-      if (Tag_hd(chd) == Cont_tag){
-        caml_darken_cont(child);
-        *work -= Wosize_hd(chd);
+      CAMLassert(Tag_hd(chd) != Cont_tag);
+      chd = mark_header(child, chd, caml_global_heap_state.MARKED);
+      if(Scannable_hd(chd)) {
+        *work -= mark_stack_push_block(stk, child);
       } else {
-        chd = mark_header(child, chd, caml_global_heap_state.MARKED);
-        if(Scannable_hd(chd)) {
-          *work -= mark_stack_push_block(stk, child);
-        } else {
-          *work -= Wosize_hd(chd);
-        }
+        *work -= Wosize_hd(chd);
       }
+    } else if (chd == Embedded_cont_hd) {
+      try_darken_cont(child, NULL);
+      *work -= 3;
     }
   }
 }
@@ -1609,16 +1611,15 @@ Caml_noinline static intnat do_some_marking(struct mark_stack* stk,
 
       CAMLassert(!Has_status_hd(hd, heap_state.GARBAGE));
       if (!Has_status_hd(hd, heap_state.UNMARKED)) {
-        /* Already black, nothing to do */
+        if (hd == Embedded_cont_hd) {
+          try_darken_cont(block, NULL);
+          budget -= 3;
+        }
+        /* Already black or static NOT_MARKABLE, nothing to do */
         continue;
       }
       blocks_marked++;
-
-      if (Tag_hd(hd) == Cont_tag) {
-        caml_darken_cont(block);
-        budget -= Whsize_hd(hd);
-        continue;
-      }
+      CAMLassert(Tag_hd(hd) != Cont_tag);
       hd = mark_header(block, hd, heap_state.MARKED);
       budget--; /* header word */
       if (!Scannable_hd(hd)) {
@@ -1777,39 +1778,54 @@ static intnat mark(intnat budget, enum mark_flag flag) {
 
 static scanning_action_flags darken_scanning_flags = 0;
 
+int caml_embedded_cont_is_unmarked(value v)
+{
+  struct stack_info* stk = Stack_of_embedded_cont(v);
+  uintnat done = (caml_major_cycles_completed + 1) << 1;
+  return atomic_load_relaxed(&stk->mark_cycle) != done;
+}
+
+/* Claim and scan [cont] if not yet marked in the current major cycle.
+   Returns true once [cont] is completely marked, or false if another
+   domain is currently marking it (so markers do not spin and risk
+   self-deadlock on recursive marking). */
+static bool try_darken_cont(value cont, bool *newly_marked)
+{
+  CAMLassert(Is_block(cont) && !Is_young(cont) && Is_embedded_cont(cont));
+  struct stack_info* cont_stk = Stack_of_embedded_cont(cont);
+  uintnat done = (caml_major_cycles_completed + 1) << 1;
+  uintnat in_progress = done | 1;
+  uintnat state = atomic_load_acquire(&cont_stk->mark_cycle);
+
+  while (state != done) {
+    if (state == in_progress)
+      return false;
+    if (atomic_compare_exchange_weak(&cont_stk->mark_cycle, &state,
+                                     in_progress)) {
+      if (newly_marked != NULL) *newly_marked = true;
+      value stk = Cont_fiber(cont);
+      if (Ptr_val(stk) != NULL) {
+        caml_stack_scan_lock(cont_stk);
+        caml_scan_stack(&caml_darken, darken_scanning_flags, Caml_state,
+                        Ptr_val(stk), (value *)cont_stk->cont_gc_regs);
+        caml_stack_scan_unlock(cont_stk);
+      }
+      atomic_store_release(&cont_stk->mark_cycle, done);
+      return true;
+    }
+  }
+  return true;
+}
+
 void caml_darken_cont(value cont)
 {
-  CAMLassert(Is_block(cont));
-  CAMLassert(!Is_young(cont));
-  CAMLassert(Tag_val(cont) == Cont_tag);
-  {
-    SPIN_WAIT {
-      header_t hd = atomic_load_relaxed(Hp_atomic_val(cont));
-      CAMLassert(!Has_status_hd(hd, caml_global_heap_state.GARBAGE));
-      if (Has_status_hd(hd, caml_global_heap_state.MARKED)) {
-        /* Perform an acquire load to synchronize with the marking domain */
-        hd = atomic_load_acquire(Hp_atomic_val(cont));
-        if (Has_status_hd(hd, caml_global_heap_state.MARKED))
-          break;
-      }
-      if (Has_status_hd(hd, caml_global_heap_state.UNMARKED) &&
-          atomic_compare_exchange_strong(
-              Hp_atomic_val(cont), &hd,
-              With_status_hd(hd, NOT_MARKABLE))) {
-        value stk = Cont_fiber(cont);
-        if (Ptr_val(stk) != NULL) {
-          value *gc_regs =
-            /* Note this is NULL if the continuation is not a preemption. That's
-               fine; caml_scan_stack handles it */
-            caml_continuation_gc_regs(cont);
-          caml_scan_stack(&caml_darken, darken_scanning_flags, Caml_state,
-                          Ptr_val(stk), gc_regs);
-        }
-        atomic_store_release(Hp_atomic_val(cont),
-                             With_status_hd(hd, caml_global_heap_state.MARKED));
-        Caml_state->mark_work_done_between_slices += Whsize_hd(hd);
-      }
-    }
+  bool newly_marked = false;
+  SPIN_WAIT {
+    if (try_darken_cont(cont, &newly_marked))
+      break;
+  }
+  if (newly_marked) {
+    Caml_state->mark_work_done_between_slices += 3;
   }
 }
 
@@ -1829,16 +1845,24 @@ void caml_darken(void* state, value v, volatile value* ignored) {
       (void)caml_atomic_counter_incr(&num_domains_to_mark);
       domain_state->marking_done = 0;
     }
-    if (Tag_hd(hd) == Cont_tag) {
-      caml_darken_cont(v);
+    CAMLassert(Tag_hd(hd) != Cont_tag);
+    hd = mark_header(v, hd, caml_global_heap_state.MARKED);
+    if (Scannable_hd(hd)) {
+      mark_stack_push_block(domain_state->mark_stack, v);
+      Caml_state->mark_work_done_between_slices += 1; /* just the header */
     } else {
-      hd = mark_header(v, hd, caml_global_heap_state.MARKED);
-      if (Scannable_hd(hd)) {
-        mark_stack_push_block(domain_state->mark_stack, v);
-        Caml_state->mark_work_done_between_slices += 1; /* just the header */
-      } else {
-        Caml_state->mark_work_done_between_slices += Whsize_hd(hd);
+      Caml_state->mark_work_done_between_slices += Whsize_hd(hd);
+    }
+  } else if (hd == Embedded_cont_hd) {
+    bool newly_marked = false;
+    try_darken_cont(v, &newly_marked);
+    if (newly_marked) {
+      caml_domain_state* domain_state = (caml_domain_state*)state;
+      if (domain_state->marking_done && caml_gc_phase != Phase_sweep_ephe) {
+        (void)caml_atomic_counter_incr(&num_domains_to_mark);
+        domain_state->marking_done = 0;
       }
+      Caml_state->mark_work_done_between_slices += 3;
     }
   }
 }
@@ -2053,6 +2077,7 @@ static void cycle_major_heap_from_stw_single(
      and have per-domain copies of the data? */
   caml_cycle_heap_from_stw_single();
   caml_major_cycles_completed++;
+  caml_sweep_stacks_from_stw();
   CAML_GC_MESSAGE(MAJOR, "Starting major GC cycle "
                   "%"ARCH_INTNAT_PRINTF_FORMAT"u\n",
                   caml_major_cycles_completed);

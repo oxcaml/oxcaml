@@ -187,17 +187,25 @@ typedef uint64_t uintnat;
 #define Stack_threshold_words 32
 #define Stack_threshold (Stack_threshold_words * sizeof(value))
 
-/* Number of words used in the control structure at the start of a stack
-   (must match sizeof(struct stack_info) from fiber.h) */
-#ifdef ARCH_SIXTYFOUR
-#define Stack_ctx_words (14 + 1)
-#else
-#define Stack_ctx_words (14 + 2)
-#endif
-
 /* Whether to use guard pages for fiber stacks */
 #if !defined(USE_MMAP_MAP_STACK) && defined(NATIVE_CODE) && !defined(STACK_CHECKS_ENABLED)
 #define STACK_GUARD_PAGES
+#endif
+
+/* Number of words used in the control structure at the start of a stack
+   (must match sizeof(struct stack_info) from fiber.h) */
+#ifdef STACK_GUARD_PAGES
+#ifdef ARCH_SIXTYFOUR
+#define Stack_ctx_words (25 + 1)
+#else
+#define Stack_ctx_words (25 + 2)
+#endif
+#else
+#ifdef ARCH_SIXTYFOUR
+#define Stack_ctx_words (24 + 1)
+#else
+#define Stack_ctx_words (24 + 2)
+#endif
 #endif
 
 /* A lower bound on the size of the stack guard page: the smallest

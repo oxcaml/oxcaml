@@ -44,6 +44,7 @@
 struct generic_table CAML_TABLE_STRUCT(char);
 
 CAMLexport atomic_uintnat caml_minor_collections_count;
+CAMLexport atomic_uintnat caml_minor_dirty_epoch = 1;
 CAMLexport atomic_uintnat caml_major_slice_epoch;
 
 static caml_plat_barrier minor_gc_end_barrier = CAML_PLAT_BARRIER_INITIALIZER;
@@ -113,6 +114,7 @@ static void reset_minor_tables(struct caml_minor_tables* r)
   reset_table((struct generic_table *)&r->ephe_ref);
   reset_table((struct generic_table *)&r->custom);
   reset_table((struct generic_table *)&r->dependent);
+  reset_table((struct generic_table *)&r->dirty_suspended_stacks);
 }
 
 void caml_free_minor_tables(struct caml_minor_tables* r)
@@ -138,7 +140,8 @@ void caml_set_minor_heap_size (asize_t wsize)
   caml_domain_state* domain_state = Caml_state;
   struct caml_minor_tables *r = domain_state->minor_tables;
 
-  if (domain_state->young_ptr != domain_state->young_end) {
+  if (domain_state->young_ptr != domain_state->young_end ||
+      r->dirty_suspended_stacks.ptr != r->dirty_suspended_stacks.base) {
     CAML_EV_COUNTER (EV_C_FORCE_MINOR_SET_MINOR_HEAP_SIZE, 1);
     // Don't call caml_minor_collection, since that can run tick hooks, which
     // can allocate.
@@ -384,27 +387,8 @@ tail_call:
     value result = try_promote(v, p, hd, infix_offset, unscannable_prefix, st);
 
     if (result) {
-      if (tag == Cont_tag) {
-        value *gc_regs = 0;
-        CAMLassert(infix_offset == 0);
-        CAMLassert(sz == 2 || sz == 3);
-        struct stack_info* stk = Ptr_val(field0);
-        Field(result, 0) = field0;        /* Cont_fiber */
-        Field(result, 1) = Field(v, 1);   /* Cont_last_fiber */
-        if (sz == 3) {
-          Field(result, 2) = Field(v, 2); /* Cont_gc_regs */
-          gc_regs = (value *)(Field(result, 2));
-        }
-        if (stk != NULL) {
-#ifdef STACK_GUARD_PAGES
-          /* The continuation is moving to the major heap: idle its
-             stacks, recycling their guarded stacks. */
-          stk = caml_cont_idle_stacks_from_stw(result);
-#endif
-          caml_scan_stack(&oldify_one, oldify_scanning_flags, st,
-                          stk, gc_regs);
-        }
-      } else if (!Scannable_tag(tag)) {
+      CAMLassert(tag != Cont_tag);
+      if (!Scannable_tag(tag)) {
         CAMLassert (infix_offset == 0);
         CAMLassert (unscannable_prefix == 0); /* not Closure_tag */
         Field(result, 0) = field0;
@@ -584,6 +568,9 @@ void caml_empty_minor_heap_domain_clear(caml_domain_state* domain)
   clear_table ((struct generic_table *)&minor_tables->dependent,
                sizeof(struct caml_dependent_elt),
                "dependent");
+  clear_table ((struct generic_table *)&minor_tables->dirty_suspended_stacks,
+               sizeof(struct stack_info *),
+               "dirty_suspended_stacks");
 
   domain->minor_dependent_bsz = 0;
 }
@@ -775,6 +762,30 @@ caml_empty_minor_heap_promote(caml_domain_state* domain,
   scan_roots_hook = atomic_load(&caml_scan_roots_hook);
   if (scan_roots_hook != NULL)
     (*scan_roots_hook)(&oldify_one, oldify_scanning_flags, &st, domain);
+
+  uintnat current_minor = atomic_load_relaxed(&caml_minor_collections_count);
+  for (struct stack_info **sp =
+         self_minor_tables->dirty_suspended_stacks.base;
+       sp < self_minor_tables->dirty_suspended_stacks.ptr;
+       sp++) {
+    struct stack_info *stk = *sp;
+    if (Ptr_val(stk->cont_fiber) != NULL) {
+      uintnat prev = atomic_load_relaxed(&stk->minor_scan_cycle);
+      if (prev != current_minor &&
+          atomic_compare_exchange_strong(&stk->minor_scan_cycle, &prev,
+                                         current_minor)) {
+        caml_stack_scan_lock(stk);
+        caml_scan_stack(&oldify_one, oldify_scanning_flags, &st, stk,
+                        (value *)stk->cont_gc_regs);
+#ifdef STACK_GUARD_PAGES
+        if (caml_idle_stacks) {
+          (void)caml_cont_idle_stacks_from_stw(Embedded_cont_of_stack(stk));
+        }
+#endif
+        caml_stack_scan_unlock(stk);
+      }
+    }
+  }
 
   CAML_GC_MESSAGE(MINOR, "Local roots done. Mopping up.\n");
   CAML_EV_BEGIN(EV_MINOR_LOCAL_ROOTS_PROMOTE);
@@ -1002,6 +1013,7 @@ caml_stw_empty_minor_heap_no_major_slice(caml_domain_state* domain,
 
   if( participating[0] == domain ) {
     nonatomic_increment_counter(&caml_minor_cycles_started);
+    nonatomic_increment_counter(&caml_minor_dirty_epoch);
   }
 
   promote_result_s prom =
@@ -1293,4 +1305,31 @@ void caml_realloc_dependent_table (struct caml_dependent_table *tbl)
      "dependent_table threshold crossed\n",
      "Growing dependent_table to %" ARCH_INTNAT_PRINTF_FORMAT "dk bytes\n",
      "dependent_table overflow");
+}
+
+void caml_realloc_stack_table (struct caml_stack_table *tbl)
+{
+  realloc_generic_table
+    ((struct generic_table *) tbl, sizeof (struct stack_info *),
+     EV_C_REQUEST_MINOR_REALLOC_REF_TABLE,
+     "stack_table threshold crossed\n",
+     "Growing stack_table to %" ARCH_INTNAT_PRINTF_FORMAT "dk bytes\n",
+     "stack_table overflow");
+}
+
+void caml_record_dirty_suspended_stack (struct stack_info *stk)
+{
+  uintnat current = atomic_load_relaxed(&caml_minor_dirty_epoch);
+  if (atomic_load_relaxed(&stk->dirty_minor_cycle) == current) {
+    /* This stack has already been recorded for this minor cycle,
+       nothing to do */
+    return;
+  }
+  atomic_store_relaxed(&stk->dirty_minor_cycle, current);
+  struct caml_stack_table *tbl =
+    &Caml_state->minor_tables->dirty_suspended_stacks;
+  if (tbl->ptr == tbl->limit) {
+    caml_realloc_stack_table(tbl);
+  }
+  *tbl->ptr++ = stk;
 }
