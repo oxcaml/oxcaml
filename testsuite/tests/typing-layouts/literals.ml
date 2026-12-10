@@ -329,7 +329,7 @@ let _ = g 42;;
 [%%expect{|
 module I8 : sig type t = i8 end
 val g : I8.t -> I8.t = <fun>
-- : i8 = <abstr>
+- : I8.t = <abstr>
 |}]
 
 (* disambiguation doesn't work with private/abstract type aliases *)
