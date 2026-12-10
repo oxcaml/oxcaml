@@ -3,9 +3,8 @@
    branch has the counters of the successors it jumps to, and its fallthrough
    those of the successors it continues to, unless it continues to another
    conditional branch, which it only passes through. A terminator that becomes a
-   jump or a fallthrough drops its counters (see [Fdo_dropped_counters]). Each
-   case prints the Linear code and checks that every counter of the Cfg is on a
-   machine edge or a call, or dropped. *)
+   jump or a fallthrough loses its counters. Each case prints the Linear code
+   and the counters of the Cfg that are on no machine edge or call. *)
 
 let () =
   Env.set_current_unit
@@ -143,23 +142,15 @@ let print_counters title counters =
 let mem counter counters = List.exists (Fdo_counter.equal counter) counters
 
 let test name (terminator : Cfg.terminator) ~next =
-  Fdo_dropped_counters.reset ();
   let in_cfg =
     Fdo_annotation.to_list (Cfg.fdo_counters_of_terminator terminator)
   in
   let fundecl = Cfg_to_linear.run (cfg_with_layout terminator ~next) in
   let in_linear = linear_counters fundecl in
-  let dropped =
-    Fdo_dropped_counters.registered ()
-    |> Fdo_dropped_counters.to_list |> List.map fst
-  in
   Format.printf "%s, followed by %s:@." name (label_name next);
   print_entry_block fundecl;
-  print_counters "dropped" dropped;
   print_counters "lost"
-    (List.filter
-       (fun counter -> not (mem counter in_linear || mem counter dropped))
-       in_cfg);
+    (List.filter (fun counter -> not (mem counter in_linear)) in_cfg);
   Format.printf "@."
 
 let test_layouts name terminator =

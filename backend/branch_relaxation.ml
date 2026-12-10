@@ -111,22 +111,13 @@ module Make (T : Branch_relaxation_intf.S) = struct
       | Ladjust_stack_offset _ | Lpushtrap _ | Lraise _ ->
         Misc.fatal_error "Unsupported instruction for branch relaxation")
 
-  (* CR-someday yusumez: Keep the counters of the relaxed branches. A relaxed
-     [Lcondbranch] is an inverted branch over a jump to its target: the inverted
-     branch's taken edge has the counters of the fallthrough, and its
-     fallthrough (into the jump) those of the taken edge. An expanded
-     [Lcondbranch3] has a branch per outcome, with its counters, and the last
-     one falls through with those of the fallthrough. The relaxed instructions
-     of the target would need to carry counters. *)
-  let drop_fdo_counters annotations =
-    Fdo_dropped_counters.register ~reason:Linear_branch_relaxed
-      (Fdo_annotation.union annotations)
-
-  let fdo_annotation_of_optbranch (lbl : Linear.successor option) =
-    match lbl with
-    | None -> Fdo_annotation.empty
-    | Some { target = _; fdo_annotation } -> fdo_annotation
-
+  (* CR-someday yusumez: Keep the counters of the relaxed branches, which are
+     lost. A relaxed [Lcondbranch] is an inverted branch over a jump to its
+     target: the inverted branch's taken edge has the counters of the
+     fallthrough, and its fallthrough (into the jump) those of the taken edge.
+     An expanded [Lcondbranch3] has a branch per outcome, with its counters, and
+     the last one falls through with those of the fallthrough. The relaxed
+     instructions of the target would need to carry counters. *)
   let fixup_branches ~code_size ~max_out_of_line_code_offset map code sizes =
     let expand_optbranch lbl n arg next =
       match lbl with
@@ -176,10 +167,9 @@ module Make (T : Branch_relaxation_intf.S) = struct
             relax_instr (T.relax_stackcheck ~max_frame_size_bytes)
           | Lcondbranch
               { test;
-                taken = { target = lbl; fdo_annotation };
-                fallthrough_annotation
+                taken = { target = lbl; fdo_annotation = _ };
+                fallthrough_annotation = _
               } ->
-            drop_fdo_counters [fdo_annotation; fallthrough_annotation];
             let lbl2 = Cmm.new_label () in
             let llabel =
               Llabel_for_jump_target { label = lbl2; is_loop_header = false }
@@ -213,10 +203,7 @@ module Make (T : Branch_relaxation_intf.S) = struct
               instr.next
               (branch_size :: label_size :: rest)
           | Lcondbranch3
-              { lt = lbl0; eq = lbl1; gt = lbl2; fallthrough_annotation } ->
-            drop_fdo_counters
-              (fallthrough_annotation
-              :: List.map fdo_annotation_of_optbranch [lbl0; lbl1; lbl2]);
+              { lt = lbl0; eq = lbl1; gt = lbl2; fallthrough_annotation = _ } ->
             let original_next = instr.next in
             let cont =
               expand_optbranch lbl0 0 instr.arg

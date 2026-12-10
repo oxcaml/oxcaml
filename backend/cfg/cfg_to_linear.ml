@@ -152,40 +152,6 @@ let annotation_of_edges_to (successors : Cfg.successor list) target =
     successors
   |> Fdo_annotation.union
 
-let fdo_annotations_of_desc (desc : L.instruction_desc) =
-  let of_successor (successor : L.successor) = successor.fdo_annotation in
-  match desc with
-  | Lcondbranch { taken; fallthrough_annotation; test = _ } ->
-    [of_successor taken; fallthrough_annotation]
-  | Lcondbranch3 { lt; eq; gt; fallthrough_annotation } ->
-    fallthrough_annotation
-    :: List.filter_map (Option.map of_successor) [lt; eq; gt]
-  | Lswitch successors -> List.map of_successor (Array.to_list successors)
-  | Lprologue | Lepilogue_open | Lepilogue_close | Lend | Lop _ | Lcall_op _
-  | Lreloadretaddr | Lreturn | Llabel_for_jump_target _ | Llabel_for_dwarf _
-  | Lbranch _ | Lentertrap | Ladjust_stack_offset _ | Lpushtrap _ | Lpoptrap _
-  | Lraise _ | Lstackcheck _ ->
-    []
-
-(* The counters of the edges of [terminator] that no instruction of its
-   linearization has are dropped: it became an unconditional jump or a
-   fallthrough, which [Simplify_terminator] mostly avoids. *)
-let drop_fdo_counters_without_edge (terminator : Cfg.terminator)
-    (desc_list : L.instruction_desc list) =
-  let kept =
-    List.concat_map fdo_annotations_of_desc desc_list
-    |> Fdo_annotation.union |> Fdo_annotation.to_list
-  in
-  let dropped =
-    Cfg.branch_successors terminator
-    |> List.map (fun (successor : Cfg.successor) -> successor.fdo_annotation)
-    |> Fdo_annotation.union |> Fdo_annotation.to_list
-    |> List.filter (fun counter ->
-        not (List.exists (Fdo_counter.equal counter) kept))
-  in
-  Fdo_dropped_counters.register ~reason:Linear_branch_to_jump
-    (Fdo_annotation.of_list dropped)
-
 let linearize_terminator (func : string)
     (terminator : Cfg.terminator Cfg.instruction)
     ~(next : Linear_utils.labelled_insn) ~has_epilogue :
@@ -461,7 +427,6 @@ let linearize_terminator (func : string)
           cascade tests ~last, None
       | _ -> assert false)
   in
-  drop_fdo_counters_without_edge terminator.desc desc_list;
   let desc_list =
     match has_epilogue with
     | true ->

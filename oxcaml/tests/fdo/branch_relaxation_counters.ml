@@ -1,10 +1,9 @@
 (* The counters of the conditional branches that [Branch_relaxation] relaxes
    because their target is too far: the sequences that replace them have none,
-   so they are dropped (see [Fdo_dropped_counters]). The target is a fake one,
-   whose conditional branches reach 8 instructions and whose relaxed sequences
-   reach anywhere. The test prints the Linear code after relaxation, with the
-   padding elided, and checks that every counter is still in the code or
-   dropped. *)
+   so they are lost. The target is a fake one, whose conditional branches reach
+   8 instructions and whose relaxed sequences reach anywhere. The test prints
+   the Linear code after relaxation, with the padding elided, and the counters
+   that are no longer in the code. *)
 
 let () =
   Env.set_current_unit
@@ -164,15 +163,10 @@ let () =
   Format.printf "Labels: near = %a, far = %a@.@." Label.format near Label.format
     far;
   let before = counters body in
-  Fdo_dropped_counters.reset ();
   Relaxation.relax body ~initial_sizes:(List.map size code)
     ~out_of_line_code_block_sizes:[];
   let after = counters body in
-  let dropped = Fdo_dropped_counters.registered () in
   print body;
-  Format.printf "@.%a" Fdo_dropped_counters.print dropped;
-  let dropped = List.map fst (Fdo_dropped_counters.to_list dropped) in
+  Format.printf "@.";
   print_counters "lost"
-    (List.filter
-       (fun counter -> not (mem counter after || mem counter dropped))
-       before)
+    (List.filter (fun counter -> not (mem counter after)) before)
