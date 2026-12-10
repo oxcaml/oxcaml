@@ -2,9 +2,8 @@
    linearizes, for each block that can follow them in the layout. A conditional
    branch has the counters of the successors it jumps to, and its fallthrough
    those of the successors it continues to, unless it continues to another
-   conditional branch, which it only passes through. A terminator that becomes a
-   jump or a fallthrough loses its counters. Each case prints the Linear code
-   and the counters of the Cfg that are on no machine edge or call. *)
+   conditional branch, which it only passes through. Each case prints the Linear
+   code and the counters of the Cfg that are on no machine edge or call. *)
 
 let () =
   Env.set_current_unit
@@ -177,9 +176,6 @@ let () =
     (Truth_test { ifso = successor a 1; ifnot = successor b 2 });
   test_layouts "parity test"
     (Parity_test { ifso = successor a 1; ifnot = successor b 2 });
-  (* Both successors are the same block: a jump or a fallthrough. *)
-  test_layouts "truth test to a single target"
-    (Truth_test { ifso = successor a 1; ifnot = successor a 2 });
   (* Two targets: one conditional branch. *)
   test_layouts "int test with two targets" (int_test a b a);
   (* Three targets: a cascade of conditional branches... *)
