@@ -55,6 +55,7 @@ module Leading_tokens = struct
       (match lam with
       | Lvar id -> ident id
       | Lmutvar id -> ident id
+      | Lcode_id id -> ident id
       | Llet (_let_kind, _layout, id, _debug_uid, _arg, _body) -> ident id
       | Lmutlet (_layout, id, _debug_uid, _arg, _body) -> ident id
       | Ltrywith (_body, id, _debug_uid, _handler, _layout) -> ident id

@@ -1256,6 +1256,7 @@ type pop_region =
 type lambda =
     Lvar of Ident.t
   | Lmutvar of Ident.t
+  | Lcode_id of Ident.t
   | Lconst of structured_constant
   | Lapply of lambda_apply
   | Lfunction of lfunction
@@ -1412,7 +1413,8 @@ let rec try_to_find_location lam =
   | Ltrywith (lam, _, _, _, _)
   | Lcode (_, lam) ->
     try_to_find_location lam
-  | Lvar _ | Lmutvar _ | Lconst _ | Lletrec _ | Lstaticraise (_, []) ->
+  | Lvar _ | Lmutvar _ | Lcode_id _ | Lconst _ | Lletrec _
+  | Lstaticraise (_, []) ->
     Debuginfo.Scoped_location.Loc_unknown
 
 let try_to_find_debuginfo lam =
@@ -1425,6 +1427,7 @@ let fatal_error_invalid_constructor lambda =
   let name = match lambda with
     | Lvar _ -> "Lvar"
     | Lmutvar _ -> "Lmutvar"
+    | Lcode_id _ -> "Lcode_id"
     | Lconst _ -> "Lconst"
     | Lapply _ -> "Lapply"
     | Lfunction _ -> "Lfunction"
@@ -1803,7 +1806,8 @@ let make_key e =
     if !count > max_raw then raise Not_simple ; (* Too big ! *)
     match e with
     | Lvar id
-    | Lmutvar id ->
+    | Lmutvar id
+    | Lcode_id id ->
       begin
         try Ident.find_same id env
         with Not_found -> e
@@ -1921,6 +1925,7 @@ let iter_opt f = function
 let shallow_iter ~tail ~non_tail:f = function
     Lvar _
   | Lmutvar _
+  | Lcode_id _
   | Lconst _ -> ()
   | Lapply{ap_func = fn; ap_args = args} ->
       f fn; List.iter f args
@@ -1992,9 +1997,14 @@ let is_evaluated = function
   | Lconst _ | Lvar _ | Lfunction _ -> true
   | _ -> false
 
+let free_variables ?(count_code_ids = true) lam =
 let rec free_variables = function
   | Lvar id
   | Lmutvar id -> Ident.Set.singleton id
+  | Lcode_id id ->
+      if count_code_ids
+      then Ident.Set.singleton id
+      else Ident.Set.empty
   | Lconst _ -> Ident.Set.empty
   | Lapply{ap_func = fn; ap_args = args} ->
       free_variables_list (free_variables fn) args
@@ -2095,6 +2105,8 @@ and free_variables_list set exprs =
 and free_variables_lfun {body; params} =
   Ident.Set.diff (free_variables body)
     (Ident.Set.of_list (List.map (fun p -> p.name) params))
+in
+free_variables lam
 
 (* The sort variables that [Slambda] looks up when evaluating a term. *)
 
@@ -2247,7 +2259,7 @@ let sort_vars_of_primitive = function
       Layout_ident.Set.empty
 
 let rec free_sort_vars = function
-  | Lvar _ | Lmutvar _ -> Layout_ident.Set.empty
+  | Lvar _ | Lmutvar _ | Lcode_id _ -> Layout_ident.Set.empty
   | Lconst const -> sort_vars_of_structured_constant const
   | Lapply{ap_func = fn; ap_args = args; ap_result_layout = layout}
   | Linstantiate{ap_func = fn; ap_args = args; ap_result_layout = layout} ->
@@ -2614,6 +2626,14 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
                 Keeping the behavior of Lvar case for now. *)
              begin try Ident.Map.find id s with Not_found -> lam end
         end
+    | Lcode_id id as lam ->
+       begin match Ident.Map.find id l with
+          | id' -> Lcode_id id'
+          | exception Not_found ->
+             (* Note: a code ident should not appear in [s].
+                Keeping the behavior of Lvar case for now. *)
+             begin try Ident.Map.find id s with Not_found -> lam end
+        end
     | Lconst _ as l -> l
     | Lapply ap ->
         Lapply{ap with ap_func = subst s l ap.ap_func;
@@ -2780,6 +2800,7 @@ let shallow_map ~tail ~non_tail:f lam =
   match lam with
   | Lvar _
   | Lmutvar _
+  | Lcode_id _
   | Lconst _ -> lam
   | Lapply { ap_func = old_func; ap_args = old_args; ap_result_layout;
              ap_region_close; ap_mode; ap_yielding; ap_loc; ap_tailcall;
@@ -4165,7 +4186,7 @@ let may_allocate_in_region lam =
       | lam -> loop_region lam
     ) ~non_tail:(fun lam -> loop_region lam) lam
   and loop = function
-    | Lvar _ | Lmutvar _ | Lconst _ -> ()
+    | Lvar _ | Lmutvar _ | Lcode_id _ | Lconst _ -> ()
 
     | Lfunction {mode=Alloc_heap} | Lkindtemplate {ktmpl_body={mode=Alloc_heap}}
     | Ltemplate {mode=Alloc_heap} -> ()

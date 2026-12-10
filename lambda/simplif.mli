@@ -37,6 +37,7 @@ val simplify_lambda_for_bytecode : lambda -> lambda
 
 val split_default_wrapper
    : id:Ident.t
+  -> code_only:bool
   -> debug_uid: debug_uid
   -> kind:function_kind
   -> params:Lambda.lparam list

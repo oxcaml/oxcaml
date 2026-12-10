@@ -142,7 +142,7 @@ let rec assert_constant_contains_no_splices = function
 
 let rec assert_no_splices (lam : Lambda.lambda) =
   (match lam with
-  | Lvar _ | Lmutvar _ -> ()
+  | Lvar _ | Lmutvar _ | Lcode_id _ -> ()
   | Lconst constant -> assert_constant_contains_no_splices constant
   | Lapply { ap_result_layout; _ } ->
     assert_layout_contains_no_splices ap_result_layout
@@ -631,7 +631,7 @@ end = struct
         slv_comptime
         end
     in
-    { Types.slv_comptime; slv_runtime = Lvar name }
+    { Types.slv_comptime; slv_runtime = Lcode_id name }
 
   let instantiations t = t.instantiations
 
@@ -1268,7 +1268,7 @@ let rec eval_lam ?name ctx env old_lambda : halves =
             ap_result_layout = eval_layout env old_layout
           }
     }
-  | Lcode _ ->
+  | Lcode_id _ | Lcode _ ->
     (* Only evaluation creates [Lcode]. *)
     Lambda.fatal_error_invalid_constructor old_lambda
 

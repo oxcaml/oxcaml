@@ -3412,11 +3412,7 @@ let close_functions acc external_env ~current_alloc_region ~current_region
             (Value_slot.create compilation_unit ~name ~is_always_immediate
                (Flambda_kind.With_subkind.kind kind))
             map)
-      (* Identifiers bound to [Lcode] have no value: calls to them are
-         direct. *)
-      (Ident.Set.filter
-         (fun id -> not (Env.is_lcode external_env id))
-         (Function_decls.all_free_idents function_declarations))
+      (Function_decls.all_free_idents function_declarations)
       Ident.Map.empty
   in
   let can_be_lifted =
@@ -3599,40 +3595,26 @@ let close_functions acc external_env ~current_alloc_region ~current_region
     acc, Lifted symbols_with_approx
   else acc, Dynamic (set_of_closures, alloc_mode, approximations)
 
-let declare_lcodes acc env lcodes =
-  List.fold_left
-    (fun (acc, env) (lcode, _template, decl) ->
-      let code_id =
-        Code_id.create ~name:(Ident.name lcode) ~slot_stamp:None
-          ~debug:(Debuginfo.from_location (Function_decl.loc decl))
-          (Current_unit.get_cu_exn ())
-      in
-      let acc =
-        Acc.add_lcode_approximation acc code_id
-          (Lcode_approximation
-             { code_id; code = metadata_only_code decl ~code_id })
-      in
-      acc, Env.declare_lcode env lcode ~code_id)
-    (acc, env) lcodes
-
-let close_lcode acc env ~lcode ~template decl =
+let close_lcode acc env ~template decl
+    ~(body : Acc.t -> Env.t -> Expr_with_acc.t) : Expr_with_acc.t =
+  let id = Function_decl.let_rec_ident decl in
   (match Function_decl.calling_convention decl with
   | Normal_calling_convention -> ()
   | Unboxed_calling_convention _ ->
     Misc.fatal_errorf
       "Unboxed parameters or results are not supported for the code of \
        template instantiation %a"
-      Ident.print lcode);
-  let code_id = Env.lcode_code_id env lcode in
+      Ident.print id);
+  let code_id =
+    Code_id.create ~name:(Ident.name id) ~slot_stamp:None
+      ~debug:(Debuginfo.from_location (Function_decl.loc decl))
+      (Current_unit.get_cu_exn ())
+  in
   let function_slot = Function_decl.function_slot decl in
   let function_declarations =
     Function_decls.create [decl] (Function_decl.closure_alloc_mode decl)
   in
-  (* The code has no closure, so it isn't part of the term being closed: closing
-     it mustn't change that term's free names, or whether it contains a function
-     (for inlining decisions). *)
-  let free_names = Acc.free_names acc in
-  let seen_a_function = Acc.seen_a_function acc in
+  let env = Env.declare_lcode env id ~code_id in
   let _, _, acc, (approxs, _) =
     Acc.measure_cost_metrics acc ~f:(fun acc ->
         close_one_function acc ~code_id ~external_env:env
@@ -3644,17 +3626,13 @@ let close_lcode acc env ~lcode ~template decl =
                (Value_approximation.Unknown K.value))
           ~template_key:(template_key template) function_declarations)
   in
-  let acc = Acc.with_free_names free_names acc in
-  let acc = Acc.with_seen_a_function acc seen_a_function in
-  Acc.add_lcode_approximation acc code_id
-    (Value_approximation.Lcode_approximation
-       { code_id; code = Function_slot.Map.find function_slot approxs })
-
-let close_lcodes acc env lcodes =
-  List.fold_left
-    (fun acc (lcode, template, decl) ->
-      close_lcode acc env ~lcode ~template decl)
-    acc lcodes
+  let acc = Acc.with_free_names Name_occurrences.empty acc in
+  let acc =
+    Acc.add_lcode_approximation acc code_id
+      (Value_approximation.Lcode_approximation
+         { code_id; code = Function_slot.Map.find function_slot approxs })
+  in
+  body acc env
 
 let close_let_rec acc env ~function_declarations
     ~(body : Acc.t -> Env.t -> Expr_with_acc.t) ~current_alloc_region

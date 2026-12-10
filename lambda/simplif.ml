@@ -33,7 +33,7 @@ let check_function_escape id lfun =
 let rec eliminate_ref id = function
     Lvar v as lam ->
       if Ident.same v id then raise Real_reference else lam
-  | Lmutvar _ | Lconst _ as lam -> lam
+  | Lmutvar _ | Lcode_id _ | Lconst _ as lam -> lam
   | Lapply ap ->
       Lapply{ap with ap_func = eliminate_ref id ap.ap_func;
                      ap_args = List.map (eliminate_ref id) ap.ap_args}
@@ -137,7 +137,7 @@ let simplify_exits lam =
   in
 
   let rec count ~try_depth = function
-  | (Lvar _| Lmutvar _ | Lconst _) -> ()
+  | (Lvar _| Lmutvar _ | Lcode_id _ | Lconst _) -> ()
   | Lapply ap ->
       count ~try_depth ap.ap_func;
       List.iter (count ~try_depth) ap.ap_args
@@ -252,7 +252,7 @@ let simplify_exits lam =
        the result to [layout]. *)
     let result_layout ly = Option.value layout ~default:ly in
     match l with
-  | Lvar _| Lmutvar _ | Lconst _ -> l
+  | Lvar _| Lmutvar _ | Lcode_id _ | Lconst _ -> l
   | Lapply ap ->
       Lapply{ap with ap_func = simplif ~layout:None ~try_depth ap.ap_func;
                      ap_args = List.map (simplif ~layout:None ~try_depth) ap.ap_args}
@@ -492,7 +492,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
   | Lconst _ -> ()
   | Lvar v ->
      use_var bv v 1
-  | Lmutvar _ -> ()
+  | Lmutvar _| Lcode_id _ -> ()
   | Lapply{ap_func = ll; ap_args = args} ->
       let no_opt () = count bv ll; List.iter (count bv) args in
       begin match ll with
@@ -619,7 +619,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       with Not_found ->
         l
       end
-  | Lmutvar _ | Lconst _ as l -> l
+  | Lmutvar _ | Lcode_id _ | Lconst _ as l -> l
   | Lapply ({ap_func = ll; ap_args = args} as ap) ->
       let no_opt () =
         Lapply {ap with ap_func = simplif ap.ap_func;
@@ -756,6 +756,7 @@ let rec emit_tail_infos is_tail lambda =
   match lambda with
   | Lvar _ -> ()
   | Lmutvar _ -> ()
+  | Lcode_id _ -> ()
   | Lconst _ -> ()
   | Lapply ap ->
       begin
@@ -872,8 +873,8 @@ and emit_tail_infos_lfunction _is_tail lfun =
    closure conversion is confusing, and flambda2 behaves exactly as if the two
    returned functions were written separately by the user. *)
 
-let split_default_wrapper ~id:fun_id ~debug_uid:fun_duid ~kind ~params ~return
-      ~body ~attr ~loc ~mode ~ret_mode =
+let split_default_wrapper ~id:fun_id ~code_only ~debug_uid:fun_duid ~kind
+    ~params ~return ~body ~attr ~loc ~mode ~ret_mode =
   let rec aux map add_region = function
     (* When compiling [fun ?(x=expr) -> body], this is first translated
        to:
@@ -933,7 +934,7 @@ let split_default_wrapper ~id:fun_id ~debug_uid:fun_duid ~kind ~params ~return
         let args = List.map (fun p -> Lvar (map_param p).name) params in
         let wrapper_body =
           Lapply {
-            ap_func = Lvar inner_id;
+            ap_func = if code_only then Lcode_id inner_id else Lvar inner_id;
             ap_args = args;
             ap_result_layout = return;
             ap_loc = loc;
@@ -1044,7 +1045,7 @@ let annotated_result_layout ~recurse = function
       if Clflags.target_is_native () || Clflags.is_flambda2 ()
       then Some (Lambda.primitive_result_layout prim)
       else None
-  | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lstaticraise _
+  | Lvar _ | Lmutvar _ | Lcode_id _ | Lconst _ | Lfunction _ | Lstaticraise _
   | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Lkindinstantiate _
   | Ltemplate _ | Linstantiate _ ->
       None
