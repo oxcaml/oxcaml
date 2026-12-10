@@ -1,22 +1,21 @@
 (* The counters after Simplify, which must follow the code it inlines, copies,
-   folds and removes. The counters whose edge or instruction it removes are
-   dropped (see [Fdo_dropped_counters]), and listed with the reason. *)
+   folds and removes. *)
 
 let[@inline never] side x = x * 3
 
 (* Inlined bodies get the call site as inlining context. The inlined call has no
    instruction left to count the entries of the callee: its entry counter is
-   dropped. *)
+   lost. *)
 let[@inline always] choose b x = if b then side x else x + 1
 
 let[@inline never] kept b x = choose b x
 
-(* With a constant argument only one arm survives: its counter is dropped with
-   the switch. *)
+(* With a constant argument only one arm survives: its counter is lost with the
+   switch. *)
 let[@inline never] folded x = choose true x
 
 (* A switch with constant results becomes a table lookup: the counters of all
-   its arms are dropped. *)
+   its arms are lost. *)
 type t =
   | A
   | B
@@ -28,7 +27,7 @@ let[@inline never] table v = match v with A -> 1 | B -> 5 | C -> 2 | D -> 8
 let[@inline never] guarded b v =
   if b then match v with A -> 1 | B -> 5 | C -> 2 | D -> 8 else 0
 
-(* The counter of a self tail call that becomes a jump is dropped. *)
+(* The counter of a self tail call that becomes a jump is lost. *)
 let[@inline never] rec count_down n = if n <= 0 then n else count_down (n - 1)
 
 (* A partial application in an inlined body becomes a wrapper, whose call keeps

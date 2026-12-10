@@ -86,10 +86,3 @@ let check_stub_calls code =
       "Fdo_term_counters: the stub %a has %d calls without a counter, which \
        would all take the counter of the call it is inlined at"
       Code_id.print (Code.code_id code) calls
-
-let of_switch_arms arms =
-  Target_ocaml_int.Map.fold
-    (fun _ arm counters ->
-      Fdo_annotation.combine counters
-        (Branch_annotations.fdo_annotation (Switch_arm.annotations arm)))
-    arms Fdo_annotation.empty

@@ -174,10 +174,6 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     |> DA.with_slot_offsets ~slot_offsets
     |> DA.with_code_age_relation ~code_age_relation
   in
-  let outer_dacc =
-    DA.add_all_dropped_fdo_counters outer_dacc
-      (UA.fdo_dropped_counters uacc_after_upwards_traversal)
-  in
   outer_dacc, lifted_consts_this_function
 
 type simplify_function_body_result =
@@ -618,6 +614,12 @@ let simplify_function context ~outer_dacc function_slot code_id
           then
             (* The previous run already specialized the FDO counters of the
                copy. *)
+            (* CR-someday yusumez: That includes those of the sets of closures
+               in the body. But if the previous run kept a function of such a
+               set as the original's code (because simplifying it brought no
+               improvements), this run can produce new code for it that still
+               has the original's counters, so its counts are merged with the
+               original's. *)
             let dacc_inside_functions =
               DA.map_denv dacc_inside_functions ~f:DE.clear_fdo_copy_context
             in

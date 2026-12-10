@@ -113,10 +113,6 @@ let simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up =
   simplify_expr (dacc_for_terms_built_from_apply dacc) expr ~down_to_up
 
 let simplify_self_tail_call dacc apply self_cont ~down_to_up =
-  let dacc =
-    DA.add_dropped_fdo_counters dacc ~reason:Self_tail_call_to_jump
-      (Fdo_annotation.of_list (Option.to_list (Apply.callsite_counter apply)))
-  in
   Simplify_apply_cont_expr.simplify_apply_cont
     (dacc_for_terms_built_from_apply dacc)
     (Apply_cont_expr.create self_cont ~args:(Apply.args apply)

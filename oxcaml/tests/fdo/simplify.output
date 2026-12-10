@@ -180,35 +180,3 @@ simplify.simplify.fl:
   entry: "Simplify.call_optional":0 body_hash:e97a0351
   call: "Simplify.optional(stub)":0:e9b40646:6:call <- "Simplify.call_optional":0:e97a0351:0:call
   call: "Simplify.optional(stub)":0:e9b40646:7:call <- "Simplify.call_optional":0:e97a0351:0:call
-*** FDO dropped counters
-inlined_call: "Simplify.Make":0 <- "Simplify.Outer":0:module("Simplify.Outer.Inner":0):0:call
-inlined_call: "Simplify.Make2":0 <- "Simplify.Twice":0:module("Simplify.Twice.Inner":0):0:call
-inlined_call: "Simplify.Nested":0 <- "Simplify":0:module("Simplify.N":0):0:call
-inlined_call: "Simplify.Nested.inl":0 <- "Simplify.Nested.after":0:33a16f6f:0:call
-inlined_call: "Simplify.Outer":0 <- "Simplify":0:module("Simplify.High":0):0:call
-inlined_call: "Simplify.Outer":0 <- "Simplify":0:module("Simplify.Low":0):0:call
-inlined_call: "Simplify.R.step":0 <- "Simplify.Rerun.count":0@("Simplify":0:module("Simplify.R":0):0:call):1b112816:6:call
-inlined_call: "Simplify.Rerun":0 <- "Simplify":0:module("Simplify.R":0):0:call
-inlined_call: "Simplify.Twice":0 <- "Simplify":0:module("Simplify.T":0):0:call
-inlined_call: "Simplify.Wrap":0 <- "Simplify":0:module("Simplify.W":0):0:call
-inlined_call: "Simplify.apply2":0 <- "Simplify.over":0:e97a0351:0:call
-inlined_call: "Simplify.apply_partial":0 <- "Simplify.partial_inlined":0:e97a0351:0:call
-inlined_call: "Simplify.choose":0 <- "Simplify.folded":0:e97a0351:0:call
-inlined_call: "Simplify.choose":0 <- "Simplify.kept":0:e97a0351:0:call
-switch_to_single_arm: "Simplify.choose":0:6fcbb642:3:branch <- "Simplify.folded":0:e97a0351:0:call
-inlined_call: "Simplify.classify":0 <- "Simplify.Make.count":0:e41f8e18:0:call
-self_tail_call_to_jump: "Simplify.count_down":0:fcdba42a:6:call
-inlined_call: "Simplify.g":0 <- "Simplify.Wrap.f":0@("Simplify":0:module("Simplify.W":0):0:call):915a3e01:0:call
-switch_to_lookup_table: "Simplify.guarded":0:2056ac26:8:branch
-switch_to_lookup_table: "Simplify.guarded":0:2056ac26:9:branch
-switch_to_lookup_table: "Simplify.guarded":0:2056ac26:10:branch
-switch_to_lookup_table: "Simplify.guarded":0:2056ac26:11:branch
-inlined_call: "Simplify.make":0 <- "Simplify.known":0:3371523c:0:call
-inlined_call: "Simplify.make":0 <- "Simplify.unknown":0:3371523c:0:call
-inlined_call: "Simplify.make_partial":0 <- "Simplify.partial_escaping":0:e97a0351:0:call
-inlined_call: "Simplify.optional(stub)":0 <- "Simplify.call_optional":0:e97a0351:0:call
-switch_to_single_arm: "Simplify.optional(stub)":0:e9b40646:3:branch <- "Simplify.call_optional":0:e97a0351:0:call
-switch_to_lookup_table: "Simplify.table":0:7f2676c4:2:branch
-switch_to_lookup_table: "Simplify.table":0:7f2676c4:3:branch
-switch_to_lookup_table: "Simplify.table":0:7f2676c4:4:branch
-switch_to_lookup_table: "Simplify.table":0:7f2676c4:5:branch
