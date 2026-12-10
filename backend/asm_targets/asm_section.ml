@@ -62,8 +62,8 @@ type t =
   | Trace_pc_guard_constructor
   | Trace_pc_guard_init_array
   | Frametable_piece of
-      { unit_symbol : string;
-        link_symbol : string
+      { code : Asm_symbol.t;
+        unit : Compilation_unit.t
       }
   | Custom of
       { names : string list;
@@ -135,18 +135,42 @@ let print ppf t =
     | Trace_pc_guard_constructor -> "Trace_pc_guard_constructor"
     | Trace_pc_guard_init_array -> "Trace_pc_guard_init_array"
     | Trace_pc_guard_gate -> "Trace_pc_guard_gate"
-    | Frametable_piece { unit_symbol; link_symbol } ->
-      Printf.sprintf "(Frametable_piece %s -> %s)" unit_symbol link_symbol
+    | Frametable_piece { code; unit } ->
+      Printf.sprintf "(Frametable_piece %s in %s)" (Asm_symbol.encode code)
+        (Compilation_unit.full_path_as_string unit)
     | Custom { names; _ } ->
       Printf.sprintf "(Custom %s)" (String.concat " " names)
   in
   Format.pp_print_string ppf str
 
-let compare t1 t2 = Stdlib.compare t1 t2
+let compare t1 t2 =
+  match t1, t2 with
+  | ( Frametable_piece { code = code1; unit = unit1 },
+      Frametable_piece { code = code2; unit = unit2 } ) ->
+    let c = Asm_symbol.compare code1 code2 in
+    if c <> 0 then c else Compilation_unit.compare unit1 unit2
+  | ( ( Frametable_piece _ | DWARF _ | Data | Read_only_data
+      | Eight_byte_literals | Sixteen_byte_literals | Thirtytwo_byte_literals
+      | Sixtyfour_byte_literals | Jump_tables | Text | Function_text _
+      | Stapsdt_base | Stapsdt_note | Probes | Note_ocaml_eh | Note_gnu_stack
+      | Debuginfo_strings | Trace_pc_guards | Trace_pc_guard_gate
+      | Trace_pc_guard_constructor | Trace_pc_guard_init_array | Custom _ ),
+      _ ) ->
+    Stdlib.compare t1 t2
 
-let equal t1 t2 = Stdlib.compare t1 t2 = 0
+let equal t1 t2 = compare t1 t2 = 0
 
-let hash t = Hashtbl.hash t
+let hash t =
+  match t with
+  | Frametable_piece { code; unit } ->
+    Hashtbl.hash (Asm_symbol.hash code, Compilation_unit.hash unit)
+  | DWARF _ | Data | Read_only_data | Eight_byte_literals
+  | Sixteen_byte_literals | Thirtytwo_byte_literals | Sixtyfour_byte_literals
+  | Jump_tables | Text | Function_text _ | Stapsdt_base | Stapsdt_note | Probes
+  | Note_ocaml_eh | Note_gnu_stack | Debuginfo_strings | Trace_pc_guards
+  | Trace_pc_guard_gate | Trace_pc_guard_constructor | Trace_pc_guard_init_array
+  | Custom _ ->
+    Hashtbl.hash t
 
 module Tbl = Hashtbl.Make (struct
   type nonrec t = t
@@ -335,12 +359,13 @@ let details t first_occurrence =
         (MacOS_like | Win32 | Win64 | MinGW_32 | MinGW_64 | Cygwin) ) ->
       Misc.fatal_error "Frametable sections are only supported on ELF targets"
     (* "ao" = SHF_ALLOC | SHF_LINK_ORDER; the linker drops the section together
-       with the section defining [link_symbol]. The name is a C identifier, so
-       that the unit's pieces have start and stop symbols. *)
-    | Frametable_piece { unit_symbol; link_symbol }, arch, _ ->
-      ( ["caml_frametable_pieces" ^ unit_symbol],
+       with the section defining [code]. The name is particular to the unit and
+       is a C identifier, so that the unit's pieces have start and stop
+       symbols. *)
+    | Frametable_piece { code; unit }, arch, _ ->
+      ( ["caml_frametable_pieces" ^ Structured_mangling.mangle_ident unit []],
         Some "ao",
-        [progbits arch; link_symbol] )
+        [progbits arch; Asm_symbol.encode code] )
     | Custom { names; flags; args; _ }, _, _ -> names, flags, args
   in
   let is_delayed = is_delayed t in

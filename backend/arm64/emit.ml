@@ -1316,11 +1316,11 @@ let emit_named_text_section func_name =
   then (
     (* CR sspies: Clean this up and add proper support for function sections in
        the new asm directives. *)
-    let link_symbol = S.encode (S.create_global func_name) in
-    let name = ".text.caml." ^ link_symbol in
+    let func_symbol = S.create_global func_name in
+    let name = ".text.caml." ^ S.encode func_symbol in
     D.switch_to_section_raw ~names:[name] ~flags:(Some "ax") ~args:["%progbits"]
       ~is_delayed:false;
-    Emitaux.enter_code_section ~link_symbol name;
+    Emitaux.enter_code_section ~anchor_symbol:(Some func_symbol) name;
     (* Warning: We set the internal section ref to Text here, because it
        currently does not supported named text sections. In the rest of this
        file, we pretend the section is called Text rather than the function
@@ -1328,9 +1328,11 @@ let emit_named_text_section func_name =
     D.unsafe_set_internal_section_ref Text)
   else (
     D.text ();
-    (* On Mach-O, [Delta_uleb128] evaluates cross-atom deltas via .set, so
-       function boundaries need not break delta chains. *)
-    Emitaux.enter_code_section ".text")
+    (* All code is in [.text], so delta chains run across function boundaries.
+       That is fine even on Mach-O, where each function is a separate atom:
+       [Delta_uleb128] evaluates cross-atom deltas via .set. There is no anchor
+       because nothing is gained by linking a section to all of [.text]. *)
+    Emitaux.enter_code_section ~anchor_symbol:None ".text")
 
 (* Emit code to load an emitted literal *)
 
@@ -2445,8 +2447,7 @@ let end_assembly () =
   in
   (* CR sspies: Share the [emit_frames] code with the x86 backend. *)
   emit_frames ~debug_strings_section
-    ~code_begin:
-      (S.encode (S.create_global (Cmm_helpers.make_symbol "code_begin")))
+    ~code_begin:(S.create_global (Cmm_helpers.make_symbol "code_begin"))
     { efa_code_label =
         (fun lbl ->
           let lbl = label_to_asm_label ~section:Text lbl in

@@ -367,13 +367,14 @@ let load_symbol_addr (s : Cmm.symbol) arg =
 (* Output .text section directive, or named .text.caml.<name> if enabled and
    supported on the target system. *)
 
-let emit_named_text_section ?link_symbol func_name =
+let emit_named_text_section func_name =
   (* CR-someday ksvetlitski: In the future we should consider extending this to
      also place other known-cold functions in a separate section (specifically
      [.text.unlikely.caml]). This would necessitate adding a new constructor to
      [Cfg.codegen_option], and at that point we could add a constructor for
      module-entry-functions too so that we don't have to inspect [func_name]
      like we do now. *)
+  let anchor_symbol = Some (S.create_global func_name) in
   if
     !Oxcaml_flags.module_entry_functions_section
     && String.ends_with func_name ~suffix:"__entry"
@@ -390,8 +391,7 @@ let emit_named_text_section ?link_symbol func_name =
     | _ ->
       D.switch_to_section_raw ~names:[".text.startup.caml"] ~flags:(Some "ax")
         ~args:["@progbits"] ~is_delayed:false;
-      Emitaux.enter_code_section ~link_symbol:(emit_symbol func_name)
-        ".text.startup.caml";
+      Emitaux.enter_code_section ~anchor_symbol ".text.startup.caml";
       (* Warning: We set the internal section ref to Text here, because it
          currently does not supported named text sections. In the rest of this
          file, we pretend the section is called Text rather than the function
@@ -413,12 +413,7 @@ let emit_named_text_section ?link_symbol func_name =
       let name = Printf.sprintf ".text.caml.%s" (emit_symbol func_name) in
       D.switch_to_section_raw ~names:[name] ~flags:(Some "ax")
         ~args:["@progbits"] ~is_delayed:false;
-      let link_symbol =
-        match link_symbol with
-        | Some link_symbol -> link_symbol
-        | None -> emit_symbol func_name
-      in
-      Emitaux.enter_code_section ~link_symbol name;
+      Emitaux.enter_code_section ~anchor_symbol name;
       (* Warning: We set the internal section ref to Text here, because it
          currently does not supported named text sections. In the rest of this
          file, we pretend the section is called Text rather than the function
@@ -427,9 +422,11 @@ let emit_named_text_section ?link_symbol func_name =
       D.unsafe_set_internal_section_ref Text)
   else (
     D.text ();
-    (* On Mach-O, [Delta_uleb128] evaluates cross-atom deltas via .set, so
-       function boundaries need not break delta chains. *)
-    Emitaux.enter_code_section ".text")
+    (* All code is in [.text], so delta chains run across function boundaries.
+       That is fine even on Mach-O, where each function is a separate atom:
+       [Delta_uleb128] evaluates cross-atom deltas via .set. There is no anchor
+       because nothing is gained by linking a section to all of [.text]. *)
+    Emitaux.enter_code_section ~anchor_symbol:None ".text")
 
 (* Output a pseudo-register *)
 
@@ -893,7 +890,7 @@ let emit_jump_table_section (~for_function, ~tables) =
     in
     D.switch_to_section_raw ~names:[name] ~flags:(Some "ax") ~args:["@progbits"]
       ~is_delayed:false;
-    Emitaux.enter_code_section name;
+    Emitaux.enter_code_section ~anchor_symbol:None name;
     D.unsafe_set_internal_section_ref Text
   end;
   I.ud2 ();
@@ -3273,8 +3270,7 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   stack_offset := !stack_offset + 8;
   (* Emit function entry code *)
   D.comment (Printf.sprintf "probe %s %s" probe_name handler_code_sym);
-  emit_named_text_section ~link_symbol:(S.encode wrap_label)
-    (S.encode wrap_label);
+  emit_named_text_section (S.to_raw_string wrap_label);
   D.align ~fill:Nop ~bytes:16;
   D.define_symbol_label ~section:Text wrap_label;
   D.cfi_startproc ();
@@ -3456,7 +3452,7 @@ let end_assembly () =
   in
   (* CR sspies: Share the [emit_frames] code with the Arm backend. *)
   emit_frames ~debug_strings_section
-    ~code_begin:(emit_symbol (Cmm_helpers.make_symbol "code_begin"))
+    ~code_begin:(S.create_global (Cmm_helpers.make_symbol "code_begin"))
     { efa_code_label =
         (fun l ->
           let l = label_to_asm_label ~section:Text l in

@@ -68,13 +68,12 @@ type t =
   | Trace_pc_guard_init_array
       (** The entry for that constructor in the array of constructors *)
   | Frametable_piece of
-      { unit_symbol : string;
-        link_symbol : string
+      { code : Asm_symbol.t;
+        unit : Compilation_unit.t
       }
-      (** Frame descriptors linked (SHF_LINK_ORDER) to the section defining the
-          already-encoded [link_symbol], for [-frametable-sections] (ELF only).
-          [unit_symbol] names the section after the compilation unit: it must be
-          a C identifier that no other unit has. *)
+      (** The frame descriptors for the code in the section that defines [code],
+          a symbol of [unit]. The piece is linked (SHF_LINK_ORDER) to that
+          section, for [-frametable-sections] (ELF only). *)
   | Custom of
       { names : string list;
         flags : string option;

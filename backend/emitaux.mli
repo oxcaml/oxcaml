@@ -60,10 +60,15 @@ val record_frame_descr :
     whose return addresses are deltas from the previous descriptor -- an
     assembly-time constant only when both lie in the same section, so
     descriptors at a section boundary escape to the full format. Re-entering the
-    current section does not bump the epoch. [link_symbol] (already encoded)
-    names the symbol whose section the frametable piece of descriptors in this
-    section is linked to under [-frametable-sections]. *)
-val enter_code_section : ?link_symbol:string -> string -> unit
+    current section does not bump the epoch.
+
+    If given, [anchor_symbol] is a symbol defined in the section, by which
+    another section can be linked to it. If the linker drops this section, it
+    will then drop the other section as well. [-frametable-sections] uses this
+    mechanism so that a function's code isn't retained by its own frametable
+    piece (which of course includes references to the code). *)
+val enter_code_section :
+  anchor_symbol:Asm_targets.Asm_symbol.t option -> string -> unit
 
 (* When set before [emit_frames], every frame descriptor escapes to the normal
    format instead of the short encoding. Backends set this when the short format
@@ -96,11 +101,11 @@ type emit_frame_actions =
    [Read_only_data] to keep them inline in the frametable (the binary emitter
    needs this, having no relocations that can target the mergeable section).
    Under [-frametable-sections], the descriptors go in [Frametable_piece]s
-   instead, with an empty piece linked to the (encoded) [code_begin] symbol. The
+   instead, with an empty piece linked to the [code_begin] symbol. The
    [efa_label_rel] action must then tag labels with the current section. *)
 val emit_frames :
   debug_strings_section:Asm_targets.Asm_section.t ->
-  code_begin:string ->
+  code_begin:Asm_targets.Asm_symbol.t ->
   emit_frame_actions ->
   unit
 

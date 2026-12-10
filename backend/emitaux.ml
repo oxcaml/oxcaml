@@ -43,7 +43,7 @@ type frame_debuginfo =
 
 (* Where a frame descriptor goes *)
 type frame_descr_section =
-  | Linked of { link_symbol : string }
+  | Linked of { linked_to_symbol : Asm_targets.Asm_symbol.t }
   (* Under [-frametable-sections], in a piece linked to the given symbol's
      section. If that symbol is dropped, so is the whole piece. *)
   | Common (* With the rest of the unit's frametable *)
@@ -77,10 +77,10 @@ let frame_section_epoch = ref 0
 
 let current_code_section = ref ""
 
-let current_link_symbol = ref None
+let current_anchor_symbol = ref None
 
-let enter_code_section ?link_symbol name =
-  current_link_symbol := link_symbol;
+let enter_code_section ~anchor_symbol name =
+  current_anchor_symbol := anchor_symbol;
   if not (String.equal name !current_code_section)
   then (
     current_code_section := name;
@@ -127,8 +127,8 @@ let record_frame_descr ~label ~frame_size ~live_offset debuginfo =
     if not !Oxcaml_flags.frametable_sections
     then Common
     else
-      match !current_link_symbol with
-      | Some link_symbol -> Linked { link_symbol }
+      match !current_anchor_symbol with
+      | Some linked_to_symbol -> Linked { linked_to_symbol }
       | None ->
         Misc.fatal_error "Frame descriptor outside a -frametable-sections piece"
   in
@@ -569,13 +569,9 @@ let emit_frames ~debug_strings_section ~code_begin a =
      is emitted), so the prepended list is in decreasing order. Reverse it to
      emit the frame table in increasing return-address order. *)
   let descrs = List.rev !frame_descriptors in
-  (* Under [-frametable-sections], the unit's pieces go in a section of their
-     own, whose name must be a C identifier (see [Asm_section.start_symbol]). *)
-  let unit_symbol =
-    Structured_mangling.mangle_ident (Current_unit.get_cu_exn ()) []
-  in
-  let piece link_symbol =
-    Asm_section.Frametable_piece { unit_symbol; link_symbol }
+  let unit = Current_unit.get_cu_exn () in
+  let piece linked_to_symbol =
+    Asm_section.Frametable_piece { code = linked_to_symbol; unit }
   in
   (* Emit each descriptor preceded by retaddr delta. The first descriptor of the
      frametable, and any descriptor that does not fit the short format, escapes:
@@ -607,7 +603,8 @@ let emit_frames ~debug_strings_section ~code_begin a =
            (no same-section previous return address for a delta): escape. *)
         (match fd.fd_section.fds_descr_section with
         | Common -> ()
-        | Linked { link_symbol } -> D.switch_to_section (piece link_symbol));
+        | Linked { linked_to_symbol } ->
+          D.switch_to_section (piece linked_to_symbol));
         escape ()
   in
   if not !Oxcaml_flags.frametable_sections
@@ -693,14 +690,14 @@ let with_snapshot ~f =
   let saved_frame_descriptors = !frame_descriptors in
   let saved_frame_section_epoch = !frame_section_epoch in
   let saved_current_code_section = !current_code_section in
-  let saved_current_link_symbol = !current_link_symbol in
+  let saved_current_anchor_symbol = !current_anchor_symbol in
   let result = f () in
   file_pos_nums := saved_file_pos_nums;
   file_pos_num_cnt := saved_file_pos_num_cnt;
   frame_descriptors := saved_frame_descriptors;
   frame_section_epoch := saved_frame_section_epoch;
   current_code_section := saved_current_code_section;
-  current_link_symbol := saved_current_link_symbol;
+  current_anchor_symbol := saved_current_anchor_symbol;
   result
 
 let get_file_num ~file_emitter file_name =
