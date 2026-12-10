@@ -410,7 +410,7 @@ static inline void array_init(value res, mlsize_t size, value init)
 
 static inline void array_ref_add(value res, mlsize_t size)
 {
-  struct caml_ref_table* major_ref = &Caml_state->minor_tables->major_ref;
+  struct caml_ref_table* major_ref = &Caml_state->minor_tables.major_ref;
   for (mlsize_t i = 0; i < size; i++) {
     Ref_table_add(major_ref, &Field(res, i));
   }
@@ -572,7 +572,7 @@ static inline void array_scannable_unboxed_product_init(
 static inline void array_scannable_unboxed_product_ref_add(
   value res, mlsize_t size)
 {
-  struct caml_ref_table* major_ref = &Caml_state->minor_tables->major_ref;
+  struct caml_ref_table* major_ref = &Caml_state->minor_tables.major_ref;
 
   for (mlsize_t i = 0; i < size; i++) {
     value v = Field(res, i);
@@ -1729,7 +1729,7 @@ CAMLprim value caml_uniform_array_fill(
           caml_darken(Caml_state, old, NULL);
       }
       if (is_val_young_block)
-        Ref_table_add(&Caml_state->minor_tables->major_ref, fp);
+        Ref_table_add(&Caml_state->minor_tables.major_ref, fp);
     }
     if (is_val_young_block) caml_check_urgent_gc (Val_unit);
   }
