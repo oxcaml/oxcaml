@@ -56,6 +56,8 @@ let keyword_table =
     "half", HALF;
     "if", IF;
     "int", INT;
+    "int8", INT8;
+    "int16", INT16;
     "int32", INT32;
     "intoffloat", INTOFFLOAT;
     "intofvalue", INTOFVALUE;
@@ -71,6 +73,7 @@ let keyword_table =
     "reraise", RAISE Lambda.Raise_reraise;
     "raise_notrace", RAISE Lambda.Raise_notrace;
     "seq", SEQ;
+    "sext", SEXT;
     "signed", SIGNED;
     "skip", SKIP;
     "store", STORE;
@@ -83,6 +86,7 @@ let keyword_table =
     "while", WHILE;
     "with", WITH;
     "xor", XOR;
+    "zext", ZEXT;
     "addraref", ADDRAREF;
     "intaref", INTAREF;
     "floataref", FLOATAREF;
