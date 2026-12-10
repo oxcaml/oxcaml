@@ -111,22 +111,20 @@ let code inline(never) loopify(never) size(50)
                      goto ret)))
 in
 let $test_25 = closure test_4_1 @test &toplevel in
+let $. = Block 0 () in
 (let Popaque = %opaque (1) in
- apply direct(test_4_1 &toplevel) ($test_25 : _ -> unit) (Popaque, 3) -> k2
-   where k2 =
-     goto k1)
-  where k1 =
+ apply direct(test_4_1 &toplevel) ($test_25 : _ -> unit) (Popaque, 3) -> k1
+   where k1 =
+     goto k)
+  where k =
     ((let Popaque = %opaque (0) in
       apply direct(test_4_1 &toplevel)
-        ($test_25 : _ -> unit) (Popaque, 5) -> k2
-        where k2 =
-          goto k1)
-       where k1 =
+        ($test_25 : _ -> unit) (Popaque, 5) -> k1
+        where k1 =
+          goto k)
+       where k =
          let Popaque = %opaque (1) in
          (apply direct(test_4_1 &toplevel)
-            ($test_25 : _ -> unit) (Popaque, 7) -> k1
-            where k1 =
-              goto k))
-  where k =
-    let $. = Block 0 () in
-    goto ret ($.)
+            ($test_25 : _ -> unit) (Popaque, 7) -> k
+            where k =
+              goto ret ($.)))

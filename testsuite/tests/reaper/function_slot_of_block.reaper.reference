@@ -2,19 +2,19 @@ let code id1_1 deleted in
 let code id2_2 deleted in
 let code run_0 deleted in
 let code inline(never) loopify(never) size(1)
-      id2_2_1 (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag : imm)
-        my_closure &my_alloc_region my_depth
-        : val * imm =
-  goto ret (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag)
-in
-let $id2_3 = closure id2_2_1 @id2 &toplevel in
-let code inline(never) loopify(never) size(1)
       id1_1_1 (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag : imm)
         my_closure &my_alloc_region my_depth
         : val * imm =
   goto ret (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag)
 in
 let $id1_2 = closure id1_1_1 @id1 &toplevel in
+let code inline(never) loopify(never) size(1)
+      id2_2_1 (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag : imm)
+        my_closure &my_alloc_region my_depth
+        : val * imm =
+  goto ret (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag)
+in
+let $id2_3 = closure id2_2_1 @id2 &toplevel in
 let code inline(never) loopify(never) size(51) newer_version_of(run_0)
       run_0_1 (z : imm tagged)
         my_closure &my_alloc_region my_depth
@@ -77,8 +77,9 @@ let code inline(never) loopify(never) size(51) newer_version_of(run_0)
            invalid)
 in
 let $run_1 = closure run_0_1 @run &toplevel in
-apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
-  where k2 (apply_result : imm tagged) =
+let $. = Block 0 ($run_1) in
+apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k1
+  where k1 (apply_result : imm tagged) =
     let stdout =
       %project_value_slot.[print_int].[stdout_1]
         ($Stdlib.camlStdlib__print_int_45_96)
@@ -86,19 +87,19 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
     (apply ccall &toplevel inlining_state(depth(20))
        ($`*extern*`.caml_format_int : val * val -> val)
          ($Stdlib.camlStdlib__immstring_19, apply_result)
-         -> k2
-       where k2 (apply_result_1 : val) =
+         -> k1
+       where k1 (apply_result_1 : val) =
          let prim = %string_length (apply_result_1) in
          let Pstringlength = %tag_imm (prim) in
          (apply ccall &toplevel inlining_state(depth(20))
             ($`*extern*`.caml_ml_output : val * val * val * val -> val)
               (stdout, apply_result_1, 0, Pstringlength)
-              -> k3
-            where k3 (function_return) =
-              goto k2
-            where k2 =
-              goto k1))
-  where k1 =
+              -> k2
+            where k2 (function_return) =
+              goto k1
+            where k1 =
+              goto k))
+  where k =
     let stdout =
       %project_value_slot.[print_newline].[stdout]
         ($Stdlib.camlStdlib__print_newline_48_99)
@@ -106,18 +107,15 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
     (apply ccall &toplevel inlining_state(depth(10))
        ($`*extern*`.caml_ml_output_char : val * val -> val)
          (stdout, 10)
-         -> k3
-       where k3 (function_return) =
-         goto k2
-       where k2 =
+         -> k2
+       where k2 (function_return) =
          goto k1
        where k1 =
+         goto k
+       where k =
          (apply ccall &toplevel inlining_state(depth(10))
-            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k2
-            where k2 (function_return) =
-              goto k1
-            where k1 =
-              goto k))
-  where k =
-    let $. = Block 0 ($run_1) in
-    goto ret ($.)
+            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k1
+            where k1 (function_return) =
+              goto k
+            where k =
+              goto ret ($.)))
