@@ -936,7 +936,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         Ok field_slice)
     | Cop (Creinterpret_cast cast, [arg], _dbg)
       when (not env.SU.keep_int_of_value_casts)
-           && Cmm.equal_reinterpret_cast cast Int_of_value ->
+           && Cmm.equal_reinterpret_cast cast Int64_of_value ->
       (* [value as int] only informs the Cmm machtype checker, so it selects to
          its argument's registers. A move into a fresh [Int] register was not
          always coalesced and cost instructions. *)

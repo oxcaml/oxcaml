@@ -1540,7 +1540,7 @@ module Cast_refinement = struct
 
   let strip_cast (expr : Cmm.expression) =
     match[@warning "-4"] expr with
-    | Cop (Creinterpret_cast Int_of_value, [arg], _) -> arg
+    | Cop (Creinterpret_cast Int64_of_value, [arg], _) -> arg
     | _ -> expr
 
   let bind_params env params =
@@ -1581,7 +1581,7 @@ module Cast_refinement = struct
       in
       let ty = Option.bind defining_ty (fun _ -> body_ty) in
       match[@warning "-4"] original_body, body with
-      | Cop (Creinterpret_cast Int_of_value, _, _), Cvar body_var
+      | Cop (Creinterpret_cast Int64_of_value, _, _), Cvar body_var
         when Backend_var.same body_var (Backend_var.With_provenance.var var) ->
         defining_expr, ty
       | _, _ -> Clet (var, defining_expr, body), ty)
@@ -1606,7 +1606,8 @@ module Cast_refinement = struct
       in
       let e : Cmm.expression = Cop (op, args, dbg) in
       match[@warning "-4"] op, args, tys with
-      | Creinterpret_cast Int_of_value, [arg], [ty] when is_component Int ty ->
+      | Creinterpret_cast Int64_of_value, [arg], [ty]
+        when is_component Int ty ->
         arg, ty
       | _, _, _ when not (List.for_all Option.is_some tys) -> e, None
       | ( ( Craise _
