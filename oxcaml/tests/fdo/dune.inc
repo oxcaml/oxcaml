@@ -493,45 +493,40 @@
     (with-stderr-to
      metadata.actions.cmx.dump
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names
-      -fdo-metadata-dropped-counters -dlinear -color never -o
-      metadata/actions.cmx actions.ml)))
+      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -dlinear -color
+      never -o metadata/actions.cmx actions.ml)))
    (setenv
     OCAMLPARAM
     ""
     (with-stderr-to
      metadata.linear.cmx.dump
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names
-      -fdo-metadata-dropped-counters -dlinear -color never -o
-      metadata/linear.cmx linear.ml)))
+      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -dlinear -color
+      never -o metadata/linear.cmx linear.ml)))
    (setenv
     OCAMLPARAM
     ""
     (with-stderr-to
      metadata.cfg.cmx.dump
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names
-      -fdo-metadata-dropped-counters -dlinear -color never -o metadata/cfg.cmx
-      cfg.ml)))
+      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -dlinear -color
+      never -o metadata/cfg.cmx cfg.ml)))
    (setenv
     OCAMLPARAM
     ""
     (with-stderr-to
      metadata.to_cmm.cmx.dump
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names
-      -fdo-metadata-dropped-counters -dlinear -color never -o
-      metadata/to_cmm.cmx to_cmm.ml)))
+      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -dlinear -color
+      never -o metadata/to_cmm.cmx to_cmm.ml)))
    (setenv
     OCAMLPARAM
     ""
     (with-stderr-to
      metadata.simplify.cmx.dump
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names
-      -fdo-metadata-dropped-counters -dlinear -color never -o
-      metadata/simplify.cmx simplify.ml)))
+      -no-cfg-stack-checks -O3 -fdo-metadata -fdo-metadata-names -dlinear -color
+      never -o metadata/simplify.cmx simplify.ml)))
    (with-stdout-to
     metadata.output.corrected
     (progn

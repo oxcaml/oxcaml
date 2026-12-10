@@ -65,6 +65,3 @@ bodies:
   "Actions.jump_table":0 fd9e26a2
   "Actions.raise_exit":0 df8f4eeb
   "Actions.side":0 00000000
-dropped:
-  self_tail_call_to_jump: "Actions.count_down":0:fcdba42a:6:call
-  inlined_call: "Actions.inlined":0 <- "Actions.inlines":0:915a3e01:0:call

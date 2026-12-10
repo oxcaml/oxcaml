@@ -195,17 +195,8 @@ let read_fragment metadata ~debug_str ~body_hashes ~names pos =
       let hash = Reader.hash r in
       let offset = Int32.to_int (Reader.u32 r) land 0xffff_ffff in
       add_first names hash (debug_string ~debug_str offset));
-  let dropped =
-    Reader.list r ~f:(fun r ->
-        let reason =
-          match Fdo_dropped_counters.Reason.of_int (Reader.byte r) with
-          | Some reason -> reason
-          | None -> fail "invalid reason of a dropped counter"
-        in
-        reason, read_hashes r)
-  in
   if not (Reader.at_end r) then fail "trailing bytes in a fragment";
-  (functions, dropped), limit
+  functions, limit
 
 let parse ~metadata ~debug_str : t =
   let body_hashes = Hash.Tbl.create 256 and names = Hash.Tbl.create 256 in
@@ -218,11 +209,7 @@ let parse ~metadata ~debug_str : t =
       0
     |> List.of_seq
   in
-  { functions = List.concat_map fst fragments;
-    body_hashes;
-    names;
-    dropped = List.concat_map snd fragments
-  }
+  { functions = List.concat_map Fun.id fragments; body_hashes; names }
 
 let name (t : t) hash =
   match Hash.Tbl.find_opt t.names hash with
@@ -267,11 +254,4 @@ let print ppf (t : t) =
     t.body_hashes []
   |> List.sort (fun (a, _) (b, _) -> String.compare a b)
   |> List.iter (fun (name, body_hash) ->
-      Format.fprintf ppf "  %s %a@." name Fdo_counter.Body_hash.print body_hash);
-  Format.fprintf ppf "dropped:@.";
-  List.iter
-    (fun (reason, counter) ->
-      Format.fprintf ppf "  %s: %s@."
-        (Fdo_dropped_counters.Reason.to_string reason)
-        (counter_to_string t counter))
-    t.dropped
+      Format.fprintf ppf "  %s %a@." name Fdo_counter.Body_hash.print body_hash)

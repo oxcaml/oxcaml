@@ -45,6 +45,6 @@ val name : t -> Fdo_counter.Position_hash.t -> string
 (** As [Fdo_counter.to_string] prints the counter, if it has names. *)
 val counter_to_string : t -> Fdo_counter.Hashed.t -> string
 
-(** Prints the decoded metadata (entries, body hashes, and dropped counters),
-    omitting addresses and offsets so the output is layout-independent. *)
+(** Prints the decoded metadata (entries and body hashes), omitting addresses
+    and offsets so the output is layout-independent. *)
 val print : Format.formatter -> t -> unit

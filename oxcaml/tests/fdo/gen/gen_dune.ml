@@ -293,11 +293,7 @@ let metadata name ~sources ~print =
     (List.map
        (fun source ->
          compile ~output:(cmx source) ~dump:true
-           [ "-O3";
-             "-fdo-metadata";
-             "-fdo-metadata-names";
-             "-fdo-metadata-dropped-counters";
-             "-dlinear" ]
+           ["-O3"; "-fdo-metadata"; "-fdo-metadata-names"; "-dlinear"]
            source)
        sources)
     (List.concat_map
@@ -378,12 +374,11 @@ let tests =
           "_o3_merge_blocks", ["-O3"; "-cfg-merge-blocks"; "-fdo-metadata"] ]
       ~sources:
         ["linear.ml"; "cfg.ml"; "to_cmm.ml"; "to_cmm_reaper.ml"; "simplify.ml"]
-      ~stages:
-        ["cmm", ["-dcmm"]; "linear", ["-dlinear"; "-dfdo-dropped-counters"]]
-      (fun ~dump _ -> [check (dump "cmm") (dump "linear")]);
+      ~stages:["cmm", ["-dcmm"]; "linear", ["-dlinear"]]
+      (fun ~dump _ -> [compare_sets (dump "cmm") (dump "linear")]);
     (* The decoded metadata has every counter that reaches Linear, except those
-       dropped by peephole optimization. That of [actions.ml], which has every
-       action, is printed. *)
+       of the instructions that peephole optimization deletes. That of
+       [actions.ml], which has every action, is printed. *)
     metadata "metadata"
       ~sources:["actions.ml"; "linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
       ~print:["actions.ml"];
