@@ -12,7 +12,7 @@ Entry point: 0
   v7 = code(v8, v9){2 ()} [hint:(int)->int]
   v18 = code(v19, v20){5 ()} [hint:(int)->int]
   v16 = code(v26, v27){8 ()} [hint:(int)->int]
-  v33 = code(v35, v34, v36){11 ()} [hint:(int,int)->value never_inline]
+  v33 = code(v35, v34, v36){11 ()} [export:camlClosure_slot_offsets_dense__make_0_4_code] [hint:(int,int)->value never_inline]
   v40 = set_of_closures{fun@0/2 = v33}
   v41 = "caml_register_symbol"("Closure_slot_offsets_dense", "camlClosure_slot_offsets_dense__make_2", v40) 
   v43 = CONST{20}

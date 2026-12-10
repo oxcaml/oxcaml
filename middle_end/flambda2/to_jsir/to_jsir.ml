@@ -66,7 +66,7 @@ let apply_fn ~res ~f ~args ~exact ~(yielding : Apply_expr.Yielding.t) =
 
 let apply_code ~env ~res ~code_id ~closure ~args =
   let ({ code_var; arity; loc = _ } : To_jsir_result.code), res =
-    To_jsir_env.get_code_exn env ~res code_id
+    To_jsir_env.get_or_declare_code_exn env ~res code_id
   in
   if List.compare_length_with args arity <> 0
   then
@@ -93,13 +93,6 @@ let apply_code_directly ~env ~res ~code_id ~callee ~args =
   let closure, res = closure_of_direct_call ~env ~res ~code_id ~callee in
   apply_code ~env ~res ~code_id ~closure ~args
 
-(* Cross-unit direct calls with a callee go through the closure when possible so
-   the defining unit does not have to export the code. *)
-let is_called_as_code ~env code_id =
-  Current_unit.is_current (Code_id.get_compilation_unit code_id)
-  || To_jsir_env.closures_cannot_be_applied
-       (To_jsir_env.code_metadata_exn env code_id)
-
 let apply_callee ~env ~res ~callee ~args
     ~(function_call : Call_kind.Function_call.t) ~yielding =
   let apply_closure ~exact =
@@ -107,9 +100,9 @@ let apply_callee ~env ~res ~callee ~args
     apply_fn ~res ~f ~args ~exact ~yielding
   in
   match function_call, Clflags.jsir_target_exn () with
-  | Direct code_id, Wasm when is_called_as_code ~env code_id ->
+  | Direct code_id, Wasm ->
     apply_code_directly ~env ~res ~code_id ~callee:(Some callee) ~args
-  | (Direct _ | Indirect_known_arity _), (Js | Wasm) ->
+  | Direct _, Js | Indirect_known_arity _, (Js | Wasm) ->
     apply_closure ~exact:true
   | Indirect_unknown_arity, (Js | Wasm) -> apply_closure ~exact:false
 
@@ -127,15 +120,7 @@ let apply_direct_without_callee ~env ~res ~code_id ~args ~yielding =
       To_jsir_env.get_code_id_exn env code_id
     in
     apply_fn ~res ~f:closure ~args ~exact:true ~yielding
-  | Wasm ->
-    (* A unit inlining this body will also have no callee and must call
-       [code_id] via [Apply_code], so export it. *)
-    let res =
-      if To_jsir_env.in_exported_code env
-      then To_jsir_result.export_code res code_id
-      else res
-    in
-    apply_code_directly ~env ~res ~code_id ~callee:None ~args
+  | Wasm -> apply_code_directly ~env ~res ~code_id ~callee:None ~args
 
 (** For exception continuations with multiple arguments. See comment in
     [let_cont]. *)

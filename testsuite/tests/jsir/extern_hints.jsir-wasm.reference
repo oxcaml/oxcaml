@@ -136,28 +136,28 @@ Entry point: 0
   v134 = CONST{158}
   v132 = imm{tag=0; 0 = v5; 1 = v134; 2 = v133}
   v135 = imm{tag=0; 0 = v10; 1 = v132}
-  v136 = code(v137, v138){1 ()} [hint:(int)->int never_inline]
+  v136 = code(v137, v138){1 ()} [export:camlExtern_hints__string_loads_0_8_code] [hint:(int)->int never_inline]
   v201 = set_of_closures{fun@0/1 = v136}
   v202 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__string_loads_83", v201) 
-  v203 = code(v204, v205){26 ()} [hint:(int)->int never_inline]
+  v203 = code(v204, v205){26 ()} [export:camlExtern_hints__bytes_accesses_1_9_code] [hint:(int)->int never_inline]
   v292 = set_of_closures{fun@0/1 = v203}
   v293 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__bytes_accesses_84", v292) 
-  v294 = code(v295, v296){60 ()} [hint:(int)->int never_inline]
+  v294 = code(v295, v296){60 ()} [export:camlExtern_hints__bigstring_accesses_2_10_code] [hint:(int)->int never_inline]
   v442 = set_of_closures{fun@0/1 = v294}
   v443 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__bigstring_accesses_85", v442) 
-  v444 = code(v445, v446){96 ()} [hint:(int)->int never_inline]
+  v444 = code(v445, v446){96 ()} [export:camlExtern_hints__bigarray_accesses_3_11_code] [hint:(int)->int never_inline]
   v482 = set_of_closures{fun@0/1 = v444}
   v483 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__bigarray_accesses_86", v482) 
-  v484 = code(v485, v486){111 ()} [hint:(int)->int never_inline]
+  v484 = code(v485, v486){111 ()} [export:camlExtern_hints__int64_comparisons_4_12_code] [hint:(int)->int never_inline]
   v494 = set_of_closures{fun@0/1 = v484}
   v495 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__int64_comparisons_87", v494) 
-  v496 = code(v497, v498){124 ()} [hint:(value)->int never_inline]
+  v496 = code(v497, v498){124 ()} [export:camlExtern_hints__generic_length_5_13_code] [hint:(value)->int never_inline]
   v500 = set_of_closures{fun@0/1 = v496}
   v501 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__generic_length_88", v500) 
-  v502 = code(v503, v504){125 ()} [hint:(int)->int never_inline]
+  v502 = code(v503, v504){125 ()} [export:camlExtern_hints__array_lengths_6_14_code] [hint:(int)->int never_inline]
   v520 = set_of_closures{fun@0/1 = v502}
   v521 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__array_lengths_89", v520) 
-  v522 = code(v523, v524){133 ()} [hint:(int)->int never_inline]
+  v522 = code(v523, v524){133 ()} [export:camlExtern_hints__unboxed_externals_7_15_code] [hint:(int)->int never_inline]
   v532 = set_of_closures{fun@0/1 = v522}
   v533 = "caml_register_symbol"("Extern_hints", "camlExtern_hints__unboxed_externals_90", v532) 
   v535 = CONST{0}

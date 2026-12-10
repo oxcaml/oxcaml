@@ -64,14 +64,6 @@ val closure_symbol_locs :
   Set_of_closures.t ->
   Parse_info.t Symbol.Map.t
 
-(** {2 wasm_of_ocaml}
-
-    A set of closures translates to a [Jsir.Set_of_closures] for the first live
-    function slot and a [Jsir.Project_function_slot] for each remaining live
-    one. Live slots with deleted code use [To_jsir_result.invalid_code_var]
-    because projections from them may still exist; dead function slots bind to
-    0, and dead value slots are omitted. *)
-
 val dynamic_explicit_set_of_closures :
   env:To_jsir_env.t ->
   res:To_jsir_result.t ->

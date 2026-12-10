@@ -12,23 +12,23 @@ Entry point: 0
 ==== 1 (v4) ====
   v6 = imm{tag=248; 0 = v2; 1 = v4}
   v7 = "caml_register_symbol"("Events", "camlEvents__E_3", v6) 
-  v8{arith_0} = code(v9{x}, v10){2 ()} [hint:(int)->float never_inline]
+  v8{arith_0} = code(v9{x}, v10){2 ()} [export:camlEvents__arith_0_7_code] [hint:(int)->float never_inline]
   v14{arith} = set_of_closures{fun@0/1 = v8{arith_0}}
   event events.ml:21:56
   v15 = "caml_register_symbol"("Events", "camlEvents__arith_4", v14{arith}) 
-  v16{non_tail_1} = code(v18{f}, v17{x}, v19){3 ()} [hint:(value,value)->int never_inline]
+  v16{non_tail_1} = code(v18{f}, v17{x}, v19){3 ()} [export:camlEvents__non_tail_1_8_code] [hint:(value,value)->int never_inline]
   v23{non_tail} = set_of_closures{fun@0/2 = v16{non_tail_1}}
   event events.ml:24:41
   v24 = "caml_register_symbol"("Events", "camlEvents__non_tail_5", v23{non_tail}) 
-  v25{tail_2} = code(v27{f}, v26{x}, v28){5 ()} [hint:(value,value)->value never_inline]
+  v25{tail_2} = code(v27{f}, v26{x}, v28){5 ()} [export:camlEvents__tail_2_9_code] [hint:(value,value)->value never_inline]
   v30{tail} = set_of_closures{fun@0/2 = v25{tail_2}}
   event events.ml:27:33
   v31 = "caml_register_symbol"("Events", "camlEvents__tail_6", v30{tail}) 
-  v32{c_call_3} = code(v33{param}, v34){6 ()} [hint:(int)->value never_inline]
+  v32{c_call_3} = code(v33{param}, v34){6 ()} [export:camlEvents__c_call_3_10_code] [hint:(int)->value never_inline]
   v36{c_call} = set_of_closures{fun@0/1 = v32{c_call_3}}
   event events.ml:30:48
   v37 = "caml_register_symbol"("Events", "camlEvents__c_call_7", v36{c_call}) 
-  v38{raise_e_4} = code(v39{x}, v40){7 ()} [hint:(int)->int never_inline]
+  v38{raise_e_4} = code(v39{x}, v40){7 ()} [export:camlEvents__raise_e_4_11_code] [hint:(int)->int never_inline]
   v43{raise_e} = set_of_closures{fun@0/1 = v38{raise_e_4}}
   event events.ml:33:67
   v44 = "caml_register_symbol"("Events", "camlEvents__raise_e_8", v43{raise_e}) 

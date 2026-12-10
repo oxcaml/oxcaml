@@ -437,8 +437,6 @@ let code ~env ~res ~translate_body ~code_id code =
       in
       env, res)
 
-(* Mirror [To_jsir_set_of_closures.name_closure] for code variables under
-   [-g]. *)
 let name_code code_id code_var =
   if Flambda_features.debug ()
   then
@@ -454,13 +452,6 @@ let define_explicit_code ~res code_id code =
   in
   let res = To_jsir_result.define_code_exn res code_id in
   name_code code_id jsir_code.code_var;
-  (* Other units must call this code via [Apply_code] (see
-     [To_jsir.is_called_as_code]), so export it. *)
-  let res =
-    if To_jsir_env.closures_cannot_be_applied (Code0.code_metadata code)
-    then To_jsir_result.export_code res code_id
-    else res
-  in
   res, jsir_code
 
 let explicit_code_params ~env ~code_id ~arity bound_params ~my_closure
@@ -483,7 +474,8 @@ let explicit_code_params ~env ~code_id ~arity bound_params ~my_closure
   in
   params, closure, env_with_params
 
-let start_explicit_code_body ~res code ~code_var ~loc ~params ~closure =
+let start_explicit_code_body ~res ~code_id code ~code_var ~loc ~params ~closure
+    =
   let hint = To_jsir_shared.closure_hint (Code0.code_metadata code) ~params in
   let res, addr = To_jsir_result.reserve_address res in
   let expr : Jsir.expr =
@@ -492,9 +484,7 @@ let start_explicit_code_body ~res code ~code_var ~loc ~params ~closure =
         cont = addr, [];
         hint;
         loc;
-        (* Patched by [To_jsir_result.to_program_exn] once all exports are
-           known. *)
-        export = None
+        export = To_jsir_result.code_export res code_id
       }
   in
   let res = To_jsir_result.add_instr_exn res (Let (code_var, expr)) in
@@ -523,16 +513,12 @@ let explicit_code ~env ~res ~translate_body ~code_id code =
           ~is_my_closure_used:(Code0.is_my_closure_used code)
       in
       let res =
-        start_explicit_code_body ~res code ~code_var ~loc ~params ~closure
+        start_explicit_code_body ~res ~code_id code ~code_var ~loc ~params
+          ~closure
       in
       let env_with_params =
         To_jsir_env.enter_function_body env_with_params ~return_continuation
           ~exn_continuation
-      in
-      let env_with_params =
-        if To_jsir_env.is_code_body_exported env ~res code_id
-        then To_jsir_env.enter_exported_code env_with_params
-        else env_with_params
       in
       let _env_with_params, res =
         (* Throw away the environment after translating the body *)

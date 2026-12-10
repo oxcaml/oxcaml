@@ -1,34 +1,34 @@
 Entry point: 0
 
 ==== 0 () ====
-  v1 = code(v2, v3){1 ()} [hint:(int)->int]
-  v7 = code(v8, v9){2 ()} [hint:(int)->int never_inline]
+  v1 = code(v2, v3){1 ()} [export:camlUnyielding__partial_add_9_9_code] [hint:(int)->int]
+  v7 = code(v8, v9){2 ()} [export:camlUnyielding__f_0_12_code] [hint:(int)->int never_inline]
   v11 = set_of_closures{fun@0/1 = v7}
   v12 = "caml_register_symbol"("Unyielding", "camlUnyielding__f_1", v11) 
-  v13 = code(v14, v15){3 ()} [hint:(int)->int never_inline]
+  v13 = code(v14, v15){3 ()} [export:camlUnyielding__call_unyielding_1_13_code] [hint:(int)->int never_inline]
   v20 = set_of_closures{fun@0/1 = v13}
   v21 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_unyielding_2", v20) 
-  v22 = code(v23, v24){5 ()} [hint:(value)->int never_inline]
+  v22 = code(v23, v24){5 ()} [export:camlUnyielding__call_yielding_2_14_code] [hint:(value)->int never_inline]
   v29 = set_of_closures{fun@0/1 = v22}
   v30 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_yielding_3", v29) 
   v31 = code(v32, v33){7 ()} [hint:(int)->int]
   v35 = set_of_closures{fun@0/1 = v31}
-  v36 = code(v37, v38){8 ()} [hint:(int)->int never_inline]
+  v36 = code(v37, v38){8 ()} [export:camlUnyielding__call_with_unyielding_arg_3_15_code] [hint:(int)->int never_inline]
   v40 = set_of_closures{fun@0/1 = v36}
   v41 = "caml_register_symbol"("Unyielding", "camlUnyielding__call_with_unyielding_arg_4", v40) 
   v42 = code(v43, v44){9 ()} [hint:(int)->int]
-  v47 = code(v48, v49){10 ()} [hint:(int)->value never_inline]
+  v47 = code(v48, v49){10 ()} [export:camlUnyielding__curried_5_17_code] [hint:(int)->value never_inline]
   v51 = set_of_closures{fun@0/1 = v47}
   v52 = "caml_register_symbol"("Unyielding", "camlUnyielding__curried_6", v51) 
-  v53 = code(v54, v55){11 ()} [hint:(int)->int never_inline]
+  v53 = code(v54, v55){11 ()} [export:camlUnyielding__over_app_7_19_code] [hint:(int)->int never_inline]
   v61 = set_of_closures{fun@0/1 = v53}
   v62 = "caml_register_symbol"("Unyielding", "camlUnyielding__over_app_7", v61) 
-  v63 = code(v65, v64, v66){13 ()} [hint:(int,int)->int never_inline]
+  v63 = code(v65, v64, v66){13 ()} [export:camlUnyielding__add_8_20_code] [hint:(int,int)->int never_inline]
   v68 = set_of_closures{fun@0/2 = v63}
   v69 = "caml_register_symbol"("Unyielding", "camlUnyielding__add_8", v68) 
   v70 = set_of_closures{fun@0/1 = v1; 1 = v68}
   v71 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_add_9", v70) 
-  v72 = code(v73, v74){14 ()} [hint:(int)->int never_inline]
+  v72 = code(v73, v74){14 ()} [export:camlUnyielding__partial_app_10_21_code] [hint:(int)->int never_inline]
   v78 = set_of_closures{fun@0/1 = v72}
   v79 = "caml_register_symbol"("Unyielding", "camlUnyielding__partial_app_10", v78) 
   v81 = CONST{0}

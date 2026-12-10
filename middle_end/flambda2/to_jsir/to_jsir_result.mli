@@ -119,31 +119,23 @@ val register_symbol : t -> ?loc:Parse_info.t -> Symbol.t -> Jsir.Var.t -> t
     compilation unit of the symbol is recorded as an import. *)
 val external_symbol_var : t -> Symbol.t -> t * Jsir.Var.t
 
-(** Whether [code_id] is in [reachable_names] (its metadata is in [.cmx] and
-    other units may refer to it). *)
-val is_code_reachable : t -> Code_id.t -> bool
-
-(** Mark [code_id] so [to_program_exn] exports its [Jsir.Code] under its linkage
-    name (matching [Jsir.External_code]). No-op for external code or code not in
-    [reachable_names]. *)
-val export_code : t -> Code_id.t -> t
+(** [code_export t code_id] returns the linkage name for [code_id] if [code_id]
+    is in [reachable_names], and otherwise returns [None]. *)
+val code_export : t -> Code_id.t -> string option
 
 type code =
   { code_var : Jsir.Var.t;
-        (** Bound to [Jsir.Code] for this unit, or [Jsir.External_code] for
-            another unit. *)
-    arity : int;  (** Number of parameters, excluding the closure. *)
+    arity : int;  (** Excludes the extra closure parameter. *)
     loc : Parse_info.t option
-        (** Source location for the closures of this code. *)
   }
 
 val find_code : t -> Code_id.t -> code option
 
 (** Declare a fresh code variable for an undeclared code ID (raises if already
-    declared). Current-unit code may be declared before its [Jsir.Code] is bound
-    and confirmed with [define_code_exn]. External code binds a
-    [Jsir.External_code] in the entry prelude and records the unit as an import.
-*)
+    declared). Code within this compilation unit may be declared before its
+    [Jsir.Code] is bound and then later defined with [define_code_exn]. For
+    external code, we bind a [Jsir.External_code] in the entry prelude and
+    record the unit as an import. *)
 val declare_code :
   t -> Code_id.t -> arity:int -> loc:Parse_info.t option -> t * code
 
@@ -151,10 +143,8 @@ val declare_code :
     undeclared, external, or already defined. *)
 val define_code_exn : t -> Code_id.t -> t
 
-(** A wasm_of_ocaml code variable of [arity] parameters (excluding the closure)
-    that raises when called, bound once per arity in the entry prelude. Used for
-    closures never called indirectly (deleted code, or code whose arity differs
-    from its function slot). *)
+(** A code variable of [arity] parameters (excluding the closure parameter) that
+    raises when called. *)
 val invalid_code_var : t -> arity:int -> t * Jsir.Var.t
 
 (** Record that [bound_var], a variable created ahead of its definition, refers

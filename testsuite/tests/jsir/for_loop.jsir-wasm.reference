@@ -1,10 +1,10 @@
 Entry point: 0
 
 ==== 0 () ====
-  v1 = code(v2, v3){1 ()} [hint:(int)->int never_inline]
+  v1 = code(v2, v3){1 ()} [export:camlFor_loop__sum_up_0_2_code] [hint:(int)->int never_inline]
   v13 = set_of_closures{fun@0/1 = v1}
   v14 = "caml_register_symbol"("For_loop", "camlFor_loop__sum_up_1", v13) 
-  v15 = code(v16, v17){7 ()} [hint:(int)->int never_inline]
+  v15 = code(v16, v17){7 ()} [export:camlFor_loop__sum_down_1_3_code] [hint:(int)->int never_inline]
   v26 = set_of_closures{fun@0/1 = v15}
   v27 = "caml_register_symbol"("For_loop", "camlFor_loop__sum_down_2", v26) 
   v28 = imm{tag=0; 0 = v13; 1 = v26}
