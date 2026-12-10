@@ -3792,13 +3792,22 @@ module Generate (Target : Target_sig.S) = struct
     let collect i =
       match i with
       | Let (c, Code { params; export; _ }) ->
-          if List.is_empty params
-          then failwith (Format.asprintf "Code %a has no closure parameter." Var.print c);
-          Var.Hashtbl.replace
-            codes
-            c
-            (Local_code { arity = List.length params - 1; export });
-          Option.iter export ~f:(fun name -> String.Hashtbl.replace exported_codes name c)
+          let arity = List.length params - 1 in
+          if arity < 1
+          then
+            failwith
+              (Format.asprintf
+                 "Code %a has arity %d; it must take a parameter besides its closure."
+                 Var.print
+                 c
+                 arity);
+          Var.Hashtbl.replace codes c (Local_code { arity; export });
+          Option.iter export ~f:(fun name ->
+              if String.Hashtbl.mem exported_codes name
+              then
+                failwith
+                  (Format.asprintf "Code %a: export %S is defined twice." Var.print c name);
+              String.Hashtbl.replace exported_codes name c)
       | Let (c, External_code { name; arity }) ->
           Var.Hashtbl.replace codes c (Imported_code { name; arity })
       | _ -> ()
