@@ -1166,7 +1166,9 @@ let dynamic_pat_mode pat_mode =
   in
   {pat_mode with mode}
 
-let allocations : Locality.r list ref = Local_store.s_ref []
+type allocation = Locality.r
+
+let allocations : allocation list ref = Local_store.s_ref []
 
 let reset_allocations () = allocations := []
 
