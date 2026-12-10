@@ -23,6 +23,8 @@ Interfaces imported:
 	00000000000000000000000000000000	CamlinternalFormatBasics
 	00000000000000000000000000000000	Basic__
 	00000000000000000000000000000000	Basic
+Interfaces exported:
+	Main__
 Globals in scope:
 File main/main.cmx
 Name: Main

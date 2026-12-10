@@ -66,11 +66,17 @@ type additional_action_config =
       variable nodes. Substitution already duplicates non-variable nodes;
       refer to the comment at the top of [subst.mli].
    *)
-   | Prepare_for_saving
+   | Prepare_for_saving of
+       { referenced_units : Compilation_unit.Name.Set.t ref }
    (* [Prepare_for_saving] performs all actions associated with
       [Duplicate_variables] and additionally prepares layouts for saving by
       commoning them up, truncating their histories, and performing
       a check that all unconstrained layouts have been defaulted to value.
+
+      It also adds to [referenced_units] the compilation units that the
+      substituted paths refer to. A reference to an instance counts as a
+      reference to the instantiated unit and, recursively, to the parameters
+      and arguments of the instance.
    *)
 
 (* Sets the additional action that runs along with any substitution.
