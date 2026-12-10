@@ -155,7 +155,8 @@ function caml_deepen_idx_bytecode(idx_prefix, idx_suffix) {
 //If: oxcaml
 function caml_idx_array_advance_bytecode(idx, n) {
   var depth = idx.length - 1;
-  // An index without positions becomes an invalid index.
+  // Indices into arrays always have at least one position. Advancing an index
+  // with no positions is invalid, so we return an invalid index.
   if (depth <= 0) {
     var invalid = new Array(2);
     invalid[0] = 1;

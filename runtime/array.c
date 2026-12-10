@@ -1274,7 +1274,8 @@ CAMLprim value caml_idx_array_advance_bytecode(value idx, value n)
   CAMLparam2 (idx, n);
   CAMLlocal1 (res);
   mlsize_t depth = Wosize_val(idx);
-  // return an invalid index if [idx] has no positions
+  // Indices into arrays always have at least one position. Advancing an index
+  // with no positions is invalid, so we return an invalid index.
   if (depth == 0) {
     res = caml_alloc_small(1, 1);
     Field(res, 0) = Val_long(1);

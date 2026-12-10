@@ -562,7 +562,9 @@
          (i32.sub (array.len (local.get $idx_block)) (i32.const 1)))
       (if (i32.le_s (local.get $depth) (i32.const 0))
          (then
-            ;; An index without positions becomes the invalid index [1; 1]
+            ;; Indices into arrays always have at least one position. Advancing
+            ;; an index with no positions is invalid, so we return an invalid
+            ;; index.
             (return
                (array.new $block (ref.i31 (i32.const 1)) (i32.const 2)))))
       (local.set $result
