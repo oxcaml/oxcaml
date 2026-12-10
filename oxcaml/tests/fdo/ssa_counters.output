@@ -12,7 +12,6 @@ integer comparison:
 ("Test.f":0:00000001:1:branch)
   cfg:
     100: if < s 0 goto 101 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 102 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 102 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -32,7 +31,6 @@ float comparison:
 ("Test.f":0:00000001:1:branch)
   cfg:
     103: if < goto 105 fdo_annotation("Test.f":0:00000001:2:branch); if = goto 104 fdo_annotation("Test.f":0:00000001:1:branch); if > goto 104 fdo_annotation("Test.f":0:00000001:1:branch); else goto 104 fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -52,7 +50,6 @@ truth test:
 ("Test.f":0:00000001:1:branch)
   cfg:
     106: if true goto 107 fdo_annotation("Test.f":0:00000001:1:branch); else goto 108 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -72,7 +69,6 @@ odd test:
 ("Test.f":0:00000001:1:branch)
   cfg:
     109: if even goto 111 fdo_annotation("Test.f":0:00000001:2:branch); else goto 110 fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -92,7 +88,6 @@ parity test:
 ("Test.f":0:00000001:2:branch)
   cfg:
     112: if even goto 113 fdo_annotation("Test.f":0:00000001:1:branch); else goto 114 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -117,7 +112,6 @@ case 3: fdo_annotation("Test.f":0:00000001:2:branch) 7)
 ("Test.f":0:00000001:2:branch)
   cfg:
     115: switch; case 0: goto 116 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 117 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 116 fdo_annotation("Test.f":0:00000001:0:branch); case 3: goto 118 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -143,7 +137,6 @@ calls:
            goto 120
     120: call  callsite_counter("Test.f":0:00000001:1:call); 
            goto 121
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -174,7 +167,6 @@ tail calls:
     122: if < s 0 goto 123 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 124 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 124 fdo_annotation("Test.f":0:00000001:2:branch)
     123: tailcall "h"  callsite_counter("Test.f":0:00000001:0:call)
     124: tailcall  callsite_counter("Test.f":0:00000001:1:call)
-  dropped:
   ssa, lost:
   ssa, added:
   cfg, lost:
@@ -197,9 +189,8 @@ self tail call:
 ("Test.f":0:00000001:1:branch)
   cfg:
     125: if < s 0 goto 126 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 127 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 127 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped: "Test.f":0:00000001:0:call
-  ssa, lost:
+  ssa, lost: "Test.f":0:00000001:0:call
   ssa, added:
-  cfg, lost:
+  cfg, lost: "Test.f":0:00000001:0:call
   cfg, added:
 

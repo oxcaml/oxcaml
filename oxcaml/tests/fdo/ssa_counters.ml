@@ -1,9 +1,9 @@
 (* The counters through the SSA pipeline: [Ssa_of_cmm] puts those of the Cmm on
    the targets of switches and on calls, [Ssa_tail_call] and [Ssa_simplify] keep
    them with their edges and calls (except that of a self tail call, which
-   becomes a jump and is dropped, see [Fdo_dropped_counters]), and [Cfg_of_ssa]
-   puts them on the Cfg. Each case prints the terminators with counters after
-   each pass, and checks that no counter is lost or added. *)
+   becomes a jump and is lost), and [Cfg_of_ssa] puts them on the Cfg. Each case
+   prints the terminators with counters after each pass, and checks that no
+   counter is lost or added. *)
 
 let () =
   Env.set_current_unit
@@ -170,7 +170,6 @@ let test name ?(arg_type = Cmm.typ_int) ~args body =
     }
   in
   let in_cmm = entry_counter :: cmm_counters body in
-  Fdo_dropped_counters.reset ();
   Reg.clear_relocatable_regs ();
   let ppf_dump = Format.err_formatter in
   let of_cmm = Ssa_of_cmm.convert ~ppf_dump fundecl ~keep_unused_ops:true in
@@ -182,18 +181,13 @@ let test name ?(arg_type = Cmm.typ_int) ~args body =
       (Cfg_of_ssa.convert ~future_funcnames:Misc.Stdlib.String.Set.empty
          simplified)
   in
-  let dropped =
-    Fdo_dropped_counters.registered ()
-    |> Fdo_dropped_counters.to_list |> List.map fst
-  in
   Format.printf "%s:@.%a@." name Printcmm.expression body;
   print_ssa "Ssa_of_cmm" of_cmm;
   print_ssa "Ssa_tail_call" tail_calls;
   print_ssa "Ssa_simplify" simplified;
   print_cfg cfg;
-  print_counters "dropped" dropped;
   let check title counters =
-    print_counters (title ^ ", lost") (only_in in_cmm (counters @ dropped));
+    print_counters (title ^ ", lost") (only_in in_cmm counters);
     print_counters (title ^ ", added") (only_in counters in_cmm)
   in
   check "ssa" (ssa_counters simplified);
@@ -254,7 +248,7 @@ let () =
         ~ifso:(direct_call 0 "h" [x])
         ~ifnot:(apply 1 [g; x])
     | _ -> assert false);
-  (* A self tail call becomes a jump, which drops its counter. *)
+  (* A self tail call becomes a jump, which loses its counter. *)
   test "self tail call" ~args:["x"] (function
     | [x] ->
       if_

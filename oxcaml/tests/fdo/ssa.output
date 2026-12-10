@@ -32,8 +32,6 @@ ssa_ssa/cfg.cmx.dump:
   branch: "Cfg.compare":0:16665463:2:branch
   call: "Cfg.compare":0:16665463:6:call
   call: "Cfg.compare":0:16665463:7:call
-dropped in ssa_ssa/cfg.cmx.dump:
-  ssa_self_tail_call_to_jump: "Cfg.count_down":0:9e768388:6:call
 only in ssa_cmm/cfg.cmx.dump:
   "Cfg.count_down":0:9e768388:6:call
 only in ssa_cfg/cfg.cmx.dump:

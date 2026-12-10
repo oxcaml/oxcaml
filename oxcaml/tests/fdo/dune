@@ -601,7 +601,6 @@
      -use-ssa
      -fdo-counters
      -dssa
-     -dfdo-dropped-counters
      -dump-into-file
      -color
      never
@@ -677,7 +676,6 @@
       ssa_cmm/cfg.cmx.dump
       ssa_ssa/cfg.cmx.dump)
      (run ./fdo_annotations.exe list ssa_ssa/cfg.cmx.dump)
-     (run ./fdo_annotations.exe dropped ssa_ssa/cfg.cmx.dump)
      (run
       ./fdo_annotations.exe
       compare-sets
