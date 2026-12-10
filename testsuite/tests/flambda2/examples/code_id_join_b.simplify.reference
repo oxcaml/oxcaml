@@ -2,7 +2,7 @@ let $const_block_10 = Block 0 (2, 0) in
 let $const_block_11 = Block 0 (1, $const_block_10) in
 let $const_block_12 = Block 0 (0, $const_block_11) in
 goto `self` ($const_block_12)
-  where rec `self` (param : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+  where rec `self` (param : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
     let prim = %is_int (param) in
     (switch prim
        | 0 -> k1

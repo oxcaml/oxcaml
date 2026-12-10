@@ -102,6 +102,7 @@ let make_boxed_const_int (i, m) : static_data =
 %token PIPE [@symbol "|"]
 %token RBRACE [@symbol "}"]
 %token RBRACK [@symbol "]"]
+%token QMARK [@symbol "?"]
 %token RBRACKPIPE [@symbol "|]"]
 %token RPAREN [@symbol ")"]
 %token SEMICOLON [@symbol ";"]
@@ -462,9 +463,13 @@ kind:
 *)
 kind_with_subkind:
   | nnk = naked_number_kind { Naked_number nnk }
-  | subkind = subkind { Value subkind }
+  | subkind = subkind; nullable = nullable { Value (subkind, nullable) }
   | KWD_REGION { Region }
   | KWD_REC_INFO { Rec_info }
+;
+nullable:
+  | { Non_nullable }
+  | QMARK { Nullable }
 ;
 kinds_with_subkinds :
   | KWD_UNIT { [] }
