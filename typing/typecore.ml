@@ -1411,14 +1411,13 @@ let int_constant_of_string (literal_type : int_literal_type) i : _ result =
   in
   try
     match literal_type with
-    | Int8 when not (Language_extension.is_enabled Small_numbers) ->
+    | Int8 | Uint8_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int8_literal i)
-    | Int8_u | Uint8_u when not (Language_extension.is_enabled Small_numbers) ->
+    | Int8_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int8_literal (Misc.format_as_unboxed_literal i))
-    | Int16 when not (Language_extension.is_enabled Small_numbers) ->
+    | Int16 | Uint16_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int16_literal i)
-    | Int16_u | Uint16_u
-      when not (Language_extension.is_enabled Small_numbers) ->
+    | Int16_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int16_literal (Misc.format_as_unboxed_literal i))
     | Int8 -> Ok (Const_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
     | Int8_u -> Ok (Const_untagged_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
