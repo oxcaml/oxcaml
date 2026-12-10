@@ -385,6 +385,16 @@ module type S = sig
 
   val with_copy_scope : (copy_scope -> 'a) -> 'a
 
+  type packed_var
+
+  val add_to_pool_later : (packed_var -> level:int -> unit) Defined_later.Fun.t
+
+  val var_level : packed_var -> int
+
+  val update_level_var : level:int -> packed_var -> unit
+
+  val generalize_var : current_level:int -> packed_var -> unit
+
   type nonrec allowed = allowed
 
   type nonrec disallowed = disallowed
