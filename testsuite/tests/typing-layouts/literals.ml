@@ -497,7 +497,7 @@ let _ : uint8_u = -1;;
 Line 1, characters 18-20:
 1 | let _ : uint8_u = -1;;
                       ^^
-Error: Found signed literal, but expected a literal of type uint8_u.
+Error: Found signed literal, but expected a literal of type "uint8_u".
 |}]
 
 let _ : uint8_u = -0;;
@@ -505,7 +505,7 @@ let _ : uint8_u = -0;;
 Line 1, characters 18-20:
 1 | let _ : uint8_u = -0;;
                       ^^
-Error: Found signed literal, but expected a literal of type uint8_u.
+Error: Found signed literal, but expected a literal of type "uint8_u".
 |}]
 
 let _ : uint8_u = -0x42;;
@@ -513,7 +513,7 @@ let _ : uint8_u = -0x42;;
 Line 1, characters 18-23:
 1 | let _ : uint8_u = -0x42;;
                       ^^^^^
-Error: Found signed literal, but expected a literal of type uint8_u.
+Error: Found signed literal, but expected a literal of type "uint8_u".
 |}]
 
 let _ : uint16_u = 65535;;
@@ -735,7 +735,7 @@ let invalid_literal x =
 Line 4, characters 4-6:
 4 |   | -1 -> ()
         ^^
-Error: Found signed literal, but expected a literal of type uint16_u.
+Error: Found signed literal, but expected a literal of type "uint16_u".
 |}];;
 
 let f (x : uint8_u) =
