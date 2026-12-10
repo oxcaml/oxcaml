@@ -87,15 +87,14 @@ external magic_unique__contended_portable
   = "%identity"
 
 let[@inline] push t request =
-  let rec loop backoff =
+  let backoff = ref Backoff.default in
+  while
     let before = Atomic.Loc.get [%atomic.loc t.incoming] in
     let after = request :: before in
-    if Atomic.Loc.compare_and_set [%atomic.loc t.incoming] before after then (
-      (* One permit per batch, consumed before the manager takes the list. *)
-      if before == [] then Semaphore.post t.work_available)
-    else loop (Backoff.once backoff)
-  in
-  loop Backoff.default
+    not (Atomic.Loc.compare_and_set [%atomic.loc t.incoming] before after)
+  do
+    backoff := Backoff.once !backoff
+  done
 
 (** Run some function on a new thread. *)
 let thread (Request { action; argument; _ })=
@@ -186,6 +185,8 @@ let spawn_on ~domain:i f a =
   in
   Atomic.Loc.incr [%atomic.loc target_domain.threads];
   push target_domain (Request req);
+  (* We have added incoming work and must wakeup the manager thread. *)
+  Semaphore.post target_domain.work_available;
   Semaphore.wait req.result_ready;
   magic_unique__contended_portable req.spawn_result.portended
 
