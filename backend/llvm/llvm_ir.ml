@@ -113,6 +113,7 @@ module Type = struct
     | Double (* 64 bit *)
     (* Aggregate types *)
     | Struct of t list
+    | Packed_struct of t list
     | Array of
         { num_of_elems : int;
           elem_type : t
@@ -188,6 +189,10 @@ module Type = struct
       fprintf ppf "{ %a }"
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_t)
         typs
+    | Packed_struct typs ->
+      fprintf ppf "<{ %a }>"
+        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") pp_t)
+        typs
     | Array { num_of_elems; elem_type } ->
       fprintf ppf "[ %d x %a ]" num_of_elems pp_t elem_type
     | Vector { num_of_elems; elem_type } ->
@@ -204,7 +209,8 @@ module Type = struct
     | Ptr { addrspace = x }, Ptr { addrspace = y } ->
       Option.equal String.equal x y
     | Float, Float | Double, Double -> true
-    | Struct xs, Struct ys -> List.equal equal xs ys
+    | Struct xs, Struct ys | Packed_struct xs, Packed_struct ys ->
+      List.equal equal xs ys
     | ( Array { num_of_elems = size1; elem_type = typ1 },
         Array { num_of_elems = size2; elem_type = typ2 } ) ->
       size1 = size2 && equal typ1 typ2
@@ -212,13 +218,13 @@ module Type = struct
         Vector { num_of_elems = size2; elem_type = typ2 } ) ->
       size1 = size2 && equal typ1 typ2
     | Label, Label | Token, Token | Metadata, Metadata -> true
-    | ( ( Int _ | Float | Double | Ptr _ | Struct _ | Array _ | Vector _ | Label
-        | Token | Metadata ),
+    | ( ( Int _ | Float | Double | Ptr _ | Struct _ | Packed_struct _ | Array _
+        | Vector _ | Label | Token | Metadata ),
         _ ) ->
       false
 
   let get_struct_elements = function
-    | Struct elems -> Some elems
+    | Struct elems | Packed_struct elems -> Some elems
     | Int _ | Ptr _ | Float | Double | Array _ | Vector _ | Label | Token
     | Metadata ->
       None
@@ -235,25 +241,26 @@ module Type = struct
 
   let elem_type = function
     | Array { elem_type; _ } | Vector { elem_type; _ } -> Some elem_type
-    | Int _ | Ptr _ | Float | Double | Struct _ | Label | Token | Metadata ->
+    | Int _ | Ptr _ | Float | Double | Struct _ | Packed_struct _ | Label
+    | Token | Metadata ->
       None
 
   let is_ptr = function
     | Ptr _ -> true
-    | Int _ | Float | Double | Struct _ | Array _ | Vector _ | Label | Token
-    | Metadata ->
+    | Int _ | Float | Double | Struct _ | Packed_struct _ | Array _ | Vector _
+    | Label | Token | Metadata ->
       false
 
   let is_int = function
     | Int _ -> true
-    | Ptr _ | Float | Double | Struct _ | Array _ | Vector _ | Label | Token
-    | Metadata ->
+    | Ptr _ | Float | Double | Struct _ | Packed_struct _ | Array _ | Vector _
+    | Label | Token | Metadata ->
       false
 
   let is_floating_point = function
     | Float | Double -> true
-    | Ptr _ | Int _ | Struct _ | Array _ | Vector _ | Label | Token | Metadata
-      ->
+    | Ptr _ | Int _ | Struct _ | Packed_struct _ | Array _ | Vector _ | Label
+    | Token | Metadata ->
       false
 
   module Or_void = struct
@@ -322,7 +329,10 @@ module Value = struct
   type contents =
     | Ident of Ident.t
     | Immediate of string
-    | Struct_constant of t list
+    | Struct_constant of
+        { packed : bool;
+          elems : t list
+        }
     | Blockaddress of
         { func : Ident.t;
           block : Ident.t
@@ -359,8 +369,8 @@ module Value = struct
     match typ with
     | Float -> of_float32_bits (Int32.bits_of_float f)
     | Double -> of_float64_bits (Int64.bits_of_float f)
-    | Int _ | Ptr _ | Struct _ | Array _ | Vector _ | Label | Token | Metadata
-      ->
+    | Int _ | Ptr _ | Struct _ | Packed_struct _ | Array _ | Vector _ | Label
+    | Token | Metadata ->
       fail_msg ~name:"Value.of_float"
         "expected type to be a float or double, got %a" Type.pp_t typ
 
@@ -383,8 +393,19 @@ module Value = struct
 
   let imm typ s = typ, Immediate s
 
-  let struct_constant ts =
-    Type.Struct (List.map get_type ts), Struct_constant ts
+  let struct_constant ts : t =
+    ( Struct (List.map get_type ts),
+      Struct_constant { packed = false; elems = ts } )
+
+  let packed_struct_constant ts : t =
+    ( Packed_struct (List.map get_type ts),
+      Struct_constant { packed = true; elems = ts } )
+
+  let symbol_offset symbol offset =
+    ( Type.ptr,
+      Immediate
+        (Format.asprintf "getelementptr (i8, ptr %a, i64 %d)" Ident.pp_t
+           (Ident.global symbol) offset) )
 
   let blockaddress ~func ~block = Type.ptr, Blockaddress { func; block }
 
@@ -393,16 +414,17 @@ module Value = struct
     match contents with
     | Ident ident -> Ident.pp_t ppf ident
     | Immediate s -> fprintf ppf "%s" s
-    | Struct_constant ts ->
-      fprintf ppf "{ ";
+    | Struct_constant { packed; elems } ->
       let pp_elem ppf t =
         match get_contents t with
         | Ident _ | Immediate _ | Blockaddress _ -> pp_t ppf t
         | Struct_constant _ ->
           fail_msg ~name:"Value.pp_value" "struct constants cannot nest"
       in
-      (pp_print_list ~pp_sep:pp_comma pp_elem) ppf ts;
-      fprintf ppf " }"
+      let left, right = if packed then "<{ ", " }>" else "{ ", " }" in
+      fprintf ppf "%s%a%s" left
+        (pp_print_list ~pp_sep:pp_comma pp_elem)
+        elems right
     | Blockaddress { func; block } ->
       fprintf ppf "blockaddress(%a, %a)" Ident.pp_t func Ident.pp_t block
 
@@ -418,6 +440,7 @@ module Fn_attr = struct
     | Noinline
     | Returns_twice
     | Statepoint_id of int
+    | Frame_pointer of bool
 
   let to_string = function
     | Cold -> "cold"
@@ -426,6 +449,8 @@ module Fn_attr = struct
     | Noinline -> "noinline"
     | Returns_twice -> "returns_twice"
     | Statepoint_id i -> Format.sprintf {|"statepoint-id"="%d"|} i
+    | Frame_pointer true -> {|"frame-pointer"="all"|}
+    | Frame_pointer false -> {|"frame-pointer"="none"|}
 
   let pp_t ppf t = Format.pp_print_string ppf (to_string t)
 
@@ -434,7 +459,9 @@ module Fn_attr = struct
   let to_string t = Format.asprintf "%a" pp_t t
 
   let order = function
-    | Cold | Gc_leaf_function | Noinline | Returns_twice | Statepoint_id _ -> 0
+    | Cold | Gc_leaf_function | Noinline | Returns_twice | Statepoint_id _
+    | Frame_pointer _ ->
+      0
     | Gc _ -> 10
   (* [Gc] is not really an attribute, so it must occur after all attributes. It
      is included here because it basically behaves like one. *)
@@ -1172,28 +1199,48 @@ module Fundecl = struct
     && Type.Or_void.equal res res'
 end
 
+module Linkage = struct
+  type t =
+    | Private
+    | External
+
+  let pp_t ppf = function
+    | Private -> Format.pp_print_string ppf "private "
+    | External -> () (* The default *)
+end
+
 module Data = struct
   type t =
-    | Constant of
+    | Global of
         { name : string;
-          value : Value.t; (* CR yusumez: check this is actually a constant? *)
+          value : Value.t;
+          linkage : Linkage.t;
           section : string option;
-          align : int option;
-          private_ : bool
+          align : int option
+        }
+    | Alias of
+        { name : string;
+          linkage : Linkage.t;
+          aliasee : string;
+          offset : int;
+          typ : Type.t
         }
     | External of string
 
-  let constant ?(section = Some ".data") ?(align = Some Arch.size_addr)
-      ?(private_ = false) name value =
-    Constant { name; value; section; align; private_ }
+  let global ~name ~linkage ~section ~align value =
+    Global { name; value; linkage; section; align }
+
+  let alias ~name ~linkage ~aliasee ~offset ~typ =
+    Alias { name; linkage; aliasee; offset; typ }
 
   let external_ name = External name
 
+  let global_name = function
+    | Global { name; _ } -> Some name
+    | Alias _ | External _ -> None
+
   let pp_t ppf = function
-    | Constant { name; value; section; align; private_ = _ } ->
-      (* CR yusumez: If private global variables are not referenced anywhere
-         directly, LLVM will delete them in the globaldce (dead global
-         elimination) pass, so we don't mark anything as private for now. *)
+    | Global { name; value; linkage; section; align } ->
       let open Format in
       let pp_section =
         pp_print_option (fun ppf section ->
@@ -1202,9 +1249,12 @@ module Data = struct
       let pp_align =
         pp_print_option (fun ppf align -> fprintf ppf ", align %d" align)
       in
-      let ident = Ident.global name in
-      pp_line ppf "%a = global %a%a%a" Ident.pp_t ident Value.pp_t value
-        pp_section section pp_align align
+      pp_line ppf "%a = %aglobal %a%a%a" Ident.pp_t (Ident.global name)
+        Linkage.pp_t linkage Value.pp_t value pp_section section pp_align align
+    | Alias { name; linkage; aliasee; offset; typ } ->
+      Format.pp_line ppf "%a = %aalias %a, %a" Ident.pp_t (Ident.global name)
+        Linkage.pp_t linkage Type.pp_t typ Value.pp_t
+        (Value.symbol_offset aliasee offset)
     | External name ->
       (* CR yusumez: We don't need that ptr there... *)
       Format.pp_line ppf "%a = external global ptr" Ident.pp_t

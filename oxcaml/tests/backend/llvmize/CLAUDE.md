@@ -8,10 +8,10 @@ This directory contains tests for the LLVM backend (llvmize) in the OxCaml compi
 
 ## Prerequisites
 
-These tests require a custom LLVM/Clang build with OxCaml support. The path to this custom Clang must be provided via the `OXCAML_CLANG` environment variable when running tests.
+These tests require a custom LLVM build with OxCaml support. The bin directory of this build (with `opt`, `llc` and `llvm-mc`) must be provided via the `OXCAML_LLVM_BIN_DIR` environment variable when running tests.
 
 ```bash
-export OXCAML_CLANG=/path/to/custom/clang
+export OXCAML_LLVM_BIN_DIR=/path/to/custom/llvm/bin
 ```
 
 ## Architecture
@@ -26,7 +26,7 @@ export OXCAML_CLANG=/path/to/custom/clang
 
 **Build System:**
 - `dune.inc` - Auto-generated from `gen/gen_dune.ml`, contains test rules
-- Tests compile with `-llvm-backend -llvm-path ${OXCAML_CLANG}`
+- Tests compile with `-llvm-backend -llvm-path ${OXCAML_LLVM_BIN_DIR}`
 - Foreign C stubs compiled with clang
 
 ## Commands
@@ -111,7 +111,7 @@ value stub_function(value x) { ... }
 
 4. Regenerate dune.inc and run tests:
    ```bash
-   export OXCAML_CLANG=/path/to/custom/clang
+   export OXCAML_LLVM_BIN_DIR=/path/to/custom/llvm/bin
    # First run: regenerates and promotes the dune.inc file
    make runtest-llvmize
    make promote
@@ -129,7 +129,7 @@ value stub_function(value x) { ... }
 ## Important Notes
 
 - Tests require AMD64 architecture
-- OXCAML_CLANG environment variable must be set
+- OXCAML_LLVM_BIN_DIR environment variable must be set
 - All tests run with `-O3 -g` optimization flags
 - Poll insertion is currently disabled (`-disable-poll-insertion`)
 
@@ -170,4 +170,4 @@ cat _build/default/oxcaml/tests/backend/llvmize/test_name.output.corrected
 ```
 
 Common issues:
-- Missing OXCAML_CLANG environment variable
+- Missing OXCAML_LLVM_BIN_DIR environment variable

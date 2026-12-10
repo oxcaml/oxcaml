@@ -144,7 +144,9 @@ module type Oxcaml_options = sig
   val dllvmir : unit -> unit
   val keep_llvmir : unit -> unit
   val llvm_path : string -> unit
-  val llvm_flags : string -> unit
+  val llvm_opt_flags : string -> unit
+  val llvm_llc_flags : string -> unit
+  val llvm_verify_safepoints : unit -> unit
   val fdo_counters : unit -> unit
   val flambda2_debug : unit -> unit
   val no_flambda2_debug : unit -> unit

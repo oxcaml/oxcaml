@@ -38,6 +38,7 @@ module Type : sig
     | Float
     | Double
     | Struct of t list
+    | Packed_struct of t list
     | Array of
         { num_of_elems : int;
           elem_type : t
@@ -183,6 +184,10 @@ module Value : sig
 
   val struct_constant : t list -> t
 
+  val packed_struct_constant : t list -> t
+
+  val symbol_offset : string -> int -> t
+
   val blockaddress : func:Ident.t -> block:Ident.t -> t
 
   val pp_contents : Format.formatter -> contents -> unit
@@ -198,6 +203,7 @@ module Fn_attr : sig
     | Noinline
     | Returns_twice
     | Statepoint_id of int
+    | Frame_pointer of bool
 
   val pp_t : Format.formatter -> t -> unit
 
@@ -459,18 +465,36 @@ module Fundecl : sig
   val equal : t -> t -> bool
 end
 
+module Linkage : sig
+  type t =
+    | Private
+    | External
+end
+
 module Data : sig
   type t
 
-  val constant :
-    ?section:string option ->
-    ?align:int option ->
-    ?private_:bool ->
-    string ->
+  val global :
+    name:string ->
+    linkage:Linkage.t ->
+    section:string option ->
+    align:int option ->
     Value.t ->
     t
 
+  (** A symbol at [offset] in the global [aliasee], whose value has type [typ]
+  *)
+  val alias :
+    name:string ->
+    linkage:Linkage.t ->
+    aliasee:string ->
+    offset:int ->
+    typ:Type.t ->
+    t
+
   val external_ : string -> t
+
+  val global_name : t -> string option
 
   val pp_t : Format.formatter -> t -> unit
 end

@@ -506,7 +506,7 @@ jobs:
         if: matrix.dwarf_tests_only == true && matrix.oxcaml_llvm_tag != '' && runner.os == 'Linux'
         run: make runtest-sancov
         env:
-          OXCAML_CLANG: ${{ github.workspace }}/oxcaml-llvm/bin/clang
+          OXCAML_LLVM_BIN_DIR: ${{ github.workspace }}/oxcaml-llvm/bin
 
       - name: Build and test OxCaml Llvmize
         if: matrix.llvmize_tests_only == true && matrix.oxcaml_llvm_tag != '' && runner.os == 'Linux'
@@ -514,7 +514,7 @@ jobs:
           ulimit -c unlimited
           make runtest-llvmize
         env:
-          OXCAML_CLANG: ${{ github.workspace }}/oxcaml-llvm/bin/clang
+          OXCAML_LLVM_BIN_DIR: ${{ github.workspace }}/oxcaml-llvm/bin
 
       - name: Promote failed llvmize tests and capture diffs
         if: failure() && matrix.llvmize_tests_only == true

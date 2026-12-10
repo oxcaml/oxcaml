@@ -732,6 +732,7 @@ let ocaml_ignored_flags =
     "-keep-llvmir";
     "-llvm-backend";
     "-no-llvm-backend";
+    "-llvm-verify-safepoints";
     "-fdo-counters";
     "-ddwarf-types";
     "-ocamlcfg";
@@ -1017,7 +1018,8 @@ let ocaml_ignored_parametrized_flags =
     "-dfexpr-after";
     "-debug-long-frames-threshold";
     "-flambda2-expert-max-function-simplify-run";
-    "-llvm-flags";
+    "-llvm-opt-flags";
+    "-llvm-llc-flags";
     "-save-ir-after";
     "-X";
     "-dissector-max-linker-parallelism";
