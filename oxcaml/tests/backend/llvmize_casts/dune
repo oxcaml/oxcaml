@@ -1,0 +1,3 @@
+(tests
+ (names reinterpret_casts)
+ (libraries ocamloptcomp))
