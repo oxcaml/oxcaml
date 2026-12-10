@@ -84,7 +84,7 @@ in
 let code inline(always) loopify(never) size(27) newer_version_of(help_tuple_4)
       help_tuple_4_1 (should_swap : imm tagged, a, b)
         my_closure &my_alloc_region my_depth
-        : [ 0 of val * val ] =
+        : [ 0 of val? * val? ] =
   (let untagged = %untag_imm (should_swap) in
    switch untagged
      | 0 -> k
@@ -131,7 +131,7 @@ let $help_no_if_7 = closure help_no_if_6_1 @help_no_if &toplevel in
 let code inline(always) loopify(never) size(8) newer_version_of(help_no_if_tuple_7)
       help_no_if_tuple_7_1 (param, a, b)
         my_closure &my_alloc_region my_depth
-        : [ 0 of val * val ] =
+        : [ 0 of val? * val? ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (a, b) in
   goto ret (Pmakeblock)
 in

@@ -28,7 +28,7 @@ let code loopify(never) size(12) newer_version_of(j_2)
       ($Stdlib.camlStdlib__print_string_43_94)
   in
   apply ccall &my_alloc_region inlining_state(depth(20))
-    ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+    ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
       (stdout, $immstring_0, 0, 1)
       -> k
     where k (param) =
@@ -53,7 +53,7 @@ let code loopify(never) size(12) newer_version_of(j_2_1)
       ($Stdlib.camlStdlib__print_string_43_94)
   in
   apply ccall &my_alloc_region inlining_state(depth(21))
-    ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+    ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
       (stdout, $immstring_0, 0, 1)
       -> k
     where k (param) =
@@ -88,7 +88,7 @@ let stdout =
     ($Stdlib.camlStdlib__print_string_43_94)
 in
 apply ccall &toplevel inlining_state(depth(22))
-  ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+  ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
     (stdout, $immstring_0, 0, 1)
     -> k1
   where k1 (param) =
@@ -98,14 +98,15 @@ apply ccall &toplevel inlining_state(depth(22))
        ($g_2 : _ -> imm tagged) (1) -> k
        where k (apply_result : imm tagged) =
          (apply ccall &toplevel inlining_state(depth(20))
-            ($`*extern*`.caml_format_int : val * val -> val)
+            ($`*extern*`.caml_format_int : val? * val? -> val?)
               ($Stdlib.camlStdlib__immstring_19, apply_result)
               -> k
             where k (apply_result_1 : val) =
               let prim = %string_length (apply_result_1) in
               let Pstringlength = %tag_imm (prim) in
               (apply ccall &toplevel inlining_state(depth(20))
-                 ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+                 ($`*extern*`.caml_ml_output
+                  : val? * val? * val? * val? -> val?)
                    (stdout, apply_result_1, 0, Pstringlength)
                    -> k
                  where k (param) =

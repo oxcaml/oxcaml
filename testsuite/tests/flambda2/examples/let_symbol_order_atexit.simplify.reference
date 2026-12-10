@@ -35,7 +35,7 @@ let code loopify(never) size(19) newer_version_of(exit_3)
        goto k)
     where k =
       apply ccall &my_alloc_region
-        ($`*extern*`.caml_sys_exit : val -> val) (retcode) -> ret
+        ($`*extern*`.caml_sys_exit : val? -> val?) (retcode) -> ret
 in
 let $exit_4 = closure exit_3_1 @exit &toplevel in
 let $. = Block 0 ($exit_4, $do_at_exit_2) in

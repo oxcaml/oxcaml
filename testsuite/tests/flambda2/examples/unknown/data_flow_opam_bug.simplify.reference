@@ -2,7 +2,7 @@ let $immstring_0 = "plop" in
 let $immstring_1 = "plip" in
 let code to_string_0 deleted in
 let code loopify(never) size(12) newer_version_of(to_string_0)
-      to_string_0_1 (context : val, t : [ 0 | 0 of val ])
+      to_string_0_1 (context : val, t : [ 0 | 0 of val? ])
         my_closure &my_alloc_region my_depth
         : val =
   (let prim = %is_int (t) in

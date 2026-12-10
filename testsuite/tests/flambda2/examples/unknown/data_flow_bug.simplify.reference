@@ -68,7 +68,7 @@ let $Pmakeblock_8 = Block 0 (906850200, Popaque) in
                                 where k =
                                   (apply ccall noalloc &toplevel
                                      ($`*extern*`.caml_string_notequal
-                                      : val * val -> val)
+                                      : val? * val? -> val?)
                                        (Popaque, $immstring_3)
                                        -> k
                                      where k (Pccall) =
@@ -106,10 +106,10 @@ let $Pmakeblock_8 = Block 0 (906850200, Popaque) in
                                                                 (param :
                                                                    [ 0
                                                                    | 
-                                                                   0 of val *
+                                                                   0 of val? *
                                                                     [ 0
                                                                     | 
-                                                                    0 of val *
+                                                                    0 of val? *
                                                                     val ] ]) =
                                                       let prim_1 =
                                                         %is_int (param)
@@ -126,8 +126,8 @@ let $Pmakeblock_8 = Block 0 (906850200, Popaque) in
                                                                    &toplevel
                                                                    inlining_state(depth(10))
                                                               ($`*extern*`.caml_compare
-                                                               : val * val ->
-                                                                 val
+                                                               : val? * val? ->
+                                                                 val?
                                                                )
                                                                 (Pfield,
                                                                  Pstringrefs)
