@@ -664,6 +664,7 @@ let ptr_load_uint8 (p : nativeint_u) =
 [%%expect_asm X86_64{|
 ptr_load_uint8:
   movzbq (%rax), %rax
+  leaq  1(%rax,%rax), %rax
   ret
 |}]
 
@@ -671,6 +672,7 @@ let ptr_store_uint8 (p : nativeint_u) (v : int) =
   Builtins.native_pointer_store_uint8 p v
 [%%expect_asm X86_64{|
 ptr_store_uint8:
+  sarq  $1, %rbx
   movb  %bl, (%rax)
   movl  $1, %eax
   ret
@@ -683,6 +685,7 @@ let ptr_load_sint8 (p : nativeint_u) =
 [%%expect_asm X86_64{|
 ptr_load_sint8:
   movsbq (%rax), %rax
+  leaq  1(%rax,%rax), %rax
   ret
 |}]
 
@@ -690,6 +693,7 @@ let ptr_store_sint8 (p : nativeint_u) (v : int) =
   Builtins.native_pointer_store_sint8 p v
 [%%expect_asm X86_64{|
 ptr_store_sint8:
+  sarq  $1, %rbx
   movb  %bl, (%rax)
   movl  $1, %eax
   ret
@@ -702,6 +706,7 @@ let ptr_load_uint16 (p : nativeint_u) =
 [%%expect_asm X86_64{|
 ptr_load_uint16:
   movzwq (%rax), %rax
+  leaq  1(%rax,%rax), %rax
   ret
 |}]
 
@@ -709,6 +714,7 @@ let ptr_store_uint16 (p : nativeint_u) (v : int) =
   Builtins.native_pointer_store_uint16 p v
 [%%expect_asm X86_64{|
 ptr_store_uint16:
+  sarq  $1, %rbx
   movw  %bx, (%rax)
   movl  $1, %eax
   ret
@@ -721,6 +727,7 @@ let ptr_load_sint16 (p : nativeint_u) =
 [%%expect_asm X86_64{|
 ptr_load_sint16:
   movswq (%rax), %rax
+  leaq  1(%rax,%rax), %rax
   ret
 |}]
 
@@ -728,6 +735,7 @@ let ptr_store_sint16 (p : nativeint_u) (v : int) =
   Builtins.native_pointer_store_sint16 p v
 [%%expect_asm X86_64{|
 ptr_store_sint16:
+  sarq  $1, %rbx
   movw  %bx, (%rax)
   movl  $1, %eax
   ret
@@ -1007,6 +1015,7 @@ let ext_load_uint8 (p : Builtins.ext_pointer) =
 [%%expect_asm X86_64{|
 ext_load_uint8:
   movzbq -1(%rax), %rax
+  leaq  1(%rax,%rax), %rax
   ret
 |}]
 
@@ -1014,6 +1023,7 @@ let ext_store_uint8 (p : Builtins.ext_pointer) (v : int) =
   Builtins.ext_pointer_store_unsigned_int8 p v
 [%%expect_asm X86_64{|
 ext_store_uint8:
+  sarq  $1, %rbx
   movb  %bl, -1(%rax)
   movl  $1, %eax
   ret
@@ -1024,6 +1034,7 @@ let ext_load_sint16 (p : Builtins.ext_pointer) =
 [%%expect_asm X86_64{|
 ext_load_sint16:
   movswq -1(%rax), %rax
+  leaq  1(%rax,%rax), %rax
   ret
 |}]
 
@@ -1031,6 +1042,7 @@ let ext_store_uint16 (p : Builtins.ext_pointer) (v : int) =
   Builtins.ext_pointer_store_unsigned_int16 p v
 [%%expect_asm X86_64{|
 ext_store_uint16:
+  sarq  $1, %rbx
   movw  %bx, -1(%rax)
   movl  $1, %eax
   ret
