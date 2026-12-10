@@ -4,14 +4,14 @@ let code run_0 deleted in
 let code inline(never) loopify(never) size(1)
       id1_1_1 (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag : imm)
         my_closure &my_alloc_region my_depth
-        : val * imm =
+        : val? * imm =
   goto ret (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag)
 in
 let $id1_2 = closure id1_1_1 @id1 &toplevel in
 let code inline(never) loopify(never) size(1)
       id2_2_1 (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag : imm)
         my_closure &my_alloc_region my_depth
-        : val * imm =
+        : val? * imm =
   goto ret (jb_into_x_field_0_field_0_field_0, jb_into_x_field_tag)
 in
 let $id2_3 = closure id2_2_1 @id2 &toplevel in
@@ -35,7 +35,7 @@ let code inline(never) loopify(never) size(51) newer_version_of(run_0)
      | 1 -> k2)
     where k2 =
       (apply direct(id1_1_1 &my_alloc_region) inlining_state(depth(1))
-         ($id1_2 : _ -> val * imm)
+         ($id1_2 : _ -> val? * imm)
            (jb_into_jb_field_0_field_0_field_0, jb_into_jb_field_tag)
            -> k2
          where k2
@@ -48,7 +48,7 @@ let code inline(never) loopify(never) size(51) newer_version_of(run_0)
                k (jb_into_k_field_0_field_0_field_0, jb_into_k_field_tag))
     where k1 =
       (apply direct(id2_2_1 &my_alloc_region) inlining_state(depth(1))
-         ($id2_3 : _ -> val * imm)
+         ($id2_3 : _ -> val? * imm)
            (jb_into_jb_field_0_field_0_field_0, jb_into_jb_field_tag)
            -> k1
          where k1
@@ -85,14 +85,14 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k1
         ($Stdlib.camlStdlib__print_int_45_96)
     in
     (apply ccall &toplevel inlining_state(depth(20))
-       ($`*extern*`.caml_format_int : val * val -> val)
+       ($`*extern*`.caml_format_int : val? * val? -> val)
          ($Stdlib.camlStdlib__immstring_19, apply_result)
          -> k1
        where k1 (apply_result_1 : val) =
          let prim = %string_length (apply_result_1) in
          let Pstringlength = %tag_imm (prim) in
          (apply ccall &toplevel inlining_state(depth(20))
-            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+            ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
               (stdout, apply_result_1, 0, Pstringlength)
               -> k2
             where k2 (function_return) =
@@ -105,7 +105,7 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k1
         ($Stdlib.camlStdlib__print_newline_48_99)
     in
     (apply ccall &toplevel inlining_state(depth(10))
-       ($`*extern*`.caml_ml_output_char : val * val -> val)
+       ($`*extern*`.caml_ml_output_char : val? * val? -> val?)
          (stdout, 10)
          -> k2
        where k2 (function_return) =
@@ -114,7 +114,7 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k1
          goto k
        where k =
          (apply ccall &toplevel inlining_state(depth(10))
-            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k1
+            ($`*extern*`.caml_ml_flush : val? -> val?) (stdout) -> k1
             where k1 (function_return) =
               goto k
             where k =

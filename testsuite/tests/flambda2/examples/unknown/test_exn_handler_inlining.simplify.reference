@@ -8,9 +8,9 @@ let code loopify(never) size(1) newer_version_of(id_0)
 in
 let $id_1 = closure id_0_1 @`id` &toplevel in
 let code loopify(never) size(19) newer_version_of(p_2)
-      p_2_1 (param : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+      p_2_1 (param : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         my_closure &my_alloc_region my_depth
-        : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
+        : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let prim = %is_int (param) in
   switch prim
     | 0 -> k
@@ -25,30 +25,30 @@ let code loopify(never) size(19) newer_version_of(p_2)
 in
 let $p_3 = closure p_2_1 @p &toplevel in
 let code loopify(never) size(4) newer_version_of(g_1)
-      g_1_1 (y : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+      g_1_1 (y : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         my_closure &my_alloc_region my_depth
-        : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
+        : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   apply direct(p_2_1 &my_alloc_region)
-    ($p_3 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) (y) -> ret
+    ($p_3 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) (y) -> ret
 in
 let $g_2 = closure g_1_1 @g &toplevel in
 let code loopify(never) size(18) newer_version_of(f_3)
-      f_3_1 (x : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+      f_3_1 (x : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
         my_closure &my_alloc_region my_depth
-        : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] =
+        : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ] =
   let try_region = %begin_try_region () in
   let try_ghost_region = %begin_try_ghost_region () in
   goto k1 (x)
-    where rec k1 (c_unboxed0 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+    where rec k1 (c_unboxed0 : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
       (goto k4 push(k3)
          where k4 =
            (apply direct(p_2_1 &my_alloc_region) inlining_state(depth(10))
-              ($p_3 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+              ($p_3 : _ -> [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
                 (c_unboxed0)
                 -> k4 * k3
               where k4
                       (wrapper_return :
-                         [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+                         [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ]) =
                 goto k2 pop(k3) (wrapper_return))
          where k3 exn (`exn`) =
            goto k (c_unboxed0)
