@@ -453,6 +453,15 @@ Line 1, characters 18-36:
 Error: Integer literal exceeds the range of representable integers of type "int32_u"
 |}]
 
+(* regression involving disambiguation and [protect_expansion] *)
+type _ t = T : int t
+
+let f (type a) (x : a t) : a = match x with T -> 5
+[%%expect{|
+type _ t = T : int t
+val f : 'a t -> 'a = <fun>
+|}]
+
 (*****************************************)
 (* Patterns *)
 
