@@ -245,6 +245,11 @@ type result_types =
 
 let keep_apply dacc ~down_to_up apply ~result_types ~callee_is_cold =
   let denv = DA.denv dacc in
+  let apply =
+    Apply.with_exn_continuation apply
+      (DE.add_lifted_args_to_exn_continuation denv
+         (Apply.exn_continuation apply))
+  in
   let dacc, use_id, result_arity =
     match Apply.continuation apply with
     | Never_returns -> dacc, None, None
@@ -1523,9 +1528,4 @@ let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
     in
     simplify_expr dacc expr ~down_to_up
   | Return _ | Never_returns ->
-    let apply =
-      Apply.with_exn_continuation apply
-        (DE.add_lifted_args_to_exn_continuation denv
-           (Apply.exn_continuation apply))
-    in
     simplify_apply0 ~simplify_expr ~rebuild_expr dacc apply ~down_to_up
