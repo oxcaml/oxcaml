@@ -15,8 +15,8 @@ static void free_extent(void *base, size_t size)
 value pinned_ptr_copy_into_extent(value v)
 {
   CAMLparam1(v);
-  /* Empty the minor heap first to guarantee that we don't need to call
-     [caml_modify] in order to write to the heap extent. */
+  /* Empty the minor heap first to guarantee that we don't copy any minor-heap
+     pointers into the heap extent. */
   caml_minor_collection();
   size_t size = Bsize_wsize(Whsize_val(v));
   void *base = malloc(size);
