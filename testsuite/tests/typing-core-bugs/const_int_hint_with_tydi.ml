@@ -3,7 +3,7 @@
  expect;
 *)
 
-let _ = Int32.(add 1 2);;
+let _ = Int32.add 1 2;;
 [%%expect{|
 - : int32 = 3l
 |}]
@@ -34,6 +34,15 @@ Warning 18 [not-principal]: this type-based integer literal disambiguation is
   not principal.
 
 - : int64 = 6L
+|}]
+
+let _ = min 6 7L;;
+[%%expect{|
+Line 1, characters 14-16:
+1 | let _ = min 6 7L;;
+                  ^^
+Error: The constant "7L" has type "int64" but an expression was expected of type
+         "int"
 |}]
 
 (* pattern *)
