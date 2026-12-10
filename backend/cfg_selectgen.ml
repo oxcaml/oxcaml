@@ -935,7 +935,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         in
         Ok field_slice)
     | Cop (Creinterpret_cast cast, [arg], _dbg)
-      when Cmm.equal_reinterpret_cast cast Int_of_value ->
+      when (not env.SU.keep_int_of_value_casts)
+           && Cmm.equal_reinterpret_cast cast Int_of_value ->
       (* [value as int] only informs the Cmm machtype checker, so it selects to
          its argument's registers. A move into a fresh [Int] register was not
          always coalesced and cost instructions. *)
@@ -1769,7 +1770,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
 
   (* Sequentialization of a function definition *)
 
-  let emit_fundecl ~future_funcnames f =
+  let emit_fundecl ~future_funcnames ~keep_int_of_value_casts f =
     SU.current_function_name := f.Cmm.fun_name.sym_name;
     SU.current_function_is_check_enabled
       := Zero_alloc_checker.is_check_enabled f.Cmm.fun_codegen_options
@@ -1787,7 +1788,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     let rarg = Array.concat rargs in
     let loc_arg = Proc.loc_parameters (Reg.typv rarg) in
     let tailrec_label = Cmm.new_label () in
-    let env = SU.env_create ~tailrec_label in
+    let env = SU.env_create ~tailrec_label ~keep_int_of_value_casts in
     let env =
       List.fold_right2
         (fun (id, _ty) r env -> SU.env_add id r env)

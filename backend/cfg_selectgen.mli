@@ -35,6 +35,7 @@ val which_parameter_of_provenance :
 module Make (_ : Cfg_selectgen_target_intf.S) : sig
   val emit_fundecl :
     future_funcnames:Misc.Stdlib.String.Set.t ->
+    keep_int_of_value_casts:bool ->
     Cmm.fundecl ->
     Cfg_with_layout.t
 

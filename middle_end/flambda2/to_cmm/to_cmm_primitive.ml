@@ -970,6 +970,11 @@ let requires_sign_or_zero_extended_operands : P.binary_int_arith_op -> bool =
 let binary_int_arith_primitive _env dbg (kind : K.Standard_int.t)
     (op : P.binary_int_arith_op) x y =
   let kind = integral_of_standard_int kind in
+  let x, y =
+    match kind with
+    | Tagged _ -> C.value_as_int ~dbg x, C.value_as_int ~dbg y
+    | Untagged _ -> x, y
+  in
   let[@local] wrap operator_type operator =
     (* We cast the operands to the width that the operator expects, apply the
        operator, and cast the result back. *)

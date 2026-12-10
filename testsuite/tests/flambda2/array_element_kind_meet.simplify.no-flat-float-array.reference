@@ -18,12 +18,13 @@ let code loopify(never) size(49) newer_version_of(sum_0)
            let prim_2 = %num_conv.[`int64`].[`imm`] (for_counter_naked) in
            let i = %tag_imm (prim_2) in
            let Parrayrefu = %array_load.mut (Pfield, i) in
-           ((let prim_3 = %is_int (Parrayrefu) in
+           ((let acc = %refine_subkind.tagged_imm (r_478_unboxed0) in
+             let prim_3 = %is_int (Parrayrefu) in
              switch prim_3
                | 0 -> k2
-               | 1 -> k1 (r_478_unboxed0)
+               | 1 -> k1 (acc)
                where k2 =
-                 let int_add = %int_barith.add (r_478_unboxed0, 1) in
+                 let int_add = %int_barith.add (acc, 1) in
                  goto k1 (int_add))
               where k1 (return_val0) =
                 let for_next_naked =

@@ -668,7 +668,8 @@ let compile_via_ssa ~ppf_dump ~funcnames (fd_cmm : Cmm.fundecl) :
   then
     begin try
       let cfg_without_ssa =
-        Cfg_selection.emit_fundecl ~future_funcnames:funcnames fd_cmm
+        Cfg_selection.emit_fundecl ~future_funcnames:funcnames
+          ~keep_int_of_value_casts:true fd_cmm
       in
       (* First conversion: used only for [Cfg_compare], so we emit a CFG that
          stays faithful to plain [cfg_selectgen]. Note that both conversions
@@ -715,7 +716,9 @@ let compile_fundecl ~ppf_dump ~funcnames fd_cmm =
        (cmm_invariants ppf_dump)
   ++ (if !Oxcaml_flags.use_ssa
       then compile_via_ssa ~ppf_dump ~funcnames
-      else Cfg_selection.emit_fundecl ~future_funcnames:funcnames)
+      else
+        Cfg_selection.emit_fundecl ~future_funcnames:funcnames
+          ~keep_int_of_value_casts:false)
   ++ pass_dump_cfg_if ppf_dump Oxcaml_flags.dump_cfg
        (if !Oxcaml_flags.use_ssa then "After SSA" else "After selection")
   ++ Profile.record ~accumulate:true ~level:2 "cfg_invariants"
