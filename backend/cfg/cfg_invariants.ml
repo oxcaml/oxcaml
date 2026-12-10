@@ -725,11 +725,65 @@ end = struct
             Label.print predecessor)
       (Cfg.predecessor_labels entry_block)
 
+  let basic_is_gc_point (instr : Cfg.basic Cfg.instruction) =
+    Cfg.is_heap_alloc instr || Cfg.is_poll instr
+
+  let terminator_is_gc_point (instr : Cfg.terminator Cfg.instruction) =
+    match instr.desc with
+    | Call _ | Call_no_return _ | Prim { op = Probe _; label_after = _ } -> true
+    | Prim { op = External { alloc; stack_ofs; _ }; label_after = _ }
+    | External_call_no_return { alloc; stack_ofs; _ } ->
+      alloc || stack_ofs > 0
+    | Never | Always _ | Parity_test _ | Truth_test _ | Float_test _
+    | Int_test _ | Switch _ | Return | Raise _ | Tailcall_self _
+    | Tailcall_func _ | Invalid _ ->
+      false
+
+  (* A derived pointer ([Addr]) cannot be a GC root, so it must not be live
+     across a GC point. The emitters check this when they record a frame ("bad
+     GC root"); this is the same check, on an earlier CFG. *)
+  let check_no_addr_live_across_gc_points t cfg_with_infos =
+    let check label ~id ~print_desc =
+      match Cfg_with_infos.liveness_find_opt cfg_with_infos id with
+      | None ->
+        report t "%a (instr %a): unable to get liveness for %t@." Label.print
+          label InstructionId.print id print_desc
+      | Some { Cfg_liveness.before = _; across } ->
+        Reg.Set.iter
+          (fun (reg : Reg.t) ->
+            match reg.typ with
+            | Addr ->
+              report t
+                "%a (instr %a): derived pointer %a is live across GC point %t@."
+                Label.print label InstructionId.print id Printreg.reg reg
+                print_desc
+            | Val | Valx2 | Int | Static_block | Code_pointer
+            | Out_of_heap_data_pointer | Float | Float32 | Vec128 | Vec256
+            | Vec512 | Mask ->
+              ())
+          across
+    in
+    Cfg.iter_blocks t.cfg ~f:(fun label block ->
+        DLL.iter block.body ~f:(fun (instr : Cfg.basic Cfg.instruction) ->
+            if basic_is_gc_point instr
+            then
+              check label ~id:instr.id ~print_desc:(fun ppf ->
+                  Printcfg.basic_desc ppf instr.desc));
+        let terminator = block.terminator in
+        if terminator_is_gc_point terminator
+        then
+          check label ~id:terminator.id ~print_desc:(fun ppf ->
+              Printcfg.terminator_desc ~sep:"; " ppf terminator.desc))
+
   let check_all t cfg_with_layout =
     let cfg_with_infos = Cfg_with_infos.make cfg_with_layout in
     check_entry_predecessors t;
     check_reducibility t cfg_with_infos;
-    check_liveness t cfg_with_infos
+    check_liveness t cfg_with_infos;
+    (* Liveness cannot be recomputed reliably once registers have locations; the
+       emitters then check the [live] fields set by register allocation. *)
+    if not t.cfg.register_locations_are_set
+    then check_no_addr_live_across_gc_points t cfg_with_infos
 end
 
 let run ppf cfg_with_layout =

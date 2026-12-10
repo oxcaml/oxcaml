@@ -249,16 +249,7 @@ let make_cfg_for_invariants blocks =
     };
   Cfg_with_layout.create cfg ~layout
 
-let check_invariant_reachability cfg_with_layout ~unreachable =
-  let expected =
-    match unreachable with
-    | [] -> ""
-    | labels ->
-      Format.asprintf
-        "Cfg invariant failed in foo: blocks %a are not reachable from the \
-         entry block"
-        Label.Set.print (Label.Set.of_list labels)
-  in
+let check_invariants cfg_with_layout ~expected =
   let buffer = Buffer.create 128 in
   let ppf = Format.formatter_of_buffer buffer in
   let failed = Cfg_invariants.run ppf cfg_with_layout in
@@ -270,6 +261,18 @@ let check_invariant_reachability cfg_with_layout ~unreachable =
     failwith
       (Format.asprintf "Expected invariant errors %S, got %S (failed=%b)"
          expected actual failed)
+
+let check_invariant_reachability cfg_with_layout ~unreachable =
+  let expected =
+    match unreachable with
+    | [] -> ""
+    | labels ->
+      Format.asprintf
+        "Cfg invariant failed in foo: blocks %a are not reachable from the \
+         entry block"
+        Label.Set.print (Label.Set.of_list labels)
+  in
+  check_invariants cfg_with_layout ~expected
 
 let test_invariant_reachable_handler () =
   let handler = new_label 15 in
@@ -300,6 +303,78 @@ let test_invariant_dead_cycle () =
       block left (terminator (Always right));
       block right (terminator (Always left)) ]
   |> check_invariant_reachability ~unreachable:[left; right]
+
+(* [address] is derived before the GC point of each case, and is live across it
+   only if it is read afterwards. *)
+let test_invariant_addr_across_gc_point () =
+  let basic ?(arg = [||]) ?(res = [||]) desc : Basic.t =
+    { id = make_id (); desc; arg; res }
+  in
+  let address = Reg.create Addr in
+  let derive () =
+    [ basic (Op (Const_int 0n)) ~res:[| int.(0) |];
+      basic (Op (Intop_imm (Iadd, 8))) ~arg:[| int.(0) |] ~res:[| address |] ]
+  in
+  let read () =
+    basic
+      (Op
+         (Load
+            { memory_chunk = Word_int;
+              addressing_mode = Arch.identity_addressing;
+              mutability = Mutable;
+              is_atomic = false
+            }))
+      ~arg:[| address |]
+      ~res:[| int.(1) |]
+  in
+  let return () = terminator ~arg:[| int.(1) |] Return in
+  let live_across ~id print_desc desc =
+    Format.asprintf
+      "Cfg invariant failed in foo: %a (instr %a): derived pointer %a is live \
+       across GC point %a"
+      Label.print entry_label InstructionId.print id Printreg.reg address
+      print_desc desc
+  in
+  let poll = basic (Op Poll) in
+  make_cfg_for_invariants
+    [block entry_label ~body:(derive () @ [poll; read ()]) (return ())]
+  |> check_invariants
+       ~expected:(live_across ~id:poll.id Printcfg.basic_desc poll.desc);
+  make_cfg_for_invariants
+    [ block entry_label
+        ~body:(derive () @ [read (); basic (Op Poll)])
+        (return ()) ]
+  |> check_invariants ~expected:"";
+  List.iter
+    (fun alloc ->
+      let after_call = new_label 20 in
+      let call =
+        terminator
+          (Prim
+             { op =
+                 External
+                   { func_symbol = "external_function";
+                     alloc;
+                     effects = No_effects;
+                     ty_res = Cmm.typ_void;
+                     ty_args = [];
+                     stack_ofs = 0;
+                     stack_align = Align_16
+                   };
+               label_after = after_call
+             })
+      in
+      let expected =
+        if alloc
+        then
+          live_across ~id:call.id (Printcfg.terminator_desc ~sep:"; ") call.desc
+        else ""
+      in
+      make_cfg_for_invariants
+        [ block entry_label ~body:(derive ()) call;
+          block after_call ~body:[read ()] (return ()) ]
+      |> check_invariants ~expected)
+    [true; false]
 
 let test_tailcall_self () =
   make_cfg
@@ -332,5 +407,6 @@ let () =
   test_invariant_reachable_handler ();
   test_invariant_dead_handler ();
   test_invariant_dead_cycle ();
+  test_invariant_addr_across_gc_point ();
   test_tailcall_self ();
   test_tailcall_to_entry ()
