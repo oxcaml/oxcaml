@@ -24,7 +24,9 @@ let code loopify(never) size(8) newer_version_of(g_1)
       g_1_1 (x : [ 0 | 0 of imm tagged ])
         my_closure &my_alloc_region my_depth
         : [ 0 | 0 of imm tagged ] =
-  let a = %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region (x) in
+  let a =
+    %array.kind[`tagged_int|ooh_block|heap_block`].mut.my_alloc_region (x)
+  in
   let Parrayrefs = %array_load.mut (a, 0) in
   goto ret (Parrayrefs)
 in
@@ -44,7 +46,7 @@ let code loopify(never) size(22) newer_version_of(i_3)
         : imm tagged =
   let `region` = %begin_region () in
   (let a =
-     %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region.local[`region`]
+     %array.kind[`tagged_int|ooh_block|heap_block`].mut.my_alloc_region.local[`region`]
        (x)
    in
    (let untagged = %untag_imm (w) in
