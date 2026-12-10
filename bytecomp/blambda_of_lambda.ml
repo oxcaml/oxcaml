@@ -526,11 +526,11 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
         (* CR mshinwell: this is probably ok for now, but it seems like
            these conversions could silently overflow *)
       | Punboxed_or_untagged_integer_index Unboxed_int64 ->
-        Blambda.Prim (Ccall "caml_int64_to_int", [comp_expr e])
+        Prim (Ccall "caml_int64_to_int", [comp_expr e])
       | Punboxed_or_untagged_integer_index Unboxed_int32 ->
-        Blambda.Prim (Ccall "caml_int32_to_int", [comp_expr e])
+        Prim (Ccall "caml_int32_to_int", [comp_expr e])
       | Punboxed_or_untagged_integer_index Unboxed_nativeint ->
-        Blambda.Prim (Ccall "caml_nativeint_to_int", [comp_expr e])
+        Prim (Ccall "caml_nativeint_to_int", [comp_expr e])
     in
     (* [array_ref ~unsafe ref_kind index_kind] compiles a Parrayref{s,u} of the
        given [ref_kind] and [index_kind] to Blambda. For product ref kinds the
@@ -931,7 +931,7 @@ let rec comp_expr (exp : Lambda.lambda) : Blambda.blambda =
          advancing an array index increments the last position *)
       match args with
       | [idx; n] ->
-        Blambda.Prim
+        Prim
           ( Ccall "caml_idx_array_advance_bytecode",
             [comp_expr idx; comp_array_index_to_int ik n] )
       | [] | [_] | _ :: _ :: _ :: _ -> wrong_arity ~expected:2)

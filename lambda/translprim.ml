@@ -2199,7 +2199,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     | Tconstr (p, [_; elt_ty], _)
       when Path.same p Predef.path_idx_mut
         || Path.same p Predef.path_idx_imm ->
-      let ak = Typeopt.array_kind_of_elt env loc elt_ty in
+      let ak = array_kind_of_elt env loc elt_ty in
       Some (Primitive (Pidx_array_advance (ak, ik), arity))
     | _ ->
       raise (Error (loc, Unable_to_specialize_idx_array_advance_primitive p1))
