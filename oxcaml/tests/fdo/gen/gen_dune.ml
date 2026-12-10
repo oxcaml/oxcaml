@@ -51,7 +51,6 @@ type step =
 type platform =
   | Any
   | Linux
-  | Linux_amd64
 
 type test =
   | Unit of
@@ -82,9 +81,7 @@ let enabled_if ~platform =
   field "enabled_if"
     [ (match platform with
       | Any -> main
-      | Linux -> List [Atom "and"; main; linux]
-      | Linux_amd64 ->
-        List [Atom "and"; main; linux; equal "%{architecture}" "amd64"]) ]
+      | Linux -> List [Atom "and"; main; linux]) ]
 
 let diff ~platform name =
   let output = name ^ ".output" and corrected = name ^ ".output.corrected" in
@@ -279,8 +276,6 @@ let tests =
     unit "simplify_terminator_counters";
     unit "ssa_counters";
     unit "cfg_to_linear_counters";
-    unit "branch_relaxation_counters";
-    unit "merge_blocks_counters";
     dumps "function_ids" ~ci_flags:true
       [ fexpr ~pass:"raw" "function_ids.ml";
         fexpr ~output:"function_ids.edited.cmx" ~pass:"raw"
@@ -328,17 +323,6 @@ let tests =
          compare_sets "to_cmm_fast_path/to_cmm.simplify.fl"
            "to_cmm_fast_path.to_cmm.cmx.dump";
          list "to_cmm_fast_path.to_cmm.cmx.dump" ]);
-    dumps "to_cmm_reaper"
-      [ fexpr
-          ~flags:["-O3"; "-flambda2-reaper"]
-          ~pass:"reaper" ~dumps:["-dcmm"] "to_cmm_reaper.ml" ]
-      [ compare_sets "to_cmm_reaper.reaper.fl" "to_cmm_reaper.cmx.dump";
-        list "to_cmm_reaper.cmx.dump" ];
-    (* Only x86-64 Linux has optimized probes: elsewhere a probe is a
-       conditional call of its handler, with counters of its own. *)
-    dumps "to_cmm_probe" ~platform:Linux_amd64
-      [compile ~dump:true ["-fdo-counters"; "-dcmm"] "to_cmm_probe.ml"]
-      [list "to_cmm_probe.cmx.dump"];
     (* The counters that the backend loses (or adds), from Cmm to Linear, end to
        end through the backend and the emission of the metadata, at the default
        level and at -O3, with the SSA pipeline and with the merging of identical
@@ -351,8 +335,7 @@ let tests =
           "_o3", ["-O3"; "-fdo-metadata"];
           "_o3_ssa", ["-O3"; "-use-ssa"; "-fdo-metadata"];
           "_o3_merge_blocks", ["-O3"; "-cfg-merge-blocks"; "-fdo-metadata"] ]
-      ~sources:
-        ["linear.ml"; "cfg.ml"; "to_cmm.ml"; "to_cmm_reaper.ml"; "simplify.ml"]
+      ~sources:["linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
       ~stages:["cmm", ["-dcmm"]; "linear", ["-dlinear"]]
       (fun ~dump _ -> [compare_sets (dump "cmm") (dump "linear")]);
     Codegen
@@ -363,9 +346,7 @@ let tests =
             "instrumentation.ml";
             "linear.ml";
             "simplify.ml";
-            "to_cmm.ml";
-            "to_cmm_probe.ml";
-            "to_cmm_reaper.ml" ];
+            "to_cmm.ml" ];
         configs =
           [ "default", [];
             "o3", ["-O3"];

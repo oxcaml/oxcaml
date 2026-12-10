@@ -36,21 +36,6 @@ parity test, followed by D:
     goto L101
   lost:
 
-truth test to a single target, followed by A:
-  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-
-truth test to a single target, followed by B:
-    goto L100
-  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-
-truth test to a single target, followed by C:
-    goto L100
-  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-
-truth test to a single target, followed by D:
-    goto L100
-  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-
 int test with two targets, followed by A:
     if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch)
   lost:

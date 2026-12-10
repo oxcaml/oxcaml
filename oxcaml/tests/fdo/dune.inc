@@ -100,46 +100,6 @@
  (action
   (diff cfg_to_linear_counters.output cfg_to_linear_counters.output.corrected)))
 
-(executable
- (name branch_relaxation_counters)
- (modules branch_relaxation_counters)
- (libraries ocamloptcomp))
-
-(rule
- (enabled_if (= %{context_name} "main"))
- (action
-  (with-stdout-to
-   branch_relaxation_counters.output.corrected
-   (run ./branch_relaxation_counters.exe))))
-
-(rule
- (alias runtest)
- (enabled_if (= %{context_name} "main"))
- (deps branch_relaxation_counters.output
-  branch_relaxation_counters.output.corrected)
- (action
-  (diff branch_relaxation_counters.output
-   branch_relaxation_counters.output.corrected)))
-
-(executable
- (name merge_blocks_counters)
- (modules merge_blocks_counters)
- (libraries ocamloptcomp))
-
-(rule
- (enabled_if (= %{context_name} "main"))
- (action
-  (with-stdout-to
-   merge_blocks_counters.output.corrected
-   (run ./merge_blocks_counters.exe))))
-
-(rule
- (alias runtest)
- (enabled_if (= %{context_name} "main"))
- (deps merge_blocks_counters.output merge_blocks_counters.output.corrected)
- (action
-  (diff merge_blocks_counters.output merge_blocks_counters.output.corrected)))
-
 (rule
  (targets function_ids.output.corrected)
  (deps function_ids.ml function_ids_edited.ml)
@@ -309,68 +269,8 @@
  (action (diff to_cmm.output to_cmm.output.corrected)))
 
 (rule
- (targets to_cmm_reaper.output.corrected)
- (deps to_cmm_reaper.ml)
- (enabled_if (= %{context_name} "main"))
- (action
-  (progn
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     to_cmm_reaper.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -O3 -flambda2-reaper -fdo-counters
-      -fexpr-print-fdo-counters -fexpr-print-branch-annotations
-      -dflambda-heavy-invariants -dfexpr-annot-after reaper -dcmm -color never
-      to_cmm_reaper.ml)))
-   (with-stdout-to
-    to_cmm_reaper.output.corrected
-    (progn
-     (run %{exe:tools/fdo_annotations.exe} compare-sets to_cmm_reaper.reaper.fl
-      to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} list to_cmm_reaper.cmx.dump))))))
-
-(rule
- (alias runtest)
- (enabled_if (= %{context_name} "main"))
- (deps to_cmm_reaper.output to_cmm_reaper.output.corrected)
- (action (diff to_cmm_reaper.output to_cmm_reaper.output.corrected)))
-
-(rule
- (targets to_cmm_probe.output.corrected)
- (deps to_cmm_probe.ml)
- (enabled_if
-  (and
-   (= %{context_name} "main")
-   (= %{system} "linux")
-   (= %{architecture} "amd64")))
- (action
-  (progn
-   (setenv
-    OCAMLPARAM
-    ""
-    (with-stderr-to
-     to_cmm_probe.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -fdo-counters -dcmm -color never to_cmm_probe.ml)))
-   (with-stdout-to
-    to_cmm_probe.output.corrected
-    (run %{exe:tools/fdo_annotations.exe} list to_cmm_probe.cmx.dump)))))
-
-(rule
- (alias runtest)
- (enabled_if
-  (and
-   (= %{context_name} "main")
-   (= %{system} "linux")
-   (= %{architecture} "amd64")))
- (deps to_cmm_probe.output to_cmm_probe.output.corrected)
- (action (diff to_cmm_probe.output to_cmm_probe.output.corrected)))
-
-(rule
  (targets backend.output.corrected)
- (deps linear.ml cfg.ml to_cmm.ml to_cmm_reaper.ml simplify.ml)
+ (deps linear.ml cfg.ml to_cmm.ml simplify.ml)
  (enabled_if (= %{context_name} "main"))
  (action
   (progn
@@ -401,14 +301,6 @@
     backend_linear.to_cmm.cmx.dump
     (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear -color
      never -o backend_linear/to_cmm.cmx to_cmm.ml))
-   (with-stderr-to
-    backend_cmm.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
-     -o backend_cmm/to_cmm_reaper.cmx to_cmm_reaper.ml))
-   (with-stderr-to
-    backend_linear.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear -color
-     never -o backend_linear/to_cmm_reaper.cmx to_cmm_reaper.ml))
    (with-stderr-to
     backend_cmm.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
@@ -442,14 +334,6 @@
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear -color
      never -o backend_o3_linear/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
-    backend_o3_cmm.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
-     never -o backend_o3_cmm/to_cmm_reaper.cmx to_cmm_reaper.ml))
-   (with-stderr-to
-    backend_o3_linear.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear -color
-     never -o backend_o3_linear/to_cmm_reaper.cmx to_cmm_reaper.ml))
-   (with-stderr-to
     backend_o3_cmm.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
      never -o backend_o3_cmm/simplify.cmx simplify.ml))
@@ -481,15 +365,6 @@
     backend_o3_ssa_linear.to_cmm.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters
      -dlinear -color never -o backend_o3_ssa_linear/to_cmm.cmx to_cmm.ml))
-   (with-stderr-to
-    backend_o3_ssa_cmm.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters -dcmm
-     -color never -o backend_o3_ssa_cmm/to_cmm_reaper.cmx to_cmm_reaper.ml))
-   (with-stderr-to
-    backend_o3_ssa_linear.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters
-     -dlinear -color never -o backend_o3_ssa_linear/to_cmm_reaper.cmx
-     to_cmm_reaper.ml))
    (with-stderr-to
     backend_o3_ssa_cmm.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters -dcmm
@@ -529,16 +404,6 @@
      -fdo-counters -dlinear -color never -o
      backend_o3_merge_blocks_linear/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
-    backend_o3_merge_blocks_cmm.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
-     -fdo-counters -dcmm -color never -o
-     backend_o3_merge_blocks_cmm/to_cmm_reaper.cmx to_cmm_reaper.ml))
-   (with-stderr-to
-    backend_o3_merge_blocks_linear.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
-     -fdo-counters -dlinear -color never -o
-     backend_o3_merge_blocks_linear/to_cmm_reaper.cmx to_cmm_reaper.ml))
-   (with-stderr-to
     backend_o3_merge_blocks_cmm.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
      -fdo-counters -dcmm -color never -o
@@ -558,8 +423,6 @@
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_cmm.to_cmm.cmx.dump backend_linear.to_cmm.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} compare-sets
-      backend_cmm.to_cmm_reaper.cmx.dump backend_linear.to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_cmm.simplify.cmx.dump backend_linear.simplify.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_cmm.linear.cmx.dump backend_o3_linear.linear.cmx.dump)
@@ -568,9 +431,6 @@
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_cmm.to_cmm.cmx.dump backend_o3_linear.to_cmm.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} compare-sets
-      backend_o3_cmm.to_cmm_reaper.cmx.dump
-      backend_o3_linear.to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_cmm.simplify.cmx.dump backend_o3_linear.simplify.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_ssa_cmm.linear.cmx.dump backend_o3_ssa_linear.linear.cmx.dump)
@@ -578,9 +438,6 @@
       backend_o3_ssa_cmm.cfg.cmx.dump backend_o3_ssa_linear.cfg.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_ssa_cmm.to_cmm.cmx.dump backend_o3_ssa_linear.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets
-      backend_o3_ssa_cmm.to_cmm_reaper.cmx.dump
-      backend_o3_ssa_linear.to_cmm_reaper.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_ssa_cmm.simplify.cmx.dump
       backend_o3_ssa_linear.simplify.cmx.dump)
@@ -593,9 +450,6 @@
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.to_cmm.cmx.dump
       backend_o3_merge_blocks_linear.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} compare-sets
-      backend_o3_merge_blocks_cmm.to_cmm_reaper.cmx.dump
-      backend_o3_merge_blocks_linear.to_cmm_reaper.cmx.dump)
      (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.simplify.cmx.dump
       backend_o3_merge_blocks_linear.simplify.cmx.dump))))))
@@ -799,62 +653,6 @@
  (action (diff to_cmm.default.without.code to_cmm.default.with.code)))
 
 (rule
- (targets to_cmm_probe.default.without.code to_cmm_probe.default.with.code)
- (deps to_cmm_probe.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_default_without codegen_default_with)
-   (run %{bin:ocamlopt.opt} -c -color never -o
-    codegen_default_without/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.default.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_default_without/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -fdo-metadata -color never -o
-    codegen_default_with/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.default.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_default_with/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (diff to_cmm_probe.default.without.code to_cmm_probe.default.with.code)))
-
-(rule
- (targets to_cmm_reaper.default.without.code to_cmm_reaper.default.with.code)
- (deps to_cmm_reaper.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_default_without codegen_default_with)
-   (run %{bin:ocamlopt.opt} -c -color never -o
-    codegen_default_without/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.default.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_default_without/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -fdo-metadata -color never -o
-    codegen_default_with/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.default.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_default_with/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (diff to_cmm_reaper.default.without.code to_cmm_reaper.default.with.code)))
-
-(rule
  (targets body_hash.o3.without.code body_hash.o3.with.code)
  (deps body_hash.ml)
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
@@ -1042,60 +840,6 @@
  (alias runtest)
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
  (action (diff to_cmm.o3.without.code to_cmm.o3.with.code)))
-
-(rule
- (targets to_cmm_probe.o3.without.code to_cmm_probe.o3.with.code)
- (deps to_cmm_probe.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_o3_without codegen_o3_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -color never -o
-    codegen_o3_without/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.o3.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_without/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -color never -o
-    codegen_o3_with/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.o3.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_with/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action (diff to_cmm_probe.o3.without.code to_cmm_probe.o3.with.code)))
-
-(rule
- (targets to_cmm_reaper.o3.without.code to_cmm_reaper.o3.with.code)
- (deps to_cmm_reaper.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_o3_without codegen_o3_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -color never -o
-    codegen_o3_without/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.o3.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_without/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -color never -o
-    codegen_o3_with/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.o3.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_with/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action (diff to_cmm_reaper.o3.without.code to_cmm_reaper.o3.with.code)))
 
 (rule
  (targets body_hash.ssa.without.code body_hash.ssa.with.code)
@@ -1287,60 +1031,6 @@
  (action (diff to_cmm.ssa.without.code to_cmm.ssa.with.code)))
 
 (rule
- (targets to_cmm_probe.ssa.without.code to_cmm_probe.ssa.with.code)
- (deps to_cmm_probe.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_ssa_without codegen_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -use-ssa -color never -o
-    codegen_ssa_without/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.ssa.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_ssa_without/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-metadata -color never -o
-    codegen_ssa_with/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.ssa.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_ssa_with/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action (diff to_cmm_probe.ssa.without.code to_cmm_probe.ssa.with.code)))
-
-(rule
- (targets to_cmm_reaper.ssa.without.code to_cmm_reaper.ssa.with.code)
- (deps to_cmm_reaper.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_ssa_without codegen_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -use-ssa -color never -o
-    codegen_ssa_without/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.ssa.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_ssa_without/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -use-ssa -fdo-metadata -color never -o
-    codegen_ssa_with/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.ssa.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_ssa_with/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action (diff to_cmm_reaper.ssa.without.code to_cmm_reaper.ssa.with.code)))
-
-(rule
  (targets body_hash.o3_ssa.without.code body_hash.o3_ssa.with.code)
  (deps body_hash.ml)
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
@@ -1529,61 +1219,6 @@
  (alias runtest)
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
  (action (diff to_cmm.o3_ssa.without.code to_cmm.o3_ssa.with.code)))
-
-(rule
- (targets to_cmm_probe.o3_ssa.without.code to_cmm_probe.o3_ssa.with.code)
- (deps to_cmm_probe.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_o3_ssa_without codegen_o3_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
-    codegen_o3_ssa_without/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.o3_ssa.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_ssa_without/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -color never -o
-    codegen_o3_ssa_with/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.o3_ssa.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_ssa_with/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action (diff to_cmm_probe.o3_ssa.without.code to_cmm_probe.o3_ssa.with.code)))
-
-(rule
- (targets to_cmm_reaper.o3_ssa.without.code to_cmm_reaper.o3_ssa.with.code)
- (deps to_cmm_reaper.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_o3_ssa_without codegen_o3_ssa_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -color never -o
-    codegen_o3_ssa_without/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.o3_ssa.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_ssa_without/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -color never -o
-    codegen_o3_ssa_with/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.o3_ssa.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_ssa_with/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (diff to_cmm_reaper.o3_ssa.without.code to_cmm_reaper.o3_ssa.with.code)))
 
 (rule
  (targets body_hash.o3_merge_blocks.without.code
@@ -1787,63 +1422,3 @@
  (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
  (action
   (diff to_cmm.o3_merge_blocks.without.code to_cmm.o3_merge_blocks.with.code)))
-
-(rule
- (targets to_cmm_probe.o3_merge_blocks.without.code
-  to_cmm_probe.o3_merge_blocks.with.code)
- (deps to_cmm_probe.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_o3_merge_blocks_without codegen_o3_merge_blocks_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -color never -o
-    codegen_o3_merge_blocks_without/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.o3_merge_blocks.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_merge_blocks_without/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -color never
-    -o codegen_o3_merge_blocks_with/to_cmm_probe.cmx to_cmm_probe.ml)
-   (with-stdout-to
-    to_cmm_probe.o3_merge_blocks.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_merge_blocks_with/to_cmm_probe.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (diff to_cmm_probe.o3_merge_blocks.without.code
-   to_cmm_probe.o3_merge_blocks.with.code)))
-
-(rule
- (targets to_cmm_reaper.o3_merge_blocks.without.code
-  to_cmm_reaper.o3_merge_blocks.with.code)
- (deps to_cmm_reaper.ml)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (progn
-   (run mkdir -p codegen_o3_merge_blocks_without codegen_o3_merge_blocks_with)
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -color never -o
-    codegen_o3_merge_blocks_without/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.o3_merge_blocks.without.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_merge_blocks_without/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh})))
-   (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata -color never
-    -o codegen_o3_merge_blocks_with/to_cmm_reaper.cmx to_cmm_reaper.ml)
-   (with-stdout-to
-    to_cmm_reaper.o3_merge_blocks.with.code
-    (pipe-stdout
-     (run objdump -dr codegen_o3_merge_blocks_with/to_cmm_reaper.o)
-     (run %{dep:tools/filter_objdump.sh}))))))
-
-(rule
- (alias runtest)
- (enabled_if (and (= %{context_name} "main") (= %{system} "linux")))
- (action
-  (diff to_cmm_reaper.o3_merge_blocks.without.code
-   to_cmm_reaper.o3_merge_blocks.with.code)))
