@@ -201,3 +201,32 @@ and s = { x : float#; t : t; y : float#; }
 val repeat : int -> float# -> float# -> float# -> float# -> t = <fun>
 - : float * float * float * float = (1.11, 1.01, 2.02, 2.22)
 |}]
+
+(* [xs] is a projection of a parameter, so the recursive call can close the
+   region even though [xs] is local. With unboxed elements, the projection is a
+   [Pmixedfield] rather than a [Pfield]. *)
+let[@inline never] use_local (_ : int * int @ local) = ()
+
+let[@tail_mod_cons] rec copy (xs : float# list @ local) =
+  match xs with
+  | [] -> []
+  | x :: xs ->
+    let p @ local = (Sys.opaque_identity 1, 2) in
+    use_local p;
+    x :: copy xs
+[%%expect{|
+val use_local : int * int @ local -> unit = <fun>
+Line 9, characters 9-16:
+9 |     x :: copy xs
+             ^^^^^^^
+Warning 222 [tmc-breaks-tailcall-region]: This call is in tail-modulo-cons
+  position in a TMC function, but it is enclosed in a local-allocation region
+  that cannot be closed prior to the call, preventing the function from
+  running in constant stack space.
+  This happens when either the callee or an argument is at the "local" mode and
+  may point to a value allocated in the surrounding region. Recursive calls,
+  parameters, non-allocating projections of parameters, immediates, and
+  values at the "global" mode are allowed.
+
+val copy : float# list @ local -> float# list = <fun>
+|}]
