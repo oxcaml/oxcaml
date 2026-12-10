@@ -38,11 +38,6 @@ type immediate_or_pointer =
   | Gc_ignorable
   | Pointer
 
-let meet_pointerness x y = match x, y with
-  | Immediate, _ | _, Immediate -> Immediate
-  | Gc_ignorable, _ | _, Gc_ignorable -> Gc_ignorable
-  | Pointer, Pointer -> Pointer
-
 type field_read_semantics =
   | Reads_agree
   | Reads_vary
@@ -746,9 +741,57 @@ let fatal_error_unevaluated_splice_var ident =
     "Splice variable %a should have been evaluated"
     Layout_ident.print ident
 
+let any_value_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:true ~may_be_heap_block:true
+
+let any_non_null_value_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
+    ~may_be_ooh_block:true ~may_be_heap_block:true
+
 let tagged_int_or_null_class =
   Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
     ~may_be_ooh_block:false ~may_be_heap_block:false
+
+let gc_ignorable_or_null_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:true ~may_be_heap_block:false
+
+let scannable_class_of_immediate_or_pointer = function
+  | Immediate -> tagged_int_or_null_class
+  | Gc_ignorable -> gc_ignorable_or_null_class
+  | Pointer -> any_value_class
+
+(* Temporary: the bodies of [value_kind_of_scannable_class] and
+   [scannable_class_of_value_kind] read the present [value_kind], which has no
+   kind for most classes, so the first rounds a class up. Replaced by
+   "Represent Lambda.value_kind as a Scannable.t". *)
+let value_kind_of_scannable_class cls : value_kind =
+  { raw_kind =
+      (if Scannable.Class.may_be_heap_block cls then Pgenval
+       else if Scannable.Class.may_be_ooh_block cls then Pgcignorableval
+       else Pintval);
+    nullable =
+      (if Scannable.Class.may_be_null cls then Nullable else Non_nullable);
+  }
+
+let scannable_class_of_value_kind { raw_kind; nullable } =
+  let may_be_tagged_int, may_be_ooh_block, may_be_heap_block =
+    match raw_kind with
+    | Pgenval -> true, true, true
+    | Pintval -> true, false, false
+    | Pgcignorableval -> true, true, false
+    | Pvariant { consts; non_consts } ->
+      let may_be_block = match non_consts with [] -> false | _ :: _ -> true in
+      (match consts with [] -> false | _ :: _ -> true),
+      may_be_block, may_be_block
+    | Pboxedfloatval _ | Pboxedintval _ | Parrayval _ | Pboxedvectorval _
+    | Pboxedmaskval ->
+      false, true, true
+  in
+  Scannable.Class.create ~may_be_tagged_int
+    ~may_be_null:(match nullable with Nullable -> true | Non_nullable -> false)
+    ~may_be_ooh_block ~may_be_heap_block
 
 let generic_value =
   { raw_kind = Pgenval;
@@ -1644,6 +1687,7 @@ let non_null_value raw_kind =
   Pvalue { raw_kind; nullable = Non_nullable }
 let nullable_value raw_kind =
   Pvalue { raw_kind; nullable = Nullable }
+let layout_of_scannable_class cls = Pvalue (value_kind_of_scannable_class cls)
 
 let split_vectors =
   match Target_system.architecture () with
@@ -2366,23 +2410,17 @@ let rec patch_guarded patch = function
       Levent (patch_guarded patch lam, ev)
   | _ -> fatal_error "Lambda.patch_guarded"
 
-let value_kind_of_pointerness = function
-  | Immediate -> Pintval
-  | Gc_ignorable -> Pgcignorableval
-  | Pointer -> Pgenval
-
-let pointerness_of_separability sep =
+let scannable_class_of_separability sep =
   if Jkind_axis.Separability.(le sep (upper_bound_if_is_always_immediate ()))
-  then Immediate else Pointer
+  then tagged_int_or_null_class else any_value_class
 
 let rec transl_mixed_product_element (element : Types.mixed_block_element)
   : unit mixed_block_element
   = match element with
   | Scannable { separability; _ } ->
-    let raw_kind =
-      value_kind_of_pointerness (pointerness_of_separability separability)
-    in
-    Value { generic_value with raw_kind }
+    Value
+      (value_kind_of_scannable_class
+         (scannable_class_of_separability separability))
   | Float_boxed -> Float_boxed ()
   | Float64 -> Float64
   | Float32 -> Float32
@@ -3781,9 +3819,9 @@ let rec mixed_block_element_of_layout (layout : layout) :
   | Pvoid -> Void
   | Psplicevar id -> Splice_variable id
 
-let pointerness_of_scannable_with_externality ext =
+let scannable_class_of_externality ext =
   if Jkind_axis.Externality.(le ext (upper_bound_if_is_always_gc_ignorable ()))
-  then Gc_ignorable else Pointer
+  then gc_ignorable_or_null_class else any_value_class
 
 let rec layout_of_mixed_block_element_for_idx_set
   ext (mbe : _ mixed_block_element)
@@ -3795,8 +3833,10 @@ let rec layout_of_mixed_block_element_for_idx_set
       (Array.to_list
         (Array.map (layout_of_mixed_block_element_for_idx_set ext) mbes))
   | Value ({ raw_kind = Pgenval; _ } as value_kind) ->
-    let raw_kind =
-      value_kind_of_pointerness (pointerness_of_scannable_with_externality ext)
+    (* Temporary: takes the raw kind out of the kind of a class. Replaced by
+       "Represent Lambda.value_kind as a Scannable.t". *)
+    let { raw_kind; nullable = _ } =
+      value_kind_of_scannable_class (scannable_class_of_externality ext)
     in
     Pvalue { value_kind with raw_kind }
   | Value value_kind -> Pvalue value_kind
@@ -4036,13 +4076,15 @@ let primitive_result_layout (p : primitive) =
   | Pperform | Preperform ->
     layout_any_value
   | Patomic_load_field { immediate_or_pointer } ->
-    nullable_value (value_kind_of_pointerness immediate_or_pointer)
+    layout_of_scannable_class
+      (scannable_class_of_immediate_or_pointer immediate_or_pointer)
   | Patomic_load_mixed_field { index ; shape } ->
     layout_of_mixed_block_shape shape ~path:[index]
   | Patomic_set_field _ | Patomic_set_mixed_field _ -> layout_unit
   | Patomic_exchange_field { immediate_or_pointer; _ }
   | Patomic_compare_exchange_field { immediate_or_pointer; _ } ->
-    nullable_value (value_kind_of_pointerness immediate_or_pointer)
+    layout_of_scannable_class
+      (scannable_class_of_immediate_or_pointer immediate_or_pointer)
   | Patomic_compare_set_field _
   | Patomic_fetch_add_field -> layout_int
   | Patomic_load_idx { layout } -> layout

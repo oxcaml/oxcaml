@@ -46,11 +46,6 @@ type immediate_or_pointer =
   | Pointer
   (* The value may be a pointer or an immediate. *)
 
-(** Meet on [immediate_or_pointer], where
-    [Immediate] < [Gc_ignorable] < [Pointer]. *)
-val meet_pointerness :
-  immediate_or_pointer -> immediate_or_pointer -> immediate_or_pointer
-
 type locality_mode = private
   | Alloc_heap
   | Alloc_local
@@ -637,9 +632,12 @@ and value_kind_non_null =
   | Pvariant of {
       consts : int list;
       non_consts : (int * constructor_shape) list;
-      (** [non_consts] must be non-empty.  For constant variants [Pintval]
-          must be used.  This causes a small loss of precision but it is not
-          expected to be significant.
+      (** [Typeopt] gives a variant type whose constructors are all constant
+          the kind [Pintval], so it builds a [Pvariant] only with a non-empty
+          [non_consts].  This causes a small loss of precision but it is not
+          expected to be significant.  A kind that is built elsewhere, such as
+          [layout_bool], may have an empty [non_consts].  The two lists must
+          not both be empty.
 
           A float record is the [Pvariant] with no [consts] and a single
           constructor of tag [Obj.double_array_tag].  No other [Pvariant] may
@@ -807,10 +805,30 @@ val equal_ignorable_product_element_kind :
 
 val must_be_value : layout -> value_kind
 
+(** Any value, including null. *)
+val any_value_class : Scannable.Class.t
+
+(** Any value other than null. *)
+val any_non_null_value_class : Scannable.Class.t
+
 (** A tagged integer or null. *)
 val tagged_int_or_null_class : Scannable.Class.t
 
+(** The values that a field with this [immediate_or_pointer] may hold. Each of
+    the three classes admits null. *)
+val scannable_class_of_immediate_or_pointer :
+  immediate_or_pointer -> Scannable.Class.t
+
 val generic_value : value_kind
+
+(** The smallest kind without a known block shape that has every value of the
+    class. It may be null exactly if the class may be. It can have values that
+    the class does not have: for example, the kind of a class of blocks also
+    has the tagged integers. *)
+val value_kind_of_scannable_class : Scannable.Class.t -> value_kind
+
+(** The class of the values of a kind, forgetting any block shape. *)
+val scannable_class_of_value_kind : value_kind -> Scannable.Class.t
 
 (* This is the layout of ocaml values used as arguments to or returned from
    primitives for this [extern_repr].  So the legacy [Unboxed_float] - which is
@@ -1423,10 +1441,11 @@ val transl_class_path: scoped_location -> Env.t -> Path.t -> lambda
 
 val transl_address : scoped_location -> Persistent_env.address -> lambda
 
-val value_kind_of_pointerness : immediate_or_pointer -> value_kind_non_null
-
-val pointerness_of_separability
-  : Jkind_axis.Separability.t -> immediate_or_pointer
+(** The class of a type of [scannable] jkind with the given separability: a
+    tagged integer or null if the separability rules out pointers, and any
+    value otherwise. *)
+val scannable_class_of_separability
+  : Jkind_axis.Separability.t -> Scannable.Class.t
 
 val transl_mixed_product_element :
   Types.mixed_block_element -> unit mixed_block_element
@@ -1606,10 +1625,11 @@ val layout_of_mixed_block_element : _ mixed_block_element -> layout
 val project_from_mixed_block_shape
   : 'a mixed_block_element array -> path:int list -> 'a mixed_block_element
 
-(** [Gc_ignorable] if a type of [scannable] jkind is GC-ignorable based on its
-    provided externality, and [Pointer] otherwise. *)
-val pointerness_of_scannable_with_externality
-  : Jkind_axis.Externality.t -> immediate_or_pointer
+(** The values, or null, of a type of [scannable] jkind with the given
+    externality: no block that the GC manages if the externality makes the
+    type GC-ignorable, and any value otherwise. *)
+val scannable_class_of_externality
+  : Jkind_axis.Externality.t -> Scannable.Class.t
 
 (* Translates [Float_boxed] as [Punboxed_float Unboxed_float64], for
    compatibility with block indices. *)

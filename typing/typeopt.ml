@@ -102,17 +102,28 @@ let pointerness_of_type env ty : immediate_or_pointer =
   else if Ctype.is_always_immediate env ty then Immediate
   else Gc_ignorable
 
-let maybe_pointer_type env ty =
+(* Merlin compiles its copy of this function with its own small [Lambda]
+   module, which has no class constants, so the classes are built here. *)
+let scannable_class_of_type env ty =
   match scrape_ty env ty with
   | Some ty ->
-    let immediate_or_pointer = pointerness_of_type env ty in
-    let nullable =
-      match Ctype.check_type_nullability env ty Non_null with
-      | true -> Non_nullable
-      | false -> Nullable
+    let may_be_ooh_block, may_be_heap_block =
+      match pointerness_of_type env ty with
+      | Immediate -> false, false
+      | Gc_ignorable -> true, false
+      | Pointer -> true, true
     in
-    immediate_or_pointer, nullable
-  | None -> Pointer, Nullable
+    Scannable.Class.create ~may_be_tagged_int:true
+      ~may_be_null:(not (Ctype.check_type_nullability env ty Non_null))
+      ~may_be_ooh_block ~may_be_heap_block
+  | None ->
+    Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+      ~may_be_ooh_block:true ~may_be_heap_block:true
+
+let maybe_pointer_type env ty =
+  match scrape_ty env ty with
+  | Some ty -> pointerness_of_type env ty
+  | None -> Pointer
 
 let maybe_pointer exp = maybe_pointer_type exp.exp_env exp.exp_type
 
@@ -507,7 +518,7 @@ let bigarray_specialize_kind_and_layout env ~kind ~layout typ =
   | _ ->
       (kind, layout)
 
-let value_kind_of_scannable_jkind env jkind =
+let scannable_class_of_scannable_jkind env jkind =
   let layout = Jkind.get_layout_defaulting_to_scannable env jkind in
   (* In other places, we use [Ctype.type_jkind_purely_if_principal]. Here, we omit
      the principality check, as we're just trying to compute optimizations. *)
@@ -517,11 +528,9 @@ let value_kind_of_scannable_jkind env jkind =
   in
   let rec of_layout : Jkind.Layout.Const.t -> _ = function
     | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
-      value_kind_of_pointerness
-        (meet_pointerness
-           (* Use the better of the two [immediate_or_pointer]s. *)
-           (pointerness_of_separability separability)
-           (pointerness_of_scannable_with_externality externality_upper_bound))
+      Scannable.Class.glb
+        (scannable_class_of_separability separability)
+        (scannable_class_of_externality externality_upper_bound)
     | Addressable layout -> of_layout layout
     | Any _
     | Product _
@@ -602,13 +611,11 @@ let non_nullable raw_kind = { raw_kind; nullable = Non_nullable }
 
 let nullable raw_kind = { raw_kind; nullable = Nullable }
 
-let add_nullability_from_ty env ty raw_kind =
-  let nullable =
-    match Ctype.check_type_nullability env ty Non_null with
-    | true -> Non_nullable
-    | false -> Nullable
-  in
-  { raw_kind; nullable }
+(* [cls] without null, if [ty] is never null. *)
+let remove_null_if_non_null env ty cls =
+  if Ctype.check_type_nullability env ty Non_null
+  then Scannable.Class.glb cls any_non_null_value_class
+  else cls
 
 let fallback_if_missing_cmi ~default f =
   try f () with Missing_cmi_fallback -> default
@@ -758,8 +765,9 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
       in
       if cannot_proceed () then
         num_nodes_visited,
-        add_nullability_from_ty env scty
-          (value_kind_of_scannable_jkind env decl.type_jkind)
+        value_kind_of_scannable_class
+          (remove_null_if_non_null env scty
+             (scannable_class_of_scannable_jkind env decl.type_jkind))
       else
         let visited = Numbers.Int.Set.add (get_id ty) visited in
         (* Default of [Pgenval] is currently safe for the missing cmi fallback
@@ -802,8 +810,9 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
             "Typeopt.value_kind: non-unary unboxed record can't have kind value"
         | Type_abstract _ ->
           num_nodes_visited,
-          add_nullability_from_ty env scty
-            (value_kind_of_scannable_jkind env decl.type_jkind)
+          value_kind_of_scannable_class
+            (remove_null_if_non_null env scty
+               (scannable_class_of_scannable_jkind env decl.type_jkind))
         | Type_open -> num_nodes_visited, non_nullable Pgenval
     end
   | Ttuple labeled_fields ->
@@ -823,11 +832,13 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
     else non_nullable Pintval
   | Tvar { jkind; _ } | Tunivar { jkind; _ } | Tof_kind jkind ->
     num_nodes_visited,
-    add_nullability_from_ty env scty
-      (value_kind_of_scannable_jkind env (Jkind.disallow_right jkind))
+    value_kind_of_scannable_class
+      (remove_null_if_non_null env scty
+         (scannable_class_of_scannable_jkind env (Jkind.disallow_right jkind)))
   | _ ->
     num_nodes_visited,
-    add_nullability_from_ty env scty Pgenval
+    value_kind_of_scannable_class
+      (remove_null_if_non_null env scty any_value_class)
 
 and value_kind_mixed_block_field
   : 'a. Env.t -> loc:Location.t -> visited:Numbers.Int.Set.t -> depth:int

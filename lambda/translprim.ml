@@ -1904,14 +1904,14 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   in
   match prim, param_tys with
   | Primitive (Psetfield(n, Pointer, init), arity), [_; p2] -> begin
-      match fst (maybe_pointer_type env p2) with
+      match maybe_pointer_type env p2 with
       | Pointer -> None
       | (Immediate | Gc_ignorable) as pointerness ->
         Some (Primitive (Psetfield(n, pointerness, init), arity))
     end
   | Primitive (Pfield (n, Pointer, mut), arity), _ ->
       (* try strength reduction based on the *result type* *)
-      let pointerness = fst (maybe_pointer_type env res_ty) in
+      let pointerness = maybe_pointer_type env res_ty in
       Some (Primitive (Pfield (n, pointerness, mut), arity))
   | Primitive (Psetmixedfield ([0], [| elt |], init), arity), [_; p2] ->
       (* CR-someday lmaurer: What's really important here is to find out whether
@@ -2051,7 +2051,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
         || is_base_type env p1 Predef.path_char
         || ((* Non-null immediate types are always represented by tagged
                integers. *)
-            maybe_pointer_type env p1 = (Immediate, Non_nullable))) then begin
+            Scannable.Class.is_tagged_int (scannable_class_of_type env p1)))
+    then begin
       Some (Comparison(comp, Compare_ints))
     end else if is_base_type env p1 Predef.path_float then begin
       Some (Comparison(comp, Compare_floats))
@@ -2091,7 +2092,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       Misc.fatal_error "Translprim.specialize_primitive: wrong arity for Poke"
   )
   | Atomic (Load, Field_like ((Ref | Loc | Field) as kind, Pointer)), _ ->
-    (match fst (maybe_pointer_type env res_ty) with
+    (match maybe_pointer_type env res_ty with
     | Pointer -> None
     | (Immediate | Gc_ignorable) as pointerness ->
       Some (Atomic (Load, Field_like (kind, pointerness))))
@@ -2109,7 +2110,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Atomic (Compare_exchange _ as op, Field_like (Field as kind, Pointer)),
       [_; _; _; v] ->
     (* Checking [v] is sufficient for CAS: we only need the contents' type. *)
-    (match fst (maybe_pointer_type env v) with
+    (match maybe_pointer_type env v with
     | Pointer -> None
     | (Immediate | Gc_ignorable) as pointerness ->
       Some (Atomic (op, Field_like (kind, pointerness))))

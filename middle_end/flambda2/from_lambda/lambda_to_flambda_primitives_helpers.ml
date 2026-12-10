@@ -497,16 +497,14 @@ and bind_rec_primitive acc exn_cont ~register_const0 (prim : simple_or_prim)
     in
     bind_recs acc exn_cont ~register_const0 p dbg cont
 
-let block_access_field_kind_of_value_kind
-    ({ raw_kind; nullable = _ } : L.value_kind) : P.Block_access_field_kind.t =
-  match raw_kind with
-  | Pintval -> Immediate
-  | Pgcignorableval -> Gc_ignorable_value
-  | Pvariant { consts = _; non_consts } -> (
-    match non_consts with [] -> Immediate | _ :: _ -> Any_value)
-  | Pgenval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
-  | Pboxedvectorval _ | Pboxedmaskval ->
-    Any_value
+let block_access_field_kind_of_value_kind (value_kind : L.value_kind) :
+    P.Block_access_field_kind.t =
+  let cls = L.scannable_class_of_value_kind value_kind in
+  if Scannable.Class.may_be_heap_block cls
+  then Any_value
+  else if Scannable.Class.may_be_ooh_block cls
+  then Gc_ignorable_value
+  else Immediate
 
 (* This function shouldn't be used directly since lambda mixed blocks with an
    empty flat suffix are translated to value-only blocks in flambda. *)
