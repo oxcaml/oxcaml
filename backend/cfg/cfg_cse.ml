@@ -60,7 +60,8 @@ module type S = sig
 
   val find_equation : op_class -> numbering -> rhs -> valnum array option
 
-  val find_regs_containing : numbering -> valnum array -> Reg.t array option
+  val find_regs_containing :
+    numbering -> valnum array -> like:Reg.t array -> Reg.t array option
 
   val set_known_regs : numbering -> Reg.t array -> valnum array -> numbering
 
@@ -174,30 +175,38 @@ module Make (Op : Operation) : S with type op = Op.t = struct
   let find_equation op_class n rhs =
     try Some (Equations.find op_class rhs n.num_eqs) with Not_found -> None
 
-  (* Find a register containing the given value number. *)
+  (* Find a register of the given type containing the given value number.
 
-  let find_reg_containing n v =
-    Reg.Map.fold (fun r v' res -> if v' = v then Some r else res) n.num_reg None
+     Registers of different types can hold the same value number. A move gives
+     its result the value number of its argument, whatever their types. So does
+     an operation that was computed earlier with a result of another type: the
+     sum of a value and an integer is an [Int] where the value is read as an
+     integer, and an [Addr] where the sum is the address of a field. A register
+     of one type must not stand in for a register of another: the GC updates a
+     [Val], does not update an [Int], and an [Addr] must not be live when it
+     runs. *)
 
-  (* Find a set of registers containing the given value numbers. *)
+  let find_reg_containing n v ~(typ : Cmm.machtype_component) =
+    Reg.Map.fold
+      (fun (r : Reg.t) v' res ->
+        if v' = v && Cmm.equal_machtype_component r.typ typ then Some r else res)
+      n.num_reg None
 
-  let find_regs_containing n vs =
-    match Array.length vs with
-    | 0 -> Some [||]
-    | 1 -> (
-      match find_reg_containing n vs.(0) with
-      | None -> None
-      | Some r -> Some [| r |])
-    | l -> (
-      let rs = Array.make l Reg.dummy in
-      try
-        for i = 0 to l - 1 do
-          match find_reg_containing n vs.(i) with
-          | None -> raise Exit
-          | Some r -> rs.(i) <- r
-        done;
-        Some rs
-      with Exit -> None)
+  (* Find a set of registers containing the given value numbers, of the types of
+     the registers [like]. *)
+
+  let find_regs_containing n vs ~(like : Reg.t array) =
+    let l = Array.length vs in
+    assert (l = Array.length like);
+    let rs = Array.make l Reg.dummy in
+    try
+      for i = 0 to l - 1 do
+        match find_reg_containing n vs.(i) ~typ:like.(i).typ with
+        | None -> raise Exit
+        | Some r -> rs.(i) <- r
+      done;
+      Some rs
+    with Exit -> None
 
   (* Associate the given value number to the given result register, without
      adding new equations. *)
@@ -411,7 +420,7 @@ module Cse_generic (Target : Cfg_cse_target_intf.S) = struct
         | Some vres -> (
           (* This operation was computed earlier. *)
           (* Are there registers that hold the results computed earlier? *)
-          match find_regs_containing n1 vres with
+          match find_regs_containing n1 vres ~like:i.res with
           | Some res when not (is_cheap_operation op) ->
             (* We can replace the operation with a move, provided the registers
                are stable (non-volatile). If the operation is very cheap to
