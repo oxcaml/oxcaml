@@ -95,7 +95,7 @@ val create_set_of_closures :
 
 val create_code : Code_id.t -> Rebuilt_static_const.t -> t
 
-val create_definition : Definition.t -> t
+val create_definitions : Definition.t list -> t
 
 val definitions : t -> Definition.t list
 
@@ -112,8 +112,6 @@ val remove_unused_value_slots :
 val types_of_symbols : t -> (Typing_env.t * Flambda2_types.t) Symbol.Map.t
 
 val symbol_projections : t -> Symbol_projection.t Variable.Map.t
-
-val concat : t list -> t
 
 val is_fully_static : t -> bool
 
