@@ -85,8 +85,11 @@ module Bound : sig
 
   val sum : t list -> t
 
-  (** Restricted to an interval, with the estimate moved into it. *)
+  (** Set [t]'s interval to [lower, upper] and clamp its estimate accordingly.
+  *)
   val within : t -> lower:float -> upper:float -> t
+
+  (* CR yusumez to ai: bad comment :( *)
 
   (** The bounds of a quantity that both bound: their intersection, with the
       lower estimate in it. Bounds that contradict each other (are disjoint)
@@ -99,15 +102,11 @@ end
 
 val count : t -> Fdo_counter.t -> Bound.t
 
-(** Whether the profiled build compiled the function, and with the same body
-    hash. [Unknown_function] means that it did not exist; [Changed_body] that
-    its interior counters cannot apply. A count of 0 under [Same_body] is a
-    measurement. *)
 module Body_status : sig
   type t =
-    | Unknown_function
-    | Same_body
-    | Changed_body
+    | Unknown_function  (** Didn't exist in the instrumented code. *)
+    | Same_body  (** Function and body hash found. *)
+    | Changed_body  (** Function is found but its body hash is different. *)
 
   val to_string : t -> string
 end
