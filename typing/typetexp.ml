@@ -115,6 +115,7 @@ type error =
   | Val_poly_and_layout
   | Unsatisfiable_mode_bound
   | Unsatisfiable_mode_variable of string
+  | Unsupported_mode_variables
 
 exception Error_forward of Location.error
 
@@ -231,11 +232,14 @@ module TyVarEnv : sig
 
   type policy
   val make_policy :
-    unbound_variable_policy -> jkind_initialization_choice -> policy
+    ?forbid_mode_variables:bool -> unbound_variable_policy ->
+    jkind_initialization_choice -> policy
   val univars_policy : policy
     (* fresh variables are univars (in methods), with representable jkinds *)
+  val without_mode_variables : policy -> policy
   val new_any_var : Location.t -> Env.t -> jkind_lr -> policy -> type_expr
     (* create a new variable to represent a _; fails for fixed policy *)
+  val check_mode_variables : Location.t -> Env.t -> policy -> unit
   val new_var : ?name:string -> jkind_lr -> policy -> type_expr
     (* create a new variable according to the given policy *)
 
@@ -726,19 +730,26 @@ end = struct
     flavor : flavor;
     unbound_variable_policy : unbound_variable_policy;
     jkind_initialization: jkind_initialization_choice;
+    forbid_mode_variables : bool;
   }
 
-  let make_policy unbound_variable_policy jkind_initialization = {
+  let make_policy ?(forbid_mode_variables = false) unbound_variable_policy
+      jkind_initialization = {
     flavor = Unification;
     unbound_variable_policy;
     jkind_initialization;
+    forbid_mode_variables;
   }
 
   let univars_policy = {
     flavor = Universal;
     unbound_variable_policy = Open;
     jkind_initialization = Sort;
+    forbid_mode_variables = true;
   }
+
+  let without_mode_variables policy =
+    { policy with forbid_mode_variables = true }
 
   let add_pre_univar tv = function
     | { flavor = Universal } ->
@@ -776,6 +787,10 @@ end = struct
         Error.log_and_raise loc env
           (No_type_wildcards (Some Upstream_compatibility))
     | policy -> new_var jkind policy
+
+  let check_mode_variables loc env = function
+    | { forbid_mode_variables = false; unbound_variable_policy = Open; _ } -> ()
+    | _ -> Error.log_and_raise loc env Unsupported_mode_variables
 
   let globalize_used_variables
       { flavor; unbound_variable_policy; _ } env =
@@ -1046,10 +1061,12 @@ let transl_modepoly_morph_r (elem : Typemode.modepoly_elem) : With_locality.r =
 let transl_modepoly_morph_l (elem : Typemode.modepoly_elem) : With_locality.l =
   With_locality.disallow_right (transl_modepoly_var elem.elem_var)
 
-let transl_modepoly_annot env (annot : Typemode.modepoly_annot) : sig_var =
+let transl_modepoly_annot env ~policy (annot : Typemode.modepoly_annot)
+    : sig_var =
   let m = With_locality.newvar (get_current_level ()) in
   match annot with
   | Typemode.Pmode_var ({txt; loc} as var) ->
+      TyVarEnv.check_mode_variables loc env policy;
       let v = transl_modepoly_var var in
       (match With_locality.equate m v with
       | Ok () -> ()
@@ -1057,6 +1074,7 @@ let transl_modepoly_annot env (annot : Typemode.modepoly_annot) : sig_var =
         Error.log_and_raise loc env (Unsatisfiable_mode_variable txt));
       { mode = m; upper_const = With_locality.Const.max }
   | Typemode.Pmode_bounds { txt = { upper; lower }; loc } ->
+      TyVarEnv.check_mode_variables loc env policy;
       let upper_const =
         With_locality.Const.Option.value upper.bound_const.mode_modes
           ~default:With_locality.Const.max
@@ -1114,25 +1132,26 @@ let curry_sig_mode acc_mode arg_mode =
   | Sig_var { mode; upper_const } ->
     Curry_mode.add_arg acc_mode mode ~upper_areality:upper_const.areality
 
-let transl_arrow_mode env pmodes : sig_mode Typemode.modes =
+let transl_arrow_mode env ~policy pmodes : sig_mode Typemode.modes =
   match Typemode.transl_modepoly_annot pmodes with
   | Some annot ->
-    { mode_modes = Sig_var (transl_modepoly_annot env annot); mode_desc = [] }
+    { mode_modes = Sig_var (transl_modepoly_annot env ~policy annot);
+      mode_desc = [] }
   | None ->
     let { Typemode.mode_modes; mode_desc } =
       Typemode.transl_mode_with_locality pmodes
     in
     { mode_modes = Sig_const mode_modes; mode_desc }
 
-let rec extract_params env styp =
+let rec extract_params env ~policy styp =
   match styp.ptyp_desc with
   | Ptyp_arrow (l, a, r, ma, mr) ->
-      let arg_mode = transl_arrow_mode env ma in
-      let ret_mode = transl_arrow_mode env mr in
+      let arg_mode = transl_arrow_mode env ~policy ma in
+      let ret_mode = transl_arrow_mode env ~policy mr in
       let params, ret, ret_mode =
         match r.ptyp_desc with
         | Ptyp_arrow _ when not (Builtin_attributes.has_curry r.ptyp_attributes) ->
-          extract_params env r
+          extract_params env ~policy r
         | _ -> [], r, ret_mode
       in
       (l, arg_mode, a) :: params, ret, ret_mode
@@ -1259,7 +1278,7 @@ and transl_type_aux env ~row_context ~aliased ~policy mode styp =
       in
       ctyp desc typ
   | Ptyp_arrow _ ->
-      let args, ret, ret_mode = extract_params env styp in
+      let args, ret, ret_mode = extract_params env ~policy styp in
       let rec loop acc_mode args =
         match args with
         | (l, arg_mode, arg) :: rest ->
@@ -1923,7 +1942,9 @@ and transl_package env ~policy ~row_context ptyp =
   let ptys =
     List.map
       (fun (s, pty) ->
-         s, transl_type env ~policy ~row_context sig_mode_legacy pty)
+         s,
+         transl_type env ~policy:(TyVarEnv.without_mode_variables policy)
+           ~row_context sig_mode_legacy pty)
       l
   in
   let mty =
@@ -1964,19 +1985,23 @@ let make_fixed_univars ty =
 let transl_type env policy mode styp =
   transl_type env ~policy ~row_context:[] mode styp
 
-let transl_simple_type_impl env ~new_var_jkind ?univars ~policy mode styp =
+let transl_simple_type_impl env ~new_var_jkind ?univars ?forbid_mode_variables
+    ~policy mode styp =
   TyVarEnv.reset_locals ?univars ();
-  let policy = TyVarEnv.make_policy policy new_var_jkind in
+  let policy =
+    TyVarEnv.make_policy ?forbid_mode_variables policy new_var_jkind
+  in
   let typ = transl_type env policy mode styp
   in
   TyVarEnv.globalize_used_variables policy env ();
   make_fixed_univars typ.ctyp_type;
   typ
 
-let transl_simple_type env ~new_var_jkind ?univars ~closed mode styp =
+let transl_simple_type env ~new_var_jkind ?univars ?forbid_mode_variables
+    ~closed mode styp =
   let policy = if closed then Closed else Open in
-  transl_simple_type_impl env ~new_var_jkind ?univars ~policy (Sig_const mode)
-    styp
+  transl_simple_type_impl env ~new_var_jkind ?univars ?forbid_mode_variables
+    ~policy (Sig_const mode) styp
 
 let transl_simple_type_univars env styp =
   TyVarEnv.reset_locals ();
@@ -2392,6 +2417,9 @@ let report_error_doc loc env = function
       Location.errorf ~loc
         "The mode constraints on %a cannot be satisfied."
         Style.inline_code ("'" ^ name)
+  | Unsupported_mode_variables ->
+      Location.errorf ~loc
+        "Mode variables are not supported in this position."
 
 let () =
   Location.register_error_of_exn

@@ -121,6 +121,7 @@ val transl_label_from_expr :
 val transl_simple_type:
         Env.t -> new_var_jkind:jkind_initialization_choice
         -> ?univars:TyVarEnv.poly_univars
+        -> ?forbid_mode_variables:bool
         -> closed:bool -> With_locality.Const.t
         -> Parsetree.core_type -> Typedtree.core_type
 val transl_simple_type_univars:
@@ -208,6 +209,7 @@ type error =
   | Val_poly_and_layout
   | Unsatisfiable_mode_bound
   | Unsatisfiable_mode_variable of string
+  | Unsupported_mode_variables
 
 module Error : sig
     type exn += private In_context of Location.t * Env.t * error
