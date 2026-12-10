@@ -7,7 +7,9 @@ let code loopify(never) size(3) stub
   goto ret (int_succ)
 in
 let code inline(never) loopify(never) size(8) newer_version_of(make_0)
-      make_0_1 (x) my_closure &my_alloc_region my_depth : [ 0 of val * val ] =
+      make_0_1 (x)
+        my_closure &my_alloc_region my_depth
+        : [ 0 of val? * val? ] =
   let Pmakeblock = %block.[`0`].my_alloc_region (x, x) in
   goto ret (Pmakeblock)
 in
@@ -42,14 +44,15 @@ let $make_1 = closure make_0_1 @make &toplevel in
               ($Stdlib.camlStdlib__print_int_45_96)
           in
           (apply ccall &toplevel inlining_state(depth(20))
-             ($`*extern*`.caml_format_int : val * val -> val)
+             ($`*extern*`.caml_format_int : val? * val? -> val?)
                ($Stdlib.camlStdlib__immstring_19, staticcatch_result)
                -> k1
              where k1 (apply_result : val) =
                let prim = %string_length (apply_result) in
                let Pstringlength = %tag_imm (prim) in
                (apply ccall &toplevel inlining_state(depth(20))
-                  ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+                  ($`*extern*`.caml_ml_output
+                   : val? * val? * val? * val? -> val?)
                     (stdout, apply_result, 0, Pstringlength)
                     -> k1
                   where k1 (param) =

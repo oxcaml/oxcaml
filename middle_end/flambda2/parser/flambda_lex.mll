@@ -237,6 +237,7 @@ rule token = parse
   | "|]"
       { RBRACKPIPE }
   | "*"  { STAR }
+  | "?"  { QMARK }
   | "->" { MINUSGREATER }
   | "@" { AT }
   | "|"  { PIPE }

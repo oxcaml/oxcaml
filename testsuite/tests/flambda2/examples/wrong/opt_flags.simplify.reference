@@ -4,7 +4,9 @@ let $immstring_0 = "foo" in
  goto k3 push(k2)
    where k3 =
      (apply ccall &toplevel
-        ($`*extern*`.caml_sys_getenv : val -> val) ($immstring_0) -> k4 * k2
+        ($`*extern*`.caml_sys_getenv : val? -> val?)
+          ($immstring_0)
+          -> k4 * k2
         where k4 (param) =
           goto k3
         where k3 =
