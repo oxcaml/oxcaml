@@ -1361,7 +1361,7 @@ and meet_array_contents env (array_contents1 : TG.array_contents Or_unknown.t)
   let contents_is_bottom (array_contents : TG.array_contents) =
     match array_contents with
     | Mutable -> false
-    | Immutable { fields } -> Array.exists TG.is_obviously_bottom fields
+    | Immutable { fields } -> Iarray.exists TG.is_obviously_bottom fields
   in
   match meet_element_kind with
   | Unknown ->
@@ -1403,13 +1403,13 @@ and meet_array_contents env (array_contents1 : TG.array_contents Or_unknown.t)
         | Mutable, Mutable -> Ok (Both_inputs, env)
         | Mutable, Immutable _ | Immutable _, Mutable -> Bottom (New_result ())
         | Immutable { fields = fields1 }, Immutable { fields = fields2 } ->
-          if Array.length fields1 <> Array.length fields2
+          if Iarray.length fields1 <> Iarray.length fields2
           then Bottom (New_result ())
           else
             map_result
               ~f:(fun fields : TG.array_contents -> Immutable { fields })
               (meet_array_of_types env fields1 fields2
-                 ~length:(Array.length fields1)))
+                 ~length:(Iarray.length fields1)))
       ~contents_is_bottom env array_contents1 array_contents2
 
 and meet_relation env var1 var2 =
@@ -1835,7 +1835,7 @@ and meet_product_value_slot_indexed env
 
 and meet_int_indexed_product env (fields1 : TG.Product.Int_indexed.t)
     (fields2 : TG.Product.Int_indexed.t) : _ meet_result =
-  let length = max (Array.length fields1) (Array.length fields2) in
+  let length = max (Iarray.length fields1) (Iarray.length fields2) in
   map_result ~f:TG.Product.Int_indexed.create_from_array
     (meet_array_of_types env fields1 fields2 ~length)
 
@@ -1843,9 +1843,11 @@ and meet_array_of_types env fields1 fields2 ~length =
   let fold2 f left right init =
     let r = ref init in
     for i = 0 to length - 1 do
-      let left_data = if i >= Array.length left then None else Some left.(i) in
+      let left_data =
+        if i >= Iarray.length left then None else Some (Iarray.get left i)
+      in
       let right_data =
-        if i >= Array.length right then None else Some right.(i)
+        if i >= Iarray.length right then None else Some (Iarray.get right i)
       in
       r := f i left_data right_data !r
     done;
@@ -1853,11 +1855,11 @@ and meet_array_of_types env fields1 fields2 ~length =
   in
   let rebuild l =
     match l with
-    | [] -> [||]
+    | [] -> ([||] : _ iarray)
     | (_key, data) :: _ ->
       let result = Array.make length data in
       List.iter (fun (key, data) -> result.(key) <- data) l;
-      result
+      Iarray.of_array result
   in
   let fold2 = { fold2 } in
   meet_mapping ~meet_data:meet ~fold2 ~env ~left:fields1 ~right:fields2 ~rebuild
@@ -2521,7 +2523,7 @@ and n_way_join_array_contents env
                 match (array_content : TG.array_contents) with
                 | Mutable -> raise Unknown_result
                 | Immutable { fields = other_fields } ->
-                  if Array.length other_fields <> Array.length first_fields
+                  if Iarray.length other_fields <> Iarray.length first_fields
                   then raise Unknown_result
                   else (id, other_fields) :: acc)
               [] array_contents
@@ -2530,16 +2532,16 @@ and n_way_join_array_contents env
           | other_fields ->
             let env_ref = ref env in
             let fields =
-              Array.init (Array.length first_fields) (fun idx ->
+              Iarray.init (Iarray.length first_fields) (fun idx ->
                   match
                     n_way_join !env_ref
-                      ((first_id, first_fields.(idx))
+                      ((first_id, Iarray.get first_fields idx)
                       :: List.rev_map
                            (fun (other_id, other_fields) ->
-                             other_id, other_fields.(idx))
+                             other_id, Iarray.get other_fields idx)
                            other_fields)
                   with
-                  | Unknown, _ -> MTC.unknown_like first_fields.(idx)
+                  | Unknown, _ -> MTC.unknown_like (Iarray.get first_fields idx)
                   | Known ty, env ->
                     env_ref := env;
                     ty)
@@ -3041,18 +3043,19 @@ and n_way_join_int_indexed_product env shape
   | (_, first_fields) :: other_fields ->
     let length =
       List.fold_left
-        (fun length (_, other_fields) -> min length (Array.length other_fields))
-        (Array.length first_fields)
+        (fun length (_, other_fields) ->
+          min length (Iarray.length other_fields))
+        (Iarray.length first_fields)
         other_fields
     in
     let all_phys_equal =
       try
         for index = 0 to length - 1 do
-          let first_field = Array.unsafe_get first_fields index in
+          let first_field = Iarray.get first_fields index in
           if
             List.exists
               (fun (_, other_fields) ->
-                Array.unsafe_get other_fields index != first_field)
+                Iarray.get other_fields index != first_field)
               other_fields
           then raise_notrace Exit
         done;
@@ -3064,24 +3067,27 @@ and n_way_join_int_indexed_product env shape
       match
         List.find_map
           (fun (_, fields) ->
-            if Array.length fields = length then Some fields else None)
+            if Iarray.length fields = length then Some fields else None)
           fields
       with
       | None -> assert false
       | Some fields ->
         ( TG.Product.Int_indexed.create_from_array fields,
-          Array.fold_left (fun env ty -> Join_env.import_type env ty) env fields
-        )
+          Iarray.fold_left
+            (fun env ty -> Join_env.import_type env ty)
+            env fields )
     else
       let fields, env =
         let env_ref = ref env in
         let fields =
-          Array.init length (fun index ->
+          Iarray.init length (fun index ->
               (* CR bclement: if fields are all physically equal and only
                  involve variables defined in the central env, we should reuse
                  the type. *)
               let fields =
-                List.map (fun (id, fields) -> id, fields.(index)) fields
+                List.map
+                  (fun (id, fields) -> id, Iarray.get fields index)
+                  fields
               in
               match n_way_join !env_ref fields with
               | Unknown, env ->

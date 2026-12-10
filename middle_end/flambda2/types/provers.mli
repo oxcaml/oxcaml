@@ -185,7 +185,7 @@ val meet_is_immutable_array :
   Typing_env.t ->
   Type_grammar.t ->
   (Flambda_kind.With_subkind.t Or_unknown_or_bottom.t
-  * Type_grammar.t array
+  * Type_grammar.t iarray
   * Alloc_mode.For_types.t)
   meet_shortcut
 
@@ -193,7 +193,7 @@ val prove_is_immutable_array :
   Typing_env.t ->
   Type_grammar.t ->
   (Flambda_kind.With_subkind.t Or_unknown_or_bottom.t
-  * Type_grammar.t array
+  * Type_grammar.t iarray
   * Alloc_mode.For_types.t)
   proof_of_property
 
