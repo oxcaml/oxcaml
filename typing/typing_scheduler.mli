@@ -48,9 +48,12 @@ type t
 
 val create : unit -> t
 
-(** [add ?monitor t job] enqueues [job] at the back of [t], to run in [monitor]
-    (by default, [Monitor.current ()]). *)
-val add : ?monitor:Monitor.t -> t -> Job.t -> unit
+(** [add ?monitor ~guard t job] enqueues [job] at the back of [t], to run in
+    [monitor] (by default, [Monitor.current ()]). [guard] is that of the
+    suspended computation [job] is part of: it is held (see
+    {!Typing_guard.acquire}) until [job] has run or been cleared (see {!clear}).
+*)
+val add : ?monitor:Monitor.t -> guard:Typing_guard.t -> t -> Job.t -> unit
 
 (** [run t] runs jobs until [t] is empty, including any jobs enqueued by the
     jobs themselves.
@@ -66,7 +69,8 @@ val run : t -> unit
 (** [is_empty t] is [true] iff [t] has no job left to run. *)
 val is_empty : t -> bool
 
-(** [clear t] removes every job from [t] without running it. *)
+(** [clear t] removes every job from [t] without running it, releasing its holds
+    on their guards (see {!add}). *)
 val clear : t -> unit
 
 include With_backtracking.S
