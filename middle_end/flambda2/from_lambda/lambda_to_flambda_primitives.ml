@@ -743,6 +743,14 @@ let convert_index_to_naked_int64 ~index ~(index_kind : Lambda.array_index_kind)
   let src = convert_lambda_index_to_standard_int_or_float index_kind in
   H.Prim (Unary (Num_conv { src; dst = Naked_int64 }, index))
 
+let array_index_in_bytes ~index ~index_kind ~array_kind =
+  H.Prim
+    (Binary
+       ( Int_arith (Naked_int64, Mul),
+         convert_index_to_naked_int64 ~index_kind ~index,
+         H.simple_i64 (Int64.of_int (L.array_element_size_in_bytes array_kind))
+       ))
+
 let check_non_negative_imm imm prim_name =
   if not (Target_ocaml_int.is_non_negative imm)
   then
@@ -2123,11 +2131,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     needs_64_bit_target prim dbg;
     let module W = Mixed_product_bytes.Wrt_path in
     let index_in_bytes =
-      H.Prim
-        (Binary
-           ( Int_arith (Naked_int64, Mul),
-             convert_index_to_naked_int64 ~index_kind:ik ~index,
-             H.simple_i64 (Int64.of_int (L.array_element_size_in_bytes ak)) ))
+      array_index_in_bytes ~index ~index_kind:ik ~array_kind:ak
     in
     let offset_after_index =
       match W.offset_and_gap (W.count mbe path) with
@@ -2153,12 +2157,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     [ Binary
         ( Int_arith (Naked_int64, Add),
           idx,
-          Prim
-            (Binary
-               ( Int_arith (Naked_int64, Mul),
-                 convert_index_to_naked_int64 ~index_kind:ik ~index:n,
-                 H.simple_i64 (Int64.of_int (L.array_element_size_in_bytes ak))
-               )) ) ]
+          array_index_in_bytes ~index:n ~index_kind:ik ~array_kind:ak ) ]
   | Pidx_deepen (mbe, field_path), [[idx]] -> (
     needs_64_bit_target prim dbg;
     let module W = Mixed_product_bytes.Wrt_path in
