@@ -1658,6 +1658,7 @@ type implementation = {
   signature: Types.signature;
   argument_interface: argument_interface option;
   shape: Shape.t;
+  laws: Laws_data.t;  (** The laws to test. *)
 }
 (** A typechecked implementation including its module structure, its exported
     signature, and a coercion of the module against that signature.

@@ -2302,6 +2302,33 @@ let mksig desc env loc =
 
 (* let signature sg = List.map (fun item -> item.sig_type) sg *)
 
+(* Tracks whether any law has been type checked in a structure. *)
+module Laws_check : sig
+  val note_law_in_structure : loc:Location.t -> unit
+
+  val note_law_in_signature : loc:Location.t -> unit
+
+  val reset : unit -> unit
+
+  val should_export_laws : unit -> bool
+end = struct
+  let exportable_law_seen = ref false
+
+  let note_law_in_structure ~loc =
+    Language_extension.assert_enabled ~loc Laws ();
+    exportable_law_seen := true
+
+  let note_law_in_signature ~loc =
+    Language_extension.assert_enabled ~loc Laws ()
+
+  let reset () = exportable_law_seen := false
+
+  let should_export_laws () =
+    (* Exporting laws involves another typedtree traversal. We want to make sure
+       that we only export them when truly necessary and when allowed. *)
+    !exportable_law_seen
+end
+
 let transl_law env (ld : Parsetree.law_declaration)
     : Typedtree.law_declaration =
   Language_extension.assert_enabled ~loc:ld.plaw_loc Laws ();
@@ -2973,6 +3000,7 @@ and transl_signature ?(interface_toplevel = false) ~md_mode env
         let item = Sig_jkind(id, decl.jkind_jkind, Exported) in
         mksig (Tsig_jkind decl) env loc, [item], newenv
     | Psig_law sld ->
+        Laws_check.note_law_in_signature ~loc:sld.plaw_loc;
         let decl = transl_law env sld in
         Signature_names.check_law names decl.law_loc decl.law_id;
         let item = Sig_law (decl.law_id, decl.law_law, Exported) in
@@ -4714,6 +4742,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         let item = Sig_jkind(id, decl.jkind_jkind, Exported) in
         Tstr_jkind decl, [item], shape_map, env
     | Pstr_law sld ->
+        Laws_check.note_law_in_structure ~loc:sld.plaw_loc;
         let decl = transl_law env sld in
         Signature_names.check_law names decl.law_loc decl.law_id;
         let item = Sig_law (decl.law_id, decl.law_law, Exported) in
@@ -4773,6 +4802,7 @@ let remove_mode_and_jkind_variables_for_toplevel str =
   | _ -> ()
 
 let type_toplevel_phrase env sig_acc s =
+  Laws_check.reset ();
   Env.reset_required_globals ();
   Env.reset_probes ();
   Typecore.reset_allocations ();
@@ -5106,6 +5136,21 @@ let collect_recovery_errors unit exn_list =
     (Errors (Location.in_file
                (Unit_info.raw_source_file unit), error_list))
 
+(* The laws of the structure [str] that should be tested. All laws that cannot
+   be tested are reported. *)
+let tested_laws ?loc initial_env root str =
+  if not (Laws_check.should_export_laws ()) then Laws_data.of_laws [] else
+  Laws_export.export ?loc ~initial_env root str
+
+let laws_of_implementation target modulename initial_env signature str =
+  let name = Compilation_unit.(Name.to_string (name modulename)) in
+  tested_laws
+    ~loc:(Location.in_file (Unit_info.original_source_file target))
+    initial_env (Unit { name; signature }) str
+
+let laws_of_toplevel_phrase env signature str =
+  tested_laws env (Toplevel { signature }) str
+
 let type_implementation target modulename initial_env ast =
   let sourcefile = Unit_info.original_source_file target in
   let error e =
@@ -5127,6 +5172,7 @@ let type_implementation target modulename initial_env ast =
   Misc.try_finally (fun () ->
       Typecore.reset_delayed_checks ();
       Typecore.reset_allocations ();
+      Laws_check.reset ();
       Env.reset_required_globals ();
       Env.reset_probes ();
       if !Clflags.print_types then (* #7656 *)
@@ -5171,6 +5217,7 @@ let type_implementation target modulename initial_env ast =
           shape;
           signature = simple_sg;
           argument_interface = None;
+          laws = Laws_data.none;
         } (* result is ignored by Compile.implementation *)
       end else begin
         let arg_type =
@@ -5258,6 +5305,9 @@ let type_implementation target modulename initial_env ast =
             check_argument_type_if_given initial_env source_intf
               ~actual_staticity:staticity dclsig arg_type
           in
+          let laws =
+            laws_of_implementation target modulename initial_env dclsig str
+          in
           Typecore.force_delayed_checks ();
           Mode.erase_hints ();
           Typecore.optimise_allocations ();
@@ -5273,6 +5323,7 @@ let type_implementation target modulename initial_env ast =
             shape;
             signature = dclsig;
             argument_interface;
+            laws;
           }
         end else begin
           Location.prerr_warning
@@ -5316,6 +5367,9 @@ let type_implementation target modulename initial_env ast =
             check_argument_type_if_given initial_env sourcefile
               ~actual_staticity:staticity simple_sg arg_type
           in
+          let laws =
+            laws_of_implementation target modulename initial_env simple_sg str
+          in
           Typecore.force_delayed_checks ();
           Mode.erase_hints ();
           Typecore.optimise_allocations ();
@@ -5348,7 +5402,8 @@ let type_implementation target modulename initial_env ast =
             coercion;
             shape;
             signature = simple_sg;
-            argument_interface
+            argument_interface;
+            laws;
           }
         end
       end

@@ -351,6 +351,7 @@
   mode
   uniqueness_analysis
   typeclass
+  laws_export
   typemod
   typedecl_variance
   typedecl_properties
