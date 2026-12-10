@@ -3595,8 +3595,9 @@ let close_functions acc external_env ~current_alloc_region ~current_region
     acc, Lifted symbols_with_approx
   else acc, Dynamic (set_of_closures, alloc_mode, approximations)
 
-let close_lcode acc env ~id ~template decl
+let close_lcode acc env ~template decl
     ~(body : Acc.t -> Env.t -> Expr_with_acc.t) : Expr_with_acc.t =
+  let id = Function_decl.let_rec_ident decl in
   (match Function_decl.calling_convention decl with
   | Normal_calling_convention -> ()
   | Unboxed_calling_convention _ ->

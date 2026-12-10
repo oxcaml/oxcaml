@@ -1229,7 +1229,7 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     let let_expr =
       List.fold_left
         (fun body func acc ccenv ->
-          CC.close_lcode acc ccenv ~id ~template func ~body)
+          CC.close_lcode acc ccenv ~template func ~body)
         body bindings
     in
     let_expr acc ccenv

@@ -44,7 +44,6 @@ val close_let_rec :
 val close_lcode :
   Acc.t ->
   Env.t ->
-  id:Ident.t ->
   template:Template_id.t ->
   Function_decl.t ->
   body:(Acc.t -> Env.t -> Expr_with_acc.t) ->

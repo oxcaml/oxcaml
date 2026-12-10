@@ -219,7 +219,7 @@ let compute_static_size lam =
           (fun { lambda; env } -> compute_expression_size env lambda)
           binding_size
       end
-    | Lmutvar _ | Lcode_id _ -> dynamic_size lam
+    | Lmutvar _ -> dynamic_size lam
     | Lconst _ -> Constant
     | Lapply _ -> dynamic_size lam
     | Lfunction lfun -> Function lfun
@@ -281,7 +281,7 @@ let compute_static_size lam =
     | Lkindtemplate _ ->
       Misc.fatal_error "letrec: poly_ not supported"
     | Ltemplate _ | Lkindinstantiate _ | Linstantiate  _ -> dynamic_size lam
-    | Lcode _ ->
+    | Lcode_id _ | Lcode _ ->
       Lambda.fatal_error_invalid_constructor lam
   and compute_and_join_sizes env branches =
     List.fold_left (fun size branch ->
@@ -889,7 +889,6 @@ let rec split_static_function lfun block_var local_idents lam :
     ignore layout_fun;
     Lregion (lam, layout_block)
   | Lmutvar _
-  | Lcode_id _
   | Lconst _
   | Lapply _
   | Lprim _
@@ -907,7 +906,7 @@ let rec split_static_function lfun block_var local_idents lam :
       "letrec binding is not a static function:@ lfun=%a@ lam=%a"
       Printlambda.lfunction lfun
       Printlambda.lambda lam
-  | Lcode _ ->
+  | Lcode_id _ | Lcode _ ->
     Lambda.fatal_error_invalid_constructor lam
 and rebuild_arms :
   type a. _ -> _ -> _ -> (a * Lambda.lambda) list ->

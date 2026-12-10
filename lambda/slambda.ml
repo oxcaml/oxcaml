@@ -878,7 +878,7 @@ let eval_lparam env
    is trivial when layout polymorphism is disabled. *)
 let rec eval_lam ?name ctx env old_lambda : halves =
   match old_lambda with
-  | Lvar id | Lcode_id id ->
+  | Lvar id ->
     { slv_comptime = Env.find_value env id; slv_runtime = old_lambda }
   | Lmutvar _ -> dynamic old_lambda
   | Lconst old_const ->
@@ -1268,7 +1268,7 @@ let rec eval_lam ?name ctx env old_lambda : halves =
             ap_result_layout = eval_layout env old_layout
           }
     }
-  | Lcode _ ->
+  | Lcode_id _ | Lcode _ ->
     (* Only evaluation creates [Lcode]. *)
     Lambda.fatal_error_invalid_constructor old_lambda
 
