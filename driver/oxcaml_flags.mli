@@ -31,6 +31,18 @@ end
 val dump_cfg : bool ref
 val dump_ssa : bool ref
 val cfg_invariants : bool ref
+
+(** Whether instruction selection fails where it would emit a separate move to
+    give the result of a [Cmm.Cword_cast] a register of the type of the cast.
+
+    That move is the only instruction that either selector emits for a cast, but
+    it is not every cost that a cast can have. The check says nothing of the
+    moves that later passes insert, of an operation that is computed twice
+    because its two results are in registers of different types, or of a call
+    that is not a tail call because its result is cast. It also rejects a cast
+    that needs its move: a naked integer variable that is cast to a value that
+    may be a heap block and bound. The compiler generates no such cast today. *)
+val check_cast_moves : bool ref
 val regalloc : Clflags.Register_allocator.t ref
 val default_regalloc_linscan_threshold : int
 val regalloc_linscan_threshold : int ref

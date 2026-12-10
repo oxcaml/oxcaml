@@ -329,7 +329,10 @@ and emit env c (exp : Cmm.expression) ~tail : result =
       let target = Reg_type.of_cmm_component ty in
       if Array.for_all (fun value -> Reg_type.equal (reg_type value) target) r
       then Ok r
-      else Ok (emit_op env c Operation.Move dbg [| ty |] r)
+      else (
+        SU.check_cast_move ~function_name:(Ssa.function_info env.graph).sym_name
+          ty arg dbg;
+        Ok (emit_op env c Operation.Move dbg [| ty |] r))
     | Cop
         ( (( Ctuple_field _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _
            | Caddi128 | Csubi128 | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
