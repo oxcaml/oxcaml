@@ -52,6 +52,8 @@ Error: Type "ab addr_imm" is not a subtype of "a addr_imm"
 (* Mode crossing *)
 
 (* The error messages give the precise kinds. *)
+(* CR layouts: This error message unnecessarily expands the private alias. See
+   internal ticket 8485 *)
 type 'a t : value_or_null & bits64 mod everything = 'a addr
 [%%expect{|
 Line 1, characters 0-59:
