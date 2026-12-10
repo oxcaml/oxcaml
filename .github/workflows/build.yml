@@ -391,6 +391,9 @@ jobs:
       - name: Disable any testcases
         env:
           DISABLE_TESTCASES: ${{ matrix.disable_testcases }}
+          # `make _build/_bootinstall` writes duneconf/main.ws, which records
+          # BUILD_OCAMLPARAM, and the later steps do not write it again.
+          BUILD_OCAMLPARAM: ${{ matrix.build_ocamlparam }}
         run: |
           disable_testcases="$DISABLE_TESTCASES"
           if [ -n "$disable_testcases" ]; then
