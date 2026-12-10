@@ -19,8 +19,7 @@
 type t
 
 val direct_calls_only : t -> Code.Var.t -> bool
-(** Whether every call to this [Code.Closure] variable is a known call to it
-    alone (when [optcall] is enabled). Always [false] for a [Code.Code]
-    variable. *)
+(** Whether every call to this [Code.Closure] variable is a direct call (when [optcall] is
+    enabled). Always [false] for a [Code.Code] variable. *)
 
 val f : Code.program -> Global_flow.info -> t
