@@ -339,9 +339,7 @@ let prepare_code ~env ~res ~code_id code =
         && Value_slot.Set.is_empty
              (Name_occurrences.value_slots_in_normal_projections free_names)
       in
-      let hint =
-        To_jsir_shared.closure_hint (Code0.code_metadata code) ~params
-      in
+      let hint = To_jsir_shared.closure_hint (Code0.code_metadata code) in
       (* As for bytecode, the location of a closure is the end of its
          function. *)
       let loc =

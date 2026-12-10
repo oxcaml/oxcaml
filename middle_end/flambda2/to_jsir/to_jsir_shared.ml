@@ -126,22 +126,20 @@ let with_void_placeholders arity l ~placeholder =
     (Flambda_arity.group_by_parameter arity l)
 
 let args_with_void_placeholders ~res arity args =
+  (* The placeholders of a call share one unit variable, which is only bound if
+     there is a placeholder. *)
+  let unit = lazy (Jsir.Var.fresh ()) in
   let args =
-    with_void_placeholders arity (List.map Option.some args)
-      ~placeholder:(fun () -> None)
+    with_void_placeholders arity args ~placeholder:(fun () -> Lazy.force unit)
   in
-  List.fold_right
-    (fun arg (args, res) ->
-      match arg with
-      | Some arg -> arg :: args, res
-      | None ->
-        let unit = Jsir.Var.fresh () in
-        let res =
-          To_jsir_result.add_instr_exn res
-            (Let (unit, Constant (Int Targetint.zero)))
-        in
-        unit :: args, res)
-    args ([], res)
+  let res =
+    if Lazy.is_val unit
+    then
+      To_jsir_result.add_instr_exn res
+        (Let (Lazy.force unit, Constant (Int Targetint.zero)))
+    else res
+  in
+  args, res
 
 let bound_parameters ~env bound_params =
   (* The natural fold instead of [List.fold_left] to preserve order of
@@ -204,7 +202,7 @@ let return_repr_of_arity arity : Optimization_hint.repr option =
     (* Several unarised results are returned as a block. *)
     Some Value
 
-let closure_hint code_metadata ~params : Optimization_hint.closure_hint option =
+let closure_hint code_metadata : Optimization_hint.closure_hint option =
   let params_arity = Code_metadata.params_arity code_metadata in
   let param_reprs =
     Option.map
@@ -216,10 +214,6 @@ let closure_hint code_metadata ~params : Optimization_hint.closure_hint option =
     param_reprs, return_repr_of_arity (Code_metadata.result_arity code_metadata)
   with
   | Some param_reprs, Some return ->
-    if List.compare_lengths params param_reprs <> 0
-    then
-      Misc.fatal_errorf "%d closure parameters do not match the arity %a"
-        (List.length params) Flambda_arity.print params_arity;
     let inline : Optimization_hint.inline_attribute =
       match Code_metadata.inline code_metadata with
       | Always_inline -> Always_inline

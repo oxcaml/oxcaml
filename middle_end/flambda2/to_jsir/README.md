@@ -148,6 +148,8 @@ However, when **unboxed products** or **void** are involved (as arguments or ret
 - A void argument of an `external` is passed as unit in bytecode; in JSIR, it is not passed at all, in the same way as for native compilation. The result of a stub that returns void is ignored.
 - `[@untagged]` and `[@unboxed]` on externals are irrelevant for what JS stubs should look like, since there is no tagging in JSIR and naked integers look just like boxed ones.
 
+An `external` declaration with a single name uses that name in every case, and the convention above still applies to it when unboxed products or void are involved: for example, the JSIR stub `foo` of `external f : void -> int = "foo"` takes no arguments.
+
 ## Optimisation hints
 The bytecode compiler (from OCaml 5.6) records optimisation hints alongside the bytecode, which JSOO reads in `parse_bytecode.ml` and uses to specialise the generated code: on external calls (`Extern`), closures, array lengths (`Vectlength`) and block allocations (`mutability`).
 The JSIR pass attaches the same hints, computed from Flambda instead (see [`Optimization_hint`](../../../external/js_of_ocaml/compiler/lib/optimization_hint.mli)):
