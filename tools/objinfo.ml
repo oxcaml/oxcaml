@@ -170,7 +170,7 @@ let print_cma_infos (lib : Cmo_format.library) =
   printf "\n";
   List.iter print_cmo_infos lib.lib_units
 
-let print_cmi_infos name crc crcs kind params global_name_bindings =
+let print_cmi_infos name crc crcs exports kind params global_name_bindings =
   if not !quiet then begin
     let open Cmi_format in
     printf "Unit name: %a\n" Compilation_unit.Name.output name;
@@ -193,6 +193,10 @@ let print_cmi_infos name crc crcs kind params global_name_bindings =
     printf "Interfaces imported:\n";
     print_name_crc name (Some crc);
     Array.iter print_intf_import crcs;
+    printf "Interfaces exported:\n";
+    Compilation_unit.Name.Set.iter
+      (printf "\t%a\n" Compilation_unit.Name.output)
+      exports;
     printf "Globals in scope:\n";
     Array.iter print_global_name_binding global_name_bindings
   end
@@ -604,7 +608,7 @@ let dump_obj_by_kind filename ic obj_kind =
          | None -> ()
          | Some cmi ->
             print_cmi_infos cmi.Cmi_format.cmi_name cmi.Cmi_format.cmi_crc
-              cmi.Cmi_format.cmi_crcs
+              cmi.Cmi_format.cmi_crcs cmi.Cmi_format.cmi_exports
               cmi.Cmi_format.cmi_kind cmi.Cmi_format.cmi_params
               cmi.Cmi_format.cmi_globals
        end;

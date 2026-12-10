@@ -37,6 +37,7 @@ let () =
           cmi_globals;
           cmi_crc;
           cmi_crcs;
+          cmi_exports;
           cmi_flags
         } =
         Marshal.from_string Cached_cmi.foo 0
@@ -49,6 +50,7 @@ let () =
           cmi_globals;
           cmi_crc;
           cmi_crcs;
+          cmi_exports;
           cmi_flags
         }
       in

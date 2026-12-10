@@ -43,6 +43,7 @@ exception Error of error
   - serialized signature with offsets into data block in wrapped positions
   - crc of the above
   - crcs of the imported interfaces
+  - exports
   - flags
 
   The serialized signature contains only the top level, with wrapped (cf. Types)
@@ -60,6 +61,7 @@ module Serialized = Types.Make_wrapped(struct type 'a t = int end)
    they are used to provide consistency across
    input_value and output_value usage. *)
 type crcs = Import_info.t array  (* smaller on disk than using a list *)
+type exports = Compilation_unit.Name.Set.t
 type flags = pers_flags list
 type header = {
     header_name : Compilation_unit.Name.t;
@@ -77,6 +79,7 @@ type 'sg cmi_infos_generic = {
     cmi_params : Global_module.Parameter_name.t list;
     cmi_crc : Digest.t;
     cmi_crcs : crcs;
+    cmi_exports : exports;
     cmi_flags : flags;
 }
 
@@ -179,6 +182,7 @@ let input_cmi_lazy ic =
     } = (Compression.input_value ic : header) in
   let crc = (input_value ic : Digest.t) in
   let crcs = (input_value ic : crcs) in
+  let exports = (input_value ic : exports) in
   let flags = (input_value ic : flags) in
   {
       cmi_name = name;
@@ -188,6 +192,7 @@ let input_cmi_lazy ic =
       cmi_params = params;
       cmi_crc = crc;
       cmi_crcs = crcs;
+      cmi_exports = exports;
       cmi_flags = flags;
     }
 
@@ -252,6 +257,7 @@ let output_cmi filename oc cmi =
   let crc = Digest.file filename in
   output_value oc (crc : Digest.t);
   output_value oc (cmi.cmi_crcs : crcs);
+  output_value oc (cmi.cmi_exports : exports);
   output_value oc (cmi.cmi_flags : flags);
   crc
 

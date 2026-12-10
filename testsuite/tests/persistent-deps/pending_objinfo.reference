@@ -7,4 +7,5 @@ Interfaces imported:
 	00000000000000000000000000000000	Y (at liby/y.cmi)
 	00000000000000000000000000000000	Stdlib
 	00000000000000000000000000000000	CamlinternalFormatBasics
+Interfaces exported:
 Globals in scope:

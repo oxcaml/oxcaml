@@ -3548,12 +3548,19 @@ let save_signature_with_transform cmi_transform ~alerts (sg, staticity) modname
       kind cmi_info =
   Btype.cleanup_abbrev ();
   Subst.reset_additional_action_id ();
-  let sg = Subst.Lazy.of_signature sg
-    |> Subst.Lazy.signature Make_local
-        (Subst.with_additional_action Prepare_for_saving Subst.identity)
+  let referenced_units = ref Compilation_unit.Name.Set.empty in
+  (* The substitution is not delayed, since it is what fills in
+     [referenced_units]. *)
+  let sg =
+    Subst.signature Make_local
+      (Subst.with_additional_action (Prepare_for_saving { referenced_units })
+         Subst.identity)
+      sg
+    |> Subst.Lazy.of_signature
   in
   let cmi =
-    Persistent_env.make_cmi !persistent_env modname kind (sg, staticity) alerts
+    Persistent_env.make_cmi !persistent_env modname kind (sg, staticity)
+      ~referenced_units:!referenced_units alerts
     |> cmi_transform in
   let filename = Unit_info.Artifact.filename cmi_info in
   let pers_sig =

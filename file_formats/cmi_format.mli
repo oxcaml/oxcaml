@@ -40,6 +40,10 @@ type 'sg cmi_infos_generic = {
          and ignored by [output_cmi]. *)
     cmi_crcs : Import_info.t array;
       (* The crcs of the imported interfaces. *)
+    cmi_exports : Compilation_unit.Name.Set.t;
+      (* The export table: the compilation units, other than this one, that
+         [cmi_sign], [cmi_kind] or [cmi_params] refer to. Using this interface
+         can lead to reading their interfaces. *)
     cmi_flags : pers_flags list;
 }
 

@@ -1271,7 +1271,7 @@ let looked_up {persistent_structures; _} modname =
 let is_imported_opaque {imported_opaque_units; _} s =
   CU.Name.Set.mem s !imported_opaque_units
 
-let make_cmi penv modname kind sign alerts =
+let make_cmi penv modname kind sign ~referenced_units alerts =
   let flags =
     List.concat [
       if !Clflags.recursive_types then [Cmi_format.Rectypes] else [];
@@ -1299,6 +1299,16 @@ let make_cmi penv modname kind sign alerts =
             else Some gn_global)
     |> Array.of_seq
   in
+  let exports =
+    let add_parameter exports param =
+      CU.Name.Set.add param exports
+    in
+    let exports = List.fold_left add_parameter referenced_units params in
+    match (kind : Cmi_format.kind) with
+    | Normal { cmi_arg_signature = Some { arg_param; _ }; cmi_impl = _ } ->
+      add_parameter exports arg_param
+    | Normal { cmi_arg_signature = None; cmi_impl = _ } | Parameter -> exports
+  in
   {
     cmi_name = modname;
     cmi_kind = kind;
@@ -1307,6 +1317,7 @@ let make_cmi penv modname kind sign alerts =
     cmi_params = params;
     cmi_crc = Cmi_format.dummy_crc;
     cmi_crcs = Array.of_list crcs;
+    cmi_exports = exports;
     cmi_flags = flags
   }
 
