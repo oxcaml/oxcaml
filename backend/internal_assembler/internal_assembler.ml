@@ -142,7 +142,15 @@ let parse_flags flags =
   inner 0L (String.to_seq flags ())
 
 let make_custom_section sections name raw_section ~align sh_string_table =
-  let flags = parse_flags (X86_proc.Section_name.flags name) in
+  let flags =
+    match X86_proc.Section_name.flags name with
+    | Some _ as flags -> parse_flags flags
+    | None ->
+        let name = X86_proc.Section_name.to_string name in
+        if String.starts_with ~prefix:".rodata" name
+        then 0x2L (* SHF_ALLOC *)
+        else 0L
+  in
   let args_align = X86_proc.Section_name.alignment name in
   let align = Int64.max args_align align in
   make_section sections name
