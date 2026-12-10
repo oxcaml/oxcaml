@@ -19,12 +19,16 @@ module Nativeint_u = Stdlib_upstream_compatible.Nativeint_u
 module Int_u = Stdlib_stable.Int_u
 module Char_u = Stdlib_stable.Char_u
 
+external box_uint64_u : uint64_u -> int64 = "%box_int64"
+
 let test_float s f =
   Format.printf "%s: %f\n" s (Float_u.to_float f); Format.print_flush ()
 let test_int32 s f =
   Format.printf "%s: %ld\n" s (Int32_u.to_int32 f); Format.print_flush ()
 let test_int64 s f =
   Format.printf "%s: %Ld\n" s (Int64_u.to_int64 f); Format.print_flush ()
+let test_uint64 s f =
+  Format.printf "%s: %Lu\n" s (box_uint64_u f); Format.print_flush ()
 let test_nativeint s f =
   Format.printf "%s: %s\n" s (Nativeint_u.to_string f); Format.print_flush ()
 let test_int s f =
@@ -39,9 +43,11 @@ module Int64_u = Stdlib_upstream_compatible.Int64_u
 module Nativeint_u = Stdlib_upstream_compatible.Nativeint_u
 module Int_u = Stdlib_stable.Int_u
 module Char_u = Stdlib_stable.Char_u
+external box_uint64_u : uint64_u -> int64 = "%box_int64"
 val test_float : string -> Float_u.t -> unit = <fun>
 val test_int32 : string -> Int32_u.t -> unit = <fun>
 val test_int64 : string -> Int64_u.t -> unit = <fun>
+val test_uint64 : string -> uint64_u -> unit = <fun>
 val test_nativeint : string -> Nativeint_u.t -> unit = <fun>
 val test_int : string -> int# -> unit = <fun>
 val test_char : string -> char# -> unit = <fun>
@@ -453,6 +459,102 @@ Line 1, characters 18-36:
 Error: Integer literal exceeds the range of representable integers of type "int32_u"
 |}]
 
+(* unsigned literals *)
+let _ : uint8_u = 255;;
+[%%expect{|
+- : uint8_u = <abstr>
+|}]
+
+let _ : uint8_u = 0xff;;
+[%%expect{|
+- : uint8_u = <abstr>
+|}]
+
+let _ : uint8_u = 0B1111_1111;;
+[%%expect{|
+- : uint8_u = <abstr>
+|}]
+
+let _ : uint8_u = 256;;
+[%%expect{|
+Line 1, characters 18-21:
+1 | let _ : uint8_u = 256;;
+                      ^^^
+Error: Integer literal exceeds the range of representable integers of type "uint8_u"
+|}]
+
+let _ : uint8_u = 0b1_0000_0000;;
+[%%expect{|
+Line 1, characters 18-31:
+1 | let _ : uint8_u = 0b1_0000_0000;;
+                      ^^^^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "uint8_u"
+|}]
+
+
+let _ : uint8_u = -1;;
+[%%expect{|
+Line 1, characters 18-20:
+1 | let _ : uint8_u = -1;;
+                      ^^
+Error: Found signed literal, but expected a literal of type uint8_u.
+|}]
+
+let _ : uint8_u = -0;;
+[%%expect{|
+Line 1, characters 18-20:
+1 | let _ : uint8_u = -0;;
+                      ^^
+Error: Found signed literal, but expected a literal of type uint8_u.
+|}]
+
+let _ : uint8_u = -0x42;;
+[%%expect{|
+Line 1, characters 18-23:
+1 | let _ : uint8_u = -0x42;;
+                      ^^^^^
+Error: Found signed literal, but expected a literal of type uint8_u.
+|}]
+
+let _ : uint16_u = 65535;;
+[%%expect{|
+- : uint16_u = <abstr>
+|}]
+
+let _ : uint16_u = 65536;;
+[%%expect{|
+Line 1, characters 19-24:
+1 | let _ : uint16_u = 65536;;
+                       ^^^^^
+Error: Integer literal exceeds the range of representable integers of type "uint16_u"
+|}]
+
+let _ : uint32_u = 4294967295;;
+[%%expect{|
+- : uint32_u = <abstr>
+|}]
+
+let _ : uint32_u = 4294967296;;
+[%%expect{|
+Line 1, characters 19-29:
+1 | let _ : uint32_u = 4294967296;;
+                       ^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "uint32_u"
+|}]
+
+let () = test_uint64 "u64 max value" 18446744073709551615
+[%%expect{|
+u64 max value: 18446744073709551615
+|}]
+
+let _ : uint64_u = 18446744073709551616
+[%%expect{|
+Line 1, characters 19-39:
+1 | let _ : uint64_u = 18446744073709551616
+                       ^^^^^^^^^^^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "uint64_u"
+|}]
+
 (* regression involving disambiguation and [protect_expansion] *)
 type _ t = T : int t
 
@@ -621,6 +723,98 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 
 val f : int# -> int# = <fun>
 Exception: Match_failure ("", 2, 2).
+|}];;
+
+(* unsigned literals *)
+
+let invalid_literal x =
+  match[@ocaml.warning "-not-principal"] x with
+  | (0 : uint16_u) | 1 | 2 -> ()
+  | -1 -> ()
+[%%expect {|
+Line 4, characters 4-6:
+4 |   | -1 -> ()
+        ^^
+Error: Found signed literal, but expected a literal of type uint16_u.
+|}];;
+
+let f (x : uint8_u) =
+  match x with
+  | 0 -> 0
+  | 127 -> 1
+  | 128 -> 2
+  | 255 -> 3
+  | _ -> -1
+;;
+
+[f 0; f 127; f 128; f 255; f 254];;
+[%%expect {|
+val f : uint8_u -> int = <fun>
+- : int list = [0; 1; 2; 3; -1]
+|}];;
+
+let exhaustive_match (x : uint8_u) =
+  match x with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
+  | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31
+  | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46
+  | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61
+  | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75 | 76
+  | 77 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 | 90 | 91
+  | 92 | 93 | 94 | 95 | 96 | 97 | 98 | 99 | 100 | 101 | 102 | 103 | 104 | 105
+  | 106 | 107 | 108 | 109 | 110 | 111 | 112 | 113 | 114 | 115 | 116 | 117 | 118
+  | 119 | 120 | 121 | 122 | 123 | 124 | 125 | 126 | 127 | 128 | 129 | 130 | 131
+  | 132 | 133 | 134 | 135 | 136 | 137 | 138 | 139 | 140 | 141 | 142 | 143 | 144
+  | 145 | 146 | 147 | 148 | 149 | 150 | 151 | 152 | 153 | 154 | 155 | 156 | 157
+  | 158 | 159 | 160 | 161 | 162 | 163 | 164 | 165 | 166 | 167 | 168 | 169 | 170
+  | 171 | 172 | 173 | 174 | 175 | 176 | 177 | 178 | 179 | 180 | 181 | 182 | 183
+  | 184 | 185 | 186 | 187 | 188 | 189 | 190 | 191 | 192 | 193 | 194 | 195 | 196
+  | 197 | 198 | 199 | 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 209
+  | 210 | 211 | 212 | 213 | 214 | 215 | 216 | 217 | 218 | 219 | 220 | 221 | 222
+  | 223 | 224 | 225 | 226 | 227 | 228 | 229 | 230 | 231 | 232 | 233 | 234 | 235
+  | 236 | 237 | 238 | 239 | 240 | 241 | 242 | 243 | 244 | 245 | 246 | 247 | 248
+  | 249 | 250 | 251 | 252 | 253 | 254 | 255 -> ()
+[%%expect {|
+val exhaustive_match : uint8_u -> unit = <fun>
+|}];;
+
+let inexhaustive_match (x : uint8_u) =
+  match x with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
+  | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31
+  | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46
+  | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61
+  | 62 | 63 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 | 72 | 73 | 74 | 75 | 76
+  | 77 | 78 | 79 | 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 | 90 | 91
+  | 92 | 93 | 94 | 95 | 96 | 97 | 98 | 99 | 100 | 101 | 102 | 103 | 104 | 105
+  | 106 | 107 | 108 | 109 | 110 | 111 | 112 | 113 | 114 | 115 | 116 | 117 | 118
+  | 119 | 120 | 121 | 122 | 123 | 124 | 125 | 126 | 127 | 128 | 129 | 130 | 131
+  | 132 | 133 | 134 | 135 | 136 | 137 | 138 | 139 | 140 | 141 | 142 | 143 | 144
+  | 145 | 146 | 147 | 148 | 149 | 150 | 151 | 152 | 153 | 154 | 155 | 156 | 157
+  | 158 | 159 | 160 | 161 | 162 | 163 | 164 | 165 | 166 | 167 | 168 | 169 | 170
+  | 171 | 172 | 173 | 174 | 175 | 176 | 177 | 178 | 179 | 180 | 181 | 182 | 183
+  | 184 | 185 | 186 | 187 | 188 | 189 | 190 | 191 | 192 | 193 | 194 | 195 | 196
+  | 197 | 198 | 199 | 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 208 | 209
+  | 210 | 211 | 212 | 213 | 214 | 215 | 216 | 217 | 218 | 219 | 220 | 221 | 222
+  | 223 | 224 | 225 | 226 | 227 | 228 | 229 | 230 | 231 | 232 | 233 | 234 | 235
+  | 236 | 237 | 238 | 239 | 240 | 241 | 242 | 243 | 244 | 245 | 246 | 247 | 248
+  | 249 | 250 | 251 | 252 | 253 | 254 -> ()
+[%%expect {|
+Lines 2-21, characters 2-43:
+ 2 | ..match x with
+ 3 |   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
+ 4 |   | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31
+ 5 |   | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46
+ 6 |   | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61
+...
+18 |   | 210 | 211 | 212 | 213 | 214 | 215 | 216 | 217 | 218 | 219 | 220 | 221 | 222
+19 |   | 223 | 224 | 225 | 226 | 227 | 228 | 229 | 230 | 231 | 232 | 233 | 234 | 235
+20 |   | 236 | 237 | 238 | 239 | 240 | 241 | 242 | 243 | 244 | 245 | 246 | 247 | 248
+21 |   | 249 | 250 | 251 | 252 | 253 | 254 -> ()
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: "255"
+
+val inexhaustive_match : uint8_u -> unit = <fun>
 |}];;
 
 (*****************************************)
