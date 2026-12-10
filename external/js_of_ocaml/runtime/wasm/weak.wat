@@ -169,9 +169,11 @@
             (global.get $caml_ephe_none)))
       (ref.i31 (i32.const 0)))
 
+;; The [_copy] primitives are exported inline in both branches below: the Wax
+;; linter counts [(export ...)] fields under [(@if ...)] in every branch.
 (@if (< $ocaml_version (5 6 0))
 (@then
-   (func (export "caml_ephe_get_data_copy")
+   (func $caml_ephe_get_data_copy (export "caml_ephe_get_data_copy")
       (param $x (ref eq)) (result (ref eq))
       (local $r (ref eq)) (local $v (ref eq))
       (local.set $r (call $caml_ephe_get_data (local.get $x)))
@@ -196,7 +198,9 @@
       (local.get $r))
 )
 (@else
-   (export "caml_ephe_get_data_copy" (func $caml_ephe_get_data))
+   (func $caml_ephe_get_data_copy (export "caml_ephe_get_data_copy")
+      (param $x (ref eq)) (result (ref eq))
+      (return_call $caml_ephe_get_data (local.get $x)))
 ))
 
    (func $caml_ephe_set_data (export "caml_ephe_set_data")
@@ -298,7 +302,6 @@
 
 (@if (< $ocaml_version (5 6 0))
 (@then
-   (export "caml_weak_get_copy" (func $caml_ephe_get_key_copy))
    (func $caml_ephe_get_key_copy (export "caml_ephe_get_key_copy")
       (param $x (ref eq)) (param $i (ref eq)) (result (ref eq))
       (local $r (ref eq)) (local $v (ref eq))
@@ -324,9 +327,11 @@
       (local.get $r))
 )
 (@else
-   (export "caml_weak_get_copy" (func $caml_ephe_get_key))
-   (export "caml_ephe_get_key_copy" (func $caml_ephe_get_key))
+   (func $caml_ephe_get_key_copy (export "caml_ephe_get_key_copy")
+      (param $x (ref eq)) (param $i (ref eq)) (result (ref eq))
+      (return_call $caml_ephe_get_key (local.get $x) (local.get $i)))
 ))
+   (export "caml_weak_get_copy" (func $caml_ephe_get_key_copy))
 
    (export "caml_weak_check" (func $caml_ephe_check_key))
    (func $caml_ephe_check_key (export "caml_ephe_check_key")
