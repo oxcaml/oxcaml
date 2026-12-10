@@ -1,0 +1,988 @@
+(* Js_of_ocaml compiler
+ * http://www.ocsigen.org/js_of_ocaml/
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, with linking exception;
+ * either version 2.1 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
+ *)
+
+open! Js_of_ocaml_compiler
+open! Stdlib
+open! Util
+open Code
+
+[@@@if oxcaml]
+
+(* Tests of how wasm_of_ocaml compiles the explicit closure constructs of JSIR
+   ([Code], [External_code], [Set_of_closures], [Project_function_slot],
+   [Project_value_slot] and [Apply_code]). The programs are written directly
+   in JSIR, as the OxCaml compiler does not emit these constructs yet. *)
+
+(* The variables of the programs. A program binds each of them at most once. *)
+
+let var = Var.fresh_n
+
+let f_code, g_code, h_code = var "f_code", var "g_code", var "h_code"
+
+let f_closure, g_closure = var "f_closure", var "g_closure"
+
+let x, y, z = var "x", var "y", var "z"
+
+let f, g, h = var "f", var "g", var "h"
+
+let a, b, c = var "a", var "b", var "c"
+
+let r, s, t, u, v, w = var "r", var "s", var "t", var "u", var "v", var "w"
+
+let n1, n2, n100 = var "n1", var "n2", var "n100"
+
+let string s = Pc (String s)
+
+let int n =
+  Targetint.set_num_bits 63;
+  Int (Targetint.of_int_exn n)
+
+let extern name args = Prim (Extern (name, None), args)
+
+let code ?export ?hint params pc =
+  Code { params; cont = pc, []; hint; loc = None; export }
+
+let slot offset arity = { offset; arity }
+
+let set_of_closures function_slots value_slots =
+  Set_of_closures { function_slots; value_slots }
+
+let project_function_slot closure move_from move_to =
+  Project_function_slot { closure; move_from; move_to }
+
+let project_value_slot closure project_from value_slot =
+  Project_value_slot { closure; project_from; value_slot }
+
+let apply_code ?closure code args = Apply_code { code; closure; args }
+
+let apply ?(exact = false) f args = Apply { f; args; exact; yielding = May_yield }
+
+let block pc body branch = pc, { params = []; body; branch }
+
+(* Symbols keep the values of a unit alive, and give it values that
+   wasm_of_ocaml knows nothing about. *)
+
+let register_symbol ?(unit = "Test") name x =
+  Let (var "_", extern "caml_register_symbol" [ string unit; string name; Pv x ])
+
+let get_symbol ?(unit = "Other") name =
+  extern "caml_get_symbol" [ string unit; string name ]
+
+let jsir_file ?(target = Wasm) ?(name = "Test") ?(imports = []) ~whole_program blocks :
+    jsir_file =
+  let blocks =
+    List.fold_left blocks ~init:Addr.Map.empty ~f:(fun blocks (pc, block) ->
+        Addr.Map.add pc block blocks)
+  in
+  let free_pc = fst (Addr.Map.max_binding blocks) + 1 in
+  let last_var = Var.count () - 1 in
+  let var_names =
+    List.filter_map
+      (List.init ~len:(last_var + 1) ~f:Var.of_idx)
+      ~f:(fun x -> Option.map (Variable_name.of_var x) ~f:(fun name -> x, name))
+  in
+  { target
+  ; program = Marshalable_program.of_program { start = 0; blocks; free_pc }
+  ; last_var
+  ; var_names
+  ; imported_compilation_units = imports
+  ; exported_compilation_unit = name
+  ; force_link = false
+  ; whole_program
+  ; symbol_imports = []
+  ; symbol_exports = []
+  }
+
+let compile args =
+  print_string (wasm_of_ocaml ("compile" :: "--enable=portable-int" :: args))
+
+(* Compiles a compilation unit, and prints the WebAssembly text that
+   wasm_of_ocaml generates for it. *)
+let print_wat blocks =
+  with_temp_dir ~f:(fun () ->
+      Jsir.write_jsir_file "test.cm-jsir-wasm" (jsir_file ~whole_program:false blocks);
+      compile [ "--debug=wat"; "test.cm-jsir-wasm"; "-o"; "test.wasmo" ];
+      List.iter (file_lines_text "Test.wat") ~f:(fun line ->
+          if not (String.starts_with ~prefix:";;@" (String.trim line))
+          then print_endline line))
+
+let%expect_test "set of closures without value slots" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [])
+        ; register_symbol "f" f
+        ]
+        Stop
+    ; block 1 [] (Return x)
+    ];
+  [%expect
+    {|
+    (module
+      (type $block (array (mut (ref eq))))
+      (global $a (ref $block) (array.new_fixed $block 0))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $closure (ref eq)
+        (struct.new $flambda_closure_1 (ref.func $f_code) (global.get $a)))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local.get $x))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (global.set $symbol (global.get $closure))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "value slots" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (a, get_symbol "a")
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [ 2, a ])
+        ; register_symbol "f" f
+        ; (* The environment is a constant when the value slots are
+             constants. *)
+          Let (c, Constant (int 5))
+        ; Let (g, set_of_closures [ slot 0 1, f_code ] [ 2, c ])
+        ; register_symbol "g" g
+        ]
+        Stop
+    ; block 1 [ Let (r, project_value_slot f_closure (slot 0 1) 2) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (elem declare func $f_code)
+      (type $block (array (mut (ref eq))))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (global $g (ref $flambda_closure_1)
+        (struct.new $flambda_closure_1 (ref.func $f_code)
+          (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+            (ref.i31 (i32.const 0)) (ref.i31 (i32.const 5)))))
+      (global $symbol$1 (export "symbol:Test:g") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local $r (ref eq))
+        (local.set $r
+          (array.get $block
+            (struct.get $flambda_closure_1 1
+              (ref.cast (ref $flambda_closure_1) (local.get $f_closure)))
+            (i32.const 2)))
+        (local.get $r))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $f (ref $flambda_closure_1))
+        (local $a (ref eq))
+        (local.set $a (global.get $symbol_Other_a))
+        (local.set $f
+          (struct.new $flambda_closure_1 (ref.func $f_code)
+            (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+              (ref.i31 (i32.const 0)) (local.get $a))))
+        (global.set $symbol (local.get $f))
+        (global.set $symbol$1 (global.get $g))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "several function slots" =
+  let f_slot = slot 0 1 in
+  let g_slot = slot 1 2 in
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (g_code, code [ y; z; g_closure ] 2)
+        ; Let (a, get_symbol "a")
+        ; Let (f, set_of_closures [ f_slot, f_code; g_slot, g_code ] [ 2, a ])
+        ; Let (g, project_function_slot f f_slot g_slot)
+        ; register_symbol "f" f
+        ; register_symbol "g" g
+        ]
+        Stop
+    ; block 1 [ Let (r, project_function_slot f_closure f_slot g_slot) ] (Return r)
+    ; (* A projection to the same function slot does nothing. *)
+      block 2 [ Let (s, project_function_slot g_closure g_slot g_slot) ] (Return s)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (elem declare func $g_code $f_code $curry_2 $curry_app_2_1)
+      (type $block (array (mut (ref eq))))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (type $function_2
+        (func (param (ref eq) (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure_2
+        (sub $closure
+          (struct (field (ref $function_1)) (field (ref $function_2)))))
+      (type $flambda_closure_2
+        (sub final $closure_2
+          (struct (field (ref $function_1)) (field (ref $function_2))
+            (field (ref $block)))))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (global $symbol$1 (export "symbol:Test:g") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $g_code
+        (param $y (ref eq))
+        (param $z (ref eq))
+        (param $g_closure (ref eq))
+        (result (ref eq))
+        (local $s (ref eq))
+        (local.set $s (local.get $g_closure))
+        (local.get $s))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local $r (ref eq))
+        (local.set $r
+          (array.get $block
+            (struct.get $flambda_closure_1 1
+              (ref.cast (ref $flambda_closure_1) (local.get $f_closure)))
+            (i32.const 1)))
+        (local.get $r))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $g (ref eq))
+        (local $f (ref eq))
+        (local $a (ref eq))
+        (local $env (ref $block))
+        (local $closure (ref eq))
+        (local.set $a (global.get $symbol_Other_a))
+        (local.set $env
+          (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+            (ref.i31 (i32.const 0)) (local.get $a)))
+        (local.set $closure
+          (struct.new $flambda_closure_1 (ref.func $f_code) (local.get $env)))
+        (array.set $block (local.get $env) (i32.const 0) (local.get $closure))
+        (array.set $block (local.get $env) (i32.const 1)
+          (struct.new $flambda_closure_2 (ref.func $curry_2) (ref.func $g_code)
+            (local.get $env)))
+        (local.set $f (local.get $closure))
+        (local.set $g
+          (array.get $block
+            (struct.get $flambda_closure_1 1
+              (ref.cast (ref $flambda_closure_1) (local.get $f)))
+            (i32.const 1)))
+        (global.set $symbol (local.get $f))
+        (global.set $symbol$1 (local.get $g))
+        (ref.i31 (i32.const 0)))
+      (type $curry_2_2
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $closure_2))
+            (field (ref eq)))))
+      (func
+        $curry_2
+        (param $x (ref eq))
+        (param $f (ref eq))
+        (result (ref eq))
+        (struct.new $curry_2_2 (ref.func $curry_app_2_1)
+          (ref.cast (ref $closure_2) (local.get $f)) (local.get $x)))
+      (func
+        $curry_app_2_1
+        (param $x_0 (ref eq))
+        (param $f (ref eq))
+        (result (ref eq))
+        (local $f$1 (ref $closure_2))
+        (local $a (ref $closure_2))
+        (local.set $f$1
+          (struct.get $curry_2_2 1 (ref.cast (ref $curry_2_2) (local.get $f))))
+        (return_call_ref $function_2
+          (struct.get $curry_2_2 2 (ref.cast (ref $curry_2_2) (local.get $f)))
+          (local.get $x_0) (local.tee $a (local.get $f$1))
+          (struct.get $closure_2 1 (local.get $a)))))
+    |}]
+
+(* An environment is not allocated with [array.new_fixed] when it has 100
+   slots or more in toplevel code, or more than 10,000 slots in a function. *)
+let%expect_test "large environments" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (g_code, code [ y; g_closure ] 2)
+        ; Let (a, get_symbol "a")
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [ 100, a ])
+        ; register_symbol "f" f
+        ; Let (g, set_of_closures [ slot 0 1, g_code ] [])
+        ; register_symbol "g" g
+        ]
+        Stop
+    ; block 1 [ Let (r, project_value_slot f_closure (slot 0 1) 100) ] (Return r)
+    ; block 2 [ Let (h, set_of_closures [ slot 0 1, f_code ] [ 10_001, y ]) ] (Return h)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (elem declare func $f_code)
+      (type $block (array (mut (ref eq))))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (global $a (ref $block) (array.new_fixed $block 0))
+      (global $closure (ref eq)
+        (struct.new $flambda_closure_1 (ref.func $g_code) (global.get $a)))
+      (global $symbol$1 (export "symbol:Test:g") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $g_code
+        (param $y (ref eq))
+        (param $g_closure (ref eq))
+        (result (ref eq))
+        (local $env (ref $block))
+        (local $closure (ref eq))
+        (local $h (ref eq))
+        (local.set $env
+          (array.new $block (ref.i31 (i32.const 0)) (i32.const 10002)))
+        (array.set $block (local.get $env) (i32.const 10001) (local.get $y))
+        (local.set $closure
+          (struct.new $flambda_closure_1 (ref.func $f_code) (local.get $env)))
+        (local.set $h (local.get $closure))
+        (local.get $h))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local $r (ref eq))
+        (local.set $r
+          (array.get $block
+            (struct.get $flambda_closure_1 1
+              (ref.cast (ref $flambda_closure_1) (local.get $f_closure)))
+            (i32.const 100)))
+        (local.get $r))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $f (ref eq))
+        (local $a (ref eq))
+        (local $env (ref $block))
+        (local $closure (ref eq))
+        (local.set $a (global.get $symbol_Other_a))
+        (local.set $env
+          (array.new $block (ref.i31 (i32.const 0)) (i32.const 101)))
+        (array.set $block (local.get $env) (i32.const 100) (local.get $a))
+        (local.set $closure
+          (struct.new $flambda_closure_1 (ref.func $f_code) (local.get $env)))
+        (local.set $f (local.get $closure))
+        (global.set $symbol (local.get $f))
+        (global.set $symbol$1 (global.get $closure))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "direct calls" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (g_code, code [ y; g_closure ] 2)
+        ; Let (a, get_symbol "a")
+        ; Let (c, get_symbol "c")
+        ; Let (s, apply_code ~closure:c g_code [ a ])
+        ; register_symbol "s" s
+        ]
+        Stop
+    ; block 1 [] (Return x)
+    ; (* Without a closure. *)
+      block 2 [ Let (r, apply_code f_code [ y ]) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (import "OCaml" "symbol:Other:c" (global $symbol_Other_c (mut (ref eq))))
+      (global $symbol (export "symbol:Test:s") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $g_code
+        (param $y (ref eq))
+        (param $g_closure (ref eq))
+        (result (ref eq))
+        (local $r (ref eq))
+        (return_call $f_code (local.get $y) (ref.i31 (i32.const 0))))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local.get $x))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $c (ref eq))
+        (local $a (ref eq))
+        (local $s (ref eq))
+        (local.set $a (global.get $symbol_Other_a))
+        (local.set $c (global.get $symbol_Other_c))
+        (local.set $s (call $g_code (local.get $a) (local.get $c)))
+        (global.set $symbol (local.get $s))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "exported and external code" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code ~export:"f_code" [ x; f_closure ] 1)
+        ; (* The code that this unit exports. *)
+          Let (g_code, External_code { name = "f_code"; arity = 1 })
+        ; Let (h_code, External_code { name = "h_code"; arity = 1 })
+        ; Let (a, get_symbol "a")
+        ; Let (r, apply_code g_code [ a ])
+        ; Let (s, apply_code h_code [ r ])
+        ; register_symbol "s" s
+        ; Let (h, set_of_closures [ slot 0 1, h_code ] [])
+        ; register_symbol "h" h
+        ]
+        Stop
+    ; block 1 [] (Return x)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "code:h_code"
+        (func $code_h_code (param (ref eq) (ref eq)) (result (ref eq))))
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (global $symbol (export "symbol:Test:s") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (type $block (array (mut (ref eq))))
+      (global $a (ref $block) (array.new_fixed $block 0))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $closure (ref eq)
+        (struct.new $flambda_closure_1 (ref.func $code_h_code) (global.get $a)))
+      (global $symbol$1 (export "symbol:Test:h") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $f_code
+        (export "code:f_code")
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local.get $x))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $a (ref eq))
+        (local $s (ref eq))
+        (local $r (ref eq))
+        (local.set $a (global.get $symbol_Other_a))
+        (local.set $r (call $f_code (local.get $a) (ref.i31 (i32.const 0))))
+        (local.set $s (call $code_h_code (local.get $r) (ref.i31 (i32.const 0))))
+        (global.set $symbol (local.get $s))
+        (global.set $symbol$1 (global.get $closure))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "toplevel variable that code uses" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [])
+        ; register_symbol "f" f
+        ; (* Bound after the code. *)
+          Let (a, get_symbol "a")
+        ]
+        Stop
+    ; block 1 [ Let (r, Block (0, [| x; a |], NotArray, Immutable)) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (type $block (array (mut (ref eq))))
+      (global $b (ref $block) (array.new_fixed $block 0))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $closure (ref eq)
+        (struct.new $flambda_closure_1 (ref.func $f_code) (global.get $b)))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (global $a (mut (ref eq)) (ref.i31 (i32.const 0)))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local $r (ref $block))
+        (local.set $r
+          (array.new_fixed $block 3 (ref.i31 (i32.const 0)) (local.get $x)
+            (global.get $a)))
+        (local.get $r))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (global.set $symbol (global.get $closure))
+        (global.set $a (global.get $symbol_Other_a))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "closure in code" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [])
+        ; register_symbol "f" f
+        ]
+        Stop
+    ; block 1 [ Let (g, Closure ([ y ], (2, []), (None, None))) ] (Return g)
+    ; block 2 [ Let (r, Block (0, [| x; y |], NotArray, Immutable)) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (elem declare func $g)
+      (type $block (array (mut (ref eq))))
+      (global $a (ref $block) (array.new_fixed $block 0))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $closure (ref eq)
+        (struct.new $flambda_closure_1 (ref.func $f_code) (global.get $a)))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (type $env_1_0
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref eq)))))
+      (func
+        $g
+        (param $y (ref eq))
+        (param $g (ref eq))
+        (result (ref eq))
+        (local $env (ref $env_1_0))
+        (local $r (ref $block))
+        (local.set $env (ref.cast (ref $env_1_0) (local.get $g)))
+        (local.set $r
+          (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+            (struct.get $env_1_0 1 (local.get $env)) (local.get $y)))
+        (local.get $r))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local $g (ref $env_1_0))
+        (local.set $g (struct.new $env_1_0 (ref.func $g) (local.get $x)))
+        (local.get $g))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (global.set $symbol (global.get $closure))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "set of closures that a closure uses" =
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 1)
+        ; Let (c, Constant (int 5))
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [ 2, c ])
+        ; (* [g] does not capture [f], which is a global variable. *)
+          Let (g, Closure ([ y ], (2, []), (None, None)))
+        ; register_symbol "g" g
+        ]
+        Stop
+    ; block 1 [] (Return x)
+    ; block 2 [ Let (r, apply f [ y ]) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (type $block (array (mut (ref eq))))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $f (ref $flambda_closure_1)
+        (struct.new $flambda_closure_1 (ref.func $f_code)
+          (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+            (ref.i31 (i32.const 0)) (ref.i31 (i32.const 5)))))
+      (global $g (ref eq) (struct.new $closure_last_arg (ref.func $g)))
+      (global $symbol (export "symbol:Test:g") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $g
+        (param $y (ref eq))
+        (param $g (ref eq))
+        (result (ref eq))
+        (local $r (ref eq))
+        (return_call $f_code (local.get $y) (global.get $f)))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local.get $x))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (global.set $symbol (global.get $g))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+let%expect_test "unboxed floats" =
+  let hint : Optimization_hint.closure_hint =
+    { params = [ Float ]
+    ; return = Float
+    ; inline = Default_inline
+    ; specialise = Default_specialise
+    ; is_a_functor = false
+    }
+  in
+  let add_float x y = extern "caml_add_float" [ Pv x; Pv y ] in
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code ~hint [ x; f_closure ] 1)
+        ; Let (a, get_symbol "a")
+        ; Let (b, add_float a a)
+        ; (* Arguments and value slots are boxed. *)
+          Let (s, apply_code f_code [ b ])
+        ; register_symbol "s" s
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [ 2, b ])
+        ; register_symbol "f" f
+        ]
+        Stop
+    ; block 1 [ Let (r, add_float x x) ] (Return r)
+    ];
+  [%expect
+    {|
+    (module
+      (import "OCaml" "symbol:Other:a" (global $symbol_Other_a (mut (ref eq))))
+      (elem declare func $f_code)
+      (type $float (struct (field f64)))
+      (global $symbol (export "symbol:Test:s") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (type $block (array (mut (ref eq))))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $symbol$1 (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local $r (ref $float))
+        (local.set $r
+          (struct.new $float
+            (f64.add (struct.get $float 0 (ref.cast (ref $float) (local.get $x)))
+              (struct.get $float 0 (ref.cast (ref $float) (local.get $x))))))
+        (local.get $r))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $f (ref $flambda_closure_1))
+        (local $b (ref $float))
+        (local $a (ref eq))
+        (local $s (ref eq))
+        (local.set $a (global.get $symbol_Other_a))
+        (local.set $b
+          (struct.new $float
+            (f64.add (struct.get $float 0 (ref.cast (ref $float) (local.get $a)))
+              (struct.get $float 0 (ref.cast (ref $float) (local.get $a))))))
+        (local.set $s (call $f_code (local.get $b) (ref.i31 (i32.const 0))))
+        (global.set $symbol (local.get $s))
+        (local.set $f
+          (struct.new $flambda_closure_1 (ref.func $f_code)
+            (array.new_fixed $block 3 (ref.i31 (i32.const 0))
+              (ref.i31 (i32.const 0)) (local.get $b))))
+        (global.set $symbol$1 (local.get $f))
+        (ref.i31 (i32.const 0))))
+    |}]
+
+(* The programs below are run. They print integers with this primitive. *)
+
+let stubs =
+  {|
+(module
+   (import "bindings" "log" (func $log (param anyref)))
+   (func (export "jsir_test_print") (param $x (ref eq)) (result (ref eq))
+      (call $log (local.get $x))
+      (ref.i31 (i32.const 0))))
+|}
+
+let print x = Let (var "_", extern "jsir_test_print" [ Pv x ])
+
+let write_stubs () =
+  let oc = open_out_text "stubs.wat" in
+  output_string oc stubs;
+  close_out oc
+
+let run file = print_string (run_javascript (Filetype.js_file_of_path file))
+
+(* Compiles a whole program and runs it. *)
+let compile_and_run blocks =
+  with_temp_dir ~f:(fun () ->
+      write_stubs ();
+      Jsir.write_jsir_file "test.cm-jsir-wasm" (jsir_file ~whole_program:true blocks);
+      compile [ "stubs.wat"; "test.cm-jsir-wasm"; "-o"; "test.js" ];
+      run "test.js")
+
+let constants =
+  [ Let (n1, Constant (int 1))
+  ; Let (n2, Constant (int 2))
+  ; Let (n100, Constant (int 100))
+  ]
+
+let add x y = extern "%int_add" [ Pv x; Pv y ]
+
+(* The body of [f_code x y = x + y + n], where [n] is the value slot 2 of the
+   function slot [f_slot]. *)
+
+let f_slot = slot 0 2
+
+let f_code_body pc =
+  block
+    pc
+    [ Let (a, project_value_slot f_closure f_slot 2); Let (b, add x y); Let (r, add a b) ]
+    (Return r)
+
+let%expect_test "applications" =
+  compile_and_run
+    [ block
+        0
+        (constants
+        @ [ Let (f_code, code [ x; y; f_closure ] 1)
+          ; Let (f, set_of_closures [ f_slot, f_code ] [ 2, n100 ])
+          ; Let (s, apply_code ~closure:f f_code [ n1; n1 ])
+          ; print s
+          ; Let (t, apply ~exact:true f [ n1; n2 ])
+          ; print t
+          ; Let (u, apply f [ n2; n2 ])
+          ; print u
+          ; (* Partial application. *)
+            Let (c, apply f [ n2 ])
+          ; Let (v, apply c [ n100 ])
+          ; print v
+          ; (* [g_code z] is the closure of [f_code] with the value slot [z].
+               It is applied to too many arguments. *)
+            Let (g_code, code [ z; g_closure ] 2)
+          ; Let (g, set_of_closures [ slot 0 1, g_code ] [])
+          ; Let (w, apply g [ n1; n2; n2 ])
+          ; print w
+          ])
+        Stop
+    ; f_code_body 1
+    ; block 2 [ Let (h, set_of_closures [ f_slot, f_code ] [ 2, z ]) ] (Return h)
+    ];
+  [%expect {|
+    102
+    103
+    104
+    202
+    5
+    |}]
+
+let%expect_test "functions of the same set of closures" =
+  let f_slot = slot 0 1 in
+  let g_slot = slot 1 1 in
+  compile_and_run
+    [ block
+        0
+        (constants
+        @ [ Let (f_code, code [ x; f_closure ] 1)
+          ; Let (g_code, code [ y; g_closure ] 2)
+          ; Let (f, set_of_closures [ f_slot, f_code; g_slot, g_code ] [ 2, n100 ])
+          ; Let (g, project_function_slot f f_slot g_slot)
+          ; Let (h, project_function_slot g g_slot f_slot)
+          ; Let (t, apply f [ n1 ])
+          ; print t
+          ; Let (u, apply g [ n2 ])
+          ; print u
+          ; Let (v, apply h [ n100 ])
+          ; print v
+          ])
+        Stop
+    ; (* [f_code x = g x] and [g_code y = y + n], where [n] is a value slot. *)
+      block
+        1
+        [ Let (a, project_function_slot f_closure f_slot g_slot); Let (r, apply a [ x ]) ]
+        (Return r)
+    ; block
+        2
+        [ Let (b, project_value_slot g_closure g_slot 2); Let (s, add y b) ]
+        (Return s)
+    ];
+  [%expect {|
+    101
+    102
+    200
+    |}]
+
+let%expect_test "code and closures of another compilation unit" =
+  let unit_a =
+    jsir_file
+      ~name:"A"
+      ~whole_program:false
+      [ block
+          0
+          [ Let (f_code, code ~export:"f_code" [ x; y; f_closure ] 1)
+          ; Let (n100, Constant (int 100))
+          ; Let (f, set_of_closures [ f_slot, f_code ] [ 2, n100 ])
+          ; register_symbol ~unit:"A" "f" f
+          ]
+          Stop
+      ; f_code_body 1
+      ]
+  in
+  let unit_b =
+    jsir_file
+      ~name:"B"
+      ~imports:[ "A" ]
+      ~whole_program:false
+      [ block
+          0
+          (constants
+          @ [ Let (f_code, External_code { name = "f_code"; arity = 2 })
+            ; Let (f, get_symbol ~unit:"A" "f")
+            ; Let (s, apply f [ n1; n2 ])
+            ; print s
+            ; Let (t, apply_code ~closure:f f_code [ n2; n2 ])
+            ; print t
+            ; Let (g, set_of_closures [ f_slot, f_code ] [ 2, n1 ])
+            ; Let (u, apply g [ n1; n2 ])
+            ; print u
+            ; Let (v, project_value_slot f f_slot 2)
+            ; print v
+            ])
+          Stop
+      ]
+  in
+  with_temp_dir ~f:(fun () ->
+      write_stubs ();
+      Jsir.write_jsir_file "a.cm-jsir-wasm" unit_a;
+      Jsir.write_jsir_file "b.cm-jsir-wasm" unit_b;
+      compile [ "a.cm-jsir-wasm"; "-o"; "a.wasmo" ];
+      compile [ "b.cm-jsir-wasm"; "-o"; "b.wasmo" ];
+      wasm_of_ocaml
+        [ "build-runtime"; "--enable=portable-int"; "stubs.wat"; "-o"; "runtime.wasma" ]
+      |> print_string;
+      wasm_of_ocaml
+        [ "link"
+        ; "--enable=portable-int"
+        ; "runtime.wasma"
+        ; "a.wasmo"
+        ; "b.wasmo"
+        ; "-o"
+        ; "test.js"
+        ]
+      |> print_string;
+      run "test.js");
+  [%expect {|
+    103
+    104
+    4
+    100
+    |}]
+
+let%expect_test "js_of_ocaml and the CPS transformation reject the closure constructs" =
+  let blocks =
+    [ block 0 [ Let (f_code, code [ x; f_closure ] 1) ] Stop; block 1 [] (Return x) ]
+  in
+  with_temp_dir ~f:(fun () ->
+      Jsir.write_jsir_file
+        "test.cm-jsir-js"
+        (jsir_file ~target:Js ~whole_program:true blocks);
+      Jsir.write_jsir_file "test.cm-jsir-wasm" (jsir_file ~whole_program:true blocks);
+      Jsir.print_errors (js_of_ocaml ~fail:false [ "test.cm-jsir-js"; "-o"; "test.js" ]);
+      Jsir.print_errors
+        (wasm_of_ocaml
+           ~fail:false
+           [ "compile"
+           ; "--enable=portable-int"
+           ; "--effects=cps"
+           ; "test.cm-jsir-wasm"
+           ; "-o"
+           ; "test.js"
+           ]));
+  [%expect
+    {|
+    Error: The explicit closure representation of the OxCaml JSIR backend (Code, Set_of_closures, ...) is not supported by js_of_ocaml.
+    Error: The explicit closure representation of the OxCaml JSIR backend (Code, Set_of_closures, ...) is not supported by wasm_of_ocaml with CPS effects (--effects=cps).
+    |}]
