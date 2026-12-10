@@ -46,6 +46,9 @@ module type Kinded =
 (* This holds even if the first occurrence is in the type of another
    parameter. *)
 
+(* CR sspies: Annotating the first occurrence can be a bit unreadable. It could
+   make sense in the future to support a syntax similar to the one for values
+   [val name : 'a 'b. ...], where we annotate the types. *)
 let k x _ = x
 module Lookup = struct
   law_? l
