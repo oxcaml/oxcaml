@@ -6,7 +6,7 @@
 module F (S : sig type 'a s end) = struct
   include S
   type _ t = T : 'a -> 'a s t
-end
+end;; (* fail *)
 [%%expect.error {|
 File "_", line 2, characters 2-29:
 Error: In the GADT constructor
@@ -36,7 +36,7 @@ let M.T x = M.T 3 in x = 3;; (* ok *)
 module F(T:sig type 'a t end) = struct
   class ['a] c x =
     object constraint 'a = 'b T.t val x' : 'b = x method x = x' end
-end
+end;; (* fail *)
 [%%expect.error {|
 File "_", lines 1-2, characters 2-67:
 Error: In the definition
@@ -57,7 +57,7 @@ Error: In the definition
 |}] ;; (* fail *)
 let magic (x : int) : bool  =
   let A x = A x in
-  x
+  x;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: Unbound constructor A
@@ -65,7 +65,7 @@ Error: Unbound constructor A
 [%%expect.type {|
 |}];;
 
-type 'a t = A : 'a -> [< `X of 'a ] t
+type 'a t = A : 'a -> [< `X of 'a ] t;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 0-37:
 Error: In the GADT constructor
@@ -79,7 +79,7 @@ Error: In the GADT constructor
 type (_,_) eq = Eq : ('a,'a) eq;;
 let eq = Obj.magic Eq;;
 let eq : (('a, 'b) Ephemeron.K1.t, ('c, 'd) Ephemeron.K1.t) eq = eq;;
-type _ t = T : 'a -> ('a, 'b) Ephemeron.K1.t t
+type _ t = T : 'a -> ('a, 'b) Ephemeron.K1.t t;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 0-46:
 Error: In the GADT constructor
@@ -98,7 +98,7 @@ let T (x : bool) = castT (T 3) eq;; (* we found a contradiction *)
 module type S = sig
   type 'a s
   type _ t = T : 'a -> 'a s t
-end
+end;; (* fail *)
 [%%expect.error {|
 File "_", line 2, characters 2-29:
 Error: In the GADT constructor
@@ -108,7 +108,7 @@ Error: In the GADT constructor
 [%%expect.type {|
 |}];;
 (* Otherwise we can write the following *)
-module rec M : (S with type 'a s = unit) = M
+module rec M : (S with type 'a s = unit) = M;;
 [%%expect.error {|
 File "_", line 1, characters 16-17:
 Error: Unbound module type S
@@ -132,7 +132,7 @@ let N.S o' = (o :> <m : int> M.t N.s);; (* unsound! *)
 
 (* And yet another *)
 type 'a q = Q;;
-type +'a t = 'b constraint 'a = 'b q
+type +'a t = 'b constraint 'a = 'b q;;
 [%%expect.error {|
 File "_", line 1, characters 0-36:
 Error: In the definition
@@ -146,10 +146,10 @@ Error: In the definition
 (* should fail: we do not know for sure the variance of Queue.t *)
 
 type +'a t = T of 'a;;
-type +'a s = 'b constraint 'a = 'b t
+type +'a s = 'b constraint 'a = 'b t;; (* ok *)
 [%%expect.type {|
 |}];;
-type -'a s = 'b constraint 'a = 'b t
+type -'a s = 'b constraint 'a = 'b t;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 0-36:
 Error: In the definition
@@ -162,13 +162,13 @@ Error: In the definition
 |}];;
 type +'a u = 'a t;;
 type 'a t = T of ('a -> 'a);;
-type -'a s = 'b constraint 'a = 'b t
+type -'a s = 'b constraint 'a = 'b t;; (* ok *)
 [%%expect.type {|
 |}];;
-type +'a s = 'b constraint 'a = 'b q t
+type +'a s = 'b constraint 'a = 'b q t;; (* ok *)
 [%%expect.type {|
 |}];;
-type +'a s = 'b constraint 'a = 'b t q
+type +'a s = 'b constraint 'a = 'b t q;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 0-38:
 Error: In the definition
@@ -205,7 +205,7 @@ File "_", line 1, characters 0-27:
 File "_", line 1, characters 0-38:
   The type s has no valid kind if t/2 is shadowed.
 |}];;
-type _ g = G : 'a -> 'a t g
+type _ g = G : 'a -> 'a t g;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 0-27:
 Error: In the GADT constructor

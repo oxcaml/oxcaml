@@ -12,7 +12,8 @@ type aux = Aux : 'a t second * ('a -> int) -> aux;;
 
 let it : 'a. [< `Bar | `Foo > `Bar ] as 'a = `Bar;;
 
-let g (Aux(Second, f)) = f it
+let g (Aux(Second, f)) = f it;;
+
 [%%expect.error {|
 File "_", line 1, characters 27-29:
 Error: The value it has type [< `Bar | `Foo > `Bar ]

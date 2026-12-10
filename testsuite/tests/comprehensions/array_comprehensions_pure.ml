@@ -16,32 +16,32 @@
 (******************************************************************************)
 (**** Basic behavior ****)
 
-[|i for i = 0 to 9|]
+[|i for i = 0 to 9|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|i for i = 9 downto 0|]
+[|i for i = 9 downto 0|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|s for s in [|"hello"; "world"; "!"|]|]
+[|s for s in [|"hello"; "world"; "!"|]|];;
 [%%expect.type {|
 - : string array
 |}];;
 
-[|i,s for i = 0 to 3 and s in [|'a'; 'b'; 'c'|]|]
+[|i,s for i = 0 to 3 and s in [|'a'; 'b'; 'c'|]|];;
 [%%expect.type {|
 - : (int * char) array
 |}];;
 
-[|i,s for i = 0 to 3 for s in [|'a'; 'b'; 'c'|]|]
+[|i,s for i = 0 to 3 for s in [|'a'; 'b'; 'c'|]|];;
 [%%expect.type {|
 - : (int * char) array
 |}];;
 
-[|i,j for i = 1 to 3 for j in [|i*10; i*100|]|]
+[|i,j for i = 1 to 3 for j in [|i*10; i*100|]|];;
 [%%expect.type {|
 - : (int * int) array
 |}];;
@@ -50,17 +50,17 @@
                 [|"way"|];
                 [|"to"; "flatten"|];
                 [|"a"; "nested"; "array"|]|]
-    for x in xs|]
+    for x in xs|];;
 [%%expect.type {|
 - : string array
 |}];;
 
-[|i for i = 0 to 10 when i mod 2 = 0|]
+[|i for i = 0 to 10 when i mod 2 = 0|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|() for _ = 1 to 10|]
+[|() for _ = 1 to 10|];;
 [%%expect.type {|
 - : unit array
 |}];;
@@ -71,7 +71,7 @@
 let pythagorean_triples n =
   [|a,b,c for a = 1 to n for b = a to n for c = b to n when a*a + b*b = c*c|]
 in
-pythagorean_triples 10
+pythagorean_triples 10;;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
@@ -81,13 +81,13 @@ let tails xs =
   Array.init (len + 1) (fun i -> Array.sub xs i (len - i))
 in
 let sum = Array.fold_left ( + ) 0 in
-[|sum xs for xs in tails [|1; 20; 300; 4_000; 50_000; 600_000; 7_000_000|]|]
+[|sum xs for xs in tails [|1; 20; 300; 4_000; 50_000; 600_000; 7_000_000|]|];;
 [%%expect.type {|
 - : int array
 |}];;
 
 let xs = [|2;7;18;28|] in
-[|x + 1000*y for x in xs and y in xs|]
+[|x + 1000*y for x in xs and y in xs|];;
 [%%expect.type {|
 - : int array
 |}];;
@@ -95,44 +95,44 @@ let xs = [|2;7;18;28|] in
 (******************************************************************************)
 (**** Edge cases ****)
 
-[|42 when true|]
+[|42 when true|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|42 when false|]
+[|42 when false|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|x for x in [||]|]
+[|x for x in [||]|];;
 [%%expect.type {|
 - : '_weak1 array
 |}];;
 
-[|i for i = 0 to -1|]
+[|i for i = 0 to -1|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|i for i = 0 downto 1|]
+[|i for i = 0 downto 1|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|i for i = 0 to 0|]
+[|i for i = 0 to 0|];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|i for i = 0 downto 0|]
+[|i for i = 0 downto 0|];;
 [%%expect.type {|
 - : int array
 |}];;
 
 (* This would take ~forever if the empty array were iterated over later;
    however, for arrays, using [and] lets us get more flexibility (see below). *)
-[|i,j,k for i in [||] for j = 0 to Int.max_int for k = 0 downto Int.min_int|]
+[|i,j,k for i in [||] for j = 0 to Int.max_int for k = 0 downto Int.min_int|];;
 [%%expect.type {|
 - : ('_weak2 * int * int) array
 |}];;
@@ -141,12 +141,12 @@ let xs = [|2;7;18;28|] in
    lists if the empty list were iterated over later; see
    "(i)array_comprehensions_special.ml" for more nuance on what can happen here
    with arrays. *)
-[|i,j,k for i in [||] and j = 0 to Int.max_int and k = 0 downto Int.min_int|]
+[|i,j,k for i in [||] and j = 0 to Int.max_int and k = 0 downto Int.min_int|];;
 [%%expect.type {|
 - : ('_weak3 * int * int) array
 |}];;
 
-[|x for x in [|"one"; "two"; "three"|] for x in [|10; 20; 30|]|]
+[|x for x in [|"one"; "two"; "three"|] for x in [|10; 20; 30|]|];;
 [%%expect.warn {|
 File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable x.
@@ -167,7 +167,7 @@ Warning 26 [unused-var]: unused variable x.
 (* Python: {v
      [a for a in [0] for a in [1]] == [1]
    v} *)
-[|a for a in [|0|] for a in [|1|]|]
+[|a for a in [|0|] for a in [|1|]|];;
 [%%expect.warn {|
 File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable a.
@@ -184,7 +184,7 @@ Warning 26 [unused-var]: unused variable a.
         for b in range(0, -2, -1)]
      == [(0, 0), (0, -1), (-1, 0), (-1, -1)]
    v} *)
-[|(a, b) for b in [|0|] for _ in [|0; 0|] for a in [|b|] and b = 0 downto -1|]
+[|(a, b) for b in [|0|] for _ in [|0; 0|] for a in [|b|] and b = 0 downto -1|];;
 [%%expect.type {|
 - : (int * int) array
 |}];;
@@ -192,7 +192,7 @@ Warning 26 [unused-var]: unused variable a.
 (* Python: {v
      [(a, b) for b in [1] for b in [0] for a in [b]] == [(0, 0)]
    v} *)
-[|(a, b) for b in [|1|] for b in [|0|] and a in [|b|]|]
+[|(a, b) for b in [|1|] for b in [|0|] and a in [|b|]|];;
 [%%expect.type {|
 - : (int * int) array
 |}];;
@@ -200,7 +200,7 @@ Warning 26 [unused-var]: unused variable a.
 (* Python: {v
      [a for a in [1] for _ in [0, 0] if a > 0 for a in [0]] == [0]
    v} *)
-[|a for a in [|1|] and _ in [|0; 0|] when a > 0 for a in [|0|]|]
+[|a for a in [|1|] and _ in [|0; 0|] when a > 0 for a in [|0|]|];;
 [%%expect.type {|
 - : int array
 |}];;
@@ -208,7 +208,7 @@ Warning 26 [unused-var]: unused variable a.
 (* Python: {v
      [a for a in [0] for _ in [0, 0] for a in [a, 1]] == [0, 1, 1, 1]
    v} *)
-[|a for a in [|0|] and _ in [|0; 0|] for a in [|a; 1|]|]
+[|a for a in [|0|] and _ in [|0; 0|] for a in [|a; 1|]|];;
 [%%expect.type {|
 - : int array
 |}];;
@@ -219,7 +219,7 @@ Warning 26 [unused-var]: unused variable a.
 (* At one time, this was incorrectly returning the empty array as an array
    comprehension, but correctly returning a singleton list as a list
    comprehension. *)
-[|() for _ = 0 to 0|]
+[|() for _ = 0 to 0|];
 [%%expect.type {|
 - : unit array
 |}];;
@@ -229,7 +229,7 @@ Warning 26 [unused-var]: unused variable a.
 
 (* Can't iterate over non-arrays *)
 
-[|x for x in 100|]
+[|x for x in 100|];;
 [%%expect.error {|
 File "_", line 1, characters 13-16:
 Error: The constant 100 has type int but an expression was expected of type
@@ -242,7 +242,7 @@ Error: The constant 100 has type int but an expression was expected of type
 (* No mixing arrays and lists *)
 
 (* It's unclear why these are different based on principality *)
-[|x for x in []|]
+[|x for x in []|];;
 [%%expect.error {|
 File "_", line 1, characters 13-15:
 Error: The constructor [] has type 'a list
@@ -255,7 +255,7 @@ Error: The constructor [] has type 'a list
 (* As above, but don't trigger type-based disambiguation; this affects the error
    message for array comprehensions, but is invisible for list comprehensions *)
 let empty = [] in
-[|x for x in empty|]
+[|x for x in empty|];;
 [%%expect.error {|
 File "_", line 1, characters 13-18:
 Error: The value empty has type 'a list
@@ -265,7 +265,7 @@ Error: The value empty has type 'a list
 [%%expect.type {|
 |}];;
 
-List.length [|i for i = 0 to 3|]
+List.length [|i for i = 0 to 3|];;
 [%%expect.error {|
 File "_", line 1, characters 12-32:
 Error: This expression has type 'a array
@@ -276,7 +276,7 @@ Error: This expression has type 'a array
 
 (* to/downto are only for ints *)
 
-[|x for x = 1.5 to 4.2|]
+[|x for x = 1.5 to 4.2|];;
 [%%expect.error {|
 File "_", line 1, characters 12-15:
 Error: The constant 1.5 has type float but an expression was expected of type
@@ -286,7 +286,7 @@ Error: The constant 1.5 has type float but an expression was expected of type
 [%%expect.type {|
 |}];;
 
-[|x for x = 4.2 downto 1.5|]
+[|x for x = 4.2 downto 1.5|];;
 [%%expect.error {|
 File "_", line 1, characters 12-15:
 Error: The constant 4.2 has type float but an expression was expected of type
@@ -306,12 +306,12 @@ end;;
 let t = (module struct
   type t = int
   let x = 3
-end : S)
+end : S);;
 [%%expect.type {|
 val t : (module S)
 |}];;
 
-[| M.x for (module M : S) in [| t |] |]
+[| M.x for (module M : S) in [| t |] |];;
 [%%expect.error {|
 File "_", line 1, characters 19-20:
 Error: Modules are not allowed in this pattern.
@@ -326,7 +326,7 @@ Error: Modules are not allowed in this pattern.
          let x = 3
        end : S)
    |]
-|]
+|];;
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: Modules are not allowed in this pattern.
@@ -339,7 +339,7 @@ Error: Modules are not allowed in this pattern.
    [| (let t = t in
        t)
    |]
-|]
+|];;
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: Modules are not allowed in this pattern.
@@ -349,7 +349,7 @@ Error: Modules are not allowed in this pattern.
 
 (* No duplicating variables in a for-and clause *)
 
-[|i for i = 1 to 3 and i = 3 downto 1|]
+[|i for i = 1 to 3 and i = 3 downto 1|];;
 [%%expect.error {|
 File "_", line 1, characters 0-39:
 Error: Variable i is bound several times in this matching
@@ -357,7 +357,7 @@ Error: Variable i is bound several times in this matching
 [%%expect.type {|
 |}];;
 
-[|i for i = 1 to 3 and i in [|10; 20; 30|]|]
+[|i for i = 1 to 3 and i in [|10; 20; 30|]|];;
 [%%expect.error {|
 File "_", line 1, characters 23-24:
 Error: Variable i is bound several times in this matching
@@ -365,7 +365,7 @@ Error: Variable i is bound several times in this matching
 [%%expect.type {|
 |}];;
 
-[|i for i in [|1; 2; 3|] and i = 3 downto 1|]
+[|i for i in [|1; 2; 3|] and i = 3 downto 1|];;
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: Variable i is bound several times in this matching
@@ -373,7 +373,7 @@ Error: Variable i is bound several times in this matching
 [%%expect.type {|
 |}];;
 
-[|i for i in [|1; 2; 3|] and i in [|10; 20; 30|]|]
+[|i for i in [|1; 2; 3|] and i in [|10; 20; 30|]|];;
 [%%expect.error {|
 File "_", line 1, characters 29-30:
 Error: Variable i is bound several times in this matching
@@ -381,7 +381,7 @@ Error: Variable i is bound several times in this matching
 [%%expect.type {|
 |}];;
 
-[|i for i, j in [|1, 10; 2, 20; 3, 30|] and k, i in [|10, 1; 20, 2; 30, 3|]|]
+[|i for i, j in [|1, 10; 2, 20; 3, 30|] and k, i in [|10, 1; 20, 2; 30, 3|]|];
 [%%expect.error {|
 File "_", line 1, characters 47-48:
 Error: Variable i is bound several times in this matching
@@ -391,7 +391,7 @@ Error: Variable i is bound several times in this matching
 
 (* Variables bind from left to right, not right to left *)
 
-[|outer,inner for outer = inner to 3 for inner = 1 to 3|]
+[|outer,inner for outer = inner to 3 for inner = 1 to 3|];;
 [%%expect.error {|
 File "_", line 1, characters 26-31:
 Error: Unbound value inner
@@ -402,7 +402,7 @@ Hint:   Did you mean incr?
 
 (* The element type is handled correctly *)
 
-Array.append [|true|] [|i for i = 0 to 10|]
+Array.append [|true|] [|i for i = 0 to 10|];;
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: The value i has type int but an expression was expected of type bool
@@ -416,17 +416,17 @@ Error: The value i has type int but an expression was expected of type bool
 (* Prepare a module for later use *)
 module M = struct
   type t = A | B
-end
+end;;
 [%%expect.type {|
 module M : sig type t = A | B end
 |}];;
 
-let x : M.t array  = [|A for _ = 1 to 3|]
+let x : M.t array  = [|A for _ = 1 to 3|];;
 [%%expect.type {|
 val x : M.t array
 |}];;
 
-[|A for _ = 1 to 3|]
+[|A for _ = 1 to 3|];;
 [%%expect.error {|
 File "_", line 1, characters 2-3:
 Error: Unbound constructor A
@@ -434,7 +434,7 @@ Error: Unbound constructor A
 [%%expect.type {|
 |}];;
 
-Array.append [|M.B|] [|A for _ = 1 to 3|]
+Array.append [|M.B|] [|A for _ = 1 to 3|];;
 [%%expect.type {|
 - : M.t array
 |}];;

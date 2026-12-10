@@ -419,6 +419,7 @@ let foo () =
   let x = "hello" in
   match borrow_ x with
   | _ -> ignore (unique_use x)
+
 [%%expect.error {|
 File "_", line 3, characters 28-29:
 Error: This value is used as unique here, but it is being borrowed.

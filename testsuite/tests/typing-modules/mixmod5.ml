@@ -113,7 +113,7 @@ module type LamF = sig
 end
 (* The actual language is a fix-point of the construction functor *)
 module rec LamF : LamF = Lam(LamF)
-let e1 = LamF.eval [] (`App(`Abs("x",`Var"x"), `Var"y"))
+let e1 = LamF.eval [] (`App(`Abs("x",`Var"x"), `Var"y"));;
 [%%expect.type {|
 val e1 : LamF.exp
 |}]
@@ -166,7 +166,7 @@ module type ExprF = sig
   include E with type exp = exp0
 end
 module rec ExprF : ExprF = Expr(ExprF)
-let e2 = ExprF.eval [] (`Add(`Mult(`Num 3, `Num 2), `Var"x"))
+let e2 = ExprF.eval [] (`Add(`Mult(`Num 3, `Num 2), `Var"x"));;
 [%%expect.type {|
 val e2 : ExprF.exp
 |}]

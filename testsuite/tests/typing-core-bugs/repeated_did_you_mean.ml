@@ -10,7 +10,7 @@ module M = struct
 end
 open M
 
-let _ = fox
+let _ = fox;;
 [%%expect.error {|
 File "_", line 1, characters 8-11:
 Error: Unbound value fox

@@ -89,26 +89,31 @@ let use_global : ('a : value & value). 'a @ global -> unit = fun _ -> ()
 let cross_global : ('a : value & value mod global). 'a -> unit = fun _ -> ()
 let use_portable : ('a : value & value). 'a @ portable -> unit = fun _ -> ()
 type 'a t = #{ x : 'a @@ global; y : 'a @@ global }
+
 [%%expect.type {|
 type 'a t = #{ x : 'a @@ global; y : 'a @@ global; }
 |}]
 
 let foo (t : string t @ local) = use_global t
+
 [%%expect.type {|
 val foo : string t @ local -> unit
 |}]
 
 let foo (t : string t @ local) = cross_global t
+
 [%%expect.type {|
 val foo : string t @ local -> unit
 |}]
 
 let foo (t : string t @ nonportable) = use_portable t
+
 [%%expect.type {|
 val foo : string t -> unit
 |}]
 
 let foo (t : (string -> string) t @ nonportable) = use_portable t
+
 [%%expect.error {|
 File "_", line 1, characters 64-65:
 Error: This value is nonportable but is expected to be portable.

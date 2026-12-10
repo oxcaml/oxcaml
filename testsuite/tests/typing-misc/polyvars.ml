@@ -3,7 +3,7 @@
 *)
 
 type ab = [ `A | `B ];;
-let f (x : [`A]) = match x with #ab -> 1
+let f (x : [`A]) = match x with #ab -> 1;;
 [%%expect.error {|
 File "_", line 1, characters 32-35:
 Error: This pattern matches values of type [? `A | `B ]
@@ -12,17 +12,17 @@ Error: This pattern matches values of type [? `A | `B ]
 |}]
 [%%expect.type {|
 |}];;
-let f x = ignore (match x with #ab -> 1); ignore (x : [`A])
+let f x = ignore (match x with #ab -> 1); ignore (x : [`A]);;
 [%%expect.type {|
 |}];;
-let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A])
+let f x = ignore (match x with `A|`B -> 1); ignore (x : [`A]);;
 [%%expect.type {|
 |}];;
 
-let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0
+let f (x : [< `A | `B]) = match x with `A | `B | `C -> 0;; (* warn *)
 [%%expect.type {|
 |}];;
-let f (x : [`A | `B]) = match x with `A | `B | `C -> 0
+let f (x : [`A | `B]) = match x with `A | `B | `C -> 0;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 47-49:
 Error: This pattern matches values of type [? `C ]
@@ -54,7 +54,7 @@ File "_", line 1, characters 0-29:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: (_, 0)
 |}];;
-function 1,`B -> 1 | 1,_ -> 2
+function 1,`B -> 1 | 1,_ -> 2;;
 [%%expect.warn {|
 File "_", line 1, characters 0-29:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -68,7 +68,8 @@ let revapply x f = f x;;
 
 let f x (g : [< `Foo]) =
   let y = `Bar x, g in
-  revapply y (fun ((`Bar i), _) -> i)
+  revapply y (fun ((`Bar i), _) -> i);;
+(* f : 'a -> [< `Foo ] -> 'a *)
 [%%expect.type {|
 |}];;
 
@@ -79,7 +80,7 @@ File "_", line 1, characters 61-63:
 Error:    The type 'a does not expand to a polymorphic variant type
 Hint: Did you mean `a?
 |}];;
-let f (x : [`A | `B] as 'a) (y : [> 'a]) = ()
+let f (x : [`A | `B] as 'a) (y : [> 'a]) = ();;
 [%%expect.error {|
 File "_", line 1, characters 36-38:
 Error:    The type 'a does not expand to a polymorphic variant type
@@ -99,7 +100,7 @@ type 'a foo = 'a constraint 'a = [< `Tag of & int ]
 
 (* PR#7704 *)
 type t = private [> `A of string ];;
-function (`A x : t) -> x
+function (`A x : t) -> x;;
 [%%expect.warn {|
 File "_", line 1, characters 0-24:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -108,7 +109,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 |}]
 
-let f = function `AnyOtherTag, _ -> 1 | _, (`AnyOtherTag|`AnyOtherTag') -> 2
+let f = function `AnyOtherTag, _ -> 1 | _, (`AnyOtherTag|`AnyOtherTag') -> 2;;
 [%%expect.warn {|
 File "_", line 1, characters 8-76:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

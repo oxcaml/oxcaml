@@ -133,15 +133,18 @@ type 'a t : value & value mod portable =
 |}]
 
 let f (x : (int -> int) t @ nonportable) = use_portable_vv x
+
 [%%expect.type {|
 |}]
 (* CR layouts v2.8: fix principality. Internal ticket 5111 *)
 
 type ('a : value & value mod portable) require_portable_vv
+
 [%%expect.type {|
 |}]
 
 type t2 = (int -> int) t require_portable_vv
+
 [%%expect.type {|
 |}]
 (* CR layouts v2.8: fix principality. Internal ticket 5111 *)
@@ -161,11 +164,15 @@ File "_", line 1, characters 4-5:
 
 type 'a t : value & value mod portable =
   #{ x : 'a portable; y : 'a portable }
+
 [%%expect.type {|
 |}]
 
 type 'a t : value & value mod portable =
   #{ x : 'a contended; y : 'a @@ portable }
+
+(* CR layouts: The formatting on this error message should be fixed. *)
+
 [%%expect.error {|
 File "_", line 1, characters 0-43:
 Error: This type definition does not satisfy its kind annotation
@@ -177,6 +184,7 @@ Error: This type definition does not satisfy its kind annotation
 
 type 'a t : value & value mod portable =
   #{ x : 'a contended; y : 'a portable }
+
 [%%expect.error {|
 File "_", line 1, characters 0-40:
 Error: This type definition does not satisfy its kind annotation

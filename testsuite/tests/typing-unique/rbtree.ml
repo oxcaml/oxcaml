@@ -509,6 +509,7 @@ let () =
 
   Printf.printf "%d\n%d %d\n%d %d\n%d %d\n"
     r1 r2 delta_r2 r3 delta_r3 r4 delta_r4
+
 [%%expect.error {|
 File "_", line 4, characters 18-37:
 Error: Unbound module Make_Tagged_Okasaki

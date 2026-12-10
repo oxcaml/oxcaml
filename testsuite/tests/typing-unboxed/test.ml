@@ -23,7 +23,8 @@ module M : sig
 end = struct
   external a : int -> (int [@untagged]) = "a" "a_nat"
   external b : (int [@untagged]) -> int = "b" "b_nat"
-end
+end;;
+
 [%%expect.type {|
 |}]
 
@@ -42,7 +43,8 @@ module Global_attributes = struct
 
   external h : (int [@untagged]) -> (int [@untagged]) = "h" "h_nat" "noalloc"
   external i : int -> int = "i" "i_nat" [@@untagged] [@@noalloc]
-end
+end;;
+
 [%%expect.error {|
 File "_", line 10, characters 2-71:
 Error: The native code version of the primitive is mandatory
@@ -58,7 +60,7 @@ module Old_style_warning = struct
   external c : float -> float = "c" "c_nat" "float"
   external d : float -> float = "d" "noalloc"
   external e : float -> float = "c" "float"
-end
+end;;
 [%%expect.warn {|
 File "_", line 2, characters 2-61:
 Alert deprecated: [@@unboxed] + [@@noalloc] should be used
@@ -80,7 +82,8 @@ module Bad1 : sig
   external f : int -> int = "f" "f_nat"
 end = struct
   external f : int -> (int [@untagged]) = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -103,7 +106,8 @@ module Bad2 : sig
   external f : int -> int = "f" "f_nat"
 end = struct
   external f : (int [@untagged]) -> int = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -126,7 +130,8 @@ module Bad3 : sig
   external f : int -> int = "a" "a_nat"
 end = struct
   external f : (int [@untagged]) -> int = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -149,7 +154,8 @@ module Bad4 : sig
   external f : float -> float = "f" "f_nat"
 end = struct
   external f : float -> (float [@unboxed]) = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -172,7 +178,8 @@ module Bad5 : sig
   external f : float -> float = "f" "f_nat"
 end = struct
   external f : (float [@unboxed]) -> float = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -195,7 +202,8 @@ module Bad6 : sig
   external f : float -> float = "a" "a_nat"
 end = struct
   external f : (float [@unboxed]) -> float = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -218,7 +226,8 @@ module Bad7 : sig
   external f : int -> int = "f" "f_nat"
 end = struct
   external f : int -> int = "f" "f_nat" [@@noalloc]
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -243,7 +252,8 @@ module Bad8 : sig
   external f : int -> (int [@untagged]) = "f" "f_nat"
 end = struct
   external f : int -> int = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -266,7 +276,8 @@ module Bad9 : sig
   external f : (int [@untagged]) -> int = "f" "f_nat"
 end = struct
   external f : int -> int = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -289,7 +300,8 @@ module Bad10 : sig
   external f : (int [@untagged]) -> int = "f" "f_nat"
 end = struct
   external f : int -> int = "a" "a_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -312,7 +324,8 @@ module Bad11 : sig
   external f : float -> (float [@unboxed]) = "f" "f_nat"
 end = struct
   external f : float -> float = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -335,7 +348,8 @@ module Bad12 : sig
   external f : (float [@unboxed]) -> float = "f" "f_nat"
 end = struct
   external f : float -> float = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -358,7 +372,8 @@ module Bad13 : sig
   external f : (float [@unboxed]) -> float = "f" "f_nat"
 end = struct
   external f : float -> float = "a" "a_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -381,7 +396,8 @@ module Bad14 : sig
   external f : int -> int = "f" "f_nat" [@@noalloc]
 end = struct
   external f : int -> int = "f" "f_nat"
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -407,6 +423,7 @@ module Bad15 : sig
 end = struct
   let f x = x + 1
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -432,6 +449,9 @@ module Good16 : sig
 end = struct
   external f : int -> int = "f" "f_nat"
 end
+(* The expected error here is that "f" isn't defined -- that means typechecking
+   succeeded *)
+
 [%%expect.type {|
 |}]
 
@@ -442,6 +462,7 @@ module Bad17 : sig
 end = struct
   external f : int -> int = "gg" "f_nat"
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -465,6 +486,7 @@ module Bad18 : sig
 end = struct
   external f : int -> int = "f" "gg_nat"
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -488,6 +510,7 @@ module Bad19 : sig
 end = struct
   external f : int -> int = "gg" "gg_nat"
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -519,6 +542,7 @@ module Bad20 : sig
 end = struct
   external f : int -> int -> int = "f" "f_nat"
 end
+
 [%%expect.error {|
 File "_", lines 3-5, characters 6-3:
 Error: Signature mismatch:
@@ -544,6 +568,7 @@ end = struct
   type int_int = int -> int
   external f : int -> int_int = "f" "f_nat"
 end
+
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -572,6 +597,7 @@ module Bad22 : sig
 end = struct
   external f : int -> int -> int = "f" "f_nat"
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -593,7 +619,7 @@ Error: Signature mismatch:
 
 (* Bad: unboxed or untagged with the wrong type *)
 
-external g : (float [@untagged]) -> float = "g" "g_nat"
+external g : (float [@untagged]) -> float = "g" "g_nat";;
 [%%expect.error {|
 File "_", line 1, characters 14-19:
 Error: Don't know how to untag this type. Only int, and
@@ -601,7 +627,7 @@ Error: Don't know how to untag this type. Only int, and
 |}]
 [%%expect.type {|
 |}]
-external h : (int [@unboxed]) -> float = "h" "h_nat"
+external h : (int [@unboxed]) -> float = "h" "h_nat";;
 [%%expect.error {|
 File "_", line 1, characters 14-17:
 Error: Don't know how to unbox this type.
@@ -612,7 +638,7 @@ Error: Don't know how to unbox this type.
 |}]
 
 (* Bad: unboxing the function type *)
-external i : int -> float [@unboxed] = "i" "i_nat"
+external i : int -> float [@unboxed] = "i" "i_nat";;
 [%%expect.error {|
 File "_", line 1, characters 13-25:
 Error: Don't know how to unbox this type.
@@ -623,7 +649,7 @@ Error: Don't know how to unbox this type.
 |}]
 
 (* Bad: unboxing a "deep" sub-type. *)
-external j : int -> (float [@unboxed]) * float = "j" "j_nat"
+external j : int -> (float [@unboxed]) * float = "j" "j_nat";;
 [%%expect.error {|
 File "_", line 1, characters 21-26:
 Error: The attribute @unboxed should be attached to
@@ -636,27 +662,27 @@ Error: The attribute @unboxed should be attached to
 (* This should be rejected, but it is quite complicated to do
    in the current state of things *)
 
-external k : int -> (float [@unboxd]) = "k" "k_nat"
+external k : int -> (float [@unboxd]) = "k" "k_nat";;
 [%%expect.type {|
 |}]
 
 (* Bad: old style annotations + new style attributes *)
 
-external l : float -> float = "l" "l_nat" "float" [@@unboxed]
+external l : float -> float = "l" "l_nat" "float" [@@unboxed];;
 [%%expect.error {|
 File "_", line 1, characters 0-61:
 Error: Cannot use float in conjunction with [@unboxed]/[@untagged].
 |}]
 [%%expect.type {|
 |}]
-external m : (float [@unboxed]) -> float = "m" "m_nat" "float"
+external m : (float [@unboxed]) -> float = "m" "m_nat" "float";;
 [%%expect.error {|
 File "_", line 1, characters 0-62:
 Error: Cannot use float in conjunction with [@unboxed]/[@untagged].
 |}]
 [%%expect.type {|
 |}]
-external n : float -> float = "n" "noalloc" [@@noalloc]
+external n : float -> float = "n" "noalloc" [@@noalloc];;
 [%%expect.error {|
 File "_", line 1, characters 0-55:
 Error: Cannot use noalloc in conjunction with [@@noalloc].
@@ -665,7 +691,7 @@ Error: Cannot use noalloc in conjunction with [@@noalloc].
 |}]
 
 (* Warnings: unboxed / untagged without any native implementation *)
-external o : (float[@unboxed]) -> float = "o"
+external o : (float[@unboxed]) -> float = "o";;
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: The native code version of the primitive is mandatory
@@ -673,7 +699,7 @@ Error: The native code version of the primitive is mandatory
 |}]
 [%%expect.type {|
 |}]
-external p : float -> (float[@unboxed]) = "p"
+external p : float -> (float[@unboxed]) = "p";;
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: The native code version of the primitive is mandatory
@@ -681,7 +707,7 @@ Error: The native code version of the primitive is mandatory
 |}]
 [%%expect.type {|
 |}]
-external q : (int[@untagged]) -> float = "q"
+external q : (int[@untagged]) -> float = "q";;
 [%%expect.error {|
 File "_", line 1, characters 0-44:
 Error: The native code version of the primitive is mandatory
@@ -689,7 +715,7 @@ Error: The native code version of the primitive is mandatory
 |}]
 [%%expect.type {|
 |}]
-external r : int -> (int[@untagged]) = "r"
+external r : int -> (int[@untagged]) = "r";;
 [%%expect.error {|
 File "_", line 1, characters 0-42:
 Error: The native code version of the primitive is mandatory
@@ -697,7 +723,7 @@ Error: The native code version of the primitive is mandatory
 |}]
 [%%expect.type {|
 |}]
-external s : int -> int = "s" [@@untagged]
+external s : int -> int = "s" [@@untagged];;
 [%%expect.error {|
 File "_", line 1, characters 0-42:
 Error: The native code version of the primitive is mandatory
@@ -705,7 +731,7 @@ Error: The native code version of the primitive is mandatory
 |}]
 [%%expect.type {|
 |}]
-external t : float -> float = "t" [@@unboxed]
+external t : float -> float = "t" [@@unboxed];;
 [%%expect.error {|
 File "_", line 1, characters 0-45:
 Error: The native code version of the primitive is mandatory
@@ -715,7 +741,7 @@ Error: The native code version of the primitive is mandatory
 |}]
 
 (* PR#7424 *)
-type 'a b = B of 'a b b [@@unboxed]
+type 'a b = B of 'a b b [@@unboxed];;
 [%%expect.error {|
 File "_", line 1, characters 0-35:
 Error: The definition of b is recursive without boxing:
@@ -727,7 +753,7 @@ Error: The definition of b is recursive without boxing:
 
 (* MPR#7828 *)
 type i = I of int
-external id : i -> i = "%identity"
+external id : i -> i = "%identity";;
 [%%expect.warn {|
 File "_", line 1, characters 0-34:
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type i,
@@ -743,7 +769,7 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type i
 
 type i = I of int
 type j = J of int
-external id : i -> j = "%identity"
+external id : i -> j = "%identity";;
 [%%expect.warn {|
 File "_", line 1, characters 0-34:
 Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type i,
@@ -766,12 +792,12 @@ Warning 61 [unboxable-type-in-prim-decl]: This primitive declaration uses type j
 |}];;
 
 type ib = I of int [@@boxed]
-external idb : ib -> ib = "%identity"
+external idb : ib -> ib = "%identity";;
 [%%expect.type {|
 |}];;
 
 type iub = I of int [@@unboxed]
-external idub : iub -> iub = "%identity"
+external idub : iub -> iub = "%identity";;
 [%%expect.type {|
 |}];;
 
@@ -781,6 +807,7 @@ module M : T with type 'k t = string = struct
   type 'k t = string
 end
 type t = T : 'k M.t -> t [@@unboxed]
+
 [%%expect.error {|
 File "_", line 1, characters 0-36:
 Error: Illegal shadowing of included type t/2 by t/1.

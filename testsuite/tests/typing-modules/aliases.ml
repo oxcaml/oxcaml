@@ -9,23 +9,23 @@ module C' : module type of Char = C;;
 C'.chr 66;;
 
 module C3 = struct include Char end;;
-C3.chr 66
+C3.chr 66;;
 [%%expect.type {|
 |}];;
 
 let f x = let module M = struct module L = List end in M.L.length x;;
-let g x = let module L = List in L.length (L.map succ x)
+let g x = let module L = List in L.length (L.map succ x);;
 [%%expect.type {|
 |}];;
 
 module F(X:sig end) = Char;;
 module C4 = F(struct end);;
-C4.chr 66
+C4.chr 66;;
 [%%expect.type {|
 |}];;
 
 module G(X:sig end) = struct module M = X end;; (* does not alias X *)
-module M = G(struct end)
+module M = G(struct end);;
 [%%expect.type {|
 |}];;
 
@@ -33,7 +33,7 @@ module M' = struct
   module N = struct let x = 1 end
   module N' = N
 end;;
-M'.N'.x
+M'.N'.x;;
 [%%expect.type {|
 |}];;
 
@@ -43,7 +43,7 @@ module M2 = struct include M' end;;
 module M3 : sig module N' : sig val x : int end end = struct include M' end;;
 M3.N'.x;;
 module M3' : sig module N' : sig val x : int end end = M2;;
-M3'.N'.x
+M3'.N'.x;;
 [%%expect.type {|
 |}];;
 
@@ -51,7 +51,7 @@ module M4 : sig module N' : sig val x : int end end = struct
   module N = struct let x = 1 end
   module N' = N
 end;;
-M4.N'.x
+M4.N'.x;;
 [%%expect.type {|
 |}];;
 
@@ -61,7 +61,7 @@ module F(X:sig end) = struct
 end;;
 module G : functor(X:sig end) -> sig module N' : sig val x : int end end = F;;
 module M5 = G(struct end);;
-M5.N'.x
+M5.N'.x;;
 [%%expect.type {|
 |}];;
 
@@ -78,7 +78,7 @@ module M2 : sig module N' : sig val x : int end end =
 M2.N'.x;;
 
 open M;;
-N'.x
+N'.x;;
 [%%expect.error {|
 File "_", line 1, characters 0-2:
 Error: Unbound module N'
@@ -96,17 +96,17 @@ module M1
 M1.C'.escaped 'A';;
 module M2 : sig module C' : sig val chr : int -> char end end =
   (M : sig module C : sig val chr : int -> char end module C' = C end);;
-M2.C'.chr 66
+M2.C'.chr 66;;
 [%%expect.type {|
 |}];;
 
-StdLabels.List.map
+StdLabels.List.map;;
 [%%expect.type {|
 |}];;
 
 module Q = Queue;;
 exception QE = Q.Empty;;
-try Q.pop (Q.create ()) with QE -> "Ok"
+try Q.pop (Q.create ()) with QE -> "Ok";;
 [%%expect.type {|
 |}];;
 
@@ -115,11 +115,11 @@ module M : sig module C : Complex end = struct module C = Complex end;;
 
 module C = Complex;;
 C.one.Complex.re;;
-include C
+include C;;
 [%%expect.type {|
 |}];;
 
-module F(X:sig module C = Char end) = struct module C = X.C end
+module F(X:sig module C = Char end) = struct module C = X.C end;;
 [%%expect.type {|
 |}];;
 
@@ -127,7 +127,7 @@ module F(X:sig module C = Char end) = struct module C = X.C end
 module S = String
 module StringSet = Set.Make(String)
 module SSet = Set.Make(S);;
-let f (x : StringSet.t) = (x : SSet.t)
+let f (x : StringSet.t) = (x : SSet.t);;
 [%%expect.type {|
 |}];;
 
@@ -138,7 +138,7 @@ module T = struct
   include F(M)
 end;;
 include T;;
-let f (x : t) : T.t = x
+let f (x : t) : T.t = x ;;
 [%%expect.type {|
 |}];;
 
@@ -150,7 +150,7 @@ module A = struct
   let empty = S.empty
 end
 module A1 = A;;
-A1.empty = A.empty
+A1.empty = A.empty;;
 [%%expect.type {|
 |}];;
 
@@ -165,7 +165,7 @@ module F (Y : sig type t end) (M : sig type t = Y.t end) = struct end;;
 
 module G = F (M.Y);;
 module N = G (M);;
-module N = F (M.Y) (M)
+module N = F (M.Y) (M);;
 [%%expect.type {|
 |}];;
 
@@ -198,7 +198,7 @@ module L2 = struct module X = A2 end;;
 module F (L : (module type of L1 [@remove_aliases])) = struct end;;
 
 module F1 = F(L1);; (* ok *)
-module F2 = F(L2)
+module F2 = F(L2);; (* should succeed too *)
 [%%expect.type {|
 |}];;
 
@@ -218,7 +218,7 @@ module Int2 = struct type t = int let compare x y = compare y x end;;
 module type S' = sig
   module I = Int2
   include S with module I := I
-end
+end;; (* fail *)
 [%%expect.error {|
 File "_", line 2, characters 10-30:
 Error: In this with constraint, the new definition of I
@@ -249,7 +249,7 @@ module M = struct
     type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(P.I).t) eq
   end
 end;;
-module type S = module type of M [@remove_aliases]
+module type S = module type of M [@remove_aliases];;
 [%%expect.type {|
 |}];;
 
@@ -260,7 +260,7 @@ module M = struct
     type wrap' = wrap = W of (Set.Make(Int).t, Set.Make(N.I).t) eq
   end
 end;;
-module type S = module type of M [@remove_aliases]
+module type S = module type of M [@remove_aliases];;
 [%%expect.type {|
 |}];;
 
@@ -268,7 +268,7 @@ module type S = module type of M [@remove_aliases]
 module type S = sig module M : sig type t val x : t end end;;
 module H = struct type t = A let x = A end;;
 module H' = H;;
-module type S' = S with module M = H'
+module type S' = S with module M = H';; (* shouldn't introduce an alias *)
 [%%expect.type {|
 |}];;
 
@@ -276,7 +276,7 @@ module type S' = S with module M = H'
 module type Alias = sig module N : sig end module M = N end;;
 module F (X : sig end) = struct type t end;;
 module type A = Alias with module N := F(List);;
-module rec Bad : A = Bad
+module rec Bad : A = Bad;;
 [%%expect.type {|
 |}];;
 
@@ -294,7 +294,7 @@ module K = struct
  module N = E.O
 end;;
 
-let x : K.N.t = "foo"
+let x : K.N.t = "foo";;
 [%%expect.type {|
 |}];;
 
@@ -302,14 +302,14 @@ let x : K.N.t = "foo"
 
 module M = struct type t = A module B = struct type u = B end end;;
 module P : sig type t = M.t = A module B = M.B end = M;;
-module P : sig type t = M.t = A module B = M.B end = struct include M end
+module P : sig type t = M.t = A module B = M.B end = struct include M end;;
 [%%expect.type {|
 |}];;
 
 module type S = sig
   module M : sig module P : sig end end
   module Q = M
-end
+end;;
 [%%expect.type {|
 |}];;
 module type S = sig
@@ -320,7 +320,7 @@ module R = struct
   module M = struct module N = struct end module P = struct end end
   module Q = M
 end;;
-module R' : S = R
+module R' : S = R;;
 [%%expect.type {|
 |}];;
 
@@ -337,7 +337,7 @@ end = struct
     type b = F(Bar).t
   end
   type a = Foo.b
-end
+end;;
 [%%expect.type {|
 |}];;
 
@@ -346,17 +346,17 @@ end
 module M = struct let f x = x end
 module rec R : sig module M : sig val f : 'a -> 'a end end =
   struct module M = M end;;
-R.M.f 3
+R.M.f 3;;
 [%%expect.type {|
 |}];;
 module rec R : sig module M = M end = struct module M = M end;;
-R.M.f 3
+R.M.f 3;;
 [%%expect.type {|
 |}];;
 
 module M = struct type t end
 module type S = sig module N = M val x : N.t end
-module type T = S with module N := M
+module type T = S with module N := M;;
 [%%expect.type {|
 |}];;
 
@@ -366,7 +366,7 @@ module Y : sig
   module type S = sig module N = X.N end
 end = struct
   module type S = module type of struct include X end
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

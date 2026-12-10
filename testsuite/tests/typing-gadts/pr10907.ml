@@ -3,22 +3,22 @@
 *)
 
 (* from @dyzsr *)
-type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t
+type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t;;
 [%%expect.type {|
 type 'a t = T : ('a -> 'b) * ('b -> 'a) -> 'a t
 |}]
 
-let t = T ((fun x -> x), (fun x -> x))
+let t = T ((fun x -> x), (fun x -> x));;
 [%%expect.type {|
 val t : 'a t
 |}]
 
-let t1 = let T (g, h) = t in h (g 1)
+let t1 = let T (g, h) = t in h (g 1);;
 [%%expect.type {|
 val t1 : int
 |}]
 
-let f x = let T (g, h) = t in h (g x)
+let f x = let T (g, h) = t in h (g x);;
 [%%expect.type {|
 val f : 'a -> 'a
 |}]

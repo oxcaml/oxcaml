@@ -25,6 +25,7 @@ let foo (t : int option @ contended nonportable once) =
 
 let foo (t : int option @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -34,6 +35,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : int option @ aliased) =
   use_unique t;
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -58,6 +60,7 @@ Error: This value is nonportable but is expected to be portable.
 
 let foo (t : ('a -> 'a) option @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -67,6 +70,7 @@ Error: This value is once but is expected to be many.
 
 let foo (t : ('a -> 'a) option @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -76,6 +80,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : ('a -> 'a) option @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -101,6 +106,7 @@ let foo (t : int ref option @ nonportable once) =
 
 let foo (t : int ref option @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -110,6 +116,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : int ref option @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -120,6 +127,7 @@ Error: This value is aliased but is expected to be unique.
 (* shouldn't cross anything *)
 let foo (t : ('a -> 'a) ref option @ contended) =
   use_uncontended t
+
 [%%expect.error {|
 File "_", line 1, characters 18-19:
 Error: This value is contended but is expected to be uncontended.
@@ -129,6 +137,7 @@ Error: This value is contended but is expected to be uncontended.
 
 let foo (t : ('a -> 'a) ref option @ nonportable) =
   use_portable t
+
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
@@ -138,6 +147,7 @@ Error: This value is nonportable but is expected to be portable.
 
 let foo (t : ('a -> 'a ref) option @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -147,6 +157,7 @@ Error: This value is once but is expected to be many.
 
 let foo (t : ('a -> 'a) ref option @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -156,6 +167,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : ('a -> 'a) ref option @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -184,6 +196,7 @@ Error: This value is nonportable but is expected to be portable.
 
 let foo (t : 'a option @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -193,6 +206,7 @@ Error: This value is once but is expected to be many.
 
 let foo (t : 'a option @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -202,6 +216,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : 'a option @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -214,17 +229,21 @@ let foo (type a : value mod contended portable)
       (t : a option @ contended nonportable) =
   use_uncontended t;
   use_portable t
+
 [%%expect.type {|
 |}]
 
 let foo (t : ('a : value mod contended portable) option @ contended nonportable) =
   use_uncontended t;
   use_portable t
+
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
 let foo (type a : value mod contended portable) (t : a option @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -234,6 +253,7 @@ Error: This value is once but is expected to be many.
 
 let foo (t : ('a : value mod contended portable) option @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -243,6 +263,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (type a : value mod aliased) (t : a option @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -262,6 +283,7 @@ let foo (t : int list @ contended nonportable once) =
 
 let foo (t : int list @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -271,6 +293,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : int list @ aliased) =
   use_unique t;
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -295,6 +318,7 @@ Error: This value is nonportable but is expected to be portable.
 
 let foo (t : ('a -> 'a) list @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -304,6 +328,7 @@ Error: This value is once but is expected to be many.
 
 let foo (t : ('a -> 'a) list @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -313,6 +338,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : ('a -> 'a) list @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -338,6 +364,7 @@ let foo (t : int ref list @ nonportable once) =
 
 let foo (t : int ref list @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -347,6 +374,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : int ref list @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -357,6 +385,7 @@ Error: This value is aliased but is expected to be unique.
 (* shouldn't cross anything *)
 let foo (t : ('a -> 'a) ref list @ contended) =
   use_uncontended t
+
 [%%expect.error {|
 File "_", line 1, characters 18-19:
 Error: This value is contended but is expected to be uncontended.
@@ -366,6 +395,7 @@ Error: This value is contended but is expected to be uncontended.
 
 let foo (t : ('a -> 'a) ref list @ nonportable) =
   use_portable t
+
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
@@ -375,6 +405,7 @@ Error: This value is nonportable but is expected to be portable.
 
 let foo (t : ('a -> 'a ref) list @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -384,6 +415,7 @@ Error: This value is once but is expected to be many.
 
 let foo (t : ('a -> 'a) ref list @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -393,6 +425,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : ('a -> 'a) ref list @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -421,6 +454,7 @@ Error: This value is nonportable but is expected to be portable.
 
 let foo (t : 'a list @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -430,6 +464,7 @@ Error: This value is once but is expected to be many.
 
 let foo (t : 'a list @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -439,6 +474,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (t : 'a list @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -451,11 +487,13 @@ let foo (type a : value mod contended portable)
       (t : a list @ contended nonportable) =
   use_uncontended t;
   use_portable t
+
 [%%expect.type {|
 |}]
 
 let foo (type a : value mod contended portable) (t : a list @ once) =
   use_many t
+
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: This value is once but is expected to be many.
@@ -465,6 +503,7 @@ Error: This value is once but is expected to be many.
 
 let foo (type a : value mod contended portable) (t : a list @ local) =
   use_global t [@nontail]
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is local to the parent region but is expected to be global.
@@ -474,6 +513,7 @@ Error: This value is local to the parent region but is expected to be global.
 
 let foo (type a : value mod contended portable) (t : a list @ aliased) =
   use_unique t
+
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This value is aliased but is expected to be unique.
@@ -890,6 +930,7 @@ type 'a t = Leaf of 'a | Node of ('a * 'a) t
 let rec depth : 'a. 'a t -> _ = function
   | Leaf _ -> 1
   | Node x -> 1 + depth x
+
 [%%expect.type {|
 |}]
 
@@ -1039,6 +1080,7 @@ type ('a : immutable_data) t : value mod contended with 'a
 |}]
 
 type 'a t_test = 'a t require_contended
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -1047,6 +1089,7 @@ let foo (t : int t @ contended) = use_uncontended t
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -1064,6 +1107,7 @@ type ('a, 'b) t : value mod contended with 'a with 'b
 |}]
 
 type t_test = (int, int) t require_contended
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -1192,6 +1236,7 @@ let foo (t : int t @ nonportable) = use_portable t
 |}]
 
 let foo (t : _ t @ nonportable) = use_portable t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -1396,6 +1441,7 @@ type q = { x : packed }
 module type S = sig
   type t = private q
 end with type t = q
+
 [%%expect.type {|
 |}]
 
@@ -1403,5 +1449,6 @@ type 'a middle_bound_gadt =
   | Middle : ('b : value mod shareable). 'b -> 'b middle_bound_gadt
 
 type middle_bound_gadt_int : value mod portable = int middle_bound_gadt
+
 [%%expect.type {|
 |}]

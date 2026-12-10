@@ -4,12 +4,12 @@
 
 type i = <m : 'c. 'c -> 'c >
 type ('a, 'b) j = <m : 'c. 'a -> 'b >
-type _ t = A : i t
+type _ t = A : i t;;
 [%%expect.type {|
 |}]
 
 let f (type a b) (y : (a, b) j t) : a -> b =
-  let A = y in fun x -> x
+  let A = y in fun x -> x;;
 [%%expect.error {|
 File "_", line 1, characters 6-7:
 Error: This pattern matches values of type i t
@@ -24,7 +24,7 @@ Error: This pattern matches values of type i t
 |}]
 
 let g (type a b) (y : (a,b) j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.type {|
 |}]
 
@@ -33,7 +33,7 @@ module M = struct
   type j = <m : 'c. 'c -> 'c d >
 end ;;
 let g (y : M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.type {|
 |}]
 
@@ -42,7 +42,7 @@ module M = struct
   type j = <m : 'c. 'c -> 'c d >
 end ;;
 let g (y : M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.warn {|
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -59,7 +59,7 @@ module M = struct
 end ;;
 type _ t = A : M.i t
 let g (y : M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.warn {|
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -76,7 +76,7 @@ end ;;
 type _ t = A : M.i t
 (* Should warn *)
 let g (y : 'a M.j t option) =
-  let None = y in ()
+  let None = y in () ;;
 [%%expect.warn {|
 File "_", line 1, characters 2-20:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -100,7 +100,7 @@ File "_", line 1, characters 0-20:
 File "_", line 1, characters 4-5:
   The value g has no valid type if t/2 is shadowed.
 |}];;
-let f (y : M.j t) = match y with _ -> .
+let f (y : M.j t) = match y with _ -> .;;
 [%%expect.type {|
 |}]
 
@@ -110,7 +110,7 @@ module M = struct
   type j = C of <m : 'c. 'c -> a >
 end
 type _ t = A : M.i t;;
-let f (y : M.j t) = match y with _ -> .
+let f (y : M.j t) = match y with _ -> .;;
 [%%expect.type {|
 |}]
 
@@ -120,7 +120,7 @@ module M = struct
   type j = C of <m : 'c. 'c -> 'c a >
 end
 type _ t = A : M.i t;;
-let f (y : M.j t) = match y with _ -> .
+let f (y : M.j t) = match y with _ -> .;;
 [%%expect.error {|
 File "_", line 1, characters 33-34:
 Error: This match case could not be refuted.

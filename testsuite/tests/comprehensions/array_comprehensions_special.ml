@@ -15,21 +15,21 @@
 
 [|i,j,k for i = 1 to 0
         and j = 0 to Int.max_int / 256
-        and k = 1 to 2 |]
+        and k = 1 to 2 |];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
 
 [|i,j,k for i = 0 to Int.max_int / 256
         and j = 1 to 0
-        and k = 1 to 2 |]
+        and k = 1 to 2 |];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
 
 [|i,j,k for i = 0 to Int.max_int / 256
         and j = 1 to 2
-        and k = 1 to 0|]
+        and k = 1 to 0|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
@@ -38,21 +38,21 @@
 
 [|i,j,k for i = 1 to 0
         and j = 0 to Int.max_int - 1
-        and k = 0 downto Int.min_int + 2|]
+        and k = 0 downto Int.min_int + 2|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
 
 [|i,j,k for i = 0 to Int.max_int - 1
         and j = 1 to 0
-        and k = 0 downto Int.min_int + 2|]
+        and k = 0 downto Int.min_int + 2|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
 
 [|i,j,k for i = 0 to Int.max_int - 1
         and j = 0 downto Int.min_int + 2
-        and k = 1 to 0|]
+        and k = 1 to 0|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
@@ -62,28 +62,28 @@
 
 [|i,j,k for i = 1 to 0
         and j = 0 to Int.max_int
-        and k = 0 downto Int.min_int|]
+        and k = 0 downto Int.min_int|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
 
 [|i,j,k for i = 0 to Int.max_int
         and j = 1 to 0
-        and k = 0 downto Int.min_int|]
+        and k = 0 downto Int.min_int|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
 
 [|i,j,k for i = 0 to Int.max_int
         and j = 0 downto Int.min_int
-        and k = 1 to 0|]
+        and k = 1 to 0|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;
 
 (* Various kind of overflow *)
 
-[|i for i = 0 to Int.max_int |]
+[|i for i = 0 to Int.max_int |];;
 [%%expect.output {|
 Fatal error: exception Invalid_argument("integer overflow when precomputing the size of an array comprehension")
 [Process exit 2]
@@ -92,31 +92,31 @@ Fatal error: exception Invalid_argument("integer overflow when precomputing the 
 - : int array
 |}];;
 
-[|i for i = 0 downto Int.min_int |]
+[|i for i = 0 downto Int.min_int |];;
 [%%expect.type {|
 - : int array
 |}];;
 
-[|i for i = 0 downto Int.min_int + 1 |]
+[|i for i = 0 downto Int.min_int + 1 |];;
 [%%expect.type {|
 - : int array
 |}];;
 
 [|i,j for i = 0 to Int.max_int / 256
-      and j = 0 to 1023 |]
+      and j = 0 to 1023 |];;
 [%%expect.type {|
 - : (int * int) array
 |}];;
 
 [|i,j for i = 0 to 1023
-      and j = 0 to Int.max_int / 256 |]
+      and j = 0 to Int.max_int / 256 |];;
 [%%expect.type {|
 - : (int * int) array
 |}];;
 
 (* One case that works, whose output should be unremarkable *)
 
-[|i,j,k for i = 0 to 3 and j = 0 to 3 and k = 0 to 3|]
+[|i,j,k for i = 0 to 3 and j = 0 to 3 and k = 0 to 3|];;
 [%%expect.type {|
 - : (int * int * int) array
 |}];;

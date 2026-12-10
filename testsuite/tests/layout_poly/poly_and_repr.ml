@@ -9,6 +9,7 @@ exception Force_type
 (** Instantiation. Currently fails, will pass in the future. *)
 let const_one : (repr_ 'a). 'a -> int =
   let f x = 1 in f
+;;
 [%%expect.error {|
 File "_", line 1, characters 17-18:
 Error: The value f has type 'b -> int but an expression was expected of type
@@ -20,6 +21,7 @@ Error: The value f has type 'b -> int but an expression was expected of type
 (** [(repr_ 'a). t] and [t] do not unify. *)
 let const_one_with_fun : (repr_ 'a). 'a -> int =
   fun (x : any) -> 1
+;;
 [%%expect.error {|
 File "_", line 1, characters 2-20:
 Error: This expression should not be a function, the expected type is
@@ -31,6 +33,7 @@ Error: This expression should not be a function, the expected type is
 (** Polymorphic identity, should succeed with [let]. Currently fails. *)
 let ident : (repr_ 'a). 'a -> 'a =
   let f x = x in f
+;;
 [%%expect.error {|
 File "_", line 1, characters 17-18:
 Error: The value f has type 'b -> 'b but an expression was expected of type
@@ -42,6 +45,7 @@ Error: The value f has type 'b -> 'b but an expression was expected of type
 (** Polymorphic identity, fails with [fun x -> x]. *)
 let ident : (repr_ 'a). 'a -> 'a =
   fun x -> x
+;;
 [%%expect.error {|
 File "_", line 1, characters 2-12:
 Error: This expression should not be a function, the expected type is
@@ -53,31 +57,31 @@ Error: This expression should not be a function, the expected type is
 (** These test the interaction between Tpoly and Trepr. *)
 
 let const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit =
-  fun _ -> ()
+  fun _ -> ();;
 [%%expect.type {|
 val const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit
 |}]
 
 let poly_and_repr_1 : 'b. ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ()
+  fun _ -> ();;
 [%%expect.type {|
 val poly_and_repr_1 : ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ()
+  fun _ -> ();;
 [%%expect.type {|
 val poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_3 : ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ()
+  fun _ -> ();;
 [%%expect.type {|
 val poly_and_repr_3 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_4 : ('b : value). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ()
+  fun _ -> ();;
 [%%expect.type {|
 val poly_and_repr_4 : ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
@@ -267,6 +271,7 @@ Error: Signature mismatch:
 
 let forced : (repr_ 'a). unit =
   raise Force_type
+;;
 [%%expect.output {|
 Fatal error: exception Program.Force_type
 [Process exit 2]
@@ -277,12 +282,14 @@ val forced : unit
 
 let forced2 : (repr_ 'a) (repr_ 'b). unit =
   raise Force_type
+;;
 [%%expect.type {|
 val forced2 : unit
 |}];;
 
 let forced3 : (repr_ 'a) (repr_ 'b) (repr_ 'c). unit =
   raise Force_type
+;;
 [%%expect.type {|
 val forced3 : unit
 |}];;

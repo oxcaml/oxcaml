@@ -451,7 +451,7 @@ module M: sig
   module type S = sig type t end
 end = struct
   module type S = sig type s type t end
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -480,8 +480,8 @@ module M: sig
   module type S = sig type t type u end
 end = struct
   module type S = sig type t end
-end
-[%%expect.error {|
+end;;
+  [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
@@ -922,7 +922,7 @@ module F(A:Arg)
   open A
   module G(X:A)(Y:A)(_:A)(Z:A) = struct end
   type u = G(X)(Y)(X)(Y)(X).t
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 11-27:
 Error: The functor application G(X)(Y)(X)(Y)(X) is ill-typed.
@@ -1120,6 +1120,8 @@ module Add_three = struct
   module type t = module type of M
   type witness
 end
+
+
 [%%expect.type {|
 |}]
 
@@ -1494,7 +1496,7 @@ module B = G(A)
 (* Applicative or generative *)
 
 module F(X:A) = struct end
-module R = F(struct end[@warning "-73"])
+module R = F(struct end[@warning "-73"]);;
 [%%expect.error {|
 File "_", line 1, characters 11-40:
 Error: Modules do not match: sig end is not included in A
@@ -1506,7 +1508,7 @@ Error: Modules do not match: sig end is not included in A
 
 module F()(X:empty)()(Y:A) = struct end
 module R =
-  F(struct end[@warning "-73"])(struct end)(struct end[@warning "-73"])()
+  F(struct end[@warning "-73"])(struct end)(struct end[@warning "-73"])();;
 [%%expect.error {|
 File "_", line 1, characters 2-73:
 Error: This application of the functor F is ill-typed.
@@ -1525,7 +1527,7 @@ Error: This application of the functor F is ill-typed.
 
 module F(X:empty) = struct end
 module R =
-  F(struct end)()
+  F(struct end)();;
 [%%expect.error {|
 File "_", line 1, characters 2-17:
 Error: This application of the functor F is ill-typed.

@@ -35,6 +35,8 @@ let rec variantize: type t. t ty -> t -> variant =
         (* t = 'a list for some 'a *)
     | Pair (ty1, ty2) ->
         VPair (variantize ty1 (fst x), variantize ty2 (snd x))
+        (* t = ('a, 'b) for some 'a and 'b *)
+;;
 [%%expect.type {|
 |}];;
 
@@ -51,6 +53,7 @@ let rec devariantize: type t. t ty -> variant -> t =
     | Pair (ty1, ty2), VPair (x1, x2) ->
         (devariantize ty1 x1, devariantize ty2 x2)
     | _ -> raise VariantMismatch
+;;
 [%%expect.type {|
 |}];;
 
@@ -106,6 +109,7 @@ let rec variantize: type t. t ty -> t -> variant =
         VRecord
           (List.map (fun (Field{field_type; label; get}) ->
                        (label, variantize field_type (get x))) fields)
+;;
 [%%expect.type {|
 |}];;
 
@@ -158,6 +162,7 @@ let rec devariantize: type t. t ty -> variant -> t =
           fields fl;
         of_builder builder
     | _ -> raise VariantMismatch
+;;
 [%%expect.type {|
 |}];;
 
@@ -186,6 +191,7 @@ let my_record =
     | _ -> failwith "Some fields are missing in record of type my_record"
   in
   Record {path = "My_module.my_record"; fields; create_builder; of_builder}
+;;
 [%%expect.type {|
 |}];;
 
@@ -250,6 +256,7 @@ let rec eq_sel : type a b c. (a,b) ty_sel -> (a,c) ty_sel -> (b,c) eq option =
     | Ttl s1, Ttl s2 ->
         (match eq_sel s1 s2 with None -> None | Some Eq -> Some Eq)
     | _ -> None
+;;
 [%%expect.type {|
 |}];;
 
@@ -269,6 +276,7 @@ let rec get_case : type a b e.
       | Some Eq -> name, Some ty
       end
   | [] -> raise Not_found
+;;
 [%%expect.type {|
 |}];;
 
@@ -300,6 +308,7 @@ let rec variantize : type a e. e ty_env -> (a,e) ty -> a -> variant =
   | Sum ops ->
       let tag, arg = ops.sum_proj v in
       VSum (tag, may_map (function Tdyn (ty,arg) -> variantize e ty arg) arg)
+;;
 [%%expect.type {|
 |}];;
 
@@ -325,21 +334,22 @@ let rec devariantize : type t e. e ty_env -> (t, e) ty -> variant -> t =
       with Not_found -> raise VariantMismatch
       end
   | _ -> raise VariantMismatch
+;;
 [%%expect.type {|
 |}];;
 
 (* First attempt: represent 1-constructor variants using Conv *)
-let wrap_A t = Conv ("`A", (fun (`A x) -> x), (fun x -> `A x), t)
+let wrap_A t = Conv ("`A", (fun (`A x) -> x), (fun x -> `A x), t);;
 [%%expect.type {|
 |}];;
 
-let ty a = Rec (wrap_A (Option (Pair (a, Var))))
+let ty a = Rec (wrap_A (Option (Pair (a, Var)))) ;;
 [%%expect.type {|
 |}];;
-let v = variantize Enil (ty Int)
+let v = variantize Enil (ty Int);;
 [%%expect.type {|
 |}];;
-let x = v (`A (Some (1, `A (Some (2, `A None)))))
+let x = v (`A (Some (1, `A (Some (2, `A None))))) ;;
 [%%expect.type {|
 |}];;
 
@@ -347,11 +357,11 @@ let x = v (`A (Some (1, `A (Some (2, `A None)))))
 
 let triple t1 t2 t3 =
   Conv ("Triple", (fun (a,b,c) -> (a,(b,c))),
-        (fun (a,(b,c)) -> (a,b,c)), Pair (t1, Pair (t2, t3)))
+        (fun (a,(b,c)) -> (a,b,c)), Pair (t1, Pair (t2, t3)));;
 [%%expect.type {|
 |}];;
 
-let v = variantize Enil (triple String Int Int) ("A", 2, 3)
+let v = variantize Enil (triple String Int Int) ("A", 2, 3) ;;
 [%%expect.type {|
 |}];;
 
@@ -373,13 +383,14 @@ let ty_abc =
   Sum { sum_proj = proj; sum_inj = inj; sum_cases =
         [ "A", TCarg (Thd, Int); "B", TCarg (Ttl Thd, String);
           "C", TCnoarg (Ttl (Ttl Thd)) ] }
+;;
 [%%expect.type {|
 |}];;
 
-let v = variantize Enil ty_abc (`A 3)
+let v = variantize Enil ty_abc (`A 3);;
 [%%expect.type {|
 |}];;
-let a = devariantize Enil ty_abc v
+let a = devariantize Enil ty_abc v;;
 [%%expect.type {|
 |}];;
 
@@ -401,10 +412,11 @@ let ty_list : type a e. (a, e) ty -> (a vlist, e) ty = fun t ->
          : (noarg -> a * a vlist -> unit, c) ty_sel * c -> a vlist)
          (* One can also write the type annotation directly *)
      })
+;;
 [%%expect.type {|
 |}];;
 
-let v = variantize Enil (ty_list Int) (`Cons (1, `Cons (2, `Nil)))
+let v = variantize Enil (ty_list Int) (`Cons (1, `Cons (2, `Nil))) ;;
 [%%expect.type {|
 |}];;
 
@@ -438,6 +450,7 @@ let ty_abc : ([`A of int | `B of string | `C],'e) ty =
     | "B", Some (Tdyn (String, s)) -> `B s
     | "C", None -> `C
     | _ -> invalid_arg "ty_abc"))
+;;
 [%%expect.type {|
 |}];;
 
@@ -449,6 +462,7 @@ let ty_list : type a e. (a,e) ty -> (a vlist,e) ty = fun t ->
     | `Cons p -> "Cons", Some (Tdyn (targ, p))),
   (function "Nil", None -> `Nil
     | "Cons", Some (Tdyn (Pair (_, Var), (p : a * a vlist))) -> `Cons p)))
+;;
 [%%expect.error {|
 File "_", line 6, characters 41-58:
 Error: This pattern matches values of type a * a vlist
@@ -505,6 +519,7 @@ let ty_abc : ([`A of int | `B of string | `C] as 'a, 'e) ty =
       | Ttl Thd, v -> `B v
       | Ttl (Ttl Thd), Noarg -> `C
   end)
+;;
 [%%expect.type {|
 |}];;
 
@@ -523,6 +538,7 @@ let ty_list : type a e. (a, e) ty -> (a vlist, e) ty = fun t ->
       | Thd, Noarg -> `Nil
       | Ttl Thd, v -> `Cons v
   end))
+;;
 [%%expect.type {|
 |}];;
 

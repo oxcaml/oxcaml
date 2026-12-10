@@ -5,7 +5,7 @@
 
 (* Makes sure that top-level zapping is accurate *)
 
-fun x -> x
+fun x -> x;;
 [%%expect.type {|
 - : 'a @ [< 'm] -> 'a @ [> 'm]
 |}]

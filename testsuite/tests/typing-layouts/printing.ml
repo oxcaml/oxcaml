@@ -8,6 +8,7 @@ module M : sig
 end = struct
   let f () _ = ()
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

@@ -245,6 +245,7 @@ type good = t_float64_mod_e
 (* mod everything does not affect nullability *)
 type t : value_or_null mod everything
 type bad : value = t
+
 [%%expect.error {|
 File "_", line 1, characters 0-20:
 Error: The layout of type t is value_or_null
@@ -257,6 +258,7 @@ Error: The layout of type t is value_or_null
 
 (* everything can not be written as a mode or modality *)
 type t = int @ everything -> int
+
 [%%expect.error {|
 File "_", line 1, characters 15-25:
 Error: Unrecognized mode everything.
@@ -265,6 +267,7 @@ Error: Unrecognized mode everything.
 |}]
 
 type t = { x : int @@ everything }
+
 [%%expect.error {|
 File "_", line 1, characters 22-32:
 Error: Unrecognized modality everything.

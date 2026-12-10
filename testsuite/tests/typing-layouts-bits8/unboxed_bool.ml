@@ -13,12 +13,14 @@ let i x = match x with #true -> #false | #false -> #true
 let j ((#false | #true) as x) = x
 let k = fun ((#true | #false) as x) -> x
 let l = function (#false as x) | (#true as x) -> x
-let m x = match x with #true | #false -> x
+let m x = match x with #true | #false -> x 
+
 [%%expect.type {|
 val m : bool# -> bool#
 |}]
 
 let f (#false | #false) = #true
+
 [%%expect.warn {|
 File "_", line 1, characters 6-23:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -31,6 +33,7 @@ val f : bool# -> bool#
 |}]
 
 let f = function #true -> #false | #true -> #false
+
 [%%expect.warn {|
 File "_", line 1, characters 8-50:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -43,6 +46,7 @@ val f : bool# -> bool#
 |}]
 
 let f = function #false -> #true | #true -> #false | b -> b
+
 [%%expect.warn {|
 File "_", line 1, characters 53-54:
 Warning 11 [redundant-case]: this match case is unused.
@@ -52,6 +56,7 @@ val f : bool# -> bool#
 |}]
 
 let f () = match false with #false -> #true | #true -> #false
+
 [%%expect.error {|
 File "_", line 1, characters 28-34:
 Error: This pattern matches values of type bool#
@@ -61,6 +66,7 @@ Error: This pattern matches values of type bool#
 |}]
 
 let f = function #true -> #false | #false -> true
+
 [%%expect.error {|
 File "_", line 1, characters 45-49:
 Error: The constructor true has type bool

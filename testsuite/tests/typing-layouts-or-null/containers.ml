@@ -6,6 +6,7 @@
 type t_any : any
 
 type should_fail = t_any array
+
 [%%expect.error {|
 File "_", line 1, characters 19-24:
 Error: This type t_any should be an instance of type ('a : any separable)
@@ -20,6 +21,7 @@ Error: This type t_any should be an instance of type ('a : any separable)
 type t_value_or_null : value_or_null
 
 type should_fail = t_value_or_null array
+
 [%%expect.error {|
 File "_", line 1, characters 19-34:
 Error: This type t_value_or_null should be an instance of type
@@ -35,6 +37,7 @@ Error: This type t_value_or_null should be an instance of type
 type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable array
+
 [%%expect.type {|
 type should_work = t_any_mod_separable array
 |}]
@@ -42,6 +45,7 @@ type should_work = t_any_mod_separable array
 type t_value : value
 
 type should_work = t_value array
+
 [%%expect.type {|
 type should_work = t_value array
 |}]
@@ -49,16 +53,19 @@ type should_work = t_value array
 (* Concrete types with [or_null] *)
 
 type should_work = int or_null array
+
 [%%expect.type {|
 type should_work = int or_null array
 |}]
 
 type should_work = string or_null array
+
 [%%expect.type {|
 type should_work = string or_null array
 |}]
 
 type should_fail = float or_null array
+
 [%%expect.error {|
 File "_", line 1, characters 19-32:
 Error: This type float or_null should be an instance of type
@@ -74,6 +81,7 @@ Error: This type float or_null should be an instance of type
 (* Test constructing arrays with [or_null] elements *)
 
 let should_fail = [| Null; This 3.4 |]
+
 [%%expect.error {|
 File "_", line 1, characters 32-35:
 Error: The constant 3.4 has type float but an expression was expected of type
@@ -91,6 +99,7 @@ Error: The constant 3.4 has type float but an expression was expected of type
 type t_any : any
 
 type should_fail = t_any iarray
+
 [%%expect.error {|
 File "_", line 1, characters 19-24:
 Error: This type t_any should be an instance of type ('a : any separable)
@@ -105,6 +114,7 @@ Error: This type t_any should be an instance of type ('a : any separable)
 type t_value_or_null : value_or_null
 
 type should_fail = t_value_or_null iarray
+
 [%%expect.error {|
 File "_", line 1, characters 19-34:
 Error: This type t_value_or_null should be an instance of type
@@ -120,6 +130,7 @@ Error: This type t_value_or_null should be an instance of type
 type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable iarray
+
 [%%expect.type {|
 type should_work = t_any_mod_separable iarray
 |}]
@@ -127,6 +138,7 @@ type should_work = t_any_mod_separable iarray
 type t_value : value
 
 type should_work = t_value iarray
+
 [%%expect.type {|
 type should_work = t_value iarray
 |}]
@@ -134,16 +146,19 @@ type should_work = t_value iarray
 (* Concrete types with [or_null] for [iarray]s *)
 
 type should_work = int or_null iarray
+
 [%%expect.type {|
 type should_work = int or_null iarray
 |}]
 
 type should_work = string or_null iarray
+
 [%%expect.type {|
 type should_work = string or_null iarray
 |}]
 
 type should_fail = float or_null iarray
+
 [%%expect.error {|
 File "_", line 1, characters 19-32:
 Error: This type float or_null should be an instance of type
@@ -158,6 +173,7 @@ Error: This type float or_null should be an instance of type
 
 (* Test constructing iarray with or_null elements *)
 let should_fail_iarray = [: Null; This 3.4 :]
+
 [%%expect.error {|
 File "_", line 1, characters 39-42:
 Error: The constant 3.4 has type float but an expression was expected of type
@@ -176,6 +192,7 @@ Error: The constant 3.4 has type float but an expression was expected of type
 type t_any : any
 
 type should_work = t_any list
+
 [%%expect.type {|
 type should_work = t_any list
 |}]
@@ -183,6 +200,7 @@ type should_work = t_any list
 type t_value_or_null : value_or_null
 
 type should_work = t_value_or_null list
+
 [%%expect.type {|
 type should_work = t_value_or_null list
 |}]
@@ -190,6 +208,7 @@ type should_work = t_value_or_null list
 type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable list
+
 [%%expect.type {|
 type should_work = t_any_mod_separable list
 |}]
@@ -197,16 +216,19 @@ type should_work = t_any_mod_separable list
 type t_value : value
 
 type should_work = t_value list
+
 [%%expect.type {|
 type should_work = t_value list
 |}]
 
 let should_work_list = [ Null; This 3.4 ]
+
 [%%expect.type {|
 val should_work_list : float or_null list
 |}]
 
 let should_work_list_of_list = [ [This 1; Null]; []; [This 2; This 3] ]
+
 [%%expect.type {|
 val should_work_list_of_list : int or_null list list
 |}]
@@ -216,6 +238,7 @@ val should_work_list_of_list : int or_null list list
 type t_any : any
 
 type should_work = t_any option
+
 [%%expect.type {|
 type should_work = t_any option
 |}]
@@ -223,6 +246,7 @@ type should_work = t_any option
 type t_value_or_null : value_or_null
 
 type should_work = t_value_or_null option
+
 [%%expect.type {|
 type should_work = t_value_or_null option
 |}]
@@ -230,6 +254,7 @@ type should_work = t_value_or_null option
 type t_any_mod_separable : any mod separable
 
 type should_work = t_any_mod_separable option
+
 [%%expect.type {|
 type should_work = t_any_mod_separable option
 |}]
@@ -237,6 +262,7 @@ type should_work = t_any_mod_separable option
 type t_value : value
 
 type should_work = t_value option
+
 [%%expect.type {|
 type should_work = t_value option
 |}]
@@ -244,11 +270,13 @@ type should_work = t_value option
 let should_work_option1 = Some (This 3.4)
 let should_work_option2 = Some Null
 let should_work_option3 = None
+
 [%%expect.type {|
 val should_work_option3 : ('a : any). 'a option
 |}]
 
 let should_work_list_option = [ Some (This 3.4); None; Some Null ]
+
 [%%expect.type {|
 val should_work_list_option : float or_null option list
 |}]

@@ -18,6 +18,7 @@ let vexpr (type visit_action)
   function
   | Local -> fun _ -> raise Exit
   | Global -> fun _ -> raise Exit
+;;
 [%%expect.error {|
 File "_", line 3, characters 4-9:
 Error: This pattern matches values of type
@@ -34,6 +35,7 @@ let vexpr (type visit_action)
   function
   | Local -> fun _ -> raise Exit
   | Global -> fun _ -> raise Exit
+;;
 [%%expect.error {|
 File "_", line 3, characters 4-9:
 Error: This pattern matches values of type
@@ -50,6 +52,7 @@ let vexpr (type result) (type visit_action)
   function
   | Local -> fun _ -> raise Exit
   | Global -> fun _ -> raise Exit
+;;
 [%%expect.type {|
 val vexpr : (unit, 'result, 'visit_action) context -> unit -> 'visit_action
 |}];;

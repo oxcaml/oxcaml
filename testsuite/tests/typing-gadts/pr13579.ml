@@ -73,7 +73,7 @@ let f: type a. a M.p t -> unit =  function W -> () | W2 -> ()
 [%%expect.type {|
 |}]
 
-let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ()
+let f (type a) (Equal : ('a M.p * a, 'b M.p * int) Type.eq) = ();;
 [%%expect.error {|
 File "_", line 1, characters 16-21:
 Error: This pattern matches values of type ($'a M.p * a, $'a M.p * a) Type.eq
@@ -108,7 +108,7 @@ File "_", line 1, characters 0-31:
 File "_", line 1, characters 4-5:
   The value f has no valid type if M/2 is shadowed.
 |}];;
-type 'a u = U : 'b M.t -> 'b M.t u
+type 'a u = U : 'b M.t -> 'b M.t u;;
 [%%expect.type {|
 |}]
 let f : type a b. a M.t u -> b M.t = fun (U x) -> x
@@ -118,7 +118,7 @@ Error: The value x has type $0 M.t but an expression was expected of type
          b M.t
        Type $0 is not compatible with type b
 |}];;
-let g x = M.unwrap (f (U (M.wrap x)))
+let g x = M.unwrap (f (U (M.wrap x)));;
 [%%expect.error {|
 File "_", line 1, characters 23-24:
 Error: This variant expression is expected to have type 'a M/2.p t

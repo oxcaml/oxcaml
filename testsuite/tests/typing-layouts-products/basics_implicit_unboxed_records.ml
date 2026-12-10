@@ -51,7 +51,7 @@ let unboxed_product = #{ i = 1; j = 2 }
 |}]
 
 ;;
-#{ i = 1; j = 2 }
+#{ i = 1; j = 2 };;
 [%%expect.type {|
 |}]
 
@@ -99,7 +99,7 @@ let oa = #{ v = 42 }
 |}]
 
 ;;
-#{ i1 = 1 }
+#{ i1 = 1 };;
 [%%expect.type {|
 |}]
 
@@ -258,7 +258,7 @@ let f (x : < m: 'a. ([< `Foo of int & float] as 'a) -> unit>)
          : < m: 'a. ([< `Foo of int & float] as 'a) -> unit> = x;;
 
 type t = { x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
-let f t = #{ x = t.#x }
+let f t = #{ x = t.#x };;
 [%%expect.type {|
 |}]
 
@@ -488,7 +488,7 @@ module Bad : sig
 end = struct
   type t = private { x : int; y : bool }
   type u = t# = private #{ x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -515,7 +515,7 @@ module Bad : sig
 end = struct
   type t = private { x : int }
   type u = t# = private #{ x : int }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:

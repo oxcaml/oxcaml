@@ -30,6 +30,7 @@ type ('a : bits64) t3' = 'a array
 type ('a : word) t4' = 'a array
 type ('a : any mod separable) t5' = 'a array
 type ('a : float32) t6' = 'a array
+
 [%%expect.type {|
 type ('a : float32) t6' = 'a array
 |}];;
@@ -97,6 +98,7 @@ Error: The value x has type float# array
 
 external get : float# array -> int -> float = "%floatarray_safe_get"
 let d (x : float# array) = get x 0
+
 [%%expect.type {|
 val d : float# array -> float
 |}];;
@@ -105,6 +107,7 @@ val d : float# array -> float
 (* [Obj.magic] can bypass the error but this should be discouraged *)
 external get : floatarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# array) = get (Obj.magic x : floatarray) 0
+
 [%%expect.type {|
 val d : float# array -> float
 |}];;
@@ -112,30 +115,35 @@ val d : float# array -> float
 external get : ('a : any mod separable). 'a array -> int -> float
   = "%floatarray_safe_get" [@@layout_poly]
 let d (x : 'a array) = get x 0
+
 [%%expect.type {|
 val d : 'a array -> float
 |}];;
 
 external get : int32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int32_u array) = get x 0
+
 [%%expect.type {|
 val d : int32_u array -> float
 |}];;
 
 external get : int64_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int64_u array) = get x 0
+
 [%%expect.type {|
 val d : int64_u array -> float
 |}];;
 
 external get : nativeint_u array -> int -> float = "%floatarray_safe_get"
 let d (x : nativeint_u array) = get x 0
+
 [%%expect.type {|
 val d : nativeint_u array -> float
 |}];;
 
 external get : float32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u array) = get x 0
+
 [%%expect.error {|
 File "_", line 1, characters 30-37:
 Error: Floatarray primitives can't be used on arrays containing
@@ -154,6 +162,7 @@ let f2 (x : int32_u array) = get x 0
 let f3 (x : int64_u array) = get x 0
 let f4 (x : nativeint_u array) = get x 0
 let f5 (x : float32_u array) = get x 0
+
 [%%expect.type {|
 val f5 : float32_u array -> float32_u
 |}];;
@@ -164,6 +173,7 @@ let f2 (x : int32_u array) v = set x 0 v
 let f3 (x : int64_u array) v = set x 0 v
 let f4 (x : nativeint_u array) v = set x 0 v
 let f5 (x : float32_u array) v = set x 0 v
+
 [%%expect.type {|
 val f5 : float32_u array -> float32_u -> unit
 |}]
@@ -183,6 +193,7 @@ module M6_1 = struct
 
   let _ =  assert (Stdlib_upstream_compatible.Int64_u.equal #42L (get_third [| #0L; #1L; #42L |]))
 end
+
 [%%expect.error {|
 File "_", line 8, characters 19-45:
 Error: Unbound module Stdlib_upstream_compatible
@@ -200,6 +211,7 @@ module M6_2 = struct
   let f1 idx : float# = get arr idx
   let f2 idx : int32_u = get arr idx
 end
+
 [%%expect.error {|
 File "_", line 8, characters 29-32:
 Error: The value arr has type 'a array but an expression was expected of type
@@ -219,7 +231,7 @@ Error: The value arr has type 'a array but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0 in
-  ()
+  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -238,7 +250,8 @@ Error: This constant has type float# but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42l in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -257,7 +270,8 @@ Error: This constant has type int32_u but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42L in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -276,7 +290,8 @@ Error: This constant has type int64_u but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42n in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -295,7 +310,8 @@ Error: This constant has type nativeint_u
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0s in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.

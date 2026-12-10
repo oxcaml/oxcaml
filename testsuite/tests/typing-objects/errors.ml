@@ -33,7 +33,7 @@ Error: The class type object method x : 'a * float end
 [%%expect.type {|
 |}]
 
-let foo = 42#m
+let foo = 42#m;;
 [%%expect.error {|
 File "_", line 1, characters 10-12:
 Error: This expression is not an object; it has type int
@@ -41,7 +41,7 @@ Error: This expression is not an object; it has type int
 [%%expect.type {|
 |}]
 
-let foo = object (self) method foo = self#bar end
+let foo = object (self) method foo = self#bar end;;
 [%%expect.error {|
 File "_", line 1, characters 37-41:
 Error: This expression has no method bar

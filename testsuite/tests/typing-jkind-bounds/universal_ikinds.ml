@@ -31,6 +31,7 @@ type 'a t = { f : 'b. 'b t }
 
 let rec v : 'a. 'a t = { f = v }
 let () = require_immutable_data v
+(* CR layouts v2.8: This should be accepted. *)
 [%%expect.type {|
 |}]
 
@@ -64,6 +65,7 @@ let f (t : t) =
   match Abs.eq with
   | Eq ->
     require_immutable_data t
+(* CR layouts v2.8: This should be accepted in principal mode. *)
 [%%expect.type {|
 |}]
 

@@ -6,6 +6,7 @@ module M = struct
   type t = int
   let x = 42
 end
+;;
 [%%expect.type {|
 module M : sig type t = int val x : int end
 |}]
@@ -14,6 +15,7 @@ class c =
   object
     method f : t = x
   end
+;;
 [%%expect.type {|
 class c : object method f : M.t end
 |}]
@@ -22,6 +24,7 @@ class type ct =
   object
     method f : t
   end
+;;
 [%%expect.type {|
 class type ct = object method f : M.t end
 |}]

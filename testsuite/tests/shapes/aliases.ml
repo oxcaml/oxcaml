@@ -9,6 +9,7 @@ module B = A
 |}]
 
 type u = B.t
+
 [%%expect.type {|
 type u = B.t
 |}]
@@ -26,11 +27,13 @@ module C : sig type t = A.t end
 
 
 module C = F(B)
+
 [%%expect.type {|
 module C : sig type t = B.t end
 |}]
 
 module D = C
+
 [%%expect.type {|
 module D = C
 |}]

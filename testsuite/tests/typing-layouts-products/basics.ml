@@ -465,7 +465,7 @@ let capture_in_object utup = object
   val f = fun () ->
     let #(x,y) = utup in
     x + y
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 17-21:
 Error: The value utup has type ('a : value_or_null)
@@ -609,7 +609,7 @@ let capture_in_object utup = object
   val f = fun () ->
     let #{ x; y } = utup in
     x + y
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 20-24:
 Error: The value utup has type ('a : value_or_null)
@@ -1427,7 +1427,7 @@ class product_instance_variable x =
   let sum = let #(a,b) = x in a + b in
   object
     method y = sum
-  end
+  end;;
 [%%expect.error {|
 File "_", line 1, characters 25-26:
 Error: The value x has type ('a : value)
@@ -1446,7 +1446,7 @@ class product_instance_variable x =
   let sum = let #{ a; b } = x in a + b in
   object
     method y = sum
-  end
+  end;;
 [%%expect.error {|
 File "_", line 1, characters 28-29:
 Error: The value x has type ('a : value)
@@ -1467,7 +1467,7 @@ class product_instance_variable x =
   let s = let #{ a } = x in a in
   object
     method y = s
-  end
+  end;;
 [%%expect.type {|
 |}]
 
@@ -1475,6 +1475,7 @@ class product_instance_variable x =
 (* Test 14: No lazy unboxed products yet *)
 
 let x = lazy #(1,2)
+
 [%%expect.error {|
 File "_", line 1, characters 13-19:
 Error: This expression has type #('a * 'b)
@@ -1489,6 +1490,7 @@ Error: This expression has type #('a * 'b)
 |}]
 
 type t = #(int * int) lazy_t
+
 [%%expect.error {|
 File "_", line 1, characters 9-21:
 Error: This type #(int * int) should be an instance of type ('a : value)
@@ -1597,10 +1599,12 @@ type ('a : value) t = #('a u * 'a u)
 type ('a : any mod global) needs_any_mod_global
 
 type should_work = int t needs_any_mod_global
+
 [%%expect.type {|
 |}]
 
 type should_fail = string t needs_any_mod_global
+
 [%%expect.error {|
 File "_", line 1, characters 19-27:
 Error: This type string t = #(string u * string u)
@@ -1685,6 +1689,7 @@ Error: This type s_record should be an instance of type
 let rec f : ('a : any mod separable & value). unit -> 'a -> 'a = fun () -> f ()
 
 let g (x : 'a) = f () x
+
 [%%expect.type {|
 |}]
 
@@ -1692,6 +1697,7 @@ let g (x : 'a) = f () x
 let rec f : ('a : any mod separable & value). unit -> 'a -> 'a = fun () -> f ()
 
 let g (type a) (x : a) = f () x
+
 [%%expect.error {|
 File "_", line 1, characters 30-31:
 Error: The value x has type a but an expression was expected of type
@@ -1716,6 +1722,7 @@ type nested_variant =
     A of boxed_record#
   | B of unboxed_record * boxed_record#
   | C of { a : boxed_record#; b : unboxed_record; c : unboxed_tuple }
+
 [%%expect.type {|
 |}]
 

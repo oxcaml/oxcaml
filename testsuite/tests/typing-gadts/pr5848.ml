@@ -15,6 +15,7 @@ end;;
 let of_type: type a. a -> a = fun x ->
   match B.f x 4 with
   | Eq -> 5
+;;
 [%%expect.type {|
 val of_type : 'a -> 'a
 |}];;

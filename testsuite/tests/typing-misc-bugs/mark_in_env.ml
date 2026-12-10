@@ -54,6 +54,7 @@ module Bug : T = struct
     end
   end
 end
+
 [%%expect.type {|
 module Bug : T
 |}]

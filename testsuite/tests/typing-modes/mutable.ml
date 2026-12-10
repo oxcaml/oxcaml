@@ -206,6 +206,8 @@ File "_", line 1, characters 4-7:
 let r @ portable =
   { f = (fun x -> x);
     a = 42 }
+(* mutable default to mutable(nonportable), but the field is integer and crosses
+modes *)
 [%%expect.type {|
 |}]
 
@@ -221,6 +223,8 @@ type r =
 let r @ portable =
   { f = (fun x -> x);
     g = fun x -> x }
+(* mutable defaults to mutable(nonportable), but the field has modality and crosses
+modes. *)
 [%%expect.type {|
 |}]
 

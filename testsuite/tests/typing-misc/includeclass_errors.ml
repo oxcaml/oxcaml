@@ -12,6 +12,7 @@ module M: sig
 end = struct
   class type ct = object end
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -37,6 +38,7 @@ end = struct
     method virtual a: string
   end
 end
+;;
 [%%expect.error {|
 File "_", lines 4-8, characters 6-3:
 Error: Signature mismatch:
@@ -60,6 +62,8 @@ module M: sig
 end = struct
   class type c = object end
 end
+;;
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -81,6 +85,7 @@ module Confusing: sig
 end = struct
   class ['y, 'x] c  = object method private id (x : 'y) = x + 1 end
 end
+;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -106,6 +111,7 @@ module M: sig
 end = struct
   class ['a] c = object end
 end
+;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -127,6 +133,7 @@ module M: sig
 end = struct
   class ['a, 'b] c = object end
 end
+;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -148,6 +155,7 @@ module M: sig
 end = struct
   class c (x : float) = object end
 end
+;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -169,6 +177,7 @@ module M: sig
 end = struct
   class c (_ : int) (x : float) = object end
 end
+;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -190,6 +199,8 @@ class virtual foo: foo_t =
         method foo = "foo"
         method private virtual cast: int
     end
+;;
+
 [%%expect.error {|
 File "_", lines 1-4, characters 4-7:
 Error: The class type
@@ -209,6 +220,7 @@ class foo: foo_t2 =
     object
         method foo = "foo"
     end
+;;
 [%%expect.error {|
 File "_", lines 1-3, characters 4-7:
 Error: The class type object method foo : string end
@@ -222,6 +234,7 @@ class virtual foo: foo_t =
     object
         method virtual foo: string
     end
+;;
 [%%expect.error {|
 File "_", lines 1-3, characters 4-7:
 Error: The class type object method virtual foo : string end
@@ -240,6 +253,7 @@ class foo: foo_t3 =
     object
         val x = 1
     end
+;;
 [%%expect.error {|
 File "_", lines 1-3, characters 4-7:
 Error: The class type object val x : int end is not matched by the class type
@@ -258,6 +272,7 @@ class virtual foo: foo_t4 =
     object
         val virtual x : int
     end
+;;
 [%%expect.error {|
 File "_", lines 1-3, characters 4-7:
 Error: The class type object val virtual x : int end
@@ -272,6 +287,7 @@ module M: sig
 end = struct
   class type c = object method private m: string end
 end
+;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:

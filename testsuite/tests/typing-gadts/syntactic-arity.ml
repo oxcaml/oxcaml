@@ -12,14 +12,14 @@ type (_, _) eq = Eq : ('a, 'a) eq
    This avoids unsoundness.
  *)
 let ok (type a) ?opt:((Eq : (a, int -> int) eq) = assert false) () : a =
-  function x -> x + 1
+  function x -> x + 1;;
 [%%expect.type {|
 val ok :
   ('a : any) ('b : any). ?opt:('a -> 'b, int -> int) eq -> unit -> 'a -> 'b
 |}];;
 
 let (x : string -> nothing) = ok ();;
-x "hello"
+x "hello";;
 [%%expect.output {|
 Fatal error: exception Assert_failure("<phrase_2>", 0, 50)
 [Process exit 2]
@@ -29,7 +29,7 @@ Fatal error: exception Assert_failure("<phrase_2>", 0, 50)
 |}];;
 
 (* Notably you can't give [x] non-arrow types; that would be unsound *)
-print_endline (ok ())
+print_endline (ok ());;
 [%%expect.error {|
 File "_", line 1, characters 14-21:
 Error: This expression has type 'a -> 'b
@@ -41,7 +41,8 @@ Hint: This function application is partial, maybe some arguments are missing.
 
 (* And the fully polymorphic definition is rejected. *)
 let bad : type a. ?opt:(a, int -> int) eq -> unit -> a =
-  fun ?opt:((Eq : (a, int -> int) eq) = assert false) () x -> x + 1
+  fun ?opt:((Eq : (a, int -> int) eq) = assert false) () x -> x + 1;;
+
 [%%expect.error {|
 File "_", line 1, characters 2-67:
 Error: The syntactic arity of the function doesn't match the type constraint:
@@ -59,7 +60,8 @@ Error: The syntactic arity of the function doesn't match the type constraint:
 
 let workaround1 (type a) ?opt:((opt : (a, int -> int) eq) = assert false) () : a =
   match opt with
-  | Eq -> (function x -> x + 1)
+  | Eq -> (function x -> x + 1);;
+
 [%%expect.type {|
 val workaround1 : ?opt:('a, int -> int) eq -> unit -> 'a
 |}];;
@@ -67,12 +69,12 @@ val workaround1 : ?opt:('a, int -> int) eq -> unit -> 'a
 (* Workaround 2: Use an expression body instead of a function body *)
 
 let workaround2 (type a) ?opt:((Eq : (a, int -> int) eq) = assert false) () : a =
-  (function x -> x + 1)
+  (function x -> x + 1);;
 [%%expect.type {|
 val workaround2 : ?opt:('a, int -> int) eq -> unit -> 'a
 |}];;
 
-let (x : nothing) = workaround2 ()
+let (x : nothing) = workaround2 ();;
 [%%expect.type {|
 val x : nothing
 |}];;
@@ -83,7 +85,8 @@ type (_, _) eq_or_not =
   | Neq : ('a, 'b) eq_or_not
 
 let ok (type a) (Eq : (a, int -> int) eq_or_not) : a =
-  function x -> x + 1
+  function x -> x + 1;;
+
 [%%expect.warn {|
 File "_", line 1, characters 16-48:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -96,7 +99,8 @@ val ok :
 |}];;
 
 let bad : type a. (a, int -> int) eq_or_not -> a =
-  fun (Eq : (a, int -> int) eq_or_not) x -> x + 1
+  fun (Eq : (a, int -> int) eq_or_not) x -> x + 1;;
+
 [%%expect.error {|
 File "_", line 1, characters 2-49:
 Error: The syntactic arity of the function doesn't match the type constraint:
@@ -119,12 +123,14 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 (* The corresponding check for lazy matches on GADTs *)
 let ok (type a) (lazy (Eq : (a, int -> int) eq)) : a =
   function x -> x + 1
+
 [%%expect.type {|
 val ok : ('a : any) ('b : any). ('a -> 'b, int -> int) eq lazy_t -> 'a -> 'b
 |}];;
 
 let bad : type a. (a, int -> int) eq lazy_t -> a =
   fun (lazy Eq) x -> x + 1
+
 [%%expect.error {|
 File "_", line 1, characters 2-26:
 Error: The syntactic arity of the function doesn't match the type constraint:
@@ -143,6 +149,7 @@ Error: The syntactic arity of the function doesn't match the type constraint:
 
 let spurious : type a. (a, int -> int) eq -> a =
   fun Eq x -> x
+
 [%%expect.error {|
 File "_", line 1, characters 2-15:
 Error: The syntactic arity of the function doesn't match the type constraint:

@@ -388,6 +388,7 @@ module type Combined = sig
   include S1
   include S2 with kind_ k = k
 end
+
 [%%expect.error {|
 File "_", line 2, characters 2-29:
 Error: Illegal shadowing of included kind k/2 by k/1.
@@ -411,6 +412,7 @@ module type Combined = sig
   include S1
   include S2 with kind_ k := k
 end
+
 [%%expect.type {|
 module type Combined = sig kind_ k type t1 : k type t2 : k end
 |}]
@@ -759,6 +761,7 @@ end
 module F2(X : S with kind_ k := immediate) = struct
   type r : value mod portable = X.s
 end
+
 [%%expect.type {|
 module F2 :
   functor (X : sig type t : immediate type s : value mod portable with t end)
@@ -781,6 +784,7 @@ Error: The kind of type X.s is value mod portable with X.t
 module F2(X : S with kind_ k := value) = struct
   type r : value mod portable = X.s
 end
+
 [%%expect.error {|
 File "_", line 1, characters 2-35:
 Error: The kind of type X/2.s is value mod portable with X/2.t
@@ -887,6 +891,7 @@ module M2 : Box with kind_ k := value & bits64 = struct
   let make x = { x }
   let get x = x.x
 end
+
 [%%expect.type {|
 module M2 :
   sig

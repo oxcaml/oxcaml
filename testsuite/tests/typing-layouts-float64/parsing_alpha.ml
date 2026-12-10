@@ -7,12 +7,12 @@
    exit alpha.
 *)
 
-type t = C of float#
+type t = C of float#;;
 [%%expect.type {|
 type t = C of float#
 |}];;
 
-type t = C : float# -> t
+type t = C : float# -> t;;
 [%%expect.type {|
 type t = C : float# -> t
 |}];;

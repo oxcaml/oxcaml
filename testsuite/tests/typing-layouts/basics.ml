@@ -12,19 +12,22 @@ type t_value : value
 type t_imm   : immediate
 type t_imm64 : immediate64
 type t_float64 : float64;;
-type t_any   : any
+type t_any   : any;;
+
 [%%expect.type {|
 |}]
 
-type t_void  : void
+type t_void  : void;;
 [%%expect.type {|
 |}];;
 
-type t_any_mod_separable : any mod separable
+type t_any_mod_separable : any mod separable;;
+
 [%%expect.type {|
 |}]
 
-type t_value_or_null : value_or_null
+type t_value_or_null : value_or_null;;
+
 [%%expect.type {|
 |}]
 
@@ -33,13 +36,13 @@ type t_value_or_null : value_or_null
 
 module type S1 = sig
   val f : int -> t_any
-end
+end;;
 [%%expect.type {|
 |}];;
 
 module type S1 = sig
   val f : t_any -> int
-end
+end;;
 [%%expect.type {|
 |}];;
 
@@ -49,7 +52,7 @@ module type S1 = sig
   type ('a : any) s = 'a -> int constraint 'a = t
 
   type q = t s
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -59,7 +62,7 @@ module type S1 = sig
   type 'a s = 'a -> int constraint 'a = t
 
   type q = t s
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 35-41:
 Error: The type constraints are not consistent.
@@ -79,7 +82,7 @@ module type S1 = sig
   type ('a : any) s = int -> 'a constraint 'a = t
 
   type q = t s
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -93,7 +96,7 @@ module M1 = struct
   let f1 () : 'a s = { a = fun x -> Stdlib_upstream_compatible.Float_u.abs x }
   let f2 () : 'a s = { a = fun x -> x ^ "!" }
   let f3 () : 'a s = { a = fun x -> x + 1 }
-end
+end;;
 [%%expect.error {|
 File "_", line 7, characters 36-62:
 Error: Unbound module Stdlib_upstream_compatible
@@ -111,7 +114,7 @@ module M1 = struct
   let f1 () : 'a s = A (fun x -> Stdlib_upstream_compatible.Float_u.abs x)
   let f2 () : 'a s = A (fun x -> x ^ "!")
   let f3 () : 'a s = A (fun x -> x + 1)
-end
+end;;
 [%%expect.error {|
 File "_", line 7, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
@@ -129,7 +132,7 @@ module M1 = struct
   let f1 () : 'a s = A { a = fun x -> Stdlib_upstream_compatible.Float_u.abs x }
   let f2 () : 'a s = A { a = fun x -> x ^ "!" }
   let f3 () : 'a s = A { a = fun x -> x + 1 }
-end
+end;;
 [%%expect.error {|
 File "_", line 7, characters 38-64:
 Error: Unbound module Stdlib_upstream_compatible
@@ -150,7 +153,7 @@ module M1 = struct
   let f3 () = A {a = (fun x y -> Stdlib_upstream_compatible.Float_u.abs x)}
   let f4 () = A {a = (fun x y -> x + y)}
   let f5 () = A {a = (fun x y -> x ^ y)}
-end
+end;;
 [%%expect.error {|
 File "_", line 10, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
@@ -185,7 +188,7 @@ module type S1 = sig
   type ('a : any) s = A : { a: 'a -> 'b -> 'a } -> 'a s
 
   type q = t s
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -193,7 +196,8 @@ module M1 = struct
   type ('a : any) s = A : { a: 'a -> 'b -> 'a } -> 'a s
 
   let f1 () = A {a = (fun x y -> Stdlib_upstream_compatible.Float_u.abs x)}
-end
+end;;
+
 [%%expect.error {|
 File "_", line 3, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
@@ -207,7 +211,7 @@ module type S1 = sig
   type ('a : any) s = A : ('a -> 'b -> 'a) -> 'a s
 
   type q = t s
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -215,7 +219,8 @@ module M1 = struct
   type ('a : any) s = A : ('a -> 'b -> 'a) -> 'a s
 
   let f1 () = A (fun x y -> Stdlib_upstream_compatible.Float_u.abs x)
-end
+end;;
+
 [%%expect.error {|
 File "_", line 3, characters 28-54:
 Error: Unbound module Stdlib_upstream_compatible
@@ -227,7 +232,8 @@ module M1 = struct
   type ('a : any) s = A : ('a : any) 'b. { a: 'a -> 'b -> 'a } -> 'a s
 
   let f6 () = A {a = (fun x y -> Stdlib_upstream_compatible.Float_u.add x y)}
-end
+end;;
+
 [%%expect.error {|
 File "_", line 3, characters 33-59:
 Error: Unbound module Stdlib_upstream_compatible
@@ -239,7 +245,8 @@ module M1 = struct
   type ('a : any) s = A : ('a : any) 'b. ('a -> 'b -> 'a) -> 'a s
 
   let f6 () = A (fun x y -> Stdlib_upstream_compatible.Float_u.add x y)
-end
+end;;
+
 [%%expect.error {|
 File "_", line 3, characters 28-54:
 Error: Unbound module Stdlib_upstream_compatible
@@ -251,7 +258,7 @@ module type S1 = sig
   type t : any
 
   type 'a s = 'a -> int constraint 'a = t
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 35-41:
 Error: The type constraints are not consistent.
@@ -269,7 +276,7 @@ module type S1 = sig
   type t : any
 
   type 'a s = int -> 'a constraint 'a = t
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 35-41:
 Error: The type constraints are not consistent.
@@ -283,7 +290,7 @@ Error: The type constraints are not consistent.
 [%%expect.type {|
 |}]
 
-let f1 () : t_any = assert false
+let f1 () : t_any = assert false;;
 [%%expect.error {|
 File "_", line 1, characters 20-32:
 Error: This expression has type t_any but an expression was expected of type
@@ -296,7 +303,7 @@ Error: This expression has type t_any but an expression was expected of type
 [%%expect.type {|
 |}];;
 
-let f1 (x : t_any) = ()
+let f1 (x : t_any) = ();;
 [%%expect.error {|
 File "_", line 1, characters 7-18:
 Error: This pattern matches values of type t_any
@@ -318,13 +325,14 @@ Error: This pattern matches values of type t_any
 module type S = sig
   val f1 : t_value -> t_value
   val f2 : t_imm -> t_imm64
-end
+end;;
+
 [%%expect.type {|
 |}];;
 
 module type S2 = sig
   val g : float# -> int
-end
+end;;
 [%%expect.type {|
 |}];;
 
@@ -338,48 +346,50 @@ module type S2 = sig
   type t' : float64
   type s' = r' -> int
   and r' = t'
-end
+end;;
 [%%expect.type {|
 |}]
 
 module type S2 = sig
   val f : int -> t_float64
-end
+end;;
 [%%expect.type {|
 |}];;
 
 module type S = sig
   type t' : float64
   type 'a s' = 'a -> int constraint 'a = t'
-end
+end;;
 [%%expect.type {|
 |}]
 
 module F2 (X : sig val x : t_float64 end) = struct
   let f () = X.x
-end
+end;;
 [%%expect.type {|
 |}];;
 
 module F2 (X : sig val f : t_float64 -> unit end) = struct
   let g z = X.f z
-end
+end;;
 [%%expect.type {|
 |}];;
 
 (**************************************)
 (* Test 3: basic annotated parameters *)
 type ('a : immediate) imm_id = 'a
+
 [%%expect.type {|
 |}];;
 
 type my_int = int imm_id
 let plus_3 (x : my_int) = x + 3
-let plus_3' (x : int imm_id) = x + 3
+let plus_3' (x : int imm_id) = x + 3;;
+
 [%%expect.type {|
 |}];;
 
-let string_id (x : string imm_id) = x
+let string_id (x : string imm_id) = x;;
 [%%expect.error {|
 File "_", line 1, characters 19-25:
 Error: This type string should be an instance of type ('a : immediate)
@@ -397,11 +407,11 @@ Error: This type string should be an instance of type ('a : immediate)
 let id_for_imms (x : 'a imm_id) = x
 
 let three = id_for_imms 3
-let true_ = id_for_imms true
+let true_ = id_for_imms true;;
 [%%expect.type {|
 |}]
 
-let not_helloworld = id_for_imms "hello world"
+let not_helloworld = id_for_imms "hello world";;
 [%%expect.error {|
 File "_", line 1, characters 33-46:
 Error: This constant has type string but an expression was expected of type
@@ -420,7 +430,8 @@ Error: This constant has type string but an expression was expected of type
 (************************************)
 (* Test 4: parameters and recursion *)
 type ('a : immediate) t4
-and s4 = string t4
+and s4 = string t4;;
+
 [%%expect.error {|
 File "_", line 1, characters 9-15:
 Error: This type string should be an instance of type ('a : immediate)
@@ -436,7 +447,8 @@ Error: This type string should be an instance of type ('a : immediate)
 |}];;
 
 type s4 = string t4
-and ('a : immediate) t4
+and ('a : immediate) t4;;
+
 [%%expect.error {|
 File "_", line 1, characters 10-16:
 Error: This type string should be an instance of type ('a : immediate)
@@ -452,19 +464,22 @@ Error: This type string should be an instance of type ('a : immediate)
 |}]
 
 type s4 = int t4
-and ('a : immediate) t4
+and ('a : immediate) t4;;
+
 [%%expect.type {|
 |}]
 
 type s4 = s5 t4
 and ('a : immediate) t4
-and s5 = int
+and s5 = int;;
+
 [%%expect.type {|
 |}]
 
 type s4 = s5 t4
 and ('a : immediate) t4
-and s5 = string
+and s5 = string;;
+
 [%%expect.error {|
 File "_", line 2, characters 0-15:
 Error: 
@@ -480,16 +495,16 @@ Error:
 |}]
 
 type ('a : any) t4 = 'a
-and s4 = string t4
+and s4 = string t4;;
 [%%expect.type {|
 |}];;
 
 type s4 = string t4
-and ('a : any) t4
+and ('a : any) t4;;
 [%%expect.type {|
 |}];;
 
-type ('a : void) void4 = Void4  of 'a [@immediate_all_void_constructor]
+type ('a : void) void4 = Void4  of 'a [@immediate_all_void_constructor];;
 [%%expect.type {|
 |}];;
 
@@ -506,17 +521,17 @@ type ('a : any) any4 = Any4 of 'a
 (****************************************)
 (* Test 6: explicitly polymorphic types *)
 type ('a : immediate) t6_imm = T6imm of 'a
-type ('a : value) t6_val = T6val of 'a
+type ('a : value) t6_val = T6val of 'a;;
 [%%expect.type {|
 |}];;
 
 let ignore_val6 : 'a . 'a -> unit =
-  fun a -> let _ = T6val a in ()
+  fun a -> let _ = T6val a in ();;
 [%%expect.type {|
 |}];;
 
 let ignore_imm6 : 'a . 'a -> unit =
-  fun a -> let _ = T6imm a in ()
+  fun a -> let _ = T6imm a in ();;
 [%%expect.error {|
 File "_", line 1, characters 2-32:
 Error: This definition has type 'b -> unit which is less general than
@@ -533,7 +548,7 @@ Error: This definition has type 'b -> unit which is less general than
 let o6 = object
   method ignore_imm6 : 'a . 'a -> unit =
     fun a -> let _ = T6imm a in ()
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 4-34:
 Error: This method has type 'b -> unit which is less general than
@@ -555,7 +570,7 @@ Error: This method has type 'b -> unit which is less general than
 
 type ('a : immediate) t7 = Foo7 of 'a
 
-type t7' = (int * int) t7
+type t7' = (int * int) t7;;
 [%%expect.error {|
 File "_", line 1, characters 12-21:
 Error: This type int * int should be an instance of type ('a : immediate)
@@ -595,7 +610,7 @@ module M8_2f = struct
     | `Baz 42 -> Stdlib_upstream_compatible.Float_u.of_float 3.14
     | `Bar v -> v
     | `Bas i -> Stdlib_upstream_compatible.Float_u.of_float 3.14
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 17-43:
 Error: Unbound module Stdlib_upstream_compatible
@@ -607,7 +622,7 @@ module M8_3f = struct
   type 'a t = [ `Foo of 'a | `Baz of int ]
 
   type bad = t_float64 t
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 13-22:
 Error: This type t_float64 should be an instance of type ('a : value)
@@ -621,7 +636,7 @@ Error: This type t_float64 should be an instance of type ('a : value)
 
 module M8_4f = struct
   type 'a t = [ `Foo of 'a | `Baz of int ] constraint 'a = t_float64
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 54-68:
 Error: The type constraints are not consistent.
@@ -637,7 +652,7 @@ Error: The type constraints are not consistent.
 
 module type S8_5f = sig
   val x : [`A of t_float64]
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 17-26:
 Error: Polymorphic variant constructor argument types must have layout value.
@@ -661,7 +676,7 @@ end
 
 module M9_2f = struct
   type result = V of (string * t_float64) | I of int
-end
+end;;
 [%%expect.type {|
 |}];;
 
@@ -671,7 +686,7 @@ module M9_4f = struct
   let foo x =
     match x with
     | (a, _) -> f_id a
-end
+end;;
 [%%expect.type {|
 |}];;
 
@@ -679,7 +694,7 @@ module M9_5f = struct
   type 'a t = (int * 'a)
 
   type bad = t_float64 t
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 13-22:
 Error: This type t_float64 should be an instance of type ('a : value)
@@ -693,13 +708,13 @@ Error: This type t_float64 should be an instance of type ('a : value)
 
 module M9_6f = struct
   type 'a t = int * 'a constraint 'a = t_float64
-end
+end;;
 [%%expect.type {|
 |}];;
 
 module type S9_7f = sig
   val x : int * t_float64
-end
+end;;
 [%%expect.type {|
 |}];;
 
@@ -716,7 +731,7 @@ end = struct
   let f : 'a t -> 'a = fun x -> x
 
   let x = f (assert false)
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-8, characters 6-3:
 Error: Signature mismatch:
@@ -756,7 +771,7 @@ end = struct
   let f (x : 'a t) : 'a t = x
 
   let x = f (assert false)
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-8, characters 6-3:
 Error: Signature mismatch:
@@ -796,7 +811,7 @@ module M11_1 = struct
 
   let f t =
     t.v # baz11
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 4-7:
 Error: Object types must have layout value.
@@ -813,7 +828,7 @@ module M11_1f = struct
 
   let f (x : 'a t) =
     x # baz11
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 4-5:
 Error: Object types must have layout value.
@@ -829,7 +844,7 @@ module M11_2f = struct
   type ('a : float64) t = 'a
   let f_id (x : 'a t) = x
   let foo x = f_id (x # getfloat)
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 19-33:
 Error: The method call x#getfloat has type ('a : value)
@@ -846,13 +861,13 @@ module M11_3f = struct
   type ('a : float64) t = 'a
 
   let foo o (x : 'a t) = o # usefloat x
-end
+end;;
 [%%expect.type {|
 |}];;
 
 module M11_4f = struct
   val x : < l : t_float64 >
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 12-25:
 Error: Object field types must have layout value.
@@ -867,7 +882,7 @@ Error: Object field types must have layout value.
 module M11_5f = struct
   type 'a t = < l : 'a s >
   and ('a : float64) s = 'a
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 2-27:
 Error: 
@@ -881,7 +896,7 @@ Error:
 
 module M11_6f = struct
   type 'a t = < l : 'a > constraint 'a = t_float64
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 36-50:
 Error: The type constraints are not consistent.
@@ -923,7 +938,7 @@ module M12_2f = struct
     object
       val bar = f u
     end
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 10-13:
 Error: Variables bound in a class must have layout value.
@@ -941,7 +956,7 @@ module M12_3f = struct
     object
       val virtual bar : t_float64
     end
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 18-21:
 Error: Variables bound in a class must have layout value.
@@ -979,7 +994,7 @@ module M12_5f = struct
     object
       method void_id (a : 'a t) : 'a t = a
     end
-end
+end;;
 [%%expect.error {|
 File "_", line 5, characters 26-28:
 Error: This type ('a : value) should be an instance of type ('b : float64)
@@ -999,7 +1014,7 @@ module type S12_6f = sig
     object
       method baz : int
     end
-end
+end;;
 [%%expect.error {|
 File "_", line 4, characters 4-6:
 Error: This type ('a : value) should be an instance of type ('b : float64)
@@ -1016,7 +1031,7 @@ module type S12_7f = sig
     object
       val baz : t_float64
     end
-end
+end;;
 [%%expect.error {|
 File "_", line 3, characters 6-25:
 Error: Variables bound in a class must have layout value.
@@ -1034,7 +1049,7 @@ Error: Variables bound in a class must have layout value.
 (* CR layouts v5: Bring the void versions over from basics_alpha *)
 
 (* lazy *)
-type t13f = t_float64 Lazy.t
+type t13f = t_float64 Lazy.t;;
 [%%expect.error {|
 File "_", line 1, characters 12-21:
 Error: This type t_float64 should be an instance of type ('a : value)
@@ -1046,7 +1061,7 @@ Error: This type t_float64 should be an instance of type ('a : value)
 [%%expect.type {|
 |}];;
 
-let x13f (v : t_float64) = lazy v
+let x13f (v : t_float64) = lazy v;;
 [%%expect.error {|
 File "_", line 1, characters 32-33:
 Error: The value v has type t_float64 but an expression was expected of type
@@ -1076,11 +1091,11 @@ Error: The value v has type ('a : value)
 |}];;
 
 (* option *)
-type t13f = t_float64 option
+type t13f = t_float64 option;;
 [%%expect.type {|
 |}];;
 
-let x13f (v : t_float64) = Some v
+let x13f (v : t_float64) = Some v;;
 [%%expect.type {|
 |}];;
 
@@ -1092,11 +1107,11 @@ let x13f v =
 |}];;
 
 (* list *)
-type t13f = t_float64 list
+type t13f = t_float64 list;;
 [%%expect.type {|
 |}];;
 
-let x13 (v : t_float64) = [v]
+let x13 (v : t_float64) = [v];;
 [%%expect.type {|
 |}];;
 
@@ -1108,11 +1123,11 @@ let x13 v =
 |}];;
 
 (* array *)
-type t13f = t_float64 array
+type t13f = t_float64 array;;
 [%%expect.type {|
 |}];;
 
-let x13f (v : t_float64) = [| v |]
+let x13f (v : t_float64) = [| v |];;
 [%%expect.type {|
 |}];;
 
@@ -1127,7 +1142,7 @@ let x13f v =
 (* Test 14: Examples motivating the trick with the manifest in [enter_type] *)
 
 type t14 = foo14 list
-and foo14 = string
+and foo14 = string;;
 [%%expect.type {|
 |}];;
 
@@ -1137,7 +1152,7 @@ and foo14 = string
 type ('a : value_or_null) value_list = 'a list
 
 type t14 = foo14 value_list
-and foo14 = t_float64
+and foo14 = t_float64;;
 [%%expect.error {|
 File "_", line 1, characters 0-21:
 Error: 
@@ -1155,7 +1170,7 @@ Error:
 (* CR layouts v5: Bring back void version from basics_alpha. *)
 
 type ('a : float64) t15
-type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15
+type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15;;
 [%%expect.type {|
 |}]
 
@@ -1166,7 +1181,7 @@ type ('a, 'b) foo15 = ('a as 'b) t15 -> 'b t15
 (* CR layouts v5: This test moved to [basics_alpha.ml] as it needs a non-value
    sort in a variant.  Bring back here when we have one. *)
 
-type 'a t_void_16 : void
+type 'a t_void_16 : void;;
 [%%expect.type {|
 |}];;
 
@@ -1175,7 +1190,8 @@ type 'a t_void_16 : void
    [constrain_type_jkind]. *)
 
 type 'a t17 = 'a list
-type s17 = { lbl : s17 t17 } [@@unboxed]
+type s17 = { lbl : s17 t17 } [@@unboxed];;
+
 [%%expect.type {|
 |}];;
 
@@ -1188,7 +1204,8 @@ type 'a t18 = 'a
 
 let id18 (x : 'a t18) = x
 
-let f18 : 'a . 'a -> 'a = fun x -> id18 x
+let f18 : 'a . 'a -> 'a = fun x -> id18 x;;
+
 [%%expect.type {|
 |}];;
 
@@ -1200,7 +1217,7 @@ let f18 : 'a . 'a -> 'a = fun x -> id18 x
 let f19f () =
   let x : t_float64 = assert false in
   let _y = (x :> t_float64) in
-  ()
+  ();;
 [%%expect.type {|
 |}];;
 
@@ -1215,7 +1232,7 @@ let f20f () =
     let module M = struct end in
     x
   in
-  ()
+  ();;
 [%%expect.type {|
 |}];;
 
@@ -1231,7 +1248,7 @@ let f21f () =
     let (module M) = (module struct end : M21) in
     x
   in
-  ()
+  ();;
 [%%expect.type {|
 |}];;
 
@@ -1244,7 +1261,7 @@ type ('a : float64) t22f = 'a
 
 let f () =
   let rec g x : _ t22f = g x in
-  g (assert false)
+  g (assert false);;
 [%%expect.type {|
 |}];;
 
@@ -1269,6 +1286,7 @@ end
 let f (x : (Mf.t_float64, Mf.t_imm) eq) =
   match x with
   | Refl -> ()
+
 [%%expect.error {|
 File "_", line 2, characters 4-8:
 Error: This pattern matches values of type (Mf.t_float64, Mf.t_float64) eq
@@ -1289,6 +1307,7 @@ Error: This pattern matches values of type (Mf.t_float64, Mf.t_float64) eq
 type 'a t2_float : float64
 
 let f (x : 'a. 'a t2_float) = x
+
 [%%expect.type {|
 |}]
 
@@ -1298,20 +1317,24 @@ let f (x : 'a. 'a t2_float) = x
 (* CR layouts v5: bring void version here from layouts_alpha *)
 
 let f : ?x:t_float64 -> unit -> unit = fun ?x () -> ignore x
+
 [%%expect.type {|
 |}]
 
 let f (g : ?x:t_float64 -> unit) = g
+
 [%%expect.type {|
 |}]
 
 let f ?x:(y : t_float64 option) () = ignore y
+
 [%%expect.type {|
 |}]
 
 let f (x : t_float64) =
   let _g ?(x2 = x) () = () in
   ()
+
 [%%expect.type {|
 |}]
 
@@ -1322,10 +1345,12 @@ let f (x : t_float64) =
    type. *)
 
 let f_any : ?x:t_any -> unit -> unit = fun ?x () -> ignore x
+
 [%%expect.type {|
 |}]
 
 let higher_order (g : ?x:t_any -> unit) = g
+
 [%%expect.type {|
 |}]
 
@@ -1335,29 +1360,35 @@ let higher_order (g : ?x:t_any -> unit) = g
 module type S_any = sig
   val f : ?x:t_any -> unit -> unit
 end
+
 [%%expect.type {|
 |}]
 
 let infer ?x () = (x : t_any option)
+
 [%%expect.type {|
 |}]
 
 let f_univ : ('a : any). ?x:'a -> unit -> unit = fun ?x () -> ignore x
+
 [%%expect.type {|
 |}]
 
 (* Calls that never construct or deconstruct the [Some] are fine... *)
 
 let call_omitted () = f_any ()
+
 [%%expect.type {|
 |}]
 
 let call_passthrough (o : t_any option) = f_any ?x:o ()
+
 [%%expect.type {|
 |}]
 
 let apply_thunk (h : unit -> unit) = h ()
 let call_eliminated () = apply_thunk f_any
+
 [%%expect.type {|
 |}]
 
@@ -1365,6 +1396,7 @@ let call_eliminated () = apply_thunk f_any
    representable, just like passing any other function argument. *)
 
 let call_value () = f_any ~x:(assert false) ()
+
 [%%expect.error {|
 File "_", line 1, characters 29-43:
 Error: Function arguments and returns must be representable.
@@ -1377,6 +1409,7 @@ Error: Function arguments and returns must be representable.
 |}]
 
 let call_some () = f_any ?x:(Some (assert false)) ()
+
 [%%expect.error {|
 File "_", line 1, characters 34-48:
 Error: Constructor arguments must be representable.
@@ -1391,6 +1424,7 @@ Error: Constructor arguments must be representable.
 (* Likewise, a default must take the [Some] apart. *)
 
 let default_ascribed : ?x:t_any -> unit -> unit = fun ?(x = assert false) () -> ()
+
 [%%expect.error {|
 File "_", line 1, characters 56-57:
 Error: Optional arguments with defaults must be representable.
@@ -1403,6 +1437,7 @@ Error: Optional arguments with defaults must be representable.
 |}]
 
 let default_annotated ?(x : t_any = assert false) () = ()
+
 [%%expect.error {|
 File "_", line 1, characters 36-48:
 Error: This expression has type t_any but an expression was expected of type
@@ -1421,6 +1456,7 @@ Error: This expression has type t_any but an expression was expected of type
 (* CR layouts v5: bring void version here from layouts_alpha *)
 
 let g f (x : t_float64) : t_float64 = f x
+
 [%%expect.type {|
 |}]
 
@@ -1430,6 +1466,7 @@ let g f (x : t_float64) : t_float64 = f x
 (* CR layouts v5: bring void version here from layouts_alpha *)
 
 let rec f : _ -> _ = fun (x : t_float64) -> x
+
 [%%expect.type {|
 |}]
 
@@ -1444,6 +1481,7 @@ let ( let* ) (x : t_float64) f = ()
 let q () =
   let* x = assert false in
   ()
+
 [%%expect.type {|
 |}]
 
@@ -1453,6 +1491,7 @@ let ( let* ) x (f : t_float64 -> _) = ()
 let q () =
   let* x = assert false in
   ()
+
 [%%expect.type {|
 |}]
 
@@ -1462,6 +1501,7 @@ let ( let* ) x (f : _ -> t_float64) = ()
 let q () =
   let* x = assert false in
   assert false
+
 [%%expect.type {|
 |}]
 
@@ -1471,6 +1511,7 @@ let ( let* ) x f : t_float64 = assert false
 let q () =
   let* x = 5 in
   ()
+
 [%%expect.type {|
 |}]
 
@@ -1482,6 +1523,7 @@ let q () =
     and* y = assert false
     in
     ()
+
 [%%expect.type {|
 |}]
 
@@ -1493,6 +1535,7 @@ let q () =
     and* y = 5
     in
     ()
+
 [%%expect.type {|
 |}]
 
@@ -1504,6 +1547,7 @@ let q () =
     and* y = 5
     in
     ()
+
 [%%expect.type {|
 |}]
 
@@ -1515,6 +1559,7 @@ let q () =
     and* y = 5
     in
     ()
+
 [%%expect.type {|
 |}]
 
@@ -1526,6 +1571,7 @@ let q () =
 external eq : 'a -> 'a -> bool = "%equal"
 let mk_float64 () : t_float64 = assert false
 let x () = eq (mk_float64 ()) (mk_float64 ())
+
 [%%expect.error {|
 File "_", line 1, characters 14-29:
 Error: This expression has type t_float64
@@ -1550,6 +1596,7 @@ end = struct
 end
 
 let g (x : t_float64) = M.f x
+
 [%%expect.error {|
 File "_", line 1, characters 28-29:
 Error: The value x has type t_float64 but an expression was expected of type
@@ -1570,6 +1617,7 @@ Error: The value x has type t_float64 but an expression was expected of type
 type ('a : float64) poly_var = [`A of int * 'a | `B]
 
 let f #poly_var = "hello"
+
 [%%expect.type {|
 |}]
 
@@ -1579,6 +1627,7 @@ let f #poly_var = "hello"
 (* CR layouts v5: bring void version here from layouts_alpha *)
 
 let f _ = `Mk (assert false : t_float64)
+
 [%%expect.error {|
 File "_", line 1, characters 14-40:
 Error: This expression has type t_float64
@@ -1594,7 +1643,8 @@ Error: This expression has type t_float64
 (****************************************************)
 (* Test 33: Externals must have representable types *)
 
-external foo33 : t_any = "foo33"
+external foo33 : t_any = "foo33";;
+
 [%%expect.error {|
 File "_", line 1, characters 17-22:
 Error: Types in an external must have a representable layout.
@@ -1606,7 +1656,8 @@ Error: Types in an external must have a representable layout.
 [%%expect.type {|
 |}]
 
-external foo44 : ('a : any). 'a -> unit = "foo44"
+external foo44 : ('a : any). 'a -> unit = "foo44";;
+
 [%%expect.error {|
 File "_", line 1, characters 29-31:
 Error: Types in an external must have a representable layout.
@@ -1618,7 +1669,8 @@ Error: Types in an external must have a representable layout.
 [%%expect.type {|
 |}]
 
-external foo55 : ('a : any). unit -> 'a = "foo55"
+external foo55 : ('a : any). unit -> 'a = "foo55";;
+
 [%%expect.error {|
 File "_", line 1, characters 37-39:
 Error: Types in an external must have a representable layout.
@@ -1637,6 +1689,7 @@ type ('a : immediate) t2_imm
 
 type s = { f : ('a : value) . 'a -> 'a u }
 and 'a u = 'a t2_imm
+
 [%%expect.error {|
 File "_", line 1, characters 15-40:
 Error: Layout mismatch in final type declaration consistency check.
@@ -1660,6 +1713,7 @@ Error: Layout mismatch in final type declaration consistency check.
 
 type ('a : immediate) t35 = 'a
 let f35 : 'a t35 = fun () -> ()
+
 [%%expect.error {|
 File "_", line 1, characters 19-31:
 Error: 
@@ -1739,6 +1793,7 @@ module M1 : sig
 end = struct
   let f x = x
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1766,6 +1821,7 @@ module M1 : sig
 end = struct
   let rec f : type (a : any). unit -> a -> a = fun _ -> f ()
 end
+
 [%%expect.type {|
 |}]
 
@@ -1780,14 +1836,17 @@ end
 module type S_float64 = sig
   val f : ('a : float64). 'a -> 'a
 end
+
 [%%expect.type {|
 |}]
 
 module F (X : S_any) : S_value = X
+
 [%%expect.type {|
 |}]
 
 module F (X : S_value) : S_any = X
+
 [%%expect.error {|
 File "_", line 1, characters 33-34:
 Error: Signature mismatch:
@@ -1811,6 +1870,7 @@ Error: Signature mismatch:
 |}]
 
 module F (X : S_value) : S_float64 = X
+
 [%%expect.error {|
 File "_", line 1, characters 37-38:
 Error: Signature mismatch:
@@ -1838,6 +1898,7 @@ module M2 : sig
 end = struct
   type ('a : value) t = 'a
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1865,6 +1926,7 @@ module M3 : sig
 end = struct
   type 'a t = 'a -> 'a
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1892,6 +1954,7 @@ module M4 : sig
 end = struct
   type t = { f : 'a. 'a -> 'a }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1920,6 +1983,7 @@ module M5 : sig
 end = struct
   type t = { f : ('a : any). 'a -> 'a }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1949,6 +2013,7 @@ end = struct
   let f (g : ('a : any). 'a -> unit) =
     ignore (g (Stdlib_upstream_compatible.Float_u.of_float 3.14)); ignore (g "hello"); ignore (g 5); ()
 end
+
 [%%expect.error {|
 File "_", line 4, characters 15-41:
 Error: Unbound module Stdlib_upstream_compatible
@@ -1962,6 +2027,7 @@ end = struct
   let f (g : 'a. 'a -> 'a) =
     ignore (g "hello"); ()
 end
+
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -1987,6 +2053,7 @@ module M8 : sig
 end = struct
   type 'a t = K of ('a -> 'a)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -2014,6 +2081,7 @@ module M9 : sig
 end = struct
   type ('a : any) t = K of ('a -> 'a)
 end
+
 [%%expect.type {|
 |}]
 
@@ -2022,6 +2090,7 @@ end
 
 let poly : ('a. 'a -> 'a) -> int * bool =
   fun (id : ('a : immediate). 'a -> 'a) -> id 3, id true
+
 [%%expect.error {|
 File "_", line 1, characters 7-38:
 Error: This pattern matches values of type ('a : immediate). 'a -> 'a
@@ -2037,6 +2106,7 @@ type ('a : any) bar
 
 let f (x : < foo : ('a : float64) . 'a foo bar >)
   : < foo : 'a . 'a foo bar > = x
+
 [%%expect.error {|
 File "_", line 1, characters 32-33:
 Error: The value x has type < foo : ('a : float64). 'a foo bar >
@@ -2052,17 +2122,20 @@ Error: The value x has type < foo : ('a : float64). 'a foo bar >
 (* Test 39: Inference of functions that don't bind arguments *)
 
 let rec f () : 'a -> 'a = f ()
+
 [%%expect.type {|
 |}]
 
 module M = struct
   let rec f () : 'a -> 'a = f ()
 end
+
 [%%expect.type {|
 |}]
 
 let rec f () : 'a -> 'a = f ()
 let g : ('a : any). unit -> 'a -> 'a = f
+
 [%%expect.type {|
 |}]
 
@@ -2071,10 +2144,12 @@ module M : sig
 end = struct
   let rec f () : 'a -> 'a = f ()
 end
+
 [%%expect.type {|
 |}]
 
 let rec f : ('a : any). unit -> 'a -> 'a = fun () -> f ()
+
 [%%expect.type {|
 |}]
 
@@ -2083,6 +2158,7 @@ let rec f : ('a : any). unit -> 'a -> 'a = fun () -> f ()
 
 type 'a t40 = 'a
 let f40 (x: t_float64): 'a t40 = x
+
 [%%expect.error {|
 File "_", line 1, characters 33-34:
 Error: The value x has type t_float64 but an expression was expected of type
@@ -2101,6 +2177,7 @@ Error: The value x has type t_float64 but an expression was expected of type
 (* This example must be rejected. *)
 type t1 = string t2 as (_ : immediate)
 and 'a t2 = 'a
+
 [%%expect.error {|
 File "_", line 1, characters 0-14:
 Error: Layout mismatch in checking consistency of mutually recursive groups.
@@ -2122,6 +2199,7 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
 
 type t1 = string t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
+
 [%%expect.error {|
 File "_", line 1, characters 10-16:
 Error: This type string should be an instance of type ('a : immediate)
@@ -2142,6 +2220,7 @@ Error: This type string should be an instance of type ('a : immediate)
    parameter was just value (a bug). *)
 type 'a t1 = 'a t2 as (_ : immediate)
 and 'a t2 = 'a
+
 [%%expect.error {|
 File "_", line 1, characters 0-14:
 Error: Layout mismatch in checking consistency of mutually recursive groups.
@@ -2163,12 +2242,14 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
 
 type 'a t1 = 'a t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
+
 [%%expect.type {|
 |}]
 
 (* This one also unfortunately rejected for the same reason. *)
 type t1 = int t2 as (_ : immediate)
 and 'a t2 = 'a
+
 [%%expect.error {|
 File "_", line 1, characters 0-14:
 Error: Layout mismatch in checking consistency of mutually recursive groups.
@@ -2190,6 +2271,7 @@ Error: Layout mismatch in checking consistency of mutually recursive groups.
 
 type t1 = int t2 as (_ : immediate)
 and ('a : immediate) t2 = 'a
+
 [%%expect.type {|
 |}]
 
@@ -2197,7 +2279,7 @@ and ('a : immediate) t2 = 'a
 (* Test 42: Externals for built-in primitives have some safety checks *)
 
 (* oops the argument/return got swapped *)
-external f : float# -> float = "%unbox_float"
+external f : float# -> float = "%unbox_float";;
 [%%expect.error {|
 File "_", line 1, characters 13-28:
 Error: The primitive [%unbox_float] is used in an invalid declaration.
@@ -2207,7 +2289,7 @@ Error: The primitive [%unbox_float] is used in an invalid declaration.
 |}]
 
 (* using the wrong primitive *)
-external f : ('a : bits64). 'a -> int64 = "%box_int32"
+external f : ('a : bits64). 'a -> int64 = "%box_int32";;
 [%%expect.error {|
 File "_", line 1, characters 13-39:
 Error: The primitive [%box_int32] is used in an invalid declaration.
@@ -2217,7 +2299,7 @@ Error: The primitive [%box_int32] is used in an invalid declaration.
 |}]
 
 (* can't use primitives for jkind conversions *)
-external f : float# -> int32_u = "%identity"
+external f : float# -> int32_u = "%identity";;
 [%%expect.error {|
 File "_", line 1, characters 13-30:
 Error: The primitive [%identity] is used in an invalid declaration.
@@ -2226,7 +2308,7 @@ Error: The primitive [%identity] is used in an invalid declaration.
 [%%expect.type {|
 |}]
 
-external f : float# -> int32_u = "%opaque"
+external f : float# -> int32_u = "%opaque";;
 [%%expect.error {|
 File "_", line 1, characters 13-30:
 Error: The primitive [%opaque] is used in an invalid declaration.
@@ -2235,7 +2317,7 @@ Error: The primitive [%opaque] is used in an invalid declaration.
 [%%expect.type {|
 |}]
 
-external f : float# -> int32_u = "%obj_magic"
+external f : float# -> int32_u = "%obj_magic";;
 [%%expect.error {|
 File "_", line 1, characters 13-30:
 Error: The primitive [%obj_magic] is used in an invalid declaration.
@@ -2246,11 +2328,11 @@ Error: The primitive [%obj_magic] is used in an invalid declaration.
 
 (* not smart enough to stop this
    but the middle end should error in this case *)
-external f : (float# -> int32_u) -> int32_u -> int32_u = "%apply"
+external f : (float# -> int32_u) -> int32_u -> int32_u = "%apply";;
 [%%expect.type {|
 |}]
 
-external f : float# -> int -> int = "%send"
+external f : float# -> int -> int = "%send";;
 [%%expect.error {|
 File "_", line 1, characters 13-33:
 Error: The primitive [%send] is used in an invalid declaration.
@@ -2261,7 +2343,7 @@ Hint: This was expected to be a value-only primitive. You might've
 [%%expect.type {|
 |}]
 
-external f : int -> int -> float# = "%sendself"
+external f : int -> int -> float# = "%sendself";;
 [%%expect.error {|
 File "_", line 1, characters 13-33:
 Error: The primitive [%sendself] is used in an invalid declaration.
@@ -2272,7 +2354,7 @@ Hint: This was expected to be a value-only primitive. You might've
 [%%expect.type {|
 |}]
 
-external f : int -> float# -> int -> int -> int = "%sendcache"
+external f : int -> float# -> int -> int -> int = "%sendcache";;
 [%%expect.error {|
 File "_", line 1, characters 13-47:
 Error: The primitive [%sendcache] is used in an invalid declaration.
@@ -2291,7 +2373,7 @@ type ('a : any) t_gadt_simple =
 
 let f_match_allowed (type a : any) (x : a t_gadt_simple) : int =
   match x with
-  | Float64 -> 1
+  | Float64 -> 1;;
 [%%expect.type {|
 |}]
 
@@ -2315,7 +2397,7 @@ let make_pi (type a : any) (x : a t) : unit -> a =
   match x with
   | UFloat -> fun () -> #3.14
   | Float -> fun () -> 3.14
-  | Int -> fun () -> 3
+  | Int -> fun () -> 3;;
 [%%expect.type {|
 |}]
 
@@ -2355,6 +2437,7 @@ module N2 = struct
     match x with
     | Refl -> 42
 end
+
 [%%expect.type {|
 |}]
 
@@ -2368,6 +2451,7 @@ module N3 = struct
     match x with
     | Refl -> 42
 end
+
 [%%expect.type {|
 |}]
 
@@ -2383,6 +2467,8 @@ module N4 = struct
     match x with
     | Refl -> 42
 end
+
+(* CR layouts v2.9: This message is rubbish. *)
 [%%expect.error {|
 File "_", line 6, characters 6-10:
 Error: This pattern matches values of type (M2.t, M2.t) eq
@@ -2402,6 +2488,8 @@ module N5 = struct
     match x with
     | Refl -> 42
 end
+
+(* CR layouts v2.9: This message is rubbish. *)
 [%%expect.error {|
 File "_", line 6, characters 6-10:
 Error: This pattern matches values of type (M2.t, M2.t) eq
@@ -2423,6 +2511,7 @@ module N6 = struct
     match x with
     | Refl -> 42
 end
+
 [%%expect.type {|
 |}]
 
@@ -2449,6 +2538,7 @@ Error: This match case could not be refuted.
 |}]
 
 let not_so_good : 'b = magic A.is_value
+
 [%%expect.error {|
 File "_", line 1, characters 23-28:
 Error: Unbound value magic
@@ -2472,6 +2562,7 @@ File "_", line 1, characters 4-11:
 let refute (x : t is_value) =
   match x with
   | _ -> .
+
 [%%expect.type {|
 |}]
 
@@ -2483,6 +2574,7 @@ type 'a t : float64
 let refute (x : 'a t is_value) =
   match x with
   | _ -> .
+
 [%%expect.type {|
 |}]
 
@@ -2515,6 +2607,7 @@ module F (X : S) = struct
   let f6 : ([ `K of ('b : value) s inj ], [ `K of 'a X.bits64 s inj ]) eq -> _ =
     function _ -> .
 end
+
 [%%expect.type {|
 |}]
 
@@ -2525,6 +2618,7 @@ module F (X : S) = struct
   let f1 : ([ `K of 'a X.bits64 not_inj ], [ `K of 'a X.value not_inj ]) eq -> _ =
     function _ -> .
 end
+
 [%%expect.error {|
 File "_", line 2, characters 13-14:
 Error: This match case could not be refuted.
@@ -2555,6 +2649,7 @@ Error: This constant has type float# but an expression was expected of type
 (* Test 46: errors when functions don't have layout value *)
 
 let f (x : ('a : bits64)) = x ()
+
 [%%expect.error {|
 File "_", line 1, characters 28-32:
 Error: This function application uses an expression with type 'a
@@ -2566,6 +2661,7 @@ Error: This function application uses an expression with type 'a
 |}]
 
 let f (x : ('a : value mod portable)) = x ()
+
 [%%expect.error {|
 File "_", line 1, characters 40-44:
 Error: This function application uses an expression with type 'a
@@ -2578,6 +2674,7 @@ Error: This function application uses an expression with type 'a
 
 let f (x : ('a : value)) = x ()
 let f (x : ('a : value mod aliased)) = x ()
+
 [%%expect.type {|
 |}]
 
@@ -2595,6 +2692,7 @@ end = struct
 end
 
 let g t = M.f t ~key:0
+
 [%%expect.error {|
 File "_", line 1, characters 10-22:
 Error: This function application uses an expression with type 'a
@@ -2607,6 +2705,7 @@ Error: This function application uses an expression with type 'a
 |}]
 
 let h t = M.f ~key:0 t
+
 [%%expect.error {|
 File "_", line 1, characters 10-22:
 Error: This function application uses an expression with type 'a
@@ -2624,10 +2723,12 @@ Error: This function application uses an expression with type 'a
 (* this uses products only to avoid the separability restriction *)
 type t1 = T1 : ('a : value). #('a * 'a) -> t1 [@@unboxed]
 type ('a : immediate & immediate) t2
+
 [%%expect.type {|
 |}]
 
-type t3 = t1 t2
+type t3 = t1 t2  (* it is important to reject this *)
+
 [%%expect.error {|
 File "_", line 1, characters 10-12:
 Error: This type t1 should be an instance of type

@@ -4,6 +4,7 @@
 
 let foo _t (type a) = exclave_ 1
 let bar _t (type a : value) = exclave_ 2
+
 [%%expect.type {|
 val bar : 'a -> int @ local
 |}]

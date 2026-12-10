@@ -27,6 +27,7 @@ module Width = struct
 
   module G(F:F)(X:functor() -> S1) = F(X)
 end
+
 [%%expect.error {|
 File "_", line 23, characters 37-41:
 Error: Modules do not match: functor () -> S1 is not included in
@@ -74,6 +75,7 @@ module Depth = struct
 
   module F(F : F)(X : sig module M : sig end end) = F(X)
 end
+
 [%%expect.error {|
 File "_", line 18, characters 52-56:
 Error: Modules do not match: sig module M : sig end end is not included in 

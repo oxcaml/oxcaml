@@ -124,14 +124,14 @@ val which :
 (* The least upper bound between portable and nonportable is nonportable *)
 let foo (x @ portable) =
   let f = which true in
-  use_portable (f x)
+  use_portable (f x) (* x is weakened to nonportable before it's applied to f *)
 [%%expect.type {|
 val foo : string @ [< global portable] -> unit @ [> dynamic]
 |}]
 
 let foo (x @ portable) =
   let f = which false in
-  use_global (f x)
+  use_global (f x) (* x is weakened to nonportable before it's applied to f *)
 [%%expect.type {|
 val foo : string @ [< global portable] -> unit @ [> dynamic]
 |}]
@@ -157,7 +157,7 @@ let foo (x @ contended) (y @ uncontended) =
   let x = id x in
   let y = id y in
   use_uncontended y; (* this use succeeds *)
-  use_uncontended x
+  use_uncontended x (* this use fails *)
 [%%expect.error {|
 File "_", line 4, characters 18-19:
 Error: This value is contended but is expected to be uncontended.

@@ -32,6 +32,7 @@ type _ is_succ = IS : 'a succ is_succ
 let fin_succ : type n. n fin -> n is_succ = function
   | FZ -> IS
   | FS _ -> IS
+;;
 [%%expect.type {|
 |}];;
 
@@ -52,6 +53,9 @@ let rec pre_subst f = function
   | Fork (t1, t2) -> Fork (pre_subst f t1, pre_subst f t2)
 
 let comp_subst f g (x : 'a fin) = pre_subst f (g x)
+(*  val comp_subst :
+    ('b fin -> 'c term) -> ('a fin -> 'b term) -> 'a fin -> 'c term *)
+;;
 [%%expect.type {|
 |}];;
 
@@ -69,6 +73,7 @@ let bind t f =
   match t with
   | None   -> None
   | Some x -> f x
+(* val bind : 'a option -> ('a -> 'b option) -> 'b option *)
 [%%expect.type {|
 |}];;
 
@@ -96,10 +101,13 @@ let subst_var x t' y =
   match thick x y with
   | None -> t'
   | Some y' -> Var y'
+(* val subst_var : 'a succ fin -> 'a term -> 'a succ fin -> 'a term *)
 [%%expect.type {|
 |}];;
 
 let subst x t' = pre_subst (subst_var x t')
+(* val subst : 'a succ fin -> 'a term -> 'a succ term -> 'a term *)
+;;
 [%%expect.type {|
 |}];;
 
@@ -147,6 +155,8 @@ let rec sub' : type m. m ealist -> m fin -> m term = function
         (fun t' -> weaken_term (subst_var x t t'))
 
 let subst' d = pre_subst (sub' d)
+(*  val subst' : 'a ealist -> 'a term -> 'a term *)
+;;
 [%%expect.type {|
 |}];;
 
@@ -177,6 +187,8 @@ let rec amgu : type m. m term -> m term -> m ealist -> m ealist option =
            (fun (EAlist d) -> Some (asnoc d r z))
 
 let mgu s t = amgu s t (EAlist Anil)
+(* val mgu : 'a term -> 'a term -> 'a ealist option *)
+;;
 [%%expect.type {|
 |}];;
 
@@ -191,5 +203,6 @@ Error: The type of this expression, '_weak1 succ succ succ ealist,
 |}]
 let s' = subst' d s
 let t' = subst' d t
+;;
 [%%expect.type {|
 |}];;

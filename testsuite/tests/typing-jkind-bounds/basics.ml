@@ -13,14 +13,17 @@
 |}]
 
 type 'a list : immutable_data with 'a
+
 [%%expect.type {|
 |}]
 
 type ('a, 'b) either : immutable_data with 'a * 'b
+
 [%%expect.type {|
 |}]
 
 type 'a gel : kind_of_ 'a mod global
+
 [%%expect.error {|
 File "_", line 1, characters 14-25:
 Error: Unimplemented kind syntax
@@ -29,6 +32,7 @@ Error: Unimplemented kind syntax
 |}]
 
 type 'a t : _
+
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: Unimplemented kind syntax
@@ -37,12 +41,14 @@ Error: Unimplemented kind syntax
 |}]
 
 kind_ immediate = value non_pointer mod everything
+
 [%%expect.type {|
 |}]
 
 kind_ immutable_data =
   value mod many contended portable forkable unyielding immutable stateless
             non_float
+
 [%%expect.warn {|
 File "_", line 1, characters 27-35:
 Warning 211 [redundant-modifier]: This modifier is redundant
@@ -56,6 +62,7 @@ Warning 211 [redundant-modifier]: This modifier is redundant
 
 kind_ sync_data = value mod many contended portable forkable unyielding
                             stateless non_float
+
 [%%expect.warn {|
 File "_", line 1, characters 43-51:
 Warning 211 [redundant-modifier]: This modifier is redundant
@@ -66,6 +73,7 @@ Warning 211 [redundant-modifier]: This modifier is redundant
 
 kind_ mutable_data = value mod many portable forkable unyielding stateless
                                non_float
+
 [%%expect.warn {|
 File "_", line 1, characters 36-44:
 Warning 211 [redundant-modifier]: This modifier is redundant
@@ -84,6 +92,7 @@ module type S = sig
   kind_ immutable = value mod contended
   kind_ data = value mod sync many
 end
+
 [%%expect.error {|
 File "_", line 3, characters 16-27:
 Error: Unimplemented kind syntax
@@ -497,6 +506,7 @@ end = struct
 end
 
 type t : immediate = A.t
+
 [%%expect.type {|
 |}]
 
@@ -507,6 +517,7 @@ end = struct
 end
 
 type t : immediate = A.t
+
 [%%expect.error {|
 File "_", line 1, characters 0-24:
 Error: The layout of type A.t is value
@@ -1172,6 +1183,7 @@ let f (type a : value) (x : a t) =
   let y : a @ local = assert false in
   match x with
   | K -> y
+
 [%%expect.type {|
 |}]
 
@@ -1191,6 +1203,7 @@ let f (type a : value) (x : a t) =
     f y z
   | C ->
     ()
+
 [%%expect.type {|
 |}]
 
@@ -1211,6 +1224,7 @@ let f (type a : value) (x : a t) =
   | C ->
     let f (_ : _ as (_ : immediate)) = () in
     f y
+
 [%%expect.error {|
 File "_", line 11, characters 6-7:
 Error: The value y has type a but an expression was expected of type
@@ -1411,6 +1425,7 @@ type 'a u
 type 'a t =
   | None
   | Some of ('a * 'a) t u
+
 [%%expect.type {|
 |}]
 
@@ -1425,6 +1440,8 @@ class type sexp_of =
     object
       method array : ('a -> t) -> ('a array -> t)
     end
+
+
 [%%expect.type {|
 |}]
 
@@ -1524,6 +1541,7 @@ module M : sig
 end = struct
   type 'a t = 'a
 end
+
 [%%expect.type {|
 |}]
 
@@ -1532,6 +1550,7 @@ module M : sig
 end = struct
   type 'a t = { x : 'a } [@@unboxed]
 end
+
 [%%expect.type {|
 |}]
 
@@ -1540,6 +1559,7 @@ module M : sig
 end = struct
   type 'a t = Mk of { x : 'a } [@@unboxed]
 end
+
 [%%expect.type {|
 |}]
 
@@ -1548,6 +1568,7 @@ module M : sig
 end = struct
   type 'a t = Mk of 'a [@@unboxed]
 end
+
 [%%expect.type {|
 |}]
 
@@ -1556,6 +1577,7 @@ module M : sig
 end = struct
   type 'a t = #{ x : 'a }
 end
+
 [%%expect.type {|
 |}]
 
@@ -1564,6 +1586,7 @@ module M : sig
 end = struct
   type 'a t = { x : 'a @@ portable } [@@unboxed]
 end
+
 [%%expect.type {|
 |}]
 
@@ -1572,6 +1595,7 @@ module M : sig
 end = struct
   type 'a t = { x : 'a @@ portable } [@@unboxed]
 end
+
 [%%expect.type {|
 |}]
 
@@ -1584,6 +1608,7 @@ module type S = sig
 end
 
 module type S2 = S with type 'a t = 'a
+
 [%%expect.type {|
 |}]
 

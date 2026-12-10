@@ -9,6 +9,7 @@ module Make (A : sig type t end) = struct
 end
 
 module H = Make (struct type t end)
+
 [%%expect.type {|
 module H : sig type t : value non_float end
 |}]

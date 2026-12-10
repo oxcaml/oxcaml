@@ -11,7 +11,7 @@ end = struct
     match x with
     | A -> ()
     | B -> ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-9, characters 6-3:
 Error: Signature mismatch:
@@ -39,7 +39,7 @@ end = struct
     match x with
     | A _ -> ()
     | B -> ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-9, characters 6-3:
 Error: Signature mismatch:
@@ -67,7 +67,7 @@ end = struct
     match x with
     | A _ -> ()
     | B -> ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-9, characters 6-3:
 Error: Signature mismatch:
@@ -96,7 +96,7 @@ end = struct
     match x with
     | A _ -> ()
     | B -> ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-9, characters 6-3:
 Error: Signature mismatch:
@@ -124,7 +124,7 @@ end = struct
     match x with
     | A _ -> ()
     | B -> ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-9, characters 6-3:
 Error: Signature mismatch:
@@ -153,7 +153,7 @@ end = struct
     match x with
     | A _ -> ()
     | B -> ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-9, characters 6-3:
 Error: Signature mismatch:
@@ -181,7 +181,7 @@ end = struct
     match x with
     | A _ -> ()
     | B -> ()
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-9, characters 6-3:
 Error: Signature mismatch:
@@ -210,7 +210,7 @@ end = struct
   (* this function typechecks properly, which means that we've added the
      manisfest. *)
   let coerce : 'a 'b. ('a, 'b) t -> ('a, 'b) F.t = fun x -> x
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-8, characters 6-3:
 Error: Signature mismatch:

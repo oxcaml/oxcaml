@@ -578,6 +578,7 @@ module Mixed_blocks_rec = struct
     y : float#
   }
 end
+
 [%%expect.type {|
 |}]
 
@@ -598,6 +599,7 @@ module Non_value_atomic = struct
     mutable field : #(int * float#) [@atomic]
   }
 end
+
 [%%expect.error {|
 File "_", line 2, characters 4-45:
 Error: Atomic record fields must have layout value.
@@ -614,6 +616,7 @@ module Non_value_atomic_rec = struct
     x : int#
   }
 end
+
 [%%expect.error {|
 File "_", line 2, characters 4-31:
 Error: Atomic record fields must have layout value.
@@ -624,6 +627,7 @@ Error: Atomic record fields must have layout value.
 module Non_value_atomic_single_float64 = struct
 type t = { mutable f : float# [@atomic] }
 end
+
 [%%expect.error {|
 File "_", line 1, characters 11-39:
 Error: Atomic record fields must have layout value.
@@ -634,6 +638,7 @@ Error: Atomic record fields must have layout value.
 module Non_value_atomic_single_bits32 = struct
   type t = { mutable f : int32_u [@atomic] }
 end
+
 [%%expect.error {|
 File "_", line 1, characters 13-42:
 Error: Atomic record fields must have layout value.
@@ -644,6 +649,7 @@ Error: Atomic record fields must have layout value.
 module Inline_record_non_value_atomic = struct
   type t = A of { mutable f : float# [@atomic] }
 end
+
 [%%expect.error {|
 File "_", line 1, characters 18-46:
 Error: Atomic record fields must have layout value.
@@ -656,6 +662,7 @@ module Atomic_float_with_float_hash = struct
 
   let disallowed t = t.f
 end
+
 [%%expect.type {|
 |}]
 
@@ -665,5 +672,6 @@ module Inline_record_atomic_in_mixed = struct
   let disallowed t = match t with
   | A r -> r.f
 end
+
 [%%expect.type {|
 |}]

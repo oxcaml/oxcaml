@@ -27,7 +27,7 @@ type (_,_) seq =
   | Scons : 'a * ('a,'n) seq -> ('a, 'n succ) seq
 ;;
 
-let l1 = Scons (3, Scons (5, Snil))
+let l1 = Scons (3, Scons (5, Snil)) ;;
 [%%expect.type {|
 |}];;
 
@@ -43,6 +43,7 @@ type (_,_,_) plus =
 let rec length : type a n. (a,n) seq -> n nat = function
   | Snil -> NZ
   | Scons (_, s) -> NS (length s)
+;;
 [%%expect.type {|
 |}];;
 
@@ -57,6 +58,7 @@ let rec app : type a n m. (a,n) seq -> (a,m) seq -> (a,n,m) app =
   | Scons (x, xs') ->
       let App (xs'', pl) = app xs' ys in
       App (Scons (x, xs''), PlusS pl)
+;;
 [%%expect.type {|
 |}];;
 
@@ -93,6 +95,7 @@ type (_,_) tree =
   | Tfork : ('x,'a) tree * ('y,'a) tree -> (('x,'y)fk, 'a) tree
 ;;
 let tree1 = Tfork (Tfork (Ttip, Tnode 4), Tfork (Tnode 4, Tnode 3))
+;;
 [%%expect.type {|
 |}];;
 let rec find : type sh.
@@ -105,6 +108,7 @@ let rec find : type sh.
     | Tfork (x, y) ->
         List.map (fun x -> Pleft x) (find eq n x) @
         List.map (fun x -> Pright x) (find eq n y)
+;;
 [%%expect.type {|
 |}];;
 let rec extract : type sh. (sh,'a) path -> (sh,'a) tree -> 'a = fun p t ->
@@ -113,6 +117,7 @@ let rec extract : type sh. (sh,'a) path -> (sh,'a) tree -> 'a = fun p t ->
   | Phere, Tnode y -> y
   | Pleft p, Tfork(l,_) -> extract p l
   | Pright p, Tfork(_,r) -> extract p r
+;;
 [%%expect.type {|
 |}];;
 
@@ -136,12 +141,14 @@ let even2 : two even = EvenSS EvenZ
 let even4 : four even = EvenSS (EvenSS EvenZ)
 ;;
 let p1 : (two, one, three) plus = PlusS (PlusS (PlusZ (NS NZ)))
+;;
 [%%expect.type {|
 |}];;
 let rec summandLessThanSum : type a b c. (a,b,c) plus -> (a,c) le = fun p ->
   match p with
   | PlusZ n -> LeZ n
   | PlusS p' -> LeS (summandLessThanSum p')
+;;
 [%%expect.type {|
 |}];;
 
@@ -162,6 +169,7 @@ let rec sameNat : type a b. a nat -> b nat -> (a,b) equal option = fun a b ->
       | None -> None
       end
   | _ -> None
+;;
 [%%expect.type {|
 |}];;
 
@@ -174,6 +182,7 @@ let rec plus_func : type a b m n.
   | PlusZ _, PlusZ _ -> Eq
   | PlusS p1', PlusS p2' ->
       let Eq = plus_func p1' p2' in Eq
+;;
 [%%expect.type {|
 |}];;
 
@@ -186,6 +195,7 @@ let rec plus_assoc : type a b c ab bc m n.
   | PlusS p1', PlusS p4' ->
       let PlusS p2' = p2 in
       let Eq = plus_assoc p1' p2' p3 p4' in Eq
+;;
 [%%expect.type {|
 |}];;
 
@@ -194,7 +204,7 @@ let rec plus_assoc : type a b c ab bc m n.
 (* Plus and app1 are moved to section 2 *)
 
 let smaller : type a b. (a succ, b succ) le -> (a,b) le =
-  function LeS x -> x
+  function LeS x -> x ;;
 [%%expect.type {|
 |}];;
 
@@ -217,6 +227,7 @@ let rec diff : type a b. (a,b) le -> a nat -> b nat -> (a,b) diff =
   | LeZ _, _, m -> Diff (m, PlusZ m)
   | LeS q, NS x, NS y ->
       match diff q x y with Diff (m, p) -> Diff (m, PlusS p)
+;;
 [%%expect.type {|
 |}];;
 
@@ -227,6 +238,7 @@ let rec diff : type a b. (a,b) le -> a nat -> b nat -> (a,b) diff =
   | NS x, NS y, LeS q ->
       (match diff q x y with Diff (m, p) -> Diff (m, PlusS p))
   | _ -> .
+;;
 [%%expect.type {|
 |}];;
 
@@ -236,6 +248,7 @@ let rec diff : type a b. (a,b) le -> b nat -> (a,b) diff =
   | m, LeZ _ -> Diff (m, PlusZ m)
   | NS y, LeS q ->
       match diff q y with Diff (m, p) -> Diff (m, PlusS p)
+;;
 [%%expect.type {|
 |}];;
 
@@ -244,6 +257,7 @@ type (_,_) filter = Filter : ('m,'n) le * ('a,'m) seq -> ('a,'n) filter
 let rec leS' : type m n. (m,n) le -> (m,n succ) le = function
   | LeZ n -> LeZ (NS n)
   | LeS le -> LeS (leS' le)
+;;
 [%%expect.type {|
 |}];;
 
@@ -255,6 +269,7 @@ let rec filter : type a n. (a -> bool) -> (a,n) seq -> (a,n) filter =
       match filter f l with Filter (le, l') ->
         if f a then Filter (LeS le, Scons (a, l'))
         else Filter (leS' le, l')
+;;
 [%%expect.type {|
 |}];;
 
@@ -273,7 +288,7 @@ type _ avl =
 type avl' = Avl : 'h avl -> avl'
 ;;
 
-let empty = Avl Leaf
+let empty = Avl Leaf;;
 [%%expect.type {|
 |}];;
 
@@ -282,6 +297,7 @@ let rec elem : type h. int -> h avl -> bool = fun x t ->
   | Leaf -> false
   | Node (_, l, y, r) ->
       x = y || if x < y then elem x l else elem x r
+;;
 [%%expect.type {|
 |}];;
 
@@ -297,6 +313,7 @@ let rec rotr : type n. (n succ succ) avl -> int -> n avl ->
       Inl (Node (Same, Node (More, a, x, b), z, Node (Same, c, y, tR)))
   | Node (Less, a, x, Node (More, b, z, c)) ->
       Inl (Node (Same, Node (Same, a, x, b), z, Node (Less, c, y, tR)))
+;;
 [%%expect.type {|
 |}];;
 let rec rotl : type n. n avl -> int -> (n succ succ) avl ->
@@ -311,6 +328,7 @@ let rec rotl : type n. n avl -> int -> (n succ succ) avl ->
       Inl (Node (Same, Node (More, tL, u, a), x, Node (Same, b, y, c)))
   | Node (More, Node (More, a, x, b), y, c) ->
       Inl (Node (Same, Node (Same, tL, u, a), x, Node (Less, b, y, c)))
+;;
 [%%expect.type {|
 |}];;
 let rec ins : type n. int -> n avl -> (n avl, (n succ) avl) sum =
@@ -336,6 +354,7 @@ let rec ins : type n. int -> n avl -> (n avl, (n succ) avl) sum =
             | Same -> Inr (Node (Less, a, y, b) : n succ avl)
             | Less -> rotl a y b
       end
+;;
 [%%expect.type {|
 |}];;
 
@@ -343,6 +362,7 @@ let insert x (Avl t) =
   match ins x t with
   | Inl t -> Avl t
   | Inr t -> Avl t
+;;
 [%%expect.type {|
 |}];;
 
@@ -358,6 +378,7 @@ let rec del_min : type n. (n succ) avl -> int * (n avl, (n succ) avl) sum =
           | Same -> Inr (Node (Less, l, x, r))
           | More -> Inl (Node (Same, l, x, r))
           | Less -> rotl l x r)
+;;
 [%%expect.type {|
 |}];;
 
@@ -411,6 +432,7 @@ let rec del : type n. int -> n avl -> n avl_del = fun y t ->
                 | Inr t -> Dsame t
             end
       end
+;;
 [%%expect.type {|
 |}];;
 
@@ -418,6 +440,7 @@ let delete x (Avl t) =
   match del x t with
   | Dsame t -> Avl t
   | Ddecr (_, t) -> Avl t
+;;
 [%%expect.type {|
 |}];;
 
@@ -446,6 +469,7 @@ type (_,_) ctxt =
 
 let blacken = function
     Rnode (l, e, r) -> Bnode (l, e, r)
+;;
 [%%expect.type {|
 |}];;
 
@@ -457,6 +481,7 @@ let color : type c n. (c,n) sub_tree -> c crep = function
   | Bleaf -> Black
   | Rnode _ -> Red
   | Bnode _ -> Black
+;;
 [%%expect.type {|
 |}];;
 
@@ -468,6 +493,7 @@ let rec fill : type c n. (c,n) ctxt -> (c,n) sub_tree -> rb_tree =
   | CRed (e, RightD, uncle, c) -> fill c (Rnode (t, e, uncle))
   | CBlk (e, LeftD, uncle, c) -> fill c (Bnode (uncle, e, t))
   | CBlk (e, RightD, uncle, c) -> fill c (Bnode (t, e, uncle))
+;;
 [%%expect.type {|
 |}];;
 let recolor d1 pE sib d2 gE uncle t =
@@ -476,6 +502,7 @@ let recolor d1 pE sib d2 gE uncle t =
   | RightD, RightD -> Rnode (Bnode (t, pE, sib), gE, uncle)
   | LeftD, LeftD -> Rnode (uncle, gE, Bnode (sib, pE, t))
   | RightD, LeftD -> Rnode (uncle, gE, Bnode (t, pE, sib))
+;;
 [%%expect.type {|
 |}];;
 let rotate d1 pE sib d2 gE uncle (Rnode (x, e, y)) =
@@ -484,6 +511,7 @@ let rotate d1 pE sib d2 gE uncle (Rnode (x, e, y)) =
   | LeftD,  RightD -> Bnode (Rnode (sib, pE, x), e, Rnode (y, gE, uncle))
   | LeftD,  LeftD  -> Bnode (Rnode (uncle, gE, sib), pE, Rnode (x,e,y))
   | RightD, LeftD  -> Bnode (Rnode (uncle, gE, x), e, Rnode (y, pE, sib))
+;;
 [%%expect.type {|
 |}];;
 let rec repair : type c n. (red,n) sub_tree -> (c,n) ctxt -> rb_tree =
@@ -496,6 +524,7 @@ let rec repair : type c n. (red,n) sub_tree -> (c,n) ctxt -> rb_tree =
       match color uncle with
       | Red -> repair (recolor dir e sib dir' e' (blacken uncle) t) ct
       | Black -> fill ct (rotate dir e sib dir' e' uncle t)
+;;
 [%%expect.type {|
 |}];;
 let rec ins : type c n. int -> (c,n) sub_tree -> (c,n) ctxt -> rb_tree =
@@ -508,9 +537,11 @@ let rec ins : type c n. int -> (c,n) sub_tree -> (c,n) ctxt -> rb_tree =
       if e < e' then ins e l (CBlk (e', RightD, r, ct))
                 else ins e r (CBlk (e', LeftD, l, ct))
   | Bleaf -> repair (Rnode (Bleaf, e, Bleaf)) ct
+;;
 [%%expect.type {|
 |}];;
 let insert e (Root t) = ins e t CNil
+;;
 [%%expect.type {|
 |}];;
 
@@ -525,6 +556,7 @@ type _ term =
 
 let ex1 = Ap (Add, Pair (Const 3, Const 5))
 let ex2 = Pair (ex1, Const 1)
+;;
 [%%expect.type {|
 |}];;
 
@@ -534,6 +566,7 @@ let rec eval_term : type a. a term -> a = function
   | LT  -> fun (x,y) -> x<y
   | Ap(f,x) -> eval_term f (eval_term x)
   | Pair(x,y) -> (eval_term x, eval_term y)
+;;
 [%%expect.type {|
 |}];;
 
@@ -573,6 +606,7 @@ let rec rep_equal : type a b. a rep -> b rep -> (a, b) equal option =
         | Some Eq -> Some Eq
       end
   | _ -> None
+;;
 [%%expect.type {|
 |}];;
 
@@ -587,6 +621,7 @@ let rec assoc : type a. string -> a rep -> assoc list -> a =
         | None -> failwith ("Wrong type for " ^ x)
         | Some Eq -> v
       else assoc x r env
+;;
 [%%expect.type {|
 |}];;
 
@@ -608,6 +643,7 @@ let rec eval_term : type a. assoc list -> a term -> a =
   | LT  -> fun (x,y) -> x<y
   | Ap(f,x) -> eval_term env f (eval_term env x)
   | Pair(x,y) -> (eval_term env x, eval_term env y)
+;;
 [%%expect.type {|
 |}];;
 
@@ -615,6 +651,7 @@ let ex3 = Abs ("x", Rint, Ap (Add, Pair (Var("x",Rint), Var("x",Rint))))
 let ex4 = Ap (ex3, Const 3)
 
 let v4 = eval_term [] ex4
+;;
 [%%expect.type {|
 |}];;
 
@@ -639,6 +676,7 @@ type y = Y
 
 let ex1 = App (Var X, Shift (Var Y))
 let ex2 = Abs (X, Abs (Y, App (Shift (Var X), Var Y)))
+;;
 [%%expect.type {|
 |}];;
 
@@ -654,6 +692,7 @@ let rec eval_lam : type e t. e env -> (e, t) lam -> t =
   | Econs (_, _, r), Shift e -> eval_lam r e
   | _, Abs (n, body) -> fun x -> eval_lam (Econs (n, x, env)) body
   | _, App (f, x)    -> eval_lam env f (eval_lam env x)
+;;
 [%%expect.type {|
 |}];;
 
@@ -671,10 +710,12 @@ let add = Shift (Shift (Var Add : (_, int -> int -> int) lam))
 
 let double = Abs (X, App (App (Shift add, Var X), Var X))
 let ex3 = App (double, _3)
+;;
 [%%expect.type {|
 |}];;
 
 let v3 = eval_lam env0 ex3
+;;
 [%%expect.type {|
 |}];;
 
@@ -700,6 +741,7 @@ let rec compare : type a b. a rep -> b rep -> (string, (a,b) equal) sum =
       end
   | I, Ar _ -> Inl "I <> Ar _"
   | Ar _, I -> Inl "Ar _ <> I"
+;;
 [%%expect.type {|
 |}];;
 
@@ -727,6 +769,7 @@ let rec lookup : type e. string -> e ctx -> e checked =
       match lookup name rs with
       | Cerror m -> Cerror m
       | Cok (v, t) -> Cok (Shift v, t)
+;;
 [%%expect.type {|
 |}];;
 
@@ -754,6 +797,7 @@ let rec tc : type n e. n nat -> e ctx -> term -> e checked =
       | Cok (body', et) -> Cok (Abs (n, body'), Ar (t, et))
       end
   | C m -> Cok (Const m, I)
+;;
 [%%expect.type {|
 |}];;
 
@@ -765,7 +809,7 @@ let ctx0 =
 let ex1 = Ab ("x", I, Ap(Ap(V"+",V"x"),V"x"));;
 let c1 = tc NZ ctx0 ex1;;
 let ex2 = Ap (ex1, C 3);;
-let c2 = tc NZ ctx0 ex2
+let c2 = tc NZ ctx0 ex2;;
 [%%expect.type {|
 |}];;
 
@@ -773,10 +817,11 @@ let eval_checked env = function
   | Cerror s -> failwith s
   | Cok (e, I) -> (eval_lam env e : int)
   | Cok _ -> failwith "Can only evaluate expressions of type I"
+;;
 [%%expect.type {|
 |}];;
 
-let v2 = eval_checked env0 c2
+let v2 = eval_checked env0 c2 ;;
 [%%expect.type {|
 |}];;
 
@@ -813,6 +858,7 @@ let rec mode : type m e t. (m,e,t) lam -> m mode = function
   | Const (r, v) -> Pval
   | Shift e -> mode e
   | App _ -> Pexp
+;;
 [%%expect.type {|
 |}];;
 
@@ -838,6 +884,7 @@ let rec subst : type m1 r t s. (m1,r,t) lam -> (r,s) sub -> (s,t) lam' =
       (match subst f sub, subst x sub with Ex g, Ex y -> Ex (App (g,y)))
   | Lam(v,x), sub ->
       (match subst x (Push sub) with Ex body -> Ex (Lam (v, body)))
+;;
 [%%expect.type {|
 |}];;
 
@@ -858,6 +905,7 @@ let rec rule : type a b.
       end
   | Const (IntTo b, f), Const (IntR, x) ->
       Inr (Const (b, f x))
+;;
 [%%expect.type {|
 |}];;
 
@@ -877,5 +925,6 @@ let rec onestep : type m t. (m,closed,t) lam -> t rlam = function
           | Inr v -> Inl(App(e1,v))
           end
       | Pval, Pval -> rule e1 e2
+;;
 [%%expect.type {|
 |}];;

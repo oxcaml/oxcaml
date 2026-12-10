@@ -4,7 +4,7 @@
 
 [@@@warning "-8-11-12"] (* reduce the noise. *)
 
-type ('a, 'b) eq = Refl : ('a, 'a) eq
+type ('a, 'b) eq = Refl : ('a, 'a) eq;;
 [%%expect.type {|
 |}];;
 
@@ -12,6 +12,7 @@ let ret_e1 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> if b then x else y
   | _ -> x
+;;
 [%%expect.error {|
 File "_", line 2, characters 29-30:
 Error: The value y has type b = a but an expression was expected of type a
@@ -25,6 +26,7 @@ let ret_e2 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> if b then x else y
   | _ -> y
+;;
 [%%expect.error {|
 File "_", line 2, characters 29-30:
 Error: The value y has type b = a but an expression was expected of type a
@@ -38,6 +40,7 @@ let ret_ei1 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
   match wit with
   | Refl -> if b then x else 0
   | _ -> x
+;;
 [%%expect.error {|
 File "_", line 2, characters 29-30:
 Error: The constant 0 has type int but an expression was expected of type
@@ -52,6 +55,7 @@ let ret_ei2 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
   match wit with
   | Refl -> if b then x else 0
   | _ -> x
+;;
 [%%expect.error {|
 File "_", line 2, characters 29-30:
 Error: The constant 0 has type int but an expression was expected of type
@@ -67,6 +71,7 @@ let ret_f (type a b) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> [x; y]
   | _ -> [x]
+;;
 [%%expect.error {|
 File "_", line 2, characters 16-17:
 Error: The value y has type b = a but an expression was expected of type a
@@ -80,6 +85,7 @@ let ret_g1 (type a b) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> [x; y]
   | _ -> [y]
+;;
 [%%expect.error {|
 File "_", line 2, characters 16-17:
 Error: The value y has type b = a but an expression was expected of type a
@@ -100,6 +106,7 @@ let f (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : a) | (_ : b)] -> []
   | _, [(_ : a)] -> []
+;;
 [%%expect.error {|
 File "_", line 2, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
@@ -113,6 +120,7 @@ let g1 (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : a) | (_ : b)] -> []
   | _, [(_ : b)] -> []
+;;
 [%%expect.error {|
 File "_", line 2, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
@@ -126,6 +134,7 @@ let g2 (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : b) | (_ : a)] -> []
   | _, [(_ : a)] -> []
+;;
 [%%expect.error {|
 File "_", line 2, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * b list
@@ -139,6 +148,7 @@ let h1 (type a b) (x : (a, b) eq) =
   match x, [] with
   | _, [(_ : a)] -> []
   | Refl, [(_ : a) | (_ : b)] -> []
+;;
 [%%expect.error {|
 File "_", line 3, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
@@ -152,6 +162,7 @@ let h2 (type a b) (x : (a, b) eq) =
   match x, [] with
   | _, [(_ : b)] -> []
   | Refl, [(_ : a) | (_ : b)] -> []
+;;
 [%%expect.error {|
 File "_", line 3, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * a list
@@ -165,6 +176,7 @@ let h3 (type a b) (x : (a, b) eq) =
   match x, [] with
   | _, [(_ : a)] -> []
   | Refl, [(_ : b) | (_ : a)] -> []
+;;
 [%%expect.error {|
 File "_", line 3, characters 4-29:
 Error: This pattern matches values of type (a, b) eq * b list
@@ -182,7 +194,7 @@ end = struct
   type t = int
   type u = int
   let eq = Refl
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -217,7 +229,7 @@ Error: Signature mismatch:
        File "<phrase_15>", line 1, characters 6-7: Actual declaration
 |}]
 
-module type S = module type of M
+module type S = module type of M ;;
 [%%expect.error {|
 File "_", line 1, characters 31-32:
 Error: The type of this module, sig val r : '_weak1 list ref end,
@@ -271,7 +283,7 @@ Error: Signature mismatch:
        File "<phrase_18>", line 1, characters 6-7: Actual declaration
 |}]
 
-module type S = module type of M
+module type S = module type of M ;;
 [%%expect.error {|
 File "_", line 1, characters 31-32:
 Error: The type of this module, sig val r : '_weak2 list ref end,

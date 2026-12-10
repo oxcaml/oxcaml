@@ -11,6 +11,7 @@ type ('a : value) value = unit
 (* Type_declaration *)
 type t_void : void
 and t = t_void value
+
 [%%expect.error {|
 File "_", line 1, characters 8-14:
 Error: This type t_void = ('a : any) should be an instance of type
@@ -25,6 +26,7 @@ Error: This type t_void = ('a : any) should be an instance of type
 
 (* Type_parameter *)
 type ('a : void) t = 'a value
+
 [%%expect.error {|
 File "_", line 1, characters 21-23:
 Error: This type ('a : void) should be an instance of type ('b : value)
@@ -38,6 +40,7 @@ Error: This type ('a : void) should be an instance of type ('b : value)
 
 (* Newtype_declaration *)
 let f (type a : void) (x: a value) = x
+
 [%%expect.error {|
 File "_", line 1, characters 26-27:
 Error: This type a should be an instance of type ('a : value)
@@ -51,6 +54,7 @@ Error: This type a should be an instance of type ('a : value)
 
 (* Constructor_type_parameter *)
 type _ g = A : ('a: void) . 'a value -> unit g
+
 [%%expect.error {|
 File "_", line 1, characters 28-30:
 Error: This type ('a : void) should be an instance of type ('b : value)
@@ -64,6 +68,7 @@ Error: This type ('a : void) should be an instance of type ('b : value)
 
 (* Univar *)
 let f : ('a : void). 'a -> 'a value = assert false
+
 [%%expect.error {|
 File "_", line 1, characters 27-29:
 Error: This type ('a : void) should be an instance of type ('b : value)
@@ -77,6 +82,7 @@ Error: This type ('a : void) should be an instance of type ('b : value)
 
 (* Type_variable *)
 type t = 'a -> int as ('b : void)
+
 [%%expect.error {|
 File "_", line 1, characters 23-25:
 Error: This alias is bound to type 'a -> int
@@ -93,6 +99,7 @@ Error: This alias is bound to type 'a -> int
 
 (* Type_wildcard *)
 type t = 'a -> int as (_ : void)
+
 [%%expect.error {|
 File "_", line 1, characters 27-31:
 Error: Bad layout annotation:

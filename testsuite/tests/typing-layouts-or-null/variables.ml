@@ -5,6 +5,7 @@
 
 type t_value_or_null : value_or_null
 type ('a : value_or_null) id_value_or_null = 'a
+
 [%%expect.type {|
 type ('a : value_or_null) id_value_or_null = 'a
 |}]
@@ -24,6 +25,7 @@ Error: This type t_value_or_null should be an instance of type ('a : value)
          because of the definition of should_not_accept_or_null at file "<phrase_2>", line 1, characters 0-55.
 |}]
 type should_not_work = t_value_or_null should_not_accept_or_null
+
 [%%expect.error {|
 File "_", line 1, characters 23-38:
 Error: This type t_value_or_null should be an instance of type ('a : value)
@@ -38,6 +40,7 @@ Error: This type t_value_or_null should be an instance of type ('a : value)
 (* [value_or_null] is accepted for function arguments and results. *)
 
 let should_work (x : t_value_or_null) = x
+
 [%%expect.type {|
 val should_work : t_value_or_null -> t_value_or_null
 |}]
@@ -51,6 +54,7 @@ end
 module M (X : S) : sig
   val should_not_work : ('a : value_or_null) . 'a -> unit
 end = X
+
 [%%expect.error {|
 File "_", line 2, characters 6-7:
 Error: Signature mismatch:
@@ -76,6 +80,7 @@ Error: Signature mismatch:
 (* Type parameters default to [value] for fully abstract types *)
 
 module M (X : sig type 'a t end) : sig type ('a : value_or_null) t end = X
+
 [%%expect.error {|
 File "_", line 1, characters 73-74:
 Error: Signature mismatch:
@@ -105,6 +110,7 @@ module type S = sig
 
   type t2 = t_value_or_null t
 end
+
 [%%expect.error {|
 File "_", line 3, characters 12-27:
 Error: This type t_value_or_null should be an instance of type ('a : value)
@@ -121,6 +127,7 @@ module M : sig
 end = struct
   type ('a : value_or_null) t = 'a
 end
+
 [%%expect.type {|
 module M : sig type 'a t end
 |}]
@@ -132,6 +139,7 @@ module type S = sig
 
   type t2 = t_value_or_null t
 end
+
 [%%expect.error {|
 File "_", line 3, characters 12-27:
 Error: This type t_value_or_null should be an instance of type ('a : value)
@@ -150,6 +158,7 @@ module M : sig
 end = struct
   let f (type a) (x : a) = x
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -177,6 +186,7 @@ module M : sig
 end = struct
   let f : 'a. 'a -> 'a = fun x -> x
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -205,6 +215,7 @@ module M : sig
 end = struct
   let f : type a. a -> a = fun x -> x
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -233,6 +244,7 @@ module M : sig
 end = struct
   let f : type a. a -> a = fun x -> x
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -262,6 +274,7 @@ module M : sig
 end = struct
   let f : type a. a -> a = fun x -> x
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -292,6 +305,7 @@ module M : sig
 end = struct
   let f (type a) (x : a) = x
 end
+
 [%%expect.type {|
 module M : sig val f : 'a -> 'a end
 |}]
@@ -302,6 +316,7 @@ type (!'a : value_or_null) dummy
 
 (* This must infer ('a : value) for backwards compatibility. *)
 type t = Packed : 'a dummy -> t
+
 [%%expect.type {|
 type t = Packed : 'a dummy -> t
 |}]
@@ -324,11 +339,13 @@ type t = Packed : 'a dummy -> t
    below should be a [value] to allow upgrading existing types like [list]
    to accept [value_or_null]. *)
 type 'b constrained = 'a constraint 'b = 'a dummy
+
 [%%expect.type {|
 type 'b constrained = 'a constraint 'b = 'a dummy
 |}]
 
 type fails = bool constrained
+
 [%%expect.error {|
 File "_", line 1, characters 13-17:
 Error: This type bool should be an instance of type 'a dummy
@@ -337,6 +354,7 @@ Error: This type bool should be an instance of type 'a dummy
 |}]
 
 type fails = (t_value_or_null dummy) constrained
+
 [%%expect.error {|
 File "_", line 1, characters 14-35:
 Error: This type t_value_or_null dummy should be an instance of type 'a dummy
@@ -349,6 +367,7 @@ Error: This type t_value_or_null dummy should be an instance of type 'a dummy
 |}]
 
 type succeeds = (int dummy) constrained
+
 [%%expect.type {|
 type succeeds = int dummy constrained
 |}]
@@ -358,11 +377,13 @@ type succeeds = int dummy constrained
    [Note about [new_var_jkind]]. *)
 type ('c : value_or_null) constrained' = bool
   constraint 'c = ('a : value_or_null) dummy
+
 [%%expect.type {|
 type 'b constrained' = bool constraint 'b = 'a dummy
 |}]
 
 type fails = (t_value_or_null dummy) constrained'
+
 [%%expect.error {|
 File "_", line 1, characters 14-35:
 Error: This type t_value_or_null dummy should be an instance of type 'a dummy
@@ -383,6 +404,7 @@ let should_work s =
       method b = b
     end
   )
+
 [%%expect.type {|
 val should_work : string -> < a : 'a; b : 'b >
 |}]

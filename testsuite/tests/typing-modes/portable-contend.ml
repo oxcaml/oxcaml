@@ -281,6 +281,7 @@ end = struct
   let r = {a = best_bytes (); b = best_bytes ()}
   let bar () = let _ = r.a in ()
 end
+
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -310,6 +311,7 @@ end = struct
   let r = {a = best_bytes (); b = best_bytes ()}
   let bar () = r.a <- best_bytes ()
 end
+
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -579,6 +581,7 @@ val foo : 'a @ portable corrupted -> (unit -> unit) @ portable
 |}]
 
 let foo : ('a @ contended portable -> (string -> string) @ portable) @ nonportable contended = fun a b -> best_bytes ()
+(* CR layouts v2.8: arrows should cross contention. Internal ticket 5121. *)
 [%%expect.error {|
 File "_", line 1, characters 106-119:
 Error: This expression has type bytes but an expression was expected of type
@@ -729,6 +732,7 @@ val foo : 'a @ corruptible -> 'a
 
 (* Closing over a corrupted value yields a corruptible function *)
 let foo (x @ corrupted) = (fun () -> x.a <- best_bytes () : @ portable)
+
 [%%expect.error {|
 File "_", line 1, characters 37-38:
 Error: This value is contended
@@ -742,6 +746,7 @@ Error: This value is contended
 
 (* A corruptible function closes over corrupted values *)
 let foo (x @ contended) = (fun () -> x.a <- best_bytes () : @ corruptible)
+
 [%%expect.error {|
 File "_", line 1, characters 37-38:
 Error: This value is contended
@@ -769,111 +774,133 @@ type 'a uncontended = { uncontended : 'a @@ uncontended }
 type 'a shared = { shared : 'a @@ shared }
 type 'a corrupted = { corrupted : 'a @@ corrupted }
 type 'a contended = { contended : 'a @@ contended }
+
 [%%expect.type {|
 type 'a contended = { contended : 'a @@ contended; }
 |}]
 
 let f (x @ uncontended) = { uncontended = x }
+
 [%%expect.type {|
 val f : 'a -> 'a uncontended
 |}]
 
 let f (x @ shared) = { uncontended = x }
+
 [%%expect.type {|
 val f : 'a @ shared -> 'a uncontended @ shared
 |}]
 
 let f (x @ corrupted) = { uncontended = x }
+
 [%%expect.type {|
 val f : 'a @ corrupted -> 'a uncontended @ corrupted
 |}]
 
 let f (x @ contended) = { uncontended = x }
+
 [%%expect.type {|
 val f : 'a @ contended -> 'a uncontended @ contended
 |}]
 
 let f (x @ uncontended) = { shared = x }
+
 [%%expect.type {|
 val f : 'a -> 'a shared
 |}]
 
 let f (x @ shared) = { shared = x }
+
 [%%expect.type {|
 val f : 'a @ shared -> 'a shared
 |}]
 
 let f (x @ corrupted) = { shared = x }
+
 [%%expect.type {|
 val f : 'a @ corrupted -> 'a shared @ corrupted
 |}]
 
 let f (x @ contended) = { shared = x }
+
 [%%expect.type {|
 val f : 'a @ contended -> 'a shared @ corrupted
 |}]
 
 let f (x @ uncontended) = { corrupted = x }
+
 [%%expect.type {|
 val f : 'a -> 'a corrupted
 |}]
 
 let f (x @ shared) = { corrupted = x }
+
 [%%expect.type {|
 val f : 'a @ shared -> 'a corrupted @ shared
 |}]
 
 let f (x @ corrupted) = { corrupted = x }
+
 [%%expect.type {|
 val f : 'a @ corrupted -> 'a corrupted
 |}]
 
 let f (x @ contended) = { corrupted = x }
+
 [%%expect.type {|
 val f : 'a @ contended -> 'a corrupted @ shared
 |}]
 
 let f (x @ uncontended) = { contended = x }
+
 [%%expect.type {|
 val f : 'a -> 'a contended
 |}]
 
 let f (x @ shared) = { contended = x }
+
 [%%expect.type {|
 val f : 'a @ shared -> 'a contended
 |}]
 
 let f (x @ corrupted) = { contended = x }
+
 [%%expect.type {|
 val f : 'a @ corrupted -> 'a contended
 |}]
 
 let f (x @ contended) = { contended = x }
+
 [%%expect.type {|
 val f : 'a @ contended -> 'a contended
 |}]
 
 let f { uncontended = x } = (x : @ uncontended)
+
 [%%expect.type {|
 val f : 'a uncontended -> 'a
 |}]
 
 let f { uncontended = x } = (x : @ shared)
+
 [%%expect.type {|
 val f : 'a uncontended -> 'a @ shared
 |}]
 
 let f { uncontended = x } = (x : @ corrupted)
+
 [%%expect.type {|
 val f : 'a uncontended -> 'a @ corrupted
 |}]
 
 let f { uncontended = x } = (x : @ contended)
+
 [%%expect.type {|
 val f : 'a uncontended -> 'a @ contended
 |}]
 
 let f { shared = x } = (x : @ uncontended)
+
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: This value is shared
@@ -884,11 +911,13 @@ Error: This value is shared
 |}]
 
 let f { shared = x } = (x : @ shared)
+
 [%%expect.type {|
 val f : 'a shared -> 'a @ shared
 |}]
 
 let f { shared = x } = (x : @ corrupted)
+
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: This value is shared
@@ -899,11 +928,13 @@ Error: This value is shared
 |}]
 
 let f { shared = x } = (x : @ contended)
+
 [%%expect.type {|
 val f : 'a shared -> 'a @ contended
 |}]
 
 let f { corrupted = x } = (x : @ uncontended)
+
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This value is corrupted
@@ -914,6 +945,7 @@ Error: This value is corrupted
 |}]
 
 let f { corrupted = x } = (x : @ shared)
+
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This value is corrupted
@@ -924,16 +956,19 @@ Error: This value is corrupted
 |}]
 
 let f { corrupted = x } = (x : @ corrupted)
+
 [%%expect.type {|
 val f : 'a corrupted -> 'a @ corrupted
 |}]
 
 let f { corrupted = x } = (x : @ contended)
+
 [%%expect.type {|
 val f : 'a corrupted -> 'a @ contended
 |}]
 
 let f { contended = x } = (x : @ uncontended)
+
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This value is contended
@@ -944,6 +979,7 @@ Error: This value is contended
 |}]
 
 let f { contended = x } = (x : @ shared)
+
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This value is contended
@@ -954,6 +990,7 @@ Error: This value is contended
 |}]
 
 let f { contended = x } = (x : @ corrupted)
+
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This value is contended
@@ -964,6 +1001,7 @@ Error: This value is contended
 |}]
 
 let f { contended = x } = (x : @ contended)
+
 [%%expect.type {|
 val f : 'a contended -> 'a @ contended
 |}]
@@ -974,31 +1012,37 @@ type 'a nonportable = { nonportable : 'a @@ nonportable }
 type 'a shareable = { shareable : 'a @@ shareable }
 type 'a corruptible = { corruptible : 'a @@ corruptible }
 type 'a portable = { portable : 'a @@ portable }
+
 [%%expect.type {|
 type 'a portable = { portable : 'a @@ portable; }
 |}]
 
 let f (x @ nonportable) = { nonportable = x }
+
 [%%expect.type {|
 val f : 'a -> 'a nonportable
 |}]
 
 let f (x @ shareable) = { nonportable = x }
+
 [%%expect.type {|
 val f : 'a @ shareable -> 'a nonportable
 |}]
 
 let f (x @ corruptible) = { nonportable = x }
+
 [%%expect.type {|
 val f : 'a @ corruptible -> 'a nonportable
 |}]
 
 let f (x @ portable) = { nonportable = x }
+
 [%%expect.type {|
 val f : 'a @ portable -> 'a nonportable
 |}]
 
 let f (x @ nonportable) = { shareable = x }
+
 [%%expect.error {|
 File "_", line 1, characters 40-41:
 Error: This value is nonportable
@@ -1009,11 +1053,13 @@ Error: This value is nonportable
 |}]
 
 let f (x @ shareable) = { shareable = x }
+
 [%%expect.type {|
 val f : 'a @ shareable -> 'a shareable
 |}]
 
 let f (x @ corruptible) = { shareable = x }
+
 [%%expect.error {|
 File "_", line 1, characters 40-41:
 Error: This value is corruptible
@@ -1024,11 +1070,13 @@ Error: This value is corruptible
 |}]
 
 let f (x @ portable) = { shareable = x }
+
 [%%expect.type {|
 val f : 'a @ portable -> 'a shareable
 |}]
 
 let f (x @ nonportable) = { corruptible = x }
+
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: This value is nonportable
@@ -1039,6 +1087,7 @@ Error: This value is nonportable
 |}]
 
 let f (x @ shareable) = { corruptible = x }
+
 [%%expect.error {|
 File "_", line 1, characters 40-41:
 Error: This value is shareable
@@ -1049,16 +1098,19 @@ Error: This value is shareable
 |}]
 
 let f (x @ corruptible) = { corruptible = x }
+
 [%%expect.type {|
 val f : 'a @ corruptible -> 'a corruptible
 |}]
 
 let f (x @ portable) = { corruptible = x }
+
 [%%expect.type {|
 val f : 'a @ portable -> 'a corruptible
 |}]
 
 let f (x @ nonportable) = { portable = x }
+
 [%%expect.error {|
 File "_", line 1, characters 39-40:
 Error: This value is nonportable
@@ -1069,6 +1121,7 @@ Error: This value is nonportable
 |}]
 
 let f (x @ shareable) = { portable = x }
+
 [%%expect.error {|
 File "_", line 1, characters 37-38:
 Error: This value is shareable
@@ -1079,6 +1132,7 @@ Error: This value is shareable
 |}]
 
 let f (x @ corruptible) = { portable = x }
+
 [%%expect.error {|
 File "_", line 1, characters 39-40:
 Error: This value is corruptible
@@ -1089,86 +1143,103 @@ Error: This value is corruptible
 |}]
 
 let f (x @ portable) = { portable = x }
+
 [%%expect.type {|
 val f : 'a @ portable -> 'a portable
 |}]
 
 let f { nonportable = x } = (x : @ nonportable)
+
 [%%expect.type {|
 val f : 'a nonportable -> 'a
 |}]
 
 let f { nonportable = x } = (x : @ shareable)
+
 [%%expect.type {|
 val f : 'a nonportable @ shareable -> 'a
 |}]
 
 let f { nonportable = x } = (x : @ corruptible)
+
 [%%expect.type {|
 val f : 'a nonportable @ corruptible -> 'a
 |}]
 
 let f { nonportable = x } = (x : @ portable)
+
 [%%expect.type {|
 val f : 'a nonportable @ portable -> 'a
 |}]
 
 let f { shareable = x } = (x : @ nonportable)
+
 [%%expect.type {|
 val f : 'a shareable -> 'a
 |}]
 
 let f { shareable = x } = (x : @ shareable)
+
 [%%expect.type {|
 val f : 'a shareable -> 'a
 |}]
 
 let f { shareable = x } = (x : @ corruptible)
+
 [%%expect.type {|
 val f : 'a shareable @ corruptible -> 'a
 |}]
 
 let f { shareable = x } = (x : @ portable)
+
 [%%expect.type {|
 val f : 'a shareable @ corruptible -> 'a
 |}]
 
 let f { corruptible = x } = (x : @ nonportable)
+
 [%%expect.type {|
 val f : 'a corruptible -> 'a
 |}]
 
 let f { corruptible = x } = (x : @ shareable)
+
 [%%expect.type {|
 val f : 'a corruptible @ shareable -> 'a
 |}]
 
 let f { corruptible = x } = (x : @ corruptible)
+
 [%%expect.type {|
 val f : 'a corruptible -> 'a
 |}]
 
 let f { corruptible = x } = (x : @ portable)
+
 [%%expect.type {|
 val f : 'a corruptible @ shareable -> 'a
 |}]
 
 let f { portable = x } = (x : @ nonportable)
+
 [%%expect.type {|
 val f : 'a portable -> 'a
 |}]
 
 let f { portable = x } = (x : @ shareable)
+
 [%%expect.type {|
 val f : 'a portable -> 'a
 |}]
 
 let f { portable = x } = (x : @ corruptible)
+
 [%%expect.type {|
 val f : 'a portable -> 'a
 |}]
 
 let f { portable = x } = (x : @ portable)
+
 [%%expect.type {|
 val f : 'a portable -> 'a
 |}]
@@ -1176,81 +1247,97 @@ val f : 'a portable -> 'a
 (* Modality composition: contention. *)
 
 let f ({ uncontended } @ uncontended) = uncontended
+
 [%%expect.type {|
 val f : 'a uncontended -> 'a
 |}]
 
 let f ({ uncontended } @ shared) = uncontended
+
 [%%expect.type {|
 val f : 'a uncontended @ shared -> 'a @ shared
 |}]
 
 let f ({ uncontended } @ corrupted) = uncontended
+
 [%%expect.type {|
 val f : 'a uncontended @ corrupted -> 'a @ corrupted
 |}]
 
 let f ({ uncontended } @ contended) = uncontended
+
 [%%expect.type {|
 val f : 'a uncontended @ contended -> 'a @ contended
 |}]
 
 let f ({ shared } @ uncontended) = shared
+
 [%%expect.type {|
 val f : 'a shared -> 'a @ shared
 |}]
 
 let f ({ shared } @ shared) = shared
+
 [%%expect.type {|
 val f : 'a shared @ shared -> 'a @ shared
 |}]
 
 let f ({ shared } @ corrupted) = shared
+
 [%%expect.type {|
 val f : 'a shared @ corrupted -> 'a @ contended
 |}]
 
 let f ({ shared } @ contended) = shared
+
 [%%expect.type {|
 val f : 'a shared @ contended -> 'a @ contended
 |}]
 
 let f ({ corrupted } @ uncontended) = corrupted
+
 [%%expect.type {|
 val f : 'a corrupted -> 'a @ corrupted
 |}]
 
 let f ({ corrupted } @ shared) = corrupted
+
 [%%expect.type {|
 val f : 'a corrupted @ shared -> 'a @ contended
 |}]
 
 let f ({ corrupted } @ corrupted) = corrupted
+
 [%%expect.type {|
 val f : 'a corrupted @ corrupted -> 'a @ corrupted
 |}]
 
 let f ({ corrupted } @ contended) = corrupted
+
 [%%expect.type {|
 val f : 'a corrupted @ contended -> 'a @ contended
 |}]
 
 let f ({ contended } @ uncontended) = contended
+
 [%%expect.type {|
 val f : 'a contended -> 'a @ contended
 |}]
 
 let f ({ contended } @ shared) = contended
+
 [%%expect.type {|
 val f : 'a contended @ shared -> 'a @ contended
 |}]
 
 let f ({ contended } @ corrupted) = contended
+
 [%%expect.type {|
 val f : 'a contended @ corrupted -> 'a @ contended
 |}]
 
 let f ({ contended } @ contended) = contended
+
 [%%expect.type {|
 val f : 'a contended @ contended -> 'a @ contended
 |}]
@@ -1260,81 +1347,97 @@ val f : 'a contended @ contended -> 'a @ contended
    Note the return mode gets zapped to nonportable without an annotation. *)
 
 let f ({ nonportable } @ nonportable) = (nonportable : @ nonportable)
+
 [%%expect.type {|
 val f : 'a nonportable -> 'a
 |}]
 
 let f ({ nonportable } @ shareable) = (nonportable : @ shareable)
+
 [%%expect.type {|
 val f : 'a nonportable @ shareable -> 'a
 |}]
 
 let f ({ nonportable } @ corruptible) = (nonportable : @ corruptible)
+
 [%%expect.type {|
 val f : 'a nonportable @ corruptible -> 'a
 |}]
 
 let f ({ nonportable } @ portable) = (nonportable : @ portable)
+
 [%%expect.type {|
 val f : 'a nonportable @ portable -> 'a
 |}]
 
 let f ({ shareable } @ nonportable) = (shareable : @ shareable)
+
 [%%expect.type {|
 val f : 'a shareable -> 'a
 |}]
 
 let f ({ shareable } @ shareable) = (shareable : @ shareable)
+
 [%%expect.type {|
 val f : 'a shareable @ shareable -> 'a
 |}]
 
 let f ({ shareable } @ corruptible) = (shareable : @ portable)
+
 [%%expect.type {|
 val f : 'a shareable @ corruptible -> 'a
 |}]
 
 let f ({ shareable } @ portable) = (shareable : @ portable)
+
 [%%expect.type {|
 val f : 'a shareable @ portable -> 'a
 |}]
 
 let f ({ corruptible } @ nonportable) = (corruptible : @ corruptible)
+
 [%%expect.type {|
 val f : 'a corruptible -> 'a
 |}]
 
 let f ({ corruptible } @ shareable) = (corruptible : @ portable)
+
 [%%expect.type {|
 val f : 'a corruptible @ shareable -> 'a
 |}]
 
 let f ({ corruptible } @ corruptible) = (corruptible : @ corruptible)
+
 [%%expect.type {|
 val f : 'a corruptible @ corruptible -> 'a
 |}]
 
 let f ({ corruptible } @ portable) = (corruptible : @ portable)
+
 [%%expect.type {|
 val f : 'a corruptible @ portable -> 'a
 |}]
 
 let f ({ portable } @ nonportable) = (portable : @ portable)
+
 [%%expect.type {|
 val f : 'a portable -> 'a
 |}]
 
 let f ({ portable } @ shareable) = (portable : @ portable)
+
 [%%expect.type {|
 val f : 'a portable @ shareable -> 'a
 |}]
 
 let f ({ portable } @ corruptible) = (portable : @ portable)
+
 [%%expect.type {|
 val f : 'a portable @ corruptible -> 'a
 |}]
 
 let f ({ portable } @ portable) = (portable : @ portable)
+
 [%%expect.type {|
 val f : 'a portable @ portable -> 'a
 |}]
@@ -1343,12 +1446,14 @@ val f : 'a portable @ portable -> 'a
 
 let f : type (a : value mod shared). a @ contended -> a @ corrupted =
   fun x -> x
+
 [%%expect.type {|
 val f : ('a : value mod shared). 'a @ contended -> 'a @ corrupted
 |}]
 
 let f : type (a : value mod corrupted). a @ contended -> a @ shared =
   fun x -> x
+
 [%%expect.type {|
 val f : ('a : value mod corrupted). 'a @ contended -> 'a @ shared
 |}]
@@ -1357,12 +1462,14 @@ val f : ('a : value mod corrupted). 'a @ contended -> 'a @ shared
 
 let f : type (a : value mod shareable). a @ corruptible -> a @ portable =
   fun x -> x
+
 [%%expect.type {|
 val f : ('a : value mod shareable). 'a @ corruptible -> 'a @ portable
 |}]
 
 let f : type (a : value mod corruptible). a @ shareable -> a @ portable =
   fun x -> x
+
 [%%expect.type {|
 val f : ('a : value mod corruptible). 'a @ shareable -> 'a @ portable
 |}]

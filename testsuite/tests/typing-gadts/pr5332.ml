@@ -16,7 +16,8 @@ let f : type env a. (env, a) typ -> (env, a) typ -> int = fun ta tb ->
    | Tint, Tint -> 0
    | Tbool, Tbool -> 1
    | Tvar var, tb -> 2
-   | _ -> .
+   | _ -> .   (* error *)
+;;
 [%%expect.error {|
 File "_", line 5, characters 5-6:
 Error: This match case could not be refuted.

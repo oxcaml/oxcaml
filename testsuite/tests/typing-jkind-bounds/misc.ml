@@ -41,6 +41,7 @@ Error: The kind of type int -> int is value non_float mod aliased immutable
 type t : value mod contended
 external f : unit -> t @ contended = "%identity"
 let _ : unit -> t = f
+(* CR layouts v2.8: This should be accepted. *)
 [%%expect.error {|
 File "_", line 1, characters 20-21:
 Error: The value f has type unit -> t @ contended
@@ -92,6 +93,7 @@ module B : sig
 end = struct
   include Make_nonportable (A)
 end
+
 [%%expect.type {|
 |}]
 

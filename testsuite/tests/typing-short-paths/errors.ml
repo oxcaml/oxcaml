@@ -98,7 +98,7 @@ Error: The type abbreviation t is cyclic:
 
 
 type 'a u = < x : 'a>
-and 'a t = 'a t u
+and 'a t = 'a t u;;
 [%%expect.error {|
 File "_", line 1, characters 0-17:
 Error: The type abbreviation t is cyclic:
@@ -111,7 +111,7 @@ Error: The type abbreviation t is cyclic:
 
 
 module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
-       and B : sig type t = A.t end = struct type t = A.t end
+       and B : sig type t = A.t end = struct type t = A.t end;;
 [%%expect.error {|
 File "_", line 1, characters 0-75:
 Error: The definition of A.t contains a cycle:
@@ -156,7 +156,7 @@ Error: The type abbreviation t is cyclic:
 
 
 type 'a u = < x : 'a>
-and 'a t = 'a t u
+and 'a t = 'a t u;;
 [%%expect.error {|
 File "_", line 1, characters 0-17:
 Error: The type abbreviation t is cyclic:
@@ -169,7 +169,7 @@ Error: The type abbreviation t is cyclic:
 
 
 module rec A : sig type t = B.t -> int end = struct type t = B.t -> int end
-       and B : sig type t = A.t end = struct type t = A.t end
+       and B : sig type t = A.t end = struct type t = A.t end;;
 [%%expect.error {|
 File "_", line 1, characters 0-75:
 Error: The definition of A.t contains a cycle:

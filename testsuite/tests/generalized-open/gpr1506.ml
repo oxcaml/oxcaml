@@ -331,10 +331,12 @@ let y =
   let
     open ((functor (X: sig val x : int end) -> struct X.x end)(struct let x = 1 end))
   in x
+
 [%%expect.type {|
 |}]
 
 let x = let open struct type t = T end in T
+
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: The constructor T has type t but an expression was expected of type 'a
@@ -356,10 +358,12 @@ module Print_list(P: Print): Print with type t = P.t list = struct
   let print = List.iter P.print
 end
 let print_list_of_int = let open Print_list(Print_int) in print
+
 [%%expect.type {|
 |}]
 
-let f () = let open functor(X: sig end) -> struct end in ()
+let f () = let open functor(X: sig end) -> struct end in ();;
+
 [%%expect.error {|
 File "_", line 1, characters 27-53:
 Error: This module is not a structure; it has type

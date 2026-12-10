@@ -11,7 +11,7 @@ struct
   let add (type a) : a t * a t -> string = function
     | One, One -> "two"
     | Two, Two -> "four"
-end
+end;;
 [%%expect.warn {|
 File "_", lines 6-8, characters 43-24:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

@@ -6,7 +6,7 @@ type (_, _) t =
   | Nil : ('tl, 'tl) t
   | Cons : 'a * ('b, 'tl) t -> ('a * 'b, 'tl) t;;
 
-let get1 (Cons (x, _) : (_ * 'a, 'a) t) = x
+let get1 (Cons (x, _) : (_ * 'a, 'a) t) = x ;; (* warn, cf PR#6993 *)
 [%%expect.warn {|
 File "_", line 1, characters 9-39:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -18,7 +18,7 @@ val get1 : ('b * 'a, 'a) t -> 'b
 
 let get1' = function
   | (Cons (x, _) : (_ * 'a, 'a) t) -> x
-  | Nil -> assert false
+  | Nil -> assert false ;; (* ok *)
 [%%expect.error {|
 File "_", line 2, characters 4-7:
 Error: This pattern matches values of type ('b * 'a, 'b * 'a) t

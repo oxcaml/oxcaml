@@ -16,7 +16,7 @@ module N = struct
   let d = D
   type t = {x: d box}
 end
-open N
+open N;;
 [%%expect.type {|
 |}]
 
@@ -38,6 +38,7 @@ let f2 = function
 ;;
 (* () constructor *)
 let M.() = ()
+;;
 [%%expect.type {|
 |}]
 
@@ -54,7 +55,7 @@ module K = struct
   type t = { t : unit c }
   type r = { r : unit c }
   let x ()= pp "Right value K.x"
-end
+end;;
 [%%expect.type {|
 module K :
   sig
@@ -71,7 +72,7 @@ let () =
     function
     | L.{t}, ({r=C} : K.r)  -> x ()
   in
-  test (L.{t=C}, K.{r=C})
+  test (L.{t=C}, K.{r=C});;
 [%%expect.output {|
 Right value K.x
 |}]
@@ -94,7 +95,7 @@ module Exterior = struct
     let print () = pp "Wrong function: Exterior.Gadt.print"
   end
   let print () = pp "Wrong function: Exterior.print"
-end
+end;;
 [%%expect.type {|
 module Exterior :
   sig
@@ -135,6 +136,7 @@ let () =
     choose Exterior.Gadt.(Bool Boolean.{b=true}, Bool Boolean.{b=false}) false
   in
   print ()
+;;
 [%%expect.output {|
 Right function print
 Right function print
@@ -148,6 +150,7 @@ end
 
 let rec print: Existential.printable -> unit  = function
   | Existential.( E(x, print) ) -> print x
+;;
 [%%expect.type {|
 val print : Existential.printable -> unit
 |}]
@@ -159,6 +162,7 @@ module S = struct
   type ex = Ex: 'a * 'a -> ex
   let s = Sep
 end
+;;
 [%%expect.type {|
 module S :
   sig
@@ -168,7 +172,7 @@ module S :
   end
 |}]
 let test_separation = function
-  | S.(Sep), (S.(Sep,Sep), Sep) -> ()
+  | S.(Sep), (S.(Sep,Sep), Sep) -> ();;
 [%%expect.error {|
 File "_", line 1, characters 27-30:
 Error: Unbound constructor Sep
@@ -176,7 +180,7 @@ Error: Unbound constructor Sep
 [%%expect.type {|
 |}]
 let test_separation_2 = function
-  | S.(Ex(a,b)), Ex(c,d) -> ()
+  | S.(Ex(a,b)), Ex(c,d) -> ();;
 [%%expect.error {|
 File "_", line 1, characters 17-19:
 Error: Unbound constructor Ex
@@ -184,7 +188,7 @@ Error: Unbound constructor Ex
 [%%expect.type {|
 |}]
 let test_separation_3 = function
-  | S.(Sep) -> s
+  | S.(Sep) -> s;;
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: Unbound value s
@@ -211,7 +215,7 @@ let rec f : type g1 g2. (g1, g2) PR6437.Ctx.t * g1 PR6437.Var.t
   -> g2 PR6437.Var.t = function
   | PR6437.( Ctx.(Cons g), Var.(O) ) -> PR6437.Var.O
   | PR6437.( Ctx.(Cons g), Var.(S n) ) -> PR6437.Var.S (f (g, n))
-  | _ -> .
+  | _ -> . ;;
 [%%expect.type {|
 val f : ('g1, 'g2) PR6437.Ctx.t * 'g1 PR6437.Var.t -> 'g2 PR6437.Var.t
 |}]

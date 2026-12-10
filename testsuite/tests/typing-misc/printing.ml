@@ -4,7 +4,7 @@
 
 (* PR#7012 *)
 
-type t = [ 'A_name | `Hi ]
+type t = [ 'A_name | `Hi ];;
 [%%expect.error {|
 File "_", line 1, characters 11-18:
 Error:    The type 'A_name does not expand to a polymorphic variant type
@@ -13,30 +13,30 @@ Hint: Did you mean `A_name?
 [%%expect.type {|
 |}];;
 
-let f (x:'id_arg) = x
+let f (x:'id_arg) = x;;
 [%%expect.type {|
 val f : 'id_arg -> 'id_arg
 |}];;
 
-let f (x:'Id_arg) = x
+let f (x:'Id_arg) = x;;
 [%%expect.type {|
 val f : 'Id_arg -> 'Id_arg
 |}];;
 
 (* GPR#1204, GPR#1329 *)
 type 'a id = 'a
-let f (x : [< [`Foo] id]) = ()
+let f (x : [< [`Foo] id]) = ();;
 [%%expect.type {|
 val f : [< [ `Foo ] id ] -> unit
 |}];;
 
 module M = struct module N = struct type t = [`A] end end;;
-let f x = (x :> M.N.t)
+let f x = (x :> M.N.t);;
 [%%expect.type {|
 val f : [< M.N.t ] -> M.N.t
 |}]
 module G = M.N;;
-let f x = (x :> G.t)
+let f x = (x :> G.t);;
 [%%expect.type {|
 val f : [< G.t ] -> G.t
 |}]
@@ -44,7 +44,7 @@ val f : [< G.t ] -> G.t
 
 (* GPR#2034 *)
 
-type (+' a', -' a'b, 'cd') t = ' a'b -> ' a'  * 'cd'
+type (+' a', -' a'b, 'cd') t = ' a'b -> ' a'  * 'cd';;
 [%%expect.type {|
 type (' a', ' a'b, 'cd') t = ' a'b -> ' a' * 'cd'
 |}];;
@@ -55,7 +55,7 @@ type (' a', ' a'b, 'cd') t = ' a'b -> ' a' * 'cd'
 
 type 'a t = private X of 'a
 let zeros = object(self) method next = 0, self end
-let x = X zeros
+let x = X zeros;;
 [%%expect.error {|
 File "_", line 1, characters 8-15:
 Error: Cannot create values of the private type (< next : int * 'a > as 'a) t
@@ -80,7 +80,7 @@ Error: The value y has type a but an expression was expected of type t
 
 type t1 = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
 type t2 = <m : 'a. 'a * ('a * 'foo)> as 'foo
-let f (x : t1) : t2 = x
+let f (x : t1) : t2 = x;;
 [%%expect.error {|
 File "_", line 1, characters 22-23:
 Error: The value x has type t1 but an expression was expected of type t2

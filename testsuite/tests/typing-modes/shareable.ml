@@ -3,6 +3,7 @@
 *)
 
 external ( ! ) : 'a ref @ shared -> 'a @@ portable = "%field0"
+
 [%%expect.type {|
 |}]
 
@@ -21,6 +22,7 @@ let foo () =
   let bar () = a := 1 in
   let _ @ shareable = bar in
   ()
+
 [%%expect.error {|
 File "_", line 3, characters 22-25:
 Error: This value is nonportable
@@ -72,10 +74,12 @@ let foo (f : (unit -> unit) @ portable) @ shareable = fun () -> f ()
 type 'a t = { x : 'a @@ shareable }
 
 let get : 'a t -> 'a @ shareable = fun t -> t.x
+
 [%%expect.type {|
 |}]
 
 let get : 'a t -> 'a @ portable = fun t -> t.x
+
 [%%expect.error {|
 File "_", line 1, characters 43-46:
 Error: This value is shareable
@@ -90,10 +94,12 @@ Error: This value is shareable
 (* Crossing *)
 
 type cross_shareable : value mod shareable
+
 [%%expect.type {|
 |}]
 
 let cross_shareable1 (x : cross_shareable @ shareable) : _ @ portable = x
+
 [%%expect.error {|
 File "_", line 1, characters 72-73:
 Error: This value is shareable but is expected to be portable.
@@ -102,6 +108,7 @@ Error: This value is shareable but is expected to be portable.
 |}]
 
 let cross_shareable2 (x : cross_shareable @ nonportable) : _ @ shareable = x
+
 [%%expect.type {|
 |}]
 
@@ -117,16 +124,19 @@ File "_", line 1, characters 4-7:
 
 type s : value mod shareable = { v : t @@ shareable } [@@unboxed]
 type u : value mod corruptible = { v : t @@ corruptible } [@@unboxed]
+
 [%%expect.type {|
 |}]
 
 let s_from_corruptible (x : s @ corruptible) : s @ portable = x
 
 let s_from_nonportable (x : s @ nonportable) : s @ shareable = x
+
 [%%expect.type {|
 |}]
 
 let s_no_self_cross (x : s @ shareable) : s @ portable = x
+
 [%%expect.error {|
 File "_", line 1, characters 57-58:
 Error: This value is shareable
@@ -139,10 +149,12 @@ Error: This value is shareable
 let u_from_shareable (x : u @ shareable) : u @ portable = x
 
 let u_from_nonportable (x : u @ nonportable) : u @ corruptible = x
+
 [%%expect.type {|
 |}]
 
 let u_no_self_cross (x : u @ corruptible) : u @ shareable = x
+
 [%%expect.error {|
 File "_", line 1, characters 60-61:
 Error: This value is corruptible but is expected to be shareable.

@@ -5,7 +5,7 @@
 
 let f = function
     None, None -> 1
-  | Some _, Some _ -> 2
+  | Some _, Some _ -> 2;;
 [%%expect.warn {|
 File "_", lines 1-2, characters 8-23:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -18,11 +18,12 @@ type _ t =
   A : int t | B : bool t | C : char t | D : float t
 type (_,_,_,_) u = U : (int, int, int, int) u
 type v = E | F | G
+;;
 [%%expect.type {|
 |}]
 
 (* Unused cases *)
-let f (x : int t) = match x with A -> 1 | _ -> 2
+let f (x : int t) = match x with A -> 1 | _ -> 2;; (* warn *)
 [%%expect.warn {|
 File "_", line 1, characters 20-48:
 Warning 4 [fragile-match]: this pattern-matching is fragile.
@@ -34,7 +35,7 @@ Warning 56 [unreachable-case]: this match case is unreachable.
 [%%expect.type {|
 |}]
 
-let f (x : unit t option) = match x with None -> 1 | _ -> 2
+let f (x : unit t option) = match x with None -> 1 | _ -> 2 ;; (* warn? *)
 [%%expect.warn {|
 File "_", line 1, characters 53-54:
 Warning 56 [unreachable-case]: this match case is unreachable.
@@ -43,7 +44,7 @@ Warning 56 [unreachable-case]: this match case is unreachable.
 [%%expect.type {|
 |}]
 
-let f (x : unit t option) = match x with None -> 1 | Some _ -> 2
+let f (x : unit t option) = match x with None -> 1 | Some _ -> 2 ;; (* warn *)
 [%%expect.warn {|
 File "_", line 1, characters 53-59:
 Warning 56 [unreachable-case]: this match case is unreachable.
@@ -52,11 +53,11 @@ Warning 56 [unreachable-case]: this match case is unreachable.
 [%%expect.type {|
 |}]
 
-let f (x : int t option) = match x with None -> 1 | _ -> 2
+let f (x : int t option) = match x with None -> 1 | _ -> 2;;
 [%%expect.type {|
 |}]
 
-let f (x : int t option) = match x with None -> 1
+let f (x : int t option) = match x with None -> 1;; (* warn *)
 [%%expect.warn {|
 File "_", line 1, characters 27-49:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -68,11 +69,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 (* Example with record, type, single case *)
 
 type 'a box = Box of 'a
-type 'a pair = {left: 'a; right: 'a}
+type 'a pair = {left: 'a; right: 'a};;
 [%%expect.type {|
 |}]
 
-let f : (int t box pair * bool) option -> unit = function None -> ()
+let f : (int t box pair * bool) option -> unit = function None -> ();;
 [%%expect.warn {|
 File "_", line 1, characters 49-68:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -82,11 +83,11 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 |}]
 
-let f : (string t box pair * bool) option -> unit = function None -> ()
+let f : (string t box pair * bool) option -> unit = function None -> ();;
 [%%expect.type {|
 |}]
 
-let f = function {left=Box 0; _ } -> ()
+let f = function {left=Box 0; _ } -> ();;
 [%%expect.warn {|
 File "_", line 1, characters 8-39:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -95,7 +96,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 |}]
 
-let f = function {left=Box 0;right=Box 1} -> ()
+let f = function {left=Box 0;right=Box 1} -> ();;
 [%%expect.warn {|
 File "_", line 1, characters 8-47:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -109,17 +110,20 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 type _ t =
   | Int : int t
   | Bool : bool t
+;;
 [%%expect.type {|
 |}]
 
 let f : type a. a t -> a = function
   | Int -> 1
   | Bool -> true
+;;
 [%%expect.type {|
 |}]
 
 let g : int t -> int = function
   | Int -> 1
+;;
 [%%expect.type {|
 |}]
 
@@ -127,6 +131,7 @@ let h : type a. a t -> a t -> bool =
   fun x y -> match x, y with
   | Int, Int -> true
   | Bool, Bool -> true
+;;
 [%%expect.type {|
 |}]
 
@@ -135,10 +140,12 @@ type (_, _) cmp =
  | Any: ('a, 'b) cmp
 module A : sig type a type b val eq : (a, b) cmp end
   = struct type a type b = a let eq = Eq end
+;;
 [%%expect.type {|
 |}]
 
 let f : (A.a, A.b) cmp -> unit = function Any -> ()
+;;
 [%%expect.warn {|
 File "_", line 1, characters 33-51:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -149,11 +156,13 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 
 let deep : char t option -> char =
   function None -> 'c'
+;;
 [%%expect.type {|
 |}]
 
 type zero = Zero
 type _ succ = Succ
+;;
 [%%expect.type {|
 |}]
 
@@ -161,21 +170,25 @@ type (_,_,_) plus =
   | Plus0 : (zero, 'a, 'a) plus
   | PlusS : ('a, 'b, 'c) plus ->
        ('a succ, 'b, 'c succ) plus
+;;
 [%%expect.type {|
 |}]
 
 let trivial : (zero succ, zero, zero) plus option -> bool =
   function None -> false
+;;
 [%%expect.type {|
 |}]
 
 let easy : (zero, zero succ, zero) plus option -> bool =
   function None -> false
+;;
 [%%expect.type {|
 |}]
 
 let harder : (zero succ, zero succ, zero succ) plus option -> bool =
   function None -> false
+;;
 [%%expect.warn {|
 File "_", line 1, characters 2-24:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -186,6 +199,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 
 let harder : (zero succ, zero succ, zero succ) plus option  -> bool =
   function None -> false | Some (PlusS _) -> .
+;;
 [%%expect.type {|
 |}]
 
@@ -193,13 +207,14 @@ let inv_zero : type a b c d. (a,b,c) plus -> (c,d,zero) plus -> bool =
   fun p1 p2 ->
     match p1, p2 with
     | Plus0, Plus0 -> true
+;;
 [%%expect.type {|
 |}]
 
 
 (* Empty match *)
 
-type _ t = Int : int t
+type _ t = Int : int t;;
 [%%expect.error {|
 File "_", line 1, characters 0-22:
 Error: Illegal shadowing of included type t/2 by t/1.
@@ -211,14 +226,14 @@ File "_", line 1, characters 4-5:
 [%%expect.type {|
 |}]
 
-let f (x : bool t) = match x with _ -> .
+let f (x : bool t) = match x with _ -> . ;; (* ok *)
 [%%expect.type {|
 |}]
 
 
 (* trefis in PR#6437 *)
 
-let f () = match None with _ -> .
+let f () = match None with _ -> .;; (* error *)
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This match case could not be refuted.
@@ -227,7 +242,7 @@ Error: This match case could not be refuted.
 [%%expect.type {|
 |}]
 
-let g () = match None with _ -> () | exception _ -> .
+let g () = match None with _ -> () | exception _ -> .;; (* error *)
 [%%expect.error {|
 File "_", line 1, characters 47-48:
 Error: This match case could not be refuted.
@@ -236,7 +251,7 @@ Error: This match case could not be refuted.
 [%%expect.type {|
 |}]
 
-let h () = match None with _ -> .  | exception _ -> .
+let h () = match None with _ -> .  | exception _ -> .;; (* error *)
 [%%expect.error {|
 File "_", line 1, characters 27-28:
 Error: This match case could not be refuted.
@@ -245,13 +260,13 @@ Error: This match case could not be refuted.
 [%%expect.type {|
 |}]
 
-let f x = match x with _ -> () | None -> .
+let f x = match x with _ -> () | None -> .;; (* do not warn *)
 [%%expect.type {|
 |}]
 
 (* #7059, all clauses guarded *)
 
-let f x y = match 1 with 1 when x = y -> 1
+let f x y = match 1 with 1 when x = y -> 1;;
 [%%expect.warn {|
 File "_", line 1, characters 12-42:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -261,7 +276,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 |}]
 
 (* #7504, Example with no constraints on a record *)
-let f = function {contents=_}, 0 -> 0
+let f = function {contents=_}, 0 -> 0;;
 [%%expect.warn {|
 File "_", line 1, characters 8-37:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -275,6 +290,7 @@ let f = function
   | None -> ()
   | Some x when x > 0 -> ()
   | Some x when x <= 0 -> ()
+;;
 [%%expect.warn {|
 File "_", lines 1-3, characters 8-28:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -308,7 +324,7 @@ type t = A | B
 let non_exhaustive : t * t * t * t -> unit = function
 | A, A, A, A -> ()
 | (A|B), (A|B), (A|B), A (*missing B here*) -> ()
-end
+end;;
 [%%expect.warn {|
 File "_", lines 19-21, characters 45-49:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -322,6 +338,7 @@ let f x = match x with
   | true -> 1
   | false -> 2
   | false -> 3
+
 [%%expect.warn {|
 File "_", line 3, characters 4-9:
 Warning 11 [redundant-case]: this match case is unused.
@@ -335,6 +352,7 @@ let f x = match x with
   | false -> 2
   | false -> 3
   | (false[@warning "-11"]) -> 4
+
 [%%expect.warn {|
 File "_", line 3, characters 4-9:
 Warning 11 [redundant-case]: this match case is unused.

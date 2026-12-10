@@ -56,6 +56,7 @@ Hint:    Did you mean Float?
   () *)
 
 let f () = [|Float_u.of_int e for e = 0 to 9|]
+
 [%%expect.warn {|
 File "_", line 1, characters 11-46:
 Warning 26 [unused-var]: unused variable e.

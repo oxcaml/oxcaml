@@ -11,7 +11,7 @@ type -+'a t;;
 type + 'a t;;
 type - 'a t;;
 type +- 'a t;;
-type -+ 'a t
+type -+ 'a t;;
 [%%expect.type {|
 |}]
 (* Expect doesn't support syntax errors
@@ -22,14 +22,14 @@ type + - 'a t
 (* #8698 *)
 
 (* Actually, this is not a bug *)
-type +'a t = [> `Foo of 'a -> unit] as 'a
+type +'a t = [> `Foo of 'a -> unit] as 'a;;
 [%%expect.type {|
 |}]
 
 (* strengthening *)
 
 type 'a t = (('a -> unit) -> unit);;
-let tl = !(ref ([] : 'a t list))
+let tl = !(ref ([] : 'a t list));;
 [%%expect.error {|
 File "_", line 1, characters 4-6:
 Error: The type of this expression, (('_a -> unit) -> unit) list,
@@ -40,14 +40,14 @@ Error: The type of this expression, (('_a -> unit) -> unit) list,
 |}]
 
 type 'a u = U of (('a -> unit) -> unit);;
-let ul = !(ref ([] : 'a u list))
+let ul = !(ref ([] : 'a u list));;
 [%%expect.type {|
 |}]
 
 (* #11869 *)
 
 module type s = sig type t end;;
-type !'a t = (module s with type t = 'a)
+type !'a t = (module s with type t = 'a);;
 [%%expect.type {|
 |}]
 
@@ -56,7 +56,7 @@ type -'a n
 type +'a p
 type !'a i
 
-type +'a error_np = 'a n p
+type +'a error_np = 'a n p;;
 [%%expect.error {|
 File "_", line 1, characters 0-26:
 Error: In this definition, expected parameter variances are not satisfied.
@@ -67,7 +67,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 |}]
 
 
-type +'a error_pn = 'a p n
+type +'a error_pn = 'a p n;;
 [%%expect.error {|
 File "_", line 1, characters 0-26:
 Error: In this definition, expected parameter variances are not satisfied.
@@ -77,7 +77,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 [%%expect.type {|
 |}]
 
-type -'a error_pp = 'a p p
+type -'a error_pp = 'a p p;;
 [%%expect.error {|
 File "_", line 1, characters 0-26:
 Error: In this definition, expected parameter variances are not satisfied.
@@ -87,7 +87,7 @@ Error: In this definition, expected parameter variances are not satisfied.
 [%%expect.type {|
 |}]
 
-type -'a error_nn = 'a n n
+type -'a error_nn = 'a n n;;
 [%%expect.error {|
 File "_", line 1, characters 0-26:
 Error: In this definition, expected parameter variances are not satisfied.
@@ -152,7 +152,7 @@ end = struct
   type foo = private int
   type bar = private int
   let foo = "foo"
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -190,7 +190,7 @@ let bar : M.bar M.t =
   |> (fun t -> (t :> int Coerce.pos))
   |> Coerce.pn
   |> (fun t -> (t :> M.bar Coerce.neg))
-  |> Coerce.n
+  |> Coerce.n ;;
 [%%expect.error {|
 File "_", line 6, characters 5-11:
 Error: Unbound module Coerce
@@ -228,7 +228,7 @@ Error: Signature mismatch:
        File "<phrase_30>", line 1, characters 2-27: Expected declaration
        File "<phrase_30>", line 5, characters 2-21: Actual declaration
 |}]
-let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj
+let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
 [%%expect.error {|
 File "_", line 1, characters 56-59:
 Error: Unbound module Bad

@@ -7,12 +7,14 @@
 
 let use_portable (_ : (_ : value & value) @ portable) = ()
 let use_uncontended (_ : (_ : value & value) @ uncontended) = ()
+
 [%%expect.type {|
 val use_uncontended : ('a : value & value). 'a -> unit
 |}]
 
 let f (x : #( (int -> int) list * int ref list ) @ nonportable contended) =
   use_portable x
+
 [%%expect.error {|
 File "_", line 1, characters 15-16:
 Error: This value is nonportable but is expected to be portable.
@@ -22,6 +24,7 @@ Error: This value is nonportable but is expected to be portable.
 
 let f (x : #( (int -> int) list * int ref list ) @ nonportable contended) =
   use_uncontended x
+
 [%%expect.error {|
 File "_", line 1, characters 18-19:
 Error: This value is contended but is expected to be uncontended.
@@ -32,6 +35,7 @@ Error: This value is contended but is expected to be uncontended.
 let f (x : #( unit list * string list ) @ nonportable contended) =
   use_portable x;
   use_uncontended x
+
 [%%expect.type {|
 val f : #(unit list * string list) @ contended -> unit
 |}]

@@ -12,12 +12,12 @@ end;;
 
 module M = F(struct type t end);;
 
-module type S = module type of M
+module type S = module type of M;;
 [%%expect.type {|
 module type S = sig type x type y type t = E of x type u = t = E of y end
 |}]
 
-module rec M1 : S with type x = int and type y = bool = M1
+module rec M1 : S with type x = int and type y = bool = M1;;
 [%%expect.error {|
 File "_", line 1, characters 0-58:
 Error: This variant or record definition does not match that of type M1.t
@@ -38,7 +38,7 @@ File "_", line 1, characters 28-30:
 Error: Unbound module M1
 |}];;
 
-bool_of_int 3
+bool_of_int 3;;
 [%%expect.error {|
 File "_", line 1, characters 0-11:
 Error: Unbound value bool_of_int
@@ -54,7 +54,7 @@ type t = E of (x,x) eq
 type u = t = E of (x,y) eq
 end;;
 module M = F(struct type t let compare = compare end);;
-module type S = module type of M
+module type S = module type of M;;
 [%%expect.type {|
 module type S =
   sig type x and y type t = E of (x, x) eq type u = t = E of (x, y) eq end
@@ -76,7 +76,7 @@ File "_", line 1, characters 12-14:
 Error: Unbound module M1
 |}];;
 let cast : type a b. (a,b) eq -> a -> b = fun Eq x -> x;;
-cast eq 3
+cast eq 3;;
 [%%expect.error {|
 File "_", line 1, characters 5-7:
 Error: Unbound value eq

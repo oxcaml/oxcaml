@@ -92,6 +92,7 @@ end
 class type cla = object
     method m : string
 end
+
 [%%expect.type {|
 class type cla = object method m : string end
 |}]

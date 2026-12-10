@@ -438,6 +438,7 @@ let foo (t : ('a : immutable_data) t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -462,6 +463,7 @@ let foo (t : _ t @ nonportable contended once) =
   use_portable t;
   use_uncontended t;
   use_many t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -509,10 +511,12 @@ let () =
   cross_many t;
   cross_portable t;
   cross_contended t
+
 [%%expect.type {|
 |}]
 
 let () = cross_global t
+
 [%%expect.error {|
 File "_", line 1, characters 22-23:
 Error: The value t has type t but an expression was expected of type
@@ -540,6 +544,7 @@ let () =
 let () =
   cross_contended func;
   cross_nonnull func
+(* CR layouts v2.8: fix in principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -591,6 +596,7 @@ type t_test = int t require_contended
 type t_test = (unit -> unit) t require_contended
 type ('a : value mod contended) t_test = 'a t require_contended
 type 'a t_test = 'a t require_nonnull
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -720,6 +726,7 @@ module M : sig
 end = struct
   type t = { x : int; y : string }
 end
+
 [%%expect.type {|
 |}]
 
@@ -728,6 +735,7 @@ module M : sig
 end = struct
   type t = { mutable x : int; y : string }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -754,6 +762,7 @@ module M : sig
 end = struct
   type t = { x : int ref; y : string }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -780,6 +789,7 @@ module M : sig
 end = struct
   type 'a t = { x : 'a; y : string }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -806,6 +816,7 @@ module M : sig
 end = struct
   type 'a t = { x : int; y : string }
 end
+
 [%%expect.type {|
 |}]
 

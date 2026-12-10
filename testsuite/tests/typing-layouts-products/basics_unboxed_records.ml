@@ -72,7 +72,7 @@ let unboxed_product = #{ f = #3.14; i = 0 }
 |}]
 
 ;;
-#{ f = #3.14; i = 0}
+#{ f = #3.14; i = 0};;
 [%%expect.type {|
 |}]
 
@@ -120,7 +120,7 @@ let oa = #{ v = 42 }
 |}]
 
 ;;
-#{ i1 = 1 }
+#{ i1 = 1 };;
 [%%expect.type {|
 |}]
 
@@ -376,7 +376,7 @@ let f (x : < m: 'a. ([< `Foo of int & float] as 'a) -> unit>)
          : < m: 'a. ([< `Foo of int & float] as 'a) -> unit> = x;;
 
 type t = #{ x : 'a. ([< `Foo of int & float ] as 'a) -> unit };;
-let f t = #{ x = t.#x }
+let f t = #{ x = t.#x };;
 [%%expect.type {|
 |}]
 
@@ -570,7 +570,7 @@ module M : sig
   type t = private #{ x : int; y : bool }
 end = struct
   type t = #{ x : int; y : bool }
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -578,7 +578,7 @@ module M : sig
   type t = #{ x : int; y : bool }
 end = struct
   type t = private #{ x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -602,7 +602,7 @@ module M : sig
   type t = #{ x : int }
 end = struct
   type t = private #{ x : int; y : bool }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -625,7 +625,7 @@ module M : sig
   type t = #{ x : int; y : bool }
 end = struct
   type t = private #{ x : int }
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -831,6 +831,7 @@ Error: The layout of type b is value non_pointer & value non_pointer
 |}]
 
 type q : any mod portable = #{ x : int -> int; y : int -> q }
+
 [%%expect.error {|
 File "_", line 1, characters 0-61:
 Error: This type definition does not satisfy its kind annotation

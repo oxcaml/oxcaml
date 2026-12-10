@@ -4,12 +4,12 @@
 
 module F(X : sig type t end) = struct
   let f (_ : X.t) = ()
-end
+end;;
 [%%expect.type {|
 module F : functor (X : sig type t end) -> sig val f : X.t -> unit end
 |}]
 
-module M = F(struct type t = T end)
+module M = F(struct type t = T end);;
 [%%expect.error {|
 File "_", line 1, characters 11-35:
 Error: This functor has type
@@ -28,6 +28,7 @@ module M (X : sig type 'a t constraint 'a = float end) = struct
 end
 
 module N = M (struct type 'a t = int constraint 'a = float end)
+
 [%%expect.type {|
 module N : sig module type S = sig type t = float val foo : int end end
 |}]
@@ -54,6 +55,7 @@ module M :
 module Avoidance_fail = (functor (Y:sig type t end) -> struct
              module type A = sig type u = Y.t end
            end)(struct type t end)
+
 [%%expect.error {|
 File "_", lines 1-2, characters 24-34:
 Error: This functor has type

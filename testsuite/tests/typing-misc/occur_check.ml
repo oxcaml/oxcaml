@@ -5,7 +5,7 @@
 (* PR#5907 *)
 
 type 'a t = 'a;;
-let f (g : 'a list -> 'a t -> 'a) s = g s s
+let f (g : 'a list -> 'a t -> 'a) s = g s s;;
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: The value s has type 'a list but an expression was expected of type
@@ -15,7 +15,7 @@ Error: The value s has type 'a list but an expression was expected of type
 [%%expect.type {|
 |}];;
 
-let f (g : 'a * 'b -> 'a t -> 'a) s = g s s
+let f (g : 'a * 'b -> 'a t -> 'a) s = g s s;;
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: The value s has type 'a * 'b but an expression was expected of type
@@ -39,7 +39,7 @@ end = struct
 
   let empty () = ()
   let cons x xs () = ()
-end
+end;;
 [%%expect.type {|
 module Seq :
   sig
@@ -54,6 +54,11 @@ type 'a t = T of 'a;;
 let wrong_to_seq (xt : 'a t) : 'a Seq.t =
   let T x = xt in
   Seq.cons Seq.empty x
+;;
+(* Note: the current behavior of this function is believed to be
+   a bug, in the sense that it creates an equi-recursive type even in
+   absence of the -rectypes flag. On the other hand, it does not fail
+   with the Ctype.Escape exception, as it did from 4.13 to 5.1. *)
 [%%expect.error {|
 File "_", line 2, characters 21-22:
 Error: The value x has type 'a Seq.t = unit -> 'a Seq.node
@@ -64,7 +69,7 @@ Error: The value x has type 'a Seq.t = unit -> 'a Seq.node
 [%%expect.type {|
 |}];;
 
-let strange x = Seq.[cons x empty; cons empty x]
+let strange x = Seq.[cons x empty; cons empty x];;
 [%%expect.error {|
 File "_", line 1, characters 35-47:
 Error: This expression has type 'a Seq.t Seq.t = unit -> 'a Seq.t Seq.node

@@ -30,6 +30,7 @@ type ('a : bits64) t3' = 'a iarray
 type ('a : word) t4' = 'a iarray
 type ('a : any mod separable) t5' = 'a iarray
 type ('a : float32) t6' = 'a iarray
+
 [%%expect.type {|
 type ('a : float32) t6' = 'a iarray
 |}];;
@@ -89,6 +90,7 @@ val f : float# iarray -> int
 
 external get : float# iarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# iarray) = get x 0
+
 [%%expect.type {|
 val d : float# iarray -> float
 |}];;
@@ -97,6 +99,7 @@ val d : float# iarray -> float
 (* [Obj.magic] can bypass the error but this should be discouraged *)
 external get : floatarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# iarray) = get (Obj.magic x : floatarray) 0
+
 [%%expect.type {|
 val d : float# iarray -> float
 |}];;
@@ -105,30 +108,35 @@ external get :
   ('a : any mod separable). 'a iarray -> int -> float = "%floatarray_safe_get"
   [@@layout_poly]
 let d (x : 'a iarray) = get x 0
+
 [%%expect.type {|
 val d : 'a iarray -> float
 |}];;
 
 external get : int32_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : int32_u iarray) = get x 0
+
 [%%expect.type {|
 val d : int32_u iarray -> float
 |}];;
 
 external get : int64_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : int64_u iarray) = get x 0
+
 [%%expect.type {|
 val d : int64_u iarray -> float
 |}];;
 
 external get : nativeint_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : nativeint_u iarray) = get x 0
+
 [%%expect.type {|
 val d : nativeint_u iarray -> float
 |}];;
 
 external get : float32_u iarray -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u iarray) = get x 0
+
 [%%expect.error {|
 File "_", line 1, characters 31-38:
 Error: Floatarray primitives can't be used on arrays containing
@@ -148,6 +156,7 @@ let f2 (x : int32_u iarray) = get x 0
 let f3 (x : int64_u iarray) = get x 0
 let f4 (x : nativeint_u iarray) = get x 0
 let f5 (x : float32_u iarray) = get x 0
+
 [%%expect.type {|
 val f5 : float32_u iarray -> float32_u
 |}];;
@@ -169,6 +178,7 @@ module M6_1 = struct
   let _ = assert (Stdlib_upstream_compatible.Int64_u.equal
                     #42L (get_third [: #0L; #1L; #42L :]))
 end
+
 [%%expect.error {|
 File "_", line 8, characters 18-44:
 Error: Unbound module Stdlib_upstream_compatible
@@ -187,6 +197,7 @@ module M6_2 = struct
   let f1 idx : float# = get arr idx
   let f2 idx : int32_u = get arr idx
 end
+
 [%%expect.error {|
 File "_", line 9, characters 29-32:
 Error: The value arr has type 'a iarray
@@ -206,7 +217,7 @@ Error: The value arr has type 'a iarray
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0 in
-  ()
+  ();;
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -225,7 +236,8 @@ Error: This constant has type float# but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42l in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -244,7 +256,8 @@ Error: This constant has type int32_u but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42L in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -263,7 +276,8 @@ Error: This constant has type int64_u but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42n in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.
@@ -282,7 +296,8 @@ Error: This constant has type nativeint_u
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0s in
-  ()
+  ();;
+
 [%%expect.warn {|
 File "_", line 1, characters 26-27:
 Warning 26 [unused-var]: unused variable x.

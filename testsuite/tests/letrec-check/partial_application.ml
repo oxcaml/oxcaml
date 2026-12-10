@@ -2,13 +2,13 @@
  oxpect;
 *)
 
-let f ~x:_ ~y:_ ~z:_ = ()
+let f ~x:_ ~y:_ ~z:_ = ();;
 [%%expect.type {|
 val f : x:'a -> y:'b -> z:'c -> unit
 |}];;
 
 (* Passing self immediately: forbidden *)
-let rec x = f ~x
+let rec x = f ~x;;
 [%%expect.error {|
 File "_", line 1, characters 12-16:
 Error: This kind of expression is not allowed as right-hand side of let rec
@@ -17,13 +17,13 @@ Error: This kind of expression is not allowed as right-hand side of let rec
 |}];;
 
 (* Passing self after an omitted argument: allowed *)
-let rec y = f ~y
+let rec y = f ~y;;
 [%%expect.type {|
 val y : x:'a -> z:'b -> unit
 |}];;
 
 (* Passing self immediately: forbidden even if other arguments are omitted *)
-let rec x = f ~x ~z:0
+let rec x = f ~x ~z:0;;
 [%%expect.error {|
 File "_", line 1, characters 12-21:
 Error: This kind of expression is not allowed as right-hand side of let rec
@@ -33,7 +33,7 @@ Error: This kind of expression is not allowed as right-hand side of let rec
 
 (* Calling self: allowed if the first argument is omitted *)
 let g ~omitted ~given = fun ~given:_ -> given ~omitted
-let rec f : omitted:_ -> given:_ -> _ = g ~given:(f ~given:0)
+let rec f : omitted:_ -> given:_ -> _ = g ~given:(f ~given:0);;
 [%%expect.type {|
 val f : omitted:'a -> given:int -> 'b
 |}];;
@@ -41,7 +41,7 @@ val f : omitted:'a -> given:int -> 'b
 (* Calling self: forbidden if the first argument is passed *)
 let g ~omitted_g ~given = fun ~omitted_f:_ ~given:_ -> given ~omitted_f:()
 let rec f : omitted_g:_ -> omitted_f:_ -> given:_ -> _ =
-  g ~given:(f ~omitted_g:() ~given:0)
+  g ~given:(f ~omitted_g:() ~given:0);;
 [%%expect.error {|
 File "_", line 1, characters 2-37:
 Error: This kind of expression is not allowed as right-hand side of let rec

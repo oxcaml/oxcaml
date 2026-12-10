@@ -14,7 +14,7 @@
 
 (* Basic syntax: float# is an unboxed float. *)
 type t = float#;;
-let f (_ : float#) = ()
+let f (_ : float#) = ();;
 [%%expect.type {|
 val f : float# -> unit
 |}];;
@@ -23,22 +23,22 @@ val f : float# -> unit
    even though many of the rest of the tests in this file are concerned with
    classes.
 *)
-type t = float# list
+type t = float# list;;
 [%%expect.type {|
 type t = float# list
 |}];;
 
-let f (_ : float# list) = ()
+let f (_ : float# list) = ();;
 [%%expect.type {|
 val f : float# list -> unit
 |}];;
 
-type t = C of float# list
+type t = C of float# list;;
 [%%expect.type {|
 type t = C of float# list
 |}];;
 
-type t = C : float# list -> t
+type t = C : float# list -> t;;
 [%%expect.type {|
 type t = C : float# list -> t
 |}];;
@@ -48,12 +48,12 @@ type t = C : float# list -> t
 *)
 class ['a] c = object(self)
   method x :'a = assert false
-end
+end;;
 [%%expect.type {|
 class ['a] c : object method x : 'a end
 |}];;
 
-type t = float#c
+type t = float#c;;
 [%%expect.error {|
 File "_", line 1, characters 9-15:
 Error: This type float# should be an instance of type ('a : value)
@@ -65,7 +65,7 @@ Error: This type float# should be an instance of type ('a : value)
 [%%expect.type {|
 |}];;
 
-let f (_ : float#c) = ()
+let f (_ : float#c) = ();;
 [%%expect.error {|
 File "_", line 1, characters 11-17:
 Error: This type float# should be an instance of type ('a : value)
@@ -77,7 +77,7 @@ Error: This type float# should be an instance of type ('a : value)
 [%%expect.type {|
 |}];;
 
-type t = C of float#c
+type t = C of float#c;;
 [%%expect.error {|
 File "_", line 1, characters 14-20:
 Error: This type float# should be an instance of type ('a : value)
@@ -89,7 +89,7 @@ Error: This type float# should be an instance of type ('a : value)
 [%%expect.type {|
 |}];;
 
-type t = C : float#c -> t
+type t = C : float#c -> t;;
 [%%expect.error {|
 File "_", line 1, characters 13-19:
 Error: This type float# should be an instance of type ('a : value)
@@ -104,7 +104,7 @@ Error: This type float# should be an instance of type ('a : value)
 (* Syntax: float# c
    Interpreted as type application of [c] to [float#].
 *)
-type t = float# c
+type t = float# c;;
 [%%expect.error {|
 File "_", line 1, characters 9-15:
 Error: This type float# should be an instance of type ('a : value)
@@ -116,7 +116,7 @@ Error: This type float# should be an instance of type ('a : value)
 [%%expect.type {|
 |}];;
 
-let f (_ : float# c) = ()
+let f (_ : float# c) = ();;
 [%%expect.error {|
 File "_", line 1, characters 11-17:
 Error: This type float# should be an instance of type ('a : value)
@@ -128,7 +128,7 @@ Error: This type float# should be an instance of type ('a : value)
 [%%expect.type {|
 |}];;
 
-type t = C of float# c
+type t = C of float# c;;
 [%%expect.error {|
 File "_", line 1, characters 14-20:
 Error: This type float# should be an instance of type ('a : value)
@@ -140,7 +140,7 @@ Error: This type float# should be an instance of type ('a : value)
 [%%expect.type {|
 |}];;
 
-type t = C : float# c -> t
+type t = C : float# c -> t;;
 [%%expect.error {|
 File "_", line 1, characters 13-19:
 Error: This type float# should be an instance of type ('a : value)
@@ -159,7 +159,7 @@ Error: This type float# should be an instance of type ('a : value)
    so we need to name it with [as] to get some examples to
    typecheck.
 *)
-type t = float #c
+type t = float #c;;
 [%%expect.error {|
 File "_", line 1, characters 0-17:
 Error: A type variable is unbound in this type declaration.
@@ -167,7 +167,7 @@ Error: A type variable is unbound in this type declaration.
 |}]
 [%%expect.type {|
 |}];;
-type t = C of float #c
+type t = C of float #c;;
 [%%expect.error {|
 File "_", line 1, characters 0-22:
 Error: A type variable is unbound in this type declaration.
@@ -178,7 +178,7 @@ Error: A type variable is unbound in this type declaration.
 type 'a t = (float #c as 'a);;
 let f (_ : float #c) = ();;
 type 'a t = C of (float #c as 'a);;
-type t = C : float #c -> t
+type t = C : float #c -> t;;
 [%%expect.type {|
 type t = C : float #c -> t
 |}];;
@@ -191,7 +191,7 @@ type t = C : float #c -> t
    typecheck.
 *)
 
-type t = float # c
+type t = float # c;;
 [%%expect.error {|
 File "_", line 1, characters 0-18:
 Error: A type variable is unbound in this type declaration.
@@ -199,7 +199,7 @@ Error: A type variable is unbound in this type declaration.
 |}]
 [%%expect.type {|
 |}];;
-type t = C of float # c
+type t = C of float # c;;
 [%%expect.error {|
 File "_", line 1, characters 0-23:
 Error: A type variable is unbound in this type declaration.
@@ -211,7 +211,7 @@ Error: A type variable is unbound in this type declaration.
 type 'a t = (float # c as 'a);;
 let f (_ : float # c) = ();;
 type 'a t = C of (float # c as 'a);;
-type t = C : float # c -> t
+type t = C : float # c -> t;;
 [%%expect.type {|
 type t = C : float #c -> t
 |}];;
@@ -219,7 +219,7 @@ type t = C : float #c -> t
 (***************************)
 (* Type application: it's a type error, not a parse error. *)
 
-type t = int float#
+type t = int float#;;
 [%%expect.error {|
 File "_", line 1, characters 9-19:
 Error: The type constructor float# expects 0 argument(s),
@@ -228,7 +228,7 @@ Error: The type constructor float# expects 0 argument(s),
 [%%expect.type {|
 |}];;
 
-type t = (int, int) float#
+type t = (int, int) float#;;
 [%%expect.error {|
 File "_", line 1, characters 9-26:
 Error: The type constructor float# expects 0 argument(s),
@@ -239,7 +239,7 @@ Error: The type constructor float# expects 0 argument(s),
 
 (*******************)
 (* Hint for #float *)
-type t = #float
+type t = #float;;
 [%%expect.error {|
 File "_", line 1, characters 9-15:
 Error: float isn't a class type. Did you mean the unboxed type float#?

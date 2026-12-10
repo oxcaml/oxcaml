@@ -11,7 +11,7 @@ end = struct
     method foo self = ()
     method bar T = self#foo self
   end
-end
+end;;
 [%%expect.type {|
 module M : sig type free = < bar : t -> unit; foo : free -> unit > end
 |}]

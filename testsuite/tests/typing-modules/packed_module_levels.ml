@@ -16,6 +16,7 @@ let repack (type q) (x : q packed) : q modu =
     let module M = (val p) in
     let Refl = eq in
     (module M)
+
 [%%expect.type {|
 val repack : 'q packed -> 'q modu
 |}]
@@ -30,6 +31,7 @@ let f (type foo) (intish : (foo, int) equ) =
   let Refl = intish in
   let module C : sig type t = int end = M in
   ()
+
 [%%expect.type {|
 val f : ('foo, int) equ -> unit
 |}]

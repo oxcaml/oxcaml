@@ -24,7 +24,7 @@ Error: The value x has type [ `A | `B ]
 (* Some more examples involving polymorphic methods
    and polymorphic variants *)
 
-let f (x : < m : 'a. <n : 'r. ([< `A of 'a] as 'r) -> 'c > > as 'c) = x#m
+let f (x : < m : 'a. <n : 'r. ([< `A of 'a] as 'r) -> 'c > > as 'c) = x#m;;
 [%%expect.type {|
 |}]
 
@@ -33,7 +33,7 @@ let o =
     method m : 'a. < n : 'r. ([< `A of 'a] as 'r) -> 's > =
       object method n : 'r. ([< `A of _] as 'r) -> 's = fun _ -> self end
   end;;
-let x = f o
+let x = f o;;
 [%%expect.error {|
 File "_", line 1, characters 4-5:
 Error: The type of this expression,
@@ -47,20 +47,20 @@ Error: The type of this expression,
 |}]
 
 let g1 (x : < m : 'a. <n : 'r. ([< `A of 'a * 'c] as 'r) -> unit > as 'c >) =
-  x#m
+  x#m;;
 [%%expect.type {|
 |}]
 
 let g2 (x : < m : 'a. <n : 'r. ([< `A of 'a * 'c] as 'r) -> unit > > as 'c) =
-  x#m
+  x#m;;
 [%%expect.type {|
 |}]
 
-let g3 (x : < m : 'a. (< n : 'b. [< `A of 'a] as 'b > as 'c) * 'c >) = x#m
+let g3 (x : < m : 'a. (< n : 'b. [< `A of 'a] as 'b > as 'c) * 'c >) = x#m;;
 [%%expect.type {|
 |}]
 
-let g (x : < m : 'a 'b. <n : ([< `A of 'a ] as 'b) -> 'c > > as 'c) = x#m
+let g (x : < m : 'a 'b. <n : ([< `A of 'a ] as 'b) -> 'c > > as 'c) = x#m;;
 [%%expect.type {|
 |}]
 
@@ -69,19 +69,19 @@ let o =
     method m : 'a 'b. < n : ([< `A of 'a] as 'b) -> 's > =
       object method n _ = self end
   end;;
-let y = g o
+let y = g o;;
 [%%expect.type {|
 |}]
 
 (* Since the row variable is implicitly bound, 'a and 'b don't leak *)
 
-let h (x : < m : 'a. <n : 'b. [< `A of 'a * 'b * 'c] > > as 'c) = x#m
+let h (x : < m : 'a. <n : 'b. [< `A of 'a * 'b * 'c] > > as 'c) = x#m;;
 [%%expect.type {|
 |}]
 
 (* Since the row variable is implicitly bound, 'a doesn't leak *)
 
-let j (x : < m : 'a. <n : 'b. [< `A of 'a ] -> 'c > > as 'c) = x#m
+let j (x : < m : 'a. <n : 'b. [< `A of 'a ] -> 'c > > as 'c) = x#m;;
 [%%expect.type {|
 |}]
 
@@ -89,6 +89,6 @@ let o =
   object (self : 'b)
     method m : 'a. < n : [< `A of 'a] -> 'b > =
       object method n _ = self end
-  end
+  end;;
 [%%expect.type {|
 |}]

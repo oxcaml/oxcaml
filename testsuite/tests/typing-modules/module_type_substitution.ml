@@ -112,6 +112,7 @@ module type r = sig module M : base end
 
 module type r =
   u with module type t := base
+
 [%%expect.error {|
 File "_", line 1, characters 2-30:
 Error: In this with constraint, the new definition of t
@@ -259,6 +260,7 @@ module type fcm_path = sig
   val x_sY: (module t_Ys)
   val x_sFF : (module t_FF)
 end
+
 [%%expect.type {|
 module type fcm_path =
   sig

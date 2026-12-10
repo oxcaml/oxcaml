@@ -66,6 +66,7 @@ type t7 : value & bits64 & immediate
 type t7a = t7 array
 type t8 : immediate & bits64 & value
 type t8a = t8 array
+
 [%%expect.type {|
 type t8a = t8 array
 |}]

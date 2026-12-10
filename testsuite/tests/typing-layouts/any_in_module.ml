@@ -696,6 +696,6 @@ end = struct
   let () = saved := E false
 end
 
-let _ = !saved
+let _ = !saved;;
 [%%expect.type {|
 |}]

@@ -2,7 +2,7 @@
  oxpect;
 *)
 
-type (_, _) eq = Refl : ('a, 'a) eq
+type (_, _) eq = Refl : ('a, 'a) eq;;
 [%%expect.type {|
 |}]
 
@@ -20,7 +20,7 @@ end;;
 let cast_type_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
-  (module M)
+  (module M);;
 [%%expect.type {|
 |}]
 
@@ -49,7 +49,7 @@ end;;
 let cast_value_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
-  (module M)
+  (module M);;
 [%%expect.type {|
 |}]
 
@@ -72,7 +72,7 @@ end;;
 let cast_value_under_manifest_equality (type t) (module M : S' with type t = t)
     : (module S with type t = t) =
   let Refl = M.eq in
-  (module M)
+  (module M);;
 [%%expect.type {|
 |}]
 
@@ -93,7 +93,7 @@ end;;
 let cast_constructor_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
-  (module M)
+  (module M);;
 [%%expect.type {|
 |}]
 
@@ -116,7 +116,7 @@ end;;
 let cast_extension_constructor_under_equality (type t)
     (module M : S' with type t = t) : (module S with type t = t) =
   let Refl = M.eq in
-  (module M)
+  (module M);;
 [%%expect.type {|
 |}]
 
@@ -137,7 +137,7 @@ end;;
 let cast_record_under_equality (type t) (module M : S' with type t = t) :
     (module S with type t = t) =
   let Refl = M.eq in
-  (module M)
+  (module M);;
 [%%expect.type {|
 |}]
 
@@ -315,12 +315,12 @@ let get (type a) : a t -> (module S with type t = a)  = fun index ->
 (* Both should fail *)
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
   let module M = struct let g = g end in
-  let Refl = w1 in let Refl = w2 in M.g 3
+  let Refl = w1 in let Refl = w2 in M.g 3;;
 [%%expect.type {|
 |}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
    let module M = struct let g = g end in
-   let Refl = w2 in let Refl = w1 in M.g 3
+   let Refl = w2 in let Refl = w1 in M.g 3;;
 [%%expect.type {|
 |}]
 
@@ -346,12 +346,12 @@ let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq)
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
   let Refl = w1 in let Refl = w2 in
   let module M = struct let res = g 3 end in
-  M.res
+  M.res;;
 [%%expect.type {|
 |}]
 let f (type a b) (w1 : (a, b -> b) eq) (w2 : (a, int -> int) eq) (g : a) =
    let Refl = w2 in let Refl = w1 in
    let module M = struct let res = g 3 end in
-   M.res
+   M.res;;
 [%%expect.type {|
 |}]

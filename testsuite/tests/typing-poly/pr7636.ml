@@ -30,7 +30,7 @@ module M' :
 |}]
 
 type 'a t = int
-let test : 'a. int -> 'a t = fun i -> i
+let test : 'a. int -> 'a t = fun i -> i;;
 [%%expect.type {|
 val test : int -> int
 |}]

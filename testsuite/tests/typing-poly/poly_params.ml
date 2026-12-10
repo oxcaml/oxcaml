@@ -385,24 +385,28 @@ val foo : p1 -> p2
    parameters. *)
 
 type ('a, 'b) eq = Eq : ('a, 'a) eq
+
 [%%expect.type {|
 type ('a, 'b) eq = Eq : ('a, 'a) eq
 |}];;
 
 let test_gadt1 (type b c) ~(run : 'a. 'a -> b -> b) (Eq : (b, c) eq) (b : b) : c =
   run () b
+
 [%%expect.type {|
 val test_gadt1 : run:('a. 'a -> 'b -> 'b) -> ('b, 'c) eq -> 'b -> 'c
 |}];;
 
 let test_gadt2 : type b c. run:('a. 'a -> b -> b) -> (b, c) eq -> b -> c =
   fun ~run Eq b -> run () b
+
 [%%expect.type {|
 val test_gadt2 : run:('a. 'a -> 'b -> 'b) -> ('b, 'c) eq -> 'b -> 'c
 |}];;
 
 let test_gadt_expected_fail : type a. ?eq:(a, int -> int) eq -> ('b. 'b -> 'b) -> a =
   fun ?eq:(Eq : (a, int -> int) eq = assert false) id x -> id x
+
 [%%expect.error {|
 File "_", line 1, characters 2-63:
 Error: The syntactic arity of the function doesn't match the type constraint:

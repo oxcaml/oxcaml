@@ -17,7 +17,7 @@ end = struct
   let comp = Eq
 end;;
 
-match M.comp with | Diff -> false
+match M.comp with | Diff -> false;;
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_3>", 0, 0)
 [Process exit 2]
@@ -41,7 +41,7 @@ end = struct
   let comp = Eq
 end;;
 
-match M.comp with | Diff -> false
+match M.comp with | Diff -> false;;
 [%%expect.warn {|
 File "_", line 1, characters 0-33:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

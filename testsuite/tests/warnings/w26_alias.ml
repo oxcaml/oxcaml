@@ -7,6 +7,7 @@ type t =
   }
 
 let sum ({ x; y } as t) = x + y
+
 [%%expect.warn {|
 File "_", line 1, characters 21-22:
 Warning 26 [unused-var]: unused variable t.

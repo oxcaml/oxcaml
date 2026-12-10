@@ -27,7 +27,8 @@ let example6 : type a. a wrapPoly -> (a -> int) =
   fun w  ->
     match w with
     | WrapPoly ATag -> intA
-    | WrapPoly _ -> intA
+    | WrapPoly _ -> intA (* This should not be allowed *)
+;;
 [%%expect.error {|
 File "_", line 3, characters 23-27:
 Error: The value intA has type [< `TagA of 'a ] -> 'a
@@ -39,7 +40,8 @@ Error: The value intA has type [< `TagA of 'a ] -> 'a
 [%%expect.type {|
 |}];;
 
-let _ =  example6 (WrapPoly AandBTags) `TagB
+let _ =  example6 (WrapPoly AandBTags) `TagB (* This causes a seg fault *)
+;;
 [%%expect.error {|
 File "_", line 1, characters 9-17:
 Error: Unbound value example6

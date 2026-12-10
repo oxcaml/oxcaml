@@ -6,12 +6,14 @@
    narrow the existential's declared kind. *)
 
 type packed = Packed : ('a : value_or_null). 'a -> packed
+
 [%%expect.type {|
 |}]
 
 (* Matching the declared kind exactly is fine. *)
 
 let h (Packed (type (a : value_or_null)) (x : a)) = ()
+
 [%%expect.type {|
 |}]
 
@@ -42,6 +44,7 @@ Error: The layout of a is value_or_null
    constructor that is also unsound, and is rejected the same way. *)
 
 let k (Packed (type a) (x : a)) = ()
+
 [%%expect.error {|
 File "_", line 1, characters 20-21:
 Error: The layout of a is value_or_null
@@ -57,6 +60,7 @@ Error: The layout of a is value_or_null
 type packed_val = Packed_val : 'a. 'a -> packed_val
 
 let m (Packed_val (type a) (x : a)) = ()
+
 [%%expect.type {|
 |}]
 

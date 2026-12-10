@@ -76,7 +76,7 @@ let unboxed_cycle =
 (* The below is adapted from [testsuite/tests/letrec-check/unboxed.ml]. *)
 
 type t = #{x: int64}
-let rec x = #{x = y} and y = 3L
+let rec x = #{x = y} and y = 3L;;
 [%%expect.error {|
 File "_", line 1, characters 12-20:
 Error: This kind of expression is not allowed as right-hand side of let rec
@@ -85,7 +85,7 @@ Error: This kind of expression is not allowed as right-hand side of let rec
 |}];;
 
 type t = {x: int64}
-let rec x = #{x = y} and y = 3L
+let rec x = #{x = y} and y = 3L;;
 [%%expect.error {|
 File "_", line 1, characters 12-20:
 Error: This kind of expression is not allowed as right-hand side of let rec
@@ -103,7 +103,7 @@ let rec a =
     (if Sys.opaque_identity true then
        X a
      else
-       Y)}
+       Y)};;
 [%%expect.type {|
 |}];;
 
@@ -123,7 +123,7 @@ let rec a =
     (if Sys.opaque_identity true then
        X a
      else
-       Y)}
+       Y)};;
 [%%expect.error {|
 File "_", lines 1-5, characters 2-10:
 Error: This kind of expression is not allowed as right-hand side of let rec
@@ -139,7 +139,7 @@ let rec a =
     (if Sys.opaque_identity true then
        X a
      else
-       Y)}
+       Y)};;
 [%%expect.error {|
 File "_", lines 1-5, characters 2-10:
 Error: This kind of expression is not allowed as right-hand side of let rec

@@ -16,6 +16,7 @@
 exception Nonportable of (unit -> unit)
 exception Portable of unit
 exception Portable' of (unit -> unit) @@ portable
+
 [%%expect.type {|
 exception Portable' of (unit -> unit) @@ portable
 |}]
@@ -374,6 +375,7 @@ let x : t = Foo 42
 
 let (foo @ portable) () =
     ignore (x : _ @ portable)
+
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: This value is contended
@@ -399,6 +401,7 @@ let make_s : (unit -> (module S)) Modes.Portable.t =
     end
     in
     { portable = fun () -> (module M : S) }
+
 [%%expect.type {|
 val make_s : (unit -> (module S)) Modes.Portable.t
 |}]
@@ -406,6 +409,7 @@ val make_s : (unit -> (module S)) Modes.Portable.t
 let (foo @ portable) () =
     let module M = (val make_s.portable ()) in
     raise (M.Exn (ref "foo"))
+
 [%%expect.type {|
 val foo : unit -> 'a
 |}]
@@ -415,11 +419,13 @@ let (bar @ portable) f =
     try f () with
     | M.Exn r -> !r
     | _ -> "other exception"
+
 [%%expect.type {|
 val bar : (unit -> string) -> string
 |}]
 
 let _ = bar foo
+
 [%%expect.type {|
 - : string
 |}]
@@ -439,6 +445,7 @@ end = struct
     | R r -> r
     | _ -> assert false
 end
+
 [%%expect.error {|
 File "_", lines 3-8, characters 6-3:
 Error: Signature mismatch:

@@ -13,11 +13,11 @@ module N : sig type t = private M.t val eq : (t, M.t) eq end =
   there is no problem, this will type check.
 *)
 
-let f x = match N.eq with Refl -> (x : N.t :> M.t)
+let f x = match N.eq with Refl -> (x : N.t :> M.t);;
 [%%expect.type {|
 val f : N.t -> M.t
 |}]
-let f x = match N.eq with Refl -> (x : M.t :> N.t)
+let f x = match N.eq with Refl -> (x : M.t :> N.t);;
 [%%expect.error {|
 File "_", line 1, characters 34-50:
 Error: Type M.t is not a subtype of N.t

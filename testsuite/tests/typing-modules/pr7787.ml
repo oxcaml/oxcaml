@@ -17,7 +17,7 @@ module T = struct
   module N = struct
     let foo x = x + 3
   end
-end
+end;;
 [%%expect.type {|
 module T : sig module N : sig val foo : int -> int end end
 |}]
@@ -31,7 +31,7 @@ and T2 : sig
   include module type of struct include T end
 end = struct
   include T
-end
+end;;
 [%%expect.type {|
 module rec M : sig val go : unit -> int end
 and T2 : sig module N = T.N @@ portable end

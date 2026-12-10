@@ -3,14 +3,14 @@
 *)
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
-type empty = (int, unit) eq
+type empty = (int, unit) eq;;
 [%%expect.type {|
 type empty = (int, unit) eq
 |}]
 let f (x : ('a, empty Lazy.t) result) =
   match x with
   | Ok x -> x
-  | Error (lazy _) -> .
+  | Error (lazy _) -> .;;
 [%%expect.error {|
 File "_", line 3, characters 4-18:
 Error: This match case could not be refuted.
@@ -21,7 +21,7 @@ Error: This match case could not be refuted.
 let f (x : ('a, empty Lazy.t) result) =
   match x with
   | Ok x -> x
-  | Error (lazy Refl) -> .
+  | Error (lazy Refl) -> .;;
 [%%expect.error {|
 File "_", line 3, characters 16-20:
 Error: This pattern matches values of type (int, int) eq

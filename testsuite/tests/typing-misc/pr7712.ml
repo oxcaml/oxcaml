@@ -11,6 +11,7 @@ type 'a t = ('a, 'a) t_
 
 let f : type a. a t -> a t = function
   | Bar -> Bar
+;;
 [%%expect.type {|
 val f : 'a t -> 'a t
 |}];;

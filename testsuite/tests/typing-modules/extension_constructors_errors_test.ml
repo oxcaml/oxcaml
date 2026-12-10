@@ -4,7 +4,7 @@
 
 type t = ..;;
 
-module M : sig type t += E | F end = struct type t += E | F of int end
+module M : sig type t += E | F end = struct type t += E | F of int end;;
 [%%expect.error {|
 File "_", line 1, characters 37-70:
 Error: Signature mismatch:
@@ -27,7 +27,7 @@ Error: Signature mismatch:
 [%%expect.type {|
 |}];;
 
-module M1 : sig type t += A end = struct type t += private A end
+module M1 : sig type t += A end = struct type t += private A end;;
 [%%expect.error {|
 File "_", line 1, characters 34-64:
 Error: Signature mismatch:
@@ -46,7 +46,7 @@ Error: Signature mismatch:
 [%%expect.type {|
 |}];;
 
-module M2 : sig type t += A end = struct type t += private A | B end
+module M2 : sig type t += A end = struct type t += private A | B end;;
 [%%expect.error {|
 File "_", line 1, characters 34-68:
 Error: Signature mismatch:

@@ -4,14 +4,14 @@
 
 (* undefined labels *)
 type t = {x:int;y:int};;
-{x=3;z=2}
+{x=3;z=2};;
 [%%expect.error {|
 File "_", line 1, characters 5-6:
 Error: Unbound record field z
 |}]
 [%%expect.type {|
 |}];;
-fun {x=3;z=2} -> ()
+fun {x=3;z=2} -> ();;
 [%%expect.error {|
 File "_", line 1, characters 9-10:
 Error: Unbound record field z
@@ -20,7 +20,7 @@ Error: Unbound record field z
 |}];;
 
 (* mixed labels *)
-{x=3; contents=2}
+{x=3; contents=2};;
 [%%expect.error {|
 File "_", line 1, characters 6-14:
 Error: The record field contents belongs to the type 'a ref
@@ -31,14 +31,14 @@ Error: The record field contents belongs to the type 'a ref
 
 (* private types *)
 type u = private {mutable u:int};;
-{u=3}
+{u=3};;
 [%%expect.error {|
 File "_", line 1, characters 0-5:
 Error: Cannot create values of the private type u
 |}]
 [%%expect.type {|
 |}];;
-fun x -> x.u <- 3
+fun x -> x.u <- 3;;
 [%%expect.error {|
 File "_", line 1, characters 11-12:
 Error: Cannot assign field u of the private type u
@@ -49,19 +49,19 @@ Error: Cannot assign field u of the private type u
 (* Punning and abbreviations *)
 module M = struct
   type t = {x: int; y: int}
-end
+end;;
 [%%expect.type {|
 |}];;
 
 let f {M.x; y} = x+y;;
 let r = {M.x=1; y=2};;
-let z = f r
+let z = f r;;
 [%%expect.type {|
 |}];;
 
 (* messages *)
 type foo = { mutable y:int };;
-let f (r: int) = r.y <- 3
+let f (r: int) = r.y <- 3;;
 [%%expect.error {|
 File "_", line 1, characters 17-18:
 Error: This expression has type int but an expression was expected of type
@@ -96,7 +96,7 @@ Error: This expression has type bar but an expression was expected of type
 |}];;
 
 type foo = { x: int };;
-let r : foo = { ZZZ.x = 2 }
+let r : foo = { ZZZ.x = 2 };;
 [%%expect.error {|
 File "_", line 1, characters 16-19:
 Error: Unbound module ZZZ
@@ -104,7 +104,7 @@ Error: Unbound module ZZZ
 [%%expect.type {|
 |}];;
 
-(ZZZ.X : int option)
+(ZZZ.X : int option);;
 [%%expect.error {|
 File "_", line 1, characters 1-4:
 Error: Unbound module ZZZ
@@ -113,7 +113,7 @@ Error: Unbound module ZZZ
 |}];;
 
 (* PR#5865 *)
-let f (x : Complex.t) = x.Complex.z
+let f (x : Complex.t) = x.Complex.z;;
 [%%expect.error {|
 File "_", line 1, characters 26-35:
 Error: Unbound record field Complex.z
@@ -122,7 +122,7 @@ Error: Unbound record field Complex.z
 |}];;
 
 (* PR#6608 *)
-{ true with contents = 0 }
+{ true with contents = 0 };;
 [%%expect.error {|
 File "_", line 1, characters 0-26:
 Error: This expression has type bool which is not a record type.
@@ -132,7 +132,7 @@ Error: This expression has type bool which is not a record type.
 
 type ('a, 'b) t = { fst : 'a; snd : 'b };;
 let with_fst r fst = { r with fst };;
-with_fst { fst=""; snd="" } 2
+with_fst { fst=""; snd="" } 2;;
 [%%expect.type {|
 |}];;
 
@@ -147,7 +147,7 @@ File "_", line 1, characters 4-12:
   The value with_fst has no valid type if t/2 is shadowed.
 |}];;
 let x = { f = 12; g = 43 };;
-{x with f = "hola"}
+{x with f = "hola"};;
 [%%expect.error {|
 File "_", line 1, characters 0-19:
 Error: This expression has type string t
@@ -158,7 +158,7 @@ Error: This expression has type string t
 |}]
 
 (* PR#7696 *)
-let r = { (assert false) with contents = 1 }
+let r = { (assert false) with contents = 1 } ;;
 [%%expect.warn {|
 File "_", line 1, characters 8-44:
 Warning 23 [useless-record-with]: all the fields are explicitly listed in this record:
@@ -171,7 +171,7 @@ Warning 23 [useless-record-with]: all the fields are explicitly listed in this r
 
 type ('a,'b) def = { x:int } constraint 'b = [> `A]
 
-type arity = (int, [`A]) def = {x:int}
+type arity = (int, [`A]) def = {x:int};;
 [%%expect.error {|
 File "_", line 1, characters 0-38:
 Error: This variant or record definition does not match that of type
@@ -181,7 +181,7 @@ Error: This variant or record definition does not match that of type
 [%%expect.type {|
 |}]
 
-type ('a,'b) ct = (int,'b) def = {x:int}
+type ('a,'b) ct = (int,'b) def = {x:int};;
 [%%expect.error {|
 File "_", line 1, characters 0-40:
 Error: This variant or record definition does not match that of type
@@ -192,7 +192,7 @@ Error: This variant or record definition does not match that of type
 [%%expect.type {|
 |}]
 
-type ('a,'b) kind = ('a, 'b) def = A constraint 'b = [> `A]
+type ('a,'b) kind = ('a, 'b) def = A constraint 'b = [> `A];;
 [%%expect.error {|
 File "_", line 1, characters 0-59:
 Error: This variant or record definition does not match that of type
@@ -263,6 +263,7 @@ type t = { f1 : int ; f2 : int }
 
 let f () = { f1 = 0
         ; Coq__10.f2 = 0 }
+
 [%%expect.error {|
 File "_", line 1, characters 10-17:
 Error: Unbound module Coq__10
@@ -277,6 +278,7 @@ end
 let f () = { f1 = 0
            ; Coq__10.f2 = 0
            ; Coq__11.f3 = 0 }
+
 [%%expect.error {|
 File "_", line 1, characters 13-20:
 Error: Unbound module Coq__10

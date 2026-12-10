@@ -22,7 +22,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 - : < child : child1; previous : child1 option >
 |}]
@@ -36,7 +36,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 - : < child : unit -> child1; previous : child1 option >
 |}]
@@ -50,7 +50,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 - : < child : unit -> child1; previous : child1 option >
 |}]
@@ -66,7 +66,7 @@ let _ =
         inherit child2
       end
       in o
-  end
+  end;;
 [%%expect.type {|
 - : < child : child1; previous : child1 option >
 |}]
@@ -83,7 +83,7 @@ let _ =
         inherit child1 self
         inherit child2
       end
-  end
+  end;;
 [%%expect.type {|
 - : < child : gadt -> child1; previous : child1 option >
 |}]

@@ -2,19 +2,19 @@
  oxpect;
 *)
 
-module M = struct type t = A | B end
+module M = struct type t = A | B end;;
 [%%expect.type {|
 |}];;
 
-type 'a t = I : int t | M : M.t t
+type 'a t = I : int t | M : M.t t;;
 [%%expect.type {|
 |}];;
 
-type dyn = Sigma : 'a t * 'a -> dyn
+type dyn = Sigma : 'a t * 'a -> dyn;;
 [%%expect.type {|
 |}];;
 
-let f = function Sigma (M, A) -> ()
+let f = function Sigma (M, A) -> ();;
 [%%expect.warn {|
 File "_", line 1, characters 8-35:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -23,7 +23,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 |}];;
 
-type _ t = IntLit : int t | BoolLit : bool t
+type _ t = IntLit : int t | BoolLit : bool t;;
 [%%expect.type {|
 |}]
 
@@ -34,6 +34,7 @@ let f (type a) t (x : a) =
   match t, x with
   | IntLit, n -> n+1
   | BoolLit, b -> 1
+;;
 [%%expect.type {|
 |}]
 
@@ -42,6 +43,7 @@ let f (type a) t (x : a) =
   match t, x with
   | IntLit, n -> n+1
   | _, _ -> 1
+;;
 [%%expect.type {|
 |}]
 
@@ -52,6 +54,7 @@ let f (type a) t (x : a) =
   | BoolLit, b -> 1
   end;
   ignore  (t : a t)
+;;
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: This pattern matches values of type bool t
@@ -67,6 +70,7 @@ let f (type a) t (x : a) =
   | _, _ -> 1
   end;
   ignore  (t : a t)
+;;
 [%%expect.error {|
 File "_", line 2, characters 17-18:
 Error: The value n has type a but an expression was expected of type int
@@ -86,18 +90,18 @@ module M : sig
 end = struct
   type 'a mab = 'a ab = A | B
   type _ t = AB : unit ab t | MAB : unit mab t
-end
+end;;
 [%%expect.type {|
 |}]
 
-open M
+open M;;
 [%%expect.type {|
 |}]
 
 let f1 t1 =
   match t1 with
   | AB -> true
-  | MAB -> false
+  | MAB -> false;;
 [%%expect.error {|
 File "_", line 2, characters 4-6:
 Error: Unbound constructor AB
@@ -109,7 +113,7 @@ let f2 (type x) t1 =
   ignore (t1 : x t);
   match t1 with
   | AB -> true
-  | MAB -> false
+  | MAB -> false;;
 [%%expect.error {|
 File "_", line 3, characters 4-6:
 Error: This variant pattern is expected to have type x t
@@ -123,7 +127,7 @@ let f3 t1 =
   ignore (t1 : unit ab t);
   match t1 with
   | AB -> true
-  | MAB -> false
+  | MAB -> false;;
 [%%expect.error {|
 File "_", line 3, characters 4-6:
 Error: This variant pattern is expected to have type unit ab t
@@ -133,19 +137,19 @@ Error: This variant pattern is expected to have type unit ab t
 |}]
 
 (* Example showing we need to warn when any part of the type is non generic. *)
-type (_,_) eq = Refl : ('a,'a) eq
+type (_,_) eq = Refl : ('a,'a) eq;;
 [%%expect.type {|
 |}]
 
 let g1 (type x) (e : (x, int option) eq) (x : x) : int option =
-   let Refl = e in x
+   let Refl = e in x;;
 [%%expect.type {|
 |}]
 
 (* This should warn *)
 let g2 (type x) (e : (x, _ option) eq) (x : x) : int option =
    ignore (e : (x, int option) eq);
-   let Refl = e in x
+   let Refl = e in x;;
 [%%expect.type {|
 |}]
 
@@ -159,7 +163,7 @@ end
 
 type _ gadt = F : Foo.t gadt
 
-type  'a t = { a: 'a; b: 'a gadt }
+type  'a t = { a: 'a; b: 'a gadt } ;;
 [%%expect.error {|
 File "_", line 1, characters 0-34:
 Error: Illegal shadowing of included type t/2 by t/3.
@@ -174,14 +178,14 @@ File "_", line 1, characters 4-5:
 let () =
   match [] with
   | [ { a = 3; _ } ; { b = F; _ }] -> ()
-  | _ -> ()
+  | _ -> ();;
 [%%expect.type {|
 |}]
 
 let () =
   match [] with
   | [ { b = F; _ } ; { a = 3; _ }] -> ()
-  | _ -> ()
+  | _ -> ();;
 [%%expect.error {|
 File "_", line 2, characters 27-28:
 Error: This pattern matches values of type int
@@ -193,6 +197,7 @@ Error: This pattern matches values of type int
 type (_, _, _) eq3 = Refl3 : ('a, 'a, 'a) eq3
 
 type  'a t = { a: 'a; b: (int, Foo.t, 'a) eq3 }
+;;
 [%%expect.type {|
 |}]
 
@@ -200,6 +205,7 @@ let () =
   match [] with
   | [ { a = 3; _ }; { b = Refl3 ; _ }] -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
@@ -207,12 +213,14 @@ let () =
   match [] with
   | [ { b = Refl3 ; _ }; { a = 3; _ } ] -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
 (* Unify with 'a first *)
 
 type  'a t = { a: 'a; b: ('a, int, Foo.t) eq3 }
+;;
 [%%expect.type {|
 |}]
 
@@ -237,28 +245,32 @@ let () =
 
 module M : sig type t end = struct type t = int end
 module N : sig type t end = struct type t = int end
+;;
 [%%expect.type {|
 |}]
 
-type 'a foo = { x : 'a; eq : (M.t, N.t, 'a) eq3 }
+type 'a foo = { x : 'a; eq : (M.t, N.t, 'a) eq3 };;
 [%%expect.type {|
 |}]
 
 let foo x =
   match x with
   | { x = x; eq = Refl3 } -> x
+;;
 [%%expect.type {|
 |}]
 
 let foo x =
   match x with
   | { x = (x : int); eq = Refl3 } -> x
+;;
 [%%expect.type {|
 |}]
 
 let foo x =
   match x with
   | { x = (x : N.t); eq = Refl3 } -> x
+;;
 [%%expect.error {|
 File "_", line 2, characters 4-33:
 Error: This pattern matches values of type N.t foo
@@ -272,30 +284,35 @@ Error: This pattern matches values of type N.t foo
 let foo x =
   match x with
   | { x = (x : string); eq = Refl3 } -> x
+;;
 [%%expect.type {|
 |}]
 
 let bar x =
   match x with
   | { x = x; _ } -> x
+;;
 [%%expect.type {|
 |}]
 
 let bar x =
   match x with
   | { x = (x : int); _ } -> x
+;;
 [%%expect.type {|
 |}]
 
 let bar x =
   match x with
   | { x = (x : N.t); _ } -> x
+;;
 [%%expect.type {|
 |}]
 
 let bar x =
   match x with
   | { x = (x : string); _ } -> x
+;;
 [%%expect.type {|
 |}]
 

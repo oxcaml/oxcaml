@@ -20,7 +20,7 @@ Hint: If you intended to define a private type abbreviation, write explicitly
 [%%expect.type {|
 |}]
 
-type u = private < x:int; .. > as 'a constraint 'a = < x: int >
+type u = private < x:int; .. > as 'a constraint 'a = < x: int > ;;
 [%%expect.error {|
 File "_", line 1, characters 0-63:
 Error: This private row type declaration is invalid.
@@ -33,7 +33,7 @@ Hint: If you intended to define a private type abbreviation, write explicitly
 [%%expect.type {|
 |}]
 
-type u = private [> `A ] as 'a constraint 'a = [< `A ]
+type u = private [> `A ] as 'a constraint 'a = [< `A ] ;;
 [%%expect.error {|
 File "_", line 1, characters 0-54:
 Error: This private row type declaration is invalid.

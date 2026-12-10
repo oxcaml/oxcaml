@@ -6,13 +6,13 @@
 
 type _ t = Int : int t;;
 
-let to_int (type a) (w : a t) (x : a) : int = let Int = w in x
+let to_int (type a) (w : a t) (x : a) : int = let Int = w in x;;
 [%%expect.type {|
 val to_int : 'a t -> 'a -> int
 |}];;
 
 let w_bool : bool t = Obj.magic 0;;
-let f_bool (x : bool) : int = let Int = w_bool in x
+let f_bool (x : bool) : int = let Int = w_bool in x;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 34-37:
 Error: This pattern matches values of type int t
@@ -23,13 +23,13 @@ Error: This pattern matches values of type int t
 |}];;
 
 let w_buffer : Buffer.t t = Obj.magic 0;;
-let f_buffer (x : Buffer.t) : int = let Int = w_buffer in x
+let f_buffer (x : Buffer.t) : int = let Int = w_buffer in x;; (* ok *)
 [%%expect.type {|
 val f_buffer : Buffer.t -> int
 |}];;
 
 let w_spec : Arg.spec t = Obj.magic 0;;
-let f_spec (x : Arg.spec) : int = let Int = w_spec in x
+let f_spec (x : Arg.spec) : int = let Int = w_spec in x;; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 38-41:
 Error: This pattern matches values of type int t
@@ -41,13 +41,13 @@ Error: This pattern matches values of type int t
 
 module M : sig type u val w : u t val x : u end =
   struct type u = int let w = Int let x = 33 end;;
-let m_x : int = let Int = M.w in M.x
+let m_x : int = let Int = M.w in M.x;;
 [%%expect.type {|
 val m_x : int
 |}];;
 
 module F (X : sig type u = int val x : u end) = struct let x : int = X.x end;;
-let fm_x : int = let Int = M.w in let module FM = F(M) in FM.x
+let fm_x : int = let Int = M.w in let module FM = F(M) in FM.x;; (* ok *)
 [%%expect.type {|
 val fm_x : int
 |}];;
@@ -56,7 +56,7 @@ module M' = struct module M : sig type u val w : u t val x : u end = M end;;
 module F' (X : sig module M : sig type u = int val x : u end end) =
   struct let x : int = X.M.x end;;
 let fm'_x : int =
-  let Int = M'.M.w in let module FM' = F'(M') in FM'.x
+  let Int = M'.M.w in let module FM' = F'(M') in FM'.x;; (* ok *)
 [%%expect.type {|
 val fm'_x : int
 |}];;
@@ -73,7 +73,7 @@ end
 module F (M : S) = struct
   let zero : M.t =
     let Refl = M.eql in 0
-end
+end;;
 [%%expect.type {|
 module F : functor (M : S) -> sig val zero : M.t end
 |}];;

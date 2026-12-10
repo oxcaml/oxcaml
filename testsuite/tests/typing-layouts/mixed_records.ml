@@ -16,6 +16,7 @@ type t =
   { a : float;
     b : float#;
   }
+
 [%%expect.type {|
 |}];;
 
@@ -29,6 +30,7 @@ type t =
   { a : float;
     b : float#;
   } [@@flatten_floats]
+
 [%%expect.error {|
 File "_", lines 1-3, characters 0-22:
 Error: Illegal shadowing of included type t/2 by t/3.
@@ -44,6 +46,7 @@ type t =
   { a : float#;
     b : float;
   } [@@flatten_floats]
+
 [%%expect.type {|
 |}];;
 
@@ -163,6 +166,7 @@ type t =
     b : float;
     c : int;
   }
+
 [%%expect.type {|
 |}];;
 
@@ -172,6 +176,7 @@ type t =
     b : float#;
     c : int;
   }
+
 [%%expect.type {|
 |}];;
 
@@ -182,6 +187,7 @@ type t =
     c : float;
     d : int;
   }
+
 [%%expect.type {|
 |}];;
 
@@ -190,6 +196,7 @@ type t =
   { a : float#;
     b : string;
   }
+
 [%%expect.type {|
 |}];;
 
@@ -201,6 +208,7 @@ type t =
     f2 : float#;
     f3 : float;
   } [@@flatten_floats]
+
 [%%expect.type {|
 |}];;
 
@@ -211,6 +219,7 @@ type t =
     f2 : float#;
     f3 : string;
   }
+
 [%%expect.type {|
 |}];;
 
@@ -220,6 +229,7 @@ type t =
     b : float#;
     c : int;
   }
+
 [%%expect.type {|
 |}];;
 

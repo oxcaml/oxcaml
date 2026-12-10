@@ -218,6 +218,7 @@ module Non_value_atomic_mixed = struct
     mutable field : #(int * float#) [@atomic]
   }
 end
+
 [%%expect.error {|
 File "_", line 3, characters 4-45:
 Error: Atomic record fields must have layout value.
@@ -235,6 +236,7 @@ module Non_value_atomic_mixed_rec = struct
     x : int#
   }
 end
+
 [%%expect.error {|
 File "_", line 3, characters 4-31:
 Error: Atomic record fields must have layout value.

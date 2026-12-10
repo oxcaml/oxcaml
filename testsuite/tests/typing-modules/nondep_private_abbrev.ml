@@ -6,24 +6,24 @@ module F(_ : sig end) : sig
   type t = private int
 end = struct
   type t = int
-end
+end;;
 [%%expect.type {|
 module F : sig end -> sig type t = private int end
 |}]
 
-module Direct = F(struct end)
+module Direct = F(struct end);;
 [%%expect.type {|
 module Direct : sig type t = private int end
 |}]
 
 module G(X : sig end) : sig
   type t = F(X).t
-end = F(X)
+end = F(X);;
 [%%expect.type {|
 module G : functor (X : sig end) -> sig type t = F(X).t end
 |}]
 
-module Indirect = G(struct end)
+module Indirect = G(struct end);;
 [%%expect.type {|
 module Indirect : sig type t = private int end
 |}]
@@ -32,43 +32,43 @@ module Indirect : sig type t = private int end
 
 module Pub(_ : sig end) = struct
   type t = [ `Foo of t ]
-end
+end;;
 [%%expect.type {|
 module Pub : sig end -> sig type t = [ `Foo of t ] end
 |}]
 
 module Priv(_ : sig end) = struct
   type t = private [ `Foo of t ]
-end
+end;;
 [%%expect.type {|
 module Priv : sig end -> sig type t = private [ `Foo of t ] end
 |}]
 
-module DirectPub = Pub(struct end)
+module DirectPub = Pub(struct end);;
 [%%expect.type {|
 module DirectPub : sig type t = [ `Foo of t ] end
 |}]
 
-module DirectPriv = Priv(struct end)
+module DirectPriv = Priv(struct end);;
 [%%expect.type {|
 module DirectPriv : sig type t = private [ `Foo of t ] end
 |}]
 
 module H(X : sig end) : sig
   type t = Pub(X).t
-end = Pub(X)
+end = Pub(X);;
 [%%expect.type {|
 module H : functor (X : sig end) -> sig type t = Pub(X).t end
 |}]
 
 module I(X : sig end) : sig
   type t = Priv(X).t
-end = Priv(X)
+end = Priv(X);;
 [%%expect.type {|
 module I : functor (X : sig end) -> sig type t = Priv(X).t end
 |}]
 
-module IndirectPub = H(struct end)
+module IndirectPub = H(struct end);;
 [%%expect.type {|
 module IndirectPub : sig type t = [ `Foo of 'a ] as 'a end
 |}]
@@ -78,20 +78,21 @@ module IndirectPub : sig type t = [ `Foo of 'a ] as 'a end
      type t = private [ `Foo of t ]
    ]}
    if we were unrolling the abbrev.  *)
-module IndirectPriv = I(struct end)
+module IndirectPriv = I(struct end);;
 [%%expect.type {|
 module IndirectPriv : sig type t : immutable_data end
 |}]
 
 (* These two behave as though a functor was defined *)
 module DirectPrivEta =
-  (functor (X : sig end) -> Priv(X))(struct end)
+  (functor (X : sig end) -> Priv(X))(struct end);;
+(* CR layouts v2.8: examine the interaction between kinds and nondep. *)
 [%%expect.type {|
 module DirectPrivEta : sig type t : immutable_data with t end
 |}]
 
 module DirectPrivEtaUnit =
-  (functor (_ : sig end) -> Priv)(struct end)(struct end)
+  (functor (_ : sig end) -> Priv)(struct end)(struct end);;
 [%%expect.type {|
 module DirectPrivEtaUnit : sig type t : immutable_data with t end
 |}]
@@ -101,7 +102,7 @@ module DirectPrivEtaUnit : sig type t : immutable_data with t end
 
 (* Baseline *)
 
-type t = private [ `Bar of int | `Foo of t -> int ]
+type t = private [ `Bar of int | `Foo of t -> int ];;
 [%%expect.type {|
 type t = private [ `Bar of int | `Foo of t -> int ]
 |}]
@@ -110,7 +111,7 @@ module M : sig
   type s = private [ `Bar of int | `Foo of 'a -> int ] as 'a
 end = struct
   type s = t
-end
+end;;
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -135,7 +136,7 @@ Error: Signature mismatch:
 
 module Priv(_ : sig end) = struct
   type t = private [ `Foo of t -> int | `Bar of int ]
-end
+end;;
 [%%expect.type {|
 module Priv :
   sig end -> sig type t = private [ `Bar of int | `Foo of t -> int ] end
@@ -143,12 +144,12 @@ module Priv :
 
 module I(X : sig end) : sig
   type t = Priv(X).t
-end = Priv(X)
+end = Priv(X);;
 [%%expect.type {|
 module I : functor (X : sig end) -> sig type t = Priv(X).t end
 |}]
 
-module IndirectPriv = I(struct end)
+module IndirectPriv = I(struct end);;
 [%%expect.type {|
 module IndirectPriv : sig type t : value non_float mod immutable with int end
 |}]

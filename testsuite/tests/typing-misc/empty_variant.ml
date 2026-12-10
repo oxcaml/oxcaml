@@ -3,7 +3,7 @@
 *)
 
 (* empty variant *)
-type t = |
+type t = |;;
 [%%expect.type {|
 |}];;
 

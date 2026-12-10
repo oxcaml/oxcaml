@@ -24,16 +24,19 @@ type u : value mod reading = { v : middle_payload @@ reading } [@@unboxed]
 type v : value mod writing = { v : middle_payload @@ writing } [@@unboxed]
 type s_arrow : value mod read = { f : (int -> int) @@ read } [@@unboxed]
 type t_arrow : value mod write = { f : (int -> int) @@ write } [@@unboxed]
+
 [%%expect.type {|
 |}]
 
 let read_from_read (x : s @ read) : s @ read_write = x
 
 let read_from_immutable (x : s @ immutable) : s @ write = x
+
 [%%expect.type {|
 |}]
 
 let read_no_cross (x : s @ immutable) : s @ read = x
+
 [%%expect.error {|
 File "_", line 1, characters 51-52:
 Error: This value is write because it crosses with something
@@ -46,10 +49,12 @@ Error: This value is write because it crosses with something
 let write_from_write (x : t @ write) : t @ read_write = x
 
 let write_from_immutable (x : t @ immutable) : t @ read = x
+
 [%%expect.type {|
 |}]
 
 let write_no_cross (x : t @ immutable) : t @ write = x
+
 [%%expect.error {|
 File "_", line 1, characters 53-54:
 Error: This value is read because it crosses with something
@@ -62,10 +67,12 @@ Error: This value is read because it crosses with something
 let reading_from_writing (x : u @ writing) : u @ stateless = x
 
 let reading_from_stateful (x : u @ stateful) : u @ reading = x
+
 [%%expect.type {|
 |}]
 
 let reading_no_cross (x : u @ reading) : u @ stateless = x
+
 [%%expect.error {|
 File "_", line 1, characters 57-58:
 Error: This value is reading
@@ -78,10 +85,12 @@ Error: This value is reading
 let writing_from_reading (x : v @ reading) : v @ stateless = x
 
 let writing_from_stateful (x : v @ stateful) : v @ writing = x
+
 [%%expect.type {|
 |}]
 
 let writing_no_cross (x : v @ writing) : v @ reading = x
+
 [%%expect.error {|
 File "_", line 1, characters 55-56:
 Error: This value is writing but is expected to be reading.
@@ -1055,6 +1064,7 @@ File "_", line 1, characters 4-20:
 |}]
 
 let get : 'a t -> 'a @ portable = fun t -> t.x
+
 [%%expect.type {|
 |}]
 
@@ -1197,6 +1207,7 @@ let get : 'a @ shared -> 'a t2 = fun y -> {y}
 type 'a t3 = { z : 'a @@ write }
 
 let get : 'a @ corrupted -> 'a t3 = fun z -> {z}
+
 [%%expect.type {|
 |}]
 
@@ -1204,6 +1215,7 @@ let get : 'a @ corrupted -> 'a t3 = fun z -> {z}
 
 (* [lazy_t @ stateless] capture values at [immutable]. *)
 let foo (x : int ref) @ stateless = lazy (x.contents)
+
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: This value is immutable
@@ -1242,6 +1254,7 @@ Error: This value is read
 |}]
 
 let bar (x : int ref) @ reading = lazy (x.contents)
+
 [%%expect.type {|
 |}]
 
@@ -1252,6 +1265,7 @@ let biz (x : int ref) @ writing = lazy (x.contents <- 4)
 |}]
 
 let boz (x : int ref) @ writing = lazy (x.contents)
+
 [%%expect.error {|
 File "_", line 1, characters 40-41:
 Error: This value is write
@@ -1267,6 +1281,7 @@ let () =
   match bar {contents = 5} with
   | lazy 5 -> ()
   | _ -> assert false
+
 [%%expect.type {|
 |}]
 
@@ -1279,11 +1294,13 @@ let () =
   match fuz {contents = -1} with
   | lazy (-1) -> ()
   | _ -> assert false
+
 [%%expect.type {|
 |}]
 
 (* But [immutable] lazy values can be, by design. *)
 let baz (x : int ref) @ reading immutable uncontended = lazy (x.contents)
+
 [%%expect.type {|
 |}]
 
@@ -1291,10 +1308,12 @@ let () =
   match baz {contents = 42} with
   | lazy 42 -> ()
   | _ -> assert false
+
 [%%expect.type {|
 |}]
 
 let zab () @ immutable uncontended = lazy (ref 5)
+
 [%%expect.type {|
 |}]
 
@@ -1304,6 +1323,7 @@ let () =
   | lazy x ->
     x.contents <- 42;
     assert (x.contents = 42)
+
 [%%expect.error {|
 File "_", line 3, characters 4-5:
 Error: This value is immutable
@@ -1315,6 +1335,7 @@ Error: This value is immutable
 
 (* Forcing a [read] lazy returns a [read] value.*)
 let zag () @ read uncontended = lazy (ref 42)
+
 [%%expect.type {|
 |}]
 
@@ -1323,6 +1344,7 @@ let () =
   | lazy y ->
     assert (y.contents = 42);
     y.contents <- 24
+
 [%%expect.error {|
 File "_", line 4, characters 4-5:
 Error: This value is read
@@ -1334,6 +1356,7 @@ Error: This value is read
 
 (* Forcing a [write] lazy returns a [write] value.*)
 let zig () @ write uncontended = lazy (ref 42)
+
 [%%expect.type {|
 |}]
 
@@ -1342,6 +1365,7 @@ let () =
   | lazy z ->
     z.contents <- 24;
     assert (z.contents = 24)
+
 [%%expect.error {|
 File "_", line 4, characters 12-13:
 Error: This value is write
@@ -1354,50 +1378,61 @@ Error: This value is write
 (* Lattice structure: [read_write = 0] and [immutable = 1]. *)
 
 let f : 'a @ read_write -> 'a @ read = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ read_write -> 'a @ write = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ read_write -> 'a @ immutable = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ read -> 'a @ immutable = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ write -> 'a @ immutable = fun x -> x
+
 [%%expect.type {|
 |}]
 
 (* Lattice structure: [stateless = 0] and [stateful = 1]. *)
 
 let f : 'a @ stateless -> 'a @ reading = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ stateless -> 'a @ writing = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ stateless -> 'a @ stateful = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ reading -> 'a @ stateful = fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : 'a @ writing -> 'a @ stateful = fun x -> x
+
 [%%expect.type {|
 |}]
 
 (* Lattice structure: [read] and [write] are incomparable. *)
 
 let f : 'a @ read -> 'a @ write = fun x -> x
+
 [%%expect.error {|
 File "_", line 1, characters 43-44:
 Error: This value is read but is expected to be write or read_write.
@@ -1406,6 +1441,7 @@ Error: This value is read but is expected to be write or read_write.
 |}]
 
 let f : 'a @ write -> 'a @ read = fun x -> x
+
 [%%expect.error {|
 File "_", line 1, characters 43-44:
 Error: This value is write but is expected to be read or read_write.
@@ -1416,6 +1452,7 @@ Error: This value is write but is expected to be read or read_write.
 (* Lattice structure: [reading] and [writing] are incomparable. *)
 
 let f : 'a @ reading -> 'a @ writing = fun x -> x
+
 [%%expect.error {|
 File "_", line 1, characters 48-49:
 Error: This value is reading but is expected to be writing.
@@ -1424,6 +1461,7 @@ Error: This value is reading but is expected to be writing.
 |}]
 
 let f : 'a @ writing -> 'a @ reading = fun x -> x
+
 [%%expect.error {|
 File "_", line 1, characters 48-49:
 Error: This value is writing but is expected to be reading.
@@ -1444,6 +1482,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.type {|
 |}]
 
@@ -1452,6 +1491,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1480,6 +1520,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1508,6 +1549,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1535,6 +1577,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1563,6 +1606,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1591,6 +1635,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1626,6 +1671,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.type {|
 |}]
 
@@ -1634,6 +1680,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1660,6 +1707,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1687,6 +1735,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1715,6 +1764,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1742,6 +1792,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1768,6 +1819,7 @@ module _ : sig
 end = struct
   let f a b = (a, b)
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1798,6 +1850,7 @@ Error: Signature mismatch:
 
 type 'a read = { read : 'a @@ read } [@@unboxed]
 type 'a write = { write : 'a @@ write } [@@unboxed]
+
 [%%expect.type {|
 |}]
 
@@ -1806,6 +1859,7 @@ module _ : sig
 end = struct
   let f (a, b) = { read = a }, { write = b }
 end
+
 [%%expect.type {|
 |}]
 
@@ -1814,6 +1868,7 @@ module _ : sig
 end = struct
   let f (a, b) = { read = a }, { write = b }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1844,6 +1899,7 @@ module _ : sig
 end = struct
   let f (a, b) = { read = a }, { write = b }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1874,6 +1930,7 @@ module _ : sig
 end = struct
   let f (a, b) = { read = a }, { write = b }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1907,6 +1964,7 @@ Error: Signature mismatch:
 
 type 'a reading = { reading : 'a @@ reading } [@@unboxed]
 type 'a writing = { writing : 'a @@ writing } [@@unboxed]
+
 [%%expect.type {|
 |}]
 
@@ -1915,6 +1973,7 @@ module _ : sig
 end = struct
   let f (a, b) = { reading = a }, { writing = b }
 end
+
 [%%expect.type {|
 |}]
 
@@ -1923,6 +1982,7 @@ module _ : sig
 end = struct
   let f (a, b) = { reading = a }, { writing = b }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1949,6 +2009,7 @@ module _ : sig
 end = struct
   let f (a, b) = { reading = a }, { writing = b }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1975,6 +2036,7 @@ module _ : sig
 end = struct
   let f (a, b) = { reading = a }, { writing = b }
 end
+
 [%%expect.error {|
 File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
@@ -1999,70 +2061,87 @@ Error: Signature mismatch:
 
 type 'a read_write = { read_write : 'a @@ read_write }
 type 'a immutable = { immutable : 'a @@ immutable }
+
 [%%expect.type {|
 |}]
 
 let f ({ read_write } @ read_write) = read_write
+
 [%%expect.type {|
 |}]
 
 let f ({ read_write } @ read) = read_write
+
 [%%expect.type {|
 |}]
 
 let f ({ read_write } @ write) = read_write
+
 [%%expect.type {|
 |}]
 
 let f ({ read_write } @ immutable) = read_write
+
 [%%expect.type {|
 |}]
 
 let f ({ read } @ read_write) = read
+
 [%%expect.type {|
 |}]
 
 let f ({ read } @ read) = read
+
 [%%expect.type {|
 |}]
 
 let f ({ read } @ write) = read
+
 [%%expect.type {|
 |}]
 
 let f ({ read } @ immutable) = read
+
 [%%expect.type {|
 |}]
 
 let f ({ write } @ read_write) = write
+
 [%%expect.type {|
 |}]
 
 let f ({ write } @ read) = write
+
 [%%expect.type {|
 |}]
 
 let f ({ write } @ write) = write
+
 [%%expect.type {|
 |}]
 
 let f ({ write } @ immutable) = write
+
 [%%expect.type {|
 |}]
 
 let f ({ immutable } @ read_write) = immutable
+
 [%%expect.type {|
 |}]
 
 let f ({ immutable } @ read) = immutable
+
 [%%expect.type {|
 |}]
 
 let f ({ immutable } @ write) = immutable
+
 [%%expect.type {|
 |}]
 
 let f ({ immutable } @ immutable) = immutable
+
 [%%expect.type {|
 |}]
 
@@ -2072,70 +2151,87 @@ let f ({ immutable } @ immutable) = immutable
 
 type 'a stateful = { stateful : 'a @@ stateful }
 type 'a stateless = { stateless : 'a @@ stateless }
+
 [%%expect.type {|
 |}]
 
 let f ({ stateful } @ stateful) = (stateful : @ stateful)
+
 [%%expect.type {|
 |}]
 
 let f ({ stateful } @ reading) = (stateful : @ reading)
+
 [%%expect.type {|
 |}]
 
 let f ({ stateful } @ writing) = (stateful : @ writing)
+
 [%%expect.type {|
 |}]
 
 let f ({ stateful } @ stateless) = (stateful : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ reading } @ stateful) = (reading : @ reading)
+
 [%%expect.type {|
 |}]
 
 let f ({ reading } @ reading) = (reading : @ reading)
+
 [%%expect.type {|
 |}]
 
 let f ({ reading } @ writing) = (reading : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ reading } @ stateless) = (reading : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ writing } @ stateful) = (writing : @ writing)
+
 [%%expect.type {|
 |}]
 
 let f ({ writing } @ reading) = (writing : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ writing } @ writing) = (writing : @ writing)
+
 [%%expect.type {|
 |}]
 
 let f ({ writing } @ stateless) = (writing : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ stateless } @ stateful) = (stateless : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ stateless } @ reading) = (stateless : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ stateless } @ writing) = (stateless : @ stateless)
+
 [%%expect.type {|
 |}]
 
 let f ({ stateless } @ stateless) = (stateless : @ stateless)
+
 [%%expect.type {|
 |}]
 
@@ -2143,11 +2239,13 @@ let f ({ stateless } @ stateless) = (stateless : @ stateless)
 
 let f : type (a : value mod read). a @ immutable -> a @ write =
   fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : type (a : value mod write). a @ immutable -> a @ read =
   fun x -> x
+
 [%%expect.type {|
 |}]
 
@@ -2155,11 +2253,13 @@ let f : type (a : value mod write). a @ immutable -> a @ read =
 
 let f : type (a : value mod reading). a @ writing -> a @ stateless =
   fun x -> x
+
 [%%expect.type {|
 |}]
 
 let f : type (a : value mod writing). a @ reading -> a @ stateless =
   fun x -> x
+
 [%%expect.type {|
 |}]
 
@@ -2174,6 +2274,7 @@ end = struct
   let r = ref ()
   let f () = r.contents; r.contents <- ()
 end
+
 [%%expect.error {|
 File "_", lines 2-5, characters 6-3:
 Error: Signature mismatch:
@@ -2205,6 +2306,7 @@ end = struct
   let set () = r.contents <- ()
   let f () = get (); set ()
 end
+
 [%%expect.error {|
 File "_", lines 2-7, characters 6-3:
 Error: Signature mismatch:

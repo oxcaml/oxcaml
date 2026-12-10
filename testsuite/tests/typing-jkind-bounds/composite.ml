@@ -133,6 +133,7 @@ type ('a : immutable_data) t = { x : 'a list }
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -289,6 +290,7 @@ let foo (t : int t @ contended) = use_uncontended t
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix principal case. Internal ticket 5111 *)
 [%%expect.type {|
 |}]
 
@@ -415,6 +417,7 @@ type t : immutable_data = int list list list list
 
 (***********************************************************************)
 type t : immutable_data = int list list list list list list list list list list list list list list list list list list list list list list list list
+(* CR layouts v2.8: fix this. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 0-149:
 Error: The kind of type int list list list list list list list list list list
@@ -440,6 +443,7 @@ type t = int list list list list list list list list list list list list list li
 |}]
 
 let foo (t : t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix this. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 46-47:
 Error: This value is contended but is expected to be uncontended.
@@ -483,6 +487,7 @@ Error: This value is contended but is expected to be uncontended.
 
 (***********************************************************************)
 type 'a t : immutable_data = Flat | Nested of 'a t t
+(* CR layouts v2.8: This should work once we get proper subsumption. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 0-52:
 Error: The kind of type t is immutable_data with 'a t t
@@ -496,6 +501,7 @@ Error: The kind of type t is immutable_data with 'a t t
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix this. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 48-49:
 Error: This value is contended but is expected to be uncontended.
@@ -513,6 +519,7 @@ Error: This value is aliased but is expected to be unique.
 
 (***********************************************************************)
 type ('a : immutable_data) t = Flat | Nested of 'a t t
+(* CR layouts v2.8: fix this. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 0-54:
 Error: 
@@ -525,6 +532,9 @@ Error:
 |}]
 
 type ('a : immutable_data) t : immutable_data = Flat | Nested of 'a t t
+(* CR layouts v2.8: This should work once we get proper subsumption. Internal ticket 4770 *)
+(* CR layouts v2.8: If we can't get this accepted, investigate the terrible
+   /2 stuff in the error message. That scares me a bit. *)
 [%%expect.error {|
 File "_", line 1, characters 0-71:
 Error: The kind of type t is immutable_data with 'a t/2 t/2
@@ -538,6 +548,7 @@ Error: The kind of type t is immutable_data with 'a t/2 t/2
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix this. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 50-51:
 Error: This value is contended but is expected to be uncontended.
@@ -546,6 +557,7 @@ Error: This value is contended but is expected to be uncontended.
 |}]
 
 let foo (t : _ t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix this. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 48-49:
 Error: This value is contended but is expected to be uncontended.
@@ -604,6 +616,7 @@ type 'a t =
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
+(* CR layouts v2.8: this should work when we get tuples working. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 50-51:
 Error: This value is contended but is expected to be uncontended.
@@ -643,6 +656,8 @@ Error: This value is contended but is expected to be uncontended.
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
+(* CR layouts v2.8: this should work, but the recursive expansion
+   of with-bounds presumably runs out of fuel and gives up. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 50-51:
 Error: This value is contended but is expected to be uncontended.
@@ -675,6 +690,7 @@ type 'a t =
 |}]
 
 let foo (t : int t @ contended) = use_uncontended t
+(* CR layouts v2.8: fix this. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 50-51:
 Error: This value is contended but is expected to be uncontended.

@@ -21,6 +21,7 @@ Error: Only character intervals and untagged character intervals are supported i
 
 (** Constructor arity mismatch *)
 let f = function None None -> 0
+
 [%%expect.error {|
 File "_", line 1, characters 17-26:
 Error: The constructor None expects 0 argument(s),
@@ -41,6 +42,7 @@ Error: The constructor None expects 0 argument(s),
 (** Inline record escape *)
 type t = A of {x:int}
 let f = function (A (x:_)) -> 0
+
 [%%expect.error {|
 File "_", line 1, characters 20-25:
 Error: This form is not allowed as the type of the inlined record could escape.
@@ -91,7 +93,7 @@ Error: This expression has type 'a * 'b
 
 (** No value clause *)
 
-let f x = match x with exception Not_found -> ()
+let f x = match x with exception Not_found -> ();;
 [%%expect.error {|
 File "_", line 1, characters 10-48:
 Error: None of the patterns in this match expression match values.
@@ -102,6 +104,7 @@ Error: None of the patterns in this match expression match values.
 (** Check duplicate *)
 type r = { x : int }
 let r = { x= 1; x= 1}
+
 [%%expect.error {|
 File "_", line 1, characters 8-21:
 Error: The record field label x is defined several times
@@ -111,6 +114,7 @@ Error: The record field label x is defined several times
 
 (** Non-mutable is non mutable *)
 let () = { x = 1 }.x <- 2
+
 [%%expect.error {|
 File "_", line 1, characters 9-25:
 Error: The record field x is not mutable
@@ -137,7 +141,8 @@ class c = object(self)
   inherit v as super
   method m = 0
   method x: int = super#m
-end
+end;;
+
 [%%expect.error {|
 File "_", line 3, characters 18-23:
 Error: This expression has no method m
@@ -148,6 +153,7 @@ Error: This expression has no method m
 (** New virtual class *)
 
 let x = new v
+
 [%%expect.error {|
 File "_", line 1, characters 8-13:
 Error: Cannot instantiate the virtual class v
@@ -158,6 +164,7 @@ Error: Cannot instantiate the virtual class v
 
 (* Immutable instance variable cannot be mutated *)
 let x = object val x = 1 method m = x<-0 end
+
 [%%expect.error {|
 File "_", line 1, characters 36-40:
 Error: The instance variable x is not mutable
@@ -167,6 +174,7 @@ Error: The instance variable x is not mutable
 
 (** Self variables cannot be mutated *)
 let x = object(self) method m = self <-0 end
+
 [%%expect.error {|
 File "_", line 1, characters 32-40:
 Error: The value self is not an instance variable or mutable variable
@@ -177,6 +185,7 @@ Error: The value self is not an instance variable or mutable variable
 (** Multiply override *)
 
 class c = object val x = 0 method m: c = {< x=0; x=1 >} end
+
 [%%expect.error {|
 File "_", line 1, characters 41-55:
 Error: The instance variable x is overridden several times
@@ -187,6 +196,7 @@ Error: The instance variable x is overridden several times
 (** Override outside of classes *)
 
 let f x = {< y = x >}
+
 [%%expect.error {|
 File "_", line 1, characters 10-21:
 Error: This object duplication occurs outside a method definition
@@ -198,6 +208,7 @@ Error: This object duplication occurs outside a method definition
 (** Unbound instance variable in object duplication *)
 
 class c = object val x = 0 method m: c = {< y=1 >} end
+
 [%%expect.error {|
 File "_", line 1, characters 41-50:
 Error: Unbound instance variable y
@@ -280,6 +291,7 @@ Error: This constructor expects an inlined record argument.
 (** Illegal let rec *)
 type 'a t = A of 'a
 let rec A x = A (A ())
+
 [%%expect.error {|
 File "_", line 1, characters 8-11:
 Error: Only variables are allowed as left-hand side of let rec
@@ -360,6 +372,7 @@ Error: This expression cannot be coerced to type [ `A ]; it has type
 (** Unbound instance variable *)
 
 let o = object method m = instance <- 0 end
+
 [%%expect.error {|
 File "_", line 1, characters 26-39:
 Error: Unbound instance variable or mutable variable instance
@@ -397,6 +410,7 @@ type 'a x =
 let x  = function
   | X -> ()
   | Y  -> ()
+
 [%%expect.error {|
 File "_", line 2, characters 4-5:
 Error: Variant tags `azdwbie and `c7diagq have the same hash value.

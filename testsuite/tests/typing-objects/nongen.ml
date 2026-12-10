@@ -14,6 +14,7 @@ class test =
 object
   method b v = x := Some v
 end
+
 [%%expect.error {|
 File "_", lines 1-3, characters 0-3:
 Error: The type of this class,

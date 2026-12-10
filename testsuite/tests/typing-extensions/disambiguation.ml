@@ -13,11 +13,11 @@ module M = struct
 end;;
 
 module F(X:sig end) = struct type u = .. type t += Gamma type u += Gamme end;;
-module X = struct end
+module X = struct end;;
 [%%expect.type {|
 |}]
 
-let x: t = Alph
+let x: t = Alph;;
 [%%expect.error {|
 File "_", line 1, characters 11-15:
 Error: This variant expression is expected to have type t
@@ -28,7 +28,7 @@ Hint:             Did you mean Aleph or Alpha?
 |}]
 
 open M;;
-let y : w = Alha
+let y : w = Alha;;
 [%%expect.error {|
 File "_", line 1, characters 8-9:
 Error: Unbound type constructor w
@@ -36,7 +36,7 @@ Error: Unbound type constructor w
 [%%expect.type {|
 |}]
 
-let z: t = Bet
+let z: t = Bet;;
 [%%expect.error {|
 File "_", line 1, characters 11-14:
 Error: This variant expression is expected to have type t
@@ -48,7 +48,7 @@ Error: This variant expression is expected to have type t
 
 module N = F(X);;
 open N
-let g = (Gamm:t)
+let g = (Gamm:t);;
 [%%expect.error {|
 File "_", line 1, characters 9-13:
 Error: This variant expression is expected to have type t
@@ -57,7 +57,7 @@ Error: This variant expression is expected to have type t
 [%%expect.type {|
 |}];;
 
-raise Not_Found
+raise Not_Found;;
 [%%expect.error {|
 File "_", line 1, characters 6-15:
 Error: This variant expression is expected to have type exn
@@ -81,7 +81,7 @@ open M.N;;
 
 type exn += Foo;;
 
-let x : r = Foo
+let x : r = Foo;;
 [%%expect.error {|
 File "_", line 1, characters 12-15:
 Error: This variant expression is expected to have type r
@@ -101,11 +101,11 @@ end = struct
 end;;
 open M;;
 
-type exn += Aleph
+type exn += Aleph ;;
 [%%expect.type {|
 |}]
 
-let x : t = Aleph
+let x : t = Aleph;;
 [%%expect.type {|
 |}]
 
@@ -113,7 +113,7 @@ module F(X: sig type t = .. end ) = struct type X.t+= Beth end
 module X = struct type t = .. end
 module FX = F(X) open FX
 type exn += Beth;;
-let x : X.t = Beth
+let x : X.t = Beth;;
 [%%expect.error {|
 File "_", line 1, characters 14-18:
 Error: This variant expression is expected to have type X.t
@@ -128,7 +128,7 @@ type x = ..
 type x += Alpha
 module P = struct type p = x end
 
-let x: P.p = Alha
+let x: P.p = Alha;;
 [%%expect.error {|
 File "_", line 1, characters 13-17:
 Error: This variant expression is expected to have type P.p
@@ -140,7 +140,7 @@ Hint:             Did you mean Alpha?
 
 module M = struct type t = .. type t += T end
 module N = struct type s = M.t end
-let y: N.s = T
+let y: N.s = T ;;
 [%%expect.error {|
 File "_", line 1, characters 13-14:
 Error: This variant expression is expected to have type N.s
@@ -163,14 +163,14 @@ type x += A | B
 type u = A | B
 module M = struct type y = .. type y+= A|B end
 open M
-let f: x -> int = function A -> 1 | B -> 2 | _ -> 0
+let f: x -> int = function A -> 1 | B -> 2 | _ -> 0;;
 [%%expect.type {|
 |}]
 
 (** Local exception *)
 let x =
   let exception Local in
-  raise Locl
+  raise Locl;;
 [%%expect.error {|
 File "_", line 2, characters 8-12:
 Error: This variant expression is expected to have type exn
@@ -184,7 +184,7 @@ let x =
   let exception Local in
   let module M = struct type t = .. type t+= Local end in
   let open M in
-  (Local:exn)
+  (Local:exn);;
 [%%expect.type {|
 |}]
 
@@ -194,7 +194,7 @@ open M
 let f = (=) M.T
 module M = struct type t = .. type t += S end
 open M
-let y = f T
+let y = f T ;;
 [%%expect.error {|
 File "_", line 1, characters 10-11:
 Error: This variant expression is expected to have type M/2.t
@@ -210,7 +210,7 @@ type t = ..
 type t += Unique
 module M = struct type s = .. type s+= Unique end open M
 type b = Unique
-let x = Unique
+let x = Unique;;
 [%%expect.type {|
 |}]
 
@@ -221,6 +221,7 @@ end;;
 
 let f1 ?(x : M.t = A) () = ();;
 let f2 ?x:(_ : M.t = A) () = ();;
-let f3 ?x:((_ : M.t) = A) () = ()
+let f3 ?x:((_ : M.t) = A) () = ();;
+
 [%%expect.type {|
 |}]

@@ -5,15 +5,18 @@
 module Fn = struct
   let id x = x
 end
+;;
 [%%expect.type {|
 |}]
 
 let f = fun x -> Fn.id x
+;;
 [%%expect.type {|
 |}]
 
 let g = Fn.(fun x -> id x)
 let h = let open Fn in fun x -> id x
+;;
 [%%expect.type {|
 |}]
 
@@ -28,6 +31,7 @@ let iM =
     let id x = x
   end in
   fun x -> M.id x
+;;
 [%%expect.type {|
 |}]
 
@@ -50,12 +54,14 @@ let jM =
     let id x = x
   end in
   fun x -> M.id x
+;;
 [%%expect.type {|
 |}]
 
 module Square(X : sig val x : int end) = struct
   let result = X.x * X.x
 end
+;;
 [%%expect.type {|
 |}]
 
@@ -66,6 +72,7 @@ let k =
 let kM =
   let module M = Square(struct let x = 3 end) in
   fun x -> x
+;;
 [%%expect.type {|
 |}]
 
@@ -75,5 +82,6 @@ let op =
       let s = r
   end in
   M.s
+;;
 [%%expect.type {|
 |}]

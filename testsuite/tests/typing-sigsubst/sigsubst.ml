@@ -189,7 +189,7 @@ end = struct
   let eq =
     let T.Eq eq = Eq Refl in
     eq
-end
+end;;
 [%%expect.error {|
 File "_", line 5, characters 4-16:
 Error: Functor arguments, such as M, cannot be aliased
@@ -223,7 +223,7 @@ module type S = sig
   type a = M1.t
   module M2 : S1
   type b = M2.t
-end with type M1.a = int and type M2.a = int and type M1.t := int
+end with type M1.a = int and type M2.a = int and type M1.t := int;;
 [%%expect.type {|
 module type S =
   sig

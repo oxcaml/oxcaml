@@ -15,7 +15,7 @@ module Termsig = struct
       module T = Term0
     end
   end
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -24,7 +24,7 @@ module Make1 (T' : Termsig.Term.S) = struct
     include T'.T
     let u = 1
   end
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -34,7 +34,7 @@ module Make2 (T' : Termsig.Term.S) = struct
     module Id2 = Id
     let u = 1
   end
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -45,7 +45,7 @@ module Make3 (T' : Termsig.Term.S) = struct
     let u = 1
     let u = 1
   end
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -58,7 +58,7 @@ end;;
 module Make1 (T' : S)  = struct
   module Id = T'.T.Id
   module Id2 = Id
-end
+end;;
 [%%expect.type {|
 |}]
 
@@ -66,7 +66,7 @@ module Make2 (T' : S) : sig module Id : sig end module Id2 = Id end
                         with module Id := T'.Term0.Id  = struct
   module Id = T'.T.Id
   module Id2 = Id
-end
+end;;
 [%%expect.error {|
 File "_", lines 1-4, characters 57-3:
 Error: Signature mismatch:
@@ -87,14 +87,14 @@ module Make3 (T' : S) = struct
     let u = 1
     let u = 1
   end
-end
+end;;
 [%%expect.type {|
 |}]
 
 (* unsoundness if Make1 returned an Id.x field *)
 module M = Make1 (struct module Term0 =
   struct module Id = struct let x = "a" end end module T = Term0 end);;
-M.Id.x
+M.Id.x;;
 [%%expect.error {|
 File "_", line 1, characters 0-6:
 Error: Unbound value M.Id.x
@@ -123,7 +123,7 @@ module IS = struct
   type t = MkT(T).t
 end;;
 
-module M = Make1(IS)
+module M = Make1(IS);;
 [%%expect.type {|
 |}]
 
@@ -170,7 +170,7 @@ Error: This variant or record definition does not match that of type M.t
          MkT(Desc).t = Set.Make(Desc).t
 |}];;
 (* And now we have a witness of MkT(Asc).t = MkT(Desc).t ... *)
-let (E eq : M1.u) = (E Eq : M1.t)
+let (E eq : M1.u) = (E Eq : M1.t);;
 [%%expect.error {|
 File "_", line 1, characters 12-14:
 Error: Unbound module M1

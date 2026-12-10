@@ -5,7 +5,7 @@
 module X = struct
   type t =
     | A : 'a * 'b * ('a -> unit) -> t
-end
+end;;
 [%%expect.type {|
 module X : sig type t = A : 'a * 'b * ('a -> unit) -> t end
 |}]
@@ -13,7 +13,7 @@ module X : sig type t = A : 'a * 'b * ('a -> unit) -> t end
 module Y = struct
   type t = X.t =
     | A : 'a * 'b * ('b -> unit) -> t
-end
+end;; (* should fail *)
 [%%expect.error {|
 File "_", lines 1-2, characters 2-37:
 Error: This variant or record definition does not match that of type X.t

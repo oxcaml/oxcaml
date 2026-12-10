@@ -3,11 +3,13 @@
 *)
 
 type 'a pair = Pair of 'a * 'a
+
 [%%expect.type {|
 type 'a pair = Pair of 'a * 'a
 |}]
 
 let string_escape_l (y @ local) = let Pair (x, _) = Pair (y, "hello") in x
+
 [%%expect.error {|
 File "_", line 1, characters 73-74:
 Error: This value is local
@@ -25,6 +27,7 @@ Error: This value is local
 |}]
 
 let string_escape_r (y @ local) = let Pair (x, _) = Pair ("hello", y) in x
+
 [%%expect.error {|
 File "_", line 1, characters 73-74:
 Error: This value is local
@@ -42,16 +45,19 @@ Error: This value is local
 |}]
 
 let int_escape_l (y @ local) = let Pair (x, _) = Pair (y, 5) in x
+
 [%%expect.type {|
 val int_escape_l : int @ local -> int
 |}]
 
 let int_escape_r (y @ local) = let Pair (x, _) = Pair (5, y) in x
+
 [%%expect.type {|
 val int_escape_r : int @ local -> int
 |}]
 
 let string_escape_expected_l : _ @ local -> _ pair = fun x -> Pair (x, "hello")
+
 [%%expect.error {|
 File "_", line 1, characters 68-69:
 Error: This value is local to the parent region
@@ -63,6 +69,7 @@ Error: This value is local to the parent region
 |}]
 
 let string_escape_expected_r : _ @ local -> _ pair = fun x -> Pair ("hello", x)
+
 [%%expect.error {|
 File "_", line 1, characters 77-78:
 Error: This value is local to the parent region
@@ -76,6 +83,7 @@ Error: This value is local to the parent region
 
 (* If this one ends up being accepted under non-principal mode, that's fine. *)
 let int_escape_expected_l : _ @ local -> _ pair = fun x -> Pair (x, 5)
+
 [%%expect.error {|
 File "_", line 1, characters 65-66:
 Error: This value is local to the parent region
@@ -87,11 +95,13 @@ Error: This value is local to the parent region
 |}]
 
 let int_escape_expected_r : _ @ local -> _ pair = fun x -> Pair (5, x)
+
 [%%expect.type {|
 val int_escape_expected_r : int @ local -> int pair
 |}]
 
 let escape : 'a -> unit = fun _ -> ()
+
 [%%expect.type {|
 val escape : 'a -> unit
 |}]
@@ -100,6 +110,7 @@ let pattern_l (x @ local) =
   match x with
   | Pair (y, 0) -> escape y
   | _ -> ()
+
 [%%expect.type {|
 val pattern_l : int pair @ local -> unit
 |}]
@@ -108,6 +119,7 @@ let pattern_r (x @ local) =
   match x with
   | Pair (0, y) -> escape y
   | _ -> ()
+
 [%%expect.type {|
 val pattern_r : int pair @ local -> unit
 |}]

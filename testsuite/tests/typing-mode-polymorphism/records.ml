@@ -84,6 +84,7 @@ let foo () =
   let yaliased = create z in
   use_unique yunique.j;
   use_unique yaliased.j
+
 [%%expect.error {|
 File "_", line 6, characters 13-23:
 Error: This value is aliased

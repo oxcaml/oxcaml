@@ -6,7 +6,7 @@ module type Vector_space = sig
   type t
   type scalar
   val scale : scalar -> t -> t
-end
+end;;
 [%%expect.type {|
 module type Vector_space =
   sig type t type scalar val scale : scalar -> t -> t end
@@ -16,7 +16,7 @@ module type Scalar = sig
   type t
   include Vector_space with type t := t
                         and type scalar = t
-end
+end;;
 [%%expect.type {|
 module type Scalar =
   sig type t type scalar = t val scale : scalar -> t -> t end
@@ -27,7 +27,7 @@ module type Linear_map = sig
   val scale :
     (module Vector_space with type t = 'a and type scalar = 'l) ->
     'l -> ('a, 'a) t
-end
+end;;
 [%%expect.type {|
 module type Linear_map =
   sig
@@ -41,7 +41,7 @@ module type Linear_map =
 module Primitive(Linear_map : Linear_map) = struct
   let f (type s) (s : (module Scalar with type t = s)) x =
     Linear_map.scale s x
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 21-22:
 Error: The value s has type (module Scalar with type t = s)

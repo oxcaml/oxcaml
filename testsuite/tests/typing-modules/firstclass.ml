@@ -8,7 +8,7 @@ module type S' = sig type t = int type u = bool end;;
 (* ok to convert between structurally equal signatures, and parameters
    are inferred *)
 let f (x : (module S with type t = 'a and type u = 'b)) = (x : (module S'));;
-let g x = (x : (module S with type t = 'a and type u = 'b) :> (module S'))
+let g x = (x : (module S with type t = 'a and type u = 'b) :> (module S'));;
 [%%expect.type {|
 val g : (module S with type t = int and type u = bool) -> (module S')
 |}];;
@@ -31,7 +31,7 @@ Error: The value x has type (module S2 with type t = int and type u = bool)
        File "<phrase_4>", line 1, characters 35-41: Expected declaration
 |}];; (* fail *)
 let k (x : (module S2 with type t = 'a)) =
-  (x : (module S with type t = 'a))
+  (x : (module S with type t = 'a));; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 3-4:
 Error: The value x has type (module S2 with type t = 'a)
@@ -46,7 +46,7 @@ Error: The value x has type (module S2 with type t = 'a)
 (* but you cannot forget values (no physical coercions) *)
 module type S3 = sig type u type t val x : int end;;
 let g3 x =
-  (x : (module S3 with type t = 'a and type u = 'b) :> (module S'))
+  (x : (module S3 with type t = 'a and type u = 'b) :> (module S'));; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 2-67:
 Error: Type (module S3 with type t = int and type u = bool)
@@ -60,7 +60,7 @@ Error: Type (module S3 with type t = int and type u = bool)
 module type S4 = sig val x : int  val mid:int  val y:int end
 module type S5 = sig val x:int val y:int end
 let g4 x =
-  (x : (module S4) :> (module S5))
+  (x : (module S4) :> (module S5));; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 2-34:
 Error: Type (module S4) is not a subtype of (module S5)
@@ -74,7 +74,7 @@ Error: Type (module S4) is not a subtype of (module S5)
 
 
 let g5 x =
-  (x : (module S5) :> (module S4))
+  (x : (module S5) :> (module S4));; (* fail *)
 [%%expect.error {|
 File "_", line 1, characters 2-34:
 Error: Type (module S5) is not a subtype of (module S4)
@@ -128,6 +128,7 @@ module type Nested_coercion_bis = sig
 end
 
 let coerce_prim' x = (x:(module Nested_coercion):>(module Nested_coercion_bis))
+
 [%%expect.error {|
 File "_", line 1, characters 21-79:
 Error: Type (module Nested_coercion) is not a subtype of
@@ -142,12 +143,14 @@ Error: Type (module Nested_coercion) is not a subtype of
 module type T = sig type t end
 
 let valid_fcm = (module Int : T)
+
 [%%expect.type {|
 val valid_fcm : (module T)
 |}]
 
 (* Test location in the error message *)
-let x = (module struct end : T with type t2 = int)
+let x = (module struct end : T with type t2 = int);;
+
 [%%expect.error {|
 File "_", line 1, characters 29-49:
 Error: The signature constrained by with has no component named t2

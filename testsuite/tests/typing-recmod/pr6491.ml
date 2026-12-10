@@ -4,7 +4,7 @@
 
 module rec Foo : sig class type c = object method x : int end end = Foo
 and Bar : sig class type c = object inherit Foo.c end end = Bar
-and Baz : sig class type c = object inherit Bar.c end end = Baz
+and Baz : sig class type c = object inherit Bar.c end end = Baz;;
 [%%expect.error {|
 File "_", line 1, characters 44-47:
 Error: This class type is recursive. This use of the class type Foo.c
@@ -17,7 +17,7 @@ Error: This class type is recursive. This use of the class type Foo.c
 [%%expect.type {|
 |}]
 
-module rec Foo : sig class type c = object inherit Foo.c end end = Foo
+module rec Foo : sig class type c = object inherit Foo.c end end = Foo;;
 [%%expect.error {|
 File "_", line 1, characters 51-54:
 Error: This class type is recursive. This use of the class type Foo.c
@@ -53,7 +53,7 @@ let bar (x : Bar.c) = x#x
 File "_", line 1, characters 13-16:
 Error: Unbound module Bar
 |}]
-let baz (x : Baz.c) = x#x
+let baz (x : Baz.c) = x#x;;
 [%%expect.error {|
 File "_", line 1, characters 13-16:
 Error: Unbound module Baz

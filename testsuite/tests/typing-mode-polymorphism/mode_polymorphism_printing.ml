@@ -259,7 +259,7 @@ end = struct
 
   let to_int = fun n -> n
  end
-[%%expect.type {|
+ [%%expect.type {|
 |}]
 
 let incr n = Counter.incr n

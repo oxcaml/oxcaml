@@ -8,7 +8,7 @@ module M : sig
 end = struct
   type t = [ `Bar of 'a | `Foo ] as 'a
   let bar = `Bar `Foo
-end
+end;;
 [%%expect.type {|
 module M : sig type t = private [ `Bar of 'a | `Foo ] as 'a val bar : t end
 |}]
@@ -17,6 +17,7 @@ let y =
   match (M.bar :> [ `Bar of 'a | `Foo ] as 'a) with
   | `Bar x -> x
   | `Foo -> assert false
+;;
 [%%expect.type {|
 val y : [ `Bar of 'a | `Foo ] as 'a
 |}]
@@ -25,6 +26,7 @@ let y =
   match (M.bar :> [ `Bar of M.t | `Foo ]) with
   | `Bar x -> x
   | `Foo -> assert false
+;;
 [%%expect.error {|
 File "_", line 1, characters 8-41:
 Error: Type M.t is not a subtype of [ `Bar of M.t | `Foo ]
@@ -43,7 +45,7 @@ end = struct
 
   let from x = x
   let to_ x = x
-end
+end;;
 [%%expect.type {|
 module F :
   functor (X : sig end) ->
@@ -54,7 +56,7 @@ module F :
     end
 |}]
 
-module N = F(struct end)
+module N = F(struct end);;
 [%%expect.type {|
 module N :
   sig
@@ -68,6 +70,7 @@ let y =
   match (N.from M.bar :> [ `Bar of N.s | `Foo ]) with
   | `Bar x -> N.to_ x
   | `Foo -> assert false
+;;
 [%%expect.error {|
 File "_", line 1, characters 8-48:
 Error: Type N.s is not a subtype of [ `Bar of N.s | `Foo ]

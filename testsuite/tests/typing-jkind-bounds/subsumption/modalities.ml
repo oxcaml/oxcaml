@@ -406,7 +406,7 @@ end
 |}]
 
 
-let fork (f : (unit -> unit) @ portable) = failwith "not implemented"
+let fork (f : (unit -> unit) @ portable) = failwith "not implemented";;
 [%%expect.type {|
 |}]
 
@@ -420,7 +420,7 @@ Error: The value r is nonportable
          because it is used inside the function at file "<phrase_42>", line 1, characters 5-27
          which is expected to be portable.
 |}];;
-Xm.get r
+Xm.get r;;
 [%%expect.type {|
 |}]
 

@@ -5,6 +5,8 @@
 type _ t =
   | IntLit : int t
   | BoolLit : bool t
+;;
+
 [%%expect.type {|
 |}]
 
@@ -12,6 +14,8 @@ let trivial t =
   match t with
   | IntLit -> ()
   | BoolLit -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: This pattern matches values of type bool t
@@ -25,6 +29,8 @@ let trivial_annotated (type a) (t : a t) =
   match t with
   | IntLit -> ()
   | BoolLit -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -32,6 +38,8 @@ let trivial_merged t =
   match t with
   | IntLit
   | BoolLit -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: This pattern matches values of type bool t
@@ -45,6 +53,8 @@ let trivial_merged_annotated (type a) (t : a t) =
   match t with
   | IntLit
   | BoolLit -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -52,6 +62,8 @@ let trivial_merged_annotated_under_tuple1 (type a) (t : a t) =
   match (3, t) with
   | _, (IntLit
        | BoolLit) -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -59,6 +71,8 @@ let trivial_merged_annotated_under_tuple2 (type a) (tt : a t * a t) =
   match tt with
   | IntLit, (IntLit | BoolLit) -> ()
   | _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 2, characters 22-29:
 Error: This pattern matches values of type bool t
@@ -72,6 +86,8 @@ let trivial_merged_annotated_under_tuple2 (type a) (tt : a t * a t) =
   match tt with
   | (IntLit | BoolLit), IntLit -> ()
   | _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -83,6 +99,8 @@ let trivial_merged_annotated_under_array (type a) (t : a t array) =
   | [| _; _; _; (BoolLit | IntLit) |]
   | [| _; _; _; (BoolLit | IntLit); _ |] -> ()
   | _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -91,6 +109,8 @@ let simple t a =
   | IntLit, 3 -> ()
   | BoolLit, true -> ()
   | _, _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: This pattern matches values of type bool t
@@ -105,6 +125,8 @@ let simple_annotated (type a) (t : a t) (a : a) =
   | IntLit, 3 -> ()
   | BoolLit, true -> ()
   | _, _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -113,6 +135,8 @@ let simple_merged t a =
   | IntLit, 3
   | BoolLit, true -> ()
   | _, _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: This pattern matches values of type bool t
@@ -127,6 +151,8 @@ let simple_merged_ambi (type a) (t : a t) a =
   | IntLit, (3 : a)
   | BoolLit, true -> ()
   | _, _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 13-17:
 Error: This pattern matches values of type bool
@@ -143,6 +169,8 @@ let simple_merged_not_annotated_enough (type a) (t : a t) a =
   | IntLit, 3
   | BoolLit, true -> ()
   | _, _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 13-17:
 Error: This pattern matches values of type bool
@@ -157,6 +185,8 @@ let simple_merged_annotated (type a) (t : a t) (a : a) =
   | IntLit, 3
   | BoolLit, true -> ()
   | _, _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -165,6 +195,8 @@ let simple_mega_merged_annotated (type a) (t : a t) (a : a) =
   | IntLit, 3
   | BoolLit, true
   | _, _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -173,6 +205,8 @@ let simple_merged_annotated_return (type a) (t : a t) (a : a) =
   | IntLit, (3 as x)
   | BoolLit, (true as x) -> ignore x
   | _, _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 2, characters 18-19:
 Error: This pattern matches values of type int
@@ -187,6 +221,8 @@ let simple_merged_annotated_return_annotated (type a) (t : a t) (a : a) =
   | IntLit, ((3 : a) as x)
   | BoolLit, ((true : a) as x) -> ignore x
   | _, _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -198,6 +234,8 @@ let simple_merged_annotated_under_tuple (type a) (pair : a t * a) =
   | (), ( IntLit, 3
         | BoolLit, true) -> ()
   | _, _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -206,6 +244,8 @@ let simple_merged_annotated_under_arrays (type a) (pair : a t * a) =
   | [| _ ; [| ( IntLit, 3
               | BoolLit, true) |] |] -> ()
   | _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -215,6 +255,8 @@ let simple_merged_annotated_under_poly_variant (type a) (pair : a t * a) =
   | `Foo ( IntLit, 3
          | BoolLit, true ) -> ()
   | _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -223,10 +265,12 @@ let simple_merged_annotated_under_poly_variant_annotated (type a) pair =
   | `Foo ( IntLit, 3
          | BoolLit, true ) -> ()
   | _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
-type 'a iref = { content : 'a; }
+type 'a iref = { content : 'a; };;
 [%%expect.type {|
 |}]
 
@@ -235,6 +279,7 @@ let simple_merged_annotated_under_record (type a) (pair : a t * a) =
   | { content = ( IntLit, 3
                 | BoolLit, true ) } -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
@@ -243,10 +288,11 @@ let simple_merged_annotated_under_mutable_record (type a) (pair : a t * a) =
   | { contents = ( IntLit, 3
                  | BoolLit, true ) } -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
-type 'a piref = { pcontent : 'b. 'a * 'b; }
+type 'a piref = { pcontent : 'b. 'a * 'b; };;
 [%%expect.type {|
 |}]
 
@@ -255,6 +301,7 @@ let simple_merged_annotated_under_poly_record1 (type a) (r : (a t * a) piref) =
   | { pcontent = ( IntLit, 3
                  | BoolLit, true ), _ } -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
@@ -263,6 +310,7 @@ let simple_merged_annotated_under_poly_record2 (type a) (r : (a t * a) piref) =
   | { pcontent = ( (IntLit, 3), _
                  | (BoolLit, true), _ ) } -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
@@ -271,12 +319,14 @@ let simple_merged_annotated_under_constructor (type a) (pair : a t * a) =
   | Some ( IntLit, 3
          | BoolLit, true ) -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
 type _ gadt_opt =
   | GNone : 'a gadt_opt
   | GSome : 'a -> 'a gadt_opt
+;;
 [%%expect.type {|
 |}]
 
@@ -285,6 +335,7 @@ let simple_merged_annotated_under_gadt_constructor (type a) (pair : a t * a) =
   | GSome ( IntLit, 3
           | BoolLit, true ) -> ()
   | _ -> ()
+;;
 [%%expect.type {|
 |}]
 
@@ -294,6 +345,8 @@ let noop t a =
   match t, a with
   | IntLit, x -> x
   | BoolLit, x -> x
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: This pattern matches values of type bool t
@@ -307,6 +360,8 @@ let noop_annotated (type a) (t : a t) (a : a) : a =
   match t, a with
   | IntLit, x -> x
   | BoolLit, x -> x
+;;
+
 [%%expect.type {|
 |}]
 
@@ -314,6 +369,8 @@ let noop_merged t a =
   match t, a with
   | IntLit, x
   | BoolLit, x -> x
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-11:
 Error: This pattern matches values of type bool t
@@ -327,6 +384,8 @@ let noop_merged_annotated (type a) (t : a t) (a : a) : a =
   match t, a with
   | IntLit, x
   | BoolLit, x -> x
+;;
+
 [%%expect.type {|
 |}]
 
@@ -335,6 +394,7 @@ let noop_merged_annotated (type a) (t : a t) (a : a) : a =
 type _ t2 =
   | Int : int -> int t2
   | Bool : bool -> bool t2
+
 [%%expect.type {|
 |}]
 
@@ -342,6 +402,8 @@ let trivial2 t2 =
   match t2 with
   | Int _ -> ()
   | Bool _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-10:
 Error: This pattern matches values of type bool t2
@@ -355,6 +417,8 @@ let trivial2_annotated (type a) (t2 : a t2) =
   match t2 with
   | Int _ -> ()
   | Bool _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -362,6 +426,8 @@ let trivial2_merged t2 =
   match t2 with
   | Int _
   | Bool _ -> ()
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-10:
 Error: This pattern matches values of type bool t2
@@ -375,6 +441,8 @@ let trivial2_merged_annotated (type a) (t2 : a t2) =
   match t2 with
   | Int _
   | Bool _ -> ()
+;;
+
 [%%expect.type {|
 |}]
 
@@ -383,6 +451,8 @@ let extract t2 =
   match t2 with
   | Int _ -> x
   | Bool _ -> x
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-10:
 Error: This pattern matches values of type bool t2
@@ -396,6 +466,8 @@ let extract_annotated (type a) (t2 : a t2) : a =
   match t2 with
   | Int x -> x
   | Bool x -> x
+;;
+
 [%%expect.type {|
 |}]
 
@@ -403,6 +475,8 @@ let extract_merged t2 =
   match t2 with
   | Int x
   | Bool x -> x
+;;
+
 [%%expect.error {|
 File "_", line 3, characters 4-10:
 Error: This pattern matches values of type bool t2
@@ -416,6 +490,9 @@ let extract_merged_annotated (type a) (t2 : a t2) : a =
   match t2 with
   | Int x
   | Bool x -> x
+;;
+
+
 [%%expect.error {|
 File "_", lines 2-3, characters 4-10:
 Error: The variable x on the left-hand side of this or-pattern has type 
@@ -428,6 +505,8 @@ let extract_merged_super_annotated (type a) (t2 : a t2) : a =
   match t2 with
   | Int (x : a)
   | Bool (x : a) -> x
+;;
+
 [%%expect.type {|
 |}]
 
@@ -435,6 +514,8 @@ let extract_merged_too_lightly_annotated (type a) (t2 : a t2) : a =
   match t2 with
   | Int (x : a)
   | Bool x -> x
+;;
+
 [%%expect.error {|
 File "_", lines 2-3, characters 4-10:
 Error: The variable x on the left-hand side of this or-pattern has type 
@@ -447,6 +528,8 @@ let extract_merged_super_lightly_annotated (type a) (t2 : a t2) =
   match t2 with
   | Int (x : a)
   | Bool (x : a) -> x
+;;
+
 [%%expect.type {|
 |}]
 
@@ -454,6 +537,8 @@ let lambiguity (type a) (t2 : a t2) =
   match t2 with
   | Int ((_ : a) as x)
   | Bool (x : a) -> x
+;;
+
 [%%expect.type {|
 |}]
 
@@ -461,6 +546,8 @@ let rambiguity (type a) (t2 : a t2) =
   match t2 with
   | Int (_ as x)
   | Bool ((_ : a) as x) -> x
+;;
+
 [%%expect.error {|
 File "_", lines 2-3, characters 4-23:
 Error: The variable x on the left-hand side of this or-pattern has type 
@@ -475,6 +562,7 @@ Error: The variable x on the left-hand side of this or-pattern has type
 type _ t3 =
   | A : int t3
   | B : int t3
+
 [%%expect.type {|
 |}]
 
@@ -482,18 +570,25 @@ type _ t3 =
 let not_annotated x =
   match x with
   | A | B -> 3
+;;
+
 [%%expect.type {|
 |}]
 
 let return_int (type a) (x : a t3) =
   match x with
   | A | B -> 3
+;;
+
 [%%expect.type {|
 |}]
 
 let return_a (type a) (x : a t3) : a =
   match x with
-  | A | B -> 3
+  | A | B -> 3 (* fails because the equation [a = int] doesn't escape any of
+                  the branches of this or-pattern. *)
+;;
+
 [%%expect.error {|
 File "_", line 2, characters 13-14:
 Error: The constant 3 has type int but an expression was expected of type a
@@ -522,11 +617,13 @@ type _ cased =
 
 type gvoyel = voyel cased
 type a = [ `A ] cased
+;;
 [%%expect.type {|
 |}]
 
 let gvoyel_of_a : a -> gvoyel = function
   | Up A | Lo A as a -> a
+;;
 [%%expect.type {|
 |}]
 
@@ -537,6 +634,7 @@ let f_ok (type a) (t : a t) (a : bool iref) (b : a iref) =
   | IntLit,  ({ content = true } as x), _
   | BoolLit,  _,                        ({ content = true} as x) -> ignore x
   | _, _, _ -> ()
+;;
 [%%expect.type {|
 |}]
 
@@ -546,6 +644,7 @@ let f_amb (type a) (t : a t) (a : bool ref) (b : a ref) =
   | IntLit,  ({ contents = true } as x), _
   | BoolLit,  _, ({ contents = true} as x) -> ignore x
   | _, _, _ -> ()
+;;
 [%%expect.error {|
 File "_", lines 2-3, characters 4-42:
 Error: The variable x on the left-hand side of this or-pattern has type
@@ -561,6 +660,7 @@ let f_disamb (type a) (t : a t) (a : bool ref) (b : a ref) =
   | IntLit,  ({ contents = true } as x), _
   | BoolLit,  _, (({ contents = true} : bool ref) as x) -> ignore x
   | _, _, _ -> ()
+;;
 [%%expect.type {|
 |}]
 
@@ -598,12 +698,14 @@ let foo : type a. a t -> a t =
 type t =
   | A : 'a -> t
   | B : 'a -> t
+;;
 [%%expect.type {|
 |}]
 
 let f = function
   | A x
   | B x -> ignore x
+;;
 [%%expect.error {|
 File "_", line 1, characters 6-7:
 Error: This pattern matches values of type $a

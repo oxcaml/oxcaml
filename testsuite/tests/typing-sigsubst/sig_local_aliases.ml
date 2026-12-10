@@ -4,7 +4,7 @@
 
 module M = struct
   type t
-end
+end;;
 [%%expect.type {|
 module M : sig type t end
 |}]
@@ -21,14 +21,14 @@ module type Accepted = sig
   type _ w := T.t
 
   val f : t u -> char w v
-end
+end;;
 [%%expect.type {|
 module type Accepted = sig val f : int list -> (string * M.t) list end
 |}]
 
 module F(X : sig type t end) = struct
   type t = X.t
-end
+end;;
 [%%expect.type {|
 module F : functor (X : sig type t end) -> sig type t = X.t end
 |}]
@@ -37,14 +37,14 @@ module type Accepted2 = sig
   module N := F(M)
 
   val foo : N.t -> int
-end
+end;;
 [%%expect.type {|
 module type Accepted2 = sig val foo : F(M).t -> int end
 |}]
 
 module type Reject1 = sig
   module M := Funct(M)
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 14-22:
 Error: Unbound module Funct
@@ -55,7 +55,7 @@ Hint:    Did you mean Fun?
 
 module type Reject2 = sig
   module M := F(N)
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 16-17:
 Error: Unbound module N
@@ -65,7 +65,7 @@ Error: Unbound module N
 
 module type Reject3 = sig
   type t := u
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 12-13:
 Error: Unbound type constructor u
@@ -75,7 +75,7 @@ Error: Unbound type constructor u
 
 module type RejectRec = sig
   type t := [ `Foo of t | `Nil ]
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 22-23:
 Error: Unbound type constructor t
@@ -86,7 +86,7 @@ Error: Unbound type constructor t
 module type AcceptAnd = sig
   type t := int
   and u := int * int
-end
+end;;
 [%%expect.type {|
 module type AcceptAnd = sig end
 |}]
@@ -94,7 +94,7 @@ module type AcceptAnd = sig end
 module type RejectAnd = sig
   type t := int
   and u := t * int
-end
+end;;
 [%%expect.error {|
 File "_", line 2, characters 11-12:
 Error: Unbound type constructor t

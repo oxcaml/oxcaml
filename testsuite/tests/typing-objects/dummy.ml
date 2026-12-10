@@ -12,6 +12,7 @@ and virtual child2 =
     constraint 'parent = < previous: 'self option; .. >
     method private virtual parent: 'parent
   end
+
 [%%expect.type {|
 class virtual child1 : 'a -> object method private parent : 'a end
 and virtual child2 :
@@ -38,7 +39,8 @@ and foo = object(self)
       inherit child1' self
       inherit child2'
     end
-end
+end;;
+
 [%%expect.error {|
 File "_", line 15, characters 22-26:
 Error: The value self has type < child : 'a; previous : 'b option; .. >
@@ -56,7 +58,7 @@ class foo1 = object(self)
       inherit child1 self
       inherit child2
     end
-end
+end;;
 [%%expect.type {|
 class foo1 : object method child : child1 method previous : child1 option end
 |}]
@@ -70,7 +72,7 @@ class nested = object
         inherit child2
       end
   end
-end
+end;;
 [%%expect.type {|
 class nested :
   object
@@ -88,7 +90,7 @@ class just_to_see = object(self)
       end
     in
     o
-end
+end;;
 [%%expect.type {|
 class just_to_see :
   object method child : child1 method previous : child1 option end
@@ -106,7 +108,7 @@ class just_to_see2 = object
       in
       o
   end
-end
+end;;
 [%%expect.type {|
 class just_to_see2 :
   object method obj : < child : child1; previous : child1 option > end
@@ -121,7 +123,7 @@ class just_to_see3 = object(self)
       inherit child1 self
       inherit child2
     end
-end
+end;;
 [%%expect.type {|
 class just_to_see3 :
   object method child : gadt -> child1 method previous : child1 option end
@@ -134,7 +136,7 @@ class leading_up_to = object(self : 'a)
       inherit child1 self
       inherit child2
     end
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-6, characters 4-7:
 Error: This object has undeclared virtual methods.
@@ -153,7 +155,7 @@ class assertion_failure = object(self : 'a)
       method previous = None
       method child = assert false
     end
-end
+end;;
 [%%expect.error {|
 File "_", lines 3-9, characters 4-7:
 Error: Cannot close type of object literal:
@@ -168,7 +170,7 @@ Error: Cannot close type of object literal:
 class parameter_contains_self app = object(self)
   method invalidate : unit =
     app#redrawWidget self
-end
+end;;
 [%%expect.type {|
 class parameter_contains_self :
   < redrawWidget : 'a -> unit; .. > ->
@@ -178,7 +180,7 @@ class parameter_contains_self :
 class closes_via_inheritance param =
   let _ = new parameter_contains_self param in object
     inherit parameter_contains_self param
-  end
+  end;;
 [%%expect.error {|
 File "_", line 2, characters 36-41:
 Error: The value param has type
@@ -194,7 +196,7 @@ Error: The value param has type
 
 class closes_via_application param =
   let _ = new parameter_contains_self param in
-  parameter_contains_self param
+  parameter_contains_self param;;
 [%%expect.error {|
 File "_", line 2, characters 26-31:
 Error: The value param has type
@@ -214,7 +216,7 @@ let escapes_via_inheritance param =
       inherit parameter_contains_self param
     end
   end in
-  ()
+  ();;
 [%%expect.error {|
 File "_", line 3, characters 38-43:
 Error: The value param has type 'a but an expression was expected of type
@@ -228,7 +230,7 @@ let escapes_via_application param =
   let module Local = struct
     class c = parameter_contains_self param
   end in
-  ()
+  ();;
 [%%expect.error {|
 File "_", line 2, characters 38-43:
 Error: The value param has type 'a but an expression was expected of type
@@ -241,7 +243,7 @@ Error: The value param has type 'a but an expression was expected of type
 let can_close_object_via_inheritance param =
     let _ = new parameter_contains_self param in object
     inherit parameter_contains_self param
-  end
+  end;;
 [%%expect.error {|
 File "_", line 2, characters 36-41:
 Error: The value param has type
@@ -257,7 +259,7 @@ Error: The value param has type
 
 let can_escape_object_via_inheritance param = object
     inherit parameter_contains_self param
-  end
+  end;;
 [%%expect.type {|
 val can_escape_object_via_inheritance :
   < redrawWidget : parameter_contains_self -> unit; .. > ->
@@ -266,7 +268,7 @@ val can_escape_object_via_inheritance :
 
 let can_close_object_explicitly = object (_ : < i : int >)
   method i = 5
-end
+end;;
 [%%expect.type {|
 val can_close_object_explicitly : < i : int >
 |}]
@@ -275,7 +277,7 @@ let cannot_close_object_explicitly_with_inheritance = object
   inherit object (_ : < i : int >)
     method i = 5
   end
-end
+end;;
 [%%expect.error {|
 File "_", line 1, characters 17-34:
 Error: This pattern cannot match self: it only matches values of type
@@ -285,7 +287,7 @@ Error: This pattern cannot match self: it only matches values of type
 |}]
 
 class closes_after_constraint =
-  ((fun (x : 'a) -> object (_:'a) end) : 'a -> object('a) end) (object end)
+  ((fun (x : 'a) -> object (_:'a) end) : 'a -> object('a) end) (object end);;
 [%%expect.error {|
 File "_", line 1, characters 63-75:
 Error: This expression has type <  > but an expression was expected of type
@@ -296,7 +298,7 @@ Error: This expression has type <  > but an expression was expected of type
 |}];;
 
 class type ['a] ct = object ('a) end
-class type closes_via_application = [ <m : int> ] ct
+class type closes_via_application = [ <m : int> ] ct;;
 [%%expect.error {|
 File "_", line 1, characters 38-47:
 Error: The type parameter < m : int >

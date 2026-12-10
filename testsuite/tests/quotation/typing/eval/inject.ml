@@ -35,7 +35,7 @@ Error: Unbound value inject
 [%%expect.type {|
 |}]
 
-let f (n : int) = inject n
+let f (n : int) = inject n;;
 [%%expect.error {|
 File "_", line 1, characters 18-24:
 Error: Unbound value inject
@@ -43,7 +43,7 @@ Error: Unbound value inject
 [%%expect.type {|
 |}];;
 
-let f (r : int ref) = inject r
+let f (r : int ref) = inject r;;
 [%%expect.error {|
 File "_", line 1, characters 22-28:
 Error: Unbound value inject
@@ -51,7 +51,7 @@ Error: Unbound value inject
 [%%expect.type {|
 |}];;
 
-let f (k : int -> string * bool) = inject k
+let f (k : int -> string * bool) = inject k;;
 [%%expect.error {|
 File "_", line 1, characters 35-41:
 Error: Unbound value inject
@@ -59,7 +59,7 @@ Error: Unbound value inject
 [%%expect.type {|
 |}];;
 
-let f (r : int ref) = <[ fun () -> incr $(inject r) ]>
+let f (r : int ref) = <[ fun () -> incr $(inject r) ]>;;
 [%%expect.error {|
 File "_", line 1, characters 42-48:
 Error: Unbound value inject
@@ -67,7 +67,7 @@ Error: Unbound value inject
 [%%expect.type {|
 |}];;
 
-let f (x : <[<[int]>]> eval eval) : int = x
+let f (x : <[<[int]>]> eval eval) : int = x;;
 [%%expect.error {|
 File "_", line 1, characters 42-43:
 Error: The value x has type <[<[int]>]> eval eval

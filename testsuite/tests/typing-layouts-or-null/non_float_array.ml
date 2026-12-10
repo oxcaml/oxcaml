@@ -25,6 +25,7 @@ val get : ('t : value non_float). 't array -> int -> 't
 |}]
 
 let set (type t : value mod non_float) (xs : t array) x i = xs.(i) <- x
+
 [%%expect.type {|
 val set : ('t : value non_float). 't array -> 't -> int -> unit
 |}]
@@ -42,6 +43,7 @@ end = struct
   let x1 = { a = "first"; b = 1 }
   let x2 = { a = "second"; b = 2 }
 end
+
 [%%expect.type {|
 module X : sig type t : immutable_data val x1 : t val x2 : t end
 |}]
@@ -55,5 +57,7 @@ let () =
   assert (xs.(0) = xs.(3));
   assert (xs.(1) = xs.(2));
   assert (not (xs.(0) = xs.(1)))
+;;
+
 [%%expect.type {|
 |}]

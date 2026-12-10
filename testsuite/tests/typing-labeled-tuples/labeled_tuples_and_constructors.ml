@@ -6,6 +6,7 @@
 
 type ('a, 'b) pair = Pair of 'a * 'b
 let x = Pair (~x: 5, 2)
+
 [%%expect.error {|
 File "_", line 1, characters 8-23:
 Error: Constructors cannot have labeled arguments.

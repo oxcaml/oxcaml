@@ -26,6 +26,7 @@ val make_ignorable : #(int * float#) -> #(int * float#) iarray
 |}]
 
 let make_bad (x : #(string * float#)) = make_vect 42 x
+
 [%%expect.type {|
 val make_bad : #(string * float#) -> #(string * float#) iarray
 |}]

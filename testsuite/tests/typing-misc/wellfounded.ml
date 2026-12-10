@@ -12,6 +12,7 @@ let f : type t. t prod -> _ = function Prod ->
       type d = d * d
     end
   in ()
+;;
 [%%expect.error {|
 File "_", line 3, characters 6-20:
 Error: The type abbreviation d is cyclic:

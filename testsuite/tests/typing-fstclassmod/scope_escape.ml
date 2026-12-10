@@ -13,7 +13,7 @@ let rec (module M : S) =
   end : S
     with type t = M.t)
 in
-()
+();;
 [%%expect.warn {|
 File "_", line 1, characters 16-17:
 Warning 26 [unused-var]: unused variable M.
@@ -39,7 +39,7 @@ and (module A : S) =
     let x = ()
   end)
 in
-()
+();;
 [%%expect.warn {|
 File "_", line 1, characters 8-9:
 Warning 26 [unused-var]: unused variable k.
@@ -62,6 +62,7 @@ let f (type a) () =
     end : S with type t = M.t)
   in
   ()
+;;
 [%%expect.type {|
 val f : unit -> unit
 |}];;
@@ -72,7 +73,7 @@ let f (type a) () =
       type t = M.t
     end : S with type t = a)
   in
-  ()
+  ();;
 [%%expect.type {|
 val f : unit -> unit
 |}];;
@@ -94,6 +95,7 @@ let f () =
   in
   let unify x = if true then M.x else x in
   unify ()
+;;
 [%%expect.error {|
 File "_", line 9, characters 8-10:
 Error: The constructor () has type unit
