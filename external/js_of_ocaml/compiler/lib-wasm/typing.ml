@@ -263,6 +263,13 @@ module Domain = struct
           (Array.to_list t)
 end
 
+let rec iter_params_and_args ~f params args =
+  match params, args with
+  | p :: params, a :: args ->
+      f p a;
+      iter_params_and_args ~f params args
+  | _ -> ()
+
 let update_deps st { blocks; _ } =
   let add_dep st x y = Var.Tbl.set st.deps y (x :: Var.Tbl.get st.deps y) in
   Addr.Map.iter
@@ -291,7 +298,13 @@ let update_deps st { blocks; _ } =
                   | Pc _ -> ()
                   | Pv y -> add_dep st x y)
                 lst
-          | Let (x, Apply_code { code; _ }) -> (
+          | Let (x, Apply_code { code; args; _ }) -> (
+              (* The representation of a parameter depends on its arguments;
+                 see [hinted_parameter_type]. *)
+              (match st.defs.(Var.idx code) with
+              | Expr (Code { params; _ }) ->
+                  iter_params_and_args params args ~f:(fun p a -> add_dep st p a)
+              | Expr _ | Phi _ -> ());
               match Var.Map.find_opt code st.return_values with
               | Some s -> Var.Set.iter (fun y -> add_dep st x y) s
               | None -> ())
@@ -320,109 +333,18 @@ let repr_to_type (r : Optimization_hint.repr) : typ =
   | Int64 -> Number (Int64, Boxed)
   | Int -> Int Ref
 
-let rec iter_params_and_args ~f params args =
-  match params, args with
-  | p :: params, a :: args ->
-      f p a;
-      iter_params_and_args ~f params args
-  | _ -> ()
-
-let block_parameter_sources { blocks; _ } =
-  let sources = Var.Hashtbl.create 16 in
-  let cont (pc, args) =
-    match Addr.Map.find_opt pc blocks with
-    | Some block -> iter_params_and_args ~f:(Var.Hashtbl.add sources) block.params args
-    | None -> ()
-  in
-  let instr_conts i =
-    match i with
-    | Let (_, (Closure (_, c, _) | Code { cont = c; _ })) -> cont c
-    | _ -> ()
-  in
-  let branch_conts (branch : Code.last) =
-    match branch with
-    | Branch c | Poptrap c -> cont c
-    | Cond (_, c, c') | Pushtrap (c, _, c') ->
-        cont c;
-        cont c'
-    | Switch (_, a) -> Array.iter ~f:cont a
-    | Return _ | Raise _ | Stop -> ()
-  in
-  Addr.Map.iter
-    (fun _ block ->
-      List.iter ~f:instr_conts block.body;
-      branch_conts block.branch)
-    blocks;
-  sources
-
-(* The variables used as integers: operands of integer operations and
-   comparisons, conditions, and variables passed to a block parameter that
-   is used as an integer. *)
-let integer_uses ({ blocks; _ } as p) =
-  let uses = Var.ISet.empty () in
-  let sources = block_parameter_sources p in
-  let rec use x =
-    if not (Var.ISet.mem uses x)
-    then (
-      Var.ISet.add uses x;
-      List.iter ~f:use (Var.Hashtbl.find_all sources x))
-  in
-  let use_arg a =
-    match a with
-    | Pv x -> use x
-    | Pc _ -> ()
-  in
-  let instr_uses i =
-    match i with
-    | Let (_, Prim (Extern (name, _), args))
-      when String.starts_with ~prefix:"%int_" name
-           || String.starts_with ~prefix:"%direct_int_" name -> List.iter ~f:use_arg args
-    | Let (_, Prim ((Lt | Le | Ult), args)) -> List.iter ~f:use_arg args
-    | _ -> ()
-  in
-  let branch_uses (branch : Code.last) =
-    match branch with
-    | Cond (x, _, _) | Switch (x, _) -> use x
-    | Return _ | Raise _ | Stop | Branch _ | Pushtrap _ | Poptrap _ -> ()
-  in
-  Addr.Map.iter
-    (fun _ block ->
-      List.iter ~f:instr_uses block.body;
-      branch_uses block.branch)
-    blocks;
-  uses
-
-(* Only unbox an [Int] parameter when the function uses it as an integer,
-   because re-boxing a large integer is not free. Other numeric parameters
-   are unboxed unconditionally and reverted by [box_numbers] if used boxed. *)
-let unboxed_parameter_type ~integer_uses p (r : Optimization_hint.repr) =
-  match r with
-  | Value -> Top
-  | Float -> Number (Float, Unboxed)
-  | Int32 -> Number (Int32, Unboxed)
-  | Nativeint -> Number (Nativeint, Unboxed)
-  | Int64 -> Number (Int64, Unboxed)
-  | Int ->
-      if Var.ISet.mem (Lazy.force integer_uses) p
-      then
-        Int (if Config.Flag.portable_int () then Large_normalized else Small_normalized)
-      else Int Ref
-
-let rec add_code_parameter_type_hints h ~integer_uses ~unbox params param_reprs =
+let rec add_code_parameter_type_hints h params param_reprs =
   (* Skip the last parameter, which is the closure and has no type hint. *)
   match params, param_reprs with
   | p :: (_ :: _ as params), r :: param_reprs ->
-      (match
-         if unbox then unboxed_parameter_type ~integer_uses p r else repr_to_type r
-       with
+      (match repr_to_type r with
       | Top -> ()
       | t -> Var.Hashtbl.replace h p t);
-      add_code_parameter_type_hints h ~integer_uses ~unbox params param_reprs
+      add_code_parameter_type_hints h params param_reprs
   | _ -> ()
 
-let collect_parameter_type_hints ~fun_info ({ blocks; _ } as p) =
+let collect_parameter_type_hints { blocks; _ } =
   let h = Var.Hashtbl.create 16 in
-  let integer_uses = lazy (integer_uses p) in
   Addr.Map.iter
     (fun _ block ->
       List.iter block.body ~f:(fun i ->
@@ -435,13 +357,8 @@ let collect_parameter_type_hints ~fun_info ({ blocks; _ } as p) =
                   | t -> Var.Hashtbl.replace h p t)
                 params
                 param_reprs
-          | Let (c, Code { params; hint = Some { params = param_reprs; _ }; _ }) ->
-              add_code_parameter_type_hints
-                h
-                ~integer_uses
-                ~unbox:(can_unbox_parameters fun_info c)
-                params
-                param_reprs
+          | Let (_, Code { params; hint = Some { params = param_reprs; _ }; _ }) ->
+              add_code_parameter_type_hints h params param_reprs
           | _ -> ()))
     blocks;
   h
@@ -577,6 +494,29 @@ let untracked_array_element_type approx y : Domain.t =
   | Bot -> Bot
   | _ -> Top
 
+(* The hint gives the type of a [Code] parameter, which holds for every
+   caller. The arguments of the [Apply_code] calls only choose between its
+   boxed and unboxed representations: the other callers go through a wrapper
+   that converts from the boxed one (see [Generate.code_direct_function]). *)
+let hinted_parameter_type st approx x ~(hint : typ) : Domain.t =
+  match Var.Hashtbl.find_opt st.code_arguments x with
+  | None -> hint
+  | Some args -> (
+      let arguments =
+        List.fold_left
+          ~f:(fun t a -> Domain.join (Var.Tbl.get approx a) t)
+          ~init:Domain.bot
+          args
+      in
+      match hint, arguments with
+      | Int Ref, Int Ref -> hint
+      | Int Ref, Int _ ->
+          (* The unboxed kind must fit every integer, not only the arguments
+             of the direct calls. *)
+          Int (if Config.Flag.portable_int () then Large_normalized else Small_normalized)
+      | Number (n, Boxed), Number (n', Unboxed) when Poly.equal n n' -> arguments
+      | _ -> hint)
+
 let propagate st approx x : Domain.t =
   match st.global_flow_state.defs.(Var.idx x) with
   | Phi { known; others; unit } -> (
@@ -588,7 +528,7 @@ let propagate st approx x : Domain.t =
       match res with
       | Top -> (
           match Var.Hashtbl.find_opt st.parameter_type_hints x with
-          | Some t -> t
+          | Some hint -> hinted_parameter_type st approx x ~hint
           | None -> Top)
       | _ -> res)
   | Expr e -> (
@@ -892,7 +832,7 @@ let f ~global_flow_state ~global_flow_info ~fun_info ~deadcode_sentinel p =
   let t = Timer.make () in
   update_deps global_flow_state p;
   let boxed_function_parameters = mark_boxed_function_parameters ~fun_info p in
-  let parameter_type_hints = collect_parameter_type_hints ~fun_info p in
+  let parameter_type_hints = collect_parameter_type_hints p in
   let st =
     { global_flow_state
     ; global_flow_info
