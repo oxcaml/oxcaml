@@ -73,9 +73,6 @@ val function_result_types : is_a_functor:bool -> bool
 
 val debug : unit -> bool
 
-(** [true] only for [-target js_of_ocaml], where JSIR translates each piece of
-    code to a single lexical closure and therefore requires it to belong to one
-    set of closures. *)
 val jsir_inlining_disabled : unit -> bool
 
 val opaque : unit -> bool

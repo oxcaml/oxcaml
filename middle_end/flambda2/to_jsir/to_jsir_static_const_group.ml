@@ -415,10 +415,10 @@ module Explicit_closures = struct
     | [], [] -> res
     | [], _ :: _ ->
       Misc.fatal_errorf
-        "Flambda invariant violated (see [Bound_static.create]): a cycle \
-         between the names bound by a group of static constants must go \
-         through at least one code ID, but these sets of closures depend on \
-         each other through their value slots only:@ %a"
+        "Flambda invariant violated: a cycle between the names bound by a \
+         group of static constants must go through at least one code ID, but \
+         these sets of closures depend on each other through their value slots \
+         only:@ %a"
         (Format.pp_print_list ~pp_sep:Format.pp_print_space Symbol.print)
         (symbols_defined_by_all definitions closures)
     | (_ :: _ as ready), not_ready ->

@@ -81,7 +81,7 @@ The JSIR of a unit refers to the symbols of other units through the runtime's sy
 JSIR files record these variables (`symbol_imports` and `symbol_exports` in [`Code.jsir_file`](../../../external/js_of_ocaml/compiler/lib/code.mli)), and the linker substitutes the importing unit's variable with the exporting unit's, deleting the `caml_get_symbol` binding.
 The `caml_register_global` calls are deleted too unless `-linkall` is given (as `js_of_ocaml` does for bytecode executables), so that `js_of_ocaml` can remove the fields of module blocks that are not used.
 
-For WebAssembly, code is linked the same way (see [Closures](#closures)): each `External_code` variable is replaced with the variable of the matching `Code` exported by an earlier unit, the `External_code` binding is removed, and all `Code` exports are cleared so `wasm_of_ocaml` can drop unused code. Linking fails if no earlier unit exports the code.
+For WebAssembly, code is linked the same way: each `External_code` variable is replaced with the variable of the matching `Code` exported by an earlier unit, the `External_code` binding is removed, and all `Code` exports are cleared so `wasm_of_ocaml` can drop unused code. Linking fails if no earlier unit exports the code.
 
 A unit whose toplevel code never exits normally (it always raises) makes the units after it unreachable, and the linker leaves them out.
 
@@ -113,35 +113,6 @@ Conversions between smallints and other integers go through ints (e.g. `caml_int
 Flambda erases void parameters and arguments. Native code still counts them in the arity of closures and of generic applications, but the only arity that `js_of_ocaml` and `wasm_of_ocaml` know is the number of values passed.
 So a parameter of a function (or an argument of a call to a closure) whose components are all void is passed as a placeholder (unit) in JSIR: otherwise, a partial application that stops before a void argument could not be told apart from a full one.
 Parameters with a non-void component, such as `#(int * void)`, and the arguments of `external`s get no placeholder (see [External stub behaviour](#external-stub-behaviour)).
-
-## Closures
-For `-target js_of_ocaml`, each piece of Flambda code translates to a lexically scoped JSIR `Closure` (one JSIR variable per value or function slot). This requires every piece of code to belong to one set of closures, so Flambda inlining is disabled (`Flambda_features.jsir_inlining_disabled`).
-
-For `-target wasm_of_ocaml`, closures use the explicit JSIR closure constructs (see [`Code.expr`](../../../external/js_of_ocaml/compiler/lib/code.mli)), and Flambda inlining is enabled:
-
-| Flambda | JSIR |
-|---------|------|
-| `Code` | `Code`, bound to a code variable in toplevel code when its static group is translated. Its parameters are the Flambda parameters followed by `my_closure`. It captures nothing: its body refers only to parameters, symbols, and code variables. |
-| `Set_of_closures` (dynamic or static) | `Set_of_closures` for the first live function slot, then a `Project_function_slot` from it for each remaining live function slot. Dead function slots bind to `0`; dead value slots (not projected anywhere) are omitted. |
-| `Project_function_slot`, `Project_value_slot` | The same JSIR constructs, applied to any closure value. Projections involving a dead slot are unreachable and raise. |
-| `Apply` (`Direct`, current unit) | `Apply_code` of the code variable. Passes the callee as the closure only if `Code_metadata.is_my_closure_used` (as in `To_cmm`); otherwise `my_closure` is left unbound in the code body. |
-| `Apply` (`Direct`, another unit) | Exact `Apply` of the callee (as for JavaScript) so the defining unit need not export the code, unless there is no callee or the code's closures cannot be applied (see below), in which case it emits `Apply_code`. |
-| Other `Apply`s | `Apply` of the closure, as for JavaScript. |
-| External code (in a set of closures or `Apply_code`) | `External_code`, bound to a code variable once at the start of the entry block. |
-
-Flambda assigns each slot a globally consistent offset across sets and compilation units (`Slot_offsets`, `Exported_offsets`). For `wasm_of_ocaml`, each function slot has size 1 (`Function_slot.size_from_arity`) and header size 0 (`Function_slot.header_size`), so a set's function slots occupy offsets `0, 1, 2, ...` (in any order) and its value slots follow (unscanned slots first, then scannable). Offsets can be unused (e.g. after a multi-word value slot, or where the reaper dropped a value slot from one copy of a set), and value slots that never share a set may share an offset. `wasm_of_ocaml` accepts any distinct non-negative offsets. Each `Function_slot.t` also records its code's unarised parameter arity (without subkinds) at creation time, as projections need the arity even in another compilation unit.
-
-`wasm_of_ocaml` compiles each `Code` to one WebAssembly function taking the closure as its last parameter and reading symbols from globals. Because WasmGC has no interior pointers, each function slot is its own struct—a subtype of the ordinary closure type for its arity (so generic application and the runtime work unchanged) with one extra field holding the shared environment array. The slot at offset `o` is at index `o` of this array (holding value slots and, when the set has multiple function slots, their closures). A set with one function slot does not store its closure, so index 0 is unused; all unused entries hold `0`. A projection casts the closure to the source slot's struct type and reads the array. See `Gc_target.Closure` and `Generate` in `external/js_of_ocaml/compiler/lib-wasm`, and `Flambda_closures` in `external/js_of_ocaml/compiler/lib` for optimisations.
-
-`wasm_of_ocaml`'s CPS transformation does not support these constructs (`Driver.check_flambda_closures`), so the compiler rejects `-jsoo-effects cps` with `-target wasm_of_ocaml`.
-
-A `Code` is exported under its code ID's linkage name (matching `External_code`), patched by `To_jsir_result.to_program_exn` after translating the unit. `wasm_of_ocaml` cannot remove exported code, so a `Code` is exported only if another unit can refer to it. Another unit only gets terms of this unit by inlining a code body that is in the `.cmx` file, so a current-unit `Code` is exported only if it is in `reachable_names` and either:
-- referenced by a set of closures or a direct call without a callee inside a code body exported in `.cmx` (`To_jsir_env.is_code_body_exported`), or
-- never partially applied (`First_complex_local_param.Never_partially_applied`), as the reaper may change its calling convention so other units must call it via `Apply_code`.
-
-Closures that are never called indirectly—when their code is deleted, or when the reaper changed their code's calling convention so its arity (comparing parameter kinds, ignoring subkinds) no longer matches the function slot—get code that fails when called (`To_jsir_result.invalid_code_var`).
-
-In a static constant group, all `Code` is bound first. Blocks and sets of closures are then emitted in dependency order (through block fields and live value slots), breaking cycles by pre-allocating blocks and filling them after sets of closures. A cycle of sets of closures through value slots alone is a fatal error, as Flambda requires every static-group cycle to pass through a code ID (`Bound_static.create`).
 
 ## Block indices
 JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
