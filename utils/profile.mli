@@ -100,7 +100,7 @@ val print :
 val output_to_csv :
 Format.formatter -> Clflags.profile_column list -> timings_precision:int -> unit
 (** Outputs the selected recorded profiling information in CSV format to the
-    formatter. *)
+    formatter. Outputs nothing if no columns are selected. *)
 
 (** Command line flags *)
 
