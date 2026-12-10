@@ -42,3 +42,15 @@ Error: An unboxed product array element must be formed from all
        Hint: if the array contents should not be scanned, annotating
        contained abstract types as [mod external] may resolve this error.
 |}]
+
+external adv : ('a : value_or_null) ('b : any mod separable).
+  ('a, 'b) idx_mut -> int -> ('a, 'b) idx_mut = "%unsafe_idx_array_advance"
+let adv' : 'a ('b : any mod separable). ('a, 'b) idx_mut -> ('a, 'b) idx_mut =
+  fun i -> adv i 1
+[%%expect{|
+Lines 1-2, characters 15-45:
+1 | ...............('a : value_or_null) ('b : any mod separable).
+2 |   ('a, 'b) idx_mut -> int -> ('a, 'b) idx_mut..............................
+Error: The primitive "%unsafe_idx_array_advance" doesn't work well with type variables of
+       layout any. Consider using "[@layout_poly]".
+|}]

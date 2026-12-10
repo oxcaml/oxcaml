@@ -1472,7 +1472,13 @@ let prim_can_contain_layout_any prim =
   | "%array_safe_get_indexed_by_nativeint#"
   | "%array_safe_set_indexed_by_nativeint#"
   | "%array_unsafe_get_indexed_by_nativeint#"
-  | "%array_unsafe_set_indexed_by_nativeint#" -> false
+  | "%array_unsafe_set_indexed_by_nativeint#"
+  | "%unsafe_idx_array_advance"
+  | "%unsafe_idx_array_advance_indexed_by_int8#"
+  | "%unsafe_idx_array_advance_indexed_by_int16#"
+  | "%unsafe_idx_array_advance_indexed_by_int32#"
+  | "%unsafe_idx_array_advance_indexed_by_int64#"
+  | "%unsafe_idx_array_advance_indexed_by_nativeint#" -> false
   | _ -> true
 
 module Style = Misc.Style
