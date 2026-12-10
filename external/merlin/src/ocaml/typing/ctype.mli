@@ -844,8 +844,13 @@ val check_type_externality :
   Env.t -> type_expr -> Jkind_axis.Externality.t -> bool
 
 (* Check whether a type is gc ignorable based on its externality and the target
-   platform. *)
+   platform. A gc ignorable value is not necessarily an immediate: it may be a
+   pointer to a block outside the OCaml heap. *)
 val is_always_gc_ignorable : Env.t -> type_expr -> bool
+
+(* Check whether all values of a type are immediates (or null), based on its
+   separability and the target platform. Implies [is_always_gc_ignorable]. *)
+val is_always_immediate : Env.t -> type_expr -> bool
 
 (* Check whether a type's nullability is less than some target.
    Potentially cheaper than just calling [type_jkind], because this can stop
