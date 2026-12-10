@@ -625,12 +625,6 @@ let mk_fdo_metadata_names f =
     " Record the names of the FDO counters in the metadata section (with \
      -fdo-metadata)" )
 
-let mk_fdo_metadata_dropped_counters f =
-  ( "-fdo-metadata-dropped-counters",
-    Arg.Unit f,
-    " Record the dropped FDO counters and their reasons in the metadata \
-     section (with -fdo-metadata)" )
-
 module Flambda2 = Oxcaml_flags.Flambda2
 
 let mk_flambda2_result_types_functors_only f =
@@ -1622,8 +1616,6 @@ module type Oxcaml_options = sig
   val fdo_counters : unit -> unit
   val fdo_metadata : unit -> unit
   val fdo_metadata_names : unit -> unit
-  val fdo_metadata_dropped_counters : unit -> unit
-  val dfdo_dropped_counters : unit -> unit
   val flambda2_debug : unit -> unit
   val no_flambda2_debug : unit -> unit
   val reaper_debug_flags : string -> unit
@@ -1858,8 +1850,6 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_fdo_counters F.fdo_counters;
       mk_fdo_metadata F.fdo_metadata;
       mk_fdo_metadata_names F.fdo_metadata_names;
-      mk_fdo_metadata_dropped_counters F.fdo_metadata_dropped_counters;
-      mk_dfdo_dropped_counters F.dfdo_dropped_counters;
       mk_flambda2_debug F.flambda2_debug;
       mk_no_flambda2_debug F.no_flambda2_debug;
       mk_reaper_debug_flags F.reaper_debug_flags;
@@ -2327,11 +2317,6 @@ module Oxcaml_options_impl = struct
   let fdo_counters = set' Oxcaml_flags.fdo_counters
   let fdo_metadata = set' Oxcaml_flags.fdo_metadata
   let fdo_metadata_names = set' Oxcaml_flags.fdo_metadata_names
-
-  let fdo_metadata_dropped_counters =
-    set' Oxcaml_flags.fdo_metadata_dropped_counters
-
-  let dfdo_dropped_counters = set' Oxcaml_flags.dump_fdo_dropped_counters
   let flambda2_debug = set' Oxcaml_flags.Flambda2.debug
   let no_flambda2_debug = clear' Oxcaml_flags.Flambda2.debug
 
@@ -2920,8 +2905,6 @@ module Extra_params = struct
     | "fdo-counters" -> set' Oxcaml_flags.fdo_counters
     | "fdo-metadata" -> set' Oxcaml_flags.fdo_metadata
     | "fdo-metadata-names" -> set' Oxcaml_flags.fdo_metadata_names
-    | "fdo-metadata-dropped-counters" ->
-        set' Oxcaml_flags.fdo_metadata_dropped_counters
     | "flambda2-debug" -> set' Oxcaml_flags.Flambda2.debug
     | "reaper-debug-flags" ->
         Oxcaml_flags.Flambda2.reaper_debug_flags :=

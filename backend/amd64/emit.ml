@@ -2135,9 +2135,8 @@ let prologue_stack_offset () =
   frame_size () - 8 - if fp then 8 else 0
 
 (* Instrumented instructions of the current function, recorded with their output
-   position during emission. After peephole optimization, the counters of the
-   surviving instructions are recorded as emitted and, with -fdo-metadata, the
-   instructions get assembler labels and are recorded in
+   position during emission with -fdo-metadata. After peephole optimization, the
+   surviving instructions get assembler labels and are recorded in
    [Fdo_metadata_encode]. *)
 module Fdo_instruction = struct
   type t =
@@ -2148,12 +2147,6 @@ module Fdo_instruction = struct
           fallthrough : Fdo_annotation.t
         }
     | Jump_table of (Linear.label * Fdo_annotation.t) list
-
-  let counters = function
-    | Call counter | Tail_call counter -> Fdo_annotation.singleton counter
-    | Conditional_branch { taken; fallthrough } ->
-      Fdo_annotation.combine taken fallthrough
-    | Jump_table targets -> Fdo_annotation.union (List.map snd targets)
 end
 
 let fdo_instructions : (X86_proc.output_pos * Fdo_instruction.t) list ref =
@@ -2161,14 +2154,12 @@ let fdo_instructions : (X86_proc.output_pos * Fdo_instruction.t) list ref =
 
 let fdo_handler_labels : L.t list ref = ref []
 
-let fdo_counters_enabled () = Oxcaml_flags.fdo_counters_enabled ()
-
 let fdo_metadata_enabled () = !Oxcaml_flags.fdo_metadata
 
 let fdo_metadata = ref (Fdo_metadata_encode.create ~record_names:false)
 
 let record_fdo_instruction pos instruction =
-  if fdo_counters_enabled ()
+  if fdo_metadata_enabled ()
   then fdo_instructions := (pos, instruction) :: !fdo_instructions
 
 let record_fdo_here instruction =
@@ -2235,8 +2226,6 @@ let record_fdo_call ~tail callsite_counter =
 let begin_fdo_function (fundecl : Linear.fundecl) ~start =
   let entry = fundecl.fun_fdo_entry_annotation in
   let entry_annotation = Fdo_annotation.With_body_hash.annotation entry in
-  if fdo_counters_enabled ()
-  then Fdo_dropped_counters.record_emitted entry_annotation;
   if not (fdo_metadata_enabled ())
   then None
   else (
@@ -2275,16 +2264,9 @@ let record_fdo_metadata_event fdo_function pos (instruction : Fdo_instruction.t)
              { target = label_to_asm_label ~section:Text target; taken }))
       targets
 
-let record_fdo_event fdo_function (pos, (instruction : Fdo_instruction.t)) =
-  let counters = Fdo_instruction.counters instruction in
-  if X86_proc.deleted pos
-  then Fdo_dropped_counters.register ~reason:Peephole_deleted counters
-  else (
-    Fdo_dropped_counters.record_emitted counters;
-    Option.iter
-      (fun fdo_function ->
-        record_fdo_metadata_event fdo_function pos instruction)
-      fdo_function)
+let record_fdo_event fdo_function (pos, instruction) =
+  if not (X86_proc.deleted pos)
+  then record_fdo_metadata_event fdo_function pos instruction
 
 (* Must be called after peephole optimization on the function's code. *)
 let end_fdo_function fdo_function =
@@ -2294,11 +2276,8 @@ let end_fdo_function fdo_function =
         (fun a b -> String.compare (L.encode a) (L.encode b))
         !fdo_handler_labels
       |> List.iter (fun label ->
-          Fdo_metadata_encode.record_event fdo_function label Exception_handler))
-    fdo_function;
-  List.iter (record_fdo_event fdo_function) (List.rev !fdo_instructions);
-  Option.iter
-    (fun fdo_function ->
+          Fdo_metadata_encode.record_event fdo_function label Exception_handler);
+      List.iter (record_fdo_event fdo_function) (List.rev !fdo_instructions);
       let finish = new_fdo_metadata_label () in
       D.define_label finish;
       Fdo_metadata_encode.end_function fdo_function ~finish)
@@ -3673,10 +3652,6 @@ let end_assembly () =
   D.size frametable_sym;
   D.data ();
   Probe_emission.emit_probe_notes ~add_def_symbol;
-  if fdo_metadata_enabled () && !Oxcaml_flags.fdo_metadata_dropped_counters
-  then
-    Fdo_metadata_encode.set_dropped !fdo_metadata
-      (Fdo_dropped_counters.registered ());
   Fdo_metadata_encode.emit_section !fdo_metadata;
   emit_trap_notes ();
   D.mark_stack_non_executable ();

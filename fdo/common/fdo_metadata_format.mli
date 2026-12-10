@@ -40,7 +40,6 @@
       functions         uleb n, then n x function
       bodies            uleb n, then n x (function hash u32, body hash u32)
       names             uleb n, then n x (hash u32, .debug_str offset u32)
-      dropped           uleb n, then n x (reason u8, counter with s = 0)
 
     function:
       start             u64    absolute address
@@ -78,8 +77,8 @@
     The previous counter starts empty in each function and is that of the last
     entry that had one, in metadata order (see [Counter_sharing]). A call's
     return address is its address plus its length, so returns need no entries.
-    The names are recorded with [-fdo-metadata-names] and the dropped counters
-    with [-fdo-metadata-dropped-counters]; the tables are empty otherwise. *)
+    The names are recorded with [-fdo-metadata-names]; the table is empty
+    otherwise. *)
 
 val section_name : string
 
@@ -169,9 +168,7 @@ type 'address t =
         (** The body hash of every compiled instrumented function, by the hash
             of its entry position, including those that never run: a profile
             then knows that they are cold rather than unknown. *)
-    names : string Fdo_counter.Position_hash.Tbl.t;
-    dropped : (Fdo_dropped_counters.Reason.t * Fdo_counter.Hashed.t) list
-        (** In metadata order. *)
+    names : string Fdo_counter.Position_hash.Tbl.t
   }
 
 (** The encoding of a counter relative to the previous one, see above. *)

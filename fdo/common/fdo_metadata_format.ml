@@ -152,8 +152,7 @@ end
 type 'address t =
   { functions : 'address Function.t list;
     body_hashes : Fdo_counter.Body_hash.t Fdo_counter.Position_hash.Tbl.t;
-    names : string Fdo_counter.Position_hash.Tbl.t;
-    dropped : (Fdo_dropped_counters.Reason.t * Fdo_counter.Hashed.t) list
+    names : string Fdo_counter.Position_hash.Tbl.t
   }
 
 module Counter_sharing = struct

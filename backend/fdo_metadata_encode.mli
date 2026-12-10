@@ -77,8 +77,6 @@ val record_event :
 
 val end_function : function_metadata -> finish:Asm_targets.Asm_label.t -> unit
 
-val set_dropped : t -> Fdo_dropped_counters.t -> unit
-
 (** Emit the unit's ".debug_fdo_metadata" section. Nothing is emitted when
     nothing was recorded. *)
 val emit_section : t -> unit

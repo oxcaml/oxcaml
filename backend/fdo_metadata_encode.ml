@@ -54,9 +54,7 @@ type t =
     mutable functions : L.t Metadata_format.Function.t list;
         (** most recent first *)
     names : string Hash.Tbl.t;
-    body_hashes : Fdo_counter.Body_hash.t Hash.Tbl.t;
-    mutable dropped :
-      (Fdo_dropped_counters.Reason.t * Fdo_counter.Hashed.t) list
+    body_hashes : Fdo_counter.Body_hash.t Hash.Tbl.t
   }
 
 type function_metadata =
@@ -69,8 +67,7 @@ let create ~record_names =
   { record_names;
     functions = [];
     names = Hash.Tbl.create 64;
-    body_hashes = Hash.Tbl.create 64;
-    dropped = []
+    body_hashes = Hash.Tbl.create 64
   }
 
 let add_first table hash value =
@@ -144,12 +141,6 @@ let end_function fn ~finish =
       <- ({ start = fn.start; finish; entries = List.rev fn.rev_entries }
            : _ Metadata_format.Function.t)
          :: t.functions
-
-let set_dropped t dropped =
-  t.dropped
-    <- List.map
-         (fun (counter, reason) -> reason, hash_counter t counter)
-         (Fdo_dropped_counters.to_list dropped)
 
 (* CR-someday yusumez: This section directive is ELF syntax, so the metadata
    does not assemble on macOS, which would need a Mach-O section. *)
@@ -275,27 +266,19 @@ let encode_tables w (t : L.t Metadata_format.t) =
       Writer.directive w (fun () ->
           D.offset_into_dwarf_section_label ~width:Thirty_two Debug_str
             (D.cache_string (DWARF Debug_str) name)))
-    (sorted_bindings t.names);
-  Writer.uleb w (List.length t.dropped);
-  List.iter
-    (fun (reason, counter) ->
-      Writer.byte w (Fdo_dropped_counters.Reason.to_int reason);
-      Writer.hashes w counter)
-    t.dropped
+    (sorted_bindings t.names)
 
 let emit_section t =
   let metadata : L.t Metadata_format.t =
     { functions = List.rev t.functions;
       body_hashes = t.body_hashes;
-      names = t.names;
-      dropped = t.dropped
+      names = t.names
     }
   in
   if
     not
       (List.is_empty metadata.functions
-      && Hash.Tbl.length metadata.body_hashes = 0
-      && List.is_empty metadata.dropped)
+      && Hash.Tbl.length metadata.body_hashes = 0)
   then (
     let w = Writer.create () in
     let after_length = L.create section in

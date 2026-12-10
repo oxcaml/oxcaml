@@ -141,8 +141,6 @@ module type Oxcaml_options = sig
   val fdo_counters : unit -> unit
   val fdo_metadata : unit -> unit
   val fdo_metadata_names : unit -> unit
-  val fdo_metadata_dropped_counters : unit -> unit
-  val dfdo_dropped_counters : unit -> unit
   val flambda2_debug : unit -> unit
   val no_flambda2_debug : unit -> unit
   val reaper_debug_flags : string -> unit

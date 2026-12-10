@@ -168,9 +168,6 @@ val fdo_metadata : bool ref
 val fdo_counters_enabled : unit -> bool
 
 val fdo_metadata_names : bool ref
-val fdo_metadata_dropped_counters : bool ref
-
-val dump_fdo_dropped_counters : bool ref
 
 module Flambda2 : sig
   val debug : bool ref
