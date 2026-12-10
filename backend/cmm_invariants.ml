@@ -274,10 +274,11 @@ type expected_arg_type =
       (** An argument whose type can be used at the given type. *)
   | Word
       (** An argument that occupies one word of an integer register, of any
-          type. *)
+          type but a [Naked_int] narrower than a word. *)
   | Any
       (** For arguments whose type is not determined by the operation, e.g.
-          arguments to an application whose signature is not known. *)
+          arguments to an application whose signature is not known. They are
+          read as whole words, so none is a [Naked_int] narrower than a word. *)
 
 type expected_arg_types =
   | Args of expected_arg_type list
@@ -404,6 +405,8 @@ let oper_arg_types : Cmm.operation -> expected_arg_types = function
   | Creinterpret_cast cast ->
     Args [Usable_at (reinterpret_cast_arg_type cast)]
   | Cstatic_cast cast -> Args [Usable_at (static_cast_arg_type cast)]
+  | Cextend_int { from; signedness = _ } ->
+    Args [Usable_at [| Naked_int from |]]
   | Craise _ ->
     (* See [raise_arg_types]. *)
     Args_then_any_number_of ([value], Any)
@@ -434,10 +437,12 @@ let word_class (ty : Cmm.typ) =
   match ty with
   | [| component |] -> (
     match component with
-    | Naked_int -> Integer
+    | Naked_int Int64 -> Integer
     | Val _ | Out_of_heap_data_pointer | Addr -> Pointer
     | Code_pointer -> Code
-    | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask -> Not_a_word)
+    | Naked_int (Int32 | Int16 | Int8)
+    | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+      Not_a_word)
   | _ -> Not_a_word
 
 let is_word ty =
@@ -453,7 +458,7 @@ let component_usable_at ~(expected : Cmm.type_component)
     (actual : Cmm.type_component) =
   match expected, actual with
   | Val _, Val _ -> true
-  | ( ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+  | ( ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask ),
       _ ) ->
     Cmm.ge_component expected actual
@@ -741,8 +746,20 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg :
         (Printcmm.operation Debuginfo.none op)
     in
     match expected, actual with
-    | Any, _ | (Usable_at _ | Word), Never_returns -> ()
+    | (Usable_at _ | Word | Any), Never_returns -> ()
     | Usable_at expected, Type _ -> check_type ~dbg ~expected actual ~what
+    | Any, Type actual_ty ->
+      let expected =
+        Array.map
+          (fun (component : Cmm.type_component) : Cmm.type_component ->
+            match component with
+            | Naked_int _ -> Naked_int Int64
+            | Val _ | Out_of_heap_data_pointer | Addr | Code_pointer | Float
+            | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+              component)
+          actual_ty
+      in
+      check_type ~dbg ~expected actual ~what
     | Word, Type actual ->
       if not (is_word actual)
       then
@@ -840,7 +857,7 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg :
            invalidate must come from the value it is derived from. *)
         let valid =
           match target with
-          | Naked_int -> is_word actual
+          | Naked_int _ -> is_word actual
           | Val _ | Out_of_heap_data_pointer | Code_pointer -> (
             match word_class actual with
             | Integer -> true
@@ -865,9 +882,9 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg :
     | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt
     | Cprefetch _ | Catomic _ | Caddv | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
     | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cstatic_cast _
-    | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion
-    | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cpoll
-    | Cpause | Cthread_self_id ->
+    | Cextend_int _ | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _
+    | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
+    | Cdomain_index | Cpoll | Cpause | Cthread_self_id ->
       Type (Select_utils.oper_result_type op))
 
 let check_machtypes (fundecl : Cmm.fundecl) =

@@ -220,4 +220,132 @@ Error: In the Cmm of the function f,
        Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
        (Pass -dcmm-no-check-machtypes to disable this check.)
 
-accepted: 28
+a raise passes an 8-bit integer to a handler that takes a word:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [raise_notrace] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is extended from 16 bits:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [sext int16] has type int8 but type int16 was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is stored as a 16-bit integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [store signed int16] has type int8 but type int16 was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is cast to a word:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [as int] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is the result of a function:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the result of the function has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is an operand of an addition:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [+] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is compared:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [==] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is the condition of an if-then-else:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the condition of an if-then-else has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is the argument of a continuation:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       the argument list of an exit to 24 has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is the argument of a direct call:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [app] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is the argument of an indirect call:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [app] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is stored as a word:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [store int] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is a field of a new block:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 2 of the operation [alloc] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is a slot of a new closure:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 4 of the operation [alloc] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is the argument of a C function that takes an 8-bit integer:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [extcall "f"] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+an 8-bit integer is the argument of a C function that takes words:
+
+File "_none_", line 1:
+Error: In the Cmm of the function f,
+       argument 1 of the operation [extcall "f"] has type int8 but type int was expected.
+       Unless the code uses an unsafe primitive at types whose layouts differ, this is a bug in the compiler: please report it.
+       (Pass -dcmm-no-check-machtypes to disable this check.)
+
+accepted: 45

@@ -42,6 +42,10 @@ val run : Format.formatter -> Cmm.fundecl -> bool
     - A [Naked_int], a [Code_pointer], a float and a vector are never used at
       another type, and no other type at theirs. In particular a [Val] is
       never used as a [Naked_int], or the converse, without a [Cword_cast].
+    - A [Naked_int] narrower than a word is only the argument of
+      [Cextend_int], or the value that a store of its width or of a narrower
+      one writes. Everything else reads whole words. A [Naked_int] can be used
+      at a narrower width, which ignores its high bits.
     - An [Out_of_heap_data_pointer] or [Addr] is never used as a [Val]. The
       sound uses in the other direction are allowed: a [Val] that the GC can
       ignore as an [Out_of_heap_data_pointer], and a [Val] or

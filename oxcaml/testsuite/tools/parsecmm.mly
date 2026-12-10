@@ -212,7 +212,7 @@ typ:
 component:
     VAL                         { Val Cmm.any_value_class }
   | ADDR                        { Addr }
-  | INT                         { Naked_int }
+  | INT                         { Naked_int Int64 }
   | STATIC_BLOCK                { Val Cmm.ooh_block_class }
   | CODE_POINTER                { Code_pointer }
   | OUT_OF_HEAP_DATA_POINTER    { Out_of_heap_data_pointer }

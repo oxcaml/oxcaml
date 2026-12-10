@@ -127,14 +127,14 @@
  addr G:"camlArray_class_specialization_generic__get_0_15_code")
 (function camlArray_class_specialization_generic__get_0_15_code
      (a/0: val[ooh_block|heap_block] i/0: val[tagged_int]) : val
- (if (== (load unsigned int8 (+a a/0 -8)) 254)
+ (if (== (zext int8 (load unsigned int8 (+a a/0 -8))) 254)
    (alloc 1277 (load_mut float64 (+a (+a a/0 (<< (as int i/0) 2)) -4)))
    (load_mut val (+a (+a a/0 (<< (as int i/0) 2)) -4))) )
 
 (function camlArray_class_specialization_generic__set_1_16_code
      (a/1: val[ooh_block|heap_block] i/1: val[tagged_int]
       x/0: val) : val[tagged_int]
- (if (== (load unsigned int8 (+a a/1 -8)) 254)
+ (if (== (zext int8 (load unsigned int8 (+a a/1 -8))) 254)
    (let
      ifso_result/0
        (seq

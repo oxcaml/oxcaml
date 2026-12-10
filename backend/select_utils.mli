@@ -122,7 +122,8 @@ val select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag
     type that the GC ignores and an operation, an exit or the return of the
     function only reads its result, and where it is in the address of a load or
     of a store that reads it before any safepoint. The patterns of instruction
-    selection need not see through such casts.
+    selection need not see through such casts. [Cextend_int] becomes a load that
+    extends, or the shifts or the mask of an extension.
 
     [invalid_returns] is whether instruction selection gives [Cinvalid] a
     result, which it does where the zero-alloc check is enabled.

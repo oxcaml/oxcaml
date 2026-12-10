@@ -17,6 +17,15 @@
 
 [@@@ocaml.warning "+a-40-41-42"]
 
+(** The number of low bits of a machine word that hold a naked integer. *)
+type int_width =
+  | Int64
+  | Int32
+  | Int16
+  | Int8
+
+val bits_of_int_width : int_width -> int
+
 (** The type of one word (or one register, for floats and vectors) of a Cmm
     value.
 
@@ -35,9 +44,12 @@ type type_component =
       (** A pointer that may point into the middle of a heap block, as produced
           by e.g. array indexing. Any [Val] or [Out_of_heap_data_pointer] may
           also be used at this type. *)
-  | Naked_int
+  | Naked_int of int_width
       (** An integer that is not an OCaml value: it is not necessarily [2n + 1]
-          encoded. *)
+          encoded. It occupies a whole machine word, of which only the low bits
+          given by the width are defined. An operation that reads the bits above
+          them needs the integer extended to [Int64] first, with [Cextend_int].
+          A wider [Naked_int] may be used at a narrower width. *)
   | Code_pointer  (** A pointer to code, outside the heap. *)
   | Float  (** An unboxed double-precision float. *)
   | Float32
@@ -131,8 +143,9 @@ val encode_tagged_int : int -> nativeint
           Val (GC-ignorable)
     v}
 
-    with [Val]s ordered by inclusion of their classes. All other
-    [type_component]s are comparable only with themselves.
+    with [Val]s ordered by inclusion of their classes, and [Naked_int]s with the
+    narrower above the wider. All other [type_component]s are comparable only
+    with themselves.
 
     A join of a [Val] that may be a heap block with an
     [Out_of_heap_data_pointer] is an [Addr], which must not be live across a
@@ -412,7 +425,9 @@ type memory_chunk =
 (** Size in bytes of a memory access for the given chunk type. *)
 val size_of_memory_chunk : memory_chunk -> int
 
-(** The type of the result of a load, or of the value stored. *)
+(** The type of the result of a load, or of the value stored. For a chunk
+    narrower than a word it is the [Naked_int] of that width, whether the chunk
+    is signed or not: the result of the load is extended with [Cextend_int]. *)
 val typ_of_memory_chunk : memory_chunk -> typ
 
 (* These casts compile to a single move instruction. If the operands are
@@ -581,12 +596,20 @@ type operation =
   | Cpackf32
   | Creinterpret_cast of reinterpret_cast
   | Cstatic_cast of static_cast
+  | Cextend_int of
+      { from : int_width;
+        signedness : Scalar.Signedness.t
+      }
+      (** Extends a [Naked_int from] to a [Naked_int Int64], filling the bits
+          above the width with the sign bit if [Signed] and with zeros if
+          [Unsigned]. *)
   | Cword_cast of type_component
       (** Gives a word a different type, without changing its bits. The types
           that occupy a word of an integer register are [Val],
           [Out_of_heap_data_pointer], [Addr], [Code_pointer] and [Naked_int].
           Any of them can be cast to [Naked_int], and a [Naked_int] to any of
-          them except [Addr].
+          them except [Addr]. A [Naked_int] narrower than a word is not one of
+          them: it is extended, with [Cextend_int].
 
           The result is in a register of the type that the cast gives it (see
           [Reg_type.of_cmm_component]): a register that the GC scans for a [Val]

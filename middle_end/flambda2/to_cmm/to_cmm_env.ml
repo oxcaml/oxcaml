@@ -497,7 +497,7 @@ let rec is_cmm_simple cmm =
       | Val cls ->
         (not (Scannable.Class.may_be_heap_block cls))
         && List.for_all is_cmm_simple args
-      | Naked_int | Out_of_heap_data_pointer | Code_pointer ->
+      | Naked_int _ | Out_of_heap_data_pointer | Code_pointer ->
         List.for_all is_cmm_simple args
       | Addr | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask -> false)
     | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi
@@ -505,8 +505,8 @@ let rec is_cmm_simple cmm =
     | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz
     | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda
     | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
-    | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
-    | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+    | Creinterpret_cast _ | Cextend_int _ | Cstatic_cast _ | Ccmpf _ | Craise _
+    | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
     | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
     | Cpoll | Cpause ->
       false)
