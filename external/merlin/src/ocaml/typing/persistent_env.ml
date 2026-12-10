@@ -80,31 +80,6 @@ module Persistent_signature = struct
       manifest_location : string option }
 
   let load = ref (fun ~allow_hidden ~unit_name ->
-<<<<<<< Merlin:pending-cmi-imports-standalone
-    let unit_name = CU.Name.to_string unit_name in
-    match
-      Load_path.find_normalized_with_include_flags (unit_name ^ ".cmi")
-    with
-    | filename, include_flags when allow_hidden ->
-      let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; include_flags }
-    | filename, ({ visibility = Visible; _ } as include_flags) ->
-      let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; include_flags }
-    | _, { visibility = Hidden; _ }
-    | exception Not_found -> None)
-||||||| Compiler:last-imported
-    let unit_name = CU.Name.to_string unit_name in
-    match
-      Load_path.find_normalized_with_include_flags (unit_name ^ ".cmi")
-    with
-    | filename, include_flags when allow_hidden ->
-      Some { filename; cmi = read_cmi_lazy filename; include_flags }
-    | filename, ({ visibility = Visible; _ } as include_flags) ->
-      Some { filename; cmi = read_cmi_lazy filename; include_flags }
-    | _, { visibility = Hidden; _ }
-    | exception Not_found -> None)
-=======
     let intf = CU.Name.Found.intf unit_name in
     let cmi_path =
       if !Clflags.use_persistent_deps then CU.Name.Found.cmi_path unit_name
@@ -119,7 +94,8 @@ module Persistent_signature = struct
       let filename = Load_path.resolve_manifest_location cmi_path in
       begin match filename with
       | Some filename when Sys.file_exists filename ->
-        Some { filename; cmi = read_cmi_lazy filename;
+        let cmi = Cmi_cache.read filename in
+        Some { filename; cmi;
                include_flags =
                  { visibility = Visible; cmx_guaranteed = false };
                manifest_location = Some cmi_path }
@@ -133,16 +109,15 @@ module Persistent_signature = struct
       with
       | { path = filename; include_flags; manifest_location }
         when allow_hidden ->
-        Some { filename; cmi = read_cmi_lazy filename; include_flags;
-               manifest_location }
+        let cmi = Cmi_cache.read filename in
+        Some { filename; cmi; include_flags; manifest_location }
       | { path = filename;
           include_flags = { visibility = Visible; _ } as include_flags;
           manifest_location } ->
-        Some { filename; cmi = read_cmi_lazy filename; include_flags;
-               manifest_location }
+        let cmi = Cmi_cache.read filename in
+        Some { filename; cmi; include_flags; manifest_location }
       | { include_flags = { visibility = Hidden; _ }; _ }
       | exception Not_found -> None)
->>>>>>> Compiler:HEAD
 end
 
 type can_load_cmis =
@@ -182,22 +157,14 @@ type import = {
      Merlin compares it with [==] against the [Cmi_cache] entry. *)
 }
 
-<<<<<<< Merlin:pending-cmi-imports-standalone
-(* If a .cmi file is missing (or failed to load), we store it as Missing in the
-   cache. We use Invalid when a .cmi is present, readable, but is inconsistent.
-   *)
-||||||| Compiler:last-imported
-(* If a .cmi file is missing (or invalid), we
-   store it as Missing in the cache. *)
-=======
 (* The location to record for [imp], empty if none: recording is enabled by
    -persistent-deps, and only cmis found through manifests have a location. *)
 let cmi_path_to_record imp =
   if !Clflags.persistent_deps then imp.imp_manifest_location else ""
 
-(* If a .cmi file is missing (or invalid), we
-   store it as Missing in the cache. *)
->>>>>>> Compiler:HEAD
+(* If a .cmi file is missing (or failed to load), we store it as Missing in the
+   cache. We use Invalid when a .cmi is present, readable, but is inconsistent.
+   *)
 type import_info =
   | Missing of { hidden_were_allowed : bool }
   | Found of import
@@ -414,14 +381,16 @@ let fold {persistent_structures; _} f x =
     persistent_structures x
 
 let register_pers_for_short_paths penv modname ps components =
+  let import = ps.ps_name_info.pn_import in
   let old_style_crcs =
-    ps.ps_name_info.pn_import.imp_crcs
-    |> Array.to_list
-    |> List.map
-         (fun import ->
-            let name = Import_info.name import in
-            let crc = Import_info.crc import in
-            name, crc)
+    (CU.Name.of_head_of_global_name modname, Some import.imp_crc)
+    :: (import.imp_crcs
+        |> Array.to_list
+        |> List.map
+             (fun import ->
+                let name = Import_info.name import in
+                let crc = Import_info.crc import in
+                name, crc))
   in
   let depends, alias_depends =
     List.fold_left
@@ -520,7 +489,6 @@ let acknowledge_import penv ~check modname pers_sig =
       imp_cmi_name = found_name;
     }
   in
-<<<<<<< Merlin:pending-cmi-imports-standalone
   begin try
   if not (CU.Name.equal modname found_name) then
     error (Illegal_renaming(modname, found_name, filename));
@@ -542,18 +510,13 @@ let acknowledge_import penv ~check modname pers_sig =
         error (Direct_reference_from_wrong_package (imported_unit, filename, prefix));
   | _, _ -> ()
   end;
-  if check then check_consistency penv import
+  if check then check_consistency penv modname import
   with Error _ as exn ->
     (* Merlin needs to know that a module was found even if it is invalid to
        properly invalidate the cache. *)
     Hashtbl.replace imports modname (Invalid import);
     raise exn
   end;
-||||||| Compiler:last-imported
-  if check then check_consistency penv import;
-=======
-  if check then check_consistency penv modname import;
->>>>>>> Compiler:HEAD
   Hashtbl.add imports modname (Found import);
   import
 
@@ -590,14 +553,8 @@ let find_import ~allow_hidden penv ~check modname =
             match !Persistent_signature.load ~allow_hidden ~unit_name:modname with
             | Some psig -> psig
             | None ->
-<<<<<<< Merlin:pending-cmi-imports-standalone
-                Hashtbl.replace imports modname
+                Hashtbl.replace imports intf
                   (Missing { hidden_were_allowed = allow_hidden });
-||||||| Compiler:last-imported
-                if allow_hidden then Hashtbl.add imports modname Missing;
-=======
-                if allow_hidden then Hashtbl.add imports intf Missing;
->>>>>>> Compiler:HEAD
                 raise Not_found
           in
           add_import penv intf;
