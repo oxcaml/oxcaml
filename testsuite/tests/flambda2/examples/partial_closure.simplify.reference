@@ -14,7 +14,9 @@ let code loopify(never) size(17) newer_version_of(foo_1)
          where k =
            let Pfield = %block_load.[`1`] (l) in
            let Pfield_1 = %block_load.[`0`] (l) in
-           let int_add = %int_barith.add (accu, Pfield_1) in
+           let s = %refine_subkind.tagged_imm (accu) in
+           let x_1 = %refine_subkind.tagged_imm (Pfield_1) in
+           let int_add = %int_barith.add (s, x_1) in
            goto `self` (int_add, Pfield))
 in
 let $foo_3 = closure foo_1_1 @foo &toplevel in

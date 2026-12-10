@@ -51,6 +51,7 @@ let prim (prim : Flambda_primitive.t) =
     match prim with
     | Duplicate_block _ | Duplicate_array _ | Box_number _ | Unbox_number _ ->
       alloc
+    | Refine_subkind _ -> zero
     | _ ->
       (* Some allocating primitives ([Num_conv] to naked_int64 on arch32 for
          example) are not counted here. *)

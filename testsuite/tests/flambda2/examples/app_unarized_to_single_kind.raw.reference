@@ -1,14 +1,18 @@
 let $first_const_0 = Block 0 () in
-(let code size(1) f_0 (x) my_closure &my_alloc_region my_depth : imm tagged =
+(let code size(1)
+       f_0 (x : imm tagged) my_closure &my_alloc_region my_depth : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    goto ret (x)
  in
  let code size(6)
-       g_1 (f : val, x) my_closure &my_alloc_region my_depth : imm tagged =
+       g_1 (f : val, x : imm tagged)
+         my_closure &my_alloc_region my_depth
+         : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    apply &my_alloc_region f (x) -> ret
  in
- let code size(6) h_2 (x) my_closure &my_alloc_region my_depth : imm tagged =
+ let code size(6)
+       h_2 (x : imm tagged) my_closure &my_alloc_region my_depth : imm tagged =
    let next_depth = rec_info (succ my_depth) in
    let f = %project_value_slot.[h].[f] (my_closure) in
    let g = %project_value_slot.[h].[g] (my_closure) in

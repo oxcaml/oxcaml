@@ -37,6 +37,11 @@ type immediate_or_pointer =
   | Immediate
   | Pointer
 
+type field_read_kind =
+  | Read_value
+  | Read_immediate
+  | Read_immediate_or_null
+
 type field_read_semantics =
   | Reads_agree
   | Reads_vary
@@ -206,8 +211,8 @@ type primitive =
   | Pmakefloatblock of mutable_flag * locality_mode
   | Pmakeufloatblock of mutable_flag * locality_mode
   | Pmakelazyblock of lazy_block_tag
-  | Pfield of int * immediate_or_pointer * field_read_semantics
-  | Pfield_computed of field_read_semantics
+  | Pfield of int * field_read_kind * field_read_semantics
+  | Pfield_computed of immediate_or_pointer * field_read_semantics
   | Psetfield of int * immediate_or_pointer * initialization_or_assignment
   | Psetfield_computed of immediate_or_pointer * initialization_or_assignment
   | Pfloatfield of int * field_read_semantics * locality_mode
@@ -234,13 +239,13 @@ type primitive =
       array_kind * array_index_kind * unit mixed_block_element * int list
   | Pidx_deepen of unit mixed_block_element * int list
   (* Context switches *)
-  | Pwith_stack
+  | Pwith_stack of immediate_or_pointer
   | Pwith_stack_preemptible
-  | Pperform
+  | Pperform of immediate_or_pointer
   | Pcontinue
   | Pdiscontinue
   | Pdiscontinue_with_backtrace
-  | Preperform
+  | Preperform of immediate_or_pointer
   (* External call *)
   | Pccall of external_call_description
   (* Exceptions *)
@@ -472,6 +477,7 @@ type primitive =
   (* Primitives for [Obj] *)
   | Pobj_dup
   | Pobj_magic of layout
+  | Prefine_immediate
   | Punbox_unit
   | Punbox_vector of boxed_vector
   | Pbox_vector of boxed_vector * locality_mode
@@ -1629,6 +1635,13 @@ let layout_unboxed_unit = Pvoid
 let layout_void = Pvoid
 let layout_int = non_null_value Pintval
 let layout_int_or_null = nullable_value Pintval
+
+let effect_result_pointerness = function
+  | Pvalue { raw_kind = Pintval; nullable = Non_nullable } -> Immediate
+  | Pvalue _ | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
+  | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _ | Pbottom
+  | Psplicevar _ ->
+    Pointer
 let layout_array kind = non_null_value (Parrayval kind)
 let layout_block = non_null_value Pgenval
 let layout_list =
@@ -2179,9 +2192,9 @@ let sort_vars_of_primitive = function
   | Pfield _
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
   | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _
-  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack
-  | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
-  | Pdiscontinue_with_backtrace | Preperform | Pccall _ | Praise _ | Psequand
+  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack _
+  | Pwith_stack_preemptible | Pperform _ | Pcontinue | Pdiscontinue
+  | Pdiscontinue_with_backtrace | Preperform _ | Pccall _ | Praise _ | Psequand
   | Psequor | Pnot | Pphys_equal _ | Pscalar _ | Poffsetref _ | Pstringlength
   | Pstringrefu | Pstringrefs | Pbyteslength | Pbytesrefu | Pbytessetu
   | Pbytesrefs | Pbytessets | Pmakearray _ | Pmakearray_dynamic _ | Pduparray _
@@ -2214,6 +2227,7 @@ let sort_vars_of_primitive = function
   | Patomic_land_field | Patomic_lor_field | Patomic_lxor_field
   | Patomic_fetch_add_idx | Patomic_add_idx | Patomic_sub_idx | Patomic_land_idx
   | Patomic_lor_idx | Patomic_lxor_idx | Pprobe_is_enabled _ | Pobj_dup
+  | Prefine_immediate
   | Punbox_unit | Punbox_vector _ | Pbox_vector _ | Punbox_mask | Pbox_mask _
   | Pjoin_vec256 | Psplit_vec256 | Preinterpret_boxed_vector_as_tuple _
   | Preinterpret_tuple_as_boxed_vector _
@@ -2340,6 +2354,14 @@ let value_kind_of_pointerness = function
   | Immediate -> Pintval
   | Pointer -> Pgenval
 
+let field_read_kind_of_value_kind = function
+  | { raw_kind = (Pintval | Pvariant { non_consts = []; _ }); nullable } ->
+    begin match nullable with
+    | Non_nullable -> Read_immediate
+    | Nullable -> Read_immediate_or_null
+    end
+  | _ -> Read_value
+
 let pointerness_of_separability sep =
   if Jkind_axis.Separability.(le sep (upper_bound_if_is_always_gc_ignorable ()))
   then Immediate else Pointer
@@ -2425,18 +2447,21 @@ let mod_field_with_kind ~field_kind ~read_semantics pos = function
   | Module_value_only _ ->
     Pfield(pos, field_kind, read_semantics)
   | Module_mixed (_, shape_for_read) ->
+    let with_immediate nullable =
+      let shape = Array.copy shape_for_read in
+      shape.(pos) <- Value { raw_kind = Pintval; nullable };
+      shape
+    in
     let shape_for_read =
       match field_kind, shape_for_read.(pos) with
-      | Immediate, Value _ ->
-        let shape = Array.copy shape_for_read in
-        shape.(pos) <- Value { raw_kind = Pintval; nullable = Non_nullable };
-        shape
+      | Read_immediate, Value _ -> with_immediate Non_nullable
+      | Read_immediate_or_null, Value _ -> with_immediate Nullable
       | _ -> shape_for_read
     in
     Pmixedfield([pos], shape_for_read, read_semantics)
 
 let mod_field ?(read_semantics=Reads_agree) pos repr =
-  mod_field_with_kind ~field_kind:Pointer ~read_semantics pos repr
+  mod_field_with_kind ~field_kind:Read_value ~read_semantics pos repr
 
 let rec transl_layout (layout : Jkind_types.Layout.Const.t)
     : unit mixed_block_element =
@@ -2500,7 +2525,7 @@ let rec transl_address_with_kind ~field_kind loc = function
             [transl_address loc addr], loc)
 
 and transl_address loc addr =
-  transl_address_with_kind ~field_kind:Pointer loc addr
+  transl_address_with_kind ~field_kind:Read_value loc addr
 
 let transl_path ~field_kind find loc env path =
   match
@@ -2513,19 +2538,19 @@ let transl_path ~field_kind find loc env path =
 (* Translation of identifiers *)
 
 let transl_module_path loc env path =
-  transl_path ~field_kind:Pointer Env.find_module_address loc env path
+  transl_path ~field_kind:Read_value Env.find_module_address loc env path
 
 let transl_value_path_with_kind ~field_kind loc env path =
   transl_path ~field_kind Env.find_value_address loc env path
 
 let transl_value_path loc env path =
-  transl_value_path_with_kind ~field_kind:Pointer loc env path
+  transl_value_path_with_kind ~field_kind:Read_value loc env path
 
 let transl_extension_path loc env path =
-  transl_path ~field_kind:Pointer Env.find_constructor_address loc env path
+  transl_path ~field_kind:Read_value Env.find_constructor_address loc env path
 
 let transl_class_path loc env path =
-  transl_path ~field_kind:Pointer Env.find_class_address loc env path
+  transl_path ~field_kind:Read_value Env.find_class_address loc env path
 
 let transl_prim modname field =
   let mod_ident = Ident.create_persistent modname in
@@ -3269,7 +3294,7 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Popaque _ -> None
   | Pprobe_is_enabled _ -> None
   | Pobj_dup -> Some alloc_heap
-  | Pobj_magic _ -> None
+  | Pobj_magic _ | Prefine_immediate -> None
   | Punbox_vector _ -> None
   | Pbox_vector (_, m) -> Some m
   | Punbox_mask -> None
@@ -3279,9 +3304,9 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Pjoin_vec256 | Psplit_vec256 ->
     (* Aborts in bytecode, unboxed in native code *)
     None
-  | Pwith_stack | Pwith_stack_preemptible
+  | Pwith_stack _ | Pwith_stack_preemptible
   | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace
-  | Pperform | Preperform
+  | Pperform _ | Preperform _
     (* CR mshinwell: check *)
   | Ppoll ->
     Some alloc_heap
@@ -3497,7 +3522,7 @@ let primitive_can_raise prim =
   | Punboxed_int64_array_set_vec { unsafe = true; _ }
   | Punboxed_nativeint_array_set_vec { unsafe = true; _ }
   | Pctconst _ | Pint_as_pointer _ | Popaque _
-  | Pprobe_is_enabled _ | Pobj_dup | Pobj_magic _
+  | Pprobe_is_enabled _ | Pobj_dup | Pobj_magic _ | Prefine_immediate
   | Pbox_vector (_, _) | Punbox_vector _
   | Pbox_mask _ | Punbox_mask
   | Pjoin_vec256 | Psplit_vec256
@@ -3514,10 +3539,10 @@ let primitive_can_raise prim =
   | Patomic_compare_set_idx _ | Patomic_fetch_add_idx | Patomic_add_idx
   | Patomic_sub_idx | Patomic_land_idx | Patomic_lor_idx | Patomic_lxor_idx ->
     false
-  | Pwith_stack | Pwith_stack_preemptible
-  | Pperform | Pcontinue | Pdiscontinue
+  | Pwith_stack _ | Pwith_stack_preemptible
+  | Pperform _ | Pcontinue | Pdiscontinue
   | Pdiscontinue_with_backtrace
-  | Preperform -> true (* XXX! *)
+  | Preperform _ -> true (* XXX! *)
   | Pdls_get | Ptls_get | Pdomain_index | Pthread_self_id | Ppoll | Pcpu_relax
   | Preinterpret_tagged_int63_as_unboxed_int64
   | Preinterpret_unboxed_int64_as_tagged_int63
@@ -3861,6 +3886,7 @@ let primitive_result_layout (p : primitive) =
      | Naked (Floating (Float32 Any_locality_mode)) ->
        layout_unboxed_float Unboxed_float32)
   | Popaque layout | Pobj_magic layout -> layout
+  | Prefine_immediate -> layout_int
   | Pbytes_to_string | Pbytes_of_string -> layout_string
   | Pignore | Psetfield _ | Psetfield_computed _ | Psetfloatfield _ | Poffsetref _
   | Psetufloatfield _ | Psetmixedfield _
@@ -3883,7 +3909,10 @@ let primitive_result_layout (p : primitive) =
   | Pmakeblock _ | Pmakefloatblock _ | Pmakearray _ | Pmakearray_dynamic _
   | Pduprecord _ | Pmakeufloatblock _ | Pmakelazyblock _
   | Pduparray _ | Pbigarraydim _ | Pobj_dup -> layout_block
-  | Pfield _ | Pfield_computed _ -> layout_value_field
+  | Pfield (_, Read_immediate, _) | Pfield_computed (Immediate, _) -> layout_int
+  | Pfield (_, Read_immediate_or_null, _) -> layout_int_or_null
+  | Pfield (_, Read_value, _) | Pfield_computed (Pointer, _) ->
+    layout_value_field
   | Punboxed_product_field (field, layouts) -> (Array.of_list layouts).(field)
   | Pmake_unboxed_product layouts -> layout_unboxed_product layouts
   | Parray_element_size_in_bytes _ -> layout_int
@@ -3921,6 +3950,9 @@ let primitive_result_layout (p : primitive) =
   | Pbytes_load_i16 { tagged = false; _ }
   | Pbigstring_load_i16 { tagged = false; _ } ->
     layout_unboxed_int16
+  | Parrayrefu (Pgcignorableaddrarray_ref, _, _)
+  | Parrayrefs (Pgcignorableaddrarray_ref, _, _) ->
+    layout_int_or_null
   | Parrayrefu (array_ref_kind, _, _) | Parrayrefs (array_ref_kind, _, _) ->
     element_layout_of_array_kind (array_kind_of_array_ref_kind array_ref_kind)
   | Punbox_unit -> layout_unboxed_unit
@@ -4014,9 +4046,12 @@ let primitive_result_layout (p : primitive) =
     layout_any_value
   | (Parray_to_iarray | Parray_of_iarray) -> layout_any_value
   | Pget_header _ -> layout_boxed_int Boxed_nativeint
-  | Pwith_stack | Pwith_stack_preemptible
+  | Pperform Immediate | Pwith_stack Immediate | Preperform Immediate ->
+    layout_int
+  | Pperform Pointer | Pwith_stack Pointer | Preperform Pointer
+  | Pwith_stack_preemptible
   | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace
-  | Pperform | Preperform ->
+    ->
     layout_any_value
   | Patomic_load_field { immediate_or_pointer = Immediate } ->
     layout_int_or_null

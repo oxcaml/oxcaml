@@ -23,7 +23,7 @@ let code loopify(never) size(32) newer_version_of(descr_0)
         | 0 -> k
         | 1 -> ret (param)
     where k =
-      let Pfield = %block_load.[`0`] (param) in
+      let Pfield = %block_load.`imm`.[`0`] (param) in
       let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
       goto ret (Pmakeblock)
 in

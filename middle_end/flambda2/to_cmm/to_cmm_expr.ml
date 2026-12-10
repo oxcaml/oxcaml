@@ -56,6 +56,16 @@ let bind_var_to_simple ~dbg_with_inlined:dbg env res v
     in
     env, res
 
+let bind_original_params env ~original params =
+  List.fold_left2
+    (fun env original param ->
+      Env.bind_original env
+        ~original:(Bound_parameter.var original)
+        (Bound_parameter.var param))
+    env
+    (Bound_parameters.to_list original)
+    (Bound_parameters.to_list params)
+
 (* Helpers for the translation of [Apply] expressions. *)
 
 let warn_if_unused_inlined_attribute apply ~dbg_with_inlined =
@@ -263,13 +273,16 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
   | Effect op -> (
     let module BV = Backend_var in
     let open To_cmm_env in
+    if not (Flambda_arity.is_one_param_of_kind_value return_arity)
+    then Misc.fatal_errorf "Invalid effect result arity:@ %a" Apply.print apply;
+    let result_type = C.Extended_machtype.to_machtype return_ty in
     let[@inline] simple s = C.simple ~dbg s in
     match op with
     | Perform { eff } ->
       let { env; res; expr = { cmm = eff; free_vars; effs = _ } } =
         simple env res eff
       in
-      C.perform ~dbg ~returns eff, free_vars, env, res, Ece.all
+      C.perform ~dbg ~returns ~result_type eff, free_vars, env, res, Ece.all
     | Reperform { eff; cont; last_fiber } ->
       let { env; res; expr = { cmm = eff; free_vars = fv0; effs = _ } } =
         simple env res eff
@@ -281,7 +294,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res last_fiber
       in
       let free_vars = BV.Set.union (BV.Set.union fv0 fv1) fv2 in
-      ( C.reperform ~dbg ~returns ~eff ~cont ~last_fiber,
+      ( C.reperform ~dbg ~returns ~result_type ~eff ~cont ~last_fiber,
         free_vars,
         env,
         res,
@@ -307,7 +320,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
           (BV.Set.union fv0 (BV.Set.union fv1 fv2))
           (BV.Set.union fv3 fv4)
       in
-      ( C.with_stack ~dbg ~returns ~valuec ~exnc ~effc ~f ~arg,
+      ( C.with_stack ~dbg ~returns ~result_type ~valuec ~exnc ~effc ~f ~arg,
         free_vars,
         env,
         res,
@@ -337,8 +350,8 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
           (BV.Set.union fv0 (BV.Set.union fv1 fv2))
           (BV.Set.union fv3 (BV.Set.union fv4 fv5))
       in
-      ( C.with_stack_preemptible ~dbg ~returns ~valuec ~exnc ~effc ~handle_tick
-          ~f ~arg,
+      ( C.with_stack_preemptible ~dbg ~returns ~result_type ~valuec ~exnc ~effc
+          ~handle_tick ~f ~arg,
         free_vars,
         env,
         res,
@@ -351,7 +364,11 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res value
       in
       let free_vars = BV.Set.union fv0 fv1 in
-      C.continue ~dbg ~returns ~cont ~value, free_vars, env, res, Ece.all
+      ( C.continue ~dbg ~returns ~result_type ~cont ~value,
+        free_vars,
+        env,
+        res,
+        Ece.all )
     | Discontinue { cont; exn } ->
       let { env; res; expr = { cmm = cont; free_vars = fv0; effs = _ } } =
         simple env res cont
@@ -360,7 +377,11 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res exn
       in
       let free_vars = BV.Set.union fv0 fv1 in
-      C.discontinue ~dbg ~returns ~cont ~exn, free_vars, env, res, Ece.all
+      ( C.discontinue ~dbg ~returns ~result_type ~cont ~exn,
+        free_vars,
+        env,
+        res,
+        Ece.all )
     | Discontinue_with_backtrace { cont; exn; bt } ->
       let { env; res; expr = { cmm = cont; free_vars = fv0; effs = _ } } =
         simple env res cont
@@ -372,11 +393,33 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         simple env res bt
       in
       let free_vars = BV.Set.union (BV.Set.union fv0 fv1) fv2 in
-      ( C.discontinue_with_backtrace ~dbg ~returns ~cont ~exn ~bt,
+      ( C.discontinue_with_backtrace ~dbg ~returns ~result_type ~cont ~exn ~bt,
         free_vars,
         env,
         res,
         Ece.all ))
+
+let refine_apply_result_from_continuation apply ~param_types =
+  let module KS = Flambda_kind.With_subkind in
+  let return_arity = Apply.return_arity apply in
+  let kinds = Flambda_arity.unarize return_arity in
+  if List.compare_lengths kinds param_types <> 0
+  then apply
+  else
+    let refine kind param_type =
+      if
+        Cmm.equal_machtype param_type Cmm.typ_int
+        && Flambda_kind.equal (KS.kind kind) Flambda_kind.value
+        && not (KS.is_immediate_or_null kind)
+      then KS.tagged_immediate_or_null
+      else kind
+    in
+    let refined_kinds = List.map2 refine kinds param_types in
+    if List.for_all2 KS.equal kinds refined_kinds
+    then apply
+    else
+      Apply.with_return_arity apply
+        (Flambda_arity.with_unarized_kinds return_arity refined_kinds)
 
 let translate_apply env res apply =
   let dbg = Env.add_inlined_debuginfo env (Apply.dbg apply) in
@@ -644,9 +687,27 @@ and let_expr0 env res let_expr (bound_pattern : Bound_pattern.t)
     (* CR gbury: once we get proper debuginfo here, remember to apply
        Env.add_inlined_debuginfo to it *)
     let dbg_with_inlined = Debuginfo.none in
+    let env = Env.record_is_int_test_alias env ~result:(Bound_var.var v) s in
     let env, res =
       bind_var_to_simple ~dbg_with_inlined env res v
         ~num_occurrences_of_bound_vars s
+    in
+    expr env res body
+  | ( Singleton v,
+      Prim
+        ( Unary
+            ( ( Refine_subkind kind
+              | Opaque_identity { middle_end_only = true; kind } ),
+              s ),
+          dbg ) )
+    when Flambda_kind.With_subkind.is_immediate_or_null kind ->
+    let dbg_with_inlined = Env.add_inlined_debuginfo env dbg in
+    let env, res =
+      bind_var_to_simple ~dbg_with_inlined env res v
+        ~num_occurrences_of_bound_vars s
+    in
+    let env =
+      Env.add_tagged_immediate env (Bound_var.var v) ~dbg:dbg_with_inlined
     in
     expr env res body
   | Singleton _, Prim (p, _)
@@ -707,8 +768,26 @@ and let_expr0 env res let_expr (bound_pattern : Bound_pattern.t)
       Let.print let_expr
 
 and let_expr env res let_expr =
+  let original = Let.original_bound_pattern let_expr in
   Let.pattern_match' let_expr
     ~f:(fun bound_pattern ~num_occurrences_of_bound_vars ~body ->
+      let env =
+        match[@warning "-4"] original, bound_pattern with
+        | Singleton original, Singleton var ->
+          let original = Bound_var.var original in
+          let var = Bound_var.var var in
+          Env.bind_original
+            (Env.add_demanded_immediate env ~original var)
+            ~original var
+        | Set_of_closures originals, Set_of_closures vars
+          when List.compare_lengths originals vars = 0 ->
+          List.fold_left2
+            (fun env original var ->
+              Env.bind_original env ~original:(Bound_var.var original)
+                (Bound_var.var var))
+            env originals vars
+        | _, _ -> env
+      in
       match Bound_pattern.name_mode bound_pattern with
       | Normal ->
         let_expr0 env res let_expr bound_pattern ~num_occurrences_of_bound_vars
@@ -726,6 +805,9 @@ and let_cont env res (let_cont : Flambda.Let_cont.t) =
         is_applied_with_traps;
         can_be_lifted = _
       } ->
+    let original =
+      Non_recursive_let_cont_handler.original_continuation handler
+    in
     Non_recursive_let_cont_handler.pattern_match handler ~f:(fun k ~body ->
         let handler = Non_recursive_let_cont_handler.handler handler in
         match
@@ -733,7 +815,7 @@ and let_cont env res (let_cont : Flambda.Let_cont.t) =
             ~num_free_occurrences ~is_applied_with_traps
         with
         | May_inline -> let_cont_inlined env res k handler body
-        | Regular -> let_cont_not_inlined env res k handler body)
+        | Regular -> let_cont_not_inlined env res ~original k handler body)
   | Recursive handlers ->
     Recursive_let_cont_handlers.pattern_match' handlers
       ~f:(fun
@@ -744,13 +826,29 @@ and let_cont env res (let_cont : Flambda.Let_cont.t) =
             "Recursive continuation bindings cannot involve exception \
              handlers:@ %a"
             Let_cont.print let_cont;
+        let original =
+          Recursive_let_cont_handlers.original_invariant_params handlers
+        in
+        let invariant_params =
+          C.refine_demanded_params env ~original invariant_params
+        in
+        let env = bind_original_params env ~original invariant_params in
         let_cont_rec env res invariant_params
           ~num_occurrences_of_invariant_params conts body)
 
 (* The bound continuation [k] will be inlined. *)
 and let_cont_inlined env res k handler body =
+  let original = Continuation_handler.original_params handler in
   Continuation_handler.pattern_match' handler
     ~f:(fun handler_params ~num_occurrences_of_params ~handler ->
+      let handler_params =
+        C.refine_demanded_params env ~original handler_params
+      in
+      let env =
+        Env.save_handler_originals
+          (bind_original_params env ~original handler_params)
+          k
+      in
       let env =
         Env.add_inline_cont env k ~handler_params
           ~handler_params_occurrences:num_occurrences_of_params
@@ -758,7 +856,7 @@ and let_cont_inlined env res k handler body =
       in
       expr env res body)
 
-and let_cont_not_inlined env res k handler body =
+and let_cont_not_inlined env res ~original k handler body =
   (* The environment must be flushed to ensure that expressions are not
      duplicated into both the body and the handler. *)
   (* CR gbury: "split" the environment according to which variables the handler
@@ -768,7 +866,11 @@ and let_cont_not_inlined env res k handler body =
   let is_exn_handler = Continuation_handler.is_exn_handler handler in
   let is_cold = Continuation_handler.is_cold handler in
   let vars, arity, handler, free_vars_of_handler, handler_symbol_inits, res =
-    continuation_handler env res handler
+    if is_exn_handler
+    then continuation_handler env res handler
+    else
+      let env, param_tests = Env.enter_continuation_handler env ~original in
+      continuation_handler ?param_tests env res handler
   in
   let catch_id, env =
     Env.add_jump_cont env k ~param_types:(List.map snd vars)
@@ -862,9 +964,11 @@ and let_cont_rec env res invariant_params ~num_occurrences_of_invariant_params
   let env =
     Continuation.Lmap.fold
       (fun k handler acc ->
+        let original = Continuation_handler.original_params handler in
         let continuation_arg_tys =
           Continuation_handler.pattern_match' handler
             ~f:(fun params ~num_occurrences_of_params:_ ~handler:_ ->
+              let params = C.refine_demanded_params env ~original params in
               List.map C.param_machtype_of_kinded_parameter
                 (Bound_parameters.to_list
                    (Bound_parameters.append invariant_params params)))
@@ -920,12 +1024,36 @@ and let_cont_rec env res invariant_params ~num_occurrences_of_invariant_params
   let cmm, free_vars, symbol_inits = wrap cmm free_vars symbol_inits in
   cmm, free_vars, symbol_inits, res
 
-and continuation_handler env res handler =
+and continuation_handler ?param_tests env res handler =
+  let original = Continuation_handler.original_params handler in
   Continuation_handler.pattern_match' handler
     ~f:(fun params ~num_occurrences_of_params ~handler ->
+      let params = C.refine_demanded_params env ~original params in
       let arity = Bound_parameters.arity params in
       let env, vars =
         C.continuation_bound_parameters env params ~num_occurrences_of_params
+      in
+      let env = bind_original_params env ~original params in
+      let env =
+        match param_tests with
+        | Some param_tests
+          when List.compare_length_with param_tests
+                 (Bound_parameters.cardinal params)
+               = 0 ->
+          let params =
+            List.map Bound_parameter.var (Bound_parameters.to_list params)
+          in
+          List.fold_left2
+            (fun env param (tested, siblings) ->
+              let tested =
+                List.fold_left
+                  (fun tested sibling ->
+                    Variable.Set.add (List.nth params sibling) tested)
+                  tested siblings
+              in
+              Env.add_is_int_test env ~result:param tested)
+            env params param_tests
+        | Some _ | None -> env
       in
       let expr, free_vars_of_handler, symbol_inits, res =
         expr env res handler
@@ -937,6 +1065,25 @@ and continuation_handler env res handler =
       vars, arity, expr, free_vars_of_handler, symbol_inits, res)
 
 and apply_expr env res apply =
+  let apply =
+    match Apply.continuation apply with
+    | Never_returns -> apply
+    | Return k -> (
+      match Env.get_continuation env k with
+      | Return { param_types } ->
+        refine_apply_result_from_continuation apply ~param_types
+      | Jump { param_types; cont = _ } ->
+        refine_apply_result_from_continuation apply
+          ~param_types:
+            (List.map
+               (function Env.Param ty -> ty | Env.Skip_param -> Cmm.typ_val)
+               param_types)
+      | Inline { handler_params; _ } ->
+        refine_apply_result_from_continuation apply
+          ~param_types:
+            (List.map C.machtype_of_kinded_parameter
+               (Bound_parameters.to_list handler_params)))
+  in
   let call, free_vars, env, res, effs = translate_apply env res apply in
   (* With respect to flushing the environment we have three cases:
 
@@ -1015,7 +1162,9 @@ and apply_expr env res apply =
             ~num_occurrences_of_bound_vars:handler_params_occurrences
         in
         let env =
-          Env.set_inlined_debuginfo env handler_body_inlined_debuginfo
+          Env.set_inlined_debuginfo
+            (Env.restore_handler_originals env k)
+            handler_body_inlined_debuginfo
         in
         expr env res body
       | params ->
@@ -1047,7 +1196,9 @@ and apply_expr env res apply =
             cmm_params params
         in
         let env =
-          Env.set_inlined_debuginfo env handler_body_inlined_debuginfo
+          Env.set_inlined_debuginfo
+            (Env.restore_handler_originals env k)
+            handler_body_inlined_debuginfo
         in
         let expr, free_vars_of_handler, handler_symbol_inits, res =
           expr env res body
@@ -1118,12 +1269,17 @@ and apply_cont env res apply_cont =
                 let var =
                   Bound_var.create param_var param_uid Name_mode.normal
                 in
+                let env =
+                  Env.record_is_int_test_alias env ~result:param_var arg
+                in
                 bind_var_to_simple ~dbg_with_inlined env res var
                   ~num_occurrences_of_bound_vars:handler_params_occurrences arg)
             (env, res) handler_params args
         in
         let env =
-          Env.set_inlined_debuginfo env handler_body_inlined_debuginfo
+          Env.set_inlined_debuginfo
+            (Env.restore_handler_originals env k)
+            handler_body_inlined_debuginfo
         in
         expr env res handler_body
       else
@@ -1163,12 +1319,10 @@ and switch env res switch =
      thus preventing the use of a table. Alternatively it might not be worth it
      given the already high number of instructions needed for big switches (but
      this might be debatable for small switches with 3 to 5 arms). *)
-  let scrutinee, must_tag_discriminant =
+  let scrutinee, must_tag_discriminant, keep_untagged_arm_order =
     match Target_ocaml_int.Map.cardinal arms with
     | 2 -> (
-      match Env.extra_info env scrutinee with
-      | None -> untagged_scrutinee_cmm, false
-      | Some (Untag tagged_scrutinee_cmm) ->
+      let tagged tagged_scrutinee_cmm ~keep_untagged_arm_order =
         let size_untagged =
           Option.value
             (C.cmm_arith_size untagged_scrutinee_cmm)
@@ -1178,9 +1332,16 @@ and switch env res switch =
           Option.value (C.cmm_arith_size tagged_scrutinee_cmm) ~default:max_int
         in
         if size_tagged < size_untagged
-        then tagged_scrutinee_cmm, true
-        else untagged_scrutinee_cmm, false)
-    | _ -> untagged_scrutinee_cmm, false
+        then tagged_scrutinee_cmm, true, keep_untagged_arm_order
+        else untagged_scrutinee_cmm, false, false
+      in
+      match Env.extra_info env scrutinee with
+      | None -> untagged_scrutinee_cmm, false, false
+      | Some (Untag tagged_scrutinee_cmm) ->
+        tagged tagged_scrutinee_cmm ~keep_untagged_arm_order:false
+      | Some (Aliased_untag tagged_scrutinee_cmm) ->
+        tagged tagged_scrutinee_cmm ~keep_untagged_arm_order:true)
+    | _ -> untagged_scrutinee_cmm, false, false
   in
   let wrap, env, res = Env.flush_delayed_lets ~mode:Branching_point env res in
   let prepare_discriminant ~must_tag d =
@@ -1271,10 +1432,17 @@ and switch env res switch =
           (Backend_var.Set.union if_x_free_vars if_not_free_vars)
       in
       let expr =
-        C.ite ~dbg
-          (C.eq ~dbg (C.int ~dbg x) scrutinee)
-          ~then_dbg:if_x_dbg ~then_annots:if_x_annots ~then_:if_x
-          ~else_dbg:if_not_dbg ~else_annots:if_not_annots ~else_:if_not
+        if keep_untagged_arm_order
+        then
+          C.ite ~dbg
+            (C.neq ~dbg (C.int ~dbg x) scrutinee)
+            ~then_dbg:if_not_dbg ~then_annots:if_not_annots ~then_:if_not
+            ~else_dbg:if_x_dbg ~else_annots:if_x_annots ~else_:if_x
+        else
+          C.ite ~dbg
+            (C.eq ~dbg (C.int ~dbg x) scrutinee)
+            ~then_dbg:if_x_dbg ~then_annots:if_x_annots ~then_:if_x
+            ~else_dbg:if_not_dbg ~else_annots:if_not_annots ~else_:if_not
       in
       (* See comment below about symbol inits and branches *)
       let symbol_inits =

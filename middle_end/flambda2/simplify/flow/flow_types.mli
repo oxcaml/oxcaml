@@ -94,6 +94,7 @@ module Continuation_info : sig
       used_in_handler : Name_occurrences.t;
       bindings : Name_occurrences.t Name.Map.t;
       direct_aliases : Simple.t Variable.Map.t;
+      refined_binding_kinds : Flambda_kind.With_subkind.t Variable.Map.t;
       mutable_let_prims_rev : Mutable_let_prim.List.t;
       defined : Variable.Set.t;
       code_ids : Name_occurrences.t Code_id.Map.t;

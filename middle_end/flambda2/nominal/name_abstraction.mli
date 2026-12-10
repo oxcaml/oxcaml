@@ -33,6 +33,8 @@ module Make (Bindable : Bindable.S) (Term : Term) : sig
 
   val create : Bindable.t -> Term.t -> t
 
+  val original_bindable : t -> Bindable.t
+
   (** Concretion of an abstraction at a fresh name. *)
   val pattern_match : t -> f:(Bindable.t -> Term.t -> 'a) -> 'a
 

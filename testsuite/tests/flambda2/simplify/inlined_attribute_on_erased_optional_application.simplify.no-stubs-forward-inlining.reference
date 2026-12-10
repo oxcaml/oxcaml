@@ -14,7 +14,7 @@ let code loopify(never) size(27) stub
      where k2 =
        apply &my_alloc_region (`default` : imm tagged -> imm tagged) (0) -> k
      where k1 =
-       let Pfield = %block_load.[`0`] (`*opt*x`) in
+       let Pfield = %block_load.`imm`.[`0`] (`*opt*x`) in
        goto k (Pfield))
     where k (x : imm tagged) =
       apply &my_alloc_region

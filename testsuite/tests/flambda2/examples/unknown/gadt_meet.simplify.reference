@@ -11,7 +11,7 @@ let code loopify(never) size(10) newer_version_of(with_y_0)
       with_y_0_1 (b : [ 0 of imm tagged ], y : imm tagged)
         my_closure &my_alloc_region my_depth
         : [ 0 of imm tagged ] =
-  let Pfield = %block_load.[`0`] (b) in
+  let Pfield = %block_load.`imm`.[`0`] (b) in
   let int_add = %int_barith.add (Pfield, y) in
   let Pmakeblock = %block.[`0`].my_alloc_region (int_add) in
   goto ret (Pmakeblock)
@@ -44,7 +44,7 @@ let code loopify(never) size(44) newer_version_of(test_3)
          ($with_y_4 : _ -> [ 0 of imm tagged ]) (Pfield, 1) -> k
          where k (apply_result : [ 0 of imm tagged ]) =
            (apply ccall &my_alloc_region
-              ($`*extern*`.caml_equal : val * val -> val)
+              ($`*extern*`.caml_equal : val * val -> imm tagged)
                 (apply_result, $const_block_2)
                 -> k
               where k (Pccall) =

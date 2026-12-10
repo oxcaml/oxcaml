@@ -18,9 +18,9 @@ let simplify_atomic_compare_and_set_or_exchange_args
     (args_kind : P.Block_access_field_kind.t) dacc ~comparison_value_ty
     ~new_value_ty : P.Block_access_field_kind.t =
   match args_kind with
-  | Immediate ->
+  | (Immediate | Immediate_or_null) as args_kind ->
     (* No further specialization can be done *)
-    Immediate
+    args_kind
   | Any_value ->
     (* Unlike (for example) a normal write to a block, these primitives can be
        specialized based on the observed types of the arguments. (In the case of
@@ -89,7 +89,7 @@ let simplify_atomic_compare_exchange offset_units
   in
   let result_var_ty =
     match atomic_kind with
-    | Immediate -> T.any_tagged_immediate_or_null
+    | Immediate | Immediate_or_null -> T.any_tagged_immediate_or_null
     | Any_value -> T.any_value
   in
   let dacc = DA.add_variable dacc result_var result_var_ty in

@@ -250,6 +250,8 @@ module Let_expr : sig
   *)
   val pattern_match : t -> f:(Bound_pattern.t -> body:expr -> 'a) -> 'a
 
+  val original_bound_pattern : t -> Bound_pattern.t
+
   val pattern_match' :
     t ->
     f:
@@ -311,6 +313,8 @@ module Continuation_handler : sig
 
   (** Choose a member of the alpha-equivalence class to enable examination of
       the parameters and the code over which they are scoped. *)
+  val original_params : t -> Bound_parameters.t
+
   val pattern_match' :
     t ->
     f:
@@ -458,6 +462,8 @@ module Non_recursive_let_cont_handler : sig
   (** Obtain the continuation itself (rather than the body over which it is
       scoped). *)
   val handler : t -> Continuation_handler.t
+
+  val original_continuation : t -> Continuation.t
 end
 
 module Recursive_let_cont_handlers : sig
@@ -481,6 +487,8 @@ module Recursive_let_cont_handlers : sig
 
   (** Like [pattern_match], but also returns the numbers of occurrences of the
       invariant parameters within the handlers. *)
+  val original_invariant_params : t -> Bound_parameters.t
+
   val pattern_match' :
     t ->
     f:

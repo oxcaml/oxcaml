@@ -19,9 +19,11 @@ let code loopify(never) size(35) newer_version_of(f_0)
           | 0 -> k (42)
           | 1 -> k1
           where k1 =
-            let field_at_use = %block_load.tag[`0`].`size`[`1`].[`0`] (r) in
+            let field_at_use =
+              %block_load.`imm`.tag[`0`].`size`[`1`].[`0`] (r)
+            in
             goto k (field_at_use))
-         where k (unboxed_field_0_0) =
+         where k (unboxed_field_0_0 : imm tagged) =
            let tag = 0i in
            switch tag
              | 0 -> ret (unboxed_field_0_0)

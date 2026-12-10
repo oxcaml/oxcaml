@@ -257,6 +257,7 @@ let add_continuation_info map ~return_continuation ~exn_continuation
         used_in_handler;
         bindings;
         direct_aliases;
+        refined_binding_kinds = _;
         mutable_let_prims_rev;
         defined = _;
         code_ids;

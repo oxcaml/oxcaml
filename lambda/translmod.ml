@@ -108,9 +108,50 @@ let block_of_module_representation ~loc = function
       Typeopt.assert_mixed_product_support_for_lambda_shape loc Module shape;
     Pmakeblock(0, Immutable, Shape shape, alloc_heap)
 
+type runtime_component =
+  | Rc_value of Types.type_expr
+  | Rc_module of Types.module_type
+  | Rc_other
+
+let rec runtime_components = function
+  | [] -> []
+  | Sig_value(_, {val_kind = Val_reg _; val_type; _}, _) :: rem ->
+      Rc_value val_type :: runtime_components rem
+  | Sig_module(_, Mp_present, md, _, _, _) :: rem ->
+      Rc_module md.md_type :: runtime_components rem
+  | (Sig_typext _ | Sig_class _) :: rem -> Rc_other :: runtime_components rem
+  | ( Sig_value(_, {val_kind = (Val_prim _ | Val_ivar _ | Val_self _
+                               | Val_anc _ | Val_mut _); _}, _)
+    | Sig_module(_, Mp_absent, _, _, _, _) | Sig_type _ | Sig_modtype _
+    | Sig_class_type _ | Sig_jkind _ ) :: rem ->
+      runtime_components rem
+
+let field_read_kind_of_type env ty =
+  Translcore.record_field_read_kind env (Typeopt.maybe_pointer_type env ty)
+
+let field_read_kind_of_component env = function
+  | Rc_value ty -> field_read_kind_of_type env ty
+  | Rc_module _ | Rc_other -> Read_value
+
+let field_targets target pos_cc_list =
+  let no_targets () = List.map (fun _ -> None) pos_cc_list in
+  match target with
+  | None -> no_targets ()
+  | Some (env, mty) ->
+    match Mtype.scrape_alias env mty with
+    | Mty_signature sg ->
+      let comps = runtime_components sg in
+      if List.compare_lengths comps pos_cc_list = 0
+      then
+        let env = Env.add_signature sg env in
+        List.map (fun comp -> Some (env, comp)) comps
+      else no_targets ()
+    | Mty_ident _ | Mty_functor _ | Mty_alias _ | Mty_strengthen _ ->
+      no_targets ()
+
 (* Compile a coercion *)
 
-let rec apply_coercion loc strict restr arg =
+let rec apply_coercion ?target loc strict restr arg =
   match restr with
     Tcoerce_none ->
       arg
@@ -118,10 +159,12 @@ let rec apply_coercion loc strict restr arg =
       name_lambda strict arg Lambda.layout_module (fun id ->
         let input_repr = transl_module_representation input_repr in
         let output_repr = transl_module_representation output_repr in
-        let get_field pos =
+        let get_field ~field_kind pos =
           if pos < 0 then lambda_unit
           else
-            Lprim(mod_field pos input_repr, [Lvar id], loc)
+            Lprim(mod_field_with_kind ~field_kind ~read_semantics:Reads_agree
+                    pos input_repr,
+                  [Lvar id], loc)
         in
         let get_layout pos =
           if pos < 0 then layout_value_field
@@ -130,10 +173,12 @@ let rec apply_coercion loc strict restr arg =
         let lam =
           Lprim(block_of_module_representation
                   ~loc:(to_location loc) output_repr,
-                List.map (apply_coercion_field loc get_field) pos_cc_list,
+                List.map2 (apply_coercion_field loc get_field) pos_cc_list
+                  (field_targets target pos_cc_list),
                 loc)
         in
-        wrap_id_pos_list loc id_pos_list get_field get_layout lam)
+        wrap_id_pos_list loc id_pos_list (get_field ~field_kind:Read_value)
+          get_layout lam)
   | Tcoerce_functor(cc_arg, cc_res, yielding, staticity) ->
       let param = Ident.create_local "funarg" in
       let param_duid = Lambda.debug_uid_none in
@@ -156,11 +201,18 @@ let rec apply_coercion loc strict restr arg =
   | Tcoerce_alias (env, path, cc) ->
       let lam = transl_module_path loc env path in
       name_lambda strict arg Lambda.layout_module
-        (fun _ -> apply_coercion loc Alias cc lam)
+        (fun _ -> apply_coercion ?target loc Alias cc lam)
   | Tcoerce_invalid -> Misc.fatal_error "Translmod: invalid coercion"
 
-and apply_coercion_field loc get_field (pos, cc) =
-  apply_coercion loc Alias cc (get_field pos)
+and apply_coercion_field loc get_field (pos, cc) field_target =
+  match cc, field_target with
+  | Tcoerce_none, Some (env, comp) ->
+    get_field ~field_kind:(field_read_kind_of_component env comp) pos
+  | _, Some (env, Rc_module mty) ->
+    apply_coercion ~target:(env, mty) loc Alias cc
+      (get_field ~field_kind:Read_value pos)
+  | _, (None | Some (_, (Rc_value _ | Rc_other))) ->
+    apply_coercion loc Alias cc (get_field ~field_kind:Read_value pos)
 
 and apply_coercion_result loc strict funct params args yielding staticity cc_res
   =
@@ -339,10 +391,10 @@ and compose_kindtemplate_coercions
 
 let dump_coercions = Option.is_some (Sys.getenv_opt "DUMP_COERCIONS")
 
-let apply_coercion a b c d =
+let apply_coercion ?target a b c d =
   if dump_coercions then
     Format.eprintf "@[<2>apply_coercion@ %a@]@." Includemod.print_coercion c;
-  let ans = apply_coercion a b c d in
+  let ans = apply_coercion ?target a b c d in
   if dump_coercions then
     Format.eprintf "@[<2>apply_coercion@ %a@ = %a@]@."
       Includemod.print_coercion c
@@ -640,6 +692,11 @@ let merge_functors ~scopes mexp coercion root_path =
           | _ -> fatal_error "Translmod.merge_functors: bad coercion"
         in
         let loc = of_location ~scopes mexp.mod_loc in
+        let arg_target =
+          match param with
+          | Unit -> None
+          | Named (_, _, mty, _) -> Some (mty.mty_env, mty.mty_type)
+        in
         let path, param =
           match param with
           | Unit ->
@@ -653,7 +710,8 @@ let merge_functors ~scopes mexp coercion root_path =
         let inline_attribute =
           merge_inline_attributes inline_attribute inline_attribute' loc
         in
-        merge ~scopes body res_coercion path ((param, loc, arg_coercion) :: acc)
+        merge ~scopes body res_coercion path
+          ((param, loc, arg_coercion, arg_target) :: acc)
           inline_attribute staticity
         end
       end
@@ -668,13 +726,17 @@ let rec compile_functor ~scopes mexp coercion root_path loc =
   in
   assert (List.length functor_params_rev >= 1);  (* cf. [transl_module] *)
   let params, body =
-    List.fold_left (fun (params, body) (param, loc, arg_coercion) ->
+    List.fold_left
+      (fun (params, body) (param, loc, arg_coercion, arg_target) ->
         let param_duid = Lambda.debug_uid_none in
         (* CR sspies: Add a debug uid to the functor argument via [Named] and
            then propagate it here. Note that we use it twice below, once for
            param and once for param'. *)
         let param' = Ident.rename param in
-        let arg = apply_coercion loc Alias arg_coercion (Lvar param') in
+        let arg =
+          apply_coercion ?target:arg_target loc Alias arg_coercion
+            (Lvar param')
+        in
         let params = {
           name = param';
           debug_uid = param_duid;
@@ -723,10 +785,13 @@ let rec compile_functor ~scopes mexp coercion root_path loc =
 (* Compile a module expression *)
 
 and transl_module ~scopes cc rootpath mexp =
+  transl_module_with_target ~scopes ~target:None cc rootpath mexp
+
+and transl_module_with_target ~scopes ~target cc rootpath mexp =
   let loc = of_location ~scopes mexp.mod_loc in
   match mexp.mod_desc with
   | Tmod_ident (path,_) ->
-      apply_coercion loc Strict cc
+      apply_coercion ?target loc Strict cc
         (transl_module_path loc mexp.mod_env path)
   | Tmod_structure str ->
       let lam, _repr = transl_struct ~scopes loc [] cc rootpath str in
@@ -735,20 +800,36 @@ and transl_module ~scopes cc rootpath mexp =
       oo_wrap mexp.mod_env true (fun () ->
         compile_functor ~scopes mexp cc rootpath loc) ()
   | Tmod_apply(funct, arg, ccarg, yielding, staticity) ->
-      let translated_arg = transl_module ~scopes ccarg None arg in
+      let arg_target =
+        match Mtype.scrape_alias funct.mod_env funct.mod_type with
+        | Mty_functor (Named (_, mty_param, _), _, _, _) ->
+          Some (funct.mod_env, mty_param)
+        | Mty_functor (Unit, _, _, _) | Mty_ident _ | Mty_signature _
+        | Mty_alias _ | Mty_strengthen _ -> None
+      in
+      let translated_arg =
+        transl_module_with_target ~scopes ~target:arg_target ccarg None arg
+      in
       let staticity = Translmode.transl_staticity_mode staticity in
-      transl_apply ~scopes ~loc ~cc mexp.mod_env funct ~yielding ~staticity
-        translated_arg
+      transl_apply ~scopes ~loc ~target ~cc mexp.mod_env funct ~yielding
+        ~staticity translated_arg
   | Tmod_apply_unit (funct, yielding) ->
-      transl_apply ~scopes ~loc ~cc mexp.mod_env funct ~yielding
+      transl_apply ~scopes ~loc ~target ~cc mexp.mod_env funct ~yielding
         ~staticity:Dynamic lambda_unit
-  | Tmod_constraint(arg, _, _, ccarg) ->
-      transl_module ~scopes (compose_coercions cc ccarg) rootpath arg
+  | Tmod_constraint(arg, mty, _, ccarg) ->
+      let target =
+        match cc with
+        | Tcoerce_none -> Some (mexp.mod_env, mty)
+        | Tcoerce_structure _ | Tcoerce_functor _ | Tcoerce_primitive _
+        | Tcoerce_alias _ | Tcoerce_kindtemplate _ | Tcoerce_invalid -> target
+      in
+      transl_module_with_target ~scopes ~target (compose_coercions cc ccarg)
+        rootpath arg
   | Tmod_unpack(arg, _) ->
-      apply_coercion loc Strict cc
+      apply_coercion ?target loc Strict cc
         (Translcore.transl_exp ~scopes Lambda.layout_module arg)
 
-and transl_apply ~scopes ~loc ~cc mod_env funct ~yielding ~staticity
+and transl_apply ~scopes ~loc ~target ~cc mod_env funct ~yielding ~staticity
     translated_arg  =
   let inlined_attribute =
     Translattribute.get_inlined_attribute_on_module funct
@@ -771,7 +852,7 @@ and transl_apply ~scopes ~loc ~cc mod_env funct ~yielding ~staticity
     | Static -> Linstantiate ap
     | Dynamic -> Lapply ap
   in
-  oo_wrap mod_env true (apply_coercion loc Strict cc) apply
+  oo_wrap mod_env true (apply_coercion ?target loc Strict cc) apply
 
 and transl_struct ~scopes loc fields cc rootpath
       {str_final_env; str_items; _} =
@@ -977,7 +1058,9 @@ and transl_structure ~scopes loc
           Value_rec_compiler.compile_letrec class_bindings body, repr
       | Tstr_include incl ->
           let ids_with_sorts =
-            List.combine (bound_value_identifiers incl.incl_type)
+            List.combine
+              (List.combine (bound_value_identifiers incl.incl_type)
+                 (runtime_components incl.incl_type))
               (Array.to_list incl.incl_repr)
           in
           let modl = incl.incl_mod in
@@ -987,7 +1070,7 @@ and transl_structure ~scopes loc
           let rec rebind_idents pos newfields = function
               [] ->
                 transl_structure ~scopes loc newfields cc rootpath final_env rem
-            | (id, sort) :: ids_with_sorts ->
+            | ((id, comp), sort) :: ids_with_sorts ->
                 let const_sort = Jkind.Sort.default_for_transl_and_get sort in
                 let lambda_layout =
                   Typeopt.layout_of_sort (to_location loc) const_sort
@@ -998,8 +1081,10 @@ and transl_structure ~scopes loc
                 in
                 let id_duid = Lambda.debug_uid_none in
                 (* CR sspies: Can we find a better [debug_uid] here? *)
+                let field_kind = field_read_kind_of_component final_env comp in
                 Llet(Alias, lambda_layout, id, id_duid,
-                     Lprim(mod_field pos incl_repr,
+                     Lprim(mod_field_with_kind ~field_kind
+                             ~read_semantics:Reads_agree pos incl_repr,
                            [Lvar mid],
                            of_location ~scopes incl.incl_loc), body),
                 repr
@@ -1038,7 +1123,9 @@ and transl_structure ~scopes loc
               transl_structure ~scopes loc fields cc rootpath final_env rem
           | _ ->
               let ids_with_sorts =
-                List.combine (bound_value_identifiers od.open_bound_items)
+                List.combine
+                  (List.combine (bound_value_identifiers od.open_bound_items)
+                     (runtime_components od.open_bound_items))
                   (Array.to_list od.open_items_repr)
               in
               let mid = Ident.create_local "open" in
@@ -1047,7 +1134,7 @@ and transl_structure ~scopes loc
               let rec rebind_idents pos newfields = function
                   [] -> transl_structure
                           ~scopes loc newfields cc rootpath final_env rem
-                | (id, sort) :: ids_with_sorts ->
+                | ((id, comp), sort) :: ids_with_sorts ->
                   let const_sort = Jkind.Sort.default_for_transl_and_get sort in
                   let lambda_layout =
                     Typeopt.layout_of_sort (to_location loc) const_sort
@@ -1058,8 +1145,13 @@ and transl_structure ~scopes loc
                   in
                   let id_duid = Lambda.debug_uid_none in
                   (* CR sspies: Can we find a better [debug_uid] here? *)
+                  let field_kind =
+                    field_read_kind_of_component final_env comp
+                  in
                   Llet(Alias, lambda_layout, id, id_duid,
-                      Lprim(mod_field pos open_repr, [Lvar mid],
+                      Lprim(mod_field_with_kind ~field_kind
+                              ~read_semantics:Reads_agree pos open_repr,
+                            [Lvar mid],
                             of_location ~scopes od.open_loc), body),
                   repr
               in
@@ -1333,7 +1425,7 @@ let toploop_getvalue id =
     fatal_error "Translmod.toploop_getvalue: expected bytecode";
   Lapply{
     ap_loc=Loc_unknown;
-    ap_func=Lprim(Pfield (toploop_getvalue_pos, Pointer, Reads_agree),
+    ap_func=Lprim(Pfield (toploop_getvalue_pos, Read_value, Reads_agree),
                   [Lprim(Pgetglobal (toploop_unit, Dynamic), [], Loc_unknown)],
                   Loc_unknown);
     ap_args=[Lconst(Const_base(
@@ -1356,7 +1448,7 @@ let toploop_setvalue id lam =
     fatal_error "Translmod.toploop_setvalue: expected bytecode";
   Lapply{
     ap_loc=Loc_unknown;
-    ap_func=Lprim(Pfield (toploop_setvalue_pos, Pointer, Reads_agree),
+    ap_func=Lprim(Pfield (toploop_setvalue_pos, Read_value, Reads_agree),
                   [Lprim(Pgetglobal (toploop_unit, Dynamic), [], Loc_unknown)],
                   Loc_unknown);
     ap_args=

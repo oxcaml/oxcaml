@@ -497,24 +497,30 @@ and bind_rec_primitive acc exn_cont ~register_const0 (prim : simple_or_prim)
     in
     bind_recs acc exn_cont ~register_const0 p dbg cont
 
-let block_access_field_kind_of_value_kind
-    ({ raw_kind; nullable = _ } : L.value_kind) : P.Block_access_field_kind.t =
+let block_access_field_kind_of_value_kind ~preserve_nullability
+    ({ raw_kind; nullable } : L.value_kind) : P.Block_access_field_kind.t =
+  let immediate_kind : P.Block_access_field_kind.t =
+    match nullable with
+    | Nullable when preserve_nullability -> Immediate_or_null
+    | Nullable | Non_nullable -> Immediate
+  in
   match raw_kind with
-  | Pintval -> Immediate
+  | Pintval -> immediate_kind
   | Pvariant { consts = _; non_consts } -> (
-    match non_consts with [] -> Immediate | _ :: _ -> Any_value)
+    match non_consts with [] -> immediate_kind | _ :: _ -> Any_value)
   | Pgenval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
   | Pboxedvectorval _ | Pboxedmaskval ->
     Any_value
 
 (* This function shouldn't be used directly since lambda mixed blocks with an
    empty flat suffix are translated to value-only blocks in flambda. *)
-let mixed_block_access_field_kind
+let mixed_block_access_field_kind ~preserve_nullability
     (elt : 'a Mixed_block_shape.Singleton_mixed_block_element.t) :
     P.Mixed_block_access_field_kind.t =
   match elt with
   | Value value_kind ->
-    Value_prefix (block_access_field_kind_of_value_kind value_kind)
+    Value_prefix
+      (block_access_field_kind_of_value_kind ~preserve_nullability value_kind)
   | ( Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
     | Vec512 | Mask | Word | Untagged_immediate ) as mixed_block_element ->
     Flat_suffix
@@ -523,17 +529,17 @@ let mixed_block_access_field_kind
   | Float_boxed _ -> Flat_suffix K.Flat_suffix_element.naked_float
 
 let block_access_kind_of_mixed_field_element
-    ~(kind_shape : K.Scannable_block_shape.t) ~tag ~size
+    ~(kind_shape : K.Scannable_block_shape.t) ~tag ~size ~preserve_nullability
     (elt : 'a Mixed_block_shape.Singleton_mixed_block_element.t) :
     P.Block_access_kind.t =
   match kind_shape with
   | Value_only -> (
-    match mixed_block_access_field_kind elt with
+    match mixed_block_access_field_kind ~preserve_nullability elt with
     | Value_prefix field_kind -> Values { tag; size; field_kind }
     | Flat_suffix _ ->
       Misc.fatal_error
         "block_access_kind_of_mixed_field_element: flat element in uniform \
          shape")
   | Mixed_record kind_shape ->
-    let field_kind = mixed_block_access_field_kind elt in
+    let field_kind = mixed_block_access_field_kind ~preserve_nullability elt in
     Mixed { tag; field_kind; shape = kind_shape; size }

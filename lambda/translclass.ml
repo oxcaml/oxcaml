@@ -264,11 +264,11 @@ let mkappl (func, args, layout) =
 let lsequence l1 l2 =
   if l2 = lambda_unit then l1 else Lsequence(l1, l2)
 
-let lfield v i =
-  Lprim(Pfield (i, Pointer, Reads_vary), [Lvar v], Loc_unknown)
+let lfield_kind read_kind v i =
+  Lprim(Pfield (i, read_kind, Reads_vary), [Lvar v], Loc_unknown)
 
-let lfield_imm v i =
-  Lprim(Pfield (i, Immediate, Reads_vary), [Lvar v], Loc_unknown)
+let lfield v i = lfield_kind Read_value v i
+let lfield_imm v i = lfield_kind Read_immediate v i
 
 let transl_label l = share (Const_immstring l)
 
@@ -398,7 +398,7 @@ let rec build_object_init ~scopes cl_table obj params inh_init obj_init cl =
       let env =
         match envs with None -> []
         | Some envs ->
-            [Lprim(Pfield (List.length inh_init + 1, Pointer, Reads_vary),
+            [Lprim(Pfield (List.length inh_init + 1, Read_value, Reads_vary),
                    [Lvar envs],
                    Loc_unknown)]
       in
@@ -592,7 +592,7 @@ let rec index a = function
 
 let bind_id_as_val (id, _) = ("", id)
 
-let class_field i = Pfield (i, Pointer, Reads_vary)
+let class_field i = Pfield (i, Read_value, Reads_vary)
 
 (** Build the class initialisation code.
     Parameters:
@@ -1125,6 +1125,20 @@ let transl_class ~scopes ids cl_id pub_meths cl vflag =
   let env2 = Ident.create_local "env"
   and env2_duid = Lambda.debug_uid_none in
   let meth_ids = get_class_meths cl in
+  let capture_read_kind id =
+    if Env.has_local_constraints cl_env then Read_value else
+    match Env.find_value (Path.Pident id) cl_env with
+    | exception Not_found -> Read_value
+    | desc ->
+      match Subst.Lazy.force_value_description desc with
+      | { val_kind = Val_reg (Representable _); val_type; _ } ->
+        begin match Translprim.immediate_value_type cl_env val_type with
+        | Some nullable ->
+          field_read_kind_of_value_kind { raw_kind = Pintval; nullable }
+        | None -> Read_value
+        end
+      | _ -> Read_value
+  in
   let subst env lam i0 new_ids' =
     let fv = free_variables lam in
     (* prerr_ids "cl_id =" [cl_id]; prerr_ids "fv =" (Ident.Set.elements fv); *)
@@ -1145,9 +1159,11 @@ let transl_class ~scopes ids cl_id pub_meths cl vflag =
     List.fold_left
       (fun subst id ->
         incr i;
-        if Ident.Set.mem id !method_ids
-        then Ident.Map.add id (lfield_imm env !i) subst
-        else Ident.Map.add id (lfield env !i) subst)
+        let read_kind =
+          if Ident.Set.mem id !method_ids then Read_immediate
+          else capture_read_kind id
+        in
+        Ident.Map.add id (lfield_kind read_kind env !i) subst)
       Ident.Map.empty !new_ids'
   in
   let new_ids_meths = ref [] in
@@ -1169,7 +1185,7 @@ let transl_class ~scopes ids cl_id pub_meths cl vflag =
           [lfunction ~kind ~ret_mode ~loc return (self :: args)
              (if not (Ident.Set.mem env (free_variables body')) then body' else
               Llet(Alias, layout_block, env, env_duid,
-                   Lprim(Pfield_computed Reads_vary,
+                   Lprim(Pfield_computed (Pointer, Reads_vary),
                          [Lvar self.name; Lvar env2],
                          Loc_unknown),
                    body'))]

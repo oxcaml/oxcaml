@@ -4821,7 +4821,9 @@ let setfield_computed ptr init arg1 arg2 arg3 dbg =
     return_unit dbg (addr_array_set_local arg1 arg2 arg3 dbg)
   | Caml_initialize ->
     return_unit dbg (addr_array_initialize arg1 arg2 arg3 dbg)
-  | Simple _ -> return_unit dbg (int_array_set arg1 arg2 arg3 dbg)
+  | Simple _ ->
+    let addr = field_address_computed arg1 arg2 dbg in
+    return_unit dbg (store ~dbg Word_val Assignment ~addr ~new_value:arg3)
 
 (* Symbols *)
 
@@ -5996,7 +5998,7 @@ let domain_index ~dbg = Cop (Cdomain_index, [], dbg)
 
 let thread_self_id ~dbg = Cop (Cthread_self_id, [], dbg)
 
-let perform ~dbg ~returns eff =
+let perform ~dbg ~returns ~result_type eff =
   let cont =
     make_alloc dbg ~tag:Runtimetags.cont_tag
       [int_const dbg 0; int_const dbg 0]
@@ -6006,24 +6008,14 @@ let perform ~dbg ~returns eff =
      improves backtraces of paused fibers. *)
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_perform" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_nontail;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_nontail; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); eff; cont],
       dbg )
 
-let with_stack ~dbg ~valuec ~exnc ~effc ~f ~arg ~returns =
+let with_stack ~dbg ~valuec ~exnc ~effc ~f ~arg ~returns ~result_type =
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [ Cconst_symbol
           (Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack", dbg);
         Cop
@@ -6044,15 +6036,10 @@ let with_stack ~dbg ~valuec ~exnc ~effc ~f ~arg ~returns =
       dbg )
 
 let with_stack_preemptible ~dbg ~valuec ~exnc ~effc ~handle_tick ~f ~arg
-    ~returns =
+    ~returns ~result_type =
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [ Cconst_symbol
           (Cmm.global_symbol ~ty:typ_code_pointer "caml_runstack", dbg);
         Cop
@@ -6077,55 +6064,35 @@ let with_stack_preemptible ~dbg ~valuec ~exnc ~effc ~handle_tick ~f ~arg
    repeated resumes, and these should consume O(1) stack space by tail-calling
    the runtime resume function. *)
 
-let continue ~dbg ~cont ~value ~returns =
+let continue ~dbg ~cont ~value ~returns ~result_type =
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_continue" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); cont; value],
       dbg )
 
-let discontinue ~dbg ~cont ~exn ~returns =
+let discontinue ~dbg ~cont ~exn ~returns ~result_type =
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_discontinue" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); cont; exn],
       dbg )
 
-let discontinue_with_backtrace ~dbg ~cont ~exn ~bt ~returns =
+let discontinue_with_backtrace ~dbg ~cont ~exn ~bt ~returns ~result_type =
   let sym =
     Cmm.global_symbol ~ty:typ_code_pointer "caml_discontinue_with_backtrace"
   in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); cont; exn; bt],
       dbg )
 
-let reperform ~dbg ~eff ~cont ~last_fiber ~returns =
+let reperform ~dbg ~eff ~cont ~last_fiber ~returns ~result_type =
   (* Rc_normal is required here, this is used in tail position and should tail
      call. *)
   let sym = Cmm.global_symbol ~ty:typ_code_pointer "caml_reperform" in
   Cop
-    ( Capply
-        { result_type = typ_val;
-          region = Rc_normal;
-          callees = Some [sym];
-          returns
-        },
+    ( Capply { result_type; region = Rc_normal; callees = Some [sym]; returns },
       [Cconst_symbol (sym, dbg); eff; cont; last_fiber],
       dbg )
 

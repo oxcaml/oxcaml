@@ -167,8 +167,8 @@ let block_load ~dbg (kind : P.Block_access_kind.t) (mutability : Mutability.t)
   | Mixed { field_kind = Value_prefix Any_value; _ }
   | Values { field_kind = Any_value; _ } ->
     get_field_computed Pointer
-  | Mixed { field_kind = Value_prefix Immediate; _ }
-  | Values { field_kind = Immediate; _ } ->
+  | Mixed { field_kind = Value_prefix (Immediate | Immediate_or_null); _ }
+  | Values { field_kind = Immediate | Immediate_or_null; _ } ->
     get_field_computed Immediate
   | Naked_floats _ -> get_field_unboxed Double ~offset_in_words:field
   | Mixed { field_kind = Flat_suffix field_kind; shape; _ } ->
@@ -190,8 +190,8 @@ let block_set ~dbg (kind : P.Block_access_kind.t) (init : P.Init_or_assign.t)
      | Mixed { field_kind = Value_prefix Any_value; _ }
      | Values { field_kind = Any_value; _ } ->
        setfield_computed Pointer
-     | Mixed { field_kind = Value_prefix Immediate; _ }
-     | Values { field_kind = Immediate; _ } ->
+     | Mixed { field_kind = Value_prefix (Immediate | Immediate_or_null); _ }
+     | Values { field_kind = Immediate | Immediate_or_null; _ } ->
        setfield_computed Immediate
      | Naked_floats _ ->
        let index = C.int_const dbg field in
@@ -332,8 +332,8 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
     (load_kind : P.Array_load_kind.t) ~arr ~index =
   (* CR mshinwell: refactor this function in the same way as [block_load] *)
   match array_kind, load_kind with
-  | (Immediates | Gc_ignorable_values | Values | Unboxed_product _), Immediates
-    ->
+  | ( (Immediates | Gc_ignorable_values | Values | Unboxed_product _),
+      (Immediates | Gc_ignorable_values) ) ->
     C.int_array_ref arr index dbg
   | ( (Naked_ints | Naked_int64s | Naked_nativeints),
       (Naked_ints | Naked_int64s | Naked_nativeints) ) ->
@@ -344,8 +344,7 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
   | Unboxed_product _, (Naked_ints | Naked_int64s | Naked_nativeints) ->
     C.unboxed_or_untagged_int_or_int64_or_nativeint_array_ref arr
       ~array_index:index dbg
-  | ( (Immediates | Gc_ignorable_values | Values | Unboxed_product _),
-      (Gc_ignorable_values | Values) ) ->
+  | (Immediates | Gc_ignorable_values | Values | Unboxed_product _), Values ->
     C.addr_array_ref arr index dbg
   | Naked_floats, Naked_floats | Unboxed_product _, Naked_floats ->
     C.unboxed_float_array_ref Mutable ~block:arr ~index dbg
@@ -498,9 +497,13 @@ let addr_array_store init ~arr ~index ~new_value dbg =
 let array_set0 ~dbg (array_kind : P.Array_kind.t)
     (set_kind : P.Array_set_kind.t) ~arr ~index ~new_value =
   match array_kind, set_kind with
-  | ( (Immediates | Gc_ignorable_values | Values | Unboxed_product _),
-      (Immediates | Gc_ignorable_values) ) ->
+  | (Immediates | Gc_ignorable_values | Values | Unboxed_product _), Immediates
+    ->
     C.int_array_set arr index new_value dbg
+  | ( (Immediates | Gc_ignorable_values | Values | Unboxed_product _),
+      Gc_ignorable_values ) ->
+    let addr = C.field_address_computed arr index dbg in
+    C.store ~dbg Word_val Assignment ~addr ~new_value
   | (Immediates | Gc_ignorable_values | Values | Unboxed_product _), Values init
     ->
     addr_array_store init ~arr ~index ~new_value dbg
@@ -1176,7 +1179,9 @@ let nullary_primitive _env res dbg prim =
 
 let imm_or_ptr : P.Block_access_field_kind.t -> Lambda.immediate_or_pointer =
  fun block_access_kind ->
-  match block_access_kind with Any_value -> Pointer | Immediate -> Immediate
+  match block_access_kind with
+  | Any_value -> Pointer
+  | Immediate | Immediate_or_null -> Immediate
 
 let atomic_offset (offset_units : P.atomic_offset_units) offset =
   match offset_units with
@@ -1215,13 +1220,12 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
         ~addr:(C.field_address arg (4 + dimension) dbg) )
   | String_length _ -> None, res, C.string_length arg dbg
   | Int_as_pointer _ -> None, res, C.int_as_pointer arg dbg
-  | Opaque_identity { middle_end_only = true; kind = _ } -> None, res, arg
-  | Refine_subkind kind ->
+  | Opaque_identity { middle_end_only = true; kind } | Refine_subkind kind ->
     ( None,
       res,
       if KS.is_immediate_or_null kind then C.value_as_int ~dbg arg else arg )
   | Opaque_identity { middle_end_only = false; kind } ->
-    let ty = C.machtype_of_kind (KS.anything kind) in
+    let ty = C.machtype_of_kind kind in
     None, res, C.opaque ~ty arg dbg
   | Int_arith (kind, op) ->
     None, res, unary_int_arith_primitive env dbg kind op arg
@@ -1421,7 +1425,11 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       (atomic_offset offset_units y)
       ~new_value:z
   | Write_offset (write_offset_kind, kind, mode) ->
-    let memory_chunk = C.memory_chunk_of_kind kind in
+    let memory_chunk =
+      if K.is_value (KS.kind kind)
+      then Cmm.Word_val
+      else C.memory_chunk_of_kind kind
+    in
     let store =
       if KS.must_be_gc_scannable kind
       then

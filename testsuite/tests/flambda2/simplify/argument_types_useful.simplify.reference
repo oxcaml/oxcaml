@@ -5,7 +5,7 @@ let code loopify(never) size(4) newer_version_of(unbox_int_and_add_one_0)
       unbox_int_and_add_one_0_1 (param : [ 0 of imm tagged ])
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  let Pfield = %block_load.[`0`] (param) in
+  let Pfield = %block_load.`imm`.[`0`] (param) in
   let int_add = %int_barith.add (Pfield, 1) in
   goto ret (int_add)
 in

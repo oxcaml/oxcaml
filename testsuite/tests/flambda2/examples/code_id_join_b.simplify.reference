@@ -9,14 +9,15 @@ goto `self` ($const_block_12)
        | 1 -> k
        where k1 =
          let Pfield = %block_load.[`0`] (param) in
-         ((let prim_1 = %int_comp.ne (Pfield, 0) in
+         let n = %refine_subkind.tagged_imm (Pfield) in
+         ((let prim_1 = %int_comp.ne (n, 0) in
            switch prim_1
              | 0 ->
                k1
                  ($Code_id_join_a.`camlCode_id_join_a__fn[code_id_join_a.ml:9,24--35]_6`)
              | 1 -> k2
              where k2 =
-               let prim_2 = %int_comp.ne (Pfield, 1) in
+               let prim_2 = %int_comp.ne (n, 1) in
                switch prim_2
                  | 0 ->
                    k1

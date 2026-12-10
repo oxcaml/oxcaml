@@ -163,7 +163,9 @@ type ('a : any) unboxed_gadt = G : ('b : any). 'b -> 'b unboxed_gadt [@@unboxed]
 
 let unboxed_record_or_null (r : int or_null unboxed_record) = r
 [%%expect{|
-(let (unboxed_record_or_null = (function {nlocal = 0} r? r))
+(let
+  (unboxed_record_or_null =
+     (function {nlocal = 0} r[value_or_null<int>] : int r))
   (apply (field_imm 1 (global Toploop!)) "unboxed_record_or_null"
     unboxed_record_or_null))
 val unboxed_record_or_null :
@@ -172,7 +174,9 @@ val unboxed_record_or_null :
 
 let unboxed_variant_or_null (v : int or_null unboxed_variant) = v
 [%%expect{|
-(let (unboxed_variant_or_null = (function {nlocal = 0} v? v))
+(let
+  (unboxed_variant_or_null =
+     (function {nlocal = 0} v[value_or_null<int>] : int v))
   (apply (field_imm 1 (global Toploop!)) "unboxed_variant_or_null"
     unboxed_variant_or_null))
 val unboxed_variant_or_null :
@@ -182,7 +186,9 @@ val unboxed_variant_or_null :
 let unboxed_inline_or_null (v : int or_null unboxed_inline) =
   match v with V r -> r.f
 [%%expect{|
-(let (unboxed_inline_or_null = (function {nlocal = 0} v? v))
+(let
+  (unboxed_inline_or_null =
+     (function {nlocal = 0} v[value_or_null<int>] : int v))
   (apply (field_imm 1 (global Toploop!)) "unboxed_inline_or_null"
     unboxed_inline_or_null))
 val unboxed_inline_or_null : int or_null unboxed_inline -> int or_null =
@@ -191,7 +197,9 @@ val unboxed_inline_or_null : int or_null unboxed_inline -> int or_null =
 
 let unboxed_gadt_or_null (g : int or_null unboxed_gadt) = g
 [%%expect{|
-(let (unboxed_gadt_or_null = (function {nlocal = 0} g? g))
+(let
+  (unboxed_gadt_or_null =
+     (function {nlocal = 0} g[value_or_null<int>] : int g))
   (apply (field_imm 1 (global Toploop!)) "unboxed_gadt_or_null"
     unboxed_gadt_or_null))
 val unboxed_gadt_or_null :
@@ -201,7 +209,9 @@ val unboxed_gadt_or_null :
 let nested_unboxed_record_or_null
     (r : int or_null unboxed_record unboxed_record) = r
 [%%expect{|
-(let (nested_unboxed_record_or_null = (function {nlocal = 0} r? r))
+(let
+  (nested_unboxed_record_or_null =
+     (function {nlocal = 0} r[value_or_null<int>] : int r))
   (apply (field_imm 1 (global Toploop!)) "nested_unboxed_record_or_null"
     nested_unboxed_record_or_null))
 val nested_unboxed_record_or_null :

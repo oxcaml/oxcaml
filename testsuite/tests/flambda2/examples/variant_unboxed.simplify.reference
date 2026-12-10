@@ -43,9 +43,9 @@ let code loopify(never) size(47) newer_version_of(foo_0)
     where k
             (tag : imm,
              unboxed_field_1_1,
-             unboxed_field_1_0,
-             unboxed_field_0_1,
-             unboxed_field_0_0) =
+             unboxed_field_1_0 : imm tagged,
+             unboxed_field_0_1 : imm tagged,
+             unboxed_field_0_0 : imm tagged) =
       (switch tag
          | 0 -> k
          | 1 -> k1

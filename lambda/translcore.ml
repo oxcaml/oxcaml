@@ -47,6 +47,12 @@ let use_dup_for_constant_mutable_arrays_bigger_than = 4
 let layout_exp sort e = layout e.exp_env e.exp_loc sort e.exp_type
 let layout_pat sort p = layout p.pat_env p.pat_loc sort p.pat_type
 
+let record_field_read_kind env = function
+  | Immediate, Non_nullable -> Read_immediate
+  | Immediate, Nullable when not (Env.has_local_constraints env) ->
+    Read_immediate_or_null
+  | Immediate, Nullable | Pointer, _ -> Read_value
+
 (* Mirrors [Typecore.contains_gadt]: [cstr_generalized] is the criterion the
    type checker uses to decide when a match adds GADT equations. *)
 let pat_contains_gadt pat =
@@ -379,9 +385,8 @@ let transl_ident ~layout loc env ty path desc kind =
   | (Val_reg _ | Val_self _), Id_value ->
       let field_kind =
         match layout with
-        | Pvalue { raw_kind = (Pintval | Pvariant { non_consts = []; _ });
-                   nullable = Non_nullable } -> Immediate
-        | _ -> Pointer
+        | Pvalue kind -> field_read_kind_of_value_kind kind
+        | _ -> Read_value
       in
       transl_value_path_with_kind ~field_kind loc env path
   |  _ -> fatal_error "Translcore.transl_exp: bad Texp_ident"
@@ -440,6 +445,16 @@ let zero_alloc_of_application
     end
   | None, _ -> Zero_alloc_utils.Assume_info.none
 
+let refined_to_immediate_by_equation env ty =
+  match Types.get_desc ty with
+  | Tconstr (p, [], _) -> (
+    match Env.find_type p env with
+    | { type_is_newtype = true; type_manifest = Some _; _ } ->
+      Typeopt.maybe_pointer_type env ty = (Immediate, Non_nullable)
+    | _ -> false
+    | exception Not_found -> false)
+  | _ -> false
+
 let rec transl_exp ~scopes layout e =
   transl_exp1 ~scopes ~in_new_scope:false layout e
 
@@ -463,8 +478,14 @@ and transl_exp1 ~scopes ~in_new_scope layout e =
 and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   match e.exp_desc with
   | Texp_ident { path; desc; kind; _ } ->
-      transl_ident ~layout (of_location ~scopes e.exp_loc)
-        e.exp_env e.exp_type path desc kind
+      let loc = of_location ~scopes e.exp_loc in
+      let lam = transl_ident ~layout loc e.exp_env e.exp_type path desc kind in
+      begin match layout with
+      | Pvalue { nullable = Non_nullable; _ }
+        when refined_to_immediate_by_equation e.exp_env e.exp_type ->
+        Lprim (Prefine_immediate, [lam], loc)
+      | _ -> lam
+      end
   | Texp_apply_layout (func, args) ->
       Lkindinstantiate {
         kinst_func = (transl_exp ~scopes Lambda.layout_template_env func);
@@ -907,7 +928,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         match record_repres with
           Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-          let immediate_or_pointer, _ = maybe_pointer e in
+          let (immediate_or_pointer, _) as field_type = maybe_pointer e in
           if Types.is_atomic lbl.lbl_mut
           then
             Some
@@ -916,7 +937,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                 Lconst (Const_base (Const_int (
                   field_offset_for_label lbl record_repres)))])
           else
-            Some (Pfield (lbl.lbl_pos, immediate_or_pointer, sem), [targ])
+            let read_kind = record_field_read_kind e.exp_env field_type in
+            Some (Pfield (lbl.lbl_pos, read_kind, sem), [targ])
         | Record_unboxed | Record_inlined (_, _, Variant_unboxed) -> None
         | Record_float ->
           let locality_mode =
@@ -929,7 +951,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
         | Record_ufloat ->
           Some (Pufloatfield (lbl.lbl_pos, sem), [targ])
         | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-          let immediate_or_pointer, _ = maybe_pointer e in
+          let (immediate_or_pointer, _) as field_type = maybe_pointer e in
           if Types.is_atomic lbl.lbl_mut
           then
             Some
@@ -938,7 +960,8 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                 Lconst (Const_base (Const_int (
                   field_offset_for_label lbl record_repres)))])
           else
-            Some (Pfield (lbl.lbl_pos + 1, immediate_or_pointer, sem), [targ])
+            let read_kind = record_field_read_kind e.exp_env field_type in
+            Some (Pfield (lbl.lbl_pos + 1, read_kind, sem), [targ])
         | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
             (* CR layouts v5.9: support this *)
             fatal_error
@@ -1270,7 +1293,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       Lapply{
         ap_loc=loc;
         ap_func=
-          Lprim(Pfield (0, Pointer, Reads_vary),
+          Lprim(Pfield (0, Read_value, Reads_vary),
               [transl_class_path loc e.exp_env cl], loc);
         ap_args=[lambda_unit];
         ap_result_layout=layout;
@@ -1288,7 +1311,13 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
       let loc = of_location ~scopes e.exp_loc in
       let self = transl_value_path loc e.exp_env path_self in
       let var = transl_value_path loc e.exp_env path in
-      Lprim(Pfield_computed Reads_vary, [self; var], loc)
+      let field_kind =
+        match layout_exp Jkind.Sort.Const.for_instance_var e with
+        | Pvalue { raw_kind = (Pintval | Pvariant { non_consts = []; _ });
+                   nullable = Non_nullable } -> Immediate
+        | _ -> Pointer
+      in
+      Lprim(Pfield_computed (field_kind, Reads_vary), [self; var], loc)
   | Texp_mutvar id -> Lmutvar id.txt
   | Texp_setinstvar(path_self, path, _, expr) ->
       let loc = of_location ~scopes e.exp_loc in
@@ -2660,13 +2689,17 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                    Record_boxed
                  | Record_inlined
                      (_, Constructor_uniform_value, Variant_boxed) ->
-                   let ptr, _ = maybe_pointer_type env typ in
-                   Pfield (i, ptr, sem)
+                   let read_kind =
+                     record_field_read_kind env (maybe_pointer_type env typ)
+                   in
+                   Pfield (i, read_kind, sem)
                  | Record_unboxed | Record_inlined (_, _, Variant_unboxed) ->
                    assert false
                  | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-                   let ptr, _ = maybe_pointer_type env typ in
-                   Pfield (i + 1, ptr, sem)
+                   let read_kind =
+                     record_field_read_kind env (maybe_pointer_type env typ)
+                   in
+                   Pfield (i + 1, read_kind, sem)
                  | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
                      (* CR layouts v5.9: support this *)
                      fatal_error
@@ -3218,7 +3251,8 @@ and transl_handler ~scopes ~return_layout ~body_layout e body
        ~body ~mode:alloc_heap ~ret_mode:not_alloc_stack,
      Lconst(Const_base(Const_int 0)))
   in
-  Lprim(Pwith_stack, [val_fun; exn_fun; eff_fun; body_fun; arg],
+  let prim = Pwith_stack (effect_result_pointerness return_layout) in
+  Lprim(prim, [val_fun; exn_fun; eff_fun; body_fun; arg],
         of_location ~scopes e.exp_loc)
 
 and transl_letop ~scopes loc env let_ ands param param_debug_uid param_sort case

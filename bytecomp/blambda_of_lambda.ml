@@ -631,7 +631,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         if is_representable_const_int y && not (is_representable_const_int x)
         then Prim (prim, [y; x])
         else Prim (prim, [x; y]))
-    | Popaque _ | Pobj_magic _ -> (
+    | Popaque _ | Pobj_magic _ | Prefine_immediate -> (
       match args with
       | [arg] ->
         (* in bytecode we only deal with boxed+tagged floats/ints/units *)
@@ -692,9 +692,9 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
     | Pdiscontinue -> context_switch Discontinue ~arity:2
     | Pdiscontinue_with_backtrace ->
       context_switch Discontinue_with_backtrace ~arity:3
-    | Pwith_stack -> context_switch With_stack ~arity:5
+    | Pwith_stack _ -> context_switch With_stack ~arity:5
     | Pwith_stack_preemptible -> context_switch With_stack_preemptible ~arity:6
-    | Preperform -> context_switch Reperform ~arity:3
+    | Preperform _ -> context_switch Reperform ~arity:3
     | Pmakearray_dynamic (kind, locality, Uninitialized) -> (
       (* Use a dummy initializer to implement the "uninitialized" primitive *)
       try
@@ -926,7 +926,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         Blambda.Prim
           (Ccall "caml_deepen_idx_bytecode", [path_prefix; path_suffix])
       | [] | _ :: _ :: _ -> wrong_arity ~expected:1)
-    | Pfield_computed _sem -> binary Getvectitem
+    | Pfield_computed _ -> binary Getvectitem
     | Psetfield (n, _ptr, _init) -> binary (Setfield n)
     | Psetfield_computed (_ptr, _init) -> ternary Setvectitem
     (* In bytecode, float#s are boxed.  So, we can use the existing float
@@ -979,7 +979,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       | Record_boxed | Record_float | Record_ufloat | Record_unboxed ->
         unary (Ccall "caml_obj_dup"))
     | Pccall p -> n_ary (Ccall p.prim_name) ~arity:p.prim_apply_arity
-    | Pperform -> context_switch Perform ~arity:1
+    | Pperform _ -> context_switch Perform ~arity:1
     | Poffsetref n -> unary (Offsetref n)
     | Pstringlength -> unary (Ccall "caml_ml_string_length")
     | Pbyteslength -> unary (Ccall "caml_ml_bytes_length")

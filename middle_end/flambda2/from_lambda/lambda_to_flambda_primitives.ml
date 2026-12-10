@@ -114,6 +114,13 @@ let vec_kind = function
 let convert_block_access_field_kind i_or_p : P.Block_access_field_kind.t =
   match i_or_p with L.Immediate -> Immediate | L.Pointer -> Any_value
 
+let convert_field_read_kind (kind : L.field_read_kind) :
+    P.Block_access_field_kind.t =
+  match kind with
+  | Read_value -> Any_value
+  | Read_immediate -> Immediate
+  | Read_immediate_or_null -> Immediate_or_null
+
 let convert_init_or_assign (i_or_a : L.initialization_or_assignment) :
     P.Init_or_assign.t =
   match i_or_a with
@@ -1620,7 +1627,6 @@ let opaque ~machine_width layout arg ~middle_end_only : H.expr_primitive list =
        argument";
   List.map2
     (fun arg_component kind : H.expr_primitive ->
-      let kind = K.With_subkind.kind kind in
       Unary (Opaque_identity { middle_end_only; kind }, arg_component))
     arg kinds
 
@@ -1846,7 +1852,14 @@ let idx_atomic_offset_and_field_kind ~machine_width primitive dbg layout ~idx =
     block_index_access_offsets_and_kinds ~machine_width layout idx
   in
   let offset, full_kind = check_single_element offsets kinds in
-  let field_kind = P.Block_access_field_kind.from_kind full_kind in
+  let field_kind : P.Block_access_field_kind.t =
+    match P.Block_access_field_kind.from_kind full_kind with
+    | (Immediate | Any_value) as field_kind -> field_kind
+    | Immediate_or_null ->
+      if K.With_subkind.equal full_kind K.With_subkind.tagged_immediate_or_null
+      then Immediate
+      else Any_value
+  in
   H.Prim offset, field_kind
 
 let null_base : H.simple_or_prim =
@@ -1901,7 +1914,8 @@ let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
   let field_index = Mixed_block_shape.lookup_singleton_field shape index in
   let field_kind =
     match (Mixed_block_shape.flattened_reordered_shape shape).(field_index) with
-    | Value vk -> H.block_access_field_kind_of_value_kind vk
+    | Value vk ->
+      H.block_access_field_kind_of_value_kind ~preserve_nullability:false vk
     | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
     | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
       Misc.fatal_errorf "%s: expected mixed block element to be a value"
@@ -2021,6 +2035,7 @@ let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
       let field = Target_ocaml_int.of_int machine_width index in
       let kind =
         H.block_access_kind_of_mixed_field_element ~kind_shape ~tag ~size
+          ~preserve_nullability:true
           flattened_reordered_shape.(index)
       in
       Unary (Block_load { kind; mut; field }, arg))
@@ -2311,6 +2326,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     opaque ~machine_width layout arg ~middle_end_only:false
   | Pobj_magic layout, [arg] ->
     opaque ~machine_width layout arg ~middle_end_only:true
+  | Prefine_immediate, [[arg]] ->
+    [Unary (Refine_subkind K.With_subkind.tagged_immediate, arg)]
   | Pduprecord (repr, num_fields), [[arg]] ->
     let kind : P.Duplicate_block_kind.t =
       match repr with
@@ -2596,14 +2613,20 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
                 ~current_region ),
           arg ) ]
   | Punbox_unit, [[_]] -> [Unboxed_product []]
-  | Pfield_computed sem, [[obj]; [field]] ->
+  | Pfield_computed (imm_or_pointer, sem), [[obj]; [field]] ->
     (* We are reinterpreting a block(/object) as a value array, so it needs to
        be opaque. *)
     let obj =
-      H.Unary (Opaque_identity { middle_end_only = true; kind = K.value }, obj)
+      H.Unary
+        ( Opaque_identity
+            { middle_end_only = true; kind = K.With_subkind.any_value },
+          obj )
+    in
+    let load_kind : P.Array_load_kind.t =
+      match imm_or_pointer with Immediate -> Immediates | Pointer -> Values
     in
     [ Binary
-        ( Array_load (Values, Values, convert_field_read_semantics sem),
+        ( Array_load (Values, load_kind, convert_field_read_semantics sem),
           Prim obj,
           field ) ]
   | ( Psetfield_computed (imm_or_pointer, init_or_assign),
@@ -2611,7 +2634,10 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
     (* We are reinterpreting a block(/object) as a value array, so it needs to
        be opaque. *)
     let obj =
-      H.Unary (Opaque_identity { middle_end_only = true; kind = K.value }, obj)
+      H.Unary
+        ( Opaque_identity
+            { middle_end_only = true; kind = K.With_subkind.any_value },
+          obj )
     in
     let array_kind : P.Array_kind.t =
       match imm_or_pointer with Immediate -> Immediates | Pointer -> Values
@@ -2831,11 +2857,11 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
            ( Int_comp (I.Tagged_immediate, Yielding_bool (Lt Unsigned)),
              arg1,
              arg2 )) ]
-  | Pfield (index, int_or_ptr, sem), [[arg]] ->
+  | Pfield (index, read_kind, sem), [[arg]] ->
     let imm = Target_ocaml_int.of_int machine_width index in
     check_non_negative_imm imm "Pfield";
     let mutability = convert_field_read_semantics sem in
-    let field_kind = convert_block_access_field_kind int_or_ptr in
+    let field_kind = convert_field_read_kind read_kind in
     let block_access : P.Block_access_kind.t =
       Values { tag = Unknown; size = Unknown; field_kind }
     in
@@ -2886,7 +2912,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         let field_elt = flattened_reordered_shape.(new_index) in
         let block_access =
           H.block_access_kind_of_mixed_field_element ~kind_shape ~tag:Unknown
-            ~size:Unknown field_elt
+            ~size:Unknown ~preserve_nullability:true field_elt
         in
         let prim : H.expr_primitive =
           Unary
@@ -2964,7 +2990,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           let field_elt = flattened_reordered_shape.(new_index) in
           let block_access =
             H.block_access_kind_of_mixed_field_element ~kind_shape ~tag:Unknown
-              ~size:Unknown field_elt
+              ~size:Unknown ~preserve_nullability:false field_elt
           in
           let init_or_assign =
             convert_init_or_assign initialization_or_assignment
@@ -3661,7 +3687,8 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | ( ( Pfield _ | Pnot | Pstringlength | Pbyteslength | Popaque _
       | Pduprecord _ | Parraylength _ | Pduparray _ | Pfloatfield _
       | Poffsetref _ | Pisint _ | Pisnull | Pint_as_pointer _ | Pbigarraydim _
-      | Pobj_dup | Pobj_magic _ | Punbox_vector _ | Punbox_unit
+      | Pobj_dup | Pobj_magic _ | Prefine_immediate | Punbox_vector _
+      | Punbox_unit
       | Pbox_vector (_, _)
       | Punbox_mask | Pbox_mask _ | Punboxed_product_field _ | Pget_header _
       | Pufloatfield _ | Patomic_load_field _ | Patomic_load_mixed_field _
@@ -3778,9 +3805,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
        primitive %a (%a)"
       Printlambda.primitive prim H.print_list_of_lists_of_simple_or_prim args
   | ( ( Pignore | Psequand | Psequor | Pbytes_of_string | Pbytes_to_string
-      | Parray_of_iarray | Parray_to_iarray | Pwith_stack
-      | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
-      | Pdiscontinue_with_backtrace | Preperform ),
+      | Parray_of_iarray | Parray_to_iarray | Pwith_stack _
+      | Pwith_stack_preemptible | Pperform _ | Pcontinue | Pdiscontinue
+      | Pdiscontinue_with_backtrace | Preperform _ ),
       _ ) ->
     Misc.fatal_errorf
       "[%a] should have been removed by [Lambda_to_flambda.transform_primitive]"

@@ -8,7 +8,7 @@ let code loopify(never) size(5) newer_version_of(always_0_0)
      : _ -> imm tagged)
       (0)
       -> k
-    where k (param_1) =
+    where k (param_1 : imm tagged) =
       goto ret (0)
 in
 let $always_0_3 = closure always_0_0_1 @always_0 &toplevel in

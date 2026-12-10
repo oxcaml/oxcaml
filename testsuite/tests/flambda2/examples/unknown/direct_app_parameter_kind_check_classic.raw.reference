@@ -25,7 +25,7 @@
    goto ret (Pmakeblock)
  in
  let code size(1)
-       fn_2 (param_unboxed0, param_unboxed1)
+       fn_2 (param_unboxed0 : imm tagged, param_unboxed1 : imm tagged)
          my_closure &my_alloc_region my_depth
          : imm tagged =
    goto ret (0)

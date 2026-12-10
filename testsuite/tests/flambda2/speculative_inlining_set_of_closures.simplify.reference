@@ -73,7 +73,8 @@ let code loopify(never) size(48) newer_version_of(r2_4)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let Popaque = %opaque (1) in
-  let f = closure f_2_1 @f &my_alloc_region with { x = Popaque } in
+  let x = %refine_subkind.tagged_imm (Popaque) in
+  let f = closure f_2_1 @f &my_alloc_region with { x = x } in
   apply direct(use_0_1 &my_alloc_region) inlining_state(depth(10))
     ($use_1 : _ -> imm tagged) (f) -> ret
 in

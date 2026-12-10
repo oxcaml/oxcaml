@@ -4,7 +4,7 @@
  let code size(1)
        return_local_0 (param : imm tagged)
          my_closure &my_alloc_region &my_region &my_ghost_region my_depth
-         : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] stack =
+         : [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ] stack =
    let next_depth = rec_info (succ my_depth) in
    goto ret ($const_block_2)
  in
@@ -270,10 +270,13 @@
      ((let `region` = %begin_region () in
        let ghost_region = %begin_ghost_region () in
        apply direct(return_local_0 &toplevel &`region` &ghost_region)
-         (return_local : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+         (return_local
+          : _ -> [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ])
            (0)
            -> k5
-         where k5 (apply_result : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+         where k5
+                 (apply_result :
+                    [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ]) =
            apply direct(length_2 &toplevel) unroll(3)
              (length : _ -> imm tagged) (apply_result) -> k4
          where k4 (apply_result : imm tagged) =
@@ -295,20 +298,25 @@
           ((let `region` = %begin_region () in
             let ghost_region = %begin_ghost_region () in
             apply direct(return_local_0 &toplevel &`region` &ghost_region)
-              (return_local : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+              (return_local
+               : _ -> [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ])
                 (0)
                 -> k3
-              where k3 (ns : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+              where k3
+                      (ns : [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ]) =
                 ((let `fn[local.ml:32,27--43]` =
                     closure `fn[local.ml:32,27--43]_3`
                       @`fn[local.ml:32,27--43]` &toplevel &`region`
                   in
                   apply direct(map_local_1 &toplevel &`region` &ghost_region)
                     (map_local
-                     : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+                     : _ -> [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ])
                       (`fn[local.ml:32,27--43]`, ns)
                       -> k3)
-                   where k3 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+                   where k3
+                           (ms :
+                              [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ]
+                              ]) =
                      (apply direct(length_2 &toplevel)
                         (length : _ -> imm tagged) (ms) -> k4
                         where k4 (apply_result : imm tagged) =

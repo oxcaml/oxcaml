@@ -1625,9 +1625,9 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
   | Pfield (_, _, Reads_vary)
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
   | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _
-  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack
-  | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
-  | Pdiscontinue_with_backtrace | Preperform | Pccall _ | Praise _ | Psequand
+  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack _
+  | Pwith_stack_preemptible | Pperform _ | Pcontinue | Pdiscontinue
+  | Pdiscontinue_with_backtrace | Preperform _ | Pccall _ | Praise _ | Psequand
   | Psequor | Pnot | Pphys_equal _ | Pscalar _ | Poffsetref _ | Pstringlength
   | Pstringrefu | Pstringrefs | Pbyteslength | Pbytesrefu | Pbytessetu
   | Pbytesrefs | Pbytessets | Pmakearray _ | Pmakearray_dynamic _ | Pduparray _
@@ -1660,10 +1660,10 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
   | Patomic_land_field | Patomic_lor_field | Patomic_lxor_field
   | Patomic_fetch_add_idx | Patomic_add_idx | Patomic_sub_idx | Patomic_land_idx
   | Patomic_lor_idx | Patomic_lxor_idx | Pprobe_is_enabled _ | Pobj_dup
-  | Punbox_unit | Punbox_vector _ | Pbox_vector _ | Punbox_mask | Pbox_mask _
-  | Pjoin_vec256 | Psplit_vec256 | Preinterpret_boxed_vector_as_tuple _
-  | Preinterpret_tuple_as_boxed_vector _ | Preinterpret_boxed_mask_as_tuple
-  | Preinterpret_tuple_as_boxed_mask
+  | Prefine_immediate | Punbox_unit | Punbox_vector _ | Pbox_vector _
+  | Punbox_mask | Pbox_mask _ | Pjoin_vec256 | Psplit_vec256
+  | Preinterpret_boxed_vector_as_tuple _ | Preinterpret_tuple_as_boxed_vector _
+  | Preinterpret_boxed_mask_as_tuple | Preinterpret_tuple_as_boxed_mask
   | Preinterpret_unboxed_int64_as_tagged_int63
   | Preinterpret_tagged_int63_as_unboxed_int64 | Parray_to_iarray
   | Parray_of_iarray | Pget_header _ | Ppeek _ | Ppoke _ | Pdls_get | Ptls_get

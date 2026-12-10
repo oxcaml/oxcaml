@@ -18,6 +18,7 @@ module G : Strongly_connected_components.S with module Id := Simple
 type t =
   { required_names : Name.Set.t;
     params_kind : Flambda_kind.With_subkind.t Variable.Map.t;
+    refined_binding_kinds : Flambda_kind.With_subkind.t Variable.Map.t;
     graph : G.directed_graph;
     dominator_roots : Simple.Set.t
         (* variables that are dominated only by themselves, usually because a

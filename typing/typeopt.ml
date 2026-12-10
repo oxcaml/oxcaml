@@ -608,6 +608,21 @@ let add_nullability_from_ty env ty raw_kind =
 let fallback_if_missing_cmi ~default f =
   try f () with Missing_cmi_fallback -> default
 
+let instantiate_unboxed_record_fields env path args =
+  match Env.find_type path env with
+  | { type_kind = Type_record_unboxed_product (labels, _, _);
+      type_params; _ } ->
+    let field_type ({ ld_type; _ } : Types.label_declaration) =
+      try Some (Ctype.apply env type_params ld_type args)
+      with Ctype.Cannot_apply -> None
+    in
+    Some (List.map field_type labels)
+  | { type_kind =
+        Type_variant _ | Type_record _ | Type_abstract _ | Type_open;
+      _ } ->
+    None
+  | exception Not_found -> None
+
 (* CR layouts v2.5: It will be possible for subcomponents of types to be
    non-values for non-error reasons (e.g., [type t = { x : float# }
    [@@unboxed]).  And in later releases, this will also happen in normal
@@ -869,21 +884,11 @@ and value_kind_mixed_block_field
           Misc.Stdlib.Array.of_list_map (fun (_, field) -> Some field) fields
         | Tmod _ -> Misc.fatal_error "Typeopt: unexpected Tmod"
         | Tconstr(p, args, _) ->
-          begin match Env.find_type p env with
-          | exception Not_found -> unknown ()
-          | { type_kind = Type_record_unboxed_product (lbls, _, _);
-              type_params; _ } ->
-            let type_of_ld { Types.ld_type } =
-              try Some (Ctype.apply env type_params ld_type args)
-              with Ctype.Cannot_apply -> None
-            in
-            Misc.Stdlib.Array.of_list_map type_of_ld lbls
-          | { type_kind =
-                Type_variant _ | Type_record _ | Type_abstract _ | Type_open;
-              _ } ->
-            (* We don't need to handle records/variants here,
-               because [scrape_ty] looks though them. *)
-            unknown ()
+          begin match instantiate_unboxed_record_fields env p args with
+          | Some types
+            when List.compare_length_with types (Array.length fs) = 0 ->
+            Array.of_list types
+          | Some _ | None -> unknown ()
           end
         | Tvar _ | Tarrow _ | Ttuple _ | Tobject _ | Tfield _ | Tnil
         | Tlink _ | Tsubst _ | Tvariant _ | Tunivar _ | Tpoly _ | Tpackage _
@@ -929,11 +934,35 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
   | Variant_extensible -> assert false
   | Variant_with_null -> begin
     match Datarepr.find_variant_with_null_payload cstrs with
-    | Some { payload_arg = { Types.ca_type = ty; _ }; _ } ->
-      let num_nodes_visited, kind =
-        value_kind env ~loc ~visited ~depth ~num_nodes_visited ty
-      in
-      num_nodes_visited + 1, { kind with nullable = Nullable }
+    | Some
+        { payload_cstr = { cd_res; _ };
+          payload_arg = { Types.ca_type = ty; _ } } ->
+      begin match
+        if args = [] then ty
+        else
+          let extra_params, extra_args =
+            Btype.Jkind0.gadt_payload_subst
+              ~projected_params:args ~cstr_res:cd_res ~payload_tys:[ty]
+              ~get_free_vars:(Ctype.free_variable_set_of_list env)
+            |> List.split
+          in
+          let instantiated =
+            Ctype.apply env (extra_params @ params) ty (extra_args @ args)
+          in
+          match
+            Ctype.check_type_jkind env instantiated
+              (Jkind.Builtin.value_or_null ~why:V1_safety_check)
+          with
+          | Ok _ -> instantiated
+          | Error _ -> ty
+      with
+      | exception Ctype.Cannot_apply -> num_nodes_visited, nullable Pgenval
+      | ty ->
+        let num_nodes_visited, kind =
+          value_kind env ~loc ~visited ~depth ~num_nodes_visited ty
+        in
+        num_nodes_visited + 1, { kind with nullable = Nullable }
+      end
     | None -> assert false
     end
   | Variant_unboxed -> begin
@@ -948,8 +977,16 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
     end
   | Variant_boxed cstr_layouts ->
     let depth = depth + 1 in
-    let substitute_cd_args (cd_args : Types.constructor_arguments) =
-      let substitute ty = Ctype.apply env params ty args in
+    let substitute_cd_args ~immediates_only
+        (cd_args : Types.constructor_arguments) =
+      let substitute ty =
+        let instantiated = Ctype.apply env params ty args in
+        if immediates_only
+           && maybe_pointer_type env instantiated
+              <> (Lambda.Immediate, Lambda.Non_nullable)
+        then ty
+        else instantiated
+      in
       match cd_args with
       | Types.Cstr_tuple cas ->
         Types.Cstr_tuple
@@ -1043,9 +1080,23 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
             else
               let cstr_shape_opt, constructor =
                 match cstr_layouts.(idx) with
+                | Cstr_layout_known { shape = Constructor_uniform_value; _ }
+                  when args <> [] && Option.is_none constructor.cd_res ->
+                  let constructor =
+                    match
+                      substitute_cd_args ~immediates_only:true
+                        constructor.cd_args
+                    with
+                    | exception Ctype.Cannot_apply -> constructor
+                    | cd_args -> { constructor with cd_args }
+                  in
+                  Some Types.Constructor_uniform_value, constructor
                 | Cstr_layout_known { shape; _ } -> Some shape, constructor
                 | Cstr_layout_undetermined ->
-                  (match substitute_cd_args constructor.cd_args with
+                  (match
+                     substitute_cd_args ~immediates_only:false
+                       constructor.cd_args
+                   with
                    | exception Ctype.Cannot_apply -> None, constructor
                    | cd_args ->
                      let cd_args, ~constant:_, repr, _arg_sorts =
@@ -1322,7 +1373,39 @@ let[@inline always] rec layout_of_const_sort_generic ~value_kind ~error
   | Univar _ -> Misc.fatal_error "layout: unexpected univar"
   | Genvar var -> Psplicevar (Layout_ident.of_sort_var var)
 
+let rec refine_product_component_layout env loc layout ty =
+  match layout, ty with
+  | Punboxed_product layouts, Some ty ->
+    let field_types =
+      match scrape env ty with
+      | Some (Tunboxed_tuple fields) ->
+        Some (List.map (fun (_, ty) -> Some ty) fields)
+      | Some (Tconstr (path, args, _)) ->
+        instantiate_unboxed_record_fields env path args
+      | Some _ | None -> None
+    in
+    begin match field_types with
+    | Some types when List.compare_lengths layouts types = 0 ->
+      Punboxed_product
+        (List.map2 (refine_product_component_layout env loc) layouts types)
+    | Some _ | None -> layout
+    end
+  | Pvalue _, Some ty ->
+    begin match value_kind env loc ty with
+    | { raw_kind = (Pintval | Pvariant { non_consts = []; _ }); nullable } ->
+      Pvalue { raw_kind = Pintval; nullable }
+    | _ | exception Error (_, Non_value_layout _) -> layout
+    end
+  | _ -> layout
+
+let refine_product_layout env loc ty layout =
+  match layout with
+  | Punboxed_product _ when not (Env.has_local_constraints env) ->
+    refine_product_component_layout env loc layout (Some ty)
+  | _ -> layout
+
 let layout env loc sort ty =
+  refine_product_layout env loc ty @@
   layout_of_const_sort_generic sort
     ~value_kind:(lazy (value_kind env loc ty))
     ~error:(function

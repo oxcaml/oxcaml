@@ -22,6 +22,9 @@ open Lambda
 open Debuginfo.Scoped_location
 
 val pure_module : module_expr -> let_kind
+val record_field_read_kind :
+  Env.t -> Lambda.immediate_or_pointer * Lambda.nullable ->
+  Lambda.field_read_kind
 
 (* Used for translating Alloc_heap values in classes and modules. *)
 val transl_exp: scopes:scopes -> Lambda.layout -> expression -> lambda

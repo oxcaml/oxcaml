@@ -19,7 +19,7 @@ let code loopify(never) size(82) newer_version_of(maxson_0)
         switch prim_2
           | 0 -> k
           | 1 -> k1 (prim_1))
-         where k1 (prim_1) =
+         where k1 (prim_1 : imm tagged) =
            let cse_param = prim_1 in
            let prim_2 = %array_load.`float`.mut (a, int_add_2) in
            let Parrayrefs = %box_num.`float`.my_alloc_region (prim_2) in

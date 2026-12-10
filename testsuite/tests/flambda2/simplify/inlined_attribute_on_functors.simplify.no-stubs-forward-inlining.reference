@@ -16,7 +16,7 @@ in
 let $Pmakeblock_0 = Block 0 (0) in
 let code loopify(never) size(9) newer_version_of(Make_0)
       Make_0_1 (X : val) my_closure &my_alloc_region my_depth : val =
-  let x = %block_load.[`0`] (X) in
+  let x = %block_load.`imm`.[`0`] (X) in
   let Pmakeblock = %block.[`0`].my_alloc_region (0, x) in
   goto ret (Pmakeblock)
 in

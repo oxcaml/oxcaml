@@ -66,7 +66,7 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_any_4)
          | 0 -> k
          | 1 -> ret (0)
          where k =
-           let Pfield = %block_load.[`0`] (`*match*`) in
+           let Pfield = %block_load.`imm`.[`0`] (`*match*`) in
            let int_add = %int_barith.add (Pfield, 1) in
            goto ret (int_add))
 in
@@ -76,14 +76,14 @@ let code inline(never) loopify(never) size(19) newer_version_of(caller_value_5)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   apply direct(passthrough_value_1_1 &my_alloc_region)
-    ($passthrough_value_2 : _ -> [ 0 | 0 of val ]) (h) -> k
-    where k (`*match*` : [ 0 | 0 of val ]) =
+    ($passthrough_value_2 : _ -> [ 0 | 0 of imm tagged ]) (h) -> k
+    where k (`*match*` : [ 0 | 0 of imm tagged ]) =
       let prim = %is_int (`*match*`) in
       (switch prim
          | 0 -> k
          | 1 -> ret (0)
          where k =
-           let Pfield = %block_load.[`0`] (`*match*`) in
+           let Pfield = %block_load.`imm`.[`0`] (`*match*`) in
            let int_add = %int_barith.add (Pfield, 1) in
            goto ret (int_add))
 in

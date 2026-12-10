@@ -292,13 +292,13 @@ let () =
        (lazy_val =
           (makelazyblock
             (function {nlocal = 0} param[value<int>] (%int_add 2 2)))
-        n =?
+        n =[value<int>]
           (let (tag =a[value<int>] (caml_obj_tag lazy_val))
-            (if (%int_equal tag 250) (field_mut 0 lazy_val)
+            (if (%int_equal tag 250) (field_int 0 lazy_val)
               (if (|| (%int_equal tag 246) (%int_equal tag 244))
                 (apply (field_imm 1 (global CamlinternalLazy!))
                   (opaque lazy_val) never_inline)
-                lazy_val))))
+                (refine_immediate lazy_val)))))
        (if (%eq n 4) 0
          (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 4 14])))))
   0)
@@ -381,8 +381,8 @@ end
                (opaque
                  (apply (field_imm 3 (global CamlinternalOO!)) class shared
                    (opaque [0: #"x"])))
-             with_x =o? (field_mut 0 ids)
-             x =o? (field_mut 1 ids))
+             with_x =o[value<int>] (field_int 0 ids)
+             x =o[value<int>] (field_int 1 ids))
             (seq
               (opaque
                 (apply (field_imm 9 (global CamlinternalOO!)) class with_x
@@ -614,7 +614,7 @@ module R = F(N)
 [%%expect{|
 (apply (field_imm 1 (global Toploop!)) "F/858"
   (function {nlocal = 0} X is_a_functor never_loop
-    (let (m =[value<int>] (%int_add (field_imm 0 X) 1)) (makeblock 0 m))))
+    (let (m =[value<int>] (%int_add (field_int 0 X) 1)) (makeblock 0 m))))
 module F : functor (X : sig val n : int end) -> sig val m : int end
 (apply (field_imm 1 (global Toploop!)) "N/863"
   (let (n =[value<int>] 41) (makeblock 0 n)))
@@ -867,7 +867,7 @@ class d = object inherit c as super method n = super#m end
        (c_init =
           (function {nlocal = 0} class?
             (let
-              (m =?
+              (m =[value<int>]
                  (opaque
                    (apply (field_imm 6 (global CamlinternalOO!)) class #"m")))
               (seq
@@ -901,7 +901,7 @@ val mk : unit -> c = <fun>
                  (opaque
                    (apply (field_imm 7 (global CamlinternalOO!)) class
                      shared))
-               n =o? (field_mut 0 ids)
+               n =o[value<int>] (field_int 0 ids)
                inh =[value<genarray>]
                  (opaque
                    (apply (field_imm 17 (global CamlinternalOO!)) class 0 0
@@ -986,7 +986,7 @@ module F : functor (M : S) -> sig val y : M.t end
 (let (F =? (apply (field_imm 0 (global Toploop!)) "F/1033"))
   (apply (field_imm 1 (global Toploop!)) "M/1041"
     (let (x =[value<int>] 42 include = (apply F (makeblock 0 x)))
-      (makeblock 0 x (field_imm 0 include)))))
+      (makeblock 0 x (field_int 0 include)))))
 module M : sig type t = int val x : int val y : int end
 |}]
 
@@ -1051,8 +1051,8 @@ end
             (ids =?
                (opaque
                  (apply (field_imm 7 (global CamlinternalOO!)) class shared))
-             uses =o? (field_mut 0 ids)
-             m =o? (field_mut 1 ids))
+             uses =o[value<int>] (field_int 0 ids)
+             m =o[value<int>] (field_int 1 ids))
             (seq
               (opaque
                 (apply (field_imm 10 (global CamlinternalOO!)) class
@@ -1112,8 +1112,8 @@ end
                  (opaque
                    (apply (field_imm 7 (global CamlinternalOO!)) class
                      shared))
-               m =o? (field_mut 0 ids)
-               call_m =o? (field_mut 1 ids))
+               m =o[value<int>] (field_int 0 ids)
+               call_m =o[value<int>] (field_int 1 ids))
               (seq
                 (opaque
                   (apply (field_imm 10 (global CamlinternalOO!)) class

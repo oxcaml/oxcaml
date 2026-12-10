@@ -462,13 +462,13 @@ let compute_static_size lam =
     | Pfield_computed _
     | Pfloatfield _
     | Pmixedfield _
-    | Pwith_stack
+    | Pwith_stack _
     | Pwith_stack_preemptible
-    | Pperform
+    | Pperform _
     | Pcontinue
     | Pdiscontinue
     | Pdiscontinue_with_backtrace
-    | Preperform
+    | Preperform _
     | Psequand | Psequor | Pnot
     | Pstringlength | Pstringrefu  | Pstringrefs
     | Pbyteslength | Pbytesrefu | Pbytesrefs
@@ -580,6 +580,7 @@ let compute_static_size lam =
     | Punboxed_nativeint_array_load_vec _
     | Pprobe_is_enabled _
     | Pobj_magic _
+    | Prefine_immediate
     | Punbox_vector _
     | Pbox_vector (_, _)
     | Punbox_mask
@@ -693,7 +694,9 @@ let rec split_static_function lfun block_var local_idents lam :
         lfun.params
     in
     let ap_func =
-      Lprim (Pfield (0, Pointer, lifted_block_read_sem), [Lvar block_var], no_loc)
+      Lprim
+        (Pfield (0, Read_value, lifted_block_read_sem),
+         [Lvar block_var], no_loc)
     in
     let body =
       Lapply {
@@ -733,7 +736,7 @@ let rec split_static_function lfun block_var local_idents lam :
     let free_vars_block_size, subst, block_fields_rev =
       Ident.Set.fold (fun var (i, subst, fields) ->
           let access =
-            Lprim (Pfield (i, Pointer, lifted_block_read_sem),
+            Lprim (Pfield (i, Read_value, lifted_block_read_sem),
                    [Lvar block_var],
                    no_loc)
           in

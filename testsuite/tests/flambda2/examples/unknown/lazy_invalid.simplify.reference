@@ -2,7 +2,7 @@ let code foo_0 deleted in
 let code `fn[lazy_invalid.ml:13,13--29]_1` deleted in
 let $immstring_0 = "" in
 apply ccall noalloc &toplevel
-  ($`*extern*`.caml_obj_tag : val -> val) ($immstring_0) -> k1
+  ($`*extern*`.caml_obj_tag : val -> imm tagged) ($immstring_0) -> k1
   where k1 (tag) =
     let prim = %int_comp.eq (tag, 250) in
     (switch prim
@@ -42,7 +42,7 @@ apply ccall noalloc &toplevel
                `fn[lazy_invalid.ml:13,13--29]_1_1` (param : imm tagged)
                  my_closure &my_alloc_region my_depth =
            apply ccall noalloc &my_alloc_region
-             ($`*extern*`.caml_obj_tag : val -> val) ($foo_1) -> k
+             ($`*extern*`.caml_obj_tag : val -> imm tagged) ($foo_1) -> k
              where k (tag) =
                let prim = %int_comp.eq (tag, 250) in
                (switch prim

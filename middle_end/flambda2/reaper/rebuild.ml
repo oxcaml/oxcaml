@@ -1056,6 +1056,20 @@ let decide_whether_apply_needs_calling_convention_change env apply =
       (Call_kind.indirect_function_call_known_arity ~code_ids:Unknown)
   | C_call _ | Method _ | Effect _ -> unknown call_kind
 
+let preserve_kept_result_kind ~original kind =
+  if
+    KS.is_immediate_or_null original
+    && KS.compatible original ~when_used_at:kind
+    && not (KS.is_immediate_or_null kind)
+  then
+    let nullable =
+      match KS.nullable kind with
+      | Non_nullable -> KS.Nullable.Non_nullable
+      | Nullable -> KS.nullable original
+    in
+    KS.create (KS.kind kind) (KS.non_null_value_subkind original) nullable
+  else kind
+
 let rebuild_apply env apply =
   let callee_is_dead =
     match Apply.callee apply with
@@ -1173,19 +1187,16 @@ let rebuild_apply env apply =
             in
             Flambda_arity.with_unarized_kinds (Apply.return_arity apply)
               (List.map2
-                 (fun (decision : Unboxing_analysis.param_decision) kind ->
+                 (fun (decision : Unboxing_analysis.param_decision) original ->
                    match decision with
-                   | Keep (_, kind) ->
-                     (* The subkind has already been rewritten when computing
-                        [cont_params_to_keep] *)
-                     kind
+                   | Keep (_, kind) -> preserve_kept_result_kind ~original kind
                    | Unbox _ ->
                      (* This can happen if the function can never return. The
                         return continuation should be deleted anyway by
                         [make_apply_wrapper]; conservatively erase the
                         subkind. *)
-                     Types_rewriter.erase_subkind kind
-                   | Delete -> Types_rewriter.erase_subkind kind)
+                     Types_rewriter.erase_subkind original
+                   | Delete -> Types_rewriter.erase_subkind original)
                  cont_decisions
                  (Flambda_arity.unarize (Apply.return_arity apply)))
         in
@@ -1322,6 +1333,20 @@ let rebuild_apply env apply =
                args)
         in
         Flambda_arity.create (List.map components_for args)
+      in
+      let return_decisions =
+        let original_kinds = Flambda_arity.unarize (Apply.return_arity apply) in
+        if List.compare_lengths original_kinds return_decisions <> 0
+        then return_decisions
+        else
+          List.map2
+            (fun original (decision : Unboxing_analysis.param_decision) ->
+              match decision with
+              | Keep (var, kind) ->
+                Unboxing_analysis.Keep
+                  (var, preserve_kept_result_kind ~original kind)
+              | Delete | Unbox _ -> decision)
+            original_kinds return_decisions
       in
       let return_arity =
         Unboxing_analysis.arity_of_decisions return_decisions

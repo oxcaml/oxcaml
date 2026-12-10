@@ -83,7 +83,7 @@ in
    ($set_mode_pattern_5 : _ -> imm tagged)
      ($`fn[protect_refs.ml:41,26--40]_8`)
      -> k1
-   where k1 (param) =
+   where k1 (param : imm tagged) =
      goto k)
   where k =
     let $. =

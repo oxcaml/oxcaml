@@ -82,7 +82,9 @@ let[@tail_mod_cons] rec rec_map f = function
        : (consts (0))
           (non_consts ([0: value<(consts ()) (non_consts ([0: *, *]))>]))
        (if param
-         (let (*match* =a? (field_imm 0 param))
+         (let
+           (*match* =a[value<(consts ()) (non_consts ([0: *, *]))>]
+              (field_imm 0 param))
            (makeblock 0 (value<
                           (consts ())
                            (non_consts ([0: *,
@@ -110,7 +112,8 @@ let[@tail_mod_cons] rec rec_map f = function
            (non_consts ([0: value<(consts ()) (non_consts ([0: *, *]))>]))
         (if param
           (let
-            (*match* =a? (field_imm 0 param)
+            (*match* =a[value<(consts ()) (non_consts ([0: *, *]))>]
+               (field_imm 0 param)
              block1_arg0 = (apply f (field_imm 0 *match*))
              block =
                (makemutable 0 (*,value<
@@ -274,7 +277,9 @@ let[@tail_mod_cons] rec effects f = function
        : (consts (0))
           (non_consts ([0: ?, value<(consts (0)) (non_consts ([0: ?, *]))>]))
        (if param
-         (let (*match* =a? (field_imm 0 param))
+         (let
+           (*match* =a[value<(consts ()) (non_consts ([0: ?, ?]))>]
+              (field_imm 0 param))
            (makeblock 0 (?,value<
                             (consts (0))
                              (non_consts ([0: ?,
@@ -304,7 +309,8 @@ let[@tail_mod_cons] rec effects f = function
            (non_consts ([0: ?, value<(consts (0)) (non_consts ([0: ?, *]))>]))
         (if param
           (let
-            (*match* =a? (field_imm 0 param)
+            (*match* =a[value<(consts ()) (non_consts ([0: ?, ?]))>]
+               (field_imm 0 param)
              block0_arg0 =? (apply f (mixedfield 0  (?,?) *match*))
              block1_arg0 =? (apply f (mixedfield 1  (?,?) *match*))
              block =

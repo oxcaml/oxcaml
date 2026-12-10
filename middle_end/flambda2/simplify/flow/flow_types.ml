@@ -126,6 +126,7 @@ module Continuation_info = struct
       used_in_handler : Name_occurrences.t;
       bindings : Name_occurrences.t Name.Map.t;
       direct_aliases : Simple.t Variable.Map.t;
+      refined_binding_kinds : Flambda_kind.With_subkind.t Variable.Map.t;
       mutable_let_prims_rev : Mutable_let_prim.List.t;
       defined : Variable.Set.t;
       code_ids : Name_occurrences.t Code_id.Map.t;
@@ -143,6 +144,7 @@ module Continuation_info = struct
         used_in_handler;
         bindings;
         direct_aliases;
+        refined_binding_kinds;
         mutable_let_prims_rev;
         defined;
         code_ids;
@@ -158,6 +160,7 @@ module Continuation_info = struct
         @[<hov 1>(used_in_handler %a)@]@ \
         @[<hov 1>(bindings %a)@]@ \
         @[<hov 1>(direct_aliases %a)@]@ \
+        @[<hov 1>(refined_binding_kinds %a)@]@ \
         @[<hov 1>(ref_prims %a)@]@ \
         @[<hov 1>(defined %a)@]@ \
         @[<hov 1>(code_ids %a)@]@ \
@@ -173,6 +176,7 @@ module Continuation_info = struct
       Name_occurrences.print used_in_handler
       (Name.Map.print Name_occurrences.print) bindings
       (Variable.Map.print Simple.print) direct_aliases
+      (Variable.Map.print Flambda_kind.With_subkind.print) refined_binding_kinds
       Mutable_let_prim.List.print_rev mutable_let_prims_rev
       Variable.Set.print
       defined

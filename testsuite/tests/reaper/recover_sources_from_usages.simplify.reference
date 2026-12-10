@@ -18,7 +18,8 @@
           let prim = %string_length (apply_result_1) in
           let Pstringlength = %tag_imm (prim) in
           (apply ccall &toplevel inlining_state(depth(20))
-             ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+             ($`*extern*`.caml_ml_output
+              : val * val * val * val -> imm tagged)
                (stdout, apply_result_1, 0, Pstringlength)
                -> k2
              where k2 (param) =
@@ -29,14 +30,14 @@
         ($Stdlib.camlStdlib__print_newline_48_99)
     in
     (apply ccall &toplevel inlining_state(depth(10))
-       ($`*extern*`.caml_ml_output_char : val * val -> val)
+       ($`*extern*`.caml_ml_output_char : val * val -> imm tagged)
          (stdout, 10)
          -> k2
        where k2 (param) =
          goto k1
        where k1 =
          (apply ccall &toplevel inlining_state(depth(10))
-            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k1
+            ($`*extern*`.caml_ml_flush : val -> imm tagged) (stdout) -> k1
             where k1 (param) =
               goto k))
   where k =

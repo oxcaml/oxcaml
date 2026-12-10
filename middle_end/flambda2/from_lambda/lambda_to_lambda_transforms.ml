@@ -293,7 +293,7 @@ let initialize_array0 env loc ~length array_set_kind width ~init creation_expr =
           L.Lprim
             ( Parraysetu (array_set_kind, Ptagged_int_index),
               (* [Popaque] is used to conceal the out-of-bounds write. *)
-              [ Lprim (Popaque L.layout_unit, [Lvar array], loc);
+              [ Lprim (Popaque L.layout_any_value, [Lvar array], loc);
                 Lvar length;
                 zero_init ],
               loc )
@@ -857,7 +857,7 @@ let arrayblit_runtime env args loc =
           Primitive.Prim_local, L.Same_as_ocaml_repr S.scannable;
           Primitive.Prim_global, L.Same_as_ocaml_repr S.scannable;
           Primitive.Prim_global, L.Same_as_ocaml_repr S.scannable ]
-      ~native_repr_res:(Prim_global, L.Same_as_ocaml_repr S.scannable)
+      ~native_repr_res:(Prim_global, L.Tagged_immediate)
       ~is_layout_poly:false
   in
   env, Primitive (L.Pccall external_call_desc, args, loc)
@@ -1178,6 +1178,7 @@ let extern_repr_involves_split_vectors (repr : L.extern_repr) =
   | Same_as_ocaml_repr sort | Unpacked_product sort ->
     sort_involves_split_vectors sort
   | Unboxed_vector (Boxed_vec256 | Boxed_vec512) | Unboxed_mask -> true
+  | Tagged_immediate
   | Unboxed_vector Boxed_vec128
   | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ->
     false
@@ -1264,6 +1265,7 @@ let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
           L.Lprim (Punbox_vector vec, [arg], loc) ) ]
     | Unboxed_mask ->
       [(mode, L.Same_as_ocaml_repr S.bits64), L.Lprim (Punbox_mask, [arg], loc)]
+    | Tagged_immediate
     | Unboxed_vector Boxed_vec128
     | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ->
       [(mode, repr), arg]
@@ -1310,7 +1312,8 @@ let split_vectors_in_ccall ~loc (desc : L.external_call_description) args =
         [ccall (mode, L.Same_as_ocaml_repr S.bits64)],
         loc )
   | ( _,
-      ( Unboxed_vector Boxed_vec128
+      ( Tagged_immediate
+      | Unboxed_vector Boxed_vec128
       | Unboxed_float _ | Unboxed_or_untagged_integer _ | Raw_pointer ) ) as
     native_repr_res ->
     ccall native_repr_res
@@ -1384,7 +1387,11 @@ let transform_primitive0 env (prim : L.primitive) args loc =
         let name =
           "caml_ba_" ^ is_float32_t ^ "get_" ^ string_of_int num_dimensions
         in
-        let desc = L.simple_prim_on_values ~name ~arity ~alloc:true in
+        let desc =
+          if L.equal_layout (L.primitive_result_layout prim) L.layout_int
+          then L.simple_prim_on_values_returning_int ~name ~arity ~alloc:true
+          else L.simple_prim_on_values ~name ~arity ~alloc:true
+        in
         Primitive (L.Pccall desc, args, loc)
       else
         Misc.fatal_errorf
@@ -1413,7 +1420,9 @@ let transform_primitive0 env (prim : L.primitive) args loc =
         let name =
           "caml_ba_" ^ is_float32_t ^ "set_" ^ string_of_int num_dimensions
         in
-        let desc = L.simple_prim_on_values ~name ~arity ~alloc:true in
+        let desc =
+          L.simple_prim_on_values_returning_int ~name ~arity ~alloc:true
+        in
         Primitive (L.Pccall desc, args, loc)
       else
         Misc.fatal_errorf

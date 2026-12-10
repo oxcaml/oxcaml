@@ -204,10 +204,10 @@ module Duplicate_array_kind : sig
 end
 
 module Block_access_field_kind : sig
-  (* CR mshinwell: For [Block_load] this is always [Any_value]. *)
   type t =
     | Any_value
     | Immediate
+    | Immediate_or_null
 
   val print : Format.formatter -> t -> unit
 
@@ -471,7 +471,7 @@ type unary_primitive =
   | Int_as_pointer of Alloc_mode.For_allocations.t
   | Opaque_identity of
       { middle_end_only : bool;
-        kind : Flambda_kind.t
+        kind : Flambda_kind.With_subkind.t
       }
   | Int_arith of Flambda_kind.Standard_int.t * unary_int_arith_op
   | Float_arith of float_bitwidth * unary_float_arith_op

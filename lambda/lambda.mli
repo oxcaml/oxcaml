@@ -43,6 +43,11 @@ type immediate_or_pointer =
   | Pointer
   (* The value may be a pointer or an immediate. *)
 
+type field_read_kind =
+  | Read_value
+  | Read_immediate
+  | Read_immediate_or_null
+
 type locality_mode = private
   | Alloc_heap
   | Alloc_local
@@ -163,8 +168,8 @@ type primitive =
   | Pmakefloatblock of mutable_flag * locality_mode
   | Pmakeufloatblock of mutable_flag * locality_mode
   | Pmakelazyblock of lazy_block_tag
-  | Pfield of int * immediate_or_pointer * field_read_semantics
-  | Pfield_computed of field_read_semantics
+  | Pfield of int * field_read_kind * field_read_semantics
+  | Pfield_computed of immediate_or_pointer * field_read_semantics
   | Psetfield of int * immediate_or_pointer * initialization_or_assignment
   | Psetfield_computed of immediate_or_pointer * initialization_or_assignment
   | Pfloatfield of int * field_read_semantics * locality_mode
@@ -195,13 +200,13 @@ type primitive =
       array_kind * array_index_kind * unit mixed_block_element * int list
   | Pidx_deepen of unit mixed_block_element * int list
   (* Context switches *)
-  | Pwith_stack
+  | Pwith_stack of immediate_or_pointer
   | Pwith_stack_preemptible
-  | Pperform
+  | Pperform of immediate_or_pointer
   | Pcontinue
   | Pdiscontinue
   | Pdiscontinue_with_backtrace
-  | Preperform
+  | Preperform of immediate_or_pointer
   (* External call *)
   | Pccall of external_call_description
   (* Exceptions *)
@@ -448,6 +453,7 @@ type primitive =
   (* Primitives for [Obj] *)
   | Pobj_dup
   | Pobj_magic of layout
+  | Prefine_immediate
   | Punbox_unit
   | Punbox_vector of boxed_vector
   | Pbox_vector of boxed_vector * locality_mode
@@ -1271,6 +1277,7 @@ val layout_bool : layout
 val layout_unboxed_unit : layout
 val layout_void : layout
 val layout_int : layout
+val effect_result_pointerness : layout -> immediate_or_pointer
 val layout_array : array_kind -> layout
 val layout_block : layout
 val layout_list : layout
@@ -1399,7 +1406,7 @@ val free_sort_vars: lambda -> Layout_ident.Set.t
 val transl_module_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_value_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_value_path_with_kind:
-  field_kind:immediate_or_pointer -> scoped_location -> Env.t -> Path.t ->
+  field_kind:field_read_kind -> scoped_location -> Env.t -> Path.t ->
   lambda
 val transl_extension_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_class_path: scoped_location -> Env.t -> Path.t -> lambda
@@ -1407,6 +1414,8 @@ val transl_class_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_address : scoped_location -> Persistent_env.address -> lambda
 
 val value_kind_of_pointerness : immediate_or_pointer -> value_kind_non_null
+
+val field_read_kind_of_value_kind : value_kind -> field_read_kind
 
 val pointerness_of_separability
   : Jkind_axis.Separability.t -> immediate_or_pointer
@@ -1576,6 +1585,10 @@ val reset: unit -> unit
 *)
 val mod_field:
   ?read_semantics: field_read_semantics -> int ->
+  module_representation -> primitive
+
+val mod_field_with_kind:
+  field_kind:field_read_kind -> read_semantics:field_read_semantics -> int ->
   module_representation -> primitive
 
 val structured_constant_layout : structured_constant -> layout

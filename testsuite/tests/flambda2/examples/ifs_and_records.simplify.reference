@@ -147,7 +147,7 @@ let code loopify(never) size(14) newer_version_of(main_desired_8)
    switch untagged
      | 0 -> k (b, a)
      | 1 -> k (a, b))
-    where k (unboxed_field_1, unboxed_field_0) =
+    where k (unboxed_field_1 : imm tagged, unboxed_field_0 : imm tagged) =
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in
@@ -175,7 +175,7 @@ let code loopify(never) size(14) newer_version_of(main_variant_10)
    switch untagged
      | 0 -> k (b, a)
      | 1 -> k (a, b))
-    where k (unboxed_field_1, unboxed_field_0) =
+    where k (unboxed_field_1 : imm tagged, unboxed_field_0 : imm tagged) =
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in
@@ -205,7 +205,7 @@ let code loopify(never) size(14) newer_version_of(main_tuple_12)
    switch untagged
      | 0 -> k (b, a)
      | 1 -> k (a, b))
-    where k (unboxed_field_1, unboxed_field_0) =
+    where k (unboxed_field_1 : imm tagged, unboxed_field_0 : imm tagged) =
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in
@@ -258,7 +258,7 @@ let code loopify(never) size(14) newer_version_of(main_hand_inline_16)
    switch untagged
      | 0 -> k (b, a)
      | 1 -> k (a, b))
-    where k (unboxed_field_1, unboxed_field_0) =
+    where k (unboxed_field_1 : imm tagged, unboxed_field_0 : imm tagged) =
       let int_sub = %int_barith.sub (unboxed_field_0, unboxed_field_1) in
       goto ret (int_sub)
 in

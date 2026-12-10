@@ -101,7 +101,8 @@ and simplified_terminator =
 and simplified_apply_cont =
   { apply_cont : Apply_cont.t;
     args : Simple.t list;
-    rewrite_id : Apply_cont_rewrite_id.t
+    rewrite_id : Apply_cont_rewrite_id.t;
+    unproven_immediate_args : Variable.Set.t
   }
 
 and simplified_switch =
@@ -339,7 +340,8 @@ and print_apply_expr ~ctx:_ ppf
     (Format.pp_print_option (print_elide Apply_cont_rewrite_id.print))
     use_id print_rewrite_id_exn exn_cont_use_id Apply.print apply
 
-and print_apply_cont ~ctx ppf { apply_cont; args; rewrite_id } =
+and print_apply_cont ~ctx ppf
+    { apply_cont; args; rewrite_id; unproven_immediate_args = _ } =
   Format.fprintf ppf "@[<hv 2>%a%a%a@]"
     (print_elide Apply_cont_rewrite_id.print)
     rewrite_id Apply_cont.print
@@ -464,8 +466,11 @@ let simplified_apply ?result_arity apply ~use_id ~exn_cont_use_id ~is_cold =
   simplified_terminator
     (Simplified_apply { apply; use_id; exn_cont_use_id; result_arity; is_cold })
 
-let simplified_apply_cont apply_cont ~args ~rewrite_id =
-  simplified_terminator (Simplified_apply_cont { apply_cont; args; rewrite_id })
+let simplified_apply_cont apply_cont ~args ~rewrite_id ~unproven_immediate_args
+    =
+  simplified_terminator
+    (Simplified_apply_cont
+       { apply_cont; args; rewrite_id; unproven_immediate_args })
 
 let simplified_switch ~arms ~condition_dbg ~scrutinee ~scrutinee_ty
     ~shareable_constants ~typing_env_before_switch ~cse_before_switch =

@@ -3,8 +3,8 @@ let code loopify(never) size(9) stub
       consume_1_1 (pair : [ 0 of imm tagged * imm tagged ])
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  let pair_field_1 = %block_load.tag[`0`].`size`[`2`].[`1`] (pair) in
-  let pair_field_0 = %block_load.tag[`0`].`size`[`2`].[`0`] (pair) in
+  let pair_field_1 = %block_load.`imm`.tag[`0`].`size`[`2`].[`1`] (pair) in
+  let pair_field_0 = %block_load.`imm`.tag[`0`].`size`[`2`].[`0`] (pair) in
   let consume_unboxed =
     %project_function_slot.[consume].[consume_unboxed] (my_closure)
   in

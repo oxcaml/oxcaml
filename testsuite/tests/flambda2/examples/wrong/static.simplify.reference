@@ -40,7 +40,7 @@ let code loopify(never) size(58) newer_version_of(f_0)
            let Pfield = %block_load.[`1`] (l_1) in
            ((let Pfield_1 = %block_load.[`0`] (l_1) in
              apply direct(h_2_1 &my_alloc_region) inlining_state(depth(10))
-               h (accu, Pfield_1) -> k)
+               (h : _ -> imm tagged) (accu, Pfield_1) -> k)
               where k (apply_result) =
                 goto `self` (apply_result, Pfield)))
 in

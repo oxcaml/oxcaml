@@ -42,7 +42,7 @@ let $block_1 = Block 0 ($`*predef*`.caml_exn_Invalid_argument, $string_0) in
                     let Pstringlength = %tag_imm (prim_4) in
                     (apply ccall &toplevel inlining_state(depth(20))
                        ($`*extern*`.caml_ml_output
-                        : val * val * val * val -> val)
+                        : val * val * val * val -> imm tagged)
                          (stdout, apply_result, 0, Pstringlength)
                          -> k2
                        where k2 (param) =

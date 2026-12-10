@@ -102,7 +102,8 @@ and simplified_terminator = private
 and simplified_apply_cont = private
   { apply_cont : Apply_cont.t;
     args : Simple.t list;
-    rewrite_id : Apply_cont_rewrite_id.t
+    rewrite_id : Apply_cont_rewrite_id.t;
+    unproven_immediate_args : Variable.Set.t
   }
 
 and simplified_switch = private
@@ -148,7 +149,11 @@ val simplified_apply :
   t
 
 val simplified_apply_cont :
-  Apply_cont.t -> args:Simple.t list -> rewrite_id:Apply_cont_rewrite_id.t -> t
+  Apply_cont.t ->
+  args:Simple.t list ->
+  rewrite_id:Apply_cont_rewrite_id.t ->
+  unproven_immediate_args:Variable.Set.t ->
+  t
 
 val simplified_switch :
   arms:

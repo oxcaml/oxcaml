@@ -66,7 +66,7 @@ let code loopify(never) size(2) newer_version_of(`fn[:8,2--97]_4`)
       `fn[:8,2--97]_4_1` (x : [ 0 of imm tagged |1 of imm tagged ])
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  let Pfield = %block_load.[`0`] (x) in
+  let Pfield = %block_load.`imm`.[`0`] (x) in
   goto ret (Pfield)
 in
 let $`fn[:8,2--97]_11` = closure `fn[:8,2--97]_4_1` @`fn[:8,2--97]` &toplevel

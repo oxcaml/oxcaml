@@ -56,6 +56,11 @@ type extra_info =
       (** The variable is bound to the result of untagging the given Cmm
           expression. This allows to obtain the Cmm expression as it was before
           untagging. *)
+  | Aliased_untag of Cmm.expression
+      (** Like [Untag], but the variable reached the untagging through an alias
+          or an inlined continuation parameter. A two-arm switch on it then uses
+          the tagged comparison while keeping the arm order of the untagged
+          form, so that block layout is unchanged. *)
 
 (** Record of all primitive translation functions, to avoid a cyclic dependency.
 *)
@@ -116,6 +121,26 @@ val enter_function_body :
   return_continuation_arity:Cmm.machtype list ->
   exn_continuation:Continuation.t ->
   t
+
+val with_demanded_originals : t -> Variable.Set.t -> t
+
+type continuation_entries =
+  (Variable.Set.t * (Variable.Set.t * int list) list) Continuation.Map.t
+
+val with_continuation_entries : t -> continuation_entries -> t
+
+val save_handler_originals : t -> Continuation.t -> t
+
+val restore_handler_originals : t -> Continuation.t -> t
+
+val bind_original : t -> original:Variable.t -> Variable.t -> t
+
+val enter_continuation_handler :
+  t -> original:Continuation.t -> t * (Variable.Set.t * int list) list option
+
+val is_demanded_original : t -> Variable.t -> bool
+
+val add_demanded_immediate : t -> original:Variable.t -> Variable.t -> t
 
 (** {2 Debuginfo} *)
 
@@ -342,6 +367,12 @@ val place_symbol_inits :
 val extra_info : t -> Simple.t -> extra_info option
 
 val record_is_int_test : t -> result:Variable.t -> Flambda_primitive.t -> t
+
+val record_is_int_test_alias : t -> result:Variable.t -> Simple.t -> t
+
+val add_is_int_test : t -> result:Variable.t -> Variable.Set.t -> t
+
+val add_tagged_immediate : t -> Variable.t -> dbg:Debuginfo.t -> t
 
 val refine_switch_arm :
   t ->

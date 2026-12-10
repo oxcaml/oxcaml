@@ -263,7 +263,8 @@ let code loopify(never) size(22) newer_version_of(test_value_slot_not_unboxed_12
       b_into_b_field_unboxed_int64
   }
   in
-  apply direct(indirect_14_1 &my_alloc_region) $indirect_13 (read) -> k
+  apply direct(indirect_14_1 &my_alloc_region)
+    ($indirect_13 : _ -> imm tagged) (read) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (apply_result, 1) in
       let `unit` = %end_region (`region`) in

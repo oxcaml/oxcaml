@@ -921,6 +921,10 @@ module With_subkind = struct
 
   let nullable (t : t) = t.nullable
 
+  let is_non_null_immediate (t : t) =
+    equal t.kind value && is_immediate_or_null t
+    && match t.nullable with Non_nullable -> true | Nullable -> false
+
   let any_value = anything value
 
   let naked_immediate = anything naked_immediate
@@ -968,6 +972,8 @@ module With_subkind = struct
   let boxed_mask = create value Boxed_mask Non_nullable
 
   let tagged_immediate = create value Tagged_immediate Non_nullable
+
+  let tagged_immediate_or_null = create value Tagged_immediate Nullable
 
   let rec_info = create rec_info Anything Non_nullable
 

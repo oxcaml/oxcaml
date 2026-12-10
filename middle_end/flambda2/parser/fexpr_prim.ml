@@ -109,7 +109,9 @@ let binary_float_arith_op =
 let block_access_field_kind =
   D.(
     default ~def:P.Block_access_field_kind.Any_value
-    @@ constructor_flag ["imm", P.Block_access_field_kind.Immediate])
+    @@ constructor_flag
+         P.Block_access_field_kind.
+           ["imm", Immediate; "imm_or_null", Immediate_or_null])
 
 let flat_suffix_element =
   D.constructor_flag
@@ -885,7 +887,8 @@ let make_lazy =
 let opaque_identity =
   D.(
     unary "%opaque" ~params:param0 (fun _ () ->
-        P.Opaque_identity { middle_end_only = false; kind = Flambda_kind.value }))
+        P.Opaque_identity
+          { middle_end_only = false; kind = K.With_subkind.any_value }))
 
 let reinterpret_64_bit_word =
   D.(
@@ -1024,46 +1027,46 @@ let array_load =
         "vec512", Naked_vec512s;
         "mask", Naked_masks ]
   in
+  let default_load_kind (kind : P.Array_kind.t) : P.Array_load_kind.t option =
+    match kind with
+    | Immediates -> Some Immediates
+    | Gc_ignorable_values -> Some Gc_ignorable_values
+    | Values -> Some Values
+    | Naked_floats -> Some Naked_floats
+    | Naked_float32s -> Some Naked_float32s
+    | Naked_ints -> Some Naked_ints
+    | Naked_int8s -> Some Naked_int8s
+    | Naked_int16s -> Some Naked_int16s
+    | Naked_int32s -> Some Naked_int32s
+    | Naked_int64s -> Some Naked_int64s
+    | Naked_nativeints -> Some Naked_nativeints
+    | Naked_vec128s -> Some Naked_vec128s
+    | Naked_vec256s -> Some Naked_vec256s
+    | Naked_vec512s -> Some Naked_vec512s
+    | Naked_masks -> Some Naked_masks
+    | Unboxed_product _ -> None
+  in
   binary "%array_load"
     ~params:
       (maps
-         (param3 array_kind (option load_kind) opt_mutability)
-         ~from:(fun _ (k, lk, m) ->
-           let lk : P.Array_load_kind.t =
-             match lk with
-             | Some lk -> lk
-             | None -> (
-               match (k : P.Array_kind.t) with
-               | Immediates -> Immediates
-               | Gc_ignorable_values -> Gc_ignorable_values
-               | Values -> Values
-               | Naked_floats -> Naked_floats
-               | Naked_float32s -> Naked_float32s
-               | Naked_ints -> Naked_ints
-               | Naked_int8s -> Naked_int8s
-               | Naked_int16s -> Naked_int16s
-               | Naked_int32s -> Naked_int32s
-               | Naked_int64s -> Naked_int64s
-               | Naked_nativeints -> Naked_nativeints
-               | Naked_vec128s -> Naked_vec128s
-               | Naked_vec256s -> Naked_vec256s
-               | Naked_vec512s -> Naked_vec512s
-               | Naked_masks -> Naked_masks
-               | Unboxed_product _ ->
-                 Misc.fatal_error "missing product array load kind")
+         (param4 array_kind
+            (option (labeled "load_kind" load_kind))
+            (option load_kind) opt_mutability)
+         ~from:(fun _ (k, labeled_lk, lk, m) ->
+           let lk =
+             match labeled_lk, lk, default_load_kind k with
+             | Some lk, None, _ | None, Some lk, _ | None, None, Some lk -> lk
+             | None, None, None ->
+               Misc.fatal_error "missing product array load kind"
+             | Some _, Some _, _ -> Misc.fatal_error "duplicate array load kind"
            in
            k, lk, m)
          ~to_:(fun _ (k, lk, m) ->
-           let lk =
-             match (k : P.Array_kind.t) with
-             | Unboxed_product _ -> Some lk
-             | Immediates | Gc_ignorable_values | Values | Naked_floats
-             | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-             | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
-             | Naked_vec256s | Naked_vec512s | Naked_masks ->
-               None
-           in
-           k, lk, m))
+           match default_load_kind k with
+           | Some default when P.Array_load_kind.compare default lk = 0 ->
+             k, None, None, m
+           | Some _ -> k, Some lk, None, m
+           | None -> k, None, Some lk, m))
     (fun _ (k, lk, m) -> P.Array_load (k, lk, m))
 
 let bigarray_load =

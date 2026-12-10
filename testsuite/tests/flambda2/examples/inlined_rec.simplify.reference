@@ -25,7 +25,8 @@ and code rec loopify(never) size(42) newer_version_of(fact_1)
             ((let int_sub_1 = %int_barith.sub (int_sub, 1) in
               apply direct(fact_1_1 &my_alloc_region)
                      inlining_state(depth(12))
-                $fact_2 ~ depth my_depth -> succ (unroll 1 (succ my_depth))
+                ($fact_2 ~ depth my_depth -> succ (unroll 1 (succ my_depth))
+                 : _ -> imm tagged)
                   (int_sub_1)
                   -> k1)
                where k1 (apply_result : imm tagged) =

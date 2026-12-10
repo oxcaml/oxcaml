@@ -75,6 +75,7 @@ let enter_continuation continuation ~recursive ~is_exn_handler params (t : t) =
       parent_continuation;
       bindings = Name.Map.empty;
       direct_aliases = Variable.Map.empty;
+      refined_binding_kinds = Variable.Map.empty;
       mutable_let_prims_rev = [];
       defined = Variable.Set.empty;
       code_ids = Code_id.Map.empty;
@@ -356,7 +357,28 @@ let record_let_binding ~rewrite_id ~generate_phantom_lets ~let_bound
     | Prim (original_prim, _) -> (
       let bound_var = Bound_pattern.must_be_singleton let_bound in
       let var = Bound_var.var bound_var in
+      let record_immediate_kind kind t =
+        update_top_of_stack ~t ~f:(fun elt ->
+            let refined_binding_kinds =
+              Variable.Map.add var kind elt.refined_binding_kinds
+            in
+            { elt with refined_binding_kinds })
+      in
+      let record_immediate_binding kind =
+        record_immediate_kind kind (record_var_bindings t free_names)
+      in
+      let record_load_kind kind t =
+        if Flambda_kind.With_subkind.is_immediate_or_null kind
+        then record_immediate_kind kind t
+        else t
+      in
       match[@ocaml.warning "-4"] original_prim with
+      | Unary (Refine_subkind kind, _)
+        when Flambda_kind.With_subkind.is_immediate_or_null kind ->
+        record_immediate_binding kind
+      | Binary (Int_arith (Tagged_immediate, _), _, _)
+      | Unary ((Array_length _ | Tag_immediate), _) ->
+        record_immediate_binding Flambda_kind.With_subkind.tagged_immediate
       | Unary (End_region { ghost = _ }, _region) ->
         (* Uses of region variables in [End_region] don't count as uses. *)
         t
@@ -385,6 +407,11 @@ let record_let_binding ~rewrite_id ~generate_phantom_lets ~let_bound
                t)
             Name_occurrences.empty
         | None -> record_var_bindings t free_names)
+      | Binary (Array_load (_, load_kind, _), _, _) ->
+        let kind =
+          Flambda_primitive.Array_load_kind.kind_of_loaded_value load_kind
+        in
+        record_load_kind kind (record_var_bindings t free_names)
       | Binary (Block_set { kind = bak; field; _ }, block, value) -> (
         match get_block_and_constant_field ~block ~field with
         | Some (block, field) ->

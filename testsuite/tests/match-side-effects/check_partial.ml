@@ -34,18 +34,28 @@ type _ t = Int : int -> int t | True : bool t | False : bool t
                                value<
                                 (consts (1 0)) (non_consts ([0: value<int>]))>]))>]
        : int
-       (let (*match*/0 =o? (field_mut 0 (mixedfield 0  (?,?) param/0)))
-         (switch* (mixedfield 1  (?,?) param/0)
+       (let
+         (*match*/0 =o?
+            (field_mut 0
+              (mixedfield 0  (*,value<
+                                 (consts (1 0))
+                                  (non_consts ([0: value<int>]))>)
+                param/0)))
+         (switch* (refine_immediate
+                    (mixedfield 1  (*,value<
+                                       (consts (1 0))
+                                        (non_consts ([0: value<int>]))>)
+                      param/0))
           case int 0: 0
           case int 1:
            (let
-             (*match*/1 =?
+             (*match*/1 =[value<int>]
                 (let (tag/0 =a[value<int>] (caml_obj_tag *match*/0))
-                  (if (%int_equal tag/0 250) (field_mut 0 *match*/0)
+                  (if (%int_equal tag/0 250) (field_int 0 *match*/0)
                     (if (|| (%int_equal tag/0 246) (%int_equal tag/0 244))
                       (apply (field_imm 1 (global CamlinternalLazy!))
                         (opaque *match*/0) never_inline)
-                      *match*/0))))
+                      (refine_immediate *match*/0)))))
              12)))))
   (apply (field_imm 1 (global Toploop!)) "lazy_total" lazy_total/0))
 val lazy_total : unit lazy_t ref * bool t -> int = <fun>
@@ -63,21 +73,22 @@ let lazy_needs_partial : _ * bool t ref -> int = function
        param/1[value<(consts ()) (non_consts ([0: *, *]))>] : int
        (catch
          (let
-           (*match*/2 =a? (mixedfield 0  (?,?) param/1)
-            *match*/3 =o? (field_mut 0 (mixedfield 1  (?,?) param/1)))
-           (switch* *match*/3
+           (*match*/2 =a (mixedfield 0  (*,*) param/1)
+            *match*/3 =o? (field_mut 0 (mixedfield 1  (*,*) param/1)))
+           (switch* (refine_immediate *match*/3)
             case int 0: 0
             case int 1:
              (let
-               (*match*/4 =?
+               (*match*/4 =[value<int>]
                   (let (tag/1 =a[value<int>] (caml_obj_tag *match*/2))
-                    (if (%int_equal tag/1 250) (field_mut 0 *match*/2)
+                    (if (%int_equal tag/1 250) (field_int 0 *match*/2)
                       (if (|| (%int_equal tag/1 246) (%int_equal tag/1 244))
                         (apply (field_imm 1 (global CamlinternalLazy!))
                           (opaque *match*/2) never_inline)
-                        *match*/2)))
-                *match*/5 =o? (field_mut 0 (mixedfield 1  (?,?) param/1)))
-               (if (isint *match*/5) (if *match*/5 12 (exit 3)) (exit 3)))))
+                        (refine_immediate *match*/2))))
+                *match*/5 =o? (field_mut 0 (mixedfield 1  (*,*) param/1)))
+               (if (isint *match*/5)
+                 (if (refine_immediate *match*/5) 12 (exit 3)) (exit 3)))))
         with (3)
          (raise (makeblock 0 (getpredef Match_failure/0!!) [0: "" 1 49])))))
   (apply (field_imm 1 (global Toploop!)) "lazy_needs_partial"
@@ -97,7 +108,7 @@ let guard_total : bool t ref -> int = function
      (function {nlocal = 0} param/2 : int
        (if (opaque 0) 1
          (let (*match*/6 =o? (field_mut 0 param/2))
-           (if (isint *match*/6) (if *match*/6 12 0)
+           (if (isint *match*/6) (if (refine_immediate *match*/6) 12 0)
              (raise (makeblock 0 (getpredef Match_failure/0!!) [0: "" 1 38])))))))
   (apply (field_imm 1 (global Toploop!)) "guard_total" guard_total/0))
 val guard_total : bool t ref -> int = <fun>
@@ -114,7 +125,9 @@ let guard_needs_partial : bool t ref -> int = function
   (guard_needs_partial/0 =
      (function {nlocal = 0} param/3 : int
        (let (*match*/7 =o? (field_mut 0 param/3))
-         (catch (if (isint *match*/7) (if *match*/7 (exit 9) 0) (exit 9))
+         (catch
+           (if (isint *match*/7) (if (refine_immediate *match*/7) (exit 9) 0)
+             (exit 9))
           with (9)
            (if (opaque 0) 1
              (if (isint *match*/7) 12

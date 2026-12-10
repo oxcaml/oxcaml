@@ -522,6 +522,12 @@ let params_and_body0 env res code_id ~result_arity ~fun_dbg
     ~zero_alloc_attribute ~return_continuation ~exn_continuation params ~body
     ~my_closure ~(is_my_closure_used : _ Or_unknown.t) ~my_alloc_mode
     ~free_names_of_body ~(translate_expr : translate_expr) =
+  let demanded, continuation_entries =
+    C.demanded_immediates
+      ~get_code_metadata:(Env.get_code_metadata env)
+      ~return_continuation:(Some (return_continuation, result_arity))
+      ~params body
+  in
   let params =
     let is_my_closure_used =
       match is_my_closure_used with
@@ -548,6 +554,9 @@ let params_and_body0 env res code_id ~result_arity ~fun_dbg
     Env.enter_function_body env ~return_continuation ~return_continuation_arity
       ~exn_continuation
   in
+  let env = Env.with_demanded_originals env demanded in
+  let env = Env.with_continuation_entries env continuation_entries in
+  let params = C.refine_demanded_params env ~original:params params in
   (* [my_region] can be referenced in [Begin_region] primitives so must be in
      the environment; however it should never end up in actual generated code,
      so we don't need any binder for it (this is why we can ignore
@@ -632,7 +641,9 @@ let params_and_body0 env res code_id ~result_arity ~fun_dbg
     |> Code_metadata.result_arity |> C.extended_machtype_of_return_arity
     |> C.Extended_machtype.to_machtype
   in
-  ( C.fundecl fun_sym fun_params fun_body fun_flags fun_dbg fun_poll fun_ret_type,
+  ( C.refine_casts
+      (C.fundecl fun_sym fun_params fun_body fun_flags fun_dbg fun_poll
+         fun_ret_type),
     res )
 
 let params_and_body env res code_id p ~result_arity ~fun_dbg

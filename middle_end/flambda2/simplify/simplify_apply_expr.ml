@@ -119,15 +119,15 @@ let simplify_self_tail_call dacc apply self_cont ~down_to_up =
 let simplify_direct_tuple_application ~simplify_expr dacc apply
     ~callee's_code_id ~callee's_code_metadata ~down_to_up =
   let dbg = Apply.dbg apply in
-  let tuple_size =
+  let tuple_kinds =
     (* The code for the function being applied has exactly as many parameters as
        there are components of the tuple (which is the first element of
        [Apply.args apply]). The components must be of kind [Value] due to the
        check in [transl_tupled_function] and therefore cannot be unboxed
        products themselves. *)
-    Flambda_arity.cardinal_unarized
-      (Code_metadata.params_arity callee's_code_metadata)
+    Flambda_arity.unarize (Code_metadata.params_arity callee's_code_metadata)
   in
+  let tuple_size = List.length tuple_kinds in
   (* Split the tuple argument from any over application arguments *)
   let tuple_arg, over_application_args =
     match Apply.args apply with
@@ -138,7 +138,8 @@ let simplify_direct_tuple_application ~simplify_expr dacc apply
   in
   (* Create the list of variables and projections *)
   let vars_and_fields =
-    List.init tuple_size (fun field ->
+    List.mapi
+      (fun field kind ->
         ( Variable.create "tuple_field" K.value,
           Flambda_debug_uid.none,
           (* This internally created variable does not get a
@@ -147,14 +148,12 @@ let simplify_direct_tuple_application ~simplify_expr dacc apply
              to improve the debug information. *)
           Simplify_common.project_tuple
             ~machine_width:(DE.machine_width (DA.denv dacc))
-            ~dbg ~size:tuple_size ~field tuple_arg ))
+            ~dbg ~size:tuple_size ~field ~kind tuple_arg ))
+      tuple_kinds
   in
   (* Construct the arities for the tuple and any over application arguments *)
   let args_arity =
-    let tuple_arity =
-      Flambda_arity.create_singletons
-        (List.init tuple_size (fun _ -> K.With_subkind.any_value))
-    in
+    let tuple_arity = Flambda_arity.create_singletons tuple_kinds in
     let over_application_arity =
       (* Any over application might involve complex arities. *)
       Flambda_arity.partially_apply (Apply.args_arity apply)
@@ -1388,14 +1387,6 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
           inlined_from_env, Some forwarded_from)
     in
     let return_arity = Apply.return_arity apply in
-    let return_arity =
-      match Apply.call_kind apply, Apply.continuation apply with
-      | (Function _ | Method _), Return cont ->
-        refine_immediate_results return_arity
-          ~known:(CUE.continuation_arity (DA.continuation_uses_env dacc) cont)
-      | (Function _ | Method _), Never_returns | (C_call _ | Effect _), _ ->
-        return_arity
-    in
     let apply =
       Apply.create ~callee:simplified_callee
         ~continuation:(Apply.continuation apply)
@@ -1476,12 +1467,25 @@ let simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types ~down_to_up
     in
     simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up
   | Unchanged { return_types } ->
+    (* The arity seen by Simplify for a C call's result ignores an immediate
+       subkind, so that Simplify does not start untagging the parameter of the
+       return continuation, nor that of a wrapper continuation created when
+       rebuilding the call. The subkind remains in the term for Cmm typing. *)
+    let result_arity =
+      Flambda_arity.create_singletons
+        (List.map
+           (fun kind ->
+             if K.With_subkind.is_non_null_immediate kind
+             then K.With_subkind.any_value
+             else kind)
+           (Flambda_arity.unarize return_arity))
+    in
     let dacc, use_id =
       match Apply.continuation apply with
       | Return apply_continuation ->
         let apply_continuation_arg_types =
           let from_arity =
-            T.unknown_types_from_arity return_arity
+            T.unknown_types_from_arity result_arity
               ~alloc_mode:
                 (Apply.return_mode apply |> Alloc_mode.For_applications.as_type)
               ~machine_width:(DE.machine_width (DA.denv dacc))
@@ -1514,7 +1518,8 @@ let simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types ~down_to_up
       record_free_names_of_apply_as_used dacc ~use_id ~exn_cont_use_id apply
     in
     down_to_up dacc
-      (SE.simplified_apply apply ~use_id ~exn_cont_use_id ~is_cold:false)
+      (SE.simplified_apply apply ~result_arity ~use_id ~exn_cont_use_id
+         ~is_cold:false)
   | Invalid ->
     replace_apply_by_invalid dacc ~down_to_up (Closure_type_was_invalid apply)
 

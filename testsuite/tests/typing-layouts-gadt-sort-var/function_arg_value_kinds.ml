@@ -64,7 +64,7 @@ let fst2 (p : int * int) = match p with a, _b -> a
   (fst2 =
      (function {nlocal = 0}
        p[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>] : int
-       (mixedfield 0  (?,?) p)))
+       (mixedfield 0  (value<int>,value<int>) p)))
   (apply (field_imm 1 (global Toploop!)) "fst2" fst2))
 val fst2 : int * int -> int = <fun>
 |}]
@@ -77,7 +77,7 @@ let get (o : int option) = match o with Some x -> x | None -> 0
   (get =
      (function {nlocal = 0}
        o[value<(consts (0)) (non_consts ([0: value<int>]))>] : int
-       (if o (field_imm 0 o) 0)))
+       (if o (field_int 0 o) 0)))
   (apply (field_imm 1 (global Toploop!)) "get" get))
 val get : int option -> int = <fun>
 |}]
@@ -93,7 +93,7 @@ let i : (int * int) rep -> int * int -> int = fun Block (a, _b) -> a
   (i =
      (function {nlocal = 0} param[value<int>]
        param[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>]
-       : int (mixedfield 0  (?,?) param)))
+       : int (mixedfield 0  (value<int>,value<int>) param)))
   (apply (field_imm 1 (global Toploop!)) "i" i))
 val i : (int * int) rep -> int * int -> int = <fun>
 |}]
@@ -106,11 +106,11 @@ let j (type a) (r : a rep) : a -> int =
 (let
   (j =
      (function {nlocal = 0} r[value<int>]
-       (if r (function {nlocal = 0} x[value<int>] : int x)
+       (if r (function {nlocal = 0} x[value<int>] : int (refine_immediate x))
          (function {nlocal = 0}
            param[value<
                   (consts ()) (non_consts ([0: value<int>, value<int>]))>]
-           : int (mixedfield 0  (?,?) param)))))
+           : int (mixedfield 0  (value<int>,value<int>) param)))))
   (apply (field_imm 1 (global Toploop!)) "j" j))
 val j : 'a rep -> 'a -> int = <fun>
 |}]
@@ -127,7 +127,7 @@ type _ only = Only : (int * int) only
   (k =
      (function {nlocal = 0} param[value<int>]
        param[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>]
-       : int (mixedfield 0  (?,?) param)))
+       : int (mixedfield 0  (value<int>,value<int>) param)))
   (apply (field_imm 1 (global Toploop!)) "k" k))
 val k : 'a only -> 'a -> int = <fun>
 |}]
@@ -147,8 +147,10 @@ type _ ab = A : int ab | B : bool ab
      (function {nlocal = 0}
        param[value<(consts ()) (non_consts ([0: value<int>, value<int>]))>]
        : int
-       (if (mixedfield 0  (?,?) param) (if (mixedfield 1  (?,?) param) 1 0)
-         (mixedfield 1  (?,?) param))))
+       (if (mixedfield 0  (value<int>,value<int>) param)
+         (if (refine_immediate (mixedfield 1  (value<int>,value<int>) param))
+           1 0)
+         (mixedfield 1  (value<int>,value<int>) param))))
   (apply (field_imm 1 (global Toploop!)) "m" m))
 val m : 'a ab * 'a -> int = <fun>
 |}]
@@ -163,8 +165,9 @@ let n : type a. a rep * a -> int = function
   (n =
      (function {nlocal = 0}
        param[value<(consts ()) (non_consts ([0: value<int>, *]))>] : int
-       (if (mixedfield 0  (?,?) param) (mixedfield 1  (?,?) param)
-         (mixedfield 0  (?,?) (mixedfield 1  (?,?) param)))))
+       (if (mixedfield 0  (value<int>,*) param)
+         (mixedfield 1  (value<int>,*) param)
+         (mixedfield 0  (?,?) (mixedfield 1  (value<int>,*) param)))))
   (apply (field_imm 1 (global Toploop!)) "n" n))
 val n : 'a rep * 'a -> int = <fun>
 |}]
@@ -196,10 +199,22 @@ type _ rep2 = RI : im rep2 | RS : sm rep2
                              value<
                               (consts ()) (non_consts ([0: *, float64]))>]))>]
        : int
-       (if (mixedfield 0  (?,?) param)
+       (if
+         (mixedfield 0  (value<int>,value<
+                                     (consts ())
+                                      (non_consts ([0: *, float64]))>)
+           param)
          (string.length
-           (mixedfield 0  (*,float64) (mixedfield 1  (?,?) param)))
-         (mixedfield 0  (value<int>,float64) (mixedfield 1  (?,?) param)))))
+           (mixedfield 0  (*,float64)
+             (mixedfield 1  (value<int>,value<
+                                         (consts ())
+                                          (non_consts ([0: *, float64]))>)
+               param)))
+         (mixedfield 0  (value<int>,float64)
+           (mixedfield 1  (value<int>,value<
+                                       (consts ())
+                                        (non_consts ([0: *, float64]))>)
+             param)))))
   (apply (field_imm 1 (global Toploop!)) "mixed" mixed))
 val mixed : 'a rep2 * 'a -> int = <fun>
 |}]
@@ -229,9 +244,17 @@ type _ rep3 = RF : fa rep3 | RG : fb rep3
                (non_consts ([0: value<int>,
                              value<(consts ()) (non_consts ([0: ?]))>]))>]
        : int
-       (if (mixedfield 0  (?,?) param)
-         (mixedfield 0  (value<int>,float32) (mixedfield 1  (?,?) param))
-         (mixedfield 0  (value<int>,float64) (mixedfield 1  (?,?) param)))))
+       (if
+         (mixedfield 0  (value<int>,value<(consts ()) (non_consts ([0: ?]))>)
+           param)
+         (mixedfield 0  (value<int>,float32)
+           (mixedfield 1  (value<int>,value<
+                                       (consts ()) (non_consts ([0: ?]))>)
+             param))
+         (mixedfield 0  (value<int>,float64)
+           (mixedfield 1  (value<int>,value<
+                                       (consts ()) (non_consts ([0: ?]))>)
+             param)))))
   (apply (field_imm 1 (global Toploop!)) "mixed_flat" mixed_flat))
 val mixed_flat : 'a rep3 * 'a -> int = <fun>
 |}]
@@ -248,7 +271,7 @@ let p : type a. a rep -> int * int -> int = fun Block (x, _y) -> x
        : int
        (if param
          (raise (makeblock 0 (getpredef Match_failure!!) [0: "" 1 48]))
-         (mixedfield 0  (?,?) param))))
+         (mixedfield 0  (value<int>,value<int>) param))))
   (apply (field_imm 1 (global Toploop!)) "p" p))
 val p : 'a rep -> int * int -> int = <fun>
 |}]

@@ -40,7 +40,7 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
         | 1 -> exn pop(regular exn) ($Pmakeblock_4)
     where k =
       ((let Pfield = %block_load.[`0`] (b) in
-        let Pmixedfield = %block_load.[`0`] (Pfield) in
+        let Pmixedfield = %block_load.`imm`.[`0`] (Pfield) in
         let Popaque = %opaque (0) in
         let Pobj_magic = %opaque (Popaque) in
         apply &my_alloc_region Pobj_magic (Pmixedfield) -> k1
@@ -59,11 +59,12 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
                     | 1 -> k1)
                    where k1 =
                      let Pfield = %block_load.[`0`] (b) in
-                     let Pmixedfield = %block_load.[`1`] (Pfield) in
+                     let Pmixedfield = %block_load.`imm`.[`1`] (Pfield) in
                      let Popaque = %opaque (0) in
                      let Pobj_magic = %opaque (Popaque) in
+                     let refined = %refine_subkind.tagged_imm (Pobj_magic) in
                      let Pmakeblock =
-                       %block.[`0`].my_alloc_region (Pobj_magic, Pmixedfield)
+                       %block.[`0`].my_alloc_region (refined, Pmixedfield)
                      in
                      let Pmakeblock_1 =
                        %block.[`1`].my_alloc_region (Pmakeblock)
@@ -71,11 +72,12 @@ let code loopify(never) size(86) newer_version_of(inv_borne_sup_1)
                      goto ret (Pmakeblock_1)
                    where k =
                      let Pfield = %block_load.[`0`] (b) in
-                     let Pmixedfield = %block_load.[`1`] (Pfield) in
+                     let Pmixedfield = %block_load.`imm`.[`1`] (Pfield) in
                      let Popaque = %opaque (0) in
                      let Pobj_magic = %opaque (Popaque) in
+                     let refined = %refine_subkind.tagged_imm (Pobj_magic) in
                      let Pmakeblock =
-                       %block.[`0`].my_alloc_region (Pobj_magic, Pmixedfield)
+                       %block.[`0`].my_alloc_region (refined, Pmixedfield)
                      in
                      let Pmakeblock_1 =
                        %block.[`0`].my_alloc_region (Pmakeblock)
