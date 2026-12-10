@@ -3533,57 +3533,6 @@ module Generate (Target : Target_sig.S) = struct
     | Some (Imported_code _) -> assert false
     | None -> None
 
-  (* Without a specialized direct function (no [Apply_code] calls), unboxed
-     parameters of a [Code] arrive boxed and are unboxed at entry. Returns
-     [(local_var, boxed_wasm_param)] pairs for those parameters. *)
-  let parameters_unboxed_in_body ctx code ~params =
-    match code with
-    | Some (_, None) ->
-        List.filter_map
-          ~f:(fun x ->
-            match unboxed_type (Typing.var_type ctx.types x) with
-            | Some _ -> Some (x, Var.fork x)
-            | None -> None)
-          params
-    | _ -> []
-
-  let wasm_parameter ~unboxed_in_body x =
-    match
-      List.find_map
-        ~f:(fun (y, y') -> if Var.equal x y then Some y' else None)
-        unboxed_in_body
-    with
-    | Some x' -> x'
-    | None -> x
-
-  let bind_wasm_parameter ctx ~unboxed_in_body l x =
-    let* _ = l in
-    let x' = wasm_parameter ~unboxed_in_body x in
-    let* _ =
-      if Var.equal x x'
-      then add_var ?typ:(unboxed_type (Typing.var_type ctx.types x)) x
-      else add_var x'
-    in
-    return ()
-
-  let unbox_parameter_in_body ctx l (x, x') =
-    let* () = l in
-    let typ = Typing.var_type ctx.types x in
-    store
-      ~always:true
-      ?typ:(unboxed_type typ)
-      x
-      (convert ~from:Typing.Top ~into:typ (load x'))
-
-  let bind_parameters_unboxed_in_body ctx ~unboxed_in_body params =
-    let* () =
-      List.fold_left
-        ~f:(bind_wasm_parameter ctx ~unboxed_in_body)
-        ~init:(return ())
-        params
-    in
-    List.fold_left ~f:(unbox_parameter_in_body ctx) ~init:(return ()) unboxed_in_body
-
   let code_signature ctx code ~params ~return_type =
     match code with
     | Some (_, Some _) ->
@@ -3624,7 +3573,6 @@ module Generate (Target : Target_sig.S) = struct
       | Some f, _ -> Typing.return_type ctx.types f
       | None, _ -> Typing.Top
     in
-    let unboxed_in_body = parameters_unboxed_in_body ctx code ~params in
     let g = Structure.build_graph ctx.blocks pc in
     let dom = Structure.dominator_tree g in
     let rec translate_tree result_typ fall_through pc context =
@@ -3770,11 +3718,7 @@ module Generate (Target : Target_sig.S) = struct
         params
     in
     let build_initial_env =
-      let* () =
-        match unboxed_in_body with
-        | [] -> bind_parameters
-        | _ :: _ -> bind_parameters_unboxed_in_body ctx ~unboxed_in_body params
-      in
+      let* () = bind_parameters in
       match name_opt with
       | Some _ when Option.is_some code -> return ()
       | Some f ->
@@ -3792,8 +3736,7 @@ module Generate (Target : Target_sig.S) = struct
     let param_names =
       match name_opt with
       | None -> []
-      | Some _ when Option.is_some code ->
-          List.map ~f:(wasm_parameter ~unboxed_in_body) params
+      | Some _ when Option.is_some code -> params
       | Some f -> params @ [ f ]
     in
     let param_count = List.length param_names in
