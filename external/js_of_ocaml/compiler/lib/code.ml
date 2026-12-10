@@ -574,8 +574,8 @@ let is_flambda_closure_expr e =
 let flambda_closures_not_supported () =
   failwith
     "Unexpected explicit closure construct of the OxCaml JSIR backend (Code, \
-     Set_of_closures, ...): [Driver.check_flambda_closures] should have rejected this \
-     program."
+     Set_of_closures, ...). This program should've been rejected in \
+     [Driver.check_flambda_closures]."
 
 type instr =
   | Let of Var.t * expr

@@ -385,7 +385,8 @@ module Type = struct
 
   (* The runtime closure type for [Code.Set_of_closures]. This is a (final)
      subtype of the non-CPS closure type for [arity], but with one more field
-     which contains the environment array. This array is indexed by slot offsets. *)
+     which contains the environment array. This array is indexed by "slot offsets",
+     which are populated by the JSIR pass. *)
   let flambda_closure_type arity =
     register_type (Printf.sprintf "flambda_closure_%d" arity) (fun () ->
         let* cl_typ = closure_type ~usage:`Alloc ~cps:false arity in
