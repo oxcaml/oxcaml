@@ -283,7 +283,7 @@ let create_code code_id defining_expr =
     symbol_projections = Definition.symbol_projections definition
   }
 
-let create_definitions definitions =
+let create_from_definitions definitions =
   { id = Id.mk ();
     definitions;
     bound_static = compute_bound_static definitions;
