@@ -26,11 +26,12 @@ open! Simplify_import
 
 module C = Simplify_set_of_closures_context
 
-let dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
-    ~my_depth function_slot_opt ~closure_bound_names_inside_function
-    ~inlining_arguments ~absolute_history code_id ~return_continuation
-    ~exn_continuation ~loopify_state code_metadata =
-  let dacc = C.dacc_inside_functions context in
+let dacc_inside_function ~outer_dacc ~dacc_inside_functions ~params ~my_closure
+    ~my_alloc_mode ~my_depth function_slot_opt
+    ~closure_bound_names_inside_function ~inlining_arguments ~absolute_history
+    code_id ~return_continuation ~exn_continuation ~loopify_state code_metadata
+    =
+  let dacc = dacc_inside_functions in
   let alloc_modes = Code_metadata.param_modes code_metadata in
   let denv =
     DE.add_parameters_with_unknown_types ~extra:false ~alloc_modes
@@ -173,6 +174,10 @@ let extract_accumulators_from_function outer_dacc ~dacc_after_body
     |> DA.with_slot_offsets ~slot_offsets
     |> DA.with_code_age_relation ~code_age_relation
   in
+  let outer_dacc =
+    DA.add_all_dropped_fdo_counters outer_dacc
+      (UA.fdo_dropped_counters uacc_after_upwards_traversal)
+  in
   outer_dacc, lifted_consts_this_function
 
 type simplify_function_body_result =
@@ -186,20 +191,22 @@ type simplify_function_body_result =
     uacc_after_upwards_traversal : UA.t
   }
 
-let simplify_function_body context ~outer_dacc function_slot_opt
-    ~closure_bound_names_inside_function ~inlining_arguments ~absolute_history
-    code_id code ~return_continuation ~exn_continuation params ~body ~my_closure
-    ~is_my_closure_used:_ ~my_alloc_mode ~my_depth ~free_names_of_body:_ =
+let simplify_function_body context ~outer_dacc ~dacc_inside_functions
+    function_slot_opt ~closure_bound_names_inside_function ~inlining_arguments
+    ~absolute_history code_id code ~return_continuation ~exn_continuation params
+    ~body ~my_closure ~is_my_closure_used:_ ~my_alloc_mode ~my_depth
+    ~free_names_of_body:_ =
   let loopify_state =
     if Loopify_attribute.should_loopify (Code.loopify code)
     then Loopify_state.loopify (Continuation.create ~name:"self" ())
     else Loopify_state.do_not_loopify
   in
   let dacc_at_function_entry =
-    dacc_inside_function context ~outer_dacc ~params ~my_closure ~my_alloc_mode
-      ~my_depth function_slot_opt ~closure_bound_names_inside_function
-      ~inlining_arguments ~absolute_history code_id ~return_continuation
-      ~exn_continuation ~loopify_state (Code.code_metadata code)
+    dacc_inside_function ~outer_dacc ~dacc_inside_functions ~params ~my_closure
+      ~my_alloc_mode ~my_depth function_slot_opt
+      ~closure_bound_names_inside_function ~inlining_arguments ~absolute_history
+      code_id ~return_continuation ~exn_continuation ~loopify_state
+      (Code.code_metadata code)
   in
   let dacc = dacc_at_function_entry in
   if not (DA.no_lifted_constants dacc)
@@ -365,8 +372,9 @@ type simplify_function_result =
 (* CR vlaviron: Ideally the debuginfo should be associated to the set of
    closures, not the code, but at the moment To_cmm looks at the debuginfo of
    the code to compute the debuginfo of the set of closures allocation. *)
-let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
-    code_id code ~closure_bound_names_inside_function =
+let simplify_function0 context ~outer_dacc ~original_dbg ~dbg
+    ~dacc_inside_functions function_slot_opt code_id code
+    ~closure_bound_names_inside_function =
   let original_outer_dacc = outer_dacc in
   let denv_prior_to_sets = C.dacc_prior_to_sets context |> DA.denv in
   let inlining_arguments_from_denv =
@@ -417,9 +425,9 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
     Function_params_and_body.pattern_match
       (Code.params_and_body code)
       ~f:
-        (simplify_function_body context ~outer_dacc function_slot_opt
-           ~closure_bound_names_inside_function ~inlining_arguments
-           ~absolute_history code_id code)
+        (simplify_function_body context ~outer_dacc ~dacc_inside_functions
+           function_slot_opt ~closure_bound_names_inside_function
+           ~inlining_arguments ~absolute_history code_id code)
   in
   let recursive = RE.Function_params_and_body.recursive params_and_body in
   let is_my_closure_used =
@@ -494,6 +502,15 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
   in
   let code_const, new_code =
     let cold = Code.cold code || body_is_cold in
+    let fdo_entry_annotation =
+      (* Specialized if this code is a copy (see
+         [DE.rewrite_fdo_annotation]). *)
+      let entry_annotation = Code.fdo_entry_annotation code in
+      Fdo_annotation.With_body_hash.with_annotation entry_annotation
+        (DE.rewrite_fdo_annotation
+           (DA.denv dacc_at_function_entry)
+           (Fdo_annotation.With_body_hash.annotation entry_annotation))
+    in
     Rebuilt_static_const.create_code
       (DA.are_rebuilding_terms dacc_after_body)
       code_id ~params_and_body ~free_names_of_params_and_body:free_names_of_code
@@ -507,8 +524,7 @@ let simplify_function0 context ~outer_dacc ~original_dbg ~dbg function_slot_opt
       ~regalloc_attribute:(Code.regalloc_attribute code)
       ~regalloc_param_attribute:(Code.regalloc_param_attribute code)
       ~cold ~is_a_functor ~is_opaque ~recursive ~cost_metrics
-      ~inlining_arguments ~dbg
-      ~fdo_entry_annotation:(Code.fdo_entry_annotation code)
+      ~inlining_arguments ~dbg ~fdo_entry_annotation
       ~is_tupled:(Code.is_tupled code) ~is_my_closure_used ~inlining_decision
       ~absolute_history ~relative_history ~loopify
   in
@@ -576,10 +592,10 @@ let simplify_function context ~outer_dacc function_slot code_id
            || C.stub_can_be_simplified (DA.denv outer_dacc) ->
       let original_dbg = Code.dbg code in
       let dbg = DE.add_inlined_debuginfo (DA.denv outer_dacc) original_dbg in
-      let rec run ~outer_dacc ~code count =
+      let rec run ~outer_dacc ~dacc_inside_functions ~code count =
         let { code_id; code = new_code; outer_dacc; should_resimplify } =
           simplify_function0 context ~outer_dacc ~original_dbg ~dbg
-            (Some function_slot) code_id code
+            ~dacc_inside_functions (Some function_slot) code_id code
             ~closure_bound_names_inside_function
         in
         match new_code with
@@ -599,12 +615,20 @@ let simplify_function context ~outer_dacc function_slot code_id
               Flambda_colours.each_file Flambda_colours.pop Code_id.print
               code_id Code.print new_code;
           if should_resimplify && count < max_function_simplify_run
-          then run ~outer_dacc ~code:new_code (count + 1)
+          then
+            (* The previous run already specialized the FDO counters of the
+               copy. *)
+            let dacc_inside_functions =
+              DA.map_denv dacc_inside_functions ~f:DE.clear_fdo_copy_context
+            in
+            run ~outer_dacc ~dacc_inside_functions ~code:new_code (count + 1)
           else
             let outer_dacc = introduce_code outer_dacc code_id new_code_const in
             code_id, outer_dacc
       in
-      run ~outer_dacc ~code 0
+      run ~outer_dacc
+        ~dacc_inside_functions:(C.dacc_inside_functions context)
+        ~code 0
     | Code_present _ | Metadata_only _ ->
       (* No new code ID is created in this case: there is no function body to be
          simplified and all other code metadata will remain the same. *)
@@ -1211,6 +1235,7 @@ let simplify_static_stub_function dacc code ~all_code ~simplify_function_body =
     let original_dbg = Code.dbg code in
     simplify_function0 context ~outer_dacc:dacc ~original_dbg
       ~dbg:(DE.add_inlined_debuginfo (DA.denv dacc) original_dbg)
+      ~dacc_inside_functions:(C.dacc_inside_functions context)
       None (Code.code_id code) code ~closure_bound_names_inside_function
   in
   let code =
