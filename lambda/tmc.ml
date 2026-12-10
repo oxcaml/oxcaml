@@ -652,6 +652,11 @@ let rec outlives_region ctx lam =
   | Lprim ((Pgetglobal _ | Pgetpredef _), _, _) -> true
   | Lprim (Pfield _, [arg], _) -> outlives_region ctx arg
   | Lprim (Pfloatfield (_, _, mode), _, _) -> is_heap_mode mode
+  | Lprim ((Pmixedfield _ as prim), [arg], _) ->
+      outlives_region ctx arg
+      && (match primitive_may_allocate prim with
+          | None -> true
+          | Some mode -> is_heap_mode mode)
   | Lprim ((Pmakeblock (_, _, _, mode)
            | Pmakefloatblock (_, mode)
            | Pmakeufloatblock (_, mode)
@@ -876,7 +881,7 @@ let rec choice ctx t =
                  * not track this information. *)
                 List.for_all2 (fun (param : lparam) arg ->
                     is_heap_mode param.mode
-                    || outlives_region ctx arg) 
+                    || outlives_region ctx arg)
                   specialized.params args
           in
           {

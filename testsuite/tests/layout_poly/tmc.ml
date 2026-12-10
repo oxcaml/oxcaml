@@ -80,18 +80,6 @@ let _ =
   | [x; y] -> to_float x, to_float y
   | _ -> failwith "expected two elements"
 [%%expect{|
-Line 6, characters 25-52:
-6 |     | x :: xs -> id x :: (copy_float [@tailcall]) xs
-                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Warning 222 [tmc-breaks-tailcall-region]: This call is in tail-modulo-cons
-  position in a TMC function, but it is enclosed in a local-allocation region
-  that cannot be closed prior to the call, preventing the function from
-  running in constant stack space.
-  This happens when either the callee or an argument is at the "local" mode and
-  may point to a value allocated in the surrounding region. Recursive calls,
-  parameters, non-allocating projections of parameters, immediates, and
-  values at the "global" mode are allowed.
-
 - : float * float = (1.5, 2.5)
 |}]
 
