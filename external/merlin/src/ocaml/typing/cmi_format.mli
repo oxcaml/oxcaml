@@ -36,6 +36,10 @@ type 'sg cmi_infos_generic = {
     cmi_sign : 'sg * Mode.Staticity.Const.t;
     cmi_params : Global_module.Parameter_name.t list;
     cmi_crcs : Import_info.t array;
+    cmi_exports : Compilation_unit.Name.Set.t;
+      (* The export table: the compilation units, other than this one, that
+         [cmi_sign], [cmi_kind] or [cmi_params] refer to. Using this interface
+         can lead to reading their interfaces. *)
     cmi_flags : pers_flags list;
 }
 

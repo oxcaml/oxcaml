@@ -193,6 +193,7 @@ val make_cmi : 'a t
   -> Compilation_unit.Name.t
   -> Cmi_format.kind
   -> Subst.Lazy.signature * Mode.Staticity.Const.t
+  -> referenced_units:Compilation_unit.Name.Set.t
   -> alerts
   -> Cmi_format.cmi_infos_lazy
 
