@@ -1352,10 +1352,26 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
     code_changes
 
 let rewrite_code_age_relation t code_age_relation =
+  let rec newest_keeping_calling_convention code_id =
+    match Code_id.Map.find_opt code_id t with
+    | None -> Some code_id
+    | Some { calling_convention_change; _ } -> (
+      match calling_convention_change with
+      | Not_changing_calling_convention _ -> Some code_id
+      | Changing_calling_convention _ -> (
+        match
+          Code_age_relation.get_older_version_of code_age_relation code_id
+        with
+        | None -> None
+        | Some code_id -> newest_keeping_calling_convention code_id))
+  in
   Code_age_relation.rewrite_newer_version_of code_age_relation
     ~f:(fun ~newer ~older ->
       match Code_id.Map.find_opt newer t with
-      | None -> Some older
+      | None ->
+        (* Even if [newer] does not appear in the [code_changes], it could have
+           a parent which changed calling convention, if it is deleted code! *)
+        newest_keeping_calling_convention older
       | Some { code_metadata; calling_convention_change = _ } ->
         Code_metadata.newer_version_of code_metadata)
 
