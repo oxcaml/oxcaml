@@ -197,7 +197,7 @@ Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
                  0)
                2
                (let (*match*/7 =o? (field_mut 1 x/0))
-                 (if *match*/7 (field_imm 0 *match*/7)
+                 (if *match*/7 (field_int 0 *match*/7)
                    (raise
                      (makeblock 0 (getpredef Match_failure/0!!) [0: "" 4 2])))))
              1))
@@ -262,25 +262,35 @@ Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
   (f_addr_deref/0 =
      (function {nlocal = 0} a/3[#(?, int64)] b/2[value<int>] : int
        (let
-         (*match*/9 =[#(?, #(?, int64))]
+         (*match*/9 =[#(value<int>, #(?, int64))]
             (make_unboxed_product #(value<int>, #(?, int64)) b/2 a/3))
          (catch
-           (if (unboxed_product_field 0 #(?, #(?, int64)) *match*/9)
+           (if (unboxed_product_field 0 #(value<int>, #(?, int64)) *match*/9)
              (let
-               (*match*/10 =o?
-                  ((get_ptr ?)
-                    (unboxed_product_field 1 #(?, #(?, int64)) *match*/9)))
+               (*match*/10 =o[value<
+                               (consts (0)) (non_consts ([0: value<int>]))>]
+                  ((get_ptr
+                    value<(consts (0)) (non_consts ([0: value<int>]))>)
+                    (unboxed_product_field 1 #(value<int>, #(?, int64))
+                      *match*/9)))
                (if *match*/10 (exit 22) 0))
              (let
-               (*match*/11 =o?
-                  ((get_ptr ?)
-                    (unboxed_product_field 1 #(?, #(?, int64)) *match*/9)))
+               (*match*/11 =o[value<
+                               (consts (0)) (non_consts ([0: value<int>]))>]
+                  ((get_ptr
+                    value<(consts (0)) (non_consts ([0: value<int>]))>)
+                    (unboxed_product_field 1 #(value<int>, #(?, int64))
+                      *match*/9)))
                (if *match*/11 (exit 22) -1)))
           with (22)
            (let
              (*match*/12 =a[#(?, int64)]
-                (unboxed_product_field 1 #(?, #(?, int64)) *match*/9)
-              *match*/13 =o? ((get_ptr ?) *match*/12))
+                (unboxed_product_field 1 #(value<int>, #(?, int64))
+                  *match*/9)
+              *match*/13 =o[value<
+                             (consts (0)) (non_consts ([0: value<int>]))>]
+                ((get_ptr value<(consts (0)) (non_consts ([0: value<int>]))>)
+                  *match*/12))
              (if
                (seq
                  ((set_ptr
@@ -288,7 +298,7 @@ Warning 74 [degraded-to-partial-match]: This pattern-matching is compiled as
                    *match*/12 0)
                  0)
                1
-               (if *match*/13 (field_imm 0 *match*/13)
+               (if *match*/13 (field_int 0 *match*/13)
                  (raise
                    (makeblock 0 (getpredef Match_failure/0!!) [0: "" 2 2])))))))))
   (apply (field_imm 1 (global Toploop!)) "f_addr_deref" f_addr_deref/0))

@@ -28,8 +28,9 @@ let code inline(never) loopify(never) size(51) newer_version_of(run_0)
     Pmakeblock_into_Pmakeblock_field_0_field_0
   in
   let Popaque = %opaque (1) in
+  let b2 = %refine_subkind.tagged_imm (Popaque) in
   let w = %opaque (0) in
-  (let untagged = %untag_imm (Popaque) in
+  (let untagged = %untag_imm (b2) in
    switch untagged
      | 0 -> k1
      | 1 -> k2)
@@ -91,10 +92,11 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
          let prim = %string_length (apply_result_1) in
          let Pstringlength = %tag_imm (prim) in
          (apply ccall &toplevel inlining_state(depth(20))
-            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+            ($`*extern*`.caml_ml_output : val * val * val * val -> imm tagged
+             )
               (stdout, apply_result_1, 0, Pstringlength)
               -> k3
-            where k3 (function_return) =
+            where k3 (function_return : imm tagged) =
               goto k2
             where k2 =
               goto k1))
@@ -104,17 +106,17 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
         ($Stdlib.camlStdlib__print_newline_48_99)
     in
     (apply ccall &toplevel inlining_state(depth(10))
-       ($`*extern*`.caml_ml_output_char : val * val -> val)
+       ($`*extern*`.caml_ml_output_char : val * val -> imm tagged)
          (stdout, 10)
          -> k3
-       where k3 (function_return) =
+       where k3 (function_return : imm tagged) =
          goto k2
        where k2 =
          goto k1
        where k1 =
          (apply ccall &toplevel inlining_state(depth(10))
-            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k2
-            where k2 (function_return) =
+            ($`*extern*`.caml_ml_flush : val -> imm tagged) (stdout) -> k2
+            where k2 (function_return : imm tagged) =
               goto k1
             where k1 =
               goto k))

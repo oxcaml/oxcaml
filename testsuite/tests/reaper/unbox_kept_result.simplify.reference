@@ -34,7 +34,7 @@ let $make_1 = closure make_0_1 @make &toplevel in
           (apply direct(make_0_1 &toplevel)
              ($make_1 : _ -> [ 0 of imm tagged * imm tagged ]) (10) -> k2
              where k2 (apply_result : [ 0 of imm tagged * imm tagged ]) =
-               let Pfield = %block_load.[`0`] (apply_result) in
+               let Pfield = %block_load.`imm`.[`0`] (apply_result) in
                goto k1 (Pfield))
         where k1 (staticcatch_result : imm tagged) =
           let stdout =
@@ -49,7 +49,8 @@ let $make_1 = closure make_0_1 @make &toplevel in
                let prim = %string_length (apply_result) in
                let Pstringlength = %tag_imm (prim) in
                (apply ccall &toplevel inlining_state(depth(20))
-                  ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+                  ($`*extern*`.caml_ml_output
+                   : val * val * val * val -> imm tagged)
                     (stdout, apply_result, 0, Pstringlength)
                     -> k1
                   where k1 (param) =

@@ -75,8 +75,8 @@ Static data:
              (region
                (apply (kinstantiate (field_imm 0 M/343) ?)
                  (apply (kinstantiate (field_imm 0 N/344) ?)
-                   (%int_add (%int_mul 10 (field_imm 1 M/343))
-                     (field_imm 1 N/344)))))
+                   (%int_add (%int_mul 10 (field_int 1 M/343))
+                     (field_int 1 N/344)))))
            f/346 =
              (ktemplate layout_59
                (function {nlocal = 0} x/348[$layout_59] : $layout_59
