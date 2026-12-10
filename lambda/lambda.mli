@@ -194,9 +194,8 @@ type primitive =
       array_kind * array_index_kind * unit mixed_block_element * int list
   | Pidx_deepen of unit mixed_block_element * int list
   | Pidx_array_advance of array_kind * array_index_kind
-    (** [Pidx_array_advance (ak, ik)] takes an index of an element of an array
-        of kind [ak] and an integer [n] of index kind [ik], and advances the
-        index by [n] positions. *)
+    (** Takes an index to an array element and an integer [n], and returns an
+        index advanced by [n] positions. *)
   (* Context switches *)
   | Pwith_stack
   | Pwith_stack_preemptible
