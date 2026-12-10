@@ -206,6 +206,10 @@ let machtype_of_vec512_scalar : Cmm.vec512_type -> Cmm.machtype = function
   | Float16x32 -> Misc.fatal_error "float16x32: scalar type not supported"
   | Int8x64 | Int16x32 | Int32x16 | Int64x8 -> Cmm.typ_int
 
+let machtype_of_atomic_bitwidth : Cmm.atomic_bitwidth -> Cmm.machtype = function
+  | Thirtytwo | Sixtyfour | Word_int -> Cmm.typ_int
+  | Word_val -> Cmm.typ_val
+
 let reinterpret_cast_arg_type : Cmm.reinterpret_cast -> Cmm.machtype = function
   | Int_of_value -> Cmm.typ_val
   | Int_of_pointer -> Cmm.typ_out_of_heap_data_pointer
@@ -320,11 +324,13 @@ let oper_arg_types : Cmm.operation -> expected_arg_types = function
         Exactly Cmm.typ_int; Exactly Cmm.typ_int ]
   | Ccsel ty -> Args [Exactly Cmm.typ_int; Exactly ty; Exactly ty]
   | Cprefetch _ -> Args [Exactly Cmm.typ_addr]
-  | Catomic
-      { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor | Exchange; _ } ->
+  | Catomic { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor; _ } ->
     Args [Exactly Cmm.typ_int; Exactly Cmm.typ_addr]
-  | Catomic { op = Compare_set | Compare_exchange; _ } ->
-    Args [ Exactly Cmm.typ_int; Exactly Cmm.typ_int; Exactly Cmm.typ_addr ]
+  | Catomic { op = Exchange; size } ->
+    Args [Exactly (machtype_of_atomic_bitwidth size); Exactly Cmm.typ_addr]
+  | Catomic { op = Compare_set | Compare_exchange; size } ->
+    let ty = machtype_of_atomic_bitwidth size in
+    Args [Exactly ty; Exactly ty; Exactly Cmm.typ_addr]
   | Caddv -> Args [Exactly Cmm.typ_val; Exactly Cmm.typ_int]
   | Cadda -> Args [Exactly Cmm.typ_addr; Exactly Cmm.typ_int]
   | Cadd_pointer ->
