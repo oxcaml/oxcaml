@@ -1425,6 +1425,10 @@ module Ast = struct
     | UnboxedInt32 n -> pp fmt "%a" hash_prefix (Format.sprintf "%ldl" n)
     | UnboxedInt64 n -> pp fmt "%a" hash_prefix (Format.sprintf "%LdL" n)
     | UnboxedNativeint n -> pp fmt "%a" hash_prefix (Format.sprintf "%ndn" n)
+    (* CR metaprogramming: This is broken because type-directed disambiguation
+       is needed for unsigned literals, but expected types are not passed to
+       quotes. Adding a type annotation like [: uint8_u] is not sufficient
+       because types can be shadowed. Array literals also have this issue. *)
     | UntaggedUint8 n -> pp fmt "%d" (n land 0xff)
     | UntaggedUint16 n -> pp fmt "%d" (n land 0xffff)
     | UnboxedUint32 n -> pp fmt "%lu" n
