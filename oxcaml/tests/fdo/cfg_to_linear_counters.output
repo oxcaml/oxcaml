@@ -2,12 +2,10 @@ Labels: entry = 1, A = 100, B = 101, C = 102, D = 103
 
 truth test, followed by A:
     if not anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:2:branch) fallthrough_fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   lost:
 
 truth test, followed by B:
     if anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   lost:
 
 truth test, followed by C:
@@ -22,12 +20,10 @@ truth test, followed by D:
 
 parity test, followed by A:
     if anon:I/0 & 1 == 1 goto L101 fdo_annotation("Test.f":0:00000001:2:branch) fallthrough_fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   lost:
 
 parity test, followed by B:
     if anon:I/0 & 1 == 0 goto L100 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   lost:
 
 parity test, followed by C:
@@ -41,32 +37,26 @@ parity test, followed by D:
   lost:
 
 truth test to a single target, followed by A:
-  dropped: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-  lost:
+  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
 
 truth test to a single target, followed by B:
     goto L100
-  dropped: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-  lost:
+  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
 
 truth test to a single target, followed by C:
     goto L100
-  dropped: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-  lost:
+  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
 
 truth test to a single target, followed by D:
     goto L100
-  dropped: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
-  lost:
+  lost: "Test.f":0:00000001:1:branch "Test.f":0:00000001:2:branch
 
 int test with two targets, followed by A:
     if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch)
-  dropped:
   lost:
 
 int test with two targets, followed by B:
     if anon:I/0 != 0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch) fallthrough_fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   lost:
 
 int test with two targets, followed by C:
@@ -82,19 +72,16 @@ int test with two targets, followed by D:
 int test with three targets, followed by A:
     if anon:I/0 >s 0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
     if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_fdo_annotation("Test.f":0:00000001:0:branch)
-  dropped:
   lost:
 
 int test with three targets, followed by B:
     if anon:I/0 >s 0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch)
     if anon:I/0 <s 0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   lost:
 
 int test with three targets, followed by C:
     if anon:I/0 == 0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
     if anon:I/0 <s 0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   lost:
 
 int test with three targets, followed by D:
@@ -134,12 +121,10 @@ int test with three targets, against 1 unsigned, followed by D:
 
 float test with two targets, followed by A:
     if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
-  dropped:
   lost:
 
 float test with two targets, followed by B:
     if anon:I/0 != anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch) fallthrough_fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   lost:
 
 float test with two targets, followed by C:
@@ -155,19 +140,16 @@ float test with two targets, followed by D:
 float test with three targets, followed by A:
     if anon:I/0 !<= anon:I/0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
     if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch) fallthrough_fdo_annotation("Test.f":0:00000001:0:branch)
-  dropped:
   lost:
 
 float test with three targets, followed by B:
     if anon:I/0 !<= anon:I/0 goto L102 fdo_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
     if anon:I/0 < anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   lost:
 
 float test with three targets, followed by C:
     if anon:I/0 == anon:I/0 goto L101 fdo_annotation("Test.f":0:00000001:1:branch)
     if anon:I/0 < anon:I/0 goto L100 fdo_annotation("Test.f":0:00000001:0:branch) fallthrough_fdo_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
-  dropped:
   lost:
 
 float test with three targets, followed by D:

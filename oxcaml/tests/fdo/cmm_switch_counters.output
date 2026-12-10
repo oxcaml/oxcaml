@@ -9,7 +9,6 @@ case 5: fdo_annotation("Test.f":0:00000001:5:branch) (exit 6))
   on edges: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
     "Test.f":0:00000001:4:branch "Test.f":0:00000001:5:branch
-  dropped:
   lost:
 
 shared cases:
@@ -21,7 +20,6 @@ case 1[p = 0.400000]:case 3[p = 0.400000]:
 case 4[p = 0.200000]: fdo_annotation("Test.f":0:00000001:2:branch) (exit 3))
   on edges: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch
-  dropped:
   lost:
 
 tests:
@@ -31,7 +29,6 @@ tests:
   fdo_annotation("Test.f":0:00000001:0:branch) (exit 1))
   on edges: "Test.f":0:00000001:2:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:0:branch
-  dropped:
   lost:
 
 shared case on both sides:
@@ -42,25 +39,22 @@ shared case on both sides:
     (exit 2) fdo_annotation("Test.f":0:00000001:0:branch) (exit 1)))
   on edges: "Test.f":0:00000001:2:branch "Test.f":0:00000001:0:branch
     "Test.f":0:00000001:1:branch "Test.f":0:00000001:0:branch
-  dropped:
   lost:
 
 lookup:
 (load_mut val
   (+a L:"camlCmm_switch_counters__1":out_of_heap_data_pointer (<< x/8 3)))
   on edges:
-  dropped: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
-  lost:
 
 lookup of arguments:
 (exit 7
   (load_mut val
     (+a L:"camlCmm_switch_counters__2":out_of_heap_data_pointer (<< x/9 3))))
   on edges:
-  dropped: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
-  lost:
 
 lookup cluster:
 (if[p = 0.840000] (>=s x/10 4)
@@ -73,13 +67,11 @@ lookup cluster:
   on edges: "Test.f":0:00000001:5:branch "Test.f":0:00000001:4:branch
     "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
-  dropped:
   lost:
 
 single case:
 (exit 9)
   on edges:
-  dropped: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch
-  lost:
 

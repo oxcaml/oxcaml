@@ -219,18 +219,13 @@
    (setenv
     OCAMLPARAM
     ""
-    (with-stderr-to
-     simplify.cmx.dump
-     (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -fdo-counters -fexpr-print-fdo-counters
-      -fexpr-print-branch-annotations -dflambda-heavy-invariants
-      -dfexpr-annot-after simplify -dfdo-dropped-counters -stop-after middle_end
-      -color never simplify.ml)))
+    (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
+     -no-cfg-stack-checks -fdo-counters -fexpr-print-fdo-counters
+     -fexpr-print-branch-annotations -dflambda-heavy-invariants
+     -dfexpr-annot-after simplify -color never simplify.ml))
    (with-stdout-to
     simplify.output.corrected
-    (progn
-     (run %{exe:tools/fdo_annotations.exe} list simplify.simplify.fl)
-     (run cat simplify.cmx.dump))))))
+    (run %{exe:tools/fdo_annotations.exe} list simplify.simplify.fl)))))
 
 (rule
  (alias runtest)
@@ -327,15 +322,14 @@
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
       -no-cfg-stack-checks -O3 -flambda2-reaper -fdo-counters
       -fexpr-print-fdo-counters -fexpr-print-branch-annotations
-      -dflambda-heavy-invariants -dfexpr-annot-after reaper -dcmm
-      -dfdo-dropped-counters -color never to_cmm_reaper.ml)))
+      -dflambda-heavy-invariants -dfexpr-annot-after reaper -dcmm -color never
+      to_cmm_reaper.ml)))
    (with-stdout-to
     to_cmm_reaper.output.corrected
     (progn
      (run %{exe:tools/fdo_annotations.exe} compare-sets to_cmm_reaper.reaper.fl
       to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} list to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} dropped to_cmm_reaper.cmx.dump))))))
+     (run %{exe:tools/fdo_annotations.exe} list to_cmm_reaper.cmx.dump))))))
 
 (rule
  (alias runtest)
@@ -359,13 +353,10 @@
     (with-stderr-to
      to_cmm_probe.cmx.dump
      (run %{bin:ocamlopt.opt} -c -disable-poll-insertion -fno-asan
-      -no-cfg-stack-checks -fdo-counters -dcmm -dfdo-dropped-counters -color
-      never to_cmm_probe.ml)))
+      -no-cfg-stack-checks -fdo-counters -dcmm -color never to_cmm_probe.ml)))
    (with-stdout-to
     to_cmm_probe.output.corrected
-    (progn
-     (run %{exe:tools/fdo_annotations.exe} list to_cmm_probe.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} dropped to_cmm_probe.cmx.dump))))))
+    (run %{exe:tools/fdo_annotations.exe} list to_cmm_probe.cmx.dump)))))
 
 (rule
  (alias runtest)
@@ -392,86 +383,80 @@
      -o backend_cmm/linear.cmx linear.ml))
    (with-stderr-to
     backend_linear.linear.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_linear/linear.cmx linear.ml))
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_linear/linear.cmx linear.ml))
    (with-stderr-to
     backend_cmm.cfg.cmx.dump
     (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
      -o backend_cmm/cfg.cmx cfg.ml))
    (with-stderr-to
     backend_linear.cfg.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_linear/cfg.cmx cfg.ml))
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_linear/cfg.cmx cfg.ml))
    (with-stderr-to
     backend_cmm.to_cmm.cmx.dump
     (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
      -o backend_cmm/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
     backend_linear.to_cmm.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_linear/to_cmm.cmx to_cmm.ml))
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_linear/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
     backend_cmm.to_cmm_reaper.cmx.dump
     (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
      -o backend_cmm/to_cmm_reaper.cmx to_cmm_reaper.ml))
    (with-stderr-to
     backend_linear.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_linear/to_cmm_reaper.cmx
-     to_cmm_reaper.ml))
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_linear/to_cmm_reaper.cmx to_cmm_reaper.ml))
    (with-stderr-to
     backend_cmm.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dcmm -color never
      -o backend_cmm/simplify.cmx simplify.ml))
    (with-stderr-to
     backend_linear.simplify.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_linear/simplify.cmx
-     simplify.ml))
+    (run %{bin:ocamlopt.opt} -c -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_linear/simplify.cmx simplify.ml))
    (with-stderr-to
     backend_o3_cmm.linear.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
      never -o backend_o3_cmm/linear.cmx linear.ml))
    (with-stderr-to
     backend_o3_linear.linear.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_o3_linear/linear.cmx
-     linear.ml))
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_o3_linear/linear.cmx linear.ml))
    (with-stderr-to
     backend_o3_cmm.cfg.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
      never -o backend_o3_cmm/cfg.cmx cfg.ml))
    (with-stderr-to
     backend_o3_linear.cfg.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_o3_linear/cfg.cmx cfg.ml))
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_o3_linear/cfg.cmx cfg.ml))
    (with-stderr-to
     backend_o3_cmm.to_cmm.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
      never -o backend_o3_cmm/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
     backend_o3_linear.to_cmm.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_o3_linear/to_cmm.cmx
-     to_cmm.ml))
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_o3_linear/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
     backend_o3_cmm.to_cmm_reaper.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
      never -o backend_o3_cmm/to_cmm_reaper.cmx to_cmm_reaper.ml))
    (with-stderr-to
     backend_o3_linear.to_cmm_reaper.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_o3_linear/to_cmm_reaper.cmx
-     to_cmm_reaper.ml))
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_o3_linear/to_cmm_reaper.cmx to_cmm_reaper.ml))
    (with-stderr-to
     backend_o3_cmm.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dcmm -color
      never -o backend_o3_cmm/simplify.cmx simplify.ml))
    (with-stderr-to
     backend_o3_linear.simplify.cmx.dump
-    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear
-     -dfdo-dropped-counters -color never -o backend_o3_linear/simplify.cmx
-     simplify.ml))
+    (run %{bin:ocamlopt.opt} -c -O3 -fdo-metadata -fdo-counters -dlinear -color
+     never -o backend_o3_linear/simplify.cmx simplify.ml))
    (with-stderr-to
     backend_o3_ssa_cmm.linear.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters -dcmm
@@ -479,8 +464,7 @@
    (with-stderr-to
     backend_o3_ssa_linear.linear.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters
-     -dlinear -dfdo-dropped-counters -color never -o
-     backend_o3_ssa_linear/linear.cmx linear.ml))
+     -dlinear -color never -o backend_o3_ssa_linear/linear.cmx linear.ml))
    (with-stderr-to
     backend_o3_ssa_cmm.cfg.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters -dcmm
@@ -488,8 +472,7 @@
    (with-stderr-to
     backend_o3_ssa_linear.cfg.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters
-     -dlinear -dfdo-dropped-counters -color never -o
-     backend_o3_ssa_linear/cfg.cmx cfg.ml))
+     -dlinear -color never -o backend_o3_ssa_linear/cfg.cmx cfg.ml))
    (with-stderr-to
     backend_o3_ssa_cmm.to_cmm.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters -dcmm
@@ -497,8 +480,7 @@
    (with-stderr-to
     backend_o3_ssa_linear.to_cmm.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters
-     -dlinear -dfdo-dropped-counters -color never -o
-     backend_o3_ssa_linear/to_cmm.cmx to_cmm.ml))
+     -dlinear -color never -o backend_o3_ssa_linear/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
     backend_o3_ssa_cmm.to_cmm_reaper.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters -dcmm
@@ -506,8 +488,8 @@
    (with-stderr-to
     backend_o3_ssa_linear.to_cmm_reaper.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters
-     -dlinear -dfdo-dropped-counters -color never -o
-     backend_o3_ssa_linear/to_cmm_reaper.cmx to_cmm_reaper.ml))
+     -dlinear -color never -o backend_o3_ssa_linear/to_cmm_reaper.cmx
+     to_cmm_reaper.ml))
    (with-stderr-to
     backend_o3_ssa_cmm.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters -dcmm
@@ -515,8 +497,7 @@
    (with-stderr-to
     backend_o3_ssa_linear.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -use-ssa -fdo-metadata -fdo-counters
-     -dlinear -dfdo-dropped-counters -color never -o
-     backend_o3_ssa_linear/simplify.cmx simplify.ml))
+     -dlinear -color never -o backend_o3_ssa_linear/simplify.cmx simplify.ml))
    (with-stderr-to
     backend_o3_merge_blocks_cmm.linear.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
@@ -525,7 +506,7 @@
    (with-stderr-to
     backend_o3_merge_blocks_linear.linear.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
-     -fdo-counters -dlinear -dfdo-dropped-counters -color never -o
+     -fdo-counters -dlinear -color never -o
      backend_o3_merge_blocks_linear/linear.cmx linear.ml))
    (with-stderr-to
     backend_o3_merge_blocks_cmm.cfg.cmx.dump
@@ -535,7 +516,7 @@
    (with-stderr-to
     backend_o3_merge_blocks_linear.cfg.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
-     -fdo-counters -dlinear -dfdo-dropped-counters -color never -o
+     -fdo-counters -dlinear -color never -o
      backend_o3_merge_blocks_linear/cfg.cmx cfg.ml))
    (with-stderr-to
     backend_o3_merge_blocks_cmm.to_cmm.cmx.dump
@@ -545,7 +526,7 @@
    (with-stderr-to
     backend_o3_merge_blocks_linear.to_cmm.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
-     -fdo-counters -dlinear -dfdo-dropped-counters -color never -o
+     -fdo-counters -dlinear -color never -o
      backend_o3_merge_blocks_linear/to_cmm.cmx to_cmm.ml))
    (with-stderr-to
     backend_o3_merge_blocks_cmm.to_cmm_reaper.cmx.dump
@@ -555,7 +536,7 @@
    (with-stderr-to
     backend_o3_merge_blocks_linear.to_cmm_reaper.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
-     -fdo-counters -dlinear -dfdo-dropped-counters -color never -o
+     -fdo-counters -dlinear -color never -o
      backend_o3_merge_blocks_linear/to_cmm_reaper.cmx to_cmm_reaper.ml))
    (with-stderr-to
     backend_o3_merge_blocks_cmm.simplify.cmx.dump
@@ -565,57 +546,57 @@
    (with-stderr-to
     backend_o3_merge_blocks_linear.simplify.cmx.dump
     (run %{bin:ocamlopt.opt} -c -O3 -cfg-merge-blocks -fdo-metadata
-     -fdo-counters -dlinear -dfdo-dropped-counters -color never -o
+     -fdo-counters -dlinear -color never -o
      backend_o3_merge_blocks_linear/simplify.cmx simplify.ml))
    (with-stdout-to
     backend.output.corrected
     (progn
-     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.linear.cmx.dump
-      backend_linear.linear.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.cfg.cmx.dump
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_cmm.linear.cmx.dump backend_linear.linear.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets backend_cmm.cfg.cmx.dump
       backend_linear.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.to_cmm.cmx.dump
-      backend_linear.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_cmm.to_cmm.cmx.dump backend_linear.to_cmm.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_cmm.to_cmm_reaper.cmx.dump backend_linear.to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check backend_cmm.simplify.cmx.dump
-      backend_linear.simplify.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check backend_o3_cmm.linear.cmx.dump
-      backend_o3_linear.linear.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check backend_o3_cmm.cfg.cmx.dump
-      backend_o3_linear.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check backend_o3_cmm.to_cmm.cmx.dump
-      backend_o3_linear.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_cmm.simplify.cmx.dump backend_linear.simplify.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_cmm.linear.cmx.dump backend_o3_linear.linear.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_cmm.cfg.cmx.dump backend_o3_linear.cfg.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_cmm.to_cmm.cmx.dump backend_o3_linear.to_cmm.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_cmm.to_cmm_reaper.cmx.dump
       backend_o3_linear.to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_cmm.simplify.cmx.dump backend_o3_linear.simplify.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_ssa_cmm.linear.cmx.dump backend_o3_ssa_linear.linear.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check backend_o3_ssa_cmm.cfg.cmx.dump
-      backend_o3_ssa_linear.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
+      backend_o3_ssa_cmm.cfg.cmx.dump backend_o3_ssa_linear.cfg.cmx.dump)
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_ssa_cmm.to_cmm.cmx.dump backend_o3_ssa_linear.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_ssa_cmm.to_cmm_reaper.cmx.dump
       backend_o3_ssa_linear.to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_ssa_cmm.simplify.cmx.dump
       backend_o3_ssa_linear.simplify.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.linear.cmx.dump
       backend_o3_merge_blocks_linear.linear.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.cfg.cmx.dump
       backend_o3_merge_blocks_linear.cfg.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.to_cmm.cmx.dump
       backend_o3_merge_blocks_linear.to_cmm.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.to_cmm_reaper.cmx.dump
       backend_o3_merge_blocks_linear.to_cmm_reaper.cmx.dump)
-     (run %{exe:tools/fdo_annotations.exe} check
+     (run %{exe:tools/fdo_annotations.exe} compare-sets
       backend_o3_merge_blocks_cmm.simplify.cmx.dump
       backend_o3_merge_blocks_linear.simplify.cmx.dump))))))
 

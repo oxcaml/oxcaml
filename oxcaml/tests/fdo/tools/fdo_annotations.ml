@@ -13,15 +13,7 @@
 
    - [compare-sets <dump a> <dump b>] prints the counters in the annotations of
    only one of the dumps, which can also be Cmm dumps (as written with
-   [-fdo-counters -dcmm]).
-
-   - [dropped <dump>] prints the dropped counters of the dump (as written with
-   [-dfdo-dropped-counters]).
-
-   - [check <dump a> <dump b>] prints the counters of [dump a] that are neither
-   in [dump b] nor dropped in it, then those of [dump b] that are not in [dump
-   a]: both lists are empty when a compilation loses no counter, apart from
-   those of code removed as unreachable (see [Fdo_dropped_counters]). *)
+   [-fdo-counters -dcmm]). *)
 
 (* CR yusumez: This is done to not dump the entire fexpr. I still find this a
    bit sad. *)
@@ -281,39 +273,13 @@ let compare_sets a b =
   print_lines ("only in " ^ a ^ ":") (only_in ca cb);
   print_lines ("only in " ^ b ^ ":") (only_in cb ca)
 
-(* The lines of the dropped counters, [<reason>: <counter>], which are the last
-   thing a compilation dumps. *)
-let dropped_lines file =
-  let header = "*** FDO dropped counters" in
-  let rec after_header = function
-    | [] -> []
-    | line :: lines ->
-      if String.equal line header then lines else after_header lines
-  in
-  In_channel.with_open_text file In_channel.input_lines |> after_header
-
-let dropped file = dropped_lines file |> print_lines ("dropped in " ^ file ^ ":")
-
-let check a b =
-  let ca = counters a and cb = counters b in
-  let dropped =
-    dropped_lines b
-    |> List.filter_map (fun line ->
-        Option.map
-          (fun i -> String.sub line (i + 2) (String.length line - i - 2))
-          (String.index_opt line ':'))
-  in
-  print_lines ("lost from " ^ a ^ ":") (only_in (only_in ca cb) dropped);
-  print_lines ("added in " ^ b ^ ":") (only_in cb ca)
-
 let () =
   match Sys.argv with
   | [| _; "list"; file |] -> list file
   | [| _; "compare-entries"; a; b |] -> compare_entries a b
   | [| _; "compare-counters"; a; b |] -> compare_counters a b
   | [| _; "compare-sets"; a; b |] -> compare_sets a b
-  | [| _; "check"; a; b |] -> check a b
   | _ ->
     failwith
-      "usage: fdo_annotations ((list | dropped) <dump> | (compare-entries | \
-       compare-counters | compare-sets | check) <dump a> <dump b>)"
+      "usage: fdo_annotations (list <dump> | (compare-entries | \
+       compare-counters | compare-sets) <dump a> <dump b>)"

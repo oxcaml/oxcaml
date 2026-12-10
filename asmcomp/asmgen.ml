@@ -765,11 +765,6 @@ let compile_unit unix ~output_prefix ~asm_filename ~keep_asm ~obj_filename
       Misc.try_finally
         (fun () ->
           gen ();
-          if !Oxcaml_flags.dump_fdo_dropped_counters
-          then
-            Format.fprintf ppf_dump "%s@.%a" Fdo_dropped_counters.dump_title
-              Fdo_dropped_counters.print
-              (Fdo_dropped_counters.registered ());
           Zero_alloc_checker.record_unit_info ppf_dump;
           Compiler_hooks.execute Compiler_hooks.Check_allocations
             Zero_alloc_checker.iter_witnesses;

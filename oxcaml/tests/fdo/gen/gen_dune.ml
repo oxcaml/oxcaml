@@ -46,7 +46,6 @@ let dump_file cmx = String.map (function '/' -> '.' | c -> c) cmx ^ ".dump"
 
 type step =
   | Annotations of string list  (** A command of [tools/fdo_annotations.exe]. *)
-  | Cat of string
 
 (** Where a test runs. *)
 type platform =
@@ -203,7 +202,6 @@ let stanzas = function
     let step = function
       | Annotations args ->
         field "run" (atoms ("%{exe:tools/fdo_annotations.exe}" :: args))
-      | Cat file -> field "run" (atoms ["cat"; file])
     in
     let steps =
       match List.map step steps with
@@ -229,11 +227,7 @@ let dumps ?(platform = Any) ?(ci_flags = false) name compiles steps =
 
 let list file = Annotations ["list"; file]
 
-let dropped file = Annotations ["dropped"; file]
-
 let compare_sets a b = Annotations ["compare-sets"; a; b]
-
-let check a b = Annotations ["check"; a; b]
 
 (* Compiles [source] with the fexpr dump after [pass], whose annotations
    [fdo_annotations.exe] reads. [flags] come first, [dumps] last. *)
@@ -306,13 +300,9 @@ let tests =
     dumps "instrumentation" ~ci_flags:true
       [fexpr ~pass:"raw" "instrumentation.ml"]
       [list "instrumentation.raw.fl"];
-    (* Compilation stops after the middle end, so that only its dropped counters
-       are listed. *)
     dumps "simplify"
-      [ fexpr ~pass:"simplify"
-          ~dumps:["-dfdo-dropped-counters"; "-stop-after"; "middle_end"]
-          "simplify.ml" ]
-      [list "simplify.simplify.fl"; Cat "simplify.cmx.dump"];
+      [fexpr ~pass:"simplify" "simplify.ml"]
+      [list "simplify.simplify.fl"];
     (* The same source at -O3 with the reaper, in a directory of its own so that
        the module keeps its name: the reaper and To_cmm keep the counters that
        Simplify leaves. Without local value slots, which CI may enable by
@@ -341,24 +331,20 @@ let tests =
     dumps "to_cmm_reaper"
       [ fexpr
           ~flags:["-O3"; "-flambda2-reaper"]
-          ~pass:"reaper"
-          ~dumps:["-dcmm"; "-dfdo-dropped-counters"]
-          "to_cmm_reaper.ml" ]
+          ~pass:"reaper" ~dumps:["-dcmm"] "to_cmm_reaper.ml" ]
       [ compare_sets "to_cmm_reaper.reaper.fl" "to_cmm_reaper.cmx.dump";
-        list "to_cmm_reaper.cmx.dump";
-        dropped "to_cmm_reaper.cmx.dump" ];
+        list "to_cmm_reaper.cmx.dump" ];
     (* Only x86-64 Linux has optimized probes: elsewhere a probe is a
        conditional call of its handler, with counters of its own. *)
     dumps "to_cmm_probe" ~platform:Linux_amd64
-      [ compile ~dump:true
-          ["-fdo-counters"; "-dcmm"; "-dfdo-dropped-counters"]
-          "to_cmm_probe.ml" ]
-      [list "to_cmm_probe.cmx.dump"; dropped "to_cmm_probe.cmx.dump"];
-    (* End to end through the backend and the emission of the metadata, at the
-       default level and at -O3, with the SSA pipeline and with the merging of
-       identical blocks, and with the flags of CI. -use-ssa also checks, by
-       -ssa-validate, that the Cfg converted from SSA has the counters of the
-       one selected from Cmm, on the same edges and calls. *)
+      [compile ~dump:true ["-fdo-counters"; "-dcmm"] "to_cmm_probe.ml"]
+      [list "to_cmm_probe.cmx.dump"];
+    (* The counters that the backend loses (or adds), from Cmm to Linear, end to
+       end through the backend and the emission of the metadata, at the default
+       level and at -O3, with the SSA pipeline and with the merging of identical
+       blocks, and with the flags of CI. -use-ssa also checks, by -ssa-validate,
+       that the Cfg converted from SSA has the counters of the one selected from
+       Cmm, on the same edges and calls. *)
     pipeline "backend" ~ci_flags:true
       ~configs:
         [ "", ["-fdo-metadata"];
@@ -367,9 +353,8 @@ let tests =
           "_o3_merge_blocks", ["-O3"; "-cfg-merge-blocks"; "-fdo-metadata"] ]
       ~sources:
         ["linear.ml"; "cfg.ml"; "to_cmm.ml"; "to_cmm_reaper.ml"; "simplify.ml"]
-      ~stages:
-        ["cmm", ["-dcmm"]; "linear", ["-dlinear"; "-dfdo-dropped-counters"]]
-      (fun ~dump _ -> [check (dump "cmm") (dump "linear")]);
+      ~stages:["cmm", ["-dcmm"]; "linear", ["-dlinear"]]
+      (fun ~dump _ -> [compare_sets (dump "cmm") (dump "linear")]);
     Codegen
       { sources =
           [ "body_hash.ml";
