@@ -53,6 +53,15 @@ let pretty_const c = match c with
   Printf.sprintf "%sL" (Misc.format_as_unboxed_literal (Int64.to_string i))
 | Const_unboxed_nativeint i ->
   Printf.sprintf "%sn" (Misc.format_as_unboxed_literal (Targetint.to_string i))
+| Const_untagged_uint8 i ->
+  Printf.sprintf "%d" (Numbers.Uint8.to_int (Numbers.Uint8.of_int8_wrapping i))
+| Const_untagged_uint16 i ->
+  Printf.sprintf "%d"
+    (Numbers.Uint16.to_int (Numbers.Uint16.of_int16_wrapping i))
+| Const_unboxed_uint32 i -> Printf.sprintf "%lu" i
+| Const_unboxed_uint64 i -> Printf.sprintf "%Lu" i
+| Const_unboxed_unativeint i ->
+  Printf.sprintf "%Lu" (Targetint.unsigned_to_int64 i)
 
 let bool ppf = function
   | false -> fprintf ppf "false"
