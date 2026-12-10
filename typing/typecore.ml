@@ -14734,7 +14734,8 @@ let report_error ~loc env =
         Style.inline_code ty
   | Unsigned_literal ty ->
       Location.errorf ~loc
-        "Found signed literal, but expected a literal of type %s." ty
+        "Found signed literal, but expected a literal of type %a."
+        Style.inline_code ty
   | Unknown_literal (n, m) ->
       let pp_lit ppf (n,m) = fprintf ppf "%s%c" n m in
       Location.errorf ~loc "Unknown modifier %a for literal %a"
