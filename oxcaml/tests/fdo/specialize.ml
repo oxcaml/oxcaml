@@ -6,7 +6,7 @@
    stay apart for their layouts to differ.
 
    The call graph has the real calls ([run] to [count], [count] to [tally]); the
-   entries of the calls inlined out ([classify] and [bump]) are dropped. *)
+   entries of the calls inlined out ([classify] and [bump]) are lost. *)
 
 external trace : append:bool -> string -> (unit -> 'a) -> 'a
   = "caml_singlestep_trace"
@@ -25,7 +25,7 @@ let[@inline] classify (limit : int) x =
   then 2
   else 3
 
-(* [bump] is inlined away (its entry counter is dropped); [tally] remains a real
+(* [bump] is inlined away (its entry counter is lost); [tally] remains a real
    call recorded in the call graph. *)
 let[@inline] bump r = r := !r + 1
 

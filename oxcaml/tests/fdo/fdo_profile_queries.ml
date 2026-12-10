@@ -47,7 +47,7 @@ let profile () =
   P.Writer.add w ~static:(C.hash entry) ~dynamic:(C.hash c2) ~count:100L;
   P.Writer.add w ~static:(C.hash branch) ~dynamic:(C.hash c2) ~count:100L;
   (* 900 executions of the copy of [g] inlined at [c1], whose entry counter is
-     dropped. *)
+     lost. *)
   P.Writer.add w
     ~static:(C.hash (C.inline branch ~at:c1))
     ~dynamic:[] ~count:900L;
