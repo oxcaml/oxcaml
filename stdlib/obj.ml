@@ -251,8 +251,8 @@ end
 module Uniform_or_mixed = struct
   type obj_t = t
 
-  (* In native code, the raw reserved header bits, which is either 0 if the
-     block is uniform or n+1 if the block has a scannable prefix of length n.
+  (* In native code, either 0 if the block is uniform or n+1 if the block is
+     mixed and has n scanned fields before its first unscanned field.
      In bytecode, this will be size+1 for "faux mixed blocks" representing
      mixed records, and otherwise 0.
    *)

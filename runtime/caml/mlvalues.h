@@ -205,11 +205,8 @@ bits  31    10 9     8 7   0
 
 For 64-bit architectures, see header_bits.h.
 
-The reserved bits currently hold the mixed-block scannable-prefix
-encoding (see below). They are being re-divided into the
-format/repeat/scan-mask fields of the interleaved-block design,
-defined in header_bits.h; the field macros exist (below) but nothing
-uses them yet.
+The reserved bits hold the format, repeat and scan mask fields of a
+mixed block (see below). They are defined in header_bits.h.
 
 */
 
