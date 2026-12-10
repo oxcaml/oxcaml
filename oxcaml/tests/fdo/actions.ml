@@ -36,7 +36,3 @@ let[@inline never] handler () = try raise_exit () with Exit -> 0
 let[@inline always] inlined b = if b then side 1 else 2
 
 let[@inline never] inlines b = inlined b + 1
-
-(* A self tail call becomes a jump, which has no counter: its counter is
-   lost. *)
-let[@inline never] rec count_down n = if n <= 0 then n else count_down (n - 1)

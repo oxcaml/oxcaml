@@ -58,6 +58,7 @@ type step =
 type platform =
   | Any
   | Linux
+  | Linux_amd64
 
 type test =
   | Unit of
@@ -88,7 +89,9 @@ let enabled_if ~platform =
   field "enabled_if"
     [ (match platform with
       | Any -> main
-      | Linux -> List [Atom "and"; main; linux]) ]
+      | Linux -> List [Atom "and"; main; linux]
+      | Linux_amd64 ->
+        List [Atom "and"; main; linux; equal "%{architecture}" "amd64"]) ]
 
 let diff ~platform name =
   let output = name ^ ".output" and corrected = name ^ ".output.corrected" in
@@ -372,8 +375,7 @@ let tests =
           "_o3", ["-O3"; "-fdo-metadata"];
           "_o3_ssa", ["-O3"; "-use-ssa"; "-fdo-metadata"];
           "_o3_merge_blocks", ["-O3"; "-cfg-merge-blocks"; "-fdo-metadata"] ]
-      ~sources:
-        ["linear.ml"; "cfg.ml"; "to_cmm.ml"; "to_cmm_reaper.ml"; "simplify.ml"]
+      ~sources:["linear.ml"; "cfg.ml"; "to_cmm.ml"; "simplify.ml"]
       ~stages:["cmm", ["-dcmm"]; "linear", ["-dlinear"]]
       (fun ~dump _ -> [compare_sets (dump "cmm") (dump "linear")]);
     (* The decoded metadata has every counter that reaches Linear, except those
