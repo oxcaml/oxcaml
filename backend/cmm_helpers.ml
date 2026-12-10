@@ -5383,6 +5383,8 @@ let unary op ~dbg x = Cop (op, [x], dbg)
 
 let binary op ~dbg x y = Cop (op, [x; y], dbg)
 
+let value_as_int = unary (Creinterpret_cast Int64_of_value)
+
 let int64_as_float = unary (Creinterpret_cast Float_of_int64)
 
 let float_as_int64 = unary (Creinterpret_cast Int64_of_float)

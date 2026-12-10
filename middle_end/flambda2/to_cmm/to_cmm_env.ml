@@ -178,6 +178,8 @@ type t =
     (* All continuations that act as exception handlers. *)
     vars_extra : extra_info Variable.Map.t;
     (* Extra information associated with Flambda variables. *)
+    is_int_tests : Variable.t Variable.Map.t;
+    tagged_immediates : Debuginfo.t Variable.Map.t;
     vars : (Cmm.expression * free_vars) Variable.Map.t;
     (* Cmm expressions (of the form [Cvar ...]) for all bound variables in
        scope. *)
@@ -297,6 +299,8 @@ let create offsets functions_info ~trans_prim ~return_continuation
     bindings = Variable.Map.empty;
     inline_once_aliases = Variable.Map.empty;
     vars_extra = Variable.Map.empty;
+    is_int_tests = Variable.Map.empty;
+    tagged_immediates = Variable.Map.empty;
     vars = Variable.Map.empty;
     conts;
     exn_handlers = Continuation.Set.singleton exn_continuation;
@@ -406,6 +410,36 @@ let resolve_alias env var =
   match Variable.Map.find var env.inline_once_aliases with
   | exception Not_found -> var
   | v -> v
+
+let variable_of_simple env simple =
+  Option.map (fun (var, _) -> resolve_alias env var) (Simple.must_be_var simple)
+
+let is_int_test env simple =
+  Option.bind (variable_of_simple env simple) (fun var ->
+      Variable.Map.find_opt var env.is_int_tests)
+
+let record_is_int_test env ~result prim =
+  let tested =
+    match[@warning "-4"] (prim : P.t) with
+    | Unary (Is_int _, arg) -> variable_of_simple env arg
+    | Unary ((Tag_immediate | Untag_immediate), arg) -> is_int_test env arg
+    | _ -> None
+  in
+  match tested with
+  | None -> env
+  | Some var ->
+    { env with is_int_tests = Variable.Map.add result var env.is_int_tests }
+
+let refine_switch_arm env ~scrutinee ~discriminant ~dbg =
+  if Target_ocaml_int.equal discriminant (Target_ocaml_int.one Sixty_four)
+  then
+    match is_int_test env scrutinee with
+    | None -> env
+    | Some var ->
+      { env with
+        tagged_immediates = Variable.Map.add var dbg env.tagged_immediates
+      }
+  else env
 
 let add_symbol_init env var expr =
   let symbol_inits =
@@ -990,8 +1024,8 @@ let can_substitute ?consider_inlining_effectful_expressions env var binding =
     can_substitute_wrt_effects ?consider_inlining_effectful_expressions env var
       binding
 
-let inline_variable ?consider_inlining_effectful_expressions env res var =
-  let var = resolve_alias env var in
+let inline_resolved_variable ?consider_inlining_effectful_expressions env res
+    var =
   match Variable.Map.find var env.bindings with
   | exception Not_found -> (
     (* this happens for continuation parameters and bindings that have been
@@ -1029,6 +1063,19 @@ let inline_variable ?consider_inlining_effectful_expressions env res var =
       | Possible env ->
         let env = remove_binding env var in
         will_inline_simple env res binding))
+
+let inline_variable ?consider_inlining_effectful_expressions env res var =
+  let var = resolve_alias env var in
+  let result =
+    inline_resolved_variable ?consider_inlining_effectful_expressions env res
+      var
+  in
+  match Variable.Map.find_opt var env.tagged_immediates with
+  | None -> result
+  | Some dbg ->
+    { result with
+      expr = { result.expr with cmm = C.value_as_int ~dbg result.expr.cmm }
+    }
 
 let find_pure_bound_cmm_expr env var =
   let var = resolve_alias env var in
