@@ -543,10 +543,10 @@ OCaml blocks. These differences are present to accommodate the garbage collector
 which must scan the fields with layout `value`, but not the fields containing
 unboxed types.
 
-To enable this, the header word of mixed blocks remembers how many elements of
-the block are values, with a maximum of 254. The compiler _reorders_ the fields
-of your block so that all the values are first, and the GC knows to stop
-scanning after it has seen that number of fields.
+To enable this, the header word of a mixed block records which words of the
+block are values. The GC scans those words and skips the others. The compiler
+stores the fields of your block in the order in which you declare them: values
+and unboxed types can be interleaved in any way.
 
 For example, consider this record type:
 ```ocaml
@@ -559,25 +559,38 @@ type t =
 ```
 
 The compiler will represent this type with a block where the fields are in the
-order `x`, `z`, `w`, `y`.
+order `w`, `x`, `y`, `z`. The header records that `x` and `z` are values, and
+that `w` and `y` are not. Immediates count as values for this purpose.
 
-The reordering is invisible to source-level OCaml programs that don't use unsafe
-features, but can be relevant when writing C bindings or OCaml code that depends
-on the runtime representation of values. It is stable in the sense that it never
-changes the relative order of two values, or of two non-values.  Immediates
-count as values for this purpose (they are always moved to the prefix).
+The header has a mask with one bit for each of the first 16 words of the block.
+It can also say that the last few bits of the mask (at most 15) repeat, to
+describe the rest of a longer block. So the header can describe any block of up
+to 16 words, and any longer block whose words after the first 16 follow such a
+repeating pattern: for example, a block whose words from the sixteenth onwards
+are all values, or are all `float#`s.
+
+If the header cannot describe a block, the compiler adds a _layout word_ to the
+block, before the first field. The layout word refers to a description of the
+block which the compiler emits as static data. The first field of such a block
+is its second word.
+
+The layout word is invisible to source-level OCaml programs that don't use
+unsafe features, but is relevant when writing C bindings or OCaml code that
+depends on the runtime representation of values. `Obj.size` does not count the
+layout word, and `Obj.field` skips it. In C, `Wosize_val` does count it, and
+`Field(v, 0)` is the layout word.
 
 There is a special case for records (but not modules) that consist solely of
 `float` and
 `float#` fields. The "flat float record optimization" applies to any such
 record&mdash;all of the fields are stored flat, even the `float` ones that will
-require boxing upon projection. The fields are also not reordered. This special
+require boxing upon projection. This special
 case exists to provide a better migration story for all-`float` records to which
 the flat float record optimization currently applies.
 
 Blocks may contain unboxed products, in which case the products are "flattened"
-to become individual fields of the block, and reordered to accommodate the mixed
-block representation.  For example, consider this record type:
+to become individual fields of the block, in the same order.  For example,
+consider this record type:
 
 ```ocaml
 type t =
@@ -585,8 +598,8 @@ type t =
     b : #(w:float# * #(x:string * y:int64_u) * z:(int * int));
     c : bool }
 ```
-This is represented as a block with six fields, and the fields appear the order
-`x`, `z`, `c`, `a`, `w`, `y`.
+This is represented as a block with six fields, and the fields appear in the
+order `a`, `w`, `x`, `y`, `z`, `c`.
 
 ## Generic operations aren't supported
 
@@ -626,7 +639,7 @@ To ensure that your C code will need to be updated when the layout changes, use
 the `Assert_mixed_block_layout_v#` family of macros. For example,
 
 ```
-Assert_mixed_block_layout_v7;
+Assert_mixed_block_layout_v8;
 ```
 
 Write the above in statement context, i.e. either at the top-level of a file or
@@ -638,7 +651,7 @@ Users who write OCaml code that depends on the layout of mixed blocks (via
 `Obj.magic` or similar) should instead include a reference in the relevant
 modules to `Stdlib_upstream_compatible.mixed_block_layout_v#`. For example:
 ```
-let _ = Stdlib_upstream_compatible.mixed_block_layout_v3
+let _ = Stdlib_upstream_compatible.mixed_block_layout_v8
 ```
 
 ### Example
@@ -656,7 +669,7 @@ type t =
 Here is the recommend way to access fields:
 
 ```c
-Assert_mixed_block_layout_v7;
+Assert_mixed_block_layout_v8;
 #define Foo_t_x(foo) (*(int32_t*)&Field(foo, 0))
 #define Foo_t_y(foo) (*(int32_t*)&Field(foo, 1))
 ```
@@ -686,3 +699,6 @@ Version history:
 - `v7`: all-void variant constructors without
   `[@immediate_all_void_constructor]` are now blocks rather than tagged
   immediates.
+- `v8`: fields are now stored in declaration order, not reordered; the header
+  records which words are values, and a block may start with a layout word;
+  block indices to mixed products are now plain byte offsets.

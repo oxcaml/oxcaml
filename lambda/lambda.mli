@@ -1420,7 +1420,7 @@ val is_uniform_block_shape : block_shape -> bool
 
 (* Returns [None] if contains all values (including products of values
    and void), returns the [mixed_block_shape] if it has at least one
-   non-value. Errors if there's a splice variable *)
+   flat element. Errors if there's a splice variable *)
 val mixed_block_of_block_shape : block_shape -> mixed_block_shape option
 
 (** In bytecode, a block whose only field is an unboxed product, like

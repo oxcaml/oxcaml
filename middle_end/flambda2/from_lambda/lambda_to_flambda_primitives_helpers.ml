@@ -514,13 +514,12 @@ let mixed_block_access_field_kind
     P.Mixed_block_access_field_kind.t =
   match elt with
   | Value value_kind ->
-    Value_prefix (block_access_field_kind_of_value_kind value_kind)
+    Value_field (block_access_field_kind_of_value_kind value_kind)
   | ( Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
     | Vec512 | Mask | Word | Untagged_immediate ) as mixed_block_element ->
-    Flat_suffix
-      (K.Flat_suffix_element.from_singleton_mixed_block_element
-         mixed_block_element)
-  | Float_boxed _ -> Flat_suffix K.Flat_suffix_element.naked_float
+    Flat_field
+      (K.Flat_element.from_singleton_mixed_block_element mixed_block_element)
+  | Float_boxed _ -> Flat_field K.Flat_element.naked_float
 
 let block_access_kind_of_mixed_field_element
     ~(kind_shape : K.Scannable_block_shape.t) ~tag ~size
@@ -529,8 +528,8 @@ let block_access_kind_of_mixed_field_element
   match kind_shape with
   | Value_only -> (
     match mixed_block_access_field_kind elt with
-    | Value_prefix field_kind -> Values { tag; size; field_kind }
-    | Flat_suffix _ ->
+    | Value_field field_kind -> Values { tag; size; field_kind }
+    | Flat_field _ ->
       Misc.fatal_error
         "block_access_kind_of_mixed_field_element: flat element in uniform \
          shape")

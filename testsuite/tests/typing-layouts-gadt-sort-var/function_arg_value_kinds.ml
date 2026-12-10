@@ -172,7 +172,7 @@ val n : 'a rep * 'a -> int = <fun>
 (* Sound: the disagreeing component is a mixed block whose scannable field is
    [int] (an immediate) in one branch and [string] (a pointer) in the other.
    Both are scannable, so the join keeps the mixed shape -- including its
-   [float#] flat suffix -- and widens only that scannable slot. *)
+   flat [float#] field -- and widens only that scannable slot. *)
 type im = { vi : int; d : float# }
 type sm = { vs : string; e : float# }
 type _ rep2 = RI : im rep2 | RS : sm rep2
@@ -204,7 +204,7 @@ type _ rep2 = RI : im rep2 | RS : sm rep2
 val mixed : 'a rep2 * 'a -> int = <fun>
 |}]
 
-(* Sound: for two mixed blocks whose flat suffixes disagree ([float#] versus
+(* Sound: for two mixed blocks whose flat fields disagree ([float#] versus
    [float32_u]), the join preserves the fact that the tag is [0], but marks the
    constructor shape as undetermined. *)
 type fa = { fx : int; fd : float# }

@@ -163,8 +163,8 @@ type ('a : bits8) t5_7 = A of int
 type ('a : bits8) t5_8 = A of 'a
 |}]
 
-(* No mixed block restriction: the compiler reorders the block for you, moving
-   the unboxed type to the flat suffix. *)
+(* No mixed block restriction: a block can store an unboxed type before a
+   value. *)
 type 'a t_reordered = A of t_bits8 * 'a
 
 [%%expect{|

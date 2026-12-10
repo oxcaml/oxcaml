@@ -111,7 +111,7 @@ let block_access_field_kind =
     default ~def:P.Block_access_field_kind.Any_value
     @@ constructor_flag ["imm", P.Block_access_field_kind.Immediate])
 
-let flat_suffix_element =
+let flat_element =
   D.constructor_flag
     K.
       [ "float", Naked_float;
@@ -185,11 +185,11 @@ let block_access_kind =
   let size = or_unknown @@ labeled "size" target_ocaml_int in
   let|= mixed_field_kind =
     let open P.Mixed_block_access_field_kind in
-    let| value_k = block_access_field_kind, fun _ bak -> Value_prefix bak in
-    let| suffix_k = flat_suffix_element, fun _ fse -> Flat_suffix fse in
+    let| value_k = block_access_field_kind, fun _ bak -> Value_field bak in
+    let| flat_k = flat_element, fun _ flat -> Flat_field flat in
     return_either (function
-      | Value_prefix bak -> value_k bak
-      | Flat_suffix fse -> suffix_k fse)
+      | Value_field bak -> value_k bak
+      | Flat_field flat -> flat_k flat)
   in
   patterns
   @@

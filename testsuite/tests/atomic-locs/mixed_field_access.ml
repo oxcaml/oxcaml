@@ -15,11 +15,11 @@ module Int64_u = struct
 end
 
 module Mixed_record = struct
-  (* the value field comes first, so flambda2 reordering is a noop *)
+  (* the value field comes first *)
   type t = { mutable atomic : int [@atomic]; mutable nonatomic : int64_u }
 
   let () =
-    Printf.printf "== Mixed record (no reordering) ==\n";
+    Printf.printf "== Mixed record (value field first) ==\n";
     let t = { atomic = 42; nonatomic = #13L } in
     Printf.printf "t.atomic: %d\n" t.atomic;
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
@@ -33,12 +33,12 @@ module Mixed_record = struct
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
 end
 
-module Mixed_record_reorder = struct
-  (* flambda2 will reorder so [atomic] comes before [nonatomic] *)
+module Mixed_record_flat_first = struct
+  (* the flat field comes first *)
   type t = { mutable nonatomic : int64_u; mutable atomic : int [@atomic] }
 
   let () =
-    Printf.printf "== Mixed record (reordering) ==\n";
+    Printf.printf "== Mixed record (flat field first) ==\n";
     let t = { atomic = 42; nonatomic = #13L } in
     Printf.printf "t.atomic: %d\n" t.atomic;
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
@@ -57,7 +57,7 @@ module Mixed_inline_record = struct
   type t = A of { mutable atomic : int [@atomic]; mutable nonatomic : int64_u }
 
   let () =
-    Printf.printf "== Mixed inline record (no reordering) ==\n";
+    Printf.printf "== Mixed inline record (value field first) ==\n";
     let (A t) = A { atomic = 42; nonatomic = #13L } in
     Printf.printf "t.atomic: %d\n" t.atomic;
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
@@ -71,11 +71,11 @@ module Mixed_inline_record = struct
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
 end
 
-module Mixed_inline_record_reorder = struct
+module Mixed_inline_record_flat_first = struct
   type t = A of { mutable nonatomic : int64_u; mutable atomic : int [@atomic] }
 
   let () =
-    Printf.printf "== Mixed inline record (reordering) ==\n";
+    Printf.printf "== Mixed inline record (flat field first) ==\n";
     let (A t) = A { atomic = 42; nonatomic = #13L } in
     Printf.printf "t.atomic: %d\n" t.atomic;
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
@@ -94,7 +94,7 @@ module Mixed_record_nonimmediate = struct
   type t = { mutable atomic : string [@atomic]; mutable nonatomic : int64_u }
 
   let () =
-    Printf.printf "== Mixed record with non-immediate (no reordering) ==\n";
+    Printf.printf "== Mixed record with non-immediate (value field first) ==\n";
     let t = { atomic = "hello"; nonatomic = #13L } in
     Printf.printf "t.atomic: %s\n" t.atomic;
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
@@ -108,11 +108,11 @@ module Mixed_record_nonimmediate = struct
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
 end
 
-module Mixed_record_nonimmediate_reorder = struct
+module Mixed_record_nonimmediate_flat_first = struct
   type t = { mutable nonatomic : int64_u; mutable atomic : string [@atomic]; }
 
   let () =
-    Printf.printf "== Mixed record with non-immediate (reordering) ==\n";
+    Printf.printf "== Mixed record with non-immediate (flat field first) ==\n";
     let t = { atomic = "hello"; nonatomic = #13L } in
     Printf.printf "t.atomic: %s\n" t.atomic;
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);
@@ -127,7 +127,7 @@ module Mixed_record_nonimmediate_reorder = struct
 end
 
 module Mixed_record_sandwich = struct
-  (* a non-value field sandwiched between two atomic value fields *)
+  (* a flat field sandwiched between two atomic value fields *)
   type t =
     { mutable atomic1 : int [@atomic];
       mutable nonatomic : int64_u;
@@ -135,7 +135,7 @@ module Mixed_record_sandwich = struct
     }
 
   let () =
-    Printf.printf "== Mixed record (sandwiched non-value field) ==\n";
+    Printf.printf "== Mixed record (sandwiched flat field) ==\n";
     let t = { atomic1 = 42; nonatomic = #13L; atomic2 = "hello" } in
     Printf.printf "t.atomic1: %d\n" t.atomic1;
     Printf.printf "t.nonatomic: %Ld\n" (Int64_u.to_int64 t.nonatomic);

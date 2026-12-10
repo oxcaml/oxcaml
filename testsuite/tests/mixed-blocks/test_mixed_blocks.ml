@@ -277,7 +277,7 @@ let test_opt () =
 let () = test_opt ()
 
 (********************************************************************************)
-(* Test 6: regression test: why we don't put immediates in the scannable suffix *)
+(* Test 6: regression test: why we don't treat immediates as flat fields *)
 
 module Inner_disagrees_with_outer : sig
   type u

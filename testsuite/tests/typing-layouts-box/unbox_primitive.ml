@@ -139,8 +139,8 @@ let () =
 |}]
 
 (* Unboxed products. The box is laid out like a record with one field per
-   component, with values moved to a prefix and flat data to a suffix, so
-   unboxing must undo that permutation. *)
+   component, in the order of the components. Values and flat data can be
+   interleaved. *)
 
 (* Unboxed tuples of values only *)
 

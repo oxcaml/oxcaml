@@ -518,33 +518,32 @@ end
 
 module Mixed_block_access_field_kind = struct
   type t =
-    | Value_prefix of Block_access_field_kind.t
-    | Flat_suffix of K.Flat_suffix_element.t
+    | Value_field of Block_access_field_kind.t
+    | Flat_field of K.Flat_element.t
 
   let print ppf t =
     let open! Misc.Sexp in
     match t with
-    | Value_prefix field_kind ->
+    | Value_field field_kind ->
       print ppf
-        [ fmt "Value_prefix";
+        [ fmt "Value_field";
           a "field_kind" field_kind Block_access_field_kind.print ]
-    | Flat_suffix flat_element ->
+    | Flat_field flat_element ->
       print ppf
-        [ fmt "Flat_suffix";
-          a "flat_element" flat_element K.Flat_suffix_element.print ]
+        [fmt "Flat_field"; a "flat_element" flat_element K.Flat_element.print]
 
   let compare t1 t2 =
     match t1, t2 with
-    | Value_prefix field_kind1, Value_prefix field_kind2 ->
+    | Value_field field_kind1, Value_field field_kind2 ->
       Block_access_field_kind.compare field_kind1 field_kind2
-    | Flat_suffix element_kind1, Flat_suffix element_kind2 ->
-      K.Flat_suffix_element.compare element_kind1 element_kind2
-    | Value_prefix _, Flat_suffix _ -> -1
-    | Flat_suffix _, Value_prefix _ -> 1
+    | Flat_field element_kind1, Flat_field element_kind2 ->
+      K.Flat_element.compare element_kind1 element_kind2
+    | Value_field _, Flat_field _ -> -1
+    | Flat_field _, Value_field _ -> 1
 
   let to_element_kind = function
-    | Value_prefix _ -> K.value
-    | Flat_suffix kind -> K.Flat_suffix_element.kind kind
+    | Value_field _ -> K.value
+    | Flat_field kind -> K.Flat_element.kind kind
 end
 
 module Block_access_kind = struct
@@ -592,14 +591,14 @@ module Block_access_kind = struct
   let element_subkind_for_load t =
     match t with
     | Values { field_kind = Any_value; _ }
-    | Mixed { field_kind = Value_prefix Any_value; _ } ->
+    | Mixed { field_kind = Value_field Any_value; _ } ->
       K.With_subkind.any_value
     | Values { field_kind = Immediate; _ }
-    | Mixed { field_kind = Value_prefix Immediate; _ } ->
+    | Mixed { field_kind = Value_field Immediate; _ } ->
       K.With_subkind.tagged_immediate
     | Naked_floats _ -> K.With_subkind.naked_float
-    | Mixed { field_kind = Flat_suffix field_kind; _ } ->
-      K.Flat_suffix_element.to_kind_with_subkind field_kind
+    | Mixed { field_kind = Flat_field field_kind; _ } ->
+      K.Flat_element.to_kind_with_subkind field_kind
 
   let to_block_shape t : K.Block_shape.t =
     match t with
@@ -623,8 +622,8 @@ module Block_access_kind = struct
       let index_int = Target_ocaml_int.to_int_exn index in
       let field_kind : Mixed_block_access_field_kind.t =
         match (K.Mixed_block_shape.fields shape).(index_int) with
-        | None -> Value_prefix (field_kind_of_value_subkind ())
-        | Some flat -> Flat_suffix flat
+        | None -> Value_field (field_kind_of_value_subkind ())
+        | Some flat -> Flat_field flat
       in
       Mixed { tag = Unknown; size = Unknown; field_kind; shape }
 

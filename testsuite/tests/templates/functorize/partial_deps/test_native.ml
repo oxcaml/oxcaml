@@ -339,8 +339,8 @@
 
       [R_impl] is parameterised (by [P]) and its primary block has an
       extra unboxed [filler] field before [greeting], making it a
-      MIXED block whose value fields (including the synthesized R-arg
-      block) are physically reordered ahead of the flat suffix.  When
+      MIXED block: it has a flat field as well as its value fields
+      (which include the synthesized R-arg block).  When
       the bundle runs, [R_impl(P)]'s main block must be projected with
       [mod_field] at [arg_block_idx] — using the block's mixed
       representation ([mb_returned_repr]) — to yield [R_impl]'s arg

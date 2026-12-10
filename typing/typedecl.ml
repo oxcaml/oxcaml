@@ -2168,7 +2168,7 @@ let update_constructor_representation
     env (cd_args : Types.constructor_arguments) arg_jkinds ~loc
     ~is_extension_constructor
   =
-  let flat_suffix =
+  let mixed_shape =
     match cd_args with
     | Cstr_tuple arg_types_and_modes ->
         let arg_reprs =
@@ -2193,7 +2193,7 @@ let update_constructor_representation
              let bad_field = List.nth fields i in
              Unrepresentable_argument_field (Ident.name bad_field.ld_id))
   in
-  match flat_suffix with
+  match mixed_shape with
   | Error e -> Result.Error e
   | Ok `Not_mixed -> Ok Constructor_uniform_value
   | Ok (`Mixed shape) ->

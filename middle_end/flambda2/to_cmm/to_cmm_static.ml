@@ -349,7 +349,7 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
     | Immutable | Immutable_unique -> ()
     | Mutable ->
       (* CR mshinwell: actually we could probably permit updates on the flat
-         suffix even now *)
+         fields even now *)
       Misc.fatal_errorf
         "Symbol %a: the GC does not currently support mutable fields in \
          statically-allocated values"
@@ -391,7 +391,7 @@ let static_const0 env res ~updates (bound_static : Bound_static.Pattern.t)
       | Value_only -> List.map (fun _ -> UK.pointers) fields
       | Mixed_record shape ->
         List.map
-          (fun (field : Flambda_kind.flat_suffix_element option) ->
+          (fun (field : Flambda_kind.flat_element option) ->
             match field with
             | None -> UK.pointers
             | Some Naked_float -> UK.naked_floats

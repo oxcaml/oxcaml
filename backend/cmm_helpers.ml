@@ -2937,7 +2937,7 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~unscannable ~layout args
         in
         match unscannable with
         | Some unscannable when not unscannable.(ofs) -> (
-          (* scanned part of a block *)
+          (* a scannable word *)
           match memory_chunk with
           | Word_int | Word_static_block | Word_val -> ok ()
           | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
@@ -2946,9 +2946,9 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~unscannable ~layout args
           | Twofiftysix_unaligned | Twofiftysix_aligned | Fivetwelve_unaligned
           | Fivetwelve_aligned | Word_mask | Word_code_pointer
           | Word_out_of_heap_data_pointer ->
-            error "a scanned word of a mixed block")
+            error "a scannable word of a mixed block")
         | None | Some _ -> (
-          (* flat part of the block *)
+          (* an unscannable word *)
           match memory_chunk with
           | Word_int | Word_static_block | Word_code_pointer
           | Word_out_of_heap_data_pointer | Word_mask | Thirtytwo_unsigned
@@ -2957,7 +2957,7 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~unscannable ~layout args
           | Fivetwelve_unaligned | Fivetwelve_aligned | Single _ | Byte_unsigned
           | Byte_signed | Sixteen_unsigned | Sixteen_signed ->
             ok ()
-          | Word_val -> error "an unscanned word of a mixed block"))
+          | Word_val -> error "an unscannable word of a mixed block"))
       0 args_memory_chunks
   in
   let block_kind, size =

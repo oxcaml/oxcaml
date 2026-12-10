@@ -10,8 +10,8 @@
  }
 *)
 
-(* This module type does not follow the scannable prefix restriction, but we
-   still allow it *)
+(* This module type does not follow the former scannable prefix restriction.
+   It was always allowed *)
 module type Big_module_type = sig
   val f_0 : float#
   val a_0 : string

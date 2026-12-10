@@ -185,7 +185,7 @@ let is_naked_float t =
 (* Note that the flat elements cannot include tagged immediates, since we don't
    have a global view as to whether they might end up being part of a type
    involving boxed values. *)
-type flat_suffix_element =
+type flat_element =
   | Naked_float
   | Naked_float32
   | Naked_int8
@@ -199,8 +199,8 @@ type flat_suffix_element =
   | Naked_vec512
   | Naked_mask
 
-module Flat_suffix_element0 = struct
-  type t = flat_suffix_element
+module Flat_element0 = struct
+  type t = flat_element
 
   let kind t =
     match t with
@@ -272,8 +272,7 @@ module Mixed_block_shape = struct
   type kind = t
 
   type t =
-    { fields : Flat_suffix_element0.t option array;
-          (* [None] is a value field. *)
+    { fields : Flat_element0.t option array; (* [None] is a value field. *)
       field_kinds : kind array
           (* [field_kinds] is uniquely determined by [fields]. The kinds are the
              thing used during most of Flambda 2, but the [fields] are required
@@ -291,7 +290,7 @@ module Mixed_block_shape = struct
 
   let field_size_in_words = function
     | None -> 1
-    | Some flat -> Flat_suffix_element0.size_in_words flat
+    | Some flat -> Flat_element0.size_in_words flat
 
   let size_in_words t =
     Array.fold_left (fun acc x -> acc + field_size_in_words x) 0 t.fields
@@ -320,12 +319,12 @@ module Mixed_block_shape = struct
   let equal { fields = fields1; field_kinds = _ }
       { fields = fields2; field_kinds = _ } =
     Int.equal (Array.length fields1) (Array.length fields2)
-    && Array.for_all2 (Option.equal Flat_suffix_element0.equal) fields1 fields2
+    && Array.for_all2 (Option.equal Flat_element0.equal) fields1 fields2
 
   let print_field ppf field =
     match field with
     | None -> Format.pp_print_string ppf "Value"
-    | Some flat -> Flat_suffix_element0.print ppf flat
+    | Some flat -> Flat_element0.print ppf flat
 
   let print ppf t =
     Format.fprintf ppf "@[<hov 1>(fields@ %a)@]"
@@ -335,13 +334,13 @@ module Mixed_block_shape = struct
   let compare { fields = fields1; field_kinds = _ }
       { fields = fields2; field_kinds = _ } =
     Misc.Stdlib.Array.compare
-      (Option.compare Flat_suffix_element0.compare)
+      (Option.compare Flat_element0.compare)
       fields1 fields2
 
   let from_fields fields =
     let field_kinds =
       Array.map
-        (function None -> Value | Some flat -> Flat_suffix_element0.kind flat)
+        (function None -> Value | Some flat -> Flat_element0.kind flat)
         fields
     in
     { fields; field_kinds }
@@ -387,7 +386,7 @@ module Scannable_block_shape = struct
           | Value _ -> None
           | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
           | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
-            Some (Flat_suffix_element0.from_singleton_mixed_block_element elt))
+            Some (Flat_element0.from_singleton_mixed_block_element elt))
         (Mixed_block_lambda_shape.flattened_shape shape)
     in
     if Array.for_all Option.is_none fields
@@ -1266,8 +1265,8 @@ module With_subkind = struct
     | Naked_number _ | Region | Rec_info -> false
 end
 
-module Flat_suffix_element = struct
-  include Flat_suffix_element0
+module Flat_element = struct
+  include Flat_element0
 
   let to_kind_with_subkind t =
     match t with

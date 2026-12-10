@@ -199,12 +199,12 @@ let access_kind_and_poison_const machine_width tag shape fields index :
         (* CR vlaviron: we're not trying to infer if this can only be an
            immediate. In most cases it should be fine, as the primitive will get
            simplified away. *)
-        ( P.Mixed_block_access_field_kind.Value_prefix Any_value,
+        ( P.Mixed_block_access_field_kind.Value_field Any_value,
           Const.const_zero machine_width )
       | Some field_kind ->
-        ( P.Mixed_block_access_field_kind.Flat_suffix field_kind,
+        ( P.Mixed_block_access_field_kind.Flat_field field_kind,
           Const.const_poison
-            (K.Flat_suffix_element.kind field_kind)
+            (K.Flat_element.kind field_kind)
             "variant_unboxing_mixed_block_field" )
     in
     let tag = Or_unknown.Known (Option.get (Tag.Scannable.of_tag tag)) in
