@@ -58,6 +58,12 @@ SetThreadDescription(HANDLE hThread, PCWSTR lpThreadDescription);
 #  endif
 #endif
 
+#ifdef __APPLE__
+#include <dispatch/dispatch.h>
+#else
+#include <semaphore.h>
+#endif
+
 #include "caml/misc.h"
 
 #if defined(_WIN32) && !defined(NATIVE_CODE)
@@ -73,12 +79,6 @@ SetThreadDescription(HANDLE hThread, PCWSTR lpThreadDescription);
 
 #include <math.h>
 #include <stdbool.h>
-
-#ifdef __APPLE__
-#include <dispatch/dispatch.h>
-#else
-#include <semaphore.h>
-#endif
 
 #include "caml/alloc.h"
 #include "caml/backtrace.h"
