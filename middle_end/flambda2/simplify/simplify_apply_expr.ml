@@ -112,6 +112,9 @@ let dacc_for_terms_built_from_apply dacc =
 let simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up =
   simplify_expr (dacc_for_terms_built_from_apply dacc) expr ~down_to_up
 
+(* CR-someday yusumez: The FDO counter of the call is lost. The call becomes a
+   back edge to a continuation: keeping its counter would need counters on jumps
+   ([Apply_cont], then [Cexit]). *)
 let simplify_self_tail_call dacc apply self_cont ~down_to_up =
   Simplify_apply_cont_expr.simplify_apply_cont
     (dacc_for_terms_built_from_apply dacc)

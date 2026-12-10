@@ -58,6 +58,19 @@
     numbering (see {!Fdo_counter_identity}). Function entries and module-level
     calls survive edits of function bodies, while interior positions do not. *)
 
+(* CR-someday yusumez: Most lost counters are lost because the branch or call
+   they are on goes away while the code it leads to stays (e.g. a branch whose
+   outcome is known, or an inlined call). A primitive that marks a counter at a
+   point of straight-line code would let it keep a count.
+
+   Each LBR entry is a taken branch and its target, and the code from that
+   target to the next taken branch runs straight through, so the profile counts
+   every address in such a range, not only branches and calls.
+
+   The marker must generate no instruction (only a label in the metadata) and
+   must not stop optimizations, such as merging blocks, or the code would differ
+   from the code without counters. *)
+
 module Position_hash = Fdo_counter_identity.Position_hash
 module Body_hash = Fdo_counter_identity.Body_hash
 module Name = Fdo_counter_identity.Name

@@ -29,23 +29,6 @@ open! Int_replace_polymorphic_compare
 module C = Cfg
 module Dll = Doubly_linked_list
 
-let counters_of_edges_to label successors =
-  List.filter_map
-    (fun (successor : C.successor) ->
-      if Label.equal successor.target label
-      then Some successor.fdo_annotation
-      else None)
-    successors
-  |> Fdo_annotation.union
-
-(* The unconditional jump to [label] replacing the terminator of [block], whose
-   control flow was [from]'s. *)
-let always (block : C.basic_block) ~(from : C.terminator) label :
-    C.terminator C.instruction =
-  Fdo_dropped_counters.register ~reason:Cfg_branch_to_jump
-    (counters_of_edges_to label (C.branch_successors from));
-  { block.terminator with desc = Always label; arg = [||]; res = [||] }
-
 (* Convert simple [Switch] to branches. *)
 
 (* The successor of an int test replacing the arms [first] to [last] of a
@@ -82,7 +65,8 @@ let simplify_switch (block : C.basic_block) (successors : C.successor array) =
   match labels_with_counts with
   | [(l, _)] ->
     (* All labels are the same and equal to l *)
-    block.terminator <- always block ~from:block.terminator.desc l
+    block.terminator
+      <- { block.terminator with desc = Always l; arg = [||]; res = [||] }
   | [(l0, n); (ln, k)] ->
     assert (Label.equal labels.(0) l0);
     assert (Label.equal labels.(n) ln);
@@ -510,7 +494,8 @@ let block_known_values (cfg : Cfg.t) (block : C.basic_block)
     match evaluate_terminator known_values block.terminator with
     | None -> false
     | Some succ ->
-      block.terminator <- always block ~from:block.terminator.desc succ;
+      block.terminator
+        <- { block.terminator with desc = Always succ; arg = [||]; res = [||] };
       true)
   else false
 
@@ -562,7 +547,11 @@ let block (cfg : C.t) (block : C.basic_block) : bool =
       match new_successor with
       | Some succ ->
         block.terminator
-          <- always block ~from:successor_block.terminator.desc succ;
+          <- { block.terminator with
+               desc = Always succ;
+               arg = [||];
+               res = [||]
+             };
         true
       | None -> (
         if
@@ -599,7 +588,8 @@ let block (cfg : C.t) (block : C.basic_block) : bool =
     if Label.Set.cardinal labels = 1
     then (
       let l = Label.Set.min_elt labels in
-      block.terminator <- always block ~from:block.terminator.desc l;
+      block.terminator
+        <- { block.terminator with desc = Always l; arg = [||]; res = [||] };
       false)
     else
       block_known_values cfg block ~is_after_regalloc

@@ -1,10 +1,8 @@
 (* The counters on the edges of the terminators that [Simplify_terminator]
-   rewrites. Each edge of a terminator replaced by a jump has its counters
-   dropped (see [Fdo_dropped_counters]) if the jump takes it, and loses them if
-   the jump makes it untakable. The edges of the integer test replacing a switch
-   have the counters of the arms they cover. Each case prints the terminators
-   before and after, and the counters of the original terminators that are on no
-   edge after, dropped or not. *)
+   rewrites. Each edge of a terminator replaced by a jump loses its counters.
+   The edges of the integer test replacing a switch have the counters of the
+   arms they cover. Each case prints the terminators before and after, and the
+   counters of the original terminators that are on no edge after. *)
 
 let () =
   Env.set_current_unit
@@ -93,13 +91,8 @@ let test name ~after_regalloc blocks =
   let before = edge_counters cfg in
   Format.printf "%s:@.  before:@." name;
   print_terminators cfg;
-  Fdo_dropped_counters.reset ();
   Simplify_terminator.run cfg;
   let after = edge_counters cfg in
-  let dropped =
-    Fdo_dropped_counters.registered ()
-    |> Fdo_dropped_counters.to_list |> List.map fst
-  in
   let removed =
     List.filter
       (fun counter -> not (List.exists (Fdo_counter.equal counter) after))
@@ -107,11 +100,7 @@ let test name ~after_regalloc blocks =
   in
   Format.printf "  after:@.";
   print_terminators cfg;
-  print_counters "dropped" dropped;
-  print_counters "removed, not dropped"
-    (List.filter
-       (fun counter -> not (List.exists (Fdo_counter.equal counter) dropped))
-       removed);
+  print_counters "removed" removed;
   Format.printf "@."
 
 let entry = Label.entry_label
@@ -168,8 +157,8 @@ let () =
            });
       return a ];
   Oxcaml_flags.cfg_value_propagation := true;
-  (* A test whose argument is known becomes a jump. The edge it takes has its
-     counters dropped; the other loses them. *)
+  (* A test whose argument is known becomes a jump: both edges lose their
+     counters. *)
   test "truth test with a known argument" ~after_regalloc:true
     [ block entry
         ~body:[const_int 1n]

@@ -1536,11 +1536,12 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       let loc_res, stack_ofs_res = Proc.loc_results_call (Reg.typv rd) in
       let stack_ofs = Stdlib.Int.max stack_ofs_args stack_ofs_res in
       match call with
-      | Direct { sym = func; callsite_counter }
+      | Direct { sym = func; callsite_counter = _ }
         when String.equal func.sym_name !SU.current_function_name
              && SU.trap_stack_is_empty env ->
-        Fdo_dropped_counters.register ~reason:Cfg_self_tail_call_to_jump
-          (Fdo_annotation.of_list (Option.to_list callsite_counter));
+        (* CR-someday yusumez: The FDO counter of the call is lost. The jump to
+           the tail recursion entry point that replaces it runs once per call:
+           [Tailcall_self] could carry the counter. *)
         let call = Cfg.Tailcall_self { destination = env.SU.tailrec_label } in
         let loc_arg =
           assert (stack_ofs >= 0);

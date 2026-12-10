@@ -38,7 +38,5 @@ cfg_cfg/cfg.cmx.dump:
   branch: "Cfg.compare":0:16665463:3:branch
   call: "Cfg.compare":0:16665463:6:call
   call: "Cfg.compare":0:16665463:7:call
-dropped in cfg_cfg/cfg.cmx.dump:
-  cfg_self_tail_call_to_jump: "Cfg.count_down":0:9e768388:6:call
 only in cfg_cmm/to_cmm.cmx.dump:
 only in cfg_cfg/to_cmm.cmx.dump:

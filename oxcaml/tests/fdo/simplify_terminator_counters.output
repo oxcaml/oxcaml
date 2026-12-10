@@ -3,91 +3,80 @@ switch to a single target:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 100 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 100 fdo_annotation("Test.f":0:00000001:2:branch)
   after:
     1: goto 100
-  dropped: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+  removed: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch
-  removed, not dropped:
 
 switch with two runs:
   before:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 100 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 101 fdo_annotation("Test.f":0:00000001:2:branch); case 3: goto 101 fdo_annotation("Test.f":0:00000001:3:branch); case 4: goto 101 fdo_annotation("Test.f":0:00000001:4:branch)
   after:
     1: if < u 2 goto 100 fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch); if = u 2 goto 101 fdo_annotation("Test.f":0:00000001:2:branch); if > u 2 goto 101 fdo_annotation("Test.f":0:00000001:3:branch "Test.f":0:00000001:4:branch)
-  dropped:
-  removed, not dropped:
+  removed:
 
 switch with a run in the middle:
   before:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 100 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 101 fdo_annotation("Test.f":0:00000001:2:branch); case 3: goto 100 fdo_annotation("Test.f":0:00000001:3:branch)
   after:
     1: if < u 2 goto 100 fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch); if = u 2 goto 101 fdo_annotation("Test.f":0:00000001:2:branch); if > u 2 goto 100 fdo_annotation("Test.f":0:00000001:3:branch)
-  dropped:
-  removed, not dropped:
+  removed:
 
 switch with two single arms first:
   before:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 101 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 102 fdo_annotation("Test.f":0:00000001:2:branch); case 3: goto 102 fdo_annotation("Test.f":0:00000001:3:branch)
   after:
     1: if < u 1 goto 100 fdo_annotation("Test.f":0:00000001:0:branch); if = u 1 goto 101 fdo_annotation("Test.f":0:00000001:1:branch); if > u 1 goto 102 fdo_annotation("Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
-  dropped:
-  removed, not dropped:
+  removed:
 
 switch with three runs:
   before:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 101 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 102 fdo_annotation("Test.f":0:00000001:2:branch); case 3: goto 100 fdo_annotation("Test.f":0:00000001:3:branch)
   after:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 101 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 102 fdo_annotation("Test.f":0:00000001:2:branch); case 3: goto 100 fdo_annotation("Test.f":0:00000001:3:branch)
-  dropped:
-  removed, not dropped:
+  removed:
 
 switch with four runs:
   before:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 101 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 100 fdo_annotation("Test.f":0:00000001:2:branch); case 3: goto 101 fdo_annotation("Test.f":0:00000001:3:branch)
   after:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 101 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 100 fdo_annotation("Test.f":0:00000001:2:branch); case 3: goto 101 fdo_annotation("Test.f":0:00000001:3:branch)
-  dropped:
-  removed, not dropped:
+  removed:
 
 truth test to a single target:
   before:
     1: if true goto 100 fdo_annotation("Test.f":0:00000001:0:branch); else goto 100 fdo_annotation("Test.f":0:00000001:1:branch)
   after:
     1: goto 100
-  dropped: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
-  removed, not dropped:
+  removed: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
 
 int test to a single target:
   before:
     1: if < s 0 goto 100 fdo_annotation("Test.f":0:00000001:0:branch); if = s 0 goto 100 fdo_annotation("Test.f":0:00000001:1:branch); if > s 0 goto 100 fdo_annotation("Test.f":0:00000001:2:branch)
   after:
     1: goto 100
-  dropped: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+  removed: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch
-  removed, not dropped:
 
 float test to a single target:
   before:
     1: if < goto 100 fdo_annotation("Test.f":0:00000001:0:branch); if = goto 100 fdo_annotation("Test.f":0:00000001:1:branch); if > goto 100 fdo_annotation("Test.f":0:00000001:2:branch); else goto 100 fdo_annotation("Test.f":0:00000001:3:branch)
   after:
     1: goto 100
-  dropped: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+  removed: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
-  removed, not dropped:
 
 truth test with a known argument:
   before:
     1: if true goto 100 fdo_annotation("Test.f":0:00000001:0:branch); else goto 101 fdo_annotation("Test.f":0:00000001:1:branch)
   after:
     1: goto 100
-  dropped: "Test.f":0:00000001:0:branch
-  removed, not dropped: "Test.f":0:00000001:1:branch
+  removed: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
 
 switch with a known argument:
   before:
     1: switch; case 0: goto 100 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 101 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 102 fdo_annotation("Test.f":0:00000001:2:branch)
   after:
     1: goto 101
-  dropped: "Test.f":0:00000001:1:branch
-  removed, not dropped: "Test.f":0:00000001:0:branch
+  removed: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch
 
 jump to a known test:
@@ -97,8 +86,7 @@ jump to a known test:
   after:
     1: goto 101
     102: if true goto 100 fdo_annotation("Test.f":0:00000001:0:branch); else goto 101 fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped: "Test.f":0:00000001:1:branch
-  removed, not dropped:
+  removed:
 
 jump to an unknown test:
   before:
@@ -109,6 +97,5 @@ jump to an unknown test:
     1: goto 103
     102: if true goto 100 fdo_annotation("Test.f":0:00000001:0:branch); else goto 101 fdo_annotation("Test.f":0:00000001:1:branch)
     103: if true goto 100 fdo_annotation("Test.f":0:00000001:0:branch); else goto 101 fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
-  removed, not dropped:
+  removed:
 

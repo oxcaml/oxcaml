@@ -2,8 +2,8 @@
    that [Select_utils.terminator_of_test] builds for each condition: each
    outcome has the counters of the branch it goes to ([ifso] has those of arm 1,
    [ifnot] those of arm 2). Then, the Cfg selected from Cmm functions: the
-   counters of the Cmm must be on the edges and calls of the Cfg, or dropped
-   (see [Fdo_dropped_counters]). *)
+   counters of the Cmm must be on the edges and calls of the Cfg, except those
+   of the calls that become jumps. *)
 
 let () =
   Env.set_current_unit
@@ -186,7 +186,6 @@ let test name ?(arg_type = Cmm.typ_int) ~args body =
     }
   in
   let in_cmm = entry_counter :: cmm_counters body in
-  Fdo_dropped_counters.reset ();
   Reg.clear_relocatable_regs ();
   let cfg =
     Cfg_with_layout.cfg
@@ -194,19 +193,12 @@ let test name ?(arg_type = Cmm.typ_int) ~args body =
          fundecl)
   in
   let in_cfg = cfg_counters cfg in
-  let dropped =
-    Fdo_dropped_counters.registered ()
-    |> Fdo_dropped_counters.to_list |> List.map fst
-  in
   Format.printf "%s:@.%a@.  cfg:@." name Printcmm.expression body;
   Format.printf "    entry: %a@." Fdo_annotation.With_body_hash.print
     cfg.fun_fdo_entry_annotation;
   print_cfg_terminators cfg;
-  print_counters "dropped" dropped;
   print_counters "lost"
-    (List.filter
-       (fun counter -> not (mem counter in_cfg || mem counter dropped))
-       in_cmm);
+    (List.filter (fun counter -> not (mem counter in_cfg)) in_cmm);
   print_counters "added"
     (List.filter (fun counter -> not (mem counter in_cmm)) in_cfg);
   Format.printf "@."
@@ -266,7 +258,7 @@ let () =
           apply 1 [g; x],
           dbg )
     | _ -> assert false);
-  (* A self tail call becomes a jump, which drops its counter. *)
+  (* A self tail call becomes a jump, which loses its counter. *)
   test "self tail call" ~args:["x"] (function
     | [x] ->
       Cifthenelse

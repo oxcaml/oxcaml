@@ -537,8 +537,8 @@
  (action
   (diff to_cmm_probe.output to_cmm_probe.output.corrected)))
 
-; The counters in Cfg: none of the Cmm selected is lost, and none is added. A
-; self tail call becomes a jump, whose counter is dropped. The Cfg dumps hold
+; The counters in Cfg: none of the Cmm selected is lost, and none is added,
+; apart from that of a self tail call, which becomes a jump. The Cfg dumps hold
 ; every pass that prints one.
 
 (rule
@@ -571,7 +571,6 @@
      -c
      -fdo-counters
      -dcfg
-     -dfdo-dropped-counters
      -dump-into-file
      -color
      never
@@ -616,7 +615,6 @@
       cfg_cfg/cfg.cmx.dump)
      (run ./fdo_annotations.exe list cfg_cmm/cfg.cmx.dump)
      (run ./fdo_annotations.exe list cfg_cfg/cfg.cmx.dump)
-     (run ./fdo_annotations.exe dropped cfg_cfg/cfg.cmx.dump)
      (run
       ./fdo_annotations.exe
       compare-sets

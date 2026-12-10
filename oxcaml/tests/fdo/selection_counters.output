@@ -73,7 +73,6 @@ if then else:
   cfg:
     entry: ("Test.f":0 body_hash:00000001)
     103: if < s 0 goto 105 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 107 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 107 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   lost:
   added:
 
@@ -83,7 +82,6 @@ float comparison:
   cfg:
     entry: ("Test.f":0 body_hash:00000001)
     111: if < goto 115 fdo_annotation("Test.f":0:00000001:2:branch); if = goto 113 fdo_annotation("Test.f":0:00000001:1:branch); if > goto 113 fdo_annotation("Test.f":0:00000001:1:branch); else goto 113 fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
   lost:
   added:
 
@@ -95,7 +93,6 @@ case 3: fdo_annotation("Test.f":0:00000001:2:branch) 7)
   cfg:
     entry: ("Test.f":0 body_hash:00000001)
     119: switch; case 0: goto 121 fdo_annotation("Test.f":0:00000001:0:branch); case 1: goto 123 fdo_annotation("Test.f":0:00000001:1:branch); case 2: goto 121 fdo_annotation("Test.f":0:00000001:0:branch); case 3: goto 125 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped:
   lost:
   added:
 
@@ -110,7 +107,6 @@ calls:
     129: call "h"  callsite_counter("Test.f":0:00000001:0:call); 
            goto 131
     131: tailcall  callsite_counter("Test.f":0:00000001:1:call)
-  dropped:
   lost:
   added:
 
@@ -125,7 +121,6 @@ tail calls:
     134: if < s 0 goto 136 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 139 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 139 fdo_annotation("Test.f":0:00000001:2:branch)
     136: tailcall "h"  callsite_counter("Test.f":0:00000001:0:call)
     139: tailcall  callsite_counter("Test.f":0:00000001:1:call)
-  dropped:
   lost:
   added:
 
@@ -137,7 +132,6 @@ self tail call:
   cfg:
     entry: ("Test.f":0 body_hash:00000001)
     144: if < s 0 goto 146 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 150 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 150 fdo_annotation("Test.f":0:00000001:2:branch)
-  dropped: "Test.f":0:00000001:0:call
-  lost:
+  lost: "Test.f":0:00000001:0:call
   added:
 

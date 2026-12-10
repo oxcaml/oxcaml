@@ -5,14 +5,9 @@ identical tests:
     101: if true goto 102 fdo_annotation("Test.f":0:00000001:4:branch); else goto 103 fdo_annotation("Test.f":0:00000001:5:branch)
   after:
     1: goto 103
-  dropped:
-    cfg_branch_to_jump: "Test.f":0:00000001:0:branch
-    cfg_branch_to_jump: "Test.f":0:00000001:1:branch
-    cfg_blocks_merged: "Test.f":0:00000001:2:branch
-    cfg_blocks_merged: "Test.f":0:00000001:3:branch
-    cfg_branch_to_jump: "Test.f":0:00000001:4:branch
-    cfg_branch_to_jump: "Test.f":0:00000001:5:branch
-  lost:
+  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+    "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
+    "Test.f":0:00000001:4:branch "Test.f":0:00000001:5:branch
 
 identical calls:
   before:
@@ -25,11 +20,8 @@ identical calls:
     1: goto 101
     101: call "g"  callsite_counter("Test.f":0:00000001:1:call); 
            goto 102
-  dropped:
-    cfg_branch_to_jump: "Test.f":0:00000001:0:branch
-    cfg_branch_to_jump: "Test.f":0:00000001:1:branch
-    cfg_blocks_merged: "Test.f":0:00000001:0:call
-  lost:
+  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
+    "Test.f":0:00000001:0:call
 
 empty block with a single successor:
   before:
@@ -37,10 +29,7 @@ empty block with a single successor:
     100: if true goto 102 fdo_annotation("Test.f":0:00000001:2:branch); else goto 102 fdo_annotation("Test.f":0:00000001:3:branch)
   after:
     1: if true goto 102 fdo_annotation("Test.f":0:00000001:0:branch); else goto 101 fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
-    cfg_branch_to_jump: "Test.f":0:00000001:2:branch
-    cfg_branch_to_jump: "Test.f":0:00000001:3:branch
-  lost:
+  lost: "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
 
 block with a single successor:
   before:
@@ -48,8 +37,5 @@ block with a single successor:
     100: if true goto 102 fdo_annotation("Test.f":0:00000001:2:branch); else goto 102 fdo_annotation("Test.f":0:00000001:3:branch)
   after:
     1: if true goto 100 fdo_annotation("Test.f":0:00000001:0:branch); else goto 101 fdo_annotation("Test.f":0:00000001:1:branch)
-  dropped:
-    cfg_branch_to_jump: "Test.f":0:00000001:2:branch
-    cfg_branch_to_jump: "Test.f":0:00000001:3:branch
-  lost:
+  lost: "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
 

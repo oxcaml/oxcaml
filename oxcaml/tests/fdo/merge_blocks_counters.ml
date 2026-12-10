@@ -1,12 +1,10 @@
 (* The counters of the blocks that are merged. [Cfg_merge_blocks] merges a block
-   into an identical one: the counters of the merged block are dropped (see
-   [Fdo_dropped_counters]), and the block it is merged into counts the
-   executions of both. [Cfg_simplify] bypasses an empty block, or merges a block
-   into its only predecessor, when it has a single successor: the counters of
-   its branch, if it has one, are dropped. Each case prints the terminators
-   before and after, the dropped counters with their reasons, and the counters
-   of the original terminators that are on no edge or call after, dropped or
-   not. *)
+   into an identical one: the counters of the merged block are lost, and the
+   block it is merged into counts the executions of both. [Cfg_simplify]
+   bypasses an empty block, or merges a block into its only predecessor, when it
+   has a single successor: the counters of its branch, if it has one, are lost.
+   Each case prints the terminators before and after, and the counters of the
+   original terminators that are on no edge or call after. *)
 
 let () =
   Env.set_current_unit
@@ -107,23 +105,12 @@ let test name ~run blocks =
   let before = counters cfg in
   Format.printf "%s:@.  before:@." name;
   print_terminators cfg;
-  Fdo_dropped_counters.reset ();
   let cfg = Cfg_with_layout.cfg (run cfg_with_layout) in
   let after = counters cfg in
-  let dropped = Fdo_dropped_counters.registered () in
   Format.printf "  after:@.";
   print_terminators cfg;
-  Format.printf "  dropped:@.";
-  Fdo_dropped_counters.to_list dropped
-  |> List.iter (fun (counter, reason) ->
-      Format.printf "    %s: %s@."
-        (Fdo_dropped_counters.Reason.to_string reason)
-        (Fdo_counter.to_string counter));
-  let dropped = List.map fst (Fdo_dropped_counters.to_list dropped) in
   print_counters "lost"
-    (List.filter
-       (fun counter -> not (mem counter after || mem counter dropped))
-       before);
+    (List.filter (fun counter -> not (mem counter after)) before);
   Format.printf "@."
 
 let entry = Label.entry_label
