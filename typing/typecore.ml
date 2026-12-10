@@ -14679,9 +14679,12 @@ let report_error ~loc env =
       Location.errorf ~loc
         "@[Effect patterns must be at the top level of a match case.@]"
   | Deref_pattern_bad_position ->
+      (* CR address-patterns: change to "must match a value stored in a box"
+         once [deref_] patterns are supported in all boxes, such as in arrays,
+         constructor arguments, polymorphic variants, etc. *)
       Location.errorf ~loc
         "@[Dereference patterns must match a value stored in a record,@ \
-         a tuple or at an address.@]"
+         a tuple, a slice or at an address.@]"
   | Deref_pattern_bad_argument ->
       Location.errorf ~loc
         "@[Dereference patterns must bind a variable,@ as in %a.@]"
