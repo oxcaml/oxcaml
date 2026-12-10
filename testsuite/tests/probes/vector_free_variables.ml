@@ -68,3 +68,37 @@ let[@inline never] many_vectors (g : int -> int64x2#) =
             to_string v16 ]))]
 
 let () = many_vectors (fun i -> of_ints i (i + 100))
+
+(* 256-bit vectors. *)
+
+external join : int64x2# -> int64x2# -> int64x4# = "%join_vec256"
+external split : int64x4# -> #(int64x2# * int64x2#) = "%split_vec256"
+
+let[@inline never] of_ints4 a b c d = join (of_ints a b) (of_ints c d)
+
+let to_string4 v =
+  let #(l, h) = split v in
+  Printf.sprintf "(%s %s)" (to_string l) (to_string h)
+
+let[@inline never] vector256_then_int (v : int64x4#) (n : int) =
+  [%probe "vector256_then_int" ~enabled_at_init:true
+    (Printf.printf "%s %d\n" (to_string4 v) n)]
+
+let () = vector256_then_int (of_ints4 1 2 3 4) 5
+
+(* More 256-bit vectors than there are vector registers. *)
+let[@inline never] many_vectors256 (g : int -> int64x4#) =
+  let v0 = g 0 and v1 = g 1 and v2 = g 2 and v3 = g 3 and v4 = g 4
+  and v5 = g 5 and v6 = g 6 and v7 = g 7 and v8 = g 8 and v9 = g 9
+  and v10 = g 10 and v11 = g 11 and v12 = g 12 and v13 = g 13 and v14 = g 14
+  and v15 = g 15 and v16 = g 16 in
+  [%probe "many_vectors256" ~enabled_at_init:true
+    (print_endline
+       (String.concat " "
+          [ to_string4 v0; to_string4 v1; to_string4 v2; to_string4 v3;
+            to_string4 v4; to_string4 v5; to_string4 v6; to_string4 v7;
+            to_string4 v8; to_string4 v9; to_string4 v10; to_string4 v11;
+            to_string4 v12; to_string4 v13; to_string4 v14; to_string4 v15;
+            to_string4 v16 ]))]
+
+let () = many_vectors256 (fun i -> of_ints4 i (i + 100) (i + 200) (i + 300))

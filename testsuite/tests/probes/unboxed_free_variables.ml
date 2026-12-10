@@ -19,15 +19,20 @@
 external box_float : float# -> float = "%box_float"
 external box_int64 : int64_u -> int64 = "%box_int64"
 external box_int32 : int32_u -> int32 = "%box_int32"
+external box_float32 : float32_u -> float32 = "%box_float32"
+external float_of_float32 : float32 -> float = "%floatoffloat32"
 
-let[@inline never] f (x : float#) (y : int32_u) (z : int64_u) (v : string) =
+let[@inline never] f (x : float#) (y : int32_u) (z : int64_u) (v : string)
+    (w : float32_u) =
   let p = #(x, v, z) in
   [%probe "unboxed" ~enabled_at_init:true
     (let #(a, b, c) = p in
-     Printf.printf "%.1f %ld %Ld %s / %.1f %s %Ld\n" (box_float x)
-       (box_int32 y) (box_int64 z) v (box_float a) b (box_int64 c))]
+     Printf.printf "%.1f %ld %Ld %s %.1f / %.1f %s %Ld\n" (box_float x)
+       (box_int32 y) (box_int64 z) v
+       (float_of_float32 (box_float32 w))
+       (box_float a) b (box_int64 c))]
 
-let () = f #1.5 #2l #3L "four"
+let () = f #1.5 #2l #3L "four" #5.5s
 
 external unbox_float : float -> float# = "%unbox_float"
 
