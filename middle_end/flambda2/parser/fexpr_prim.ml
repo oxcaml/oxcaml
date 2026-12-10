@@ -380,7 +380,7 @@ let array_kind =
         let| vec512 = flag_case "vec512" Naked_vec512s in
         let| mask = flag_case "mask" Naked_masks in
         let| gc_ign = flag_case "gc_ign" Gc_ignorable_values in
-        let| product = list ak, fun _ aks -> Unboxed_product aks in
+        let| product = sequence ak, fun _ aks -> Unboxed_product aks in
         return_either (function
           | Immediates -> imm ()
           | Values -> values ()
@@ -1059,46 +1059,45 @@ let array_load =
         "vec512", Naked_vec512s;
         "mask", Naked_masks ]
   in
+  (* The load kind is left out when it is the one that the array kind gives. An
+     array of unboxed products gives none. *)
+  let default_load_kind (k : P.Array_kind.t) : P.Array_load_kind.t option =
+    match k with
+    | Immediates -> Some Immediates
+    | Gc_ignorable_values -> Some Gc_ignorable_values
+    | Values -> Some Values
+    | Naked_floats -> Some Naked_floats
+    | Naked_float32s -> Some Naked_float32s
+    | Naked_ints -> Some Naked_ints
+    | Naked_int8s -> Some Naked_int8s
+    | Naked_int16s -> Some Naked_int16s
+    | Naked_int32s -> Some Naked_int32s
+    | Naked_int64s -> Some Naked_int64s
+    | Naked_nativeints -> Some Naked_nativeints
+    | Naked_vec128s -> Some Naked_vec128s
+    | Naked_vec256s -> Some Naked_vec256s
+    | Naked_vec512s -> Some Naked_vec512s
+    | Naked_masks -> Some Naked_masks
+    | Unboxed_product _ -> None
+  in
   binary "%array_load"
     ~params:
       (maps
-         (param3 array_kind (option load_kind) opt_mutability)
+         (param3 array_kind (option (labeled "load" load_kind)) opt_mutability)
          ~from:(fun _ (k, lk, m) ->
-           let lk : P.Array_load_kind.t =
-             match lk with
-             | Some lk -> lk
-             | None -> (
-               match (k : P.Array_kind.t) with
-               | Immediates -> Immediates
-               | Gc_ignorable_values -> Gc_ignorable_values
-               | Values -> Values
-               | Naked_floats -> Naked_floats
-               | Naked_float32s -> Naked_float32s
-               | Naked_ints -> Naked_ints
-               | Naked_int8s -> Naked_int8s
-               | Naked_int16s -> Naked_int16s
-               | Naked_int32s -> Naked_int32s
-               | Naked_int64s -> Naked_int64s
-               | Naked_nativeints -> Naked_nativeints
-               | Naked_vec128s -> Naked_vec128s
-               | Naked_vec256s -> Naked_vec256s
-               | Naked_vec512s -> Naked_vec512s
-               | Naked_masks -> Naked_masks
-               | Unboxed_product _ ->
-                 Misc.fatal_error "missing product array load kind")
+           let lk =
+             match lk, default_load_kind k with
+             | Some lk, _ | None, Some lk -> lk
+             | None, None -> Misc.fatal_error "Missing product array load kind"
            in
            k, lk, m)
          ~to_:(fun _ (k, lk, m) ->
-           let lk =
-             match (k : P.Array_kind.t) with
-             | Unboxed_product _ -> Some lk
-             | Immediates | Gc_ignorable_values | Values | Naked_floats
-             | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-             | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
-             | Naked_vec256s | Naked_vec512s | Naked_masks ->
-               None
+           let is_default =
+             Option.equal
+               (fun lk1 lk2 -> P.Array_load_kind.compare lk1 lk2 = 0)
+               (Some lk) (default_load_kind k)
            in
-           k, lk, m))
+           k, (if is_default then None else Some lk), m))
     (fun _ (k, lk, m) -> P.Array_load (k, lk, m))
 
 let bigarray_load =
@@ -1249,48 +1248,47 @@ let array_set =
       | Naked_masks -> mask ()
       | Gc_ignorable_values -> gc_ign ())
   in
+  (* The set kind is left out when it is the one that the array kind gives. An
+     array of unboxed products gives none. *)
+  let default_set_kind (k : P.Array_kind.t) : P.Array_set_kind.t option =
+    match k with
+    | Values ->
+      Some
+        (Values (P.Init_or_assign.Assignment Alloc_mode.For_assignments.heap))
+    | Immediates -> Some Immediates
+    | Gc_ignorable_values -> Some Gc_ignorable_values
+    | Naked_floats -> Some Naked_floats
+    | Naked_float32s -> Some Naked_float32s
+    | Naked_ints -> Some Naked_ints
+    | Naked_int8s -> Some Naked_int8s
+    | Naked_int16s -> Some Naked_int16s
+    | Naked_int32s -> Some Naked_int32s
+    | Naked_int64s -> Some Naked_int64s
+    | Naked_nativeints -> Some Naked_nativeints
+    | Naked_vec128s -> Some Naked_vec128s
+    | Naked_vec256s -> Some Naked_vec256s
+    | Naked_vec512s -> Some Naked_vec512s
+    | Naked_masks -> Some Naked_masks
+    | Unboxed_product _ -> None
+  in
   ternary "%array_set"
     ~params:
       (maps
-         (param2 array_kind (option set_kind))
+         (param2 array_kind (option (labeled "set" set_kind)))
          ~from:(fun _ (k, sk) ->
-           let sk : P.Array_set_kind.t =
-             match sk with
-             | Some sk -> sk
-             | None -> (
-               match (k : P.Array_kind.t) with
-               | Values ->
-                 Values
-                   (P.Init_or_assign.Assignment Alloc_mode.For_assignments.heap)
-               | Immediates -> Immediates
-               | Gc_ignorable_values -> Gc_ignorable_values
-               | Naked_floats -> Naked_floats
-               | Naked_float32s -> Naked_float32s
-               | Naked_ints -> Naked_ints
-               | Naked_int8s -> Naked_int8s
-               | Naked_int16s -> Naked_int16s
-               | Naked_int32s -> Naked_int32s
-               | Naked_int64s -> Naked_int64s
-               | Naked_nativeints -> Naked_nativeints
-               | Naked_vec128s -> Naked_vec128s
-               | Naked_vec256s -> Naked_vec256s
-               | Naked_vec512s -> Naked_vec512s
-               | Naked_masks -> Naked_masks
-               | Unboxed_product _ ->
-                 Misc.fatal_error "Missing product array set kind")
+           let sk =
+             match sk, default_set_kind k with
+             | Some sk, _ | None, Some sk -> sk
+             | None, None -> Misc.fatal_error "Missing product array set kind"
            in
            k, sk)
          ~to_:(fun _ (k, sk) ->
-           let sk =
-             match (k : P.Array_kind.t) with
-             | Unboxed_product _ -> Some sk
-             | Immediates | Gc_ignorable_values | Values | Naked_floats
-             | Naked_float32s | Naked_ints | Naked_int8s | Naked_int16s
-             | Naked_int32s | Naked_int64s | Naked_nativeints | Naked_vec128s
-             | Naked_vec256s | Naked_vec512s | Naked_masks ->
-               None
+           let is_default =
+             Option.equal
+               (fun sk1 sk2 -> P.Array_set_kind.compare sk1 sk2 = 0)
+               (Some sk) (default_set_kind k)
            in
-           k, sk))
+           k, if is_default then None else Some sk))
     (fun _ (k, sk) -> P.Array_set (k, sk))
 
 let atomic_exchange =
