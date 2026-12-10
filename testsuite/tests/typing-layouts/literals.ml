@@ -872,6 +872,41 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 val inexhaustive_match : uint8_u -> unit = <fun>
 |}];;
 
+let non_principal_range x =
+  let _ : uint8_u = x in
+  match x with
+  | 'a'..'d' -> ()
+  | _ -> ()
+[%%expect {|
+val non_principal_range : uint8_u -> unit = <fun>
+|}, Principal{|
+Line 4, characters 4-12:
+4 |   | 'a'..'d' -> ()
+        ^^^^^^^^
+Warning 18 [not-principal]: this type-based char literal disambiguation is
+  not principal.
+
+Line 4, characters 4-12:
+4 |   | 'a'..'d' -> ()
+        ^^^^^^^^
+Warning 18 [not-principal]: this type-based char literal disambiguation is
+  not principal.
+
+Line 4, characters 4-12:
+4 |   | 'a'..'d' -> ()
+        ^^^^^^^^
+Warning 18 [not-principal]: this type-based char literal disambiguation is
+  not principal.
+
+Line 4, characters 4-12:
+4 |   | 'a'..'d' -> ()
+        ^^^^^^^^
+Warning 18 [not-principal]: this type-based char literal disambiguation is
+  not principal.
+
+val non_principal_range : uint8_u -> unit = <fun>
+|}];;
+
 (*****************************************)
 (* Lexing edge cases *)
 
