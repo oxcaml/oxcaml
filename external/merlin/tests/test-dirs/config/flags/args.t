@@ -28,11 +28,18 @@ When the flag comes from a .merlin file, the file and the paths it contains
 are relative to the directory of that .merlin file:
 
   $ mkdir sub
-  $ printf '%s\n' -I lib > sub/flags.txt
-  $ echo "FLG -args flags.txt" > sub/.merlin
+  $ printf '%s\n' -I lib > sub/subflags.txt
+  $ echo "FLG -args subflags.txt" > sub/.merlin
   $ echo | $MERLIN single dump-configuration -filename sub/main.ml |
   > jq -c '.value.ocaml.include_dirs'
   [{"path":"$TESTCASE_ROOT/sub/lib","cmx_guaranteed":false}]
+
+Flags that Merlin ignores are also ignored when read from a file:
+
+  $ printf '%s\n' -g -o out.exe -I lib > ignored.txt
+  $ echo | $MERLIN single check-configuration -filename main.ml \
+  >   -args ignored.txt | jq '.value.failures'
+  []
 
 A file that cannot be read is reported:
 
