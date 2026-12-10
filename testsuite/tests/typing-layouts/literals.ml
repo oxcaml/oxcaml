@@ -555,6 +555,29 @@ Line 1, characters 19-39:
 Error: Integer literal exceeds the range of representable integers of type "uint64_u"
 |}]
 
+let _ : unativeint_u = 18446744073709551615
+[%%expect{|
+- : unativeint_u = <abstr>
+|}]
+
+let _ : unativeint_u = 18446744073709551616
+[%%expect{|
+Line 1, characters 23-43:
+1 | let _ : unativeint_u = 18446744073709551616
+                           ^^^^^^^^^^^^^^^^^^^^
+Error: Integer literal exceeds the range of representable integers of type "unativeint_u"
+|}]
+
+(* extra testing to make sure unsigned literals are parsed correctly *)
+external b8_repr_equal : uint8_u -> int8# -> bool = "%int8#_equal"
+let _ = b8_repr_equal 255 (-#1s);;
+let _ = b8_repr_equal 200 (-#56s);;
+[%%expect{|
+external b8_repr_equal : uint8_u -> int8# -> bool = "%int8#_equal"
+- : bool = true
+- : bool = true
+|}]
+
 (* regression involving disambiguation and [protect_expansion] *)
 type _ t = T : int t
 
