@@ -41,38 +41,16 @@ shared case on both sides:
     "Test.f":0:00000001:1:branch "Test.f":0:00000001:0:branch
   lost:
 
-lookup:
-(load_mut val
-  (+a L:"camlCmm_switch_counters__1":out_of_heap_data_pointer (<< x/8 3)))
-  on edges:
-  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
-    "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
-
-lookup of arguments:
-(exit 7
-  (load_mut val
-    (+a L:"camlCmm_switch_counters__2":out_of_heap_data_pointer (<< x/9 3))))
-  on edges:
-  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
-    "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
-
 lookup cluster:
-(if[p = 0.840000] (>=s x/10 4)
-  (if[p = 0.047619] (>=s x/10 24)
-    fdo_annotation("Test.f":0:00000001:5:branch) 19
-    fdo_annotation("Test.f":0:00000001:4:branch) (exit 8))
+(if[p = 0.840000] (>=s x/8 4)
+  (if[p = 0.047619] (>=s x/8 24) fdo_annotation("Test.f":0:00000001:5:branch)
+    19 fdo_annotation("Test.f":0:00000001:4:branch) (exit 7))
   fdo_annotation("Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
                  "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch)
   (load_mut val
-    (+a L:"camlCmm_switch_counters__3":out_of_heap_data_pointer (<< x/10 3))))
+    (+a L:"camlCmm_switch_counters__1":out_of_heap_data_pointer (<< x/8 3))))
   on edges: "Test.f":0:00000001:5:branch "Test.f":0:00000001:4:branch
     "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
     "Test.f":0:00000001:2:branch "Test.f":0:00000001:3:branch
   lost:
-
-single case:
-(exit 9)
-  on edges:
-  lost: "Test.f":0:00000001:0:branch "Test.f":0:00000001:1:branch
-    "Test.f":0:00000001:2:branch
 

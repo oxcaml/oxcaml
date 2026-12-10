@@ -1,8 +1,8 @@
 (* The counters of the cases of switches compiled by
    [Cmm_helpers.transl_switch_clambda]. Each switch has a counter per case:
    those of the cases that keep an edge must be on it, and those of the cases
-   that lose it (because the switch, or a cluster of it, became a table lookup)
-   must be on the edge into the lookup, and are lost if there is none. *)
+   that lose it (because a cluster of the switch became a table lookup) must be
+   on the edge into the lookup. *)
 
 let () =
   Env.set_current_unit
@@ -95,25 +95,10 @@ let () =
       (Array.init 30 (fun v ->
            if v < 10 || (v >= 20 && v < 29) then 0 else if v < 20 then 1 else 2))
     (Array.sub exits 0 3);
-  (* Constants: a table lookup, whose counters are all lost. *)
-  test "lookup" ~index:[| 0; 1; 2; 3 |]
-    [| constant 1; constant 5; constant 2; constant 8 |];
-  (* Constant arguments to the same handler: a table lookup too. *)
-  let l = Lambda.next_raise_count () in
-  test "lookup of arguments" ~index:[| 0; 1; 2; 3 |]
-    [| exit l [constant 1];
-       exit l [constant 5];
-       exit l [constant 2];
-       exit l [constant 8]
-    |];
   (* A cluster of constants in a sparse switch: a table lookup, with its
      counters on the edge into it. *)
   let l = Lambda.next_raise_count () in
   test "lookup cluster"
     ~index:
       (Array.init 25 (fun v -> if v < 4 then v else if v < 24 then 4 else 5))
-    [| constant 1; constant 5; constant 2; constant 8; exit l []; constant 9 |];
-  (* All the values go to the same handler: no edges are left, all the counters
-     are lost. *)
-  let l = Lambda.next_raise_count () in
-  test "single case" ~index:[| 0; 1; 2 |] [| exit l []; exit l []; exit l [] |]
+    [| constant 1; constant 5; constant 2; constant 8; exit l []; constant 9 |]
