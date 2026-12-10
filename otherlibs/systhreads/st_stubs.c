@@ -1212,8 +1212,6 @@ CAMLprim value caml_thread_fatal_spawn_outside_multicore(value unit) {
   CAMLreturn(Val_unit);
 }
 
-/* Multicore wakeups can be consumed by a different thread from the one
-   that posted them. Keep the semaphore at a stable address across GC. */
 #ifdef __APPLE__
 typedef dispatch_semaphore_t multicore_sem;
 #else
