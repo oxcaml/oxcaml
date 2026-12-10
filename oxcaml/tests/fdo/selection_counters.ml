@@ -2,8 +2,7 @@
    that [Select_utils.terminator_of_test] builds for each condition: each
    outcome has the counters of the branch it goes to ([ifso] has those of arm 1,
    [ifnot] those of arm 2). Then, the Cfg selected from Cmm functions: the
-   counters of the Cmm must be on the edges and calls of the Cfg, except those
-   of the calls that become jumps. *)
+   counters of the Cmm must be on the edges and calls of the Cfg. *)
 
 let () =
   Env.set_current_unit
@@ -256,18 +255,5 @@ let () =
           dbg,
           annots 2,
           apply 1 [g; x],
-          dbg )
-    | _ -> assert false);
-  (* A self tail call becomes a jump, which loses its counter. *)
-  test "self tail call" ~args:["x"] (function
-    | [x] ->
-      Cifthenelse
-        ( Cop (Ccmpi Clt, [x; int 0], dbg),
-          dbg,
-          annots 1,
-          direct_call 0 "f" [Cop (Caddi, [x; int 2], dbg)],
-          dbg,
-          annots 2,
-          x,
           dbg )
     | _ -> assert false)

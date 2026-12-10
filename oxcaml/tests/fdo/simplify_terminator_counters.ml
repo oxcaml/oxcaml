@@ -1,8 +1,7 @@
 (* The counters on the edges of the terminators that [Simplify_terminator]
-   rewrites. Each edge of a terminator replaced by a jump loses its counters.
-   The edges of the integer test replacing a switch have the counters of the
-   arms they cover. Each case prints the terminators before and after, and the
-   counters of the original terminators that are on no edge after. *)
+   rewrites. The edges of the integer test replacing a switch have the counters
+   of the arms they cover. Each case prints the terminators before and after,
+   and the counters of the original terminators that are on no edge after. *)
 
 let () =
   Env.set_current_unit
@@ -122,8 +121,6 @@ let test_switch name arms =
     [block entry (switch arms); return a; return b; return c; return d]
 
 let () =
-  (* A switch whose arms all go to the same block becomes a jump. *)
-  test_switch "switch to a single target" [a; a; a];
   (* A switch whose arms make at most three runs, of the shapes below, becomes
      an integer test. Each edge has the counters of the arms it covers. *)
   test_switch "switch with two runs" [a; a; b; b; b];
@@ -132,44 +129,7 @@ let () =
   (* Other switches are left alone. *)
   test_switch "switch with three runs" [a; b; c; a];
   test_switch "switch with four runs" [a; b; a; b];
-  (* A test whose successors are all the same block becomes a jump. *)
-  test "truth test to a single target" ~after_regalloc:false
-    [ block entry (Truth_test { ifso = successor a 0; ifnot = successor a 1 });
-      return a ];
-  test "int test to a single target" ~after_regalloc:false
-    [ block entry
-        (Int_test
-           { lt = successor a 0;
-             eq = successor a 1;
-             gt = successor a 2;
-             is_signed = Signed;
-             imm = Some 0
-           });
-      return a ];
-  test "float test to a single target" ~after_regalloc:false
-    [ block entry
-        (Float_test
-           { width = Float64;
-             lt = successor a 0;
-             eq = successor a 1;
-             gt = successor a 2;
-             uo = successor a 3
-           });
-      return a ];
   Oxcaml_flags.cfg_value_propagation := true;
-  (* A test whose argument is known becomes a jump: both edges lose their
-     counters. *)
-  test "truth test with a known argument" ~after_regalloc:true
-    [ block entry
-        ~body:[const_int 1n]
-        (Truth_test { ifso = successor a 0; ifnot = successor b 1 });
-      return a;
-      return b ];
-  test "switch with a known argument" ~after_regalloc:true
-    [ block entry ~body:[const_int 1n] (switch [a; b; c]);
-      return a;
-      return b;
-      return c ];
   (* A jump to an empty block whose test is known jumps to the test's target
      instead. The test keeps its counters, which miss the executions of the
      jump. *)

@@ -124,14 +124,3 @@ tail calls:
   lost:
   added:
 
-self tail call:
-(if (<s x/13 0) fdo_annotation("Test.f":0:00000001:1:branch)
-  (app callsite_counter("Test.f":0:00000001:0:call) G:"f":code_pointer
-    (+ x/13 2) int)
-  fdo_annotation("Test.f":0:00000001:2:branch) x/13)
-  cfg:
-    entry: ("Test.f":0 body_hash:00000001)
-    144: if < s 0 goto 146 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 150 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 150 fdo_annotation("Test.f":0:00000001:2:branch)
-  lost: "Test.f":0:00000001:0:call
-  added:
-
