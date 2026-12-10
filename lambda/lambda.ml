@@ -885,7 +885,21 @@ let rec join_value_kind_non_null x y =
       Pvariant { consts = consts2; non_consts = non_consts2 } ->
         let non_consts = join_non_consts non_consts1 non_consts2 in
         let consts = List.sort_uniq Int.compare (consts1 @ consts2) in
-        Pvariant { consts; non_consts }
+        (* A float record is a [Pvariant] whose only constructor has tag
+           [Obj.double_array_tag]. Its fields are flat floats, although its
+           shape gives them the kinds of boxed floats, so this tag must not
+           appear next to another constructor. *)
+        let has_float_record =
+          List.mem_assoc Obj.double_array_tag non_consts
+        in
+        let has_one_constructor =
+          match consts, non_consts with
+          | [], [_] -> true
+          | _, _ -> false
+        in
+        if has_float_record && not has_one_constructor
+        then Pgenval
+        else Pvariant { consts; non_consts }
     | Pintval, Pgcignorableval | Pgcignorableval, Pintval -> Pgcignorableval
     | _, _ -> Pgenval
 
