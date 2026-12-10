@@ -1,4 +1,7 @@
-(* TEST *)
+(* TEST
+ { bytecode; }
+ { native; }
+*)
 
 (* #15196: the GC run while evaluating the argument of the outer [perform]
    promoted its continuation before [caml_perform] initialised it. *)
