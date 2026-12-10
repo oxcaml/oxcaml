@@ -1,7 +1,7 @@
 (* The counters To_cmm takes off the edges of the switches it turns into a table
    lookup or a single jump, which it finds here after the reaper: once [g]'s
    first parameter is removed, the arms of the match pass nothing and jump to
-   the same place. The counters are dropped (see [Fdo_dropped_counters]). *)
+   the same place. The counters are lost. *)
 
 let[@inline never] side x = x * 3
 

@@ -3767,20 +3767,18 @@ let transl_switch_clambda loc arg index cases =
       this_act := act)
   done;
   inters := (0, !this_high, !this_act) :: !inters;
-  let case, _, annots =
-    match !inters with
-    | [_] -> (
-      match (store.Switch.act_get_shared ()).(0) with
-      | Single case | Shared case -> case)
-    | inters ->
-      bind_with_annotations "switcher" arg (fun a ->
+  match !inters with
+  | [_] ->
+    let case, _, _ = cases.(0) in
+    case
+  | inters ->
+    bind "switcher" arg (fun a ->
+        let body, _, _ =
           SwitcherBlocks.zyva loc loc
             (0, n_index - 1)
-            a (Array.of_list inters) store)
-  in
-  Fdo_dropped_counters.register ~reason:Cmm_switch_collapsed
-    (Branch_annotations.fdo_annotation annots);
-  case
+            a (Array.of_list inters) store
+        in
+        body)
 
 let split_arity_for_apply arity args =
   (* Decides whether a caml_applyN needs to be split. If N <= max_arity, then

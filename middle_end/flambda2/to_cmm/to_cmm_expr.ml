@@ -166,8 +166,7 @@ let translate_apply0 ~dbg_with_inlined:dbg env res apply =
         res,
         Ece.all )
     | Some { name; enabled_at_init } ->
-      Fdo_dropped_counters.register ~reason:Probe_handler_call
-        (Fdo_annotation.of_list (Option.to_list callsite_counter));
+      (* CR yusumez: The counter of the call of a probe handler is lost. *)
       assert (Flambda_arity.cardinal_unarized return_arity = 0);
       ( C.probe ~dbg ~name ~handler_code_linkage_name:code_sym.sym_name ~args
           ~enabled_at_init,

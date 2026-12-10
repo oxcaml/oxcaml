@@ -1,5 +1,5 @@
 (* The counter of the call of a probe handler, which To_cmm replaces by the
-   probe: it is dropped (see [Fdo_dropped_counters]). *)
+   probe: it is lost. *)
 
 let[@inline never] side x = x * 3
 

@@ -10,8 +10,3 @@ to_cmm_reaper.cmx.dump:
   call: "To_cmm_reaper.g":0:3371523c:0:call
   entry: "To_cmm_reaper.collapsed":0 body_hash:5f59ba30
   call: "To_cmm_reaper.collapsed":0:5f59ba30:8:call
-dropped in to_cmm_reaper.cmx.dump:
-  cmm_switch_collapsed: "To_cmm_reaper.collapsed":0:5f59ba30:2:branch
-  cmm_switch_collapsed: "To_cmm_reaper.collapsed":0:5f59ba30:3:branch
-  cmm_switch_collapsed: "To_cmm_reaper.collapsed":0:5f59ba30:4:branch
-  cmm_switch_collapsed: "To_cmm_reaper.collapsed":0:5f59ba30:5:branch
