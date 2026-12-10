@@ -1950,28 +1950,47 @@ let disambiguate_array_literal ~loc env expected_ty =
   else
     { ty_elt = None; mut = Mutable }
 
-let disambiguate_integer_literal ~loc env ty_expected i =
+let disambiguate_scalar_literal env ty_expected ~f =
   if not
      (Language_extension.is_enabled Type_directed_scalar_literal_disambiguation)
   then None
   else
     let ty_expected = expand_head env (protect_expansion env ty_expected) in
-    match get_desc ty_expected with
-    | Tconstr (path, _, _) ->
-      Option.map
-        (fun literal_type ->
-          check_disambiguation_principality ~loc ~name:"integer literal"
-            ty_expected;
-          constant_result_or_raise env loc
-            (int_constant_of_string literal_type i))
-        (int_literal_type_of_path path)
-    | _ -> None
+    f ~ty_expected
+
+let disambiguate_integer_literal ~loc env ty_expected i =
+  disambiguate_scalar_literal env ty_expected
+    ~f:(fun ~ty_expected ->
+          match get_desc ty_expected with
+          | Tconstr (path, _, _) ->
+            Option.map
+              (fun literal_type ->
+                check_disambiguation_principality ~loc ~name:"integer literal"
+                  ty_expected;
+                constant_result_or_raise env loc
+                  (int_constant_of_string literal_type i))
+              (int_literal_type_of_path path)
+          | _ -> None)
+
+let disambiguate_char_literal ~loc env ty_expected c =
+  disambiguate_scalar_literal env ty_expected
+    ~f:(fun ~ty_expected ->
+          match get_desc ty_expected with
+          | Tconstr (ty_expected_path, _, _)
+            when Path.same ty_expected_path Predef.path_uint8_u ->
+            check_disambiguation_principality ~loc
+              ~name:"char literal" ty_expected;
+            Some (Const_untagged_uint8
+                    (Numbers.Uint8.to_int8_wrapping
+                       (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
+          | _ -> None)
 
 let disambiguated_constant_or_raise env loc cst ~ty_expected =
   let disambiguated =
     match cst.pconst_desc with
     | Pconst_integer (i, None) ->
       disambiguate_integer_literal ~loc env ty_expected i
+    | Pconst_char c -> disambiguate_char_literal ~loc env ty_expected c
     | _ -> None
   in
   match disambiguated with

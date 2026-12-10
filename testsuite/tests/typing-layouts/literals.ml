@@ -20,6 +20,7 @@ module Int_u = Stdlib_stable.Int_u
 module Char_u = Stdlib_stable.Char_u
 
 external box_uint64_u : uint64_u -> int64 = "%box_int64"
+external tag_uint8_u : uint8_u -> int = "%tag_int8"
 
 let test_float s f =
   Format.printf "%s: %f\n" s (Float_u.to_float f); Format.print_flush ()
@@ -29,6 +30,8 @@ let test_int64 s f =
   Format.printf "%s: %Ld\n" s (Int64_u.to_int64 f); Format.print_flush ()
 let test_uint64 s f =
   Format.printf "%s: %Lu\n" s (box_uint64_u f); Format.print_flush ()
+let test_uint8 s f =
+  Format.printf "%s: %d\n" s (tag_uint8_u f land 255); Format.print_flush ()
 let test_nativeint s f =
   Format.printf "%s: %s\n" s (Nativeint_u.to_string f); Format.print_flush ()
 let test_int s f =
@@ -44,10 +47,12 @@ module Nativeint_u = Stdlib_upstream_compatible.Nativeint_u
 module Int_u = Stdlib_stable.Int_u
 module Char_u = Stdlib_stable.Char_u
 external box_uint64_u : uint64_u -> int64 = "%box_int64"
+external tag_uint8_u : uint8_u -> int = "%tag_int8"
 val test_float : string -> Float_u.t -> unit = <fun>
 val test_int32 : string -> Int32_u.t -> unit = <fun>
 val test_int64 : string -> Int64_u.t -> unit = <fun>
 val test_uint64 : string -> uint64_u -> unit = <fun>
+val test_uint8 : string -> uint8_u -> unit = <fun>
 val test_nativeint : string -> Nativeint_u.t -> unit = <fun>
 val test_int : string -> int# -> unit = <fun>
 val test_char : string -> char# -> unit = <fun>
@@ -470,6 +475,13 @@ let _ : uint8_u = 0xff;;
 - : uint8_u = <abstr>
 |}]
 
+let () = test_uint8 "char 'a'" 'a';;
+let () = test_uint8 "char '\\210'" '\210';;
+[%%expect{|
+char 'a': 97
+char '\210': 210
+|}]
+
 let _ : uint8_u = 0B1111_1111;;
 [%%expect{|
 - : uint8_u = <abstr>
@@ -801,6 +813,13 @@ let exhaustive_match (x : uint8_u) =
 val exhaustive_match : uint8_u -> unit = <fun>
 |}];;
 
+let exhaustive_match (x : uint8_u) =
+  match x with
+  | '\x00'..'\xff' -> ()
+[%%expect {|
+val exhaustive_match : uint8_u -> unit = <fun>
+|}];;
+
 let inexhaustive_match (x : uint8_u) =
   match x with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
@@ -834,6 +853,19 @@ Lines 2-21, characters 2-43:
 19 |   | 223 | 224 | 225 | 226 | 227 | 228 | 229 | 230 | 231 | 232 | 233 | 234 | 235
 20 |   | 236 | 237 | 238 | 239 | 240 | 241 | 242 | 243 | 244 | 245 | 246 | 247 | 248
 21 |   | 249 | 250 | 251 | 252 | 253 | 254 -> ()
+Warning 8 [partial-match]: this pattern-matching is not exhaustive.
+  Here is an example of a case that is not matched: "255"
+
+val inexhaustive_match : uint8_u -> unit = <fun>
+|}];;
+
+let inexhaustive_match (x : uint8_u) =
+  match x with
+  | '\x00'..'\xfe' -> ()
+[%%expect {|
+Lines 2-3, characters 2-24:
+2 | ..match x with
+3 |   | '\x00'..'\xfe' -> ()
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "255"
 
