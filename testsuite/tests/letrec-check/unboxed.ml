@@ -5,14 +5,11 @@
    We can delete this when internal ticket 1110 is resolved.
 *)
 
-type r = R of r list [@@unboxed]
-let rec a = R [a];;
+type r = R of r ref [@@unboxed]
+let rec a = R (ref a);;
 [%%expect{|
-type r = R of r list [@@unboxed]
-Line 2, characters 12-17:
-2 | let rec a = R [a];;
-                ^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+type r = R of r ref [@@unboxed]
+val a : r = R {contents = <cycle>}
 |}];;
 
 
