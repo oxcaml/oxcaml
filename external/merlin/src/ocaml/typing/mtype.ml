@@ -731,6 +731,78 @@ and no_code_needed_sig env sg =
 
 let no_code_needed env mty = no_code_needed_mod env Mp_present mty
 
+(* A module type is large if it contains the declaration of an abstract
+   module type, including through module type definitions, functor
+   parameters, and the types of aliased modules. Abstract module types range
+   over small module types, so a path to one is small. Strengthening turns
+   abstract module type declarations into such paths, so strengthened module
+   types and aliases are measured after strengthening. A module type whose
+   definition cannot be found, for instance because a .cmi file is missing,
+   is conservatively considered large. *)
+
+type large_witness =
+  | Declares_abstract of Ident.t
+  | Unknown of Path.t
+
+exception Large of large_witness
+
+let check_small env mty =
+  let memo = ref Path.Map.empty in
+  let rec mty_ env = function
+    | Mty_ident p -> path env p
+    | Mty_alias p as mty ->
+        (match reduce_alias_lazy env (Subst.Lazy.of_modtype mty) with
+         | Some mty -> mty_ env (Subst.Lazy.force_modtype mty)
+         | None -> raise_notrace (Large (Unknown p)))
+    | Mty_strengthen (inner, _, _) as mty ->
+        (match reduce_lazy env (Subst.Lazy.of_modtype mty) with
+         | Some mty -> mty_ env (Subst.Lazy.force_modtype mty)
+         | None -> mty_ env inner)
+    | Mty_signature sg -> sig_ env sg
+    | Mty_functor (Unit, res, _, _) -> mty_ env res
+    | Mty_functor (Named (param, arg, _), res, _, _) ->
+        mty_ env arg;
+        let env =
+          match param with
+          | Some id -> Env.add_module ~arg:true id Mp_present arg env
+          | None -> env
+        in
+        mty_ env res
+    | Mty_for_hole -> ()
+  and path env p =
+    match Path.Map.find_opt p !memo with
+    | Some None -> ()
+    | Some (Some l) -> raise_notrace (Large l)
+    | None ->
+        let result =
+          match (Env.find_modtype p env).mtd_type with
+          | None -> None
+          | Some mty -> (
+              match mty_ env mty with
+              | () -> None
+              | exception Large l -> Some l)
+          | exception Not_found -> Some (Unknown p)
+        in
+        memo := Path.Map.add p result !memo;
+        Option.iter (fun l -> raise_notrace (Large l)) result
+  and sig_ env sg = ignore (List.fold_left item env sg : Env.t)
+  and item env = function
+    | Sig_modtype (id, { mtd_type = None; _ }, _) ->
+        raise_notrace (Large (Declares_abstract id))
+    | Sig_modtype (id, ({ mtd_type = Some mty; _ } as mtd), _) ->
+        mty_ env mty;
+        Env.add_modtype id mtd env
+    | Sig_module (id, pres, md, _, _, ment) ->
+        mty_ env md.md_type;
+        Env.add_module_declaration ~check:false ~ment id pres md env
+    | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_class _
+    | Sig_class_type _ | Sig_jkind _ ->
+        env
+  in
+  match mty_ env mty with
+  | () -> Ok ()
+  | exception Large l -> Error l
+
 (* Check whether a module type may return types *)
 
 module Contains_type_or_jkind = struct

@@ -136,6 +136,7 @@ module Error = struct
     | Not_less_than of module_type_diff
     | Incomparable of
         {less_than:module_type_diff; greater_than: module_type_diff}
+    | Large_instantiation of Mtype.large_witness
 
 
   type compilation_unit_comparison =
@@ -1311,7 +1312,12 @@ and modtype_infos ~core ~direction ~loc env subst id info1 info2 =
   let r =
     match (info1.mtd_type, info2.mtd_type) with
       (None, None) -> Ok Tcoerce_none
-    | (Some _, None) -> Ok Tcoerce_none
+    | (Some mty1, None) ->
+        let mty1 = Subst.Lazy.force_modtype mty1 in
+        begin match Mtype.check_small env mty1 with
+        | Ok () -> Ok Tcoerce_none
+        | Error witness -> Error Error.(Large_instantiation witness)
+        end
     | (Some mty1, Some mty2) ->
         check_modtype_equiv ~core ~direction ~loc env mty1 mty2
     | (None, Some mty2) ->
@@ -1871,6 +1877,15 @@ let check_modtype_equiv ~loc env id mty1 mty2 =
       raise (Error(env,
                    Error.(In_Module_type_substitution (id,diff mty1 mty2 e)))
             )
+
+let check_modtype_instantiation env id mty =
+  match Mtype.check_small env mty with
+  | Ok () -> ()
+  | Error witness ->
+      raise (Error(env,
+                   Error.(In_Module_type_substitution
+                            (id, diff mty (Mty_ident (Pident id))
+                                   (Large_instantiation witness)))))
 
 let item_ident_name item = item_ident_name (Subst.Lazy.of_signature_item item)
 let is_runtime_component item =

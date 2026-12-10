@@ -84,6 +84,17 @@ val nondep_sig_item: Env.t -> Ident.t list -> signature_item -> signature_item
            to be the smallest supertype of its initial type
            in which none of the given idents appears.
            @raise [Ctype.Nondep_cannot_erase] if no such type exists. *)
+type large_witness =
+  | Declares_abstract of Ident.t
+      (** This abstract module type is declared in the module type,
+          possibly inside the definition of a module type it refers to. *)
+  | Unknown of Path.t
+      (** The definition of this module type or module cannot be found. *)
+
+val check_small: Env.t -> module_type -> (unit, large_witness) result
+        (* Check that the given module type is small, or return why it is
+           large. Only small module types can instantiate abstract module
+           types. *)
 val no_code_needed: Env.t -> module_type -> bool
 val no_code_needed_sig: Env.t -> signature -> bool
         (* Determine whether a module needs no implementation code,
