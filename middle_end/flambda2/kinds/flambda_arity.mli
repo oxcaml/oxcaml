@@ -17,6 +17,9 @@
 (** Arities are used to describe the layouts of things like function and
     continuation parameter lists.
 
+    Result arities of code can also be unknown, for example for functions that
+    never return: such arities have type [[`Complex | `Unknown] t].
+
     In Flambda 2, variables are always assigned kinds, which are at most
     register width (e.g. 64-bit integer machine word width, or 128-bit SIMD
     machine word width). Variables from Lambda which cannot be accommodated in
@@ -39,12 +42,13 @@ module Component_for_creation : sig
          propagate information about void layouts, even though the corresponding
          variables have no runtime representation, as they interact with
          currying. (For example void parameters cannot just be erased.) *)
-    | Unboxed_product : [`Complex] t list -> [> `Complex] t
-    | Unknown : [> `Unknown] t
+    | Unboxed_product : _ t list -> [> `Complex] t
 
   (** Conversion from a Lambda layout, which might involve unboxed products. *)
   val from_lambda :
-    Lambda.layout -> machine_width:Target_system.Machine_width.t -> [`Complex] t
+    Lambda.layout ->
+    machine_width:Target_system.Machine_width.t ->
+    [> `Complex] t
 end
 
 (** One component per function or continuation parameter, for example. Each
@@ -60,7 +64,7 @@ val nullary : [> ] t
 
 (** How many parameters, potentially of unboxed product layout, the given arity
     describes. *)
-val num_params : _ t -> int
+val num_params : [< `Complex | `Unarized] t -> int
 
 (** Comparison of arities, but ignoring subkind information. *)
 val equal_ignoring_subkinds : 'a t -> 'a t -> bool
@@ -102,8 +106,10 @@ val fold_per_parameter :
 val singleton_component_per_parameter :
   [< `Complex | `Unarized] t -> Flambda_kind.With_subkind.t option list
 
+(** The unknown arity, e.g. for the result of a function that never returns. *)
 val unknown : [`Complex | `Unknown] t
 
+(** Returns [None] iff the arity is unknown. *)
 val known : [`Complex | `Unknown] t -> [`Complex] t option
 
 val with_unknown : [`Complex] t -> [`Complex | `Unknown] t
@@ -120,7 +126,7 @@ val is_instance_ignoring_subkinds :
 (** Convert, in a left-to-right depth-first order, an arity into a flattened
     list of kinds for all parameters. (For [`Unarized] arities this simply
     returns the components.) *)
-val unarize : _ t -> Flambda_kind.With_subkind.t list
+val unarize : [< `Complex | `Unarized] t -> Flambda_kind.With_subkind.t list
 
 (** Like [unarize] but works on arities that are known not to contain any
     unboxed products. *)
@@ -135,7 +141,10 @@ val unarize_t : [`Complex] t -> [`Unarized] t
 
 (** Replace the kinds of the unarized components of an arity, given in the same
     order as [unarize] returns them, preserving the structure of the arity. *)
-val with_unarized_kinds : 'uc t -> Flambda_kind.With_subkind.t list -> 'uc t
+val with_unarized_kinds :
+  ([< `Complex | `Unarized] as 'uc) t ->
+  Flambda_kind.With_subkind.t list ->
+  'uc t
 
 (** Given an arity and an identifier, produce a list of identifiers (with
     corresponding kinds) whose length matches [unarize t], with names derived
@@ -164,4 +173,4 @@ val partially_apply :
 
 (** Concatenation of two arities, usually used to add information about more
     parameters to an existing arity. *)
-val concat : 'a t -> 'a t -> 'a t
+val concat : ([< `Complex | `Unarized] as 'uc) t -> 'uc t -> 'uc t

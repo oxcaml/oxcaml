@@ -2485,9 +2485,8 @@ let compute_body_of_unboxed_function acc my_region my_alloc_region my_closure
       in
       ( acc,
         unboxed_body,
-        Flambda_arity.with_unknown
-          (Flambda_arity.create_singletons
-             (List.map (fun (_, _, kind) -> kind) vars_with_kinds)),
+        Flambda_arity.create_singletons
+          (List.map (fun (_, _, kind) -> kind) vars_with_kinds),
         unboxed_return_continuation )
   in
   let acc, unboxed_body =

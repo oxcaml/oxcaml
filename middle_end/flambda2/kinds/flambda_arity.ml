@@ -20,8 +20,7 @@ module KS = Flambda_kind.With_subkind
 module Component = struct
   type _ t =
     | Singleton : KS.t -> [> ] t
-    | Unboxed_product : [`Complex] t list -> [> `Complex] t
-    | Unknown : [> `Unknown] t
+    | Unboxed_product : _ t list -> [> `Complex] t
 
   let rec equal_ignoring_subkinds : type uc1 uc2. uc1 t -> uc2 t -> bool =
    fun t1 t2 ->
@@ -30,8 +29,7 @@ module Component = struct
       KS.equal (KS.erase_subkind kind1) (KS.erase_subkind kind2)
     | Unboxed_product ts1, Unboxed_product ts2 ->
       Misc.Stdlib.List.equal equal_ignoring_subkinds ts1 ts2
-    | Unknown, Unknown -> true
-    | (Singleton _ | Unboxed_product _ | Unknown), _ -> false
+    | Singleton _, Unboxed_product _ | Unboxed_product _, Singleton _ -> false
 
   let rec equal_exact : type uc1 uc2. uc1 t -> uc2 t -> bool =
    fun t1 t2 ->
@@ -39,15 +37,13 @@ module Component = struct
     | Singleton kind1, Singleton kind2 -> KS.equal kind1 kind2
     | Unboxed_product ts1, Unboxed_product ts2 ->
       Misc.Stdlib.List.equal equal_exact ts1 ts2
-    | Unknown, Unknown -> true
-    | (Singleton _ | Unboxed_product _ | Unknown), _ -> false
+    | Singleton _, Unboxed_product _ | Unboxed_product _, Singleton _ -> false
 
   let rec print : type uc. Format.formatter -> uc t -> unit =
    fun ppf t ->
     match t with
     | Singleton kind -> KS.print ppf kind
     | Unboxed_product [] -> Format.pp_print_string ppf "void"
-    | Unknown -> Format.pp_print_string ppf "unknown"
     | Unboxed_product ts ->
       Format.fprintf ppf "@[<hov 1>%t#%t(%a)@]" Flambda_colours.unboxed_product
         Flambda_colours.pop
@@ -62,17 +58,13 @@ module Component = struct
     | Singleton kind -> [kind]
     | Unboxed_product [] -> []
     | Unboxed_product ts -> List.concat_map unarize ts
-    | Unknown -> Misc.fatal_error "Cannot unarize an unknown arity component"
 
   let component : [`Unarized] t -> KS.t =
    fun t -> match t with Singleton kind -> kind
 
   let component_if_singleton : type uc. uc t -> KS.t option =
    fun t ->
-    match t with
-    | Singleton kind -> Some kind
-    | Unboxed_product _ -> None
-    | Unknown -> Misc.fatal_error "Cannot inspect an unknown arity component"
+    match t with Singleton kind -> Some kind | Unboxed_product _ -> None
 
   (* Returns [None] if there are too few kinds. Any kinds left over are
      returned. *)
@@ -88,8 +80,6 @@ module Component = struct
       match with_unarized_kinds_list ts kinds with
       | None -> None
       | Some (ts, kinds) -> Some (Unboxed_product ts, kinds))
-    | Unknown ->
-      Misc.fatal_error "Cannot replace the kinds of an unknown arity component"
 
   and with_unarized_kinds_list : type uc.
       uc t list -> KS.t list -> (uc t list * KS.t list) option =
@@ -119,16 +109,24 @@ module Component = struct
           let inner = fold ~init ~singleton ~unboxed_product t in
           unboxed_product ~outer ~inner)
         init ts
-    | Unknown -> Misc.fatal_error "Cannot fold over an unknown arity component"
+
+  let retag : type uc. uc t -> [> `Complex] t =
+   fun t ->
+    match t with
+    | Singleton kind -> Singleton kind
+    | Unboxed_product ts -> Unboxed_product ts
 end
 
-type 'uc t = 'uc Component.t list
+type _ t =
+  | Known : 'uc Component.t list -> 'uc t
+  | Unknown : [`Complex | `Unknown] t
+
+let components (t : [< `Complex | `Unarized] t) = match t with Known t -> t
 
 module Component_for_creation = struct
   type 'uc t = 'uc Component.t =
     | Singleton : KS.t -> [> ] t
-    | Unboxed_product : [`Complex] t list -> [> `Complex] t
-    | Unknown : [> `Unknown] t
+    | Unboxed_product : _ t list -> [> `Complex] t
 
   let rec from_lambda (layout : Lambda.layout) ~machine_width =
     match layout with
@@ -157,76 +155,78 @@ module Component_for_creation = struct
     | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
 end
 
-let nullary = []
+let nullary = Known []
 
-let create t = t
+let create t = Known t
 
-let create_singletons t = List.map (fun kind -> Component.Singleton kind) t
+let create_singletons t =
+  Known (List.map (fun kind -> Component.Singleton kind) t)
 
-let print ppf t =
-  Format.fprintf ppf "@[%a@]"
-    (Format.pp_print_list Component.print ~pp_sep:(fun ppf () ->
-         Format.fprintf ppf " @<1>\u{2a2f} "))
-    t
+let print : type uc. Format.formatter -> uc t -> unit =
+ fun ppf t ->
+  match t with
+  | Known t ->
+    Format.fprintf ppf "@[%a@]"
+      (Format.pp_print_list Component.print ~pp_sep:(fun ppf () ->
+           Format.fprintf ppf " @<1>\u{2a2f} "))
+      t
+  | Unknown -> Format.pp_print_string ppf "unknown"
 
 let fold ~init ~component ~singleton ~unboxed_product t =
   List.fold_left
     (fun outer c ->
       let inner = Component.fold ~init ~singleton ~unboxed_product c in
       component ~outer ~inner)
-    init t
+    init (components t)
 
 let fold_per_parameter ~init ~singleton ~unboxed_product t =
-  List.map (Component.fold ~init ~singleton ~unboxed_product) t
+  List.map (Component.fold ~init ~singleton ~unboxed_product) (components t)
 
 let singleton_component_per_parameter t =
-  List.map Component.component_if_singleton t
+  List.map Component.component_if_singleton (components t)
 
 let equal_ignoring_subkinds : type uc1 uc2. uc1 t -> uc2 t -> bool =
- fun t1 t2 -> Misc.Stdlib.List.equal Component.equal_ignoring_subkinds t1 t2
+ fun t1 t2 ->
+  match t1, t2 with
+  | Known t1, Known t2 ->
+    Misc.Stdlib.List.equal Component.equal_ignoring_subkinds t1 t2
+  | Unknown, Unknown -> true
+  | Known _, Unknown | Unknown, Known _ -> false
 
 let equal_exact : type uc1 uc2. uc1 t -> uc2 t -> bool =
- fun t1 t2 -> Misc.Stdlib.List.equal Component.equal_exact t1 t2
+ fun t1 t2 ->
+  match t1, t2 with
+  | Known t1, Known t2 -> Misc.Stdlib.List.equal Component.equal_exact t1 t2
+  | Unknown, Unknown -> true
+  | Known _, Unknown | Unknown, Known _ -> false
 
 let is_one_param_of_kind_value : type uc. uc t -> bool =
  fun t ->
   match t with
-  | [Component.Singleton kind] when K.equal (KS.kind kind) K.value -> true
-  | [] | (Singleton _ | Unboxed_product _ | Unknown) :: _ -> false
+  | Known [Component.Singleton kind] when K.equal (KS.kind kind) K.value -> true
+  | Known ([] | Singleton _ :: _ | Unboxed_product _ :: _) | Unknown -> false
 
-let unknown = [Component.Unknown]
+let unknown = Unknown
 
 let known (t : [`Complex | `Unknown] t) : [`Complex] t option =
-  List.fold_right
-    (fun (component : [`Complex | `Unknown] Component.t) known ->
-      match component, known with
-      | Singleton kind, Some known -> Some (Component.Singleton kind :: known)
-      | Unboxed_product ts, Some known ->
-        Some (Component.Unboxed_product ts :: known)
-      | Unknown, _ | _, None -> None)
-    t (Some [])
+  match t with
+  | Known t -> Some (Known (List.map Component.retag t))
+  | Unknown -> None
 
 let with_unknown (t : [`Complex] t) : [`Complex | `Unknown] t =
-  List.map
-    (fun (component : [`Complex] Component.t) :
-         [`Complex | `Unknown] Component.t ->
-      match component with
-      | Singleton kind -> Singleton kind
-      | Unboxed_product ts -> Unboxed_product ts)
-    t
+  match t with Known t -> Known (List.map Component.retag t)
 
-let receiving_arity t = match known t with Some t -> t | None -> []
+let receiving_arity t = match known t with Some t -> t | None -> nullary
 
 let is_instance_ignoring_subkinds t ~of_ =
-  match known of_ with
-  | None -> true
-  | Some of_ -> equal_ignoring_subkinds t of_
+  match of_ with Known _ -> equal_ignoring_subkinds t of_ | Unknown -> true
 
-let unarize t = t |> List.map Component.unarize |> List.concat
+let unarize t = components t |> List.concat_map Component.unarize
 
-let unarized_components (t : [`Unarized] t) = List.map Component.component t
+let unarized_components (t : [`Unarized] t) =
+  List.map Component.component (components t)
 
-let unarize_per_parameter t = t |> List.map Component.unarize
+let unarize_per_parameter t = components t |> List.map Component.unarize
 
 let unarize_t t = t |> unarize |> create_singletons
 
@@ -234,8 +234,8 @@ let with_unarized_kinds t kinds =
   let print_kinds ppf kinds =
     Format.pp_print_list ~pp_sep:Format.pp_print_space KS.print ppf kinds
   in
-  match Component.with_unarized_kinds_list t kinds with
-  | Some (t, []) -> t
+  match Component.with_unarized_kinds_list (components t) kinds with
+  | Some (ts, []) -> Known ts
   | None ->
     Misc.fatal_errorf
       "with_unarized_kinds: too few kinds (%d, but %d expected)@ for arity \
@@ -263,7 +263,7 @@ let fresh_idents_unarized t ~id =
 
 let cardinal_unarized t = List.length (unarize t)
 
-let num_params t = List.length t
+let num_params t = List.length (components t)
 
 let group_by_parameter t l =
   let shape = unarize_per_parameter t in
@@ -291,10 +291,14 @@ let partially_apply t ~num_non_unarized_params_provided =
     num_non_unarized_params_provided < 0
     (* We allow the case where all of the parameters are applied, to make this
        function more general. *)
-    || num_non_unarized_params_provided > List.length t
+    || num_non_unarized_params_provided > num_params t
   then
     Misc.fatal_errorf "Bad num_non_unarized_params_provided (%d): %a"
       num_non_unarized_params_provided print t
-  else snd (Misc.Stdlib.List.split_at num_non_unarized_params_provided t)
+  else
+    Known
+      (snd
+         (Misc.Stdlib.List.split_at num_non_unarized_params_provided
+            (components t)))
 
-let concat t1 t2 = t1 @ t2
+let concat t1 t2 = Known (components t1 @ components t2)

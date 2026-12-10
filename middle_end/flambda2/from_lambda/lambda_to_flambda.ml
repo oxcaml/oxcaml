@@ -1690,10 +1690,9 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _
     | Psplicevar _ ->
       ( new_env,
-        Flambda_arity.with_unknown
-          (Flambda_arity.create
-             [ Flambda_arity.Component_for_creation.from_lambda return
-                 ~machine_width:(Env.machine_width env) ]) )
+        Flambda_arity.create
+          [ Flambda_arity.Component_for_creation.from_lambda return
+              ~machine_width:(Env.machine_width env) ] )
   in
   (* CR ncourant: now that the following two statements are in this order, I
      believe we can remove [removed_params]. *)

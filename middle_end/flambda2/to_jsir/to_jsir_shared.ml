@@ -192,7 +192,9 @@ let closure_hint code_metadata ~params : Optimization_hint.closure_hint option =
       (List.length params) Flambda_arity.print params_arity;
   match
     ( reprs_of_arity params_arity,
-      return_repr_of_arity (Code_metadata.result_arity code_metadata) )
+      return_repr_of_arity
+        (Flambda_arity.receiving_arity
+           (Code_metadata.result_arity code_metadata)) )
   with
   | Some param_reprs, Some return ->
     let inline : Optimization_hint.inline_attribute =

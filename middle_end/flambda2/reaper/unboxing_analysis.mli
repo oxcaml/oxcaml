@@ -64,7 +64,7 @@ type param_decision =
   | Delete
   | Unbox of Variable.t Unboxed_fields.t
 
-val arity_of_decisions : param_decision list -> [`Complex] Flambda_arity.t
+val arity_of_decisions : param_decision list -> [> `Complex] Flambda_arity.t
 
 type my_closure_param_decision =
   | Keep_my_closure

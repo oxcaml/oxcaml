@@ -1170,8 +1170,7 @@ let compute_code_changes uses ~analysis_scope ~rewrite_kind_with_subkind
               let result_arity = Code_metadata.result_arity code_metadata in
               match Flambda_arity.known result_arity with
               | None -> result_arity
-              | Some _ ->
-                Flambda_arity.with_unknown (arity_of_decisions return_decisions)
+              | Some _ -> arity_of_decisions return_decisions
             in
             let code_metadata =
               Code_metadata.with_is_tupled false

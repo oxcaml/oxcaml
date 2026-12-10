@@ -748,10 +748,8 @@ let rec expr env acc (e : Fexpr.expr) : _ * RE.t =
         let result_arity =
           match ret_arity with
           | Code_returns None ->
-            Flambda_arity.with_unknown
-              (Flambda_arity.create_singletons
-                 [Flambda_kind.With_subkind.any_value])
-          | Code_returns (Some ar) -> Flambda_arity.with_unknown (arity ar)
+            Flambda_arity.create_singletons [Flambda_kind.With_subkind.any_value]
+          | Code_returns (Some ar) -> arity ar
           | Code_unknown_arity -> Flambda_arity.unknown
         in
         let params_and_body, acc =
