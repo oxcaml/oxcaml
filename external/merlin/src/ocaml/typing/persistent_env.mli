@@ -17,7 +17,7 @@
 open Misc
 
 module Consistbl : module type of struct
-  include Consistbl.Make (Compilation_unit.Name) (Unit)
+  include Consistbl.Make (Compilation_unit.Name.Found) (Unit)
 end
 
 type error =
@@ -51,7 +51,19 @@ type error =
       }
   | Unbound_module_as_argument_value of
       { instance : Global_module.Name.t; value : Global_module.Name.t; }
-
+  | Recorded_cmi_unavailable of
+      { intf : Compilation_unit.Name.t;
+        cmi_path : filepath;
+        filename : filepath option;
+      }
+  | Pending_imports of
+      { intf : Compilation_unit.Name.t;
+        cmi_path : filepath;
+      }
+    (* [cmi_path] is the location recorded on a reference to [intf] (see
+       [Compilation_unit.Name.Found]), which could not be resolved against the
+       manifest files root ([filename = None]) or resolved to a file that does
+       not exist. *)
 
 type exn += private Error of error
 
@@ -63,8 +75,10 @@ type import = private {
   imp_impl : Compilation_unit.t option; (* None iff import is a parameter *)
   imp_raw_sign : Signature_with_global_bindings.t;
   imp_filename : string;
+  imp_manifest_location : filepath;
   imp_uid : Shape.Uid.t;
   imp_include_flags: Load_path.include_flags;
+  imp_crc : Digest.t;
   imp_crcs : Import_info.Intf.t array;
   imp_flags : Cmi_format.pers_flags list;
   imp_cmi_name : Compilation_unit.Name.t;
@@ -77,14 +91,21 @@ module Persistent_signature : sig
   type t =
     { filename : string; (** Name of the file containing the signature. *)
       cmi : Cmi_format.cmi_infos_lazy;
-      include_flags : Load_path.include_flags
+      include_flags : Load_path.include_flags;
+      manifest_location : string option;
+      (** See [Load_path.found]. *)
     }
 
-  (** Function used to load a persistent signature. The default is to look for
-      the .cmi file in the load path. This function can be overridden to load
-      it from memory, for instance to build a self-contained toplevel. *)
+  (** Function used to load a persistent signature. The default is to load
+      the .cmi file from the location recorded on [unit_name], if any and
+      if [-use-persistent-deps] is set (raising
+      [Error (Recorded_cmi_unavailable _)] when that fails), and otherwise to
+      look for it in the load path. This function can be
+      overridden to load it from memory, for instance to build a
+      self-contained toplevel. *)
   val load :
-    (allow_hidden:bool -> unit_name:Compilation_unit.Name.t -> t option) ref
+    (allow_hidden:bool -> unit_name:Compilation_unit.Name.Found.t -> t option)
+      ref
 end
 
 type can_load_cmis =
@@ -201,6 +222,11 @@ val without_cmis : 'a t -> ('b -> 'c) -> 'b -> 'c
     allow [penv] to openi cmis during its execution *)
 
 (* may raise Consistbl.Inconsistency *)
+(* Loads the interfaces imported with a recorded location, which checks their
+   imports, until none is left to be loaded (see
+   [Import_info.Intf.create_loaded]). *)
+val resolve_pending_imports : 'a t -> unit
+
 val import_crcs : 'a t -> source:filepath ->
   Import_info.Intf.t array -> unit
 

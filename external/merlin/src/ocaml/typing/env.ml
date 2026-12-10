@@ -1377,6 +1377,9 @@ let imports () = Persistent_env.imports !persistent_env
 let import_crcs ~source crcs =
   Persistent_env.import_crcs !persistent_env ~source crcs
 
+let resolve_pending_imports () =
+  Persistent_env.resolve_pending_imports !persistent_env
+
 let runtime_parameter_bindings () =
   Persistent_env.runtime_parameter_bindings !persistent_env
 
@@ -3677,7 +3680,8 @@ let save_signature_with_transform cmi_transform ~alerts (sg, staticity) modname
     Persistent_env.Persistent_signature.{
       filename; cmi;
       include_flags =
-        { visibility = Visible; cmx_guaranteed = false }
+        { visibility = Visible; cmx_guaranteed = false };
+      manifest_location = None
     }
   in
   Persistent_env.save_cmi !persistent_env pers_sig;
