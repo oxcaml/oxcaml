@@ -1367,7 +1367,6 @@ let int_literal_type_of_path = function
   | p when Path.same p Predef.path_unboxed_int16 -> Some Int16_u
   | p when Path.same p Predef.path_unboxed_int8 -> Some Int8_u
   | p when Path.same p Predef.path_nativeint_u -> Some Nativeint_u
-  | p when Path.same p Predef.path_nativeint_u -> Some Nativeint_u
   | p when Path.same p Predef.path_uint64_u -> Some Uint64_u
   | p when Path.same p Predef.path_uint32_u -> Some Uint32_u
   | p when Path.same p Predef.path_uint16_u -> Some Uint16_u
