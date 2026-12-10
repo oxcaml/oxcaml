@@ -4979,7 +4979,7 @@ let rec map_return f = function
           loc, k )
   | (Lstaticraise _ | Lprim (Praise _, _, _)) as l -> l
   | ( Lvar _ | Lmutvar _ | Lconst _ | Lapply _ | Lfunction _ | Lsend _ | Lprim _
-    | Lwhile _ | Lfor _ | Lassign _ | Lifused _ | Lkindtemplate _
+    | Lwhile _ | Lfor _ | Lassign _ | Lifused _ | Lsafe _ | Lkindtemplate _
     | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ )
     as l ->
       f l

@@ -104,6 +104,8 @@ let rec eliminate_ref id = function
       Lregion(eliminate_ref id e, layout)
   | Lexclave e ->
       Lexclave(eliminate_ref id e)
+  | Lsafe(why, e) ->
+      Lsafe(why, eliminate_ref id e)
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
@@ -203,6 +205,7 @@ let simplify_exits lam =
   | Lifused(_v, l) -> count ~try_depth l
   | Lregion (l, _) -> count ~try_depth:(try_depth+1) l
   | Lexclave l -> count ~try_depth:(try_depth-1) l
+  | Lsafe (_, l) -> count ~try_depth:(try_depth+1) l
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as lam ->
       fatal_error_invalid_constructor lam
@@ -393,6 +396,8 @@ let simplify_exits lam =
       simplif ~layout ~try_depth:(try_depth + 1) l,
       result_layout ly)
   | Lexclave l -> Lexclave (simplif ~layout ~try_depth:(try_depth - 1) l)
+  | Lsafe (why, l) ->
+      Lsafe (why, simplif ~layout ~try_depth:(try_depth + 1) l)
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ ->
       fatal_error_invalid_constructor l
@@ -551,6 +556,9 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       (* Not safe in general to move code into an exclave, so block
          single-use optimizations by treating them the same as lambdas
          and loops *)
+      count Ident.Map.empty l
+  | Lsafe (_, l) ->
+      (* Same reasoning as above. *)
       count Ident.Map.empty l
   | Lstaticcatch(l1, _, l2, Popped_region, _) ->
       count bv l1;
@@ -728,6 +736,7 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       if count_var v > 0 then simplif l else lambda_unit
   | Lregion (l, layout) -> Lregion (simplif l, layout)
   | Lexclave l -> Lexclave (simplif l)
+  | Lsafe (why, l) -> Lsafe (why, simplif l)
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ as l ->
     fatal_error_invalid_constructor l
@@ -827,6 +836,8 @@ let rec emit_tail_infos is_tail lambda =
   | Lregion (lam, _) ->
       emit_tail_infos is_tail lam
   | Lexclave lam ->
+      emit_tail_infos is_tail lam
+  | Lsafe (_, lam) ->
       emit_tail_infos is_tail lam
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
   | Linstantiate _ ->
@@ -1016,7 +1027,8 @@ let annotated_result_layout ~recurse = function
   | Lsequence (_, body)
   | Levent (body, _)
   | Lifused (_, body)
-  | Lexclave body ->
+  | Lexclave body
+  | Lsafe (_, body) ->
       recurse body
   | Lprim (prim, _, _) ->
       (* [Lambda.primitive_result_layout] is not available in bytecode, where
@@ -1139,6 +1151,7 @@ let simplify_local_functions lam =
         function_definition lf
     | Lregion (lam, _) -> region lam
     | Lexclave lam -> exclave lam
+    | Lsafe (_, lam) -> safe lam
     | lam ->
         Lambda.shallow_iter ~tail ~non_tail lam
   and non_tail lam =
@@ -1159,6 +1172,11 @@ let simplify_local_functions lam =
     tail lam;
     current_region_scope := old_tail_scope;
     current_scope := old_current_scope
+  and safe lam =
+    let old_function_scope = !current_function_scope in
+    current_function_scope := lam;
+    tail lam;
+    current_function_scope := old_function_scope
   and function_definition lf =
     let old_function_scope = !current_function_scope in
     current_function_scope := lf.body;

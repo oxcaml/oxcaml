@@ -141,19 +141,16 @@ let rec assert_constant_contains_no_splices = function
 
 let rec assert_no_splices (lam : Lambda.lambda) =
   (match lam with
-  | Lvar _ | Lmutvar _ -> ()
   | Lconst constant -> assert_constant_contains_no_splices constant
   | Lapply { ap_result_layout; _ } ->
     assert_layout_contains_no_splices ap_result_layout
   | Lfunction func -> assert_function_contains_no_splices func
   | Llet (_, layout, _, _, _, _) -> assert_layout_contains_no_splices layout
   | Lmutlet (layout, _, _, _, _) -> assert_layout_contains_no_splices layout
-  | Lletrec _ -> ()
   | Lprim (prim, _, _) -> assert_primitive_contains_no_splices prim
   | Lswitch (_, _, _, layout) -> assert_layout_contains_no_splices layout
   | Lstringswitch (_, _, _, _, layout) ->
     assert_layout_contains_no_splices layout
-  | Lstaticraise _ -> ()
   | Lstaticcatch (_, (_, bindings), _, _, layout) ->
     List.iter
       (fun (_, _, layout) -> assert_layout_contains_no_splices layout)
@@ -161,14 +158,14 @@ let rec assert_no_splices (lam : Lambda.lambda) =
     assert_layout_contains_no_splices layout
   | Ltrywith (_, _, _, _, layout) -> assert_layout_contains_no_splices layout
   | Lifthenelse (_, _, _, layout) -> assert_layout_contains_no_splices layout
-  | Lsequence _ | Lwhile _ | Lfor _ | Lassign _ -> ()
   | Lsend (_, _, _, _, _, _, _, layout, _) ->
     assert_layout_contains_no_splices layout
-  | Levent _ | Lifused _ -> ()
   | Lregion (_, layout) -> assert_layout_contains_no_splices layout
-  | Lexclave _ -> ()
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
-    Lambda.fatal_error_invalid_constructor lam);
+    Lambda.fatal_error_invalid_constructor lam
+  | Lassign _ | Levent _ | Lexclave _ | Lfor _ | Lifused _ | Lletrec _
+  | Lmutvar _ | Lsafe _ | Lsequence _ | Lstaticraise _ | Lvar _ | Lwhile _ ->
+    ());
   Lambda.iter_head_constructor assert_no_splices lam
 
 module Or_missing = struct
@@ -1286,6 +1283,14 @@ let rec eval_lam ?name ctx env old_lambda : halves =
     { slv_comptime = body_comptime;
       slv_runtime =
         (if new_body == old_body then old_lambda else Lexclave new_body)
+    }
+  | Lsafe (why, old_body) ->
+    let { slv_comptime = body_comptime; slv_runtime = new_body } =
+      eval_lam ?name ctx env old_body
+    in
+    { slv_comptime = body_comptime;
+      slv_runtime =
+        (if new_body == old_body then old_lambda else Lsafe (why, new_body))
     }
   | Lkindtemplate template -> eval_template ?name ctx env (Kind template)
   | Ltemplate template -> eval_template ?name ctx env (Value template)

@@ -1586,6 +1586,10 @@ let rec lam ppf = function
       fprintf ppf "@[<2>(region@ %a)@]" lam expr
   | Lexclave expr ->
       fprintf ppf "@[<2>(exclave@ %a)@]" lam expr
+  | Lsafe (Assumed, expr) ->
+      fprintf ppf "@[<2>(assumed_safe@ %a)@]" lam expr
+  | Lsafe (Proven, expr) ->
+      fprintf ppf "@[<2>(proven_safe@ %a)@]" lam expr
   | Lkindtemplate {ktmpl_params; ktmpl_body} ->
       let pr_params ppf params =
         List.iter (fun l -> fprintf ppf "%a@ " Layout_ident.print l) params

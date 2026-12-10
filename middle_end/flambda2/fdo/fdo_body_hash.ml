@@ -164,8 +164,8 @@ let bool_constant (lam : L.lambda) =
   | Lvar _ | Lmutvar _ | Lapply _ | Lfunction _ | Llet _ | Lmutlet _ | Lletrec _
   | Lprim _ | Lswitch _ | Lstringswitch _ | Lstaticraise _ | Lstaticcatch _
   | Ltrywith _ | Lifthenelse _ | Lsequence _ | Lwhile _ | Lfor _ | Lassign _
-  | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lkindtemplate _
-  | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
+  | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lsafe _
+  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
     None
 
 let bool_node b = H.node ~tag:(if b then Tag.true_ else Tag.false_) []
@@ -231,9 +231,8 @@ let rec lambda handlers (lam : L.lambda) =
     node ~tag:Tag.staticcatch [lambda handlers body; lambda handlers handler]
   | Ltrywith (body, _id, _debug_uid, handler, _layout) ->
     node ~tag:Tag.trywith [lambda handlers body; lambda handlers handler]
-  | Lassign (_, e) | Lifused (_, e) | Levent (e, _) | Lregion (e, _) ->
-    lambda handlers e
-  | Lexclave e -> lambda handlers e
+  | Lassign (_, e) | Lifused (_, e) | Levent (e, _) | Lregion (e, _)
+  | Lexclave e | Lsafe (_, e) -> lambda handlers e
   (* Removed by [Slambda.eval] before the translation to Flambda. *)
   | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
     L.fatal_error_invalid_constructor lam
@@ -322,8 +321,8 @@ and condition handlers (cond : L.lambda) =
     | Lvar _ | Lmutvar _ | Lconst _ | Lapply _ | Lfunction _ | Llet _
     | Lmutlet _ | Lletrec _ | Lswitch _ | Lstringswitch _ | Lstaticraise _
     | Lstaticcatch _ | Ltrywith _ | Lsequence _ | Lwhile _ | Lfor _ | Lassign _
-    | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lkindtemplate _
-    | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
+    | Lsend _ | Levent _ | Lifused _ | Lregion _ | Lexclave _ | Lsafe _
+    | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
       test handlers cond)
 
 and condition_primitive handlers (prim : L.primitive) args ~cond =

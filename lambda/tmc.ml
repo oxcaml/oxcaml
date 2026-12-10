@@ -797,6 +797,9 @@ let rec choice ctx t =
     | Lifused (x, lam) ->
         let+ lam = choice ctx ~tail ~region_depth lam in
         Lifused (x, lam)
+    | Lsafe (why, lam) ->
+        let+ lam = choice ctx ~tail ~region_depth lam in
+        Lsafe (why, lam)
     | Lregion (lam, layout) ->
         (* this region has to be closed after [lam] returns *)
         let+ lam = choice ctx ~tail ~region_depth:(region_depth + 1) lam in

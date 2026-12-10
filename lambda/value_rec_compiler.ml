@@ -265,7 +265,8 @@ let compute_static_size lam =
     | Lfor _
     | Lassign _ -> Constant
     | Lsend _ -> dynamic_size lam
-    | Levent (e, _) ->
+    | Levent (e, _)
+    | Lsafe (_, e) ->
       compute_expression_size env e
     | Lifused _ -> Constant
     | Lregion (e, _) ->
@@ -882,6 +883,14 @@ let rec split_static_function lfun block_var local_idents lam :
     (* The new expression returns the closure block instead of the function *)
     ignore layout_fun;
     Lregion (lam, layout_block)
+  | Lsafe (why, lam) ->
+    (* Recurse, then wrap the result in [Lsafe]. *)
+    begin match split_static_function lfun block_var local_idents lam with
+    | Unreachable -> Unreachable
+    | Reachable (lifted, lam) ->
+      let lfun = map_lfunction (fun body -> Lsafe (why, body)) lifted.lfun in
+      Reachable ({ lifted with lfun }, Lsafe (why, lam))
+    end
   | Lmutvar _
   | Lconst _
   | Lapply _
