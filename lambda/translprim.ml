@@ -2192,9 +2192,7 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Pidx_array_advance (_, ik), arity), p1 :: _ ->
     let loc = to_location loc in
     (* The types of the parameters of primitives are [Tpoly]s *)
-    let idx_ty =
-      match Types.get_desc p1 with Tpoly (ty, _) -> ty | _ -> p1
-    in
+    let idx_ty, _ = Btype.tpoly_get_poly p1 in
     begin match Types.get_desc (Ctype.expand_head env idx_ty) with
     | Tconstr (p, [_; elt_ty], _)
       when Path.same p Predef.path_idx_mut
