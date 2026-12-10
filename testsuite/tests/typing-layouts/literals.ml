@@ -321,6 +321,47 @@ val f : i8 -> i8 = <fun>
 - : i8 = <abstr>
 |}]
 
+module I8 = struct type t = i8 end
+
+let g (x : I8.t) = x;;
+
+let _ = g 42;;
+[%%expect{|
+module I8 : sig type t = i8 end
+val g : I8.t -> I8.t = <fun>
+- : i8 = <abstr>
+|}]
+
+(* disambiguation doesn't work with private/abstract type aliases *)
+type b8 = private i8
+
+let g (x : b8) = x;;
+
+let _ = g 42;;
+[%%expect{|
+type b8 = private i8
+val g : b8 -> b8 = <fun>
+Line 5, characters 10-12:
+5 | let _ = g 42;;
+              ^^
+Error: The constant "42" has type "int" but an expression was expected of type "b8"
+|}]
+
+module B8 : sig type t : bits8 end = I8
+
+let g (x : B8.t) = x;;
+
+let _ = g 42;;
+[%%expect{|
+module B8 : sig type t : bits8 end
+val g : B8.t -> B8.t = <fun>
+Line 5, characters 10-12:
+5 | let _ = g 42;;
+              ^^
+Error: The constant "42" has type "int" but an expression was expected of type
+         "B8.t"
+|}]
+
 (* disambiguation doesn't work with suffixes *)
 let _ = f 42s;;
 [%%expect{|
