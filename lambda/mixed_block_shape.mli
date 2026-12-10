@@ -93,6 +93,11 @@ val needs_layout_word : unscannable:bool array -> bool
     unscannable. *)
 val inline_reserved : unscannable:(int -> bool) -> wosize:int -> int
 
+(** The reserved header bits of a mixed block whose layout word is a scan word
+    (see [layout_word]), and whose word [i] (not counting its layout word) is
+    unscannable iff [unscannable.(i)]. *)
+val extended_reserved : unscannable:bool array -> int
+
 (** The reserved header bits of a mixed block with a layout word pointing to a
     layout block. *)
 val external_reserved : int
@@ -101,6 +106,24 @@ val external_reserved : int
     its layout word) is unscannable iff [unscannable.(i)], in the canonical form
     which the runtime requires. *)
 val layout_words : unscannable:bool array -> Nativeint.t list
+
+(** The layout word of a block. *)
+type layout_word =
+  | Scan_word of Nativeint.t
+      (** The layout word is itself a scan word, which describes the words that
+          the header's scan mask does not reach. *)
+  | Layout_block of Nativeint.t list
+      (** The layout word points to a layout block with these scan words (see
+          [layout_words]). *)
+
+(** The layout word of a block whose word [i] (not counting any layout word) is
+    unscannable iff [unscannable.(i)]: [None] iff the block does not need one
+    (see [needs_layout_word]). It is a scan word if that can describe the block:
+    the header mask and the scan word's mask together have
+    [Header_bits.scan_mask_bits + Header_bits.scan_word_mask_bits] bits; a
+    longer block fits if some number of the scan word's final mask bits,
+    repeated, describe every later word. *)
+val layout_word : unscannable:bool array -> layout_word option
 
 (** Whether blocks of this shape have a layout word before their first field.
     Only native code has layout words. *)

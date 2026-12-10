@@ -204,10 +204,18 @@ type t =
   | Mixed_block of { unscannable : bool array }
   (* Mixed blocks whose header says which words are scannable: word [i] is not
      scanned iff [unscannable.(i)]. *)
+  | Mixed_block_with_scan_word of
+      { unscannable : bool array;
+        scan_word : Nativeint.t
+      }
+  (* Mixed blocks whose scannable words can't be described by the header alone.
+     Their first word, the layout word, is the scan word [scan_word], which
+     describes the words that the header's scan mask does not reach. Word [i]
+     after the layout word is not scanned iff [unscannable.(i)]. *)
   | Mixed_block_with_layout_block of { layout : Cmm.symbol }
-(* Mixed blocks whose scannable words can't be described by the header. Their
-   first word, the layout word, points to the static layout block [layout],
-   which says which of the following words are scannable. *)
+(* Mixed blocks whose scannable words can't be described by the header and a
+   scan word. Their first word, the layout word, points to the static layout
+   block [layout], which says which of the following words are scannable. *)
 
 module Mixed_block_support : sig
   val assert_mixed_block_support : unit -> unit
@@ -216,6 +224,11 @@ module Mixed_block_support : sig
 
   val make_header :
     Nativeint.t -> unscannable:(int -> bool) -> wosize:int -> Nativeint.t
+
+  val scan_word_reserved : unscannable:bool array -> int
+
+  val make_header_with_scan_word :
+    Nativeint.t -> unscannable:bool array -> Nativeint.t
 
   val layout_block_reserved : int
 
@@ -257,7 +270,7 @@ end = struct
     assert_mixed_block_support ();
     Mixed_block_shape.inline_reserved ~unscannable ~wosize
 
-  let make_header header ~unscannable ~wosize =
+  let add_reserved header ~reserved =
     if header > max_header
     then
       Misc.fatal_errorf
@@ -265,24 +278,25 @@ end = struct
         header max_header;
     Nativeint.add
       (Nativeint.shift_left
-         (Nativeint.of_int (inline_reserved ~unscannable ~wosize))
+         (Nativeint.of_int reserved)
          Header_bits.scan_mask_shift)
       header
+
+  let make_header header ~unscannable ~wosize =
+    add_reserved header ~reserved:(inline_reserved ~unscannable ~wosize)
+
+  let scan_word_reserved ~unscannable =
+    assert_mixed_block_support ();
+    Mixed_block_shape.extended_reserved ~unscannable
+
+  let make_header_with_scan_word header ~unscannable =
+    add_reserved header ~reserved:(scan_word_reserved ~unscannable)
 
   let layout_block_reserved = Mixed_block_shape.external_reserved
 
   let make_header_with_layout_block header =
     assert_mixed_block_support ();
-    if header > max_header
-    then
-      Misc.fatal_errorf
-        "Header too big for the mixed block encoding to be added (%nd > %nd)"
-        header max_header;
-    Nativeint.add
-      (Nativeint.shift_left
-         (Nativeint.of_int layout_block_reserved)
-         Header_bits.scan_mask_shift)
-      header
+    add_reserved header ~reserved:layout_block_reserved
 
   let layout_words = Mixed_block_shape.layout_words
 end
@@ -307,6 +321,14 @@ let block_header ?(block_kind = Regular_block) tag sz =
         (Array.length unscannable);
     Mixed_block_support.make_header hdr ~unscannable:(Array.get unscannable)
       ~wosize:sz
+  | Mixed_block_with_scan_word { unscannable; scan_word = _ } ->
+    if Array.length unscannable <> sz - 1
+    then
+      Misc.fatal_errorf
+        "Mixed block of %d words, with a layout word, has a scan mask of %d \
+         words"
+        sz (Array.length unscannable);
+    Mixed_block_support.make_header_with_scan_word hdr ~unscannable
   | Mixed_block_with_layout_block { layout = _ } ->
     Mixed_block_support.make_header_with_layout_block hdr
 
@@ -323,6 +345,12 @@ let black_mixed_block_header tag sz ~unscannable =
 
 let black_unscannable_block_header tag sz =
   Nativeint.logor (block_header tag sz ~block_kind:Unscannable_block) caml_black
+
+let black_mixed_block_header_with_scan_word tag sz ~unscannable ~scan_word =
+  Nativeint.logor
+    (block_header tag sz
+       ~block_kind:(Mixed_block_with_scan_word { unscannable; scan_word }))
+    caml_black
 
 let black_mixed_block_header_with_layout_block tag sz ~layout =
   Nativeint.logor
@@ -2789,6 +2817,8 @@ let make_alloc_generic ~strict_init ~block_kind ~mode ~alloc_block_kind dbg tag
     let args =
       match block_kind with
       | Regular_block | Unscannable_block | Mixed_block _ -> args
+      | Mixed_block_with_scan_word { unscannable = _; scan_word } ->
+        Cconst_natint (scan_word, dbg) :: args
       | Mixed_block_with_layout_block { layout } ->
         Cconst_symbol (layout, dbg) :: args
     in
@@ -2855,6 +2885,13 @@ let make_alloc_generic ~strict_init ~block_kind ~mode ~alloc_block_kind dbg tag
                 (Mixed_block_support.inline_reserved
                    ~unscannable:(Array.get unscannable) ~wosize:wordsize) ],
             0 )
+        | Mixed_block_with_scan_word { unscannable; scan_word } ->
+          ( "caml_alloc_shr_layout_check_gc",
+            [ int wordsize;
+              int tag;
+              int (Mixed_block_support.scan_word_reserved ~unscannable);
+              Cconst_natint (scan_word, dbg) ],
+            1 )
         | Mixed_block_with_layout_block { layout } ->
           Mixed_block_support.assert_mixed_block_support ();
           ( "caml_alloc_shr_layout_check_gc",
@@ -2963,13 +3000,19 @@ let make_mixed_alloc ~strict_init ~mode dbg ~tag ~unscannable ~layout args
   let block_kind, size =
     match unscannable, layout with
     | None, None -> Unscannable_block, size
-    | Some unscannable, None -> Mixed_block { unscannable }, size
-    | Some unscannable, Some layout ->
-      if not (Mixed_block_shape.needs_layout_word ~unscannable)
-      then Misc.fatal_error "Layout block given for a block not needing one";
-      Mixed_block_with_layout_block { layout }, size + 1
     | None, Some _ ->
       Misc.fatal_error "Layout block given for an unscannable block"
+    | Some unscannable, _ -> (
+      match Mixed_block_shape.layout_word ~unscannable, layout with
+      | None, None -> Mixed_block { unscannable }, size
+      | Some (Scan_word scan_word), None ->
+        Mixed_block_with_scan_word { unscannable; scan_word }, size + 1
+      | Some (Layout_block _), Some layout ->
+        Mixed_block_with_layout_block { layout }, size + 1
+      | (None | Some (Scan_word _)), Some _ ->
+        Misc.fatal_error "Layout block given for a block not needing one"
+      | Some (Layout_block _), None ->
+        Misc.fatal_error "No layout block given for a block needing one")
   in
   make_alloc_generic ~strict_init ~block_kind
     ~alloc_block_kind:Alloc_block_kind_other ~mode dbg tag size args
