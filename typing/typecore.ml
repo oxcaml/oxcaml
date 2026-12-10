@@ -1394,10 +1394,12 @@ let int_literal_type_to_string = function
   | Uint8_u -> "uint8_u"
   | Unativeint_u -> "unativeint_u"
 
-exception Expected_unsigned_literal
-
 let int_constant_of_string (literal_type : int_literal_type) i : _ result =
   let module I = Misc.Int_literal_converter in
+  (* int_of_string interprets strings with prefixes (like "0x" and "0b") as
+     unsigned. Thus, to interpret an unsigned int literal, before passing it to
+     of_string, we check for a prefix and prepend "0u" if there is none.
+     Precondition: [s] does not start with "-". *)
   let unsigned_literal s =
     let char_at i =
       if String.length s > i
@@ -1405,7 +1407,6 @@ let int_constant_of_string (literal_type : int_literal_type) i : _ result =
       else None
     in
     match char_at 0, char_at 1 with
-    | Some ('-' | '+'), _ -> raise Expected_unsigned_literal
     | Some '0', Some ('x' | 'X' | 'o' | 'O' | 'b' | 'B' | 'u' | 'U') -> s
     | _ -> "0u" ^ s
   in
@@ -1419,6 +1420,9 @@ let int_constant_of_string (literal_type : int_literal_type) i : _ result =
       Error (Int16_literal i)
     | Int16_u when not (Language_extension.is_enabled Small_numbers) ->
       Error (Int16_literal (Misc.format_as_unboxed_literal i))
+    | Uint8_u | Uint16_u | Uint32_u | Uint64_u | Unativeint_u
+      when String.starts_with ~prefix:"-" i ->
+      Error (Unsigned_literal (int_literal_type_to_string literal_type))
     | Int8 -> Ok (Const_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
     | Int8_u -> Ok (Const_untagged_int8 (I.int8 i |> Numbers.Int8.of_int_exn))
     | Uint8_u ->
@@ -1445,8 +1449,6 @@ let int_constant_of_string (literal_type : int_literal_type) i : _ result =
   with
   | Failure _ ->
     Error (Literal_overflow (int_literal_type_to_string literal_type))
-  | Expected_unsigned_literal ->
-    Error (Unsigned_literal (int_literal_type_to_string literal_type))
 
 type naked_flag =
   | Naked
