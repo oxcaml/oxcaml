@@ -178,9 +178,8 @@
   (diff instrumentation.output instrumentation.output.corrected)))
 
 ; The counters after Simplify: inlined bodies get their call site as inlining
-; context, the functions of inlined functor applications are copies with their
-; own counters, and the counters of removed instructions (inlined calls, folded
-; switches, self tail calls) are lost.
+; context, and the functions of inlined functor applications are copies with
+; their own counters.
 
 (rule
  (targets simplify.output.corrected)

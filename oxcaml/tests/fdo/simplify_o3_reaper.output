@@ -14,15 +14,6 @@ o3_reaper/simplify.reaper.fl:
   branch: "Simplify.choose":0:6fcbb642:2:branch <- "Simplify.kept":0:e97a0351:0:call
   branch: "Simplify.choose":0:6fcbb642:3:branch <- "Simplify.kept":0:e97a0351:0:call
   call: "Simplify.choose":0:6fcbb642:6:call <- "Simplify.kept":0:e97a0351:0:call
-  entry: "Simplify.folded":0 body_hash:e97a0351
-  call: "Simplify.choose":0:6fcbb642:6:call <- "Simplify.folded":0:e97a0351:0:call
-  entry: "Simplify.table":0 body_hash:7f2676c4
-  entry: "Simplify.guarded":0 body_hash:2056ac26
-  branch: "Simplify.guarded":0:2056ac26:2:branch
-  branch: "Simplify.guarded":0:2056ac26:3:branch
-  entry: "Simplify.count_down":0 body_hash:fcdba42a
-  branch: "Simplify.count_down":0:fcdba42a:2:branch
-  branch: "Simplify.count_down":0:fcdba42a:3:branch
   entry: "Simplify.add3":0 body_hash:00000000
   entry: "Simplify.apply_partial":0 body_hash:07355c9b
   call: "Simplify.apply_partial":0:07355c9b:0:call
