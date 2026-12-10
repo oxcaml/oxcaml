@@ -30,14 +30,6 @@ module Ldd = Types.Ldd
 let instance_poly_for_jkind' =
   ref (fun _univars _ty -> Misc.fatal_error "instance_poly_for_jkind")
 
-let fresh_unknown_uid () : Types.Uid.t =
-  let current_unit =
-    Some
-      (Unit_info.make_dummy ~input_name:"<ikind>"
-         (Current_unit.get_cu_or_dummy ()))
-  in
-  Types.Uid.mk ~current_unit
-
 module Provenance = struct
   module Id : sig
     type t = private int
@@ -240,16 +232,36 @@ module Solver = struct
     | Some { parent; kinds } ->
       Hashtbl.replace kinds (~type_id:(Types.get_id ty), ~parent) kind
 
+  (* The node that stands for [name] under [mode]. [name] is not forced when
+  the resulting node does not refer to it. *)
+  let rounded_node (mode : mode) (name : Ldd.Name.t Lazy.t) : Ldd.node =
+    match mode with
+    | Normal -> Ldd.node_of_var (Ldd.rigid (Lazy.force name))
+    | Round Round_up -> Ldd.const Axis_lattice.top
+    | Round Round_down -> Ldd.const Axis_lattice.bot
+
   let rigid_name (ctx : ctx) (name : Ldd.Name.t) : Ldd.node =
-    match ctx.mode, name with
-    | Normal, _ | Round _, Provenance _ -> Ldd.node_of_var (Ldd.rigid name)
-    | Round Round_up, _ -> Ldd.const Axis_lattice.top
-    | Round Round_down, _ -> Ldd.const Axis_lattice.bot
+    let mode =
+      match name with
+      (* Never round provenance variables *)
+      | Provenance _ -> Normal
+      | Atom _ | KAtom _ | Param _ | Unknown _ -> ctx.mode
+    in
+    rounded_node mode (lazy name)
 
   (** A part of a kind that is not known exactly, such as abstract types and
       non-principal types under [-principal]. It stands for any kind. *)
   let fresh_unknown (ctx : ctx) : Ldd.node =
-    rigid_name ctx (Ldd.Name.unknown (fresh_unknown_uid ()))
+    let fresh_unknown_uid () : Types.Uid.t =
+      let current_unit =
+        Some
+          (Unit_info.make_dummy ~input_name:"<ikind>"
+             (Current_unit.get_cu_or_dummy ()))
+      in
+      Types.Uid.mk ~current_unit
+    in
+    (* Avoids generating fresh UIDs that rounding immediately discards. *)
+    rounded_node ctx.mode (lazy (Ldd.Name.unknown (fresh_unknown_uid ())))
 
   (** A rigid variable corresponding to a type parameter [t]. *)
   let rigid (ctx : ctx) (ty : Types.type_expr) : Ldd.node =
@@ -689,9 +701,7 @@ module Solver = struct
           (* CR ikinds: open rows get conservative non-float value (boxed)
              intersected with an unknown rigid so the solver treats it as an
              unknown element. This can be improved. Internal ticket 6205. *)
-          let unknown =
-            rigid_name ctx (Ldd.Name.unknown (fresh_unknown_uid ()))
-          in
+          let unknown = fresh_unknown ctx in
           self_provenance
             (Ldd.meet (Ldd.const Axis_lattice.nonfloat_value) unknown)
       else
@@ -700,7 +710,7 @@ module Solver = struct
     | Types.Tpackage _ ->
       (* Like open polymorphic variants, model first-class modules as boxed
          values intersected with an unknown so they behave as not-best. *)
-      let unknown = rigid_name ctx (Ldd.Name.unknown (fresh_unknown_uid ())) in
+      let unknown = fresh_unknown ctx in
       self_provenance (Ldd.meet (Ldd.const Axis_lattice.nonfloat_value) unknown)
 
   (* Evaluate a ckind in [ctx] and flush pending GFP constraints. *)
@@ -1384,8 +1394,7 @@ let lookup_of_env ~(env : Env.t) (path : Path.t) : Solver.constr_decl =
        treat those as abstract unknowns. *)
     (* Fallback for unknown constructors: treat them as abstract,
        non-recursive values. *)
-    let unknown = Ldd.Name.unknown (fresh_unknown_uid ()) in
-    let kind : Solver.ckind = fun _ctx -> Ldd.node_of_var (Ldd.rigid unknown) in
+    let kind : Solver.ckind = fun ctx -> Solver.fresh_unknown ctx in
     Solver.Ty { args = []; kind; abstract = true }
   | type_decl ->
     (* Here we can switch to using the cached ikind or not. *)
