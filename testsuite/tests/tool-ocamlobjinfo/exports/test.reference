@@ -1,0 +1,69 @@
+File main.cmi
+Unit name: Main
+Is parameter: no
+Parameters:
+Interfaces imported:
+	00000000000000000000000000000000	Main
+	00000000000000000000000000000000	Unused_dep
+	00000000000000000000000000000000	Type_dep
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	Kind_dep
+	00000000000000000000000000000000	Indirect_dep
+	00000000000000000000000000000000	Hidden_dep
+	00000000000000000000000000000000	Functor_dep
+	00000000000000000000000000000000	CamlinternalFormatBasics
+	00000000000000000000000000000000	Bound_dep
+	00000000000000000000000000000000	Arg_dep
+	00000000000000000000000000000000	Alias_dep
+Interfaces exported:
+	Alias_dep
+	Arg_dep
+	Bound_dep
+	Functor_dep
+	Hidden_dep
+	Indirect_dep
+	Kind_dep
+	Type_dep
+Globals in scope:
+File param_user.cmi
+Unit name: Param_user
+Is parameter: no
+Parameters:
+	Param
+Interfaces imported:
+	00000000000000000000000000000000	Param_user
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	CamlinternalFormatBasics
+Interfaces exported:
+	Param
+Globals in scope:
+File param_arg.cmi
+Unit name: Param_arg
+Is parameter: no
+Parameters:
+Argument for parameter:
+	Param
+Interfaces imported:
+	00000000000000000000000000000000	Param_arg
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	Param
+	00000000000000000000000000000000	CamlinternalFormatBasics
+Interfaces exported:
+	Param
+Globals in scope:
+File instance.cmi
+Unit name: Instance
+Is parameter: no
+Parameters:
+Interfaces imported:
+	00000000000000000000000000000000	Instance
+	00000000000000000000000000000000	Stdlib
+	00000000000000000000000000000000	Param_user
+	00000000000000000000000000000000	Param_arg
+	00000000000000000000000000000000	Param
+	00000000000000000000000000000000	CamlinternalFormatBasics
+Interfaces exported:
+	Param
+	Param_arg
+	Param_user
+Globals in scope:
