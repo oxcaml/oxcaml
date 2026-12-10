@@ -15,6 +15,8 @@ let code indirect_14 deleted in
 let code test_value_slot_not_unboxed_12 deleted in
 let code pair_first_15 deleted in
 let code test_pair_16 deleted in
+let code id_vec128_17 deleted in
+let code test_vec128_18 deleted in
 let code inline(never) loopify(never) size(2)
       add_int64_0_1
         (int64_of_int_into_x_field_unboxed_int64 : int64,
@@ -302,6 +304,28 @@ let code loopify(never) size(5) newer_version_of(test_pair_16)
       -> ret
 in
 let $test_pair_15 = closure test_pair_16_1 @test_pair &toplevel in
+let code inline(never) loopify(never) size(1)
+      id_vec128_17_1 (Pbox_vector_into_x_field_unboxed_vec128 : vec128)
+        my_closure &my_alloc_region my_depth
+        : vec128 =
+  goto ret (Pbox_vector_into_x_field_unboxed_vec128)
+in
+let $id_vec128_16 = closure id_vec128_17_1 @id_vec128 &toplevel in
+let code loopify(never) size(5) newer_version_of(test_vec128_18)
+      test_vec128_18_1 (v : vec128)
+        my_closure &my_alloc_region my_depth
+        : vec128 =
+  (let Pbox_vector_into_Pbox_vector_field_unboxed_vec128 = v in
+   apply direct(id_vec128_17_1 &my_alloc_region)
+     ($id_vec128_16 : _ -> vec128)
+       (Pbox_vector_into_Pbox_vector_field_unboxed_vec128)
+       -> k)
+    where k (Pbox_vector_into_apply_result_field_unboxed_vec128 : vec128) =
+      let Punbox_vector = Pbox_vector_into_apply_result_field_unboxed_vec128
+      in
+      goto ret (Punbox_vector)
+in
+let $test_vec128_17 = closure test_vec128_18_1 @test_vec128 &toplevel in
 let $. =
   Block 0 ($test_int64_4,
            $test_int32_5,
@@ -310,6 +334,7 @@ let $. =
            $test_float32_10,
            $test_value_slot_11,
            $test_value_slot_not_unboxed_12,
-           $test_pair_15)
+           $test_pair_15,
+           $test_vec128_17)
 in
 goto ret ($.)

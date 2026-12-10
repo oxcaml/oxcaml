@@ -1515,6 +1515,14 @@ let prove_physical_equality env t1 t2 =
             | Proved false, Proved false -> Proved false
             | _, _ -> Unknown)
           | _, _, _, _ -> Unknown)
+        (* [%box] makes boxed vectors and masks as mutable blocks, see
+           [Meet_and_join.meet_mutable_block_and_boxed_vector_or_mask]. *)
+        | ( (Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _),
+            Mutable_block _ )
+        | ( Mutable_block _,
+            (Boxed_vec128 _ | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _) )
+          ->
+          Unknown
         (* Boxed numbers with non-numbers or different kinds -> Proved *)
         | ( Boxed_float _,
             ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_int32 _
@@ -1544,32 +1552,30 @@ let prove_physical_equality env t1 t2 =
             | Boxed_mask _ | String _ | Array _ ),
             Boxed_int64 _ )
         | ( Boxed_vec128 _,
-            ( Boxed_vec256 _ | Boxed_vec512 _ | Variant _ | Mutable_block _
-            | Boxed_float32 _ | Boxed_nativeint _ | Boxed_mask _ | Closures _
-            | String _ | Array _ ) )
-        | ( ( Boxed_vec256 _ | Boxed_vec512 _ | Variant _ | Mutable_block _
-            | Boxed_float32 _ | Boxed_nativeint _ | Boxed_mask _ | Closures _
-            | String _ | Array _ ),
-            Boxed_vec128 _ )
-        | ( Boxed_vec256 _,
-            ( Boxed_vec512 _ | Variant _ | Mutable_block _ | Boxed_float32 _
+            ( Boxed_vec256 _ | Boxed_vec512 _ | Variant _ | Boxed_float32 _
             | Boxed_nativeint _ | Boxed_mask _ | Closures _ | String _ | Array _
               ) )
-        | ( ( Boxed_vec512 _ | Variant _ | Mutable_block _ | Boxed_float32 _
+        | ( ( Boxed_vec256 _ | Boxed_vec512 _ | Variant _ | Boxed_float32 _
             | Boxed_nativeint _ | Boxed_mask _ | Closures _ | String _ | Array _
               ),
+            Boxed_vec128 _ )
+        | ( Boxed_vec256 _,
+            ( Boxed_vec512 _ | Variant _ | Boxed_float32 _ | Boxed_nativeint _
+            | Boxed_mask _ | Closures _ | String _ | Array _ ) )
+        | ( ( Boxed_vec512 _ | Variant _ | Boxed_float32 _ | Boxed_nativeint _
+            | Boxed_mask _ | Closures _ | String _ | Array _ ),
             Boxed_vec256 _ )
         | ( Boxed_vec512 _,
-            ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_nativeint _
-            | Boxed_mask _ | Closures _ | String _ | Array _ ) )
-        | ( ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_nativeint _
-            | Boxed_mask _ | Closures _ | String _ | Array _ ),
+            ( Variant _ | Boxed_float32 _ | Boxed_nativeint _ | Boxed_mask _
+            | Closures _ | String _ | Array _ ) )
+        | ( ( Variant _ | Boxed_float32 _ | Boxed_nativeint _ | Boxed_mask _
+            | Closures _ | String _ | Array _ ),
             Boxed_vec512 _ )
         | ( Boxed_mask _,
-            ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_nativeint _
-            | Closures _ | String _ | Array _ ) )
-        | ( ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_nativeint _
-            | Closures _ | String _ | Array _ ),
+            ( Variant _ | Boxed_float32 _ | Boxed_nativeint _ | Closures _
+            | String _ | Array _ ) )
+        | ( ( Variant _ | Boxed_float32 _ | Boxed_nativeint _ | Closures _
+            | String _ | Array _ ),
             Boxed_mask _ )
         | ( Boxed_nativeint _,
             ( Variant _ | Mutable_block _ | Boxed_float32 _ | Closures _

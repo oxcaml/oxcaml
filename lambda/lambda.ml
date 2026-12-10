@@ -4113,14 +4113,13 @@ let primitive_result_layout (p : primitive) =
         (Untagged_int | Untagged_int8 | Untagged_int16) ->
       layout_int
     | Punboxed_float Unboxed_float64 -> layout_boxed_float Boxed_float64
-    | Punboxed_vector Unboxed_vec128 -> layout_boxed_vector Boxed_vec128
-    | Punboxed_vector Unboxed_vec256 -> layout_boxed_vector Boxed_vec256
-    | Punboxed_vector Unboxed_vec512 -> layout_boxed_vector Boxed_vec512
     (* CR box: If we add mutability tracking (depending on when specialization
        happens), we could compute more precise layouts for blocks, like that
-       of a tuple. *)
+       of a tuple, or that of a boxed vector or mask when the box is not a
+       record with a mutable field. *)
     | Pvalue _
     | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
+    | Punboxed_vector (Unboxed_vec128 | Unboxed_vec256 | Unboxed_vec512)
     | Punboxed_mask | Punboxed_product _ | Paddressable _ ->
       layout_block
     (* Unknown how we will box: either an immediate or a block, depending on

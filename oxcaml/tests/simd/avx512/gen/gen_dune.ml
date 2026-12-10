@@ -143,14 +143,14 @@ let copy_file ~platforms name new_name =
 
 let mangle flag = String.map (function '-' | ' ' -> '_' | c -> c) flag
 
-let print_test ?extra_flag (name, platforms) =
+let print_test ?(base_flags = "") ?extra_flag (name, platforms) =
   let name, extra_flags =
     match extra_flag with
-    | None -> name, ""
+    | None -> name, base_flags
     | Some flag ->
       let new_name = name ^ mangle flag in
       copy_file ~platforms name new_name;
-      new_name, flag
+      new_name, String.trim (base_flags ^ " " ^ flag)
   in
   compile ~platforms ~extra_flags name;
   run ~platforms name;
@@ -174,4 +174,14 @@ let () =
   List.iter (print_test ~extra_flag:"-internal-assembler") tests;
   (* The reaper rewrites the arities of external calls. *)
   print_test ~extra_flag:"-flambda2-reaper -reaper-local-fields"
-    ("extcall512_mask", Amd64)
+    ("extcall512_mask", Amd64);
+  (* [%box] and [%unbox] need the alpha layouts extension. *)
+  let print_box_test = print_test ~base_flags:"-extension layouts_alpha" in
+  print_box_test ("box512", Amd64);
+  List.iter
+    (fun extra_flag -> print_box_test ~extra_flag ("box512", Amd64))
+    [ "-O3";
+      "-Oclassic";
+      "-flambda2-reaper";
+      "-O3 -flambda2-reaper -reaper-local-fields";
+      "-O3 -flambda2-join-algorithm n-way" ]

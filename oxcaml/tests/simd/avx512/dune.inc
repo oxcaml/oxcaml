@@ -1307,3 +1307,269 @@
     (<> %{system} macosx)))
  (action
   (diff empty.expected extcall512_mask_flambda2_reaper__reaper_local_fields.out)))
+
+(executable
+ (name box512)
+ (modules box512)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (ocamlopt_flags
+  (:standard -extension simd_beta (:include ocamlopt_flags512.sexp) -extension layouts_alpha))
+ (libraries simd_test_builtins stdlib_stable stdlib_upstream_compatible)
+ (foreign_archives stubs512))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (deps avx512_available.exe box512.exe)
+ (action
+  (with-outputs-to
+   box512.out
+   (run bash -c "if ./avx512_available.exe; then ./box512.exe; fi"))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (diff empty.expected box512.out)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (copy box512.ml box512_O3.ml)))
+
+(executable
+ (name box512_O3)
+ (modules box512_O3)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (ocamlopt_flags
+  (:standard -extension simd_beta (:include ocamlopt_flags512.sexp) -extension layouts_alpha -O3))
+ (libraries simd_test_builtins stdlib_stable stdlib_upstream_compatible)
+ (foreign_archives stubs512))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (deps avx512_available.exe box512_O3.exe)
+ (action
+  (with-outputs-to
+   box512_O3.out
+   (run bash -c "if ./avx512_available.exe; then ./box512_O3.exe; fi"))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (diff empty.expected box512_O3.out)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (copy box512.ml box512_Oclassic.ml)))
+
+(executable
+ (name box512_Oclassic)
+ (modules box512_Oclassic)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (ocamlopt_flags
+  (:standard -extension simd_beta (:include ocamlopt_flags512.sexp) -extension layouts_alpha -Oclassic))
+ (libraries simd_test_builtins stdlib_stable stdlib_upstream_compatible)
+ (foreign_archives stubs512))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (deps avx512_available.exe box512_Oclassic.exe)
+ (action
+  (with-outputs-to
+   box512_Oclassic.out
+   (run bash -c "if ./avx512_available.exe; then ./box512_Oclassic.exe; fi"))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (diff empty.expected box512_Oclassic.out)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (copy box512.ml box512_flambda2_reaper.ml)))
+
+(executable
+ (name box512_flambda2_reaper)
+ (modules box512_flambda2_reaper)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (ocamlopt_flags
+  (:standard -extension simd_beta (:include ocamlopt_flags512.sexp) -extension layouts_alpha -flambda2-reaper))
+ (libraries simd_test_builtins stdlib_stable stdlib_upstream_compatible)
+ (foreign_archives stubs512))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (deps avx512_available.exe box512_flambda2_reaper.exe)
+ (action
+  (with-outputs-to
+   box512_flambda2_reaper.out
+   (run bash -c "if ./avx512_available.exe; then ./box512_flambda2_reaper.exe; fi"))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (diff empty.expected box512_flambda2_reaper.out)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (copy box512.ml box512_O3__flambda2_reaper__reaper_local_fields.ml)))
+
+(executable
+ (name box512_O3__flambda2_reaper__reaper_local_fields)
+ (modules box512_O3__flambda2_reaper__reaper_local_fields)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (ocamlopt_flags
+  (:standard -extension simd_beta (:include ocamlopt_flags512.sexp) -extension layouts_alpha -O3 -flambda2-reaper -reaper-local-fields))
+ (libraries simd_test_builtins stdlib_stable stdlib_upstream_compatible)
+ (foreign_archives stubs512))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (deps avx512_available.exe box512_O3__flambda2_reaper__reaper_local_fields.exe)
+ (action
+  (with-outputs-to
+   box512_O3__flambda2_reaper__reaper_local_fields.out
+   (run bash -c "if ./avx512_available.exe; then ./box512_O3__flambda2_reaper__reaper_local_fields.exe; fi"))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (diff empty.expected box512_O3__flambda2_reaper__reaper_local_fields.out)))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (copy box512.ml box512_O3__flambda2_join_algorithm_n_way.ml)))
+
+(executable
+ (name box512_O3__flambda2_join_algorithm_n_way)
+ (modules box512_O3__flambda2_join_algorithm_n_way)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (ocamlopt_flags
+  (:standard -extension simd_beta (:include ocamlopt_flags512.sexp) -extension layouts_alpha -O3 -flambda2-join-algorithm n-way))
+ (libraries simd_test_builtins stdlib_stable stdlib_upstream_compatible)
+ (foreign_archives stubs512))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (deps avx512_available.exe box512_O3__flambda2_join_algorithm_n_way.exe)
+ (action
+  (with-outputs-to
+   box512_O3__flambda2_join_algorithm_n_way.out
+   (run bash -c "if ./avx512_available.exe; then ./box512_O3__flambda2_join_algorithm_n_way.exe; fi"))))
+
+(rule
+ (alias runtest)
+ (enabled_if
+   (and
+    (= %{context_name} "main")
+    (= %{architecture} "amd64")
+    (<> %{system} macosx)))
+ (action
+  (diff empty.expected box512_O3__flambda2_join_algorithm_n_way.out)))

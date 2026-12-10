@@ -13,3 +13,5 @@ val test_value_slot : int -> int
 val test_value_slot_not_unboxed : int -> int
 
 val test_pair : int -> int -> int
+
+val test_vec128 : int64x2# -> int64x2#
