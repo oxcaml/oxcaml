@@ -31,6 +31,12 @@ end
 val dump_cfg : bool ref
 val dump_ssa : bool ref
 val cfg_invariants : bool ref
+
+(** Whether instruction selection fails where it would emit a separate move to
+    retype the result of a [Cmm.Cword_cast]. The check also rejects the casts
+    that need that move, and it does not see every move that a cast can cost:
+    see [Select_utils.reject_cast_move]. *)
+val check_cast_moves : bool ref
 val regalloc : Clflags.Register_allocator.t ref
 val default_regalloc_linscan_threshold : int
 val regalloc_linscan_threshold : int ref

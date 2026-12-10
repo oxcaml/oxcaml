@@ -538,4 +538,71 @@ let () =
         selector)
     selected
 
+(* Under [-dcheck-cast-moves], instruction selection fails on a cast that takes
+   a move, and only on such a cast. Each selector selects the cast of both
+   functions below: [erase_word_types] removes neither. The error is at the
+   location of the cast, names the function and prints the cast. *)
+
+let () =
+  (* The error of the check, if instruction selection fails with it. *)
+  let rejection select fundecl =
+    match select fundecl with
+    | (_ : Cfg_with_layout.t) -> None
+    | exception Location.Error report ->
+      let message = Format.asprintf "%a" Location.print_report report in
+      if Misc.Stdlib.String.is_substring message ~substring:"-dcheck-cast-moves"
+      then Some (report, message)
+      else raise (Location.Error report)
+  in
+  let file_of_cast = "cast_with_move.ml" in
+  let cast_with_move =
+    let dbg_of_cast =
+      Debuginfo.from_location
+        (Debuginfo.Scoped_location.of_location
+           ~scopes:Debuginfo.Scoped_location.empty_scopes
+           (Location.in_file file_of_cast))
+    in
+    returning ~args:[heap] ~returns:typ_naked_int
+      (Cop (Cword_cast Naked_int, [heap.use], dbg_of_cast))
+  in
+  (* The addition writes its result into a register of the type of the cast. *)
+  let cast_without_move =
+    returning ~args:[naked] ~returns:typ_static_block
+      (cast (Val ooh_block_class)
+         (Cop (Caddi, [naked.use; Cconst_int (1, dbg)], dbg)))
+  in
+  Oxcaml_flags.check_cast_moves := true;
+  List.iter
+    (fun (selector, select) ->
+      (match rejection select cast_with_move with
+      | None ->
+        Printf.printf
+          "a heap value cast to a naked integer and bound (%s): accepted under \
+           -dcheck-cast-moves\n"
+          selector
+      | Some (report, message) ->
+        if not (String.equal report.main.loc.loc_start.pos_fname file_of_cast)
+        then
+          Printf.printf
+            "the error of -dcheck-cast-moves (%s) is not at the location of \
+             the cast\n"
+            selector;
+        List.iter
+          (fun part ->
+            if not (Misc.Stdlib.String.is_substring message ~substring:part)
+            then
+              Printf.printf
+                "the error of -dcheck-cast-moves (%s) does not contain %S:\n\
+                 %s\n"
+                selector part message)
+          ["In the function f,"; "as int"]);
+      if Option.is_some (rejection select cast_without_move)
+      then
+        Printf.printf
+          "the sum of two naked integers cast to a static block and bound \
+           (%s): rejected under -dcheck-cast-moves\n"
+          selector)
+    selectors;
+  Oxcaml_flags.check_cast_moves := false
+
 let () = print_endline "OK"

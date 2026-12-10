@@ -33,6 +33,7 @@ module type Oxcaml_options = sig
   val dcfg : unit -> unit
   val dssa : unit -> unit
   val dcfg_invariants : unit -> unit
+  val dcheck_cast_moves : unit -> unit
   val regalloc : Clflags.Register_allocator.t -> unit
   val regalloc_linscan_threshold : int -> unit
   val regalloc_param : string -> unit
