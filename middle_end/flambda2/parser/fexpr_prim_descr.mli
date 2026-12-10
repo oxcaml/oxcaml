@@ -185,6 +185,14 @@ module Describe : sig
       expects its own level of bracket syntactically *)
   val list : 'p param_cons -> 'p list param_cons
 
+  (** A list in brackets, each of whose elements is written as exactly one
+      parameter: a flag, a labeled parameter or a list in brackets. It is a
+      fatal error to write an element as no parameter or as several, so the
+      element must not have a default that is left out. Unlike {!val:list}, it
+      keeps the order of its elements when some are flags and others are in
+      brackets. *)
+  val sequence : 'p param_cons -> 'p list param_cons
+
   (** Custom transformation of parameter value.
 
       Labels inverted to be related to the argument. [maps x ~to_ ~from] read
