@@ -9,6 +9,7 @@ let bar1 x =
   match x with
   | Foo a -> a + 1
   | _ -> 0
+;;
 [%%expect.error {|
 File "_", line 2, characters 13-14:
 Error: The value a has type $a * $b * $c * $d * $e * $f
@@ -33,6 +34,7 @@ let bar2 x =
   | Foo1 a1, Foo2 a2, Foo3 a3, Foo4 a4, Foo5 a5, Foo6 a6, Foo7 a7 ->
       let x = (a1, a2, a3, a4, a5, a6, a7) in x + 1
   | _ -> 0
+;;
 [%%expect.error {|
 File "_", line 3, characters 46-47:
 Error: The value x has type $a * $a1 * $a2 * $a3 * $a4 * $a5 * $a6
@@ -62,6 +64,7 @@ let bar2 x =
   | Foo1 a1, Foo2 a2, Foo3 a3, Foo4 a4, Foo5 a5, Foo6 a6, Foo7 a7 ->
       let x = (a1, a2, a3, a4, a5, a6, a7) in x + 1
   | _ -> 0
+;;
 [%%expect.error {|
 File "_", line 3, characters 46-47:
 Error: The value x has type

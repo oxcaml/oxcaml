@@ -4,7 +4,7 @@
 
 type _ t = C : ((('a -> 'o) -> 'o) -> ('b -> 'o) -> 'o) t
 let f : type a o. ((a -> o) -> o) t -> (a -> o) -> o =
- fun C k -> k (fun x -> x)
+ fun C k -> k (fun x -> x);;
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: The value x has type $0 but an expression was expected of type $1 = o

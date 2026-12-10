@@ -85,6 +85,7 @@ type ('a, 'b) zipped_list = Nil | Cons of 'a * 'b * ('a, 'b) zipped_list
 module rec My_list : sig
   type 'a t : immutable_data with 'a = Nil | Cons of 'a * 'a My_list.t
 end = My_list
+(* CR layouts v2.8: fix this. Internal ticket 5127 *)
 [%%expect.error {|
 File "_", line 1, characters 2-70:
 Error: The kind of type t is immutable_data with 'a with 'a My_list.t
@@ -228,6 +229,7 @@ type 'a mutable_list = Nil | Cons of int ref * 'a mutable_list
 
 type t1
 type 'a t2 : immutable_data with 'a with t1 = Leaf of 'a | Node of 'a * t1 t2
+(* CR layouts v2.8: this should be accepted. Internal ticket 4770 *)
 [%%expect.error {|
 File "_", line 1, characters 0-77:
 Error: The kind of type t2 is immutable_data with 'a with t1 t2

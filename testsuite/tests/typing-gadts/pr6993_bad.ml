@@ -18,7 +18,8 @@ and B : sig  type t val eq : (B.t list, t) eqp end =
     let eq = Y
   end;;
 
-f B.eq
+f B.eq;;
+
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_1>", 0, 36)
 [Process exit 2]

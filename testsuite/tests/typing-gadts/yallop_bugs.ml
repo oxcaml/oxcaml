@@ -15,6 +15,7 @@ let magic : 'a 'b. 'a -> 'b =
        end)
         (struct type 'a t = unit end)
     in M.f Refl
+;;
 [%%expect.error {|
 File "_", line 5, characters 44-52:
 Error: Type a is not a subtype of b
@@ -41,6 +42,7 @@ let magic : 'a 'b. 'a -> 'b =
     let downcast : type a. (a, < >) eq -> < > -> a =
       fun (type a) (Refl : (a, < >) eq) (s : < >) -> (s :> a) in
     (downcast bad_proof ((object method m = x end) :> < >)) # m
+;;
 [%%expect.warn {|
 File "_", line 2, characters 8-17:
 Warning 26 [unused-var]: unused variable bad_proof.
@@ -55,6 +57,7 @@ Error: Type (< m : a >, < m : a >) eq is not a subtype of
 |}];;
 
 type (_, +_) eq2 = Neq : ('a, 'b) eq2 | Refl : ('a, 'a) eq2
+;;
 [%%expect.error {|
 File "_", line 1, characters 38-59:
 Error: In this GADT constructor definition, the variance of the 2nd parameter
@@ -68,6 +71,7 @@ Error: In this GADT constructor definition, the variance of the 2nd parameter
 
 type q
 type (_, +_) eq3 = Refl : ('a, q) eq3
+;;
 [%%expect.error {|
 File "_", line 1, characters 19-37:
 Error: In this GADT constructor definition, the variance of the 2nd parameter
@@ -80,6 +84,7 @@ Error: In this GADT constructor definition, the variance of the 2nd parameter
 
 type (_, +_) eq_ext = ..
 type (_,_) eq_ext += Refl : ('a, 'a) eq_ext
+;;
 [%%expect.error {|
 File "_", line 1, characters 21-43:
 Error: In this GADT constructor definition, the variance of the 2nd parameter
@@ -102,6 +107,7 @@ type _ t =
 let check : type s . s t * s -> bool = function
   | BoolLit, false -> false
   | IntLit , 6 -> false
+;;
 [%%expect.warn {|
 File "_", lines 1-2, characters 39-23:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -116,6 +122,7 @@ type ('a, 'b) pair = { fst : 'a; snd : 'b }
 let check : type s . (s t, s) pair -> bool = function
   | {fst = BoolLit; snd = false} -> false
   | {fst = IntLit ; snd =  6} -> false
+;;
 [%%expect.warn {|
 File "_", lines 1-2, characters 45-38:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

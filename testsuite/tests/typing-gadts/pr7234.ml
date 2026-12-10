@@ -4,7 +4,7 @@
 
 type (_, _) eq = Eq : ('a, 'a) eq | Neq : int -> ('a, 'b) eq;;
 type 'a t;;
-let f (type a) (Neq n : (a, a t) eq) = n
+let f (type a) (Neq n : (a, a t) eq) = n;;   (* warn! *)
 [%%expect.warn {|
 File "_", line 1, characters 15-36:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -16,7 +16,7 @@ val f : ('a, 'a t) eq -> int
 
 module F (T : sig type _ t end) = struct
  let f (type a) (Neq n : (a, a T.t) eq) = n  (* warn! *)
-end
+end;;
 [%%expect.warn {|
 File "_", line 1, characters 16-39:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

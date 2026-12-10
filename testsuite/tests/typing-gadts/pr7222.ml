@@ -11,6 +11,8 @@ type _ t = Nil : nil t | Cons : ('x, 'fx) elt * 'x t -> 'fx t;;
 
 let undetected: ('a -> 'b -> nil) t -> 'a n -> 'b n -> unit = fun sh i j ->
   let Cons(Elt dim, _) = sh in ()
+;;
+
 [%%expect.error {|
 File "_", line 1, characters 11-18:
 Error: This pattern matches values of type ($x, 'a -> $x) elt

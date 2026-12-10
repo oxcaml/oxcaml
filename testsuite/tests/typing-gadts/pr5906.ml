@@ -25,6 +25,7 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 |}]
 
 let _ = eval Eq (Int 2) (Int 3)
+
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_2>", 2, 2)
 [Process exit 2]

@@ -13,6 +13,7 @@ let ( and* ) a b =
   match a, b with
   | Some a, Some b -> Some (a, b)
   | _ -> None
+
 [%%expect{|
 val ( and* ) : 'a option -> 'b option -> ('a * 'b) option
 |}]

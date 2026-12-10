@@ -5,6 +5,7 @@
 module A1 : sig type t : value end = struct
   type t : value_or_null
 end
+
 [%%expect.error {|
 File "_", lines 1-2, characters 37-3:
 Error: Signature mismatch:
@@ -29,6 +30,7 @@ Error: Signature mismatch:
 module A2 : sig type t : any mod separable end = struct
   type t : any
 end
+
 [%%expect.error {|
 File "_", lines 1-2, characters 49-3:
 Error: Signature mismatch:
@@ -52,6 +54,7 @@ Error: Signature mismatch:
 
 (* value_or_null is not a sublayout of value (module inclusion) *)
 module M1 (X : sig type t : value_or_null end) : sig type t : value end = X
+
 [%%expect.error {|
 File "_", line 1, characters 74-75:
 Error: Signature mismatch:
@@ -72,6 +75,7 @@ Error: Signature mismatch:
 
 (* any is not a sublayout of any mod separable (module inclusion) *)
 module M2 (X : sig type t : any end) : sig type t : any mod separable end = X
+
 [%%expect.error {|
 File "_", line 1, characters 76-77:
 Error: Signature mismatch:

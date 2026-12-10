@@ -6,7 +6,8 @@ type t = int
 module M : sig type t end with type t = [`T of t] =
 struct
   type t = [`T of t]
-end
+end;;
+
 [%%expect.error {|
 File "_", lines 1-3, characters 0-3:
 Error: Signature mismatch:

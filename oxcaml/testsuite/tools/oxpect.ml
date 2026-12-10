@@ -154,16 +154,29 @@ module File = struct
   let reassemble t original oc =
     let output_exps pos exps =
       let pos = ref pos in
+      (* Existing expectations are replaced where they are, and what is
+         between them and the item (;;, comments) is kept. New ones go
+         before the first existing one, or else after the item. *)
+      let first = List.find_map (fun (e : expectation) -> e.loc) exps in
+      let upto (l : Location.t) =
+        let s = String.sub original !pos (l.loc_start.pos_cnum - !pos) in
+        pos := l.loc_start.pos_cnum;
+        s
+      in
       let txt =
         exps
         |> List.map
           (fun (e : expectation) ->
-            e.loc |> Option.iter (fun (l : Location.t) ->
-              pos := l.loc_end.pos_cnum);
+            let block = block_text original e in
             (* An existing expectation that is now empty stays, empty *)
-            match e.body_rev, e.loc with
-            | [], None -> ""
-            | _, _ -> "\n" ^ block_text original e)
+            match e.body_rev, e.loc, first with
+            | [], None, _ -> ""
+            | _, Some l, _ ->
+               let before = upto l in
+               pos := l.loc_end.pos_cnum;
+               before ^ block
+            | _, None, Some l -> upto l ^ block ^ "\n"
+            | _, None, None -> "\n" ^ block)
         |> String.concat ""
       in
       !pos, txt

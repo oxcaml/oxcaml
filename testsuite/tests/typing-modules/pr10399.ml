@@ -17,6 +17,7 @@ end = struct
 
   let o = new c
 end
+
 [%%expect.error {|
 File "_", lines 6-12, characters 6-3:
 Error: Signature mismatch:

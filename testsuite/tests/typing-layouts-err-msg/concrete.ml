@@ -11,6 +11,7 @@ type t_void : void
 
 (* Match *)
 let () = match (assert false : t_any) with _ -> ()
+
 [%%expect.error {|
 File "_", line 1, characters 15-37:
 Error: This expression has type t_any but an expression was expected of type
@@ -53,6 +54,7 @@ Error: Constructor arguments must be representable.
 (* Unannotated_type_parameter *)
 type 'a t = 'a
 and t2 = t_any t
+
 [%%expect.error {|
 File "_", line 1, characters 9-14:
 Error: This type t_any should be an instance of type
@@ -94,6 +96,7 @@ Error: Values of fields must be representable.
 
 (* Let_binding *)
 let x: t_any = assert false
+
 [%%expect.error {|
 File "_", line 1, characters 4-5:
 Error: This pattern matches values of type t_any
@@ -109,6 +112,7 @@ Error: This pattern matches values of type t_any
 
 (* Function_argument *)
 let f (x: t_any) = ()
+
 [%%expect.error {|
 File "_", line 1, characters 6-16:
 Error: This pattern matches values of type t_any
@@ -124,6 +128,7 @@ Error: This pattern matches values of type t_any
 
 (* Function_result *)
 let f (): t_any = assert false
+
 [%%expect.error {|
 File "_", line 1, characters 18-30:
 Error: This expression has type t_any but an expression was expected of type
@@ -172,6 +177,7 @@ Error: Types in an external must have a representable layout.
 
 (* Statement *)
 let _ = (assert false : t_any); ()
+
 [%%expect.error {|
 File "_", line 1, characters 9-21:
 Error: This expression has type t_any but an expression was expected of type

@@ -50,7 +50,7 @@ class type t_a = object
 let f (o:t_a) = o # f 0
 let _ = f (object
     method f _ = 0
- end)
+ end);;
 [%%expect.error {|
 File "_", lines 1-2, characters 10-5:
 Error: This expression has type < f : 'a -> int >
@@ -65,7 +65,7 @@ Error: This expression has type < f : 'a -> int >
 type uv = [ `A of <f: 'a. 'a -> int > ]
 type 'a v = [ `A of <f: 'a -> int > ]
 let f (`A o:uv) = o # f 0
-let () = f ( `A (object method f _ = 0 end): _ v)
+let () = f ( `A (object method f _ = 0 end): _ v);;
 [%%expect.error {|
 File "_", line 1, characters 11-49:
 Error: This expression has type 'a v but an expression was expected of type

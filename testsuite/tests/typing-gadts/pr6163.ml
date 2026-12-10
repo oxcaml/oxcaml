@@ -15,7 +15,8 @@ let f (Aux x) =
   | Succ (Succ Zero) -> "2"
   | Succ (Succ (Succ Zero)) -> "3"
   | Succ (Succ (Succ (Succ Zero))) -> "4"
-  | _ -> .
+  | _ -> .  (* error *)
+;;
 [%%expect.error {|
 File "_", line 6, characters 4-5:
 Error: This match case could not be refuted.

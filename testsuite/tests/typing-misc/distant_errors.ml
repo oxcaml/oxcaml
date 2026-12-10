@@ -14,6 +14,7 @@ end = struct
   type _ t
   let f _ = ()
 end
+
 [%%expect.error {|
 File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:

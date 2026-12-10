@@ -10,7 +10,7 @@ module F(S : sig type 'a t end) = struct
   let f : int S.t ab -> float S.t ab -> string =
     fun (l : int S.t ab) (r : float S.t ab) -> match l, r with
     | A, B -> "f A B"
-end
+end;;
 [%%expect.warn {|
 File "_", lines 6-7, characters 47-21:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
@@ -36,7 +36,7 @@ module F(S : sig type 'a t end) = struct
   let f : a S.t ab -> b S.t ab -> string =
     fun l r -> match l, r with
     | A, B -> "f A B"
-end
+end;;
 [%%expect.warn {|
 File "_", lines 9-10, characters 15-21:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.

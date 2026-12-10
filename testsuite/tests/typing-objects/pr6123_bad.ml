@@ -24,6 +24,7 @@ and argument (func, ty) =
 object
   inherit name
 end
+;;
 [%%expect.warn {|
 File "_", line 14, characters 10-14:
 Warning 26 [unused-var]: unused variable args.

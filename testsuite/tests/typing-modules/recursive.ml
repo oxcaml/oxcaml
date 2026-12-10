@@ -4,7 +4,7 @@
 
 (* PR#7324 *)
 
-module rec T : sig type t = T.t end = T
+module rec T : sig type t = T.t end = T;;
 [%%expect.error {|
 File "_", line 1, characters 0-39:
 Error: The type abbreviation T.t is cyclic:

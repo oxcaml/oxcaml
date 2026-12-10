@@ -22,7 +22,8 @@ module A = struct module type T = sig end end;;
 
 module N = M(A)(A);;
 
-let x = N.f A
+let x = N.f A;;
+
 [%%expect.output {|
 Fatal error: exception Match_failure("<phrase_1>", 2, 52)
 [Process exit 2]

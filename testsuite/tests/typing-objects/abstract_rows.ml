@@ -4,7 +4,7 @@
 type u = <x:int>
 type t = private <u; ..>
 
-let f (x:t) (y:u) = x = y
+let f (x:t) (y:u) = x = y;;
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: The value y has type u but an expression was expected of type t
@@ -14,7 +14,7 @@ Error: The value y has type u but an expression was expected of type t
 |}]
 
 
-let g (x:u) (y:t) = x = y
+let g (x:u) (y:t) = x = y;;
 [%%expect.error {|
 File "_", line 1, characters 24-25:
 Error: The value y has type t but an expression was expected of type u
