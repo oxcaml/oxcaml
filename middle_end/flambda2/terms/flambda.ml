@@ -968,6 +968,8 @@ module Continuation_handler = struct
     let<> params, { handler; _ } = t.cont_handler_abst in
     f params ~handler
 
+  let original_params t = A.original_bindable t.cont_handler_abst
+
   let pattern_match' t ~f =
     A.pattern_match t.cont_handler_abst
       ~f:(fun params { handler; num_occurrences_of_params } ->
@@ -1107,6 +1109,8 @@ module Let_expr = struct
     let<> bound_pattern, { body; _ } = t.let_abst in
     f bound_pattern ~body
 
+  let original_bound_pattern t = A.original_bindable t.let_abst
+
   let pattern_match' t ~f =
     A.pattern_match t.let_abst ~f:(fun bound_pattern t0 ->
         let num_occurrences_of_bound_vars = t0.num_occurrences_of_bound_vars in
@@ -1228,6 +1232,9 @@ module Non_recursive_let_cont_handler = struct
 
   let handler t = t.handler
 
+  let original_continuation t =
+    Continuation_and_body.original_bindable t.continuation_and_body
+
   let apply_renaming = apply_renaming_non_recursive_let_cont_handler
 end
 
@@ -1296,6 +1303,11 @@ module Recursive_let_cont_handlers = struct
     let open! A0 in
     let<> invariant_params, { continuation_handlers; _ } = handlers in
     f ~invariant_params ~body continuation_handlers
+
+  let original_invariant_params t =
+    let open A1 in
+    let<> _, { body = _; handlers } = t in
+    A0.original_bindable handlers
 
   let pattern_match' t ~f =
     let open A1 in

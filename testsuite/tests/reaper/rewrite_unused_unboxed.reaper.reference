@@ -20,7 +20,7 @@ in
 let $consume_2 = closure consume_1_1 @consume &toplevel in
 let code inline(never) loopify(never) size(6)
       Make_2_1 (N : val) my_closure &my_alloc_region my_depth : unit =
-  let x = %block_load.[`0`] (N) in
+  let x = %block_load.`imm`.[`0`] (N) in
   let Pmakeblock_into_Pmakeblock_field_0 = x in
   apply direct(consume_1_1 &my_alloc_region)
     ($consume_2 : _ -> unit) (Pmakeblock_into_Pmakeblock_field_0) -> k

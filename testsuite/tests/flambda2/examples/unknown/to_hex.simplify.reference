@@ -16,7 +16,7 @@ let $Pmakeblock_5 =
   Block 0 ($`*predef*`.caml_exn_Invalid_argument, $immstring_0)
 in
 apply ccall &toplevel
-  ($`*extern*`.caml_register_named_value : val * val -> val)
+  ($`*extern*`.caml_register_named_value : val * val -> imm tagged)
     ($immstring_1, $Pmakeblock_5)
     -> k1
   where k1 (param) =
@@ -50,7 +50,9 @@ apply ccall &toplevel
                  my_closure &my_alloc_region my_depth
                  : val =
            apply ccall &my_alloc_region
-             ($`*extern*`.caml_lessequal : val * val -> val) (x, y) -> k
+             ($`*extern*`.caml_lessequal : val * val -> imm tagged)
+               (x, y)
+               -> k
              where k (Pccall_1) =
                let untagged = %untag_imm (Pccall_1) in
                switch untagged
@@ -63,7 +65,9 @@ apply ccall &toplevel
                  my_closure &my_alloc_region my_depth
                  : val =
            apply ccall &my_alloc_region
-             ($`*extern*`.caml_greaterequal : val * val -> val) (x, y) -> k
+             ($`*extern*`.caml_greaterequal : val * val -> imm tagged)
+               (x, y)
+               -> k
              where k (Pccall_1) =
                let untagged = %untag_imm (Pccall_1) in
                switch untagged

@@ -417,7 +417,7 @@ let unary_prim_size ~machine_width prim =
   | Bigarray_length _ -> 2 (* cadda + load *)
   | String_length _ -> 5
   | Int_as_pointer _ -> 1
-  | Opaque_identity _ -> 0
+  | Opaque_identity _ | Refine_subkind _ -> 0
   | Int_arith (kind, op) -> unary_int_prim_size ~machine_width kind op
   | Float_arith _ -> 2
   | Num_conv { src; dst } -> arith_conversion_size ~machine_width src dst
@@ -491,18 +491,20 @@ let ternary_prim_size ~machine_width prim =
   (* ~ 1 block_load + 1 block_set *)
   | Atomic_int_arith _ -> 1
   | Atomic_set _ -> 1
-  | Atomic_exchange (_, Immediate, (Heap | Local)) -> 1
+  | Atomic_exchange (_, (Immediate | Immediate_or_null), (Heap | Local)) -> 1
   | Atomic_exchange (_, Any_value, (Heap | Local)) ->
     does_not_need_caml_c_call_extcall_size
   | Write_offset _ -> 1
 
 let quaternary_prim_size prim =
   match (prim : Flambda_primitive.quaternary_primitive) with
-  | Atomic_compare_and_set (_, Immediate, (Heap | Local)) -> 3
+  | Atomic_compare_and_set (_, (Immediate | Immediate_or_null), (Heap | Local))
+    ->
+    3
   | Atomic_compare_exchange
       { offset_units = _;
         atomic_kind = _;
-        args_kind = Immediate;
+        args_kind = Immediate | Immediate_or_null;
         mode = Heap | Local
       } ->
     1

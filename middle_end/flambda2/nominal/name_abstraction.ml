@@ -44,6 +44,11 @@ module With_delayed_renaming : sig
     apply_renaming_to_term:('term -> Renaming.t -> 'term) ->
     f:('bindable -> 'term -> 'a) ->
     'a
+
+  val original_bindable :
+    (module Bindable.S with type t = 'bindable) ->
+    ('bindable, 'term) t ->
+    'bindable
 end = struct
   type ('bindable, 'term) t =
     { mutable bindable : 'bindable;
@@ -81,6 +86,12 @@ end = struct
     in
     let fresh_term = apply_renaming_to_term t.term renaming in
     f fresh_bindable fresh_term
+
+  let original_bindable (type bindable)
+      (module Bindable : Bindable.S with type t = bindable) t =
+    if Renaming.is_identity t.delayed_renaming
+    then t.bindable
+    else Bindable.apply_renaming t.bindable t.delayed_renaming
 end
 
 type ('bindable, 'term) t = ('bindable, 'term) With_delayed_renaming.t
@@ -138,6 +149,9 @@ module Make (Bindable : Bindable.S) (Term : Term) = struct
   type nonrec t = (Bindable.t, Term.t) t
 
   let create bindable term = With_delayed_renaming.create bindable term
+
+  let original_bindable t =
+    With_delayed_renaming.original_bindable (module Bindable) t
 
   let[@inline always] pattern_match t ~f =
     pattern_match

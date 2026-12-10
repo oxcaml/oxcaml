@@ -4,7 +4,7 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : imm tagged =
    let next_depth = rec_info (succ my_depth) in
-   let Pfield = %block_load.[`0`] (param) in
+   let Pfield = %block_load.`imm`.[`0`] (param) in
    let int_add = %int_barith.add (Pfield, 1) in
    goto ret (int_add)
  in

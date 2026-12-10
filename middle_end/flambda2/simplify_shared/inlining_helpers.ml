@@ -17,6 +17,14 @@
 open! Flambda.Import
 module RC = Apply.Result_continuation
 
+let inlined_argument param arg ~dbg =
+  let kind = Bound_parameter.kind param in
+  if
+    Flambda_kind.With_subkind.is_immediate_or_null kind
+    && not (Simple.is_const arg)
+  then Named.create_prim (Unary (Refine_subkind kind, arg)) dbg
+  else Named.create_simple arg
+
 let make_inlined_body ~callee ~called_code_id:_ ~region_inlined_into ~params
     ~args ~my_closure ~my_alloc_mode ~my_depth ~rec_info ~body ~exn_continuation
     ~return_continuation ~apply_exn_continuation ~apply_return_continuation

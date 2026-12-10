@@ -21,7 +21,7 @@ let code loopify(never) size(48) newer_version_of(f_0)
               | 0 -> k2
               | 1 -> k1 (0)
               where k2 =
-                let Pfield = %block_load.[`0`] (x) in
+                let Pfield = %block_load.`imm`.[`0`] (x) in
                 let prim_1 = %int_comp.ne (Pfield, 120) in
                 let int_notequal = %tag_imm (prim_1) in
                 let Pnot = %boolean_not (int_notequal) in

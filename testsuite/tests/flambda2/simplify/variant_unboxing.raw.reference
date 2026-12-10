@@ -19,7 +19,8 @@ let $first_const_0 = Block 0 () in
       | 0 -> k3
       | 1 -> k4)
      where k4 =
-       let untagged = %untag_imm (param) in
+       let scrutinee_int = %refine_subkind.tagged_imm (param) in
+       let untagged = %untag_imm (scrutinee_int) in
        goto ret (0)
      where k3 =
        let prim = %get_tag (param) in
@@ -31,13 +32,13 @@ let $first_const_0 = Block 0 () in
      where k2 =
        let Pfield = %block_load.[`2`] (param) in
        let Pfield_1 = %block_load.[`1`] (param) in
-       let Pfield_2 = %block_load.[`0`] (param) in
+       let Pfield_2 = %block_load.`imm`.[`0`] (param) in
        let Pmakeblock =
          %block.[`1`].my_alloc_region (Pfield_2, Pfield_1, Pfield)
        in
        goto ret (Pmakeblock)
      where k1 =
-       let Pfield = %block_load.[`0`] (param) in
+       let Pfield = %block_load.`imm`.[`0`] (param) in
        let Pmakeblock = %block.[`0`].my_alloc_region (Pfield, 0) in
        goto ret (Pmakeblock)
  in

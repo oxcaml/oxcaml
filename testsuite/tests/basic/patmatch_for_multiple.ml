@@ -397,7 +397,13 @@ let _ =fun a b -> match a, b with
   : (consts ())
      (non_consts ([0: value<int>, value<(consts (0)) (non_consts ([0: *]))>]))
   (catch
-    (if a/9 (if b/9 (let (p/11 =a? (field_imm 0 b/9)) p/11) (exit 42))
+    (if a/9
+      (if b/9
+        (let
+          (p/11 =a[value<(consts ()) (non_consts ([0: *, *]))>]
+             (field_imm 0 b/9))
+          p/11)
+        (exit 42))
       (exit 42))
    with (42)
     (let
@@ -444,7 +450,11 @@ let _ = fun a b -> match a, b with
   (catch
     (catch
       (if a/10
-        (if b/10 (let (p/13 =a? (field_imm 0 b/10)) (exit 46 p/13))
+        (if b/10
+          (let
+            (p/13 =a[value<(consts ()) (non_consts ([0: *, *]))>]
+               (field_imm 0 b/10))
+            (exit 46 p/13))
           (exit 47))
         (exit 47))
      with (47)

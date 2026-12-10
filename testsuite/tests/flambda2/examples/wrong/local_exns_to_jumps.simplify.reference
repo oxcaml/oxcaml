@@ -190,7 +190,7 @@ apply ccall noalloc &toplevel
                          let r_unboxed0_1 = r_unboxed0 in
                          let int_add = %int_barith.add (r_unboxed0_1, 1) in
                          goto k1 (int_add)))
-             where k (int_add, int_add_1) =
+             where k (int_add : imm tagged, int_add_1 : imm tagged) =
                let cse_param = int_add in
                let cse_param_1 = int_add_1 in
                let `unit` = %end_try_region (try_region) in

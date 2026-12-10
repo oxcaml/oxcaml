@@ -465,16 +465,22 @@ let primitive ppf = function
       fprintf ppf "makelazyblock"
   | Pmakelazyblock Forward_tag ->
       fprintf ppf "makeforwardblock"
-  | Pfield (n, ptr, sem) ->
+  | Pfield (n, kind, sem) ->
       let instr =
-        match ptr, sem with
-        | Immediate, _ -> "field_int"
-        | Pointer, Reads_vary -> "field_mut"
-        | Pointer, Reads_agree -> "field_imm"
+        match kind, sem with
+        | Read_immediate, _ -> "field_int"
+        | Read_immediate_or_null, _ -> "field_int_or_null"
+        | Read_value, Reads_vary -> "field_mut"
+        | Read_value, Reads_agree -> "field_imm"
       in
       fprintf ppf "%s %i" instr n
-  | Pfield_computed sem ->
-      fprintf ppf "field_computed%a" field_read_semantics sem
+  | Pfield_computed (ptr, sem) ->
+      let instr =
+        match ptr with
+        | Immediate -> "field_computed_int"
+        | Pointer -> "field_computed"
+      in
+      fprintf ppf "%s%a" instr field_read_semantics sem
   | Psetfield(n, ptr, init) ->
       let instr =
         match ptr with
@@ -547,13 +553,13 @@ let primitive ppf = function
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",") pp_print_int) n
         (mixed_block_shape (fun _ _ -> ())) shape
   | Pduprecord (rep, size) -> fprintf ppf "duprecord %a %i" record_rep rep size
-  | Pwith_stack -> fprintf ppf "with_stack"
+  | Pwith_stack _ -> fprintf ppf "with_stack"
   | Pwith_stack_preemptible -> fprintf ppf "with_stack_preemptible"
-  | Pperform -> fprintf ppf "perform"
+  | Pperform _ -> fprintf ppf "perform"
   | Pcontinue -> fprintf ppf "continue"
   | Pdiscontinue -> fprintf ppf "discontinue"
   | Pdiscontinue_with_backtrace -> fprintf ppf "discontinue_with_backtrace"
-  | Preperform -> fprintf ppf "reperform"
+  | Preperform _ -> fprintf ppf "reperform"
   | Pmake_unboxed_product layouts ->
       fprintf ppf "make_unboxed_product #(%a)"
         (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") layout)
@@ -961,6 +967,7 @@ let primitive ppf = function
   | Pprobe_is_enabled {name} -> fprintf ppf "probe_is_enabled[%s]" name
   | Pobj_dup -> fprintf ppf "obj_dup"
   | Pobj_magic _ -> fprintf ppf "obj_magic"
+  | Prefine_immediate -> fprintf ppf "refine_immediate"
   | Punbox_unit -> fprintf ppf "unbox_unit"
   | Punbox_vector bi -> fprintf ppf "unbox_%s" (boxed_vector bi)
   | Pbox_vector (bi, m) ->
@@ -1189,13 +1196,13 @@ let name_of_primitive = function
   | Patomic_lxor_idx -> "Patomic_lxor_idx"
   | Pcpu_relax -> "Pcpu_relax"
   | Popaque _ -> "Popaque"
-  | Pwith_stack -> "Pwith_stack"
+  | Pwith_stack _ -> "Pwith_stack"
   | Pwith_stack_preemptible -> "Pwith_stack_preemptible"
   | Pcontinue -> "Pcontinue"
   | Pdiscontinue -> "Pdiscontinue"
   | Pdiscontinue_with_backtrace -> "Pdiscontinue_with_backtrace"
-  | Pperform -> "Pperform"
-  | Preperform -> "Preperform"
+  | Pperform _ -> "Pperform"
+  | Preperform _ -> "Preperform"
   | Pdls_get -> "Pdls_get"
   | Ppoll -> "Ppoll"
   | Ptls_get -> "Ptls_get"
@@ -1204,6 +1211,7 @@ let name_of_primitive = function
   | Pprobe_is_enabled _ -> "Pprobe_is_enabled"
   | Pobj_dup -> "Pobj_dup"
   | Pobj_magic _ -> "Pobj_magic"
+  | Prefine_immediate -> "Prefine_immediate"
   | Punbox_unit -> "Punbox_unit"
   | Punbox_vector _ -> "Punbox_vector"
   | Pbox_vector _ -> "Pbox_vector"

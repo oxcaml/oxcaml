@@ -79,6 +79,14 @@ let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
       ~return_continuation_arity:[] ~trans_prim:To_cmm_primitive.trans_prim
       ~exn_continuation:(Flambda_unit.exn_continuation flambda_unit)
   in
+  let demanded, continuation_entries =
+    C.demanded_immediates
+      ~get_code_metadata:(Env.get_code_metadata env)
+      ~return_continuation:None ~params:Bound_parameters.empty
+      (Flambda_unit.body flambda_unit)
+  in
+  let env = Env.with_demanded_originals env demanded in
+  let env = Env.with_continuation_entries env continuation_entries in
   let ret_var = Variable.create "*ret*" Flambda_kind.value in
   let ret_var_duid = Flambda_debug_uid.none in
   let _env, return_cont_params =
@@ -139,7 +147,8 @@ let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
       else Cmm.No_CSE :: fun_codegen
     in
     C.cfunction
-      (C.fundecl entry_sym [] body fun_codegen dbg Default_poll Cmm.typ_val)
+      (C.refine_casts
+         (C.fundecl entry_sym [] body fun_codegen dbg Default_poll Cmm.typ_val))
   in
   let { R.data_items; gc_roots; functions } = R.to_cmm res in
   let _res, cmm_helpers_data = flush_cmm_helpers_state res in

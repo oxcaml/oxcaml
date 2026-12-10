@@ -21,9 +21,10 @@ let rebuild_terminator (terminator : Simplified_expr.simplified_terminator) uacc
   match terminator with
   | Simplified_apply simplified_apply ->
     Simplify_apply_expr.rebuild_apply simplified_apply uacc ~after_rebuild
-  | Simplified_apply_cont { apply_cont; args; rewrite_id } ->
+  | Simplified_apply_cont
+      { apply_cont; args; rewrite_id; unproven_immediate_args } ->
     Simplify_apply_cont_expr.rebuild_apply_cont apply_cont ~args ~rewrite_id
-      uacc ~after_rebuild
+      ~unproven_immediate_args uacc ~after_rebuild
   | Simplified_switch simplified_switch ->
     Simplify_switch_expr.rebuild_switch simplified_switch uacc ~after_rebuild
   | Simplified_invalid invalid -> EB.rebuild_invalid uacc invalid ~after_rebuild
@@ -202,8 +203,11 @@ let rec simplify_expr dacc expr ~down_to_up :
   | Apply apply ->
     Simplify_apply_expr.simplify_apply ~simplify_expr ~rebuild_expr dacc apply
       ~down_to_up
-  | Apply_cont apply_cont ->
-    Simplify_apply_cont_expr.simplify_apply_cont dacc apply_cont ~down_to_up
+  | Apply_cont apply_cont -> (
+    match Simplify_apply_cont_expr.refine_immediate_args dacc apply_cont with
+    | None ->
+      Simplify_apply_cont_expr.simplify_apply_cont dacc apply_cont ~down_to_up
+    | Some expr -> simplify_expr dacc expr ~down_to_up)
   | Switch switch ->
     Simplify_switch_expr.simplify_switch dacc switch ~down_to_up
   | Invalid { message } ->

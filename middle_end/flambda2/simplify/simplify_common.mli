@@ -106,6 +106,15 @@ val simplify_projection :
   result_kind:Flambda_kind.t ->
   Simplify_primitive_result.t
 
+val simplify_projection_with_result_type :
+  Downwards_acc.t ->
+  original_term:Named.t ->
+  deconstructing:Flambda2_types.t ->
+  shape:Flambda2_types.t ->
+  result_var:Bound_var.t ->
+  result_type:Flambda2_types.t ->
+  Simplify_primitive_result.t
+
 val update_exn_continuation_extra_args :
   Upwards_acc.t ->
   exn_cont_use_id:Apply_cont_rewrite_id.t ->
@@ -119,6 +128,7 @@ val project_tuple :
   dbg:Debuginfo.t ->
   size:int ->
   field:int ->
+  kind:Flambda_kind.With_subkind.t ->
   Simple.t ->
   Named.t
 

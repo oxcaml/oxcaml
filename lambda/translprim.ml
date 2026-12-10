@@ -143,7 +143,7 @@ type prim =
   | Comparison of comparison * comparison_kind
   | Raise of Lambda.raise_kind
   | Raise_with_backtrace
-  | Lazy_force of Lambda.region_close
+  | Lazy_force of Lambda.region_close * Lambda.layout
   | Loc of loc_kind
   | Send of Lambda.region_close * Lambda.layout
   | Send_self of Lambda.region_close * Lambda.layout
@@ -233,7 +233,7 @@ let extern_repr_of_native_repr:
 let sort_of_native_repr ~poly_sort repr =
   match extern_repr_of_native_repr ~poly_sort repr with
   | Same_as_ocaml_repr s | Unpacked_product s -> s
-  | (Unboxed_float _ | Unboxed_or_untagged_integer _ |
+  | (Tagged_immediate | Unboxed_float _ | Unboxed_or_untagged_integer _ |
      Unboxed_vector _ | Unboxed_mask) ->
     Jkind.Sort.Const.scannable
   | Raw_pointer -> Jkind.Sort.Const.(product [scannable; bits64])
@@ -242,7 +242,7 @@ let sort_of_native_repr_or_elided ~poly_sort = function
   | Elided_void -> Jkind.Sort.Const.void
   | Native_repr r -> sort_of_native_repr ~poly_sort r
 
-let to_lambda_prim prim ~poly_sort =
+let to_lambda_prim ?result_repr prim ~poly_sort =
   let native_repr_args =
     List.filter_map
     (function
@@ -252,7 +252,8 @@ let to_lambda_prim prim ~poly_sort =
   in
   let native_repr_res =
     let (m, r) = prim.prim_native_repr_res in
-    m, extern_repr_of_native_repr ~poly_sort r
+    m, Option.value result_repr
+         ~default:(extern_repr_of_native_repr ~poly_sort r)
   in
   Primitive.make
     ~name:prim.prim_name
@@ -719,7 +720,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     in
     let prim =
       match mixed_block_shape with
-      | None -> Pfield (0, Pointer, sem)
+      | None -> Pfield (0, Read_value, sem)
       | Some shape -> Pmixedfield ([0], shape, sem)
     in
     Primitive (prim, 1)
@@ -753,11 +754,11 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%loc_POS" -> Loc Loc_POS
     | "%loc_MODULE" -> Loc Loc_MODULE
     | "%loc_FUNCTION" -> Loc Loc_FUNCTION
-    | "%field0" -> Primitive (Pfield (0, Pointer, Reads_vary), 1)
-    | "%field1" -> Primitive (Pfield (1, Pointer, Reads_vary), 1)
+    | "%field0" -> Primitive (Pfield (0, Read_value, Reads_vary), 1)
+    | "%field1" -> Primitive (Pfield (1, Read_value, Reads_vary), 1)
     | "%field0_singleton" -> field0_singleton Reads_vary
-    | "%field0_immut" -> Primitive ((Pfield (0, Pointer, Reads_agree)), 1)
-    | "%field1_immut" -> Primitive ((Pfield (1, Pointer, Reads_agree)), 1)
+    | "%field0_immut" -> Primitive ((Pfield (0, Read_value, Reads_agree)), 1)
+    | "%field1_immut" -> Primitive ((Pfield (1, Read_value, Reads_agree)), 1)
     | "%field0_singleton_immut" -> field0_singleton Reads_agree
     | "%setfield0" ->
        let mode = get_first_arg_mode () in
@@ -1019,7 +1020,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
       Primitive ((Parraysetu (Pfloatarray_set, Ptagged_int_index)), 3)
     | "%obj_is_int" -> Primitive (Pisint { variant_only = false }, 1)
     | "%is_null" -> Primitive (Pisnull, 1)
-    | "%lazy_force" -> Lazy_force pos
+    | "%lazy_force" -> Lazy_force (pos, layout_lazy_contents)
     | "%nativeint_of_int" -> static_cast ~dst:(i nativeint) ~src:(i int)
     | "%nativeint_to_int" -> static_cast ~src:(i nativeint) ~dst:(i int)
     | "%nativeint_neg" -> unary (Integral (nativeint, Neg))
@@ -1331,10 +1332,10 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%unsafe_atomic_lxor_ext_ptr" ->
       Atomic(Lxor, Idx_like (Ext_ptr, int_layout))
     | "%cpu_relax" -> Primitive (Pcpu_relax, 1)
-    | "%with_stack" -> Primitive (Pwith_stack, 5)
+    | "%with_stack" -> Primitive (Pwith_stack Pointer, 5)
     | "%with_stack_preemptible" -> Primitive (Pwith_stack_preemptible, 6)
-    | "%reperform" -> Primitive (Preperform, 3)
-    | "%perform" -> Primitive (Pperform, 1)
+    | "%reperform" -> Primitive (Preperform Pointer, 3)
+    | "%perform" -> Primitive (Pperform Pointer, 1)
     | "%continue" -> Primitive (Pcontinue, 2)
     | "%discontinue" -> Primitive (Pdiscontinue, 2)
     | "%discontinue_with_backtrace" ->
@@ -1843,6 +1844,15 @@ let peek_or_poke_layout ~prim_name error_loc env ~poly_sort contents_repr ty
   | Pbottom ->
     raise (Error (error_loc, Wrong_layout_for_peek_or_poke prim_name))
 
+let immediate_value_type env ty =
+  match maybe_pointer_type env ty with
+  | Immediate, nullable
+    when Result.is_ok
+           (Ctype.check_type_jkind env ty
+              (Jkind.Builtin.value_or_null ~why:V1_safety_check)) ->
+    Some nullable
+  | (Immediate | Pointer), _ -> None
+
 let should_specialize_primitive p =
   match p.prim_name with
   | "%obj_size" | "%obj_field" | "%obj_set_field" ->
@@ -1903,15 +1913,49 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     parameter_types prim_desc.prim_native_repr_args ty
   in
   match prim, param_tys with
+  | Lazy_force (pos, _), [_]
+    when Ctype.check_type_separability env res_ty Non_pointer
+      && Ctype.check_type_nullability env res_ty Non_null ->
+    Some (Lazy_force (pos, layout_int))
+  | External { prim_native_repr_res = _, Same_as_ocaml_repr (Base Scannable);
+               _ }, _
+    when Ctype.check_type_separability env res_ty Non_pointer
+      && Ctype.check_type_nullability env res_ty Non_null ->
+    Some (External (to_lambda_prim ~result_repr:Tagged_immediate
+                      prim_desc ~poly_sort))
+  | Primitive (Pperform Pointer, arity), [_]
+    when (match prim_desc.prim_native_repr_res with
+          | _, Primitive.Same_as_ocaml_repr (Base Scannable) ->
+            Ctype.check_type_separability env res_ty Non_pointer
+            && Ctype.check_type_nullability env res_ty Non_null
+          | _ -> false) ->
+    Some (Primitive (Pperform Immediate, arity))
+  | Primitive (Popaque (Pvalue _), arity), [p1]
+    when maybe_pointer_type env p1 = (Immediate, Non_nullable)
+      && maybe_pointer_type env res_ty = (Immediate, Non_nullable) ->
+    Some (Primitive (Popaque layout_int, arity))
+  | Identity, [p1]
+    when maybe_pointer_type env p1 <> (Immediate, Non_nullable)
+      && immediate_value_type env res_ty = Some Non_nullable ->
+    Some (Primitive (Prefine_immediate, 1))
+  | Primitive (Pobj_magic (Pvalue _), arity), [p1]
+    when maybe_pointer_type env p1 <> (Immediate, Non_nullable)
+      && immediate_value_type env res_ty = Some Non_nullable ->
+    Some (Primitive (Pobj_magic layout_int, arity))
   | Primitive (Psetfield(n, Pointer, init), arity), [_; p2] -> begin
       match fst (maybe_pointer_type env p2) with
       | Pointer -> None
       | Immediate -> Some (Primitive (Psetfield(n, Immediate, init), arity))
     end
-  | Primitive (Pfield (n, Pointer, mut), arity), _ ->
+  | Primitive (Pfield (n, Read_value, mut), arity), _ -> begin
       (* try strength reduction based on the *result type* *)
-      let is_int = fst (maybe_pointer_type env res_ty) in
-      Some (Primitive (Pfield (n, is_int, mut), arity))
+      match maybe_pointer_type env res_ty with
+      | Immediate, Non_nullable ->
+        Some (Primitive (Pfield (n, Read_immediate, mut), arity))
+      | Immediate, Nullable ->
+        Some (Primitive (Pfield (n, Read_immediate_or_null, mut), arity))
+      | Pointer, _ -> None
+    end
   | Primitive (Psetmixedfield ([0], [| elt |], init), arity), [_; p2] ->
       (* CR-someday lmaurer: What's really important here is to find out whether
          we can skip the [caml_modify], and for that we could just see whether
@@ -2170,52 +2214,50 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     end
   | _ -> None
 
+let comparison_call = Lambda.simple_prim_on_values_returning_int ~arity:2
+
 let caml_equal =
-  Lambda.simple_prim_on_values ~name:"caml_equal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_equal" ~alloc:true
 let caml_string_equal =
-  Lambda.simple_prim_on_values ~name:"caml_string_equal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_equal" ~alloc:false
 let caml_bytes_equal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_equal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_equal" ~alloc:false
 let caml_notequal =
-  Lambda.simple_prim_on_values ~name:"caml_notequal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_notequal" ~alloc:true
 let caml_string_notequal =
-  Lambda.simple_prim_on_values ~name:"caml_string_notequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_notequal" ~alloc:false
 let caml_bytes_notequal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_notequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_notequal" ~alloc:false
 let caml_lessequal =
-  Lambda.simple_prim_on_values ~name:"caml_lessequal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_lessequal" ~alloc:true
 let caml_string_lessequal =
-  Lambda.simple_prim_on_values ~name:"caml_string_lessequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_lessequal" ~alloc:false
 let caml_bytes_lessequal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_lessequal" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_lessequal" ~alloc:false
 let caml_lessthan =
-  Lambda.simple_prim_on_values ~name:"caml_lessthan" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_lessthan" ~alloc:true
 let caml_string_lessthan =
-  Lambda.simple_prim_on_values ~name:"caml_string_lessthan" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_lessthan" ~alloc:false
 let caml_bytes_lessthan =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_lessthan" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_lessthan" ~alloc:false
 let caml_greaterequal =
-  Lambda.simple_prim_on_values ~name:"caml_greaterequal" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_greaterequal" ~alloc:true
 let caml_string_greaterequal =
-  Lambda.simple_prim_on_values ~name:"caml_string_greaterequal" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_string_greaterequal" ~alloc:false
 let caml_bytes_greaterequal =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_greaterequal" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_bytes_greaterequal" ~alloc:false
 let caml_greaterthan =
-  Lambda.simple_prim_on_values ~name:"caml_greaterthan" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_greaterthan" ~alloc:true
 let caml_string_greaterthan =
-  Lambda.simple_prim_on_values ~name:"caml_string_greaterthan" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_string_greaterthan" ~alloc:false
 let caml_bytes_greaterthan =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_greaterthan" ~arity:2
-    ~alloc:false
+  comparison_call ~name:"caml_bytes_greaterthan" ~alloc:false
 let caml_compare =
-  Lambda.simple_prim_on_values ~name:"caml_compare" ~arity:2 ~alloc:true
+  comparison_call ~name:"caml_compare" ~alloc:true
 let caml_string_compare =
-  Lambda.simple_prim_on_values ~name:"caml_string_compare" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_string_compare" ~alloc:false
 let caml_bytes_compare =
-  Lambda.simple_prim_on_values ~name:"caml_bytes_compare" ~arity:2 ~alloc:false
+  comparison_call ~name:"caml_bytes_compare" ~alloc:false
 
 let comparison_primitive comparison comparison_kind =
   let int : any_locality_mode Scalar.Integral.t = Value (Taggable Int) in
@@ -2438,10 +2480,10 @@ let lambda_of_atomic prim_name loc op (kind : atomic_kind) args =
       | _ ->
           let varg = Ident.create_local "atomic_arg" in
           let ptr =
-            Lprim (Pfield (0, Pointer, Reads_agree), [Lvar varg], loc)
+            Lprim (Pfield (0, Read_value, Reads_agree), [Lvar varg], loc)
           in
           let ofs =
-            Lprim (Pfield (1, Immediate, Reads_agree), [Lvar varg], loc)
+            Lprim (Pfield (1, Read_immediate, Reads_agree), [Lvar varg], loc)
           in
           let args = ptr :: ofs :: rest in
           Llet (
@@ -2534,8 +2576,8 @@ let lambda_of_prim prim_name prim ~yielding loc args arg_exps =
                            [Lvar vexn; bt],
                            loc),
                      Lprim(Praise Raise_reraise, [raise_arg], loc)))
-  | Lazy_force pos, [arg] ->
-      Matching.inline_lazy_force arg pos loc
+  | Lazy_force (pos, payload_layout), [arg] ->
+      Matching.inline_lazy_force ~payload_layout arg pos loc
   | Loc kind, [] ->
       lambda_of_loc kind loc
   | Loc kind, [arg] ->
@@ -2860,8 +2902,8 @@ let lambda_primitive_needs_event_after = function
   | Pget_idx _ | Pset_idx _
   | Pget_ptr _ | Pset_ptr _
   | Pget_ext_ptr _ | Pset_ext_ptr _
-  | Pwith_stack | Pwith_stack_preemptible
-  | Pperform | Preperform
+  | Pwith_stack _ | Pwith_stack_preemptible
+  | Pperform _ | Preperform _
   | Pcontinue | Pdiscontinue | Pdiscontinue_with_backtrace
   | Ppoll | Pobj_dup | Pget_header _
   | Pbox _ -> true
@@ -2919,7 +2961,7 @@ let lambda_primitive_needs_event_after = function
   | Ptls_get
   | Pdomain_index
   | Pthread_self_id
-  | Pobj_magic _ | Punbox_vector _ | Punbox_mask
+  | Pobj_magic _ | Prefine_immediate | Punbox_vector _ | Punbox_mask
   | Preinterpret_unboxed_int64_as_tagged_int63 | Ppeek _ | Ppoke _
   (* These don't allocate in bytecode; they're just identity functions: *)
   | Pbox_vector (_, _)

@@ -1075,9 +1075,9 @@ let rec choice ctx t =
     | Punbox_unit
 
     (* we don't handle effect or DLS primitives *)
-    | Pwith_stack | Pwith_stack_preemptible
-    | Pperform | Pcontinue | Pdiscontinue
-    | Pdiscontinue_with_backtrace | Preperform
+    | Pwith_stack _ | Pwith_stack_preemptible
+    | Pperform _ | Pcontinue | Pdiscontinue
+    | Pdiscontinue_with_backtrace | Preperform _
     | Pdls_get | Ptls_get | Pdomain_index | Pthread_self_id
 
     (* we don't handle atomic primitives *)
@@ -1117,6 +1117,7 @@ let rec choice ctx t =
 
     | Pobj_dup
     | Pobj_magic _
+    | Prefine_immediate
     | Pprobe_is_enabled _
 
     (* Lazy blocks should never contain a recursive call directly:

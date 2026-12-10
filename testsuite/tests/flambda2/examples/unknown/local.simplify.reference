@@ -35,7 +35,7 @@ let $const_block_3 = Block 0 (1, 0) in
 let code loopify(never) size(1) newer_version_of(return_local_0)
       return_local_0_1 (param : imm tagged)
         my_closure &my_alloc_region &my_region &my_ghost_region my_depth
-        : [ 0 | 0 of val * [ 0 | 0 of val * val ] ] stack =
+        : [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ] stack =
   goto ret ($const_block_2)
 in
 let $return_local_18 = closure return_local_0_1 @return_local &toplevel in
@@ -123,10 +123,11 @@ apply direct(length_2_1 &toplevel)
                &toplevel
            in
            apply direct(map_local_1_1 &toplevel &`region` &ghost_region)
-             ($map_local_19 : _ -> [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+             ($map_local_19
+              : _ -> [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ])
                ($`fn[local.ml:32,27--43]_21`, $const_block_2)
                -> k1)
-            where k1 (ms : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
+            where k1 (ms : [ 0 | 0 of imm tagged * [ 0 | 0 of val * val ] ]) =
               (apply direct(length_2_1 &toplevel)
                  ($length_20 : _ -> imm tagged) (ms) -> k1
                  where k1 (apply_result : imm tagged) =

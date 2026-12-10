@@ -61,7 +61,9 @@ type cont =
         handler_body_inlined_debuginfo : Inlined_debuginfo.t
       }
 
-type extra_info = Untag of Cmm.expression
+type extra_info =
+  | Untag of Cmm.expression
+  | Aliased_untag of Cmm.expression
 
 (* Since to_cmm_primitive.ml depends on this file, and in this file, we need to
    translate delayed/split primitives, we need to have access to the translation
@@ -151,6 +153,9 @@ type validity_stage =
   | Control_flow_point of Variable.t
   | Depend_on_control_flow of Variable.Set.t
 
+type continuation_entries =
+  (Variable.Set.t * (Variable.Set.t * int list) list) Continuation.Map.t
+
 type t =
   { (* Global information.
 
@@ -178,6 +183,14 @@ type t =
     (* All continuations that act as exception handlers. *)
     vars_extra : extra_info Variable.Map.t;
     (* Extra information associated with Flambda variables. *)
+    is_int_tests : Variable.Set.t Variable.Map.t;
+    tagged_immediates : Debuginfo.t Variable.Map.t;
+    originals : Variable.t Variable.Map.t;
+    stored_names : Variable.t Variable.Map.t;
+    handler_originals : Variable.t Variable.Map.t Continuation.Map.t;
+    continuation_entries : continuation_entries;
+    demanded_originals : Variable.Set.t;
+    demanded_immediates : Variable.Set.t;
     vars : (Cmm.expression * free_vars) Variable.Map.t;
     (* Cmm expressions (of the form [Cvar ...]) for all bound variables in
        scope. *)
@@ -208,6 +221,8 @@ let print_param_type print_typ ppf = function
 
 let print_extra_info ppf = function
   | Untag e -> Format.fprintf ppf "Untag(%a)" Printcmm.expression e
+  | Aliased_untag e ->
+    Format.fprintf ppf "Aliased_untag(%a)" Printcmm.expression e
 
 let print_inline (type a) ppf (inline : a inline) =
   match inline with
@@ -297,6 +312,14 @@ let create offsets functions_info ~trans_prim ~return_continuation
     bindings = Variable.Map.empty;
     inline_once_aliases = Variable.Map.empty;
     vars_extra = Variable.Map.empty;
+    is_int_tests = Variable.Map.empty;
+    tagged_immediates = Variable.Map.empty;
+    originals = Variable.Map.empty;
+    stored_names = Variable.Map.empty;
+    handler_originals = Continuation.Map.empty;
+    continuation_entries = Continuation.Map.empty;
+    demanded_originals = Variable.Set.empty;
+    demanded_immediates = Variable.Set.empty;
     vars = Variable.Map.empty;
     conts;
     exn_handlers = Continuation.Set.singleton exn_continuation;
@@ -307,6 +330,75 @@ let enter_function_body env ~return_continuation ~return_continuation_arity
     ~exn_continuation =
   create env.offsets env.functions_info ~trans_prim:env.trans_prim
     ~return_continuation ~return_continuation_arity ~exn_continuation
+
+let with_demanded_originals env demanded_originals =
+  { env with demanded_originals }
+
+let with_continuation_entries env continuation_entries =
+  { env with continuation_entries }
+
+let bind_original env ~original var =
+  let stored =
+    match Variable.Map.find_opt original env.stored_names with
+    | None -> original
+    | Some stored -> stored
+  in
+  { env with
+    originals = Variable.Map.add stored var env.originals;
+    stored_names = Variable.Map.add var stored env.stored_names
+  }
+
+let save_handler_originals env k =
+  { env with
+    handler_originals =
+      Continuation.Map.add k env.originals env.handler_originals
+  }
+
+let restore_handler_originals env k =
+  match Continuation.Map.find_opt k env.handler_originals with
+  | None -> env
+  | Some originals -> { env with originals }
+
+let is_demanded_original env original =
+  Variable.Set.mem original env.demanded_originals
+
+let add_demanded_immediate env ~original var =
+  if is_demanded_original env original
+  then
+    { env with
+      demanded_immediates = Variable.Set.add var env.demanded_immediates
+    }
+  else env
+
+let is_demanded_immediate env var = Variable.Set.mem var env.demanded_immediates
+
+let rec retype_as_int (cmm : Cmm.expression) : Cmm.expression =
+  match[@warning "-4"] cmm with
+  | Cop (Cload { memory_chunk = Word_val; mutability; is_atomic }, args, dbg) ->
+    Cop (Cload { memory_chunk = Word_int; mutability; is_atomic }, args, dbg)
+  | Cop (Capply ({ result_type; _ } as apply), args, dbg)
+    when Cmm.equal_machtype result_type Cmm.typ_val ->
+    Cop (Capply { apply with result_type = Cmm.typ_int }, args, dbg)
+  | Cop (Cextcall ({ ty; _ } as extcall), args, dbg)
+    when Cmm.equal_machtype ty Cmm.typ_val ->
+    Cop (Cextcall { extcall with ty = Cmm.typ_int }, args, dbg)
+  | Clet (var, defining_expr, body) ->
+    Clet (var, defining_expr, retype_as_int body)
+  | Cphantom_let (var, defining_expr, body) ->
+    Cphantom_let (var, defining_expr, retype_as_int body)
+  | Csequence (expr1, expr2) -> Csequence (expr1, retype_as_int expr2)
+  | Cifthenelse
+      (cond, ifso_dbg, ifso_annot, ifso, ifnot_dbg, ifnot_annot, ifnot, dbg) ->
+    Cifthenelse
+      ( cond,
+        ifso_dbg,
+        ifso_annot,
+        retype_as_int ifso,
+        ifnot_dbg,
+        ifnot_annot,
+        retype_as_int ifnot,
+        dbg )
+  | _ -> cmm
 
 (* Debuginfo *)
 
@@ -406,6 +498,68 @@ let resolve_alias env var =
   match Variable.Map.find var env.inline_once_aliases with
   | exception Not_found -> var
   | v -> v
+
+let variable_of_simple env simple =
+  Option.map (fun (var, _) -> resolve_alias env var) (Simple.must_be_var simple)
+
+let is_int_test env simple =
+  Option.bind (variable_of_simple env simple) (fun var ->
+      Variable.Map.find_opt var env.is_int_tests)
+
+let add_is_int_test env ~result tested =
+  if Variable.Set.is_empty tested
+  then env
+  else
+    { env with is_int_tests = Variable.Map.add result tested env.is_int_tests }
+
+let record_is_int_test env ~result prim =
+  let tested =
+    match[@warning "-4"] (prim : P.t) with
+    | Unary (Is_int _, arg) ->
+      Option.map Variable.Set.singleton (variable_of_simple env arg)
+    | Unary ((Tag_immediate | Untag_immediate), arg) -> is_int_test env arg
+    | _ -> None
+  in
+  match tested with
+  | None -> env
+  | Some tested -> add_is_int_test env ~result tested
+
+let record_is_int_test_alias env ~result simple =
+  match is_int_test env simple with
+  | None -> env
+  | Some tested -> add_is_int_test env ~result tested
+
+let add_tagged_immediate env var ~dbg =
+  { env with
+    tagged_immediates = Variable.Map.add var dbg env.tagged_immediates
+  }
+
+let add_tagged_immediates env vars ~dbg =
+  Variable.Set.fold (fun var env -> add_tagged_immediate env var ~dbg) vars env
+
+let refine_switch_arm env ~scrutinee ~discriminant ~dbg =
+  if Target_ocaml_int.equal discriminant (Target_ocaml_int.one Sixty_four)
+  then
+    match is_int_test env scrutinee with
+    | None -> env
+    | Some tested -> add_tagged_immediates env tested ~dbg
+  else env
+
+let current_variable env original =
+  match Variable.Map.find_opt original env.originals with
+  | None -> original
+  | Some var -> var
+
+let enter_continuation_handler env ~original =
+  match Continuation.Map.find_opt original env.continuation_entries with
+  | None -> env, None
+  | Some (immediates, param_tests) ->
+    let current = Variable.Set.map (current_variable env) in
+    ( add_tagged_immediates env (current immediates) ~dbg:Debuginfo.none,
+      Some
+        (List.map
+           (fun (tested, siblings) -> current tested, siblings)
+           param_tests) )
 
 let add_symbol_init env var expr =
   let symbol_inits =
@@ -807,6 +961,17 @@ and split_in_env env res var binding =
 let bind_variable_with_decision (type a) ?extra env res var ~inline
     ~needed_by_phantom_let ~(defining_expr : a bound_expr)
     ~effects_and_coeffects_of_defining_expr:effs =
+  let defining_expr : a bound_expr =
+    if not (is_demanded_immediate env (Bound_var.var var))
+    then defining_expr
+    else
+      match defining_expr with
+      | Simple { cmm_expr; free_vars } ->
+        Simple { cmm_expr = retype_as_int cmm_expr; free_vars }
+      | Split { cmm_expr; free_vars } ->
+        Split { cmm_expr = retype_as_int cmm_expr; free_vars }
+      | Splittable_prim _ -> defining_expr
+  in
   let binding =
     create_binding ~inline ~needed_by_phantom_let effs var defining_expr
   in
@@ -990,8 +1155,8 @@ let can_substitute ?consider_inlining_effectful_expressions env var binding =
     can_substitute_wrt_effects ?consider_inlining_effectful_expressions env var
       binding
 
-let inline_variable ?consider_inlining_effectful_expressions env res var =
-  let var = resolve_alias env var in
+let inline_resolved_variable ?consider_inlining_effectful_expressions env res
+    var =
   match Variable.Map.find var env.bindings with
   | exception Not_found -> (
     (* this happens for continuation parameters and bindings that have been
@@ -1029,6 +1194,33 @@ let inline_variable ?consider_inlining_effectful_expressions env res var =
       | Possible env ->
         let env = remove_binding env var in
         will_inline_simple env res binding))
+
+let inline_variable ?consider_inlining_effectful_expressions env res var =
+  let unresolved_var = var in
+  let var = resolve_alias env var in
+  let result =
+    inline_resolved_variable ?consider_inlining_effectful_expressions env res
+      var
+  in
+  let result =
+    if is_demanded_immediate env var
+    then
+      { result with
+        expr = { result.expr with cmm = retype_as_int result.expr.cmm }
+      }
+    else result
+  in
+  let tagged_immediate =
+    match Variable.Map.find_opt var env.tagged_immediates with
+    | Some _ as dbg -> dbg
+    | None -> Variable.Map.find_opt unresolved_var env.tagged_immediates
+  in
+  match tagged_immediate with
+  | None -> result
+  | Some dbg ->
+    { result with
+      expr = { result.expr with cmm = C.value_as_int ~dbg result.expr.cmm }
+    }
 
 let find_pure_bound_cmm_expr env var =
   let var = resolve_alias env var in
@@ -1085,7 +1277,7 @@ let split_binding_and_rebind ~num_occurrences_of_var ~needed_by_phantom_let env
   bind_variable_with_decision env res var ~inline ~needed_by_phantom_let
     ~defining_expr ~effects_and_coeffects_of_defining_expr:effs
 
-let add_alias env res ~var ~alias_of ~num_occurrences_of_bound_vars =
+let add_alias0 env res ~var ~alias_of ~num_occurrences_of_bound_vars =
   let alias_of = resolve_alias env alias_of in
   let (num_occurrences_of_var : Num_occurrences.t), needed_by_phantom_let =
     let var = Bound_var.var var in
@@ -1122,6 +1314,35 @@ let add_alias env res ~var ~alias_of ~num_occurrences_of_bound_vars =
       ~free_vars_of_defining_expr:free_vars
       ~effects_and_coeffects_of_defining_expr:effs
       ~num_occurrences_of_bound_vars
+
+let add_alias env res ~var ~alias_of ~num_occurrences_of_bound_vars =
+  let tagged_immediate =
+    match Variable.Map.find_opt alias_of env.tagged_immediates with
+    | Some _ as dbg -> dbg
+    | None ->
+      Variable.Map.find_opt (resolve_alias env alias_of) env.tagged_immediates
+  in
+  let extra =
+    match Variable.Map.find_opt alias_of env.vars_extra with
+    | Some _ as extra -> extra
+    | None -> Variable.Map.find_opt (resolve_alias env alias_of) env.vars_extra
+  in
+  let env, res =
+    add_alias0 env res ~var ~alias_of ~num_occurrences_of_bound_vars
+  in
+  let env =
+    match extra with
+    | None -> env
+    | Some (Untag tagged | Aliased_untag tagged) ->
+      { env with
+        vars_extra =
+          Variable.Map.add (Bound_var.var var) (Aliased_untag tagged)
+            env.vars_extra
+      }
+  in
+  match tagged_immediate with
+  | None -> env, res
+  | Some dbg -> add_tagged_immediate env (Bound_var.var var) ~dbg, res
 
 (* Flushing delayed bindings *)
 

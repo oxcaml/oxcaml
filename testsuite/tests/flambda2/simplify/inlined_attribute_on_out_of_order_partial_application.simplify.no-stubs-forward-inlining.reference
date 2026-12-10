@@ -13,7 +13,7 @@ let code loopify(never) size(3) newer_version_of(f_0)
 in
 let $f_1 = closure f_0_1 @f &toplevel in
 let $g_2 = closure g_1 @g &toplevel with { f = $f_1 } in
-apply direct(f_0_1 &toplevel) $f_1 (0, 0) -> k
+apply direct(f_0_1 &toplevel) ($f_1 : _ -> imm tagged) (0, 0) -> k
   where k (h : imm tagged) =
     let $. = Block 0 ($f_1, $g_2, h) in
     goto ret ($.)

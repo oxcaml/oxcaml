@@ -69,6 +69,15 @@ let deciders =
     Unboxers.Vec512.decider;
     Unboxers.Mask.decider ]
 
+let field_kind tenv var_type =
+  let kind = T.kind var_type in
+  if not (K.equal kind K.value)
+  then K.With_subkind.anything kind
+  else
+    match T.prove_is_a_tagged_immediate tenv var_type with
+    | Proved () -> K.With_subkind.tagged_immediate
+    | Unknown -> K.With_subkind.anything kind
+
 let rec make_optimistic_decision ~depth ~recursive tenv ~param_type : U.decision
     =
   let param_type_is_alias_to_symbol =
@@ -204,7 +213,7 @@ and make_optimistic_fields ~add_tag_to_name ~depth ~recursive tenv param_type
             make_optimistic_decision ~depth:(depth + 1) ~recursive tenv
               ~param_type:var_type
           in
-          { epa; decision; kind = K.With_subkind.anything (T.kind var_type) })
+          { epa; decision; kind = field_kind tenv var_type })
         field_vars field_types
     in
     Some fields
@@ -223,6 +232,12 @@ and make_optimistic_vars_within_closure ~depth ~recursive tenv closures_entry =
         make_optimistic_decision ~depth:(depth + 1) ~recursive tenv
           ~param_type:var_type
       in
-      let kind = K.With_subkind.anything (Flambda2_types.kind var_type) in
+      let kind =
+        if
+          K.equal (Value_slot.kind value_slot) K.value
+          && Value_slot.is_always_immediate value_slot
+        then K.With_subkind.tagged_immediate
+        else K.With_subkind.anything (Flambda2_types.kind var_type)
+      in
       { epa; decision; kind })
     map

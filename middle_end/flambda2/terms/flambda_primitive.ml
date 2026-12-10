@@ -269,7 +269,7 @@ module Array_load_kind = struct
   let kind_of_loaded_value t =
     match t with
     | Immediates -> Flambda_kind.With_subkind.tagged_immediate
-    | Gc_ignorable_values -> Flambda_kind.With_subkind.any_value
+    | Gc_ignorable_values -> Flambda_kind.With_subkind.tagged_immediate_or_null
     | Values -> Flambda_kind.With_subkind.any_value
     | Naked_floats -> Flambda_kind.With_subkind.naked_float
     | Naked_float32s -> Flambda_kind.With_subkind.naked_float32
@@ -494,26 +494,28 @@ module Block_access_field_kind = struct
   type t =
     | Any_value
     | Immediate
+    | Immediate_or_null
 
   let print ppf t =
     match t with
     | Any_value -> Format.pp_print_string ppf "Any_value"
     | Immediate -> Format.pp_print_string ppf "Immediate"
+    | Immediate_or_null -> Format.pp_print_string ppf "Immediate_or_null"
 
   let compare = Stdlib.compare
 
   let from_kind kind =
-    match K.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate -> Immediate
-    | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
-    | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Variant _
-    | Float_block _ | Float_array | Immediate_array | Value_array
-    | Generic_array | Unboxed_float32_array | Untagged_int_array
-    | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
-    | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
-    | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_product_array
-    | Boxed_mask | Unboxed_mask_array ->
-      Any_value
+    if K.With_subkind.is_immediate_or_null kind
+    then
+      match K.With_subkind.nullable kind with
+      | Non_nullable -> Immediate
+      | Nullable -> Immediate_or_null
+    else Any_value
+
+  let to_subkind = function
+    | Any_value -> K.With_subkind.any_value
+    | Immediate -> K.With_subkind.tagged_immediate
+    | Immediate_or_null -> K.With_subkind.tagged_immediate_or_null
 end
 
 module Mixed_block_access_field_kind = struct
@@ -591,12 +593,9 @@ module Block_access_kind = struct
 
   let element_subkind_for_load t =
     match t with
-    | Values { field_kind = Any_value; _ }
-    | Mixed { field_kind = Value_prefix Any_value; _ } ->
-      K.With_subkind.any_value
-    | Values { field_kind = Immediate; _ }
-    | Mixed { field_kind = Value_prefix Immediate; _ } ->
-      K.With_subkind.tagged_immediate
+    | Values { field_kind; _ }
+    | Mixed { field_kind = Value_prefix field_kind; _ } ->
+      Block_access_field_kind.to_subkind field_kind
     | Naked_floats _ -> K.With_subkind.naked_float
     | Mixed { field_kind = Flat_suffix field_kind; _ } ->
       K.Flat_suffix_element.to_kind_with_subkind field_kind
@@ -609,14 +608,9 @@ module Block_access_kind = struct
 
   let from_block_shape (block_shape : K.Block_shape.t)
       ~(index : Target_ocaml_int.t) ~(result_kind : K.With_subkind.t) : t =
-    let field_kind_of_value_subkind () : Block_access_field_kind.t =
-      if K.With_subkind.equal result_kind K.With_subkind.tagged_immediate
-      then Immediate
-      else Any_value
-    in
     match block_shape with
     | Scannable Value_only ->
-      let field_kind = field_kind_of_value_subkind () in
+      let field_kind = Block_access_field_kind.from_kind result_kind in
       Values { tag = Unknown; size = Unknown; field_kind }
     | Float_record -> Naked_floats { size = Unknown }
     | Scannable (Mixed_record shape) ->
@@ -624,7 +618,7 @@ module Block_access_kind = struct
       let index_int = Target_ocaml_int.to_int_exn index in
       let field_kind : Mixed_block_access_field_kind.t =
         if index_int < value_prefix_size
-        then Value_prefix (field_kind_of_value_subkind ())
+        then Value_prefix (Block_access_field_kind.from_kind result_kind)
         else
           let flat_suffix = K.Mixed_block_shape.flat_suffix shape in
           Flat_suffix flat_suffix.(index_int - value_prefix_size)
@@ -1222,7 +1216,7 @@ type unary_primitive =
   | Int_as_pointer of Alloc_mode.For_allocations.t
   | Opaque_identity of
       { middle_end_only : bool;
-        kind : K.t
+        kind : K.With_subkind.t
       }
   | Int_arith of Flambda_kind.Standard_int.t * unary_int_arith_op
   | Float_arith of float_bitwidth * unary_float_arith_op
@@ -1257,6 +1251,7 @@ type unary_primitive =
       { lazy_tag : Lazy_block_tag.t;
         alloc_region : Variable.t
       }
+  | Refine_subkind of K.With_subkind.t
 
 (* Here and below, operations that are genuine projections shouldn't be eligible
    for CSE, since we deal with projections through types. *)
@@ -1276,7 +1271,7 @@ let unary_primitive_eligible_for_cse p ~arg =
     (* See comment in effects_and_coeffects *)
     Flambda_features.float_const_prop ()
   | Num_conv _ | Boolean_not _ | Reinterpret_64_bit_word _
-  | Reinterpret_32_bit_word _ | Reinterpret_boxed_vector ->
+  | Reinterpret_32_bit_word _ | Reinterpret_boxed_vector | Refine_subkind _ ->
     true
   | Unbox_number _ | Untag_immediate -> false
   | Box_number (_, Local _) ->
@@ -1327,6 +1322,7 @@ let compare_unary_primitive p1 p2 =
     | Make_lazy _ -> 29
     | Reinterpret_boxed_vector -> 30
     | Reinterpret_32_bit_word _ -> 31
+    | Refine_subkind _ -> 32
   in
   match p1, p2 with
   | ( Block_load { kind = kind1; mut = mut1; field = field1 },
@@ -1390,6 +1386,8 @@ let compare_unary_primitive p1 p2 =
     ->
     Reinterpret_32_bit_word.compare reinterpret1 reinterpret2
   | Reinterpret_boxed_vector, Reinterpret_boxed_vector -> 0
+  | Refine_subkind kind1, Refine_subkind kind2 ->
+    K.With_subkind.compare kind1 kind2
   | Unbox_number kind1, Unbox_number kind2 ->
     K.Boxable_number.compare kind1 kind2
   | Box_number (kind1, alloc_mode1), Box_number (kind2, alloc_mode2) ->
@@ -1412,7 +1410,7 @@ let compare_unary_primitive p1 p2 =
   | ( Opaque_identity { middle_end_only = middle_end_only1; kind = kind1 },
       Opaque_identity { middle_end_only = middle_end_only2; kind = kind2 } ) ->
     let c = Bool.compare middle_end_only1 middle_end_only2 in
-    if c <> 0 then c else K.compare kind1 kind2
+    if c <> 0 then c else K.With_subkind.compare kind1 kind2
   | Int_as_pointer alloc_mode1, Int_as_pointer alloc_mode2 ->
     Alloc_mode.For_allocations.compare alloc_mode1 alloc_mode2
   | End_region { ghost = ghost1 }, End_region { ghost = ghost2 } ->
@@ -1437,7 +1435,7 @@ let compare_unary_primitive p1 p2 =
       | Bigarray_length _ | Unbox_number _ | Box_number _ | Untag_immediate
       | Tag_immediate | Project_function_slot _ | Project_value_slot _
       | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
-      | Obj_dup _ | Get_header | Peek _ | Make_lazy _ ),
+      | Obj_dup _ | Get_header | Peek _ | Make_lazy _ | Refine_subkind _ ),
       _ ) ->
     Stdlib.compare (unary_primitive_numbering p1) (unary_primitive_numbering p2)
 
@@ -1467,7 +1465,7 @@ let print_unary_primitive ppf p =
     fprintf ppf "Int_as_pointer[%a]" Alloc_mode.For_allocations.print alloc_mode
   | Opaque_identity { middle_end_only; kind } ->
     fprintf ppf "@[(Opaque_identity@ (middle_end_only %b) (kind %a))@]"
-      middle_end_only K.print kind
+      middle_end_only K.With_subkind.print kind
   | Int_arith (_k, o) -> print_unary_int_arith_op ppf o
   | Num_conv { src; dst } ->
     fprintf ppf "Num_conv_%a_to_%a"
@@ -1482,6 +1480,8 @@ let print_unary_primitive ppf p =
     fprintf ppf "@[<hov 1>(Reinterpret_32_bit_word@ %a)@]"
       Reinterpret_32_bit_word.print reinterpret
   | Reinterpret_boxed_vector -> fprintf ppf "Reinterpret_boxed_vector"
+  | Refine_subkind kind ->
+    fprintf ppf "@[<hov 1>(Refine_subkind@ %a)@]" K.With_subkind.print kind
   | Float_arith (width, op) -> print_unary_float_arith_op ppf width op
   | Array_length ak ->
     fprintf ppf "(Array_length %a)" Array_kind_for_length.print ak
@@ -1525,12 +1525,13 @@ let arg_kind_of_unary_primitive p =
   | Get_tag -> K.value
   | String_length _ -> K.value
   | Int_as_pointer _ -> K.value
-  | Opaque_identity { middle_end_only = _; kind } -> kind
+  | Opaque_identity { middle_end_only = _; kind } -> K.With_subkind.kind kind
   | Int_arith (kind, _) -> K.Standard_int.to_kind kind
   | Num_conv { src; dst = _ } -> K.Standard_int_or_float.to_kind src
   | Boolean_not Tagged_bool -> K.value
   | Boolean_not Naked_bool -> K.naked_immediate
   | Reinterpret_boxed_vector -> K.value
+  | Refine_subkind kind -> K.With_subkind.kind kind
   | Reinterpret_64_bit_word reinterpret -> (
     match reinterpret with
     | Tagged_int63_as_unboxed_int64 -> K.value
@@ -1568,12 +1569,14 @@ let result_kind_of_unary_primitive p : result_kind =
     (* This primitive is *only* to be used when the resulting pointer points at
        something which is a valid OCaml value (even if outside of the heap). *)
     Singleton K.value
-  | Opaque_identity { middle_end_only = _; kind } -> Singleton kind
+  | Opaque_identity { middle_end_only = _; kind } ->
+    Singleton (K.With_subkind.kind kind)
   | Int_arith (kind, _) -> Singleton (K.Standard_int.to_kind kind)
   | Num_conv { src = _; dst } -> Singleton (K.Standard_int_or_float.to_kind dst)
   | Boolean_not Tagged_bool -> Singleton K.value
   | Boolean_not Naked_bool -> Singleton K.naked_immediate
   | Reinterpret_boxed_vector -> Singleton K.value
+  | Refine_subkind kind -> Singleton (K.With_subkind.kind kind)
   | Reinterpret_64_bit_word reinterpret -> (
     match reinterpret with
     | Tagged_int63_as_unboxed_int64 -> Singleton K.naked_int64
@@ -1652,7 +1655,7 @@ let effects_and_coeffects_of_unary_primitive p : Effects_and_coeffects.t =
     Arbitrary_effects, Has_coeffects, Strict, Can't_move_before_any_branch
   | Int_arith (_, (Swap_byte_endianness | Not))
   | Num_conv _ | Boolean_not _ | Reinterpret_64_bit_word _
-  | Reinterpret_32_bit_word _ | Reinterpret_boxed_vector ->
+  | Reinterpret_32_bit_word _ | Reinterpret_boxed_vector | Refine_subkind _ ->
     No_effects, No_coeffects, Strict, Can't_move_before_any_branch
   | Float_arith (_width, (Abs | Neg)) ->
     (* Float operations are not really pure since they actually access the
@@ -1731,7 +1734,7 @@ let unary_classify_for_printing p =
   | String_length _ | Get_tag -> Destructive
   | Is_int _ | Is_null | Opaque_identity _ | Int_arith _ | Num_conv _
   | Boolean_not _ | Reinterpret_64_bit_word _ | Reinterpret_32_bit_word _
-  | Reinterpret_boxed_vector | Float_arith _ ->
+  | Reinterpret_boxed_vector | Float_arith _ | Refine_subkind _ ->
     Neither
   | Array_length _ | Bigarray_length _ | Unbox_number _ | Untag_immediate ->
     Destructive
@@ -1768,7 +1771,7 @@ let free_names_unary_primitive p =
   | Reinterpret_boxed_vector | Float_arith _ | Array_length _
   | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
   | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
-  | Get_header
+  | Get_header | Refine_subkind _
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Name_occurrences.empty
 
@@ -1818,6 +1821,7 @@ let apply_renaming_unary_primitive p renaming =
   | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
   | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
   | Project_function_slot _ | Project_value_slot _ | Get_header
+  | Refine_subkind _
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     p
 
@@ -1837,6 +1841,7 @@ let ids_for_export_unary_primitive p =
   | Bigarray_length _ | Unbox_number _ | Untag_immediate | Tag_immediate
   | Is_boxed_float | Is_flat_float_array | End_region _ | End_try_region _
   | Project_function_slot _ | Project_value_slot _ | Get_header
+  | Refine_subkind _
   | Peek (_ : Flambda_kind.Standard_int_or_float.t) ->
     Ids_for_export.empty
 
@@ -1947,8 +1952,7 @@ let binary_primitive_eligible_for_cse p =
        floating-point arithmetic operations. See also the comment in
        effects_and_coeffects of unary primitives. *)
     Flambda_features.float_const_prop ()
-  | Atomic_load ((Field_index | Byte_offset), (Any_value | Immediate))
-  | Poke _ | Read_offset _ ->
+  | Atomic_load ((Field_index | Byte_offset), _) | Poke _ | Read_offset _ ->
     false
 
 let compare_binary_primitive p1 p2 =
@@ -2104,8 +2108,7 @@ let args_kind_of_binary_primitive p =
   | Float_arith (Float32, _) | Float_comp (Float32, _) ->
     K.naked_float32, K.naked_float32
   | Bigarray_get_alignment _ -> bigstring_kind, K.naked_immediate
-  | Atomic_load (offset_units, (Any_value | Immediate)) ->
-    K.value, kind_of_atomic_offset offset_units
+  | Atomic_load (offset_units, _) -> K.value, kind_of_atomic_offset offset_units
   | Poke kind -> K.naked_nativeint, K.Standard_int_or_float.to_kind kind
   | Read_offset _ -> K.value, K.naked_int64
 
@@ -2134,8 +2137,7 @@ let result_kind_of_binary_primitive p : result_kind =
   | Float_arith (Float32, _) -> Singleton K.naked_float32
   | Phys_equal _ | Int_comp _ | Float_comp _ -> Singleton K.naked_immediate
   | Bigarray_get_alignment _ -> Singleton K.naked_immediate
-  | Atomic_load ((Field_index | Byte_offset), (Any_value | Immediate)) ->
-    Singleton K.value
+  | Atomic_load ((Field_index | Byte_offset), _) -> Singleton K.value
   | Poke _ -> Unit
   | Read_offset (kind, _) -> Singleton (K.With_subkind.kind kind)
 
@@ -2173,7 +2175,7 @@ let effects_and_coeffects_of_binary_primitive p : Effects_and_coeffects.t =
     else No_effects, Has_coeffects, Strict, Can't_move_before_any_branch
   | Bigarray_get_alignment _ ->
     No_effects, No_coeffects, Strict, Can't_move_before_any_branch
-  | Atomic_load ((Field_index | Byte_offset), (Any_value | Immediate)) ->
+  | Atomic_load ((Field_index | Byte_offset), _) ->
     Arbitrary_effects, Has_coeffects, Strict, Can't_move_before_any_branch
   | Poke _ ->
     Arbitrary_effects, No_coeffects, Strict, Can't_move_before_any_branch
@@ -2283,21 +2285,18 @@ type quaternary_primitive =
 let ternary_primitive_eligible_for_cse p =
   match p with
   | Array_set _ | Bytes_or_bigstring_set _ | Bigarray_set _ | Atomic_int_arith _
-  | Atomic_set
-      ((Field_index | Byte_offset), (Immediate | Any_value), (Heap | Local))
-  | Atomic_exchange
-      ((Field_index | Byte_offset), (Immediate | Any_value), (Heap | Local))
+  | Atomic_set ((Field_index | Byte_offset), _, (Heap | Local))
+  | Atomic_exchange ((Field_index | Byte_offset), _, (Heap | Local))
   | Write_offset _ ->
     false
 
 let quaternary_primitive_eligible_for_cse p =
   match p with
-  | Atomic_compare_and_set
-      ((Field_index | Byte_offset), (Immediate | Any_value), (Heap | Local))
+  | Atomic_compare_and_set ((Field_index | Byte_offset), _, (Heap | Local))
   | Atomic_compare_exchange
       { offset_units = Field_index | Byte_offset;
-        atomic_kind = Immediate | Any_value;
-        args_kind = Immediate | Any_value;
+        atomic_kind = _;
+        args_kind = _;
         mode = Heap | Local
       } ->
     false
@@ -2501,22 +2500,17 @@ let args_kind_of_ternary_primitive p =
   | Bigarray_set (_, kind, _) ->
     bigarray_kind, bigarray_index_kind, Bigarray_kind.element_kind kind
   | Atomic_int_arith (offset_units, _)
-  | Atomic_set (offset_units, (Immediate | Any_value), (Heap | Local))
-  | Atomic_exchange (offset_units, (Immediate | Any_value), (Heap | Local)) ->
+  | Atomic_set (offset_units, _, (Heap | Local))
+  | Atomic_exchange (offset_units, _, (Heap | Local)) ->
     K.value, kind_of_atomic_offset offset_units, K.value
   | Write_offset (_, kind, _) ->
     K.value, K.naked_int64, K.With_subkind.kind kind
 
 let args_kind_of_quaternary_primitive p =
   match p with
-  | Atomic_compare_and_set
-      (offset_units, (Immediate | Any_value), (Heap | Local))
+  | Atomic_compare_and_set (offset_units, _, (Heap | Local))
   | Atomic_compare_exchange
-      { offset_units;
-        atomic_kind = Immediate | Any_value;
-        args_kind = Immediate | Any_value;
-        mode = Heap | Local
-      } ->
+      { offset_units; atomic_kind = _; args_kind = _; mode = Heap | Local } ->
     K.value, kind_of_atomic_offset offset_units, K.value, K.value
 
 let result_kind_of_ternary_primitive p : result_kind =

@@ -608,6 +608,12 @@ let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     in
     match result with
     | Primitive (prim, args, loc) ->
+      let layout =
+        match[@warning "-4"] prim with
+        | Pperform Immediate | Pwith_stack Immediate | Preperform Immediate ->
+          L.primitive_result_layout prim
+        | _ -> layout
+      in
       (* This case avoids extraneous continuations. *)
       let exn_continuation : IR.exn_continuation option =
         if L.primitive_can_raise prim
@@ -1847,6 +1853,31 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
         }
       in
       let build_switch scrutinee wrappers =
+        let refined_const_switch acc ccenv =
+          let refined = Ident.create_local "scrutinee_int" in
+          let body acc ccenv =
+            CC.close_switch acc ccenv ~condition_dbg refined const_switch
+          in
+          let current_region = Env.current_region env in
+          CC.close_let acc ccenv
+            [ ( refined,
+                Flambda_debug_uid.none,
+                Flambda_kind.With_subkind.tagged_immediate ) ]
+            Not_user_visible
+            (Prim
+               { prim = Prefine_immediate;
+                 args = [[Var scrutinee]];
+                 loc = Loc_unknown;
+                 exn_continuation = None;
+                 region =
+                   Option.map Env.Region_stack_element.region current_region;
+                 ghost_region =
+                   Option.map Env.Region_stack_element.ghost_region
+                     current_region;
+                 alloc_region = Env.current_alloc_region env
+               })
+            ~body
+        in
         let const_switch acc ccenv =
           CC.close_switch acc ccenv ~condition_dbg scrutinee const_switch
         in
@@ -1941,8 +1972,8 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
               ~body
           in
           ( isint_switch,
-            (const_cont, const_switch) :: (block_cont, block_switch) :: wrappers
-          )
+            (const_cont, refined_const_switch)
+            :: (block_cont, block_switch) :: wrappers )
       in
       let switch, wrappers = build_switch scrutinee wrappers in
       let switch_expr =

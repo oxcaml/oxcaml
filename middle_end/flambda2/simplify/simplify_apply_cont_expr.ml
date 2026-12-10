@@ -16,7 +16,8 @@
 
 open! Simplify_import
 
-let inline_linearly_used_continuation uacc ~params:params' ~handler apply_cont =
+let inline_linearly_used_continuation uacc ~params:params' ~handler
+    ~unproven_immediate_args apply_cont =
   let params = Bound_parameters.to_list params' in
   (* CR-someday mshinwell: With -g, we can end up with continuations that are
      just a sequence of phantom lets then "goto". These would normally be
@@ -42,7 +43,23 @@ let inline_linearly_used_continuation uacc ~params:params' ~handler apply_cont =
     ListLabels.map2 params args
       ~f:(fun param arg : Simplified_named.binding_to_place ->
         let param_var, param_uid = BP.var_and_uid param in
-        let named = Named.create_simple arg in
+        let kind = BP.kind param in
+        let refines_subkind =
+          K.equal (K.With_subkind.kind kind) K.value
+          && K.With_subkind.is_immediate_or_null kind
+          &&
+          match Simple.must_be_var arg with
+          | Some (var, _) -> Variable.Set.mem var unproven_immediate_args
+          | None -> false
+        in
+        let named =
+          if refines_subkind
+          then
+            Named.create_prim
+              (Unary (Refine_subkind kind, arg))
+              (AC.debuginfo apply_cont)
+          else Named.create_simple arg
+        in
         (* Get rid of useless [let x = x] bindings from dataflow. *)
         if Simple.equal arg (Simple.var param_var)
         then Delete_binding { original_defining_expr = Some named }
@@ -64,7 +81,8 @@ let inline_linearly_used_continuation uacc ~params:params' ~handler apply_cont =
   in
   expr
 
-let rebuild_apply_cont ~args ~rewrite_id apply_cont uacc ~after_rebuild =
+let rebuild_apply_cont ~args ~rewrite_id ~unproven_immediate_args apply_cont
+    uacc ~after_rebuild =
   let uenv = UA.uenv uacc in
   let cont, apply_cont =
     let cont = AC.continuation apply_cont in
@@ -130,7 +148,8 @@ let rebuild_apply_cont ~args ~rewrite_id apply_cont uacc ~after_rebuild =
          branch predictor...). Underestimating the number of removed branches is
          fine. *)
       let handler = if is_cold then RE.mark_as_cold handler else handler in
-      inline_linearly_used_continuation uacc ~params ~handler apply_cont
+      inline_linearly_used_continuation uacc ~params ~handler
+        ~unproven_immediate_args apply_cont
     | Invalid { arity = _ } ->
       (* We allow this transformation even if there is a trap action, on the
          basis that there wouldn't be any opportunity to collect any backtrace,
@@ -179,4 +198,85 @@ let simplify_apply_cont dacc apply_cont ~down_to_up =
   let dbg = AC.debuginfo apply_cont in
   let dbg = DE.add_inlined_debuginfo (DA.denv dacc) dbg in
   let apply_cont = AC.with_debuginfo apply_cont ~dbg in
-  down_to_up dacc (SE.simplified_apply_cont apply_cont ~args ~rewrite_id)
+  let unproven_immediate_args =
+    let typing_env = DA.typing_env dacc in
+    List.fold_left2
+      (fun unproven arg ty ->
+        match Simple.must_be_var arg with
+        | Some (var, _) when K.equal (T.kind ty) K.value -> (
+          match T.prove_is_a_tagged_immediate typing_env ty with
+          | Proved () -> unproven
+          | Unknown -> Variable.Set.add var unproven)
+        | Some _ | None -> unproven)
+      Variable.Set.empty args arg_types
+  in
+  down_to_up dacc
+    (SE.simplified_apply_cont apply_cont ~args ~rewrite_id
+       ~unproven_immediate_args)
+
+let refine_immediate_args dacc apply_cont =
+  let cont = AC.continuation apply_cont in
+  let args = AC.args apply_cont in
+  let kinds =
+    Flambda_arity.unarized_components
+      (Continuation_uses_env.continuation_arity
+         (DA.continuation_uses_env dacc)
+         cont)
+  in
+  if List.compare_lengths kinds args <> 0
+  then None
+  else
+    let typing_env = DA.typing_env dacc in
+    let bindings, args =
+      List.fold_left2
+        (fun (bindings, args) kind arg ->
+          let refined =
+            K.With_subkind.is_non_null_immediate kind
+            && Simple.is_var arg
+            &&
+            let ty, _ =
+              S.simplify_simple dacc arg ~min_name_mode:Name_mode.normal
+            in
+            match T.prove_is_a_tagged_immediate typing_env ty with
+            | Proved () -> false
+            | Unknown -> (
+              match
+                T.meet typing_env
+                  (T.remove_outermost_alias typing_env ty)
+                  (T.unknown_with_subkind K.With_subkind.tagged_immediate
+                     ~machine_width:(DE.machine_width (DA.denv dacc)))
+              with
+              | Bottom -> false
+              | Ok (ty, typing_env) -> (
+                match T.prove_is_a_tagged_immediate typing_env ty with
+                | Proved () -> true
+                | Unknown -> false))
+          in
+          if refined
+          then
+            let var = Variable.create "refined" K.value in
+            (var, arg) :: bindings, Simple.var var :: args
+          else bindings, arg :: args)
+        ([], []) kinds args
+    in
+    match bindings with
+    | [] -> None
+    | _ :: _ ->
+      let dbg = AC.debuginfo apply_cont in
+      let body =
+        Expr.create_apply_cont (AC.update_args apply_cont ~args:(List.rev args))
+      in
+      Some
+        (List.fold_left
+           (fun body (var, arg) ->
+             let bound =
+               Bound_pattern.singleton
+                 (Bound_var.create var Flambda_debug_uid.none Name_mode.normal)
+             in
+             Expr.create_let
+               (Let.create bound
+                  (Named.create_prim
+                     (Unary (Refine_subkind K.With_subkind.tagged_immediate, arg))
+                     dbg)
+                  ~body ~free_names_of_body:Unknown))
+           body bindings)

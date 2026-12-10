@@ -16,7 +16,8 @@ let code inline(never) loopify(never) size(1) newer_version_of(foo_1)
 in
 let $foo_3 = closure foo_1_1 @foo &toplevel in
 (let Pfield = %block_load.mut.[`0`] (esc_8bits) in
- (let untagged = %untag_imm (Pfield) in
+ let refined = %refine_subkind.tagged_imm (Pfield) in
+ (let untagged = %untag_imm (refined) in
   switch untagged
     | 0 -> k (0)
     | 1 -> k1)

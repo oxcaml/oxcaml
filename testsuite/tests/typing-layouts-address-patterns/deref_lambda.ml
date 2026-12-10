@@ -33,18 +33,20 @@ let shared x y =
        (let
          (t =[value<(consts ()) (non_consts ([0: ?, value<int>]))>]
             (makeblock 0 (?,value<int>) x y))
-         (if (%int_notequal (mixedfield 1  (?,?) t) 0)
+         (if (%int_notequal (mixedfield 1  (?,value<int>) t) 0)
            (make_unboxed_product #(#(?, int64), value<
                                                  (consts ())
                                                   (non_consts ([0: ?,
                                                                 value<int>]))>)
-             (make_unboxed_product #(?, int64) t (idx_mixed_field  (?,?) 0 ))
+             (make_unboxed_product #(?, int64) t
+               (idx_mixed_field  (?,value<int>) 0 ))
              t)
            (make_unboxed_product #(#(?, int64), value<
                                                  (consts ())
                                                   (non_consts ([0: ?,
                                                                 value<int>]))>)
-             (make_unboxed_product #(?, int64) t (idx_mixed_field  (?,?) 0 ))
+             (make_unboxed_product #(?, int64) t
+               (idx_mixed_field  (?,value<int>) 0 ))
              t)))))
   (makeblock 0 shared))
 val shared : 'a -> int -> #('a addr_imm * ('a * int)) = <fun>
@@ -76,9 +78,9 @@ let stack_match (x : int) y =
          (let
            (*match* =[value<(consts ()) (non_consts ([0: value<int>, ?]))>]
               (makelocalblock 0 (value<int>,?) x y))
-           ((get_ptr_imm ?)
+           ((get_ptr_imm value<int>)
              (make_unboxed_product #(?, int64) *match*
-               (idx_mixed_field  (?,?) 0 )))))))
+               (idx_mixed_field  (value<int>,?) 0 )))))))
   (makeblock 0 stack_match))
 val stack_match : int -> 'a -> int = <fun>
 |}]
@@ -93,9 +95,9 @@ let stack_let (x : int) y =
          (let
            (*match* =[value<(consts ()) (non_consts ([0: value<int>, ?]))>]
               (makelocalblock 0 (value<int>,?) x y))
-           ((get_ptr_imm ?)
+           ((get_ptr_imm value<int>)
              (make_unboxed_product #(?, int64) *match*
-               (idx_mixed_field  (?,?) 0 )))))))
+               (idx_mixed_field  (value<int>,?) 0 )))))))
   (makeblock 0 stack_let))
 val stack_let : int -> 'a -> int = <fun>
 |}]
@@ -166,13 +168,13 @@ let alias = function
 type o = { mutable oo : int option; }
 (let
   (alias =
-     (function {nlocal = 0} param : #(?, #(?, int64))
+     (function {nlocal = 0} param : #(value<int>, #(?, int64))
        (let (*match* =o? (field_mut 0 param))
          (if (isint *match*)
            (make_unboxed_product #(value<int>, #(?, int64)) 0
              (make_unboxed_product #(?, int64) param (idx_field 0)))
            (make_unboxed_product #(value<int>, #(?, int64))
-             (field_imm 0 *match*)
+             (field_int 0 *match*)
              (make_unboxed_product #(?, int64) param (idx_field 0)))))))
   (makeblock 0 alias))
 val alias : o -> #(int * int option addr) = <fun>

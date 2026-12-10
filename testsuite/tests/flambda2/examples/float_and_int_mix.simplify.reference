@@ -11,7 +11,6 @@ let code loopify(never) size(0) newer_version_of(gasp_in_horror_1)
       gasp_in_horror_1_1 (param : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  let Popaque = %opaque (1) in
   invalid
 in
 let $gasp_in_horror_2 = closure gasp_in_horror_1_1 @gasp_in_horror &toplevel

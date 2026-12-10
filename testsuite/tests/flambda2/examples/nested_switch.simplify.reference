@@ -10,10 +10,12 @@ let code inline(always) loopify(never) size(31) newer_version_of(test_0)
      | 1 -> k1)
     where k1 =
       apply ccall &my_alloc_region
-        ($`*extern*`.caml_lessthan : val * val -> val) (x, y) -> ret
+        ($`*extern*`.caml_lessthan : val * val -> imm tagged) (x, y) -> ret
     where k =
       apply ccall &my_alloc_region
-        ($`*extern*`.caml_greaterthan : val * val -> val) (x, y) -> ret
+        ($`*extern*`.caml_greaterthan : val * val -> imm tagged)
+          (x, y)
+          -> ret
 in
 let $test_1 = closure test_0_1 @test &toplevel in
 let code loopify(never) size(21) newer_version_of(f_1)
@@ -26,7 +28,9 @@ let code loopify(never) size(21) newer_version_of(f_1)
      | 1 -> ret (0))
     where k =
       apply ccall &my_alloc_region inlining_state(depth(1))
-        ($`*extern*`.caml_greaterthan : val * val -> val) (x, y) -> ret
+        ($`*extern*`.caml_greaterthan : val * val -> imm tagged)
+          (x, y)
+          -> ret
 in
 let $f_2 = closure f_1_1 @f &toplevel in
 let $. = Block 0 ($test_1, $f_2) in

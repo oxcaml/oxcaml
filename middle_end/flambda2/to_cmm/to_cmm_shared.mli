@@ -206,3 +206,18 @@ val alloc_mode_for_allocations_to_cmm :
   Alloc_mode.For_allocations.t -> Cmm.Alloc_mode.t
 
 val fail_if_apply_with_probe : Flambda.Apply.t -> unit
+
+val demanded_immediates :
+  get_code_metadata:(Code_id.t -> Code_metadata.t) ->
+  return_continuation:(Continuation.t * [`Complex] Flambda_arity.t) option ->
+  params:Bound_parameters.t ->
+  Flambda.Expr.t ->
+  Variable.Set.t * To_cmm_env.continuation_entries
+
+val refine_demanded_params :
+  To_cmm_env.t ->
+  original:Bound_parameters.t ->
+  Bound_parameters.t ->
+  Bound_parameters.t
+
+val refine_casts : Cmm.fundecl -> Cmm.fundecl

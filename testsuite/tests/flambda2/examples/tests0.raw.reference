@@ -11,7 +11,8 @@ let $first_const_0 = Block 0 () in
       | 0 -> k1
       | 1 -> k2)
      where k2 =
-       let untagged = %untag_imm (0) in
+       let scrutinee_int = %refine_subkind.tagged_imm (0) in
+       let untagged = %untag_imm (scrutinee_int) in
        goto ret (0)
      where k1 =
        let prim = %get_tag (0) in

@@ -52,10 +52,11 @@ let code loopify(never) size(18) newer_version_of(f_3)
                 goto k2 pop(k3) (wrapper_return))
          where k3 exn (`exn`) =
            goto k (c_unboxed0)
-         where k2 (wrapper_return) =
+         where k2
+                 (wrapper_return : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
            let return_val0 = wrapper_return in
            goto k1 (return_val0))
-    where k (c_unboxed0) =
+    where k (c_unboxed0 : [ 0 | 0 of val * [ 0 | 0 of val * val ] ]) =
       let c_unboxed0_1 = c_unboxed0 in
       let `unit` = %end_try_region (try_region) in
       let unit_1 = %end_try_ghost_region (try_ghost_region) in

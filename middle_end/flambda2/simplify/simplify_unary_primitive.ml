@@ -261,13 +261,13 @@ let simplify_array_length _array_kind dacc ~original_term ~arg:_
      Need to be careful in the float case because of the float array
      optimisation (see lambda_to_flambda_primitives.ml and flambda2.ml). *)
   let result = Simple.var (Bound_var.var result_var) in
-  Simplify_common.simplify_projection dacc ~original_term
+  Simplify_common.simplify_projection_with_result_type dacc ~original_term
     ~deconstructing:array_ty
     ~shape:
       (T.array_of_length ~element_kind:Unknown
          ~length:(T.alias_type_of K.value result)
          (Alloc_mode.For_types.unknown ()))
-    ~result_var ~result_kind:K.value
+    ~result_var ~result_type:T.any_tagged_immediate
 
 (* CR-someday mshinwell: Consider whether "string length" should be treated like
    a projection (cf. "array length"). *)
@@ -774,9 +774,57 @@ let simplify_is_flat_float_array dacc ~original_term ~arg:_ ~arg_ty ~result_var
     SPR.create_unknown dacc ~result_var K.naked_immediate ~original_term
   | Invalid -> SPR.create_invalid dacc
 
-let simplify_opaque_identity dacc ~kind ~original_term ~arg:_ ~arg_ty:_
-    ~result_var =
-  SPR.create_unknown dacc ~result_var kind ~original_term
+let simplify_opaque_identity dbg ~middle_end_only ~kind dacc ~original_term ~arg
+    ~arg_ty ~result_var =
+  let module KS = Flambda_kind.With_subkind in
+  let original_term =
+    if
+      middle_end_only
+      || KS.is_immediate_or_null kind
+      || not (Flambda_kind.equal (KS.kind kind) Flambda_kind.value)
+    then original_term
+    else
+      match T.prove_is_a_tagged_immediate (DA.typing_env dacc) arg_ty with
+      | Proved () ->
+        Named.create_prim
+          (Unary
+             ( Opaque_identity { middle_end_only; kind = KS.tagged_immediate },
+               arg ))
+          dbg
+      | Unknown -> original_term
+  in
+  SPR.create_unknown dacc ~result_var (KS.kind kind) ~original_term
+
+let simplify_refine_subkind kind dacc ~original_term ~arg ~arg_ty ~result_var =
+  let denv = DA.denv dacc in
+  let typing_env = DE.typing_env denv in
+  let already_proved =
+    Flambda_kind.With_subkind.equal kind
+      Flambda_kind.With_subkind.tagged_immediate
+    &&
+    match T.prove_is_a_tagged_immediate typing_env arg_ty with
+    | Proved () -> true
+    | Unknown -> false
+  in
+  if already_proved
+  then
+    let dacc =
+      DA.add_variable dacc result_var
+        (T.alias_type_of (Flambda_kind.With_subkind.kind kind) arg)
+    in
+    SPR.create (Named.create_simple arg) ~try_reify:false dacc
+  else
+    let refined =
+      T.unknown_with_subkind kind ~machine_width:(DE.machine_width denv)
+    in
+    match
+      T.meet typing_env (T.remove_outermost_alias typing_env arg_ty) refined
+    with
+    | Bottom -> SPR.create_invalid dacc
+    | Ok (ty, typing_env) ->
+      let dacc = DA.with_denv dacc (DE.with_typing_env denv typing_env) in
+      let dacc = DA.add_variable dacc result_var ty in
+      SPR.create original_term ~try_reify:true dacc
 
 let simplify_reinterpret_boxed_vector dacc ~original_term ~arg:_ ~arg_ty:_
     ~result_var =
@@ -927,9 +975,15 @@ let simplify_get_header ~original_prim dacc ~original_term ~arg:_ ~arg_ty:_
     (P.result_kind' original_prim)
     ~original_term
 
+let block_load_result_type ~machine_width access_kind =
+  T.unknown_with_subkind
+    (P.Block_access_kind.element_subkind_for_load access_kind)
+    ~machine_width
+
 let[@inline always] simplify_immutable_block_load0
-    (access_kind : P.Block_access_kind.t) ~field ~min_name_mode dacc
-    ~original_term _dbg ~arg:block ~arg_ty:block_ty ~result_var =
+    (access_kind : P.Block_access_kind.t) ~(mut : Mutability.t) ~field
+    ~min_name_mode dacc ~original_term dbg ~arg:block ~arg_ty:block_ty
+    ~result_var =
   let result_kind = P.Block_access_kind.element_kind_for_load access_kind in
   let result_var' = Bound_var.var result_var in
   let denv = DA.denv dacc in
@@ -940,11 +994,33 @@ let[@inline always] simplify_immutable_block_load0
       block_ty field
   with
   | Invalid -> SPR.create_invalid dacc
-  | Known_result simple ->
-    let dacc =
-      DA.add_variable dacc result_var (T.alias_type_of result_kind simple)
+  | Known_result simple -> (
+    let loads_immediate =
+      KS.is_non_null_immediate
+        (P.Block_access_kind.element_subkind_for_load access_kind)
     in
-    SPR.create (Named.create_simple simple) ~try_reify:false dacc
+    let simple_ty =
+      if loads_immediate && Simple.is_var simple
+      then
+        let ty, _ = S.simplify_simple dacc simple ~min_name_mode in
+        match T.prove_is_a_tagged_immediate typing_env ty with
+        | Proved () -> None
+        | Unknown -> Some ty
+      else None
+    in
+    match simple_ty with
+    | Some arg_ty ->
+      simplify_refine_subkind KS.tagged_immediate dacc
+        ~original_term:
+          (Named.create_prim
+             (Unary (Refine_subkind KS.tagged_immediate, simple))
+             dbg)
+        ~arg:simple ~arg_ty ~result_var
+    | None ->
+      let dacc =
+        DA.add_variable dacc result_var (T.alias_type_of result_kind simple)
+      in
+      SPR.create (Named.create_simple simple) ~try_reify:false dacc)
   | Need_meet ->
     let n = Target_ocaml_int.add field (Target_ocaml_int.one machine_width) in
     (* CR-someday mshinwell: We should be able to use the size in the
@@ -971,13 +1047,43 @@ let[@inline always] simplify_immutable_block_load0
           K.Block_shape.Scannable (Mixed_record shape) )
     in
     let result =
-      Simplify_common.simplify_projection dacc ~original_term
-        ~deconstructing:block_ty
+      Simplify_common.simplify_projection_with_result_type dacc ~original_term
+        ~deconstructing:block_ty ~result_var
         ~shape:
           (T.immutable_block_with_size_at_least ~tag ~n ~shape
-             ~field_n_minus_one:result_var'
-             ~machine_width:(DE.machine_width (DA.denv dacc)))
-        ~result_var ~result_kind
+             ~field_n_minus_one:result_var' ~machine_width)
+        ~result_type:(block_load_result_type ~machine_width access_kind)
+    in
+    let result =
+      match mut, access_kind with
+      | Immutable, Values { tag; size; field_kind = Any_value } -> (
+        match result with
+        | Simplified
+            { simplified_named = Ok { named = Prim _; _ }; dacc; try_reify }
+          -> (
+          let env = DA.typing_env dacc in
+          let field_ty = TE.find env (Name.var result_var') (Some K.value) in
+          match T.prove_is_a_tagged_immediate env field_ty with
+          | Unknown -> result
+          | Proved () ->
+            let kind : P.Block_access_kind.t =
+              Values { tag; size; field_kind = Immediate }
+            in
+            let prim = P.Unary (Block_load { kind; mut; field }, block) in
+            SPR.create (Named.create_prim prim dbg) ~try_reify dacc)
+        | Simplified
+            { simplified_named =
+                ( Invalid
+                | Ok { named = Simple _ | Set_of_closures _ | Rec_info _; _ } );
+              _
+            }
+        | Rewritten _ ->
+          result)
+      | (Mutable | Immutable_unique), _
+      | ( Immutable,
+          ( Values { field_kind = Immediate | Immediate_or_null; _ }
+          | Mixed _ | Naked_floats _ ) ) ->
+        result
     in
     if SPR.is_invalid result
     then result
@@ -1036,10 +1142,10 @@ let[@inline always] simplify_immutable_block_load0
                     DE.add_cse denv prim ~bound_to:block
                       ~name_mode:(Bound_var.name_mode result_var)))))
 
-let simplify_immutable_block_load access_kind ~field ~min_name_mode dacc
+let simplify_immutable_block_load access_kind ~mut ~field ~min_name_mode dacc
     ~original_term ~dbg ~arg ~arg_ty ~result_var =
   let result =
-    simplify_immutable_block_load0 access_kind ~field ~min_name_mode dacc
+    simplify_immutable_block_load0 access_kind ~mut ~field ~min_name_mode dacc
       ~original_term dbg ~arg ~arg_ty ~result_var
   in
   SPR.map_dacc result (fun dacc ->
@@ -1054,14 +1160,15 @@ let simplify_immutable_block_load access_kind ~field ~min_name_mode dacc
         (Symbol_projection.Projection.block_load ~index:field ~block_shape)
         ~projection_bound_to:result_var ~kind)
 
-let simplify_mutable_block_load _access_kind ~field:_ ~original_prim dacc
-    ~original_term ~dbg:_ ~arg ~arg_ty:_ ~result_var =
+let simplify_mutable_block_load access_kind ~field:_ dacc ~original_term ~dbg:_
+    ~arg ~arg_ty:_ ~result_var =
   if Simple.is_const arg
   then SPR.create_invalid dacc
   else
-    SPR.create_unknown dacc ~result_var
-      (P.result_kind' original_prim)
-      ~original_term
+    let machine_width = DE.machine_width (DA.denv dacc) in
+    let ty = block_load_result_type ~machine_width access_kind in
+    let dacc = DA.add_variable dacc result_var ty in
+    SPR.create original_term ~try_reify:false dacc
 
 let simplify_lazy ~original_prim dacc ~original_term ~arg:_ ~arg_ty:_
     ~result_var =
@@ -1087,10 +1194,10 @@ let simplify_unary_primitive dacc original_prim (prim : P.unary_primitive) ~arg
   let original_term = Named.create_prim original_prim dbg in
   let simplifier =
     match prim with
-    | Block_load { kind; mut = Immutable | Immutable_unique; field } ->
-      simplify_immutable_block_load kind ~field ~min_name_mode ~dbg
+    | Block_load { kind; mut = (Immutable | Immutable_unique) as mut; field } ->
+      simplify_immutable_block_load kind ~mut ~field ~min_name_mode ~dbg
     | Block_load { kind; mut = Mutable; field } ->
-      simplify_mutable_block_load kind ~field ~original_prim ~dbg
+      simplify_mutable_block_load kind ~field ~dbg
     | Project_value_slot { project_from; value_slot } ->
       simplify_project_value_slot project_from value_slot ~min_name_mode
     | Project_function_slot { move_from; move_to } ->
@@ -1100,6 +1207,7 @@ let simplify_unary_primitive dacc original_prim (prim : P.unary_primitive) ~arg
     | Box_number (boxable_number_kind, alloc_mode) ->
       simplify_box_number boxable_number_kind alloc_mode
     | Tag_immediate -> simplify_tag_immediate
+    | Refine_subkind kind -> simplify_refine_subkind kind
     | Untag_immediate -> simplify_untag_immediate
     | Is_int { variant_only } -> simplify_is_int ~variant_only
     | Is_null -> simplify_is_null
@@ -1144,8 +1252,8 @@ let simplify_unary_primitive dacc original_prim (prim : P.unary_primitive) ~arg
         ~alloc_region
     | Duplicate_block { kind; alloc_region } ->
       simplify_duplicate_block ~kind ~alloc_region
-    | Opaque_identity { middle_end_only = _; kind } ->
-      simplify_opaque_identity ~kind
+    | Opaque_identity { middle_end_only; kind } ->
+      simplify_opaque_identity dbg ~middle_end_only ~kind
     | End_region { ghost = _ } -> simplify_end_region
     | End_try_region { ghost = _ } -> simplify_end_try_region
     | Obj_dup { alloc_region } -> simplify_obj_dup dbg ~alloc_region

@@ -175,7 +175,7 @@ let compute_extra_arg_for_number kind unboxer epa rewrite_id ~typing_env_at_use
 (* Helpers for the block case *)
 (* ************************** *)
 
-let access_kind_and_poison_const machine_width tag shape fields index :
+let access_kind_and_poison_const machine_width tag shape fields index kind :
     P.Block_access_kind.t * _ =
   let size =
     Or_unknown.Known
@@ -186,7 +186,7 @@ let access_kind_and_poison_const machine_width tag shape fields index :
     ( Values
         { size;
           tag = Known (Option.get (Tag.Scannable.of_tag tag));
-          field_kind = Any_value
+          field_kind = P.Block_access_field_kind.from_kind kind
         },
       Const.const_poison K.value "variant_unboxing_field" )
   | Float_record ->
@@ -199,7 +199,8 @@ let access_kind_and_poison_const machine_width tag shape fields index :
         (* CR vlaviron: we're not trying to infer if this can only be an
            immediate. In most cases it should be fine, as the primitive will get
            simplified away. *)
-        ( P.Mixed_block_access_field_kind.Value_prefix Any_value,
+        ( P.Mixed_block_access_field_kind.Value_prefix
+            (P.Block_access_field_kind.from_kind kind),
           Const.const_zero machine_width )
       else
         let field_kind =
@@ -305,6 +306,7 @@ and compute_extra_args_for_block ~pass rewrite_id ~typing_env_at_use
         let bak, poison_const =
           access_kind_and_poison_const machine_width tag shape fields
             (Target_ocaml_int.to_int field_nth)
+            kind
         in
         let unboxer =
           Unboxers.Field.unboxer ~poison_const bak ~index:field_nth
@@ -414,6 +416,7 @@ and compute_extra_args_for_variant ~pass rewrite_id ~typing_env_at_use
                   (Tag.Scannable.to_tag tag_decision)
                   shape block_fields
                   (Target_ocaml_int.to_int field_nth)
+                  kind
               in
               let new_extra_arg, new_arg_being_unboxed =
                 if

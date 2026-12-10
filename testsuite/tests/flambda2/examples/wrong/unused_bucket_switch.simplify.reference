@@ -20,7 +20,7 @@ let ghost_region = %begin_ghost_region () in
              : imm tagged =
        apply direct(opaque_0_1 &my_alloc_region)
          ($opaque_1 : _ -> [ 0 |1 ]) (1) -> k4
-         where k4 (param_1) =
+         where k4 (param_1 : [ 0 |1 ]) =
            let unboxed_field = %untag_imm (param_1) in
            goto k3 (unboxed_field)
          where k3 (unboxed_field : imm) =

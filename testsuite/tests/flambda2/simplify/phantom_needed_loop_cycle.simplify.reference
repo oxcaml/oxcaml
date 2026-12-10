@@ -5,13 +5,14 @@ let code inline(never) loopify(always) size(26) newer_version_of(iter_0)
       iter_0_1 (fuel : imm tagged, state : [ 0 of imm tagged * imm tagged ])
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  (let field_at_use = %block_load.tag[`0`].`size`[`2`].[`0`] (state) in
-   let field_at_use_1 = %block_load.tag[`0`].`size`[`2`].[`1`] (state) in
+  (let field_at_use = %block_load.`imm`.tag[`0`].`size`[`2`].[`0`] (state) in
+   let field_at_use_1 = %block_load.`imm`.tag[`0`].`size`[`2`].[`1`] (state)
+   in
    goto `self` (fuel, field_at_use_1, field_at_use))
     where rec `self`
                 (fuel_1 : imm tagged,
-                 unboxed_field_1,
-                 needed_by_phantom_let unboxed_field_0) =
+                 unboxed_field_1 : imm tagged,
+                 needed_by_phantom_let unboxed_field_0 : imm tagged) =
       let `region` = %begin_region () in
       let prim = %phys_eq (fuel_1, 0) in
       (switch prim

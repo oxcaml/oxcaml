@@ -18,6 +18,7 @@ module G = Strongly_connected_components.Make (Simple)
 type t =
   { required_names : Name.Set.t;
     params_kind : Flambda_kind.With_subkind.t Variable.Map.t;
+    refined_binding_kinds : Flambda_kind.With_subkind.t Variable.Map.t;
     graph : G.directed_graph;
     dominator_roots : Simple.Set.t
         (* variables that are dominated only by themselves, such as variables
@@ -30,7 +31,8 @@ let empty ~required_names =
   let graph = Simple.Map.empty in
   let dominator_roots = Simple.Set.empty in
   let params_kind = Variable.Map.empty in
-  { required_names; params_kind; graph; dominator_roots }
+  let refined_binding_kinds = Variable.Map.empty in
+  { required_names; params_kind; refined_binding_kinds; graph; dominator_roots }
 
 (* Adding new nodes *)
 
@@ -77,6 +79,10 @@ let add_edge ~src ~dst t =
 
 let add_continuation_info map _k (elt : T.Continuation_info.t) t
     ~return_continuation ~exn_continuation =
+  let refined_binding_kinds =
+    Variable.Map.disjoint_union ~eq:Flambda_kind.With_subkind.equal
+      elt.refined_binding_kinds t.refined_binding_kinds
+  in
   let t =
     List.fold_left
       (fun t bp ->
@@ -86,7 +92,7 @@ let add_continuation_info map _k (elt : T.Continuation_info.t) t
           Variable.Map.add var (Bound_parameter.kind bp) t.params_kind
         in
         { t with params_kind })
-      t
+      { t with refined_binding_kinds }
       (Bound_parameters.to_list elt.params)
   in
   let t =
@@ -284,27 +290,33 @@ let dominator_analysis ({ graph; _ } as t) : alias_map =
   in
   dominators
 
-let aliases_kind { params_kind; required_names; _ } (aliases : alias_map) =
+let aliases_kind { params_kind; refined_binding_kinds; required_names; _ }
+    (aliases : alias_map) =
   Variable.Map.fold
     (fun param kind acc ->
       if not (Name.Set.mem (Name.var param) required_names)
       then acc
       else
         let alias = Variable.Map.find param aliases in
-        (* CR: Not sure this is absolutely necessary, but it's simpler. The
-           alternative would be to do a join of all kinds with subkinds for all
-           the members of the alias class. *)
-        let kind = Flambda_kind.With_subkind.kind kind in
         Simple.pattern_match' alias
           ~symbol:(fun _ ~coercion:_ -> acc)
           ~const:(fun _ -> acc)
-          ~var:(fun v ~coercion:_ ->
-            (match Variable.Map.find_or_null v acc with
-            | Null -> ()
-            | This alias_kind ->
-              if not (Flambda_kind.equal kind alias_kind)
-              then Misc.fatal_errorf "Incoherent kinds for aliases !");
-            Variable.Map.add v kind acc))
+          ~var:(fun var ~coercion:_ ->
+            let alias_kind =
+              match Variable.Map.find_or_null var params_kind with
+              | This kind -> kind
+              | Null -> (
+                match Variable.Map.find_or_null var refined_binding_kinds with
+                | This kind -> kind
+                | Null -> Flambda_kind.With_subkind.anything (Variable.kind var)
+                )
+            in
+            if
+              not
+                (Flambda_kind.With_subkind.equal_ignoring_subkind kind
+                   alias_kind)
+            then Misc.fatal_errorf "Incoherent kinds for aliases !";
+            Variable.Map.add var alias_kind acc))
     params_kind Variable.Map.empty
 
 module Dot = struct

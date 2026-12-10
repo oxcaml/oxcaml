@@ -50,7 +50,8 @@ let $first_const_0 = Block 0 () in
          my_closure &my_alloc_region my_depth
          : val =
    let next_depth = rec_info (succ my_depth) in
-   (let untagged = %untag_imm (x) in
+   let Prefine_immediate = %refine_subkind.tagged_imm (x) in
+   (let untagged = %untag_imm (Prefine_immediate) in
     switch untagged
       | 0 -> ret (n)
       | 1 -> k1)

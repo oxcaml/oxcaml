@@ -23,7 +23,7 @@ let f (b : bool) (x : int) =
          (let
            (opt =[value<(consts (0)) (non_consts ([0: value<int>]))>]
               (if b 0 (makelocalblock 0 (value<int>) x)))
-           (if opt (field_imm 0 opt) 1)))))
+           (if opt (field_int 0 opt) 1)))))
   (apply (field_imm 1 (global Toploop!)) "f" f))
 val f : bool -> int -> int = <fun>
 |}]

@@ -29,6 +29,9 @@ val remove_exception_ident : Ident.t -> unit
 val clear_used_primitives : unit -> unit
 val get_units_with_used_primitives: unit -> Compilation_unit.t list
 
+val immediate_value_type :
+  Env.t -> Types.type_expr -> Lambda.nullable option
+
 val check_primitive_arity :
   Location.t -> Primitive.description -> unit
 

@@ -292,9 +292,7 @@ let extra_params_for_continuation_param_aliases cont uacc rewrite_ids =
          visible (e.g. create during unboxing), and sometimes can be
          user-visible, or at least aliases of user-visible variable (e.g. CSE,
          loop invariants, etc...). See #3967. *)
-      let var_kind =
-        Flambda_kind.With_subkind.anything (Variable.Map.find var aliases_kind)
-      in
+      let var_kind = Variable.Map.find var aliases_kind in
       EPA.add
         ~extra_param:(Bound_parameter.create var var_kind var_duid)
         ~extra_args epa ~invalids:Apply_cont_rewrite_id.Set.empty)

@@ -674,7 +674,7 @@ let rec mk_unboxed_fields ~has_to_be_unboxed ~mk db unboxed_block fields
               Field.print_for_variable_name field
           in
           let[@local] default () =
-            Some (Unboxed_fields.Not_unboxed (mk (Field.kind field) new_name))
+            Some (Unboxed_fields.Not_unboxed (mk field new_name))
           in
           match (field_use : _ Or_unknown.t) with
           | Unknown -> default ()
@@ -837,9 +837,9 @@ let perform_analysis0 ?stats db ~analysis_scope =
               in
               let fields =
                 mk_unboxed_fields ~has_to_be_unboxed
-                  ~mk:(fun kind name ->
+                  ~mk:(fun field name ->
                     Variable.create_in_compilation_unit ~compilation_unit name
-                      kind)
+                      (Field.kind field))
                   db code_or_name
                   (PTA.get_fields db
                      (add_usages_through_function_slots
@@ -871,7 +871,7 @@ let perform_analysis0 ?stats db ~analysis_scope =
               match PTA.get_set_of_closures_def db code_id_or_name with
               | Not_a_set_of_closures ->
                 let r = ref ~-1 in
-                let mk _kind _name =
+                let mk _field _name =
                   (* XXX fixme, disabled for now *)
                   (* TODO depending on the kind, use two counters; then produce a
                mixed block; map_unboxed_fields should help with that *)
@@ -897,9 +897,17 @@ let perform_analysis0 ?stats db ~analysis_scope =
                 let compilation_unit =
                   Code_id_or_name.compilation_unit code_id_or_name
                 in
-                let mk kind name =
-                  Value_slot.create compilation_unit ~name
-                    ~is_always_immediate:false kind
+                let mk field name =
+                  let is_always_immediate =
+                    match Field.view field with
+                    | Value_slot slot -> Value_slot.is_always_immediate slot
+                    | Block _ | Is_int | Get_tag | Boxed_number _
+                    | Function_slot _ | Call_witness _ | Return_of_call _
+                    | Code_id_of_call_witness ->
+                      false
+                  in
+                  Value_slot.create compilation_unit ~name ~is_always_immediate
+                    (Field.kind field)
                 in
                 let fields =
                   PTA.get_fields_usage_of_constructors db

@@ -272,7 +272,11 @@ module With_subkind : sig
 
   val non_null_value_subkind : t -> Non_null_value_subkind.t
 
+  val is_immediate_or_null : t -> bool
+
   val nullable : t -> Nullable.t
+
+  val is_non_null_immediate : t -> bool
 
   val has_useful_subkind_info : t -> bool
 
@@ -320,6 +324,8 @@ module With_subkind : sig
   val boxed_mask : t
 
   val tagged_immediate : t
+
+  val tagged_immediate_or_null : t
 
   val rec_info : t
 

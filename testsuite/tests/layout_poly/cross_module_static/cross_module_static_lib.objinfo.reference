@@ -51,11 +51,11 @@ Static data:
            with_stamp/331 =
              (ktemplate layout_29
                (function {nlocal = 0} x/333[$layout_29] never_inline
-                 : #(?, $layout_29)
+                 : #(value<int>, $layout_29)
                  (region
                    (seq (+:=1 (field_imm 1 X/329))
                      (make_unboxed_product #(value<int>, $layout_29)
-                       (%int_add (field_imm 0 X/329)
+                       (%int_add (field_int 0 X/329)
                          (field_int 0 (field_imm 1 X/329)))
                        (apply (kinstantiate counted_id/324 $layout_29) x/333)))))))
           (makeblock 0 initial/330 with_stamp/331)))))
@@ -75,8 +75,8 @@ Static data:
              (region
                (apply (kinstantiate (field_imm 0 M/343) ?)
                  (apply (kinstantiate (field_imm 0 N/344) ?)
-                   (%int_add (%int_mul 10 (field_imm 1 M/343))
-                     (field_imm 1 N/344)))))
+                   (%int_add (%int_mul 10 (field_int 1 M/343))
+                     (field_int 1 N/344)))))
            f/346 =
              (ktemplate layout_59
                (function {nlocal = 0} x/348[$layout_59] : $layout_59

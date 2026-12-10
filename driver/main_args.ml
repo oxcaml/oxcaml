@@ -1082,12 +1082,12 @@ let mk_dcmm_invariants f =
 
 let mk_dcmm_check_machtypes f =
   "-dcmm-check-machtypes", Arg.Unit f,
-  " Check that machtypes are used consistently in Cmm.\n\
+  " Check that machtypes are used consistently in Cmm. (default)\n\
         (Machtypes are never checked with -Oclassic.)"
 
 let mk_dcmm_no_check_machtypes f =
   "-dcmm-no-check-machtypes", Arg.Unit f,
-  " Do not check that machtypes are used consistently in Cmm (default)"
+  " Do not check that machtypes are used consistently in Cmm"
 
 let mk_dcmm f =
   "-dcmm", Arg.Unit f, " (undocumented)"

@@ -427,7 +427,7 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
   | String_length _ -> use_prim' (Extern ("caml_ml_string_length", None))
   | Int_as_pointer _ -> use_prim' (Extern ("caml_int_as_pointer", None))
   | Opaque_identity { middle_end_only = true; kind = _ } -> identity ~env ~res x
-  | Opaque_identity { middle_end_only = false; kind : Flambda_kind.t = _ } ->
+  | Opaque_identity { middle_end_only = false; kind = _ } ->
     (* CR selee: treating these as the identity for now *)
     identity ~env ~res x
   | Int_arith (kind, Not) ->
@@ -589,7 +589,7 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
     use_prim' (Extern ("caml_float32_of_bits_bytecode", None))
   | Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32 ->
     use_prim' (Extern ("caml_float32_to_bits_bytecode", None))
-  | Reinterpret_boxed_vector -> identity ~env ~res x
+  | Reinterpret_boxed_vector | Refine_subkind _ -> identity ~env ~res x
   | Unbox_number _ | Box_number _ | Untag_immediate | Tag_immediate ->
     (* everything is untagged and "unboxed" in JS: see README *)
     identity ~env ~res x

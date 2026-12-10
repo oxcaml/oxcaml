@@ -53,10 +53,8 @@ type simplify_function_body =
   implicit_params:Bound_parameters.t ->
   Rebuilt_expr.t * Upwards_acc.t
 
-let simplify_projection dacc ~original_term ~deconstructing ~shape ~result_var
-    ~result_kind =
-  let denv = DA.denv dacc in
-  let denv = DE.define_variable denv result_var result_kind in
+let simplify_projection_in_env dacc denv ~original_term ~deconstructing ~shape
+    ~result_var ~result_kind =
   let env = DE.typing_env denv in
   match T.meet_shape env deconstructing ~shape with
   | Bottom ->
@@ -71,6 +69,18 @@ let simplify_projection dacc ~original_term ~deconstructing ~shape ~result_var
     let dacc = DA.with_denv dacc denv in
     Simplify_primitive_result.create original_term ~try_reify:true dacc
 
+let simplify_projection dacc ~original_term ~deconstructing ~shape ~result_var
+    ~result_kind =
+  let denv = DE.define_variable (DA.denv dacc) result_var result_kind in
+  simplify_projection_in_env dacc denv ~original_term ~deconstructing ~shape
+    ~result_var ~result_kind
+
+let simplify_projection_with_result_type dacc ~original_term ~deconstructing
+    ~shape ~result_var ~result_type =
+  let denv = DE.add_variable (DA.denv dacc) result_var result_type in
+  simplify_projection_in_env dacc denv ~original_term ~deconstructing ~shape
+    ~result_var ~result_kind:(T.kind result_type)
+
 let update_exn_continuation_extra_args uacc ~exn_cont_use_id apply =
   let exn_cont_rewrite =
     UE.find_apply_cont_rewrite (UA.uenv uacc)
@@ -84,11 +94,12 @@ let update_exn_continuation_extra_args uacc ~exn_cont_use_id apply =
          (Apply.exn_continuation apply))
 
 (* generate the projection of the i-th field of a n-tuple *)
-let project_tuple ~machine_width ~dbg ~size ~field tuple =
+let project_tuple ~machine_width ~dbg ~size ~field ~kind tuple =
   let module BAK = P.Block_access_kind in
+  let field_kind = P.Block_access_field_kind.from_kind kind in
   let bak : BAK.t =
     Values
-      { field_kind = Any_value;
+      { field_kind;
         tag = Known Tag.Scannable.zero;
         size = Known (Target_ocaml_int.of_int machine_width size)
       }

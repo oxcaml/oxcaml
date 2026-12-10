@@ -22,8 +22,8 @@ let code loopify(never) size(77) newer_version_of(true_at_level0_4)
   goto k2 push(k)
     where k2 =
       ((let Pfield = %block_load.[`1`] (a) in
-        let lvl = %block_load.[`3`] (Pfield) in
-        let Pfield_1 = %block_load.mut.[`3`] (a) in
+        let lvl = %block_load.`imm`.[`3`] (Pfield) in
+        let Pfield_1 = %block_load.`imm`.mut.[`3`] (a) in
         (let untagged = %untag_imm (Pfield_1) in
          switch untagged
            | 0 -> k3 (lvl)
@@ -35,7 +35,7 @@ let code loopify(never) size(77) newer_version_of(true_at_level0_4)
               | 1 -> k2 (lvl_1, 1i)
           where k3 (lvl_1) =
             let Pfield_2 = %block_load.[`2`] (a) in
-            let Pfield_3 = %block_load.mut.[`3`] (Pfield_2) in
+            let Pfield_3 = %block_load.`imm`.mut.[`3`] (Pfield_2) in
             let untagged = %untag_imm (Pfield_3) in
             switch untagged
               | 0 -> k pop(reraise k) (UndecidedLit)
@@ -67,8 +67,8 @@ let code inline(always) loopify(never) size(56) newer_version_of(eval_level_3)
     %project_value_slot.[eval_level].[UndecidedLit_1] (my_closure)
   in
   let Pfield = %block_load.[`1`] (a) in
-  let lvl = %block_load.[`3`] (Pfield) in
-  let Pfield_1 = %block_load.mut.[`3`] (a) in
+  let lvl = %block_load.`imm`.[`3`] (Pfield) in
+  let Pfield_1 = %block_load.`imm`.mut.[`3`] (a) in
   (let untagged = %untag_imm (Pfield_1) in
    switch untagged
      | 0 -> k
@@ -83,7 +83,7 @@ let code inline(always) loopify(never) size(56) newer_version_of(eval_level_3)
            goto ret (Pmakeblock))
     where k =
       let Pfield_2 = %block_load.[`2`] (a) in
-      let Pfield_3 = %block_load.mut.[`3`] (Pfield_2) in
+      let Pfield_3 = %block_load.`imm`.mut.[`3`] (Pfield_2) in
       ((let untagged = %untag_imm (Pfield_3) in
         switch untagged
           | 0 -> exn pop(reraise exn) (UndecidedLit)
@@ -97,13 +97,13 @@ let code inline(always) loopify(never) size(3) newer_version_of(is_false_2)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let Pfield = %block_load.[`2`] (a) in
-  let Pfield_1 = %block_load.mut.[`3`] (Pfield) in
+  let Pfield_1 = %block_load.`imm`.mut.[`3`] (Pfield) in
   goto ret (Pfield_1)
 in
 let $is_false_7 = closure is_false_2_1 @is_false &toplevel in
 let code inline(always) loopify(never) size(2) newer_version_of(is_true_1)
       is_true_1_1 (a : val) my_closure &my_alloc_region my_depth : imm tagged =
-  let Pfield = %block_load.mut.[`3`] (a) in
+  let Pfield = %block_load.`imm`.mut.[`3`] (a) in
   goto ret (Pfield)
 in
 let $is_true_6 = closure is_true_1_1 @is_true &toplevel in

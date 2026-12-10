@@ -1057,23 +1057,10 @@ let simplify_phys_equal (op : P.equality_comparison) dacc ~original_term dbg
 let simplify_array_load (array_kind : P.Array_kind.t)
     (array_load_kind : P.Array_load_kind.t) mutability dacc ~original_term:_ dbg
     ~arg1:array ~arg1_ty:array_ty ~arg2:index ~arg2_ty:index_ty ~result_var =
-  let result_kind =
-    match array_load_kind with
-    | Immediates -> (* CR mshinwell: use the subkind *) K.value
-    | Gc_ignorable_values | Values -> K.value
-    | Naked_floats -> K.naked_float
-    | Naked_float32s -> K.naked_float32
-    | Naked_ints -> K.naked_immediate
-    | Naked_int8s -> K.naked_int8
-    | Naked_int16s -> K.naked_int16
-    | Naked_int32s -> K.naked_int32
-    | Naked_int64s -> K.naked_int64
-    | Naked_nativeints -> K.naked_nativeint
-    | Naked_vec128s -> K.naked_vec128
-    | Naked_vec256s -> K.naked_vec256
-    | Naked_vec512s -> K.naked_vec512
-    | Naked_masks -> K.naked_mask
+  let result_kind_with_subkind =
+    P.Array_load_kind.kind_of_loaded_value array_load_kind
   in
+  let result_kind = K.With_subkind.kind result_kind_with_subkind in
   let array_kind =
     Simplify_common.specialise_array_kind dacc array_kind ~array_ty
   in
@@ -1093,7 +1080,10 @@ let simplify_array_load (array_kind : P.Array_kind.t)
       SPR.create named ~try_reify dacc
     in
     let[@inline] contents_unknown () =
-      return_given_type (T.unknown (P.result_kind' prim)) ~try_reify:false
+      let machine_width = DE.machine_width (DA.denv dacc) in
+      return_given_type
+        (T.unknown_with_subkind ~machine_width result_kind_with_subkind)
+        ~try_reify:false
     in
     (* CR mshinwell/vlaviron: if immutable array accesses were consistently
        setting [mutability] to [Immutable], we could restrict the following code

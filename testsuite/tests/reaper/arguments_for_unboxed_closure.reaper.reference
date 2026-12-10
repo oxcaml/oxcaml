@@ -18,7 +18,7 @@ let code inline(never) loopify(never) size(7)
   let x = g_into_g_field_x in
   let y = g_into_g_field_y in
   apply direct(id_2_1 &my_alloc_region) inlining_state(depth(1))
-    $id_2 (y) -> k
+    ($id_2 : _ -> imm tagged) (y) -> k
     where k (apply_result : imm tagged) =
       let int_add = %int_barith.add (x, apply_result) in
       goto ret (int_add)

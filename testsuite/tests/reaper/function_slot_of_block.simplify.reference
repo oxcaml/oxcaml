@@ -19,8 +19,9 @@ let code inline(never) loopify(never) size(113) newer_version_of(run_0)
   let Pmakeblock_1 = %block.[`0`].my_alloc_region (Pmakeblock) in
   let jb = %block.[`1`].my_alloc_region (Pmakeblock_1) in
   let Popaque = %opaque (1) in
+  let b2 = %refine_subkind.tagged_imm (Popaque) in
   let w = %opaque (0) in
-  (let untagged = %untag_imm (Popaque) in
+  (let untagged = %untag_imm (b2) in
    switch untagged
      | 0 -> k1
      | 1 -> k2)
@@ -48,29 +49,31 @@ let code inline(never) loopify(never) size(113) newer_version_of(run_0)
          where k1 =
            let Pfield = %block_load.[`0`] (i) in
            let Pfield_1 = %block_load.[`0`] (Pfield) in
-           let Pfield_2 = %block_load.[`0`] (Pfield_1) in
+           let Pfield_2 = %block_load.`imm`.[`0`] (Pfield_1) in
            goto ret (Pfield_2)
          where k =
            let Pfield = %block_load.[`0`] (i) in
            let g = %project_function_slot.[f].[g] (Pfield) in
-           ((let untagged = %untag_imm (w) in
-             switch untagged
-               | 0 -> k1 (g ~ depth 0 -> 1)
-               | 1 ->
-                 k1
-                   ($Function_slot_of_block_lib.camlFunction_slot_of_block_lib__const_block_1))
-              where k1 (v : val) =
-                ((let untagged = %untag_imm (w) in
-                  switch untagged
-                    | 0 -> k1
-                    | 1 -> k2)
-                   where k2 =
-                     let Pfield_1 = %block_load.[`0`] (v) in
-                     let Pfield_2 = %block_load.[`0`] (Pfield_1) in
-                     goto k (Pfield_2)
-                   where k1 =
-                     apply &my_alloc_region inlining_state(depth(3))
-                       v (3) -> k)
+           ((let w_1 = %refine_subkind.tagged_imm (w) in
+             (let untagged = %untag_imm (w_1) in
+              switch untagged
+                | 0 -> k1 (g ~ depth 0 -> 1)
+                | 1 ->
+                  k1
+                    ($Function_slot_of_block_lib.camlFunction_slot_of_block_lib__const_block_1))
+               where k1 (v : val) =
+                 ((let untagged = %untag_imm (w_1) in
+                   switch untagged
+                     | 0 -> k1
+                     | 1 -> k2)
+                    where k2 =
+                      let Pfield_1 = %block_load.[`0`] (v) in
+                      let Pfield_2 = %block_load.[`0`] (Pfield_1) in
+                      let refined = %refine_subkind.tagged_imm (Pfield_2) in
+                      goto k (refined)
+                    where k1 =
+                      apply &my_alloc_region inlining_state(depth(3))
+                        v (3) -> k))
               where k (apply_result : imm tagged) =
                 let int_add = %int_barith.add (apply_result, 3) in
                 goto ret (int_add)))
@@ -90,7 +93,8 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
          let prim = %string_length (apply_result_1) in
          let Pstringlength = %tag_imm (prim) in
          (apply ccall &toplevel inlining_state(depth(20))
-            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+            ($`*extern*`.caml_ml_output : val * val * val * val -> imm tagged
+             )
               (stdout, apply_result_1, 0, Pstringlength)
               -> k2
             where k2 (param) =
@@ -101,14 +105,14 @@ apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
         ($Stdlib.camlStdlib__print_newline_48_99)
     in
     (apply ccall &toplevel inlining_state(depth(10))
-       ($`*extern*`.caml_ml_output_char : val * val -> val)
+       ($`*extern*`.caml_ml_output_char : val * val -> imm tagged)
          (stdout, 10)
          -> k2
        where k2 (param) =
          goto k1
        where k1 =
          (apply ccall &toplevel inlining_state(depth(10))
-            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k1
+            ($`*extern*`.caml_ml_flush : val -> imm tagged) (stdout) -> k1
             where k1 (param) =
               goto k))
   where k =

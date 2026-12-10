@@ -10,11 +10,11 @@
       | 0 -> k1
       | 1 -> k2)
      where k2 =
-       let Pfield = %block_load.[`0`] (x) in
+       let Pfield = %block_load.`imm`.[`0`] (x) in
        let int_add = %int_barith.add (Pfield, 1) in
        goto ret (int_add)
      where k1 =
-       let Pfield = %block_load.[`0`] (x) in
+       let Pfield = %block_load.`imm`.[`0`] (x) in
        goto ret (Pfield)
  in
  let $immstring_0 = "A" in
@@ -24,7 +24,8 @@
          my_closure &my_alloc_region my_depth
          : val =
    let next_depth = rec_info (succ my_depth) in
-   let untagged = %untag_imm (x) in
+   let Prefine_immediate = %refine_subkind.tagged_imm (x) in
+   let untagged = %untag_imm (Prefine_immediate) in
    switch untagged
      | 0 -> ret ($immstring_0)
      | 1 -> ret ($immstring_1)

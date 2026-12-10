@@ -60,7 +60,8 @@ let code inline(never) loopify(never) size(23)
       apply direct(g_2_1 &my_alloc_region) $g_22 (x) -> never
     where k (Pmakeblock_into_p_field_0) =
       let tuple_field = Pmakeblock_into_p_field_0 in
-      apply direct(get_1_1 &my_alloc_region) $get_21 (tuple_field) -> ret
+      apply direct(get_1_1 &my_alloc_region)
+        ($get_21 : _ -> imm tagged) (tuple_field) -> ret
 in
 let $f_24 = closure f_3_1 @f &toplevel in
 let code inline(never) loopify(never) size(50)

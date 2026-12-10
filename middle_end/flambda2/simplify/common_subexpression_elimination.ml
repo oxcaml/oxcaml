@@ -263,12 +263,18 @@ let join_one_cse_equation ~machine_width ~cse_at_each_use prim bound_to_map
     | Some (Rhs_kind.Rhs_in_scope { bound_to }) ->
       EP.Map.add prim bound_to cse, extra_bindings, env_extension, allowed
     | None | Some (Rhs_kind.Needs_extra_binding { bound_to = _ }) ->
-      let prim_result_kind = P.result_kind' (EP.to_primitive prim) in
+      let primitive = EP.to_primitive prim in
+      let prim_result_kind = P.result_kind' primitive in
+      let param_kind =
+        match[@ocaml.warning "-fragile-match"] primitive with
+        | Unary (Array_length _, _)
+        | Binary (Int_arith (Tagged_immediate, _), _, _) ->
+          K.With_subkind.tagged_immediate
+        | _ -> K.With_subkind.anything prim_result_kind
+      in
       let var = Variable.create "cse_param" prim_result_kind in
       let var_duid = Flambda_debug_uid.none in
-      let extra_param =
-        BP.create var (K.With_subkind.anything prim_result_kind) var_duid
-      in
+      let extra_param = BP.create var param_kind var_duid in
       let bound_to = RI.Map.map Rhs_kind.bound_to bound_to_map in
       let cse = EP.Map.add prim (Simple.var var) cse in
       let extra_args =
@@ -283,7 +289,7 @@ let join_one_cse_equation ~machine_width ~cse_at_each_use prim bound_to_map
            a lot of the other non-arithmetic primitives, but in the other cases
            the join of the types will usually give us the relevant equation
            anyway. *)
-        match[@ocaml.warning "-fragile-match"] EP.to_primitive prim with
+        match[@ocaml.warning "-fragile-match"] primitive with
         | Unary (Is_int { variant_only = true }, scrutinee) ->
           TEE.add_is_int_relation ~machine_width env_extension (Name.var var)
             ~scrutinee

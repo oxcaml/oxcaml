@@ -32,7 +32,8 @@ let code loopify(never) size(12) newer_version_of(gadt_match_3)
       gadt_match_3_1 (x : [ 0 |1 | 0 of imm tagged ], n : val)
         my_closure &my_alloc_region my_depth
         : val =
-  (let untagged = %untag_imm (x) in
+  let Prefine_immediate = %refine_subkind.tagged_imm (x) in
+  (let untagged = %untag_imm (Prefine_immediate) in
    switch untagged
      | 0 -> ret (n)
      | 1 -> k)

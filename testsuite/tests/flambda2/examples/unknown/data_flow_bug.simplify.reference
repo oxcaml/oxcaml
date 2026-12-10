@@ -6,7 +6,8 @@ let $const_block_1 = Block 0 (63, $const_block_0) in
 let $const_block_2 = Block 0 (33, $const_block_1) in
 let Popaque = %opaque ($immstring_3) in
 (let Popaque_1 = %opaque (1) in
- let untagged = %untag_imm (Popaque_1) in
+ let refined = %refine_subkind.tagged_imm (Popaque_1) in
+ let untagged = %untag_imm (refined) in
  let $Pmakeblock_8 = Block 0 (906850200, Popaque) in
  switch untagged
    | 0 -> k (-453122489)
@@ -17,7 +18,7 @@ let Popaque = %opaque ($immstring_3) in
         | 0 -> k2
         | 1 -> k1 (0i)
         where k2 =
-          let Pfield = %block_load.[`0`] (fix) in
+          let Pfield = %block_load.`imm`.[`0`] (fix) in
           let prim_1 = %int_comp.ne (Pfield, -784100624) in
           switch prim_1
             | 0 -> k1 (1i)
@@ -32,7 +33,7 @@ let Popaque = %opaque ($immstring_3) in
                   | 0 -> k2
                   | 1 -> k1 (0i)
                   where k2 =
-                    let Pfield = %block_load.[`0`] (fix) in
+                    let Pfield = %block_load.`imm`.[`0`] (fix) in
                     let prim_1 = %int_comp.ne (Pfield, 237833689) in
                     switch prim_1
                       | 0 -> k1 (1i)
@@ -47,7 +48,7 @@ let Popaque = %opaque ($immstring_3) in
                             | 0 -> k2
                             | 1 -> k1 (0i)
                             where k2 =
-                              let variant = %block_load.[`0`] (fix) in
+                              let variant = %block_load.`imm`.[`0`] (fix) in
                               let prim_1 = %int_comp.ne (variant, 93260188)
                               in
                               (switch prim_1
@@ -67,7 +68,7 @@ let Popaque = %opaque ($immstring_3) in
                                 where k1 =
                                   (apply ccall noalloc &toplevel
                                      ($`*extern*`.caml_string_notequal
-                                      : val * val -> val)
+                                      : val * val -> imm tagged)
                                        (Popaque, $immstring_3)
                                        -> k1
                                      where k1 (Pccall) =
@@ -126,7 +127,7 @@ let Popaque = %opaque ($immstring_3) in
                                                                    inlining_state(depth(10))
                                                               ($`*extern*`.caml_compare
                                                                : val * val ->
-                                                                 val
+                                                                 imm tagged
                                                                )
                                                                 (Pfield,
                                                                  Pstringrefs)

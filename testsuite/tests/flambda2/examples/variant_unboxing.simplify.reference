@@ -7,7 +7,7 @@ let code loopify(never) size(12) newer_version_of(f1_0)
         : imm tagged =
   (let untagged = %untag_imm (b) in
    goto k (untagged, x))
-    where k (is_int : imm, unboxed_field_0_0) =
+    where k (is_int : imm, unboxed_field_0_0 : imm tagged) =
       switch is_int
         | 0 -> ret (unboxed_field_0_0)
         | 1 -> ret (1)
@@ -78,9 +78,9 @@ let code loopify(never) size(94) newer_version_of(f2_1)
             (t : [ 0 |1 | 0 of imm tagged |1 of imm tagged * imm tagged ],
              tag : imm,
              is_int : imm,
-             unboxed_field_1_1,
-             unboxed_field_1_0,
-             unboxed_field_0_0) =
+             unboxed_field_1_1 : imm tagged,
+             unboxed_field_1_0 : imm tagged,
+             unboxed_field_0_0 : imm tagged) =
       (switch is_int
          | 0 -> k2
          | 1 -> k3
@@ -123,7 +123,11 @@ let code loopify(never) size(45) newer_version_of(f3_returning_a_2)
       switch untagged
         | 0 -> k1 (1i, 0i, a, poison.val.variant_unboxing_field)
         | 1 -> k1 (0i, 0i, poison.val.variant_unboxing_field, a)
-    where k1 (tag : imm, is_int : imm, unboxed_field_1_1, unboxed_field_0_0) =
+    where k1
+            (tag : imm,
+             is_int : imm,
+             unboxed_field_1_1 : imm tagged,
+             unboxed_field_0_0 : imm tagged) =
       (switch is_int
          | 0 -> k1
          | 1 -> k (a)

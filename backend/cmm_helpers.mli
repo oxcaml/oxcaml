@@ -961,6 +961,8 @@ val asr_int_caml_raw : dbg:Debuginfo.t -> expression -> expression -> expression
 
 (** Reinterpret cast functions *)
 
+val value_as_int : dbg:Debuginfo.t -> expression -> expression
+
 val int64_as_float : dbg:Debuginfo.t -> expression -> expression
 
 val float_as_int64 : dbg:Debuginfo.t -> expression -> expression
@@ -1263,7 +1265,12 @@ val emit_divide_by_zero_message : unit -> Cmm.phrase list
 
 val emit_gc_roots_table : symbols:symbol list -> phrase list -> phrase list
 
-val perform : dbg:Debuginfo.t -> returns:bool -> expression -> expression
+val perform :
+  dbg:Debuginfo.t ->
+  returns:bool ->
+  result_type:machtype ->
+  expression ->
+  expression
 
 val with_stack :
   dbg:Debuginfo.t ->
@@ -1273,6 +1280,7 @@ val with_stack :
   f:expression ->
   arg:expression ->
   returns:bool ->
+  result_type:machtype ->
   expression
 
 val with_stack_preemptible :
@@ -1284,6 +1292,7 @@ val with_stack_preemptible :
   f:expression ->
   arg:expression ->
   returns:bool ->
+  result_type:machtype ->
   expression
 
 val continue :
@@ -1291,6 +1300,7 @@ val continue :
   cont:expression ->
   value:expression ->
   returns:bool ->
+  result_type:machtype ->
   expression
 
 val discontinue :
@@ -1298,6 +1308,7 @@ val discontinue :
   cont:expression ->
   exn:expression ->
   returns:bool ->
+  result_type:machtype ->
   expression
 
 val discontinue_with_backtrace :
@@ -1306,6 +1317,7 @@ val discontinue_with_backtrace :
   exn:expression ->
   bt:expression ->
   returns:bool ->
+  result_type:machtype ->
   expression
 
 val reperform :
@@ -1314,6 +1326,7 @@ val reperform :
   cont:expression ->
   last_fiber:expression ->
   returns:bool ->
+  result_type:machtype ->
   expression
 
 (* CR mshinwell: change unboxed scalar arrays to use mixed block (or similar)

@@ -2227,6 +2227,31 @@ let get_pat_args_constr p rem =
     args @ rem
   | _ -> assert false
 
+let type_is_immediate env ty =
+  Typeopt.maybe_pointer_type env ty = (Immediate, Non_nullable)
+
+let instantiated_component_is_immediate env ~res ~component pat_type =
+  (not (Env.has_local_constraints env))
+  &&
+  match get_desc res, get_desc (Ctype.expand_head env pat_type) with
+  | Tconstr (res_path, (_ :: _ as params), _), Tconstr (path, args, _)
+    when Path.same
+           (Env.normalize_type_path None env res_path)
+           (Env.normalize_type_path None env path) ->
+    begin match Ctype.apply env params component args with
+    | ty -> type_is_immediate env ty
+    | exception Ctype.Cannot_apply -> false
+    end
+  | _ -> false
+
+let constructor_arg_is_immediate (head : Patterns.Head.t) cstr ca_type =
+  let env = head.pat_env in
+  type_is_immediate env ca_type
+  || (not cstr.cstr_generalized)
+     && cstr.cstr_existentials = []
+     && instantiated_component_is_immediate env ~res:cstr.cstr_res
+          ~component:ca_type head.pat_type
+
 let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
   let cstr, cstr_shape, arg_sorts =
     match head.pat_desc with
@@ -2281,13 +2306,23 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
     | Constructor_mixed _ ->
       fatal_error "Matching.get_exr_args_constr: not constant"
   in
-  let make_field_access binding_kind sort ~field:_ ~pos =
+  let make_field_access ~field_layout binding_kind sort ~pos =
     if cstr.cstr_constant then
       make_void_access binding_kind sort
     else
+      let layout =
+        match field_layout with
+        | Some layout -> layout
+        | None -> Typeopt.layout_of_sort head.pat_loc sort
+      in
       let prim =
         match cstr_shape with
-        | Constructor_uniform_value -> Pfield (pos, Pointer, sem)
+        | Constructor_uniform_value ->
+          let kind =
+            if equal_layout layout layout_int then Read_immediate
+            else Read_value
+          in
+          Pfield (pos, kind, sem)
         | Constructor_mixed shape ->
             let shape =
               Lambda.mixed_product_shape_for_read
@@ -2302,7 +2337,6 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
         | Constructor_immediate_all_void ->
             fatal_error "Matching.get_exr_args_constr: non-constant immediate"
       in
-      let layout = Typeopt.layout_of_sort head.pat_loc sort in
       {
         arg = Lprim (prim, [ arg ], loc);
         binding_kind;
@@ -2318,17 +2352,46 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
   else
     match cstr.cstr_repr with
     | Variant_boxed _ ->
+      let field_kinds =
+        match cstr_shape, cstr.cstr_tag, layout with
+        | Constructor_uniform_value, Ordinary { runtime_tag },
+          Pvalue { raw_kind = Pvariant { non_consts; _ }; _ }
+          when not cstr.cstr_constant ->
+          begin match List.assoc_opt runtime_tag non_consts with
+          | Some (Constructor_shape_uniform kinds) -> Some (Array.of_list kinds)
+          | _ -> None
+          end
+        | _ -> None
+      in
+      let typed_field_layouts =
+        match cstr_shape with
+        | Constructor_uniform_value
+          when List.compare_lengths cstr.cstr_args arg_sorts = 0 ->
+          List.map
+            (fun ({ ca_type; _ } : Types.constructor_argument) ->
+              if constructor_arg_is_immediate head cstr ca_type
+              then Some layout_int
+              else None)
+            cstr.cstr_args
+        | _ -> List.map (fun _ -> None) arg_sorts
+      in
       List.mapi
-      (fun i ca_sort ->
-         make_field_access binding_kind ca_sort ~field:i ~pos:i)
-      arg_sorts
+        (fun pos (sort, typed_field_layout) ->
+          let field_layout =
+            match field_kinds with
+            | None -> typed_field_layout
+            | Some kinds ->
+              begin match kinds.(pos), typed_field_layout with
+              | { raw_kind = Pgenval; _ }, Some _ -> typed_field_layout
+              | kind, _ -> Some (Pvalue kind)
+              end
+          in
+          make_field_access ~field_layout binding_kind sort ~pos)
+        (List.combine arg_sorts typed_field_layouts)
         @ rem
     | Variant_unboxed | Variant_with_null ->
       if cstr.cstr_constant then
-        List.mapi
-          (fun i ca_sort ->
-             make_field_access binding_kind ca_sort ~field:i ~pos:i)
-          arg_sorts
+        List.map (make_void_access binding_kind) arg_sorts
         @ rem
       else
         { arg; binding_kind; mut; sort; layout; deref_address = None } :: rem
@@ -2336,7 +2399,7 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
            for [Variant_with_null]. *)
     | Variant_extensible ->
         List.mapi
-          (fun i { ca_sort } ->
+          (fun pos { ca_sort; ca_type; _ } ->
              let ca_sort =
                match ca_sort with
                | Some ca_sort -> ca_sort
@@ -2345,7 +2408,15 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
                      "unexpected variable sort in extensible constructor %s"
                      cstr.cstr_name
              in
-             make_field_access binding_kind ca_sort ~field:i ~pos:(i+1))
+             let field_layout =
+               match cstr_shape with
+               | Constructor_uniform_value
+                 when type_is_immediate head.pat_env ca_type ->
+                 Some layout_int
+               | _ -> None
+             in
+             make_field_access ~field_layout binding_kind ca_sort
+               ~pos:(pos + 1))
           cstr.cstr_args
         @ rem
 
@@ -2361,25 +2432,58 @@ let divide_constructor ~scopes ctx pm =
 
 let get_expr_args_variant_constant = drop_expr_arg
 
-let nonconstant_variant_field ubr index =
+let nonconstant_variant_field ubr index kind =
   let sem = add_barrier_to_read ubr Reads_agree in
-  Lambda.Pfield(index, Pointer, sem)
+  Lambda.Pfield(index, kind, sem)
 
-let get_expr_args_variant_nonconst ~scopes head { arg; mut; _ } rem =
+let get_expr_args_variant_nonconst ~scopes ~immediate head { arg; mut; _ } rem =
   let loc = head_loc ~scopes head in
   let ubr = Translmode.transl_unique_barrier (head.pat_unique_barrier) in
-  let field_prim = nonconstant_variant_field ubr 1 in
+  let kind, layout =
+    if immediate then Read_immediate, layout_int
+    else Read_value, layout_variant_arg
+  in
+  let field_prim = nonconstant_variant_field ubr 1 kind in
   let binding_kind = add_barrier_to_let_kind ubr Alias in
   {
     arg = Lprim (field_prim, [ arg ], loc);
     binding_kind;
     mut = compose_mut mut Immutable;
     sort = Jkind.Sort.Const.for_variant_arg;
-    layout = layout_variant_arg;
+    layout;
     deref_address = None;
   } :: rem
 
+let variant_payload_is_immediate env lab row =
+  match row_field_repr (get_row_field lab row) with
+  | Rpresent (Some ty) -> type_is_immediate env ty
+  | Reither (false, (_ :: _ as tys), _) ->
+    List.for_all (type_is_immediate env) tys
+  | _ -> false
+
+let variant_case_payload_is_immediate row lab (pat : Simple.pattern) =
+  let env = pat.pat_env in
+  not (Env.has_local_constraints env)
+  && variant_payload_is_immediate env lab row
+  && match get_desc (Ctype.expand_head env pat.pat_type) with
+     | Tvariant type_row -> variant_payload_is_immediate env lab type_row
+     | _ -> false
+
 let divide_variant ~scopes row ctx { cases = cl; args; default = def } =
+  let generic_tags =
+    List.fold_left
+      (fun tags ((pat, _), _) ->
+        match pat.pat_desc with
+        | `Variant (lab, Some _, _)
+          when row_field_repr (get_row_field lab row) <> Rabsent ->
+            let tag = Btype.hash_variant lab in
+            if Numbers.Int.Set.mem tag tags
+               || variant_case_payload_is_immediate row lab pat
+            then tags
+            else Numbers.Int.Set.add tag tags
+        | _ -> tags)
+      Numbers.Int.Set.empty cl
+  in
   let rec divide = function
     | [] -> { args; cells = [] }
     | ((p, patl), action) :: rem
@@ -2400,9 +2504,10 @@ let divide_variant ~scopes row ctx { cases = cl; args; default = def } =
                 (make_matching get_expr_args_variant_constant head def ctx)
                 ( = ) (tag, true) (patl, action) variants
           | Some pat ->
+              let immediate = not (Numbers.Int.Set.mem tag generic_tags) in
               add_in_div
                 (make_matching
-                   (get_expr_args_variant_nonconst ~scopes)
+                   (get_expr_args_variant_nonconst ~scopes ~immediate)
                    head def ctx)
                 ( = ) (tag, false)
                 (pat :: patl, action)
@@ -2440,7 +2545,8 @@ let get_pat_args_lazy p rem =
 *)
 
 let prim_obj_tag =
-  Lambda.simple_prim_on_values ~name:"caml_obj_tag" ~arity:1 ~alloc:false
+  Lambda.simple_prim_on_values_returning_int ~name:"caml_obj_tag" ~arity:1
+    ~alloc:false
 
 let code_force_lazy_block =
   lazy (transl_prim "CamlinternalLazy" "force_lazy_block")
@@ -2458,7 +2564,7 @@ let code_force_lazy =
    Forward(val_out_of_heap).
 *)
 
-let call_force_lazy_block ?(inlined = Default_inlined) varg loc ~pos =
+let call_force_lazy_block ~inlined ~payload_layout varg loc ~pos =
   (* The argument is wrapped with [Popaque] to prevent the rest of the compiler
      from making any assumptions on its contents (see comments on
      [CamlinternalLazy.force_gen], and discussions on PRs #9998 and #10909).
@@ -2470,7 +2576,7 @@ let call_force_lazy_block ?(inlined = Default_inlined) varg loc ~pos =
       ap_loc = loc;
       ap_func = force_fun;
       ap_args = [ Lprim (Popaque Lambda.layout_lazy, [ varg ], loc) ];
-      ap_result_layout = Lambda.layout_lazy_contents;
+      ap_result_layout = payload_layout;
       ap_region_close = pos;
       ap_mode = not_alloc_stack;
       (* Lazy thunks may never be at the yielding mode, so forcing a lazy value
@@ -2481,9 +2587,20 @@ let call_force_lazy_block ?(inlined = Default_inlined) varg loc ~pos =
       ap_probe = None;
     }
 
-let lazy_forward_field = Lambda.Pfield (0, Pointer, Reads_vary)
+let lazy_forward_field ~payload_layout =
+  let kind =
+    if Lambda.equal_layout payload_layout Lambda.layout_int
+    then Read_immediate
+    else Read_value
+  in
+  Lambda.Pfield (0, kind, Reads_vary)
 
-let inline_lazy_force_cond arg pos loc =
+let lazy_short_circuited ~payload_layout varg loc =
+  if Lambda.equal_layout payload_layout Lambda.layout_int
+  then Lprim (Prefine_immediate, [ varg ], loc)
+  else varg
+
+let inline_lazy_force_cond ~payload_layout arg pos loc =
   let idarg = Ident.create_local "lzarg" in
   let idarg_duid = Lambda.debug_uid_none in
   let varg = Lvar idarg in
@@ -2505,7 +2622,7 @@ let inline_lazy_force_cond arg pos loc =
           Lifthenelse
             ( (* if (tag == Obj.forward_tag) then varg.(0) else ... *)
               test_tag Obj.forward_tag,
-              Lprim (lazy_forward_field, [ varg ], loc),
+              Lprim (lazy_forward_field ~payload_layout, [ varg ], loc),
               Lifthenelse
                 (
                   (* ... if tag == Obj.lazy_tag || tag == Obj.forcing_tag then
@@ -2515,11 +2632,13 @@ let inline_lazy_force_cond arg pos loc =
                        [test_tag Runtimetags.lazy_tag; test_tag Runtimetags.forcing_tag], loc),
                   (* nroberts: We probably don't need [Never_inlined] anymore
                      now that [ap_args] is opaque. *)
-                  call_force_lazy_block ~inlined:Never_inlined varg loc ~pos,
+                  call_force_lazy_block ~inlined:Never_inlined ~payload_layout
+                    varg loc ~pos,
                   (* ... arg *)
-                  varg, Lambda.layout_lazy_contents), Lambda.layout_lazy_contents) ) )
+                  lazy_short_circuited ~payload_layout varg loc,
+                  Lambda.layout_lazy_contents), Lambda.layout_lazy_contents) ) )
 
-let inline_lazy_force_switch arg pos loc =
+let inline_lazy_force_switch ~payload_layout arg pos loc =
   let idarg = Ident.create_local "lzarg" in
   let idarg_duid = Lambda.debug_uid_none in
   let varg = Lvar idarg in
@@ -2539,16 +2658,21 @@ let inline_lazy_force_switch arg pos loc =
                 sw_numconsts = 256;
                 (* PR#6033 - tag ranges from 0 to 255 *)
                 sw_consts =
-                  [ (Runtimetags.forward_tag, Lprim (Pfield(0, Pointer, Reads_vary),
-                                             [ varg ], loc));
-                    (Runtimetags.lazy_tag, call_force_lazy_block varg loc ~pos);
-                    (Runtimetags.forcing_tag, call_force_lazy_block varg loc ~pos)
+                  [ (Runtimetags.forward_tag,
+                     Lprim (lazy_forward_field ~payload_layout, [ varg ], loc));
+                    (Runtimetags.lazy_tag,
+                     call_force_lazy_block ~inlined:Default_inlined
+                       ~payload_layout varg loc ~pos);
+                    (Runtimetags.forcing_tag,
+                     call_force_lazy_block ~inlined:Default_inlined
+                       ~payload_layout varg loc ~pos)
                   ];
-                sw_failaction = Some varg
+                sw_failaction =
+                  Some (lazy_short_circuited ~payload_layout varg loc)
               },
               loc, Lambda.layout_lazy_contents), Lambda.layout_lazy_contents) )
 
-let inline_lazy_force arg pos loc =
+let inline_lazy_force ~payload_layout arg pos loc =
   if !Clflags.afl_instrument then
     (* Disable inlining optimisation if AFL instrumentation active,
        so that the GC forwarding optimisation is not visible in the
@@ -2559,7 +2683,7 @@ let inline_lazy_force arg pos loc =
         ap_loc = loc;
         ap_func = Lazy.force code_force_lazy;
         ap_args = [ Lconst (Const_base (Const_int 0)); arg ];
-        ap_result_layout = Lambda.layout_lazy_contents;
+        ap_result_layout = payload_layout;
         ap_region_close = pos;
         ap_mode = not_alloc_stack;
         (* Lazy thunks may never be at the yielding mode, so forcing a lazy
@@ -2573,22 +2697,31 @@ let inline_lazy_force arg pos loc =
     (* CR vlaviron: Find a way for Flambda 2 to avoid both the call to
        caml_obj_tag and the switch on arbitrary tags *)
     (* Lswitch generates compact and efficient native code *)
-    inline_lazy_force_switch arg pos loc
+    inline_lazy_force_switch ~payload_layout arg pos loc
   else
     (* generating bytecode: Lswitch would generate too many rather big
          tables (~ 250 elts); conditionals are better *)
-    inline_lazy_force_cond arg pos loc
+    inline_lazy_force_cond ~payload_layout arg pos loc
 
 let get_expr_args_lazy ~scopes head { arg; mut; _ } rem =
   let loc = head_loc ~scopes head in
+  let env = head.pat_env in
+  let payload_layout =
+    match get_desc (Ctype.expand_head env head.pat_type) with
+    | Tconstr (path, [payload], _)
+      when Path.same path Predef.path_lazy_t && type_is_immediate env payload
+      ->
+        layout_int
+    | _ -> layout_lazy_contents
+  in
   {
-    arg = inline_lazy_force arg Rc_normal loc;
+    arg = inline_lazy_force ~payload_layout arg Rc_normal loc;
     binding_kind = Strict;
     mut = compose_mut mut Immutable;
     (* A lazy pattern is considered immutable, forcing its argument
        always returns the same value. *)
     sort = Jkind.Sort.Const.for_lazy_body;
-    layout = layout_lazy_contents;
+    layout = payload_layout;
     deref_address = None;
   } :: rem
 
@@ -2614,7 +2747,18 @@ let get_expr_args_addr ~scopes head { arg; mut; _ } rem =
         addr_mut, Jkind.Sort.default_for_transl_and_get sort
     | _ -> assert false
   in
-  let layout = Typeopt.layout_of_sort head.pat_loc sort in
+  let env = head.pat_env in
+  let layout_of_sort () = Typeopt.layout_of_sort head.pat_loc sort in
+  let layout =
+    if Env.has_local_constraints env then layout_of_sort ()
+    else
+      match get_desc (Ctype.expand_head env head.pat_type) with
+      | Tconstr (path, [payload], _)
+        when Path.same path Predef.path_addr
+          || Path.same path Predef.path_addr_imm ->
+        Typeopt.layout_or_sort env head.pat_loc sort payload
+      | _ -> layout_of_sort ()
+  in
   let mut_flag : Asttypes.mutable_flag =
     if Types.is_mutable addr_mut then Mutable else Immutable
   in
@@ -2659,18 +2803,42 @@ let get_pat_args_tuple arity p rem =
   | _ -> assert false
 
 let get_expr_args_tuple ~is_unboxed ~scopes shape head
-      { arg; mut; deref_address; _ } rem =
+    { arg; mut; layout; deref_address; _ } rem =
   let loc = head_loc ~scopes head in
-  let shape =
-    List.map (fun (_, sort) ->
-      let sort = Jkind.Sort.default_for_transl_and_get sort in
-      sort,
-      (* CR layouts v7.1: consider whether more accurate [Lambda.layout]s here
-         would make a difference for later optimizations. *)
-      Typeopt.layout_of_sort (Scoped_location.to_location loc) sort
-    ) shape
+  let sorts =
+    List.map (fun (_, sort) -> Jkind.Sort.default_for_transl_and_get sort) shape
   in
-  let layouts = List.map (fun (_, layout) -> layout) shape in
+  let layouts_of_sorts () =
+    let layouts = List.map (Typeopt.layout_of_sort head.pat_loc) sorts in
+    let env = head.pat_env in
+    if is_unboxed || Env.has_local_constraints env then layouts
+    else
+      match get_desc (Ctype.expand_head env head.pat_type) with
+      | Ttuple components
+        when List.compare_lengths components layouts = 0 ->
+        List.map2
+          (fun (_, ty) layout ->
+            match layout with
+            | Pvalue _ when type_is_immediate env ty -> layout_int
+            | _ -> layout)
+          components layouts
+      | _ -> layouts
+  in
+  let layouts =
+    match layout with
+    | Pvalue { raw_kind = Pvariant { consts = []; non_consts = [0, shape] };
+               _ } ->
+      begin match shape with
+      | Constructor_shape_uniform kinds ->
+        List.map (fun kind -> Pvalue kind) kinds
+      | Constructor_shape_mixed fields ->
+        Array.to_list (Array.map Lambda.layout_of_mixed_block_element fields)
+      | Constructor_shape_undetermined -> layouts_of_sorts ()
+      end
+    | Punboxed_product layouts -> layouts
+    | _ -> layouts_of_sorts ()
+  in
+  let shape = List.combine sorts layouts in
   let mut = compose_mut mut Immutable in
   if is_unboxed then
     List.mapi (fun pos (sort, layout) ->
@@ -2746,8 +2914,18 @@ let get_pat_args_record_unboxed_product num_fields p rem =
       record_matching_line num_fields lbl_pat_list @ rem
   | _ -> assert false
 
-let get_expr_args_record ~scopes head
-      { arg; mut; sort; layout; deref_address; _ } rem =
+let boxed_record_field_is_immediate cases lbl =
+  match get_desc lbl.lbl_res with
+  | Tconstr (_, _ :: _, _) ->
+      List.for_all
+        (fun (((pat : Simple.pattern), _), _) ->
+          instantiated_component_is_immediate pat.pat_env ~res:lbl.lbl_res
+            ~component:lbl.lbl_arg pat.pat_type)
+        cases
+  | _ -> false
+
+let get_expr_args_record ~scopes ~cases head
+    { arg; mut; sort; layout; deref_address; _ } rem =
   let loc = head_loc ~scopes head in
   let all_labels, repres =
     let open Patterns.Head in
@@ -2766,7 +2944,6 @@ let get_expr_args_record ~scopes head
       rem
     else
       let lbl = all_labels.(pos) in
-      let ptr, _ = Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg in
       let lbl_sort =
         Translrepr.label_sort_for_representation lbl lbl_repres
           ~record_sort:sort ~variable_sorts
@@ -2777,12 +2954,31 @@ let get_expr_args_record ~scopes head
       in
       let ubr = Translmode.transl_unique_barrier head.pat_unique_barrier in
       let sem = add_barrier_to_read ubr sem in
+      let boxed_field pos =
+        let ptr, nullable =
+          let declared = Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg in
+          match lbl_repres, declared with
+          | Record_boxed, (Pointer, _)
+            when boxed_record_field_is_immediate cases lbl ->
+              Immediate, Non_nullable
+          | _ -> declared
+        in
+        let kind, layout =
+          match ptr, nullable with
+          | Immediate, Nullable when Env.has_local_constraints head.pat_env ->
+            Read_value, lbl_layout
+          | Immediate, _ ->
+            let value_kind = { raw_kind = Pintval; nullable } in
+            field_read_kind_of_value_kind value_kind, Pvalue value_kind
+          | Pointer, _ -> Read_value, lbl_layout
+        in
+        Lprim (Pfield (pos, kind, sem), [ arg ], loc), lbl_sort, layout
+      in
       let access, sort, layout =
         match lbl_repres with
         | Record_boxed
         | Record_inlined (_, Constructor_uniform_value, Variant_boxed) ->
-            Lprim (Pfield (lbl.lbl_pos, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
+            boxed_field lbl.lbl_pos
         | Record_unboxed
         | Record_inlined (_, _, Variant_unboxed) -> arg, sort, layout
         | Record_float ->
@@ -2795,8 +2991,7 @@ let get_expr_args_record ~scopes head
            (* Here we are projecting an unboxed float from a float record. *)
            lbl_sort, lbl_layout
         | Record_inlined (_, Constructor_uniform_value, Variant_extensible) ->
-            Lprim (Pfield (lbl.lbl_pos + 1, ptr, sem), [ arg ], loc),
-            lbl_sort, lbl_layout
+            boxed_field (lbl.lbl_pos + 1)
         | Record_inlined (_, Constructor_mixed _, Variant_extensible) ->
             (* CR layouts v5.9: support this *)
             fatal_error
@@ -2810,6 +3005,22 @@ let get_expr_args_record ~scopes head
                   (* TODO: could optimise to Alloc_local sometimes *)
                   alloc_heap)
                 shape
+            in
+            let lbl_layout =
+              match lbl_repres, shape.(lbl.lbl_pos) with
+              | Record_mixed _, Value _
+                when not (Env.has_local_constraints head.pat_env) ->
+                  let ptr, nullable =
+                    Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg
+                  in
+                  begin match ptr with
+                  | Immediate ->
+                      let kind = { raw_kind = Pintval; nullable } in
+                      shape.(lbl.lbl_pos) <- Value kind;
+                      Pvalue kind
+                  | Pointer -> lbl_layout
+                  end
+              | _ -> lbl_layout
             in
             Lprim (Pmixedfield ([lbl.lbl_pos], shape, sem), [ arg ], loc),
             lbl_sort, lbl_layout
@@ -2846,7 +3057,7 @@ let get_expr_args_record ~scopes head
 
 (* CR lmaurer: This is a vastly not-okay amount of duplicated code. *)
 let get_expr_args_record_unboxed_product ~scopes head
-      { arg; mut; deref_address; _ } rem =
+    { arg; mut; layout; deref_address; _ } rem =
   let loc = head_loc ~scopes head in
   let all_labels, lbl_repres =
     let open Patterns.Head in
@@ -2857,7 +3068,7 @@ let get_expr_args_record_unboxed_product ~scopes head
     | _ ->
       assert false
   in
-  let lbl_layouts =
+  let sort_layouts =
     Array.map (fun lbl ->
       Typeopt.layout_of_sort lbl.lbl_loc
         (Jkind.Sort.default_for_transl_and_get
@@ -2865,6 +3076,23 @@ let get_expr_args_record_unboxed_product ~scopes head
     ) all_labels
     |> Array.to_list
   in
+  let rec same_shape expected actual =
+    match expected, actual with
+    | Pvalue _, Pvalue _ -> true
+    | Punboxed_product expected, Punboxed_product actual ->
+      List.equal same_shape expected actual
+    | _ -> Lambda.equal_layout expected actual
+  in
+  let lbl_layouts =
+    let incoming_layouts =
+      if Array.length all_labels = 1 then [layout]
+      else match layout with Punboxed_product layouts -> layouts | _ -> []
+    in
+    if List.equal same_shape sort_layouts incoming_layouts
+    then incoming_layouts
+    else sort_layouts
+  in
+  let layouts_by_position = Array.of_list lbl_layouts in
   let rec make_args pos =
     if pos >= Array.length all_labels then
       rem
@@ -2887,7 +3115,7 @@ let get_expr_args_record_unboxed_product ~scopes head
         Jkind.Sort.default_for_transl_and_get
           (unboxed_label_sort lbl lbl_repres)
       in
-      let layout = Typeopt.layout_of_sort lbl.lbl_loc lbl_sort in
+      let layout = layouts_by_position.(pos) in
       {
         arg = access;
         binding_kind;
@@ -2907,7 +3135,7 @@ let divide_record all_labels ~scopes head ctx pm =
      when expansions must happen. *)
   let head = expand_record_head head in
   divide_line (Context.specialize head)
-    (get_expr_args_record ~scopes)
+    (get_expr_args_record ~scopes ~cases:pm.cases)
     (get_pat_args_record (Array.length all_labels))
     head ctx pm
 
@@ -2985,12 +3213,12 @@ let divide_array ~scopes kind ctx pm =
 let strings_test_threshold = 8
 
 let prim_string_notequal =
-  Pccall (Lambda.simple_prim_on_values ~name:"caml_string_notequal" ~arity:2
-            ~alloc:false)
+  Pccall (Lambda.simple_prim_on_values_returning_int
+            ~name:"caml_string_notequal" ~arity:2 ~alloc:false)
 
 let prim_string_compare =
-  Pccall (Lambda.simple_prim_on_values ~name:"caml_string_compare" ~arity:2
-            ~alloc:false)
+  Pccall (Lambda.simple_prim_on_values_returning_int
+            ~name:"caml_string_compare" ~arity:2 ~alloc:false)
 
 let bind_sw arg layout k =
   match arg with
@@ -3907,7 +4135,7 @@ let combine_extension_constructor value_kind loc arg pat_env pat_barrier partial
           let sem = add_barrier_to_read ubr Reads_agree in
           let binding_kind = add_barrier_to_let_kind ubr Alias in
           Llet (binding_kind, Lambda.layout_block, tag, tag_duid,
-                Lprim (Pfield (0, Pointer, sem), [ arg ], loc),
+                Lprim (Pfield (0, Read_value, sem), [ arg ], loc),
                 tests)
     in
     List.fold_right
@@ -3919,7 +4147,20 @@ let combine_extension_constructor value_kind loc arg pat_env pat_barrier partial
   in
   (lambda1, Jumps.union local_jumps total1)
 
-let combine_regular_constructor value_kind loc arg cstr partial
+let with_const_view ~refine_consts arg loc f =
+  if refine_consts
+  then
+    let id = Ident.create_local "const" in
+    Llet
+      ( Alias,
+        Lambda.layout_int,
+        id,
+        Lambda.debug_uid_none,
+        Lprim (Prefine_immediate, [ arg ], loc),
+        f (Lvar id) )
+  else f arg
+
+let combine_regular_constructor ~refine_consts value_kind loc arg cstr partial
     ctx def (descr_lambda_list, total1, pats) =
   (* Regular concrete type *)
   let ncases = List.length descr_lambda_list
@@ -4016,8 +4257,9 @@ let combine_regular_constructor value_kind loc arg cstr partial
                    *)
                 Lifthenelse
                   ( Lprim (Pisint { variant_only = true }, [ arg ], loc),
-                    call_switcher value_kind loc fail_opt arg
-                      ~low:0 ~high:(n - 1) consts,
+                    with_const_view ~refine_consts arg loc (fun arg ->
+                      call_switcher value_kind loc fail_opt arg
+                        ~low:0 ~high:(n - 1) consts),
                     act, value_kind )
             | None ->
                 (* In the general case, emit a switch. *)
@@ -4031,18 +4273,28 @@ let combine_regular_constructor value_kind loc arg cstr partial
                 in
                 let hs, sw = share_actions_sw value_kind sw in
                 let sw = reintroduce_fail sw in
-                hs (Lswitch (arg, sw, loc, value_kind))))
+                let refine_consts =
+                  refine_consts
+                  &&
+                  match sw.sw_blocks, sw.sw_failaction with
+                  | [], None -> true
+                  | _, _ -> false
+                in
+                hs
+                  (with_const_view ~refine_consts arg loc (fun arg ->
+                     Lswitch (arg, sw, loc, value_kind)))))
   in
   (lambda1, Jumps.union local_jumps total1)
 
-let combine_constructor value_kind loc arg pat_env pat_barrier cstr partial ctx
-  def actions =
+let combine_constructor ~refine_consts value_kind loc arg pat_env pat_barrier
+  cstr partial ctx def actions =
   match cstr.cstr_tag with
   | Extension _ ->
     combine_extension_constructor value_kind loc arg pat_env pat_barrier partial
       ctx def actions
   | _ ->
-    combine_regular_constructor value_kind loc arg cstr partial ctx def actions
+    combine_regular_constructor ~refine_consts value_kind loc arg cstr partial
+      ctx def actions
 
 let make_test_sequence_variant_constant
       value_kind loc fail arg int_lambda_list =
@@ -4062,11 +4314,11 @@ let call_switcher_variant_constr value_kind loc fail arg pat_barrier int_lambda_
       Lambda.layout_int,
       v,
       v_duid,
-      Lprim (nonconstant_variant_field ubr 0, [ arg ], loc),
+      Lprim (nonconstant_variant_field ubr 0 Read_immediate, [ arg ], loc),
       call_switcher value_kind loc fail (Lvar v) int_lambda_list )
 
-let combine_variant value_kind loc row arg pat_barrier partial ctx def
-    (tag_lambda_list, total1, _pats)
+let combine_variant ~refine_consts value_kind loc row arg pat_barrier partial
+    ctx def (tag_lambda_list, total1, _pats)
     =
   let num_constr = ref 0 in
   if row_closed row then
@@ -4108,7 +4360,9 @@ let combine_variant value_kind loc row arg pat_barrier partial ctx def
             test_int_or_block arg act1 act2
         | _, [] -> (
             let lam =
-              make_test_sequence_variant_constant value_kind loc fail arg consts
+              with_const_view ~refine_consts arg loc (fun arg ->
+                make_test_sequence_variant_constant value_kind loc fail arg
+                  consts)
             in
             (* PR#11587: Switcher.test_sequence expects integer inputs, so
                if the type allows pointers we must filter them away. *)
@@ -4127,7 +4381,8 @@ let combine_variant value_kind loc row arg pat_barrier partial ctx def
           )
         | _, _ ->
             let lam_const =
-              call_switcher_variant_constant value_kind loc fail arg consts
+              with_const_view ~refine_consts arg loc (fun arg ->
+                call_switcher_variant_constant value_kind loc fail arg consts)
             and lam_nonconst =
               call_switcher_variant_constr value_kind loc fail arg pat_barrier nonconsts
             in
@@ -4655,6 +4910,44 @@ and do_compile_matching ~scopes value_kind repr partial ctx pmh =
           arg_partial divide combine ctx pm
       in
       let open Patterns.Head in
+      (* The refined view relies on the type checker typing record fields in
+         declaration order and labeled-tuple components in type order. That is
+         the matcher's column order, so a column is only tested after the
+         column that provides the GADT equation making its type immediate. *)
+      let refined =
+        match first.layout, ph.pat_desc with
+        | Pvalue { raw_kind = Pgenval; _ },
+          (Constant _ | Construct _ | Variant _)
+          when type_is_immediate ph.pat_env ph.pat_type ->
+            Some (Ident.create_local "imm")
+        | _ -> None
+      in
+      let refine_consts =
+        match first.layout, refined with
+        | Pvalue { raw_kind = Pintval; _ }, _ -> false
+        | Pvalue _, None -> true
+        | _, _ -> false
+      in
+      let scrutinee = arg in
+      let arg =
+        match refined with
+        | Some id -> Lvar id
+        | None -> arg
+      in
+      let bind_refined (lam, total) =
+        match refined with
+        | Some id ->
+            ( Llet
+                ( Alias,
+                  Lambda.layout_int,
+                  id,
+                  Lambda.debug_uid_none,
+                  Lprim (Prefine_immediate, [ scrutinee ], ploc),
+                  lam ),
+              total )
+        | None -> (lam, total)
+      in
+      bind_refined @@
       match ph.pat_desc with
       | Any ->
           compile_no_test
@@ -4694,7 +4987,7 @@ and do_compile_matching ~scopes value_kind repr partial ctx pmh =
       | Construct (cstr, _, _) ->
           compile_test
             (divide_constructor ~scopes)
-            (combine_constructor value_kind ploc arg ph.pat_env
+            (combine_constructor ~refine_consts value_kind ploc arg ph.pat_env
                ph.pat_unique_barrier cstr arg_partial)
       | Array (_, _, _) ->
           let kind = Typeopt.array_pattern_kind pomega in
@@ -4712,7 +5005,7 @@ and do_compile_matching ~scopes value_kind repr partial ctx pmh =
       | Variant { cstr_row = row } ->
           compile_test
             (divide_variant ~scopes !row)
-            (combine_variant value_kind ploc !row arg
+            (combine_variant ~refine_consts value_kind ploc !row arg
                ph.pat_unique_barrier arg_partial)
     )
   | PmVar { inside = pmh } ->
@@ -4739,10 +5032,11 @@ type failer_kind =
   | Reraise_noloc of lambda
   | Reperform_noloc of lambda list
 
-let failure_handler ~scopes loc ~failer () =
+let failure_handler ~scopes ~return_layout loc ~failer () =
   match failer with
   | Reperform_noloc reperform_lst ->
-    Lprim (Preperform, reperform_lst, Loc_unknown)
+    let prim = Preperform (effect_result_pointerness return_layout) in
+    Lprim (prim, reperform_lst, Loc_unknown)
   | Reraise_noloc exn_lam ->
     (* Loc_unknown is intentional: we must not include location
        information in the reraise to avoid showing this silent reraise
@@ -4810,7 +5104,7 @@ let toplevel_handler ~scopes ~return_layout loc ~failer partial args cases
             Location.prerr_warning loc warning
         end;
         Lstaticcatch (lam, (final_exit, []),
-                      failure_handler ~scopes loc ~failer (),
+                      failure_handler ~scopes ~return_layout loc ~failer (),
                       Same_region, return_layout)
   end
 
@@ -5295,7 +5589,10 @@ let for_optional_arg_default
        representation, which we could expose in [Predef] as a function of the
        argument sort. *)
     match default_arg_layout with
-    | Pvalue _ -> Pfield (0, Pointer, Reads_agree)
+    | Pvalue { raw_kind = (Pintval | Pvariant { non_consts = []; _ });
+               nullable = Non_nullable } ->
+      Pfield (0, Read_immediate, Reads_agree)
+    | Pvalue _ -> Pfield (0, Read_value, Reads_agree)
     | _ ->
       let shape = [| mixed_block_element_of_layout default_arg_layout |] in
       Pmixedfield ([ 0 ], shape, Reads_agree)

@@ -80,4 +80,5 @@ val expand_stringswitch:
     scoped_location -> layout -> lambda -> (string * lambda) list ->
     lambda option -> lambda
 
-val inline_lazy_force : lambda -> region_close -> scoped_location -> lambda
+val inline_lazy_force :
+  payload_layout:layout -> lambda -> region_close -> scoped_location -> lambda
