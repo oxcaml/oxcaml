@@ -16,6 +16,7 @@
 open Allowance
 open Solver_intf
 module Fmt = Format_doc
+module Pool = Defined_later.Type.Make ()
 
 module Solver_mono (H : Hint) (C : Lattices_mono) = struct
   type ('a, 'd) hint =
@@ -309,6 +310,63 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
 
   let var_map_to_list t = VarMap.fold (fun _ a xs -> a :: xs) t []
 
+  module Scope_id : sig
+    (** Copy scope identifiers *)
+    type t
+
+    include Map.OrderedType with type t := t
+
+    (** [create ()] returns a fresh copy scope identifier *)
+    val create : unit -> t
+
+    module Map : Map.S with type key = t
+
+    module Selector : sig
+      type scope_id := t
+
+      (** Selects a scope id from a map. *)
+      type t
+
+      val all : t
+
+      (** [scope s] is the selector for [s]. *)
+      val scope : scope_id -> t
+
+      (** [iter t f map] iterates [f] on the scopes selected by [t]. *)
+      val iter : (scope_id -> 'a -> unit) -> t -> 'a Map.t -> unit
+    end
+  end = struct
+    module T = Int
+    include T
+
+    let create =
+      let next = ref 0 in
+      fun () ->
+        incr next;
+        !next
+
+    module Map = Map.Make (T)
+
+    module Selector = struct
+      (* A copy scope id, or [-1] for all. Copy scope ids are non-negative. *)
+      type t = int
+
+      let all = -1
+
+      let scope id =
+        assert (id >= 0);
+        id
+
+      let iter f t instances =
+        if t = all
+        then Map.iter f instances
+        else
+          match Map.find t instances with
+          | copy -> f t copy
+          | exception Not_found -> ()
+    end
+  end
+
   type 'a var =
     { mutable level : int;
           (** The level of the variable. This has the same meaning as the level
@@ -355,10 +413,33 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       mutable subst : 'a var option;
           (** Similar to Tsubst in a type, the [subst] field holds an optional
               copy used during instantiation *)
-      mutable gencopy : 'a var option
+      mutable gencopy : 'a var option;
           (** Calls to [generalize_structure] creates additional copies to make
               sure the bounds of a generalize structure is rigid: [gencopy]
               caches such copies *)
+      mutable guards : Typing_guard.Set.t;
+          (** The guards whose updates may reach the variable. The variable is
+              live iff one of them has not been released. *)
+      mutable partial : Pool.t option;
+          (** [Some pool] if the variable is a partial generic: [pool] has been
+              generalized, but the variable was live, so it was left in [pool]
+              at its level. Instantiation copies it, like a generic variable.
+              Once it is no longer live, [pool] is swept (see
+              [Btype.release_var]), which generalizes it. *)
+      mutable instances : 'a instance Scope_id.Map.t
+          (** The instances of a partial generic: its copies made by
+              instantiation, by the copy scope that made them (at most one per
+              scope). Changes to the variable are forwarded to them (see
+              [Forward]). *)
+    }
+
+  (** A copy of a partial generic. *)
+  and 'a instance =
+    { copy : 'a var;
+      site : Pool.t
+          (** The pool current when the copy was made: the copy (and copies made
+              alongside it by forwarding) are in the pool of their level on the
+              path from it. *)
     }
 
   and 'b lmorphvar = ('b, left_only) morphvar
@@ -374,9 +455,50 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
 
   type anyvar = Var : 'a var -> anyvar [@@unboxed]
 
+  type packed_var = Packed_var : 'a C.obj * 'a var -> packed_var
+
+  let guarded_var : (Typing_guard.Var.t, packed_var) Stdlib.Type.eq =
+    Typing_guard.Var.define_exn ()
+
+  let add_guarded_var guard obj v =
+    let Stdlib.Type.Equal = guarded_var in
+    Typing_guard.add_var guard (Packed_var (obj, v))
+
   let get_key dst (Amorphvar (v, m, _)) = Key (dst, v.id, m)
 
   module VarSet = Set.Make (Int)
+
+  module Forward = struct
+    (** Changes to partial generics, to be forwarded to their instances. *)
+    type t =
+      | Lower : 'a C.obj * 'a var * 'a * ('a, left_only) Comp_hint.t -> t
+      | Upper : 'a C.obj * 'a var * 'a * ('a, right_only) Comp_hint.t -> t
+      | Vlower : 'a C.obj * 'a var * 'a lmorphvar * Scope_id.Selector.t -> t
+      | Vupper : 'a C.obj * 'a var * 'a rmorphvar * Scope_id.Selector.t -> t
+      | Equate : 'a C.obj * 'a var * 'a var -> t
+
+    (** A queued change. It is skipped if the change that queued it is undone
+        (see [Cforward]). *)
+    module With_skip = struct
+      type nonrec t =
+        { forward : t;
+          mutable skip : bool
+        }
+
+      let create forward = { forward; skip = false }
+    end
+
+    let queue : With_skip.t Queue.t = Queue.create ()
+
+    let discard () = Queue.clear queue
+
+    (** The next change to forward, if any, ignoring skipped ones. *)
+    let rec take () =
+      match Queue.take_opt queue with
+      | None -> None
+      | Some { With_skip.skip = true; _ } -> take ()
+      | Some { With_skip.forward; skip = false } -> Some forward
+  end
 
   type change =
     | Cupper : 'a var * 'a * ('a, right_only) Comp_hint.t -> change
@@ -385,6 +507,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     | Cvupper : 'a var * 'a rmorphvar VarMap.t -> change
     | Clevel : 'a var * int -> change
     | Cgencopy : 'a var * 'a var option -> change
+    | Cguards : 'a var * Typing_guard.Set.t -> change
+    | Cinstances : 'a var * 'a instance Scope_id.Map.t -> change
+    | Cpartial : 'a var * Pool.t option -> change
+    | Cforward : Forward.With_skip.t -> change
 
   type changes = change list
 
@@ -399,10 +525,21 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     | Cvupper (v, vupper) -> v.vupper <- vupper
     | Clevel (v, level) -> v.level <- level
     | Cgencopy (v, copy) -> v.gencopy <- copy
+    | Cguards (v, guards) -> v.guards <- guards
+    | Cinstances (v, instances) -> v.instances <- instances
+    | Cpartial (v, partial) -> v.partial <- partial
+    | Cforward forward -> forward.Forward.With_skip.skip <- true
 
   let empty_changes = []
 
   let undo_changes l = List.iter undo_change l
+
+  (** Queues [forward]. Undoing [log] skips it, if it has not been forwarded
+      yet. *)
+  let add_forward ~log forward =
+    let forward = Forward.With_skip.create forward in
+    Queue.add forward Forward.queue;
+    match log with None -> () | Some log -> log := Cforward forward :: !log
 
   (** [append_changes l0 l1] returns a log that's equivalent to [l0] followed by
       [l1]. *)
@@ -411,7 +548,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
   type copy_change =
     | Coptcopy : 'a C.obj * int * 'a var * 'a var option -> copy_change
 
-  type copy_scope = { mutable saved_copies : copy_change list }
+  type copy_scope =
+    { mutable saved_copies : copy_change list;
+      scope_id : Scope_id.t
+    }
 
   type ('a, 'd) mode =
     | Amode :
@@ -843,6 +983,76 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
        (since this is for meet, not join) *)
     if C.le obj a b then a_hint else hint_biased_meet obj a a_hint b b_hint
 
+  let is_live v = Typing_guard.Set.is_live v.guards
+
+  let set_guards ~log v guards =
+    (match log with
+    | None -> ()
+    | Some log -> log := Cguards (v, v.guards) :: !log);
+    v.guards <- guards
+
+  let set_instances ~log v instances =
+    (match log with
+    | None -> ()
+    | Some log -> log := Cinstances (v, v.instances) :: !log);
+    v.instances <- instances
+
+  let rec guard_v : type a. log:_ -> Typing_guard.t -> a C.obj -> a var -> unit
+      =
+   fun ~log guard obj v ->
+    if not (Typing_guard.Set.mem guard v.guards)
+    then (
+      set_guards ~log v (Typing_guard.Set.add guard v.guards);
+      add_guarded_var guard obj v;
+      guard_children ~log guard obj v;
+      if not (Scope_id.Map.is_empty v.instances)
+      then
+        Scope_id.Map.iter
+          (fun _ { copy; _ } -> guard_v ~log guard obj copy)
+          v.instances)
+
+  and guard_children : type a.
+      log:_ -> Typing_guard.t -> a C.obj -> a var -> unit =
+   fun ~log guard obj v ->
+    let add _ (Amorphvar (u, f, _)) = guard_v ~log guard (C.src obj f) u in
+    VarMap.iter add v.vlower;
+    VarMap.iter add v.vupper
+
+  let is_forwarding v = not (Scope_id.Map.is_empty v.instances)
+
+  type _ constraints =
+    | Vlower : left_only constraints
+    | Vupper : right_only constraints
+
+  let[@inline always] forward_constraints (type a l r) ~log
+      (c : (l * r) constraints) (s : Scope_id.Selector.t) (obj : a C.obj)
+      (v : a var) (mv : (a, l * r) morphvar) =
+    add_forward ~log
+      (match c with
+      | Vlower -> Vlower (obj, v, mv, s)
+      | Vupper -> Vupper (obj, v, mv, s))
+
+  let[@inline always] on_new_constraints (type a l r) ~log (obj : a C.obj)
+      (v : a var) (constraints : (l * r) constraints) ~old_map
+      (new_map : (a, l * r) morphvar VarMap.t) =
+    let forwarding = is_forwarding v and live = is_live v in
+    if forwarding || live
+    then
+      VarMap.iter
+        (fun key (Amorphvar (u, f, _) as mv : (a, l * r) morphvar) ->
+          if not (VarMap.mem key old_map)
+          then (
+            if forwarding
+            then
+              forward_constraints ~log constraints Scope_id.Selector.all obj v
+                mv;
+            if live
+            then
+              Typing_guard.Set.iter_live
+                (fun guard -> guard_v ~log guard (C.src obj f) u)
+                v.guards))
+        new_map
+
   (** Calling [update_lower ~log obj v a a_hint] assumes that
       [not (a <= v.lower)]. Arguments are not checked and used directly. They
       must satisfy the INVARIANT listed above. *)
@@ -852,7 +1062,8 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     | None -> ()
     | Some log -> log := Clower (v, v.lower, v.lower_hint) :: !log);
     v.lower <- C.join obj v.lower a;
-    v.lower_hint <- hint_biased_join obj a a_hint v.lower v.lower_hint
+    v.lower_hint <- hint_biased_join obj a a_hint v.lower v.lower_hint;
+    if is_forwarding v then add_forward ~log (Forward.Lower (obj, v, a, a_hint))
 
   (** Calling [update_upper ~log obj v a a_hint] assumes that
       [not (v.upper <= a)]. Arguments are not checked and used directly. They
@@ -863,26 +1074,29 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     | None -> ()
     | Some log -> log := Cupper (v, v.upper, v.upper_hint) :: !log);
     v.upper <- C.meet obj v.upper a;
-    v.upper_hint <- hint_biased_meet obj v.upper v.upper_hint a a_hint
+    v.upper_hint <- hint_biased_meet obj v.upper v.upper_hint a a_hint;
+    if is_forwarding v then add_forward ~log (Forward.Upper (obj, v, a, a_hint))
 
   (** Arguments are not checked and used directly. They must satisfy the
       INVARIANT listed above. *)
-  let set_vlower ~allow_rigid ~log v vlower =
+  let set_vlower ~allow_rigid ~log obj v vlower =
     if not allow_rigid
     then fatal_if_rigid "update lower variable constraints of" v;
     (match log with
     | None -> ()
     | Some log -> log := Cvlower (v, v.vlower) :: !log);
+    on_new_constraints ~log obj v Vlower ~old_map:v.vlower vlower;
     v.vlower <- vlower
 
   (** Arguments are not checked and used directly. They must satisfy the
       INVARIANT listed above. *)
-  let set_vupper ~allow_rigid ~log v vupper =
+  let set_vupper ~allow_rigid ~log obj v vupper =
     if not allow_rigid
     then fatal_if_rigid "update upper variable constraints of" v;
     (match log with
     | None -> ()
     | Some log -> log := Cvupper (v, v.vupper) :: !log);
+    on_new_constraints ~log obj v Vupper ~old_map:v.vupper vupper;
     v.vupper <- vupper
 
   (** Function used internally by copy, where [changes] maintains the cleanup
@@ -901,6 +1115,14 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     | None -> ()
     | Some log -> log := Cgencopy (v, v.gencopy) :: !log);
     v.gencopy <- copy
+
+  let set_partial ~log v partial =
+    (match log with
+    | None -> ()
+    | Some log -> log := Cpartial (v, v.partial) :: !log);
+    v.partial <- partial
+
+  let is_partial v = Option.is_some v.partial
 
   (** When called, graph must be fixed so maintain INVARIANT *)
   let set_level ~allow_rigid ~log v level =
@@ -1437,7 +1659,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     let src = C.src dst g in
     let x = Amorphvar (v, g'f, g'f_hint) in
     let key = get_key src x in
-    set_vlower ~allow_rigid ~log u (VarMap.add key x u.vlower);
+    set_vlower ~allow_rigid ~log src u (VarMap.add key x u.vlower);
     find_error
       (fun (Amorphvar (w, h, h_hint)) ->
         let gh = C.compose dst (C.disallow_left g) h in
@@ -1470,7 +1692,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     let src = C.src dst f in
     let x = Amorphvar (u, f'g, f'g_hint) in
     let key = get_key src x in
-    set_vupper ~allow_rigid ~log v (VarMap.add key x v.vupper);
+    set_vupper ~allow_rigid ~log src v (VarMap.add key x v.vupper);
     find_error
       (fun (Amorphvar (w, h, h_hint)) ->
         let fh = C.compose dst (C.disallow_right f) h in
@@ -1539,7 +1761,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       let key = get_key dst x in
       if VarMap.mem key v.vlower
       then ()
-      else set_vlower ~allow_rigid ~log v (VarMap.add key x v.vlower)
+      else set_vlower ~allow_rigid ~log dst v (VarMap.add key x v.vlower)
 
   let add_vupper_nocheck : type a b l.
       allow_rigid:bool ->
@@ -1560,7 +1782,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       let key = get_key dst x in
       if VarMap.mem key v.vupper
       then ()
-      else set_vupper ~allow_rigid ~log v (VarMap.add key x v.vupper)
+      else set_vupper ~allow_rigid ~log dst v (VarMap.add key x v.vupper)
 
   (* Proof of soundness for [add_vlower_reversed].
 
@@ -1644,7 +1866,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       push_upper_bound ~allow_rigid ~log dst v f f_hint u;
       (* We are tightening u.lower to f v.lower.
            This is sound by ARGUMENT 1 above *)
-      set_vlower ~allow_rigid ~log v (VarMap.add key x v.vlower);
+      set_vlower ~allow_rigid ~log src v (VarMap.add key x v.vlower);
       VarMap.iter
         (fun _ (Amorphvar (w, h, h_hint)) ->
           let fh = C.compose dst (C.disallow_left f) h in
@@ -1684,7 +1906,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     then ()
     else begin
       push_lower_bound ~allow_rigid ~log dst v f f_hint u;
-      set_vupper ~allow_rigid ~log v (VarMap.add key x v.vupper);
+      set_vupper ~allow_rigid ~log src v (VarMap.add key x v.vupper);
       VarMap.iter
         (fun _ (Amorphvar (w, h, h_hint)) ->
           let fh = C.compose dst (C.disallow_right f) h in
@@ -1709,8 +1931,8 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         (fun _ (Amorphvar (v, _, _)) -> v.level <= level)
         u.vlower
     in
-    set_vlower ~allow_rigid ~log u vlower_le;
-    set_vupper ~allow_rigid ~log u vupper_lt;
+    set_vlower ~allow_rigid ~log dst u vlower_le;
+    set_vupper ~allow_rigid ~log dst u vupper_lt;
     VarMap.iter
       (fun _ (Amorphvar (v, f, f_hint)) ->
         add_vupper_reversed ~allow_rigid ~log H.Pinpoint.unknown dst v u f
@@ -1725,16 +1947,55 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       information is as precise as it can get *)
     if C.le dst u.upper u.lower
     then begin
-      set_vlower ~allow_rigid ~log u VarMap.empty;
-      set_vupper ~allow_rigid ~log u VarMap.empty
+      set_vlower ~allow_rigid ~log dst u VarMap.empty;
+      set_vupper ~allow_rigid ~log dst u VarMap.empty
     end
+
+  let current_pool_later = Defined_later.Fun.create ~name:"Btype.current_pool"
+
+  let current_pool () = Defined_later.Fun.get current_pool_later ()
+
+  let pool_of_level_later = Defined_later.Fun.create ~name:"Btype.pool_of_level"
+
+  (* The pool of [level] on the path from [pool] to the initial pool. *)
+  let pool_of_level level pool =
+    Defined_later.Fun.get pool_of_level_later level pool
+
+  let add_to_pool_later =
+    Defined_later.Fun.create ~name:"Btype.add_to_mode_pool"
+
+  let add_to_pool_in obj pool v =
+    if
+      v.level < generic_level
+      && Language_extension.(is_at_least Mode_polymorphism Alpha)
+    then Defined_later.Fun.get add_to_pool_later pool (Packed_var (obj, v))
+
+  let add_to_pool obj v =
+    add_to_pool_in obj (pool_of_level v.level (current_pool ())) v
+
+  (* A partial generic that is lowered (e.g. by a suspended constraint unifying
+     it with an outer variable) is no longer generalized: its instances are
+     equated with it. *)
+  let lower_partial_v ~log obj u =
+    set_partial ~log u None;
+    if not (Scope_id.Map.is_empty u.instances)
+    then (
+      Scope_id.Map.iter
+        (fun _ { copy; _ } -> add_forward ~log (Equate (obj, u, copy)))
+        u.instances;
+      set_instances ~log u Scope_id.Map.empty)
 
   let update_level_v : type a. log:_ -> a C.obj -> int -> a var -> unit =
    fun ~log dst level u ->
     if u.level > level
     then begin
+      let partial = is_partial u in
+      if partial then lower_partial_v ~log dst u;
       set_level ~allow_rigid:true ~log u level;
-      update_level_finalize ~allow_rigid:true ~log dst level u
+      update_level_finalize ~allow_rigid:true ~log dst level u;
+      (* It goes in the pool of its new level (its old one is swept when left
+         again). *)
+      if partial then add_to_pool dst u
     end
 
   let vars = ref []
@@ -1758,23 +2019,17 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
     decr persistent_id;
     id
 
-  type packed_var = Packed_var : 'a C.obj * 'a var -> packed_var
-
   let var_level (Packed_var (_, v)) = v.level
 
   let update_level_var ~level (Packed_var (obj, v)) ~log =
     update_level_v ~log obj level v
 
-  let add_to_pool_later =
-    Defined_later.Fun.create ~name:"Btype.add_to_mode_pool"
-
-  let add_to_pool obj v =
-    if
-      v.level < generic_level
-      && Language_extension.(is_at_least Mode_polymorphism Alpha)
-    then
-      Defined_later.Fun.get add_to_pool_later ~level:v.level
-        (Packed_var (obj, v))
+  let add_instance ~log obj v ~scope ~site copy =
+    assert (not (Scope_id.Map.mem scope v.instances));
+    set_instances ~log v (Scope_id.Map.add scope { copy; site } v.instances);
+    Typing_guard.Set.iter_live
+      (fun guard -> guard_v ~log guard obj copy)
+      v.guards
 
   (* A new variable with [id], not in any pool. *)
   let create ~id ~level ~upper ~upper_hint ~lower ~lower_hint ~vlower ~vupper =
@@ -1788,7 +2043,10 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         vupper;
         id;
         gencopy = None;
-        subst = None
+        subst = None;
+        guards = Typing_guard.Set.empty;
+        partial = None;
+        instances = Scope_id.Map.empty
       }
     in
     vars := Var var :: !vars;
@@ -1839,6 +2097,25 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       right_hint : ('a, right_only) hint_raw
     }
 
+  (* Makes the variables reachable from [u] at or above [level] partial
+     generics, left in [pool], at [level]. *)
+  let rec partially_generalize_v : type a.
+      log:_ -> a C.obj -> pool:Pool.t -> level:int -> a var -> unit =
+   fun ~log obj ~pool ~level u ->
+    if level <= u.level && u.level < generic_level && not (is_partial u)
+    then (
+      (* Lowering [u] moves some of its edges to its neighbours, so visit the
+         edges it has now. *)
+      let vlower = u.vlower
+      and vupper = u.vupper in
+      update_level_v ~log obj level u;
+      set_partial ~log u (Some pool);
+      let visit _ (Amorphvar (v, f, _)) =
+        partially_generalize_v ~log (C.src obj f) ~pool ~level v
+      in
+      VarMap.iter visit vlower;
+      VarMap.iter visit vupper)
+
   (* Moves every reachable variable from [u] such that
   [current_level] < [u.level] < [generic_level] to
   [generic_level + (u.level - current_level)], preserving the exact topology
@@ -1849,15 +2126,32 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       Forall v in the reachable set of variables from u:
         v.level = generic_level + (v.level - current_level) *)
   let rec generalize_topology_v : type a.
-      log:_ -> current_level:int -> a var -> unit =
-   fun ~log ~current_level u ->
+      log:_ -> a C.obj -> current_level:int -> a var -> unit =
+   fun ~log obj ~current_level u ->
     if u.level <= current_level || u.level >= generic_level
     then ()
+    else if is_live u
+    then (
+      if
+        (* It is left in the pool being generalized (the current one). *)
+        not (is_partial u)
+      then
+        let level = current_level + 1 in
+        partially_generalize_v ~log obj
+          ~pool:(pool_of_level level (current_pool ()))
+          ~level u)
     else begin
+      if is_partial u
+      then (
+        (* Its instances that are partial generics have its guards, so their
+           pools are swept too. *)
+        set_partial ~log u None;
+        if not (Scope_id.Map.is_empty u.instances)
+        then set_instances ~log u Scope_id.Map.empty);
       let new_level = generic_level + (u.level - current_level) in
       set_level ~allow_rigid:true ~log u new_level;
-      let do_gen _ (Amorphvar (v, _f, _f_hint)) =
-        generalize_topology_v ~log ~current_level v
+      let do_gen _ (Amorphvar (v, f, _f_hint)) =
+        generalize_topology_v ~log (C.src obj f) ~current_level v
       in
       VarMap.iter do_gen u.vupper;
       VarMap.iter do_gen u.vlower
@@ -1891,7 +2185,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
   let generalize_v : type a.
       log:_ -> a C.obj -> current_level:int -> a var -> unit =
    fun ~log dst ~current_level u ->
-    generalize_topology_v ~log ~current_level u;
+    generalize_topology_v ~log dst ~current_level u;
     update_level_v ~log dst generic_level u
 
   (* generalize_structure first moves a variable to generic_level (like generalize does).
@@ -1926,16 +2220,18 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
         current_level < u.level || u.level = generic_level
       [generalize_topology_v] and [update_level] do nothing. We check it here
       to optimize away the subsequent checks *)
-    if u.level <= current_level || u.level = generic_level
+    if
+      u.level <= current_level || u.level = generic_level || is_partial u
+      || is_live u
     then ()
     else begin
       (* we optimize away vlower and vuppers if bounds are tight *)
       if C.le dst u.upper u.lower
       then begin
-        set_vlower ~allow_rigid:true ~log u VarMap.empty;
-        set_vupper ~allow_rigid:true ~log u VarMap.empty
+        set_vlower ~allow_rigid:true ~log dst u VarMap.empty;
+        set_vupper ~allow_rigid:true ~log dst u VarMap.empty
       end;
-      generalize_topology_v ~log ~current_level u;
+      generalize_topology_v ~log dst ~current_level u;
       update_level_v ~log dst generic_level u;
       let vlower_above_current =
         VarMap.filter
@@ -1963,45 +2259,35 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       end
     end
 
-  let generalize_topology (type a l r) ~current_level (a : (a, l * r) mode) ~log
-      =
+  let generalize_topology (type a l r) ~current_level (obj : a C.obj)
+      (a : (a, l * r) mode) ~log =
+    let gen _ (Amorphvar (v, f, _)) =
+      generalize_topology_v ~log (C.src obj f) ~current_level v
+    in
     match a with
-    | Amodevar (Amorphvar (v, _f, _f_hint)) ->
-      generalize_topology_v ~log ~current_level v
+    | Amodevar mv -> gen () mv
     | Amode _ -> ()
-    | Amodejoin (_, _, mvs) ->
-      VarMap.iter
-        (fun _ (Amorphvar (v, _f, _f_hint)) ->
-          generalize_topology_v ~log ~current_level v)
-        mvs
-    | Amodemeet (_, _, mvs) ->
-      VarMap.iter
-        (fun _ (Amorphvar (v, _f, _f_hint)) ->
-          generalize_topology_v ~log ~current_level v)
-        mvs
+    | Amodejoin (_, _, mvs) -> VarMap.iter gen mvs
+    | Amodemeet (_, _, mvs) -> VarMap.iter gen mvs
 
   let generalize (type a l r) ~current_level (obj : a C.obj)
       (a : (a, l * r) mode) ~log =
+    let gen _ (Amorphvar (v, f, _)) =
+      generalize_v ~log (C.src obj f) ~current_level v
+    in
     match a with
-    | Amodevar (Amorphvar (v, f, _f_hint)) ->
-      let obj = C.src obj f in
-      generalize_v ~log obj ~current_level v
+    | Amodevar mv -> gen () mv
     | Amode _ -> ()
-    | Amodejoin (_, _, mvs) ->
-      VarMap.iter
-        (fun _ (Amorphvar (v, f, _f_hint)) ->
-          let obj = C.src obj f in
-          generalize_v ~log obj ~current_level v)
-        mvs
-    | Amodemeet (_, _, mvs) ->
-      VarMap.iter
-        (fun _ (Amorphvar (v, f, _f_hint)) ->
-          let obj = C.src obj f in
-          generalize_v ~log obj ~current_level v)
-        mvs
+    | Amodejoin (_, _, mvs) -> VarMap.iter gen mvs
+    | Amodemeet (_, _, mvs) -> VarMap.iter gen mvs
 
   let generalize_var ~current_level (Packed_var (obj, v)) ~log =
     generalize_v ~log obj ~current_level v
+
+  let is_partial_var (Packed_var (_, v)) = is_partial v
+
+  let dead_partial_pool (Packed_var (_, v)) =
+    if is_live v then None else v.partial
 
   let generalize_structure (type a l r) ~current_level (obj : a C.obj)
       (a : (a, l * r) mode) ~log =
@@ -2023,7 +2309,8 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           generalize_structure_v ~log obj ~current_level v)
         mvs
 
-  let fresh_mode_copy_scope () = { saved_copies = [] }
+  let fresh_mode_copy_scope () =
+    { saved_copies = []; scope_id = Scope_id.create () }
 
   let undo_copy_change = function
     | Coptcopy (dst, update_to_level, v, copy) ->
@@ -2054,12 +2341,16 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       copy_below_level:int ->
       copy_to_level:int option ->
       cause:[`Save | `Restore | `Neither] ->
+      log:_ ->
       a C.obj ->
       a var ->
       a var =
-   fun ~copy_scope ~copy_from_level ~copy_below_level ~copy_to_level ~cause obj
-       v ->
-    let in_window = v.level >= copy_from_level && v.level < copy_below_level in
+   fun ~copy_scope ~copy_from_level ~copy_below_level ~copy_to_level ~cause ~log
+       obj v ->
+    let in_window =
+      (v.level >= copy_from_level && v.level < copy_below_level)
+      || (is_partial v && cause = `Neither && copy_from_level = generic_level)
+    in
     if cause = `Restore then assert (v.id < 0);
     if not in_window
     then v
@@ -2086,13 +2377,21 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
               ~vupper:VarMap.empty
           in
           set_optcopy ~changes:copy_scope obj ~target_level v (Some copy);
+          if is_partial v
+          then (
+            let site = current_pool () in
+            add_instance ~log obj v ~scope:copy_scope.scope_id ~site copy;
+            (* A copy of a partial generic made at the generic level (e.g. by
+               [generic_instance]) is itself a partial generic. *)
+            if Option.is_none copy_to_level
+            then set_partial ~log copy (Some (pool_of_level target_level site)));
           let vupper =
             VarMap.fold
               (fun _ (Amorphvar (u, f, f_hint)) acc ->
                 let src = C.src obj f in
                 let ucopy =
                   copy_v ~copy_scope ~copy_from_level ~copy_below_level
-                    ~copy_to_level ~cause src u
+                    ~copy_to_level ~cause ~log src u
                 in
                 let x = Amorphvar (ucopy, f, f_hint) in
                 VarMap.add (get_key obj x) x acc)
@@ -2104,7 +2403,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
                 let src = C.src obj f in
                 let ucopy =
                   copy_v ~copy_scope ~copy_from_level ~copy_below_level
-                    ~copy_to_level ~cause src u
+                    ~copy_to_level ~cause ~log src u
                 in
                 let x = Amorphvar (ucopy, f, f_hint) in
                 VarMap.add (get_key obj x) x acc)
@@ -2112,14 +2411,20 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           in
           copy.vupper <- vupper;
           copy.vlower <- vlower;
+          (* The constraints of the copy are recorded directly. *)
+          if not (Typing_guard.Set.is_empty copy.guards)
+          then
+            Typing_guard.Set.iter_live
+              (fun guard -> guard_children ~log guard obj copy)
+              copy.guards;
           set_level ~allow_rigid:true ~log:None copy target_level;
           if cause <> `Save then add_to_pool obj copy;
           copy)
       end
 
   let copy (type a l r) ~copy_scope ~copy_from_level ~copy_below_level
-      ?copy_to_level ?(cause = `Neither) (obj : a C.obj) (a : (a, l * r) mode) :
-      (a, l * r) mode =
+      ?copy_to_level ?(cause = `Neither) ~log (obj : a C.obj)
+      (a : (a, l * r) mode) : (a, l * r) mode =
     (* We never want to copy variables above [generic_level]. *)
     assert (copy_below_level <= generic_level + 1);
     Option.iter
@@ -2135,7 +2440,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
       let obj = C.src obj f in
       let vcopy =
         copy_v ~copy_scope ~copy_from_level ~copy_below_level ~copy_to_level
-          ~cause obj v
+          ~cause ~log obj v
       in
       if vcopy == v then a else Amodevar (Amorphvar (vcopy, f, f_hint))
     | Amode _ -> a
@@ -2146,7 +2451,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
             let src = C.src obj f in
             let vcopy =
               copy_v ~copy_scope ~copy_from_level ~copy_below_level
-                ~copy_to_level ~cause src v
+                ~copy_to_level ~cause ~log src v
             in
             let x = Amorphvar (vcopy, f, f_hint) in
             VarMap.add (get_key obj x) x acc)
@@ -2160,7 +2465,7 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
             let src = C.src obj f in
             let vcopy =
               copy_v ~copy_scope ~copy_from_level ~copy_below_level
-                ~copy_to_level ~cause src v
+                ~copy_to_level ~cause ~log src v
             in
             let x = Amorphvar (vcopy, f, f_hint) in
             VarMap.add (get_key obj x) x acc)
@@ -2187,6 +2492,124 @@ module Solver_mono (H : Hint) (C : Lattices_mono) = struct
           let obj = C.src obj f in
           update_level_v ~log obj level v)
         mvs
+
+  exception Forward_failure : 'a C.obj * 'a error_raw -> exn
+
+  (* The instance of [v] in [scope], made by forwarding to [at], an instance in
+     [scope] that is constrained with it. A partial generic (or generic) [v] is
+     copied alongside [at]: at its level, in the pool of its level on the path
+     from the site of [at], and as a partial generic if [at] is one. Other
+     variables are shared. *)
+  let instance_of : type a b.
+      log:_ -> scope:Scope_id.t -> at:b instance -> a C.obj -> a var -> a var =
+   fun ~log ~scope ~at obj v ->
+    if not (is_partial v || v.level = generic_level)
+    then v
+    else
+      match Scope_id.Map.find scope v.instances with
+      | { copy; _ } -> copy
+      | exception Not_found ->
+        let copy =
+          create ~id:(next_live_id ()) ~level:at.copy.level ~upper:v.upper
+            ~upper_hint:v.upper_hint ~lower:v.lower ~lower_hint:v.lower_hint
+            ~vlower:VarMap.empty ~vupper:VarMap.empty
+        in
+        add_instance ~log obj v ~scope ~site:at.site copy;
+        let pool = pool_of_level copy.level at.site in
+        if is_partial at.copy then set_partial ~log copy (Some pool);
+        add_to_pool_in obj pool copy;
+        let selector = Scope_id.Selector.scope scope in
+        VarMap.iter
+          (fun _ mv -> add_forward ~log (Vlower (obj, v, mv, selector)))
+          v.vlower;
+        VarMap.iter
+          (fun _ mv -> add_forward ~log (Vupper (obj, v, mv, selector)))
+          v.vupper;
+        copy
+
+  let id_morphvar v = Amorphvar (v, C.id, Comp_hint.Morph_hint.Id)
+
+  let fail_mvmv obj = function
+    | Ok () -> ()
+    | Error (left, left_hint, right, right_hint) ->
+      raise (Forward_failure (obj, { left; left_hint; right; right_hint }))
+
+  let forward_one ~pp ~log : Forward.t -> unit = function
+    | Forward.Lower (obj, u, a, a_hint) ->
+      Scope_id.Map.iter
+        (fun _ { copy; _ } ->
+          match
+            submode_cmv ~allow_rigid:false ~log pp obj a a_hint
+              (id_morphvar copy)
+          with
+          | Ok () -> ()
+          | Error (right, right_hint) ->
+            raise
+              (Forward_failure
+                 (obj, { left = a; left_hint = a_hint; right; right_hint })))
+        u.instances
+    | Forward.Upper (obj, u, a, a_hint) ->
+      Scope_id.Map.iter
+        (fun _ { copy; _ } ->
+          match
+            submode_mvc ~allow_rigid:false ~log pp obj (id_morphvar copy) a
+              a_hint
+          with
+          | Ok () -> ()
+          | Error (left, left_hint) ->
+            raise
+              (Forward_failure
+                 (obj, { left; left_hint; right = a; right_hint = a_hint })))
+        u.instances
+    | Forward.Vlower (obj, u, Amorphvar (w, f, f_hint), selector) ->
+      Scope_id.Selector.iter
+        (fun scope ({ copy; _ } as at) ->
+          let w = instance_of ~log ~scope ~at (C.src obj f) w in
+          fail_mvmv obj
+            (submode_mvmv ~allow_rigid:false ~log pp obj
+               (Amorphvar (w, f, f_hint))
+               (id_morphvar copy)))
+        selector u.instances
+    | Forward.Vupper (obj, u, Amorphvar (w, f, f_hint), selector) ->
+      Scope_id.Selector.iter
+        (fun scope ({ copy; _ } as at) ->
+          let w = instance_of ~log ~scope ~at (C.src obj f) w in
+          fail_mvmv obj
+            (submode_mvmv ~allow_rigid:false ~log pp obj (id_morphvar copy)
+               (Amorphvar (w, f, f_hint))))
+        selector u.instances
+    | Forward.Equate (obj, u, copy) ->
+      fail_mvmv obj
+        (submode_mvmv ~allow_rigid:false ~log pp obj (id_morphvar u)
+           (id_morphvar copy));
+      fail_mvmv obj
+        (submode_mvmv ~allow_rigid:false ~log pp obj (id_morphvar copy)
+           (id_morphvar u))
+
+  let flush_forwards ~pp ~log =
+    Misc.try_finally
+      ~exceptionally:(fun () -> Forward.discard ())
+      (fun () ->
+        let rec loop () =
+          match Forward.take () with
+          | None -> ()
+          | Some forward ->
+            forward_one ~pp ~log forward;
+            loop ()
+        in
+        loop ())
+
+  let guard (type a l r) ~log guard (obj : a C.obj) (m : (a, l * r) mode) =
+    if Typing_guard.is_live guard
+    then
+      let guard_mv _ (Amorphvar (v, f, _)) =
+        guard_v ~log guard (C.src obj f) v
+      in
+      match m with
+      | Amode _ -> ()
+      | Amodevar mv -> guard_mv () mv
+      | Amodejoin (_, _, mvs) -> VarMap.iter guard_mv mvs
+      | Amodemeet (_, _, mvs) -> VarMap.iter guard_mv mvs
 
   let submode (type a r l) (pp : H.Pinpoint.t) (obj : a C.obj)
       (a : (a, allowed * r) mode) (b : (a, l * allowed) mode) ~log =

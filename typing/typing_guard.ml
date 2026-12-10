@@ -34,8 +34,11 @@ end = struct
     if t = 1 then released else t - 1
 end
 
+module Var = Defined_later.Type.Make ()
+
 type t =
   { mutable state : State.t;
+    mutable vars : Var.t list;  (** The variables that [t] guards. *)
     stamp : int  (** See [With_backtracking.Stamp]. *)
   }
 
@@ -49,10 +52,10 @@ end
 include With_backtracking.Make (Change)
 
 (* Never mutated, so never logged. *)
-let none = { state = State.released; stamp = -1 }
+let none = { state = State.released; vars = []; stamp = -1 }
 
 let create () =
-  { state = State.fresh; stamp = With_backtracking.Stamp.fresh () }
+  { state = State.fresh; vars = []; stamp = With_backtracking.Stamp.fresh () }
 
 let[@inline] set_state t state =
   if With_backtracking.Stamp.needs_log t.stamp then log (State (t, t.state));
@@ -60,9 +63,19 @@ let[@inline] set_state t state =
 
 let is_live t = State.is_live t.state
 
+let release_var_later = Defined_later.Fun.create ~name:"Btype.release_var"
+
+let release_var v = Defined_later.Fun.get release_var_later v
+
+let add_var t v = if is_live t then t.vars <- v :: t.vars
+
 let acquire t = if not (t == none) then set_state t (State.acquire t.state)
 
-let release t = if not (t == none) then set_state t (State.release t.state)
+let release t =
+  if not (t == none)
+  then (
+    set_state t (State.release t.state);
+    if not (is_live t) then List.iter release_var t.vars)
 
 module Set = struct
   type guard = t

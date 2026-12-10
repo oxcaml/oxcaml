@@ -19,3 +19,17 @@ module Fun : sig
       Raises a fatal error if [t] is not yet defined. *)
   val get : ('a -> 'b) t -> 'a -> 'b
 end
+
+(** Types defined later *)
+module Type : sig
+  module type S = sig
+    type t
+
+    (** [define_exn ()] defines [t] as ['a]. Use it at one type only.
+
+        Raises a fatal error if [t] is already defined. *)
+    val define_exn : unit -> (t, 'a) Stdlib.Type.eq
+  end
+
+  module Make () : S
+end

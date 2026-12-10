@@ -316,8 +316,18 @@ module type Solver_mono = sig
   (** A variable, of any object. *)
   type packed_var
 
-  (** [Btype.add_to_mode_pool] *)
-  val add_to_pool_later : (packed_var -> level:int -> unit) Defined_later.Fun.t
+  (** [Btype.pool]. *)
+  type pool
+
+  (** [Btype.current_pool]. *)
+  val current_pool_later : (unit -> pool) Defined_later.Fun.t
+
+  (** [Btype.pool_of_level level pool]: the pool of [level] on the path from
+      [pool] to the initial pool. *)
+  val pool_of_level_later : (int -> pool -> pool) Defined_later.Fun.t
+
+  (** Adds a variable to a pool, like [Btype.add_to_mode_pool]. *)
+  val add_to_pool_later : (pool -> packed_var -> unit) Defined_later.Fun.t
 
   val var_level : packed_var -> int
 
@@ -328,13 +338,20 @@ module type Solver_mono = sig
   (** Moves a variable [u] whose level is above [current_level] and below
       [generic_level] to [generic_level + i], where [i] is the difference
       between [u.level] and [current_level] (the same is then done to all of
-      [u]'s children) *)
+      [u]'s children).
+
+      Live variables are only partially generalized (see {!section:partial}). *)
   val generalize_topology :
-    current_level:int -> ('a, 'l * 'r) mode -> log:changes ref option -> unit
+    current_level:int ->
+    'a obj ->
+    ('a, 'l * 'r) mode ->
+    log:changes ref option ->
+    unit
 
   (** Generalizes a variable whose level is above [current_level], by putting
       its level to [generic_level], and all its children above [current_level]
-      to [generic_level + i] for some nonzero [i]. *)
+      to [generic_level + i] for some nonzero [i]. As [generalize_topology],
+      live variables are only partially generalized. *)
   val generalize :
     current_level:int ->
     'a obj ->
@@ -352,15 +369,70 @@ module type Solver_mono = sig
     log:changes ref option ->
     unit
 
-  (** [generalize_var ~current_level v] generalizes [v], whose level is above
-      [current_level], as [generalize]. *)
-  val generalize_var :
-    current_level:int -> packed_var -> log:changes ref option -> unit
-
   (** Resets the counter used to allocate the (negative) ids of persistent
       copies of mode variables. Mirrors [Subst.reset_additional_action_id] for
       types, and is called at the start of every cmi save. *)
   val reset_persistent_id : unit -> unit
+
+  (** {2:partial Partial generalization}
+
+      A guard (see [Typing_guard]) is the lifetime of a suspended constraint,
+      that may update some variables after they are generalized. A variable is
+      guarded by the guards that may update it: guards propagate eagerly (like
+      levels) along the constraints recorded in the variables, along which
+      updates propagate.
+
+      A variable is live while one of its guards has not been released.
+      Generalization does not generalize the live variables it reaches: they
+      become {e partial generics}, left in the pool being generalized (which
+      thus contains only live variables once it is closed, see [Btype]). Once a
+      partial generic is no longer live, its pool is swept (see
+      [Btype.release_var]), which generalizes it.
+
+      Instantiation copies a partial generic like a generic variable, and
+      records the copy as an instance, which has the guards of the original (so
+      is live while it is). Changes to a partial generic (its bounds, and the
+      constraints with other variables) are forwarded to its instances, by
+      [flush_forwards]. A copy made by forwarding is made alongside the
+      instance: at its level, in the pool of that level on the path from the
+      pool the instance was made in (which may be closed by then), and as a
+      partial generic if the instance is one. A partial generic that is lowered
+      (e.g. by a suspended constraint unifying it with an outer variable) is no
+      longer generalized, so its instances are equated with it. *)
+
+  (** [generalize_var ~current_level v] generalizes [v], whose level is above
+      [current_level], as [generalize]: if it is live, it is only partially
+      generalized, and should be kept in the pool being generalized. *)
+  val generalize_var :
+    current_level:int -> packed_var -> log:changes ref option -> unit
+
+  (** The variables recorded by guards (see [Typing_guard.add_var]). *)
+  val guarded_var : (Typing_guard.Var.t, packed_var) Stdlib.Type.eq
+
+  (** Whether a variable is a partial generic. *)
+  val is_partial_var : packed_var -> bool
+
+  (** The pool of a partial generic that is no longer live, to be swept. *)
+  val dead_partial_pool : packed_var -> pool option
+
+  (** Guards the variables of a mode with a guard. *)
+  val guard :
+    log:changes ref option ->
+    Typing_guard.t ->
+    'a obj ->
+    ('a, 'l * 'r) mode ->
+    unit
+
+  (** Raised by [flush_forwards] if a forwarded change cannot be made. *)
+  exception Forward_failure : 'a obj * 'a error_raw -> exn
+
+  (** Forwards the pending changes to partial generics to their instances. Must
+      be called after mutating operations (with the same log). [pinpoint] is
+      that of the operation, as the forwarded changes are its effects on the
+      instances.
+
+      @raise Forward_failure *)
+  val flush_forwards : pp:pinpoint -> log:changes ref option -> unit
 
   (** If the variable has not yet been copied within the same [copy_scope],
       [copy] copies all reachable variables whose level lies within the window
@@ -376,6 +448,7 @@ module type Solver_mono = sig
     copy_below_level:int ->
     ?copy_to_level:int ->
     ?cause:[`Save | `Restore | `Neither] ->
+    log:changes ref option ->
     'a obj ->
     ('a, 'l * 'r) mode ->
     ('a, 'l * 'r) mode
@@ -641,10 +714,14 @@ module type Hint = sig
 end
 
 module type S = sig
+  (** [Btype.pool] *)
+  module Pool : Defined_later.Type.S
+
   (** Solver that supports lattices with monotone morphisms between them. *)
   module Solver_mono (Hint : Hint) (C : Lattices_mono) :
     Solver_mono
-      with type ('a, 'b, 'd) morph := ('a, 'b, 'd) C.morph
+      with type pool := Pool.t
+       and type ('a, 'b, 'd) morph := ('a, 'b, 'd) C.morph
        and type 'a obj := 'a C.obj
        and type pinpoint := Hint.Pinpoint.t
        and type 'd hint_morph := 'd Hint.Morph.t
