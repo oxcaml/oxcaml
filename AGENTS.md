@@ -41,6 +41,8 @@ make -s test-one DIR=test-dir               # Run all tests in testsuite/tests/t
 make -s promote-one TEST=test-dir/path.ml   # Update expected test output
 make -s test                                # Run all tests in testsuite/tests
 make -s runtest                             # Run the Dune-based tests (OxCaml-specific)
+make -s runtest runtest_targets=@oxcaml/tests/foo/runtest  # ... in one directory
+make -s promote                             # Accept new output of Dune-based tests
 make -s ci                                  # Run the full suite, including runtest and test
 ```
 
@@ -73,6 +75,8 @@ Merlin (`external/merlin/`) vendors the compiler's frontend. Any frontend change
 - Avoid `assert false` and other unreachable code
 - Rebuild the project often while using the LSP using `make -s boot-compiler`. When
   you don't rebuild, the LSP may give you stale information from a previous build
+- PRs are squash-merged, so individual commits in a PR don't need to build or have
+  polished messages. Only the branch tip must pass CI.
 
 ## Important Notes
 
