@@ -59,7 +59,6 @@ type token =
   | METAOCAML_BRACKET_CLOSE
   | MATCH
   | LPAREN
-  | LOCAL
   | LIDENT of (string)
   | LETOP of (string)
   | LET
@@ -110,7 +109,6 @@ type token =
   | GREATERRBRACE
   | GREATERDOT
   | GREATER
-  | GLOBAL
   | FUNCTOR
   | FUNCTION
   | FUN
@@ -269,7 +267,6 @@ module MenhirInterpreter : sig
     | T_METAOCAML_BRACKET_CLOSE : unit terminal
     | T_MATCH : unit terminal
     | T_LPAREN : unit terminal
-    | T_LOCAL : unit terminal
     | T_LIDENT : (string) terminal
     | T_LETOP : (string) terminal
     | T_LET : unit terminal
@@ -320,7 +317,6 @@ module MenhirInterpreter : sig
     | T_GREATERRBRACE : unit terminal
     | T_GREATERDOT : unit terminal
     | T_GREATER : unit terminal
-    | T_GLOBAL : unit terminal
     | T_FUNCTOR : unit terminal
     | T_FUNCTION : unit terminal
     | T_FUN : unit terminal
@@ -514,7 +510,6 @@ module MenhirInterpreter : sig
     | N_nonempty_type_kind : (Parsetree.type_kind * Asttypes.private_flag * Parsetree.core_type option) nonterminal
     | N_nonempty_list_raw_string_ : (string list) nonterminal
     | N_nonempty_list_newtype_ : ((string Location.loc * Parsetree.jkind_annotation option) list) nonterminal
-    | N_nonempty_list_mode_legacy_ : (Parsetree.modes) nonterminal
     | N_nonempty_list_mode_const_ : (string Location.loc list) nonterminal
     | N_nonempty_list_mode_ : (Parsetree.modes) nonterminal
     | N_nonempty_list_modality_ : (Parsetree.modalities) nonterminal
@@ -523,7 +518,6 @@ module MenhirInterpreter : sig
     | N_newtype : (string Location.loc * Parsetree.jkind_annotation option) nonterminal
     | N_name_tag : (string) nonterminal
     | N_mutable_virtual_flags : (Asttypes.mutable_flag * Asttypes.virtual_flag) nonterminal
-    | N_mutable_or_global_flag : (Asttypes.mutable_flag * Parsetree.modality Location.loc list) nonterminal
     | N_mutable_flag : (Asttypes.mutable_flag) nonterminal
     | N_mty_longident : (Longident.t) nonterminal
     | N_module_type_subst : (Parsetree.module_type_declaration * string Location.loc option) nonterminal

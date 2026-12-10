@@ -492,11 +492,6 @@ let () = Lexer.is_keyword_ref := is_keyword
 
 let find_keyword lexbuf name default =
   match Hashtbl.find keyword_table name with
-<<<<<<< Merlin:cpascaru.remove-local_-entirely
-  | Some LOCAL when not !Clflags.legacy_mode_syntax ->
-      fail lexbuf Removed_legacy_local
-  | Some GLOBAL when not !Clflags.legacy_mode_syntax ->
-      fail lexbuf Removed_legacy_global
   | Some x -> return x
   | None -> fail lexbuf (Unknown_keyword name)
   | exception Not_found -> return default
@@ -504,19 +499,6 @@ let find_keyword lexbuf name default =
 let find_keyword state lexbuf ~name ~default =
   try return @@ Hashtbl.find state.keywords name
   with Not_found -> find_keyword lexbuf name default
-||||||| Compiler:last-imported
-  | Some LOCAL when not !Clflags.legacy_mode_syntax ->
-      error lexbuf Removed_legacy_local
-  | Some GLOBAL when not !Clflags.legacy_mode_syntax ->
-      error lexbuf Removed_legacy_global
-  | Some x -> x
-  | None -> error lexbuf (Unknown_keyword name)
-  | exception Not_found -> LIDENT name
-=======
-  | Some x -> x
-  | None -> error lexbuf (Unknown_keyword name)
-  | exception Not_found -> LIDENT name
->>>>>>> Compiler:HEAD
 
 let check_label_name lexbuf name =
   if is_keyword name
