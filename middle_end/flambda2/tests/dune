@@ -11,8 +11,13 @@
  (action
   (diff meet_test.expected meet_test.output)))
 
-(executable
- (name meet_test)
+(rule
+ (alias runtest)
+ (action
+  (run ./kind_test.exe)))
+
+(executables
+ (names meet_test kind_test)
  (modes native)
  (instrumentation (backend bisect_ppx))
  (libraries
