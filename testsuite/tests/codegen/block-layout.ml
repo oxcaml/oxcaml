@@ -2,6 +2,7 @@
  flags += " -cfg-block-layout -dcfg-invariants";
  only-default-codegen;
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

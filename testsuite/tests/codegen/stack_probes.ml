@@ -1,6 +1,7 @@
 (* TEST
  flags += " -O3";
  only-default-codegen;
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 
