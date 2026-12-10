@@ -4722,6 +4722,7 @@ module Report = struct
     | Class -> Some (print_article_noun Consonant "class")
     | Object -> Some (print_article_noun Vowel "object")
     | Loop -> Some (print_article_noun Consonant "loop")
+    | Probe -> Some (print_article_noun Consonant "probe")
     | Letop -> Some (print_article_noun Consonant "letop")
     | Cases_result ->
       Some
