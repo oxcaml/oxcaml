@@ -4,7 +4,7 @@ Entry point: 0
   v1 = code(v3, v2, v4){1 ()} [export:camlDirect_call_closure_a__g_0_2_code] [hint:(value,value)->int never_inline]
   v6 = set_of_closures{fun@0/2 = v1}
   v7 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__g_1", v6) 
-  v8 = code(v9, v10){2 ()} [hint:(int)->int always_inline]
+  v8 = code(v9, v10){2 ()} [export:camlDirect_call_closure_a__f_1_3_code] [hint:(int)->int always_inline]
   v13 = set_of_closures{fun@0/1 = v8}
   v14 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__f_2", v13) 
   v15 = imm{tag=0; 0 = v13}
@@ -34,7 +34,7 @@ Entry point: 0
   v21 = imm{tag=248; 0 = v17; 1 = v19}
   v22 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__Wrong_result_5", v21) 
   v23 = code(v24, v25){2 ()} [hint:(int)->int never_inline]
-  v28 = code(v29, v30){3 ()} [hint:(int)->int never_inline]
+  v28 = code(v29, v30){3 ()} [export:camlDirect_call_closure__with_closure_3_6_code] [hint:(int)->int never_inline]
   v39 = set_of_closures{fun@0/1 = v28}
   v40 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__with_closure_6", v39) 
   v42 = CONST{10}

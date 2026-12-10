@@ -129,8 +129,7 @@ let explicit_closure_code_var ~res slot (jsir_slot : Jsir.function_slot)
     && To_jsir_env.closures_cannot_be_applied code_metadata
   then
     (* The reaper changed this code's calling convention, so indirect calls
-       cannot happen; direct calls (including cross-unit ones, see
-       [To_jsir.is_called_as_code]) call the code directly. *)
+       cannot happen. *)
     let res, code_var =
       To_jsir_result.invalid_code_var res ~arity:jsir_slot.arity
     in
@@ -154,16 +153,9 @@ let explicit_closure_code ~env ~res slot (jsir_slot : Jsir.function_slot)
     code_var, res
   | Code_id { code_id; only_full_applications } ->
     let ({ code_var; arity = _; loc = _ } : To_jsir_result.code), res =
-      To_jsir_env.get_code_exn env ~res code_id
+      To_jsir_env.get_or_declare_code_exn env ~res code_id
     in
     let code_metadata = To_jsir_env.code_metadata_exn env code_id in
-    (* A unit inlining this body will allocate this set of closures itself, so
-       export [code_id]. *)
-    let res =
-      if To_jsir_env.in_exported_code env
-      then To_jsir_result.export_code res code_id
-      else res
-    in
     explicit_closure_code_var ~res slot jsir_slot ~code_id ~code_var
       ~code_metadata ~only_full_applications
 
@@ -266,7 +258,7 @@ let explicit_closure_symbol_locs ~env ~res ~closure_symbols soc =
       | Deleted _ -> locs, res
       | Code_id { code_id; only_full_applications = _ } -> (
         let ({ loc; code_var = _; arity = _ } : To_jsir_result.code), res =
-          To_jsir_env.get_code_exn env ~res code_id
+          To_jsir_env.get_or_declare_code_exn env ~res code_id
         in
         match loc with
         | None -> locs, res

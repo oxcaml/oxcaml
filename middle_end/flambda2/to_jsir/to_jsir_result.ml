@@ -55,15 +55,12 @@ type t =
         (** The symbols of this unit that other compilation units may refer to,
             with the variables holding their values (before the resolution of
             [var_aliases]), most recent first. *)
-    codes : code Code_id.Map.t;
-        (** Code variables declared so far; external ones are bound to
-            [External_code] in [entry_prelude]. *)
+    codes : code Code_id.Map.t;  (** Code variables declared so far. *)
     undefined_codes : Code_id.Set.t;
         (** Code IDs of this unit declared in [codes] but not yet defined. *)
-    exported_codes : Code_id.Set.t;
     invalid_codes : Jsir.Var.t Numbers.Int.Map.t;
         (** Code variables for code that fails when called, bound in
-            [entry_prelude], by arity (see [invalid_code_var]). *)
+            [entry_prelude], by arity. *)
     var_aliases : Jsir.Var.t Jsir.Var.Map.t;
         (** A mapping of variables created ahead of their definition to their
             materialised variables. *)
@@ -97,7 +94,6 @@ let create ~reachable_names =
     symbol_exports = [];
     codes = Code_id.Map.empty;
     undefined_codes = Code_id.Set.empty;
-    exported_codes = Code_id.Set.empty;
     invalid_codes = Numbers.Int.Map.empty;
     var_aliases = Jsir.Var.Map.empty;
     call_events = None;
@@ -428,15 +424,10 @@ let external_symbol_var t symbol =
 
 let code_name code_id = Linkage_name.to_string (Code_id.linkage_name code_id)
 
-let is_code_reachable t code_id =
-  Name_occurrences.mem_code_id t.reachable_names code_id
-
-let export_code t code_id =
-  if
-    Current_unit.is_current (Code_id.get_compilation_unit code_id)
-    && is_code_reachable t code_id
-  then { t with exported_codes = Code_id.Set.add code_id t.exported_codes }
-  else t
+let code_export t code_id =
+  if Name_occurrences.mem_code_id t.reachable_names code_id
+  then Some (code_name code_id)
+  else None
 
 let find_code t code_id = Code_id.Map.find_opt code_id t.codes
 
@@ -494,48 +485,6 @@ let invalid_code_var t ~arity =
     ( { t with invalid_codes = Numbers.Int.Map.add arity var t.invalid_codes },
       var )
 
-let exported_code_names ~codes ~exported_codes =
-  Code_id.Set.fold
-    (fun code_id export_names ->
-      match Code_id.Map.find_opt code_id codes with
-      | Some { code_var; arity = _; loc = _ } ->
-        Jsir.Var.Map.add code_var (code_name code_id) export_names
-      | None ->
-        Misc.fatal_errorf "The exported code ID %a is not declared"
-          Code_id.print code_id)
-    exported_codes Jsir.Var.Map.empty
-
-let set_code_export ~export_names (instr : Jsir.instr) : Jsir.instr =
-  match instr with
-  | Let (var, Code code) -> (
-    match Jsir.Var.Map.find_opt var export_names with
-    | Some _ as export -> Let (var, Code { code with export })
-    | None -> instr)
-  | Let
-      ( _,
-        ( Apply _ | Block _ | Field _ | Closure _ | Constant _ | Prim _
-        | Special _ | External_code _ | Set_of_closures _
-        | Project_function_slot _ | Project_value_slot _ | Apply_code _ ) )
-  | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ ->
-    instr
-
-(* Patch [export] on [Code] instructions once the full unit has been translated
-   and [exported_codes] is complete. *)
-let export_codes (program : Jsir.program) ~codes ~exported_codes =
-  if Code_id.Set.is_empty exported_codes
-  then program
-  else
-    let export_names = exported_code_names ~codes ~exported_codes in
-    let blocks =
-      Jsir.Addr.Map.map
-        (fun (block : Jsir.block) ->
-          { block with
-            body = List.map (set_code_export ~export_names) block.body
-          })
-        program.blocks
-    in
-    { program with blocks }
-
 type program =
   { program : Jsir.program;
     imported_compilation_units : Compilation_unit.Set.t;
@@ -552,9 +501,8 @@ let to_program_exn
       entry_prelude;
       external_symbols;
       symbol_exports;
-      codes;
+      codes = _;
       undefined_codes;
-      exported_codes;
       invalid_codes = _;
       var_aliases;
       call_events = _;
@@ -590,7 +538,6 @@ let to_program_exn
   in
   let resolve = Jsir_subst.from_map (resolve_var_aliases var_aliases) in
   let program = Jsir_subst.Excluding_Binders.program resolve program in
-  let program = export_codes program ~codes ~exported_codes in
   (* Predefined exceptions come from the runtime, not from a unit that could be
      linked. *)
   let symbol_imports =
