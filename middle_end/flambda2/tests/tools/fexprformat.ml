@@ -77,6 +77,7 @@ let speclist =
        with --inplace.\n" ) ]
 
 let () =
+  Flambda2_ui.Flambda_features.set_machine_width Sixty_four;
   Clflags.canonical_ids := true;
   Arg.parse speclist anon_fun usage_msg;
   if !in_place && !check

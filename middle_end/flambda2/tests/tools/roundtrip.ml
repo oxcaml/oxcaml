@@ -24,6 +24,7 @@ let dump_text filename =
       loop ())
 
 let () =
+  Flambda2_ui.Flambda_features.set_machine_width Sixty_four;
   try
     let file = Sys.argv.(1) in
     let unit_info = Parse_flambda.make_unit_info ~filename:file in

@@ -61,11 +61,9 @@ val these_tagged_immediates0 : Target_ocaml_int.Set.t -> Type_grammar.t
 
 val these_tagged_immediates : Target_ocaml_int.Set.t -> Type_grammar.t
 
-val any_tagged_bool :
-  machine_width:Target_system.Machine_width.t -> Type_grammar.t
+val any_tagged_bool : unit -> Type_grammar.t
 
-val any_naked_bool :
-  machine_width:Target_system.Machine_width.t -> Type_grammar.t
+val any_naked_bool : unit -> Type_grammar.t
 
 val this_boxed_float32 :
   Numeric_types.Float32_by_bit_pattern.t ->
@@ -129,13 +127,9 @@ val any_block : Type_grammar.t
 
 (* Note this is only for blocks (variants, tuples, etc), not arrays! *)
 val blocks_with_these_tags :
-  machine_width:Target_system.Machine_width.t ->
-  Tag.Set.t ->
-  Alloc_mode.For_types.t ->
-  Type_grammar.t Or_unknown.t
+  Tag.Set.t -> Alloc_mode.For_types.t -> Type_grammar.t Or_unknown.t
 
 val immutable_block :
-  machine_width:Target_system.Machine_width.t ->
   is_unique:bool ->
   Tag.t ->
   shape:Flambda_kind.Block_shape.t ->
@@ -144,7 +138,6 @@ val immutable_block :
   Type_grammar.t
 
 val immutable_block_with_size_at_least :
-  machine_width:Target_system.Machine_width.t ->
   tag:Tag.t Or_unknown.t ->
   n:Target_ocaml_int.t ->
   shape:Flambda_kind.Block_shape.t ->
@@ -152,7 +145,6 @@ val immutable_block_with_size_at_least :
   Type_grammar.t
 
 val variant :
-  machine_width:Target_system.Machine_width.t ->
   const_ctors:Type_grammar.t ->
   non_const_ctors:
     (Flambda_kind.Block_shape.t * Type_grammar.t list) Tag.Scannable.Map.t ->
@@ -215,13 +207,9 @@ val arity_of_list : Type_grammar.t list -> [`Unarized] Flambda_arity.t
 
 val unknown_with_subkind :
   ?alloc_mode:Alloc_mode.For_types.t ->
-  machine_width:Target_system.Machine_width.t ->
   Flambda_kind.With_subkind.t ->
   Type_grammar.t
 
 (** For each of the kinds in an arity, create an "unknown" type. *)
 val unknown_types_from_arity :
-  ?alloc_mode:Alloc_mode.For_types.t ->
-  machine_width:Target_system.Machine_width.t ->
-  _ Flambda_arity.t ->
-  Type_grammar.t list
+  ?alloc_mode:Alloc_mode.For_types.t -> _ Flambda_arity.t -> Type_grammar.t list

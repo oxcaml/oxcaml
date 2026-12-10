@@ -24,8 +24,6 @@ type n_way_join_type =
 
 val joined_env : t -> env_id -> Typing_env.t
 
-val machine_width : t -> Target_system.Machine_width.t
-
 val import_type : t -> Type_grammar.t -> t
 
 val n_way_join_simples :

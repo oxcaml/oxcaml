@@ -60,12 +60,11 @@ let flush_cmm_helpers_state res =
    it will already be included in the list of GC roots; otherwise it does not
    *have* to be a root. *)
 
-let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
-    ~reachable_names flambda_unit =
+let unit0 ~offsets ~all_code ~reachable_names flambda_unit =
   (* If someone wants to add 32-bit support in the future there will be a
      (merged) PR on oxcaml/oxcaml which can be used as a guide:
      https://github.com/oxcaml/oxcaml/pull/685 *)
-  (match machine_width with
+  (match Flambda_features.machine_width () with
   | Sixty_four -> ()
   | Thirty_two | Thirty_two_no_gc_tag_bit ->
     Misc.fatal_error
@@ -115,7 +114,7 @@ let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
   (* CR mshinwell: This should at least be given a source file location. *)
   let dbg = Debuginfo.none in
   let body =
-    let unit_value = C.targetint ~dbg (Targetint_32_64.one Sixty_four) in
+    let unit_value = C.targetint ~dbg (Targetint_32_64.one ()) in
     C.create_ccatch ~rec_flag:false ~body
       ~handlers:
         [ C.handler ~dbg return_cont
@@ -146,6 +145,6 @@ let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
   let gc_root_data = C.gc_root_table gc_roots in
   (gc_root_data :: data_items) @ cmm_helpers_data @ functions @ [entry]
 
-let unit ~machine_width ~offsets ~all_code ~reachable_names flambda_unit =
+let unit ~offsets ~all_code ~reachable_names flambda_unit =
   Profile.record_call "flambda_to_cmm" (fun () ->
-      unit0 ~machine_width ~offsets ~all_code ~reachable_names flambda_unit)
+      unit0 ~offsets ~all_code ~reachable_names flambda_unit)

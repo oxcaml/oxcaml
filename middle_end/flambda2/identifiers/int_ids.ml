@@ -420,32 +420,25 @@ module Const = struct
 
   let naked_mask i = create (Naked_mask i)
 
-  let const_true machine_width =
-    tagged_immediate (Target_ocaml_int.bool_true machine_width)
+  let const_true () = tagged_immediate (Target_ocaml_int.bool_true ())
 
-  let const_false machine_width =
-    tagged_immediate (Target_ocaml_int.bool_false machine_width)
+  let const_false () = tagged_immediate (Target_ocaml_int.bool_false ())
 
-  let untagged_const_true machine_width =
-    naked_immediate (Target_ocaml_int.bool_true machine_width)
+  let untagged_const_true () = naked_immediate (Target_ocaml_int.bool_true ())
 
-  let untagged_const_false machine_width =
-    naked_immediate (Target_ocaml_int.bool_false machine_width)
+  let untagged_const_false () = naked_immediate (Target_ocaml_int.bool_false ())
 
-  let untagged_const_zero machine_width =
-    naked_immediate (Target_ocaml_int.zero machine_width)
+  let untagged_const_zero () = naked_immediate (Target_ocaml_int.zero ())
 
   let untagged_const_int i = naked_immediate i
 
   let const_int i = tagged_immediate i
 
-  let const_zero machine_width =
-    tagged_immediate (Target_ocaml_int.zero machine_width)
+  let const_zero () = tagged_immediate (Target_ocaml_int.zero ())
 
-  let const_one machine_width =
-    tagged_immediate (Target_ocaml_int.one machine_width)
+  let const_one () = tagged_immediate (Target_ocaml_int.one ())
 
-  let const_unit machine_width = const_zero machine_width
+  let const_unit () = const_zero ()
 
   let const_null = create Null
 

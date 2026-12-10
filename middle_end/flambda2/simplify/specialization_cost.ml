@@ -101,7 +101,6 @@ let rec repeat n acc ~f = if n <= 0 then acc else repeat (n - 1) (f acc) ~f
 
 let cost_metrics typing_env ~switch ~join_analysis ~specialized ~generic
     (cost : cost) =
-  let machine_width = Typing_env.machine_width typing_env in
   (* If there is exactly 1 "generic" call site, then that call site is the same
      as a specialized one. *)
   let n_specialized = Apply_cont_rewrite_id.Set.cardinal specialized in
@@ -119,7 +118,7 @@ let cost_metrics typing_env ~switch ~join_analysis ~specialized ~generic
       let code_size =
         List.fold_left
           (fun acc (_, primitive) ->
-            Code_size.( + ) acc (Code_size.prim ~machine_width primitive))
+            Code_size.( + ) acc (Code_size.prim primitive))
           (Code_size.switch switch) cost.primitives
       in
       Cost_metrics.from_size (Code_size.( - ) Code_size.zero code_size)
@@ -168,9 +167,7 @@ let cost_metrics typing_env ~switch ~join_analysis ~specialized ~generic
         in
         let metrics =
           repeat stays metrics
-            ~f:
-              (Cost_metrics.notify_added
-                 ~code_size:(Code_size.prim ~machine_width prim))
+            ~f:(Cost_metrics.notify_added ~code_size:(Code_size.prim prim))
         in
         metrics)
       metrics cost.primitives

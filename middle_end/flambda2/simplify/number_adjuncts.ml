@@ -58,11 +58,11 @@ module type Num_common = sig
 
   val cross_product : Set.t -> Set.t -> Pair.Set.t
 
-  val zero : Target_system.Machine_width.t -> t
+  val zero : unit -> t
 
-  val one : Target_system.Machine_width.t -> t
+  val one : unit -> t
 
-  val minus_one : Target_system.Machine_width.t -> t
+  val minus_one : unit -> t
 
   val add : t -> t -> t
 
@@ -76,7 +76,7 @@ module type Num_common = sig
 
   val to_const : t -> Reg_width_const.t
 
-  val to_immediate : t -> Target_system.Machine_width.t -> Target_ocaml_int.t
+  val to_immediate : t -> Target_ocaml_int.t
 
   val to_naked_float32 : t -> Numeric_types.Float32_by_bit_pattern.t
 
@@ -90,8 +90,7 @@ module type Num_common = sig
 
   val to_naked_int64 : t -> Numeric_types.Int64.t
 
-  val to_naked_nativeint :
-    t -> Target_system.Machine_width.t -> Targetint_32_64.t
+  val to_naked_nativeint : t -> Targetint_32_64.t
 end
 
 module type Number_kind_common = sig
@@ -198,17 +197,11 @@ module For_tagged_immediates : Int_number_kind = struct
   module Num = struct
     include Target_ocaml_int
 
-    let zero machine_width = Target_ocaml_int.zero machine_width
-
-    let one machine_width = Target_ocaml_int.one machine_width
-
-    let minus_one machine_width = Target_ocaml_int.minus_one machine_width
-
-    let not_ t = xor t (minus_one (machine_width t))
+    let not_ t = xor t (minus_one ())
 
     (* Shift functions inherit correct signature from Target_ocaml_int *)
 
-    let strictly_negative t = t < Target_ocaml_int.zero (machine_width t)
+    let strictly_negative t = t < Target_ocaml_int.zero ()
 
     let compare_unsigned t1 t2 =
       compare_unsigned_generic t1 t2 ~compare ~strictly_negative
@@ -216,7 +209,7 @@ module For_tagged_immediates : Int_number_kind = struct
     let checked_div ~f t1 t2 =
       assert (
         Target_system.Machine_width.equal (machine_width t1) (machine_width t2));
-      if Target_ocaml_int.equal t2 (Target_ocaml_int.zero (machine_width t1))
+      if Target_ocaml_int.equal t2 (Target_ocaml_int.zero ())
       then None
       else Some (f t1 t2)
 
@@ -236,20 +229,17 @@ module For_tagged_immediates : Int_number_kind = struct
       | Sixty_four -> 64
 
     let shift_left t shift =
-      with_shift shift
-        (Target_ocaml_int.zero (machine_width t))
+      with_shift shift (Target_ocaml_int.zero ())
         (fun shift_int -> Target_ocaml_int.shift_left t shift_int)
         ~integer_bit_width:(integer_bit_width t)
 
     let shift_right t shift =
-      with_shift shift
-        (Target_ocaml_int.zero (machine_width t))
+      with_shift shift (Target_ocaml_int.zero ())
         (fun shift_int -> Target_ocaml_int.shift_right t shift_int)
         ~integer_bit_width:(integer_bit_width t)
 
     let shift_right_logical t shift =
-      with_shift shift
-        (Target_ocaml_int.zero (machine_width t))
+      with_shift shift (Target_ocaml_int.zero ())
         (fun shift_int -> Target_ocaml_int.shift_right_logical t shift_int)
         ~integer_bit_width:(integer_bit_width t)
 
@@ -258,7 +248,7 @@ module For_tagged_immediates : Int_number_kind = struct
 
     let to_const t = Reg_width_const.tagged_immediate t
 
-    let to_immediate t _machine_width = t
+    let to_immediate t = t
 
     let to_naked_float32 t =
       Float32_by_bit_pattern.of_int64 (Target_ocaml_int.to_int64 t)
@@ -274,8 +264,7 @@ module For_tagged_immediates : Int_number_kind = struct
 
     let to_naked_int64 t = Target_ocaml_int.to_int64 t
 
-    let to_naked_nativeint t machine_width =
-      Target_ocaml_int.to_targetint machine_width t
+    let to_naked_nativeint t = Target_ocaml_int.to_targetint t
   end
 
   let standard_int_or_float_kind : K.Standard_int_or_float.t = Tagged_immediate
@@ -296,15 +285,9 @@ module For_naked_immediates : Int_number_kind = struct
   module Num = struct
     include Target_ocaml_int
 
-    let zero machine_width = Target_ocaml_int.zero machine_width
+    let not_ t = xor t (minus_one ())
 
-    let one machine_width = Target_ocaml_int.one machine_width
-
-    let minus_one machine_width = Target_ocaml_int.minus_one machine_width
-
-    let not_ t = xor t (minus_one (machine_width t))
-
-    let strictly_negative t = t < Target_ocaml_int.zero (machine_width t)
+    let strictly_negative t = t < Target_ocaml_int.zero ()
 
     let compare_unsigned t1 t2 =
       compare_unsigned_generic t1 t2 ~compare ~strictly_negative
@@ -312,7 +295,7 @@ module For_naked_immediates : Int_number_kind = struct
     let checked_div ~f t1 t2 =
       assert (
         Target_system.Machine_width.equal (machine_width t1) (machine_width t2));
-      if Target_ocaml_int.equal t2 (Target_ocaml_int.zero (machine_width t1))
+      if Target_ocaml_int.equal t2 (Target_ocaml_int.zero ())
       then None
       else Some (f t1 t2)
 
@@ -331,23 +314,17 @@ module For_naked_immediates : Int_number_kind = struct
       | Sixty_four -> 63
 
     let shift_left t shift =
-      let machine_width = Target_ocaml_int.machine_width t in
-      with_shift shift
-        (Target_ocaml_int.zero machine_width)
+      with_shift shift (Target_ocaml_int.zero ())
         (fun shift -> shift_left t shift)
         ~integer_bit_width:(integer_bit_width t)
 
     let shift_right t shift =
-      let machine_width = Target_ocaml_int.machine_width t in
-      with_shift shift
-        (Target_ocaml_int.zero machine_width)
+      with_shift shift (Target_ocaml_int.zero ())
         (fun shift -> shift_right t shift)
         ~integer_bit_width:(integer_bit_width t)
 
     let shift_right_logical t shift =
-      let machine_width = Target_ocaml_int.machine_width t in
-      with_shift shift
-        (Target_ocaml_int.zero machine_width)
+      with_shift shift (Target_ocaml_int.zero ())
         (fun shift -> shift_right_logical t shift)
         ~integer_bit_width:(integer_bit_width t)
 
@@ -356,7 +333,7 @@ module For_naked_immediates : Int_number_kind = struct
 
     let to_const t = Reg_width_const.naked_immediate t
 
-    let to_immediate t _machine_width = t
+    let to_immediate t = t
 
     let to_naked_float32 t =
       Float32_by_bit_pattern.of_int64 (Target_ocaml_int.to_int64 t)
@@ -372,8 +349,7 @@ module For_naked_immediates : Int_number_kind = struct
 
     let to_naked_int64 = Target_ocaml_int.to_int64
 
-    let to_naked_nativeint t machine_width =
-      Target_ocaml_int.to_targetint machine_width t
+    let to_naked_nativeint t = Target_ocaml_int.to_targetint t
   end
 
   let standard_int_or_float_kind : K.Standard_int_or_float.t = Naked_immediate
@@ -394,11 +370,11 @@ module For_float32s : Boxable_number_kind = struct
   module Num = struct
     include Float32_by_bit_pattern
 
-    let zero _machine_width = Float32_by_bit_pattern.zero
+    let zero () = Float32_by_bit_pattern.zero
 
-    let one _machine_width = Float32_by_bit_pattern.one
+    let one () = Float32_by_bit_pattern.one
 
-    let minus_one _machine_width = Float32_by_bit_pattern.minus_one
+    let minus_one () = Float32_by_bit_pattern.minus_one
 
     let add = IEEE_semantics.add
 
@@ -412,8 +388,7 @@ module For_float32s : Boxable_number_kind = struct
 
     let to_const t = Reg_width_const.naked_float32 t
 
-    let to_immediate t machine_width =
-      Target_ocaml_int.of_float machine_width (to_float t)
+    let to_immediate t = Target_ocaml_int.of_float (to_float t)
 
     let to_naked_float32 t = t
 
@@ -427,8 +402,7 @@ module For_float32s : Boxable_number_kind = struct
 
     let to_naked_int64 t = Int64.of_float (to_float t)
 
-    let to_naked_nativeint t machine_width =
-      Targetint_32_64.of_float machine_width (to_float t)
+    let to_naked_nativeint t = Targetint_32_64.of_float (to_float t)
   end
 
   let standard_int_or_float_kind : K.Standard_int_or_float.t = Naked_float32
@@ -455,11 +429,11 @@ module For_floats : Boxable_number_kind = struct
   module Num = struct
     include Float_by_bit_pattern
 
-    let zero _machine_width = Float_by_bit_pattern.zero
+    let zero () = Float_by_bit_pattern.zero
 
-    let one _machine_width = Float_by_bit_pattern.one
+    let one () = Float_by_bit_pattern.one
 
-    let minus_one _machine_width = Float_by_bit_pattern.minus_one
+    let minus_one () = Float_by_bit_pattern.minus_one
 
     let add = IEEE_semantics.add
 
@@ -473,8 +447,7 @@ module For_floats : Boxable_number_kind = struct
 
     let to_const t = Reg_width_const.naked_float t
 
-    let to_immediate t machine_width =
-      (Target_ocaml_int.of_float machine_width) (to_float t)
+    let to_immediate t = Target_ocaml_int.of_float (to_float t)
 
     let to_naked_float32 t = Float32_by_bit_pattern.create (to_float t)
 
@@ -488,8 +461,7 @@ module For_floats : Boxable_number_kind = struct
 
     let to_naked_int64 t = Int64.of_float (to_float t)
 
-    let to_naked_nativeint t machine_width =
-      Targetint_32_64.of_float machine_width (to_float t)
+    let to_naked_nativeint t = Targetint_32_64.of_float (to_float t)
   end
 
   let standard_int_or_float_kind : K.Standard_int_or_float.t = Naked_float
@@ -521,11 +493,11 @@ module For_int8s : Int_number_kind = struct
     let compare_unsigned t1 t2 =
       compare_unsigned_generic t1 t2 ~compare ~strictly_negative
 
-    let zero _machine_width = Int8.zero
+    let zero () = Int8.zero
 
-    let one _machine_width = Int8.one
+    let one () = Int8.one
 
-    let minus_one _machine_width = Int8.of_int (-1)
+    let minus_one () = Int8.of_int (-1)
 
     let neg x = of_int (Int.neg (to_int x))
 
@@ -594,8 +566,7 @@ module For_int8s : Int_number_kind = struct
 
     let to_const t = Reg_width_const.naked_int8 t
 
-    let to_immediate t machine_width =
-      Target_ocaml_int.of_int machine_width (to_int t)
+    let to_immediate t = Target_ocaml_int.of_int (to_int t)
 
     let to_naked_float32 t =
       Float32_by_bit_pattern.of_int64 (Int64.of_int (to_int t))
@@ -610,8 +581,7 @@ module For_int8s : Int_number_kind = struct
 
     let to_naked_int64 t = Int64.of_int (to_int t)
 
-    let to_naked_nativeint t machine_width =
-      Targetint_32_64.of_int machine_width (to_int t)
+    let to_naked_nativeint t = Targetint_32_64.of_int (to_int t)
 
     module Pair = struct
       type nonrec t = t * t
@@ -647,11 +617,11 @@ module For_int16s : Int_number_kind = struct
     let compare_unsigned t1 t2 =
       compare_unsigned_generic t1 t2 ~compare ~strictly_negative
 
-    let zero _machine_width = Int16.zero
+    let zero () = Int16.zero
 
-    let one _machine_width = Int16.one
+    let one () = Int16.one
 
-    let minus_one _machine_width = Int16.of_int (-1)
+    let minus_one () = Int16.of_int (-1)
 
     let neg x = of_int (Int.neg (to_int x))
 
@@ -720,8 +690,7 @@ module For_int16s : Int_number_kind = struct
 
     let to_const t = Reg_width_const.naked_int16 t
 
-    let to_immediate t machine_width =
-      Target_ocaml_int.of_int machine_width (to_int t)
+    let to_immediate t = Target_ocaml_int.of_int (to_int t)
 
     let to_naked_float32 t =
       Float32_by_bit_pattern.of_int64 (Int64.of_int (to_int t))
@@ -736,8 +705,7 @@ module For_int16s : Int_number_kind = struct
 
     let to_naked_int64 t = Int64.of_int (to_int t)
 
-    let to_naked_nativeint t machine_width =
-      Targetint_32_64.of_int machine_width (to_int t)
+    let to_naked_nativeint t = Targetint_32_64.of_int (to_int t)
 
     module Pair = struct
       type nonrec t = t * t
@@ -777,11 +745,11 @@ module For_int32s : Boxable_int_number_kind = struct
     let compare_unsigned t1 t2 =
       compare_unsigned_generic t1 t2 ~compare ~strictly_negative
 
-    let zero _machine_width = Int32.zero
+    let zero () = Int32.zero
 
-    let one _machine_width = Int32.one
+    let one () = Int32.one
 
-    let minus_one _machine_width = Int32.minus_one
+    let minus_one () = Int32.minus_one
 
     let xor = logxor
 
@@ -819,7 +787,7 @@ module For_int32s : Boxable_int_number_kind = struct
 
     let to_const t = Reg_width_const.naked_int32 t
 
-    let to_immediate t machine_width = Target_ocaml_int.of_int32 machine_width t
+    let to_immediate t = Target_ocaml_int.of_int32 t
 
     let to_naked_float32 t = Float32_by_bit_pattern.of_int64 (Int64.of_int32 t)
 
@@ -833,8 +801,7 @@ module For_int32s : Boxable_int_number_kind = struct
 
     let to_naked_int64 t = Int64.of_int32 t
 
-    let to_naked_nativeint t machine_width =
-      Targetint_32_64.of_int32 machine_width t
+    let to_naked_nativeint t = Targetint_32_64.of_int32 t
   end
 
   let standard_int_or_float_kind : K.Standard_int_or_float.t = Naked_int32
@@ -868,11 +835,11 @@ module For_int64s : Boxable_int_number_kind = struct
     let compare_unsigned t1 t2 =
       compare_unsigned_generic t1 t2 ~compare ~strictly_negative
 
-    let zero _machine_width = Int64.zero
+    let zero () = Int64.zero
 
-    let one _machine_width = Int64.one
+    let one () = Int64.one
 
-    let minus_one _machine_width = Int64.minus_one
+    let minus_one () = Int64.minus_one
 
     let xor = logxor
 
@@ -910,7 +877,7 @@ module For_int64s : Boxable_int_number_kind = struct
 
     let to_const t = Reg_width_const.naked_int64 t
 
-    let to_immediate t machine_width = Target_ocaml_int.of_int64 machine_width t
+    let to_immediate t = Target_ocaml_int.of_int64 t
 
     let to_naked_float32 t = Float32_by_bit_pattern.of_int64 t
 
@@ -924,8 +891,7 @@ module For_int64s : Boxable_int_number_kind = struct
 
     let to_naked_int64 t = t
 
-    let to_naked_nativeint t machine_width =
-      Targetint_32_64.of_int64 machine_width t
+    let to_naked_nativeint t = Targetint_32_64.of_int64 t
   end
 
   let standard_int_or_float_kind : K.Standard_int_or_float.t = Naked_int64
@@ -954,9 +920,7 @@ module For_nativeints : Boxable_int_number_kind = struct
   module Num = struct
     include Targetint_32_64
 
-    let strictly_negative t =
-      let zero_val = zero_like t in
-      compare t zero_val < 0
+    let strictly_negative t = compare t (zero ()) < 0
 
     let compare_unsigned t1 t2 =
       compare_unsigned_generic t1 t2 ~compare ~strictly_negative
@@ -970,7 +934,7 @@ module For_nativeints : Boxable_int_number_kind = struct
     let not_ = lognot
 
     let checked_div ~f t1 t2 =
-      if equal t2 (zero_like t1) then None else Some (f t1 t2)
+      if equal t2 (zero ()) then None else Some (f t1 t2)
 
     let div = checked_div ~f:div
 
@@ -983,24 +947,23 @@ module For_nativeints : Boxable_int_number_kind = struct
     let integer_bit_width t = match repr t with Int32 _ -> 32 | Int64 _ -> 64
 
     let shift_left t shift =
-      with_shift shift (zero_like t)
+      with_shift shift (zero ())
         (fun shift -> shift_left t shift)
         ~integer_bit_width:(integer_bit_width t)
 
     let shift_right t shift =
-      with_shift shift (zero_like t)
+      with_shift shift (zero ())
         (fun shift -> shift_right t shift)
         ~integer_bit_width:(integer_bit_width t)
 
     let shift_right_logical t shift =
-      with_shift shift (zero_like t)
+      with_shift shift (zero ())
         (fun shift -> shift_right_logical t shift)
         ~integer_bit_width:(integer_bit_width t)
 
     let to_const t = Reg_width_const.naked_nativeint t
 
-    let to_immediate t machine_width =
-      Target_ocaml_int.of_targetint machine_width t
+    let to_immediate t = Target_ocaml_int.of_targetint t
 
     let to_naked_float32 t =
       Float32_by_bit_pattern.of_int64 (Targetint_32_64.to_int64 t)
@@ -1016,7 +979,7 @@ module For_nativeints : Boxable_int_number_kind = struct
 
     let to_naked_int64 t = Targetint_32_64.to_int64 t
 
-    let to_naked_nativeint t _machine_width = t
+    let to_naked_nativeint t = t
   end
 
   let standard_int_or_float_kind : K.Standard_int_or_float.t = Naked_nativeint

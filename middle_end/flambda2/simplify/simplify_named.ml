@@ -72,7 +72,6 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
     Simplified_named.Simplified (Or_invalid.Ok result)
   in
   let invalid = Simplified_named.Simplified Or_invalid.Invalid in
-  let machine_width = DE.machine_width (DA.denv dacc) in
   match named with
   | Simple simple ->
     let bound_var = Bound_pattern.must_be_singleton bound_pattern in
@@ -81,9 +80,8 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
     let dacc = DA.add_variable dacc bound_var ty in
     let defining_expr =
       if simple == new_simple
-      then Simplified_named.create ~machine_width named
-      else
-        Simplified_named.create ~machine_width (Named.create_simple new_simple)
+      then Simplified_named.create named
+      else Simplified_named.create (Named.create_simple new_simple)
     in
     ok
       (Simplify_named_result.create dacc
@@ -117,8 +115,7 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
         (Simplify_named_result.create dacc
            (Keep_binding
               { let_bound = bound_pattern;
-                simplified_defining_expr =
-                  Simplified_named.create ~machine_width defining_expr;
+                simplified_defining_expr = Simplified_named.create defining_expr;
                 original_defining_expr = Some named
               }))
     else
@@ -233,13 +230,10 @@ let simplify_named0 dacc (bound_pattern : Bound_pattern.t) (named : Named.t)
     in
     let ty = T.this_rec_info new_rec_info_expr in
     let dacc = DA.add_variable dacc bound_var ty in
-    let machine_width = DE.machine_width (DA.denv dacc) in
     let defining_expr =
       if rec_info_expr == new_rec_info_expr
-      then Simplified_named.create ~machine_width named
-      else
-        Simplified_named.create ~machine_width
-          (Named.create_rec_info new_rec_info_expr)
+      then Simplified_named.create named
+      else Simplified_named.create (Named.create_rec_info new_rec_info_expr)
     in
     ok
       (Simplify_named_result.create dacc

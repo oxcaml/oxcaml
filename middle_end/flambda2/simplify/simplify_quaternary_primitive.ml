@@ -61,10 +61,7 @@ let simplify_atomic_compare_and_set offset_units
            desired ))
       dbg
   in
-  let dacc =
-    DA.add_variable dacc result_var
-      (T.any_tagged_bool ~machine_width:(DE.machine_width (DA.denv dacc)))
-  in
+  let dacc = DA.add_variable dacc result_var (T.any_tagged_bool ()) in
   SPR.create new_term ~try_reify:false dacc
 
 let simplify_atomic_compare_exchange offset_units

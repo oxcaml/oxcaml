@@ -44,11 +44,7 @@ module Relation : sig
 
   val get_tag : t
 
-  val of_const :
-    machine_width:Target_system.Machine_width.t ->
-    t ->
-    Reg_width_const.t ->
-    Target_ocaml_int.t Or_bottom.t
+  val of_const : t -> Reg_width_const.t -> Target_ocaml_int.t Or_bottom.t
 
   type descr =
     | Is_null
@@ -365,11 +361,9 @@ val boxed_float32_alias_to :
 
 val boxed_float_alias_to : naked_float:Variable.t -> Alloc_mode.For_types.t -> t
 
-val tagged_int8_alias_to :
-  naked_int8:Variable.t -> machine_width:Target_system.Machine_width.t -> t
+val tagged_int8_alias_to : naked_int8:Variable.t -> t
 
-val tagged_int16_alias_to :
-  naked_int16:Variable.t -> machine_width:Target_system.Machine_width.t -> t
+val tagged_int16_alias_to : naked_int16:Variable.t -> t
 
 val boxed_int32_alias_to : naked_int32:Variable.t -> Alloc_mode.For_types.t -> t
 
@@ -396,10 +390,10 @@ val box_float32 : t -> Alloc_mode.For_types.t -> t
 val box_float : t -> Alloc_mode.For_types.t -> t
 
 (** This function checks the kind of its argument. *)
-val tag_int8 : t -> machine_width:Target_system.Machine_width.t -> t
+val tag_int8 : t -> t
 
 (** This function checks the kind of its argument. *)
-val tag_int16 : t -> machine_width:Target_system.Machine_width.t -> t
+val tag_int16 : t -> t
 
 (** This function checks the kind of its argument. *)
 val box_int32 : t -> Alloc_mode.For_types.t -> t
@@ -427,13 +421,11 @@ val tagged_immediate_alias_to : naked_immediate:Variable.t -> t
 (** This function checks the kind of its argument. *)
 val tag_immediate : t -> t
 
-val is_int_for_scrutinee :
-  machine_width:Target_system.Machine_width.t -> scrutinee:Simple.t -> t
+val is_int_for_scrutinee : scrutinee:Simple.t -> t
 
 val get_tag_for_block : block:Simple.t -> t
 
-val is_null :
-  machine_width:Target_system.Machine_width.t -> scrutinee:Simple.t -> t
+val is_null : scrutinee:Simple.t -> t
 
 val create_variant :
   is_unique:bool ->
@@ -467,7 +459,6 @@ val immutable_array :
   element_kind:Flambda_kind.With_subkind.t Or_unknown_or_bottom.t ->
   fields:t list ->
   Alloc_mode.For_types.t ->
-  machine_width:Target_system.Machine_width.t ->
   t
 
 module Product : sig
@@ -571,7 +562,6 @@ module Row_like_for_blocks : sig
     | Closed of Tag.t
 
   val create :
-    machine_width:Target_system.Machine_width.t ->
     shape:Flambda_kind.Block_shape.t ->
     field_tys:flambda_type list ->
     open_or_closed ->
@@ -579,13 +569,11 @@ module Row_like_for_blocks : sig
     t
 
   val create_blocks_with_these_tags :
-    machine_width:Target_system.Machine_width.t ->
     Flambda_kind.Block_shape.t Or_unknown.t Tag.Map.t ->
     Alloc_mode.For_types.t ->
     t
 
   val create_exactly_multiple :
-    machine_width:Target_system.Machine_width.t ->
     shape_and_field_tys_by_tag:
       (Flambda_kind.Block_shape.t * flambda_type list) Or_unknown.t Tag.Map.t ->
     Alloc_mode.For_types.t ->
@@ -600,7 +588,6 @@ module Row_like_for_blocks : sig
   val all_tags : t -> Tag.Set.t Or_unknown.t
 
   val all_tags_and_sizes :
-    machine_width:Target_system.Machine_width.t ->
     t ->
     (Target_ocaml_int.t * Flambda_kind.Block_shape.t) Tag.Map.t Or_unknown.t
 

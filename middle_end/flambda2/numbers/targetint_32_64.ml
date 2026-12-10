@@ -106,31 +106,28 @@ let print ppf t =
   | Int64 x -> Format.fprintf ppf "%Ld" x
 
 (* Creation functions *)
-let zero machine_width =
-  match machine_width with
+let zero () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 Int32.zero
   | MW.Sixty_four -> Int64 Int64.zero
 
-let zero_like t =
-  match t with Int32 _ -> Int32 Int32.zero | Int64 _ -> Int64 Int64.zero
-
-let one machine_width =
-  match machine_width with
+let one () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 Int32.one
   | MW.Sixty_four -> Int64 Int64.one
 
-let minus_one machine_width =
-  match machine_width with
+let minus_one () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 Int32.minus_one
   | MW.Sixty_four -> Int64 Int64.minus_one
 
-let max_int machine_width =
-  match machine_width with
+let max_int () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 Int32.max_int
   | MW.Sixty_four -> Int64 Int64.max_int
 
-let min_int machine_width =
-  match machine_width with
+let min_int () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 Int32.min_int
   | MW.Sixty_four -> Int64 Int64.min_int
 
@@ -291,43 +288,43 @@ let max t1 t2 =
       t1 print t2
 
 (* Conversion functions *)
-let of_int machine_width n =
-  match machine_width with
+let of_int n =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int32.of_int n)
   | MW.Sixty_four -> Int64 (Int64.of_int n)
 
-let of_int_exn machine_width n =
-  match machine_width with
+let of_int_exn n =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int32.of_int_exn n)
   | MW.Sixty_four -> Int64 (Int64.of_int_exn n)
 
 let to_int t =
   match t with Int32 x -> Int32.to_int x | Int64 x -> Int64.to_int x
 
-let of_int32 machine_width x =
-  match machine_width with
+let of_int32 x =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 x
   | MW.Sixty_four -> Int64 (Int64.of_int32 x)
 
 let to_int32 t = match t with Int32 x -> x | Int64 x -> Int64.to_int32 x
 
-let of_int64 machine_width x =
-  match machine_width with
+let of_int64 x =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int64.to_int32 x)
   | MW.Sixty_four -> Int64 x
 
 let to_int64 t = match t with Int32 x -> Int32.to_int64 x | Int64 x -> x
 
-let of_float machine_width f =
-  match machine_width with
+let of_float f =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int32.of_float f)
   | MW.Sixty_four -> Int64 (Int64.of_float f)
 
 let to_float t =
   match t with Int32 x -> Int32.to_float x | Int64 x -> Int64.to_float x
 
-let of_string machine_width s =
-  match machine_width with
+let of_string s =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int32.of_string s)
   | MW.Sixty_four -> Int64 (Int64.of_string s)
 
@@ -377,9 +374,9 @@ let cross_product set1 set2 =
       Set.fold (fun elt2 result -> Pair.Set.add (elt1, elt2) result) set2 result)
     set1 Pair.Set.empty
 
-let to_int_checked machine_width t =
+let to_int_checked t =
   let i = to_int t in
-  let t' = of_int machine_width i in
+  let t' = of_int i in
   if not (equal t t')
   then
     Misc.fatal_errorf "Cannot translate Targetint_32_64 %a to an OCaml integer"

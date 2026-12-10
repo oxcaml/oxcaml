@@ -98,7 +98,7 @@ module Int32_base = struct
 
   let to_int64 = Int64.of_int32
 
-  let to_targetint machine_width t = Targetint_32_64.of_int32 machine_width t
+  let to_targetint t = Targetint_32_64.of_int32 t
 
   let neg = Int32.neg
 
@@ -217,7 +217,7 @@ module Int64_base = struct
 
   let to_int64 t = t
 
-  let to_targetint machine_width t = Targetint_32_64.of_int64 machine_width t
+  let to_targetint t = Targetint_32_64.of_int64 t
 
   let neg = Int64.neg
 
@@ -292,54 +292,53 @@ let hash = function
   | Int32 x -> Hashtbl.hash x
   | Int63 x -> Int63.hash x
 
-let zero machine_width =
-  match machine_width with
+let zero () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 Int31.zero
   | MW.Thirty_two_no_gc_tag_bit -> Int32 0l
   | MW.Sixty_four -> Int63 Int63.zero
 
-let one machine_width =
-  match machine_width with
+let one () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 Int31.one
   | MW.Thirty_two_no_gc_tag_bit -> Int32 1l
   | MW.Sixty_four -> Int63 Int63.one
 
-let minus_one machine_width =
-  match machine_width with
+let minus_one () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 Int31.minus_one
   | MW.Thirty_two_no_gc_tag_bit -> Int32 (-1l)
   | MW.Sixty_four -> Int63 Int63.minus_one
 
-let ten machine_width =
-  match machine_width with
+let ten () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 Int31.ten
   | MW.Thirty_two_no_gc_tag_bit -> Int32 10l
   | MW.Sixty_four -> Int63 Int63.ten
 
-let hex_ff machine_width =
-  match machine_width with
+let hex_ff () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 Int31.hex_ff
   | MW.Thirty_two_no_gc_tag_bit -> Int32 0xffl
   | MW.Sixty_four -> Int63 Int63.hex_ff
 
-let min_value machine_width =
-  match machine_width with
+let min_value () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 Int31.min_value
   | MW.Thirty_two_no_gc_tag_bit -> Int32 Int32.min_int
   | MW.Sixty_four -> Int63 Int63.min_value
 
-let max_value machine_width =
-  match machine_width with
+let max_value () =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 Int31.max_value
   | MW.Thirty_two_no_gc_tag_bit -> Int32 Int32.max_int
   | MW.Sixty_four -> Int63 Int63.max_value
 
-let bool_true machine_width = one machine_width
+let bool_true () = one ()
 
-let bool_false machine_width = zero machine_width
+let bool_false () = zero ()
 
-let bool machine_width b =
-  if b then bool_true machine_width else bool_false machine_width
+let bool b = if b then bool_true () else bool_false ()
 
 let ( <= ) t1 t2 = compare t1 t2 <= 0
 
@@ -352,34 +351,34 @@ let bottom_byte_to_int = function
   | Int32 x -> Int32.to_int (Int32.logand x 0xffl)
   | Int63 x -> Int63.bottom_byte_to_int x
 
-let of_char machine_width c =
-  match machine_width with
+let of_char c =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 (Int31.of_char c)
   | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int32.of_int (Char.code c))
   | MW.Sixty_four -> Int63 (Int63.of_char c)
 
-let of_int machine_width i =
-  match machine_width with
+let of_int i =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 (Int31.of_int i)
   | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int32.of_int i)
   | MW.Sixty_four -> Int63 (Int63.of_int i)
 
-let of_int_option machine_width i = Some (of_int machine_width i)
+let of_int_option i = Some (of_int i)
 
-let of_int32 machine_width i =
-  match machine_width with
+let of_int32 i =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 (Int31.of_int32 i)
   | MW.Thirty_two_no_gc_tag_bit -> Int32 i
   | MW.Sixty_four -> Int63 (Int63.of_int32 i)
 
-let of_int64 machine_width i =
-  match machine_width with
+let of_int64 i =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 (Int31.of_int64 i)
   | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int64.to_int32 i)
   | MW.Sixty_four -> Int63 (Int63.of_int64 i)
 
-let of_float machine_width f =
-  match machine_width with
+let of_float f =
+  match Flambda_features.machine_width () with
   | MW.Thirty_two -> Int31 (Int31.of_float f)
   | MW.Thirty_two_no_gc_tag_bit -> Int32 (Int32.of_float f)
   | MW.Sixty_four -> Int63 (Int63.of_float f)
@@ -420,8 +419,8 @@ let to_int_exn t =
   | None ->
     Misc.fatal_errorf "Target_ocaml_int.to_int_exn: %a out of range" print t
 
-let of_targetint machine_width t =
-  match machine_width, Targetint_32_64.repr t with
+let of_targetint t =
+  match Flambda_features.machine_width (), Targetint_32_64.repr t with
   | MW.Thirty_two, Targetint_32_64.Int32 x -> Int31 (Int31.of_int32 x)
   | MW.Thirty_two_no_gc_tag_bit, Targetint_32_64.Int32 x -> Int32 x
   | MW.Sixty_four, Targetint_32_64.Int64 x -> Int63 (Int63.of_int64 x)
@@ -431,14 +430,11 @@ let of_targetint machine_width t =
     Misc.fatal_errorf
       "Target_ocaml_int.of_targetint: incompatible machine width and targetint"
 
-let to_targetint machine_width t =
-  match machine_width, t with
-  | MW.Thirty_two, Int31 x ->
-    Targetint_32_64.of_int32 MW.Thirty_two (Int31.to_int32 x)
-  | MW.Thirty_two_no_gc_tag_bit, Int32 x ->
-    Targetint_32_64.of_int32 MW.Thirty_two_no_gc_tag_bit x
-  | MW.Sixty_four, Int63 x ->
-    Targetint_32_64.of_int64 MW.Sixty_four (Int63.to_int64 x)
+let to_targetint t =
+  match Flambda_features.machine_width (), t with
+  | MW.Thirty_two, Int31 x -> Targetint_32_64.of_int32 (Int31.to_int32 x)
+  | MW.Thirty_two_no_gc_tag_bit, Int32 x -> Targetint_32_64.of_int32 x
+  | MW.Sixty_four, Int63 x -> Targetint_32_64.of_int64 (Int63.to_int64 x)
   | MW.Thirty_two, (Int32 _ | Int63 _)
   | MW.Thirty_two_no_gc_tag_bit, (Int31 _ | Int63 _)
   | MW.Sixty_four, (Int31 _ | Int32 _) ->
@@ -584,19 +580,17 @@ let max t1 t2 = if Stdlib.( < ) (compare t1 t2) 0 then t2 else t1
 let min t1 t2 = if Stdlib.( < ) (compare t1 t2) 0 then t1 else t2
 
 let get_least_significant_16_bits_then_byte_swap t =
-  let mw = machine_width t in
-  let least_significant_byte = and_ t (hex_ff mw) in
+  let least_significant_byte = and_ t (hex_ff ()) in
   let second_to_least_significant_byte =
-    shift_right_logical (and_ t (of_int mw 0xff00)) 8
+    shift_right_logical (and_ t (of_int 0xff00)) 8
   in
   or_ second_to_least_significant_byte (shift_left least_significant_byte 8)
 
-let is_non_negative t = t >= zero (machine_width t)
+let is_non_negative t = t >= zero ()
 
-let of_int8 machine_width i = of_int machine_width (Numeric_types.Int8.to_int i)
+let of_int8 i = of_int (Numeric_types.Int8.to_int i)
 
-let of_int16 machine_width i =
-  of_int machine_width (Numeric_types.Int16.to_int i)
+let of_int16 i = of_int (Numeric_types.Int16.to_int i)
 
 module Self = struct
   type nonrec t = t
@@ -612,11 +606,9 @@ end
 
 include Container_types.Make (Self)
 
-let all_bools machine_width =
-  Set.of_list [bool_true machine_width; bool_false machine_width]
+let all_bools () = Set.of_list [bool_true (); bool_false ()]
 
-let zero_one_and_minus_one machine_width =
-  Set.of_list [zero machine_width; one machine_width; minus_one machine_width]
+let zero_one_and_minus_one () = Set.of_list [zero (); one (); minus_one ()]
 
 module Pair = struct
   type nonrec t = t * t

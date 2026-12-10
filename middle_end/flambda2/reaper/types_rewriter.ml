@@ -442,8 +442,8 @@ module Rewriter = struct
     | Only_called_with_known_arity
     | Any_call
 
-  let rec patterns_for_unboxed_fields ~machine_width
-      ~patterns_for_function_slots db ~var fields unboxed_fields unboxed_block =
+  let rec patterns_for_unboxed_fields ~patterns_for_function_slots db ~var
+      fields unboxed_fields unboxed_block =
     let open Flambda2_types.Rewriter in
     let combined =
       Field.Map.merge
@@ -517,9 +517,8 @@ module Rewriter = struct
                    ~follow_known_arity_calls:true db usages)
             in
             let vars, patterns =
-              patterns_for_unboxed_fields ~machine_width
-                ~patterns_for_function_slots:None db ~var fields unboxed_fields
-                field_source
+              patterns_for_unboxed_fields ~patterns_for_function_slots:None db
+                ~var fields unboxed_fields field_source
             in
             Unboxed_fields.Unboxed vars, patterns))
     in
@@ -588,9 +587,7 @@ module Rewriter = struct
             let vars, pat = for_one_use field use in
             acc := Field.Map.add field vars !acc;
             pats
-              := Pattern.block_field
-                   (Target_ocaml_int.of_int machine_width i)
-                   kind pat
+              := Pattern.block_field (Target_ocaml_int.of_int i) kind pat
                  :: !pats)
         fields;
       !acc, Pattern.block !pats
@@ -1253,9 +1250,7 @@ module Rewriter = struct
               Function_slot.Map.find current_function_slot set_of_closures
             in
             let bound, pat =
-              patterns_for_unboxed_fields
-                ~machine_width:(Typing_env.machine_width typing_env)
-                ~patterns_for_function_slots db
+              patterns_for_unboxed_fields ~patterns_for_function_slots db
                 ~var:(fun
                     _ (field_source : PTA.single_field_source) field_use ->
                   let metadata =
@@ -1404,9 +1399,8 @@ let rewrite_result_types context ~old_typing_env ~my_closure:func_my_closure
                ~follow_known_arity_calls:true db usages)
         in
         let bound, pat =
-          Rewriter.patterns_for_unboxed_fields
-            ~machine_width:(Typing_env.machine_width old_typing_env)
-            ~patterns_for_function_slots:None db
+          Rewriter.patterns_for_unboxed_fields ~patterns_for_function_slots:None
+            db
             ~var:(fun v field_source field_use ->
               let metadata =
                 match field_source, field_use with

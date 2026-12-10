@@ -243,8 +243,7 @@ let simplify_is_int ~variant_only dacc ~original_term ~arg:scrutinee
   else
     match T.prove_is_int (DA.typing_env dacc) scrutinee_ty with
     | Proved b ->
-      let machine_width = DE.machine_width (DA.denv dacc) in
-      let ty = T.this_naked_immediate (Target_ocaml_int.bool machine_width b) in
+      let ty = T.this_naked_immediate (Target_ocaml_int.bool b) in
       let dacc = DA.add_variable dacc result_var ty in
       SPR.create original_term ~try_reify:false dacc
     | Unknown ->
@@ -278,12 +277,11 @@ let simplify_string_length dacc ~original_term ~arg:_ ~arg_ty:str_ty ~result_var
     if String_info.Set.is_empty str_infos
     then SPR.create_invalid dacc
     else
-      let machine_width = DE.machine_width (DA.denv dacc) in
       let lengths =
         String_info.Set.fold
           (fun str lengths ->
             Target_ocaml_int.Set.add
-              (Target_ocaml_int.of_int machine_width (String.length str))
+              (Target_ocaml_int.of_int (String.length str))
               lengths)
           str_infos Target_ocaml_int.Set.empty
       in
@@ -358,13 +356,12 @@ module Make_simplify_int_conv (N : A.Number_kind) = struct
             let dacc = DA.add_variable dacc result_var ty in
             SPR.create original_term ~try_reify:true dacc
         end in
-        let machine_width = DE.machine_width (DA.denv dacc) in
         match dst with
         | Tagged_immediate ->
           let module M = For_kind [@inlined hint] (struct
             module Result_num = Target_ocaml_int
 
-            let num_to_result_num t = Num.to_immediate t machine_width
+            let num_to_result_num t = Num.to_immediate t
 
             let these = T.these_tagged_immediates
           end) in
@@ -373,7 +370,7 @@ module Make_simplify_int_conv (N : A.Number_kind) = struct
           let module M = For_kind [@inlined hint] (struct
             module Result_num = Target_ocaml_int
 
-            let num_to_result_num t = Num.to_immediate t machine_width
+            let num_to_result_num t = Num.to_immediate t
 
             let these = T.these_naked_immediates
           end) in
@@ -433,11 +430,10 @@ module Make_simplify_int_conv (N : A.Number_kind) = struct
           end) in
           M.result
         | Naked_nativeint ->
-          let machine_width = DE.machine_width (DA.denv dacc) in
           let module M = For_kind [@inlined hint] (struct
             module Result_num = Targetint_32_64
 
-            let num_to_result_num n = Num.to_naked_nativeint n machine_width
+            let num_to_result_num n = Num.to_naked_nativeint n
 
             let these = T.these_naked_nativeints
           end) in
@@ -465,7 +461,6 @@ let simplify_boolean_not (repr : P.boolean_representation) dacc ~original_term
     ~arg:_ ~arg_ty ~result_var =
   let denv = DA.denv dacc in
   let typing_env = DE.typing_env denv in
-  let machine_width = DE.machine_width denv in
   let proof, these_immediates =
     match repr with
     | Tagged_bool ->
@@ -479,11 +474,10 @@ let simplify_boolean_not (repr : P.boolean_representation) dacc ~original_term
     let imms =
       Target_ocaml_int.Set.filter_map
         (fun imm ->
-          if Target_ocaml_int.equal imm (Target_ocaml_int.zero machine_width)
-          then Some (Target_ocaml_int.one machine_width)
-          else if
-            Target_ocaml_int.equal imm (Target_ocaml_int.one machine_width)
-          then Some (Target_ocaml_int.zero machine_width)
+          if Target_ocaml_int.equal imm (Target_ocaml_int.zero ())
+          then Some (Target_ocaml_int.one ())
+          else if Target_ocaml_int.equal imm (Target_ocaml_int.one ())
+          then Some (Target_ocaml_int.zero ())
           else None)
         imms
     in
@@ -496,7 +490,7 @@ let simplify_boolean_not (repr : P.boolean_representation) dacc ~original_term
   | Need_meet ->
     (* CR-someday mshinwell: This could say something like (in the type) "when
        the input is 0, the value is 1" and vice-versa. *)
-    let ty = these_immediates (Target_ocaml_int.all_bools machine_width) in
+    let ty = these_immediates (Target_ocaml_int.all_bools ()) in
     let dacc = DA.add_variable dacc result_var ty in
     SPR.create original_term ~try_reify:false dacc
   | Invalid -> SPR.create_invalid dacc
@@ -508,7 +502,7 @@ module Make_simplify_reinterpret_word (P : sig
 
   val prover : TE.t -> T.t -> Src.Set.t meet_shortcut
 
-  val convert : machine_width:Target_system.Machine_width.t -> Src.t -> Dst.t
+  val convert : Src.t -> Dst.t
 
   val these : Dst.Set.t -> T.t
 
@@ -521,13 +515,12 @@ struct
   let simplify dacc ~original_term ~arg ~arg_ty ~result_var =
     let denv = DA.denv dacc in
     let typing_env = DE.typing_env denv in
-    let machine_width = DE.machine_width denv in
     let proof = P.prover typing_env arg_ty in
     match proof with
     | Known_result src ->
       let dst =
         P.Src.Set.fold
-          (fun src dst -> P.Dst.Set.add (P.convert ~machine_width src) dst)
+          (fun src dst -> P.Dst.Set.add (P.convert src) dst)
           src P.Dst.Set.empty
       in
       let ty = P.these dst in
@@ -557,7 +550,7 @@ Make_simplify_reinterpret_word (struct
 
   let prover = T.meet_naked_int64s
 
-  let convert ~machine_width:_ = Float.of_bits
+  let convert = Float.of_bits
 
   let these = T.these_naked_floats
 
@@ -574,7 +567,7 @@ Make_simplify_reinterpret_word (struct
 
   let prover = T.meet_naked_floats
 
-  let convert ~machine_width:_ = Float.to_bits
+  let convert = Float.to_bits
 
   let these = T.these_naked_int64s
 
@@ -594,8 +587,7 @@ Make_simplify_reinterpret_word (struct
   (* This primitive is logical OR with 1 on machine words, but here, we are
      working in the tagged world. As such a different computation is
      required. *)
-  let convert ~machine_width i =
-    Target_ocaml_int.of_int64 machine_width (Int64.shift_right_logical i 1)
+  let convert i = Target_ocaml_int.of_int64 (Int64.shift_right_logical i 1)
 
   let these = T.these_tagged_immediates
 
@@ -614,8 +606,7 @@ Make_simplify_reinterpret_word (struct
 
   (* This primitive is the identity on machine words, but as above, we are
      working in the tagged world. *)
-  let convert ~machine_width:_ i =
-    Int64.add (Int64.mul (Target_ocaml_int.to_int64 i) 2L) 1L
+  let convert i = Int64.add (Int64.mul (Target_ocaml_int.to_int64 i) 2L) 1L
 
   let these = T.these_naked_int64s
 
@@ -631,7 +622,7 @@ Make_simplify_reinterpret_word (struct
 
   let prover = T.meet_naked_int32s
 
-  let convert ~machine_width:_ = Float32.of_bits
+  let convert = Float32.of_bits
 
   let these = T.these_naked_float32s
 
@@ -648,7 +639,7 @@ Make_simplify_reinterpret_word (struct
 
   let prover = T.meet_naked_float32s
 
-  let convert ~machine_width:_ = Float32.to_bits
+  let convert = Float32.to_bits
 
   let these = T.these_naked_int32s
 
@@ -744,11 +735,9 @@ let simplify_is_boxed_float dacc ~original_term ~arg:_ ~arg_ty ~result_var =
   (* CR mshinwell: see CRs in lambda_to_flambda_primitives.ml
 
      assert (Flambda_features.flat_float_array ()); *)
-  let denv = DA.denv dacc in
-  let machine_width = DE.machine_width denv in
   match T.prove_is_or_is_not_a_boxed_float (DA.typing_env dacc) arg_ty with
   | Proved is_a_boxed_float ->
-    let imm = Target_ocaml_int.bool machine_width is_a_boxed_float in
+    let imm = Target_ocaml_int.bool is_a_boxed_float in
     let ty = T.this_naked_immediate imm in
     let dacc = DA.add_variable dacc result_var ty in
     SPR.create original_term ~try_reify:true dacc
@@ -760,11 +749,9 @@ let simplify_is_flat_float_array dacc ~original_term ~arg:_ ~arg_ty ~result_var
   (* CR mshinwell: see CRs in lambda_to_flambda_primitives.ml
 
      assert (Flambda_features.flat_float_array ()); *)
-  let denv = DA.denv dacc in
-  let machine_width = DE.machine_width denv in
   match T.meet_is_flat_float_array (DA.typing_env dacc) arg_ty with
   | Known_result is_flat_float_array ->
-    let imm = Target_ocaml_int.bool machine_width is_flat_float_array in
+    let imm = Target_ocaml_int.bool is_flat_float_array in
     let ty = T.this_naked_immediate imm in
     let dacc = DA.add_variable dacc result_var ty in
     SPR.create
@@ -783,16 +770,12 @@ let simplify_reinterpret_boxed_vector dacc ~original_term ~arg:_ ~arg_ty:_
   SPR.create_unknown dacc ~result_var Flambda_kind.value ~original_term
 
 let simplify_end_region dacc ~original_term ~arg:_ ~arg_ty:_ ~result_var =
-  let denv = DA.denv dacc in
-  let machine_width = DE.machine_width denv in
-  let ty = T.this_tagged_immediate (Target_ocaml_int.zero machine_width) in
+  let ty = T.this_tagged_immediate (Target_ocaml_int.zero ()) in
   let dacc = DA.add_variable dacc result_var ty in
   SPR.create original_term ~try_reify:false dacc
 
 let simplify_end_try_region dacc ~original_term ~arg:_ ~arg_ty:_ ~result_var =
-  let denv = DA.denv dacc in
-  let machine_width = DE.machine_width denv in
-  let ty = T.this_tagged_immediate (Target_ocaml_int.zero machine_width) in
+  let ty = T.this_tagged_immediate (Target_ocaml_int.zero ()) in
   let dacc = DA.add_variable dacc result_var ty in
   SPR.create original_term ~try_reify:false dacc
 
@@ -808,8 +791,6 @@ let simplify_duplicate_array ~kind:_ ~(source_mutability : Mutability.t)
     ~(destination_mutability : Mutability.t) ~alloc_region:_ dacc ~original_term
     ~arg:_ ~arg_ty ~result_var =
   (* This simplification should eliminate bounds checks on array literals. *)
-  let denv = DA.denv dacc in
-  let machine_width = DE.machine_width denv in
   match source_mutability, destination_mutability with
   | Immutable, Mutable -> (
     match T.meet_is_immutable_array (DA.typing_env dacc) arg_ty with
@@ -819,8 +800,7 @@ let simplify_duplicate_array ~kind:_ ~(source_mutability : Mutability.t)
       SPR.create original_term ~try_reify:false dacc
     | Known_result (element_kind, fields, alloc_mode) ->
       let length =
-        T.this_tagged_immediate
-          (Array.length fields |> Target_ocaml_int.of_int machine_width)
+        T.this_tagged_immediate (Array.length fields |> Target_ocaml_int.of_int)
       in
       let ty = T.mutable_array ~element_kind ~length alloc_mode in
       let dacc = DA.add_variable dacc result_var ty in
@@ -932,8 +912,6 @@ let[@inline always] simplify_immutable_block_load0
     ~original_term _dbg ~arg:block ~arg_ty:block_ty ~result_var =
   let result_kind = P.Block_access_kind.element_kind_for_load access_kind in
   let result_var' = Bound_var.var result_var in
-  let denv = DA.denv dacc in
-  let machine_width = DE.machine_width denv in
   let typing_env = DA.typing_env dacc in
   match
     T.meet_block_field_simple typing_env ~min_name_mode ~field_kind:result_kind
@@ -946,7 +924,7 @@ let[@inline always] simplify_immutable_block_load0
     in
     SPR.create (Named.create_simple simple) ~try_reify:false dacc
   | Need_meet ->
-    let n = Target_ocaml_int.add field (Target_ocaml_int.one machine_width) in
+    let n = Target_ocaml_int.add field (Target_ocaml_int.one ()) in
     (* CR-someday mshinwell: We should be able to use the size in the
        [access_kind] to constrain the type of the block *)
     let tag, shape =
@@ -961,7 +939,7 @@ let[@inline always] simplify_immutable_block_load0
                seem that the frontend currently emits code to create such
                blocks) and so it isn't clear whether such blocks should have tag
                zero (like zero-sized naked float arrays) or another tag. *)
-            if Target_ocaml_int.equal size (Target_ocaml_int.zero machine_width)
+            if Target_ocaml_int.equal size (Target_ocaml_int.zero ())
             then Or_unknown.Unknown
             else Or_unknown.Known Tag.double_array_tag
           | Unknown -> Or_unknown.Unknown),
@@ -975,8 +953,7 @@ let[@inline always] simplify_immutable_block_load0
         ~deconstructing:block_ty
         ~shape:
           (T.immutable_block_with_size_at_least ~tag ~n ~shape
-             ~field_n_minus_one:result_var'
-             ~machine_width:(DE.machine_width (DA.denv dacc)))
+             ~field_n_minus_one:result_var')
         ~result_var ~result_kind
     in
     if SPR.is_invalid result

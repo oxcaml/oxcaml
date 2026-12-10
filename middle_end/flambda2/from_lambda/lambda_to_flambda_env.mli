@@ -30,7 +30,6 @@ end
 
 val create :
   current_unit:Compilation_unit.t ->
-  machine_width:Target_system.Machine_width.t ->
   return_continuation:Continuation.t ->
   exn_continuation:Continuation.t ->
   my_region:Region_stack_element.t option ->
@@ -58,8 +57,6 @@ val fdo_call_counter : t -> Lambda.scoped_location -> Fdo_counter.t option
 (** The FDO counters of the given number of branch edges (see
     [Fdo_instrumentation.branches]). *)
 val fdo_branch_counters : t -> int -> Fdo_annotation.t array
-
-val machine_width : t -> Target_system.Machine_width.t
 
 val ident_stamp_upon_starting : t -> int
 

@@ -178,9 +178,9 @@ module Accessor = struct
   include Container_types.Make (T0)
 end
 
-let unknown_accessor ~machine_width = function
+let unknown_accessor = function
   | Untag_imm | Get_tag -> TG.any_naked_immediate
-  | Is_int -> MTC.any_naked_bool ~machine_width
+  | Is_int -> MTC.any_naked_bool ()
   | Block_field (_, kind) | Array_field (_, kind) -> MTC.unknown kind
   | Value_slot value_slot -> MTC.unknown (Value_slot.kind value_slot)
   | Function_slot _ -> MTC.unknown Flambda_kind.value
@@ -188,16 +188,13 @@ let unknown_accessor ~machine_width = function
   | Unbox_number boxable_number ->
     MTC.unknown (K.Boxable_number.unboxed_kind boxable_number)
 
-let bottom_accessor ~machine_width accessor =
-  MTC.bottom_like (unknown_accessor ~machine_width accessor)
+let bottom_accessor accessor = MTC.bottom_like (unknown_accessor accessor)
 
-let rec destructure_expanded_head ~machine_width discriminant accessor expanded
-    =
+let rec destructure_expanded_head discriminant accessor expanded =
   match ET.descr expanded with
-  | Unknown -> unknown_accessor ~machine_width accessor
-  | Bottom -> bottom_accessor ~machine_width accessor
-  | Ok (Value head) ->
-    destructure_head_of_kind_value ~machine_width discriminant accessor head
+  | Unknown -> unknown_accessor accessor
+  | Bottom -> bottom_accessor accessor
+  | Ok (Value head) -> destructure_head_of_kind_value discriminant accessor head
   | Ok
       ( Naked_immediate _ | Naked_float32 _ | Naked_float _ | Naked_int8 _
       | Naked_int16 _ | Naked_int32 _ | Naked_int64 _ | Naked_nativeint _
@@ -205,17 +202,15 @@ let rec destructure_expanded_head ~machine_width discriminant accessor expanded
       | Rec_info _ | Region _ ) ->
     Misc.fatal_error "Cannot destructure non-value kinds"
 
-and destructure_head_of_kind_value ~machine_width discriminant accessor head =
+and destructure_head_of_kind_value discriminant accessor head =
   let ({ non_null; is_null = _ } : TG.head_of_kind_value) = head in
   match non_null with
-  | Unknown -> unknown_accessor ~machine_width accessor
-  | Bottom -> bottom_accessor ~machine_width accessor
+  | Unknown -> unknown_accessor accessor
+  | Bottom -> bottom_accessor accessor
   | Ok head ->
-    destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
-      head
+    destructure_head_of_kind_value_non_null discriminant accessor head
 
-and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
-    head =
+and destructure_head_of_kind_value_non_null discriminant accessor head =
   match discriminant, accessor, (head : TG.head_of_kind_value_non_null) with
   | ( Tagged_immediate,
       Untag_imm,
@@ -228,12 +223,11 @@ and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
           get_tag = _
         } ) -> (
     match immediates with
-    | Unknown -> unknown_accessor ~machine_width accessor
+    | Unknown -> unknown_accessor accessor
     | Known ty -> ty)
   | Tagged_immediate, Is_int, Variant _ ->
-    TG.this_naked_immediate (TI.bool_true machine_width)
-  | Block _, Block_field (_, _), Mutable_block _ ->
-    unknown_accessor ~machine_width accessor
+    TG.this_naked_immediate (TI.bool_true ())
+  | Block _, Block_field (_, _), Mutable_block _ -> unknown_accessor accessor
   | ( Block tag,
       Block_field (index, kind),
       Variant
@@ -245,37 +239,36 @@ and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
           get_tag = _
         } ) -> (
     match blocks with
-    | Unknown -> unknown_accessor ~machine_width accessor
+    | Unknown -> unknown_accessor accessor
     | Known row_like ->
-      destructure_block_field_row_like_for_blocks ~machine_width tag index kind
-        row_like)
+      destructure_block_field_row_like_for_blocks tag index kind row_like)
   | Block _, Is_int, (Mutable_block _ | Variant _) ->
-    TG.this_naked_immediate (TI.bool_false machine_width)
+    TG.this_naked_immediate (TI.bool_false ())
   | Block (Some tag), Get_tag, (Mutable_block _ | Variant _) ->
-    TG.this_naked_immediate (Tag.to_targetint_31_63 machine_width tag)
+    TG.this_naked_immediate (Tag.to_targetint_31_63 tag)
   | Block None, Get_tag, (Mutable_block _ | Variant { get_tag = None; _ }) ->
-    unknown_accessor ~machine_width accessor
+    unknown_accessor accessor
   | Block None, Get_tag, Variant { get_tag = Some tag_var; _ } ->
     TG.alias_type_of K.naked_immediate (Simple.var tag_var)
   | Array, Array_field (index, kind), Array { contents; element_kind; _ } -> (
     match element_kind with
-    | Bottom -> bottom_accessor ~machine_width accessor
+    | Bottom -> bottom_accessor accessor
     | Ok element_kind when not (K.equal kind (K.With_subkind.kind element_kind))
       ->
-      bottom_accessor ~machine_width accessor
+      bottom_accessor accessor
     | Unknown | Ok _ -> (
       match contents with
-      | Unknown | Known Mutable -> unknown_accessor ~machine_width accessor
+      | Unknown | Known Mutable -> unknown_accessor accessor
       | Known (Immutable { fields }) ->
         let index = TI.to_int index in
         if 0 <= index && index < Array.length fields
         then fields.(index)
-        else bottom_accessor ~machine_width accessor))
+        else bottom_accessor accessor))
   | ( Closure,
       Value_slot value_slot,
       Closures { by_function_slot; alloc_mode = _ } ) -> (
     match TG.Row_like_for_closures.get_env_var by_function_slot value_slot with
-    | Unknown -> unknown_accessor ~machine_width accessor
+    | Unknown -> unknown_accessor accessor
     | Known ty -> ty)
   | ( Closure,
       Function_slot function_slot,
@@ -283,19 +276,19 @@ and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
     match
       TG.Row_like_for_closures.get_closure by_function_slot function_slot
     with
-    | Unknown -> unknown_accessor ~machine_width accessor
+    | Unknown -> unknown_accessor accessor
     | Known ty -> ty)
   | ( Closure,
       Rec_info function_slot,
       Closures { by_function_slot; alloc_mode = _ } ) -> (
     match TG.Row_like_for_closures.get_single_tag by_function_slot with
-    | No_singleton -> unknown_accessor ~machine_width accessor
+    | No_singleton -> unknown_accessor accessor
     | Exact_closure (_tag, maps_to) | Incomplete_closure (_tag, maps_to) -> (
       match
         TG.Closures_entry.find_function_type maps_to ~exact:false function_slot
       with
-      | Bottom -> bottom_accessor ~machine_width accessor
-      | Unknown -> unknown_accessor ~machine_width accessor
+      | Bottom -> bottom_accessor accessor
+      | Unknown -> unknown_accessor accessor
       | Ok function_type -> TG.Function_type.rec_info function_type))
   (* The type returned here must have the kind stored in the accessor (the
      [Boxed_number] discriminant and [Unbox_number] accessor kinds always match
@@ -320,7 +313,7 @@ and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
         | Boxed_int32 _ | Boxed_int64 _ | Boxed_nativeint _ | Boxed_vec128 _
         | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ | Closures _ | String _
         | Array _ ) ) ->
-      bottom_accessor ~machine_width accessor)
+      bottom_accessor accessor)
   | ( (Tagged_immediate | Block _ | Array | Closure | Boxed_number _),
       ( Untag_imm | Is_int | Get_tag | Block_field _ | Array_field _
       | Value_slot _ | Function_slot _ | Rec_info _ | Unbox_number _ ),
@@ -328,10 +321,9 @@ and destructure_head_of_kind_value_non_null ~machine_width discriminant accessor
       | Boxed_int32 _ | Boxed_int64 _ | Boxed_nativeint _ | Boxed_vec128 _
       | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ | Closures _ | String _
       | Array _ ) ) ->
-    bottom_accessor ~machine_width accessor
+    bottom_accessor accessor
 
-and destructure_block_field_row_like_for_blocks ~machine_width tag index kind
-    row_like =
+and destructure_block_field_row_like_for_blocks tag index kind row_like =
   let ({ known_tags; other_tags; alloc_mode = _ } : TG.row_like_for_blocks) =
     row_like
   in
@@ -342,30 +334,25 @@ and destructure_block_field_row_like_for_blocks ~machine_width tag index kind
       match other_tags with
       | Bottom -> MTC.bottom kind
       | Ok row_like_case ->
-        destructure_block_field_row_like_block_case ~machine_width index kind
-          row_like_case)
+        destructure_block_field_row_like_block_case index kind row_like_case)
     | Some Unknown -> MTC.unknown kind
     | Some (Known row_like_case) ->
-      destructure_block_field_row_like_block_case ~machine_width index kind
-        row_like_case)
+      destructure_block_field_row_like_block_case index kind row_like_case)
   | None -> (
     (* CR bclement: We could create a variable to represent the union of
        multiple fields, but it is not clear it would be that useful. *)
     match other_tags with
     | Ok row_like_case ->
       if Tag.Map.is_empty known_tags
-      then
-        destructure_block_field_row_like_block_case ~machine_width index kind
-          row_like_case
+      then destructure_block_field_row_like_block_case index kind row_like_case
       else MTC.unknown kind
     | Bottom -> (
       match Tag.Map.get_singleton known_tags with
       | Some (_, Unknown) | None -> MTC.unknown kind
       | Some (_, Known row_like_case) ->
-        destructure_block_field_row_like_block_case ~machine_width index kind
-          row_like_case))
+        destructure_block_field_row_like_block_case index kind row_like_case))
 
-and destructure_block_field_row_like_block_case ~machine_width:_ index kind
+and destructure_block_field_row_like_block_case index kind
     ({ maps_to; _ } : TG.row_like_block_case) =
   let index = TI.to_int index in
   if 0 <= index && index < Array.length maps_to
@@ -495,7 +482,6 @@ end = struct
 end
 
 let rec fold_destructuring ~f destructuring env ty acc =
-  let machine_width = TE.machine_width env in
   match destructuring with
   | Any -> acc
   | Keep id -> f id ty acc
@@ -504,8 +490,7 @@ let rec fold_destructuring ~f destructuring env ty acc =
     Accessor.Map.fold
       (fun accessor accessor_destructuring acc ->
         let accessor_ty =
-          destructure_expanded_head ~machine_width discriminant accessor
-            expanded
+          destructure_expanded_head discriminant accessor expanded
         in
         fold_destructuring ~f accessor_destructuring env accessor_ty acc)
       accessors acc
@@ -849,20 +834,18 @@ struct
         Name.print name X.print abs;
       Printexc.raise_with_backtrace e bt
 
-  and rewrite_expr ~machine_width sigma expr =
+  and rewrite_expr sigma expr =
     match (expr : _ expr) with
     | Identity var -> (
       match Var.Map.find_opt var sigma with
       | Some ty -> ty
       | None -> Misc.fatal_errorf "Variable is not defined: %a" Var.print var)
-    | Unknown kind -> MTC.unknown_with_subkind ~machine_width kind
-    | Tag_imm field ->
-      TG.tag_immediate (rewrite_expr ~machine_width sigma field)
-    | Nullable field -> TG.nullable (rewrite_expr ~machine_width sigma field)
+    | Unknown kind -> MTC.unknown_with_subkind kind
+    | Tag_imm field -> TG.tag_immediate (rewrite_expr sigma field)
+    | Nullable field -> TG.nullable (rewrite_expr sigma field)
     | Block { is_unique; tag; shape; alloc_mode; fields } ->
-      let fields = List.map (rewrite_expr ~machine_width sigma) fields in
-      MTC.immutable_block ~machine_width ~is_unique tag ~shape alloc_mode
-        ~fields
+      let fields = List.map (rewrite_expr sigma) fields in
+      MTC.immutable_block ~is_unique tag ~shape alloc_mode ~fields
     | Closure
         { exact;
           function_slot;
@@ -875,18 +858,14 @@ struct
         Function_slot.Map.map
           (Or_unknown.map ~f:(fun { code_id; rec_info } ->
                TG.Function_type.create code_id
-                 ~rec_info:(rewrite_expr ~machine_width sigma rec_info)))
+                 ~rec_info:(rewrite_expr sigma rec_info)))
           function_slots_in_set
       in
       let closure_types_in_set =
-        Function_slot.Map.map
-          (rewrite_expr ~machine_width sigma)
-          closure_types_in_set
+        Function_slot.Map.map (rewrite_expr sigma) closure_types_in_set
       in
       let value_slots_in_set =
-        Value_slot.Map.map
-          (rewrite_expr ~machine_width sigma)
-          value_slots_in_set
+        Value_slot.Map.map (rewrite_expr sigma) value_slots_in_set
       in
       if exact
       then
@@ -917,7 +896,7 @@ struct
     | Rewrite (pattern, expr) -> (
       try
         let sigma, acc = match_pattern pattern env ty acc in
-        rewrite_expr ~machine_width:(TE.machine_width env) sigma expr, acc
+        rewrite_expr sigma expr, acc
       with Misc.Fatal_error as e ->
         let bt = Printexc.get_raw_backtrace () in
         Format.eprintf
@@ -1347,8 +1326,8 @@ struct
           let field_ty', acc =
             rewrite_arbitrary_type_or_unknown env acc field_metadata field_ty
           in
-          (acc, TI.(add index (one (TE.machine_width env)))), field_ty')
-        (acc, TI.of_int (TE.machine_width env) 0)
+          (acc, TI.(add index (one ()))), field_ty')
+        (acc, TI.of_int 0)
         fields
     in
     fields, acc
@@ -1386,10 +1365,7 @@ struct
 
   let rewrite_env_extension_with_extra_variables env live_vars extension bind_to
       =
-    let base_env =
-      TE.create ~resolver:(TE.resolver env)
-        ~machine_width:(TE.machine_width env)
-    in
+    let base_env = TE.create ~resolver:(TE.resolver env) in
     let base_env =
       TE.with_code_age_relation base_env (TE.code_age_relation env)
     in
@@ -1492,10 +1468,7 @@ struct
   let rewrite env symbol_abstraction =
     (* CR vlaviron for bclement: This should share more code with
        [rewrite_env_extension_with_extra_variables] above. *)
-    let base_env =
-      TE.create ~resolver:(TE.resolver env)
-        ~machine_width:(TE.machine_width env)
-    in
+    let base_env = TE.create ~resolver:(TE.resolver env) in
     let base_env =
       TE.with_code_age_relation base_env (TE.code_age_relation env)
     in

@@ -234,7 +234,6 @@ let prove_is_null env t = as_property (prove_is_null_generic env t)
 
 let prove_naked_immediates_generic env t : Target_ocaml_int.Set.t generic_proof
     =
-  let machine_width = TE.machine_width env in
   match expand_head env t with
   | Naked_immediate (Ok head) ->
     let these_immediates imms =
@@ -266,14 +265,12 @@ let prove_naked_immediates_generic env t : Target_ocaml_int.Set.t generic_proof
             match TG.Relation.descr relation with
             | Is_null -> (
               match prove_is_null_generic env ty with
-              | Proved b ->
-                meet_this_immediate (Target_ocaml_int.bool machine_width b) imms
+              | Proved b -> meet_this_immediate (Target_ocaml_int.bool b) imms
               | Unknown -> imms
               | Invalid -> Invalid)
             | Is_int -> (
               match prove_is_int_generic ~variant_only:true env ty with
-              | Proved b ->
-                meet_this_immediate (Target_ocaml_int.bool machine_width b) imms
+              | Proved b -> meet_this_immediate (Target_ocaml_int.bool b) imms
               | Unknown -> imms
               | Invalid -> Invalid)
             | Get_tag -> (
@@ -282,9 +279,7 @@ let prove_naked_immediates_generic env t : Target_ocaml_int.Set.t generic_proof
                 let is =
                   Tag.Set.fold
                     (fun tag is ->
-                      Target_ocaml_int.Set.add
-                        (Tag.to_targetint_31_63 machine_width tag)
-                        is)
+                      Target_ocaml_int.Set.add (Tag.to_targetint_31_63 tag) is)
                     tags Target_ocaml_int.Set.empty
                 in
                 meet_these_immediates is imms
@@ -533,10 +528,7 @@ let prove_variant_like_generic_value env
     match blocks_imms.blocks with
     | Unknown -> Unknown
     | Known blocks -> (
-      match
-        TG.Row_like_for_blocks.all_tags_and_sizes
-          ~machine_width:(TE.machine_width env) blocks
-      with
+      match TG.Row_like_for_blocks.all_tags_and_sizes blocks with
       | Unknown -> Unknown
       | Known non_const_ctors_with_sizes -> (
         let non_const_ctors_with_sizes =
@@ -1623,20 +1615,20 @@ let prove_physical_equality env t1 t2 =
     Simple.pattern_match' s1 ~const ~symbol ~var
   | None, Some _ | Some _, None | None, None -> check_heads ()
 
-let bool_to_target_ocaml_int_proof env (bool_proof : bool proof_of_property) :
+let bool_to_target_ocaml_int_proof (bool_proof : bool proof_of_property) :
     Target_ocaml_int.t proof_of_property =
   match bool_proof with
-  | Proved b -> Proved (Target_ocaml_int.bool (TE.machine_width env) b)
+  | Proved b -> Proved (Target_ocaml_int.bool b)
   | Unknown -> Unknown
 
 let prove_relation env relation ty : _ proof_of_property =
   match TG.Relation.descr relation with
-  | Is_null -> bool_to_target_ocaml_int_proof env (prove_is_null env ty)
-  | Is_int -> bool_to_target_ocaml_int_proof env (prove_is_int env ty)
+  | Is_null -> bool_to_target_ocaml_int_proof (prove_is_null env ty)
+  | Is_int -> bool_to_target_ocaml_int_proof (prove_is_int env ty)
   | Get_tag -> (
     match prove_get_tag env ty with
     | Proved tags -> (
       match Tag.Set.get_singleton tags with
       | None -> Unknown
-      | Some tag -> Proved (Tag.to_targetint_31_63 (TE.machine_width env) tag))
+      | Some tag -> Proved (Tag.to_targetint_31_63 tag))
     | Unknown -> Unknown)

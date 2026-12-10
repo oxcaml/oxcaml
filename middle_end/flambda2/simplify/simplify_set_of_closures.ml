@@ -952,9 +952,8 @@ let simplify_non_lifted_set_of_closures0 dacc bound_vars ~closure_bound_vars
           function_slot_size = Code_metadata.function_slot_size code_metadata
         }
     in
-    let machine_width = DE.machine_width (DA.denv dacc) in
-    Simplified_named.create_with_known_free_names ~machine_width
-      ~find_code_characteristics named ~free_names:(Named.free_names named)
+    Simplified_named.create_with_known_free_names ~find_code_characteristics
+      named ~free_names:(Named.free_names named)
   in
   let dacc =
     DA.map_denv dacc

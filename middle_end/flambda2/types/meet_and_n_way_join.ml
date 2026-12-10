@@ -871,9 +871,9 @@ let deduce_is_int (blocks : _ Or_unknown.t) (imms : _ Or_unknown.t) :
   | _, Known imms when TG.is_obviously_bottom imms -> Known false
   | (Unknown | Known _), _ -> Unknown
 
-let deduce_is_int_simple ~machine_width blocks imms is_int_var =
+let deduce_is_int_simple blocks imms is_int_var =
   match deduce_is_int blocks imms, is_int_var with
-  | Known is_int, _ -> Some (Simple.untagged_const_bool machine_width is_int)
+  | Known is_int, _ -> Some (Simple.untagged_const_bool is_int)
   | Unknown, Some var -> Some (Simple.var var)
   | Unknown, None -> None
 
@@ -890,12 +890,10 @@ let deduce_get_tag (blocks : TG.row_like_for_blocks Or_unknown.t) :
       | Some tag -> Ok tag
       | None -> Unknown)
 
-let deduce_get_tag_simple ~machine_width blocks get_tag_var :
-    _ Or_unknown_or_bottom.t =
+let deduce_get_tag_simple blocks get_tag_var : _ Or_unknown_or_bottom.t =
   match deduce_get_tag blocks, get_tag_var with
   | Ok get_tag, _ ->
-    Ok
-      (Simple.untagged_const_int (Tag.to_targetint_31_63 machine_width get_tag))
+    Ok (Simple.untagged_const_int (Tag.to_targetint_31_63 get_tag))
   | Bottom, _ -> Bottom
   | Unknown, Some var -> Ok (Simple.var var)
   | Unknown, None -> Unknown
@@ -963,10 +961,7 @@ let reduce_head_of_kind_naked_immediate env head : _ Or_bottom.t =
                 (TE.get_canonical_simple_ignoring_name_mode env
                    (Simple.name name))
                 ~const:(fun const : (_ Or_unknown.t * Name.Set.t) ->
-                  match
-                    TG.Relation.of_const ~machine_width:(TE.machine_width env)
-                      relation const
-                  with
+                  match TG.Relation.of_const relation const with
                   | Bottom ->
                     (* CR bclement: we need to ignore [Bottom] here because
                        unboxing can create inverse relations that wouldn't be
@@ -1505,11 +1500,9 @@ and reduce_inverse_relations env naked_immediates inverse_relations :
   let module I = struct
     include Target_ocaml_int
 
-    let machine_width = ME.machine_width env
+    let zero = zero ()
 
-    let zero = zero machine_width
-
-    let one = one machine_width
+    let one = one ()
   end in
   match (naked_immediates : _ Or_unknown.t) with
   | Unknown -> Ok env
@@ -1544,13 +1537,13 @@ and reduce_inverse_relations env naked_immediates inverse_relations :
                 let tags =
                   I.Set.fold
                     (fun tag tags ->
-                      match Tag.create_from_targetint I.machine_width tag with
+                      match Tag.create_from_targetint tag with
                       | Some tag -> Tag.Set.add tag tags
                       | None -> tags (* No blocks exist with this tag *))
                     imms Tag.Set.empty
                 in
                 match
-                  MTC.blocks_with_these_tags ~machine_width:I.machine_width tags
+                  MTC.blocks_with_these_tags tags
                     (Alloc_mode.For_types.unknown ())
                 with
                 | Known shape -> add_equation shape
@@ -2109,13 +2102,12 @@ and n_way_join_head_of_kind_value env
     (heads : TG.head_of_kind_value Join_env.join_arg list) :
     TG.head_of_kind_value n_way_join_result =
   let is_null, env =
-    let machine_width = Join_env.machine_width env in
     let exception Cannot_track in
     match
       List.map
         (fun ((id, head) : TG.head_of_kind_value Join_env.join_arg) ->
           match head.is_null with
-          | Not_null -> id, Simple.untagged_const_false machine_width
+          | Not_null -> id, Simple.untagged_const_false ()
           | Maybe_null { is_null = None } -> raise_notrace Cannot_track
           | Maybe_null { is_null = Some is_null } -> id, Simple.var is_null)
         heads
@@ -2134,7 +2126,7 @@ and n_way_join_head_of_kind_value env
             ~const:(fun const : TG.is_null ->
               if
                 Reg_width_const.equal const
-                  (Reg_width_const.untagged_const_false machine_width)
+                  (Reg_width_const.untagged_const_false ())
               then Not_null
               else
                 (* We rely on the fact that, if we find [true] here, all the
@@ -2184,20 +2176,12 @@ and n_way_join_head_of_kind_value_non_null env
       | Variant { blocks; immediates; extensions; is_unique; is_int; get_tag }
         ->
         let is_int =
-          match
-            deduce_is_int_simple
-              ~machine_width:(Join_env.machine_width env)
-              blocks immediates is_int
-          with
+          match deduce_is_int_simple blocks immediates is_int with
           | Some is_int -> Some [first_id, is_int]
           | None -> None
         in
         let get_tag =
-          match
-            deduce_get_tag_simple
-              ~machine_width:(Join_env.machine_width env)
-              blocks get_tag
-          with
+          match deduce_get_tag_simple blocks get_tag with
           | Bottom -> Some []
           | Unknown -> None
           | Ok get_tag -> Some [first_id, get_tag]
@@ -2222,9 +2206,8 @@ and n_way_join_head_of_kind_value_non_null env
                   | None -> None
                   | Some is_int -> (
                     match
-                      deduce_is_int_simple
-                        ~machine_width:(Join_env.machine_width env)
-                        other_blocks other_immediates other_is_int
+                      deduce_is_int_simple other_blocks other_immediates
+                        other_is_int
                     with
                     | Some other_is_int ->
                       Some ((other_id, other_is_int) :: is_int)
@@ -2234,11 +2217,7 @@ and n_way_join_head_of_kind_value_non_null env
                   match get_tag with
                   | None -> None
                   | Some get_tag -> (
-                    match
-                      deduce_get_tag_simple
-                        ~machine_width:(Join_env.machine_width env)
-                        other_blocks other_get_tag
-                    with
+                    match deduce_get_tag_simple other_blocks other_get_tag with
                     | Bottom -> Some get_tag
                     | Unknown -> None
                     | Ok other_get_tag ->

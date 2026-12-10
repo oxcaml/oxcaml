@@ -133,7 +133,6 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
         ~code_ids_to_never_delete:(DA.code_ids_to_never_delete dacc)
         ~specialization_map:(DA.specialization_map dacc)
         ~return_continuation ~exn_continuation
-        ~machine_width:(DE.machine_width (DA.denv dacc))
     in
     (* Propagate upwards the coldness information on the return/exn continuation
        that we collected downwards. *)
@@ -148,9 +147,7 @@ let simplify_toplevel_common dacc simplify ~params ~implicit_params
     let uenv =
       UE.add_function_return_or_exn_continuation
         ~is_cold:(continuation_is_cold return_continuation)
-        (UE.create
-           (DA.are_rebuilding_terms dacc)
-           ~machine_width:(DE.machine_width (DA.denv dacc)))
+        (UE.create (DA.are_rebuilding_terms dacc))
         return_continuation
         (Flambda_arity.unarize_t return_arity)
     in

@@ -107,8 +107,6 @@ val code_age_relation : t -> Code_age_relation.t
 val code_age_relation_resolver :
   t -> Compilation_unit.t -> Code_age_relation.t option
 
-val machine_width : t -> Target_system.Machine_width.t
-
 val add_definition : t -> Bound_name.t -> Flambda_kind.t -> t
 
 val add_symbol_projection : t -> Variable.t -> Symbol_projection.t -> t

@@ -104,8 +104,7 @@ end = struct
 end
 
 type t =
-  { machine_width : Target_system.Machine_width.t;
-    resolver : Compilation_unit.t -> serializable option;
+  { resolver : Compilation_unit.t -> serializable option;
     binding_time_resolver : Name.t -> Binding_time.With_name_mode.t;
     defined_symbols : Symbol.Set.t;
     code_age_relation : Code_age_relation.t;
@@ -144,7 +143,7 @@ let [@ocamlformat "disable"] print ppf
       ({ resolver = _; binding_time_resolver = _;
          prev_levels; current_level; next_binding_time = _;
          defined_symbols; code_age_relation; min_binding_time;
-         is_bottom; machine_width = _
+         is_bottom
        } as t) =
   if is_empty t then
     Format.pp_print_string ppf "Empty"
@@ -343,9 +342,8 @@ let code_age_relation_resolver t comp_unit =
 
 let current_scope t = One_level.scope t.current_level
 
-let create ~machine_width ~resolver =
-  { machine_width;
-    resolver;
+let create ~resolver =
+  { resolver;
     binding_time_resolver = binding_time_resolver resolver;
     prev_levels = [];
     (* Since [Scope.prev] may be used in the simplifier on this scope, in order
@@ -358,8 +356,6 @@ let create ~machine_width ~resolver =
     min_binding_time = Binding_time.earliest_var;
     is_bottom = false
   }
-
-let machine_width t = t.machine_width
 
 let increment_scope t =
   let current_scope = current_scope t in
@@ -820,8 +816,7 @@ let replace_equation (t : t) name ty =
   in
   with_current_level t ~current_level
 
-let rec type_from_closure_conversion_approx ~machine_width
-    (approx : _ Value_approximation.t) =
+let rec type_from_closure_conversion_approx (approx : _ Value_approximation.t) =
   match approx with
   | Unknown kind -> MTC.unknown kind
   | Value_const cst -> MTC.type_for_const cst
@@ -829,19 +824,17 @@ let rec type_from_closure_conversion_approx ~machine_width
     TG.alias_type_of Flambda_kind.value (Simple.symbol symbol)
   | Block_approximation (tag, shape, fields, alloc_mode) ->
     let fields =
-      List.map
-        (type_from_closure_conversion_approx ~machine_width)
-        (Array.to_list fields)
+      List.map type_from_closure_conversion_approx (Array.to_list fields)
     in
-    MTC.immutable_block ~machine_width ~is_unique:false
-      (Tag.Scannable.to_tag tag) ~shape:(Scannable shape) ~fields alloc_mode
+    MTC.immutable_block ~is_unique:false (Tag.Scannable.to_tag tag)
+      ~shape:(Scannable shape) ~fields alloc_mode
   | Closure_approximation { code_id; function_slot; code = _; symbol } ->
     MTC.static_closure_with_this_code ~this_function_slot:function_slot
       ~closure_symbol:symbol ~code_id
 
-let create_from_closure_conversion_approx ~machine_width ~resolver
+let create_from_closure_conversion_approx ~resolver
     (symbols : _ Value_approximation.t Symbol.Map.t) : t =
-  let t = create ~machine_width ~resolver in
+  let t = create ~resolver in
   let t =
     Symbol.Map.fold (fun sym _approx t -> add_symbol_definition t sym) symbols t
   in
@@ -854,7 +847,7 @@ let create_from_closure_conversion_approx ~machine_width ~resolver
         t
       | Value_const _ | Value_symbol _ | Block_approximation _
       | Closure_approximation _ ->
-        let ty = type_from_closure_conversion_approx ~machine_width approx in
+        let ty = type_from_closure_conversion_approx approx in
         (* Symbols without approximations must still be defined. *)
         let t =
           Name_occurrences.fold_names (TG.free_names ty) ~init:t
@@ -1125,9 +1118,7 @@ module Serializable : sig
   val create : Pre_serializable.t -> reachable_names:Name_occurrences.t -> t
 
   val create_from_closure_conversion_approx :
-    machine_width:Target_system.Machine_width.t ->
-    'a Value_approximation.t Symbol.Map.t ->
-    t
+    'a Value_approximation.t Symbol.Map.t -> t
 
   val predefined_exceptions : Symbol.Set.t -> t
 
@@ -1172,7 +1163,7 @@ end = struct
       names_to_types = Name.Map.empty
     }
 
-  let create_from_closure_conversion_approx ~machine_width
+  let create_from_closure_conversion_approx
       (symbols : _ Value_approximation.t Symbol.Map.t) : t =
     let code_age_relation = Code_age_relation.empty in
     let defined_symbols_without_equations, names_to_types =
@@ -1186,7 +1177,7 @@ end = struct
           | Closure_approximation _ ->
             ( defined_symbols_without_equations,
               Name.Map.add (Name.symbol sym)
-                ( type_from_closure_conversion_approx ~machine_width approx,
+                ( type_from_closure_conversion_approx approx,
                   Binding_time.With_name_mode.symbols )
                 cached ))
         symbols ([], Name.Map.empty)

@@ -16,7 +16,11 @@
 
 [@@@warning "-fragile-match"]
 
-(* These functions are now available in Target_system.Machine_width *)
+let is_32_bit () =
+  Target_system.Machine_width.is_32_bit (Flambda_features.machine_width ())
+
+let is_64_bit () =
+  Target_system.Machine_width.is_64_bit (Flambda_features.machine_width ())
 
 (* Constants *)
 (* CR-soon mshinwell: Investigate revised size numbers. *)
@@ -46,12 +50,12 @@ let array_length_size = 2
 
 (* Helper functions for computing sizes of primitives *)
 
-let unary_int_prim_size ~machine_width kind op =
+let unary_int_prim_size kind op =
   match
     ( (kind : Flambda_kind.Standard_int.t),
       (op : Flambda_primitive.unary_int_arith_op) )
   with
-  | Naked_int64, Not when Target_system.Machine_width.is_32_bit machine_width ->
+  | Naked_int64, Not when is_32_bit () ->
     does_not_need_caml_c_call_extcall_size + 1
   | ( ( Tagged_immediate | Naked_immediate | Naked_int8 | Naked_int16
       | Naked_int32 | Naked_int64 | Naked_nativeint ),
@@ -68,7 +72,7 @@ let unary_int_prim_size ~machine_width kind op =
       Swap_byte_endianness ) ->
     does_not_need_caml_c_call_extcall_size + 1
 
-let arith_conversion_size ~machine_width src dst =
+let arith_conversion_size src dst =
   match
     ( (src : Flambda_kind.Standard_int_or_float.t),
       (dst : Flambda_kind.Standard_int_or_float.t) )
@@ -79,14 +83,14 @@ let arith_conversion_size ~machine_width src dst =
   | Naked_int64, (Naked_nativeint | Naked_immediate)
   | Naked_int64, Naked_float
   | Naked_int64, Naked_float32
-    when Target_system.Machine_width.is_32_bit machine_width ->
+    when is_32_bit () ->
     does_not_need_caml_c_call_extcall_size + 1 (* arg *)
   | Tagged_immediate, Naked_int64
   | Naked_int32, Naked_int64
   | (Naked_nativeint | Naked_immediate), Naked_int64
   | Naked_float, Naked_int64
   | Naked_float32, Naked_int64
-    when Target_system.Machine_width.is_32_bit machine_width ->
+    when is_32_bit () ->
     needs_caml_c_call_extcall_size + 1 (* arg *) + 1 (* unbox *)
   | Naked_float, Naked_float -> 0
   | Naked_float32, Naked_float32 -> 0
@@ -101,9 +105,9 @@ let arith_conversion_size ~machine_width src dst =
       | Naked_immediate ) ) ->
     1
   | (Naked_nativeint | Naked_immediate), Naked_int32 ->
-    if Target_system.Machine_width.is_32_bit machine_width then 0 else 1
+    if is_32_bit () then 0 else 1
   | (Naked_nativeint | Naked_immediate), Naked_int64 ->
-    if Target_system.Machine_width.is_64_bit machine_width then 0 else 1
+    if is_64_bit () then 0 else 1
   | Naked_int16, Naked_int8
   | Naked_int32, (Naked_int8 | Naked_int16)
   | Naked_nativeint, Naked_immediate
@@ -133,7 +137,7 @@ let arith_conversion_size ~machine_width src dst =
       | Naked_nativeint ) ) ->
     1
 
-let unbox_number ~machine_width kind =
+let unbox_number kind =
   (* Box/unbox are identities in JSIR *)
   if Clflags.target_is_jsir ()
   then 0
@@ -142,12 +146,11 @@ let unbox_number ~machine_width kind =
     | Naked_float | Naked_float32 | Naked_vec128 | Naked_vec256 | Naked_vec512
     | Naked_mask ->
       1 (* 1 load *)
-    | Naked_int64 when Target_system.Machine_width.is_32_bit machine_width ->
-      4 (* 2 Cadda + 2 loads *)
+    | Naked_int64 when is_32_bit () -> 4 (* 2 Cadda + 2 loads *)
     | Naked_int32 | Naked_int64 | Naked_nativeint -> 2
 (* Cadda + load *)
 
-let box_number ~machine_width kind =
+let box_number kind =
   (* Box/unbox are identities in JSIR *)
   if Clflags.target_is_jsir ()
   then 0
@@ -156,8 +159,7 @@ let box_number ~machine_width kind =
     | Naked_float | Naked_float32 | Naked_vec128 | Naked_vec256 | Naked_vec512
     | Naked_mask ->
       alloc_size (* 1 alloc *)
-    | Naked_int32 when not (Target_system.Machine_width.is_32_bit machine_width)
-      ->
+    | Naked_int32 when not (is_32_bit ()) ->
       1 + alloc_size (* shift/sextend + alloc *)
     | Naked_int32 | Naked_int64 | Naked_nativeint -> alloc_size (* alloc *)
 
@@ -198,7 +200,7 @@ let array_set (kind : Flambda_primitive.Array_set_kind.t) =
   | Naked_vec256s | Naked_vec512s ->
     2 (* as above *)
 
-let string_or_bigstring_load ~machine_width kind width =
+let string_or_bigstring_load kind width =
   let start_address_load =
     match (kind : Flambda_primitive.string_like_value) with
     | String | Bytes -> 0
@@ -218,9 +220,7 @@ let string_or_bigstring_load ~machine_width kind width =
     | Thirty_two | Single -> 2 (* add, load (allow_unaligned_access) *)
     (* 17 (not allow_unaligned_access) *)
     | Sixty_four ->
-      if Target_system.Machine_width.is_32_bit machine_width
-      then does_not_need_caml_c_call_extcall_size
-      else 2
+      if is_32_bit () then does_not_need_caml_c_call_extcall_size else 2
     (* add, load (allow_unaligned_access) *)
     (* 37 (not allow_unaligned_access) *)
     | One_twenty_eight _ -> 2 (* add, load (alignment handled explicitly) *)
@@ -232,17 +232,16 @@ let string_or_bigstring_load ~machine_width kind width =
 
 (* This is exactly the same as string/bigstirng loads, since loads and stores
    have the same size *)
-let bytes_like_set ~machine_width kind width =
+let bytes_like_set kind width =
   match (kind : Flambda_primitive.bytes_like_value) with
-  | Bytes -> string_or_bigstring_load ~machine_width Bytes width
-  | Bigstring -> string_or_bigstring_load ~machine_width Bigstring width
+  | Bytes -> string_or_bigstring_load Bytes width
+  | Bigstring -> string_or_bigstring_load Bigstring width
 
-let divmod_bi_check ~machine_width else_branch_size
-    (bi : Flambda_kind.Standard_int.t) =
+let divmod_bi_check else_branch_size (bi : Flambda_kind.Standard_int.t) =
   (* CR gbury: we should allow check Arch.division_crashed_on_overflow, but
      that's likely a dependency we want to avoid ? *)
   if
-    Target_system.Machine_width.is_32_bit machine_width
+    is_32_bit ()
     ||
     match bi with
     | Naked_int8 | Naked_int16 | Naked_int32 -> false
@@ -250,20 +249,19 @@ let divmod_bi_check ~machine_width else_branch_size
   then 2 + else_branch_size
   else 0
 
-let binary_int_arith_primitive ~machine_width kind op =
+let binary_int_arith_primitive kind op =
   match
     ( (kind : Flambda_kind.Standard_int.t),
       (op : Flambda_primitive.binary_int_arith_op) )
   with
   (* Int64 bits ints on 32-bit archs *)
-  | (Naked_int64, Add | Naked_int64, Sub | Naked_int64, Mul)
-    when Target_system.Machine_width.is_32_bit machine_width ->
+  | (Naked_int64, Add | Naked_int64, Sub | Naked_int64, Mul) when is_32_bit ()
+    ->
     does_not_need_caml_c_call_extcall_size + 2
   | (Naked_int64, Div (Signed | Unsigned) | Naked_int64, Mod (Signed | Unsigned))
-    when Target_system.Machine_width.is_32_bit machine_width ->
+    when is_32_bit () ->
     needs_caml_c_call_extcall_size + 2
-  | (Naked_int64, And | Naked_int64, Or | Naked_int64, Xor)
-    when Target_system.Machine_width.is_32_bit machine_width ->
+  | (Naked_int64, And | Naked_int64, Or | Naked_int64, Xor) when is_32_bit () ->
     does_not_need_caml_c_call_extcall_size + 2
   (* Tagged integers *)
   | Tagged_immediate, Add -> 2
@@ -301,23 +299,22 @@ let binary_int_arith_primitive ~machine_width kind op =
   | ( ( Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint
       | Naked_immediate ),
       Div Signed ) ->
-    divmod_bi_check ~machine_width 1 kind + 1
+    divmod_bi_check 1 kind + 1
   | ( ( Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64 | Naked_nativeint
       | Naked_immediate ),
       Mod Signed ) ->
-    divmod_bi_check ~machine_width 0 kind + 1
+    divmod_bi_check 0 kind + 1
 
-let binary_int_shift_primitive ~machine_width kind op =
+let binary_int_shift_primitive kind op =
   match
     (kind : Flambda_kind.Standard_int.t), (op : Flambda_primitive.int_shift_op)
   with
   (* Int64 special case *)
-  | (Naked_int64, Lsl | Naked_int64, Lsr | Naked_int64, Asr)
-    when Target_system.Machine_width.is_32_bit machine_width ->
+  | (Naked_int64, Lsl | Naked_int64, Lsr | Naked_int64, Asr) when is_32_bit ()
+    ->
     does_not_need_caml_c_call_extcall_size + 2
   (* Int32 special case *)
-  | Naked_int32, Lsr when Target_system.Machine_width.is_64_bit machine_width ->
-    2
+  | Naked_int32, Lsr when is_64_bit () -> 2
   (* Tagged integers *)
   | Tagged_immediate, Lsl -> 3
   | Tagged_immediate, Lsr -> 2
@@ -334,7 +331,7 @@ let binary_int_shift_primitive ~machine_width kind op =
       Asr ) ->
     1
 
-let binary_int_comp_primitive ~machine_width kind cmp =
+let binary_int_comp_primitive kind cmp =
   match
     ( (kind : Flambda_kind.Standard_int.t),
       (cmp : Flambda_primitive.signed_or_unsigned Flambda_primitive.comparison)
@@ -346,11 +343,11 @@ let binary_int_comp_primitive ~machine_width kind cmp =
   | Naked_int64, Le Signed
   | Naked_int64, Gt Signed
   | Naked_int64, Ge Signed
-    when Target_system.Machine_width.is_32_bit machine_width ->
+    when is_32_bit () ->
     needs_caml_c_call_extcall_size + 2
   | ( Naked_int64,
       (Neq | Eq | Lt Unsigned | Le Unsigned | Gt Unsigned | Ge Unsigned) )
-    when Target_system.Machine_width.is_32_bit machine_width ->
+    when is_32_bit () ->
     needs_caml_c_call_extcall_size + 2
   (* Tagged integers *)
   | Tagged_immediate, Neq
@@ -396,7 +393,7 @@ let nullary_prim_size prim =
   | Thread_self_id -> 1
   | Poll | Cpu_relax -> alloc_size
 
-let unary_prim_size ~machine_width prim =
+let unary_prim_size prim =
   match (prim : Flambda_primitive.unary_primitive) with
   | Block_load { kind; _ } -> block_load kind
   | Duplicate_array _ | Duplicate_block _ -> needs_caml_c_call_extcall_size + 1
@@ -418,9 +415,9 @@ let unary_prim_size ~machine_width prim =
   | String_length _ -> 5
   | Int_as_pointer _ -> 1
   | Opaque_identity _ -> 0
-  | Int_arith (kind, op) -> unary_int_prim_size ~machine_width kind op
+  | Int_arith (kind, op) -> unary_int_prim_size kind op
   | Float_arith _ -> 2
-  | Num_conv { src; dst } -> arith_conversion_size ~machine_width src dst
+  | Num_conv { src; dst } -> arith_conversion_size src dst
   | Boolean_not _ -> 1
   | Reinterpret_boxed_vector -> 0
   | Reinterpret_64_bit_word reinterpret -> (
@@ -435,12 +432,12 @@ let unary_prim_size ~machine_width prim =
       (* Needs a move between register classes. *) 1
     | Unboxed_float32_as_unboxed_int32 ->
       (* Move registers + sign extension *) 2)
-  | Unbox_number k -> unbox_number ~machine_width k
+  | Unbox_number k -> unbox_number k
   | Untag_immediate ->
     if Clflags.target_is_jsir ()
     then 0 (* Numbers are not tagged in JSIR *)
     else 1 (* 1 shift *)
-  | Box_number (k, _alloc_mode) -> box_number ~machine_width k
+  | Box_number (k, _alloc_mode) -> box_number k
   | Tag_immediate ->
     if Clflags.target_is_jsir ()
     then 0 (* Numbers are not tagged in JSIR *)
@@ -455,20 +452,19 @@ let unary_prim_size ~machine_width prim =
   | Peek _ -> 1
   | Make_lazy _ -> alloc_size + 1
 
-let binary_prim_size ~machine_width prim =
+let binary_prim_size prim =
   match (prim : Flambda_primitive.binary_primitive) with
   | Block_set { kind; init; _ } -> block_set kind init
   | Array_load (_kind, load_kind, _mut) -> array_load load_kind
   | String_or_bigstring_load (kind, width) ->
-    string_or_bigstring_load ~machine_width kind width
+    string_or_bigstring_load kind width
   | Bigarray_load (_dims, (Complex32 | Complex64), _layout) ->
     5 (* ~ 5 block_loads *) + alloc_size (* complex allocation *)
   | Bigarray_load (_dims, _kind, _layout) -> 2 (* ~ 2 block loads *)
   | Phys_equal _op -> 2
-  | Int_arith (kind, op) -> binary_int_arith_primitive ~machine_width kind op
-  | Int_shift (kind, op) -> binary_int_shift_primitive ~machine_width kind op
-  | Int_comp (kind, Yielding_bool cmp) ->
-    binary_int_comp_primitive ~machine_width kind cmp
+  | Int_arith (kind, op) -> binary_int_arith_primitive kind op
+  | Int_shift (kind, op) -> binary_int_shift_primitive kind op
+  | Int_comp (kind, Yielding_bool cmp) -> binary_int_comp_primitive kind cmp
   | Int_comp (kind, Yielding_int_like_compare_functions signedness) ->
     int_comparison_like_compare_functions kind signedness
   | Float_arith (width, op) -> binary_float_arith_primitive width op
@@ -480,11 +476,10 @@ let binary_prim_size ~machine_width prim =
   | Poke _ -> 1
   | Read_offset _ -> 1
 
-let ternary_prim_size ~machine_width prim =
+let ternary_prim_size prim =
   match (prim : Flambda_primitive.ternary_primitive) with
   | Array_set (_kind, set_kind) -> array_set set_kind
-  | Bytes_or_bigstring_set (kind, width) ->
-    bytes_like_set ~machine_width kind width
+  | Bytes_or_bigstring_set (kind, width) -> bytes_like_set kind width
   | Bigarray_set (_dims, (Complex32 | Complex64), _layout) ->
     5 (* ~ 3 block_load + 2 block_set *)
   | Bigarray_set (_dims, _kind, _layout) -> 2
@@ -528,12 +523,12 @@ let variadic_prim_size prim args =
      expensive than the other cases *)
   | Make_array (_, _mut, _alloc_mode) -> array (List.length args)
 
-let prim ~machine_width (prim : Flambda_primitive.t) =
+let prim (prim : Flambda_primitive.t) =
   match prim with
   | Nullary p -> nullary_prim_size p
-  | Unary (p, _) -> unary_prim_size ~machine_width p
-  | Binary (p, _, _) -> binary_prim_size ~machine_width p
-  | Ternary (p, _, _, _) -> ternary_prim_size ~machine_width p
+  | Unary (p, _) -> unary_prim_size p
+  | Binary (p, _, _) -> binary_prim_size p
+  | Ternary (p, _, _, _) -> ternary_prim_size p
   | Quaternary (p, _, _, _, _) -> quaternary_prim_size p
   | Variadic (p, args) -> variadic_prim_size p args
 

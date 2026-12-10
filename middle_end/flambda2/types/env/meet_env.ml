@@ -66,8 +66,6 @@ let code_age_relation env = TE.code_age_relation env.typing_env
 let code_age_relation_resolver env =
   TE.code_age_relation_resolver env.typing_env
 
-let machine_width env = TE.machine_width env.typing_env
-
 let with_typing_env t typing_env = { t with typing_env }
 
 let map_typing_env t ~f = { t with typing_env = f t.typing_env }

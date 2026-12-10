@@ -30,6 +30,7 @@ let _ =
   (* Calling [Clflags.set_target Native] is how we tell the option parsing
      machinery that we are going to use flambda2. *)
   Clflags.set_target Clflags.Target.Native;
+  Flambda2_ui.Flambda_features.set_machine_width Sixty_four;
   let file_action = ref (fun () -> Misc.fatal_error "Missing a flambda file") in
   let defer_file file =
     let ext = Filename.extension file in

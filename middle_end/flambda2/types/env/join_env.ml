@@ -530,8 +530,6 @@ module Source_env : sig
 
   val create : TE.t -> t
 
-  val machine_width : t -> Target_system.Machine_width.t
-
   val exists_in_source_env : t -> Variable.t -> Variable_in_source_env.t option
 
   val exists_at_name_mode :
@@ -565,8 +563,6 @@ end = struct
   type t = { source_env : TE.t } [@@unboxed]
 
   let create source_env = { source_env }
-
-  let machine_width { source_env; _ } = TE.machine_width source_env
 
   let exists_in_source_env { source_env } var =
     if TE.mem source_env (Name.var var)
@@ -1170,9 +1166,6 @@ let import_name_transitive env name =
 type n_way_join_type = t -> TG.t join_arg list -> TG.t Or_unknown.t * t
 
 let joined_env t index = Joined_envs.get_nth_joined_env t.joined_envs index
-
-let machine_width t =
-  Source_env.machine_width (Bindings_in_target_env.source_env t.bindings)
 
 let fold_incremental_join ~f ~init equations_to_join =
   fold_incremental_join ~f ~init

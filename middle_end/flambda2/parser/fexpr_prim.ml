@@ -17,11 +17,7 @@ let target_ocaml_int : Target_ocaml_int.t param_cons =
     { encode =
         (fun _ t -> Target_ocaml_int.to_int t |> string_of_int |> wrap_loc);
       decode =
-        (fun _ s ->
-          (* CR mshinwell: Should get machine_width from fexpr context when
-             available *)
-          let mw = Target_system.Machine_width.Sixty_four in
-          Target_ocaml_int.of_int mw @@ int_of_string (unwrap_loc s))
+        (fun _ s -> Target_ocaml_int.of_int @@ int_of_string (unwrap_loc s))
     }
 
 let scannable_tag : Tag.Scannable.t param_cons =
