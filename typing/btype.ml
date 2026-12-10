@@ -124,10 +124,27 @@ let lowest_level = Ident.lowest_scope
    Remark: the only function adding to a pool is [add_to_pool], and
    the only function returning the contents of a pool is [with_new_pool],
    so that the initial pool can be added to, but never read from.
-   A pool also holds the ivars waited on at its level, added by
-   [add_to_ivar_pool]. They are read with [take_ivar_pool] while the pool
-   is open (including the initial pool, at the toplevel), or returned by
-   [with_new_pool]. *)
+
+   A pool also holds the sort variables created at its level, added by
+   [add_to_sort_pool], and the [Tivar]s waited on at its level, added by
+   [add_to_ivar_pool].
+
+   Pools form a tree: [pool_stack] is the path from the current pool to the
+   initial one. A suspended constraint runs in the pool it was created in
+   ([with_pool]), which may have been swept, so a pool may be added to again
+   after it is swept (e.g. on another branch than the current path).
+
+   The lifecycle of a pool is a state machine (see [pool_state]):
+
+     with_new_pool         swept           added to
+    ---------------> Open -------> Closed ----------> Pending
+                                     ^                   |
+                                     +-------------------+
+                                            swept
+
+   - [Closed]: empty (see [Ctype.exit_pool]).
+   - [Pending]: may contain new nodes ([mark_if_closed]). Swept once
+     [sweep_semaphore] is free. *)
 
 type pool_contents =
   { types : transient_expr list;
@@ -135,18 +152,35 @@ type pool_contents =
     tivars : transient_expr list
   }
 
+type pool_state =
+  | Open
+  | Closed  (** Left: empty. *)
+  | Pending  (** Left, but may contain new nodes: to be swept. *)
+
 type pool =
   { level: int;
+    exit: pool -> unit;
     mutable pool: transient_expr list;
     mutable sort_pool: Jkind_types.Sort.t list;
     mutable tivars: transient_expr list;
+    mutable state: pool_state;
     next: pool}
+
+let dummy_exit (_ : pool) = ()
 
 (* To avoid an indirection we choose to add a dummy level at the end of
    the list. It will never be accessed, as [pool_of_level] is always called
    with [level >= 0]. *)
 let rec dummy =
-  { level = max_int; pool = []; sort_pool = []; tivars = []; next = dummy }
+  { level = max_int;
+    exit = dummy_exit;
+    pool = [];
+    sort_pool = [];
+    tivars = [];
+    state = Open;
+    next = dummy
+  }
+
 let pool_stack = s_table (fun () -> { dummy with level = 0 }) ()
 
 (* Lookup in the stack is linear, but the depth is the number of nested
@@ -162,35 +196,119 @@ let pool_stack = s_table (fun () -> { dummy with level = 0 }) ()
 let rec pool_of_level level pool =
   if level >= pool.level then pool else pool_of_level level pool.next
 
-(* Create a new pool at given level, and use it locally. *)
-let with_new_pool ~level f =
-  let pool =
-    { level; pool = []; sort_pool = []; tivars = []; next = !pool_stack }
-  in
-  let r =
-    Misc.protect_refs [ R(pool_stack, pool) ] f
-  in
+let pool_level pool = pool.level
+
+let clear_pool pool =
+  pool.pool <- [];
+  pool.sort_pool <- [];
+  pool.tivars <- []
+
+module Pending_pools = Priority_queue.Make (Int)
+
+(* The pending pools (see above), by level, so that the innermost is swept
+   first. *)
+let pending_pools : pool Pending_pools.t ref =
+  s_table (fun () -> Pending_pools.make ~initial_capacity:16) ()
+
+let mark_if_closed pool =
+  match pool.state with
+  | Closed ->
+    pool.state <- Pending;
+    Pending_pools.add !pending_pools ~priority:pool.level ~data:pool
+  | Open | Pending -> ()
+
+let close_pool pool = pool.state <- Closed
+
+let take_pool_contents pool =
   let contents =
     { types = pool.pool; sorts = pool.sort_pool; tivars = pool.tivars }
   in
-  r, contents
+  clear_pool pool;
+  contents
+
+let[@inline] in_pool pool f =
+  let saved = !pool_stack in
+  pool_stack := pool;
+  Misc.try_finally f ~always:(fun () -> pool_stack := saved)
+
+let run_exit pool =
+  Misc.try_finally
+    (fun () -> pool.exit pool)
+    ~always:(fun () -> close_pool pool)
+
+let sweep_pool pool =
+  pool.state <- Open;
+  in_pool pool (fun () -> run_exit pool)
+
+(* A counting semaphore on sweeping the pending pools, held by the
+   [with_pool]s running (the nodes they added may still be in use) and while
+   sweeping. Releasing the last hold sweeps the pending pools. *)
+let sweep_semaphore = s_ref 0
+
+let rec sweep_pending_pools () =
+  let pending = !pending_pools in
+  if not (Pending_pools.is_empty pending)
+  then (
+    let { Pending_pools.data = pool; priority = _ } =
+      Pending_pools.get_and_remove pending
+    in
+    sweep_pool pool;
+    sweep_pending_pools ())
+
+(* [with_sweep_semaphore f] runs [f] holding [sweep_semaphore]. The last hold
+   sweeps the pending pools before it is released, so that sweeping holds the
+   semaphore too. *)
+let with_sweep_semaphore f =
+  incr sweep_semaphore;
+  Misc.try_finally f ~always:(fun () ->
+      Misc.try_finally
+        (fun () -> if !sweep_semaphore = 1 then sweep_pending_pools ())
+        ~always:(fun () -> decr sweep_semaphore))
+
+let current_pool () = !pool_stack
+
+let with_pool pool f = with_sweep_semaphore (fun () -> in_pool pool f)
+
+let with_new_pool ~level ~exit f =
+  let pool =
+    { level;
+      exit;
+      pool = [];
+      sort_pool = [];
+      tivars = [];
+      state = Open;
+      next = !pool_stack
+    }
+  in
+  match in_pool pool f with
+  | r ->
+    with_sweep_semaphore (fun () -> sweep_pool pool);
+    r
+  | exception exn ->
+    (* What [f] added is never processed, as before closing *)
+    clear_pool pool;
+    close_pool pool;
+    raise exn
 
 let add_to_pool ~level ty =
   if level >= generic_level || level <= lowest_level then () else
   let pool = pool_of_level level !pool_stack in
-  pool.pool <- ty :: pool.pool
+  pool.pool <- ty :: pool.pool;
+  mark_if_closed pool
 
 let add_to_sort_pool ~level v =
   if level >= generic_level || level <= lowest_level then () else
   let pool = pool_of_level level !pool_stack in
-  pool.sort_pool <- v :: pool.sort_pool
+  pool.sort_pool <- v :: pool.sort_pool;
+  mark_if_closed pool
 
 let () =
   Jkind_types.Sort.set_add_to_pool add_to_sort_pool
 
 let add_to_ivar_pool ~level ty =
   let pool = pool_of_level level !pool_stack in
-  pool.tivars <- ty :: pool.tivars
+  pool.tivars <- ty :: pool.tivars;
+  mark_if_closed pool
 
 let in_generalization_scope () = !pool_stack.next != dummy
 

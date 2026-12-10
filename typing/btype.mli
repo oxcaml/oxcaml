@@ -66,18 +66,33 @@ val subject_level: int
 val lowest_level: int
         (* lowest level for type nodes; = Ident.lowest_scope *)
 
+(** A pool holds the nodes, sorts and [Tivar]s to process when leaving a
+    generalization point (see [Ctype.with_local_level_gen]). Pools form a tree,
+    whose current path is the stack of pools. *)
+type pool
+
+(** [with_new_pool ~level ~exit f] runs [f] in a new pool at [level], a child
+    of the current pool. Once [f] returns, the pool is swept: [exit pool]
+    processes its contents (see {!take_pool_contents}), in the pool, which is
+    then closed.
+
+    The pool may be added to after it is closed (see {!with_pool}). It is then
+    swept again automatically, once no {!with_pool} is running. *)
+val with_new_pool : level:int -> exit:(pool -> unit) -> (unit -> 'a) -> 'a
+
+val pool_level : pool -> int
+
 type pool_contents =
   { types : transient_expr list;
     sorts : Jkind_types.Sort.t list;
     tivars : transient_expr list
   }
 
-val with_new_pool:
-  level:int -> (unit -> 'a)
-  -> 'a * pool_contents
-        (* [with_new_pool ~level f] executes [f] and returns the type and sort
-           nodes that were created at level [level] and above, and the [Tivar]s
-           left in the pool *)
+(** Empties a pool, returning its contents since it was created or last swept:
+    the types, sorts and modes at its level and above, and the [Tivar]s added by
+    {!add_to_ivar_pool}. *)
+val take_pool_contents : pool -> pool_contents
+
 val add_to_pool: level:int -> transient_expr -> unit
         (* Add a type node to the pool associated to the level (which should
            be the level of the type node).
@@ -98,6 +113,16 @@ val iter_ivar_pool : level:int -> (transient_expr -> unit) -> unit
 
 (** Empty the [Tivar]s of the pool for [level], returning them. *)
 val take_ivar_pool : level:int -> transient_expr list
+
+(** The current pool, which may be closed. *)
+val current_pool : unit -> pool
+
+(** [with_pool pool f] runs [f] in [pool] (e.g. a suspended constraint, in the
+    pool it was created in), on the path from [pool] to the initial pool, which
+    may be closed. Once [f] returns or raises, if no other [with_pool] is
+    running, the closed pools added to since they were swept (on any branch) are
+    swept again, innermost first. *)
+val with_pool : pool -> (unit -> 'a) -> 'a
 
 val newty3: level:int -> scope:int -> type_desc -> type_expr
         (* Create a type with a fresh id *)
