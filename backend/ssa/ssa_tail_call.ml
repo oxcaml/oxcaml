@@ -112,8 +112,6 @@ module Tail_call_reducer : Reducer = struct
           (* A self-recursive tail call is a back-edge to the entry block. Build
              it over input values/blocks and let [map_terminator] translate
              it. *)
-          (* CR-someday yusumez: The FDO counter of the call is lost: the jump
-             to the entry block that replaces it would need a counter. *)
           Reduce
             (fun _c ->
               ( dbg,

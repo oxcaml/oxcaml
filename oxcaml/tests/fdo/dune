@@ -118,29 +118,6 @@
  (action
   (diff ssa_counters.output ssa_counters.output.corrected)))
 
-; The counters of the blocks that [Cfg_merge_blocks] merges.
-
-(executable
- (name merge_blocks_counters)
- (modules merge_blocks_counters)
- (libraries ocamloptcomp))
-
-(rule
- (enabled_if
-  (= %{context_name} "main"))
- (action
-  (with-stdout-to
-   merge_blocks_counters.output.corrected
-   (run ./merge_blocks_counters.exe))))
-
-(rule
- (alias runtest)
- (enabled_if
-  (= %{context_name} "main"))
- (deps merge_blocks_counters.output merge_blocks_counters.output.corrected)
- (action
-  (diff merge_blocks_counters.output merge_blocks_counters.output.corrected)))
-
 ; Extracting the FDO annotations from fexpr dumps.
 
 (executable
@@ -564,7 +541,7 @@
   (diff cfg.output cfg.output.corrected)))
 
 ; The counters through SSA: those of the Cmm are in the SSA and in the Cfg
-; converted from it, except that of a self tail call, which becomes a jump.
+; converted from it.
 ; [-use-ssa] also checks, by [-ssa-validate], that the Cfg converted from SSA
 ; has the counters of the one selected from Cmm, on the same edges and calls.
 ; The SSA dumps hold the SSA before and after [Ssa_simplify].

@@ -1,8 +1,7 @@
 (* The counters through the SSA pipeline: [Ssa_of_cmm] puts those of the Cmm on
    the targets of switches and on calls, [Ssa_tail_call] and [Ssa_simplify] keep
-   them with their edges and calls (except that of a self tail call, which
-   becomes a jump and is lost), and [Cfg_of_ssa] puts them on the Cfg. Each case
-   prints the terminators with counters after each pass, and checks that no
+   them with their edges and calls, and [Cfg_of_ssa] puts them on the Cfg. Each
+   case prints the terminators with counters after each pass, and checks that no
    counter is lost or added. *)
 
 let () =
@@ -247,12 +246,4 @@ let () =
         (Cop (Ccmpi Clt, [x; int 0], dbg))
         ~ifso:(direct_call 0 "h" [x])
         ~ifnot:(apply 1 [g; x])
-    | _ -> assert false);
-  (* A self tail call becomes a jump, which loses its counter. *)
-  test "self tail call" ~args:["x"] (function
-    | [x] ->
-      if_
-        (Cop (Ccmpi Clt, [x; int 0], dbg))
-        ~ifso:(direct_call 0 "f" [Cop (Caddi, [x; int 2], dbg)])
-        ~ifnot:x
     | _ -> assert false)

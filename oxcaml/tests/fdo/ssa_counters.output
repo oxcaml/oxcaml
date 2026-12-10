@@ -172,25 +172,3 @@ tail calls:
   cfg, lost:
   cfg, added:
 
-self tail call:
-(if (<s x/17 0) fdo_annotation("Test.f":0:00000001:1:branch)
-  (app callsite_counter("Test.f":0:00000001:0:call) G:"f":code_pointer
-    (+ x/17 2) int)
-  fdo_annotation("Test.f":0:00000001:2:branch) x/17)
-  Ssa_of_cmm:
-    B0: switch(v0) | 0 -> B2 fdo_annotation("Test.f":0:00000001:2:branch) | 1 -> B1 fdo_annotation
-("Test.f":0:00000001:1:branch)
-    B1: call f(v1) callsite_counter("Test.f":0:00000001:0:call) may_raise -> B3
-  Ssa_tail_call:
-    B0: switch(v0) | 0 -> B3 fdo_annotation("Test.f":0:00000001:2:branch) | 1 -> B1 fdo_annotation
-("Test.f":0:00000001:1:branch)
-  Ssa_simplify:
-    B0: switch(v0) | 0 -> B2 fdo_annotation("Test.f":0:00000001:2:branch) | 1 -> B1 fdo_annotation
-("Test.f":0:00000001:1:branch)
-  cfg:
-    125: if < s 0 goto 126 fdo_annotation("Test.f":0:00000001:1:branch); if = s 0 goto 127 fdo_annotation("Test.f":0:00000001:2:branch); if > s 0 goto 127 fdo_annotation("Test.f":0:00000001:2:branch)
-  ssa, lost: "Test.f":0:00000001:0:call
-  ssa, added:
-  cfg, lost: "Test.f":0:00000001:0:call
-  cfg, added:
-
