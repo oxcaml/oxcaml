@@ -154,7 +154,7 @@ module SCC = struct
             | No_loop index -> [index]
             | Has_loop indices -> indices
           in
-          LC.create_definitions
+          LC.create_from_definitions
             (List.rev_map (fun index -> Iarray.get definitions index) indices))
     in
     innermost_first

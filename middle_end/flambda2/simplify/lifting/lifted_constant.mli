@@ -95,7 +95,7 @@ val create_set_of_closures :
 
 val create_code : Code_id.t -> Rebuilt_static_const.t -> t
 
-val create_definitions : Definition.t list -> t
+val create_from_definitions : Definition.t list -> t
 
 val definitions : t -> Definition.t list
 
