@@ -468,7 +468,31 @@ let attrs s x =
       else x
   | No_action -> x
 
-let module_path s path = module_path s.modules path
+(* Without -persistent-deps, the dependencies are not necessarily available
+   where the saved signature is used, so the locations recorded on its global
+   identifiers are dropped. *)
+let rec strip_cmi_paths (path : Path.t) : Path.t =
+  match path with
+  | Pident id ->
+    let id' = Ident.strip_cmi_paths id in
+    if id' == id then path else Pident id'
+  | Pdot (p, n) ->
+    let p' = strip_cmi_paths p in
+    if p' == p then path else Pdot (p', n)
+  | Papply (p1, p2) ->
+    let p1' = strip_cmi_paths p1 in
+    let p2' = strip_cmi_paths p2 in
+    if p1' == p1 && p2' == p2 then path else Papply (p1', p2')
+  | Pextra_ty (p, extra) ->
+    let p' = strip_cmi_paths p in
+    if p' == p then path else Pextra_ty (p', extra)
+
+let module_path s path =
+  let path = module_path s.modules path in
+  match s.additional_action with
+  | Prepare_for_saving _ when not !Clflags.persistent_deps ->
+    strip_cmi_paths path
+  | Prepare_for_saving _ | Duplicate_variables | No_action -> path
 
 let modtype_path s path =
       match Path.Map.find path s.modtypes with

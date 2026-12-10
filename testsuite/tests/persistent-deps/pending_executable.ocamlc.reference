@@ -1,0 +1,3 @@
+File "_none_", line 1:
+Error: -persistent-deps cannot be used when linking an executable,
+       which has no place to record where its dependencies are

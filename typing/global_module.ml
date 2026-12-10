@@ -77,6 +77,8 @@ module Name : sig
 
   val with_head_cmi_path : t -> Misc.filepath -> t
 
+  val strip_cmi_paths : t -> t
+
   val of_parameter_name : Parameter_name.t -> t
 
   val unsafe_create_unchecked : CUI.Found.t -> argument list -> t
@@ -168,6 +170,22 @@ end = struct
 
   let with_head_cmi_path { head; args } cmi_path =
     { head = CUI.Found.create (CUI.Found.intf head) ~cmi_path; args }
+
+  let rec has_cmi_path { head; args } =
+    Option.is_some (CUI.Found.cmi_path head)
+    || List.exists (fun ({ value; _ } : argument) -> has_cmi_path value) args
+
+  let rec strip_cmi_paths ({ head; args } as t) =
+    if not (has_cmi_path t)
+    then t
+    else
+      { head = CUI.Found.without_cmi_path (CUI.Found.intf head);
+        args =
+          List.map
+            (fun ({ param; value } : argument) : argument ->
+              { param; value = strip_cmi_paths value })
+            args
+      }
 
   let of_parameter_name param = create_no_args param
 

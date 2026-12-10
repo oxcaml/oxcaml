@@ -34,7 +34,7 @@ type objfile_to_link =
     units : Compilation_unit.t list
   }
 
-module Cmi_consistbl = Consistbl.Make (CU.Name) (Import_info.Intf.Nonalias.Kind)
+module Cmi_consistbl = Consistbl.Make (CU.Name) (Unit)
 module Cmx_consistbl = Consistbl.Make (CU) (Unit)
 
 type error =
@@ -46,6 +46,9 @@ type error =
   | Not_an_object_file of filepath
   | Missing_implementations of (Compilation_unit.t * string list) list
   | Inconsistent_interface of Compilation_unit.Name.t * filepath * filepath
+  | Pending_imports of filepath * Compilation_unit.Name.t
+  | Recorded_cmi_not_found of Compilation_unit.Name.t * filepath
+  | Persistent_deps_when_linking
   | Inconsistent_implementation of Compilation_unit.t * filepath * filepath
   | Multiple_definition of Compilation_unit.Name.t * filepath * filepath
   | Missing_cmx of filepath * Compilation_unit.t
@@ -62,6 +65,13 @@ type t =
     mutable implementations : CU.Set.t;
     mutable cmx_required : CU.Set.t;
     interfaces : unit CU.Name.Tbl.t;
+    (* An import with a recorded location leaves the imports of its .cmi to be
+       checked. Once they are, it stands for the imports in
+       [resolved_pending_imports]: itself and the imports of its .cmi, none of
+       which has a recorded location. Those left as they are have their location
+       in [unresolved_pending_imports]. *)
+    resolved_pending_imports : Import_info.t CU.Name.Map.t CU.Name.Tbl.t;
+    unresolved_pending_imports : filepath CU.Name.Tbl.t;
     implementations_defined : string CU.Tbl.t;
     mutable quoted_cmi : CU.Name.Set.t;
     mutable quoted_cmx : CU.Set.t;
@@ -83,6 +93,8 @@ let create () =
     implementations = CU.Set.empty;
     cmx_required = CU.Set.empty;
     interfaces = CU.Name.Tbl.create 100;
+    resolved_pending_imports = CU.Name.Tbl.create 17;
+    unresolved_pending_imports = CU.Name.Tbl.create 17;
     implementations_defined = CU.Tbl.create 100;
     quoted_cmi;
     quoted_cmx;
@@ -107,18 +119,95 @@ let get_quoted_cmx t = t.quoted_cmx
 
 (* Consistency check between interfaces and implementations: *)
 
-let check_cmi_consistency t file_name cmis =
-  try
-    Array.iter
-      (fun import ->
-        let name = Import_info.name import in
-        let info = Import_info.Intf.info import in
-        CU.Name.Tbl.replace t.interfaces name ();
-        match info with
-        | None -> ()
-        | Some (kind, crc) ->
-          Cmi_consistbl.check t.crc_interfaces name kind crc file_name)
-      cmis
+(* An import with a CRC is preferred to an alias of the same name. *)
+let add_import import imports =
+  CU.Name.Map.update (Import_info.name import)
+    (function
+      | Some old when Option.is_some (Import_info.Intf.crc old) -> Some old
+      | Some _ | None -> Some import)
+    imports
+
+(* The .cmi of an interface whose imports are left to be checked is loaded from
+   its recorded location under -use-persistent-deps, and looked up in the load
+   path otherwise. *)
+let find_pending_cmi ~source name ~cmi_path =
+  if !Clflags.use_persistent_deps
+  then
+    match Load_path.resolve_manifest_location cmi_path with
+    | Some filename when Sys.file_exists filename -> filename
+    | Some _ | None -> raise (Error (Recorded_cmi_not_found (name, cmi_path)))
+  else
+    match Load_path.find_normalized (CU.Name.to_string name ^ ".cmi") with
+    | filename -> filename
+    | exception Not_found -> raise (Error (Pending_imports (source, name)))
+
+let rec check_interface t ~resolve ~source import =
+  let name = Import_info.name import in
+  CU.Name.Tbl.replace t.interfaces name ();
+  Option.iter
+    (fun crc -> Cmi_consistbl.check t.crc_interfaces name () crc source)
+    (Import_info.Intf.crc import);
+  match
+    Compilation_unit_intf.Found.cmi_path (Import_info.Intf.found import)
+  with
+  | None -> None
+  | Some cmi_path when not resolve ->
+    CU.Name.Tbl.replace t.unresolved_pending_imports name cmi_path;
+    None
+  | Some cmi_path -> (
+    match CU.Name.Tbl.find_opt t.resolved_pending_imports name with
+    | Some _ as imports -> imports
+    | None ->
+      let source = find_pending_cmi ~source name ~cmi_path in
+      let cmi = Cmi_format.read_cmi_lazy source in
+      Cmi_consistbl.check t.crc_interfaces name () cmi.cmi_crc source;
+      let self =
+        Import_info.Intf.create_loaded
+          (Compilation_unit_intf.Found.without_cmi_path name)
+          ~crc:cmi.cmi_crc
+      in
+      let imports =
+        Array.fold_left
+          (fun imports import ->
+            match check_interface t ~resolve ~source import with
+            | None -> add_import import imports
+            | Some resolved ->
+              CU.Name.Map.fold (fun _ -> add_import) resolved imports)
+          (CU.Name.Map.singleton name self)
+          cmi.cmi_crcs
+      in
+      CU.Name.Tbl.replace t.resolved_pending_imports name imports;
+      Some imports)
+
+let check_interfaces t ~resolve ~source imports =
+  let resolved = Array.map (check_interface t ~resolve ~source) imports in
+  if Array.for_all Option.is_none resolved
+  then imports
+  else
+    let add (names, by_name) import =
+      let name = Import_info.name import in
+      let names =
+        if CU.Name.Map.mem name by_name then names else name :: names
+      in
+      names, add_import import by_name
+    in
+    let acc = ref ([], CU.Name.Map.empty) in
+    Array.iteri
+      (fun i import ->
+        match resolved.(i) with
+        | None -> acc := add !acc import
+        | Some resolved ->
+          acc
+            := CU.Name.Map.fold
+                 (fun _ import acc -> add acc import)
+                 resolved !acc)
+      imports;
+    let names, by_name = !acc in
+    List.rev_map (fun name -> CU.Name.Map.find name by_name) names
+    |> Array.of_list
+
+let check_cmi_consistency t ~resolve file_name cmis =
+  try check_interfaces t ~resolve ~source:file_name cmis
   with
   | Cmi_consistbl.Inconsistency
       { unit_name = name; inconsistent_source = user; original_source = auth }
@@ -145,8 +234,8 @@ let check_cmx_consistency t file_name cmxs =
   ->
     raise (Error (Inconsistent_implementation (name, user, auth)))
 
-let check_consistency t ~unit cmis cmxs =
-  check_cmi_consistency t unit.file_name cmis;
+let check_consistency t ~resolve ~unit cmis cmxs =
+  let cmis = check_cmi_consistency t ~resolve unit.file_name cmis in
   check_cmx_consistency t unit.file_name cmxs;
   let ui_unit = CU.name unit.name in
   (try
@@ -157,13 +246,24 @@ let check_consistency t ~unit cmis cmxs =
   Cmx_consistbl.check t.crc_implementations unit.name () unit.crc unit.file_name;
   CU.Tbl.replace t.implementations_defined unit.name unit.file_name;
   if CU.is_packed unit.name
-  then t.cmx_required <- CU.Set.add unit.name t.cmx_required
+  then t.cmx_required <- CU.Set.add unit.name t.cmx_required;
+  cmis
 
 let extract_crc_interfaces t =
   CU.Name.Tbl.fold
     (fun name () crcs ->
-      let crc_with_unit = Cmi_consistbl.find t.crc_interfaces name in
-      Import_info.Intf.create name crc_with_unit :: crcs)
+      let import =
+        match
+          ( Cmi_consistbl.find t.crc_interfaces name,
+            CU.Name.Tbl.find_opt t.unresolved_pending_imports name )
+        with
+        | Some ((), crc), Some cmi_path ->
+          Import_info.Intf.create_loaded
+            (Compilation_unit_intf.Found.create name ~cmi_path)
+            ~crc
+        | crc, _ -> Import_info.Intf.create name ~crc:(Option.map snd crc)
+      in
+      import :: crcs)
     t.interfaces []
 
 let extract_crc_implementations t =
@@ -283,6 +383,22 @@ let report_error ppf = function
        %a@]"
       Location.Doc.quoted_filename file1 Location.Doc.quoted_filename file2
       CU.Name.print_as_inline_code intf
+  | Pending_imports (file, intf) ->
+    fprintf ppf
+      "@[<hov>%a@ leaves the imports of interface %a@ to be checked,@ but its \
+       compiled interface is not in the load path@ (see %a)@]"
+      Location.Doc.quoted_filename file CU.Name.print_as_inline_code intf
+      Misc.Style.inline_code "-use-persistent-deps"
+  | Recorded_cmi_not_found (intf, cmi_path) ->
+    fprintf ppf
+      "@[<hov>The compiled interface for %a@ was recorded at %a@ relative to \
+       the manifest files root,@ where it cannot be found@]"
+      CU.Name.print_as_inline_code intf Location.Doc.quoted_filename cmi_path
+  | Persistent_deps_when_linking ->
+    fprintf ppf
+      "@[<hov>%a@ cannot be used when linking an executable,@ which has no \
+       place to record where its dependencies are@]"
+      Misc.Style.inline_code "-persistent-deps"
   | Inconsistent_implementation (intf, file1, file2) ->
     fprintf ppf
       "@[<hov>Files %a@ and %a@ make inconsistent assumptions over \

@@ -123,17 +123,19 @@ ocamlopt.byte;
     ocamlopt.byte;
     check-ocamlopt.byte-output;
 
-    flags = "";
+    flags = "-use-persistent-deps";
     module = "";
     all_modules = "liba/a.cmx libb/b.cmx libc/c6.cmx";
     program = "${test_build_directory}/c6.exe";
     ocamlopt.byte;
   }
   (* A recorded location that cannot be loaded is an error, even when the
-     load path could provide the cmx. *)
+     load path could provide the cmx. With -persistent-deps, the imports of
+     A are left to be checked by the users of c6, so that a.cmi is not
+     loaded from its recorded location first. *)
   {
     MANIFEST_FILES_ROOT = "nowhere";
-    flags = "-use-persistent-deps -I liba -I libb -nocwd";
+    flags = "-persistent-deps -use-persistent-deps -I liba -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt_byte_exit_status = "2";
@@ -144,7 +146,7 @@ ocamlopt.byte;
   }
   {
     unset MANIFEST_FILES_ROOT;
-    flags = "-use-persistent-deps -I liba -I libb -nocwd";
+    flags = "-persistent-deps -use-persistent-deps -I liba -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt_byte_exit_status = "2";
@@ -165,7 +167,7 @@ ocamlopt.byte;
     check-ocamlopt.byte-output;
   }
   {
-    flags = "-I libb -nocwd";
+    flags = "-persistent-deps -I libb -nocwd";
     module = "libc/c6.ml";
     setup-ocamlopt.byte-build-env;
     ocamlopt.byte;

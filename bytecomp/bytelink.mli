@@ -24,7 +24,14 @@ module DepSet : Set.S with type elt = Dep.t
 val link : filepath list -> filepath -> unit
 val reset : unit -> unit
 
-val check_consistency: filepath -> Cmo_format.compilation_unit_descr -> unit
+(* Checks the interface imports of the unit against those seen so far. An
+   import with a recorded location leaves the imports of its .cmi to be
+   checked: if [resolve], they are, which requires [-use-persistent-deps].
+   Returns the imports of the unit, where those resolved are replaced by the
+   imports they stand for, none of which has a recorded location. *)
+val check_consistency:
+  resolve:bool -> filepath -> Cmo_format.compilation_unit_descr
+  -> Import_info.t array
 
 val linkdeps_unit :
   Linkdeps.t -> filename:string -> Cmo_format.compilation_unit_descr -> unit
@@ -37,6 +44,9 @@ type error =
   | Wrong_object_name of filepath
   | Symbol_error of filepath * Symtable.error
   | Inconsistent_import of Compilation_unit.Name.t * filepath * filepath
+  | Pending_imports of filepath * Compilation_unit.Name.t
+  | Recorded_cmi_not_found of Compilation_unit.Name.t * filepath
+  | Persistent_deps_when_linking
   | Custom_runtime
   | File_exists of filepath
   | Cannot_open_dll of filepath

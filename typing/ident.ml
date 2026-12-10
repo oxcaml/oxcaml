@@ -235,6 +235,18 @@ let to_global_exn id =
   | Some global -> global
   | None -> Misc.fatal_errorf "Not global: %a" print id
 
+let strip_cmi_paths id =
+  match id with
+  | Global head ->
+    begin match CUI.Found.cmi_path head with
+    | None -> id
+    | Some _ -> Global (CUI.Found.without_cmi_path (CUI.Found.intf head))
+    end
+  | Global_with_args global ->
+    let stripped = Global_module.Name.strip_cmi_paths global in
+    if stripped == global then id else Global_with_args stripped
+  | Local _ | Scoped _ | Predef _ -> id
+
 (* For the documentation of ['a Ident.tbl], see ident.mli.
 
    The implementation is a copy-paste specialization of
