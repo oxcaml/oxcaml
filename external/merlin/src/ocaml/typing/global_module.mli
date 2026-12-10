@@ -41,6 +41,10 @@ module Name : sig
   (** Attach the given .cmi path to the head of the name. *)
   val with_head_cmi_path : t -> Misc.filepath -> t
 
+  (** The name without the .cmi paths attached to it or to its arguments; the
+      name itself if there is none. *)
+  val strip_cmi_paths : t -> t
+
   val of_parameter_name : Parameter_name.t -> t
 
   val to_string : t -> string

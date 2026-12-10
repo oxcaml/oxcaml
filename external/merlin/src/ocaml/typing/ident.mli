@@ -86,6 +86,10 @@ val highest_scope: int
 val to_global: t -> Global_module.Name.t option
 val to_global_exn: t -> Global_module.Name.t
 
+(** The identifier without the .cmi paths recorded on it if it is global (see
+    [Compilation_unit_intf.Found]); the identifier itself if there is none. *)
+val strip_cmi_paths: t -> t
+
 val reinit: unit -> unit
 
 type 'a tbl
