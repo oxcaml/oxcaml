@@ -9,7 +9,6 @@ boxed: 3.5 2 103.0 203.0
 functor apply: 1003 1004 1007 2003 2004 2007
 self apply: 5 6
 thunks: 10 11 12 20 21 22 22
-j j void: 101 115 115 111 201 215 215 211
 void partial: 103 203 103 203
 void slots: 5 6
 void products: 6 7 15 25

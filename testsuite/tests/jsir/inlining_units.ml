@@ -12,8 +12,7 @@
    ocamlopt_flags = "-O3 -link-jsir";
    jsir-wasm;
  }{
-   ocamlopt_flags = "-O3 -inline 2000 -flambda2-inline-max-depth 5 \
-     -flambda2-reaper";
+   ocamlopt_flags = "-O3 -inline 2000 -flambda2-inline-max-depth 5";
    jsir-wasm;
  }{
    setup-ocamlopt.jsir-wasm-build-env;
