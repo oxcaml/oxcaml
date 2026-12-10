@@ -3895,6 +3895,7 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
             in
             Subst.modtype (Rescope scope) subst mty_res
         | None ->
+<<<<<<< Merlin:ageorges/subsumption-functor-check
             let nondep_mty =
               match param with
               | None -> mty_res
@@ -3941,6 +3942,64 @@ and type_one_application ~ctx:(apply_loc,sfunct,md_f,args)
             end;
             *)
             nondep_mty
+||||||| Compiler:last-imported
+            let env, nondep_mty =
+              match param with
+              | None -> env, mty_res
+              | Some param ->
+                  let env =
+                    Env.add_module ~arg:true param Mp_present arg.mod_type env
+                  in
+                  check_well_formed_module env app_loc
+                    "the signature of this functor application" mty_res;
+                  try env, Mtype.nondep_supertype env [param] mty_res
+                  with Ctype.Nondep_cannot_erase _ ->
+                    let error = Cannot_eliminate_dependency
+                                  (Functor_applied, mty_functor) in
+                    Error.log_and_raise app_loc env error
+            in
+            begin match
+              Includemod.modtypes ~loc:app_loc ~mark:false env
+                mty_res nondep_mty
+                ~modes:(Specific ((mm_res, None), mm_res))
+            with
+            | Tcoerce_none -> ()
+            | _ ->
+                if !Clflags.ikinds_debug then
+                  Format.eprintf
+                    "[nondep-supertype] unexpected coercion@;original=%a@;\
+                     nondep=%a@."
+                    Printtyp.modtype mty_res
+                    Printtyp.modtype nondep_mty;
+                fatal_error
+                  "unexpected coercion from original module type to \
+                   nondep_supertype one"
+            | exception Includemod.Error _ ->
+                if !Clflags.ikinds_debug then
+                  Format.eprintf
+                    "[nondep-supertype] inclusion failure@;original=%a@;\
+                     nondep=%a@."
+                    Printtyp.modtype mty_res
+                    Printtyp.modtype nondep_mty;
+                fatal_error
+                  "nondep_supertype not included in original module type"
+            end;
+            nondep_mty
+=======
+            match param with
+            | None -> mty_res
+            | Some param ->
+                let env =
+                  Env.add_module ~arg:true param Mp_present arg.mod_type env
+                in
+                check_well_formed_module env app_loc
+                  "the signature of this functor application" mty_res;
+                try Mtype.nondep_supertype env [param] mty_res
+                with Ctype.Nondep_cannot_erase _ ->
+                  let error = Cannot_eliminate_dependency
+                                (Functor_applied, mty_functor) in
+                  Error.log_and_raise app_loc env error
+>>>>>>> Compiler:HEAD
       in
       check_well_formed_module env apply_loc
         "the signature of this functor application" mty_appl;
