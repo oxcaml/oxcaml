@@ -272,6 +272,8 @@ module With_subkind : sig
 
   val non_null_value_subkind : t -> Non_null_value_subkind.t
 
+  val is_immediate_or_null : t -> bool
+
   val nullable : t -> Nullable.t
 
   val has_useful_subkind_info : t -> bool

@@ -175,6 +175,9 @@ let traverse_array_allocation acc ~base free_names =
 let traverse_prim denv acc ~bound_pattern (prim : Flambda_primitive.t) ~default
     ~(default_bp : (Code_id_or_name.t -> unit) -> unit) =
   match prim with
+  | Unary (Refine_subkind _, arg) ->
+    let from = Acc.simple_to_node acc ~denv arg in
+    default_bp (fun to_ -> Acc.add_alias acc ~to_ ~from)
   | Variadic (Make_block (block_kind, _mutability, _), fields) ->
     let _tag, block_shape = Flambda_primitive.Block_kind.to_shape block_kind in
     let fields = List.map (Acc.simple_to_node acc ~denv) fields in

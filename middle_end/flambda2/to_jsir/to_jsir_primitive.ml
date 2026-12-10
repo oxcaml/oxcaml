@@ -589,7 +589,7 @@ let unary_exn ~env ~res (f : Flambda_primitive.unary_primitive) x =
     use_prim' (Extern ("caml_float32_of_bits_bytecode", None))
   | Reinterpret_32_bit_word Unboxed_float32_as_unboxed_int32 ->
     use_prim' (Extern ("caml_float32_to_bits_bytecode", None))
-  | Reinterpret_boxed_vector -> identity ~env ~res x
+  | Reinterpret_boxed_vector | Refine_subkind _ -> identity ~env ~res x
   | Unbox_number _ | Box_number _ | Untag_immediate | Tag_immediate ->
     (* everything is untagged and "unboxed" in JS: see README *)
     identity ~env ~res x
