@@ -454,10 +454,14 @@ let define_explicit_code ~res code_id code =
   name_code code_id jsir_code.code_var;
   res, jsir_code
 
-let explicit_code_params ~env ~code_id ~arity bound_params ~my_closure
-    ~is_my_closure_used =
+let explicit_code_params ~env ~code_id ~arity ~params_arity bound_params
+    ~my_closure ~is_my_closure_used =
   let params, env_with_params =
     To_jsir_shared.bound_parameters ~env bound_params
+  in
+  let params =
+    To_jsir_target.with_void_placeholders params_arity params
+      ~placeholder:Jsir.Var.fresh
   in
   if List.compare_length_with params arity <> 0
   then
@@ -476,7 +480,7 @@ let explicit_code_params ~env ~code_id ~arity bound_params ~my_closure
 
 let start_explicit_code_body ~res ~code_id code ~code_var ~loc ~params ~closure
     =
-  let hint = To_jsir_shared.closure_hint (Code0.code_metadata code) ~params in
+  let hint = To_jsir_shared.closure_hint (Code0.code_metadata code) in
   let res, addr = To_jsir_result.reserve_address res in
   let expr : Jsir.expr =
     Code
@@ -509,7 +513,8 @@ let explicit_code ~env ~res ~translate_body ~code_id code =
         define_explicit_code ~res code_id code
       in
       let params, closure, env_with_params =
-        explicit_code_params ~env ~code_id ~arity bound_params ~my_closure
+        explicit_code_params ~env ~code_id ~arity
+          ~params_arity:(Code0.params_arity code) bound_params ~my_closure
           ~is_my_closure_used:(Code0.is_my_closure_used code)
       in
       let res =
