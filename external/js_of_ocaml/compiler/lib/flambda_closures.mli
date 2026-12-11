@@ -20,13 +20,8 @@
     ([Code.Code], [Code.Set_of_closures], ...), which other optimization
     passes treat as opaque. *)
 
-val f : profile:Profile.t -> inline:bool -> Code.program -> Code.program
-(** Optimize Flambda closure constructs in a program:
-    - Resolve projections from the closures of a known [Set_of_closures],
-      and turn their full applications into [Apply_code].
-    - Omit the closure argument in [Apply_code] when the target [Code] does
-      not use its closure parameter.
-    - When [inline] is [true], inline selected direct calls using the same
-      criteria as {!Inline.f}, then re-run projection and call resolution.
+val f : Code.program -> Code.program
+(** Replace each [Project_value_slot] from a closure whose [Set_of_closures]
+    is known with the variable that the set stores in that slot.
 
     Returns the program unchanged if it contains no Flambda closures. *)
