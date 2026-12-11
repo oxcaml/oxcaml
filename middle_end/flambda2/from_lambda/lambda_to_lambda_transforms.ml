@@ -668,11 +668,11 @@ let makearray_dynamic0 env (lambda_array_kind : L.array_kind)
     makearray_dynamic_scannable_unboxed_product env lambda_array_kind mode
       ~length ~init loc
   | Pgcignorableproductarray ignorable ->
-    (* Care: all (unarized) elements that are valid OCaml values, in this case
-       of type [int] or equivalent, must be initialized. This is to ensure
-       soundness in the event of a read occurring prior to initialization (e.g.
-       by ensuring that values without the bottom bit set cannot be returned at
-       type [int]). *)
+    (* Care: all (unarized) elements that are valid OCaml values, in this case,
+       tagged ints or GC-ignorable pointers, must be initialized. This is to
+       ensure soundness in the event of a read occurring prior to initialization
+       (e.g. by ensuring that values without the bottom bit set cannot be
+       returned at type [int]). *)
     let init =
       if List.exists L.ignorable_product_element_kind_involves_value ignorable
       then Some (must_have_initializer ())

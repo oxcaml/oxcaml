@@ -1595,9 +1595,7 @@ val project_from_mixed_block_shape
   : 'a mixed_block_element array -> path:int list -> 'a mixed_block_element
 
 (** [Gc_ignorable] if a type of [scannable] jkind is GC-ignorable based on its
-    provided externality, and [Pointer] otherwise. Externality never implies
-    [Immediate]: an external value may be a pointer to a block outside the
-    OCaml heap. *)
+    provided externality, and [Pointer] otherwise. *)
 val pointerness_of_scannable_with_externality
   : Jkind_axis.Externality.t -> immediate_or_pointer
 

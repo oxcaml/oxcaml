@@ -23,17 +23,6 @@
    and runtime/caml/address_class.h). In particular, such a pointer has
    bit 0 = 0, i.e. it is NOT an immediate.
 
-   On the affected compilers, [value_kind_of_scannable_jkind]
-   (typing/typeopt.ml) returns [Pintval] for scannable types with
-   externality <= external64, which Flambda2 maps to non-null
-   [Tagged_immediate] parameters (flambda_kind.ml), seeded with
-   [any_tagged_immediate_non_null] (more_type_creators.ml). The compiler
-   then assumes bit 0 = 1 for these values even though it is 0 at
-   runtime, miscompiling e.g. [Obj.is_int], [Obj.tag] and [Obj.field] on
-   them, and treating the block branch of a test on [Obj.is_int] as
-   unreachable, and specializing polymorphic comparison on them to
-   integer comparison.
-
    This test checks that a non-null out-of-heap block of kind
    [value mod external_] (and [value mod external64]) keeps behaving
    like a block: [Obj.is_int] returns false, [Obj.tag] and [Obj.field]
@@ -119,9 +108,7 @@ let[@inline never] survive_gc64 (x : t64) : int =
   read_field64 x
 
 (* Polymorphic compare on two out-of-heap blocks with the same field
-   compares the blocks structurally, so it must find them equal. On the
-   affected compilers it was specialized to integer comparison, which
-   compares the pointers and finds them different. *)
+   compares the blocks structurally, so it must find them equal. *)
 
 let[@inline never] compare_blocks (x : t) (y : t) : int =
   compare x y

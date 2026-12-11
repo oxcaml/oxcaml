@@ -24,8 +24,6 @@ const value external_out_of_heap_test_block_b[2] = {
   Val_long(42),
 };
 
-/* A tagged immediate, for comparison against the blocks above. */
-
 value external_out_of_heap_test_get_block(value unit)
 {
   (void)unit;
@@ -39,6 +37,8 @@ value external_out_of_heap_test_get_block2(value unit)
   (void)unit;
   return Val_hp(external_out_of_heap_test_block_b);
 }
+
+/* A tagged immediate, for comparison against the blocks above. */
 
 value external_out_of_heap_test_get_immediate(value unit)
 {
