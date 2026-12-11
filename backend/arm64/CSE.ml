@@ -49,7 +49,8 @@ let class_of_operation (op : Operation.t)
       | Imove8
       | Imove16
       | Imove32
-      | Isignext _ -> Op_pure
+      | Isignext _
+      | Ibitfield_extract _ -> Op_pure
       | Isimd op -> of_simd_class (Simd.class_of_operation op)
       | Illvm_intrinsic intr ->
         Misc.fatal_errorf "CSE: Unexpected llvm_intrinsic %s: \
