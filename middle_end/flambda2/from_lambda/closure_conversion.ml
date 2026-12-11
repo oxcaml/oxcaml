@@ -3702,6 +3702,7 @@ let wrap_partial_application acc env apply_continuation (apply : IR.apply)
         (Function_slot.size_from_arity
            ~num_complex_params:(Flambda_arity.num_params missing_arity)
            ~is_tupled:false)
+      ~arity:missing_arity
   in
   let num_provided = Flambda_arity.num_params provided_arity in
   let missing_arity_and_param_modes =
