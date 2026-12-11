@@ -634,3 +634,399 @@ let () =
       | Shaped (Block _) | Unabbreviated _ ->
         check "a class is not written as a shape" false)
     Scannable.Class.all
+
+(* The answers of [K.meet] and [K.join]. *)
+
+let class_kind ?(tagged_int = false) ?(null = false) ?(ooh_block = false)
+    ?(heap_block = false) () =
+  K.of_scannable_class
+    (Scannable.Class.create ~may_be_tagged_int:tagged_int ~may_be_null:null
+       ~may_be_ooh_block:ooh_block ~may_be_heap_block:heap_block)
+
+let consts consts =
+  K.variant ~consts:(ints consts) ~non_consts:no_tags Non_nullable
+
+(* A variant with one non-constant constructor, of this tag and with these
+   fields. *)
+let block_of_fields ~tag kinds =
+  K.variant ~consts:no_ints ~non_consts:(tags [tag, fields kinds]) Non_nullable
+
+let block ~tag ~num_fields =
+  block_of_fields ~tag (List.init num_fields (fun _ -> K.any_value))
+
+let incomparable kind1 kind2 =
+  (not (K.compatible kind1 ~when_used_at:kind2))
+  && not (K.compatible kind2 ~when_used_at:kind1)
+
+(* [K.equal] is structural, and distinguishes equal sets of integers that are
+   different trees. *)
+let same_values kind1 kind2 =
+  K.compatible kind1 ~when_used_at:kind2
+  && K.compatible kind2 ~when_used_at:kind1
+
+let meet_is kind1 kind2 expected =
+  Option.equal same_values (K.meet kind1 kind2) expected
+
+let join_is kind1 kind2 expected =
+  Option.equal same_values (K.join kind1 kind2) expected
+
+let boxed_vec256 = K.create Boxed_vec256 Non_nullable
+
+(* The block of a boxed vector, described as a variant with tag 0. *)
+let tupled_vec128 =
+  K.from_lambda_values_and_unboxed_numbers_only
+    (Lambda.layout_tupled_vector Boxed_vec128)
+    ~machine_width:Target_system.Machine_width.Sixty_four
+
+(* The block shape of a kind, as a kind, if it is known. *)
+let shape_kind kind =
+  match K.kind kind with
+  | Naked_number _ | Region | Rec_info -> None
+  | Value -> (
+    match (K.value_subkind kind).blocks with
+    | Blocks { shape = Some shape; location = _ } ->
+      Some (K.create shape Non_nullable)
+    | Blocks { shape = None; location = _ } | No_blocks -> None)
+
+(* The blocks of a kind, as a kind, if their shape is known. *)
+let blocks_of_known_shape kind =
+  match K.kind kind with
+  | Naked_number _ | Region | Rec_info -> None
+  | Value -> (
+    let subkind = K.value_subkind kind in
+    match subkind.blocks with
+    | Blocks { shape = Some _; location = _ } ->
+      Some
+        (K.of_value_subkind
+           { subkind with null = false; tagged_ints = No_tagged_ints })
+    | Blocks { shape = None; location = _ } | No_blocks -> None)
+
+(* Whether both kinds have a block shape and neither shape may be used as the
+   other. [K.meet] and [K.join] are then not always the best bounds. *)
+let shapes_are_incomparable kind1 kind2 =
+  match shape_kind kind1, shape_kind kind2 with
+  | Some shape1, Some shape2 -> incomparable shape1 shape2
+  | None, (None | Some _) | Some _, None -> false
+
+(* The case in which [K.meet] keeps the block shape of its first argument: both
+   kinds have blocks of known shapes, neither shape may be used as the other,
+   and the blocks of the two kinds have a meet. They have one if their locations
+   overlap and [K.meet] does not find the shapes disjoint. *)
+let meet_keeps_first_shape kind1 kind2 =
+  shapes_are_incomparable kind1 kind2
+  &&
+  match blocks_of_known_shape kind1, blocks_of_known_shape kind2 with
+  | Some blocks1, Some blocks2 -> Option.is_some (K.meet blocks1 blocks2)
+  | None, (None | Some _) | Some _, None -> false
+
+(* [K.meet] answers its first argument, in both orders. The answer is the kind
+   itself, which the meet of two array types needs to answer "left input". *)
+let meet_is_first kind1 kind2 =
+  let is_first kind1 kind2 =
+    match K.meet kind1 kind2 with
+    | Some meet -> K.equal meet kind1
+    | None -> false
+  in
+  is_first kind1 kind2 && is_first kind2 kind1
+
+let bottom = K.of_scannable_class Scannable.Class.bottom
+
+let null_only = class_kind ~null:true ()
+
+let tagged_integer_or_ooh_block = class_kind ~tagged_int:true ~ooh_block:true ()
+
+let tagged_integer_or_heap_block =
+  class_kind ~tagged_int:true ~heap_block:true ()
+
+let any_block = class_kind ~ooh_block:true ~heap_block:true ()
+
+let any_block_or_null =
+  class_kind ~null:true ~ooh_block:true ~heap_block:true ()
+
+let () =
+  check "null is not a tagged integer" (incomparable null_only tagged_integer);
+  check "nothing is both null and a tagged integer"
+    (meet_is null_only tagged_integer None);
+  check "null may be used as a tagged integer or null"
+    (K.compatible null_only ~when_used_at:tagged_integer_or_null);
+  check "a tagged integer or null that is not null is a tagged integer"
+    (meet_is tagged_integer_or_null tagged_integer (Some tagged_integer));
+  check "the join of null and the tagged integers has both"
+    (join_is null_only tagged_integer (Some tagged_integer_or_null))
+
+let () =
+  check "classes that overlap are incomparable"
+    (incomparable tagged_integer_or_ooh_block tagged_integer_or_heap_block);
+  check "classes that overlap meet at what they share"
+    (meet_is tagged_integer_or_ooh_block tagged_integer_or_heap_block
+       (Some tagged_integer))
+
+let () =
+  check "sets of integers that overlap are incomparable"
+    (incomparable (consts [0; 1]) (consts [1; 2]));
+  check "sets of integers that overlap meet at what they share"
+    (meet_is (consts [0; 1]) (consts [1; 2]) (Some (consts [1])));
+  check "disjoint sets of integers have no integer in common"
+    (meet_is (consts [0]) (consts [1]) None);
+  check "the join of sets of integers is their union"
+    (join_is (consts [0]) (consts [1]) (Some (consts [0; 1])))
+
+let () =
+  check "no block is two different boxed numbers"
+    (meet_is K.boxed_float K.boxed_int32 None);
+  check "a boxed number is a value"
+    (meet_is K.boxed_float K.any_value (Some K.boxed_float));
+  check "a boxed number is not an array"
+    (meet_is K.boxed_float K.value_array None);
+  check "a boxed vector is not a boxed number"
+    (meet_is K.boxed_vec128 K.boxed_float None);
+  check "boxed vectors of different sizes are different blocks"
+    (meet_is K.boxed_vec128 boxed_vec256 None
+    && meet_is K.boxed_vec128 K.boxed_mask None);
+  check "a boxed vector may be a block of a variant with tag 0"
+    (incomparable K.boxed_vec128 tupled_vec128
+    && meet_is_first K.boxed_vec128 tupled_vec128);
+  check "two shapes that may be null and have no block in common share null"
+    (meet_is
+       (K.create Boxed_float Nullable)
+       (K.create Boxed_int32 Nullable)
+       (Some null_only));
+  check "variants with different tags have no block in common"
+    (meet_is (block ~tag:0 ~num_fields:1) (block ~tag:1 ~num_fields:1) None);
+  check "variants that share one of their tags may have a block in common"
+    (let blocks tags_of_blocks =
+       K.variant ~consts:no_ints
+         ~non_consts:
+           (tags
+              (List.map (fun tag -> tag, fields [K.any_value]) tags_of_blocks))
+         Non_nullable
+     in
+     incomparable (blocks [0; 1]) (blocks [1; 2])
+     && meet_is_first (blocks [0; 1]) (blocks [1; 2]));
+  (* No block has one field and two, and no block has a boxed float and a boxed
+     integer in the same field. But [K.meet] does not compare the fields of two
+     variants and so does not answer [None]. *)
+  check "the meet of variants with one tag and different fields is the first"
+    (incomparable (block ~tag:0 ~num_fields:1) (block ~tag:0 ~num_fields:2)
+    && meet_is_first (block ~tag:0 ~num_fields:1) (block ~tag:0 ~num_fields:2)
+    && incomparable
+         (block_of_fields ~tag:0 [K.boxed_float])
+         (block_of_fields ~tag:0 [K.boxed_int64])
+    && meet_is_first
+         (block_of_fields ~tag:0 [K.boxed_float])
+         (block_of_fields ~tag:0 [K.boxed_int64]));
+  check "float blocks of different sizes are different blocks"
+    (meet_is (K.float_block ~num_fields:2) (K.float_block ~num_fields:3) None);
+  check "an empty array is a float array and an array of values"
+    (incomparable K.float_array K.value_array
+    && meet_is_first K.float_array K.value_array);
+  check "a meet that keeps the first shape has only the values of both kinds"
+    (meet_is
+       (K.variant
+          ~consts:(ints [0; 1])
+          ~non_consts:(tags [0, fields [K.any_value]])
+          Nullable)
+       (K.variant
+          ~consts:(ints [1; 2])
+          ~non_consts:(tags [0, fields [K.any_value; K.any_value]])
+          Non_nullable)
+       (Some
+          (K.variant ~consts:(ints [1])
+             ~non_consts:(tags [0, fields [K.any_value]])
+             Non_nullable)));
+  (* The shapes are incomparable and [K.meet] does not find them disjoint, but
+     no block is at both locations. *)
+  check "a block that the GC manages is not a block that it does not manage"
+    (let blocks (location : Scannable.Block_location.t)
+         (shape : K.Non_null_value_subkind.t) =
+       K.of_value_subkind
+         { null = true;
+           tagged_ints = No_tagged_ints;
+           blocks = Blocks { location; shape = Some shape }
+         }
+     in
+     let float_arrays = blocks Heap Float_array in
+     let arrays_of_values = blocks Ooh Value_array in
+     incomparable float_arrays arrays_of_values
+     && (not (meet_keeps_first_shape float_arrays arrays_of_values))
+     && meet_is float_arrays arrays_of_values (Some null_only)
+     && meet_is arrays_of_values float_arrays (Some null_only));
+  check "a naked number and a value have no value in common and no join"
+    (meet_is K.naked_float K.any_value None
+    && join_is K.naked_float K.any_value None);
+  check "a kind of naked numbers is its own meet and join"
+    (meet_is K.naked_float K.naked_float (Some K.naked_float)
+    && join_is K.naked_float K.naked_float (Some K.naked_float));
+  check "different kinds of naked numbers have no value in common and no join"
+    (meet_is K.naked_float K.naked_int32 None
+    && join_is K.naked_float K.naked_int32 None);
+  check "the join of incomparable shapes is any block"
+    (join_is K.boxed_float K.boxed_int32 (Some any_block)
+    && join_is
+         (block ~tag:0 ~num_fields:1)
+         (block ~tag:1 ~num_fields:1)
+         (Some any_block)
+    && join_is K.float_array K.value_array (Some any_block)
+    && join_is
+         (K.create Boxed_float Nullable)
+         K.boxed_int32 (Some any_block_or_null))
+
+(* Which pairs of block shapes [K.meet] knows to be disjoint: [.] where the meet
+   is [None]. Two kinds of each group of shapes. *)
+
+let shape_kinds =
+  [ 'a', K.boxed_float;
+    'b', K.boxed_int32;
+    'c', K.boxed_vec128;
+    'd', K.boxed_mask;
+    'e', block ~tag:0 ~num_fields:1;
+    'f', block ~tag:1 ~num_fields:1;
+    'g', K.float_block ~num_fields:2;
+    'h', K.float_block ~num_fields:3;
+    'i', K.float_array;
+    'j', K.generic_array;
+    'k', kind_of_array (Punboxedfloatarray Unboxed_float32);
+    'l', kind_of_array (Punboxedoruntaggedintarray Unboxed_int64) ]
+
+let common_block_table =
+  [ "  abcdefghijkl";
+    "a y.........yy";
+    "b .y........yy";
+    "c ..y.yy..yyyy";
+    "d ...yyy..yyyy";
+    "e ..yyy...yyyy";
+    "f ..yy.y..yyyy";
+    "g ......y.yyyy";
+    "h .......yyyyy";
+    "i ..yyyyyyyyyy";
+    "j ..yyyyyyyyyy";
+    "k yyyyyyyyyyyy";
+    "l yyyyyyyyyyyy" ]
+
+let () =
+  let letters = String.of_seq (List.to_seq (List.map fst shape_kinds)) in
+  let row (letter, kind1) =
+    Printf.sprintf "%c %s" letter
+      (String.concat ""
+         (List.map
+            (fun (_, kind2) ->
+              match K.meet kind1 kind2 with None -> "." | Some _ -> "y")
+            shape_kinds))
+  in
+  let table = ("  " ^ letters) :: List.map row shape_kinds in
+  if not (List.equal String.equal table common_block_table)
+  then (
+    List.iter prerr_endline table;
+    failwith "meet of block shapes")
+
+let () =
+  let kinds =
+    [ bottom;
+      null_only;
+      tagged_integer;
+      tagged_integer_or_null;
+      tagged_integer_or_ooh_block;
+      tagged_integer_or_heap_block;
+      consts [0];
+      consts [0; 1];
+      consts [1; 2];
+      K.boxed_float;
+      K.boxed_int32;
+      K.boxed_vec128;
+      boxed_vec256;
+      K.boxed_mask;
+      tupled_vec128;
+      block ~tag:0 ~num_fields:1;
+      block ~tag:0 ~num_fields:2;
+      block ~tag:1 ~num_fields:1;
+      K.float_block ~num_fields:2;
+      K.float_block ~num_fields:3;
+      K.float_array;
+      K.value_array;
+      K.generic_array;
+      K.any_non_null_value;
+      K.any_value ]
+    @ arrays_of_unboxed_elements
+  in
+  let has_values kind = not (K.equal kind bottom) in
+  List.iter
+    (fun kind1 ->
+      let check property kinds holds =
+        if not holds
+        then
+          Misc.fatal_errorf "%s:@ %a" property
+            (Format.pp_print_list ~pp_sep:Format.pp_print_space K.print)
+            (kind1 :: kinds)
+      in
+      check "compatible is reflexive" []
+        (K.compatible kind1 ~when_used_at:kind1);
+      check "bottom may be used as any kind" []
+        (K.compatible bottom ~when_used_at:kind1);
+      check "no value is of the bottom kind" [] (meet_is bottom kind1 None);
+      List.iter
+        (fun kind2 ->
+          let check property kinds = check property (kind2 :: kinds) in
+          let meet = K.meet kind1 kind2 in
+          let keeps_first_shape = meet_keeps_first_shape kind1 kind2 in
+          check "meet is commutative, unless it keeps the first shape" []
+            (keeps_first_shape || meet_is kind2 kind1 meet);
+          (match meet with
+          | None ->
+            check "kinds with no value in common are incomparable" []
+              ((not (has_values kind1 && has_values kind2))
+              || incomparable kind1 kind2)
+          | Some meet ->
+            check "the meet of a kind and a larger kind is the kind" []
+              ((not (K.compatible kind1 ~when_used_at:kind2))
+              || K.equal meet kind1);
+            check "a meet is below its first argument" []
+              (K.compatible meet ~when_used_at:kind1);
+            check
+              "a meet is below its second argument if and only if it does not \
+               keep the first shape"
+              []
+              (Bool.equal keeps_first_shape
+                 (not (K.compatible meet ~when_used_at:kind2)));
+            check "a meet that keeps the first shape has that shape" []
+              ((not keeps_first_shape)
+              ||
+              match shape_kind meet, shape_kind kind1 with
+              | Some shape, Some shape1 -> same_values shape shape1
+              | None, (None | Some _) | Some _, None -> false));
+          List.iter
+            (fun kind3 ->
+              if
+                has_values kind3
+                && K.compatible kind3 ~when_used_at:kind1
+                && K.compatible kind3 ~when_used_at:kind2
+              then
+                check "a kind below two kinds is below their meet" [kind3]
+                  (match meet with
+                  | None -> false
+                  | Some meet -> K.compatible kind3 ~when_used_at:meet))
+            kinds;
+          match K.join kind1 kind2 with
+          | None -> check "value kinds have a join" [] false
+          | Some join ->
+            check "join is commutative" [] (join_is kind2 kind1 (Some join));
+            check "a join is above its arguments" []
+              (K.compatible kind1 ~when_used_at:join
+              && K.compatible kind2 ~when_used_at:join);
+            check "the join of a kind and a larger kind is the larger kind" []
+              ((not (K.compatible kind1 ~when_used_at:kind2))
+              || K.equal join kind2);
+            List.iter
+              (fun kind3 ->
+                if
+                  K.compatible kind1 ~when_used_at:kind3
+                  && K.compatible kind2 ~when_used_at:kind3
+                then
+                  check
+                    "a join is below a kind above its arguments, if shapes are \
+                     comparable"
+                    [kind3]
+                    (shapes_are_incomparable kind1 kind2
+                    || K.compatible join ~when_used_at:kind3))
+              kinds)
+        kinds)
+    kinds

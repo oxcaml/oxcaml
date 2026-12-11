@@ -14,14 +14,19 @@
 (*                                                                        *)
 (**************************************************************************)
 
-(** Greatest lower bound of two types. *)
+(** A type that has every value that is in both types. [Bottom] means that there
+    is no such value. Not always the greatest lower bound, and the result need
+    not be below both types: the meet of two array types can have the element
+    kind of the first where it is not [compatible] with that of the second (see
+    [Flambda_kind.With_subkind.meet]). *)
 val meet :
   Typing_env.t ->
   Type_grammar.t ->
   Type_grammar.t ->
   (Type_grammar.t * Typing_env.t) Or_bottom.t
 
-(** Least upper bound of two types. *)
+(** A type that has every value of either type. Not always the least upper
+    bound. *)
 val join :
   ?bound_name:Name.t ->
   Typing_env.Join_env.t ->

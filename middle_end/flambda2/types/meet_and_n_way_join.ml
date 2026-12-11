@@ -912,6 +912,16 @@ let n_way_join_relation_simples env simples_opt =
         ~symbol:(fun _ ~coercion:_ -> None, env)
         ~var:(fun var ~coercion:_ -> Some var, env))
 
+(* No value has this element kind, so it stands for the element kind [Bottom]:
+   only the empty array has it. *)
+let element_kind_has_no_value (kind : Flambda_kind.With_subkind.t) =
+  match Flambda_kind.With_subkind.kind kind with
+  | Value ->
+    Scannable.Class.equal
+      (Flambda_kind.With_subkind.scannable_class kind)
+      Scannable.Class.bottom
+  | Naked_number _ | Region | Rec_info -> false
+
 (* Note: Bottom is a valid element kind for empty arrays, so this function never
    leads to a general Bottom result *)
 let meet_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
@@ -919,45 +929,38 @@ let meet_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
     _ Or_unknown_or_bottom.t meet_return_value =
   match element_kind1, element_kind2 with
   | Unknown, Unknown | Bottom, Bottom -> Both_inputs
-  | Bottom, _ | Ok _, Unknown -> Left_input
-  | _, Bottom | Unknown, Ok _ -> Right_input
+  | Bottom, _ -> Left_input
+  | _, Bottom -> Right_input
+  | Ok element_kind, Unknown ->
+    if element_kind_has_no_value element_kind
+    then New_result Bottom
+    else Left_input
+  | Unknown, Ok element_kind ->
+    if element_kind_has_no_value element_kind
+    then New_result Bottom
+    else Right_input
   | Ok element_kind1, Ok element_kind2 -> (
-    match
-      ( Flambda_kind.With_subkind.compatible element_kind1
-          ~when_used_at:element_kind2,
-        Flambda_kind.With_subkind.compatible element_kind2
-          ~when_used_at:element_kind1 )
-    with
-    | true, true -> Both_inputs
-    | true, false -> Left_input
-    | false, true -> Right_input
-    | false, false ->
-      (* [compatible] proves inclusion only: two [false] do not prove that no
-         value has both kinds. Two kinds whose [Flambda_kind.t] differ have no
-         value in common. For any other two kinds, either input has every value
-         that is in both kinds. *)
-      if
-        Flambda_kind.equal
-          (Flambda_kind.With_subkind.kind element_kind1)
-          (Flambda_kind.With_subkind.kind element_kind2)
-      then Left_input
-      else New_result Bottom)
+    match Flambda_kind.With_subkind.meet element_kind1 element_kind2 with
+    | None -> New_result Bottom
+    | Some element_kind -> (
+      match
+        ( Flambda_kind.With_subkind.equal element_kind element_kind1,
+          Flambda_kind.With_subkind.equal element_kind element_kind2 )
+      with
+      | true, true -> Both_inputs
+      | true, false -> Left_input
+      | false, true -> Right_input
+      | false, false -> New_result (Ok element_kind)))
 
 let join_array_element_kinds (element_kind1 : _ Or_unknown_or_bottom.t)
     (element_kind2 : _ Or_unknown_or_bottom.t) : _ Or_unknown_or_bottom.t =
   match element_kind1, element_kind2 with
   | Unknown, _ | _, Unknown -> Unknown
   | Bottom, element_kind | element_kind, Bottom -> element_kind
-  | Ok element_kind1, Ok element_kind2 ->
-    if
-      Flambda_kind.With_subkind.compatible element_kind1
-        ~when_used_at:element_kind2
-    then Ok element_kind2
-    else if
-      Flambda_kind.With_subkind.compatible element_kind2
-        ~when_used_at:element_kind1
-    then Ok element_kind1
-    else Unknown
+  | Ok element_kind1, Ok element_kind2 -> (
+    match Flambda_kind.With_subkind.join element_kind1 element_kind2 with
+    | Some element_kind -> Ok element_kind
+    | None -> Unknown)
 
 let reduce_head_of_kind_naked_immediate env head : _ Or_bottom.t =
   let descr = TG.Head_of_kind_naked_immediate.descr head in

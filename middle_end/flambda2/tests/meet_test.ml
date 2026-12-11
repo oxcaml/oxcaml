@@ -439,42 +439,46 @@ let test_meet_bottom_after_alias () =
   Format.eprintf "@[<hov 2>after meet:@ %a@]@." T.print meet_ty;
   assert (T.is_bottom env meet_ty)
 
+let define_var ?(kind = K.value) env v =
+  let v' = Bound_var.create v Flambda_debug_uid.none Name_mode.normal in
+  TE.add_definition env (Bound_name.create_var v') kind
+
+let join_types env ty1 ty2 =
+  let kind = T.kind ty1 in
+  let x = Variable.create "x" kind in
+  let env = define_var ~kind env x in
+  let scope = TE.current_scope env in
+  let scoped_env = TE.increment_scope env in
+  let env1 = TE.add_equation scoped_env (Name.var x) ty1 in
+  let env2 = TE.add_equation scoped_env (Name.var x) ty2 in
+  let env, _ =
+    T.cut_and_n_way_join scoped_env
+      [ env1, Apply_cont_rewrite_id.create (), Inlinable;
+        env2, Apply_cont_rewrite_id.create (), Inlinable ]
+      ~params:Bound_parameters.empty ~cut_after:scope
+      ~extra_allowed_names:Name_occurrences.empty
+      ~extra_lifted_consts_in_use_envs:Symbol.Set.empty
+  in
+  TE.find env (Name.var x) (Some kind)
+
+let machine_width = Target_system.Machine_width.Sixty_four
+
+(* An immutable array of one element. *)
+let immutable_array ?(alloc_mode = Alloc_mode.For_types.heap) kind =
+  T.immutable_array ~element_kind:(Ok kind)
+    ~fields:[T.unknown_with_subkind ~machine_width kind]
+    alloc_mode ~machine_width
+
+let mutable_array ?(alloc_mode = Alloc_mode.For_types.heap) kind =
+  T.mutable_array ~element_kind:(Ok kind) ~length:T.any_tagged_immediate
+    alloc_mode
+
 let test_meet_array_element_kinds () =
   let env = create_env () in
-  let define ?(kind = K.value) env v =
-    let v' = Bound_var.create v Flambda_debug_uid.none Name_mode.normal in
-    TE.add_definition env (Bound_name.create_var v') kind
-  in
-  let join ty1 ty2 =
-    let kind = T.kind ty1 in
-    let x = Variable.create "x" kind in
-    let env = define ~kind env x in
-    let scope = TE.current_scope env in
-    let scoped_env = TE.increment_scope env in
-    let env1 = TE.add_equation scoped_env (Name.var x) ty1 in
-    let env2 = TE.add_equation scoped_env (Name.var x) ty2 in
-    let env, _ =
-      T.cut_and_n_way_join scoped_env
-        [ env1, Apply_cont_rewrite_id.create (), Inlinable;
-          env2, Apply_cont_rewrite_id.create (), Inlinable ]
-        ~params:Bound_parameters.empty ~cut_after:scope
-        ~extra_allowed_names:Name_occurrences.empty
-        ~extra_lifted_consts_in_use_envs:Symbol.Set.empty
-    in
-    TE.find env (Name.var x) (Some kind)
-  in
-  let machine_width = TE.machine_width env in
-  let immutable_array ?(alloc_mode = Alloc_mode.For_types.heap) kind =
-    T.immutable_array ~element_kind:(Ok kind)
-      ~fields:[T.unknown_with_subkind ~machine_width kind]
-      alloc_mode ~machine_width
-  in
-  let mutable_array ?(alloc_mode = Alloc_mode.For_types.heap) kind =
-    T.mutable_array ~element_kind:(Ok kind) ~length:T.any_tagged_immediate
-      alloc_mode
-  in
   let unknown_array ?alloc_mode kind =
-    join (mutable_array ?alloc_mode kind) (immutable_array ?alloc_mode kind)
+    join_types env
+      (mutable_array ?alloc_mode kind)
+      (immutable_array ?alloc_mode kind)
   in
   let left_ty = unknown_array K.With_subkind.any_value in
   let right_ty =
@@ -495,12 +499,6 @@ let test_meet_array_element_kinds () =
    the other: a block of tag 0 or null, and any value but null. *)
 let test_meet_array_element_kinds_that_overlap () =
   let env = create_env () in
-  let machine_width = TE.machine_width env in
-  let immutable_array kind =
-    T.immutable_array ~element_kind:(Ok kind)
-      ~fields:[T.unknown_with_subkind ~machine_width kind]
-      Alloc_mode.For_types.heap ~machine_width
-  in
   let block_or_null =
     K.With_subkind.variant ~consts:Target_ocaml_int.Set.empty
       ~non_consts:
@@ -521,6 +519,59 @@ let test_meet_array_element_kinds_that_overlap () =
           | Ok (meet_ty, _env) ->
             Format.eprintf "@[<hov 2>With the %s implementation:@ %a@]@." name
               T.print meet_ty)
+        ["binary", Oxcaml_flags.Binary; "n-way", Oxcaml_flags.N_way];
+      Oxcaml_flags.Flambda2.join_algorithm := Oxcaml_flags.Default)
+
+(* Element kinds that no compiled program has, with both implementations of meet
+   and join. *)
+let test_array_element_kinds_with_subkinds () =
+  let env = create_env () in
+  let consts consts =
+    K.With_subkind.variant
+      ~consts:
+        (Target_ocaml_int.Set.of_list
+           (List.map (Target_ocaml_int.of_int machine_width) consts))
+      ~non_consts:Tag.Scannable.Map.empty Non_nullable
+  in
+  let no_values = K.With_subkind.of_scannable_class Scannable.Class.bottom in
+  let print_meet name ty1 ty2 =
+    match T.meet env ty1 ty2 with
+    | Bottom -> Format.eprintf "%s: Bottom@." name
+    | Ok (meet_ty, _env) ->
+      Format.eprintf "@[<hov 2>%s:@ %a@]@." name T.print meet_ty
+  in
+  let print_join name ty1 ty2 =
+    Format.eprintf "@[<hov 2>%s:@ %a@]@." name T.print (join_types env ty1 ty2)
+  in
+  Flambda2_ui.Flambda_colours.without_colours ~f:(fun () ->
+      List.iter
+        (fun (name, algorithm) ->
+          Oxcaml_flags.Flambda2.join_algorithm := Oxcaml_flags.Set algorithm;
+          Format.eprintf "@.With the %s implementation:@." name;
+          let array0_1 = mutable_array (consts [0; 1]) in
+          let array1_2 = mutable_array (consts [1; 2]) in
+          print_meet "meet of sets of integers 0, 1 and 1, 2" array0_1 array1_2;
+          print_join "join of sets of integers 0, 1 and 1, 2" array0_1 array1_2;
+          let floats = mutable_array K.With_subkind.boxed_float in
+          let int32s = mutable_array K.With_subkind.boxed_int32 in
+          print_meet "meet of boxed floats and boxed int32s" floats int32s;
+          print_join "join of boxed floats and boxed int32s" floats int32s;
+          let float_arrays = mutable_array K.With_subkind.float_array in
+          let value_arrays = mutable_array K.With_subkind.value_array in
+          print_meet "meet of float arrays and arrays of values" float_arrays
+            value_arrays;
+          print_meet "meet of arrays of values and float arrays" value_arrays
+            float_arrays;
+          print_meet "meet of a kind with no values and one element"
+            (T.array_of_length ~element_kind:(Ok no_values)
+               ~length:T.any_tagged_immediate Alloc_mode.For_types.heap)
+            (immutable_array K.With_subkind.any_value);
+          print_meet
+            "meet of a kind with no values and one element of unknown kind"
+            (T.array_of_length ~element_kind:(Ok no_values)
+               ~length:T.any_tagged_immediate Alloc_mode.For_types.heap)
+            (T.immutable_array ~element_kind:Unknown ~fields:[T.any_value]
+               Alloc_mode.For_types.heap ~machine_width))
         ["binary", Oxcaml_flags.Binary; "n-way", Oxcaml_flags.N_way];
       Oxcaml_flags.Flambda2.join_algorithm := Oxcaml_flags.Default)
 
@@ -637,4 +688,6 @@ let () =
   Format.eprintf "@.MAKE SUITABLE WITH REMOVED ALIASES@\n@.";
   test_make_suitable_with_removed_alias ();
   Format.eprintf "@.MEET ARRAY ELEMENT KINDS THAT OVERLAP@\n@.";
-  test_meet_array_element_kinds_that_overlap ()
+  test_meet_array_element_kinds_that_overlap ();
+  Format.eprintf "@.ARRAY ELEMENT KINDS WITH SUBKINDS@\n";
+  test_array_element_kinds_with_subkinds ()

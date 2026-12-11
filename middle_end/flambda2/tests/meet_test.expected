@@ -581,7 +581,7 @@ MEET ARRAY ELEMENT KINDS THAT OVERLAP
 With the binary implementation:
   (Val!
    (Immutable_array (element_kind
-    𝕍?=Variant((consts ({ })) (non_consts ({(0 ?)})))) (length (Val (= 1)))
+    𝕍=Variant((consts ({ })) (non_consts ({(0 ?)})))) (length (Val (= 1)))
     (alloc_mode Heap) (fields
     ((Val!
       (Variant
@@ -589,8 +589,70 @@ With the binary implementation:
 With the n-way implementation:
   (Val!
    (Immutable_array (element_kind
-    𝕍?=Variant((consts ({ })) (non_consts ({(0 ?)})))) (length (Val (= 1)))
+    𝕍=Variant((consts ({ })) (non_consts ({(0 ?)})))) (length (Val (= 1)))
     (alloc_mode Heap) (fields
     ((Val!
       (Variant
        (blocks (alloc_mode Heap_or_local) (known {(tag_0 Unknown_shape)}))))))))
+
+ARRAY ELEMENT KINDS WITH SUBKINDS
+
+With the binary implementation:
+meet of sets of integers 0, 1 and 1, 2:
+  (Val!
+   (Mutable_array (element_kind
+    𝕍=Variant((consts ({ 1 })) (non_consts ({})))) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+join of sets of integers 0, 1 and 1, 2:
+  (Val!
+   (Mutable_array (element_kind
+    𝕍=Variant((consts ({ 0 1 2 })) (non_consts ({})))) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of boxed floats and boxed int32s:
+  (Val!
+   (Mutable_array (element_kind ⊥) (length (Val! (Variant (tagged_imms ⊤))))
+    (alloc_mode Heap)))
+join of boxed floats and boxed int32s:
+  (Val!
+   (Mutable_array (element_kind 𝕍=ooh_block|heap_block) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of float arrays and arrays of values:
+  (Val!
+   (Mutable_array (element_kind 𝕍=Float_array) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of arrays of values and float arrays:
+  (Val!
+   (Mutable_array (element_kind 𝕍=Value_array) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of a kind with no values and one element: Bottom
+meet of a kind with no values and one element of unknown kind: Bottom
+
+With the n-way implementation:
+meet of sets of integers 0, 1 and 1, 2:
+  (Val!
+   (Mutable_array (element_kind
+    𝕍=Variant((consts ({ 1 })) (non_consts ({})))) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+join of sets of integers 0, 1 and 1, 2:
+  (Val!
+   (Mutable_array (element_kind
+    𝕍=Variant((consts ({ 0 1 2 })) (non_consts ({})))) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of boxed floats and boxed int32s:
+  (Val!
+   (Mutable_array (element_kind ⊥) (length (Val! (Variant (tagged_imms ⊤))))
+    (alloc_mode Heap)))
+join of boxed floats and boxed int32s:
+  (Val!
+   (Mutable_array (element_kind 𝕍=ooh_block|heap_block) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of float arrays and arrays of values:
+  (Val!
+   (Mutable_array (element_kind 𝕍=Float_array) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of arrays of values and float arrays:
+  (Val!
+   (Mutable_array (element_kind 𝕍=Value_array) (length
+    (Val! (Variant (tagged_imms ⊤)))) (alloc_mode Heap)))
+meet of a kind with no values and one element: Bottom
+meet of a kind with no values and one element of unknown kind: Bottom

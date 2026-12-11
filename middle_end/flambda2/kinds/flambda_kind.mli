@@ -472,6 +472,28 @@ module With_subkind : sig
       both directions does not mean that no value has both kinds. *)
   val compatible : t -> when_used_at:t -> bool
 
+  (** A kind that every value of both kinds has, and that is [compatible] with
+      the first kind. [None] proves that there is no such value; it is the
+      answer for two kinds whose [kind]s differ. [Some] does not prove that
+      there is one.
+
+      The result is also [compatible] with the second kind, except in one case:
+      both kinds have blocks of known shapes, the locations of their blocks
+      overlap, neither shape may be used as the other, and the shapes are not
+      known to be disjoint. The blocks of the result then have the shape of the
+      first kind, so the result is not [compatible] with the second kind, and
+      [meet t1 t2] and [meet t2 t1] have different shapes. For example, two
+      variants with one block of tag 0, of one field and of two fields, give the
+      first of the two. *)
+  val meet : t -> t -> t option
+
+  (** A kind that every value of either kind has, or [None] if the [kind]s of
+      the two kinds differ. Not always the least such kind: two block shapes
+      neither of which may be used as the other give blocks of unknown shape. So
+      joining the same kinds in a different order or grouping can give a less
+      precise kind. *)
+  val join : t -> t -> t option
+
   val erase_subkind : t -> t
 
   include Container_types.S with type t := t
