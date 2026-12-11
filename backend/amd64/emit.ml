@@ -1316,10 +1316,10 @@ let move (src : Reg.t) (dst : Reg.t) =
       "Illegal move between registers of differing types (%a to %a)\n"
       Printreg.reg src Printreg.reg dst
 
-(* A stack slot that takes one word, as an integer. *)
-let stack_slot_as_int (r : Reg.t) : X86_ast.arg =
+(* The [i]th word of a stack slot, as an integer. *)
+let stack_slot_word (r : Reg.t) i : X86_ast.arg =
   match reg r with
-  | Mem addr -> Mem { addr with typ = QWORD }
+  | Mem addr -> Mem { addr with typ = QWORD; displ = addr.displ + (8 * i) }
   | Imm _ | Sym _ | Reg8L _ | Reg8H _ | Reg16 _ | Reg32 _ | Reg64 _ | Regf _
   | Regmask _ | Mem64_RIP _ ->
     Misc.fatal_errorf "Not a stack slot: %a" Printreg.reg r
@@ -1328,17 +1328,25 @@ let stack_to_stack_move (src : Reg.t) (dst : Reg.t) =
   assert (Cmm.equal_machtype_component src.typ dst.typ);
   if not (Reg.equal_location src.loc dst.loc)
   then
-    match src.typ with
-    | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val | Float
-    | Float32 | Mask ->
-      (* The slot takes one word, which is copied through r15 whatever its type.
-         Not calling move because r15 is not in int_reg_name. *)
-      I.mov (stack_slot_as_int src) r15;
-      I.mov r15 (stack_slot_as_int dst)
-    | Addr | Vec128 | Vec256 | Vec512 | Valx2 ->
-      Misc.fatal_errorf
-        "Unexpected register type for stack to stack move: from %a to %a\n"
-        Printreg.reg src Printreg.reg dst
+    let words =
+      match src.typ with
+      | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Val
+      | Float | Float32 | Mask ->
+        1
+      | Vec128 | Valx2 -> 2
+      | Vec256 -> 4
+      | Vec512 -> 8
+      | Addr ->
+        Misc.fatal_errorf
+          "Unexpected register type for stack to stack move: from %a to %a\n"
+          Printreg.reg src Printreg.reg dst
+    in
+    (* The slot is copied a word at a time through r15, whatever its type. Not
+       calling move because r15 is not in int_reg_name. *)
+    for i = 0 to words - 1 do
+      I.mov (stack_slot_word src i) r15;
+      I.mov r15 (stack_slot_word dst i)
+    done
 
 (* A move between a register and a slot of a probe handler wrapper. These slots
    are packed, which does not align those of 128-bit vectors. *)
@@ -3233,9 +3241,9 @@ let make_stack_loc ~offset n (r : Reg.t) =
    is 16-byte aligned, we align this explicitly. It is a little wasteful,
    but reuses the calculation made by [Proc.loc_arguments].
 
-   [2] Stack to stack moves are only used for probe arguments. An unboxed
-   float or mask is copied through r15 as well, as one word, so no temporary
-   register of another class is needed. Vectors are not supported there.
+   [2] Stack to stack moves are only used for probe arguments. Unboxed
+   floats, masks and vectors are copied through r15 as well, a word at a time,
+   so no temporary register of another class is needed.
 *)
 
 let size_of_regs regs =
@@ -3317,7 +3325,8 @@ let emit_probe_handler_wrapper (p : Probe_emission.probe) =
   (*= Ensure the stack is aligned.
      Assuming that the stack at the probe site is 16-byte aligned,
      [loc_arguments] ensures that [loc_offset] is 16-byte aligned.
-     All temporaries are 8 bytes long, the return address is already pushed,
+     All temporaries are a whole number of words long, the return address is
+     already pushed,
      and optionally the frame pointer is already pushed on the stack. *)
   let wrapper_frame_size k = 8 + (if fp then 8 else 0) + k in
   let k = live_offset + aux_offset + tmp_offset + loc_offset in

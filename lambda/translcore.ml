@@ -1451,64 +1451,60 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
           Ident.Map.empty
       in
       let arg_idents, param_idents = Ident.Map.bindings map |> List.split in
-      List.iter (fun id ->
+      let arg_layout id =
         (* CR layouts: The probe hack.
 
-           The lambda translation wants to know the jkinds of all function
+           The lambda translation wants to know the layouts of all function
            parameters.  Here we're building a function whose arguments are all
-           the free variables in a probe handler.  At the moment, we just check
-           that they are all values.
+           the free variables in a probe handler, so we compute their layouts
+           from their sorts and types.
 
-           It's really hacky to be doing this kind of jkind check this late.
-           The middle-end folks have plans to eliminate the need for it by
-           reworking the way probes are compiled.
-
-           (We could probably calculate the jkinds of these variables here
-           rather than requiring them all to be value, but that would be even
-           more hacky.) *)
-        (* CR layouts v2.5: if we get close to releasing other jkind somebody
-           actually might put in a probe, check with the middle-end team about
-           the status of fixing this. *)
+           It's really hacky to be doing this so late.  The middle-end folks
+           have plans to eliminate the need for it by reworking the way probes
+           are compiled. *)
         let path = Path.Pident id in
         match
           Subst.Lazy.force_value_description (Env.find_value path e.exp_env)
         with
-        | {val_type; _} -> begin
-            match
-              Ctype.check_type_jkind e.exp_env val_type
-              (* CR layouts v3: here we allow [value_or_null] because this check
-                 happens too late for the typecheker to infer [non_null]. Test that
-                 nothing breaks once we have null pointers. *)
-                (Jkind.Builtin.value_or_null ~why:Probe)
-            with
-            | Ok _ -> ()
-            | Error _ -> raise (Error (e.exp_loc, Bad_probe_layout id))
-          end
+        | {val_kind = Val_reg (Representable sort); val_type; _} ->
+            Typeopt.layout e.exp_env e.exp_loc
+              (Jkind.Sort.default_for_transl_and_get sort) val_type
+        | {val_kind = Val_reg Unrepresentable; _} ->
+            raise (Error (e.exp_loc, Bad_probe_layout id))
+        | {val_kind = Val_ivar _; _} ->
+            (* An instance variable is bound to the index of its field. *)
+            layout_int
+        | {val_kind = Val_self _ | Val_anc _ | Val_prim _; _} ->
+            layout_probe_arg
+        | {val_kind = Val_mut _; _} ->
+            Misc.fatal_errorf "Mutable variable %a in a probe handler"
+              Ident.print id
         | exception Not_found -> begin
             (* Might be a module, which are all values.  Otherwise raise. *)
             match Env.find_module_lazy path e.exp_env with
-            | _ -> ()
+            | _ -> layout_probe_arg
             | exception Not_found ->
                 (* Might still be a module if it's bound to a runtime parameter. *)
                 if not (Env.is_bound_to_runtime_parameter id) then
-                  raise (Error (e.exp_loc, Unknown_probe_layout id))
+                  raise (Error (e.exp_loc, Unknown_probe_layout id));
+                layout_probe_arg
           end
-      ) arg_idents;
-      let make_param name = {
+      in
+      let make_param name layout = {
         name;
         debug_uid = Lambda.debug_uid_none;
         (* For probes, we currently do not track [debug_uid] values. *)
-        layout = layout_probe_arg;
+        layout;
         attributes = Lambda.default_param_attribute;
         mode = alloc_local }
       in
       let params, ap_args =
         match param_idents with
         | [] ->
-            [make_param (Ident.create_local "unit")]
+            [make_param (Ident.create_local "unit") layout_probe_arg]
           , [lambda_unit]
         | _ :: _ ->
-            List.map make_param param_idents
+            List.map2 make_param param_idents (List.map arg_layout arg_idents)
           , List.map (fun id -> Lvar id) arg_idents
       in
       let body = Lambda.rename map lam in
@@ -1542,8 +1538,6 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
           (* We conservatively assume that all arguments are local. This doesn't
              hurt performance as probe handlers are always applied fully. *)
           ~kind:(Curried {nlocal=List.length params})
-          (* CR layouts: Adjust param layouts when we allow other things in
-             probes. *)
           ~params
           ~return:return_layout
           ~body:body
@@ -3363,8 +3357,8 @@ let report_error_doc ppf = function
   | Unreachable_reached ->
       fprintf ppf "Unreachable expression was reached"
   | Bad_probe_layout id ->
-      fprintf ppf "Variables in probe handlers must have jkind value, \
-                   but %s in this handler does not." (Ident.name id)
+      fprintf ppf "Variables in probe handlers must have a representable \
+                   layout, but %s in this handler does not." (Ident.name id)
   | Unknown_probe_layout id ->
       fprintf ppf
         "Unknown variable %a appearing in probe:@ Please \
