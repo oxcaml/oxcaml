@@ -26,15 +26,21 @@ module Monitor : sig
 
       Jobs registered under [body] must run before it returns. Registering a job
       without a monitor is a fatal error. A [root] is typically installed around
-      typechecker entry points to ensure jobs are registered correctly. *)
+      typechecker entry points to ensure jobs are registered correctly (see
+      {!Ctype.with_typing_root}) *)
   val root : (unit -> 'a) -> 'a
 
   (** [try_ body ~with_] runs [body] with [with_] pushed onto the current
       monitor. [with_] decorates exceptions escaping [body].
 
       [with_] must not raise, and must return exceptions it doesn't recognise
-      unchanged. *)
+      unchanged. It may return [recoverable e] when [e] has already been
+      reported, so can be recovered from. A job recovers by being abandoned: [e]
+      escapes no further. *)
   val try_ : (unit -> 'a) -> with_:(exn -> exn) -> 'a
+
+  (** [recoverable e] marks [e] as recoverable, for [with_] in {!try_}. *)
+  val recoverable : exn -> exn
 end
 
 type t
@@ -55,5 +61,11 @@ val add : ?monitor:Monitor.t -> t -> Job.t -> unit
     If a job raises, the exception escapes to the job's {!Monitor.root} (see
     {!Monitor}), and the remaining jobs stay in [t]. *)
 val run : t -> unit
+
+(** [is_empty t] is [true] iff [t] has no job left to run. *)
+val is_empty : t -> bool
+
+(** [clear t] removes every job from [t] without running it. *)
+val clear : t -> unit
 
 include With_backtracking.S

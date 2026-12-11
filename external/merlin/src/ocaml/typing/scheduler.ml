@@ -1,4 +1,8 @@
 module Monitor = struct
+  exception Recoverable of exn
+
+  let recoverable e = Recoverable e
+
   type t =
     { goto : exn -> unit;
       frames : (exn -> exn) list  (** Exception decorators, innermost first *)
@@ -34,9 +38,13 @@ module Monitor = struct
       else
         let t = current () in
         with_current { t with frames = with_ :: t.frames } body
-    with e ->
-      (* [with_] cannot match on the [Goto] exception *)
-      raise (with_ e)
+    with e -> (
+      (* [with_ e] cannot match on the [Goto] exception.
+
+         If [body ()] raises a [Recoverable e], then we raise [e] to match
+         the existing [Typing_recovery.log_and_raise] behaviour. *)
+      match with_ e with
+      | Recoverable e | e -> raise e)
 
   let root body =
     if not (Language_extension.is_enabled Omnidirectionality)
@@ -62,9 +70,12 @@ module Monitor = struct
         match !escaping with
         | Some exn' when exn == exn' ->
           raise exn (* an inner job's escape; ignore it *)
-        | _ ->
-          t.goto
-            (List.fold_left (fun exn decorate -> decorate exn) exn t.frames))
+        | _ -> (
+          match
+            List.fold_left (fun exn decorate -> decorate exn) exn t.frames
+          with
+          | Recoverable _ -> ()
+          | exn -> t.goto exn))
 end
 
 module Job = struct
@@ -100,16 +111,21 @@ module Change = struct
       and [take] operations:
       - For [add], we use a [skip] bit on jobs. The scheduler will clear up any
         skipped garbage jobs on [run]
-      - For [take], we log the [job] taken from the scheduler. *)
+      - For [take], we log the [job] taken from the scheduler.
+      - For [clear], we log the jobs that were removed. *)
   type nonrec t =
     | Add of Job.With_skip.t
     | Take of t * Job.With_skip.t
+    | Clear of t * Job.With_skip.t Queue.t
 
   let undo = function
     | Add job -> job.skip <- true
     | Take (t, job) ->
       (* [job]'s effects should be undone, thus requeuing is ok. *)
       Queue.add job t.jobs
+    | Clear (t, jobs) ->
+      Queue.transfer t.jobs jobs;
+      Queue.transfer jobs t.jobs
 end
 
 include With_backtracking.Make (Change)
@@ -137,3 +153,12 @@ let run t =
     let next_job = take t in
     Job.With_skip.run next_job
   done
+
+let clear t =
+  if not (Queue.is_empty t.jobs)
+  then (
+    let jobs = Queue.create () in
+    Queue.transfer t.jobs jobs;
+    log (Clear (t, jobs)))
+
+let is_empty t = Queue.is_empty t.jobs
