@@ -272,6 +272,10 @@ type block_access =
 
 type unboxed_access = Uaccess_unboxed_field of Astlib.Longident.t loc
 
+type why_safe =
+  | Assumed
+  | Proven
+
 module Core_type_desc : sig
   type t =
     | Ptyp_any of jkind_annotation option
@@ -397,6 +401,7 @@ module Expression_desc : sig
     | Pexp_extension of extension
     | Pexp_unreachable
     | Pexp_stack of expression
+    | Pexp_safe of why_safe * expression
     | Pexp_comprehension of comprehension_expression
     | Pexp_overwrite of expression * expression
     | Pexp_quote of expression

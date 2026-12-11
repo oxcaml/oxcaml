@@ -400,6 +400,10 @@ type block_access =
 
 type unboxed_access = Uaccess_unboxed_field of Astlib.Longident.t loc
 
+type why_safe =
+  | Assumed
+  | Proven
+
 module Core_type_desc = struct
   type t =
     | Ptyp_any of jkind_annotation option
@@ -689,6 +693,7 @@ module Expression_desc = struct
     | Pexp_extension of extension
     | Pexp_unreachable
     | Pexp_stack of expression
+    | Pexp_safe of why_safe * expression
     | Pexp_comprehension of comprehension_expression
     | Pexp_overwrite of expression * expression
     | Pexp_quote of expression
@@ -766,6 +771,14 @@ module Expression_desc = struct
          Location.raise_errorf
            ~loc
            "[Pexp_stack] cannot be converted to an upstream [expression_desc] without \
+            erasing attributes")
+    | Pexp_safe (_, { pexp_desc; pexp_attributes; pexp_loc = _; pexp_loc_stack = _ }) ->
+      (match pexp_attributes with
+       | [] -> pexp_desc
+       | _ :: _ ->
+         Location.raise_errorf
+           ~loc
+           "[Pexp_safe] cannot be converted to an upstream [expression_desc] without \
             erasing attributes")
     | Pexp_comprehension _ ->
       Location.raise_errorf

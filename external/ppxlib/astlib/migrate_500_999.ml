@@ -229,6 +229,8 @@ and copy_expression_desc_with_loc :
   | Ast_500.Parsetree.Pexp_unreachable -> Ast_999.Parsetree.Pexp_unreachable
   | Ast_500.Parsetree.Pexp_stack x0 ->
       Ast_999.Parsetree.Pexp_stack (copy_expression x0)
+  | Ast_500.Parsetree.Pexp_safe (x0, x1) ->
+      Ast_999.Parsetree.Pexp_safe (copy_why_safe x0, copy_expression x1)
   | Ast_500.Parsetree.Pexp_comprehension x0 ->
       Ast_999.Parsetree.Pexp_comprehension (copy_comprehension_expression x0)
   | Ast_500.Parsetree.Pexp_overwrite (x0, x1) ->
@@ -1715,6 +1717,11 @@ and copy_closed_flag :
     Ast_500.Asttypes.closed_flag -> Ast_999.Asttypes.closed_flag = function
   | Ast_500.Asttypes.Closed -> Ast_999.Asttypes.Closed
   | Ast_500.Asttypes.Open -> Ast_999.Asttypes.Open
+
+and copy_why_safe : Ast_500.Asttypes.why_safe -> Ast_999.Asttypes.why_safe =
+  function
+  | Ast_500.Asttypes.Assumed -> Ast_999.Asttypes.Assumed
+  | Ast_500.Asttypes.Proven -> Ast_999.Asttypes.Proven
 
 and copy_label : Ast_500.Asttypes.label -> Ast_999.Asttypes.label = fun x -> x
 

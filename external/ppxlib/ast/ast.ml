@@ -135,6 +135,7 @@ and access_flag = Asttypes.access_flag = Immutable_access | Mutable_access | Ato
 and virtual_flag = Asttypes.virtual_flag = Virtual | Concrete
 and override_flag = Asttypes.override_flag = Override | Fresh
 and closed_flag = Asttypes.closed_flag = Closed | Open
+and why_safe = Asttypes.why_safe = Assumed | Proven
 and label = string
 
 and arg_label = Asttypes.arg_label =
@@ -627,6 +628,7 @@ and expression_desc = Parsetree.expression_desc =
   | Pexp_extension of extension  (** [\[%id\]] *)
   | Pexp_unreachable  (** [.] *)
   | Pexp_stack of expression
+  | Pexp_safe of why_safe * expression
   | Pexp_comprehension of comprehension_expression
       (** [[? BODY ...CLAUSES... ?]], where:
           - [?] is either [""] (list), [:] (immutable array), or [|] (array).
@@ -1525,6 +1527,7 @@ class virtual map =
     method mutable_flag : mutable_flag -> mutable_flag= fun x -> x
     method atomic_flag : atomic_flag -> atomic_flag= fun x -> x
     method access_flag : access_flag -> access_flag= fun x -> x
+    method why_safe : why_safe -> why_safe= fun x -> x
     method virtual_flag : virtual_flag -> virtual_flag= fun x -> x
     method override_flag : override_flag -> override_flag= fun x -> x
     method closed_flag : closed_flag -> closed_flag= fun x -> x
@@ -1929,6 +1932,9 @@ class virtual map =
         | Pexp_extension a -> let a = self#extension a in Pexp_extension a
         | Pexp_unreachable -> Pexp_unreachable
         | Pexp_stack a -> let a = self#expression a in Pexp_stack a
+        | Pexp_safe (a, b) ->
+            let a = self#why_safe a in
+            let b = self#expression b in Pexp_safe (a, b)
         | Pexp_comprehension a ->
             let a = self#comprehension_expression a in Pexp_comprehension a
         | Pexp_overwrite (a, b) ->
@@ -2814,6 +2820,7 @@ class virtual iter =
     method mutable_flag : mutable_flag -> unit= fun _ -> ()
     method atomic_flag : atomic_flag -> unit= fun _ -> ()
     method access_flag : access_flag -> unit= fun _ -> ()
+    method why_safe : why_safe -> unit= fun _ -> ()
     method virtual_flag : virtual_flag -> unit= fun _ -> ()
     method override_flag : override_flag -> unit= fun _ -> ()
     method closed_flag : closed_flag -> unit= fun _ -> ()
@@ -3084,6 +3091,7 @@ class virtual iter =
         | Pexp_extension a -> self#extension a
         | Pexp_unreachable -> ()
         | Pexp_stack a -> self#expression a
+        | Pexp_safe (a, b) -> (self#why_safe a; self#expression b)
         | Pexp_comprehension a -> self#comprehension_expression a
         | Pexp_overwrite (a, b) -> (self#expression a; self#expression b)
         | Pexp_quote a -> self#expression a
@@ -3733,6 +3741,7 @@ class virtual ['acc] fold =
     method mutable_flag : mutable_flag -> 'acc -> 'acc= fun _ acc -> acc
     method atomic_flag : atomic_flag -> 'acc -> 'acc= fun _ acc -> acc
     method access_flag : access_flag -> 'acc -> 'acc= fun _ acc -> acc
+    method why_safe : why_safe -> 'acc -> 'acc= fun _ acc -> acc
     method virtual_flag : virtual_flag -> 'acc -> 'acc= fun _ acc -> acc
     method override_flag : override_flag -> 'acc -> 'acc= fun _ acc -> acc
     method closed_flag : closed_flag -> 'acc -> 'acc= fun _ acc -> acc
@@ -4114,6 +4123,9 @@ class virtual ['acc] fold =
         | Pexp_extension a -> self#extension a acc
         | Pexp_unreachable -> acc
         | Pexp_stack a -> self#expression a acc
+        | Pexp_safe (a, b) ->
+            let acc = self#why_safe a acc in
+            let acc = self#expression b acc in acc
         | Pexp_comprehension a -> self#comprehension_expression a acc
         | Pexp_overwrite (a, b) ->
             let acc = self#expression a acc in
@@ -4903,6 +4915,8 @@ class virtual ['acc] fold_map =
       fun x acc -> (x, acc)
     method access_flag : access_flag -> 'acc -> (access_flag * 'acc)=
       fun x acc -> (x, acc)
+    method why_safe : why_safe -> 'acc -> (why_safe * 'acc)=
+      fun x acc -> (x, acc)
     method virtual_flag : virtual_flag -> 'acc -> (virtual_flag * 'acc)=
       fun x acc -> (x, acc)
     method override_flag : override_flag -> 'acc -> (override_flag * 'acc)=
@@ -5405,6 +5419,10 @@ class virtual ['acc] fold_map =
         | Pexp_unreachable -> (Pexp_unreachable, acc)
         | Pexp_stack a ->
             let (a, acc) = self#expression a acc in ((Pexp_stack a), acc)
+        | Pexp_safe (a, b) ->
+            let (a, acc) = self#why_safe a acc in
+            let (b, acc) = self#expression b acc in
+            ((Pexp_safe (a, b)), acc)
         | Pexp_comprehension a ->
             let (a, acc) = self#comprehension_expression a acc in
             ((Pexp_comprehension a), acc)
@@ -6521,6 +6539,7 @@ class virtual ['ctx] map_with_context =
       fun _ctx x -> x
     method atomic_flag : 'ctx -> atomic_flag -> atomic_flag= fun _ctx x -> x
     method access_flag : 'ctx -> access_flag -> access_flag= fun _ctx x -> x
+    method why_safe : 'ctx -> why_safe -> why_safe= fun _ctx x -> x
     method virtual_flag : 'ctx -> virtual_flag -> virtual_flag=
       fun _ctx x -> x
     method override_flag : 'ctx -> override_flag -> override_flag=
@@ -6942,6 +6961,9 @@ class virtual ['ctx] map_with_context =
             let a = self#extension ctx a in Pexp_extension a
         | Pexp_unreachable -> Pexp_unreachable
         | Pexp_stack a -> let a = self#expression ctx a in Pexp_stack a
+        | Pexp_safe (a, b) ->
+            let a = self#why_safe ctx a in
+            let b = self#expression ctx b in Pexp_safe (a, b)
         | Pexp_comprehension a ->
             let a = self#comprehension_expression ctx a in
             Pexp_comprehension a
@@ -7936,6 +7958,11 @@ class virtual ['res] lift =
         | Immutable_access -> self#constr "Immutable_access" []
         | Mutable_access -> self#constr "Mutable_access" []
         | Atomic_access -> self#constr "Atomic_access" []
+    method why_safe : why_safe -> 'res=
+      fun x ->
+        match x with
+        | Assumed -> self#constr "Assumed" []
+        | Proven -> self#constr "Proven" []
     method virtual_flag : virtual_flag -> 'res=
       fun x ->
         match x with
@@ -8440,6 +8467,9 @@ class virtual ['res] lift =
         | Pexp_unreachable -> self#constr "Pexp_unreachable" []
         | Pexp_stack a ->
             let a = self#expression a in self#constr "Pexp_stack" [a]
+        | Pexp_safe (a, b) ->
+            let a = self#why_safe a in
+            let b = self#expression b in self#constr "Pexp_safe" [a; b]
         | Pexp_comprehension a ->
             let a = self#comprehension_expression a in
             self#constr "Pexp_comprehension" [a]
@@ -9574,6 +9604,8 @@ class virtual ['ctx,'res] lift_map_with_context =
       fun ctx x -> (x, (self#other ctx x))
     method access_flag : 'ctx -> access_flag -> (access_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
+    method why_safe : 'ctx -> why_safe -> (why_safe * 'res)=
+      fun ctx x -> (x, (self#other ctx x))
     method virtual_flag : 'ctx -> virtual_flag -> (virtual_flag * 'res)=
       fun ctx x -> (x, (self#other ctx x))
     method override_flag : 'ctx -> override_flag -> (override_flag * 'res)=
@@ -10337,6 +10369,11 @@ class virtual ['ctx,'res] lift_map_with_context =
             let a = self#expression ctx a in
             ((Pexp_stack (Stdlib.fst a)),
               (self#constr ctx "Pexp_stack" [Stdlib.snd a]))
+        | Pexp_safe (a, b) ->
+            let a = self#why_safe ctx a in
+            let b = self#expression ctx b in
+            ((Pexp_safe ((Stdlib.fst a), (Stdlib.fst b))),
+              (self#constr ctx "Pexp_safe" [Stdlib.snd a; Stdlib.snd b]))
         | Pexp_comprehension a ->
             let a = self#comprehension_expression ctx a in
             ((Pexp_comprehension (Stdlib.fst a)),

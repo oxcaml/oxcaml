@@ -48,6 +48,8 @@ module Asttypes = struct
 
   type closed_flag (*IF_CURRENT = Asttypes.closed_flag *) = Closed | Open
 
+  type why_safe (*IF_CURRENT = Asttypes.why_safe *) = Assumed | Proven
+
   type label = string
 
   type arg_label (*IF_CURRENT = Asttypes.arg_label *) =
@@ -601,6 +603,7 @@ module Parsetree = struct
     | Pexp_extension of extension  (** [[%id]] *)
     | Pexp_unreachable  (** [.] *)
     | Pexp_stack of expression
+    | Pexp_safe of why_safe * expression
     | Pexp_comprehension of comprehension_expression
       (** [[? BODY ...CLAUSES... ?]], where:
           - [?] is either [""] (list), [:] (immutable array), or [|] (array).
