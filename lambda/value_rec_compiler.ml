@@ -187,16 +187,16 @@ let find_size_of_alloc_prim prim args =
 let non_native_block_size shape =
   if Clflags.target_is_jsir () then
     (* JSIR has one field per flattened, non-void component. *)
-    let shape = Mixed_block_shape.of_mixed_block_elements shape in
+    let shape = Mixed_block_shape.of_layouts shape in
     Mixed_block_shape.new_block_length shape
   else
     match singleton_product_shape_for_bytecode shape with
-    | Some elements -> Array.length elements
-    | None -> Array.length shape
+    | Some elements -> List.length elements
+    | None -> List.length shape
 
 let compute_mixed_block_size shape =
   if Clflags.target_is_native () then
-    let bytes = Mixed_product_bytes.count (Product shape) in
+    let bytes = Mixed_product_bytes.count (Punboxed_product shape) in
     let value_prefix_len = Mixed_product_bytes.value_prefix_len bytes in
     let size = Mixed_product_bytes.size_in_words bytes in
     { size; value_prefix_len }
@@ -296,7 +296,7 @@ let compute_static_size lam =
   and all_value_mixed_block_size shape =
     if Clflags.target_is_native () then
       Mixed_product_bytes.value_prefix_len
-        (Mixed_product_bytes.count (Product shape))
+        (Mixed_product_bytes.count (Punboxed_product shape))
     else non_native_block_size shape
   and uniform_block_size ~tag size =
     if size = 0 then Empty_block { tag } else Regular_block size

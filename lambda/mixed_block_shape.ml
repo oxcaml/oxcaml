@@ -201,53 +201,52 @@ type ('a, 'b) singleton_or_product =
   | Singleton of 'a
   | Product of 'b
 
-let singleton_or_product_of_mixed_block_element
-    (elt : Lambda.mixed_block_element) :
+let singleton_or_product_of_layout (layout : Lambda.layout) :
     (Singleton_mixed_block_element.t, _) singleton_or_product =
-  match elt with
-  | Value vk -> Singleton (Value vk)
-  | Float64 -> Singleton Float64
-  | Float32 -> Singleton Float32
-  | Bits8 -> Singleton Bits8
-  | Bits16 -> Singleton Bits16
-  | Bits32 -> Singleton Bits32
-  | Bits64 -> Singleton Bits64
-  | Vec128 -> Singleton Vec128
-  | Vec256 ->
+  let vec128 = Lambda.Punboxed_vector Unboxed_vec128 in
+  match layout with
+  | Pvalue vk -> Singleton (Value vk)
+  | Punboxed_float Unboxed_float64 -> Singleton Float64
+  | Punboxed_float Unboxed_float32 -> Singleton Float32
+  | Punboxed_or_untagged_integer Untagged_int8 -> Singleton Bits8
+  | Punboxed_or_untagged_integer Untagged_int16 -> Singleton Bits16
+  | Punboxed_or_untagged_integer Unboxed_int32 -> Singleton Bits32
+  | Punboxed_or_untagged_integer Unboxed_int64 -> Singleton Bits64
+  | Punboxed_or_untagged_integer Unboxed_nativeint -> Singleton Word
+  | Punboxed_or_untagged_integer Untagged_int -> Singleton Untagged_immediate
+  | Punboxed_vector Unboxed_vec128 -> Singleton Vec128
+  | Punboxed_vector Unboxed_vec256 ->
+    if Lambda.split_vectors then Product [vec128; vec128] else Singleton Vec256
+  | Punboxed_vector Unboxed_vec512 ->
     if Lambda.split_vectors
-    then Product Lambda.[| Vec128; Vec128 |]
-    else Singleton Vec256
-  | Vec512 ->
-    if Lambda.split_vectors
-    then Product Lambda.[| Vec128; Vec128; Vec128; Vec128 |]
+    then Product [vec128; vec128; vec128; vec128]
     else Singleton Vec512
-  | Mask -> if Lambda.split_vectors then Singleton Bits64 else Singleton Mask
-  | Word -> Singleton Word
-  | Untagged_immediate -> Singleton Untagged_immediate
-  | Void -> Product [||]
-  | Product sub_elements -> Product sub_elements
-  | Splice_variable _ ->
-    Misc.fatal_error
-      "singleton_or_product_of_mixed_block_element: Splice_variable"
+  | Punboxed_mask ->
+    if Lambda.split_vectors then Singleton Bits64 else Singleton Mask
+  | Pvoid -> Product []
+  | Punboxed_product sub_layouts -> Product sub_layouts
+  | Psplicevar _ ->
+    Misc.fatal_error "singleton_or_product_of_layout: Psplicevar"
+  | Ptop | Pbottom ->
+    Misc.fatal_error "singleton_or_product_of_layout: top or bottom layout"
 
 (* CR-soon xclerc for xclerc: it is probably quite inefficient to map/concat
    repeatedly. *)
-let rec flatten_one : int -> Lambda.mixed_block_element -> shape_with_paths =
- fun index element ->
-  match singleton_or_product_of_mixed_block_element element with
+let rec flatten_one : int -> Lambda.layout -> shape_with_paths =
+ fun index layout ->
+  match singleton_or_product_of_layout layout with
   | Singleton element -> [| element, [index] |]
-  | Product sub_elements ->
-    flatten_list sub_elements
+  | Product sub_layouts ->
+    flatten_list sub_layouts
     |> Array.map (fun (sub_element, path) -> sub_element, index :: path)
 
-and flatten_list : Lambda.mixed_block_element array -> shape_with_paths =
- fun sub_elements ->
-  Array.mapi flatten_one sub_elements |> Misc.Stdlib.Array.concat_arrays
+and flatten_list : Lambda.layout list -> shape_with_paths =
+ fun sub_layouts -> List.mapi flatten_one sub_layouts |> Array.concat
 
 let rec build_tree_one :
-    (path, int) Hashtbl.t -> path -> int -> Lambda.mixed_block_element -> tree =
- fun old_path_to_new_index path index element ->
-  match singleton_or_product_of_mixed_block_element element with
+    (path, int) Hashtbl.t -> path -> int -> Lambda.layout -> tree =
+ fun old_path_to_new_index path index layout ->
+  match singleton_or_product_of_layout layout with
   | Singleton element -> (
     let path = List.rev (index :: path) in
     match Hashtbl.find_opt old_path_to_new_index path with
@@ -255,25 +254,21 @@ let rec build_tree_one :
       Misc.fatal_errorf "build_tree_one: path=%s\n%!"
         (String.concat ", " (List.map string_of_int path))
     | Some new_index -> Leaf { element; new_index })
-  | Product sub_elements ->
+  | Product sub_layouts ->
     let children =
-      build_tree_list old_path_to_new_index (index :: path) sub_elements
+      build_tree_list old_path_to_new_index (index :: path) sub_layouts
     in
     Node { children }
 
 and build_tree_list :
-    (path, int) Hashtbl.t ->
-    path ->
-    Lambda.mixed_block_element array ->
-    tree array =
- fun old_path_to_new_index path sub_elements ->
-  Array.mapi
-    (fun i sub_element ->
-      build_tree_one old_path_to_new_index path i sub_element)
-    sub_elements
+    (path, int) Hashtbl.t -> path -> Lambda.layout list -> tree array =
+ fun old_path_to_new_index path sub_layouts ->
+  List.mapi
+    (fun i sub_layout -> build_tree_one old_path_to_new_index path i sub_layout)
+    sub_layouts
+  |> Array.of_list
 
-let of_mixed_block_elements (original_shape : Lambda.mixed_block_element array)
-    : t =
+let of_layouts (original_shape : Lambda.layout list) : t =
   let flattened_shape_with_paths = flatten_list original_shape in
   let prefix = ref [] in
   let suffix = ref [] in
@@ -296,7 +291,7 @@ let of_mixed_block_elements (original_shape : Lambda.mixed_block_element array)
   let new_index_to_old_path =
     Array.make (Array.length flattened_reordered_shape) []
   in
-  let old_path_to_new_index = Hashtbl.create (Array.length original_shape) in
+  let old_path_to_new_index = Hashtbl.create (List.length original_shape) in
   Array.iteri
     (fun new_index (_elem, old_path) ->
       new_index_to_old_path.(new_index) <- old_path;
