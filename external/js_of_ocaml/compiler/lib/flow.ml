@@ -520,6 +520,7 @@ let value_slot_approx (info : Info.t) closure ~project_from ~value_slot =
         match info.info_defs.(Var.idx z) with
         | Expr (Set_of_closures { function_slots = (slot, _) :: _; value_slots })
           when slot.offset = project_from.offset ->
+            (* The variable bound to a set is the closure of its first function slot. *)
             List.find_map value_slots ~f:(fun (offset, y) ->
                 if offset = value_slot then Some y else None)
         | Expr (Project_function_slot { closure; move_from; move_to })
