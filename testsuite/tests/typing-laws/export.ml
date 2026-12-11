@@ -681,6 +681,9 @@ Line 3, characters 2-42:
   outside of this module.
 |}]
 
+(* [shadowing.ml] extends these tests to the other ways in which an item that a
+   law refers to can be shadowed. *)
+
 (************************************************)
 (* No access to internal implementation details *)
 
