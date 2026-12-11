@@ -9807,6 +9807,11 @@ and type_expect_
       end;
       let exp_extra = (Texp_stack, loc, []) :: exp.exp_extra in
       {exp with exp_extra}
+  (* CR-soon wsturgeon: remove this match case when proofs are supported *)
+  | Pexp_safe (Proven, _) ->
+    Location.raise_errorf
+      ~loc
+      "Proofs are not yet supported. Consider assume_safe_, which has no effect"
   | Pexp_safe (why, e) ->
       let exp =
         type_expect ~is_lpoly env expected_mode e ty_expected_explained
