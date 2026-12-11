@@ -55,6 +55,8 @@ module Uint8 : sig
   val of_nonnegative_int_exn : int -> t
 
   val to_int : t -> int
+
+  val of_int8_wrapping : Int8.t -> t
 end
 
 module Int16 : sig
@@ -80,6 +82,8 @@ module Uint16 : sig
   val of_nonnegative_int64_exn : Int64.t -> t
 
   val to_int : t -> int
+
+  val of_int16_wrapping : Int16.t -> t
 end
 
 module Uint32 : sig

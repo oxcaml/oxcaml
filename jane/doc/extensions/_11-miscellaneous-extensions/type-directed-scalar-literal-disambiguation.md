@@ -44,3 +44,14 @@ val four : int32 = 4l
 ```
 
 Disambiguation also works in patterns.
+
+### Unsigned integer literals
+
+Literals of the types `uint8_u`, `uint16_u`, `uint32_u`, `uint64_u`, and
+`unativeint_u` are accessible through type-directed disambiguation.
+```ocaml
+# let two_two_two : uint8_u = 222;;
+val two_two_two : uint8_u = <abstr>
+```
+Since such literals are interpreted as unsigned, they may not have a leading
+"-".

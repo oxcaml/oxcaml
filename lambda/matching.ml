@@ -1553,7 +1553,13 @@ let can_group discr pat =
   | Constant (Const_untagged_int16 _), Constant (Const_untagged_int16 _)
   | Constant (Const_unboxed_int32 _), Constant (Const_unboxed_int32 _)
   | Constant (Const_unboxed_int64 _), Constant (Const_unboxed_int64 _)
-  | Constant (Const_unboxed_nativeint _), Constant (Const_unboxed_nativeint _)->
+  | Constant (Const_unboxed_nativeint _), Constant (Const_unboxed_nativeint _)
+  | Constant (Const_untagged_uint8 _), Constant (Const_untagged_uint8 _)
+  | Constant (Const_untagged_uint16 _), Constant (Const_untagged_uint16 _)
+  | Constant (Const_unboxed_uint32 _), Constant (Const_unboxed_uint32 _)
+  | Constant (Const_unboxed_uint64 _), Constant (Const_unboxed_uint64 _)
+  | Constant (Const_unboxed_unativeint _), Constant (Const_unboxed_unativeint _)
+    ->
       true
   | Construct ({ cstr_tag = Extension p1 }, _, _),
     Construct ({ cstr_tag = Extension p2 }, _, _)
@@ -1591,7 +1597,10 @@ let can_group discr pat =
           | Const_untagged_char _
           | Const_untagged_int8 _ | Const_untagged_int16 _
           | Const_unboxed_int32 _ | Const_unboxed_int64 _
-          | Const_untagged_int _ | Const_unboxed_nativeint _ )
+          | Const_untagged_int _ | Const_unboxed_nativeint _
+          | Const_untagged_uint8 _ | Const_untagged_uint16 _
+          | Const_unboxed_uint32 _ | Const_unboxed_uint64 _
+          | Const_unboxed_unativeint _)
       | Construct _ | Unboxed_unit | Unboxed_bool _ | Tuple _ | Unboxed_tuple _
       | Record _ | Record_unboxed_product _ | Array _ | Variant _ | Addr _
       | Lazy ) ) ->
@@ -3784,17 +3793,17 @@ let combine_constant value_kind loc arg cst partial ctx def
         make_scalar_test_sequence (Scalar.integral (Naked (Taggable Int8)))
     | Const_untagged_int _ ->
         make_scalar_test_sequence (Scalar.integral (Naked (Taggable Int)))
-    | Const_untagged_int8 _ ->
+    | Const_untagged_int8 _ | Const_untagged_uint8 _ ->
         make_scalar_test_sequence (Scalar.integral (Naked (Taggable Int8)))
-    | Const_untagged_int16 _ ->
+    | Const_untagged_int16 _ | Const_untagged_uint16 _ ->
         make_scalar_test_sequence (Scalar.integral (Naked (Taggable Int16)))
-    | Const_unboxed_int32 _ ->
+    | Const_unboxed_int32 _ | Const_unboxed_uint32 _ ->
         make_scalar_test_sequence
           (Scalar.integral (Naked (Boxable (Int32 Any_locality_mode))))
-    | Const_unboxed_int64 _ ->
+    | Const_unboxed_int64 _ | Const_unboxed_uint64 _ ->
         make_scalar_test_sequence
           (Scalar.integral (Naked (Boxable (Int64 Any_locality_mode))))
-    | Const_unboxed_nativeint _ ->
+    | Const_unboxed_nativeint _ | Const_unboxed_unativeint _ ->
         make_scalar_test_sequence
           (Scalar.integral (Naked (Boxable (Nativeint Any_locality_mode))))
   in
