@@ -311,7 +311,7 @@ and sort_to_scannable_product_element_kind elt_ty_for_error loc
                                with non-representable layout"
   | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
       let open Jkind_axis.Separability in
-      if le separability (upper_bound_if_is_always_gc_ignorable ())
+      if le separability (upper_bound_if_is_always_immediate ())
         then Pint_scannable else Paddr_scannable
   | Base ((Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word |
           Untagged_immediate | Vec128 | Vec256 | Vec512 | Mask), _) as c ->
@@ -345,7 +345,7 @@ and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
                                with non-representable layout"
   | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
       let open Jkind_axis.Separability in
-      if le separability (upper_bound_if_is_always_gc_ignorable ())
+      if le separability (upper_bound_if_is_always_immediate ())
         then Pint_ignorable else Paddr_ignorable
   | Base (Float64, _) -> Punboxedfloat_ignorable Unboxed_float64
   | Base (Float32, _) -> Punboxedfloat_ignorable Unboxed_float32
