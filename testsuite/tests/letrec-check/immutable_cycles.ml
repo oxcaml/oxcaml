@@ -102,7 +102,7 @@ let rec x = Some (lazy (Some x));;
 val x : 'a option lazy_t option as 'a = Some <lazy>
 |}];;
 
-(* Mutual recursion: only cycles are rejected. *)
+(* Mutual recursion: only immutable cycles are rejected. *)
 
 let rec x = Some y
 and y = fun () -> x;;

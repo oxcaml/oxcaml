@@ -119,63 +119,57 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
 (* This test is not allowed if 'a' is unboxed, but should be accepted
    as written *)
 type a = {a: b}
-and b = X of a | Y
+and b = X of a ref | Y
 
 let rec a =
   {a=
     (if Sys.opaque_identity true then
-       X a
+       X (ref a)
      else
        Y)};;
 [%%expect{|
 type a = { a : b; }
-and b = X of a | Y
-Lines 5-9, characters 2-10:
-5 | ..{a=
-6 |     (if Sys.opaque_identity true then
-7 |        X a
-8 |      else
-9 |        Y)}..
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+and b = X of a ref | Y
+val a : a = {a = X {contents = <cycle>}}
 |}];;
 
 type a = #{ a: b }
-and b = X of a | Y
+and b = X of a ref | Y
 
 let rec a =
   #{a=
     (if Sys.opaque_identity true then
-       X a
+       X (ref a)
      else
        Y)};;
 [%%expect{|
 type a = #{ a : b; }
-and b = X of a | Y
+and b = X of a ref | Y
 Lines 5-9, characters 2-10:
 5 | ..#{a=
 6 |     (if Sys.opaque_identity true then
-7 |        X a
+7 |        X (ref a)
 8 |      else
 9 |        Y)}..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
 |}];;
 
 type a = { a: b }
-and b = X of a# | Y
+and b = X of a# ref | Y
 
 let rec a =
   #{a=
     (if Sys.opaque_identity true then
-       X a
+       X (ref a)
      else
        Y)};;
 [%%expect{|
 type a = { a : b; }
-and b = X of a# | Y
+and b = X of a# ref | Y
 Lines 5-9, characters 2-10:
 5 | ..#{a=
 6 |     (if Sys.opaque_identity true then
-7 |        X a
+7 |        X (ref a)
 8 |      else
 9 |        Y)}..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
