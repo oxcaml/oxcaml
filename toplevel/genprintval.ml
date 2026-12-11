@@ -382,7 +382,7 @@ module Make(O : OBJ)(EVP : EVALPATH with type valu = O.t) = struct
       | Some _ when not (Clflags.target_is_native ()) ->
           Outval_record_unboxed
       | _ ->
-          Outval_record_mixed (Mixed_block_shape.of_mixed_block_elements shape)
+          Outval_record_mixed (Mixed_block_shape.of_layouts shape)
 
     let outval_rep_of_field_types env field_types =
       match Typedecl.compute_block_shape env (field_types ()) with

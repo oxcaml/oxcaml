@@ -612,14 +612,11 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
   | Texp_unboxed_bool b ->
       Lconst(Const_base(Const_untagged_int8(Numbers.Int8.of_bool b)))
   | Texp_tuple (el, locality_mode) ->
-      let ll, sorts, layouts =
+      let ll, sorts, shape =
         transl_list_with_layout ~scopes
           (List.map
              (fun (_, e, s) -> e, Jkind.Sort.default_for_transl_and_get s) el)
         |> Misc.Stdlib.List.split3
-      in
-      let shape =
-        Array.of_list (List.map Lambda.mixed_block_element_of_layout layouts)
       in
       (* Shapes containing splices are checked after static evaluation *)
       if not (Lambda.mixed_block_shape_has_splices shape) then
@@ -797,7 +794,7 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                        always stay in the same place because the reordering
                        sorting is stable and immediates are always put in the
                        value prefix of a mixed block. *)
-                    Array.append [| Lambda.Value Lambda.generic_value |] shape
+                    Pvalue Lambda.generic_value :: shape
                   in
                   Pmakeblock(0, Immutable, Shape shape, locality_mode)
               | Constructor_immediate_all_void ->
@@ -851,9 +848,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                       lid; label = lbl; locality_mode; } ->
       let shape =
         (Shape
-            [| Value (Typeopt.value_kind arg.exp_env arg.exp_loc arg.exp_type);
-               Value { raw_kind = Pintval; nullable = Non_nullable }
-            |])
+            [ Pvalue (Typeopt.value_kind arg.exp_env arg.exp_loc arg.exp_type);
+              Pvalue { raw_kind = Pintval; nullable = Non_nullable }
+            ])
       in
       let arg_sort = Jkind.Sort.default_for_transl_and_get arg_sort in
       let record_repres =
@@ -1063,12 +1060,15 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
              constructors with all-void inline records, which are stored as
              immediates *)
         | Record_mixed shape ->
-          let field_shape =
-            Typeopt.refine_mixed_block_element newval.exp_env newval.exp_loc
-              newval.exp_type shape.(lbl.lbl_pos)
-          in
           (* Update the shape with details for the modified field. *)
-          shape.(lbl.lbl_pos) <- field_shape;
+          let shape =
+            List.mapi (fun pos field_layout ->
+                if pos <> lbl.lbl_pos then field_layout
+                else
+                  Typeopt.refine_layout newval.exp_env newval.exp_loc
+                    newval.exp_type field_layout)
+              shape
+          in
           if Types.is_atomic lbl.lbl_mut then
             (Patomic_set_mixed_field
                { index = lbl.lbl_pos; shape; mode = modify_mode },
@@ -2584,12 +2584,15 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                   constructors with all-void inline records, which are stored as
                   immediates *)
             | Record_mixed shape ->
-                let field_shape =
-                  Typeopt.refine_mixed_block_element expr.exp_env expr.exp_loc
-                    expr.exp_type shape.(lbl.lbl_pos)
-                in
                 (* Update the shape with details for the modified field. *)
-                shape.(lbl.lbl_pos) <- field_shape;
+                let shape =
+                  List.mapi (fun pos field_layout ->
+                      if pos <> lbl.lbl_pos then field_layout
+                      else
+                        Typeopt.refine_layout expr.exp_env expr.exp_loc
+                          expr.exp_type field_layout)
+                    shape
+                in
                 Psetmixedfield
                   ([lbl.lbl_pos], shape, Assignment modify_heap)
             | Record_inlined (_, _, Variant_with_null) -> assert false
@@ -2887,9 +2890,9 @@ and transl_idx ~scopes loc env ba uas =
           Jkind.Sort.Const.product (Array.to_list sorts)
       in
       let base_layout = layout_of_sort lbl.lbl_loc base_sort in
-      let mbe = mixed_block_element_of_layout base_layout in
-      (* [uas_path] is a path into [mbe] *)
-      Lprim (Pidx_deepen (mbe, uas_path), [idx], (of_location ~scopes loc))
+      (* [uas_path] is a path into [base_layout] *)
+      Lprim (Pidx_deepen (base_layout, uas_path), [idx],
+             (of_location ~scopes loc))
     end
   | Baccess_field (_id, lbl, repres) ->
     let repres = Translrepr.transl_record_representation env loc repres in

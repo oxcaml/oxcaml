@@ -231,7 +231,7 @@ let rec declare_const acc dbg (const : Lambda.structured_constant) =
     in
     register_const acc dbg const "const_block"
   | Const_mixed_block (tag, shape, args) ->
-    let shape = Mixed_block_shape.of_mixed_block_elements shape in
+    let shape = Mixed_block_shape.of_layouts shape in
     (* CR mshinwell: factor out, this is also in the Pmakemixedblock case. Or
        even better, add support for lifting mixed blocks, then remove this
        special handling for Const_block and Const_mixed_block and use that
@@ -4296,7 +4296,7 @@ let final_module_block_representation acc
       in
       Value_only, block_access, field_count
     | Module_mixed shape ->
-      let shape = K.Mixed_block_lambda_shape.of_mixed_block_elements shape in
+      let shape = K.Mixed_block_lambda_shape.of_layouts shape in
       let flattened_reordered_shape =
         K.Mixed_block_lambda_shape.flattened_reordered_shape shape
       in

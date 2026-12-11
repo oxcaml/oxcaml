@@ -1089,8 +1089,7 @@ module With_subkind = struct
                             fields )
                     | Constructor_shape_mixed mixed_block_shape ->
                       let mixed_block_shape =
-                        Mixed_block_lambda_shape.of_mixed_block_elements
-                          mixed_block_shape
+                        Mixed_block_lambda_shape.of_layouts mixed_block_shape
                       in
                       let from_mixed_block_element :
                           Mixed_block_lambda_shape.Singleton_mixed_block_element

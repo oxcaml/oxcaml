@@ -704,7 +704,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
   let mixed_block_shape_of_layouts layouts =
     if List.for_all (function Pvalue _ -> true | _ -> false) layouts
     then None
-    else Some (List.map mixed_block_element_of_layout layouts |> Array.of_list)
+    else Some layouts
   in
   let get_shape_of_all_args () =
     match get_arg_layouts () |> mixed_block_shape_of_layouts with
@@ -1378,32 +1378,32 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
     | "%unsafe_array_idx" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray, Ptagged_int_index,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int8#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Untagged_int8,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int16#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Untagged_int16,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int32#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Unboxed_int32,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_int64#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Unboxed_int64,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_array_idx_indexed_by_nativeint#" ->
       Primitive(Pmake_idx_array
         (Punspecializedarray,
          Punboxed_or_untagged_integer_index Unboxed_nativeint,
-         Value generic_value, []), 1)
+         Pvalue generic_value, []), 1)
     | "%unsafe_get_ptr_imm" ->
       (* This primitive requires the pointed-to data to be truly immutable,
          which the compiler will rely upon when performing optimizations *)
@@ -1857,8 +1857,7 @@ let should_specialize_primitive p =
 let layout_of_ty_for_idx_set env loc ty =
   (* CR layouts: This function is a bit sad. We call [type_jkind] (which is
      already not ideal) and then immediately consult the type and jkind to
-     refine the [Lambda.mixed_block_element] and apply externality bounds,
-     respectively.
+     refine the layout and apply externality bounds, respectively.
 
      We should consider tracking primitives' sort variables in the typedtree
      itself, similar to what the comment above [get_representable_layout_opt]
@@ -1869,13 +1868,10 @@ let layout_of_ty_for_idx_set env loc ty =
     | Some layout -> layout
     | None -> Misc.fatal_error "layout_of_ty_for_idx_set: expected layout"
   in
-  let mbe =
-    transl_layout layout
-    |> refine_mixed_block_element env (to_location loc) ty
-  in
+  let layout = transl_layout layout |> refine_layout env (to_location loc) ty in
   let context = Ctype.mk_jkind_context_check_principal env in
   let ext = Jkind.get_externality_upper_bound ~context env jkind in
-  layout_of_mixed_block_element_for_idx_set ext mbe
+  layout_for_idx_set ext layout
 
 (* Specialize a primitive from available type information. *)
 (* CR layouts v7: This function had a loc argument added just to support the void
@@ -1912,15 +1908,15 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       (* try strength reduction based on the *result type* *)
       let is_int = fst (maybe_pointer_type env res_ty) in
       Some (Primitive (Pfield (n, is_int, mut), arity))
-  | Primitive (Psetmixedfield ([0], [| elt |], init), arity), [_; p2] ->
+  | Primitive (Psetmixedfield ([0], [ elt ], init), arity), [_; p2] ->
       (* CR-someday lmaurer: What's really important here is to find out whether
          we can skip the [caml_modify], and for that we could just see whether
          each value leaf [Ctype.is_always_gc_ignorable]. *)
-      let elt = refine_mixed_block_element env (to_location loc) p2 elt in
-      Some (Primitive (Psetmixedfield ([0], [| elt |], init), arity))
-  | Primitive (Pmixedfield ([0], [| elt |], sem), arity), _ ->
-      let elt = refine_mixed_block_element env (to_location loc) res_ty elt in
-      Some (Primitive (Pmixedfield ([0], [| elt |], sem), arity))
+      let elt = refine_layout env (to_location loc) p2 elt in
+      Some (Primitive (Psetmixedfield ([0], [ elt ], init), arity))
+  | Primitive (Pmixedfield ([0], [ elt ], sem), arity), _ ->
+      let elt = refine_layout env (to_location loc) res_ty elt in
+      Some (Primitive (Pmixedfield ([0], [ elt ], sem), arity))
   | Primitive (Parraylength t, arity), [p] -> begin
       let loc = to_location loc in
       let array_type =
@@ -2160,10 +2156,10 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     in
     let jkind = Ctype.type_jkind env elt_ty in
     let mbe = Typedecl.mixed_block_element env elt_ty jkind in
-    let mbe = Option.map (transl_mixed_block_element env loc elt_ty) mbe in
-    begin match mbe with
-    | Some mbe when not (Lambda.will_be_reordered mbe) ->
-      Some (Primitive (Pmake_idx_array (ak, ik, mbe, path), arity))
+    let layout = Option.map (transl_mixed_block_element env loc elt_ty) mbe in
+    begin match layout with
+    | Some layout when not (Lambda.will_be_reordered layout) ->
+      Some (Primitive (Pmake_idx_array (ak, ik, layout, path), arity))
     | _ ->
       (* Either something known to get reordered or an [any] that might be *)
       raise (Error (loc, Element_would_be_reordered_in_record));
