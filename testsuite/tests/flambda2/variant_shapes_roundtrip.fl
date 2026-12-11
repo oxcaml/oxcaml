@@ -1,0 +1,31 @@
+(* TEST
+ compile_only = "true";
+ flambda2;
+ setup-simple-build-env;
+ fexpr with dump-raw;
+*)
+
+(* The reference is the term below, which is written by hand. The kind is a
+   variant with no constant constructors, one constructor for each of the block
+   shapes [values] and [float_record], both without fields, and one
+   constructor of which only the tag is known. *)
+
+let $first_const_0 = Block 0 () in
+(let code size(2)
+       read_0 (block, offset : int64)
+         my_closure &my_alloc_region my_depth
+         : val =
+   let next_depth = rec_info (succ my_depth) in
+   let field =
+     %read_offset.kind[[], [[`0`, values, []], [`1`, float_record, []],
+       [`2`]]].mut (block, offset)
+   in
+   goto ret (field)
+ in
+ let read = closure read_0 @read &toplevel in
+ let Pmakeblock = %block.[`0`].`toplevel` (read) in
+ goto k (Pmakeblock))
+  where k define_root_symbol (module_block) =
+    let field_0 = %block_load.tag[`0`].`size`[`1`].[`0`] (module_block) in
+    let $. = Block 0 (field_0) in
+    goto ret ($.)
