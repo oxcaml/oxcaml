@@ -366,7 +366,8 @@ let output_to_csv ppf columns =
     cell_strings |> List.map sanitise_for_csv |> String.concat ","
   in
   let string_columns = List.map (fun col -> List.assoc col column_mapping) columns in
-  Format.fprintf ppf "%s@\n" (to_csv ("pass name" :: string_columns));
+  if columns <> [] then
+    Format.fprintf ppf "%s@\n" (to_csv ("pass name" :: string_columns));
   let add_suffix pass =
     let suffix = if String.starts_with ~prefix:file_prefix pass then "/" else "" in
     pass ^ suffix
