@@ -949,8 +949,6 @@ and tag = Ordinary of {src_index: int;  (* Unique name (per type) *)
    re-arrange the block. *)
 and mixed_block_element =
   | Scannable of Jkind_types.Scannable_axes.t
-  | Float_boxed
-  (* A [Float_boxed] is a float that's stored flat but boxed upon projection. *)
   | Float64
   | Float32
   | Bits8

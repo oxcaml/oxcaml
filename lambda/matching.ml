@@ -2260,7 +2260,7 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
         in
         Lprim (Pmake_unboxed_product layouts, ll, loc),
         Punboxed_product layouts
-      | Value _ | Float_boxed _ | Float64 | Float32
+      | Value _ | Float64 | Float32
       | Bits8 | Bits16 | Bits32 | Bits64
       | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate
       | Splice_variable _ ->
@@ -2292,10 +2292,6 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
             let shape =
               Lambda.mixed_product_shape_for_read
                 ~get_value_kind:(fun _i -> Lambda.generic_value)
-                ~get_mode:(fun _i ->
-                  Misc.fatal_error
-                    "unexpected flat float of layout value in \
-                      constructor field")
                 shape
             in
             Pmixedfield ([pos], shape, sem)
@@ -2806,9 +2802,6 @@ let get_expr_args_record ~scopes head
             let shape =
               Lambda.mixed_product_shape_for_read
                 ~get_value_kind:(fun _i -> Lambda.generic_value)
-                ~get_mode:(fun _i ->
-                  (* TODO: could optimise to Alloc_local sometimes *)
-                  alloc_heap)
                 shape
             in
             Lprim (Pmixedfield ([lbl.lbl_pos], shape, sem), [ arg ], loc),

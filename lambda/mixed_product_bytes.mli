@@ -52,7 +52,7 @@ val zero : t
 
 val add : t -> t -> t
 
-val count : _ Lambda.mixed_block_element -> t
+val count : Lambda.mixed_block_element -> t
 
 val count_types_shape : Types.mixed_product_shape -> t
 
@@ -65,7 +65,7 @@ val size_in_words : t -> int
 val all_value : t -> bool
 
 (* shape_is_all_value shape = all_value (count (Product shape)) *)
-val shape_is_all_value : _ Lambda.mixed_block_element array -> bool
+val shape_is_all_value : Lambda.mixed_block_element array -> bool
 
 (** A path into a mixed block element (identifying some subelement) can be
     considered to partition the mixed block element into three parts: to the
@@ -90,11 +90,11 @@ module Wrt_path : sig
   (** Given an outer mixed block element, and a path into that as a list of
       positions, count value/flat bytes to the left, at, and to the right that
       subelement *)
-  val count : unit Lambda.mixed_block_element -> int list -> t
+  val count : Lambda.mixed_block_element -> int list -> t
 
   (** Similar to the above, except for a [mixed_block_shape] (which corresponds
-      to a boxed record, while a [unit mixed_block_element] corresponds to an
-      unboxed record (within an array or boxed record). *)
+      to a boxed record, while a [mixed_block_element] corresponds to an unboxed
+      record (within an array or boxed record). *)
   val count_shape : Lambda.mixed_block_shape -> int -> int list -> t
 
   val all : t -> mpb

@@ -950,20 +950,9 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                   let pointerness, nullable = maybe_pointer e in
                   let raw_kind = value_kind_of_pointerness pointerness in
                   Lambda.{ raw_kind; nullable })
-              ~get_mode:(fun i ->
-                if i <> lbl.lbl_pos then Lambda.alloc_heap
-                else
-                  match float with
-                    | Boxing (mode, _) -> transl_typed_locality_mode_r mode
-                    | Non_boxing _ ->
-                        Misc.fatal_error
-                          "expected typechecking to make [float] boxing mode\
-                          \ present for float field read")
               shape
           in
           if Types.is_atomic lbl.lbl_mut then
-            (* Patomic_load_mixed_field doesn't care about locality mode. *)
-            let shape = strip_locality_mode shape in
             Some
               (Patomic_load_mixed_field { index = lbl.lbl_pos; shape }, [targ])
           else
@@ -2686,10 +2675,6 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                              value_kind_of_pointerness pointerness
                            in
                            Lambda.{ raw_kind; nullable })
-                       ~get_mode:(fun _i ->
-                          (* See the handling of [Record_float] above for
-                             why we choose Alloc_heap. *)
-                         Lambda.alloc_heap)
                       shape
                    in
                    Pmixedfield ([i], shape, sem)

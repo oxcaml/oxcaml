@@ -128,13 +128,12 @@ let convert_block_shape ~machine_width (shape : L.block_shape) ~num_fields =
   | Shape shape ->
     (* This function is only called for uniform block shapes. We flatten
        products of values into individual value fields. *)
-    let rec collect_value_fields acc (elem : unit L.mixed_block_element) =
+    let rec collect_value_fields acc (elem : L.mixed_block_element) =
       match elem with
       | Value vk ->
         K.With_subkind.from_lambda_value_kind ~machine_width vk :: acc
       | Void -> acc
       | Product elts -> Array.fold_left collect_value_fields acc elts
-      | Float_boxed ()
       | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
       | Vec512 | Mask | Word | Untagged_immediate | Splice_variable _ ->
         Misc.fatal_error "convert_block_shape: non-uniform shape"
@@ -1783,7 +1782,7 @@ let block_index_access_offsets_and_kinds ~machine_width layout idx =
       in
       H.Binary (Int_shift (Naked_int64, Lsr), idx, shift)
     in
-    let f (to_left : MPB.t) (mbe : unit L.mixed_block_element) =
+    let f (to_left : MPB.t) (mbe : L.mixed_block_element) =
       let add x y = H.Binary (Int_arith (Naked_int64, Add), Prim x, y) in
       let offset_from_offset : H.simple_or_prim =
         match mbe with
@@ -1795,8 +1794,8 @@ let block_index_access_offsets_and_kinds ~machine_width layout idx =
         | Value _ ->
           H.simple_i64 (Int64.of_int (BC.on_64_bit_arch to_left.value))
         (* Flats are gap + (all values) + (flats to left) beyond the offset *)
-        | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-        | Word | Vec128 | Vec256 | Vec512 | Mask | Untagged_immediate ->
+        | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word | Vec128
+        | Vec256 | Vec512 | Mask | Untagged_immediate ->
           Prim
             (add gap
                (H.simple_i64
@@ -1814,7 +1813,7 @@ let block_index_access_offsets_and_kinds ~machine_width layout idx =
     in
     offsets, kinds
   else
-    let f (to_left : MPB.t) (mbe : unit L.mixed_block_element) =
+    let f (to_left : MPB.t) (mbe : L.mixed_block_element) =
       let summand =
         H.simple_i64
           (Int64.of_int
@@ -1894,16 +1893,13 @@ let string_or_bytes_checks (size : Flambda_primitive.string_accessor_width)
         ~align:0 )
 
 let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
-  let shape =
-    Mixed_block_shape.of_mixed_block_elements shape
-      ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-  in
+  let shape = Mixed_block_shape.of_mixed_block_elements shape in
   let field_index = Mixed_block_shape.lookup_singleton_field shape index in
   let field_kind =
     match (Mixed_block_shape.flattened_reordered_shape shape).(field_index) with
     | Value vk -> H.block_access_field_kind_of_value_kind vk
-    | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-    | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
+    | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
+    | Vec512 | Mask | Word | Untagged_immediate ->
       Misc.fatal_errorf "%s: expected mixed block element to be a value"
         prim_name
   in
@@ -1948,11 +1944,7 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     [Variadic (Make_block (Values (tag, shape), mutability, mode), args)]
   | Some shape ->
     (* Mixed block *)
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements
-        ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-        shape
-    in
+    let shape = Mixed_block_shape.of_mixed_block_elements shape in
     let flattened_reordered_shape =
       Mixed_block_shape.flattened_reordered_shape shape
     in
@@ -1972,16 +1964,6 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
           args.(new_indexes_to_old_indexes.(new_index)))
       |> Array.to_list
     in
-    let args =
-      List.mapi
-        (fun new_index arg ->
-          match flattened_reordered_shape.(new_index) with
-          | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-          | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
-            arg
-          | Float_boxed _ -> unbox_float arg)
-        args
-    in
     let kind_shape =
       match K.Scannable_block_shape.from_mixed_block_shape shape with
       | Mixed_record kind_shape -> kind_shape
@@ -1996,11 +1978,7 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
 let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
     (arg : H.simple_or_prim) : H.expr_primitive list =
   let num_elements = Array.length shape in
-  let shape =
-    Mixed_block_shape.of_mixed_block_elements
-      ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-      shape
-  in
+  let shape = Mixed_block_shape.of_mixed_block_elements shape in
   let flattened_reordered_shape =
     Mixed_block_shape.flattened_reordered_shape shape
   in
@@ -2867,10 +2845,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | Pmixedfield (field_path, shape, sem), [[arg]] ->
     if List.length field_path < 1
     then Misc.fatal_error "Pmixedfield: field_path must be non-empty";
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements shape
-        ~print_locality:Printlambda.locality_mode
-    in
+    let shape = Mixed_block_shape.of_mixed_block_elements shape in
     let flattened_reordered_shape =
       Mixed_block_shape.flattened_reordered_shape shape
     in
@@ -2888,17 +2863,9 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           H.block_access_kind_of_mixed_field_element ~kind_shape ~tag:Unknown
             ~size:Unknown field_elt
         in
-        let prim : H.expr_primitive =
-          Unary
-            ( Block_load { kind = block_access; mut = mutability; field = imm },
-              arg )
-        in
-        match field_elt with
-        | Float_boxed (mode : Lambda.locality_mode) ->
-          box_float mode prim ~current_alloc_region ~current_region
-        | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-        | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
-          prim)
+        H.Unary
+          ( Block_load { kind = block_access; mut = mutability; field = imm },
+            arg ))
       new_indexes
   | ( Psetfield (index, immediate_or_pointer, initialization_or_assignment),
       [[block]; [value]] ) ->
@@ -2939,10 +2906,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       [[block]; values] ) ->
     if List.length field_path < 1
     then Misc.fatal_error "Psetmixedfield: field_path must be non-empty";
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements shape
-        ~print_locality:(fun ppf () -> Format.fprintf ppf "()")
-    in
+    let shape = Mixed_block_shape.of_mixed_block_elements shape in
     let flattened_reordered_shape =
       Mixed_block_shape.flattened_reordered_shape shape
     in
@@ -2968,13 +2932,6 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           in
           let init_or_assign =
             convert_init_or_assign initialization_or_assignment
-          in
-          let value : H.simple_or_prim =
-            match field_elt with
-            | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-            | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
-              value
-            | Float_boxed _ -> unbox_float value
           in
           Binary
             ( Block_set

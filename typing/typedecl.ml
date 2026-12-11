@@ -1400,14 +1400,6 @@ let transl_declaration env sdecl (id, uid) =
    also have unboxed versions, but these aren't stored in
    [type_unboxed_version].
 *)
-let shape_has_float_boxed shape =
-  Array.exists
-    (fun (kind : mixed_block_element) ->
-       (* Note we don't have to recurse into products, as [Float_boxed] can only
-          occur at the top level of a shape *)
-       match kind with Float_boxed -> true | _ -> false)
-    shape
-
 let record_has_atomic_field lbls =
   List.exists
     (fun (ld : Types.label_declaration) -> Types.is_atomic ld.ld_mutable)
@@ -1418,9 +1410,8 @@ let record_gets_unboxed_version lbls repr =
   match repr with
   | Record_unboxed | Record_inlined _
   | Record_float | Record_ufloat -> false
-  | Record_boxed | Record_undetermined -> true
+  | Record_boxed | Record_mixed _ | Record_undetermined -> true
   | Record_dummy { represent_as_float_array } -> not represent_as_float_array
-  | Record_mixed shape -> not (shape_has_float_boxed shape)
   | Record_variable _ ->
     fatal_error
       "record_gets_unboxed_version: unexpected variable representation"

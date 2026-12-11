@@ -44,12 +44,11 @@ let raise_error ~loc e =
 
 exception Found_a_splice
 
-let rec assert_mixed_block_element_contains_no_splices : type a.
-    a Lambda.mixed_block_element -> unit = function
+let rec assert_mixed_block_element_contains_no_splices :
+    Lambda.mixed_block_element -> unit = function
   | Splice_variable _ -> raise Found_a_splice
-  | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-  | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void
-    ->
+  | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128
+  | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void ->
     ()
   | Product elements ->
     Array.iter assert_mixed_block_element_contains_no_splices elements
@@ -810,13 +809,12 @@ and eval_record_representation env loc (old_repr : record_representation) =
     old_repr
 
 and eval_mixed_block_shape :
-    'a.
     Env.t ->
-    'a mixed_block_element array ->
+    mixed_block_element array ->
     check_at:scoped_location option
       (* If [Some loc], perform block shape check, reporting errors at [loc].
       *) ->
-    'a mixed_block_element array =
+    mixed_block_element array =
  fun env old_shape ~check_at ->
   let new_shape =
     Misc.Stdlib.Array.map_sharing (eval_mixed_block_element env) old_shape
@@ -832,7 +830,7 @@ and eval_mixed_block_shape :
   new_shape
 
 and eval_mixed_block_element :
-    'a. Env.t -> 'a mixed_block_element -> 'a mixed_block_element =
+    Env.t -> mixed_block_element -> mixed_block_element =
  fun env old_element ->
   match old_element with
   | Splice_variable var ->
@@ -842,9 +840,8 @@ and eval_mixed_block_element :
       Misc.Stdlib.Array.map_sharing (eval_mixed_block_element env) old_elements
     in
     if new_elements == old_elements then old_element else Product new_elements
-  | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-  | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void
-    ->
+  | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128
+  | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void ->
     old_element
 
 and eval_layout env old_layout =

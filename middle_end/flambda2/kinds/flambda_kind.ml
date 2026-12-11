@@ -248,9 +248,9 @@ module Flat_suffix_element0 = struct
     | Naked_mask -> Format.pp_print_string ppf "Naked_mask"
 
   let from_singleton_mixed_block_element
-      (elt : _ Mixed_block_lambda_shape.Singleton_mixed_block_element.t) =
+      (elt : Mixed_block_lambda_shape.Singleton_mixed_block_element.t) =
     match elt with
-    | Float_boxed _ | Float64 -> Naked_float
+    | Float64 -> Naked_float
     | Float32 -> Naked_float32
     | Bits8 -> Naked_int8
     | Bits16 -> Naked_int16
@@ -391,7 +391,7 @@ module Scannable_block_shape = struct
     | Value_only -> Value
     | Mixed_record t -> (Mixed_block_shape.field_kinds t).(index)
 
-  let from_mixed_block_shape (shape : _ Mixed_block_lambda_shape.t) : t =
+  let from_mixed_block_shape (shape : Mixed_block_lambda_shape.t) : t =
     let lambda_flat_suffix = Mixed_block_lambda_shape.flat_suffix shape in
     if Array.length lambda_flat_suffix = 0
     then Value_only
@@ -1090,18 +1090,15 @@ module With_subkind = struct
                     | Constructor_shape_mixed mixed_block_shape ->
                       let mixed_block_shape =
                         Mixed_block_lambda_shape.of_mixed_block_elements
-                          ~print_locality:(fun ppf () ->
-                            Format.fprintf ppf "()")
                           mixed_block_shape
                       in
                       let from_mixed_block_element :
-                          _
                           Mixed_block_lambda_shape.Singleton_mixed_block_element
                           .t ->
                           t = function
                         | Value (value_kind : Lambda.value_kind) ->
                           from_lambda_value_kind value_kind ~machine_width
-                        | Float_boxed _ | Float64 -> naked_float
+                        | Float64 -> naked_float
                         | Float32 -> naked_float32
                         | Bits8 -> naked_int8
                         | Bits16 -> naked_int16

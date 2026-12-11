@@ -460,7 +460,6 @@ type record_mismatch =
   | Float_representation of position
   | Ufloat_representation of position
   | Mixed_representation of position
-  | Mixed_representation_with_flat_floats of position
   | Representation_shape_mismatch
 
 type constructor_mismatch =
@@ -717,10 +716,6 @@ let report_record_mismatch first second decl env ppf err =
       pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
         (choose ord first second) decl
         "uses mixed representation"
-  | Mixed_representation_with_flat_floats ord ->
-      pr "@[<hv>Their internal representations differ:@ %s %s %s.@]"
-        (choose ord first second) decl
-        "uses a mixed representation where boxed floats are stored flat"
   | Representation_shape_mismatch ->
     pr "@[<hv>Their internal representations differ:@;\
         This is likely caused by a layout mismatch in a later definition.@]"
@@ -1134,22 +1129,11 @@ module Record_diffing = struct
     if Types.equal_mixed_product_shape_up_to_scannable_axes s1 s2
     then None
     else
-      let has_float_boxed_on_read fields =
-        Array.exists (function
-            | Float_boxed -> true
-            | _ -> false)
-          fields
-      in
-      if has_float_boxed_on_read s1
-      then Some (Mixed_representation_with_flat_floats First)
-      else if has_float_boxed_on_read s2
-      then Some (Mixed_representation_with_flat_floats Second)
-      else
-        (* Before, this case was thought to be impossible. We report the first
-           error when doing the inclusion check: the real culprit may be a
-           layout mismatch that is actually defined later defined mutually
-           recursively with this record. *)
-        Some Representation_shape_mismatch
+      (* Before, this case was thought to be impossible. We report the first
+         error when doing the inclusion check: the real culprit may be a
+         layout mismatch that is actually defined later defined mutually
+         recursively with this record. *)
+      Some Representation_shape_mismatch
 
   let compare_with_representation (type rep) ~loc
         (record_form : rep record_form) env params1 params2 l r

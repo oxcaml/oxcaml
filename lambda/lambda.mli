@@ -169,8 +169,7 @@ type primitive =
   | Psetfield_computed of immediate_or_pointer * initialization_or_assignment
   | Pfloatfield of int * field_read_semantics * locality_mode
   | Pufloatfield of int * field_read_semantics
-  | Pmixedfield of int list * mixed_block_shape_with_locality_mode
-      * field_read_semantics
+  | Pmixedfield of int list * mixed_block_shape * field_read_semantics
     (** The index to [Pmixedfield] corresponds to an element of the shape, not
         necessarily the index of the field at runtime, as reordering may take
         place on entry to Flambda 2. *)
@@ -192,8 +191,8 @@ type primitive =
     (** The lone int is the index into the mixed_block_shape, the int list is
         the path into that mixed_block_element *)
   | Pmake_idx_array of
-      array_kind * array_index_kind * unit mixed_block_element * int list
-  | Pidx_deepen of unit mixed_block_element * int list
+      array_kind * array_index_kind * mixed_block_element * int list
+  | Pidx_deepen of mixed_block_element * int list
   (* Context switches *)
   | Pwith_stack
   | Pwith_stack_preemptible
@@ -651,9 +650,8 @@ and block_shape =
   | Shape of mixed_block_shape
     (** A specific block shape, this may be a uniform block or a mixed block. *)
 
-and 'a mixed_block_element =
+and mixed_block_element =
   | Value of value_kind
-  | Float_boxed of 'a
   | Float64
   | Float32
   | Bits8
@@ -667,14 +665,11 @@ and 'a mixed_block_element =
   | Word
   | Untagged_immediate
   | Void
-  | Product of 'a mixed_block_element array
+  | Product of mixed_block_element array
     (** Invariant: the mixed_block_element array has length >= 2 *)
   | Splice_variable of Layout_ident.t
 
-and mixed_block_shape = unit mixed_block_element array
-
-and mixed_block_shape_with_locality_mode
-  = locality_mode mixed_block_element array
+and mixed_block_shape = mixed_block_element array
 
 (** Compare to [Types.record_representation]. *)
 and record_representation =
@@ -802,9 +797,6 @@ val layout_of_extern_repr : extern_repr -> layout
 val element_layout_of_array_kind : array_kind -> layout
 
 val extern_repr_involves_unboxed_products : extern_repr -> bool
-
-val strip_locality_mode :
-  mixed_block_shape_with_locality_mode -> mixed_block_shape
 
 type structured_constant =
     Const_base of constant
@@ -1198,11 +1190,8 @@ type runtime_param =
 type module_representation =
   | Module_value_only of { field_count : int }
   (* All module fields are boxed. *)
-  | Module_mixed of mixed_block_shape * mixed_block_shape_with_locality_mode
-  (* The module contains both values and unboxed elements. We have two shapes:
-     one for allocating (used by [block_of_module_representation]) and one for
-     reading (used by [mod_field]). This will be cleaned up after we add
-     [Pmixedfieldzeroalloc] (name subject to change) *)
+  | Module_mixed of mixed_block_shape
+  (* The module contains both values and unboxed elements. *)
 
 (* Logical field count: Each unboxed product counts as 1 field *)
 val module_representation_field_count : module_representation -> int
@@ -1317,9 +1306,7 @@ val layout_unboxed_product : layout list -> layout
 val layout_top : layout
 val layout_bottom : layout
 
-val mixed_block_element_for_module : unit mixed_block_element
-val mixed_block_element_with_locality_mode_for_module :
-  locality_mode mixed_block_element
+val mixed_block_element_for_module : mixed_block_element
 
 
 (** [dummy_constant] produces a placeholder value with a recognizable
@@ -1408,7 +1395,7 @@ val pointerness_of_separability
   : Jkind_axis.Separability.t -> immediate_or_pointer
 
 val transl_mixed_product_element :
-  Types.mixed_block_element -> unit mixed_block_element
+  Types.mixed_block_element -> mixed_block_element
 
 val transl_mixed_product_shape : Types.mixed_product_shape -> mixed_block_shape
 
@@ -1432,18 +1419,16 @@ val mixed_block_of_block_shape : block_shape -> mixed_block_shape option
     [shape] is such a block, where [elements] is the shape of its flattened
     fields, and [None] otherwise. *)
 val singleton_product_shape_for_bytecode :
-  'a mixed_block_element array -> 'a mixed_block_element array option
+  mixed_block_element array -> mixed_block_element array option
 
-val mixed_block_shape_has_splices : 'a mixed_block_element array -> bool
+val mixed_block_shape_has_splices : mixed_block_element array -> bool
 
 val mixed_product_shape_for_read :
-  get_value_kind:(int -> value_kind) -> get_mode:(int -> 'a)
-  -> mixed_block_shape
-  -> 'a mixed_block_element array
+  get_value_kind:(int -> value_kind) -> mixed_block_shape -> mixed_block_shape
 
 (* Translate a representable layout, turning generalized sorts into splices.
    Rejects [Any] and [Univar]. *)
-val transl_layout : Jkind_types.Layout.Const.t -> unit mixed_block_element
+val transl_layout : Jkind_types.Layout.Const.t -> mixed_block_element
 
 val transl_module_representation :
   Types.module_representation -> module_representation
@@ -1576,30 +1561,28 @@ val mod_field:
 
 val structured_constant_layout : structured_constant -> layout
 
-val mixed_block_element_of_layout : layout -> 'a mixed_block_element
+val mixed_block_element_of_layout : layout -> mixed_block_element
 
-val layout_of_mixed_block_element : _ mixed_block_element -> layout
+val layout_of_mixed_block_element : mixed_block_element -> layout
 
 (** Returns the element at the given path in a mixed block shape.
     The path is a list of field indices for navigating into nested products. *)
 val project_from_mixed_block_shape
-  : 'a mixed_block_element array -> path:int list -> 'a mixed_block_element
+  : mixed_block_element array -> path:int list -> mixed_block_element
 
 (** [Immediate] if a type of [scannable] jkind is GC-ignorable based on its
     provided externality, and [Pointer] otherwise. *)
 val pointerness_of_scannable_with_externality
   : Jkind_axis.Externality.t -> immediate_or_pointer
 
-(* Translates [Float_boxed] as [Punboxed_float Unboxed_float64], for
-   compatibility with block indices. *)
 val layout_of_mixed_block_element_for_idx_set
-  : Jkind_axis.Externality.t -> _ mixed_block_element -> layout
+  : Jkind_axis.Externality.t -> mixed_block_element -> layout
 
 val mixed_block_element_leaves
-  : 'a mixed_block_element -> 'a mixed_block_element list
+  : mixed_block_element -> mixed_block_element list
 
 (** Whether there exists a non-value before a value *)
-val will_be_reordered : _ mixed_block_element -> bool
+val will_be_reordered : mixed_block_element -> bool
 
 val primitive_result_layout : primitive -> layout
 
