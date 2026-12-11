@@ -16,9 +16,9 @@
      let get_nested (a : #(int * #(int * float#)) array) i = unsafe_get a i
 
    The fifth has accesses whose load or set kind is not the one that the
-   array kind gives. The last has arrays of values of several classes and
-   copies of some of them. Its alloc region has the name of a class, which is
-   not read as the kind of a copy. *)
+   array kind gives. The last has arrays of values of several classes, copies
+   of some of them and new arrays. Its alloc region has the name of a class,
+   which is not read as the kind of a copy or of a new array. *)
 
 let $first_const_0 = Block 0 () in
 (let code size(13)
@@ -134,6 +134,10 @@ let $first_const_0 = Block 0 () in
    let copy_ignorable =
      %duplicate_array.kind[`tagged_int|null|ooh_block`].[immut].[mut].heap_block
        (c)
+   in
+   let fresh = %array.heap_block (a, b) in
+   let fresh_int = %array.kind[tagged_int].mut.heap_block (i, i) in
+   let fresh_pair = %array.kind[[tagged_int, `float`]].heap_block (i, 0x1p+0)
    in
    let read = %read_offset.kind[value_array[tagged_int]] (b, i) in
    let read_any = %read_offset.kind[value_array] (b, i) in

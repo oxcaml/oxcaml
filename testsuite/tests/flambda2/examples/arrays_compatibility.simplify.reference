@@ -8,7 +8,7 @@ let code inline(never) loopify(never) size(8) newer_version_of(index_0)
       index_0_1 (source)
         my_closure &my_alloc_region my_depth
         : tagged_int array =
-  let Pmakearray = %array.tagged_int.mut.my_alloc_region (0, 0) in
+  let Pmakearray = %array.kind[tagged_int].mut.my_alloc_region (0, 0) in
   let Popaque = %opaque (Pmakearray) in
   goto ret (Popaque)
 in

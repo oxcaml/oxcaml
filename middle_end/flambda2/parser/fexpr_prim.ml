@@ -366,7 +366,7 @@ let boxable_number =
         "vec512", Naked_vec512;
         "mask", Naked_mask ]
 
-let array_kind =
+let array_kind, make_array_kind =
   let open D in
   let open P.Array_kind in
   let ak =
@@ -401,7 +401,10 @@ let array_kind =
           | Naked_masks -> mask ()
           | Unboxed_product aks -> product aks))
   in
-  default ~def:(Values Lambda.any_value_class) ak
+  ( default ~def:(Values Lambda.any_value_class) ak,
+    (* The kind of [%array] has a label, so that an alloc region with the name
+       of a class or of a naked number is not read as the kind. *)
+    default ~def:(Values Lambda.any_value_class) @@ labeled "kind" ak )
 
 let array_kind_for_length =
   let open D in
@@ -1413,7 +1416,7 @@ let make_block =
 let make_array =
   D.(
     variadic "%array"
-      ~params:(param3 array_kind opt_mutability alloc_mode_for_allocation)
+      ~params:(param3 make_array_kind opt_mutability alloc_mode_for_allocation)
       (fun _ (k, m, a) _ -> P.Make_array (k, m, a)))
 
 module OfFlambda = struct

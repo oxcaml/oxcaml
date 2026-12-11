@@ -40,7 +40,8 @@ let code loopify(never) size(11) newer_version_of(foo_2)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let Pmakearray =
-    %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region ($float_3)
+    %array.kind[`tagged_int|ooh_block|heap_block`].mut.my_alloc_region
+      ($float_3)
   in
   apply direct(check_0_1 &my_alloc_region) inlining_state(depth(1))
     ($check_4 : _ -> imm tagged) (Pmakearray, $empty_array_2) -> k1

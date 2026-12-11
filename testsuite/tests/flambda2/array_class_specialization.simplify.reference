@@ -85,7 +85,7 @@ let code loopify(never) size(10) newer_version_of(int_array_8)
       int_array_8_1 (x : imm tagged, i : imm tagged)
         my_closure &my_alloc_region my_depth
         : imm tagged =
-  let a = %array.tagged_int.mut.my_alloc_region (x, x) in
+  let a = %array.kind[tagged_int].mut.my_alloc_region (x, x) in
   let Parraysetu = %array_set.tagged_int (a, i, x) in
   let Parrayrefu = %array_load.tagged_int.mut (a, i) in
   goto ret (Parrayrefu)
@@ -94,7 +94,7 @@ let $int_array_9 = closure int_array_8_1 @int_array &toplevel in
 let code loopify(never) size(10) newer_version_of(int_or_null_array_9)
       int_or_null_array_9_1 (x, i : imm tagged)
         my_closure &my_alloc_region my_depth =
-  let a = %array.`tagged_int|null`.mut.my_alloc_region (x, x) in
+  let a = %array.kind[`tagged_int|null`].mut.my_alloc_region (x, x) in
   let Parraysetu = %array_set.`tagged_int|null` (a, i, x) in
   let Parrayrefu = %array_load.`tagged_int|null`.mut (a, i) in
   goto ret (Parrayrefu)
@@ -106,7 +106,7 @@ let code loopify(never) size(10) newer_version_of(ext_array_10)
       ext_array_10_1 (x : gc_ignorable, i : imm tagged)
         my_closure &my_alloc_region my_depth
         : gc_ignorable =
-  let a = %array.`tagged_int|ooh_block`.mut.my_alloc_region (x, x) in
+  let a = %array.kind[`tagged_int|ooh_block`].mut.my_alloc_region (x, x) in
   let Parraysetu = %array_set.`tagged_int|ooh_block` (a, i, x) in
   let Parrayrefu = %array_load.`tagged_int|ooh_block`.mut (a, i) in
   goto ret (Parrayrefu)
@@ -149,7 +149,8 @@ let code loopify(never) size(13) newer_version_of(string_array_14)
       string_array_14_1 (x : val, i : imm tagged)
         my_closure &my_alloc_region my_depth
         : val =
-  let a = %array.`tagged_int|ooh_block|heap_block`.mut.my_alloc_region (x, x)
+  let a =
+    %array.kind[`tagged_int|ooh_block|heap_block`].mut.my_alloc_region (x, x)
   in
   let Parraysetu = %array_set (a, i, x) in
   let Parrayrefu = %array_load.mut (a, i) in

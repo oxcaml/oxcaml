@@ -24,7 +24,7 @@ let code loopify(never) size(1) newer_version_of(values_0)
         my_closure &my_alloc_region my_depth
         : val =
   let removed = %int_barith.add (n, 1) in
-  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let template = %array.kind[tagged_int].my_alloc_region (n, n) in
   let a = %duplicate_array.[immut].[mut].my_alloc_region (template) in
   let set = %array_set (a, 0, x) in
   let get = %array_load.mut (a, 1) in
@@ -37,7 +37,7 @@ let code loopify(never) size(1) newer_version_of(tagged_ints_0)
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let removed = %int_barith.add (n, 1) in
-  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let template = %array.kind[tagged_int].my_alloc_region (n, n) in
   let a =
     %duplicate_array.kind[tagged_int].[immut].[mut].my_alloc_region
       (template)
@@ -53,7 +53,7 @@ let code loopify(never) size(1) newer_version_of(ignorable_0)
         my_closure &my_alloc_region my_depth
         : gc_ignorable? =
   let removed = %int_barith.add (n, 1) in
-  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let template = %array.kind[tagged_int].my_alloc_region (n, n) in
   let a =
     %duplicate_array.kind[`tagged_int|null|ooh_block`].[immut].[mut].my_alloc_region
       (template)
