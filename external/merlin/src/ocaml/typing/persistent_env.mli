@@ -60,10 +60,11 @@ type error =
       { intf : Compilation_unit.Name.t;
         cmi_path : filepath;
       }
-    (* [cmi_path] is the location recorded on a reference to [intf] (see
-       [Compilation_unit.Name.Found]), which could not be resolved against the
-       manifest files root ([filename = None]) or resolved to a file that does
-       not exist. *)
+    (* [cmi_path] is the location recorded on an import of [intf] (see
+       [Compilation_unit.Name.Found]). For [Recorded_cmi_unavailable], it
+       could not be resolved against the manifest files root
+       ([filename = None]) or resolved to a file that does not exist. For
+       [Pending_imports], following it requires [-use-persistent-deps]. *)
 
 type exn += private Error of error
 
