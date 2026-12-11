@@ -41,6 +41,13 @@ exception Out_of_fibers
 
 type _ t +=
   | Preemption : unit t
+  (** [Preemption] is performed in a preemptible fiber when a tick handler
+      returns [Preempt]: see {!Deep.Preemptible} and {!Shallow.Preemptible}.
+
+      A fiber can be preempted at any allocation or poll point. In particular,
+      it can be preempted before the computation it was given has started, while
+      the fiber is setting up. A handler for [Preemption] must not assume that
+      the computation has made any progress. *)
   (* CR aspsmith: Add more documentation here once preemption is closer to being
      finished *)
 
@@ -189,7 +196,10 @@ module Deep : sig
 
         Like [Thread.create], creating a preemptable fiber splits the active
         TLS state, and the child fiber gains its own TLS identity.
-        [tickc] must not touch TLS, since it must be signal-safe. *)
+        [tickc] must not touch TLS, since it must be signal-safe.
+
+        A fiber can be preempted at any allocation or poll point, including
+        before its computation has started. *)
 
     type ('a,'b) handler =
         { retc: 'a -> 'b;
@@ -370,7 +380,10 @@ module Shallow : sig
 
         Like [Thread.create], creating a preemptable fiber splits the
         active TLS state, and the child fiber gains its own TLS identity.
-        [tickc] must not touch TLS, since it must be signal-safe. *)
+        [tickc] must not touch TLS, since it must be signal-safe.
+
+        A fiber can be preempted at any allocation or poll point, including
+        before its computation has started. *)
 
     type ('a,'b) continuation
     (** [('a,'b) continuation] is a delimited continuation of a preemptible
