@@ -29,8 +29,6 @@ Line 6, characters 1-2:
 6 | (f [1;2;3]).fold ~f:(+) ~init:0;;
      ^
 Error: Unbound value "f"
-|}]
-[%%expect.type {|
 |}];;
 
 type pty = {pv : 'a. 'a list};;
@@ -61,8 +59,6 @@ Lines 1-4, characters 0-24:
 4 | | {pv=true::_} -> "bool"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "{pv=false::_}"
-|}]
-[%%expect.type {|
 |}];;
 
 match px with
@@ -78,8 +74,6 @@ Lines 1-4, characters 0-20:
 4 | | {pv=5::_} -> "int"
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "{pv=0::_}"
-|}]
-[%%expect.type {|
 |}];;
 
 match px with
@@ -108,8 +102,6 @@ Line 5, characters 19-20:
                        ^
 Error: The value "l" has type "'a list" but an expression was expected of type
          "'b -> 'c -> 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 class virtual ['a] vlist = object (_ : 'self)
@@ -133,8 +125,6 @@ Line 5, characters 31-32:
                                    ^
 Error: The value "l" has type "int list" but an expression was expected of type
          "'a -> 'b -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let ilist2 l = object
@@ -150,8 +140,6 @@ Line 5, characters 31-32:
                                    ^
 Error: The value "l" has type "'a list" but an expression was expected of type
          "'b -> 'c -> 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] ilist3 l = object
@@ -167,8 +155,6 @@ Line 5, characters 31-32:
                                    ^
 Error: The value "l" has type "'a list" but an expression was expected of type
          "'b -> 'c -> 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] ilist4 (l : 'a list) = object
@@ -185,8 +171,6 @@ Line 6, characters 31-32:
                                    ^
 Error: The value "l" has type "'a list" but an expression was expected of type
          "'b -> 'c -> 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] ilist5 (l : 'a list) = object (self)
@@ -204,8 +188,6 @@ Line 7, characters 31-32:
                                    ^
 Error: The value "l" has type "'a list" but an expression was expected of type
          "'b -> 'c -> 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] ilist6 l = object (self)
@@ -223,8 +205,6 @@ Line 7, characters 31-32:
                                    ^
 Error: The value "l" has type "'a list" but an expression was expected of type
          "'b -> 'c -> 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 class virtual ['a] olist = object
@@ -390,8 +370,6 @@ Error: The value "x" has type "< m : 'b. 'b -> 'b list >"
        The method "m" has type "'b. 'b -> 'b list",
        but the expected method type was "'b. 'b -> 'c"
        The universal variable "'b" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 class id = object
@@ -437,8 +415,6 @@ Line 3, characters 12-17:
 3 |   method id x = x
                 ^^^^^
 Error: This method has type "'a -> 'a" which is less general than "'b. 'b -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 class id2 (x : 'a) = object
@@ -451,8 +427,6 @@ Line 3, characters 12-17:
 3 |   method id x = x
                 ^^^^^
 Error: This method has type "'a -> 'a" which is less general than "'b. 'b -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 class id3 x = object
@@ -466,8 +440,6 @@ Line 4, characters 12-17:
 4 |   method id _ = x
                 ^^^^^
 Error: This method has type "'b -> 'b" which is less general than "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 class id4 () = object
@@ -486,8 +458,6 @@ Lines 4-7, characters 12-17:
 6 |       None -> r <- Some x; x
 7 |     | Some y -> y
 Error: This method has type "'b -> 'b" which is less general than "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 class c = object
@@ -513,8 +483,6 @@ Line 5, characters 24-28:
                             ^^^^
 Error: The constructor "true" has type "bool"
        but an expression was expected of type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 class c = object
@@ -543,8 +511,6 @@ Line 9, characters 0-25:
 Error: The type abbreviation "foo" is cyclic:
          "'a foo" = "'a foo list",
          "'a foo list" contains "'a foo"
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] bar (x : 'a) = object end
@@ -637,8 +603,6 @@ Error: This expression has type "'b list -> 'c -> 'c"
          "f:('a -> 'd -> 'd) -> init:'d -> 'd"
        A label "f" was expected
 Hint: This function application is partial, maybe some arguments are missing.
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t = unit
@@ -691,8 +655,6 @@ Line 5, characters 13-28:
                  ^^^^^^^^^^^^^^^
 Error: This field value has type "'b option ref option"
        which is less general than "'a. 'a option ref option"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Type variable scope *)
@@ -736,8 +698,6 @@ Line 4, characters 30-51:
                                   ^^^^^^^^^^^^^^^^^^^^^
 Error: The universal type variable "'a" cannot be generalized:
        it escapes its scope.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a,'b) list_visitor = < caseNil : 'a; caseCons : 'b -> 'b list -> 'a >
@@ -762,8 +722,6 @@ Line 1, characters 0-10:
 Error: The type abbreviation "t" is cyclic:
          "t" = "u",
          "u" = "t"
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#8188 *)
@@ -780,8 +738,6 @@ Line 1, characters 50-59:
                                                       ^^^^^^^^^
 Error: Constraints are not satisfied in this type.
        Type "('a, 'b) t" should be an instance of "('c, 'c) t"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Full polymorphism if we do not expand *)
@@ -799,8 +755,6 @@ Line 2, characters 26-32:
                               ^^^^^^
 Error: Constraints are not satisfied in this type.
        Type "'a u t" should be an instance of "int t"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Behaviour is unstable *)
@@ -814,8 +768,6 @@ Line 3, characters 26-32:
                               ^^^^^^
 Error: Constraints are not satisfied in this type.
        Type "'a u t" should be an instance of "g t"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Full unification trace reported for "Constraints are not satisfied in this type" *)
@@ -829,8 +781,6 @@ Line 3, characters 13-29:
 Error: Constraints are not satisfied in this type.
        Type "(float, string) t" should be an instance of "(int, int) t"
        Type "float" is not compatible with type "int"
-|}]
-[%%expect.type {|
 |}]
 
 (* Example of wrong expansion *)
@@ -848,8 +798,6 @@ Error: This recursive type is not regular.
          "< m : 'a v >" contains "'a v",
          "'a v" = "'a list u"
        All uses need to match the definition for the recursive type to be regular.
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#8198: Ctype.matches *)
@@ -877,8 +825,6 @@ Lines 1-2, characters 0-51:
 2 |   constraint 'a1 = [> `V1 of ('a1, 'b1) ty2 as 'b1]
 Error: The definition of "ty1" contains a cycle:
          "([> `V1 of 'a ] as 'b, 'a) ty2 as 'a" contains "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#8359: expanding may change original in Ctype.unify2 *)
@@ -946,8 +892,6 @@ Line 10, characters 4-62:
 Error: Cannot close type of object literal: "< x : int; .. > as '_weak1"
        it has been unified with the self type of a class that is not yet
        completely defined.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -983,8 +927,6 @@ Error: The value "x" has type "foo'" = "< m : 'a. 'a * 'a foo >"
          "< m : 'c. 'c * 'a bar >"
        The method "m" has type "'a * < m : 'c. 'c * 'a bar >",
        but the expected method type was "'c. 'c * 'a bar"
-|}]
-[%%expect.type {|
 |}];;
 
 fun (x : <m : 'a. 'a * ('a * <m : 'a. 'a * 'foo> as 'foo)>) ->
@@ -1037,8 +979,6 @@ Error: Type "< m : 'a. 'a -> ('a * < m : 'c. 'c -> 'b > as 'b) >"
        Type "'c. 'c -> 'a * < m : 'c. 'e > as 'e" is not a subtype of
          "'a. 'a -> 'a * < m : 'a. 'f > as 'f"
        The universal variable "'a" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 module M
@@ -1086,8 +1026,6 @@ Error: Signature mismatch:
        The method "m" has type "'a. 'a * ('a * < m : 'a. 'f >) as 'f",
        but the expected method type was "'c. 'c * ('b * < m : 'c. 'g >) as 'g"
        The universal variable "'b" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig type 'a t type u = <m: 'a. 'a t> end
@@ -1138,8 +1076,6 @@ Line 12, characters 9-21:
               ^^^^^^^^^^^^
 Error: Type "p" = "< x : p >" is not a subtype of "q" = "< x : p; .. >"
        The second object type has an abstract row, it cannot be closed
-|}]
-[%%expect.type {|
 |}];;
 
 let f1 x =
@@ -1186,8 +1122,6 @@ Error: Type "< m : 'a. [< `A of <  > ] as 'a >" is not a subtype of
          "< m : 'b. [< `A of < p : int > ] as 'b >"
        Type "<  >" is not a subtype of "< p : int >"
        The first object type has no method "p"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Keep sharing the epsilons *)
@@ -1274,8 +1208,6 @@ Line 14, characters 8-9:
 Error: The type of this expression, "'a list * '_b list ref",
        contains the non-generalizable type variable(s): "'_b".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}];;
 
 (* compare with records (should be the same) *)
@@ -1291,8 +1223,6 @@ Error: This constructor has type "[> `Int of int ]"
        but an expression was expected of type "[< `Int of int ]"
        The second variant type is bound to the universal type variable "'a",
        it may not allow the tag(s) "`Int"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Yet another example *)
@@ -1335,8 +1265,6 @@ Line 3, characters 19-20:
                        ^
 Error: This field value has type "unit -> unit" which is less general than
          "'a. 'a -> unit"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Polux Moon caml-list 2011-07-26 *)
@@ -1372,8 +1300,6 @@ Error: This recursive type is not regular.
        but it is used as
          "'y t".
        All uses need to match the definition for the recursive type to be regular.
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#6056, PR#6057 *)
@@ -1416,8 +1342,6 @@ Error: This expression has type "< m : 'b 'x. ([< `Foo of 'x ] as 'b) -> 'x >"
        but an expression was expected of type
          "< m : 'a. [< `Foo of int ] -> 'a >"
        Types for tag "`Foo" are incompatible
-|}]
-[%%expect.type {|
 |}];;
 (* fail *)
 let (n : 'b -> < m : 'a . ([< `Foo of int] as 'b) -> 'a >) = fun x ->
@@ -1430,8 +1354,6 @@ Error: This expression has type "< m : 'b 'x. ([< `Foo of 'x ] as 'b) -> 'x >"
        but an expression was expected of type
          "< m : 'a. [< `Foo of int ] -> 'a >"
        Types for tag "`Foo" are incompatible
-|}]
-[%%expect.type {|
 |}];;
 (* ok *)
 let f (n : < m : 'a 'r. [< `Foo of 'a & int | `Bar] as 'r >) =
@@ -1449,8 +1371,6 @@ Error: The value "n" has type "< m : 'a 'c. [< `Bar | `Foo of 'a & int ] as 'c >
        but an expression was expected of type
          "< m : 'b 'd. [< `Bar | `Foo of int & 'b ] as 'd >"
        Types for tag "`Foo" are incompatible
-|}]
-[%%expect.type {|
 |}]
 (* ok (with implicit universal quantification) *)
 (* ok (with implicit universal quantification) *)
@@ -1470,8 +1390,6 @@ Line 3, characters 19-22:
 Error: The constructor "M.A" has type "M.t"
        but an expression was expected of type "'x"
        The type constructor "M.t" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -1544,8 +1462,6 @@ Line 1, characters 10-11:
               ^
 Error: The type constructor "g" is not yet completely defined
 |}]
-[%%expect.type {|
-|}]
 
 type t = int
 type g = <t>
@@ -1554,8 +1470,6 @@ Line 2, characters 10-11:
 2 | type g = <t>
               ^
 Error: The type "int" is not an object type
-|}]
-[%%expect.type {|
 |}]
 
 type t = <a:int>
@@ -1586,8 +1500,6 @@ Line 1, characters 27-30:
                                ^^^
 Error: Method "a" has type "int", which should be "int -> float"
 |}]
-[%%expect.type {|
-|}]
 
 type t = <a:int; b:string>
 type g = <b:float; t;>
@@ -1596,8 +1508,6 @@ Line 2, characters 19-20:
 2 | type g = <b:float; t;>
                        ^
 Error: Method "b" has type "string", which should be "float"
-|}]
-[%%expect.type {|
 |}]
 
 module A = struct
@@ -1613,8 +1523,6 @@ Line 1, characters 11-20:
 1 | type t = < int #A.t1 >
                ^^^^^^^^^
 Error: Illegal open object type
-|}]
-[%%expect.type {|
 |}]
 
 let g = fun (y : ('a * 'b)) x -> (x : < <m: 'a> ; <m: 'b> >)
@@ -1650,8 +1558,6 @@ Error: The type of this class,
        contains the non-generalizable type variable(s): "'_weak2".
        (see manual section 6.1.2)
 |}]
-[%%expect.type {|
-|}]
 
 (* #8701 *)
 type 'a t = 'a constraint 'a = 'b list;;
@@ -1683,8 +1589,6 @@ Line 1, characters 30-40:
 Error: This definition has type "'b -> 'b" which is less general than
          "'a. 'a -> 'c"
 |}]
-[%%expect.type {|
-|}]
 
 (* #7741 *)
 type 'a s = S
@@ -1709,8 +1613,6 @@ Error: This expression has type "< x : 'b. 'b s list >"
        "'a list"
        The universal variable "'b" would escape its scope
 |}]
-[%%expect.type {|
-|}]
 
 type u = < m : 'a. 'a s list * (< m : 'b. 'a s list * 'c > as 'c) >
 type v = < m : 'a. 'a s list * 'c > as 'c
@@ -1725,8 +1627,6 @@ Error: The value "x" has type "u" but an expression was expected of type "v"
        The method "m" has type "'a s list * < m : 'b > as 'b",
        but the expected method type was "'a. 'a s list * < m : 'a. 'c > as 'c"
        The universal variable "'a" would escape its scope
-|}]
-[%%expect.type {|
 |}]
 
 type 'a s = private int
@@ -1746,8 +1646,6 @@ Error: This expression has type "< x : 'b. 'b s list >"
        "'a list"
        The universal variable "'b" would escape its scope
 |}]
-[%%expect.type {|
-|}]
 
 (* #9856 *)
 let f x =
@@ -1761,8 +1659,6 @@ Line 2, characters 6-44:
 Error: This definition has type "'a option ref" which is less general than
          "'a0. 'a0 option ref"
 |}]
-[%%expect.type {|
-|}]
 
 type pr = { foo : 'a. 'a option ref }
 let x = { foo = ref None }
@@ -1773,7 +1669,95 @@ Line 2, characters 16-24:
 Error: This field value has type "'b option ref" which is less general than
          "'a. 'a option ref"
 |}]
+
+
+(** #12210: turn row variable into univars under Ptyp_poly: *)
+
+let simple: 'a. 'a -> [> `X of 'a ] -> 'a = fun default ->
+  function
+  | `X x -> x
+  | _ -> default
 [%%expect.type {|
+|}]
+
+type 'a w = Int: int w
+let locally_abstract: type a. a w -> [> `X of a ] -> a = fun Int ->
+  function
+  | `X x -> x
+  | _ -> 0
+[%%expect.type {|
+|}]
+
+let nested: 'a.
+  <m: 'b.
+        <n:'irr.
+             ('irr -> unit) * ([> `X of 'a | `Y of 'b ] -> 'a)
+        >
+  > -> 'a  =
+  fun o -> (snd o#m#n) (`Y 0)
+[%%expect.type {|
+|}]
+
+let fail: 'a . 'a -> [> `X of 'a ] -> 'a = fun x y ->
+  match y with
+  | `Y -> x
+  | `X x -> x
+[%%expect.error {|
+Line 3, characters 4-6:
+3 |   | `Y -> x
+        ^^
+Error: This pattern matches values of type "[? `Y ]"
+       but a pattern was expected which matches values of type "[> `X of 'a ]"
+       The second variant type is bound to the universal type variable "'b",
+       it may not allow the tag(s) "`Y"
+|}]
+
+let fail_example_corrected: 'a . 'a -> [< `X of 'a | `Y ] -> 'a = fun x y ->
+  match y with
+  | `Y -> x
+  | `X x -> x
+[%%expect.type {|
+|}]
+
+
+
+(** Object comparison *)
+
+let discrepancy: 'a. <x:'a; ..> -> 'a = fun o -> o#y (); o#x
+[%%expect.type {|
+|}]
+
+
+let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
+[%%expect.error {|
+Line 1, characters 65-85:
+1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
+                                                                     ^^^^^^^^^^^^^^^^^^^^
+Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
+       which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
+|}]
+
+
+(** Nested object row variables *)
+class type ['a] c = object
+  method m: 'b. <n:'irr. ('irr -> unit) * (<x: 'a; y: 'b; .. > -> 'a) >
+end
+[%%expect.error {|
+Lines 1-3, characters 0-3:
+1 | class type ['a] c = object
+2 |   method m: 'b. <n:'irr. ('irr -> unit) * (<x: 'a; y: 'b; .. > -> 'a) >
+3 | end
+Error: Some type variables are unbound in this type:
+         class type ['a] c =
+           object
+             method m :
+               < n : 'irr. ('irr -> unit) * (< x : 'a; y : 'b; .. > -> 'a) >
+           end
+       The method "m" has type
+         "'b.
+           < n : 'irr.
+                   ('irr -> unit) * ((< x : 'a; y : 'b; .. > as 'c) -> 'a) >"
+       where "'c" is unbound
 |}]
 
 
@@ -1817,8 +1801,6 @@ Error: This pattern matches values of type "[? `Y ]"
        The second variant type is bound to the universal type variable "'b",
        it may not allow the tag(s) "`Y"
 |}]
-[%%expect.type {|
-|}]
 
 let fail_example_corrected: 'a . 'a -> [< `X of 'a | `Y ] -> 'a = fun x y ->
   match y with
@@ -1844,8 +1826,6 @@ Line 1, characters 65-85:
 Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
        which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
 |}]
-[%%expect.type {|
-|}]
 
 
 (** Nested object row variables *)
@@ -1868,8 +1848,6 @@ Error: Some type variables are unbound in this type:
            < n : 'irr.
                    ('irr -> unit) * ((< x : 'a; y : 'b; .. > as 'c) -> 'a) >"
        where "'c" is unbound
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -1913,8 +1891,6 @@ Error: This pattern matches values of type "[? `Y ]"
        The second variant type is bound to the universal type variable "'b",
        it may not allow the tag(s) "`Y"
 |}]
-[%%expect.type {|
-|}]
 
 let fail_example_corrected: 'a . 'a -> [< `X of 'a | `Y ] -> 'a = fun x y ->
   match y with
@@ -1940,8 +1916,6 @@ Line 1, characters 65-85:
 Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
        which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
 |}]
-[%%expect.type {|
-|}]
 
 
 (** Nested object row variables *)
@@ -1964,102 +1938,4 @@ Error: Some type variables are unbound in this type:
            < n : 'irr.
                    ('irr -> unit) * ((< x : 'a; y : 'b; .. > as 'c) -> 'a) >"
        where "'c" is unbound
-|}]
-[%%expect.type {|
-|}]
-
-
-(** #12210: turn row variable into univars under Ptyp_poly: *)
-
-let simple: 'a. 'a -> [> `X of 'a ] -> 'a = fun default ->
-  function
-  | `X x -> x
-  | _ -> default
-[%%expect.type {|
-|}]
-
-type 'a w = Int: int w
-let locally_abstract: type a. a w -> [> `X of a ] -> a = fun Int ->
-  function
-  | `X x -> x
-  | _ -> 0
-[%%expect.type {|
-|}]
-
-let nested: 'a.
-  <m: 'b.
-        <n:'irr.
-             ('irr -> unit) * ([> `X of 'a | `Y of 'b ] -> 'a)
-        >
-  > -> 'a  =
-  fun o -> (snd o#m#n) (`Y 0)
-[%%expect.type {|
-|}]
-
-let fail: 'a . 'a -> [> `X of 'a ] -> 'a = fun x y ->
-  match y with
-  | `Y -> x
-  | `X x -> x
-[%%expect.error {|
-Line 3, characters 4-6:
-3 |   | `Y -> x
-        ^^
-Error: This pattern matches values of type "[? `Y ]"
-       but a pattern was expected which matches values of type "[> `X of 'a ]"
-       The second variant type is bound to the universal type variable "'b",
-       it may not allow the tag(s) "`Y"
-|}]
-[%%expect.type {|
-|}]
-
-let fail_example_corrected: 'a . 'a -> [< `X of 'a | `Y ] -> 'a = fun x y ->
-  match y with
-  | `Y -> x
-  | `X x -> x
-[%%expect.type {|
-|}]
-
-
-
-(** Object comparison *)
-
-let discrepancy: 'a. <x:'a; ..> -> 'a = fun o -> o#y (); o#x
-[%%expect.type {|
-|}]
-
-
-let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
-[%%expect.error {|
-Line 1, characters 65-85:
-1 | let explicitly_quantified_row: 'a 'r. (<x:'a; ..> as 'r) -> 'a = fun o -> o#y (); o#x
-                                                                     ^^^^^^^^^^^^^^^^^^^^
-Error: This definition has type "'b. < x : 'b; y : unit -> 'c; .. > -> 'b"
-       which is less general than "'a 'd. (< x : 'a; .. > as 'd) -> 'a"
-|}]
-[%%expect.type {|
-|}]
-
-
-(** Nested object row variables *)
-class type ['a] c = object
-  method m: 'b. <n:'irr. ('irr -> unit) * (<x: 'a; y: 'b; .. > -> 'a) >
-end
-[%%expect.error {|
-Lines 1-3, characters 0-3:
-1 | class type ['a] c = object
-2 |   method m: 'b. <n:'irr. ('irr -> unit) * (<x: 'a; y: 'b; .. > -> 'a) >
-3 | end
-Error: Some type variables are unbound in this type:
-         class type ['a] c =
-           object
-             method m :
-               < n : 'irr. ('irr -> unit) * (< x : 'a; y : 'b; .. > -> 'a) >
-           end
-       The method "m" has type
-         "'b.
-           < n : 'irr.
-                   ('irr -> unit) * ((< x : 'a; y : 'b; .. > as 'c) -> 'a) >"
-       where "'c" is unbound
-|}]
-[%%expect.type {|
 |}]

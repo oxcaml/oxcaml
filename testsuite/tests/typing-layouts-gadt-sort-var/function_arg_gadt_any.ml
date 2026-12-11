@@ -29,8 +29,6 @@ Error: This function's argument has type a,
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]
-[%%expect.type {|
-|}]
 
 (* Like [f], but [Yes] equates [a] with a closed type, rather than with the
    constructor's own (value-kinded) type variable as [V] does.
@@ -75,8 +73,6 @@ Error: This function's result has type a,
        That match is not exhaustive, so a caller could reach this result at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
 |}]
-[%%expect.type {|
-|}]
 
 (* Trailing [function] cases form one function with the preceding parameters,
    so their argument and result sorts are part of the calling convention
@@ -96,8 +92,6 @@ Error: This function's argument has type a,
        whose layout is known only from the GADT pattern match at line 1, characters 50-51.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
-|}]
-[%%expect.type {|
 |}]
 
 (* The pattern on the optional argument covers its payload, but a caller can
@@ -236,6 +230,4 @@ Error: This function's argument has type b,
        whose layout is known only from the GADT pattern match at line 2, characters 6-7.
        That match is not exhaustive, so a caller could reach this argument at a different layout.
        Function arguments and results must be representable independently of any non-exhaustive match.
-|}]
-[%%expect.type {|
 |}]

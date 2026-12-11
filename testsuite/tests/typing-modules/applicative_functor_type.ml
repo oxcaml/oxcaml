@@ -26,8 +26,6 @@ Error: Modules do not match:
      The value "compare" is required but not provided
      File "set.mli", line 60, characters 4-31: Expected declaration
 |}]
-[%%expect.type {|
-|}]
 
 
 (* We would report the wrong error here if we didn't strengthen the
@@ -53,8 +51,6 @@ Error: Modules do not match:
        val equal : unit
      The type "'a -> 'a -> bool" is not compatible with the type "unit"
 |}]
-[%%expect.type {|
-|}]
 
 
 (* MPR#7611 *)
@@ -71,8 +67,6 @@ Line 1, characters 9-19:
 Error: The functor "Generative" is generative, it cannot be applied in type
        expressions
 |}]
-[%%expect.type {|
-|}]
 
 
 
@@ -84,6 +78,4 @@ Line 2, characters 11-14:
 2 |   type t = X.F(Parsing).t
                ^^^
 Error: The module "X.F" is of abstract type "S", it cannot be applied
-|}]
-[%%expect.type {|
 |}]

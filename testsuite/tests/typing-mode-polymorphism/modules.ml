@@ -73,5 +73,3 @@ Line 7, characters 14-15:
                   ^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]

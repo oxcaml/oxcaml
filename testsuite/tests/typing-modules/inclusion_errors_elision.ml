@@ -90,8 +90,6 @@ Error: Signature mismatch:
        is not included in
          (module A)
 |}]
-[%%expect.type {|
-|}]
 
 module A = struct
   type a and b and c and d
@@ -208,6 +206,4 @@ Error: Signature mismatch:
          end
        is not included in
          (module A)
-|}]
-[%%expect.type {|
 |}]

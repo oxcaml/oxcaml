@@ -82,8 +82,6 @@ Error: Signature mismatch:
        is not included in
          type -'a t = private int
        Their variances do not agree.
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#6005 *)
@@ -117,8 +115,6 @@ Line 1, characters 42-63:
                                               ^^^^^^^^^^^^^^^^^^^^^
 Error: Multiple definition of the extension constructor name "Foo".
        Names must be unique in a given structure or signature.
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#6410 *)
@@ -136,8 +132,6 @@ module F : functor (X : sig end) -> sig val x : int end
 |}];;
 
 type t = ..;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type t = ..
 |}];;
@@ -161,8 +155,6 @@ Error: Signature mismatch:
        is not the same as:
          "E"
        They have different arities.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig type t += E of char end = struct type t += E of int end;;
@@ -184,8 +176,6 @@ Error: Signature mismatch:
        is not the same as:
          "E of char"
        The type "int" is not equal to the type "char"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig type t += C of int end = struct type t += E of int end;;
@@ -199,8 +189,6 @@ Error: Signature mismatch:
        is not included in
          sig type t += C of int end
        The extension constructor "C" is required but not provided
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -227,6 +215,4 @@ Error: Signature mismatch:
        is not the same as:
          "E of { x : int; }"
        The second uses inline records and the first doesn't.
-|}]
-[%%expect.type {|
 |}];;

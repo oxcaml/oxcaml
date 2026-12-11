@@ -104,8 +104,6 @@ end
 [%%expect.dump {|
 {}
 |}]
-[%%expect.type {|
-|}]
 
 module rec M1 : sig
   type t = C of M2.t

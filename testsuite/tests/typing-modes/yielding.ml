@@ -19,8 +19,6 @@ Error: This expression has type "unit" but an expression was expected of type
          "unit -> unit"
        Hint: Did you forget to wrap the expression using "fun () ->"?
 |}]
-[%%expect.type {|
-|}]
 
 let storage = ref ""
 
@@ -93,8 +91,6 @@ Line 2, characters 6-13:
           ^^^^^^^
 Warning 26 [unused-var]: unused variable "closure".
 |}]
-[%%expect.type {|
-|}]
 
 
 type 'a t1 = Mk1 of 'a @@ global
@@ -127,8 +123,6 @@ Error: This value is "yielding"
        but is expected to be "unyielding"
          because it is contained (via constructor "Mk1") (with some modality) in the value at line 1, characters 45-50.
 |}]
-[%%expect.type {|
-|}]
 
 (* [global yielding] works: *)
 let _ = with_global_effect (fun k -> let _ = Mk2 k in ())
@@ -147,8 +141,6 @@ Line 1, characters 49-50:
 Error: This value is "yielding"
        but is expected to be "unyielding"
          because it is contained (via constructor "Mk3") (with some modality) in the value at line 1, characters 45-50.
-|}]
-[%%expect.type {|
 |}]
 
 let _ = with_global_effect (fun k -> let _ = Mk4 k in ())
@@ -243,8 +235,6 @@ Line 1, characters 44-45:
                                                 ^
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
-[%%expect.type {|
-|}]
 
 let f4 (x @ local unyielding) = exclave_ requires_unyielding x
 [%%expect.type {|
@@ -296,8 +286,6 @@ Error: This type "w1" should be an instance of type "('a : value mod global)"
          because of the definition of w1 at line 5, characters 0-35.
        But the kind of w1 must be a subkind of value mod global
          because of the definition of u1 at line 1, characters 0-31.
-|}]
-[%%expect.type {|
 |}]
 
 type _z2 = w2 u1

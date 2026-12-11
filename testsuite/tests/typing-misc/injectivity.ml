@@ -68,8 +68,6 @@ Error: In the GADT constructor
          "N : 'a -> 'a N.t t"
        the type variable "'a" cannot be deduced from the type parameters.
 |}]
-[%%expect.type {|
-|}]
 type 'a u = 'b constraint 'a = 'b N.t
 [%%expect.error {|
 Line 1, characters 0-37:
@@ -78,8 +76,6 @@ Line 1, characters 0-37:
 Error: In the definition
          "type !'a u = 'b constraint 'a = 'b N.t"
        the type variable "'b" cannot be deduced from the type parameters.
-|}]
-[%%expect.type {|
 |}]
 
 (* Of course, the internal type should be injective in this parameter *)
@@ -98,8 +94,6 @@ Error: Signature mismatch:
        is not included in
          type +!'a t
        Their variances do not agree.
-|}]
-[%%expect.type {|
 |}]
 
 (* Annotations in type abbreviations allow to check injectivity *)
@@ -169,8 +163,6 @@ Error: Signature mismatch:
          type !'a t
        Their variances do not agree.
 |}]
-[%%expect.type {|
-|}]
 
 (* Injectivity annotations are inferred correctly for constrained parameters *)
 type 'a t = 'b constraint 'a = <b:'b>
@@ -234,8 +226,6 @@ Error: This pattern matches values of type
          "< b : 'a; c : b > M.t"
        The type constructor "$0" would escape its scope
 |}]
-[%%expect.type {|
-|}]
 
 (* Injective bivariance in a signature is respected in its structures *)
 type +-!'a u;;
@@ -288,8 +278,6 @@ Line 6, characters 4-7:
         ^^^
 Error: Unbound constructor "M.G"
 |}]
-[%%expect.type {|
-|}]
 
 (* Try to be clever *)
 type 'a t = unit
@@ -317,8 +305,6 @@ Line 2, characters 2-50:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
-|}]
-[%%expect.type {|
 |}]
 module F(X : sig type 'a t end) = struct
   type !'a u = 'b constraint 'a = <b : _ X.t as 'b>
@@ -431,8 +417,6 @@ Line 17, characters 2-30:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Vec (Vec Int)"
 |}]
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module Vec' : sig type +!'a t val eqt : ('a t, 'b t) eq end
 type !_ ty' = Int : int ty' | Vec : 'a ty' -> 'a Vec'.t ty'
@@ -507,8 +491,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
 |}]
-[%%expect.type {|
-|}]
 
 (* The parameter of R.t is never used, so we can build an equality witness
    for any instantiation: *)
@@ -526,8 +508,6 @@ Line 2, characters 32-33:
 2 | let boom = let module U = Uninj(R) in print_endline (coerce (U.uninj x_eq_y) 0)
                                     ^
 Error: Unbound module "R"
-|}]
-[%%expect.type {|
 |}]
 
 (* #10028 by Stephen Dolan *)
@@ -568,8 +548,6 @@ Line 11, characters 35-40:
                                         ^^^^^
 Error: Unbound module "Priv1"
 |}]
-[%%expect.type {|
-|}]
 
 module Priv2 :
 sig
@@ -595,6 +573,4 @@ Line 11, characters 35-40:
 11 | let boom_2 = let module U = Uninj (Priv2) in print_endline (coerce (U.uninj Priv2.eql) 0)
                                         ^^^^^
 Error: Unbound module "Priv2"
-|}]
-[%%expect.type {|
 |}]

@@ -50,8 +50,6 @@ Line 1, characters 14-21:
 Error: This expression has type "'a -> 'b"
        but an expression was expected of type "string"
 Hint: This function application is partial, maybe some arguments are missing.
-|}]
-[%%expect.type {|
 |}];;
 
 (* And the fully polymorphic definition is rejected. *)
@@ -69,8 +67,6 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           "fun ... gadt_pat -> fun ..."
           where "gadt_pat" is the pattern with the GADT constructor that
           introduces the local type equation on "a".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Workaround 1: no GADT in default argument pattern *)
@@ -142,8 +138,6 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           "fun ... gadt_pat -> fun ..."
           where "gadt_pat" is the pattern with the GADT constructor that
           introduces the local type equation on "a".
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -169,8 +163,6 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           "fun ... gadt_pat -> fun ..."
           where "gadt_pat" is the pattern with the GADT constructor that
           introduces the local type equation on "a".
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -190,6 +182,4 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           "fun ... gadt_pat -> fun ..."
           where "gadt_pat" is the pattern with the GADT constructor that
           introduces the local type equation on "a".
-|}]
-[%%expect.type {|
 |}];;

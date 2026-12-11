@@ -95,8 +95,6 @@ Line 15, characters 56-63:
                                                              ^^^^^^^
 Warning 53 [misplaced-attribute]: the "noalloc" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 
 module Old_style_warning = struct
   [@@@ocaml.warning "+3"]
@@ -164,8 +162,6 @@ Error: Signature mismatch:
          external f : int -> int = "f" "f_nat"
        The two primitives' results have different representations
 |}]
-[%%expect.type {|
-|}]
 
 module Bad2 : sig
   external f : int -> int = "f" "f_nat"
@@ -188,8 +184,6 @@ Error: Signature mismatch:
        is not included in
          external f : int -> int = "f" "f_nat"
        The two primitives' 1st arguments have different representations
-|}]
-[%%expect.type {|
 |}]
 
 module Bad3 : sig
@@ -214,8 +208,6 @@ Error: Signature mismatch:
          external f : int -> int = "a" "a_nat"
        The names of the primitives are not the same
 |}]
-[%%expect.type {|
-|}]
 
 module Bad4 : sig
   external f : float -> float = "f" "f_nat"
@@ -238,8 +230,6 @@ Error: Signature mismatch:
        is not included in
          external f : float -> float = "f" "f_nat"
        The two primitives' results have different representations
-|}]
-[%%expect.type {|
 |}]
 
 module Bad5 : sig
@@ -264,8 +254,6 @@ Error: Signature mismatch:
          external f : float -> float = "f" "f_nat"
        The two primitives' 1st arguments have different representations
 |}]
-[%%expect.type {|
-|}]
 
 module Bad6 : sig
   external f : float -> float = "a" "a_nat"
@@ -289,8 +277,6 @@ Error: Signature mismatch:
          external f : float -> float = "a" "a_nat"
        The names of the primitives are not the same
 |}]
-[%%expect.type {|
-|}]
 
 module Bad7 : sig
   external f : int -> int = "f" "f_nat"
@@ -313,8 +299,6 @@ Error: Signature mismatch:
        is not included in
          external f : int -> int = "f" "f_nat"
        The first primitive is "[@@noalloc]" but the second is not
-|}]
-[%%expect.type {|
 |}]
 
 (* Bad: attributes in the interface but not in the implementation *)
@@ -341,8 +325,6 @@ Error: Signature mismatch:
          external f : int -> (int [@untagged]) = "f" "f_nat"
        The two primitives' results have different representations
 |}]
-[%%expect.type {|
-|}]
 
 module Bad9 : sig
   external f : (int [@untagged]) -> int = "f" "f_nat"
@@ -365,8 +347,6 @@ Error: Signature mismatch:
        is not included in
          external f : (int [@untagged]) -> int = "f" "f_nat"
        The two primitives' 1st arguments have different representations
-|}]
-[%%expect.type {|
 |}]
 
 module Bad10 : sig
@@ -391,8 +371,6 @@ Error: Signature mismatch:
          external f : (int [@untagged]) -> int = "f" "f_nat"
        The names of the primitives are not the same
 |}]
-[%%expect.type {|
-|}]
 
 module Bad11 : sig
   external f : float -> (float [@unboxed]) = "f" "f_nat"
@@ -415,8 +393,6 @@ Error: Signature mismatch:
        is not included in
          external f : float -> (float [@unboxed]) = "f" "f_nat"
        The two primitives' results have different representations
-|}]
-[%%expect.type {|
 |}]
 
 module Bad12 : sig
@@ -441,8 +417,6 @@ Error: Signature mismatch:
          external f : (float [@unboxed]) -> float = "f" "f_nat"
        The two primitives' 1st arguments have different representations
 |}]
-[%%expect.type {|
-|}]
 
 module Bad13 : sig
   external f : (float [@unboxed]) -> float = "f" "f_nat"
@@ -466,8 +440,6 @@ Error: Signature mismatch:
          external f : (float [@unboxed]) -> float = "f" "f_nat"
        The names of the primitives are not the same
 |}]
-[%%expect.type {|
-|}]
 
 module Bad14 : sig
   external f : int -> int = "f" "f_nat" [@@noalloc]
@@ -490,8 +462,6 @@ Error: Signature mismatch:
        is not included in
          external f : int -> int = "f" "f_nat" [@@noalloc]
        The second primitive is "[@@noalloc]" but the first is not
-|}]
-[%%expect.type {|
 |}]
 
 (* Bad: claiming something is a primitive when it isn't *)
@@ -517,8 +487,6 @@ Error: Signature mismatch:
        is not included in
          external f : int -> int = "f" "f_nat"
        The implementation is not a primitive.
-|}]
-[%%expect.type {|
 |}]
 
 (* Good: not claiming something is a primitive when it is *)
@@ -559,8 +527,6 @@ Error: Signature mismatch:
          external f : int -> int = "f" "f_nat"
        The names of the primitives are not the same
 |}]
-[%%expect.type {|
-|}]
 
 module Bad18 : sig
   external f : int -> int = "f" "f_nat"
@@ -584,8 +550,6 @@ Error: Signature mismatch:
          external f : int -> int = "f" "f_nat"
        The native names of the primitives are not the same
 |}]
-[%%expect.type {|
-|}]
 
 module Bad19 : sig
   external f : int -> int = "f" "f_nat"
@@ -608,8 +572,6 @@ Error: Signature mismatch:
        is not included in
          external f : int -> int = "f" "f_nat"
        The names of the primitives are not the same
-|}]
-[%%expect.type {|
 |}]
 
 (* Bad: mismatched arities *)
@@ -643,8 +605,6 @@ Error: Signature mismatch:
        The syntactic arities of these primitives were not the same.
        (They must have the same number of arrows present in the source.)
 |}]
-[%%expect.type {|
-|}]
 
 module Bad21 : sig
   external f : int -> int -> int = "f" "f_nat"
@@ -674,8 +634,6 @@ Error: Signature mismatch:
        The syntactic arities of these primitives were not the same.
        (They must have the same number of arrows present in the source.)
 |}]
-[%%expect.type {|
-|}]
 
 (* This will fail with a *type* error, instead of an arity mismatch *)
 module Bad22 : sig
@@ -701,8 +659,6 @@ Error: Signature mismatch:
        The type "int -> int -> int" is not compatible with the type "int -> int"
        Type "int -> int" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 (* Bad: unboxed or untagged with the wrong type *)
 
@@ -714,8 +670,6 @@ Line 1, characters 14-19:
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
-[%%expect.type {|
-|}]
 external h : (int [@unboxed]) -> float = "h" "h_nat";;
 [%%expect.error {|
 Line 1, characters 14-17:
@@ -724,8 +678,6 @@ Line 1, characters 14-17:
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
-|}]
-[%%expect.type {|
 |}]
 
 (* Bad: unboxing the function type *)
@@ -738,8 +690,6 @@ Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
-[%%expect.type {|
-|}]
 
 (* Bad: unboxing a "deep" sub-type. *)
 external j : int -> (float [@unboxed]) * float = "j" "j_nat";;
@@ -750,8 +700,6 @@ Line 1, characters 21-26:
 Error: The attribute "@unboxed" should be attached to
        a direct argument or result of the primitive,
        it should not occur deeply into its type.
-|}]
-[%%expect.type {|
 |}]
 
 (* This should be rejected, but it is quite complicated to do
@@ -771,8 +719,6 @@ Line 1, characters 0-61:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Cannot use "float" in conjunction with "[@unboxed]"/"[@untagged]".
 |}]
-[%%expect.type {|
-|}]
 external m : (float [@unboxed]) -> float = "m" "m_nat" "float";;
 [%%expect.error {|
 Line 1, characters 0-62:
@@ -780,16 +726,12 @@ Line 1, characters 0-62:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Cannot use "float" in conjunction with "[@unboxed]"/"[@untagged]".
 |}]
-[%%expect.type {|
-|}]
 external n : float -> float = "n" "noalloc" [@@noalloc];;
 [%%expect.error {|
 Line 1, characters 0-55:
 1 | external n : float -> float = "n" "noalloc" [@@noalloc];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Cannot use "noalloc" in conjunction with "[@@noalloc]".
-|}]
-[%%expect.type {|
 |}]
 
 (* Warnings: unboxed / untagged without any native implementation *)
@@ -801,8 +743,6 @@ Line 1, characters 0-45:
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
-[%%expect.type {|
-|}]
 external p : float -> (float[@unboxed]) = "p";;
 [%%expect.error {|
 Line 1, characters 0-45:
@@ -810,8 +750,6 @@ Line 1, characters 0-45:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
-|}]
-[%%expect.type {|
 |}]
 external q : (int[@untagged]) -> float = "q";;
 [%%expect.error {|
@@ -821,8 +759,6 @@ Line 1, characters 0-44:
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
-[%%expect.type {|
-|}]
 external r : int -> (int[@untagged]) = "r";;
 [%%expect.error {|
 Line 1, characters 0-42:
@@ -830,8 +766,6 @@ Line 1, characters 0-42:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
-|}]
-[%%expect.type {|
 |}]
 external s : int -> int = "s" [@@untagged];;
 [%%expect.error {|
@@ -841,8 +775,6 @@ Line 1, characters 0-42:
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
 |}]
-[%%expect.type {|
-|}]
 external t : float -> float = "t" [@@unboxed];;
 [%%expect.error {|
 Line 1, characters 0-45:
@@ -850,8 +782,6 @@ Line 1, characters 0-45:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
-|}]
-[%%expect.type {|
 |}]
 
 (* PR#7424 *)
@@ -862,8 +792,6 @@ Line 1, characters 0-35:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "b" is recursive without boxing:
          "'a b" contains "'a b b"
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -940,8 +868,6 @@ module M : T with type 'k t = string = struct
 end
 type t' = T : 'k M.t -> t' [@@unboxed]
 
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module type T = sig type 'k t end
 module M : sig type 'k t = string end

@@ -93,8 +93,6 @@ Line 3, characters 0-16:
 Error: The type abbreviation "t" is cyclic:
          "'a t" = "'a t"
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t = 'a u
 and 'a u = 'a v * 'a
@@ -114,8 +112,6 @@ Error: The type abbreviation "t" is cyclic:
          "'a w" = "'a option z",
          "'a option z" = "'a option t"
 |}]
-[%%expect.type {|
-|}]
 
 
 type 'a u = < x : 'a>
@@ -128,8 +124,6 @@ Error: The type abbreviation "t" is cyclic:
          "'a t u" contains "'a t",
          "'a t" = "'a t u",
          "'a t u" contains "'a t"
-|}]
-[%%expect.type {|
 |}];; (* fails since 4.04 *)
 
 
@@ -145,8 +139,6 @@ Error: The definition of "A.t" contains a cycle:
          "A.t" = "A.t -> int",
          "A.t -> int" contains "A.t",
          "A.t" = "A.t"
-|}]
-[%%expect.type {|
 |}]
 
 (** Cycle type definitions *)
@@ -159,8 +151,6 @@ Line 3, characters 0-16:
 Error: The type abbreviation "t" is cyclic:
          "'a t" = "'a t"
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t = 'a u
 and 'a u = 'a v * 'a
@@ -180,8 +170,6 @@ Error: The type abbreviation "t" is cyclic:
          "'a w" = "'a option z",
          "'a option z" = "'a option t"
 |}]
-[%%expect.type {|
-|}]
 
 
 type 'a u = < x : 'a>
@@ -194,8 +182,6 @@ Error: The type abbreviation "t" is cyclic:
          "'a t u" contains "'a t",
          "'a t" = "'a t u",
          "'a t u" contains "'a t"
-|}]
-[%%expect.type {|
 |}];; (* fails since 4.04 *)
 
 
@@ -211,6 +197,4 @@ Error: The definition of "A.t" contains a cycle:
          "A.t" = "A.t -> int",
          "A.t -> int" contains "A.t",
          "A.t" = "A.t"
-|}]
-[%%expect.type {|
 |}]

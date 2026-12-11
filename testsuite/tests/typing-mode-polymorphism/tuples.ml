@@ -55,8 +55,6 @@ Error: This value is "nonportable"
          which is "nonportable".
        However, the highlighted expression is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let dupl x = (x, x)
 [%%expect.type {|
@@ -72,8 +70,6 @@ Line 2, characters 17-18:
                      ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (y @ local) (x @ global) =
     let _ = prod y x in ()
@@ -82,8 +78,6 @@ Line 2, characters 17-18:
 2 |     let _ = prod y x in ()
                      ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* They can be local using exclave_ *)
@@ -95,8 +89,6 @@ Line 3, characters 13-20:
 3 |   use_global (fst p) (* but the elements of the product are local *)
                  ^^^^^^^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* [dupl] uses an argument twice and the polymorphic mode must be many *)
@@ -113,8 +105,6 @@ Line 2, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "p".
 |}]
-[%%expect.type {|
-|}]
 
 (* [dupl] makes unique arguments aliased *)
 let foo (x @ unique) =
@@ -125,8 +115,6 @@ Line 3, characters 13-20:
 3 |   use_unique (fst p)
                  ^^^^^^^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 (* mode polymorphism works over tuples *)
@@ -159,8 +147,6 @@ Error: This value is "local" to the parent region
          because it is an element of the tuple at line 2, characters 15-21
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (x @ global) (y @ local) =
   let p = swap_local (x, y) in
@@ -171,8 +157,6 @@ Line 3, characters 13-20:
                  ^^^^^^^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (x @ global) (y @ global) =
   let p = swap_local (x, y) in
@@ -182,6 +166,4 @@ Line 3, characters 13-14:
 3 |   use_global p
                  ^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]

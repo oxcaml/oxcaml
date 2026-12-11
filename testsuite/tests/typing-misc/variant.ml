@@ -27,8 +27,6 @@ Error: Signature mismatch:
        is not included in
          type t = int * bool
        The type "X.t" is not equal to the type "int * bool"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -74,8 +72,6 @@ Error: This variant or record definition does not match that of type
        Their parameters differ:
        The type "int" is not equal to the type "'a"
 |}]
-[%%expect.type {|
-|}]
 
 type ('a,'b) kind = ('a, 'b) def = {a:int} constraint 'b = [> `A];;
 [%%expect.error {|
@@ -85,8 +81,6 @@ Line 1, characters 0-65:
 Error: This variant or record definition does not match that of type
          "('a, [> `A ]) def"
        The original is a variant, but this is a record.
-|}]
-[%%expect.type {|
 |}]
 
 type d = X of int | Y of int
@@ -116,8 +110,6 @@ Error: This variant or record definition does not match that of type "d"
        The type "int" is not equal to the type "float"
        2. An extra constructor, "Y", is provided in the original definition.
 |}]
-[%%expect.type {|
-|}]
 
 type mono = Foo of float
 type unboxed = mono = Foo of float [@@unboxed]
@@ -140,8 +132,6 @@ Line 1, characters 0-35:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "d"
        Constructors "X" and "Y" have been swapped.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -168,6 +158,4 @@ Error: Signature mismatch:
        is not the same as:
          "Foo of int"
        The first has explicit return type and the second doesn't.
-|}]
-[%%expect.type {|
 |}]

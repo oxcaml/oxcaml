@@ -34,6 +34,4 @@ Line 15, characters 15-16:
 15 | let () = match u with
                     ^
 Error: Unbound value "u"
-|}]
-[%%expect.type {|
 |}];;

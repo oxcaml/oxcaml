@@ -11,8 +11,6 @@ Line 1, characters 32-35:
 Error: The type variable "'an" is unbound in this type declaration.
 Hint:       Did you mean "'a", "'any", "'at" or "'en"?
 |}]
-[%%expect.type {|
-|}]
 
 type mismatched = [< `A of int | `B of float > `B `C]
 [%%expect.error {|
@@ -24,8 +22,6 @@ Error: The constructor "`C" is missing from the upper bound (between "<" and ">"
        its lower bound (after ">").
 Hint: Either add "`C" in the upper bound, or remove it from the lower bound.
 |}]
-[%%expect.type {|
-|}]
 
 type ('_a) underscored = A of '_a
 [%%expect.error {|
@@ -34,8 +30,6 @@ Line 1, characters 6-9:
           ^^^
 Error: The type variable name "'_a" is not allowed in programs
 |}]
-[%%expect.type {|
-|}]
 
 type underscored_bis = (int -> int as '_a)
 [%%expect.error {|
@@ -43,8 +37,6 @@ Line 1, characters 39-41:
 1 | type underscored_bis = (int -> int as '_a)
                                            ^^
 Error: The type variable name "'_a" is not allowed in programs
-|}]
-[%%expect.type {|
 |}]
 
 (* The next two hit the unification error case at the end of
@@ -55,8 +47,6 @@ Line 1, characters 25-36:
 1 | let f (x: int as 'a) (y: float as 'a) = (x,y)
                              ^^^^^^^^^^^
 Error: This type "float" should be an instance of type "int"
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t1 = 'a constraint 'a = 'b list

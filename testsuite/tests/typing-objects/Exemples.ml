@@ -108,8 +108,6 @@ Error: Some type variables are unbound in this type:
              method set : 'a -> unit
            end
        The method "get" has type "'a" where "'a" is unbound
-|}]
-[%%expect.type {|
 |}];;
 
 class ref (x_init:int) = object
@@ -207,8 +205,6 @@ Line 1, characters 27-28:
 Error: The value "p" has type "point" but an expression was expected of type
          "#color_point"
        The first object type has no method "color"
-|}]
-[%%expect.type {|
 |}];;
 let c'' = new color_circle p';;
 [%%expect.type {|
@@ -233,8 +229,6 @@ Error: Type
            "< center : point; move : int -> unit; set_center : point -> unit >"
        Type "point" is not a subtype of "color_point"
        The first object type has no method "color"
-|}]
-[%%expect.type {|
 |}];;                 (* Fail *)
 fun x -> (x : color_point color_circle :> point circle);;
 [%%expect.error {|
@@ -250,8 +244,6 @@ Error: Type
            "< center : point; move : int -> unit; set_center : point -> unit >"
        Type "point" is not a subtype of "color_point"
        The first object type has no method "color"
-|}]
-[%%expect.type {|
 |}];;
 
 class printable_point y = object (s)
@@ -563,8 +555,6 @@ Error: Type
          "int_comparable" = "< cmp : int_comparable -> int; x : int >"
        Type "int_comparable" is not a subtype of "int_comparable2"
        The first object type has no method "set_x"
-|}]
-[%%expect.type {|
 |}];;      (* Fail : 'a comp2 is not a subtype *)
 (new sorted_list ())#add c2;;
 [%%expect.type {|
@@ -610,8 +600,6 @@ Error: The value "c3" has type
        is not compatible with type
          "#comparable as 'a" = "< cmp : 'a -> int; .. >"
        The first object type has no method "setx"
-|}]
-[%%expect.type {|
 |}];;   (* Error; strange message with -principal *)
 
 let sort (l : #comparable list) = List.sort (fun x -> x#cmp) l;;

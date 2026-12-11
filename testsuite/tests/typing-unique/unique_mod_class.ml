@@ -43,8 +43,6 @@ Line 3, characters 12-13:
                 ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* you are not allowed to use x uniquely inside the module *)
 let texp_letmodule () =
@@ -60,8 +58,6 @@ Line 4, characters 12-26:
                 ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
-|}]
-[%%expect.type {|
 |}]
 
 (* you can use x as aliased and many, but it might collide with external uses. *)
@@ -83,8 +79,6 @@ Line 3, characters 12-13:
                 ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let texp_open () =
   let x = "foo" in
@@ -96,8 +90,6 @@ Line 3, characters 27-41:
                                ^^^^^^^^^^^^^^
 Error: This value is aliased but used as unique.
 Hint: This value comes from outside the current module or class.
-|}]
-[%%expect.type {|
 |}]
 
 let texp_open () =
@@ -114,8 +106,6 @@ Line 3, characters 12-13:
 3 |   unique_id x;
                 ^
 
-|}]
-[%%expect.type {|
 |}]
 
 module type bar = sig val y : string end
@@ -159,8 +149,6 @@ Line 4, characters 6-7:
 4 |   let z = (module struct let y = x end : bar) in
           ^
 Warning 26 [unused-var]: unused variable "z".
-|}]
-[%%expect.type {|
 |}]
 
 module M = struct

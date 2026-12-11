@@ -20,8 +20,6 @@ Error: The value "x" has type "[ `A | `B ]"
        but an expression was expected of type "[ `A ]"
        The second variant type does not allow tag(s) "`B"
 |}]
-[%%expect.type {|
-|}]
 
 
 (* Some more examples involving polymorphic methods
@@ -47,8 +45,6 @@ Error: The type of this expression,
                (< m : 'a. < n : 'd. ([< `A of 'a ] as 'd) -> 'c > > as 'c) >",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}]
 
 let g1 (x : < m : 'a. <n : 'r. ([< `A of 'a * 'c] as 'r) -> unit > as 'c >) =

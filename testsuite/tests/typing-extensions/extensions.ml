@@ -36,8 +36,6 @@ val is_a : foo -> bool
 
 type foo'
 ;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type foo'
 |}]
@@ -49,8 +47,6 @@ Line 1, characters 0-21:
 1 | type foo' += A of int
     ^^^^^^^^^^^^^^^^^^^^^
 Error: Type definition "foo'" is not extensible
-|}]
-[%%expect.type {|
 |}]
 
 (* The type must be public to create extension *)
@@ -69,8 +65,6 @@ Line 1, characters 14-22:
                   ^^^^^^^^
 Error: Cannot extend private type definition foo_6
 |}]
-[%%expect.type {|
-|}]
 
 (* The type parameters must match *)
 
@@ -88,8 +82,6 @@ Line 1, characters 0-31:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This extension does not match the definition of type "foo_9"
        They have different arities.
-|}]
-[%%expect.type {|
 |}]
 
 (* In a signature the type can be private *)
@@ -117,8 +109,6 @@ Line 4, characters 2-24:
 4 |   type foo += B of float
       ^^^^^^^^^^^^^^^^^^^^^^
 Error: Type definition "foo" is not extensible
-|}]
-[%%expect.type {|
 |}]
 
 (* Signatures can change the grouping of extensions *)
@@ -245,8 +235,6 @@ Line 1, characters 10-11:
 Error: The constant "9" has type "int" but an expression was expected of type
          "[> `Var ]"
 |}]
-[%%expect.type {|
-|}]
 
 type 'a foo'' += B : int foo''
 ;;
@@ -255,8 +243,6 @@ Line 1, characters 21-24:
 1 | type 'a foo'' += B : int foo''
                          ^^^
 Error: This type "int" should be an instance of type "[> `Var ]"
-|}]
-[%%expect.type {|
 |}]
 
 (* Signatures can make an extension private *)
@@ -308,8 +294,6 @@ Line 1, characters 9-17:
              ^^^^^^^^
 Error: Cannot use private constructor "A" to create values of type "foo_3"
 |}]
-[%%expect.type {|
-|}]
 
 (* Signatures must respect the type of the constructor *)
 
@@ -343,8 +327,6 @@ Error: Signature mismatch:
          "A of int"
        The type "float" is not equal to the type "int"
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type ('a, 'b) bar += A of 'a
@@ -370,8 +352,6 @@ Error: Signature mismatch:
        is not the same as:
          "A of 'a"
        The type "'b" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -399,8 +379,6 @@ Error: Signature mismatch:
        is not the same as:
          "A of 'a"
        The type "'b" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -428,8 +406,6 @@ Error: Signature mismatch:
        is not the same as:
          "A : 'c -> ('c, 'd) bar"
        The type "'d" is not equal to the type "'c"
-|}]
-[%%expect.type {|
 |}]
 
 (* Extensions can be rebound *)
@@ -466,8 +442,6 @@ Line 1, characters 17-21:
                      ^^^^
 Error: The constructor "M.A1" has type "foo_7" but was expected to be of type "bar"
 |}]
-[%%expect.type {|
-|}]
 
 module M = struct type foo_7 += private B1 of int end
 ;;
@@ -489,8 +463,6 @@ Line 1, characters 19-23:
                        ^^^^
 Error: The constructor "M.B1" is private
 |}]
-[%%expect.type {|
-|}]
 
 type foo_7 += C = Unknown
 ;;
@@ -499,8 +471,6 @@ Line 1, characters 18-25:
 1 | type foo_7 += C = Unknown
                       ^^^^^^^
 Error: Unbound constructor "Unknown"
-|}]
-[%%expect.type {|
 |}]
 
 (* Extensions can be rebound even if type is private *)
@@ -578,8 +548,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
 |}]
-[%%expect.type {|
-|}]
 
 type _ foo_10 += C : ('a -> int) -> 'a foo_10
 ;;
@@ -590,8 +558,6 @@ Line 1, characters 0-45:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a bar = ..
@@ -608,8 +574,6 @@ Line 1, characters 0-32:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This extension does not match the definition of type "bar"
        Their variances do not agree.
-|}]
-[%%expect.type {|
 |}]
 
 type -'a poly_and_contravariant = .. constraint <x: 'a. 'a -> 'a; ..> = 'a

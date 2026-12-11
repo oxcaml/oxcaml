@@ -31,8 +31,6 @@ Line 1, characters 10-11:
 1 | fun #{x=3;z=2} -> ();;
               ^
 Error: Unbound unboxed record field "z"
-|}]
-[%%expect.type {|
 |}];;
 
 (* mixed labels *)
@@ -43,8 +41,6 @@ Line 1, characters 7-15:
            ^^^^^^^^
 Error: The unboxed record field "contents" belongs to the type "'a ref_u"
        but is mixed here with fields of type "t"
-|}]
-[%%expect.type {|
 |}];;
 
 (* private types *)
@@ -88,8 +84,6 @@ Line 3, characters 4-21:
         ^^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "int ref_u"
        but a pattern was expected which matches values of type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -128,8 +122,6 @@ Line 1, characters 1-4:
 1 | (ZZZ.X : int option);;
      ^^^
 Error: Unbound module "ZZZ"
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#5865 *)
@@ -139,8 +131,6 @@ Line 1, characters 26-35:
 1 | let f (x : Complex.t) = x.Complex.z;;
                               ^^^^^^^^^
 Error: Unbound record field "Complex.z"
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#6608 *)
@@ -150,8 +140,6 @@ Line 1, characters 0-27:
 1 | #{ true with contents = 0 };;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "bool" which is not a unboxed record type.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a, 'b) t' = #{ fst : 'a; snd : 'b };;
@@ -221,8 +209,6 @@ Error: This variant or record definition does not match that of type
        Their parameters differ:
        The type "int" is not equal to the type "'a"
 |}]
-[%%expect.type {|
-|}]
 
 type ('a,'b) kind = ('a, 'b) def = A constraint 'b = [> `A];;
 [%%expect.error {|
@@ -232,8 +218,6 @@ Line 1, characters 0-59:
 Error: This variant or record definition does not match that of type
          "('a, [> `A ]) def"
        The original is an unboxed record, but this is a variant.
-|}]
-[%%expect.type {|
 |}]
 
 type d = #{ x:int; y : int }
@@ -249,8 +233,6 @@ Line 1, characters 0-29:
 Error: This variant or record definition does not match that of type "d"
        An extra field, "y", is provided in the original definition.
 |}]
-[%%expect.type {|
-|}]
 
 type wrong_type = d = #{x:float}
 [%%expect.error {|
@@ -264,8 +246,6 @@ Error: This variant or record definition does not match that of type "d"
          "x : float;"
        The type "int" is not equal to the type "float"
        2. An extra field, "y", is provided in the original definition.
-|}]
-[%%expect.type {|
 |}]
 
 type mono = #{foo:int}
@@ -288,8 +268,6 @@ Line 1, characters 0-31:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "d"
        Fields "x" and "y" have been swapped.
-|}]
-[%%expect.type {|
 |}]
 
 type t = #{ f1 : int ; f2 : int }

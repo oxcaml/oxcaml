@@ -26,8 +26,6 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
-[%%expect.type {|
-|}]
 
 let string_escape_r (y @ local) = let Pair (x, _) = Pair ("hello", y) in x
 
@@ -45,8 +43,6 @@ Error: This value is "local"
        However, the highlighted expression is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
-|}]
-[%%expect.type {|
 |}]
 
 let int_escape_l (y @ local) = let Pair (x, _) = Pair (y, 5) in x
@@ -72,8 +68,6 @@ Error: This value is "local" to the parent region
          because it is contained (via constructor "Pair") in the value at line 1, characters 62-79
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let string_escape_expected_r : _ @ local -> _ pair = fun x -> Pair ("hello", x)
 
@@ -85,8 +79,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is contained (via constructor "Pair") in the value at line 1, characters 62-79
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -101,8 +93,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is contained (via constructor "Pair") in the value at line 1, characters 59-70
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let int_escape_expected_r : _ @ local -> _ pair = fun x -> Pair (5, x)

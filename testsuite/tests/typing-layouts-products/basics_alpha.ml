@@ -106,5 +106,3 @@ Error: The layout of type "#(t1 * t2)" is any & any separable non_null
            any separable & any separable non_null
          because of the definition of t5 at line 1, characters 0-73.
 |}]
-[%%expect.type {|
-|}]

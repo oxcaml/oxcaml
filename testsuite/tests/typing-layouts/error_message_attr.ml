@@ -13,8 +13,6 @@ Line 1, characters 17-43:
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_upstream_compatible"
 |}]
-[%%expect.type {|
-|}]
 
 (* Needs a string payload *)
 
@@ -41,8 +39,6 @@ Line 1, characters 33-46:
                                      ^^^^^^^^^^^^^
 Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 
 let f (v: float#): ((_ : value)[@error_message 1]) = v
 [%%expect.error {|
@@ -67,8 +63,6 @@ Line 1, characters 33-46:
                                      ^^^^^^^^^^^^^
 Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 
 (* Ltyp_var { name = None; layout } case *)
 let f (v: float#): ((_ : value)[@error_message "Custom message"]) = v
@@ -84,8 +78,6 @@ Error: The value "v" has type "float#" but an expression was expected of type
          because of the annotation on the wildcard _ at line 1, characters 20-31.
          Custom message
 |}]
-[%%expect.type {|
-|}]
 
 let f x =
   ignore ((x : (_ : value)[@error_message "Custom message"]));
@@ -96,8 +88,6 @@ Line 3, characters 2-9:
       ^^^^^^^
 Error: Unbound module "Float_u"
 Hint:    Did you mean "Float"?
-|}]
-[%%expect.type {|
 |}]
 
 (* Ltyp_var { name = Some name; layout } case *)
@@ -116,8 +106,6 @@ Error: This type "('a : value)" should be an instance of type "('b : float64)"
          Custom message
        But the layout of 'a must overlap with float64
          because of the definition of t at line 2, characters 2-28.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -139,8 +127,6 @@ Error: Bad layout annotation:
            because of the annotation on the type variable 'a.
            Custom message
 |}]
-[%%expect.type {|
-|}]
 
 (* Second call to [layout_of_annotation] in the Not_found case
    of [transl_type_alias] *)
@@ -160,8 +146,6 @@ Error: This alias is bound to type "t" but is used as an instance of type
          because of the annotation on the type variable 'a.
          Custom message
 |}]
-[%%expect.type {|
-|}]
 
 (* Third call to [layout_of_annotation] in the None case
    of [transl_type_alias] *)
@@ -179,8 +163,6 @@ Error: Bad layout annotation:
          But the layout of "t/2" must be a value layout
            because of the annotation on the wildcard _ at line 3, characters 26-31.
            Custom message
-|}]
-[%%expect.type {|
 |}]
 
 (* Currently it's not possible to attach attributes to Ltyp_poly *)
@@ -208,8 +190,6 @@ Line 1, characters 30-43:
                                   ^^^^^^^^^^^^^
 Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 
 (* Can only be applied once *)
 let f (x : bool) = (x : int)[@error_message "A"][@error_message "B"]
@@ -225,8 +205,6 @@ Line 1, characters 50-63:
                                                       ^^^^^^^^^^^^^
 Warning 53 [misplaced-attribute]: the "error_message" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 
 (* Simple test case *)
 let f (x : bool) = (x : int)[@error_message "custom message"]
@@ -238,8 +216,6 @@ Error: The value "x" has type "bool" but an expression was expected of type
          "int"
        custom message
 |}]
-[%%expect.type {|
-|}]
 
 (* Doesn't work when the type mismatch happens later. This differs from
    the layout annotation case. *)
@@ -250,8 +226,6 @@ Line 1, characters 16-25:
                     ^^^^^^^^^
 Error: This expression has type "int" but an expression was expected of type
          "bool"
-|}]
-[%%expect.type {|
 |}]
 
 (* Doesn't apply when the type error is from elsewhere within the expression *)
@@ -284,8 +258,6 @@ Error: The value "x" has type "string" but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 (* Doesn't apply when the mismatch is deep *)
 let f () = (fun (x: int) -> x : string -> string)[@error_message "custom message"]
@@ -296,8 +268,6 @@ Line 1, characters 16-24:
 Error: This pattern matches values of type "int"
        but a pattern was expected which matches values of type "string"
 |}]
-[%%expect.type {|
-|}]
 
 let f () = (fun (x: int) -> x : string)[@error_message "custom message"]
 [%%expect.error {|
@@ -307,8 +277,6 @@ Line 1, characters 12-29:
 Error: This expression should not be a function, the expected type is
        "string"
        custom message
-|}]
-[%%expect.type {|
 |}]
 
 (* Same when the function is not declared inline *)

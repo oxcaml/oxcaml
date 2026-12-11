@@ -22,8 +22,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is contained (via constructor "This") (with some modality) in the value at line 1, characters 29-35.
 |}]
-[%%expect.type {|
-|}]
 
 let f (s : string) =
   let x @ local = This s in
@@ -58,6 +56,4 @@ Error: This value is "local"
          because it is contained (via constructor "This'") in the value at line 5, characters 4-12
          which is "local".
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.type {|
 |}]

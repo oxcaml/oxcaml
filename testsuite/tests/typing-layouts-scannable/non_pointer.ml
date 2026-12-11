@@ -104,8 +104,6 @@ Error: This type "t_maybeptr" should be an instance of type
        But the layout of t_maybeptr must be a sublayout of any non_pointer
          because of the definition of accepts_nonptr at line 2, characters 0-42.
 |}]
-[%%expect.type {|
-|}]
 type succeeds = t_nonptr accepts_nonptr
 [%%expect.type {|
 type succeeds = t_nonptr accepts_nonptr
@@ -124,8 +122,6 @@ Error: This type "t_maybeptr_val" should be an instance of type
            value non_pointer
          because of the definition of accepts_nonptr_val at line 2, characters 0-48.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 type succeeds = t_nonptr_val accepts_nonptr_val
 [%%expect.type {|
@@ -174,8 +170,6 @@ Error: This type "t_nonptr64_val" should be an instance of type
        Note: The layout of immediate is value non_pointer.
        Note: The layout of immediate64 is value non_pointer64.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : value non_pointer64) accepts_nonptr64_val
 
@@ -200,8 +194,6 @@ Error: This type "t_maybeptr_val" should be an instance of type
            value non_pointer64
          because of the definition of accepts_nonptr64_val at line 1, characters 0-52.
        Note: The layout of immediate64 is value non_pointer64.
-|}]
-[%%expect.type {|
 |}]
 
 (* when the layout is not value, the scannable axes should not be relevant *)
@@ -234,8 +226,6 @@ Error: This type "string" should be an instance of type
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : float64) accepts_float64
@@ -305,8 +295,6 @@ Error: The layout of type "fails" is value_maybe_separable
          because of the annotation on the declaration of the type fails.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 type succeeds : value non_pointer = #{ a : t_nonptr_val }
 [%%expect.type {|
 type succeeds = #{ a : t_nonptr_val; }
@@ -348,8 +336,6 @@ Line 3, characters 13-14:
 3 |   require_np y
                  ^
 Error: Unbound value "y"
-|}]
-[%%expect.type {|
 |}]
 
 let f (type a : float64 maybe_separable) (x : a) =
@@ -421,8 +407,6 @@ Error: The value "v" has type "a2" but an expression was expected of type
          because of the definition of cant_promote_snd at line 4, characters 23-64.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 let f () =
   let pass_np (_ : (_ : any non_pointer)) = () in
@@ -470,8 +454,6 @@ Error: The value "nf" has type "a or_null" but an expression was expected of typ
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -554,8 +536,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-39.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 module FailingTypeDecl : sig
   type ('a : value non_pointer) t : value non_pointer
@@ -581,8 +561,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of value non_pointer
          because of the definition of t at line 2, characters 2-53.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 external[@layout_poly] id : ('a : any non_pointer). 'a -> 'a = "%identity"
@@ -743,8 +721,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of value non_pointer
          because of the definition of t at line 3, characters 2-27.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 (* We only compare record representations up to scannable axes for the inclusion

@@ -34,8 +34,6 @@ Error: This variant expression is expected to have type "t"
        There is no constructor "Alph" within type "t"
 Hint:             Did you mean "Aleph" or "Alpha"?
 |}]
-[%%expect.type {|
-|}]
 
 open M;;
 let y : w = Alha;;
@@ -45,8 +43,6 @@ Line 2, characters 8-9:
             ^
 Error: Unbound type constructor "w"
 |}]
-[%%expect.type {|
-|}]
 
 let z: t = Bet;;
 [%%expect.error {|
@@ -55,8 +51,6 @@ Line 1, characters 11-14:
                ^^^
 Error: This variant expression is expected to have type "t"
        There is no constructor "Bet" within type "t"
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -82,8 +76,6 @@ Line 1, characters 6-15:
 Error: This variant expression is expected to have type "exn"
        There is no constructor "Not_Found" within type "exn"
 Hint:             Did you mean "Not_found"?
-|}]
-[%%expect.type {|
 |}]
 
 (** Aliasing *)
@@ -203,8 +195,6 @@ type u = A | B
 module M = struct type y = .. type y+= A|B end
 open M
 let f: x' -> int = function A -> 1 | B -> 2 | _ -> 0;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type x' = ..
 type x' += A | B
@@ -224,8 +214,6 @@ Line 3, characters 8-12:
 Error: This variant expression is expected to have type "exn"
        There is no constructor "Locl" within type "exn"
 Hint:             Did you mean "Local"?
-|}]
-[%%expect.type {|
 |}]
 
 let x =

@@ -28,8 +28,6 @@ Line 1, characters 34-50:
                                       ^^^^^^^^^^^^^^^^
 Error: Type "M.t" is not a subtype of "N.t"
 |}]
-[%%expect.type {|
-|}]
 
 (*
   but as soon we're trying to cast to another type,

@@ -48,8 +48,6 @@ Error: Signature mismatch:
          "unit -> [ `A | `B of 'a -> 'a ] @ portable"
        The return mode was expected to be "portable" but is "nonportable"
 |}]
-[%%expect.type {|
-|}]
 
 (* In this example, the inferred type does not allow crossing portability, but
 the written type does. *)
@@ -87,8 +85,6 @@ Error: Signature mismatch:
        The type "unit -> int @ local forkable unyielding"
        is not compatible with the type "unit -> int"
        The return mode was expected to be "global" but is "local"
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -182,8 +178,6 @@ Line 1, characters 57-58:
                                                              ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let cross_many (x : cross_many @ once) : _ @ many = x
 [%%expect.type {|
@@ -196,8 +190,6 @@ Line 1, characters 52-53:
 1 | let cross_once (x : cross_once @ once) : _ @ many = x
                                                         ^
 Error: This value is "once" but is expected to be "many".
-|}]
-[%%expect.type {|
 |}]
 
 let cross_portable (x : cross_portable @ nonportable) : _ @ portable = x
@@ -212,8 +204,6 @@ Line 1, characters 77-78:
                                                                                  ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let cross_unyielding (x : cross_unyielding @ yielding) : _ @ unyielding = x
 [%%expect.type {|
@@ -227,8 +217,6 @@ Line 1, characters 70-71:
                                                                           ^
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
-[%%expect.type {|
-|}]
 
 let cross_aliased (x : cross_aliased @ aliased) : _ @ unique = x
 [%%expect.type {|
@@ -241,8 +229,6 @@ Line 1, characters 61-62:
 1 | let cross_unique (x : cross_unique @ aliased) : _ @ unique = x
                                                                  ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let cross_contended1 (x : cross_contended @ shared) : _ @ uncontended = x
@@ -281,8 +267,6 @@ Error: This value is "corrupted" because it crosses with something
          which is "contended".
        However, the highlighted expression is expected to be "shared" or "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 let cross_corrupted1 (x : cross_corrupted @ corrupted) : _ @ uncontended = x
 [%%expect.type {|
@@ -298,8 +282,6 @@ Error: This value is "shared" because it crosses with something
          which is "contended".
        However, the highlighted expression is expected to be "corrupted" or "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 let cross_uncontended1 (x : cross_uncontended @ shared) : _ @ uncontended = x
 [%%expect.error {|
@@ -307,8 +289,6 @@ Line 1, characters 76-77:
 1 | let cross_uncontended1 (x : cross_uncontended @ shared) : _ @ uncontended = x
                                                                                 ^
 Error: This value is "shared" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 let cross_uncontended2 (x : cross_uncontended @ contended) : _ @ shared = x
@@ -318,8 +298,6 @@ Line 1, characters 74-75:
                                                                               ^
 Error: This value is "contended" but is expected to be "shared" or "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 let cross_uncontended3 (x : cross_uncontended @ corrupted) : _ @ uncontended = x
 [%%expect.error {|
@@ -327,8 +305,6 @@ Line 1, characters 79-80:
 1 | let cross_uncontended3 (x : cross_uncontended @ corrupted) : _ @ uncontended = x
                                                                                    ^
 Error: This value is "corrupted" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 let cross_uncontended4 (x : cross_uncontended @ contended) : _ @ corrupted = x
@@ -338,8 +314,6 @@ Line 1, characters 77-78:
                                                                                  ^
 Error: This value is "contended"
        but is expected to be "corrupted" or "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 (* Check that all modalities cross modes *)
@@ -410,8 +384,6 @@ Error: This value is "corrupted" because it crosses with something
          which is "contended".
        However, the highlighted expression is expected to be "shared" or "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 let concrete_corrupted_from_corrupted
     (x : concrete_corrupted @ corrupted) : concrete_corrupted @ uncontended =
@@ -438,6 +410,4 @@ Line 3, characters 2-3:
 Error: This value is "shared" because it crosses with something
          which is "contended".
        However, the highlighted expression is expected to be "corrupted" or "uncontended".
-|}]
-[%%expect.type {|
 |}]

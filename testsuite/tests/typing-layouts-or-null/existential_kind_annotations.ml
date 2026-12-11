@@ -52,8 +52,6 @@ Error: The layout of a is value_or_null
        But the layout of a must be a sublayout of value
          because it's an unannotated existential type variable.
 |}]
-[%%expect.type {|
-|}]
 
 (* Omitting the annotation is fine when the declared kind is [value]. *)
 

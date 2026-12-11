@@ -92,8 +92,6 @@ Line 4, characters 36-37:
                                         ^
 Error: Unbound module "F"
 |}]
-[%%expect.type {|
-|}]
 
 (********************)
 (* Module inclusion *)
@@ -278,8 +276,6 @@ Error: Types in an external must have a representable layout.
        But the layout of 'a must be representable
          because it's the type of an argument in an external declaration.
 |}]
-[%%expect.type {|
-|}]
 
 module S : sig
   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
@@ -301,8 +297,6 @@ Line 2, characters 12-23:
 2 |   external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
                 ^^^^^^^^^^^
 Warning 53 [misplaced-attribute]: the "layout_poly" attribute cannot appear in this context
-|}]
-[%%expect.type {|
 |}]
 
 (* External in struct *)
@@ -340,8 +334,6 @@ Error: This constant has type "string" but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 
 module S : sig
@@ -374,8 +366,6 @@ Error: Signature mismatch:
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
-[%%expect.type {|
-|}]
 
 
 (* External in sig *)
@@ -402,8 +392,6 @@ Error: Signature mismatch:
        is not included in
          external id : ('a : any). 'a -> 'a = "%identity" [@@layout_poly]
        The implementation is not a primitive.
-|}]
-[%%expect.type {|
 |}]
 
 (********************)
@@ -456,8 +444,6 @@ Error: Types in an external must have a representable layout
        But the layout of a2 t_with_any must be representable
          because it's the type of an argument in an external declaration.
 |}]
-[%%expect.type {|
-|}]
 
 let f (type a3 : any) () =
   let module M = struct
@@ -477,8 +463,6 @@ Error: Types in an external must have a representable layout
          because of the annotation on the abstract type declaration for a3.
        But the layout of a3 M_any.t must be representable
          because it's the type of an argument in an external declaration.
-|}]
-[%%expect.type {|
 |}]
 
 module type S4 = sig
@@ -527,8 +511,6 @@ Error: Types in an external must have a representable layout
        But the layout of A.t must be representable
          because it's the type of an argument in an external declaration.
 |}]
-[%%expect.type {|
-|}]
 
 module M (A : sig
   type ('a: any) t = private 'a
@@ -563,8 +545,6 @@ Line 1, characters 0-65:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
 |}]
-[%%expect.type {|
-|}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag" "caml_obj_tag"
 [%%expect.error {|
@@ -572,8 +552,6 @@ Line 1, characters 0-80:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a = "caml_obj_tag" "caml_obj_tag"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Attribute "[@layout_poly]" can only be used on built-in primitives.
-|}]
-[%%expect.type {|
 |}]
 
 (***********************************)
@@ -613,8 +591,6 @@ Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
-[%%expect.type {|
-|}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity" [@@untagged]
 
@@ -625,8 +601,6 @@ Line 1, characters 40-42:
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
-[%%expect.type {|
-|}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a =
   "%identity" "%identity" "float"
@@ -635,8 +609,6 @@ Lines 1-2, characters 0-33:
 1 | external[@layout_poly] id : ('a : any). 'a -> 'a =
 2 |   "%identity" "%identity" "float"
 Error: Cannot use "float" in conjunction with types of non-value layouts.
-|}]
-[%%expect.type {|
 |}]
 
 (*************************************)
@@ -760,8 +732,6 @@ Error: The primitive [%obj_dup] is used in an invalid declaration.
 Hint: This was expected to be a value-only primitive. You might've
       misspelled the primitive name.
 |}]
-[%%expect.type {|
-|}]
 
 external dup : float# -> float# = "%obj_dup"
 [%%expect.error {|
@@ -772,8 +742,6 @@ Error: The primitive [%obj_dup] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 Hint: This was expected to be a value-only primitive. You might've
       misspelled the primitive name.
-|}]
-[%%expect.type {|
 |}]
 
 (*************************************************************)
@@ -883,6 +851,4 @@ Error:
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-|}]
-[%%expect.type {|
 |}]

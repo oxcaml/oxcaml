@@ -49,8 +49,6 @@ Error: This type "t_immediate_or_null" should be an instance of type
          because of the definition of accept_immediate at line 1, characters 0-38.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : value) accept_value
 [%%expect.type {|
@@ -68,8 +66,6 @@ Error: This type "t_immediate_or_null" should be an instance of type
          because of the definition of t_immediate_or_null at line 1, characters 0-44.
        But the layout of t_immediate_or_null must be a sublayout of value
          because of the definition of accept_value at line 1, characters 0-30.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : value_or_null) accept_value_or_null
@@ -188,8 +184,6 @@ Error: This type "t_immediate64_or_null" should be an instance of type
          because of the definition of accept_immediate64 at line 1, characters 0-42.
        Note: The layout of immediate64 is value non_pointer64.
 |}]
-[%%expect.type {|
-|}]
 
 type should_fail = t_immediate64_or_null accept_immediate
 [%%expect.error {|
@@ -205,8 +199,6 @@ Error: This type "t_immediate64_or_null" should be an instance of type
          because of the definition of accept_immediate at line 1, characters 0-38.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 type should_fail = t_immediate64_or_null accept_value
 [%%expect.error {|
@@ -219,8 +211,6 @@ Error: This type "t_immediate64_or_null" should be an instance of type
          because of the definition of t_immediate64_or_null at line 1, characters 0-48.
        But the layout of t_immediate64_or_null must be a sublayout of value
          because of the definition of accept_value at line 1, characters 0-30.
-|}]
-[%%expect.type {|
 |}]
 
 type should_work = t_immediate64_or_null accept_value_or_null
@@ -251,8 +241,6 @@ Error: This type "exn or_null" should be an instance of type
        But the layout of exn or_null must be a sublayout of
            value_or_null non_pointer64
          because of the definition of accept_immediate64_or_null at line 1, characters 0-58.
-|}]
-[%%expect.type {|
 |}]
 
 module M64 : sig
@@ -290,6 +278,4 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of
            value_or_null non_pointer64
          because of the definition of t at line 2, characters 2-30.
-|}]
-[%%expect.type {|
 |}]

@@ -31,8 +31,6 @@ Line 2, characters 2-20:
       ^^^^^^^^^^^^^^^^^^
 Error: This expression should not be a function, the expected type is
        "(repr_ 'a). 'a -> int"
-|}]
-[%%expect.type {|
 |}];;
 
 (** Polymorphic identity, should succeed with [let]. Currently fails. *)
@@ -45,8 +43,6 @@ Line 2, characters 17-18:
                      ^
 Error: The value "f" has type "'b -> 'b" but an expression was expected of type
          "(repr_ 'a). 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 (** Polymorphic identity, fails with [fun x -> x]. *)
@@ -59,8 +55,6 @@ Line 2, characters 2-12:
       ^^^^^^^^^^
 Error: This expression should not be a function, the expected type is
        "(repr_ 'a). 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 (** These test the interaction between Tpoly and Trepr. *)
@@ -119,8 +113,6 @@ Error: Signature mismatch:
          "((repr_ 'a). 'a -> unit) -> unit"
        Type "'a -> unit" is not compatible with type "(repr_ 'a0). 'a0 -> unit"
 |}]
-[%%expect.type {|
-|}]
 
 (** [Trepr] is not an instance of [Tpoly]. *)
 module Test_2 : sig
@@ -145,8 +137,6 @@ Error: Signature mismatch:
        The type "((repr_ 'a). 'a -> unit) -> unit"
        is not compatible with the type "('a. 'a -> unit) -> unit"
        Type "(repr_ 'a). 'a -> unit" is not compatible with type "'a -> unit"
-|}]
-[%%expect.type {|
 |}]
 
 (** Is alpha-conversion performed? *)
@@ -178,8 +168,6 @@ Error: Signature mismatch:
        The type "(repr_ 'a). 'a -> unit" is not compatible with the type
          "(repr_ 'b). 'b -> 'b"
        Type "unit" is not compatible with type "'b"
-|}]
-[%%expect.type {|
 |}]
 
 (** Test alpha conversion for multiple variables. *)
@@ -214,8 +202,6 @@ Error: Signature mismatch:
          "(repr_ 'b). ('b -> 'b) -> unit"
        Type "'a" is not compatible with type "'b -> 'b"
 |}]
-[%%expect.type {|
-|}]
 
 (** Order of [repr_]-bound type variables matters. *)
 
@@ -239,8 +225,6 @@ Error: Signature mismatch:
        The type "(repr_ 'a) (repr_ 'b). 'a -> 'b"
        is not compatible with the type "(repr_ 'a) (repr_ 'b). 'b -> 'a"
        Type "'a" is not compatible with type "'b"
-|}]
-[%%expect.type {|
 |}]
 
 module Test_5' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
@@ -274,8 +258,6 @@ Error: Signature mismatch:
          val f : 'a -> unit
        The type "(repr_ 'a). 'a -> unit" is not compatible with the type
          "'b -> unit"
-|}]
-[%%expect.type {|
 |}]
 
 (** Check that type-checking works end-to-end. *)
@@ -344,8 +326,6 @@ Line 1, characters 22-36:
                           ^^^^^^^^^^^^^^
 Error: Layout polymorphism is unsupported in this context.
 |}]
-[%%expect.type {|
-|}]
 
 type t = Foo of { a : (repr_ 'a). 'a -> 'a }
 [%%expect.error {|
@@ -353,8 +333,6 @@ Line 1, characters 22-42:
 1 | type t = Foo of { a : (repr_ 'a). 'a -> 'a }
                           ^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is unsupported in this context.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t = Foo of { a : (repr_ 'a). 'a t }
@@ -364,8 +342,6 @@ Line 1, characters 25-41:
                              ^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is unsupported in this context.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t = Foo of { a : (repr_ 'a). ('a -> 'a) t }
 [%%expect.error {|
@@ -373,6 +349,4 @@ Line 1, characters 25-49:
 1 | type 'a t = Foo of { a : (repr_ 'a). ('a -> 'a) t }
                              ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Layout polymorphism is unsupported in this context.
-|}]
-[%%expect.type {|
 |}]

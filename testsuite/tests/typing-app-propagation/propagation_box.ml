@@ -34,5 +34,3 @@ Line 1, characters 23-27:
                            ^^^^
 Error: Unbound value "pair"
 |}]
-[%%expect.type {|
-|}]

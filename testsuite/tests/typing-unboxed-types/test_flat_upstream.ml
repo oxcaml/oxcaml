@@ -31,8 +31,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 
 (* regression test for PR#7511 (wrong determination of unboxability for GADTs)
@@ -91,8 +89,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 
 (* accept *)
@@ -111,8 +107,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 
 (* accept *)
@@ -145,8 +139,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 
 (* accept *)
@@ -220,8 +212,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of an unnamed existential variable.
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a s = S : (unit -> 'a) M.r -> 'a option s [@@unboxed];;
@@ -239,8 +229,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 
 (* accept *)
@@ -290,8 +278,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 type valid2 = Any : (int, 'a) almost_eq -> valid2 [@@unboxed];;
 [%%expect.type {|
@@ -308,8 +294,6 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}];;
 
 

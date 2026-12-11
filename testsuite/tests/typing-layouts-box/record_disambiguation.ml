@@ -60,8 +60,6 @@ Line 1, characters 17-38:
 Error: This unboxed record expression should be boxed instead,
        the expected type is "r"
 |}]
-[%%expect.type {|
-|}]
 
 type u = #{ c : int; d : string }
 let x : u box = { c = 1; d = "x" }
@@ -82,6 +80,4 @@ Line 1, characters 16-35:
                     ^^^^^^^^^^^^^^^^^^^
 Error: This expression should not be a unboxed record, the expected type is
        "u box"
-|}]
-[%%expect.type {|
 |}]

@@ -22,8 +22,6 @@ Error: This expression has type
            "('a, 'b, 'c, 'd, 'd, 'a) CamlinternalFormatBasics.format6"
        but an expression was expected of type "string"
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 fun b : (_,_,_) format -> if b then "x" else "y"

@@ -27,8 +27,6 @@ Line 1, characters 42-43:
 Error: The value "s" has type "'a * 'b" but an expression was expected of type
          "'a t" = "'a"
        The type variable "'a" occurs inside "'a * 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 (* #12971 *)
@@ -90,8 +88,6 @@ Error: This expression has type "'a Seq.t Seq.t" = "unit -> 'a Seq.t Seq.node"
          "unit -> 'a Seq.t Seq.node"
        Type "'a" is not compatible with type "'a Seq.t" = "unit -> 'a Seq.node"
        The type variable "'a" occurs inside "'a Seq.t"
-|}]
-[%%expect.type {|
 |}];;
 
 (* The occurrence check used to take an exponential amount of time on this

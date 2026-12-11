@@ -39,5 +39,3 @@ Line 15, characters 10-14:
                ^^^^
 Warning 26 [unused-var]: unused variable "args".
 |}]
-[%%expect.type {|
-|}]

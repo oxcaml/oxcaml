@@ -89,8 +89,6 @@ Line 2, characters 9-28:
              ^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (r @ local) = ref r.s
 [%%expect.error {|
@@ -101,8 +99,6 @@ Error: This value is "local" to the parent region
          because it is the field "s" of the record at line 1, characters 26-27
          which is "local" to the parent region.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let foo (r @ local) =
@@ -127,8 +123,6 @@ Error: This value is "local"
        but is expected to be "global"
          because it is the field "s'" (with some modality) of the record at line 1, characters 32-36.
 |}]
-[%%expect.type {|
-|}]
 
 (* mutable defaults to mutable(legacy = nonportable), so currently we can't construct a
    portable record (ignoring mode-crossing). *)
@@ -138,8 +132,6 @@ Line 1, characters 26-29:
 1 | let foo (s @ portable) = ({s} : _ @ portable)
                               ^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* This attribute doesn't disable implied modalities on monadic axes. For
@@ -164,8 +156,6 @@ Line 1, characters 24-27:
 Error: This value is "aliased"
          because it is the field "s" (with some modality) of the record at line 1, characters 24-25.
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -193,8 +183,6 @@ Error: Signature mismatch:
          "mutable s : string @@ local;"
        The first is global and the second is not.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t = { mutable s : string }
@@ -221,8 +209,6 @@ Error: Signature mismatch:
          "mutable s : string;"
        The second is global and the first is not.
 |}]
-[%%expect.type {|
-|}]
 
 type r =
   { f : string -> string;
@@ -232,8 +218,6 @@ let r @ portable =
     a = 42 }
 (* mutable default to mutable(nonportable), but the field is integer and crosses
 modes *)
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type r = { f : string -> string; mutable a : int; }
 val r : r

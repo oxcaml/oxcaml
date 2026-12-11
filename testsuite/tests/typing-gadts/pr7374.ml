@@ -29,8 +29,6 @@ Error: The constructor "Refl" has type "(a, a) eq"
        but an expression was expected of type "(a, t) eq"
        Type "a" is not compatible with type "t" = "[ `Rec of 'a ] X.t as 'a"
 |}]
-[%%expect.type {|
-|}]
 
 (* Trigger the unsoundness if Fix were definable *)
 module Id = struct
@@ -70,6 +68,4 @@ Error: The constructor "Refl" has type "(a, a) eq"
        but an expression was expected of type "(a, a X.t X.t) eq"
        Type "a" = "b X.t" is not compatible with type "a X.t X.t"
        Type "b" is not compatible with type "a X.t"
-|}]
-[%%expect.type {|
 |}]

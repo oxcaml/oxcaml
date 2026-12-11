@@ -14,8 +14,6 @@ Line 1, characters 12-16:
 1 | let rec x = f ~x;;
                 ^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let f x ~y = x + y

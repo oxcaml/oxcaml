@@ -65,8 +65,6 @@ Line 3, characters 7-18:
            ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 let f x =
@@ -81,8 +79,6 @@ Line 3, characters 4-17:
         ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 let f x =
@@ -95,8 +91,6 @@ Line 3, characters 8-19:
 3 |   | (_, exception _, _) -> ()
             ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
-|}]
-[%%expect.type {|
 |}]
 ;;
 
@@ -112,8 +106,6 @@ Line 3, characters 9-22:
              ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 let f x =
@@ -126,8 +118,6 @@ Line 3, characters 17-28:
 3 |   | { contents = exception _ } -> ()
                      ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
-|}]
-[%%expect.type {|
 |}]
 ;;
 
@@ -142,8 +132,6 @@ Line 3, characters 7-18:
            ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 let f x =
@@ -156,8 +144,6 @@ Line 3, characters 9-22:
 3 |   | Some (exception _) -> ()
              ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
-|}]
-[%%expect.type {|
 |}]
 ;;
 
@@ -172,8 +158,6 @@ Line 3, characters 7-20:
            ^^^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 let f = function
@@ -186,6 +170,4 @@ Line 2, characters 4-15:
 2 |   | exception _ -> ()
         ^^^^^^^^^^^
 Error: Exception patterns are not allowed in this position.
-|}]
-[%%expect.type {|
 |}]

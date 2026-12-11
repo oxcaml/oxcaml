@@ -206,6 +206,4 @@ Line 3, characters 4-5:
 Error: The type of this expression, "'_weak1 succ succ succ ealist",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}];;

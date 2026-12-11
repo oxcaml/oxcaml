@@ -40,8 +40,6 @@ Error: Signature mismatch:
        is not compatible with the type "f:('a -> 'a) @ local -> unit"
        The argument mode was expected to be "unyielding" but is "yielding"
 |}]
-[%%expect.type {|
-|}]
 
 (* Putting an unyielding annotation in the signature fixes the inclusion error *)
 module M : sig
@@ -93,8 +91,6 @@ Error: Signature mismatch:
        is not compatible with the type "('a -> 'a) @ local -> unit"
        The argument mode was expected to be "unyielding" but is "yielding"
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   val local_ret : 'a @ local -> 'a @ local unyielding
@@ -119,6 +115,4 @@ Error: Signature mismatch:
        The type "'a @ local -> 'a @ local" is not compatible with the type
          "'a @ local -> 'a @ local unyielding"
        The return mode was expected to be "unyielding" but is "yielding"
-|}]
-[%%expect.type {|
 |}]

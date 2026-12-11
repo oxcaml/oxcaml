@@ -374,8 +374,6 @@ Line 1, characters 0-23:
     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
-|}]
-[%%expect.type {|
 |}];;
 (* CR layouts v5: once we allow non-values in extensible variants, [Ex4]
    should typecheck *)
@@ -621,8 +619,6 @@ Line 9, characters 6-8:
           ^^
 Warning 26 [unused-var]: unused variable "v'".
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts v5: This was the expected behavior before removing the handling of
    void for lambda, and we expected it to be the expected behavior again after
    non-values are allowed in let recs. *)
@@ -679,8 +675,6 @@ Line 10, characters 6-8:
 10 |   and v3 = cons_r 3; v
            ^^
 Warning 26 [unused-var]: unused variable "v3".
-|}]
-[%%expect.type {|
 |}]
 (* CR layouts v5: This was the expected behavior before removing the handling of
    void for lambda, and we expected it to be the expected behavior again after

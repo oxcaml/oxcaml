@@ -20,8 +20,6 @@ Line 1, characters 14-30:
                   ^^^^^^^^^^^^^^^^
 Error: This argument has type "int -> int" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let id x = x
@@ -38,8 +36,6 @@ Line 1, characters 14-31:
                   ^^^^^^^^^^^^^^^^^
 Error: This argument has type "'b -> 'b" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let _ = poly1 (let r = ref None in fun x -> r := Some x; x)
@@ -49,8 +45,6 @@ Line 1, characters 14-59:
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This argument has type "'b -> 'b" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let escape f = poly1 (fun x -> f x; x)
@@ -60,8 +54,6 @@ Line 1, characters 21-38:
                          ^^^^^^^^^^^^^^^^^
 Error: This argument has type "'b -> 'b" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let poly2 : ('a. 'a -> 'a) -> int * string =
@@ -82,8 +74,6 @@ Line 1, characters 14-30:
                   ^^^^^^^^^^^^^^^^
 Error: This argument has type "int -> int" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let poly3 : 'b. ('a. 'a -> 'a) -> 'b -> 'b * 'b option =
@@ -104,8 +94,6 @@ Line 1, characters 14-30:
                   ^^^^^^^^^^^^^^^^
 Error: This argument has type "int -> int" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec poly4 p (id : 'a. 'a -> 'a) =
@@ -126,8 +114,6 @@ Line 1, characters 19-35:
                        ^^^^^^^^^^^^^^^^
 Error: This argument has type "int -> int" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec poly5 : bool -> ('a. 'a -> 'a) -> int * string =
@@ -149,8 +135,6 @@ Line 1, characters 19-35:
                        ^^^^^^^^^^^^^^^^
 Error: This argument has type "int -> int" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -173,8 +157,6 @@ Line 1, characters 19-35:
                        ^^^^^^^^^^^^^^^^
 Error: This argument has type "int -> int" which is less general than
          "'a. 'a -> 'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let needs_magic (magic : 'a 'b. 'a -> 'b) = (magic 5 : string)
@@ -217,8 +199,6 @@ Line 3, characters 15-16:
 Error: The value "f" has type "('b -> 'b) -> 'c"
        but an expression was expected of type "('a. 'a -> 'a) -> 'c"
        The universal variable "'a" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 let principal1 p (f : ('a. 'a -> 'a) -> 'b) =
@@ -260,8 +240,6 @@ Line 2, characters 26-35:
                               ^^^^^^^^^
 Error: This constant has type "string" but an expression was expected of type
          "int"
-|}]
-[%%expect.type {|
 |}];;
 
 (* These examples are similar to the above, but demonstrate we only issue
@@ -335,8 +313,6 @@ Line 1, characters 24-25:
 Error: The value "f" has type "p1" = "('a. 'a -> 'a) -> int"
        but an expression was expected of type "('a 'b. 'a -> 'b) -> int"
        Type "'a" is not compatible with type "'b"
-|}]
-[%%expect.type {|
 |}];;
 
 let foo f = (f : p1 :> p2)
@@ -347,8 +323,6 @@ Line 1, characters 12-26:
 Error: Type "p1" = "('a. 'a -> 'a) -> int" is not a subtype of
          "p2" = "('a 'b. 'a -> 'b) -> int"
        Type "'b" is not a subtype of "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 module Foo (X : sig val f : p1 end) : sig val f : p2 end = X
@@ -365,8 +339,6 @@ Error: Signature mismatch:
        The type "p1" = "('a. 'a -> 'a) -> int" is not compatible with the type
          "p2" = "('a 'b. 'a -> 'b) -> int"
        Type "'a" is not compatible with type "'b"
-|}]
-[%%expect.type {|
 |}];;
 
 let foo (f : p1) : p2 = (fun id -> f id)
@@ -413,8 +385,6 @@ Error: Signature mismatch:
        The type "p1" = "(bool -> bool) -> int" is not compatible with the type
          "p2" = "('a. 'a -> 'a) -> int"
        Type "bool" is not compatible with type "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 let foo (f : p1) : p2 = (fun id -> f id)
@@ -461,8 +431,6 @@ Error: The syntactic arity of the function doesn't match the type constraint:
           "fun ... gadt_pat -> fun ..."
           where "gadt_pat" is the pattern with the GADT constructor that
           introduces the local type equation on "a".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Check that we are getting the right behaviour for polymorphic variants

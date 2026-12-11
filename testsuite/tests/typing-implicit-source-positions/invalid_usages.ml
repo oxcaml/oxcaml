@@ -10,8 +10,6 @@ Line 1, characters 11-19:
                ^^^^^^^^
 Error: [%call_pos] can only exist as the type of a labelled argument
 |}]
-[%%expect.type {|
-|}]
 
 type t = unit -> unit -> [%call_pos]
 [%%expect.error {|
@@ -19,8 +17,6 @@ Line 1, characters 27-35:
 1 | type t = unit -> unit -> [%call_pos]
                                ^^^^^^^^
 Error: [%call_pos] can only exist as the type of a labelled argument
-|}]
-[%%expect.type {|
 |}]
 
 let f ~(call_pos:[%call_pos]) () : [%call_pos] = call_pos
@@ -30,8 +26,6 @@ Line 1, characters 37-45:
 1 | let f ~(call_pos:[%call_pos]) () : [%call_pos] = call_pos
                                          ^^^^^^^^
 Error: [%call_pos] can only exist as the type of a labelled argument
-|}]
-[%%expect.type {|
 |}]
 
 let apply f = f ~call_pos:Lexing.dummy_pos () ;;
@@ -54,8 +48,6 @@ Error: The value "g" has type "call_pos:[%call_pos] -> unit -> unit"
          "call_pos:Lexing.position -> unit -> 'a"
        Labels "call_pos" and "call_pos" do not match
 |}]
-[%%expect.type {|
-|}]
 
 let h ?(call_pos:[%call_pos]) () = ()
 [%%expect.error {|
@@ -64,8 +56,6 @@ Line 1, characters 17-28:
                      ^^^^^^^^^^^
 Error: A position argument must not be optional.
 |}]
-[%%expect.type {|
-|}]
 
 let j (call_pos:[%call_pos]) () = ()
 [%%expect.error {|
@@ -73,8 +63,6 @@ Line 1, characters 16-27:
 1 | let j (call_pos:[%call_pos]) () = ()
                     ^^^^^^^^^^^
 Error: A position argument must not be unlabelled.
-|}]
-[%%expect.type {|
 |}]
 
 let k : call_pos:[%call_pos] -> unit -> unit =
@@ -87,8 +75,6 @@ Error: This function should have type "call_pos:[%call_pos] -> unit -> unit"
        but its first argument is labeled "~call_pos"
        instead of "~(call_pos:[%call_pos])"
 Hint: Consider explicitly annotating the label with "[%call_pos]"
-|}]
-[%%expect.type {|
 |}]
 
 let n = fun ~(call_pos:[%call_pos]) () -> call_pos
@@ -104,8 +90,6 @@ Line 1, characters 27-29:
 Error: The function applied to this argument has type
          call_pos:[%call_pos] -> lexing_position
 This argument cannot be applied without label
-|}]
-[%%expect.type {|
 |}]
 
 class this_class_has_an_unerasable_argument ~(pos : [%call_pos]) = object end

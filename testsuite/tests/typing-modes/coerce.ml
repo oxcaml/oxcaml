@@ -68,8 +68,6 @@ Line 1, characters 47-64:
                                                    ^^^^^^^^^^^^^^^^^
 Error: Type "int -> int @ local" is not a subtype of "int -> int"
 |}]
-[%%expect.type {|
-|}]
 
 let cross_ret_local' (f : int -> int @ local) = (f :> _ -> int)
 [%%expect.error {|
@@ -79,8 +77,6 @@ Line 1, characters 49-50:
 Error: This expression cannot be coerced to type ""'a -> int""; it has type
          "int -> int @ local"
        but is here used with type "'a -> int"
-|}]
-[%%expect.type {|
 |}]
 
 (* The same coercions with the arrow nested in a contravariant position. *)
@@ -116,8 +112,6 @@ Error: Type "(int -> int) -> int" is not a subtype of
          "(int -> int @ local) -> int"
        Type "int -> int @ local" is not a subtype of "int -> int"
 |}]
-[%%expect.type {|
-|}]
 
 let cross_ret_nested_local' (f : (int -> int) -> int) =
   (f :> (_ -> int @ local) -> _)
@@ -129,6 +123,4 @@ Error: This expression cannot be coerced to type ""('a -> int @ local) -> 'b"";
        it has type "(int -> int) -> int" but is here used with type
          "('a -> int @ local) -> 'b"
        Type "int -> int" is not compatible with type "'a -> int @ local"
-|}]
-[%%expect.type {|
 |}]

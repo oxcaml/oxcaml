@@ -60,5 +60,3 @@ Line 3, characters 6-7:
           ^
 Warning 32 [unused-value-declaration]: unused value "g".
 |}]
-[%%expect.type {|
-|}]

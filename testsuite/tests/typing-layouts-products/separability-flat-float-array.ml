@@ -56,8 +56,6 @@ Error: This type cannot be unboxed because
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
 |}]
-[%%expect.type {|
-|}]
 
 type 'a r = #{ a : 'a }
 and bad = F : { x : 'a r } -> bad [@@unboxed]
@@ -69,6 +67,4 @@ Error: This type cannot be unboxed because
        it might contain both float and non-float values,
        depending on the instantiation of the existential variable "'a".
        You should annotate it with "[@@ocaml.boxed]".
-|}]
-[%%expect.type {|
 |}]

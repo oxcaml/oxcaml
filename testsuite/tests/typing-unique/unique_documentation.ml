@@ -76,8 +76,6 @@ val get_id : delayed_free' @ once -> int
 type delayed_free = { ids : int list; callback : unit -> unit }
 
 let get_ids : delayed_free @ once -> int list @ many = fun d -> d.ids
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type delayed_free = { ids : int list; callback : unit -> unit; }
 val get_ids : delayed_free @ once -> int list
@@ -105,8 +103,6 @@ Line 4, characters 15-20:
 4 |     free_field field;
                    ^^^^^
 
-|}]
-[%%expect.type {|
 |}]
 
 let okay t =
@@ -187,8 +183,6 @@ Error: This value is "aliased"
          because it is used in a loop (at lines 2-4, characters 2-6).
        However, the highlighted expression is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let set_all_zero arr =
   let set = Unique_array.set arr in
@@ -202,8 +196,6 @@ Line 4, characters 4-7:
 Error: The value "set" is "once"
        but is expected to be "many"
          because it is used in a loop (at lines 3-5, characters 2-6).
-|}]
-[%%expect.type {|
 |}]
 
 let set_all_zero arr =
@@ -268,8 +260,6 @@ Line 2, characters 7-15:
            ^^^^^^^^
 
 |}]
-[%%expect.type {|
-|}]
 
 let okay r =
   let x = r in
@@ -301,8 +291,6 @@ Line 2, characters 13-14:
                  ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let bad r =
   let x = { field1 = r.field1; field2 = r.field2 } in
@@ -318,8 +306,6 @@ Line 2, characters 40-48:
 2 |   let x = { field1 = r.field1; field2 = r.field2 } in
                                             ^^^^^^^^
 
-|}]
-[%%expect.type {|
 |}]
 
 let check_tuple x y z =
@@ -356,6 +342,4 @@ Line 3, characters 15-16:
 3 |   | p, q, r as t -> free x.field1; free p.field2
                    ^
 Warning 26 [unused-var]: unused variable "t".
-|}]
-[%%expect.type {|
 |}]

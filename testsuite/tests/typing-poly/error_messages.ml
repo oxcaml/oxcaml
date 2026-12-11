@@ -11,8 +11,6 @@ Line 1, characters 15-28:
 Error: The universal type variable "'a" cannot be generalized: it is bound to
        "int".
 |}]
-[%%expect.type {|
-|}]
 type u = < x : 'a 'b. 'a as 'b >
 [%%expect.error {|
 Line 1, characters 15-30:
@@ -21,8 +19,6 @@ Line 1, characters 15-30:
 Error: The universal type variable "'b" cannot be generalized:
        it is already bound to another variable.
 |}]
-[%%expect.type {|
-|}]
 type v = 'b -> < x : 'a. 'b as 'a >
 [%%expect.error {|
 Line 1, characters 21-33:
@@ -30,8 +26,6 @@ Line 1, characters 21-33:
                          ^^^^^^^^^^^^
 Error: The universal type variable "'a" cannot be generalized:
        it escapes its scope.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -47,8 +41,6 @@ Error: The value "y" has type "< a : 'a; b : 'a >"
        but an expression was expected of type "< a : 'a; b : 'a0. 'a0 >"
        The method "b" has type "'a", but the expected method type was "'a0. 'a0"
        The universal variable "'a0" would escape its scope
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -108,8 +100,6 @@ Error: The value "x" has type "[> `A ]" but an expression was expected of type
        The first variant type is bound to the universal type variable "'a",
        it cannot be closed
 |}]
-[%%expect.type {|
-|}]
 
 let f: 'a. [ `A ] -> ([> `A ] as 'a) = fun x -> x
 [%%expect.error {|
@@ -120,8 +110,6 @@ Error: The value "x" has type "[ `A ]" but an expression was expected of type
          "[> `A ]"
        The second variant type is bound to the universal type variable "'a",
        it cannot be closed
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -135,8 +123,6 @@ Error: The value "x" has type "[ `A | `B ]"
        The second variant type is bound to the universal type variable "'a",
        it cannot be closed
 |}]
-[%%expect.type {|
-|}]
 
 
 let f: 'a. [> `A | `B | `C ] -> ([> `A ] as 'a) = fun x -> x
@@ -148,6 +134,4 @@ Error: The value "x" has type "[> `A | `B | `C ]"
        but an expression was expected of type "[> `A ]"
        The second variant type is bound to the universal type variable "'a",
        it may not allow the tag(s) "`B", "`C"
-|}]
-[%%expect.type {|
 |}]

@@ -107,8 +107,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a sublayout of value
          because of the definition of t at line 1, characters 18-27.
 |}]
-[%%expect.type {|
-|}]
 
 (* Ttype parameters default to [value] for abstract types with equalities. *)
 
@@ -127,8 +125,6 @@ Error: This type "t_value_or_null" should be an instance of type "('a : value)"
          because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t at line 2, characters 2-16.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -159,8 +155,6 @@ Error: This type "t_value_or_null" should be an instance of type "('a : value)"
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of t at line 2, characters 2-25.
 |}]
-[%%expect.type {|
-|}]
 
 (* Rigid type variables default to [value]. *)
 
@@ -190,8 +184,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a sublayout of value
          because of the definition of f at line 4, characters 8-28.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   val f : ('a : value_or_null). 'a -> 'a
@@ -219,8 +211,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a sublayout of value
          because of the definition of f at line 4, characters 6-7.
 |}]
-[%%expect.type {|
-|}]
 
 
 module M : sig
@@ -249,8 +239,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a sublayout of value
          because of the definition of f at line 4, characters 6-7.
 |}]
-[%%expect.type {|
-|}]
 
 
 module M : sig
@@ -278,8 +266,6 @@ Error: Signature mismatch:
          because of the definition of f at line 2, characters 2-41.
        But the layout of 'a must be a sublayout of value
          because of the definition of f at line 4, characters 6-7.
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts v3.0: this should work. *)
@@ -309,8 +295,6 @@ Error: Signature mismatch:
          because of the definition of f at line 2, characters 2-41.
        But the layout of 'a must be a sublayout of value
          because of the definition of f at line 4, characters 6-7.
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts v3.0: annotations on non-rigid type variables are upper bounds.
@@ -369,8 +353,6 @@ Line 1, characters 13-17:
                  ^^^^
 Error: This type "bool" should be an instance of type "'a dummy"
 |}]
-[%%expect.type {|
-|}]
 
 type fails = (t_value_or_null dummy) constrained
 
@@ -383,8 +365,6 @@ Error: This type "t_value_or_null dummy" should be an instance of type "'a dummy
          because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of constrained at line 1, characters 0-49.
-|}]
-[%%expect.type {|
 |}]
 
 type succeeds = (int dummy) constrained
@@ -414,8 +394,6 @@ Error: This type "t_value_or_null dummy" should be an instance of type "'a dummy
          because of the definition of t_value_or_null at line 1, characters 0-36.
        But the layout of t_value_or_null must be a sublayout of value
          because of the definition of constrained' at lines 1-2, characters 0-44.
-|}]
-[%%expect.type {|
 |}]
 
 (* Copied from the tree, should work. *)

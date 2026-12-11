@@ -34,8 +34,6 @@ Error: Signature mismatch:
        Line 2, characters 2-12:
          Definition of type "t/2"
 |}]
-[%%expect.type {|
-|}]
 
 module N = struct
   type t= A
@@ -64,8 +62,6 @@ Error: Signature mismatch:
          Definition of type "t/1"
        Line 2, characters 2-11:
          Definition of type "t/2"
-|}]
-[%%expect.type {|
 |}]
 
 module K = struct
@@ -98,8 +94,6 @@ Line 5, characters 6-19:
   Definition of module type "s/1"
 Line 2, characters 2-15:
   Definition of module type "s/2"
-|}]
-[%%expect.type {|
 |}]
 
 module L = struct
@@ -135,8 +129,6 @@ Error: Signature mismatch:
        Line 2, characters 2-30:
          Definition of module "T/2"
 |}]
-[%%expect.type {|
-|}]
 
 module O = struct
   module type s
@@ -170,8 +162,6 @@ Error: Signature mismatch:
        Line 2, characters 2-15:
          Definition of module type "s/2"
 |}]
-[%%expect.type {|
-|}]
 
 module P = struct
   module type a
@@ -200,8 +190,6 @@ Error: Signature mismatch:
          Definition of type "a/1"
        Line 3, characters 2-12:
          Definition of type "a/2"
-|}]
-[%%expect.type {|
 |}]
 
 module Q = struct
@@ -236,8 +224,6 @@ Line 5, characters 4-74:
 Line 2, characters 2-36:
   Definition of class type "a/2"
 |}]
-[%%expect.type {|
-|}]
 
 module R = struct
   class type a = object method m: unit end
@@ -268,8 +254,6 @@ Line 5, characters 4-29:
   Definition of class type "a/1"
 Line 2, characters 2-42:
   Definition of class type "a/2"
-|}]
-[%%expect.type {|
 |}]
 
 module S = struct
@@ -337,8 +321,6 @@ Error: Signature mismatch:
        Line 9, characters 2-8:
          Definition of type "t/2"
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 module rec M: sig type t type a = M.t end  =
@@ -362,8 +344,6 @@ Error: Signature mismatch:
          Definition of module "M/1"
        File "_none_", line 1:
          Definition of module "M/2"
-|}]
-[%%expect.type {|
 |}]
 
 

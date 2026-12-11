@@ -55,8 +55,6 @@ Line 1, characters 58-59:
                                                               ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let don't_cross_locality (x : int t @ local) = use_global x [@nontail]
 [%%expect.error {|
@@ -64,8 +62,6 @@ Line 1, characters 58-59:
 1 | let don't_cross_locality (x : int t @ local) = use_global x [@nontail]
                                                               ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -80,8 +76,6 @@ Line 1, characters 69-70:
 1 | let don't_cross_portability (x : int w @ nonportable) = use_portable x
                                                                          ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* Quality *)
@@ -169,8 +163,6 @@ Line 1, characters 17-50:
                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The signature constrained by "with" has no component named "record"
 |}]
-[%%expect.type {|
-|}]
 
 
 (* Harder cases: row variables *)
@@ -187,8 +179,6 @@ Error: The kind of type "[< `X | `Y of 'a ]" is value non_float
            immutable_data with 'a
          because of the definition of t at line 1, characters 0-66.
 |}]
-[%%expect.type {|
-|}]
 type ('a, 'b) u : immutable_data with 'a = [> `X | `Y of 'a] as 'b
 [%%expect.error {|
 Line 1, characters 0-66:
@@ -199,8 +189,6 @@ Error: The kind of type "[> `X | `Y of 'a ]" is value non_float
        But the kind of type "[> `X | `Y of 'a ]" must be a subkind of
            immutable_data with 'a
          because of the definition of u at line 1, characters 0-66.
-|}]
-[%%expect.type {|
 |}]
 
 (* less-than rows *)
@@ -213,8 +201,6 @@ Line 2, characters 18-19:
 2 |   use_uncontended x
                       ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts v2.8: This should also be accepted, but not with a best quality. Internal ticket 4294 *)
@@ -232,8 +218,6 @@ Error: The kind of type "[< `A of 'a | `B of 'a * 'a | `C ]" is value non_float
        But the kind of type "[< `A of 'a | `B of 'a * 'a | `C ]" must be a subkind of
          immutable_data with 'a
          because of the definition of t at line 2, characters 2-83.
-|}]
-[%%expect.type {|
 |}]
 
 (* Tunivar-ified row variables *)
@@ -254,8 +238,6 @@ Error: This alias is bound to type "[> `Foo of int ]"
            value mod portable
          because of the annotation on the universal variable 'a.
 |}]
-[%%expect.type {|
-|}]
 
 type t2 = { f : ('a : value mod portable). ([< `Foo of int] as 'a) -> unit }
 (* CR layouts v2.8: This should be accepted. Internal ticket 4294 *)
@@ -270,8 +252,6 @@ Error: This alias is bound to type "[< `Foo of int ]"
        But the kind of [< `Foo of int ] must be a subkind of
            value mod portable
          because of the annotation on the universal variable 'a.
-|}]
-[%%expect.type {|
 |}]
 
 (* Recursive polymorphic variants. *)
@@ -298,8 +278,6 @@ Error: The kind of type "[ `C | `D of 'a * unit -> 'a ] as 'a" is
          immutable_data
          because of the definition of trec_fails at line 1, characters 0-71.
 |}]
-[%%expect.type {|
-|}]
 
 type trec_succeeds : value mod immutable = [ `C | `D of 'a * unit -> 'a ] as 'a
 [%%expect.type {|
@@ -323,8 +301,6 @@ Error: The kind of type "[ `X of
                             | `Y of 'b ] as 'a" must be a subkind of
            immutable_data
          because of the definition of trec_rec_fails at lines 1-2, characters 0-80.
-|}]
-[%%expect.type {|
 |}]
 
 type trec_rec_succeeds : value mod immutable =
@@ -466,8 +442,6 @@ Error: The layout of type "M1/2.t" is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 type t2 : value mod portable = M1.t
 [%%expect.error {|
@@ -478,8 +452,6 @@ Error: The kind of type "M1/2.t" is value non_float
          because it's a polymorphic variant type.
        But the kind of type "M1/2.t" must be a subkind of value mod portable
          because of the definition of t2 at line 1, characters 0-35.
-|}]
-[%%expect.type {|
 |}]
 
 module type S = sig
@@ -506,8 +478,6 @@ Error: The layout of type "t2" is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 module type S2 = sig
@@ -536,8 +506,6 @@ Error: The kind of type "t4" is immutable_data
        But the kind of type "t4" must be a subkind of
            (value mod everything) non_float with M1/2.t
          because of the annotation on the declaration of the type t4.
-|}]
-[%%expect.type {|
 |}]
 
 type json : immutable_data =

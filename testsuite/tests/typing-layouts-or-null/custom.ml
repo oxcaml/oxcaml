@@ -23,8 +23,6 @@ Lines 1-2, characters 0-51:
 Error: Invalid [@or_null] declaration:
        it cannot be both [@@or_null] and [@@or_null_reexport].
 |}]
-[%%expect.type {|
-|}]
 
 let to_option = function
   | Nope -> None
@@ -107,8 +105,6 @@ Error: This constructor has type "'a t" but an expression was expected of type
        But the layout of 'a t must be a sublayout of value
          because of the definition of t at lines 1-4, characters 0-11.
 |}]
-[%%expect.type {|
-|}]
 
 type t_non_float : value mod non_float
 type ('a : any mod separable) accepts_sep
@@ -137,8 +133,6 @@ Error: This type "float t" should be an instance of type "('a : any separable)"
        But the layout of float t must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type fails = float t accepts_nonfloat
 
@@ -153,8 +147,6 @@ Error: This type "float t" should be an instance of type
        But the layout of float t must be a sublayout of
            value_or_null non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-56.
-|}]
-[%%expect.type {|
 |}]
 
 type int_t = int t
@@ -189,8 +181,6 @@ Lines 1-5, characters 0-11:
 5 | [@@or_null]
 Error: Invalid [@or_null] declaration: it must have exactly two constructors.
 |}]
-[%%expect.type {|
-|}]
 
 type multi_arg_payload =
   | A
@@ -205,8 +195,6 @@ Lines 1-4, characters 0-11:
 4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        each constructor must be nullary or unary.
-|}]
-[%%expect.type {|
 |}]
 
 (* Non-parameterized custom [@@or_null] types. *)
@@ -259,8 +247,6 @@ Error: This type "float_payload" should be an instance of type
        But the layout of float_payload must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type float_payload_fails_nonfloat = float_payload accepts_nonfloat
 
@@ -275,8 +261,6 @@ Error: This type "float_payload" should be an instance of type
        But the layout of float_payload must be a sublayout of
            value_or_null non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-56.
-|}]
-[%%expect.type {|
 |}]
 
 type void : void mod everything
@@ -343,8 +327,6 @@ Error: This type "void_null_float" should be an instance of type
        But the layout of void_null_float must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type void_null_float_fails_nonfloat = void_null_float accepts_nonfloat
 
@@ -359,8 +341,6 @@ Error: This type "void_null_float" should be an instance of type
        But the layout of void_null_float must be a sublayout of
            value_or_null non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-56.
-|}]
-[%%expect.type {|
 |}]
 
 type void_alias = void
@@ -449,8 +429,6 @@ Lines 1-4, characters 0-11:
 Error: Invalid [@or_null] declaration:
        it must have exactly one null constructor and one payload constructor.
 |}]
-[%%expect.type {|
-|}]
 
 type two_nonvoid_payloads =
   | A_nonvoid of int
@@ -465,8 +443,6 @@ Lines 1-4, characters 0-11:
 4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        it must have exactly one null constructor and one payload constructor.
-|}]
-[%%expect.type {|
 |}]
 
 (* The null constructor's void argument counts towards the mod-bounds of the
@@ -515,8 +491,6 @@ Lines 1-4, characters 0-11:
 4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        it must have exactly one null constructor and one payload constructor.
-|}]
-[%%expect.type {|
 |}]
 
 (* Both arguments are aliases from the same recursive group, so neither can
@@ -569,8 +543,6 @@ Error: The definition of "bad_rec" is recursive without boxing:
          "bad_rec" contains "bad_wrapper",
          "bad_wrapper" contains "bad_rec"
 |}]
-[%%expect.type {|
-|}]
 
 type portable_payload : value_or_null mod portable =
   | Portable_none
@@ -601,8 +573,6 @@ Error: The kind of type "nonportable_payload" is
        But the kind of type "nonportable_payload" must be a subkind of
            value_or_null mod portable
          because of the annotation on the declaration of the type nonportable_payload.
-|}]
-[%%expect.type {|
 |}]
 
 (* A custom [@@or_null] type gets the same kind as the builtin ['a or_null]:
@@ -639,8 +609,6 @@ Line 2, characters 3-4:
 2 |   (x : _ @ uncontended)
        ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 (* A payload under a modality contributes its with-bound under that modality:
@@ -708,8 +676,6 @@ Error: The layout of type "'a plain" is value_or_null
          because of the definition of plain at line 1, characters 0-57.
        But the layout of type "'a plain" must be a sublayout of value
          because of the definition of sub_value at line 1, characters 0-36.
-|}]
-[%%expect.type {|
 |}]
 
 (* A kind constraint on the type parameter strengthens the with-bound, so
@@ -806,8 +772,6 @@ Error: The layout of type "probe_result" is value_or_null non_pointer
        But the layout of type "probe_result" must be a sublayout of value
          because of the annotation on the declaration of the type probe_result.
 |}]
-[%%expect.type {|
-|}]
 
 (* Custom [@@or_null] types with unused type parameters. *)
 
@@ -903,8 +867,6 @@ Error: This type "(t_non_float, float) second_param"
          value_or_null non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-56.
 |}]
-[%%expect.type {|
-|}]
 
 type swapped_succeeds_nonfloat =
   (t_non_float, float) swapped accepts_nonfloat
@@ -930,8 +892,6 @@ Error: This type
            value_or_null non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-56.
 |}]
-[%%expect.type {|
-|}]
 
 type bad_payload =
   | Nope_bad
@@ -947,8 +907,6 @@ Error: The layout of type "int t" is value_or_null
        But the layout of type "int t" must be a sublayout of
            value_maybe_separable
          because the payload of bad_payload has layout value.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -1042,8 +1000,6 @@ Error: The layout of type "wrong_result_kind" is value_or_null
        But the layout of type "wrong_result_kind" must be a sublayout of value
          because of the annotation on the declaration of the type wrong_result_kind.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : float64) wrong_payload_kind : value_or_null =
   | A
@@ -1059,8 +1015,6 @@ Error: The layout of type "'a" is float64
                                       wrong_payload_kind.
        But the layout of type "'a" must be a value layout
          because the payload of wrong_payload_kind has layout value.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1093,8 +1047,6 @@ Error: Signature mismatch:
          because of the definition of t at lines 4-7, characters 2-13.
        But the layout of the first must be a sublayout of value
          because of the definition of t at line 2, characters 2-11.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1141,8 +1093,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the first declaration has a constructor represented as a null pointer.
        Hint: add [@@or_null] or [@@or_null_reexport].
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1274,8 +1224,6 @@ Error: Signature mismatch:
            value_or_null non_float
          because of the definition of second at line 2, characters 2-52.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type ('a : value) t : value_or_null =
@@ -1307,8 +1255,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the second declaration has a constructor represented as a null pointer.
        Hint: add [@@or_null] or [@@or_null_reexport].
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1462,8 +1408,6 @@ Error: This pattern matches values of type "int indexed"
        but a pattern was expected which matches values of type "string indexed"
        Type "int" is not compatible with type "string"
 |}]
-[%%expect.type {|
-|}]
 
 type 'a poly_gadt =
   | Poly_null : 'a poly_gadt
@@ -1514,8 +1458,6 @@ Error: The value "x" has type "float poly_gadt"
            value_maybe_null
          because it's the type of an array element.
 |}]
-[%%expect.type {|
-|}]
 
 module Gadt_ground : sig type t : immediate_or_null end = struct
   type t = N : t | P : int -> t [@@or_null]
@@ -1556,8 +1498,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of value
          because of the definition of t at line 1, characters 26-40.
 |}]
-[%%expect.type {|
-|}]
 
 (* The declaration parameter remains wider than the payload variable. *)
 type ('a : any) wide_gadt =
@@ -1585,8 +1525,6 @@ Error: This constant has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
          because of the definition of wide_gadt at lines 1-4, characters 0-11.
-|}]
-[%%expect.type {|
 |}]
 
 module Gadt_wide_crossing : sig
@@ -1688,8 +1626,6 @@ Error: Signature mismatch:
            value_or_null mod portable
          because of the definition of t at line 2, characters 2-37.
 |}]
-[%%expect.type {|
-|}]
 
 type portable_void : void mod portable
 
@@ -1743,8 +1679,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of
            value_or_null mod portable
          because of the definition of t at line 2, characters 2-48.
-|}]
-[%%expect.type {|
 |}]
 
 module Gadt_portable_existential_void_bound : sig
@@ -1813,8 +1747,6 @@ Error: Signature mismatch:
        The type "bool t" is not equal to the type "int t"
        Type "bool" is not equal to type "int"
 |}]
-[%%expect.type {|
-|}]
 
 type _ nested_gadt =
   | Nested_null : int nested_gadt
@@ -1831,8 +1763,6 @@ Error: The layout of type "string or_null" is value_or_null
            value_maybe_separable
          because the payload of nested_gadt has layout value.
 |}]
-[%%expect.type {|
-|}]
 
 type _ unboxed_payload_gadt =
   | Unboxed_null : int unboxed_payload_gadt
@@ -1847,8 +1777,6 @@ Error: The layout of type "float#" is float64
          because it is the unboxed version of the primitive type float.
        But the layout of type "float#" must be a value layout
          because the payload of unboxed_payload_gadt has layout value.
-|}]
-[%%expect.type {|
 |}]
 
 type _ record_payload_gadt =
@@ -1865,8 +1793,6 @@ Lines 1-4, characters 0-11:
 Error: Invalid [@or_null] declaration:
        each constructor must be nullary or unary.
 |}]
-[%%expect.type {|
-|}]
 
 type _ multiple_payload_gadt =
   | Multiple_null : int multiple_payload_gadt
@@ -1881,8 +1807,6 @@ Lines 1-4, characters 0-11:
 4 | [@@or_null]
 Error: Invalid [@or_null] declaration:
        each constructor must be nullary or unary.
-|}]
-[%%expect.type {|
 |}]
 
 module Gadt_group : sig
@@ -1925,8 +1849,6 @@ Error: The definition of "cycle" is recursive without boxing:
          "cycle" contains "cycle cycle_gadt",
          "cycle cycle_gadt" contains "cycle"
 |}]
-[%%expect.type {|
-|}]
 
 type cycle2 = Cycle2 of (cycle2, int) repeated_gadt [@@unboxed]
 and ('a : value_or_null, 'b : value_or_null) repeated_gadt =
@@ -1941,8 +1863,6 @@ Line 1, characters 0-63:
 Error: The definition of "cycle2" is recursive without boxing:
          "cycle2" contains "(cycle2, int) repeated_gadt",
          "(cycle2, int) repeated_gadt" contains "cycle2"
-|}]
-[%%expect.type {|
 |}]
 
 (* A payload modality must not erase the null argument's bound. *)
@@ -1968,8 +1888,6 @@ Line 2, characters 24-25:
                             ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 type ordinary_null_bound =
   | Ordinary_bound_null of nonportable_void
@@ -1992,6 +1910,4 @@ Line 2, characters 28-29:
 2 |   require_portable_ordinary x
                                 ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]

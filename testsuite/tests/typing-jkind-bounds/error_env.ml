@@ -24,8 +24,6 @@ Error: The value "x" has type "'a * 'b * (int -> int)"
            value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
-[%%expect.type {|
-|}]
 
 let f a b c d e (g : int -> int) =
   let x = (a, b, c, d, e, g) in
@@ -49,8 +47,6 @@ Error: The value "x" has type "'a * 'b * 'c * 'd * 'e * (int -> int)"
          value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
 |}]
-[%%expect.type {|
-|}]
 
 let f a b c d (g : int -> int) =
   let x = ((a, b), (c, d), g) in
@@ -67,8 +63,6 @@ Error: The value "x" has type "('a * 'b) * ('c * 'd) * (int -> int)"
        But the kind of ('a * 'b) * ('c * 'd) * (int -> int) must be a subkind of
          value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a, 'b) t = { a : 'a; b : 'b }
@@ -128,8 +122,6 @@ Error: The value "x" has type "'a list * 'b option * (int -> int)"
        But the kind of 'a list * 'b option * (int -> int) must be a subkind of
          value mod portable
          because of the definition of require_portable at line 1, characters 21-56.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t_no_bound = unit

@@ -313,8 +313,6 @@ Line 4, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "v".
 |}]
-[%%expect.type {|
-|}]
 
 (* Regression test: deepening an index with an empty runtime path by adding
    nothing to the path, creating another empty index. Runtime must not allocate
@@ -344,8 +342,6 @@ Line 3, characters 6-7:
 3 |   let i : (rwp, pair wrap) idx_mut =
           ^
 Warning 26 [unused-var]: unused variable "i".
-|}]
-[%%expect.type {|
 |}]
 
 (* Constructors *)

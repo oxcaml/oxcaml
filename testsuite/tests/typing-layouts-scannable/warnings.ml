@@ -11,8 +11,6 @@ Line 1, characters 15-30:
                    ^^^^^^^^^^^^^^^
 Error: Unknown kind modifier non_pointerrrrr
 |}]
-[%%expect.type {|
-|}]
 
 type t : non_pointer value
 [%%expect.error {|
@@ -20,8 +18,6 @@ Line 1, characters 9-20:
 1 | type t : non_pointer value
              ^^^^^^^^^^^
 Error: Unbound kind "non_pointer"
-|}]
-[%%expect.type {|
 |}]
 
 type t : value non_pointer = int [@@immediate]
@@ -31,8 +27,6 @@ Line 1, characters 0-46:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type declaration's layout can be given at most once.
        This declaration has an layout annotation (value non_pointer) and a layout attribute ([@@immediate]).
-|}]
-[%%expect.type {|
 |}]
 
 type t : value separable

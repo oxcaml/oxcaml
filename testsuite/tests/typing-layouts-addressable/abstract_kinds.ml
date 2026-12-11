@@ -117,8 +117,6 @@ Error: This type "('a : k non_null)" should be an instance of type
        But the layout of 'a must overlap with any addressable
          because of the definition of req at line 1, characters 0-31.
 |}]
-[%%expect.type {|
-|}]
 
 (* The same commutation for subkinding *)
 module M : sig
@@ -156,8 +154,6 @@ Error: Signature mismatch:
            any non_null addressable
          because of the definition of t at line 2, characters 2-35.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : k) not_refined = 'a req
 [%%expect.error {|
@@ -171,8 +167,6 @@ Error: This type "('a : k)" should be an instance of type
                                       not_refined.
        But the layout of 'a must overlap with any addressable
          because of the definition of req at line 1, characters 0-31.
-|}]
-[%%expect.type {|
 |}]
 
 (* [k addressable] and [k] are incomparable for an abstract [k] *)
@@ -200,8 +194,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of k addressable
          because of the definition of t at line 2, characters 2-24.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t : k
@@ -226,8 +218,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-24.
        But the kind of the first must be a subkind of k
          because of the definition of t at line 2, characters 2-12.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -316,8 +306,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of bits8 addressable
          because of the definition of t at line 4, characters 2-24.
 |}]
-[%%expect.type {|
-|}]
 
 module type T = sig
   kind_ k
@@ -402,8 +390,6 @@ Error: Modules do not match: sig type t = F(M0).t end is not included in
        because of the definition of t at line 6, characters 2-24.
      But the kind of the first must be a subkind of k
        because of the definition of t at line 2, characters 2-12.
-|}]
-[%%expect.type {|
 |}]
 
 (* A functor that wraps its argument's kind in [addressable] can be

@@ -57,8 +57,6 @@ Error: Signature mismatch:
            immediate box mod contended
          because of the definition of t at line 2, characters 2-38.
 |}]
-[%%expect.type {|
-|}]
 
 module Not_mod_external : sig
   type t : immediate box mod external_
@@ -84,8 +82,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of
            immediate box mod external_
          because of the definition of t at line 2, characters 2-38.
-|}]
-[%%expect.type {|
 |}]
 
 (**** Mod bounds beneath a box ****)
@@ -150,8 +146,6 @@ type u : value box
 (**** With-bounds beneath a [box] ****)
 
 type 'a t' : (immutable_data with 'a) box
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type 'a t' : mutable_data box with 'a
 |}]

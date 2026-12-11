@@ -48,8 +48,6 @@ let cast_value_under_equality (type t) (module M : S_14 with type t = t) :
     (module S_3 with type t = t) =
   let Refl = M.eq in
   (module M);;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module type S_3 = sig type t val x : t end
 module type S_14 =

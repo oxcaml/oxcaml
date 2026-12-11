@@ -302,8 +302,6 @@ let rec eq_sel : type a b c. (a,b) ty_sel -> (a,c) ty_sel -> (b,c) eq option =
         (match eq_sel s1 s2 with None -> None | Some Eq -> Some Eq)
     | _ -> None
 ;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type noarg = Noarg
 type (_, _) ty'' =
@@ -588,8 +586,6 @@ Error: This pattern matches values of type "a * a vlist"
        but a pattern was expected which matches values of type "$a" = "$0 * $1"
        Type "a" is not compatible with type "$0"
        Hint: "$a" is an existential type bound by the constructor "Tdyn".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Define Sum using object instead of record for first-class polymorphism *)

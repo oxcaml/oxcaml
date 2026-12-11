@@ -152,8 +152,6 @@ Error: Signature mismatch:
        The first is "nonportable"
        but the second is "portable".
 |}]
-[%%expect.type {|
-|}]
 
 (* nested default modalities on different axes *)
 module type S = sig @@ portable

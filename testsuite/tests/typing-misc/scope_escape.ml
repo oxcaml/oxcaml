@@ -20,5 +20,3 @@ Error: The type of this expression, "'_weak1 list ref",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
-[%%expect.type {|
-|}]

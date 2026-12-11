@@ -35,8 +35,6 @@ Error: This value is "nonportable"
          which is expected to be "uncontended".
        However, the highlighted expression is expected to be "shareable".
 |}]
-[%%expect.type {|
-|}]
 
 (* Closing over a shareable value also gives shareable. *)
 
@@ -60,8 +58,6 @@ Error: The value "f" is "shareable"
          because it is used inside the function at line 1, characters 54-68
          which is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (f : (unit -> unit) @ nonportable) @ shareable = fun () -> f ()
 [%%expect.error {|
@@ -72,8 +68,6 @@ Error: The value "f" is "nonportable"
        but is expected to be "shareable"
          because it is used inside the function at line 1, characters 57-71
          which is expected to be "shareable".
-|}]
-[%%expect.type {|
 |}]
 
 let foo (f : (unit -> unit) @ portable) @ shareable = fun () -> f ()
@@ -104,8 +98,6 @@ Error: This value is "shareable"
          which is "nonportable".
        However, the highlighted expression is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 (* Crossing *)
 
@@ -123,8 +115,6 @@ Line 1, characters 72-73:
                                                                             ^
 Error: This value is "shareable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let cross_shareable2 (x : cross_shareable @ nonportable) : _ @ shareable = x
 
@@ -137,8 +127,6 @@ type t'
 type s : value mod shareable = { v : t' @@ shareable } [@@unboxed]
 type u : value mod corruptible = { v : t' @@ corruptible } [@@unboxed]
 
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type t'
 type s = { v : t' @@ shareable; } [@@unboxed]
@@ -164,8 +152,6 @@ Error: This value is "shareable"
        but is expected to be "corruptible" because it crosses with something
          which is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let u_from_shareable (x : u @ shareable) : u @ portable = x
 
@@ -183,6 +169,4 @@ Line 1, characters 60-61:
 1 | let u_no_self_cross (x : u @ corruptible) : u @ shareable = x
                                                                 ^
 Error: This value is "corruptible" but is expected to be "shareable".
-|}]
-[%%expect.type {|
 |}]

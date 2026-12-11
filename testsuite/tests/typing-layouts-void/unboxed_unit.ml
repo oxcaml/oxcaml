@@ -132,8 +132,6 @@ Line 1, characters 25-28:
 Error: This pattern matches values of type "unit#"
        but a pattern was expected which matches values of type "unit"
 |}]
-[%%expect.type {|
-|}]
 
 let f #() = match #() with #() -> #()
 
@@ -150,8 +148,6 @@ Line 1, characters 30-32:
 Error: This pattern matches values of type "unit"
        but a pattern was expected which matches values of type "unit#"
 |}]
-[%%expect.type {|
-|}]
 
 let f = function #() -> #() | #() -> ()
 
@@ -161,7 +157,5 @@ Line 1, characters 37-39:
                                          ^^
 Error: The constructor "()" has type "unit"
        but an expression was expected of type "unit#"
-|}]
-[%%expect.type {|
 |}]
 

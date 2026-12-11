@@ -125,8 +125,6 @@ module type S' = sig
   val f : (int as (_ : immediate)) -> (int as (_ : immediate64))
 end
 
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module type S' = sig val f : int -> int end
 |}];;
@@ -288,8 +286,6 @@ Line 1, characters 16-23:
                     ^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 external f_7 : string -> (int64_u[@untagged])  = "foo" "bar";;
@@ -299,8 +295,6 @@ Line 1, characters 26-33:
                               ^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Aliases *)
@@ -376,8 +370,6 @@ Line 1, characters 16-22:
                     ^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 external f_7 : string -> (int64_u int64'[@untagged])  = "foo" "bar";;
@@ -387,8 +379,6 @@ Line 1, characters 26-40:
                               ^^^^^^^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 (* With [@layout_poly] *)
@@ -407,8 +397,6 @@ Line 1, characters 40-42:
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -420,8 +408,6 @@ Line 1, characters 41-43:
 Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
-|}]
-[%%expect.type {|
 |}];;
 
 (* module and abstract types *)

@@ -37,8 +37,6 @@ Error: The layout of type "t" is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 (* Inclusion must not conflate immediate and block all-void constructors. *)
 
@@ -67,8 +65,6 @@ Error: Signature mismatch:
          "A of unit#"
        The first is annotated with "[@immediate_all_void_constructor]" and the second isn't.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t = A of unit# [@immediate_all_void_constructor]
@@ -94,8 +90,6 @@ Error: Signature mismatch:
        is not the same as:
          "A of unit#"
        The second is annotated with "[@immediate_all_void_constructor]" and the first isn't.
-|}]
-[%%expect.type {|
 |}]
 
 type u = A of unit# [@immediate_all_void_constructor]
@@ -190,8 +184,6 @@ Error: Signature mismatch:
          "A of v"
        Their internal representations differ:
        This is likely caused by a layout mismatch in a later definition.
-|}]
-[%%expect.type {|
 |}]
 
 (* Arguments of all-void constructors are Guard in the recursive value check,

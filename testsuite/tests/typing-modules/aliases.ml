@@ -85,8 +85,6 @@ Line 14, characters 0-2:
 14 | N'.x;;
      ^^
 Error: Unbound module "N'"
-|}]
-[%%expect.type {|
 |}];;
 
 module M = struct
@@ -197,8 +195,6 @@ Line 9, characters 0-18:
     ^^^^^^^^^^^^^^^^^^
   The module "G" has no valid type if "M/2" is shadowed.
 |}]
-[%%expect.type {|
-|}]
 
 (* PR#6307 *)
 
@@ -238,8 +234,6 @@ Line 15, characters 10-30:
 Error: In this "with" constraint, the new definition of "I"
        does not match its original definition in the constrained signature:
        Modules do not match: (module Int2) is not included in (module Int)
-|}]
-[%%expect.type {|
 |}];;
 
 (* (* if the above succeeded, one could break invariants *)
@@ -404,8 +398,6 @@ Error: Signature mismatch:
        At position "module type S = <here>"
        Modalities on N do not match:
        The second is stateless and the first is not.
-|}]
-[%%expect.type {|
 |}];;
 
 module type S = sig

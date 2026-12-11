@@ -30,8 +30,6 @@ Line 1, characters 30-31:
 Error: The value "x" has type "int8#" but an expression was expected of type
          "uint8_u"
 |}]
-[%%expect.type {|
-|}]
 
 let f (x : int16#) : uint16_u = x
 [%%expect.error {|
@@ -40,8 +38,6 @@ Line 1, characters 32-33:
                                     ^
 Error: The value "x" has type "int16#" but an expression was expected of type
          "uint16_u"
-|}]
-[%%expect.type {|
 |}]
 
 let f (x : int32_u) : uint32_u = x
@@ -52,8 +48,6 @@ Line 1, characters 33-34:
 Error: The value "x" has type "int32_u" but an expression was expected of type
          "uint32_u"
 |}]
-[%%expect.type {|
-|}]
 
 let f (x : int64_u) : uint64_u = x
 [%%expect.error {|
@@ -63,8 +57,6 @@ Line 1, characters 33-34:
 Error: The value "x" has type "int64_u" but an expression was expected of type
          "uint64_u"
 |}]
-[%%expect.type {|
-|}]
 
 let f (x : nativeint_u) : unativeint_u = x
 [%%expect.error {|
@@ -73,8 +65,6 @@ Line 1, characters 41-42:
                                              ^
 Error: The value "x" has type "nativeint_u"
        but an expression was expected of type "unativeint_u"
-|}]
-[%%expect.type {|
 |}]
 
 (* They can be used as GADT indices and distinguished from the signed
@@ -145,8 +135,6 @@ Error: This pattern matches values of type "int8# width"
        but a pattern was expected which matches values of type "uint8_u width"
        Type "int8#" is not compatible with type "uint8_u"
 |}]
-[%%expect.type {|
-|}]
 
 let bad (x : int16# width) = match x with
   | U16 -> ()
@@ -157,8 +145,6 @@ Line 2, characters 4-7:
 Error: This pattern matches values of type "uint16_u width"
        but a pattern was expected which matches values of type "int16# width"
        Type "uint16_u" is not compatible with type "int16#"
-|}]
-[%%expect.type {|
 |}]
 
 let bad (x : unativeint_u width) = match x with
@@ -171,6 +157,4 @@ Error: This pattern matches values of type "nativeint_u width"
        but a pattern was expected which matches values of type
          "unativeint_u width"
        Type "nativeint_u" is not compatible with type "unativeint_u"
-|}]
-[%%expect.type {|
 |}]

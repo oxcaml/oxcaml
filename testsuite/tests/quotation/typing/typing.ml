@@ -158,8 +158,6 @@ Line 1, characters 35-37:
 Error: Type variable "'b" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
        Hint: Consider using "$'b".
-|}]
-[%%expect.type {|
 |}];;
 
 type s6 = <[string -> bool -> [`A | `B of string]]> expr;;
@@ -174,8 +172,6 @@ Line 1, characters 10-23:
 Error: Splices ($) are not allowed in the initial stage,
        as encountered at line 1, characters 10-23.
        Did you forget to insert a quotation?
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t1 = 'a expr;;
@@ -190,8 +186,6 @@ Line 1, characters 15-17:
 Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
        Hint: Consider using "$'a".
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t3 = $'a -> $'a -> 'a expr;;
@@ -202,8 +196,6 @@ Line 1, characters 13-16:
 Error: Splices ($) are not allowed in the initial stage,
        as encountered at line 1, characters 13-16.
        Did you forget to insert a quotation?
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t4 = $'a -> $'a;;
@@ -214,8 +206,6 @@ Line 1, characters 13-16:
 Error: Splices ($) are not allowed in the initial stage,
        as encountered at line 1, characters 13-16.
        Did you forget to insert a quotation?
-|}]
-[%%expect.type {|
 |}];;
 
 let p x = <[x]>;;
@@ -226,8 +216,6 @@ Line 1, characters 12-13:
 Error: Identifier "x" is used at line 1, characters 12-13,
        inside a quotation (<[ ... ]>);
        it is introduced at line 1, characters 6-7, outside any quotations.
-|}]
-[%%expect.type {|
 |}];;
 
 let f (x : $'a) = x
@@ -238,8 +226,6 @@ Line 1, characters 11-14:
 Error: Splices ($) are not allowed in the initial stage,
        as encountered at line 1, characters 11-14.
        Did you forget to insert a quotation?
-|}]
-[%%expect.type {|
 |}];;
 
 let foo1 (x: 'a) = <[fun (y : $'a) -> 1]>;;
@@ -254,8 +240,6 @@ Line 1, characters 30-32:
 Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
        Hint: Consider using "$'a".
-|}]
-[%%expect.type {|
 |}];;
 
 let foo3 (x: 'a) = <[fun (y : <['a]>) -> 1]>;;
@@ -266,8 +250,6 @@ Line 1, characters 32-34:
 Error: Type variable "'a" is used inside 2 layers of quotation (<[ ... ]>),
        it already occurs outside any quotations.
        Hint: Consider using "$($'a)".
-|}]
-[%%expect.type {|
 |}];;
 
 let foo4 (x: <['a]> expr) = <[fun (y : 'b) -> ($x, y)]>;;
@@ -286,8 +268,6 @@ Line 1, characters 42-43:
 Error: Identifier "a" is used at line 1, characters 42-43,
        inside a quotation (<[ ... ]>);
        it is introduced at line 1, characters 15-16, outside any quotations.
-|}]
-[%%expect.type {|
 |}];;
 
 let foo7 (type a) (type b) x = <[fun (y : $a) -> y]>;;
@@ -302,8 +282,6 @@ Line 1, characters 4-9:
 Error: The type of this expression, "<[$('_a) -> $('_a)]> expr",
        contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}];;
 
 let foo7'' () = (fun (type a) (type b) x -> <[fun (y : $a) -> y]>) 42;;
@@ -317,8 +295,6 @@ Line 1, characters 31-73:
                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "<[$(a) * $(b) -> 'a * ($(a) * $(b))]> expr"
        This is not a function; it cannot be applied.
-|}]
-[%%expect.type {|
 |}];;
 
 (<[fun (y : 'a) -> 1]>, fun (x : 'a) -> ())
@@ -329,8 +305,6 @@ Line 1, characters 33-35:
 Error: Type variable "'a" is used outside any quotations,
        it already occurs inside a quotation (<[ ... ]>).
        Hint: Consider using "<['a]>".
-|}]
-[%%expect.type {|
 |}];;
 
 <[fun (type a) (type b) (x : a) (y : b) -> (x, y)]>;;
@@ -348,8 +322,6 @@ Error: Constructor "A" used at line 3, characters 2-3
        cannot be used in this context;
        "A" is not defined inside a quotation (<[ ... ]>).
 Hint: Constructor "A" is defined outside any quotations.
-|}]
-[%%expect.type {|
 |}];;
 
 type t5 = int;;
@@ -362,8 +334,6 @@ Line 3, characters 11-14:
 Error: Identifier "t5" is used at line 3, characters 11-14,
        inside a quotation (<[ ... ]>);
        it is introduced at line 1, characters 0-13, outside any quotations.
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t_param_well_staged = A of 'a expr
@@ -378,8 +348,6 @@ Line 1, characters 36-38:
 Error: Type variable "'a" is used inside a quotation (<[ ... ]>),
        it already occurs outside any quotations.
        Hint: Consider using "$'a".
-|}]
-[%%expect.type {|
 |}];;
 
 type _ t_param_well_staged_gadt =
@@ -419,8 +387,6 @@ Line 1, characters 31-32:
                                    ^
 Error: This expression has type "<[int -> int]>"
        This is not a function; it cannot be applied.
-|}]
-[%%expect.type {|
 |}];;
 
 (* The mk_pair examples exist to test whether unification behaves well when
@@ -472,8 +438,6 @@ Line 1, characters 35-37:
 Error: Type variable "'a" is used outside any quotations,
        it already occurs inside a quotation (<[ ... ]>).
        Hint: Consider using "<['a]>".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Eta expansion of quotes/splices *)

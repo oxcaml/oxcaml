@@ -362,8 +362,6 @@ Error: This type "string" should be an instance of type "('a : any box)"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 (* [_ box] is representable (as it's < scannable) *)
 let f (x : 'a) (_ : 'a any_box_req) = x
@@ -423,15 +421,11 @@ Line 1, characters 17-52:
 Error: The primitive [%identity] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
-[%%expect.type {|
-|}]
 
 
 (**** Scannable axes on box ****)
 
 type t' : any box non_null
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type t' : any box non_null
 |}]
@@ -541,8 +535,6 @@ Line 2, characters 2-19:
       ^^^^^^^^^^^^^^^^^
 Warning 191 [unused-kind-declaration]: unused kind "k".
 |}]
-[%%expect.type {|
-|}]
 
 kind_ k
 type t : k box
@@ -564,8 +556,6 @@ Line 2, characters 29-32:
 2 |   val f : layout_ x. ('a : x box). 'a -> unit
                                  ^^^
 Error: The kind constructor box cannot yet be applied to the abstract kind x.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -604,8 +594,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of bits8 box
          because of the definition of t at line 2, characters 2-20.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t : bits8 box
@@ -630,8 +618,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-16.
        But the layout of the first must be a value layout
          because of the definition of t at line 2, characters 2-20.
-|}]
-[%%expect.type {|
 |}]
 
 (**** [or_null] of a box kind is not a box kind ****)
@@ -719,8 +705,6 @@ Error: This type "'a or_null" should be an instance of type "('b : any box)"
          because it is the primitive type or_null.
        But the layout of 'a or_null must be a sublayout of any box
          because of the definition of any_box_req at line 1, characters 0-31.
-|}]
-[%%expect.type {|
 |}]
 
 (**** Scannable axes of [_ box or_null] ****)
@@ -853,8 +837,6 @@ Error: The field access "x.f" has type "'a -> 'a"
          because of the definition of pd at line 1, characters 0-40.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 (* Boxes whose axes differ only by axes the contents imply are equal *)
 type pe = { f : ('e : bits8 box non_null). 'e -> 'e }
@@ -884,8 +866,6 @@ Error: The value "x" has type "< m : ('f : any box). 'f -> 'f >"
        The method "m" has type "('f : any box). 'f -> 'f",
        but the expected method type was "('g : any box non_null). 'g -> 'g"
 |}]
-[%%expect.type {|
-|}]
 
 let bad (x : < m : ('g : any box non_null). 'g -> 'g >)
     : < m : ('f : any box). 'f -> 'f > = x
@@ -898,8 +878,6 @@ Error: The value "x" has type "< m : ('g : any box non_null). 'g -> 'g >"
          "< m : ('f : any box). 'f -> 'f >"
        The method "m" has type "('g : any box non_null). 'g -> 'g",
        but the expected method type was "('f : any box). 'f -> 'f"
-|}]
-[%%expect.type {|
 |}]
 
 (* An explicitly-polymorphic variable can be inferred to need a box kind *)
@@ -944,8 +922,6 @@ Error: This field value has type "'a -> 'a" which is less general than
        But the layout of 'a must be a sublayout of any box non_null
          because of the definition of pg at line 2, characters 0-51.
 |}]
-[%%expect.type {|
-|}]
 
 (* Boxes with incomparable axes are accepted in neither direction *)
 type ph = { f : ('h : any box non_float). 'h -> 'h }
@@ -976,8 +952,6 @@ Error: This field value has type "'a -> 'a" which is less general than
          because of the definition of pg at line 2, characters 0-51.
        But the layout of 'a must be a sublayout of any box non_float non_null
          because of the definition of ph at line 1, characters 0-52.
-|}]
-[%%expect.type {|
 |}]
 
 (**** GADT refines a type to box ****)
@@ -1019,8 +993,6 @@ Error: The value "M.t" has type "M.t" but an expression was expected of type
          because of the definition of t at line 4, characters 2-8.
        But the layout of M.t must be a sublayout of any box
          because of the definition of require_box at line 1, characters 16-47.
-|}]
-[%%expect.type {|
 |}]
 
 (**** Intersecting a box kind with a scannable sort ****)
@@ -1120,8 +1092,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of bits8 box
          because of the definition of t at line 2, characters 2-20.
 |}]
-[%%expect.type {|
-|}]
 
 (**** Boxes inside products ****)
 
@@ -1157,8 +1127,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-25.
        But the layout of the first must be a sublayout of bits8 box & bits16
          because of the definition of t at line 2, characters 2-29.
-|}]
-[%%expect.type {|
 |}]
 
 (* Box kinds and product kinds do not overlap *)

@@ -214,8 +214,6 @@ Error: The value "x" has type "t_word" but an expression was expected of type
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 let f7_2 (x : 'a t_word_id) = `A x;;
@@ -229,8 +227,6 @@ Error: The value "x" has type "'a t_word_id" = "('a : word)"
          because of the definition of t_word_id at line 2, characters 0-31.
        But the layout of 'a t_word_id must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 let f7_3 (x : nativeint_u) = `A x;;
@@ -244,8 +240,6 @@ Error: The value "x" has type "nativeint_u"
          because it is the primitive type nativeint_u.
        But the layout of nativeint_u must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 type f7_4 = [ `A of t_word ];;
@@ -258,8 +252,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of "t_word" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a : word) f7_5 = [ `A of 'a ];;
@@ -272,8 +264,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the annotation on 'a in the declaration of the type f7_5.
        But the layout of "'a" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 (************************************************************)
@@ -340,8 +330,6 @@ Line 1, characters 0-51:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        for types with non-value layouts.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_2 : t_word -> int = "foo";;
@@ -351,8 +339,6 @@ Line 1, characters 0-38:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        for types with non-value layouts.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_6 : (nativeint_u[@unboxed]) -> bool -> string  = "foo" "bar";;
@@ -377,8 +363,6 @@ Line 1, characters 18-29:
                       ^^^^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_10 : string -> (nativeint_u[@untagged])  = "foo" "bar";;
@@ -388,8 +372,6 @@ Line 1, characters 29-40:
                                  ^^^^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 (***********************************************)
@@ -418,8 +400,6 @@ Line 1, characters 14-30:
                   ^^^^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : word) t11_2 = ..
@@ -450,8 +430,6 @@ Line 1, characters 17-40:
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
-[%%expect.type {|
-|}]
 
 (***************************************)
 (* Test 12: word in objects/classes *)
@@ -467,8 +445,6 @@ Error: Object field types must have layout value.
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of "t_word" must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a : word) t12_2 = < x : 'a >;;
@@ -482,8 +458,6 @@ Error: Object field types must have layout value.
        But the layout of "'a" must be a value layout
          because it's the type of an object field.
 |}]
-[%%expect.type {|
-|}]
 
 class c12_3 = object method x : t_word = assert false end;;
 [%%expect.error {|
@@ -495,8 +469,6 @@ Error: The method "x" has type "t_word" but is expected to have type "('a : valu
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] c12_4 = object
@@ -511,8 +483,6 @@ Error: This type "('a : value)" should be an instance of type "('b : word)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with word
          because of the definition of t_word_id at line 2, characters 0-31.
-|}]
-[%%expect.type {|
 |}];;
 
 class c12_5 = object val x : t_word = assert false end;;
@@ -525,8 +495,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of x must be a value layout
          because it's the type of a class field.
-|}]
-[%%expect.type {|
 |}];;
 
 class type c12_6 = object method x : nativeint_u end;;
@@ -540,8 +508,6 @@ Error: The method "x" has type "nativeint_u" but is expected to have type
          because it is the primitive type nativeint_u.
        But the layout of nativeint_u must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 class type c12_7 = object val x : nativeint_u end
@@ -554,8 +520,6 @@ Error: Variables bound in a class must have layout value.
          because it is the primitive type nativeint_u.
        But the layout of x must be a value layout
          because it's the type of an instance variable.
-|}]
-[%%expect.type {|
 |}];;
 
 class type ['a] c12_8 = object
@@ -570,8 +534,6 @@ Error: This type "('a : value)" should be an instance of type "('b : word)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with word
          because of the definition of t_word_id at line 2, characters 0-31.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -610,8 +572,6 @@ Error: The value "m1" has type "('a : value_or_null)"
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of a variable captured in an object.
-|}]
-[%%expect.type {|
 |}];;
 
 let f12_14 (m1 : t_word) (m2 : t_word) = object
@@ -629,8 +589,6 @@ Error: "m1" must have a type of layout value because it is captured by an object
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout
          because it's the type of a variable captured in an object.
-|}]
-[%%expect.type {|
 |}];;
 
 (*********************************************************************)
@@ -649,8 +607,6 @@ Error: The value "x" has type "t_word" but an expression was expected of type
        The layout of t_word is word
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_2 (x : t_word) = compare x x;;
@@ -663,8 +619,6 @@ Error: The value "x" has type "t_word" but an expression was expected of type
        The layout of t_word is word
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_3 (x : t_word) = Marshal.to_bytes x;;
@@ -677,8 +631,6 @@ Error: The value "x" has type "t_word" but an expression was expected of type
        The layout of t_word is word
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_4 (x : t_word) = Hashtbl.hash x;;
@@ -691,6 +643,4 @@ Error: The value "x" has type "t_word" but an expression was expected of type
        The layout of t_word is word
          because of the definition of t_word at line 1, characters 0-18.
        But the layout of t_word must be a value layout.
-|}]
-[%%expect.type {|
 |}];;

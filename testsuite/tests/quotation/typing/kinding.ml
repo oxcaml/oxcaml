@@ -75,8 +75,6 @@ Error: The layout of type "<[int64_u]>" is bits64
        But the layout of type "<[int64_u]>" must be a value layout
          because of the definition of t at line 1, characters 0-28.
 |}]
-[%%expect.type {|
-|}]
 
 (** Splice kinding **)
 
@@ -99,8 +97,6 @@ Error: The layout of type "int64_u" is bits64
          because it is the primitive type int64_u.
        But the layout of type "int64_u" must be a value layout
          because of the definition of t at line 1, characters 0-31.
-|}]
-[%%expect.type {|
 |}]
 
 (** Eval kinding **)
@@ -132,6 +128,4 @@ Error: The layout of type "i64 eval" is bits64
          because of the definition of i64 at line 3, characters 0-17.
        But the layout of type "i64 eval" must be a value layout
          because of the definition of t at line 1, characters 0-25.
-|}]
-[%%expect.type {|
 |}]

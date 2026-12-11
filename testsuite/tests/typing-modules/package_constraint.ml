@@ -318,8 +318,6 @@ Line 1, characters 18-51:
 Error: In the constrained signature, type "t" is defined to be "[< `A ]".
        Package "with" constraints may only be used on abstract types.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t3 = (module Private_row with type t = [< `A ]) as 'a
 [%%expect.error {|
@@ -329,8 +327,6 @@ Line 1, characters 21-54:
 Error: In the constrained signature, type "t" is defined to be "[< `A ]".
        Package "with" constraints may only be used on abstract types.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t4 = (module Private_row with type t = [< `A ] as 'a)
 [%%expect.error {|
@@ -339,8 +335,6 @@ Line 1, characters 21-60:
                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: In the constrained signature, type "t" is defined to be "[< `A ]".
        Package "with" constraints may only be used on abstract types.
-|}]
-[%%expect.type {|
 |}]
 
 (* In cases where the package constraint involves a type variable from the

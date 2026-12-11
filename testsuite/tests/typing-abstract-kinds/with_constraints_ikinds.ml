@@ -43,8 +43,6 @@ Error: Signature mismatch:
          kind_ k = bits64
        Their definitions are not equal.
 |}]
-[%%expect.type {|
-|}]
 
 (* You can see that the update from the substitution has happened in uses. *)
 module F(X : S with kind_ k = float64) = struct
@@ -70,8 +68,6 @@ Error: This type "X.t" should be an instance of type "('a : bits64)"
          because of the definition of t at line 3, characters 2-12.
        But the layout of X.t must be a sublayout of bits64
          because of the definition of t at line 2, characters 2-22.
-|}]
-[%%expect.type {|
 |}]
 
 (***********************************************)
@@ -125,8 +121,6 @@ Error: Signature mismatch:
          because of the definition of t at line 3, characters 2-12.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 module M3' : S with kind_ k := value = struct
   type t : bits64
@@ -149,8 +143,6 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-17.
        But the layout of the first must be a value layout
          because of the definition of t at line 3, characters 2-12.
-|}]
-[%%expect.type {|
 |}]
 
 (* You can see that the update from the substitution has happened in uses. *)
@@ -177,8 +169,6 @@ Error: This type "X.t" should be an instance of type "('a : bits64)"
          because of the definition of t at line 3, characters 2-12.
        But the layout of X.t must be a sublayout of bits64
          because of the definition of t at line 2, characters 2-22.
-|}]
-[%%expect.type {|
 |}]
 
 (*************************************************************************)
@@ -228,8 +218,6 @@ Error: In this "with" constraint, the new definition of "k"
          kind_ k = value
        Their definitions are not equal.
 |}]
-[%%expect.type {|
-|}]
 
 module type S' = S with kind_ k = any
 [%%expect.error {|
@@ -243,8 +231,6 @@ Error: In this "with" constraint, the new definition of "k"
        is not included in
          kind_ k = value
        Their definitions are not equal.
-|}]
-[%%expect.type {|
 |}]
 
 module type S' = S with kind_ k := value
@@ -265,8 +251,6 @@ Error: In this "with" constraint, the new definition of "k"
          kind_ k = value
        Their definitions are not equal.
 |}]
-[%%expect.type {|
-|}]
 
 module type S' = S with kind_ k := any
 [%%expect.error {|
@@ -280,8 +264,6 @@ Error: In this "with" constraint, the new definition of "k"
        is not included in
          kind_ k = value
        Their definitions are not equal.
-|}]
-[%%expect.type {|
 |}]
 
 (******************************)
@@ -362,8 +344,6 @@ Error: This type "X.A.M.t4" should be an instance of type "('a : float64)"
        But the kind of X.A.M.t4 must be a subkind of float64
          because of the definition of require_float64 at line 2, characters 2-37.
 |}]
-[%%expect.type {|
-|}]
 
 (* Similarly for a destructive update. *)
 module type S' = S with kind_ M.k := float64
@@ -406,8 +386,6 @@ Error: This type "X.A.M.t4" should be an instance of type "('a : float64)"
          because of the definition of t4 at line 14, characters 6-17.
        But the kind of X.A.M.t4 must be a subkind of float64
          because of the definition of require_float64 at line 2, characters 2-37.
-|}]
-[%%expect.type {|
 |}]
 
 (*************************************************************)
@@ -525,8 +503,6 @@ Line 6, characters 4-19:
         ^^^^^^^^^^^^^^^
 Warning 191 [unused-kind-declaration]: unused kind "k".
 |}]
-[%%expect.type {|
-|}]
 
 (* Loops are caught. *)
 module type S = sig
@@ -603,8 +579,6 @@ Error: In the signature of this functor application:
        The kind "Fixed.k" is cyclic:
          "Fixed.k" = "F(Fixed).k",
          "F(Fixed).k" = "Fixed.k"
-|}]
-[%%expect.type {|
 |}]
 
 (* Test adapted from a similar one for types in [typing-sigsubst/sigsubst.ml]:
@@ -688,8 +662,6 @@ Error: Signature mismatch:
        But the layout of the first must be a value layout
          because of the definition of t at line 5, characters 2-14.
 |}]
-[%%expect.type {|
-|}]
 
 module M2 : S with module K := K' = struct
   type t = int64_u
@@ -712,8 +684,6 @@ Error: Signature mismatch:
          because it is the primitive type int64_u.
        But the layout of the first must be a value layout
          because of the definition of t at line 5, characters 2-14.
-|}]
-[%%expect.type {|
 |}]
 
 (***************************)
@@ -786,8 +756,6 @@ Lines 1-4, characters 16-29:
 Error: This "with" constraint on "M.k" changes "M", which is aliased
        in the constrained signature (as "A").
 |}]
-[%%expect.type {|
-|}]
 
 (**********************************************)
 (* Destructive substitution breaking functors *)
@@ -820,8 +788,6 @@ Error: This "with" constraint on "M.k1" makes the applicative functor
        is not included in
          sig kind_ k1 end
        The kind "k1" is required but not provided
-|}]
-[%%expect.type {|
 |}]
 
 (* But this one is fine *)
@@ -881,8 +847,6 @@ Error: The kind of type "X.s" is value mod portable with X.t
        But the kind of type "X.s" must be a subkind of value mod portable
          because of the definition of r at line 2, characters 2-35.
 |}]
-[%%expect.type {|
-|}]
 
 module F2(X : S with kind_ k := value) = struct
   type r : value mod portable = X.s
@@ -896,8 +860,6 @@ Error: The kind of type "X/2.s" is value mod portable with X/2.t
          because of the definition of s at line 4, characters 2-36.
        But the kind of type "X/2.s" must be a subkind of value mod portable
          because of the definition of r at line 2, characters 2-35.
-|}]
-[%%expect.type {|
 |}]
 
 (**************************************************)
@@ -966,8 +928,6 @@ Error: The layout of type "X/3.t" is value
        But the layout of type "X/3.t" must be a sublayout of any non_pointer
          because of the definition of s at line 2, characters 2-32.
 |}]
-[%%expect.type {|
-|}]
 
 module F2(X : S with kind_ k := value) = struct
   type s : any non_pointer = X.t
@@ -980,8 +940,6 @@ Error: The layout of type "X/4.t" is value
          because of the definition of t at line 3, characters 2-12.
        But the layout of type "X/4.t" must be a sublayout of any non_pointer
          because of the definition of s at line 2, characters 2-32.
-|}]
-[%%expect.type {|
 |}]
 
 (****************************)

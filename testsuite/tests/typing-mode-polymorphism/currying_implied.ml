@@ -195,5 +195,3 @@ Error: Signature mismatch:
          "(< m : 'c -> 'd -> 'e > as 'e) @ contended -> 'c -> 'd -> 'e"
        The argument mode was expected to be "uncontended" but is "contended"
 |}]
-[%%expect.type {|
-|}]

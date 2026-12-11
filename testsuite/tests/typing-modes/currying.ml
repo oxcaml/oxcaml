@@ -30,8 +30,6 @@ Error: This value is "local"
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
-[%%expect.type {|
-|}]
 let apply2 x = g x x
 [%%expect.type {|
 val apply2 : int -> 'a @ local -> int -> int
@@ -45,8 +43,6 @@ Error: This application is complete, but surplus arguments were provided afterwa
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
 |}]
-[%%expect.type {|
-|}]
 let apply3_wrapped x = (g x x) x
 [%%expect.error {|
 Line 1, characters 23-32:
@@ -59,8 +55,6 @@ Error: This value is "local"
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
-[%%expect.type {|
-|}]
 let apply4 x = g x x x x
 [%%expect.error {|
 Line 1, characters 15-20:
@@ -69,8 +63,6 @@ Line 1, characters 15-20:
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
-|}]
-[%%expect.type {|
 |}]
 let apply4_wrapped x = (g x x) x x
 [%%expect.type {|
@@ -88,8 +80,6 @@ Line 1, characters 29-30:
 1 | let ill_typed () = g 1 2 3 4 5
                                  ^
   This extra argument is not expected.
-|}]
-[%%expect.type {|
 |}]
 
 (*
@@ -117,8 +107,6 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
-[%%expect.type {|
-|}]
 let app2 (f : a:int -> b: int ref @ local -> unit -> unit) = f ~b:(stack_ (ref 42))
 [%%expect.error {|
 Line 1, characters 74-82:
@@ -130,8 +118,6 @@ Error: This value is "local"
          which is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
-|}]
-[%%expect.type {|
 |}]
 let app3 (f : a:int -> b: int ref @ local -> unit) = f ~b:(stack_ (ref 42))
 [%%expect.error {|
@@ -145,8 +131,6 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
-[%%expect.type {|
-|}]
 let app4 (f : b: int ref @ local -> a:int -> unit) = f ~b:(stack_ (ref 42))
 [%%expect.error {|
 Line 1, characters 58-75:
@@ -155,8 +139,6 @@ Line 1, characters 58-75:
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
-|}]
-[%%expect.type {|
 |}]
 let app42 (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(stack_ (ref 1)) 2 ~c:4
@@ -167,8 +149,6 @@ Line 2, characters 2-23:
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
-|}]
-[%%expect.type {|
 |}]
 let app42_wrapped (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   (f ~a:(stack_ (ref 1))) 2 ~c:4
@@ -186,8 +166,6 @@ Line 2, characters 7-23:
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
-|}]
-[%%expect.type {|
 |}]
 let app5 (f : b: int ref @ local -> a:int -> unit) = f ~a:42
 [%%expect.type {|
@@ -226,8 +204,6 @@ Error: This value is "local"
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
 |}]
-[%%expect.type {|
-|}]
 let app42' (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   f ~a:(ref 1) 2 ~c:4
 [%%expect.error {|
@@ -237,8 +213,6 @@ Line 2, characters 2-14:
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
-|}]
-[%%expect.type {|
 |}]
 let app42'_wrapped (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   (f ~a:(ref 1)) 2 ~c:4
@@ -256,8 +230,6 @@ Line 2, characters 2-14:
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling local values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
-|}]
-[%%expect.type {|
 |}]
 let app43'_wrapped (f : a: int ref @ local -> (int -> b: int ref @ local -> c:int -> unit)) =
   (f ~a:(ref 1)) 2
@@ -285,8 +257,6 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
-[%%expect.type {|
-|}]
 let app7 (f : a:int -> b:'b @ unique -> unit) (y @ unique) : (a:int -> unit) @ many = f ~b:y
 [%%expect.error {|
 Line 1, characters 86-92:
@@ -294,16 +264,12 @@ Line 1, characters 86-92:
                                                                                           ^^^^^^
 Error: This value is "once" but is expected to be "many".
 |}]
-[%%expect.type {|
-|}]
 let app8 (f : a:int -> b:'b @ uncontended -> unit) (y @ uncontended) : (a:int -> unit) @ portable = f ~b:y
 [%%expect.error {|
 Line 1, characters 100-106:
 1 | let app8 (f : a:int -> b:'b @ uncontended -> unit) (y @ uncontended) : (a:int -> unit) @ portable = f ~b:y
                                                                                                         ^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 let bug1 () =
@@ -321,8 +287,6 @@ Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
-|}]
-[%%expect.type {|
 |}]
 let bug2 () =
   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
@@ -355,8 +319,6 @@ Line 3, characters 37-42:
                                          ^^^^^
 Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 let bug3 () =
   let foo : a: string @ local -> (b: string @ local -> (c:int -> unit)) =
     fun ~a -> fun[@curry] ~b -> fun[@curry] ~c -> print_string a
@@ -388,8 +350,6 @@ Line 3, characters 37-42:
                                          ^^^^^
 Warning 53 [misplaced-attribute]: the "curry" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 let overapp ~(a @ local) ~b = (); fun ~c ~d -> ()
 
 let () = overapp ~a:1 ~b:2 ~c:3 ~d:4
@@ -410,8 +370,6 @@ Error: This expression has type "a:'a @ local -> d:'b -> unit"
        but an expression was expected of type "unit"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
-[%%expect.type {|
-|}]
 
 let () = overapp ~d:1 ~a:2
 [%%expect.error {|
@@ -421,8 +379,6 @@ Line 1, characters 9-26:
 Error: This expression has type "b:'a -> (c:'b -> unit) @ local"
        but an expression was expected of type "unit"
 Hint: This function application is partial, maybe some arguments are missing.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -436,8 +392,6 @@ Line 2, characters 11-25:
 Error: This value is "local" but is expected to be "global".
 Hint: This is a partial application
       Adding 1 more argument will make the value non-local
-|}]
-[%%expect.type {|
 |}]
 
 (* The fixed version. Note that in the printed type, local returning is implicit
@@ -468,8 +422,6 @@ Line 3, characters 7-11:
 3 |   let (perm @ local) ~foo = f ~foo in
            ^^^^
 Warning 26 [unused-var]: unused variable "perm".
-|}]
-[%%expect.type {|
 |}]
 
 (* The above tests for the locality axis exhaust cases wrt
@@ -514,8 +466,6 @@ Line 2, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "f".
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let f : _ @ once -> (_ -> _) = fun _ -> fun x -> x in
@@ -528,8 +478,6 @@ Error: This application is complete, but surplus arguments were provided afterwa
        When passing or calling once values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let f : (_ -> (_ -> _)) @ once = fun _ -> fun x -> x in
@@ -541,8 +489,6 @@ Line 3, characters 2-11:
 Error: This application is complete, but surplus arguments were provided afterwards.
        When passing or calling once values, extra arguments are passed in a separate application.
 Hint: Try wrapping the marked application in parentheses.
-|}]
-[%%expect.type {|
 |}]
 
 let _ =

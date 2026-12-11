@@ -67,8 +67,6 @@ Error: In this "with" constraint, the new definition of "s"
        But the layout of the first must be a value layout
          because of the definition of s at line 11, characters 2-8.
 |}]
-[%%expect.type {|
-|}]
 
 module type S1_2 = sig
   type ('a : immediate) t
@@ -195,8 +193,6 @@ Error: The layout of type "Bar3.t" is value
        But the layout of type "Bar3.t" must be a sublayout of value non_pointer
          because of the definition of t at line 2, characters 2-29.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 module rec Foo3 : sig
@@ -236,8 +232,6 @@ Error: This type "('a : void)" should be an instance of type
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
          because of the definition of value_list at line 1, characters 0-46.
-|}]
-[%%expect.type {|
 |}];;
 
 (* One downside of the current approach - this could be allowed, but isn't.  You
@@ -327,8 +321,6 @@ Error: This type "M4.s" should be an instance of type "('a : void)"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 module F4'(X : sig type t : immediate end) = struct
   type s : immediate = Foo of X.t [@@unboxed]
@@ -359,8 +351,6 @@ Error: This type "M4'.s" should be an instance of type "('a : void)"
        But the layout of M4'.s must be a sublayout of void
          because of the definition of t4_void at line 8, characters 0-24.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 (************************************)
@@ -531,8 +521,6 @@ Error: In this "with" constraint, the new definition of "t"
        But the layout of the first must be a sublayout of value non_pointer
          because of the definition of t at line 2, characters 2-20.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 module type S6_6'' = sig

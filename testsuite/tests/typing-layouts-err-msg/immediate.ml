@@ -21,8 +21,6 @@ Error: The layout of type "bad" is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 (* All-void inline records are empty blocks, not immediates. *)
 
@@ -38,8 +36,6 @@ Error: The layout of type "t" is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* Enumeration *)

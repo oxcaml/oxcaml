@@ -46,8 +46,6 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a
@@ -160,8 +158,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod shared
          because of the definition of t at line 2, characters 2-30.
 |}]
-[%%expect.type {|
-|}]
 
 module Incomparable_middle_bounds_with_constrained_parameter : sig
   type ('a : value mod shared) t : value mod contended
@@ -205,8 +201,6 @@ Error: Signature mismatch:
 
        The first mode-crosses less than the second along:
          externality: mod external_ with 'a @@ external64 ≰ mod external_
-|}]
-[%%expect.type {|
 |}]
 
 module Type_parameter_bound_saturates_with_bound : sig
@@ -305,8 +299,6 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a @@ portable
@@ -335,8 +327,6 @@ Error: Signature mismatch:
 
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -391,8 +381,6 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          contention: mod contended with 'a ≰ mod contended
          portability: mod portable with 'a ≰ mod portable
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -458,8 +446,6 @@ Error: Signature mismatch:
          contention: mod contended with 'b ≰ mod contended with 'a
          portability: mod portable with 'a ≰ mod portable with 'b
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a @@ portable
@@ -506,8 +492,6 @@ Error: The kind of type "Xm.t" is value mod contended with Xm.t
          because of the definition of t at line 2, characters 2-37.
        But the kind of type "Xm.t" must be a subkind of value mod contended
          because of the definition of q at line 1, characters 0-35.
-|}]
-[%%expect.type {|
 |}]
 
 

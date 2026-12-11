@@ -34,8 +34,6 @@ Error: Record element types must have a representable layout.
        But the layout of a must be representable
          because it's the type of a field in a record being projected from.
 |}]
-[%%expect.type {|
-|}]
 
 let fst (t : int t) = t.fst
 [%%expect.type {|
@@ -173,8 +171,6 @@ Line 3, characters 6-9:
           ^^^
 Warning 26 [unused-var]: unused variable "idx".
 |}]
-[%%expect.type {|
-|}]
 
 let test_set_direct =
   let t = make_test_block () in
@@ -204,8 +200,6 @@ Line 3, characters 6-9:
 3 |   let idx = ((.snd) : (('a : bits64) t, 'a) idx_mut) |> Sys.opaque_identity in
           ^^^
 Warning 26 [unused-var]: unused variable "idx".
-|}]
-[%%expect.type {|
 |}]
 
 let test_unboxed_pair_block : #(int64_u * int64_u) t =
@@ -250,8 +244,6 @@ Line 2, characters 6-9:
 2 |   let idx =
           ^^^
 Warning 26 [unused-var]: unused variable "idx".
-|}]
-[%%expect.type {|
 |}]
 
 (* Test that a record with [any] is never a flat float block *)
@@ -357,8 +349,6 @@ Error: Record element types must have a representable layout.
        But the layout of a must be representable
          because it's the type of a field in a record being projected from.
 |}]
-[%%expect.type {|
-|}]
 
 let i = (.a)
 [%%expect.error {|
@@ -372,8 +362,6 @@ Error: Record element types must have a representable layout.
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
 |}]
-[%%expect.type {|
-|}]
 
 let f t = { t with a = assert false }
 [%%expect.error {|
@@ -386,8 +374,6 @@ Error: Values of fields must be representable.
        But the layout of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
-[%%expect.type {|
-|}]
 
 let f = { a = assert false }
 [%%expect.error {|
@@ -399,8 +385,6 @@ Error: Values of fields must be representable.
          because of the definition of a at line 1, characters 0-12.
        But the layout of a must be representable
          because it's the type of a field being assigned a value.
-|}]
-[%%expect.type {|
 |}]
 
 (* Abstract kinds errors *)
@@ -425,8 +409,6 @@ Error: Record element types must have a representable layout.
        But the kind of a/2 must be representable
          because it's the type of a field in a record being projected from.
 |}]
-[%%expect.type {|
-|}]
 
 let i = (.a)
 [%%expect.error {|
@@ -440,8 +422,6 @@ Error: Record element types must have a representable layout.
          because it's the type of a field in a record type into which a
          block index (idx_imm or idx_mut) is being created.
 |}]
-[%%expect.type {|
-|}]
 
 let f t = { t with a = assert false }
 [%%expect.error {|
@@ -454,8 +434,6 @@ Error: Values of fields must be representable.
        But the kind of a must be representable
          because it's the type of a field involved in a functional update.
 |}]
-[%%expect.type {|
-|}]
 
 let f = { a = assert false }
 [%%expect.error {|
@@ -467,8 +445,6 @@ Error: Values of fields must be representable.
          because of the definition of a at line 2, characters 0-10.
        But the kind of a must be representable
          because it's the type of a field being assigned a value.
-|}]
-[%%expect.type {|
 |}]
 
 (* CR-soon rtjoa: The below two programs should work *)
@@ -494,8 +470,6 @@ Error: Signature mismatch:
          type t = { a : float#; }
        Their internal representations differ:
        the first declaration has a fixed representation while the other varies.
-|}]
-[%%expect.type {|
 |}]
 
 module Substitution_mismatch_with_abstract_kinds : sig
@@ -528,8 +502,6 @@ Line 8, characters 10-11:
               ^
 Error: Unbound module "M"
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   kind_ k
@@ -560,8 +532,6 @@ Error: Signature mismatch:
        Hint: Is there a type that has a representable layout in the first
          but has layout any in the second?
 |}]
-[%%expect.type {|
-|}]
 
 (* [@@flatten_floats] *)
 
@@ -575,8 +545,6 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : any) t = { a : 'a; f : float }
 [@@flatten_floats]
@@ -588,8 +556,6 @@ Error: The "[@@flatten_floats]" attribute is only allowed on records with one or
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : any) t = { a : 'a; f : float# }
 [@@flatten_floats]
@@ -600,8 +566,6 @@ Lines 1-2, characters 0-18:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}]
 
 (* Projecting / setting / pattern-matching a representable field of a record
@@ -642,8 +606,6 @@ Line 2, characters 6-9:
 2 |   let idx = ((.i) : (('a : any) t2, int) idx_imm) in
           ^^^
 Warning 26 [unused-var]: unused variable "idx".
-|}]
-[%%expect.type {|
 |}]
 
 (* A record field abstracted as [any] is printed as <abstr> as we can't tell its
@@ -701,6 +663,4 @@ Error: Record element types must have a representable layout.
          because of the annotation on the abstract type declaration for a.
        But the layout of a must be representable
          because it's the type of a field involved in a functional update.
-|}]
-[%%expect.type {|
 |}]

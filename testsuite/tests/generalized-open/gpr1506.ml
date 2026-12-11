@@ -80,8 +80,6 @@ Line 3, characters 7-20:
 Error: This module is not a structure; it has type
        "functor (X : sig end) -> sig end"
 |}]
-[%%expect.type {|
-|}]
 
 open struct
   open struct let counter = ref 0 end
@@ -101,8 +99,6 @@ Line 2, characters 2-5:
       ^^^
 Error: Unbound value "inc"
 Hint:   Did you mean "incr"?
-|}]
-[%%expect.type {|
 |}];;
 
 include struct open struct type t = T end let x = T end
@@ -115,8 +111,6 @@ Line 1, characters 46-47:
 1 | include struct open struct type t = T end let x = T end
                                                   ^
   The value "x" has no valid type if "t" is hidden.
-|}]
-[%%expect.type {|
 |}];;
 
 module A = struct
@@ -139,8 +133,6 @@ Line 7, characters 8-9:
 7 |     let y = x
             ^
   The value "y" has no valid type if "t" is hidden.
-|}]
-[%%expect.type {|
 |}];;
 
 module A = struct
@@ -162,8 +154,6 @@ Line 6, characters 8-9:
 6 |     let y = T
             ^
   The value "y" has no valid type if "t" is hidden.
-|}]
-[%%expect.type {|
 |}]
 
 (* It was decided to not allow this anymore. *)
@@ -335,8 +325,6 @@ module M' = struct
     end
   end
 end
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module M' : sig end
 |}]
@@ -379,8 +367,6 @@ Line 1, characters 42-43:
 Error: The constructor "T" has type "t" but an expression was expected of type "'a"
        The type constructor "t" would escape its scope
 |}]
-[%%expect.type {|
-|}]
 
 module type Print = sig
   type t
@@ -412,6 +398,4 @@ Line 1, characters 27-53:
                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This module is not a structure; it has type
        "functor (X : sig end) -> sig end"
-|}]
-[%%expect.type {|
 |}]

@@ -14,8 +14,6 @@ Lines 1-2, characters 0-28:
 2 | [@@represent_as_float_array]
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : value) t = { a : 'a }
 [@@represent_as_float_array]
@@ -24,8 +22,6 @@ Lines 1-2, characters 0-28:
 1 | type ('a : value) t = { a : 'a }
 2 | [@@represent_as_float_array]
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : float64) t = { i : 'a }
@@ -38,8 +34,6 @@ Lines 1-3, characters 0-28:
 3 | [@@represent_as_float_array]
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : any) t = { a : 'a }
 [@@represent_as_float_array]
@@ -49,8 +43,6 @@ Lines 1-2, characters 0-28:
 2 | [@@represent_as_float_array]
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
-[%%expect.type {|
-|}]
 
 type t [@@represent_as_float_array]
 [%%expect.error {|
@@ -58,8 +50,6 @@ Line 1, characters 0-35:
 1 | type t [@@represent_as_float_array]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
-|}]
-[%%expect.type {|
 |}]
 
 type t = A | B [@@represent_as_float_array]
@@ -69,8 +59,6 @@ Line 1, characters 0-43:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
-[%%expect.type {|
-|}]
 
 type t = .. [@@represent_as_float_array]
 [%%expect.error {|
@@ -79,8 +67,6 @@ Line 1, characters 0-40:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
 |}]
-[%%expect.type {|
-|}]
 
 type t = #{ f : float# } [@@represent_as_float_array]
 [%%expect.error {|
@@ -88,8 +74,6 @@ Line 1, characters 0-53:
 1 | type t = #{ f : float# } [@@represent_as_float_array]
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: "[@@represent_as_float_array]" can only be used on records whose fields are all float64.
-|}]
-[%%expect.type {|
 |}]
 
 (* Can abstract a [@@represent_as_float_array] record *)
@@ -127,8 +111,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the second declaration uses float# representation.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type r = { f : float# }
@@ -151,8 +133,6 @@ Error: Signature mismatch:
          type r = { f : float#; }
        Their internal representations differ:
        the first declaration uses float# representation.
-|}]
-[%%expect.type {|
 |}]
 
 (* Regression test: [type_unboxed_default] must be [false] when

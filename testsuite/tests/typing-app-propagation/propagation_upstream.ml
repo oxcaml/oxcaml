@@ -54,5 +54,3 @@ Error: This expression has type "(?opt:int -> int -> int) * int"
        but an unlabeled argument was expected
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
-[%%expect.type {|
-|}]

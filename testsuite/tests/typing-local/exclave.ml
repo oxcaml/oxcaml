@@ -65,8 +65,6 @@ Line 5, characters 8-9:
             ^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* following we check error detection *)
 let foo x =
@@ -77,8 +75,6 @@ Line 3, characters 16-17:
 3 |   exclave_ Some y
                     ^
 Error: The value "y" is local, so it cannot be used inside an exclave_
-|}]
-[%%expect.type {|
 |}]
 
 let foo x =
@@ -100,8 +96,6 @@ Line 3, characters 6-7:
 3 |   let z = exclave_ Some y in
           ^
 Warning 26 [unused-var]: unused variable "z".
-|}]
-[%%expect.type {|
 |}]
 
 (* following we test WHILE loop *)
@@ -127,8 +121,6 @@ Line 3, characters 4-17:
         ^^^^^^^^^^^^^
 Error: Exclave expression should only be in tail position of the current region.
 |}]
-[%%expect.type {|
-|}]
 
 (* following we test FOR loop *)
 let foo () =
@@ -149,8 +141,6 @@ Line 3, characters 4-17:
 3 |     (exclave_ ());
         ^^^^^^^^^^^^^
 Error: Exclave expression should only be in tail position of the current region.
-|}]
-[%%expect.type {|
 |}]
 
 type t = { x : int option }
@@ -237,8 +227,6 @@ Line 3, characters 4-19:
 Error: This function or one of its parameters escape their region
        when it is partially applied.
 |}]
-[%%expect.type {|
-|}]
 
 let f () =
   exclave_ (
@@ -250,8 +238,6 @@ Line 3, characters 4-45:
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This function or one of its parameters escape their region
        when it is partially applied.
-|}]
-[%%expect.type {|
 |}]
 
 (* For nested functions, inner functions are not constrained *)
@@ -271,6 +257,4 @@ Line 2, characters 11-21:
                ^^^^^^^^^^
 Error: This expression is local because it is an exclave,
        but was expected otherwise.
-|}]
-[%%expect.type {|
 |}]

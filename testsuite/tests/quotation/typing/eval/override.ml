@@ -47,5 +47,3 @@ Line 1, characters 33-34:
 Error: The value "x" has type "<[int]> eval"
        but an expression was expected of type "int"
 |}]
-[%%expect.type {|
-|}]

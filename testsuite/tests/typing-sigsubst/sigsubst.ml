@@ -35,8 +35,6 @@ Line 3, characters 2-23:
       ^^^^^^^^^^^^^^^^^^^^^
   The value "print" has no valid type if "t/2" is shadowed.
 |}]
-[%%expect.type {|
-|}]
 
 module type Sunderscore = sig
   type (_, _) t
@@ -271,8 +269,6 @@ Lines 1-4, characters 16-26:
 Error: This "with" constraint on "M.t" changes "M", which is aliased
        in the constrained signature (as "A").
 |}]
-[%%expect.type {|
-|}]
 
 (* And more corner cases with applicative functors: *)
 
@@ -307,8 +303,6 @@ Line 3, characters 26-36:
   Definition of type "t/1"
 Line 2, characters 2-8:
   Definition of type "t/2"
-|}]
-[%%expect.type {|
 |}]
 
 (* However if the applicative functor doesn't care about the type
@@ -391,6 +385,4 @@ Lines 1-10, characters 16-24:
 10 | end with module M.N := A
 Error: This "with" constraint on "M.N" changes "M", which is aliased
        in the constrained signature (as "Alias").
-|}]
-[%%expect.type {|
 |}]

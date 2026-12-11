@@ -88,8 +88,6 @@ Line 1, characters 28-34:
 1 | let f (x : float# iarray) = x.:(0)
                                 ^^^^^^
 Error: Unbound value "(.:())"
-|}]
-[%%expect.type {|
 |}];;
 
 (****************************************************)
@@ -216,8 +214,6 @@ Line 9, characters 18-44:
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_upstream_compatible"
 |}]
-[%%expect.type {|
-|}]
 
 module M6_2 = struct
   (* sort var in exp *)
@@ -241,8 +237,6 @@ Error: The value "arr" has type "'a iarray"
          because it is the primitive type int32_u.
        But the layout of int32_u must be a sublayout of float64
          because of the definition of arr at line 7, characters 12-16.
-|}]
-[%%expect.type {|
 |}]
 
 (**********************)
@@ -269,8 +263,6 @@ Line 2, characters 26-27:
                               ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42l in
@@ -291,8 +283,6 @@ Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [: x :]; #42l in
                               ^
 Warning 26 [unused-var]: unused variable "x".
-|}]
-[%%expect.type {|
 |}]
 
 let _ =
@@ -315,8 +305,6 @@ Line 2, characters 26-27:
                               ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42n in
@@ -338,8 +326,6 @@ Line 2, characters 26-27:
                               ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [: x :]; #42.0s in
@@ -360,8 +346,6 @@ Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [: x :]; #42.0s in
                               ^
 Warning 26 [unused-var]: unused variable "x".
-|}]
-[%%expect.type {|
 |}]
 
 (*******************************************************************)
@@ -395,8 +379,6 @@ Error: This value is "local"
          because it is an element of the tuple at line 3, characters 37-45
          which is expected to be "global"
          because it is an element (with some modality) of the array at line 3, characters 34-48.
-|}]
-[%%expect.type {|
 |}]
 
 (* Extracting local values from iarrays via pattern matching:

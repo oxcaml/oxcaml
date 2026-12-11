@@ -53,8 +53,6 @@ Line 2, characters 14-22:
 Error: Unbound module "Funct"
 Hint:    Did you mean "Fun"?
 |}]
-[%%expect.type {|
-|}]
 
 module type Reject2 = sig
   module M := F(N)
@@ -64,8 +62,6 @@ Line 2, characters 16-17:
 2 |   module M := F(N)
                     ^
 Error: Unbound module "N"
-|}]
-[%%expect.type {|
 |}]
 
 module type Reject3 = sig
@@ -77,8 +73,6 @@ Line 2, characters 12-13:
                 ^
 Error: Unbound type constructor "u"
 |}]
-[%%expect.type {|
-|}]
 
 module type RejectRec = sig
   type t := [ `Foo of t | `Nil ]
@@ -88,8 +82,6 @@ Line 2, characters 22-23:
 2 |   type t := [ `Foo of t | `Nil ]
                           ^
 Error: Unbound type constructor "t"
-|}]
-[%%expect.type {|
 |}]
 
 module type AcceptAnd = sig
@@ -109,8 +101,6 @@ Line 3, characters 11-12:
 3 |   and u := t * int
                ^
 Error: Unbound type constructor "t"
-|}]
-[%%expect.type {|
 |}]
 
 type ('a, 'b) foo = Foo

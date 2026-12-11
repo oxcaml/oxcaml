@@ -62,8 +62,6 @@ Error: Signature mismatch:
          class c : object method a : string end
        A class cannot be changed from virtual to concrete
 |}]
-[%%expect.type {|
-|}]
 
 class type ['a] ct = object val x: 'a end
 
@@ -120,8 +118,6 @@ Error: Signature mismatch:
          class ['x, 'y] c : object  end
        The 1st type parameter has type "int" but is expected to have type "'x"
 |}]
-[%%expect.type {|
-|}]
 
 module M: sig
   class ['a] c: object constraint 'a = int end
@@ -144,8 +140,6 @@ Error: Signature mismatch:
        does not match
          class ['a] c : object constraint 'a = int end
        The 1st type parameter has type "'a" but is expected to have type "int"
-|}]
-[%%expect.type {|
 |}]
 
 module M: sig
@@ -170,8 +164,6 @@ Error: Signature mismatch:
          class ['a, 'b] c : object constraint 'b = int end
        The 2nd type parameter has type "'b" but is expected to have type "int"
 |}]
-[%%expect.type {|
-|}]
 
 module M: sig
   class c : int -> object end
@@ -194,8 +186,6 @@ Error: Signature mismatch:
        does not match
          class c : int -> object  end
        The 1st parameter has type "float" but is expected to have type "int"
-|}]
-[%%expect.type {|
 |}]
 
 module M: sig
@@ -220,8 +210,6 @@ Error: Signature mismatch:
          class c : int -> int -> object  end
        The 2nd parameter has type "float" but is expected to have type "int"
 |}]
-[%%expect.type {|
-|}]
 
 class virtual foo: foo_t =
     object
@@ -240,8 +228,6 @@ Error: The class type
          object method private virtual cast : int method foo : string end
        is not matched by the class type foo_t
        The virtual method cast cannot be hidden
-|}]
-[%%expect.type {|
 |}]
 
 class type foo_t2 =
@@ -280,8 +266,6 @@ Lines 2-4, characters 4-7:
 Error: The class type object method virtual foo : string end
        is not matched by the class type foo_t
        The virtual method foo cannot become concrete
-|}]
-[%%expect.type {|
 |}]
 
 class type foo_t3 =
@@ -351,6 +335,4 @@ Error: Signature mismatch:
        does not match
          class type c = object method m : string end
        The private method m cannot become public
-|}]
-[%%expect.type {|
 |}]

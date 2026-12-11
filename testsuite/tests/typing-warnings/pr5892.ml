@@ -23,8 +23,6 @@ Line 3, characters 0-56:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 34 [unused-type-declaration]: unused type "choice".
 |}]
-[%%expect.type {|
-|}]
 
 let f : label choice -> bool = function Left -> true;; (* warn *)
 [%%expect.error {|
@@ -32,6 +30,4 @@ Line 1, characters 14-20:
 1 | let f : label choice -> bool = function Left -> true;; (* warn *)
                   ^^^^^^
 Error: Unbound type constructor "choice"
-|}]
-[%%expect.type {|
 |}]

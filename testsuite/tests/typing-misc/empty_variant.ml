@@ -75,8 +75,6 @@ Line 3, characters 23-43:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "C"
 |}]
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type nothing = |
 type 'b t' = A | B of 'b | C

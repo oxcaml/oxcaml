@@ -32,8 +32,6 @@ Line 1, characters 0-32:
 Error: The definition of "bad" is recursive without boxing:
          "bad" contains "bad"
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : void) bad  = #{ bad : 'a bad ; u : 'a}
 [%%expect.error {|
@@ -42,8 +40,6 @@ Line 1, characters 0-49:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "bad" is recursive without boxing:
          "'a bad" contains "'a bad"
-|}]
-[%%expect.type {|
 |}]
 
 (******************************************************************************)

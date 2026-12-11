@@ -44,8 +44,6 @@ Error: Signature mismatch:
        is not included in
          type t += A
        Private extension constructor(s) would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M2 : sig type t += A end = struct type t += private A | B end;;
@@ -63,6 +61,4 @@ Error: Signature mismatch:
        is not included in
          type t += A
        Private extension constructor(s) would be revealed.
-|}]
-[%%expect.type {|
 |}];;

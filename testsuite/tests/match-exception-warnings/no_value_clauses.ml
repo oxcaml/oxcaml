@@ -13,6 +13,4 @@ Line 2, characters 2-43:
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: None of the patterns in this "match" expression match values.
 |}]
-[%%expect.type {|
-|}]
 ;;

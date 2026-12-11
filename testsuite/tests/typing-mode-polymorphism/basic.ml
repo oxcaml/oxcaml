@@ -61,8 +61,6 @@ Line 3, characters 15-16:
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let bar (c @ unique) =
   use_unique (id c)
@@ -87,8 +85,6 @@ Line 3, characters 21-22:
                          ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let bar (x @ many) =
   let y @ once = x in
@@ -105,8 +101,6 @@ Line 4, characters 3-4:
        ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* the result of a mode polymorphic function can't be static *)
 let foo (x @ static) =
@@ -119,8 +113,6 @@ Line 3, characters 13-14:
 Error: This value is "dynamic"
          because function applications are always dynamic.
        However, the highlighted expression is expected to be "static".
-|}]
-[%%expect.type {|
 |}]
 
 (* mode polymorphism allows us to combine take combine the bounds of two
@@ -172,8 +164,6 @@ Line 2, characters 5-6:
          ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 (* but they remain polymorphic on the other axes *)
 
@@ -187,8 +177,6 @@ Line 5, characters 18-19:
 5 |   use_uncontended x (* this use fails *)
                       ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 (* CLOSING OVER MODE VARIABLES *)
@@ -210,8 +198,6 @@ Line 5, characters 15-27:
                    ^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let close_over x = fun () -> fun () -> x
 [%%expect.type {|
@@ -229,8 +215,6 @@ Line 5, characters 15-30:
 5 |   use_portable (const_y () ())
                    ^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* partially applying a nested closure similarly depends on input mode *)

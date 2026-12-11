@@ -33,8 +33,6 @@ Line 1, characters 14-25:
                   ^^^^^^^^^^^
 Error: Unimplemented kind syntax
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : _
 
@@ -43,8 +41,6 @@ Line 1, characters 12-13:
 1 | type 'a t : _
                 ^
 Error: Unimplemented kind syntax
-|}]
-[%%expect.type {|
 |}]
 
 kind_ immediate = value non_pointer mod everything
@@ -118,8 +114,6 @@ Line 4, characters 16-27:
 4 |   type 'a gel : kind_of_ 'a mod global
                     ^^^^^^^^^^^
 Error: Unimplemented kind syntax
-|}]
-[%%expect.type {|
 |}]
 
 [@@@warning "+211"]
@@ -496,8 +490,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of any mod global
          because of the definition of t at line 1, characters 0-33.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod aliased = t_value
 [%%expect.error {|
@@ -508,8 +500,6 @@ Error: The kind of type "t_value" is value
          because of the definition of t_value at line 1, characters 0-20.
        But the kind of type "t_value" must be a subkind of any mod aliased
          because of the definition of t at line 1, characters 0-34.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod many = t_value
@@ -522,8 +512,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of any mod many
          because of the definition of t at line 1, characters 0-31.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod contended = t_value
 [%%expect.error {|
@@ -534,8 +522,6 @@ Error: The kind of type "t_value" is value
          because of the definition of t_value at line 1, characters 0-20.
        But the kind of type "t_value" must be a subkind of any mod contended
          because of the definition of t at line 1, characters 0-36.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod portable = t_value
@@ -548,8 +534,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of any mod portable
          because of the definition of t at line 1, characters 0-35.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod external_ = t_value
 [%%expect.error {|
@@ -560,8 +544,6 @@ Error: The kind of type "t_value" is value
          because of the definition of t_value at line 1, characters 0-20.
        But the kind of type "t_value" must be a subkind of any mod external_
          because of the definition of t at line 1, characters 0-36.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : value mod aliased) t = { aliased_field : 'a }
@@ -796,8 +778,6 @@ Error: The kind of type "t" is immutable_data
        But the kind of type "t" must be a subkind of any mod global
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod aliased = { x : string }
 [%%expect.error {|
@@ -809,8 +789,6 @@ Error: The kind of type "t" is immutable_data
        But the kind of type "t" must be a subkind of any mod aliased
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod external_ = { x : string }
 [%%expect.error {|
@@ -821,8 +799,6 @@ Error: The kind of type "t" is immutable_data
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of any mod external_
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod many = { x : string }
@@ -844,8 +820,6 @@ Error: The kind of type "t" is immutable_data with t_value
        But the kind of type "t" must be a subkind of any mod many
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod contended = { x : t_value }
 [%%expect.error {|
@@ -856,8 +830,6 @@ Error: The kind of type "t" is immutable_data with t_value
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of any mod contended
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod portable = { x : t_value }
@@ -870,8 +842,6 @@ Error: The kind of type "t" is immutable_data with t_value
        But the kind of type "t" must be a subkind of any mod portable
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod many contended portable global = { x : t_value }
 [%%expect.error {|
@@ -883,8 +853,6 @@ Error: The kind of type "t" is immutable_data with t_value
        But the kind of type "t" must be a subkind of
            any mod global many portable contended
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type u : immediate
@@ -930,8 +898,6 @@ Error: The kind of type "t" is immutable_data
        But the kind of type "t" must be a subkind of any mod global
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 (* Fields failing on different axes produce one bullet each, each carrying
    only its own violating axes. *)
@@ -945,8 +911,6 @@ Error: The kind of type "t" is value non_float
        But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod external_ = { x : int }
 [%%expect.error {|
@@ -958,8 +922,6 @@ Error: The kind of type "t" is immutable_data
        But the kind of type "t" must be a subkind of any mod external_
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod aliased = { x : int }
 [%%expect.error {|
@@ -970,8 +932,6 @@ Error: The kind of type "t" is immutable_data
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of any mod aliased
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod global = { x : int } [@@unboxed]
@@ -1023,8 +983,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
        But the kind of type "t" must be a subkind of any mod global
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod portable = { x : u } [@@unboxed]
 [%%expect.error {|
@@ -1035,8 +993,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
          because it's an @@unboxed record type.
        But the kind of type "t" must be a subkind of any mod portable
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod contended = { x : u } [@@unboxed]
@@ -1049,8 +1005,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
        But the kind of type "t" must be a subkind of any mod contended
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod external_ = { x : u } [@@unboxed]
 [%%expect.error {|
@@ -1061,8 +1015,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
          because it's an @@unboxed record type.
        But the kind of type "t" must be a subkind of any mod external_
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod many = { x : u } [@@unboxed]
@@ -1075,8 +1027,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
        But the kind of type "t" must be a subkind of any mod many
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod aliased = { x : u } [@@unboxed]
 [%%expect.error {|
@@ -1087,8 +1037,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with u
          because it's an @@unboxed record type.
        But the kind of type "t" must be a subkind of any mod aliased
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod global = { x : int } [@@unboxed]
@@ -1119,8 +1067,6 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
          locality: mod local ≰ mod global
          uniqueness: mod unique ≰ mod aliased
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : immediate) t : value mod aliased = { mutable x : 'a }
 [%%expect.error {|
@@ -1134,8 +1080,6 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
 
        The first mode-crosses less than the second along:
          uniqueness: mod unique ≰ mod aliased
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : immediate) t : value mod contended = { mutable x : 'a }
@@ -1151,8 +1095,6 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : immediate) t : value mod external_ = { mutable x : 'a }
 [%%expect.error {|
@@ -1167,8 +1109,6 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
        The first mode-crosses less than the second along:
          externality: mod internal ≰ mod external_
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : immediate) t : value mod external64 = { mutable x : 'a }
 [%%expect.error {|
@@ -1182,8 +1122,6 @@ Error: The kind of type "t" is mutable_data with 'a @@ forkable unyielding many
 
        The first mode-crosses less than the second along:
          externality: mod internal ≰ mod external64
-|}]
-[%%expect.type {|
 |}]
 
 (*************************************)
@@ -1223,8 +1161,6 @@ Error: The kind of type "t" is immutable_data
        But the kind of type "t" must be a subkind of any mod aliased
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : any mod global = Foo of int | Bar
 [%%expect.error {|
@@ -1235,8 +1171,6 @@ Error: The kind of type "t" is immutable_data
          because it's a boxed variant type.
        But the kind of type "t" must be a subkind of any mod global
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -1249,8 +1183,6 @@ Error: The kind of type "t" is immutable_data
          because it's a boxed variant type.
        But the kind of type "t" must be a subkind of any mod external_
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod portable = Foo of bool [@@unboxed]
@@ -1285,8 +1217,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with t_value
        But the kind of type "t" must be a subkind of any mod portable
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 (***********************************************)
 (* Test 7: Inference with modality annotations *)
@@ -1309,8 +1239,6 @@ Error: The layout of type "t" is value
          because of the annotation on the declaration of the type t.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 (* CR layouts v2.8: this could be accepted, if we infer ('a : value mod
    unyielding). We do not currently do this, because we finish inference of the
@@ -1360,8 +1288,6 @@ Error: The layout of type "t" is value
          because of the annotation on the declaration of the type t.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts v2.8: this should be accepted. Internal ticket 5120. *)
 
 type 'a t : value mod many = { x : 'a @@ many }
@@ -1392,8 +1318,6 @@ Error: The kind of type "t" is immutable_data with 'a
        But the kind of type "t" must be a subkind of value mod aliased
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : value mod global = { x : 'a @@ global }
 [%%expect.error {|
@@ -1408,8 +1332,6 @@ Error: The kind of type "t" is immutable_data with 'a @@ forkable unyielding
        The first mode-crosses less than the second along:
          locality: mod local ≰ mod global
          uniqueness: mod unique ≰ mod aliased
-|}]
-[%%expect.type {|
 |}]
 
 (*****************************)
@@ -1443,8 +1365,6 @@ Error: Bad layout annotation:
          But the layout of "'a" must overlap with word
            because of the annotation on the type variable 'a.
 |}]
-[%%expect.type {|
-|}]
 
 let f : ('a : any mod global) -> ('a: any mod contended) = fun x -> x
 let f : ('a : value mod external64) -> ('a: any mod external_) = fun x -> x
@@ -1466,8 +1386,6 @@ Error: Bad layout annotation:
          But the layout of "'a" must overlap with float32
            because of the annotation on the type variable 'a.
 |}]
-[%%expect.type {|
-|}]
 
 val x : 'a. ('a : value mod global)
 [%%expect.error {|
@@ -1477,8 +1395,6 @@ Line 1, characters 8-35:
 Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind value mod global
          because of the annotation on the type variable 'a.
-|}]
-[%%expect.type {|
 |}]
 
 (*****************)
@@ -1604,8 +1520,6 @@ Error: This expression has type "<  >" but an expression was expected of type
        But the kind of <  > must be a subkind of value mod portable
          because of the annotation on the wildcard _ at line 1, characters 19-37.
 |}]
-[%%expect.type {|
-|}]
 
 let x : (_ as (_ : value mod contended)) = object end
 [%%expect.error {|
@@ -1619,8 +1533,6 @@ Error: This expression has type "<  >" but an expression was expected of type
        But the kind of <  > must be a subkind of value mod contended
          because of the annotation on the wildcard _ at line 1, characters 19-38.
 |}]
-[%%expect.type {|
-|}]
 
 let x : (_ as (_ : value mod external_)) = object end
 [%%expect.error {|
@@ -1633,8 +1545,6 @@ Error: This expression has type "<  >" but an expression was expected of type
          because it's the type of an object.
        But the kind of <  > must be a subkind of value mod external_
          because of the annotation on the wildcard _ at line 1, characters 19-38.
-|}]
-[%%expect.type {|
 |}]
 
 (****************************************)
@@ -1664,8 +1574,6 @@ Error: The layout of type "'a" is value
          because of the definition of t at line 1, characters 0-21.
        But the layout of type "'a" must overlap with word
          because of the definition of t at line 1, characters 0-21.
-|}]
-[%%expect.type {|
 |}]
 (* CR layouts v2.8: this should be accepted; 'a should be inferred to have kind
    word. Internal ticket 5120. *)
@@ -1704,8 +1612,6 @@ Error: Layout mismatch in final type declaration consistency check.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : value mod global = 'a u
 and 'a u = 'a
@@ -1724,8 +1630,6 @@ Error: The layout of type "'a" is value
        But the layout of type "'a" must overlap with word
          because of the definition of t at line 1, characters 0-29.
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts v2.8: this should be accepted; 'a should be inferred to have kind
   word. Internal ticket 5120. *)
 
@@ -1738,8 +1642,6 @@ Error: The kind of type "t" is value mod everything mod dynamic with 'a
          because it's an @@unboxed variant type.
        But the kind of type "t" must be a subkind of value mod global
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 (* CR layouts v2.8: this should be accepted; 'a should be inferred to have kind
   value mod global. Internal ticket 5120. *)
@@ -1754,8 +1656,6 @@ Error: The kind of type "t" is immutable_data with 'a
        But the kind of type "t" must be a subkind of value mod global
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : value mod many = { x : 'a }
 [%%expect.error {|
@@ -1766,8 +1666,6 @@ Error: The kind of type "t" is immutable_data with 'a
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of value mod many
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 (*************************************)
@@ -2020,8 +1918,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-42.
        But the layout of the first must be a sublayout of value_maybe_null
          because of the definition of t at line 2, characters 2-52.
-|}]
-[%%expect.type {|
 |}]
 
 (****************************************************)

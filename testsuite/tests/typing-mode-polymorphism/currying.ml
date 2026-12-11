@@ -76,8 +76,6 @@ Error: This value is "local"
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
 |}]
-[%%expect.type {|
-|}]
 
 let bar (x @ unique) =
   let x = fst x () in
@@ -115,8 +113,6 @@ Line 4, characters 3-4:
        ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* The returned closure is nonportable *)
 
@@ -134,8 +130,6 @@ Error: The value "bar1" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at line 5, characters 38-69
          which is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 let many_arguments x y z s t = y
@@ -173,8 +167,6 @@ Line 3, characters 15-16:
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (x @ global) (y @ nonportable) =
   let f = many_arguments x y in
@@ -185,8 +177,6 @@ Line 4, characters 15-16:
 4 |   use_portable g
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 let foo =
@@ -216,8 +206,6 @@ Line 3, characters 6-7:
           ^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* once argument yields a once closure *)
 let bar (x @ once) =
@@ -233,8 +221,6 @@ Line 3, characters 3-4:
 3 |   (x, x)
        ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* unique argument yields unique and once result *)
@@ -261,8 +247,6 @@ Line 4, characters 14-15:
                   ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* returned value matches input portability *)
 let var (x @ portable) =
@@ -279,8 +263,6 @@ Line 3, characters 15-16:
 3 |   use_portable x
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* returned value matches input contention *)
@@ -299,8 +281,6 @@ Line 3, characters 18-19:
                       ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 (* The returned closure is nonportable *)
 let () =
@@ -317,8 +297,6 @@ Error: The value "bar1" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at line 5, characters 38-69
          which is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* deeply nested closures should still propagate modes *)
@@ -341,6 +319,4 @@ Line 2, characters 15-32:
 2 |   use_portable (nest x () () ())
                    ^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]

@@ -1673,8 +1673,6 @@ Error: The value "x" has type "#(string * a * bool option) array"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 let f_any_external_1 (type a : any mod separable mod external_)
       (x : #(float# * a * int * int64_u) array) = len x
@@ -1692,8 +1690,6 @@ Error: The value "x" has type "#(float# * a * int * int64_u) array"
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 let f_any_external_2 (type a : any mod separable mod external_)
@@ -1713,8 +1709,6 @@ Error: The value "x" has type "#(string * a * bool option) array"
          representable at call sites).
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (****************************************************)
@@ -1833,8 +1827,6 @@ Line 1, characters 36-71:
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
-[%%expect.type {|
-|}]
 
 external bytes_bad2 : ('a : any mod separable). 'a -> int
   = "%array_element_size_in_bytes"
@@ -1848,8 +1840,6 @@ Error: Types in an external must have a representable layout.
        But the layout of 'a must be representable
          because it's the type of an argument in an external declaration.
 |}]
-[%%expect.type {|
-|}]
 
 external bytes_bad3 : float# -> int
   = "%array_element_size_in_bytes"
@@ -1859,8 +1849,6 @@ Line 1, characters 22-35:
                           ^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
-|}]
-[%%expect.type {|
 |}]
 
 external bytes_bad4 : #(int * int) -> int
@@ -1872,8 +1860,6 @@ Line 1, characters 22-41:
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
-[%%expect.type {|
-|}]
 
 external[@layout_poly] bytes_bad5 : ('a : any mod separable). int -> 'a
   = "%array_element_size_in_bytes"
@@ -1883,8 +1869,6 @@ Line 1, characters 36-71:
                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
-|}]
-[%%expect.type {|
 |}]
 
 external bytes_bad6 : ('a : any mod separable). int -> 'a
@@ -1899,8 +1883,6 @@ Error: Types in an external must have a representable layout.
        But the layout of 'a must be representable
          because it's the type of the result of an external declaration.
 |}]
-[%%expect.type {|
-|}]
 
 external bytes_bad7 : int -> float#
   = "%array_element_size_in_bytes"
@@ -1911,8 +1893,6 @@ Line 1, characters 22-35:
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 |}]
-[%%expect.type {|
-|}]
 
 external bytes_bad8 : int -> #(float# * float#)
   = "%array_element_size_in_bytes"
@@ -1922,8 +1902,6 @@ Line 1, characters 22-47:
                           ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The primitive [%array_element_size_in_bytes] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
-|}]
-[%%expect.type {|
 |}]
 
 external[@layout_poly] bytes_good1 : ('a : any mod separable). 'a array -> int

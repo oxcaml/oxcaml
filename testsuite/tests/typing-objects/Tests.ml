@@ -38,8 +38,6 @@ Lines 3-5, characters 4-3:
 Error: Some type variables are unbound in this type:
          class d : unit -> object method f : 'a -> unit end
        The method "f" has type "'a -> unit" where "'a" is unbound
-|}]
-[%%expect.type {|
 |}];;
 
 (* Create instance #c *)
@@ -111,8 +109,6 @@ Lines 1-3, characters 13-3:
 3 | end..
 Error: This non-virtual class has virtual methods.
        The following methods are virtual : "f"
-|}]
-[%%expect.type {|
 |}];;
 (* The class x should be virtual:  its methods f is undefined *)
 
@@ -128,8 +124,6 @@ Line 1, characters 49-57:
                                                      ^^^^^^^^
 Error: This pattern cannot match self: it only matches values of type
        "< f : int >"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Constraint not respected *)
@@ -145,8 +139,6 @@ Lines 1-4, characters 0-3:
 4 | end..
 Error: The abbreviation "c" is used with parameter(s) "bool "
        which are incompatible with constraint(s) "int "
-|}]
-[%%expect.type {|
 |}];;
 
 (* Different constraints *)
@@ -195,8 +187,6 @@ Error: The type of this class,
          unit -> object constraint 'a = '_weak1 list ref method f : 'a end",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}];;
 
 (* Abbreviations *)
@@ -216,8 +206,6 @@ Error: This recursive type is not regular.
          "'a d" = "< f : int c >",
          "< f : int c >" contains "int c"
        All uses need to match the definition for the recursive type to be regular.
-|}]
-[%%expect.type {|
 |}];;
 type 'a c = <f : 'a c; g : 'a d>
 and 'a d = <f : 'a c>;;
@@ -241,8 +229,6 @@ Error: The type abbreviation "t" is cyclic:
          "'a t u" contains "'a t",
          "'a t" = "'a t u",
          "'a t u" contains "'a t"
-|}]
-[%%expect.type {|
 |}];; (* fails since 4.04 *)
 type 'a u = 'a
 and 'a t = 'a t u;;
@@ -253,8 +239,6 @@ Line 2, characters 0-17:
 Error: The type abbreviation "t" is cyclic:
          "'a t" = "'a t u",
          "'a t u" = "'a t"
-|}]
-[%%expect.type {|
 |}];;
 type 'a u = 'a;;
 [%%expect.type {|
@@ -269,8 +253,6 @@ Error: The type abbreviation "t" is cyclic:
          "t" = "t u * t u",
          "t u * t u" contains "t u",
          "t u" = "t"
-|}]
-[%%expect.type {|
 |}];;
 
 type t = <x : 'a> as 'a;;
@@ -395,8 +377,6 @@ Line 1, characters 9-13:
 1 | (new c 5 true)#g;;
              ^^^^
   This extra argument is not expected.
-|}]
-[%%expect.type {|
 |}];;
 
 (* #cl when cl is closed *)
@@ -447,8 +427,6 @@ Line 1, characters 30-34:
                                   ^^^^
 Error: The constructor "true" has type "bool"
        but an expression was expected of type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 class c () = object method f = 1 method g = 1 method h = 1 end;;
@@ -690,8 +668,6 @@ Lines 1-4, characters 0-3:
 4 | end..
 Error: The abbreviation "'a matrix" expands to type "< add : 'a matrix -> 'a >"
        but is used with type "< m : 'a array array; .. >"
-|}]
-[%%expect.type {|
 |}];;
 
 class c () = object method m = new c () end;;
@@ -751,8 +727,6 @@ Error: Signature mismatch:
        Type "#c as 'a" = "< m : 'a; .. >" is not compatible with type
          "#c as 'b" = "< m : 'b; .. >"
        Type "'a" is not compatible with type "'b"
-|}]
-[%%expect.type {|
 |}];;
 
 module M = struct type t = int class t () = object end end;;
@@ -762,8 +736,6 @@ Line 1, characters 37-38:
                                          ^
 Error: Multiple definition of the type name "t".
        Names must be unique in a given structure or signature.
-|}]
-[%%expect.type {|
 |}];;
 
 fun x -> (x :> < m : 'a -> 'a > as 'a);;
@@ -778,8 +750,6 @@ Line 1, characters 9-38:
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "int -> bool" is not a subtype of "int -> int"
        Type "bool" is not a subtype of "int"
-|}]
-[%%expect.type {|
 |}];;
 fun x -> (x : int -> bool :> int -> int);;
 [%%expect.error {|
@@ -788,8 +758,6 @@ Line 1, characters 9-40:
              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "int -> bool" is not a subtype of "int -> int"
        Type "bool" is not a subtype of "int"
-|}]
-[%%expect.type {|
 |}];;
 fun x -> (x : < > :> < .. >);;
 [%%expect.type {|
@@ -825,8 +793,6 @@ Line 1, characters 18-19:
                       ^
 Error: This alias is bound to type "'a t" but is used as an instance of type "'a"
        The type variable "'a" occurs inside "'a t"
-|}]
-[%%expect.type {|
 |}];;
 fun (x : 'a t) -> (x : 'a); ();;
 [%%expect.error {|
@@ -835,8 +801,6 @@ Line 1, characters 19-20:
                        ^
 Error: The value "x" has type "'a t" but an expression was expected of type "'a"
        The type variable "'a" occurs inside "'a t"
-|}]
-[%%expect.type {|
 |}];;
 fun ((x : 'a) | (x : 'a t)) -> ();;
 [%%expect.error {|
@@ -845,8 +809,6 @@ Line 1, characters 10-12:
               ^^
 Error: This type "'a t" should be an instance of type "'a"
        The type variable "'a" occurs inside "'a t"
-|}]
-[%%expect.type {|
 |}];;
 fun ((x : 'a) | (x : 'a t)) -> ();;
 [%%expect.error {|
@@ -855,8 +817,6 @@ Line 1, characters 10-12:
               ^^
 Error: This type "'a t" should be an instance of type "'a"
        The type variable "'a" occurs inside "'a t"
-|}]
-[%%expect.type {|
 |}];;
 fun ((x : 'a) | (x : 'a t)) -> ();;
 [%%expect.error {|
@@ -865,8 +825,6 @@ Line 1, characters 10-12:
               ^^
 Error: This type "'a t" should be an instance of type "'a"
        The type variable "'a" occurs inside "'a t"
-|}]
-[%%expect.type {|
 |}];;
 type 'a t = < x : 'a >;;
 [%%expect.type {|
@@ -952,8 +910,6 @@ Line 1, characters 10-37:
 1 | class a = let _ = new b in object end
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of recursive class expression is not allowed
-|}]
-[%%expect.type {|
 |}];;
 
 class a = let _ = new a in object end;;
@@ -962,8 +918,6 @@ Line 1, characters 10-37:
 1 | class a = let _ = new a in object end;;
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of recursive class expression is not allowed
-|}]
-[%%expect.type {|
 |}];;
 
 (* More tests about recursion in class declarations *)
@@ -990,8 +944,6 @@ Line 1, characters 33-34:
 1 | class a = let x() = new a in let y = x() in object end;;
                                      ^
 Warning 26 [unused-var]: unused variable "y".
-|}]
-[%%expect.type {|
 |}];;
 
 class a = object end
@@ -1006,8 +958,6 @@ Line 2, characters 31-32:
 2 | and b = let x() = new a in let y = x() in object end;;
                                    ^
 Warning 26 [unused-var]: unused variable "y".
-|}]
-[%%expect.type {|
 |}];;
 
 class a = object val x = 3 val y = x + 2 end;;
@@ -1017,8 +967,6 @@ Line 1, characters 35-36:
                                        ^
 Error: The instance variable "x" cannot be accessed from the definition of
        another instance variable
-|}]
-[%%expect.type {|
 |}];;
 
 class a = object (self) val x = self#m method m = 3 end;;
@@ -1028,8 +976,6 @@ Line 1, characters 32-36:
                                     ^^^^
 Error: The self variable "self" cannot be accessed from the
        definition of an instance variable
-|}]
-[%%expect.type {|
 |}];;
 
 class a = object method m = 3 end
@@ -1064,8 +1010,6 @@ Line 2, characters 13-58:
 Error: Cannot close type of object literal: "< o : '_weak3; .. > as '_weak2"
        it has been unified with the self type of a class that is not yet
        completely defined.
-|}]
-[%%expect.type {|
 |}];;
 
 class c = object
@@ -1168,8 +1112,6 @@ Error: The class type object ('a) method m : < m : 'a; .. > as 'a end
        The method m has type "< m : 'a; .. > as 'a"
        but is expected to have type "< m : 'b > as 'b"
        Type "'a" is not compatible with type "<  >"
-|}]
-[%%expect.type {|
 |}];;
 
 class c :
@@ -1192,8 +1134,6 @@ Error: The class type
        but is expected to have type
          "'b. (< foo : int; .. > as 'b) -> < foo : int > -> unit"
        Type "'c" is not compatible with type "<  >"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -1232,8 +1172,6 @@ Error: The class type
        but is expected to have type
          "'b. (< m : 'c; x : int; .. > as 'b) -> unit as 'c"
        Type "'a" is not compatible with type "< x : int; .. >"
-|}]
-[%%expect.type {|
 |}];;
 
 let is_empty (x : < >) = ()
@@ -1288,8 +1226,6 @@ Line 1, characters 10-45:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This non-virtual class has virtual methods.
        The following methods are virtual : "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 class type ct = object method virtual foo : int end;;
@@ -1299,8 +1235,6 @@ Line 1, characters 16-51:
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This non-virtual class type has virtual methods.
        The following methods are virtual : "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 let o = object method virtual foo : int end;;
@@ -1310,8 +1244,6 @@ Line 1, characters 8-43:
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This object has virtual methods.
        The following methods are virtual : "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 class c = object(self) initializer self#foo end;;
@@ -1320,8 +1252,6 @@ Line 1, characters 35-39:
 1 | class c = object(self) initializer self#foo end;;
                                        ^^^^
 Error: This expression has no method "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 let o = object(self) initializer self#foo end;;
@@ -1330,8 +1260,6 @@ Line 1, characters 33-37:
 1 | let o = object(self) initializer self#foo end;;
                                      ^^^^
 Error: This expression has no method "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 let has_foo (x : < foo : int; ..>) = ()
@@ -1355,8 +1283,6 @@ Line 1, characters 41-45:
 Error: The value "self" has type "<  >" but an expression was expected of type
          "< foo : int; .. >"
        The first object type has no method "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 class c = object(_ : < foo : int; ..>) end;;
@@ -1366,8 +1292,6 @@ Line 1, characters 10-42:
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This non-virtual class has undeclared virtual methods.
        The following methods were not declared : "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 class type ct = object(< foo : int; ..>) end;;
@@ -1377,8 +1301,6 @@ Line 1, characters 16-44:
                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This non-virtual class type has undeclared virtual methods.
        The following methods were not declared : "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 let o = object(_ : < foo : int; ..>) end;;
@@ -1388,8 +1310,6 @@ Line 1, characters 8-40:
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This object has undeclared virtual methods.
        The following methods were not declared : "foo"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Shadowing/overriding methods in class types *)
@@ -1527,8 +1447,6 @@ Lines 1-3, characters 10-3:
 3 | end.........
 Error: This non-virtual class type has virtual methods.
        The following methods are virtual : "m"
-|}]
-[%%expect.type {|
 |}];;
 
 class virtual c : object
@@ -1572,8 +1490,6 @@ Line 1, characters 10-12:
               ^^
 Error: This non-virtual class has virtual methods.
        The following methods are virtual : "m"
-|}]
-[%%expect.type {|
 |}];;
 
 class virtual c = cv

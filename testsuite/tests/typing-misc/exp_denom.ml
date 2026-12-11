@@ -14,8 +14,6 @@ Line 1, characters 38-41:
 Error: The method call "x#m" has type "float"
        but an expression was expected of type "int"
 |}]
-[%%expect.type {|
-|}]
 
 type r = { f : float }
 
@@ -56,8 +54,6 @@ Line 1, characters 18-23:
 Error: The constructor "`Cons" has type "[> `Cons ]"
        but an expression was expected of type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let v = 0.
 let _ = print_int v
@@ -81,8 +77,6 @@ Line 1, characters 18-20:
 Error: The constant "0." has type "float" but an expression was expected of type
          "int"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = print_int "foo"
 
@@ -92,8 +86,6 @@ Line 1, characters 18-23:
                       ^^^^^
 Error: This constant has type "string" but an expression was expected of type
          "int"
-|}]
-[%%expect.type {|
 |}]
 
 let _ : int = while false do () done
@@ -105,8 +97,6 @@ Line 1, characters 14-36:
 Error: This "while" expression has type "unit"
        but an expression was expected of type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let _ : int = for _ = 1 to 2 do () done
 
@@ -116,6 +106,4 @@ Line 1, characters 14-39:
                   ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This "for" expression has type "unit"
        but an expression was expected of type "int"
-|}]
-[%%expect.type {|
 |}]

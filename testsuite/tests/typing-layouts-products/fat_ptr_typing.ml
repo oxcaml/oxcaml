@@ -37,8 +37,6 @@ Line 1, characters 59-66:
                                                                ^^^^^^^
 Warning 53 [misplaced-attribute]: the "noalloc" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 
 (* Invalid: components swapped. *)
 external bad_swapped :
@@ -55,8 +53,6 @@ Line 2, characters 54-61:
                                                           ^^^^^^^
 Warning 53 [misplaced-attribute]: the "noalloc" attribute cannot appear in this context
 |}]
-[%%expect.type {|
-|}]
 
 (* Invalid: on the result. *)
 external bad_result : unit -> (#(bytes * int64_u)[@fat_ptr]) = "b" "n" [@@noalloc]
@@ -68,8 +64,6 @@ Error: The primitive [b] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 Hint: The "[@fat_ptr]" attribute is not allowed on C stub returns.
 |}]
-[%%expect.type {|
-|}]
 
 (* Invalid: not noalloc. *)
 external bad_alloc : (#(bytes * int64_u)[@fat_ptr]) -> unit = "b" "n"
@@ -78,8 +72,6 @@ Line 1, characters 0-69:
 1 | external bad_alloc : (#(bytes * int64_u)[@fat_ptr]) -> unit = "b" "n"
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The "[@fat_ptr]" attribute may only be used on "[@@noalloc]" primitives.
-|}]
-[%%expect.type {|
 |}]
 
 (* Invalid: no separate native name. *)
@@ -90,8 +82,6 @@ Line 1, characters 0-81:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        when attributes "[@untagged]" or "[@unboxed]" are present.
-|}]
-[%%expect.type {|
 |}]
 
 (* Invalid: combined with another representation attribute. *)
@@ -107,6 +97,4 @@ Line 2, characters 66-73:
 2 |   (#(bytes * int64_u)[@fat_ptr] [@unpacked]) -> unit = "b" "n" [@@noalloc]
                                                                       ^^^^^^^
 Warning 53 [misplaced-attribute]: the "noalloc" attribute cannot appear in this context
-|}]
-[%%expect.type {|
 |}]

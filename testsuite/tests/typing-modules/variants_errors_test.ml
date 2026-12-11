@@ -30,8 +30,6 @@ Error: Signature mismatch:
        is not the same as:
          "Foo of int * int"
        The type "float" is not equal to the type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 module M2 : sig
@@ -61,8 +59,6 @@ Error: Signature mismatch:
        is not the same as:
          "Foo of int * int"
        They have different arities.
-|}]
-[%%expect.type {|
 |}];;
 
 module M3 : sig
@@ -96,8 +92,6 @@ Error: Signature mismatch:
        is not the same as:
          "x : int;"
        The type "float" is not equal to the type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -127,8 +121,6 @@ Error: Signature mismatch:
        is not the same as:
          "Foo of { x : int; y : int; }"
        The second uses inline records and the first doesn't.
-|}]
-[%%expect.type {|
 |}];;
 
 module M5 : sig
@@ -158,8 +150,6 @@ Error: Signature mismatch:
        is not the same as:
          "Foo : int -> int t"
        The second has explicit return type and the first doesn't.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -186,8 +176,6 @@ Error: Signature mismatch:
        is not the same as:
          "A of 'a"
        The type "'b" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -216,8 +204,6 @@ Error: Signature mismatch:
        is not the same as:
          "A of 'a"
        The type "'b" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -259,8 +245,6 @@ Error: Signature mismatch:
          type t = A | B | C | D
        An extra constructor, "Beta", is provided in the first declaration.
 |}]
-[%%expect.type {|
-|}]
 
 
 module Addition : sig
@@ -293,8 +277,6 @@ Error: Signature mismatch:
        is not included in
          type t = A | B | C | D
        A constructor, "C", is missing in the first declaration.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -344,8 +326,6 @@ Error: Signature mismatch:
        5. A constructor, "E", is missing in the first declaration.
        8. An extra constructor, "Phi", is provided in the first declaration.
 |}]
-[%%expect.type {|
-|}]
 
 
 (** Swaps and moves *)
@@ -386,8 +366,6 @@ Error: Signature mismatch:
          type t = A | E | C | D | B
        1. Constructors have different names, "Alpha" and "A".
        2<->5. Constructors "B" and "E" have been swapped.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -435,8 +413,6 @@ Error: Signature mismatch:
        The type "float" is not equal to the type "int"
        3->6. Constructor "C" has been moved from position 3 to 6.
 |}]
-[%%expect.type {|
-|}]
 
 
 module Imperfect_match: sig
@@ -467,8 +443,6 @@ Error: Signature mismatch:
          "B of int"
        The type "float" is not equal to the type "int"
 |}]
-[%%expect.type {|
-|}]
 
 module Very_imperfect_match: sig
   type t = A | B of int
@@ -493,6 +467,4 @@ Error: Signature mismatch:
        3. An extra constructor, "C", is provided in the first declaration.
        4. An extra constructor, "S", is provided in the first declaration.
        5. Constructors have different names, "D" and "B".
-|}]
-[%%expect.type {|
 |}]

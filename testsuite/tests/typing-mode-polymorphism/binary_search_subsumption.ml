@@ -140,5 +140,3 @@ Error: Signature mismatch:
        is not compatible with type "'c -> int option"
        The return mode was expected to be "global" but is "local"
 |}]
-[%%expect.type {|
-|}]

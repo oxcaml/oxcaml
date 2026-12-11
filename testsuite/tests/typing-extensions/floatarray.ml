@@ -44,8 +44,6 @@ Line 1, characters 51-52:
 Error: The value "a" has type "'a array" but an expression was expected of type
          "Float.Array.t" = "floatarray"
 |}]
-[%%expect.type {|
-|}]
 
 type s = floatarray
 type t = s

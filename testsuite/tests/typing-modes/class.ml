@@ -32,8 +32,6 @@ Error: The value "s" is "local"
        but is expected to be "global"
          because it is used in a class (at lines 4-6, characters 16-7).
 |}]
-[%%expect.type {|
-|}]
 
 (* class can refer to external unique things, but only as aliased. *)
 let foo () =
@@ -51,8 +49,6 @@ Error: This value is "aliased"
          because it is used in a class (at lines 4-6, characters 16-7).
        However, the highlighted expression is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 (* instance variables need to be defined as legacy *)
 class cla = object
@@ -63,8 +59,6 @@ Line 2, characters 12-33:
 2 |     val x = ("world" : _ @ local)
                 ^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* instance variables are available as legacy to methods *)
@@ -79,8 +73,6 @@ Line 4, characters 30-31:
                                   ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 (* values written to instance variables need to be legacy *)
 class cla = object
@@ -93,8 +85,6 @@ Line 4, characters 22-43:
 4 |     method foo = x <- ("world" : _ @ local)
                           ^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 class cla = object
@@ -144,8 +134,6 @@ Line 2, characters 26-29:
                               ^^^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 (* methods are available as legacy *)
 let u =
@@ -161,8 +149,6 @@ Line 2, characters 8-11:
 2 |     let obj = new cla in
             ^^^
 Warning 26 [unused-var]: unused variable "obj".
-|}]
-[%%expect.type {|
 |}]
 
 (* for methods, arguments can be of any modes *)
@@ -184,8 +170,6 @@ Line 4, characters 10-11:
               ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 
 (* Closing over classes affects closure's mode *)
@@ -200,8 +184,6 @@ Error: This value is "nonportable"
          because it closes over the class "cla" at line 2, characters 21-24
          which is "nonportable" because classes are always at the legacy modes.
        However, the highlighted expression is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 module type SC = sig
@@ -232,8 +214,6 @@ Line 3, characters 17-20:
                      ^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
     let x = object end in
@@ -243,8 +223,6 @@ Line 3, characters 17-18:
 3 |     portable_use x
                      ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 class cla = object
@@ -257,6 +235,4 @@ Line 4, characters 21-22:
 4 |         portable_use o
                          ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]

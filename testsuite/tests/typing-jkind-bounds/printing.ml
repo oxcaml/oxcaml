@@ -19,8 +19,6 @@ Error: The layout of type "t" is value non_float
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : immutable_data = A of 'a
 [%%expect.error {|
@@ -32,8 +30,6 @@ Error: The kind of type "t" is immutable_data with 'a
        But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a, 'b) t : immutable_data with 'a = { a : 'a; b : 'b }
 [%%expect.error {|
@@ -44,8 +40,6 @@ Error: The kind of type "t" is immutable_data with 'a with 'b
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of immutable_data with 'a
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t : immutable_data = Foo of 'a @@ portable
@@ -65,8 +59,6 @@ Error: The kind of type "t" is immutable_data with 'a @@ portable
          yielding: mod unyielding with 'a ≰ mod unyielding
          statefulness: mod stateless with 'a ≰ mod stateless
          visibility: mod immutable with 'a ≰ mod immutable
-|}]
-[%%expect.type {|
 |}]
 
 type 'a shared_direct : value mod shared with 'a
@@ -122,8 +114,6 @@ Error: Signature mismatch:
          type t : immutable_data
        They have different arities.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data
@@ -156,8 +146,6 @@ Error: Signature mismatch:
          statefulness: mod stateless with 'a ≰ mod stateless
          visibility: mod immutable with 'a ≰ mod immutable
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type a
@@ -189,8 +177,6 @@ Error: Signature mismatch:
 
        The first mode-crosses less than the second along:
          portability: mod portable with a ≰ mod portable
-|}]
-[%%expect.type {|
 |}]
 
 type a
@@ -274,8 +260,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod portable
          because of the definition of t at line 2, characters 2-29.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : value mod portable with 'a
@@ -301,8 +285,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of
            value mod portable with 'a
          because of the definition of t at line 2, characters 2-40.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -330,8 +312,6 @@ Error: Signature mismatch:
            value mod portable contended with 'a
          because of the definition of t at line 2, characters 2-50.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : value mod portable with 'a @@ portable
@@ -356,8 +336,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-40.
        But the kind of the first must be a subkind of value mod portable
          because of the definition of t at line 2, characters 2-52.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -390,8 +368,6 @@ Error: Signature mismatch:
          forkable: mod forkable with 'a ≰ mod forkable
          yielding: mod unyielding with 'a ≰ mod unyielding
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : value mod portable with 'a @@ portable
@@ -416,8 +392,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-60.
        But the kind of the first must be a subkind of value mod portable
          because of the definition of t at line 2, characters 2-52.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t_mutable : mutable_data with 'a
@@ -477,6 +451,4 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended with 'a
          visibility: mod read_write ≰ mod immutable with 'a
-|}]
-[%%expect.type {|
 |}]

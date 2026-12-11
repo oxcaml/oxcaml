@@ -41,8 +41,6 @@ Error: This expression has type "x:'a * 'b"
        The first tuple element is labeled "x",
        but an unlabeled element was expected
 |}]
-[%%expect.type {|
-|}]
 
 let (x : x:string * int) = ~x:1, 2
 [%%expect.error {|
@@ -51,8 +49,6 @@ Line 1, characters 30-31:
                                   ^
 Error: The constant "1" has type "int" but an expression was expected of type
          "string"
-|}]
-[%%expect.type {|
 |}]
 
 let (x : int * y:int) = ~x:1, 2
@@ -64,8 +60,6 @@ Error: This expression has type "x:'a * 'b"
        but an expression was expected of type "int * y:int"
        The first tuple element is labeled "x",
        but an unlabeled element was expected
-|}]
-[%%expect.type {|
 |}]
 
 (* Happy case *)
@@ -92,8 +86,6 @@ Error: This expression has type "a:string * int * c:'a"
        The first tuple element is labeled "c",
        but an unlabeled element was expected
 |}]
-[%%expect.type {|
-|}]
 
 (* Missing labeled component *)
 let foo b = if b then
@@ -106,8 +98,6 @@ Line 4, characters 3-24:
        ^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "a:'a * 'b * c:'c"
        but an expression was expected of type "a:string * int"
-|}]
-[%%expect.type {|
 |}]
 
 (* Wrong label *)
@@ -123,8 +113,6 @@ Error: This expression has type "a:string * int * c:'a"
        but an expression was expected of type "a:string * int * b:string"
        Labels "c" and "b" do not match
 |}]
-[%%expect.type {|
-|}]
 
 (* Repeated labels *)
 type t = x:int * bool * x:int
@@ -134,8 +122,6 @@ Line 1, characters 9-29:
              ^^^^^^^^^^^^^^^^^^^^
 Error: This tuple type has two labels named "x"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = 1, ~x:2, 3, ~x:4
 [%%expect.error {|
@@ -144,8 +130,6 @@ Line 1, characters 8-24:
             ^^^^^^^^^^^^^^^^
 Error: This tuple expression has two labels named "x"
 |}]
-[%%expect.type {|
-|}]
 
 let f (a, ~x, b, ~x:c) = ()
 [%%expect.error {|
@@ -153,8 +137,6 @@ Line 1, characters 6-22:
 1 | let f (a, ~x, b, ~x:c) = ()
           ^^^^^^^^^^^^^^^^
 Error: This tuple pattern has two labels named "x"
-|}]
-[%%expect.type {|
 |}]
 
 (* Types in function argument/return *)
@@ -185,8 +167,6 @@ Error: This expression has type "y:'a * x:'b"
        but an expression was expected of type "x:int * y:int"
        Labels "y" and "x" do not match
 |}]
-[%%expect.type {|
-|}]
 
 (* Mutually-recursive definitions *)
 let rec a = 1, ~lbl:b
@@ -198,8 +178,6 @@ Line 2, characters 16-17:
 Error: The value "a" has type "int * lbl:(int * lbl:'a)"
        but an expression was expected of type "'a"
        The type variable "'a" occurs inside "int * lbl:(int * lbl:'a)"
-|}]
-[%%expect.type {|
 |}]
 
 let rec l = ~lbl: 5, ~lbl2: 10 :: l
@@ -261,8 +239,6 @@ Line 1, characters 10-11:
 1 | let z = ~(x:string), ~y:"baz";;
               ^
 Error: The value "x" has type "int" but an expression was expected of type "string"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Take a [a:'a * b:'a] and an int, and returns a
@@ -300,8 +276,6 @@ Line 1, characters 30-42:
 Error: This expression has type "lbl:'a * 'b"
        but an expression was expected of type "string * a:int * int"
 |}]
-[%%expect.type {|
-|}]
 
 (* Well-typed *)
 let x: string * a:int * int = "hi", ~a:1, 2
@@ -330,8 +304,6 @@ Line 1, characters 22-30:
 Error: Unbound type constructor "bad_type"
 Hint:              Did you mean "bad_t"?
 |}]
-[%%expect.type {|
-|}]
 
 type tx = { x : foo:int * bar:int }
 type tx_unlabeled = { x : int * int }
@@ -351,8 +323,6 @@ Error: This expression has type "foo:'a * bar:'b"
        The first tuple element is labeled "foo",
        but an unlabeled element was expected
 |}]
-[%%expect.type {|
-|}]
 
 let _ : tx = { x = ~foo:1, ~bar:2 }
 [%%expect.type {|
@@ -368,8 +338,6 @@ Error: This expression has type "'a * bar:'b"
        but an expression was expected of type "foo:int * bar:int"
        A label "foo" was expected
 |}]
-[%%expect.type {|
-|}]
 
 let _ : tx = { x = ~foo:1, 2}
 [%%expect.error {|
@@ -380,8 +348,6 @@ Error: This expression has type "foo:int * 'a"
        but an expression was expected of type "foo:int * bar:int"
        A label "bar" was expected
 |}]
-[%%expect.type {|
-|}]
 
 let _ : tx = { x = 1, 2}
 [%%expect.error {|
@@ -391,8 +357,6 @@ Line 1, characters 19-23:
 Error: This expression has type "'a * 'b"
        but an expression was expected of type "foo:int * bar:int"
        A label "foo" was expected
-|}]
-[%%expect.type {|
 |}]
 
 let _ = { x = 1, 2 }
@@ -527,8 +491,6 @@ Error: Signature mismatch:
          type t = y:int * int
        The type "x:int * int" is not equal to the type "y:int * int"
 |}]
-[%%expect.type {|
-|}]
 
 module Int_int : sig
    type t = int * int
@@ -547,8 +509,6 @@ Error: Signature mismatch:
        is not included in
          type t = int * int
        The type "x:int * int" is not equal to the type "int * int"
-|}]
-[%%expect.type {|
 |}]
 
 (* Recursive modules *)

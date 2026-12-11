@@ -101,5 +101,3 @@ Error: Signature mismatch:
          "t" = "[ `A of int | `B of [ `BA | `BB of unit list ] | `C of unit ]"
        Types for tag "`BB" are incompatible
 |}]
-[%%expect.type {|
-|}]

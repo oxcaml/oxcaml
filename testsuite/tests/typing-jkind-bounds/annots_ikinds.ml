@@ -163,8 +163,6 @@ Line 1, characters 26-31:
                               ^^^^^
 Error: The locality axis has already been specified.
 |}]
-[%%expect.type {|
-|}]
 
 type t5 : float64 mod global global
 [%%expect.error {|
@@ -172,8 +170,6 @@ Line 1, characters 29-35:
 1 | type t5 : float64 mod global global
                                  ^^^^^^
 Error: The locality axis has already been specified.
-|}]
-[%%expect.type {|
 |}]
 
 type t6 : bits32 mod local global
@@ -183,8 +179,6 @@ Line 1, characters 27-33:
                                ^^^^^^
 Error: The locality axis has already been specified.
 |}]
-[%%expect.type {|
-|}]
 
 type t7 : bits64 mod global local
 [%%expect.error {|
@@ -192,8 +186,6 @@ Line 1, characters 28-33:
 1 | type t7 : bits64 mod global local
                                 ^^^^^
 Error: The locality axis has already been specified.
-|}]
-[%%expect.type {|
 |}]
 
 type t8 : value mod local many aliased contended nonportable external64 local
@@ -203,8 +195,6 @@ Line 1, characters 72-77:
                                                                             ^^^^^
 Error: The locality axis has already been specified.
 |}]
-[%%expect.type {|
-|}]
 
 type t9 : value mod once many
 [%%expect.error {|
@@ -212,8 +202,6 @@ Line 1, characters 25-29:
 1 | type t9 : value mod once many
                              ^^^^
 Error: The linearity axis has already been specified.
-|}]
-[%%expect.type {|
 |}]
 
 type t10 : value mod contended uncontended
@@ -223,8 +211,6 @@ Line 1, characters 31-42:
                                    ^^^^^^^^^^^
 Error: The contention axis has already been specified.
 |}]
-[%%expect.type {|
-|}]
 
 type t11 : value mod portable nonportable
 [%%expect.error {|
@@ -233,8 +219,6 @@ Line 1, characters 30-41:
                                   ^^^^^^^^^^^
 Error: The portability axis has already been specified.
 |}]
-[%%expect.type {|
-|}]
 
 type t12 : value mod external64 external_
 [%%expect.error {|
@@ -242,8 +226,6 @@ Line 1, characters 32-41:
 1 | type t12 : value mod external64 external_
                                     ^^^^^^^^^
 Error: The externality axis has already been specified.
-|}]
-[%%expect.type {|
 |}]
 
 type t13 : value mod maybe_null non_null
@@ -258,8 +240,6 @@ Line 1, characters 28-35:
                                 ^^^^^^^
 Error: The uniqueness axis has already been specified.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod foo
 [%%expect.error {|
@@ -267,8 +247,6 @@ Line 1, characters 19-22:
 1 | type t : value mod foo
                        ^^^
 Error: Unrecognized modifier foo.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod global unique bar
@@ -278,8 +256,6 @@ Line 1, characters 33-36:
                                      ^^^
 Error: Unrecognized modifier bar.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod foobar aliased many
 [%%expect.error {|
@@ -288,8 +264,6 @@ Line 1, characters 19-25:
                        ^^^^^^
 Error: Unrecognized modifier foobar.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod non_null external_ fizzbuzz global
 [%%expect.error {|
@@ -297,8 +271,6 @@ Line 1, characters 38-46:
 1 | type t : value mod non_null external_ fizzbuzz global
                                           ^^^^^^^^
 Error: Unrecognized modifier fizzbuzz.
-|}]
-[%%expect.type {|
 |}]
 
 (***************************************)
@@ -329,8 +301,6 @@ Error: This alias is bound to type "int" but is used as an instance of type
          because of the annotation on the type variable 'a.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 let x : (int as ('a : immediate)) list as ('b : value) = [3;4;5]
 ;;
@@ -354,8 +324,6 @@ Error: This alias is bound to type "int list"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts: error message could be phrased better *)
 
 let x : int list as ('a : value mod global) = [3;4;5]
@@ -369,8 +337,6 @@ Error: This alias is bound to type "int list"
          because it's a boxed variant type.
        But the kind of int list must be a subkind of value mod global
          because of the annotation on the type variable 'a.
-|}]
-[%%expect.type {|
 |}]
 
 (****************************************)
@@ -504,8 +470,6 @@ Error: This type "string" should be an instance of type "('a : immediate)"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 type t = string t2_global
 ;;
@@ -518,8 +482,6 @@ Error: This type "string" should be an instance of type "('a : value mod global)
          because it is the primitive type string.
        But the kind of string must be a subkind of value mod global
          because of the definition of t2_global at line 8, characters 0-38.
-|}]
-[%%expect.type {|
 |}]
 
 type u : word mod aliased many external_
@@ -576,8 +538,6 @@ Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
          because of the definition of t2_imm at line 1, characters 0-28.
 |}]
-[%%expect.type {|
-|}]
 
 let f : ('a : value). 'a t2_global -> 'a t2_global = fun x -> x
 ;;
@@ -588,8 +548,6 @@ Line 1, characters 8-50:
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind value mod global
          because of the definition of t2_global at line 8, characters 0-38.
-|}]
-[%%expect.type {|
 |}]
 
 let f :
@@ -697,8 +655,6 @@ Error: This definition has type "'b -> 'b" which is less general than
        But the layout of 'a must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts v2.9: This error message is not great. Check later if layout history
    is able to improve it. *)
 
@@ -763,8 +719,6 @@ Error: This constant has type "string" but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 let f { fieldg } = fieldg "hello"
 ;;
@@ -778,8 +732,6 @@ Error: This constant has type "string" but an expression was expected of type
          because it is the primitive type string.
        But the kind of string must be a subkind of value mod global
          because of the definition of rg at line 1, characters 0-56.
-|}]
-[%%expect.type {|
 |}]
 
 let f { fieldc } = fieldc "hello"
@@ -796,8 +748,6 @@ Error: This constant has type "string" but an expression was expected of type
          because of the definition of rc at line 1, characters 0-71.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 let r = { field = fun x -> x }
@@ -853,8 +803,6 @@ Error: This field value has type "'b -> 'b" which is less general than
          because of the definition of r_value at line 1, characters 0-39.
        But the kind of 'a must be a subkind of value mod global
          because of the annotation on the abstract type declaration for a.
-|}]
-[%%expect.type {|
 |}]
 (* CR layouts v1.5: that's a pretty awful error message *)
 
@@ -969,8 +917,6 @@ Error: This pattern matches values of type "a"
        But the layout of a must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 (****************************************)
 (* Test 6: abstract universal variables *)
@@ -1017,8 +963,6 @@ Error: Function arguments and returns must be representable.
        But the layout of a must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 (**************************************************)
 (* Test 7: Defaulting universal variable to value *)
@@ -1035,8 +979,6 @@ Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind immediate
          because of the definition of t2_imm at line 1, characters 0-28.
 |}]
-[%%expect.type {|
-|}]
 
 let f : 'a. 'a t2_imm -> 'a t2_imm = fun x -> x
 
@@ -1047,8 +989,6 @@ Line 1, characters 8-34:
 Error: The universal type variable 'a was defaulted to have kind value.
        But it was inferred to have kind immediate
          because of the definition of t2_imm at line 1, characters 0-28.
-|}]
-[%%expect.type {|
 |}]
 
 (********************************************)
@@ -1074,8 +1014,6 @@ Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind immediate
          because of the definition of t2_imm at line 1, characters 0-28.
 |}]
-[%%expect.type {|
-|}]
 
 module type S = sig
   val f : ('a : value). 'a t2_global -> 'a t2_global
@@ -1088,8 +1026,6 @@ Line 2, characters 10-52:
 Error: The universal type variable 'a was declared to have kind value.
        But it was inferred to have kind value mod global
          because of the definition of t2_global at line 8, characters 0-38.
-|}]
-[%%expect.type {|
 |}]
 
 module type S = sig
@@ -1106,8 +1042,6 @@ Error: This type "('a : value)" should be an instance of type
          because of the annotation on the universal variable 'a.
        But the layout of 'a must overlap with word
          because of the definition of t2_complex at line 10, characters 0-54.
-|}]
-[%%expect.type {|
 |}]
 
 module type S = sig
@@ -1208,8 +1142,6 @@ Error: This constant has type "string" but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 let f (x : ('a : value mod global). 'a -> 'a) = x "string"
 
@@ -1223,8 +1155,6 @@ Error: This constant has type "string" but an expression was expected of type
          because it is the primitive type string.
        But the kind of string must be a subkind of value mod global
          because of the annotation on the universal variable 'a.
-|}]
-[%%expect.type {|
 |}]
 
 (**************************************)
@@ -1255,8 +1185,6 @@ Line 1, characters 0-38:
 Error: This type definition does not satisfy its kind annotation
          value mod global,
        because boxed records are not mod global.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod portable = { x : float }
@@ -1296,8 +1224,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed records are not mod global
        - t_value is not mod global
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod aliased = { x : t_value }
 [%%expect.error {|
@@ -1310,8 +1236,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed records are not mod aliased
        - t_value is not mod aliased
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod many = { x : t_value }
 [%%expect.error {|
@@ -1321,8 +1245,6 @@ Line 1, characters 0-41:
 Error: This type definition does not satisfy its kind annotation
          value mod many,
        because t_value is not mod many.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod portable = { x : t_value }
@@ -1334,8 +1256,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod portable,
        because t_value is not mod portable.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod contended = { x : t_value }
 [%%expect.error {|
@@ -1345,8 +1265,6 @@ Line 1, characters 0-46:
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because t_value is not mod contended.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod shareable = { x : t_value }
@@ -1358,8 +1276,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod shareable,
        because t_value is not mod shareable.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod shared = { x : t_value }
 [%%expect.error {|
@@ -1369,8 +1285,6 @@ Line 1, characters 0-43:
 Error: This type definition does not satisfy its kind annotation
          value mod shared,
        because t_value is not mod shared.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod reading = { x : t_value }
@@ -1382,8 +1296,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod reading,
        because t_value is not mod reading.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod read = { x : t_value }
 [%%expect.error {|
@@ -1393,8 +1305,6 @@ Line 1, characters 0-41:
 Error: This type definition does not satisfy its kind annotation
          value mod read,
        because t_value is not mod read.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod read corrupted = { x : t_value }
@@ -1406,8 +1316,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod read corrupted,
        because t_value is not mod read corrupted.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod immutable corrupted = { x : t_value }
 [%%expect.error {|
@@ -1417,8 +1325,6 @@ Line 1, characters 0-56:
 Error: This type definition does not satisfy its kind annotation
          value mod immutable corrupted,
        because t_value is not mod immutable corrupted.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod external_ = { x : t_value }
@@ -1431,8 +1337,6 @@ Error: This type definition does not satisfy its kind annotation
        because
        - boxed records are not mod external_
        - t_value is not mod external_
-|}]
-[%%expect.type {|
 |}]
 
 (***************************************)
@@ -1458,8 +1362,6 @@ Line 1, characters 0-38:
 Error: This type definition does not satisfy its kind annotation
          value mod global,
        because boxed variants are not mod global.
-|}]
-[%%expect.type {|
 |}]
 
 type t : any mod portable = Foo of float
@@ -1520,8 +1422,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed variants are not mod global
        - t_value is not mod global
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod aliased = Foo of t_value
 [%%expect.error {|
@@ -1534,8 +1434,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed variants are not mod aliased
        - t_value is not mod aliased
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod many = Foo of t_value
 [%%expect.error {|
@@ -1545,8 +1443,6 @@ Line 1, characters 0-40:
 Error: This type definition does not satisfy its kind annotation
          value mod many,
        because t_value is not mod many.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod portable = Foo of t_value
@@ -1558,8 +1454,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod portable,
        because t_value is not mod portable.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod contended = Foo of t_value
 [%%expect.error {|
@@ -1569,8 +1463,6 @@ Line 1, characters 0-45:
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because t_value is not mod contended.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod external_ = Foo of t_value
@@ -1583,8 +1475,6 @@ Error: This type definition does not satisfy its kind annotation
        because
        - boxed variants are not mod external_
        - t_value is not mod external_
-|}]
-[%%expect.type {|
 |}]
 
 (***************************************)
@@ -1944,8 +1834,6 @@ Error: This definition has type "'b -> 'b" which is less general than
        But the layout of 'a must be a sublayout of value non_pointer
          because of the definition of f_imm at line 1, characters 4-9.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 type (_ : value) g =

@@ -34,8 +34,6 @@ Error: Signature mismatch:
          type t = int * string
        The type "A.t" is not equal to the type "int * string"
 |}]
-[%%expect.type {|
-|}]
 
 module rec B : sig
   type 'a t = 'a
@@ -67,8 +65,6 @@ Error: Signature mismatch:
        is not included in
          type 'a t = 'a
        The type "'a B.t" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 module rec C : sig
@@ -101,8 +97,6 @@ Error: Signature mismatch:
        is not included in
          type 'a t = { x : 'a; }
        The first is a variant, but the second is a record.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -136,8 +130,6 @@ Error: Signature mismatch:
        is not included in
          type 'a t = int
        The type "'a D.t" is not equal to the type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 module rec E : sig
@@ -171,8 +163,6 @@ Error: Signature mismatch:
          type 'a t = 'a constraint 'a = [> `Foo ]
        Their parameters differ:
        The type "'a" is not equal to the type "[> `Foo ]"
-|}]
-[%%expect.type {|
 |}];;
 
 module rec E2 : sig
@@ -205,8 +195,6 @@ Error: Signature mismatch:
        is not included in
          type 'a t = [ `Foo ]
        The type "'a E2.t" is not equal to the type "[ `Foo ]"
-|}]
-[%%expect.type {|
 |}];;
 
 module rec E3 : sig
@@ -240,8 +228,6 @@ Error: Signature mismatch:
          type 'a t = 'a constraint 'a = [< `Foo ]
        Their parameters differ:
        The type "'a" is not equal to the type "[< `Foo ]"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -280,6 +266,4 @@ Error: Signature mismatch:
        is not the same as:
          "Foo of 'a"
        The type "'b" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}];;

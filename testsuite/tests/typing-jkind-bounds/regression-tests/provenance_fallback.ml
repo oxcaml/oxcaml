@@ -17,8 +17,6 @@ Error: The kind of type "t" is mutable_data
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = { mutable x : int; y : int }
 [%%expect.error {|
@@ -29,8 +27,6 @@ Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod dynamic = { x : int }
@@ -43,8 +39,6 @@ Error: The kind of type "t" is immutable_data
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = #{ x : int }
 [%%expect.error {|
@@ -55,8 +49,6 @@ Error: The kind of type "t" is immediate
          because it is an unboxed record.
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod dynamic = A of int
@@ -69,8 +61,6 @@ Error: The kind of type "t" is immutable_data
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = A of { x : int }
 [%%expect.error {|
@@ -81,8 +71,6 @@ Error: The kind of type "t" is immutable_data
          because it's a boxed variant type.
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod dynamic = A of { mutable x : int }
@@ -95,8 +83,6 @@ Error: The kind of type "t" is mutable_data
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod contended = { mutable x : int; y : int }
 [%%expect.error {|
@@ -107,8 +93,6 @@ Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of value mod contended
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 (* Each base value has its own wording; these all pick [immediate]. *)
@@ -123,8 +107,6 @@ Error: The kind of type "t" is immediate
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = A of int [@@unboxed]
 [%%expect.error {|
@@ -136,8 +118,6 @@ Error: The kind of type "t" is immediate
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = A | B
 [%%expect.error {|
@@ -148,8 +128,6 @@ Error: The kind of type "t" is immediate
          because it's an enumeration variant type (all constructors are constant).
        But the kind of type "t" must be a subkind of value mod dynamic
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 type void_t : void
@@ -180,8 +158,6 @@ Error: The kind of type "int * int" is immutable_data
        But the kind of type "int * int" must be a subkind of value mod dynamic
          because of the definition of t at line 1, characters 0-38.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod contended = int ref
 [%%expect.error {|
@@ -191,8 +167,6 @@ Line 1, characters 0-38:
 Error: The kind of type "int ref" is mutable_data.
        But the kind of type "int ref" must be a subkind of value mod contended
          because of the definition of t at line 1, characters 0-38.
-|}]
-[%%expect.type {|
 |}]
 
 (* A with-bounds annotation takes the ikind route. *)
@@ -210,6 +184,4 @@ Error: The kind of type "'a ref" is
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended with 'a
          visibility: mod read_write ≰ mod immutable with 'a
-|}]
-[%%expect.type {|
 |}]

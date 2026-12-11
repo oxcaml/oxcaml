@@ -77,8 +77,6 @@ Line 2, characters 13-30:
 2 |   type t = { x : int [@atomic] }
                  ^^^^^^^^^^^^^^^^^
 Error: The label "x" must be mutable to be declared atomic.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -92,8 +90,6 @@ Line 3, characters 12-27:
 3 |   let f t = [%atomic.loc t]
                 ^^^^^^^^^^^^^^^
 Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -107,8 +103,6 @@ Line 3, characters 12-29:
 3 |   let f t = [%atomic.loc t.x]
                 ^^^^^^^^^^^^^^^^^
 Error: The record field "x" is not atomic
-|}]
-[%%expect.type {|
 |}];;
 
 (* Check module interface checking: it is not allowed to remove or add
@@ -139,8 +133,6 @@ Error: Signature mismatch:
        is not the same as:
          "mutable x : int [@atomic];"
        The second is atomic and the first is not.
-|}]
-[%%expect.type {|
 |}];;
 
 module Wrong2 = (struct
@@ -168,8 +160,6 @@ Error: Signature mismatch:
        is not the same as:
          "mutable x : int;"
        The first is atomic and the second is not.
-|}]
-[%%expect.type {|
 |}];;
 
 module Ok = (struct
@@ -290,8 +280,6 @@ val wrong_loc : int64_u t -> int atomic_loc
 
 (* Using an atomic field of a record with variable representation *)
 type ('a : any) t' = { a : 'a; mutable f: int [@atomic]}
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type ('a : any) t' = { a : 'a; mutable f : int [@atomic]; }
 |}];;
@@ -558,8 +546,6 @@ Error: Atomic fields (here "y") are forbidden in patterns,
        will happen during pattern matching: the field may be read
        zero, one or several times depending on the patterns around it.
 |}]
-[%%expect.type {|
-|}]
 
 (* ... except for wildcards, to allow exhaustive record patterns. *)
 module Pattern_matching_wildcard = struct
@@ -604,8 +590,6 @@ Error: Functional updates that implicitly read atomic fields (here "y")
        are forbidden. Hint: if you intend to copy the value
        of an atomic field, do so explicitly: "{ t with y = t.y }"
 |}]
-[%%expect.type {|
-|}]
 
 (* Updates that overwrite all of the old record's atomic fields are allowed. *)
 
@@ -649,8 +633,6 @@ Line 4, characters 22-23:
 Error: Functional updates that implicitly read atomic fields (here "z")
        are forbidden. Hint: if you intend to copy the value
        of an atomic field, do so explicitly: "{ t with z = t.z }"
-|}]
-[%%expect.type {|
 |}]
 
 module Functional_update_multi_ok = struct
@@ -794,8 +776,6 @@ Line 3, characters 4-45:
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
-[%%expect.type {|
-|}]
 
 module Non_value_atomic_rec = struct
   type t = {
@@ -813,8 +793,6 @@ Line 3, characters 4-31:
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
-[%%expect.type {|
-|}]
 
 module Non_value_atomic_single_float64 = struct
 type t = { mutable f : float# [@atomic] }
@@ -825,8 +803,6 @@ Line 2, characters 11-39:
 2 | type t = { mutable f : float# [@atomic] }
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
-|}]
-[%%expect.type {|
 |}]
 
 module Non_value_atomic_single_bits32 = struct
@@ -839,8 +815,6 @@ Line 2, characters 13-42:
                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
 |}]
-[%%expect.type {|
-|}]
 
 module Inline_record_non_value_atomic = struct
   type t = A of { mutable f : float# [@atomic] }
@@ -851,8 +825,6 @@ Line 2, characters 18-46:
 2 |   type t = A of { mutable f : float# [@atomic] }
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Atomic record fields must have layout value.
-|}]
-[%%expect.type {|
 |}]
 
 module Atomic_float_with_float_hash = struct

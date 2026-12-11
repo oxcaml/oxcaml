@@ -43,8 +43,6 @@ val v : 'a t
 |}]
 
 type 'a t' : immutable_data = { f : 'b. 'b t' }
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type 'a t' = { f : 'b. 'b t'; }
 |}]

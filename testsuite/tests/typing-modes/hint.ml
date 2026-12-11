@@ -33,8 +33,6 @@ Line 9, characters 9-12:
              ^^^
 Warning 26 [unused-var]: unused variable "baz".
 |}]
-[%%expect.type {|
-|}]
 
 
 module M = struct
@@ -56,8 +54,6 @@ Error: The value "bar" is "nonportable"
        However, the value "bar" highlighted is expected to be "portable"
          because it is used inside the function at line 6, characters 25-47
          which is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -100,6 +96,4 @@ Error: Signature mismatch:
          because it contains a usage (of the value "x" at line 6, characters 17-18)
          which is expected to be "uncontended".
        However, the second is "portable".
-|}]
-[%%expect.type {|
 |}]

@@ -47,8 +47,6 @@ Line 14, characters 12-13:
 Error: The value "a" has type "a" but an expression was expected of type "'a"
        The type constructor "a" would escape its scope
 |}]
-[%%expect.type {|
-|}]
 
 (* Include functor version *)
 let r (type a) =
@@ -80,6 +78,4 @@ Line 1, characters 4-5:
 Error: The type of this expression, "'_a option ref",
        contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}]

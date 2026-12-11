@@ -28,8 +28,6 @@ Error: Constructor arguments being projected must be representable.
        But the layout of a must be representable
          because it's the type of a constructor argument being projected.
 |}]
-[%%expect.type {|
-|}]
 
 let to_option (t : int t) = match t with Yeah a -> Some a | Nope -> None
 [%%expect.type {|
@@ -209,8 +207,6 @@ Error: Signature mismatch:
        The first has a fixed representation and the second doesn't.
        Hint: Is there a type that has a representable layout in the first
          but has layout any in the second?
-|}]
-[%%expect.type {|
 |}]
 
 

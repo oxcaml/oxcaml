@@ -119,8 +119,6 @@ Error: This type "int or_null" should be an instance of type
            value_maybe_separable
          because the type argument of or_null has layout value.
 |}]
-[%%expect.type {|
-|}]
 
 let should_fail = This (This 5)
 
@@ -135,8 +133,6 @@ Error: This constructor has type "'a t" = "'a or_null"
        But the layout of 'a t must be a sublayout of value
          because of the definition of t at line 1, characters 0-69.
 |}]
-[%%expect.type {|
-|}]
 
 let should_also_fail = This Null
 
@@ -150,8 +146,6 @@ Error: The constructor "Null" has type "'a t" = "'a or_null"
          because it is the primitive type or_null.
        But the layout of 'a t must be a sublayout of value
          because of the definition of t at line 1, characters 0-69.
-|}]
-[%%expect.type {|
 |}]
 
 let mk' n = `Foo (This n)
@@ -226,8 +220,6 @@ Error: The constant "5." has type "float" but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 type should_work = string or_null array
 
@@ -247,8 +239,6 @@ Error: This type "float or_null" should be an instance of type
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
          because it's the type argument to the array type.
-|}]
-[%%expect.type {|
 |}]
 
 let null_list = [ Null; This 5 ]
@@ -287,8 +277,6 @@ Error: The constant "5." has type "float" but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 type should_work = exn or_null array
 
@@ -309,8 +297,6 @@ Error: This type "float or_null" should be an instance of type
        But the layout of float or_null must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
-[%%expect.type {|
-|}]
 
 (* CR layouts v3: object fields should accept null, but it's low priority. *)
 type object_with_null = < x : int or_null; .. >
@@ -324,8 +310,6 @@ Error: Object field types must have layout value.
          because it is the primitive type or_null.
        But the layout of "int or_null" must be a sublayout of value
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts v3: instance variables should accept null, but it's low priority. *)
@@ -343,8 +327,6 @@ Error: Variables bound in a class must have layout value.
          because it is the primitive type or_null.
        But the layout of x must be a sublayout of value
          because it's the type of a class field.
-|}]
-[%%expect.type {|
 |}]
 
 (* [or_null] in unboxed types *)
@@ -410,8 +392,6 @@ Error: This type "'a or_null" should be an instance of type "('b : value)"
          because it instantiates an unannotated type parameter of fail,
          chosen to have layout value.
 |}]
-[%%expect.type {|
-|}]
 
 type (_, _ : value_or_null) gadt = Gadt : 'a or_null -> ('a, 'a or_null) gadt [@@unboxed]
 
@@ -451,8 +431,6 @@ Error: This expression has type "unboxed_rec"
        But the layout of unboxed_rec must be a sublayout of value
          because of the definition of t at line 1, characters 0-69.
 |}]
-[%%expect.type {|
-|}]
 
 let should_fail_unboxed_var = This (Wrap Null)
 
@@ -467,8 +445,6 @@ Error: This constructor has type "unboxed_var"
        But the layout of unboxed_var must be a sublayout of value
          because of the definition of t at line 1, characters 0-69.
 |}]
-[%%expect.type {|
-|}]
 
 let should_fail_unboxed_gadt = This (Gadt Null)
 
@@ -482,8 +458,6 @@ Error: This constructor has type "('a, 'a or_null) gadt"
          because of the definition of gadt at line 1, characters 0-89.
        But the layout of ('a, 'a or_null) gadt must be a sublayout of value
          because of the definition of t at line 1, characters 0-69.
-|}]
-[%%expect.type {|
 |}]
 
 type t : immediate_or_null & immediate = #(int or_null * int)
@@ -503,8 +477,6 @@ Error: The layout of type "#(int or_null * int)" is
            value non_pointer & value non_pointer
          because of the definition of bad at line 1, characters 0-55.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig

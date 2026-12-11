@@ -300,8 +300,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of bits8 addressable
          because of the definition of t at line 2, characters 2-28.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t : bits8
@@ -326,8 +324,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-28.
        But the layout of the first must be a sublayout of bits8
          because of the definition of t at line 2, characters 2-16.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -354,8 +350,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of float64 addressable
          because of the definition of t at line 2, characters 2-30.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t : void
@@ -380,8 +374,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-27.
        But the layout of the first must be a sublayout of void
          because of the definition of t at line 2, characters 2-15.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -409,8 +401,6 @@ Error: Signature mismatch:
            untagged_immediate addressable
          because of the definition of t at line 2, characters 2-41.
 |}]
-[%%expect.type {|
-|}]
 
 (* Mismatches under [addressable] are seen *)
 module M : sig
@@ -436,8 +426,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-28.
        But the layout of the first must be a sublayout of bits16 addressable
          because of the definition of t at line 2, characters 2-29.
-|}]
-[%%expect.type {|
 |}]
 
 (**** Test [Jkind.equate] by unifying univars ****)
@@ -497,8 +485,6 @@ Error: The field access "x.f" has type "'a -> 'a"
        But the layout of 'a must overlap with bits8
          because of the definition of pd at line 1, characters 0-40.
 |}]
-[%%expect.type {|
-|}]
 
 (**** [any addressable] is a superkind of exactly the addressable kinds ****)
 
@@ -549,8 +535,6 @@ Error: This type "#(float# * string)" should be an instance of type
          because of the definition of req at line 1, characters 0-31.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 type tb8 : bits8
@@ -650,8 +634,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of any addressable
          because of the definition of t at line 2, characters 2-26.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t : any addressable
@@ -676,8 +658,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-14.
        But the layout of the first must be a sublayout of any addressable
          because of the definition of t at line 2, characters 2-26.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -716,8 +696,6 @@ Error: Signature mismatch:
            bits8 addressable & bits8 addressable
          because of the definition of t at line 2, characters 2-48.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t : (bits8 & bits8) addressable
@@ -743,8 +721,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of
            (bits8 & bits8) addressable
          because of the definition of t at line 2, characters 2-38.
-|}]
-[%%expect.type {|
 |}]
 
 (**** Representability: addressability does not change the representation of
@@ -784,8 +760,6 @@ Error: This pattern matches values of type "a"
        But the layout of a must be addressable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 (**** Type parameters at addressable kinds ****)
 
@@ -811,8 +785,6 @@ Error: This type "int" should be an instance of type "('a : bits8 addressable)"
          because of the definition of req8 at line 1, characters 0-34.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 type bad = tb8 req8
 [%%expect.error {|
@@ -824,8 +796,6 @@ Error: This type "tb8" should be an instance of type "('a : bits8 addressable)"
          because of the definition of tb8 at line 1, characters 0-16.
        But the layout of tb8 must be a sublayout of bits8 addressable
          because of the definition of req8 at line 1, characters 0-34.
-|}]
-[%%expect.type {|
 |}]
 
 (**** Interaction with scannable axes ****)
@@ -914,8 +884,6 @@ Line 1, characters 16-18:
 Error: Don't know how to unpack this type.
        Only types with product layouts can be marked "unpacked".
 |}]
-[%%expect.type {|
-|}]
 
 (**** Abstract kinds ****)
 
@@ -964,6 +932,4 @@ Error: The value "y" has type "#('b * 'c)" but an expression was expected of typ
        But the layout of #('b * 'c) must be a sublayout of
            (value & float64) addressable
          because of the annotation on the type variable 'a.
-|}]
-[%%expect.type {|
 |}]

@@ -32,8 +32,6 @@ Error: Signature mismatch:
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 (* This appears sound to accept. But it isn't. See the following test. *)
 module M : sig
@@ -63,8 +61,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of
            value mod portable with a
          because of the definition of t at line 3, characters 2-36.
-|}]
-[%%expect.type {|
 |}]
 
 (* This test demonstrates why the above shouldn't be accepted. We can learn more about
@@ -136,8 +132,6 @@ Error: In this "with" constraint, the new definition of "t"
        But the kind of the first must be a subkind of
            value mod global with M.t
          because of the definition of t at line 3, characters 4-38.
-|}]
-[%%expect.type {|
 |}]
 
 module type S = sig
@@ -254,8 +248,6 @@ Error: Signature mismatch:
            value mod forkable unyielding
          because of the definition of t at line 3, characters 2-34.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a u = [< `a of string | `b] as 'a
@@ -292,8 +284,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of
            value mod global with [< `a of string | `b ] u
          because of the definition of t at line 3, characters 2-40.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -332,8 +322,6 @@ Error: Signature mismatch:
            value mod portable with [< `a of int -> int | `b ] u
          because of the definition of t at line 3, characters 2-42.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a u = [> `a of string | `b] as 'a
@@ -371,8 +359,6 @@ Error: Signature mismatch:
            value mod portable with [> `a of string | `b ] u
          because of the definition of t at line 3, characters 2-42.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type a = < value : string >
@@ -401,8 +387,6 @@ Error: Signature mismatch:
          because of the definition of t at line 6, characters 2-8.
        But the kind of the first must be a subkind of value mod global with a
          because of the definition of t at line 3, characters 2-34.
-|}]
-[%%expect.type {|
 |}]
 
 type gadt = Foo : int -> gadt

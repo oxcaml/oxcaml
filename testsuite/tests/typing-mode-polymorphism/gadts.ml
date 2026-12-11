@@ -59,8 +59,6 @@ Line 4, characters 11-12:
                ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 type _ cross = Int : int cross | Str : string cross
 
@@ -82,8 +80,6 @@ Line 4, characters 11-12:
 4 |   | Str -> x
                ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 type packed = P : (int -> int) -> packed

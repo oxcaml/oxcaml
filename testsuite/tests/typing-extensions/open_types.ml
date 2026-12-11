@@ -57,8 +57,6 @@ module M_S : S
 
 type foo = ..
 ;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type foo = ..
 |}]
@@ -77,8 +75,6 @@ Line 1, characters 0-22:
     ^^^^^^^^^^^^^^^^^^^^^^
 Error: Type definition "bar" is not extensible
 |}]
-[%%expect.type {|
-|}]
 
 type baz = bar = ..
 ;;
@@ -88,8 +84,6 @@ Line 1, characters 0-19:
     ^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "bar"
        The original is abstract, but this is an extensible variant.
-|}]
-[%%expect.type {|
 |}]
 
 (* Abbreviations need to match parameters *)
@@ -109,8 +103,6 @@ Line 1, characters 0-31:
 Error: This variant or record definition does not match that of type "'a foo"
        They have different arities.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a, 'b) foo = ..
 ;;
@@ -128,8 +120,6 @@ Error: This variant or record definition does not match that of type
          "('a, 'a) foo/2"
        Their parameters differ:
        The type "'a" is not equal to the type "'b"
-|}]
-[%%expect.type {|
 |}]
 
 (* Check that signatures can hide exstensibility *)
@@ -160,8 +150,6 @@ Line 1, characters 0-19:
     ^^^^^^^^^^^^^^^^^^^
 Error: Type definition "M_S.foo" is not extensible
 |}]
-[%%expect.type {|
-|}]
 
 (* Check that signatures cannot add extensibility *)
 
@@ -191,8 +179,6 @@ Error: Signature mismatch:
          type foo = ..
        The first is abstract, but the second is an extensible variant.
 |}]
-[%%expect.type {|
-|}]
 
 (* Check that signatures can make exstensibility private *)
 
@@ -221,8 +207,6 @@ Line 1, characters 16-19:
 1 | type M_S.foo += Foo
                     ^^^
 Error: Cannot extend private type definition M_S.foo
-|}]
-[%%expect.type {|
 |}]
 
 (* Check that signatures cannot make private extensibility public *)
@@ -256,8 +240,6 @@ Error: Signature mismatch:
          type foo = ..
        A private extensible variant would be revealed.
 |}]
-[%%expect.type {|
-|}]
 
 
 (* Check that signatures maintain variances *)
@@ -290,8 +272,6 @@ Error: Signature mismatch:
        is not included in
          type 'a foo = ..
        Their variances do not agree.
-|}]
-[%%expect.type {|
 |}]
 
 (* Exn is an open type *)

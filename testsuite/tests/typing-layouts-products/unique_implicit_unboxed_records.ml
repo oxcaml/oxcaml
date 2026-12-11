@@ -54,8 +54,6 @@ Line 3, characters 13-17:
                  ^^^^
 
 |}]
-[%%expect.type {|
-|}]
 
 let () =
   let #{ x ; y = _ } = mk () in
@@ -70,8 +68,6 @@ Line 3, characters 13-14:
 3 |   unique_use x;
                  ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* A functional update to a field allows a field to be reused *)
@@ -99,8 +95,6 @@ Line 3, characters 13-17:
                  ^^^^
 
 |}]
-[%%expect.type {|
-|}]
 
 let () =
   let t = mk () in
@@ -117,8 +111,6 @@ Line 3, characters 14-15:
 3 |   unique_use2 t;
                   ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* Functional updates to unboxed records don't implicitly borrow the record
@@ -165,6 +157,4 @@ Line 3, characters 14-15:
 3 |   unique_use2 t;
                   ^
 
-|}]
-[%%expect.type {|
 |}]

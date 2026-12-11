@@ -38,8 +38,6 @@ Line 5, characters 15-16:
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 (* [id'] imposes a global bound on its argument *)
 let foo (x @ local) =
@@ -55,8 +53,6 @@ Line 2, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "y".
 |}]
-[%%expect.type {|
-|}]
 
 (* HIGHER-ORDER FUNCTIONS *)
 
@@ -70,8 +66,6 @@ Line 5, characters 15-16:
 5 |   use_portable y
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* higher-order application should propagate mode constraints *)
@@ -93,8 +87,6 @@ Line 5, characters 13-14:
                  ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (x @ portable) (y @ nonportable) =
   let id x = x in
@@ -107,8 +99,6 @@ Line 6, characters 15-16:
 6 |   use_portable y
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* COMPOSITION *)
@@ -133,8 +123,6 @@ Line 5, characters 15-16:
 5 |   use_portable y
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* CHAINING APPLICATIONS *)
@@ -193,8 +181,6 @@ Line 3, characters 15-16:
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let rec map f = function
   | [] -> []
@@ -225,8 +211,6 @@ Line 5, characters 15-17:
                    ^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (y @ portable) =
   let g () = y in
@@ -248,8 +232,6 @@ Line 5, characters 15-17:
                    ^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 (* SEQUENCING *)
 
@@ -268,6 +250,4 @@ Line 1, characters 41-42:
 1 | let foo (x @ contended) = use_and_return x
                                              ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]

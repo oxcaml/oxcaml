@@ -139,8 +139,6 @@ Line 1, characters 61-62:
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 type 'a portable = Portable of { portable : 'a @@ portable } [@@unboxed]
 let foo (x : (int -> int) portable @ nonportable) = use_portable x
@@ -156,8 +154,6 @@ Line 1, characters 61-62:
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 type 'a portable = Portable : 'a @@ portable -> 'a portable [@@unboxed]
 let foo (x : (int -> int) portable @ nonportable) = use_portable x
@@ -172,8 +168,6 @@ Line 1, characters 61-62:
 1 | let foo (x : int ref portable @ contended) = use_uncontended x
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 type 'a portable = Portable : { portable : 'a @@ portable } -> 'a portable [@@unboxed]
@@ -189,8 +183,6 @@ Line 1, characters 61-62:
 1 | let foo (x : int ref portable @ contended) = use_uncontended x
                                                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 (* unboxed records *)
@@ -223,8 +215,6 @@ type t2 = (int -> int) t require_portable_vv
 
 type 'a t' : value & value mod portable =
   #{ x : 'a portable; y : 'a @@ portable }
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type 'a t' = #{ x : 'a portable; y : 'a @@ portable; }
 |}]
@@ -249,8 +239,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod portable & value mod portable,
        because 'a is not mod portable.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : value & value mod portable =
   #{ x : 'a contended; y : 'a portable }
@@ -262,6 +250,4 @@ Lines 1-2, characters 0-40:
 Error: This type definition does not satisfy its kind annotation
          value mod portable & value mod portable,
        because 'a is not mod portable.
-|}]
-[%%expect.type {|
 |}]

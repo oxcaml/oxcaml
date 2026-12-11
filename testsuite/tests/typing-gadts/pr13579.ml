@@ -21,8 +21,6 @@ Error: The constructor "Equal" has type "(m1, m1) Type.eq"
        but an expression was expected of type "(m1, m2) Type.eq"
        Type "m1" is not compatible with type "m2"
 |}]
-[%%expect.type {|
-|}]
 
 (* could cause unsoundness
 module Z = F(struct type 'a t = unit end)
@@ -97,8 +95,6 @@ Error: This pattern matches values of type "($'a M.p * a, $'a M.p * a) Type.eq"
          "($'a M.p * a, 'b M.p * int) Type.eq"
        The type constructor "$'a" would escape its scope
 |}]
-[%%expect.type {|
-|}]
 
 (** Counter-example side *)
 
@@ -121,8 +117,6 @@ val test : ab -> x list
 module M' : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end =
   struct type 'a t = 'a let wrap x = x let unwrap x = x end;;
 type 'a u = U : 'b M'.t -> 'b M'.t u;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module M' : sig type _ t val wrap : 'a -> 'a t val unwrap : 'a t -> 'a end
 type 'a u = U : 'b M'.t -> 'b M'.t u
@@ -142,6 +136,4 @@ Line 2, characters 24-25:
                             ^
 Error: This variant expression is expected to have type "'a M.p t"
        There is no constructor "U" within type "t"
-|}]
-[%%expect.type {|
 |}]

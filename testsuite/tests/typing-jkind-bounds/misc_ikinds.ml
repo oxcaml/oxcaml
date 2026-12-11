@@ -37,8 +37,6 @@ Error: The kind of type "int -> int" is value non_float mod aliased immutable
        But the kind of type "int -> int" must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-36.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod contended
 external f : unit -> t @ contended = "%identity"
@@ -58,8 +56,6 @@ external f : unit -> t @ contended = "%identity"
 
 type t' : value mod contended portable = { bar : exn * bool option * int option * t' }
 type q : value mod contended portable = { foo : t' }
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type t' = { bar : exn * bool option * int option * t'; }
 type q = { foo : t'; }

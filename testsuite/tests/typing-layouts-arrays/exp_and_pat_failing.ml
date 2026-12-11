@@ -72,6 +72,4 @@ Line 25, characters 11-46:
 25 | let f () = [|Float_u.of_int e for e = 0 to 9|]
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 26 [unused-var]: unused variable "e".
-|}]
-[%%expect.type {|
 |}];;

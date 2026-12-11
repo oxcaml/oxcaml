@@ -25,8 +25,6 @@ Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let trivial_annotated (type a) (t : a t) =
   match t with
@@ -50,8 +48,6 @@ Line 4, characters 4-11:
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
-|}]
-[%%expect.type {|
 |}]
 
 let trivial_merged_annotated (type a) (t : a t) =
@@ -85,8 +81,6 @@ Line 3, characters 22-29:
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "a t"
        Type "bool" is not compatible with type "a" = "int"
-|}]
-[%%expect.type {|
 |}]
 
 let trivial_merged_annotated_under_tuple2 (type a) (tt : a t * a t) =
@@ -126,8 +120,6 @@ Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let simple_annotated (type a) (t : a t) (a : a) =
   match t, a with
@@ -154,8 +146,6 @@ Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let simple_merged_ambi (type a) (t : a t) a =
   match t, a with
@@ -173,8 +163,6 @@ Error: This pattern matches values of type "bool"
        This instance of "bool" is ambiguous:
        it would escape the scope of its equation
 |}]
-[%%expect.type {|
-|}]
 
 
 let simple_merged_not_annotated_enough (type a) (t : a t) a =
@@ -190,8 +178,6 @@ Line 4, characters 13-17:
                  ^^^^
 Error: This pattern matches values of type "bool"
        but a pattern was expected which matches values of type "int"
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -229,8 +215,6 @@ Line 3, characters 18-19:
 Error: This pattern matches values of type "int"
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
-|}]
-[%%expect.type {|
 |}]
 
 let simple_merged_annotated_return_annotated (type a) (t : a t) (a : a) =
@@ -372,8 +356,6 @@ Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let noop_annotated (type a) (t : a t) (a : a) : a =
   match t, a with
@@ -397,8 +379,6 @@ Line 4, characters 4-11:
 Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
-|}]
-[%%expect.type {|
 |}]
 
 let noop_merged_annotated (type a) (t : a t) (a : a) : a =
@@ -433,8 +413,6 @@ Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let trivial2_annotated (type a) (t2 : a t2) =
   match t2 with
@@ -458,8 +436,6 @@ Line 4, characters 4-10:
 Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
-|}]
-[%%expect.type {|
 |}]
 
 let trivial2_merged_annotated (type a) (t2 : a t2) =
@@ -486,8 +462,6 @@ Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let extract_annotated (type a) (t2 : a t2) : a =
   match t2 with
@@ -512,8 +486,6 @@ Error: This pattern matches values of type "bool t2"
        but a pattern was expected which matches values of type "int t2"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let extract_merged_annotated (type a) (t2 : a t2) : a =
   match t2 with
@@ -528,8 +500,6 @@ Lines 3-4, characters 4-10:
 4 |   | Bool x.....
 Error: The variable "x" on the left-hand side of this or-pattern has type "
        int" but on the right-hand side it has type "bool"
-|}]
-[%%expect.type {|
 |}]
 
 let extract_merged_super_annotated (type a) (t2 : a t2) : a =
@@ -553,8 +523,6 @@ Lines 3-4, characters 4-10:
 4 |   | Bool x.....
 Error: The variable "x" on the left-hand side of this or-pattern has type "
        a" but on the right-hand side it has type "bool"
-|}]
-[%%expect.type {|
 |}]
 
 let extract_merged_super_lightly_annotated (type a) (t2 : a t2) =
@@ -587,8 +555,6 @@ Lines 3-4, characters 4-23:
 4 |   | Bool ((_ : a) as x).....
 Error: The variable "x" on the left-hand side of this or-pattern has type "
        int" but on the right-hand side it has type "a"
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -629,8 +595,6 @@ Line 3, characters 13-14:
 3 |   | A | B -> 3 (* fails because the equation [a = int] doesn't escape any of
                  ^
 Error: The constant "3" has type "int" but an expression was expected of type "a"
-|}]
-[%%expect.type {|
 |}]
 
 (* Making sure we don't break a frequent pattern of GADTs indexed by polymorphic
@@ -691,8 +655,6 @@ Error: The variable "x" on the left-hand side of this or-pattern has type
        but on the right-hand side it has type "a ref"
        Type "bool" is not compatible with type "a"
 |}]
-[%%expect.type {|
-|}]
 
 let f_disamb (type a) (t : a t) (a : bool ref) (b : a ref) =
   match t, a, b with
@@ -733,8 +695,6 @@ Line 1, characters 4-21:
         ^^^^^^^^^^^^^^^^^
   The value "trivial_annotated" has no valid type if "t/2" is shadowed.
 |}]
-[%%expect.type {|
-|}]
 
 let foo : type a. a t -> a t =
   function (A | B : a t) as t -> t
@@ -761,6 +721,4 @@ Line 2, characters 6-7:
 Error: This pattern matches values of type "$a"
        The type constructor "$a" would escape its scope
        Hint: "$a" is an existential type bound by the constructor "A".
-|}]
-[%%expect.type {|
 |}]

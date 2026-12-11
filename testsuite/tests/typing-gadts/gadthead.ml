@@ -34,5 +34,3 @@ Line 3, characters 9-10:
              ^
 Error: Unbound value "g"
 |}]
-[%%expect.type {|
-|}]

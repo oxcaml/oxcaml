@@ -22,8 +22,6 @@ Error: This variant or record definition does not match that of type
        the original definition has a constructor represented as a null pointer.
        Hint: add [@@or_null] or [@@or_null_reexport].
 |}]
-[%%expect.type {|
-|}]
 
 module Or_null = struct
   type ('a : value) t : value_or_null = 'a or_null
@@ -57,8 +55,6 @@ Line 1, characters 8-20:
             ^^^^^^^^^^^^
 Error: Unbound constructor "Or_null.Null"
 |}]
-[%%expect.type {|
-|}]
 
 let t v = Or_null.This v
 
@@ -67,8 +63,6 @@ Line 1, characters 10-22:
 1 | let t v = Or_null.This v
               ^^^^^^^^^^^^
 Error: Unbound constructor "Or_null.This"
-|}]
-[%%expect.type {|
 |}]
 
 (* [@@or_null_reexport] re-exports those constructors. *)
@@ -98,8 +92,6 @@ Error: This constructor has type "'a Or_null.t" = "'a or_null"
          because it is the primitive type or_null.
        But the layout of 'a Or_null.t must be a sublayout of value
          because of the definition of t at line 2, characters 2-79.
-|}]
-[%%expect.type {|
 |}]
 
 (* Type annotations are not required. *)
@@ -138,8 +130,6 @@ Error: The layout of type "'a or_null" is value_or_null
        But the layout of type "'a or_null" must be a sublayout of value
          because of the definition of t at line 1, characters 0-51.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : float64 = 'a or_null [@@or_null_reexport]
 
@@ -151,8 +141,6 @@ Error: The layout of type "'a or_null" is value_or_null
          because it is the primitive type or_null.
        But the layout of type "'a or_null" must be a sublayout of float64
          because of the definition of t at line 1, characters 0-53.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : float64) t = 'a or_null [@@or_null_reexport]
@@ -167,8 +155,6 @@ Error: This type "('a : float64)" should be an instance of type
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
          because the type argument of or_null has layout value.
-|}]
-[%%expect.type {|
 |}]
 
 (* The behavior here is correct but confusing: ['a] is restricted to [value],
@@ -210,8 +196,6 @@ Error: This variant or record definition does not match that of type
          "int or_null"
        They have different arities.
 |}]
-[%%expect.type {|
-|}]
 
 (* [@@or_null_reexport] requires a manifest. *)
 
@@ -224,8 +208,6 @@ Line 1, characters 0-30:
 Error: Invalid reexport declaration.
        Type t must be defined equal to the primitive type or_null.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a both_attrs = 'a or_null [@@or_null] [@@or_null_reexport]
 
@@ -235,8 +217,6 @@ Line 1, characters 0-64:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Invalid [@or_null] declaration:
        it cannot be both [@@or_null] and [@@or_null_reexport].
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts v3: This would be nice to accept, but it's somewhat complicated
@@ -254,8 +234,6 @@ Line 2, characters 2-32:
 Error: Invalid reexport declaration.
        Type t must be defined equal to the primitive type or_null.
 |}]
-[%%expect.type {|
-|}]
 
 (* [@@or_null_reexport] forbids explicit representation. *)
 
@@ -268,8 +246,6 @@ Line 1, characters 0-63:
 Error: Invalid reexport declaration.
        Type t must not define an explicit representation.
 |}]
-[%%expect.type {|
-|}]
 
 (* [@@or_null_reexport] requires the type to be equal to ['a null]. *)
 
@@ -281,8 +257,6 @@ Line 1, characters 0-42:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Invalid reexport declaration.
        Type t must be defined equal to the primitive type or_null.
-|}]
-[%%expect.type {|
 |}]
 
 (* [@@or_null_reexport] behaves sanely in corner cases. *)
@@ -305,8 +279,6 @@ Error: This variant or record definition does not match that of type
          "(int * 'a) or_null"
        Their parameters differ:
        The type "int * 'a" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}]
 
 (* [@@or_null_reexport] expands the type on the right. *)
@@ -343,8 +315,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is covariant.
 |}]
-[%%expect.type {|
-|}]
 
 (* The type's arity must be exactly the same. *)
 
@@ -358,8 +328,6 @@ Error: This variant or record definition does not match that of type
          "'b or_null"
        They have different arities.
 |}]
-[%%expect.type {|
-|}]
 
 (* The type parameter must be actually used. *)
 
@@ -372,8 +340,6 @@ Error: This variant or record definition does not match that of type
          "int or_null"
        Their parameters differ:
        The type "int" is not equal to the type "'a"
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -422,6 +388,4 @@ Line 2, characters 2-79:
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Invalid reexport declaration.
        Type t must be defined equal to the primitive type or_null.
-|}]
-[%%expect.type {|
 |}]

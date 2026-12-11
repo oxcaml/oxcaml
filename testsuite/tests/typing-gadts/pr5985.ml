@@ -15,8 +15,6 @@ Line 3, characters 2-29:
 Error: In the GADT constructor
          "T : 'a -> 'a s t"
        the type variable "'a" cannot be deduced from the type parameters.
-|}]
-[%%expect.type {|
 |}];;
 (*
 module M = F (struct type 'a s = int end) ;;
@@ -47,8 +45,6 @@ Lines 2-3, characters 2-67:
 Error: In the definition
          "type 'a c = < x : 'b > constraint 'a = 'b T.t"
        the type variable "'b" cannot be deduced from the type parameters.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Another (more direct) instance using polymorphic variants *)
@@ -69,8 +65,6 @@ Line 3, characters 12-13:
 3 |   let A x = A x in
                 ^
 Error: Unbound constructor "A"
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t = A : 'a -> [< `X of 'a ] t;; (* fail *)
@@ -81,8 +75,6 @@ Line 1, characters 0-37:
 Error: In the GADT constructor
          "A : 'a -> [< `X of 'a ] t"
        the type variable "'a" cannot be deduced from the type parameters.
-|}]
-[%%expect.type {|
 |}];;
 
 (* It is not OK to allow modules exported by other compilation units *)
@@ -121,8 +113,6 @@ Line 3, characters 2-29:
 Error: In the GADT constructor
          "T : 'a -> 'a s t"
        the type variable "'a" cannot be deduced from the type parameters.
-|}]
-[%%expect.type {|
 |}];;
 (* Otherwise we can write the following *)
 module rec M : (S with type 'a s = unit) = M;;
@@ -131,8 +121,6 @@ Line 1, characters 16-17:
 1 | module rec M : (S with type 'a s = unit) = M;;
                     ^
 Error: Unbound module type "S"
-|}]
-[%%expect.type {|
 |}];;
 (* For the above reason, we cannot allow the abstract declaration
    of s and the definition of t to be in the same module, as
@@ -183,8 +171,6 @@ Error: In the definition
        the type variable "'b" has a variance that
        is not reflected by its occurrence in type parameters.
        It was expected to be contravariant, but it is covariant.
-|}]
-[%%expect.type {|
 |}];;
 type +'a u = 'a t;;
 type 'a t = T of ('a -> 'a);;
@@ -208,8 +194,6 @@ Error: In the definition
        the type variable "'b" has a variance that
        cannot be deduced from the type parameters.
        It was expected to be unrestricted, but it is covariant.
-|}]
-[%%expect.type {|
 |}];;
 
 

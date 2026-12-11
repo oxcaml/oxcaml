@@ -451,5 +451,3 @@ Testing all atomic operations with random arguments...
 
 All tests passed!
 |}]
-[%%expect.type {|
-|}]

@@ -363,8 +363,6 @@ val inv_zero : ('a, 'b, 'c) plus -> ('c, 'd, zero) plus -> bool
 (* Empty match *)
 
 type _ t' = Int : int t';;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type _ t' = Int : int t'
 |}]
@@ -396,8 +394,6 @@ Line 1, characters 4-5:
         ^
 Warning 32 [unused-value-declaration]: unused value "f".
 |}]
-[%%expect.type {|
-|}]
 
 let g () = match None with _ -> () | exception _ -> .;; (* error *)
 [%%expect.error {|
@@ -412,8 +408,6 @@ Line 1, characters 4-5:
         ^
 Warning 32 [unused-value-declaration]: unused value "g".
 |}]
-[%%expect.type {|
-|}]
 
 let h () = match None with _ -> .  | exception _ -> .;; (* error *)
 [%%expect.error {|
@@ -427,8 +421,6 @@ Line 1, characters 4-5:
 1 | let h () = match None with _ -> .  | exception _ -> .;; (* error *)
         ^
 Warning 32 [unused-value-declaration]: unused value "h".
-|}]
-[%%expect.type {|
 |}]
 
 let f x = match x with _ -> () | None -> .;; (* do not warn *)

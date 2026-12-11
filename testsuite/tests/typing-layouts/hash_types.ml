@@ -57,8 +57,6 @@ Line 1, characters 11-19:
                ^^^^^^^^
 Error: The type "Float.t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 module Unit : sig
   type t
@@ -133,8 +131,6 @@ Line 1, characters 11-24:
                ^^^^^^^^^^^^^
 Error: Unbound type constructor "non_existent"
 |}]
-[%%expect.type {|
-|}]
 
 (* Restore float for future tests *)
 type float = unit ff
@@ -161,8 +157,6 @@ Error: This type "int" should be an instance of type "float/1" = "float/2"
          Definition of type "float/1"
        File "_none_", line 1:
          Definition of type "float/2"
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t = float as 'a
@@ -329,8 +323,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is invariant.
 |}]
-[%%expect.type {|
-|}]
 
 type !'a t_inv = 'a r#
 [%%expect.type {|
@@ -405,8 +397,6 @@ Error: The value "x" has type "itu" = "float/2#"
        File "_none_", line 1:
          Definition of type "float/2"
 |}]
-[%%expect.type {|
-|}]
 
 type bad = (int, int) t#
 and 'a t = float
@@ -417,8 +407,6 @@ Line 1, characters 11-24:
 Error: The type constructor "t#" expects 1 argument(s),
        but is here applied to 2 argument(s)
 |}]
-[%%expect.type {|
-|}]
 
 type bad = t#
 and 'a t = float
@@ -428,8 +416,6 @@ Line 1, characters 11-13:
                ^^
 Error: The type constructor "t#" expects 1 argument(s),
        but is here applied to 0 argument(s)
-|}]
-[%%expect.type {|
 |}]
 
 (*******************************************)
@@ -443,8 +429,6 @@ Line 2, characters 0-12:
     ^^^^^^^^^^^^
 Error: The type "t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 type t = string
 and bad = t# * t#
@@ -454,8 +438,6 @@ Line 2, characters 0-17:
     ^^^^^^^^^^^^^^^^^
 Error: The type "t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 type bad_a = X of bad_b#
 and bad_b = Y of bad_a#
@@ -464,8 +446,6 @@ Line 1, characters 0-24:
 1 | type bad_a = X of bad_b#
     ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "bad_b" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 type a = b
@@ -515,8 +495,6 @@ Line 2, characters 11-18:
                ^^^^^^^
 Error: The type "Bad2.t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 module rec Bad1 : sig
   type t = Bad2.t#
@@ -533,8 +511,6 @@ Line 2, characters 11-18:
 2 |   type t = Bad2.t#
                ^^^^^^^
 Error: The type "Bad2.t" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (* Implicit unboxed records *)
@@ -589,8 +565,6 @@ Error:
          because of the definition of t at line 1, characters 0-29.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 (* CR layouts-scannable: improve this error message (internal ticket 6111) *)
 type s_bad = q t
@@ -606,8 +580,6 @@ Error:
        But the layout of q must be a sublayout of value & float64
          because of the definition of t at line 1, characters 0-29.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 module rec M : sig
@@ -632,8 +604,6 @@ Line 1, characters 11-15:
                ^^^^
 Error: The type "M.t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 type t = s and s = t = { x : int }
 [%%expect.error {|
@@ -643,8 +613,6 @@ Line 1, characters 0-10:
 Error: The type abbreviation "t" is cyclic:
          "t" = "s",
          "s" = "t"
-|}]
-[%%expect.type {|
 |}]
 
 (********************)
@@ -678,8 +646,6 @@ Line 7, characters 13-19:
                  ^^^^^^
 Error: The type "float" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 (*************************)
 (* Module type inclusion *)
@@ -710,8 +676,6 @@ Line 2, characters 11-22:
                ^^^^^^^^^^^
 Error: The type "Shadowed.t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 (* ...or its labels. *)
 module M(Shadowed : Shadowed) = struct
@@ -722,8 +686,6 @@ Line 2, characters 13-16:
 2 |   let r = #{ foo = 1 }
                  ^^^
 Error: Unbound unboxed record field "foo"
-|}]
-[%%expect.type {|
 |}]
 
 (*************************)
@@ -808,8 +770,6 @@ end with type t = orig = struct
   type t = orig = { i : int }
 end
 type t'' = Config.t = { i : int }
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type orig = { i : int; }
 module Config : sig type t = orig = { i : int; } end
@@ -866,8 +826,6 @@ Error: In this "with" constraint, the new definition of "t"
        But the layout of the first must be a value layout
          because of the definition of t at line 2, characters 2-8.
 |}]
-[%%expect.type {|
-|}]
 
 (* Can't substitute an unboxed version for a different unboxed version *)
 module type Bad = sig
@@ -890,8 +848,6 @@ Error: In this "with" constraint, the new definition of "t"
        File "_none_", line 1:
          Definition of type "float/2"
 |}]
-[%%expect.type {|
-|}]
 
 (* Can't substitute an unboxed version for a nonexistent unboxed version *)
 module type Bad = sig
@@ -902,8 +858,6 @@ Line 3, characters 19-26:
 3 | end with type t := string#
                        ^^^^^^^
 Error: The type "string" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (* Test subst when a decl's type_unboxed_version over-approximately [None]
@@ -993,8 +947,6 @@ Line 2, characters 13-28:
 2 |   type bad = M.t_to_replace#
                  ^^^^^^^^^^^^^^^
 Error: Unbound type constructor "M.t_to_replace"
-|}]
-[%%expect.type {|
 |}]
 
 (* Make sure the variance is recomputed for unboxed versions for with
@@ -1196,8 +1148,6 @@ Lines 1-4, characters 18-27:
 4 | end with type t := float id
 Error: In this instantiated signature: The type "id" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 (* We can also remove an unboxed version through functor application *)
 module F(M : sig type t = float end) = struct
@@ -1233,8 +1183,6 @@ Lines 1-6, characters 18-32:
 Error: In this instantiated signature: The type "FloatId.t"
        has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 (* ..and module type substitution. *)
 module type Bad = sig
@@ -1257,8 +1205,6 @@ Lines 1-8, characters 18-41:
 8 | end with module type Float_S := FloatId_S
 Error: In this instantiated signature: The type "M.t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 (* The check for bad unboxed paths looks deeply through manifests *)
 module type Bad = sig
@@ -1273,8 +1219,6 @@ Lines 1-4, characters 18-27:
 4 | end with type t := float id
 Error: In this instantiated signature: The type "id" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 (* The check for bad unboxed paths looks deeply through kinds *)
 module type Bad = sig
@@ -1288,8 +1232,6 @@ Lines 1-4, characters 18-27:
 3 |   type uu = #{ uu : #(t# * t#) }
 4 | end with type t := float id
 Error: In this instantiated signature: The type "id" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (* The check for bad unboxed paths looks through nested modules *)
@@ -1309,8 +1251,6 @@ Lines 1-6, characters 18-29:
 6 | end with type M.t := float id
 Error: In this instantiated signature: The type "id" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 (* Still check when the original unboxed version comes from a constraint *)
 module type Bad = sig
@@ -1324,8 +1264,6 @@ Lines 1-4, characters 18-27:
 3 |   type u = float t#
 4 | end with type 'a t := 'a id
 Error: In this instantiated signature: The type "id" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (* Nested functor application *)
@@ -1489,8 +1427,6 @@ Error: This pattern matches values of type "'a array#"
        But the layout of 'a array# must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 let bad (_ : 'a iarray#) = ()
 [%%expect.error {|
@@ -1505,8 +1441,6 @@ Error: This pattern matches values of type "'a iarray#"
        But the layout of 'a iarray# must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 (* [array#] is invariant in its parameter, like [array]. *)
 type +'a bad = 'a array#
@@ -1517,8 +1451,6 @@ Line 1, characters 0-24:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is invariant.
-|}]
-[%%expect.type {|
 |}]
 
 (* [iarray#] is covariant in its parameter, like [iarray] (unlike [array#]). *)

@@ -49,8 +49,6 @@ Error: The borrow_ operator must appear directly in a valid borrowing context:
        - On the right-hand side of a let binding
        - As the scrutinee of a pattern match
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
   let (y @ unique) = "hello" in
@@ -74,8 +72,6 @@ Line 3, characters 6-7:
 3 |   let x = borrow_ y in
           ^
 Warning 26 [unused-var]: unused variable "x".
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -103,8 +99,6 @@ Line 3, characters 10-12:
 3 |   let y0, y1 = borrow_ y, borrow_ y in
               ^^
 Warning 26 [unused-var]: unused variable "y1".
-|}]
-[%%expect.type {|
 |}]
 
 (* the uniqueness analysis might pair a borrow with a borrowing context wider
@@ -142,8 +136,6 @@ Line 3, characters 13-24:
 Error: This value is "aliased" because it is borrowed,
        but it is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 (* borrowed values are local and cannot escape *)
 let foo () =
@@ -162,8 +154,6 @@ Line 2, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 (* borrowed values are local and cannot escape *)
 let foo () =
@@ -180,8 +170,6 @@ Line 5, characters 4-5:
 Error: This value is "local" because it is borrowed.
        However, the highlighted expression is expected to be "local" to the parent region or "global"
          because it escapes the borrow region at lines 4-5, characters 4-5.
-|}]
-[%%expect.type {|
 |}]
 
 (* In the borrow region, you are not allowed to use the original value uniquely *)
@@ -211,8 +199,6 @@ Line 3, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "y".
 |}]
-[%%expect.type {|
-|}]
 
 (* borrowing is still counted even if you don't bind the borrowed value *)
 let foo () =
@@ -234,8 +220,6 @@ Lines 3-5, characters 2-4:
 4 |   unique_use x;
 5 |   ()
   during this borrow context
-|}]
-[%%expect.type {|
 |}]
 
 (* In the borrow region, you can use the original value as aliased *)
@@ -300,8 +284,6 @@ Line 3, characters 7-8:
            ^
 Warning 26 [unused-var]: unused variable "y".
 |}]
-[%%expect.type {|
-|}]
 
 (* Typical usage - borrowed followed by unique is ok. *)
 let foo () =
@@ -327,8 +309,6 @@ Line 4, characters 24-25:
                             ^
 Error: This value is "local" because it is borrowed.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let foo () =
@@ -376,8 +356,6 @@ Line 4, characters 7-8:
            ^
 Warning 26 [unused-var]: unused variable "z".
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
   let x = "hello" in
@@ -417,8 +395,6 @@ Line 4, characters 14-15:
                   ^
 Warning 26 [unused-var]: unused variable "z".
 |}]
-[%%expect.type {|
-|}]
 
 (* CR-someday zqian: the following should be allowed by distinguishing stack region and ghost region *)
 let foo () =
@@ -441,8 +417,6 @@ Line 4, characters 8-9:
             ^
 Warning 26 [unused-var]: unused variable "y".
 |}]
-[%%expect.type {|
-|}]
 
 (* Borrowing in Texp_match/Texp_apply/Texp_let are very similar,
    there is no need to duplicate every test for each of them.
@@ -460,8 +434,6 @@ Line 3, characters 8-17:
 Error: This value is "aliased" because it is borrowed,
        but it is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 (* borrowed values are local and cannot escape *)
 let foo () =
@@ -474,8 +446,6 @@ Line 4, characters 36-37:
                                         ^
 Error: This value is "local" because it is borrowed.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* During borrowing, you are not allowed to use the original value uniquely *)
@@ -496,8 +466,6 @@ Lines 3-4, characters 2-31:
 3 | ..match borrow_ x with
 4 |   | _y -> ignore (unique_use x)
   during this borrow context
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -521,8 +489,6 @@ Lines 3-4, characters 2-30:
 3 | ..match borrow_ x with
 4 |   | _ -> ignore (unique_use x)
   during this borrow context
-|}]
-[%%expect.type {|
 |}]
 
 (* but aliased use is fine *)
@@ -563,8 +529,6 @@ Line 4, characters 28-29:
                                 ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* function application borrowing *)
 
@@ -583,8 +547,6 @@ Line 3, characters 21-22:
 3 |   global_aliased_use x;
                          ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* unless if you borrow it *)
@@ -613,8 +575,6 @@ Line 3, characters 13-14:
 3 |   unique_use x;
                  ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* multiple borrowing is fine *)
@@ -649,8 +609,6 @@ Line 3, characters 34-35:
                                       ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
   let (x @ unique) = "hello" in
@@ -667,8 +625,6 @@ Line 3, characters 49-50:
                                                      ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* borrowed values are aliased *)
 let foo () =
@@ -681,8 +637,6 @@ Line 3, characters 13-24:
                  ^^^^^^^^^^^
 Error: This value is "aliased" because it is borrowed,
        but it is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 (* borrowed values are local and cannot escape *)
@@ -702,8 +656,6 @@ Line 2, characters 7-8:
            ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 (* CR-soon zqian: The following should pass, once we distinguish stack region
 and ghost region, and allow functions to have "stack" as return mode. *)
@@ -718,8 +670,6 @@ Line 3, characters 2-29:
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it escapes the borrow region at line 3, characters 2-29.
-|}]
-[%%expect.type {|
 |}]
 
 let foo () =
@@ -739,8 +689,6 @@ Line 3, characters 2-34:
 3 |   aliased_unique_use (borrow_ x) x;
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   during this borrow context
-|}]
-[%%expect.type {|
 |}]
 
 (* Closing over borrowing *)
@@ -778,8 +726,6 @@ Line 4, characters 8-12:
             ^^^^
 Warning 26 [unused-var]: unused variable "bar'".
 |}]
-[%%expect.type {|
-|}]
 
 (* Unique use is allowed after leaving the borrow region *)
 let foo () =
@@ -802,8 +748,6 @@ Line 5, characters 24-35:
 5 |       local_aliased_use (borrow_ x);
                             ^^^^^^^^^^^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* The function is local *)
@@ -847,8 +791,6 @@ Line 2, characters 6-7:
 2 |   let y = borrow_ x in
           ^
 Warning 26 [unused-var]: unused variable "y".
-|}]
-[%%expect.type {|
 |}]
 
 let aliased_local_and_legacy_use (a @ aliased local) () = ();;
@@ -917,8 +859,6 @@ Error: The value "y" is "local" because it is borrowed.
          which is expected to be "global" because it is an allocation
          which is expected to be "local" to the parent region or "global"
          because it escapes the borrow region at lines 3-4, characters 4-17.
-|}]
-[%%expect.type {|
 |}]
 
 let foo () =

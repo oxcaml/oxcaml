@@ -37,8 +37,6 @@ Error: Signature mismatch:
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (module struct
@@ -60,8 +58,6 @@ Error: Signature mismatch:
          because of the definition of id at line 4, characters 2-25.
        But the kind of 'a must be a subkind of value
          because of the definition of id at line 2, characters 9-30.
-|}]
-[%%expect.type {|
 |}];;
 
 (** layout-polymorphic K combinator **)
@@ -102,8 +98,6 @@ Error: Signature mismatch:
        The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (module struct
@@ -128,8 +122,6 @@ Error: Signature mismatch:
        The type "'a -> 'b -> 'a" is not compatible with the type "'a -> 'c -> 'a"
        The type "'c" is layout polymorphic,
        but "'b" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (module struct
@@ -152,8 +144,6 @@ Error: Signature mismatch:
        The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (** partially layout-polymorphic K combinator **)
@@ -196,8 +186,6 @@ Error: Signature mismatch:
        The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (module struct
@@ -228,8 +216,6 @@ Error: Signature mismatch:
        The type "'a -> 'b -> 'a" is not compatible with the type "'c -> 'd -> 'c"
        The type "'c" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (** Product layout with polymorphic components **)
@@ -280,8 +266,6 @@ Error: Signature mismatch:
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Alternative construction with a product _sort_ *)
@@ -332,8 +316,6 @@ Error: Signature mismatch:
        The type "'a -> 'a" is not compatible with the type "'b -> 'b"
        The type "'b" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (** Product layout with one polymorphic component **)
@@ -377,8 +359,6 @@ Error: Signature mismatch:
          because of the definition at line 4, characters 15-42.
        But the layout of 'a must be a sublayout of value_or_null & value
          because of the definition at line 2, characters 15-42.
-|}]
-[%%expect.type {|
 |}];;
 
 (module struct
@@ -441,8 +421,6 @@ Error: Signature mismatch:
          "#('b * int) -> #('b * int)"
        The type "#('b * int)" is layout polymorphic,
        but "'a" is not layout polymorphic.
-|}]
-[%%expect.type {|
 |}];;
 
 (** Product layout with weakly- and generically-polymorphic components **)

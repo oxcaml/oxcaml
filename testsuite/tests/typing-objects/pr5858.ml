@@ -15,5 +15,3 @@ Line 1, characters 29-30:
                                  ^
 Error: The class type "c" is not yet completely defined
 |}]
-[%%expect.type {|
-|}]

@@ -34,8 +34,6 @@ Line 1, characters 41-60:
 Error: The universal type variable "'a" cannot be generalized: it is bound to
        "int".
 |}]
-[%%expect.type {|
-|}]
 
 (* with the usual caveat for row variables *)
 module type Row = sig val poly : 'a 'b . ([> `Foo of int] as 'a) * 'b end
@@ -102,6 +100,4 @@ Line 4, characters 15-17:
 4 |   | Bad : 'b . 'a -> 'a t
                    ^^
 Error: The type variable "'a" is unbound in this type declaration.
-|}]
-[%%expect.type {|
 |}]

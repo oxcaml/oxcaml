@@ -53,8 +53,6 @@ Error: The type abbreviation "bad_mixed" is cyclic:
          "bad_mixed" = "(int, bad_mixed) mixed_type",
          "(int, bad_mixed) mixed_type" contains "bad_mixed"
 |}]
-[%%expect.type {|
-|}]
 
 (* Abstract types with [@rec] *)
 module AbstractContractive : sig
@@ -209,8 +207,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
 |}]
-[%%expect.type {|
-|}]
 
 (* Edge cases *)
 
@@ -335,8 +331,6 @@ Error: The value "x" has type "'a non_contractive_container" = "'a * int"
        but an expression was expected of type "'a"
        The type variable "'a" occurs inside "'a non_contractive_container"
 |}]
-[%%expect.type {|
-|}]
 
 (* Recursive types via GADT equations *)
 
@@ -411,8 +405,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
 |}]
-[%%expect.type {|
-|}]
 
 (* [@rec] parameter with type variable in contractive position *)
 type ('a [@rec]) contractive_var_constraint = < bar : 'b >
@@ -453,8 +445,6 @@ Line 2, characters 37-49:
                                          ^^^^^^^^^^^^
 Error: Unbound type constructor "func_wrapper"
 |}]
-[%%expect.type {|
-|}]
 
 (* Tuple with [@rec] *)
 type ('a [@rec]) tuple_wrapper = 'a * int;;
@@ -471,8 +461,6 @@ Line 2, characters 39-52:
 2 | type recursive_tuple = recursive_tuple tuple_wrapper;;
                                            ^^^^^^^^^^^^^
 Error: Unbound type constructor "tuple_wrapper"
-|}]
-[%%expect.type {|
 |}]
 
 (* Deep recursion through structural types *)
@@ -491,8 +479,6 @@ Line 2, characters 37-41:
                                          ^^^^
 Error: Unbound type constructor "deep"
 |}]
-[%%expect.type {|
-|}]
 
 (* Type parameters in constraints with invalid usage *)
 type ('a [@rec]) constrained = 'b constraint 'b = int * 'a;;
@@ -503,8 +489,6 @@ Line 1, characters 0-58:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be recursive,
        but it is nonrecursive.
-|}]
-[%%expect.type {|
 |}]
 
 (* Constraint with mixed contractive/non-contractive variables *)
@@ -599,8 +583,6 @@ Error: Signature mismatch:
          type ('a [@rec]) t = { value : 'a; }
        Their variances do not agree.
 |}]
-[%%expect.type {|
-|}]
 
 module Abstract_inclusion_contractive : sig
   type ('a [@rec]) t
@@ -640,6 +622,4 @@ Error: Signature mismatch:
        is not included in
          type ('a [@rec]) t
        Their variances do not agree.
-|}]
-[%%expect.type {|
 |}]

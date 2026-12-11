@@ -42,8 +42,6 @@ Error: The kind of type "my_list" is
        Note: I gave up trying to find the simplest kind for the first,
        as it is very large or deeply recursive.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a mutable_list : mutable_data with 'a = Nil | Cons of 'a ref * 'a mutable_list
 [%%expect.type {|
@@ -80,8 +78,6 @@ Error: The kind of type "degenerate" is
        Note: I gave up trying to find the simplest kind for the first,
        as it is very large or deeply recursive.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a, 'b) zipped_list : immutable_data with 'a with 'b = Nil | Cons of 'a * 'b * ('a, 'b) zipped_list
 [%%expect.type {|
@@ -100,8 +96,6 @@ Error: The kind of type "t" is immutable_data with 'a with 'a My_list.t
          because it's a boxed variant type.
        But the kind of type "t" must be a subkind of immutable_data with 'a
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 (* We can however make the signature slightly stranger-looking to pass. *)

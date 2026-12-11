@@ -59,6 +59,4 @@ Line 1, characters 9-17:
 1 | let _ =  example6 (WrapPoly AandBTags) `TagB (* This causes a seg fault *)
              ^^^^^^^^
 Error: Unbound value "example6"
-|}]
-[%%expect.type {|
 |}];;

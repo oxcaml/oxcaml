@@ -21,8 +21,6 @@ Line 1, characters 8-9:
             ^
 Error: Unbound module "M"
 |}]
-[%%expect.type {|
-|}]
 
 module N = M
 [%%expect.error {|
@@ -30,8 +28,6 @@ Line 1, characters 11-12:
 1 | module N = M
                ^
 Error: Unbound module "M"
-|}]
-[%%expect.type {|
 |}]
 
 (* Not open structs, but the code handling the following is currently very

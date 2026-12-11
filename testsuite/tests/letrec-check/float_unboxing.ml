@@ -52,6 +52,4 @@ Line 4, characters 33-34:
 4 |     let rec x = (f <- y; ()) and y = 2.0 in f
                                      ^
 Warning 26 [unused-var]: unused variable "y".
-|}]
-[%%expect.type {|
 |}];;

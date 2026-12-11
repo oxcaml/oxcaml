@@ -215,8 +215,6 @@ Error: The value "x" has type "t_bits64" but an expression was expected of type
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 let f7_2 (x : 'a t_bits64_id) = `A x;;
@@ -230,8 +228,6 @@ Error: The value "x" has type "'a t_bits64_id" = "('a : bits64)"
          because of the definition of t_bits64_id at line 2, characters 0-35.
        But the layout of 'a t_bits64_id must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 let f7_3 (x : int64_u) = `A x;;
@@ -245,8 +241,6 @@ Error: The value "x" has type "int64_u" but an expression was expected of type
          because it is the primitive type int64_u.
        But the layout of int64_u must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 type f7_4 = [ `A of t_bits64 ];;
@@ -259,8 +253,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of "t_bits64" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a : bits64) f7_5 = [ `A of 'a ];;
@@ -273,8 +265,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the annotation on 'a in the declaration of the type f7_5.
        But the layout of "'a" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 (************************************************************)
@@ -342,8 +332,6 @@ Line 1, characters 0-47:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        for types with non-value layouts.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_2 : t_bits64 -> int = "foo";;
@@ -353,8 +341,6 @@ Line 1, characters 0-40:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        for types with non-value layouts.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_6 : (int64_u[@unboxed]) -> bool -> string  = "foo" "bar";;
@@ -379,8 +365,6 @@ Line 1, characters 18-25:
                       ^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_10 : string -> (int64_u[@untagged])  = "foo" "bar";;
@@ -390,8 +374,6 @@ Line 1, characters 29-36:
                                  ^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 (*************************************************)
@@ -420,8 +402,6 @@ Line 1, characters 14-26:
                   ^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : bits64) t11_2 = ..
@@ -452,8 +432,6 @@ Line 1, characters 17-40:
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
-[%%expect.type {|
-|}]
 
 (***************************************)
 (* Test 12: bits64 in objects/classes *)
@@ -469,8 +447,6 @@ Error: Object field types must have layout value.
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of "t_bits64" must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a : bits64) t12_2 = < x : 'a >;;
@@ -484,8 +460,6 @@ Error: Object field types must have layout value.
        But the layout of "'a" must be a value layout
          because it's the type of an object field.
 |}]
-[%%expect.type {|
-|}]
 
 class c12_3 = object method x : t_bits64 = assert false end;;
 [%%expect.error {|
@@ -498,8 +472,6 @@ Error: The method "x" has type "t_bits64" but is expected to have type
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] c12_4 = object
@@ -514,8 +486,6 @@ Error: This type "('a : value)" should be an instance of type "('b : bits64)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with bits64
          because of the definition of t_bits64_id at line 2, characters 0-35.
-|}]
-[%%expect.type {|
 |}];;
 
 class c12_5 = object val x : t_bits64 = assert false end;;
@@ -528,8 +498,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of x must be a value layout
          because it's the type of a class field.
-|}]
-[%%expect.type {|
 |}];;
 
 class type c12_6 = object method x : int64_u end;;
@@ -543,8 +511,6 @@ Error: The method "x" has type "int64_u" but is expected to have type
          because it is the primitive type int64_u.
        But the layout of int64_u must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 class type c12_7 = object val x : int64_u end
@@ -557,8 +523,6 @@ Error: Variables bound in a class must have layout value.
          because it is the primitive type int64_u.
        But the layout of x must be a value layout
          because it's the type of an instance variable.
-|}]
-[%%expect.type {|
 |}];;
 
 class type ['a] c12_8 = object
@@ -573,8 +537,6 @@ Error: This type "('a : value)" should be an instance of type "('b : bits64)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with bits64
          because of the definition of t_bits64_id at line 2, characters 0-35.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -614,8 +576,6 @@ Error: The value "m1" has type "('a : value_or_null)"
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout
          because it's the type of a variable captured in an object.
-|}]
-[%%expect.type {|
 |}];;
 
 let f12_14 (m1 : t_bits64) (m2 : t_bits64) = object
@@ -633,8 +593,6 @@ Error: "m1" must have a type of layout value because it is captured by an object
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout
          because it's the type of a variable captured in an object.
-|}]
-[%%expect.type {|
 |}];;
 
 (*********************************************************************)
@@ -653,8 +611,6 @@ Error: The value "x" has type "t_bits64" but an expression was expected of type
        The layout of t_bits64 is bits64
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_2 (x : t_bits64) = compare x x;;
@@ -667,8 +623,6 @@ Error: The value "x" has type "t_bits64" but an expression was expected of type
        The layout of t_bits64 is bits64
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_3 (x : t_bits64) = Marshal.to_bytes x;;
@@ -681,8 +635,6 @@ Error: The value "x" has type "t_bits64" but an expression was expected of type
        The layout of t_bits64 is bits64
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_4 (x : t_bits64) = Hashtbl.hash x;;
@@ -695,6 +647,4 @@ Error: The value "x" has type "t_bits64" but an expression was expected of type
        The layout of t_bits64 is bits64
          because of the definition of t_bits64 at line 1, characters 0-22.
        But the layout of t_bits64 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;

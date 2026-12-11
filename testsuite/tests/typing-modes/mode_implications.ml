@@ -33,8 +33,6 @@ Line 2, characters 31-32:
                                    ^
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
-[%%expect.type {|
-|}]
 
 module Arrow_ret_local : sig
   val f : int -> (unit -> int) @ local
@@ -54,8 +52,6 @@ Line 3, characters 22-23:
                           ^
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
-[%%expect.type {|
-|}]
 
 module Arrow_eq : sig
   val f : 'a @ local yielding -> unit
@@ -74,8 +70,6 @@ Line 1, characters 9-28:
 Error: The value "requires_unyielding" has type "'a @ local unyielding -> unit"
        but an expression was expected of type
          "(string -> unit) @ local -> unit"
-|}]
-[%%expect.type {|
 |}]
 
 let storage = ref ""
@@ -104,8 +98,6 @@ Line 2, characters 32-33:
                                     ^
 Error: This value is "shared" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 module Arrow_ret_read : sig
   val peek : 'a ref -> 'a @ read
@@ -123,8 +115,6 @@ Line 1, characters 30-65:
                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "shared" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 let arrow_arg_reading : (unit -> unit) @ reading -> unit =
   fun f -> requires_portable f
@@ -133,8 +123,6 @@ Line 2, characters 29-30:
 2 |   fun f -> requires_portable f
                                  ^
 Error: This value is "shareable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 let take_reading : (unit -> unit) @ reading -> unit = fun f -> f ()
@@ -195,8 +183,6 @@ Line 1, characters 71-72:
                                                                            ^
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
-[%%expect.type {|
-|}]
 
 let let_local_unyielding () =
   let g @ local = fun () -> () in
@@ -216,8 +202,6 @@ Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
-|}]
-[%%expect.type {|
 |}]
 
 let constraint_mode_only () =
@@ -412,8 +396,6 @@ Error: Signature mismatch:
          "'b @ local -> unit"
        The argument mode was expected to be "unyielding" but is "yielding"
 |}]
-[%%expect.type {|
-|}]
 
 module Zap_before = struct
   module M = struct
@@ -443,8 +425,6 @@ Line 8, characters 48-49:
 8 |   let () = let r = M.f 1 in requires_unyielding r
                                                     ^
 Error: This value is "yielding" but is expected to be "unyielding".
-|}]
-[%%expect.type {|
 |}]
 
 module Self = struct
@@ -519,8 +499,6 @@ Line 2, characters 30-36:
                                   ^^^^^^
 Error: This value is "yielding" but is expected to be "unyielding".
 |}]
-[%%expect.type {|
-|}]
 
 let partial_app_fn_local (g2 : (int -> int -> unit) @ local) =
   let _ = requires_unyielding (g2 1) in ()
@@ -529,8 +507,6 @@ Line 2, characters 30-36:
 2 |   let _ = requires_unyielding (g2 1) in ()
                                   ^^^^^^
 Error: This value is "yielding" but is expected to be "unyielding".
-|}]
-[%%expect.type {|
 |}]
 
 (* Middle comonadic modes infer the best implied mode for the position. *)

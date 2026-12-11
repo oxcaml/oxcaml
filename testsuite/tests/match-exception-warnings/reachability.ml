@@ -16,8 +16,6 @@ Line 4, characters 14-15:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "_"
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 let f x =
@@ -32,8 +30,6 @@ Line 4, characters 21-22:
                          ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "_"
-|}]
-[%%expect.type {|
 |}]
 ;;
 
@@ -51,8 +47,6 @@ Line 4, characters 14-23:
                   ^^^^^^^^^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Not_found"
-|}]
-[%%expect.type {|
 |}]
 ;;
 

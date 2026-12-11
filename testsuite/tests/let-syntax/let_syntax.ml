@@ -148,8 +148,6 @@ Line 3, characters 4-8:
 3 |     let+ x = 1 in
         ^^^^
 Error: Unbound value "(let+)"
-|}]
-[%%expect.type {|
 |}];;
 
 module And_unbound = struct
@@ -170,8 +168,6 @@ Line 4, characters 4-8:
 4 |     and+ y = 2 in
         ^^^^
 Error: Unbound value "(and+)"
-|}]
-[%%expect.type {|
 |}];;
 
 module Ill_typed_1 = struct
@@ -194,8 +190,6 @@ Line 3, characters 13-14:
                  ^
 Error: The constant "1" has type "int" but an expression was expected of type
          "bool"
-|}]
-[%%expect.type {|
 |}];;
 
 module Ill_typed_2 = struct
@@ -225,8 +219,6 @@ Line 3, characters 13-14:
 Error: The constant "1" has type "int" but an expression was expected of type
          "float"
 Hint: Did you mean "1."?
-|}]
-[%%expect.type {|
 |}];;
 
 module Ill_typed_3 = struct
@@ -249,8 +241,6 @@ Line 3, characters 4-8:
         ^^^^
 Error: The operator "let+" has type "int" but it was expected to have type
          "'a -> ('b -> 'c) -> 'd"
-|}]
-[%%expect.type {|
 |}];;
 
 module Ill_typed_4 = struct
@@ -277,8 +267,6 @@ Line 4, characters 4-8:
 Error: The operator "and+" has type "bool -> bool"
        but it was expected to have type "bool -> 'a -> 'b"
        Type "bool" is not compatible with type "'a -> 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 module Ill_typed_5 = struct
@@ -309,8 +297,6 @@ Lines 3-5, characters 9-14:
 5 |     and+ z = 3...
 Error: These bindings have type "(int * int) * int"
        but bindings were expected of type "bool"
-|}]
-[%%expect.type {|
 |}];;
 
 module Ill_typed_6 = struct
@@ -340,8 +326,6 @@ Lines 3-4, characters 9-14:
 4 |     and+ y = 2
 Error: These bindings have type "int * int" but bindings were expected of type
          "int"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -372,8 +356,6 @@ Line 3, characters 4-8:
 Error: The operator "let+" has type "(int -> 'a) -> int -> 'a"
        but it was expected to have type "(int -> 'a) -> ('b * 'c -> 'd) -> 'e"
        Type "int" is not compatible with type "'b * 'c -> 'd"
-|}]
-[%%expect.type {|
 |}];;
 
 module Indexed_monad = struct
@@ -512,8 +494,6 @@ Error: This expression has type
          "(Indexed_monad.opened, 'a, 'b) Indexed_monad.t"
        Type "Indexed_monad.closed" is not compatible with type
          "Indexed_monad.opened"
-|}]
-[%%expect.type {|
 |}];;
 
 let indexed_monad4 =
@@ -534,8 +514,6 @@ Error: This expression has type
          "(Indexed_monad.closed, 'a, 'b) Indexed_monad.t"
        Type "Indexed_monad.opened" is not compatible with type
          "Indexed_monad.closed"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Test principality using constructor disambiguation *)
@@ -640,8 +618,6 @@ Line 4, characters 4-5:
 4 |     A
         ^
 Error: Unbound constructor "A"
-|}]
-[%%expect.type {|
 |}];;
 
 module Side_effects_ordering = struct

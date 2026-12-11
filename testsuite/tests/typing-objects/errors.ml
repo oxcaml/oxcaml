@@ -14,8 +14,6 @@ Error: The type of this class,
        contains non-collapsible conjunctive types in constraints.
        Type "int" is not compatible with type "float"
 |}]
-[%%expect.type {|
-|}]
 
 class type ct = object
   method x : int
@@ -47,8 +45,6 @@ Line 1, characters 10-12:
               ^^
 Error: This expression is not an object; it has type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let foo = object (self) method foo = self#bar end;;
 [%%expect.error {|
@@ -56,8 +52,6 @@ Line 1, characters 37-41:
 1 | let foo = object (self) method foo = self#bar end;;
                                          ^^^^
 Error: This expression has no method "bar"
-|}]
-[%%expect.type {|
 |}]
 
 class empty = object end

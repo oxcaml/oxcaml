@@ -48,5 +48,3 @@ Line 3, characters 19-20:
 Error: The value "y" has type "t" but an expression was expected of type
          "lexing_position"
 |}]
-[%%expect.type {|
-|}]

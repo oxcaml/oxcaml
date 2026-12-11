@@ -86,8 +86,6 @@ Error: This type "float or_null" should be an instance of type
        But the layout of float or_null must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
-[%%expect.type {|
-|}]
 
 (* Test constructing arrays with [or_null] elements *)
 
@@ -105,8 +103,6 @@ Error: The constant "3.4" has type "float" but an expression was expected of typ
          because it's the type of an array element.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 type t_any : any
@@ -191,8 +187,6 @@ Error: This type "float or_null" should be an instance of type
        But the layout of float or_null must be a sublayout of any separable
          because it's the type argument to the array type.
 |}]
-[%%expect.type {|
-|}]
 
 (* Test constructing iarray with or_null elements *)
 let should_fail_iarray = [: Null; This 3.4 :]
@@ -209,8 +203,6 @@ Error: The constant "3.4" has type "float" but an expression was expected of typ
          because it's the type of an array element.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* List type arguments are [any]: *)

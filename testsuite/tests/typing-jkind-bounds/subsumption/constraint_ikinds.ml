@@ -49,8 +49,6 @@ Error: Signature mismatch:
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type ('a, 'b) t : immutable_data with 'b * 'b constraint 'a = 'b * 'b
@@ -117,8 +115,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod many
          because of the definition of t at line 2, characters 2-96.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'b constraint 'a = 'b option
@@ -158,8 +154,6 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended with 'b
          visibility: mod read_write ≰ mod immutable with 'b
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -213,6 +207,4 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-64.
        But the kind of the first must be a subkind of immutable_data
          because of the definition of t at line 2, characters 2-69.
-|}]
-[%%expect.type {|
 |}]

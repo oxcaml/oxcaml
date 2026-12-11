@@ -242,8 +242,6 @@ Line 1, characters 13-16:
 Error: The constant "100" has type "int" but an expression was expected of type
          "'a array"
        because it is in a for-in iterator in an array comprehension
-|}]
-[%%expect.type {|
 |}];;
 
 (* No mixing arrays and lists *)
@@ -257,8 +255,6 @@ Line 1, characters 13-15:
 Error: The constructor "[]" has type "'a list"
        but an expression was expected of type "'b array"
        because it is in a for-in iterator in an array comprehension
-|}]
-[%%expect.type {|
 |}];;
 
 (* As above, but don't trigger type-based disambiguation; this affects the error
@@ -272,8 +268,6 @@ Line 2, characters 13-18:
 Error: The value "empty" has type "'a list"
        but an expression was expected of type "'b array"
        because it is in a for-in iterator in an array comprehension
-|}]
-[%%expect.type {|
 |}];;
 
 List.length [|i for i = 0 to 3|];;
@@ -283,8 +277,6 @@ Line 1, characters 12-32:
                 ^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "'a array"
        but an expression was expected of type "'b list"
-|}]
-[%%expect.type {|
 |}];;
 
 (* to/downto are only for ints *)
@@ -297,8 +289,6 @@ Line 1, characters 12-15:
 Error: The constant "1.5" has type "float" but an expression was expected of type
          "int"
        because it is in a range-based for iterator start index in a comprehension
-|}]
-[%%expect.type {|
 |}];;
 
 [|x for x = 4.2 downto 1.5|];;
@@ -309,8 +299,6 @@ Line 1, characters 12-15:
 Error: The constant "4.2" has type "float" but an expression was expected of type
          "int"
        because it is in a range-based for iterator start index in a comprehension
-|}]
-[%%expect.type {|
 |}];;
 
 (* Using first-class module patterns isn't supported yet *)
@@ -335,8 +323,6 @@ Line 1, characters 19-20:
 1 | [| M.x for (module M : S) in [| t |] |];;
                        ^
 Error: Modules are not allowed in this pattern.
-|}]
-[%%expect.type {|
 |}];;
 
 [| M.x
@@ -352,8 +338,6 @@ Line 2, characters 15-16:
 2 |    for (module M : S) in
                    ^
 Error: Modules are not allowed in this pattern.
-|}]
-[%%expect.type {|
 |}];;
 
 [| M.x
@@ -367,8 +351,6 @@ Line 2, characters 15-16:
 2 |    for (module M : S) in
                    ^
 Error: Modules are not allowed in this pattern.
-|}]
-[%%expect.type {|
 |}];;
 
 (* No duplicating variables in a for-and clause *)
@@ -379,8 +361,6 @@ Line 1, characters 0-39:
 1 | [|i for i = 1 to 3 and i = 3 downto 1|];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Variable "i" is bound several times in this matching
-|}]
-[%%expect.type {|
 |}];;
 
 [|i for i = 1 to 3 and i in [|10; 20; 30|]|];;
@@ -389,8 +369,6 @@ Line 1, characters 23-24:
 1 | [|i for i = 1 to 3 and i in [|10; 20; 30|]|];;
                            ^
 Error: Variable "i" is bound several times in this matching
-|}]
-[%%expect.type {|
 |}];;
 
 [|i for i in [|1; 2; 3|] and i = 3 downto 1|];;
@@ -399,8 +377,6 @@ Line 1, characters 0-45:
 1 | [|i for i in [|1; 2; 3|] and i = 3 downto 1|];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Variable "i" is bound several times in this matching
-|}]
-[%%expect.type {|
 |}];;
 
 [|i for i in [|1; 2; 3|] and i in [|10; 20; 30|]|];;
@@ -409,8 +385,6 @@ Line 1, characters 29-30:
 1 | [|i for i in [|1; 2; 3|] and i in [|10; 20; 30|]|];;
                                  ^
 Error: Variable "i" is bound several times in this matching
-|}]
-[%%expect.type {|
 |}];;
 
 [|i for i, j in [|1, 10; 2, 20; 3, 30|] and k, i in [|10, 1; 20, 2; 30, 3|]|];
@@ -419,8 +393,6 @@ Line 1, characters 47-48:
 1 | [|i for i, j in [|1, 10; 2, 20; 3, 30|] and k, i in [|10, 1; 20, 2; 30, 3|]|];
                                                    ^
 Error: Variable "i" is bound several times in this matching
-|}]
-[%%expect.type {|
 |}];;
 
 (* Variables bind from left to right, not right to left *)
@@ -432,8 +404,6 @@ Line 1, characters 26-31:
                               ^^^^^
 Error: Unbound value "inner"
 Hint:   Did you mean "incr"?
-|}]
-[%%expect.type {|
 |}];;
 
 (* The element type is handled correctly *)
@@ -444,8 +414,6 @@ Line 1, characters 24-25:
 1 | Array.append [|true|] [|i for i = 0 to 10|];;
                             ^
 Error: The value "i" has type "int" but an expression was expected of type "bool"
-|}]
-[%%expect.type {|
 |}];;
 
 (******************************************************************************)
@@ -470,8 +438,6 @@ Line 1, characters 2-3:
 1 | [|A for _ = 1 to 3|];;
       ^
 Error: Unbound constructor "A"
-|}]
-[%%expect.type {|
 |}];;
 
 Array.append [|M.B|] [|A for _ = 1 to 3|];;

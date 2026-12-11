@@ -56,8 +56,6 @@ Line 1, characters 14-15:
                   ^
 Error: The type of this packed module contains variables:
        "(module S with type t = 'a)"
-|}]
-[%%expect.type {|
 |}];;
 
 let f (type a) (module M : S with type t = a) = M.x;;
@@ -86,8 +84,6 @@ Line 1, characters 9-19:
              ^^^^^^^^^^
 Error: The type of this packed module contains variables:
        "(module S with type t = 'a)"
-|}]
-[%%expect.type {|
 |}];;
 
 let f (type a) ({s=(module M)} : a s) = M.x;;
@@ -122,8 +118,6 @@ Line 1, characters 8-37:
 1 | let m = (module struct let x = 3 end);; (* Error *)
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The signature for this packaged module couldn't be inferred.
-|}]
-[%%expect.type {|
 |}];;
 
 let m = (module struct let x = 3 end : S_3);;
@@ -153,8 +147,6 @@ Line 1, characters 4-14:
 1 | let (module M) = m;; (* Error: only allowed in [let .. in] *)
         ^^^^^^^^^^
 Error: Modules are not allowed in this pattern.
-|}]
-[%%expect.type {|
 |}];;
 
 class c = let (module M) = m in object end;; (* Error again *)
@@ -163,8 +155,6 @@ Line 1, characters 14-24:
 1 | class c = let (module M) = m in object end;; (* Error again *)
                   ^^^^^^^^^^
 Error: Modules are not allowed in this pattern.
-|}]
-[%%expect.type {|
 |}];;
 
 module M = (val m);;
@@ -194,8 +184,6 @@ module type S'' = sig type t type u val x : t * u end
 let f (l : (module S'' with type t = int and type u = bool) list) =
   (l :> (module S'' with type u = bool) list)
 ;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module type S'' = sig type t type u val x : t * u end
 val f :
@@ -514,8 +502,6 @@ Line 1, characters 23-44:
                            ^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t" in this module cannot be exported.
        Its type contains local dependencies: "t"
-|}]
-[%%expect.type {|
 |}];;
 
 let x : 'a s = (module struct end);;
@@ -526,6 +512,4 @@ Line 1, characters 23-33:
 Error: Signature mismatch:
        Modules do not match: sig end is not included in S
        The type "t" is required but not provided
-|}]
-[%%expect.type {|
 |}];;

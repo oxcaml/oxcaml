@@ -12,8 +12,6 @@ Line 1, characters 17-30:
                      ^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_stable"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = Or_null.null
 let _ = Or_null.this 3.14
@@ -28,8 +26,6 @@ Line 2, characters 8-15:
 2 | let _ = Or_null.this 3.14
             ^^^^^^^
 Error: Unbound module "Or_null"
-|}]
-[%%expect.type {|
 |}]
 
 let _ = Or_null.value Null ~default:3
@@ -46,8 +42,6 @@ Line 2, characters 8-15:
             ^^^^^^^
 Error: Unbound module "Or_null"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = Or_null.get (This "foo")
 let _ = Or_null.get (Null)
@@ -62,8 +56,6 @@ Line 2, characters 8-15:
 2 | let _ = Or_null.get (Null)
             ^^^^^^^
 Error: Unbound module "Or_null"
-|}]
-[%%expect.type {|
 |}]
 
 let _ = Or_null.bind Null (fun x -> This (x + 5))
@@ -86,8 +78,6 @@ Line 3, characters 8-15:
             ^^^^^^^
 Error: Unbound module "Or_null"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = Or_null.map ((+) 5) Null
 let _ = Or_null.map ((+) 5) (This 3)
@@ -103,8 +93,6 @@ Line 2, characters 8-15:
             ^^^^^^^
 Error: Unbound module "Or_null"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = Or_null.fold ~null:3 ~this:((+) 5) Null
 let _ = Or_null.fold ~null:3 ~this:((+) 5) (This 9)
@@ -119,8 +107,6 @@ Line 2, characters 8-15:
 2 | let _ = Or_null.fold ~null:3 ~this:((+) 5) (This 9)
             ^^^^^^^
 Error: Unbound module "Or_null"
-|}]
-[%%expect.type {|
 |}]
 
 let cell = ref 0
@@ -172,8 +158,6 @@ Line 4, characters 8-15:
             ^^^^^^^
 Error: Unbound module "Or_null"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = Or_null.equal (=) Null Null
 let _ = Or_null.equal (=) (This 5) Null
@@ -206,8 +190,6 @@ Line 5, characters 8-15:
 5 | let _ = Or_null.equal (=) (This 3) (This 5)
             ^^^^^^^
 Error: Unbound module "Or_null"
-|}]
-[%%expect.type {|
 |}]
 
 let _ = Or_null.compare Int.compare Null Null
@@ -248,8 +230,6 @@ Line 6, characters 8-15:
             ^^^^^^^
 Error: Unbound module "Or_null"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = Or_null.to_result ~null:"null" Null
 let _ = Or_null.to_result ~null:"null" (This "this")
@@ -265,8 +245,6 @@ Line 2, characters 8-15:
             ^^^^^^^
 Error: Unbound module "Or_null"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = Or_null.to_list Null
 let _ = Or_null.to_list (This 1.)
@@ -281,8 +259,6 @@ Line 2, characters 8-15:
 2 | let _ = Or_null.to_list (This 1.)
             ^^^^^^^
 Error: Unbound module "Or_null"
-|}]
-[%%expect.type {|
 |}]
 
 let _ = Or_null.to_seq Null ()
@@ -304,8 +280,6 @@ Line 3, characters 20-27:
 3 | let _ = Seq.drop 1 (Or_null.to_seq (This 5.)) ()
                         ^^^^^^^
 Error: Unbound module "Or_null"
-|}]
-[%%expect.type {|
 |}]
 
 let _ = Or_null.to_option Null
@@ -333,6 +307,4 @@ Line 4, characters 8-15:
 4 | let _ = Or_null.of_option (Some "test")
             ^^^^^^^
 Error: Unbound module "Or_null"
-|}]
-[%%expect.type {|
 |}]

@@ -63,8 +63,6 @@ Line 1, characters 43-44:
                                                ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let sequence =
   let r = { x = 23 } in
@@ -89,8 +87,6 @@ Line 3, characters 18-19:
 3 |   let _s = update r in
                       ^
 
-|}]
-[%%expect.type {|
 |}]
 
 let children_unique (xs : float list @ unique) =
@@ -132,8 +128,6 @@ Line 4, characters 21-38:
                          ^^^^^^^^^^^^^^^^^
 
 |}]
-[%%expect.type {|
-|}]
 
 let dup_child (fs : 'a list @ unique) =
   match fs with
@@ -150,8 +144,6 @@ Line 4, characters 21-23:
                          ^^
 
 |}]
-[%%expect.type {|
-|}]
 let dup_child (fs : 'a list @ unique) =
   match fs with
   | [] -> ([], [])
@@ -167,8 +159,6 @@ Line 4, characters 21-38:
                          ^^^^^^^^^^^^^^^^^
 
 |}]
-[%%expect.type {|
-|}]
 let dup_child (fs : 'a list @ unique) =
   match fs with
   | [] -> ([], [])
@@ -183,8 +173,6 @@ Line 4, characters 21-23:
 4 |   | x :: xs as gs -> xs, (gs : @ unique)
                          ^^
 
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -202,8 +190,6 @@ Error: This value is "aliased"
          which is "aliased".
        However, the highlighted expression is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let or_patterns2 : float list -> float list @ unique -> float =
   fun x y -> match x, y with
@@ -217,8 +203,6 @@ Error: This value is "aliased"
          because it is contained (via constructor "::") in the value at line 3, characters 4-10
          which is "aliased".
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let or_patterns3 p =
@@ -234,8 +218,6 @@ Line 4, characters 50-51:
 4 |   | true, z, _ | false, _, z -> let _ = unique_id z in unique_id y
                                                       ^
 
-|}]
-[%%expect.type {|
 |}]
 
 let or_patterns4 p =
@@ -260,8 +242,6 @@ Line 4, characters 50-51:
                                                       ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let mark_top_aliased =
   let (xs @ unique) = 2 :: 3 :: [] in
@@ -281,8 +261,6 @@ Line 5, characters 24-26:
                             ^^
 
 |}]
-[%%expect.type {|
-|}]
 
 let mark_top_aliased =
   let (xs @ unique) = 2 :: 3 :: [] in
@@ -300,8 +278,6 @@ Line 3, characters 20-22:
 3 |   let _ = unique_id xs in
                         ^^
 
-|}]
-[%%expect.type {|
 |}]
 
 let mark_aliased_in_one_branch b x =
@@ -349,8 +325,6 @@ Line 3, characters 40-41:
                                             ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let tuple_parent_marked a b =
   match (a, b) with
@@ -377,8 +351,6 @@ Line 2, characters 12-13:
                 ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let tuple_parent_marked a b =
   match (a, b) with
@@ -393,8 +365,6 @@ Line 2, characters 12-13:
 2 |   match (a, b) with
                 ^
 
-|}]
-[%%expect.type {|
 |}]
 
 let unique_match_on a b =
@@ -422,8 +392,6 @@ Line 3, characters 21-22:
                          ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let tuple_parent_marked a b =
   match (a, b) with
@@ -439,8 +407,6 @@ Line 3, characters 26-27:
                               ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* CR-someday anlorenzen: This one shouldn't fail in a more clever analysis. *)
 let or_patterns6 flag f x y =
@@ -455,8 +421,6 @@ Line 3, characters 53-54:
 3 |   | true, a, (_, b) | false, b, (_, a) -> (unique_id a, unique_id b)
                                                          ^
 
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -487,8 +451,6 @@ Line 2, characters 20-23:
                         ^^^
 
 |}]
-[%%expect.type {|
-|}]
 
 let record_mode_vars (p : point) =
   let y = (p.x, p.y) in
@@ -503,8 +465,6 @@ Line 2, characters 11-14:
 2 |   let y = (p.x, p.y) in
                ^^^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* testing Texp_function; closure over implicit borrowing *)
@@ -524,8 +484,6 @@ Line 4, characters 6-20:
 4 |     | {dim; x; y; z} -> ()
           ^^^^^^^^^^^^^^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* not closing over is fine *)
@@ -553,8 +511,6 @@ Line 3, characters 17-18:
 3 |   let _l = lazy (r.z) in
                      ^
 
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -656,8 +612,6 @@ Line 3, characters 14-17:
                   ^^^
 
 |}]
-[%%expect.type {|
-|}]
 (* CR aspsmith: This should not be accepted *)
 
 let foo () =
@@ -675,8 +629,6 @@ Line 3, characters 21-24:
 3 |   ignore (aliased_id r.x);
                          ^^^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* testing record update in the presense of modalities *)
@@ -704,8 +656,6 @@ Line 3, characters 12-13:
 3 |   ignore (({r with y = Value.mk ()} : @ unique));
                 ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* testing modalities in constructors *)
@@ -751,8 +701,6 @@ Line 4, characters 14-15:
                   ^
 
 |}]
-[%%expect.type {|
-|}]
 (* CR aspsmith: This should not be accepted *)
 
 let foo () =
@@ -771,8 +719,6 @@ Line 4, characters 21-22:
 4 |   ignore (aliased_id x);
                          ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* updating record at least reads the memory_address of the record *)
@@ -849,8 +795,6 @@ Line 3, characters 20-21:
                         ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
   let t = #("hello", "world") in
@@ -877,8 +821,6 @@ Line 3, characters 20-21:
 3 |   ignore (unique_id t);
                         ^
 
-|}]
-[%%expect.type {|
 |}]
 
 type 'a r = {mutable x : 'a [@atomic]; y : 'a}
@@ -939,8 +881,6 @@ Line 2, characters 23-24:
                            ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let foo (r : 'a r) =
   let x = [%atomic.loc r.x] in
@@ -967,8 +907,6 @@ Line 2, characters 21-22:
                          ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let foo (r : 'a r @ once) =
   let x = [%atomic.loc r.x] in
@@ -985,8 +923,6 @@ Line 2, characters 23-24:
 2 |   let x = [%atomic.loc r.x] in
                            ^
 
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -1016,8 +952,6 @@ Line 2, characters 23-24:
                            ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let foo (r : 'a r @ once) =
   let x = [%atomic.loc r.x] in
@@ -1034,6 +968,4 @@ Line 2, characters 23-24:
 2 |   let x = [%atomic.loc r.x] in
                            ^
 
-|}]
-[%%expect.type {|
 |}]

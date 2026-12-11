@@ -31,8 +31,6 @@ Line 2, characters 2-16:
 Error: Constructors cannot have labeled arguments.
        Consider using an inline record instead.
 |}]
-[%%expect.type {|
-|}]
 
 (* Labeled tuple patterns in constructor patterns with that can union with the
    constructor pattern type. *)
@@ -71,8 +69,6 @@ Error: This expression has type "'a * 'b"
        but an expression was expected of type "x:int * int"
        A label "x" was expected
 |}]
-[%%expect.type {|
-|}]
 
 let _ = f (Foo (5,~x:1))
 [%%expect.error {|
@@ -83,8 +79,6 @@ Error: This expression has type "'a * x:'b"
        but an expression was expected of type "x:int * int"
        A label "x" was expected
 |}]
-[%%expect.type {|
-|}]
 
 let _ = f (Foo (5,~y:1))
 [%%expect.error {|
@@ -94,6 +88,4 @@ Line 1, characters 15-23:
 Error: This expression has type "'a * y:'b"
        but an expression was expected of type "x:int * int"
        A label "x" was expected
-|}]
-[%%expect.type {|
 |}]

@@ -28,8 +28,6 @@ Line 1, characters 22-40:
                           ^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 module type Modality = sig
   val f : 'a @ portable contended -> unit -> unit @@ portable
@@ -68,8 +66,6 @@ Line 1, characters 22-53:
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 module type Default = sig @@ portable
   val f : 'a @ portable contended -> unit -> unit
@@ -99,8 +95,6 @@ Line 1, characters 22-36:
 1 | let () = use_portable (Default.g 42)
                           ^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* The curry mode of [f] is fixed when [No_modality] is translated.
@@ -134,8 +128,6 @@ Line 1, characters 22-46:
                           ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 (* Same as [Module_modality]: the curry mode of [f] is not recomputed and
    shows up as nonportable. *)
@@ -161,8 +153,6 @@ Line 1, characters 22-53:
 1 | let () = use_portable (Module_modality_prefix.M.f 42)
                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 module type Default_module = sig @@ portable
@@ -229,6 +219,4 @@ Line 1, characters 22-45:
 1 | let () = use_portable (Include_modality.f 42)
                           ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]

@@ -42,8 +42,6 @@ Error: This value is "contended"
          because it is the field "contended" (with some modality) of the record at line 1, characters 54-55.
        However, the highlighted expression is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (t : int ref t @ contended) = cross_contended t
 [%%expect.type {|
@@ -61,8 +59,6 @@ Line 1, characters 47-48:
 1 | let foo (t : _ t @ nonportable) = use_portable t
                                                    ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t : immutable_data with 'a @@ many = { x : 'a @@ many }
@@ -136,6 +132,4 @@ Line 1, characters 64-65:
 1 | let foo (t : (string -> string) t @ nonportable) = use_portable t
                                                                     ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]

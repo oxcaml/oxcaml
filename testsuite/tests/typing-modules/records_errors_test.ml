@@ -55,8 +55,6 @@ Error: Signature mismatch:
        The type "unit * unit * unit * string * unit * unit * unit"
        is not equal to the type "unit * unit * unit * int * unit * unit * unit"
        Type "string" is not equal to type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -110,8 +108,6 @@ Error: Signature mismatch:
        The type "unit * unit * unit * string * unit * unit * unit"
        is not equal to the type "unit * unit * unit * int * unit * unit * unit"
        Type "string" is not equal to type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 module M3 : sig
@@ -134,8 +130,6 @@ Error: Signature mismatch:
        is not included in
          type t = { f0 : unit; }
        Fields have different names, "f1" and "f0".
-|}]
-[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -158,8 +152,6 @@ Error: Signature mismatch:
        is not included in
          type t = { f0 : unit; f1 : unit; }
        A field, "f1", is missing in the first declaration.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -188,8 +180,6 @@ Error: Signature mismatch:
          type t = { a : unit; b : unit; c : unit; d : unit; }
        An extra field, "beta", is provided in the first declaration.
 |}]
-[%%expect.type {|
-|}]
 
 
 module Deletion : sig
@@ -212,8 +202,6 @@ Error: Signature mismatch:
        is not included in
          type t = { a : unit; b : unit; c : unit; d : unit; }
        A field, "b", is missing in the first declaration.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -303,8 +291,6 @@ Error: Signature mismatch:
        5. A field, "e", is missing in the first declaration.
        8. An extra field, "phi", is provided in the first declaration.
 |}]
-[%%expect.type {|
-|}]
 
 
 (** Multiple errors *)
@@ -332,8 +318,6 @@ Error: Signature mismatch:
          type t = { a : int; e : int; c : int; d : int; b : int; }
        1. Fields have different names, "alpha" and "a".
        2<->5. Fields "b" and "e" have been swapped.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -375,8 +359,6 @@ Error: Signature mismatch:
          "f : float;"
        The type "int" is not equal to the type "float"
 |}]
-[%%expect.type {|
-|}]
 
 (** Existential types introduce equations that must be taken in account
     when diffing
@@ -412,8 +394,6 @@ Error: Signature mismatch:
          "x : 'a;"
        The type "'x" is not equal to the type "'a"
 |}]
-[%%expect.type {|
-|}]
 
 
 module Not_a_swap: sig
@@ -442,8 +422,6 @@ Error: Signature mismatch:
        1. Fields have different names, "y" and "x".
        4. Fields have different names, "x" and "y".
 |}]
-[%%expect.type {|
-|}]
 
 module Swap: sig
   type t = A: { x:'a; a:'a; b:'b; y:'b} -> t
@@ -469,8 +447,6 @@ Error: Signature mismatch:
        is not the same as:
          "A : { x : 'a; a : 'a; b : 'b; y : 'b; } -> t"
        Fields "x" and "y" have been swapped.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -500,8 +476,6 @@ Error: Signature mismatch:
        1. An extra field, "x", is provided in the first declaration.
        3. A field, "x", is missing in the first declaration.
 |}]
-[%%expect.type {|
-|}]
 
 
 module Move: sig
@@ -528,8 +502,6 @@ Error: Signature mismatch:
        is not the same as:
          "A : { a : 'a; b : 'b; x : 'b; } -> t"
        Field "x" has been moved from position 3 to 1.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -563,8 +535,6 @@ Error: Signature mismatch:
          "b : int;"
        The type "float" is not equal to the type "int"
 |}]
-[%%expect.type {|
-|}]
 
 
 module Very_imperfect_match: sig
@@ -592,6 +562,4 @@ Error: Signature mismatch:
        3. An extra field, "c", is provided in the first declaration.
        4. An extra field, "s", is provided in the first declaration.
        5. Fields have different names, "d" and "b".
-|}]
-[%%expect.type {|
 |}]

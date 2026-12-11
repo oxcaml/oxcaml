@@ -92,8 +92,6 @@ Error: In this "with" constraint, the new definition of "s"
        But the layout of the first must be a value layout
          because of the definition of s at line 3, characters 2-8.
 |}]
-[%%expect.type {|
-|}]
 
 module type S1_2 = sig
   type ('a : immediate) t
@@ -246,8 +244,6 @@ Error: The layout of type "Bar3.t" is value
        But the layout of type "Bar3.t" must be a sublayout of value non_pointer
          because of the definition of t at line 2, characters 2-29.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 module rec Foo3 : sig
@@ -287,8 +283,6 @@ Error: This type "('a : float64)" should be an instance of type
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
          because of the definition of value_list at line 1, characters 0-46.
-|}]
-[%%expect.type {|
 |}];;
 
 type t3f : float64
@@ -409,8 +403,6 @@ Error: This type "M4'.s" should be an instance of type "('a : float64)"
        But the layout of M4'.s must be a sublayout of float64
          because of the definition of t4_float64 at line 1, characters 0-30.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -591,8 +583,6 @@ Error: In this "with" constraint, the new definition of "t"
        But the layout of the first must be a sublayout of value non_pointer
          because of the definition of t at line 2, characters 2-20.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 module type S6_6'' = sig
@@ -725,8 +715,6 @@ Error: Function arguments and returns must be representable.
        But the layout of X.t must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 (***********************************)
 (* Test 11: [any] in package types *)
@@ -763,8 +751,6 @@ module Choice2 = struct
   type t = int32
 end
 
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module Repr32 :
   sig
@@ -798,8 +784,6 @@ Error: Signature mismatch:
          type t = Repr32.t
        The type "int32" is not equal to the type
          "Repr32.t" = "Sys.Immediate64.Make(Int)(Int32).t"
-|}]
-[%%expect.type {|
 |}]
 
 (* Pass: package with needed equation. *)
@@ -852,8 +836,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-11.
 |}]
-[%%expect.type {|
-|}]
 
 
 module M : sig
@@ -892,8 +874,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-16.
 |}]
-[%%expect.type {|
-|}]
 
 
 (* this should still fail, in order to remain upstream-compatible *)
@@ -919,8 +899,6 @@ Error: Signature mismatch:
          type 'a t constraint 'a = int
        Their parameters differ:
        The type "'a" is not equal to the type "int"
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -958,8 +936,6 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-24.
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-26.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1003,8 +979,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a value layout
          because of the definition of t2 at line 6, characters 2-29.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type ('a : value) t = Mk of ('a -> 'a)
@@ -1041,8 +1015,6 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-38.
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-40.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1081,8 +1053,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-40.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type ('a : value) t = Mk of { x : 'a -> 'a }
@@ -1119,8 +1089,6 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-44.
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-46.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1159,8 +1127,6 @@ Error: Signature mismatch:
        But the layout of _ must be a value layout
          because of the definition of t at line 4, characters 2-32.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
@@ -1193,8 +1159,6 @@ Error: Signature mismatch:
        The layout of 'a0 is immediate
          because of the definition of t at line 2, characters 2-54.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type (_ : any) t = Mk : ('a : value). 'a -> 'a t
@@ -1226,8 +1190,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-54.
        The layout of 'a0 is value
          because of the definition of t at line 2, characters 2-50.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1291,8 +1253,6 @@ Error: Signature mismatch:
        The layout of 'a0 is value
          because of the definition of t at line 2, characters 2-45.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t = Mk : ('a : any). ('a -> 'a) -> t
@@ -1324,8 +1284,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-45.
        The layout of 'a0 is any
          because of the definition of t at line 2, characters 2-43.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1367,8 +1325,6 @@ Error: Signature mismatch:
        The layout of 'b0 is immediate
          because of the definition of t at line 2, characters 2-64.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t constraint 'a = ('b : value) -> ('c : value)
@@ -1397,8 +1353,6 @@ Error: Signature mismatch:
          because of the definition of t at line 4, characters 2-64.
        The layout of 'b0 is value
          because of the definition of t at line 2, characters 2-56.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -1437,8 +1391,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-26.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type ('a : value) t = private 'a
@@ -1475,8 +1427,6 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-32.
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-34.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : any) iddy = private 'a
@@ -1520,6 +1470,4 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-32.
        But the layout of 'a must be a value layout
          because of the definition of t at line 4, characters 2-31.
-|}]
-[%%expect.type {|
 |}]

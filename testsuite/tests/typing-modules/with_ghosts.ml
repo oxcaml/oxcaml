@@ -18,8 +18,6 @@ Lines 6-8, characters 16-29:
 8 | end with type c := <m : int >
 Error: The signature constrained by "with" has no component named "c"
 |}]
-[%%expect.type {|
-|}]
 
 
 module type s = sig
@@ -31,8 +29,6 @@ Lines 1-3, characters 16-30:
 2 |   class type ct = object method m: int end
 3 | end with type ct := <m : int >
 Error: The signature constrained by "with" has no component named "ct"
-|}]
-[%%expect.type {|
 |}]
 
 (** Check that we keep the same structure even after replacing a ghost item *)

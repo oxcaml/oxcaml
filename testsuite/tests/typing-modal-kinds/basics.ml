@@ -119,8 +119,6 @@ Error: The expression is "local"
          which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
-[%%expect.type {|
-|}]
 
 let int_escape = let x : int @ local = 5 in x
 
@@ -140,8 +138,6 @@ Error: The expression is "local"
          which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
-[%%expect.type {|
-|}]
 
 let int_list_escape = let x : int list @ local = [4;5] in x
 
@@ -154,8 +150,6 @@ Error: The expression is "local"
          because it is the value "int_list_escape" in the structure at line 1, characters 0-59
          which is expected to be "global"
          because modules always need to be allocated on the heap.
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_string_escape =
@@ -170,8 +164,6 @@ Error: The expression is "local"
          because it is the value "hidden_string_escape" in the structure at lines 1-2, characters 0-67
          which is expected to be "global"
          because modules always need to be allocated on the heap.
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_int_escape =
@@ -196,8 +188,6 @@ Error: The expression is "local"
          which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
-[%%expect.type {|
-|}]
 
 let hidden_int_list_escape =
   let x : Hidden_int.t list @ local =
@@ -214,8 +204,6 @@ Error: The expression is "local"
          which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
-[%%expect.type {|
-|}]
 
 let float_escape = let x : float @ local = 3.14 in x
 
@@ -228,8 +216,6 @@ Error: The expression is "local"
          because it is the value "float_escape" in the structure at line 1, characters 0-52
          which is expected to be "global"
          because modules always need to be allocated on the heap.
-|}]
-[%%expect.type {|
 |}]
 
 let float_u_escape () = let x : float# @ local = #3.14 in x
@@ -271,8 +257,6 @@ Error: The expression is "local"
          which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
-[%%expect.type {|
-|}]
 
 let float_u_record_list_escape =
   let x : float_u_record list @ local = [] in x
@@ -286,8 +270,6 @@ Error: The expression is "local"
          because it is the value "float_u_record_list_escape" in the structure at lines 1-2, characters 0-47
          which is expected to be "global"
          because modules always need to be allocated on the heap.
-|}]
-[%%expect.type {|
 |}]
 
 type r = {x : float; y : float}
@@ -314,8 +296,6 @@ Error: The expression is "local"
          which is expected to be "global"
          because modules always need to be allocated on the heap.
 |}]
-[%%expect.type {|
-|}]
 
 let function_list_escape =
   let (x @ local) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in x
@@ -329,8 +309,6 @@ Error: The expression is "local"
          because it is the value "function_list_escape" in the structure at lines 1-2, characters 0-75
          which is expected to be "global"
          because modules always need to be allocated on the heap.
-|}]
-[%%expect.type {|
 |}]
 
 let string_duplicate = let (x @ once) : string = "hello" in Fun.id x
@@ -366,8 +344,6 @@ Line 2, characters 74-75:
                                                                               ^
 Error: This value is "once" but is expected to be "many".
 |}]
-[%%expect.type {|
-|}]
 
 let hidden_int_duplicate =
   let (x @ once) : Hidden_int.t = Hidden_int.hide 42 in Fun.id x
@@ -386,8 +362,6 @@ Line 4, characters 12-13:
 4 |   in Fun.id x
                 ^
 Error: This value is "once" but is expected to be "many".
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_int_list_duplicate =
@@ -453,8 +427,6 @@ Line 1, characters 76-77:
                                                                                 ^
 Error: This value is "once" but is expected to be "many".
 |}]
-[%%expect.type {|
-|}]
 
 let function_list_duplicate =
   let (x @ once) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in Fun.id x
@@ -464,8 +436,6 @@ Line 2, characters 80-81:
 2 |   let (x @ once) : (int -> int) list = [(fun y -> y); fun z -> z + 1] in Fun.id x
                                                                                     ^
 Error: This value is "once" but is expected to be "many".
-|}]
-[%%expect.type {|
 |}]
 
 let unique (x @ unique) = x
@@ -486,8 +456,6 @@ Line 1, characters 56-57:
                                                             ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let int_unshare = let x : int = 5 in ignore x; unique x
 
@@ -501,8 +469,6 @@ Line 1, characters 44-45:
 1 | let int_unshare = let x : int = 5 in ignore x; unique x
                                                 ^
 
-|}]
-[%%expect.type {|
 |}]
 
 let string_list_unshare =
@@ -518,8 +484,6 @@ Line 2, characters 47-48:
                                                    ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let int_list_unshare = let x : int list = [4;5] in ignore x; unique x
 
@@ -533,8 +497,6 @@ Line 1, characters 58-59:
                                                               ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let hidden_string_unshare =
   let x : Hidden_string.t = Hidden_string.hide "hello" in ignore x; unique x
@@ -544,8 +506,6 @@ Line 2, characters 75-76:
 2 |   let x : Hidden_string.t = Hidden_string.hide "hello" in ignore x; unique x
                                                                                ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_int_unshare =
@@ -562,8 +522,6 @@ Line 2, characters 54-55:
                                                           ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let hidden_string_list_unshare =
   let x : Hidden_string.t list =
@@ -578,8 +536,6 @@ Error: This value is "aliased"
          because it contains (via constructor "::") the expression at line 3, characters 5-28
          which is "aliased".
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_int_list_unshare =
@@ -597,8 +553,6 @@ Line 4, characters 12-13:
                 ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let float_unshare = let x : float = 3.14 in ignore x; unique x
 
@@ -612,8 +566,6 @@ Line 1, characters 51-52:
 1 | let float_unshare = let x : float = 3.14 in ignore x; unique x
                                                        ^
 
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts v2.8: The following should pass, even in principal mode, because the
@@ -631,8 +583,6 @@ Line 1, characters 66-67:
                                                                       ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let int64_u_unshare () = let x : int64_u = #314L in Int64_u.ignore x; Int64_u.unique x
 
@@ -646,8 +596,6 @@ Line 1, characters 67-68:
 1 | let int64_u_unshare () = let x : int64_u = #314L in Int64_u.ignore x; Int64_u.unique x
                                                                        ^
 
-|}]
-[%%expect.type {|
 |}]
 
 let imm_escape () = Immediate.id (42 : @ local) [@nontail]
@@ -670,8 +618,6 @@ Line 3, characters 17-18:
                      ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let hidden_int64_u_unshare () =
   let x : Hidden_int64_u.t = Hidden_int64_u.hide #314L in
@@ -687,8 +633,6 @@ Line 3, characters 17-18:
                      ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let float_u_record_unshare =
   let x : float_u_record = { x = #3.14; y = #2.718 } in ignore x; unique x
@@ -702,8 +646,6 @@ Line 2, characters 63-64:
 2 |   let x : float_u_record = { x = #3.14; y = #2.718 } in ignore x; unique x
                                                                    ^
 
-|}]
-[%%expect.type {|
 |}]
 
 let float_u_record_list_unshare =
@@ -719,8 +661,6 @@ Line 2, characters 45-46:
                                                  ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let function_unshare = let x : int -> int = fun y -> y in ignore x; unique x
 
@@ -735,8 +675,6 @@ Line 1, characters 65-66:
                                                                      ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let function_list_unshare =
   let x : (int -> int) list = [(fun y -> y); fun z -> z + 1] in ignore x; unique x
@@ -750,8 +688,6 @@ Line 2, characters 71-72:
 2 |   let x : (int -> int) list = [(fun y -> y); fun z -> z + 1] in ignore x; unique x
                                                                            ^
 
-|}]
-[%%expect.type {|
 |}]
 
 let foo : (string -> string) -> (string -> string) @ unique
@@ -787,8 +723,6 @@ Line 2, characters 30-53:
                                   ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 let ref_immutable_data_left x =
   let x : float ref = weaken_immutable_data x in
@@ -798,8 +732,6 @@ Line 3, characters 29-30:
 3 |   take_strong_immutable_data x
                                  ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 let float_immutable_data_right x =
@@ -957,8 +889,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because ref is not mod corrupted.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : value mod contended) require_contended
 
@@ -977,8 +907,6 @@ Error: This type "t" should be an instance of type "('a : value mod contended)"
          because of the definition of t at line 1, characters 0-34.
        But the kind of t must be a subkind of value mod contended
          because of the definition of require_contended at line 1, characters 0-49.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t = { x : 'a @@ shared }
@@ -1007,8 +935,6 @@ Error: This type "int ref t" should be an instance of type
        But the kind of int ref t must be a subkind of value mod contended
          because of the definition of require_contended at line 1, characters 0-49.
 |}]
-[%%expect.type {|
-|}]
 
 type t2 = int t ref require_contended
 
@@ -1021,6 +947,4 @@ Error: This type "int t ref" should be an instance of type
        The kind of int t ref is mutable_data.
        But the kind of int t ref must be a subkind of value mod contended
          because of the definition of require_contended at line 1, characters 0-49.
-|}]
-[%%expect.type {|
 |}]

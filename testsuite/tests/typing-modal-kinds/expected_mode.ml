@@ -81,8 +81,6 @@ Error: This value is "local" to the parent region
          because it is an element of the tuple at line 1, characters 60-64
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let int_escape : _ @ local -> int * int = fun x -> x, x
 
@@ -101,8 +99,6 @@ Error: This value is "local" to the parent region
          because it is an element of the tuple at line 1, characters 75-79
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let int_list_escape : _ @ local -> int list * int list = fun x -> x, x
 
@@ -114,8 +110,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is an element of the tuple at line 1, characters 66-70
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_string_escape : _ @ local -> Hidden_string.t * Hidden_string.t =
@@ -129,8 +123,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is an element of the tuple at line 2, characters 11-15
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_int_escape : _ @ local -> Hidden_int.t * Hidden_int.t =
@@ -150,8 +142,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is an element of the tuple at line 1, characters 57-61
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts v2.8: The following should pass, even in principal mode. Internal ticket 5111 *)
@@ -184,8 +174,6 @@ Error: This value is "local" to the parent region
          because it is an element of the tuple at line 2, characters 11-15
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let float_u_record_list_escape :
   _ @ local -> float_u_record list * float_u_record list =
@@ -200,8 +188,6 @@ Error: This value is "local" to the parent region
          because it is an element of the tuple at line 3, characters 11-15
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let function_escape : _ @ local -> (int -> int) * (int -> int) = fun x -> x, x
 
@@ -213,8 +199,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is an element of the tuple at line 1, characters 74-78
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let function_list_escape : _ @ local -> (int -> int) list * (int -> int) list =
@@ -228,8 +212,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is an element of the tuple at line 2, characters 11-15
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 type t_value
@@ -259,8 +241,6 @@ Line 1, characters 63-64:
                                                                    ^
 Error: This value is "once" but is expected to be "many".
 |}]
-[%%expect.type {|
-|}]
 
 let int_list_duplicate : _ @ once -> int list = fun x -> x
 
@@ -276,8 +256,6 @@ Line 2, characters 11-12:
 2 |   fun x -> x
                ^
 Error: This value is "once" but is expected to be "many".
-|}]
-[%%expect.type {|
 |}]
 
 let hidden_int_duplicate : _ @ once -> Hidden_int.t =
@@ -329,8 +307,6 @@ Line 1, characters 61-62:
                                                                  ^
 Error: This value is "once" but is expected to be "many".
 |}]
-[%%expect.type {|
-|}]
 
 let function_list_duplicate : _ @ once -> (int -> int) list =
   fun x -> x
@@ -341,8 +317,6 @@ Line 2, characters 11-12:
                ^
 Error: This value is "once" but is expected to be "many".
 |}]
-[%%expect.type {|
-|}]
 
 let string_unshare : _ -> string @ unique = fun x -> x
 
@@ -351,8 +325,6 @@ Line 1, characters 53-54:
 1 | let string_unshare : _ -> string @ unique = fun x -> x
                                                          ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let int_unshare : _ -> int @ unique = fun x -> x
@@ -369,8 +341,6 @@ Line 1, characters 63-64:
                                                                    ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let int_list_unshare : _ -> int list @ unique = fun x -> x
 
@@ -379,8 +349,6 @@ Line 1, characters 57-58:
 1 | let int_list_unshare : _ -> int list @ unique = fun x -> x
                                                              ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let function_unshare : _ -> (int -> int) @ unique = fun x -> x
@@ -398,8 +366,6 @@ Line 2, characters 11-12:
                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let hidden_int_unshare : _ -> Hidden_int.t @ unique =
   fun x -> x
@@ -415,8 +381,6 @@ Line 1, characters 51-52:
 1 | let float_unshare : _ -> float @ unique = fun x -> x
                                                        ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let float_u_unshare : _ -> float# @ unique = fun x -> x
@@ -440,8 +404,6 @@ Line 2, characters 11-12:
                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let float_u_record_list_unshare :
   _ -> float_u_record list @ unique =
@@ -453,8 +415,6 @@ Line 3, characters 11-12:
                ^
 Error: This value is "aliased" but is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let hidden_function_unshare : _ -> (int, int) Hidden_function.t @ unique = fun x -> x
 
@@ -463,8 +423,6 @@ Line 1, characters 84-85:
 1 | let hidden_function_unshare : _ -> (int, int) Hidden_function.t @ unique = fun x -> x
                                                                                         ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 let function_list_unshare : _ -> (int -> int) list @ unique =
@@ -475,6 +433,4 @@ Line 2, characters 11-12:
 2 |   fun x -> x
                ^
 Error: This value is "aliased" but is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]

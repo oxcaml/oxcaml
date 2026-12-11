@@ -75,8 +75,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 let f (_ : int64x2#c) = ();;
@@ -89,8 +87,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 type t = C of int64x2#c;;
@@ -103,8 +99,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 type t = C : int64x2#c -> t;;
@@ -117,8 +111,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Syntax: int64x2# c
@@ -134,8 +126,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 let f (_ : int64x2# c) = ();;
@@ -148,8 +138,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 type t = C of int64x2# c;;
@@ -162,8 +150,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 type t = C : int64x2# c -> t;;
@@ -176,8 +162,6 @@ Error: This type "int64x2#" should be an instance of type "('a : value)"
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's a type argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Syntax: int64 #c
@@ -194,8 +178,6 @@ Line 1, characters 0-17:
     ^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
        In type "int64 #c as 'a" the variable "'a" is unbound
-|}]
-[%%expect.type {|
 |}];;
 type t = C of int64 #c;;
 [%%expect.error {|
@@ -204,8 +186,6 @@ Line 1, characters 0-22:
     ^^^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
        In case "C of (int64 #c as 'a)" the variable "'a" is unbound
-|}]
-[%%expect.type {|
 |}];;
 type 'a t = (int64 #c as 'a);;
 let f (_ : int64 #c) = ();;
@@ -233,8 +213,6 @@ Line 1, characters 0-18:
     ^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
        In type "int64 #c as 'a" the variable "'a" is unbound
-|}]
-[%%expect.type {|
 |}];;
 type t = C of int64 # c;;
 [%%expect.error {|
@@ -243,8 +221,6 @@ Line 1, characters 0-23:
     ^^^^^^^^^^^^^^^^^^^^^^^
 Error: A type variable is unbound in this type declaration.
        In case "C of (int64 #c as 'a)" the variable "'a" is unbound
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t = (int64 # c as 'a);;
@@ -268,8 +244,6 @@ Line 1, characters 9-21:
              ^^^^^^^^^^^^
 Error: The type constructor "int64x2#" expects 0 argument(s),
        but is here applied to 1 argument(s)
-|}]
-[%%expect.type {|
 |}];;
 
 type t = (int, int) int64x2#;;
@@ -279,6 +253,4 @@ Line 1, characters 9-28:
              ^^^^^^^^^^^^^^^^^^^
 Error: The type constructor "int64x2#" expects 0 argument(s),
        but is here applied to 2 argument(s)
-|}]
-[%%expect.type {|
 |}];;

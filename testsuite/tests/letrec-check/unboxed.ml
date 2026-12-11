@@ -42,8 +42,6 @@ Line 2, characters 12-13:
 2 | let rec y = A y;;
                 ^
 Error: Unbound constructor "A"
-|}]
-[%%expect.type {|
 |}];;
 
 (* This test is not allowed if 'a' is unboxed, but should be accepted

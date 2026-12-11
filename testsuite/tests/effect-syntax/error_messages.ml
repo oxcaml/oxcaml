@@ -18,8 +18,6 @@ Line 3, characters 13-14:
                  ^
 Error: Variable "k" is bound several times in this matching
 |}]
-[%%expect.type {|
-|}]
 
 let () = match () with
   | () -> raise Not_found
@@ -31,8 +29,6 @@ Line 3, characters 21-22:
 Error: The value "k" has type "(%eff, unit) continuation"
        but an expression was expected of type "unit"
 |}]
-[%%expect.type {|
-|}]
 
 let () = match () with
   | () -> ()
@@ -43,8 +39,6 @@ Line 3, characters 14-17:
                   ^^^
 Error: Invalid continuation pattern: only variables and _ are allowed .
 |}]
-[%%expect.type {|
-|}]
 
 let () = match [] with
   | _ -> ()
@@ -54,6 +48,4 @@ Line 3, characters 5-16:
 3 |   | [effect A, k] -> ()
          ^^^^^^^^^^^
 Error: Effect patterns must be at the top level of a match case.
-|}]
-[%%expect.type {|
 |}]

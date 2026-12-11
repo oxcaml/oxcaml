@@ -67,8 +67,6 @@ Line 2, characters 8-9:
             ^
   This extra argument is not expected.
 |}]
-[%%expect.type {|
-|}]
 
 let () =
   object
@@ -90,8 +88,6 @@ Line 4, characters 19-20:
                        ^
   This extra argument is not expected.
 |}]
-[%%expect.type {|
-|}]
 
 (* The result of [(+) 1 2] is not [unit], we don't expect the hint to insert a
    ';'. *)
@@ -108,8 +104,6 @@ Line 2, characters 10-11:
 2 |   (+) 1 2 3
               ^
   This extra argument is not expected.
-|}]
-[%%expect.type {|
 |}]
 
 (* The arrow type might be hidden behind a constructor. *)

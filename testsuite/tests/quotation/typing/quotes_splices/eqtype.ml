@@ -48,8 +48,6 @@ Error: Signature mismatch:
        The type "<[string]> expr" is not equal to the type "<[int]> expr"
        Type "string" is not equal to type "int"
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t = <[<[int]> expr -> <[int]> expr]> expr

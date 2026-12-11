@@ -20,8 +20,6 @@ Line 1, characters 23-39:
 Error: This definition has type "'a -> 'a" which is less general than
          "'a0. 'a0 -> 'a0"
 |}]
-[%%expect.type {|
-|}]
 
 
 (* not a value, since it's actually an application *)
@@ -33,6 +31,4 @@ Line 1, characters 4-5:
 Error: The type of this expression, "'_a -> '_a",
        contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}]

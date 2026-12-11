@@ -73,8 +73,6 @@ Error:
        But the layout of 'b t1_constraint' must be representable
          because it instantiates an unannotated type parameter of t1_constraint.
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts errors: this error is blamed on the wrong piece *)
 
 (******************************************************)
@@ -196,8 +194,6 @@ Error: Constructor argument types must have a representable layout.
          because of the definition of t_any at line 2, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 type t5 += T5_8 of t_immediate * t_any
@@ -210,8 +206,6 @@ Error: Constructor argument types must have a representable layout.
          because of the definition of t_any at line 2, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 type t5 += T5_9 of t_any * t_value
@@ -224,8 +218,6 @@ Error: Constructor argument types must have a representable layout.
          because of the definition of t_any at line 2, characters 0-16.
        But the layout of t_any must be representable
          because it's the type of an argument to an extension constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 type t5 += T5_11 of { x : t_value }
@@ -261,8 +253,6 @@ Line 1, characters 11-34:
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
-[%%expect.type {|
-|}]
 
 type t5 += T5_17 of { x : t_immediate; y : t_any }
 [%%expect.error {|
@@ -274,8 +264,6 @@ Error: Record element types must have a representable layout.
          because of the definition of t_any at line 2, characters 0-16.
        But the layout of t_any must be representable
          because it is the type of field y of an extension constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 (**************************************************************************)
@@ -368,8 +356,6 @@ Error: Layout mismatch in final type declaration consistency check.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a : immediate) imm_t
 type 'a t10 = { x : 'a t10_2; y : string}
@@ -415,8 +401,6 @@ Error: Layout mismatch in final type declaration consistency check.
            because of the annotation on the universal variable 'b.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
-|}]
-[%%expect.type {|
 |}]
 
 (*****************************************************************************)

@@ -60,8 +60,6 @@ Error: The kind of type "int ref option" is mutable_data
            immutable_data
          because of the definition of t at line 1, characters 0-40.
 |}]
-[%%expect.type {|
-|}]
 
 type t_test = int option require_portable
 type t_test = int option require_many
@@ -88,8 +86,6 @@ Error: This type "(unit -> unit) option" should be an instance of type
            value mod portable
          because of the definition of require_portable at line 10, characters 0-47.
 |}]
-[%%expect.type {|
-|}]
 
 type t_test = int option require_global
 [%%expect.error {|
@@ -102,8 +98,6 @@ Error: This type "int option" should be an instance of type
          because it's a boxed variant type.
        But the kind of int option must be a subkind of value mod global
          because of the definition of require_global at line 7, characters 0-43.
-|}]
-[%%expect.type {|
 |}]
 
 let foo (t : int option @ contended portable once) =
@@ -120,8 +114,6 @@ Line 1, characters 46-47:
 1 | let foo (t : int option @ local) = use_global t [@nontail]
                                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* ref *)
@@ -142,8 +134,6 @@ Line 1, characters 0-33:
 Error: The kind of type "int ref" is mutable_data.
        But the kind of type "int ref" must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-33.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t : mutable_data = 'a ref
@@ -172,8 +162,6 @@ Error: This type "int ref" should be an instance of type
        But the kind of int ref must be a subkind of value mod contended
          because of the definition of require_contended at line 9, characters 0-49.
 |}]
-[%%expect.type {|
-|}]
 
 let foo (t : int ref @ portable once) =
   use_many t;
@@ -188,8 +176,6 @@ Line 1, characters 52-53:
 1 | let foo (t : int ref @ contended) = use_uncontended t
                                                         ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 (* list *)
@@ -223,8 +209,6 @@ Error: The kind of type "int ref list" is mutable_data
        But the kind of type "int ref list" must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-38.
 |}]
-[%%expect.type {|
-|}]
 
 type t_test = int list require_portable
 type t_test = int list require_many
@@ -251,8 +235,6 @@ Error: This type "(unit -> unit) list" should be an instance of type
            value mod portable
          because of the definition of require_portable at line 10, characters 0-47.
 |}]
-[%%expect.type {|
-|}]
 
 type t_test = int list require_global
 [%%expect.error {|
@@ -265,8 +247,6 @@ Error: This type "int list" should be an instance of type
          because it's a boxed variant type.
        But the kind of int list must be a subkind of value mod global
          because of the definition of require_global at line 7, characters 0-43.
-|}]
-[%%expect.type {|
 |}]
 
 let foo (t : int list @ contended portable once) =
@@ -283,8 +263,6 @@ Line 1, characters 44-45:
 1 | let foo (t : int list @ local) = use_global t [@nontail]
                                                 ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* array *)
@@ -306,8 +284,6 @@ Error: The kind of type "int array" is mutable_data
          because it is the primitive value type array.
        But the kind of type "int array" must be a subkind of immutable_data
          because of the definition of t at line 1, characters 0-35.
-|}]
-[%%expect.type {|
 |}]
 
 type 'a t : mutable_data = 'a array
@@ -337,8 +313,6 @@ Error: This type "int array" should be an instance of type
        But the kind of int array must be a subkind of value mod contended
          because of the definition of require_contended at line 9, characters 0-49.
 |}]
-[%%expect.type {|
-|}]
 
 let foo (t : int array @ portable once) =
   use_many t;
@@ -353,8 +327,6 @@ Line 1, characters 54-55:
 1 | let foo (t : int array @ contended) = use_uncontended t
                                                           ^
 Error: This value is "contended" but is expected to be "uncontended".
-|}]
-[%%expect.type {|
 |}]
 
 (* iarray *)
@@ -386,8 +358,6 @@ Error: The kind of type "int ref iarray" is mutable_data
            immutable_data
          because of the definition of t at line 1, characters 0-40.
 |}]
-[%%expect.type {|
-|}]
 
 type t_test = int iarray require_portable
 type t_test = int iarray require_many
@@ -414,8 +384,6 @@ Error: This type "(unit -> unit) iarray" should be an instance of type
            value mod portable
          because of the definition of require_portable at line 10, characters 0-47.
 |}]
-[%%expect.type {|
-|}]
 
 type t_test = int iarray require_global
 [%%expect.error {|
@@ -428,8 +396,6 @@ Error: This type "int iarray" should be an instance of type
          because it is the primitive value type iarray.
        But the kind of int iarray must be a subkind of value mod global
          because of the definition of require_global at line 7, characters 0-43.
-|}]
-[%%expect.type {|
 |}]
 
 let foo (t : int iarray @ contended portable once) =
@@ -446,6 +412,4 @@ Line 1, characters 46-47:
 1 | let foo (t : int iarray @ local) = use_global t [@nontail]
                                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]

@@ -28,5 +28,3 @@ Error: Signature mismatch:
          "int -> bool -> char"
        Type "unit" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]

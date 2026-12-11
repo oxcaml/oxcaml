@@ -57,8 +57,6 @@ Line 2, characters 14-15:
                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* 2. constructor argument crosses mode at construction *)
 let f : _ @ local -> bar =
@@ -77,8 +75,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is contained (via constructor "Bar0") in the value at line 2, characters 11-23
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* 3. record field crosses mode at construction *)
@@ -99,8 +95,6 @@ Error: This value is "local" to the parent region
          because it is the field "y" of the record at line 2, characters 11-26
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* 4. expression crosses mode when being constrained *)
 let f : _ @ local -> _ =
@@ -117,8 +111,6 @@ Line 2, characters 12-13:
                 ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* 5. polymorphic variant arguments crosses mode on construction*)
 let f : _ @ local -> [> `Number of int] =
@@ -134,8 +126,6 @@ Line 2, characters 17-18:
 2 |   fun n -> `Text n
                      ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* tuple elements crosses mode at construction *)
@@ -156,8 +146,6 @@ Error: This value is "local" to the parent region
          because it is an element of the tuple at line 2, characters 11-17
          which is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* array elements crosses mode at construction *)
 let f : _ @ local -> int array =
@@ -176,8 +164,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is an element (with some modality) of the array at line 2, characters 11-19.
 |}]
-[%%expect.type {|
-|}]
 
 (* after discussion with sdolan, we agree that
   the following cannot type check because of lock;
@@ -192,8 +178,6 @@ Error: The value "n" is "local" to the parent region
        but is expected to be "global"
          because it is used inside the lazy expression at line 2, characters 11-17
          which is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* record field crosses mode at projection  *)
@@ -213,8 +197,6 @@ Error: This value is "local" to the parent region
          because it is the field "y" of the record at line 2, characters 11-12
          which is "local" to the parent region.
        However, the highlighted expression is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* the expected type is not considered when mode crossing the result of
@@ -282,8 +264,6 @@ Line 2, characters 28-29:
                                 ^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* constructor argument crosses modes upon pattern matching *)
 let f : bar @ local -> _ =
@@ -319,8 +299,6 @@ Error: This value is "local" to the parent region
          which is "local" to the parent region.
        However, the highlighted expression is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* record fields crosses modes upon pattern matching *)
 let f : foo @ local -> _ =
@@ -354,8 +332,6 @@ Error: This value is "local" to the parent region
          which is "local" to the parent region.
        However, the highlighted expression is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* constraint crosses modes upon pattern matching  *)
 let f : _ @ local -> _ =
@@ -371,8 +347,6 @@ Line 2, characters 22-23:
 2 |   fun (x : string) -> x
                           ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -439,8 +413,6 @@ Line 1, characters 12-15:
 Error: The value "foo" has type "int -> int"
        but an expression was expected of type "int @ local -> int"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = bar (foo :> int @ local -> int)
 [%%expect.type {|
@@ -459,8 +431,6 @@ Line 1, characters 12-48:
 1 | let _ = bar (foo : int -> int :> _ @ local -> _)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "int -> int" is not a subtype of "'a @ local -> 'b"
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -485,8 +455,6 @@ Line 1, characters 11-80:
 Error: Type "[ `A | `B of string ] -> unit" is not a subtype of
          "[ `B of string ] @ local -> unit"
 |}]
-[%%expect.type {|
-|}]
 
 (* You can't erase the info that a function might allocate in parent region *)
 let _ = bar (foo' :> int @ local -> int)
@@ -495,8 +463,6 @@ Line 1, characters 12-40:
 1 | let _ = bar (foo' :> int @ local -> int)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Type "int -> int @ local" is not a subtype of "int @ local -> int"
-|}]
-[%%expect.type {|
 |}]
 
 (* Testing mode crossing in [enlarge_type] *)

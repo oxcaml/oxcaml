@@ -14,8 +14,6 @@ Line 1, characters 8-13:
             ^^^^^
 Error: Unbound value "empty"
 |}]
-[%%expect.type {|
-|}]
 
 open struct
   let x = singleton "hidden"
@@ -25,8 +23,6 @@ Line 2, characters 10-19:
 2 |   let x = singleton "hidden"
               ^^^^^^^^^
 Error: Unbound value "singleton"
-|}]
-[%%expect.type {|
 |}];;
 
 elements (union x (of_list ["a"; "b"]));;
@@ -35,8 +31,6 @@ Line 1, characters 0-8:
 1 | elements (union x (of_list ["a"; "b"]));;
     ^^^^^^^^
 Error: Unbound value "elements"
-|}]
-[%%expect.type {|
 |}]
 
 let f =
@@ -56,8 +50,6 @@ Line 3, characters 6-8:
 3 |   let e2 = empty in
           ^^
 Warning 26 [unused-var]: unused variable "e2".
-|}]
-[%%expect.type {|
 |}]
 
 module type S = sig
@@ -92,8 +84,6 @@ Line 2, characters 12-13:
                 ^
 Error: Unbound value "l"
 |}]
-[%%expect.type {|
-|}]
 
 let y = map succ [];;
 [%%expect.error {|
@@ -102,6 +92,4 @@ Line 1, characters 8-11:
             ^^^
 Error: Unbound value "map"
 Hint:   Did you mean "max"?
-|}]
-[%%expect.type {|
 |}]

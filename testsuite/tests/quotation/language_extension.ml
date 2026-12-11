@@ -16,8 +16,6 @@ Line 1, characters 15-19:
 1 | type 'a t = 'a expr
                    ^^^^
 Error: Unbound type constructor "expr"
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t = 'a eval
@@ -26,8 +24,6 @@ Line 1, characters 15-19:
 1 | type 'a t = 'a eval
                    ^^^^
 Error: Unbound type constructor "eval"
-|}]
-[%%expect.type {|
 |}];;
 
 type t = <[int]> expr -> <[int]> eval
@@ -36,6 +32,4 @@ Line 1, characters 17-21:
 1 | type t = <[int]> expr -> <[int]> eval
                      ^^^^
 Error: Unbound type constructor "expr"
-|}]
-[%%expect.type {|
 |}];;

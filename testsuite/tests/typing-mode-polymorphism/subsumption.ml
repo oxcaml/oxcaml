@@ -145,8 +145,6 @@ Error: Signature mismatch:
        is not compatible with the type "'a @ [< 'o & past('n)] -> 'a @ [> 'o]"
        The return mode was expected to be "global" but is "local"
 |}]
-[%%expect.type {|
-|}]
 
 module Fail_less_polymorphic_unique : module type of Base = struct
   let f (x @ unique) = x
@@ -168,8 +166,6 @@ Error: Signature mismatch:
        The type "'a @ [< 'm & unique] -> 'a @ [> 'm]"
        is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
        The argument mode was expected to be "unique" but is "aliased"
-|}]
-[%%expect.type {|
 |}]
 
 module Fail_less_polymorphic_global : module type of Base = struct
@@ -193,8 +189,6 @@ Error: Signature mismatch:
        is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
        The argument mode was expected to be "global" but is "local"
 |}]
-[%%expect.type {|
-|}]
 
 module Fail_less_polymorphic_portable : module type of Base = struct
   let f (x @ portable) = x
@@ -217,8 +211,6 @@ Error: Signature mismatch:
        is not compatible with the type "'a @ [< 'n] -> 'a @ [> 'n]"
        The argument mode was expected to be "portable" but is "nonportable"
 |}]
-[%%expect.type {|
-|}]
 
 module Producer = struct
   let f x y = y
@@ -239,8 +231,6 @@ Error: The type of this expression,
        "'_weak1 -> '_weak1 @ [> aliased nonportable stateful dynamic]",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}]
 
 (* Without subsumption, the following inclusion is wrongly accepted and the
@@ -271,8 +261,6 @@ Error: Signature mismatch:
          "'a @ [< past('m) & global] -> 'b @ [< 'p & past('o)] -> 'b @ [> 'p]"
        The return mode was expected to be "global" but is "local"
 |}]
-[%%expect.type {|
-|}]
 
 module Fail_local_escapes : sig
   val f : 'a @ local -> 'a
@@ -299,8 +287,6 @@ Error: Signature mismatch:
        is not compatible with the type "'a @ local -> 'a"
        The return mode was expected to be "global" but is "local"
 |}]
-[%%expect.type {|
-|}]
 
 module Fail_arg_needs_portable : sig
   val f : 'a -> 'a
@@ -326,8 +312,6 @@ Error: Signature mismatch:
        The type "'a @ [< 'm & global portable] -> 'a @ [> 'm | dynamic]"
        is not compatible with the type "'a -> 'a"
        The argument mode was expected to be "portable" but is "nonportable"
-|}]
-[%%expect.type {|
 |}]
 
 module Fail_nonportable_modality : sig
@@ -361,8 +345,6 @@ Error: Signature mismatch:
          because it contains a usage (of the value "r" at line 7, characters 9-10)
          which is expected to be "uncontended".
        However, the second is "portable".
-|}]
-[%%expect.type {|
 |}]
 
 module Self_simplified : sig

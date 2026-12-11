@@ -22,8 +22,6 @@ Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because atomic mutable fields are not mod immutable.
 |}]
-[%%expect.type {|
-|}]
 
 (* Records: any non-atomic mutable field is not sync_data. *)
 type t : sync_data = { mutable x : int }
@@ -34,8 +32,6 @@ Line 1, characters 0-40:
 Error: This type definition does not satisfy its kind annotation sync_data,
        because mutable fields are not mod contended.
 |}]
-[%%expect.type {|
-|}]
 
 type t : sync_data =
   { mutable x : int; mutable y : int [@atomic] }
@@ -45,8 +41,6 @@ Lines 1-2, characters 0-48:
 2 |   { mutable x : int; mutable y : int [@atomic] }
 Error: This type definition does not satisfy its kind annotation sync_data,
        because mutable fields are not mod contended.
-|}]
-[%%expect.type {|
 |}]
 
 (* Two offending fields: identical subjects merge, distinct ones do not. *)
@@ -60,8 +54,6 @@ Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because atomic mutable fields are not mod immutable.
 |}]
-[%%expect.type {|
-|}]
 
 type t : immutable_data = { mutable x : int [@atomic]; mutable y : int }
 [%%expect.error {|
@@ -74,8 +66,6 @@ Error: This type definition does not satisfy its kind annotation
        - atomic mutable fields are not mod immutable
        - mutable fields are not mod immutable
 |}]
-[%%expect.type {|
-|}]
 
 type t : immutable_data = { mutable x : int; mutable y : int }
 [%%expect.error {|
@@ -85,8 +75,6 @@ Line 1, characters 0-62:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because mutable fields are not mod immutable.
-|}]
-[%%expect.type {|
 |}]
 
 (* Variants: atomic record payloads are sync_data. *)
@@ -104,8 +92,6 @@ Line 1, characters 0-49:
 Error: This type definition does not satisfy its kind annotation sync_data,
        because mutable fields are not mod contended.
 |}]
-[%%expect.type {|
-|}]
 
 type t : sync_data =
   A of { mutable x : int; mutable y : int [@atomic] }
@@ -115,6 +101,4 @@ Lines 1-2, characters 0-53:
 2 |   A of { mutable x : int; mutable y : int [@atomic] }
 Error: This type definition does not satisfy its kind annotation sync_data,
        because mutable fields are not mod contended.
-|}]
-[%%expect.type {|
 |}]

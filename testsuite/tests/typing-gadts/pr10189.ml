@@ -26,8 +26,6 @@ Error: This pattern matches values of type "i t"
        "a -> b"
        The universal variable "'c" would escape its scope
 |}]
-[%%expect.type {|
-|}]
 
 let g (type a b) (y : (a,b) j t option) =
   let None = y in () ;;
@@ -127,8 +125,6 @@ module M = struct
 end
 type _ t' = A : M.i t';;
 let f (y : M.j t') = match y with _ -> .;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module M :
   sig
@@ -213,6 +209,4 @@ Error: Signature mismatch:
        Type "'a" is not equal to type "x" = "M.x"
        The method "x" has type "'a. 'a -> 'a", but the expected method type was
        "'a. 'a -> x"
-|}]
-[%%expect.type {|
 |}]

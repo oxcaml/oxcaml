@@ -50,8 +50,6 @@ Error: The value "self" has type "< child : 'a; previous : 'b option; .. >"
        but an expression was expected of type "'c"
        Self type cannot escape its class
 |}]
-[%%expect.type {|
-|}]
 
 (* Whether we have [class foo1] or [let foo1] doesn't change a thing. *)
 class foo1 = object(self)
@@ -150,8 +148,6 @@ Lines 4-7, characters 4-7:
 Error: This object has undeclared virtual methods.
        The following methods were not declared : "previous" "child"
 |}]
-[%%expect.type {|
-|}]
 
 class assertion_failure = object(self : 'a)
   method previous : 'a option = None
@@ -177,8 +173,6 @@ Error: Cannot close type of object literal:
        "< child : '_weak2; previous : '_weak1 option; .. > as '_weak1"
        it has been unified with the self type of a class that is not yet
        completely defined.
-|}]
-[%%expect.type {|
 |}]
 
 (* MPR#7894 and variations *)
@@ -208,8 +202,6 @@ Error: The value "param" has type
        is not compatible with type "< invalidate : unit; .. >"
        Self type cannot be unified with a closed object type
 |}]
-[%%expect.type {|
-|}]
 
 class closes_via_application param =
   let _ = new parameter_contains_self param in
@@ -225,8 +217,6 @@ Error: The value "param" has type
        Type "parameter_contains_self" = "< invalidate : unit >"
        is not compatible with type "< invalidate : unit; .. >"
        Self type cannot be unified with a closed object type
-|}]
-[%%expect.type {|
 |}]
 
 let escapes_via_inheritance param =
@@ -244,8 +234,6 @@ Error: The value "param" has type "'a" but an expression was expected of type
          "< redrawWidget : < invalidate : unit; .. > -> unit; .. >"
        Self type cannot escape its class
 |}]
-[%%expect.type {|
-|}]
 
 let escapes_via_application param =
   let module Local = struct
@@ -259,8 +247,6 @@ Line 3, characters 38-43:
 Error: The value "param" has type "'a" but an expression was expected of type
          "< redrawWidget : < invalidate : unit; .. > -> unit; .. >"
        Self type cannot escape its class
-|}]
-[%%expect.type {|
 |}]
 
 let can_close_object_via_inheritance param =
@@ -278,8 +264,6 @@ Error: The value "param" has type
        Type "parameter_contains_self" = "< invalidate : unit >"
        is not compatible with type "< invalidate : unit; .. >"
        Self type cannot be unified with a closed object type
-|}]
-[%%expect.type {|
 |}]
 
 let can_escape_object_via_inheritance param = object
@@ -310,8 +294,6 @@ Line 2, characters 17-34:
 Error: This pattern cannot match self: it only matches values of type
        "< i : int >"
 |}]
-[%%expect.type {|
-|}]
 
 class closes_after_constraint =
   ((fun (x : 'a) -> object (_:'a) end) : 'a -> object('a) end) (object end);;
@@ -322,8 +304,6 @@ Line 2, characters 63-75:
 Error: This expression has type "<  >" but an expression was expected of type
          "< .. >"
        Self type cannot be unified with a closed object type
-|}]
-[%%expect.type {|
 |}];;
 
 class type ['a] ct = object ('a) end

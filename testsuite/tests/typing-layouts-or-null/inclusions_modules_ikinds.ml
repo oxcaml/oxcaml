@@ -26,8 +26,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of value
          because of the definition of t at line 1, characters 16-30.
 |}]
-[%%expect.type {|
-|}]
 
 module A2 : sig type t : any mod separable end = struct
   type t : any
@@ -52,8 +50,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of any separable
          because of the definition of t at line 1, characters 16-42.
 |}]
-[%%expect.type {|
-|}]
 
 (* value_or_null is not a sublayout of value (module inclusion) *)
 module M1 (X : sig type t : value_or_null end) : sig type t : value end = X
@@ -72,8 +68,6 @@ Error: Signature mismatch:
          because of the definition of t at line 1, characters 19-41.
        But the layout of the first must be a sublayout of value
          because of the definition of t at line 1, characters 53-67.
-|}]
-[%%expect.type {|
 |}]
 
 (* any is not a sublayout of any mod separable (module inclusion) *)
@@ -97,8 +91,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of any separable
          because of the definition of t at line 1, characters 43-69.
 |}]
-[%%expect.type {|
-|}]
 
 (* value is not a subkind of value mod portable (module inclusion) *)
 module M3 (X : sig type t : value end) : sig type t : value mod portable end = X
@@ -119,6 +111,4 @@ Error: Signature mismatch:
          because of the definition of t at line 1, characters 19-33.
        But the kind of the first must be a subkind of value mod portable
          because of the definition of t at line 1, characters 45-72.
-|}]
-[%%expect.type {|
 |}]

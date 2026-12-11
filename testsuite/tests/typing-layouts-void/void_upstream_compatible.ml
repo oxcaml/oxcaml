@@ -21,8 +21,6 @@ Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
-[%%expect.type {|
-|}]
 
 external[@layout_poly] poly_id : ('a : any). 'a -> 'a = "%identity"
 let void_id (x : t) = poly_id x

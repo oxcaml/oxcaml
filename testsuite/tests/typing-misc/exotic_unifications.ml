@@ -30,5 +30,3 @@ Error: This expression has type "(module M.t)"
        but an expression was expected of type "'a"
        The module type "M.t" would escape its scope
 |}]
-[%%expect.type {|
-|}]

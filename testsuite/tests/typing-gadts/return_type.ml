@@ -39,5 +39,3 @@ Line 1, characters 16-19:
 Error: Constraints are not satisfied in this type.
        Type "i s" should be an instance of "'a t"
 |}]
-[%%expect.type {|
-|}]

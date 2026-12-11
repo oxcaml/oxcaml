@@ -530,5 +530,3 @@ Line 113, characters 4-13:
   "(Ord.t, '_weak1) tree @ unique -> (Ord.t, '_weak1) tree",
   contains the non-generalizable type variable(s) "'_weak1".
 |}]
-[%%expect.type {|
-|}]

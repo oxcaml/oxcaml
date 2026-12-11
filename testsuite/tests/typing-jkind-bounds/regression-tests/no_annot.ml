@@ -20,5 +20,3 @@ Error: The kind of type "aliased_t" is
            value_or_null mod aliased
          because of the annotation on the declaration of the type aliased_t.
 |}]
-[%%expect.type {|
-|}]

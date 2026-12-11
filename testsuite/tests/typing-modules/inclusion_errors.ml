@@ -26,8 +26,6 @@ Error: Signature mismatch:
          type ('a, 'b) t = 'a * 'b
        The type "'a * 'a" is not equal to the type "'a * 'b"
        Type "'a" is not equal to type "'b"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -51,8 +49,6 @@ Error: Signature mismatch:
          type ('a, 'b) t = 'a * 'a
        The type "'a * 'b" is not equal to the type "'a * 'a"
        Type "'b" is not equal to type "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a x
@@ -81,8 +77,6 @@ Error: Signature mismatch:
          "('a * 'b * 'c * 'b * 'a) x"
        Type "'c" is not equal to type "'a"
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t = <m : 'b. 'b * ('b * <m:'c. 'c * 'bar> as 'bar)>
@@ -108,8 +102,6 @@ Error: Signature mismatch:
        The method "m" has type "'a. 'a * ('a * < m : 'a. 'f >) as 'f",
        but the expected method type was "'c. 'c * ('b * < m : 'c. 'g >) as 'g"
        The universal variable "'b" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 type s = private < m : int; .. >;;
@@ -137,8 +129,6 @@ Error: Signature mismatch:
          type t = s
        The type "< m : int >" is not equal to the type "s"
        The second object type has an abstract row, it cannot be closed
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -162,8 +152,6 @@ Error: Signature mismatch:
          type t = < m : int >
        The type "s" is not equal to the type "< m : int >"
        The first object type has an abstract row, it cannot be closed
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -193,8 +181,6 @@ Error: Signature mismatch:
        is not the same as:
          "Foo of int * float"
        The type "int * int" is not equal to the type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -217,8 +203,6 @@ Error: Signature mismatch:
        is not included in
          type t = int * float
        The type "int * float * int" is not equal to the type "int * float"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -243,8 +227,6 @@ Error: Signature mismatch:
        The type "< f : float; n : int >" is not equal to the type
          "< m : float; n : int >"
        The second object type has no method "f"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -268,8 +250,6 @@ Error: Signature mismatch:
          type t = < m : float; n : int >
        The type "< n : int >" is not equal to the type "< m : float; n : int >"
        The first object type has no method "m"
-|}]
-[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -295,8 +275,6 @@ Error: Signature mismatch:
          "< m : float * int; n : int >"
        The method "m" has type "int", but the expected method type was
        "float * int"
-|}]
-[%%expect.type {|
 |}];;
 
 module M4 : sig
@@ -328,8 +306,6 @@ Error: Signature mismatch:
        The type "[ `Bar of string ]" is not equal to the type
          "[ `Bar of string | `Foo of string ]"
        The first variant type does not allow tag(s) "`Foo"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -353,8 +329,6 @@ Error: Signature mismatch:
          type t = private [ `C of int ]
        The type "[ `C ]" is not equal to the type "[ `C of int ]"
        Types for tag "`C" are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -378,8 +352,6 @@ Error: Signature mismatch:
          type t = private [ `C ]
        The type "[ `C of int ]" is not equal to the type "[ `C ]"
        Types for tag "`C" are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -411,8 +383,6 @@ Error: Signature mismatch:
          type t = private [> `A of int ]
        The type "[ `A of int ]" is not equal to the type "[> `A of int ]"
        The second variant type is open and the first is not
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -436,8 +406,6 @@ Error: Signature mismatch:
          type t = private [ `A of int ]
        The type "[> `A of int ]" is not equal to the type "[ `A of int ]"
        The first variant type is open and the second is not
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -463,8 +431,6 @@ Error: Signature mismatch:
        The type "[> `A of int ]" is not equal to the type
          "[> `A of int | `B of int ]"
        The first variant type does not allow tag(s) "`B"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -490,8 +456,6 @@ Error: Signature mismatch:
        The type "[> `A of int | `C of float ]" is not equal to the type
          "[> `A of int ]"
        The second variant type does not allow tag(s) "`C"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -522,8 +486,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [< `C ]
        Types for tag `C are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 (********************************** Moregen ***********************************)
@@ -579,8 +541,6 @@ Line 15, characters 6-7:
            ^
   The type of this value, "'_weak1 list ref ref",
   contains the non-generalizable type variable(s) "'_weak1".
-|}]
-[%%expect.type {|
 |}];;
 
 module O = struct
@@ -614,8 +574,6 @@ Error: Signature mismatch:
          Definition of module type "s/1"
        Line 2, characters 2-15:
          Definition of module type "s/2"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -643,8 +601,6 @@ Error: Signature mismatch:
        The method "m" has type "'a. 'a * < m : 'a. 'f > as 'f",
        but the expected method type was "'c. 'c * ('b * < m : 'c. 'g >) as 'g"
        The universal variable "'b" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 type s = private < m : int; .. >;;
@@ -672,8 +628,6 @@ Error: Signature mismatch:
          "s -> s"
        Type "< m : int >" is not compatible with type "s" = "< m : int; .. >"
        The second object type has an abstract row, it cannot be closed
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -698,8 +652,6 @@ Error: Signature mismatch:
        The type "'a -> int" is not compatible with the type "'a -> float"
        Type "int" is not compatible with type "float"
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   val x : 'a list ref
@@ -722,8 +674,6 @@ Error: Signature mismatch:
          val x : 'a list ref
        The type "'_weak2 list ref" is not compatible with the type "'a list ref"
        Type "'_weak2" is not compatible with type "'a"
-|}]
-[%%expect.type {|
 |}];;
 
 module M = struct let r = ref [] end;;
@@ -744,8 +694,6 @@ Error: Signature mismatch:
          val r : t list ref
        The type "'_weak3 list ref" is not compatible with the type "t list ref"
        The type constructor "t" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 type (_, _) eq = Refl : ('a, 'a) eq;;
@@ -787,8 +735,6 @@ Error: Signature mismatch:
        The type "'_weak4 list ref" is not compatible with the type "T.t list ref"
        This instance of "T.t" is ambiguous:
        it would escape the scope of its equation
-|}]
-[%%expect.type {|
 |}];;
 
 module M: sig
@@ -812,8 +758,6 @@ Error: Signature mismatch:
          val f : int -> float
        The type "int -> int" is not compatible with the type "int -> float"
        Type "int" is not compatible with type "float"
-|}]
-[%%expect.type {|
 |}];;
 
 module M: sig
@@ -838,8 +782,6 @@ Error: Signature mismatch:
        The type "int * int -> int * int" is not compatible with the type
          "int * float * int -> int -> int"
        Type "int * int" is not compatible with type "int * float * int"
-|}]
-[%%expect.type {|
 |}];;
 
 module M: sig
@@ -865,8 +807,6 @@ Error: Signature mismatch:
        is not compatible with the type
          "< m : int; n : float > -> < m : int; n : float >"
        The second object type has no method "f"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -891,8 +831,6 @@ Error: Signature mismatch:
        The type "[ `Bar | `Foo ] -> unit" is not compatible with the type
          "[ `Foo ] -> unit"
        The second variant type does not allow tag(s) "`Bar"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -917,8 +855,6 @@ Error: Signature mismatch:
        The type "[< `Foo ] -> unit" is not compatible with the type
          "[> `Foo ] -> unit"
        The second variant type is open and the first is not
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -943,8 +879,6 @@ Error: Signature mismatch:
        The type "[< `Foo ] -> unit" is not compatible with the type
          "[< `Bar | `Foo ] -> unit"
        The first variant type does not allow tag(s) "`Bar"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -970,8 +904,6 @@ Error: Signature mismatch:
        is not compatible with the type "< m : [< `Foo ] > -> unit"
        The method "m" has type "'b. [< `Foo ] as 'b",
        but the expected method type was "[< `Foo ]"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -997,8 +929,6 @@ Error: Signature mismatch:
          "< m : 'a. [< `Foo ] as 'a > -> unit"
        The method "m" has type "[ `Foo ]", but the expected method type was
        "'b. [< `Foo ] as 'b"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1023,8 +953,6 @@ Error: Signature mismatch:
        The type "[< `C of & int & float ] -> unit"
        is not compatible with the type "[< `C ] -> unit"
        Types for tag "`C" are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1049,8 +977,6 @@ Error: Signature mismatch:
        The type "[ `Foo of int ] -> unit" is not compatible with the type
          "[ `Foo ] -> unit"
        Types for tag "`Foo" are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1075,8 +1001,6 @@ Error: Signature mismatch:
        The type "[ `Foo ] -> unit" is not compatible with the type
          "[ `Foo of int ] -> unit"
        Types for tag "`Foo" are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1110,8 +1034,6 @@ Error: Signature mismatch:
          "[< `Bar | `Baz | `Foo ] -> unit"
        The tag "`Foo" is guaranteed to be present in the first variant type,
        but not in the second
-|}]
-[%%expect.type {|
 |}];;
 
 (******************************* Type manifests *******************************)
@@ -1136,8 +1058,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [< `A | `B ]
        The constructor "C" is only present in the second declaration.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1160,8 +1080,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [< `A | `B ]
        The second is private and closed, but the first is not closed
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1184,8 +1102,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [< `A | `B > `A ]
        The constructor "A" is only present in the first declaration.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1208,8 +1124,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [> `A of int ]
        Types for tag `A are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1232,8 +1146,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [< `A of int ]
        Types for tag `A are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -1257,8 +1169,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [< `A of int ]
        Types for tag `A are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -1282,8 +1192,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [< `A of int & float ]
        Types for tag `A are incompatible
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1306,8 +1214,6 @@ Error: Signature mismatch:
        is not included in
          type t = private [> `A of int ]
        The type "float" is not equal to the type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1332,8 +1238,6 @@ Error: Signature mismatch:
        The type "[ `A | `B ]" is not equal to the type "[< `A | `B ]"
        The tag "`B" is guaranteed to be present in the first variant type,
        but not in the second
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1356,8 +1260,6 @@ Error: Signature mismatch:
        is not included in
          type t = [ `A | `B ]
        A private type abbreviation would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1381,8 +1283,6 @@ Error: Signature mismatch:
          type t = private [< `A | `B > `B ]
        The tag "`B" is present in the the second declaration,
        but might not be in the the first
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1405,8 +1305,6 @@ Error: Signature mismatch:
        is not included in
          type t = private < a : int; .. >
        The implementation is missing the method "a"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1430,8 +1328,6 @@ Error: Signature mismatch:
          type t = private < a : float; .. >
        The type "int" is not equal to the type "float"
        Type "int" is not equal to type "float"
-|}]
-[%%expect.type {|
 |}];;
 
 type w = private float
@@ -1458,8 +1354,6 @@ Error: Signature mismatch:
          type t = private int * (int * int)
        The type "int * q" is not equal to the type "int * (int * int)"
        Type "q" is not equal to type "int * int"
-|}]
-[%%expect.type {|
 |}];;
 
 type w = float
@@ -1487,8 +1381,6 @@ Error: Signature mismatch:
        The type "int * q" is not equal to the type "int * (int * int)"
        Type "q" = "int * w" is not equal to type "int * int"
        Type "w" = "float" is not equal to type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 type s = private int
@@ -1513,8 +1405,6 @@ Error: Signature mismatch:
        is not included in
          type t = private float
        The type "int" is not equal to the type "float"
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1537,8 +1427,6 @@ Error: Signature mismatch:
        is not included in
          type t = A
        Private variant constructor(s) would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1561,8 +1449,6 @@ Error: Signature mismatch:
        is not included in
          type t = A | B
        Private variant constructor(s) would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1585,8 +1471,6 @@ Error: Signature mismatch:
        is not included in
          type t = A of { x : int; y : bool; }
        Private variant constructor(s) would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1609,8 +1493,6 @@ Error: Signature mismatch:
        is not included in
          type t = { x : int; y : bool; }
        A private record constructor would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1633,8 +1515,6 @@ Error: Signature mismatch:
        is not included in
          type t = A
        Private variant constructor(s) would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1657,8 +1537,6 @@ Error: Signature mismatch:
        is not included in
          type t = A | B
        Private variant constructor(s) would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1681,8 +1559,6 @@ Error: Signature mismatch:
        is not included in
          type t = { x : int; }
        A private record constructor would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1705,8 +1581,6 @@ Error: Signature mismatch:
        is not included in
          type t = { x : int; y : bool; }
        A private record constructor would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1729,8 +1603,6 @@ Error: Signature mismatch:
        is not included in
          type t = A | B
        The first is a record, but the second is a variant.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1753,8 +1625,6 @@ Error: Signature mismatch:
        is not included in
          type t = { x : int; y : bool; }
        The first is a variant, but the second is a record.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1777,8 +1647,6 @@ Error: Signature mismatch:
        is not included in
          type t = [ `A ]
        A private row type would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1801,8 +1669,6 @@ Error: Signature mismatch:
        is not included in
          type t = [ `A ]
        A private row type would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1825,8 +1691,6 @@ Error: Signature mismatch:
        is not included in
          type t = [ `A ]
        A private row type would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -1849,8 +1713,6 @@ Error: Signature mismatch:
        is not included in
          type t = < m : int >
        A private row type would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -1885,8 +1747,6 @@ Error: Signature mismatch:
        The method "x" has type "< x : 'c > * < x : 'c > as 'c",
        but the expected method type was "< x : 'b > as 'b"
 |}]
-[%%expect.type {|
-|}]
 module R: sig
   type t = { a: (<x:'a> as 'a) }
 end = struct
@@ -1914,8 +1774,6 @@ Error: Signature mismatch:
          "< x : 'b > as 'b"
        The method "x" has type "< x : 'c > * < x : 'c > as 'c",
        but the expected method type was "< x : 'b > as 'b"
-|}]
-[%%expect.type {|
 |}]
 type _ ext = ..
 module Ext: sig
@@ -1950,8 +1808,6 @@ Error: Signature mismatch:
          "< x : 'b > as 'b"
        The method "x" has type "< x : 'c > * < x : 'c > as 'c",
        but the expected method type was "< x : 'b > as 'b"
-|}]
-[%%expect.type {|
 |}]
 
 (********************************** Nested modules ****************************)
@@ -1992,8 +1848,6 @@ Error: Signature mismatch:
        The type "t" is required but not provided
        The value "x" is required but not provided
        The value "y" is required but not provided
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -2020,8 +1874,6 @@ Error: Signature mismatch:
        The first argument is labeled "x",
        but an unlabeled argument was expected
 |}]
-[%%expect.type {|
-|}]
 
 module Eq_label2: sig
   type t = y:int -> int
@@ -2044,8 +1896,6 @@ Error: Signature mismatch:
          type t = y:int -> int
        The type "x:int -> int" is not equal to the type "y:int -> int"
        Labels "x" and "y" do not match
-|}]
-[%%expect.type {|
 |}]
 
 module Label1 : sig
@@ -2070,8 +1920,6 @@ Error: Signature mismatch:
        The type "x:'a -> unit" is not compatible with the type "int -> unit"
        The first argument is labeled "x",
        but an unlabeled argument was expected
-|}]
-[%%expect.type {|
 |}]
 
 module Label2 : sig
@@ -2102,8 +1950,6 @@ Error: Signature mismatch:
        The first argument is labeled "?x",
        but an unlabeled argument was expected
 |}]
-[%%expect.type {|
-|}]
 
 
 module Label3 : sig
@@ -2132,8 +1978,6 @@ Error: Signature mismatch:
          val f : x:int -> unit
        The type "?x:'a -> unit" is not compatible with the type "x:int -> unit"
        The label "?x" was expected to not be optional
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -2164,8 +2008,6 @@ Error: Signature mismatch:
        The type "?y:'a -> unit" is not compatible with the type "?x:int -> unit"
        Labels "?y" and "?x" do not match
 |}]
-[%%expect.type {|
-|}]
 
 
 module Label5 : sig
@@ -2189,6 +2031,4 @@ Error: Signature mismatch:
          val f : ?x:int -> unit
        The type "'a -> unit" is not compatible with the type "?x:int -> unit"
        A label "?x" was expected
-|}]
-[%%expect.type {|
 |}]

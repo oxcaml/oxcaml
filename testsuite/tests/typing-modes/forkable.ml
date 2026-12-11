@@ -18,8 +18,6 @@ Error: This expression has type "unit" but an expression was expected of type
          "unit -> unit"
        Hint: Did you forget to wrap the expression using "fun () ->"?
 |}]
-[%%expect.type {|
-|}]
 
 let storage = ref ""
 
@@ -92,8 +90,6 @@ Line 2, characters 6-13:
           ^^^^^^^
 Warning 26 [unused-var]: unused variable "closure".
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t0 = Mk0 of 'a @@ global
 type 'a t1 = Mk1 of 'a @@ global forkable
@@ -140,8 +136,6 @@ Error: This value is "unforkable"
        but is expected to be "forkable"
          because it is contained (via constructor "Mk0") (with some modality) in the value at line 1, characters 49-54.
 |}]
-[%%expect.type {|
-|}]
 
 (* [global unforkable] works: *)
 let _ = with_global_unforkable (fun k -> let _ = Mk2 k in ())
@@ -160,8 +154,6 @@ Line 1, characters 54-55:
 Error: This value is "unforkable"
        but is expected to be "forkable"
          because it is contained (via constructor "Mk11") (with some modality) in the value at line 1, characters 49-55.
-|}]
-[%%expect.type {|
 |}]
 
 let _ = with_global_unforkable (fun k -> let _ = Mk12 k in ())
@@ -256,8 +248,6 @@ Line 1, characters 44-45:
                                                 ^
 Error: This value is "unforkable" but is expected to be "forkable".
 |}]
-[%%expect.type {|
-|}]
 
 let f4 (x @ local forkable) = exclave_ requires_forkable x
 [%%expect.type {|
@@ -308,8 +298,6 @@ Error: This type "w1" should be an instance of type "('a : value mod global)"
          because of the definition of w1 at line 5, characters 0-37.
        But the kind of w1 must be a subkind of value mod global
          because of the definition of u1 at line 1, characters 0-31.
-|}]
-[%%expect.type {|
 |}]
 
 type _z2 = w2 u1

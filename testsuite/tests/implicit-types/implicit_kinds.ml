@@ -215,8 +215,6 @@ Error: Signature mismatch:
        But the layout of 'a must be a value layout
          because of the definition of pack at line 9, characters 13-38.
 |}]
-[%%expect.type {|
-|}]
 
 (* Signature implicit kinds affect structures defined in that signature. *)
 
@@ -304,8 +302,6 @@ Error: Bad layout annotation:
            because of the annotation on the implicit kind of type variables named conflict.
          But the layout of "'conflict" must be a value layout
            because of the annotation on the type variable 'conflict.
-|}]
-[%%expect.type {|
 |}]
 
 (* Lexical defaults do not cross module boundaries as ambient defaults. *)
@@ -396,8 +392,6 @@ Line 2, characters 27-28:
                                ^
 Error: Unimplemented kind syntax
 |}]
-[%%expect.type {|
-|}]
 
 (* Wildcards are not supported. *)
 module type S4 = sig
@@ -445,8 +439,6 @@ Line 2, characters 48-58:
 2 |   [@@@implicit_kind: ('no : immutable_data with int -> int)]
                                                     ^^^^^^^^^^
 Error: 'with' syntax is not allowed in kind declarations.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -677,8 +669,6 @@ Error: The universal type variable 'a was declared to have kind value
        But it was inferred to have kind value mod immutable external_
          because of the annotation on the type variable 'a.
 |}]
-[%%expect.type {|
-|}]
 
 (* Annotations extending the jkind pass. *)
 
@@ -716,8 +706,6 @@ Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation value mod stateless
        but was already implicitly annotated with value mod immutable
 |}]
-[%%expect.type {|
-|}]
 
 (* Type constructors can't narrow the default: *)
 
@@ -736,8 +724,6 @@ Line 5, characters 12-14:
 Error: The universal type variable 'a was declared to have kind value_or_null.
        But it was inferred to have kind value_or_null mod immutable
          because of the definition of t at line 4, characters 2-43.
-|}]
-[%%expect.type {|
 |}]
 
 (* Implicit jkinds in [as] assignments. *)
@@ -761,8 +747,6 @@ Error: This alias is bound to type "[> `bad ]"
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 module type S21_alias_annot = sig
   [@@@implicit_kind: ('a : bits32)]
@@ -780,8 +764,6 @@ Error: This alias is bound to type "('b : value)"
          because of the annotation on the type variable 'b.
        But the layout of 'b must overlap with bits32
          because of the annotation on the implicit kind of type variables named a.
-|}]
-[%%expect.type {|
 |}]
 
 (* Implicits work in constraints. *)
@@ -934,8 +916,6 @@ Error: The type constraints are not consistent.
          because of the annotation on the implicit kind of type variables named w.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 (* Possible constraints. *)
 module type S31 = sig
@@ -1014,8 +994,6 @@ Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
 |}]
-[%%expect.type {|
-|}]
 
 module type S35_fail2 = sig
   [@@@implicit_kind: ('a : word)]
@@ -1035,8 +1013,6 @@ Line 4, characters 12-23:
 4 |   external[@layout_poly] ignore : ('a : any) . 'a -> unit = "%ignore"
                 ^^^^^^^^^^^
 Warning 53 [misplaced-attribute]: the "layout_poly" attribute cannot appear in this context
-|}]
-[%%expect.type {|
 |}]
 
 module type S35_succeed = sig
@@ -1068,8 +1044,6 @@ Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation value_or_null
        but was already implicitly annotated with word
 |}]
-[%%expect.type {|
-|}]
 
 module type S36' = sig
   [@@@implicit_kind: ('a : word)]
@@ -1085,8 +1059,6 @@ Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation any
        but was already implicitly annotated with word
 |}]
-[%%expect.type {|
-|}]
 
 module type S36'' = sig
   [@@@implicit_kind: ('a : any)]
@@ -1101,8 +1073,6 @@ Line 4, characters 8-17:
 Error: The type variable 'a has conflicting kind annotations.
        It has an explicit annotation word
        but was already implicitly annotated with any
-|}]
-[%%expect.type {|
 |}]
 
 (* Keeping the env inside of a struct. *)

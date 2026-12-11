@@ -89,8 +89,6 @@ Error: The layout of type "#(string option * t1)" is
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 type t2_wrong : value & float64 & value = #{ so : string option; t1 : t1 }
 [%%expect.error {|
@@ -106,8 +104,6 @@ Error: The layout of type "t2_wrong" is
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : value & bits64) t3 = 'a
@@ -142,8 +138,6 @@ Error: This type "#(int * int)" should be an instance of type
        But the layout of #(int * int) must be a sublayout of value & bits64
          because of the definition of t3 at line 1, characters 0-34.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 (* CR layouts v7.1: The above error should identify the component of the product
    that is problematic. *)
@@ -235,8 +229,6 @@ Error: This type "#(int * int64)" should be an instance of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts v7.1: The above error should identify the component of the product
    that is problematic. *)
 
@@ -258,8 +250,6 @@ Error:
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* Just like t6/t7, but with the annotation on the other (the order doesn't
@@ -489,8 +479,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because it's the type of the field of a polymorphic variant.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 let poly_var_term = `Foo #(1,2)
 [%%expect.error {|
@@ -504,8 +492,6 @@ Error: This expression has type "#('a * 'b)"
          because it is an unboxed tuple.
        But the layout of #('a * 'b) must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}]
 
 type tuple_type = (int * #(bool * float#))
@@ -559,8 +545,6 @@ Error: Object field types must have layout value.
          because it's the type of an object field.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 let object_term = object val x = #(1, 2) end
 [%%expect.error {|
@@ -573,8 +557,6 @@ Error: Variables bound in a class must have layout value.
        But the layout of x must be a value layout
          because it's the type of a class field.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 class class_ =
@@ -592,8 +574,6 @@ Error: This expression has type "#('a * 'b)"
          because it is an unboxed tuple.
        But the layout of #('a * 'b) must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}]
 
 let capture_in_object utup = object
@@ -622,8 +602,6 @@ Line 3, characters 12-13:
 3 |     let #(x,y) = utup in
                 ^
 Warning 26 [unused-var]: unused variable "y".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Unboxed records version of the same test *)
@@ -680,8 +658,6 @@ val tuple_term : string * record'
 
 type record_inner = #{ i : int; b : bool }
 type record = { x : record_inner }
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type record_inner = #{ i : int; b : bool; }
 type record = { x : record_inner; }
@@ -990,8 +966,6 @@ Line 2, characters 58-59:
                                                               ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let f_external_utuple_mode_crosses_local_2
   : #(int * #(bool * int)) @ local -> #(int * #(bool * int)) = fun x -> x
@@ -1007,8 +981,6 @@ Line 2, characters 78-79:
 2 |   : #(int * #(bool * string)) @ local -> #(int * #(bool * string)) = fun x -> x
                                                                                   ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 type t = #(int * int)
@@ -1190,8 +1162,6 @@ Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
-[%%expect.type {|
-|}]
 
 external ext_tuple_arg_with_attr_t : (#(int * bool) [@untagged]) -> int = "foo"
 [%%expect.error {|
@@ -1200,8 +1170,6 @@ Line 1, characters 38-51:
                                           ^^^^^^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}]
 
 external ext_product_arg : t_product -> int = "foo" "bar"
@@ -1223,8 +1191,6 @@ Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
-[%%expect.type {|
-|}]
 
 external ext_product_arg_with_attr_t : (t_product [@untagged]) -> int = "foo"
 [%%expect.error {|
@@ -1233,8 +1199,6 @@ Line 1, characters 40-49:
                                             ^^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}]
 
 external ext_tuple_return : int -> #(int * bool) = "foo" "bar"
@@ -1263,8 +1227,6 @@ Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
-[%%expect.type {|
-|}]
 
 external ext_tuple_return_with_attr_t :
   int -> (#(int * bool) [@untagged]) = "foo"
@@ -1274,8 +1236,6 @@ Line 2, characters 10-23:
               ^^^^^^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -1298,8 +1258,6 @@ Error: Don't know how to unbox this type.
        Only "float", "int8", "int16", "int32", "int64", "nativeint", vector primitives, and
        the corresponding unboxed types can be marked unboxed.
 |}]
-[%%expect.type {|
-|}]
 
 external ext_product_return_with_attr_t : int -> (t_product [@untagged]) = "foo"
 [%%expect.error {|
@@ -1308,8 +1266,6 @@ Line 1, characters 50-59:
                                                       ^^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
@@ -1369,8 +1325,6 @@ Line 2, characters 3-29:
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
-[%%expect.type {|
-|}]
 
 type t_4 = #{ i : int; b : bool }
 external ext_record_return : int -> t_4 = "foo" "bar"
@@ -1423,8 +1377,6 @@ Line 1, characters 49-50:
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
 |}]
-[%%expect.type {|
-|}]
 
 external[@layout_poly] id : ('a : any). 'a -> 'a = "%identity"
 
@@ -1463,8 +1415,6 @@ Error: Types in an external must have a representable layout.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 external foo2 : ('a : any). int -> #( string * 'a * float# ) = "foo" "bar"
 [%%expect.error {|
@@ -1479,8 +1429,6 @@ Error: Types in an external must have a representable layout.
          because it's the type of the result of an external declaration.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* Test 9b: @unpacked on product args *)
@@ -1529,8 +1477,6 @@ Line 1, characters 27-30:
 Error: Don't know how to unpack this type.
        Only types with product layouts can be marked "unpacked".
 |}]
-[%%expect.type {|
-|}]
 
 (* @unpacked on return should error *)
 external ext_unpack_return :
@@ -1543,8 +1489,6 @@ Error: The primitive [foo] is used in an invalid declaration.
        The declaration contains argument/return types with the wrong layout.
 Hint: The "[@unpacked]" attribute is not allowed on C stub returns.
 |}]
-[%%expect.type {|
-|}]
 
 (* @unpacked combined with @unboxed should error *)
 external ext_unpack_unboxed :
@@ -1554,8 +1498,6 @@ Line 2, characters 31-38:
 2 |   (#(int * bool) [@unpacked] [@unboxed]) -> int = "foo" "bar"
                                    ^^^^^^^
 Error: Too many "[@@unboxed]"/"[@@untagged]"/"[@@unpacked]"/"[@@unsafe_unextended]"/"[@@fat_ptr]" attributes
-|}]
-[%%expect.type {|
 |}]
 
 (***********************************)
@@ -1639,8 +1581,6 @@ Error: This expression has type "#('a * 'b)"
          because it is an unboxed tuple.
        But the layout of #('a * 'b) must be a value layout
          because it's the type of the recursive variable _x.
-|}]
-[%%expect.type {|
 |}]
 
 type letrec_simple = #{ i1 : int; i2 : int }
@@ -1749,8 +1689,6 @@ Error: This expression has type "#('a * 'b)"
            '_representable_layout_11 & '_representable_layout_12
          because it is an unboxed tuple.
        But the layout of #('a * 'b) must be a value layout.
-|}]
-[%%expect.type {|
 |}]
 
 external make : ('a : value & value) . int -> 'a -> 'a array =
@@ -1888,8 +1826,6 @@ Line 2, characters 20-21:
                         ^
 Warning 26 [unused-var]: unused variable "b".
 |}]
-[%%expect.type {|
-|}]
 
 type class_arg_record = #{ a : int; b : int }
 class product_instance_variable x =
@@ -1959,8 +1895,6 @@ Error: This expression has type "#('a * 'b)"
        But the layout of #('a * 'b) must be a value layout
          because it's the type of a lazy expression.
 |}]
-[%%expect.type {|
-|}]
 
 type t = #(int * int) lazy_t
 
@@ -1974,8 +1908,6 @@ Error: This type "#(int * int)" should be an instance of type "('a : value)"
        But the layout of #(int * int) must be a value layout
          because the type argument of lazy_t has layout value.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]
 
 type lazy_record = #{ i1 : int; i2 : int }
@@ -2047,8 +1979,6 @@ Line 1, characters 29-44:
                                  ^^^^^^^^^^^^^^^
 Error: Type "#(int * int)" is not a subtype of "#(t * t)"
        Type "int" is not a subtype of "t"
-|}]
-[%%expect.type {|
 |}]
 
 (* Unboxed records can't be coerced *)
@@ -2126,8 +2056,6 @@ Error: This type "string t" = "#(string u * string u)"
        But the kind of string t must be a subkind of any mod global
          because of the definition of needs_any_mod_global at line 4, characters 0-47.
 |}]
-[%%expect.type {|
-|}]
 (* CR layouts v7.1: The appearance of [immediate] above is regrettable. *)
 
 type ('a : any mod external_) t
@@ -2176,8 +2104,6 @@ Error: This type "string t" should be an instance of type "('a : any mod global)
          because of the definition of t at line 2, characters 0-47.
        But the kind of string t must be a subkind of any mod global
          because of the definition of needs_any_mod_global at line 4, characters 0-47.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : any mod external_) t
@@ -2385,8 +2311,6 @@ Error: This type definition does not satisfy its kind annotation
          value mod portable,
        because functions are not mod portable.
 |}]
-[%%expect.type {|
-|}]
 
 (****************************************************************************)
 (* Test 22: Product components counted correctly for the value prefix limit *)
@@ -2573,8 +2497,6 @@ Lines 1-18, characters 0-3:
 17 |     f64 : float#;
 18 |   }
 Error: Mixed records may contain at most 254 value fields prior to the flat suffix, but this one contains 255.
-|}]
-[%%expect.type {|
 |}]
 
 (****************************************************************)

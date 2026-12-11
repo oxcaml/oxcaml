@@ -27,8 +27,6 @@ Line 1, characters 14-15:
 Error: The function applied to this argument has type x:'a -> unit
 This argument cannot be applied with label "~y"
 |}]
-[%%expect.type {|
-|}]
 
 let f ?x ~a ?y ~z () = ()
 let g = f ?y:None ?x:None ~a:()
@@ -57,8 +55,6 @@ Error: The function applied to this argument has type ?x:'a -> 'b
 This argument cannot be applied with label "~y"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
-[%%expect.type {|
-|}]
 
 (** Show that optional arguments can be commuted, to some degree. *)
 
@@ -82,8 +78,6 @@ Error: The function applied to this argument has type
 This argument cannot be applied with label "~c"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 (* Now, for all of the following, the error appears on the first non optional
@@ -99,8 +93,6 @@ Error: The function applied to this argument has type
 This argument cannot be applied without label
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 f 3 ~a:1 ~c:2 5 ~b:0 ~x:4;;
@@ -113,8 +105,6 @@ Error: The function applied to this argument has type
 This argument cannot be applied with label "~c"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
 |}]
-[%%expect.type {|
-|}]
 ;;
 
 f 3 ~b:1 ~c:2 5 ~a:0 ~x:4;;
@@ -126,8 +116,6 @@ Error: The function applied to this argument has type
          ?a:int -> ?b:int -> ?c:int -> x:int -> int -> int
 This argument cannot be applied with label "~b"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
-|}]
-[%%expect.type {|
 |}]
 ;;
 
@@ -149,7 +137,5 @@ Error: The function applied to this argument has type
          ?x:'a -> ?y:'b -> unit -> unit
 This argument cannot be applied with label "~y"
 Since OCaml 4.11, optional arguments do not commute when -nolabels is given
-|}]
-[%%expect.type {|
 |}]
 ;;

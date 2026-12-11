@@ -25,8 +25,6 @@ Line 1, characters 45-58:
                                                  ^^^^^^^^^^^^^
 Error: The modality "global" can't be used together with "unique"
 |}]
-[%%expect.type {|
-|}]
 
 type t5 : value mod global unique = int
 
@@ -35,8 +33,6 @@ Line 1, characters 20-33:
 1 | type t5 : value mod global unique = int
                         ^^^^^^^^^^^^^
 Error: The modifier "global" can't be used together with "unique"
-|}]
-[%%expect.type {|
 |}]
 
 (* Constructors. *)
@@ -61,8 +57,6 @@ Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is the field "x1" (with some modality) of the record at line 1, characters 38-44.
 |}]
-[%%expect.type {|
-|}]
 
 let fail3 (x3 : 'a @ local) : 'a t3 = { x3 }
 
@@ -73,8 +67,6 @@ Line 1, characters 40-42:
 Error: This value is "local" to the parent region
        but is expected to be "global"
          because it is the field "x3" (with some modality) of the record at line 1, characters 38-44.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -100,8 +92,6 @@ Error: This value is "aliased"
          because it is the field "x1" (with some modality) of the record at line 1, characters 11-17.
        However, the highlighted expression is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let fail2 ({ x2 } : 'a t2 @ local unique) : 'a @ unique = x2
 
@@ -113,8 +103,6 @@ Error: This value is "aliased"
          because it is the field "x2" (with some modality) of the record at line 1, characters 11-17.
        However, the highlighted expression is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let fail3 ({ x3 } : 'a t3 @ local unique) : 'a @ unique = x3
 
@@ -125,8 +113,6 @@ Line 1, characters 58-60:
 Error: This value is "aliased"
          because it is the field "x3" (with some modality) of the record at line 1, characters 11-17.
        However, the highlighted expression is expected to be "unique".
-|}]
-[%%expect.type {|
 |}]
 
 (* Mutable fields. *)
@@ -153,8 +139,6 @@ Line 1, characters 36-42:
 1 | type 'a mut6 = { mutable x6 : 'a @@ unique }
                                         ^^^^^^
 Error: The modality "global" can't be used together with "unique"
-|}]
-[%%expect.type {|
 |}]
 
 (* [mod global] implies [mod aliased]. *)
@@ -187,8 +171,6 @@ Error: This type "w_aliased" should be an instance of type
        But the kind of w_aliased must be a subkind of value mod global
          because of the definition of u_global at line 1, characters 0-37.
 |}]
-[%%expect.type {|
-|}]
 
 type _z2 = w_global u_global
 
@@ -218,8 +200,6 @@ Line 2, characters 26-39:
                               ^^^^^^^^^^^^^
 Error: The modality "global" can't be used together with "unique"
 |}]
-[%%expect.type {|
-|}]
 
 (* default @@ global, val @@ unique errors *)
 module type S = sig @@ global
@@ -231,8 +211,6 @@ Line 2, characters 26-32:
                               ^^^^^^
 Error: The modality "global" can't be used together with "unique"
 |}]
-[%%expect.type {|
-|}]
 
 (* default @@ global unique errors *)
 module type S = sig @@ global unique
@@ -243,6 +221,4 @@ Line 1, characters 23-36:
 1 | module type S = sig @@ global unique
                            ^^^^^^^^^^^^^
 Error: The modality "global" can't be used together with "unique"
-|}]
-[%%expect.type {|
 |}]

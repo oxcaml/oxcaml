@@ -62,8 +62,6 @@ Lines 1-4, characters 0-3:
 4 | end..
 Warning 34 [unused-type-declaration]: unused type "c".
 |}]
-[%%expect.type {|
-|}]
 
 module M = struct let x = 0 end
 class c = object

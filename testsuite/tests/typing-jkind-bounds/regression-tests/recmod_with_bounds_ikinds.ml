@@ -58,5 +58,3 @@ Error: This type definition does not satisfy its kind annotation
          value mod portable,
        because T1.t is not mod portable.
 |}]
-[%%expect.type {|
-|}]

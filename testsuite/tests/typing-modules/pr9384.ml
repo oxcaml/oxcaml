@@ -17,8 +17,6 @@ Error: Destructive substitutions are not supported for constrained
        types (other than when replacing a type constructor with
        a type constructor with the same arguments).
 |}]
-[%%expect.type {|
-|}]
 
 type foo = { foo : 'a. ([< `A] as 'a) -> 'a }
 

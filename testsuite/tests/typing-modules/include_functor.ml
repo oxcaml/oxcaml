@@ -42,8 +42,6 @@ Line 5, characters 18-20:
 Error: Signature mismatch in included functor's parameter:
        Values do not match: val x : bool is not included in val x : t
        The type "bool" is not compatible with the type "t" = "int"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Test 3: Missing type in structure *)
@@ -58,8 +56,6 @@ Line 4, characters 18-20:
                       ^^
 Error: Signature mismatch in included functor's parameter:
        The type "t" is required but not provided
-|}]
-[%%expect.type {|
 |}];;
 
 (* Test 4: Missing value in structure *)
@@ -80,8 +76,6 @@ Line 3, characters 6-7:
 3 |   let y = 5
           ^
 Warning 32 [unused-value-declaration]: unused value "y".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Test 5: Include functor in signature *)
@@ -128,8 +122,6 @@ Line 5, characters 18-20:
 Error: Signature mismatch in included functor's parameter:
        Values do not match: val x : bool is not included in val x : t
        The type "bool" is not compatible with the type "t"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Test 7: Missing type in signature *)
@@ -144,8 +136,6 @@ Line 4, characters 18-20:
                       ^^
 Error: Signature mismatch in included functor's parameter:
        The type "t" is required but not provided
-|}]
-[%%expect.type {|
 |}];;
 
 (* Test 8: Missing val in signature *)
@@ -160,8 +150,6 @@ Line 4, characters 18-20:
                       ^^
 Error: Signature mismatch in included functor's parameter:
        The value "x" is required but not provided
-|}]
-[%%expect.type {|
 |}];;
 
 (* Test 9: Nested module names work *)
@@ -212,8 +200,6 @@ Line 1, characters 25-26:
                              ^
 Error: The constant "7" has type "int" but an expression was expected of type
          "M9.Foo.t"
-|}]
-[%%expect.type {|
 |}];;
 
 module M9' = struct

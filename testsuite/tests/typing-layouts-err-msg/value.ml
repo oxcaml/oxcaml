@@ -66,8 +66,6 @@ Error: Object types must have layout value.
          because of the annotation on the type variable 'a.
        But the layout of the type of this expression must be a value layout
          because it's the type of an object.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Instance_variable *)
@@ -86,8 +84,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of baz must be a value layout
          because it's the type of an instance variable.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Object_field *)
@@ -102,8 +98,6 @@ Error: The method call "x#baz" has type "('a : value)"
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Class_field *)
@@ -120,8 +114,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of bar must be a value layout
          because it's the type of a class field.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Boxed_record *)
@@ -136,8 +128,6 @@ Error: The layout of type "r" is value non_float
          because of the annotation on the declaration of the type r.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Boxed_variant *)
@@ -152,8 +142,6 @@ Error: The layout of type "v" is value non_float
          because of the annotation on the declaration of the type v.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Extensible_variant *)
@@ -168,8 +156,6 @@ Error: The layout of type "attr" is value non_float
          because of the annotation on the declaration of the type attr.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* Primitive *)
@@ -186,8 +172,6 @@ Error: This constant has type "string" but an expression was expected of type
          because of the annotation on the type variable 'a.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Type_argument *)
@@ -201,8 +185,6 @@ Error: This type "t_void" should be an instance of type "('a : value)"
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because the type argument of Lazy.t has this layout.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Tuple *)
@@ -219,8 +201,6 @@ Error: This expression has type "'b * 'c"
          because of the annotation on the type variable 'a.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Row_variable *)
@@ -311,8 +291,6 @@ Error: The value "x" has type "('a : value)"
          because of the annotation on the type variable 'b.
        But the layout of 'b must be a value layout
          because it is or unifies with an unannotated universal variable.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Polymorphic_variant_field *)
@@ -327,8 +305,6 @@ Error: The value "x" has type "t_float64" but an expression was expected of type
          because of the definition of t_float64 at line 5, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Default_type_jkind *)
@@ -343,8 +319,6 @@ Error:
        But the layout of t must be a sublayout of value non_pointer
          because of the annotation on 'a in the declaration of the type t2.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Float_record_field *)
@@ -371,8 +345,6 @@ Line 1, characters 24-46:
 1 | let f (x : t_float64) = [| x for i = 0 to 1 |]
                             ^^^^^^^^^^^^^^^^^^^^^^
 Warning 26 [unused-var]: unused variable "i".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Lazy_expression *)
@@ -387,8 +359,6 @@ Error: The value "x" has type "t_float64" but an expression was expected of type
          because of the definition of t_float64 at line 5, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a lazy expression.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Class_type_argument *)
@@ -409,8 +379,6 @@ Error: This type "('a : value)" should be an instance of type "('b : void)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with void
          because of the definition of t at line 2, characters 2-20.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Class_term_argument *)
@@ -426,8 +394,6 @@ Error: This pattern matches values of type "t_float64"
          because of the definition of t_float64 at line 5, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a term-level argument to a class constructor.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Debug_printer_argument *)
@@ -454,8 +420,6 @@ Error: "m1" must have a type of layout value because it is captured by an object
          because of the definition of t_float64 at line 5, characters 0-24.
        But the layout of t_float64 must be a value layout
          because it's the type of a variable captured in an object.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Unknown *)

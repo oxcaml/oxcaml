@@ -60,8 +60,6 @@ Line 3, characters 4-5:
 Error: This pattern matches values of type "int"
        but a pattern was expected which matches values of type "float"
 Hint: Did you mean "1."?
-|}]
-[%%expect.type {|
 |}];;
 
 match marray with
@@ -75,8 +73,6 @@ Line 2, characters 2-19:
       ^^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "'a iarray"
        but a pattern was expected which matches values of type "int array"
-|}]
-[%%expect.type {|
 |}];;
 
 match iarray with
@@ -90,6 +86,4 @@ Line 2, characters 2-18:
       ^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "'a array"
        but a pattern was expected which matches values of type "int iarray"
-|}]
-[%%expect.type {|
 |}];;

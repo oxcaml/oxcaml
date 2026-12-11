@@ -74,8 +74,6 @@ Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "(int, bad#) pair#",
          "(int, bad#) pair#" contains "bad#"
 |}]
-[%%expect.type {|
-|}]
 
 (* Guarded by a function *)
 type t = { f1 : t# -> t# ; f2 : t# -> t# }
@@ -128,8 +126,6 @@ Line 1, characters 0-34:
 Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "bad#"
 |}]
-[%%expect.type {|
-|}]
 
 type a_bad = { b_bad : b_bad# }
 and b_bad = { a_bad : a_bad# }
@@ -141,8 +137,6 @@ Error: The definition of "a_bad#" is recursive without boxing:
          "a_bad#" contains "b_bad#",
          "b_bad#" contains "a_bad#"
 |}]
-[%%expect.type {|
-|}]
 
 type bad : any = { bad : bad# }
 [%%expect.error {|
@@ -151,8 +145,6 @@ Line 1, characters 0-31:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "bad#"
-|}]
-[%%expect.type {|
 |}]
 
 type bad = { x : u }
@@ -164,8 +156,6 @@ Line 1, characters 0-20:
 Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "u",
          "u" contains "bad#"
-|}]
-[%%expect.type {|
 |}]
 
 type 'a record_id = { a : 'a }
@@ -184,8 +174,6 @@ Error: The type abbreviation "bad" is cyclic:
          "bad" = "bad record_id#",
          "bad record_id#" contains "bad"
 |}]
-[%%expect.type {|
-|}]
 
 type bad = bad alias_id
 [%%expect.error {|
@@ -196,8 +184,6 @@ Error: The type abbreviation "bad" is cyclic:
          "bad" = "bad alias_id",
          "bad alias_id" = "bad"
 |}]
-[%%expect.type {|
-|}]
 
 
 type 'a bad = { bad : 'a bad# ; u : 'a}
@@ -208,8 +194,6 @@ Line 1, characters 0-39:
 Error: The definition of "bad#" is recursive without boxing:
          "'a bad#" contains "'a bad#"
 |}]
-[%%expect.type {|
-|}]
 
 type 'a bad = { bad : 'a bad# ; u : 'a}
 [%%expect.error {|
@@ -218,8 +202,6 @@ Line 1, characters 0-39:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "bad#" is recursive without boxing:
          "'a bad#" contains "'a bad#"
-|}]
-[%%expect.type {|
 |}]
 
 type bad : float64 = { bad : bad# ; i : int}
@@ -230,8 +212,6 @@ Line 1, characters 0-44:
 Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "bad#"
 |}]
-[%%expect.type {|
-|}]
 
 type bad = { a : bad# ; b : bad# }
 [%%expect.error {|
@@ -240,8 +220,6 @@ Line 1, characters 0-34:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "bad#"
-|}]
-[%%expect.type {|
 |}]
 
 type 'a bad = { a : 'a bad# }
@@ -252,8 +230,6 @@ Line 1, characters 0-29:
 Error: The definition of "bad#" is recursive without boxing:
          "'a bad#" contains "'a bad#"
 |}]
-[%%expect.type {|
-|}]
 
 type bad = #( s# * s# )
 and ('a : any) record_id2 = { a : 'a }
@@ -271,8 +247,6 @@ Error: The definition of "bad" is recursive without boxing:
          "#(int * bad record_id2#)" contains "bad record_id2#",
          "bad record_id2#" contains "bad"
 |}]
-[%%expect.type {|
-|}]
 
 type bad = #( s# * s# )
 and ('a : any) record_id2 = { a : 'a }
@@ -289,8 +263,6 @@ Error: The definition of "bad" is recursive without boxing:
          "u" = "#(int * bad record_id2#)",
          "#(int * bad record_id2#)" contains "bad record_id2#",
          "bad record_id2#" contains "bad"
-|}]
-[%%expect.type {|
 |}]
 
 (* We also check recursive types via modules *)
@@ -324,8 +296,6 @@ Error: The definition of "Bad_rec1.t" is recursive without boxing:
          "Bad_rec2.u" = "Bad_rec1.t Bad_rec2.id",
          "Bad_rec1.t Bad_rec2.id" = "Bad_rec1.t"
 |}]
-[%%expect.type {|
-|}]
 
 (* When we allow records with elements of unrepresentable layout, this should
    still be disallowed. *)
@@ -349,8 +319,6 @@ Error: The definition of "a#" is recursive without boxing:
          "b#" contains "a# M.opaque_id",
          "a# M.opaque_id" contains "a#"
 |}]
-[%%expect.type {|
-|}]
 
 (* Make sure we look through [as] types *)
 
@@ -364,8 +332,6 @@ Error: The definition of "t#" is recursive without boxing:
          "'a t#" contains "'a s#",
          "'a s#" contains "'a t#"
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t = { x: ('a s# as 'm) }
 and 'b s = { x : 'b t# }
@@ -376,8 +342,6 @@ Line 1, characters 0-32:
 Error: The definition of "t#" is recursive without boxing:
          "'a t#" contains "'a s#",
          "'a s#" contains "'a t#"
-|}]
-[%%expect.type {|
 |}]
 
 (***************************************)
@@ -409,8 +373,6 @@ Error: The definition of "x" is recursive without boxing:
          "x" = "int safe# safe#",
          "int safe# safe#" contains "int safe#"
 |}]
-[%%expect.type {|
-|}]
 
 (* We could allow these, as although they have unguarded recursion,
    they are finite size (thanks to the fact that we represent single-field
@@ -426,8 +388,6 @@ Line 1, characters 0-33:
 Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "bad#"
 |}]
-[%%expect.type {|
-|}]
 
 type bad = { bad : bad# }
 [%%expect.error {|
@@ -436,8 +396,6 @@ Line 1, characters 0-25:
     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "bad#" is recursive without boxing:
          "bad#" contains "bad#"
-|}]
-[%%expect.type {|
 |}]
 
 (* This should still error once unboxed records elements need not have a

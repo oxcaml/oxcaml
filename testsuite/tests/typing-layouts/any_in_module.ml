@@ -216,8 +216,6 @@ Line 3, characters 2-11:
   But the layout of t must be representable
     because it's the type of an item in a module being included.
 |}]
-[%%expect.type {|
-|}]
 
 module F
     (V : Value_witness)
@@ -344,8 +342,6 @@ Line 3, characters 2-11:
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
 |}]
-[%%expect.type {|
-|}]
 
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   open (M : S with type t = V.t)
@@ -372,8 +368,6 @@ Line 3, characters 2-11:
     because of the definition of t at line 2, characters 2-14.
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
-|}]
-[%%expect.type {|
 |}]
 
 let f (type a : value) (m : (module S with type t = a)) =
@@ -408,8 +402,6 @@ Line 3, characters 2-11:
     because of the definition of t at line 2, characters 2-14.
   But the layout of t must be representable
     because it's the type of an item in a module being opened.
-|}]
-[%%expect.type {|
 |}]
 
 (* Opens in signatures only take paths and bind nothing at runtime, so they
@@ -495,8 +487,6 @@ Error: Modules do not match: sig type t = M.t val x : t val y : int end
      But the layout of t must be representable
        because it's the type of an item in a module being coerced.
 |}]
-[%%expect.type {|
-|}]
 
 module F (V : Value_witness) (M : S with type t = V.t) = struct
   type v = G(M).u
@@ -529,8 +519,6 @@ Error: Signature mismatch:
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
 |}]
-[%%expect.type {|
-|}]
 
 (* The same, in a submodule. *)
 module Sig_from_unrepresentable_nested (M : S) = struct
@@ -558,8 +546,6 @@ Error: Signature mismatch:
          because of the definition of t at line 2, characters 2-14.
        But the layout of t must be representable
          because it's the type of an item in a module being coerced.
-|}]
-[%%expect.type {|
 |}]
 
 (* We can obtain sorts for things that don't have a runtime representation in
@@ -709,8 +695,6 @@ module P : S2' = struct
 end
 
 module A = P.N
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module type S2' = sig type t : any val x : t module N : Inner end
 module P : S2'

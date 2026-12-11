@@ -16,5 +16,3 @@ Line 6, characters 29-30:
                                  ^
 Error: The value "x" has type "t" but an expression was expected of type "M.t"
 |}]
-[%%expect.type {|
-|}]

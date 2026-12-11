@@ -233,8 +233,6 @@ Line 3, characters 10-12:
               ^^
 Error: This module type is not a signature
 |}]
-[%%expect.type {|
-|}]
 
 (* submodule of abstract type is affected by the modality *)
 module type MT

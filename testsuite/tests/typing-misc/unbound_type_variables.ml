@@ -11,8 +11,6 @@ Line 1, characters 15-17:
                    ^^
 Error: The type variable "'a" is unbound in this type declaration.
 |}]
-[%%expect.type {|
-|}]
 
 type record = { contents: 'a }
 
@@ -22,8 +20,6 @@ Line 1, characters 26-28:
                               ^^
 Error: The type variable "'a" is unbound in this type declaration.
 |}]
-[%%expect.type {|
-|}]
 
 type wrapper = Wrapper of 'a
 
@@ -32,8 +28,6 @@ Line 1, characters 26-28:
 1 | type wrapper = Wrapper of 'a
                               ^^
 Error: The type variable "'a" is unbound in this type declaration.
-|}]
-[%%expect.type {|
 |}]
 
 (* This type secretly has a type variable in it *)
@@ -46,8 +40,6 @@ Line 1, characters 0-25:
 Error: A type variable is unbound in this type declaration.
        In type "[> `C ] as 'a" the variable "'a" is unbound
 |}]
-[%%expect.type {|
-|}]
 
 type 'a only_one = 'a * 'b
 
@@ -56,8 +48,6 @@ Line 1, characters 24-26:
 1 | type 'a only_one = 'a * 'b
                             ^^
 Error: The type variable "'b" is unbound in this type declaration.
-|}]
-[%%expect.type {|
 |}]
 
 type extensible = ..

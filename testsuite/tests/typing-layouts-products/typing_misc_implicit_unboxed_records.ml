@@ -31,8 +31,6 @@ Line 1, characters 10-11:
 1 | fun #{x=3;z=2} -> ();;
               ^
 Error: Unbound unboxed record field "z"
-|}]
-[%%expect.type {|
 |}];;
 
 (* mixed labels *)
@@ -43,8 +41,6 @@ Line 1, characters 7-15:
            ^^^^^^^^
 Error: The unboxed record field "contents" belongs to the type "'a ref_u#"
        but is mixed here with fields of type "t#"
-|}]
-[%%expect.type {|
 |}];;
 
 (* private types *)
@@ -88,8 +84,6 @@ Line 3, characters 4-21:
         ^^^^^^^^^^^^^^^^^
 Error: This pattern matches values of type "int ref_u#"
        but a pattern was expected which matches values of type "int"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -128,8 +122,6 @@ Line 1, characters 1-4:
 1 | (ZZZ.X : int option);;
      ^^^
 Error: Unbound module "ZZZ"
-|}]
-[%%expect.type {|
 |}];;
 
 (* PR#6608 *)
@@ -139,8 +131,6 @@ Line 1, characters 0-27:
 1 | #{ true with contents = 0 };;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This expression has type "bool" which is not a unboxed record type.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a, 'b) t' = { fst : 'a; snd : 'b };;

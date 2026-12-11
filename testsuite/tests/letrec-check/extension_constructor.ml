@@ -23,6 +23,4 @@ Lines 2-3, characters 2-8:
 2 | ..let module M = (val m) in
 3 |   M.A 42
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;

@@ -65,8 +65,6 @@ Line 4, characters 13-14:
                  ^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let () =
   let (x @ global) = "global" in
@@ -84,8 +82,6 @@ Line 4, characters 13-14:
 4 |   use_global y
                  ^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let snd ~label1 ~label2 = label2
@@ -118,8 +114,6 @@ Line 4, characters 13-16:
                  ^^^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let () =
   let label2 = "global" in
@@ -139,8 +133,6 @@ Error: This value is "local"
          Hint: Use exclave_ to return a local value.
 Hint: This is a partial application
       Adding 1 more argument may make the value non-local
-|}]
-[%%expect.type {|
 |}]
 
 let foo ?label1 x = x
@@ -164,8 +156,6 @@ Line 4, characters 13-14:
 4 |   use_global y
                  ^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 let foo x ?label1 = x
@@ -196,8 +186,6 @@ Line 3, characters 6-7:
           ^
 Warning 26 [unused-var]: unused variable "y".
 |}]
-[%%expect.type {|
-|}]
 
 let bar (x @ nonportable) =
   let f = foo x in
@@ -207,8 +195,6 @@ Line 3, characters 15-16:
 3 |   use_portable f
                    ^
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 let bar (x @ uncontended) =

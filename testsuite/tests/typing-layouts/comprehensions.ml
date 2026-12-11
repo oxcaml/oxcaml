@@ -30,8 +30,6 @@ Line 6, characters 46-47:
                                                   ^
 Warning 26 [unused-var]: unused variable "a".
 |}]
-[%%expect.type {|
-|}]
 
 let box_array x = [| Float_u.to_float a for a in x |]
 [%%expect.error {|
@@ -45,8 +43,6 @@ Line 1, characters 44-45:
 1 | let box_array x = [| Float_u.to_float a for a in x |]
                                                 ^
 Warning 26 [unused-var]: unused variable "a".
-|}]
-[%%expect.type {|
 |}]
 
 (* Although [list] takes an [any] parameter, list comprehensions require value
@@ -64,8 +60,6 @@ Line 1, characters 44-45:
                                                 ^
 Warning 26 [unused-var]: unused variable "a".
 |}]
-[%%expect.type {|
-|}]
 
 let box_list x = [ Float_u.to_float a for a in x ]
 [%%expect.error {|
@@ -79,6 +73,4 @@ Line 1, characters 42-43:
 1 | let box_list x = [ Float_u.to_float a for a in x ]
                                               ^
 Warning 26 [unused-var]: unused variable "a".
-|}]
-[%%expect.type {|
 |}]

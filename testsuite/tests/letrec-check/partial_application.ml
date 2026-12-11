@@ -15,8 +15,6 @@ Line 1, characters 12-16:
 1 | let rec x = f ~x;;
                 ^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Passing self after an omitted argument: allowed *)
@@ -32,8 +30,6 @@ Line 1, characters 12-21:
 1 | let rec x = f ~x ~z:0;;
                 ^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Calling self: allowed if the first argument is omitted *)

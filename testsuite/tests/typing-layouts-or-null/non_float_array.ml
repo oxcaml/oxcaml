@@ -92,5 +92,3 @@ let () =
             (array.get[addr indexed by int] xs 1)))
         0 (raise (makeblock 0 (getpredef Assert_failure!!) [0: "" 7 2])))))
 |}]
-[%%expect.type {|
-|}]

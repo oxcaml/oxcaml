@@ -34,5 +34,3 @@ Error: The value "x" has type
        but the expected method type was
        "'left 'right. < left : 'left; right : 'right > pair"
 |}]
-[%%expect.type {|
-|}]

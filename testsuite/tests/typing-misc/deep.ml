@@ -25,8 +25,6 @@ Error: Signature mismatch:
        The type "bool * string" is not compatible with the type "bool * int"
        Type "string" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 module T : sig
   val f : int -> (float * string option) list
@@ -50,8 +48,6 @@ Error: Signature mismatch:
        The type "int -> int" is not compatible with the type
          "int -> (float * string option) list"
        Type "int" is not compatible with type "(float * string option) list"
-|}]
-[%%expect.type {|
 |}]
 
 (* Alpha-equivalence *)
@@ -78,8 +74,6 @@ Error: Signature mismatch:
          "'a list * 'c list -> int"
        Type "'b option" is not compatible with type "'c list"
 |}]
-[%%expect.type {|
-|}]
 
 module T : sig
   type t = int * float
@@ -102,6 +96,4 @@ Error: Signature mismatch:
          type t = int * float
        The type "bool * float" is not equal to the type "int * float"
        Type "bool" is not equal to type "int"
-|}]
-[%%expect.type {|
 |}]

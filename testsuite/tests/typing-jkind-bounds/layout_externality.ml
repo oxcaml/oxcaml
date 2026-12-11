@@ -141,8 +141,6 @@ Error: This type "X.t" should be an instance of type "('a : any mod external_)"
        But the kind of X.t must be a subkind of any mod external_
          because of the definition of require_external at line 1, characters 0-46.
 |}]
-[%%expect.type {|
-|}]
 
 (* ...but a kind alias in a signature resolves to its manifest *)
 
@@ -285,8 +283,6 @@ Error: This type "np64" should be an instance of type "('a : any mod external_)"
        But the kind of np64 must be a subkind of any mod external_
          because of the definition of require_external at line 1, characters 0-46.
 |}]
-[%%expect.type {|
-|}]
 
 (* Products *)
 
@@ -320,8 +316,6 @@ Error: This type "vv" should be an instance of type "('a : any mod external_)"
          because of the definition of vv at line 2, characters 0-23.
        But the kind of vv must be a subkind of any mod external_
          because of the definition of require_external at line 1, characters 0-46.
-|}]
-[%%expect.type {|
 |}]
 
 type anp : any non_pointer
@@ -360,8 +354,6 @@ Error: This type "X.t" should be an instance of type "('a : any mod external_)"
          because of the definition of t at line 4, characters 4-26.
        But the kind of X.t must be a subkind of any mod external_
          because of the definition of require_external at line 1, characters 0-46.
-|}]
-[%%expect.type {|
 |}]
 
 (* We don't print [mod external_] implied by [non_pointer], nor [mod external64]

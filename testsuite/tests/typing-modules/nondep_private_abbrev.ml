@@ -131,8 +131,6 @@ Error: Signature mismatch:
          "[ `Bar of int | `Foo of 'a -> int ] as 'a"
        Types for tag "`Foo" are incompatible
 |}]
-[%%expect.type {|
-|}]
 
 (* nondep_type_decl + nondep_type_rec *)
 

@@ -28,8 +28,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of value mod global
          because of the definition of bad at line 1, characters 0-37.
 |}]
-[%%expect.type {|
-|}]
 
 type good : value mod global = t_value_mod_e
 [%%expect.type {|
@@ -45,8 +43,6 @@ Error: The kind of type "t_float64" is float64
          because of the definition of t_float64 at line 3, characters 0-24.
        But the kind of type "t_float64" must be a subkind of float64 mod global
          because of the definition of bad at line 1, characters 0-41.
-|}]
-[%%expect.type {|
 |}]
 
 type good : float64 mod global = t_float64_mod_e
@@ -65,8 +61,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of value mod many
          because of the definition of bad at line 1, characters 0-35.
 |}]
-[%%expect.type {|
-|}]
 
 type good : value mod many = t_value_mod_e
 [%%expect.type {|
@@ -82,8 +76,6 @@ Error: The kind of type "t_float64" is float64
          because of the definition of t_float64 at line 3, characters 0-24.
        But the kind of type "t_float64" must be a subkind of float64 mod many
          because of the definition of bad at line 1, characters 0-39.
-|}]
-[%%expect.type {|
 |}]
 
 type good : float64 mod many = t_float64_mod_e
@@ -102,8 +94,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of value mod aliased
          because of the definition of bad at line 1, characters 0-38.
 |}]
-[%%expect.type {|
-|}]
 
 type good : value mod aliased = t_value_mod_e
 [%%expect.type {|
@@ -120,8 +110,6 @@ Error: The kind of type "t_float64" is float64
        But the kind of type "t_float64" must be a subkind of
            float64 mod aliased
          because of the definition of bad at line 1, characters 0-42.
-|}]
-[%%expect.type {|
 |}]
 
 type good : float64 mod aliased = t_float64_mod_e
@@ -140,8 +128,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of value mod portable
          because of the definition of bad at line 1, characters 0-39.
 |}]
-[%%expect.type {|
-|}]
 
 type good : value mod portable = t_value_mod_e
 [%%expect.type {|
@@ -158,8 +144,6 @@ Error: The kind of type "t_float64" is float64
        But the kind of type "t_float64" must be a subkind of
            float64 mod portable
          because of the definition of bad at line 1, characters 0-43.
-|}]
-[%%expect.type {|
 |}]
 
 type good : float64 mod portable = t_float64_mod_e
@@ -178,8 +162,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of value mod contended
          because of the definition of bad at line 1, characters 0-40.
 |}]
-[%%expect.type {|
-|}]
 
 type good : value mod contended = t_value_mod_e
 [%%expect.type {|
@@ -196,8 +178,6 @@ Error: The kind of type "t_float64" is float64
        But the kind of type "t_float64" must be a subkind of
            float64 mod contended
          because of the definition of bad at line 1, characters 0-44.
-|}]
-[%%expect.type {|
 |}]
 
 type good : float64 mod contended = t_float64_mod_e
@@ -216,8 +196,6 @@ Error: The kind of type "t_value" is value
        But the kind of type "t_value" must be a subkind of value mod unyielding
          because of the definition of bad at line 1, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type good : value mod unyielding = t_value_mod_e
 [%%expect.type {|
@@ -235,8 +213,6 @@ Error: The kind of type "t_float64" is float64
            float64 mod unyielding
          because of the definition of bad at line 1, characters 0-45.
 |}]
-[%%expect.type {|
-|}]
 
 type good : float64 mod unyielding = t_float64_mod_e
 [%%expect.type {|
@@ -253,8 +229,6 @@ Error: The kind of type "t_value" is value
          because of the definition of t_value at line 1, characters 0-20.
        But the kind of type "t_value" must be a subkind of value mod external_
          because of the definition of bad at line 1, characters 0-40.
-|}]
-[%%expect.type {|
 |}]
 
 type good : value mod external_ = t_value_mod_e
@@ -298,8 +272,6 @@ Line 1, characters 15-25:
                    ^^^^^^^^^^
 Error: Unrecognized mode everything.
 |}]
-[%%expect.type {|
-|}]
 
 type t = { x : int @@ everything }
 
@@ -308,8 +280,6 @@ Line 1, characters 22-32:
 1 | type t = { x : int @@ everything }
                           ^^^^^^^^^^
 Error: Unrecognized modality everything.
-|}]
-[%%expect.type {|
 |}]
 
 (* Printing *)

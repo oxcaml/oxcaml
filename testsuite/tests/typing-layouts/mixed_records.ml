@@ -34,8 +34,6 @@ type t =
     b : float#;
   } [@@flatten_floats]
 
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type t = { a : float; b : float#; }
 |}];;
@@ -57,8 +55,6 @@ Line 1, characters 11-13:
                ^^
 Error: The type "t" has no unboxed version.
 Hint: Records with [@@flatten_floats] don't get unboxed versions.
-|}]
-[%%expect.type {|
 |}]
 
 (* A mismatch in [@@flatten_floats] is caught in the representation check*)
@@ -84,8 +80,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the second declaration uses a mixed representation where boxed floats are stored flat.
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type t = { a : float; b : float#; }
@@ -109,8 +103,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the first declaration uses a mixed representation where boxed floats are stored flat.
 |}]
-[%%expect.type {|
-|}]
 
 (* [@@flatten_floats] is rejected on records that don't mix [float] and
    [float#]. *)
@@ -122,8 +114,6 @@ Line 1, characters 0-43:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 type bad = { f : float# } [@@flatten_floats]
@@ -134,8 +124,6 @@ Line 1, characters 0-44:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 type bad = { a : float; b : float#; c : int } [@@flatten_floats]
@@ -146,8 +134,6 @@ Line 1, characters 0-64:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 type bad = A | B [@@flatten_floats]
@@ -158,8 +144,6 @@ Line 1, characters 0-35:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Regression test: [type_unboxed_default] must be [false] when
@@ -340,8 +324,6 @@ Error: Layout mismatch in final type declaration consistency check.
            chosen to have layout value.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t_float = 'a t_float64_id
@@ -392,8 +374,6 @@ Error: Signature mismatch:
          type t = { u : u; f : float#; }
        Their internal representations differ:
        the first declaration uses a mixed representation where boxed floats are stored flat.
-|}]
-[%%expect.type {|
 |}]
 
 (* There is a cap on the number of fields in the scannable prefix. *)
@@ -461,8 +441,6 @@ Line 1, characters 0-52:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 (* [@@flatten_floats] on all-float# record is an error *)
@@ -474,8 +452,6 @@ Line 1, characters 0-54:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 (* [@@flatten_floats] on non-float record is an error *)
@@ -487,8 +463,6 @@ Line 1, characters 0-51:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 (* [@@flatten_floats] on mixed record with non-float value fields is an error:
@@ -501,8 +475,6 @@ Line 1, characters 0-62:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;
 
 (* void accepted *)
@@ -531,6 +503,4 @@ Lines 1-5, characters 0-22:
 Error: The "[@@flatten_floats]" attribute is only allowed on records with one or more
        non-atomic "float" fields, one or more "float#" fields, and all other fields
        void.
-|}]
-[%%expect.type {|
 |}];;

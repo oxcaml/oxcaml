@@ -24,8 +24,6 @@ Error: The kind of type "t" is sync_data
        But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 (* Records: any non-atomic mutable field is not sync_data. *)
 type t : sync_data = { mutable x : int }
@@ -38,8 +36,6 @@ Error: The kind of type "t" is mutable_data
        But the kind of type "t" must be a subkind of sync_data
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : sync_data =
   { mutable x : int; mutable y : int [@atomic] }
@@ -51,8 +47,6 @@ Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of sync_data
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 (* Two offending fields: identical subjects merge, distinct ones do not. *)
@@ -67,8 +61,6 @@ Error: The kind of type "t" is sync_data
        But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : immutable_data = { mutable x : int [@atomic]; mutable y : int }
 [%%expect.error {|
@@ -80,8 +72,6 @@ Error: The kind of type "t" is mutable_data
        But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : immutable_data = { mutable x : int; mutable y : int }
 [%%expect.error {|
@@ -92,8 +82,6 @@ Error: The kind of type "t" is mutable_data
          because it's a boxed record type.
        But the kind of type "t" must be a subkind of immutable_data
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]
 
 (* Variants: atomic record payloads are sync_data. *)
@@ -113,8 +101,6 @@ Error: The kind of type "t" is mutable_data
        But the kind of type "t" must be a subkind of sync_data
          because of the annotation on the declaration of the type t.
 |}]
-[%%expect.type {|
-|}]
 
 type t : sync_data =
   A of { mutable x : int; mutable y : int [@atomic] }
@@ -126,6 +112,4 @@ Error: The kind of type "t" is mutable_data
          because it's a boxed variant type.
        But the kind of type "t" must be a subkind of sync_data
          because of the annotation on the declaration of the type t.
-|}]
-[%%expect.type {|
 |}]

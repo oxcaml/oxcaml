@@ -198,8 +198,6 @@ Line 2, characters 46-47:
 Error: This expression has type "showable"
        It has no method "to_string"
 |}]
-[%%expect.type {|
-|}]
 
 (* Kind constraints propagate through the result before typing [Box x]. *)
 
@@ -277,8 +275,6 @@ Error: The constant "1" has type "int" but an expression was expected of type
        This instance of "int" is ambiguous:
        it would escape the scope of its equation
 |}]
-[%%expect.type {|
-|}]
 
 (* A phantom alias exported by an abstract functor can discard the existential
    parameter of an argument. A result that depends on it must still be rejected. *)
@@ -326,8 +322,6 @@ Error: The value "col" has type "$a Field.t"
        The type constructor "$a" would escape its scope
        Hint: "$a" is an existential type bound by the constructor "T".
 |}]
-[%%expect.type {|
-|}]
 
 module Escape (M : Map) = struct
   module Field = struct
@@ -347,8 +341,6 @@ Error: The value "col" has type "$a Field.t"
        but an expression was expected of type "'a Field.t"
        The type constructor "$a" would escape its scope
        Hint: "$a" is an existential type bound by the constructor "T".
-|}]
-[%%expect.type {|
 |}]
 
 let fold : init:'a -> f:('a -> 'a) -> 'a = fun ~init ~f -> f init
@@ -380,8 +372,6 @@ Error: The value "f" has type "int -> int" but an expression was expected of typ
        But the kind of int -> int must be a subkind of
            any mod portable contended
          because of the definition of portable at line 2, characters 4-12.
-|}]
-[%%expect.type {|
 |}]
 
 

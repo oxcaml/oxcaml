@@ -42,8 +42,6 @@ Error: The type constraints are not consistent.
        Type "'b @ unique -> 'c -> 'd -> 'e" is not compatible with type
          "'b @ unique -> ('c -> ('d -> 'e) @ once unique) @ once unique"
 |}]
-[%%expect.type {|
-|}]
 
 type distinct_sarg = unit constraint int @ unique -> int = int -> int
 [%%expect.error {|
@@ -53,8 +51,6 @@ Line 1, characters 37-69:
 Error: The type constraints are not consistent.
        Type "int @ unique -> int" is not compatible with type "int -> int"
 |}]
-[%%expect.type {|
-|}]
 type distinct_sret = unit constraint int -> int @ unique = int -> int
 [%%expect.error {|
 Line 1, characters 37-69:
@@ -62,8 +58,6 @@ Line 1, characters 37-69:
                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type constraints are not consistent.
        Type "int -> int @ unique" is not compatible with type "int -> int"
-|}]
-[%%expect.type {|
 |}]
 type distinct_sarg_sret = unit constraint int @ unique -> int = int @ unique -> int @ unique
 [%%expect.error {|
@@ -73,6 +67,4 @@ Line 1, characters 42-92:
 Error: The type constraints are not consistent.
        Type "int @ unique -> int" is not compatible with type
          "int @ unique -> int @ unique"
-|}]
-[%%expect.type {|
 |}]

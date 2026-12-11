@@ -35,8 +35,6 @@ Error: The value "print_newline" has type "unit -> unit"
        but an expression was expected of type "unit"
        because it is in the left-hand side of a sequence
        Hint: Did you forget to provide "()" as argument?
-|}]
-[%%expect.type {|
 |}];;
 
 let x = read_int in   (* missing unit argument *)
@@ -49,8 +47,6 @@ Line 2, characters 10-11:
 Error: The value "x" has type "unit -> int"
        but an expression was expected of type "int"
        Hint: Did you forget to provide "()" as argument?
-|}]
-[%%expect.type {|
 |}];;
 
 let g f =
@@ -64,8 +60,6 @@ Line 3, characters 6-7:
 Error: The constant "3" has type "int" but an expression was expected of type
          "unit -> 'a"
        Hint: Did you forget to wrap the expression using "fun () ->"?
-|}]
-[%%expect.type {|
 |}];;
 
 let g f =
@@ -79,6 +73,4 @@ Line 3, characters 6-7:
 Error: The value "f" has type "unit -> 'a" but an expression was expected of type
          "int"
        Hint: Did you forget to provide "()" as argument?
-|}]
-[%%expect.type {|
 |}]

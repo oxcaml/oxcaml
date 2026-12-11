@@ -110,8 +110,6 @@ Error: The universal type variable 'a was declared to have kind k separable.
        But it was inferred to have kind k non_float
          because of the definition of a at line 3, characters 2-28.
 |}]
-[%%expect.type {|
-|}]
 
 (* Substitution *)
 module type S_float64 = S with kind_ k = float64
@@ -280,8 +278,6 @@ module type S =
 kind_ k''
 kind_ k2 = k'' mod separable
 kind_ k3 = k2 mod non_null
-[%%expect.error {|
-|}]
 [%%expect.type {|
 kind_ k''
 kind_ k2 = k'' separable
@@ -324,8 +320,6 @@ Lines 1-5, characters 0-3:
 Error: The kind "M.k" is cyclic:
          "M.k" = "M.k separable"
 |}]
-[%%expect.type {|
-|}]
 
 module rec M : sig
   kind_ k = M.k separable mod global
@@ -342,6 +336,4 @@ Lines 1-5, characters 0-3:
 Error: The kind "M.k" is cyclic:
          "M.k" = "M.k separable mod global",
          "M.k separable mod global" contains "M.k"
-|}]
-[%%expect.type {|
 |}]

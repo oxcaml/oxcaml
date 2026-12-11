@@ -62,8 +62,6 @@ Line 1, characters 8-9:
 1 | let rec k =
             ^
 Warning 26 [unused-var]: unused variable "k".
-|}]
-[%%expect.type {|
 |}];;
 
 (* The locally abstract type lets us check the module's type

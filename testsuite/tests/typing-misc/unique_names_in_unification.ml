@@ -19,8 +19,6 @@ Error: The value "x" has type "t/2" but an expression was expected of type "t/1"
        Line 1, characters 0-10:
          Definition of type "t/2"
 |}]
-[%%expect.type {|
-|}]
 
 module M = struct type t = B end
 let y = M.B
@@ -41,8 +39,6 @@ Error: The value "y" has type "M/2.t" but an expression was expected of type
          Definition of module "M/1"
        Line 1, characters 0-32:
          Definition of module "M/2"
-|}]
-[%%expect.type {|
 |}]
 
 type t = D
@@ -72,8 +68,6 @@ Line 2, characters 4-5:
         ^
   The value "x" has no valid type if "t/2" is shadowed.
 |}]
-[%%expect.type {|
-|}]
 
 type ttt
 type ttt = A of ttt | B of uuu
@@ -93,6 +87,4 @@ Error: The value "y" has type "ttt/2" but an expression was expected of type
          Definition of type "ttt/1"
        Line 2, characters 0-30:
          Definition of type "ttt/2"
-|}]
-[%%expect.type {|
 |}]

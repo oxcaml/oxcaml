@@ -31,8 +31,6 @@ Line 2, characters 13-32:
                  ^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
     let* a = Some "hello"
@@ -43,8 +41,6 @@ Line 3, characters 13-32:
 3 |     and* b = ("hello" : @ local) in
                  ^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* Bindings are avialable as legacy *)
@@ -61,8 +57,6 @@ Error: This value is "nonportable"
          which is "nonportable".
        However, the highlighted expression is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
     let* a = Some (fun x -> x)
@@ -76,8 +70,6 @@ Error: This value is "nonportable"
          because it is an element of the tuple at line 2, characters 4-8
          which is "nonportable".
        However, the highlighted expression is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]
 
 (* Body required to be legacy *)
@@ -93,8 +85,6 @@ Line 4, characters 8-27:
             ^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* The whole letop is available as legacy *)
 let foo () =
@@ -109,6 +99,4 @@ Lines 2-5, characters 17-5:
 4 |         fun x -> x
 5 |     )
 Error: This value is "nonportable" but is expected to be "portable".
-|}]
-[%%expect.type {|
 |}]

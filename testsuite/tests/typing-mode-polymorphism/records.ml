@@ -54,8 +54,6 @@ Line 6, characters 15-16:
                    ^
 Error: This value is "local" but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 (* mutable fields are not polymorphic *)
 let foo () =
@@ -77,8 +75,6 @@ Line 5, characters 6-14:
 5 |   let yaliased = alloc z in
           ^^^^^^^^
 Warning 26 [unused-var]: unused variable "yaliased".
-|}]
-[%%expect.type {|
 |}]
 
 type 'a myrecord = { j : 'a }
@@ -106,8 +102,6 @@ Error: This value is "aliased"
          which is "aliased".
        However, the highlighted expression is expected to be "unique".
 |}]
-[%%expect.type {|
-|}]
 
 let foo () =
   use_portable (alloc (fun () -> ()))
@@ -117,8 +111,6 @@ Line 2, characters 15-37:
                    ^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (x @ local) = alloc x
 [%%expect.error {|
@@ -127,8 +119,6 @@ Line 1, characters 28-29:
                                 ^
 Error: This value is "local" to the parent region but is expected to be "global".
 |}]
-[%%expect.type {|
-|}]
 
 let foo (x @ once) = alloc x
 [%%expect.error {|
@@ -136,8 +126,6 @@ Line 1, characters 27-28:
 1 | let foo (x @ once) = alloc x
                                ^
 Error: This value is "once" but is expected to be "many".
-|}]
-[%%expect.type {|
 |}]
 
 let foo (x @ contended) = alloc x

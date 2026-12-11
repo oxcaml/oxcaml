@@ -31,8 +31,6 @@ Line 2, characters 15-16:
                    ^
 
 |}]
-[%%expect.type {|
-|}]
 
 let aliased_locs (t @ unique) =
   [%atomic.loc t.contents], [%atomic.loc t.contents]
@@ -85,8 +83,6 @@ Line 2, characters 15-16:
                    ^
 
 |}]
-[%%expect.type {|
-|}]
 
 (* Test for forbidding non-legacy comonadic modalities in [%atomic.loc] *)
 
@@ -104,8 +100,6 @@ Line 1, characters 34-58:
                                       ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modalities are not allowed on fields given to "[%atomic.loc]" (here, "contents")
 |}]
-[%%expect.type {|
-|}]
 
 (* This is allowed... *)
 type 'a local_atomic = { mutable contents : 'a @@ local [@atomic] }
@@ -120,8 +114,6 @@ Line 1, characters 31-55:
 1 | let foo (t : _ local_atomic) = [%atomic.loc t.contents]
                                    ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modalities are not allowed on fields given to "[%atomic.loc]" (here, "contents")
-|}]
-[%%expect.type {|
 |}]
 
 (* Test for forbidding non-legacy monadic modalities in [%atomic.loc] *)
@@ -140,8 +132,6 @@ Line 1, characters 33-57:
                                      ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modalities are not allowed on fields given to "[%atomic.loc]" (here, "contents")
 |}]
-[%%expect.type {|
-|}]
 
 (* This is allowed... *)
 type 'a contended_atomic = { mutable contents : 'a @@ contended [@atomic] }
@@ -156,6 +146,4 @@ Line 1, characters 35-59:
 1 | let foo (t : _ contended_atomic) = [%atomic.loc t.contents]
                                        ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Modalities are not allowed on fields given to "[%atomic.loc]" (here, "contents")
-|}]
-[%%expect.type {|
 |}]

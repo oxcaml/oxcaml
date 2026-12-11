@@ -17,8 +17,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed records are not mod dynamic
        - mutable fields are not mod dynamic
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = { mutable x : int; y : int }
 [%%expect.error {|
@@ -32,8 +30,6 @@ Error: This type definition does not satisfy its kind annotation
        - mutable fields are not mod dynamic
        - int is not mod dynamic
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = { x : int }
 [%%expect.error {|
@@ -45,8 +41,6 @@ Error: This type definition does not satisfy its kind annotation
        because
        - boxed records are not mod dynamic
        - int is not mod dynamic
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod dynamic = #{ x : int }
@@ -60,8 +54,6 @@ Error: This type definition does not satisfy its kind annotation
        - unboxed records are not mod dynamic
        - int is not mod dynamic
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = A of int
 [%%expect.error {|
@@ -73,8 +65,6 @@ Error: This type definition does not satisfy its kind annotation
        because
        - boxed variants are not mod dynamic
        - int is not mod dynamic
-|}]
-[%%expect.type {|
 |}]
 
 type t : value mod dynamic = A of { x : int }
@@ -88,8 +78,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed variants are not mod dynamic
        - int is not mod dynamic
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = A of { mutable x : int }
 [%%expect.error {|
@@ -102,8 +90,6 @@ Error: This type definition does not satisfy its kind annotation
        - boxed variants are not mod dynamic
        - mutable fields are not mod dynamic
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod contended = { mutable x : int; y : int }
 [%%expect.error {|
@@ -113,8 +99,6 @@ Line 1, characters 0-59:
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because mutable fields are not mod contended.
-|}]
-[%%expect.type {|
 |}]
 
 (* Each base value has its own wording; these all pick [immediate]. *)
@@ -130,8 +114,6 @@ Error: This type definition does not satisfy its kind annotation
        - unboxed records are not mod dynamic
        - int is not mod dynamic
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = A of int [@@unboxed]
 [%%expect.error {|
@@ -144,8 +126,6 @@ Error: This type definition does not satisfy its kind annotation
        - unboxed variants are not mod dynamic
        - int is not mod dynamic
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod dynamic = A | B
 [%%expect.error {|
@@ -155,8 +135,6 @@ Line 1, characters 0-34:
 Error: This type definition does not satisfy its kind annotation
          value mod dynamic,
        because enumeration variants are not mod dynamic.
-|}]
-[%%expect.type {|
 |}]
 
 type void_t : void
@@ -188,8 +166,6 @@ Error: The kind of type "int * int" is immutable_data
        But the kind of type "int * int" must be a subkind of value mod dynamic
          because of the definition of t at line 1, characters 0-38.
 |}]
-[%%expect.type {|
-|}]
 
 type t : value mod contended = int ref
 [%%expect.error {|
@@ -199,8 +175,6 @@ Line 1, characters 0-38:
 Error: The kind of type "int ref" is mutable_data.
        But the kind of type "int ref" must be a subkind of value mod contended
          because of the definition of t at line 1, characters 0-38.
-|}]
-[%%expect.type {|
 |}]
 
 (* A with-bounds annotation takes the ikind route. *)
@@ -212,6 +186,4 @@ Line 1, characters 0-43:
 Error: This type definition does not satisfy its kind annotation
          immutable_data with 'a,
        because ref is not mod immutable.
-|}]
-[%%expect.type {|
 |}]

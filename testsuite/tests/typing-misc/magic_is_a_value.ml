@@ -19,5 +19,3 @@ Error: The type of this expression, "'_a -> '_a",
        contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
 |}]
-[%%expect.type {|
-|}]

@@ -51,8 +51,6 @@ Error: This type "t_maybesep" should be an instance of type
        But the layout of t_maybesep must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type succeeds = t_sep accepts_sep
 type succeeds = t_nonfloat accepts_sep
@@ -75,8 +73,6 @@ Error: This type "t_maybesep" should be an instance of type
        But the layout of t_maybesep must be a sublayout of any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
 |}]
-[%%expect.type {|
-|}]
 
 type fails = t_sep accepts_nonfloat
 [%%expect.error {|
@@ -88,8 +84,6 @@ Error: This type "t_sep" should be an instance of type "('a : any non_float)"
          because of the definition of t_sep at line 2, characters 0-30.
        But the layout of t_sep must be a sublayout of any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
-|}]
-[%%expect.type {|
 |}]
 
 type succeeds = t_nonfloat accepts_nonfloat
@@ -121,8 +115,6 @@ Error: This type "t_von" should be an instance of type "('a : any separable)"
        But the layout of t_von must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type fails = t_von accepts_nonfloat
 
@@ -135,8 +127,6 @@ Error: This type "t_von" should be an instance of type "('a : any non_float)"
          because of the definition of t_von at line 1, characters 0-26.
        But the layout of t_von must be a sublayout of any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
-|}]
-[%%expect.type {|
 |}]
 
 (* [value] is separable *)
@@ -163,8 +153,6 @@ Error: This type "t_val" should be an instance of type "('a : any non_float)"
        But the layout of t_val must be a sublayout of any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
 |}]
-[%%expect.type {|
-|}]
 
 (* [any] is maybe-separable *)
 type t_any : any
@@ -188,8 +176,6 @@ Error: This type "t_any" should be an instance of type "('a : any separable)"
        But the layout of t_any must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type fails = t_any accepts_nonfloat
 
@@ -202,8 +188,6 @@ Error: This type "t_any" should be an instance of type "('a : any non_float)"
          because of the definition of t_any at line 1, characters 0-16.
        But the layout of t_any must be a sublayout of any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
-|}]
-[%%expect.type {|
 |}]
 
 (* [any_separable] is separable *)
@@ -227,8 +211,6 @@ Error: This type "t_ann" should be an instance of type "('a : any non_float)"
          because of the definition of t_ann at line 1, characters 0-30.
        But the layout of t_ann must be a sublayout of any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
-|}]
-[%%expect.type {|
 |}]
 
 (* Testing additional non-float jkinds *)
@@ -407,8 +389,6 @@ Error: This type "float" should be an instance of type "('a : any non_float)"
        But the layout of float must be a sublayout of any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
 |}]
-[%%expect.type {|
-|}]
 
 type succeeds = float accepts_sep
 [%%expect.type {|
@@ -530,8 +510,6 @@ Error: This type "t_val or_null" should be an instance of type
        But the layout of t_val or_null must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 type fails = t_b64 or_null accepts_maybesep
 
@@ -545,8 +523,6 @@ Error: This type "t_b64" should be an instance of type
          because of the definition of t_b64 at line 1, characters 0-19.
        But the layout of t_b64 must be a value layout
          because the type argument of or_null has layout value.
-|}]
-[%%expect.type {|
 |}]
 
 type t_maybesep_val : value_or_null mod non_null
@@ -589,8 +565,6 @@ Error: This type "float or_null" should be an instance of type
        But the layout of float or_null must be a sublayout of any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
 |}]
-[%%expect.type {|
-|}]
 
 (* Separability and arrays: *)
 
@@ -608,8 +582,6 @@ Error: This type "t_maybesep_val" should be an instance of type
          because of the definition of t_maybesep_val at line 1, characters 0-48.
        But the layout of t_maybesep_val must be a sublayout of any separable
          because it's the type argument to the array type.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : value mod separable) succeeds = 'a array
@@ -646,8 +618,6 @@ Error: This type "float or_null" should be an instance of type
          because it is the primitive type or_null.
        But the layout of float or_null must be a sublayout of any separable
          because it's the type argument to the array type.
-|}]
-[%%expect.type {|
 |}]
 
 (* Arrays accept non-float [or_null] values. *)
@@ -727,8 +697,6 @@ Error: The layout of type "a" is value_maybe_separable
          because it is an unboxed record.
        But the layout of type "a" must be a sublayout of value
          because of the annotation on the declaration of the type a.
-|}]
-[%%expect.type {|
 |}]
 
 type a : value_or_null mod non_null = #{ a : t_maybesep_val }
@@ -840,8 +808,6 @@ Error: This type "float Or_null_reexport.t" = "float or_null"
            any non_float
          because of the definition of accepts_nonfloat at line 3, characters 0-46.
 |}]
-[%%expect.type {|
-|}]
 
 type fails = float Or_null_reexport.t accepts_sep
 
@@ -856,8 +822,6 @@ Error: This type "float Or_null_reexport.t" = "float or_null"
        But the layout of float Or_null_reexport.t must be a sublayout of
            any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
-|}]
-[%%expect.type {|
 |}]
 
 (* Peeking through unboxed types *)
@@ -889,8 +853,6 @@ Error: This type "float unbx or_null" should be an instance of type
        But the layout of float unbx or_null must be a sublayout of
            any separable
          because of the definition of accepts_sep at line 2, characters 0-41.
-|}]
-[%%expect.type {|
 |}]
 
 (* [@@layout_poly] respects separability. *)
@@ -924,8 +886,6 @@ Error: The constant "5." has type "float" but an expression was expected of type
          representable at call sites).
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* Module inclusion tests with or_null and separability *)
@@ -975,8 +935,6 @@ Error: Signature mismatch:
        But the layout of the first must be a sublayout of
            value_or_null non_float
          because of the definition of t at line 2, characters 2-65.
-|}]
-[%%expect.type {|
 |}]
 
 module M4 : S = struct
@@ -1033,8 +991,6 @@ Error: Signature mismatch:
          because it is the primitive type or_null.
        But the layout of the first must be a sublayout of value_maybe_null
          because of the definition of t at line 2, characters 2-38.
-|}]
-[%%expect.type {|
 |}]
 
 (* Separability and [@@unboxed] existential types. *)

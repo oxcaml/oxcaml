@@ -13,8 +13,6 @@ Line 2, characters 28-33:
 Error: Unbound value "facto"
 Hint: If this is a recursive definition,
 you should add the "rec" keyword on line 1
-|}]
-[%%expect.type {|
 |}];;
 
 let x = 3 in
@@ -38,8 +36,6 @@ Line 2, characters 4-5:
 2 | let f x = f x in
         ^
 Warning 26 [unused-var]: unused variable "f".
-|}]
-[%%expect.type {|
 |}];;
 
 let f x = if x < 0 then x else h (x-1)
@@ -53,8 +49,6 @@ Line 1, characters 31-32:
 Error: Unbound value "h"
 Hint: If this is a recursive definition,
 you should add the "rec" keyword on line 1
-|}]
-[%%expect.type {|
 |}];;
 
 let value1 = 3 in
@@ -77,8 +71,6 @@ Line 2, characters 4-10:
 2 | let value2 = value2 (* typo: should be value1 *) + 1 in
         ^^^^^^
 Warning 26 [unused-var]: unused variable "value2".
-|}]
-[%%expect.type {|
 |}];;
 
 let foobar1 () = () in
@@ -103,6 +95,4 @@ Line 2, characters 4-11:
 2 | let foobar2 () = foobar2 () (* typo? or missing "rec"? *) in
         ^^^^^^^
 Warning 26 [unused-var]: unused variable "foobar2".
-|}]
-[%%expect.type {|
 |}];;

@@ -120,5 +120,3 @@ Error: The kind of type "F(Int_abstract).t" is immediate with Int_abstract.u
            value mod portable
          because of the definition of t at line 1, characters 0-47.
 |}]
-[%%expect.type {|
-|}]

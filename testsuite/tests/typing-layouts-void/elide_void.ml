@@ -48,8 +48,6 @@ Line 3, characters 10-13:
               ^^^
 Error: Unbound value "hyp"
 |}]
-[%%expect.type {|
-|}]
 
 (* Without the attribute, the void argument counts. *)
 external id_no_attr : w -> int -> int = "%identity"
@@ -69,8 +67,6 @@ Line 1, characters 27-51:
                                ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: An external must have at least one non-elided argument.
 |}]
-[%%expect.type {|
-|}]
 
 (* Non-void arguments *)
 
@@ -80,8 +76,6 @@ Line 1, characters 25-35:
 1 | external on_int : (int [@elide_void]) -> int -> int = "elide_stub"
                              ^^^^^^^^^^
 Error: Only external arguments of layout void can be marked "[@elide_void]".
-|}]
-[%%expect.type {|
 |}]
 
 (* We could try to be more permissive here, but it is not necessary for our
@@ -94,8 +88,6 @@ Line 1, characters 39-49:
                                            ^^^^^^^^^^
 Error: Only external arguments of layout void can be marked "[@elide_void]".
 |}]
-[%%expect.type {|
-|}]
 
 external on_result : int -> (w [@elide_void])
   = "elide_bytecode" "elide_native"
@@ -104,8 +96,6 @@ Line 1, characters 33-43:
 1 | external on_result : int -> (w [@elide_void])
                                      ^^^^^^^^^^
 Error: "[@elide_void]" is not allowed in return position.
-|}]
-[%%expect.type {|
 |}]
 
 (* Misplaced *)
@@ -130,8 +120,6 @@ Line 1, characters 30-31:
                                   ^
 Error: The constant "2" has type "int" but an expression was expected of type "w"
 |}]
-[%%expect.type {|
-|}]
 
 let omitted_label : int = lab ~a:1 2
 [%%expect.error {|
@@ -142,8 +130,6 @@ Error: This expression has type "w:w -> int"
        but an expression was expected of type "int"
 Hint: This function application is partial, maybe some arguments are missing.
 |}]
-[%%expect.type {|
-|}]
 
 let wrong : int = add_mid 1 #() 2
 [%%expect.error {|
@@ -152,8 +138,6 @@ Line 1, characters 28-31:
                                 ^^^
 Error: This expression has type "unit#" but an expression was expected of type
          "w"
-|}]
-[%%expect.type {|
 |}]
 
 (* Only the retained argument matters for the value restriction. *)
@@ -169,8 +153,6 @@ Line 4, characters 4-8:
 Error: The type of this expression, "'_weak1 list ref",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}]
 
 (* The second runtime operand, not the second source argument, is in tail
@@ -193,8 +175,6 @@ Line 3, characters 26-27:
 Error: This value is "local"
        but is expected to be "local" to the parent region or "global"
          because it is an argument in a tail call.
-|}]
-[%%expect.type {|
 |}]
 
 (* A witness between the operands is not in tail position. *)
@@ -227,8 +207,6 @@ Line 1, characters 43-44:
 1 | let global_bad (x : w @ local) = add_mid 1 x 2
                                                ^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]
 
 (* Inclusion *)
@@ -272,8 +250,6 @@ Error: Signature mismatch:
            "elide_native"
        The two primitives elide different arguments
 |}]
-[%%expect.type {|
-|}]
 
 module Different_elided_arg : sig
   external f : (w [@elide_void]) -> w -> int -> int
@@ -306,6 +282,4 @@ Error: Signature mismatch:
          external f : (w [@elide_void]) -> w -> int -> int = "elide_bytecode"
            "elide_native"
        The two primitives elide different arguments
-|}]
-[%%expect.type {|
 |}]

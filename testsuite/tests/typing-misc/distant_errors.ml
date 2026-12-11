@@ -33,5 +33,3 @@ Error: Signature mismatch:
          type (_, _) t
        They have different arities.
 |}]
-[%%expect.type {|
-|}]

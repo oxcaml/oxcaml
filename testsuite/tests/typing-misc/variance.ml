@@ -39,8 +39,6 @@ Error: The type of this expression, "(('_a -> unit) -> unit) list",
        contains the non-generalizable type variable(s): "'_a".
        (see manual section 6.1.2)
 |}]
-[%%expect.type {|
-|}]
 
 type 'a u = U of (('a -> unit) -> unit);;
 let ul = !(ref ([] : 'a u list));;
@@ -68,8 +66,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
 |}]
-[%%expect.type {|
-|}]
 
 
 type +'a error_pn = 'a p n;;
@@ -81,8 +77,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be covariant,
        but it is contravariant.
 |}]
-[%%expect.type {|
-|}]
 
 type -'a error_pp = 'a p p;;
 [%%expect.error {|
@@ -92,8 +86,6 @@ Line 1, characters 0-26:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is covariant.
-|}]
-[%%expect.type {|
 |}]
 
 type -'a error_nn = 'a n n;;
@@ -105,8 +97,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be contravariant,
        but it is covariant.
 |}]
-[%%expect.type {|
-|}]
 
 type !'a inj_in = 'a i n
 [%%expect.error {|
@@ -117,8 +107,6 @@ Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
 |}]
-[%%expect.type {|
-|}]
 
 type !'a inj_in = 'a n i
 [%%expect.error {|
@@ -128,8 +116,6 @@ Line 1, characters 0-24:
 Error: In this definition, expected parameter variances are not satisfied.
        The 1st type parameter was expected to be injective,
        but it is noninjective.
-|}]
-[%%expect.type {|
 |}]
 
 module Make_covariant(M: sig type 'a t end): sig
@@ -153,8 +139,6 @@ Line 9, characters 22-36:
 9 | module Positive_ref = Make_covariant(struct type 'a t = 'a ref end)
                           ^^^^^^^^^^^^^^
 Error: Unbound module "Make_covariant"
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -235,8 +219,6 @@ Line 23, characters 5-11:
           ^^^^^^
 Error: Unbound module "Coerce"
 |}]
-[%%expect.type {|
-|}]
 
 type 'a priv = private int
 
@@ -276,6 +258,4 @@ Line 12, characters 56-59:
 12 | let cast x = x |> Bad.inj |> (fun x -> (x :> _ M.t)) |> Bad.prj;;
                                                              ^^^
 Error: Unbound module "Bad"
-|}]
-[%%expect.type {|
 |}]

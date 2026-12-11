@@ -92,8 +92,6 @@ let () =
 [%%expect.output {|
 Right value K.x
 |}]
-[%%expect.type {|
-|}]
 
 module Exterior = struct
   module Gadt = struct
@@ -198,8 +196,6 @@ Line 2, characters 27-30:
                                ^^^
 Error: Unbound constructor "Sep"
 |}]
-[%%expect.type {|
-|}]
 let test_separation_2 = function
   | S.(Ex(a,b)), Ex(c,d) -> ();;
 [%%expect.error {|
@@ -208,8 +204,6 @@ Line 2, characters 17-19:
                      ^^
 Error: Unbound constructor "Ex"
 |}]
-[%%expect.type {|
-|}]
 let test_separation_3 = function
   | S.(Sep) -> s;;
 [%%expect.error {|
@@ -217,8 +211,6 @@ Line 2, characters 15-16:
 2 |   | S.(Sep) -> s;;
                    ^
 Error: Unbound value "s"
-|}]
-[%%expect.type {|
 |}]
 
 (* Testing interaction of local open in pattern and backtracking *)

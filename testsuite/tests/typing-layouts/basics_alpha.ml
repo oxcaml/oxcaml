@@ -82,8 +82,6 @@ Error: The type constraints are not consistent.
        But the layout of t must be representable
          because it instantiates an unannotated type parameter of s.
 |}]
-[%%expect.type {|
-|}]
 
 module type S1 = sig
   type t : any
@@ -102,8 +100,6 @@ Error: The type constraints are not consistent.
        But the layout of t must be representable
          because it instantiates an unannotated type parameter of s.
 |}]
-[%%expect.type {|
-|}]
 
 let f1 () : t_any = assert false;;
 [%%expect.error {|
@@ -116,8 +112,6 @@ Error: This expression has type "t_any" but an expression was expected of type
          because of the definition of t_any at line 1, characters 0-18.
        But the layout of t_any must be representable
          because we must know concretely how to return a function result.
-|}]
-[%%expect.type {|
 |}];;
 
 let f1 (x : t_any) = ();;
@@ -132,8 +126,6 @@ Error: This pattern matches values of type "t_any"
          because of the definition of t_any at line 1, characters 0-18.
        But the layout of t_any must be representable
          because we must know concretely how to pass a function argument.
-|}]
-[%%expect.type {|
 |}];;
 
 (*****************************************************)
@@ -251,8 +243,6 @@ Error: This type "string" should be an instance of type "('a : immediate)"
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 let id_for_imms (x : 'a imm_id) = x
@@ -280,8 +270,6 @@ Error: This constant has type "string" but an expression was expected of type
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 (************************************)
 (* Test 4: parameters and recursion *)
@@ -300,8 +288,6 @@ Error: This type "string" should be an instance of type "('a : immediate)"
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 type s4 = string t4
@@ -319,8 +305,6 @@ Error: This type "string" should be an instance of type "('a : immediate)"
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 type s4 = int t4
@@ -357,8 +341,6 @@ Error:
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : any) t4 = 'a
@@ -418,8 +400,6 @@ Error: This type "int" should be an instance of type "('a : void)"
        But the layout of int must be a sublayout of void
          because of the definition of void5 at line 1, characters 0-71.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 let h5' (x : int) = Void5 x
@@ -434,8 +414,6 @@ Error: The value "x" has type "int" but an expression was expected of type
        But the layout of int must be a sublayout of void
          because of the definition of void5 at line 1, characters 0-71.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 (* disallowed - tries to return void *)
@@ -474,8 +452,6 @@ Error: This definition has type "'b -> unit" which is less general than
        But the layout of 'a must be a sublayout of value non_pointer
          because of the definition of t6_imm at line 1, characters 0-42.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 let o6 = object
@@ -493,8 +469,6 @@ Error: This method has type "'b -> unit" which is less general than
        But the layout of 'a must be a sublayout of value non_pointer
          because of the definition of t6_imm at line 1, characters 0-42.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 (* CR layouts v1.5: add more tests here once you can annotate these types with
@@ -541,8 +515,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of "t_void" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 module M8_2 = struct
@@ -560,8 +532,6 @@ Line 8, characters 16-21:
 8 |     | `Bar v -> { v }
                     ^^^^^
 Error: This expression should not be a record, the expected type is "result"
-|}]
-[%%expect.type {|
 |}];;
 
 module M8_3 = struct
@@ -578,8 +548,6 @@ Error: This type "t_void" should be an instance of type "('a : value)"
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because of the definition of t at line 2, characters 2-42.
-|}]
-[%%expect.type {|
 |}];;
 
 module M8_4 = struct
@@ -596,8 +564,6 @@ Error: The type constraints are not consistent.
        But the layout of void_unboxed_record must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
-|}]
-[%%expect.type {|
 |}];;
 
 module type S8_5 = sig
@@ -612,8 +578,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of "t_void" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}]
 
 (***************************************)
@@ -676,8 +640,6 @@ Error: This type "t_void" should be an instance of type "('a : value)"
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because of the definition of t at line 2, characters 2-24.
-|}]
-[%%expect.type {|
 |}];;
 
 module M9_6 = struct
@@ -750,8 +712,6 @@ Error: Signature mismatch:
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* This hits the second linktype in moregen (requires expansion to see it's a
@@ -797,8 +757,6 @@ Error: Signature mismatch:
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
-[%%expect.type {|
-|}]
 
 (**************************************************************)
 (* Test 11: objects are values and methods take/return values *)
@@ -818,8 +776,6 @@ Error: Object types must have layout value.
        But the layout of the type of this expression must be a value layout
          because it's the type of an object.
 |}]
-[%%expect.type {|
-|}]
 
 module M11_2 = struct
   let foo x = VV (x # getvoid)
@@ -834,8 +790,6 @@ Error: The method call "x#getvoid" has type "('a : value)"
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 module M11_3 = struct
@@ -863,8 +817,6 @@ Error: Object field types must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of "t_void" must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 module M11_5 = struct
@@ -880,8 +832,6 @@ Error:
          because of the annotation on 'a in the declaration of the type s.
        But the layout of 'a s must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 module M11_6 = struct
@@ -897,8 +847,6 @@ Error: The type constraints are not consistent.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 (*******************************************************************)
@@ -923,8 +871,6 @@ Line 3, characters 11-12:
 3 |     let VV v = v in
                ^
 Warning 26 [unused-var]: unused variable "v".
-|}]
-[%%expect.type {|
 |}];;
 
 (* Hits the Cfk_concrete case of Pcf_val *)
@@ -943,8 +889,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of bar must be a value layout
          because it's the type of a class field.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Hits the Cfk_virtual case of Pcf_val *)
@@ -963,8 +907,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of bar must be a value layout
          because it's the type of a class field.
-|}]
-[%%expect.type {|
 |}];;
 
 module M12_4 = struct
@@ -984,8 +926,6 @@ Error: This type "('a : value)" should be an instance of type "('b : void)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with void
          because of the definition of t at line 2, characters 2-20.
-|}]
-[%%expect.type {|
 |}];;
 
 module M12_5 = struct
@@ -1005,8 +945,6 @@ Error: This type "('a : value)" should be an instance of type "('b : void)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with void
          because of the definition of t at line 2, characters 2-64.
-|}]
-[%%expect.type {|
 |}];;
 
 module type S12_6 = sig
@@ -1027,8 +965,6 @@ Error: This type "('a : value)" should be an instance of type "('b : void)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with void
          because of the definition of t at line 2, characters 2-64.
-|}]
-[%%expect.type {|
 |}];;
 
 module type S12_7 = sig
@@ -1046,8 +982,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of baz must be a value layout
          because it's the type of an instance variable.
-|}]
-[%%expect.type {|
 |}];;
 
 (*************************************************************************)
@@ -1064,8 +998,6 @@ Error: This type "t_void" should be an instance of type "('a : value)"
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because the type argument of Lazy.t has this layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let x13 (VV v) = lazy v;;
@@ -1079,8 +1011,6 @@ Error: The value "v" has type "t_void" but an expression was expected of type
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of a lazy expression.
-|}]
-[%%expect.type {|
 |}];;
 
 let x13 v =
@@ -1096,8 +1026,6 @@ Error: The value "v" has type "('a : value)"
          because of the definition of t_void at line 6, characters 0-19.
        But the layout of t_void must be a value layout
          because it's the type of a lazy expression.
-|}]
-[%%expect.type {|
 |}];;
 
 (* option *)
@@ -1290,8 +1218,6 @@ type ('a : void) r = { x : int; y : 'a }
 let f () =
   let rec g { x = x ; y = y } : _ r = g { x; y } in
   g (failwith "foo");;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type t_void' : void
 type ('a : void) r = { x : int; y : 'a; }
@@ -1615,8 +1541,6 @@ Error: This expression has type "t_void'"
        But the layout of t_void' must be a value layout
          because of the definition of eq at line 2, characters 2-43.
 |}]
-[%%expect.type {|
-|}]
 
 (**************************************)
 (* Test 30: [val]s default to [value] *)
@@ -1645,8 +1569,6 @@ Error: The value "x" has type "t_void'" but an expression was expected of type
          because of the definition of t_void' at line 1, characters 0-19.
        But the layout of t_void' must be a value layout
          because of the definition of f at line 3, characters 4-20.
-|}]
-[%%expect.type {|
 |}]
 
 (**************************************************)
@@ -1682,8 +1604,6 @@ Error: This expression has type "t_void'"
        But the layout of t_void' must be a value layout
          because it's the type of the field of a polymorphic variant.
 |}]
-[%%expect.type {|
-|}]
 
 (******************************************************)
 (* Test 33: Externals must have representable types *)
@@ -1698,8 +1618,6 @@ Error: Types in an external must have a representable layout.
          because of the definition of t_any at line 1, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of the result of an external declaration.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -1752,8 +1670,6 @@ Error: This expression has type "t_any" but an expression was expected of type
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
-[%%expect.type {|
-|}]
 
 let () = while false do (assert false : t_any); done
 [%%expect.error {|
@@ -1773,8 +1689,6 @@ Error: This expression has type "t_any" but an expression was expected of type
        But the layout of t_any must be representable
          because it's the type of a statement.
 |}]
-[%%expect.type {|
-|}]
 
 let () = for i = 0 to 0 do (assert false : t_any); done
 [%%expect.error {|
@@ -1793,8 +1707,6 @@ Error: This expression has type "t_any" but an expression was expected of type
          because of the definition of t_any at line 1, characters 0-18.
        But the layout of t_any must be representable
          because it's the type of a statement.
-|}]
-[%%expect.type {|
 |}]
 
 (******************************************************)

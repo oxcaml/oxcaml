@@ -42,8 +42,6 @@ Lines 1-2, characters 0-34:
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
 |}]
-[%%expect.type {|
-|}]
 
 (* The attribute shouldn't allow us to change the layout *)
 type t : float64 mod contended = { mutable contents : string }
@@ -58,8 +56,6 @@ Error: The layout of type "t" is value non_float
          because of the annotation on the declaration of the type t.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* Can't change the layout for mutually recursive types. This *should*
@@ -111,8 +107,6 @@ Line 2, characters 2-50:
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
 |}]
-[%%expect.type {|
-|}]
 
 type open_ = .. [@@unsafe_allow_any_mode_crossing]
 [%%expect.error {|
@@ -121,8 +115,6 @@ Line 1, characters 0-50:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: [@@unsafe_allow_any_mode_crossing] is not allowed on this kind of type declaration.
        Only records, unboxed products, and variants are supported.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -256,8 +248,6 @@ Error: Signature mismatch:
        They have different unsafe mode crossing behavior:
        the second has [@@unsafe_allow_any_mode_crossing], but the first does not
 |}]
-[%%expect.type {|
-|}]
 
 
 module type S = sig
@@ -304,8 +294,6 @@ Error: This variant or record definition does not match that of type "M.t"
        They have different unsafe mode crossing behavior:
        this has [@@unsafe_allow_any_mode_crossing], but the original does not
 |}]
-[%%expect.type {|
-|}]
 
 (** The mod-bounds must be equal if the attribute is specified in both the sig and the
     struct *)
@@ -349,8 +337,6 @@ Error: Signature mismatch:
        Both specify [@@unsafe_allow_any_mode_crossing], but their bounds are not equal
          the first has: mod portable contended
          but the second has: mod contended
-|}]
-[%%expect.type {|
 |}]
 
 module A : sig
@@ -398,8 +384,6 @@ Line 1, characters 54-55:
                                                           ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 (* Reexporting after adding with-bounds *)
 module B = struct
@@ -429,8 +413,6 @@ Line 1, characters 67-68:
                                                                        ^
 Error: This value is "contended" but is expected to be "uncontended".
 |}]
-[%%expect.type {|
-|}]
 
 type 'a bad_reexport : immutable_data = 'a t = P : ('a, 'k) imm -> 'a bad_reexport
 [@@unsafe_allow_any_mode_crossing]
@@ -445,8 +427,6 @@ Error: This variant or record definition does not match that of type "'a t"
          portable contended with 'a
          but this has: mod forkable unyielding many stateless immutable
          portable contended
-|}]
-[%%expect.type {|
 |}]
 
 type ('a, 'b) arity_2 : immutable_data with 'b = { x : 'a }

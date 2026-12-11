@@ -84,8 +84,6 @@ Error: Signature mismatch:
          the exception "Three" and the value "one" are not in the same order
          in the expected and actual module types.
 |}]
-[%%expect.type {|
-|}]
 
 
 module Far: sig
@@ -163,8 +161,6 @@ Error: Signature mismatch:
          the value "e" and the value "c" are not in the same order
          in the expected and actual module types.
 |}]
-[%%expect.type {|
-|}]
 
 module Confusing: sig
   module type x= sig
@@ -199,8 +195,6 @@ Error: Signature mismatch:
          For example,
          the value "x" and the class "x" are not in the same order
          in the expected and actual module types.
-|}]
-[%%expect.type {|
 |}]
 
 module MT: sig
@@ -260,8 +254,6 @@ Error: Signature mismatch:
          For example,
          the value "y" and the value "x" are not in the same order
          in the expected and actual module types.
-|}]
-[%%expect.type {|
 |}]
 
 class type ct = object end
@@ -337,8 +329,6 @@ Error: Signature mismatch:
          the exception "B" and the exception "A" are not in the same order
          in the expected and actual module types.
 |}]
-[%%expect.type {|
-|}]
 
 
 module type w = sig
@@ -402,8 +392,6 @@ Error: Signature mismatch:
          the class "two" and the value "one" are not in the same order
          in the expected and actual module types.
 |}]
-[%%expect.type {|
-|}]
 
 module F1: sig module type x = functor(X:s) -> s end =
 struct
@@ -429,8 +417,6 @@ Error: Signature mismatch:
          the class "two" and the value "one" are not in the same order
          in the expected and actual module types.
 |}]
-[%%expect.type {|
-|}]
 
 module F2: sig module type x = functor(X:s) -> s end =
 struct
@@ -455,8 +441,6 @@ Error: Signature mismatch:
          For example, at position "(X) -> <here>",
          the class "two" and the value "one" are not in the same order
          in the expected and actual module types.
-|}]
-[%%expect.type {|
 |}]
 
 module Nested: sig
@@ -590,6 +574,4 @@ Error: Signature mismatch:
              end",
          the value "two" and the value "one" are not in the same order
          in the expected and actual module types.
-|}]
-[%%expect.type {|
 |}]

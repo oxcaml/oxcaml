@@ -26,8 +26,6 @@ Line 1, characters 5-31:
          ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_upstream_compatible"
 |}]
-[%%expect.type {|
-|}]
 
 (* Patterns, as-patterns, partial patterns *)
 
@@ -45,8 +43,6 @@ Line 3, characters 4-5:
         ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "#{ _ }"
-|}]
-[%%expect.type {|
 |}]
 
 (* Top-level products *)
@@ -143,8 +139,6 @@ Error: This value is "local"
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
-[%%expect.type {|
-|}]
 
 (* Unboxed versions of mutable fields are mutable, but can't be mutated *)
 
@@ -156,8 +150,6 @@ Line 2, characters 28-36:
                                 ^^^^^^^^
 Error: The unboxed record field "a" is declared mutable,
        but fields of unboxed records can't be mutated.
-|}]
-[%%expect.type {|
 |}]
 
 (* Unboxed "mutable" records can't be mutated in place yet, but for forward
@@ -173,8 +165,6 @@ Error: This value is "contended"
        but is expected to be "shared" or "uncontended"
          because its mutable field "r" is being read.
 |}]
-[%%expect.type {|
-|}]
 
 let update (x : doesn't_cross_contention# @ contended) = #{ x with k = 1 }
 [%%expect.error {|
@@ -184,8 +174,6 @@ Line 1, characters 60-61:
 Error: This value is "contended"
        but is expected to be "shared" or "uncontended"
          because its mutable field "r" is being read.
-|}]
-[%%expect.type {|
 |}]
 
 (* [mutable] fields of unboxed records can't be mutated yet, but for forward
@@ -202,8 +190,6 @@ Line 3, characters 4-19:
 Error: The type of this expression, "'_weak1 mut_poly#",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
-|}]
-[%%expect.type {|
 |}]
 
 (*********************************)
@@ -251,8 +237,6 @@ Error:
        But the layout of r_bad# must be a sublayout of
            value & float64 & value
          because of the definition of t1 at line 1, characters 0-38.
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts-scannable: The annotation on ['a] is temporarily necessary while
@@ -307,8 +291,6 @@ Error: Signature mismatch:
        The method "x" has type "< x : 'c > * < x : 'c > as 'c",
        but the expected method type was "< x : 'b > as 'b"
 |}]
-[%%expect.type {|
-|}]
 
 (**********************)
 (* Signature checking *)
@@ -338,8 +320,6 @@ Error: Signature mismatch:
          because of the definition of u at line 2, characters 2-8.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -381,8 +361,6 @@ Line 5, characters 18-20:
 Error: The type "t" has no unboxed version.
 Hint: It is already an unboxed record.
 |}]
-[%%expect.type {|
-|}]
 
 (* Records with atomic fields don't get unboxed versions. *)
 type t_atomic = { i : int; mutable j : int [@atomic] }
@@ -394,8 +372,6 @@ Line 2, characters 16-25:
 Error: The type "t_atomic" has no unboxed version.
 Hint: Records with [@atomic] fields don't get unboxed versions.
 |}]
-[%%expect.type {|
-|}]
 
 (* Same, but in a recursive group, in both orders. *)
 type t_atomic = { i : int; mutable j : int [@atomic] }
@@ -406,8 +382,6 @@ Line 2, characters 0-24:
     ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t_atomic" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 type u_atomic = t_atomic#
 and t_atomic = { i : int; mutable j : int [@atomic] }
@@ -416,8 +390,6 @@ Line 1, characters 0-25:
 1 | type u_atomic = t_atomic#
     ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t_atomic" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (*************************************)
@@ -454,8 +426,6 @@ Error: Layout mismatch in final type declaration consistency check.
            chosen to have layout value.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
-|}]
-[%%expect.type {|
 |}];;
 
 (* We don't yet have syntax for setting an unboxed record field.
@@ -473,8 +443,6 @@ Line 1, characters 9-17:
              ^^^^^^^^
 Error: The unboxed record field "i" is not mutable
 Hint: Only mutable fields of boxed records can be mutated.
-|}]
-[%%expect.type {|
 |}]
 
 (*****************************************)
@@ -502,8 +470,6 @@ Line 5, characters 2-38:
 Error: This variant or record definition does not match that of type "t#"
        A private unboxed record constructor would be revealed.
 |}]
-[%%expect.type {|
-|}]
 
 module Bad = struct
   type t = private { x : int; y : bool }
@@ -515,8 +481,6 @@ Line 3, characters 2-38:
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type "t/2#"
        A private unboxed record constructor would be revealed.
-|}]
-[%%expect.type {|
 |}]
 
 module Bad : sig
@@ -544,8 +508,6 @@ Error: Signature mismatch:
        is not included in
          type u = #{ x : int; }
        A private unboxed record constructor would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 module Bad : sig
@@ -573,8 +535,6 @@ Error: Signature mismatch:
        is not included in
          type u = #{ x : int; y : bool; }
        A private unboxed record constructor would be revealed.
-|}]
-[%%expect.type {|
 |}];;
 
 type t = private { i : int }
@@ -652,8 +612,6 @@ Error: This definition has type "'b t# -> 'b" which is less general than
        But the layout of 'a must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 let f = fun a -> #{ x = 1; y = a }
 [%%expect.type {|
@@ -677,8 +635,6 @@ Error: This definition has type "'b -> 'b t#" which is less general than
          because of the annotation on the universal variable 'a.
        But the layout of 'a must be representable
          because we must know concretely how to pass a function argument.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -712,6 +668,4 @@ Error: The layout of type "r#" is value non_pointer & value non_pointer
        But the layout of type "r#" must be a sublayout of any & any & any
          because of the definition of b at line 2, characters 0-28.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}]

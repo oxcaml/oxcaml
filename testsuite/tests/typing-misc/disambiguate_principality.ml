@@ -79,8 +79,6 @@ Line 3, characters 24-27:
                             ^^^
 Error: Unbound record field "lbl"
 |}]
-[%%expect.type {|
-|}]
 
 let f =
   let x = ({ contents = { M.lbl = 3 } } : M.r ref) in
@@ -126,8 +124,6 @@ Line 3, characters 6-9:
           ^^^
 Error: Unbound record field "lbl"
 |}]
-[%%expect.type {|
-|}]
 
 let j x =
   match x with
@@ -155,8 +151,6 @@ Line 3, characters 6-9:
           ^^^
 Error: Unbound record field "lbl"
 |}]
-[%%expect.type {|
-|}]
 
 let l (x : M.r ref) =
   match x with
@@ -175,8 +169,6 @@ Line 3, characters 19-22:
 3 |   | { contents = { lbl = _ } } -> ()
                        ^^^
 Error: Unbound record field "lbl"
-|}]
-[%%expect.type {|
 |}]
 
 let n x =
@@ -205,8 +197,6 @@ Line 3, characters 19-22:
                        ^^^
 Error: Unbound record field "lbl"
 |}]
-[%%expect.type {|
-|}]
 
 let p x =
   match x with
@@ -233,8 +223,6 @@ Line 3, characters 19-22:
 3 |   | { contents = { lbl = _ } }
                        ^^^
 Error: Unbound record field "lbl"
-|}]
-[%%expect.type {|
 |}]
 
 let r arg =
@@ -280,8 +268,6 @@ module M' = struct
   type t = A | B
 end
 ;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module M' : sig type t = A | B end
 |}]
@@ -327,8 +313,6 @@ Line 3, characters 22-23:
                           ^
 Error: Unbound constructor "B"
 |}]
-[%%expect.type {|
-|}]
 
 (* Patterns *)
 
@@ -360,8 +344,6 @@ Line 3, characters 4-5:
         ^
 Error: Unbound constructor "A"
 |}]
-[%%expect.type {|
-|}]
 
 let j x =
   match x with
@@ -383,8 +365,6 @@ Line 3, characters 4-5:
         ^
 Error: Unbound constructor "A"
 |}]
-[%%expect.type {|
-|}]
 
 let l (x : M'.t ref) =
   match x with
@@ -403,8 +383,6 @@ Line 3, characters 18-19:
 3 |   | { contents = (A | B) } -> ()
                       ^
 Error: Unbound constructor "A"
-|}]
-[%%expect.type {|
 |}]
 
 let n x =
@@ -433,8 +411,6 @@ Line 3, characters 17-18:
                      ^
 Error: Unbound constructor "A"
 |}]
-[%%expect.type {|
-|}]
 
 let p x =
   match x with
@@ -461,8 +437,6 @@ Line 3, characters 17-18:
 3 |   | { contents = A }
                      ^
 Error: Unbound constructor "A"
-|}]
-[%%expect.type {|
 |}]
 
 let s arg =

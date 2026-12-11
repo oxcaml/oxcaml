@@ -10,8 +10,6 @@ Line 1, characters 0-37:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This variant or record definition does not match that of type
          "int * int"
-|}]
-[%%expect.type {|
 |}];;
 
 let f (x : int * int) = (x : t)
@@ -20,6 +18,4 @@ Line 1, characters 29-30:
 1 | let f (x : int * int) = (x : t)
                                  ^
 Error: Unbound type constructor "t"
-|}]
-[%%expect.type {|
 |}];;

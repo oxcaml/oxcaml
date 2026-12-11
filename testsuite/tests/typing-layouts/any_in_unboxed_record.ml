@@ -36,8 +36,6 @@ Error: This pattern matches values of type "a t#"
        But the layout of a t# must be representable
          because we must know concretely how to pass a function argument.
 |}]
-[%%expect.type {|
-|}]
 
 let fst (t : int t#) = t.#fst
 [%%expect.type {|

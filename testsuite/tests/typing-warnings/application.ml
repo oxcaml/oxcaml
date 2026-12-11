@@ -50,8 +50,6 @@ Line 1, characters 16-32:
 Warning 5 [ignored-partial-application]: this function application is partial,
   maybe some arguments are missing.
 |}]
-[%%expect.type {|
-|}]
 
 
 let _ = if true then Array.get else (fun _ _ -> 12);;

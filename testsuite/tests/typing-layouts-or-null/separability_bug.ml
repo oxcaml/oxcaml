@@ -53,8 +53,6 @@ Error: This type definition does not satisfy its kind annotation
          value_or_null mod global,
        because 'a is not mod global.
 |}]
-[%%expect.type {|
-|}]
 
 (* This is a regression test for an intermediate version of the bug fix that
    errored when estimating the kind of ['a portended or_null] because ['a
@@ -92,8 +90,6 @@ Error: This type "float#" should be an instance of type
        But the layout of float# must be a value layout
          because the type argument of or_null has layout value.
 |}]
-[%%expect.type {|
-|}]
 let rec bad () : 'a or_null or_null = Null
 [%%expect.error {|
 Line 1, characters 17-27:
@@ -106,6 +102,4 @@ Error: This type "'a or_null" should be an instance of type
        But the layout of 'a or_null must be a sublayout of
            value_maybe_separable
          because the type argument of or_null has layout value.
-|}]
-[%%expect.type {|
 |}]

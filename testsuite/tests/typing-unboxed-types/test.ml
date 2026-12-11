@@ -81,8 +81,6 @@ Line 1, characters 0-29:
 1 | type t4 = C [@@ocaml.unboxed];;  (* no argument *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because its constructor has no argument.
-|}]
-[%%expect.type {|
 |}];;
 type t5 = D of int * string [@@ocaml.unboxed];; (* more than one argument *)
 [%%expect.error {|
@@ -91,8 +89,6 @@ Line 1, characters 0-45:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        its constructor has more than one argument.
-|}]
-[%%expect.type {|
 |}];;
 type t5 = E | F [@@ocaml.unboxed];;          (* more than one constructor *)
 [%%expect.error {|
@@ -100,8 +96,6 @@ Line 1, characters 0-33:
 1 | type t5 = E | F [@@ocaml.unboxed];;          (* more than one constructor *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because it has more than one constructor.
-|}]
-[%%expect.type {|
 |}];;
 type t6 = G of int | H [@@ocaml.unboxed];;
 [%%expect.error {|
@@ -109,8 +103,6 @@ Line 1, characters 0-40:
 1 | type t6 = G of int | H [@@ocaml.unboxed];;
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because it has more than one constructor.
-|}]
-[%%expect.type {|
 |}];;
 type t7 = I of string | J of bool [@@ocaml.unboxed];;
 
@@ -125,8 +117,6 @@ Line 3, characters 0-49:
 3 | type t8 = { h : bool; i : int } [@@ocaml.unboxed];;  (* more than one field *)
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because it has more than one field.
-|}]
-[%%expect.type {|
 |}];;
 type t9 = K of { j : string; l : int } [@@ocaml.unboxed];;
 [%%expect.error {|
@@ -135,8 +125,6 @@ Line 1, characters 0-56:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This type cannot be unboxed because
        its constructor has more than one field.
-|}]
-[%%expect.type {|
 |}];;
 
 (* This test was made to error by disallowing singleton recursive unboxed types.
@@ -149,8 +137,6 @@ Line 1, characters 0-45:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "t10" is recursive without boxing:
          "t10" contains "t10"
-|}]
-[%%expect.type {|
 |}];;
 let rec x = A x;;
 [%%expect.error {|
@@ -158,8 +144,6 @@ Line 1, characters 14-15:
 1 | let rec x = A x;;
                   ^
 Error: The value "x" has type "t1" but an expression was expected of type "string"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Representation mismatch between module and signature must be rejected *)
@@ -184,8 +168,6 @@ Error: Signature mismatch:
          type t = A of string
        Their internal representations differ:
        the first declaration uses unboxed representation.
-|}]
-[%%expect.type {|
 |}];;
 
 module M' : sig
@@ -210,8 +192,6 @@ Error: Signature mismatch:
        Their internal representations differ:
        the first declaration uses unboxed representation.
        Hint: the second declaration has [@unboxed]. Did you mean [@@unboxed]?
-|}]
-[%%expect.type {|
 |}];;
 
 module N : sig
@@ -235,8 +215,6 @@ Error: Signature mismatch:
          type t = A of string [@@unboxed]
        Their internal representations differ:
        the second declaration uses unboxed representation.
-|}]
-[%%expect.type {|
 |}];;
 
 module O : sig
@@ -260,8 +238,6 @@ Error: Signature mismatch:
          type t = { f : string; }
        Their internal representations differ:
        the first declaration uses unboxed representation.
-|}]
-[%%expect.type {|
 |}];;
 
 module P : sig
@@ -285,8 +261,6 @@ Error: Signature mismatch:
          type t = { f : string; } [@@unboxed]
        Their internal representations differ:
        the second declaration uses unboxed representation.
-|}]
-[%%expect.type {|
 |}];;
 
 module Q : sig
@@ -310,8 +284,6 @@ Error: Signature mismatch:
          type t = A of { f : string; }
        Their internal representations differ:
        the first declaration uses unboxed representation.
-|}]
-[%%expect.type {|
 |}];;
 
 module R : sig
@@ -335,8 +307,6 @@ Error: Signature mismatch:
          type t = A of { f : string; } [@@unboxed]
        Their internal representations differ:
        the second declaration uses unboxed representation.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -359,8 +329,6 @@ Error: Signature mismatch:
        is not included in
          type t = { a : string; }
        The first is an unboxed record, but the second is a record.
-|}]
-[%%expect.type {|
 |}];;
 
 module M : sig
@@ -383,8 +351,6 @@ Error: Signature mismatch:
        is not included in
          type t = #{ a : string; }
        The first is a record, but the second is an unboxed record.
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -416,8 +382,6 @@ Error: Signature mismatch:
          type r = { r : #(t * s); }
        Their internal representations differ:
        This is likely caused by a layout mismatch in a later definition.
-|}]
-[%%expect.type {|
 |}]
 
 (* Check interference with representation of float arrays. *)
@@ -453,8 +417,6 @@ Line 1, characters 0-43:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "t12" is recursive without boxing:
          "'a t12" contains "'a t12"
-|}]
-[%%expect.type {|
 |}];;
 let f (a : int t12 array) = a.(0);;
 [%%expect.error {|
@@ -463,8 +425,6 @@ Line 1, characters 15-18:
                    ^^^
 Error: Unbound type constructor "t12"
 Hint:              Did you mean "t1", "t11" or "t2"?
-|}]
-[%%expect.type {|
 |}];;
 
 type 'a t12 : value = #{ a : 'a t12 };;
@@ -474,8 +434,6 @@ Line 1, characters 0-37:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The definition of "t12" is recursive without boxing:
          "'a t12" contains "'a t12"
-|}]
-[%%expect.type {|
 |}];;
 let f (a : int t12 array) = a.(0);;
 [%%expect.error {|
@@ -484,8 +442,6 @@ Line 1, characters 15-18:
                    ^^^
 Error: Unbound type constructor "t12"
 Hint:              Did you mean "t1", "t11" or "t2"?
-|}]
-[%%expect.type {|
 |}];;
 
 (* Check for another possible loop *)
@@ -496,8 +452,6 @@ Line 1, characters 17-20:
                      ^^^
 Error: Unbound type constructor "t12"
 Hint:              Did you mean "t1", "t11", "t13" or "t2"?
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -541,8 +495,6 @@ Error: Signature mismatch:
          type u = { f1 : t; f2 : t; }
        Their internal representations differ:
        the first declaration uses unboxed float representation.
-|}]
-[%%expect.type {|
 |}];;
 
 module S : sig
@@ -569,8 +521,6 @@ Error: Signature mismatch:
          type u = { f1 : t; f2 : t; }
        Their internal representations differ:
        the first declaration uses unboxed float representation.
-|}]
-[%%expect.type {|
 |}];;
 
 (* implementing [@@immediate] with [@@ocaml.unboxed]: this works because the
@@ -756,8 +706,6 @@ Error: This type "('a : value & value)" should be an instance of type
        But the layout of 'a must overlap with float64
          because of the annotation on 'c in the declaration of the type tag.
 |}]
-[%%expect.type {|
-|}]
 
 (* 'c defaults to [value], 'a and 'b require that it's [value & value] *)
 type ('a : value & value, 'b : value & value, 'c) tag =
@@ -779,8 +727,6 @@ Error: Layout mismatch in final type declaration consistency check.
            because of the annotation on 'a in the declaration of the type tag.
        A good next step is to add a layout annotation on a parameter to
        the declaration where this error is reported.
-|}]
-[%%expect.type {|
 |}]
 
 (* Good case, where kinds line up *)

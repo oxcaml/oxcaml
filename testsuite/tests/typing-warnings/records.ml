@@ -110,8 +110,6 @@ Line 3, characters 26-27:
                               ^
 Warning 27 [unused-var-strict]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 module F2 = struct
   open M1
@@ -429,8 +427,6 @@ Line 3, characters 6-7:
           ^
 Warning 32 [unused-value-declaration]: unused value "r".
 |}]
-[%%expect.type {|
-|}]
 
 module OK = struct
   type u = {x:int;y:bool}
@@ -499,8 +495,6 @@ Line 4, characters 6-7:
           ^
 Warning 32 [unused-value-declaration]: unused value "b".
 |}]
-[%%expect.type {|
-|}]
 
 module M = struct type foo = {x:int;y:int} end;;
 [%%expect.type {|
@@ -522,8 +516,6 @@ Line 1, characters 4-5:
 1 | let r = { M.x = 3; N.y = 4; };; (* error: different definitions *)
         ^
 Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.type {|
 |}]
 
 module MN = struct include M include N end
@@ -564,8 +556,6 @@ Line 1, characters 4-5:
 1 | let r = {MN.x = 3; NM.y = 4};; (* error: type would change with order *)
         ^
 Warning 32 [unused-value-declaration]: unused value "r".
-|}]
-[%%expect.type {|
 |}]
 
 (* Lpw25 *)
@@ -636,8 +626,6 @@ Line 3, characters 6-7:
           ^
 Warning 32 [unused-value-declaration]: unused value "f".
 |}]
-[%%expect.type {|
-|}]
 module M = struct
   include M
   type other = { a: int; b: int }
@@ -683,8 +671,6 @@ Line 3, characters 6-7:
           ^
 Warning 32 [unused-value-declaration]: unused value "f".
 |}]
-[%%expect.type {|
-|}]
 module F7 = struct
   open M
   let r = {x=1; y=2}
@@ -719,8 +705,6 @@ Line 4, characters 6-7:
           ^
 Warning 32 [unused-value-declaration]: unused value "r".
 |}]
-[%%expect.type {|
-|}]
 
 module A = struct type t = {x: int} end
 module B = struct type t = {x: int} end;;
@@ -740,8 +724,6 @@ Line 1, characters 4-5:
 1 | let f (r : B.t) = r.A.x;; (* fail *)
         ^
 Warning 32 [unused-value-declaration]: unused value "f".
-|}]
-[%%expect.type {|
 |}]
 
 (* Spellchecking *)
@@ -773,8 +755,6 @@ Line 3, characters 6-7:
 3 |   let a : t = {x=1;yyz=2}
           ^
 Warning 32 [unused-value-declaration]: unused value "a".
-|}]
-[%%expect.type {|
 |}]
 
 (* PR#6004 *)

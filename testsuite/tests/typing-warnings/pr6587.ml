@@ -46,5 +46,3 @@ Line 1, characters 14-39:
                   ^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 32 [unused-value-declaration]: unused value "f".
 |}]
-[%%expect.type {|
-|}]

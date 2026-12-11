@@ -737,8 +737,6 @@ let rec rep_equal : type a b. a rep -> b rep -> (a, b) equal' option =
       end
   | _ -> None
 ;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type _ rep =
     Rint : int rep

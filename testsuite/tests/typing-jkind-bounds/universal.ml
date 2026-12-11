@@ -69,8 +69,6 @@ Error: The kind of type "t" is immutable_data with 'b. 'b t/2
        Note: I gave up trying to find the simplest kind for the first,
        as it is very large or deeply recursive.
 |}]
-[%%expect.type {|
-|}]
 
 (******************************************)
 
@@ -78,8 +76,6 @@ type t' : immutable_data = { foo : 'a. 'a ignore_type }
 
 type t_3 = { foo : 'a. 'a ignore_type }
 let f (t : t_3) = require_immutable_data t
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type t' = { foo : 'a. unit; }
 type t_3 = { foo : 'a. unit; }

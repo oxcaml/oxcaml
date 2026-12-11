@@ -24,8 +24,6 @@ Line 2, characters 15-16:
                    ^
 Error: Unbound unboxed record field "t"
 |}]
-[%%expect.type {|
-|}]
 
 
 type t : value = { u : t }

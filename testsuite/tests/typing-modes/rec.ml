@@ -56,8 +56,6 @@ Line 6, characters 8-11:
             ^^^
 Warning 26 [unused-var]: unused variable "baz".
 |}]
-[%%expect.type {|
-|}]
 
 (* for mixed definitions, the other axes are not constrained. *)
 let te (x) =

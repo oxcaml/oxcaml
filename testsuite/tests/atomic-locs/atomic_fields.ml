@@ -24,8 +24,6 @@ let () = Format.printf "%d@." (get_y t)
 [%%expect.output {|
 2
 |}]
-[%%expect.type {|
-|}]
 
 let () = set_y t 7
 [%%expect.type {|
@@ -34,8 +32,6 @@ let () = set_y t 7
 let () = Format.printf "%d@." (get_y t)
 [%%expect.output {|
 7
-|}]
-[%%expect.type {|
 |}]
 
 (* Test with non-immediates too *)
@@ -62,8 +58,6 @@ let () = Format.printf "%s@." (get_y t)
 [%%expect.output {|
 two
 |}]
-[%%expect.type {|
-|}]
 
 let () = set_y t "seven"
 [%%expect.type {|
@@ -72,8 +66,6 @@ let () = set_y t "seven"
 let () = Format.printf "%s@." (get_y t)
 [%%expect.output {|
 seven
-|}]
-[%%expect.type {|
 |}]
 
 (* Test with floats *)
@@ -139,23 +131,17 @@ let () = print x ;;
 [%%expect.output {|
 Null
 |}]
-[%%expect.type {|
-|}]
 
 let () = x.s <- This "Value" ;;
 let () = print x ;;
 [%%expect.output {|
 This Value
 |}]
-[%%expect.type {|
-|}]
 
 let () = x.s <- Null ;;
 let () = print x ;;
 [%%expect.output {|
 Null
-|}]
-[%%expect.type {|
 |}]
 
 (* Test atomic.loc construct *)
@@ -183,8 +169,6 @@ Line 1, characters 48-77:
 1 | let test_non_atomic_field (r : atomic_record) = [%atomic.loc r.regular_field]
                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The record field "regular_field" is not atomic
-|}]
-[%%expect.type {|
 |}]
 
 (* Test Label_not_atomic for an unusual record representation *)
@@ -220,8 +204,6 @@ Line 1, characters 45-71:
 Error: Use of "[%atomic.loc]" with polymorphic record fields
        (here "poly_field") is forbidden.
 |}]
-[%%expect.type {|
-|}]
 
 (* Test Invalid_atomic_loc_payload errors *)
 
@@ -233,8 +215,6 @@ Line 1, characters 25-38:
                              ^^^^^^^^^^^^^
 Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 |}]
-[%%expect.type {|
-|}]
 
 (* Non-field expression *)
 let test_non_field = [%atomic.loc 42]
@@ -244,8 +224,6 @@ Line 1, characters 21-37:
                          ^^^^^^^^^^^^^^^^
 Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
 |}]
-[%%expect.type {|
-|}]
 
 (* Missing field access *)
 let test_missing_field (r : atomic_record) = [%atomic.loc r]
@@ -254,8 +232,6 @@ Line 1, characters 45-60:
 1 | let test_missing_field (r : atomic_record) = [%atomic.loc r]
                                                  ^^^^^^^^^^^^^^^
 Error: Invalid "[%atomic.loc]" payload, a record field access is expected.
-|}]
-[%%expect.type {|
 |}]
 
 (* Test with function application result *)

@@ -159,8 +159,6 @@ Error: In this "with" constraint, the new definition of "t"
          "Y of float"
        The type "y" is not equal to the type "float"
 |}]
-[%%expect.type {|
-|}]
 
 (** First class module types require an identity *)
 
@@ -188,8 +186,6 @@ Line 1, characters 25-58:
                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This "with" constraint "t := sig end" makes a packed module ill-formed.
        (see manual section 12.7.3)
-|}]
-[%%expect.type {|
 |}]
 
 module type fst_ok = fst with module type t = sig end
@@ -264,8 +260,6 @@ Line 3, characters 33-42:
 Error: Multiple definition of the type name "a".
        Names must be unique in a given structure or signature.
 |}]
-[%%expect.type {|
-|}]
 
 (* Only local module type substitutions resulting in paths may
    be used in first class modules. *)
@@ -323,8 +317,6 @@ Error: The module type "t" is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
 |}]
-[%%expect.type {|
-|}]
 
 
 module type hidden = sig
@@ -350,8 +342,6 @@ Error: The module type "t" is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
 |}]
-[%%expect.type {|
-|}]
 
 module type s = sig
   module type t := sig end
@@ -365,8 +355,6 @@ Line 4, characters 2-22:
 Error: The module type "r" is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
-|}]
-[%%expect.type {|
 |}]
 
 module type s = sig
@@ -384,8 +372,6 @@ Lines 3-5, characters 2-5:
 Error: The module type "t" is not a valid type for a packed module:
        it is defined as a local substitution (temporary name)
        for an anonymous module type. (see manual section 12.7.3)
-|}]
-[%%expect.type {|
 |}]
 
 (** Approximation and substitutions **)
@@ -608,6 +594,4 @@ Error: In this "with" constraint, the new definition of "A"
        is not included in
          type t = int
        The type "bool" is not equal to the type "int"
-|}]
-[%%expect.type {|
 |}]

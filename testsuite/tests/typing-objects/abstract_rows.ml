@@ -27,5 +27,3 @@ Line 1, characters 24-25:
 Error: The value "y" has type "t" but an expression was expected of type "u"
        The first object type has an abstract row, it cannot be closed
 |}]
-[%%expect.type {|
-|}]

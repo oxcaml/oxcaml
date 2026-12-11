@@ -69,8 +69,6 @@ Line 1, characters 18-22:
 Error: The type constructor "t" expects 2 argument(s),
        but is here applied to 1 argument(s)
 |}]
-[%%expect.type {|
-|}]
 
 let yeah fst snd = Yeah { fst; snd }
 [%%expect.type {|
@@ -275,6 +273,4 @@ Error: Record element types must have a representable layout.
          because of the definition of ebox at line 1, characters 0-55.
        But the layout of $a must be representable
          because it's the type of a field in a record being projected from.
-|}]
-[%%expect.type {|
 |}]

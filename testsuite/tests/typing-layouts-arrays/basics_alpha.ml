@@ -89,8 +89,6 @@ Error: The value "x" has type "float# array"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f (x : float# array) = Array.length x
@@ -103,8 +101,6 @@ Error: The value "x" has type "float# array"
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 (*****************************************************************)
@@ -229,8 +225,6 @@ Line 9, characters 19-45:
                        ^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: Unbound module "Stdlib_upstream_compatible"
 |}]
-[%%expect.type {|
-|}]
 
 module M6_2 = struct
   (* sort var in exp *)
@@ -253,8 +247,6 @@ Error: The value "arr" has type "'a array" but an expression was expected of typ
          because it is the primitive type int32_u.
        But the layout of int32_u must be a sublayout of float64
          because of the definition of arr at line 6, characters 12-16.
-|}]
-[%%expect.type {|
 |}]
 
 (*********************)
@@ -281,8 +273,6 @@ Line 2, characters 26-27:
                               ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42l in
@@ -303,8 +293,6 @@ Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [| x |]; #42l in
                               ^
 Warning 26 [unused-var]: unused variable "x".
-|}]
-[%%expect.type {|
 |}]
 
 let _ =
@@ -327,8 +315,6 @@ Line 2, characters 26-27:
                               ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42n in
@@ -350,8 +336,6 @@ Line 2, characters 26-27:
                               ^
 Warning 26 [unused-var]: unused variable "x".
 |}]
-[%%expect.type {|
-|}]
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0s in
@@ -372,8 +356,6 @@ Line 2, characters 26-27:
 2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
                               ^
 Warning 26 [unused-var]: unused variable "x".
-|}]
-[%%expect.type {|
 |}]
 
 (* Test 8: makearraydynamic_uninit *)

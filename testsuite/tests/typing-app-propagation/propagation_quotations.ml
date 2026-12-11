@@ -37,8 +37,6 @@ Line 1, characters 21-25:
                          ^^^^
 Error: Unbound value "pair"
 |}]
-[%%expect.type {|
-|}]
 
 let p () : int * t = pair <[ 1 ]> (A : t)
 [%%expect.error {|
@@ -47,8 +45,6 @@ Line 1, characters 21-25:
                          ^^^^
 Error: Unbound value "pair"
 |}]
-[%%expect.type {|
-|}]
 
 let p () : string * t = pair <[ 1 ]> (A : t)
 [%%expect.error {|
@@ -56,6 +52,4 @@ Line 1, characters 24-28:
 1 | let p () : string * t = pair <[ 1 ]> (A : t)
                             ^^^^
 Error: Unbound value "pair"
-|}]
-[%%expect.type {|
 |}]

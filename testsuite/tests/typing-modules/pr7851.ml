@@ -34,8 +34,6 @@ Error: This variant or record definition does not match that of type "M1.t"
          "E of M1.y"
        The type "M1.x" = "int" is not equal to the type "M1.y" = "bool"
 |}]
-[%%expect.type {|
-|}]
 
 let bool_of_int x =
   let (E y : M1.u) = (E x : M1.t) in
@@ -52,8 +50,6 @@ Line 5, characters 0-11:
 5 | bool_of_int 3;;
     ^^^^^^^^^^^
 Error: Unbound value "bool_of_int"
-|}]
-[%%expect.type {|
 |}]
 
 (* Also check the original version *)

@@ -213,8 +213,6 @@ Error: The value "x" has type "t_vec128" but an expression was expected of type
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 let f7_2 (x : 'a t_vec128_id) = `A x;;
@@ -228,8 +226,6 @@ Error: The value "x" has type "'a t_vec128_id" = "('a : vec128)"
          because of the definition of t_vec128_id at line 2, characters 0-35.
        But the layout of 'a t_vec128_id must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 let f7_3 (x : int64x2#) = `A x;;
@@ -243,8 +239,6 @@ Error: The value "x" has type "int64x2#" but an expression was expected of type
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 type f7_4 = [ `A of t_vec128 ];;
@@ -257,8 +251,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of "t_vec128" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a : vec128) f7_5 = [ `A of 'a ];;
@@ -271,8 +263,6 @@ Error: Polymorphic variant constructor argument types must have layout value.
          because of the annotation on 'a in the declaration of the type f7_5.
        But the layout of "'a" must be a value layout
          because it's the type of the field of a polymorphic variant.
-|}]
-[%%expect.type {|
 |}];;
 
 (************************************************************)
@@ -340,8 +330,6 @@ Line 1, characters 0-48:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        for types with non-value layouts.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_2 : t_vec128 -> int = "foo";;
@@ -351,8 +339,6 @@ Line 1, characters 0-40:
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The native code version of the primitive is mandatory
        for types with non-value layouts.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_6 : (int64x2#[@unboxed]) -> bool -> string  = "foo" "bar";;
@@ -377,8 +363,6 @@ Line 1, characters 18-26:
                       ^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 external f10_10 : string -> (int64x2#[@untagged])  = "foo" "bar";;
@@ -388,8 +372,6 @@ Line 1, characters 29-37:
                                  ^^^^^^^^
 Error: Don't know how to untag this type. Only "int", and
        other immediate types can be untagged.
-|}]
-[%%expect.type {|
 |}];;
 
 (*************************************************)
@@ -418,8 +400,6 @@ Line 1, characters 14-27:
                   ^^^^^^^^^^^^^
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
-|}]
-[%%expect.type {|
 |}]
 
 type ('a : vec128) t11_2 = ..
@@ -450,8 +430,6 @@ Line 1, characters 17-40:
 Error: Extensible types can't have fields of unboxed type.
        Consider wrapping the unboxed fields in a record.
 |}]
-[%%expect.type {|
-|}]
 
 (***************************************)
 (* Test 12: vec128 in objects/classes *)
@@ -467,8 +445,6 @@ Error: Object field types must have layout value.
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of "t_vec128" must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 type ('a : vec128) t12_2 = < x : 'a >;;
@@ -482,8 +458,6 @@ Error: Object field types must have layout value.
        But the layout of "'a" must be a value layout
          because it's the type of an object field.
 |}]
-[%%expect.type {|
-|}]
 
 class c12_3 = object method x : t_vec128 = assert false end;;
 [%%expect.error {|
@@ -496,8 +470,6 @@ Error: The method "x" has type "t_vec128" but is expected to have type
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 class ['a] c12_4 = object
@@ -512,8 +484,6 @@ Error: This type "('a : value)" should be an instance of type "('b : vec128)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with vec128
          because of the definition of t_vec128_id at line 2, characters 0-35.
-|}]
-[%%expect.type {|
 |}];;
 
 class c12_5 = object val x : t_vec128 = assert false end;;
@@ -526,8 +496,6 @@ Error: Variables bound in a class must have layout value.
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of x must be a value layout
          because it's the type of a class field.
-|}]
-[%%expect.type {|
 |}];;
 
 class type c12_6 = object method x : int64x2# end;;
@@ -541,8 +509,6 @@ Error: The method "x" has type "int64x2#" but is expected to have type
          because it is the unboxed version of the primitive type int64x2.
        But the layout of int64x2# must be a value layout
          because it's the type of an object field.
-|}]
-[%%expect.type {|
 |}];;
 
 class type c12_7 = object val x : int64x2# end
@@ -555,8 +521,6 @@ Error: Variables bound in a class must have layout value.
          because it is the unboxed version of the primitive type int64x2.
        But the layout of x must be a value layout
          because it's the type of an instance variable.
-|}]
-[%%expect.type {|
 |}];;
 
 class type ['a] c12_8 = object
@@ -571,8 +535,6 @@ Error: This type "('a : value)" should be an instance of type "('b : vec128)"
          because it's a type argument to a class constructor.
        But the layout of 'a must overlap with vec128
          because of the definition of t_vec128_id at line 2, characters 0-35.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Second, allowed uses: as method parameters / returns *)
@@ -612,8 +574,6 @@ Error: The value "m1" has type "('a : value_or_null)"
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout
          because it's the type of a variable captured in an object.
-|}]
-[%%expect.type {|
 |}];;
 
 let f12_14 (m1 : t_vec128) (m2 : t_vec128) = object
@@ -631,8 +591,6 @@ Error: "m1" must have a type of layout value because it is captured by an object
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout
          because it's the type of a variable captured in an object.
-|}]
-[%%expect.type {|
 |}];;
 
 (*********************************************************************)
@@ -651,8 +609,6 @@ Error: The value "x" has type "t_vec128" but an expression was expected of type
        The layout of t_vec128 is vec128
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_2 (x : t_vec128) = compare x x;;
@@ -665,8 +621,6 @@ Error: The value "x" has type "t_vec128" but an expression was expected of type
        The layout of t_vec128 is vec128
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_3 (x : t_vec128) = Marshal.to_bytes x;;
@@ -679,8 +633,6 @@ Error: The value "x" has type "t_vec128" but an expression was expected of type
        The layout of t_vec128 is vec128
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;
 
 let f13_4 (x : t_vec128) = Hashtbl.hash x;;
@@ -693,6 +645,4 @@ Error: The value "x" has type "t_vec128" but an expression was expected of type
        The layout of t_vec128 is vec128
          because of the definition of t_vec128 at line 1, characters 0-22.
        But the layout of t_vec128 must be a value layout.
-|}]
-[%%expect.type {|
 |}];;

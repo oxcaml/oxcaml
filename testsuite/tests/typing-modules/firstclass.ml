@@ -97,8 +97,6 @@ Line 2, characters 2-34:
 Error: Type "(module S5)" is not a subtype of "(module S4)"
        Modules do not match: S5 is not included in S4
        The value "mid" is required but not provided
-|}]
-[%%expect.type {|
 |}];;
 
 module type Prim_Id = sig external id: 'a -> 'a = "%identity" end
@@ -123,8 +121,6 @@ Error: Type "(module Prim_Id)" is not a subtype of "(module Id)"
        The two first-class module types differ by a coercion of
        the primitive "%identity" to a value.
 |}]
-[%%expect.type {|
-|}]
 
 let coerce_alias x = (x:(module Alias):>(module Nested))
 [%%expect.error {|
@@ -134,8 +130,6 @@ Line 1, characters 21-56:
 Error: Type "(module Alias)" is not a subtype of "(module Nested)"
        The two first-class module types differ by a coercion of
        a module alias "Named" to a module.
-|}]
-[%%expect.type {|
 |}]
 
 module type Nested_coercion = sig
@@ -187,6 +181,4 @@ Line 1, characters 29-49:
 1 | let x = (module struct end : T with type t2 = int);;
                                  ^^^^^^^^^^^^^^^^^^^^
 Error: The signature constrained by "with" has no component named "t2"
-|}]
-[%%expect.type {|
 |}]

@@ -51,8 +51,6 @@ Error: The value "x" has type "b8" but an expression was expected of type
        But the layout of b8 must be addressable
          because we must know concretely how to return a function result.
 |}]
-[%%expect.type {|
-|}]
 
 let bad (x : float#) = id_addressable x
 [%%expect.error {|
@@ -65,8 +63,6 @@ Error: The value "x" has type "float#" but an expression was expected of type
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be addressable
          because we must know concretely how to return a function result.
-|}]
-[%%expect.type {|
 |}]
 
 (* ...including at an unboxed product with an unaddressable component *)
@@ -84,8 +80,6 @@ Error: The value "x" has type "#(float# * string)"
          because we must know concretely how to return a function result.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]
 
 (* We can constrain an unfilled variable to always be addressable *)
@@ -109,8 +103,6 @@ Error: The value "x" has type "('a : '_representable_layout_4 addressable)"
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be addressable
          because it's the type of a variable bound by a `let`.
-|}]
-[%%expect.type {|
 |}]
 
 let nested (x : b8a) = id_addressable (id_addressable x)
@@ -155,8 +147,6 @@ Error: This expression has type "('a : bits8 addressable)"
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
-[%%expect.type {|
-|}]
 
 (* The sort really is shared between ['a] and ['b]: the argument sets it to
    [bits64], which does not unify with [b8a]'s [bits8 addressable] *)
@@ -173,8 +163,6 @@ Error: The value "x" has type "int64_u" but an expression was expected of type
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-|}]
-[%%expect.type {|
 |}]
 
 (* CR layouts: Meets for addressable are incomplete! See
@@ -204,8 +192,6 @@ Error: The value "y" has type "('a : bits8)"
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
 |}]
-[%%expect.type {|
-|}]
 
 (* Constraining the kind through the expected result no longer works:
    propagating it into the application sets the shared sort first, which
@@ -225,8 +211,6 @@ Error: The value "y" has type "b8a" but an expression was expected of type
          because it's the layout polymorphic type in an external declaration
          ([@layout_poly] forces all variables of layout 'any' to be
          representable at call sites).
-|}]
-[%%expect.type {|
 |}]
 
 (* okay if we constrain the kind earlier *)
@@ -254,8 +238,6 @@ Line 1, characters 19-53:
 Error: "[@layout_poly]" on this external declaration has no
        effect. Consider removing it or adding a type
        variable for it to operate on.
-|}]
-[%%expect.type {|
 |}]
 
 (* Regression test for an intermediary version of [addressable]: Intersecting
@@ -325,6 +307,4 @@ Error: The value "y" has type "b8 mixed_pair"
          because we must know concretely how to return a function result.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}]

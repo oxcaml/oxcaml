@@ -54,8 +54,6 @@ Error: This pattern matches values of type
        but a pattern was expected which matches values of type
          "($'a, $'a * insert, visit_action) context"
        The type constructor "$'a" would escape its scope
-|}]
-[%%expect.type {|
 |}];;
 
 let vexpr (type result) (type visit_action)

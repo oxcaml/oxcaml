@@ -23,8 +23,6 @@ Error: The value "M.f" is "dynamic"
        but is expected to be "static"
          because it is layout-polymorphic and being instantiated here.
 |}]
-[%%expect.type {|
-|}]
 
 (* layout-poly values after instantiation are still [static]. The same cannot be
 said for general static evaluation. *)
@@ -58,8 +56,6 @@ Error: Signature mismatch:
          val g : int
        The type "'a -> 'b -> unit" is not compatible with the type "int"
 |}]
-[%%expect.type {|
-|}]
 
 module F (M : S @ static) : sig
   val g : int
@@ -72,8 +68,6 @@ Line 4, characters 16-19:
                     ^^^
 Error: This expression is not allowed in a "let poly_" definition;
        it must be a function.
-|}]
-[%%expect.type {|
 |}]
 
 module F (M : S @ static) = struct
@@ -134,8 +128,6 @@ Error: Signature mismatch:
        The type "'_weak1 -> unit" is not compatible with the type "'a -> unit"
        Type "'_weak1" is not compatible with type "'a"
 |}]
-[%%expect.type {|
-|}]
 
 (* Re-generalization *)
 module F (M : sig
@@ -165,8 +157,6 @@ Line 6, characters 16-22:
                     ^^^^^^
 Error: This expression is not allowed in a "let poly_" definition;
        it must be a function.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -228,8 +218,6 @@ Line 3, characters 14-15:
                   ^
 Warning 26 [unused-var]: unused variable "g".
 |}]
-[%%expect.type {|
-|}]
 
 (* Inst_binding_op: layout-poly binding operator *)
 let poly_ ( let+ ) : layout_ x. ('a : x). 'a -> 'a = fun x -> x
@@ -245,8 +233,6 @@ Line 2, characters 8-12:
             ^^^^
 Error: Unbound value "(let+)"
 |}]
-[%%expect.type {|
-|}]
 
 (* Binding_op from a module signature raises the unsupported error *)
 module F (M : sig
@@ -260,6 +246,4 @@ Line 5, characters 10-14:
 5 |   let g = let+ x = 42 in x
               ^^^^
 Error: Instantiation of layout-polymorphic values is not yet supported for binding operators.
-|}]
-[%%expect.type {|
 |}]

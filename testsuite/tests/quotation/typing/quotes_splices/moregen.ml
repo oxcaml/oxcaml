@@ -115,8 +115,6 @@ Error: Signature mismatch:
          "(string -> unit) * (int -> unit)"
        Type "string" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 (*  [M4] is analogous to [M3], but featuring an uninhabited type *)
 
@@ -161,8 +159,6 @@ Error: Signature mismatch:
        Type "int * int" is not compatible with type "int * string"
        Type "int" is not compatible with type "string"
 |}]
-[%%expect.type {|
-|}]
 
 (* Some obvious cases with misplaced quotes/splices *)
 
@@ -190,8 +186,6 @@ Error: Signature mismatch:
          "('b -> unit) expr"
        Type "$('a) -> unit" is not compatible with type "$('b -> unit)"
 |}]
-[%%expect.type {|
-|}]
 
 (* error -- quote missing on expr's argument in structure (analogous) *)
 module M : sig
@@ -216,8 +210,6 @@ Error: Signature mismatch:
        The type "('a -> 'b) expr" is not compatible with the type
          "<[$('c) -> unit]> expr"
        Type "'a -> 'b" is not compatible with type "<[$('c) -> unit]>"
-|}]
-[%%expect.type {|
 |}]
 
 (* the correct version of the above *)

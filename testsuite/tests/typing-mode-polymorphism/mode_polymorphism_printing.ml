@@ -62,8 +62,6 @@ Error: The type of this expression,
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
-[%%expect.type {|
-|}]
 
 type ('a,'b) mytype = { x : 'a; y : 'b }
 [%%expect.type {|
@@ -335,8 +333,6 @@ Error: Signature mismatch:
        is not compatible with the type "t -> t @ portable"
        The return mode was expected to be "portable" but is "nonportable"
 |}]
-[%%expect.type {|
-|}]
 
 (* variant types *)
 
@@ -490,8 +486,6 @@ Line 2, characters 12-17:
                 ^^^^^
 Error: This expression has type "'a -> 'b" which is not a record type.
 |}]
-[%%expect.type {|
-|}]
 
 let optional_arg ?(g = fun x y -> x) () = ()
 [%%expect.type {|
@@ -565,8 +559,6 @@ Error: Signature mismatch:
        is not compatible with the type "('a -> int) -> unit"
        Type "'b @ 'm -> 'c @ [< 'n] -> 'c @ [> 'n]" is not compatible with type
          "int"
-|}]
-[%%expect.type {|
 |}]
 
 let call_and_return f x = f x, f

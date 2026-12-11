@@ -151,8 +151,6 @@ Error: The layout of type "string" is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 (* CR layouts v2.9: The "of the definition of t ..." part is not great and it
    should only refer to definitions that type check. Fixing it will involve
@@ -173,8 +171,6 @@ Error: The layout of type "t" is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Cannot directly declare a non-immediate type as immediate (record) *)
@@ -192,8 +188,6 @@ Error: The layout of type "t" is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Not guaranteed that t is immediate, so this is an invalid declaration *)
@@ -210,8 +204,6 @@ Error: The layout of type "t" is value
        But the layout of type "t" must be a sublayout of value non_pointer
          because of the definition of s at line 3, characters 2-26.
        Note: The layout of immediate is value non_pointer.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Can't ascribe to an immediate type signature with a non-immediate type *)
@@ -239,8 +231,6 @@ Error: Signature mismatch:
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Same as above but with explicit signature *)
@@ -262,8 +252,6 @@ Error: Signature mismatch:
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 module FM_invalid = F (struct type t = string end);;
@@ -284,8 +272,6 @@ Error: Modules do not match: sig type t = string end is not included in
      Note: The layout of immediate is value non_pointer.
      Note: The kinds mutable_data, immutable_data, and sync_data have
      the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 (* Can't use a non-immediate type even if mutually recursive *)
@@ -304,8 +290,6 @@ Error: The layout of type "s" is value non_float
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
-|}]
-[%%expect.type {|
 |}];;
 
 

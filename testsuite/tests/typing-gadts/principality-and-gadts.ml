@@ -73,8 +73,6 @@ Error: This pattern matches values of type "bool t"
        but a pattern was expected which matches values of type "int t"
        Type "bool" is not compatible with type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let f (type a) t (x : a) =
   begin match t, x with
@@ -88,8 +86,6 @@ Line 3, characters 17-18:
 3 |   | IntLit, n -> n+1
                      ^
 Error: The value "n" has type "a" but an expression was expected of type "int"
-|}]
-[%%expect.type {|
 |}]
 
 (**********************)
@@ -124,8 +120,6 @@ Line 3, characters 4-6:
         ^^
 Error: Unbound constructor "AB"
 |}]
-[%%expect.type {|
-|}]
 
 let f2 (type x) t1 =
   ignore (t1 : x t);
@@ -138,8 +132,6 @@ Line 4, characters 4-6:
         ^^
 Error: This variant pattern is expected to have type "x t"
        There is no constructor "AB" within type "t"
-|}]
-[%%expect.type {|
 |}]
 
 (* This should warn *)
@@ -154,8 +146,6 @@ Line 4, characters 4-6:
         ^^
 Error: This variant pattern is expected to have type "unit ab t"
        There is no constructor "AB" within type "t"
-|}]
-[%%expect.type {|
 |}]
 
 (* Example showing we need to warn when any part of the type is non generic. *)
@@ -189,8 +179,6 @@ end
 type _ gadt = F : Foo.t gadt
 
 type  'a t' = { a: 'a; b: 'a gadt } ;;
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module Foo : sig type t end
 type _ gadt = F : Foo.t gadt
@@ -214,8 +202,6 @@ Line 3, characters 27-28:
                                ^
 Error: This pattern matches values of type "int"
        but a pattern was expected which matches values of type "Foo.t"
-|}]
-[%%expect.type {|
 |}]
 
 type (_, _, _) eq3 = Refl3 : ('a, 'a, 'a) eq3
@@ -311,8 +297,6 @@ Error: This pattern matches values of type "N.t foo"
        but a pattern was expected which matches values of type "'a"
        This instance of "M.t" is ambiguous:
        it would escape the scope of its equation
-|}]
-[%%expect.type {|
 |}]
 
 let foo x =

@@ -46,8 +46,6 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a
@@ -219,8 +217,6 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a @@ portable
@@ -249,8 +245,6 @@ Error: Signature mismatch:
 
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -305,8 +299,6 @@ Error: Signature mismatch:
        The first mode-crosses less than the second along:
          contention: mod contended with 'a ≰ mod contended
          portability: mod portable with 'a ≰ mod portable
-|}]
-[%%expect.type {|
 |}]
 
 module M : sig
@@ -372,8 +364,6 @@ Error: Signature mismatch:
          contention: mod contended with 'b ≰ mod contended with 'a
          portability: mod portable with 'a ≰ mod portable with 'b
 |}]
-[%%expect.type {|
-|}]
 
 module M : sig
   type 'a t : immutable_data with 'a @@ portable
@@ -420,8 +410,6 @@ Error: The kind of type "Xm.t" is value mod contended with Xm.t
          because of the definition of t at line 2, characters 2-37.
        But the kind of type "Xm.t" must be a subkind of value mod contended
          because of the definition of q at line 1, characters 0-35.
-|}]
-[%%expect.type {|
 |}]
 
 
@@ -530,8 +518,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod shared
          because of the definition of t at line 2, characters 2-30.
 |}]
-[%%expect.type {|
-|}]
 
 module Incomparable_middle_bounds_with_constrained_parameter : sig
   type ('a : value mod shared) t : value mod contended
@@ -577,8 +563,6 @@ Error: Signature mismatch:
 
        The first mode-crosses less than the second along:
          externality: mod external_ with 'a @@ external64 ≰ mod external_
-|}]
-[%%expect.type {|
 |}]
 
 module Type_parameter_bound_saturates_with_bound : sig
@@ -637,8 +621,6 @@ Error: Signature mismatch:
 
        The first mode-crosses less than the second along:
          portability: mod portable with 'a ≰ mod portable
-|}]
-[%%expect.type {|
 |}]
 
 module Always_crosses_external : sig
@@ -720,8 +702,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod external_
          because of the definition of t at line 2, characters 2-33.
 |}]
-[%%expect.type {|
-|}]
 
 module Fails : sig
   type 'a t : value mod external_
@@ -753,8 +733,6 @@ Error: Signature mismatch:
        But the kind of the first must be a subkind of value mod external_
          because of the definition of t at line 2, characters 2-33.
 |}]
-[%%expect.type {|
-|}]
 
 (* Non-modal axes other than externality are not supported in with-bounds *)
 type 'a t : value with 'a @@ non_null
@@ -764,8 +742,6 @@ Line 1, characters 29-37:
                                  ^^^^^^^^
 Error: Unrecognized modality non_null.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a t : value with 'a @@ separable
 [%%expect.error {|
@@ -773,8 +749,6 @@ Line 1, characters 29-38:
 1 | type 'a t : value with 'a @@ separable
                                  ^^^^^^^^^
 Error: Unrecognized modality separable.
-|}]
-[%%expect.type {|
 |}]
 
 (* singleton unboxed types *)
@@ -810,8 +784,6 @@ Error: The kind of type "'a M.t" is bits64 mod portable with 'a
        But the kind of type "'a M.t" must be a subkind of any mod portable
          because of the definition of check_m_t_not_always_portable at line 1, characters 0-65.
 |}]
-[%%expect.type {|
-|}]
 
 type 'a check_m_t2_not_always_portable : any mod portable = 'a M.t2
 [%%expect.error {|
@@ -822,8 +794,6 @@ Error: The kind of type "'a M.t2" is bits64
          because of the definition of t2 at line 4, characters 2-53.
        But the kind of type "'a M.t2" must be a subkind of any mod portable
          because of the definition of check_m_t2_not_always_portable at line 1, characters 0-67.
-|}]
-[%%expect.type {|
 |}]
 
 (* unboxed products *)
@@ -855,8 +825,6 @@ Error: The kind of type "'a M/2.t" is
        But the kind of type "'a M/2.t" must be a subkind of any mod portable
          because of the definition of check_m_t_not_always_portable at line 1, characters 0-65.
 |}]
-[%%expect.type {|
-|}]
 
 
 (* inheriting a with-bound from a field *)
@@ -864,8 +832,6 @@ type 'a t : value mod external_ portable with 'a @@ external_
 
 type 'a check : value & void mod external_ portable with 'a @@ external_
   = #{ a : 'a t; u : unit# }
-[%%expect.error {|
-|}]
 [%%expect.type {|
 type 'a t : value mod portable external_ with 'a @@ external_
 type 'a check = #{ a : 'a t; u : unit#; }
@@ -883,8 +849,6 @@ Error: The kind of type "not_always_portable" is
        But the kind of type "not_always_portable" must be a subkind of
            any mod portable & any mod portable
          because of the annotation on the declaration of the type not_always_portable.
-|}]
-[%%expect.type {|
 |}]
 
 (* GADTs *)
@@ -911,8 +875,6 @@ Error: The kind of type "boxed_packed_not_external" is
            value mod external_
          because of the annotation on the declaration of the type boxed_packed_not_external.
 |}]
-[%%expect.type {|
-|}]
 
 type packed_not_portable : value mod portable = T : 'a t -> packed_not_portable [@@unboxed]
 [%%expect.error {|
@@ -925,6 +887,4 @@ Error: The kind of type "packed_not_portable" is
        But the kind of type "packed_not_portable" must be a subkind of
            value mod portable
          because of the annotation on the declaration of the type packed_not_portable.
-|}]
-[%%expect.type {|
 |}]

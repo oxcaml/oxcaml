@@ -14,8 +14,6 @@ Line 1, characters 12-76:
 1 | let rec x = let module M = struct let f = x let g = x () end in fun () -> ();;
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = let module _ = struct let _ = x () end in fun () -> ();;
@@ -24,8 +22,6 @@ Line 1, characters 12-66:
 1 | let rec x = let module _ = struct let _ = x () end in fun () -> ();;
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = let module M = struct let f = x () let g = x end in fun () -> ();;
@@ -34,8 +30,6 @@ Line 1, characters 12-76:
 1 | let rec x = let module M = struct let f = x () let g = x end in fun () -> ();;
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = (let module M = struct let f = y 0 let g = () end in fun () -> ())
@@ -45,8 +39,6 @@ Line 1, characters 12-78:
 1 | let rec x = (let module M = struct let f = y 0 let g = () end in fun () -> ())
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x =
@@ -59,8 +51,6 @@ Lines 2-4, characters 2-14:
 3 |     module N = struct let y = x end
 4 |   end in M.N.y..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 module type T = sig val y: int end
@@ -84,8 +74,6 @@ Line 1, characters 12-76:
 1 | let rec x = let module M = struct let f = x () and g = x end in fun () -> ();;
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 module type T = sig end

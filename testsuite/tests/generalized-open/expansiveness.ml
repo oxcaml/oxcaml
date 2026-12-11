@@ -58,8 +58,6 @@ Error: The type of this expression, "'_weak1 -> '_weak1",
        contains the non-generalizable type variable(s): "'_weak1".
        (see manual section 6.1.2)
 |}]
-[%%expect.type {|
-|}]
 
 module Square(X : sig val x : int end) = struct
   let result = X.x * X.x

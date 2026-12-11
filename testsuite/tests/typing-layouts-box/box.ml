@@ -293,8 +293,6 @@ Line 1, characters 58-59:
 Error: The value "b" has type "int64" but an expression was expected of type
          "int64_u box"
 |}]
-[%%expect.type {|
-|}]
 
 let check_word : type (a : word). a -> a box -> unit =
   fun _ _ -> ();;
@@ -347,8 +345,6 @@ Error: The value "x" has type "nested" = "float box"
        but an expression was expected of type "float"
        Type "float" is not compatible with type "float#"
 |}]
-[%%expect.type {|
-|}]
 
 (* But nested types still unify with each other *)
 let nested_eq (x : nested) (y : float# box box) = x = y;;
@@ -366,8 +362,6 @@ Line 1, characters 39-40:
 Error: The value "x" has type "float# box" = "float"
        but an expression was expected of type "int"
 |}]
-[%%expect.type {|
-|}]
 
 let mismatch2 (x : int# box) : int64 = x;;
 [%%expect.error {|
@@ -376,8 +370,6 @@ Line 1, characters 39-40:
                                            ^
 Error: The value "x" has type "int# box" = "int"
        but an expression was expected of type "int64"
-|}]
-[%%expect.type {|
 |}]
 
 type uf1 = float#
@@ -432,8 +424,6 @@ Line 1, characters 54-55:
                                                           ^
 Error: The value "y" has type "t_int_box" = "int"
        but an expression was expected of type "t_float_box" = "float"
-|}]
-[%%expect.type {|
 |}]
 
 type ua = float#
@@ -567,8 +557,6 @@ Error: The value "x" has type "int box" but an expression was expected of type
          "int"
        Type "int" is not compatible with type "int#"
 |}]
-[%%expect.type {|
-|}]
 
 let int_is_int_box (x : int) : int box = x;;
 [%%expect.error {|
@@ -578,8 +566,6 @@ Line 1, characters 41-42:
 Error: The value "x" has type "int" but an expression was expected of type
          "int box"
        Type "int#" is not compatible with type "int"
-|}]
-[%%expect.type {|
 |}]
 
 type boxed_string = string box;;
@@ -595,8 +581,6 @@ Line 1, characters 53-54:
                                                          ^
 Error: The value "x" has type "string" but an expression was expected of type
          "string box"
-|}]
-[%%expect.type {|
 |}]
 
 (* But box types still unify with themselves *)
@@ -667,8 +651,6 @@ Line 1, characters 14-21:
 Error: This constant has type "string" but an expression was expected of type
          "'a box"
 |}]
-[%%expect.type {|
-|}]
 
 (* ... including int32, whose unboxed version was removed *)
 let _ = f_box 42l;;
@@ -678,8 +660,6 @@ Line 1, characters 14-17:
                   ^^^
 Error: The constant "42l" has type "int32" but an expression was expected of type
          "'a box"
-|}]
-[%%expect.type {|
 |}]
 
 (* Test 26: Subtyping with polymorphic variants and box *)
@@ -705,8 +685,6 @@ Line 1, characters 43-55:
 Error: Type "ab box" = "[ `A | `B ] box" is not a subtype of "a box" = "[ `A ] box"
        Type "ab" = "[ `A | `B ]" is not a subtype of "a" = "[ `A ]"
        The second variant type does not allow tag(s) "`B"
-|}]
-[%%expect.type {|
 |}]
 
 (* [float# box] unifies with [float] across a subtype coercion *)
@@ -797,8 +775,6 @@ Line 3, characters 23-24:
 Error: The value "a" has type "a" = "string" but an expression was expected of type
          "'a box"
 |}]
-[%%expect.type {|
-|}]
 
 (* We can't discover something is boxed, then lower the GADT type (this would be
    unsound) *)
@@ -816,8 +792,6 @@ Error: This pattern matches values of type "string st"
        but a pattern was expected which matches values of type "$0 box st"
        Type "string" is not compatible with type "$0 box"
        The type constructor "$0" would escape its scope
-|}]
-[%%expect.type {|
 |}]
 
 (* Test 30: [(T box)#] = [T] -- the unboxed version of a [_ box] alias is
@@ -1114,8 +1088,6 @@ Line 2, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Equal"
 |}]
-[%%expect.type {|
-|}]
 
 (* We can refute the below, as we can see that the unboxed version of [int]
    isn't [value] *)
@@ -1144,8 +1116,6 @@ Line 2, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Equal"
 |}]
-[%%expect.type {|
-|}]
 
 let f (eq : (int box, string box) Type.eq) : unit =
   match eq with _ -> .
@@ -1171,8 +1141,6 @@ Line 2, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Equal"
 |}]
-[%%expect.type {|
-|}]
 let f (eq : (_ NonInst_value_value.t box, int * int) Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
@@ -1182,8 +1150,6 @@ Line 2, characters 16-17:
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Equal"
 |}]
-[%%expect.type {|
-|}]
 let f (eq : (_ NonInst_value_value.t box Comp.t, (int * int) Comp.t') Type.eq) : unit =
   match eq with _ -> .
 [%%expect.error {|
@@ -1192,8 +1158,6 @@ Line 2, characters 16-17:
                     ^
 Error: This match case could not be refuted.
        Here is an example of a value that would reach it: "Equal"
-|}]
-[%%expect.type {|
 |}]
 
 (* We refute this one because #(int * int) is not [value] *)
@@ -1257,8 +1221,6 @@ Line 4, characters 20-25:
 Error: Unbound value "unbox"
 Hint:   Did you mean "f_box"?
 |}]
-[%%expect.type {|
-|}]
 
 (* ref *)
 open (struct
@@ -1300,8 +1262,6 @@ Line 4, characters 18-23:
 Error: Unbound value "unbox"
 Hint:   Did you mean "f_box"?
 |}]
-[%%expect.type {|
-|}]
 
 (* Test 37: Private type abbreviations *)
 
@@ -1318,8 +1278,6 @@ Line 1, characters 19-20:
 1 | let id (x : t#) = (x : int)
                        ^
 Error: The value "x" has type "t#" but an expression was expected of type "int"
-|}]
-[%%expect.type {|
 |}]
 
 (* but [t#] is coercible to [int] *)
@@ -1378,8 +1336,6 @@ Line 1, characters 29-32:
                                  ^^^
 Error: The type "t'" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a, 'b) t = ('a * 'b) s2
 type ('a, 'b) t' = ('a, 'b) t#
@@ -1412,8 +1368,6 @@ Line 1, characters 29-32:
                                  ^^^
 Error: The type "t'" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 type ('a, 'b) t'' = ('a, 'b) t''#
 [%%expect.error {|
@@ -1421,8 +1375,6 @@ Line 1, characters 0-33:
 1 | type ('a, 'b) t'' = ('a, 'b) t''#
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: The type "t''" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (* Test 38: Unboxing through tuple type abbreviation *)
@@ -1454,8 +1406,6 @@ Error: The definition of "s" contains a cycle:
          "t box#" = "t",
          "t" = "s#"
 |}]
-[%%expect.type {|
-|}]
 
 (* CR box jbachurski: This should probably complain about the cycle instead
    once we expand abbreviations when determining unboxed versions. *)
@@ -1468,8 +1418,6 @@ Line 4, characters 0-12:
 4 | and t2 = t1#
     ^^^^^^^^^^^^
 Error: The type "t1" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (* Test 40: GADT equations commute *)
@@ -1582,8 +1530,6 @@ Line 1, characters 16-20:
                     ^^^^
 Error: The type "M.t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 let f (Equal : (M.t#, float#) Type.eq) (x : float) = (x : M.t)
 [%%expect.error {|
@@ -1592,8 +1538,6 @@ Line 1, characters 16-20:
                     ^^^^
 Error: The type "M.t" has no unboxed version.
 |}]
-[%%expect.type {|
-|}]
 
 let f (Equal : (M.t#, string) Type.eq) (x : string box) = (x : M.t)
 [%%expect.error {|
@@ -1601,8 +1545,6 @@ Line 1, characters 16-20:
 1 | let f (Equal : (M.t#, string) Type.eq) (x : string box) = (x : M.t)
                     ^^^^
 Error: The type "M.t" has no unboxed version.
-|}]
-[%%expect.type {|
 |}]
 
 (* Test 42: Subsumption checks with [box] *)
@@ -1613,8 +1555,6 @@ module M' : sig
 end = struct
   let f (x : 'b) : 'c = Obj.magic x
 end
-[%%expect.error {|
-|}]
 [%%expect.type {|
 module M' : sig val f : 'a box -> 'c end
 |}]
@@ -1641,8 +1581,6 @@ Error: Signature mismatch:
          val f : 'b -> 'c
        The type "'a box -> 'b" is not compatible with the type "'c -> 'd"
        Type "'a box" is not compatible with type "'c"
-|}]
-[%%expect.type {|
 |}]
 
 (* [box] is covariant *)

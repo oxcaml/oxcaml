@@ -47,8 +47,6 @@ Line 3, characters 23-24:
                            ^
 Error: Unbound type constructor "t"
 |}]
-[%%expect.type {|
-|}]
 
 let _ = catch @@ fun () -> ignore (f M.ab MAB A)
 [%%expect.error {|
@@ -56,8 +54,6 @@ Line 1, characters 35-36:
 1 | let _ = catch @@ fun () -> ignore (f M.ab MAB A)
                                        ^
 Error: Unbound value "f"
-|}]
-[%%expect.type {|
 |}]
 
 (* variant *)
@@ -104,8 +100,6 @@ Line 4, characters 23-24:
                            ^
 Error: Unbound type constructor "t"
 |}]
-[%%expect.type {|
-|}]
 
 (* the answer shouldn't be 3 *)
 let x = f MAB M.ab M.a;;
@@ -114,8 +108,6 @@ Line 1, characters 8-9:
 1 | let x = f MAB M.ab M.a;;
             ^
 Error: Unbound value "f"
-|}]
-[%%expect.type {|
 |}]
 
 (* using records *)
@@ -162,8 +154,6 @@ Line 3, characters 23-24:
                            ^
 Error: Unbound type constructor "t"
 |}]
-[%%expect.type {|
-|}]
 
 let p = f M.ab MAB { a = 42 };;
 [%%expect.error {|
@@ -171,8 +161,6 @@ Line 1, characters 8-9:
 1 | let p = f M.ab MAB { a = 42 };;
             ^
 Error: Unbound value "f"
-|}]
-[%%expect.type {|
 |}]
 
 

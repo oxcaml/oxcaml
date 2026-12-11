@@ -64,8 +64,6 @@ Error: The layout of type "a" is value
          because of the annotation on the declaration of the type a.
        Note: The layout of immediate is value non_pointer.
 |}]
-[%%expect.type {|
-|}]
 
 (* These almost demonstrate the bad mutual recursion behavior, but work. *)
 

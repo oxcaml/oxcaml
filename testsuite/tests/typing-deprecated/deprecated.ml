@@ -453,8 +453,6 @@ Line 1, characters 8-9:
             ^
 Alert deprecated: module D
 |}]
-[%%expect.type {|
-|}]
 
 include D [@@ocaml.warning "-3"]
 ;;
@@ -595,8 +593,6 @@ Line 1, characters 20-33:
                         ^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning!
 |}]
-[%%expect.type {|
-|}]
 
 
 let x = () [@ocaml.ppwarning "Pp warning 1!"]
@@ -645,8 +641,6 @@ Line 8, characters 22-36:
 8 |   [@@@ocaml.ppwarning "Pp warning2!"]
                           ^^^^^^^^^^^^^^
 Warning 22 [preprocessor]: Pp warning2!
-|}]
-[%%expect.error {|
 |}]
 [%%expect.type {|
 module X' : sig end
@@ -704,8 +698,6 @@ Line 1, characters 4-31:
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "_::_"
-|}]
-[%%expect.type {|
 |}]
 let[@ocaml.warning "-8-22"] ([][@ocaml.ppwarning "XX"]) = []
 ;;

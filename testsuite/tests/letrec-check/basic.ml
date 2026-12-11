@@ -34,8 +34,6 @@ Line 1, characters 16-17:
 1 | let rec x = let y = () in x;;
                     ^
 Warning 26 [unused-var]: unused variable "y".
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = [y]
@@ -90,8 +88,6 @@ Line 1, characters 12-20:
 1 | let rec x = ignore x;;
                 ^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = y 0 and y _ = ();;
@@ -100,8 +96,6 @@ Line 1, characters 12-15:
 1 | let rec x = y 0 and y _ = ();;
                 ^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec b = if b then true else false;;
@@ -110,8 +104,6 @@ Line 1, characters 12-37:
 1 | let rec b = if b then true else false;;
                 ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = function
@@ -133,8 +125,6 @@ Line 1, characters 12-35:
 1 | let rec x = { x with contents = 3 }  [@ocaml.warning "-23"];;
                 ^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 (* this is rejected as `c` will be dereferenced during the copy,
@@ -145,8 +135,6 @@ Line 1, characters 12-39:
 1 | let rec c = { c with Complex.re = 1.0 };;
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = `A y
@@ -200,8 +188,6 @@ Lines 2-4, characters 2-6:
 3 |     let z = y in ignore z
 4 |   done
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x =
@@ -215,8 +201,6 @@ Lines 2-4, characters 2-6:
 3 |     ()
 4 |   done
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x =
@@ -230,8 +214,6 @@ Lines 2-4, characters 2-6:
 3 |     ()
 4 |   done
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x =
@@ -245,8 +227,6 @@ Lines 2-4, characters 2-6:
 3 |     let y = x in ignore y
 4 |   done
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x =
@@ -260,8 +240,6 @@ Lines 2-4, characters 2-6:
 3 |     ()
 4 |   done
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x =
@@ -275,8 +253,6 @@ Lines 2-4, characters 2-6:
 3 |     let y = x in ignore y
 4 |   done
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -287,8 +263,6 @@ Line 1, characters 12-22:
 1 | let rec x = y.contents and y = { contents = 3 };;
                 ^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x = assert y and y = true;;
@@ -297,8 +271,6 @@ Line 1, characters 12-20:
 1 | let rec x = assert y and y = true;;
                 ^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 (* Recursively constructing arrays of known non-float type is permitted *)
@@ -332,8 +304,6 @@ Line 6, characters 14-26:
 6 |   let rec x = Stdlib.ref y
                   ^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 (* An example, from Leo White, of let rec bindings that allocate
@@ -351,8 +321,6 @@ Line 3, characters 4-52:
 3 |     if p then (fun y -> x + g y) else (fun y -> g y)
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 let rec x =
@@ -367,8 +335,6 @@ Lines 2-4, characters 2-30:
 3 |     _ -> "x"
 4 |   | exception Not_found -> "z"
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}];;
 
 
@@ -395,8 +361,6 @@ Lines 10-12, characters 2-25:
 11 |   and y = ref wrong
 12 |   in ref ("foo" ^ ! ! !x)..
 Error: This kind of expression is not allowed as right-hand side of "let rec"
-|}]
-[%%expect.type {|
 |}]
 
 (* in this case, x does not depend on y, so everything is fine *)

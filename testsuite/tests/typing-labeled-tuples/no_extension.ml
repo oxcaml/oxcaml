@@ -54,8 +54,6 @@ Line 1, characters 9-25:
              ^^^^^^^^^^^^^^^^
 Error: This tuple type has two labels named "x"
 |}]
-[%%expect.type {|
-|}]
 
 let f x y = ~x, ~x:y
 
@@ -64,8 +62,6 @@ Line 1, characters 12-20:
 1 | let f x y = ~x, ~x:y
                 ^^^^^^^^
 Error: This tuple expression has two labels named "x"
-|}]
-[%%expect.type {|
 |}]
 
 let x = ~x:5, ~x:"hi"
@@ -76,8 +72,6 @@ Line 1, characters 8-21:
             ^^^^^^^^^^^^^
 Error: This tuple expression has two labels named "x"
 |}]
-[%%expect.type {|
-|}]
 
 let f x y = ~(x : int), ~x:(y : string)
 
@@ -86,8 +80,6 @@ Line 1, characters 12-39:
 1 | let f x y = ~(x : int), ~x:(y : string)
                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This tuple expression has two labels named "x"
-|}]
-[%%expect.type {|
 |}]
 
 let f (~x, ~x:y) = x, y
@@ -98,8 +90,6 @@ Line 1, characters 6-16:
           ^^^^^^^^^^
 Error: This tuple pattern has two labels named "x"
 |}]
-[%%expect.type {|
-|}]
 
 let f (~x:_, ~x:_) = ()
 
@@ -108,8 +98,6 @@ Line 1, characters 6-18:
 1 | let f (~x:_, ~x:_) = ()
           ^^^^^^^^^^^^
 Error: This tuple pattern has two labels named "x"
-|}]
-[%%expect.type {|
 |}]
 
 let f (~(x:int), ~x:(y:string)) = x, y
@@ -120,8 +108,6 @@ Line 1, characters 6-31:
           ^^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This tuple pattern has two labels named "x"
 |}]
-[%%expect.type {|
-|}]
 
 let (_ : x : int * x : string) = assert false
 
@@ -131,8 +117,6 @@ Line 1, characters 9-29:
              ^^^^^^^^^^^^^^^^^^^^
 Error: This tuple type has two labels named "x"
 |}]
-[%%expect.type {|
-|}]
 
 let (_ : ('a -> x : int * x : string) -> 'b) = assert false
 
@@ -141,6 +125,4 @@ Line 1, characters 16-36:
 1 | let (_ : ('a -> x : int * x : string) -> 'b) = assert false
                     ^^^^^^^^^^^^^^^^^^^^
 Error: This tuple type has two labels named "x"
-|}]
-[%%expect.type {|
 |}]

@@ -37,8 +37,6 @@ Error: This value is "local" to the parent region
          because it is a function return value.
          Hint: Use exclave_ to return a local value.
 |}]
-[%%expect.type {|
-|}]
 
 
 let contents_can't_escape_by_mode_crossing
@@ -49,6 +47,4 @@ Line 3, characters 11-35:
 3 | = fun t -> [%atomic.loc t.contents]
                ^^^^^^^^^^^^^^^^^^^^^^^^
 Error: This value is "local" to the parent region but is expected to be "global".
-|}]
-[%%expect.type {|
 |}]

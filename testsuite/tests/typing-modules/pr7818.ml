@@ -124,8 +124,6 @@ Error: Signature mismatch:
        In module "Id2":
        Module "T'.Term0.Id" cannot be aliased
 |}]
-[%%expect.type {|
-|}]
 
 module Make3 (T' : S) = struct
   module T = struct
