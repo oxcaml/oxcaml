@@ -181,6 +181,7 @@ type error =
     Repeated_parameter
   | Duplicate_constructor of string
   | Too_many_constructors
+  | Too_many_constructors_for_jsir
   | Duplicate_label of string
   | Unboxed_atomic_label
   | Recursive_abbrev of string * Env.t * reaching_type_path

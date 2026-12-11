@@ -928,6 +928,9 @@ module Generate (Target : Target_sig.S) = struct
         let* f = register_import ~name:"caml_obj_tag" (Fun (Type.primitive_type 1)) in
         let* x = x in
         return (W.Call (f, [ x ])));
+    (* Emitted by the OxCaml JSIR backend for arrays whose kind is not known
+       statically. *)
+    register_un_prim "%is_float_array" `Pure ~ret_typ:int_sn Memory.check_is_float_array;
     if Config.Flag.portable_int ()
     then
       register_un_prim "%int_neg" `Pure ~typ:int_lu ~ret_typ:int_lu Value64.int_neg
@@ -3276,8 +3279,8 @@ module Generate (Target : Target_sig.S) = struct
                       loop (x :: acc) r
                 in
                 loop [] l
-            | IsInt, [ x ] ->
-                if Config.Flag.portable_int ()
+            | IsInt { variant_only }, [ x ] ->
+                if Config.Flag.portable_int () && not variant_only
                 then Value64.check_is_int x
                 else Value.check_is_int x
             | Vectlength kind, [ x ] -> (
@@ -3291,7 +3294,7 @@ module Generate (Target : Target_sig.S) = struct
                     let* ift = Memory.float_array_length (load y) in
                     let* iff = Arith.const 0l in
                     return (W.IfExpr (I32, cond, ift, iff)))
-            | (Not | Lt | Le | Eq | Neq | Ult | Array_get | IsInt | Vectlength _), _ ->
+            | (Not | Lt | Le | Eq | Neq | Ult | Array_get | IsInt _ | Vectlength _), _ ->
                 assert false))
 
   and translate_instr ctx context i =

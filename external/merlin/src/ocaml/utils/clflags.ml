@@ -49,6 +49,7 @@ let shape_format        = ref Old_merlin
 let store_occurrences   = ref true
 let print_types         = ref false
 let[@inline] target_is_native () = false
+let[@inline] target_is_jsir () = false
 let error_size          = ref 500
 let dont_write_files    = ref true
 let keep_locs           = ref true

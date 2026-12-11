@@ -2072,7 +2072,9 @@ and compile infos pc state (instrs : instr list) =
                   !compiled_blocks
             in
             let isint_var = Var.fresh () in
-            let instrs = Let (isint_var, Prim (IsInt, [ Pv x ])) :: instrs in
+            let instrs =
+              Let (isint_var, Prim (IsInt { variant_only = false }, [ Pv x ])) :: instrs
+            in
             instrs, Cond (isint_var, (isint_branch, []), (isblock_branch, [])), state)
     | BOOLNOT ->
         let y = State.accu state in
@@ -2651,7 +2653,11 @@ and compile infos pc state (instrs : instr list) =
         let x, state = State.fresh_var state in
 
         if debug_parser () then Format.printf "%a = !%a@." Var.print x Var.print y;
-        compile infos (pc + 1) state (Let (x, Prim (IsInt, [ Pv y ])) :: instrs)
+        compile
+          infos
+          (pc + 1)
+          state
+          (Let (x, Prim (IsInt { variant_only = false }, [ Pv y ])) :: instrs)
     | BEQ ->
         let n = gets32 code (pc + 1) in
         let offset = gets code (pc + 2) in
@@ -3716,6 +3722,43 @@ let restore_source_paths (program : Code.program) =
       in
       { program with blocks }
 
+let register_externals (program : Code.program) =
+  Addr.Map.iter
+    (fun _ block ->
+      List.iter block.body ~f:(function
+        | Let (_, Prim (Extern (name, _), _)) -> Primitive.add_external name
+        | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> ()))
+    program.blocks
+
+let assign_jsir_import_shapes (program : Code.program) =
+  let shape_of_name (name : Code.constant) =
+    match name with
+    | NativeString (Byte name | Utf (Utf8 name)) | String name -> Shape.Store.load ~name
+    | _ -> None
+  in
+  let fields = Var.Hashtbl.create 16 in
+  Addr.Map.iter
+    (fun _ block ->
+      List.iter block.body ~f:(function
+        | Let (x, Prim (Extern ("caml_get_global", _), [ Pc name ])) ->
+            Option.iter (shape_of_name name) ~f:(Shape.State.assign x)
+        | Let (y, Field (x, n, _)) -> Var.Hashtbl.replace fields y (x, n)
+        | Let _ | Assign _ | Set_field _ | Offset_ref _ | Array_set _ | Event _ -> ()))
+    program.blocks;
+  let rec propagate y =
+    if not (Shape.State.mem y)
+    then
+      match Var.Hashtbl.find_opt fields y with
+      | None -> ()
+      | Some (x, n) -> (
+          propagate x;
+          match Shape.State.get x with
+          | Some { desc = Block l; _ } when n < List.length l ->
+              Shape.State.propagate x n y
+          | Some _ | None -> ())
+  in
+  Var.Hashtbl.iter (fun y _ -> propagate y) fields
+
 let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic =
   let magic = Magic_number.of_string (really_input_string ic Magic_number.size) in
   (match Magic_number.kind magic with
@@ -3744,10 +3787,13 @@ let from_jsir_channel ~target:(expected_target : Code.jsir_target) ~filename ic 
   Code.Var.set_last last_var;
   List.iter var_names ~f:(fun (var, name) -> Code.Variable_name.set var name);
   let program = restore_source_paths (Code.Marshalable_program.to_program program) in
+  register_externals program;
   let program =
     if whole_program
     then Code.prepend program (register_predefined_exceptions ())
-    else program
+    else (
+      assign_jsir_import_shapes program;
+      program)
   in
   let unit =
     { name = exported_compilation_unit

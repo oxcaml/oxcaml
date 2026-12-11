@@ -57,6 +57,14 @@ This is a convention specific to JSIR, and as such normal debuggers will not be 
 
 `-g` does not change the `js_of_ocaml` commands: what `js_of_ocaml` does with this information is chosen with `-jsoo-opt`, for example `--source-map`, `--pretty`, or `--debuginfo` (which puts the locations in comments in the generated JavaScript).
 
+The WebAssembly archive of the standard library is compiled with `--pretty`, so that its functions have names in stack traces.
+
+The separate-compilation archives shipped with the compiler contain inline maps.
+A link that requests a map includes their mappings and available source text; a link without maps discards them.
+`--source-map-no-source` is a compile option: it does not strip text already embedded in an archive.
+The JSIR of these libraries records a source as `/oxcaml/stdlib/` followed by its path below the standard library directory. `ocamlopt` runs `js_of_ocaml` with a `BUILD_PATH_PREFIX_MAP` entry from that prefix to the standard library directory, so `js_of_ocaml` reads the sources that are installed there, and names them by the recorded path in source maps. Sources that are not installed, such as those of `Sys`, `unix`, `str` and compiler-libs, have no text in the map of a `-link-jsir` link.
+When `-directory` is below that prefix, as when these libraries are compiled, `ocamlopt` also adds an entry from it to the current directory.
+
 For source maps, pass `-jsoo-opt --source-map-inline`.
 `--source-map` (a separate `.map` file) only works for the link of an executable, as `js_of_ocaml link` ignores source maps that are not inline in the files it is given. To get the source map of an executable in a separate file:
 
@@ -79,7 +87,7 @@ The JSIR linker renumbers the variables and block addresses of each unit so that
 
 The JSIR of a unit refers to the symbols of other units through the runtime's symbol table: a unit binds `caml_get_symbol` (or `caml_get_global`, for a module block) to a fresh variable at the start of its entry block, and registers its own symbols with `caml_register_symbol` (`caml_register_global` for its module block) where they are defined.
 JSIR files record these variables (`symbol_imports` and `symbol_exports` in [`Code.jsir_file`](../../../external/js_of_ocaml/compiler/lib/code.mli)), and the linker substitutes the importing unit's variable with the exporting unit's, deleting the `caml_get_symbol` binding.
-The `caml_register_global` calls are deleted too unless `-linkall` is given (as `js_of_ocaml` does for bytecode executables), so that `js_of_ocaml` can remove the fields of module blocks that are not used.
+The `caml_register_global` calls are deleted too, so that `js_of_ocaml` can remove the fields of module blocks that are not used.
 
 For WebAssembly, code is linked the same way: each `External_code` variable is replaced with the variable of the matching `Code` exported by an earlier unit, the `External_code` binding is removed, and all `Code` exports are cleared so `wasm_of_ocaml` can drop unused code. Linking fails if no earlier unit exports the code.
 
@@ -141,6 +149,9 @@ With `-jsoo-effects disabled`, performing an effect or installing a handler fail
 The following are not yet supported in JSIR translation, and will raise an exception in the compiler when encountered:
 
 1. SIMD/vector types: `vec128`, `vec256` and `vec512`
+
+### Classic mode
+The translation does not support the Flambda 2 classic mode, so `-Oclassic` (and the `[@@@flambda_oclassic]` attribute) is ignored: the unit is compiled as if no optimisation flag was given.
 
 ## External stub behaviour
 For `external` declarations containing both bytecode and native names, the JSIR pass uses the **bytecode** name for most cases, and such JavaScript stubs are compatible with the existing `js_of_ocaml` stubs.

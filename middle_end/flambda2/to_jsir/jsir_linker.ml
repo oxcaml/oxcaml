@@ -201,7 +201,8 @@ let registers_symbol ~register_globals (instr : Jsir.instr) =
   | Let
       ( _,
         ( Prim
-            ( (Vectlength _ | Array_get | Not | IsInt | Eq | Neq | Lt | Le | Ult),
+            ( ( Vectlength _ | Array_get | Not | IsInt _ | Eq | Neq | Lt | Le
+              | Ult ),
               _ )
         | Apply _ | Block _ | Field _ | Closure _ | Constant _ | Special _
         | Code _ | External_code _ | Set_of_closures _ | Project_function_slot _
