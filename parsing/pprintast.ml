@@ -1125,6 +1125,16 @@ and expression ctxt f x =
           paren true (expression reset_ctxt) f x
         else
           pp f "@[<2>exclave_ %a@]" (expression ctxt) sbody
+    | Pexp_safe (why, e) ->
+        if ctxt.semi then
+          paren true (expression reset_ctxt) f x
+        else
+          let keyword =
+            match why with
+            | Proven -> "proven_safe_"
+            | Assumed -> "assume_safe_"
+          in
+          pp f "@[<2>%s %a@]" keyword (expression ctxt) e
     | Pexp_apply (e, l) ->
         begin if not (sugar_expr ctxt f x) then
             match view_fixity_of_exp e with
@@ -1218,10 +1228,6 @@ and expression ctxt f x =
         pp f "@[<hov2>assert@ %a@]" (simple_expr ctxt) e
     | Pexp_lazy (e) ->
         pp f "@[<hov2>lazy@ %a@]" (simple_expr ctxt) e
-    | Pexp_safe (Proven, e) ->
-        pp f "@[<hov2>proven_safe_@ %a@]" (simple_expr ctxt) e
-    | Pexp_safe (Assumed, e) ->
-        pp f "@[<hov2>assume_safe_@ %a@]" (simple_expr ctxt) e
     (* Pexp_poly: impossible but we should print it anyway, rather than
        assert false *)
     | Pexp_poly (e, None) ->
