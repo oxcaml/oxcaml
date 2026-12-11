@@ -506,9 +506,41 @@ let the_block_contents_of info x =
           | _ -> None)
         x
 
+(* The variable in the [value_slot] of [closure], which is the closure of the function
+   slot [project_from].
+
+   Flambda code can only refer to symbols, so it reads a toplevel variable
+   that a closure captures by projecting it from the symbol of the closure,
+   whereas a [Code] can refer to the toplevel variable. *)
+let value_slot_approx (info : Info.t) closure ~project_from ~value_slot =
+  let rec loop visited closure (project_from : function_slot) =
+    get_approx
+      info
+      (fun z ->
+        match info.info_defs.(Var.idx z) with
+        | Expr (Set_of_closures { function_slots = (slot, _) :: _; value_slots })
+          when slot.offset = project_from.offset ->
+            List.find_map value_slots ~f:(fun (offset, y) ->
+                if offset = value_slot then Some y else None)
+        | Expr (Project_function_slot { closure; move_from; move_to })
+          when move_to.offset = project_from.offset && not (Var.Set.mem z visited) ->
+            (* All the closures of a set have the same value slots. *)
+            loop (Var.Set.add z visited) closure move_from
+        | Expr _ | Phi _ | Param -> None)
+      None
+      (fun u v ->
+        match u, v with
+        | Some n, Some m when Var.equal n m -> u
+        | _ -> None)
+      closure
+  in
+  loop Var.Set.empty closure project_from
+
 (*XXX Maybe we could iterate? *)
 let direct_approx (info : Info.t) x =
   match info.info_defs.(Var.idx x) with
+  | Expr (Project_value_slot { closure; project_from; value_slot }) ->
+      value_slot_approx info closure ~project_from ~value_slot
   | Expr (Field (y, n, _)) ->
       get_approx
         info
