@@ -302,11 +302,10 @@ let[@inline] erase_subkind kind =
   | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
   | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
   | Unboxed_vec512_array | Unboxed_mask_array | Unboxed_product_array
-  | Variant _ ->
-    Flambda_kind.With_subkind.create
-      (Flambda_kind.With_subkind.kind kind)
-      Flambda_kind.With_subkind.Non_null_value_subkind.Anything
-      (Flambda_kind.With_subkind.nullable kind)
+  | Variant _ -> (
+    match Flambda_kind.With_subkind.nullable kind with
+    | Nullable -> Flambda_kind.With_subkind.any_value
+    | Non_nullable -> Flambda_kind.With_subkind.any_non_null_value)
 
 let rewrite_boxed_number_kind context metadata kind bn =
   (* The contents of boxed numbers are tracked via [Boxed_number] fields. If the
@@ -400,9 +399,7 @@ let rec rewrite_kind_with_subkind context metadata kind =
                 (shape, kinds))
           non_consts
       in
-      Flambda_kind.With_subkind.create Flambda_kind.value
-        (Flambda_kind.With_subkind.Non_null_value_subkind.Variant
-           { consts; non_consts })
+      Flambda_kind.With_subkind.variant ~consts ~non_consts
         (Flambda_kind.With_subkind.nullable kind))
 
 let rewrite_kind_with_subkind context var kind =

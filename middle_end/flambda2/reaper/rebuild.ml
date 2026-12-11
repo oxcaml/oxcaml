@@ -1691,13 +1691,10 @@ let rebuild_make_block_default_case env (bp : Bound_pattern.t)
     | Mixed _ | Naked_floats -> block_kind
     | Values (tag, subkinds) -> (
       let ks =
-        KS.create K.value
-          (Variant
-             { consts = Target_ocaml_int.Set.empty;
-               non_consts =
-                 Tag.Scannable.Map.singleton tag
-                   (KS.Non_null_value_subkind.Determined (block_shape, subkinds))
-             })
+        KS.variant ~consts:Target_ocaml_int.Set.empty
+          ~non_consts:
+            (Tag.Scannable.Map.singleton tag
+               (KS.Non_null_value_subkind.Determined (block_shape, subkinds)))
           Non_nullable
       in
       let ks = Analysis.rewrite_kind_with_subkind env.solution bound_name ks in

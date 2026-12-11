@@ -39,3 +39,21 @@ let () =
       check "a value may not be used as an array of unboxed elements"
         (not (K.compatible K.any_value ~when_used_at:kind)))
     arrays_of_unboxed_elements
+
+(* [of_scannable_class] on each of the 16 classes: the GC must scan the kind if
+   the class has a block that the GC manages, and the kind has null if and only
+   if the class has null. *)
+
+let () =
+  List.iter
+    (fun cls ->
+      let kind = K.of_scannable_class cls in
+      let has_managed_block = Scannable.Class.may_be_heap_block cls in
+      let has_null =
+        match K.nullable kind with Nullable -> true | Non_nullable -> false
+      in
+      check "the GC scans a kind whose class has a block that the GC manages"
+        (K.must_be_gc_scannable kind || not has_managed_block);
+      check "a kind has null if and only if its class has null"
+        (Bool.equal has_null (Scannable.Class.may_be_null cls)))
+    Scannable.Class.all

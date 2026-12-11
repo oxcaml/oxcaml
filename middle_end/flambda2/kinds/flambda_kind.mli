@@ -268,7 +268,60 @@ module With_subkind : sig
 
   type t = full_kind
 
-  val create : kind -> Non_null_value_subkind.t -> Nullable.t -> t
+  val create : Non_null_value_subkind.t -> Nullable.t -> t
+
+  (** The values of a variant type with these constructors, or null if the
+      [Nullable.t] allows it. *)
+  val variant :
+    consts:Target_ocaml_int.Set.t ->
+    non_consts:Non_null_value_subkind.constructor_shape Tag.Scannable.Map.t ->
+    Nullable.t ->
+    t
+
+  (** How a value kind is written in fexpr. A writer reads from [nullable]
+      whether the kind has null: a [Shaped] does not say, and the class of a
+      [Class] says the same as [nullable]. *)
+  module Syntax : sig
+    (** The classes that have a name in fexpr. The name says what a value is if
+        it is not null. *)
+    type named_class =
+      | Any_value  (** A tagged integer or any block. *)
+      | Tagged_int_or_ooh_block
+          (** A tagged integer or a block that the GC does not manage. *)
+      | Tagged_int
+
+    (** The named class with these values, and with null if [may_be_null]. *)
+    val class_of_name : named_class -> may_be_null:bool -> Scannable.Class.t
+
+    (** The smallest named class that has every value of the given class, apart
+        from null. *)
+    val named_class : Scannable.Class.t -> named_class
+
+    type shaped =
+      | Block of Non_null_value_subkind.t
+          (** A block of known shape, whether the GC manages it or not. *)
+      | Variant of
+          { consts : Target_ocaml_int.Set.t;
+            non_consts :
+              Non_null_value_subkind.constructor_shape Tag.Scannable.Map.t
+          }
+
+    type t =
+      | Class of Scannable.Class.t
+          (** Nothing known but the class. It has null if and only if the kind
+              has. *)
+      | Shaped of shaped
+  end
+
+  (** Fails if the kind is not [Value]. *)
+  val syntax : t -> Syntax.t
+
+  (** A value of the given class, with no known shape. The result has every
+      value of the class. It may have more: at present a kind stores one of the
+      three named classes of [Syntax], with or without null, so the result is
+      the smallest of those that contains the class. For example, the class with
+      only blocks that the GC manages gives the kind of any value but null. *)
+  val of_scannable_class : Scannable.Class.t -> t
 
   val anything : kind -> t
 
@@ -284,6 +337,8 @@ module With_subkind : sig
 
   (* [any_value] is nullable *)
   val any_value : t
+
+  val any_non_null_value : t
 
   val naked_immediate : t
 

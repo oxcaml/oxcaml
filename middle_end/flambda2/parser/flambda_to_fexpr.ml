@@ -57,7 +57,11 @@ let is_default_kind_with_subkind (k : Flambda_kind.With_subkind.t) =
 let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
     Fexpr.subkind =
   match k with
-  | Anything -> Anything
+  | Anything | Tagged_immediate | Gc_ignorable | Variant _ ->
+    (* Temporary: [syntax] never puts these constructors in [Block]. They go
+       away when [Block] holds the shape of a block. Removed by "Write and print
+       Flambda 2 kinds from their Scannable.t". *)
+    Misc.fatal_error "Not the shape of a block"
   | Boxed_float32 -> Boxed_float32
   | Boxed_float -> Boxed_float
   | Boxed_int32 -> Boxed_int32
@@ -67,9 +71,6 @@ let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
   | Boxed_vec256 -> Boxed_vec256
   | Boxed_vec512 -> Boxed_vec512
   | Boxed_mask -> Boxed_mask
-  | Tagged_immediate -> Tagged_immediate
-  | Gc_ignorable -> Gc_ignorable
-  | Variant { consts; non_consts } -> variant_subkind consts non_consts
   | Float_array -> Float_array
   | Immediate_array -> Immediate_array
   | Value_array -> Value_array
@@ -111,9 +112,18 @@ and kind_with_subkind (k : Flambda_kind.With_subkind.t) :
     Fexpr.kind_with_subkind =
   match Flambda_kind.With_subkind.kind k with
   | Value ->
-    Value
-      ( subkind (Flambda_kind.With_subkind.non_null_value_subkind k),
-        Flambda_kind.With_subkind.nullable k )
+    let subkind : Fexpr.subkind =
+      match Flambda_kind.With_subkind.syntax k with
+      | Shaped (Block k) -> subkind k
+      | Shaped (Variant { consts; non_consts }) ->
+        variant_subkind consts non_consts
+      | Class cls -> (
+        match Flambda_kind.With_subkind.Syntax.named_class cls with
+        | Any_value -> Anything
+        | Tagged_int_or_ooh_block -> Gc_ignorable
+        | Tagged_int -> Tagged_immediate)
+    in
+    Value (subkind, Flambda_kind.With_subkind.nullable k)
   | Naked_number nnk -> Naked_number nnk
   | Region -> Region
   | Rec_info -> Rec_info
@@ -178,7 +188,12 @@ let const c : Fexpr.const =
   | Null -> Null
   | Poison (kind, name) ->
     (* Only the kind matters, so a value is written without [?]. *)
-    let kind = Flambda_kind.With_subkind.create kind Anything Non_nullable in
+    let kind : Flambda_kind.With_subkind.t =
+      match kind with
+      | Value -> Flambda_kind.With_subkind.any_non_null_value
+      | Naked_number _ | Region | Rec_info ->
+        Flambda_kind.With_subkind.anything kind
+    in
     Poison (kind_with_subkind kind, name)
 
 let simple env s =
