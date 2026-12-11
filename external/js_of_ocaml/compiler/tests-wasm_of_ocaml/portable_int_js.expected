@@ -6,3 +6,13 @@ number:-1099511627779
 ello
 1099511627779
 number:1099511627779
+number:9007199254740991
+number:-9007199254740991
+number:9007199254740991
+number:-9007199254740991
+Invalid_argument: integer does not fit in a JavaScript safe integer
+Invalid_argument: integer does not fit in a JavaScript safe integer
+Invalid_argument: integer does not fit in a JavaScript safe integer
+Invalid_argument: integer does not fit in a JavaScript safe integer
+Invalid_argument: integer does not fit in a JavaScript safe integer
+Invalid_argument: integer does not fit in a JavaScript safe integer
