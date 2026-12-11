@@ -2349,7 +2349,7 @@ let value_kind_of_pointerness = function
   | Pointer -> Pgenval
 
 let pointerness_of_separability sep =
-  if Jkind_axis.Separability.(le sep (upper_bound_if_is_always_gc_ignorable ()))
+  if Jkind_axis.Separability.(le sep (upper_bound_if_is_always_immediate ()))
   then Immediate else Pointer
 
 let rec transl_mixed_product_element (element : Types.mixed_block_element)
