@@ -55,3 +55,15 @@ val two_two_two : uint8_u = <abstr>
 ```
 Since such literals are interpreted as unsigned, they may not have a leading
 "-".
+
+## Type-directed disambiguation of char literals
+
+Char literals may be disambiguated as `uint8_u`.
+```
+let _ : uint8_u = 'a';;
+let is_alpha (x : uint8_u) =
+  match x with
+  | 'a'..'z' | 'A'..'Z' -> true
+  | _ -> false
+;;
+```

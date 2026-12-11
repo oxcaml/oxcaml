@@ -71,6 +71,8 @@ module Uint8 = struct
   let to_int i = i
 
   let of_int8_wrapping i = if i < 0 then i + (1 lsl 8) else i
+
+  let to_int8_wrapping i = if i >= (1 lsl 7) then i - (1 lsl 8) else i
 end
 
 module Int16 = struct

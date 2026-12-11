@@ -1958,28 +1958,48 @@ let disambiguate_array_literal ~loc env expected_ty =
   else
     { ty_elt = None; mut = Mutable }
 
-let disambiguate_integer_literal ~loc env ty_expected i =
+let ty_expected_path_for_scalar_literal_disambiguation env ty_expected =
   if not
      (Language_extension.is_enabled Type_directed_scalar_literal_disambiguation)
   then None
   else
     let ty_expected = expand_head env (protect_expansion env ty_expected) in
     match get_desc ty_expected with
-    | Tconstr (path, _, _) ->
-      Option.map
-        (fun literal_type ->
+    | Tconstr (path, _, _) -> Some path
+    | _ -> None
+
+let disambiguate_integer_literal ~loc env ty_expected i =
+  Option.bind
+    (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
+    int_literal_type_of_path
+  |> Option.map
+       (fun literal_type ->
           check_disambiguation_principality ~loc ~name:"integer literal"
             ty_expected;
           constant_result_or_raise env loc
             (int_constant_of_string literal_type i))
-        (int_literal_type_of_path path)
-    | _ -> None
+
+let disambiguate_char_literal ~loc env ty_expected c =
+  if not (Language_extension.is_enabled Small_numbers)
+  then None
+  else
+    Option.bind
+      (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
+      (fun path ->
+         if Path.same path Predef.path_uint8_u then begin
+           check_disambiguation_principality ~loc ~name:"char literal"
+             ty_expected;
+           Some (Const_untagged_uint8
+                   (Numbers.Uint8.to_int8_wrapping
+                      (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
+         end else None)
 
 let disambiguated_constant_or_raise env loc cst ~ty_expected =
   let disambiguated =
     match cst.pconst_desc with
     | Pconst_integer (i, None) ->
       disambiguate_integer_literal ~loc env ty_expected i
+    | Pconst_char c -> disambiguate_char_literal ~loc env ty_expected c
     | _ -> None
   in
   match disambiguated with
@@ -4370,6 +4390,8 @@ and type_pat_aux
         pat_env = !!penv;
         pat_unique_barrier = Unique_barrier.not_computed () }
   | Ppat_interval (l, r) ->
+      (* CR frontend: this method of expanding intervals can result in
+         duplicated nonprincipal errors (e.g. with type-based disambiguation) *)
       let open Ast_helper in
       let expand_interval lo hi ~make =
         let gloc = {loc with Location.loc_ghost=true} in

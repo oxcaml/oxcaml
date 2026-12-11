@@ -57,6 +57,8 @@ module Uint8 : sig
   val to_int : t -> int
 
   val of_int8_wrapping : Int8.t -> t
+
+  val to_int8_wrapping : t -> Int8.t
 end
 
 module Int16 : sig
