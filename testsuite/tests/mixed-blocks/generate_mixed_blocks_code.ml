@@ -341,12 +341,6 @@ module Mixed_record = struct
     ; fields : field list
     }
 
-  let is_all_floats t =
-    List.for_all t.fields ~f:(fun field ->
-        match field.type_ with
-        | Imm | Str | Float32 | Bits32 | Bits64 | Word | Vec128 | Vec256 -> false
-        | Float | Float64 -> true)
-
   let of_block index { prefix; suffix } =
     let num_fields, prefix_fields =
       List.fold_left_map
@@ -411,11 +405,7 @@ module Mixed_record = struct
              (type_to_string type_)))
 
   let type_decl t =
-    sprintf
-      "type %s = { %s }%s"
-      (type_ t)
-      (fields_to_type_decl t.fields)
-      (if is_all_floats t then " [@@flatten_floats]" else "")
+    sprintf "type %s = { %s }" (type_ t) (fields_to_type_decl t.fields)
   ;;
 
   let record_value_of_fields fields =
@@ -654,11 +644,6 @@ module Value = struct
     | Record x -> Mixed_record.record_value x
     | Tuple x -> Mixed_tuple.tuple_value x
     | Constructor (_, x) -> Mixed_variant.constructor_value x
-
-  let is_all_floats = function
-    | Record x -> Mixed_record.is_all_floats x
-    | Tuple _ -> false
-    | Constructor _ -> false
 
   let index = function
     | Record x -> x.index
@@ -994,7 +979,6 @@ let check_reachable_words expected actual message =
       | Constructor _ -> ()
       | Tuple _ -> ()
       | Record t ->
-        let is_all_floats = Mixed_record.is_all_floats t in
         line
         {|check_reachable_words (Obj.reachable_words (Obj.repr %s)) (%d%s) "Reachable words %d";|}
           (Mixed_record.value t)
@@ -1014,12 +998,7 @@ let check_reachable_words expected actual message =
               (* Same as float64, except these are custom blocks in bytecode,
                  which involve still another field. *)
                 if not bytecode then "" else " + 3"
-            | Float ->
-                (* The bytecode condition is the same as commented for [Float64].
-                    Additionally, if the record is not all floats, then this field
-                    is stored boxed.
-                *)
-                if is_all_floats && not bytecode then "" else " + 2"
+            | Float -> " + 2"
             | Str ->
                 sprintf " + Obj.reachable_words (Obj.repr t%d.%s)"
                   t.index field.name)
