@@ -220,8 +220,7 @@ val set_my_closure : t -> Variable.t -> Jsir.Var.t -> t
 
 val is_my_closure : t -> Variable.t -> bool
 
-(** Number of JSIR parameters (excluding the closure), counting the void
-    placeholders (see [To_jsir_target.with_void_placeholders]). *)
+(** Number of JSIR parameters (excluding the closure). *)
 val code_arity : Code_metadata.t -> int
 
 val declare_code :
