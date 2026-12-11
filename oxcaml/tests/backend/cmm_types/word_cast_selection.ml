@@ -113,10 +113,11 @@ let () =
     ~expected:Derived_heap_pointer;
   check "a heap value cast to a naked integer, joined with a naked integer"
     (returning ~args:[cond; heap; naked] ~returns:typ_naked_int
-       (if_ cond.use (cast Naked_int heap.use) naked.use))
+       (if_ cond.use (cast (Naked_int Int64) heap.use) naked.use))
     ~expected:Bits64;
   check "a heap value cast to a naked integer"
-    (returning ~args:[heap] ~returns:typ_naked_int (cast Naked_int heap.use))
+    (returning ~args:[heap] ~returns:typ_naked_int
+       (cast (Naked_int Int64) heap.use))
     ~expected:Bits64;
   check "a naked integer cast to a heap value"
     (returning ~args:[naked] ~returns:heap_val
@@ -162,7 +163,7 @@ let () =
     "an offset added to a code pointer cast to a naked integer and then to a \
      pointer outside the heap"
     (returning ~args:[naked] ~returns:typ_out_of_heap_data_pointer
-       (sum (cast Out_of_heap_data_pointer (cast Naked_int code))))
+       (sum (cast Out_of_heap_data_pointer (cast (Naked_int Int64) code))))
     ~expected:Out_of_heap_data_pointer;
   (* The registers of a handler must not hold a pointer into a heap block. The
      cast moves the sum into a register that the GC ignores. *)
@@ -180,7 +181,7 @@ let () =
                 dbg;
                 is_cold = false
               } ],
-            Cexit (Lbl label, [cast Naked_int (sum heap.use)], []) )))
+            Cexit (Lbl label, [cast (Naked_int Int64) (sum heap.use)], []) )))
     ~expected:Bits64
 
 (* A naked integer that is cast to a value and stored in a new block must be in
@@ -272,10 +273,11 @@ let () =
   let as_value = cast (Val any_value_class) in
   check_moves "a heap value cast to a naked integer and added to another"
     (returning ~args:[heap; naked] ~returns:typ_naked_int
-       (Cop (Caddi, [cast Naked_int heap.use; naked.use], dbg)))
+       (Cop (Caddi, [cast (Naked_int Int64) heap.use; naked.use], dbg)))
     ~from:Gc_root ~to_:Bits64 ~expected:0;
   check_moves "a heap value cast to a naked integer and bound"
-    (returning ~args:[heap] ~returns:typ_naked_int (cast Naked_int heap.use))
+    (returning ~args:[heap] ~returns:typ_naked_int
+       (cast (Naked_int Int64) heap.use))
     ~from:Gc_root ~to_:Bits64 ~expected:1;
   check_moves "a load from a naked integer cast to a pointer outside the heap"
     (returning ~args:[naked] ~returns:typ_naked_int
@@ -411,7 +413,7 @@ let () =
   check_no_instruction "a heap value cast to a naked integer in a call"
     ~args:[heap] ~returns:typ_naked_int (fun ~cast ->
       returned typ_naked_int
-        (call ~returns:typ_naked_int [cast Naked_int heap.use]));
+        (call ~returns:typ_naked_int [cast (Naked_int Int64) heap.use]));
   check_no_instruction "a heap value cast to a tagged integer in a new block"
     ~args:[heap] ~returns:typ_val (fun ~cast ->
       returned typ_val (block [cast (Val tagged_int_class) heap.use]));
@@ -428,24 +430,25 @@ let () =
                  dbg;
                  is_cold = false
                } ],
-             Cexit (Lbl label, [cast Naked_int heap.use], []) )));
+             Cexit (Lbl label, [cast (Naked_int Int64) heap.use], []) )));
   check_no_instruction "a heap value cast to a naked integer in [Copaque]"
     ~args:[heap] ~returns:typ_naked_int (fun ~cast ->
       returned typ_naked_int
-        (Cop (Copaque typ_naked_int, [cast Naked_int heap.use], dbg)));
+        (Cop (Copaque typ_naked_int, [cast (Naked_int Int64) heap.use], dbg)));
   check_no_instruction
     "a join of heap values cast to a naked integer and added to another"
     ~args:[cond; heap; other_heap; naked] ~returns:typ_naked_int (fun ~cast ->
       bound "joined" heap_val (if_ cond.use heap.use other_heap.use)
         (fun joined ->
           returned typ_naked_int
-            (Cop (Caddi, [cast Naked_int joined; naked.use], dbg))));
+            (Cop (Caddi, [cast (Naked_int Int64) joined; naked.use], dbg))));
   check_no_instruction "a heap value cast to a naked integer and returned"
-    ~args:[heap] ~returns:typ_naked_int (fun ~cast -> cast Naked_int heap.use);
+    ~args:[heap] ~returns:typ_naked_int (fun ~cast ->
+      cast (Naked_int Int64) heap.use);
   check_no_instruction
     "a heap value cast to a naked integer and returned from a conditional"
     ~args:[cond; heap; naked] ~returns:typ_naked_int (fun ~cast ->
-      if_ cond.use (cast Naked_int heap.use) naked.use)
+      if_ cond.use (cast (Naked_int Int64) heap.use) naked.use)
 
 (* The move of a cast gives its result the value number of its argument. CSE
    must not replace a second load of a value by a move from the naked integer
@@ -487,7 +490,7 @@ let () =
     returning ~args:[heap] ~returns:typ_val
       (bound "field" typ_val load_field (fun field ->
            (* The cast is bound, so that it is a move. *)
-           bound "naked_field" typ_naked_int (cast Naked_int field)
+           bound "naked_field" typ_naked_int (cast (Naked_int Int64) field)
              (fun naked_field ->
                bound "block" typ_val
                  (block [cast (Val tagged_int_class) naked_field])

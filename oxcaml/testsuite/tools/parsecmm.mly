@@ -104,6 +104,8 @@ let access_array base numelt size =
 %token <string> IDENT
 %token IF
 %token INT
+%token INT8
+%token INT16
 %token INT32
 %token <int> INTCONST
 %token INTOFFLOAT
@@ -140,6 +142,7 @@ let access_array base numelt size =
 %token RBRACKET
 %token RPAREN
 %token SEQ
+%token SEXT
 %token SIGNED
 %token SKIP
 %token STAR
@@ -160,6 +163,7 @@ let access_array base numelt size =
 %token WHILE
 %token WITH
 %token XOR
+%token ZEXT
 %token ADDRAREF
 %token INTAREF
 %token FLOATAREF
@@ -212,11 +216,17 @@ typ:
 component:
     VAL                         { Val Cmm.any_value_class }
   | ADDR                        { Addr }
-  | INT                         { Naked_int }
+  | INT                         { Naked_int Int64 }
+  | narrow_int_width            { Naked_int $1 }
   | STATIC_BLOCK                { Val Cmm.ooh_block_class }
   | CODE_POINTER                { Code_pointer }
   | OUT_OF_HEAP_DATA_POINTER    { Out_of_heap_data_pointer }
   | FLOAT                       { Float }
+;
+narrow_int_width:
+    INT8                        { Int8 }
+  | INT16                       { Int16 }
+  | INT32                       { Int32 }
 ;
 componentlist:
     component                    { [$1] }
@@ -408,6 +418,10 @@ unaryop:
   | INTOFFLOAT                  { Cstatic_cast (Int64_of_float Float64) }
   | VALUEOFINT                  { Creinterpret_cast Value_of_int64 }
   | INTOFVALUE                  { Creinterpret_cast Int64_of_value }
+  | SEXT narrow_int_width
+      { Cextend_int { from = $2; signedness = Signed } }
+  | ZEXT narrow_int_width
+      { Cextend_int { from = $2; signedness = Unsigned } }
   | RAISE                       { Craise $1 }
   | ABSF                        { Cabsf Float64 }
 ;

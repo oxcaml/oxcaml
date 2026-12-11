@@ -27,7 +27,7 @@ let of_cmm_component (c : Cmm.type_component) =
     else Bits64
   | Out_of_heap_data_pointer -> Out_of_heap_data_pointer
   | Addr -> Derived_heap_pointer
-  | Naked_int -> Bits64
+  | Naked_int (Int64 | Int32 | Int16 | Int8) -> Bits64
   | Code_pointer -> Code_pointer
   | Float -> Float
   | Float32 -> Float32

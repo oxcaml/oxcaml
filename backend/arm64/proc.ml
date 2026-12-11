@@ -596,7 +596,7 @@ let operation_supported : Cmm.operation -> bool = function
   | Cdomain_index
   | Cthread_self_id
   | Cpoll
-  | Cword_cast _
+  | Cextend_int _ | Cword_cast _
   | Creinterpret_cast (Int64_of_value | Int64_of_pointer | Value_of_int64 |
                        Int64_of_float | Float_of_int64 |
                        Float32_of_float | Float_of_float32 |

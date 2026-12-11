@@ -144,9 +144,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
       | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr
       | Casr | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cclz | Cctz | Cpopcnt
       | Cbswap _ | Ccsel _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-      | Cpackf32 | Creinterpret_cast _
+      | Cpackf32 | Creinterpret_cast _ | Cextend_int _
       | Cword_cast
-          ( Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer | Float
+          ( Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer | Float
           | Float32 | Vec128 | Vec256 | Vec512 | Mask )
       | Cstatic_cast _ | Ctuple_field _ | Ccmpf _ | Cdls_get | Ctls_get
       | Cdomain_index | Cthread_self_id ->
@@ -218,8 +218,8 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
         | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Cbswap _
         | Ccsel _ | Cclz | Cctz | Cpopcnt | Clsl | Clsr | Casr | Ccmpi _ | Caddv
         | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-        | Cpackf32 | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _
-        | Ccmpf _ ->
+        | Cpackf32 | Creinterpret_cast _ | Cextend_int _ | Cword_cast _
+        | Cstatic_cast _ | Ccmpf _ ->
           EC.none
       in
       EC.join from_op (EC.join_list_map args effects_of)
@@ -503,6 +503,11 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Cdivf w -> SU.basic_op (Floatop (w, Idivf)), args
     | Creinterpret_cast cast -> SU.basic_op (Reinterpret_cast cast), args
     | Cword_cast _ -> SU.basic_op Move, args
+    | Cextend_int _ ->
+      Misc.fatal_errorf
+        "Selection.select_operation: %s should have been lowered by \
+         [Select_utils.erase_word_types]"
+        (Printcmm.operation dbg op)
     | Cstatic_cast cast -> SU.basic_op (Static_cast cast), args
     | Catomic { op; size } -> (
       match op with
@@ -959,7 +964,7 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
            | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Cprefetch _
            | Catomic _ | Ccmpi _ | Caddv | Cadda | Cnegf _ | Cabsf _ | Caddf _
            | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
-           | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Cprobe _
+           | Cextend_int _ | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Cprobe _
            | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
            | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
            | Cthread_self_id | Cpoll | Cpause ) as op),
@@ -1028,10 +1033,10 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
           | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _
           | Cclz | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv
           | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-          | Cpackf32 | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _
-          | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _ | Copaque _
-          | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
-          | Cdomain_index | Cthread_self_id | Cpoll | Cpause ),
+          | Cpackf32 | Creinterpret_cast _ | Cextend_int _ | Cword_cast _
+          | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
+          | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get
+          | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause ),
           _,
           _ )
     | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
@@ -1159,9 +1164,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
             | Casr | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Cprefetch _
             | Catomic _ | Ccmpi _ | Caddv | Cnegf _ | Cabsf _ | Caddf _
             | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
-            | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
-            | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
-            | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
+            | Cextend_int _ | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _
+            | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion
+            | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
             | Cthread_self_id | Cpoll | Cpause ),
             _ ) ->
           SU.oper_result_type op

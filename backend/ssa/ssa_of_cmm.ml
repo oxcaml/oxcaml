@@ -340,7 +340,7 @@ and emit env c (exp : Cmm.expression) ~tail : result =
            | Cstore (_, _)
            | Cmulhi _ | Cmuli64 _ | Cbswap _ | Ccsel _ | Cprefetch _ | Catomic _
            | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-           | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _
+           | Creinterpret_cast _ | Cextend_int _ | Cword_cast _ | Cstatic_cast _
            | Ccmpf (_, _)
            | Cprobe _ | Cprobe_is_enabled _ | Copaque _ ) as op),
           args,
@@ -439,7 +439,7 @@ and join_component (ty1 : Cmm.type_component) (ty2 : Cmm.type_component) :
     with
     | Gc_root -> Val Cmm.any_value_class
     | Derived_heap_pointer -> Addr
-    | Bits64 -> Naked_int
+    | Bits64 -> Naked_int Int64
     | Out_of_heap_val -> Val Cmm.gc_ignorable_value_class
     | Code_pointer -> Code_pointer
     | Out_of_heap_data_pointer -> Out_of_heap_data_pointer

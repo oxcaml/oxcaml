@@ -200,6 +200,22 @@ let mk_load_mut memory_chunk =
 let mk_load_atomic memory_chunk =
   Cload { memory_chunk; mutability = Mutable; is_atomic = true }
 
+(* A load, whose result is extended to a word as the chunk says if it is an
+   integer narrower than one. Every such load is extended at once: the helpers
+   below only handle whole words, as does [To_cmm]. *)
+let extended_load (load, args, dbg) =
+  let extend from signedness =
+    Cop (Cextend_int { from; signedness }, [Cop (load, args, dbg)], dbg)
+  in
+  match load with
+  | Cload { memory_chunk = Byte_signed; _ } -> extend Int8 Signed
+  | Cload { memory_chunk = Byte_unsigned; _ } -> extend Int8 Unsigned
+  | Cload { memory_chunk = Sixteen_signed; _ } -> extend Int16 Signed
+  | Cload { memory_chunk = Sixteen_unsigned; _ } -> extend Int16 Unsigned
+  | Cload { memory_chunk = Thirtytwo_signed; _ } -> extend Int32 Signed
+  | Cload { memory_chunk = Thirtytwo_unsigned; _ } -> extend Int32 Unsigned
+  | _ -> Cop (load, args, dbg)
+
 (* Block headers. Meaning of the tag field: see stdlib/obj.ml *)
 
 let floatarray_tag dbg = Cconst_int (Obj.double_array_tag, dbg)
@@ -570,7 +586,7 @@ let as_naked_int ~dbg arg =
       arg
     | ( Cconst_int _ | Cconst_natint _
       | Cop
-          ( ( Cword_cast Naked_int
+          ( ( Cword_cast (Naked_int _)
             | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor
             | Cxor | Cnot | Clsl | Clsr | Casr | Cclz | Cctz | Cpopcnt
             | Cbswap _ | Ccmpi _ ),
@@ -579,7 +595,7 @@ let as_naked_int ~dbg arg =
       (* The result of integer arithmetic is a [Naked_int] already. A cast would
          hide it from the helpers that simplify arithmetic. *)
       arg
-    | arg -> Cop (Cword_cast Naked_int, [arg], dbg))
+    | arg -> Cop (Cword_cast (Naked_int Int64), [arg], dbg))
 
 (* An even constant is not a tagged integer, but unreachable code can cast one
    to a tagged integer: for example the sum of a tagged integer and a null
@@ -766,6 +782,7 @@ let rec max_signed_bit_length e =
   | Cop ((Cand | Cor | Cxor), [x; y], _) ->
     Int.max (max_signed_bit_length x) (max_signed_bit_length y)
   | Cop (Cload { memory_chunk; _ }, _, _) -> loaded_bit_length memory_chunk
+  | Cop (Cextend_int { from; _ }, _, _) -> bits_of_int_width from
   | _ -> arch_bits
 
 (* The number of significant bits of a value loaded from memory, per
@@ -786,6 +803,7 @@ let rec max_signed_bit_length' e =
   P.run_default
     ~default:(function
       | Cop (Cload { memory_chunk; _ }, _, _) -> loaded_bit_length memory_chunk
+      | Cop (Cextend_int { from; _ }, _, _) -> bits_of_int_width from
       | _ -> arch_bits)
     (prefer_or e)
     [ (Binop (Comparison, Any c1, Any c2) => fun _env -> 1);
@@ -1126,17 +1144,11 @@ let rec and_const e n dbg =
                      Cconst_int (1, dbg) ],
                    dbg ))
               dbg
-          | Cop (Cload { memory_chunk; mutability; is_atomic }, args, dbg) -> (
-            let[@local] load memory_chunk =
-              Cop (Cload { memory_chunk; mutability; is_atomic }, args, dbg)
-            in
-            match memory_chunk, n with
-            | (Byte_signed | Byte_unsigned), 0xffn -> load Byte_unsigned
-            | (Sixteen_signed | Sixteen_unsigned), 0xffffn ->
-              load Sixteen_unsigned
-            | (Thirtytwo_signed | Thirtytwo_unsigned), 0xffff_ffffn ->
-              load Thirtytwo_unsigned
-            | _ -> default ())
+          | Cop (Cextend_int { from; signedness = _ }, arg, dbg)
+            when Nativeint.equal n
+                   (Nativeint.pred
+                      (Nativeint.shift_left 1n (bits_of_int_width from))) ->
+            Cop (Cextend_int { from; signedness = Unsigned }, arg, dbg)
           | _ -> default ()))
 
 and and_int c1 c2 dbg =
@@ -2029,7 +2041,7 @@ let field_address ?(memory_chunk = Word_val) ptr n dbg =
     ~stride:(memory_chunk_width_in_bytes memory_chunk)
 
 let get_field_gen_given_memory_chunk memory_chunk mutability ptr n dbg =
-  Cop
+  extended_load
     ( Cload { memory_chunk; mutability; is_atomic = false },
       [field_address ptr n dbg],
       dbg )
@@ -2064,7 +2076,7 @@ let tag_offset = if big_endian then -1 else -size_int
 
 let get_tag ptr dbg =
   (* Same comment as [get_header] above *)
-  Cop
+  extended_load
     ( mk_load_immut Byte_unsigned,
       [Cop (Cadda, [ptr; Cconst_int (tag_offset, dbg)], dbg)],
       dbg )
@@ -2318,17 +2330,9 @@ let zero_extend ~bits ~dbg e =
   else
     map_tail
       (function
-        | Cop (Cload { memory_chunk; mutability; is_atomic }, args, dbg) as e
-          -> (
-          let load memory_chunk =
-            Cop (Cload { memory_chunk; mutability; is_atomic }, args, dbg)
-          in
-          match memory_chunk, bits with
-          | (Byte_signed | Byte_unsigned), 8 -> load Byte_unsigned
-          | (Sixteen_signed | Sixteen_unsigned), 16 -> load Sixteen_unsigned
-          | (Thirtytwo_signed | Thirtytwo_unsigned), 32 ->
-            load Thirtytwo_unsigned
-          | _ -> zero_extend_via_mask e)
+        | Cop (Cextend_int { from; signedness = _ }, arg, dbg)
+          when bits_of_int_width from = bits ->
+          Cop (Cextend_int { from; signedness = Unsigned }, arg, dbg)
         | e -> zero_extend_via_mask e)
       (low_bits ~bits e ~dbg)
 
@@ -2372,16 +2376,9 @@ let rec sign_extend ~bits ~dbg e =
           else
             let e = lsl_const0 inner (unused_bits - n) dbg in
             asr_const e unused_bits dbg
-        | Cop (Cload { memory_chunk; mutability; is_atomic }, args, dbg) as e
-          -> (
-          let load memory_chunk =
-            Cop (Cload { memory_chunk; mutability; is_atomic }, args, dbg)
-          in
-          match memory_chunk, bits with
-          | (Byte_signed | Byte_unsigned), 8 -> load Byte_signed
-          | (Sixteen_signed | Sixteen_unsigned), 16 -> load Sixteen_signed
-          | (Thirtytwo_signed | Thirtytwo_unsigned), 32 -> load Thirtytwo_signed
-          | _ -> sign_extend_via_shift e)
+        | Cop (Cextend_int { from; signedness = _ }, arg, dbg)
+          when bits_of_int_width from = bits ->
+          Cop (Cextend_int { from; signedness = Signed }, arg, dbg)
         | e -> sign_extend_via_shift e)
       (low_bits ~bits e ~dbg)
 
@@ -2391,7 +2388,7 @@ let unboxed_or_untagged_packed_array_ref arr index dbg ~log2_size_addr
      [memory_chunk] load if it is an integer. *)
   bind "arr" arr (fun arr ->
       bind "index" index (fun index ->
-          Cop
+          extended_load
             ( mk_load_mut memory_chunk,
               [array_indexing log2_size_addr arr index dbg],
               dbg )))
@@ -2412,7 +2409,7 @@ let unboxed_or_untagged_unboxed_product_array_ref ~memory_chunk arr ~array_index
     dbg =
   bind "arr" arr (fun arr ->
       bind "index" array_index (fun index ->
-          Cop
+          extended_load
             ( mk_load_mut memory_chunk,
               [array_indexing log2_size_addr arr index dbg],
               dbg )))
@@ -2525,7 +2522,7 @@ let get_field_unboxed ~dbg memory_chunk mutability block ~index_in_words =
     assert (size_float = size_addr);
     array_indexing log2_size_addr block index_in_words dbg
   in
-  Cop
+  extended_load
     (Cload { memory_chunk; mutability; is_atomic = false }, [field_address], dbg)
 
 let get_field_computed (imm_or_ptr : Lambda.immediate_or_pointer) mutability
@@ -2580,7 +2577,7 @@ let string_length exp dbg =
           Cop
             ( Csubi,
               [ Cvar tmp_var;
-                Cop
+                extended_load
                   ( mk_load_mut Byte_unsigned,
                     [Cop (Cadda, [str; Cvar tmp_var], dbg)],
                     dbg ) ],
@@ -2637,7 +2634,7 @@ module Stub_type = struct
   let of_type_component (component : type_component) : t =
     match component with
     | Val _ -> Val
-    | Naked_int -> Naked_int64
+    | Naked_int _ -> Naked_int64
     | Float -> Float
     | Float32 -> Float32
     | Vec128 -> Vec128
@@ -2652,7 +2649,7 @@ module Stub_type = struct
   let to_type_component (t : t) : type_component =
     match t with
     | Val -> Val any_value_class
-    | Naked_int64 -> Naked_int
+    | Naked_int64 -> Naked_int Int64
     | Float -> Float
     | Float32 -> Float32
     | Vec128 -> Vec128
@@ -3067,7 +3064,7 @@ let unbox_int dbg bi =
     let memory_chunk =
       if bi = Primitive.Boxed_int32 then Thirtytwo_signed else Word_int
     in
-    Cop
+    extended_load
       ( mk_load_immut memory_chunk,
         [Cop (Cadda, [arg; Cconst_int (size_addr, dbg)], dbg)],
         dbg )
@@ -3115,7 +3112,7 @@ let make_unsigned_int (bi : Primitive.unboxed_or_untagged_integer) arg dbg =
 let unaligned_load_16 ~ptr_out_of_heap ptr idx dbg =
   if Arch.allow_unaligned_access
   then
-    Cop
+    extended_load
       ( mk_load_mut Sixteen_unsigned,
         [add_int_ptr ~ptr_out_of_heap ptr idx dbg],
         dbg )
@@ -3125,13 +3122,13 @@ let unaligned_load_16 ~ptr_out_of_heap ptr idx dbg =
         bind "ptr" ptr (fun ptr ->
             let cconst_int i = Cconst_int (i, dbg) in
             let v1 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [add_int_ptr ~ptr_out_of_heap ptr idx dbg],
                   dbg )
             in
             let v2 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   (* CR mshinwell/gbury: Refactor this to compute [idx + 1]
                      using [add_int], then use [add_int_ptr] on that. *)
@@ -3177,7 +3174,7 @@ let unaligned_set_16 ~ptr_out_of_heap ptr idx newval dbg =
 let unaligned_load_32 ~ptr_out_of_heap ptr idx dbg =
   if Arch.allow_unaligned_access
   then
-    Cop
+    extended_load
       ( mk_load_mut Thirtytwo_unsigned,
         [add_int_ptr ~ptr_out_of_heap ptr idx dbg],
         dbg )
@@ -3187,13 +3184,13 @@ let unaligned_load_32 ~ptr_out_of_heap ptr idx dbg =
         bind "ptr" ptr (fun ptr ->
             let cconst_int i = Cconst_int (i, dbg) in
             let v1 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [add_int_ptr ~ptr_out_of_heap ptr idx dbg],
                   dbg )
             in
             let v2 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3201,7 +3198,7 @@ let unaligned_load_32 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v3 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3209,7 +3206,7 @@ let unaligned_load_32 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v4 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3302,13 +3299,13 @@ let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
         bind "ptr" ptr (fun ptr ->
             let cconst_int i = Cconst_int (i, dbg) in
             let v1 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [add_int_ptr ~ptr_out_of_heap ptr idx dbg],
                   dbg )
             in
             let v2 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3316,7 +3313,7 @@ let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v3 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3324,7 +3321,7 @@ let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v4 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3332,7 +3329,7 @@ let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v5 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3340,7 +3337,7 @@ let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v6 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3348,7 +3345,7 @@ let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v7 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3356,7 +3353,7 @@ let unaligned_load_64 ~ptr_out_of_heap ptr idx dbg =
                   dbg )
             in
             let v8 =
-              Cop
+              extended_load
                 ( mk_load_mut Byte_unsigned,
                   [ add_int_ptr ~ptr_out_of_heap
                       (add_int_ptr ~ptr_out_of_heap ptr idx dbg)
@@ -3523,7 +3520,8 @@ let unaligned_set_64 ~ptr_out_of_heap ptr idx newval dbg =
                                 dbg ) ) ) ))))
 
 let load_chunk ~ptr_out_of_heap chunk ptr idx dbg =
-  Cop (mk_load_mut chunk, [add_int_ptr ~ptr_out_of_heap ptr idx dbg], dbg)
+  extended_load
+    (mk_load_mut chunk, [add_int_ptr ~ptr_out_of_heap ptr idx dbg], dbg)
 
 let set_chunk ~ptr_out_of_heap chunk ptr idx newval dbg =
   store ~dbg chunk Assignment
@@ -5631,7 +5629,8 @@ let probe ~dbg ~name ~handler_code_linkage_name ~enabled_at_init ~args =
       dbg )
 
 let load ~dbg memory_chunk mutability ~addr =
-  Cop (Cload { memory_chunk; mutability; is_atomic = false }, [addr], dbg)
+  extended_load
+    (Cload { memory_chunk; mutability; is_atomic = false }, [addr], dbg)
 
 let direct_call ~dbg ~returns ty pos f_code_sym args =
   Cop

@@ -38,7 +38,9 @@ let type_component ppf (ty : type_component) =
     then fprintf ppf "val"
     else fprintf ppf "val[%a]" Scannable.Class.print cls
   | Addr -> fprintf ppf "addr"
-  | Naked_int -> fprintf ppf "int"
+  | Naked_int Int64 -> fprintf ppf "int"
+  | Naked_int ((Int32 | Int16 | Int8) as width) ->
+    fprintf ppf "int%d" (bits_of_int_width width)
   | Code_pointer -> fprintf ppf "code_pointer"
   | Out_of_heap_data_pointer -> fprintf ppf "out_of_heap_data_pointer"
   | Float -> fprintf ppf "float"
@@ -329,6 +331,10 @@ let operation d = function
   | Ccsel ret_typ -> to_string "csel %a" typ ret_typ
   | Creinterpret_cast cast -> reinterpret_cast cast
   | Cstatic_cast cast -> static_cast cast
+  | Cextend_int { from; signedness } ->
+    Printf.sprintf "%s int%d"
+      (match signedness with Signed -> "sext" | Unsigned -> "zext")
+      (bits_of_int_width from)
   | Cword_cast ty -> to_string "as %a" type_component ty
   | Ccmpf (Float64, c) -> Printf.sprintf "%sf" (float_comparison c)
   | Ccmpf (Float32, c) -> Printf.sprintf "%sf32" (float_comparison c)

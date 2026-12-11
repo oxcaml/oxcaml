@@ -17,11 +17,23 @@
 
 open! Int_replace_polymorphic_compare [@@warning "-66"]
 
+type int_width =
+  | Int64
+  | Int32
+  | Int16
+  | Int8
+
+let bits_of_int_width = function
+  | Int64 -> 64
+  | Int32 -> 32
+  | Int16 -> 16
+  | Int8 -> 8
+
 type type_component =
   | Val of Scannable.Class.t
   | Out_of_heap_data_pointer
   | Addr
-  | Naked_int
+  | Naked_int of int_width
   | Code_pointer
   | Float
   | Float32
@@ -72,7 +84,7 @@ let typ_static_block = typ_of_scannable_class ooh_block_class
 
 let typ_addr = [| Addr |]
 
-let typ_naked_int = [| Naked_int |]
+let typ_naked_int = [| Naked_int Int64 |]
 
 let typ_code_pointer = [| Code_pointer |]
 
@@ -90,7 +102,7 @@ let typ_vec512 = [| Vec512 |]
 
 let typ_mask = [| Mask |]
 
-let typ_int128 = [| Naked_int; Naked_int |]
+let typ_int128 = [| Naked_int Int64; Naked_int Int64 |]
 
 let encode_tagged_int n = Nativeint.(logor (shift_left (of_int n) 1) 1n)
 
@@ -99,7 +111,8 @@ let string_of_type_component (comp : type_component) =
   | Val cls -> Format.asprintf "Val(%a)" Scannable.Class.print cls
   | Out_of_heap_data_pointer -> "Out_of_heap_data_pointer"
   | Addr -> "Addr"
-  | Naked_int -> "Naked_int"
+  | Naked_int width ->
+    Printf.sprintf "Naked_int Int%d" (bits_of_int_width width)
   | Code_pointer -> "Code_pointer"
   | Float -> "Float"
   | Float32 -> "Float32"
@@ -122,7 +135,11 @@ let lub_component_opt comp1 comp2 =
   | (Val _ | Out_of_heap_data_pointer | Addr), Addr
   | Addr, (Val _ | Out_of_heap_data_pointer) ->
     Some Addr
-  | Naked_int, Naked_int -> Some Naked_int
+  | Naked_int width1, Naked_int width2 ->
+    (* The low bits that both define. *)
+    if bits_of_int_width width1 <= bits_of_int_width width2
+    then Some comp1
+    else Some comp2
   | Code_pointer, Code_pointer -> Some Code_pointer
   | Float, Float -> Some Float
   | Float32, Float32 -> Some Float32
@@ -131,31 +148,31 @@ let lub_component_opt comp1 comp2 =
   | Vec512, Vec512 -> Some Vec512
   | Mask, Mask -> Some Mask
   | ( (Val _ | Out_of_heap_data_pointer | Addr),
-      ( Naked_int | Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
+      ( Naked_int _ | Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
       | Mask ) )
-  | ( Naked_int,
+  | ( Naked_int _,
       ( Val _ | Out_of_heap_data_pointer | Addr | Code_pointer | Float | Float32
       | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Code_pointer,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Float | Float32
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Float | Float32
       | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Float,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float32 | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Float32,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Vec128 | Vec256 | Vec512 | Mask ) )
   | ( Vec128,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec256 | Vec512 | Mask ) )
   | ( Vec256,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec512 | Mask ) )
   | ( Vec512,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec256 | Mask ) )
   | ( Mask,
-      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer
       | Float | Float32 | Vec128 | Vec256 | Vec512 ) ) ->
     None
 
@@ -439,9 +456,10 @@ type memory_chunk =
   | Fivetwelve_aligned
 
 let typ_of_memory_chunk : memory_chunk -> typ = function
-  | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
-  | Thirtytwo_unsigned | Thirtytwo_signed | Word_int ->
-    typ_naked_int
+  | Byte_unsigned | Byte_signed -> [| Naked_int Int8 |]
+  | Sixteen_unsigned | Sixteen_signed -> [| Naked_int Int16 |]
+  | Thirtytwo_unsigned | Thirtytwo_signed -> [| Naked_int Int32 |]
+  | Word_int -> typ_naked_int
   | Word_val -> typ_val
   | Word_static_block -> typ_static_block
   | Word_code_pointer -> typ_code_pointer
@@ -662,6 +680,10 @@ type operation =
   | Cpackf32
   | Creinterpret_cast of reinterpret_cast
   | Cstatic_cast of static_cast
+  | Cextend_int of
+      { from : int_width;
+        signedness : Scalar.Signedness.t
+      }
   | Cword_cast of type_component
   | Ccmpf of float_width * float_comparison
   | Craise of Lambda.raise_kind
@@ -865,7 +887,7 @@ let iter_shallow_tail f = function
         | Cstore (_, _)
         | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _ | Catomic _
         | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-        | Creinterpret_cast _ | Cstatic_cast _ | Cword_cast _
+        | Creinterpret_cast _ | Cstatic_cast _ | Cextend_int _ | Cword_cast _
         | Ccmpf (_, _)
         | Cprobe _ | Cprobe_is_enabled _
         | Ctuple_field (_, _) ),
@@ -904,7 +926,7 @@ let map_shallow_tail f = function
           | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _
           | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
           | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _
-          | Cword_cast _
+          | Cextend_int _ | Cword_cast _
           | Ccmpf (_, _)
           | Cprobe _ | Cprobe_is_enabled _
           | Ctuple_field (_, _) ),
@@ -978,7 +1000,7 @@ let contains_debug_only_constructs expr =
 let rank_type_component : type_component -> int = function
   | Val _ -> 0
   | Addr -> 1
-  | Naked_int -> 2
+  | Naked_int _ -> 2
   | Float -> 3
   | Vec128 -> 4
   | Vec256 -> 5
@@ -991,7 +1013,9 @@ let rank_type_component : type_component -> int = function
 let compare_type_component (left : type_component) (right : type_component) =
   match left, right with
   | Val cls1, Val cls2 -> Scannable.Class.compare cls1 cls2
-  | ( ( Val _ | Addr | Naked_int | Float | Vec128 | Vec256 | Vec512 | Mask
+  | Naked_int width1, Naked_int width2 ->
+    bits_of_int_width width1 - bits_of_int_width width2
+  | ( ( Val _ | Addr | Naked_int _ | Float | Vec128 | Vec256 | Vec512 | Mask
       | Float32 | Code_pointer | Out_of_heap_data_pointer ),
       _ ) ->
     rank_type_component left - rank_type_component right

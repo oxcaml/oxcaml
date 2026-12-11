@@ -138,7 +138,7 @@ let native_pointer arg dbg = naked_int_as_out_of_heap_data_pointer ~dbg arg
 
 let native_pointer_load chunk name args dbg =
   let p = native_pointer (one_arg name args) dbg in
-  Some (Cop (mk_load_mut chunk, [p], dbg))
+  Some (load ~dbg chunk Mutable ~addr:p)
 
 let native_pointer_store chunk name args dbg =
   let arg1, arg2 = two_args name args in
@@ -159,7 +159,7 @@ let gc_ignorable_value_of_word (typ_res : typ) dbg word =
   else
     match typ_res.(0) with
     | Val cls -> naked_int_as_val ~dbg cls word
-    | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer | Float
+    | Out_of_heap_data_pointer | Addr | Naked_int _ | Code_pointer | Float
     | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
       not_a_value ()
 
@@ -169,7 +169,7 @@ let word_of_gc_ignorable_value name args dbg =
 
 let ext_pointer_load chunk name args dbg =
   let p = int_as_pointer (one_arg name args) dbg in
-  Some (Cop (mk_load_mut chunk, [p], dbg))
+  Some (load ~dbg chunk Mutable ~addr:p)
 
 let ext_pointer_store chunk name args dbg =
   let arg1, arg2 = two_args name args in

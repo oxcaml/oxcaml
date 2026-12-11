@@ -35,8 +35,8 @@ let cfg blocks =
       ~fun_codegen_options:[] ~fun_dbg:Debuginfo.none ~fun_contains_calls:false
       ~fun_num_stack_slots:(Stack_class.Tbl.make 0)
       ~fun_poll:Lambda.Default_poll ~next_instruction_id:instruction_ids
-      ~fun_ret_type:[| Cmm.Naked_int |] ~fun_phantom_lets:Backend_var.Map.empty
-      ~allowed_to_be_irreducible:false
+      ~fun_ret_type:[| Cmm.Naked_int Int64 |]
+      ~fun_phantom_lets:Backend_var.Map.empty ~allowed_to_be_irreducible:false
   in
   List.iter (Cfg.add_block_exn cfg) blocks;
   Cfg.register_predecessors_for_all_blocks cfg;

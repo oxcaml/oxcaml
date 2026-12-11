@@ -1,0 +1,24 @@
+(* TEST
+ readonly_files = "main.c asan_report_wrappers.c";
+ arguments = "-DUNIT_INT -DFUN=subword main.c asan_report_wrappers.c";
+ asmgen;
+ program = "${test_build_directory}/subword.out";
+ arguments = "";
+ run;
+ check-program-output;
+*)
+
+(* Integers narrower than a word: a load returns one, and [sext] or [zext]
+   extends it to a word. An extension also applies to the low bits of a word.
+
+   Every byte of the data is 0xff, so that the result tells a sign extension
+   from a zero extension: -1 + 65535 - 1 + 254 - 2 = 65785. *)
+
+("subword_data": int 4294967295)
+
+(function "subword" ()
+  (let (b (sext int8 (load signed byte "subword_data"))
+        h (zext int16 (load unsigned half "subword_data"))
+        w (sext int32 (load unsigned int32 "subword_data")))
+    (+ (+ (+ b h) w)
+       (+ (zext int8 (+ b b)) (sext int16 (+ h h))))))

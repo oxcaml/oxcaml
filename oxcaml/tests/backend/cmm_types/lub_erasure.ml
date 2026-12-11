@@ -1,12 +1,16 @@
 (* Checks that erasing the Cmm types of two words to register types and then
    joining them gives the same register type as joining and then erasing, for
-   every pair of Cmm types that has a join. *)
+   every pair of Cmm types that has a join. Naked integers of any two widths
+   join, and all erase to the same register type. *)
 
 let components : Cmm.type_component list =
   List.map (fun cls : Cmm.type_component -> Val cls) Scannable.Class.all
   @ ([ Out_of_heap_data_pointer;
        Addr;
-       Naked_int;
+       Naked_int Int64;
+       Naked_int Int32;
+       Naked_int Int16;
+       Naked_int Int8;
        Code_pointer;
        Float;
        Float32;
@@ -24,8 +28,8 @@ let erase = Reg_type.of_cmm_component
 let is_pointer (component : Cmm.type_component) =
   match component with
   | Val _ | Out_of_heap_data_pointer | Addr -> true
-  | Naked_int | Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask
-    ->
+  | Naked_int _ | Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
+  | Mask ->
     false
 
 let () =
@@ -45,7 +49,12 @@ let () =
           in
           let lub = Cmm.lub_component_opt a b in
           let has_join =
-            (is_pointer a && is_pointer b) || Cmm.equal_type_component a b
+            (is_pointer a && is_pointer b)
+            || Cmm.equal_type_component a b
+            ||
+            match a, b with
+            | Cmm.Naked_int _, Cmm.Naked_int _ -> true
+            | _, _ -> false
           in
           (match lub with
           | None -> if has_join then fail "no join"
@@ -65,6 +74,7 @@ let () =
           then fail "the join is not commutative")
         components)
     components;
-  (* 18 pointer types, and 8 other types that only join with themselves. *)
-  assert (!joins = (18 * 18) + 8);
+  (* 18 pointer types, 4 naked integers, and 7 other types that only join with
+     themselves. *)
+  assert (!joins = (18 * 18) + (4 * 4) + 7);
   print_endline "OK"
