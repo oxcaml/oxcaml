@@ -187,10 +187,7 @@ let find_size_of_alloc_prim prim args =
 let non_native_block_size shape =
   if Clflags.target_is_jsir () then
     (* JSIR has one field per flattened, non-void component. *)
-    let shape =
-      Mixed_block_shape.of_mixed_block_elements shape
-        ~print_locality:(fun ppf () -> Format.pp_print_string ppf "()")
-    in
+    let shape = Mixed_block_shape.of_mixed_block_elements shape in
     Mixed_block_shape.new_block_length shape
   else
     match singleton_product_shape_for_bytecode shape with

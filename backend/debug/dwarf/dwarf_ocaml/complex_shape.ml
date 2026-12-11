@@ -226,9 +226,6 @@ let rec layout_to_types_layout (ly : Layout.t) : Types.mixed_block_element =
        [Layout.t] changes to store scannable axis info, change this too. *)
     | Scannable -> Scannable Jkind_types.Scannable_axes.max
     | Float64 -> Float64
-    (* This is a case, where we potentially have mapped [Float_boxed] to
-       [Float64], but that is fine, because they are reordered like other mixed
-       fields. *)
     | Float32 -> Float32
     | Bits8 -> Bits8
     | Bits16 -> Bits16
@@ -249,11 +246,10 @@ let rec layout_to_types_layout (ly : Layout.t) : Types.mixed_block_element =
        representations *)
     Addressable (layout_to_types_layout ly)
 
-let to_runtime_layout (e : _ Mixed_block_shape.Singleton_mixed_block_element.t)
-    : RS.Runtime_layout.t =
+let to_runtime_layout (e : Mixed_block_shape.Singleton_mixed_block_element.t) :
+    RS.Runtime_layout.t =
   match e with
   | Value _ -> Value
-  | Float_boxed _ -> Float64 (* unboxed in the actual block *)
   | Float64 -> Float64
   | Float32 -> Float32
   | Bits8 -> Bits8
@@ -284,7 +280,6 @@ let rec lay_out_into_mixed_block_exn
   let mixed_block_shapes = List.map layout_to_types_layout layouts in
   let reordering =
     Mixed_block_shape.of_mixed_block_elements
-      ~print_locality:(fun _ _ -> ())
       (Lambda.transl_mixed_product_shape (Array.of_list mixed_block_shapes))
   in
   let fields =

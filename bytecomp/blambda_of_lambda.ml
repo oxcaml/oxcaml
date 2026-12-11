@@ -234,19 +234,19 @@ let seqs exprs last =
     boxed blocks. Without copying, reading or writing an unboxed product from/to
     a mutable field (or to/from an array slot) would alias the original, causing
     mutations to affect both. *)
-let rec copy_mixed_block_element (elt : _ Lambda.mixed_block_element)
+let rec copy_mixed_block_element (elt : Lambda.mixed_block_element)
     (expr : blambda) : blambda =
   Option.value (copy_if_product elt expr) ~default:expr
 
-and copy_if_product (elt : _ Lambda.mixed_block_element) (expr : blambda) :
+and copy_if_product (elt : Lambda.mixed_block_element) (expr : blambda) :
     blambda option =
   match elt with
   | Product elements ->
     Some
       (copy_product_fields elements expr ~make_block:(fun fields ->
            Prim (Makeblock { tag = 0 }, fields)))
-  | Value _ | Void | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-  | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
+  | Value _ | Void | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+  | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
     None
   | Splice_variable var -> Lambda.fatal_error_unevaluated_splice_var var
 
@@ -301,7 +301,7 @@ let overwrite_singleton_product shape ~block value =
 (** [duplicate_mixed_block shape expr] generates Blambda code that duplicates
     the block [expr] deeply by first using [caml_obj_dup], then deeply copying
     each contained mixed block. *)
-let duplicate_mixed_block (shape : _ Lambda.mixed_block_element array) expr =
+let duplicate_mixed_block (shape : Lambda.mixed_block_element array) expr =
   let dup_id = Ident.create_local "dup" in
   let copy_field i elt =
     copy_if_product elt (Prim (Getfield i, [Var dup_id]))
@@ -327,8 +327,7 @@ let block_primitive (shape : Lambda.block_shape) ~tag ~total_len :
 
 (** [element_of_array_kind k] returns the [mixed_block_element] describing one
     element of an array of [array_kind] [k]. *)
-let element_of_array_kind (k : Lambda.array_kind) :
-    unit Lambda.mixed_block_element =
+let element_of_array_kind (k : Lambda.array_kind) : Lambda.mixed_block_element =
   Lambda.mixed_block_element_of_layout (Lambda.element_layout_of_array_kind k)
 
 (** [in_place_copy_array_slice ~length ~offset ~array ~elt] evaluates [length],
@@ -337,7 +336,7 @@ let element_of_array_kind (k : Lambda.array_kind) :
     deep copy of its current contents. Returns the (bound) array. *)
 let in_place_copy_array_slice ~(length : Blambda.blambda)
     ~(offset : Blambda.blambda) ~(array : Blambda.blambda)
-    ~(elt : unit Lambda.mixed_block_element) : Blambda.blambda =
+    ~(elt : Lambda.mixed_block_element) : Blambda.blambda =
   let len_id = Ident.create_local "len" in
   let offset_id = Ident.create_local "offset" in
   let arr_id = Ident.create_local "arr" in

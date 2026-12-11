@@ -510,7 +510,7 @@ let block_access_field_kind_of_value_kind
 (* This function shouldn't be used directly since lambda mixed blocks with an
    empty flat suffix are translated to value-only blocks in flambda. *)
 let mixed_block_access_field_kind
-    (elt : 'a Mixed_block_shape.Singleton_mixed_block_element.t) :
+    (elt : Mixed_block_shape.Singleton_mixed_block_element.t) :
     P.Mixed_block_access_field_kind.t =
   match elt with
   | Value value_kind ->
@@ -520,11 +520,10 @@ let mixed_block_access_field_kind
     Flat_suffix
       (K.Flat_suffix_element.from_singleton_mixed_block_element
          mixed_block_element)
-  | Float_boxed _ -> Flat_suffix K.Flat_suffix_element.naked_float
 
 let block_access_kind_of_mixed_field_element
     ~(kind_shape : K.Scannable_block_shape.t) ~tag ~size
-    (elt : 'a Mixed_block_shape.Singleton_mixed_block_element.t) :
+    (elt : Mixed_block_shape.Singleton_mixed_block_element.t) :
     P.Block_access_kind.t =
   match kind_shape with
   | Value_only -> (

@@ -76,7 +76,6 @@ type record_mismatch =
   | Float_representation of position
   | Ufloat_representation of position
   | Mixed_representation of position
-  | Mixed_representation_with_flat_floats of position
   | Representation_shape_mismatch
 
 type constructor_mismatch =

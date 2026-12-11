@@ -29,9 +29,8 @@
 type path = int list
 
 module Singleton_mixed_block_element = struct
-  type 'a t =
+  type t =
     | Value of Lambda.value_kind
-    | Float_boxed of 'a
     | Float64
     | Float32
     | Bits8
@@ -45,12 +44,10 @@ module Singleton_mixed_block_element = struct
     | Word
     | Untagged_immediate
 
-  let print print_locality ppf t =
+  let print ppf t =
     match t with
     | Value vk ->
       Format.fprintf ppf "@[<hov 1>(Value %a)@]" Printlambda.value_kind vk
-    | Float_boxed locality ->
-      Format.fprintf ppf "@[<hov 1>(Float_boxed %a)@]" print_locality locality
     | Float64 -> Format.fprintf ppf "Float64"
     | Float32 -> Format.fprintf ppf "Float32"
     | Bits8 -> Format.fprintf ppf "Bits8"
@@ -65,23 +62,22 @@ module Singleton_mixed_block_element = struct
     | Untagged_immediate -> Format.fprintf ppf "Untagged_immediate"
 end
 
-type 'a shape = 'a Singleton_mixed_block_element.t array
+type shape = Singleton_mixed_block_element.t array
 
-type 'a shape_with_paths = ('a Singleton_mixed_block_element.t * path) array
+type shape_with_paths = (Singleton_mixed_block_element.t * path) array
 
-type 'a tree =
+type tree =
   | Leaf of
-      { element : 'a Singleton_mixed_block_element.t;
+      { element : Singleton_mixed_block_element.t;
         new_index : int
       }
-  | Node of { children : 'a tree array }
+  | Node of { children : tree array }
 
-type 'a t =
-  { prefix : 'a shape;
-    suffix : 'a shape;
-    flattened_reordered_shape : 'a shape_with_paths;
-    forest : 'a tree array;
-    print_locality : Format.formatter -> 'a -> unit
+type t =
+  { prefix : shape;
+    suffix : shape;
+    flattened_reordered_shape : shape_with_paths;
+    forest : tree array
   }
 
 let value_prefix t = t.prefix
@@ -97,30 +93,27 @@ let print_indentation ppf k =
     Format.fprintf ppf "  "
   done
 
-let print_element print_locality ppf element new_index =
-  Format.fprintf ppf "%a (new_index=%d)\n%!"
-    (Singleton_mixed_block_element.print print_locality)
+let print_element ppf element new_index =
+  Format.fprintf ppf "%a (new_index=%d)\n%!" Singleton_mixed_block_element.print
     element new_index
 
-let rec print_tree print_locality ~indent ~index ppf tree =
+let rec print_tree ~indent ~index ppf tree =
   match tree with
   | Leaf { element; new_index } ->
     print_indentation ppf indent;
     Format.fprintf ppf "[%d] " index;
-    print_element print_locality ppf element new_index
+    print_element ppf element new_index
   | Node { children } ->
     print_indentation ppf indent;
     Format.fprintf ppf "[%d]\n%!" index;
-    print_trees print_locality ~indent:(succ indent) ppf children
+    print_trees ~indent:(succ indent) ppf children
 
-and print_trees print_locality ~indent ppf trees =
-  Array.iteri
-    (fun index tree -> print_tree print_locality ~indent ~index ppf tree)
-    trees
+and print_trees ~indent ppf trees =
+  Array.iteri (fun index tree -> print_tree ~indent ~index ppf tree) trees
 
-let print ppf { forest; print_locality; _ } =
+let print ppf { forest; _ } =
   Format.fprintf ppf "forest:\n%!";
-  print_trees print_locality ~indent:0 ppf forest
+  print_trees ~indent:0 ppf forest
 
 let rec flatten_tree_array arr =
   Array.to_list arr
@@ -145,17 +138,17 @@ let new_index_to_old_path t new_index =
 let new_block_length t = Array.length t.flattened_reordered_shape
 
 module Field_for_printing = struct
-  type 'a t =
+  type t =
     | Void
     | Unboxed_product
     | Singleton of
-        { element : 'a Singleton_mixed_block_element.t;
+        { element : Singleton_mixed_block_element.t;
           offset_in_words : int
         }
 
-  let size_in_words : _ Singleton_mixed_block_element.t -> int = function
-    | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-    | Bits64 | Mask | Word | Untagged_immediate ->
+  let size_in_words : Singleton_mixed_block_element.t -> int = function
+    | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Mask
+    | Word | Untagged_immediate ->
       1
     | Vec128 -> 2
     | Vec256 -> 4
@@ -209,11 +202,10 @@ type ('a, 'b) singleton_or_product =
   | Product of 'b
 
 let singleton_or_product_of_mixed_block_element
-    (elt : _ Lambda.mixed_block_element) :
-    (_ Singleton_mixed_block_element.t, _) singleton_or_product =
+    (elt : Lambda.mixed_block_element) :
+    (Singleton_mixed_block_element.t, _) singleton_or_product =
   match elt with
   | Value vk -> Singleton (Value vk)
-  | Float_boxed locality -> Singleton (Float_boxed locality)
   | Float64 -> Singleton Float64
   | Float32 -> Singleton Float32
   | Bits8 -> Singleton Bits8
@@ -240,8 +232,7 @@ let singleton_or_product_of_mixed_block_element
 
 (* CR-soon xclerc for xclerc: it is probably quite inefficient to map/concat
    repeatedly. *)
-let rec flatten_one :
-    int -> 'a Lambda.mixed_block_element -> 'a shape_with_paths =
+let rec flatten_one : int -> Lambda.mixed_block_element -> shape_with_paths =
  fun index element ->
   match singleton_or_product_of_mixed_block_element element with
   | Singleton element -> [| element, [index] |]
@@ -249,16 +240,12 @@ let rec flatten_one :
     flatten_list sub_elements
     |> Array.map (fun (sub_element, path) -> sub_element, index :: path)
 
-and flatten_list : 'a Lambda.mixed_block_element array -> 'a shape_with_paths =
+and flatten_list : Lambda.mixed_block_element array -> shape_with_paths =
  fun sub_elements ->
   Array.mapi flatten_one sub_elements |> Misc.Stdlib.Array.concat_arrays
 
 let rec build_tree_one :
-    (path, int) Hashtbl.t ->
-    path ->
-    int ->
-    'a Lambda.mixed_block_element ->
-    'a tree =
+    (path, int) Hashtbl.t -> path -> int -> Lambda.mixed_block_element -> tree =
  fun old_path_to_new_index path index element ->
   match singleton_or_product_of_mixed_block_element element with
   | Singleton element -> (
@@ -277,16 +264,16 @@ let rec build_tree_one :
 and build_tree_list :
     (path, int) Hashtbl.t ->
     path ->
-    'a Lambda.mixed_block_element array ->
-    'a tree array =
+    Lambda.mixed_block_element array ->
+    tree array =
  fun old_path_to_new_index path sub_elements ->
   Array.mapi
     (fun i sub_element ->
       build_tree_one old_path_to_new_index path i sub_element)
     sub_elements
 
-let of_mixed_block_elements ~print_locality
-    (original_shape : 'a Lambda.mixed_block_element array) : 'a t =
+let of_mixed_block_elements (original_shape : Lambda.mixed_block_element array)
+    : t =
   let flattened_shape_with_paths = flatten_list original_shape in
   let prefix = ref [] in
   let suffix = ref [] in
@@ -295,8 +282,8 @@ let of_mixed_block_elements ~print_locality
     let is_value =
       match elem with
       | Value _ -> true
-      | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
-      | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
+      | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
+      | Vec512 | Mask | Word | Untagged_immediate ->
         false
     in
     if is_value
@@ -319,6 +306,5 @@ let of_mixed_block_elements ~print_locality
   { prefix = Array.map fst prefix;
     suffix = Array.map fst suffix;
     flattened_reordered_shape;
-    forest;
-    print_locality
+    forest
   }

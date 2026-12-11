@@ -101,7 +101,7 @@ let transl_type_extension ~scopes env rootpath tyext body =
 
 let block_of_module_representation ~loc = function
   | Module_value_only _ -> Pmakeblock(0, Immutable, All_value, alloc_heap)
-  | Module_mixed (shape, _) ->
+  | Module_mixed shape ->
     (* Shapes containing splices are checked after static evaluation *)
     if not (Lambda.mixed_block_shape_has_splices shape)
     then
@@ -1158,11 +1158,8 @@ let add_arg_block_to_module_representation = function
     (* NB: this assumes [arg_block] has layout value *)
   | Module_value_only { field_count } ->
     Module_value_only { field_count = field_count + 1 }
-  | Module_mixed (shape, shape_for_read) ->
-    Module_mixed
-      ( Array.append shape [| mixed_block_element_for_module |],
-        Array.append shape_for_read
-          [| mixed_block_element_with_locality_mode_for_module |] )
+  | Module_mixed shape ->
+    Module_mixed (Array.append shape [| mixed_block_element_for_module |])
 
 (* The argument block is appended after the primary block's fields; must agree
    with [Typemod.arg_signature] and [main_repr_of_argument_unit]. *)

@@ -161,10 +161,7 @@ end = struct
       | _ when not (Clflags.target_is_native ()) -> field
       | All_value -> field
       | Shape shape ->
-        let shape =
-          Mixed_block_shape.of_mixed_block_elements shape
-            ~print_locality:(fun ppf () -> Format.pp_print_string ppf "()")
-        in
+        let shape = Mixed_block_shape.of_mixed_block_elements shape in
         Mixed_block_shape.lookup_singleton_field shape field
     in
     Lconst (Const_base (Const_int pos))

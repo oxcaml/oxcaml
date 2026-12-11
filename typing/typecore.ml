@@ -8591,25 +8591,8 @@ and type_expect_
           ~modalities:label.lbl_modalities mode
       in
       let boxing : texp_field_boxing =
-        let is_float_boxing =
-          match record_repres with
-          | Record_float -> true
-          | Record_mixed mixed -> begin
-            let rec is_float_boxed : Types.mixed_block_element -> bool =
-              function
-              | Float_boxed -> true
-              | Float64 | Float32 | Scannable _ | Bits8 | Bits16 | Bits32
-              | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word
-              | Untagged_immediate | Void | Product _ ->
-                false
-              | Addressable e -> is_float_boxed e
-            in
-            is_float_boxed mixed.(label.lbl_pos)
-            end
-          | _ -> false
-        in
-        match is_float_boxing with
-        | true ->
+        match record_repres with
+        | Record_float ->
           let locality_mode, argument_mode =
             register_allocation ~loc ~desc:Float_projection expected_mode
           in
@@ -8619,7 +8602,7 @@ and type_expect_
             unique_use ~loc ~env mode (as_single_mode argument_mode)
           in
           Boxing (Typedtree.create_locality_mode_r locality_mode, uu)
-        | false ->
+        | _ ->
           let mode = cross_left env ty_arg mode in
           submode ~loc ~env mode expected_mode;
           let uu = unique_use ~loc ~env mode (as_single_mode expected_mode) in
