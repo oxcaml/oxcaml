@@ -149,6 +149,12 @@ val find : allow_hidden:bool -> 'a t -> 'a sig_reader
 
 val find_in_cache : 'a t -> Global_module.Name.t -> 'a option
 
+(* [implementation_unit penv md] is the compilation unit that the [.cmi] of
+   [md] says implements it, if any. Reading that [.cmi] does not import
+   [md]. *)
+val implementation_unit
+  : 'a t -> Compilation_unit.Name.t -> Compilation_unit.t option
+
 val check : allow_hidden:bool -> 'a t -> 'a sig_reader
   -> loc:Location.t -> Global_module.Name.t -> unit
 

@@ -200,6 +200,7 @@ type primitive =
   | Pignore
     (* Globals *)
   | Pgetglobal of Compilation_unit.t * staticity
+  | Pabsent_module
   | Pgetpredef of Ident.t
   (* Operations on heap blocks *)
   | Pmakeblock of int * mutable_flag * block_shape * locality_mode
@@ -2173,7 +2174,7 @@ let sort_vars_of_primitive = function
   | Punbox layout ->
       sort_vars_of_layout layout
   | Pbytes_to_string | Pbytes_of_string | Pignore
-  | Pgetglobal _
+  | Pgetglobal _ | Pabsent_module
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
   | Pfield _
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
@@ -2496,16 +2497,20 @@ let transl_path find loc env path =
 (* Translation of identifiers *)
 
 let transl_module_path loc env path =
-  transl_path Env.find_module_address loc env path
+  transl_path Env.find_module_address loc env
+    (Env.normalize_module_path None env path)
 
 let transl_value_path loc env path =
-  transl_path Env.find_value_address loc env path
+  transl_path Env.find_value_address loc env
+    (Env.normalize_value_path None env path)
 
 let transl_extension_path loc env path =
-  transl_path Env.find_constructor_address loc env path
+  transl_path Env.find_constructor_address loc env
+    (Env.normalize_value_path None env path)
 
 let transl_class_path loc env path =
-  transl_path Env.find_class_address loc env path
+  transl_path Env.find_class_address loc env
+    (Env.normalize_value_path None env path)
 
 let transl_prim modname field =
   let mod_ident = Ident.create_persistent modname in
@@ -3135,7 +3140,7 @@ let primitive_may_allocate : primitive -> locality_mode option = function
   | Pbytes_to_string | Pbytes_of_string
   | Parray_to_iarray | Parray_of_iarray
   | Pignore -> None
-  | Pgetglobal _ | Pgetpredef _ -> None
+  | Pgetglobal _ | Pabsent_module | Pgetpredef _ -> None
   | Pmakeblock (_, _, _, m) -> Some m
   | Pmakefloatblock (_, m) -> Some m
   | Pmakeufloatblock (_, m) -> Some m
@@ -3391,7 +3396,7 @@ let primitive_can_raise prim =
   | Pbigarrayset (_, _, _, Pbigarray_unknown_layout) ->
     true
   | Pbytes_to_string | Pbytes_of_string | Parray_of_iarray | Parray_to_iarray
-  | Pignore | Pgetglobal _ | Pgetpredef _ | Pmakeblock _
+  | Pignore | Pgetglobal _ | Pabsent_module | Pgetpredef _ | Pmakeblock _
   | Pmakefloatblock _ | Pfield _ | Pfield_computed _ | Psetfield _
   | Psetfield_computed _ | Pfloatfield _ | Psetfloatfield _ | Pduprecord _
   | Pmakeufloatblock _ | Pufloatfield _ | Psetufloatfield _ | Psequand | Psequor
@@ -3856,6 +3861,7 @@ let primitive_result_layout (p : primitive) =
   | Parrayblit _
     -> layout_unit
   | Pgetglobal _ -> layout_module
+  | Pabsent_module -> layout_void
     (* Note the assumption that predefs are always values *)
   | Pgetpredef _ -> layout_predef_value
   | Pmakeblock _ | Pmakefloatblock _ | Pmakearray _ | Pmakearray_dynamic _

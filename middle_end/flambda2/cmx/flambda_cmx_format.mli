@@ -22,11 +22,14 @@ type raw
 
 val from_raw : sections:File_sections.t -> raw -> t
 
+(** [absent_modules] is the result of [Lambda_to_flambda.absent_modules] for the
+    module block of the unit. *)
 val create_raw :
   final_typing_env:Flambda2_types.Typing_env.Serializable.t ->
   all_code:Exported_code.t ->
   exported_offsets:Exported_offsets.t ->
   used_value_slots:Value_slot.Set.t ->
+  absent_modules:(int list * Compilation_unit.t) list ->
   sections:File_sections.Builder.t ->
   raw
 

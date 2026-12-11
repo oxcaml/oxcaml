@@ -1127,6 +1127,13 @@ and module_coercion =
         struct module Sub = Some_alias end
       ]}
       Only occurs inside a [Tcoerce_structure] coercion. *)
+  | Tcoerce_absent of Env.t * Path.t
+  (** Module present at runtime coerced to an alias of the given path that is
+      absent at runtime.
+      {[
+        module M : sig module Sub = N.Sub end = struct include N end
+      ]}
+      Only occurs inside a [Tcoerce_structure] coercion. *)
   | Tcoerce_kindtemplate of kindtemplate_coercion
   (** Kind template instantiated and (optionally) re-templated.
       {[

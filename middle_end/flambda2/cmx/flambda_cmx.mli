@@ -37,6 +37,7 @@ val prepare_cmx_file_contents :
   module_symbol:Symbol.t ->
   used_value_slots:Value_slot.Set.t ->
   exported_offsets:Exported_offsets.t ->
+  absent_modules:(int list * Compilation_unit.t) list ->
   sections:File_sections.Builder.t ->
   Exported_code.t ->
   Name_occurrences.t * Flambda_cmx_format.raw option
@@ -47,6 +48,7 @@ val prepare_cmx_from_approx :
   module_symbol:Symbol.t ->
   exported_offsets:Exported_offsets.t ->
   used_value_slots:Value_slot.Set.t ->
+  absent_modules:(int list * Compilation_unit.t) list ->
   sections:File_sections.Builder.t ->
   Exported_code.t ->
   Name_occurrences.t * Flambda_cmx_format.raw option

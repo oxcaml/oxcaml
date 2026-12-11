@@ -371,6 +371,8 @@ let classify_expression : Typedtree.expression -> sd =
             Misc.fatal_error "letrec: primitive coercion on a module"
         | Tcoerce_alias _ ->
             Misc.fatal_error "letrec: alias coercion on a module"
+        | Tcoerce_absent _ ->
+            Misc.fatal_error "letrec: absent alias coercion on a module"
         | Tcoerce_kindtemplate _ ->
             Misc.fatal_error "letrec: kind-instantiating coercion on a module"
         | Tcoerce_invalid ->
@@ -1228,6 +1230,8 @@ and modexp : Typedtree.module_expr -> term_judg =
         | Tcoerce_primitive _ ->
           (* This corresponds to 'external' declarations,
              and the coercion ignores its argument *)
+          k Ignore
+        | Tcoerce_absent _ ->
           k Ignore
         | Tcoerce_alias (_, pth, coe) ->
           (* Alias coercions ignore their arguments, but they evaluate

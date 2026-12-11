@@ -307,6 +307,7 @@ let include_functor_input_repr env sig_acc input_coercion =
     (fun (id, cc) ->
        match cc with
        | Tcoerce_alias _ -> Jkind.Sort.(of_const Const.for_module)
+       | Tcoerce_absent _ -> Jkind.Sort.void
        | Tcoerce_primitive _ -> Jkind.Sort.(of_const Const.for_primitive)
        | Tcoerce_none | Tcoerce_structure _ | Tcoerce_functor _
        | Tcoerce_kindtemplate _ | Tcoerce_invalid ->

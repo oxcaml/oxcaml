@@ -104,6 +104,11 @@ val without_cmis: ('a -> 'b) -> 'a -> 'b
 (* [without_cmis f arg] applies [f] to [arg], but does not
    allow opening cmis during its execution *)
 
+(* [implementation_unit md] is the compilation unit that the [.cmi] of [md]
+   says implements it. Reading that [.cmi] does not import [md]. *)
+val implementation_unit:
+  Compilation_unit.Name.t -> Compilation_unit.t option
+
 (* Lookup by paths *)
 
 val find_value_no_locks_exn: Ident.t -> t ->
@@ -169,7 +174,9 @@ type address_head =
 val address_head : address -> address_head
 
 (* The [find_*_address] functions raise a lookup error at [loc] if forcing the
-   address projects from a module that contains unrepresentable items. *)
+   address projects from a module that contains unrepresentable items. They
+   do not follow module aliases: an alias that is absent at runtime has an
+   address with nothing to read there, so normalize the path first. *)
 val find_value_address: loc:Location.t -> Path.t -> t -> address
 val find_module_address: loc:Location.t -> Path.t -> t -> address
 val find_class_address: loc:Location.t -> Path.t -> t -> address

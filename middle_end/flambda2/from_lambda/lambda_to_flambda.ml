@@ -1957,6 +1957,44 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
 
 (* CR pchambart: define a record `target_config` to hold things like
    `big_endian` *)
+let rec unit_of_absent_module (target : L.lambda) =
+  match[@ocaml.warning "-fragile-match"] target with
+  | Lprim (Pgetglobal (unit, _), [], _) -> Some unit
+  | Lprim ((Pfield _ | Pmixedfield _), [target], _) ->
+    unit_of_absent_module target
+  | _ -> None
+
+let rec absent_modules env (lam : L.lambda) =
+  match[@ocaml.warning "-fragile-match"] lam with
+  | Lvar id -> Option.value (Ident.Map.find_opt id env) ~default:[]
+  | Llet (_, _, id, _, defining_expr, body) ->
+    absent_modules
+      (Ident.Map.add id (absent_modules env defining_expr) env)
+      body
+  | Lmutlet (_, _, _, _, body) | Lletrec (_, body) | Lsequence (_, body) ->
+    absent_modules env body
+  | Lprim (Pabsent_module, [target], _) ->
+    Option.to_list (unit_of_absent_module target)
+    |> List.map (fun unit -> [], unit)
+  | Lprim (Pmakeblock (_, Immutable, _, _), fields, _) ->
+    List.concat
+      (List.mapi
+         (fun pos field ->
+           List.map
+             (fun (path, unit) -> pos :: path, unit)
+             (absent_modules env field))
+         fields)
+  | Lprim ((Pfield (pos, _, _) | Pmixedfield ([pos], _, _)), [block], _) ->
+    List.filter_map
+      (fun (path, unit) ->
+        match path with
+        | first :: path when Int.equal first pos -> Some (path, unit)
+        | _ :: _ | [] -> None)
+      (absent_modules env block)
+  | _ -> []
+
+let absent_modules lam = absent_modules Ident.Map.empty lam
+
 let lambda_to_flambda ~mode ~machine_width ~big_endian ~cmx_loader
     ~compilation_unit ~module_repr (lam : Lambda.lambda) =
   let return_continuation = Continuation.create ~sort:Define_root_symbol () in

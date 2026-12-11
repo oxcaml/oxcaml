@@ -157,6 +157,9 @@ type primitive =
   | Pignore
   (* Globals *)
   | Pgetglobal of Compilation_unit.t * staticity
+  | Pabsent_module
+  (** The void value of a module alias that is absent at runtime. The argument,
+      the target of the alias, is not evaluated and creates no dependency. *)
   | Pgetpredef of Ident.t
   (* Operations on heap blocks *)
   | Pmakeblock of int * mutable_flag * block_shape * locality_mode

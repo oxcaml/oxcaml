@@ -749,6 +749,7 @@ and module_coercion =
       * Mode.Staticity.Const.t
   | Tcoerce_primitive of primitive_coercion
   | Tcoerce_alias of Env.t * Path.t * module_coercion
+  | Tcoerce_absent of Env.t * Path.t
   | Tcoerce_kindtemplate of kindtemplate_coercion
   | Tcoerce_invalid
 
