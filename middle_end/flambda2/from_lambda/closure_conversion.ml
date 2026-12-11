@@ -1447,7 +1447,7 @@ let close_primitive acc env ~let_bound_ids_with_kinds named
       | Patomic_set_mixed_field _ | Preinterpret_tagged_int63_as_unboxed_int64
       | Preinterpret_unboxed_int64_as_tagged_int63 | Ppeek _ | Ppoke _
       | Pscalar _ | Pphys_equal _ | Pcpu_relax | Pbox _ | Punbox _
-      | Pabsent_module ->
+      | Pabsent_module | Pchase ->
         (* Inconsistent with outer match *)
         assert false
     in

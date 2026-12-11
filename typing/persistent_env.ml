@@ -438,18 +438,6 @@ let find_import ~allow_hidden penv ~check modname =
           add_import penv modname;
           acknowledge_import penv ~check modname psig
 
-let implementation_unit {imports; _} modname =
-  match Hashtbl.find imports modname with
-  | Found imp -> imp.imp_impl
-  | Missing -> None
-  | exception Not_found ->
-      let load = !Persistent_signature.load in
-      match load ~allow_hidden:true ~unit_name:modname with
-      | Some { cmi = { cmi_name; cmi_kind = Normal { cmi_impl; _ }; _ }; _ }
-        when CU.Name.equal cmi_name modname ->
-          Some cmi_impl
-      | Some _ | None | exception (Cmi_format.Error _ | Sys_error _) -> None
-
 let remember_global { globals; _ } global ~precision ~mentioned_by =
   let global_name = Global_module.to_name global in
   match Hashtbl.find globals global_name with

@@ -1298,9 +1298,6 @@ let persistent_env : module_data Persistent_env.t ref =
 let without_cmis f x =
   Persistent_env.without_cmis !persistent_env f x
 
-let implementation_unit name =
-  Persistent_env.implementation_unit !persistent_env name
-
 let imports () = Persistent_env.imports !persistent_env
 
 let import_crcs ~source crcs =
@@ -1834,6 +1831,22 @@ and force_address = function
 
 and get_address a =
   Lazy_backtrack.force force_address a
+
+let find_module_address_and_alias path env =
+  let mda =
+    match path with
+    | Pident id -> find_ident_module id env
+    | Pdot(p, s) ->
+        let c = find_structure_components p env in
+        NameMap.find s c.comp_modules
+    | Papply _ | Pextra_ty _ -> raise Not_found
+  in
+  let alias =
+    match mda.mda_declaration.md_type with
+    | Mty_alias path -> Some path
+    | Mty_ident _ | Mty_signature _ | Mty_functor _ | Mty_strengthen _ -> None
+  in
+  get_address mda.mda_address, alias
 
 let find_value_address path env =
   get_address (find_value_full path env).vda_address
@@ -4998,6 +5011,8 @@ let lookup_modtype_path ?(use=true) ~loc lid env =
 
 let find_value_address = error_if_unrepresentable find_value_address
 let find_module_address = error_if_unrepresentable find_module_address
+let find_module_address_and_alias =
+  error_if_unrepresentable find_module_address_and_alias
 let find_class_address = error_if_unrepresentable find_class_address
 let find_constructor_address =
   error_if_unrepresentable find_constructor_address

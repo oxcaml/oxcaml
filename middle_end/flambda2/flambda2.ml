@@ -154,7 +154,7 @@ let flambda_to_flambda0 : type m.
     mode:m Flambda_features.mode ->
     close_prog_metadata:m Closure_conversion.close_program_metadata ->
     code_slot_offsets:Slot_offsets.t Flambda2_identifiers.Code_id.Map.t ->
-    absent_modules:(int list * Compilation_unit.t) list ->
+    absent_modules:(int list * Compilation_unit.Name.t) list ->
     sections:File_sections.Builder.t ->
     Flambda_unit.t ->
     flambda_result =

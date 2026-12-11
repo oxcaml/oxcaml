@@ -1959,8 +1959,9 @@ and cps_switch acc env ccenv (switch : L.lambda_switch) ~condition_dbg
    `big_endian` *)
 let rec unit_of_absent_module (target : L.lambda) =
   match[@ocaml.warning "-fragile-match"] target with
-  | Lprim (Pgetglobal (unit, _), [], _) -> Some unit
-  | Lprim ((Pfield _ | Pmixedfield _), [target], _) ->
+  | Lprim (Pgetglobal (unit, _), [], _) -> Some (Compilation_unit.name unit)
+  | Lprim ((Pfield _ | Pmixedfield _), [target], _)
+  | Lprim (Pchase, [target; _], _) ->
     unit_of_absent_module target
   | _ -> None
 

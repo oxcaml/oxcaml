@@ -458,6 +458,7 @@ let compute_static_size lam =
     | Pbytes_to_string
     | Pbytes_of_string
     | Pgetglobal _
+    | Pchase
     | Pfield _
     | Pfield_computed _
     | Pfloatfield _

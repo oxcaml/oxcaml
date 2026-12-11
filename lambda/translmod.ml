@@ -112,37 +112,9 @@ let block_of_module_representation ~loc = function
 
 let lambda_unboxed_unit loc = Lprim(Punbox_unit, [lambda_unit], loc)
 
-(* The compilation unit named by [id], when its [.cmi] has not been imported.
-   The [.cmi] is read if it can be found, without the unit becoming a
-   dependency; a unit with no [.cmi] is taken to be outside any pack. *)
-let unit_of_unimported_global id =
-  match (Ident.to_global id : Global_module.Name.t option) with
-  | Some ({ args = []; _ } as name) ->
-      let name = Compilation_unit.Name.of_head_of_global_name name in
-      begin match Env.implementation_unit name with
-      | Some _ as cu -> cu
-      | None ->
-          Some (Compilation_unit.create Compilation_unit.Prefix.empty name)
-      end
-  | Some { args = _ :: _; _ } | None -> None
-
 (* The void value of an absent alias of [path] *)
 let transl_absent_alias loc env path =
-  let path = Env.normalize_module_path None env path in
-  let target =
-    match
-      Env.without_cmis
-        (Env.find_module_address ~loc:(to_location loc) path) env
-    with
-    | addr -> Some (transl_address loc addr)
-    | exception Not_found ->
-        match path with
-        | Pident id ->
-            Option.map (fun cu -> Lprim(Pgetglobal (cu, Dynamic), [], loc))
-              (unit_of_unimported_global id)
-        | Pdot _ | Papply _ | Pextra_ty _ -> None
-  in
-  match target with
+  match transl_alias_target loc env path with
   | Some target -> Lprim(Pabsent_module, [target], loc)
   | None -> lambda_unboxed_unit loc
 
@@ -1205,6 +1177,7 @@ let scan_used_globals lam =
       Lprim ((Pgetglobal (cu, _)), _, _) ->
         globals := Compilation_unit.Set.add cu !globals
     | Lprim (Pabsent_module, _, _) -> ()
+    | Lprim (Pchase, [_; target], _) -> scan target
     | _ -> Lambda.iter_head_constructor scan lam
   in
   scan lam; !globals

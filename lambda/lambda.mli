@@ -160,6 +160,10 @@ type primitive =
   | Pabsent_module
   (** The void value of a module alias that is absent at runtime. The argument,
       the target of the alias, is not evaluated and creates no dependency. *)
+  | Pchase
+  (** [Pchase [alias; target]] is the module [target] that the module alias
+      [alias] leads to. [alias], which says where the alias was read from in
+      another compilation unit, is not evaluated and creates no dependency. *)
   | Pgetpredef of Ident.t
   (* Operations on heap blocks *)
   | Pmakeblock of int * mutable_flag * block_shape * locality_mode
@@ -1402,6 +1406,13 @@ val transl_module_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_value_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_extension_path: scoped_location -> Env.t -> Path.t -> lambda
 val transl_class_path: scoped_location -> Env.t -> Path.t -> lambda
+
+(** Where to find the module at the given path, for a module alias of that
+    path that is absent at runtime. Module aliases are followed up to the first
+    one that belongs to another compilation unit. Nothing is imported: a
+    compilation unit that has not been imported is named without its pack
+    prefix. [None] if there is no such place. *)
+val transl_alias_target: scoped_location -> Env.t -> Path.t -> lambda option
 
 val transl_address : scoped_location -> Persistent_env.address -> lambda
 

@@ -22,7 +22,7 @@ type t0 =
     all_code : Exported_code.raw;
     exported_offsets : Exported_offsets.t;
     used_value_slots : Value_slot.Set.t;
-    absent_modules : (int list * Compilation_unit.t) list;
+    absent_modules : (int list * Compilation_unit.Name.t) list;
     table_data : Ids_for_export.Table_data.t
   }
 
@@ -184,7 +184,7 @@ let print0 ~sections ~print_typing_env ~print_code ~print_offsets ppf t =
     (fun (path, unit) ->
       Format.fprintf ppf "@[<hov>Absent module at %s:@ %a@]@;"
         (String.concat "." (List.map Int.to_string path))
-        (Format_doc.compat Compilation_unit.print)
+        (Format_doc.compat Compilation_unit.Name.print)
         unit)
     t.absent_modules
 

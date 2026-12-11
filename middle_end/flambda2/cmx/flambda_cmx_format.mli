@@ -29,7 +29,7 @@ val create_raw :
   all_code:Exported_code.t ->
   exported_offsets:Exported_offsets.t ->
   used_value_slots:Value_slot.Set.t ->
-  absent_modules:(int list * Compilation_unit.t) list ->
+  absent_modules:(int list * Compilation_unit.Name.t) list ->
   sections:File_sections.Builder.t ->
   raw
 
