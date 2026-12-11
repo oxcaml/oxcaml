@@ -1002,3 +1002,7 @@ val apply_right_is_contained_by : Mode.Hint.is_contained_by
     [upstream_source_erase_type] returns the type of the expansion. *)
 val upstream_source_eta_labels : type_expr -> arg_label list option
 val upstream_source_erase_type : type_expr -> type_expr option
+
+(** Whether only the last arrow of the eta-expansion has a non-legacy mode, so
+    that partial applications are the same with and without it. *)
+val upstream_source_partial_applications_unchanged : type_expr -> bool

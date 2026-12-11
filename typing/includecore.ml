@@ -270,20 +270,6 @@ let value_descriptions_without_modes ~loc env name
      variables) when [Prepare_for_saving] or [Saving] / [Loading] respectively.
      These are only needed when interacting with .cmi files, not here *)
   let prim_coercion_zero_alloc_check = value_descriptions_zero_alloc vd1 vd2 in
-  let vd1 =
-    (* A primitive is expanded at each use, so unlike other values it can be
-       given the type of its eta-expansion without a wrapper. *)
-    match vd1.val_kind with
-    | Val_prim _
-      when !Clflags.upstream_source
-           && Option.is_none (Ctype.upstream_source_erase_type vd2.val_type)
-      ->
-      begin match Ctype.upstream_source_erase_type vd1.val_type with
-      | Some val_type -> { vd1 with val_type }
-      | None -> vd1
-      end
-    | _ -> vd1
-  in
   let val_lpoly1 = Lpoly.get_exn vd1.val_lpoly in
   let val_lpoly2 = Lpoly.get_exn vd2.val_lpoly in
   match vd1.val_kind with
@@ -1752,10 +1738,13 @@ let type_declarations ?(equality = false) ~loc env ~mark name
   (* Step 2 from the Note *)
   let decl1 = Ctype.generic_instance_declaration decl1 in
   let decl2 = Ctype.generic_instance_declaration decl2 in
-  if !Clflags.upstream_source && Option.is_some decl1.type_manifest then
-    (* [type 'a t = 'a list] against [type ('a : any) t = 'a list]: a
-       definition that is equal to an existing type may restrict the kinds of
-       its parameters. *)
+  if !Clflags.upstream_source
+     && Option.is_some decl1.type_manifest
+     && Option.is_some decl2.type_manifest
+  then
+    (* [type 'a t = 'a list] against [type ('a : any) t = 'a list]: when both
+       are equal to an existing type (the manifests are compared below), the
+       first may restrict the kinds of its parameters. *)
     List.iter2
       (fun param1 param2 ->
         match get_desc param1, get_desc param2 with

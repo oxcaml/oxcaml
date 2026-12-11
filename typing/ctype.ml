@@ -9691,6 +9691,27 @@ let upstream_source_eta_labels ty =
   | `Expand labels -> Some labels
   | `Legacy | `Not_erasable -> None
 
+(* Whether every partial application of a value of type [ty] is typed and
+   compiled the same before and after eta-expansion: only the last arrow of
+   the expansion has a non-legacy mode. *)
+let upstream_source_partial_applications_unchanged ty =
+  let is_legacy m =
+    match Mode.With_locality.Guts.check_const m with
+    | Some c -> Mode.With_locality.Const.(equal c legacy)
+    | None -> false
+  in
+  let rec all_but_last_legacy ty n =
+    n <= 1
+    ||
+    match get_desc ty with
+    | Tarrow ((_, marg, mret), _, ty_ret, _) ->
+      is_legacy marg && is_legacy mret && all_but_last_legacy ty_ret (n - 1)
+    | _ -> true
+  in
+  match upstream_source_eta_labels ty with
+  | None -> true
+  | Some labels -> all_but_last_legacy ty (List.length labels)
+
 (* The type of the eta-expansion of a value of type [ty], if it needs one. *)
 let upstream_source_erase_type ty =
   match upstream_source_eta_labels ty with

@@ -7530,8 +7530,14 @@ let upstream_source_eta_labels env (lid : Longident.t loc) ~applied_args =
     | _, { val_kind = Val_ivar _ | Val_self _ | Val_mut _ | Val_anc _; _ }, _ ->
       None
     | _, { val_kind = Val_reg _ | Val_prim _; val_type; _ }, _ ->
+      let is_position : Types.arg_label -> bool = function
+        | Position _ -> true
+        | Nolabel | Labelled _ | Optional _ -> false
+      in
       match Ctype.upstream_source_eta_labels val_type with
-      | Some labels when List.compare_length_with labels applied_args > 0 ->
+      | Some labels
+        when List.compare_length_with labels applied_args > 0
+             && not (List.exists is_position labels) ->
         Some labels
       | Some _ | None -> None
 

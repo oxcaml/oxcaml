@@ -531,6 +531,18 @@ let type_open_descr ?used_slot ?toplevel env sod =
   (od, newenv)
 
 (* Forward declaration, to be filled in by type_module_type_of *)
+(* [-upstream-source]. Whether [include M] rebinds this value of [M] to its
+   eta-expansion. A primitive whose partial applications are unaffected is
+   left alone, so that it stays a primitive: module inclusion already accepts
+   it at the legacy type. *)
+let upstream_source_value_needs_wrapper (vd : Types.value_description) =
+  match vd.val_kind with
+  | Val_reg _ ->
+    Option.is_some (Ctype.upstream_source_eta_labels vd.val_type)
+  | Val_prim _ ->
+    not (Ctype.upstream_source_partial_applications_unchanged vd.val_type)
+  | Val_mut _ | Val_ivar _ | Val_self _ | Val_anc _ -> false
+
 let type_module_type_of_fwd :
     (Env.t -> Parsetree.module_expr ->
       Typedtree.module_expr * Types.module_type) ref
@@ -3980,17 +3992,14 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
    structure. Those that an identifier would be eta-expanded for (see
    [Ctype.upstream_source_erase_type]) are rebound to that expansion, as if
    [include M] were followed by [let f = f], so that the structure exports them
-   at their legacy types. Submodules are handled by re-including them.
-   Primitives stay primitives; [Includecore] compares them at their legacy
-   types. *)
+   at their legacy types. Submodules are handled by re-including them. *)
 and upstream_source_rebindings env sg =
   let open Ast_helper in
   let loc = Location.none in
   let rec needs_rebinding sg =
     List.exists
       (function
-        | Sig_value (_, { val_kind = Val_reg _; val_type; _ }, _) ->
-          Option.is_some (Ctype.upstream_source_erase_type val_type)
+        | Sig_value (_, vd, _) -> upstream_source_value_needs_wrapper vd
         | Sig_module (_, Mp_present, md, _, _, _) ->
           submodule_needs_rebinding md
         | _ -> false)
@@ -4006,8 +4015,7 @@ and upstream_source_rebindings env sg =
   in
   List.filter_map
     (function
-      | Sig_value (id, { val_kind = Val_reg _; val_type; _ }, _)
-        when Option.is_some (Ctype.upstream_source_erase_type val_type) ->
+      | Sig_value (id, vd, _) when upstream_source_value_needs_wrapper vd ->
         let name = Ident.name id in
         Some
           (Str.value ~loc Nonrecursive
@@ -4607,16 +4615,18 @@ let rec upstream_source_erase_modtype mty =
     Mty_signature
       (List.map
          (function
-           | Sig_value
-               (id, ({ val_kind = Val_reg _ | Val_prim _; val_type; _ } as vd),
-                vis) ->
-             let val_type =
-               Option.value
-                 (Ctype.upstream_source_erase_type val_type)
-                 ~default:val_type
+           | Sig_value (id, vd, vis) ->
+             let vd =
+               if upstream_source_value_needs_wrapper vd then
+                 { vd with
+                   val_type =
+                     Option.get (Ctype.upstream_source_erase_type vd.val_type);
+                   val_kind = Val_reg Unrepresentable
+                 }
+               else vd
              in
              let val_modalities = Mode.Modality.(of_const Const.id) in
-             Sig_value (id, { vd with val_type; val_modalities }, vis)
+             Sig_value (id, { vd with val_modalities }, vis)
            | Sig_module (id, pres, md, rec_, vis, ment) ->
              let md =
                { md with md_type = upstream_source_erase_modtype md.md_type }
