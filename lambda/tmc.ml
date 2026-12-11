@@ -161,7 +161,7 @@ end = struct
       | _ when not (Clflags.target_is_native ()) -> field
       | All_value -> field
       | Shape shape ->
-        let shape = Mixed_block_shape.of_mixed_block_elements shape in
+        let shape = Mixed_block_shape.of_layouts shape in
         Mixed_block_shape.lookup_singleton_field shape field
     in
     Lconst (Const_base (Const_int pos))
@@ -201,8 +201,7 @@ end = struct
               let layout =
                 match shape with
                 | All_value -> Lambda.layout_value_field
-                | Shape shape ->
-                  Lambda.layout_of_mixed_block_element shape.(arg_offset + i)
+                | Shape shape -> List.nth shape (arg_offset + i)
               in
               (Some (v, v_duid, layout, lam), Lvar v)
             end)
@@ -931,12 +930,12 @@ let rec choice ctx t =
       match shape with
       | All_value -> List.map of_value blockargs
       | Shape shape ->
-        List.mapi
-          (fun index arg ->
-             match shape.(index) with
-             | Value _ -> of_value arg
+        List.map2
+          (fun layout arg ->
+             match layout with
+             | Pvalue _ -> of_value arg
              | _ -> of_non_value arg)
-          blockargs
+          shape blockargs
     in
     match Choice.find_nonambiguous_tmc_call choices with
     | Choice.No_tmc_call args ->
