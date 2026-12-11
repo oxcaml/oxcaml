@@ -82,49 +82,9 @@ and ignorable_product_element_kind = function
   | Punboxedoruntaggedint_ignorable i -> unboxed_integer i
   | Pproduct_ignorable kinds -> ignorable_product_element_kinds kinds
 
-let array_kind = function
-  | Pgenarray -> "gen"
-  | Paddrarray -> "addr"
-  | Pgcignorableaddrarray -> "gcignorableaddr"
-  | Pintarray -> "int"
-  | Pfloatarray -> "float"
-  | Punboxedfloatarray f -> unboxed_float f
-  | Punboxedoruntaggedintarray i -> unboxed_integer i
-  | Punboxedvectorarray v -> unboxed_vector v
-  | Punboxedmaskarray -> "unboxed_mask"
-  | Pgcscannableproductarray kinds ->
-    "scannableproduct " ^ scannable_product_element_kinds kinds
-  | Pgcignorableproductarray kinds ->
-    "ignorableproduct " ^ ignorable_product_element_kinds kinds
-  | Punspecializedarray -> "unspecialized"
-
 let array_mut = function
   | Mutable -> "array"
   | Immutable | Immutable_unique -> "iarray"
-
-let array_ref_kind ppf k =
-  let pp_mode ppf = function
-    | Alloc_heap -> ()
-    | Alloc_local -> fprintf ppf "(local)"
-  in
-  match k with
-  | Pgenarray_ref mode -> fprintf ppf "gen%a" pp_mode mode
-  | Paddrarray_ref -> fprintf ppf "addr"
-  | Pgcignorableaddrarray_ref -> fprintf ppf "gcignorableaddr"
-  | Pintarray_ref -> fprintf ppf "int"
-  | Pfloatarray_ref mode -> fprintf ppf "float%a" pp_mode mode
-  | Punboxedfloatarray_ref Unboxed_float64 -> fprintf ppf "unboxed_float"
-  | Punboxedfloatarray_ref Unboxed_float32 -> fprintf ppf "unboxed_float32"
-  | Punboxedoruntaggedintarray_ref i -> pp_print_string ppf (unboxed_integer i)
-  | Punboxedvectorarray_ref Unboxed_vec128 -> fprintf ppf "unboxed_vec128"
-  | Punboxedvectorarray_ref Unboxed_vec256 -> fprintf ppf "unboxed_vec256"
-  | Punboxedvectorarray_ref Unboxed_vec512 -> fprintf ppf "unboxed_vec512"
-  | Punboxedmaskarray_ref -> fprintf ppf "unboxed_mask"
-  | Pgcscannableproductarray_ref kinds ->
-    fprintf ppf "scannableproduct %s" (scannable_product_element_kinds kinds)
-  | Pgcignorableproductarray_ref kinds ->
-    fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
-  | Punspecializedarray_ref mode -> fprintf ppf "unspecialized%a" pp_mode mode
 
 let modify_mode = function
   | Modify_heap -> ""
@@ -135,31 +95,6 @@ let array_index_kind ppf k =
   | Ptagged_int_index -> fprintf ppf "int"
   | Punboxed_or_untagged_integer_index i ->
     pp_print_string ppf (unboxed_integer i)
-
-let array_set_kind ppf k =
-  let pp_mode ppf = function
-    | Modify_heap -> ()
-    | Modify_maybe_stack -> fprintf ppf "(local)"
-  in
-  match k with
-  | Pgenarray_set mode -> fprintf ppf "gen%a" pp_mode mode
-  | Paddrarray_set mode -> fprintf ppf "addr%a" pp_mode mode
-  | Pgcignorableaddrarray_set -> fprintf ppf "gcignorableaddr"
-  | Pintarray_set -> fprintf ppf "int"
-  | Pfloatarray_set -> fprintf ppf "float"
-  | Punboxedfloatarray_set Unboxed_float64 -> fprintf ppf "unboxed_float"
-  | Punboxedfloatarray_set Unboxed_float32 -> fprintf ppf "unboxed_float32"
-  | Punboxedoruntaggedintarray_set i -> pp_print_string ppf (unboxed_integer i)
-  | Punboxedvectorarray_set Unboxed_vec128 -> fprintf ppf "unboxed_vec128"
-  | Punboxedvectorarray_set Unboxed_vec256 -> fprintf ppf "unboxed_vec256"
-  | Punboxedvectorarray_set Unboxed_vec512 -> fprintf ppf "unboxed_vec512"
-  | Punboxedmaskarray_set -> fprintf ppf "unboxed_mask"
-  | Pgcscannableproductarray_set (mode, kinds) ->
-    fprintf ppf "scannableproduct%a %s" pp_mode mode
-      (scannable_product_element_kinds kinds)
-  | Pgcignorableproductarray_set kinds ->
-    fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
-  | Punspecializedarray_set mode -> fprintf ppf "unspecialized%a" pp_mode mode
 
 let locality_mode_if_local = function
   | Alloc_heap -> ""
@@ -243,7 +178,24 @@ and value_kind ppf vk =
       or_null_suffix nullable
       raw_value_kind raw_kind
 
-let rec layout ppf lay_ =
+and array_kind = function
+  | Pgenarray -> "gen"
+  | Paddrarray -> "addr"
+  | Pgcignorableaddrarray -> "gcignorableaddr"
+  | Pintarray -> "int"
+  | Pfloatarray -> "float"
+  | Punboxedfloatarray f -> unboxed_float f
+  | Punboxedoruntaggedintarray i -> unboxed_integer i
+  | Punboxedvectorarray v -> unboxed_vector v
+  | Punboxedmaskarray -> "unboxed_mask"
+  | Pgcscannableproductarray kinds ->
+    "scannableproduct " ^ scannable_product_element_kinds kinds
+  | Pgcignorableproductarray kinds ->
+    "ignorableproduct " ^ ignorable_product_element_kinds kinds
+  | Ptemplatearray l -> asprintf "template %a" layout l
+  | Punspecializedarray -> "unspecialized"
+
+and layout ppf lay_ =
   match lay_ with
   | Pvalue k -> value_kind ppf k
   | Ptop -> fprintf ppf "top"
@@ -259,6 +211,59 @@ let rec layout ppf lay_ =
       (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ") layout)
       layouts
   | Psplicevar id -> fprintf ppf "$%a" Layout_ident.print id
+
+let array_ref_kind ppf k =
+  let pp_mode ppf = function
+    | Alloc_heap -> ()
+    | Alloc_local -> fprintf ppf "(local)"
+  in
+  match k with
+  | Pgenarray_ref mode -> fprintf ppf "gen%a" pp_mode mode
+  | Paddrarray_ref -> fprintf ppf "addr"
+  | Pgcignorableaddrarray_ref -> fprintf ppf "gcignorableaddr"
+  | Pintarray_ref -> fprintf ppf "int"
+  | Pfloatarray_ref mode -> fprintf ppf "float%a" pp_mode mode
+  | Punboxedfloatarray_ref Unboxed_float64 -> fprintf ppf "unboxed_float"
+  | Punboxedfloatarray_ref Unboxed_float32 -> fprintf ppf "unboxed_float32"
+  | Punboxedoruntaggedintarray_ref i -> pp_print_string ppf (unboxed_integer i)
+  | Punboxedvectorarray_ref Unboxed_vec128 -> fprintf ppf "unboxed_vec128"
+  | Punboxedvectorarray_ref Unboxed_vec256 -> fprintf ppf "unboxed_vec256"
+  | Punboxedvectorarray_ref Unboxed_vec512 -> fprintf ppf "unboxed_vec512"
+  | Punboxedmaskarray_ref -> fprintf ppf "unboxed_mask"
+  | Pgcscannableproductarray_ref kinds ->
+    fprintf ppf "scannableproduct %s" (scannable_product_element_kinds kinds)
+  | Pgcignorableproductarray_ref kinds ->
+    fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
+  | Ptemplatearray_ref (l, mode) ->
+    fprintf ppf "template%a %a" pp_mode mode layout l
+  | Punspecializedarray_ref mode -> fprintf ppf "unspecialized%a" pp_mode mode
+
+let array_set_kind ppf k =
+  let pp_mode ppf = function
+    | Modify_heap -> ()
+    | Modify_maybe_stack -> fprintf ppf "(local)"
+  in
+  match k with
+  | Pgenarray_set mode -> fprintf ppf "gen%a" pp_mode mode
+  | Paddrarray_set mode -> fprintf ppf "addr%a" pp_mode mode
+  | Pgcignorableaddrarray_set -> fprintf ppf "gcignorableaddr"
+  | Pintarray_set -> fprintf ppf "int"
+  | Pfloatarray_set -> fprintf ppf "float"
+  | Punboxedfloatarray_set Unboxed_float64 -> fprintf ppf "unboxed_float"
+  | Punboxedfloatarray_set Unboxed_float32 -> fprintf ppf "unboxed_float32"
+  | Punboxedoruntaggedintarray_set i -> pp_print_string ppf (unboxed_integer i)
+  | Punboxedvectorarray_set Unboxed_vec128 -> fprintf ppf "unboxed_vec128"
+  | Punboxedvectorarray_set Unboxed_vec256 -> fprintf ppf "unboxed_vec256"
+  | Punboxedvectorarray_set Unboxed_vec512 -> fprintf ppf "unboxed_vec512"
+  | Punboxedmaskarray_set -> fprintf ppf "unboxed_mask"
+  | Pgcscannableproductarray_set (mode, kinds) ->
+    fprintf ppf "scannableproduct%a %s" pp_mode mode
+      (scannable_product_element_kinds kinds)
+  | Pgcignorableproductarray_set kinds ->
+    fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
+  | Ptemplatearray_set (l, mode) ->
+    fprintf ppf "template%a %a" pp_mode mode layout l
+  | Punspecializedarray_set mode -> fprintf ppf "unspecialized%a" pp_mode mode
 
 let layout_annotation ppf lay_ =
   match lay_ with

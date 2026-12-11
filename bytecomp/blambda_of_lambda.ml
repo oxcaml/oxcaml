@@ -524,9 +524,10 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
     let array_ref ~unsafe (ref_kind : Lambda.array_ref_kind)
         (index_kind : Lambda.array_index_kind) =
       match ref_kind with
+      | Ptemplatearray_ref _ ->
+        Misc.fatal_error "Blambda_of_lambda.array_ref: Ptemplatearray_ref"
       | Punspecializedarray_ref _ ->
-        Misc.fatal_error
-          "Blambda_of_lambda: array primitive with Punspecializedarray_ref"
+        Misc.fatal_error "Blambda_of_lambda.array_ref: Punspecializedarray_ref"
       | Punboxedvectorarray_ref _ | Punboxedmaskarray_ref ->
         simd_is_not_supported ()
       | _ ->
@@ -556,7 +557,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
               Ptagged_int_index ) ->
             if unsafe then Getvectitem else Ccall "caml_array_get_addr"
           | ( ( Punspecializedarray_ref _ | Punboxedvectorarray_ref _
-              | Punboxedmaskarray_ref ),
+              | Punboxedmaskarray_ref | Ptemplatearray_ref _ ),
               _ ) ->
             (* Handled by the outer match. *)
             assert false
@@ -572,9 +573,10 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
     let array_set ~unsafe (set_kind : Lambda.array_set_kind)
         (index_kind : Lambda.array_index_kind) =
       match set_kind with
+      | Ptemplatearray_set _ ->
+        Misc.fatal_error "Blambda_of_lambda.array_set: Ptemplatearray_set"
       | Punspecializedarray_set _ ->
-        Misc.fatal_error
-          "Blambda_of_lambda: array primitive with Punspecializedarray_ref"
+        Misc.fatal_error "Blambda_of_lambda.array_set: Punspecializedarray_set"
       | Punboxedvectorarray_set _ | Punboxedmaskarray_set ->
         simd_is_not_supported ()
       | _ -> (
@@ -604,7 +606,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
               Ptagged_int_index ) ->
             if unsafe then Setvectitem else Ccall "caml_array_set_addr"
           | ( ( Punspecializedarray_set _ | Punboxedvectorarray_set _
-              | Punboxedmaskarray_set ),
+              | Punboxedmaskarray_set | Ptemplatearray_set _ ),
               _ ) ->
             (* Handled by the outer match. *)
             assert false
@@ -686,6 +688,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
           | _ :: _ ->
             (* for the floatarray hack *)
             Prim (Ccall "caml_array_of_uniform_array", [block]))
+        | Ptemplatearray _ ->
+          Misc.fatal_error "Blambda_of_lambda: Pmakearray Ptemplatearray"
         | Punspecializedarray ->
           Misc.fatal_error "Blambda_of_lambda: Pmakearray Punspecializedarray")
     | Pcontinue -> context_switch Continue ~arity:2
@@ -706,6 +710,9 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
               "Array kind %s should have been ruled out by the frontend for \
                %%makearray_dynamic_uninit"
               (Printlambda.array_kind kind)
+          | Ptemplatearray _ ->
+            Misc.fatal_error
+              "Blambda_of_lambda: Pmakearray_dynamic Ptemplatearray"
           | Punspecializedarray ->
             Misc.fatal_error
               "Blambda_of_lambda: Pmakearray_dynamic Punspecializedarray"
@@ -802,6 +809,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         | Punboxedoruntaggedintarray _ | Pfloatarray | Punboxedfloatarray _
         | Punboxedvectorarray _ | Punboxedmaskarray ->
           unary (Ccall "caml_obj_dup")
+        | Ptemplatearray _ ->
+          Misc.fatal_error "Blambda_of_lambda: Pduparray Ptemplatearray"
         | Punspecializedarray ->
           Misc.fatal_error "Blambda_of_lambda: Pduparray Punspecializedarray"))
     | Pmakeblock (tag, _mut, shape, _) -> (
@@ -1221,6 +1230,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         match locality with
         | Alloc_heap -> binary (Ccall "caml_array_make")
         | Alloc_local -> binary (Ccall "caml_array_make_local"))
+      | Ptemplatearray _ ->
+        Misc.fatal_error "Blambda_of_lambda: Pmakearray_dynamic Ptemplatearray"
       | Punspecializedarray ->
         Misc.fatal_error
           "Blambda_of_lambda: Pmakearray_dynamic Punspecializedarray")
@@ -1269,6 +1280,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       | Pgcignorableaddrarray_set | Punboxedoruntaggedintarray_set _
       | Pfloatarray_set | Punboxedfloatarray_set _ ->
         n_ary (Ccall "caml_array_blit") ~arity:5
+      | Ptemplatearray_set _ ->
+        Misc.fatal_error "Blambda_of_lambda: Parrayblit Ptemplatearray_set"
       | Punspecializedarray_set _ ->
         Misc.fatal_error "Blambda_of_lambda: Parrayblit Punspecializedarray_set"
       )

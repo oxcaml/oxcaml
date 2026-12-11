@@ -35,6 +35,12 @@ let errf fmt = Misc.fatal_errorf ("slambda eval: " ^^ fmt)
 type error =
   | Block_index_gap_overflow_possible
   | No_static_data of Compilation_unit.t
+  | Unsupported_vector_in_product_array
+  | Unsupported_void_in_array
+  | Mixed_product_array of
+      { elt_layout : Lambda.layout;
+        non_scannable : Lambda.layout
+      }
 
 exception Error of Location.t * error
 
@@ -47,17 +53,17 @@ exception Found_a_splice
 let rec assert_mixed_block_element_contains_no_splices : type a.
     a Lambda.mixed_block_element -> unit = function
   | Splice_variable _ -> raise Found_a_splice
-  | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-  | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void
-    ->
+  | Value vk -> assert_value_kind_contains_no_splices vk
+  | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+  | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void ->
     ()
   | Product elements ->
     Array.iter assert_mixed_block_element_contains_no_splices elements
 
-let assert_mixed_block_shape_contains_no_splices shape =
+and assert_mixed_block_shape_contains_no_splices shape =
   Array.iter assert_mixed_block_element_contains_no_splices shape
 
-let rec assert_layout_contains_no_splices : Lambda.layout -> unit = function
+and assert_layout_contains_no_splices : Lambda.layout -> unit = function
   | Psplicevar _ -> raise Found_a_splice
   | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask | Pvoid ->
@@ -75,8 +81,17 @@ and assert_raw_value_kind_contains_no_splices = function
       (fun (_, constructor_shape) ->
         assert_constructor_shape_contains_no_splices constructor_shape)
       non_consts
-  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
-  | Pboxedvectorval _ | Pboxedmaskval ->
+  | Parrayval array_kind -> assert_array_kind_contains_no_splices array_kind
+  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Pboxedvectorval _
+  | Pboxedmaskval ->
+    ()
+
+and assert_array_kind_contains_no_splices = function
+  | Ptemplatearray layout -> assert_layout_contains_no_splices layout
+  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
+  | Punboxedmaskarray | Pgcscannableproductarray _ | Pgcignorableproductarray _
+  | Punspecializedarray ->
     ()
 
 and assert_constructor_shape_contains_no_splices = function
@@ -104,6 +119,20 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Pbox (layout, _)
   | Punbox layout ->
     assert_layout_contains_no_splices layout
+  | Parray_element_size_in_bytes array_kind
+  | Pmakearray (array_kind, _, _)
+  | Pmakearray_dynamic (array_kind, _, _)
+  | Pduparray (array_kind, _)
+  | Parraylength array_kind ->
+    assert_array_kind_contains_no_splices array_kind
+  | Parrayrefu (array_ref_kind, _, _) | Parrayrefs (array_ref_kind, _, _) ->
+    assert_array_kind_contains_no_splices
+      (array_kind_of_array_ref_kind array_ref_kind)
+  | Parrayblit { dst_array_set_kind = array_set_kind; _ }
+  | Parraysetu (array_set_kind, _)
+  | Parraysets (array_set_kind, _) ->
+    assert_array_kind_contains_no_splices
+      (array_kind_of_array_set_kind array_set_kind)
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
     List.iter assert_layout_contains_no_splices layouts
   | Pmakeblock (_, _, Shape shape, _)
@@ -119,7 +148,10 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
     assert_mixed_block_shape_contains_no_splices shape
   | Pmake_idx_mixed_field (shape, _, _) ->
     assert_mixed_block_shape_contains_no_splices shape
-  | Pmake_idx_array (_, _, element, _) | Pidx_deepen (element, _) ->
+  | Pmake_idx_array (array_kind, _, element, _) ->
+    assert_array_kind_contains_no_splices array_kind;
+    assert_mixed_block_element_contains_no_splices element
+  | Pidx_deepen (element, _) ->
     assert_mixed_block_element_contains_no_splices element
   | _ -> ()
 
@@ -762,6 +794,78 @@ let expect_not_missing ~loc ~reason (a : 'a Or_missing.t) : 'a =
     errf "Expected value at %a@.to not be missing because %s"
       Location.print_loc_in_lowercase loc reason
 
+let product_array_kind ~loc elt_layout layouts =
+  let unexpected layout =
+    Misc.fatal_errorf
+      "Slambda.product_array_kind: unexpected layout %a in product"
+      Printlambda.layout layout
+  in
+  (* Returns [None] if [layout] contains a non-ignorable value. *)
+  let rec ignorable_kind (layout : layout) :
+      ignorable_product_element_kind option =
+    match layout with
+    | Pvalue { raw_kind = Pintval; nullable = _ } -> Some Pint_ignorable
+    | Pvalue
+        { raw_kind =
+            ( Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pvariant _
+            | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval );
+          nullable = _
+        } ->
+      None
+    | Punboxed_float uf -> Some (Punboxedfloat_ignorable uf)
+    | Punboxed_or_untagged_integer i -> Some (Punboxedoruntaggedint_ignorable i)
+    | Punboxed_vector _ | Punboxed_mask ->
+      raise_error ~loc Unsupported_vector_in_product_array
+    | Pvoid -> raise_error ~loc Unsupported_void_in_array
+    | Punboxed_product layouts ->
+      Option.map
+        (fun kinds -> Pproduct_ignorable kinds)
+        (ignorable_kinds layouts)
+    | Ptop | Pbottom | Psplicevar _ -> unexpected layout
+  and ignorable_kinds layouts =
+    let kinds = List.filter_map ignorable_kind layouts in
+    if List.compare_lengths kinds layouts = 0 then Some kinds else None
+  in
+  let rec scannable_kind (layout : layout) : scannable_product_element_kind =
+    match layout with
+    | Pvalue { raw_kind = Pintval; nullable = _ } -> Pint_scannable
+    | Pvalue _ -> Paddr_scannable
+    | Punboxed_product layouts ->
+      Pproduct_scannable (List.map scannable_kind layouts)
+    | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
+    | Punboxed_mask ->
+      (* CR layout poly: this error is duplicated; [Translprim] tries to reject
+         this case, but it can't make a decision when unboxed products contain
+         layout variables. We should remove the earlier check in favor of this
+         one. *)
+      raise_error ~loc
+        (Mixed_product_array { elt_layout; non_scannable = layout })
+    | Pvoid -> raise_error ~loc Unsupported_void_in_array
+    | Ptop | Pbottom | Psplicevar _ -> unexpected layout
+  in
+  match ignorable_kinds layouts with
+  | Some kinds -> Pgcignorableproductarray kinds
+  | None -> Pgcscannableproductarray (List.map scannable_kind layouts)
+
+let array_kind_of_element_layout ~loc elt_layout =
+  match elt_layout with
+  | Ptop -> Misc.fatal_error "Slambda.array_kind_of_element_layout: Ptop"
+  | Pbottom -> Misc.fatal_error "Slambda.array_kind_of_element_layout: Pbottom"
+  | Pvalue _ ->
+    (* The layout arguments lambda uses to instantiate kind templates come from
+       sorts, which don't carry precise value kinds. So we don't expect to see
+       anything other than [Pgenval] here, and always pick the generic kind. *)
+    if Config.flat_float_array then Pgenarray else Paddrarray
+  | Punboxed_float bf -> Punboxedfloatarray bf
+  | Punboxed_or_untagged_integer i -> Punboxedoruntaggedintarray i
+  | Punboxed_vector bv -> Punboxedvectorarray bv
+  | Punboxed_mask -> Punboxedmaskarray
+  | Pvoid -> raise_error ~loc Unsupported_void_in_array
+  | Punboxed_product layouts -> product_array_kind ~loc elt_layout layouts
+  | Psplicevar _ ->
+    (* The splice variable should have been evaluated away. *)
+    Misc.fatal_error "Slambda.array_kind_of_element_layout: Psplicevar"
+
 let rec eval_structured_const env old_const =
   match old_const with
   | Const_mixed_block (n, old_shape, old_consts) ->
@@ -842,9 +946,11 @@ and eval_mixed_block_element :
       Misc.Stdlib.Array.map_sharing (eval_mixed_block_element env) old_elements
     in
     if new_elements == old_elements then old_element else Product new_elements
-  | Value _ | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
-  | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void
-    ->
+  | Value old_vk ->
+    let new_vk = eval_value_kind env old_vk in
+    if new_vk == old_vk then old_element else Value new_vk
+  | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64
+  | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void ->
     old_element
 
 and eval_layout env old_layout =
@@ -890,9 +996,59 @@ and eval_raw_value_kind env old_value_kind =
     if new_non_consts == old_non_consts
     then old_value_kind
     else Pvariant { consts; non_consts = new_non_consts }
-  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Parrayval _
-  | Pboxedvectorval _ | Pboxedmaskval ->
+  | Parrayval old_kind -> (
+    (* Value kinds are only hints and don't carry a source location, so we
+       don't report element layouts that arrays don't support here. The array
+       primitives that operate on this array report them instead. *)
+    let loc = Debuginfo.Scoped_location.Loc_unknown in
+    match eval_array_kind env ~loc old_kind with
+    | new_kind ->
+      if new_kind == old_kind then old_value_kind else Parrayval new_kind
+    | exception
+        Error
+          ( _,
+            ( Unsupported_vector_in_product_array | Unsupported_void_in_array
+            | Mixed_product_array _ ) ) ->
+      Pgenval)
+  | Pgenval | Pintval | Pboxedfloatval _ | Pboxedintval _ | Pboxedvectorval _
+  | Pboxedmaskval ->
     old_value_kind
+
+(* Array kinds that mention layout variables are resolved to concrete array
+   kinds, now that we know the element layout. *)
+and eval_template_array_kind env ~loc old_layout =
+  array_kind_of_element_layout ~loc (eval_layout env old_layout)
+
+and eval_array_kind env ~loc (old_kind : array_kind) : array_kind =
+  match old_kind with
+  | Ptemplatearray old_layout -> eval_template_array_kind env ~loc old_layout
+  | Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+  | Punboxedfloatarray _ | Punboxedoruntaggedintarray _ | Punboxedvectorarray _
+  | Punboxedmaskarray | Pgcscannableproductarray _ | Pgcignorableproductarray _
+  | Punspecializedarray ->
+    old_kind
+
+and eval_array_ref_kind env ~loc (old_kind : array_ref_kind) : array_ref_kind =
+  match old_kind with
+  | Ptemplatearray_ref (old_layout, mode) ->
+    array_ref_kind mode (eval_template_array_kind env ~loc old_layout)
+  | Pgenarray_ref _ | Paddrarray_ref | Pgcignorableaddrarray_ref | Pintarray_ref
+  | Pfloatarray_ref _ | Punboxedfloatarray_ref _
+  | Punboxedoruntaggedintarray_ref _ | Punboxedvectorarray_ref _
+  | Punboxedmaskarray_ref | Pgcscannableproductarray_ref _
+  | Pgcignorableproductarray_ref _ | Punspecializedarray_ref _ ->
+    old_kind
+
+and eval_array_set_kind env ~loc (old_kind : array_set_kind) : array_set_kind =
+  match old_kind with
+  | Ptemplatearray_set (old_layout, mode) ->
+    array_set_kind mode (eval_template_array_kind env ~loc old_layout)
+  | Pgenarray_set _ | Paddrarray_set _ | Pgcignorableaddrarray_set
+  | Pintarray_set | Pfloatarray_set | Punboxedfloatarray_set _
+  | Punboxedoruntaggedintarray_set _ | Punboxedvectorarray_set _
+  | Punboxedmaskarray_set | Pgcscannableproductarray_set _
+  | Pgcignorableproductarray_set _ | Punspecializedarray_set _ ->
+    old_kind
 
 and eval_constructor_shape env old_constructor_shape =
   match old_constructor_shape with
@@ -1537,12 +1693,13 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
       (if new_shape == old_shape
        then old_prim
        else Pmake_idx_mixed_field (new_shape, i, path))
-  | Pmake_idx_array (kind, index_kind, old_element, path) ->
+  | Pmake_idx_array (old_kind, index_kind, old_element, path) ->
+    let new_kind = eval_array_kind env ~loc old_kind in
     let new_element = eval_mixed_block_element env old_element in
     dyn
-      (if new_element == old_element
+      (if new_kind == old_kind && new_element == old_element
        then old_prim
-       else Pmake_idx_array (kind, index_kind, new_element, path))
+       else Pmake_idx_array (new_kind, index_kind, new_element, path))
   | Pidx_deepen (old_element, path) ->
     let new_element = eval_mixed_block_element env old_element in
     dyn
@@ -1619,51 +1776,98 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
   | Punbox old_layout ->
     let new_layout = eval_layout env old_layout in
     dyn (if new_layout == old_layout then old_prim else Punbox new_layout)
+  | Parray_element_size_in_bytes old_kind ->
+    let new_kind = eval_array_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind
+       then old_prim
+       else Parray_element_size_in_bytes new_kind)
+  | Pmakearray (old_kind, mut, mode) ->
+    let new_kind = eval_array_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind
+       then old_prim
+       else Pmakearray (new_kind, mut, mode))
+  | Pmakearray_dynamic (old_kind, mode, has_init) ->
+    let new_kind = eval_array_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind
+       then old_prim
+       else Pmakearray_dynamic (new_kind, mode, has_init))
+  | Pduparray (old_kind, mut) ->
+    let new_kind = eval_array_kind env ~loc old_kind in
+    dyn (if new_kind == old_kind then old_prim else Pduparray (new_kind, mut))
+  | Parraylength old_kind ->
+    let new_kind = eval_array_kind env ~loc old_kind in
+    dyn (if new_kind == old_kind then old_prim else Parraylength new_kind)
+  | Parrayblit { src_mutability; dst_array_set_kind = old_kind } ->
+    let new_kind = eval_array_set_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind
+       then old_prim
+       else Parrayblit { src_mutability; dst_array_set_kind = new_kind })
+  | Parrayrefu (old_kind, idx_kind, mut) ->
+    let new_kind = eval_array_ref_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind
+       then old_prim
+       else Parrayrefu (new_kind, idx_kind, mut))
+  | Parrayrefs (old_kind, idx_kind, mut) ->
+    let new_kind = eval_array_ref_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind
+       then old_prim
+       else Parrayrefs (new_kind, idx_kind, mut))
+  | Parraysetu (old_kind, idx_kind) ->
+    let new_kind = eval_array_set_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind then old_prim else Parraysetu (new_kind, idx_kind))
+  | Parraysets (old_kind, idx_kind) ->
+    let new_kind = eval_array_set_kind env ~loc old_kind in
+    dyn
+      (if new_kind == old_kind then old_prim else Parraysets (new_kind, idx_kind))
   | Pbytes_to_string | Pbytes_of_string | Pignore
   | Pgetglobal (_, Dynamic)
   | Pgetpredef _ | Pmakefloatblock _ | Pmakeufloatblock _ | Pmakelazyblock _
   | Pfield (_, _, Reads_vary)
   | Pfield_computed _ | Psetfield _ | Psetfield_computed _ | Pfloatfield _
-  | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _
-  | Parray_element_size_in_bytes _ | Pmake_idx_field _ | Pwith_stack
-  | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
+  | Psetfloatfield _ | Psetufloatfield _ | Pufloatfield _ | Pmake_idx_field _
+  | Pwith_stack | Pwith_stack_preemptible | Pperform | Pcontinue | Pdiscontinue
   | Pdiscontinue_with_backtrace | Preperform | Pccall _ | Praise _ | Psequand
   | Psequor | Pnot | Pphys_equal _ | Pscalar _ | Poffsetref _ | Pstringlength
   | Pstringrefu | Pstringrefs | Pbyteslength | Pbytesrefu | Pbytessetu
-  | Pbytesrefs | Pbytessets | Pmakearray _ | Pmakearray_dynamic _ | Pduparray _
-  | Parrayblit _ | Parraylength _ | Parrayrefu _ | Parraysetu _ | Parrayrefs _
-  | Parraysets _ | Pisint _ | Pisnull | Pisout | Pbigarrayref _ | Pbigarrayset _
-  | Pbigarraydim _ | Pstring_load_i8 _ | Pstring_load_i16 _ | Pstring_load_16 _
-  | Pstring_load_32 _ | Pstring_load_f32 _ | Pstring_load_64 _
-  | Pstring_load_vec _ | Pbytes_load_i8 _ | Pbytes_load_i16 _ | Pbytes_load_16 _
-  | Pstring_load_mask _ | Pbytes_load_32 _ | Pbytes_load_f32 _
-  | Pbytes_load_64 _ | Pbytes_load_vec _ | Pbytes_load_mask _ | Pbytes_set_8 _
-  | Pbytes_set_16 _ | Pbytes_set_32 _ | Pbytes_set_f32 _ | Pbytes_set_64 _
-  | Pbytes_set_vec _ | Pbigstring_load_i8 _ | Pbytes_set_mask _
-  | Pbigstring_load_i16 _ | Pbigstring_load_16 _ | Pbigstring_load_32 _
-  | Pbigstring_load_f32 _ | Pbigstring_load_64 _ | Pbigstring_load_vec _
-  | Pbigstring_load_mask _ | Pbigstring_set_8 _ | Pbigstring_set_16 _
-  | Pbigstring_set_32 _ | Pbigstring_set_f32 _ | Pbigstring_set_64 _
-  | Pbigstring_set_vec _ | Pbigstring_set_mask _ | Pfloatarray_load_vec _
-  | Pint_array_load_vec _ | Punboxed_float_array_load_vec _
-  | Punboxed_float32_array_load_vec _ | Puntagged_int8_array_load_vec _
-  | Puntagged_int16_array_load_vec _ | Punboxed_int32_array_load_vec _
-  | Punboxed_int64_array_load_vec _ | Punboxed_nativeint_array_load_vec _
-  | Pfloatarray_set_vec _ | Pint_array_set_vec _
-  | Punboxed_float_array_set_vec _ | Punboxed_float32_array_set_vec _
-  | Puntagged_int8_array_set_vec _ | Puntagged_int16_array_set_vec _
-  | Punboxed_int32_array_set_vec _ | Punboxed_int64_array_set_vec _
-  | Punboxed_nativeint_array_set_vec _ | Pctconst _ | Pint_as_pointer _
-  | Patomic_load_field _ | Patomic_set_field _ | Patomic_exchange_field _
-  | Patomic_compare_exchange_field _ | Patomic_compare_set_field _
-  | Patomic_fetch_add_field | Patomic_add_field | Patomic_sub_field
-  | Patomic_land_field | Patomic_lor_field | Patomic_lxor_field
-  | Patomic_fetch_add_idx | Patomic_add_idx | Patomic_sub_idx | Patomic_land_idx
-  | Patomic_lor_idx | Patomic_lxor_idx | Pprobe_is_enabled _ | Pobj_dup
-  | Punbox_unit | Punbox_vector _ | Pbox_vector _ | Punbox_mask | Pbox_mask _
-  | Pjoin_vec256 | Psplit_vec256 | Preinterpret_boxed_vector_as_tuple _
-  | Preinterpret_tuple_as_boxed_vector _ | Preinterpret_boxed_mask_as_tuple
-  | Preinterpret_tuple_as_boxed_mask
+  | Pbytesrefs | Pbytessets | Pisint _ | Pisnull | Pisout | Pbigarrayref _
+  | Pbigarrayset _ | Pbigarraydim _ | Pstring_load_i8 _ | Pstring_load_i16 _
+  | Pstring_load_16 _ | Pstring_load_32 _ | Pstring_load_f32 _
+  | Pstring_load_64 _ | Pstring_load_vec _ | Pbytes_load_i8 _
+  | Pbytes_load_i16 _ | Pbytes_load_16 _ | Pstring_load_mask _
+  | Pbytes_load_32 _ | Pbytes_load_f32 _ | Pbytes_load_64 _ | Pbytes_load_vec _
+  | Pbytes_load_mask _ | Pbytes_set_8 _ | Pbytes_set_16 _ | Pbytes_set_32 _
+  | Pbytes_set_f32 _ | Pbytes_set_64 _ | Pbytes_set_vec _ | Pbigstring_load_i8 _
+  | Pbytes_set_mask _ | Pbigstring_load_i16 _ | Pbigstring_load_16 _
+  | Pbigstring_load_32 _ | Pbigstring_load_f32 _ | Pbigstring_load_64 _
+  | Pbigstring_load_vec _ | Pbigstring_load_mask _ | Pbigstring_set_8 _
+  | Pbigstring_set_16 _ | Pbigstring_set_32 _ | Pbigstring_set_f32 _
+  | Pbigstring_set_64 _ | Pbigstring_set_vec _ | Pbigstring_set_mask _
+  | Pfloatarray_load_vec _ | Pint_array_load_vec _
+  | Punboxed_float_array_load_vec _ | Punboxed_float32_array_load_vec _
+  | Puntagged_int8_array_load_vec _ | Puntagged_int16_array_load_vec _
+  | Punboxed_int32_array_load_vec _ | Punboxed_int64_array_load_vec _
+  | Punboxed_nativeint_array_load_vec _ | Pfloatarray_set_vec _
+  | Pint_array_set_vec _ | Punboxed_float_array_set_vec _
+  | Punboxed_float32_array_set_vec _ | Puntagged_int8_array_set_vec _
+  | Puntagged_int16_array_set_vec _ | Punboxed_int32_array_set_vec _
+  | Punboxed_int64_array_set_vec _ | Punboxed_nativeint_array_set_vec _
+  | Pctconst _ | Pint_as_pointer _ | Patomic_load_field _ | Patomic_set_field _
+  | Patomic_exchange_field _ | Patomic_compare_exchange_field _
+  | Patomic_compare_set_field _ | Patomic_fetch_add_field | Patomic_add_field
+  | Patomic_sub_field | Patomic_land_field | Patomic_lor_field
+  | Patomic_lxor_field | Patomic_fetch_add_idx | Patomic_add_idx
+  | Patomic_sub_idx | Patomic_land_idx | Patomic_lor_idx | Patomic_lxor_idx
+  | Pprobe_is_enabled _ | Pobj_dup | Punbox_unit | Punbox_vector _
+  | Pbox_vector _ | Punbox_mask | Pbox_mask _ | Pjoin_vec256 | Psplit_vec256
+  | Preinterpret_boxed_vector_as_tuple _ | Preinterpret_tuple_as_boxed_vector _
+  | Preinterpret_boxed_mask_as_tuple | Preinterpret_tuple_as_boxed_mask
   | Preinterpret_unboxed_int64_as_tagged_int63
   | Preinterpret_tagged_int63_as_unboxed_int64 | Parray_to_iarray
   | Parray_of_iarray | Pget_header _ | Ppeek _ | Ppoke _ | Pdls_get | Ptls_get
@@ -2098,6 +2302,23 @@ let report_error_doc ppf = function
        non-values that are separated by 2^%d or more bytes in their@ block, or \
        could be deepened to such an index."
       (64 - Mixed_product_bytes.block_index_offset_bits)
+  | Unsupported_vector_in_product_array ->
+    Fmt.fprintf ppf
+      "Unboxed vector types are not yet supported in arrays of unboxed@ \
+       products."
+  | Unsupported_void_in_array ->
+    Fmt.fprintf ppf
+      "Types whose layout contains [void] are not yet supported in arrays."
+  | Mixed_product_array { elt_layout; non_scannable } ->
+    let layout l =
+      Fmt.deprecated_printer (fun ppf -> Printlambda.layout ppf l)
+    in
+    Fmt.fprintf ppf
+      "An unboxed product array element must be formed from all@ external \
+       types (which are ignored by the gc) or all gc-scannable types.@ But \
+       this array operation is instantiated at element layout %t,@ which \
+       contains the non-scannable layout %t."
+      (layout elt_layout) (layout non_scannable)
 
 let () =
   Location.register_error_of_exn (function
