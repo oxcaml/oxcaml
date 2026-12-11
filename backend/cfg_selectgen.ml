@@ -502,7 +502,9 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     | Cmulf w -> SU.basic_op (Floatop (w, Imulf)), args
     | Cdivf w -> SU.basic_op (Floatop (w, Idivf)), args
     | Creinterpret_cast cast -> SU.basic_op (Reinterpret_cast cast), args
-    | Cword_cast _ -> SU.basic_op Move, args
+    | Cword_cast _ ->
+      (* A cast of one argument is selected by [emit_expr_word_cast]. *)
+      Misc.fatal_error "Selection.select_oper: Cword_cast"
     | Cstatic_cast cast -> SU.basic_op (Static_cast cast), args
     | Catomic { op; size } -> (
       match op with
@@ -1094,9 +1096,10 @@ module Make (Target : Cfg_selectgen_target_intf.S) = struct
     let target = Reg_type.of_cmm_component ty in
     if Array.for_all (fun (reg : Reg.t) -> Reg_type.equal reg.typ target) r
     then Ok r
-    else
+    else (
+      SU.check_cast_move ~function_name:!SU.current_function_name ty arg dbg;
       let rd = SU.create_regs [| ty |] in
-      Ok (insert_op_debug env sub_cfg Operation.Move dbg r rd)
+      Ok (insert_op_debug env sub_cfg Operation.Move dbg r rd))
 
   and emit_expr_raise (env : SU.environment) sub_cfg k
       (args : Cmm.expression list) dbg : _ Or_never_returns.t =

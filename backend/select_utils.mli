@@ -134,6 +134,17 @@ val select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag
     it is in a register of another type. *)
 val erase_word_types : Cmm.fundecl -> invalid_returns:bool -> Cmm.expression
 
+(** To be called where instruction selection moves the argument of
+    [Cword_cast ty] into a register of the type of the cast. Under
+    [-dcheck-cast-moves], this is an error: see [Oxcaml_flags.check_cast_moves].
+*)
+val check_cast_move :
+  function_name:string ->
+  Cmm.type_component ->
+  Cmm.expression ->
+  Debuginfo.t ->
+  unit
+
 (** Whether instruction selection can give the result of an operation the type
     of a cast that is applied to it, so that the cast takes no move. *)
 val cast_can_type_result_of : Cmm.operation -> bool

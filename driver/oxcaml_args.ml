@@ -50,6 +50,12 @@ let mk_dssa f = ("-dssa", Arg.Unit f, " (undocumented)")
 let mk_dcfg_invariants f =
   ("-dcfg-invariants", Arg.Unit f, " Extra sanity checks on Cfg")
 
+let mk_dcheck_cast_moves f =
+  ( "-dcheck-cast-moves",
+    Arg.Unit f,
+    " Fail where instruction selection would emit a separate move to retype\n\
+    \     the result of a cast between the types of words of Cmm" )
+
 let mk_regalloc f =
   ( "-regalloc",
     Arg.Symbol
@@ -1537,6 +1543,7 @@ module type Oxcaml_options = sig
   val dcfg : unit -> unit
   val dssa : unit -> unit
   val dcfg_invariants : unit -> unit
+  val dcheck_cast_moves : unit -> unit
   val regalloc : Clflags.Register_allocator.t -> unit
   val regalloc_linscan_threshold : int -> unit
   val regalloc_param : string -> unit
@@ -1767,6 +1774,7 @@ module Make_oxcaml_options (F : Oxcaml_options) = struct
       mk_dcfg F.dcfg;
       mk_dssa F.dssa;
       mk_dcfg_invariants F.dcfg_invariants;
+      mk_dcheck_cast_moves F.dcheck_cast_moves;
       mk_regalloc F.regalloc;
       mk_regalloc_linscan_threshold F.regalloc_linscan_threshold;
       mk_regalloc_param F.regalloc_param;
@@ -2139,6 +2147,7 @@ module Oxcaml_options_impl = struct
   let dcfg = set' Oxcaml_flags.dump_cfg
   let dssa = set' Oxcaml_flags.dump_ssa
   let dcfg_invariants = set' Oxcaml_flags.cfg_invariants
+  let dcheck_cast_moves = set' Oxcaml_flags.check_cast_moves
   let regalloc x = Oxcaml_flags.regalloc := x
 
   let regalloc_linscan_threshold x =
@@ -2796,6 +2805,7 @@ module Extra_params = struct
         let dummy = ref false in
         set' dummy
     | "cfg-invariants" -> set' Oxcaml_flags.cfg_invariants
+    | "check-cast-moves" -> set' Oxcaml_flags.check_cast_moves
     | "regalloc" -> (
         match Clflags.Register_allocator.of_string v with
         | Some regalloc ->

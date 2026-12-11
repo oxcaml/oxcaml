@@ -505,4 +505,52 @@ let () =
           selector)
     selectors
 
+(* Under [-dcheck-cast-moves], instruction selection fails on a cast that takes
+   a move, and only on such a cast. *)
+
+let () =
+  let contains message ~sub =
+    let length = String.length sub in
+    let rec from i =
+      i + length <= String.length message
+      && (String.equal (String.sub message i length) sub || from (i + 1))
+    in
+    from 0
+  in
+  (* Whether instruction selection succeeds, or else fails with the error of the
+     check. *)
+  let selects select fundecl =
+    match select fundecl with
+    | (_ : Cfg_with_layout.t) -> true
+    | exception Location.Error report ->
+      let message = Format.asprintf "%a" Location.print_report report in
+      if contains message ~sub:"-dcheck-cast-moves"
+      then false
+      else raise (Location.Error report)
+  in
+  let cast_with_move =
+    returning ~args:[heap] ~returns:typ_naked_int (cast Naked_int heap.use)
+  in
+  let cast_without_move =
+    returning ~args:[heap; naked] ~returns:typ_naked_int
+      (Cop (Caddi, [cast Naked_int heap.use; naked.use], dbg))
+  in
+  Oxcaml_flags.check_cast_moves := true;
+  List.iter
+    (fun (selector, select) ->
+      if selects select cast_with_move
+      then
+        Printf.printf
+          "a heap value cast to a naked integer and bound (%s): accepted under \
+           -dcheck-cast-moves\n"
+          selector;
+      if not (selects select cast_without_move)
+      then
+        Printf.printf
+          "a heap value cast to a naked integer and added to another (%s): \
+           rejected under -dcheck-cast-moves\n"
+          selector)
+    selectors;
+  Oxcaml_flags.check_cast_moves := false
+
 let () = print_endline "OK"

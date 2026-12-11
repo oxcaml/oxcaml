@@ -941,6 +941,22 @@ let current_function_name = ref ""
 
 let current_function_is_check_enabled = ref false
 
+(* Called where instruction selection is about to move the argument of a cast
+   into a register of the type of the cast. *)
+let check_cast_move ~function_name (ty : Cmm.type_component)
+    (arg : Cmm.expression) dbg =
+  if !Oxcaml_flags.check_cast_moves
+  then
+    let cast =
+      Format.asprintf "%a" Printcmm.expression
+        (Cmm.Cop (Cword_cast ty, [arg], dbg))
+    in
+    Location.raise_errorf
+      ~loc:(Debuginfo.to_location dbg)
+      "In the function %s, instruction selection emits a move to retype the \
+       result of the cast@ %s.@ (This check is enabled by -dcheck-cast-moves.)"
+      function_name cast
+
 module Effect = struct
   type t =
     | None
