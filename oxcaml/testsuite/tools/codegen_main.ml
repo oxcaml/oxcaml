@@ -64,15 +64,25 @@ let compile_file filename =
     | Parsecmmaux.Error msg ->
         close_in ic; Parsecmmaux.report_error msg
     | x ->
-        close_in ic; raise x
+        close_in ic;
+        (match Location.error_of_exn x with
+         | Some (`Ok error) ->
+             Location.print_report Format.err_formatter error;
+             exit 2
+         | Some `Already_displayed -> exit 2
+         | None -> raise x)
 
 let usage = "Usage: codegen <options> <files>\noptions are:"
 
 let main() =
+  (* The Cmm of the tests is written by hand, so its types are always
+     checked. *)
+  Clflags.check_machtypes := true;
   Arg.parse [
      "-S", Arg.Set write_asm_file,
        " Output file to filename.s (default is stdout)";
      "-g", Arg.Set Clflags.debug, "";
+     "-dcmm-no-check-machtypes", Arg.Clear Clflags.check_machtypes, "";
      "-dcfg", Arg.Set Oxcaml_flags.dump_cfg, "";
      "-dcmm", Arg.Set dump_cmm, "";
      "-dcse", Arg.Set dump_cse, "";

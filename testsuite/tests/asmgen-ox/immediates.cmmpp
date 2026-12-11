@@ -9,13 +9,13 @@ arguments = "-I ${test_source_directory} mainimmed.c"
 (* Regenerate with  cpp -P immediates.cmmpp > immediates.cmm *)
 
 #define F(N) \
-  (addraset r i (+ x N)) (assign i (+ i 1)) \
-  (addraset r i (- x N)) (assign i (+ i 1)) \
-  (addraset r i ( * x N)) (assign i (+ i 1)) \
-  (addraset r i (and x N)) (assign i (+ i 1)) \
-  (addraset r i (or x N)) (assign i (+ i 1)) \
-  (addraset r i (xor x N)) (assign i (+ i 1)) \
-  (addraset r i (< x N)) (assign i (+ i 1))
+  (intaset r i (+ x N)) (assign i (+ i 1)) \
+  (intaset r i (- x N)) (assign i (+ i 1)) \
+  (intaset r i ( * x N)) (assign i (+ i 1)) \
+  (intaset r i (and x N)) (assign i (+ i 1)) \
+  (intaset r i (or x N)) (assign i (+ i 1)) \
+  (intaset r i (xor x N)) (assign i (+ i 1)) \
+  (intaset r i (< x N)) (assign i (+ i 1))
 
 (function "testimm" () : unit
   (let x (load int "X")

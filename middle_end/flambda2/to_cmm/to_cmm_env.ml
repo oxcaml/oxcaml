@@ -48,10 +48,10 @@ type 'a param_type =
   | Skip_param
 
 type cont =
-  | Return of { param_types : Cmm.machtype list }
+  | Return of { param_types : Cmm.typ list }
   | Jump of
       { cont : Lambda.static_label;
-        param_types : Cmm.machtype param_type list
+        param_types : Cmm.typ param_type list
       }
   | Inline of
       { handler_params : Bound_parameters.t;
@@ -478,23 +478,46 @@ let splittable_primitive dbg prim args = Splittable_prim { dbg; prim; args }
 
 let rec is_cmm_simple cmm =
   match (cmm : Cmm.expression) with
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-  | Cconst_symbol _ | Cvar _ ->
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+  | Cconst_mask _ | Cconst_symbol _ | Cvar _ ->
     true
   | Cname_for_debugger (_, body) ->
     (* [Cname_for_debugger] is transparent for the purposes of deciding
        simplicity: it binds nothing and generates no code beyond that of its
        body. *)
     is_cmm_simple body
+  | Cop (op, args, _) -> (
+    match op with
+    | Cword_cast ty -> (
+      (* A cast generates at most a move between registers. A cast to a type
+         that the GC scans is not simple: duplicating it defers it, and the word
+         must be in a register that the GC scans from the cast onwards. *)
+      match ty with
+      | Val cls ->
+        (not (Scannable.Class.may_be_heap_block cls))
+        && List.for_all is_cmm_simple args
+      | Naked_int | Out_of_heap_data_pointer | Code_pointer ->
+        List.for_all is_cmm_simple args
+      | Addr | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask -> false)
+    | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi
+    | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _
+    | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz
+    | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda
+    | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+    | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _
+    | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+    | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
+    | Cpoll | Cpause ->
+      false)
   | Cphantom_let _ ->
     (* A phantom let generates no code, but it cannot be deemed simple: simple
        expressions may be duplicated, and duplicating a phantom let would
        require the phantom-bound variable to be renamed in order to avoid
        duplicate bindings. *)
     false
-  | Clet _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _ | Cswitch _
-  | Ccatch _ | Cexit _ | Cinvalid _ ->
+  | Clet _ | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _
+  | Cexit _ | Cinvalid _ ->
     false
 
 (* Helper function to create bindings *)

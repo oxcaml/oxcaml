@@ -12,6 +12,7 @@
  flags += " -regalloc irc";
  flags += " -cfg-merge-blocks";
  flags += " -g -gdwarf-inlined-frames";
+ flags += " -dcmm-check-machtypes";
  expect.opt;
 *)
 

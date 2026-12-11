@@ -19,8 +19,8 @@
 val const_static : Reg_width_const.t -> Cmm.data_item list
 
 val remove_skipped_params :
-  (Backend_var.With_provenance.t * Cmm.machtype To_cmm_env.param_type) list ->
-  (Backend_var.With_provenance.t * Cmm.machtype) list
+  (Backend_var.With_provenance.t * Cmm.typ To_cmm_env.param_type) list ->
+  (Backend_var.With_provenance.t * Cmm.typ) list
 
 val remove_skipped_args : 'a list -> _ To_cmm_env.param_type list -> 'a list
 
@@ -32,22 +32,37 @@ val remove_var_opt_with_provenance :
   Backend_var.With_provenance.t option ->
   To_cmm_env.free_vars
 
-val remove_vars_with_machtype :
+val remove_vars_with_typ :
   To_cmm_env.free_vars ->
   (Backend_var.With_provenance.t * _) list ->
   To_cmm_env.free_vars
 
 val exttype_of_kind : Flambda_kind.t -> Cmm.exttype
 
-val machtype_of_kind : Flambda_kind.With_subkind.t -> Cmm.machtype
+val typ_of_kind : Flambda_kind.With_subkind.t -> Cmm.typ
 
-val extended_machtype_of_kind :
-  Flambda_kind.With_subkind.t -> Cmm_helpers.Extended_machtype.t
+val typ_of_kinded_parameter : Bound_parameter.t -> Cmm.typ
 
-val machtype_of_kinded_parameter : Bound_parameter.t -> Cmm.machtype
+(** [memory_chunk_of_kind] loads and stores a value that the GC can ignore as a
+    naked integer ([Word_int]). [loaded_as_kind ~dbg kind expr] gives such a
+    load [expr] the type of the value: [typ_of_kind kind]. *)
+val loaded_as_kind :
+  dbg:Debuginfo.t ->
+  Flambda_kind.With_subkind.t ->
+  Cmm.expression ->
+  Cmm.expression
 
-val param_machtype_of_kinded_parameter :
-  Bound_parameter.t -> Cmm.machtype To_cmm_env.param_type
+(** The inverse of [loaded_as_kind]: [stored_as_kind ~dbg kind expr] gives
+    [expr], of type [typ_of_kind kind], the type at which
+    [memory_chunk_of_kind kind] stores it. *)
+val stored_as_kind :
+  dbg:Debuginfo.t ->
+  Flambda_kind.With_subkind.t ->
+  Cmm.expression ->
+  Cmm.expression
+
+val param_typ_of_kinded_parameter :
+  Bound_parameter.t -> Cmm.typ To_cmm_env.param_type
 
 val memory_chunk_of_kind : Flambda_kind.With_subkind.t -> Cmm.memory_chunk
 
@@ -103,13 +118,13 @@ val continuation_bound_parameters :
   Bound_parameters.t ->
   num_occurrences_of_params:Num_occurrences.By_name_mode.t Variable.Map.t ->
   To_cmm_env.t
-  * (Backend_var.With_provenance.t * Cmm.machtype To_cmm_env.param_type) list
+  * (Backend_var.With_provenance.t * Cmm.typ To_cmm_env.param_type) list
 
 val function_bound_parameters :
   To_cmm_env.t ->
   Bound_parameters.t ->
   free_names_of_body:Name_occurrences.t Or_unknown.t ->
-  To_cmm_env.t * (Backend_var.With_provenance.t * Cmm.machtype) list
+  To_cmm_env.t * (Backend_var.With_provenance.t * Cmm.typ) list
 
 val invalid :
   To_cmm_result.t -> message:string -> Cmm.expression * To_cmm_result.t
@@ -196,8 +211,7 @@ val make_update :
 
 val check_arity : _ Flambda_arity.t -> _ list -> bool
 
-val extended_machtype_of_return_arity :
-  _ Flambda_arity.t -> Cmm_helpers.Extended_machtype.t
+val typ_of_return_arity : _ Flambda_arity.t -> Cmm.typ
 
 val alloc_mode_for_applications_to_cmx :
   Alloc_mode.For_applications.t -> Cmx_format.return_mode

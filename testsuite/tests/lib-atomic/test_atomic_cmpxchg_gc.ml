@@ -13,8 +13,8 @@
  }
 *)
 
-(* A compare-exchange whose comparison and replacement values are both
-   immediate needs no write barrier, but when the comparison fails it still
+(* A compare-exchange whose comparison and replacement values are both tagged
+   integers needs no write barrier, but when the comparison fails it still
    returns the contents of the atomic, which can be a pointer. Check that the
    GC treats that result as a root. *)
 

@@ -26,7 +26,7 @@ module Width_in_bits = struct
     | Fivetwelve_unaligned | Fivetwelve_aligned -> W512
 
   let of_atomic_bitwidth (b : Cmm.atomic_bitwidth) =
-    match b with Thirtytwo -> W32 | Sixtyfour | Word_int | Word_val -> W64
+    match b with Thirtytwo -> W32 | Sixtyfour | Word_val _ -> W64
 
   let to_int t =
     match t with
@@ -132,8 +132,8 @@ let vectorizable_reg_types (r1 : Reg.t) (r2 : Reg.t) =
        generalize [Reg_type.t], but for simplicity do not vectorize
        [Derived_heap_pointer]. *)
     false
-  | (Static_block | Code_pointer | Out_of_heap_data_pointer), _
-  | _, (Static_block | Code_pointer | Out_of_heap_data_pointer) ->
+  | (Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer), _
+  | _, (Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer) ->
     false
   | Mask, _ | _, Mask -> false
   | ( (Vec128 | Vec256 | Vec512 | Gc_rootx2),
@@ -162,7 +162,7 @@ let vectorize_reg_types (pack : Reg.t list) : Reg_type.t =
       Misc.fatal_errorf "register pack with incompatible register types:"
         Printreg.reglist pack;
     match hd.typ, List.length pack with
-    | ( ( Derived_heap_pointer | Static_block | Code_pointer
+    | ( ( Derived_heap_pointer | Out_of_heap_val | Code_pointer
         | Out_of_heap_data_pointer ),
         _ ) ->
       Misc.fatal_errorf "Unexpected register type for %a" Printreg.reg hd

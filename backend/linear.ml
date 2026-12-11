@@ -122,7 +122,7 @@ and call_operation =
   | Ltailcall_imm of { func : Cmm.symbol }
   | Lextcall of
       { func : string;
-        ty_res : Cmm.machtype;
+        ty_res : Cmm.typ;
         ty_args : Cmm.exttype list;
         alloc : bool;
         returns : bool;

@@ -337,14 +337,10 @@ let array_load ~dbg (array_kind : P.Array_kind.t)
   (* CR mshinwell: refactor this function in the same way as [block_load] *)
   match array_kind, load_kind with
   | (Values _ | Unboxed_product _), Values cls ->
-    (* A value that the GC can ignore is loaded as an integer, so that the
-       register holding it is not a root. Such a value may be a pointer to a
-       block outside the heap, which is then in a register of type [Int] rather
-       than [Static_block]; the GC ignores both. [C.get_field_computed] does the
-       same for the fields of blocks. *)
-    if Scannable.Class.is_gc_ignorable cls
-    then C.int_array_ref arr index dbg
-    else C.addr_array_ref arr index dbg
+    (* A value that the GC can ignore is loaded as a naked integer and cast to
+       its class, so that the register holding it is not a root.
+       [C.get_field_computed] does the same for the fields of blocks. *)
+    C.value_array_ref cls arr index dbg
   | Values cls, (Naked_vec128s | Naked_vec256s | Naked_vec512s)
     when not (Scannable.Class.is_gc_ignorable cls) ->
     Misc.fatal_error
@@ -850,7 +846,9 @@ let unary_int_arith_primitive _env dbg kind op arg =
   match (op : P.unary_int_arith_op) with
   | Not -> (
     match (kind : K.Standard_int.t) with
-    | Tagged_immediate -> C.xor_int arg (C.int ~dbg (-2)) dbg
+    | Tagged_immediate ->
+      C.naked_int_as_tagged_int ~dbg
+        (C.xor_int (C.as_naked_int ~dbg arg) (C.int ~dbg (-2)) dbg)
     | Naked_immediate | Naked_int8 | Naked_int16 | Naked_int32 | Naked_int64
     | Naked_nativeint ->
       C.not_int arg dbg)
@@ -1068,9 +1066,15 @@ let binary_int_shift_primitive _env dbg kind (op : P.int_shift_op) x y =
       x
 
 let binary_int_comp_primitive _env dbg kind cmp x y =
-  match
-    integral_of_standard_int kind, (cmp : P.signed_or_unsigned P.comparison)
-  with
+  let kind = integral_of_standard_int kind in
+  let x, y =
+    match kind with
+    | Tagged _ ->
+      (* Tagged integers are ordered as their representations are. *)
+      C.as_naked_int ~dbg x, C.as_naked_int ~dbg y
+    | Untagged _ -> x, y
+  in
+  match kind, (cmp : P.signed_or_unsigned P.comparison) with
   (* [x] and [y] are expressions yielding well-formed tagged immediates, that is
      to say, their least significant bit (LSB) is 1. However when comparing
      tagged immediates, there always exists one argument (i.e. either [x] or
@@ -1178,6 +1182,15 @@ let atomic_offset (offset_units : P.atomic_offset_units) offset =
     C.Field_index { index = offset; index_type = tagged_immediate }
   | Byte_offset -> C.Byte_offset { offset; offset_type = naked_int64 }
 
+(* The kind of the word that [%peek] reads and [%poke] writes. At a value kind,
+   it is a tagged integer or null. *)
+let peek_or_poke_kind (kind : K.Standard_int_or_float.t) =
+  match kind with
+  | Tagged_immediate -> KS.of_scannable_class Lambda.tagged_int_or_null_class
+  | Naked_immediate | Naked_float32 | Naked_float | Naked_int8 | Naked_int16
+  | Naked_int32 | Naked_int64 | Naked_nativeint ->
+    K.Standard_int_or_float.to_kind_with_subkind kind
+
 let unary_primitive env res dbg f (_arg_simple : Simple.t option)
     (arg : Cmm.expression) =
   match (f : P.unary_primitive) with
@@ -1194,8 +1207,10 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
          ~effects:No_effects ~coeffects:Has_coeffects ~ty_args:[] "caml_obj_dup"
          Cmm.typ_val [arg])
         .extcall )
-  | Is_int _ -> None, res, C.and_int arg (C.int ~dbg 1) dbg
-  | Is_null -> None, res, C.eq ~dbg arg (C.nativeint ~dbg 0n)
+  | Is_int _ ->
+    None, res, C.and_int (C.as_naked_int ~dbg arg) (C.int ~dbg 1) dbg
+  | Is_null ->
+    None, res, C.eq ~dbg (C.as_naked_int ~dbg arg) (C.nativeint ~dbg 0n)
   | Get_tag -> None, res, C.get_tag arg dbg
   | Array_length (Array_kind array_kind) ->
     None, res, array_length ~dbg arg array_kind
@@ -1208,10 +1223,16 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
       C.load ~dbg Word_int Mutable
         ~addr:(C.field_address arg (4 + dimension) dbg) )
   | String_length _ -> None, res, C.string_length arg dbg
-  | Int_as_pointer _ -> None, res, C.int_as_pointer arg dbg
+  | Int_as_pointer _ ->
+    (* The result is any valid value, in the heap or outside it: see
+       [Flambda_primitive.result_kind]. *)
+    ( None,
+      res,
+      C.naked_int_as_val ~dbg Cmm.any_value_class
+        (C.as_naked_int ~dbg (C.int_as_pointer arg dbg)) )
   | Opaque_identity { middle_end_only = true; kind = _ } -> None, res, arg
   | Opaque_identity { middle_end_only = false; kind } ->
-    let ty = C.machtype_of_kind (KS.anything kind) in
+    let ty = C.typ_of_kind (KS.anything kind) in
     None, res, C.opaque ~ty arg dbg
   | Int_arith (kind, op) ->
     None, res, unary_int_arith_primitive env dbg kind op arg
@@ -1225,8 +1246,9 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
   | Reinterpret_64_bit_word reinterpret ->
     let cmm =
       match reinterpret with
-      | Tagged_int63_as_unboxed_int64 -> arg
-      | Unboxed_int64_as_tagged_int63 -> C.or_int (C.int 1 ~dbg) arg dbg
+      | Tagged_int63_as_unboxed_int64 -> C.as_naked_int ~dbg arg
+      | Unboxed_int64_as_tagged_int63 ->
+        C.naked_int_as_tagged_int ~dbg (C.or_int (C.int 1 ~dbg) arg dbg)
       | Unboxed_int64_as_unboxed_float64 -> C.int64_as_float ~dbg arg
       | Unboxed_float64_as_unboxed_int64 -> C.float_as_int64 ~dbg arg
     in
@@ -1303,10 +1325,11 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
     ( None,
       res,
       C.bind "arg" arg (fun arg ->
+          let bits = C.as_naked_int ~dbg arg in
           C.ite
             (C.or_int
-               (C.and_int arg (C.int 1 ~dbg) dbg)
-               (C.eq arg (C.int 0 ~dbg) ~dbg)
+               (C.and_int bits (C.int 1 ~dbg) dbg)
+               (C.eq bits (C.int 0 ~dbg) ~dbg)
                dbg)
             ~dbg ~then_:(C.int 0 ~dbg) ~then_dbg:dbg
             ~then_annots:Branch_annotations.default
@@ -1320,11 +1343,12 @@ let unary_primitive env res dbg f (_arg_simple : Simple.t option)
     None, res, C.unit ~dbg
   | Get_header -> None, res, C.get_header arg dbg
   | Peek kind ->
-    let memory_chunk =
-      K.Standard_int_or_float.to_kind_with_subkind kind
-      |> C.memory_chunk_of_kind
-    in
-    None, res, C.load ~dbg memory_chunk Mutable ~addr:arg
+    let kind = peek_or_poke_kind kind in
+    let memory_chunk = C.memory_chunk_of_kind kind in
+    let addr = C.naked_int_as_out_of_heap_data_pointer ~dbg arg in
+    ( None,
+      res,
+      C.loaded_as_kind ~dbg kind (C.load ~dbg memory_chunk Mutable ~addr) )
   | Make_lazy { lazy_tag; alloc_region = _ } ->
     (* CR alloc_regions: propagate alloc_regions to CMM. *)
     let tag = Tag.to_int (P.Lazy_block_tag.to_tag lazy_tag) in
@@ -1360,16 +1384,16 @@ let binary_primitive env dbg f (_x_simple : Simple.t option)
       x
       (atomic_offset offset_units y)
   | Poke kind ->
-    let memory_chunk =
-      K.Standard_int_or_float.to_kind_with_subkind kind
-      |> C.memory_chunk_of_kind
-    in
-    C.store ~dbg memory_chunk Assignment ~addr:x ~new_value:y
+    let kind = peek_or_poke_kind kind in
+    let memory_chunk = C.memory_chunk_of_kind kind in
+    let addr = C.naked_int_as_out_of_heap_data_pointer ~dbg x in
+    C.store ~dbg memory_chunk Assignment ~addr
+      ~new_value:(C.stored_as_kind ~dbg kind y)
     |> C.return_unit dbg
   | Read_offset (kind, mut) ->
     let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
     let memory_chunk = C.memory_chunk_of_kind kind in
-    C.load ~dbg memory_chunk mut ~addr
+    C.loaded_as_kind ~dbg kind (C.load ~dbg memory_chunk mut ~addr)
 
 let ternary_primitive _env dbg f (_x_simple : Simple.t option)
     (_y_simple : Simple.t option) (_z_simple : Simple.t option)
@@ -1407,6 +1431,10 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       ~new_value:z
   | Write_offset (write_offset_kind, kind, mode) ->
     let memory_chunk = C.memory_chunk_of_kind kind in
+    let store_at addr =
+      C.store ~dbg memory_chunk Assignment ~addr
+        ~new_value:(C.stored_as_kind ~dbg kind z)
+    in
     let store =
       if KS.must_be_gc_scannable kind
       then
@@ -1431,16 +1459,16 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
           (* The base is used both in the test and in one of the arms, so it is
              bound. *)
           C.bind "base" x (fun x ->
-              let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
+              let base_is_null =
+                C.eq ~dbg (C.as_naked_int ~dbg x) (C.nativeint ~dbg 0n)
+              in
               C.ite ~dbg base_is_null
                 ~then_:
-                  (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
+                  (store_at (C.naked_int_as_out_of_heap_data_pointer ~dbg y))
                 ~else_:(write_into_block x) ~then_dbg:dbg ~else_dbg:dbg
                 ~then_annots:Branch_annotations.default
                 ~else_annots:Branch_annotations.default)
-      else
-        let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
-        C.store ~dbg memory_chunk Assignment ~addr ~new_value:z
+      else store_at (C.add_int_ptr ~ptr_out_of_heap:false x y dbg)
     in
     C.return_unit dbg store
 

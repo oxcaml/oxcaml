@@ -198,11 +198,11 @@ type blockers =
 let blockers_of_args (args : value array) =
   Array.fold_left
     (fun blockers (arg : value) : blockers ->
-      match Value.typ arg with
-      | Val -> { blockers with end_region = true }
-      | Addr -> { blockers with gc = true }
-      | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-      | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+      match Reg_type.of_cmm_component (Value.typ arg) with
+      | Gc_root | Gc_rootx2 -> { blockers with end_region = true }
+      | Derived_heap_pointer -> { blockers with gc = true }
+      | Bits64 | Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer
+      | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
         blockers)
     { end_region = false; gc = false }
     args
@@ -609,7 +609,7 @@ let convert_block (env : env) (block : block) : Cfg.basic_block =
         make_instr
           (Cfg.External_call_no_return { ext with stack_ofs; stack_align })
           loc_arg
-          (Proc.loc_external_results (Reg_type.of_cmm_machtype ty_res))
+          (Proc.loc_external_results (Reg_type.of_cmm_typ ty_res))
           dbg
       | Probe _ ->
         Misc.fatal_error

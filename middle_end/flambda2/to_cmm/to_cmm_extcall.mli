@@ -42,7 +42,7 @@ val translate_external_call :
   callee_simple:Simple.t option ->
   args:Cmm.expression list ->
   return_arity:[`Complex] Flambda_arity.t ->
-  return_ty:Cmm_helpers.Extended_machtype.t ->
+  return_ty:Cmm.typ ->
   Debuginfo.t ->
   needs_caml_c_call:bool ->
   is_c_builtin:bool ->

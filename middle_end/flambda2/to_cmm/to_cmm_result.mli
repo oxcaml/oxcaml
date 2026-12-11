@@ -38,7 +38,7 @@ val symbol_of_code_id :
 
 (** Create a Cmm symbol, not arising from a [Symbol.t]. *)
 val raw_symbol :
-  t -> global:Cmm.is_global -> ty:Cmm.machtype -> string -> t * Cmm.symbol
+  t -> global:Cmm.is_global -> ty:Cmm.typ -> string -> t * Cmm.symbol
 
 (** Archive the current data into the list of already-translated data. *)
 val archive_data : t -> t

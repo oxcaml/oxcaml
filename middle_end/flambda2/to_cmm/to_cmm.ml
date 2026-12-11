@@ -115,7 +115,7 @@ let unit0 ~(machine_width : Target_system.Machine_width.t) ~offsets ~all_code
   (* CR mshinwell: This should at least be given a source file location. *)
   let dbg = Debuginfo.none in
   let body =
-    let unit_value = C.targetint ~dbg (Targetint_32_64.one Sixty_four) in
+    let unit_value = C.unit ~dbg in
     C.create_ccatch ~rec_flag:false ~body
       ~handlers:
         [ C.handler ~dbg return_cont

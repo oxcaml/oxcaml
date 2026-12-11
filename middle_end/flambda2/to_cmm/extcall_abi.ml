@@ -570,10 +570,10 @@ module Reg_unit = struct
     | Float_bits -> XFloat
 
   (* In what a return unit is received *)
-  let machtype t =
+  let typ t =
     match contents t with
-    | Component component -> To_cmm_shared.machtype_of_kind component.kind
-    | Int_bits -> Cmm.typ_int
+    | Component component -> To_cmm_shared.typ_of_kind component.kind
+    | Int_bits -> Cmm.typ_naked_int
     | Float_bits -> Cmm.typ_float
 
   let of_layout apply (abi : Abi.t) ~what (layout : Struct_layout.t) =
@@ -1008,10 +1008,10 @@ module Return = struct
     | _ :: _ :: _ as return_kinds ->
       Reg_units (reg_units apply return_arity return_kinds)
 
-  let machtype t ~return_ty =
+  let typ t ~return_ty =
     match t with
     | No_value | Scalar _ -> return_ty
-    | Reg_units reg_units -> Array.concat (List.map Reg_unit.machtype reg_units)
+    | Reg_units reg_units -> Array.concat (List.map Reg_unit.typ reg_units)
 
   let unpack t ~scalar ~unit_value:nth_unit_value ~component:extract_component
       ~tuple result =
@@ -1025,9 +1025,7 @@ module Return = struct
           (* A single unit is not wrapped in a tuple. *)
           fun _index -> result
         | [] | _ :: _ :: _ ->
-          let component_tys =
-            Array.of_list (List.map Reg_unit.machtype reg_units)
-          in
+          let component_tys = Array.of_list (List.map Reg_unit.typ reg_units) in
           fun index -> nth_unit_value result ~component_tys index
       in
       List.mapi

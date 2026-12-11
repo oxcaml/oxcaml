@@ -1,0 +1,54 @@
+(data global "camlWrite_barrier__gc_roots": int 0)
+(data
+ int 4864
+ global "camlWrite_barrier":
+ addr G:"camlWrite_barrier__store_tagged_int_in_pointer_field_1"
+ addr G:"camlWrite_barrier__store_in_tagged_int_field_2"
+ addr G:"camlWrite_barrier__store_3"
+ addr G:"camlWrite_barrier__store_known_tagged_int_in_any_field_4")
+(data
+ int 3063
+ global "camlWrite_barrier__store_known_tagged_int_in_any_field_4":
+ addr G:"camlWrite_barrier__store_known_tagged_int_in_any_field_3_7_code"
+ int 108086391056891909)
+(data
+ int 4087
+ global "camlWrite_barrier__store_3":
+ addr G:"caml_curry2"
+ int 180143985094819847
+ addr G:"camlWrite_barrier__store_2_6_code")
+(data
+ int 3063
+ global "camlWrite_barrier__store_in_tagged_int_field_2":
+ addr G:"camlWrite_barrier__store_in_tagged_int_field_1_5_code"
+ int 108086391056891909)
+(data
+ int 3063
+ global "camlWrite_barrier__store_tagged_int_in_pointer_field_1":
+ addr G:"camlWrite_barrier__store_tagged_int_in_pointer_field_0_4_code"
+ int 108086391056891909)
+(function camlWrite_barrier__store_tagged_int_in_pointer_field_0_4_code
+     (t: val[tagged_int|ooh_block|heap_block]) : val[tagged_int]
+ (let Psetfield (seq (extcall "caml_modify" t 0:tagged ->unit) 0:tagged)
+   0:tagged) )
+
+(function camlWrite_barrier__store_in_tagged_int_field_1_5_code
+     (cell: val[tagged_int|ooh_block|heap_block]) : val[tagged_int]
+ (let Psetfield (seq (store int cell 1) 0:tagged) 0:tagged) )
+
+(function camlWrite_barrier__store_2_6_code
+     (cell: val[tagged_int|ooh_block|heap_block]
+      x: val[tagged_int|ooh_block|heap_block]) : val[tagged_int]
+ (let Psetfield (seq (extcall "caml_modify" cell x ->unit) 0:tagged)
+   0:tagged) )
+
+(function camlWrite_barrier__store_known_tagged_int_in_any_field_3_7_code
+     (cell: val[tagged_int|ooh_block|heap_block]) : val[tagged_int]
+ (let Psetfield (seq (extcall "caml_modify" cell 0:tagged ->unit) 0:tagged)
+   0:tagged) )
+
+(function no_cse reduce_code_size linscan camlWrite_barrier__entry () : val
+ (catch (exit 6 G:"camlWrite_barrier":val[ooh_block]) with(6 *ret*: val)
+   0:tagged) )
+
+(data)

@@ -31,22 +31,36 @@ open Misc
    The .cmx file contains these infos (as an externed record) plus a MD5
    of these infos *)
 
-(* Declare machtype here to avoid depending on [Cmm]. *)
-type machtype_component =
-  Val | Addr | Int | Static_block | Code_pointer | Out_of_heap_data_pointer |
-  Float | Vec128 | Vec256 | Vec512 | Mask | Float32
+(* The type of one word (or one register, for floats and vectors) of an
+   argument or result of a generic function: caml_curry, caml_apply or
+   caml_send. Unlike [Cmm.type_component], it does not distinguish between
+   OCaml values, so that e.g. a polymorphic function and a call site that
+   passes it an [int] share one generic function. *)
+module Stub_type : sig
+  type t =
+    | Val  (* Any OCaml value *)
+    | Naked_int64
+    | Float
+    | Float32
+    | Vec128
+    | Vec256
+    | Vec512
+    | Mask
+end
 
-type machtype = machtype_component array
+(* An argument or result of a generic function is an array of [Stub_type.t],
+   with more than one element if it is an unboxed product. *)
+type stub_layout := Stub_type.t array
 
 type return_mode =
   | Not_alloc_stack
   | Maybe_alloc_stack
 
-type apply_fn := machtype list * machtype * return_mode
+type apply_fn := stub_layout list * stub_layout * return_mode
 
 (* Curry/apply/send functions *)
 type generic_fns =
-  { curry_fun: (Lambda.function_kind * machtype list * machtype) list;
+  { curry_fun: (Lambda.function_kind * stub_layout list * stub_layout) list;
     apply_fun: apply_fn list;
     send_fun: apply_fn list }
 

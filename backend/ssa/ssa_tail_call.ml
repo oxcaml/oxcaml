@@ -73,7 +73,7 @@ module Tail_call_reducer : Reducer = struct
       false
 
   let stack_offsets_zero (call_op : Ssa.call_op) (args : finished Value.t array)
-      (ret_ty : Cmm.machtype) : bool =
+      (ret_ty : Cmm.typ) : bool =
     let real_args =
       match call_op with
       | Indirect _ -> Array.sub args 1 (Array.length args - 1)
@@ -83,15 +83,12 @@ module Tail_call_reducer : Reducer = struct
       Array.map (fun arg -> Reg_type.of_cmm_component (Value.typ arg)) real_args
     in
     let _, stack_ofs_args = Proc.loc_arguments arg_types in
-    let _, stack_ofs_res =
-      Proc.loc_results_call (Reg_type.of_cmm_machtype ret_ty)
-    in
+    let _, stack_ofs_res = Proc.loc_results_call (Reg_type.of_cmm_typ ret_ty) in
     stack_ofs_args = 0 && stack_ofs_res = 0
 
-  let tail_call_result_type : finished Ssa.continuation -> Cmm.machtype option =
+  let tail_call_result_type : finished Ssa.continuation -> Cmm.typ option =
     function
-    | Goto cont when returns_args_unchanged cont ->
-      Some (Block.params_machtype cont)
+    | Goto cont when returns_args_unchanged cont -> Some (Block.params_typ cont)
     | Unreachable -> Some Cmm.typ_void
     | Goto _ | Return | Raise _ -> None
 

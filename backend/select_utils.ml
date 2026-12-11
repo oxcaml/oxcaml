@@ -112,11 +112,11 @@ let dbg_of_test (test : Cmm.expression) dbg =
   else
     match test with
     | Cop (_, _, dbg) -> dbg
-    | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-    | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _ | Cname_for_debugger _
-    | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _ | Ccatch _ | Cexit _
-    | Cinvalid _ ->
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _
+    | Cname_for_debugger _ | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _
+    | Ccatch _ | Cexit _ | Cinvalid _ ->
       Debuginfo.none
 
 let phantom_vars_from_env env =
@@ -224,30 +224,39 @@ let select_mutable_flag : Asttypes.mutable_flag -> Operation.mutable_flag =
 let oper_result_type = function
   | Capply { result_type = ty; _ } -> ty
   | Cextcall { ty; ty_args = _; alloc = _; func = _; _ } -> ty
-  | Cload { memory_chunk; _ } -> machtype_of_memory_chunk memory_chunk
+  | Cload { memory_chunk; _ } -> typ_of_memory_chunk memory_chunk
   | Calloc _ -> typ_val
   | Cstore (_c, _) -> typ_void
   | Cdls_get -> typ_val
   | Ctls_get -> typ_val
-  | Cdomain_index -> typ_int
-  | Cthread_self_id -> typ_int
+  | Cdomain_index -> typ_naked_int
+  | Cthread_self_id -> typ_tagged_int
   | Cprefetch _ -> typ_void
-  | Catomic { op = Exchange | Compare_exchange; size = Word_val } -> typ_val
+  | Catomic { op = Exchange | Compare_exchange; size = Word_val cls } ->
+    (* The result is the previous contents of the atomic location. *)
+    typ_of_scannable_class cls
   | Catomic
-      { op = Exchange | Compare_exchange;
-        size = Thirtytwo | Sixtyfour | Word_int
+      { op = Fetch_and_add | Exchange | Compare_exchange;
+        size = Thirtytwo | Sixtyfour
       }
-  | Catomic { op = Fetch_and_add | Compare_set; size = _ } ->
-    typ_int
-  | Catomic { op = Add | Sub | Land | Lor | Lxor; _ } -> typ_void
+  | Catomic { op = Compare_set; size = _ } ->
+    typ_naked_int
+  | Catomic { op = Add | Sub | Land | Lor | Lxor; size = Thirtytwo | Sixtyfour }
+    ->
+    typ_void
+  | Catomic
+      { op = Fetch_and_add | Add | Sub | Land | Lor | Lxor; size = Word_val _ }
+    ->
+    Misc.fatal_error "Select_utils.oper_result_type: arithmetic on a value"
   | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
   | Cnot | Clsl | Clsr | Casr | Cclz | Cctz | Cpopcnt | Cbswap _ | Ccmpi _
   | Ccmpf _ ->
-    typ_int
+    typ_naked_int
   | Caddi128 | Csubi128 | Cmuli64 _ -> typ_int128
   | Caddv -> typ_val
-  | Cadda -> typ_addr
-  | Cadd_pointer -> typ_out_of_heap_data_pointer
+  | Cadda ->
+    (* The type also depends on the base: see [pointer_sum_type]. *)
+    typ_addr
   | Cnegf Float64
   | Cabsf Float64
   | Caddf Float64
@@ -272,42 +281,43 @@ let oper_result_type = function
   | Creinterpret_cast (Float32_of_int32 | Float32_of_float) -> typ_float32
   | Creinterpret_cast
       (Int64_of_value | Int64_of_pointer | Int64_of_float | Int32_of_float32) ->
-    typ_int
+    typ_naked_int
   | Creinterpret_cast Mask_of_int64 -> typ_mask
-  | Creinterpret_cast Int64_of_mask -> typ_int
+  | Creinterpret_cast Int64_of_mask -> typ_naked_int
   | Cstatic_cast (Float_of_float32 | Float_of_int64 Float64) -> typ_float
   | Cstatic_cast (Float32_of_float | Float_of_int64 Float32) -> typ_float32
-  | Cstatic_cast (Int64_of_float (Float64 | Float32)) -> typ_int
+  | Cstatic_cast (Int64_of_float (Float64 | Float32)) -> typ_naked_int
+  | Cword_cast ty -> [| ty |]
   | Cstatic_cast (V128_of_scalar _) -> typ_vec128
   | Cstatic_cast (Scalar_of_v128 Float64x2) -> typ_float
   | Cstatic_cast (Scalar_of_v128 Float32x4) -> typ_float32
   | Cstatic_cast (Scalar_of_v128 Float16x8) ->
     Misc.fatal_error "float16x8: scalar type not supported"
   | Cstatic_cast (Scalar_of_v128 (Int8x16 | Int16x8 | Int32x4 | Int64x2)) ->
-    typ_int
+    typ_naked_int
   | Cstatic_cast (V256_of_scalar _) -> typ_vec256
   | Cstatic_cast (Scalar_of_v256 Float64x4) -> typ_float
   | Cstatic_cast (Scalar_of_v256 Float32x8) -> typ_float32
   | Cstatic_cast (Scalar_of_v256 Float16x16) ->
     Misc.fatal_error "float16x16: scalar type not supported"
   | Cstatic_cast (Scalar_of_v256 (Int8x32 | Int16x16 | Int32x8 | Int64x4)) ->
-    typ_int
+    typ_naked_int
   | Cstatic_cast (V512_of_scalar _) -> typ_vec512
   | Cstatic_cast (Scalar_of_v512 Float64x8) -> typ_float
   | Cstatic_cast (Scalar_of_v512 Float32x16) -> typ_float32
   | Cstatic_cast (Scalar_of_v512 Float16x32) ->
     Misc.fatal_error "float16x32: scalar type not supported"
   | Cstatic_cast (Scalar_of_v512 (Int8x64 | Int16x32 | Int32x16 | Int64x8)) ->
-    typ_int
+    typ_naked_int
   | Craise _ -> typ_void
   | Cprobe _ -> typ_void
-  | Cprobe_is_enabled _ -> typ_int
+  | Cprobe_is_enabled _ -> typ_naked_int
   | Copaque ty -> ty
   | Cpoll | Cpause -> typ_void
   | Cbeginregion ->
     (* This must not be typ_val; the begin-region operation returns a naked
        pointer into the local allocation stack. *)
-    typ_int
+    typ_naked_int
   | Cendregion -> typ_void
   | Ctuple_field (field, fields_ty) -> fields_ty.(field)
 
@@ -317,7 +327,7 @@ let oper_result_type = function
 (* [size_reg_type] is placed here and not in [Reg_type] because it uses
    [Arch]. *)
 let size_reg_type : Reg_type.t -> int = function
-  | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
   | Out_of_heap_data_pointer ->
     Arch.size_addr
   | Bits64 ->
@@ -344,7 +354,7 @@ let size_reg_type : Reg_type.t -> int = function
 
 let size_component c = size_reg_type (Reg_type.of_cmm_component c)
 
-let size_machtype mty =
+let size_typ mty =
   let size = ref 0 in
   for i = 0 to Array.length mty - 1 do
     size := !size + size_component mty.(i)
@@ -353,8 +363,8 @@ let size_machtype mty =
 
 let size_expr_with ~size_of_var exp =
   let rec size localenv = function
-    | Cconst_int _ | Cconst_natint _ -> Arch.size_int
-    | Cconst_symbol (s, _) -> size_machtype s.sym_type
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ -> Arch.size_int
+    | Cconst_symbol (s, _) -> size_typ s.sym_type
     | Cconst_float _ -> Arch.size_float
     | Cconst_float32 _ ->
       (* CR layouts v5.1: reconsider when float32 fields are efficiently packed.
@@ -367,7 +377,7 @@ let size_expr_with ~size_of_var exp =
     | Cvar id -> (
       try V.Map.find id localenv with Not_found -> size_of_var id)
     | Ctuple el -> List.fold_right (fun e sz -> size localenv e + sz) el 0
-    | Cop (op, _, _) -> size_machtype (oper_result_type op)
+    | Cop (op, _, _) -> size_typ (oper_result_type op)
     | Clet (id, arg, body) ->
       size (V.Map.add (VP.var id) (size localenv arg) localenv) body
     | Cphantom_let (_id, _defining_expr, body) -> size localenv body
@@ -384,6 +394,541 @@ let size_expr env exp =
         Array.fold_left (fun size r -> size + size_reg_type r.Reg.typ) 0 regs
       with Not_found ->
         Misc.fatal_error ("Selection.size_expr: unbound var " ^ V.unique_name id))
+
+(* The types of the registers that hold words, as far as they can be told
+   without selecting instructions. An answer of [Some ty] is exact: instruction
+   selection puts the word in one register of type [ty]. *)
+
+let reg_type_of_typ (ty : Cmm.typ) : Reg_type.t option =
+  match ty with
+  | [| component |] -> Some (Reg_type.of_cmm_component component)
+  | _ -> None
+
+(* The type of [Cadda (base, offset)]. A sum whose base the GC can ignore is an
+   [Out_of_heap_data_pointer]. Any other sum is an [Addr]. *)
+let pointer_sum_component (base : Reg_type.t) : Cmm.type_component =
+  match base with
+  | Bits64 | Out_of_heap_val | Out_of_heap_data_pointer ->
+    Out_of_heap_data_pointer
+  | Gc_root | Derived_heap_pointer | Code_pointer | Float | Vec128 | Vec256
+  | Vec512 | Mask | Float32 | Gc_rootx2 ->
+    Addr
+
+(* [base] is the type of the register of the first argument, if it is known. *)
+let reg_type_of_word_op (op : Cmm.operation) ~(base : Reg_type.t option) :
+    Reg_type.t option =
+  match op with
+  | Cadda ->
+    Option.map
+      (fun base -> Reg_type.of_cmm_component (pointer_sum_component base))
+      base
+  | Ctuple_field _ ->
+    (* The result is in the registers of the tuple, whatever their types. *)
+    None
+  | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi
+  | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _
+  | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz
+  | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cnegf _
+  | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+  | Creinterpret_cast _ | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Craise _
+  | Cprobe _ | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
+  | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
+    reg_type_of_typ (oper_result_type op)
+
+let rec reg_type_of_word_expr ~reg_type_of_var (expr : Cmm.expression) :
+    Reg_type.t option =
+  match expr with
+  | Cvar var -> reg_type_of_var var
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ -> Some Bits64
+  | Cconst_symbol (sym, _) -> reg_type_of_typ sym.sym_type
+  | Cop (op, args, _) ->
+    let base =
+      match op, args with
+      | Cadda, base :: _ -> reg_type_of_word_expr ~reg_type_of_var base
+      | _, _ -> None
+    in
+    reg_type_of_word_op op ~base
+  | Clet (var, defining_expr, body) ->
+    let defining_expr_type =
+      reg_type_of_word_expr ~reg_type_of_var defining_expr
+    in
+    let reg_type_of_var var' =
+      if V.same var' (VP.var var)
+      then defining_expr_type
+      else reg_type_of_var var'
+    in
+    reg_type_of_word_expr ~reg_type_of_var body
+  | Cphantom_let (_, _, body)
+  | Cname_for_debugger (_, body)
+  | Csequence (_, body) ->
+    reg_type_of_word_expr ~reg_type_of_var body
+  | Cconst_float32 _ | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _
+  | Cconst_vec512 _ | Cconst_mask _ | Ctuple _ | Cifthenelse _ | Cswitch _
+  | Ccatch _ | Cexit _ | Cinvalid _ ->
+    None
+
+(* A sum whose base has an unknown type is an [Addr]: an [Addr] is never wrongly
+   kept across a safepoint, since it cannot be live across one at all. *)
+let pointer_sum_type ~reg_type_of_var ~base : Cmm.typ =
+  match reg_type_of_word_expr ~reg_type_of_var base with
+  | Some base -> [| pointer_sum_component base |]
+  | None -> typ_addr
+
+(* Whether an operation only reads the registers of its arguments, and gives its
+   result a register whose type does not depend on theirs. A call is such an
+   operation: it moves its arguments into the locations of the calling
+   convention, which do not depend on the types of words. So is an allocation,
+   which stores its arguments into the new block, a raise, which moves them into
+   the registers of the handler, and [Copaque], which moves its argument into
+   its result. [Cadda] is not: the type of a sum depends on that of its base. *)
+let only_reads_args (op : Cmm.operation) =
+  match op with
+  | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Cprefetch _
+  | Catomic _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128
+  | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
+  | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt | Ccmpi _ | Caddv
+  | Creinterpret_cast _ | Cstatic_cast _ | Craise _ | Copaque _ ->
+    true
+  | Cadda | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+  | Cword_cast _ | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _ | Cbeginregion
+  | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index
+  | Cthread_self_id | Cpoll | Cpause ->
+    false
+
+(* Whether an operation that only reads its argument can read a word from a
+   register of type [source] in place of the result of a cast to [target].
+
+   A cast to a type that the GC scans is kept: the word must be in a register
+   that the GC scans from the cast onwards. So is a cast of a derived pointer to
+   an integer, since the register of a derived pointer cannot be live across a
+   safepoint, and a cast to an integer of a word whose register is not known,
+   which may be a derived pointer. *)
+let can_read_in_place_of_cast ~(source : Reg_type.t option)
+    ~(target : Reg_type.t) =
+  match target with
+  | Bits64 -> (
+    match source with
+    | Some
+        ( Gc_root | Bits64 | Out_of_heap_val | Out_of_heap_data_pointer
+        | Code_pointer ) ->
+      true
+    | Some
+        ( Derived_heap_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+        | Float32 | Gc_rootx2 )
+    | None ->
+      false)
+  | Out_of_heap_val | Out_of_heap_data_pointer | Code_pointer ->
+    (* Only an integer can be cast to these types, and no integer is a derived
+       pointer: see above. *)
+    true
+  | Gc_root | Derived_heap_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+  | Float32 | Gc_rootx2 ->
+    false
+
+(* Whether instruction selection can give the result of an operation the type of
+   a cast that is applied to it, instead of moving the result into a register of
+   that type. The operation has one result, which is a word, and instruction
+   selection puts it in a new register. *)
+let cast_can_type_result_of (op : Cmm.operation) =
+  match op with
+  | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cand | Cor | Cxor
+  | Cnot | Clsl | Clsr | Casr | Cbswap _ | Cclz | Cctz | Cpopcnt | Ccmpi _
+  | Cload _ | Capply _ ->
+    true
+  | Cextcall _ | Calloc _ | Cstore _ | Caddi128 | Csubi128 | Cmuli64 _ | Ccsel _
+  | Cprefetch _ | Catomic _ | Caddv | Cadda | Cnegf _ | Cabsf _ | Caddf _
+  | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _ | Cword_cast _
+  | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
+  | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get | Ctls_get
+  | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
+    false
+
+(* Whether no safepoint can be reached while an expression is evaluated. *)
+let rec reaches_no_safepoint (expr : Cmm.expression) =
+  match expr with
+  | Cvar _ | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _
+  | Cconst_symbol _ ->
+    true
+  | Cop (op, args, _) -> (
+    match op with
+    | Caddi | Csubi | Cmuli | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
+    | Caddv | Cadda | Cword_cast _ ->
+      List.for_all reaches_no_safepoint args
+    | Capply _ | Cextcall _ | Cload _ | Calloc _ | Cstore _ | Cmulhi _ | Cdivi _
+    | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cbswap _ | Ccsel _ | Cclz
+    | Cctz | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _
+    | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
+    | Cstatic_cast _ | Ccmpf _ | Craise _ | Cprobe _ | Cprobe_is_enabled _
+    | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get
+    | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause ->
+      false)
+  | Cconst_float32 _ | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _
+  | Cconst_vec512 _ | Cconst_mask _ | Clet _ | Cphantom_let _
+  | Cname_for_debugger _ | Ctuple _ | Csequence _ | Cifthenelse _ | Cswitch _
+  | Ccatch _ | Cexit _ | Cinvalid _ ->
+    false
+
+(* [Cconst_tagged_int] and [Cword_cast] record the types of words for
+   [Cmm_invariants.check_machtypes]. A tagged constant is selected as an integer
+   constant.
+
+   The result of [Cword_cast ty] is in a register of type
+   [Reg_type.of_cmm_component ty]. A cast is removed in three cases, in none of
+   which removing it changes the type of a register that is bound or joined.
+
+   The first is that its argument is known to be in a register of that type
+   already.
+
+   The second is that it is a cast to a type that the GC ignores, and an
+   argument of an operation that only reads it. The operation reads the argument
+   of the cast instead, so no register holds the result of the cast. A cast that
+   is kept is such an operation.
+
+   The third is that it is a cast to a type that the GC scans, in the address of
+   a load or of a store, and no safepoint can be reached between the cast and
+   the access: the access reads the word before the GC can run. This is the case
+   of a field of the result of [%int_as_pointer].
+
+   This lets the patterns of instruction selection match the arithmetic of
+   tagged integers, and the addresses of loads and stores, as if there were no
+   casts. Every other cast is kept. Instruction selection gives the type that
+   the cast asks for to the result of its argument, if that is an operation (see
+   [cast_can_type_result_of]), and otherwise moves its argument into a register
+   of that type.
+
+   The arguments of an exit are read in the same way as those of an operation:
+   they are moved into the registers of the parameters of the handler, whose
+   types are those of the parameters. So is the result that the function
+   returns, which is moved into the location of the result.
+
+   The type of a variable is that of its defining expression, of its function
+   parameter or of its handler parameter. The type of a join is the least upper
+   bound of the types of its arms that return, as instruction selection computes
+   it; it is only used to let an operation read a join in place of a cast of
+   it, which is right whatever the register of the join turns out to be, unless
+   it is a derived pointer. Where a type is not known, a cast is kept, and takes
+   no move if the registers agree. *)
+(* What is known of the register that holds the result of an expression. *)
+type result_register =
+  | Register of Reg_type.t
+      (** Instruction selection puts the result in one register of this type. *)
+  | Joined_register of Reg_type.t
+      (** The result is a join. Its register should be of this type, the least
+          upper bound of the types of the registers of the arms that return: see
+          [join] and [join_array] below, and [Ssa_of_cmm.join]. Nothing that
+          would be wrong for a register of another type relies on this: it only
+          lets an operation read the register in place of a cast. *)
+  | Unknown_register
+  | Never_returns
+
+let erase_word_types (f : Cmm.fundecl) ~invalid_returns : Cmm.expression =
+  let bind env var (result : result_register) =
+    match result with
+    | Register _ | Joined_register _ -> V.Map.add (VP.var var) result env
+    | Unknown_register | Never_returns -> V.Map.remove (VP.var var) env
+  in
+  let register_of_typ ty : result_register =
+    match reg_type_of_typ ty with
+    | Some ty -> Register ty
+    | None -> Unknown_register
+  in
+  let bind_params env params =
+    List.fold_left
+      (fun env (var, ty) -> bind env var (register_of_typ ty))
+      env params
+  in
+  (* The type of the register, if it is certain. *)
+  let certain (result : result_register) : Reg_type.t option =
+    match result with
+    | Register ty -> Some ty
+    | Joined_register _ | Unknown_register | Never_returns -> None
+  in
+  let likely (result : result_register) : Reg_type.t option =
+    match result with
+    | Register ty | Joined_register ty -> Some ty
+    | Unknown_register | Never_returns -> None
+  in
+  (* [base] is the result of the first argument. *)
+  let result_of_op (op : Cmm.operation) ~(base : result_register) :
+      result_register =
+    match op with
+    | Craise _ | Capply { returns = false; _ } | Cextcall { returns = false; _ }
+      ->
+      Never_returns
+    | Cadda -> (
+      match base with
+      | Register base ->
+        Register (Reg_type.of_cmm_component (pointer_sum_component base))
+      | Joined_register base ->
+        Joined_register (Reg_type.of_cmm_component (pointer_sum_component base))
+      | Unknown_register | Never_returns -> Unknown_register)
+    | Capply { returns = true; _ }
+    | Cextcall { returns = true; _ }
+    | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _
+    | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot
+    | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz | Cctz | Cpopcnt
+    | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cnegf _ | Cabsf _ | Caddf _
+    | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32 | Creinterpret_cast _
+    | Cword_cast _ | Cstatic_cast _ | Ccmpf _ | Cprobe _ | Cprobe_is_enabled _
+    | Copaque _ | Cbeginregion | Cendregion | Ctuple_field _ | Cdls_get
+    | Ctls_get | Cdomain_index | Cthread_self_id | Cpoll | Cpause -> (
+      match reg_type_of_word_op op ~base:None with
+      | Some ty -> Register ty
+      | None -> Unknown_register)
+  in
+  let join (result1 : result_register) (result2 : result_register) :
+      result_register =
+    match result1, result2 with
+    | Never_returns, result | result, Never_returns -> result
+    | Unknown_register, (Unknown_register | Register _ | Joined_register _)
+    | (Register _ | Joined_register _), Unknown_register ->
+      Unknown_register
+    | (Register ty1 | Joined_register ty1), (Register ty2 | Joined_register ty2)
+      -> (
+      match ty1, ty2 with
+      | ( ( Gc_root | Derived_heap_pointer | Bits64 | Out_of_heap_val
+          | Out_of_heap_data_pointer ),
+          ( Gc_root | Derived_heap_pointer | Bits64 | Out_of_heap_val
+          | Out_of_heap_data_pointer ) ) ->
+        Joined_register (Reg_type.lub_component ty1 ty2)
+      | ( ( Code_pointer | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
+          | Gc_rootx2 ),
+          _ )
+      | ( _,
+          ( Code_pointer | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
+          | Gc_rootx2 ) ) ->
+        if Reg_type.equal ty1 ty2 then Joined_register ty1 else Unknown_register
+      )
+  in
+  (* An expression does not return if a part of it that is always evaluated does
+     not. *)
+  let unless_never_returns (parts : result_register list)
+      (result : result_register) : result_register =
+    if
+      List.exists
+        (fun (part : result_register) ->
+          match part with
+          | Never_returns -> true
+          | Register _ | Joined_register _ | Unknown_register -> false)
+        parts
+    then Never_returns
+    else result
+  in
+  (* [tail] is whether the function returns the result of the expression. *)
+  let rec erase env ~tail (expr : Cmm.expression) :
+      Cmm.expression * result_register =
+    match expr with
+    | Cconst_tagged_int (n, dbg) ->
+      let n = Cmm.encode_tagged_int n in
+      let expr : Cmm.expression =
+        if Nativeint.equal (Nativeint.of_int (Nativeint.to_int n)) n
+        then Cconst_int (Nativeint.to_int n, dbg)
+        else Cconst_natint (n, dbg)
+      in
+      expr, Register Bits64
+    | Cconst_int _ | Cconst_natint _ -> expr, Register Bits64
+    | Cconst_symbol (sym, _) -> expr, register_of_typ sym.sym_type
+    | Cvar var -> (
+      ( expr,
+        match V.Map.find_opt var env with
+        | Some result -> result
+        | None -> Unknown_register ))
+    | Cop (Cword_cast _, [_], _) when tail ->
+      (* The return reads the result: it moves it into the location of the
+         result of the function. *)
+      erase_read_operand env expr
+    | Cop (Cword_cast ty, [arg], dbg) -> (
+      let arg, arg_result = erase_read_operand env arg in
+      let target = Reg_type.of_cmm_component ty in
+      match arg_result with
+      | Register arg_type when Reg_type.equal arg_type target ->
+        arg, Register target
+      | Register _ | Joined_register _ | Unknown_register ->
+        (* Instruction selection takes no move for this cast if its argument
+           turns out to be in a register of the type of the cast. *)
+        Cop (Cword_cast ty, [arg], dbg), Register target
+      | Never_returns -> Cop (Cword_cast ty, [arg], dbg), Never_returns)
+    | Cop ((Cload _ as op), [address], dbg) ->
+      let address, address_result = erase_address env address in
+      ( Cop (op, [address], dbg),
+        unless_never_returns [address_result]
+          (result_of_op op ~base:Unknown_register) )
+    | Cop ((Cstore _ as op), [address; value], dbg) ->
+      let address, address_result =
+        if reaches_no_safepoint value
+        then erase_address env address
+        else erase_read_operand env address
+      in
+      let value, value_result = erase_read_operand env value in
+      ( Cop (op, [address; value], dbg),
+        unless_never_returns
+          [address_result; value_result]
+          (result_of_op op ~base:Unknown_register) )
+    | Cop (Cadda, base :: offsets, dbg) ->
+      (* Reading the base in place of a cast must not change the type of the
+         sum. *)
+      let same_sum ~source ~target =
+        match certain source with
+        | Some source ->
+          Cmm.equal_type_component
+            (pointer_sum_component source)
+            (pointer_sum_component target)
+        | None -> false
+      in
+      let base, base_result = erase_operand env base ~and_if:same_sum in
+      let offsets, offset_results =
+        List.split (List.map (erase_read_operand env) offsets)
+      in
+      ( Cop (Cadda, base :: offsets, dbg),
+        unless_never_returns
+          (base_result :: offset_results)
+          (result_of_op Cadda ~base:base_result) )
+    | Cop (op, args, dbg) when only_reads_args op ->
+      let args, arg_results =
+        List.split (List.map (erase_read_operand env) args)
+      in
+      ( Cop (op, args, dbg),
+        unless_never_returns arg_results
+          (result_of_op op ~base:Unknown_register) )
+    | Cop (op, args, dbg) ->
+      let args, arg_results =
+        List.split (List.map (erase env ~tail:false) args)
+      in
+      ( Cop (op, args, dbg),
+        unless_never_returns arg_results
+          (result_of_op op ~base:Unknown_register) )
+    | Clet (var, defining_expr, body) ->
+      let defining_expr, defining_expr_result =
+        erase env ~tail:false defining_expr
+      in
+      let body, result = erase (bind env var defining_expr_result) ~tail body in
+      ( Clet (var, defining_expr, body),
+        unless_never_returns [defining_expr_result] result )
+    | Cphantom_let (var, defining_expr, body) ->
+      let body, result = erase env ~tail body in
+      Cphantom_let (var, defining_expr, body), result
+    | Cname_for_debugger (var, body) ->
+      let body, result = erase env ~tail body in
+      Cname_for_debugger (var, body), result
+    | Csequence (expr1, expr2) ->
+      let expr1, result1 = erase env ~tail:false expr1 in
+      let expr2, result2 = erase env ~tail expr2 in
+      Csequence (expr1, expr2), unless_never_returns [result1] result2
+    | Ctuple exprs ->
+      let exprs, results =
+        List.split (List.map (erase env ~tail:false) exprs)
+      in
+      Ctuple exprs, unless_never_returns results Unknown_register
+    | Cifthenelse
+        (cond, ifso_dbg, ifso_annots, ifso, ifnot_dbg, ifnot_annots, ifnot, dbg)
+      ->
+      let cond, cond_result = erase_read_operand env cond in
+      let ifso, ifso_result = erase env ~tail ifso in
+      let ifnot, ifnot_result = erase env ~tail ifnot in
+      ( Cifthenelse
+          ( cond,
+            ifso_dbg,
+            ifso_annots,
+            ifso,
+            ifnot_dbg,
+            ifnot_annots,
+            ifnot,
+            dbg ),
+        unless_never_returns [cond_result] (join ifso_result ifnot_result) )
+    | Cswitch (scrutinee, index, cases, dbg) ->
+      let result = ref Never_returns in
+      let cases =
+        Array.map
+          (fun (case, dbg, annots) ->
+            let case, case_result = erase env ~tail case in
+            result := join !result case_result;
+            case, dbg, annots)
+          cases
+      in
+      let scrutinee, scrutinee_result = erase_read_operand env scrutinee in
+      ( Cswitch (scrutinee, index, cases, dbg),
+        unless_never_returns [scrutinee_result] !result )
+    | Ccatch (flag, handlers, body) ->
+      let body, body_result = erase env ~tail body in
+      let result = ref body_result in
+      let erase_handler
+          ({ label; params; body; dbg; is_cold } : Cmm.static_handler) :
+          Cmm.static_handler =
+        let body, handler_result = erase (bind_params env params) ~tail body in
+        result := join !result handler_result;
+        { label; params; body; dbg; is_cold }
+      in
+      let handlers = List.map erase_handler handlers in
+      Ccatch (flag, handlers, body), !result
+    | Cexit (label, args, traps) ->
+      ( Cexit (label, List.map (erase_untyped_read_operand env) args, traps),
+        Never_returns )
+    | Cinvalid _ ->
+      (* Where the zero-alloc check is enabled, an invalid expression is
+         selected as an operation that returns a naked integer. *)
+      expr, if invalid_returns then Register Bits64 else Never_returns
+    | Cconst_float32 _ | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _
+    | Cconst_vec512 _ | Cconst_mask _ ->
+      expr, Unknown_register
+  (* An argument of an operation that only reads it. *)
+  and erase_operand env (expr : Cmm.expression) ~and_if :
+      Cmm.expression * result_register =
+    match expr with
+    | Cop (Cword_cast ty, [arg], dbg) -> (
+      let arg, arg_result = erase_read_operand env arg in
+      let target = Reg_type.of_cmm_component ty in
+      match arg_result with
+      | Register source when Reg_type.equal source target ->
+        arg, Register target
+      | Never_returns -> Cop (Cword_cast ty, [arg], dbg), Never_returns
+      | Register _ | Joined_register _ | Unknown_register ->
+        if
+          can_read_in_place_of_cast ~source:(likely arg_result) ~target
+          && and_if ~source:arg_result ~target
+        then arg, arg_result
+        else Cop (Cword_cast ty, [arg], dbg), Register target)
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _
+    | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
+    | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ ->
+      erase env ~tail:false expr
+  and erase_read_operand env expr =
+    erase_operand env expr ~and_if:(fun ~source:_ ~target:_ -> true)
+  and erase_untyped_read_operand env expr = fst (erase_read_operand env expr)
+  (* The address of a load or of a store that evaluates nothing else which can
+     reach a safepoint. The type of the register of the address does not matter,
+     since the access reads it at once. *)
+  and erase_address env (expr : Cmm.expression) :
+      Cmm.expression * result_register =
+    match expr with
+    | Cop (Cword_cast ty, [arg], _) -> (
+      match Reg_type.of_cmm_component ty with
+      | Gc_root ->
+        (* Only an integer can be cast to a value. *)
+        erase_read_operand env arg
+      | Derived_heap_pointer | Bits64 | Out_of_heap_val | Code_pointer
+      | Out_of_heap_data_pointer | Float | Vec128 | Vec256 | Vec512 | Mask
+      | Float32 | Gc_rootx2 ->
+        erase_read_operand env expr)
+    | Cop (Cadda, base :: offsets, dbg)
+      when List.for_all reaches_no_safepoint offsets ->
+      let base, base_result = erase_address env base in
+      let offsets, offset_results =
+        List.split (List.map (erase_read_operand env) offsets)
+      in
+      ( Cop (Cadda, base :: offsets, dbg),
+        (* The register of this sum is read at once, so its type is not
+           needed. *)
+        unless_never_returns (base_result :: offset_results) Unknown_register )
+    | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Clet _ | Cphantom_let _
+    | Cname_for_debugger _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _
+    | Cswitch _ | Ccatch _ | Cexit _ | Cinvalid _ ->
+      erase_read_operand env expr
+  in
+  fst (erase (bind_params V.Map.empty f.fun_args) ~tail:true f.fun_body)
 
 let create_regs ty =
   Array.map (fun c -> Reg.create (Reg_type.of_cmm_component c)) ty
@@ -570,14 +1115,13 @@ let chunk_of_reg_type : Reg_type.t -> Cmm.memory_chunk = function
   | Mask -> Word_mask
   | Gc_root | Derived_heap_pointer -> Word_val
   | Bits64 -> Word_int
-  | Static_block -> Word_static_block
+  | Out_of_heap_val -> Word_static_block
   | Code_pointer -> Word_code_pointer
   | Out_of_heap_data_pointer -> Word_out_of_heap_data_pointer
   | Gc_rootx2 ->
     Misc.fatal_error "Select_utils.chunk_of_reg_type: unexpected Gc_rootx2"
 
-let chunk_of_machtype_component c =
-  chunk_of_reg_type (Reg_type.of_cmm_component c)
+let chunk_of_type_component c = chunk_of_reg_type (Reg_type.of_cmm_component c)
 
 let float_test_of_float_comparison :
     Cmm.float_width ->
@@ -828,7 +1372,7 @@ let insert_op_debug' (env : environment) sub_cfg op dbg rs rd =
 let insert_move env sub_cfg src dst =
   (* This should never be called on regs with incompatible [typ]s, but the
      zero-alloc checker may unconditionally assume the result of
-     caml_flambda2_invalid is typ_int. *)
+     caml_flambda2_invalid is typ_naked_int. *)
   if not (Reg.same src dst)
   then insert env sub_cfg (Op Move) [| src |] [| dst |]
 

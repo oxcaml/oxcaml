@@ -748,7 +748,7 @@ let compute_live_offset env live =
       | { typ = Gc_root; loc = Unknown; _ } as r ->
         Misc.fatal_errorf "Unknown location %a" Printreg.reg r
       | { typ =
-            ( Bits64 | Static_block | Code_pointer | Out_of_heap_data_pointer
+            ( Bits64 | Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer
             | Float | Float32 | Vec128 );
           _
         } ->
@@ -1353,7 +1353,7 @@ let emit_load_literal dst lbl =
   match dst.typ with
   | Float -> A.ins2 LDR_simd_and_fp (H.reg_d dst) addr
   | Float32 -> A.ins2 LDR_simd_and_fp (H.reg_s dst) addr
-  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Gc_root | Bits64 | Derived_heap_pointer | Out_of_heap_val | Code_pointer
   | Out_of_heap_data_pointer ->
     A.ins2 LDR (H.reg_x dst) addr
   | Vec128 | Gc_rootx2 -> A.ins2 LDR_simd_and_fp (H.reg_q dst) addr
@@ -1369,10 +1369,10 @@ let move_between_distinct_locs env (src : Reg.t) (dst : Reg.t) =
     A.ins_mov_vector (H.reg_v16b_operand dst) (H.reg_v16b_operand src)
   | (Vec256 | Vec512 | Mask), _, _, _ | _, _, (Vec256 | Vec512 | Mask), _ ->
     Misc.fatal_error "arm64: got 256/512 bit vector or mask"
-  | ( ( Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | ( ( Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ),
       Reg _,
-      ( Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+      ( Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ),
       Reg _ ) ->
     A.ins_mov_reg (H.reg_x dst) (H.reg_x src)
@@ -1382,10 +1382,10 @@ let move_between_distinct_locs env (src : Reg.t) (dst : Reg.t) =
     emit_stack_str_simd_and_fp env (H.reg_s src) dst
   | (Vec128 | Gc_rootx2), Reg _, (Vec128 | Gc_rootx2), Stack _ ->
     emit_stack_str_simd_and_fp env (H.reg_q src) dst
-  | ( ( Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | ( ( Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ),
       Reg _,
-      ( Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+      ( Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ),
       Stack _ ) ->
     emit_stack_str env (H.reg_x src) dst
@@ -1395,10 +1395,10 @@ let move_between_distinct_locs env (src : Reg.t) (dst : Reg.t) =
     emit_stack_ldr_simd_and_fp env (H.reg_s dst) src
   | (Vec128 | Gc_rootx2), Stack _, (Vec128 | Gc_rootx2), Reg _ ->
     emit_stack_ldr_simd_and_fp env (H.reg_q dst) src
-  | ( ( Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+  | ( ( Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ),
       Stack _,
-      ( Bits64 | Gc_root | Derived_heap_pointer | Static_block | Code_pointer
+      ( Bits64 | Gc_root | Derived_heap_pointer | Out_of_heap_val | Code_pointer
       | Out_of_heap_data_pointer ),
       Reg _ ) ->
     emit_stack_ldr env (H.reg_x dst) src
@@ -1411,7 +1411,7 @@ let move_between_distinct_locs env (src : Reg.t) (dst : Reg.t) =
       "Illegal move with an unknown register location (%a to %a)\n" Printreg.reg
       src Printreg.reg dst
   | ( ( Float | Float32 | Vec128 | Bits64 | Gc_root | Derived_heap_pointer
-      | Static_block | Code_pointer | Out_of_heap_data_pointer | Gc_rootx2 ),
+      | Out_of_heap_val | Code_pointer | Out_of_heap_data_pointer | Gc_rootx2 ),
       (Reg _ | Stack _),
       _,
       _ ) ->

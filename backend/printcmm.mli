@@ -23,14 +23,13 @@ val symbol : formatter -> Cmm.symbol -> unit
 
 val ccatch_flag : formatter -> Cmm.ccatch_flag -> unit
 
-val machtype_component : formatter -> Cmm.machtype_component -> unit
+val type_component : formatter -> Cmm.type_component -> unit
 
-val machtype : formatter -> Cmm.machtype -> unit
+val typ : formatter -> Cmm.typ -> unit
 
 val exttype : formatter -> Cmm.exttype -> unit
 
-val extcall_signature :
-  formatter -> Cmm.machtype option * Cmm.exttype list -> unit
+val extcall_signature : formatter -> Cmm.typ option * Cmm.exttype list -> unit
 
 val integer_comparison : Cmm.integer_comparison -> string
 

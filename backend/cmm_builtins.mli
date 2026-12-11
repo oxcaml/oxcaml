@@ -32,6 +32,6 @@ val extcall :
   coeffects:Cmm.coeffects ->
   ty_args:exttype list ->
   string ->
-  machtype ->
+  typ ->
   expression list ->
   t

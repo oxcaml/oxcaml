@@ -6,7 +6,7 @@ type t =
   | Gc_root
   | Derived_heap_pointer
   | Bits64
-  | Static_block
+  | Out_of_heap_val
   | Code_pointer
   | Out_of_heap_data_pointer
   | Float
@@ -17,13 +17,17 @@ type t =
   | Float32
   | Gc_rootx2
 
-let of_cmm_component (c : Cmm.machtype_component) =
+let of_cmm_component (c : Cmm.type_component) =
   match c with
-  | Val -> Gc_root
-  | Int -> Bits64
-  | Static_block -> Static_block
+  | Val cls ->
+    if Scannable.Class.may_be_heap_block cls
+    then Gc_root
+    else if Scannable.Class.may_be_ooh_block cls
+    then Out_of_heap_val
+    else Bits64
   | Out_of_heap_data_pointer -> Out_of_heap_data_pointer
   | Addr -> Derived_heap_pointer
+  | Naked_int -> Bits64
   | Code_pointer -> Code_pointer
   | Float -> Float
   | Float32 -> Float32
@@ -32,7 +36,7 @@ let of_cmm_component (c : Cmm.machtype_component) =
   | Vec512 -> Vec512
   | Mask -> Mask
 
-let of_cmm_machtype ty = Array.map of_cmm_component ty
+let of_cmm_typ ty = Array.map of_cmm_component ty
 
 (* [Reg.compare] falls back on this order for hardware registers aliased at
    several types, so changing it changes the iteration order of register
@@ -49,7 +53,7 @@ let rank = function
   | Float32 -> 8
   | Gc_rootx2 -> 9
   | Code_pointer -> 10
-  | Static_block -> 11
+  | Out_of_heap_val -> 11
   | Out_of_heap_data_pointer -> 12
 
 let compare left right = rank left - rank right
@@ -59,7 +63,7 @@ let equal left right = rank left = rank right
 let to_string = function
   | Gc_root -> "Gc_root"
   | Bits64 -> "Bits64"
-  | Static_block -> "Static_block"
+  | Out_of_heap_val -> "Out_of_heap_val"
   | Out_of_heap_data_pointer -> "Out_of_heap_data_pointer"
   | Derived_heap_pointer -> "Derived_heap_pointer"
   | Code_pointer -> "Code_pointer"
@@ -76,25 +80,22 @@ let print ppf t = Format.pp_print_string ppf (to_string t)
 let lub_component t1 t2 =
   match t1, t2 with
   | Bits64, Bits64 -> Bits64
-  | Static_block, Static_block -> Static_block
-  | Static_block, (Bits64 | Gc_root) | (Bits64 | Gc_root), Static_block ->
+  | (Bits64 | Out_of_heap_val), Out_of_heap_val | Out_of_heap_val, Bits64 ->
+    Out_of_heap_val
+  | (Bits64 | Out_of_heap_val | Gc_root), Gc_root
+  | Gc_root, (Bits64 | Out_of_heap_val) ->
     Gc_root
-  | Static_block, Derived_heap_pointer | Derived_heap_pointer, Static_block ->
-    Derived_heap_pointer
-  | Bits64, Gc_root -> Gc_root
-  | Bits64, Derived_heap_pointer -> Derived_heap_pointer
-  | Gc_root, Bits64 -> Gc_root
-  | Gc_root, Gc_root -> Gc_root
-  | Gc_root, Derived_heap_pointer -> Derived_heap_pointer
-  | Derived_heap_pointer, Bits64 -> Derived_heap_pointer
-  | Derived_heap_pointer, Derived_heap_pointer -> Derived_heap_pointer
-  | Derived_heap_pointer, Gc_root -> Derived_heap_pointer
-  | Out_of_heap_data_pointer, Out_of_heap_data_pointer ->
+  | ( (Bits64 | Out_of_heap_val | Out_of_heap_data_pointer),
+      Out_of_heap_data_pointer )
+  | Out_of_heap_data_pointer, (Bits64 | Out_of_heap_val) ->
     Out_of_heap_data_pointer
-  | ( Out_of_heap_data_pointer,
-      (Bits64 | Derived_heap_pointer | Gc_root | Static_block) )
-  | ( (Bits64 | Derived_heap_pointer | Gc_root | Static_block),
-      Out_of_heap_data_pointer ) ->
+  | Gc_root, Out_of_heap_data_pointer
+  | Out_of_heap_data_pointer, Gc_root
+  | ( ( Bits64 | Out_of_heap_val | Gc_root | Out_of_heap_data_pointer
+      | Derived_heap_pointer ),
+      Derived_heap_pointer )
+  | ( Derived_heap_pointer,
+      (Bits64 | Out_of_heap_val | Gc_root | Out_of_heap_data_pointer) ) ->
     Derived_heap_pointer
   | Code_pointer, Code_pointer -> Code_pointer
   | Float, Float -> Float
@@ -103,18 +104,14 @@ let lub_component t1 t2 =
   | Vec256, Vec256 -> Vec256
   | Vec512, Vec512 -> Vec512
   | Mask, Mask -> Mask
-  | ( (Bits64 | Derived_heap_pointer | Gc_root | Static_block),
-      (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask) )
-  | Code_pointer, Out_of_heap_data_pointer
-  | Out_of_heap_data_pointer, Code_pointer
-  | ( (Code_pointer | Out_of_heap_data_pointer),
-      ( Bits64 | Derived_heap_pointer | Gc_root | Static_block | Float | Float32
-      | Vec128 | Vec256 | Vec512 | Mask ) )
-  | ( ( Bits64 | Derived_heap_pointer | Gc_root | Static_block | Float | Float32
-      | Vec128 | Vec256 | Vec512 | Mask ),
-      (Code_pointer | Out_of_heap_data_pointer) )
-  | ( (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask),
-      (Bits64 | Derived_heap_pointer | Gc_root | Static_block) )
+  | ( ( Bits64 | Out_of_heap_val | Gc_root | Out_of_heap_data_pointer
+      | Derived_heap_pointer ),
+      (Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask) )
+  | ( (Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask),
+      ( Bits64 | Out_of_heap_val | Gc_root | Out_of_heap_data_pointer
+      | Derived_heap_pointer ) )
+  | Code_pointer, (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask)
+  | (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask), Code_pointer
   | (Float | Float32 | Vec256 | Vec512 | Mask), (Vec128 | Vec256 | Vec512)
   | (Vec128 | Vec256 | Vec512), (Float | Float32 | Vec256 | Vec512 | Mask)
   | Mask, (Float | Float32)
@@ -129,6 +126,6 @@ let lub_component t1 t2 =
 
 let is_derived_heap_pointer = function
   | Derived_heap_pointer -> true
-  | Gc_root | Bits64 | Static_block | Out_of_heap_data_pointer | Code_pointer
+  | Gc_root | Bits64 | Out_of_heap_val | Out_of_heap_data_pointer | Code_pointer
   | Float | Float32 | Vec128 | Vec256 | Vec512 | Mask | Gc_rootx2 ->
     false

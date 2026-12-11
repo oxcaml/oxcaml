@@ -14,6 +14,7 @@
 
 open! Int_replace_polymorphic_compare
 module H = Cmm_helpers
+module Stub_type = H.Stub_type
 module CU = Compilation_unit
 
 let considered_as_small_threshold = 20
@@ -87,15 +88,15 @@ end
 module Tbl0 = struct
   type t =
     { curry :
-        ( Lambda.function_kind * Cmm.machtype list * Cmm.machtype,
+        ( Lambda.function_kind * Stub_type.t array list * Stub_type.t array,
           unit )
         Hashtbl.t;
       apply :
-        ( Cmm.machtype list * Cmm.machtype * Cmx_format.return_mode,
+        ( Stub_type.t array list * Stub_type.t array * Cmx_format.return_mode,
           unit )
         Hashtbl.t;
       send :
-        ( Cmm.machtype list * Cmm.machtype * Cmx_format.return_mode,
+        ( Stub_type.t array list * Stub_type.t array * Cmx_format.return_mode,
           unit )
         Hashtbl.t
     }
@@ -130,23 +131,14 @@ end
 
 module Cache = struct
   type send =
-    Cmm.machtype_component array list
-    * Cmm.machtype_component array
-    * Cmx_format.return_mode
+    Stub_type.t array list * Stub_type.t array * Cmx_format.return_mode
 
   type apply =
-    Cmm.machtype_component array list
-    * Cmm.machtype_component array
-    * Cmx_format.return_mode
+    Stub_type.t array list * Stub_type.t array * Cmx_format.return_mode
 
-  type curry =
-    Lambda.function_kind
-    * Cmm.machtype_component array list
-    * Cmm.machtype_component array
+  type curry = Lambda.function_kind * Stub_type.t array list * Stub_type.t array
 
-  let has_singleton_layout_value = function[@warning "-4"]
-    | [| Cmm.Val |] -> true
-    | _ -> false
+  let has_singleton_layout_value = H.Stub_type.is_value
 
   let only_concerns_values ~arity ~result =
     has_singleton_layout_value result
@@ -154,8 +146,7 @@ module Cache = struct
 
   let len_arity arity =
     List.fold_left
-      (fun acc a ->
-        match[@warning "-4"] a with [| Cmm.Val |] -> acc + 1 | _ -> acc)
+      (fun acc a -> if has_singleton_layout_value a then acc + 1 else acc)
       0 arity
 
   let max_send = 20
@@ -212,9 +203,9 @@ module Cache = struct
 
   let partition_apply (arity, _, _) = Partition.(create apply arity)
 
-  let arity n = List.init n (fun _ -> [| Cmm.Val |])
+  let arity n = List.init n (fun _ -> [| Stub_type.Val |])
 
-  let result = [| Cmm.Val |]
+  let result = [| Stub_type.Val |]
 
   let all_curry () =
     let tuplify =
@@ -341,7 +332,7 @@ module Tbl = struct
 end
 
 let default_generic_fns : Cmx_format.generic_fns =
-  let open Cmm in
+  let typ_val = [| Stub_type.Val |] in
   { curry_fun = [];
     apply_fun =
       [ [typ_val; typ_val], typ_val, Cmx_format.Not_alloc_stack;

@@ -17,35 +17,62 @@
 
 open! Int_replace_polymorphic_compare [@@warning "-66"]
 
-type machtype_component = Cmx_format.machtype_component =
-  | Val
-  | Addr
-  | Int
-  | Static_block
-  | Code_pointer
+type type_component =
+  | Val of Scannable.Class.t
   | Out_of_heap_data_pointer
+  | Addr
+  | Naked_int
+  | Code_pointer
   | Float
+  | Float32
   | Vec128
   | Vec256
   | Vec512
   | Mask
-  | Float32
 
-type machtype = machtype_component array
+type typ = type_component array
 
-(* Note: To_cmm_expr.translate_apply0 relies on non-void [machtype_component]s
+let any_value_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:true ~may_be_heap_block:true
+
+let gc_ignorable_value_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:true ~may_be_heap_block:false
+
+let tagged_int_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:false
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
+let null_class =
+  Scannable.Class.create ~may_be_tagged_int:false ~may_be_null:true
+    ~may_be_ooh_block:false ~may_be_heap_block:false
+
+let ooh_block_class =
+  Scannable.Class.create ~may_be_tagged_int:false ~may_be_null:false
+    ~may_be_ooh_block:true ~may_be_heap_block:false
+
+let heap_block_class =
+  Scannable.Class.create ~may_be_tagged_int:false ~may_be_null:false
+    ~may_be_ooh_block:false ~may_be_heap_block:true
+
+(* Note: To_cmm_expr.translate_apply0 relies on non-void [type_component]s
    being singleton arrays. *)
 (* CR mshinwell/xclerc: Maybe this should be a variant type instead, or an
    option. *)
-let typ_void = ([||] : machtype_component array)
+let typ_void = ([||] : type_component array)
 
-let typ_val = [| Val |]
+let typ_of_scannable_class cls = [| Val cls |]
+
+let typ_val = typ_of_scannable_class any_value_class
+
+let typ_tagged_int = typ_of_scannable_class tagged_int_class
+
+let typ_static_block = typ_of_scannable_class ooh_block_class
 
 let typ_addr = [| Addr |]
 
-let typ_int = [| Int |]
-
-let typ_static_block = [| Static_block |]
+let typ_naked_int = [| Naked_int |]
 
 let typ_code_pointer = [| Code_pointer |]
 
@@ -63,159 +90,84 @@ let typ_vec512 = [| Vec512 |]
 
 let typ_mask = [| Mask |]
 
-let typ_int128 = [| Int; Int |]
+let typ_int128 = [| Naked_int; Naked_int |]
 
-let string_of_machtype_component (comp : machtype_component) =
+let encode_tagged_int n = Nativeint.(logor (shift_left (of_int n) 1) 1n)
+
+let string_of_type_component (comp : type_component) =
   match comp with
-  | Val -> "Val"
-  | Addr -> "Addr"
-  | Int -> "Int"
-  | Static_block -> "Static_block"
-  | Code_pointer -> "Code_pointer"
+  | Val cls -> Format.asprintf "Val(%a)" Scannable.Class.print cls
   | Out_of_heap_data_pointer -> "Out_of_heap_data_pointer"
+  | Addr -> "Addr"
+  | Naked_int -> "Naked_int"
+  | Code_pointer -> "Code_pointer"
   | Float -> "Float"
+  | Float32 -> "Float32"
   | Vec128 -> "Vec128"
   | Vec256 -> "Vec256"
   | Vec512 -> "Vec512"
   | Mask -> "Mask"
-  | Float32 -> "Float32"
-
-(** [machtype_component]s are partially ordered as follows:
-
-    {v
-            Addr
-            ^  ^
-           /    \
-         Val   Out_of_heap_data_pointer
-         ^ ^
-        /   \
-      Int   Static_block
-    v}
-    (all of the [machtype_component]s not in the diagram are unordered relative
-    to every other [machtype_component].)
-
-    In particular, [Addr] must be above [Val], to ensure that if there is a join
-    point between a code path yielding [Addr] and one yielding [Val] then the
-    result is treated as a derived pointer into the heap (i.e. [Addr]). (Such a
-    result may not be live across any call site or a fatal compiler error will
-    result.) [Out_of_heap_data_pointer] is below [Addr] so it can be used for
-    pointer arithmetic and loads/stores. *)
-
-exception Incomparable_components
-
-let lub_component_result comp1 comp2 =
-  match comp1, comp2 with
-  | Int, Int -> Int
-  | Static_block, Static_block -> Static_block
-  | Static_block, (Int | Val) | (Int | Val), Static_block -> Val
-  | Static_block, Addr | Addr, Static_block -> Addr
-  | Int, Val -> Val
-  | Int, Addr -> Addr
-  | Val, Int -> Val
-  | Val, Val -> Val
-  | Val, Addr -> Addr
-  | Addr, Int -> Addr
-  | Addr, Addr -> Addr
-  | Addr, Val -> Addr
-  | Out_of_heap_data_pointer, Out_of_heap_data_pointer ->
-    Out_of_heap_data_pointer
-  | Out_of_heap_data_pointer, (Int | Addr | Val | Static_block)
-  | (Int | Addr | Val | Static_block), Out_of_heap_data_pointer ->
-    Addr
-  | Code_pointer, Code_pointer -> Code_pointer
-  | Float, Float -> Float
-  | Float32, Float32 -> Float32
-  | Vec128, Vec128 -> Vec128
-  | Vec256, Vec256 -> Vec256
-  | Vec512, Vec512 -> Vec512
-  | Mask, Mask -> Mask
-  | ( (Int | Addr | Val | Static_block),
-      (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask) )
-  | Code_pointer, Out_of_heap_data_pointer
-  | Out_of_heap_data_pointer, Code_pointer
-  | ( (Code_pointer | Out_of_heap_data_pointer),
-      ( Int | Addr | Val | Static_block | Float | Float32 | Vec128 | Vec256
-      | Vec512 | Mask ) )
-  | ( ( Int | Addr | Val | Static_block | Float | Float32 | Vec128 | Vec256
-      | Vec512 | Mask ),
-      (Code_pointer | Out_of_heap_data_pointer) )
-  | ( (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask),
-      (Int | Addr | Val | Static_block) )
-  | (Float | Float32 | Vec256 | Vec512 | Mask), (Vec128 | Vec256 | Vec512)
-  | (Vec128 | Vec256 | Vec512), (Float | Float32 | Vec256 | Vec512 | Mask)
-  | Mask, (Float | Float32)
-  | (Float | Float32), Mask
-  | Float32, Float
-  | Float, Float32 ->
-    raise Incomparable_components
-
-let lub_component comp1 comp2 =
-  try lub_component_result comp1 comp2
-  with Incomparable_components ->
-    (* Float unboxing code must be sure to avoid this case. *)
-    Misc.fatal_errorf
-      "Cmm.lub_component: unexpected machtype_component combination (%s, %s)"
-      (string_of_machtype_component comp1)
-      (string_of_machtype_component comp2)
 
 let lub_component_opt comp1 comp2 =
-  try Some (lub_component_result comp1 comp2)
-  with Incomparable_components -> None
-
-let ge_component_result comp1 comp2 =
   match comp1, comp2 with
-  | Int, Int -> true
-  | Static_block, Static_block -> true
-  | (Val | Addr), Static_block -> true
-  | Static_block, (Int | Val | Addr) | Int, Static_block -> false
-  | Int, Addr -> false
-  | Int, Val -> false
-  | Val, Int -> true
-  | Val, Val -> true
-  | Val, Addr -> false
-  | Addr, Int -> true
-  | Addr, Addr -> true
-  | Addr, Val -> true
-  | Addr, Out_of_heap_data_pointer -> true
-  | Out_of_heap_data_pointer, Out_of_heap_data_pointer -> true
-  | Code_pointer, Code_pointer -> true
-  | Float, Float -> true
-  | Float32, Float32 -> true
-  | Vec128, Vec128 -> true
-  | Vec256, Vec256 -> true
-  | Vec512, Vec512 -> true
-  | Mask, Mask -> true
-  | Code_pointer, Out_of_heap_data_pointer
-  | Out_of_heap_data_pointer, Code_pointer
-  | ( (Code_pointer | Out_of_heap_data_pointer),
-      ( Int | Val | Addr | Static_block | Float | Float32 | Vec128 | Vec256
-      | Vec512 | Mask ) )
-  | ( ( Int | Val | Addr | Static_block | Float | Float32 | Vec128 | Vec256
-      | Vec512 | Mask ),
-      (Code_pointer | Out_of_heap_data_pointer) ) ->
-    false
-  | ( (Int | Addr | Val | Static_block),
-      (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask) )
-  | ( (Float | Float32 | Vec128 | Vec256 | Vec512 | Mask),
-      (Int | Addr | Val | Static_block) )
-  | (Float | Float32 | Vec256 | Vec512 | Mask), (Vec128 | Vec256 | Vec512)
-  | (Vec128 | Vec256 | Vec512), (Float | Float32 | Vec256 | Vec512 | Mask)
-  | Mask, (Float | Float32)
-  | (Float | Float32), Mask
-  | Float32, Float
-  | Float, Float32 ->
-    raise Incomparable_components
+  | Val cls1, Val cls2 -> Some (Val (Scannable.Class.lub cls1 cls2))
+  | Val cls, Out_of_heap_data_pointer | Out_of_heap_data_pointer, Val cls ->
+    (* The GC can neither ignore a heap pointer nor scan a pointer that lacks a
+       block header. *)
+    if Scannable.Class.is_gc_ignorable cls
+    then Some Out_of_heap_data_pointer
+    else Some Addr
+  | Out_of_heap_data_pointer, Out_of_heap_data_pointer ->
+    Some Out_of_heap_data_pointer
+  | (Val _ | Out_of_heap_data_pointer | Addr), Addr
+  | Addr, (Val _ | Out_of_heap_data_pointer) ->
+    Some Addr
+  | Naked_int, Naked_int -> Some Naked_int
+  | Code_pointer, Code_pointer -> Some Code_pointer
+  | Float, Float -> Some Float
+  | Float32, Float32 -> Some Float32
+  | Vec128, Vec128 -> Some Vec128
+  | Vec256, Vec256 -> Some Vec256
+  | Vec512, Vec512 -> Some Vec512
+  | Mask, Mask -> Some Mask
+  | ( (Val _ | Out_of_heap_data_pointer | Addr),
+      ( Naked_int | Code_pointer | Float | Float32 | Vec128 | Vec256 | Vec512
+      | Mask ) )
+  | ( Naked_int,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Code_pointer | Float | Float32
+      | Vec128 | Vec256 | Vec512 | Mask ) )
+  | ( Code_pointer,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Float | Float32
+      | Vec128 | Vec256 | Vec512 | Mask ) )
+  | ( Float,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      | Float32 | Vec128 | Vec256 | Vec512 | Mask ) )
+  | ( Float32,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      | Float | Vec128 | Vec256 | Vec512 | Mask ) )
+  | ( Vec128,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      | Float | Float32 | Vec256 | Vec512 | Mask ) )
+  | ( Vec256,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      | Float | Float32 | Vec128 | Vec512 | Mask ) )
+  | ( Vec512,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      | Float | Float32 | Vec128 | Vec256 | Mask ) )
+  | ( Mask,
+      ( Val _ | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer
+      | Float | Float32 | Vec128 | Vec256 | Vec512 ) ) ->
+    None
 
-let ge_component comp1 comp2 =
-  try ge_component_result comp1 comp2
-  with Incomparable_components ->
+let lub_component comp1 comp2 =
+  match lub_component_opt comp1 comp2 with
+  | Some lub -> lub
+  | None ->
+    (* Float unboxing code must be sure to avoid this case. *)
     Misc.fatal_errorf
-      "Cmm.ge_component: unexpected machtype_component combination (%s, %s)"
-      (string_of_machtype_component comp1)
-      (string_of_machtype_component comp2)
-
-let ge_component_bool comp1 comp2 =
-  try ge_component_result comp1 comp2 with Incomparable_components -> false
+      "Cmm.lub_component: unexpected type_component combination (%s, %s)"
+      (string_of_type_component comp1)
+      (string_of_type_component comp2)
 
 type exttype =
   | XInt
@@ -239,27 +191,26 @@ let is_dummy_exttype = function
   | XVec128 | XVec256 | XVec512 | XFat_pointer ->
     false
 
-let machtype_of_exttype = function
+let typ_of_exttype = function
   | XInt ->
     (* [XInt] only gets created from values, and LLVM needs to keep track of
        them properly. *)
-    if !Clflags.llvm_backend then typ_val else typ_int
-  | XInt8 -> typ_int
-  | XInt16 -> typ_int
-  | XInt32 -> typ_int
-  | XInt64 -> typ_int
+    if !Clflags.llvm_backend then typ_val else typ_naked_int
+  | XInt8 -> typ_naked_int
+  | XInt16 -> typ_naked_int
+  | XInt32 -> typ_naked_int
+  | XInt64 -> typ_naked_int
   | XMask -> typ_mask
   | XFloat -> typ_float
   | XFloat32 -> typ_float32
   | XVec128 -> typ_vec128
   | XVec256 -> typ_vec256
   | XVec512 -> typ_vec512
-  | XDummy_int -> typ_int
+  | XDummy_int -> typ_naked_int
   | XDummy_float -> typ_float
-  | XFat_pointer -> Array.append typ_val typ_int
+  | XFat_pointer -> Array.append typ_val typ_naked_int
 
-let machtype_of_exttype_list xtl =
-  Array.concat (List.map machtype_of_exttype xtl)
+let typ_of_exttype_list xtl = Array.concat (List.map typ_of_exttype xtl)
 
 type stack_align =
   | Align_16
@@ -356,16 +307,14 @@ let equal_atomic_op left right =
 type atomic_bitwidth =
   | Thirtytwo
   | Sixtyfour
-  | Word_int
-  | Word_val
+  | Word_val of Scannable.Class.t
 
 let equal_atomic_bitwidth (left : atomic_bitwidth) (right : atomic_bitwidth) =
   match left, right with
   | Thirtytwo, Thirtytwo -> true
   | Sixtyfour, Sixtyfour -> true
-  | Word_int, Word_int -> true
-  | Word_val, Word_val -> true
-  | (Thirtytwo | Sixtyfour | Word_int | Word_val), _ -> false
+  | Word_val cls1, Word_val cls2 -> Scannable.Class.equal cls1 cls2
+  | (Thirtytwo | Sixtyfour | Word_val _), _ -> false
 
 type effects =
   | No_effects
@@ -392,7 +341,7 @@ let equal_is_global g g' =
 type symbol =
   { sym_name : string;
     sym_global : is_global;
-    sym_type : machtype
+    sym_type : typ
   }
 
 type phantom_defining_expr =
@@ -489,21 +438,10 @@ type memory_chunk =
   | Fivetwelve_unaligned
   | Fivetwelve_aligned
 
-let size_of_memory_chunk : memory_chunk -> int = function
-  | Byte_unsigned | Byte_signed -> 1
-  | Sixteen_unsigned | Sixteen_signed -> 2
-  | Thirtytwo_unsigned | Thirtytwo_signed | Single _ -> 4
-  | Word_int | Word_static_block | Word_code_pointer
-  | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double ->
-    8
-  | Onetwentyeight_unaligned | Onetwentyeight_aligned -> 16
-  | Twofiftysix_unaligned | Twofiftysix_aligned -> 32
-  | Fivetwelve_unaligned | Fivetwelve_aligned -> 64
-
-let machtype_of_memory_chunk : memory_chunk -> machtype = function
+let typ_of_memory_chunk : memory_chunk -> typ = function
   | Byte_unsigned | Byte_signed | Sixteen_unsigned | Sixteen_signed
   | Thirtytwo_unsigned | Thirtytwo_signed | Word_int ->
-    typ_int
+    typ_naked_int
   | Word_val -> typ_val
   | Word_static_block -> typ_static_block
   | Word_code_pointer -> typ_code_pointer
@@ -514,6 +452,17 @@ let machtype_of_memory_chunk : memory_chunk -> machtype = function
   | Onetwentyeight_unaligned | Onetwentyeight_aligned -> typ_vec128
   | Twofiftysix_unaligned | Twofiftysix_aligned -> typ_vec256
   | Fivetwelve_unaligned | Fivetwelve_aligned -> typ_vec512
+
+let size_of_memory_chunk : memory_chunk -> int = function
+  | Byte_unsigned | Byte_signed -> 1
+  | Sixteen_unsigned | Sixteen_signed -> 2
+  | Thirtytwo_unsigned | Thirtytwo_signed | Single _ -> 4
+  | Word_int | Word_static_block | Word_code_pointer
+  | Word_out_of_heap_data_pointer | Word_mask | Word_val | Double ->
+    8
+  | Onetwentyeight_unaligned | Onetwentyeight_aligned -> 16
+  | Twofiftysix_unaligned | Twofiftysix_aligned -> 32
+  | Fivetwelve_unaligned | Fivetwelve_aligned -> 64
 
 type reinterpret_cast =
   | Int64_of_value
@@ -650,14 +599,14 @@ let equal_alloc_dbginfo left right =
 
 type operation =
   | Capply of
-      { result_type : machtype;
+      { result_type : typ;
         region : Lambda.region_close;
         callees : symbol list option;
         returns : bool
       }
   | Cextcall of
       { func : string;
-        ty : machtype;
+        ty : typ;
         ty_args : exttype list;
         alloc : bool;
         builtin : bool;
@@ -689,7 +638,7 @@ type operation =
   | Clsr
   | Casr
   | Cbswap of { bitwidth : bswap_bitwidth }
-  | Ccsel of machtype
+  | Ccsel of typ
   | Cclz
   | Cctz
   | Cpopcnt
@@ -704,7 +653,6 @@ type operation =
   | Ccmpi of integer_comparison
   | Caddv
   | Cadda
-  | Cadd_pointer
   | Cnegf of float_width
   | Cabsf of float_width
   | Caddf of float_width
@@ -714,6 +662,7 @@ type operation =
   | Cpackf32
   | Creinterpret_cast of reinterpret_cast
   | Cstatic_cast of static_cast
+  | Cword_cast of type_component
   | Ccmpf of float_width * float_comparison
   | Craise of Lambda.raise_kind
   | Cprobe of
@@ -725,10 +674,10 @@ type operation =
       { name : string;
         enabled_at_init : bool option
       }
-  | Copaque of machtype
+  | Copaque of typ
   | Cbeginregion
   | Cendregion
-  | Ctuple_field of int * machtype array
+  | Ctuple_field of int * typ array
   | Cdls_get
   | Ctls_get
   | Cdomain_index
@@ -771,7 +720,7 @@ type ccatch_flag =
 
 type static_handler =
   { label : static_label;
-    params : (Backend_var.With_provenance.t * machtype) list;
+    params : (Backend_var.With_provenance.t * typ) list;
     body : expression;
     dbg : Debuginfo.t;
     is_cold : bool
@@ -780,6 +729,7 @@ type static_handler =
 and expression =
   | Cconst_int of int * Debuginfo.t
   | Cconst_natint of nativeint * Debuginfo.t
+  | Cconst_tagged_int of int * Debuginfo.t
   | Cconst_float32 of int32 * Debuginfo.t
   | Cconst_float of float * Debuginfo.t
   | Cconst_vec128 of vec128_bits * Debuginfo.t
@@ -837,12 +787,12 @@ type codegen_option =
 
 type fundecl =
   { fun_name : symbol;
-    fun_args : (Backend_var.With_provenance.t * machtype) list;
+    fun_args : (Backend_var.With_provenance.t * typ) list;
     fun_body : expression;
     fun_codegen_options : codegen_option list;
     fun_poll : Lambda.poll_attribute;
     fun_dbg : Debuginfo.t;
-    fun_ret_type : machtype
+    fun_ret_type : typ
   }
 
 type data_item =
@@ -903,19 +853,19 @@ let iter_shallow_tail f = function
     f body;
     true
   | Cexit _ | Cop (Craise _, _, _) | Cinvalid _ -> true
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-  | Cconst_symbol _ | Cvar _ | Ctuple _
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+  | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Ctuple _
   | Cop
       ( ( Calloc _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _ | Caddi128
         | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-        | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32 | Copaque _
-        | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
-        | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
+        | Cpopcnt | Caddv | Cadda | Cpackf32 | Copaque _ | Cbeginregion
+        | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
+        | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
         | Cstore (_, _)
         | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _ | Catomic _
         | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-        | Creinterpret_cast _ | Cstatic_cast _
+        | Creinterpret_cast _ | Cstatic_cast _ | Cword_cast _
         | Ccmpf (_, _)
         | Cprobe _ | Cprobe_is_enabled _
         | Ctuple_field (_, _) ),
@@ -941,19 +891,20 @@ let map_shallow_tail f = function
     in
     Ccatch (flag, List.map map_h handlers, f body)
   | (Cexit _ | Cop (Craise _, _, _) | Cinvalid _) as cmm -> cmm
-  | ( Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-    | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-    | Cconst_symbol _ | Cvar _ | Ctuple _
+  | ( Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Ctuple _
     | Cop
         ( ( Calloc _ | Caddi | Csubi | Cmuli | Cdivi _ | Cmodi _ | Caddi128
           | Csubi128 | Cmuli64 _ | Cand | Cor | Cxor | Cnot | Clsl | Clsr | Casr
-          | Cpopcnt | Caddv | Cadda | Cadd_pointer | Cpackf32 | Copaque _
-          | Cbeginregion | Cendregion | Cdls_get | Ctls_get | Cdomain_index
-          | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
+          | Cpopcnt | Caddv | Cadda | Cpackf32 | Copaque _ | Cbeginregion
+          | Cendregion | Cdls_get | Ctls_get | Cdomain_index | Cthread_self_id
+          | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
           | Cstore (_, _)
           | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _
           | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
           | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _
+          | Cword_cast _
           | Ccmpf (_, _)
           | Cprobe _ | Cprobe_is_enabled _
           | Ctuple_field (_, _) ),
@@ -963,9 +914,9 @@ let map_shallow_tail f = function
 
 let map_tail f =
   let rec loop = function
-    | ( Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-      | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
-      | Cconst_mask _ | Cvar _ | Ctuple _ | Cop _ ) as c ->
+    | ( Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+      | Cconst_float _ | Cconst_symbol _ | Cconst_vec128 _ | Cconst_vec256 _
+      | Cconst_vec512 _ | Cconst_mask _ | Cvar _ | Ctuple _ | Cop _ ) as c ->
       f c
     | ( Cexit _ | Cinvalid _
       | Clet (_, _, _)
@@ -1003,9 +954,9 @@ let iter_shallow f = function
     List.iter iter_h hl;
     f body
   | Cexit (_n, el, _traps) -> List.iter f el
-  | Cconst_int _ | Cconst_natint _ | Cconst_float32 _ | Cconst_float _
-  | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _ | Cconst_mask _
-  | Cconst_symbol _ | Cvar _ | Cinvalid _ ->
+  | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _ | Cconst_float32 _
+  | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
+  | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Cinvalid _ ->
     ()
 
 let contains_debug_only_constructs expr =
@@ -1014,9 +965,9 @@ let contains_debug_only_constructs expr =
     match expr with
     | Cphantom_let _ | Cname_for_debugger _ -> raise Found
     | Clet _ | Ctuple _ | Cop _ | Csequence _ | Cifthenelse _ | Cswitch _
-    | Ccatch _ | Cexit _ | Cconst_int _ | Cconst_natint _ | Cconst_float32 _
-    | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _ | Cconst_vec512 _
-    | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Cinvalid _ ->
+    | Ccatch _ | Cexit _ | Cconst_int _ | Cconst_natint _ | Cconst_tagged_int _
+    | Cconst_float32 _ | Cconst_float _ | Cconst_vec128 _ | Cconst_vec256 _
+    | Cconst_vec512 _ | Cconst_mask _ | Cconst_symbol _ | Cvar _ | Cinvalid _ ->
       iter_shallow check expr
   in
   try
@@ -1024,39 +975,41 @@ let contains_debug_only_constructs expr =
     false
   with Found -> true
 
-let rank_machtype_component : machtype_component -> int = function
-  | Val -> 0
+let rank_type_component : type_component -> int = function
+  | Val _ -> 0
   | Addr -> 1
-  | Int -> 2
+  | Naked_int -> 2
   | Float -> 3
   | Vec128 -> 4
   | Vec256 -> 5
   | Vec512 -> 6
   | Mask -> 7
   | Float32 -> 8
-  | Code_pointer -> 10
-  | Static_block -> 11
-  | Out_of_heap_data_pointer -> 12
+  | Code_pointer -> 9
+  | Out_of_heap_data_pointer -> 10
 
-let compare_machtype_component
-    (( Val | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
-     | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
-      machtype_component) (right : machtype_component) =
-  rank_machtype_component left - rank_machtype_component right
+let compare_type_component (left : type_component) (right : type_component) =
+  match left, right with
+  | Val cls1, Val cls2 -> Scannable.Class.compare cls1 cls2
+  | ( ( Val _ | Addr | Naked_int | Float | Vec128 | Vec256 | Vec512 | Mask
+      | Float32 | Code_pointer | Out_of_heap_data_pointer ),
+      _ ) ->
+    rank_type_component left - rank_type_component right
 
-let equal_machtype_component
-    (( Val | Addr | Int | Float | Vec128 | Vec256 | Vec512 | Mask | Float32
-     | Static_block | Code_pointer | Out_of_heap_data_pointer ) as left :
-      machtype_component) (right : machtype_component) =
-  rank_machtype_component left = rank_machtype_component right
+let equal_type_component left right = compare_type_component left right = 0
 
-let equal_machtype left right =
-  Misc.Stdlib.Array.equal equal_machtype_component left right
+let ge_component comp1 comp2 =
+  match lub_component_opt comp1 comp2 with
+  | Some lub -> equal_type_component lub comp1
+  | None -> false
+
+let equal_typ left right =
+  Misc.Stdlib.Array.equal equal_type_component left right
 
 let equal_symbol left right =
   String.equal left.sym_name right.sym_name
   && equal_is_global left.sym_global right.sym_global
-  && equal_machtype left.sym_type right.sym_type
+  && equal_typ left.sym_type right.sym_type
 
 let equal_exttype
     (( XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat32 | XFloat

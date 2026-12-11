@@ -76,7 +76,7 @@ let shift ~bits make_op arg count dbg =
     | Cconst_natint (n, _) ->
       Cconst_int
         (Nativeint.to_int (Nativeint.logand n (Nativeint.of_int mask)), dbg)
-    | Cconst_float32 _
+    | Cconst_tagged_int _ | Cconst_float32 _
     | Cconst_float (_, _)
     | Cconst_vec128 (_, _)
     | Cconst_vec256 (_, _)
@@ -132,6 +132,41 @@ let mulhi bi ~signed args dbg =
   let op = Cmulhi { signed } in
   if_operation_supported_bi bi op ~f:(fun () -> Cop (op, args, dbg))
 
+(* A native pointer is an unboxed nativeint that holds an address outside the
+   heap. *)
+let native_pointer arg dbg = naked_int_as_out_of_heap_data_pointer ~dbg arg
+
+let native_pointer_load chunk name args dbg =
+  let p = native_pointer (one_arg name args) dbg in
+  Some (Cop (mk_load_mut chunk, [p], dbg))
+
+let native_pointer_store chunk name args dbg =
+  let arg1, arg2 = two_args name args in
+  let p = native_pointer arg1 dbg in
+  Some (return_unit dbg (Cop (Cstore (chunk, Assignment), [p; arg2], dbg)))
+
+(* The [*_load_immediate] and [*_store_immediate] builtins load and store a
+   value that the GC can ignore, as a naked integer. [typ_res] is the type of
+   the value that a load returns. *)
+let gc_ignorable_value_of_word (typ_res : typ) dbg word =
+  let not_a_value () =
+    Misc.fatal_errorf
+      "Cmm_builtins: the result of a load of a value has type %a" Printcmm.typ
+      typ_res
+  in
+  if Array.length typ_res <> 1
+  then not_a_value ()
+  else
+    match typ_res.(0) with
+    | Val cls -> naked_int_as_val ~dbg cls word
+    | Out_of_heap_data_pointer | Addr | Naked_int | Code_pointer | Float
+    | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
+      not_a_value ()
+
+let word_of_gc_ignorable_value name args dbg =
+  let p, value = two_args name args in
+  [p; as_naked_int ~dbg value]
+
 let ext_pointer_load chunk name args dbg =
   let p = int_as_pointer (one_arg name args) dbg in
   Some (Cop (mk_load_mut chunk, [p], dbg))
@@ -157,27 +192,45 @@ let bigstring_prefetch ~is_write locality args dbg =
                   (* pointer to element "idx" of "ba" of type (char,
                      int8_unsigned_elt, c_layout) Bigarray.Array1.t is simply
                      offset "idx" from "ba_data" *)
-                  let addr =
-                    add_int_ptr ~ptr_out_of_heap:true ba_data idx dbg
-                  in
-                  return_unit dbg (Cop (op, [addr], dbg))))))
+                  return_unit dbg
+                    (Cop
+                       ( op,
+                         [add_int_ptr ~ptr_out_of_heap:true ba_data idx dbg],
+                         dbg ))))))
 
-let prefetch ~is_write locality arg dbg =
+(* [arg] is a value, or an unboxed native pointer if [ty_args] says that it is
+   an unboxed 64-bit integer. *)
+let prefetch ~is_write locality ~(ty_args : exttype list) arg dbg =
   let op = Cprefetch { is_write; locality } in
   if_operation_supported op ~f:(fun () ->
-      return_unit dbg (Cop (op, [arg], dbg)))
+      let addr =
+        match ty_args with
+        | [XInt64] -> native_pointer arg dbg
+        | [ ( XInt | XInt8 | XInt16 | XInt32 | XMask | XFloat32 | XFloat
+            | XVec128 | XVec256 | XVec512 | XDummy_int | XDummy_float
+            | XFat_pointer ) ]
+        | [] | _ :: _ :: _ ->
+          arg
+      in
+      return_unit dbg (Cop (op, [addr], dbg)))
+
+let out_of_heap_prefetch ~is_write locality addr dbg =
+  let op = Cprefetch { is_write; locality } in
+  if_operation_supported op ~f:(fun () ->
+      return_unit dbg (Cop (op, [addr], dbg)))
 
 let prefetch_offset ~is_write locality (arg1, arg2) dbg =
   (* [arg2], the index, is already untagged. *)
   let op = Cprefetch { is_write; locality } in
   if_operation_supported op ~f:(fun () ->
-      let addr = add_int_ptr ~ptr_out_of_heap:false arg1 arg2 dbg in
-      return_unit dbg (Cop (op, [addr], dbg)))
+      return_unit dbg
+        (Cop (op, [add_int_ptr ~ptr_out_of_heap:false arg1 arg2 dbg], dbg)))
 
 let ext_pointer_prefetch ~is_write locality arg dbg =
-  prefetch ~is_write locality (int_as_pointer arg dbg) dbg
+  out_of_heap_prefetch ~is_write locality (int_as_pointer arg dbg) dbg
 
-let native_pointer_cas size (arg1, arg2, arg3) dbg =
+(* [arg1] is a pointer outside the heap. *)
+let out_of_heap_cas size (arg1, arg2, arg3) dbg =
   let op = Catomic { op = Compare_set; size } in
   if_operation_supported op ~f:(fun () ->
       bind "set_to" arg3 (fun set_to ->
@@ -185,8 +238,11 @@ let native_pointer_cas size (arg1, arg2, arg3) dbg =
               bind "dst" arg1 (fun dst ->
                   tag_int (Cop (op, [compare_with; set_to; dst], dbg)) dbg))))
 
+let native_pointer_cas size (arg1, arg2, arg3) dbg =
+  out_of_heap_cas size (native_pointer arg1 dbg, arg2, arg3) dbg
+
 let ext_pointer_cas size (arg1, arg2, arg3) dbg =
-  native_pointer_cas size (int_as_pointer arg1 dbg, arg2, arg3) dbg
+  out_of_heap_cas size (int_as_pointer arg1 dbg, arg2, arg3) dbg
 
 let bigstring_cas size (arg1, arg2, arg3, arg4) dbg =
   let op = Catomic { op = Compare_set; size } in
@@ -208,20 +264,24 @@ let bigstring_cas size (arg1, arg2, arg3, arg4) dbg =
                                 (Cop (op, [compare_with; set_to; dst], dbg))
                                 dbg)))))))
 
-let native_pointer_atomic_add size (arg1, arg2) dbg =
+(* [arg1] is a pointer outside the heap. *)
+let out_of_heap_atomic_add size (arg1, arg2) dbg =
   let op = Catomic { op = Fetch_and_add; size } in
   if_operation_supported op ~f:(fun () ->
       bind "src" arg2 (fun src ->
           bind "dst" arg1 (fun dst -> Cop (op, [src; dst], dbg))))
 
+let native_pointer_atomic_add size (arg1, arg2) dbg =
+  out_of_heap_atomic_add size (native_pointer arg1 dbg, arg2) dbg
+
 let native_pointer_atomic_sub size (arg1, arg2) dbg =
   native_pointer_atomic_add size (arg1, neg_int arg2 dbg) dbg
 
 let ext_pointer_atomic_add size (arg1, arg2) dbg =
-  native_pointer_atomic_add size (int_as_pointer arg1 dbg, arg2) dbg
+  out_of_heap_atomic_add size (int_as_pointer arg1 dbg, arg2) dbg
 
 let ext_pointer_atomic_sub size (arg1, arg2) dbg =
-  native_pointer_atomic_add size (int_as_pointer arg1 dbg, neg_int arg2 dbg) dbg
+  out_of_heap_atomic_add size (int_as_pointer arg1 dbg, neg_int arg2 dbg) dbg
 
 let bigstring_atomic_add size (arg1, arg2, arg3) dbg =
   let op = Catomic { op = Fetch_and_add; size } in
@@ -852,7 +912,7 @@ let transl_vec_builtin name args dbg _typ_res =
     For situations such as where the Cmm code below returns e.g. an untagged
     integer, we exploit the generic mechanism on "external" to deal with the
     tagging before the result is returned to the user. *)
-let transl_builtin name args dbg typ_res =
+let transl_builtin name args dbg ~ty_args typ_res =
   match name with
   | "caml_int128_add" ->
     let op = Caddi128 in
@@ -883,7 +943,8 @@ let transl_builtin name args dbg typ_res =
   | "caml_float32_of_int64" ->
     Some (Cop (Cstatic_cast (Float_of_int64 Float32), args, dbg))
   | "caml_int_clz_tagged_to_untagged" ->
-    if_operation_supported Cclz ~f:(fun () -> Cop (Cclz, args, dbg))
+    if_operation_supported Cclz ~f:(fun () ->
+        Cop (Cclz, [as_naked_int ~dbg (one_arg name args)], dbg))
   | "caml_int_clz_untagged_to_untagged" ->
     if_operation_supported Cclz ~f:(fun () ->
         let arg = clear_sign_bit (one_arg name args) dbg in
@@ -902,7 +963,8 @@ let transl_builtin name args dbg typ_res =
     if_operation_supported Cpopcnt ~f:(fun () ->
         (* Having the argument tagged saves a shift, but there is one extra
            "set" bit, which is accounted for by the (-1) below. *)
-        Cop (Caddi, [Cop (Cpopcnt, args, dbg); Cconst_int (-1, dbg)], dbg))
+        let arg = as_naked_int ~dbg (one_arg name args) in
+        Cop (Caddi, [Cop (Cpopcnt, [arg], dbg); Cconst_int (-1, dbg)], dbg))
   | "caml_int_popcnt_untagged_to_untagged" ->
     (* This code is expected to be faster than [popcnt(tagged_x) - 1] when the
        untagged argument is already available from a previous computation. *)
@@ -1020,61 +1082,68 @@ let transl_builtin name args dbg typ_res =
     Some (lsr_int arg count dbg)
   (* Native_pointer: handled as unboxed nativeint *)
   | "caml_ext_pointer_as_native_pointer" ->
-    Some (int_as_pointer (one_arg name args) dbg)
+    Some (as_naked_int ~dbg (int_as_pointer (one_arg name args) dbg))
   | "caml_native_pointer_of_value" ->
     Some (int64_of_value (one_arg name args) dbg)
   | "caml_native_pointer_to_value" ->
     Some (value_of_int64 (one_arg name args) dbg)
-  | "caml_native_pointer_load_immediate"
+  | "caml_native_pointer_load_immediate" ->
+    Option.map
+      (gc_ignorable_value_of_word typ_res dbg)
+      (native_pointer_load Word_int name args dbg)
   | "caml_native_pointer_load_unboxed_nativeint" ->
-    Some (Cop (mk_load_mut Word_int, args, dbg))
-  | "caml_native_pointer_store_immediate"
+    native_pointer_load Word_int name args dbg
+  | "caml_native_pointer_store_immediate" ->
+    native_pointer_store Word_int name
+      (word_of_gc_ignorable_value name args dbg)
+      dbg
   | "caml_native_pointer_store_unboxed_nativeint" ->
-    Some (return_unit dbg (Cop (Cstore (Word_int, Assignment), args, dbg)))
+    native_pointer_store Word_int name args dbg
   | "caml_native_pointer_load_unboxed_int64" when size_int = 8 ->
-    Some (Cop (mk_load_mut Word_int, args, dbg))
+    native_pointer_load Word_int name args dbg
   | "caml_native_pointer_store_unboxed_int64" when size_int = 8 ->
-    Some (return_unit dbg (Cop (Cstore (Word_int, Assignment), args, dbg)))
+    native_pointer_store Word_int name args dbg
   | "caml_native_pointer_load_signed_int32"
   | "caml_native_pointer_load_unboxed_int32" ->
-    Some (Cop (mk_load_mut Thirtytwo_signed, args, dbg))
+    native_pointer_load Thirtytwo_signed name args dbg
   | "caml_native_pointer_store_signed_int32"
   | "caml_native_pointer_store_unboxed_int32" ->
-    Some
-      (return_unit dbg (Cop (Cstore (Thirtytwo_signed, Assignment), args, dbg)))
+    native_pointer_store Thirtytwo_signed name args dbg
   | "caml_native_pointer_load_unsigned_int32" ->
-    Some (Cop (mk_load_mut Thirtytwo_unsigned, args, dbg))
+    native_pointer_load Thirtytwo_unsigned name args dbg
   | "caml_native_pointer_store_unsigned_int32" ->
-    Some
-      (return_unit dbg
-         (Cop (Cstore (Thirtytwo_unsigned, Assignment), args, dbg)))
+    native_pointer_store Thirtytwo_unsigned name args dbg
   | "caml_native_pointer_load_unboxed_float" ->
-    Some (Cop (mk_load_mut Double, args, dbg))
+    native_pointer_load Double name args dbg
   | "caml_native_pointer_store_unboxed_float" ->
-    Some (return_unit dbg (Cop (Cstore (Double, Assignment), args, dbg)))
+    native_pointer_store Double name args dbg
   | "caml_native_pointer_load_unsigned_int8" ->
-    Some (Cop (mk_load_mut Byte_unsigned, args, dbg))
+    native_pointer_load Byte_unsigned name args dbg
   | "caml_native_pointer_load_signed_int8" ->
-    Some (Cop (mk_load_mut Byte_signed, args, dbg))
+    native_pointer_load Byte_signed name args dbg
   | "caml_native_pointer_load_unsigned_int16" ->
-    Some (Cop (mk_load_mut Sixteen_unsigned, args, dbg))
+    native_pointer_load Sixteen_unsigned name args dbg
   | "caml_native_pointer_load_signed_int16" ->
-    Some (Cop (mk_load_mut Sixteen_signed, args, dbg))
+    native_pointer_load Sixteen_signed name args dbg
   | "caml_native_pointer_store_unsigned_int8" ->
-    Some (return_unit dbg (Cop (Cstore (Byte_unsigned, Assignment), args, dbg)))
+    native_pointer_store Byte_unsigned name args dbg
   | "caml_native_pointer_store_signed_int8" ->
-    Some (return_unit dbg (Cop (Cstore (Byte_signed, Assignment), args, dbg)))
+    native_pointer_store Byte_signed name args dbg
   | "caml_native_pointer_store_unsigned_int16" ->
-    Some
-      (return_unit dbg (Cop (Cstore (Sixteen_unsigned, Assignment), args, dbg)))
+    native_pointer_store Sixteen_unsigned name args dbg
   | "caml_native_pointer_store_signed_int16" ->
-    Some
-      (return_unit dbg (Cop (Cstore (Sixteen_signed, Assignment), args, dbg)))
+    native_pointer_store Sixteen_signed name args dbg
   (* Ext_pointer: handled as tagged int *)
-  | "caml_ext_pointer_load_immediate"
+  | "caml_ext_pointer_load_immediate" ->
+    Option.map
+      (gc_ignorable_value_of_word typ_res dbg)
+      (ext_pointer_load Word_int name args dbg)
   | "caml_ext_pointer_load_unboxed_nativeint" ->
     ext_pointer_load Word_int name args dbg
-  | "caml_ext_pointer_store_immediate"
+  | "caml_ext_pointer_store_immediate" ->
+    ext_pointer_store Word_int name
+      (word_of_gc_ignorable_value name args dbg)
+      dbg
   | "caml_ext_pointer_store_unboxed_nativeint" ->
     ext_pointer_store Word_int name args dbg
   | "caml_ext_pointer_load_unboxed_int64" when size_int = 8 ->
@@ -1147,21 +1216,21 @@ let transl_builtin name args dbg typ_res =
     ext_pointer_prefetch ~is_write:false Low (one_arg name args) dbg
   (* Value and unboxed Native_pointer prefetch *)
   | "caml_prefetch_write_high" ->
-    prefetch ~is_write:true High (one_arg name args) dbg
+    prefetch ~is_write:true High ~ty_args (one_arg name args) dbg
   | "caml_prefetch_write_moderate" ->
-    prefetch ~is_write:true Moderate (one_arg name args) dbg
+    prefetch ~is_write:true Moderate ~ty_args (one_arg name args) dbg
   | "caml_prefetch_write_low" ->
-    prefetch ~is_write:true Low (one_arg name args) dbg
+    prefetch ~is_write:true Low ~ty_args (one_arg name args) dbg
   | "caml_prefetch_write_none" ->
-    prefetch ~is_write:true Nonlocal (one_arg name args) dbg
+    prefetch ~is_write:true Nonlocal ~ty_args (one_arg name args) dbg
   | "caml_prefetch_read_none" ->
-    prefetch ~is_write:false Nonlocal (one_arg name args) dbg
+    prefetch ~is_write:false Nonlocal ~ty_args (one_arg name args) dbg
   | "caml_prefetch_read_high" ->
-    prefetch ~is_write:false High (one_arg name args) dbg
+    prefetch ~is_write:false High ~ty_args (one_arg name args) dbg
   | "caml_prefetch_read_moderate" ->
-    prefetch ~is_write:false Moderate (one_arg name args) dbg
+    prefetch ~is_write:false Moderate ~ty_args (one_arg name args) dbg
   | "caml_prefetch_read_low" ->
-    prefetch ~is_write:false Low (one_arg name args) dbg
+    prefetch ~is_write:false Low ~ty_args (one_arg name args) dbg
   (* Prefetch value with offset *)
   | "caml_prefetch_write_high_val_offset_untagged" ->
     prefetch_offset ~is_write:true High (two_args name args) dbg
@@ -1182,63 +1251,63 @@ let transl_builtin name args dbg typ_res =
   (* Atomics *)
   | "caml_native_pointer_fetch_and_add_nativeint_unboxed"
   | "caml_native_pointer_fetch_and_add_int_untagged" ->
-    native_pointer_atomic_add Word_int (two_args name args) dbg
+    native_pointer_atomic_add Sixtyfour (two_args name args) dbg
   | "caml_native_pointer_fetch_and_add_int64_unboxed" when size_int = 8 ->
     native_pointer_atomic_add Sixtyfour (two_args name args) dbg
   | "caml_native_pointer_fetch_and_add_int32_unboxed" ->
     native_pointer_atomic_add Thirtytwo (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_add_nativeint_unboxed"
   | "caml_ext_pointer_fetch_and_add_int_untagged" ->
-    ext_pointer_atomic_add Word_int (two_args name args) dbg
+    ext_pointer_atomic_add Sixtyfour (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_add_int64_unboxed" when size_int = 8 ->
     ext_pointer_atomic_add Sixtyfour (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_add_int32_unboxed" ->
     ext_pointer_atomic_add Thirtytwo (two_args name args) dbg
   | "caml_bigstring_fetch_and_add_nativeint_unboxed"
   | "caml_bigstring_fetch_and_add_int_untagged" ->
-    bigstring_atomic_add Word_int (three_args name args) dbg
+    bigstring_atomic_add Sixtyfour (three_args name args) dbg
   | "caml_bigstring_fetch_and_add_int64_unboxed" when size_int = 8 ->
     bigstring_atomic_add Sixtyfour (three_args name args) dbg
   | "caml_bigstring_fetch_and_add_int32_unboxed" ->
     bigstring_atomic_add Thirtytwo (three_args name args) dbg
   | "caml_native_pointer_fetch_and_sub_nativeint_unboxed"
   | "caml_native_pointer_fetch_and_sub_int_untagged" ->
-    native_pointer_atomic_sub Word_int (two_args name args) dbg
+    native_pointer_atomic_sub Sixtyfour (two_args name args) dbg
   | "caml_native_pointer_fetch_and_sub_int64_unboxed" when size_int = 8 ->
     native_pointer_atomic_sub Sixtyfour (two_args name args) dbg
   | "caml_native_pointer_fetch_and_sub_int32_unboxed" ->
     native_pointer_atomic_sub Thirtytwo (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_sub_nativeint_unboxed"
   | "caml_ext_pointer_fetch_and_sub_int_untagged" ->
-    ext_pointer_atomic_sub Word_int (two_args name args) dbg
+    ext_pointer_atomic_sub Sixtyfour (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_sub_int64_unboxed" when size_int = 8 ->
     ext_pointer_atomic_sub Sixtyfour (two_args name args) dbg
   | "caml_ext_pointer_fetch_and_sub_int32_unboxed" ->
     ext_pointer_atomic_sub Thirtytwo (two_args name args) dbg
   | "caml_bigstring_fetch_and_sub_nativeint_unboxed"
   | "caml_bigstring_fetch_and_sub_int_untagged" ->
-    bigstring_atomic_sub Word_int (three_args name args) dbg
+    bigstring_atomic_sub Sixtyfour (three_args name args) dbg
   | "caml_bigstring_fetch_and_sub_int64_unboxed" when size_int = 8 ->
     bigstring_atomic_sub Sixtyfour (three_args name args) dbg
   | "caml_bigstring_fetch_and_sub_int32_unboxed" ->
     bigstring_atomic_sub Thirtytwo (three_args name args) dbg
   | "caml_native_pointer_compare_and_swap_int_untagged"
   | "caml_native_pointer_compare_and_swap_nativeint_unboxed" ->
-    native_pointer_cas Word_int (three_args name args) dbg
+    native_pointer_cas Sixtyfour (three_args name args) dbg
   | "caml_native_pointer_compare_and_swap_int64_unboxed" when size_int = 8 ->
     native_pointer_cas Sixtyfour (three_args name args) dbg
   | "caml_native_pointer_compare_and_swap_int32_unboxed" ->
     native_pointer_cas Thirtytwo (three_args name args) dbg
   | "caml_ext_pointer_compare_and_swap_int_untagged"
   | "caml_ext_pointer_compare_and_swap_nativeint_unboxed" ->
-    ext_pointer_cas Word_int (three_args name args) dbg
+    ext_pointer_cas Sixtyfour (three_args name args) dbg
   | "caml_ext_pointer_compare_and_swap_int64_unboxed" when size_int = 8 ->
     ext_pointer_cas Sixtyfour (three_args name args) dbg
   | "caml_ext_pointer_compare_and_swap_int32_unboxed" ->
     ext_pointer_cas Thirtytwo (three_args name args) dbg
   | "caml_bigstring_compare_and_swap_int_untagged"
   | "caml_bigstring_compare_and_swap_nativeint_unboxed" ->
-    bigstring_cas Word_int (four_args name args) dbg
+    bigstring_cas Sixtyfour (four_args name args) dbg
   | "caml_bigstring_compare_and_swap_int64_unboxed" when size_int = 8 ->
     bigstring_cas Sixtyfour (four_args name args) dbg
   | "caml_bigstring_compare_and_swap_int32_unboxed" ->
@@ -1277,8 +1346,7 @@ let extcall ~dbg ~returns ~alloc ~is_c_builtin ~effects ~coeffects ~ty_args name
     typ_res args =
   if not returns
   then
-    assert (
-      Misc.Stdlib.Array.equal Cmm.equal_machtype_component typ_res typ_void);
+    assert (Misc.Stdlib.Array.equal Cmm.equal_type_component typ_res typ_void);
   let default =
     Cop
       ( Cextcall
@@ -1296,7 +1364,7 @@ let extcall ~dbg ~returns ~alloc ~is_c_builtin ~effects ~coeffects ~ty_args name
   in
   if is_c_builtin || builtin_even_if_not_annotated name
   then
-    match transl_builtin name args dbg typ_res with
+    match transl_builtin name args dbg ~ty_args typ_res with
     | Some op ->
       { extcall = op; builtin_sign_extends = builtin_sign_extends name }
     | None -> { extcall = default; builtin_sign_extends = false }
