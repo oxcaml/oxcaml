@@ -1072,12 +1072,33 @@ module Functor_parameter = struct
   ;;
 end
 
+module With_constraint = struct
+  type t =
+    | Pwith_type of Astlib.Longident.t loc * type_declaration
+    | Pwith_module of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_modtype of Astlib.Longident.t loc * module_type
+    | Pwith_jkind of Astlib.Longident.t loc * jkind_declaration
+    | Pwith_modtypesubst of Astlib.Longident.t loc * module_type
+    | Pwith_typesubst of Astlib.Longident.t loc * type_declaration
+    | Pwith_modsubst of Astlib.Longident.t loc * Astlib.Longident.t loc
+    | Pwith_jkindsubst of Astlib.Longident.t loc * jkind_declaration
+
+  let of_parsetree : with_constraint -> t = function
+    | Pwith_type (x0, x1) -> Pwith_type (x0, x1)
+    | Pwith_module (x0, x1) -> Pwith_module (x0, x1)
+    | Pwith_modtype (x0, x1) -> Pwith_modtype (x0, x1)
+    | Pwith_modtypesubst (x0, x1) -> Pwith_modtypesubst (x0, x1)
+    | Pwith_typesubst (x0, x1) -> Pwith_typesubst (x0, x1)
+    | Pwith_modsubst (x0, x1) -> Pwith_modsubst (x0, x1)
+  ;;
+end
+
 module Module_type_desc = struct
   type t =
     | Pmty_ident of Astlib.Longident.t loc
     | Pmty_signature of signature
     | Pmty_functor of functor_parameter * module_type * Modes.t
-    | Pmty_with of module_type * with_constraint list
+    | Pmty_with of module_type * With_constraint.t list
     | Pmty_typeof of module_expr
     | Pmty_extension of extension
     | Pmty_alias of Astlib.Longident.t loc
@@ -1087,7 +1108,7 @@ module Module_type_desc = struct
     | Pmty_ident x -> Pmty_ident x
     | Pmty_signature x -> Pmty_signature x
     | Pmty_functor (x0, x1) -> Pmty_functor (x0, x1, [])
-    | Pmty_with (x0, x1) -> Pmty_with (x0, x1)
+    | Pmty_with (x0, x1) -> Pmty_with (x0, List.map With_constraint.of_parsetree x1)
     | Pmty_typeof x -> Pmty_typeof x
     | Pmty_extension x -> Pmty_extension x
     | Pmty_alias x -> Pmty_alias x
@@ -1104,7 +1125,22 @@ module Module_type_desc = struct
     | Pmty_ident x -> Pmty_ident x
     | Pmty_signature x -> Pmty_signature x
     | Pmty_functor (x0, x1, _) -> Pmty_functor (x0, x1)
-    | Pmty_with (x0, x1) -> Pmty_with (x0, x1)
+    | Pmty_with (x0, x1) ->
+      let erase_with_kind_constraints : With_constraint.t -> with_constraint option
+        = function
+        (* new constructors *)
+        | Pwith_jkind _ | Pwith_jkindsubst _ -> None
+        (* unchanged constructors *)
+        | Pwith_type (x0, x1) -> Some (Pwith_type (x0, x1))
+        | Pwith_module (x0, x1) -> Some (Pwith_module (x0, x1))
+        | Pwith_modtype (x0, x1) -> Some (Pwith_modtype (x0, x1))
+        | Pwith_modtypesubst (x0, x1) -> Some (Pwith_modtypesubst (x0, x1))
+        | Pwith_typesubst (x0, x1) -> Some (Pwith_typesubst (x0, x1))
+        | Pwith_modsubst (x0, x1) -> Some (Pwith_modsubst (x0, x1))
+      in
+      (match List.filter_map erase_with_kind_constraints x1 with
+       | [] -> x0.pmty_desc
+       | x1 -> Pmty_with (x0, x1))
     | Pmty_typeof x -> Pmty_typeof x
     | Pmty_extension x -> Pmty_extension x
     | Pmty_alias x -> Pmty_alias x
