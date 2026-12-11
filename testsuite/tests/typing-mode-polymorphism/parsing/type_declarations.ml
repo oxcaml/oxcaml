@@ -1,0 +1,245 @@
+(* TEST
+ flags = "-extension unique -extension mode_polymorphism_alpha -extension mode_polymorphism_printing";
+ expect;
+*)
+
+(*
+ * This file tests parsing of polymorphic mode variables and bounds in
+ * type declarations
+*)
+
+(* Mode variables are not yet supported in type declarations, classes and package types. *)
+
+(* CR-someday mode-polymorphism: Support mode variables in type declarations
+   with mode indexed types, and in classes with universal mode variables. *)
+
+(* The following examples are always unsound and need to be rejected *)
+module Record_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  type r = { f : string ref @ [< local] -> string ref @ [> global] }
+
+  let r = { f = leak }
+
+  let use (r : r) =
+    let local_ s = ref "on the stack" in
+    let _ = r.f s in
+    ()
+
+  let () = use r
+end
+[%%expect{|
+Line 5, characters 30-39:
+5 |   type r = { f : string ref @ [< local] -> string ref @ [> global] }
+                                  ^^^^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+module Gadt_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  type g = G : (string ref @ [< 'm] -> string ref @ [> 'm]) -> g
+
+  let g = G leak
+
+  let use (G f) =
+    let local_ s = ref "on the stack" in
+    let _ = f s in
+    ()
+
+  let () = use g
+end
+[%%expect{|
+Line 5, characters 29-35:
+5 |   type g = G : (string ref @ [< 'm] -> string ref @ [> 'm]) -> g
+                                 ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+module Exn_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  exception E : (string ref @ [< 'm] -> string ref @ [> 'm]) -> exn
+
+  let use = function
+    | E f ->
+      let local_ s = ref "on the stack" in
+      let _ = f s in
+      ()
+    | _ -> ()
+
+  let () = use (E leak)
+end
+[%%expect{|
+Line 5, characters 30-36:
+5 |   exception E : (string ref @ [< 'm] -> string ref @ [> 'm]) -> exn
+                                  ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+module Constraint_leak = struct
+  let stash : string ref option ref = ref None
+  let leak (x : string ref) = stash := Some x; x
+
+  type ghost
+
+  type 'k r = { f : string ref @ [< 'm] -> string ref @ [> 'm] }
+    constraint 'k = ghost -> unit @ 'm
+
+  let r = { f = leak }
+
+  let use (r : _ r) =
+    let local_ s = ref "on the stack" in
+    let _ = r.f s in
+    ()
+
+  let () = use r
+end
+[%%expect{|
+Line 7, characters 33-39:
+7 |   type 'k r = { f : string ref @ [< 'm] -> string ref @ [> 'm] }
+                                     ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* The following examples could be supported with mode indexed types *)
+
+(* Record fields *)
+
+(* CR-someday mode-polymorphism:
+   [type (@ 'm) ('a, 'b) fn = { f : 'a @ 'm -> 'b @ 'm }]. *)
+
+type ('a, 'b) fn = { f : 'a @ [< 'm] -> 'b @ [> 'm] }
+[%%expect{|
+Line 1, characters 30-36:
+1 | type ('a, 'b) fn = { f : 'a @ [< 'm] -> 'b @ [> 'm] }
+                                  ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* Constructor arguments *)
+
+(* CR-someday mode-polymorphism:
+   [type (@ 'm) ('a, 'b) v = Fn of ('a @ 'm -> 'b @ 'm)]. *)
+
+type ('a, 'b) v = Fn of ('a @ [< 'm] -> 'b @ [> 'm])
+[%%expect{|
+Line 1, characters 30-36:
+1 | type ('a, 'b) v = Fn of ('a @ [< 'm] -> 'b @ [> 'm])
+                                  ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* Type abbreviations *)
+
+(* CR-someday mode-polymorphism:
+   [type (@ 'm) ('a, 'b) arrow = 'a @ 'm -> 'b @ 'm]. *)
+
+type ('a, 'b) arrow = 'a @ [< 'm] -> 'b @ [> 'm]
+[%%expect{|
+Line 1, characters 27-33:
+1 | type ('a, 'b) arrow = 'a @ [< 'm] -> 'b @ [> 'm]
+                               ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* GADT constructors *)
+
+(* CR-someday mode-polymorphism:
+   [type (@ _) (_, _) g = G : ('a @ 'm -> 'b @ 'm) -> (@ 'm) ('a, 'b) g]. *)
+
+type (_, _) g = G : ('a @ [< 'm] -> 'b @ [> 'm]) -> ('a, 'b) g
+[%%expect{|
+Line 1, characters 26-32:
+1 | type (_, _) g = G : ('a @ [< 'm] -> 'b @ [> 'm]) -> ('a, 'b) g
+                              ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* It is important that the following example detects that a mode variable is escaping
+   its scope: the following should always fail *)
+module Gadt_escape = struct
+  type g = G : (string ref @ [< 'm] -> string ref @ [> 'm]) -> g
+
+  let unpack (G f) = f
+
+  let store = ref (fun (x : string ref) -> x)
+  let set (G f) = store := f
+
+  let use (G f) =
+    let h = f in
+    let local_ s = ref "on the stack" in
+    let _ = h s in
+    ()
+end
+[%%expect{|
+Line 2, characters 29-35:
+2 |   type g = G : (string ref @ [< 'm] -> string ref @ [> 'm]) -> g
+                                 ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* Constraints *)
+
+(* CR-someday mode-polymorphism:
+   [type (@ 'm) ('a, 'nonsense) t = 'a @ 'm -> 'a @ 'm
+      constraint 'nonsense = ghost -> unit @ 'm]. *)
+
+type ghost
+type ('a, 'nonsense) t = 'a @ [< 'm] -> 'a @ [> 'm]
+  constraint 'nonsense = ghost -> unit @ 'm
+[%%expect{|
+type ghost
+Line 2, characters 30-36:
+2 | type ('a, 'nonsense) t = 'a @ [< 'm] -> 'a @ [> 'm]
+                                  ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* Class types and classes. *)
+
+(* CR-someday mode-polymorphism: In order to support the following, we need to
+  add support for universal quantification of mode variables:
+  [method m : 'm. string ref @ 'm -> string ref @ 'm]
+  and check that mode variables do not escape its scope (as with GADTs)
+
+  For now we do not allow mode variables in methods *)
+class type ct = object
+  method m : string ref @ 'm -> string ref @ 'm
+end
+[%%expect{|
+Line 2, characters 26-28:
+2 |   method m : string ref @ 'm -> string ref @ 'm
+                              ^^
+Error: Mode variables are not supported in this position.
+|}]
+
+class c = object
+  method m : string ref @ [< 'm] -> string ref @ [> 'm] = fun x -> x
+end
+[%%expect{|
+Line 2, characters 26-32:
+2 |   method m : string ref @ [< 'm] -> string ref @ [> 'm] = fun x -> x
+                              ^^^^^^
+Error: Mode variables are not supported in this position.
+|}]
+
+(* Package type constraints *)
+
+(* CR-someday mode-polymorphism: This could in principle be accepted, but requires
+   that [check_package_closed] in typemod.ml to also check that modes
+   are closed, so that unpacking such a module is rejected as it would be for type
+   variables. *)
+
+module type S = sig type t end
+let f (_ : (module S with type t = string ref @ 'm -> string ref @ 'n)) = ()
+[%%expect{|
+module type S = sig type t end
+Line 2, characters 48-50:
+2 | let f (_ : (module S with type t = string ref @ 'm -> string ref @ 'n)) = ()
+                                                    ^^
+Error: Mode variables are not supported in this position.
+|}]

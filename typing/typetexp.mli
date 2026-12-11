@@ -18,6 +18,8 @@
 open Types
 open Mode
 
+type variable_universe = TypeVar | ModeVar
+
 type jkind_initialization_choice = Sort | Any
 
 type valdecl_lpoly_flag = Lpoly | Lmono
@@ -119,6 +121,7 @@ val transl_label_from_expr :
 val transl_simple_type:
         Env.t -> new_var_jkind:jkind_initialization_choice
         -> ?univars:TyVarEnv.poly_univars
+        -> ?forbid_mode_variables:bool
         -> closed:bool -> With_locality.Const.t
         -> Parsetree.core_type -> Typedtree.core_type
 val transl_simple_type_univars:
@@ -164,8 +167,8 @@ type cannot_quantify_reason
 type jkind_info
 type unbound_variable_reason
 type error =
-  | Unbound_type_variable of
-    string * string list * unbound_variable_reason option
+  | Unbound_variable of
+    variable_universe * string * string list * unbound_variable_reason option
   | No_type_wildcards of unbound_variable_reason option
   | Undefined_type_constructor of Path.t
   | Type_arity_mismatch of Longident.t * int * int
@@ -204,6 +207,9 @@ type error =
     { name : string; explicit_jkind : jkind_lr; implicit_jkind : jkind_lr }
   | Lpoly_unsupported
   | Val_poly_and_layout
+  | Unsatisfiable_mode_bound
+  | Unsatisfiable_mode_variable of string
+  | Unsupported_mode_variables
 
 module Error : sig
     type exn += private In_context of Location.t * Env.t * error

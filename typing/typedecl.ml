@@ -620,6 +620,7 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
              ~new_var_jkind
              env
              ?univars
+             ~forbid_mode_variables:true
              ~closed
              Mode.With_locality.Const.legacy
              arg
@@ -660,8 +661,8 @@ let transl_labels (type rep) ~(record_form : rep record_form) ~new_var_jkind
 let transl_types_gf ~new_var_jkind env loc univars closed cal kloc ~extension =
   let mk arg =
     let cty =
-      transl_simple_type ~new_var_jkind env ?univars ~closed
-        Mode.With_locality.Const.legacy arg.pca_type
+      transl_simple_type ~new_var_jkind env ?univars ~forbid_mode_variables:true
+        ~closed Mode.With_locality.Const.legacy arg.pca_type
     in
     let gf =
       Typemode.transl_modalities ~maturity:Stable Immutable arg.pca_modalities
@@ -732,6 +733,10 @@ let make_constructor
               (List.map (fun (v, l) -> (v, l, Env.stage env)) svars)
           in
           let univars = if closed then Some univar_list else None in
+          (* CR-someday ageorges: Mode variables here are existential. To allow
+             them, make them rigid when matching, scoped like [$a], and raise
+             [Escape] when [Ctype.update_level] would lower them out of their
+             scope. *)
           let args, targs =
             transl_constructor_arguments ~new_var_jkind:Sort ~unboxed ~extension
               env loc univars closed sargs
@@ -741,6 +746,7 @@ let make_constructor
               ~new_var_jkind:Sort
               env
               ?univars
+              ~forbid_mode_variables:true
               ~closed
               Mode.With_locality.Const.legacy
               sret_type
@@ -4649,7 +4655,9 @@ let prim_const_mode m =
   match Mode.Locality.Guts.check_const m with
   | Some Global -> Prim_global
   | Some Local -> Prim_local
-  | None -> assert false
+  | None ->
+    Misc.fatal_errorf
+      "Mode variables in primitives are not supported yet."
 
 let rec parse_native_repr_attributes env core_type ty rmode
         ~global_repr ~is_layout_poly =
