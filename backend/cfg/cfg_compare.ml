@@ -59,8 +59,8 @@ open! Int_replace_polymorphic_compare
       equations propagated to the function start and equations about an
       instruction's result that remain after removing the equations for the
       matching results of two matched instructions. In addition, at GC points
-      (calls, allocations, polls) the machtypes of all equated register pairs
-      live across the instruction must agree, since a [Val]/[Int] discrepancy
+      (calls, allocations, polls) the types of all equated register pairs live
+      across the instruction must agree, since a [Gc_root]/[Bits64] discrepancy
       there changes GC behavior. *)
 
 module DLL = Doubly_linked_list
@@ -663,22 +663,22 @@ let process_block_backward ~ppf_m eqs ~(old_block : Cfg.basic_block)
     let eqs = Array.fold_left Equations.remove_old eqs old_instr.res in
     let eqs = Array.fold_left Equations.remove_new eqs new_instr.res in
     (* At GC points (calls, allocations, polls), registers live across the
-       instruction are GC roots, so a [Val]/[Int] machtype discrepancy between
-       equated registers changes GC behavior. Elsewhere, machtypes may
+       instruction are GC roots, so a [Gc_root]/[Bits64] type discrepancy
+       between equated registers changes GC behavior. Elsewhere, types may
        legitimately differ. With outputs removed and inputs not yet added, the
        current equations are exactly the pairs live across this instruction. *)
     if is_gc_point
     then
       Equations.iter_old_to_new eqs ~f:(fun old_reg new_reg ->
-          if not (Cmm.equal_machtype_component old_reg.Reg.typ new_reg.Reg.typ)
+          if not (Reg_type.equal old_reg.Reg.typ new_reg.Reg.typ)
           then
             Format.fprintf ppf_m
-              "Register machtype mismatch at GC point old=%a(id:%a) \
-               new=%a(id:%a): %a[%a] vs %a[%a]@."
+              "Register type mismatch at GC point old=%a(id:%a) new=%a(id:%a): \
+               %a[%a] vs %a[%a]@."
               Label.format old_label InstructionId.print old_instr.id
               Label.format new_label InstructionId.print new_instr.id
-              Printreg.reg old_reg Printcmm.machtype_component old_reg.Reg.typ
-              Printreg.reg new_reg Printcmm.machtype_component new_reg.Reg.typ);
+              Printreg.reg old_reg Reg_type.print old_reg.Reg.typ Printreg.reg
+              new_reg Reg_type.print new_reg.Reg.typ);
     (* Add input equations *)
     if Array.length old_arg <> Array.length new_arg
     then (

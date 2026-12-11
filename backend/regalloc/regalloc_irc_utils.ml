@@ -169,7 +169,7 @@ let is_move_instruction : Cfg.basic Cfg.instruction -> bool =
 let all_precolored_regs = Proc.precolored_regs
 
 let k reg =
-  Regs.num_available_registers (Regs.Reg_class.of_machtype reg.Reg.typ)
+  Regs.num_available_registers (Regs.Reg_class.of_reg_type reg.Reg.typ)
 
 module Spilling_heuristics = struct
   type t =

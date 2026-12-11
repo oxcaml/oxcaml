@@ -82,12 +82,12 @@ module Substitution : sig
   (* CR gyorsh: for SSA *)
   (* (** [fresh_reg t r typ] assumes that [r] is not mapped, creates a fresh register [r'] of
    *     type [typ] and maps [r] to [r']. *)
-   * val fresh_reg : t -> Reg.t -> Cmm.machtype_component -> Reg.t *)
+   * val fresh_reg : t -> Reg.t -> Reg_type.t -> Reg.t *)
 
   (** [fresh_reg_for_pack t pack typ] assumes that none of the registers in
       [pack] are mapped, creates a fresh register [r'] of type [typ] and maps
       all registers in [pack] to [r]. *)
-  val fresh_reg_for_pack : t -> Reg.t list -> Cmm.machtype_component -> unit
+  val fresh_reg_for_pack : t -> Reg.t list -> Reg_type.t -> unit
 end = struct
   type t = Reg.t Reg.Tbl.t
 
@@ -97,22 +97,22 @@ end = struct
 
   let get_reg_opt t (reg : Reg.t) = Reg.Tbl.find_opt t reg
 
-  let fresh_reg t reg machtype_component =
+  let fresh_reg t reg typ =
     match get_reg_opt t reg with
     | None ->
-      let new_reg = Reg.create machtype_component in
+      let new_reg = Reg.create typ in
       Reg.Tbl.add t reg new_reg;
       new_reg
     | Some old_reg ->
       Misc.fatal_errorf "register %a is already mapped to %a" Printreg.reg reg
         Printreg.reg old_reg
 
-  let fresh_reg_for_pack t regs machtype_component =
+  let fresh_reg_for_pack t regs typ =
     match regs with
     | [] ->
       Misc.fatal_error "State.fresh_reg_for_group: expects a non-empty group."
     | hd :: tl ->
-      let new_reg = fresh_reg t hd machtype_component in
+      let new_reg = fresh_reg t hd typ in
       let add reg =
         match get_reg_opt t reg with
         | None -> Reg.Tbl.add t reg new_reg
@@ -531,7 +531,7 @@ end
 
    (3) Two valid ocaml blocks are disjoint, except for closure blocks.
 
-   A register points to a valid ocaml block iff [Reg.typ] is [Val].
+   A register points to a valid ocaml block iff [Reg.typ] is [Gc_root].
 
    For two different registers that point to valid ocaml blocks, one of the following
    conditions holds:
@@ -776,7 +776,7 @@ end = struct
     let equal { reg = r1; def = d1 } { reg = r2; def = d2 } =
       Reg.same r1 r2 && Option.equal Instruction.Id.equal d1 d2
 
-    let is_val t = Cmm.is_val t.reg.typ
+    let is_val t = Reg_type.equal t.reg.typ Gc_root
 
     let get_offset t1 t2 block reaching_definitions =
       (* Heuristic to identify some very simple relations of the form [t2 = t1 +
@@ -2162,18 +2162,18 @@ end = struct
         in
         List.for_all is_isomorphic tl
 
-    let vectorizable_machtypes regs1 regs2 count =
+    let vectorizable_reg_types regs1 regs2 count =
       let rec loop index =
         if index = count
         then true
         else if
-          Vectorize_utils.vectorizable_machtypes regs1.(index) regs2.(index)
+          Vectorize_utils.vectorizable_reg_types regs1.(index) regs2.(index)
         then loop (index + 1)
         else false
       in
       loop 0
 
-    let vectorizable_machtypes ~non_address_arg_count instructions =
+    let vectorizable_reg_types ~non_address_arg_count instructions =
       match instructions with
       | [] -> true
       | hd :: tl ->
@@ -2185,8 +2185,8 @@ end = struct
         let arg = Instruction.arguments hd in
         List.for_all
           (fun instr ->
-            vectorizable_machtypes res (Instruction.results instr) res_count
-            && vectorizable_machtypes arg
+            vectorizable_reg_types res (Instruction.results instr) res_count
+            && vectorizable_reg_types arg
                  (Instruction.arguments instr)
                  non_address_arg_count)
           tl
@@ -2237,7 +2237,7 @@ end = struct
           not
             (same_stack_offset instructions
             && have_isomorphic_op instructions
-            && vectorizable_machtypes instructions ~non_address_arg_count
+            && vectorizable_reg_types instructions ~non_address_arg_count
             && independent instructions deps
             && can_vectorize_memory_accesses mem_op instructions deps)
         then None
@@ -2989,15 +2989,14 @@ let augment_reg_map reg_map group =
     match pack with
     | [] -> ()
     | hd :: tl -> (
-      let packed_reg_typ = Vectorize_utils.vectorize_machtypes pack in
+      let packed_reg_typ = Vectorize_utils.vectorize_reg_types pack in
       match Substitution.get_reg_opt reg_map hd with
       | None -> Substitution.fresh_reg_for_pack reg_map pack packed_reg_typ
       | Some old_reg_for_hd ->
-        if not (Cmm.equal_machtype_component old_reg_for_hd.typ packed_reg_typ)
+        if not (Reg_type.equal old_reg_for_hd.typ packed_reg_typ)
         then
-          Misc.fatal_errorf "Expected %a but got %a for pack %a)"
-            Printcmm.machtype_component packed_reg_typ Printreg.reg
-            old_reg_for_hd Printreg.reglist pack;
+          Misc.fatal_errorf "Expected %a but got %a for pack %a)" Reg_type.print
+            packed_reg_typ Printreg.reg old_reg_for_hd Printreg.reglist pack;
         (* other registers in the pack must be mapped in the same way as
            [hd]. *)
         List.iter
@@ -3014,8 +3013,7 @@ let augment_reg_map reg_map group =
                   "augment_reg_map: %a is mapped to %a but %a is mapped to %a"
                   Printreg.reg hd Printreg.reg old_reg_for_hd Printreg.reg reg
                   Printreg.reg old_reg;
-              assert (
-                Cmm.equal_machtype_component old_reg_for_hd.typ old_reg.typ))
+              assert (Reg_type.equal old_reg_for_hd.typ old_reg.typ))
           tl)
   in
   (* only some of the args are vectorizable, but all results are vectorizable. *)

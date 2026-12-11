@@ -87,6 +87,8 @@ probe_emission.ml
 probe_emission.mli
 reg.ml
 reg.mli
+reg_type.ml
+reg_type.mli
 regs_utils.ml
 regs_utils.mli
 proc.mli

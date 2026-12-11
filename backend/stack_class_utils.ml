@@ -28,7 +28,7 @@ module type T = sig
 
   val size_in_bytes : t -> int
 
-  val of_machtype : Cmm.machtype_component -> t
+  val of_reg_type : Reg_type.t -> t
 end
 
 module type Tbl = sig

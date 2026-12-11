@@ -2661,7 +2661,6 @@ let machtype_identifier t =
     | Float32 -> 'S'
     | Addr ->
       Misc.fatal_error "[Addr] is forbidden inside arity for generic functions"
-    | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
   in
   String.of_seq (Seq.map char_of_component (Array.to_seq t))
 
@@ -4376,7 +4375,6 @@ let machtype_stored_size t =
     (fun cur c ->
       match (c : machtype_component) with
       | Addr -> Misc.fatal_error "[Addr] cannot be stored"
-      | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
       | Val | Int | Static_block | Code_pointer | Out_of_heap_data_pointer ->
         cur + 1
       | Float -> cur + ints_per_float
@@ -4394,7 +4392,6 @@ let machtype_non_scanned_size t =
     (fun cur c ->
       match (c : machtype_component) with
       | Addr -> Misc.fatal_error "[Addr] cannot be stored"
-      | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
       | Val -> cur
       | Int | Static_block | Code_pointer | Out_of_heap_data_pointer -> cur + 1
       | Float -> cur + ints_per_float
@@ -4421,7 +4418,6 @@ let value_slot_given_machtype vs =
         | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
           true
         | Val -> false
-        | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
         | Addr -> assert false)
       vs
   in
@@ -4470,7 +4466,6 @@ let read_from_closure_given_machtype t clos base_offset dbg =
         | Mask ->
           (non_scanned_pos + 1, scanned_pos), load Word_mask non_scanned_pos
         | Val -> (non_scanned_pos, scanned_pos + 1), load Word_val scanned_pos
-        | Valx2 -> Misc.fatal_error "Unexpected machtype_component Valx2"
         | Addr -> Misc.fatal_error "[Addr] cannot be read")
       (base_offset, base_offset + machtype_non_scanned_size t)
       (Array.to_list t)

@@ -28,7 +28,7 @@ let loc ?(wrap_out = fun ppf f -> f ppf) ~unknown ppf loc typ =
     wrap_out ppf (fun ppf -> fprintf ppf "%s" (Regs.register_name typ r))
   | Stack (Local s) ->
     wrap_out ppf (fun ppf ->
-        fprintf ppf "s[%s:%i]" (Stack_class.tag (Stack_class.of_machtype typ)) s)
+        fprintf ppf "s[%s:%i]" (Stack_class.tag (Stack_class.of_reg_type typ)) s)
   | Stack (Incoming s) -> wrap_out ppf (fun ppf -> fprintf ppf "par[%i]" s)
   | Stack (Outgoing s) -> wrap_out ppf (fun ppf -> fprintf ppf "arg[%i]" s)
   | Stack (Domainstate s) -> wrap_out ppf (fun ppf -> fprintf ppf "ds[%i]" s)
@@ -37,10 +37,10 @@ let reg ppf r =
   fprintf ppf "%s%s:%s"
     (if r.preassigned then "pin:" else "")
     (Reg.Name.to_string r.name)
-    (match (r.typ : Cmm.machtype_component) with
-    | Val -> "V"
-    | Addr -> "A"
-    | Int -> "I"
+    (match (r.typ : Reg_type.t) with
+    | Gc_root -> "V"
+    | Derived_heap_pointer -> "A"
+    | Bits64 -> "I"
     | Static_block -> "B"
     | Code_pointer -> "C"
     | Out_of_heap_data_pointer -> "P"
@@ -49,7 +49,7 @@ let reg ppf r =
     | Vec256 -> "Y"
     | Vec512 -> "Z"
     | Mask -> "K"
-    | Valx2 -> "VV"
+    | Gc_rootx2 -> "VV"
     | Float32 -> "S");
   fprintf ppf "/%s" (Reg.Stamp.to_string r.stamp);
   loc
@@ -105,10 +105,10 @@ let regsetaddr' ?(print_reg = reg) ppf s =
         fprintf ppf "%a" reg r)
       else fprintf ppf "@ %a" reg r;
       match r.typ with
-      | Val -> fprintf ppf "*"
-      | Addr -> fprintf ppf "!"
-      | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
-      | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2 ->
+      | Gc_root -> fprintf ppf "*"
+      | Derived_heap_pointer -> fprintf ppf "!"
+      | Bits64 | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
+      | Vec128 | Vec256 | Vec512 | Mask | Float32 | Gc_rootx2 ->
         ())
     s
 

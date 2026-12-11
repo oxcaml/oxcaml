@@ -79,9 +79,13 @@ module Tail_call_reducer : Reducer = struct
       | Indirect _ -> Array.sub args 1 (Array.length args - 1)
       | Direct _ | External _ | Probe _ -> args
     in
-    let arg_types = Array.map Value.typ real_args in
+    let arg_types =
+      Array.map (fun arg -> Reg_type.of_cmm_component (Value.typ arg)) real_args
+    in
     let _, stack_ofs_args = Proc.loc_arguments arg_types in
-    let _, stack_ofs_res = Proc.loc_results_call ret_ty in
+    let _, stack_ofs_res =
+      Proc.loc_results_call (Reg_type.of_cmm_machtype ret_ty)
+    in
     stack_ofs_args = 0 && stack_ofs_res = 0
 
   let tail_call_result_type : finished Ssa.continuation -> Cmm.machtype option =

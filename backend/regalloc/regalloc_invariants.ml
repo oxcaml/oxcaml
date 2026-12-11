@@ -145,7 +145,7 @@ let postcondition_layout : Cfg_with_layout.t -> unit =
     | Stack stack_loc -> (
       match stack_loc with
       | Local index ->
-        let stack_class = Stack_class.of_machtype reg.typ in
+        let stack_class = Stack_class.of_reg_type reg.typ in
         Stack_class.Tbl.update used_stack_slots stack_class ~f:(fun curr ->
             Int.Set.add index curr)
       | Incoming _ -> ()

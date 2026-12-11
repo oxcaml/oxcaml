@@ -121,52 +121,58 @@ module Vectorized_instruction = struct
     }
 end
 
-let vectorizable_machtypes (r1 : Reg.t) (r2 : Reg.t) =
+let vectorizable_reg_types (r1 : Reg.t) (r2 : Reg.t) =
   match r1.typ, r2.typ with
-  | Addr, _ | _, Addr ->
-    (* Register of type [Addr] can point into the middle of a heap block. It
-       must not be live across a GC as the pointer can be invalidated if the GC
-       moves the block. This information would be lost if we combined [Addr]
-       with another non-scannable type into [Vec128]. To correctly vectorize
-       [Addr], we could generalize [machtype], but for simplicity do not
-       vectorize [Addr]. *)
+  | Derived_heap_pointer, _ | _, Derived_heap_pointer ->
+    (* Register of type [Derived_heap_pointer] can point into the middle of a
+       heap block. It must not be live across a GC as the pointer can be
+       invalidated if the GC moves the block. This information would be lost if
+       we combined [Derived_heap_pointer] with another non-scannable type into
+       [Vec128]. To correctly vectorize [Derived_heap_pointer], we could
+       generalize [Reg_type.t], but for simplicity do not vectorize
+       [Derived_heap_pointer]. *)
     false
   | (Static_block | Code_pointer | Out_of_heap_data_pointer), _
   | _, (Static_block | Code_pointer | Out_of_heap_data_pointer) ->
     false
   | Mask, _ | _, Mask -> false
-  | ( (Vec128 | Vec256 | Vec512 | Valx2),
-      (Val | Int | Float | Float32 | Vec128 | Vec256 | Vec512 | Valx2) )
-  | (Val | Int | Float | Float32), (Vec128 | Vec256 | Vec512 | Valx2) ->
-    Misc.fatal_errorf "Unexpected vector machtype: %a %a" Printreg.reg r1
+  | ( (Vec128 | Vec256 | Vec512 | Gc_rootx2),
+      (Gc_root | Bits64 | Float | Float32 | Vec128 | Vec256 | Vec512 | Gc_rootx2)
+    )
+  | (Gc_root | Bits64 | Float | Float32), (Vec128 | Vec256 | Vec512 | Gc_rootx2)
+    ->
+    Misc.fatal_errorf "Unexpected vector register type: %a %a" Printreg.reg r1
       Printreg.reg r2
-  | Val, Val -> true
-  | Val, (Int | Float | Float32) | (Int | Float | Float32), Val -> false
-  | (Int | Float | Float32), (Int | Float | Float32) ->
-    (* It is safe to mix Float32, Float, and Int for the purpose of GC, because
-       they are not scannable. It may not be possible to vectorize the
+  | Gc_root, Gc_root -> true
+  | Gc_root, (Bits64 | Float | Float32) | (Bits64 | Float | Float32), Gc_root ->
+    false
+  | (Bits64 | Float | Float32), (Bits64 | Float | Float32) ->
+    (* It is safe to mix Float32, Float, and Bits64 for the purpose of GC,
+       because they are not scannable. It may not be possible to vectorize the
        operation. *)
     true
 
-let vectorize_machtypes (pack : Reg.t list) : Cmm.machtype_component =
+let vectorize_reg_types (pack : Reg.t list) : Reg_type.t =
   match pack with
   | [] -> assert false
   | hd :: tl -> (
-    let can_vectorize = List.for_all (vectorizable_machtypes hd) tl in
+    let can_vectorize = List.for_all (vectorizable_reg_types hd) tl in
     if not can_vectorize
     then
-      Misc.fatal_errorf "register pack with incompatible mach types:"
+      Misc.fatal_errorf "register pack with incompatible register types:"
         Printreg.reglist pack;
     match hd.typ, List.length pack with
-    | (Addr | Static_block | Code_pointer | Out_of_heap_data_pointer), _ ->
-      Misc.fatal_errorf "Unexpected machtype for %a" Printreg.reg hd
+    | ( ( Derived_heap_pointer | Static_block | Code_pointer
+        | Out_of_heap_data_pointer ),
+        _ ) ->
+      Misc.fatal_errorf "Unexpected register type for %a" Printreg.reg hd
     | Float, 2 | Float32, 4 -> Vec128
-    | Int, _ ->
-      (* [Int] may be used for int32, width should be correct by construction of
-         [Group]. *)
+    | Bits64, _ ->
+      (* [Bits64] may be used for int32, width should be correct by construction
+         of [Group]. *)
       Vec128
-    | Val, 2 -> Valx2
-    | (Val | Float | Float32), n ->
+    | Gc_root, 2 -> Gc_rootx2
+    | (Gc_root | Float | Float32), n ->
       Misc.fatal_errorf "Unexpected pack size %d for %a" n Printreg.reglist pack
-    | Vec128, _ | Vec256, _ | Vec512, _ | Mask, _ | Valx2, _ ->
-      Misc.fatal_errorf "Unexpected machtype for %a" Printreg.reg hd)
+    | Vec128, _ | Vec256, _ | Vec512, _ | Mask, _ | Gc_rootx2, _ ->
+      Misc.fatal_errorf "Unexpected register type for %a" Printreg.reg hd)

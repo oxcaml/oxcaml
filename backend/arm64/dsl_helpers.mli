@@ -94,8 +94,8 @@ val reg_q : Reg.t -> scalar_q
 
 val reg_v2s : Reg.t -> v2s
 
-(** Like [reg_v2s] but expects Float machtype. Used for 64-bit vector operations
-    like Zip1_f32. *)
+(** Like [reg_v2s] but expects the Float register type. Used for 64-bit vector
+    operations like Zip1_f32. *)
 val reg_v2s_of_float : Reg.t -> v2s
 
 val reg_v4s : Reg.t -> v4s

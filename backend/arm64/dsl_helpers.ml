@@ -89,19 +89,21 @@ let reg_index reg =
   | { loc = Reg phys_reg; _ } -> phys_reg_to_arch_index phys_reg
   | { loc = Stack _ | Unknown; _ } -> fatal_error "Dsl_helpers.reg_index"
 
-(* 128-bit vector types require Vec128 machtype *)
+(* 128-bit vector types require the Vec128 register type *)
 let assert_vec128 ~fname reg =
   match reg.typ with
   | Vec128 -> ()
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Float32 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Float32 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "%s: expected Vec128 register, got %a" fname Printreg.reg
       reg
 
 (* 64-bit vector register types. These are used for narrowing operations that
    produce 64-bit results from 128-bit inputs (e.g., XTN, SQXTN) or widening
    operations that take 64-bit inputs (e.g., SXTL, FCVTL). The registers have
-   Vec128 machtype because they're allocated from the 128-bit register class. *)
+   the Vec128 register type because they're allocated from the 128-bit register
+   class. *)
 let reg_v2s reg =
   assert_vec128 ~fname:"reg_v2s" reg;
   Ast.DSL.reg_v2s (reg_index reg)
@@ -114,15 +116,16 @@ let reg_v4h reg =
   assert_vec128 ~fname:"reg_v4h" reg;
   Ast.DSL.reg_v4h (reg_index reg)
 
-(* 64-bit vector register types for operations where the machtype is Float. Used
-   for 64-bit vector operations like Zip1_f32 where both inputs and output are
-   64-bit vectors represented as Float machtype. *)
+(* 64-bit vector register types for operations where the register type is Float.
+   Used for 64-bit vector operations like Zip1_f32 where both inputs and output
+   are 64-bit vectors represented as the Float register type. *)
 let reg_v2s_of_float reg =
   let index = reg_index reg in
   match reg.typ with
   | Float -> Ast.DSL.reg_v2s index
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float32 | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float32 | Vec128 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_v2s_of_float: expected Float register, got %a"
       Printreg.reg reg
 
@@ -182,9 +185,10 @@ let mem base = Ast.DSL.mem ~base
 let gp_reg_of_reg r : [`GP of [`X]] Ast.Reg.t =
   let index = reg_index r in
   match r.typ with
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer ->
     Ast.Reg.reg_x index
-  | Float | Float32 | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Float | Float32 | Vec128 | Gc_rootx2 | Vec256 | Vec512 | Mask ->
     Misc.fatal_errorf "gp_reg_of_reg: expected integer register, got %a"
       Printreg.reg r
 
@@ -237,12 +241,12 @@ let stack ~stack_offset ~contains_calls ~num_stack_slots (r : Reg.t) =
   (* Scale is the access size in bytes, determined by the register type *)
   let scale =
     match r.typ with
-    | Val | Int | Addr | Float | Static_block | Code_pointer
-    | Out_of_heap_data_pointer ->
+    | Gc_root | Bits64 | Derived_heap_pointer | Float | Static_block
+    | Code_pointer | Out_of_heap_data_pointer ->
       8
     | Float32 -> 4
     | Vec128 -> 16
-    | Valx2 | Vec256 | Vec512 | Mask ->
+    | Gc_rootx2 | Vec256 | Vec512 | Mask ->
       Misc.fatal_errorf "Dsl_helpers.stack: unsupported register type %a"
         Printreg.reg r
   in
@@ -256,7 +260,7 @@ let stack ~stack_offset ~contains_calls ~num_stack_slots (r : Reg.t) =
            validated)
     | None -> Stack_large_offset_domainstate { bytes = offset })
   | Stack ((Local _ | Incoming _ | Outgoing _) as s) -> (
-    let ofs = slot_offset s (Stack_class.of_machtype r.typ) in
+    let ofs = slot_offset s (Stack_class.of_reg_type r.typ) in
     match Ast.DSL.Validated_mem_offset.create ~scale ~offset:ofs with
     | Some validated ->
       Stack_operand
@@ -269,11 +273,12 @@ let stack ~stack_offset ~contains_calls ~num_stack_slots (r : Reg.t) =
 let reg_x reg =
   let index = reg_index reg in
   match reg.typ with
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer ->
     if index = 31
     then Misc.fatal_error "reg_x: register SP not valid here"
     else Ast.DSL.reg_op (Ast.Reg.reg_x index)
-  | Float | Float32 | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Float | Float32 | Vec128 | Gc_rootx2 | Vec256 | Vec512 | Mask ->
     Misc.fatal_errorf "reg_x: expected integer register, got %a" Printreg.reg
       reg
 
@@ -283,11 +288,12 @@ let gp_x_dwarf_encoding (op : gp_x) : int =
 let reg_w reg =
   let index = reg_index reg in
   match reg.typ with
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer ->
     if index = 31
     then Misc.fatal_error "reg_w: register SP not valid here"
     else Ast.DSL.reg_op (Ast.Reg.reg_w index)
-  | Float | Float32 | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Float | Float32 | Vec128 | Gc_rootx2 | Vec256 | Vec512 | Mask ->
     Misc.fatal_errorf "reg_w: expected integer register, got %a" Printreg.reg
       reg
 
@@ -295,16 +301,18 @@ let reg_d reg =
   let index = reg_index reg in
   match reg.typ with
   | Float -> Ast.DSL.reg_op (Ast.Reg.reg_d index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float32 | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float32 | Vec128 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_d: expected Float register, got %a" Printreg.reg reg
 
 let reg_s reg =
   let index = reg_index reg in
   match reg.typ with
   | Float32 -> Ast.DSL.reg_op (Ast.Reg.reg_s index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Vec128 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_s: expected Float32 register, got %a" Printreg.reg
       reg
 
@@ -314,8 +322,9 @@ let reg_s_of_float reg =
   let index = reg_index reg in
   match reg.typ with
   | Float -> Ast.DSL.reg_op (Ast.Reg.reg_s index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float32 | Vec128 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float32 | Vec128 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_s_of_float: expected Float register, got %a"
       Printreg.reg reg
 
@@ -325,8 +334,9 @@ let reg_d_of_vec128 reg =
   let index = reg_index reg in
   match reg.typ with
   | Vec128 -> Ast.DSL.reg_op (Ast.Reg.reg_d index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Float32 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Float32 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_d_of_vec128: expected Vec128 register, got %a"
       Printreg.reg reg
 
@@ -336,8 +346,9 @@ let reg_s_of_vec128 reg =
   let index = reg_index reg in
   match reg.typ with
   | Vec128 -> Ast.DSL.reg_op (Ast.Reg.reg_s index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Float32 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Float32 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_s_of_vec128: expected Vec128 register, got %a"
       Printreg.reg reg
 
@@ -345,16 +356,18 @@ let reg_q reg =
   let index = reg_index reg in
   match reg.typ with
   | Vec128 -> Ast.DSL.reg_op (Ast.Reg.reg_q index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Float32 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Float32 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_q: expected Vec128 register, got %a" Printreg.reg reg
 
 let reg_v2d_operand reg =
   let index = reg_index reg in
   match reg.typ with
   | Vec128 -> Ast.DSL.reg_op (Ast.Reg.reg_v2d index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Float32 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Float32 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_v2d_operand: expected Vec128 register, got %a"
       Printreg.reg reg
 
@@ -362,8 +375,9 @@ let reg_v16b_operand reg =
   let index = reg_index reg in
   match reg.typ with
   | Vec128 -> Ast.DSL.reg_op (Ast.Reg.reg_v16b index)
-  | Val | Int | Addr | Static_block | Code_pointer | Out_of_heap_data_pointer
-  | Float | Float32 | Valx2 | Vec256 | Vec512 | Mask ->
+  | Gc_root | Bits64 | Derived_heap_pointer | Static_block | Code_pointer
+  | Out_of_heap_data_pointer | Float | Float32 | Gc_rootx2 | Vec256 | Vec512
+  | Mask ->
     Misc.fatal_errorf "reg_v16b_operand: expected Vec128 register, got %a"
       Printreg.reg reg
 
@@ -390,8 +404,9 @@ let reg_fp_operand_3 r1 r2 r3 =
       ( Ast.DSL.reg_op (Ast.Reg.reg_d index1),
         Ast.DSL.reg_op (Ast.Reg.reg_d index2),
         Ast.DSL.reg_op (Ast.Reg.reg_d index3) )
-  | ( ( Float32 | Float | Val | Int | Addr | Static_block | Code_pointer
-      | Out_of_heap_data_pointer | Vec128 | Valx2 | Vec256 | Vec512 | Mask ),
+  | ( ( Float32 | Float | Gc_root | Bits64 | Derived_heap_pointer | Static_block
+      | Code_pointer | Out_of_heap_data_pointer | Vec128 | Gc_rootx2 | Vec256
+      | Vec512 | Mask ),
       _,
       _ ) ->
     Misc.fatal_errorf
@@ -431,8 +446,9 @@ let reg_fp_operand_4 r1 r2 r3 r4 : scalar_fp_regs_4 =
         Ast.DSL.reg_op (Ast.Reg.reg_d index2),
         Ast.DSL.reg_op (Ast.Reg.reg_d index3),
         Ast.DSL.reg_op (Ast.Reg.reg_d index4) )
-  | ( ( Float32 | Float | Val | Int | Addr | Static_block | Code_pointer
-      | Out_of_heap_data_pointer | Vec128 | Valx2 | Vec256 | Vec512 | Mask ),
+  | ( ( Float32 | Float | Gc_root | Bits64 | Derived_heap_pointer | Static_block
+      | Code_pointer | Out_of_heap_data_pointer | Vec128 | Gc_rootx2 | Vec256
+      | Vec512 | Mask ),
       _,
       _,
       _ ) ->

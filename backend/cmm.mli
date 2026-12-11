@@ -30,7 +30,6 @@ type machtype_component = Cmx_format.machtype_component =
   | Vec512
   | Mask
   | Float32
-  | Valx2
 
 (*=- [Val] denotes a valid OCaml value: either a pointer to the beginning
      of a heap block, an infix pointer if it is preceded by the correct
@@ -46,10 +45,10 @@ type machtype_component = Cmx_format.machtype_component =
      be scanned by the GC (and will not be in the GC roots table).
    - [Float] is for unboxed floating-point numbers.
 
-The purpose of these types is twofold.  First, they guide register
-allocation: type [Float] goes in FP registers, the other types go
-into integer registers.  Second, they determine how local variables are
-tracked by the GC:
+The purpose of these types is twofold.  First, instruction selection
+derives from them the types of the registers it creates (see [Reg_type]),
+which guide register allocation.  Second, they determine how local
+variables are tracked by the GC:
    - Variables of type [Val] are GC roots.  If they are pointers, the
      GC will not deallocate the addressed heap block, and will update
      the local variable if the heap block moves.
@@ -763,12 +762,6 @@ val equal_memory_chunk : memory_chunk -> memory_chunk -> bool
 val equal_integer_comparison : integer_comparison -> integer_comparison -> bool
 
 val caml_flambda2_invalid : string
-
-val is_val : machtype_component -> bool
-
-val is_int : machtype_component -> bool
-
-val is_addr : machtype_component -> bool
 
 val is_exn_handler : ccatch_flag -> bool
 

@@ -48,13 +48,13 @@ let macosx = String.equal Config.system "macosx"
 
 (* Scratch registers of the emitter, which the register allocator does not
    use. *)
-let reg_tmp1 = Proc.phys_reg Int X16
+let reg_tmp1 = Proc.phys_reg Bits64 X16
 
 let reg_x_tmp1 = H.reg_x reg_tmp1
 
 (* Callee-saved register that holds the original stack pointer during the call,
    as for external calls that do not allocate. *)
-let reg_saved_sp = Proc.phys_reg Int X19
+let reg_saved_sp = Proc.phys_reg Bits64 X19
 
 let reg_x_saved_sp = H.reg_x reg_saved_sp
 
@@ -100,7 +100,7 @@ let emit_call t ~live ~move ~index =
       O.optional_none;
   A.ins_mov_to_sp ~src:reg_x_tmp1;
   List.iter (fun (r, slot) -> move r slot) saved;
-  let reg_x0 = H.reg_x (Proc.phys_reg Int X0) in
+  let reg_x0 = H.reg_x (Proc.phys_reg Bits64 X0) in
   A.ins2 ADRP reg_x0
     (O.symbol (Ast.Symbol.create_label (Needs_reloc PAGE) guard));
   A.ins4 ADD_immediate reg_x0 reg_x0
@@ -128,8 +128,8 @@ let emit_constructor_body ~start ~stop ~init =
       (O.symbol (Ast.Symbol.create_symbol (Needs_reloc PAGE_OFF) sym))
       O.optional_none
   in
-  load_address (H.reg_x (Proc.phys_reg Int X0)) start;
-  load_address (H.reg_x (Proc.phys_reg Int X1)) stop;
+  load_address (H.reg_x (Proc.phys_reg Bits64 X0)) start;
+  load_address (H.reg_x (Proc.phys_reg Bits64 X1)) stop;
   A.ins1 BL (O.symbol (Ast.Symbol.create_symbol (Needs_reloc CALL26) init));
   A.ins3 (LDP X) reg_x_tmp1 O.lr (O.mem_post_pair ~base:R.sp ~offset:16);
   D.cfi_restore_state ();

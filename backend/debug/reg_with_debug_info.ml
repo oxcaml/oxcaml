@@ -135,8 +135,8 @@ let location t = t.reg.loc
 
 let holds_pointer t =
   match t.reg.typ with
-  | Addr | Val | Valx2 -> true
-  | Int | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
+  | Derived_heap_pointer | Gc_root | Gc_rootx2 -> true
+  | Bits64 | Static_block | Code_pointer | Out_of_heap_data_pointer | Float
   | Float32 | Vec128 | Vec256 | Vec512 | Mask ->
     false
 

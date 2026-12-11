@@ -356,7 +356,7 @@ let instr_cfg_with_layout :
         (* The arguments of a call are moved into their calling-convention
            locations at the end of the block body, immediately before the
            terminator. Those locations are not GC roots (the physical registers
-           are typed [Int], and arguments passed in the domain state's
+           are typed [Bits64], and arguments passed in the domain state's
            extra_params area cannot be described in a frame descriptor), so a
            poll must not be placed between the moves and the call. For such
            terminators, the poll is inserted in a new block on the back edge,

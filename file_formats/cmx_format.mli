@@ -34,7 +34,7 @@ open Misc
 (* Declare machtype here to avoid depending on [Cmm]. *)
 type machtype_component =
   Val | Addr | Int | Static_block | Code_pointer | Out_of_heap_data_pointer |
-  Float | Vec128 | Vec256 | Vec512 | Mask | Float32 | Valx2
+  Float | Vec128 | Vec256 | Vec512 | Mask | Float32
 
 type machtype = machtype_component array
 

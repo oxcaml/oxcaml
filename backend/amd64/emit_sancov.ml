@@ -61,7 +61,7 @@ let emit_gate ~res =
 let emit_call t ~live ~move ~emit_call ~index =
   let guard = Common.guard_of_index t index in
   (* The frame is 16-byte aligned, and so is every vector slot, since [move]
-     uses aligned moves for [Vec128] and [Valx2] stack slots. *)
+     uses aligned moves for [Vec128] and [Gc_rootx2] stack slots. *)
   let saved, frame_size = Common.registers_to_save ~live in
   I.push r13;
   D.cfi_adjust_cfa_offset ~bytes:8;
