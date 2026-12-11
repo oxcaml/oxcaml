@@ -203,47 +203,6 @@ let test_downgrade_of_other_names ~adds =
         all_counts)
     adds
 
-(* More occurrences than can be counted precisely *)
-let test_many_occurrences var =
-  let check_mode mode =
-    let t =
-      repeat 25 (fun t -> NO.union t t) (NO.singleton_variable var mode)
-    in
-    let check_still_at_mode what t =
-      checkf
-        (NO.count_variable t var = num_occurrences 2
-        && Name_mode.Or_absent.equal
-             (NO.greatest_name_mode_var t var)
-             (Name_mode.Or_absent.present mode))
-        "many occurrences at %a: %s" Name_mode.print mode what
-    in
-    check_still_at_mode "union" t;
-    check_still_at_mode "add_variable" (NO.add_variable t var mode);
-    check_still_at_mode "increase_counts" (NO.increase_counts t);
-    List.iter
-      (fun max_mode ->
-        let t =
-          NO.downgrade_occurrences_at_strictly_greater_name_mode
-            (NO.add_variable t var Name_mode.normal)
-            max_mode
-        in
-        checkf
-          (Name_mode.Or_absent.equal
-             (NO.greatest_name_mode_var t var)
-             (Name_mode.Or_absent.present max_mode)
-          || Name_mode.is_normal max_mode)
-          "many occurrences at %a: downgrade to %a" Name_mode.print mode
-          Name_mode.print max_mode)
-      modes
-  in
-  List.iter
-    (fun mode ->
-      try check_mode mode
-      with exn ->
-        checkf false "many occurrences at %a: %s" Name_mode.print mode
-          (Printexc.to_string exn))
-    modes
-
 let test_continuations k1 k2 =
   let t =
     NO.union
@@ -332,7 +291,6 @@ let () =
         ("code ID", fun t mode -> NO.add_code_id t code_id mode);
         ( "newer version of code ID",
           fun t mode -> NO.add_newer_version_of_code_id t code_id mode ) ];
-  test_many_occurrences var1;
   test_continuations k1 k2;
   test_code_ids code_id;
   test_domains var1 var2;

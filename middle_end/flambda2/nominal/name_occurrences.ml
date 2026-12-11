@@ -95,8 +95,8 @@ end = struct
     (* CR mshinwell: Provide 32-bit implementation? Probably not worth it now I
        suppose. *)
 
-    (* Each of the three counts occupies 20 bits. Larger counts saturate. At
-       least one of the counts is always non-zero. *)
+    (* Each of the three counts occupies 20 bits. At least one of them is always
+       non-zero. *)
     type t = int
 
     let num_occurrences_normal t = t land 0xfffff
@@ -108,13 +108,18 @@ end = struct
 
     let num_occurrences_phantom t = (t land (0xfffff lsl 40)) lsr 40
 
-    let saturate num = if num > 0xfffff then 0xfffff else num
+    let check_count num =
+      if num < 0 || num > 0xfffff
+      then
+        Misc.fatal_errorf "Number of occurrences of a name is out of range: %d"
+          num;
+      num
 
-    let encode_normal_occurrences num = saturate num
+    let encode_normal_occurrences num = check_count num
 
-    let encode_in_types_occurrences num = saturate num lsl 20
+    let encode_in_types_occurrences num = check_count num lsl 20
 
-    let encode_phantom_occurrences num = saturate num lsl 40
+    let encode_phantom_occurrences num = check_count num lsl 40
 
     let without_normal_occurrences num = num land lnot 0xfffff
 
