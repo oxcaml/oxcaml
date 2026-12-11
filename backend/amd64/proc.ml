@@ -910,7 +910,7 @@ let operation_supported = function
   | Ccsel _
   | Cbswap _
   | Cclz | Cctz
-  | Ccmpi _ | Caddv | Cadda | Cadd_pointer
+  | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Caddv | Cadda | Cadd_pointer
   | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
   | Ccmpf _
   | Craise _

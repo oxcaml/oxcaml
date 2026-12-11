@@ -311,6 +311,9 @@ let operation d = function
   | Cctz -> "ctz"
   | Cpopcnt -> "popcnt"
   | Ccmpi c -> integer_comparison c
+  | Ccmpv CVeq -> "==v"
+  | Ccmpv CVneq -> "!=v"
+  | Cget_tag_bit -> "get_tag_bit"
   | Caddv -> "+v"
   | Cadda -> "+a"
   | Cadd_pointer -> "+p"
