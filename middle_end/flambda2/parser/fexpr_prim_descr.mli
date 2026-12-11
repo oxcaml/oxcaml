@@ -287,10 +287,10 @@ module Describe : sig
   (** Raw value *)
   val string : string Fexpr.located param_cons
 
-  (** Parsed as integer. Fails if the string is not one. *)
+  (** Parsed as integer. Not matched if the string is not one. *)
   val int : int param_cons
 
-  (** Parsed as boolean. Fails if the string is not one. *)
+  (** Parsed as boolean. Not matched if the string is not one. *)
   val bool : bool param_cons
 
   (** Same as {!val:string}. With some tweaks to the parser, we could call

@@ -17,12 +17,28 @@ let code loopify(never) size(21) newer_version_of(tagged_ints_0_1)
         : imm tagged =
   let template = %array.tagged_int.my_alloc_region (n, n) in
   let a =
-    %duplicate_array.tagged_int.[immut].[mut].my_alloc_region (template)
+    %duplicate_array.kind[tagged_int].[immut].[mut].my_alloc_region
+      (template)
   in
   let set = %array_set.tagged_int (a, 0, x) in
   let get = %array_load.tagged_int.mut (a, 1) in
   goto ret (get)
 in
 let $tagged_ints_1 = closure tagged_ints_0_1_1 @tagged_ints &toplevel in
-let $. = Block 0 ($values_1, $tagged_ints_1) in
+let code ignorable_0_1 deleted in
+let code loopify(never) size(21) newer_version_of(ignorable_0_1)
+      ignorable_0_1_1 (n : imm tagged, x : gc_ignorable?)
+        my_closure &my_alloc_region my_depth
+        : gc_ignorable? =
+  let template = %array.tagged_int.my_alloc_region (n, n) in
+  let a =
+    %duplicate_array.kind[`tagged_int|null|ooh_block`].[immut].[mut].my_alloc_region
+      (template)
+  in
+  let set = %array_set.`tagged_int|null|ooh_block` (a, 0, x) in
+  let get = %array_load.`tagged_int|null|ooh_block`.mut (a, 1) in
+  goto ret (get)
+in
+let $ignorable_1 = closure ignorable_0_1_1 @ignorable &toplevel in
+let $. = Block 0 ($values_1, $tagged_ints_1, $ignorable_1) in
 goto ret ($.)

@@ -93,6 +93,30 @@ let $first_const_0 = Block 0 () in
    let load_vec = %array_load.tagged_int.load[`vec128`].mut (a, i) in
    goto ret (Parraysetu)
  in
+ let code size(3)
+       classes_5
+         (a : val array,
+          b : tagged_int array,
+          c : `tagged_int|null|ooh_block` array,
+          d : `null` array,
+          e : bottom array,
+          f : any array,
+          i : imm tagged)
+         my_closure &heap_block my_depth
+         : `tagged_int|null` array? =
+   let next_depth = rec_info (succ my_depth) in
+   let copy = %duplicate_array.[immut].[mut].heap_block (a) in
+   let copy_int =
+     %duplicate_array.kind[tagged_int].[immut].[mut].heap_block (b)
+   in
+   let copy_ignorable =
+     %duplicate_array.kind[`tagged_int|null|ooh_block`].[immut].[mut].heap_block
+       (c)
+   in
+   let read = %read_offset.kind[value_array[tagged_int]] (b, i) in
+   let read_any = %read_offset.kind[value_array] (b, i) in
+   goto ret (copy_int)
+ in
  let get_pair = closure get_pair_0 @get_pair &toplevel in
  let set_pair = closure set_pair_1 @set_pair &toplevel in
  let set_pair_local = closure set_pair_local_2 @set_pair_local &toplevel in

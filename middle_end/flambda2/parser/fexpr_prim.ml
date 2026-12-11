@@ -114,11 +114,7 @@ let block_access_field_kind =
            ["imm", Immediate; "gc_ignorable", Gc_ignorable_value])
 
 (* A class is written as [Scannable.Class.print] prints it. *)
-let scannable_class_flag =
-  D.constructor_flag
-    (List.map
-       (fun cls -> Format.asprintf "%a" Scannable.Class.print cls, cls)
-       Scannable.Class.all)
+let scannable_class_flag = D.constructor_flag Fexpr.scannable_classes_by_name
 
 (* The class of all values is left out. *)
 let scannable_class = D.default ~def:Lambda.any_value_class scannable_class_flag
@@ -423,13 +419,15 @@ let lazy_tag =
     default ~def:Lambda.Lazy_tag
     @@ constructor_flag ["forward", Lambda.Forward_tag])
 
+(* The kind has a label, so that an alloc region with the name of a class or of
+   a naked number is not read as the kind. *)
 let duplicate_array_kind =
   let open D in
   let open P.Duplicate_array_kind in
-  default ~def:Values @@ patterns
+  default ~def:(Values Lambda.any_value_class)
+  @@ labeled "kind" @@ patterns
   @@
-  let| tagged_int = flag_case "tagged_int" Tagged_ints in
-  let| values = flag_case "values" Values in
+  let| values = scannable_class_flag, fun _ cls -> Values cls in
   let| float =
     ( labeled "float" (option target_ocaml_int),
       fun _ length -> Naked_floats { length } )
@@ -479,8 +477,7 @@ let duplicate_array_kind =
       fun _ length -> Naked_masks { length } )
   in
   return_either (function
-    | Tagged_ints -> tagged_int ()
-    | Values -> values ()
+    | Values cls -> values cls
     | Naked_floats { length } -> float length
     | Naked_float32s { length } -> float32 length
     | Naked_ints { length } -> int length
@@ -588,8 +585,10 @@ let kind_with_subkind =
         let| boxed_vec256 = flag_case "boxed_vec256" (Block Boxed_vec256) in
         let| boxed_vec512 = flag_case "boxed_vec512" (Block Boxed_vec512) in
         let| boxed_mask = flag_case "boxed_mask" (Block Boxed_mask) in
-        let| value_array = flag_case "value_array" (Block Value_array) in
-        let| imm_array = flag_case "imm_array" (Block Immediate_array) in
+        let| value_array =
+          ( labeled "value_array" scannable_class,
+            fun _ cls -> Block (Value_array cls) )
+        in
         let| float_array = flag_case "float_array" (Block Float_array) in
         let| generic_array = flag_case "generic_array" (Block Generic_array) in
         let| untagged_int_array =
@@ -668,8 +667,7 @@ let kind_with_subkind =
           | Block Boxed_vec512 -> boxed_vec512 ()
           | Block Boxed_mask -> boxed_mask ()
           | Block Float_array -> float_array ()
-          | Block Immediate_array -> imm_array ()
-          | Block Value_array -> value_array ()
+          | Block (Value_array cls) -> value_array cls
           | Block Generic_array -> generic_array ()
           | Block Unboxed_float32_array -> unboxed_float32_array ()
           | Block Untagged_int_array -> untagged_int_array ()

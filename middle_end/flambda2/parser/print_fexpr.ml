@@ -223,8 +223,14 @@ let rec subkind ppf (k : subkind) =
   | Tagged_immediate -> str "imm tagged"
   | Gc_ignorable -> str "gc_ignorable"
   | Float_array -> str "float array"
-  | Immediate_array -> str "imm array"
-  | Value_array -> str "val array"
+  | Value_array cls ->
+    (* The class of the elements is written as [Scannable.Class.print] prints
+       it, and that of all values as [val]. *)
+    if Scannable.Class.equal cls Lambda.any_value_class
+    then str "val array"
+    else
+      Format.fprintf ppf "%a array" ident
+        (Format.asprintf "%a" Scannable.Class.print cls)
   | Generic_array -> str "any array"
   | Untagged_int_array -> str "int array"
   | Untagged_int8_array -> str "int8 array"

@@ -181,8 +181,7 @@ end
 
 module Duplicate_array_kind : sig
   type t =
-    | Tagged_ints
-    | Values
+    | Values of Scannable.Class.t
     | Naked_floats of { length : Target_ocaml_int.t option }
     | Naked_float32s of { length : Target_ocaml_int.t option }
     | Naked_ints of { length : Target_ocaml_int.t option }
@@ -201,7 +200,8 @@ module Duplicate_array_kind : sig
   val compare : t -> t -> int
 
   (** The kind of the elements that the copy may hold. An array of [Values] may
-      be given any value, whatever the array that it is a copy of holds. *)
+      be given any value of the class, whatever the array that it is a copy of
+      holds. *)
   val element_kind : t -> Flambda_kind.With_subkind.t
 end
 

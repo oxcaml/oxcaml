@@ -234,8 +234,8 @@ module With_subkind : sig
               that has no block has [No_blocks], which [variant] builds. *)
       | Float_block of { num_fields : int }
       | Float_array
-      | Immediate_array
-      | Value_array
+      | Value_array of Scannable.Class.t
+          (** An array of values, all of this class. *)
       | Generic_array
       | Unboxed_float32_array
       | Untagged_int_array
@@ -305,6 +305,11 @@ module With_subkind : sig
   (** A value with no known shape. *)
   val of_scannable_class : Scannable.Class.t -> t
 
+  (** Whether [scannable_class t] is the class that no value is in. A kind of
+      another class may also have no value: a block with a field that no value
+      is of, for one. *)
+  val has_empty_scannable_class : t -> bool
+
   (** The class of a value, forgetting any shape. *)
   val scannable_class : t -> Scannable.Class.t
 
@@ -369,8 +374,7 @@ module With_subkind : sig
 
   val float_array : t
 
-  val immediate_array : t
-
+  (** An array of any values. *)
   val value_array : t
 
   val generic_array : t
