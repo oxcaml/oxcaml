@@ -117,9 +117,9 @@ module Separability = struct
 
   let print ppf t = Fmt.fprintf ppf "%s" (to_string t)
 
-  let upper_bound_if_is_always_gc_ignorable () =
+  let upper_bound_if_is_always_immediate () =
     (* We check that we're compiling to (64-bit) native code before counting
-        Non_pointer64 types as gc_ignorable, because bytecode is intended to be
+        Non_pointer64 types as immediate, because bytecode is intended to be
         platform independent. *)
     if Clflags.target_is_native () && Sys.word_size = 64
     then Non_pointer64

@@ -77,6 +77,7 @@ let rec ignorable_product_element_kinds kinds =
 
 and ignorable_product_element_kind = function
   | Pint_ignorable -> "int"
+  | Paddr_ignorable -> "gcignorableaddr"
   | Punboxedfloat_ignorable f -> unboxed_float f
   | Punboxedvector_ignorable v -> unboxed_vector v
   | Punboxedoruntaggedint_ignorable i -> unboxed_integer i
@@ -226,6 +227,7 @@ let rec raw_value_kind ppf rk =
   match rk with
   | Pgenval -> fprintf ppf "value"
   | Pintval -> fprintf ppf "int"
+  | Pgcignorableval -> fprintf ppf "gcignorable"
   | Pboxedfloatval bf -> fprintf ppf "%s" (boxed_float bf)
   | Parrayval elt_kind -> fprintf ppf "%sarray" (array_kind elt_kind)
   | Pboxedintval bi -> fprintf ppf "%s" (boxed_integer bi)
@@ -284,6 +286,7 @@ let return_kind ppf (mode, kind) =
     | Pgenval when is_not_alloc_stack mode -> ()
     | Pgenval -> fprintf ppf ": %s@ " smode
     | Pintval -> fprintf ppf ": int@ "
+    | Pgcignorableval -> fprintf ppf ": gcignorable%s@ " or_null_suffix
     | Pboxedfloatval bf ->
       fprintf ppf ": %s%s%s@ " smode (boxed_float bf) or_null_suffix
     | Parrayval elt_kind ->
@@ -469,6 +472,7 @@ let primitive ppf = function
       let instr =
         match ptr, sem with
         | Immediate, _ -> "field_int"
+        | Gc_ignorable, _ -> "field_gcignorable"
         | Pointer, Reads_vary -> "field_mut"
         | Pointer, Reads_agree -> "field_imm"
       in
@@ -479,6 +483,7 @@ let primitive ppf = function
       let instr =
         match ptr with
         | Pointer -> "ptr"
+        | Gc_ignorable -> "gcignorable"
         | Immediate -> "imm"
       in
       let init =
@@ -493,6 +498,7 @@ let primitive ppf = function
       let instr =
         match ptr with
         | Pointer -> "ptr"
+        | Gc_ignorable -> "gcignorable"
         | Immediate -> "imm"
       in
       let init =
@@ -888,6 +894,7 @@ let primitive ppf = function
   | Patomic_load_field {immediate_or_pointer} ->
       (match immediate_or_pointer with
         | Immediate -> fprintf ppf "atomic_load_field_imm"
+        | Gc_ignorable -> fprintf ppf "atomic_load_field_gcignorable"
         | Pointer -> fprintf ppf "atomic_load_field_ptr")
   | Patomic_load_mixed_field { index ; shape } ->
       fprintf ppf "atomic_load_mixed_field %a %a"
@@ -896,6 +903,8 @@ let primitive ppf = function
   | Patomic_set_field {immediate_or_pointer; mode} ->
       (match immediate_or_pointer with
         | Immediate -> fprintf ppf "atomic_set_field_imm%s" (modify_mode mode)
+        | Gc_ignorable ->
+          fprintf ppf "atomic_set_field_gcignorable%s" (modify_mode mode)
         | Pointer -> fprintf ppf "atomic_set_field_ptr%s" (modify_mode mode))
   | Patomic_set_mixed_field { index ; shape ; mode } ->
       fprintf ppf "atomic_set_mixed_field%s %a %a"
@@ -906,18 +915,26 @@ let primitive ppf = function
       (match immediate_or_pointer with
         | Immediate ->
           fprintf ppf "atomic_exchange_field_imm%s" (modify_mode mode)
+        | Gc_ignorable ->
+          fprintf ppf "atomic_exchange_field_gcignorable%s" (modify_mode mode)
         | Pointer ->
           fprintf ppf "atomic_exchange_field_ptr%s" (modify_mode mode))
   | Patomic_compare_exchange_field {immediate_or_pointer; mode} ->
       (match immediate_or_pointer with
         | Immediate ->
           fprintf ppf "atomic_compare_exchange_field_imm%s" (modify_mode mode)
+        | Gc_ignorable ->
+          fprintf ppf "atomic_compare_exchange_field_gcignorable%s"
+            (modify_mode mode)
         | Pointer ->
           fprintf ppf "atomic_compare_exchange_field_ptr%s" (modify_mode mode))
   | Patomic_compare_set_field {immediate_or_pointer; mode} ->
       (match immediate_or_pointer with
         | Immediate ->
           fprintf ppf "atomic_compare_set_field_imm%s" (modify_mode mode)
+        | Gc_ignorable ->
+          fprintf ppf "atomic_compare_set_field_gcignorable%s"
+            (modify_mode mode)
         | Pointer ->
           fprintf ppf "atomic_compare_set_field_ptr%s" (modify_mode mode))
   | Patomic_fetch_add_field -> fprintf ppf "atomic_fetch_add_field"
@@ -1151,24 +1168,29 @@ let name_of_primitive = function
   | Patomic_load_field {immediate_or_pointer} ->
       (match immediate_or_pointer with
         | Immediate -> "atomic_load_field_imm"
+        | Gc_ignorable -> "atomic_load_field_gcignorable"
         | Pointer -> "atomic_load_field_ptr")
   | Patomic_load_mixed_field _ -> "atomic_load_mixed_field"
   | Patomic_set_field {immediate_or_pointer; _} ->
       (match immediate_or_pointer with
         | Immediate -> "atomic_set_field_imm"
+        | Gc_ignorable -> "atomic_set_field_gcignorable"
         | Pointer -> "atomic_set_field_ptr")
   | Patomic_set_mixed_field _ -> "atomic_set_mixed_field"
   | Patomic_exchange_field {immediate_or_pointer; _} ->
       (match immediate_or_pointer with
         | Immediate -> "atomic_exchange_field_imm"
+        | Gc_ignorable -> "atomic_exchange_field_gcignorable"
         | Pointer -> "atomic_exchange_field_ptr")
   | Patomic_compare_exchange_field {immediate_or_pointer; _} ->
       (match immediate_or_pointer with
         | Immediate -> "atomic_compare_exchange_field_imm"
+        | Gc_ignorable -> "atomic_compare_exchange_field_gcignorable"
         | Pointer -> "atomic_compare_exchange_field_ptr")
   | Patomic_compare_set_field {immediate_or_pointer; _} ->
       (match immediate_or_pointer with
         | Immediate -> "atomic_compare_set_field_imm"
+        | Gc_ignorable -> "atomic_compare_set_field_gcignorable"
         | Pointer -> "atomic_compare_set_field_ptr")
   | Patomic_fetch_add_field -> "Patomic_fetch_add_field"
   | Patomic_add_field -> "Patomic_add_field"

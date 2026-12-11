@@ -602,6 +602,7 @@ module With_subkind = struct
       | Boxed_vec512
       | Boxed_mask
       | Tagged_immediate
+      | Gc_ignorable
       | Variant of
           { consts : Target_ocaml_int.Set.t;
             non_consts : constructor_shape Tag.Scannable.Map.t
@@ -653,6 +654,7 @@ module With_subkind = struct
       | Boxed_vec512, Boxed_vec512
       | Boxed_mask, Boxed_mask
       | Tagged_immediate, Tagged_immediate
+      | Gc_ignorable, Gc_ignorable
       | Float_array, Float_array
       | Immediate_array, Immediate_array
       | Value_array, Value_array
@@ -713,9 +715,12 @@ module With_subkind = struct
       | ( ( Variant _ | Float_block _ | Float_array | Immediate_array
           | Value_array | Generic_array | Boxed_float | Boxed_float32
           | Boxed_int32 | Boxed_int64 | Boxed_nativeint | Boxed_vec128
-          | Boxed_vec256 | Boxed_vec512 | Boxed_mask | Tagged_immediate ),
+          | Boxed_vec256 | Boxed_vec512 | Boxed_mask | Tagged_immediate
+          | Gc_ignorable ),
           Anything ) ->
         true
+      (* Immediates are never scanned by the GC: *)
+      | Tagged_immediate, Gc_ignorable -> true
       (* All specialised (boxed) array kinds may be used at kind
          [Generic_array], and [Immediate_array] may be used at kind
          [Value_array]: *)
@@ -725,13 +730,13 @@ module With_subkind = struct
       (* All other combinations are incompatible: *)
       | ( ( Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
           | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-          | Boxed_mask | Tagged_immediate | Variant _ | Float_block _
-          | Float_array | Immediate_array | Value_array | Generic_array
-          | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-          | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-          | Unboxed_nativeint_array | Unboxed_product_array
-          | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
-          | Unboxed_mask_array ),
+          | Boxed_mask | Tagged_immediate | Gc_ignorable | Variant _
+          | Float_block _ | Float_array | Immediate_array | Value_array
+          | Generic_array | Unboxed_float32_array | Untagged_int_array
+          | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+          | Unboxed_int64_array | Unboxed_nativeint_array
+          | Unboxed_product_array | Unboxed_vec128_array | Unboxed_vec256_array
+          | Unboxed_vec512_array | Unboxed_mask_array ),
           _ ) ->
         false
 
@@ -745,6 +750,8 @@ module With_subkind = struct
         | Tagged_immediate ->
           Format.fprintf ppf "%t=tagged_@<1>\u{2115}@<1>\u{1d55a}%t" colour
             Flambda_colours.pop
+        | Gc_ignorable ->
+          Format.fprintf ppf "%t=gc_ignorable%t" colour Flambda_colours.pop
         | Boxed_float32 ->
           Format.fprintf ppf "%t=boxed_@<1>\u{2115}@<1>\u{1d557}32%t" colour
             Flambda_colours.pop
@@ -785,9 +792,9 @@ module With_subkind = struct
             | ( (Naked_number _ | Region | Rec_info),
                 ( Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
                 | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-                | Boxed_mask | Tagged_immediate | Variant _ | Float_block _
-                | Float_array | Immediate_array | Value_array | Generic_array
-                | Unboxed_float32_array | Untagged_int_array
+                | Boxed_mask | Tagged_immediate | Gc_ignorable | Variant _
+                | Float_block _ | Float_array | Immediate_array | Value_array
+                | Generic_array | Unboxed_float32_array | Untagged_int_array
                 | Untagged_int8_array | Untagged_int16_array
                 | Unboxed_int32_array | Unboxed_int64_array
                 | Unboxed_nativeint_array | Unboxed_vec128_array
@@ -877,11 +884,11 @@ module With_subkind = struct
       | Anything, Non_nullable -> ()
       | ( ( Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
           | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-          | Boxed_mask | Tagged_immediate | Variant _ | Float_block _
-          | Float_array | Immediate_array | Value_array | Generic_array
-          | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-          | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-          | Unboxed_nativeint_array | Unboxed_vec128_array
+          | Boxed_mask | Tagged_immediate | Gc_ignorable | Variant _
+          | Float_block _ | Float_array | Immediate_array | Value_array
+          | Generic_array | Unboxed_float32_array | Untagged_int_array
+          | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+          | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
           | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
           | Unboxed_product_array ),
           _ ) ->
@@ -1050,6 +1057,7 @@ module With_subkind = struct
       | Pboxedvectorval Boxed_vec512 -> Boxed_vec512
       | Pboxedmaskval -> Boxed_mask
       | Pintval -> Tagged_immediate
+      | Pgcignorableval -> Gc_ignorable
       | Pvariant { consts; non_consts } -> (
         match consts, non_consts with
         | [], [] -> Misc.fatal_error "[Pvariant] with no constructors at all"
@@ -1209,11 +1217,11 @@ module With_subkind = struct
       | ( (Naked_number _ | Region | Rec_info),
           ( Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
           | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-          | Boxed_mask | Tagged_immediate | Variant _ | Float_block _
-          | Float_array | Immediate_array | Value_array | Generic_array
-          | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
-          | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
-          | Unboxed_nativeint_array | Unboxed_vec128_array
+          | Boxed_mask | Tagged_immediate | Gc_ignorable | Variant _
+          | Float_block _ | Float_array | Immediate_array | Value_array
+          | Generic_array | Unboxed_float32_array | Untagged_int_array
+          | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+          | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
           | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
           | Unboxed_product_array ),
           Non_nullable )
@@ -1250,12 +1258,12 @@ module With_subkind = struct
         match t.nullable with Nullable -> false | Non_nullable -> true)
       | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
       | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-      | Boxed_mask | Tagged_immediate | Variant _ | Float_block _ | Float_array
-      | Immediate_array | Value_array | Generic_array | Unboxed_float32_array
-      | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
-      | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
-      | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
-      | Unboxed_mask_array | Unboxed_product_array ->
+      | Boxed_mask | Tagged_immediate | Gc_ignorable | Variant _ | Float_block _
+      | Float_array | Immediate_array | Value_array | Generic_array
+      | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
+      | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
+      | Unboxed_nativeint_array | Unboxed_vec128_array | Unboxed_vec256_array
+      | Unboxed_vec512_array | Unboxed_mask_array | Unboxed_product_array ->
         true)
     | Naked_number _ | Rec_info | Region -> false
 
@@ -1270,7 +1278,7 @@ module With_subkind = struct
     match kind t with
     | Value -> (
       match non_null_value_subkind t with
-      | Tagged_immediate -> false
+      | Tagged_immediate | Gc_ignorable -> false
       | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
       | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
       | Boxed_mask | Variant _ | Float_block _ | Float_array | Immediate_array

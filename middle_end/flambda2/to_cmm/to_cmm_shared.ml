@@ -69,7 +69,7 @@ let machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   match Flambda_kind.With_subkind.kind kind with
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate -> Cmm.typ_int
+    | Tagged_immediate | Gc_ignorable -> Cmm.typ_int
     | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array
@@ -97,6 +97,9 @@ let extended_machtype_of_kind (kind : Flambda_kind.With_subkind.t) =
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
     | Tagged_immediate -> Extended_machtype.typ_tagged_int
+    | Gc_ignorable ->
+      (* Like a tagged integer, such a value is valid as both [Val] and [Int] *)
+      Extended_machtype.typ_tagged_int
     | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array
@@ -124,7 +127,7 @@ let memory_chunk_of_kind (kind : Flambda_kind.With_subkind.t) : Cmm.memory_chunk
   match Flambda_kind.With_subkind.kind kind with
   | Value -> (
     match Flambda_kind.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate -> Word_int
+    | Tagged_immediate | Gc_ignorable -> Word_int
     | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
     | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
     | Variant _ | Float_block _ | Float_array | Immediate_array

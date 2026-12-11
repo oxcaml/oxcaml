@@ -4022,6 +4022,10 @@ let is_always_gc_ignorable env ty =
   check_type_externality env ty
     (Jkind_axis.Externality.upper_bound_if_is_always_gc_ignorable ())
 
+let is_always_immediate env ty =
+  check_type_separability env ty
+    (Jkind_axis.Separability.upper_bound_if_is_always_immediate ())
+
 let constrain_type_jkind_exn env texn ty jkind =
   match constrain_type_jkind env ty jkind with
   | Ok _ -> ()

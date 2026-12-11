@@ -4384,7 +4384,7 @@ let native_repr_of_type ~loc env kind ty sort_or_poly ~is_return =
     if is_return &&
        (Path.same path Predef.path_int8 || Path.same path Predef.path_int16)
     then Location.prerr_warning loc Warnings.Untagged_external_small_int_return;
-    let is_immediate = Ctype.is_always_gc_ignorable env ty in
+    let is_immediate = Ctype.is_always_immediate env ty in
     let is_non_nullable = Ctype.check_type_nullability env ty Non_null in
     let is_scannable =
       match sort_or_poly with
