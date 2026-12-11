@@ -804,7 +804,7 @@ let simplify_bigarray_length ~dimension:_ dacc ~original_term ~arg:_ ~arg_ty:_
     ~result_var =
   SPR.create_unknown dacc ~result_var K.naked_immediate ~original_term
 
-let simplify_duplicate_array ~kind:_ ~(source_mutability : Mutability.t)
+let simplify_duplicate_array ~kind ~(source_mutability : Mutability.t)
     ~(destination_mutability : Mutability.t) ~alloc_region:_ dacc ~original_term
     ~arg:_ ~arg_ty ~result_var =
   (* This simplification should eliminate bounds checks on array literals. *)
@@ -817,10 +817,15 @@ let simplify_duplicate_array ~kind:_ ~(source_mutability : Mutability.t)
     | Need_meet ->
       let dacc = DA.add_variable dacc result_var T.any_value in
       SPR.create original_term ~try_reify:false dacc
-    | Known_result (element_kind, fields, alloc_mode) ->
+    | Known_result (_element_kind, fields, alloc_mode) ->
       let length =
         T.this_tagged_immediate
           (Array.length fields |> Target_ocaml_int.of_int machine_width)
+      in
+      (* The copy is mutable, so it may come to hold elements that the source
+         does not: its element kind is that of the copy, not of the source. *)
+      let element_kind : _ Or_unknown_or_bottom.t =
+        Ok (P.Duplicate_array_kind.element_kind kind)
       in
       let ty = T.mutable_array ~element_kind ~length alloc_mode in
       let dacc = DA.add_variable dacc result_var ty in

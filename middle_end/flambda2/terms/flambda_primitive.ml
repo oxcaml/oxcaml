@@ -455,6 +455,23 @@ module Duplicate_array_kind = struct
     | Naked_vec512s { length } -> print_length ppf "Naked_vec512s" length
     | Naked_masks { length } -> print_length ppf "Naked_masks" length
 
+  let element_kind t =
+    match t with
+    | Tagged_ints -> K.With_subkind.tagged_immediate
+    | Values -> K.With_subkind.any_value
+    | Naked_floats _ -> K.With_subkind.naked_float
+    | Naked_float32s _ -> K.With_subkind.naked_float32
+    | Naked_ints _ -> K.With_subkind.naked_immediate
+    | Naked_int8s _ -> K.With_subkind.naked_int8
+    | Naked_int16s _ -> K.With_subkind.naked_int16
+    | Naked_int32s _ -> K.With_subkind.naked_int32
+    | Naked_int64s _ -> K.With_subkind.naked_int64
+    | Naked_nativeints _ -> K.With_subkind.naked_nativeint
+    | Naked_vec128s _ -> K.With_subkind.naked_vec128
+    | Naked_vec256s _ -> K.With_subkind.naked_vec256
+    | Naked_vec512s _ -> K.With_subkind.naked_vec512
+    | Naked_masks _ -> K.With_subkind.naked_mask
+
   let compare t1 t2 =
     match t1, t2 with
     | Tagged_ints, Tagged_ints | Values, Values -> 0

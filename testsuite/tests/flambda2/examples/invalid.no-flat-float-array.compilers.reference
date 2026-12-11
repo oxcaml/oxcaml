@@ -11,6 +11,16 @@
  addr G:"camlInvalid__foo_2_5_code"
  int 108086391056891909)
 (data
+ int 30716
+ "camlInvalid__invalid_9":
+ string "(Defining_expr_of_let (bound_pattern Parrayrefu/105N)
+ (defining_expr
+  (((Array_load (Values tagged_int|null|ooh_block|heap_block)
+    (Values tagged_int|null|ooh_block|heap_block) Mutable) t2/101UV 0)
+   invalid.ml:29,2--23)))"
+ skip 3
+ byte 3)
+(data
  int 4087
  global "camlInvalid__bar_6":
  addr G:"caml_curry2"
@@ -55,14 +65,9 @@
       (app{invalid.ml:31,13-30;invalid.ml:28,2-13}
         G:"camlInvalid__check_0_3_code":code_pointer Pmakearray/0
         L:"camlInvalid__empty_array_2":static_block int))
-   (+
-     (<<
-       (==f
-         (load float64
-           (load_mut val L:"camlInvalid__empty_array_2":static_block))
-         0.)
-       1)
-     1)) )
+   (invalid
+     "(Defining_expr_of_let (bound_pattern Parrayrefu/105N)\n (defining_expr\n  (((Array_load (Values tagged_int|null|ooh_block|heap_block)\n    (Values tagged_int|null|ooh_block|heap_block) Mutable) t2/101UV 0)\n   invalid.ml:29,2--23)))"
+     L:"camlInvalid__invalid_9")) )
 
 (function no_cse reduce_code_size linscan camlInvalid__entry () : val
  (catch (exit 7 G:"camlInvalid":static_block) with(7 *ret*/0: val) 1) )
