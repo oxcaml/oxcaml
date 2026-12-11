@@ -54,7 +54,7 @@ module Separability : sig
 
   include Axis_ops with type t := t
 
-  val upper_bound_if_is_always_gc_ignorable : unit -> t
+  val upper_bound_if_is_always_immediate : unit -> t
 end
 
 module Axis : sig
