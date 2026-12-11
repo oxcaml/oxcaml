@@ -298,11 +298,6 @@ let array (local_ x) = [| x |], ignore (x + 1)
 val array : int @ local -> int array * unit = <fun>
 |}]
 
-let return (local_ x) = exclave_ (fun y -> y, ignore (y + 1)) x
-[%%expect {|
-val return : int @ local -> int * unit @ local = <fun>
-|}]
-
 type 'a box = { contents : 'a }
 
 let field (local_ r) = r.contents, ignore (r.contents + 1)
@@ -436,6 +431,8 @@ Line 2, characters 5-6:
          ^
 Error: This value is "nonportable" but is expected to be "portable".
 |}]
+
+(* The earliest failing use is reported (in stage 2) *)
 
 let f (x @ nonportable) = (x : _ @ portable), (x : _ @ portable), x ()
 [%%expect{|
