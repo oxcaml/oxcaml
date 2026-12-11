@@ -3582,9 +3582,9 @@ let layout_of_extern_repr : extern_repr -> _ = function
   | Raw_pointer ->
     layout_of_const_sort Jkind.Sort.Const.(product [scannable; bits64])
 
-let extern_repr_involves_unboxed_products extern_repr =
+let extern_repr_involves_unboxed_products_or_void extern_repr =
   match extern_repr with
-  | Same_as_ocaml_repr (Product _)
+  | Same_as_ocaml_repr (Product _ | Base Void)
   | Unpacked_product _ ->
     true
   | Same_as_ocaml_repr (Base _)
@@ -3593,9 +3593,11 @@ let extern_repr_involves_unboxed_products extern_repr =
   | Unboxed_or_untagged_integer _ | Raw_pointer ->
     false
   | Same_as_ocaml_repr (Univar _) ->
-    Misc.fatal_error "extern_repr_involves_unboxed_products: unexpected univar"
+    Misc.fatal_error
+      "extern_repr_involves_unboxed_products_or_void: unexpected univar"
   | Same_as_ocaml_repr (Genvar _) ->
-    Misc.fatal_error "extern_repr_involves_unboxed_products: unexpected genvar"
+    Misc.fatal_error
+      "extern_repr_involves_unboxed_products_or_void: unexpected genvar"
 
 let strip_locality_mode shape =
   let rec strip_elt elt =

@@ -345,6 +345,11 @@ and apply_expr ~env ~res e =
 and apply_expr0 ~env ~res e =
   let args = Apply_expr.args e in
   let yielding = Apply_expr.yielding e in
+  let closure_args ~res =
+    let args, res = To_jsir_shared.simples ~env ~res args in
+    To_jsir_shared.args_with_void_placeholders ~res (Apply_expr.args_arity e)
+      args
+  in
   match Apply_expr.callee e, Apply_expr.call_kind e with
   | Some _, Effect _ ->
     Misc.fatal_error "Received a nonempty callee for effects"
@@ -356,7 +361,7 @@ and apply_expr0 ~env ~res e =
       "Missing callee for indirect function, method or C call: %a"
       Apply_expr.print e
   | Some callee, Function { function_call } ->
-    let args, res = To_jsir_shared.simples ~env ~res args in
+    let args, res = closure_args ~res in
     let f, res = To_jsir_shared.simple ~env ~res callee in
     let exact =
       match function_call with
@@ -365,7 +370,7 @@ and apply_expr0 ~env ~res e =
     in
     apply_fn ~res ~f ~args ~exact ~yielding
   | None, Function { function_call = Direct code_id } ->
-    let args, res = To_jsir_shared.simples ~env ~res args in
+    let args, res = closure_args ~res in
     let ({ closure;
            addr = _;
            params = _;
@@ -446,7 +451,7 @@ and apply_expr0 ~env ~res e =
     let res = To_jsir_result.add_call_exn res (Let (var, prim)) in
     var, res
   | Some callee, Method { obj; kind } ->
-    let args, res = To_jsir_shared.simples ~env ~res args in
+    let args, res = closure_args ~res in
     let obj, res = To_jsir_shared.simple ~env ~res obj in
     let field, res = To_jsir_shared.simple ~env ~res callee in
     let res, f =

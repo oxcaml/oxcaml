@@ -107,6 +107,11 @@ Smallints (`Naked_int8` and `Naked_int16`) follow the same convention as bytecod
 This means that JavaScript stubs receive exactly the same values for `int8#`/`int16#` arguments as they do in bytecode, and must likewise return sign-extended values.
 Conversions between smallints and other integers go through ints (e.g. `caml_int32_of_int`), which are identities in JavaScript.
 
+## Void parameters
+Flambda erases void parameters and arguments. Native code still counts them in the arity of closures and of generic applications, but the only arity that `js_of_ocaml` and `wasm_of_ocaml` know is the number of values passed.
+So a parameter of a function (or an argument of a call to a closure) whose components are all void is passed as a placeholder (unit) in JSIR: otherwise, a partial application that stops before a void argument could not be told apart from a full one.
+Parameters with a non-void component, such as `#(int * void)`, and the arguments of `external`s get no placeholder (see [External stub behaviour](#external-stub-behaviour)).
+
 ## Block indices
 JSIR blocks have the same flattened and reordered layout as native blocks. However, these blocks
 are represented as JavaScript arrays, and thus each (unarised) element always occupies one slot.
@@ -135,18 +140,15 @@ The following are not yet supported in JSIR translation, and will raise an excep
 
 1. SIMD/vector types: `vec128`, `vec256` and `vec512`
 
-### Partial applications of functions of void parameters
-Void parameters are erased in JSIR, so a function all of whose parameters are void is a closure of arity 0.
-When the callee is unknown, the generic application of `js_of_ocaml` and `wasm_of_ocaml` (`caml_call_gen`, `caml_apply0`) cannot tell a partial application supplying only some of its void arguments from a full one, and evaluates the function immediately (native and bytecode defer it).
-For example, given `let[@inline never] g (v : void) (w : void) = print_string "g"; 1` and `let[@inline never] partial2 (k : void -> void -> int) = let p = k (void ()) in print_string "a"; p (void ())`, `print_int (partial2 g)` prints `ga1` instead of `ag1` (and fails at runtime with the JavaScript target).
-Functions with at least one non-void parameter are unaffected.
-
 ## External stub behaviour
 For `external` declarations containing both bytecode and native names, the JSIR pass uses the **bytecode** name for most cases, and such JavaScript stubs are compatible with the existing `js_of_ocaml` stubs.
-However, when **unboxed products** are involved (as arguments or return type), we instead use the **native** name. In this case, we use a slightly different convention to that of both existing JS/bytecode stubs and native C stubs:
+However, when **unboxed products** or **void** are involved (as arguments or return type), we instead use the **native** name. In this case, we use a slightly different convention to that of both existing JS/bytecode stubs and native C stubs:
 - Suppose an `external` takes an unboxed product, e.g. `[#(int * int)]`. In bytecode, this is passed as a single argument, containing a pointer to a pair; however, in JSIR, this will be passed as two arguments, in the same way as for native compilation.
 - If the return type for an external is a nested unboxed product such as `[#(#(int * int) * int)]`, bytecode stubs need to return a nested tuple, while JSIR stubs need to return a single flat (i.e. non-nested) tuple containing the unarised arguments. Unlike the parameter passing case above, this is different from native code compilation, where multiple return values are supported to some extent.
+- A void argument of an `external` is passed as unit in bytecode; in JSIR, it is not passed at all, in the same way as for native compilation. The result of a stub that returns void is ignored.
 - `[@untagged]` and `[@unboxed]` on externals are irrelevant for what JS stubs should look like, since there is no tagging in JSIR and naked integers look just like boxed ones.
+
+An `external` declaration with a single name uses that name in every case, and the convention above still applies to it when unboxed products or void are involved: for example, the JSIR stub `foo` of `external f : void -> int = "foo"` takes no arguments.
 
 ## Optimisation hints
 The bytecode compiler (from OCaml 5.6) records optimisation hints alongside the bytecode, which JSOO reads in `parse_bytecode.ml` and uses to specialise the generated code: on external calls (`Extern`), closures, array lengths (`Vectlength`) and block allocations (`mutability`).
