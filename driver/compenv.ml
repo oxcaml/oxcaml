@@ -678,6 +678,8 @@ let read_one_param ppf position name v =
       set "enable-action-trace" [ Clflags.enable_action_trace ] v
   | "debug-action-trace" ->
       set "debug-action-trace" [ Clflags.debug_action_trace ] v
+  | "profile-action-trace" ->
+      set_profile_action_trace (check_bool ppf name v)
   | "profile-output" ->
     (check_relative_path ~on_error:(print_error ppf) "profile-output" v)
     |> Option.iter (fun path -> Clflags.profile_output_name := Some path)

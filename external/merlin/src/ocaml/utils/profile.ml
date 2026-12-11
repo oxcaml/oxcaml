@@ -64,18 +64,21 @@ module Measure_diff = struct
   let timestamp = let r = ref (-1) in fun () -> incr r; !r
   type t = {
     timestamp : int;
+    start : float; (* When the first of the intervals it adds up started *)
     duration : float;
     allocated_words : float;
     counters : Counters.t;
   }
   let zero () = {
     timestamp = timestamp ();
+    start = Float.infinity;
     duration = 0.;
     allocated_words = 0.;
     counters = Counters.create ();
   }
   let accumulate t (m1 : Measure.t) (m2 : Measure.t) = {
     timestamp = t.timestamp;
+    start = Float.min t.start m1.time;
     duration = t.duration +. (m2.time -. m1.time);
     allocated_words =
       t.allocated_words +. (m2.allocated_words -. m1.allocated_words);
@@ -97,6 +100,7 @@ let reset () = hierarchy := create ()
    least as detailed, so they are skipped too *)
 let skipping = ref false
 
+<<<<<<< HEAD
 type _ counting =
   | Counting : Counters.t counting
   | Not_counting : unit counting
@@ -113,6 +117,19 @@ let record_call_with_gated_counters ?(accumulate = false) ?(level = 1) name
     not_counting gated
   else if !Clflags.profile_level < level then
     Misc.protect_refs [R (skipping, true)] (fun () -> not_counting gated)
+||||||| parent of 86c2c6eb66c (Add profiling data to action trace (#8616))
+let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
+  if !Clflags.profile_level = 0 || !skipping then
+    f ()
+  else if !Clflags.profile_level < level then
+    Misc.protect_refs [R (skipping, true)] f
+=======
+let record_call_internal ?(accumulate = false) ?(level = 1) ?counter_f name f =
+  if Clflags.profile_level () = 0 || !skipping then
+    f ()
+  else if Clflags.profile_level () < level then
+    Misc.protect_refs [R (skipping, true)] f
+>>>>>>> 86c2c6eb66c (Add profiling data to action trace (#8616))
   else
   let E prev_hierarchy = !hierarchy in
   let start_measure = Measure.create () in
@@ -131,6 +148,7 @@ let record_call_with_gated_counters ?(accumulate = false) ?(level = 1) name
   in
   hierarchy := E this_table;
   let counters = ref (Counters.create ()) in
+<<<<<<< HEAD
   Misc.try_finally (fun () ->
       if List.mem `Counters !Clflags.profile_columns then begin
         let result, result_counters = gated.f Counting in
@@ -138,6 +156,29 @@ let record_call_with_gated_counters ?(accumulate = false) ?(level = 1) name
         result
       end else
         not_counting gated)
+||||||| parent of 86c2c6eb66c (Add profiling data to action trace (#8616))
+  Misc.try_finally (
+    match counter_f with
+    | Some counter_f ->
+        fun () ->
+          let result = f () in
+          if List.mem `Counters !Clflags.profile_columns then
+            counters := counter_f result;
+          result
+    | None -> f
+    )
+=======
+  Misc.try_finally (
+    match counter_f with
+    | Some counter_f ->
+        fun () ->
+          let result = f () in
+          if List.mem `Counters (Clflags.profile_columns ()) then
+            counters := counter_f result;
+          result
+    | None -> f
+    )
+>>>>>>> 86c2c6eb66c (Add profiling data to action trace (#8616))
     ~always:(fun () ->
         hierarchy := E prev_hierarchy;
         let end_measure = Measure.create ~counters:(!counters) () in
@@ -250,6 +291,7 @@ let compute_other_category (E table : hierarchy) (total : Measure_diff.t) =
     let p1 = !r in
     r := {
       timestamp = p1.timestamp;
+      start = p1.start;
       duration = p1.duration -. p2.duration;
       allocated_words = p1.allocated_words -. p2.allocated_words;
       counters = Counters.create ();
@@ -257,14 +299,20 @@ let compute_other_category (E table : hierarchy) (total : Measure_diff.t) =
   ) table;
   !r
 
-type row = R of string * (float * display) list * row list
+type row =
+  | R of {
+      name : string;
+      measure_diff : Measure_diff.t;
+      cells : (float * display) list;
+      children : row list;
+    }
 
 let rec rows_of_hierarchy ~nesting make_row name measure_diff hierarchy =
   let nesting = succ nesting in
-  let rows =
+  let children =
     rows_of_hierarchy_list ~nesting make_row hierarchy measure_diff
   in
-  R (name, make_row measure_diff, rows)
+  R { name; measure_diff; cells = make_row measure_diff; children }
 
 and rows_of_hierarchy_list ~nesting make_row hierarchy total =
   let list = profile_list hierarchy in
@@ -292,21 +340,21 @@ let rows_of_hierarchy hierarchy measure_diff columns timings_precision =
 
 let max_by_column ~n_columns rows =
   let a = Array.make n_columns 0. in
-  let rec loop (R (_, values, rows)) =
-    List.iteri (fun i (v, _) -> a.(i) <- Float.max a.(i) v) values;
-    List.iter loop rows
+  let rec loop (R { cells; children; _ }) =
+    List.iteri (fun i (v, _) -> a.(i) <- Float.max a.(i) v) cells;
+    List.iter loop children
   in
   List.iter loop rows;
   a
 
 let width_by_column ~n_columns ~display_cell rows =
   let a = Array.make n_columns 1 in
-  let rec loop (R (_, values, rows)) =
+  let rec loop (R { cells; children; _ }) =
     List.iteri (fun i cell ->
       let _, str = display_cell i cell ~width:0 in
       a.(i) <- Int.max a.(i) (String.length str)
-    ) values;
-    List.iter loop rows;
+    ) cells;
+    List.iter loop children;
   in
   List.iter loop rows;
   a
@@ -321,7 +369,7 @@ let output_rows
   let n_columns =
     match rows with
     | [] -> 0
-    | R (_, values, _) :: _ -> List.length values
+    | R { cells; _ } :: _ -> List.length cells
   in
   let maxs = max_by_column ~n_columns rows in
   let display_cell i (_, c) ~width =
@@ -333,9 +381,9 @@ let output_rows
   let widths = width_by_column ~n_columns ~display_cell rows in
   (* We track print row functions in a queue to ensure ancestors not worth displaying have
   print functions executed if a descendant is worth displaying (possible with counters) *)
-  let rec loop (R (name, values, rows)) ~prefix ~output_stack =
+  let rec loop (R { name; cells; children; _ }) ~prefix ~output_stack =
     let worth_displaying, cell_strings =
-      values
+      cells
       |> List.mapi (fun i cell -> display_cell i cell ~width:widths.(i))
       |> List.split
     in
@@ -347,7 +395,9 @@ let output_rows
     output_stack := output_current :: (if always_output_ancestors then !output_stack else []);
     if should_output_row then
       (List.rev !output_stack |> List.iter (fun f -> f ()); output_stack := []);
-    List.iter (loop ~prefix:(new_prefix ~prev:prefix ~curr_name:name) ~output_stack) rows;
+    List.iter
+      (loop ~prefix:(new_prefix ~prev:prefix ~curr_name:name) ~output_stack)
+      children;
     if !output_stack <> [] then output_stack := List.tl !output_stack
   in
   List.iter (loop ~prefix:"" ~output_stack:(ref [])) rows
@@ -368,6 +418,39 @@ let print ppf =
     ~always_output_ancestors:true
     ~pad_empty:true
   |> output_columns
+
+let output_to_action_trace columns =
+  let nanoseconds seconds = Float.to_int (seconds *. 1e9) in
+  let rec write_row ~ancestry_stack
+      (R { name; measure_diff = p; children; _ }) =
+    let ancestry_stack = name :: ancestry_stack in
+    let args =
+      [ ("name", Json.String name)
+      ; ( "path",
+          Json.Array
+            (List.rev_map (fun name -> Json.String name) ancestry_stack) )
+      ]
+    in
+    let counters =
+      match List.mem `Alloc columns with
+      | true ->
+        Counters.set "allocated_words" (Float.to_int p.allocated_words)
+          p.counters
+      | false -> p.counters
+    in
+    let counters =
+      if Counters.is_empty counters then None
+      else Some (String.Map.bindings counters)
+    in
+    Action_trace.write_span ~args ?counters ~name
+      ~start_in_nanoseconds:(nanoseconds p.start)
+      ~finish_in_nanoseconds:(nanoseconds (p.start +. Float.max 0. p.duration))
+      ();
+    List.iter (write_row ~ancestry_stack) children
+  in
+  (* Every row is written, so [timings_precision] is irrelevant. *)
+  output_columns (List.iter (write_row ~ancestry_stack:[])) columns
+    ~timings_precision:Clflags.default_timings_precision
 
 let column_mapping = [
   `Time, "time";
