@@ -291,6 +291,7 @@ module Exp : sig
   val extension : ?loc:loc -> ?attrs:attrs -> extension -> expression
   val unreachable : ?loc:loc -> ?attrs:attrs -> unit -> expression
   val stack : ?loc:loc -> ?attrs:attrs -> expression -> expression
+  val safe : ?loc:loc -> ?attrs:attrs -> why_safe -> expression -> expression
 
   val case : pattern -> ?guard:expression -> expression -> case
   val binding_op : str -> pattern -> expression -> loc -> binding_op
