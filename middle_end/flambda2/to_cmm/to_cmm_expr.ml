@@ -392,24 +392,36 @@ let translate_apply env res apply =
     (* If there are extra args, create a wrapper continuation, as we do when
        inlining a function into a context where the exception continuation takes
        extra args. *)
-    let env, res, free_vars, effs, extra_args_rev =
-      (* Obtain the Cmm expressions for the extra args *)
-      List.fold_left
-        (fun (env, res, free_vars, effs, extra_args_rev)
-             (extra_arg_simple, _kind) ->
-          let { To_cmm_env.env;
-                res;
-                expr = { cmm = extra_arg; free_vars = free_vars'; effs = effs' }
-              } =
-            C.simple ~dbg env res extra_arg_simple
+    let env, (res, free_vars, effs, extra_args_rev) =
+      (* In the Cmm generated below, the extra arguments are evaluated in the
+         handler of the wrapper, after the call has raised, whereas the Flambda
+         term evaluates them before the call. They are translated as following
+         the call, so that the environment substitutes a delayed binding into
+         them only if it may move past the call. *)
+      Env.after_unbound_expression env ~effs (fun env ->
+          let env, res, free_vars, effs, extra_args_rev =
+            List.fold_left
+              (fun (env, res, free_vars, effs, extra_args_rev)
+                   (extra_arg_simple, _kind) ->
+                let { To_cmm_env.env;
+                      res;
+                      expr =
+                        { cmm = extra_arg;
+                          free_vars = free_vars';
+                          effs = effs'
+                        }
+                    } =
+                  C.simple ~dbg env res extra_arg_simple
+                in
+                ( env,
+                  res,
+                  Backend_var.Set.union free_vars free_vars',
+                  Ece.join effs effs',
+                  extra_arg :: extra_args_rev ))
+              (env, res, free_vars, effs, [])
+              extra_args
           in
-          ( env,
-            res,
-            Backend_var.Set.union free_vars free_vars',
-            Ece.join effs effs',
-            extra_arg :: extra_args_rev ))
-        (env, res, free_vars, effs, [])
-        extra_args
+          env, (res, free_vars, effs, extra_args_rev))
     in
     let extra_args = List.rev extra_args_rev in
     let exn_var = Backend_var.create_local "*exn*" in
