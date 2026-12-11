@@ -37,12 +37,14 @@ module Non_empty_row : sig
   val map_first : ('a -> 'b) -> 'a t -> 'b t
 end
 
-(** Slice patterns match slices of an exact length ([[&| p1; ...; pn |]]).
-    Slice patterns with a rest are not supported yet. *)
+(** Slice patterns match the elements of a slice with an optional rest slice
+    between them. *)
 module Slice : sig
-  (** The lengths a slice pattern matches *)
+  (** The structure of a slice pattern *)
   type shape =
-    | Closed of int  (** exactly this length *)
+    | Closed of int  (** slices of exactly this length *)
+    | Open of { prefix : int; suffix : int }
+        (** [prefix] elements, a rest of any length, then [suffix] elements *)
 
   val shape : slice_pattern -> shape
 
@@ -52,6 +54,24 @@ module Slice : sig
   (** [of_patterns shape ps]: the slice pattern of this shape with the element
       patterns [ps] *)
   val of_patterns : shape -> pattern list -> slice_pattern
+
+  (** [disjoint k1 k2]: whether no slice matches both shapes *)
+  val disjoint : shape -> shape -> bool
+
+  (** [covered_by d h]: whether a slice pattern of shape [h] matches all slices
+      of shape [d]. For example:
+      {[
+        covered_by (Closed 3) (Open {1; 1}) = true
+        covered_by (Open {1; 0}) (Open {0; 1}) = false
+        covered_by (Open {0; 1}) (Open {0; 0}) = true
+      ]} *)
+  val covered_by : shape -> shape -> bool
+
+  (** [args d h ps]: the arguments of a slice pattern of shape [h] with
+      element patterns [ps] for slices of a shape [d] covered by [h]: its
+      prefix, then wildcards for the elements between its prefix and suffix,
+      then its suffix. *)
+  val args : shape -> shape -> pattern list -> pattern list
 end
 
 module Simple : sig
@@ -75,6 +95,9 @@ module Simple : sig
     | `Array of mutability * Jkind.sort * pattern list
     | `Addr of mutability * Jkind.sort * pattern
     | `Slice of mutability * Jkind.sort * slice_pattern
+      (** A slice pattern. [Simple] pattern heads cannot bind variables; a slice
+          pattern that binds the rest to a variable is [General] (see
+          [`Slice_rest]) instead. *)
     | `Lazy of pattern
   ]
   type pattern = view pattern_data
@@ -113,6 +136,10 @@ module General : sig
         * Jkind.Sort.t
         * Mode.With_regionality.l
         * Types.type_expr
+    | `Slice_rest of
+        mutability * Jkind.sort * pattern list * slice_rest_var * pattern list
+        (** A slice pattern whose rest is bound to a variable. A slice pattern
+            that does not bind the rest is [Simple] (see also [`Slice]). *)
   ]
   type pattern = view pattern_data
 

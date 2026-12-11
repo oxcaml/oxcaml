@@ -49,15 +49,46 @@ end
 module Slice = struct
   type shape =
     | Closed of int
+    | Open of { prefix : int; suffix : int }
 
   let shape = function
     | Tslice_closed ps -> Closed (List.length ps)
-    | Tslice_open _ ->
-        Misc.fatal_error "Patterns.Slice.shape: slice pattern with a rest"
+    | Tslice_open { prefix; suffix; _ } ->
+        Open { prefix = List.length prefix; suffix = List.length suffix }
 
-  let arity (Closed n) = n
+  let arity = function
+    | Closed n -> n
+    | Open { prefix; suffix } -> prefix + suffix
 
-  let of_patterns (Closed _) ps = Tslice_closed ps
+  let of_patterns shape ps =
+    match shape with
+    | Closed _ -> Tslice_closed ps
+    | Open { prefix; _ } ->
+        let prefix, suffix = Misc.Stdlib.List.split_at prefix ps in
+        Tslice_open { prefix; rest_var = None; suffix }
+
+  let disjoint k1 k2 =
+    match k1, k2 with
+    | Closed n, Closed m -> n <> m
+    | Closed n, Open { prefix; suffix } | Open { prefix; suffix }, Closed n ->
+        n < prefix + suffix
+    | Open _, Open _ -> false
+
+  let covered_by d h =
+    match d, h with
+    | Closed n, Closed m -> n = m
+    | Open _, Closed _ -> false
+    | Closed n, Open { prefix; suffix } -> n >= prefix + suffix
+    | Open { prefix = p; suffix = s }, Open { prefix; suffix } ->
+        prefix <= p && suffix <= s
+
+  let args d h ps =
+    match h with
+    | Closed _ -> ps
+    | Open { prefix; suffix } ->
+        let missing = arity d - prefix - suffix in
+        let prefix_ps, suffix_ps = Misc.Stdlib.List.split_at prefix ps in
+        prefix_ps @ omegas missing @ suffix_ps
 end
 
 (* "views" on patterns are polymorphic variants
@@ -125,6 +156,8 @@ module General = struct
         * Jkind.Sort.t
         * Mode.With_regionality.l
         * Types.type_expr
+    | `Slice_rest of
+        mutability * Jkind.sort * pattern list * slice_rest_var * pattern list
   ]
   type pattern = view pattern_data
 
@@ -159,6 +192,11 @@ module General = struct
     | Tpat_array (am, arg_sort, ps) -> `Array (am, arg_sort, ps)
     | Tpat_or (p, q, row_desc) -> `Or (p, q, row_desc)
     | Tpat_addr (mut, arg_sort, p) -> `Addr (mut, arg_sort, p)
+    | Tpat_slice
+        { mutability; sort;
+          elements = Tslice_open { prefix; rest_var = Some rest_var; suffix } }
+      ->
+       `Slice_rest (mutability, sort, prefix, rest_var, suffix)
     | Tpat_slice { mutability; sort; elements } ->
        `Slice (mutability, sort, elements)
     | Tpat_deref { pattern = p; id; name = str; uid; sort; mode;
@@ -196,6 +234,11 @@ module General = struct
     | `Addr (mut, arg_sort, p) -> Tpat_addr (mut, arg_sort, p)
     | `Slice (mutability, sort, elements) ->
        Tpat_slice { mutability; sort; elements }
+    | `Slice_rest (mutability, sort, prefix, rest_var, suffix) ->
+       Tpat_slice
+         { mutability; sort;
+           elements =
+             Tslice_open { prefix; rest_var = Some rest_var; suffix } }
     | `Deref (p, id, str, uid, sort, mode, ty) ->
        Tpat_deref { pattern = p; id; name = str; uid; sort; mode;
                     type_expr = ty }
@@ -210,6 +253,9 @@ module General = struct
         strip_vars (view p)
     | `Var _ | `Fun_layout _ | `Deref (None, _, _, _, _, _, _) ->
         { p with pat_desc = `Any }
+    | `Slice_rest (mutability, sort, prefix, _, suffix) ->
+        let elements = Tslice_open { prefix; rest_var = None; suffix } in
+        { p with pat_desc = `Slice (mutability, sort, elements) }
     | #Half_simple.view as view -> { p with pat_desc = view }
 end
 

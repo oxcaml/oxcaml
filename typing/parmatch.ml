@@ -73,6 +73,19 @@ let omega = Patterns.omega
 let omegas = Patterns.omegas
 let omega_list = Patterns.omega_list
 
+let slice_common_shape (k1 : Patterns.Slice.shape) (k2 : Patterns.Slice.shape)
+    : Patterns.Slice.shape =
+  match k1, k2 with
+  | Closed _, _ -> k1
+  | _, Closed _ -> k2
+  | Open o1, Open o2 ->
+      Open { prefix = Int.max o1.prefix o2.prefix;
+             suffix = Int.max o1.suffix o2.suffix }
+
+(* The closed shapes of the lengths from [lo] to below [hi] *)
+let closed_shapes lo hi =
+  List.init (Int.max 0 (hi - lo)) (fun i -> Patterns.Slice.Closed (lo + i))
+
 let extra_pat =
   make_pat
     (Tpat_var { id = Ident.create_local "+"; name = mknoloc "+";
@@ -413,9 +426,14 @@ module Compat
       compats ps qs
   | Tpat_slice { mutability = m1; elements = e1; _ },
     Tpat_slice { mutability = m2; elements = e2; _ } ->
-      m1 = m2 &&
-      Patterns.Slice.shape e1 = Patterns.Slice.shape e2 &&
-      compats (slice_element_patterns e1) (slice_element_patterns e2)
+      let k1 = Patterns.Slice.shape e1 and k2 = Patterns.Slice.shape e2 in
+      m1 = m2
+      && (not (Patterns.Slice.disjoint k1 k2))
+      &&
+      let d = slice_common_shape k1 k2 in
+      compats
+        (Patterns.Slice.args d k1 (slice_element_patterns e1))
+        (Patterns.Slice.args d k2 (slice_element_patterns e2))
   | Tpat_fun_layout _, _
   | Tpat_constant _, _
   | Tpat_unboxed_unit, _
@@ -484,7 +502,8 @@ let get_constructor_type_path ty tenv =
 (* Utilities for matching   *)
 (****************************)
 
-(* Check top matching *)
+(* Check top matching: whether a pattern of head [h] matches all values of head
+   [d] *)
 let simple_match d h =
   let open Patterns.Head in
   match d.pat_desc, h.pat_desc with
@@ -495,7 +514,8 @@ let simple_match d h =
   | Constant c1, Constant c2 -> const_compare c1 c2 = 0
   | Addr (mut1, _), Addr (mut2, _) -> mut1 = mut2
   | Slice { mutability = m1; shape = k1; _ },
-    Slice { mutability = m2; shape = k2; _ } -> m1 = m2 && k1 = k2
+    Slice { mutability = m2; shape = k2; _ } ->
+      m1 = m2 && Patterns.Slice.covered_by k1 k2
   | Lazy, Lazy -> true
   | Record _, Record _ -> true
   | Record_unboxed_product _, Record_unboxed_product _ -> true
@@ -551,8 +571,12 @@ let simple_match_args discr head args =
   | Unboxed_tuple _
   | Array _
   | Addr _
-  | Slice _
   | Lazy -> args
+  | Slice { shape = h; _ } ->
+      begin match discr.pat_desc with
+      | Slice { shape = d; _ } -> Patterns.Slice.args d h args
+      | _ -> args
+      end
   | Record (lbls, _) ->
     extract_fields (record_arg discr) (List.combine lbls args)
   | Record_unboxed_product (lbls, _) ->
@@ -994,7 +1018,30 @@ let full_match closing env =  match env with
       List.length env = 0x1_00_00
   | Constant _
   | Array _ -> false
-  | Slice _ -> false
+  | Slice _ ->
+      let shapes =
+        List.filter_map
+          (fun (d, _) ->
+             match d.pat_desc with
+             | Slice { shape; _ } -> Some shape
+             | _ -> None)
+          env
+      in
+      let open_lengths =
+        List.filter_map
+          (fun (shape : Patterns.Slice.shape) ->
+             match shape with
+             | Open _ -> Some (Patterns.Slice.arity shape)
+             | Closed _ -> None)
+          shapes
+      in
+      begin match open_lengths with
+      | [] -> false
+      | l :: ls ->
+          let m = List.fold_left min l ls in
+          List.for_all (fun n -> List.mem (Patterns.Slice.Closed n) shapes)
+            (List.init m Fun.id)
+      end
   | Tuple _
   | Unboxed_tuple _
   | Record _
@@ -2066,6 +2113,25 @@ let rec le_pat p q =
       le_pats ps qs
   | Tpat_array(am1, _, ps), Tpat_array(am2, _, qs) ->
       am1 = am2 && List.length ps = List.length qs && le_pats ps qs
+  | Tpat_slice { mutability = m1; elements = e1; _ },
+    Tpat_slice { mutability = m2; elements = e2; _ } ->
+      let k1 = Patterns.Slice.shape e1 and k2 = Patterns.Slice.shape e2 in
+      let le_at d =
+        Patterns.Slice.covered_by d k1
+        && le_pats
+             (Patterns.Slice.args d k1 (slice_element_patterns e1))
+             (Patterns.Slice.args d k2 (slice_element_patterns e2))
+      in
+      m1 = m2
+      && begin match k1, k2 with
+      | _, Closed _ -> le_at k2
+      | Closed _, Open _ -> false
+      | Open _, Open _ ->
+          let d = slice_common_shape k1 k2 in
+          List.for_all le_at
+            (d :: closed_shapes (Patterns.Slice.arity k2)
+                    (Patterns.Slice.arity d))
+      end
 (* In all other cases, enumeration is performed *)
   | ( Tpat_fun_layout _ | Tpat_constant _ | Tpat_unboxed_unit
     | Tpat_unboxed_bool _ | Tpat_tuple _ | Tpat_unboxed_tuple _
@@ -2158,13 +2224,39 @@ let rec lub p q = match p.pat_desc,q.pat_desc with
           p.pat_type p.pat_env
 | Tpat_slice s1, Tpat_slice s2
       when s1.mutability = s2.mutability
-        && Patterns.Slice.(shape s1.elements = shape s2.elements) ->
-    let rs =
-      lubs (slice_element_patterns s1.elements)
-        (slice_element_patterns s2.elements)
+        && not Patterns.Slice.(disjoint (shape s1.elements)
+                                 (shape s2.elements)) ->
+    let k1 = Patterns.Slice.shape s1.elements
+    and k2 = Patterns.Slice.shape s2.elements in
+    let lub_at d =
+      let rs =
+        lubs (Patterns.Slice.args d k1 (slice_element_patterns s1.elements))
+          (Patterns.Slice.args d k2 (slice_element_patterns s2.elements))
+      in
+      let elements = Patterns.Slice.of_patterns d rs in
+      make_pat (Tpat_slice { s1 with elements }) p.pat_type p.pat_env
     in
-    let elements = Patterns.Slice.(of_patterns (shape s1.elements) rs) in
-    make_pat (Tpat_slice { s1 with elements }) p.pat_type p.pat_env
+    let d = slice_common_shape k1 k2 in
+    let shorter =
+      match k1, k2 with
+      | Open _, Open _ ->
+          closed_shapes
+            (Int.max (Patterns.Slice.arity k1) (Patterns.Slice.arity k2))
+            (Patterns.Slice.arity d)
+      | Closed _, _ | _, Closed _ -> []
+    in
+    let parts =
+      List.filter_map
+        (fun d -> try Some (lub_at d) with Empty -> None)
+        (d :: shorter)
+    in
+    begin match parts with
+    | [] -> raise Empty
+    | r :: rs ->
+        List.fold_left
+          (fun r1 r2 -> make_pat (Tpat_or (r1, r2, None)) p.pat_type p.pat_env)
+          r rs
+    end
 | ( Tpat_fun_layout _ | Tpat_constant _ | Tpat_unboxed_unit
   | Tpat_unboxed_bool _ | Tpat_tuple _ | Tpat_unboxed_tuple _
   | Tpat_construct _ | Tpat_variant _ | Tpat_record _
@@ -2653,7 +2745,8 @@ type amb_row = { row : pattern list ; varsets : Ident.Set.t list; }
 
 let simplify_head_amb_pat head_bound_variables varsets ~add_column p ps k =
   let rec simpl head_bound_variables varsets p ps k =
-    match (Patterns.General.view p).pat_desc with
+    let general = Patterns.General.view p in
+    match general.pat_desc with
     | `Alias (p,x,_,_,_,_,_) ->
       simpl (Ident.Set.add x head_bound_variables) varsets p ps k
     | `Var (x, _, _, _, _) | `Fun_layout (x, _, _, _, _, _) ->
@@ -2665,6 +2758,9 @@ let simplify_head_amb_pat head_bound_variables varsets ~add_column p ps k =
     | `Deref (None, id, _, _, _, _, _) ->
       simpl (Ident.Set.add id head_bound_variables) varsets Patterns.omega ps k
     | `Deref (Some p, id, _, _, _, _, _) ->
+      simpl (Ident.Set.add id head_bound_variables) varsets p ps k
+    | `Slice_rest (_, _, _, Tslice_rest_var { id; _ }, _) ->
+      let p = Patterns.General.(erase (strip_vars general)) in
       simpl (Ident.Set.add id head_bound_variables) varsets p ps k
     | #Patterns.Simple.view as view ->
       add_column (Patterns.Head.deconstruct { p with pat_desc = view })
