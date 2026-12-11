@@ -103,8 +103,7 @@ val args_with_void_placeholders :
 val bound_parameters :
   env:To_jsir_env.t -> Bound_parameters.t -> Jsir.Var.t list * To_jsir_env.t
 
-(** The optimisation hint for a closure of code with metadata [code_metadata].
-    Its parameters include the void placeholders. *)
+(** Optimisation hint for a closure of code with metadata [code_metadata]. *)
 val closure_hint : Code_metadata.t -> Optimization_hint.closure_hint option
 
 (** Make a new block. *)
