@@ -573,6 +573,20 @@ let zero_alloc_of_application
     end
   | None, _ -> Zero_alloc_utils.Assume_info.none
 
+(* Refine the nullability of the value field at [pos] of [shape] from its type
+   [ty] at the read site. *)
+let refine_mixed_field_nullability env ty shape pos =
+  match shape.(pos) with
+  | Value ({ nullable = Nullable; _ } as kind) ->
+    begin match maybe_pointer_type env ty with
+    | _, Non_nullable ->
+      let shape = Array.copy shape in
+      shape.(pos) <- Value { kind with nullable = Non_nullable };
+      shape
+    | _, Nullable -> shape
+    end
+  | _ -> shape
+
 let rec transl_exp ~scopes layout e =
   transl_exp1 ~scopes ~in_new_scope:false layout e
 
@@ -1116,27 +1130,10 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
              immediates *)
         | Record_mixed shape ->
           let shape =
-            Lambda.mixed_product_shape_for_read
-              ~get_value_kind:(fun i ->
-                if i <> lbl.lbl_pos then Lambda.generic_value
-                else
-                  let pointerness, nullable = maybe_pointer e in
-                  let raw_kind = value_kind_of_pointerness pointerness in
-                  Lambda.{ raw_kind; nullable })
-              ~get_mode:(fun i ->
-                if i <> lbl.lbl_pos then Lambda.alloc_heap
-                else
-                  match float with
-                    | Boxing (mode, _) -> transl_typed_locality_mode_r mode
-                    | Non_boxing _ ->
-                        Misc.fatal_error
-                          "expected typechecking to make [float] boxing mode\
-                          \ present for float field read")
-              shape
+            refine_mixed_field_nullability e.exp_env e.exp_type shape
+              lbl.lbl_pos
           in
           if Types.is_atomic lbl.lbl_mut then
-            (* Patomic_load_mixed_field doesn't care about locality mode. *)
-            let shape = strip_locality_mode shape in
             Some
               (Patomic_load_mixed_field { index = lbl.lbl_pos; shape }, [targ])
           else
@@ -2866,22 +2863,7 @@ and transl_record ~scopes loc env mode fields repres opt_init_expr =
                       stored as immediates *)
                  | Record_mixed shape ->
                    let shape =
-                     Lambda.mixed_product_shape_for_read
-                       ~get_value_kind:(fun i ->
-                         if i <> lbl.lbl_pos then Lambda.generic_value
-                         else
-                           let pointerness, nullable =
-                             maybe_pointer_type env typ
-                           in
-                           let raw_kind =
-                             value_kind_of_pointerness pointerness
-                           in
-                           Lambda.{ raw_kind; nullable })
-                       ~get_mode:(fun _i ->
-                          (* See the handling of [Record_float] above for
-                             why we choose Alloc_heap. *)
-                         Lambda.alloc_heap)
-                      shape
+                     refine_mixed_field_nullability env typ shape lbl.lbl_pos
                    in
                    Pmixedfield ([i], shape, sem)
                  | Record_inlined (_, _, Variant_with_null) -> assert false
