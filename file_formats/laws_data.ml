@@ -26,11 +26,75 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-type t = string option
+type scope =
+  { scope_functor : Longident.t;
+    scope_params : (string * Parsetree.module_type) list;
+    scope_instance : string
+  }
+
+type law =
+  { law_name : string;
+    law_modules : string list;
+    law_loc : Location.t;
+    law_scopes : scope list;
+    law_type_variables : (string * Parsetree.jkind_annotation option) list;
+    law_params : (string * Parsetree.core_type) list;
+    law_assumptions : Parsetree.expression list;
+    law_conclusion : Parsetree.expression
+  }
+
+type t = law list option
 
 let none = None
 
-let of_string text = Some text
+let of_laws laws = Some laws
+
+let print_scope ppf scope =
+  let param ppf (name, mty) =
+    Format.fprintf ppf "@ (%s : %a)" name Pprintast.module_type mty
+  in
+  Format.fprintf ppf "@,@[<hov 2>scope:@ functor %a%a@ as %s@]"
+    Pprintast.longident scope.scope_functor
+    (Format.pp_print_list ~pp_sep:(fun _ () -> ()) param)
+    scope.scope_params scope.scope_instance
+
+let print_type_variable ppf (name, jkind) =
+  match jkind with
+  | None -> Format.fprintf ppf "@ '%s" name
+  | Some jkind ->
+    Format.fprintf ppf "@ ('%s : %a)" name Pprintast.jkind_annotation jkind
+
+let print_param ppf (name, ty) =
+  Format.fprintf ppf "@ (%s : %a)" name Pprintast.core_type ty
+
+let print_law ppf law =
+  let none _ () = () in
+  Format.fprintf ppf "@[<v 2>law %s:%a"
+    (String.concat "." (law.law_modules @ [law.law_name]))
+    (Format.pp_print_list ~pp_sep:none print_scope)
+    law.law_scopes;
+  if law.law_type_variables <> []
+  then
+    Format.fprintf ppf "@,@[<hov 2>type variables:%a@]"
+      (Format.pp_print_list ~pp_sep:none print_type_variable)
+      law.law_type_variables;
+  if law.law_params <> []
+  then
+    Format.fprintf ppf "@,@[<hov 2>parameters:%a@]"
+      (Format.pp_print_list ~pp_sep:none print_param)
+      law.law_params;
+  List.iter
+    (fun assumption ->
+      Format.fprintf ppf "@,@[<hov 2>assumption:@ %a@]" Pprintast.expression
+        assumption)
+    law.law_assumptions;
+  Format.fprintf ppf "@,@[<hov 2>conclusion:@ %a@]@]" Pprintast.expression
+    law.law_conclusion
+
+let print ppf t =
+  List.iter
+    (fun law -> Format.fprintf ppf "@[<v>%a@]@." print_law law)
+    (Option.value t ~default:[])
 
 module Serializable = struct
   type t = string
@@ -40,4 +104,4 @@ module Serializable = struct
   let print_objinfo ppf (_ : t) = Format.fprintf ppf "Unit with laws data"
 end
 
-let serialize laws = laws
+let serialize t = Option.map (fun (_ : law list) -> "(* Laws *)\n") t

@@ -1753,7 +1753,7 @@ let emit_atomic instr (op : Cmm.atomic_op) (size : Cmm.atomic_bitwidth) addr =
   let typ, src =
     match size with
     | Thirtytwo -> X86_ast.DWORD, arg32 instr src_index
-    | Sixtyfour | Word -> X86_ast.QWORD, arg instr src_index
+    | Sixtyfour | Word_int | Word_val -> X86_ast.QWORD, arg instr src_index
   in
   let dst = addressing addr typ instr first_memory_arg_index in
   Address_sanitizer.emit_sanitize ~dependencies:[| src |] ~instr ~address:dst
@@ -1790,7 +1790,7 @@ let emit_reinterpret_cast (cast : Cmm.reinterpret_cast) i =
   let open Simd_instrs in
   let distinct = not (Reg.same_loc i.arg.(0) i.res.(0)) in
   match cast with
-  | Int_of_value | Int_of_pointer | Value_of_int ->
+  | Int64_of_value | Int64_of_pointer | Value_of_int64 ->
     if distinct then I.mov (arg i 0) (res i 0)
   | Float_of_float32 | Float32_of_float ->
     if distinct then movss (arg i 0) (res i 0)
@@ -1826,13 +1826,13 @@ let emit_static_cast (cast : Cmm.static_cast) i =
   let open Simd_instrs in
   let distinct = not (Reg.same_loc i.arg.(0) i.res.(0)) in
   match cast with
-  | Float_of_int Float64 ->
+  | Float_of_int64 Float64 ->
     sse_or_avx_dst cvtsi2sd_X_r64m64 vcvtsi2sd_X_X_r64m64 (arg i 0) (res i 0)
-  | Int_of_float Float64 ->
+  | Int64_of_float Float64 ->
     sse_or_avx cvttsd2si_r64_Xm64 vcvttsd2si_r64_Xm64 (arg i 0) (res i 0)
-  | Float_of_int Float32 ->
+  | Float_of_int64 Float32 ->
     sse_or_avx_dst cvtsi2ss_X_r64m64 vcvtsi2ss_X_X_r64m64 (arg i 0) (res i 0)
-  | Int_of_float Float32 ->
+  | Int64_of_float Float32 ->
     sse_or_avx cvttss2si_r64_Xm32 vcvttss2si_r64_Xm32 (arg i 0) (res i 0)
   | Float_of_float32 ->
     sse_or_avx_dst cvtss2sd vcvtss2sd_X_X_Xm32 (arg i 0) (res i 0)

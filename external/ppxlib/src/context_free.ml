@@ -1,4 +1,3 @@
-(*$ open Ppxlib_cinaps_helpers $*)
 open! Import
 open Common
 open With_errors
@@ -224,11 +223,6 @@ module Rule = struct
       T (Attr_replace kind, T { name; attributes; expand })
   end
 
-  module Attribute_list = Attr_multiple_replace.Attribute_list
-  module Parsed_payload_list = Attr_multiple_replace.Parsed_payload_list
-
-  let attr_multiple_replace = Attr_multiple_replace.attr_multiple_replace
-
   let attr_str_type_decl attribute expand =
     T (Attr_str_type_decl, T { attribute; expand; expect = false })
 
@@ -403,6 +397,12 @@ let handle_attr_replace_once context attrs item base_ctxt : 'a option t =
   | Some (option, errors) -> (option, errors)
   | None -> (None, [])
 
+(* [context] gives the attribute context of the item, if it has one. *)
+let handle_attr_replace_opt context attrs item base_ctxt =
+  match context item with
+  | None -> return None
+  | Some context -> handle_attr_replace_once context attrs item base_ctxt
+
 (* Applies [once] until it returns [None], and tells whether it applied at
    all. Stops as soon as an application reports errors: the offending
    attributes may still be on the item, so applying again could loop. *)
@@ -440,7 +440,7 @@ let handle_attr_replace_sig attrs item base_ctxt =
 let rec map_node_rec attr_context attr_rules ext_context ts super_call loc
     base_ctxt x ~embed_errors =
   handle_attr_replace_fix
-    (fun x -> handle_attr_replace_once attr_context attr_rules x base_ctxt)
+    (fun x -> handle_attr_replace_opt attr_context attr_rules x base_ctxt)
     x
   >>= fun (_, x) ->
   map_extension_rec attr_context attr_rules ext_context ts super_call loc
@@ -469,21 +469,28 @@ and map_extension_rec attr_context attr_rules ext_context ts super_call loc
           map_node_rec attr_context attr_rules ext_context ts super_call loc
             base_ctxt x ~embed_errors)
 
-let map_context : type a. a EC.t -> a AC.t = function
-  | EC.Class_expr -> AC.Class_expr
-  | EC.Class_field -> AC.Class_field
-  | EC.Class_type -> AC.Class_type
-  | EC.Class_type_field -> AC.Class_type_field
-  | EC.Core_type -> AC.Core_type
-  | EC.Expression -> AC.Expression
-  | EC.Module_expr -> AC.Module_expr
-  | EC.Module_type -> AC.Module_type
-  | EC.Pattern -> AC.Pattern
-  | EC.Signature_item | EC.Structure_item ->
-      assert false
-      (* These can't happen because all the items get handled together in structure and
-         signature processing *)
-  | EC.Ppx_import -> AC.Type_declaration
+let map_context : type a. a EC.t -> a -> a AC.t option =
+ fun ext_context x ->
+  match ext_context with
+  | EC.Class_expr -> Some AC.Class_expr
+  | EC.Class_field -> Some AC.Class_field
+  | EC.Class_type -> Some AC.Class_type
+  | EC.Class_type_field -> Some AC.Class_type_field
+  | EC.Core_type -> Some AC.Core_type
+  | EC.Expression -> Some AC.Expression
+  | EC.Module_expr -> Some AC.Module_expr
+  | EC.Module_type -> Some AC.Module_type
+  | EC.Pattern -> Some AC.Pattern
+  | EC.Signature_item -> (
+      match x.psig_desc with
+      | Psig_extension _ -> Some AC.Psig_extension
+      | _ -> None)
+  | EC.Structure_item -> (
+      match x.pstr_desc with
+      | Pstr_extension _ -> Some AC.Pstr_extension
+      | Pstr_eval _ -> Some AC.Pstr_eval
+      | _ -> None)
+  | EC.Ppx_import -> Some AC.Type_declaration
 
 let map_node attr_rules ext_context ts super_call loc base_ctxt x ~hook
     ~embed_errors =
@@ -492,7 +499,7 @@ let map_node attr_rules ext_context ts super_call loc base_ctxt x ~hook
     Expansion_context.Extension.make ~extension_point_loc:loc ~base:base_ctxt ()
   in
   handle_attr_replace_fix
-    (fun x -> handle_attr_replace_once attr_context attr_rules x base_ctxt)
+    (fun x -> handle_attr_replace_opt attr_context attr_rules x base_ctxt)
     x
   >>= function
   | true, x ->
@@ -528,7 +535,7 @@ let rec map_nodes attr_rules ext_context ts super_call get_loc base_ctxt l ~hook
   | [] -> return []
   | x :: l -> (
       handle_attr_replace_fix
-        (fun x -> handle_attr_replace_once attr_context attr_rules x base_ctxt)
+        (fun x -> handle_attr_replace_opt attr_context attr_rules x base_ctxt)
         x
       >>= fun (_, x) ->
       match EC.get_extension ext_context x with
@@ -649,7 +656,7 @@ let context_free_attribute_modification ~loc =
    of one element; it only has [@@deriving].
 *)
 let handle_attr_group_inline attrs rf ~items ~expanded_items ~loc ~base_ctxt
-    ~embed_errors ~convert_exn =
+    ~embed_errors ~reset_inline_gensym ~convert_exn =
   List.fold_left attrs ~init:(return [])
     ~f:(fun acc (Rule.Attr_group_inline.T group) ->
       acc >>= fun acc ->
@@ -660,6 +667,7 @@ let handle_attr_group_inline attrs rf ~items ~expanded_items ~loc ~base_ctxt
       | None, Some _ | Some _, None ->
           context_free_attribute_modification ~loc |> of_result ~default:acc
       | Some values, Some _ -> (
+          if reset_inline_gensym then Common.Private.reset_gen_symbol ();
           let ctxt =
             Expansion_context.Deriver.make ~derived_item_loc:loc
               ~inline:group.expect ~base:base_ctxt ()
@@ -672,7 +680,7 @@ let handle_attr_group_inline attrs rf ~items ~expanded_items ~loc ~base_ctxt
             return (error_item :: acc)))
 
 let handle_attr_inline attrs ~convert_exn ~item ~expanded_item ~loc ~base_ctxt
-    ~embed_errors =
+    ~embed_errors ~reset_inline_gensym =
   List.fold_left attrs ~init:(return []) ~f:(fun acc (Rule.Attr_inline.T a) ->
       acc >>= fun acc ->
       Attribute.get_res a.attribute item |> of_result ~default:None
@@ -684,6 +692,7 @@ let handle_attr_inline attrs ~convert_exn ~item ~expanded_item ~loc ~base_ctxt
       | None, Some _ | Some _, None ->
           context_free_attribute_modification ~loc |> of_result ~default:acc
       | Some value, Some _ -> (
+          if reset_inline_gensym then Common.Private.reset_gen_symbol ();
           let ctxt =
             Expansion_context.Deriver.make ~derived_item_loc:loc
               ~inline:a.expect ~base:base_ctxt ()
@@ -696,7 +705,7 @@ let handle_attr_inline attrs ~convert_exn ~item ~expanded_item ~loc ~base_ctxt
             return (error_item :: acc)))
 
 let handle_attr_floating_inline attrs ~item ~loc ~base_ctxt ~embed_errors
-    ~convert_exn =
+    ~reset_inline_gensym ~convert_exn =
   List.fold_left attrs ~init:(return [])
     ~f:(fun acc (Rule.Attr_floating_inline.T a) ->
       acc >>= fun acc ->
@@ -705,6 +714,7 @@ let handle_attr_floating_inline attrs ~item ~loc ~base_ctxt ~embed_errors
       >>= function
       | None -> return acc
       | Some value -> (
+          if reset_inline_gensym then Common.Private.reset_gen_symbol ();
           let ctxt =
             Expansion_context.Deriver.make ~derived_item_loc:loc ~inline:true
               ~base:base_ctxt ()
@@ -736,8 +746,8 @@ let with_context base_ctxt e =
       >>| fun e -> (Expansion_context.Base.enter_value ~loc txt base_ctxt, e)
 
 class map_top_down ?(expect_mismatch_handler = Expect_mismatch_handler.nop)
-  ?(generated_code_hook = Generated_code_hook.nop) ?(embed_errors = false) rules
-  =
+  ?(generated_code_hook = Generated_code_hook.nop) ?(embed_errors = false)
+  ?(reset_inline_gensym = false) rules =
   let hook = generated_code_hook in
 
   let special_functions =
@@ -854,9 +864,13 @@ class map_top_down ?(expect_mismatch_handler = Expect_mismatch_handler.nop)
 
   let map_node = map_node ~hook ~embed_errors in
   let map_nodes = map_nodes ~hook ~embed_errors in
-  let handle_attr_group_inline = handle_attr_group_inline ~embed_errors in
-  let handle_attr_inline = handle_attr_inline ~embed_errors in
-  let handle_attr_floating_inline = handle_attr_floating_inline ~embed_errors in
+  let handle_attr_group_inline =
+    handle_attr_group_inline ~embed_errors ~reset_inline_gensym
+  in
+  let handle_attr_inline = handle_attr_inline ~embed_errors ~reset_inline_gensym in
+  let handle_attr_floating_inline =
+    handle_attr_floating_inline ~embed_errors ~reset_inline_gensym
+  in
 
   object (self)
     inherit Ast_traverse.map_with_expansion_context_and_errors as super
@@ -1184,6 +1198,8 @@ class map_top_down ?(expect_mismatch_handler = Expect_mismatch_handler.nop)
       in
       loop st ~in_generated_code:false
 
+    (* TODO: unify code once [signature] and [structure] becomes
+    symmetric again. *)
     method! signature_items base_ctxt psg_items =
       let convert_exn = exn_to_sigi in
       let rec with_extra_items item ~extra_items ~expect_items ~rest
