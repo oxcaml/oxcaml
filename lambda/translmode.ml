@@ -66,3 +66,22 @@ let transl_unique_barrier barrier =
 let transl_staticity_mode = function
   | Staticity.Static -> Static
   | Staticity.Dynamic -> Dynamic
+
+let safe_boxing_locality_mode env ~ty ~val_mode =
+  match (val_mode : Lambda.locality_mode), ty with
+  | Alloc_heap, _ | Alloc_local, None -> alloc_heap
+  | Alloc_local, Some ty ->
+    (* [At_most_crosses] (assuming that this type could cross) is the safe
+       overapproximation here: box locally only if [ty] cannot cross locality,
+       whatever the parts of its kind that are not known exactly turn out to
+       be. *)
+    let crossing =
+      Ctype.crossing_of_ty env ~approximation_mode:At_most_crosses ty
+    in
+    let areality = Crossing.Axis.Comonadic Areality in
+    if
+      Crossing.Per_axis.le areality
+        (Crossing.proj areality Crossing.max)
+        (Crossing.proj areality crossing)
+    then val_mode
+    else alloc_heap

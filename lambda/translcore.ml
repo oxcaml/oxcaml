@@ -918,7 +918,10 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
             | Boxing (locality_mode, _) -> locality_mode
             | Non_boxing _ -> assert false
           in
-          let mode = transl_typed_locality_mode_r locality_mode in
+          let mode =
+            safe_boxing_locality_mode e.exp_env ~ty:(Some e.exp_type)
+              ~val_mode:(transl_typed_locality_mode_r locality_mode)
+          in
           Some (Pfloatfield (lbl.lbl_pos, sem, mode), [targ])
         | Record_ufloat ->
           Some (Pufloatfield (lbl.lbl_pos, sem), [targ])
@@ -954,7 +957,10 @@ and transl_exp0 ~in_new_scope ~scopes (layout : Lambda.layout) e =
                 if i <> lbl.lbl_pos then Lambda.alloc_heap
                 else
                   match float with
-                    | Boxing (mode, _) -> transl_typed_locality_mode_r mode
+                    | Boxing (mode, _) ->
+                        safe_boxing_locality_mode e.exp_env
+                          ~ty:(Some e.exp_type)
+                          ~val_mode:(transl_typed_locality_mode_r mode)
                     | Non_boxing _ ->
                         Misc.fatal_error
                           "expected typechecking to make [float] boxing mode\
