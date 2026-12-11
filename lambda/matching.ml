@@ -261,8 +261,10 @@ let transl_deref_address deref_address =
 let bind_address (id, duid) deref_address action =
   match deref_address with
   | Some deref_address ->
-      bind_with_layout Alias (id, duid, Punboxed_product address_layouts)
-        (transl_deref_address deref_address) action
+      { action with
+        lam =
+          bind_with_layout Alias (id, duid, Punboxed_product address_layouts)
+            (transl_deref_address deref_address) action.lam }
   | None -> fatal_error "Matching: dereference pattern without an address"
 
 module General = struct
