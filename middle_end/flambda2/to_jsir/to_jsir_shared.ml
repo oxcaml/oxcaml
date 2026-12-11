@@ -148,9 +148,8 @@ let bound_parameters ~env bound_params =
     (Bound_parameters.to_list bound_params)
     ([], env)
 
-let repr_of_value_subkind
-    (subkind : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
-    Optimization_hint.repr =
+let repr_of_value_subkind (subkind : Flambda_kind.With_subkind.Stored_subkind.t)
+    : Optimization_hint.repr =
   match subkind with
   | Boxed_float -> Float
   | Boxed_int32 -> Int32
