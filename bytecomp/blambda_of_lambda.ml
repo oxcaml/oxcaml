@@ -253,10 +253,11 @@ and copy_product_fields elements expr ~make_block =
   (* Bind expr to a variable so it's only evaluated once *)
   let id = Ident.create_local "copy_src" in
   let copied_fields =
-    List.mapi
-      (fun i field_layout ->
-        copy_of_layout field_layout (Prim (Getfield i, [Var id])))
-      elements
+    Iarray.to_list
+      (Iarray.mapi
+         (fun i field_layout ->
+           copy_of_layout field_layout (Prim (Getfield i, [Var id])))
+         elements)
   in
   Let { id; arg = expr; body = make_block copied_fields }
 
@@ -297,13 +298,15 @@ let overwrite_singleton_product shape ~block value =
 (** [duplicate_mixed_block shape expr] generates Blambda code that duplicates
     the block [expr] deeply by first using [caml_obj_dup], then deeply copying
     each contained mixed block. *)
-let duplicate_mixed_block (shape : Lambda.layout list) expr =
+let duplicate_mixed_block (shape : Lambda.layout iarray) expr =
   let dup_id = Ident.create_local "dup" in
   let copy_field i elt =
     copy_if_product elt (Prim (Getfield i, [Var dup_id]))
     |> Option.map (fun field -> Prim (Setfield i, [Var dup_id; field]))
   in
-  let copies = List.filter_map Fun.id (List.mapi copy_field shape) in
+  let copies =
+    List.filter_map Fun.id (List.mapi copy_field (Iarray.to_list shape))
+  in
   Let
     { id = dup_id;
       arg = Prim (Ccall "caml_obj_dup", [expr]);
@@ -804,7 +807,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
       | Shape mixed_shape -> (
         match Lambda.singleton_product_shape_for_bytecode mixed_shape, args with
         | Some elements, [arg] ->
-          let total_len = List.length elements in
+          let total_len = Iarray.length elements in
           pseudo_event
             (copy_product_fields elements (comp_expr arg)
                ~make_block:(fun fields ->
@@ -813,7 +816,8 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
           let fields =
             List.map2
               (fun elt arg -> copy_of_layout elt (comp_expr arg))
-              mixed_shape args
+              (Iarray.to_list mixed_shape)
+              args
           in
           let total_len = List.length fields in
           pseudo_event (Prim (block_primitive shape ~tag ~total_len, fields)))
@@ -1286,7 +1290,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
            component, but it must not be shared with the record, or a later
            mutation of the record would be visible through the unboxed value. *)
         let make_block fields =
-          let total_len = List.length shape in
+          let total_len = Iarray.length shape in
           pseudo_event
             (Prim (block_primitive (Shape shape) ~tag:0 ~total_len, fields))
         in

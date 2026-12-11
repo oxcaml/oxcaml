@@ -161,6 +161,9 @@ let array_set_kind ppf k =
     fprintf ppf "ignorableproduct %s" (ignorable_product_element_kinds kinds)
   | Punspecializedarray_set mode -> fprintf ppf "unspecialized%a" pp_mode mode
 
+let pp_print_iarray ~pp_sep pp ppf a =
+  pp_print_list ~pp_sep pp ppf (Iarray.to_list a)
+
 let locality_mode_if_local = function
   | Alloc_heap -> ""
   | Alloc_local -> "local"
@@ -194,9 +197,12 @@ let mixed_block_field_with print_value_kind print_product ppf
 
 let rec constructor_mixed_field print_value_kind ppf layout =
   mixed_block_field_with print_value_kind
-    (Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
-       (constructor_mixed_field print_value_kind))
+    (constructor_mixed_fields print_value_kind)
     ppf layout
+
+and constructor_mixed_fields print_value_kind ppf layouts =
+  pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
+    (constructor_mixed_field print_value_kind) ppf layouts
 
 let constructor_shape print_value_kind ppf shape =
   match shape with
@@ -205,9 +211,7 @@ let constructor_shape print_value_kind ppf shape =
      Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
        print_value_kind ppf fields
   | Constructor_shape_mixed shape->
-    fprintf ppf "%a"
-      (Format.pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
-         (constructor_mixed_field print_value_kind)) shape
+    fprintf ppf "%a" (constructor_mixed_fields print_value_kind) shape
 
 let tag_and_constructor_shape print_value_kind ppf (tag, shape) =
   fprintf ppf "@[<hov 1>[%d:@ %a]@]"
@@ -262,7 +266,7 @@ let rec layout ppf lay_ =
   | Pvoid -> fprintf ppf "void"
   | Punboxed_product layouts ->
     fprintf ppf "@[<hov 1>#(%a)@]"
-      (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ",@ ") layout)
+      (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ",@ ") layout)
       layouts
   | Psplicevar id -> fprintf ppf "$%a" Layout_ident.print id
 
@@ -358,11 +362,11 @@ let rec mixed_block_field ppf layout =
   mixed_block_field_with value_kind mixed_block_shape ppf layout
 
 and mixed_block_shape ppf shape =
-  match shape with
-  | [] -> ()
-  | [layout] -> fprintf ppf " (%a)" mixed_block_field layout
+  match Iarray.length shape with
+  | 0 -> ()
+  | 1 -> fprintf ppf " (%a)" mixed_block_field (Iarray.get shape 0)
   | _ -> begin
-    List.iteri (fun i layout ->
+    Iarray.iteri (fun i layout ->
       if i = 0 then
         fprintf ppf " (%a" mixed_block_field layout
       else
@@ -374,7 +378,7 @@ and mixed_block_shape ppf shape =
 let block_shape ppf shape = match shape with
   | All_value -> ()
   | Shape shape ->
-      if List.for_all ((=) (Pvalue Lambda.generic_value)) shape then ()
+      if Iarray.for_all ((=) (Pvalue Lambda.generic_value)) shape then ()
       else mixed_block_shape ppf shape
 
 let field_read_semantics ppf sem =
@@ -539,11 +543,11 @@ let primitive ppf = function
   | Preperform -> fprintf ppf "reperform"
   | Pmake_unboxed_product layouts ->
       fprintf ppf "make_unboxed_product #(%a)"
-        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") layout)
+        (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ", ") layout)
         layouts
   | Punboxed_product_field (n, layouts) ->
       fprintf ppf "unboxed_product_field %d #(%a)" n
-        (pp_print_list ~pp_sep:(fun ppf () -> fprintf ppf ", ") layout)
+        (pp_print_iarray ~pp_sep:(fun ppf () -> fprintf ppf ", ") layout)
         layouts
   | Parray_element_size_in_bytes ak ->
       fprintf ppf "array_element_size_in_bytes (%s)" (array_kind ak)

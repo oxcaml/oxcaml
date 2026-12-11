@@ -99,4 +99,4 @@ val classify_lazy_argument : Typedtree.expression ->
    The shape must not contain any splice variables. *)
 val assert_mixed_product_support_for_lambda_shape :
   Location.t -> Typedecl.Mixed_product_kind.t
-  -> Lambda.layout list -> unit
+  -> Lambda.layout iarray -> unit

@@ -1159,7 +1159,7 @@ let add_arg_block_to_module_representation = function
   | Module_value_only { field_count } ->
     Module_value_only { field_count = field_count + 1 }
   | Module_mixed shape ->
-    Module_mixed (shape @ [ layout_value_field ])
+    Module_mixed (Iarray.append shape [| layout_value_field |])
 
 (* The argument block is appended after the primary block's fields; must agree
    with [Typemod.arg_signature] and [main_repr_of_argument_unit]. *)

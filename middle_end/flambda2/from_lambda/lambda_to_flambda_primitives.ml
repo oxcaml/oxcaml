@@ -134,12 +134,12 @@ let convert_block_shape ~machine_width (shape : L.block_shape) ~num_fields =
         K.With_subkind.from_lambda_value_kind ~machine_width vk :: acc
       | Pvoid -> acc
       | Punboxed_product layouts ->
-        List.fold_left collect_value_fields acc layouts
+        Iarray.fold_left collect_value_fields acc layouts
       | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
         Misc.fatal_error "convert_block_shape: non-uniform shape"
     in
-    let fields = List.fold_left collect_value_fields [] shape |> List.rev in
+    let fields = Iarray.fold_left collect_value_fields [] shape |> List.rev in
     let fields_length = List.length fields in
     if num_fields <> fields_length
     then
@@ -1914,9 +1914,9 @@ let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
 
    Once we can box things as tagged immediates, the return type of this function
    must change. *)
-let block_shape_for_boxing ~prim_name (layout : L.layout) : L.layout list =
+let block_shape_for_boxing ~prim_name (layout : L.layout) : L.layout iarray =
   match layout with
-  | Pvoid -> []
+  | Pvoid -> [||]
   | Punboxed_product layouts -> layouts
   (* We can't use [Box_number], since it is immutable and can be optimized as
      such, but [Punboxed_vector] here really could correspond to a singleton
@@ -1924,7 +1924,7 @@ let block_shape_for_boxing ~prim_name (layout : L.layout) : L.layout list =
      the immutable optimizations. *)
   | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask ->
-    [layout]
+    [| layout |]
   | Ptop ->
     Misc.fatal_errorf "block_shape_for_boxing: %s: Ptop layout" prim_name
   | Pbottom ->
@@ -1972,9 +1972,9 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     in
     [Variadic (Make_block (Mixed (tag, kind_shape), mutability, mode), args)]
 
-let convert_block_unboxing ~machine_width tag (shape : L.layout list) mut
+let convert_block_unboxing ~machine_width tag (shape : L.layout iarray) mut
     (arg : H.simple_or_prim) : H.expr_primitive list =
-  let num_elements = List.length shape in
+  let num_elements = Iarray.length shape in
   let shape = Mixed_block_shape.of_layouts shape in
   let flattened_reordered_shape =
     Mixed_block_shape.flattened_reordered_shape shape
@@ -2037,25 +2037,24 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | Pmake_unboxed_product layouts, _ ->
     (* CR mshinwell: this should check the unarized lengths of [layouts] and
        [args] (like [Parray_element_size_in_bytes] below) *)
-    if List.compare_lengths layouts args <> 0
+    if Iarray.length layouts <> List.length args
     then
       Misc.fatal_errorf "Pmake_unboxed_product: expected %d arguments, got %d"
-        (List.length layouts) (List.length args);
+        (Iarray.length layouts) (List.length args);
     List.map (fun arg : H.expr_primitive -> Simple arg) (List.flatten orig_args)
   | Punboxed_product_field (n, layouts), [_] ->
-    let layouts_array = Array.of_list layouts in
-    if n < 0 || n >= Array.length layouts_array
+    if n < 0 || n >= Iarray.length layouts
     then Misc.fatal_errorf "Invalid field index %d for Punboxed_product_field" n;
     let field_arity_component =
       (* N.B. The arity of the field being projected may in itself be an unboxed
          product. *)
-      layouts_array.(n)
+      Iarray.get layouts n
       |> Flambda_arity.Component_for_creation.from_lambda ~machine_width
     in
     let field_arity = Flambda_arity.create [field_arity_component] in
     let num_fields_prior_to_projected_fields =
-      Misc.Stdlib.List.split_at n layouts
-      |> fst
+      Iarray.sub layouts ~pos:0 ~len:n
+      |> Iarray.to_list
       |> List.map
            (Flambda_arity.Component_for_creation.from_lambda ~machine_width)
       |> Flambda_arity.create |> Flambda_arity.cardinal_unarized

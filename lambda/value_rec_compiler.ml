@@ -191,12 +191,14 @@ let non_native_block_size shape =
     Mixed_block_shape.new_block_length shape
   else
     match singleton_product_shape_for_bytecode shape with
-    | Some elements -> List.length elements
-    | None -> List.length shape
+    | Some elements -> Iarray.length elements
+    | None -> Iarray.length shape
 
 let compute_mixed_block_size shape =
   if Clflags.target_is_native () then
-    let bytes = Mixed_product_bytes.count (Punboxed_product shape) in
+    let bytes =
+      Mixed_product_bytes.count (Punboxed_product shape)
+    in
     let value_prefix_len = Mixed_product_bytes.value_prefix_len bytes in
     let size = Mixed_product_bytes.size_in_words bytes in
     { size; value_prefix_len }

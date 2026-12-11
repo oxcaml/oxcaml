@@ -202,7 +202,8 @@ type ('a, 'b) singleton_or_product =
   | Product of 'b
 
 let singleton_or_product_of_layout (layout : Lambda.layout) :
-    (Singleton_mixed_block_element.t, _) singleton_or_product =
+    (Singleton_mixed_block_element.t, Lambda.layout iarray) singleton_or_product
+    =
   let vec128 = Lambda.Punboxed_vector Unboxed_vec128 in
   match layout with
   | Pvalue vk -> Singleton (Value vk)
@@ -216,14 +217,16 @@ let singleton_or_product_of_layout (layout : Lambda.layout) :
   | Punboxed_or_untagged_integer Untagged_int -> Singleton Untagged_immediate
   | Punboxed_vector Unboxed_vec128 -> Singleton Vec128
   | Punboxed_vector Unboxed_vec256 ->
-    if Lambda.split_vectors then Product [vec128; vec128] else Singleton Vec256
+    if Lambda.split_vectors
+    then Product [| vec128; vec128 |]
+    else Singleton Vec256
   | Punboxed_vector Unboxed_vec512 ->
     if Lambda.split_vectors
-    then Product [vec128; vec128; vec128; vec128]
+    then Product [| vec128; vec128; vec128; vec128 |]
     else Singleton Vec512
   | Punboxed_mask ->
     if Lambda.split_vectors then Singleton Bits64 else Singleton Mask
-  | Pvoid -> Product []
+  | Pvoid -> Product [||]
   | Punboxed_product sub_layouts -> Product sub_layouts
   | Psplicevar _ ->
     Misc.fatal_error "singleton_or_product_of_layout: Psplicevar"
@@ -240,8 +243,10 @@ let rec flatten_one : int -> Lambda.layout -> shape_with_paths =
     flatten_list sub_layouts
     |> Array.map (fun (sub_element, path) -> sub_element, index :: path)
 
-and flatten_list : Lambda.layout list -> shape_with_paths =
- fun sub_layouts -> List.mapi flatten_one sub_layouts |> Array.concat
+and flatten_list : Lambda.layout iarray -> shape_with_paths =
+ fun sub_layouts ->
+  Iarray.mapi flatten_one sub_layouts
+  |> Iarray.to_array |> Misc.Stdlib.Array.concat_arrays
 
 let rec build_tree_one :
     (path, int) Hashtbl.t -> path -> int -> Lambda.layout -> tree =
@@ -261,14 +266,14 @@ let rec build_tree_one :
     Node { children }
 
 and build_tree_list :
-    (path, int) Hashtbl.t -> path -> Lambda.layout list -> tree array =
+    (path, int) Hashtbl.t -> path -> Lambda.layout iarray -> tree array =
  fun old_path_to_new_index path sub_layouts ->
-  List.mapi
+  Iarray.mapi
     (fun i sub_layout -> build_tree_one old_path_to_new_index path i sub_layout)
     sub_layouts
-  |> Array.of_list
+  |> Iarray.to_array
 
-let of_layouts (original_shape : Lambda.layout list) : t =
+let of_layouts (original_shape : Lambda.layout iarray) : t =
   let flattened_shape_with_paths = flatten_list original_shape in
   let prefix = ref [] in
   let suffix = ref [] in
@@ -291,7 +296,7 @@ let of_layouts (original_shape : Lambda.layout list) : t =
   let new_index_to_old_path =
     Array.make (Array.length flattened_reordered_shape) []
   in
-  let old_path_to_new_index = Hashtbl.create (List.length original_shape) in
+  let old_path_to_new_index = Hashtbl.create (Iarray.length original_shape) in
   Array.iteri
     (fun new_index (_elem, old_path) ->
       new_index_to_old_path.(new_index) <- old_path;
