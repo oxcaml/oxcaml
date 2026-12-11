@@ -1083,6 +1083,7 @@ type lambda =
   | Ltemplate of lfunction
   (* [Linstantiate] should only exist in the tlambda stage. *)
   | Linstantiate of lambda_apply
+  | Llaw of Ident.t
 
 and rec_binding = {
   id : Ident.t;

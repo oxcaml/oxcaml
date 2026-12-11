@@ -84,6 +84,11 @@ let field_path path field =
     Some(Longident.Ldot(Location.mknoloc p,
          Location.mknoloc (Ident.name field)))
 
+let transl_law decl body =
+  match decl.law_flag with
+  | Provable -> Lsequence (Llaw decl.law_id, body)
+  | Testable -> body
+
 (* Compile type extensions *)
 
 let transl_type_extension ~scopes env rootpath tyext body =
@@ -1073,11 +1078,15 @@ and transl_structure ~scopes loc
                    body),
               repr
           end
+      | Tstr_law decl ->
+          let body, repr =
+            transl_structure ~scopes loc fields cc rootpath final_env rem
+          in
+          transl_law decl body, repr
       | Tstr_modtype _
       | Tstr_class_type _
       | Tstr_attribute _
-      | Tstr_jkind _
-      | Tstr_law _ ->
+      | Tstr_jkind _ ->
           transl_structure ~scopes loc fields cc rootpath final_env rem
 
 (* construct functor application in "include functor" case *)
@@ -1514,9 +1523,9 @@ let transl_toplevel_item ~scopes item =
   | Tstr_type _
   | Tstr_class_type _
   | Tstr_attribute _
-  | Tstr_jkind _
-  | Tstr_law _ ->
+  | Tstr_jkind _ ->
       lambda_unit
+  | Tstr_law decl -> transl_law decl lambda_unit
 
 let transl_toplevel_item_and_close ~scopes itm =
   close_toplevel_term

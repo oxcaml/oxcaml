@@ -380,7 +380,8 @@ let jkind_declaration _sub decl =
     pjkind_loc = decl.jkind_jkind.jkind_loc }
 
 let law_declaration sub (decl : T.law_declaration) =
-  { plaw_name = map_loc sub decl.law_name;
+  { plaw_flag = decl.law_flag;
+    plaw_name = map_loc sub decl.law_name;
     plaw_params =
       List.map
         (fun (p : T.law_param) ->

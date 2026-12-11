@@ -167,7 +167,8 @@ let rec assert_no_splices (lam : Lambda.lambda) =
   | Levent _ | Lifused _ -> ()
   | Lregion (_, layout) -> assert_layout_contains_no_splices layout
   | Lexclave _ -> ()
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _ | Linstantiate _ ->
+  | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+  | Linstantiate _ ->
     Lambda.fatal_error_invalid_constructor lam);
   Lambda.iter_head_constructor assert_no_splices lam
 
@@ -1177,6 +1178,9 @@ let rec eval_lam ?name ctx env old_lambda : halves =
          && new_layout == old_layout
        then old_lambda
        else Lifthenelse (new_cond, new_ifso, new_ifnot, new_layout))
+  | Llaw _ -> Lambda.fatal_error_invalid_constructor old_lambda
+  (* Erase laws: *)
+  | Lsequence (Llaw _, body) -> eval_lam ?name ctx env body
   | Lsequence (old_left, old_right) ->
     (* left; right ~>
          let { c = _; r = left_r } = eval_lam env left in
@@ -2078,10 +2082,11 @@ let eval ~cu_static_data template_lam =
          evaluation). *)
       if
         (not Language_extension.(is_at_least Layout_poly Alpha))
+        && not (Language_extension.is_enabled Laws)
         && not (template_lam == lambda)
       then
         Misc.fatal_error
-          "Static eval did something non-trivial but layout poly is disabled.";
+          "Static eval changed Lambda with layout poly and laws disabled.";
       { CU_data.templates = Ctx.store ctx; cu = slv_comptime }, lambda)
 
 let report_error_doc ppf = function

@@ -365,8 +365,8 @@ let spec_expression sub
    stexp_env = sub.env sub stexp_env}
 
 let[@warning "+9"] law_declaration sub
-     {law_id; law_name; law_law; law_params; law_assumptions; law_conclusion;
-      law_attributes; law_loc} =
+     {law_id; law_name; law_flag; law_law; law_params; law_assumptions;
+      law_conclusion; law_attributes; law_loc} =
   let law_name = map_loc sub law_name in
   let law_params =
     List.map
@@ -379,8 +379,8 @@ let[@warning "+9"] law_declaration sub
   let law_conclusion = sub.spec_expression sub law_conclusion in
   let law_attributes = sub.attributes sub law_attributes in
   let law_loc = sub.location sub law_loc in
-  {law_id; law_name; law_law; law_params; law_assumptions; law_conclusion;
-   law_attributes; law_loc}
+  {law_id; law_name; law_flag; law_law; law_params; law_assumptions;
+   law_conclusion; law_attributes; law_loc}
 
 let pat_extra sub = function
   | Tpat_unpack as d -> d
