@@ -16,7 +16,7 @@
 
 type payload =
   { size : int;
-    arity : [`Unarized] Flambda_arity.t
+    arity : [`Complex] Flambda_arity.t
   }
 
 include Slot.Make (struct
@@ -30,9 +30,9 @@ end)
 
 let create compilation_unit ~name ~size ~arity =
   let arity =
-    Flambda_arity.unarized_components arity
+    Flambda_arity.unarize arity
     |> List.map Flambda_kind.With_subkind.erase_subkind
-    |> Flambda_arity.create_singletons
+    |> Flambda_arity.with_unarized_kinds arity
   in
   create compilation_unit ~name { size; arity }
 
