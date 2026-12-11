@@ -19,24 +19,26 @@ let f (r : int option ref) =
 [%%expect {|
 (let
   (f/0 =
-     (function r/0 : int
+     (function {nlocal = 0} r/0 : int
        (catch
          (catch
            (catch
-             (let (*match*/0 =o (field_mut 0 r/0))
+             (let (*match*/0 =o? (field_mut 0 r/0))
                (if *match*/0
-                 (let (x/0 =a (field_imm 0 *match*/0))
-                   (catch (if (!= x/0 1) (exit 4) (exit 3 x/0)) with (4)
-                     (let (x/1 =a x/0) (exit 3 x/1))))
+                 (let (x/0 =a? (field_imm 0 *match*/0))
+                   (catch (if (%int_notequal x/0 1) (exit 4) (exit 3 x/0))
+                    with (4) (let (x/1 =a[value<int>] x/0) (exit 3 x/1))))
                  0))
-            with (3 x/2[int])
+            with (3 x/2[value<int>])
              (if (seq (setfield_ptr 0 r/0 0) 0) x/2 (exit 2)))
           with (2)
-           (let (*match*/1 =o (field_mut 0 r/0))
+           (let (*match*/1 =o? (field_mut 0 r/0))
              (if *match*/1
-               (let (v/0 =a (field_imm 0 *match*/1)) (+ v/0 1000)) (exit 1))))
-        with (1) (raise (makeblock 0 (global Match_failure/0!) [0: "" 2 2])))))
-  (apply (field_mut 1 (global Toploop!)) "f" f/0))
+               (let (v/0 =a? (field_imm 0 *match*/1)) (%int_add v/0 1000))
+               (exit 1))))
+        with (1)
+         (raise (makeblock 0 (getpredef Match_failure/0!!) [0: "" 2 2])))))
+  (apply (field_imm 1 (global Toploop!)) "f" f/0))
 val f : int option ref -> int = <fun>
 |}];;
 
@@ -55,20 +57,23 @@ let g (r : int option immut_ref) =
 type 'a immut_ref = { contents : 'a; }
 (let
   (g/0 =
-     (function r/1 : int
+     (function {nlocal = 0} r/1[value<(consts ()) (non_consts ([0: *]))>]
+       : int
        (catch
          (catch
-           (let (*match*/2 =a (field_imm 0 r/1))
+           (let (*match*/2 =a? (field_imm 0 r/1))
              (if *match*/2
-               (let (x/3 =a (field_imm 0 *match*/2))
-                 (catch (if (!= x/3 1) (exit 9) (exit 8 x/3)) with (9)
-                   (let (x/4 =a x/3) (exit 8 x/4))))
+               (let (x/3 =a? (field_imm 0 *match*/2))
+                 (catch (if (%int_notequal x/3 1) (exit 9) (exit 8 x/3))
+                  with (9) (let (x/4 =a[value<int>] x/3) (exit 8 x/4))))
                0))
-          with (8 x/5[int]) (if (seq (ignore (opaque r/1)) 0) x/5 (exit 7)))
+          with (8 x/5[value<int>])
+           (if (seq (ignore (opaque r/1)) 0) x/5 (exit 7)))
         with (7)
-         (let (*match*/3 =a (field_imm 0 r/1) v/1 =a (field_imm 0 *match*/3))
-           (+ v/1 1000)))))
-  (apply (field_mut 1 (global Toploop!)) "g" g/0))
+         (let
+           (*match*/3 =a? (field_imm 0 r/1) v/1 =a? (field_imm 0 *match*/3))
+           (%int_add v/1 1000)))))
+  (apply (field_imm 1 (global Toploop!)) "g" g/0))
 val g : int option immut_ref -> int = <fun>
 |}];;
 
@@ -82,26 +87,27 @@ let h (r : int option immut_ref) =
 [%%expect {|
 (let
   (h/0 =
-     (function r/2 : int
+     (function {nlocal = 0} r/2[value<(consts ()) (non_consts ([0: *]))>]
+       : int
        (catch
          (catch
            (catch
-             (let (*match*/4 =a (field_imm 0 r/2))
+             (let (*match*/4 =a? (field_imm 0 r/2))
                (if *match*/4
-                 (let (x/6 =a (field_imm 0 *match*/4))
-                   (catch (if (!= x/6 1) (exit 14) (exit 13 x/6)) with (14)
-                     (let (x/7 =a x/6) (exit 13 x/7))))
+                 (let (x/6 =a? (field_imm 0 *match*/4))
+                   (catch (if (%int_notequal x/6 1) (exit 14) (exit 13 x/6))
+                    with (14) (let (x/7 =a[value<int>] x/6) (exit 13 x/7))))
                  0))
-            with (13 x/8[int]) (if 0 x/8 (exit 12)))
+            with (13 x/8[value<int>]) (if 0 x/8 (exit 12)))
           with (12)
            (if 1
              (let
-               (*match*/5 =a (field_imm 0 r/2)
-                v/2 =a (field_imm 0 *match*/5))
-               (+ v/2 1000))
+               (*match*/5 =a? (field_imm 0 r/2)
+                v/2 =a? (field_imm 0 *match*/5))
+               (%int_add v/2 1000))
              (exit 11)))
         with (11)
-         (raise (makeblock 0 (global Match_failure/0!) [0: "" 2 2])))))
-  (apply (field_mut 1 (global Toploop!)) "h" h/0))
+         (raise (makeblock 0 (getpredef Match_failure/0!!) [0: "" 2 2])))))
+  (apply (field_imm 1 (global Toploop!)) "h" h/0))
 val h : int option immut_ref -> int = <fun>
 |}]
