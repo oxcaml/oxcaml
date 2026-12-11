@@ -77,6 +77,7 @@ let enter_continuation continuation ~recursive ~is_exn_handler params (t : t) =
       direct_aliases = Variable.Map.empty;
       mutable_let_prims_rev = [];
       defined = Variable.Set.empty;
+      begun_regions = Variable.Set.empty;
       ended_regions = Variable.Set.empty;
       code_ids = Code_id.Map.empty;
       value_slots = Value_slot.Map.empty;
@@ -371,6 +372,11 @@ let record_let_binding ~rewrite_id ~generate_phantom_lets ~let_bound
           update_top_of_stack ~t ~f:(fun elt ->
               let ended_regions = Variable.Set.add region elt.ended_regions in
               { elt with ended_regions }))
+      | Variadic ((Begin_region _ | Begin_try_region _), _) ->
+        let t = record_var_bindings t free_names in
+        update_top_of_stack ~t ~f:(fun elt ->
+            let begun_regions = Variable.Set.add var elt.begun_regions in
+            { elt with begun_regions })
       | Unary (Is_int _, simple) -> (
         match Simple.must_be_var simple with
         | Some (v, _) ->

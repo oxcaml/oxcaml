@@ -96,6 +96,8 @@ module Continuation_info : sig
       direct_aliases : Simple.t Variable.Map.t;
       mutable_let_prims_rev : Mutable_let_prim.List.t;
       defined : Variable.Set.t;
+      begun_regions : Variable.Set.t;
+          (** The variables bound by a [Begin_region] in the handler. *)
       ended_regions : Variable.Set.t;
           (** The variables given to an [End_region] in the handler. These are
               not uses (see [Flow_acc.record_let_binding]). *)

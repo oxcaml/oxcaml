@@ -22,7 +22,6 @@ type t =
     code_id_to_code_id : Code_id.Set.t Code_id.Map.t;
     unconditionally_used : Name.Set.t;
     code_id_unconditionally_used : Code_id.Set.t;
-    ended_region_names : Name.Set.t;
     is_toplevel : bool
   }
 
@@ -154,8 +153,7 @@ let empty code_age_relation is_toplevel ~code_ids_to_never_delete =
     code_id_to_name = Code_id.Map.empty;
     code_id_to_code_id = Code_id.Map.empty;
     unconditionally_used = Name.Set.empty;
-    code_id_unconditionally_used = code_ids_to_never_delete;
-    ended_region_names = Name.Set.empty
+    code_id_unconditionally_used = code_ids_to_never_delete
   }
 
 let print ppf
@@ -166,16 +164,14 @@ let print ppf
       code_id_to_code_id;
       code_age_relation;
       unconditionally_used;
-      code_id_unconditionally_used;
-      ended_region_names
+      code_id_unconditionally_used
     } =
   Format.fprintf ppf
     "@[<hov 1>(@[<hov 1>(is_toplevel %b)@]@ @[<hov 1>(code_age_relation@ \
      %a)@]@ @[<hov 1>(name_to_name@ %a)@]@ @[<hov 1>(name_to_code_id@ %a)@]@ \
      @[<hov 1>(code_id_to_name@ %a)@]@ @[<hov 1>(code_id_to_code_id@ %a)@]@ \
      @[<hov 1>(unconditionally_used@ %a)@]@ @[<hov \
-     1>(code_id_unconditionally_used@ %a)@]@ @[<hov 1>(ended_region_names@ \
-     %a)@])@]"
+     1>(code_id_unconditionally_used@ %a)@])@]"
     is_toplevel Code_age_relation.print code_age_relation
     (Name.Map.print Name.Set.print)
     name_to_name
@@ -185,7 +181,7 @@ let print ppf
     code_id_to_name
     (Code_id.Map.print Code_id.Set.print)
     code_id_to_code_id Name.Set.print unconditionally_used Code_id.Set.print
-    code_id_unconditionally_used Name.Set.print ended_region_names
+    code_id_unconditionally_used
 
 (* *)
 let fold_name_occurrences name_occurrences ~init ~names ~code_ids =
@@ -263,7 +259,8 @@ let add_continuation_info map ~return_continuation ~exn_continuation
         direct_aliases;
         mutable_let_prims_rev;
         defined = _;
-        ended_regions;
+        begun_regions = _;
+        ended_regions = _;
         code_ids;
         value_slots;
         continuation = _;
@@ -274,12 +271,6 @@ let add_continuation_info map ~return_continuation ~exn_continuation
       } t =
   (* Add the vars used in the handler *)
   let t = add_name_occurrences used_in_handler t in
-  let t =
-    { t with
-      ended_region_names =
-        Name.Set.union (Name.set_of_var_set ended_regions) t.ended_region_names
-    }
-  in
   (* Add the dependencies created by closures vars in envs *)
   let is_value_slot_used =
     match (used_value_slots : _ Or_unknown.t) with
@@ -422,32 +413,6 @@ let add_continuation_info map ~return_continuation ~exn_continuation
           rewrite_ids t)
     apply_cont_args t
 
-let create ~return_continuation ~exn_continuation ~code_age_relation
-    ~used_value_slots ~code_ids_to_never_delete map =
-  (* Build the dependencies using the regular params and args of continuations,
-     and the let-bindings in continuations handlers. *)
-  let is_toplevel =
-    match (used_value_slots : _ Or_unknown.t) with
-    | Known _ -> true
-    | Unknown -> false
-  in
-  Continuation.Map.fold
-    (add_continuation_info map ~return_continuation ~exn_continuation
-       ~used_value_slots)
-    map
-    (empty code_age_relation is_toplevel ~code_ids_to_never_delete)
-
-let names_reachable_from t name =
-  let queue = Queue.create () in
-  Queue.push name queue;
-  let rec loop enqueued =
-    match Queue.take_opt queue with
-    | None -> enqueued
-    | Some src ->
-      loop (Reachable.Name_Name_Edge.push ~src enqueued queue t.name_to_name)
-  in
-  loop (Name.Set.singleton name)
-
 (* An [End_region] is not recorded as a use of its region, and is deleted when
    the name it is given is not required (see [Simplify_let_expr]). That is right
    as long as this name is the one bound by the [Begin_region]: the region is
@@ -457,20 +422,65 @@ let names_reachable_from t name =
    required, by the allocations made in them, while the parameter is not, and
    they would then never be ended.
 
-   A variable of kind [Region] is bound by a [Begin_region], which depends on
-   nothing, or is a parameter or an alias, so the names reachable in the graph
-   from the name given to an [End_region] are exactly the regions that it may
-   end, together with the parameters and aliases in between. This returns the
-   names given to an [End_region] that are not required although one of the
-   names reachable from them is. *)
-let ended_regions_to_require t ~required_names =
-  Name.Set.filter
-    (fun region ->
-      (not (Name.Set.mem region required_names))
-      && not (Name.Set.disjoint (names_reachable_from t region) required_names))
-    t.ended_region_names
+   A variable of kind [Region] is bound by a [Begin_region], or is a parameter
+   or an alias. The names reachable in the graph from the name given to an
+   [End_region], stopping at those bound by a [Begin_region], are thus exactly
+   the regions that it may end, together with the parameters and aliases in
+   between. We reverse every edge on these paths. All these names are then
+   required or all not required: the [Begin_region]s and the [End_region] are
+   all kept, or all deleted.
 
-let rec required_names
+   The paths must stop at a [Begin_region] as it depends on its parent region,
+   which the [End_region] does not end. Reversing that edge would cause every
+   region nested in a required one to be kept. *)
+let add_region_dependencies (map : T.Continuation_info.t Continuation.Map.t) t =
+  let begun_regions, ended_regions =
+    Continuation.Map.fold
+      (fun _ (elt : T.Continuation_info.t) (begun, ended) ->
+        ( Variable.Set.union elt.begun_regions begun,
+          Variable.Set.union elt.ended_regions ended ))
+      map
+      (Variable.Set.empty, Variable.Set.empty)
+  in
+  let begun_regions = Name.set_of_var_set begun_regions in
+  let ended_regions = Name.set_of_var_set ended_regions in
+  let forward_edges = t.name_to_name in
+  let rec loop t seen = function
+    | [] -> t
+    | region :: todo when Name.Set.mem region begun_regions -> loop t seen todo
+    | region :: todo -> (
+      match Name.Map.find_opt region forward_edges with
+      | None -> loop t seen todo
+      | Some flowing_in ->
+        let t =
+          Name.Set.fold
+            (fun src t -> add_dependency ~src ~dst:region t)
+            flowing_in t
+        in
+        let unseen = Name.Set.diff flowing_in seen in
+        loop t (Name.Set.union unseen seen) (Name.Set.elements unseen @ todo))
+  in
+  loop t ended_regions (Name.Set.elements ended_regions)
+
+let create ~return_continuation ~exn_continuation ~code_age_relation
+    ~used_value_slots ~code_ids_to_never_delete map =
+  (* Build the dependencies using the regular params and args of continuations,
+     and the let-bindings in continuations handlers. *)
+  let is_toplevel =
+    match (used_value_slots : _ Or_unknown.t) with
+    | Known _ -> true
+    | Unknown -> false
+  in
+  let t =
+    Continuation.Map.fold
+      (add_continuation_info map ~return_continuation ~exn_continuation
+         ~used_value_slots)
+      map
+      (empty code_age_relation is_toplevel ~code_ids_to_never_delete)
+  in
+  add_region_dependencies map t
+
+let required_names
     ({ code_age_relation = _;
        name_to_name = _;
        name_to_code_id = _;
@@ -478,7 +488,6 @@ let rec required_names
        code_id_to_code_id = _;
        unconditionally_used;
        code_id_unconditionally_used;
-       ended_region_names = _;
        is_toplevel
      } as t) =
   let name_queue = Queue.create () in
@@ -489,20 +498,5 @@ let rec required_names
     Code_id.Set.iter
       (fun v -> Queue.push v code_id_queue)
       code_id_unconditionally_used;
-  let result =
-    Reachable.reachable_names t code_id_queue code_id_unconditionally_used
-      Code_id.Set.empty name_queue unconditionally_used
-  in
-  (* Requiring such a region requires every region that flows into it, which can
-     in turn call for other names given to an [End_region] to be required, hence
-     the iteration. This is rare enough that we just run the analysis again. *)
-  let regions =
-    ended_regions_to_require t ~required_names:result.required_names
-  in
-  if Name.Set.is_empty regions
-  then result
-  else
-    required_names
-      { t with
-        unconditionally_used = Name.Set.union regions unconditionally_used
-      }
+  Reachable.reachable_names t code_id_queue code_id_unconditionally_used
+    Code_id.Set.empty name_queue unconditionally_used
