@@ -46,6 +46,11 @@ type immediate_or_pointer =
   | Pointer
   (* The value may be a pointer or an immediate. *)
 
+(** Meet on [immediate_or_pointer], where
+    [Immediate] < [Gc_ignorable] < [Pointer]. *)
+val meet_pointerness :
+  immediate_or_pointer -> immediate_or_pointer -> immediate_or_pointer
+
 type locality_mode = private
   | Alloc_heap
   | Alloc_local

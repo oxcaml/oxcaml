@@ -38,6 +38,11 @@ type immediate_or_pointer =
   | Gc_ignorable
   | Pointer
 
+let meet_pointerness x y = match x, y with
+  | Immediate, _ | _, Immediate -> Immediate
+  | Gc_ignorable, _ | _, Gc_ignorable -> Gc_ignorable
+  | Pointer, Pointer -> Pointer
+
 type field_read_semantics =
   | Reads_agree
   | Reads_vary
