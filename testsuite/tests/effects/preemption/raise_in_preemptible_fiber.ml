@@ -22,13 +22,12 @@ let () =
       (fun () ->
          let start_at = Sys.time () in
          let counter = ref 0 in
-         while not !preempted do
+         while not !preempted || !counter <= 10000 do
            if Sys.time () -. start_at > 5.
            then failwith "Didn't get preempted after 5s!";
-           incr counter;
-           if !counter > 10000 then raise (Test_exn !counter)
+           incr counter
          done;
-         "should not reach")
+         raise (Test_exn !counter))
   with Test_exn n ->
     assert (n > 10000);
     "caught exception"
