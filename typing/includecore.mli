@@ -139,7 +139,7 @@ type type_mismatch =
 type law_mismatch =
   | Law_arity of { impl : int; intf : int }
   | Law_parameter_types of
-      { parameter : string; error : Errortrace.equality_error }
+      { parameter : string; error : Errortrace.moregen_error }
   | Law_assumption_count of { impl : int; intf : int }
   | Law_clauses of { impl : Spec.expression; intf : Spec.expression }
   | Law_module_path of { path : Path.t; name : string }
