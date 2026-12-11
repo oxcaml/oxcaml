@@ -2,6 +2,18 @@
  flags = "-extension comprehensions";
  oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 (* Tests for special array comprehension behavior that don't have a direct
    analog for lists.  For array comprehensions, we pre-allocate the resulting
@@ -83,35 +95,46 @@
 
 (* Various kind of overflow *)
 
-[|i for i = 0 to Int.max_int |];;
+catch @@ fun () -> [|i for i = 0 to Int.max_int |];;
 [%%expect.output {|
-Fatal error: exception Invalid_argument("integer overflow when precomputing the size of an array comprehension")
-[Process exit 2]
+Exception: Invalid_argument("integer overflow when precomputing the size of an array comprehension").
 |}]
 [%%expect.type {|
-- : int array
+- : int array option
 |}];;
 
-[|i for i = 0 downto Int.min_int |];;
+catch @@ fun () -> [|i for i = 0 downto Int.min_int |];;
+[%%expect.output {|
+Exception: Invalid_argument("integer overflow when precomputing the size of an array comprehension").
+|}]
 [%%expect.type {|
-- : int array
+- : int array option
 |}];;
 
-[|i for i = 0 downto Int.min_int + 1 |];;
+catch @@ fun () -> [|i for i = 0 downto Int.min_int + 1 |];;
+[%%expect.output {|
+Exception: Invalid_argument("integer overflow when precomputing the size of an array comprehension").
+|}]
 [%%expect.type {|
-- : int array
+- : int array option
 |}];;
 
-[|i,j for i = 0 to Int.max_int / 256
+catch @@ fun () -> [|i,j for i = 0 to Int.max_int / 256
       and j = 0 to 1023 |];;
+[%%expect.output {|
+Exception: Invalid_argument("integer overflow when precomputing the size of an array comprehension").
+|}]
 [%%expect.type {|
-- : (int * int) array
+- : (int * int) array option
 |}];;
 
-[|i,j for i = 0 to 1023
+catch @@ fun () -> [|i,j for i = 0 to 1023
       and j = 0 to Int.max_int / 256 |];;
+[%%expect.output {|
+Exception: Invalid_argument("integer overflow when precomputing the size of an array comprehension").
+|}]
 [%%expect.type {|
-- : (int * int) array
+- : (int * int) array option
 |}];;
 
 (* One case that works, whose output should be unremarkable *)

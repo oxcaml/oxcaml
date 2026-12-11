@@ -1,6 +1,18 @@
 (* TEST
  oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 (* #9012 by Thomas Refis *)
 
@@ -38,11 +50,11 @@ Error: Unbound type constructor "t"
 [%%expect.type {|
 |}]
 
-let () = ignore (f M.ab MAB A)
+let _ = catch @@ fun () -> ignore (f M.ab MAB A)
 [%%expect.error {|
-Line 1, characters 17-18:
-1 | let () = ignore (f M.ab MAB A)
-                     ^
+Line 1, characters 35-36:
+1 | let _ = catch @@ fun () -> ignore (f M.ab MAB A)
+                                       ^
 Error: Unbound value "f"
 |}]
 [%%expect.type {|
@@ -188,16 +200,15 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 type _ a_or_b = A_or_B : [< `A of string | `B of int ] a_or_b
 type _ a = A : [> `A of string ] a | Not_A : 'a a
-val f : 'x a -> ('x a_or_b -> 'x @ local -> unit) @ local
+val f : 'x a -> ('x a_or_b -> 'x -> unit) @ local
 |}]
 
-let segfault = f A A_or_B (`B 0)
+let _ = catch @@ fun () -> f A A_or_B (`B 0)
 [%%expect.output {|
-Fatal error: exception Match_failure("", 9, 2)
-[Process exit 2]
+Exception: File "", line 9, characters 2-7: Pattern matching failed.
 |}]
 [%%expect.type {|
-val segfault : unit
+- : unit option
 |}]
 
 
@@ -225,12 +236,15 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
 [%%expect.type {|
 type (_, _) b = A : ([< `A ], 'a) b | B : ([< `B of 'a ], 'a) b
 type _ ty = String_option : string option ty
-val f : ('x, 'y ty) b -> ('x @ local -> 'y -> unit) @ local
+val f : ('x, 'y ty) b -> ('x -> 'y -> unit) @ local
 |}]
 
-let segfault = f B (`B String_option) None
+let _ = catch @@ fun () -> f B (`B String_option) None
+[%%expect.output {|
+Exception: File "", line 9, characters 2-7: Pattern matching failed.
+|}]
 [%%expect.type {|
-val segfault : unit
+- : unit option
 |}]
 
 (* More polymorphic variants *)

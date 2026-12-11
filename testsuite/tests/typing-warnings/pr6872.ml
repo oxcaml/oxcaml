@@ -2,6 +2,18 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false
@@ -35,20 +47,19 @@ Warning 41 [ambiguous-name]: "A" belongs to several types: "a" "exn".
 |}]
 ;;
 
-raise A
+catch @@ fun () -> raise A
 [%%expect.warn {|
-Line 1, characters 6-7:
-1 | raise A
-          ^
+Line 1, characters 25-26:
+1 | catch @@ fun () -> raise A
+                             ^
 Warning 42 [disambiguated-name]: this use of "A" relies on type-directed
   disambiguation, it will not compile with OCaml 4.00 or earlier.
 |}]
 [%%expect.output {|
-Fatal error: exception Program.A
-[Process exit 2]
+Exception: Program.A.
 |}]
 [%%expect.type {|
-- : 'a
+- : 'a option
 |}]
 ;;
 

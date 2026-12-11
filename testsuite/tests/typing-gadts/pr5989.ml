@@ -1,6 +1,18 @@
 (* TEST
  oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 type (_, _) t =
     Any : ('a, 'b) t
@@ -21,7 +33,7 @@ let f : (M.s, [`A | `B]) t -> string = function
   | Any -> "Any"
 ;;
 
-let () = print_endline (f M.eq) ;;
+let _ = catch @@ fun () -> print_endline (f M.eq) ;;
 [%%expect.warn {|
 Lines 16-17, characters 39-16:
 16 | .......................................function
@@ -30,13 +42,13 @@ Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "Eq"
 |}]
 [%%expect.output {|
-Fatal error: exception Match_failure("", 16, 39)
-[Process exit 2]
+Exception: File "", line 16, characters 39-44: Pattern matching failed.
 |}]
 [%%expect.type {|
 type (_, _) t = Any : ('a, 'b) t | Eq : ('a, 'a) t
 module M : sig type s = private [> `A ] val eq : (s, [ `A | `B ]) t end
 val f : (M.s, [ `A | `B ]) t -> string
+- : unit option
 |}];;
 
 module N :

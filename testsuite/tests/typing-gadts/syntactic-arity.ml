@@ -1,6 +1,18 @@
 (* TEST
  oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 type nothing = |
 type (_, _) eq = Eq : ('a, 'a) eq
@@ -20,14 +32,13 @@ val ok :
 |}];;
 
 let (x : string -> nothing) = ok ();;
-x "hello";;
+catch @@ fun () -> x "hello";;
 [%%expect.output {|
-Fatal error: exception Assert_failure("", 1, 50)
-[Process exit 2]
+Exception: File "", line 1, characters 50-56: Assertion failed.
 |}]
 [%%expect.type {|
 val x : string -> nothing
-- : nothing
+- : nothing option
 |}];;
 
 (* Notably you can't give [x] non-arrow types; that would be unsound *)
@@ -81,6 +92,10 @@ val workaround2 : ?opt:('a, int -> int) eq -> unit -> 'a
 |}];;
 
 let (x : nothing) = workaround2 ();;
+[%%expect.output {|
+Fatal error: exception File "", line 1, characters 59-65: Assertion failed
+[Process exit 2]
+|}]
 [%%expect.type {|
 val x : nothing
 |}];;

@@ -2,6 +2,18 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
@@ -37,14 +49,13 @@ Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables unde
 val ambiguous_typical_example : expr * expr -> unit
 |}]
 
-let fails = ambiguous_typical_example (Val 2, Val (-1))
+let _ = catch @@ fun () -> ambiguous_typical_example (Val 2, Val (-1))
 ;;
 [%%expect.output {|
-Fatal error: exception File "", line 6, characters 6-12: Assertion failed
-[Process exit 2]
+Exception: File "", line 6, characters 6-12: Assertion failed.
 |}]
 [%%expect.type {|
-val fails : unit
+- : unit option
 |}]
 
 let not_ambiguous__no_orpat = function

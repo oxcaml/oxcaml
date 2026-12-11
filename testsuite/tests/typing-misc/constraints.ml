@@ -2,6 +2,18 @@
    flags = "-i-variance";
    oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 type 'a t = [`A of 'a t t] as 'a;; (* fails *)
 [%%expect.error {|
@@ -137,17 +149,16 @@ module PR6505b = struct
   type ('k,'l) abs = 'l constraint 'k = 'l is_an_object
   let x : ('a, 'a) abs = `Foo 6
 end;;
-let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
+let _ = catch @@ fun () -> print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
 [%%expect.warn {|
-Line 6, characters 23-57:
-6 | let () = print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
-                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Line 6, characters 41-75:
+6 | let _ = catch @@ fun () -> print_endline (match PR6505b.x with `Bar s -> s);; (* fails *)
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: "`Foo _"
 |}]
 [%%expect.output {|
-Fatal error: exception Match_failure("", 6, 23)
-[Process exit 2]
+Exception: File "", line 6, characters 41-46: Pattern matching failed.
 |}]
 [%%expect.type {|
 module PR6505b :
@@ -157,6 +168,7 @@ module PR6505b :
       constraint 'o = [>  ]
     val x : (([> `Foo of int ] as 'a) is_an_object, 'a is_an_object) abs
   end
+- : unit option
 |}]
 
 (* #9866, #9873 *)
@@ -356,6 +368,10 @@ type 'a node = <  > constraint 'a = < clone : 'a; node : 'a node; .. >
 module Raise: sig val default_extension: 'a node extension as 'a end = struct
   let default_extension = failwith "Default_extension failure"
 end;;
+[%%expect.output {|
+Fatal error: exception Failure("Default_extension failure")
+[Process exit 2]
+|}]
 [%%expect.type {|
 module Raise : sig val default_extension : 'a node extension as 'a end
 |}]

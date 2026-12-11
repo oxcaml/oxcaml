@@ -2,6 +2,18 @@
  flags = " -w +A -strict-sequence ";
  oxpect;
 *)
+(* [Some (f ())], or [None] after printing the exception that [f ()]
+   raises, as the toplevel would, so that the items after it run too *)
+let catch f =
+  match f () with
+  | x -> Some x
+  | exception e ->
+     Printf.printf "Exception: %s.\n" (Printexc.to_string e);
+     None
+[%%expect.type {|
+val catch : (unit -> 'a) -> 'a option
+|}];;
+
 
 (* Ignore OCAMLRUNPARAM=b to be reproducible *)
 Printexc.record_backtrace false;;
@@ -143,19 +155,18 @@ val f : int -> (int -> int) @ local
 - : unit
 |}]
 
-let _ = (raise Exit) 3;;
+let _ = catch @@ fun () -> (raise Exit) 3;;
 [%%expect.warn {|
-Line 1, characters 21-22:
-1 | let _ = (raise Exit) 3;;
-                         ^
+Line 1, characters 40-41:
+1 | let _ = catch @@ fun () -> (raise Exit) 3;;
+                                            ^
 Warning 20 [ignored-extra-argument]: this argument will not be used by the function.
 |}]
 [%%expect.output {|
-Fatal error: exception Stdlib.Exit
-[Process exit 2]
+Exception: Stdlib.Exit.
 |}]
 [%%expect.type {|
-- : 'a
+- : 'a option
 |}]
 
 let f a b = a + b;;
