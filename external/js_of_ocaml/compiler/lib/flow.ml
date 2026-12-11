@@ -516,6 +516,7 @@ let the_block_contents_of info x =
    This is sound because Flambda only binds symbols at unit toplevel (and thus
    outside loops), so the captured variable is never reassigned after the set
    is created. *)
+let value_slot_approx (info : Info.t) closure ~project_from ~value_slot =
   let rec loop visited closure (project_from : function_slot) =
     get_approx
       info
