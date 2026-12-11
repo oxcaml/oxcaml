@@ -2064,7 +2064,7 @@ let close_exact_or_unknown_apply acc env
     in
     if Flambda_features.classic_mode ()
     then
-      if Clflags.target_is_jsir ()
+      if Flambda_features.jsir_inlining_disabled ()
       then
         let apply =
           Apply.with_inlined_attribute apply

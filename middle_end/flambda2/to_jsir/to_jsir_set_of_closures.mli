@@ -63,3 +63,26 @@ val closure_symbol_locs :
   closure_symbols:Symbol.t Function_slot.Lmap.t ->
   Set_of_closures.t ->
   Parse_info.t Symbol.Map.t
+
+val dynamic_explicit_set_of_closures :
+  env:To_jsir_env.t ->
+  res:To_jsir_result.t ->
+  bound_vars:Bound_var.t list ->
+  Set_of_closures.t ->
+  To_jsir_env.t * To_jsir_result.t
+
+(** Preconditions: [closure_symbols] are already in [env] and all live
+    value-slot values are already defined. *)
+val static_explicit_set_of_closures :
+  env:To_jsir_env.t ->
+  res:To_jsir_result.t ->
+  closure_symbols:Symbol.t Function_slot.Lmap.t ->
+  Set_of_closures.t ->
+  To_jsir_result.t
+
+val explicit_closure_symbol_locs :
+  env:To_jsir_env.t ->
+  res:To_jsir_result.t ->
+  closure_symbols:Symbol.t Function_slot.Lmap.t ->
+  Set_of_closures.t ->
+  Parse_info.t Symbol.Map.t * To_jsir_result.t

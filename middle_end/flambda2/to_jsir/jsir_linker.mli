@@ -45,6 +45,12 @@ open! Jsoo_imports.Import
     references across units. For this, the exporting unit must come before the
     importing one, and linking fails otherwise.
 
+    For wasm_of_ocaml, [External_code] bindings are resolved the same way: each
+    imported code variable is replaced with the code variable of the [Code]
+    exported under the same name by an earlier unit, the [External_code] binding
+    is removed, and all [Code] exports are cleared. Linking fails if no earlier
+    unit exports the code.
+
     The [caml_register_global] calls are removed too unless [register_globals],
     so that js_of_ocaml can remove the fields of module blocks that are not
     used.
@@ -65,6 +71,15 @@ type error =
       }
   | Symbol_defined_later of
       { symbol : Jsir.Linkage_name.t;
+        unit_ : string;
+        exporter : string
+      }
+  | Undefined_code of
+      { name : string;
+        unit_ : string
+      }
+  | Code_defined_later of
+      { name : string;
         unit_ : string;
         exporter : string
       }
