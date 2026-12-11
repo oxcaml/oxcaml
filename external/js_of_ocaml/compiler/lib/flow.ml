@@ -511,8 +511,11 @@ let the_block_contents_of info x =
 
    Flambda code can only refer to symbols, so it reads a toplevel variable
    that a closure captures by projecting it from the symbol of the closure,
-   whereas a [Code] can refer to the toplevel variable. *)
-let value_slot_approx (info : Info.t) closure ~project_from ~value_slot =
+   whereas a [Code] can refer to the toplevel variable.
+
+   This is sound because Flambda only binds symbols at unit toplevel (and thus
+   outside loops), so the captured variable is never reassigned after the set
+   is created. *)
   let rec loop visited closure (project_from : function_slot) =
     get_approx
       info
