@@ -167,6 +167,11 @@ typedef enum {
     EV_C_MAJOR_SLICE_MARK_WORK,
     EV_C_MAJOR_SLICE_EPHE_MARK_WORK,
     EV_C_MAJOR_SLICE_EPHE_SWEEP_WORK,
+
+    /* Local allocation arenas */
+    EV_C_LOCAL_ARENA_CREATED,
+    EV_C_LOCAL_ARENA_FREED,
+    EV_C_LOCAL_ARENA_TRIMMED,
 } ev_runtime_counter;
 
 typedef enum {
