@@ -139,18 +139,18 @@ let check_reachable_words expected actual message =
 ;;
 
 (* Type declarations *)
-type t0 = { mutable float0 : float; mutable float_u1 : float# } [@@flatten_floats]
-type t1 = { float0 : float; mutable float_u1 : float# } [@@flatten_floats]
-type t2 = { float_u1 : float#; mutable float0 : float } [@@flatten_floats]
-type t3 = { float0 : float; float_u1 : float# } [@@flatten_floats]
-type t4 = { mutable float_u0 : float#; mutable float1 : float } [@@flatten_floats]
-type t5 = { float_u0 : float#; mutable float1 : float } [@@flatten_floats]
-type t6 = { float1 : float; mutable float_u0 : float# } [@@flatten_floats]
-type t7 = { float_u0 : float#; float1 : float } [@@flatten_floats]
-type t8 = { mutable float_u2 : float#; mutable float0 : float; mutable float_u1 : float# } [@@flatten_floats]
-type t9 = { float0 : float; mutable float_u1 : float#; mutable float_u2 : float# } [@@flatten_floats]
-type t10 = { float_u1 : float#; mutable float_u2 : float#; mutable float0 : float } [@@flatten_floats]
-type t11 = { mutable float_u2 : float#; float_u1 : float#; float0 : float } [@@flatten_floats]
+type t0 = { mutable float0 : float; mutable float_u1 : float# }
+type t1 = { float0 : float; mutable float_u1 : float# }
+type t2 = { float_u1 : float#; mutable float0 : float }
+type t3 = { float0 : float; float_u1 : float# }
+type t4 = { mutable float_u0 : float#; mutable float1 : float }
+type t5 = { float_u0 : float#; mutable float1 : float }
+type t6 = { float1 : float; mutable float_u0 : float# }
+type t7 = { float_u0 : float#; float1 : float }
+type t8 = { mutable float_u2 : float#; mutable float0 : float; mutable float_u1 : float# }
+type t9 = { float0 : float; mutable float_u1 : float#; mutable float_u2 : float# }
+type t10 = { float_u1 : float#; mutable float_u2 : float#; mutable float0 : float }
+type t11 = { mutable float_u2 : float#; float_u1 : float#; float0 : float }
 type t12 = { mutable int64x4_u0 : int64x4# }
 type t13 = { mutable str0 : string; mutable int64x4_u1 : int64x4# }
 type t14 = { int64x4_u0 : int64x4# }
@@ -2388,18 +2388,18 @@ check_int64x2 (box_int64x2 a2) (box_int64x2 b2) ~message:"t149.int64x2_u2";
 check_string a3 b3 ~message:"t149.str3";
     in
   print_endline "    - Checking [Obj.reachable_words]";
-  check_reachable_words (Obj.reachable_words (Obj.repr t0)) (3) "Reachable words 0";
-  check_reachable_words (Obj.reachable_words (Obj.repr t1)) (3) "Reachable words 1";
-  check_reachable_words (Obj.reachable_words (Obj.repr t2)) (3) "Reachable words 2";
-  check_reachable_words (Obj.reachable_words (Obj.repr t3)) (3) "Reachable words 3";
-  check_reachable_words (Obj.reachable_words (Obj.repr t4)) (3) "Reachable words 4";
-  check_reachable_words (Obj.reachable_words (Obj.repr t5)) (3) "Reachable words 5";
-  check_reachable_words (Obj.reachable_words (Obj.repr t6)) (3) "Reachable words 6";
-  check_reachable_words (Obj.reachable_words (Obj.repr t7)) (3) "Reachable words 7";
-  check_reachable_words (Obj.reachable_words (Obj.repr t8)) (4) "Reachable words 8";
-  check_reachable_words (Obj.reachable_words (Obj.repr t9)) (4) "Reachable words 9";
-  check_reachable_words (Obj.reachable_words (Obj.repr t10)) (4) "Reachable words 10";
-  check_reachable_words (Obj.reachable_words (Obj.repr t11)) (4) "Reachable words 11";
+  check_reachable_words (Obj.reachable_words (Obj.repr t0)) (3 + 2) "Reachable words 0";
+  check_reachable_words (Obj.reachable_words (Obj.repr t1)) (3 + 2) "Reachable words 1";
+  check_reachable_words (Obj.reachable_words (Obj.repr t2)) (3 + 2) "Reachable words 2";
+  check_reachable_words (Obj.reachable_words (Obj.repr t3)) (3 + 2) "Reachable words 3";
+  check_reachable_words (Obj.reachable_words (Obj.repr t4)) (3 + 2) "Reachable words 4";
+  check_reachable_words (Obj.reachable_words (Obj.repr t5)) (3 + 2) "Reachable words 5";
+  check_reachable_words (Obj.reachable_words (Obj.repr t6)) (3 + 2) "Reachable words 6";
+  check_reachable_words (Obj.reachable_words (Obj.repr t7)) (3 + 2) "Reachable words 7";
+  check_reachable_words (Obj.reachable_words (Obj.repr t8)) (4 + 2) "Reachable words 8";
+  check_reachable_words (Obj.reachable_words (Obj.repr t9)) (4 + 2) "Reachable words 9";
+  check_reachable_words (Obj.reachable_words (Obj.repr t10)) (4 + 2) "Reachable words 10";
+  check_reachable_words (Obj.reachable_words (Obj.repr t11)) (4 + 2) "Reachable words 11";
   check_reachable_words (Obj.reachable_words (Obj.repr t12)) (2 + 3) "Reachable words 12";
   check_reachable_words (Obj.reachable_words (Obj.repr t13)) (3 + Obj.reachable_words (Obj.repr t13.str0) + 3) "Reachable words 13";
   check_reachable_words (Obj.reachable_words (Obj.repr t14)) (2 + 3) "Reachable words 14";

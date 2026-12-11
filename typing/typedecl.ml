@@ -160,7 +160,6 @@ type error =
   | Constructor_submode_failed of Mode.With_regionality.error
   | Non_value_atomic_field
   | Layout_poly_unsupported
-  | Misplaced_flatten_floats
   | Recursive_jkind_definition of Path.t * Env.t * reaching_kind_path
   | Bad_represent_as_float_array_attribute
 
@@ -1015,13 +1014,10 @@ let transl_declaration env sdecl (id, uid) =
   let represent_as_float_array =
     Builtin_attributes.has_represent_as_float_array sdecl.ptype_attributes
   in
-  let flatten_floats =
-    Builtin_attributes.has_flatten_floats sdecl.ptype_attributes
-  in
   let unbox, unboxed_default =
     (* [unboxed_default] is [true] iff the user did not specify an explicit
-       representation attribute ([@@unboxed], [@@represent_as_float_array],
-       or [@@flatten_floats]) *)
+       representation attribute ([@@unboxed] or
+       [@@represent_as_float_array]) *)
     match sdecl.ptype_kind with
     | Ptype_variant [{pcd_args = Pcstr_tuple [_]; _}]
     | Ptype_variant [{pcd_args = Pcstr_record [{pld_mutable=Immutable; _}]; _}]
@@ -1030,7 +1026,6 @@ let transl_declaration env sdecl (id, uid) =
         ~default:(!Clflags.unboxed_types && not represent_as_float_array),
       Option.is_none unboxed_attr
       && not represent_as_float_array
-      && not flatten_floats
     | Ptype_record_unboxed_product _ -> false, false
     | _ -> false, false (* Not unboxable, mark as boxed *)
   in
@@ -1039,11 +1034,6 @@ let transl_declaration env sdecl (id, uid) =
     | Ptype_record _ when not unbox -> ()
     | _ ->
       Error.log_and_raise sdecl.ptype_loc Bad_represent_as_float_array_attribute
-  end;
-  if flatten_floats then begin
-    match sdecl.ptype_kind with
-    | Ptype_record _ when not unbox -> ()
-    | _ -> Error.log_and_raise sdecl.ptype_loc Misplaced_flatten_floats
   end;
   verify_unboxed_attr unboxed_attr sdecl;
   let transl_type sty =
@@ -1254,7 +1244,7 @@ let transl_declaration env sdecl (id, uid) =
               Jkind.Builtin.any ~why:Old_style_unboxed_type
             else
               (* See Note [Record_dummy] in [typing/types.mli] *)
-              Record_dummy { represent_as_float_array; flatten_floats },
+              Record_dummy { represent_as_float_array },
               Jkind.for_non_float ~why:Boxed_record
           in
           Ttype_record lbls, Type_record(lbls', rep, None), jkind
@@ -1390,8 +1380,8 @@ let transl_declaration env sdecl (id, uid) =
       unboxed version.
 
    2. After translating declarations, [derive_unboxed_versions] gives unboxed
-      versions to all [Record_dummy]s whose [represent_as_float_array] and
-      [flatten_floats] flags are both false.
+      versions to all [Record_dummy]s whose [represent_as_float_array] flag
+      is false.
 
    3. But not all of these [Record_dummy]s will end up with unboxed versions:
       they become [Record_float]/[Record_boxed]/[Record_mixed], and float
@@ -1418,15 +1408,6 @@ let shape_has_float_boxed shape =
        match kind with Float_boxed -> true | _ -> false)
     shape
 
-let record_has_float_boxed = function
-  | Record_mixed shape -> shape_has_float_boxed shape
-  | Record_unboxed | Record_inlined _ | Record_boxed
-  | Record_float | Record_ufloat -> false
-  | Record_dummy _ ->
-    fatal_error "record_has_float_boxed: unexpected dummy representation"
-  | Record_undetermined | Record_variable _ ->
-    fatal_error "record_has_float_boxed: unexpected variable representation"
-
 let record_has_atomic_field lbls =
   List.exists
     (fun (ld : Types.label_declaration) -> Types.is_atomic ld.ld_mutable)
@@ -1438,8 +1419,7 @@ let record_gets_unboxed_version lbls repr =
   | Record_unboxed | Record_inlined _
   | Record_float | Record_ufloat -> false
   | Record_boxed | Record_undetermined -> true
-  | Record_dummy { represent_as_float_array; flatten_floats } ->
-    not represent_as_float_array && not flatten_floats
+  | Record_dummy { represent_as_float_array } -> not represent_as_float_array
   | Record_mixed shape -> not (shape_has_float_boxed shape)
   | Record_variable _ ->
     fatal_error
@@ -2242,7 +2222,6 @@ let compute_record_repr
     ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
     ~atomic_fields ~voids ~first_any
     ~represent_as_float_array
-    ~flatten_floats
   =
   let reprs = List.map (fun { repr; _ } -> repr) lbl_reprs in
   (* Reject atomic fields with a non-value layout. *)
@@ -2263,39 +2242,6 @@ let compute_record_repr
       ~float64s, ~non_float64_unboxed_fields, ~atomic_fields, ~voids,
       ~first_any )
   with
-  (* If all fields are float/float64/void, we flatten the floats only when
-     opted in via [@@flatten_floats]. *)
-  | ~values:false, ~floats:true,
-      ~atomic_floats:false, ~float64s:true,
-      ~non_float64_unboxed_fields:false, ~atomic_fields:false,
-      ~first_any:None, ~voids:_ ->
-    if flatten_floats then
-      let rec of_repr (repr : Element_repr.t) : Types.mixed_block_element =
-        match repr with
-        | Float_element -> Float_boxed
-        | Unboxed_element Float64 -> Float64
-        | Void -> Void
-        | Addressable repr -> Addressable (of_repr repr)
-        | Unboxed_element (Float32
-                          | Bits8 | Bits16 | Bits32 | Bits64
-                          | Vec128 | Vec256 | Vec512 | Mask | Word
-                          | Untagged_immediate | Product _)
-        | Value_element _ ->
-            Misc.fatal_error "Expected only floats and float64s"
-      in
-      let shape =
-        List.map
-          (fun (repr : Element_repr.t option) ->
-            match repr with
-            | Some repr -> of_repr repr
-            | None -> Misc.fatal_error "Expected only floats and float64s")
-          reprs
-        |> Array.of_list
-      in
-      assert_mixed_product_support loc Record ~value_prefix_len:0;
-      Ok (Record_mixed shape)
-    else
-      mixed_record ()
   | ~first_any:(Some id), .. ->
     Result.Error (Unrepresentable_field (Ident.name id))
   | ~values:false, ~floats:false, ~atomic_floats:false,
@@ -2461,26 +2407,20 @@ let compute_record_kind (type rep) env loc (form : rep record_form)
       in
       match form with
       | Legacy ->
-        let ~represent_as_float_array, ~flatten_floats =
+        let represent_as_float_array =
           match rep with
-          | Record_dummy { represent_as_float_array; flatten_floats } ->
-            ~represent_as_float_array, ~flatten_floats
+          | Record_dummy { represent_as_float_array } ->
+            represent_as_float_array
           | _ -> assert false (* outer match *)
         in
         let rep =
-          compute_record_repr loc reprs ~represent_as_float_array
-            ~flatten_floats ~warn ~values ~floats
-            ~atomic_floats ~float64s ~non_float64_unboxed_fields ~atomic_fields
-            ~voids ~first_any
+          compute_record_repr loc reprs ~represent_as_float_array ~warn
+            ~values ~floats ~atomic_floats ~float64s ~non_float64_unboxed_fields
+            ~atomic_fields ~voids ~first_any
         in
         if represent_as_float_array && rep <> Ok Record_ufloat then
           Error.log_and_raise loc
             (Bad_represent_as_float_array_attribute);
-        if flatten_floats then begin
-          match rep with
-          | Ok rep when record_has_float_boxed rep -> ()
-          | _ -> Error.log_and_raise loc Misplaced_flatten_floats;
-        end;
         rep
       | Unboxed_product ->
         (match first_any with
@@ -6269,14 +6209,6 @@ let report_error ~loc = function
   | Layout_poly_unsupported ->
     Location.errorf ~loc
       "Layout polymorphism is unsupported in this context."
-  | Misplaced_flatten_floats ->
-    Location.errorf ~loc
-      "The %a attribute is only allowed on records with one or more@ \
-       non-atomic %a fields, one or more %a fields, and all other fields@ \
-       void."
-      Style.inline_code "[@@flatten_floats]"
-      Style.inline_code "float"
-      Style.inline_code "float#"
   | Recursive_jkind_definition (path, env, reaching_path) ->
     Printtyp.wrap_printing_env ~error:true env @@ fun () ->
     Location.errorf ~loc "The kind %a is cyclic%a"

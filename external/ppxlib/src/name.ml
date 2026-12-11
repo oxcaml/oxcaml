@@ -129,7 +129,6 @@ module Allowlisted = struct
         "ocaml.llvm_backend";
         "ocaml.cold";
         "ocaml.unpacked";
-        "ocaml.flatten_floats";
         "ocaml.represent_as_float_array";
         "ocaml.magic_staged_modes";
         "ocaml.immediate_all_void_constructor";

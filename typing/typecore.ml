@@ -174,7 +174,6 @@ type block_path_kind =
   | Deref_pattern
 
 type block_path_bad_type_reason =
-  | Flatten_floats_record
   | Float_record
   | Float_array_record
   | Unboxed_record
@@ -1805,10 +1804,8 @@ let check_block_path ~loc ~env kind ba uas =
         error lid (Block_path_bad_type (kind, reason))
       in
       begin match label.lbl_repres with
-      | Record_boxed | Record_undetermined | Record_variable _ -> ()
-      | Record_mixed shape ->
-        if Array.exists (function Float_boxed -> true | _ -> false) shape then
-          bad_type Flatten_floats_record
+      | Record_boxed | Record_mixed _ | Record_undetermined
+      | Record_variable _ -> ()
       | Record_float -> bad_type Float_record
       | Record_ufloat -> bad_type Float_array_record
       | Record_unboxed -> bad_type Unboxed_record
@@ -14819,7 +14816,6 @@ let report_error ~loc env =
   | Block_path_bad_type (kind, reason) ->
     let what =
       match reason with
-      | Flatten_floats_record -> "[@@flatten_floats] records"
       | Float_record -> "float records"
       | Float_array_record -> "[@@represent_as_float_array] records"
       | Unboxed_record -> "[@@unboxed] records"

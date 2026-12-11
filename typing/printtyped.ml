@@ -273,10 +273,9 @@ let record_representation i ppf = let open Types in function
   | Record_mixed shape ->
     line i ppf "Record_mixed\n";
     array (i+1) mixed_block_element ppf shape
-  | Record_dummy { represent_as_float_array; flatten_floats } ->
-    line i ppf "Record_dummy%s%s\n"
+  | Record_dummy { represent_as_float_array } ->
+    line i ppf "Record_dummy%s\n"
       (if represent_as_float_array then " [@@represent_as_float_array]" else "")
-      (if flatten_floats then " [@@flatten_floats]" else "")
   | Record_undetermined ->
     line i ppf "Record_undetermined\n"
   | Record_variable _ ->
