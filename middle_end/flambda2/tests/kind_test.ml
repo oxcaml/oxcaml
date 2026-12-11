@@ -4,6 +4,7 @@
 open Flambda2_kinds
 open Flambda2_numbers
 module K = Flambda_kind.With_subkind
+module T = Flambda2_types
 
 let check property holds = if not holds then failwith property
 
@@ -243,7 +244,30 @@ let () =
        (K.from_lambda_values_and_unboxed_numbers_only Lambda.layout_bool
           ~machine_width:Sixty_four));
   check "a kind that is not a value is not a tagged integer or null"
-    (not (K.is_tagged_int_or_null K.naked_float))
+    (not (K.is_tagged_int_or_null K.naked_float));
+  check "the reaper keeps a kind that is not a value"
+    (K.equal
+       (Flambda2_reaper.Types_rewriter.erase_subkind K.naked_float)
+       K.naked_float)
+
+(* The type of an unknown value of the variant with no constructors. *)
+
+let typing_env =
+  T.Typing_env.create ~resolver:(fun _ -> None) ~machine_width:Sixty_four
+
+let () =
+  let unknown nullable =
+    T.unknown_with_subkind ~machine_width:Sixty_four
+      (K.variant ~consts:no_ints ~non_consts:no_tags nullable)
+  in
+  check "the variant with no constructors has no value"
+    (T.is_bottom typing_env (unknown Non_nullable));
+  check "the variant with no constructors, or null, has a value"
+    (not (T.is_bottom typing_env (unknown Nullable)));
+  check "a value of the variant with no constructors, or null, is null"
+    (match T.prove_is_null typing_env (unknown Nullable) with
+    | Proved is_null -> is_null
+    | Unknown -> false)
 
 (* [compatible]. Each kind has a letter. The row of a kind has one character for
    each kind, in the order of the letters: [y] if [compatible] answers [true]

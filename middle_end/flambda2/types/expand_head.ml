@@ -789,8 +789,7 @@ and is_useful_expanded_head_descr full_kind env (descr : ET.descr) =
   match descr, K.With_subkind.kind full_kind with
   | Value head, Value ->
     is_useful_head_of_kind_value env
-      (K.With_subkind.nullable full_kind)
-      (K.With_subkind.non_null_value_subkind full_kind)
+      (K.With_subkind.value_subkind full_kind)
       head
   | Naked_immediate head, Naked_number Naked_immediate ->
     is_useful_head_of_kind_naked_immediate Or_unknown.Unknown env head
@@ -830,27 +829,40 @@ and is_useful_expanded_head_descr full_kind env (descr : ET.descr) =
       | Rec_info | Region ) ) ->
     false
 
-and is_useful_head_of_kind_value env (nullable : K.With_subkind.Nullable.t)
-    non_null_value_subkind ({ non_null; is_null } : TG.head_of_kind_value) =
-  match is_null, nullable with
-  | Not_null, Nullable ->
+and is_useful_head_of_kind_value env
+    (value_subkind : K.With_subkind.Value_subkind.t)
+    ({ non_null; is_null } : TG.head_of_kind_value) =
+  match is_null, value_subkind.null with
+  | Not_null, true ->
     (* If the kind thinks we are nullable but the type knows we are not null,
        that's maybe useful. *)
     true
-  | (Not_null | Maybe_null _), (Nullable | Non_nullable) ->
+  | (Not_null | Maybe_null _), (true | false) ->
     is_useful_or_unknown_or_bottom is_useful_head_of_kind_value_non_null env
-      non_null_value_subkind non_null
+      value_subkind non_null
 
 and is_useful_head_of_kind_value_non_null env
-    (non_null_value_subkind : K.With_subkind.Stored_subkind.t)
+    (value_subkind : K.With_subkind.Value_subkind.t)
     (non_null : TG.head_of_kind_value_non_null) =
-  match non_null_value_subkind, non_null with
-  | ( (Anything | Gc_ignorable),
-      ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_float _
-      | Boxed_int32 _ | Boxed_int64 _ | Boxed_nativeint _ | Boxed_vec128 _
-      | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ | Closures _ | String _
-      | Array _ ) ) ->
-    true
+  match value_subkind.blocks with
+  | Blocks { shape = None; location = _ } -> true
+  | No_blocks -> (
+    match non_null with
+    | Variant { immediates; _ } ->
+      is_useful_tagged_ints env value_subkind.tagged_ints ~immediates
+    | Mutable_block _ | Boxed_float32 _ | Boxed_float _ | Boxed_int32 _
+    | Boxed_int64 _ | Boxed_nativeint _ | Boxed_vec128 _ | Boxed_vec256 _
+    | Boxed_vec512 _ | Boxed_mask _ | Closures _ | String _ | Array _ ->
+      false)
+  | Blocks { shape = Some subkind; location = _ } ->
+    is_useful_head_of_shaped_value env value_subkind.tagged_ints subkind
+      non_null
+
+and is_useful_head_of_shaped_value env
+    (tagged_ints : Target_ocaml_int.Set.t Scannable.tagged_ints)
+    (subkind : K.With_subkind.Non_null_value_subkind.t)
+    (non_null : TG.head_of_kind_value_non_null) =
+  match subkind, non_null with
   | Boxed_float32, Boxed_float32 (ty, _alloc_mode) ->
     is_useful K.With_subkind.naked_float32 env ty
   | Boxed_float, Boxed_float (ty, _alloc_mode) ->
@@ -869,12 +881,9 @@ and is_useful_head_of_kind_value_non_null env
     is_useful K.With_subkind.naked_vec512 env ty
   | Boxed_mask, Boxed_mask (ty, _alloc_mode) ->
     is_useful K.With_subkind.naked_mask env ty
-  | Tagged_immediate, Variant { immediates; _ } -> (
-    match immediates with
-    | Unknown -> false
-    | Known ty -> is_useful K.With_subkind.naked_immediate env ty)
-  | Variant { consts; non_consts }, Variant { immediates; blocks; _ } ->
-    is_useful_variant ~consts ~non_consts env ~immediates ~blocks
+  | Variant { non_consts }, Variant { immediates; blocks; _ } ->
+    is_useful_tagged_ints env tagged_ints ~immediates
+    || is_useful_block ~non_consts env ~blocks
   | Variant _, Mutable_block _ -> false
   | Float_block { num_fields }, Variant { blocks; _ } ->
     is_useful_float_block ~num_fields env ~blocks
@@ -936,18 +945,29 @@ and is_useful_head_of_kind_value_non_null env
       ~alloc_mode
   | ( ( Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
       | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-      | Boxed_mask | Tagged_immediate | Variant _ | Float_block _ | Float_array
-      | Immediate_array | Value_array | Generic_array | Unboxed_float32_array
-      | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
-      | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
-      | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
-      | Unboxed_mask_array | Unboxed_product_array ),
-      _ ) ->
+      | Boxed_mask | Variant _ | Float_block _ | Float_array | Immediate_array
+      | Value_array | Generic_array | Unboxed_float32_array | Untagged_int_array
+      | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+      | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
+      | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
+      | Unboxed_product_array ),
+      ( Variant _ | Mutable_block _ | Boxed_float32 _ | Boxed_float _
+      | Boxed_int32 _ | Boxed_int64 _ | Boxed_nativeint _ | Boxed_vec128 _
+      | Boxed_vec256 _ | Boxed_vec512 _ | Boxed_mask _ | Closures _ | String _
+      | Array _ ) ) ->
     false
 
-and is_useful_variant ~consts ~non_consts env ~immediates ~blocks =
-  is_useful_tagged_immediate ~consts env ~immediates
-  || is_useful_block ~non_consts env ~blocks
+and is_useful_tagged_ints env
+    (tagged_ints : Target_ocaml_int.Set.t Scannable.tagged_ints) ~immediates =
+  match tagged_ints with
+  | No_tagged_ints ->
+    (* The kind already says that the value is not a tagged integer. *)
+    false
+  | Any_tagged_int -> (
+    match (immediates : _ Or_unknown.t) with
+    | Unknown -> false
+    | Known ty -> is_useful K.With_subkind.naked_immediate env ty)
+  | Tagged_ints consts -> is_useful_tagged_immediate ~consts env ~immediates
 
 and is_useful_tagged_immediate ~consts env ~immediates =
   if Target_ocaml_int.Set.is_empty consts
@@ -971,48 +991,43 @@ and is_useful_tagged_immediate ~consts env ~immediates =
         false)
 
 and is_useful_block ~non_consts env ~blocks =
-  (* If the kind knows there are no non-constant constructors, no type is going
-     to be more precise. *)
-  if Tag.Scannable.Map.is_empty non_consts
-  then false
-  else
-    match (blocks : TG.row_like_for_blocks Or_unknown.t) with
-    | Unknown -> false
-    | Known row_like_for_blocks ->
-      TG.Row_like_for_blocks.is_bottom row_like_for_blocks
-      || Tag.Scannable.Map.exists
-           (fun tag
-                (shape_and_fields :
-                  K.With_subkind.Non_null_value_subkind.constructor_shape) ->
-             let tag = Tag.Scannable.to_tag tag in
-             let[@local] process_case
-                 (row_like_block_case : TG.row_like_block_case) =
-               (* Note: if there is a mismatch in the number of fields, it is OK
-                  to return [true]; we should be able to prove [Bottom] during
-                  inlining. *)
-               let types = row_like_block_case.maps_to in
-               match shape_and_fields with
-               | Undetermined -> true
-               | Determined (_block_shape, field_kinds) -> (
-                 try
-                   List.iteri
-                     (fun ix field_kind ->
-                       if
-                         ix >= Array.length types
-                         || is_useful field_kind env types.(ix)
-                       then raise_notrace Maybe_useful)
-                     field_kinds;
-                   false
-                 with Maybe_useful -> true)
-             in
-             match Tag.Map.find tag row_like_for_blocks.known_tags with
-             | Unknown -> false
-             | Known row_like_block_case -> process_case row_like_block_case
-             | exception Not_found -> (
-               match row_like_for_blocks.other_tags with
-               | Bottom -> true
-               | Ok row_like_block_case -> process_case row_like_block_case))
-           non_consts
+  match (blocks : TG.row_like_for_blocks Or_unknown.t) with
+  | Unknown -> false
+  | Known row_like_for_blocks ->
+    TG.Row_like_for_blocks.is_bottom row_like_for_blocks
+    || Tag.Scannable.Map.exists
+         (fun tag
+              (shape_and_fields :
+                K.With_subkind.Non_null_value_subkind.constructor_shape) ->
+           let tag = Tag.Scannable.to_tag tag in
+           let[@local] process_case
+               (row_like_block_case : TG.row_like_block_case) =
+             (* Note: if there is a mismatch in the number of fields, it is OK
+                to return [true]; we should be able to prove [Bottom] during
+                inlining. *)
+             let types = row_like_block_case.maps_to in
+             match shape_and_fields with
+             | Undetermined -> true
+             | Determined (_block_shape, field_kinds) -> (
+               try
+                 List.iteri
+                   (fun ix field_kind ->
+                     if
+                       ix >= Array.length types
+                       || is_useful field_kind env types.(ix)
+                     then raise_notrace Maybe_useful)
+                   field_kinds;
+                 false
+               with Maybe_useful -> true)
+           in
+           match Tag.Map.find tag row_like_for_blocks.known_tags with
+           | Unknown -> false
+           | Known row_like_block_case -> process_case row_like_block_case
+           | exception Not_found -> (
+             match row_like_for_blocks.other_tags with
+             | Bottom -> true
+             | Ok row_like_block_case -> process_case row_like_block_case))
+         non_consts
 
 and is_useful_float_block ~num_fields:_ env ~blocks =
   match (blocks : TG.row_like_for_blocks Or_unknown.t) with

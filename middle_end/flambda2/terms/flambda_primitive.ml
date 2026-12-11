@@ -505,17 +505,31 @@ module Block_access_field_kind = struct
   let compare = Stdlib.compare
 
   let from_kind kind =
-    match K.With_subkind.non_null_value_subkind kind with
-    | Tagged_immediate -> Immediate
-    | Gc_ignorable -> Gc_ignorable_value
-    | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
-    | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Variant _
-    | Float_block _ | Float_array | Immediate_array | Value_array
-    | Generic_array | Unboxed_float32_array | Untagged_int_array
-    | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
-    | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
-    | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_product_array
-    | Boxed_mask | Unboxed_mask_array ->
+    (* Null is not a block, so it does not change the answer: [Immediate] and
+       [Gc_ignorable_value] are also the answers for a kind that may be null.
+       [Any_value] is the answer for the kind of all values, so it is correct
+       for every kind of values. A kind with no block that the GC manages can
+       get it, for example a variant with only constant constructors. *)
+    match K.With_subkind.value_subkind kind with
+    | { tagged_ints = Any_tagged_int; blocks = No_blocks; null = _ } ->
+      Immediate
+    | { tagged_ints = Any_tagged_int;
+        blocks = Blocks { location = Ooh; shape = None };
+        null = _
+      } ->
+      Gc_ignorable_value
+    | { tagged_ints = Any_tagged_int;
+        blocks = Blocks { location = Heap | Ooh_or_heap; shape = None };
+        null = _
+      }
+    | { tagged_ints = Any_tagged_int;
+        blocks = Blocks { location = Ooh | Heap | Ooh_or_heap; shape = Some _ };
+        null = _
+      }
+    | { tagged_ints = No_tagged_ints | Tagged_ints _;
+        blocks = No_blocks | Blocks _;
+        null = _
+      } ->
       Any_value
 end
 
