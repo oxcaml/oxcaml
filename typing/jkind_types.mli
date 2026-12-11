@@ -129,15 +129,7 @@ module Sort : sig
   end
 end
 
-module Kind_operator : sig
-  type t =
-    | Id
-    | Addressable
-
-  val equal : t -> t -> bool
-
-  val compose : t -> t -> t
-end
+module Kind_operator = Jkind_intf.Kind_operator
 
 module Scannable_axes : sig
   type t =

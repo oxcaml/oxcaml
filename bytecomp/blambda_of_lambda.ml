@@ -118,6 +118,21 @@ let zero_extend width exp =
   | Int8 -> go ~bits:8
   | Int16 -> go ~bits:16
 
+(** We don't know the target platform width statically; check at runtime *)
+let if_32_bits_fit_in_immediate exp ~ifso ~ifnot =
+  let id = Ident.create_local "arg" in
+  let int_size = Prim (caml_sys_const Int_size, [unit]) in
+  Let
+    { id;
+      arg = exp;
+      body =
+        Ifthenelse
+          { cond = Prim (Intcomp Geint, [int_size; tagged_immediate 32]);
+            ifso = ifso (Var id);
+            ifnot = ifnot (Var id)
+          }
+    }
+
 let static_cast ~src ~dst x =
   let open struct
     type boxed =
@@ -245,6 +260,7 @@ and copy_if_product (elt : _ Lambda.mixed_block_element) (expr : blambda) :
     Some
       (copy_product_fields elements expr ~make_block:(fun fields ->
            Prim (Makeblock { tag = 0 }, fields)))
+  | Addressable elt -> copy_if_product elt expr
   | Value _ | Void | Float_boxed _ | Float64 | Float32 | Bits8 | Bits16 | Bits32
   | Bits64 | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate ->
     None
@@ -324,6 +340,70 @@ let block_primitive (shape : Lambda.block_shape) ~tag ~total_len :
   if Lambda.is_uniform_block_shape shape
   then Makeblock { tag }
   else Make_faux_mixedblock { total_len; tag }
+
+(** [make_mixed_block ~tag shape fields] generates Blambda code that allocates a
+    block of shape [shape] whose fields are initialized from [fields].
+
+    There is no notion of a mixed block at runtime in bytecode, and source-level
+    unboxed types are represented as boxed in bytecode. We (deeply) copy unboxed
+    products before inserting them, so that the resulting block does not alias
+    the product it is built from (which could be mutated through).
+
+    Blocks whose only field is an unboxed product are flattened; see
+    [Lambda.singleton_product_shape_for_bytecode]. *)
+let make_mixed_block ~tag (mixed_shape : Lambda.mixed_block_shape) fields =
+  let shape : Lambda.block_shape = Shape mixed_shape in
+  match Lambda.singleton_product_shape_for_bytecode mixed_shape, fields with
+  | Some elements, [field] ->
+    let total_len = Array.length elements in
+    copy_product_fields elements field ~make_block:(fun fields ->
+        Prim (block_primitive shape ~tag ~total_len, fields))
+  | _, _ ->
+    let fields =
+      List.map2 copy_mixed_block_element (Array.to_list mixed_shape) fields
+    in
+    let total_len = List.length fields in
+    Prim (block_primitive shape ~tag ~total_len, fields)
+
+(** [read_mixed_field shape ~path block] generates Blambda code that reads the
+    field of a block, deeply copying if that field is an unboxed product. *)
+let read_mixed_field shape ~path block =
+  let read_expr =
+    List.fold_left
+      (fun expr idx -> Prim (Getfield idx, [expr]))
+      block
+      (flatten_path_if_singleton shape path)
+  in
+  copy_unboxed_product shape ~path read_expr
+
+type boxing =
+  | Unchanged
+  | Int32_tagged_if_fits
+  | Float32_tagged_if_fits
+  | Block
+  | Simd_not_supported
+
+let boxing_of_layout ~prim_name (layout : Lambda.layout) : boxing =
+  match layout with
+  (* Since unboxed versions are actually boxed, we don't need to do anything.
+     These cases are not mutable, so no need to (deeply) copy. *)
+  | Punboxed_or_untagged_integer (Untagged_int | Untagged_int8 | Untagged_int16)
+  | Punboxed_float Unboxed_float64
+  | Pvoid ->
+    Unchanged
+  | Punboxed_or_untagged_integer Unboxed_int32 -> Int32_tagged_if_fits
+  | Punboxed_float Unboxed_float32 -> Float32_tagged_if_fits
+  (* Everything else is boxed like a record with a single field of that layout,
+     which may be mutable. *)
+  | Pvalue _
+  | Punboxed_or_untagged_integer (Unboxed_int64 | Unboxed_nativeint)
+  | Punboxed_product _ | Paddressable _ ->
+    Block
+  | Punboxed_vector _ | Punboxed_mask -> Simd_not_supported
+  | Ptop -> Misc.fatal_errorf "Blambda_of_lambda: %s: Ptop layout" prim_name
+  | Pbottom ->
+    Misc.fatal_errorf "Blambda_of_lambda: %s: Pbottom layout" prim_name
+  | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
 
 (** [element_of_array_kind k] returns the [mixed_block_element] describing one
     element of an array of [array_kind] [k]. *)
@@ -805,32 +885,11 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         | Punspecializedarray ->
           Misc.fatal_error "Blambda_of_lambda: Pduparray Punspecializedarray"))
     | Pmakeblock (tag, _mut, shape, _) -> (
-      (* There is no notion of a mixed block at runtime in bytecode, and
-         source-level unboxed types are represented as boxed in bytecode.
-         We (deeply) copy unboxed products before inserting them, so that
-         the resulting block does not alias the product it is built from
-         (which could be mutated through).
-
-         Blocks whose only field is an unboxed product are flattened; see
-         [Lambda.singleton_product_shape_for_bytecode]. *)
       match shape with
-      | Shape mixed_shape -> (
-        match Lambda.singleton_product_shape_for_bytecode mixed_shape, args with
-        | Some elements, [arg] ->
-          let total_len = Array.length elements in
-          pseudo_event
-            (copy_product_fields elements (comp_expr arg)
-               ~make_block:(fun fields ->
-                 Prim (block_primitive shape ~tag ~total_len, fields)))
-        | _, _ ->
-          let fields =
-            List.map2
-              (fun elt arg -> copy_mixed_block_element elt (comp_expr arg))
-              (Array.to_list mixed_shape)
-              args
-          in
-          let total_len = List.length fields in
-          pseudo_event (Prim (block_primitive shape ~tag ~total_len, fields)))
+      | Shape mixed_shape ->
+        pseudo_event
+          (make_mixed_block ~tag mixed_shape
+             (check_arity ~arity:(Array.length mixed_shape)))
       | All_value -> pseudo_event (variadic (Makeblock { tag })))
     | Pmake_unboxed_product _ -> pseudo_event (variadic (Makeblock { tag = 0 }))
     | Pgetglobal (cu, _) -> nullary (Getglobal cu)
@@ -941,13 +1000,7 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         | [block] -> comp_expr block
         | [] | _ :: _ :: _ -> wrong_arity ~expected:1
       in
-      let read_expr =
-        List.fold_left
-          (fun expr idx -> Blambda.Prim (Getfield idx, [expr]))
-          block
-          (flatten_path_if_singleton shape path)
-      in
-      copy_unboxed_product shape ~path read_expr
+      read_mixed_field shape ~path block
     | Psetmixedfield (path, shape, _init) -> (
       let block, value =
         match args with
@@ -1289,56 +1342,57 @@ let rec comp_expr ~machine_width (exp : Lambda.lambda) : Blambda.blambda =
         comp_binary_scalar_intrinsic binary (comp_expr x) (comp_expr y)
       | [] | [_] | _ :: _ :: _ -> wrong_arity ~expected:2)
     | Pbox (layout, _mode) -> (
-      match layout with
-      | Pvalue _ | Pvoid -> pseudo_event (unary (Makeblock { tag = 0 }))
-      | Punboxed_float _ | Punboxed_or_untagged_integer _ ->
-        (* CR box: This will have to be updated once addressability affects
-           boxed representations *)
-        pseudo_event (unary (Make_faux_mixedblock { total_len = 1; tag = 0 }))
-      | Punboxed_product layouts ->
-        let arg =
-          match args with
-          | [arg] -> comp_expr arg
-          | _ -> wrong_arity ~expected:1
-        in
-        (* The unboxed product is already a block with one field per
-           component, but it must not be shared with the record, or a later
-           mutation of the record would be visible through the unboxed value. *)
-        let shape =
-          Array.of_list (List.map Lambda.mixed_block_element_of_layout layouts)
-        in
-        let make_block fields =
-          let total_len = Array.length shape in
-          pseudo_event
-            (Prim (block_primitive (Shape shape) ~tag:0 ~total_len, fields))
-        in
-        copy_product_fields shape arg ~make_block
-      | Punboxed_vector _ | Punboxed_mask -> simd_is_not_supported ()
-      | Ptop -> Misc.fatal_error "Blambda_of_lambda: Pbox: Ptop layout"
-      | Pbottom -> Misc.fatal_error "Blambda_of_lambda: Pbox: Pbottom layout"
-      | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident)
+      let arg =
+        match args with
+        | [arg] -> comp_expr arg
+        | [] | _ :: _ :: _ -> wrong_arity ~expected:1
+      in
+      let ccall name x = Prim (Ccall name, [x]) in
+      (* A block is built like a record whose only field has this layout, with
+         [Pmakeblock]. *)
+      let make_block field =
+        let shape = [| Lambda.mixed_block_element_of_layout layout |] in
+        pseudo_event (make_mixed_block ~tag:0 shape [field])
+      in
+      match boxing_of_layout ~prim_name:"Pbox" layout with
+      | Unchanged -> arg
+      | Int32_tagged_if_fits ->
+        if_32_bits_fit_in_immediate arg
+          ~ifso:(ccall "caml_int32_to_int")
+          ~ifnot:make_block
+      | Float32_tagged_if_fits ->
+        if_32_bits_fit_in_immediate arg
+          ~ifso:(fun x ->
+            ccall "caml_int32_to_int" (ccall "caml_float32_to_bits_bytecode" x))
+          ~ifnot:make_block
+      | Block -> make_block arg
+      | Simd_not_supported -> simd_is_not_supported ())
     | Punbox layout -> (
-      match layout with
-      | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _ | Pvoid ->
-        unary (Getfield 0)
-      | Punboxed_product layouts ->
-        let arg =
-          match args with
-          | [arg] -> comp_expr arg
-          | _ -> wrong_arity ~expected:1
-        in
-        let shape =
-          Array.of_list (List.map Lambda.mixed_block_element_of_layout layouts)
-        in
-        copy_product_fields shape arg ~make_block:(fun fields ->
-            (* "Unboxed" products are actually boxed and represented like this
-               on bytecode; we match accordingly and deeply copy to avoid
-               aliasing bugs. *)
-            pseudo_event (Prim (Makeblock { tag = 0 }, fields)))
-      | Punboxed_vector _ | Punboxed_mask -> simd_is_not_supported ()
-      | Ptop -> Misc.fatal_error "Blambda_of_lambda: Punbox: Ptop layout"
-      | Pbottom -> Misc.fatal_error "Blambda_of_lambda: Punbox: Pbottom layout"
-      | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident))
+      let arg =
+        match args with
+        | [arg] -> comp_expr arg
+        | [] | _ :: _ :: _ -> wrong_arity ~expected:1
+      in
+      let ccall name x = Prim (Ccall name, [x]) in
+      (* A block is read like the only field of a record whose only field has
+         this layout, with [Pmixedfield]. *)
+      let read_field block =
+        let shape = [| Lambda.mixed_block_element_of_layout layout |] in
+        read_mixed_field shape ~path:[0] block
+      in
+      match boxing_of_layout ~prim_name:"Punbox" layout with
+      | Unchanged -> arg
+      | Int32_tagged_if_fits ->
+        if_32_bits_fit_in_immediate arg
+          ~ifso:(ccall "caml_int32_of_int")
+          ~ifnot:read_field
+      | Float32_tagged_if_fits ->
+        if_32_bits_fit_in_immediate arg
+          ~ifso:(fun x ->
+            ccall "caml_float32_of_bits_bytecode" (ccall "caml_int32_of_int" x))
+          ~ifnot:read_field
+      | Block -> read_field arg
+      | Simd_not_supported -> simd_is_not_supported ()))
 
 and comp_binary_scalar_intrinsic : type a.
     a Scalar.Operation.Binary.t -> blambda -> blambda -> blambda =

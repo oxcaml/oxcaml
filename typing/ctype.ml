@@ -2326,24 +2326,11 @@ let instance_prim_layout env (desc : Primitive.description) ty =
      polymorphism.
   *)
   let instance_sort_var_for_lpoly_jkind jkind =
-    let rec instance_layout
-      : Jkind.Sort.t Jkind.Layout.t -> _ option = function
-      | Any sa -> Some (Jkind.Layout.Sort (get_sort (), sa))
-      | Addressable layout ->
-        Option.map
-          (fun l -> Jkind.Layout.Addressable l)
-          (instance_layout layout)
-      | Sort _ | Product _ | Box _ -> None
-    in
-    match Jkind.extract_layout env jkind with
-    | Error _ -> None
-    | Ok layout ->
-      Option.map
-        (fun layout ->
-          Jkind.History.update_reason
-            (Jkind.set_layout jkind layout)
-            (Concrete_creation Layout_poly_in_external))
-        (instance_layout layout)
+    Option.map
+      (fun jkind ->
+        Jkind.History.update_reason jkind
+          (Concrete_creation Layout_poly_in_external))
+      (Jkind.instantiate_any_layout env jkind ~sort:get_sort)
   in
   For_copy.with_scope (fun copy_scope ->
     let rec inner mark ty =
@@ -5712,7 +5699,7 @@ and unify3 uenv t1 t1' t2 t2' =
   | (_, Tbox t2) when is_unboxable_ty (get_env uenv) t1' ->
       unify uenv (unbox_ty_exn (get_env uenv) t1') t2
   | (Tbox t1, _) when is_unboxable_ty (get_env uenv) t2' ->
-      unify uenv t1 (unbox_ty_exn (get_env uenv) t2)
+      unify uenv t1 (unbox_ty_exn (get_env uenv) t2')
   | (Tfield _, Tfield _) -> (* special case for GADTs *)
       unify_fields uenv t1' t2'
   | _ ->

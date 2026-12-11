@@ -216,9 +216,11 @@ let to_return_mode ~poly = function
 let extern_repr_of_native_repr:
   poly_sort:Jkind.Sort.t option -> Primitive.native_repr -> Lambda.extern_repr
   = fun ~poly_sort r -> match r, poly_sort with
-  | Repr_poly, Some s ->
-    Same_as_ocaml_repr (Jkind.Sort.default_to_scannable_and_get s)
-  | Repr_poly, None -> Misc.fatal_error "Unexpected Repr_poly"
+  | Repr_poly operator, Some s ->
+    Same_as_ocaml_repr
+      (Jkind.Sort.Const.apply_operator
+         (Jkind.Sort.default_to_scannable_and_get s) operator)
+  | Repr_poly _, None -> Misc.fatal_error "Unexpected Repr_poly"
   | Same_as_ocaml_repr s, _ -> Same_as_ocaml_repr s
   | Unboxed_float f, _ -> Unboxed_float f
   | Unboxed_or_untagged_integer i, _ -> Unboxed_or_untagged_integer i
@@ -1817,31 +1819,34 @@ let glb_array_set_type loc t1 t2 =
 
 let peek_or_poke_layout ~prim_name error_loc env ~poly_sort contents_repr ty
       : Lambda.peek_or_poke =
+  let rec of_layout : Lambda.layout -> Lambda.peek_or_poke = function
+    | Punboxed_float Unboxed_float32 -> Ppp_unboxed_float32
+    | Punboxed_float Unboxed_float64 -> Ppp_unboxed_float
+    | Punboxed_or_untagged_integer Untagged_int8 -> Ppp_untagged_int8
+    | Punboxed_or_untagged_integer Untagged_int16 -> Ppp_untagged_int16
+    | Punboxed_or_untagged_integer Unboxed_int32 -> Ppp_unboxed_int32
+    | Punboxed_or_untagged_integer Unboxed_int64 -> Ppp_unboxed_int64
+    | Punboxed_or_untagged_integer Unboxed_nativeint -> Ppp_unboxed_nativeint
+    | Punboxed_or_untagged_integer Untagged_int -> Ppp_untagged_immediate
+    | Pvalue { raw_kind = Pintval ; _ } -> Ppp_tagged_immediate
+    | Paddressable layout -> of_layout layout
+    | Psplicevar _ ->
+      (* CR layout poly: We can't pick a [Lambda.peek_or_poke] constructor here
+         if the argument is layout polymorphic; we'd have to wait until after
+         slambda evaluation. Other primitives have similar dilemmas. We should
+         consider moving all of primitive specialization after slambda eval. *)
+      raise (Error (error_loc, Layout_poly_arguments_unsupported prim_name))
+    | Ptop
+    | Pvalue _
+    | Punboxed_vector _
+    | Punboxed_mask
+    | Pvoid
+    | Punboxed_product _
+    | Pbottom ->
+      raise (Error (error_loc, Wrong_layout_for_peek_or_poke prim_name))
+  in
   let sort = sort_of_native_repr ~poly_sort contents_repr in
-  match Typeopt.layout env error_loc sort ty with
-  | Punboxed_float Unboxed_float32 -> Ppp_unboxed_float32
-  | Punboxed_float Unboxed_float64 -> Ppp_unboxed_float
-  | Punboxed_or_untagged_integer Untagged_int8 -> Ppp_untagged_int8
-  | Punboxed_or_untagged_integer Untagged_int16 -> Ppp_untagged_int16
-  | Punboxed_or_untagged_integer Unboxed_int32 -> Ppp_unboxed_int32
-  | Punboxed_or_untagged_integer Unboxed_int64 -> Ppp_unboxed_int64
-  | Punboxed_or_untagged_integer Unboxed_nativeint -> Ppp_unboxed_nativeint
-  | Punboxed_or_untagged_integer Untagged_int -> Ppp_untagged_immediate
-  | Pvalue { raw_kind = Pintval ; _ } -> Ppp_tagged_immediate
-  | Psplicevar _ ->
-    (* CR layout poly: We can't pick a [Lambda.peek_or_poke] constructor here
-       if the argument is layout polymorphic; we'd have to wait until after
-       slambda evaluation. Other primitives have similar dilemmas. We should
-       consider moving all of primitive specialization after slambda eval. *)
-    raise (Error (error_loc, Layout_poly_arguments_unsupported prim_name))
-  | Ptop
-  | Pvalue _
-  | Punboxed_vector _
-  | Punboxed_mask
-  | Pvoid
-  | Punboxed_product _
-  | Pbottom ->
-    raise (Error (error_loc, Wrong_layout_for_peek_or_poke prim_name))
+  of_layout (Typeopt.layout env error_loc sort ty)
 
 let should_specialize_primitive p =
   match p.prim_name with

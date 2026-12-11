@@ -225,6 +225,10 @@ module Sort = struct
        constants *)
     let addressable c = if is_surely_addressable c then c else Addressable c
 
+    let apply_operator c : Jkind_intf.Kind_operator.t -> t = function
+      | Id -> c
+      | Addressable -> addressable c
+
     let format ppf c =
       let module Fmt = Format_doc in
       let rec pp_element ~nested ppf = function
@@ -254,8 +258,11 @@ module Sort = struct
       | Genvar _ -> Misc.fatal_error "Sort.Const.all_void: Genvar"
       | Product ts -> List.for_all all_void ts
       | Addressable t ->
-        (* CR box: This may have to be updated once addressability affects boxed
-           representations *)
+        (* CR box: This may have to be updated in preparation for unboxed
+           variants (and sums making their contents addressable). Without more
+           [inherit] capabilities, disallowing addressable would prevent
+           products of voids from being [[@immediate_all_void_constructor]]s.
+           Eventually, this should be disallowed, requiring [inherit]. *)
         all_void t
 
     let rec is_concrete = function
@@ -1036,21 +1043,7 @@ module Sort = struct
   end
 end
 
-module Kind_operator = struct
-  type t =
-    | Id
-    | Addressable
-
-  let equal t1 t2 =
-    match t1, t2 with
-    | Id, Id | Addressable, Addressable -> true
-    | (Id | Addressable), _ -> false
-
-  let compose t1 t2 =
-    match t1, t2 with
-    | Id, t | t, Id -> t
-    | Addressable, Addressable -> Addressable
-end
+module Kind_operator = Jkind_intf.Kind_operator
 
 module Scannable_axes = struct
   open Jkind_axis

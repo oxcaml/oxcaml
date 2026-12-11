@@ -2417,9 +2417,7 @@ let compute_repr_summary env lbls =
             | Void ->
                 repr_summary.voids <- true
             | Addressable repr ->
-              (* CR box: This may have to be updated once addressability affects
-                 boxed representations *)
-              summarize repr
+                summarize repr
           in
           summarize repr
           end)
@@ -4393,7 +4391,9 @@ let is_upstream_compatible_non_value_unbox env ty =
   | _ ->
     false
 
-type sort_or_poly = Sort of Jkind.Sort.Const.t | Poly
+type sort_or_poly =
+  | Sort of Jkind.Sort.Const.t
+  | Poly of Jkind_types.Kind_operator.t
 
 let native_repr_of_type ~loc env kind ty sort_or_poly ~is_return =
   match kind, get_desc (Ctype.expand_head_opt env ty) with
@@ -4405,7 +4405,7 @@ let native_repr_of_type ~loc env kind ty sort_or_poly ~is_return =
     let is_non_nullable = Ctype.check_type_nullability env ty Non_null in
     let is_scannable =
       match sort_or_poly with
-      | Poly -> false
+      | Poly _ -> false
       | Sort s -> Jkind.Sort.Const.is_scannable s
     in
     if is_immediate && is_non_nullable && is_scannable
@@ -4526,8 +4526,9 @@ let sort_is_fat_pointer (sort : Jkind_types.Sort.Const.t) =
 let make_native_repr
       env core_type ty ~global_repr ~is_layout_poly ~why ~is_return =
   error_if_has_deep_native_repr_attributes core_type;
-  let sort_or_poly =
-    match get_desc (Ctype.get_unboxed_type_approximation env ty).ty with
+  let unwrapped = Ctype.get_unboxed_type_approximation env ty in
+  let layout_poly_operator =
+    match get_desc unwrapped.ty with
     (* This only captures tvars with layout [any] explicitly quantified within
        the declaration.
 
@@ -4537,9 +4538,16 @@ let make_native_repr
          transl)
     *)
     | Tvar {jkind} when is_layout_poly
-                      && Jkind.has_layout_any env jkind
-                      && get_level ty = Btype.generic_level -> Poly
-    | _ ->
+                      && get_level ty = Btype.generic_level ->
+      Jkind.any_layout_operator env
+        (* reapply the wrapping we stripped off, for its type operators. *)
+        (Jkind.Unboxed_field_transformation.apply_l unwrapped.wrapping jkind)
+    | _ -> None
+  in
+  let sort_or_poly =
+    match layout_poly_operator with
+    | Some operator -> Poly operator
+    | None ->
       let sort =
         type_sort_external ~is_layout_poly ~why env core_type.ptyp_loc ty
       in
@@ -4548,8 +4556,8 @@ let make_native_repr
   match get_native_repr_attribute
           core_type.ptyp_attributes ~global_repr,
         sort_or_poly with
-  | Native_repr_attr_absent, Poly ->
-    Repr_poly
+  | Native_repr_attr_absent, Poly operator ->
+    Repr_poly operator
   | Native_repr_attr_absent, Sort (Base (Scannable | Void) as base) ->
     Same_as_ocaml_repr base
   | Native_repr_attr_absent, Sort (Univar _) ->
@@ -4582,7 +4590,7 @@ let make_native_repr
             (Warnings.Non_value_sort sort)));
     Same_as_ocaml_repr c
   | Native_repr_attr_present ((Unboxed | Untagged) as kind),
-    (Poly | Sort (Base Scannable))
+    (Poly _ | Sort (Base Scannable))
   | Native_repr_attr_present (Untagged as kind), Sort _ ->
     begin match
       native_repr_of_type
@@ -4643,7 +4651,7 @@ let make_native_repr
          (Warnings.Incompatible_with_upstream
             Warnings.Unpacked_attribute));
     Unpacked_product sort
-  | Native_repr_attr_present Unpacked, (Sort (Base _ | Addressable _) | Poly)
+  | Native_repr_attr_present Unpacked, (Sort (Base _ | Addressable _) | Poly _)
     ->
     Error.log_and_raise core_type.ptyp_loc
       (Bad_native_repr_attr Unpacked)
@@ -4656,9 +4664,9 @@ let make_native_repr
     Sort (Base Bits16 | Addressable (Base Bits16)) ->
     Unextended_bits16
   | Native_repr_attr_present Unsafe_unextended,
-    (Poly | Sort (Product _ | Addressable _ | Base (Scannable | Void | Bits32 |
-      Bits64 | Word | Untagged_immediate | Float32 | Float64 | Vec128 | Vec256 |
-      Vec512 | Mask))) ->
+    (Poly _ | Sort (Product _ | Addressable _ | Base (Scannable | Void |
+      Bits32 | Bits64 | Word | Untagged_immediate | Float32 | Float64 |
+      Vec128 | Vec256 | Vec512 | Mask))) ->
     Error.log_and_raise core_type.ptyp_loc
       (Bad_native_repr_attr Unsafe_unextended)
   | Native_repr_attr_present Unsafe_unextended, Sort (Univar _ | Genvar _) ->
@@ -4668,7 +4676,7 @@ let make_native_repr
   | Native_repr_attr_present Fat_ptr, Sort sort
     when sort_is_fat_pointer sort ->
     Raw_pointer
-  | Native_repr_attr_present Fat_ptr, (Sort _ | Poly) ->
+  | Native_repr_attr_present Fat_ptr, (Sort _ | Poly _) ->
     Error.log_and_raise core_type.ptyp_loc (Bad_native_repr_attr Fat_ptr)
 
 let prim_const_mode m =
@@ -4715,7 +4723,7 @@ let rec parse_native_repr_attributes env core_type ty rmode
       | Some {loc; _} ->
         match repr_arg with
         | Same_as_ocaml_repr (Base Void) -> Elided_void
-        | Same_as_ocaml_repr _ | Repr_poly | Unboxed_float _
+        | Same_as_ocaml_repr _ | Repr_poly _ | Unboxed_float _
         | Unboxed_vector _ | Unboxed_mask | Unboxed_or_untagged_integer _
         | Unpacked_product _ | Unextended_bits8 | Unextended_bits16
         | Raw_pointer ->
