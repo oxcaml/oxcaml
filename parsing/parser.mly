@@ -2913,6 +2913,10 @@ fun_expr:
       { Exp.attr $1 $2 }
   | EXCLAVE seq_expr
      { mkexp_exclave ~loc:$sloc ~kwd_loc:($loc($1)) $2 }
+  | PROVEN_SAFE seq_expr
+     { Exp.safe ~loc:(make_loc $sloc) Proven $2 }
+  | ASSUME_SAFE seq_expr
+     { Exp.safe ~loc:(make_loc $sloc) Assumed $2 }
 ;
 %inline expr:
   | or_function(fun_expr) { $1 }
@@ -2969,10 +2973,6 @@ fun_expr:
   | stack(simple_expr) %prec below_HASH { $1 }
   | BORROW simple_expr %prec below_HASH
       { Exp.borrow ~loc:(make_loc $sloc) $2 }
-  | PROVEN_SAFE simple_expr %prec below_HASH
-      { Exp.safe ~loc:(make_loc $sloc) Proven $2 }
-  | ASSUME_SAFE simple_expr %prec below_HASH
-      { Exp.safe ~loc:(make_loc $sloc) Assumed $2 }
   | labeled_tuple %prec below_COMMA
       { mkexp ~loc:$sloc (Pexp_tuple $1) }
   | maybe_stack (
