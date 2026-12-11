@@ -129,6 +129,7 @@ type existential_restriction =
 type mutable_restriction =
   | In_group
   | In_rec
+  | In_lpoly
 
 type layout_poly_restriction =
   | Class
@@ -456,6 +457,7 @@ type error =
   | Layout_poly_not_yet_supported of layout_poly_restriction
   | Layout_poly_inst_not_yet_supported of layout_poly_inst_restriction
   | Let_poly_not_function
+  | Let_poly_not_variable
   | Useless_lpoly
   | Non_generalizable_escape of
       { var : type_expr; mty: Types.module_type; kind : Path.t }

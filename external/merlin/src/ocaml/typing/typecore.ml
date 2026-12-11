@@ -160,6 +160,7 @@ let print_always_static_allocation ppf = function
 type mutable_restriction =
   | In_group
   | In_rec
+  | In_lpoly
 
 type layout_poly_restriction =
   | Class
@@ -363,6 +364,7 @@ type error =
   | Layout_poly_not_yet_supported of layout_poly_restriction
   | Layout_poly_inst_not_yet_supported of layout_poly_inst_restriction
   | Let_poly_not_function
+  | Let_poly_not_variable
   | Useless_lpoly
   | Non_generalizable_escape of
       { var : type_expr; mty: Types.module_type; kind : Path.t }
@@ -2486,8 +2488,7 @@ and build_as_type_aux (env : Env.t) p ~mode =
           ty, mode
       end
   | Tpat_constant _ | Tpat_unboxed_unit | Tpat_unboxed_bool _
-  | Tpat_any | Tpat_var _ | Tpat_fun_layout _
-  | Tpat_deref { pattern = None; _ }
+  | Tpat_any | Tpat_var _ | Tpat_deref { pattern = None; _ }
   | Tpat_array _ | Tpat_addr _ | Tpat_lazy _ ->
       p.pat_type, mode
 
@@ -3126,19 +3127,23 @@ let check_let_mutable (mf : mutable_flag) env ?restriction vbs =
       (* If the [let] is [mutable], check:
          - Let_mutable is enabled
          - There is only one value binding
+         - The value binding isn't a [let poly_] binding
+         - Mutables are not restricted here according to [restriction]
          - The value binding pattern consists only of a variable, possibly
-           with a type/mode constraint
-         - Mutables are not restricted here according to [restriction] *)
+           with a type/mode constraint *)
       Language_extension.assert_enabled ~loc Let_mutable ();
-      match restriction, vb.pvb_pat.ppat_desc, vbs with
-      | _, _, _ :: _ ->
-          Error.log_or_raise loc env (Unexpected_mutable In_group)
-      | Some r, _, _ ->
-          Error.log_or_raise loc env (Unexpected_mutable r)
-      | None, Ppat_var _, [] -> ()
-      | None, (Ppat_constraint ({ppat_desc=Ppat_var _}, _, _)), [] -> ()
-      | None, _, [] ->
-          Error.log_or_raise loc env Illegal_mutable_pat
+      if not (List.is_empty vbs)
+      then Error.log_or_raise loc env (Unexpected_mutable In_group)
+      else if vb.pvb_is_poly
+      then Error.log_or_raise loc env (Unexpected_mutable In_lpoly)
+      else
+        match restriction with
+        | Some r -> Error.log_or_raise loc env (Unexpected_mutable r)
+        | None -> (
+          match vb.pvb_pat.ppat_desc with
+          | Ppat_var _ | Ppat_constraint ({ ppat_desc = Ppat_var _ }, _, _) ->
+            ()
+          | _ -> Error.log_or_raise loc env Illegal_mutable_pat)
     end
   | _ -> ()
 ;;
@@ -4186,14 +4191,8 @@ and type_pat_aux
         enter_variable ~pv_kind:Std_var ~lpoly tps loc name var_mode ~kind ty
           sp.ppat_attributes sort
       in
-      let pat_desc =
-        if (penv : Pattern_env.t).is_lpoly
-        then Tpat_fun_layout
-            { id; name; uid; sort; mode; lpoly }
-        else Tpat_var { id; name; uid; sort; mode }
-      in
       rvp {
-        pat_desc;
+        pat_desc = Tpat_var { id; name; uid; sort; mode };
         pat_loc = loc; pat_extra=[];
         pat_type = ty;
         pat_attributes = sp.ppat_attributes;
@@ -5136,7 +5135,7 @@ let rec check_counter_example_pat
            mkp k (Tpat_tuple pl) ~pat_type:(newty (Ttuple elem_tys)))
   in
   match tp.pat_desc with
-    Tpat_any | Tpat_var _ | Tpat_fun_layout _ ->
+    Tpat_any | Tpat_var _ ->
       let k' () = mkp k tp.pat_desc in
       if info.explosion_fuel <= 0 then k' () else
       let decrease n = {info with explosion_fuel = info.explosion_fuel - n} in
@@ -5953,6 +5952,7 @@ let type_omitted_parameters_and_build_result_type expected_mode env loc ty_ret
 let rec is_nonexpansive exp =
   match exp.exp_desc with
   | Texp_apply_layout (e, _) -> is_nonexpansive e
+  | Texp_fun_layout { body; _ } -> is_nonexpansive body
   | Texp_ident _
   | Texp_constant _
   | Texp_unboxed_unit
@@ -6274,6 +6274,7 @@ let rec maybe_computation exp =
   | Texp_overwrite _
   | Texp_splice _
   | Texp_apply_layout _
+  | Texp_fun_layout _
     -> true
   | Texp_typed_hole -> false
 
@@ -6696,7 +6697,8 @@ let check_partial_application ~statement exp =
                 List.iter (fun {c_rhs; _} -> check c_rhs) eff_cases
             | Texp_ifthenelse (_, e1, Some e2) ->
                 check e1; check e2
-            | Texp_apply_layout (e, _) -> check e
+            | Texp_apply_layout (e, _) | Texp_fun_layout { body = e; _ } ->
+                check e
             | Texp_let (_, _, e) | Texp_letmutable(_, e)
             | Texp_sequence (_, _, e) | Texp_open (_, e)
             | Texp_letexception (_, e) | Texp_letmodule (_, _, _, _, e)
@@ -13045,6 +13047,24 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
       ?name:pat_name ~loc:exp.exp_loc exp.exp_type
   in
   List.iter2 update_exp_jkind pat_list exp_list;
+  (* A [let poly_] binding of a variable with generalized sort variables is a
+     compile-time function over those sort variables. *)
+  let wrap_fun_layout pat body =
+    match pat.pat_desc with
+    | Tpat_var { id; _ } ->
+      let { pv_lpoly = lpoly; _ } =
+        List.find (fun pv -> Ident.same pv.pv_id id) pvs
+      in
+      if Lpoly.is_empty_exn lpoly
+      then body
+      else
+        { body with
+          exp_desc = Texp_fun_layout { lpoly; body };
+          exp_extra = [];
+          exp_attributes = []
+        }
+    | _ -> Error.log_and_raise pat.pat_loc env Let_poly_not_variable
+  in
   let l = List.combine pat_list exp_list in
   let l = List.combine sorts l in
   let l =
@@ -13053,6 +13073,7 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
         (* We check for [zero_alloc] attributes written on the [let] and move
            them to the function. *)
         let e = add_zero_alloc_attribute e pvb.pvb_attributes in
+        let e = if is_lpoly then wrap_fun_layout p e else e in
         (* vb_rec_kind will be computed later for recursive bindings *)
         {vb_pat=p; vb_expr=e; vb_sort = s; vb_attributes=pvb.pvb_attributes;
          vb_loc=pvb.pvb_loc; vb_rec_kind = Dynamic;
@@ -13062,7 +13083,7 @@ and type_let ?check ?check_strict ?(force_toplevel = false)
   if is_recursive then
     List.iter
       (fun {vb_pat=pat} -> match pat.pat_desc with
-           Tpat_var _ | Tpat_fun_layout _ -> ()
+           Tpat_var _ -> ()
          | _ -> Error.log_or_raise pat.pat_loc env Illegal_letrec_pat)
       l;
   List.iter (fun vb ->
@@ -14599,6 +14620,8 @@ let report_error ~loc env =
           "to be recursive"
         | In_group ->
           "as part of a `let .. and ..' group"
+        | In_lpoly ->
+          "to have layout-polymorphic types"
       in
       Location.errorf ~loc "@[Mutable let bindings are not allowed %s "
         reason_str
@@ -15169,6 +15192,11 @@ let report_error ~loc env =
       Location.errorf ~loc
         "This expression is not allowed in a %a definition;@ \
          it must be a function."
+        Style.inline_code "let poly_"
+  | Let_poly_not_variable ->
+      Location.errorf ~loc
+        "This pattern is not allowed in a %a definition;@ \
+         it must be a variable."
         Style.inline_code "let poly_"
   | Layout_poly_not_yet_supported ctx ->
       let ctx_str = match ctx with

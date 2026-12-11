@@ -2245,7 +2245,6 @@ and pattern_match_barrier pat paths : UF.t =
   | Tpat_or _ -> no_memory_access ()
   | Tpat_any -> no_memory_access ()
   | Tpat_var _ -> no_memory_access ()
-  | Tpat_fun_layout _ -> no_memory_access ()
   | Tpat_alias _ -> no_memory_access ()
   | Tpat_constant _ ->
     (* This is necessary since we can not guarantee that
@@ -2318,7 +2317,6 @@ and pattern_match_single ?base_paths pat paths : Ienv.Extension.t * UF.t =
       Ienv.Extension.disjunct ext0 ext1, UF.choose uf0 uf1
     | Tpat_any -> Ienv.Extension.empty, UF.unused
     | Tpat_var { id; _ } -> Ienv.Extension.singleton id paths, UF.unused
-    | Tpat_fun_layout { id; _ } -> Ienv.Extension.singleton id paths, UF.unused
     | Tpat_alias { pattern = pat'; id; _ } ->
       let ext0 = Ienv.Extension.singleton id paths in
       let ext1, uf = pattern_match_single ?base_paths pat' paths in
@@ -2605,6 +2603,8 @@ let rec check_uniqueness_exp_desc ~borrows ~overwrite (ienv : Ienv.t) ~loc :
     let value, uf = check_uniqueness_exp_desc_as_value ienv ~loc exp_desc in
     UF.seq uf (Value.mark_maybe_unique value)
   | Texp_apply_layout (exp, _) -> check_uniqueness_exp ~overwrite:None ienv exp
+  | Texp_fun_layout { body; _ } ->
+    check_uniqueness_exp ~overwrite:None ienv body
   | Texp_constant _ -> UF.unused
   | Texp_let (_, vbs, body) ->
     let ext, uf_vbs = check_uniqueness_value_bindings ienv vbs in

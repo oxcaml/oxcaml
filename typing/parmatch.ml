@@ -410,7 +410,6 @@ module Compat
       am1 = am2 &&
       List.length ps = List.length qs &&
       compats ps qs
-  | Tpat_fun_layout _, _
   | Tpat_constant _, _
   | Tpat_unboxed_unit, _
   | Tpat_unboxed_bool _, _
@@ -713,7 +712,7 @@ let set_args q r = match q with
 | {pat_desc=Tpat_constant _|Tpat_any|Tpat_unboxed_unit|Tpat_unboxed_bool _} ->
     q::r (* case any is used in matching.ml *)
 | {pat_desc =
-     (Tpat_var _ | Tpat_fun_layout _ | Tpat_alias _ | Tpat_deref _
+     (Tpat_var _ | Tpat_alias _ | Tpat_deref _
      | Tpat_or _); _} ->
     fatal_error "Parmatch.set_args"
 
@@ -1352,7 +1351,7 @@ let build_other ext env =
 let rec has_instance p = match p.pat_desc with
   | Tpat_variant (l,_,r) when is_absent l r -> false
   | Tpat_any | Tpat_var _ | Tpat_constant _ | Tpat_unboxed_unit
-  | Tpat_fun_layout _ | Tpat_deref { pattern = None; _ }
+  | Tpat_deref { pattern = None; _ }
   | Tpat_unboxed_bool _ | Tpat_variant (_,None,_) -> true
   | Tpat_alias { pattern = p; _ } | Tpat_variant (_,Some p,_) -> has_instance p
   | Tpat_or (p1,p2,_) -> has_instance p1 || has_instance p2
@@ -2030,7 +2029,7 @@ let rec le_pat p q =
   | Tpat_array(am1, _, ps), Tpat_array(am2, _, qs) ->
       am1 = am2 && List.length ps = List.length qs && le_pats ps qs
 (* In all other cases, enumeration is performed *)
-  | ( Tpat_fun_layout _ | Tpat_constant _ | Tpat_unboxed_unit
+  | ( Tpat_constant _ | Tpat_unboxed_unit
     | Tpat_unboxed_bool _ | Tpat_tuple _ | Tpat_unboxed_tuple _
     | Tpat_construct _ | Tpat_variant _ | Tpat_record _
     | Tpat_record_unboxed_product _ | Tpat_array _ | Tpat_addr _
@@ -2119,7 +2118,7 @@ let rec lub p q = match p.pat_desc,q.pat_desc with
         let rs = lubs ps qs in
         make_pat (Tpat_array (am1, arg_sort, rs))
           p.pat_type p.pat_env
-| ( Tpat_fun_layout _ | Tpat_constant _ | Tpat_unboxed_unit
+| ( Tpat_constant _ | Tpat_unboxed_unit
   | Tpat_unboxed_bool _ | Tpat_tuple _ | Tpat_unboxed_tuple _
   | Tpat_construct _ | Tpat_variant _ | Tpat_record _
   | Tpat_record_unboxed_product _ | Tpat_array _ | Tpat_addr _
@@ -2308,7 +2307,7 @@ let rec collect_paths_from_pat r p = match p.pat_desc with
       (if extendable_path path then add_path path r else r)
       ps
 | Tpat_any|Tpat_var _|Tpat_constant _|Tpat_unboxed_unit|Tpat_unboxed_bool _
-| Tpat_fun_layout _ | Tpat_deref { pattern = None; _ }
+| Tpat_deref { pattern = None; _ }
 | Tpat_variant (_,None,_) -> r
 | Tpat_tuple ps
 | Tpat_unboxed_tuple ps ->
@@ -2452,7 +2451,7 @@ let inactive ~partial pat =
         | Tpat_array (Mutable _, _, _) ->
           false
         | Tpat_any | Tpat_var _ | Tpat_unboxed_unit | Tpat_unboxed_bool _
-        | Tpat_variant (_, None, _) | Tpat_fun_layout _
+        | Tpat_variant (_, None, _)
         (* Binding an address reads nothing *)
         | Tpat_deref { pattern = None; _ }
         -> true
@@ -2605,7 +2604,7 @@ let simplify_head_amb_pat head_bound_variables varsets ~add_column p ps k =
     match (Patterns.General.view p).pat_desc with
     | `Alias (p,x,_,_,_,_,_) ->
       simpl (Ident.Set.add x head_bound_variables) varsets p ps k
-    | `Var (x, _, _, _, _) | `Fun_layout (x, _, _, _, _, _) ->
+    | `Var (x, _, _, _, _) ->
       simpl (Ident.Set.add x head_bound_variables) varsets Patterns.omega ps k
     | `Or (p1,p2,_) ->
       simpl head_bound_variables varsets p1 ps
