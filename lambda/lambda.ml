@@ -216,19 +216,19 @@ type primitive =
      `Psetmixedfield` (the path / list of indices) should probably be
      abstracted so that we do not check in multiple places that its length is
      correct. *)
-  | Pmixedfield of int list * layout list * field_read_semantics
+  | Pmixedfield of int list * layout iarray * field_read_semantics
   | Psetfloatfield of int * initialization_or_assignment
   | Psetufloatfield of int * initialization_or_assignment
-  | Psetmixedfield of int list * layout list
+  | Psetmixedfield of int list * layout iarray
       * initialization_or_assignment
   | Pduprecord of record_representation * int
   (* Unboxed products *)
-  | Pmake_unboxed_product of layout list
-  | Punboxed_product_field of int * layout list
+  | Pmake_unboxed_product of layout iarray
+  | Punboxed_product_field of int * layout iarray
   | Parray_element_size_in_bytes of array_kind
   (* Block indices *)
   | Pmake_idx_field of int
-  | Pmake_idx_mixed_field of layout list * int * int list
+  | Pmake_idx_mixed_field of layout iarray * int * int list
   | Pmake_idx_array of
       array_kind * array_index_kind * layout * int list
   | Pidx_deepen of layout * int list
@@ -427,13 +427,13 @@ type primitive =
   | Patomic_load_field of {immediate_or_pointer : immediate_or_pointer}
   | Patomic_load_mixed_field of {
     index : int;
-    shape : layout list;
+    shape : layout iarray;
   }
   | Patomic_set_field of
     {immediate_or_pointer : immediate_or_pointer; mode : modify_mode}
   | Patomic_set_mixed_field of {
     index : int;
-    shape : layout list;
+    shape : layout iarray;
     mode : modify_mode;
   }
   | Patomic_exchange_field of
@@ -550,13 +550,13 @@ and layout =
   | Punboxed_vector of unboxed_vector
   | Punboxed_mask
   | Pvoid
-  | Punboxed_product of layout list
+  | Punboxed_product of layout iarray
   | Pbottom
   | Psplicevar of Layout_ident.t
 
 and block_shape =
   | All_value
-  | Shape of layout list
+  | Shape of layout iarray
 
 and record_representation =
   | Record_unboxed
@@ -565,11 +565,11 @@ and record_representation =
   | Record_boxed
   | Record_float
   | Record_ufloat
-  | Record_mixed of layout list
+  | Record_mixed of layout iarray
 
 and constructor_representation =
   | Constructor_uniform_value
-  | Constructor_mixed of layout list
+  | Constructor_mixed of layout iarray
   | Constructor_immediate_all_void
 
 and variant_representation =
@@ -580,7 +580,7 @@ and variant_representation =
 
 and constructor_shape =
   | Constructor_shape_uniform of value_kind list
-  | Constructor_shape_mixed of layout list
+  | Constructor_shape_mixed of layout iarray
   | Constructor_shape_undetermined
 
 and array_kind =
@@ -770,14 +770,14 @@ and equal_mixed_block_field ~equal_value_kind l1 l2 =
   | Ptop, Ptop | Pbottom, Pbottom | Punboxed_mask, Punboxed_mask
   | Pvoid, Pvoid -> true
   | Punboxed_product ls1, Punboxed_product ls2 ->
-    List.equal (equal_mixed_block_field ~equal_value_kind) ls1 ls2
+    Iarray.equal (equal_mixed_block_field ~equal_value_kind) ls1 ls2
   | Psplicevar id1, Psplicevar id2 -> Layout_ident.equal id1 id2
   | (Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
      | Punboxed_vector _ | Punboxed_mask | Pvoid | Punboxed_product _
      | Pbottom | Psplicevar _), _ -> false
 
 and equal_mixed_block_shape shape1 shape2 =
-  List.equal (equal_mixed_block_field ~equal_value_kind) shape1 shape2
+  Iarray.equal (equal_mixed_block_field ~equal_value_kind) shape1 shape2
 
 and equal_constructor_shape x y =
   match x, y with
@@ -791,7 +791,7 @@ and equal_constructor_shape x y =
     | Constructor_shape_undetermined), _ -> false
 
 let equal_mixed_block_shape_up_to_value_kinds shape1 shape2 =
-  List.equal
+  Iarray.equal
     (equal_mixed_block_field ~equal_value_kind:(fun _ _ -> true))
     shape1 shape2
 
@@ -860,10 +860,10 @@ and join_constructor_shape shape1 shape2 =
       Constructor_shape_undetermined
 
 and join_mixed_block_shape shape1 shape2 =
-  if List.compare_lengths shape1 shape2 <> 0 then None
+  if Iarray.length shape1 <> Iarray.length shape2 then None
   else
-    Misc.Stdlib.List.some_if_all_elements_are_some
-      (List.map2 join_mixed_block_field shape1 shape2)
+    Misc.Stdlib.Iarray.all_somes
+      (Iarray.map2 join_mixed_block_field shape1 shape2)
 
 and join_mixed_block_field l1 l2 =
   match l1, l2 with
@@ -901,14 +901,14 @@ and join_value_kind x y =
 let block_shape_of_value_kinds (vks : value_kind list option) : block_shape =
   match vks with
   | None -> All_value
-  | Some vks -> Shape (List.map (fun vk -> Pvalue vk) vks)
+  | Some vks -> Shape (Iarray.of_list (List.map (fun vk -> Pvalue vk) vks))
 
 (* CR rtjoa: This function is redundant with [Mixed_product_bytes], but it's
    duplicated for now. We should fix the module dependency structure *)
 let rec is_value_or_void_layout : layout -> bool = function
   | Pvalue _ -> true
   | Pvoid -> true
-  | Punboxed_product elts -> List.for_all is_value_or_void_layout elts
+  | Punboxed_product elts -> Iarray.for_all is_value_or_void_layout elts
   | Psplicevar var -> fatal_error_unevaluated_splice_var var
   | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
   | Punboxed_mask ->
@@ -916,21 +916,21 @@ let rec is_value_or_void_layout : layout -> bool = function
   | Ptop | Pbottom ->
     Misc.fatal_error "is_value_or_void_layout: top or bottom layout"
 (* CR layout poly: This function probably shouldn't exist at all and we should
-   make [block_shape] a [layout list]. *)
-let mixed_block_of_block_shape (shape : block_shape) : layout list option =
+   make [block_shape] a [layout iarray]. *)
+let mixed_block_of_block_shape (shape : block_shape) : layout iarray option =
   match shape with
   | All_value -> None
   | Shape shape ->
-    if List.for_all is_value_or_void_layout shape
+    if Iarray.for_all is_value_or_void_layout shape
     then None
     else Some shape
 
 let is_uniform_block_shape (shape : block_shape) : bool =
   Option.is_none (mixed_block_of_block_shape shape)
 
-let singleton_product_shape_for_bytecode (shape : layout list) =
+let singleton_product_shape_for_bytecode (shape : layout iarray) =
   match shape with
-  | [ Punboxed_product elements ] -> Some elements
+  | [| Punboxed_product elements |] -> Some elements
   | _ -> None
 
 let equal_layout x y =
@@ -947,8 +947,8 @@ let rec join_layout x y =
   | Pvalue kind1, Pvalue kind2 -> Pvalue (join_value_kind kind1 kind2)
   | Pvoid, Pvoid -> Pvoid
   | Punboxed_product layouts1, Punboxed_product layouts2
-    when List.length layouts1 = List.length layouts2 ->
-      Punboxed_product (List.map2 join_layout layouts1 layouts2)
+    when Iarray.length layouts1 = Iarray.length layouts2 ->
+      Punboxed_product (Iarray.map2 join_layout layouts1 layouts2)
   | Punboxed_float f1, Punboxed_float f2
     when Primitive.equal_unboxed_float f1 f2 ->
       x
@@ -993,7 +993,7 @@ let must_be_value layout =
 type structured_constant =
     Const_base of constant
   | Const_block of int * structured_constant list
-  | Const_mixed_block of int * layout list * structured_constant list
+  | Const_mixed_block of int * layout iarray * structured_constant list
   | Const_float_array of string list
   | Const_immstring of string
   | Const_float_block of string list
@@ -1394,11 +1394,11 @@ type runtime_param =
 
 type module_representation =
   | Module_value_only of { field_count : int }
-  | Module_mixed of layout list
+  | Module_mixed of layout iarray
 
 let module_representation_field_count = function
   | Module_value_only { field_count } -> field_count
-  | Module_mixed shape -> List.length shape
+  | Module_mixed shape -> Iarray.length shape
 
 type main_module_block_format =
   | Mb_struct of { mb_repr : module_representation }
@@ -1609,16 +1609,16 @@ let layout_unboxed_mask =
   if split_vectors then layout_unboxed_int64 else Punboxed_mask
 
 let layout_unboxed_tupled_vector v =
-  let fields =
+  let fields : layout iarray =
     match v with
-    | Unboxed_vec128 -> [Punboxed_vector Unboxed_vec128]
+    | Unboxed_vec128 -> [| Punboxed_vector Unboxed_vec128 |]
     | Unboxed_vec256 ->
-      [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128]
+      [| Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 |]
     | Unboxed_vec512 ->
-      [ Punboxed_vector Unboxed_vec128;
-        Punboxed_vector Unboxed_vec128;
-        Punboxed_vector Unboxed_vec128;
-        Punboxed_vector Unboxed_vec128 ]
+      [| Punboxed_vector Unboxed_vec128;
+         Punboxed_vector Unboxed_vec128;
+         Punboxed_vector Unboxed_vec128;
+         Punboxed_vector Unboxed_vec128 |]
   in
   Punboxed_product fields
 
@@ -1635,11 +1635,11 @@ let layout_boxed_mask = non_null_value Pboxedmaskval
 
 let layout_tupled_vector v =
   let vec128 = Punboxed_vector Unboxed_vec128 in
-  let fields =
+  let fields : layout iarray =
     match v with
-    | Boxed_vec128 -> [ vec128 ]
-    | Boxed_vec256 -> [ vec128; vec128 ]
-    | Boxed_vec512 -> [ vec128; vec128; vec128; vec128 ]
+    | Boxed_vec128 -> [| vec128 |]
+    | Boxed_vec256 -> [| vec128; vec128 |]
+    | Boxed_vec512 -> [| vec128; vec128; vec128; vec128 |]
   in
   Pvalue
     { raw_kind =
@@ -1654,8 +1654,7 @@ let layout_tupled_mask =
         Pvariant
           { consts = [];
             non_consts =
-              [0, Constructor_shape_mixed
-                    [Punboxed_or_untagged_integer Unboxed_int64]] };
+              [0, Constructor_shape_mixed [| layout_unboxed_int64 |]] };
       nullable = Non_nullable
     }
 
@@ -2027,7 +2026,8 @@ let sort_vars_of_list f xs =
 
 let rec sort_vars_of_layout = function
   | Psplicevar var -> Layout_ident.Set.singleton var
-  | Punboxed_product layouts -> sort_vars_of_list sort_vars_of_layout layouts
+  | Punboxed_product layouts ->
+      sort_vars_of_list sort_vars_of_layout (Iarray.to_list layouts)
   | Pvalue value_kind -> sort_vars_of_value_kind value_kind
   | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom ->
@@ -2050,7 +2050,7 @@ and sort_vars_of_constructor_shape = function
   | Constructor_shape_mixed shape -> sort_vars_of_mixed_block_shape shape
 
 and sort_vars_of_mixed_block_shape shape =
-  sort_vars_of_list sort_vars_of_layout shape
+  sort_vars_of_list sort_vars_of_layout (Iarray.to_list shape)
 
 let rec sort_vars_of_structured_constant = function
   | Const_mixed_block (_, shape, consts) ->
@@ -2087,7 +2087,7 @@ let sort_vars_of_primitive = function
   | Pmake_idx_array (_, _, layout, _) | Pidx_deepen (layout, _) ->
       sort_vars_of_layout layout
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
-      sort_vars_of_list sort_vars_of_layout layouts
+      sort_vars_of_list sort_vars_of_layout (Iarray.to_list layouts)
   | Popaque layout
   | Pobj_magic layout
   | Pget_idx (layout, _)
@@ -2275,14 +2275,9 @@ let pointerness_of_separability sep =
   if Jkind_axis.Separability.(le sep (upper_bound_if_is_always_gc_ignorable ()))
   then Immediate else Pointer
 
-let split_vec256 =
-  Punboxed_product
-    [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128]
+let split_vec256 = layout_unboxed_tupled_vector Unboxed_vec256
 
-let split_vec512 =
-  Punboxed_product
-    [ Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128;
-      Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128 ]
+let split_vec512 = layout_unboxed_tupled_vector Unboxed_vec512
 
 let rec transl_mixed_product_element (element : Types.mixed_block_element)
   : layout
@@ -2308,23 +2303,25 @@ let rec transl_mixed_product_element (element : Types.mixed_block_element)
   | Word -> Punboxed_or_untagged_integer Unboxed_nativeint
   | Untagged_immediate -> Punboxed_or_untagged_integer Untagged_int
   | Void -> Pvoid
-  | Product shape -> Punboxed_product (transl_mixed_product_shape shape)
+  | Product shape ->
+    Punboxed_product
+      (Iarray.of_array (Array.map transl_mixed_product_element shape))
   | Addressable elt ->
     (* CR box: Addressability should be preserved here once it affects boxed
        representations *)
     transl_mixed_product_element elt
 
-and transl_mixed_product_shape shape =
-  Array.to_list (Array.map transl_mixed_product_element shape)
+let transl_mixed_product_shape shape =
+  Iarray.of_array (Array.map transl_mixed_product_element shape)
 
 let mixed_block_shape_has_splices shape =
   let rec has_splices : layout -> bool = function
     | Psplicevar _ -> true
-    | Punboxed_product layouts -> List.exists has_splices layouts
+    | Punboxed_product layouts -> Iarray.exists has_splices layouts
     | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
     | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom -> false
   in
-  List.exists has_splices shape
+  Iarray.exists has_splices shape
 
 let rec mixed_block_field_for_read ~get_value_kind i (layout : layout) =
   match layout with
@@ -2341,7 +2338,7 @@ let rec mixed_block_field_for_read ~get_value_kind i (layout : layout) =
     layout
 
 and mixed_product_shape_for_read ~get_value_kind shape =
-  List.mapi (mixed_block_field_for_read ~get_value_kind) shape
+  Iarray.mapi (mixed_block_field_for_read ~get_value_kind) shape
 
 let mod_field ?(read_semantics=Reads_agree) pos = function
   | Module_value_only _ ->
@@ -2352,7 +2349,8 @@ let mod_field ?(read_semantics=Reads_agree) pos = function
 let rec transl_layout (layout : Jkind_types.Layout.Const.t) : layout =
   match layout with
   | Genvar (var, _axes) -> Psplicevar (Layout_ident.of_sort_var var)
-  | Product layouts -> Punboxed_product (List.map transl_layout layouts)
+  | Product layouts ->
+    Punboxed_product (Iarray.of_list (List.map transl_layout layouts))
   | Addressable layout -> transl_layout layout
   | Base (base, axes) ->
       Types.mixed_block_element_of_base base axes
@@ -2372,12 +2370,12 @@ let transl_module_representation repr =
        axes in [shape] will all be [max]. This should not matter, though, since
        it is not possible to reassign / directly mutate a [val] in a module. *)
     let shape =
-      List.map
+      Iarray.map
         (fun sort ->
            transl_layout
              (Jkind.Layout.Const.of_sort_const sort
                 Jkind_types.Scannable_axes.max))
-        (Array.to_list sorts)
+        (Iarray.of_array sorts)
     in
     Module_mixed shape
 
@@ -2979,13 +2977,13 @@ let project_from_mixed_block_shape shape ~path =
   | field :: path ->
     (* Perform the initial projection to identify which boxed field is
        requested. *)
-    if field < 0 || field >= List.length shape
+    if field < 0 || field >= Iarray.length shape
     then
       Misc.fatal_errorf
         "project_from_mixed_block_shape: field index %d out of bounds for \
          shape of %d elements"
-        field (List.length shape);
-    let layout = List.nth shape field in
+        field (Iarray.length shape);
+    let layout = Iarray.get shape field in
     (* Now follow the path through any unboxed product nodes. *)
     let rec project_from_mixed_block_field_by_path layout path =
       match path with
@@ -2997,13 +2995,13 @@ let project_from_mixed_block_shape shape ~path =
            Extract the relevant projection and continue. *)
         match layout with
         | Punboxed_product shape ->
-          if field < 0 || field >= List.length shape
+          if field < 0 || field >= Iarray.length shape
           then
             Misc.fatal_errorf
               "project_from_mixed_block_field: field index %d out of bounds \
                for (nested) shape of %d elements"
-              field (List.length shape);
-          project_from_mixed_block_field_by_path (List.nth shape field) path
+              field (Iarray.length shape);
+          project_from_mixed_block_field_by_path (Iarray.get shape field) path
         | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
         | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom | Psplicevar _ ->
           Misc.fatal_error "project_from_mixed_block_field: path too long \
@@ -3445,7 +3443,8 @@ let rec layout_of_const_sort (c : Jkind.Sort.Const.t) : layout =
   | Base Mask -> layout_unboxed_mask
   | Base Void -> layout_void
   | Product sorts ->
-    layout_unboxed_product (List.map layout_of_const_sort sorts)
+    layout_unboxed_product
+      (Iarray.of_list (List.map layout_of_const_sort sorts))
   | Addressable sort ->
     (* Addressability does not affect the non-boxed representation *)
     layout_of_const_sort sort
@@ -3486,7 +3485,7 @@ let extern_repr_involves_unboxed_products extern_repr =
     Misc.fatal_error "extern_repr_involves_unboxed_products: unexpected genvar"
 
 let rec layout_of_scannable_kinds kinds =
-  Punboxed_product (List.map layout_of_scannable_kind kinds)
+  Punboxed_product (Iarray.of_list (List.map layout_of_scannable_kind kinds))
 
 and layout_of_scannable_kind = function
   | Pint_scannable -> layout_int_or_null
@@ -3494,7 +3493,7 @@ and layout_of_scannable_kind = function
   | Pproduct_scannable kinds -> layout_of_scannable_kinds kinds
 
 let rec layout_of_ignorable_kinds kinds =
-  Punboxed_product (List.map layout_of_ignorable_kind kinds)
+  Punboxed_product (Iarray.of_list (List.map layout_of_ignorable_kind kinds))
 
 and layout_of_ignorable_kind = function
   | Pint_ignorable -> layout_int_or_null
@@ -3548,7 +3547,7 @@ let array_kind_of_array_set_kind : array_set_kind -> array_kind = function
 let layout_of_module_field repr pos =
   match repr with
   | Module_value_only _ -> layout_value_field
-  | Module_mixed shape -> List.nth shape pos
+  | Module_mixed shape -> Iarray.get shape pos
 
 let pointerness_of_scannable_with_externality ext =
   if Jkind_axis.Externality.(le ext (upper_bound_if_is_always_gc_ignorable ()))
@@ -3558,7 +3557,7 @@ let rec layout_for_idx_set ext (layout : layout) : layout =
   match layout with
   | Punboxed_product layouts ->
     (* Propagate known externality to components *)
-    Punboxed_product (List.map (layout_for_idx_set ext) layouts)
+    Punboxed_product (Iarray.map (layout_for_idx_set ext) layouts)
   | Pvalue ({ raw_kind = Pgenval; _ } as value_kind) ->
     let raw_kind =
       value_kind_of_pointerness (pointerness_of_scannable_with_externality ext)
@@ -3571,7 +3570,8 @@ let rec layout_for_idx_set ext (layout : layout) : layout =
 let rec layout_leaves (layout : layout) : layout list =
   match layout with
   | Pvoid -> []
-  | Punboxed_product layouts -> List.concat_map layout_leaves layouts
+  | Punboxed_product layouts ->
+    List.concat_map layout_leaves (Iarray.to_list layouts)
   | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
     [layout]
@@ -3651,7 +3651,7 @@ let primitive_result_layout (p : primitive) =
   | Pduprecord _ | Pmakeufloatblock _ | Pmakelazyblock _
   | Pduparray _ | Pbigarraydim _ | Pobj_dup -> layout_block
   | Pfield _ | Pfield_computed _ -> layout_value_field
-  | Punboxed_product_field (field, layouts) -> (Array.of_list layouts).(field)
+  | Punboxed_product_field (field, layouts) -> Iarray.get layouts field
   | Pmake_unboxed_product layouts -> layout_unboxed_product layouts
   | Parray_element_size_in_bytes _ -> layout_int
   | Pmake_idx_field _ | Pmake_idx_mixed_field _ | Pmake_idx_array _
@@ -3664,9 +3664,7 @@ let primitive_result_layout (p : primitive) =
   | Pbox_mask _ -> layout_boxed_mask
   | Punbox_mask -> layout_unboxed_mask
   | Pjoin_vec256 -> layout_unboxed_vector Unboxed_vec256
-  | Psplit_vec256 ->
-    Punboxed_product
-      [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128]
+  | Psplit_vec256 -> layout_unboxed_tupled_vector Unboxed_vec256
   | Pmixedfield (path, shape, _) -> project_from_mixed_block_shape shape ~path
   | Pccall { prim_native_repr_res = _, repr_res } -> layout_of_extern_repr repr_res
   | Praise _ -> layout_bottom

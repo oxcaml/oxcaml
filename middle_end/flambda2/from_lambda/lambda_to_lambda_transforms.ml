@@ -956,7 +956,8 @@ let vector_is_split (vec : L.boxed_vector) =
   | Boxed_vec256 | Boxed_vec512 -> true
 
 let split_vector_layouts vec =
-  List.init (vec128s_per_vector vec) (fun _ -> L.Punboxed_vector Unboxed_vec128)
+  Iarray.init (vec128s_per_vector vec) (fun _ ->
+      L.Punboxed_vector Unboxed_vec128)
 
 let split_vector_layout vec =
   L.layout_unboxed_tupled_vector (Primitive.unboxed_vector vec)
@@ -988,7 +989,8 @@ let boxed_vector_fields ~loc vec arg =
       L.Lprim
         (Pmixedfield ([i], split_vector_layouts vec, Reads_agree), [arg], loc))
 
-let split_mask_layouts = [L.Punboxed_or_untagged_integer Unboxed_int64]
+let split_mask_layouts : L.layout iarray =
+  [| L.Punboxed_or_untagged_integer Unboxed_int64 |]
 
 let make_boxed_mask ~loc ~mode arg =
   L.Lprim
@@ -1215,9 +1217,10 @@ let rec unboxed_product_leaves ~loc (sort : S.t) arg =
   match sort with
   | Product sorts ->
     let layouts =
-      List.map
-        (fun sort -> L.layout_of_extern_repr (Same_as_ocaml_repr sort))
-        sorts
+      Iarray.of_list
+        (List.map
+           (fun sort -> L.layout_of_extern_repr (Same_as_ocaml_repr sort))
+           sorts)
     in
     List.mapi
       (fun i sort ->
@@ -1701,7 +1704,9 @@ let transform_primitive0 env (prim : L.primitive) args loc =
       Transformed
         (Lprim
            ( Pmake_unboxed_product
-               [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128],
+               [| Punboxed_vector Unboxed_vec128;
+                  Punboxed_vector Unboxed_vec128
+               |],
              [low; high],
              loc ))
     else
@@ -1727,7 +1732,9 @@ let transform_primitive0 env (prim : L.primitive) args loc =
       let product =
         L.Lprim
           ( Pmake_unboxed_product
-              [Punboxed_vector Unboxed_vec128; Punboxed_vector Unboxed_vec128],
+              [| Punboxed_vector Unboxed_vec128;
+                 Punboxed_vector Unboxed_vec128
+              |],
             [low; high],
             loc )
       in

@@ -856,7 +856,7 @@ and value_kind_mixed_block_field
     end
   | Pvoid -> num_nodes_visited, field
   | Punboxed_product fs ->
-    let unknown () = Array.make (List.length fs) None in
+    let unknown () = Array.make (Iarray.length fs) None in
     let types =
       match ty with
       | None -> unknown ()
@@ -893,7 +893,7 @@ and value_kind_mixed_block_field
         end
     in
     let (_, num_nodes_visited), kinds =
-      List.fold_left_map (fun (i, num_nodes_visited) field ->
+      Iarray.fold_left_map (fun (i, num_nodes_visited) field ->
         let num_nodes_visited, kind =
           value_kind_mixed_block_field env ~loc ~visited ~depth
             ~num_nodes_visited field types.(i)
@@ -910,11 +910,11 @@ and value_kind_mixed_block
       env ~loc ~visited ~depth ~num_nodes_visited ~shape types =
   let shape = Lambda.transl_mixed_product_shape shape in
   let num_nodes_visited, shape =
-    List.fold_left_map
+    Iarray.fold_left_map
       (fun num_nodes_visited (field, typ) ->
          value_kind_mixed_block_field env ~loc ~visited ~depth
            ~num_nodes_visited field typ)
-      num_nodes_visited (List.combine shape types)
+      num_nodes_visited (Iarray.combine shape (Iarray.of_list types))
   in
   num_nodes_visited, Constructor_shape_mixed shape
 
@@ -1243,7 +1243,9 @@ let value_kind env loc ty =
     raise (Error (loc, Non_value_layout (env, ty, None)))
 
 let assert_mixed_product_support_for_lambda_shape loc kind shape =
-  let counts = Mixed_product_bytes.count (Punboxed_product shape) in
+  let counts =
+    Mixed_product_bytes.count (Punboxed_product shape)
+  in
   if not (Mixed_product_bytes.all_value counts) then
     Typedecl.assert_mixed_product_support loc kind
       ~value_prefix_len:(Mixed_product_bytes.value_prefix_len counts)
@@ -1303,9 +1305,10 @@ let[@inline always] rec layout_of_const_sort_generic ~value_kind ~error
     (* CR layouts v7.1: assess whether it is important for performance to
        support deep value_kinds here *)
     Lambda.Punboxed_product
-      (List.map (layout_of_const_sort_generic
-                   ~value_kind:(lazy Lambda.generic_value) ~error)
-         consts)
+      (Iarray.of_list
+         (List.map (layout_of_const_sort_generic
+                      ~value_kind:(lazy Lambda.generic_value) ~error)
+            consts))
   | Addressable const ->
     (* CR box: This may have to be updated once addressability affects boxed
        representations *)

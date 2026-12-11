@@ -65,7 +65,7 @@ val size_in_words : t -> int
 val all_value : t -> bool
 
 (* shape_is_all_value shape = all_value (count (Punboxed_product shape)) *)
-val shape_is_all_value : Lambda.layout list -> bool
+val shape_is_all_value : Lambda.layout iarray -> bool
 
 (** A path into a layout (identifying some sublayout) can be considered to
     partition the layout into three parts: to the left, at the sublayout, and to
@@ -94,7 +94,7 @@ module Wrt_path : sig
   (** Similar to the above, except for the shape of a block (which corresponds
       to a boxed record, while a single layout corresponds to an unboxed record
       (within an array or boxed record). *)
-  val count_shape : Lambda.layout list -> int -> int list -> t
+  val count_shape : Lambda.layout iarray -> int -> int list -> t
 
   val all : t -> mpb
 

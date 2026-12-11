@@ -169,25 +169,25 @@ type primitive =
   | Psetfield_computed of immediate_or_pointer * initialization_or_assignment
   | Pfloatfield of int * field_read_semantics * locality_mode
   | Pufloatfield of int * field_read_semantics
-  | Pmixedfield of int list * layout list * field_read_semantics
+  | Pmixedfield of int list * layout iarray * field_read_semantics
     (** The index to [Pmixedfield] corresponds to an element of the shape, not
         necessarily the index of the field at runtime, as reordering may take
         place on entry to Flambda 2. *)
   | Psetfloatfield of int * initialization_or_assignment
   | Psetufloatfield of int * initialization_or_assignment
-  | Psetmixedfield of int list * layout list
+  | Psetmixedfield of int list * layout iarray
       * initialization_or_assignment
     (** The same comment about the index as for [Pmixedfield] applies to
         [Psetmixedfield]. *)
   | Pduprecord of record_representation * int
   (* Unboxed products *)
-  | Pmake_unboxed_product of layout list
-  | Punboxed_product_field of int * (layout list)
-      (* the [layout list] is the layout of the whole product *)
+  | Pmake_unboxed_product of layout iarray
+  | Punboxed_product_field of int * layout iarray
+      (* the [layout iarray] is the layout of the whole product *)
   | Parray_element_size_in_bytes of array_kind
   (* Block indices *)
   | Pmake_idx_field of int
-  | Pmake_idx_mixed_field of layout list * int * int list
+  | Pmake_idx_mixed_field of layout iarray * int * int list
     (** The lone int is the index into the shape, the int list is the path
         into that field's layout *)
   | Pmake_idx_array of array_kind * array_index_kind * layout * int list
@@ -404,13 +404,13 @@ type primitive =
     index : int;
     (** The field being accessed. Like [Pmixedfield]'s path, this is an index
         into [shape] -- not a field index. *)
-    shape : layout list;
+    shape : layout iarray;
   }
   | Patomic_set_field of
     { immediate_or_pointer : immediate_or_pointer; mode : modify_mode }
   | Patomic_set_mixed_field of {
     index : int;
-    shape : layout list;
+    shape : layout iarray;
     mode : modify_mode;
   }
   | Patomic_exchange_field of
@@ -637,8 +637,8 @@ and layout =
   | Punboxed_vector of unboxed_vector
   | Punboxed_mask
   | Pvoid
-  | Punboxed_product of layout list
-    (** Invariant: the layout list has length >= 2 *)
+  | Punboxed_product of layout iarray
+    (** Invariant: the layout iarray has length >= 2 *)
   | Pbottom
   | Psplicevar of Layout_ident.t
 
@@ -646,7 +646,7 @@ and block_shape =
   | All_value
     (** The block shape is a uniform block of [generic_value]s, the length can
         be determined from the application site. *)
-  | Shape of layout list
+  | Shape of layout iarray
     (** A specific block shape, this may be a uniform block or a mixed block.
         The layouts of the fields are never [Ptop] or [Pbottom]. *)
 
@@ -658,12 +658,12 @@ and record_representation =
   | Record_boxed
   | Record_float
   | Record_ufloat
-  | Record_mixed of layout list
+  | Record_mixed of layout iarray
 
 (** Compare to [Types.constructor_representation]. *)
 and constructor_representation =
   | Constructor_uniform_value
-  | Constructor_mixed of layout list
+  | Constructor_mixed of layout iarray
   | Constructor_immediate_all_void
 
 (** Compare to [Types.variant_representation]. *)
@@ -675,7 +675,7 @@ and variant_representation =
 
 and constructor_shape =
   | Constructor_shape_uniform of value_kind list
-  | Constructor_shape_mixed of layout list
+  | Constructor_shape_mixed of layout iarray
   | Constructor_shape_undetermined
 
 and unboxed_float = Primitive.unboxed_float =
@@ -780,7 +780,7 @@ val extern_repr_involves_unboxed_products : extern_repr -> bool
 type structured_constant =
     Const_base of constant
   | Const_block of int * structured_constant list
-  | Const_mixed_block of int * layout list * structured_constant list
+  | Const_mixed_block of int * layout iarray * structured_constant list
   | Const_float_array of string list
   | Const_immstring of string
   | Const_float_block of string list
@@ -1169,7 +1169,7 @@ type runtime_param =
 type module_representation =
   | Module_value_only of { field_count : int }
   (* All module fields are boxed. *)
-  | Module_mixed of layout list
+  | Module_mixed of layout iarray
   (* The module contains both values and unboxed elements. *)
 
 (* Logical field count: Each unboxed product counts as 1 field *)
@@ -1280,7 +1280,7 @@ val layout_list_comprehension_element : layout
 val layout_probe_arg : layout
 val layout_block_idx : layout
 
-val layout_unboxed_product : layout list -> layout
+val layout_unboxed_product : layout iarray -> layout
 
 val layout_top : layout
 val layout_bottom : layout
@@ -1372,7 +1372,7 @@ val pointerness_of_separability
 
 val transl_mixed_product_element : Types.mixed_block_element -> layout
 
-val transl_mixed_product_shape : Types.mixed_product_shape -> layout list
+val transl_mixed_product_shape : Types.mixed_product_shape -> layout iarray
 
 val block_shape_of_value_kinds : value_kind list option -> block_shape
 
@@ -1383,7 +1383,7 @@ val is_uniform_block_shape : block_shape -> bool
 (* Returns [None] if contains all values (including products of values
    and void), returns the shape if it has at least one non-value. Errors if
    there's a splice variable *)
-val mixed_block_of_block_shape : block_shape -> layout list option
+val mixed_block_of_block_shape : block_shape -> layout iarray option
 
 (** In bytecode, a block whose only field is an unboxed product, like
     [{ p : #(int * int) }], stores the fields of that product directly, just
@@ -1393,12 +1393,12 @@ val mixed_block_of_block_shape : block_shape -> layout list option
     [singleton_product_shape_for_bytecode shape] returns [Some elements] if
     [shape] is such a block, where [elements] is the shape of its flattened
     fields, and [None] otherwise. *)
-val singleton_product_shape_for_bytecode : layout list -> layout list option
+val singleton_product_shape_for_bytecode : layout iarray -> layout iarray option
 
-val mixed_block_shape_has_splices : layout list -> bool
+val mixed_block_shape_has_splices : layout iarray -> bool
 
 val mixed_product_shape_for_read :
-  get_value_kind:(int -> value_kind) -> layout list -> layout list
+  get_value_kind:(int -> value_kind) -> layout iarray -> layout iarray
 
 (* Translate a representable layout, turning generalized sorts into splices.
    Rejects [Any] and [Univar]. *)
@@ -1537,7 +1537,7 @@ val structured_constant_layout : structured_constant -> layout
 
 (** Returns the layout at the given path in a mixed block shape.
     The path is a list of field indices for navigating into nested products. *)
-val project_from_mixed_block_shape : layout list -> path:int list -> layout
+val project_from_mixed_block_shape : layout iarray -> path:int list -> layout
 
 (** [Immediate] if a type of [scannable] jkind is GC-ignorable based on its
     provided externality, and [Pointer] otherwise. *)

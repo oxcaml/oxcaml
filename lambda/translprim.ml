@@ -704,7 +704,7 @@ let lookup_primitive_unspecialized loc ~poly_mode ~poly_sort pos p =
   let mixed_block_shape_of_layouts layouts =
     if List.for_all (function Pvalue _ -> true | _ -> false) layouts
     then None
-    else Some layouts
+    else Some (Iarray.of_list layouts)
   in
   let get_shape_of_all_args () =
     match get_arg_layouts () |> mixed_block_shape_of_layouts with
@@ -1908,15 +1908,15 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
       (* try strength reduction based on the *result type* *)
       let is_int = fst (maybe_pointer_type env res_ty) in
       Some (Primitive (Pfield (n, is_int, mut), arity))
-  | Primitive (Psetmixedfield ([0], [ elt ], init), arity), [_; p2] ->
+  | Primitive (Psetmixedfield ([0], [| elt |], init), arity), [_; p2] ->
       (* CR-someday lmaurer: What's really important here is to find out whether
          we can skip the [caml_modify], and for that we could just see whether
          each value leaf [Ctype.is_always_gc_ignorable]. *)
       let elt = refine_layout env (to_location loc) p2 elt in
-      Some (Primitive (Psetmixedfield ([0], [ elt ], init), arity))
-  | Primitive (Pmixedfield ([0], [ elt ], sem), arity), _ ->
+      Some (Primitive (Psetmixedfield ([0], [| elt |], init), arity))
+  | Primitive (Pmixedfield ([0], [| elt |], sem), arity), _ ->
       let elt = refine_layout env (to_location loc) res_ty elt in
-      Some (Primitive (Pmixedfield ([0], [ elt ], sem), arity))
+      Some (Primitive (Pmixedfield ([0], [| elt |], sem), arity))
   | Primitive (Parraylength t, arity), [p] -> begin
       let loc = to_location loc in
       let array_type =
@@ -2456,8 +2456,8 @@ let lambda_of_atomic prim_name loc op (kind : atomic_kind) args =
       let ptr_arg, rest = split args in
       (* [prim_has_valid_reprs] guarantees the argument is a
          [#(scannable, bits64)] product. *)
-      let layouts =
-        [layout_any_value; Punboxed_or_untagged_integer Unboxed_int64]
+      let layouts : layout iarray =
+        [| layout_any_value; Punboxed_or_untagged_integer Unboxed_int64 |]
       in
       let varg = Ident.create_local "atomic_ptr" in
       let field pos =

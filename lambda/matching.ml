@@ -192,7 +192,7 @@ let fatal_var_lpoly lpoly =
 
 type deref_field =
   | Value_field of int
-  | Mixed_field of layout list * int
+  | Mixed_field of layout iarray * int
 
 type deref_address =
   | In_block of
@@ -218,7 +218,7 @@ let deref_address_unboxed_field pos = function
   | In_address a ->
       In_address { a with rev_unboxed_path = pos :: a.rev_unboxed_path }
 
-let address_layouts = [ layout_any_value; layout_block_idx ]
+let address_layouts : layout iarray = [| layout_any_value; layout_block_idx |]
 
 let transl_deref_address deref_address =
   let make_address base idx loc =
@@ -2255,9 +2255,9 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
       | Pvoid -> Lprim (Punbox_unit, [lambda_unit], loc), layout_unboxed_unit
       | Punboxed_product layouts ->
         let ll, layouts =
-          List.map lambda_void_of_layout layouts |> List.split
+          Iarray.map lambda_void_of_layout layouts |> Iarray.split
         in
-        Lprim (Pmake_unboxed_product layouts, ll, loc),
+        Lprim (Pmake_unboxed_product layouts, Iarray.to_list ll, loc),
         Punboxed_product layouts
       | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
       | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
@@ -2663,7 +2663,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
       Typeopt.layout_of_sort (Scoped_location.to_location loc) sort
     ) shape
   in
-  let layouts = List.map (fun (_, layout) -> layout) shape in
+  let layouts = Iarray.of_list (List.map (fun (_, layout) -> layout) shape) in
   let mut = compose_mut mut Immutable in
   if is_unboxed then
     List.mapi (fun pos (sort, layout) ->
@@ -2847,7 +2847,7 @@ let get_expr_args_record_unboxed_product ~scopes head
         (Jkind.Sort.default_for_transl_and_get
            (unboxed_label_sort lbl lbl_repres))
     ) all_labels
-    |> Array.to_list
+    |> Iarray.of_array
   in
   let rec make_args pos =
     if pos >= Array.length all_labels then
@@ -5191,7 +5191,7 @@ let do_for_multiple_match ~scopes ~return_layout loc idl mode
   let param_lambda = List.map (fun (id, _, _) -> Lvar id) idl in
   let arg =
     let sloc = Scoped_location.of_location ~scopes loc in
-    let shape = List.map (fun (_, _, layout) -> layout) idl in
+    let shape = Iarray.of_list (List.map (fun (_, _, layout) -> layout) idl) in
     (* Shapes containing splices are checked after static evaluation *)
     if not (Lambda.mixed_block_shape_has_splices shape) then
       Typeopt.assert_mixed_product_support_for_lambda_shape loc Tuple shape;
@@ -5275,7 +5275,7 @@ let for_optional_arg_default
        argument sort. *)
     match default_arg_layout with
     | Pvalue _ -> Pfield (0, Pointer, Reads_agree)
-    | _ -> Pmixedfield ([ 0 ], [ default_arg_layout ], Reads_agree)
+    | _ -> Pmixedfield ([ 0 ], [| default_arg_layout |], Reads_agree)
   in
   let supplied_or_default =
     transl_match_on_option
