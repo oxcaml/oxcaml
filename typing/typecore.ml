@@ -4078,7 +4078,7 @@ and type_pat_aux
            " pattern is expected to have")
           (mk_expected expected_ty)
           (disambiguate_sort_lid_a_list record_form loc false !!penv
-             Env.Projection expected_type)
+             Env.Pattern expected_type)
           lid_sp_list
       in
       let representative_label =
@@ -9955,13 +9955,13 @@ and type_block_access env expected_base_ty principal
       | _ -> None
     in
     let labels =
-      Env.lookup_all_labels ~record_form:Legacy ~loc:lid.loc Projection
+      Env.lookup_all_labels ~record_form:Legacy ~loc:lid.loc Block_index
         lid.txt env
     in
     let label, _ambiguity =
       wrap_disambiguate "This block index is expected to have base"
         (mk_expected expected_base_ty)
-        (label_disambiguate Legacy Projection lid env expected_record_type)
+        (label_disambiguate Legacy Block_index lid env expected_record_type)
         labels
     in
     let mut = is_mutable label.lbl_mut in
@@ -10003,12 +10003,12 @@ and type_unboxed_access env loc el_ty ua =
     in
     let labels =
       Env.lookup_all_labels ~record_form:Unboxed_product ~loc:lid.loc
-        Projection lid.txt env
+        Block_index lid.txt env
     in
     let label, _ambiguity =
       wrap_disambiguate "This unboxed access is expected to have base"
         (mk_expected el_ty)
-        (label_disambiguate Unboxed_product Projection lid env
+        (label_disambiguate Unboxed_product Block_index lid env
             expected_record_type)
         labels
     in

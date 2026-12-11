@@ -245,7 +245,8 @@ val mark_extension_used:
     constructor_usage -> Uid.t -> unit
 
 type label_usage =
-    Projection | Mutation | Construct | Exported_private | Exported
+  | Projection | Pattern | Block_index | Mutation | Construct
+  | Exported_private | Exported
 val mark_label_used:
     label_usage -> Uid.t -> unit
 
