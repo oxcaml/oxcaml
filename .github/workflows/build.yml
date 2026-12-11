@@ -137,7 +137,7 @@ jobs:
             build_ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             ocamlparam: '_,save-ir-before=register_allocation,verify-binary-emitter=1'
             run_regalloc_tool: true
-            sysdeps: gdb
+            sysdeps: gdb parallel
 
           - name: regalloc multidomain (aarch64-linux)
             config: --enable-poll-insertion --enable-multidomain --disable-warn-error
@@ -145,7 +145,7 @@ jobs:
             build_ocamlparam: '_,save-ir-before=register_allocation'
             ocamlparam: '_,save-ir-before=register_allocation'
             run_regalloc_tool: true
-            sysdeps: gdb
+            sysdeps: gdb parallel
 
           - name: frame-pointers irc (x86_64-linux)
             config: --enable-frame-pointers --enable-poll-insertion --enable-multidomain
@@ -565,37 +565,28 @@ jobs:
       - name: Run register allocation on artifacts
         if: matrix.run_regalloc_tool == true
         run: |
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -summary -regalloc $allocator || exit 1; \
-          done
-          ./_build/main/tools/regalloc/regalloc.exe _build \
-            -validate -summary -regalloc irc -param BIT_MATRIX_THRESHOLD:8192
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -insert-prologue -regalloc $allocator || exit 1; \
-          done
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -param SPLIT_AROUND_LOOPS:on -regalloc $allocator || exit 1; \
-          done
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -param AFFINITY:on -regalloc $allocator || exit 1; \
-          done
-          for allocator in ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -copy-propagation -regalloc $allocator || exit 1; \
-          done
-          for allocator in irc ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -param SPLIT_REMATERIALIZE:on -regalloc $allocator || exit 1; \
-          done
-          for allocator in ls gi; do \
-            ./_build/main/tools/regalloc/regalloc.exe _build \
-              -validate -copy-propagation -param SPLIT_REMATERIALIZE:on \
-              -regalloc $allocator || exit 1; \
-          done
+          # The commands do not change the IR under _build and do not depend
+          # on one another, so GNU parallel runs them at once, one per
+          # processor. It prints the output of a command in one piece, each
+          # line prefixed with the command. When a command fails, it starts
+          # no more, lets the running ones end, and names each that failed.
+          regalloc="./_build/main/tools/regalloc/regalloc.exe _build -validate"
+          {
+            for options in "-summary" "-insert-prologue" \
+                "-param SPLIT_AROUND_LOOPS:on" "-param AFFINITY:on" \
+                "-param SPLIT_REMATERIALIZE:on"; do
+              for allocator in irc ls gi; do
+                echo "$regalloc $options -regalloc $allocator"
+              done
+            done
+            echo "$regalloc -summary -regalloc irc -param BIT_MATRIX_THRESHOLD:8192"
+            for options in "-copy-propagation" \
+                "-copy-propagation -param SPLIT_REMATERIALIZE:on"; do
+              for allocator in ls gi; do
+                echo "$regalloc $options -regalloc $allocator"
+              done
+            done
+          } | parallel --tag --halt soon,fail=1 2>&1
 
       - name: Collect and push metrics
         if: matrix.collect_metrics == true && github.ref == 'refs/heads/main' && github.event_name == 'push'
