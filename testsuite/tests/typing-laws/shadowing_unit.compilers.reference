@@ -1,0 +1,12 @@
+File "shadowing_unit.ml", line 1:
+Error: Multiple errors were encountered
+File "shadowing_unit.ml", line 23, characters 35-54:
+23 | let () = let module Local = struct law_? local : f = 4 end in ()
+                                        ^^^^^^^^^^^^^^^^^^^
+  The law local cannot be exported for testing.
+  It refers to the value f, which a test cannot access.
+File "shadowing_unit.ml", line 27, characters 15-35:
+27 | include struct law_? hidden : f = 4 end
+                    ^^^^^^^^^^^^^^^^^^^^
+  The law hidden cannot be exported for testing.
+  It refers to the value f, which a test cannot access.

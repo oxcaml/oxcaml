@@ -116,13 +116,17 @@ Line 1, characters 24-25:
 Error: The law parameter "y" must have a type annotation.
 |}]
 
-(* The type annotation can contain holes [_]. *)
-(* CR sspies: This is accepted for now. If the generation of laws prints the
-   type annotations (so that they parse again), it must reject this. *)
+(* The type annotation cannot contain holes [_]: the test of the law could not
+   write the type of [xs]. *)
 
 law_? wildcard (xs : _ list) : List.length xs >= 0
 [%%expect {|
-law_? wildcard (xs : 'a list) : (List.length xs) >= (0)
+Line 1, characters 0-50:
+1 | law_? wildcard (xs : _ list) : List.length xs >= 0
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The law "wildcard" cannot be exported for testing.
+       The type of its parameter "xs" contains an anonymous type variable.
+Hint: Write out the type of "xs" without underscores "_".
 |}]
 
 (* A type variable of an annotation stays polymorphic. *)
@@ -132,27 +136,43 @@ law_? refl (x : 'a) : x = x
 law_? refl (x : 'a) : x = x
 |}]
 
-(* The clauses can instantiate a type variable of an annotation. *)
-(* CR sspies: This is accepted for now. If the generation of laws prints the
-   type annotations (so that they parse again), it must reject this. *)
+(* The clauses cannot instantiate a type variable of an annotation: the law is
+   tested with the types that are written. *)
 
 law_? instantiated (x : 'a) : x + 1 = x
 [%%expect {|
-law_? instantiated (x : int) : (x + (1)) = x
+Line 1, characters 0-39:
+1 | law_? instantiated (x : 'a) : x + 1 = x
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The law "instantiated" cannot be exported for testing.
+       It would be exported as the law:
+         law_? instantiated (x : 'a) : Stdlib.(=) (Stdlib.(+) x 1) x
+       Tests use the parameter types verbatim to instantiate the parameters.
+       However, the clauses of the exported law specialize these types during
+       type checking. It becomes:
+         law_? instantiated (x : int) : (x + (1)) = x
+Hint: Annotate the parameters with the specialized types.
 |}]
 
-(* They can unify two type variables. *)
-(* CR sspies: This is accepted for now. If the generation of laws prints the
-   type annotations (so that they parse again), it must reject this. *)
+(* Nor can they unify two type variables. *)
 
 law_? unified (x : 'a) (y : 'b) : x = y
 [%%expect {|
-law_? unified (x : 'a) (y : 'a) : x = y
+Line 1, characters 0-39:
+1 | law_? unified (x : 'a) (y : 'b) : x = y
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The law "unified" cannot be exported for testing.
+       It would be exported as the law:
+         law_? unified (x : 'a) (y : 'b) : Stdlib.(=) x y
+       Tests use the parameter types verbatim to instantiate the parameters.
+       However, the clauses of the exported law specialize these types during
+       type checking. It becomes:
+         law_? unified (x : 'a) (y : 'a) : x = y
+Hint: Annotate the parameters with the specialized types.
 |}]
 
-(* They can refine the kind of a type variable. *)
-(* CR sspies: This is accepted for now. If the generation of laws prints the
-   type annotations (so that they parse again), it must reject this. *)
+(* The clauses can refine the kind of a type variable. The law is tested at
+   the refined kind. *)
 
 let immutable (_ : ('a : immutable_data)) = true
 law_? refined (x : 'a) : immutable x
