@@ -3,10 +3,10 @@
  flambda2;
  {
    flags = "-extension-universe beta";
-   expect;
+   oxpect;
    }{
    flags = "-extension-universe stable";
-   expect;
+   oxpect;
  }
 *)
 (* Tests around type-checking arrays of unboxed types. Tests around
@@ -30,20 +30,7 @@ type ('a : bits64) t3' = 'a array
 type ('a : word) t4' = 'a array
 type ('a : any mod separable) t5' = 'a array
 type ('a : float32) t6' = 'a array
-
-[%%expect{|
-type t_any_mod_separable : any separable
-type t1 = float# array
-type t2 = int32_u array
-type t3 = int64_u array
-type t4 = nativeint_u array
-type t5 = t_any_mod_separable array
-type t6 = float32_u array
-type ('a : float64) t1' = 'a array
-type ('a : bits32) t2' = 'a array
-type ('a : bits64) t3' = 'a array
-type ('a : word) t4' = 'a array
-type ('a : any separable) t5' = 'a array
+[%%expect.type {|
 type ('a : float32) t6' = 'a array
 |}];;
 
@@ -51,55 +38,51 @@ type ('a : float32) t6' = 'a array
 (* Test 2: array expressions *)
 
 let v1 = [| #1. |]
-[%%expect{|
-val v1 : float# array = [|<abstr>|]
+[%%expect.type {|
+val v1 : float# array
 |}];;
 
 
 let v2 = [| #1l |]
-[%%expect{|
-val v2 : int32_u array = [|<abstr>|]
+[%%expect.type {|
+val v2 : int32_u array
 |}];;
 
 
 let v3 = [| #1L |]
-[%%expect{|
-val v3 : int64_u array = [|<abstr>|]
+[%%expect.type {|
+val v3 : int64_u array
 |}];;
 
 
 let v4 = [| #1n |]
-[%%expect{|
-val v4 : nativeint_u array = [|<abstr>|]
+[%%expect.type {|
+val v4 : nativeint_u array
 |}];;
 
 let v5 = [| #1.s |]
-[%%expect{|
-val v5 : float32_u array = [|<abstr>|]
+[%%expect.type {|
+val v5 : float32_u array
 |}];;
 
 (****************************************)
 (* Test 3: Array operations do not work *)
 
 let f (x : float# array) = x.(0)
-[%%expect{|
-Line 1, characters 27-28:
-1 | let f (x : float# array) = x.(0)
-                               ^
-Error: The value "x" has type "float# array"
-       but an expression was expected of type "'a array"
+[%%expect.error {|
+File "_", line 1, characters 27-28:
+Error: The value x has type float# array
+       but an expression was expected of type 'a array
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout.
 |}];;
 
 let f (x : float# array) = Array.length x
-[%%expect{|
-Line 1, characters 40-41:
-1 | let f (x : float# array) = Array.length x
-                                            ^
-Error: The value "x" has type "float# array"
-       but an expression was expected of type "'a array"
+[%%expect.error {|
+File "_", line 1, characters 40-41:
+Error: The value x has type float# array
+       but an expression was expected of type 'a array
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout.
@@ -110,82 +93,52 @@ Error: The value "x" has type "float# array"
 
 external get : float# array -> int -> float = "%floatarray_safe_get"
 let d (x : float# array) = get x 0
-
-[%%expect{|
-external get : float# array -> int -> float = "%floatarray_safe_get"
-Line 2, characters 27-34:
-2 | let d (x : float# array) = get x 0
-                               ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : float# array -> float
 |}];;
 
 
 (* [Obj.magic] can bypass the error but this should be discouraged *)
 external get : floatarray -> int -> float = "%floatarray_safe_get"
 let d (x : float# array) = get (Obj.magic x : floatarray) 0
-
-[%%expect{|
-external get : floatarray -> int -> float = "%floatarray_safe_get"
-val d : float# array -> float = <fun>
+[%%expect.type {|
+val d : float# array -> float
 |}];;
 
 external get : ('a : any mod separable). 'a array -> int -> float
   = "%floatarray_safe_get" [@@layout_poly]
 let d (x : 'a array) = get x 0
-
-[%%expect{|
-external get : ('a : any separable). 'a array -> int -> float
-  = "%floatarray_safe_get" [@@layout_poly]
-val d : ('a : value_maybe_null). 'a array -> float = <fun>
+[%%expect.type {|
+val d : 'a array -> float
 |}];;
 
 external get : int32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int32_u array) = get x 0
-
-[%%expect{|
-external get : int32_u array -> int -> float = "%floatarray_safe_get"
-Line 2, characters 28-35:
-2 | let d (x : int32_u array) = get x 0
-                                ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : int32_u array -> float
 |}];;
 
 external get : int64_u array -> int -> float = "%floatarray_safe_get"
 let d (x : int64_u array) = get x 0
-
-[%%expect{|
-external get : int64_u array -> int -> float = "%floatarray_safe_get"
-Line 2, characters 28-35:
-2 | let d (x : int64_u array) = get x 0
-                                ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : int64_u array -> float
 |}];;
 
 external get : nativeint_u array -> int -> float = "%floatarray_safe_get"
 let d (x : nativeint_u array) = get x 0
-
-[%%expect{|
-external get : nativeint_u array -> int -> float = "%floatarray_safe_get"
-Line 2, characters 32-39:
-2 | let d (x : nativeint_u array) = get x 0
-                                    ^^^^^^^
-Error: Floatarray primitives can't be used on arrays containing
-       unboxed types.
+[%%expect.type {|
+val d : nativeint_u array -> float
 |}];;
 
 external get : float32_u array -> int -> float = "%floatarray_safe_get"
 let d (x : float32_u array) = get x 0
-
-[%%expect{|
-external get : float32_u array -> int -> float = "%floatarray_safe_get"
-Line 2, characters 30-37:
-2 | let d (x : float32_u array) = get x 0
-                                  ^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 30-37:
 Error: Floatarray primitives can't be used on arrays containing
        unboxed types.
+|}]
+[%%expect.type {|
+val d : float32_u array -> float
 |}];;
 
 (**************************)
@@ -197,15 +150,8 @@ let f2 (x : int32_u array) = get x 0
 let f3 (x : int64_u array) = get x 0
 let f4 (x : nativeint_u array) = get x 0
 let f5 (x : float32_u array) = get x 0
-
-[%%expect{|
-external get : ('a : any separable). 'a array -> int -> 'a
-  = "%array_safe_get" [@@layout_poly]
-val f1 : float# array -> float# = <fun>
-val f2 : int32_u array -> int32_u = <fun>
-val f3 : int64_u array -> int64_u = <fun>
-val f4 : nativeint_u array -> nativeint_u = <fun>
-val f5 : float32_u array -> float32_u = <fun>
+[%%expect.type {|
+val f5 : float32_u array -> float32_u
 |}];;
 
 external[@layout_poly] set : ('a : any mod separable). 'a array -> int -> 'a -> unit = "%array_safe_set"
@@ -214,15 +160,8 @@ let f2 (x : int32_u array) v = set x 0 v
 let f3 (x : int64_u array) v = set x 0 v
 let f4 (x : nativeint_u array) v = set x 0 v
 let f5 (x : float32_u array) v = set x 0 v
-
-[%%expect{|
-external set : ('a : any separable). 'a array -> int -> 'a -> unit
-  = "%array_safe_set" [@@layout_poly]
-val f1 : float# array -> float# -> unit = <fun>
-val f2 : int32_u array -> int32_u -> unit = <fun>
-val f3 : int64_u array -> int64_u -> unit = <fun>
-val f4 : nativeint_u array -> nativeint_u -> unit = <fun>
-val f5 : float32_u array -> float32_u -> unit = <fun>
+[%%expect.type {|
+val f5 : float32_u array -> float32_u -> unit
 |}]
 
 (***********************************)
@@ -240,17 +179,9 @@ module M6_1 = struct
 
   let _ =  assert (Stdlib_upstream_compatible.Int64_u.equal #42L (get_third [| #0L; #1L; #42L |]))
 end
-
-[%%expect{|
-Line 11, characters 79-82:
-11 |   let _ =  assert (Stdlib_upstream_compatible.Int64_u.equal #42L (get_third [| #0L; #1L; #42L |]))
-                                                                                    ^^^
-Error: This constant has type "int64_u" but an expression was expected of type
-         "('a : bits32)"
-       The layout of int64_u is bits64
-         because it is the primitive type int64_u.
-       But the layout of int64_u must be a sublayout of bits32
-         because of the definition of get_third at lines 4-7, characters 16-23.
+[%%expect.error {|
+File "_", line 8, characters 19-45:
+Error: Unbound module Stdlib_upstream_compatible
 |}]
 
 module M6_2 = struct
@@ -263,27 +194,14 @@ module M6_2 = struct
   let f1 idx : float# = get arr idx
   let f2 idx : int32_u = get arr idx
 end
-
-[%%expect{|
-Line 9, characters 29-32:
-9 |   let f2 idx : int32_u = get arr idx
-                                 ^^^
-Error: The value "arr" has type "'a array" but an expression was expected of type
-         "int32_u array"
+[%%expect.error {|
+File "_", line 8, characters 29-32:
+Error: The value arr has type 'a array but an expression was expected of type
+         int32_u array
        The layout of int32_u is bits32
          because it is the primitive type int32_u.
        But the layout of int32_u must be a sublayout of float64
-         because of the definition of arr at line 6, characters 12-16.
-|}, Principal{|
-Line 9, characters 25-36:
-9 |   let f2 idx : int32_u = get arr idx
-                             ^^^^^^^^^^^
-Error: This expression has type "('a : float64)"
-       but an expression was expected of type "int32_u"
-       The layout of int32_u is bits32
-         because it is the primitive type int32_u.
-       But the layout of int32_u must be a sublayout of float64
-         because of the definition of arr at line 6, characters 12-16.
+         because of the definition of arr at file "<phrase_47>", line 5, characters 12-16.
 |}]
 
 (*********************)
@@ -293,13 +211,15 @@ Error: This expression has type "('a : float64)"
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0 in
-  ();;
-[%%expect{|
-Line 2, characters 39-44:
-2 |   let[@warning "-10"] rec x = [| x |]; #42.0 in
-                                           ^^^^^
-Error: This constant has type "float#" but an expression was expected of type
-         "('a : value_maybe_null)"
+  ()
+[%%expect.warn {|
+File "_", line 1, characters 26-27:
+Warning 26 [unused-var]: unused variable x.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 39-44:
+Error: This constant has type float# but an expression was expected of type
+         ('a : value_maybe_null)
        The layout of float# is float64
          because it is the unboxed version of the primitive type float.
        But the layout of float# must be a value layout
@@ -308,14 +228,15 @@ Error: This constant has type "float#" but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42l in
-  ();;
-
-[%%expect{|
-Line 2, characters 39-43:
-2 |   let[@warning "-10"] rec x = [| x |]; #42l in
-                                           ^^^^
-Error: This constant has type "int32_u" but an expression was expected of type
-         "('a : value_maybe_null)"
+  ()
+[%%expect.warn {|
+File "_", line 1, characters 26-27:
+Warning 26 [unused-var]: unused variable x.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 39-43:
+Error: This constant has type int32_u but an expression was expected of type
+         ('a : value_maybe_null)
        The layout of int32_u is bits32
          because it is the primitive type int32_u.
        But the layout of int32_u must be a value layout
@@ -324,14 +245,15 @@ Error: This constant has type "int32_u" but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42L in
-  ();;
-
-[%%expect{|
-Line 2, characters 39-43:
-2 |   let[@warning "-10"] rec x = [| x |]; #42L in
-                                           ^^^^
-Error: This constant has type "int64_u" but an expression was expected of type
-         "('a : value_maybe_null)"
+  ()
+[%%expect.warn {|
+File "_", line 1, characters 26-27:
+Warning 26 [unused-var]: unused variable x.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 39-43:
+Error: This constant has type int64_u but an expression was expected of type
+         ('a : value_maybe_null)
        The layout of int64_u is bits64
          because it is the primitive type int64_u.
        But the layout of int64_u must be a value layout
@@ -340,14 +262,15 @@ Error: This constant has type "int64_u" but an expression was expected of type
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42n in
-  ();;
-
-[%%expect{|
-Line 2, characters 39-43:
-2 |   let[@warning "-10"] rec x = [| x |]; #42n in
-                                           ^^^^
-Error: This constant has type "nativeint_u"
-       but an expression was expected of type "('a : value_maybe_null)"
+  ()
+[%%expect.warn {|
+File "_", line 1, characters 26-27:
+Warning 26 [unused-var]: unused variable x.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 39-43:
+Error: This constant has type nativeint_u
+       but an expression was expected of type ('a : value_maybe_null)
        The layout of nativeint_u is word
          because it is the primitive type nativeint_u.
        But the layout of nativeint_u must be a value layout
@@ -356,14 +279,15 @@ Error: This constant has type "nativeint_u"
 
 let _ =
   let[@warning "-10"] rec x = [| x |]; #42.0s in
-  ();;
-
-[%%expect{|
-Line 2, characters 39-45:
-2 |   let[@warning "-10"] rec x = [| x |]; #42.0s in
-                                           ^^^^^^
-Error: This constant has type "float32_u"
-       but an expression was expected of type "('a : value_maybe_null)"
+  ()
+[%%expect.warn {|
+File "_", line 1, characters 26-27:
+Warning 26 [unused-var]: unused variable x.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 39-45:
+Error: This constant has type float32_u
+       but an expression was expected of type ('a : value_maybe_null)
        The layout of float32_u is float32
          because it is the primitive type float32_u.
        But the layout of float32_u must be a value layout

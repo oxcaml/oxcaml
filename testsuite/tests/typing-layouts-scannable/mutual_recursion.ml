@@ -1,12 +1,11 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
 
 type t_maybeptr_val : value_maybe_separable
 type t_nonptr_val : value non_pointer
-[%%expect{|
-type t_maybeptr_val : value_maybe_separable
+[%%expect.type {|
 type t_nonptr_val : value non_pointer
 |}]
 
@@ -15,7 +14,7 @@ type t_nonptr_val : value non_pointer
 
 type a : value non_pointer & value non_pointer = #{ b : b }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val }
-[%%expect{|
+[%%expect.type {|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 |}]
@@ -23,7 +22,7 @@ and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 (* An extra kind annotation on [b] also works. *)
 type a : value non_pointer & value non_pointer = #{ b : b }
 and b : value non_pointer & value non_pointer = #{ i : t_nonptr_val; j : t_nonptr_val }
-[%%expect{|
+[%%expect.type {|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 |}]
@@ -32,7 +31,7 @@ and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 type a : value non_pointer & value non_pointer
        = #{ b : (b as (_ : value non_pointer & value non_pointer)) }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val }
-[%%expect{|
+[%%expect.type {|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; j : t_nonptr_val; }
 |}]
@@ -52,13 +51,11 @@ and M2 : sig
 end = struct
   type b = #{ i : t_nonptr_val; j : t_nonptr_val }
 end
-[%%expect{|
-Line 2, characters 2-64:
-2 |   type a : value non_pointer & value non_pointer = #{ b : M2.b }
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "a" is value
+[%%expect.error {|
+File "_", line 1, characters 2-64:
+Error: The layout of type a is value
          because it is an unboxed record.
-       But the layout of type "a" must be a sublayout of
+       But the layout of type a must be a sublayout of 
            value non_pointer & value non_pointer
          because of the annotation on the declaration of the type a.
        Note: The layout of immediate is value non_pointer.
@@ -68,7 +65,7 @@ Error: The layout of type "a" is value
 
 type a : value non_pointer = #{ b : b }
 and b : value_maybe_separable = #{ i : t_nonptr_val }
-[%%expect{|
+[%%expect.type {|
 type a = #{ b : b; }
 and b = #{ i : t_nonptr_val; }
 |}]
@@ -80,7 +77,7 @@ end = struct
   type a = #{ b : b }
   and b = #{ i : t_nonptr_val }
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type a : value non_pointer and b : value non_pointer end
 |}]
 
@@ -89,7 +86,7 @@ module M : sig type a : value non_pointer and b : value non_pointer end
 
 type 'a t = #{ a : 'a ; a' : 'a } constraint 'a = r
 and r = #{ i : int ; f : float# }
-[%%expect{|
+[%%expect.type {|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r
 and r = #{ i : int; f : float#; }
 |}]
@@ -97,7 +94,7 @@ and r = #{ i : int; f : float#; }
 (* Adding the annotation fixes this, like the case above *)
 type 'a t = #{ a : 'a ; a' : 'a } constraint 'a = r
 and r : immediate & float64 = #{ i : int ; f : float# }
-[%%expect{|
+[%%expect.type {|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r
 and r = #{ i : int; f : float#; }
 |}]
@@ -106,14 +103,14 @@ and r = #{ i : int; f : float#; }
    in a different spot) saves the day again *)
 type 'a t = #{ a : 'a ; a' : 'a } constraint 'a = r#
 and r = { i : int ; f : float# }
-[%%expect{|
+[%%expect.type {|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r#
 and r = { i : int; f : float#; }
 |}]
 
 type 'a t = #{ a : 'a ; a' : 'a } constraint ('a : immediate & float64) = r#
 and r = { i : int ; f : float# }
-[%%expect{|
+[%%expect.type {|
 type 'a t = #{ a : 'a; a' : 'a; } constraint 'a = r#
 and r = { i : int; f : float#; }
 |}]

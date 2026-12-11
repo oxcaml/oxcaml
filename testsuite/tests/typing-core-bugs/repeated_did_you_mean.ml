@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* MPR 7864 *)
@@ -10,13 +10,9 @@ module M = struct
 end
 open M
 
-let _ = fox;;
-[%%expect{|
-val foo : int = 12
-module M : sig val foo : int end
-Line 7, characters 8-11:
-7 | let _ = fox;;
-            ^^^
-Error: Unbound value "fox"
-Hint:   Did you mean "foo"?
+let _ = fox
+[%%expect.error {|
+File "_", line 1, characters 8-11:
+Error: Unbound value fox
+Hint:   Did you mean foo?
 |}]

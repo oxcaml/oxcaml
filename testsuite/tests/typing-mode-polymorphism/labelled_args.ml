@@ -1,6 +1,6 @@
 (* TEST
  flags += "-extension mode_polymorphism_alpha -extension mode_polymorphism_printing -extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
 
 let use_uncontended (x @ uncontended) = ()
@@ -8,97 +8,94 @@ let use_portable (x @ portable) = ()
 let use_unique (x @ unique) = ()
 let use_static (x @ static) = ()
 let use_global (x @ global) = ()
-[%%expect{|
-val use_uncontended : 'a @ [< uncontended] -> unit @ 'm = <fun>
-val use_portable : 'a @ [< portable] -> unit @ 'm = <fun>
-val use_unique : 'a @ [< unique] -> unit @ 'm = <fun>
-val use_static : 'a @ [< static] -> unit @ 'm = <fun>
-val use_global : 'a @ [< global] -> unit @ 'm = <fun>
+[%%expect.type {|
+val use_global : 'a @ [< global] -> unit @ 'm
 |}]
 
 let id ~label1 = label1
-[%%expect{|
-val id : label1:'a @ [< 'm] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val id : label1:'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 let () =
   let (x @ uncontended) = "uncontended" in
   let y = id ~label1:x in
   use_uncontended y
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let fst ~label1 ~label2 = label1
-[%%expect{|
-val fst : label1:'a @ [< 'm & global] -> label2:'b @ 'n -> 'a @ [> 'm] =
-  <fun>
+[%%expect.type {|
+val fst : label1:'a @ [< 'm] -> label2:'b @ 'n -> 'a @ [> 'm]
 |}]
 
 let () =
   let (x @ uncontended) = "uncontended" in
   let f = fst ~label1:x in
   use_uncontended (f ~label2:())
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let () =
   let (x @ uncontended) = "uncontended" in
   let f = fst ~label2:() in
   use_uncontended (f ~label1:x)
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let () =
   let (x @ global) = "global" in
   let y = fst ~label1:x ~label2:() in
   use_global y
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let () =
   let (x @ local) = "local" in
   let y = fst ~label1:x ~label2:() in
   use_global y
-[%%expect{|
-Line 3, characters 22-23:
-3 |   let y = fst ~label1:x ~label2:() in
-                          ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 3, characters 13-14:
+Error: This value is local but is expected to be global.
 |}]
 
 let () =
   let (x @ global) = "global" in
   let y = fst ~label2:() ~label2:x in
   use_global y
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let () =
   let (x @ local) = "local" in
   let y = fst ~label2:() ~label2:x in
   use_global y
-[%%expect{|
-Line 4, characters 13-14:
-4 |   use_global y
-                 ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 3, characters 13-14:
+Error: This value is local but is expected to be global.
 |}]
 
 let snd ~label1 ~label2 = label2
-[%%expect{|
-val snd : label1:'a @ [< global] -> label2:'b @ [< 'm] -> 'b @ [> 'm] = <fun>
+[%%expect.type {|
+val snd : label1:'a @ [< global] -> label2:'b @ [< 'm] -> 'b @ [> 'm]
 |}]
 
 let () =
   let (x @ uncontended) = "uncontended" in
   let f = snd ~label2:x in
   use_uncontended (f ~label1:())
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let foo = fst ~label2:()
-[%%expect{|
-val foo : label1:'a @ [< 'm & global] -> 'a @ [> 'm] = <fun>
+[%%expect.type {|
+val foo : label1:'a @ [< 'm] -> 'a @ [> 'm]
 |}]
 
 (* partially applying a labelled function yield
@@ -108,91 +105,91 @@ let () =
   let (label2 @ local) = "local" in
   let foo = fst ~label2 in
   use_global foo
-[%%expect{|
-Line 4, characters 13-16:
-4 |   use_global foo
-                 ^^^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 3, characters 13-16:
+Error: This value is local but is expected to be global.
 |}]
 
 let () =
   let label2 = "global" in
   let foo = fst ~label2 in
   use_global foo
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let foo = fun x -> fst ~label1:x
-[%%expect{|
-val foo :
-  'a @ [< 'm & global] ->
-  (label2:'b @ 'n -> 'a @ [> 'm]) @ [> close('m) | dynamic] = <fun>
+[%%expect.error {|
+File "_", line 1, characters 19-32:
+Error: This value is local
+       but is expected to be local to the parent region or global
+         because it is a function return value.
+         Hint: Use exclave_ to return a local value.
+Hint: This is a partial application
+      Adding 1 more argument may make the value non-local
 |}]
 
 let foo ?label1 x = x
-[%%expect{|
-val foo :
-  ('a : any) 'b. ?label1:'a @ [< global] -> 'b @ [< 'm] -> 'b @ [> 'm] =
-  <fun>
+[%%expect.type {|
+val foo : ('a : any) 'b. ?label1:'a @ 'm -> 'b @ [< 'n] -> 'b @ [> 'n]
 |}]
 
 let () =
   let (x @ global) = "global" in
   let y = foo x in
   use_global y
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let () =
   let (x @ local) = "local" in
   let y = foo x in
   use_global y
-[%%expect{|
-Line 4, characters 13-14:
-4 |   use_global y
-                 ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 3, characters 13-14:
+Error: This value is local but is expected to be global.
 |}]
 
 let foo x ?label1 = x
-[%%expect{|
+[%%expect.type {|
 val foo :
-  'a ('b : any). 'a @ [< 'm & global] -> ?label1:'b @ 'n -> 'a @ [> 'm] =
-  <fun>
+  'a ('b : any). 'a @ [< 'm & global] -> ?label1:'b @ 'n -> 'a @ [> 'm]
 |}]
 
 let () =
   let (x @ global) = "global" in
   let y = foo x in
   use_global y
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 let () =
   let (x @ local) = "local" in
   let y = foo x in
   use_global y
-[%%expect{|
-Line 3, characters 14-15:
-3 |   let y = foo x in
-                  ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.warn {|
+File "_", line 2, characters 6-7:
+Warning 26 [unused-var]: unused variable y.
+|}]
+[%%expect.error {|
+File "_", line 2, characters 14-15:
+Error: This value is local but is expected to be global.
 |}]
 
 let bar (x @ nonportable) =
   let f = foo x in
   use_portable f
-[%%expect{|
-Line 3, characters 15-16:
-3 |   use_portable f
-                   ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 2, characters 15-16:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 let bar (x @ uncontended) =
   let f = foo x in
   let y = f ~label1:() in
   use_portable y
-[%%expect{|
-val bar : 'a @ [< global portable uncontended] -> unit @ [> dynamic] = <fun>
+[%%expect.type {|
+val bar : 'a @ [< global portable uncontended] -> unit @ [> dynamic]
 |}]

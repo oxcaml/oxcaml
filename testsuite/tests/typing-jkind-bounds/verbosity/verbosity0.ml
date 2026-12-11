@@ -1,69 +1,69 @@
 (* TEST
  flags = "-kind-verbosity 0";
- expect;
+ oxpect;
 *)
 
 type t : value
-[%%expect {|
+[%%expect.type {|
 type t
 |}]
 
 type t : immutable_data
-[%%expect {|
+[%%expect.type {|
 type t : immutable_data
 |}]
 
 type t : immediate
-[%%expect {|
+[%%expect.type {|
 type t : immediate
 |}]
 
 type t : float64
-[%%expect {|
+[%%expect.type {|
 type t : float64
 |}]
 
 type t : any
-[%%expect {|
+[%%expect.type {|
 type t : any
 |}]
 
 type t : value mod portable
-[%%expect {|
+[%%expect.type {|
 type t : value mod portable
 |}]
 
 type t : value mod stateless
-[%%expect {|
+[%%expect.type {|
 type t : value mod stateless
 |}]
 
 type 'a t : immutable_data with 'a
-[%%expect {|
+[%%expect.type {|
 type 'a t : immutable_data with 'a
 |}]
 
 type ('a : immutable_data) t
-[%%expect {|
+[%%expect.type {|
 type ('a : immutable_data) t
 |}]
 
 type ('a : value mod stateless) t
-[%%expect {|
+[%%expect.type {|
 type ('a : value mod stateless) t
 |}]
 
 type 'a t : value mod portable external_ with 'a @@ external_
-[%%expect {|
+[%%expect.type {|
 type 'a t : value mod portable external_ with 'a @@ external_
 |}]
 
 type 'a t : value mod external_ with 'a @@ external_
-[%%expect {|
+[%%expect.type {|
 type 'a t : value mod external_
 |}]
 
 type 'a t : immutable_data with 'a @@ external_
-[%%expect {|
+[%%expect.type {|
 type 'a t : immutable_data with 'a
 |}]

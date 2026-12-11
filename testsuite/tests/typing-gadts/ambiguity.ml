@@ -1,25 +1,19 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 [@@@warning "-8-11-12"] (* reduce the noise. *)
 
 type ('a, 'b) eq = Refl : ('a, 'a) eq;;
-[%%expect{|
-type ('a, 'b) eq = Refl : ('a, 'a) eq
-|}];;
 
 let ret_e1 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> if b then x else y
   | _ -> x
-;;
-[%%expect{|
-Line 3, characters 29-30:
-3 |   | Refl -> if b then x else y
-                                 ^
-Error: The value "y" has type "b" = "a" but an expression was expected of type "a"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 29-30:
+Error: The value y has type b = a but an expression was expected of type a
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -27,13 +21,10 @@ let ret_e2 (type a b) (b : bool) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> if b then x else y
   | _ -> y
-;;
-[%%expect{|
-Line 3, characters 29-30:
-3 |   | Refl -> if b then x else y
-                                 ^
-Error: The value "y" has type "b" = "a" but an expression was expected of type "a"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 29-30:
+Error: The value y has type b = a but an expression was expected of type a
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -41,14 +32,11 @@ let ret_ei1 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
   match wit with
   | Refl -> if b then x else 0
   | _ -> x
-;;
-[%%expect{|
-Line 3, characters 29-30:
-3 |   | Refl -> if b then x else 0
-                                 ^
-Error: The constant "0" has type "int" but an expression was expected of type
-         "a" = "int"
-       This instance of "int" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 29-30:
+Error: The constant 0 has type int but an expression was expected of type
+         a = int
+       This instance of int is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -56,14 +44,11 @@ let ret_ei2 (type a) (b : bool) (wit : (a, int) eq) (x : a) =
   match wit with
   | Refl -> if b then x else 0
   | _ -> x
-;;
-[%%expect{|
-Line 3, characters 29-30:
-3 |   | Refl -> if b then x else 0
-                                 ^
-Error: The constant "0" has type "int" but an expression was expected of type
-         "a" = "int"
-       This instance of "int" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 29-30:
+Error: The constant 0 has type int but an expression was expected of type
+         a = int
+       This instance of int is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -72,13 +57,10 @@ let ret_f (type a b) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> [x; y]
   | _ -> [x]
-;;
-[%%expect{|
-Line 3, characters 16-17:
-3 |   | Refl -> [x; y]
-                    ^
-Error: The value "y" has type "b" = "a" but an expression was expected of type "a"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 16-17:
+Error: The value y has type b = a but an expression was expected of type a
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -86,13 +68,10 @@ let ret_g1 (type a b) (wit : (a, b) eq) (x : a) (y : b) =
   match wit with
   | Refl -> [x; y]
   | _ -> [y]
-;;
-[%%expect{|
-Line 3, characters 16-17:
-3 |   | Refl -> [x; y]
-                    ^
-Error: The value "y" has type "b" = "a" but an expression was expected of type "a"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 16-17:
+Error: The value y has type b = a but an expression was expected of type a
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -107,13 +86,10 @@ let f (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : a) | (_ : b)] -> []
   | _, [(_ : a)] -> []
-;;
-[%%expect{|
-Line 3, characters 4-29:
-3 |   | Refl, [(_ : a) | (_ : b)] -> []
-        ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This pattern matches values of type "(a, b) eq * a list"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 4-29:
+Error: This pattern matches values of type (a, b) eq * a list
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -121,13 +97,10 @@ let g1 (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : a) | (_ : b)] -> []
   | _, [(_ : b)] -> []
-;;
-[%%expect{|
-Line 3, characters 4-29:
-3 |   | Refl, [(_ : a) | (_ : b)] -> []
-        ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This pattern matches values of type "(a, b) eq * a list"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 4-29:
+Error: This pattern matches values of type (a, b) eq * a list
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -135,13 +108,10 @@ let g2 (type a b) (x : (a, b) eq) =
   match x, [] with
   | Refl, [(_ : b) | (_ : a)] -> []
   | _, [(_ : a)] -> []
-;;
-[%%expect{|
-Line 3, characters 4-29:
-3 |   | Refl, [(_ : b) | (_ : a)] -> []
-        ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This pattern matches values of type "(a, b) eq * b list"
-       This instance of "b" is ambiguous:
+[%%expect.error {|
+File "_", line 2, characters 4-29:
+Error: This pattern matches values of type (a, b) eq * b list
+       This instance of b is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -149,13 +119,10 @@ let h1 (type a b) (x : (a, b) eq) =
   match x, [] with
   | _, [(_ : a)] -> []
   | Refl, [(_ : a) | (_ : b)] -> []
-;;
-[%%expect{|
-Line 4, characters 4-29:
-4 |   | Refl, [(_ : a) | (_ : b)] -> []
-        ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This pattern matches values of type "(a, b) eq * a list"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 3, characters 4-29:
+Error: This pattern matches values of type (a, b) eq * a list
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -163,13 +130,10 @@ let h2 (type a b) (x : (a, b) eq) =
   match x, [] with
   | _, [(_ : b)] -> []
   | Refl, [(_ : a) | (_ : b)] -> []
-;;
-[%%expect{|
-Line 4, characters 4-29:
-4 |   | Refl, [(_ : a) | (_ : b)] -> []
-        ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This pattern matches values of type "(a, b) eq * a list"
-       This instance of "a" is ambiguous:
+[%%expect.error {|
+File "_", line 3, characters 4-29:
+Error: This pattern matches values of type (a, b) eq * a list
+       This instance of a is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -177,13 +141,10 @@ let h3 (type a b) (x : (a, b) eq) =
   match x, [] with
   | _, [(_ : a)] -> []
   | Refl, [(_ : b) | (_ : a)] -> []
-;;
-[%%expect{|
-Line 4, characters 4-29:
-4 |   | Refl, [(_ : b) | (_ : a)] -> []
-        ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This pattern matches values of type "(a, b) eq * b list"
-       This instance of "b" is ambiguous:
+[%%expect.error {|
+File "_", line 3, characters 4-29:
+Error: This pattern matches values of type (a, b) eq * b list
+       This instance of b is ambiguous:
        it would escape the scope of its equation
 |}]
 
@@ -195,10 +156,7 @@ end = struct
   type t = int
   type u = int
   let eq = Refl
-end;;
-[%%expect{|
-module T : sig type t type u val eq : (t, u) eq end
-|}]
+end
 
 module M = struct
   let r = ref []
@@ -213,13 +171,8 @@ let foo p (e : (T.t, T.u) eq) (x : T.t) (y : T.u) =
     end in
     let module O : N.S = M in
     ()
-
-module type S = module type of M ;;
-[%%expect{|
-module M : sig val r : '_weak1 list ref end
-Line 12, characters 25-26:
-12 |     let module O : N.S = M in
-                              ^
+[%%expect.error {|
+File "_", line 7, characters 25-26:
 Error: Signature mismatch:
        Modules do not match:
          sig val r : '_weak1 list ref end
@@ -229,14 +182,36 @@ Error: Signature mismatch:
          val r : '_weak1 list ref
        is not included in
          val r : T.t list ref
-       The type "'_weak1 list ref" is not compatible with the type "T.t list ref"
-       This instance of "T.t" is ambiguous:
+       The type '_weak1 list ref is not compatible with the type T.t list ref
+       This instance of T.t is ambiguous:
        it would escape the scope of its equation
+       File "<phrase_16>", line 5, characters 48-49: Expected declaration
+       File "<phrase_15>", line 1, characters 6-7: Actual declaration
+|}]
+
+module type S = module type of M
+[%%expect.error {|
+File "_", line 1, characters 31-32:
+Error: The type of this module, sig val r : '_weak1 list ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+File "_", line 1, characters 6-7:
+  The type of this value, '_weak1 list ref,
+  contains the non-generalizable type variable(s) '_weak1.
 |}]
 
 module M = struct
   let r = ref []
 end
+[%%expect.error {|
+File "_", lines 1-2, characters 0-3:
+Error: The type of this module, sig val r : '_weak2 list ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+File "_", line 1, characters 6-7:
+  The type of this value, '_weak2 list ref,
+  contains the non-generalizable type variable(s) '_weak2.
+|}]
 
 let foo p (e : (T.u, T.t) eq) (x : T.t) (y : T.u) =
   match e with
@@ -247,13 +222,8 @@ let foo p (e : (T.u, T.t) eq) (x : T.t) (y : T.u) =
     end in
     let module O : N.S = M in
     ()
-
-module type S = module type of M ;;
-[%%expect{|
-module M : sig val r : '_weak2 list ref end
-Line 12, characters 25-26:
-12 |     let module O : N.S = M in
-                              ^
+[%%expect.error {|
+File "_", line 7, characters 25-26:
 Error: Signature mismatch:
        Modules do not match:
          sig val r : '_weak2 list ref end
@@ -263,8 +233,21 @@ Error: Signature mismatch:
          val r : '_weak2 list ref
        is not included in
          val r : T.t list ref
-       The type "'_weak2 list ref" is not compatible with the type "T.t list ref"
-       Type "'_weak2" is not compatible with type "T.t" = "T.u"
-       This instance of "T.u" is ambiguous:
+       The type '_weak2 list ref is not compatible with the type T.t list ref
+       Type '_weak2 is not compatible with type T.t = T.u
+       This instance of T.u is ambiguous:
        it would escape the scope of its equation
+       File "<phrase_19>", line 5, characters 48-49: Expected declaration
+       File "<phrase_18>", line 1, characters 6-7: Actual declaration
+|}]
+
+module type S = module type of M
+[%%expect.error {|
+File "_", line 1, characters 31-32:
+Error: The type of this module, sig val r : '_weak2 list ref end,
+       contains non-generalizable type variable(s).
+       (see manual section 6.1.2)
+File "_", line 1, characters 6-7:
+  The type of this value, '_weak2 list ref,
+  contains the non-generalizable type variable(s) '_weak2.
 |}]

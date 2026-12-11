@@ -1,27 +1,23 @@
 (* TEST
    flags = "-rectypes";
-   expect;
+   oxpect;
 *)
 
 type 'a t constraint 'a = 'a * 'a
-[%%expect{|
+[%%expect.type {|
 type 'a t constraint 'a = 'a * 'a
 |}]
 
 type 'a u = int constraint 'a = 'a * 'a
-[%%expect{|
+[%%expect.type {|
 type 'a u = int constraint 'a = 'a * 'a
 |}]
 
 type bad : value
 type other : value
 type v : value mod contended = { x : (bad * other ref * 'a as 'a) }
-[%%expect {|
-type bad
-type other
-Line 3, characters 0-67:
-3 | type v : value mod contended = { x : (bad * other ref * 'a as 'a) }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-67:
 Error: This type definition does not satisfy its kind annotation
          value mod contended,
        because

@@ -1,6 +1,6 @@
 (* TEST
  flags = "-extension layout_poly_alpha";
- expect;
+ oxpect;
 *)
 
 (* Regression test for a bug where the poly instantiations would be generated in
@@ -12,8 +12,7 @@ let (a, b) =
   let a = use_id 1 in
   let b = use_id 2 in
   (a, b)
-
-[%%expect{|
-val a : int = 1
-val b : int = 2
+[%%expect.type {|
+val a : int
+val b : int
 |}]

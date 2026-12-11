@@ -1,6 +1,6 @@
 (* TEST
    flags = "-extension layout_poly_alpha";
-   expect;
+   oxpect;
 *)
 
 exception Force_type
@@ -9,84 +9,69 @@ exception Force_type
 (** Instantiation. Currently fails, will pass in the future. *)
 let const_one : (repr_ 'a). 'a -> int =
   let f x = 1 in f
-;;
-[%%expect {|
-exception Force_type
-Line 6, characters 17-18:
-6 |   let f x = 1 in f
-                     ^
-Error: The value "f" has type "'b -> int" but an expression was expected of type
-         "(repr_ 'a). 'a -> int"
+[%%expect.error {|
+File "_", line 1, characters 17-18:
+Error: The value f has type 'b -> int but an expression was expected of type
+         (repr_ 'a). 'a -> int
 |}];;
 
 (** [(repr_ 'a). t] and [t] do not unify. *)
 let const_one_with_fun : (repr_ 'a). 'a -> int =
   fun (x : any) -> 1
-;;
-[%%expect {|
-Line 2, characters 2-20:
-2 |   fun (x : any) -> 1
-      ^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 2-20:
 Error: This expression should not be a function, the expected type is
-       "(repr_ 'a). 'a -> int"
+       (repr_ 'a). 'a -> int
 |}];;
 
 (** Polymorphic identity, should succeed with [let]. Currently fails. *)
 let ident : (repr_ 'a). 'a -> 'a =
   let f x = x in f
-;;
-[%%expect {|
-Line 2, characters 17-18:
-2 |   let f x = x in f
-                     ^
-Error: The value "f" has type "'b -> 'b" but an expression was expected of type
-         "(repr_ 'a). 'a -> 'a"
+[%%expect.error {|
+File "_", line 1, characters 17-18:
+Error: The value f has type 'b -> 'b but an expression was expected of type
+         (repr_ 'a). 'a -> 'a
 |}];;
 
 (** Polymorphic identity, fails with [fun x -> x]. *)
 let ident : (repr_ 'a). 'a -> 'a =
   fun x -> x
-;;
-[%%expect {|
-Line 2, characters 2-12:
-2 |   fun x -> x
-      ^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 2-12:
 Error: This expression should not be a function, the expected type is
-       "(repr_ 'a). 'a -> 'a"
+       (repr_ 'a). 'a -> 'a
 |}];;
 
 (** These test the interaction between Tpoly and Trepr. *)
 
 let const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit =
-  fun _ -> ();;
-[%%expect {|
-val const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit = <fun>
+  fun _ -> ()
+[%%expect.type {|
+val const_fun_repr_arg : ((repr_ 'a). 'a -> unit) -> unit
 |}]
 
 let poly_and_repr_1 : 'b. ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ();;
-[%%expect {|
-val poly_and_repr_1 : ((repr_ 'a). 'a -> 'b -> unit) -> unit = <fun>
+  fun _ -> ()
+[%%expect.type {|
+val poly_and_repr_1 : ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ();;
-[%%expect {|
-val poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  <fun>
+  fun _ -> ()
+[%%expect.type {|
+val poly_and_repr_2 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_3 : ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ();;
-[%%expect {|
-val poly_and_repr_3 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  <fun>
+  fun _ -> ()
+[%%expect.type {|
+val poly_and_repr_3 : ('b : any). ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 let poly_and_repr_4 : ('b : value). ((repr_ 'a). 'a -> 'b -> unit) -> unit =
-  fun _ -> ();;
-[%%expect {|
-val poly_and_repr_4 : ((repr_ 'a). 'a -> 'b -> unit) -> unit = <fun>
+  fun _ -> ()
+[%%expect.type {|
+val poly_and_repr_4 : ((repr_ 'a). 'a -> 'b -> unit) -> unit
 |}]
 
 (** [Tpoly] is not an instance of [Trepr]. *)
@@ -95,11 +80,8 @@ module Test_1 : sig
 end = struct
   let x (_ : 'a. 'a -> unit) = ()
 end
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let x (_ : 'a. 'a -> unit) = ()
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig val x : ('a. 'a -> unit) -> unit end
@@ -109,9 +91,11 @@ Error: Signature mismatch:
          val x : ('a. 'a -> unit) -> unit
        is not included in
          val x : ((repr_ 'a). 'a -> unit) -> unit
-       The type "('a. 'a -> unit) -> unit" is not compatible with the type
-         "((repr_ 'a). 'a -> unit) -> unit"
-       Type "'a -> unit" is not compatible with type "(repr_ 'a0). 'a0 -> unit"
+       The type ('a. 'a -> unit) -> unit is not compatible with the type
+         ((repr_ 'a). 'a -> unit) -> unit
+       Type 'a -> unit is not compatible with type (repr_ 'a0). 'a0 -> unit
+       File "<phrase_11>", line 1, characters 2-42: Expected declaration
+       File "<phrase_11>", line 3, characters 6-7: Actual declaration
 |}]
 
 (** [Trepr] is not an instance of [Tpoly]. *)
@@ -120,11 +104,8 @@ module Test_2 : sig
 end = struct
   let x (_ : (repr_ 'a). 'a -> unit) = ()
 end
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   let x (_ : (repr_ 'a). 'a -> unit) = ()
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig val x : ((repr_ 'a). 'a -> unit) -> unit end
@@ -134,16 +115,18 @@ Error: Signature mismatch:
          val x : ((repr_ 'a). 'a -> unit) -> unit
        is not included in
          val x : ('a. 'a -> unit) -> unit
-       The type "((repr_ 'a). 'a -> unit) -> unit"
-       is not compatible with the type "('a. 'a -> unit) -> unit"
-       Type "(repr_ 'a). 'a -> unit" is not compatible with type "'a -> unit"
+       The type ((repr_ 'a). 'a -> unit) -> unit
+       is not compatible with the type ('a. 'a -> unit) -> unit
+       Type (repr_ 'a). 'a -> unit is not compatible with type 'a -> unit
+       File "<phrase_12>", line 1, characters 2-34: Expected declaration
+       File "<phrase_12>", line 3, characters 6-7: Actual declaration
 |}]
 
 (** Is alpha-conversion performed? *)
 module Test_3 (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : (repr_ 'b). 'b -> unit end
   = X
-[%%expect {|
+[%%expect.type {|
 module Test_3 :
   functor (X : sig val f : (repr_ 'a). 'a -> unit end) ->
     sig val f : (repr_ 'b). 'b -> unit end
@@ -152,10 +135,8 @@ module Test_3 :
 module Test_3'' (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : (repr_ 'b). 'b -> 'b end
   = X
-[%%expect {|
-Line 3, characters 4-5:
-3 |   = X
-        ^
+[%%expect.error {|
+File "_", line 2, characters 4-5:
 Error: Signature mismatch:
        Modules do not match:
          sig val f : (repr_ 'a). 'a -> unit end
@@ -165,16 +146,18 @@ Error: Signature mismatch:
          val f : (repr_ 'a). 'a -> unit
        is not included in
          val f : (repr_ 'b). 'b -> 'b
-       The type "(repr_ 'a). 'a -> unit" is not compatible with the type
-         "(repr_ 'b). 'b -> 'b"
-       Type "unit" is not compatible with type "'b"
+       The type (repr_ 'a). 'a -> unit is not compatible with the type
+         (repr_ 'b). 'b -> 'b
+       Type unit is not compatible with type 'b
+       File "<phrase_14>", line 1, characters 8-36: Expected declaration
+       File "<phrase_14>", line 1, characters 25-55: Actual declaration
 |}]
 
 (** Test alpha conversion for multiple variables. *)
 module Test_3' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'c) (repr_ 'd). 'c -> 'd end
   = X
-[%%expect {|
+[%%expect.type {|
 module Test_3' :
   functor (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
     sig val f : (repr_ 'c) (repr_ 'd). 'c -> 'd end
@@ -185,10 +168,8 @@ module Test_3' :
 module Test_4 (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : (repr_ 'b). ('b -> 'b) -> unit end
   = X
-[%%expect {|
-Line 3, characters 4-5:
-3 |   = X
-        ^
+[%%expect.error {|
+File "_", line 2, characters 4-5:
 Error: Signature mismatch:
        Modules do not match:
          sig val f : (repr_ 'a). 'a -> unit end
@@ -198,9 +179,11 @@ Error: Signature mismatch:
          val f : (repr_ 'a). 'a -> unit
        is not included in
          val f : (repr_ 'b). ('b -> 'b) -> unit
-       The type "(repr_ 'a). 'a -> unit" is not compatible with the type
-         "(repr_ 'b). ('b -> 'b) -> unit"
-       Type "'a" is not compatible with type "'b -> 'b"
+       The type (repr_ 'a). 'a -> unit is not compatible with the type
+         (repr_ 'b). ('b -> 'b) -> unit
+       Type 'a is not compatible with type 'b -> 'b
+       File "<phrase_16>", line 1, characters 8-46: Expected declaration
+       File "<phrase_16>", line 1, characters 23-53: Actual declaration
 |}]
 
 (** Order of [repr_]-bound type variables matters. *)
@@ -209,10 +192,8 @@ Error: Signature mismatch:
 module Test_5 (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'a) (repr_ 'b). 'b -> 'a end
   = X
-[%%expect {|
-Line 6, characters 4-5:
-6 |   = X
-        ^
+[%%expect.error {|
+File "_", line 2, characters 4-5:
 Error: Signature mismatch:
        Modules do not match:
          sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end
@@ -222,15 +203,17 @@ Error: Signature mismatch:
          val f : (repr_ 'a) (repr_ 'b). 'a -> 'b
        is not included in
          val f : (repr_ 'a) (repr_ 'b). 'b -> 'a
-       The type "(repr_ 'a) (repr_ 'b). 'a -> 'b"
-       is not compatible with the type "(repr_ 'a) (repr_ 'b). 'b -> 'a"
-       Type "'a" is not compatible with type "'b"
+       The type (repr_ 'a) (repr_ 'b). 'a -> 'b
+       is not compatible with the type (repr_ 'a) (repr_ 'b). 'b -> 'a
+       Type 'a is not compatible with type 'b
+       File "<phrase_18>", line 1, characters 8-47: Expected declaration
+       File "<phrase_18>", line 1, characters 23-62: Actual declaration
 |}]
 
 module Test_5' (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end)
   : sig val f : (repr_ 'b) (repr_ 'a). 'b -> 'a end
   = X
-[%%expect {|
+[%%expect.type {|
 module Test_5' :
   functor (X : sig val f : (repr_ 'a) (repr_ 'b). 'a -> 'b end) ->
     sig val f : (repr_ 'b) (repr_ 'a). 'b -> 'a end
@@ -243,10 +226,8 @@ module Test_5' :
 module Test_6 (X : sig val f : (repr_ 'a). 'a -> unit end)
   : sig val f : 'a -> unit end
   = X
-[%%expect {|
-Line 3, characters 4-5:
-3 |   = X
-        ^
+[%%expect.error {|
+File "_", line 2, characters 4-5:
 Error: Signature mismatch:
        Modules do not match:
          sig val f : (repr_ 'a). 'a -> unit end
@@ -256,89 +237,78 @@ Error: Signature mismatch:
          val f : (repr_ 'a). 'a -> unit
        is not included in
          val f : 'a -> unit
-       The type "(repr_ 'a). 'a -> unit" is not compatible with the type
-         "'b -> unit"
+       The type (repr_ 'a). 'a -> unit is not compatible with the type
+         'b -> unit
+       File "<phrase_20>", line 1, characters 8-26: Expected declaration
+       File "<phrase_20>", line 1, characters 23-53: Actual declaration
 |}]
 
 (** Check that type-checking works end-to-end. *)
 
 let forced : (repr_ 'a). unit =
   raise Force_type
-;;
-[%%expect {|
-Exception: Force_type.
+[%%expect.output {|
+Fatal error: exception Program.Force_type
+[Process exit 2]
+|}]
+[%%expect.type {|
+val forced : unit
 |}];;
 
 let forced2 : (repr_ 'a) (repr_ 'b). unit =
   raise Force_type
-;;
-[%%expect {|
-Exception: Force_type.
+[%%expect.type {|
+val forced2 : unit
 |}];;
 
 let forced3 : (repr_ 'a) (repr_ 'b) (repr_ 'c). unit =
   raise Force_type
-;;
-[%%expect {|
-Exception: Force_type.
+[%%expect.type {|
+val forced3 : unit
 |}];;
 
 type 'a r = {a : 'a}
 
 (* test [flatten_sort] on [Sort.univar] *)
 let x : (repr_ 'a). 'a r = {a = "hello"}
-[%%expect {|
-type 'a r = { a : 'a; }
-Line 4, characters 20-22:
-4 | let x : (repr_ 'a). 'a r = {a = "hello"}
-                        ^^
-Error: This type "('a : a)" should be an instance of type "('b : value)"
+[%%expect.error {|
+File "_", line 1, characters 20-22:
+Error: This type ('a : a) should be an instance of type ('b : value)
        The layout of 'a is a
          because it's the layout polymorphic type.
        But the layout of 'a must be a value layout
-         because of the definition of r at line 1, characters 0-20.
+         because of the definition of r at file "<phrase_25>", line 1, characters 0-20.
 |}]
 
 type r = {a : int}
 
 (* test [extract_concrete_typedecl] on [Trepr] *)
 let f (r : (repr_ 'a). r) = r.a
-[%%expect{|
-type r = { a : int; }
-Line 4, characters 28-29:
-4 | let f (r : (repr_ 'a). r) = r.a
-                                ^
-Error: This expression has type "r" which is not a record type.
+[%%expect.error {|
+File "_", line 1, characters 28-29:
+Error: This expression has type r which is not a record type.
 |}]
 
 type t = Foo of { a : (repr_ 'a). 'a }
-[%%expect{|
-Line 1, characters 22-36:
-1 | type t = Foo of { a : (repr_ 'a). 'a }
-                          ^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 22-36:
 Error: Layout polymorphism is unsupported in this context.
 |}]
 
 type t = Foo of { a : (repr_ 'a). 'a -> 'a }
-[%%expect{|
-Line 1, characters 22-42:
-1 | type t = Foo of { a : (repr_ 'a). 'a -> 'a }
-                          ^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 22-42:
 Error: Layout polymorphism is unsupported in this context.
 |}]
 
 type 'a t = Foo of { a : (repr_ 'a). 'a t }
-[%%expect{|
-Line 1, characters 25-41:
-1 | type 'a t = Foo of { a : (repr_ 'a). 'a t }
-                             ^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 25-41:
 Error: Layout polymorphism is unsupported in this context.
 |}]
 
 type 'a t = Foo of { a : (repr_ 'a). ('a -> 'a) t }
-[%%expect{|
-Line 1, characters 25-49:
-1 | type 'a t = Foo of { a : (repr_ 'a). ('a -> 'a) t }
-                             ^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 25-49:
 Error: Layout polymorphism is unsupported in this context.
 |}]

@@ -1,6 +1,6 @@
 (* TEST
     flags = "-extension layouts_alpha -no-ikinds -w -181";
-    expect;
+    oxpect;
 *)
 
 module M : sig
@@ -8,7 +8,7 @@ module M : sig
 end = struct
   type 'a t = 'a constraint 'a = int
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immediate constraint 'a = int end
 |}]
 
@@ -17,7 +17,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = int
 end
-[%%expect{|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data constraint 'a = int end
 |}]
 
@@ -26,11 +26,8 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = int
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t = Foo of 'a constraint 'a = int
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Foo of 'a constraint 'a = int end
@@ -41,12 +38,14 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immediate constraint 'a = int
        The layout of the first is value non_float
-         because of the definition of t at line 4, characters 2-43.
+         because of the definition of t at file "<phrase_2>", line 3, characters 2-43.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-43.
+         because of the definition of t at file "<phrase_2>", line 1, characters 2-43.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+       File "<phrase_2>", line 1, characters 2-43: Expected declaration
+       File "<phrase_2>", line 3, characters 2-43: Actual declaration
 |}]
 
 module M : sig
@@ -54,7 +53,7 @@ module M : sig
 end = struct
   type ('a, 'b) t = Foo of 'a constraint 'a = 'b * 'b
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig type ('a, 'b) t : immutable_data with 'b constraint 'a = 'b * 'b end
 |}]
@@ -64,7 +63,7 @@ module M : sig
 end = struct
   type ('a, 'b) t = Foo of 'a constraint 'a = 'b * 'b
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig type ('a, 'b) t : immutable_data with 'b constraint 'a = 'b * 'b end
 |}]
@@ -74,7 +73,7 @@ module M : sig
 end = struct
   type ('a : value mod portable, 'b : value mod contended) t = 'a constraint 'a = 'b
 end
-[%%expect{|
+[%%expect.type {|
 module M :
   sig
     type ('b : value mod portable contended, 'a) t
@@ -87,11 +86,8 @@ module M : sig
 end = struct
   type ('a : value mod portable, 'b : value mod contended) t = 'a constraint 'a = 'b
 end
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value mod portable, 'b : value mod contended) t = 'a constraint 'a = 'b
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig
@@ -110,9 +106,11 @@ Error: Signature mismatch:
          type ('b : value mod portable contended, 'a) t : value mod many
            constraint 'a = 'b
        The kind of the first is value mod portable contended
-         because of the definition of t at line 2, characters 2-96.
+         because of the definition of t at file "<phrase_6>", line 1, characters 2-96.
        But the kind of the first must be a subkind of value mod many
-         because of the definition of t at line 2, characters 2-96.
+         because of the definition of t at file "<phrase_6>", line 1, characters 2-96.
+       File "<phrase_6>", line 1, characters 2-96: Expected declaration
+       File "<phrase_6>", line 3, characters 2-84: Actual declaration
 |}]
 
 module M : sig
@@ -120,7 +118,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b option
 end
-[%%expect {|
+[%%expect.type {|
 module M :
   sig type 'a t : immutable_data with 'b constraint 'a = 'b option end
 |}]
@@ -130,11 +128,8 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b ref
 end
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t = Foo of 'a constraint 'a = 'b ref
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Foo of 'a constraint 'a = 'b ref end
@@ -144,15 +139,17 @@ Error: Signature mismatch:
          type 'a t = Foo of 'a constraint 'a = 'b ref
        is not included in
          type 'a t : immutable_data with 'b constraint 'a = 'b ref
-       The kind of the first is
+       The kind of the first is 
            mutable_data with 'b @@ forkable unyielding many
-         because of the definition of t at line 4, characters 2-46.
+         because of the definition of t at file "<phrase_8>", line 3, characters 2-46.
        But the kind of the first must be a subkind of immutable_data with 'b
-         because of the definition of t at line 2, characters 2-59.
-
+         because of the definition of t at file "<phrase_8>", line 1, characters 2-59.
+       
        The first mode-crosses less than the second along:
          contention: mod uncontended ≰ mod contended with 'b
          visibility: mod read_write ≰ mod immutable with 'b
+       File "<phrase_8>", line 1, characters 2-59: Expected declaration
+       File "<phrase_8>", line 3, characters 2-46: Actual declaration
 |}]
 
 module M : sig
@@ -160,7 +157,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b ref
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : mutable_data with 'b constraint 'a = 'b ref end
 |}]
 
@@ -169,7 +166,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = ('b : immutable_data) list
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type 'a t : immutable_data constraint 'a = 'b list end
 |}]
 
@@ -178,7 +175,7 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = 'b option
 end
-[%%expect {|
+[%%expect.type {|
 module M :
   sig type 'a t : immutable_data with 'b constraint 'a = 'b option end
 |}]
@@ -188,11 +185,8 @@ module M : sig
 end = struct
   type 'a t = Foo of 'a constraint 'a = ('b : mutable_data) list
 end
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t = Foo of 'a constraint 'a = ('b : mutable_data) list
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Foo of 'a constraint 'a = 'b list end
@@ -203,7 +197,9 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data constraint 'a = 'b list
        The kind of the first is immutable_data with 'b
-         because of the definition of t at line 4, characters 2-64.
+         because of the definition of t at file "<phrase_12>", line 3, characters 2-64.
        But the kind of the first must be a subkind of immutable_data
-         because of the definition of t at line 2, characters 2-69.
+         because of the definition of t at file "<phrase_12>", line 1, characters 2-69.
+       File "<phrase_12>", line 1, characters 2-69: Expected declaration
+       File "<phrase_12>", line 3, characters 2-64: Actual declaration
 |}]

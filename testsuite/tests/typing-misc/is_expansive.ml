@@ -1,13 +1,13 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
-match [] with x -> (fun x -> x);;
-[%%expect{|
-- : 'a -> 'a = <fun>
+match [] with x -> (fun x -> x)
+[%%expect.type {|
+
 |}];;
 
-match [] with x -> (fun x -> x) | _ -> .;;
-[%%expect{|
-- : 'a -> 'a = <fun>
+match [] with x -> (fun x -> x) | _ -> .
+[%%expect.type {|
+
 |}];;

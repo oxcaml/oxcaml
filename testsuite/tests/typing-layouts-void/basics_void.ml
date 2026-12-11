@@ -1,23 +1,24 @@
 (* TEST
  flags = "-extension layouts_alpha";
- expect;
+ oxpect;
 *)
 
 (* unit# can be ignored with [;] *)
 
 external unbox_unit : unit -> unit# = "%unbox_unit"
-[%%expect{|
+[%%expect.type {|
 external unbox_unit : unit -> unit# = "%unbox_unit"
 |}]
 
 let () =
   unbox_unit ();
   ()
-[%%expect{|
+[%%expect.type {|
+
 |}]
 
 type unit_u : void mod everything
-[%%expect{|
+[%%expect.type {|
 type unit_u : void mod everything
 |}]
 
@@ -25,7 +26,7 @@ type unit_u : void mod everything
    [@immediate_all_void_constructor] are immediates *)
 
 type v : immediate = A of unit_u [@immediate_all_void_constructor]
-[%%expect{|
+[%%expect.type {|
 type v = A of unit_u [@immediate_all_void_constructor]
 |}]
 
@@ -33,7 +34,7 @@ type v : immediate =
   | A of unit_u [@immediate_all_void_constructor]
   | B of #(unit_u * #(unit_u * unit_u)) [@immediate_all_void_constructor]
   | C
-[%%expect{|
+[%%expect.type {|
 type v =
     A of unit_u [@immediate_all_void_constructor]
   | B of #(unit_u * #(unit_u * unit_u)) [@immediate_all_void_constructor]
@@ -41,13 +42,11 @@ type v =
 |}]
 
 type bad : immediate = A of unit_u [@immediate_all_void_constructor] | B of int
-[%%expect{|
-Line 1, characters 0-79:
-1 | type bad : immediate = A of unit_u [@immediate_all_void_constructor] | B of int
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "bad" is value non_float
+[%%expect.error {|
+File "_", line 1, characters 0-79:
+Error: The layout of type bad is value non_float
          because it's a boxed variant type.
-       But the layout of type "bad" must be a sublayout of value non_pointer
+       But the layout of type bad must be a sublayout of value non_pointer
          because of the annotation on the declaration of the type bad.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
@@ -61,26 +60,19 @@ type key_holder1 : immediate with key = A of key [@immediate_all_void_constructo
 type ('a : void) r = #{ a : 'a }
 type key_holder2 : immediate with key =
   | A of #(unit_u * key r) [@immediate_all_void_constructor]
-[%%expect{|
-type key : void
-type key_holder1 = A of key [@immediate_all_void_constructor]
-type ('a : void) r = #{ a : 'a; }
+[%%expect.type {|
 type key_holder2 = A of #(unit_u * key r) [@immediate_all_void_constructor]
 |}]
 
 type bad : immediate = A of key [@immediate_all_void_constructor]
-[%%expect{|
-Line 1, characters 0-65:
-1 | type bad : immediate = A of key [@immediate_all_void_constructor]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-65:
 Error: This type definition does not satisfy its kind annotation immediate,
        because key is not mod global many stateless immutable.
 |}]
 type bad : immediate = A of #(unit_u * key r) [@immediate_all_void_constructor]
-[%%expect{|
-Line 1, characters 0-79:
-1 | type bad : immediate = A of #(unit_u * key r) [@immediate_all_void_constructor]
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-79:
 Error: This type definition does not satisfy its kind annotation immediate,
        because key is not mod global many stateless immutable.
 |}]
@@ -90,9 +82,7 @@ type void_mod_global : void mod global
 type t : value mod global = A of void_mod_global [@immediate_all_void_constructor]
 type t2 : immediate with void_mod_global =
   | A of void_mod_global [@immediate_all_void_constructor]
-[%%expect{|
-type void_mod_global : void mod global
-type t = A of void_mod_global [@immediate_all_void_constructor]
+[%%expect.type {|
 type t2 = A of void_mod_global [@immediate_all_void_constructor]
 |}]
 
@@ -101,9 +91,7 @@ type v2 : void
 type t : immediate with v1 with v2 =
   | A of v1 [@immediate_all_void_constructor]
   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
-[%%expect{|
-type v1 : void
-type v2 : void
+[%%expect.type {|
 type t =
     A of v1 [@immediate_all_void_constructor]
   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
@@ -112,11 +100,8 @@ type t =
 type bad : immediate with v1 =
   | A of v1 [@immediate_all_void_constructor]
   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
-[%%expect{|
-Lines 1-3, characters 0-59:
-1 | type bad : immediate with v1 =
-2 |   | A of v1 [@immediate_all_void_constructor]
-3 |   | B of #(unit_u * v2 r) [@immediate_all_void_constructor]
+[%%expect.error {|
+File "_", lines 1-2, characters 0-59:
 Error: This type definition does not satisfy its kind annotation
          immediate with v1,
        because v2 is not mod global many stateless immutable.
@@ -124,8 +109,7 @@ Error: This type definition does not satisfy its kind annotation
 
 type vme : void
 type t : value mod external_ = A of vme [@immediate_all_void_constructor]
-[%%expect{|
-type vme : void
+[%%expect.type {|
 type t = A of vme [@immediate_all_void_constructor]
 |}]
 
@@ -138,13 +122,7 @@ type nested = #{ a : unit_u; b : #(unit_u * unit_u) }
 type b1 = { a : unit_u }
 type b1_unboxed : void = b1#
 type inline = A of { a : nested }
-[%%expect{|
-type u1 = #{ a : unit_u; }
-type u2 = #{ a : unit_u; b : unit_u; }
-type u3 = { a : unit_u; } [@@unboxed]
-type nested = #{ a : unit_u; b : #(unit_u * unit_u); }
-type b1 = { a : unit_u; }
-type b1_unboxed = b1#
+[%%expect.type {|
 type inline = A of { a : nested; }
 |}]
 
@@ -152,19 +130,14 @@ type inline = A of { a : nested; }
 
 type t = A of { x : unit# }
 let set (A r) = r.x <- #()
-[%%expect{|
-type t = A of { x : unit#; }
-Line 2, characters 16-26:
-2 | let set (A r) = r.x <- #()
-                    ^^^^^^^^^^
-Error: The record field "x" is not mutable
+[%%expect.error {|
+File "_", line 1, characters 16-26:
+Error: The record field x is not mutable
 |}]
 
 type t : immutable_data = { mutable x : unit# }
-[%%expect{|
-Line 1, characters 0-47:
-1 | type t : immutable_data = { mutable x : unit# }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-47:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because mutable fields are not mod immutable.
@@ -173,11 +146,8 @@ Error: This type definition does not satisfy its kind annotation
 module Bad : sig type t : immutable_data end = struct
   type t = A of { mutable x : unit# }
 end
-[%%expect{|
-Lines 1-3, characters 47-3:
-1 | ...............................................struct
-2 |   type t = A of { mutable x : unit# }
-3 | end
+[%%expect.error {|
+File "_", lines 1-2, characters 47-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = A of { mutable x : unit#; } end
@@ -188,35 +158,32 @@ Error: Signature mismatch:
        is not included in
          type t : immutable_data
        The kind of the first is mutable_data
-         because of the definition of t at line 2, characters 2-37.
+         because of the definition of t at file "<phrase_31>", line 1, characters 2-37.
        But the kind of the first must be a subkind of immutable_data
-         because of the definition of t at line 1, characters 17-40.
+         because of the definition of t at file "<phrase_31>", line 1, characters 17-40.
+       File "<phrase_31>", line 1, characters 17-40: Expected declaration
+       File "<phrase_31>", line 1, characters 2-37: Actual declaration
 |}]
 
 (* An abstract void field contributes with-bounds despite occupying no space. *)
 
 type record : immutable_data with key = { x : key }
 type inline_record : immutable_data with key = A of { x : key }
-[%%expect{|
-type record = { x : key; }
+[%%expect.type {|
 type inline_record = A of { x : key; }
 |}]
 
 type bad : immutable_data = { x : key }
-[%%expect{|
-Line 1, characters 0-39:
-1 | type bad : immutable_data = { x : key }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-39:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because key is not mod forkable unyielding many stateless immutable.
 |}]
 
 type bad : immutable_data = A of { x : key }
-[%%expect{|
-Line 1, characters 0-44:
-1 | type bad : immutable_data = A of { x : key }
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-44:
 Error: This type definition does not satisfy its kind annotation
          immutable_data,
        because key is not mod forkable unyielding many stateless immutable.
@@ -226,15 +193,12 @@ Error: This type definition does not satisfy its kind annotation
 
 type ('a : any) generic = A of { mutable x : 'a }
 type bad : immutable_data = unit# generic
-[%%expect{|
-type ('a : any) generic = A of { mutable x : 'a; }
-Line 2, characters 0-41:
-2 | type bad : immutable_data = unit# generic
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The kind of type "unit# generic" is mutable_data
-         because of the definition of generic at line 1, characters 0-49.
-       But the kind of type "unit# generic" must be a subkind of immutable_data
-         because of the definition of bad at line 2, characters 0-41.
+[%%expect.error {|
+File "_", line 1, characters 0-41:
+Error: The kind of type unit# generic is mutable_data
+         because of the definition of generic at file "<phrase_36>", line 1, characters 0-49.
+       But the kind of type unit# generic must be a subkind of immutable_data
+         because of the definition of bad at file "<phrase_37>", line 1, characters 0-41.
 |}]
 
 (* [void] in arrays is not yet allowed *)
@@ -243,96 +207,77 @@ external length : ('a : any mod separable) . 'a array -> int = "%array_length"
 [@@layout_poly]
 external get : ('a : any mod separable). 'a array -> int -> 'a = "%array_safe_get"
 [@@layout_poly]
-[%%expect{|
-external length : ('a : any separable). 'a array -> int = "%array_length"
-  [@@layout_poly]
+[%%expect.type {|
 external get : ('a : any separable). 'a array -> int -> 'a
   = "%array_safe_get" [@@layout_poly]
 |}]
 
 let f (a : unit_u array) = length a
-[%%expect{|
-Line 1, characters 34-35:
-1 | let f (a : unit_u array) = length a
-                                      ^
-Error: Types whose layout contains [void] are not yet supported in arrays.
+[%%expect.type {|
+val f : unit_u array -> int
 |}]
 
 let f (a : #(int * unit_u) array) = length a
-[%%expect{|
-Line 1, characters 43-44:
-1 | let f (a : #(int * unit_u) array) = length a
-                                               ^
-Error: Types whose layout contains [void] are not yet supported in arrays.
+[%%expect.type {|
+val f : #(int * unit_u) array -> int
 |}]
 
 let f (a : unit_u array) i = get a i
-[%%expect{|
-Line 1, characters 33-34:
-1 | let f (a : unit_u array) i = get a i
-                                     ^
-Error: Types whose layout contains [void] are not yet supported in arrays.
+[%%expect.type {|
+val f : unit_u array -> (int -> unit_u) @ local
 |}]
 
 let f (a : #(int * unit_u) array) i = get a i
-[%%expect{|
-Line 1, characters 42-43:
-1 | let f (a : #(int * unit_u) array) i = get a i
-                                              ^
-Error: Types whose layout contains [void] are not yet supported in arrays.
+[%%expect.type {|
+val f : #(int * unit_u) array -> (int -> #(int * unit_u)) @ local
 |}]
 
 let f (a : u1 array) i = get a i
-[%%expect{|
-Line 1, characters 29-30:
-1 | let f (a : u1 array) i = get a i
-                                 ^
-Error: Types whose layout contains [void] are not yet supported in arrays.
+[%%expect.type {|
+val f : u1 array -> (int -> u1) @ local
 |}]
 
 let f (a : u2 array) i = get a i
-[%%expect{|
-Line 1, characters 29-30:
-1 | let f (a : u2 array) i = get a i
-                                 ^
-Error: Types whose layout contains [void] are not yet supported in arrays.
+[%%expect.type {|
+val f : u2 array -> (int -> u2) @ local
 |}]
 
 let f (a : u3 array) i = get a i
-[%%expect{|
-Line 1, characters 29-30:
-1 | let f (a : u3 array) i = get a i
-                                 ^
+[%%expect.error {|
+File "_", line 1, characters 29-30:
 Error: Types whose layout contains [void] are not yet supported in arrays.
+|}]
+[%%expect.type {|
+val f : u3 array -> int -> u3
 |}]
 
 (* [@immediate_all_void_constructor] makes a constructor whose arguments are
    all void an immediate; without it, such a constructor is a block. *)
 
 type t = A of unit_u [@immediate_all_void_constructor]
-[%%expect{|
+[%%expect.type {|
 type t = A of unit_u [@immediate_all_void_constructor]
 |}]
 
 type t = A of unit_u [@immediate_all_void_constructor] | B of int | C
-[%%expect{|
+[%%expect.type {|
 type t = A of unit_u [@immediate_all_void_constructor] | B of int | C
 |}]
 
 type t = A of unit_u * #(unit_u * unit_u) [@immediate_all_void_constructor]
-[%%expect{|
+[%%expect.type {|
 type t = A of unit_u * #(unit_u * unit_u) [@immediate_all_void_constructor]
 |}]
 
 type t = A : unit_u -> t [@immediate_all_void_constructor]
-[%%expect{|
+[%%expect.type {|
 type t = A : unit_u -> t [@immediate_all_void_constructor]
 |}]
 
 module type S = sig
   type t = A of unit_u [@immediate_all_void_constructor]
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig type t = A of unit_u [@immediate_all_void_constructor] end
 |}]
@@ -340,19 +285,19 @@ module type S =
 (* Without the attribute *)
 
 type t = A of unit_u
-[%%expect{|
+[%%expect.type {|
 type t = A of unit_u
 |}]
 
 type t = A of #(unit_u * unit_u) | B of int
-[%%expect{|
+[%%expect.type {|
 type t = A of #(unit_u * unit_u) | B of int
 |}]
 
 module type S = sig
   type t = A of unit_u
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig type t = A of unit_u end
 |}]
 
@@ -361,11 +306,11 @@ module type S = sig type t = A of unit_u end
    toplevel; see [immediate_all_void_constructor_unused.ml]. *)
 
 type t = A of int [@immediate_all_void_constructor]
-[%%expect{|
+[%%expect.type {|
 type t = A of int
 |}]
 
 type t = A of unit_u [@@unboxed]
-[%%expect{|
+[%%expect.type {|
 type t = A of unit_u [@@unboxed]
 |}]

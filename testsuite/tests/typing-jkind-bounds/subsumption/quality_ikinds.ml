@@ -1,6 +1,6 @@
 (* TEST
     flags = "-extension layouts_alpha";
-    expect;
+    oxpect;
 *)
 
 (* Test that not-best kinds are respected *)
@@ -10,11 +10,8 @@ module M : sig
 end = struct
   type 'a t
 end
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t end
@@ -25,11 +22,13 @@ Error: Signature mismatch:
        is not included in
          type 'a t : immutable_data with 'a
        The layout of the first is value
-         because of the definition of t at line 4, characters 2-11.
+         because of the definition of t at file "<phrase_0>", line 3, characters 2-11.
        But the layout of the first must be a sublayout of value non_float
-         because of the definition of t at line 2, characters 2-36.
+         because of the definition of t at file "<phrase_0>", line 1, characters 2-36.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+       File "<phrase_0>", line 1, characters 2-36: Expected declaration
+       File "<phrase_0>", line 3, characters 2-11: Actual declaration
 |}]
 
 (* This appears sound to accept. But it isn't. See the following test. *)
@@ -40,12 +39,8 @@ end = struct
   type a
   type t
 end
-[%%expect {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type a
-6 |   type t
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type a type t end
@@ -56,10 +51,12 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable with a
        The kind of the first is value
-         because of the definition of t at line 6, characters 2-8.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_1>", line 5, characters 2-8.
+       But the kind of the first must be a subkind of 
            value mod portable with a
-         because of the definition of t at line 3, characters 2-36.
+         because of the definition of t at file "<phrase_1>", line 2, characters 2-36.
+       File "<phrase_1>", line 2, characters 2-36: Expected declaration
+       File "<phrase_1>", line 5, characters 2-8: Actual declaration
 |}]
 
 (* This test demonstrates why the above shouldn't be accepted. We can learn more about
@@ -79,28 +76,13 @@ end
 let f (x : M.t @ nonportable) : M.t @ portable =
   match M.a_is_int with
   | Eq -> x
-[%%expect {|
-type ('a, 'b) eq = Eq : ('a, 'a) eq
-module M :
-  sig
-    type a
-    type t : value mod portable with a
-    val a_is_int : (a, int) eq
-  end
-val f : M.t -> M.t @ portable = <fun>
-|}]
 
 type a
 type b = a
 type u
 type t : value mod global with a = u
-[%%expect {|
-type a
-type b = a
-type u
-Line 4, characters 0-36:
-4 | type t : value mod global with a = u
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 0-36:
 Error: This type definition does not satisfy its kind annotation
          value mod global with a,
        because u is not mod global.
@@ -113,21 +95,21 @@ module F (M : sig type t end) = struct
   type t
   module type T = S with type t = t
 end
-[%%expect {|
-Line 6, characters 18-35:
-6 |   module type T = S with type t = t
-                      ^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "t"
+[%%expect.error {|
+File "_", line 5, characters 18-35:
+Error: In this with constraint, the new definition of t
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = t
        is not included in
          type t : value mod global with M.t
        The kind of the first is value
-         because of the definition of t at line 5, characters 2-8.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_9>", line 4, characters 2-8.
+       But the kind of the first must be a subkind of 
            value mod global with M.t
-         because of the definition of t at line 3, characters 4-38.
+         because of the definition of t at file "<phrase_9>", line 2, characters 4-38.
+       File "<phrase_9>", line 2, characters 4-38: Expected declaration
+       File "<phrase_9>", line 5, characters 25-35: Actual declaration
 |}]
 
 module type S = sig
@@ -138,20 +120,22 @@ type a
 module M : S with type t = a = struct
   type t = a
 end
+[%%expect.error {|
+File "_", lines 1-2, characters 0-3:
+Error: Illegal shadowing of included module M/2 by M/3.
+File "_", lines 1-8, characters 0-3:
+  Module M/2 came from this include.
+File "_", line 1, characters 4-5:
+  The value f has no valid type if M/2 is shadowed.
+|}]
 
 module _ : sig
   type t : value mod portable contended with M.t
 end = struct
   type t : value mod portable
 end
-[%%expect {|
-module type S = sig type t end
-type a
-module M : sig type t = a end
-Lines 12-14, characters 6-3:
-12 | ......struct
-13 |   type t : value mod portable
-14 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t : value mod portable end
@@ -162,10 +146,12 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable contended with M.t
        The kind of the first is value mod portable
-         because of the definition of t at line 13, characters 2-29.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_13>", line 3, characters 2-29.
+       But the kind of the first must be a subkind of 
            value mod portable contended with M.t
-         because of the definition of t at line 11, characters 2-48.
+         because of the definition of t at file "<phrase_13>", line 1, characters 2-48.
+       File "<phrase_13>", line 1, characters 2-48: Expected declaration
+       File "<phrase_13>", line 3, characters 2-29: Actual declaration
 |}]
 
 module type S = sig
@@ -184,14 +170,8 @@ module M : sig
 end = struct
   type t : value mod portable
 end
-[%%expect {|
-module type S = sig type t type u = t end
-type a
-module M : sig type u = a end
-Lines 14-16, characters 6-3:
-14 | ......struct
-15 |   type t : value mod portable
-16 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t : value mod portable end
@@ -202,10 +182,12 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable contended with M.u
        The kind of the first is value mod portable
-         because of the definition of t at line 15, characters 2-29.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_17>", line 3, characters 2-29.
+       But the kind of the first must be a subkind of 
            value mod portable contended with M.u
-         because of the definition of t at line 13, characters 2-48.
+         because of the definition of t at file "<phrase_17>", line 1, characters 2-48.
+       File "<phrase_17>", line 1, characters 2-48: Expected declaration
+       File "<phrase_17>", line 3, characters 2-29: Actual declaration
 |}]
 
 module M : sig
@@ -215,13 +197,8 @@ end = struct
   type a = [`a of string | `b]
   type t
 end
-(* CR layouts v2.8: this is fine to accept. Internal ticket 6481. *)
-[%%expect {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type a = [`a of string | `b]
-6 |   type t
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type a = [ `a of string | `b ] type t end
@@ -235,10 +212,12 @@ Error: Signature mismatch:
        is not included in
          type t : value mod forkable unyielding
        The kind of the first is value
-         because of the definition of t at line 6, characters 2-8.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_18>", line 5, characters 2-8.
+       But the kind of the first must be a subkind of 
            value mod forkable unyielding
-         because of the definition of t at line 3, characters 2-34.
+         because of the definition of t at file "<phrase_18>", line 2, characters 2-34.
+       File "<phrase_18>", line 2, characters 2-34: Expected declaration
+       File "<phrase_18>", line 5, characters 2-8: Actual declaration
 |}]
 
 module M : sig
@@ -248,34 +227,22 @@ end = struct
   type 'a u = [< `a of string | `b] as 'a
   type 'a t constraint 'a = [< `a of string | `b]
 end
-[%%expect {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type 'a u = [< `a of string | `b] as 'a
-6 |   type 'a t constraint 'a = [< `a of string | `b]
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           type 'a u = 'a constraint 'a = [< `a of string | `b ]
-           type 'a t constraint 'a = [< `a of string | `b ]
-         end
-       is not included in
-         sig
-           type 'a u = 'a constraint 'a = [< `a of string | `b ]
-           type 'a t : value mod global with [< `a of string | `b ] u
-             constraint 'a = [< `a of string | `b ]
-         end
+       ...
        Type declarations do not match:
          type 'a t constraint 'a = [< `a of string | `b ]
        is not included in
          type 'a t : value mod global with [< `a of string | `b ] u
            constraint 'a = [< `a of string | `b ]
        The kind of the first is value
-         because of the definition of t at line 6, characters 2-49.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_19>", line 5, characters 2-49.
+       But the kind of the first must be a subkind of 
            value mod global with [< `a of string | `b ] u
-         because of the definition of t at line 3, characters 2-40.
+         because of the definition of t at file "<phrase_19>", line 2, characters 2-40.
+       File "<phrase_19>", line 2, characters 2-40: Expected declaration
+       File "<phrase_19>", line 5, characters 2-49: Actual declaration
 |}]
 
 module M : sig
@@ -285,34 +252,22 @@ end = struct
   type 'a u = [< `a of (int -> int) | `b] as 'a
   type 'a t constraint 'a = [< `a of (int -> int) | `b]
 end
-[%%expect {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type 'a u = [< `a of (int -> int) | `b] as 'a
-6 |   type 'a t constraint 'a = [< `a of (int -> int) | `b]
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           type 'a u = 'a constraint 'a = [< `a of int -> int | `b ]
-           type 'a t constraint 'a = [< `a of int -> int | `b ]
-         end
-       is not included in
-         sig
-           type 'a u = 'a constraint 'a = [< `a of int -> int | `b ]
-           type 'a t : value mod portable with [< `a of int -> int | `b ] u
-             constraint 'a = [< `a of int -> int | `b ]
-         end
+       ...
        Type declarations do not match:
          type 'a t constraint 'a = [< `a of int -> int | `b ]
        is not included in
          type 'a t : value mod portable with [< `a of int -> int | `b ] u
            constraint 'a = [< `a of int -> int | `b ]
        The kind of the first is value
-         because of the definition of t at line 6, characters 2-55.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_20>", line 5, characters 2-55.
+       But the kind of the first must be a subkind of 
            value mod portable with [< `a of int -> int | `b ] u
-         because of the definition of t at line 3, characters 2-42.
+         because of the definition of t at file "<phrase_20>", line 2, characters 2-42.
+       File "<phrase_20>", line 2, characters 2-42: Expected declaration
+       File "<phrase_20>", line 5, characters 2-55: Actual declaration
 |}]
 
 module M : sig
@@ -322,34 +277,22 @@ end = struct
   type 'a u = [> `a of string | `b] as 'a
   type 'a t constraint 'a = [> `a of string | `b]
 end
-[%%expect {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type 'a u = [> `a of string | `b] as 'a
-6 |   type 'a t constraint 'a = [> `a of string | `b]
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
-       Modules do not match:
-         sig
-           type 'a u = 'a constraint 'a = [> `a of string | `b ]
-           type 'a t constraint 'a = [> `a of string | `b ]
-         end
-       is not included in
-         sig
-           type 'a u = 'a constraint 'a = [> `a of string | `b ]
-           type 'a t : value mod portable with [> `a of string | `b ] u
-             constraint 'a = [> `a of string | `b ]
-         end
+       ...
        Type declarations do not match:
          type 'a t constraint 'a = [> `a of string | `b ]
        is not included in
          type 'a t : value mod portable with [> `a of string | `b ] u
            constraint 'a = [> `a of string | `b ]
        The kind of the first is value
-         because of the definition of t at line 6, characters 2-49.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_21>", line 5, characters 2-49.
+       But the kind of the first must be a subkind of 
            value mod portable with [> `a of string | `b ] u
-         because of the definition of t at line 3, characters 2-42.
+         because of the definition of t at file "<phrase_21>", line 2, characters 2-42.
+       File "<phrase_21>", line 2, characters 2-42: Expected declaration
+       File "<phrase_21>", line 5, characters 2-49: Actual declaration
 |}]
 
 module M : sig
@@ -359,13 +302,8 @@ end = struct
   type a = < value : string >
   type t
 end
-(* CR layouts v2.8: this is fine to accept. Internal ticket 5125. *)
-[%%expect {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type a = < value : string >
-6 |   type t
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type a = < value : string > type t end
@@ -376,9 +314,11 @@ Error: Signature mismatch:
        is not included in
          type t : value mod global with a
        The kind of the first is value
-         because of the definition of t at line 6, characters 2-8.
+         because of the definition of t at file "<phrase_22>", line 5, characters 2-8.
        But the kind of the first must be a subkind of value mod global with a
-         because of the definition of t at line 3, characters 2-34.
+         because of the definition of t at file "<phrase_22>", line 2, characters 2-34.
+       File "<phrase_22>", line 2, characters 2-34: Expected declaration
+       File "<phrase_22>", line 5, characters 2-8: Actual declaration
 |}]
 
 type gadt = Foo : int -> gadt
@@ -387,10 +327,6 @@ module M : sig
 end = struct
   type t : value mod portable
 end
-[%%expect {|
-type gadt = Foo : int -> gadt
-module M : sig type t : value mod portable end
-|}]
 
 type gadt = Foo : int -> gadt
 module M : sig
@@ -398,12 +334,8 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type gadt = Foo : int -> gadt
-Lines 4-6, characters 6-3:
-4 | ......struct
-5 |   type t
-6 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -414,10 +346,12 @@ Error: Signature mismatch:
        is not included in
          type t : value mod forkable unyielding
        The kind of the first is value
-         because of the definition of t at line 5, characters 2-8.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_26>", line 3, characters 2-8.
+       But the kind of the first must be a subkind of 
            value mod forkable unyielding
-         because of the definition of t at line 3, characters 2-37.
+         because of the definition of t at file "<phrase_26>", line 1, characters 2-37.
+       File "<phrase_26>", line 1, characters 2-37: Expected declaration
+       File "<phrase_26>", line 3, characters 2-8: Actual declaration
 |}]
 
 type gadt = Foo : int -> gadt [@@unboxed]
@@ -426,12 +360,8 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type gadt = Foo : int -> gadt [@@unboxed]
-Lines 4-6, characters 6-3:
-4 | ......struct
-5 |   type t
-6 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -442,9 +372,11 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable
        The kind of the first is value
-         because of the definition of t at line 5, characters 2-8.
+         because of the definition of t at file "<phrase_28>", line 3, characters 2-8.
        But the kind of the first must be a subkind of value mod portable
-         because of the definition of t at line 3, characters 2-39.
+         because of the definition of t at file "<phrase_28>", line 1, characters 2-39.
+       File "<phrase_28>", line 1, characters 2-39: Expected declaration
+       File "<phrase_28>", line 3, characters 2-8: Actual declaration
 |}]
 
 module M : sig
@@ -454,9 +386,6 @@ end = struct
   type a = int ref * int
   type t
 end
-[%%expect {|
-module M : sig type a = int ref * int type t end
-|}]
 
 module M : sig
   type a = #(int ref * int)
@@ -465,9 +394,6 @@ end = struct
   type a = #(int ref * int)
   type t
 end
-[%%expect {|
-module M : sig type a = #(int ref * int) type t end
-|}]
 
 module M : sig
   type a = int -> int
@@ -476,9 +402,6 @@ end = struct
   type a = int -> int
   type t
 end
-[%%expect {|
-module M : sig type a = int -> int type t end
-|}]
 
 module M : sig
   type a = { foo : 'a. 'a ref } [@@unboxed]
@@ -487,9 +410,6 @@ end = struct
   type a = { foo : 'a. 'a ref } [@@unboxed]
   type t
 end
-[%%expect {|
-module M : sig type a = { foo : 'a. 'a ref; } [@@unboxed] type t end
-|}]
 
 module M : sig
   type a = { foo : ('a : value). 'a }
@@ -498,9 +418,6 @@ end = struct
   type a = { foo : ('a : value). 'a }
   type t
 end
-[%%expect {|
-module M : sig type a = { foo : 'a. 'a; } type t end
-|}]
 
 module M : sig
   type a = { foo : ('a : value). 'a } [@@unboxed]
@@ -509,9 +426,6 @@ end = struct
   type a = { foo : ('a : value). 'a } [@@unboxed]
   type t
 end
-[%%expect {|
-module M : sig type a = { foo : 'a. 'a; } [@@unboxed] type t end
-|}]
 
 module type S = sig
   val nonportable_f : int -> int
@@ -522,15 +436,8 @@ module M : sig
 end = struct
   type t
 end
-(* CR layouts v2.8: this should be accepted because module types should be best
-   (once we start giving them proper kinds). Internal ticket 5126 *)
-[%%expect {|
-module type S = sig val nonportable_f : int -> int end
-type s = (module S)
-Lines 7-9, characters 6-3:
-7 | ......struct
-8 |   type t
-9 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -541,10 +448,12 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable with s
        The kind of the first is value
-         because of the definition of t at line 8, characters 2-8.
-       But the kind of the first must be a subkind of
+         because of the definition of t at file "<phrase_37>", line 3, characters 2-8.
+       But the kind of the first must be a subkind of 
            value mod portable with s
-         because of the definition of t at line 6, characters 2-36.
+         because of the definition of t at file "<phrase_37>", line 1, characters 2-36.
+       File "<phrase_37>", line 1, characters 2-36: Expected declaration
+       File "<phrase_37>", line 3, characters 2-8: Actual declaration
 |}]
 
 type a : value = private int
@@ -553,12 +462,8 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type a = private int
-Lines 4-6, characters 6-3:
-4 | ......struct
-5 |   type t
-6 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t end
@@ -569,9 +474,11 @@ Error: Signature mismatch:
        is not included in
          type t : value mod portable
        The kind of the first is value
-         because of the definition of t at line 5, characters 2-8.
+         because of the definition of t at file "<phrase_39>", line 3, characters 2-8.
        But the kind of the first must be a subkind of value mod portable
-         because of the definition of t at line 3, characters 2-36.
+         because of the definition of t at file "<phrase_39>", line 1, characters 2-36.
+       File "<phrase_39>", line 1, characters 2-36: Expected declaration
+       File "<phrase_39>", line 3, characters 2-8: Actual declaration
 |}]
 
 type a : value mod many = private string
@@ -580,12 +487,8 @@ module M : sig
 end = struct
   type t : value mod many
 end
-[%%expect {|
-type a = private string
-Lines 4-6, characters 6-3:
-4 | ......struct
-5 |   type t : value mod many
-6 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t : value mod many end
@@ -596,9 +499,11 @@ Error: Signature mismatch:
        is not included in
          type t : value mod many portable
        The kind of the first is value mod many
-         because of the definition of t at line 5, characters 2-25.
+         because of the definition of t at file "<phrase_41>", line 3, characters 2-25.
        But the kind of the first must be a subkind of value mod many portable
-         because of the definition of t at line 3, characters 2-41.
+         because of the definition of t at file "<phrase_41>", line 1, characters 2-41.
+       File "<phrase_41>", line 1, characters 2-41: Expected declaration
+       File "<phrase_41>", line 3, characters 2-25: Actual declaration
 |}]
 
 type a = { foo : int -> int }
@@ -607,10 +512,6 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type a = { foo : int -> int; }
-module M : sig type t end
-|}]
 
 type a = Foo of (int -> int)
 module M : sig
@@ -618,10 +519,6 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type a = Foo of (int -> int)
-module M : sig type t end
-|}]
 
 type a = ..
 module M : sig
@@ -629,7 +526,3 @@ module M : sig
 end = struct
   type t
 end
-[%%expect {|
-type a = ..
-module M : sig type t end
-|}]

@@ -1,6 +1,6 @@
 (* TEST
  flat-float-array;
- expect;
+ oxpect;
 *)
 
 (* When the -flat-float-array optimization is active (standard in
@@ -22,33 +22,28 @@
 (* In these tests, `z` is known to be a non-float,
    so no unboxing or dynamic check happens, the definition is valid. *)
 let f (z: int) = let rec x = [| y; z |] and y = z in x;;
-let f (z: bytes) = let rec x = [| y; z |] and y = z in x;;
-[%%expect {|
-val f : int -> int array = <fun>
-val f : bytes -> bytes array = <fun>
+let f (z: bytes) = let rec x = [| y; z |] and y = z in x
+[%%expect.type {|
+val f : bytes -> bytes array
 |}];;
 
 (* In this test, `z` has a generic/polymorphic type,
    so it could be instantiated with either float or non-float.
    A dynamic check will occur, so the definition must be rejected. *)
-let f z = let rec x = [| y; z |] and y = z in x;;
-[%%expect {|
-Line 1, characters 22-32:
-1 | let f z = let rec x = [| y; z |] and y = z in x;;
-                          ^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+let f z = let rec x = [| y; z |] and y = z in x
+[%%expect.error {|
+File "_", line 1, characters 22-32:
+Error: This kind of expression is not allowed as right-hand side of let rec
 |}]
 
 (* In this test, `z` is known to be a float, so a float array will be
    created. When the flat-float-array optimization is active, the
    array elements will be unboxed, thus evaluated. This definition
    must be rejected. *)
-let f (z: float) = let rec x = [| y; z |] and y = z in x;;
-[%%expect {|
-Line 1, characters 31-41:
-1 | let f (z: float) = let rec x = [| y; z |] and y = z in x;;
-                                   ^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+let f (z: float) = let rec x = [| y; z |] and y = z in x
+[%%expect.error {|
+File "_", line 1, characters 31-41:
+Error: This kind of expression is not allowed as right-hand side of let rec
 |}]
 
 (* PR #14993: on 32-bit systems, doubles and addresses are different
@@ -57,7 +52,6 @@ Error: This kind of expression is not allowed as right-hand side of "let rec"
    the following code produced a segmentation fault. *)
 let make v = let rec a = [| v; v; v; v; v; v; v; v |] in a
 let fa = make 2.5
-[%%expect {|
-val make : ('a : value_maybe_null). 'a -> 'a array = <fun>
-val fa : float array = [|2.5; 2.5; 2.5; 2.5; 2.5; 2.5; 2.5; 2.5|]
+[%%expect.type {|
+val fa : float array
 |}]

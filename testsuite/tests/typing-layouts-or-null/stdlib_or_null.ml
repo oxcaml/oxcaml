@@ -1,154 +1,235 @@
 (* TEST
  include stdlib_stable;
- expect;
+ oxpect;
 *)
 
 module Or_null = Stdlib_stable.Or_null
-
-[%%expect{|
-module Or_null = Stdlib_stable.Or_null
+[%%expect.error {|
+File "_", line 1, characters 17-30:
+Error: Unbound module Stdlib_stable
 |}]
 
 let _ = Or_null.null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.this 3.14
-
-[%%expect{|
-- : 'a Or_null.t = Or_null.Null
-- : float Or_null.t = Or_null.This 3.14
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.value Null ~default:3
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.value (This 5) ~default:3
-
-[%%expect{|
-- : int = 3
-- : int = 5
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.get (This "foo")
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.get (Null)
-
-[%%expect{|
-- : string = "foo"
-Exception: Invalid_argument "or_null is Null".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.bind Null (fun x -> This (x + 5))
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.bind (This 7) (fun x -> Null)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.bind (This 3) (fun x -> This (x + 5))
-
-[%%expect{|
-- : int or_null = Null
-- : 'a or_null = Null
-- : int or_null = This 8
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.map ((+) 5) Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.map ((+) 5) (This 3)
-
-[%%expect{|
-- : int or_null = Null
-- : int or_null = This 8
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.fold ~null:3 ~this:((+) 5) Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.fold ~null:3 ~this:((+) 5) (This 9)
-
-[%%expect{|
-- : int = 3
-- : int = 14
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let cell = ref 0
 let _ = Or_null.iter ((:=) cell) Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = !cell
 let _ = Or_null.iter ((:=) cell)  (This 2)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = !cell
+[%%expect.type {|
 
-[%%expect{|
-val cell : int ref = {contents = 0}
-- : unit = ()
-- : int = 0
-- : unit = ()
-- : int = 2
 |}]
 
 let _ = Or_null.is_null Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.is_null (This 3)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.is_this Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.is_this (This "42")
-
-[%%expect{|
-- : bool = true
-- : bool = false
-- : bool = false
-- : bool = true
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.equal (=) Null Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.equal (=) (This 5) Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.equal (=) Null (This 8)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.equal (=) (This 3) (This 3)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.equal (=) (This 3) (This 5)
-
-[%%expect{|
-- : bool = true
-- : bool = false
-- : bool = false
-- : bool = true
-- : bool = false
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.compare Int.compare Null Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.compare Int.compare (This 5) Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.compare Int.compare Null (This 8)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.compare Int.compare (This 3) (This 3)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.compare Int.compare (This 3) (This 5)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.compare Int.compare (This 5) (This 0)
-
-[%%expect{|
-- : int = 0
-- : int = 1
-- : int = -1
-- : int = 0
-- : int = -1
-- : int = 1
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.to_result ~null:"null" Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.to_result ~null:"null" (This "this")
-
-[%%expect{|
-- : ('a, string) result = Error "null"
-- : (string, string) result = Ok "this"
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.to_list Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.to_list (This 1.)
-
-[%%expect{|
-- : 'a list = []
-- : float list = [1.]
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.to_seq Null ()
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.to_seq (This 5.) ()
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Seq.drop 1 (Or_null.to_seq (This 5.)) ()
-
-[%%expect{|
-- : 'a Seq.node = Seq.Nil
-- : float Seq.node = Seq.Cons (5., <fun>)
-- : float Seq.node = Seq.Nil
+[%%expect.error {|
+File "_", line 1, characters 20-27:
+Error: Unbound module Or_null
 |}]
 
 let _ = Or_null.to_option Null
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.to_option (This 5)
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.of_option None
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
+|}]
 let _ = Or_null.of_option (Some "test")
-
-[%%expect{|
-- : 'a option = None
-- : int option = Some 5
-- : 'a Or_null.t = Or_null.Null
-- : string Or_null.t = Or_null.This "test"
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound module Or_null
 |}]

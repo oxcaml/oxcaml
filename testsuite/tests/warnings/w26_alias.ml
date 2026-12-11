@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 type t =
   { x : int
@@ -7,13 +7,10 @@ type t =
   }
 
 let sum ({ x; y } as t) = x + y
-
-[%%expect{|
-type t = { x : int; y : int; }
-Line 6, characters 21-22:
-6 | let sum ({ x; y } as t) = x + y
-                         ^
-Warning 26 [unused-var]: unused variable "t".
-
-val sum : t -> int = <fun>
+[%%expect.warn {|
+File "_", line 1, characters 21-22:
+Warning 26 [unused-var]: unused variable t.
+|}]
+[%%expect.type {|
+val sum : t -> int
 |}]

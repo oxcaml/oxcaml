@@ -1,6 +1,6 @@
 (* TEST
     flags += "-extension mode_alpha -w -220";
-    expect;
+    oxpect;
 *)
 
 (* the semantics of pmd_modalities *)
@@ -12,7 +12,7 @@ module type S = sig @@ portable
         end
     end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module M :
@@ -31,7 +31,7 @@ module type S = sig
         end
     end @@ portable
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module M :
@@ -51,7 +51,7 @@ module type S = sig @@ portable
         end
     end @@ nonportable
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module M :
@@ -70,7 +70,7 @@ module type S = sig @@ portable
         val bar : 'a -> 'a
     end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module rec M : sig val foo : 'a -> 'a end
@@ -86,8 +86,7 @@ end
 module type S = sig @@ portable
   module M : T
 end
-[%%expect{|
-module type T = sig val foo : 'a -> 'a end
+[%%expect.type {|
 module type S = sig module M : sig val foo : 'a -> 'a @@ portable end end
 |}]
 
@@ -95,7 +94,7 @@ module type S = sig module M : sig val foo : 'a -> 'a @@ portable end end
 module type S = sig @@ portable
   module M : (sig val foo : 'a -> 'a end) -> (sig val bar : 'a -> 'a end)
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     module M : sig val foo : 'a -> 'a end -> sig val bar : 'a -> 'a end @@
@@ -112,8 +111,7 @@ end
 module type S = sig @@ portable
   module M' = M
 end
-[%%expect{|
-module M : T @@ stateless nonportable
+[%%expect.type {|
 module type S = sig module M' = M @@ portable end
 |}]
 
@@ -121,35 +119,34 @@ module type S = sig module M' = M @@ portable end
 module type S = sig @@ portable
   module M' : T with M
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig module M' : sig val foo : 'a -> 'a @@ portable end end
 |}]
 
 module M : S = struct
   module M' = M
 end
-[%%expect{|
-Lines 1-3, characters 15-3:
-1 | ...............struct
-2 |   module M' = M
-3 | end
+[%%expect.error {|
+File "_", lines 1-2, characters 15-3:
 Error: Signature mismatch:
        Modules do not match:
          sig module M' = M @@ stateless nonportable end
        is not included in
          S
-       In module "M'":
+       In module M':
        Modules do not match:
          sig val foo : 'a -> 'a end @ nonportable
        is not included in
          sig val foo : 'a -> 'a @@ portable end @ nonportable
-       In module "M'":
+       In module M':
        Values do not match:
          val foo : 'a -> 'a (* in a structure at nonportable *)
        is not included in
          val foo : 'a -> 'a @@ portable (* in a structure at nonportable *)
-       The first is "nonportable"
-       but the second is "portable".
+       The first is nonportable
+       but the second is portable.
+       File "<phrase_4>", line 1, characters 2-20: Expected declaration
+       File "<phrase_4>", line 1, characters 2-20: Actual declaration
 |}]
 
 (* nested default modalities on different axes *)
@@ -159,7 +156,7 @@ module type S = sig @@ portable
         val foo : 'a -> 'a
     end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val bar : 'a -> 'a @@ portable
@@ -174,7 +171,7 @@ module type S = sig @@ portable
         val foo : 'a -> 'a
     end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val bar : 'a -> 'a @@ portable
@@ -191,7 +188,7 @@ module type S = sig @@ portable
         val inner_override : 'a -> 'a @@ nonportable
     end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val outer : 'a -> 'a @@ portable
@@ -211,7 +208,7 @@ module type S = sig @@ portable
         val inner_override : 'a -> 'a @@ uncontended
     end
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val outer : 'a -> 'a @@ portable
@@ -228,7 +225,7 @@ module type S = sig @@ portable
     val foo : 'a -> 'a @@ contended
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val foo : 'a -> 'a @@ portable contended
@@ -241,7 +238,7 @@ module type S = sig @@ portable
     val foo : 'a -> 'a @@ nonportable
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : 'a -> 'a val bar : 'a -> 'a @@ portable end
 |}]
 
@@ -252,7 +249,7 @@ module type S = sig @@ global
     val foo : 'a -> 'a @@ local
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig val foo : 'a -> 'a @@ aliased val bar : 'a -> 'a @@ global end
 |}]
@@ -262,7 +259,7 @@ module type S = sig @@ global
     val foo : 'a -> 'a @@ unforkable
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val foo : 'a -> 'a @@ global unforkable
@@ -275,7 +272,7 @@ module type S = sig @@ global unforkable
     val foo : 'a -> 'a @@ global
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val foo : 'a -> 'a @@ global
@@ -288,7 +285,7 @@ module type S = sig @@ global unforkable
     val foo : 'a -> 'a @@ local
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val foo : 'a -> 'a @@ aliased
@@ -301,7 +298,7 @@ module type S = sig @@ global unforkable
     val foo : 'a -> 'a @@ forkable
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val foo : 'a -> 'a @@ global
@@ -314,7 +311,7 @@ module type S = sig @@ local
     val foo : 'a -> 'a @@ global
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : 'a -> 'a @@ global val bar : 'a -> 'a end
 |}]
 
@@ -323,7 +320,7 @@ module type S = sig @@ unforkable
     val foo : 'a -> 'a @@ global
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S = sig val foo : 'a -> 'a @@ global val bar : 'a -> 'a end
 |}]
 
@@ -332,7 +329,7 @@ module type S = sig @@ forkable
     val foo : 'a -> 'a @@ global
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig val foo : 'a -> 'a @@ global val bar : 'a -> 'a @@ forkable end
 |}]
@@ -342,7 +339,7 @@ module type S = sig @@ forkable
     val foo : 'a -> 'a @@ global unforkable
     val bar : 'a -> 'a
 end
-[%%expect{|
+[%%expect.type {|
 module type S =
   sig
     val foo : 'a -> 'a @@ global unforkable

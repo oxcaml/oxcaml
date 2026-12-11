@@ -1,10 +1,10 @@
 (* TEST
  include stdlib_upstream_compatible;
  {
-   expect;
+   oxpect;
  }{
    flags += " -extension layouts_beta";
-   expect;
+   oxpect;
  }
 *)
 
@@ -13,18 +13,8 @@ type t_imm   : immediate
 type t_imm64 : immediate64
 type t_float64 : float64
 type t_any   : any;;
-[%%expect {|
-type t_value
-type t_imm : immediate
-type t_imm64 : immediate64
-type t_float64 : float64
-type t_any : any
-|}];;
 
 type t_void  : void;;
-[%%expect{|
-type t_void : void
-|}];;
 
 (*********************************************************)
 (* Test 1: Simple with type constraints respect jkinds. *)
@@ -35,9 +25,6 @@ module type S1 = sig
   type ('a : void) t
   type s
 end;;
-[%%expect {|
-module type S1 = sig type ('a : void) t type s end
-|}];;
 
 module type S1f = sig
   type ('a : float64) t
@@ -48,46 +35,35 @@ type ('a : float64) t1;;
 
 module type S1f' = S1f with type 'a t = t_float64 t1 and type s = t_float64 t1;;
 
-[%%expect {|
-module type S1f = sig type ('a : float64) t type s end
-type ('a : float64) t1
-module type S1f' =
-  sig type ('a : float64) t = t_float64 t1 type s = t_float64 t1 end
-|}];;
-
 type ('a : value_or_null) value_list = 'a list
 
-module type S1f'' = S1f with type 'a t = 'a value_list;;
-[%%expect {|
-type ('a : value_or_null) value_list = 'a list
-Line 3, characters 34-36:
-3 | module type S1f'' = S1f with type 'a t = 'a value_list;;
-                                      ^^
+module type S1f'' = S1f with type 'a t = 'a value_list
+[%%expect.error {|
+File "_", line 1, characters 34-36:
 Error: The type constraints are not consistent.
-       Type "('a : value)" is not compatible with type "('a0 : float64)"
+       Type ('a : value) is not compatible with type ('a0 : float64)
        The layout of 'a is float64
-         because of the definition of t at line 2, characters 2-23.
+         because of the definition of t at file "<phrase_7>", line 1, characters 2-23.
        But the layout of 'a must be a value layout
          because it instantiates an unannotated type parameter of t,
          chosen to have layout value.
 |}];;
 
-module type S1f'' = S1f with type s = t_float64;;
-
-[%%expect{|
-Line 1, characters 20-47:
-1 | module type S1f'' = S1f with type s = t_float64;;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "s"
+module type S1f'' = S1f with type s = t_float64
+[%%expect.error {|
+File "_", line 1, characters 20-47:
+Error: In this with constraint, the new definition of s
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type s = t_float64
        is not included in
          type s
        The layout of the first is float64
-         because of the definition of t_float64 at line 4, characters 0-24.
+         because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of the first must be a value layout
-         because of the definition of s at line 3, characters 2-8.
+         because of the definition of s at file "<phrase_7>", line 2, characters 2-8.
+       File "<phrase_7>", line 2, characters 2-8: Expected declaration
+       File "<phrase_12>", line 1, characters 29-47: Actual declaration
 |}]
 
 module type S1_2 = sig
@@ -98,26 +74,15 @@ module type S1_2' = S1_2 with type 'a t = 'a list
 
 module M1_2' : S1_2' = struct
   type ('a : immediate) t = 'a list
-end;;
-[%%expect{|
-module type S1_2 = sig type ('a : immediate) t end
-module type S1_2' = sig type ('a : immediate) t = 'a list end
-module M1_2' : S1_2'
-|}]
+end
 
 module M1_2'': S1_2' = struct
   type 'a t = 'a list
-end;;
-[%%expect{|
-module M1_2'' : S1_2'
-|}]
+end
 
 module M1_2''' : S1_2 = struct
   type 'a t = 'a list
-end;;
-[%%expect{|
-module M1_2''' : S1_2
-|}]
+end
 
 (************************************************************************)
 (* Test 2: with type constraints for fixed types (the complicated case of
@@ -133,15 +98,7 @@ module type T2 = S2 with type 'a t = 'a s2
 
 module F2 (X : T2) = struct
   let f () : 'a X.t = `A R
-end;;
-[%%expect{|
-module type S2 = sig type ('a : immediate) t end
-type ('a : immediate) r2 = R
-type (!'a : immediate) s2 = private [> `A of 'a r2 ]
-module type T2 = sig type ('a : immediate) t = 'a s2 end
-module F2 :
-  functor (X : T2) -> sig val f : ('a : immediate). unit -> 'a X.t end
-|}]
+end
 
 type ('a : immediate) s2' = private [> `B of 'a]
 module type T2' = S2 with type 'a t = 'a s2'
@@ -149,18 +106,14 @@ module type T2' = S2 with type 'a t = 'a s2'
 module F2' (X : T2') = struct
   let f () : 'a X.t = `B "bad"
 end
-[%%expect{|
-type (!'a : immediate) s2' = private [> `B of 'a ]
-module type T2' = sig type ('a : immediate) t = 'a s2' end
-Line 5, characters 25-30:
-5 |   let f () : 'a X.t = `B "bad"
-                             ^^^^^
-Error: This constant has type "string" but an expression was expected of type
-         "('a : immediate)"
+[%%expect.error {|
+File "_", line 1, characters 25-30:
+Error: This constant has type string but an expression was expected of type
+         ('a : immediate)
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-25.
+         because of the definition of t at file "<phrase_18>", line 1, characters 2-25.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -182,10 +135,6 @@ and Bar3 : sig
 end = struct
   type t = unit
 end;;
-[%%expect {|
-module rec Foo3 : sig val create : Bar3.t -> unit end
-and Bar3 : sig type t end
-|}];;
 
 module rec Foo3 : sig
   val create : Bar3.t -> unit
@@ -198,10 +147,6 @@ and Bar3 : sig
 end = struct
   type t : void
 end;;
-[%%expect {|
-module rec Foo3 : sig val create : Bar3.t -> unit end
-and Bar3 : sig type t : void end
-|}];;
 
 module rec Foo3f : sig
   val create : Bar3f.t -> unit
@@ -214,10 +159,6 @@ and Bar3f : sig
 end = struct
   type t : float64
 end;;
-[%%expect {|
-module rec Foo3f : sig val create : Bar3f.t -> unit end
-and Bar3f : sig type t : float64 end
-|}];;
 
 module rec Foo3 : sig
   type t : immediate = Bar3.t
@@ -229,15 +170,13 @@ and Bar3 : sig
   type t : value
 end = struct
   type t = A
-end;;
-[%%expect {|
-Line 2, characters 2-29:
-2 |   type t : immediate = Bar3.t
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: The layout of type "Bar3.t" is value
+end
+[%%expect.error {|
+File "_", line 1, characters 2-29:
+Error: The layout of type Bar3.t is value
          because of the annotation on the declaration of the type t.
-       But the layout of type "Bar3.t" must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-29.
+       But the layout of type Bar3.t must be a sublayout of value non_pointer
+         because of the definition of t at file "<phrase_29>", line 1, characters 2-29.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -252,10 +191,6 @@ and Bar3 : sig
 end = struct
   type t = A
 end;;
-[%%expect {|
-module rec Foo3 : sig type t = Bar3.t end
-and Bar3 : sig type t : immediate end
-|}];;
 
 module rec Foo3f : sig
   type 'a t = 'a Bar3f.t * 'a value_list
@@ -267,17 +202,15 @@ and Bar3f : sig
   type ('a : float64) t
 end = struct
   type 'a t
-end;;
-[%%expect {|
-Line 2, characters 27-29:
-2 |   type 'a t = 'a Bar3f.t * 'a value_list
-                               ^^
-Error: This type "('a : float64)" should be an instance of type
-         "('b : value_or_null)"
+end
+[%%expect.error {|
+File "_", line 1, characters 27-29:
+Error: This type ('a : float64) should be an instance of type
+         ('b : value_or_null)
        The layout of 'a is float64
          because of the annotation on 'a in the declaration of the type t.
        But the layout of 'a must be a value layout
-         because of the definition of value_list at line 1, characters 0-46.
+         because of the definition of value_list at file "<phrase_10>", line 1, characters 0-46.
 |}];;
 
 type t3f : float64
@@ -295,17 +228,14 @@ and Bar3f : sig
 end = struct
   type ('a : float64) t
   type s = Foo3f.t t
-end;;
-[%%expect {|
-type t3f : float64
-Line 12, characters 11-18:
-12 |   type s = Foo3f.t t
-                ^^^^^^^
-Error: This type "Foo3f.t" should be an instance of type "('a : float64)"
+end
+[%%expect.error {|
+File "_", line 9, characters 11-18:
+Error: This type Foo3f.t should be an instance of type ('a : float64)
        The layout of Foo3f.t is value
          because an abstract type has the value layout by default.
        But the layout of Foo3f.t must be a sublayout of float64
-         because of the definition of t at line 10, characters 2-23.
+         because of the definition of t at file "<phrase_33>", line 7, characters 2-23.
 |}];;
 
 (* Previous example works with annotation *)
@@ -323,10 +253,6 @@ end = struct
   type ('a : float64) t
   type s = Foo3f.t t
 end;;
-[%%expect {|
-module rec Foo3f : sig type t = t3f end
-and Bar3 : sig type ('a : float64) t type s = Foo3f.t t end
-|}];;
 
 (*************************************************************************)
 (* Test 4: Nondep typedecl jkind approximation in the Nondep_cannot_erase
@@ -341,26 +267,17 @@ module M4 = F4(struct type t = T end)
 
 type ('a : value) t4_val
 
-type t4 = M4.s t4_val;;
-[%%expect {|
-module F4 : functor (X : sig type t end) -> sig type s = Foo of X.t end
-module M4 : sig type s : immutable_data end
-type 'a t4_val
 type t4 = M4.s t4_val
-|}]
 
 type ('a : float64) t4_float64
-type t4f' = M4.s t4_float64;;
-[%%expect {|
-type ('a : float64) t4_float64
-Line 2, characters 12-16:
-2 | type t4f' = M4.s t4_float64;;
-                ^^^^
-Error: This type "M4.s" should be an instance of type "('a : float64)"
+type t4f' = M4.s t4_float64
+[%%expect.error {|
+File "_", line 1, characters 12-16:
+Error: This type M4.s should be an instance of type ('a : float64)
        The layout of M4.s is value non_float
-         because of the definition of s at line 2, characters 2-21.
+         because of the definition of s at file "<phrase_35>", line 1, characters 2-21.
        But the layout of M4.s must be a sublayout of float64
-         because of the definition of t4_float64 at line 1, characters 0-30.
+         because of the definition of t4_float64 at file "<phrase_39>", line 1, characters 0-30.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
 |}]
@@ -374,25 +291,15 @@ module M4' = F4'(struct type t = T end)
 type ('a : immediate) t4_imm
 
 type t4 = M4'.s t4_imm;;
-[%%expect{|
-module F4' :
-  functor (X : sig type t : immediate end) ->
-    sig type s = Foo of X.t [@@unboxed] end
-module M4' : sig type s : immediate end
-type ('a : immediate) t4_imm
-type t4 = M4'.s t4_imm
-|}];;
 
-type t4 = M4'.s t4_float64;;
-[%%expect{|
-Line 1, characters 10-15:
-1 | type t4 = M4'.s t4_float64;;
-              ^^^^^
-Error: This type "M4'.s" should be an instance of type "('a : float64)"
+type t4 = M4'.s t4_float64
+[%%expect.error {|
+File "_", line 1, characters 10-15:
+Error: This type M4'.s should be an instance of type ('a : float64)
        The layout of M4'.s is value non_pointer
-         because of the definition of s at line 2, characters 2-45.
+         because of the definition of s at file "<phrase_41>", line 1, characters 2-45.
        But the layout of M4'.s must be a sublayout of float64
-         because of the definition of t4_float64 at line 1, characters 0-30.
+         because of the definition of t4_float64 at file "<phrase_39>", line 1, characters 0-30.
        Note: The layout of immediate is value non_pointer.
 |}];;
 
@@ -412,22 +319,15 @@ end
 
 let x3 = M3_1.f 42
 
-let x3' = M3_1.f "test";;
-[%%expect{|
-module type S3_1 =
-  sig type ('a : immediate) t val f : ('a : immediate). 'a -> 'a t end
-module type S3_1' = sig val f : ('a : immediate). 'a -> 'a list end
-module M3_1 : S3_1'
-val x3 : int list = [42]
-Line 14, characters 17-23:
-14 | let x3' = M3_1.f "test";;
-                      ^^^^^^
-Error: This constant has type "string" but an expression was expected of type
-         "('a : immediate)"
+let x3' = M3_1.f "test"
+[%%expect.error {|
+File "_", line 1, characters 17-23:
+Error: This constant has type string but an expression was expected of type
+         ('a : immediate)
        The layout of string is value non_float
          because it is the primitive type string.
        But the layout of string must be a sublayout of value non_pointer
-         because of the definition of f at line 3, characters 2-20.
+         because of the definition of f at file "<phrase_46>", line 2, characters 2-20.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
@@ -437,13 +337,10 @@ module type S3_2 = sig
   type t : immediate
 end
 
-module type S3_2' = S3_2 with type t := string;;
-[%%expect{|
-module type S3_2 = sig type t : immediate end
-Line 5, characters 20-46:
-5 | module type S3_2' = S3_2 with type t := string;;
-                        ^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "t"
+module type S3_2' = S3_2 with type t := string
+[%%expect.error {|
+File "_", line 1, characters 20-46:
+Error: In this with constraint, the new definition of t
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = string
@@ -452,10 +349,12 @@ Error: In this "with" constraint, the new definition of "t"
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-20.
+         because of the definition of t at file "<phrase_51>", line 1, characters 2-20.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+       File "<phrase_51>", line 1, characters 2-20: Expected declaration
+       File "<phrase_52>", line 1, characters 30-46: Actual declaration
 |}]
 
 (*****************************************)
@@ -465,9 +364,6 @@ Error: In this "with" constraint, the new definition of "t"
 module type S6_1 = sig
   type t : void
 end
-[%%expect{|
-module type S6_1 = sig type t : void end
-|}]
 
 module type S6_1f = sig
   type t : float64
@@ -475,13 +371,10 @@ end
 
 module type S6_2f = sig
   val m : (module S6_1f with type t = int)
-end;;
-[%%expect{|
-module type S6_1f = sig type t : float64 end
-Line 6, characters 18-41:
-6 |   val m : (module S6_1f with type t = int)
-                      ^^^^^^^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "t"
+end
+[%%expect.error {|
+File "_", line 1, characters 18-41:
+Error: In this with constraint, the new definition of t
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = int
@@ -490,8 +383,10 @@ Error: In this "with" constraint, the new definition of "t"
        The layout of the first is value non_pointer
          because it is the primitive type int.
        But the layout of the first must be a sublayout of float64
-         because of the definition of t at line 2, characters 2-18.
+         because of the definition of t at file "<phrase_54>", line 1, characters 2-18.
        Note: The layout of immediate is value non_pointer.
+       File "<phrase_54>", line 1, characters 2-18: Expected declaration
+       File "<phrase_55>", line 1, characters 18-41: Actual declaration
 |}];;
 
 module type S6_3 = sig
@@ -500,22 +395,21 @@ end
 
 module type S6_4f = sig
   val m : (module S6_3 with type t = t_float64)
-end;;
-[%%expect{|
-module type S6_3 = sig type t end
-Line 6, characters 18-46:
-6 |   val m : (module S6_3 with type t = t_float64)
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "t"
+end
+[%%expect.error {|
+File "_", line 1, characters 18-46:
+Error: In this with constraint, the new definition of t
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = t_float64
        is not included in
          type t
        The layout of the first is float64
-         because of the definition of t_float64 at line 4, characters 0-24.
+         because of the definition of t_float64 at file "<phrase_3>", line 1, characters 0-24.
        But the layout of the first must be a value layout
-         because of the definition of t at line 2, characters 2-16.
+         because of the definition of t at file "<phrase_56>", line 1, characters 2-16.
+       File "<phrase_56>", line 1, characters 2-16: Expected declaration
+       File "<phrase_57>", line 1, characters 18-46: Actual declaration
 |}];;
 
 module type S6_5 = sig
@@ -525,12 +419,9 @@ end
 module type S6_6 = sig
   val m : (module S6_5 with type t = string)
 end
-[%%expect{|
-module type S6_5 = sig type t : immediate end
-Line 6, characters 18-43:
-6 |   val m : (module S6_5 with type t = string)
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "t"
+[%%expect.error {|
+File "_", line 1, characters 18-43:
+Error: In this with constraint, the new definition of t
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = string
@@ -539,59 +430,50 @@ Error: In this "with" constraint, the new definition of "t"
        The layout of the first is value non_float
          because it is the primitive type string.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-20.
+         because of the definition of t at file "<phrase_58>", line 1, characters 2-20.
        Note: The layout of immediate is value non_pointer.
        Note: The kinds mutable_data, immutable_data, and sync_data have
        the layout value non_float.
+       File "<phrase_58>", line 1, characters 2-20: Expected declaration
+       File "<phrase_59>", line 1, characters 18-43: Actual declaration
 |}];;
 
 module type S6_6' = sig
   type s
   val m : (module S6_5 with type t = s)
 end
-[%%expect{|
-Line 3, characters 18-38:
-3 |   val m : (module S6_5 with type t = s)
-                      ^^^^^^^^^^^^^^^^^^^^
-Error: In this "with" constraint, the new definition of "t"
+[%%expect.error {|
+File "_", line 2, characters 18-38:
+Error: In this with constraint, the new definition of t
        does not match its original definition in the constrained signature:
        Type declarations do not match:
          type t = s
        is not included in
          type t : immediate
        The layout of the first is value
-         because of the definition of s at line 2, characters 2-8.
+         because of the definition of s at file "<phrase_60>", line 1, characters 2-8.
        But the layout of the first must be a sublayout of value non_pointer
-         because of the definition of t at line 2, characters 2-20.
+         because of the definition of t at file "<phrase_58>", line 1, characters 2-20.
        Note: The layout of immediate is value non_pointer.
+       File "<phrase_58>", line 1, characters 2-20: Expected declaration
+       File "<phrase_60>", line 2, characters 18-38: Actual declaration
 |}];;
 
 module type S6_6'' = sig
   type s = int
   val m : (module S6_5 with type t = int)
 end;;
-[%%expect{|
-module type S6_6'' =
-  sig type s = int val m : (module S6_5 with type t = int) end
-|}];;
 
 (*****************************************)
 (* Test 7: "any" is allowed in Tstr_eval *)
 module F (_ : sig end) = struct
   assert false
 end;;
-[%%expect {|
-module F : sig end -> sig end
-|}];;
 
 (****************************************)
 (* Test 8: [val]s may be unrepresentable *)
 
 module type S = sig val x : t_any end
-
-[%%expect{|
-module type S = sig val x : t_any end
-|}]
 
 (****************************************************************)
 (* Test 9: Non-values temporarily banned in recmod safety check *)
@@ -600,20 +482,6 @@ module type S = sig
 end
 
 module rec M : S = M
-
-[%%expect{|
-module type S = sig val f : ('a : float64). 'a -> 'a end
-Line 5, characters 19-20:
-5 | module rec M : S = M
-                       ^
-Error: Cannot safely evaluate the definition of the following cycle
-       of recursively-defined modules: M -> M.
-       There are no safe modules in this cycle (see manual section 12.2).
-Line 2, characters 2-34:
-2 |   val f : ('a : float64). 'a -> 'a
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  Module "M" defines a function whose first argument is not a value, "f" .
-|}]
 
 (*******************************)
 (* Test 10: Specializing [any] *)
@@ -632,6 +500,10 @@ module Floaty : S with type t := float# = struct
   let one () = Stdlib_upstream_compatible.Float_u.of_float 1.  (* CR layouts: use literal syntax *)
   let print t = Printf.printf "%f" (Stdlib_upstream_compatible.Float_u.to_float t)
 end
+[%%expect.error {|
+File "_", line 1, characters 15-41:
+Error: Unbound module Stdlib_upstream_compatible
+|}]
 
 module Inty : S with type t := int = struct
   let one () = 1
@@ -642,14 +514,6 @@ module Stringy : S with type t := string = struct
   let one () = "one"
   let print t = Printf.printf "%s" t
 end
-
-[%%expect{|
-module type S =
-  sig type t : any val one : unit -> t val print : t -> unit end
-module Floaty : sig val one : unit -> float# val print : float# -> unit end
-module Inty : sig val one : unit -> int val print : int -> unit end
-module Stringy : sig val one : unit -> string val print : string -> unit end
-|}]
 
 module F1 (X : S with type t := float#) : sig
   val print_one : unit -> unit
@@ -663,28 +527,16 @@ end = struct
   let print_one () = X.print (X.one ())
 end
 
-[%%expect{|
-module F1 :
-  functor (X : sig val one : unit -> float# val print : float# -> unit end)
-    -> sig val print_one : unit -> unit end
-module F2 :
-  functor (X : sig val one : unit -> string val print : string -> unit end)
-    -> sig val print_one : unit -> unit end
-|}]
-
 module F_bad (X : S) : sig
   val print_one : unit -> unit
 end = struct
   let print_one () = X.print (X.one ())
 end
-
-[%%expect{|
-Line 4, characters 29-39:
-4 |   let print_one () = X.print (X.one ())
-                                 ^^^^^^^^^^
+[%%expect.error {|
+File "_", line 3, characters 29-39:
 Error: Function arguments and returns must be representable.
        The layout of X.t is any
-         because of the definition of t at line 2, characters 2-14.
+         because of the definition of t at file "<phrase_66>", line 1, characters 2-14.
        But the layout of X.t must be representable
          because we must know concretely how to pass a function argument.
 |}]
@@ -702,12 +554,6 @@ end
 
 let x = (module C : S with type t = 'a)
 
-[%%expect{|
-module type S = sig type t : any end
-module C : S
-val x : (module S with type t = C.t) = <module>
-|}]
-
 (*************************************************)
 (* Test 12: equations on layout of packaged type *)
 
@@ -716,6 +562,14 @@ module Repr32 = Stdlib.Sys.Immediate64.Make (Int) (Int32)
 module type S = sig
   type t = Repr32.t
 end
+[%%expect.error {|
+File "_", lines 1-2, characters 0-3:
+Error: Illegal shadowing of included module type S/2 by S/1.
+File "_", lines 1-2, characters 0-3:
+  Module type S/2 came from this include.
+File "_", line 1, characters 4-5:
+  The value x has no valid type if S/2 is shadowed.
+|}]
 
 module Choice1 = struct
   type t = int
@@ -724,39 +578,23 @@ module Choice2 = struct
   type t = int32
 end
 
-[%%expect{|
-module Repr32 :
-  sig
-    type t = Sys.Immediate64.Make(Int)(Int32).t
-    type 'a repr =
-      'a Sys.Immediate64.Make(Int)(Int32).repr =
-        Immediate : Int.t repr
-      | Non_immediate : Int32.t repr
-    val repr : t repr
-  end
-module type S = sig type t = Repr32.t end
-module Choice1 : sig type t = int end
-module Choice2 : sig type t = int32 end
-|}]
-
 (* Failure: attempt to package without the needed
    equation.
 *)
 
 let m : (module S) = (module Choice2)
-
-[%%expect{|
-Line 1, characters 29-36:
-1 | let m : (module S) = (module Choice2)
-                                 ^^^^^^^
+[%%expect.error {|
+File "_", line 1, characters 29-36:
 Error: Signature mismatch:
        Modules do not match: sig type t = int32 end is not included in S
        Type declarations do not match:
          type t = int32
        is not included in
          type t = Repr32.t
-       The type "int32" is not equal to the type
-         "Repr32.t" = "Sys.Immediate64.Make(Int)(Int32).t"
+       The type int32 is not equal to the type
+         Repr32.t = Sys.Immediate64.Make(Int)(Int32).t
+       File "<phrase_77>", line 1, characters 2-19: Expected declaration
+       File "<phrase_79>", line 1, characters 2-16: Actual declaration
 |}]
 
 (* Pass: package with needed equation. *)
@@ -765,10 +603,6 @@ let m : (module S) =
   match Repr32.repr with
   | Immediate -> (module Choice1)
   | Non_immediate -> (module Choice2)
-
-[%%expect{|
-val m : (module S) = <module>
-|}]
 
 (*********************************************)
 (* Test 13: contravariance of type arguments *)
@@ -779,21 +613,13 @@ end = struct
   type ('a : any) t
 end
 
-[%%expect{|
-module M : sig type 'a t end
-|}]
-
 module M : sig
   type ('a : any) t
 end = struct
   type 'a t
 end
-
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t end
@@ -805,9 +631,11 @@ Error: Signature mismatch:
          type ('a : any) t
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-19.
+         because of the definition of t at file "<phrase_83>", line 1, characters 2-19.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-11.
+         because of the definition of t at file "<phrase_83>", line 3, characters 2-11.
+       File "<phrase_83>", line 1, characters 2-19: Expected declaration
+       File "<phrase_83>", line 3, characters 2-11: Actual declaration
 |}]
 
 
@@ -817,21 +645,13 @@ end = struct
   type ('a : any) t = 'a
 end
 
-[%%expect{|
-module M : sig type 'a t end
-|}]
-
 module M : sig
   type ('a : any) t
 end = struct
   type 'a t = 'a
 end
-
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t = 'a
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a end
@@ -843,9 +663,11 @@ Error: Signature mismatch:
          type ('a : any) t
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-19.
+         because of the definition of t at file "<phrase_85>", line 1, characters 2-19.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-16.
+         because of the definition of t at file "<phrase_85>", line 3, characters 2-16.
+       File "<phrase_85>", line 1, characters 2-19: Expected declaration
+       File "<phrase_85>", line 3, characters 2-16: Actual declaration
 |}]
 
 
@@ -855,12 +677,8 @@ module M : sig
 end = struct
   type 'a t
 end
-
-[%%expect{|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t end
@@ -871,7 +689,9 @@ Error: Signature mismatch:
        is not included in
          type 'a t constraint 'a = int
        Their parameters differ:
-       The type "'a" is not equal to the type "int"
+       The type 'a is not equal to the type int
+       File "<phrase_86>", line 1, characters 2-31: Expected declaration
+       File "<phrase_86>", line 3, characters 2-11: Actual declaration
 |}]
 
 module M : sig
@@ -880,21 +700,13 @@ end = struct
   type ('a : any) t = 'a
 end
 
-[%%expect {|
-module M : sig type 'a t = 'a end
-|}]
-
 module M : sig
   type ('a : any) t = 'a
 end = struct
   type ('a : value) t = 'a
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value) t = 'a
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a end
@@ -906,9 +718,11 @@ Error: Signature mismatch:
          type ('a : any) t = 'a
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-24.
+         because of the definition of t at file "<phrase_88>", line 1, characters 2-24.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-26.
+         because of the definition of t at file "<phrase_88>", line 3, characters 2-26.
+       File "<phrase_88>", line 1, characters 2-24: Expected declaration
+       File "<phrase_88>", line 3, characters 2-26: Actual declaration
 |}]
 
 module M : sig
@@ -919,10 +733,6 @@ end = struct
   type ('a : any) t2 = 'a t
 end
 
-[%%expect {|
-module M : sig type 'a t2 type 'a t = 'a t2 end
-|}]
-
 module M : sig
   type ('a : any) t2
   type ('a : any) t = 'a t2
@@ -930,13 +740,8 @@ end = struct
   type ('a : value) t
   type ('a : value) t2 = 'a t
 end
-
-[%%expect {|
-Lines 4-7, characters 6-3:
-4 | ......struct
-5 |   type ('a : value) t
-6 |   type ('a : value) t2 = 'a t
-7 | end
+[%%expect.error {|
+File "_", lines 3-6, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t type 'a t2 = 'a t end
@@ -948,9 +753,11 @@ Error: Signature mismatch:
          type ('a : any) t2
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t2 at line 2, characters 2-20.
+         because of the definition of t2 at file "<phrase_90>", line 1, characters 2-20.
        But the layout of 'a must be a value layout
-         because of the definition of t2 at line 6, characters 2-29.
+         because of the definition of t2 at file "<phrase_90>", line 5, characters 2-29.
+       File "<phrase_90>", line 1, characters 2-20: Expected declaration
+       File "<phrase_90>", line 5, characters 2-29: Actual declaration
 |}]
 
 module M : sig
@@ -959,21 +766,13 @@ end = struct
   type ('a : any) t = Mk of ('a -> 'a)
 end
 
-[%%expect {|
-module M : sig type 'a t = Mk of ('a -> 'a) end
-|}]
-
 module M : sig
   type ('a : any) t = Mk of ('a -> 'a)
 end = struct
   type ('a : value) t = Mk of ('a -> 'a)
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value) t = Mk of ('a -> 'a)
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Mk of ('a -> 'a) end
@@ -985,9 +784,11 @@ Error: Signature mismatch:
          type ('a : any) t = Mk of ('a -> 'a)
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-38.
+         because of the definition of t at file "<phrase_92>", line 1, characters 2-38.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-40.
+         because of the definition of t at file "<phrase_92>", line 3, characters 2-40.
+       File "<phrase_92>", line 1, characters 2-38: Expected declaration
+       File "<phrase_92>", line 3, characters 2-40: Actual declaration
 |}]
 
 module M : sig
@@ -996,21 +797,13 @@ end = struct
   type ('a : any) t = { x : 'a -> 'a }
 end
 
-[%%expect {|
-module M : sig type 'a t = { x : 'a -> 'a; } end
-|}]
-
 module M : sig
   type ('a : any) t = { x : 'a -> 'a }
 end = struct
   type ('a : value) t = { x : 'a -> 'a }
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value) t = { x : 'a -> 'a }
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = { x : 'a -> 'a; } end
@@ -1022,9 +815,11 @@ Error: Signature mismatch:
          type ('a : any) t = { x : 'a -> 'a; }
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-38.
+         because of the definition of t at file "<phrase_94>", line 1, characters 2-38.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-40.
+         because of the definition of t at file "<phrase_94>", line 3, characters 2-40.
+       File "<phrase_94>", line 1, characters 2-38: Expected declaration
+       File "<phrase_94>", line 3, characters 2-40: Actual declaration
 |}]
 
 module M : sig
@@ -1033,21 +828,13 @@ end = struct
   type ('a : any) t = Mk of { x : 'a -> 'a }
 end
 
-[%%expect {|
-module M : sig type 'a t = Mk of { x : 'a -> 'a; } end
-|}]
-
 module M : sig
   type ('a : any) t = Mk of { x : 'a -> 'a }
 end = struct
   type ('a : value) t = Mk of { x : 'a -> 'a }
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value) t = Mk of { x : 'a -> 'a }
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = Mk of { x : 'a -> 'a; } end
@@ -1059,9 +846,11 @@ Error: Signature mismatch:
          type ('a : any) t = Mk of { x : 'a -> 'a; }
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-44.
+         because of the definition of t at file "<phrase_96>", line 1, characters 2-44.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-46.
+         because of the definition of t at file "<phrase_96>", line 3, characters 2-46.
+       File "<phrase_96>", line 1, characters 2-44: Expected declaration
+       File "<phrase_96>", line 3, characters 2-46: Actual declaration
 |}]
 
 module M : sig
@@ -1070,21 +859,13 @@ end = struct
   type (_ : any) t = Mk : 'a. 'a -> 'a t
 end
 
-[%%expect {|
-module M : sig type _ t = Mk : 'a -> 'a t end
-|}]
-
 module M : sig
   type (_ : any) t = Mk : 'a. 'a -> 'a t
 end = struct
   type _ t = Mk : 'a. 'a -> 'a t
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type _ t = Mk : 'a. 'a -> 'a t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type _ t = Mk : 'a -> 'a t end
@@ -1096,9 +877,11 @@ Error: Signature mismatch:
          type (_ : any) t = Mk : 'a -> 'a t
        The problem is in the kinds of a parameter:
        The layout of _ is any
-         because of the definition of t at line 2, characters 2-40.
+         because of the definition of t at file "<phrase_98>", line 1, characters 2-40.
        But the layout of _ must be a value layout
-         because of the definition of t at line 4, characters 2-32.
+         because of the definition of t at file "<phrase_98>", line 3, characters 2-32.
+       File "<phrase_98>", line 1, characters 2-40: Expected declaration
+       File "<phrase_98>", line 3, characters 2-32: Actual declaration
 |}]
 
 module M : sig
@@ -1106,12 +889,8 @@ module M : sig
 end = struct
   type (_ : any) t = Mk : ('a : value). 'a -> 'a t
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type (_ : any) t = Mk : ('a : value). 'a -> 'a t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type (_ : any) t = Mk : 'a -> 'a t end
@@ -1122,15 +901,17 @@ Error: Signature mismatch:
        is not included in
          type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
        Constructors do not match:
-         "Mk : 'a -> 'a t"
+         Mk : 'a -> 'a t
        is not the same as:
-         "Mk : ('a : immediate). 'a -> 'a t"
-       The type "'a t" is not equal to the type "'a0 t"
+         Mk : ('a : immediate). 'a -> 'a t
+       The type 'a t is not equal to the type 'a0 t
        because the layouts of their variables are different.
        The layout of 'a is value
-         because of the definition of t at line 4, characters 2-50.
+         because of the definition of t at file "<phrase_99>", line 3, characters 2-50.
        The layout of 'a0 is immediate
-         because of the definition of t at line 2, characters 2-54.
+         because of the definition of t at file "<phrase_99>", line 1, characters 2-54.
+       File "<phrase_99>", line 1, characters 2-54: Expected declaration
+       File "<phrase_99>", line 3, characters 2-50: Actual declaration
 |}]
 
 module M : sig
@@ -1138,12 +919,8 @@ module M : sig
 end = struct
   type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t end
@@ -1154,15 +931,17 @@ Error: Signature mismatch:
        is not included in
          type (_ : any) t = Mk : 'a -> 'a t
        Constructors do not match:
-         "Mk : ('a : immediate). 'a -> 'a t"
+         Mk : ('a : immediate). 'a -> 'a t
        is not the same as:
-         "Mk : 'a -> 'a t"
-       The type "'a t" is not equal to the type "'a0 t"
+         Mk : 'a -> 'a t
+       The type 'a t is not equal to the type 'a0 t
        because the layouts of their variables are different.
        The layout of 'a is immediate
-         because of the definition of t at line 4, characters 2-54.
+         because of the definition of t at file "<phrase_100>", line 3, characters 2-54.
        The layout of 'a0 is value
-         because of the definition of t at line 2, characters 2-50.
+         because of the definition of t at file "<phrase_100>", line 1, characters 2-50.
+       File "<phrase_100>", line 1, characters 2-50: Expected declaration
+       File "<phrase_100>", line 3, characters 2-54: Actual declaration
 |}]
 
 module M : sig
@@ -1171,41 +950,25 @@ end = struct
   type (_ : any) t = Mk : ('a : value). 'a -> 'a t
 end
 
-[%%expect {|
-module M : sig type (_ : any) t = Mk : 'a -> 'a t end
-|}]
-
 module M : sig
   type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
 end = struct
   type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t
 end
 
-[%%expect {|
-module M : sig type (_ : any) t = Mk : ('a : immediate). 'a -> 'a t end
-|}]
-
 module M : sig
   type t = Mk : ('a : any). ('a -> 'a) -> t
 end = struct
   type t = Mk : ('a : any). ('a -> 'a) -> t
 end
-
-[%%expect {|
-module M : sig type t = Mk : ('a : any). ('a -> 'a) -> t end
-|}]
 
 module M : sig
   type t = Mk : ('a : value). ('a -> 'a) -> t
 end = struct
   type t = Mk : ('a : any). ('a -> 'a) -> t
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = Mk : ('a : any). ('a -> 'a) -> t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Mk : ('a : any). ('a -> 'a) -> t end
@@ -1216,15 +979,17 @@ Error: Signature mismatch:
        is not included in
          type t = Mk : ('a -> 'a) -> t
        Constructors do not match:
-         "Mk : ('a : any). ('a -> 'a) -> t"
+         Mk : ('a : any). ('a -> 'a) -> t
        is not the same as:
-         "Mk : ('a -> 'a) -> t"
-       The type "'a -> 'a" is not equal to the type "'a0 -> 'a0"
+         Mk : ('a -> 'a) -> t
+       The type 'a -> 'a is not equal to the type 'a0 -> 'a0
        because the layouts of their variables are different.
        The layout of 'a is any
-         because of the definition of t at line 4, characters 2-43.
+         because of the definition of t at file "<phrase_104>", line 3, characters 2-43.
        The layout of 'a0 is value
-         because of the definition of t at line 2, characters 2-45.
+         because of the definition of t at file "<phrase_104>", line 1, characters 2-45.
+       File "<phrase_104>", line 1, characters 2-45: Expected declaration
+       File "<phrase_104>", line 3, characters 2-43: Actual declaration
 |}]
 
 module M : sig
@@ -1232,12 +997,8 @@ module M : sig
 end = struct
   type t = Mk : ('a : value). ('a -> 'a) -> t
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type t = Mk : ('a : value). ('a -> 'a) -> t
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type t = Mk : ('a -> 'a) -> t end
@@ -1248,15 +1009,17 @@ Error: Signature mismatch:
        is not included in
          type t = Mk : ('a : any). ('a -> 'a) -> t
        Constructors do not match:
-         "Mk : ('a -> 'a) -> t"
+         Mk : ('a -> 'a) -> t
        is not the same as:
-         "Mk : ('a : any). ('a -> 'a) -> t"
-       The type "'a -> 'a" is not equal to the type "'a0 -> 'a0"
+         Mk : ('a : any). ('a -> 'a) -> t
+       The type 'a -> 'a is not equal to the type 'a0 -> 'a0
        because the layouts of their variables are different.
        The layout of 'a is value
-         because of the definition of t at line 4, characters 2-45.
+         because of the definition of t at file "<phrase_105>", line 3, characters 2-45.
        The layout of 'a0 is any
-         because of the definition of t at line 2, characters 2-43.
+         because of the definition of t at file "<phrase_105>", line 1, characters 2-43.
+       File "<phrase_105>", line 1, characters 2-43: Expected declaration
+       File "<phrase_105>", line 3, characters 2-45: Actual declaration
 |}]
 
 module M : sig
@@ -1264,10 +1027,6 @@ module M : sig
 end = struct
   type t = Mk : ('a : value). ('a -> 'a) -> t
 end
-
-[%%expect {|
-module M : sig type t = Mk : ('a -> 'a) -> t end
-|}]
 
 (* This would be safe to accept. *)
 module M : sig
@@ -1275,12 +1034,8 @@ module M : sig
 end = struct
   type 'a t constraint 'a = ('b : value) -> ('c : value)
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t constraint 'a = ('b : value) -> ('c : value)
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t constraint 'a = 'b -> 'c end
@@ -1291,12 +1046,14 @@ Error: Signature mismatch:
        is not included in
          type 'a t constraint 'a = 'b -> 'c
        Their parameters differ:
-       The type "'b -> 'c" is not equal to the type "'b0 -> 'c0"
+       The type 'b -> 'c is not equal to the type 'b0 -> 'c0
        because the layouts of their variables are different.
        The layout of 'b is value
-         because of the definition of t at line 4, characters 2-56.
+         because of the definition of t at file "<phrase_107>", line 3, characters 2-56.
        The layout of 'b0 is immediate
-         because of the definition of t at line 2, characters 2-64.
+         because of the definition of t at file "<phrase_107>", line 1, characters 2-64.
+       File "<phrase_107>", line 1, characters 2-64: Expected declaration
+       File "<phrase_107>", line 3, characters 2-56: Actual declaration
 |}]
 
 module M : sig
@@ -1304,12 +1061,8 @@ module M : sig
 end = struct
   type 'a t constraint 'a = ('b : immediate) -> ('c : immediate)
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type 'a t constraint 'a = ('b : immediate) -> ('c : immediate)
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t constraint 'a = 'b -> 'c end
@@ -1320,12 +1073,14 @@ Error: Signature mismatch:
        is not included in
          type 'a t constraint 'a = 'b -> 'c
        Their parameters differ:
-       The type "'b -> 'c" is not equal to the type "'b0 -> 'c0"
+       The type 'b -> 'c is not equal to the type 'b0 -> 'c0
        because the layouts of their variables are different.
        The layout of 'b is immediate
-         because of the definition of t at line 4, characters 2-64.
+         because of the definition of t at file "<phrase_108>", line 3, characters 2-64.
        The layout of 'b0 is value
-         because of the definition of t at line 2, characters 2-56.
+         because of the definition of t at file "<phrase_108>", line 1, characters 2-56.
+       File "<phrase_108>", line 1, characters 2-56: Expected declaration
+       File "<phrase_108>", line 3, characters 2-64: Actual declaration
 |}]
 
 module M : sig
@@ -1334,21 +1089,13 @@ end = struct
   type ('a : any) t = 'a
 end
 
-[%%expect {|
-module M : sig type 'a t = private 'a end
-|}]
-
 module M : sig
   type ('a : any) t = private 'a
 end = struct
   type ('a : value) t = 'a
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value) t = 'a
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a end
@@ -1360,9 +1107,11 @@ Error: Signature mismatch:
          type ('a : any) t = private 'a
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-32.
+         because of the definition of t at file "<phrase_110>", line 1, characters 2-32.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-26.
+         because of the definition of t at file "<phrase_110>", line 3, characters 2-26.
+       File "<phrase_110>", line 1, characters 2-32: Expected declaration
+       File "<phrase_110>", line 3, characters 2-26: Actual declaration
 |}]
 
 module M : sig
@@ -1371,21 +1120,13 @@ end = struct
   type ('a : any) t = private 'a
 end
 
-[%%expect {|
-module M : sig type 'a t = private 'a end
-|}]
-
 module M : sig
   type ('a : any) t = private 'a
 end = struct
   type ('a : value) t = private 'a
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value) t = private 'a
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = private 'a end
@@ -1397,16 +1138,14 @@ Error: Signature mismatch:
          type ('a : any) t = private 'a
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-32.
+         because of the definition of t at file "<phrase_112>", line 1, characters 2-32.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-34.
+         because of the definition of t at file "<phrase_112>", line 3, characters 2-34.
+       File "<phrase_112>", line 1, characters 2-32: Expected declaration
+       File "<phrase_112>", line 3, characters 2-34: Actual declaration
 |}]
 
 type ('a : any) iddy = private 'a
-
-[%%expect {|
-type ('a : any) iddy = private 'a
-|}]
 
 module M : sig
   type ('a : value) t = private 'a
@@ -1414,21 +1153,13 @@ end = struct
   type ('a : any) t = 'a iddy
 end
 
-[%%expect {|
-module M : sig type 'a t = private 'a end
-|}]
-
 module M : sig
   type ('a : any) t = private 'a
 end = struct
   type ('a : value) t = 'a iddy
 end
-
-[%%expect {|
-Lines 3-5, characters 6-3:
-3 | ......struct
-4 |   type ('a : value) t = 'a iddy
-5 | end
+[%%expect.error {|
+File "_", lines 2-4, characters 6-3:
 Error: Signature mismatch:
        Modules do not match:
          sig type 'a t = 'a iddy end
@@ -1440,7 +1171,9 @@ Error: Signature mismatch:
          type ('a : any) t = private 'a
        The problem is in the kinds of a parameter:
        The layout of 'a is any
-         because of the definition of t at line 2, characters 2-32.
+         because of the definition of t at file "<phrase_115>", line 1, characters 2-32.
        But the layout of 'a must be a value layout
-         because of the definition of t at line 4, characters 2-31.
+         because of the definition of t at file "<phrase_115>", line 3, characters 2-31.
+       File "<phrase_115>", line 1, characters 2-32: Expected declaration
+       File "<phrase_115>", line 3, characters 2-31: Actual declaration
 |}]

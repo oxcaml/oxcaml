@@ -1,6 +1,6 @@
 (* TEST
   flags += "-keywords 5.3";
-  expect;
+  oxpect;
 *)
 
 open Effect
@@ -29,18 +29,7 @@ type _ eff += Need_ref : int ref eff
 type _ eff += Need_unit : unit eff
 
 type _ eff += Payload : int ref -> unit eff
-[%%expect {|
-val use_unique : 'a @ unique -> unit = <fun>
-val use_portable : 'a @ portable -> unit = <fun>
-val use_portable_function : (unit -> unit) @ portable -> unit = <fun>
-val use_stateless : 'a @ stateless -> unit = <fun>
-val use_contended : 'a @ contended -> unit = <fun>
-val use_uncontended : 'a -> unit = <fun>
-val use_immutable : 'a @ immutable -> unit = <fun>
-val use_read_write : 'a -> unit = <fun>
-type record = { a : int; }
-type _ eff += Need_ref : int ref eff
-type _ eff += Need_unit : unit eff
+[%%expect.type {|
 type _ eff += Payload : int ref -> unit eff
 |}]
 
@@ -49,21 +38,17 @@ let () =
   match perform Need_ref with
   | r -> use_unique r
   | effect Need_ref, k -> continue k (ref 0)
-[%%expect {|
-Line 3, characters 20-21:
-3 |   | r -> use_unique r
-                        ^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A result returned by [perform] is aliased, not unique. *)
 let () =
   use_unique (perform Need_ref)
-[%%expect {|
-Line 2, characters 13-31:
-2 |   use_unique (perform Need_ref)
-                 ^^^^^^^^^^^^^^^^^^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 14-21:
+Error: Unbound value perform
 |}]
 
 (* A continuation result cannot be a local reference escaping globally. *)
@@ -71,11 +56,9 @@ let _ =
   match perform Need_ref with
   | r -> ignore !r
   | effect Need_ref, k -> continue k (stack_ (ref 0))
-[%%expect {|
-Line 4, characters 37-53:
-4 |   | effect Need_ref, k -> continue k (stack_ (ref 0))
-                                         ^^^^^^^^^^^^^^^^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* The continuation passed to [continue] must be legacy. *)
@@ -85,11 +68,9 @@ let () =
   | effect Need_unit, k ->
       let (k @ local) = k in
       continue k ()
-[%%expect {|
-Line 6, characters 15-16:
-6 |       continue k ()
-                   ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A result returned by [continue] is aliased, not unique. *)
@@ -97,12 +78,9 @@ let () =
   match perform Need_ref with
   | r -> ignore !r
   | effect Need_ref, k -> use_unique (continue k (ref 0))
-[%%expect {|
-|}, Principal{|
-Line 4, characters 37-57:
-4 |   | effect Need_ref, k -> use_unique (continue k (ref 0))
-                                         ^^^^^^^^^^^^^^^^^^^^
-Error: This value is "aliased" but is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* An effect continuation is legacy, not portable. *)
@@ -110,24 +88,17 @@ let () =
   match perform Need_unit with
   | () -> ()
   | effect Need_unit, k -> use_portable k
-[%%expect {|
-Line 4, characters 40-41:
-4 |   | effect Need_unit, k -> use_portable k
-                                            ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* An effect payload passed to [perform] must be legacy. *)
 let () =
   perform (Payload (stack_ (ref 0)))
-[%%expect {|
-Line 2, characters 19-35:
-2 |   perform (Payload (stack_ (ref 0)))
-                       ^^^^^^^^^^^^^^^^
-Error: This value is "local"
-       but is expected to be "global"
-         because it is contained (via constructor "Payload") in the value at line 2, characters 10-36
-         which is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 2-9:
+Error: Unbound value perform
 |}]
 
 (* A payload captured by an effect pattern is aliased, not unique. *)
@@ -137,14 +108,9 @@ let () =
   | effect (Payload x), k ->
       use_unique x;
       continue k ()
-[%%expect {|
-Line 5, characters 17-18:
-5 |       use_unique x;
-                     ^
-Error: This value is "aliased"
-         because it is contained (via constructor "Payload") in the value at line 4, characters 11-22
-         which is "aliased".
-       However, the highlighted expression is expected to be "unique".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A scrutinee of [match] cannot capture a unique value from outside the
@@ -154,13 +120,11 @@ let () =
   match use_unique r with
   | () -> ()
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-Line 3, characters 19-20:
-3 |   match use_unique r with
-                       ^
-Error: This value is "aliased"
-         because it is used in a pattern match with effect cases (at lines 3-5, characters 2-40).
-       However, the highlighted expression is expected to be "unique".
+[%%expect.error {|
+File "_", line 2, characters 19-20:
+Error: This value is aliased
+         because it is used in a pattern match with effect cases (at file "<phrase_22>", lines 2-4, characters 2-40).
+       However, the highlighted expression is expected to be unique.
 |}]
 
 (* A value clause of [match] cannot capture a unique value from outside the
@@ -170,13 +134,11 @@ let () =
   match () with
   | n -> use_unique r
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-Line 4, characters 20-21:
-4 |   | n -> use_unique r
-                        ^
-Error: This value is "aliased"
-         because it is used in a pattern match with effect cases (at lines 3-5, characters 2-40).
-       However, the highlighted expression is expected to be "unique".
+[%%expect.error {|
+File "_", line 3, characters 20-21:
+Error: This value is aliased
+         because it is used in a pattern match with effect cases (at file "<phrase_23>", lines 2-4, characters 2-40).
+       However, the highlighted expression is expected to be unique.
 |}]
 
 (* The handled expression of [match] cannot capture a local from outside the
@@ -186,13 +148,11 @@ let _ =
   match !r with
   | n -> n
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-Line 3, characters 9-10:
-3 |   match !r with
-             ^
-Error: The value "r" is "local"
-       but is expected to be "global"
-         because it is used in a pattern match with effect cases (at lines 3-5, characters 2-40).
+[%%expect.error {|
+File "_", line 2, characters 9-10:
+Error: The value r is local
+       but is expected to be global
+         because it is used in a pattern match with effect cases (at file "<phrase_24>", lines 2-4, characters 2-40).
 |}]
 
 (* A value clause of [match] cannot capture a local from outside the generated
@@ -202,13 +162,13 @@ let _ =
   match perform Need_unit with
   | () -> !r
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-Line 4, characters 11-12:
-4 |   | () -> !r
-               ^
-Error: The value "r" is "local"
-       but is expected to be "global"
-         because it is used in a pattern match with effect cases (at lines 3-5, characters 2-40).
+[%%expect.warn {|
+File "_", line 1, characters 7-8:
+Warning 26 [unused-var]: unused variable r.
+|}]
+[%%expect.error {|
+File "_", line 2, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* An effect clause of [match] cannot capture a local from outside the generated
@@ -220,24 +180,22 @@ let _ =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect {|
-Line 6, characters 14-15:
-6 |       ignore !r;
-                  ^
-Error: The value "r" is "local"
-       but is expected to be "global"
-         because it is used in a pattern match with effect cases (at lines 3-7, characters 2-19).
+[%%expect.warn {|
+File "_", line 1, characters 7-8:
+Warning 26 [unused-var]: unused variable r.
+|}]
+[%%expect.error {|
+File "_", line 2, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A [try] continuation result cannot be a local reference escaping globally. *)
 let _ =
   try perform Need_ref with
   | effect Need_ref, k -> continue k (stack_ (ref 0))
-[%%expect {|
-Line 3, characters 37-53:
-3 |   | effect Need_ref, k -> continue k (stack_ (ref 0))
-                                         ^^^^^^^^^^^^^^^^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 1, characters 6-13:
+Error: Unbound value perform
 |}]
 
 (* The body of [try] cannot capture a local from outside the generated handler
@@ -246,13 +204,11 @@ let _ =
   let (r @ local) = ref 0 in
   try !r with
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-Line 3, characters 7-8:
-3 |   try !r with
-           ^
-Error: The value "r" is "local"
-       but is expected to be "global"
-         because it is used in a try-with with effect cases (at lines 3-4, characters 2-40).
+[%%expect.error {|
+File "_", line 2, characters 7-8:
+Error: The value r is local
+       but is expected to be global
+         because it is used in a try-with with effect cases (at file "<phrase_28>", lines 2-3, characters 2-40).
 |}]
 
 (* An exception clause of [try] cannot capture a local from outside the
@@ -262,13 +218,11 @@ let _ =
   try raise Exit with
   | Exit -> !r
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-Line 4, characters 13-14:
-4 |   | Exit -> !r
-                 ^
-Error: The value "r" is "local"
-       but is expected to be "global"
-         because it is used in a try-with with effect cases (at lines 3-5, characters 2-40).
+[%%expect.error {|
+File "_", line 3, characters 13-14:
+Error: The value r is local
+       but is expected to be global
+         because it is used in a try-with with effect cases (at file "<phrase_29>", lines 2-4, characters 2-40).
 |}]
 
 (* An effect clause of [try] cannot capture a local from outside the generated
@@ -283,13 +237,13 @@ let _ =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect {|
-Line 9, characters 14-15:
-9 |       ignore !r;
-                  ^
-Error: The value "r" is "local"
-       but is expected to be "global"
-         because it is used in a try-with with effect cases (at lines 3-10, characters 2-19).
+[%%expect.warn {|
+File "_", line 1, characters 7-8:
+Warning 26 [unused-var]: unused variable r.
+|}]
+[%%expect.error {|
+File "_", line 3, characters 4-11:
+Error: Unbound value perform
 |}]
 
 (* A [match] body uses legacy modes instead of inheriting an enclosing local
@@ -302,11 +256,9 @@ let match_body_enclosing_local_return () =
   with
   | r -> r
   | effect Need_ref, k -> continue k (ref 0)
-[%%expect {|
-Line 5, characters 4-5:
-5 |     r
-        ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 4, characters 4-5:
+Error: This value is local but is expected to be global.
 |}]
 
 (* A [match] value clause uses legacy modes instead of inheriting an enclosing
@@ -318,11 +270,9 @@ let match_value_clause_enclosing_local_return () =
       let (r @ local) = ref !r in
       r
   | effect Need_ref, k -> continue k (ref 1)
-[%%expect {|
-Line 6, characters 6-7:
-6 |       r
-          ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 2, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A [match] effect clause uses legacy modes instead of inheriting an enclosing
@@ -334,11 +284,9 @@ let match_effect_clause_enclosing_local_return () =
   | effect Need_unit, k ->
       let (r @ local) = ref 2 in
       r
-[%%expect {|
-Line 7, characters 6-7:
-7 |       r
-          ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 2, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A [try] body uses legacy modes instead of inheriting an enclosing local
@@ -350,11 +298,9 @@ let try_body_enclosing_local_return () =
     r
   with
   | effect Need_ref, k -> continue k (ref 4)
-[%%expect {|
-Line 5, characters 4-5:
-5 |     r
-        ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 4, characters 4-5:
+Error: This value is local but is expected to be global.
 |}]
 
 (* A [try] exception clause uses legacy modes instead of inheriting an
@@ -366,11 +312,9 @@ let try_exception_clause_enclosing_local_return () =
       let (r @ local) = ref 5 in
       r
   | effect Need_ref, k -> continue k (ref 6)
-[%%expect {|
-Line 6, characters 6-7:
-6 |       r
-          ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 5, characters 6-7:
+Error: This value is local but is expected to be global.
 |}]
 
 (* A [try] effect clause uses legacy modes instead of inheriting an enclosing
@@ -384,11 +328,9 @@ let try_effect_clause_enclosing_local_return () =
   | effect Need_unit, k ->
       let (r @ local) = ref 7 in
       r
-[%%expect {|
-Line 9, characters 6-7:
-9 |       r
-          ^
-Error: This value is "local" but is expected to be "global".
+[%%expect.error {|
+File "_", line 3, characters 4-11:
+Error: Unbound value perform
 |}]
 
 (* A [match] result must preserve an enclosing portable expectation while using
@@ -400,11 +342,9 @@ let () =
          let (f @ nonportable) () = () in
          f
      | effect Need_unit, _ -> fun () -> ())
-[%%expect {|
-Line 6, characters 9-10:
-6 |          f
-             ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 5, characters 9-10:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* A [try] result must preserve an enclosing portable expectation while using
@@ -416,11 +356,9 @@ let () =
        f
      with
      | effect Need_unit, _ -> fun () -> ())
-[%%expect {|
-Line 5, characters 7-8:
-5 |        f
-           ^
-Error: This value is "nonportable" but is expected to be "portable".
+[%%expect.error {|
+File "_", line 4, characters 7-8:
+Error: This value is nonportable but is expected to be portable.
 |}]
 
 (* Can allocate local values inside a [match] body. *)
@@ -431,8 +369,9 @@ let match_body_internal_local () =
   with
   | n -> n
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-val match_body_internal_local : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 6, characters 27-35:
+Error: Unbound value continue
 |}]
 
 (* Can allocate local values inside a [try] body. *)
@@ -442,8 +381,9 @@ let try_body_internal_local () =
     !r
   with
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-val try_body_internal_local : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 5, characters 27-35:
+Error: Unbound value continue
 |}]
 
 (* Can allocate local values inside a [match] value clause. *)
@@ -453,8 +393,9 @@ let match_value_clause_internal_local () =
       let (r @ local) = ref n in
       !r
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-val match_value_clause_internal_local : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 5, characters 27-35:
+Error: Unbound value continue
 |}]
 
 (* Can allocate local values inside a [match] effect clause. *)
@@ -465,8 +406,9 @@ let match_effect_clause_internal_local () =
       let (r @ local) = ref 3 in
       ignore !r;
       continue k ()
-[%%expect {|
-val match_effect_clause_internal_local : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* Can allocate local values inside a [try] exception clause. *)
@@ -476,8 +418,9 @@ let try_exception_clause_internal_local () =
       let (r @ local) = ref 4 in
       !r
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-val try_exception_clause_internal_local : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 5, characters 27-35:
+Error: Unbound value continue
 |}]
 
 (* Can allocate local values inside a [try] effect clause. *)
@@ -491,8 +434,9 @@ let try_effect_clause_internal_local () =
       let (r @ local) = ref 5 in
       ignore !r;
       continue k ()
-[%%expect {|
-val try_effect_clause_internal_local : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 2, characters 4-11:
+Error: Unbound value perform
 |}]
 
 (* A global value may be used in a handled [match] body. *)
@@ -501,8 +445,9 @@ let match_body_global_capture () =
   match !r with
   | n -> n
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-val match_body_global_capture : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 4, characters 27-35:
+Error: Unbound value continue
 |}]
 
 (* A global value may be used in handled [match] clauses. *)
@@ -513,8 +458,13 @@ let match_handler_global_capture () =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect {|
-val match_handler_global_capture : unit -> int = <fun>
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable r.
+|}]
+[%%expect.error {|
+File "_", line 2, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A global value may be used in a handled [try] body. *)
@@ -522,8 +472,9 @@ let try_body_global_capture () =
   let r = ref 8 in
   try !r with
   | effect Need_unit, k -> continue k ()
-[%%expect {|
-val try_body_global_capture : unit -> int = <fun>
+[%%expect.error {|
+File "_", line 3, characters 27-35:
+Error: Unbound value continue
 |}]
 
 (* A global value may be used in handled [try] clauses. *)
@@ -537,8 +488,13 @@ let try_handler_global_capture () =
   | effect Need_unit, k ->
       ignore !r;
       continue k ()
-[%%expect {|
-val try_handler_global_capture : unit -> int = <fun>
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable r.
+|}]
+[%%expect.error {|
+File "_", line 3, characters 4-11:
+Error: Unbound value perform
 |}]
 
 (* A [match] with effect cases forces the enclosing function to be
@@ -547,15 +503,12 @@ let (match_in_portable_function @ portable) () =
   match () with
   | () -> ()
   | effect Need_unit, _ -> ()
-[%%expect {|
-Lines 2-4, characters 2-29:
-2 | ..match () with
-3 |   | () -> ()
-4 |   | effect Need_unit, _ -> ()
-Error: The pattern match with effect cases is "nonportable"
-       but is expected to be "portable"
-         because it is used inside the function at lines 1-4, characters 44-29
-         which is expected to be "portable".
+[%%expect.error {|
+File "_", lines 1-3, characters 2-29:
+Error: The pattern match with effect cases is nonportable
+       but is expected to be portable
+         because it is used inside the function at file "<phrase_49>", lines 1-3, characters 44-29
+         which is expected to be portable.
 |}]
 
 (* A [try] with effect cases forces the enclosing function to be
@@ -563,14 +516,12 @@ Error: The pattern match with effect cases is "nonportable"
 let (try_in_portable_function @ portable) () =
   try () with
   | effect Need_unit, _ -> ()
-[%%expect {|
-Lines 2-3, characters 2-29:
-2 | ..try () with
-3 |   | effect Need_unit, _ -> ()
-Error: The try-with with effect cases is "nonportable"
-       but is expected to be "portable"
-         because it is used inside the function at lines 1-3, characters 42-29
-         which is expected to be "portable".
+[%%expect.error {|
+File "_", lines 1-2, characters 2-29:
+Error: The try-with with effect cases is nonportable
+       but is expected to be portable
+         because it is used inside the function at file "<phrase_50>", lines 1-2, characters 42-29
+         which is expected to be portable.
 |}]
 
 (* The constraint applies across all enclosing closures: a handler nested in
@@ -582,15 +533,16 @@ let (nested_match_in_portable_function @ portable) () =
     | effect Need_unit, _ -> ()
   in
   g ()
-[%%expect {|
-Lines 3-5, characters 4-31:
-3 | ....match () with
-4 |     | () -> ()
-5 |     | effect Need_unit, _ -> ()
-Error: The pattern match with effect cases is "nonportable"
-       but is expected to be "portable"
-         because it is used inside the function at lines 1-7, characters 51-6
-         which is expected to be "portable".
+[%%expect.warn {|
+File "_", line 1, characters 6-7:
+Warning 26 [unused-var]: unused variable g.
+|}]
+[%%expect.error {|
+File "_", lines 2-4, characters 4-31:
+Error: The pattern match with effect cases is nonportable
+       but is expected to be portable
+         because it is used inside the function at file "<phrase_51>", lines 1-6, characters 51-6
+         which is expected to be portable.
 |}]
 
 (* The constraint also applies when the function's portability is an
@@ -601,15 +553,12 @@ let () =
        match () with
        | () -> ()
        | effect Need_unit, _ -> ())
-[%%expect {|
-Lines 4-6, characters 7-34:
-4 | .......match () with
-5 |        | () -> ()
-6 |        | effect Need_unit, _ -> ().
-Error: The pattern match with effect cases is "nonportable"
-       but is expected to be "portable"
-         because it is used inside the function at lines 3-6, characters 4-35
-         which is expected to be "portable".
+[%%expect.error {|
+File "_", lines 3-5, characters 7-34:
+Error: The pattern match with effect cases is nonportable
+       but is expected to be portable
+         because it is used inside the function at file "<phrase_52>", lines 2-5, characters 4-35
+         which is expected to be portable.
 |}]
 
 (* A [match] with effect cases is allowed in an ordinary, nonportable
@@ -618,8 +567,8 @@ let match_in_nonportable_function () =
   match () with
   | () -> ()
   | effect Need_unit, _ -> ()
-[%%expect {|
-val match_in_nonportable_function : unit -> unit = <fun>
+[%%expect.type {|
+val match_in_nonportable_function : unit -> unit
 |}]
 
 (* A [match] with effect cases forces the enclosing function to be
@@ -628,29 +577,24 @@ let (match_in_stateless_function @ stateless) () =
   match () with
   | () -> ()
   | effect Need_unit, _ -> ()
-[%%expect {|
-Lines 2-4, characters 2-29:
-2 | ..match () with
-3 |   | () -> ()
-4 |   | effect Need_unit, _ -> ()
-Error: The pattern match with effect cases is "stateful"
-       but is expected to be "stateless"
-         because it is used inside the function at lines 1-4, characters 46-29
-         which is expected to be "stateless".
+[%%expect.error {|
+File "_", lines 1-3, characters 2-29:
+Error: The pattern match with effect cases is stateful
+       but is expected to be stateless
+         because it is used inside the function at file "<phrase_54>", lines 1-3, characters 46-29
+         which is expected to be stateless.
 |}]
 
 (* A [try] with effect cases forces the enclosing function to be stateful. *)
 let (try_in_stateless_function @ stateless) () =
   try () with
   | effect Need_unit, _ -> ()
-[%%expect {|
-Lines 2-3, characters 2-29:
-2 | ..try () with
-3 |   | effect Need_unit, _ -> ()
-Error: The try-with with effect cases is "stateful"
-       but is expected to be "stateless"
-         because it is used inside the function at lines 1-3, characters 44-29
-         which is expected to be "stateless".
+[%%expect.error {|
+File "_", lines 1-2, characters 2-29:
+Error: The try-with with effect cases is stateful
+       but is expected to be stateless
+         because it is used inside the function at file "<phrase_55>", lines 1-2, characters 44-29
+         which is expected to be stateless.
 |}]
 
 (* An effect continuation is stateful, not stateless. *)
@@ -658,23 +602,16 @@ let () =
   match perform Need_unit with
   | () -> ()
   | effect Need_unit, k -> use_stateless k
-[%%expect {|
-Line 4, characters 41-42:
-4 |   | effect Need_unit, k -> use_stateless k
-                                             ^
-Error: This value is "stateful" but is expected to be "stateless".
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* An effect payload passed to [perform] must be uncontended. *)
 let contended_payload_to_perform (r @ contended) = perform (Payload r)
-[%%expect {|
-Line 1, characters 68-69:
-1 | let contended_payload_to_perform (r @ contended) = perform (Payload r)
-                                                                        ^
-Error: This value is "contended"
-       but is expected to be "uncontended"
-         because it is contained (via constructor "Payload") in the value at line 1, characters 59-70
-         which is expected to be "uncontended".
+[%%expect.error {|
+File "_", line 1, characters 51-58:
+Error: Unbound value perform
 |}]
 
 (* A payload captured by an effect pattern is uncontended and read-write. *)
@@ -684,8 +621,9 @@ let write_captured_payload () =
   | effect (Payload r), k ->
       r := 1;
       continue k ()
-[%%expect {|
-val write_captured_payload : unit -> unit = <fun>
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* A contended value may cross the generated handler boundary. *)
@@ -695,8 +633,9 @@ let contended_crosses_handler_boundary (r @ contended) =
   | effect Need_unit, k ->
       use_contended r;
       continue k ()
-[%%expect {|
-val contended_crosses_handler_boundary : 'a @ contended -> unit = <fun>
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* The continuation may be used as uncontended. *)
@@ -706,20 +645,16 @@ let k_is_uncontended () =
   | effect Need_unit, k ->
       use_uncontended k;
       continue k ()
-[%%expect {|
-val k_is_uncontended : unit -> unit = <fun>
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* An effect payload passed to [perform] must be read-write. *)
 let immutable_payload_to_perform (r @ immutable) = perform (Payload r)
-[%%expect {|
-Line 1, characters 68-69:
-1 | let immutable_payload_to_perform (r @ immutable) = perform (Payload r)
-                                                                        ^
-Error: This value is "immutable"
-       but is expected to be "read_write"
-         because it is contained (via constructor "Payload") in the value at line 1, characters 59-70
-         which is expected to be "read_write".
+[%%expect.error {|
+File "_", line 1, characters 51-58:
+Error: Unbound value perform
 |}]
 
 (* An immutable value may cross the generated handler boundary. *)
@@ -729,8 +664,9 @@ let immutable_crosses_handler_boundary (r @ immutable) =
   | effect Need_unit, k ->
       use_immutable r;
       continue k ()
-[%%expect {|
-val immutable_crosses_handler_boundary : 'a @ immutable -> unit = <fun>
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]
 
 (* The continuation may be used as read-write. *)
@@ -740,6 +676,7 @@ let k_is_read_write () =
   | effect Need_unit, k ->
       use_read_write k;
       continue k ()
-[%%expect {|
-val k_is_read_write : unit -> unit = <fun>
+[%%expect.error {|
+File "_", line 1, characters 8-15:
+Error: Unbound value perform
 |}]

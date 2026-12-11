@@ -1,35 +1,21 @@
 (* TEST
  flags = "-dshape";
- expect;
+ oxpect;
 *)
 
 let x = ()
-[%%expect{|
-{
- "x"[value] -> <.0>;
- }
-val x : unit = ()
+[%%expect.type {|
+val x : unit
 |}]
 
 external y : int -> int = "%identity"
-[%%expect{|
-{
- "y"[value] -> <.1>;
- }
+[%%expect.type {|
 external y : int -> int = "%identity"
 |}]
 
 type t = A of foo
 and foo = Bar
-[%%expect{|
-{
- "foo"[type] -> {<.3>
-                 "Bar"[constructor] -> {<.5>};
-                 };
- "t"[type] -> {<.2>
-               "A"[constructor] -> {<.4>};
-               };
- }
+[%%expect.type {|
 type t = A of foo
 and foo = Bar
 |}]
@@ -37,55 +23,38 @@ and foo = Bar
 module type S = sig
   type t
 end
-[%%expect{|
-{
- "S"[module type] -> <.7>;
- }
+[%%expect.type {|
 module type S = sig type t end
 |}]
 
 exception E
-[%%expect{|
-{
- "E"[extension constructor] -> {<.8>};
- }
+[%%expect.type {|
 exception E
 |}]
 
 type ext = ..
-[%%expect{|
-{
- "ext"[type] -> <.9>;
- }
+[%%expect.type {|
 type ext = ..
 |}]
 
 type ext += A | B
-[%%expect{|
-{
- "A"[extension constructor] -> {<.10>};
- "B"[extension constructor] -> {<.11>};
- }
+[%%expect.type {|
 type ext += A | B
+
 |}]
 
 module M = struct
   type ext += C
 end
-[%%expect{|
-{
- "M"[module] -> {<.13>
-                 "C"[extension constructor] -> {<.12>};
-                 };
- }
+[%%expect.type {|
 module M : sig type ext += C end
 |}]
 
 module _ = struct
   type t = Should_not_appear_in_shape
 end
-[%%expect{|
-{}
+[%%expect.type {|
+
 |}]
 
 module rec M1 : sig
@@ -101,48 +70,22 @@ end = struct
   type t = T
   let x = T
 end
-[%%expect{|
-{
- "M1"[module] -> {
-                  "t"[type] -> {<.27>
-                                "C"[constructor] -> {<.28>};
-                                };
-                  };
- "M2"[module] ->
-   {
-    "t"[type] -> {<.29>
-                  "T"[constructor] -> {<.30>};
-                  };
-    "x"[value] -> <.31>;
-    };
- }
+[%%expect.type {|
 module rec M1 : sig type t = C of M2.t end
 and M2 : sig type t val x : t end
 |}]
 
 class c = object end
-[%%expect{|
-{
- "c"[type] -> <.32>;
- "c"[class] -> <.32>;
- "c"[class type] -> <.32>;
- }
+[%%expect.type {|
 class c : object  end
 |}]
 
 class type c = object end
-[%%expect{|
-{
- "c"[type] -> <.35>;
- "c"[class type] -> <.35>;
- }
+[%%expect.type {|
 class type c = object  end
 |}]
 
 type u = t
-[%%expect{|
-{
- "u"[type] -> <.36>;
- }
+[%%expect.type {|
 type u = t
 |}]

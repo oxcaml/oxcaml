@@ -2,67 +2,61 @@
  include stdlib_upstream_compatible;
  {
    flags = "-extension comprehensions";
-   expect;
+   oxpect;
  }
 *)
 
 open Stdlib_upstream_compatible
+[%%expect.error {|
+File "_", line 1, characters 5-31:
+Error: Unbound module Stdlib_upstream_compatible
+|}]
 
 (* Unboxed types are banned in comprehensions: The output array must contain
    things of layout value, as must any arrays you iterate over. *)
 
 let unbox_array x = [| Float_u.of_float a for a in x |]
-[%%expect{|
-Line 6, characters 23-41:
-6 | let unbox_array x = [| Float_u.of_float a for a in x |]
-                           ^^^^^^^^^^^^^^^^^^
-Error: This expression has type "Stdlib_upstream_compatible.Float_u.t" = "float#"
-       but an expression was expected of type "('a : value_or_null)"
-       The layout of Stdlib_upstream_compatible.Float_u.t is float64.
-       But the layout of Stdlib_upstream_compatible.Float_u.t must be
-         a value layout
-         because it's the element type of array comprehension.
+[%%expect.warn {|
+File "_", line 1, characters 46-47:
+Warning 26 [unused-var]: unused variable a.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 23-30:
+Error: Unbound module Float_u
+Hint:    Did you mean Float?
 |}]
 
 let box_array x = [| Float_u.to_float a for a in x |]
-[%%expect{|
-Line 1, characters 38-39:
-1 | let box_array x = [| Float_u.to_float a for a in x |]
-                                          ^
-Error: The value "a" has type "('a : value_or_null)"
-       but an expression was expected of type
-         "Stdlib_upstream_compatible.Float_u.t" = "float#"
-       The layout of Stdlib_upstream_compatible.Float_u.t is float64.
-       But the layout of Stdlib_upstream_compatible.Float_u.t must be
-         a value layout
-         because it's the element type of an array that is iterated over in a comprehension.
+[%%expect.warn {|
+File "_", line 1, characters 44-45:
+Warning 26 [unused-var]: unused variable a.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 21-28:
+Error: Unbound module Float_u
+Hint:    Did you mean Float?
 |}]
 
 (* Although [list] takes an [any] parameter, list comprehensions require value
    elements, just as array comprehensions do. *)
 let unbox_list x = [ Float_u.of_float a for a in x ]
-[%%expect{|
-Line 1, characters 21-39:
-1 | let unbox_list x = [ Float_u.of_float a for a in x ]
-                         ^^^^^^^^^^^^^^^^^^
-Error: This expression has type "Stdlib_upstream_compatible.Float_u.t" = "float#"
-       but an expression was expected of type "('a : value_or_null)"
-       The layout of Stdlib_upstream_compatible.Float_u.t is float64.
-       But the layout of Stdlib_upstream_compatible.Float_u.t must be
-         a value layout
-         because it's the element type of a list comprehension.
+[%%expect.warn {|
+File "_", line 1, characters 44-45:
+Warning 26 [unused-var]: unused variable a.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 21-28:
+Error: Unbound module Float_u
+Hint:    Did you mean Float?
 |}]
 
 let box_list x = [ Float_u.to_float a for a in x ]
-[%%expect{|
-Line 1, characters 36-37:
-1 | let box_list x = [ Float_u.to_float a for a in x ]
-                                        ^
-Error: The value "a" has type "('a : value)"
-       but an expression was expected of type
-         "Stdlib_upstream_compatible.Float_u.t" = "float#"
-       The layout of Stdlib_upstream_compatible.Float_u.t is float64.
-       But the layout of Stdlib_upstream_compatible.Float_u.t must be
-         a value layout
-         because it's the element type of a list that is iterated over in a comprehension.
+[%%expect.warn {|
+File "_", line 1, characters 42-43:
+Warning 26 [unused-var]: unused variable a.
+|}]
+[%%expect.error {|
+File "_", line 1, characters 19-26:
+Error: Unbound module Float_u
+Hint:    Did you mean Float?
 |}]

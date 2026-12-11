@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 let id x = x
@@ -14,11 +14,8 @@ module Id = struct
 
   let (and+) = pair
 
-end;;
-[%%expect{|
-val id : 'a -> 'a = <fun>
-val apply : 'a -> ('a -> 'b) -> 'b = <fun>
-val pair : 'a -> 'b -> 'a * 'b = <fun>
+end
+[%%expect.type {|
 module Id :
   sig
     val ( let+ ) : 'a -> ('a -> 'b) -> 'b
@@ -32,18 +29,18 @@ let res =
     and+ y = 2
     and+ z = 3 in
     [x; y; z]
-  );;
-[%%expect{|
-val res : int list = [1; 2; 3]
+  )
+[%%expect.type {|
+val res : int list
 |}];;
 
 let res2 =
   Id.(
     let+ x = 1 in
     x + 2
-  );;
-[%%expect{|
-val res2 : int = 3
+  )
+[%%expect.type {|
+val res2 : int
 |}];;
 
 
@@ -68,8 +65,8 @@ module List = struct
 
   let ( and* ) = product
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module List :
   sig
     val map : 'a list -> ('a -> 'b) -> 'b list
@@ -86,9 +83,9 @@ let map =
   List.(
     let+ x = [1; 2; 3] in
     x + 1
-  );;
-[%%expect{|
-val map : int list = [2; 3; 4]
+  )
+[%%expect.type {|
+val map : int list
 |}];;
 
 let map_and =
@@ -96,9 +93,9 @@ let map_and =
     let+ x = [1; 2; 3]
     and+ y = [7; 8; 9] in
     x + y
-  );;
-[%%expect{|
-val map_and : int list = [8; 9; 10; 9; 10; 11; 10; 11; 12]
+  )
+[%%expect.type {|
+val map_and : int list
 |}];;
 
 let bind =
@@ -106,9 +103,9 @@ let bind =
     let* x = [1; 2; 3] in
     let* y = [7; 8; 9] in
     [x + y]
-  );;
-[%%expect{|
-val bind : int list = [8; 9; 10; 9; 10; 11; 10; 11; 12]
+  )
+[%%expect.type {|
+val bind : int list
 |}];;
 
 let bind_and =
@@ -116,9 +113,9 @@ let bind_and =
     let* x = [1; 2; 3]
     and* y = [7; 8; 9] in
     [x + y]
-  );;
-[%%expect{|
-val bind_and : int list = [8; 9; 10; 9; 10; 11; 10; 11; 12]
+  )
+[%%expect.type {|
+val bind_and : int list
 |}];;
 
 let bind_map =
@@ -126,14 +123,14 @@ let bind_map =
     let* x = [1; 2; 3] in
     let+ y = [7; 8; 9] in
     x + y
-  );;
-[%%expect{|
-val bind_map : int list = [8; 9; 10; 9; 10; 11; 10; 11; 12]
+  )
+[%%expect.type {|
+val bind_map : int list
 |}];;
 
 module Let_unbound = struct
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Let_unbound : sig end
 |}];;
 
@@ -141,18 +138,16 @@ let let_unbound =
   Let_unbound.(
     let+ x = 1 in
     x + y
-  );;
-[%%expect{|
-Line 3, characters 4-8:
-3 |     let+ x = 1 in
-        ^^^^
-Error: Unbound value "(let+)"
+  )
+[%%expect.error {|
+File "_", line 2, characters 4-8:
+Error: Unbound value (let+)
 |}];;
 
 module And_unbound = struct
   let (let+) = Id.(let+)
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module And_unbound : sig val ( let+ ) : 'a -> ('a -> 'b) -> 'b end
 |}];;
 
@@ -161,20 +156,18 @@ let and_unbound =
     let+ x = 1
     and+ y = 2 in
     x + y
-  );;
-[%%expect{|
-Line 4, characters 4-8:
-4 |     and+ y = 2 in
-        ^^^^
-Error: Unbound value "(and+)"
+  )
+[%%expect.error {|
+File "_", line 3, characters 4-8:
+Error: Unbound value (and+)
 |}];;
 
 module Ill_typed_1 = struct
 
   let (let+) = fun x f -> f (not x)
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Ill_typed_1 : sig val ( let+ ) : bool -> (bool -> 'a) -> 'a end
 |}];;
 
@@ -182,13 +175,11 @@ let ill_typed_1 =
   Ill_typed_1.(
     let+ x = 1 in
     x + y
-  );;
-[%%expect{|
-Line 3, characters 13-14:
-3 |     let+ x = 1 in
-                 ^
-Error: The constant "1" has type "int" but an expression was expected of type
-         "bool"
+  )
+[%%expect.error {|
+File "_", line 2, characters 13-14:
+Error: The constant 1 has type int but an expression was expected of type
+         bool
 |}];;
 
 module Ill_typed_2 = struct
@@ -196,8 +187,8 @@ module Ill_typed_2 = struct
   let (let+) = apply
   let (and+) = fun x y -> x +. y, x -. y
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Ill_typed_2 :
   sig
     val ( let+ ) : 'a -> ('a -> 'b) -> 'b
@@ -210,22 +201,20 @@ let ill_typed_2 =
     let+ x = 1
     and+ y = 2 in
     x + y
-  );;
-[%%expect{|
-Line 3, characters 13-14:
-3 |     let+ x = 1
-                 ^
-Error: The constant "1" has type "int" but an expression was expected of type
-         "float"
-Hint: Did you mean "1."?
+  )
+[%%expect.error {|
+File "_", line 2, characters 13-14:
+Error: The constant 1 has type int but an expression was expected of type
+         float
+Hint: Did you mean 1.?
 |}];;
 
 module Ill_typed_3 = struct
 
   let (let+) = 7
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Ill_typed_3 : sig val ( let+ ) : int end
 |}];;
 
@@ -233,13 +222,11 @@ let ill_typed_3 =
   Ill_typed_3.(
     let+ x = 1 in
     x + y
-  );;
-[%%expect{|
-Line 3, characters 4-8:
-3 |     let+ x = 1 in
-        ^^^^
-Error: The operator "let+" has type "int" but it was expected to have type
-         "'a -> ('b -> 'c) -> 'd"
+  )
+[%%expect.error {|
+File "_", line 2, characters 4-8:
+Error: The operator let+ has type int but it was expected to have type
+         'a -> ('b -> 'c) -> 'd
 |}];;
 
 module Ill_typed_4 = struct
@@ -247,8 +234,8 @@ module Ill_typed_4 = struct
   let (let+) = apply
   let (and+) = not
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Ill_typed_4 :
   sig val ( let+ ) : 'a -> ('a -> 'b) -> 'b val ( and+ ) : bool -> bool end
 |}];;
@@ -258,14 +245,12 @@ let ill_typed_4 =
     let+ x = 1
     and+ y = 2 in
     x + y
-  );;
-[%%expect{|
-Line 4, characters 4-8:
-4 |     and+ y = 2 in
-        ^^^^
-Error: The operator "and+" has type "bool -> bool"
-       but it was expected to have type "bool -> 'a -> 'b"
-       Type "bool" is not compatible with type "'a -> 'b"
+  )
+[%%expect.error {|
+File "_", line 3, characters 4-8:
+Error: The operator and+ has type bool -> bool
+       but it was expected to have type bool -> 'a -> 'b
+       Type bool is not compatible with type 'a -> 'b
 |}];;
 
 module Ill_typed_5 = struct
@@ -273,8 +258,8 @@ module Ill_typed_5 = struct
   let (let+) = (fun x f -> not x)
   let (and+) = pair
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Ill_typed_5 :
   sig
     val ( let+ ) : bool -> 'a -> bool
@@ -288,14 +273,11 @@ let ill_typed_5 =
     and+ y = 2
     and+ z = 3 in
     x + y + z
-  );;
-[%%expect{|
-Lines 3-5, characters 9-14:
-3 | .........x = 1
-4 |     and+ y = 2
-5 |     and+ z = 3...
-Error: These bindings have type "(int * int) * int"
-       but bindings were expected of type "bool"
+  )
+[%%expect.error {|
+File "_", lines 2-4, characters 9-14:
+Error: These bindings have type (int * int) * int
+       but bindings were expected of type bool
 |}];;
 
 module Ill_typed_6 = struct
@@ -303,8 +285,8 @@ module Ill_typed_6 = struct
   let (let+) = apply
   let (and+) = fun x y -> x + 1, y
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Ill_typed_6 :
   sig
     val ( let+ ) : 'a -> ('a -> 'b) -> 'b
@@ -318,13 +300,11 @@ let ill_typed_6 =
     and+ y = 2
     and+ z = 3 in
     x + y + z
-  );;
-[%%expect{|
-Lines 3-4, characters 9-14:
-3 | .........x = 1
-4 |     and+ y = 2
-Error: These bindings have type "int * int" but bindings were expected of type
-         "int"
+  )
+[%%expect.error {|
+File "_", lines 2-3, characters 9-14:
+Error: These bindings have type int * int but bindings were expected of type
+         int
 |}];;
 
 
@@ -333,8 +313,8 @@ module Ill_typed_7 = struct
   let (let+) f x = f (x + 1)
   let (and+) = pair
 
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Ill_typed_7 :
   sig
     val ( let+ ) : (int -> 'a) -> int -> 'a
@@ -347,14 +327,12 @@ let ill_typed_7 =
     let+ x = 1
     and+ y = 2 in
     x + y
-  );;
-[%%expect{|
-Line 3, characters 4-8:
-3 |     let+ x = 1
-        ^^^^
-Error: The operator "let+" has type "(int -> 'a) -> int -> 'a"
-       but it was expected to have type "(int -> 'a) -> ('b * 'c -> 'd) -> 'e"
-       Type "int" is not compatible with type "'b * 'c -> 'd"
+  )
+[%%expect.error {|
+File "_", line 2, characters 4-8:
+Error: The operator let+ has type (int -> 'a) -> int -> 'a
+       but it was expected to have type (int -> 'a) -> ('b * 'c -> 'd) -> 'e
+       Type int is not compatible with type 'b * 'c -> 'd
 |}];;
 
 module Indexed_monad = struct
@@ -416,8 +394,8 @@ module Indexed_monad = struct
   let ( let* ) = bind
   let ( and* ) = both
 
-end;;
-[%%expect {|
+end
+[%%expect.type {|
 module Indexed_monad :
   sig
     type opened = private Opened
@@ -456,17 +434,10 @@ let indexed_monad1 =
     and+ second = read
     and+ () = close in
     first ^ second
-  );;
-[%%expect{|
+  )
+[%%expect.type {|
 val indexed_monad1 :
-  (Indexed_monad.closed, Indexed_monad.closed, string) Indexed_monad.t =
-  Indexed_monad.Map
-   (Indexed_monad.Both
-     (Indexed_monad.Both
-       (Indexed_monad.Both (Indexed_monad.Open "foo", Indexed_monad.Read),
-       Indexed_monad.Read),
-     Indexed_monad.Close),
-   <fun>)
+  (Indexed_monad.closed, Indexed_monad.closed, string) Indexed_monad.t
 |}];;
 
 let indexed_monad2 =
@@ -476,11 +447,10 @@ let indexed_monad2 =
     let* second = read in
     let* () = close in
       return (first ^ second)
-  );;
-[%%expect{|
+  )
+[%%expect.type {|
 val indexed_monad2 :
-  (Indexed_monad.closed, Indexed_monad.closed, string) Indexed_monad.t =
-  Indexed_monad.Bind (Indexed_monad.Open "foo", <fun>)
+  (Indexed_monad.closed, Indexed_monad.closed, string) Indexed_monad.t
 |}];;
 
 let indexed_monad3 =
@@ -490,17 +460,15 @@ let indexed_monad3 =
     and+ second = read
     and+ () = close in
     first ^ second
-  );;
-[%%expect{|
-Line 4, characters 14-25:
-4 |     and+ () = open_ "foo"
-                  ^^^^^^^^^^^
+  )
+[%%expect.error {|
+File "_", line 3, characters 14-25:
 Error: This expression has type
-         "(Indexed_monad.closed, Indexed_monad.opened, unit) Indexed_monad.t"
+         (Indexed_monad.closed, Indexed_monad.opened, unit) Indexed_monad.t
        but an expression was expected of type
-         "(Indexed_monad.opened, 'a, 'b) Indexed_monad.t"
-       Type "Indexed_monad.closed" is not compatible with type
-         "Indexed_monad.opened"
+         (Indexed_monad.opened, 'a, 'b) Indexed_monad.t
+       Type Indexed_monad.closed is not compatible with type
+         Indexed_monad.opened
 |}];;
 
 let indexed_monad4 =
@@ -510,17 +478,15 @@ let indexed_monad4 =
     let* () = close in
     let* second = read in
       return (first ^ second)
-  );;
-[%%expect{|
-Lines 6-7, characters 4-29:
-6 | ....let* second = read in
-7 |       return (first ^ second)
+  )
+[%%expect.error {|
+File "_", lines 5-6, characters 4-29:
 Error: This expression has type
-         "(Indexed_monad.opened, Indexed_monad.opened, string) Indexed_monad.t"
+         (Indexed_monad.opened, Indexed_monad.opened, string) Indexed_monad.t
        but an expression was expected of type
-         "(Indexed_monad.closed, 'a, 'b) Indexed_monad.t"
-       Type "Indexed_monad.opened" is not compatible with type
-         "Indexed_monad.closed"
+         (Indexed_monad.closed, 'a, 'b) Indexed_monad.t
+       Type Indexed_monad.opened is not compatible with type
+         Indexed_monad.closed
 |}];;
 
 (* Test principality using constructor disambiguation *)
@@ -531,9 +497,8 @@ end
 
 module Let_principal = struct
   let ( let+ ) (x : A.t) f = f x
-end;;
-[%%expect{|
-module A : sig type t = A end
+end
+[%%expect.type {|
 module Let_principal : sig val ( let+ ) : A.t -> (A.t -> 'a) -> 'a end
 |}];;
 
@@ -541,17 +506,17 @@ let let_principal =
   Let_principal.(
     let+ A = A in
     ()
-  );;
-[%%expect{|
-val let_principal : unit = ()
+  )
+[%%expect.type {|
+val let_principal : unit
 |}];;
 
 
 module And_principal = struct
   let ( let+ ) = apply
   let ( and+ ) (x : A.t) y = x, y
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module And_principal :
   sig
     val ( let+ ) : 'a -> ('a -> 'b) -> 'b
@@ -564,15 +529,15 @@ let and_principal =
     let+ _ = A
     and+ () = () in
     ()
-  );;
-[%%expect{|
-val and_principal : unit = ()
+  )
+[%%expect.type {|
+val and_principal : unit
 |}];;
 
 module Let_not_principal = struct
   let ( let+ ) = apply
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Let_not_principal : sig val ( let+ ) : 'a -> ('a -> 'b) -> 'b end
 |}];;
 
@@ -580,24 +545,16 @@ let let_not_principal =
   Let_not_principal.(
     let+ A = A.A in
     ()
-  );;
-[%%expect{|
-val let_not_principal : unit = ()
-|}, Principal{|
-Line 3, characters 9-10:
-3 |     let+ A = A.A in
-             ^
-Warning 18 [not-principal]: this type-based constructor disambiguation is not
-  principal.
-
-val let_not_principal : unit = ()
+  )
+[%%expect.type {|
+val let_not_principal : unit
 |}];;
 
 module And_not_principal = struct
   let ( let+ ) = apply
   let ( and+ ) x y = if true then x,y else y,x
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module And_not_principal :
   sig
     val ( let+ ) : 'a -> ('a -> 'b) -> 'b
@@ -611,23 +568,15 @@ let and_not_principal =
       let+ A.A = x
       and+ A = y in
       ()
-  );;
-[%%expect{|
-val and_not_principal : A.t -> A.t -> unit = <fun>
-|}, Principal{|
-Line 5, characters 11-12:
-5 |       and+ A = y in
-               ^
-Warning 18 [not-principal]: this type-based constructor disambiguation is not
-  principal.
-
-val and_not_principal : A.t -> A.t -> unit = <fun>
+  )
+[%%expect.type {|
+val and_not_principal : A.t -> A.t -> unit
 |}];;
 
 module Let_not_propagated = struct
   let ( let+ ) = apply
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Let_not_propagated : sig val ( let+ ) : 'a -> ('a -> 'b) -> 'b end
 |}];;
 
@@ -635,12 +584,10 @@ let let_not_propagated : A.t =
   Let_not_propagated.(
     let+ x = 3 in
     A
-  );;
-[%%expect{|
-Line 4, characters 4-5:
-4 |     A
-        ^
-Error: Unbound constructor "A"
+  )
+[%%expect.error {|
+File "_", line 3, characters 4-5:
+Error: Unbound constructor A
 |}];;
 
 module Side_effects_ordering = struct
@@ -651,8 +598,8 @@ module Side_effects_ordering = struct
   let ( let+ ) x f = msg "Let operator"; f x
   let ( and+ ) a b = msg "First and operator"; a, b
   let ( and++ ) a b = msg "Second and operator"; a, b
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module Side_effects_ordering :
   sig
     val r : string list ref
@@ -670,11 +617,9 @@ let side_effects_ordering =
     and+ () = msg "Second argument"
     and++ () = msg "Third argument" in
     output ()
-  );;
-[%%expect{|
-val side_effects_ordering : string list =
-  ["First argument"; "Second argument"; "First and operator";
-   "Third argument"; "Second and operator"; "Let operator"]
+  )
+[%%expect.type {|
+val side_effects_ordering : string list
 |}];;
 
 module GADT_ordering = struct
@@ -683,8 +628,8 @@ module GADT_ordering = struct
     | Is_point : point is_point
   let (let+) = apply
   let (and+) = pair
-end;;
-[%%expect{|
+end
+[%%expect.type {|
 module GADT_ordering :
   sig
     type point = { x : int; y : int; }
@@ -700,9 +645,9 @@ let gadt_ordering =
       let+ Is_point : a is_point = is_point
       and+ { x; y } : a = a in
         x + y
-  );;
-[%%expect{|
-val gadt_ordering : 'a GADT_ordering.is_point -> 'a -> int = <fun>
+  )
+[%%expect.type {|
+val gadt_ordering : 'a GADT_ordering.is_point -> 'a -> int
 |}];;
 
 (* This example doesn't produce a good error location.  To fix this we need to handle the
@@ -715,23 +660,7 @@ let bad_location =
       let+ Is_point = is_point
       and+ { x; y } = a in
         x + y
-  );;
-[%%expect{|
-val bad_location : 'a GADT_ordering.is_point -> 'a -> int = <fun>
-|}, Principal{|
-Line 4, characters 11-19:
-4 |       let+ Is_point = is_point
-               ^^^^^^^^
-Warning 18 [not-principal]: typing this pattern requires considering
-  "GADT_ordering.point" and "a" as equal. But the knowledge of these types is not
-  principal.
-
-Line 5, characters 11-19:
-5 |       and+ { x; y } = a in
-               ^^^^^^^^
-Error: This pattern matches values of type "GADT_ordering.point"
-       but a pattern was expected which matches values of type
-         "a" = "GADT_ordering.point"
-       This instance of "GADT_ordering.point" is ambiguous:
-       it would escape the scope of its equation
+  )
+[%%expect.type {|
+val bad_location : 'a GADT_ordering.is_point -> 'a -> int
 |}];;

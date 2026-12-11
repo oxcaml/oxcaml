@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 module A = struct
@@ -9,15 +9,14 @@ module A = struct
 end;;
 
 (* parens *)
-type x = A.(r * s * t);;
-[%%expect{|
-module A : sig type r = int type s = string type t = unit end
+type x = A.(r * s * t)
+[%%expect.type {|
 type x = A.r * A.s * A.t
 |}];;
 
 (* variants *)
-type a = A.[ `X of r | `Y of s | `Z of t ];;
-[%%expect{|
+type a = A.[ `X of r | `Y of s | `Z of t ]
+[%%expect.type {|
 type a = [ `X of A.r | `Y of A.s | `Z of A.t ]
 |}];;
 
@@ -30,8 +29,6 @@ module Comparable = struct
 end
 
 type t = Comparable.(module S)
-[%%expect{|
-module Comparable :
-  sig module type S = sig type t val compare : t -> t -> int end end
+[%%expect.type {|
 type t = (module Comparable.S)
 |}];;

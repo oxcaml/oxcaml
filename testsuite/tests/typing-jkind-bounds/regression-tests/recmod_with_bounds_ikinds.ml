@@ -1,5 +1,5 @@
 (* TEST
- expect;
+ oxpect;
 *)
 
 (* Regression test: an abstract type with a [with]-bounded kind in a recursive
@@ -17,8 +17,7 @@ and T2 : sig
   type t = { x : int T1.t require_value }
 end =
   T2
-[%%expect{|
-type 'a require_value
+[%%expect.type {|
 module rec T1 : sig type 'a t : value mod portable with 'a end
 and T2 : sig type t = { x : int T1.t require_value; } end
 |}]
@@ -34,7 +33,7 @@ and T2 : sig
   type t = { x : int T1.t require_value }
 end =
   T2
-[%%expect{|
+[%%expect.type {|
 module rec T1 : sig type 'a t : immutable_data with 'a end
 and T2 : sig type t = { x : int T1.t require_value; } end
 |}]
@@ -49,10 +48,8 @@ and T2 : sig
   type t : value mod portable = { x : int T1.t }
 end =
   T2
-[%%expect{|
-Line 7, characters 2-48:
-7 |   type t : value mod portable = { x : int T1.t }
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[%%expect.error {|
+File "_", line 6, characters 2-48:
 Error: This type definition does not satisfy its kind annotation
          value mod portable,
        because T1.t is not mod portable.

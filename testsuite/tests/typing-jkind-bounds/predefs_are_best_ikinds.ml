@@ -1,9 +1,9 @@
 (* TEST
-   expect;
+   oxpect;
 *)
 
 type t : immediate with string
-[%%expect {|
+[%%expect.type {|
 type t : immutable_data non_pointer
 |}]
 
@@ -12,19 +12,18 @@ module M : sig
 end = struct
   type t = string
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type t : immutable_data end
 |}]
 
 type q : value
 type t : immediate with q
-[%%expect{|
-type q
+[%%expect.type {|
 type t : immediate with q
 |}]
 
 type t : immediate with int
-[%%expect{|
+[%%expect.type {|
 type t : immediate
 |}]
 
@@ -33,6 +32,6 @@ module M : sig
 end = struct
   type t = int list
 end
-[%%expect {|
+[%%expect.type {|
 module M : sig type t : immutable_data end
 |}]
