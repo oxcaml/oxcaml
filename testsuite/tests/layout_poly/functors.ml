@@ -455,7 +455,9 @@ Line 8, characters 2-6:
 8 |   M.id 1
       ^^^^
 Error: The value "M.id" is "dynamic"
-       but is expected to be "static"
+         because it is the value "id" in the structure at line 8, characters 2-3
+         which is "dynamic".
+       However, the value "M.id" highlighted is expected to be "static"
          because it is layout-polymorphic and being instantiated here.
 |}]
 

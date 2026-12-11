@@ -345,7 +345,9 @@ end
 Line 7, characters 28-31:
 7 |     let _ = uncontended_use M.x
                                 ^^^
-Error: This value is "contended" but is expected to be "uncontended".
+Error: This value is "contended"
+         because it is the value "x" (with some modality) in the structure at line 7, characters 28-29.
+       However, the highlighted expression is expected to be "uncontended".
 |}]
 
 module Inclusion_weakens_comonadic = struct
@@ -374,7 +376,10 @@ end
 Line 7, characters 23-26:
 7 |   let _ = portable_use M.x
                            ^^^
-Error: This value is "nonportable" but is expected to be "portable".
+Error: This value is "nonportable"
+         because it is the value "x" in the structure at line 7, characters 23-24
+         which is "nonportable".
+       However, the highlighted expression is expected to be "portable".
 |}]
 
 module Inclusion_match = struct
@@ -522,7 +527,10 @@ module M' = M
 Line 2, characters 22-31:
 2 | let () = portable_use M'.length
                           ^^^^^^^^^
-Error: This value is "nonportable" but is expected to be "portable".
+Error: This value is "nonportable"
+         because it is the value "length" in the structure at line 2, characters 22-24
+         which is "nonportable".
+       However, the highlighted expression is expected to be "portable".
 |}]
 
 (* The example below demonstrates the need to zap modalities from [with module]

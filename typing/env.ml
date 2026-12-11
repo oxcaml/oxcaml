@@ -1144,7 +1144,7 @@ module Normalize_mode = struct
       (** Normalize a mode; do nothing if already normalized.
           Use the other two instead whenever possible *)
 
-  let modality t modality mode =
+  let modality ?is_contained_by t modality mode =
     let normalized = Mode.Modality.is_undefined modality in
     match t, normalized with
     | Normalize, true -> modality, mode
@@ -1153,17 +1153,19 @@ module Normalize_mode = struct
     | Assert_normalized, true -> modality, mode
     | (Normalize | Normalize_exn), false ->
         Mode.Modality.undefined,
-        Mode.Modality.apply_left
-          modality mode
+        Mode.Modality.apply_left ?is_contained_by modality mode
     | Assert_normalized, false ->
         Misc.fatal_error "mode is not already normalized but expected otherwise"
 
-  let vd t (vd : Subst.Lazy.value_description) mode =
-    let val_modalities, mode = modality t vd.val_modalities mode in
+  let vd ?is_contained_by t (vd : Subst.Lazy.value_description) mode =
+    let val_modalities, mode =
+      modality ?is_contained_by t vd.val_modalities mode
+    in
     let vd = {vd with val_modalities} in
     vd, mode
 
-  let vda norm vda = vd norm vda.vda_description vda.vda_mode
+  let vda ?is_contained_by norm vda =
+    vd ?is_contained_by norm vda.vda_description vda.vda_mode
 
   let md t (md : Subst.Lazy.module_declaration) mode =
     let md_modalities, mode = modality t md.md_modalities mode in
@@ -2639,6 +2641,8 @@ let rec components_of_module_maker
             in
             c.comp_constrs <- add_to_tbl (Ident.name id) cda c.comp_constrs
         | Sig_module(id, pres, md, _, _, ment) ->
+            (* CR-soon zqian: pass [is_contained_by], which requires the
+               location of the module at [cm_path]. *)
             let md, mode = Normalize_mode.md Normalize_exn md cm_mode in
             let md' =
               (* The prefixed items get the same scope as [cm_path], which is
@@ -3004,6 +3008,8 @@ and store_module ?(update_summary=true) ~full_env ~ment ~check
     (fun f -> check_usage loc id md.md_uid f !module_declarations) check;
   Builtin_attributes.mark_alerts_used md.md_attributes;
   let alerts = Builtin_attributes.alerts_of_attrs md.md_attributes in
+  (* CR-soon zqian: pass [is_contained_by], which requires the location of the
+     containing structure. *)
   let md, mode = Normalize_mode.md Normalize md mode in
   let comps =
     components_of_module ~alerts ~uid:md.md_uid
@@ -4129,7 +4135,10 @@ let lookup_ident_value ~errors ~use ~loc name env =
       check_cross_quotation ~errors ~loc_use:loc
         ~loc_def:vda.vda_description.val_loc env path (Lident name) stage_locks;
       use_value ~use ~loc path vda;
-      path, locks, vda
+      (* CR-soon zqian: pass [is_contained_by] if the value comes from an
+         [open] or [include], which requires the location of that module. *)
+      let vd, mode = Normalize_mode.vda Normalize vda in
+      path, locks, vd, mode
   | Ok (_, _, Val_unbound reason) ->
       report_value_unbound ~errors ~loc env reason (Lident name)
   | Error _ ->
@@ -4399,7 +4408,12 @@ let lookup_dot_value ~errors ~use ~loc l s env =
   | vda ->
       let path = Pdot(path, s.txt) in
       use_value ~use ~loc path vda;
-      (path, locks, vda)
+      let is_contained_by : Mode.Hint.is_contained_by =
+        { containing = Structure ((Value, s.txt), Modality);
+          container = (l.loc, Structure) }
+      in
+      let vd, mode = Normalize_mode.vda ~is_contained_by Normalize vda in
+      (path, locks, vd, mode)
   | exception Not_found ->
       may_lookup_error errors loc env (Unbound_value (Ldot(l, s), No_hint))
 
@@ -4758,13 +4772,12 @@ let lookup_module_instance_path ~errors ~use ~loc ~load name env =
 
 let lookup_value_lazy ~errors ~use ~loc lid env =
   check_value_name (Longident.last lid) loc;
-  let path, locks, vda =
+  let path, locks, vd, mode =
     match lid with
     | Lident s -> lookup_ident_value ~errors ~use ~loc s env
     | Ldot(l, s) -> lookup_dot_value ~errors ~use ~loc l s env
     | Lapply _ -> assert false
   in
-  let vd, mode = Normalize_mode.vda Normalize vda in
   path, vd, (mode, locks)
 
 let lookup_value ~errors ~use ~loc lid env =

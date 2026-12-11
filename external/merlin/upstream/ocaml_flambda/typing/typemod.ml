@@ -244,14 +244,16 @@ let rebase_modalities_sg ~loc ~loc_md ~md_mode ~mode sg =
     | Sig_value (id, vd, vis) ->
         let val_modalities =
           vd.val_modalities
-          |> rebase_modalities ~loc ~loc_md (Value, id) ~md_mode ~mode
+          |> rebase_modalities ~loc ~loc_md (Value, Ident.name id) ~md_mode
+               ~mode
         in
         let vd = {vd with val_modalities} in
         Sig_value (id, vd, vis)
     | Sig_module (id, pres, md, rec_, vis, ment) ->
         let md_modalities =
           md.md_modalities
-          |> rebase_modalities ~loc ~loc_md (Module, id) ~md_mode ~mode
+          |> rebase_modalities ~loc ~loc_md (Module, Ident.name id) ~md_mode
+               ~mode
         in
         let md = {md with md_modalities} in
         Sig_module (id, pres, md, rec_, vis, ment)
@@ -4119,7 +4121,8 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
               let vd = Subst.Lazy.force_value_description vd in
               let pp : Hint.pinpoint = (first_loc, Expression) in
               let modalities =
-                infer_modalities pp ~loc_md (Value, id) ~md_mode ~mode
+                infer_modalities pp ~loc_md (Value, Ident.name id) ~md_mode
+                  ~mode
               in
               let vd =
                 { vd with
@@ -4146,7 +4149,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
         assert (desc.val_val.val_modalities |> Modality.is_undefined);
         let pp : Mode.Hint.pinpoint = (desc.val_loc, Expression) in
         let val_modalities =
-          infer_modalities pp ~loc_md (Value, desc.val_id) ~md_mode
+          infer_modalities pp ~loc_md (Value, Ident.name desc.val_id) ~md_mode
             ~mode:(With_regionality.of_const mode)
         in
         let val_val = {desc.val_val with val_modalities} in
@@ -4247,7 +4250,8 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             Signature_names.check_module names pmb_loc id;
             let pp : Mode.Hint.pinpoint = (modl.mod_loc, Module) in
             let md_modalities =
-              infer_modalities pp ~loc_md (Module, id) ~md_mode ~mode
+              infer_modalities pp ~loc_md (Module, Ident.name id) ~md_mode
+                ~mode
             in
             Some id, e,
             [Sig_module(id, pres,
@@ -4354,7 +4358,8 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             let mode = mode_without_locks_exn mb.mb_expr.mod_mode in
             let pp : Mode.Hint.pinpoint = (mb.mb_expr.mod_loc, Module) in
             let md_modalities =
-              infer_modalities pp ~loc_md (Module, id) ~md_mode ~mode
+              infer_modalities pp ~loc_md (Module, Ident.name id) ~md_mode
+                ~mode
             in
             Sig_module(id, Mp_present, {
                 md_type=mb.mb_expr.mod_type;
@@ -4392,7 +4397,7 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
               cls.cls_id, cls.cls_decl.cty_loc
         in
         let mode =
-          apply_is_contained_by ~loc_md (Class, first_id)
+          apply_is_contained_by ~loc_md (Class, Ident.name first_id)
             ~modalities:Types.class_modality md_mode
         in
         With_regionality.submode_err (first_loc, Class) Types.class_mode mode;
