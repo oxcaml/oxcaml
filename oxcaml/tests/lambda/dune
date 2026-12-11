@@ -1,3 +1,10 @@
 (tests
  (names primitive_result_layout_test)
+ (modules primitive_result_layout_test)
  (libraries ocamlfrontend))
+
+(tests
+ (names value_kind_test)
+ (modules value_kind_test)
+ (modes native)
+ (libraries ocamlfrontend flambda2_kinds))

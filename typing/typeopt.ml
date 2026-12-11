@@ -565,8 +565,8 @@ let scannable_class_of_scannable_jkind env jkind =
 
    If we're missing the cmi for [M], we can't verify the invariant that
    [value_kind] is only called on values.  However, we still know the pair
-   itself is a value, so a sound thing to do is fall back and return [Pgenval]
-   for [t].
+   itself is a value, so a sound thing to do is fall back and return
+   [any_non_null_value] for [t].
 
    On the other hand, if we're asked to compute the value kind for [M.t]
    directly and are missing the cmi for [M], we really do need to issue an error.
@@ -581,9 +581,9 @@ let scannable_class_of_scannable_jkind env jkind =
    missing cmi, or any other non-value layout, it fails loudly.
 
    In places where we're computing value_kinds for a bunch of subcomponents of a
-   type, we catch [Missing_cmi_fallback] and just return [Pgenval] for the outer
-   type.  If it escapes unhandled from value-kind, we catch it and issue the
-   loud error.
+   type, we catch [Missing_cmi_fallback] and just return a kind with no known
+   shape for the outer type.  If it escapes unhandled from value-kind, we catch
+   it and issue the loud error.
 
    We used to believe we would eventually drop the layout check from
    [value_kind], because we thought it was just a sanity check.  This is wrong.
@@ -607,9 +607,11 @@ let scannable_class_of_scannable_jkind env jkind =
 *)
 exception Missing_cmi_fallback
 
-let non_nullable raw_kind = { raw_kind; nullable = Non_nullable }
+let non_nullable shape = block_value_kind shape
 
-let nullable raw_kind = { raw_kind; nullable = Nullable }
+let int_value = value_kind_of_scannable_class tagged_int_class
+
+let any_non_null_value = value_kind_of_scannable_class any_non_null_value_class
 
 (* [cls] without null, if [ty] is never null. *)
 let remove_null_if_non_null env ty cls =
@@ -638,7 +640,7 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
     || num_nodes_visited >= 30
   in
   match scrape_ty env ty with
-  | None -> num_nodes_visited, non_nullable Pgenval
+  | None -> num_nodes_visited, any_non_null_value
   | Some scty ->
   begin
     (* CR layouts: We want to avoid correcting levels twice, and scrape_ty will
@@ -674,13 +676,13 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
   end;
   match get_desc scty with
   | Tconstr(p, _, _) when Path.same p Predef.path_int ->
-    num_nodes_visited, non_nullable Pintval
+    num_nodes_visited, int_value
   | Tconstr(p, _, _) when Path.same p Predef.path_char ->
-    num_nodes_visited, non_nullable Pintval
+    num_nodes_visited, int_value
   | Tconstr(p, _, _) when Path.same p Predef.path_int8 ->
-    num_nodes_visited, non_nullable Pintval
+    num_nodes_visited, int_value
   | Tconstr(p, _, _) when Path.same p Predef.path_int16 ->
-    num_nodes_visited, non_nullable Pintval
+    num_nodes_visited, int_value
   | Tconstr(p, _, _) when Path.same p Predef.path_floatarray ->
     num_nodes_visited, non_nullable (Parrayval Pfloatarray)
   | Tconstr(p, _, _) when Path.same p Predef.path_float ->
@@ -743,16 +745,17 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
     (* We don't eagerly check for representability here (e.g. we allow abstract
        kinds), and instead fall back when we don't know. Any functions that
        create/access/etc array elements instead enforce representability. *)
-    let raw_kind =
+    let kind =
       match get_representable_layout_opt env arg with
       | Some layout ->
         (* Representable elements that can't be stored in arrays (such as
            mixed products) are still rejected here. Such arrays can never be
            constructed, so this only rejects unusable code. *)
-        Parrayval (array_kind_of_representable_elt env loc arg layout)
-      | None -> Pgenval
+        non_nullable
+          (Parrayval (array_kind_of_representable_elt env loc arg layout))
+      | None -> any_non_null_value
     in
-    num_nodes_visited, non_nullable raw_kind
+    num_nodes_visited, kind
   | Tconstr(p, args, _) -> begin
       (* CR layouts v2.8: The uses of [decl.type_jkind] here are suspect:
          with with-kinds, [decl.type_jkind] will mention variables bound
@@ -770,28 +773,28 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
              (scannable_class_of_scannable_jkind env decl.type_jkind))
       else
         let visited = Numbers.Int.Set.add (get_id ty) visited in
-        (* Default of [Pgenval] is currently safe for the missing cmi fallback
-           in the case of @@unboxed variant and records, due to the precondition
-           of [value_kind]. Conservatively saying that types from missing
-           cmis might be nullable, which is possible in the case of @@unboxed
-           types. *)
+        (* Default of [generic_value] is currently safe for the missing cmi
+           fallback in the case of @@unboxed variant and records, due to the
+           precondition of [value_kind]. Conservatively saying that types from
+           missing cmis might be nullable, which is possible in the case of
+           @@unboxed types. *)
         match decl.type_kind with
         | Type_variant (cstrs, rep, _) ->
           fallback_if_missing_cmi
-            ~default:(num_nodes_visited, nullable Pgenval)
+            ~default:(num_nodes_visited, generic_value)
             (fun () -> value_kind_variant env ~loc ~visited ~depth
                          ~num_nodes_visited ~params:decl.type_params ~args
                          cstrs rep)
         | Type_record (labels, rep, _) ->
           let depth = depth + 1 in
           fallback_if_missing_cmi
-            ~default:(num_nodes_visited, nullable Pgenval)
+            ~default:(num_nodes_visited, generic_value)
             (fun () -> value_kind_record env ~loc ~visited ~depth
                          ~num_nodes_visited ~params:decl.type_params ~args
                          labels rep)
         | Type_record_unboxed_product
             (_, Record_unboxed_product_undetermined, _) ->
-          num_nodes_visited, nullable Pgenval
+          num_nodes_visited, generic_value
         | Type_record_unboxed_product
             (_, Record_unboxed_product_variable _, _) ->
           Misc.fatal_error
@@ -800,7 +803,7 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
                                        Record_unboxed_product, _) ->
           let depth = depth + 1 in
           fallback_if_missing_cmi
-            ~default:(num_nodes_visited, nullable Pgenval)
+            ~default:(num_nodes_visited, generic_value)
             (fun () ->
                value_kind env ~loc ~visited ~depth ~num_nodes_visited ld_type)
         | Type_record_unboxed_product (([] | _::_::_),
@@ -813,14 +816,14 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
           value_kind_of_scannable_class
             (remove_null_if_non_null env scty
                (scannable_class_of_scannable_jkind env decl.type_jkind))
-        | Type_open -> num_nodes_visited, non_nullable Pgenval
+        | Type_open -> num_nodes_visited, any_non_null_value
     end
   | Ttuple labeled_fields ->
     if cannot_proceed () then
-      num_nodes_visited, non_nullable Pgenval
+      num_nodes_visited, any_non_null_value
     else
       fallback_if_missing_cmi
-        ~default:(num_nodes_visited, non_nullable Pgenval) (fun () ->
+        ~default:(num_nodes_visited, any_non_null_value) (fun () ->
         let visited = Numbers.Int.Set.add (get_id ty) visited in
         let depth = depth + 1 in
         value_kind_tuple env ~loc ~visited ~depth ~num_nodes_visited
@@ -828,8 +831,8 @@ let rec value_kind env ~loc ~visited ~depth ~num_nodes_visited (ty : type_expr)
   | Tvariant row ->
     num_nodes_visited,
     if Btype.tvariant_not_immediate row
-    then non_nullable Pgenval
-    else non_nullable Pintval
+    then any_non_null_value
+    else int_value
   | Tvar { jkind; _ } | Tunivar { jkind; _ } | Tof_kind jkind ->
     num_nodes_visited,
     value_kind_of_scannable_class
@@ -1042,9 +1045,8 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
         in
         (is_mutable, num_nodes_visited), fields
     in
-    let num_nodes_visited, raw_kind =
     if Array.for_all Types.cstr_layout_is_constant cstr_layouts then
-      (num_nodes_visited, Pintval)
+      (num_nodes_visited, int_value)
     else
       let _idx, result =
         List.fold_left
@@ -1091,16 +1093,14 @@ and value_kind_variant env ~loc ~visited ~depth ~num_nodes_visited
           cstrs
       in
       begin match result with
-      | None -> (num_nodes_visited, Pgenval)
+      | None -> (num_nodes_visited, any_non_null_value)
       | Some (num_nodes_visited, _, consts, _, non_consts) ->
         match non_consts with
         | [] ->
           Misc.fatal_error "Typeopt.value_kind_variant: became all-constant"
         | _::_ ->
-          (num_nodes_visited, Pvariant { consts; non_consts })
+          (num_nodes_visited, variant_value_kind ~consts ~non_consts)
       end
-    in
-    num_nodes_visited, non_nullable raw_kind
 
 and value_kind_record env ~loc ~visited ~depth ~num_nodes_visited
       ~params ~args (labels : Types.label_declaration list)
@@ -1110,7 +1110,7 @@ and value_kind_record env ~loc ~visited ~depth ~num_nodes_visited
       labels
   in
   if is_mutable then
-    num_nodes_visited, non_nullable Pgenval
+    num_nodes_visited, any_non_null_value
   else
     value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
       ~params ~args labels rep
@@ -1140,7 +1140,7 @@ and value_kind_immutable_record env ~loc ~visited ~depth ~num_nodes_visited
     with
     | exception Ctype.Cannot_apply ->
         (* Reachable if a cmi is missing *)
-        num_nodes_visited, non_nullable Pgenval
+        num_nodes_visited, any_non_null_value
     | labels ->
         let types = List.map (fun label -> label.Types.ld_type) labels in
         match Typedecl.compute_block_shape env types with

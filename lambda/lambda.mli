@@ -811,6 +811,9 @@ val any_value_class : Scannable.Class.t
 (** Any value other than null. *)
 val any_non_null_value_class : Scannable.Class.t
 
+(** A tagged integer. *)
+val tagged_int_class : Scannable.Class.t
+
 (** A tagged integer or null. *)
 val tagged_int_or_null_class : Scannable.Class.t
 
@@ -819,6 +822,7 @@ val tagged_int_or_null_class : Scannable.Class.t
 val scannable_class_of_immediate_or_pointer :
   immediate_or_pointer -> Scannable.Class.t
 
+(** Any value, including null, with no known block shape. *)
 val generic_value : value_kind
 
 (** The smallest kind without a known block shape that has every value of the
@@ -829,6 +833,20 @@ val value_kind_of_scannable_class : Scannable.Class.t -> value_kind
 
 (** The class of the values of a kind, forgetting any block shape. *)
 val scannable_class_of_value_kind : value_kind -> Scannable.Class.t
+
+(** A block of the given shape, whether or not the GC manages it. The
+    argument must be the shape of a block: not [Pgenval], [Pintval],
+    [Pgcignorableval] or a [Pvariant] with constant constructors. This is not
+    checked. *)
+val block_value_kind : value_kind_non_null -> value_kind
+
+(** The values of a variant type with these constructors. The kind is never
+    null. The lists follow the rules of [Pvariant]: [non_consts] may be empty,
+    but not both lists. The conversion to Flambda 2 stops with a fatal error on
+    two empty lists. With [~consts:[]], this is the kind that
+    [block_value_kind (Pvariant { consts = []; non_consts })] gives. *)
+val variant_value_kind :
+  consts:int list -> non_consts:(int * constructor_shape) list -> value_kind
 
 (* This is the layout of ocaml values used as arguments to or returned from
    primitives for this [extern_repr].  So the legacy [Unboxed_float] - which is
@@ -1310,6 +1328,8 @@ val layout_unboxed_unit : layout
 val layout_void : layout
 val layout_int : layout
 val layout_array : array_kind -> layout
+(* Any value other than null. *)
+val layout_any_non_null_value : layout
 val layout_block : layout
 val layout_list : layout
 val layout_extensible_variant_constructor : layout
@@ -1332,15 +1352,15 @@ val layout_tupled_mask : layout
 val layout_unboxed_mask : layout
 val layout_unboxed_vector : unboxed_vector -> layout
 val layout_unboxed_tupled_vector : unboxed_vector -> layout
-(* A layout that is Pgenval because it is the arg of a polymorphic variant *)
+(* A layout that is generic because it is the arg of a polymorphic variant *)
 val layout_variant_arg : layout
 val layout_value_field : layout
 val layout_predef_value : layout
 val layout_lazy : layout
 val layout_lazy_contents : layout
-(* A layout that is Pgenval because we are missing layout polymorphism *)
+(* A layout that is generic because we are missing layout polymorphism *)
 val layout_any_value : layout
-(* A layout that is Pgenval because it is bound by a letrec *)
+(* A layout that is generic because it is bound by a letrec *)
 val layout_letrec : layout
 val layout_instance_var : layout
 val layout_method : layout
