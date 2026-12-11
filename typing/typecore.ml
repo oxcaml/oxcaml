@@ -6069,7 +6069,7 @@ let rec is_nonexpansive exp =
   | Texp_splice _
   | Texp_extension_constructor _ ->
     false
-  | Texp_exclave e -> is_nonexpansive e
+  | Texp_exclave e | Texp_safe (_, e) -> is_nonexpansive e
   (* The underlying mutation of exp1 can not be observed since we have the only reference
      to it. In fact, a completely valid model for Texp_overwrite would be to ignore exp1
      and just allocate a new cell for exp2: *)
@@ -6214,6 +6214,8 @@ let rec maybe_computation exp =
     maybe_computation exp
   | Texp_array (_, _, exps, _) ->
     List.exists maybe_computation exps
+  | Texp_safe (_, exp) ->
+    maybe_computation exp
   | Texp_hole _ ->
     false
   | Texp_quote exp ->
@@ -6455,6 +6457,7 @@ let rec type_approx env sexp ty_expected =
   | Pexp_ifthenelse (_,e,_) -> type_approx env e ty_expected
   | Pexp_sequence (_,e) -> type_approx env e ty_expected
   | Pexp_stack e -> type_approx env e ty_expected
+  | Pexp_safe (_, e) -> type_approx env e ty_expected
   | Pexp_constraint (e, Some sty, _) ->
       let ty_expected =
         type_approx_constraint env (Pconstraint sty) ty_expected ~loc
@@ -6684,7 +6687,7 @@ let check_partial_application ~statement exp =
             | Texp_let (_, _, e) | Texp_letmutable(_, e)
             | Texp_sequence (_, _, e) | Texp_open (_, e)
             | Texp_letexception (_, e) | Texp_letmodule (_, _, _, _, e)
-            | Texp_exclave e ->
+            | Texp_exclave e | Texp_safe (_, e) ->
                 check e
             | Texp_apply _ | Texp_send _ | Texp_new _ | Texp_letop _ ->
                 Location.prerr_warning exp_loc
@@ -9804,6 +9807,17 @@ and type_expect_
       end;
       let exp_extra = (Texp_stack, loc, []) :: exp.exp_extra in
       {exp with exp_extra}
+  | Pexp_safe (why, e) ->
+      let exp =
+        type_expect ~is_lpoly env expected_mode e ty_expected_explained
+      in
+      { exp_desc = Texp_safe (why, exp);
+        exp_loc = loc;
+        exp_extra = [];
+        exp_type = exp.exp_type;
+        exp_env = env;
+        exp_attributes = sexp.pexp_attributes;
+      }
   | Pexp_comprehension comp ->
       Language_extension.assert_enabled ~loc Comprehensions ();
       type_comprehension_expr

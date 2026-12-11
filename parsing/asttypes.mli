@@ -50,6 +50,8 @@ type override_flag = Override | Fresh
 
 type closed_flag = Closed | Open
 
+type why_safe = Assumed | Proven
+
 type label = string
 
 (** This is used only in the Parsetree. *)

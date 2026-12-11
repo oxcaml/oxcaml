@@ -625,8 +625,8 @@ let expression sub exp =
                         let modes = Typemode.untransl_mode modes in
                         [], modes
                       | Texp_poly _ | Texp_newtype _ | Texp_stack
-                      | Texp_inspected_type _ -> [], []
-                      | Texp_ghost_region | Texp_borrowed -> [], []
+                      | Texp_inspected_type _ | Texp_ghost_region
+                      | Texp_borrowed -> [], []
                     in
                     new_type_constraints @ ret_type_constraints,
                     new_mode_annotations @ ret_mode_annotations)
@@ -879,6 +879,7 @@ let expression sub exp =
         pexp_loc_stack = [];
         pexp_attributes = [];
       }, [Nolabel, sub.expr sub exp])
+    | Texp_safe (why, exp) -> Pexp_safe (why, sub.expr sub exp)
     | Texp_src_pos -> Pexp_extension ({ txt = "src_pos"; loc }, PStr [])
     | Texp_overwrite (exp1, exp2) ->
         Pexp_overwrite(sub.expr sub exp1, sub.expr sub exp2)

@@ -48,6 +48,8 @@ type override_flag = Override | Fresh
 
 type closed_flag = Closed | Open
 
+type why_safe = Assumed | Proven
+
 type label = string
 
 type arg_label =

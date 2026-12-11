@@ -3868,6 +3868,9 @@ and quote_expression_desc ~scopes ~transl stage e : Exp_desc.t =
     | Texp_hole _ ->
       fatal_errorf "Translquote [at %a]: Texp_hole" Location.print_loc
         (to_location loc)
+    | Texp_safe _ ->
+      fatal_errorf "Translquote [at %a]: Texp_safe" Location.print_loc
+        (to_location loc)
     | Texp_instvar _ | Texp_setinstvar _ | Texp_override _ ->
       fatal_errorf "Translquote [at %a]: OOP syntax" Location.print_loc
         (to_location loc)

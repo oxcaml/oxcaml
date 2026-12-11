@@ -57,6 +57,7 @@ let all_keywords =
     "and", AND, always;
     "as", AS, always;
     "assert", ASSERT, v1_6;
+    "assume_safe_", ASSUME_SAFE, oxcaml;
     "begin", BEGIN, always;
     "borrow_", BORROW, oxcaml;
     "class", CLASS, v1_0;
@@ -105,6 +106,7 @@ let all_keywords =
 (*  "parser", PARSER; *)
     "poly_", POLY, oxcaml;
     "private", PRIVATE, v1_0;
+    "proven_safe_", PROVEN_SAFE, oxcaml;
     "rec", REC, always;
     "repr_", REPR, oxcaml;
     "sig", SIG, always;

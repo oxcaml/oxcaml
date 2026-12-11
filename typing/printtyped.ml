@@ -928,6 +928,9 @@ and expression i ppf x =
   | Texp_exclave (e) ->
       line i ppf "Texp_exclave";
       expression i ppf e;
+  | Texp_safe (why, e) ->
+      line i ppf "Texp_safe %a\n" Printast.why_safe why;
+      expression i ppf e;
   | Texp_src_pos ->
       line i ppf "Texp_src_pos"
   | Texp_overwrite (e1, e2) ->

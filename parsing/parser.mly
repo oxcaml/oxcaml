@@ -1000,6 +1000,7 @@ let maybe_pmod_constraint mode expr =
 %token AND                    "and"
 %token AS                     "as"
 %token ASSERT                 "assert"
+%token ASSUME_SAFE            "assume_safe_"
 %token BACKQUOTE              "`"
 %token BANG                   "!"
 %token BAR                    "|"
@@ -1114,6 +1115,7 @@ let maybe_pmod_constraint mode expr =
 %token PLUSEQ                 "+="
 %token <string> PREFIXOP      "!+" (* chosen with care; see above *)
 %token PRIVATE                "private"
+%token PROVEN_SAFE            "proven_safe_"
 %token QUESTION               "?"
 %token QUOTE                  "'"
 %token RBRACE                 "}"
@@ -2981,6 +2983,10 @@ fun_expr:
   | stack(simple_expr) %prec below_HASH { $1 }
   | BORROW simple_expr %prec below_HASH
       { Exp.borrow ~loc:(make_loc $sloc) $2 }
+  | PROVEN_SAFE simple_expr %prec below_HASH
+      { Exp.safe ~loc:(make_loc $sloc) Proven $2 }
+  | ASSUME_SAFE simple_expr %prec below_HASH
+      { Exp.safe ~loc:(make_loc $sloc) Assumed $2 }
   | labeled_tuple %prec below_COMMA
       { mkexp ~loc:$sloc (Pexp_tuple $1) }
   | maybe_stack (

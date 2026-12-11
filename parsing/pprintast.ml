@@ -1218,6 +1218,10 @@ and expression ctxt f x =
         pp f "@[<hov2>assert@ %a@]" (simple_expr ctxt) e
     | Pexp_lazy (e) ->
         pp f "@[<hov2>lazy@ %a@]" (simple_expr ctxt) e
+    | Pexp_safe (Proven, e) ->
+        pp f "@[<hov2>proven_safe_@ %a@]" (simple_expr ctxt) e
+    | Pexp_safe (Assumed, e) ->
+        pp f "@[<hov2>assume_safe_@ %a@]" (simple_expr ctxt) e
     (* Pexp_poly: impossible but we should print it anyway, rather than
        assert false *)
     | Pexp_poly (e, None) ->

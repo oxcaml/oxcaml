@@ -1368,10 +1368,6 @@ and lambda_event_kind =
   | Lev_function
   | Lev_pseudo
 
-and why_safe =
-  | Assumed
-  | Proven
-
 let rec try_to_find_location lam =
   (* This is very much best-effort and may overshoot, but will still likely be
      better than nothing. *)
