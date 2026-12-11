@@ -1,0 +1,5 @@
+closure: null, scanned fields: 0
+partial application: null 1, scanned fields: 0
+closure: 42, scanned fields: 0
+partial application: 42 1, scanned fields: 0
+closure over a string: scanned fields: 1

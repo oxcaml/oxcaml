@@ -807,6 +807,9 @@ val equal_ignorable_product_element_kind :
 
 val must_be_value : layout -> value_kind
 
+(** A tagged integer or null. *)
+val tagged_int_or_null_class : Scannable.Class.t
+
 val generic_value : value_kind
 
 (* This is the layout of ocaml values used as arguments to or returned from

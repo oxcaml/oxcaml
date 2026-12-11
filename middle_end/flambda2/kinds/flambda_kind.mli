@@ -495,7 +495,14 @@ module With_subkind : sig
 
   val equal_ignoring_subkind : t -> t -> bool
 
+  (** Whether a value of this kind may be a block that the GC manages. [false]
+      for a kind that is not [Value]. *)
   val must_be_gc_scannable : t -> bool
+
+  (** Whether the class of this kind has only tagged integers and null. Every
+      value of the kind is then a tagged integer or null. [false] for a kind
+      that is not [Value]. *)
+  val is_tagged_int_or_null : t -> bool
 end
 
 module Flat_suffix_element : sig

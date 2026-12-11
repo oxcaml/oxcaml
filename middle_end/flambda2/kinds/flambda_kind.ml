@@ -1474,20 +1474,15 @@ module With_subkind = struct
 
   let equal_ignoring_subkind t1 t2 = equal (erase_subkind t1) (erase_subkind t2)
 
-  let must_be_gc_scannable t =
-    match kind t with
-    | Value -> (
-      match non_null_value_subkind t with
-      | Tagged_immediate | Gc_ignorable -> false
-      | Anything | Boxed_float | Boxed_float32 | Boxed_int32 | Boxed_int64
-      | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
-      | Boxed_mask | Variant _ | Float_block _ | Float_array | Immediate_array
-      | Value_array | Generic_array | Unboxed_float32_array | Untagged_int_array
-      | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
-      | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
-      | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
-      | Unboxed_product_array ->
-        true)
+  let must_be_gc_scannable (t : t) =
+    match t.kind with
+    | Value -> not (Scannable.Class.is_gc_ignorable (scannable_class t))
+    | Naked_number _ | Region | Rec_info -> false
+
+  let is_tagged_int_or_null (t : t) =
+    match t.kind with
+    | Value ->
+      Scannable.Class.le (scannable_class t) Lambda.tagged_int_or_null_class
     | Naked_number _ | Region | Rec_info -> false
 end
 

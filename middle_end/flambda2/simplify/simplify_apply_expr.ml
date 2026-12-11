@@ -631,11 +631,8 @@ let simplify_direct_partial_application ~simplify_expr dacc apply
         end in
         let mk_value_slot kind =
           let is_always_immediate =
-            match[@ocaml.warning "-4"]
-              K.With_subkind.non_null_value_subkind kind
-            with
-            | Tagged_immediate -> true
-            | _ -> false
+            (* Null is stored like a tagged integer: the slot is not scanned. *)
+            K.With_subkind.is_tagged_int_or_null kind
           in
           Value_slot.create compilation_unit ~name:"arg" ~is_always_immediate
             (K.With_subkind.kind kind)
