@@ -1,0 +1,30 @@
+Line 5, characters 16-28:
+5 | let infix x = f assume_safe_ x;;
+                    ^^^^^^^^^^^^
+Error: Syntax error
+Line 2, characters 35-37:
+2 | let operator x y = x (assume_safe_ *) y;;
+                                       ^^
+Warning 2 [comment-not-end]: this is not the end of a comment.
+
+Line 2, characters 35-36:
+2 | let operator x y = x (assume_safe_ *) y;;
+                                       ^
+Error: Syntax error
+Line 2, characters 35-36:
+2 | let parenthesized x = (assume_safe_) x;;
+                                       ^
+Error: Syntax error
+Line 2, characters 37-49:
+2 | let labeled x = let f ~x = x in f ~x:assume_safe_ x;;
+                                         ^^^^^^^^^^^^
+Error: Syntax error
+Line 2, characters 29-41:
+2 | let on_cons head tail = head assume_safe_ :: tail;;
+                                 ^^^^^^^^^^^^
+Error: Syntax error
+Line 2, characters 57-59:
+2 | let on_cons_parenthesized head tail = head (assume_safe_ ::) tail;;
+                                                             ^^
+Error: Syntax error
+
