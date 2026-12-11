@@ -1895,6 +1895,10 @@ and Exp_desc : sig
 
   val exclave : Debuginfo.Scoped_location.t -> Exp.t -> t'
 
+  val assume_safe : Debuginfo.Scoped_location.t -> Exp.t -> t'
+
+  val proven_safe : Debuginfo.Scoped_location.t -> Exp.t -> t'
+
   val list_comprehension : Debuginfo.Scoped_location.t -> Comprehension.t -> t'
 
   val array_comprehension : Debuginfo.Scoped_location.t -> Comprehension.t -> t'
@@ -2054,6 +2058,10 @@ end = struct
     apply2 "Exp_desc" "let_open" loc (extract a1) (extract a2)
 
   let exclave loc a1 = apply1 "Exp_desc" "exclave" loc (extract a1)
+
+  let assume_safe loc a1 = apply1 "Exp_desc" "assume_safe" loc (extract a1)
+
+  let proven_safe loc a1 = apply1 "Exp_desc" "proven_safe" loc (extract a1)
 
   let list_comprehension loc a1 =
     apply1 "Exp_desc" "list_comprehension" loc (extract a1)
@@ -3794,6 +3802,10 @@ and quote_expression_desc ~scopes ~transl stage e : Exp_desc.t =
     | Texp_src_pos -> Exp_desc.src_pos
     | Texp_exclave e ->
       Exp_desc.exclave loc (quote_expression ~scopes ~transl stage e)
+    | Texp_safe (Assumed, e) ->
+      Exp_desc.assume_safe loc (quote_expression ~scopes ~transl stage e)
+    | Texp_safe (Proven, e) ->
+      Exp_desc.proven_safe loc (quote_expression ~scopes ~transl stage e)
     | Texp_extension_constructor (_, path) ->
       let name = Name.wrap (Name.mk loc (Path.name path)) in
       Exp_desc.extension_constructor loc name
@@ -3867,9 +3879,6 @@ and quote_expression_desc ~scopes ~transl stage e : Exp_desc.t =
         (to_location loc)
     | Texp_hole _ ->
       fatal_errorf "Translquote [at %a]: Texp_hole" Location.print_loc
-        (to_location loc)
-    | Texp_safe _ ->
-      fatal_errorf "Translquote [at %a]: Texp_safe" Location.print_loc
         (to_location loc)
     | Texp_instvar _ | Texp_setinstvar _ | Texp_override _ ->
       fatal_errorf "Translquote [at %a]: OOP syntax" Location.print_loc

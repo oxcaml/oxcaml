@@ -578,6 +578,10 @@ and Exp_desc : sig
 
   val exclave : Exp.t -> t
 
+  val assume_safe : Exp.t -> t
+
+  val proven_safe : Exp.t -> t
+
   val list_comprehension : Comprehension.t -> t
 
   val array_comprehension : Comprehension.t -> t

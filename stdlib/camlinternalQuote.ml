@@ -1258,6 +1258,8 @@ module Ast = struct
     | Stack of expression
     | Borrow of expression
     | Exclave of expression
+    | Assume_safe of expression
+    | Proven_safe of expression
     | Unboxed_unit
     | Unboxed_bool of bool
     | Unboxed_tuple of (tuple_label * expression) list
@@ -1572,7 +1574,8 @@ module Ast = struct
     match exp.desc with
     | Match _ | Try _
     | Fun { body = Pfunction_cases _; params = []; _ }
-    | Let _ | Let_op _ | Letmodule _ | Let_exception _ | Sequence _ ->
+    | Let _ | Let_op _ | Letmodule _ | Let_exception _ | Sequence _
+    | Assume_safe _ | Proven_safe _ ->
       pp fmt "(@[%a@])" (print_exp env) exp
     | _ -> print_exp env fmt exp
 
@@ -1739,7 +1742,8 @@ module Ast = struct
     | Some exp -> pp fmt "%a@ with@ " (print_exp env) exp);
     List.iter
       (fun (field, exp) ->
-        pp fmt "%a@ =@ %a;@ " (print_field env) field (print_exp env) exp)
+        pp fmt "%a@ =@ %a;@ " (print_field env) field
+          (print_exp_pipe_semi env) exp)
       fields;
     pp fmt "@]}"
 
@@ -1793,7 +1797,7 @@ module Ast = struct
       print_tuple_like ~with_space:false "::" "" ""
         (print_exp_with_parens env)
         fmt items
-    else print_tuple_like ";" "[" "]" (print_exp env) fmt items
+    else print_tuple_like ";" "[" "]" (print_exp_pipe_semi env) fmt items
 
   and print_for_iterator env fmt = function
     | Range (var, exp_start, exp_stop, dir) ->
@@ -1898,6 +1902,8 @@ module Ast = struct
       | Some exp -> pp fmt "in@;@[<2>%a@]@]" (print_exp env) exp
       | None -> pp fmt ".@]")
     | Exclave exp -> pp fmt "exclave_@ %a" (print_exp env) exp
+    | Assume_safe exp -> pp fmt "@[<2>assume_safe_@ %a@]" (print_exp env) exp
+    | Proven_safe exp -> pp fmt "@[<2>proven_safe_@ %a@]" (print_exp env) exp
     | Construct (ident, exp_opt) -> (
       match exp_opt with
       | None -> print_constr env fmt ident
@@ -1969,7 +1975,9 @@ module Ast = struct
     | Setfield (obj, field, exp) ->
       pp fmt "%a.%a <- %a"
         (print_exp_with_parens env)
-        obj (print_field env) field (print_exp env) exp
+        obj (print_field env) field
+        (print_exp_pipe_semi env)
+        exp
     | Letmodule (None, module_exp, exp) ->
       pp fmt "@[<2>let@ module@ _@ =@ @[%a@]@ in@ %a@]" (print_module_exp env)
         module_exp (print_exp env) exp
@@ -2958,6 +2966,14 @@ module Exp_desc = struct
   let exclave exp =
     let+ exp = exp in
     Ast.Exclave exp
+
+  let assume_safe exp =
+    let+ exp = exp in
+    Ast.Assume_safe exp
+
+  let proven_safe exp =
+    let+ exp = exp in
+    Ast.Proven_safe exp
 
   let list_comprehension compr =
     let+ compr = compr in
