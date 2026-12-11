@@ -955,8 +955,6 @@ let vector_is_split (vec : L.boxed_vector) =
   | Boxed_vec128 -> false
   | Boxed_vec256 | Boxed_vec512 -> true
 
-let split_vector_shape vec = Array.make (vec128s_per_vector vec) L.Vec128
-
 let split_vector_layouts vec =
   List.init (vec128s_per_vector vec) (fun _ -> L.Punboxed_vector Unboxed_vec128)
 
@@ -973,7 +971,7 @@ let make_boxed_vector ~loc ~mode vec args =
   L.Lprim
     ( Preinterpret_tuple_as_boxed_vector vec,
       [ Lprim
-          ( Pmakeblock (0, Immutable, Shape (split_vector_shape vec), mode),
+          ( Pmakeblock (0, Immutable, Shape (split_vector_layouts vec), mode),
             args,
             loc ) ],
       loc )
@@ -988,17 +986,21 @@ let unboxed_vector_fields ~loc vec arg =
 let boxed_vector_fields ~loc vec arg =
   List.init (vec128s_per_vector vec) (fun i ->
       L.Lprim
-        (Pmixedfield ([i], split_vector_shape vec, Reads_agree), [arg], loc))
+        (Pmixedfield ([i], split_vector_layouts vec, Reads_agree), [arg], loc))
+
+let split_mask_layouts = [L.Punboxed_or_untagged_integer Unboxed_int64]
 
 let make_boxed_mask ~loc ~mode arg =
   L.Lprim
     ( Preinterpret_tuple_as_boxed_mask,
-      [Lprim (Pmakeblock (0, Immutable, Shape [| Bits64 |], mode), [arg], loc)],
+      [ Lprim
+          (Pmakeblock (0, Immutable, Shape split_mask_layouts, mode), [arg], loc)
+      ],
       loc )
 
 let unbox_mask ~loc arg =
   L.Lprim
-    ( Pmixedfield ([0], [| Bits64 |], Reads_agree),
+    ( Pmixedfield ([0], split_mask_layouts, Reads_agree),
       [Lprim (Preinterpret_boxed_mask_as_tuple, [arg], loc)],
       loc )
 

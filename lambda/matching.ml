@@ -192,7 +192,7 @@ let fatal_var_lpoly lpoly =
 
 type deref_field =
   | Value_field of int
-  | Mixed_field of mixed_block_shape * int
+  | Mixed_field of layout list * int
 
 type deref_address =
   | In_block of
@@ -243,10 +243,9 @@ let transl_deref_address deref_address =
       let idx =
         Lprim (Punboxed_product_field (1, address_layouts), [ addr ], loc)
       in
-      let contents = mixed_block_element_of_layout contents_layout in
       let path = List.rev rev_unboxed_path in
       make_address base
-        (Lprim (Pidx_deepen (contents, path), [ idx ], loc))
+        (Lprim (Pidx_deepen (contents_layout, path), [ idx ], loc))
         loc
 
 let bind_address (id, duid) deref_address action =
@@ -2251,28 +2250,26 @@ let get_expr_args_constr ~scopes head { arg; mut; sort; layout; _ } rem =
        This is necessary for bytecode, where [Pmixedfield]s that access void are
        not erased but translated into field access(es) (as unboxed products are
        boxed in bytecode). *)
-    let rec lambda_void_of_el el =
-      match el with
-      | Void -> Lprim (Punbox_unit, [lambda_unit], loc), layout_unboxed_unit
-      | Product shape ->
+    let rec lambda_void_of_layout (layout : layout) =
+      match layout with
+      | Pvoid -> Lprim (Punbox_unit, [lambda_unit], loc), layout_unboxed_unit
+      | Punboxed_product layouts ->
         let ll, layouts =
-          Array.map lambda_void_of_el shape |> Array.to_list |> List.split
+          List.map lambda_void_of_layout layouts |> List.split
         in
         Lprim (Pmake_unboxed_product layouts, ll, loc),
         Punboxed_product layouts
-      | Value _ | Float64 | Float32
-      | Bits8 | Bits16 | Bits32 | Bits64
-      | Vec128 | Vec256 | Vec512 | Mask | Word | Untagged_immediate
-      | Splice_variable _ ->
+      | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+      | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
         fatal_error "Matching.get_exr_args_constr: non-void layout"
     in
     match cstr_shape with
     | Constructor_immediate_all_void ->
-      let shape =
-        transl_mixed_product_shape
-          [| Types.mixed_block_element_of_const_sort sort |]
+      let e, layout =
+        transl_mixed_product_element
+          (Types.mixed_block_element_of_const_sort sort)
+        |> lambda_void_of_layout
       in
-      let e, layout = lambda_void_of_el shape.(0) in
       { arg = e; binding_kind; mut = compose_mut mut Immutable; sort; layout;
         deref_address = None }
     | Constructor_uniform_value ->
@@ -2684,18 +2681,12 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
     let ubr = Translmode.transl_unique_barrier (head.pat_unique_barrier) in
     let sem = add_barrier_to_read ubr Reads_agree in
     let binding_kind = add_barrier_to_let_kind ubr Alias in
-    let block_shape =
-      Array.of_list (List.map Lambda.mixed_block_element_of_layout layouts)
-    in
-    let mixed_shape =
-      Array.of_list (List.map mixed_block_element_of_layout layouts)
-    in
     List.mapi (fun pos (sort, layout) ->
       let deref_address =
         Some
           (In_block
              { block = arg;
-               field = Mixed_field (mixed_shape, pos);
+               field = Mixed_field (layouts, pos);
                rev_unboxed_path = [];
                loc
              })
@@ -2703,7 +2694,7 @@ let get_expr_args_tuple ~is_unboxed ~scopes shape head
       {
         (* No need to differentiate between [Pfield] and a [Pmixedfield] with
            all value [block_shape], as they are treated the same. *)
-        arg = Lprim (Pmixedfield ([pos], block_shape, sem), [ arg ], loc);
+        arg = Lprim (Pmixedfield ([pos], layouts, sem), [ arg ], loc);
         binding_kind;
         mut;
         sort;
@@ -5200,12 +5191,7 @@ let do_for_multiple_match ~scopes ~return_layout loc idl mode
   let param_lambda = List.map (fun (id, _, _) -> Lvar id) idl in
   let arg =
     let sloc = Scoped_location.of_location ~scopes loc in
-    let shape =
-      Array.of_list
-        (List.map
-           (fun (_, _, layout) -> Lambda.mixed_block_element_of_layout layout)
-           idl)
-    in
+    let shape = List.map (fun (_, _, layout) -> layout) idl in
     (* Shapes containing splices are checked after static evaluation *)
     if not (Lambda.mixed_block_shape_has_splices shape) then
       Typeopt.assert_mixed_product_support_for_lambda_shape loc Tuple shape;
@@ -5289,9 +5275,7 @@ let for_optional_arg_default
        argument sort. *)
     match default_arg_layout with
     | Pvalue _ -> Pfield (0, Pointer, Reads_agree)
-    | _ ->
-      let shape = [| mixed_block_element_of_layout default_arg_layout |] in
-      Pmixedfield ([ 0 ], shape, Reads_agree)
+    | _ -> Pmixedfield ([ 0 ], [ default_arg_layout ], Reads_agree)
   in
   let supplied_or_default =
     transl_match_on_option

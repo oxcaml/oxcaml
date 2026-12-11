@@ -128,17 +128,18 @@ let convert_block_shape ~machine_width (shape : L.block_shape) ~num_fields =
   | Shape shape ->
     (* This function is only called for uniform block shapes. We flatten
        products of values into individual value fields. *)
-    let rec collect_value_fields acc (elem : L.mixed_block_element) =
-      match elem with
-      | Value vk ->
+    let rec collect_value_fields acc (layout : L.layout) =
+      match layout with
+      | Pvalue vk ->
         K.With_subkind.from_lambda_value_kind ~machine_width vk :: acc
-      | Void -> acc
-      | Product elts -> Array.fold_left collect_value_fields acc elts
-      | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128 | Vec256
-      | Vec512 | Mask | Word | Untagged_immediate | Splice_variable _ ->
+      | Pvoid -> acc
+      | Punboxed_product layouts ->
+        List.fold_left collect_value_fields acc layouts
+      | Ptop | Punboxed_float _ | Punboxed_or_untagged_integer _
+      | Punboxed_vector _ | Punboxed_mask | Pbottom | Psplicevar _ ->
         Misc.fatal_error "convert_block_shape: non-uniform shape"
     in
-    let fields = Array.fold_left collect_value_fields [] shape |> List.rev in
+    let fields = List.fold_left collect_value_fields [] shape |> List.rev in
     let fields_length = List.length fields in
     if num_fields <> fields_length
     then
@@ -1767,8 +1768,7 @@ let extract_block_index_offset ~machine_width idx =
    offsets needed to access each element *)
 let block_index_access_offsets_and_kinds ~machine_width layout idx =
   assert (supports_64_bit_primitives machine_width);
-  let mbe = L.mixed_block_element_of_layout layout in
-  let cts = MPB.count mbe in
+  let cts = MPB.count layout in
   let kinds =
     Flambda_arity.unarize
       (Flambda_arity.from_lambda_list [layout] ~machine_width)
@@ -1782,48 +1782,47 @@ let block_index_access_offsets_and_kinds ~machine_width layout idx =
       in
       H.Binary (Int_shift (Naked_int64, Lsr), idx, shift)
     in
-    let f (to_left : MPB.t) (mbe : L.mixed_block_element) =
+    let f (to_left : MPB.t) (leaf : L.layout) =
       let add x y = H.Binary (Int_arith (Naked_int64, Add), Prim x, y) in
       let offset_from_offset : H.simple_or_prim =
-        match mbe with
-        | Void | Product _ ->
-          (* Products not produced by [L.mixed_block_element_leaves] *)
+        match leaf with
+        | Pvoid | Punboxed_product _ | Ptop | Pbottom ->
+          (* Products not produced by [L.layout_leaves] *)
           Misc.fatal_errorf "Unexpected void/product in block index access: %a"
             Printlambda.layout layout
         (* Values are (values to left) beyond the offset *)
-        | Value _ ->
+        | Pvalue _ ->
           H.simple_i64 (Int64.of_int (BC.on_64_bit_arch to_left.value))
         (* Flats are gap + (all values) + (flats to left) beyond the offset *)
-        | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word | Vec128
-        | Vec256 | Vec512 | Mask | Untagged_immediate ->
+        | Punboxed_float _ | Punboxed_or_untagged_integer _ | Punboxed_vector _
+        | Punboxed_mask ->
           Prim
             (add gap
                (H.simple_i64
                   (Int64.of_int
                      (BC.on_64_bit_arch cts.value
                      + BC.on_64_bit_arch to_left.flat))))
-        | Splice_variable ident ->
-          Lambda.fatal_error_unevaluated_splice_var ident
+        | Psplicevar ident -> Lambda.fatal_error_unevaluated_splice_var ident
       in
       let prim = add offset offset_from_offset in
-      MPB.add to_left (MPB.count mbe), prim
+      MPB.add to_left (MPB.count leaf), prim
     in
     let offsets =
-      snd (List.fold_left_map f MPB.zero (L.mixed_block_element_leaves mbe))
+      snd (List.fold_left_map f MPB.zero (L.layout_leaves layout))
     in
     offsets, kinds
   else
-    let f (to_left : MPB.t) (mbe : L.mixed_block_element) =
+    let f (to_left : MPB.t) (leaf : L.layout) =
       let summand =
         H.simple_i64
           (Int64.of_int
              (BC.on_64_bit_arch to_left.value + BC.on_64_bit_arch to_left.flat))
       in
       let prim = H.Binary (Int_arith (Naked_int64, Add), idx, summand) in
-      MPB.add to_left (MPB.count mbe), prim
+      MPB.add to_left (MPB.count leaf), prim
     in
     let offsets =
-      snd (List.fold_left_map f MPB.zero (L.mixed_block_element_leaves mbe))
+      snd (List.fold_left_map f MPB.zero (L.layout_leaves layout))
     in
     offsets, kinds
 
@@ -1893,7 +1892,7 @@ let string_or_bytes_checks (size : Flambda_primitive.string_accessor_width)
         ~align:0 )
 
 let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
-  let shape = Mixed_block_shape.of_mixed_block_elements shape in
+  let shape = Mixed_block_shape.of_layouts shape in
   let field_index = Mixed_block_shape.lookup_singleton_field shape index in
   let field_kind =
     match (Mixed_block_shape.flattened_reordered_shape shape).(field_index) with
@@ -1915,19 +1914,17 @@ let mixed_field_index_and_kind ~machine_width ~prim_name index shape =
 
    Once we can box things as tagged immediates, the return type of this function
    must change. *)
-let block_shape_for_boxing ~prim_name (layout : L.layout) : L.mixed_block_shape
-    =
+let block_shape_for_boxing ~prim_name (layout : L.layout) : L.layout list =
   match layout with
-  | Pvoid -> [||]
-  | Punboxed_product layouts ->
-    Array.of_list (List.map L.mixed_block_element_of_layout layouts)
+  | Pvoid -> []
+  | Punboxed_product layouts -> layouts
   (* We can't use [Box_number], since it is immutable and can be optimized as
      such, but [Punboxed_vector] here really could correspond to a singleton
      unboxed record whose boxed version is mutable. This can unsoundly expose
      the immutable optimizations. *)
   | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
   | Punboxed_vector _ | Punboxed_mask ->
-    [| L.mixed_block_element_of_layout layout |]
+    [layout]
   | Ptop ->
     Misc.fatal_errorf "block_shape_for_boxing: %s: Ptop layout" prim_name
   | Pbottom ->
@@ -1944,7 +1941,7 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     [Variadic (Make_block (Values (tag, shape), mutability, mode), args)]
   | Some shape ->
     (* Mixed block *)
-    let shape = Mixed_block_shape.of_mixed_block_elements shape in
+    let shape = Mixed_block_shape.of_layouts shape in
     let flattened_reordered_shape =
       Mixed_block_shape.flattened_reordered_shape shape
     in
@@ -1975,10 +1972,10 @@ let convert_block_creation ~machine_width ~prim_name tag (shape : L.block_shape)
     in
     [Variadic (Make_block (Mixed (tag, kind_shape), mutability, mode), args)]
 
-let convert_block_unboxing ~machine_width tag (shape : L.mixed_block_shape) mut
+let convert_block_unboxing ~machine_width tag (shape : L.layout list) mut
     (arg : H.simple_or_prim) : H.expr_primitive list =
-  let num_elements = Array.length shape in
-  let shape = Mixed_block_shape.of_mixed_block_elements shape in
+  let num_elements = List.length shape in
+  let shape = Mixed_block_shape.of_layouts shape in
   let flattened_reordered_shape =
     Mixed_block_shape.flattened_reordered_shape shape
   in
@@ -2101,7 +2098,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
         (Int64.of_int (BC.on_64_bit_arch offset_bytes))
     in
     [H.simple_i64_expr idx_raw_value]
-  | Pmake_idx_array (ak, ik, mbe, path), [[index]] ->
+  | Pmake_idx_array (ak, ik, layout, path), [[index]] ->
     needs_64_bit_target ~machine_width prim dbg;
     let module W = Mixed_product_bytes.Wrt_path in
     let index_in_bytes =
@@ -2112,7 +2109,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
              H.simple_i64 (Int64.of_int (L.array_element_size_in_bytes ak)) ))
     in
     let offset_after_index =
-      match W.offset_and_gap (W.count mbe path) with
+      match W.offset_and_gap (W.count layout path) with
       | Some { offset_bytes; gap_bytes } ->
         if Mixed_product_bytes.Byte_count.is_zero gap_bytes
         then offset_bytes
@@ -2130,11 +2127,11 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
           index_in_bytes,
           H.simple_i64 (Int64.of_int (BC.on_64_bit_arch offset_after_index)) )
     ]
-  | Pidx_deepen (mbe, field_path), [[idx]] -> (
+  | Pidx_deepen (layout, field_path), [[idx]] -> (
     needs_64_bit_target ~machine_width prim dbg;
     let module W = Mixed_product_bytes.Wrt_path in
     (* See [jane/doc/extensions/_03-unboxed-types/03-block-indices.md]. *)
-    let cts = W.count mbe field_path in
+    let cts = W.count layout field_path in
     let open struct
       type deepening_type =
         | Mixed_product_to_mixed_product
@@ -2303,13 +2300,17 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       | Record_inlined
           (Ordinary { runtime_tag; _ }, Constructor_mixed shape, Variant_boxed)
         when Mixed_product_bytes.shape_is_all_value shape ->
-        let length = MPB.count (Product shape) |> MPB.value_prefix_len in
+        let length =
+          MPB.count (Punboxed_product shape) |> MPB.value_prefix_len
+        in
         Values
           { tag = Tag.Scannable.create_exn runtime_tag;
             length = Target_ocaml_int.of_int machine_width length
           }
       | Record_mixed shape when Mixed_product_bytes.shape_is_all_value shape ->
-        let length = MPB.count (Product shape) |> MPB.value_prefix_len in
+        let length =
+          MPB.count (Punboxed_product shape) |> MPB.value_prefix_len
+        in
         Values
           { tag = Tag.Scannable.zero;
             length = Target_ocaml_int.of_int machine_width length
@@ -2845,7 +2846,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
   | Pmixedfield (field_path, shape, sem), [[arg]] ->
     if List.length field_path < 1
     then Misc.fatal_error "Pmixedfield: field_path must be non-empty";
-    let shape = Mixed_block_shape.of_mixed_block_elements shape in
+    let shape = Mixed_block_shape.of_layouts shape in
     let flattened_reordered_shape =
       Mixed_block_shape.flattened_reordered_shape shape
     in
@@ -2906,7 +2907,7 @@ let convert_lprim ~(machine_width : Target_system.Machine_width.t) ~big_endian
       [[block]; values] ) ->
     if List.length field_path < 1
     then Misc.fatal_error "Psetmixedfield: field_path must be non-empty";
-    let shape = Mixed_block_shape.of_mixed_block_elements shape in
+    let shape = Mixed_block_shape.of_layouts shape in
     let flattened_reordered_shape =
       Mixed_block_shape.flattened_reordered_shape shape
     in

@@ -50,22 +50,29 @@ let zero = { value = 0; flat = 0 }
 let add { value; flat } { value = value'; flat = flat' } =
   { value = value + value'; flat = flat + flat' }
 
-let rec count (el : Lambda.mixed_block_element) : t =
-  match el with
-  | Value _ -> { value = 8; flat = 0 }
-  | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word
-  | Untagged_immediate ->
+let rec count (layout : Lambda.layout) : t =
+  match layout with
+  | Pvalue _ -> { value = 8; flat = 0 }
+  | Punboxed_float _ | Punboxed_or_untagged_integer _ ->
     (* In a record, bits8/bits16/bits32/float32 aren't packed tightly *)
     { value = 0; flat = 8 }
-  | Vec128 -> { value = 0; flat = 16 }
-  | Vec256 -> { value = 0; flat = 32 }
-  | Vec512 -> { value = 0; flat = 64 }
-  | Mask -> { value = 0; flat = 8 }
-  | Void -> zero
-  | Product layouts ->
-    Array.fold_left (fun cts l -> add cts (count l)) zero layouts
-  | Splice_variable _ ->
+  | Punboxed_vector Unboxed_vec128 -> { value = 0; flat = 16 }
+  | Punboxed_vector Unboxed_vec256 ->
+    assert (not Lambda.split_vectors);
+    { value = 0; flat = 32 }
+  | Punboxed_vector Unboxed_vec512 ->
+    assert (not Lambda.split_vectors);
+    { value = 0; flat = 64 }
+  | Punboxed_mask ->
+    assert (not Lambda.split_vectors);
+    { value = 0; flat = 8 }
+  | Pvoid -> zero
+  | Punboxed_product layouts ->
+    List.fold_left (fun cts l -> add cts (count l)) zero layouts
+  | Psplicevar _ ->
     Misc.fatal_error "Mixed_product_bytes_count: layout poly not supported"
+  | Ptop | Pbottom ->
+    Misc.fatal_error "Mixed_product_bytes_count: top or bottom layout"
 
 let rec count_types_element (elt : Types.mixed_block_element) : t =
   match elt with
@@ -92,7 +99,7 @@ let has_value_and_flat { value; flat } = value > 0 && flat > 0
 
 let all_value { flat; _ } = Byte_count.is_zero flat
 
-let shape_is_all_value shape = all_value (count (Product shape))
+let shape_is_all_value shape = all_value (count (Punboxed_product shape))
 
 let value_prefix_len t = Byte_count.on_64_bit_arch t.value / 8
 
@@ -111,30 +118,30 @@ module Wrt_path = struct
   let add { here; left; right } { here = here'; left = left'; right = right' } =
     { here = add here here'; left = add left left'; right = add right right' }
 
-  let rec count_wrt_path (el : Lambda.mixed_block_element) path =
+  let rec count_wrt_path (layout : Lambda.layout) path =
     match path with
-    | [] -> { zero with here = count el }
+    | [] -> { zero with here = count layout }
     | i :: path_rest -> (
-      match el with
-      | Product shape -> count_shape_wrt_path shape i path_rest
-      | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word
-      | Vec128 | Vec256 | Vec512 | Mask | Untagged_immediate | Void ->
+      match layout with
+      | Punboxed_product shape -> count_shape_wrt_path shape i path_rest
+      | Ptop | Pvalue _ | Punboxed_float _ | Punboxed_or_untagged_integer _
+      | Punboxed_vector _ | Punboxed_mask | Pvoid | Pbottom ->
         Misc.fatal_error "Mixed_product_bytes_wrt_path: bad mixed block path"
-      | Splice_variable _ ->
+      | Psplicevar _ ->
         Misc.fatal_error
           "Mixed_product_bytes_wrt_path: layout poly not supported")
 
-  and count_shape_wrt_path (shape : Lambda.mixed_block_shape) pos path =
+  and count_shape_wrt_path (shape : Lambda.layout list) pos path =
     let _, totals =
-      Array.fold_left
-        (fun (i, totals) el ->
+      List.fold_left
+        (fun (i, totals) layout ->
           ( i + 1,
             add totals
               (if i = pos
-               then count_wrt_path el path
+               then count_wrt_path layout path
                else if i < pos
-               then { zero with left = count el }
-               else { zero with right = count el }) ))
+               then { zero with left = count layout }
+               else { zero with right = count layout }) ))
         (0, zero) shape
     in
     totals

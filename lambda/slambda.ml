@@ -44,18 +44,6 @@ let raise_error ~loc e =
 
 exception Found_a_splice
 
-let rec assert_mixed_block_element_contains_no_splices :
-    Lambda.mixed_block_element -> unit = function
-  | Splice_variable _ -> raise Found_a_splice
-  | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128
-  | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void ->
-    ()
-  | Product elements ->
-    Array.iter assert_mixed_block_element_contains_no_splices elements
-
-let assert_mixed_block_shape_contains_no_splices shape =
-  Array.iter assert_mixed_block_element_contains_no_splices shape
-
 let rec assert_layout_contains_no_splices : Lambda.layout -> unit = function
   | Psplicevar _ -> raise Found_a_splice
   | Ptop | Pbottom | Punboxed_float _ | Punboxed_or_untagged_integer _
@@ -85,6 +73,9 @@ and assert_constructor_shape_contains_no_splices = function
   | Constructor_shape_mixed mixed_block_shape ->
     assert_mixed_block_shape_contains_no_splices mixed_block_shape
 
+and assert_mixed_block_shape_contains_no_splices shape =
+  List.iter assert_layout_contains_no_splices shape
+
 let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   match prim with
   | Popaque layout | Pobj_magic layout ->
@@ -112,14 +103,12 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
       ((Record_mixed shape | Record_inlined (_, Constructor_mixed shape, _)), _)
     ->
     assert_mixed_block_shape_contains_no_splices shape
-  | Pmixedfield (_, shape, _) ->
-    Array.iter assert_mixed_block_element_contains_no_splices shape
-  | Psetmixedfield (_, shape, _) ->
-    assert_mixed_block_shape_contains_no_splices shape
+  | Pmixedfield (_, shape, _)
+  | Psetmixedfield (_, shape, _)
   | Pmake_idx_mixed_field (shape, _, _) ->
     assert_mixed_block_shape_contains_no_splices shape
-  | Pmake_idx_array (_, _, element, _) | Pidx_deepen (element, _) ->
-    assert_mixed_block_element_contains_no_splices element
+  | Pmake_idx_array (_, _, layout, _) | Pidx_deepen (layout, _) ->
+    assert_layout_contains_no_splices layout
   | _ -> ()
 
 let assert_function_contains_no_splices { Lambda.params; return; _ } =
@@ -810,15 +799,13 @@ and eval_record_representation env loc (old_repr : record_representation) =
 
 and eval_mixed_block_shape :
     Env.t ->
-    mixed_block_element array ->
+    layout list ->
     check_at:scoped_location option
       (* If [Some loc], perform block shape check, reporting errors at [loc].
       *) ->
-    mixed_block_element array =
+    layout list =
  fun env old_shape ~check_at ->
-  let new_shape =
-    Misc.Stdlib.Array.map_sharing (eval_mixed_block_element env) old_shape
-  in
+  let new_shape = Misc.Stdlib.List.map_sharing (eval_layout env) old_shape in
   (match check_at with
   (* Only check shapes if they changed during evaluation. Shapes that were
       already concrete were validated during typechecking. *)
@@ -828,21 +815,6 @@ and eval_mixed_block_shape :
       Block new_shape
   | Some _ | None -> ());
   new_shape
-
-and eval_mixed_block_element :
-    Env.t -> mixed_block_element -> mixed_block_element =
- fun env old_element ->
-  match old_element with
-  | Splice_variable var ->
-    Env.find_layout env var |> mixed_block_element_of_layout
-  | Product old_elements ->
-    let new_elements =
-      Misc.Stdlib.Array.map_sharing (eval_mixed_block_element env) old_elements
-    in
-    if new_elements == old_elements then old_element else Product new_elements
-  | Value _ | Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Vec128
-  | Vec256 | Vec512 | Mask | Word | Untagged_immediate | Void ->
-    old_element
 
 and eval_layout env old_layout =
   match old_layout with
@@ -1534,18 +1506,18 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
       (if new_shape == old_shape
        then old_prim
        else Pmake_idx_mixed_field (new_shape, i, path))
-  | Pmake_idx_array (kind, index_kind, old_element, path) ->
-    let new_element = eval_mixed_block_element env old_element in
+  | Pmake_idx_array (kind, index_kind, old_layout, path) ->
+    let new_layout = eval_layout env old_layout in
     dyn
-      (if new_element == old_element
+      (if new_layout == old_layout
        then old_prim
-       else Pmake_idx_array (kind, index_kind, new_element, path))
-  | Pidx_deepen (old_element, path) ->
-    let new_element = eval_mixed_block_element env old_element in
+       else Pmake_idx_array (kind, index_kind, new_layout, path))
+  | Pidx_deepen (old_layout, path) ->
+    let new_layout = eval_layout env old_layout in
     dyn
-      (if new_element == old_element
+      (if new_layout == old_layout
        then old_prim
-       else Pidx_deepen (new_element, path))
+       else Pidx_deepen (new_layout, path))
   | Popaque old_layout ->
     let new_layout = eval_layout env old_layout in
     dyn (if new_layout == old_layout then old_prim else Popaque new_layout)
@@ -1707,11 +1679,7 @@ and eval_template ?name ctx env template =
       ~sort_vars:(Lambda.free_sort_vars template_lam)
   in
   let clo_runtime_env = Env.idents_and_layouts clo_env in
-  let new_shape =
-    Misc.Stdlib.Array.of_list_map
-      (fun (_, new_layout) -> mixed_block_element_of_layout new_layout)
-      clo_runtime_env
-  in
+  let new_shape = List.map snd clo_runtime_env in
   Typeopt.assert_mixed_product_support_for_lambda_shape
     (Debuginfo.Scoped_location.to_location func.loc)
     Block new_shape;
@@ -1783,10 +1751,7 @@ and eval_instantiate ctx env
      } as old_apply) =
   (* The runtime half of a partial application is a flat block of the
      template's runtime half followed by the arguments' runtime halves. *)
-  let partial_shape applied_layouts =
-    Misc.Stdlib.Array.of_list_map mixed_block_element_of_layout
-      (layout_template_env :: applied_layouts)
-  in
+  let partial_shape applied_layouts = layout_template_env :: applied_layouts in
   (* Returns the static and runtime halves of the result, and the layouts of
      the arguments. *)
   let rec apply_template func_c func_r args_c args_r =
@@ -1813,7 +1778,7 @@ and eval_instantiate ctx env
       | [] -> [func_r]
       | _ :: _ ->
         let shape = partial_shape applied_layouts in
-        List.init (Array.length shape) (fun i ->
+        List.init (List.length shape) (fun i ->
             Lprim (Pmixedfield ([i], shape, Reads_agree), [func_r], loc))
     in
     let n_args = List.length args_c in
@@ -1955,11 +1920,7 @@ and eval_instantiate ctx env
     where [fv1 ... fvk] are the variables captured by the closure, in the order
     of [clo_runtime_env]. *)
 and eval_apply ctx { clo_id = _; clo_template; clo_runtime_env; clo_env } args =
-  let shape =
-    Misc.Stdlib.Array.of_list_map
-      (fun (_, layout) -> mixed_block_element_of_layout layout)
-      clo_runtime_env
-  in
+  let shape = List.map snd clo_runtime_env in
   let build_function
       { kind; params; return; body; attr; loc; mode; ret_mode; yielding } =
     let closure_id = Ident.create_local "closure" in

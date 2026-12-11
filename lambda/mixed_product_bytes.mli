@@ -26,8 +26,8 @@
  * DEALINGS IN THE SOFTWARE.                                                  *
  ******************************************************************************)
 
-(** Counts the number of bytes belonging to values and flat (non-value) of a
-    mixed block element, for the purpose of compiling block indices *)
+(** Counts the value and flat (non-value) bytes of a layout stored in a mixed
+    block, for the purpose of compiling block indices *)
 
 module Byte_count : sig
   type t
@@ -52,7 +52,7 @@ val zero : t
 
 val add : t -> t -> t
 
-val count : Lambda.mixed_block_element -> t
+val count : Lambda.layout -> t
 
 val count_types_shape : Types.mixed_product_shape -> t
 
@@ -64,15 +64,15 @@ val size_in_words : t -> int
 
 val all_value : t -> bool
 
-(* shape_is_all_value shape = all_value (count (Product shape)) *)
-val shape_is_all_value : Lambda.mixed_block_element array -> bool
+(* shape_is_all_value shape = all_value (count (Punboxed_product shape)) *)
+val shape_is_all_value : Lambda.layout list -> bool
 
-(** A path into a mixed block element (identifying some subelement) can be
-    considered to partition the mixed block element into three parts: to the
-    left, at subelement, and to the right.
+(** A path into a layout (identifying some sublayout) can be considered to
+    partition the layout into three parts: to the left, at the sublayout, and to
+    the right.
 
     This module counts the number of value and flat bytes in each part, for the
-    purpose of computing block indices to the subelement. Also see
+    purpose of computing block indices to the sublayout. Also see
     [jane/doc/extensions/_03-unboxed-types/03-block-indices.md]. *)
 module Wrt_path : sig
   type mpb := t
@@ -87,15 +87,14 @@ module Wrt_path : sig
 
   val add : t -> t -> t
 
-  (** Given an outer mixed block element, and a path into that as a list of
-      positions, count value/flat bytes to the left, at, and to the right that
-      subelement *)
-  val count : Lambda.mixed_block_element -> int list -> t
+  (** Given an outer layout, and a path into that as a list of positions, count
+      value/flat bytes to the left, at, and to the right of that sublayout *)
+  val count : Lambda.layout -> int list -> t
 
-  (** Similar to the above, except for a [mixed_block_shape] (which corresponds
-      to a boxed record, while a [mixed_block_element] corresponds to an unboxed
-      record (within an array or boxed record). *)
-  val count_shape : Lambda.mixed_block_shape -> int -> int list -> t
+  (** Similar to the above, except for the shape of a block (which corresponds
+      to a boxed record, while a single layout corresponds to an unboxed record
+      (within an array or boxed record). *)
+  val count_shape : Lambda.layout list -> int -> int list -> t
 
   val all : t -> mpb
 
