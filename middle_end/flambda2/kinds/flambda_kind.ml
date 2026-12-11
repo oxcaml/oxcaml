@@ -735,6 +735,123 @@ module With_subkind = struct
           _ ) ->
         false
 
+    let rank (t : t) =
+      match t with
+      | Anything -> 0
+      | Boxed_float32 -> 1
+      | Boxed_float -> 2
+      | Boxed_int32 -> 3
+      | Boxed_int64 -> 4
+      | Boxed_nativeint -> 5
+      | Boxed_vec128 -> 6
+      | Boxed_vec256 -> 7
+      | Boxed_vec512 -> 8
+      | Boxed_mask -> 9
+      | Tagged_immediate -> 10
+      | Variant _ -> 11
+      | Float_block _ -> 12
+      | Float_array -> 13
+      | Immediate_array -> 14
+      | Value_array -> 15
+      | Generic_array -> 16
+      | Unboxed_float32_array -> 17
+      | Untagged_int_array -> 18
+      | Untagged_int8_array -> 19
+      | Untagged_int16_array -> 20
+      | Unboxed_int32_array -> 21
+      | Unboxed_int64_array -> 22
+      | Unboxed_nativeint_array -> 23
+      | Unboxed_vec128_array -> 24
+      | Unboxed_vec256_array -> 25
+      | Unboxed_vec512_array -> 26
+      | Unboxed_mask_array -> 27
+      | Unboxed_product_array -> 28
+
+    let compare_kind = compare
+
+    let hash_kind = hash
+
+    let rec compare (t1 : t) (t2 : t) =
+      match t1, t2 with
+      | ( Variant { consts = consts1; non_consts = non_consts1 },
+          Variant { consts = consts2; non_consts = non_consts2 } ) ->
+        let c = Target_ocaml_int.Set.compare consts1 consts2 in
+        if c <> 0
+        then c
+        else
+          Tag.Scannable.Map.compare compare_constructor_shape non_consts1
+            non_consts2
+      | ( Float_block { num_fields = num_fields1 },
+          Float_block { num_fields = num_fields2 } ) ->
+        Int.compare num_fields1 num_fields2
+      | ( ( Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
+          | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
+          | Boxed_mask | Tagged_immediate | Variant _ | Float_block _
+          | Float_array | Immediate_array | Value_array | Generic_array
+          | Unboxed_float32_array | Untagged_int_array | Untagged_int8_array
+          | Untagged_int16_array | Unboxed_int32_array | Unboxed_int64_array
+          | Unboxed_nativeint_array | Unboxed_vec128_array
+          | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
+          | Unboxed_product_array ),
+          _ ) ->
+        Int.compare (rank t1) (rank t2)
+
+    and compare_constructor_shape shape1 shape2 =
+      match shape1, shape2 with
+      | Undetermined, Undetermined -> 0
+      | Undetermined, Determined _ -> -1
+      | Determined _, Undetermined -> 1
+      | Determined (shape1, fields1), Determined (shape2, fields2) ->
+        let c = Block_shape.compare shape1 shape2 in
+        if c <> 0 then c else List.compare compare_full_kind fields1 fields2
+
+    and compare_full_kind
+        { kind = kind1; value_subkind = value_subkind1; nullable = nullable1 }
+        { kind = kind2; value_subkind = value_subkind2; nullable = nullable2 } =
+      let c = compare_kind kind1 kind2 in
+      if c <> 0
+      then c
+      else
+        let c = compare value_subkind1 value_subkind2 in
+        if c <> 0 then c else Nullable.compare nullable1 nullable2
+
+    (* Sets and maps that are equal may have different internal structure, so
+       the polymorphic hash function must not be applied to them. *)
+    let rec hash (t : t) =
+      match t with
+      | Variant { consts; non_consts } ->
+        let hash_non_const (tag, shape) =
+          Hashtbl.hash (Tag.Scannable.hash tag, hash_constructor_shape shape)
+        in
+        Hashtbl.hash
+          ( rank t,
+            Hashtbl.hash
+              (List.map Target_ocaml_int.hash
+                 (Target_ocaml_int.Set.elements consts)),
+            Hashtbl.hash
+              (List.map hash_non_const (Tag.Scannable.Map.bindings non_consts))
+          )
+      | Float_block { num_fields } -> Hashtbl.hash (rank t, num_fields)
+      | Anything | Boxed_float32 | Boxed_float | Boxed_int32 | Boxed_int64
+      | Boxed_nativeint | Boxed_vec128 | Boxed_vec256 | Boxed_vec512
+      | Boxed_mask | Tagged_immediate | Float_array | Immediate_array
+      | Value_array | Generic_array | Unboxed_float32_array | Untagged_int_array
+      | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+      | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
+      | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
+      | Unboxed_product_array ->
+        Hashtbl.hash (rank t)
+
+    and hash_constructor_shape shape =
+      match shape with
+      | Undetermined -> 0
+      | Determined (shape, fields) ->
+        Hashtbl.hash
+          (Hashtbl.hash shape, Hashtbl.hash (List.map hash_full_kind fields))
+
+    and hash_full_kind { kind; value_subkind; nullable } =
+      Hashtbl.hash (hash_kind kind, hash value_subkind, Nullable.hash nullable)
+
     include Container_types.Make (struct
       type nonrec t = t
 
@@ -856,11 +973,11 @@ module With_subkind = struct
           Format.fprintf ppf "%t=Unboxed_product_array%t" colour
             Flambda_colours.pop
 
-      let compare = Stdlib.compare
+      let compare = compare
 
       let equal t1 t2 = compare t1 t2 = 0
 
-      let hash = Hashtbl.hash
+      let hash = hash
     end)
   end
 
@@ -1221,25 +1338,11 @@ module With_subkind = struct
         assert false
     (* see [create] *)
 
-    let compare
-        ({ kind = kind1; value_subkind = value_subkind1; nullable = nullable1 } :
-          t)
-        ({ kind = kind2; value_subkind = value_subkind2; nullable = nullable2 } :
-          t) =
-      let c = compare kind1 kind2 in
-      if c <> 0
-      then c
-      else
-        let c = Non_null_value_subkind.compare value_subkind1 value_subkind2 in
-        if c <> 0 then c else Nullable.compare nullable1 nullable2
+    let compare = Non_null_value_subkind.compare_full_kind
 
     let equal t1 t2 = compare t1 t2 = 0
 
-    let hash ({ kind; value_subkind; nullable } : t) =
-      Hashtbl.hash
-        ( hash kind,
-          Non_null_value_subkind.hash value_subkind,
-          Nullable.hash nullable )
+    let hash = Non_null_value_subkind.hash_full_kind
   end)
 
   let has_useful_subkind_info (t : t) =
