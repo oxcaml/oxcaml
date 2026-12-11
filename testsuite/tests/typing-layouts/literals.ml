@@ -18,12 +18,16 @@ module Int64_u = Stdlib_upstream_compatible.Int64_u
 module Nativeint_u = Stdlib_upstream_compatible.Nativeint_u
 module Int_u = Stdlib_stable.Int_u
 module Char_u = Stdlib_stable.Char_u
+module Float32_u = Stdlib_stable.Float32_u
 
 external box_uint64_u : uint64_u -> int64 = "%box_int64"
 external tag_uint8_u : uint8_u -> int = "%tag_int8"
 
 let test_float s f =
   Format.printf "%s: %f\n" s (Float_u.to_float f); Format.print_flush ()
+let test_float32 s f =
+  Format.printf "%s: %f\n" s (Float32_u.to_float f |> Float_u.to_float);
+  Format.print_flush ()
 let test_int32 s f =
   Format.printf "%s: %ld\n" s (Int32_u.to_int32 f); Format.print_flush ()
 let test_int64 s f =
@@ -46,9 +50,11 @@ module Int64_u = Stdlib_upstream_compatible.Int64_u
 module Nativeint_u = Stdlib_upstream_compatible.Nativeint_u
 module Int_u = Stdlib_stable.Int_u
 module Char_u = Stdlib_stable.Char_u
+module Float32_u = Stdlib_stable.Float32_u
 external box_uint64_u : uint64_u -> int64 = "%box_int64"
 external tag_uint8_u : uint8_u -> int = "%tag_int8"
 val test_float : string -> Float_u.t -> unit = <fun>
+val test_float32 : string -> Float32_u.t -> unit = <fun>
 val test_int32 : string -> Int32_u.t -> unit = <fun>
 val test_int64 : string -> Int64_u.t -> unit = <fun>
 val test_uint64 : string -> uint64_u -> unit = <fun>
@@ -313,11 +319,15 @@ let () = test_int32 "type_directed_int32" 0
 let () = test_int64 "type_directed_int64" 9223372036854775807
 let () = test_nativeint "type_directed_nativeint" (-42)
 let () = test_int "type_directed_int" 0xFF
+let () = test_float "type_directed_float" 42.0
+let () = test_float32 "type_directed_float32" (-43.0)
 [%%expect{|
 type_directed_int32: 0
 type_directed_int64: 9223372036854775807
 type_directed_nativeint: -42
 type_directed_int: 255
+type_directed_float: 42.000000
+type_directed_float32: -43.000000
 |}]
 
 (* disambiguation works with type aliases *)
@@ -580,6 +590,11 @@ Line 1, characters 23-43:
 Error: Integer literal exceeds the range of representable integers of type "unativeint_u"
 |}]
 
+let _ : float32 = 42.
+[%%expect{|
+- : float32 = 42.s
+|}]
+
 (* extra testing to make sure unsigned literals are parsed correctly *)
 external b8_repr_equal : uint8_u -> int8# -> bool = "%int8#_equal"
 let _ = b8_repr_equal 255 (-#1s);;
@@ -588,6 +603,16 @@ let _ = b8_repr_equal 200 (-#56s);;
 external b8_repr_equal : uint8_u -> int8# -> bool = "%int8#_equal"
 - : bool = true
 - : bool = true
+|}]
+
+(* ints can't disambiguate to floats *)
+let _ : float32_u = 42
+[%%expect{|
+Line 1, characters 20-22:
+1 | let _ : float32_u = 42
+                        ^^
+Error: The constant "42" has type "int" but an expression was expected of type
+         "float32_u"
 |}]
 
 (* regression involving disambiguation and [protect_expansion] *)
@@ -716,6 +741,19 @@ f #5.;;
 val f : float# -> [> `Five | `Four | `Other ] = <fun>
 - : [> `Five | `Four | `Other ] = `Five
 |}];;
+
+let is_42 (x : float#) =
+  match x with
+  | 42. -> true
+  | _ -> false
+
+let fourty_two_is_42 = is_42 #42.
+let fourty_three_is_42 = is_42 #43.
+[%%expect{|
+val is_42 : float# -> bool = <fun>
+val fourty_two_is_42 : bool = true
+val fourty_three_is_42 : bool = false
+|}]
 
 let f x =
   match x with
