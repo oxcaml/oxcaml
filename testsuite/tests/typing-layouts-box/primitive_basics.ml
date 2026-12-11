@@ -1,6 +1,6 @@
 (* TEST
  include stdlib_stable;
- flags = "-extension layouts_alpha";
+ flags = "-extension layouts_alpha -extension simd -extension layout_poly_alpha";
  flambda2;
  { expect; expect.opt; }
 *)
@@ -328,4 +328,56 @@ module M :
     val c : u -> int
     val set_c : u box -> int -> unit
   end
+|}]
+
+(* [box] and [unbox] cannot be used on vectors. We only test that [vec128]s
+   error, since the error behavior for larger vectors and masks is platform
+   specific. *)
+let box_vec128 (x : int64x2#) = box x
+[%%expect{|
+Line 1, characters 32-37:
+1 | let box_vec128 (x : int64x2#) = box x
+                                    ^^^^^
+Error: The "%box" primitive cannot be used on vectors.
+       Hint: Try using "%box_vec128" instead.
+|}]
+
+let unbox_vec128 (x : int64x2) : int64x2# = unbox x
+[%%expect{|
+Line 1, characters 44-51:
+1 | let unbox_vec128 (x : int64x2) : int64x2# = unbox x
+                                                ^^^^^^^
+Error: The "%unbox" primitive cannot be used on vectors.
+       Hint: Try using "%unbox_vec128" instead.
+|}]
+
+(* The check also happens when a layout-polymorphic function is instantiated
+   with a vector. *)
+let box_poly_vec128 (x : int64x2#) =
+  let poly_ box_poly x = box x in
+  box_poly x
+[%%expect{|
+Line 2, characters 25-30:
+2 |   let poly_ box_poly x = box x in
+                             ^^^^^
+Error: The "%box" primitive cannot be used on vectors.
+       Hint: Try using "%box_vec128" instead.
+|}]
+
+type contains_vector = { mutable v : int64x4#; u : unit# }
+let box_contains_vector (x : contains_vector#) = box x
+let unbox_contains_vector (x : contains_vector) : contains_vector# = unbox x
+[%%expect{|
+type contains_vector = { mutable v : int64x4#; u : unit#; }
+val box_contains_vector : contains_vector# -> contains_vector = <fun>
+val unbox_contains_vector : contains_vector -> contains_vector# = <fun>
+|}]
+
+type contains_mask = { mutable m : mask#; u : unit# }
+let box_contains_mask (x : contains_mask#) = box x
+let unbox_contains_mask (x : contains_mask) : contains_mask# = unbox x
+[%%expect{|
+type contains_mask = { mutable m : mask#; u : unit#; }
+val box_contains_mask : contains_mask# -> contains_mask = <fun>
+val unbox_contains_mask : contains_mask -> contains_mask# = <fun>
 |}]
