@@ -59,11 +59,25 @@ Since such literals are interpreted as unsigned, they may not have a leading
 ## Type-directed disambiguation of char literals
 
 Char literals may be disambiguated as `uint8_u`.
-```
+```ocaml
 let _ : uint8_u = 'a';;
 let is_alpha (x : uint8_u) =
   match x with
   | 'a'..'z' | 'A'..'Z' -> true
   | _ -> false
 ;;
+```
+
+## Type-directed disambiguation of float literals
+
+Float literals with no suffix and no `#` prefix can be disambiguated if their
+type can be inferred exactly.
+```ocaml
+let four = Float32_u.add 2. 2.
+```
+Int literals can't be disambiguated to floats:
+```ocaml
+# let four = Float32_u.add 2 2;;
+Error: The constant 2 has type int but an expression was expected of type
+         float32_u
 ```
