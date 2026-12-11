@@ -3976,6 +3976,59 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
     } in
     open_descr, mode, sg, newenv
 
+(* [-upstream-source]. [include M] copies the values of [M] into the current
+   structure. Those that an identifier would be eta-expanded for (see
+   [Ctype.upstream_source_erase_type]) are rebound to that expansion, as if
+   [include M] were followed by [let f = f], so that the structure exports them
+   at their legacy types. Submodules are handled by re-including them.
+   Primitives stay primitives; [Includecore] compares them at their legacy
+   types. *)
+and upstream_source_rebindings env sg =
+  let open Ast_helper in
+  let loc = Location.none in
+  let rec needs_rebinding sg =
+    List.exists
+      (function
+        | Sig_value (_, { val_kind = Val_reg _; val_type; _ }, _) ->
+          Option.is_some (Ctype.upstream_source_erase_type val_type)
+        | Sig_module (_, Mp_present, md, _, _, _) ->
+          submodule_needs_rebinding md
+        | _ -> false)
+      sg
+  and submodule_needs_rebinding (md : Types.module_declaration) =
+    match Mtype.scrape env md.md_type with
+    | Mty_signature sg -> needs_rebinding sg
+    | _ | (exception _) -> false
+  in
+  let silence =
+    Attr.mk ~loc (mkloc "ocaml.warning" loc)
+      (PStr [ Str.eval ~loc (Exp.constant ~loc (Const.string "-a")) ])
+  in
+  List.filter_map
+    (function
+      | Sig_value (id, { val_kind = Val_reg _; val_type; _ }, _)
+        when Option.is_some (Ctype.upstream_source_erase_type val_type) ->
+        let name = Ident.name id in
+        Some
+          (Str.value ~loc Nonrecursive
+             [ Vb.mk ~loc ~attrs:[ silence ]
+                 (Pat.var ~loc (mkloc name loc))
+                 (Exp.ident ~loc (mkloc (Longident.Lident name) loc)) ])
+      | Sig_module (id, Mp_present, md, _, _, _)
+        when submodule_needs_rebinding md ->
+        let name = Ident.name id in
+        Some
+          (Str.module_ ~loc
+             (Mb.mk ~loc
+                (mkloc (Some name) loc)
+                (Mod.structure ~loc
+                   [ Str.include_ ~loc
+                       (Incl.mk ~loc
+                          (Mod.ident ~loc
+                             (mkloc (Longident.Lident name) loc))) ])))
+      | _ -> None)
+    sg
+
 and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
   let names = Signature_names.create () in
   let loc_md = location_of_structure sstr in
@@ -4461,6 +4514,13 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
             in
             Cmt_format.set_saved_types
               (Cmt_format.Partial_structure_item str :: previous_saved_types);
+            let srem =
+              match desc with
+              | Tstr_include { incl_kind = Tincl_structure; _ }
+                when !Clflags.upstream_source ->
+                upstream_source_rebindings new_env sg @ srem
+              | _ -> srem
+            in
             type_struct new_env shape_map srem (str :: str_acc)
               (List.rev_append sg sig_acc)
               (List.rev_append sg sig_acc_include_functor)
@@ -4537,6 +4597,35 @@ and normalize_signature_item = function
   | Sig_module(_id, _, md, _, _, _) -> normalize_modtype md.md_type
   | _ -> ()
 
+(* [-upstream-source]. [module type of M] is the signature an upstream
+   program expects [M] to have: values are at the types of their
+   eta-expansions (see [upstream_source_rebindings]) and carry no modalities,
+   so that a module which redefines some of them at legacy modes matches. *)
+let rec upstream_source_erase_modtype mty =
+  match mty with
+  | Mty_signature sg ->
+    Mty_signature
+      (List.map
+         (function
+           | Sig_value
+               (id, ({ val_kind = Val_reg _ | Val_prim _; val_type; _ } as vd),
+                vis) ->
+             let val_type =
+               Option.value
+                 (Ctype.upstream_source_erase_type val_type)
+                 ~default:val_type
+             in
+             let val_modalities = Mode.Modality.(of_const Const.id) in
+             Sig_value (id, { vd with val_type; val_modalities }, vis)
+           | Sig_module (id, pres, md, rec_, vis, ment) ->
+             let md =
+               { md with md_type = upstream_source_erase_modtype md.md_type }
+             in
+             Sig_module (id, pres, md, rec_, vis, ment)
+           | item -> item)
+         sg)
+  | mty -> mty
+
 (* Extract the module type of a module expression *)
 
 let type_module_type_of env smod =
@@ -4569,6 +4658,9 @@ let type_module_type_of env smod =
   let zap_modality = Ctype.zap_modalities_to_floor_if_modes_enabled_at Stable in
   let mty =
     remove_modality_and_zero_alloc_variables_mty env ~zap_modality mty
+  in
+  let mty =
+    if !Clflags.upstream_source then upstream_source_erase_modtype mty else mty
   in
   tmty, mty
 

@@ -270,6 +270,20 @@ let value_descriptions_without_modes ~loc env name
      variables) when [Prepare_for_saving] or [Saving] / [Loading] respectively.
      These are only needed when interacting with .cmi files, not here *)
   let prim_coercion_zero_alloc_check = value_descriptions_zero_alloc vd1 vd2 in
+  let vd1 =
+    (* A primitive is expanded at each use, so unlike other values it can be
+       given the type of its eta-expansion without a wrapper. *)
+    match vd1.val_kind with
+    | Val_prim _
+      when !Clflags.upstream_source
+           && Option.is_none (Ctype.upstream_source_erase_type vd2.val_type)
+      ->
+      begin match Ctype.upstream_source_erase_type vd1.val_type with
+      | Some val_type -> { vd1 with val_type }
+      | None -> vd1
+      end
+    | _ -> vd1
+  in
   let val_lpoly1 = Lpoly.get_exn vd1.val_lpoly in
   let val_lpoly2 = Lpoly.get_exn vd2.val_lpoly in
   match vd1.val_kind with
@@ -1162,6 +1176,9 @@ module Record_diffing = struct
       | Legacy ->
         begin match rep1, rep2 with
         | Record_undetermined, Record_undetermined -> None
+        | Record_undetermined, Record_boxed when !Clflags.upstream_source ->
+          (* As for variants in [compare_constructor_shapes]. *)
+          None
         | Record_undetermined, _ -> Some (Fixed_representation Second)
         | _, Record_undetermined -> Some (Fixed_representation First)
 
@@ -1277,6 +1294,10 @@ module Variant_diffing = struct
       : constructor_mismatch option =
     match shape1, shape2 with
     | None, None -> None
+    | None, Some Constructor_uniform_value when !Clflags.upstream_source ->
+        (* [type 'a t = 'a option = None | Some of 'a]: the re-export restricts
+           the parameter of the original, of kind [any], to [value]. *)
+        None
     | Some _, None -> Some (Fixed_representation First)
     | None, Some _ -> Some (Fixed_representation Second)
     | Some Constructor_immediate_all_void,
@@ -1731,6 +1752,16 @@ let type_declarations ?(equality = false) ~loc env ~mark name
   (* Step 2 from the Note *)
   let decl1 = Ctype.generic_instance_declaration decl1 in
   let decl2 = Ctype.generic_instance_declaration decl2 in
+  if !Clflags.upstream_source && Option.is_some decl1.type_manifest then
+    (* [type 'a t = 'a list] against [type ('a : any) t = 'a list]: a
+       definition that is equal to an existing type may restrict the kinds of
+       its parameters. *)
+    List.iter2
+      (fun param1 param2 ->
+        match get_desc param1, get_desc param2 with
+        | Tvar { jkind; _ }, Tvar _ -> Types.set_var_jkind param2 jkind
+        | _ -> ())
+      decl1.type_params decl2.type_params;
   (* Step 3 from the Note *)
   let rigidity_info = Ctype.Rigidify.rigidify_list decl2.type_params in
   (* Step 4 from the Note *)

@@ -9623,3 +9623,89 @@ let apply_left_is_contained_by is_contained_by ?(modalities = Modality.Const.id)
 let apply_right_is_contained_by is_contained_by
   ?(modalities = Modality.Const.id) mode =
   Modality.Const.apply_right ~is_contained_by modalities mode
+
+(* [-upstream-source]. A value whose type has a non-legacy mode on one of the
+   arrows of its spine, such as
+   [List.mem : 'a @ local -> 'a list @ local -> bool], does not unify with the
+   type an upstream program expects of it. Such an identifier is typed as its
+   eta-expansion [fun x y -> List.mem x y], whose type has legacy modes.
+
+   Returns the labels of the parameters to eta-expand over: the arrows up to
+   the last one with a non-legacy mode. Returns [None] if no expansion is
+   needed, or if the expansion would not typecheck at legacy modes: a
+   parameter that rejects legacy arguments (say [@ portable] or [@ unique]),
+   or a result that is not usable at legacy modes (say [@ local]). *)
+let upstream_source_eta_labels ty =
+  (* A variable that is not generic belongs to a function still being
+     inferred, such as the parameter of an enclosing [fun]: leave it alone.
+     A generic variable can be instantiated to legacy. *)
+  let legacy = Mode.With_locality.Const.legacy in
+  let check m ~if_const =
+    match Mode.With_locality.Guts.check_const m with
+    | Some c -> if_const c
+    | None -> if Mode.With_locality.check_generic m then `Erasable else `Legacy
+  in
+  let check_arg m =
+    check m ~if_const:(fun c ->
+      if Mode.With_locality.Const.equal c legacy then `Legacy
+      else if Mode.With_locality.Const.le legacy c then `Erasable
+      else `Not_erasable)
+  in
+  let check_ret m =
+    check m ~if_const:(fun c ->
+      if Mode.With_locality.Const.equal c legacy then `Legacy
+      else if Mode.With_locality.Const.le c legacy then `Erasable
+      else `Not_erasable)
+  in
+  let is_polymorphic_parameter ty =
+    match get_desc ty with Tpoly (_, _ :: _) -> true | _ -> false
+  in
+  (* [rev_labels] are the labels of the arrows above [ty]. [returned_legacy]
+     is whether the arrow above returns [ty] at a legacy mode; if not, the
+     expansion must cover [ty] as well, for instance the closure [b -> c]
+     that [a @ local -> b -> c] returns at mode [local]. *)
+  let rec through_last_non_legacy_arrow ty rev_labels ~returned_legacy =
+    match get_desc ty with
+    | Tarrow ((label, marg, mret), ty_arg, ty_ret, _)
+      when not (is_polymorphic_parameter ty_arg) ->
+      let rev_labels = label :: rev_labels in
+      let arg = check_arg marg in
+      begin match
+        through_last_non_legacy_arrow ty_ret rev_labels
+          ~returned_legacy:(check_ret mret = `Legacy)
+      with
+      | (`Expand _ | `Not_erasable) as deeper ->
+        if arg = `Not_erasable then `Not_erasable else deeper
+      | `Legacy ->
+        (* This is the last arrow of the expansion, if there is one. *)
+        begin match arg, check_ret mret with
+        | `Not_erasable, _ | _, `Not_erasable -> `Not_erasable
+        | `Legacy, `Legacy when returned_legacy -> `Legacy
+        | (`Legacy | `Erasable), (`Legacy | `Erasable) ->
+          `Expand (List.rev rev_labels)
+        end
+      end
+    | _ -> `Legacy
+  in
+  match through_last_non_legacy_arrow ty [] ~returned_legacy:true with
+  | `Expand labels -> Some labels
+  | `Legacy | `Not_erasable -> None
+
+(* The type of the eta-expansion of a value of type [ty], if it needs one. *)
+let upstream_source_erase_type ty =
+  match upstream_source_eta_labels ty with
+  | None -> None
+  | Some labels ->
+    let rec erase ty n =
+      match get_desc ty with
+      | Tarrow ((label, _, _), ty_arg, ty_ret, _) when n > 0 ->
+        newgenty
+          (Tarrow
+             ( (label, Mode.With_locality.legacy, Mode.With_locality.legacy),
+               ty_arg,
+               erase ty_ret (n - 1),
+               commu_ok ))
+      | _ -> ty
+    in
+    Some (erase ty (List.length labels))
+

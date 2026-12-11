@@ -360,6 +360,7 @@ let read_one_param ppf position name v =
   | "nostdlib" -> set "nostdlib" [ no_std_include ] v
   | "no-auto-include-otherlibs" -> set "nostdlib" [ no_auto_include_otherlibs ] v
   | "nocwd" -> set "nocwd" [ no_cwd ] v
+  | "upstream-source" -> set "upstream-source" [ upstream_source ] v
   | "linkall" -> set "linkall" [ link_everything ] v
   | "llvm-backend" -> set "llvm-backend" [ Clflags.llvm_backend ] v
   | "nolabels" -> set "nolabels" [ classic ] v

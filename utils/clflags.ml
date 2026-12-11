@@ -1261,6 +1261,8 @@ let zero_alloc_assert = ref Zero_alloc_annotations.Assert.Assert_default (* -zer
 
 let no_auto_include_otherlibs = ref false      (* -no-auto-include-otherlibs *)
 
+let upstream_source = ref false                (* -upstream-source *)
+
 let dissector = ref false                      (* -dissector *)
 let dissector_partition_size_default = 1.0     (* Default size in GiB *)
 let dissector_partition_size = ref None        (* -dissector-partition-size *)
