@@ -214,9 +214,8 @@ Each numeric type has its own library for working with it: `float_u`,
   [some restrictions](#using-unboxed-types-in-structures), including as
   constructor arguments (`| K of int64_u`), in inline records
   (`| K of { x : nativeint_u }`) and in `[@@unboxed]` records
-  (`type t = { x : float# } [@@unboxed]`). Additionally, blocks in which every
-  field is a `float` or has layout `float64` are represented as flat float
-  arrays.
+  (`type t = { x : float# } [@@unboxed]`). Additionally, records in which every
+  field is a `float` are represented as flat float arrays.
 
 * With a few specific exceptions (documented below), existing types all expect
   `value` arguments. Thus for basically any `t`, you cannot write `float# t` or
@@ -566,14 +565,6 @@ features, but can be relevant when writing C bindings or OCaml code that depends
 on the runtime representation of values. It is stable in the sense that it never
 changes the relative order of two values, or of two non-values.  Immediates
 count as values for this purpose (they are always moved to the prefix).
-
-There is a special case for records (but not modules) that consist solely of
-`float` and
-`float#` fields. The "flat float record optimization" applies to any such
-record&mdash;all of the fields are stored flat, even the `float` ones that will
-require boxing upon projection. The fields are also not reordered. This special
-case exists to provide a better migration story for all-`float` records to which
-the flat float record optimization currently applies.
 
 Blocks may contain unboxed products, in which case the products are "flattened"
 to become individual fields of the block, and reordered to accommodate the mixed

@@ -5,8 +5,8 @@
 
 (* Test printing of values in the bytecode and native toplevels *)
 
-(* All-float *)
-type t = { flt : float; uflt : float# } [@@flatten_floats]
+(* float and float# *)
+type t = { flt : float; uflt : float# }
 
 let t = { flt = 4.0; uflt = #5.0 }
 

@@ -275,7 +275,6 @@ type block_path_kind =
 
 (** Why a block index or dereference pattern can't point through a type *)
 type block_path_bad_type_reason =
-  | Flatten_floats_record  (** [[@@flatten_floats]] *)
   | Float_record
   | Float_array_record  (** [[@@represent_as_float_array]] *)
   | Unboxed_record  (** [[@@unboxed]] *)
