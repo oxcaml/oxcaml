@@ -1906,13 +1906,13 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Primitive (Psetfield(n, Pointer, init), arity), [_; p2] -> begin
       match fst (maybe_pointer_type env p2) with
       | Pointer -> None
-      | (Immediate | Gc_ignorable) as ptr ->
-        Some (Primitive (Psetfield(n, ptr, init), arity))
+      | (Immediate | Gc_ignorable) as pointerness ->
+        Some (Primitive (Psetfield(n, pointerness, init), arity))
     end
   | Primitive (Pfield (n, Pointer, mut), arity), _ ->
       (* try strength reduction based on the *result type* *)
-      let is_int = fst (maybe_pointer_type env res_ty) in
-      Some (Primitive (Pfield (n, is_int, mut), arity))
+      let pointerness = fst (maybe_pointer_type env res_ty) in
+      Some (Primitive (Pfield (n, pointerness, mut), arity))
   | Primitive (Psetmixedfield ([0], [| elt |], init), arity), [_; p2] ->
       (* CR-someday lmaurer: What's really important here is to find out whether
          we can skip the [caml_modify], and for that we could just see whether
@@ -2093,8 +2093,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
   | Atomic (Load, Field_like ((Ref | Loc | Field) as kind, Pointer)), _ ->
     (match fst (maybe_pointer_type env res_ty) with
     | Pointer -> None
-    | (Immediate | Gc_ignorable) as ptr ->
-      Some (Atomic (Load, Field_like (kind, ptr))))
+    | (Immediate | Gc_ignorable) as pointerness ->
+      Some (Atomic (Load, Field_like (kind, pointerness))))
   | Atomic (Set _ as op, Field_like ((Ref | Loc) as kind, Pointer)), [_; v]
   | Atomic (Set _ as op, Field_like (Field as kind, Pointer)), [_; _; v]
   | Atomic (Exchange _ as op, Field_like ((Ref | Loc) as kind, Pointer)),
@@ -2111,8 +2111,8 @@ let specialize_primitive env loc ty ~has_constant_constructor ~poly_sort
     (* Checking [v] is sufficient for CAS: we only need the contents' type. *)
     (match fst (maybe_pointer_type env v) with
     | Pointer -> None
-    | (Immediate | Gc_ignorable) as ptr ->
-      Some (Atomic (op, Field_like (kind, ptr))))
+    | (Immediate | Gc_ignorable) as pointerness ->
+      Some (Atomic (op, Field_like (kind, pointerness))))
   | Atomic (Set _ as op, Idx_like (Idx, _)), [_; _; v]
   | Atomic (Exchange _ as op, Idx_like (Idx, _)), [_; _; v]
   | Atomic (Compare_and_set _ as op, Idx_like (Idx, _)), [_; _; _; v]
