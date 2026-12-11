@@ -503,9 +503,7 @@ type primitive =
   | Pset_ext_ptr of layout * modify_mode
   | Pbox of layout * locality_mode
   | Punbox of layout
-  (* The definition of a template: allocates its environment like
-     [Pmakeblock (0, Immutable, Shape shape, mode)]. The template's
-     instantiations ([Lcode]) are only ever passed environments created here. *)
+  (* Allocates a block for [template]'s captured environment. *)
   | Ptemplate_env of
       { template : Template_id.t;
         shape : mixed_block_shape;
