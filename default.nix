@@ -750,9 +750,10 @@ let
     JSOO_QCHECK_SRC = qcheckSrc;
   };
 
-  # Run make buildTarget with an installed OxCaml, then installTarget, which
-  # installs findlib packages under $out/lib and executables under $out/bin.
-  # Without an installTarget, $out is empty (for checks).
+  # Run make buildTarget with an installed compiler (usually OxCaml), then
+  # installTarget, which installs findlib packages under $out/lib and
+  # executables under $out/bin. Without an installTarget, $out is empty (for
+  # checks).
   mkAstDependentLibsBuild =
     {
       pname,
@@ -760,21 +761,23 @@ let
       installTarget ? null,
       sources,
       extraNativeBuildInputs ? [ ],
+      buildInputs ? [ ],
       postBuild ? "",
       postInstall ? "",
     }:
-    oxcaml:
+    compiler:
     stdenv.mkDerivation (
       {
         inherit pname;
-        inherit (oxcaml) version meta;
+        inherit (compiler) version meta;
         inherit src;
 
         nativeBuildInputs = [
           dune
-          oxcaml
+          compiler
         ]
         ++ extraNativeBuildInputs;
+        inherit buildInputs;
 
         dontConfigure = true;
         # Darwin's strip aborts on the installed .wasm runtimes.
@@ -785,7 +788,7 @@ let
           "SHELL=${stdenv.shell}"
           "REQUIRES_CONFIGURATION="
           "DUNE=${dune}/bin/dune"
-          "OXCAML_INSTALL=${oxcaml}"
+          "OXCAML_INSTALL=${compiler}"
         ];
 
         buildFlags = [ buildTarget ];
@@ -817,6 +820,32 @@ let
     pkgs.binaryen
     pkgs.makeWrapper
   ];
+
+  # For make jsoo-build-boot (and ppxlib-jane-build-boot): js_of_ocaml's
+  # dependencies, built by the upstream boot compiler. The opam CI gets them
+  # from oxcaml-ci-deps. findlib's setup hook puts the others on OCAMLPATH.
+  jsooBootBuildInputs = builtins.attrValues {
+    inherit (bootOcamlPackages)
+      findlib
+      ppxlib
+      sedlex
+      cmdliner
+      yojson
+      menhirLib
+      ocaml-compiler-libs
+      ;
+  };
+
+  # Builds the js_of_ocaml packages of external/js_of_ocaml with the upstream
+  # boot compiler and the regular packages of their dependencies (make
+  # jsoo-build-boot), as users of upstream OCaml would build them.
+  jsooBootBuild = mkAstDependentLibsBuild {
+    pname = "oxcaml-jsoo-boot";
+    buildTarget = "jsoo-build-boot";
+    sources = { };
+    extraNativeBuildInputs = [ bootOcamlPackages.findlib ] ++ jsooTools;
+    buildInputs = jsooBootBuildInputs;
+  } bootOcamlPackages.ocaml;
 
   # wasm_of_ocaml runs the Binaryen tools from PATH.
   wrapWasmOfOcaml = ''
@@ -1060,7 +1089,8 @@ stdenv.mkDerivation {
   buildInputs = [
     pkgs.llvm # llvm-objcopy is used for debuginfo
   ]
-  ++ lib.optionals withMerlin merlinDev.devBuildInputs;
+  ++ lib.optionals withMerlin merlinDev.devBuildInputs
+  ++ lib.optionals withJsoo jsooBootBuildInputs;
 
   # The installed compiler runs its C compiler by name, and through it the
   # assembler and the linker. Naming that C compiler here makes Nix put it on
@@ -1186,6 +1216,7 @@ stdenv.mkDerivation {
       ocaml_5_4_0
       ocamlformat
       lldb
+      jsooBootBuild
       mkPpxlibLibs
       mkJsooLibs
       mkJsooSmokeTest
