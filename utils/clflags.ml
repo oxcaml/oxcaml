@@ -255,19 +255,44 @@ let ikinds_debug = ref false            (* -ikinds-debug *)
 let default_timings_precision  = 3
 let timings_precision = ref default_timings_precision (* -dtimings-precision *)
 let all_profile_columns : profile_column list = [ `Time; `Alloc; `Counters ]
-let profile_columns : profile_column list ref = ref [] (* -dprofile/-dtimings/-dcounters *)
+let profile_columns : profile_column list ref = ref []
+  (* -dprofile/-dtimings/-dcounters/-dprofile-action-trace *)
 let profile_level = ref 0 (* -dprofile-level *)
 let profile_granularity : profile_granularity_level ref = ref File_level (* -dgranularity *)
+let print_profile = ref false (* -dprofile/-dtimings/-dcounters *)
+let profile_action_trace = ref false (* -dprofile-action-trace *)
 
 (* Profiling is on iff [profile_level > 0]. Its data is printed iff
-   [profile_columns <> []], which implies [profile_level > 0]. *)
+   [print_profile] and written to the action trace iff [profile_action_trace],
+   both of which imply [profile_columns <> []] and [profile_level > 0]. *)
 let set_profile_columns columns =
-  profile_columns := columns;
-  if columns <> [] && !profile_level = 0 then profile_level := max_int
+  print_profile := columns <> [];
+  match columns with
+  | [] -> if not !profile_action_trace then profile_columns := []
+  | _ :: _ -> (
+    profile_columns := columns;
+    if !profile_level = 0 then profile_level := max_int)
+
+let set_profile_action_trace enabled =
+  profile_action_trace := enabled;
+  if enabled then begin
+    if !profile_columns = [] then profile_columns := all_profile_columns;
+    if !profile_level = 0 then profile_level := max_int
+  end
 
 let set_profile_level level =
   profile_level := level;
-  if level = 0 then profile_columns := []
+  if level = 0 then begin
+    profile_columns := [];
+    print_profile := false;
+    profile_action_trace := false
+  end
+
+(* Only the setters above may change these, so that they keep their invariant *)
+let profile_columns () = !profile_columns
+let profile_level () = !profile_level
+let print_profile () = !print_profile
+let profile_action_trace () = !profile_action_trace
 let profile_output_name : string option ref = ref None (* -dprofile-output *)
 
 let profile_granularity_level_mapping = [

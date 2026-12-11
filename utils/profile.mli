@@ -83,6 +83,10 @@ Format.formatter -> Clflags.profile_column list -> timings_precision:int -> unit
 (** Outputs the selected recorded profiling information in CSV format to the
     formatter. *)
 
+val output_to_action_trace : Clflags.profile_column list -> unit
+(** Outputs the selected recorded profiling information to the action trace
+    (see {!Action_trace}). *)
+
 (** Command line flags *)
 
 val options_doc : string
