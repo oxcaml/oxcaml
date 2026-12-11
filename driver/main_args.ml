@@ -1197,19 +1197,19 @@ let mk_opaque f =
 
 let mk_persistent_deps f =
   "-persistent-deps", Arg.Unit f,
-  " Record in the import table of the output where the interfaces it\n\
-  \     imports were found, as paths relative to [$MANIFEST_FILES_ROOT],\n\
-  \     and leave the consistency of the imports of those interfaces to be\n\
-  \     checked by its users. Only interfaces found through manifests are\n\
-  \     recorded. Without this option, the output records no location and\n\
-  \     leaves no check to its users. Not allowed when linking an\n\
-  \     executable."
+  " The dependencies might still be available when the output is used:\n\
+  \     record in its import table where the interfaces it imports were\n\
+  \     found, as paths relative to [$MANIFEST_FILES_ROOT], and leave the\n\
+  \     consistency of the imports of those interfaces to be checked by its\n\
+  \     users. Only interfaces found through manifests are recorded.\n\
+  \     Without this option, the output records no location and leaves no\n\
+  \     check to its users. Not allowed when linking an executable."
 
 let mk_use_persistent_deps f =
   "-use-persistent-deps", Arg.Unit f,
-  " Load the interfaces whose imports are left to be checked from the\n\
-  \     locations recorded by -persistent-deps, instead of looking for\n\
-  \     them in the load path."
+  " The locations recorded by -persistent-deps are still valid: load the\n\
+  \     interfaces whose imports are left to be checked from there. Without\n\
+  \     this option, checking such imports is an error."
 
 let mk_strict_formats f =
   "-strict-formats", Arg.Unit f,
