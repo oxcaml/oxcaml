@@ -45,18 +45,17 @@ Static data:
      [calls/323: *; counted_id/324: *]
       (template {nlocal = 0} X/388 is_a_functor never_inline never_loop
         (let
-          (X/329 =a X/388
-           *match*/387 =[value<int>] (+:=1 calls/323)
-           initial/330 =[value<int>] (field_int 0 (field_imm 1 X/329))
+          (*match*/387 =[value<int>] (+:=1 calls/323)
+           initial/330 =[value<int>] (field_int 0 (field_imm 1 X/388))
            with_stamp/331 =
              (ktemplate layout_29
                (function {nlocal = 0} x/333[$layout_29] never_inline
                  : #(?, $layout_29)
                  (region
-                   (seq (+:=1 (field_imm 1 X/329))
+                   (seq (+:=1 (field_imm 1 X/388))
                      (make_unboxed_product #(value<int>, $layout_29)
-                       (%int_add (field_imm 0 X/329)
-                         (field_int 0 (field_imm 1 X/329)))
+                       (%int_add (field_imm 0 X/388)
+                         (field_int 0 (field_imm 1 X/388)))
                        (apply (kinstantiate counted_id/324 $layout_29) x/333)))))))
           (makeblock 0 initial/330 with_stamp/331)))))
   (Cross_module_static_lib/pair/1
@@ -69,20 +68,18 @@ Static data:
     (closure { } []
       (template {nlocal = 0} M/390 N/389 is_a_functor never_loop
         (let
-          (M/343 =a M/390
-           N/344 =a N/389
-           i/345 =[value<int>]
+          (i/345 =[value<int>]
              (region
-               (apply (kinstantiate (field_imm 0 M/343) ?)
-                 (apply (kinstantiate (field_imm 0 N/344) ?)
-                   (%int_add (%int_mul 10 (field_imm 1 M/343))
-                     (field_imm 1 N/344)))))
+               (apply (kinstantiate (field_imm 0 M/390) ?)
+                 (apply (kinstantiate (field_imm 0 N/389) ?)
+                   (%int_add (%int_mul 10 (field_imm 1 M/390))
+                     (field_imm 1 N/389)))))
            f/346 =
              (ktemplate layout_59
                (function {nlocal = 0} x/348[$layout_59] : $layout_59
                  (region
-                   (applytail (kinstantiate (field_imm 0 M/343) $layout_59)
-                     (apply (kinstantiate (field_imm 0 N/344) $layout_59)
+                   (applytail (kinstantiate (field_imm 0 M/390) $layout_59)
+                     (apply (kinstantiate (field_imm 0 N/389) $layout_59)
                        x/348))))))
           (makeblock 0 i/345 f/346)))))
 Requires caml_standard_library_nat: no

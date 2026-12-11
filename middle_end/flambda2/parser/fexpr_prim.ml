@@ -1302,8 +1302,8 @@ let write_offset =
                 ( "into_block_or_off_heap",
                   P.Write_offset_kind.Into_block_or_off_heap ) ])
            (labeled "kind" kind_with_subkind)
-           alloc_mode_for_assignments)
-      (fun _ (wok, kind, alloc_mode) -> P.Write_offset (wok, kind, alloc_mode)))
+           init_or_assign)
+      (fun _ (wok, kind, init) -> P.Write_offset (wok, kind, init)))
 
 (* Quaternaries *)
 let atomic_compare_and_set =
@@ -1460,8 +1460,7 @@ module OfFlambda = struct
       atomic_set env (offset_units, a, mode)
     | Bytes_or_bigstring_set (blv, saw) -> bytes_or_bigstring_set env (blv, saw)
     | Bigarray_set (d, k, l) -> bigarray_set env (d, k, l)
-    | Write_offset (wok, kind, alloc_mode) ->
-      write_offset env (wok, kind, alloc_mode)
+    | Write_offset (wok, kind, init) -> write_offset env (wok, kind, init)
 
   let quaternop env (op : P.quaternary_primitive) =
     match op with

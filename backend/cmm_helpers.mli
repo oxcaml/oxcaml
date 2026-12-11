@@ -1098,6 +1098,8 @@ val store :
 
 val caml_modify : dbg:Debuginfo.t -> expression -> expression -> expression
 
+val caml_initialize : dbg:Debuginfo.t -> expression -> expression -> expression
+
 val caml_modify_local :
   dbg:Debuginfo.t -> expression -> expression -> expression -> expression
 

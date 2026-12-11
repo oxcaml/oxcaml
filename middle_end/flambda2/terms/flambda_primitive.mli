@@ -634,11 +634,10 @@ type ternary_primitive =
       * Block_access_field_kind.t
       * Alloc_mode.For_assignments.t
   | Write_offset of
-      Write_offset_kind.t
-      * Flambda_kind.With_subkind.t
-      * Alloc_mode.For_assignments.t
+      Write_offset_kind.t * Flambda_kind.With_subkind.t * Init_or_assign.t
       (** For the arguments (base, byte_offset, payload), write the payload to
-          (base + byte_offset).
+          (base + byte_offset). [Initialization] is only valid for a field of a
+          heap block that has not yet been read, as for [caml_initialize].
 
           - If the write offset kind is [Into_block], the base must be a pointer
             to a block.

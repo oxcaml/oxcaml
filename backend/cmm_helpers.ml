@@ -2213,7 +2213,7 @@ let float_array_set arr ofs newval dbg =
       [array_indexing log2_size_float arr ofs dbg; newval],
       dbg )
 
-let addr_array_initialize arr ofs newval dbg =
+let caml_initialize ~dbg addr newval =
   Cop
     ( Cextcall
         { func = "caml_initialize";
@@ -2225,8 +2225,11 @@ let addr_array_initialize arr ofs newval dbg =
           alloc = false;
           ty_args = []
         },
-      [array_indexing log2_size_addr arr ofs dbg; newval],
+      [addr; newval],
       dbg )
+
+let addr_array_initialize arr ofs newval dbg =
+  caml_initialize ~dbg (array_indexing log2_size_addr arr ofs dbg) newval
 
 (** [zero_extend ~bits dbg e] returns [e] with the most significant
     [arch_bits - bits] bits set to 0 *)

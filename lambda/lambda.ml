@@ -500,7 +500,7 @@ type primitive =
   | Ppoll
   | Pcpu_relax
   | Pget_idx of layout * Asttypes.mutable_flag
-  | Pset_idx of layout * modify_mode
+  | Pset_idx of layout * initialization_or_assignment
   | Pget_ptr of layout * Asttypes.mutable_flag
   | Pset_ptr of layout * modify_mode
   | Pget_ext_ptr of layout * Asttypes.mutable_flag

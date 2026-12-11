@@ -1411,18 +1411,26 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
       x
       (atomic_offset offset_units y)
       ~new_value:z
-  | Write_offset (write_offset_kind, kind, mode) ->
+  | Write_offset (write_offset_kind, kind, init) ->
     let memory_chunk = C.memory_chunk_of_kind kind in
+    let cmm_init : Cmm.initialization_or_assignment =
+      match init with
+      | Initialization -> Initialization
+      | Assignment _ -> Assignment
+    in
     let store =
       if KS.must_be_gc_scannable kind
       then
         (* x = base, y = byte offset, z = new value *)
         let write_into_block x =
-          match mode with
-          | Heap ->
+          match init with
+          | Initialization ->
+            let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
+            C.caml_initialize ~dbg addr z
+          | Assignment Heap ->
             let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
             C.caml_modify ~dbg addr z
-          | Local ->
+          | Assignment Local ->
             (* divide to convert offset from bytes to field number *)
             C.caml_modify_local ~dbg x
               (C.lsr_int y (Cconst_int (C.log2_size_addr, dbg)) dbg)
@@ -1439,14 +1447,13 @@ let ternary_primitive _env dbg f (_x_simple : Simple.t option)
           C.bind "base" x (fun x ->
               let base_is_null = C.eq ~dbg x (C.nativeint ~dbg 0n) in
               C.ite ~dbg base_is_null
-                ~then_:
-                  (C.store ~dbg memory_chunk Assignment ~addr:y ~new_value:z)
+                ~then_:(C.store ~dbg memory_chunk cmm_init ~addr:y ~new_value:z)
                 ~else_:(write_into_block x) ~then_dbg:dbg ~else_dbg:dbg
                 ~then_annots:Branch_annotations.default
                 ~else_annots:Branch_annotations.default)
       else
         let addr = C.add_int_ptr ~ptr_out_of_heap:false x y dbg in
-        C.store ~dbg memory_chunk Assignment ~addr ~new_value:z
+        C.store ~dbg memory_chunk cmm_init ~addr ~new_value:z
     in
     C.return_unit dbg store
 

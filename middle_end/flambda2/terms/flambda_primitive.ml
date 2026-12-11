@@ -2264,9 +2264,7 @@ type ternary_primitive =
       * Block_access_field_kind.t
       * Alloc_mode.For_assignments.t
   | Write_offset of
-      Write_offset_kind.t
-      * Flambda_kind.With_subkind.t
-      * Alloc_mode.For_assignments.t
+      Write_offset_kind.t * Flambda_kind.With_subkind.t * Init_or_assign.t
 
 type quaternary_primitive =
   | Atomic_compare_and_set of
@@ -2353,7 +2351,7 @@ let compare_ternary_primitive p1 p2 =
     then c
     else
       let c = Array_set_kind.compare array_set_kind1 array_set_kind2 in
-      if c <> 0 then c else Alloc_mode.For_assignments.compare mode1 mode2
+      if c <> 0 then c else Init_or_assign.compare mode1 mode2
   | ( ( Array_set _ | Bytes_or_bigstring_set _ | Bigarray_set _
       | Atomic_int_arith _ | Atomic_set _ | Atomic_exchange _ | Write_offset _
         ),
@@ -2436,10 +2434,10 @@ let print_ternary_primitive ppf p =
     fprintf ppf "@[(Atomic_exchange@ %a@ %a@ %a)@]" print_atomic_offset_units
       offset_units Block_access_field_kind.print block_access_field_kind
       Alloc_mode.For_assignments.print mode
-  | Write_offset (write_offset_kind, kind, mode) ->
+  | Write_offset (write_offset_kind, kind, init) ->
     fprintf ppf "@[(Write_offset@ %a %a %a)@]" Write_offset_kind.print
       write_offset_kind Flambda_kind.With_subkind.print kind
-      Alloc_mode.For_assignments.print mode
+      Init_or_assign.print init
 
 let print_quaternary_primitive ppf p =
   let fprintf = Format.fprintf in

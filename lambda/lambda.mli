@@ -494,7 +494,7 @@ type primitive =
   (* Arch-specific pause. Without poll insertion, also acts as a [Ppoll]. *)
   | Pcpu_relax
   | Pget_idx of layout * Asttypes.mutable_flag
-  | Pset_idx of layout * modify_mode
+  | Pset_idx of layout * initialization_or_assignment
   | Pget_ptr of layout * Asttypes.mutable_flag
   | Pset_ptr of layout * modify_mode
   (* External pointer primitives: like [Pget_ptr]/[Pset_ptr] but take only the

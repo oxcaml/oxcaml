@@ -996,9 +996,13 @@ let primitive ppf = function
   | Pget_idx (l, Immutable) ->
       fprintf ppf "(get_idx_imm@ %a)"
         layout l
-  | Pset_idx (l, mode) ->
+  | Pset_idx (l, init) ->
       fprintf ppf "(set_idx%s@ %a)"
-        (match mode with Modify_heap -> "" | Modify_maybe_stack -> "_local")
+        (match init with
+         | Assignment Modify_heap -> ""
+         | Assignment Modify_maybe_stack -> "_local"
+         | Heap_initialization -> "(heap-init)"
+         | Root_initialization -> "(root-init)")
         layout l
   | Pget_ptr (l, Mutable) ->
       fprintf ppf "(get_ptr@ %a)"

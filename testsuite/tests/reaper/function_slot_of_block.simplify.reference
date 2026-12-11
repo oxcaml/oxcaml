@@ -30,7 +30,7 @@ let code inline(never) loopify(never) size(113) newer_version_of(run_0)
          where k2 (k : [ 0 of val |1 of [ 0 of val ] ]) =
            let prim = %get_tag (k) in
            switch prim
-             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1462_42)
              | 1 -> k (k))
     where k1 =
       (apply direct(id2_2_1 &my_alloc_region) inlining_state(depth(1))
@@ -38,7 +38,7 @@ let code inline(never) loopify(never) size(113) newer_version_of(run_0)
          where k1 (k : [ 0 of val |1 of [ 0 of val ] ]) =
            let prim = %get_tag (k) in
            switch prim
-             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1462_42)
              | 1 -> k (k))
     where k (i : [ 0 of val |1 of [ 0 of val ] ]) =
       ((let prim = %get_tag (i) in

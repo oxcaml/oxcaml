@@ -29,10 +29,11 @@ let[@tail_mod_cons] rec map f = function
                                                  (consts (0))
                                                   (non_consts ([0: ?, *]))>]))>)
                 (apply f (field_imm 0 param)) 24029))
-           (seq (apply map_dps block 1 f (field_imm 1 param)) block))
+           (seq (apply map_dps block (idx_field 1) f (field_imm 1 param))
+             block))
          0))
     map_dps
-      (function {nlocal = 0} dst offset[value<int>] f
+      (function {nlocal = 0} dst offset[int64] f
         param[value<
                (consts (0))
                 (non_consts ([0: ?,
@@ -51,9 +52,10 @@ let[@tail_mod_cons] rec map f = function
                                                   (consts (0))
                                                    (non_consts ([0: ?, *]))>]))>)
                  block0_arg0 24029))
-            (seq (setfield_ptr(heap-init)_computed dst offset block)
-              (apply map_dps block 1 f (field_imm 1 param) tailcall)))
-          (setfield_ptr(heap-init)_computed dst offset 0))))
+            (seq ((set_idx(heap-init) ?) dst offset block)
+              (apply map_dps block (idx_field 1) f
+                (field_imm 1 param) tailcall)))
+          ((set_idx(heap-init) ?) dst offset 0))))
   (apply (field_imm 1 (global Toploop!)) "map" map))
 val map : ('a -> 'b) -> 'a list -> 'b list = <fun>
 |}]
@@ -97,11 +99,13 @@ let[@tail_mod_cons] rec rec_map f = function
                                                      (consts ())
                                                       (non_consts ([0: *, *]))>]))>)
                     (apply f (field_imm 0 *match*)) 24029))
-               (seq (apply rec_map_dps block 1 f (field_imm 1 *match*))
+               (seq
+                 (apply rec_map_dps block (idx_field 1) f
+                   (field_imm 1 *match*))
                  block))))
          0))
     rec_map_dps
-      (function {nlocal = 0} dst offset[value<int>] f
+      (function {nlocal = 0} dst offset[int64] f
         param[value<
                (consts (0))
                 (non_consts ([0: value<(consts ()) (non_consts ([0: *, *]))>]))>]
@@ -121,7 +125,7 @@ let[@tail_mod_cons] rec rec_map f = function
                                                    (non_consts ([0: *, *]))>]))>)
                  block1_arg0 24029))
             (seq
-              (setfield_ptr(heap-init)_computed dst offset
+              ((set_idx(heap-init) ?) dst offset
                 (makeblock 0 (value<
                                (consts ())
                                 (non_consts ([0: *,
@@ -129,8 +133,9 @@ let[@tail_mod_cons] rec rec_map f = function
                                                (consts (0))
                                                 (non_consts ([0: *]))>]))>)
                   block))
-              (apply rec_map_dps block 1 f (field_imm 1 *match*) tailcall)))
-          (setfield_ptr(heap-init)_computed dst offset 0))))
+              (apply rec_map_dps block (idx_field 1) f
+                (field_imm 1 *match*) tailcall)))
+          ((set_idx(heap-init) ?) dst offset 0))))
   (apply (field_imm 1 (global Toploop!)) "rec_map" rec_map))
 val rec_map : ('a -> 'b) -> 'a rec_list -> 'b rec_list = <fun>
 |}]
@@ -188,10 +193,12 @@ let[@tail_mod_cons] rec trip = function
                                       value<
                                        (consts (0)) (non_consts ([0: *, *]))>]))>)
                       (makeblock 0 (?,value<int>) x 2) 24029))
-                 (seq (apply trip_dps block 1 (field_imm 1 param)) block)))))
+                 (seq
+                   (apply trip_dps block (idx_field 1) (field_imm 1 param))
+                   block)))))
          0))
     trip_dps
-      (function {nlocal = 0} dst offset[value<int>]
+      (function {nlocal = 0} dst offset[int64]
         param[value<
                (consts (0))
                 (non_consts ([0: ?,
@@ -225,7 +232,7 @@ let[@tail_mod_cons] rec trip = function
                                  value<(consts (0)) (non_consts ([0: *, *]))>]))>)
                  block2_arg0 24029))
             (seq
-              (setfield_ptr(heap-init)_computed dst offset
+              ((set_idx(heap-init) ?) dst offset
                 (makeblock 0 (value<
                                (consts ()) (non_consts ([0: ?, value<int>]))>,
                   value<
@@ -249,8 +256,9 @@ let[@tail_mod_cons] rec trip = function
                                     value<
                                      (consts (0)) (non_consts ([0: *, *]))>]))>)
                     block1_arg0 block)))
-              (apply trip_dps block 1 (field_imm 1 param) tailcall)))
-          (setfield_ptr(heap-init)_computed dst offset 0))))
+              (apply trip_dps block (idx_field 1)
+                (field_imm 1 param) tailcall)))
+          ((set_idx(heap-init) ?) dst offset 0))))
   (apply (field_imm 1 (global Toploop!)) "trip" trip))
 val trip : 'a list -> ('a * int) list = <fun>
 |}]
@@ -291,10 +299,13 @@ let[@tail_mod_cons] rec effects f = function
                                                      (consts (0))
                                                       (non_consts ([0: ?, *]))>]))>)
                     (apply f (mixedfield 1  (?,?) *match*)) 24029))
-               (seq (apply effects_dps block 1 f (field_imm 1 param)) block))))
+               (seq
+                 (apply effects_dps block (idx_field 1) f
+                   (field_imm 1 param))
+                 block))))
          0))
     effects_dps
-      (function {nlocal = 0} dst offset[value<int>] f
+      (function {nlocal = 0} dst offset[int64] f
         param[value<
                (consts (0))
                 (non_consts ([0: value<(consts ()) (non_consts ([0: ?, ?]))>,
@@ -316,7 +327,7 @@ let[@tail_mod_cons] rec effects f = function
                                                    (non_consts ([0: ?, *]))>]))>)
                  block1_arg0 24029))
             (seq
-              (setfield_ptr(heap-init)_computed dst offset
+              ((set_idx(heap-init) ?) dst offset
                 (makeblock 0 (?,value<
                                  (consts (0))
                                   (non_consts ([0: ?,
@@ -324,8 +335,9 @@ let[@tail_mod_cons] rec effects f = function
                                                  (consts (0))
                                                   (non_consts ([0: ?, *]))>]))>)
                   block0_arg0 block))
-              (apply effects_dps block 1 f (field_imm 1 param) tailcall)))
-          (setfield_ptr(heap-init)_computed dst offset 0))))
+              (apply effects_dps block (idx_field 1) f
+                (field_imm 1 param) tailcall)))
+          ((set_idx(heap-init) ?) dst offset 0))))
   (apply (field_imm 1 (global Toploop!)) "effects" effects))
 val effects : ('a -> 'b) -> ('a * 'a) list -> 'b list = <fun>
 |}]
@@ -366,10 +378,12 @@ let[@tail_mod_cons] rec map_stutter f xs =
                                                    (consts (0))
                                                     (non_consts ([0: ?, *]))>]))>)
                   (apply f (makeblock 0 (field_imm 0 xs))) 24029))
-             (seq (apply map_stutter_dps block 1 f (field_imm 1 xs)) block))
+             (seq
+               (apply map_stutter_dps block (idx_field 1) f (field_imm 1 xs))
+               block))
            0)))
     map_stutter_dps
-      (function {nlocal = 0} dst offset[value<int>] f
+      (function {nlocal = 0} dst offset[int64] f
         xs[value<
             (consts (0))
              (non_consts ([0: ?,
@@ -387,7 +401,7 @@ let[@tail_mod_cons] rec map_stutter f xs =
                                                 (consts (0))
                                                  (non_consts ([0: ?, *]))>]))>)
                block0_arg0 24029))
-          (seq (setfield_ptr(heap-init)_computed dst offset block)
+          (seq ((set_idx(heap-init) ?) dst offset block)
             (if xs
               (let
                 (block0_arg0 =? (apply f (makeblock 0 (field_imm 0 xs)))
@@ -399,9 +413,10 @@ let[@tail_mod_cons] rec map_stutter f xs =
                                                       (consts (0))
                                                        (non_consts ([0: ?, *]))>]))>)
                      block0_arg0 24029))
-                (seq (setfield_ptr(heap-init)_computed block 1 block)
-                  (apply map_stutter_dps block 1 f (field_imm 1 xs) tailcall)))
-              (setfield_ptr(heap-init)_computed block 1 0))))))
+                (seq ((set_idx(heap-init) ?) block (idx_field 1) block)
+                  (apply map_stutter_dps block (idx_field 1) f
+                    (field_imm 1 xs) tailcall)))
+              ((set_idx(heap-init) ?) block (idx_field 1) 0))))))
   (apply (field_imm 1 (global Toploop!)) "map_stutter" map_stutter))
 val map_stutter : ('a option -> 'b) -> 'a list -> 'b list = <fun>
 |}]
@@ -447,16 +462,16 @@ type 'a stream = { hd : 'a; tl : unit -> 'a stream; }
                                                     (non_consts ([0: ?, *]))>]))>)
                   v 24029))
              (seq
-               (apply smap_stutter_dps block 1 f (apply (field_imm 1 xs) 0)
-                 (%int_sub n 1))
+               (apply smap_stutter_dps block (idx_field 1) f
+                 (apply (field_imm 1 xs) 0) (%int_sub n 1))
                block)))))
     smap_stutter_dps
-      (function {nlocal = 0} dst offset[value<int>] f
+      (function {nlocal = 0} dst offset[int64] f
         xs[value<(consts ()) (non_consts ([0: *, *]))>] n[value<int>]
         tail_mod_cons
         : (consts (0))
            (non_consts ([0: ?, value<(consts (0)) (non_consts ([0: ?, *]))>]))
-        (if (%eq n 0) (setfield_ptr(heap-init)_computed dst offset 0)
+        (if (%eq n 0) ((set_idx(heap-init) ?) dst offset 0)
           (let
             (block0_arg0 =? (apply f 0)
              v =? (apply f (makeblock 0 (*) (field_imm 0 xs)))
@@ -469,7 +484,7 @@ type 'a stream = { hd : 'a; tl : unit -> 'a stream; }
                                                    (non_consts ([0: ?, *]))>]))>)
                  v 24029))
             (seq
-              (setfield_ptr(heap-init)_computed dst offset
+              ((set_idx(heap-init) ?) dst offset
                 (makeblock 0 (?,value<
                                  (consts (0))
                                   (non_consts ([0: ?,
@@ -477,8 +492,8 @@ type 'a stream = { hd : 'a; tl : unit -> 'a stream; }
                                                  (consts (0))
                                                   (non_consts ([0: ?, *]))>]))>)
                   block0_arg0 block))
-              (apply smap_stutter_dps block 1 f (apply (field_imm 1 xs) 0)
-                (%int_sub n 1) tailcall))))))
+              (apply smap_stutter_dps block (idx_field 1) f
+                (apply (field_imm 1 xs) 0) (%int_sub n 1) tailcall))))))
   (apply (field_imm 1 (global Toploop!)) "smap_stutter" smap_stutter))
 val smap_stutter : ('a option -> 'b) -> 'a stream -> int -> 'b list = <fun>
 |}]

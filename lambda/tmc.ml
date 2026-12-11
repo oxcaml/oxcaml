@@ -49,14 +49,14 @@ type 'offset destination = {
 and offset = Offset of lambda
 (** In the OCaml value model, interior pointers are not allowed.  To
     represent the "placeholder to mutate" in DPS code, we thus use a pair
-    of the block containing the placeholder, and the offset of the
+    of the block containing the placeholder, and the block index of the
     placeholder within the block.
 
-    In the common case, this offset is an arbitrary lambda expression, typically
-    a constant integer or a variable. We define ['a destination] as parametrized
-    over the offset type to represent formal destination parameters (where
-    the offset is an Ident.t), and maybe in the future statically-known
-    offsets (where the offset is an integer).
+    In the common case, this offset is an arbitrary lambda expression,
+    typically a [Pmake_idx_field]/[Pmake_idx_mixed_field] or a variable.
+    We define ['a destination] as parametrized over the offset type to
+    represent formal destination parameters (where the offset is an
+    Ident.t), and maybe in the future statically-known offsets.
 *)
 
 let offset_code (Offset t) = t
@@ -68,7 +68,7 @@ let add_dst_params ({var; offset} : Ident.t destination) params =
        optimization. As such, they are not user visible, and we do not
        associate them with a [debug_uid]. *)
     attributes = Lambda.default_param_attribute ; mode = alloc_heap } ::
-  { name = offset ; layout = Lambda.layout_int ;
+  { name = offset ; layout = Lambda.layout_block_idx ;
     debug_uid= Lambda.debug_uid_none;
     attributes = Lambda.default_param_attribute ; mode = alloc_heap } ::
   params
@@ -76,8 +76,12 @@ let add_dst_params ({var; offset} : Ident.t destination) params =
 let add_dst_args ({var; offset} : offset destination) args =
   Lvar var :: offset_code offset :: args
 
+(* CR layout poly: The destination is a block index so that the placeholder's
+   position can be computed after slambda eval, once the block's shape is
+   known. Flambda 2 does not support block indices on 32-bit native targets
+   ([needs_64_bit_target]), so TMC no longer compiles there. *)
 let assign_to_dst {var; offset; loc} lam =
-  Lprim(Psetfield_computed(Pointer, Heap_initialization),
+  Lprim(Pset_idx (Lambda.layout_value_field, Heap_initialization),
         [Lvar var; offset_code offset; lam], loc)
 
 (* When [lam] is moved out of tail position, the calls in its tail position
@@ -153,33 +157,29 @@ end = struct
        reconizable. *)
     Lambda.dummy_constant
 
-  let placeholder_pos constr =
+  let placeholder_idx constr =
     let field = List.length constr.before in
-    (* Bytecode boxes products and preserves the source field order. *)
-    let pos =
+    let prim =
       match constr.shape with
-      | _ when not (Clflags.target_is_native ()) -> field
-      | All_value -> field
-      | Shape shape ->
-        let shape =
-          Mixed_block_shape.of_mixed_block_elements shape
-            ~print_locality:(fun ppf () -> Format.pp_print_string ppf "()")
-        in
-        Mixed_block_shape.lookup_singleton_field shape field
+      | All_value -> Pmake_idx_field field
+      | Shape shape
+        when Array.for_all (function Value _ -> true | _ -> false) shape ->
+          Pmake_idx_field field
+      | Shape shape -> Pmake_idx_mixed_field (shape, field, [])
     in
-    Lconst (Const_base (Const_int pos))
+    Lprim (prim, [], constr.loc)
 
   let with_placeholder constr (body : offset destination -> lambda) =
     let k_with_placeholder =
       apply { constr with flag = Mutable } tmc_placeholder in
-    let placeholder_pos = placeholder_pos constr in
+    let placeholder_idx = placeholder_idx constr in
     let block_var = Ident.create_local "block" in
     let block_var_duid = Lambda.debug_uid_none in
     Llet (Strict, Lambda.layout_block, block_var, block_var_duid,
           k_with_placeholder,
           body {
             var = block_var;
-            offset = Offset placeholder_pos;
+            offset = Offset placeholder_idx;
             loc = constr.loc;
           })
 
@@ -647,8 +647,13 @@ let rec outlives_region ctx lam =
   match lam with
   | Lvar id -> Ident.Set.mem id ctx.outlives_region
   | Lconst _ -> true
-  | Lfunction { mode; _ } -> is_heap_mode mode
-  | Lapply { ap_mode; _ } -> Lambda.is_not_alloc_stack ap_mode
+  | Lfunction { mode; _ }
+  | Lkindtemplate { ktmpl_body = { mode; _ }; _ }
+  | Ltemplate { mode; _ } -> is_heap_mode mode
+  | Lapply { ap_mode; _ }
+  | Linstantiate { ap_mode; _ }
+  | Lkindinstantiate { kinst_mode = ap_mode; _ } ->
+      Lambda.is_not_alloc_stack ap_mode
   | Lprim ((Pgetglobal _ | Pgetpredef _), _, _) -> true
   | Lprim (Pfield _, [arg], _) -> outlives_region ctx arg
   | Lprim (Pfloatfield (_, _, mode), _, _) -> is_heap_mode mode
@@ -703,7 +708,9 @@ let rec choice ctx t =
   let rec choice ctx ~tail ~region_depth t =
     match t with
     | (Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lsend _
-      | Lassign _ | Lfor _ | Lwhile _) ->
+      | Lassign _ | Lfor _ | Lwhile _
+      | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+      | Linstantiate _) ->
         let t = traverse ctx t in
         Choice.lambda t
 
@@ -809,9 +816,6 @@ let rec choice ctx t =
     | Lexclave lam ->
         let+ lam = choice ctx ~tail ~region_depth:(region_depth - 1) lam in
         Lexclave lam
-    | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-    | Linstantiate _ ->
-      fatal_error_invalid_constructor t
 
   and choice_apply ctx ~tail ~region_depth apply =
     let exception No_tmc in

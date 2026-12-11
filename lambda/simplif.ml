@@ -104,9 +104,15 @@ let rec eliminate_ref id = function
       Lregion(eliminate_ref id e, layout)
   | Lexclave e ->
       Lexclave(eliminate_ref id e)
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ as lam ->
-      fatal_error_invalid_constructor lam
+  | Lkindtemplate { ktmpl_body = lfun; _ } | Ltemplate lfun as lam ->
+      check_function_escape id lfun;
+      lam
+  | Lkindinstantiate kinst ->
+      Lkindinstantiate
+        { kinst with kinst_func = eliminate_ref id kinst.kinst_func }
+  | Linstantiate ap ->
+      Linstantiate{ap with ap_func = eliminate_ref id ap.ap_func;
+                           ap_args = List.map (eliminate_ref id) ap.ap_args}
 
 (* Simplification of exits *)
 
@@ -139,7 +145,13 @@ let simplify_exits lam =
   | Lapply ap ->
       count ~try_depth ap.ap_func;
       List.iter (count ~try_depth) ap.ap_args
-  | Lfunction {body} -> count ~try_depth body
+  | Lfunction {body}
+  | Lkindtemplate {ktmpl_body = {body}} | Ltemplate {body} ->
+      count ~try_depth body
+  | Lkindinstantiate {kinst_func} -> count ~try_depth kinst_func
+  | Linstantiate ap ->
+      count ~try_depth ap.ap_func;
+      List.iter (count ~try_depth) ap.ap_args
   | Llet(_, _kind, _v, _duid, l1, l2)
   | Lmutlet(_kind, _v, _duid, l1, l2) ->
       count ~try_depth l2; count ~try_depth l1
@@ -203,9 +215,6 @@ let simplify_exits lam =
   | Lifused(_v, l) -> count ~try_depth l
   | Lregion (l, _) -> count ~try_depth:(try_depth+1) l
   | Lexclave l -> count ~try_depth:(try_depth-1) l
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ as lam ->
-      fatal_error_invalid_constructor lam
 
   and count_default ~try_depth sw = match sw.sw_failaction with
   | None -> ()
@@ -393,9 +402,22 @@ let simplify_exits lam =
       simplif ~layout ~try_depth:(try_depth + 1) l,
       result_layout ly)
   | Lexclave l -> Lexclave (simplif ~layout ~try_depth:(try_depth - 1) l)
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ ->
-      fatal_error_invalid_constructor l
+  | Lkindtemplate tmpl ->
+      Lkindtemplate
+        { tmpl with
+          ktmpl_body =
+            map_lfunction (simplif ~layout:None ~try_depth) tmpl.ktmpl_body }
+  | Ltemplate lfun ->
+      Ltemplate (map_lfunction (simplif ~layout:None ~try_depth) lfun)
+  | Lkindinstantiate kinst ->
+      Lkindinstantiate
+        { kinst with
+          kinst_func = simplif ~layout:None ~try_depth kinst.kinst_func }
+  | Linstantiate ap ->
+      Linstantiate
+        {ap with
+         ap_func = simplif ~layout:None ~try_depth ap.ap_func;
+         ap_args = List.map (simplif ~layout:None ~try_depth) ap.ap_args}
   in
   simplif ~layout:None ~try_depth:0 lam
 
@@ -494,8 +516,11 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
           end
       | _ -> no_opt ()
       end
-  | Lfunction fn ->
+  | Lfunction fn | Lkindtemplate {ktmpl_body = fn} | Ltemplate fn ->
       count_lfunction fn
+  | Lkindinstantiate {kinst_func} -> count bv kinst_func
+  | Linstantiate{ap_func; ap_args} ->
+      count bv ap_func; List.iter (count bv) ap_args
   | Llet(_str, _k, v, _duid, Lvar w, l2) when optimize_except_alias_bindings ->
       (* v will be replaced by w in l2, so each occurrence of v in l2
          increases w's refcount *)
@@ -556,9 +581,6 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       count bv l1;
       (* Don't move code into an exclave *)
       count Ident.Map.empty l2
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ as lam ->
-      fatal_error_invalid_constructor lam
 
   and count_lfunction fn =
     count Ident.Map.empty fn.body
@@ -728,9 +750,15 @@ let simplify_lets lam ~restrict_to_upstream_dwarf ~gdwarf_may_alter_codegen =
       if count_var v > 0 then simplif l else lambda_unit
   | Lregion (l, layout) -> Lregion (simplif l, layout)
   | Lexclave l -> Lexclave (simplif l)
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ as l ->
-    fatal_error_invalid_constructor l
+  | Lkindtemplate tmpl ->
+      Lkindtemplate
+        { tmpl with ktmpl_body = map_lfunction simplif tmpl.ktmpl_body }
+  | Ltemplate lfun -> Ltemplate (map_lfunction simplif lfun)
+  | Lkindinstantiate kinst ->
+      Lkindinstantiate { kinst with kinst_func = simplif kinst.kinst_func }
+  | Linstantiate ap ->
+      Linstantiate {ap with ap_func = simplif ap.ap_func;
+                            ap_args = List.map simplif ap.ap_args}
   in
   simplif lam
 
@@ -761,8 +789,13 @@ let rec emit_tail_infos is_tail lambda =
       end;
       emit_tail_infos false ap.ap_func;
       list_emit_tail_infos false ap.ap_args
-  | Lfunction lfun ->
+  | Lfunction lfun | Lkindtemplate {ktmpl_body = lfun} | Ltemplate lfun ->
       emit_tail_infos_lfunction is_tail lfun
+  | Lkindinstantiate {kinst_func} ->
+      emit_tail_infos false kinst_func
+  | Linstantiate {ap_func; ap_args} ->
+      emit_tail_infos false ap_func;
+      list_emit_tail_infos false ap_args
   | Llet (_, _k, _, _, lam, body)
   | Lmutlet (_k, _, _, lam, body) ->
       emit_tail_infos false lam;
@@ -828,9 +861,6 @@ let rec emit_tail_infos is_tail lambda =
       emit_tail_infos is_tail lam
   | Lexclave lam ->
       emit_tail_infos is_tail lam
-  | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
-  | Linstantiate _ ->
-      fatal_error_invalid_constructor lambda
 and list_emit_tail_infos_fun f is_tail =
   List.iter (fun x -> emit_tail_infos is_tail (f x))
 and list_emit_tail_infos is_tail =
@@ -1002,6 +1032,8 @@ module LamTbl = Hashtbl.Make(struct
 (* The layout of the result of a term, when the term is annotated with it. *)
 let annotated_result_layout ~recurse = function
   | Lapply { ap_result_layout = layout; _ }
+  | Linstantiate { ap_result_layout = layout; _ }
+  | Lkindinstantiate { kinst_result_layout = layout; _ }
   | Lswitch (_, _, _, layout)
   | Lstringswitch (_, _, _, _, layout)
   | Lstaticcatch (_, _, _, _, layout)
@@ -1025,8 +1057,7 @@ let annotated_result_layout ~recurse = function
       then Some (Lambda.primitive_result_layout prim)
       else None
   | Lvar _ | Lmutvar _ | Lconst _ | Lfunction _ | Lstaticraise _
-  | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Lkindinstantiate _
-  | Ltemplate _ | Linstantiate _ ->
+  | Lwhile _ | Lfor _ | Lassign _ | Lkindtemplate _ | Ltemplate _ ->
       None
 
 let simplify_local_functions lam =
@@ -1134,7 +1165,7 @@ let simplify_local_functions lam =
         List.iter non_tail ap_args
     | Lvar id ->
         Hashtbl.remove slots id
-    | Lfunction lf ->
+    | Lfunction lf | Lkindtemplate {ktmpl_body = lf; _} | Ltemplate lf ->
         check_static lf;
         function_definition lf
     | Lregion (lam, _) -> region lam
