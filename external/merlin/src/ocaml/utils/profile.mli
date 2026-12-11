@@ -54,6 +54,25 @@ val record_call_with_counters :
     [level] (default 1) is the least value of [Clflags.profile_level] at which
     [pass], and any nested calls to [record_] functions, are profiled. *)
 
+(** Tells a profiled function whether it has to gather counter information as
+    it runs: it returns the counters when [Counting], and nothing otherwise. *)
+type _ counting =
+  | Counting : Counters.t counting
+  | Not_counting : unit counting
+
+type 'a gated = { f : 'c. 'c counting -> 'a * 'c }
+
+val record_call_with_gated_counters :
+  ?accumulate:bool -> ?level:int -> string -> 'a gated -> 'a
+(** [record_call_with_gated_counters pass gated] is like
+    [record_call_with_counters], for a pass that has to gather the counter
+    information as it runs, rather than by inspecting its result afterwards.
+    [gated.f] is called with [Counting] if the counter information is going to
+    be recorded, and with [Not_counting] otherwise.
+
+    [level] (default 1) is the least value of [Clflags.profile_level] at which
+    [pass], and any nested calls to [record_] functions, are profiled. *)
+
 val record : ?accumulate:bool -> ?level:int -> string -> ('a -> 'b) -> 'a -> 'b
 (** [record pass f arg] records the profile information of [f arg].
 

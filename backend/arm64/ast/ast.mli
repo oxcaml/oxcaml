@@ -1860,9 +1860,16 @@ module DSL : sig
     (** Clear the binary emission callback. *)
     val clear_emit_instruction : unit -> unit
 
+    (** Execute [f] with [observe_instruction] observing the instructions as
+        they are emitted. It does not receive the instructions counted by
+        [with_measuring]. *)
+    val with_observe_instruction :
+      observe_instruction:(Instruction.t -> unit) -> f:(unit -> 'a) -> 'a
+
     (** Passes the instruction to the function provided to [set_emit_string].
-        Also passes to [set_emit_instruction] callback if set. (Can't directly
-        reference [Emitaux] due to a circular dependency.) *)
+        Also passes to [set_emit_instruction] and [with_observe_instruction]
+        callbacks if set. (Can't directly reference [Emitaux] due to a circular
+        dependency.) *)
     val ins :
       ('num, 'operands) Instruction_name.t -> ('num, 'operands) many -> unit
 

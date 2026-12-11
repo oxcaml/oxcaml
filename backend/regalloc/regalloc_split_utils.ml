@@ -50,10 +50,6 @@ let log_dominator_tree : Cfg_dominators.dominator_tree -> unit =
   in
   ldt dom_tree
 
-let log_dominator_forest : Cfg_dominators.dominator_tree list -> unit =
- fun dom_forest ->
-  List.iter dom_forest ~f:(fun dom_tree -> log_dominator_tree dom_tree)
-
 let log_substitution : Substitution.t -> unit =
  fun subst ->
   Reg.Tbl.iter
@@ -84,7 +80,7 @@ let log_stack_subst : Substitution.t -> unit =
 let filter_unknown : Reg.Set.t -> Reg.Set.t =
  fun regset -> Reg.Set.filter Reg.is_unknown regset
 
-let live_at_block_beginning : Cfg_with_infos.t -> Label.t -> Reg.Set.t =
+let live_before_block : Cfg_with_infos.t -> Label.t -> Reg.Set.t =
  fun cfg_with_infos label ->
   let block = Cfg_with_infos.get_block_exn cfg_with_infos label in
   let first_id = Cfg.first_instruction_id block in
@@ -92,7 +88,11 @@ let live_at_block_beginning : Cfg_with_infos.t -> Label.t -> Reg.Set.t =
   | None ->
     fatal "liveness information missing for instruction %a" InstructionId.format
       first_id
-  | Some { Cfg_liveness.before; across = _ } -> filter_unknown before
+  | Some { Cfg_liveness.before; across = _ } -> before
+
+let live_at_block_beginning : Cfg_with_infos.t -> Label.t -> Reg.Set.t =
+ fun cfg_with_infos label ->
+  filter_unknown (live_before_block cfg_with_infos label)
 
 type destruction_kind =
   | Destruction_on_all_paths

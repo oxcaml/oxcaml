@@ -284,26 +284,48 @@ let entry_label t = t.entry_label
 
 let iter_blocks t ~f = Label.Tbl.iter f t.blocks
 
+let iter_blocks_dfs_from_entry cfg ~pre ~post =
+  let marked = Label.Tbl.create (Label.Tbl.length cfg.blocks) in
+  (* Keep suspended visits on the heap so graph depth does not consume the call
+     stack. Each frame retains its remaining successors in label order. *)
+  let stack = Stack.create () in
+  let visit (label : Label.t) : unit =
+    if not (Label.Tbl.mem marked label)
+    then (
+      Label.Tbl.add marked label ();
+      let block = get_block_exn cfg label in
+      pre label block;
+      let successors =
+        successor_labels ~normal:true ~exn:true block |> Label.Set.elements
+      in
+      Stack.push (label, block, successors) stack)
+  in
+  visit cfg.entry_label;
+  while not (Stack.is_empty stack) do
+    match Stack.pop stack with
+    | label, block, [] -> post label block
+    | label, block, successor :: successors ->
+      Stack.push (label, block, successors) stack;
+      visit successor
+  done;
+  marked
+
 let iter_blocks_dfs : t -> f:(Label.t -> basic_block -> unit) -> unit =
  fun cfg ~f ->
-  let marked = ref Label.Set.empty in
-  let rec iter (label : Label.t) : unit =
-    if not (Label.Set.mem label !marked)
-    then (
-      marked := Label.Set.add label !marked;
-      let block = get_block_exn cfg label in
-      f label block;
-      Label.Set.iter
-        (fun succ_label -> iter succ_label)
-        (successor_labels ~normal:true ~exn:true block))
+  let marked =
+    iter_blocks_dfs_from_entry cfg ~pre:f ~post:(fun _label _block -> ())
   in
-  iter cfg.entry_label;
   (* note: some block may not have been seen since we currently cannot remove
      all non-reachable blocks. *)
-  if Label.Set.cardinal !marked <> Label.Tbl.length cfg.blocks
+  if Label.Tbl.length marked <> Label.Tbl.length cfg.blocks
   then
     iter_blocks cfg ~f:(fun label block ->
-        if not (Label.Set.mem label !marked) then f label block)
+        if not (Label.Tbl.mem marked label) then f label block)
+
+let iter_blocks_dfs_postorder cfg ~f =
+  ignore
+    (iter_blocks_dfs_from_entry cfg ~pre:(fun _label _block -> ()) ~post:f
+      : unit Label.Tbl.t)
 
 let fold_blocks t ~f ~init = Label.Tbl.fold f t.blocks init
 

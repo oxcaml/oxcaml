@@ -167,7 +167,7 @@ module Make (Backend : Optcomp_intf.Backend) : S = struct
             Some ai_coercion_from_primary
           | None -> None
         in
-        Compilenv.set_laws (Laws_gen.generate ~unit:info.module_name impl);
+        Compilenv.set_laws (Laws_gen.generate impl);
         let typed = structure, coercion, argument_coercion in
         if not (Config.flambda || Config.flambda2) then Clflags.set_oclassic ();
         compile_from_typed info typed ~keep_symbol_tables

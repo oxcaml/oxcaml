@@ -51,6 +51,9 @@ val set_extra_params :
 (* Enable/disable warning about discarding any unknown arguments.  *)
 val warnings_for_discarded_params : bool ref
 
+(* Report a bad OCAMLPARAM setting, as a warning. *)
+val print_error : Format.formatter -> string -> unit
+
 val setter :
     Format.formatter -> (bool -> 'a) -> string -> 'a ref list -> string -> unit
 val int_setter : Format.formatter -> string -> int ref -> string -> unit

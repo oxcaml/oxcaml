@@ -1,0 +1,132 @@
+let code mk_0 deleted in
+let code get_1 deleted in
+let code g_2 deleted in
+let code f_3 deleted in
+let $immstring_0 = "f " in
+let $immstring_1 = " raised Exit\n" in
+let $const_block_2 = Block 11 ($immstring_1, 0) in
+let $const_block_3 = Block 4 (0, 0, 0, $const_block_2) in
+let $const_block_4 = Block 12 (32, $const_block_3) in
+let $const_block_5 = Block 9 (0, $const_block_4) in
+let $const_block_6 = Block 11 ($immstring_0, $const_block_5) in
+let $immstring_7 = "f %b %d raised Exit\n" in
+let $const_block_8 = Block 0 ($const_block_6, $immstring_7) in
+let $immstring_9 = " = " in
+let $const_block_10 = Block 12 (10, 0) in
+let $const_block_11 = Block 4 (0, 0, 0, $const_block_10) in
+let $const_block_12 = Block 11 ($immstring_9, $const_block_11) in
+let $const_block_13 = Block 4 (0, 0, 0, $const_block_12) in
+let $const_block_14 = Block 12 (32, $const_block_13) in
+let $const_block_15 = Block 9 (0, $const_block_14) in
+let $const_block_16 = Block 11 ($immstring_0, $const_block_15) in
+let $immstring_17 = "f %b %d = %d\n" in
+let $const_block_18 = Block 0 ($const_block_16, $immstring_17) in
+let code test_4 deleted in
+let code inline(never) loopify(never) size(1)
+      mk_0_1 (x : imm tagged) my_closure &my_alloc_region my_depth =
+  let Pmakeblock_into_Pmakeblock_field_0 = x in
+  goto ret (Pmakeblock_into_Pmakeblock_field_0)
+in
+let $mk_20 = closure mk_0_1 @mk &toplevel in
+let code inline(never) loopify(never) size(1)
+      get_1_1 (param) my_closure &my_alloc_region my_depth =
+  goto ret (param)
+in
+let $get_21 = closure get_1_1 @get &toplevel in
+let $g_22 =
+  closure g_2_1 @g &toplevel
+and code rec loopify(never) size(18)
+      g_2_1 (n : imm tagged) my_closure &my_alloc_region my_depth =
+  let prim = %int_comp.gt (n, 0) in
+  switch prim
+    | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+    | 1 -> k
+    where k =
+      let int_sub = %int_barith.sub (n, 1) in
+      apply direct(g_2_1 &my_alloc_region)
+        $g_22 ~ depth my_depth -> succ my_depth (int_sub) -> never
+in
+let code inline(never) loopify(never) size(23)
+      f_3_1 (b : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  (let untagged = %untag_imm (b) in
+   switch untagged
+     | 0 -> k1
+     | 1 -> k2)
+    where k2 =
+      apply direct(mk_0_1 &my_alloc_region) $mk_20 (x) -> k
+    where k1 =
+      apply direct(g_2_1 &my_alloc_region) $g_22 (x) -> never
+    where k (Pmakeblock_into_p_field_0) =
+      let tuple_field = Pmakeblock_into_p_field_0 in
+      apply direct(get_1_1 &my_alloc_region) $get_21 (tuple_field) -> ret
+in
+let $f_24 = closure f_3_1 @f &toplevel in
+let code inline(never) loopify(never) size(50)
+      test_4_1 (b : imm tagged, x : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : unit =
+  let try_region = %begin_try_region () in
+  let try_ghost_region = %begin_try_ghost_region () in
+  goto k1 push(k)
+    where k1 =
+      (apply direct(f_3_1 &my_alloc_region)
+         ($f_24 : _ -> imm tagged) (b, x) -> k1 * k
+         where k1 (apply_result : imm tagged) =
+           (goto k1 pop(k)
+              where k1 =
+                ((let Pfield = %block_load.[`38`] ($Stdlib.) in
+                  apply direct(kfprintf_0 &my_alloc_region)
+                         inlining_state(depth(20))
+                    $Stdlib__Printf.camlStdlib__Printf__kfprintf_0_1
+                      ($Stdlib__Printf.`camlStdlib__Printf__fn[/workspace_root/stdlib/build/printf.ml:37,30--36]_6_5`,
+                       Pfield,
+                       $const_block_18)
+                      -> k1)
+                   where k1 (full_apply) =
+                     (apply &my_alloc_region
+                        full_apply (b, x, apply_result) -> k1
+                        where k1 (function_return : imm tagged) =
+                          goto ret))))
+    where k exn (`exn` : val) =
+      let `unit` = %end_try_region (try_region) in
+      let unit_1 = %end_try_ghost_region (try_ghost_region) in
+      let prim = %phys_eq (`exn`, $Stdlib.camlStdlib__Exit1460_42) in
+      (switch prim
+         | 0 -> exn pop(reraise exn) (`exn`)
+         | 1 -> k
+         where k =
+           ((let Pfield = %block_load.[`38`] ($Stdlib.) in
+             apply direct(kfprintf_0 &my_alloc_region)
+                    inlining_state(depth(20))
+               $Stdlib__Printf.camlStdlib__Printf__kfprintf_0_1
+                 ($Stdlib__Printf.`camlStdlib__Printf__fn[/workspace_root/stdlib/build/printf.ml:37,30--36]_6_5`,
+                  Pfield,
+                  $const_block_8)
+                 -> k)
+              where k (full_apply) =
+                (apply &my_alloc_region full_apply (b, x) -> k
+                   where k (function_return : imm tagged) =
+                     goto ret)))
+in
+let $test_25 = closure test_4_1 @test &toplevel in
+(let Popaque = %opaque (1) in
+ apply direct(test_4_1 &toplevel) ($test_25 : _ -> unit) (Popaque, 3) -> k2
+   where k2 =
+     goto k1)
+  where k1 =
+    ((let Popaque = %opaque (0) in
+      apply direct(test_4_1 &toplevel)
+        ($test_25 : _ -> unit) (Popaque, 5) -> k2
+        where k2 =
+          goto k1)
+       where k1 =
+         let Popaque = %opaque (1) in
+         (apply direct(test_4_1 &toplevel)
+            ($test_25 : _ -> unit) (Popaque, 7) -> k1
+            where k1 =
+              goto k))
+  where k =
+    let $. = Block 0 () in
+    goto ret ($.)

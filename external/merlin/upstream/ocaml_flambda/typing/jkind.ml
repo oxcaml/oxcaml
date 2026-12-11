@@ -3639,6 +3639,8 @@ module Format_history = struct
     | Module_argument ->
       fprintf ppf
         "it's the type of an item in an argument for a parameterized library"
+    | Unannotated_newtype name ->
+      fprintf ppf "it's the unannotated locally abstract type %s" name
 
   let format_concrete_legacy_creation_reason ppf :
       History.concrete_legacy_creation_reason -> unit = function
@@ -5070,6 +5072,7 @@ module Debug_printers = struct
     | Module_inclusion -> fprintf ppf "Module_inclusion"
     | Module_open -> fprintf ppf "Module_open"
     | Module_argument -> fprintf ppf "Module_argument"
+    | Unannotated_newtype name -> fprintf ppf "Unannotated_newtype %s" name
 
   let concrete_legacy_creation_reason ppf :
       History.concrete_legacy_creation_reason -> unit = function

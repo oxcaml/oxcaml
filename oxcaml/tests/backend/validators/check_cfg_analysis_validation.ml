@@ -20,12 +20,6 @@ let make_cfg blocks =
       fun_ret_type = Cmm.typ_int
     }
 
-let validate_liveness cfg_with_infos =
-  Misc.protect_refs
-    [R (Oxcaml_flags.cfg_liveness_validate, true)]
-    (fun () ->
-      ignore (Cfg_with_infos.liveness cfg_with_infos : Cfg_with_infos.liveness))
-
 let validate cfg_with_infos =
   Misc.protect_refs
     [ R (Oxcaml_flags.cfg_liveness_validate, true);
@@ -33,22 +27,97 @@ let validate cfg_with_infos =
     (fun () ->
       let cfg = Cfg_with_infos.cfg cfg_with_infos in
       ignore (Cfg_with_infos.liveness cfg_with_infos : Cfg_with_infos.liveness);
-      ignore (Cfg_dominators.build cfg : Cfg_dominators.t);
+      let doms = Cfg_dominators.build cfg in
+      let tree = Cfg_dominators.dominator_tree doms in
+      assert (Label.equal tree.label cfg.entry_label);
+      let visited = ref Label.Set.empty in
+      Cfg_dominators.iter_breadth_dominator_tree tree ~f:(fun label ->
+          assert (not (Label.Set.mem label !visited));
+          visited := Label.Set.add label !visited);
+      let all_blocks =
+        Cfg.fold_blocks cfg ~init:Label.Set.empty ~f:(fun label _block labels ->
+            Label.Set.add label labels)
+      in
+      assert (Label.Set.equal !visited all_blocks);
+      (* Check frontiers against their definition, using the independently
+         validated dominators rather than the frontier-building algorithm. *)
+      Cfg.iter_blocks cfg ~f:(fun label _block ->
+          let expected =
+            Cfg.fold_blocks cfg ~init:Label.Set.empty
+              ~f:(fun target block frontier ->
+                if
+                  (not
+                     (Cfg_dominators.is_strictly_dominating doms label target))
+                  && Label.Set.exists
+                       (Cfg_dominators.is_dominating doms label)
+                       block.predecessors
+                then Label.Set.add target frontier
+                else frontier)
+          in
+          let actual = Cfg_dominators.find_dominance_frontier doms label in
+          if not (Label.Set.equal actual expected)
+          then
+            failwith
+              (Format.asprintf "Frontier of %a: expected %a, got %a" Label.print
+                 label Label.Set.print expected Label.Set.print actual));
       Cfg_reachability_validate.validate_reachability cfg)
 
 let test_diamond () =
   let left = new_label 1 in
   let right = new_label 2 in
   let join = new_label 3 in
-  make_cfg
-    [ block entry_label
-        (terminator
-           ~arg:[| int.(0) |]
-           (Truth_test { ifso = left; ifnot = right }));
-      block left (terminator (Always join));
-      block right (terminator (Always join));
-      block join (terminator ~arg:[| int.(0) |] Return) ]
-  |> validate
+  let cfg_with_infos =
+    make_cfg
+      [ block entry_label
+          (terminator
+             ~arg:[| int.(0) |]
+             (Truth_test { ifso = left; ifnot = right }));
+        block left (terminator (Always join));
+        block right (terminator (Always join));
+        block join (terminator ~arg:[| int.(0) |] Return) ]
+  in
+  let cfg = Cfg_with_infos.cfg cfg_with_infos in
+  let check_order iter expected =
+    let actual = ref [] in
+    iter cfg ~f:(fun label _block -> actual := label :: !actual);
+    assert (List.equal Label.equal (List.rev !actual) expected)
+  in
+  check_order Cfg.iter_blocks_dfs [entry_label; left; join; right];
+  check_order Cfg.iter_blocks_dfs_postorder [join; left; right; entry_label];
+  validate cfg_with_infos
+
+let test_deep_dfs () =
+  (* Exercise the iterators directly: other analyses need not be stack-safe. *)
+  let num_blocks = 100_000 in
+  let label i = if i = 0 then entry_label else new_label i in
+  let blocks =
+    List.init num_blocks (fun i ->
+        let desc =
+          if i + 1 = num_blocks
+          then Tailcall_self { destination = entry_label }
+          else Always (label (i + 1))
+        in
+        block (label i) (terminator desc))
+  in
+  let cfg = make_cfg blocks |> Cfg_with_infos.cfg in
+  (* Bound growable stacks too, rather than relying on the runtime's default.
+
+     note: [stack_limit] is only enforced by runtimes whose stacks grow on
+     demand (e.g. when configured with [--enable-stack-checks]). *)
+  let gc_control = Gc.get () in
+  Gc.set { gc_control with stack_limit = 16_384 };
+  Fun.protect
+    ~finally:(fun () -> Gc.set gc_control)
+    (fun () ->
+      let next = ref 0 in
+      Cfg.iter_blocks_dfs cfg ~f:(fun actual _block ->
+          assert (Label.equal actual (label !next));
+          incr next);
+      assert (!next = num_blocks);
+      Cfg.iter_blocks_dfs_postorder cfg ~f:(fun actual _block ->
+          decr next;
+          assert (Label.equal actual (label !next)));
+      assert (!next = 0))
 
 let test_nested_loops () =
   let outer_header = new_label 4 in
@@ -146,14 +215,14 @@ let test_incorrect_dominators () =
 
 let test_unreachable () =
   let dead = new_label 13 in
-  let cfg_with_infos =
+  let cfg =
     make_cfg
       [ block entry_label (terminator ~arg:[| int.(0) |] Return);
         block dead (terminator ~arg:[| int.(1) |] Return) ]
+    |> Cfg_with_infos.cfg
   in
-  expect_fatal (fun () ->
-      Cfg_reachability_validate.validate_reachability
-        (Cfg_with_infos.cfg cfg_with_infos))
+  expect_fatal (fun () -> Cfg_reachability_validate.validate_reachability cfg);
+  expect_fatal (fun () -> ignore (Cfg_dominators.build cfg : Cfg_dominators.t))
 
 let make_cfg_for_invariants blocks =
   let cfg = make_cfg blocks |> Cfg_with_infos.cfg in
@@ -238,10 +307,21 @@ let test_tailcall_self () =
         (terminator
            ~arg:[| int.(0); int.(1) |]
            (Tailcall_self { destination = entry_label })) ]
-  |> validate_liveness
+  |> validate
+
+let test_tailcall_to_entry () =
+  let tailcall = new_label 19 in
+  make_cfg
+    [ block entry_label (terminator (Always tailcall));
+      block tailcall
+        (terminator
+           ~arg:[| int.(0); int.(1) |]
+           (Tailcall_self { destination = entry_label })) ]
+  |> validate
 
 let () =
   test_diamond ();
+  test_deep_dfs ();
   test_nested_loops ();
   test_irreducible ();
   test_reachable ();
@@ -252,4 +332,5 @@ let () =
   test_invariant_reachable_handler ();
   test_invariant_dead_handler ();
   test_invariant_dead_cycle ();
-  test_tailcall_self ()
+  test_tailcall_self ();
+  test_tailcall_to_entry ()

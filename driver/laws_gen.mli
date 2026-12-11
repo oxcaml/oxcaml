@@ -29,6 +29,5 @@
 (** Generation of the laws data of a compilation unit. The data is serialized
     into [.cmx]/[.cmo] files and can be extracted with [ocamllaws]. *)
 
-val generate :
-  unit:Compilation_unit.t -> Typedtree.implementation -> Laws_data.t
+val generate : Typedtree.implementation -> Laws_data.t
 (** Always [Laws_data.none] if the laws extension is disabled. *)

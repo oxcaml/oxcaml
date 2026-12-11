@@ -680,6 +680,17 @@ let operation_allocates = function
       (* Used by the zero_alloc checker that runs before the Llvmize. *)
       false
 
+let operation_dbg_in_frame_descr = function
+  | Ilea _ | Ibswap _ | Isextend32 | Izextend32 | Ineg
+  | Ifloatarithmem _
+  | Irdtsc | Irdpmc | Ipackf32
+  | Isimd _ | Isimd_mem _
+  | Ilfence | Isfence | Imfence
+  | Istore_int (_, _, _) | Ioffset_loc (_, _)
+  | Icldemote _ | Iprefetch _ -> false
+  | Illvm_intrinsic _intr ->
+      (* Only selected for the LLVM backend, which does not use [Emit]. *)
+      false
 
 open X86_ast
 

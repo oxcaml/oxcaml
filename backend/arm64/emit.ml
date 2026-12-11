@@ -767,6 +767,12 @@ let record_frame_label env live dbg =
     dbg;
   label_to_asm_label ~section:Text lbl
 
+(* The instructions whose [dbg] is passed to this function (as [Dbg_other] or
+   [Dbg_raise]) must be the ones for which the [*_dbg_in_frame_descr] functions
+   of [Cfg_merge_blocks] return [true] (they defer to
+   [Arch.operation_dbg_in_frame_descr] for specific operations): blocks
+   differing only in debug info would otherwise be merged, making backtraces
+   wrong. *)
 let record_frame env live dbg =
   let lbl = record_frame_label env live dbg in
   D.define_label lbl
@@ -1442,17 +1448,17 @@ let emit_reinterpret_cast env (cast : Cmm.reinterpret_cast) i =
   | V128_of_vec (Vec256 | Vec512)
   | V256_of_vec _ | V512_of_vec _ | Mask_of_int64 | Int64_of_mask ->
     Misc.fatal_error "arm64: got 256/512 bit vector"
-  | Int_of_value | Value_of_int -> move env src dst
+  | Int64_of_value | Int64_of_pointer | Value_of_int64 -> move env src dst
 
 let emit_static_cast (cast : Cmm.static_cast) i =
   let dst = i.res.(0) in
   let src = i.arg.(0) in
   let distinct = not (Reg.same_loc src dst) in
   match cast with
-  | Int_of_float Float64 -> A.ins2 FCVTZS (H.reg_x dst) (H.reg_d src)
-  | Int_of_float Float32 -> A.ins2 FCVTZS (H.reg_x dst) (H.reg_s src)
-  | Float_of_int Float64 -> A.ins2 SCVTF (H.reg_d dst) (H.reg_x src)
-  | Float_of_int Float32 -> A.ins2 SCVTF (H.reg_s dst) (H.reg_x src)
+  | Int64_of_float Float64 -> A.ins2 FCVTZS (H.reg_x dst) (H.reg_d src)
+  | Int64_of_float Float32 -> A.ins2 FCVTZS (H.reg_x dst) (H.reg_s src)
+  | Float_of_int64 Float64 -> A.ins2 SCVTF (H.reg_d dst) (H.reg_x src)
+  | Float_of_int64 Float32 -> A.ins2 SCVTF (H.reg_s dst) (H.reg_x src)
   | Float_of_float32 -> A.ins2 FCVT (H.reg_d dst) (H.reg_s src)
   | Float32_of_float -> A.ins2 FCVT (H.reg_s dst) (H.reg_d src)
   | Scalar_of_v128 v -> (
@@ -1526,6 +1532,12 @@ let emit_instr env i =
   | Lend -> ()
   | Lprologue ->
     assert (Env.prologue_required env);
+    (* Shrink-wrap can place prologues in non-entry blocks. A Lepilogue_close on
+       an adjacent path may have left the CFA offset in a wrong state. Since any
+       prologue block is reachable only when stack_offset = 0 (guaranteed by
+       can_place_prologues), the CFA is always sp here; reset it explicitly
+       before the relative adjustments below. *)
+    D.cfi_def_cfa_offset ~bytes:0;
     let n = Env.frame_size env in
     if n > 0 then emit_stack_adjustment (-n);
     if Env.contains_calls env
@@ -1633,7 +1645,7 @@ let emit_instr env i =
               Misc.fatal_error
                 "Lextcall: fat-pointer offset has unknown location");
             k + 2
-          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32
+          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat | XFloat32
           | XVec128 | XVec256 | XVec512 ->
             k + 1
           | XDummy_int | XDummy_float -> k)
@@ -2285,6 +2297,44 @@ let rec emit_all env i =
     emit_instr env i;
     emit_all env i.next)
 
+(* Counters on the machine instructions of a function *)
+
+let emitted_instruction_kind
+    (Ast.Instruction.I { name; operands = _ } : Ast.Instruction.t) :
+    Emitted_counters.instruction_kind =
+  match name with
+  | B_cond _ | CBZ | CBNZ | TBZ | TBNZ -> Cond_jump
+  | B -> Jump
+  | BR -> Indirect_jump
+  | BL -> Call
+  | BLR -> Indirect_call
+  | CSEL | FCSEL -> Cmov
+  | ABS_vector | ADDP_vector | ADDS | ADDV | ADD_immediate
+  | ADD_shifted_register | ADD_vector | ADR | ADRP | AND_immediate
+  | AND_shifted_register | AND_vector | ASRV | CLZ | CM_register _ | CM_zero _
+  | CNT | CNT_vector | CSINC | CTZ | DMB _ | DSB _ | DUP _ | EOR_immediate
+  | EOR_shifted_register | EOR_vector | EXT | FABS | FADD | FADDP_vector
+  | FADD_vector | FCMP | FCM_register _ | FCM_zero _ | FCVT | FCVTL_vector
+  | FCVTNS | FCVTNS_vector | FCVTN_vector | FCVTZS | FCVTZS_vector | FDIV
+  | FDIV_vector | FMADD | FMAX | FMAX_vector | FMIN | FMIN_vector | FMOV_fp
+  | FMOV_gp_to_fp_32 | FMOV_gp_to_fp_64 | FMOV_fp_to_gp_32 | FMOV_fp_to_gp_64
+  | FMOV_scalar_immediate | FMSUB | FMUL | FMUL_vector | FNEG | FNEG_vector
+  | FNMADD | FNMSUB | FNMUL | FRECPE_vector | FRINT _ | FRINT_vector _
+  | FRSQRTE_vector | FSQRT | FSQRT_vector | FSUB | FSUB_vector | INS _ | INS_V _
+  | LDAR | LDP _ | LDR | LDRB | LDRH | LDRSB | LDRSH | LDRSW | LDR_simd_and_fp
+  | LSLV | LSRV | MADD | MOVI | MOVK | MOVN | MOVZ | MSUB | MUL_vector
+  | MVN_vector | NEG_vector | NOP | ORN_shifted_register | ORR_immediate
+  | ORR_shifted_register | ORR_vector | RBIT | RET | REV | REV16 | SBFM | SCVTF
+  | SCVTF_vector | SDIV | UDIV | SHL | SMAX_vector | SMIN_vector | SMOV _
+  | SMULH | SMULL2_vector _ | SMULL_vector _ | SQADD_vector | SQSUB_vector
+  | SQXTN _ | SQXTN2 _ | SSHL_vector | SSHR | STP _ | STR | STRB | STRH
+  | STR_simd_and_fp | SUBS_immediate | SUBS_shifted_register | SUB_immediate
+  | SUB_shifted_register | SUB_vector | SXTL _ | TST | UADDLP_vector | UBFM
+  | UMAX_vector | UMIN_vector | UMOV _ | UMULH | UMULL2_vector _
+  | UMULL_vector _ | UQADD_vector | UQSUB_vector | UQXTN _ | UQXTN2 _
+  | USHL_vector | USHR | UXTL _ | XTN _ | XTN2 _ | YIELD | ZIP1 | ZIP2 ->
+    Other
+
 (* Emission of a function declaration *)
 
 let fundecl fundecl =
@@ -2316,10 +2366,21 @@ let fundecl fundecl =
   emit_debug_info fundecl.fun_dbg;
   D.cfi_startproc ();
   let num_call_gc_sites = relax_branches env fundecl.fun_body in
-  emit_all env fundecl.fun_body;
-  List.iter emit_call_gc (Env.call_gc_sites env);
-  List.iter emit_local_realloc (Env.local_realloc_sites env);
-  emit_stack_realloc env;
+  Emitted_counters.record (fun emitted_counters ->
+      let emit () =
+        emit_all env fundecl.fun_body;
+        (* The out-of-line code: GC calls, local and stack reallocations. *)
+        Option.iter Emitted_counters.start_out_of_line emitted_counters;
+        List.iter emit_call_gc (Env.call_gc_sites env);
+        List.iter emit_local_realloc (Env.local_realloc_sites env);
+        emit_stack_realloc env
+      in
+      match emitted_counters with
+      | None -> emit ()
+      | Some emitted_counters ->
+        A.with_observe_instruction ~f:emit ~observe_instruction:(fun instr ->
+            Emitted_counters.count emitted_counters
+              (emitted_instruction_kind instr)));
   let num_call_gc_sites_after_relaxation =
     List.length (Env.call_gc_sites env)
   in

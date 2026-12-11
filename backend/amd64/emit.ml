@@ -637,6 +637,12 @@ let record_frame_label live dbg =
     ~live_offset:(compute_live_offset live) dbg;
   label_to_asm_label ~section:Text lbl
 
+(* The instructions whose [dbg] is passed to this function (as [Dbg_other] or
+   [Dbg_raise]) must be the ones for which the [*_dbg_in_frame_descr] functions
+   of [Cfg_merge_blocks] return [true] (they defer to
+   [Arch.operation_dbg_in_frame_descr] for specific operations): blocks
+   differing only in debug info would otherwise be merged, making backtraces
+   wrong. *)
 let record_frame live dbg =
   let lbl = record_frame_label live dbg in
   D.define_label lbl
@@ -1747,7 +1753,7 @@ let emit_atomic instr (op : Cmm.atomic_op) (size : Cmm.atomic_bitwidth) addr =
   let typ, src =
     match size with
     | Thirtytwo -> X86_ast.DWORD, arg32 instr src_index
-    | Sixtyfour | Word -> X86_ast.QWORD, arg instr src_index
+    | Sixtyfour | Word_int | Word_val -> X86_ast.QWORD, arg instr src_index
   in
   let dst = addressing addr typ instr first_memory_arg_index in
   Address_sanitizer.emit_sanitize ~dependencies:[| src |] ~instr ~address:dst
@@ -1784,7 +1790,8 @@ let emit_reinterpret_cast (cast : Cmm.reinterpret_cast) i =
   let open Simd_instrs in
   let distinct = not (Reg.same_loc i.arg.(0) i.res.(0)) in
   match cast with
-  | Int_of_value | Value_of_int -> if distinct then I.mov (arg i 0) (res i 0)
+  | Int64_of_value | Int64_of_pointer | Value_of_int64 ->
+    if distinct then I.mov (arg i 0) (res i 0)
   | Float_of_float32 | Float32_of_float ->
     if distinct then movss (arg i 0) (res i 0)
   | V128_of_vec (Vec128 | Vec256 | Vec512) ->
@@ -1819,13 +1826,13 @@ let emit_static_cast (cast : Cmm.static_cast) i =
   let open Simd_instrs in
   let distinct = not (Reg.same_loc i.arg.(0) i.res.(0)) in
   match cast with
-  | Float_of_int Float64 ->
+  | Float_of_int64 Float64 ->
     sse_or_avx_dst cvtsi2sd_X_r64m64 vcvtsi2sd_X_X_r64m64 (arg i 0) (res i 0)
-  | Int_of_float Float64 ->
+  | Int64_of_float Float64 ->
     sse_or_avx cvttsd2si_r64_Xm64 vcvttsd2si_r64_Xm64 (arg i 0) (res i 0)
-  | Float_of_int Float32 ->
+  | Float_of_int64 Float32 ->
     sse_or_avx_dst cvtsi2ss_X_r64m64 vcvtsi2ss_X_X_r64m64 (arg i 0) (res i 0)
-  | Int_of_float Float32 ->
+  | Int64_of_float Float32 ->
     sse_or_avx cvttss2si_r64_Xm32 vcvttss2si_r64_Xm32 (arg i 0) (res i 0)
   | Float_of_float32 ->
     sse_or_avx_dst cvtss2sd vcvtss2sd_X_X_Xm32 (arg i 0) (res i 0)
@@ -2310,7 +2317,7 @@ let emit_instr ~first ~last ~fallthrough i =
           | XFat_pointer ->
             I.add (arg i (k + 1)) (arg i k);
             k + 2
-          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XFloat | XFloat32
+          | XInt | XInt8 | XInt16 | XInt32 | XInt64 | XMask | XFloat | XFloat32
           | XVec128 | XVec256 | XVec512 ->
             k + 1
           | XDummy_int | XDummy_float -> k)
@@ -2937,6 +2944,47 @@ let emit_function_type_and_size fun_sym =
   D.type_symbol ~ty:Function fun_sym;
   D.size fun_sym
 
+(* Counters on the machine instructions of a function *)
+
+let is_direct_target (target : X86_ast.arg) =
+  match target with
+  | Sym _ -> true
+  | Imm _ | Reg8L _ | Reg8H _ | Reg16 _ | Reg32 _ | Reg64 _ | Regf _ | Regmask _
+  | Mem _ | Mem64_RIP _ ->
+    false
+
+let emitted_instruction_kind (instr : X86_ast.instruction) :
+    Emitted_counters.instruction_kind =
+  match instr with
+  | J _ -> Cond_jump
+  | JMP target -> if is_direct_target target then Jump else Indirect_jump
+  | CALL target -> if is_direct_target target then Call else Indirect_call
+  | CMOV _ -> Cmov
+  | ADD _ | ADC _ | AND _ | BSF _ | BSR _ | BSWAP _ | CDQ | CLDEMOTE _ | CMP _
+  | CQO | DEC _ | HLT | IDIV _ | DIV _ | IMUL _ | MUL _ | INC _ | LEA _
+  | LOCK_CMPXCHG _ | LOCK_XADD _ | LOCK_ADD _ | LOCK_SUB _ | LOCK_AND _
+  | LOCK_OR _ | LOCK_XOR _ | LEAVE | MOV _ | MOVSX _ | MOVSXD _ | MOVZX _
+  | NEG _ | NOP | NOT _ | OR _ | PAUSE | POP _ | PREFETCH _ | PUSH _ | RDTSC
+  | RDPMC | LFENCE | SFENCE | MFENCE | RET | SAL _ | SAR _ | SET _ | SHR _
+  | SUB _ | SBB _ | TEST _ | UD2 | XCHG _ | XOR _ | SIMD _ ->
+    Other
+
+(* The out-of-line code is the code emitted after the body of the function: GC
+   calls, local and stack reallocations, safety errors. *)
+let count_emitted_instructions ~fun_start ~fun_body_end ~fun_end counters =
+  let count_range ~from_pos ~to_pos =
+    List.iter
+      (fun (line : X86_ast.asm_line) ->
+        match line with
+        | Directive _ -> ()
+        | Ins instr ->
+          Emitted_counters.count counters (emitted_instruction_kind instr))
+      (X86_proc.output_range ~from_pos ~to_pos)
+  in
+  count_range ~from_pos:fun_start ~to_pos:fun_body_end;
+  Emitted_counters.start_out_of_line counters;
+  count_range ~from_pos:fun_body_end ~to_pos:fun_end
+
 (* Emission of a function declaration *)
 
 let fundecl fundecl =
@@ -2960,6 +3008,7 @@ let fundecl fundecl =
   prologue_required := fundecl.fun_prologue_required;
   frame_required := fundecl.fun_frame_required;
   all_functions := fundecl :: !all_functions;
+  let fun_start = current_output_pos () in
   emit_named_text_section fundecl.fun_name;
   D.align ~fill:Nop ~bytes:16;
   add_def_symbol fundecl.fun_name;
@@ -2999,16 +3048,14 @@ let fundecl fundecl =
   let gc_jump_pads_end = current_output_pos () in
   emit_call_safety_errors ();
   emit_stack_realloc ();
+  let fun_end = current_output_pos () in
   (* [record_for_expect_asm] runs after the trailing out-of-line code so the
      [%%expect_asm_full] variant can include it (e.g. the stack-realloc
      handler). For the plain variant the body still stops at [fun_body_end] and
      the gc-pad range is unchanged, so its output is identical. *)
   record_for_expect_asm ~name:fundecl.fun_name ~debug_info:fundecl.fun_dbg
     ~fun_body_start
-    ~fun_body_end:
-      (if !expect_asm_whole_function
-       then current_output_pos ()
-       else fun_body_end)
+    ~fun_body_end:(if !expect_asm_whole_function then fun_end else fun_body_end)
     ~gc_jump_pads_start:fun_body_end ~gc_jump_pads_end;
   (if !frame_required
    then
@@ -3024,7 +3071,9 @@ let fundecl fundecl =
   | None -> ());
   D.comment ("LLVM-MCA-END " ^ !function_name);
   D.cfi_endproc ();
-  emit_function_type_and_size fundecl_sym
+  emit_function_type_and_size fundecl_sym;
+  Emitted_counters.record
+    (Option.iter (count_emitted_instructions ~fun_start ~fun_body_end ~fun_end))
 
 (* Emission of data *)
 

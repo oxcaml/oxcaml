@@ -125,7 +125,7 @@ let implementation_aux ~start_from ~source_file ~output_prefix
   match start_from with
   | Parsing ->
     let backend info typed =
-      let laws = Laws_gen.generate ~unit:info.module_name typed in
+      let laws = Laws_gen.generate typed in
       Option.iter (emit_bytecode info ~laws) (to_bytecode info typed)
     in
     Compile_common.implementation
