@@ -507,8 +507,16 @@ module Apply_cont_with_acc : sig
 end
 
 module Let_with_acc : sig
+  (** An unused singleton binding whose defining expression has at most
+      generative effects is deleted in classic mode, or if [delete_if_unused] is
+      [true] (default [false]). *)
   val create :
-    Acc.t -> Bound_pattern.t -> Named.t -> body:Expr.t -> Expr_with_acc.t
+    ?delete_if_unused:bool ->
+    Acc.t ->
+    Bound_pattern.t ->
+    Named.t ->
+    body:Expr.t ->
+    Expr_with_acc.t
 end
 
 module Let_cont_with_acc : sig

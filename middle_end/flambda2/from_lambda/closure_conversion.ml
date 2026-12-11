@@ -3066,6 +3066,9 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
         Printexc.raise_with_backtrace Misc.Fatal_error bt
     in
     let my_closure' = Simple.var my_closure in
+    (* Every function binds a projection for each function and value slot of the
+       whole set, so unused ones are deleted even outside classic mode:
+       otherwise a set of n functions gets O(n^2) bindings. *)
     let acc, body =
       (* CR mshinwell: These Project_function_slot operations should maybe be
          inserted at the point of use rather than at the top of the function. We
@@ -3082,7 +3085,9 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
           let named =
             Named.create_prim (Unary (move, my_closure')) Debuginfo.none
           in
-          Let_with_acc.create acc (Bound_pattern.singleton var) named ~body)
+          Let_with_acc.create ~delete_if_unused:true acc
+            (Bound_pattern.singleton var)
+            named ~body)
         (acc, body) closure_vars_to_bind
     in
     let acc, body =
@@ -3099,7 +3104,9 @@ let close_one_function acc ~code_id ~external_env ~by_function_slot
                    my_closure' ))
               Debuginfo.none
           in
-          Let_with_acc.create acc (Bound_pattern.singleton var) named ~body)
+          Let_with_acc.create ~delete_if_unused:true acc
+            (Bound_pattern.singleton var)
+            named ~body)
         (acc, body) value_slots_to_bind
     in
     let next_depth_expr = Rec_info_expr.succ (Rec_info_expr.var my_depth) in
