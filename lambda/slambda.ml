@@ -66,17 +66,20 @@ let rec assert_layout_contains_no_splices : Lambda.layout -> unit = function
   | Punboxed_product layouts ->
     List.iter assert_layout_contains_no_splices layouts
 
-and assert_value_kind_contains_no_splices { raw_kind; nullable = _ } =
-  assert_raw_value_kind_contains_no_splices raw_kind
+and assert_value_kind_contains_no_splices (kind : Lambda.value_kind) =
+  match kind.blocks with
+  | No_blocks | Blocks { shape = None; location = _ } -> ()
+  | Blocks { shape = Some shape; location = _ } ->
+    assert_value_shape_contains_no_splices shape
 
-and assert_raw_value_kind_contains_no_splices = function
-  | Pvariant { consts = _; non_consts } ->
+and assert_value_shape_contains_no_splices = function
+  | Pconstructors non_consts ->
     List.iter
       (fun (_, constructor_shape) ->
         assert_constructor_shape_contains_no_splices constructor_shape)
       non_consts
-  | Pgenval | Pintval | Pgcignorableval | Pboxedfloatval _ | Pboxedintval _
-  | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
+  | Pboxedfloatval _ | Pboxedintval _ | Parrayval _ | Pboxedvectorval _
+  | Pboxedmaskval ->
     ()
 
 and assert_constructor_shape_contains_no_splices = function
@@ -467,19 +470,20 @@ end
 module Mangling : sig
   val symbol_arg_of_value : Types.value Or_missing.t -> string
 end = struct
-  let symbol_arg_of_value_kind_non_null = function
-    | Pintval -> "immediate"
-    | Pgcignorableval -> "gcignorable"
-    | Pgenval | Pboxedfloatval _ | Pboxedintval _ | Pvariant _ | Parrayval _
-    | Pboxedvectorval _ | Pboxedmaskval ->
-      "value"
-
-  let rec symbol_arg_of_value_kind { raw_kind; nullable } =
-    let kind = symbol_arg_of_value_kind_non_null raw_kind in
-    let nullable =
-      match nullable with Nullable -> "_or_null" | Non_nullable -> ""
+  let rec symbol_arg_of_value_kind (kind : Lambda.value_kind) =
+    let name =
+      match kind with
+      | { tagged_ints = Tagged_ints _; _ }
+      | { blocks = Blocks { shape = Some _; location = _ }; _ }
+      | { blocks = Blocks { location = Heap | Ooh_or_heap; shape = None }; _ }
+        ->
+        "value"
+      | { blocks = Blocks { location = Ooh; shape = None }; _ } -> "gcignorable"
+      | { blocks = No_blocks; tagged_ints = No_tagged_ints | Any_tagged_int; _ }
+        ->
+        "immediate"
     in
-    kind ^ nullable
+    name ^ if kind.null then "_or_null" else ""
 
   and symbol_arg_of_unboxed_float = function
     | Unboxed_float64 -> "float64"
@@ -867,16 +871,21 @@ and eval_layout env old_layout =
   | Punboxed_mask | Pvoid | Pbottom ->
     old_layout
 
-and eval_value_kind env
-    ({ raw_kind = old_raw_kind; nullable } as old_value_kind) =
-  let new_raw_kind = eval_raw_value_kind env old_raw_kind in
-  if new_raw_kind == old_raw_kind
-  then old_value_kind
-  else { raw_kind = new_raw_kind; nullable }
+and eval_value_kind env (old_value_kind : Lambda.value_kind) =
+  match old_value_kind.blocks with
+  | No_blocks | Blocks { shape = None; location = _ } -> old_value_kind
+  | Blocks { shape = Some old_shape; location } ->
+    let new_shape = eval_value_shape env old_shape in
+    if new_shape == old_shape
+    then old_value_kind
+    else
+      { old_value_kind with
+        blocks = Blocks { location; shape = Some new_shape }
+      }
 
-and eval_raw_value_kind env old_value_kind =
+and eval_value_shape env old_value_kind =
   match old_value_kind with
-  | Pvariant { consts; non_consts = old_non_consts } ->
+  | Pconstructors old_non_consts ->
     let new_non_consts =
       Misc.Stdlib.List.map_sharing
         (fun ((i, old_constructor_shape) as old_non_const) ->
@@ -890,9 +899,9 @@ and eval_raw_value_kind env old_value_kind =
     in
     if new_non_consts == old_non_consts
     then old_value_kind
-    else Pvariant { consts; non_consts = new_non_consts }
-  | Pgenval | Pintval | Pgcignorableval | Pboxedfloatval _ | Pboxedintval _
-  | Parrayval _ | Pboxedvectorval _ | Pboxedmaskval ->
+    else Pconstructors new_non_consts
+  | Pboxedfloatval _ | Pboxedintval _ | Parrayval _ | Pboxedvectorval _
+  | Pboxedmaskval ->
     old_value_kind
 
 and eval_constructor_shape env old_constructor_shape =

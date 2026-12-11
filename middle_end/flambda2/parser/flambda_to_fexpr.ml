@@ -57,7 +57,6 @@ let is_default_kind_with_subkind (k : Flambda_kind.With_subkind.t) =
 let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
     Fexpr.subkind =
   match k with
-  | Anything -> Anything
   | Boxed_float32 -> Boxed_float32
   | Boxed_float -> Boxed_float
   | Boxed_int32 -> Boxed_int32
@@ -67,9 +66,8 @@ let rec subkind (k : Flambda_kind.With_subkind.Non_null_value_subkind.t) :
   | Boxed_vec256 -> Boxed_vec256
   | Boxed_vec512 -> Boxed_vec512
   | Boxed_mask -> Boxed_mask
-  | Tagged_immediate -> Tagged_immediate
-  | Gc_ignorable -> Gc_ignorable
-  | Variant { consts; non_consts } -> variant_subkind consts non_consts
+  | Variant { non_consts } ->
+    variant_subkind Target_ocaml_int.Set.empty non_consts
   | Float_array -> Float_array
   | Immediate_array -> Immediate_array
   | Value_array -> Value_array
@@ -111,7 +109,21 @@ and kind_with_subkind (k : Flambda_kind.With_subkind.t) :
     Fexpr.kind_with_subkind =
   match Flambda_kind.With_subkind.kind k with
   | Value ->
-    Value (subkind (Flambda_kind.With_subkind.non_null_value_subkind k))
+    let subkind : Fexpr.subkind =
+      match Flambda_kind.With_subkind.syntax k with
+      | Block k -> subkind k
+      | Variant { consts; non_consts } -> variant_subkind consts non_consts
+      | Class _ | Unabbreviated ->
+        (* Other kinds are written as the nearest class that has a name. Null is
+           written separately. *)
+        let cls = Flambda_kind.With_subkind.scannable_class k in
+        if Scannable.Class.may_be_heap_block cls
+        then Anything
+        else if Scannable.Class.may_be_ooh_block cls
+        then Gc_ignorable
+        else Tagged_immediate
+    in
+    Value (subkind, Flambda_kind.With_subkind.nullable k)
   | Naked_number nnk -> Naked_number nnk
   | Region -> Region
   | Rec_info -> Rec_info
@@ -175,8 +187,14 @@ let const c : Fexpr.const =
   | Naked_nativeint i -> Naked_nativeint (i |> targetint)
   | Null -> Null
   | Poison (kind, name) ->
-    let kind = kind_with_subkind (Flambda_kind.With_subkind.anything kind) in
-    Poison (kind, name)
+    (* Only the kind matters, so a value is written without [?]. *)
+    let kind : Flambda_kind.With_subkind.t =
+      match kind with
+      | Value -> Flambda_kind.With_subkind.any_non_null_value
+      | Naked_number _ | Region | Rec_info ->
+        Flambda_kind.With_subkind.anything kind
+    in
+    Poison (kind_with_subkind kind, name)
 
 let simple env s =
   Simple.pattern_match s

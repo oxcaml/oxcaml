@@ -1,0 +1,3 @@
+(tests
+ (names scannable_test)
+ (libraries ocamlcommon))

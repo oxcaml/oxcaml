@@ -139,26 +139,35 @@ let repr_of_value_subkind
   | Boxed_int32 -> Int32
   | Boxed_int64 -> Int64
   | Boxed_nativeint -> Nativeint
-  | Tagged_immediate -> Int
-  | Anything | Gc_ignorable | Boxed_float32 | Boxed_vec128 | Boxed_vec256
-  | Boxed_vec512 | Boxed_mask | Variant _ | Float_block _ | Float_array
-  | Immediate_array | Value_array | Generic_array | Unboxed_float32_array
-  | Untagged_int_array | Untagged_int8_array | Untagged_int16_array
-  | Unboxed_int32_array | Unboxed_int64_array | Unboxed_nativeint_array
-  | Unboxed_vec128_array | Unboxed_vec256_array | Unboxed_vec512_array
-  | Unboxed_mask_array | Unboxed_product_array ->
+  | Boxed_float32 | Boxed_vec128 | Boxed_vec256 | Boxed_vec512 | Boxed_mask
+  | Variant _ | Float_block _ | Float_array | Immediate_array | Value_array
+  | Generic_array | Unboxed_float32_array | Untagged_int_array
+  | Untagged_int8_array | Untagged_int16_array | Unboxed_int32_array
+  | Unboxed_int64_array | Unboxed_nativeint_array | Unboxed_vec128_array
+  | Unboxed_vec256_array | Unboxed_vec512_array | Unboxed_mask_array
+  | Unboxed_product_array ->
     Value
 
 let repr_of_kind (kind : Flambda_kind.With_subkind.t) :
     Optimization_hint.repr option =
   match Flambda_kind.With_subkind.kind kind with
   | Value -> (
-    match Flambda_kind.With_subkind.nullable kind with
-    | Nullable -> Some Value
-    | Non_nullable ->
-      Some
-        (repr_of_value_subkind
-           (Flambda_kind.With_subkind.non_null_value_subkind kind)))
+    match Flambda_kind.With_subkind.value_subkind kind with
+    | { null = false;
+        tagged_ints = Tagged_ints _ | Any_tagged_int;
+        blocks = No_blocks
+      } ->
+      Some Int
+    | { null = false;
+        tagged_ints = No_tagged_ints;
+        blocks = Blocks { shape = Some subkind; location = _ }
+      } ->
+      Some (repr_of_value_subkind subkind)
+    | { null = true | false;
+        tagged_ints = No_tagged_ints | Tagged_ints _ | Any_tagged_int;
+        blocks = No_blocks | Blocks { shape = None | Some _; location = _ }
+      } ->
+      Some Value)
   | Naked_number Naked_immediate -> Some Int
   | Naked_number Naked_float -> Some Float
   | Naked_number Naked_int32 -> Some Int32

@@ -5,7 +5,7 @@
  in
  let $empty_array_3 = Empty_array in
  let code size(20)
-       list_to_array_0 (param : [ 0 | 0 of val * [ 0 | 0 of val * val ] ])
+       list_to_array_0 (param : [ 0 | 0 of val? * [ 0 | 0 of val? * val ] ])
          my_closure &my_alloc_region my_depth
          : any array =
    let next_depth = rec_info (succ my_depth) in

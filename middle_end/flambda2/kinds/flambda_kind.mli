@@ -217,12 +217,9 @@ module With_subkind : sig
       | Non_nullable
   end
 
-  (* Note: the current representation stores a non_null_value_subkind for every
-     kind, even though it is only relevant for [Value] kinds. Other kinds should
-     use the [Anything] constructor. *)
+  (** The known shapes of blocks. *)
   module Non_null_value_subkind : sig
     type t =
-      | Anything
       | Boxed_float32
       | Boxed_float
       | Boxed_int32
@@ -232,15 +229,9 @@ module With_subkind : sig
       | Boxed_vec256
       | Boxed_vec512
       | Boxed_mask
-      | Tagged_immediate
-      | Gc_ignorable
-          (** A value that the GC need not scan, but that is not known to be a
-              tagged immediate: it may be a pointer to a block outside the OCaml
-              heap. *)
-      | Variant of
-          { consts : Target_ocaml_int.Set.t;
-            non_consts : constructor_shape Tag.Scannable.Map.t
-          }
+      | Variant of { non_consts : constructor_shape Tag.Scannable.Map.t }
+          (** A block with one of these tags. The map is not empty: a variant
+              that has no block has [No_blocks], which [variant] builds. *)
       | Float_block of { num_fields : int }
       | Float_array
       | Immediate_array
@@ -266,15 +257,62 @@ module With_subkind : sig
     include Container_types.S with type t := t
   end
 
+  (* Note: the current representation stores a value subkind for every kind,
+     even though it is only relevant for [Value] kinds. *)
+  module Value_subkind : sig
+    (** Whether a value may be null, which tagged integers it may be, and where
+        its blocks may be and what shape they have, or [None] if their shape is
+        not known. The constant constructors of a variant are its [tagged_ints].
+    *)
+    type t =
+      (Target_ocaml_int.Set.t, Non_null_value_subkind.t option) Scannable.t
+  end
+
   type t = full_kind
 
-  val create : kind -> Non_null_value_subkind.t -> Nullable.t -> t
+  (** A block of known shape, on the heap or outside it, or null if the
+      [Nullable.t] allows it. *)
+  val create : Non_null_value_subkind.t -> Nullable.t -> t
+
+  val of_value_subkind : Value_subkind.t -> t
+
+  (** The values of a variant type with these constructors, or null if the
+      [Nullable.t] allows it. *)
+  val variant :
+    consts:Target_ocaml_int.Set.t ->
+    non_consts:Non_null_value_subkind.constructor_shape Tag.Scannable.Map.t ->
+    Nullable.t ->
+    t
+
+  (** The value subkinds that have a syntax of their own, when printed and in
+      fexpr. Null is written separately. *)
+  module Syntax : sig
+    type t =
+      | Class of Scannable.Class.t  (** Nothing known but the class. *)
+      | Block of Non_null_value_subkind.t
+          (** A block of known shape, on the heap or outside it. *)
+      | Variant of
+          { consts : Target_ocaml_int.Set.t;
+            non_consts :
+              Non_null_value_subkind.constructor_shape Tag.Scannable.Map.t
+          }
+      | Unabbreviated
+  end
+
+  (** The kind must be [Value]. *)
+  val syntax : full_kind -> Syntax.t
+
+  (** A value with no known shape. *)
+  val of_scannable_class : Scannable.Class.t -> t
+
+  (** The class of a value, forgetting any shape. *)
+  val scannable_class : t -> Scannable.Class.t
 
   val anything : kind -> t
 
   val kind : t -> kind
 
-  val non_null_value_subkind : t -> Non_null_value_subkind.t
+  val value_subkind : t -> Value_subkind.t
 
   val nullable : t -> Nullable.t
 
@@ -284,6 +322,8 @@ module With_subkind : sig
 
   (* [any_value] is nullable *)
   val any_value : t
+
+  val any_non_null_value : t
 
   val naked_immediate : t
 
@@ -363,7 +403,21 @@ module With_subkind : sig
   val from_lambda_values_and_unboxed_numbers_only :
     Lambda.layout -> machine_width:Target_system.Machine_width.t -> t
 
+  (** Whether every value of kind [t] is of kind [when_used_at]. A [false]
+      answer may be wrong for some shapes of blocks. *)
   val compatible : t -> when_used_at:t -> bool
+
+  (** A kind that every value of both kinds has. [None] proves that there is no
+      such value. [Some] does not prove that there is one: where neither block
+      shape may be used as the other and the shapes are not known to be
+      disjoint, the result has blocks of unknown shape. For example, two
+      variants with one block of tag 0, of one field and of two fields, give any
+      block. *)
+  val meet : t -> t -> t option
+
+  (** A kind that every value of either kind has, or [None] if the kinds have
+      different representations. *)
+  val join : t -> t -> t option
 
   val erase_subkind : t -> t
 

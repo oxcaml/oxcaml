@@ -28,14 +28,14 @@ apply direct(g_1_1 &toplevel) ($g_2 : _ -> imm tagged) (5) -> k1
         ($Stdlib.camlStdlib__print_int_45_96)
     in
     (apply ccall &toplevel inlining_state(depth(20))
-       ($`*extern*`.caml_format_int : val * val -> val)
+       ($`*extern*`.caml_format_int : val? * val? -> val?)
          ($Stdlib.camlStdlib__immstring_19, apply_result)
          -> k1
        where k1 (apply_result_1 : val) =
          let prim = %string_length (apply_result_1) in
          let Pstringlength = %tag_imm (prim) in
          (apply ccall &toplevel inlining_state(depth(20))
-            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+            ($`*extern*`.caml_ml_output : val? * val? * val? * val? -> val?)
               (stdout, apply_result_1, 0, Pstringlength)
               -> k1
             where k1 (param) =

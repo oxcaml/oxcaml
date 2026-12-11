@@ -609,33 +609,25 @@ and array_index_kind =
   | Ptagged_int_index
   | Punboxed_or_untagged_integer_index of unboxed_or_untagged_integer
 
-(** [Nullable] value kinds allow the special Null value in addition to the
-    values of its underlying type. [Non_nullable] only allows values of the
-    underlying type. *)
-and nullable =
-  | Nullable
-  | Non_nullable
+(** The values that an expression may have: whether it may be null, which
+    tagged integers it may be, and where its blocks may be and what shape they
+    have, or [None] if their shape is not known. A variant type with constant
+    constructors [consts] and non-constant constructors [non_consts] has
+    [tagged_ints = Tagged_ints consts] if [consts] is not empty, and
+    [blocks = Blocks { shape = Some (Pconstructors non_consts); _ }] if
+    [non_consts] is not empty. *)
+and value_kind = (int list, value_shape option) Scannable.t
 
-and value_kind =
-  { raw_kind : value_kind_non_null;
-    nullable : nullable;
-  }
-
-and value_kind_non_null =
-  | Pgenval
-  | Pintval
-  | Pgcignorableval
-      (** A value that the GC need not scan, but that is not known to be
-          immediate: it may be a pointer to a block outside the OCaml heap. *)
+(** The known shape of a block. *)
+and value_shape =
   | Pboxedfloatval of boxed_float
   | Pboxedintval of boxed_integer
-  | Pvariant of {
-      consts : int list;
-      non_consts : (int * constructor_shape) list;
-      (** [non_consts] must be non-empty.  For constant variants [Pintval]
-          must be used.  This causes a small loss of precision but it is not
-          expected to be significant. *)
-    }
+  | Pconstructors of (int * constructor_shape) list
+      (** A block with one of these tags, and the corresponding fields.
+
+          A float record is the kind with no tagged integers and a single
+          constructor of tag [Obj.double_array_tag]. No other kind may have a
+          constructor with this tag. *)
   | Parrayval of array_kind
   | Pboxedvectorval of boxed_vector
   | Pboxedmaskval
@@ -798,7 +790,39 @@ val equal_ignorable_product_element_kind :
 
 val must_be_value : layout -> value_kind
 
+(** Any value or null. *)
+val any_value_class : Scannable.Class.t
+
+(** Any value other than null. *)
+val any_non_null_value_class : Scannable.Class.t
+
+(** A tagged integer. *)
+val tagged_int_class : Scannable.Class.t
+
+(** A tagged integer or null. *)
+val tagged_int_or_null_class : Scannable.Class.t
+
+(** The values that a field of this kind may hold. Each of the three classes
+    admits null. *)
+val scannable_class_of_immediate_or_pointer :
+  immediate_or_pointer -> Scannable.Class.t
+
+(** [value_kind_of_scannable_class any_value_class] *)
 val generic_value : value_kind
+
+(** The values of a class, with no known block shape. *)
+val value_kind_of_scannable_class : Scannable.Class.t -> value_kind
+
+(** The class of the values of a kind, forgetting any block shape. *)
+val scannable_class_of_value_kind : value_kind -> Scannable.Class.t
+
+(** A block of the given shape, on the heap or outside it. *)
+val block_value_kind : value_shape -> value_kind
+
+(** The values of a variant type with these constructors. With two empty
+    lists, the kind has no values. *)
+val variant_value_kind :
+  consts:int list -> non_consts:(int * constructor_shape) list -> value_kind
 
 (* This is the layout of ocaml values used as arguments to or returned from
    primitives for this [extern_repr].  So the legacy [Unboxed_float] - which is
@@ -1302,15 +1326,15 @@ val layout_tupled_mask : layout
 val layout_unboxed_mask : layout
 val layout_unboxed_vector : unboxed_vector -> layout
 val layout_unboxed_tupled_vector : unboxed_vector -> layout
-(* A layout that is Pgenval because it is the arg of a polymorphic variant *)
+(* A layout that is generic because it is the arg of a polymorphic variant *)
 val layout_variant_arg : layout
 val layout_value_field : layout
 val layout_predef_value : layout
 val layout_lazy : layout
 val layout_lazy_contents : layout
-(* A layout that is Pgenval because we are missing layout polymorphism *)
+(* A layout that is generic because we are missing layout polymorphism *)
 val layout_any_value : layout
-(* A layout that is Pgenval because it is bound by a letrec *)
+(* A layout that is generic because it is bound by a letrec *)
 val layout_letrec : layout
 val layout_instance_var : layout
 val layout_method : layout
@@ -1411,10 +1435,11 @@ val transl_class_path: scoped_location -> Env.t -> Path.t -> lambda
 
 val transl_address : scoped_location -> Persistent_env.address -> lambda
 
-val value_kind_of_pointerness : immediate_or_pointer -> value_kind_non_null
-
-val pointerness_of_separability
-  : Jkind_axis.Separability.t -> immediate_or_pointer
+(** The class of a type of [scannable] jkind with the given separability: a
+    tagged integer or null if the separability rules out pointers, and any
+    value otherwise. *)
+val scannable_class_of_separability
+  : Jkind_axis.Separability.t -> Scannable.Class.t
 
 val transl_mixed_product_element :
   Types.mixed_block_element -> unit mixed_block_element
@@ -1594,12 +1619,12 @@ val layout_of_mixed_block_element : _ mixed_block_element -> layout
 val project_from_mixed_block_shape
   : 'a mixed_block_element array -> path:int list -> 'a mixed_block_element
 
-(** [Gc_ignorable] if a type of [scannable] jkind is GC-ignorable based on its
-    provided externality, and [Pointer] otherwise. Externality never implies
-    [Immediate]: an external value may be a pointer to a block outside the
+(** The values, or null, of a type of [scannable] jkind with the given
+    externality: no heap blocks if the externality makes the type GC-ignorable,
+    and any value otherwise. Externality never rules out blocks outside the
     OCaml heap. *)
-val pointerness_of_scannable_with_externality
-  : Jkind_axis.Externality.t -> immediate_or_pointer
+val scannable_class_of_externality
+  : Jkind_axis.Externality.t -> Scannable.Class.t
 
 (* Translates [Float_boxed] as [Punboxed_float Unboxed_float64], for
    compatibility with block indices. *)

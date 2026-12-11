@@ -1,0 +1,44 @@
+let code loopify(never) size(11) newer_version_of(f_0)
+      f_0_1 (x : imm tagged?)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let prim = %is_null (x) in
+  switch prim
+    | 0 -> ret (2)
+    | 1 -> ret (1)
+in
+let $f = closure f_0_1 @f &toplevel in
+let code inline(never) loopify(never) size(1) newer_version_of(g_1)
+      g_1_1 (x) my_closure &my_alloc_region my_depth : val? * imm tagged =
+  goto ret (x, 0)
+in
+let $g = closure g_1_1 @g &toplevel in
+let code loopify(never) size(16) newer_version_of(h_2)
+      h_2_1 (x) my_closure &my_alloc_region my_depth : imm tagged =
+  apply direct(g_1_1 &my_alloc_region) ($g : _ -> val? * imm tagged) (x) -> k
+    where k (y, z) =
+      let prim = %is_null (y) in
+      switch prim
+        | 0 -> ret (2)
+        | 1 -> ret (1)
+in
+let $h = closure h_2_1 @h &toplevel in
+let code loopify(never) size(1) newer_version_of(kinds_3)
+      kinds_3_1
+        (a : val,
+         b,
+         c : float boxed?,
+         d : [ 0 |1 ]?,
+         e : [ 0 | 0 of val? * imm tagged ],
+         f : gc_ignorable?,
+         g : imm tagged?,
+         h : imm tagged,
+         i : [ ],
+         j : [ ]?)
+        my_closure &my_alloc_region my_depth
+        : float boxed? =
+  goto ret (c)
+in
+let $kinds = closure kinds_3_1 @kinds &toplevel in
+let $. = Block 0 ($f, $g, $h, $kinds) in
+goto ret ($.)

@@ -2766,7 +2766,7 @@ let get_expr_args_record ~scopes head
       rem
     else
       let lbl = all_labels.(pos) in
-      let ptr, _ = Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg in
+      let ptr = Typeopt.maybe_pointer_type head.pat_env lbl.lbl_arg in
       let lbl_sort =
         Translrepr.label_sort_for_representation lbl lbl_repres
           ~record_sort:sort ~variable_sorts

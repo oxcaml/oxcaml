@@ -218,32 +218,141 @@ let variant_kind print_value_kind ppf ~consts ~non_consts =
       (tag_and_constructor_shape print_value_kind))
     non_consts
 
-let or_null_suffix ppf nullable =
-  match nullable with
-  | Non_nullable -> ()
-  | Nullable -> fprintf ppf "_or_null"
+let or_null_suffix ppf null =
+  if null then fprintf ppf "_or_null"
 
-let rec raw_value_kind ppf rk =
-  match rk with
-  | Pgenval -> fprintf ppf "value"
-  | Pintval -> fprintf ppf "int"
-  | Pgcignorableval -> fprintf ppf "gcignorable"
+(* The classes that are printed by name. Null is printed separately. *)
+type scannable_class_name =
+  | Generic
+  | Int
+  | Gcignorable
+  | Unnamed
+
+let scannable_class_name cls =
+  match
+    Scannable.Class.may_be_tagged_int cls,
+    Scannable.Class.may_be_ooh_block cls,
+    Scannable.Class.may_be_heap_block cls
+  with
+  | true, true, true -> Generic
+  | true, false, false -> Int
+  | true, true, false -> Gcignorable
+  | _, _, _ -> Unnamed
+
+(* The kinds that have a short syntax. Null is printed separately. *)
+type value_kind_syntax =
+  | Class of Scannable.Class.t
+  | Block of value_shape
+  | Variant of
+      { consts : int list;
+        non_consts : (int * constructor_shape) list
+      }
+  | Other
+
+let value_kind_syntax (vk : Lambda.value_kind) =
+  match vk with
+  | { tagged_ints = No_tagged_ints | Any_tagged_int;
+      blocks = No_blocks | Blocks { shape = None; location = _ };
+      null = _ } ->
+    Class (Lambda.scannable_class_of_value_kind vk)
+  | { tagged_ints = Tagged_ints consts; blocks = No_blocks; null = _ } ->
+    Variant { consts; non_consts = [] }
+  | { tagged_ints = Tagged_ints consts;
+      blocks =
+        Blocks { shape = Some (Pconstructors non_consts);
+                 location = Ooh_or_heap };
+      null = _ } ->
+    Variant { consts; non_consts }
+  | { tagged_ints = No_tagged_ints;
+      blocks =
+        Blocks { shape = Some (Pconstructors non_consts);
+                 location = Ooh_or_heap };
+      null = _ } ->
+    Variant { consts = []; non_consts }
+  | { tagged_ints = No_tagged_ints;
+      blocks =
+        Blocks
+          { shape =
+              Some
+                ( ( Pboxedfloatval _ | Pboxedintval _ | Parrayval _
+                  | Pboxedvectorval _ | Pboxedmaskval ) as shape );
+            location = Ooh_or_heap };
+      null = _ } ->
+    Block shape
+  | { tagged_ints = Any_tagged_int | Tagged_ints _;
+      blocks = Blocks { shape = Some _; location = _ };
+      null = _ }
+  | { tagged_ints = No_tagged_ints | Tagged_ints _;
+      blocks = Blocks { shape = _; location = Ooh | Heap };
+      null = _ }
+  | { tagged_ints = Tagged_ints _;
+      blocks = Blocks { shape = None; location = _ };
+      null = _ } ->
+    Other
+
+let block_location ppf (location : Scannable.Block_location.t) =
+  match location with
+  | Ooh -> fprintf ppf "ooh_block"
+  | Heap -> fprintf ppf "heap_block"
+  | Ooh_or_heap -> fprintf ppf "block"
+
+let rec value_shape ppf shape =
+  match shape with
   | Pboxedfloatval bf -> fprintf ppf "%s" (boxed_float bf)
   | Parrayval elt_kind -> fprintf ppf "%sarray" (array_kind elt_kind)
   | Pboxedintval bi -> fprintf ppf "%s" (boxed_integer bi)
   | Pboxedvectorval bv -> fprintf ppf "%s" (boxed_vector bv)
   | Pboxedmaskval -> fprintf ppf "mask"
-  | Pvariant { consts; non_consts; } ->
-    variant_kind value_kind ppf ~consts ~non_consts
+  | Pconstructors non_consts ->
+    variant_kind value_kind ppf ~consts:[] ~non_consts
 
-and value_kind ppf vk =
-  match vk with
-  | { raw_kind = Pgenval; nullable = Non_nullable } -> fprintf ppf "*"
-  | { raw_kind = Pgenval; nullable = Nullable } -> fprintf ppf "?"
-  | { raw_kind; nullable } ->
+(* The syntax for kinds that have no shorter one: the integers and the blocks,
+   separated by [|]. *)
+and unabbreviated_value_kind ppf (vk : Lambda.value_kind) =
+  let sep = ref "" in
+  let item fmt =
+    fprintf ppf "%s" !sep;
+    sep := "|";
+    fprintf ppf fmt
+  in
+  (match vk.tagged_ints with
+   | No_tagged_ints -> ()
+   | Any_tagged_int -> item "tagged_int"
+   | Tagged_ints consts ->
+     item "@[<hov 1>(consts (%a))@]"
+       (Format.pp_print_list ~pp_sep:Format.pp_print_space Format.pp_print_int)
+       consts);
+  match vk.blocks with
+  | No_blocks -> ()
+  | Blocks { location; shape = None } -> item "%a" block_location location
+  | Blocks { location; shape = Some shape } ->
+    item "%a:%a" block_location location value_shape shape
+
+and value_kind ppf (vk : Lambda.value_kind) =
+  match value_kind_syntax vk with
+  | Class cls -> begin
+    match scannable_class_name cls, vk.null with
+    | Generic, false -> fprintf ppf "*"
+    | Generic, true -> fprintf ppf "?"
+    | Int, null ->
+      fprintf ppf "@[<hov 1>value%a<@,int>@]" or_null_suffix null
+    | Gcignorable, null ->
+      fprintf ppf "@[<hov 1>value%a<@,gcignorable>@]" or_null_suffix null
+    | Unnamed, _ ->
+      fprintf ppf "@[<hov 1>value<@,%a>@]" Scannable.Class.print cls
+  end
+  | Block shape ->
     fprintf ppf "@[<hov 1>value%a<@,%a>@]"
-      or_null_suffix nullable
-      raw_value_kind raw_kind
+      or_null_suffix vk.null
+      value_shape shape
+  | Variant { consts; non_consts } ->
+    fprintf ppf "@[<hov 1>value%a<@,%a>@]"
+      or_null_suffix vk.null
+      (fun ppf () -> variant_kind value_kind ppf ~consts ~non_consts) ()
+  | Other ->
+    fprintf ppf "@[<hov 1>value%a<@,%a>@]"
+      or_null_suffix vk.null
+      unabbreviated_value_kind vk
 
 let rec layout ppf lay_ =
   match lay_ with
@@ -264,9 +373,12 @@ let rec layout ppf lay_ =
 
 let layout_annotation ppf lay_ =
   match lay_ with
-  | Pvalue { raw_kind = Pgenval; nullable = Non_nullable } -> ()
-  | Pvalue { raw_kind = Pgenval; nullable = Nullable } ->
-    fprintf ppf "?"
+  | Pvalue vk -> begin
+    match value_kind_syntax vk with
+    | Class cls when scannable_class_name cls = Generic ->
+      if vk.null then fprintf ppf "?"
+    | Class _ | Block _ | Variant _ | Other -> fprintf ppf "[%a]" layout lay_
+  end
   | _ -> fprintf ppf "[%a]" layout lay_
 
 let return_kind ppf (mode, kind) =
@@ -276,30 +388,37 @@ let return_kind ppf (mode, kind) =
     | Maybe_alloc_stack -> "stack"
   in
   match kind with
-  | Pvalue { raw_kind; nullable } -> begin
-    let or_null_suffix =
-      match nullable with
-      | Non_nullable -> ""
-      | Nullable -> " or_null"
-    in
-    match raw_kind with
-    | Pgenval when is_not_alloc_stack mode -> ()
-    | Pgenval -> fprintf ppf ": %s@ " smode
-    | Pintval -> fprintf ppf ": int@ "
-    | Pgcignorableval -> fprintf ppf ": gcignorable%s@ " or_null_suffix
-    | Pboxedfloatval bf ->
-      fprintf ppf ": %s%s%s@ " smode (boxed_float bf) or_null_suffix
-    | Parrayval elt_kind ->
-      fprintf ppf ": %s%sarray%s@ " smode (array_kind elt_kind) or_null_suffix
-    | Pboxedintval bi ->
-      fprintf ppf ": %s%s%s@ " smode (boxed_integer bi) or_null_suffix
-    | Pboxedvectorval bv ->
-      fprintf ppf ": %s%s%s@ " smode (boxed_vector bv) or_null_suffix
-    | Pboxedmaskval ->
-      fprintf ppf ": %smask%s@ " smode or_null_suffix
-    | Pvariant { consts; non_consts; } ->
+  | Pvalue vk -> begin
+    let or_null_suffix = if vk.null then " or_null" else "" in
+    match value_kind_syntax vk with
+    | Class cls -> begin
+      match scannable_class_name cls with
+      | Generic when is_not_alloc_stack mode -> ()
+      | Generic -> fprintf ppf ": %s@ " smode
+      | Int -> fprintf ppf ": int@ "
+      | Gcignorable -> fprintf ppf ": gcignorable%s@ " or_null_suffix
+      | Unnamed -> fprintf ppf ": %a@ " Scannable.Class.print cls
+    end
+    | Block shape -> begin
+      match shape with
+      | Pboxedfloatval bf ->
+        fprintf ppf ": %s%s%s@ " smode (boxed_float bf) or_null_suffix
+      | Parrayval elt_kind ->
+        fprintf ppf ": %s%sarray%s@ " smode (array_kind elt_kind) or_null_suffix
+      | Pboxedintval bi ->
+        fprintf ppf ": %s%s%s@ " smode (boxed_integer bi) or_null_suffix
+      | Pboxedvectorval bv ->
+        fprintf ppf ": %s%s%s@ " smode (boxed_vector bv) or_null_suffix
+      | Pboxedmaskval ->
+        fprintf ppf ": %smask%s@ " smode or_null_suffix
+      | Pconstructors non_consts ->
+        fprintf ppf ": %a@ "
+          (fun ppf () -> variant_kind value_kind ppf ~consts:[] ~non_consts) ()
+    end
+    | Variant { consts; non_consts } ->
       fprintf ppf ": %a@ "
         (fun ppf () -> variant_kind value_kind ppf ~consts ~non_consts) ()
+    | Other -> fprintf ppf ": %a%s@ " unabbreviated_value_kind vk or_null_suffix
   end
   | Punboxed_float bf -> fprintf ppf ": %s@ " (unboxed_float bf)
   | Punboxed_or_untagged_integer bi -> fprintf ppf ": %s@ " (unboxed_integer bi)

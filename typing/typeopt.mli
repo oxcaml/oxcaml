@@ -20,9 +20,12 @@ val is_function_type :
 val is_base_type : Env.t -> Types.type_expr -> Path.t -> bool
 
 val maybe_pointer_type : Env.t -> Types.type_expr
-  -> Lambda.immediate_or_pointer * Lambda.nullable
+  -> Lambda.immediate_or_pointer
 val maybe_pointer : Typedtree.expression
-  -> Lambda.immediate_or_pointer * Lambda.nullable
+  -> Lambda.immediate_or_pointer
+
+(* The values that a type may have. *)
+val scannable_class_of_type : Env.t -> Types.type_expr -> Scannable.Class.t
 
 (* CR layouts-scannable: These functions will call [Ctype.type_sort] and extract
    the layout in order to compute the array_kind. If (representable) layout info

@@ -103,7 +103,7 @@ let triple ~loc (x, y, z) =
 let bind id def body =
   Llet
     ( Strict,
-      Pvalue { raw_kind = Pgenval; nullable = Non_nullable },
+      Pvalue (value_kind_of_scannable_class any_non_null_value_class),
       id,
       debug_uid_none,
       def,
@@ -234,7 +234,7 @@ end = struct
   let func_ ~loc _ id body =
     let param_from_name name =
       { name;
-        layout = Pvalue { raw_kind = Pgenval; nullable = Non_nullable };
+        layout = Pvalue (value_kind_of_scannable_class any_non_null_value_class);
         debug_uid = debug_uid_none;
         attributes = { unbox_param = false };
         mode = alloc_heap
@@ -243,7 +243,7 @@ end = struct
     lfunction
       ~kind:(Curried { nlocal = 0 })
       ~params:[param_from_name id]
-      ~return:(Pvalue { raw_kind = Pgenval; nullable = Non_nullable })
+      ~return:(Pvalue (value_kind_of_scannable_class any_non_null_value_class))
       ~attr:default_function_attribute ~body ~loc ~mode:alloc_heap
       ~ret_mode:not_alloc_stack
 
@@ -366,7 +366,7 @@ let apply modname field loc args =
          ap_yielding = Unyielding;
          ap_loc = loc;
          ap_result_layout =
-           Pvalue { raw_kind = Pgenval; nullable = Non_nullable };
+           Pvalue (value_kind_of_scannable_class any_non_null_value_class);
          ap_region_close = Rc_normal;
          ap_mode = not_alloc_stack;
          ap_tailcall = Default_tailcall;
