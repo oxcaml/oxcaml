@@ -2736,11 +2736,8 @@ let get_expr_args_slice ~scopes head { arg; mut; _ } rem =
     | May_be_pushed_down -> mut_flag
   in
   (* The element [i] positions after the start of the slice *)
-  let element i =
-    let addr =
-      slice_element_address ~loc ~array_kind arg Ptagged_int_index
-        (Lconst (const_int i))
-    in
+  let element index_kind i =
+    let addr = slice_element_address ~loc ~array_kind arg index_kind i in
     { arg = Lprim (Pget_ptr (layout, load_flag), [ addr ], loc);
       binding_kind =
         add_barrier_to_let_kind ubr
@@ -2754,7 +2751,8 @@ let get_expr_args_slice ~scopes head { arg; mut; _ } rem =
              { addr; contents_layout = layout; rev_unboxed_path = []; loc })
     }
   in
-  let elements = match shape with Closed n -> List.init n element in
+  let from_start i = element Ptagged_int_index (Lconst (const_int i)) in
+  let elements = match shape with Closed n -> List.init n from_start in
   elements @ rem
 
 let divide_slice ~scopes ctx pm =
