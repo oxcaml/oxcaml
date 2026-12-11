@@ -177,13 +177,13 @@ let spawn_on ~domain:i f a =
   let f = magic_many__contended_portable f in
   let a = magic_many__contended_portable a in
   let target_domain = get i in
+  Atomic.Loc.incr [%atomic.loc target_domain.threads];
   let req =
     { action = f;
       argument = a;
       spawn_result = { portended = Spawned };
       result_ready = Semaphore.create () }
   in
-  Atomic.Loc.incr [%atomic.loc target_domain.threads];
   push target_domain (Request req);
   (* We have added incoming work and must wakeup the manager thread. *)
   Semaphore.post target_domain.work_available;
