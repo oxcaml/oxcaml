@@ -71,12 +71,17 @@ val check_type_decl_bound :
   (unit, subjkind_error) result
 
 val crossing_of_jkind :
+  approximation_mode:Jkind.crossing_approximation_mode ->
   context:Jkind.jkind_context ->
   Env.t ->
   ('l * 'r) Types.jkind ->
   Mode.Crossing.t
 
-val crossing_of_type : Env.t -> Types.type_expr -> Mode.Crossing.t
+val crossing_of_type :
+  approximation_mode:Jkind.crossing_approximation_mode ->
+  Env.t ->
+  Types.type_expr ->
+  Mode.Crossing.t
 
 val instance_poly_for_jkind' :
   (Types.type_expr list -> Types.type_expr -> Types.type_expr) ref

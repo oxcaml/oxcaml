@@ -30,14 +30,6 @@ module Ldd = Types.Ldd
 let instance_poly_for_jkind' =
   ref (fun _univars _ty -> Misc.fatal_error "instance_poly_for_jkind")
 
-let fresh_unknown_uid () : Types.Uid.t =
-  let current_unit =
-    Some
-      (Unit_info.make_dummy ~input_name:"<ikind>"
-         (Current_unit.get_cu_or_dummy ()))
-  in
-  Types.Uid.mk ~current_unit
-
 module Provenance = struct
   module Id : sig
     type t = private int
@@ -144,7 +136,7 @@ end
 module Solver = struct
   type mode =
     | Normal
-    | Round_up
+    | Round of Jkind.kind_rounding_mode
 
   let rec uid_is_reliable_identity = function
     | Types.Uid.Internal -> false
@@ -240,10 +232,36 @@ module Solver = struct
     | Some { parent; kinds } ->
       Hashtbl.replace kinds (~type_id:(Types.get_id ty), ~parent) kind
 
+  (* The node that stands for [name] under [mode]. [name] is not forced when
+  the resulting node does not refer to it. *)
+  let rounded_node (mode : mode) (name : Ldd.Name.t Lazy.t) : Ldd.node =
+    match mode with
+    | Normal -> Ldd.node_of_var (Ldd.rigid (Lazy.force name))
+    | Round Round_up -> Ldd.const Axis_lattice.top
+    | Round Round_down -> Ldd.const Axis_lattice.bot
+
   let rigid_name (ctx : ctx) (name : Ldd.Name.t) : Ldd.node =
-    match ctx.mode, name with
-    | Normal, _ | Round_up, Provenance _ -> Ldd.node_of_var (Ldd.rigid name)
-    | Round_up, _ -> Ldd.const Axis_lattice.top
+    let mode =
+      match name with
+      (* Never round provenance variables *)
+      | Provenance _ -> Normal
+      | Atom _ | KAtom _ | Param _ | Unknown _ -> ctx.mode
+    in
+    rounded_node mode (lazy name)
+
+  (** A part of a kind that is not known exactly, such as abstract types and
+      non-principal types under [-principal]. It stands for any kind. *)
+  let fresh_unknown (ctx : ctx) : Ldd.node =
+    let fresh_unknown_uid () : Types.Uid.t =
+      let current_unit =
+        Some
+          (Unit_info.make_dummy ~input_name:"<ikind>"
+             (Current_unit.get_cu_or_dummy ()))
+      in
+      Types.Uid.mk ~current_unit
+    in
+    (* Avoids generating fresh UIDs that rounding immediately discards. *)
+    rounded_node ctx.mode (lazy (Ldd.Name.unknown (fresh_unknown_uid ())))
 
   (** A rigid variable corresponding to a type parameter [t]. *)
   let rigid (ctx : ctx) (ty : Types.type_expr) : Ldd.node =
@@ -568,7 +586,7 @@ module Solver = struct
   and kind ?(check_principality = true) ~use_tables (ctx : ctx)
       (ty : Types.type_expr) : Ldd.node =
     if check_principality && not (is_principal_type ty)
-    then Ldd.const Axis_lattice.top
+    then fresh_unknown ctx
     else (
       if Btype.is_Tvar ty then ctx.on_type_var ty;
       match TyTbl.find_opt ctx.ty_to_kind ty with
@@ -664,8 +682,8 @@ module Solver = struct
     | Types.Tnil -> failwith "Tnil shouldn't appear in kind"
     | Types.Tquote _ | Types.Tsplice _ | Types.Tquote_eval _ ->
       (* Treat quoted/spliced/evaluated quoted types conservatively as
-         boxed values. *)
-      self_provenance (Ldd.const Axis_lattice.value)
+         unknown. *)
+      self_provenance (fresh_unknown ctx)
     | Types.Tvariant row ->
       if Btype.tvariant_not_immediate row
       then
@@ -683,9 +701,7 @@ module Solver = struct
           (* CR ikinds: open rows get conservative non-float value (boxed)
              intersected with an unknown rigid so the solver treats it as an
              unknown element. This can be improved. Internal ticket 6205. *)
-          let unknown =
-            rigid_name ctx (Ldd.Name.unknown (fresh_unknown_uid ()))
-          in
+          let unknown = fresh_unknown ctx in
           self_provenance
             (Ldd.meet (Ldd.const Axis_lattice.nonfloat_value) unknown)
       else
@@ -694,7 +710,7 @@ module Solver = struct
     | Types.Tpackage _ ->
       (* Like open polymorphic variants, model first-class modules as boxed
          values intersected with an unknown so they behave as not-best. *)
-      let unknown = rigid_name ctx (Ldd.Name.unknown (fresh_unknown_uid ())) in
+      let unknown = fresh_unknown ctx in
       self_provenance (Ldd.meet (Ldd.const Axis_lattice.nonfloat_value) unknown)
 
   (* Evaluate a ckind in [ctx] and flush pending GFP constraints. *)
@@ -719,7 +735,9 @@ module Solver = struct
     Ldd.solve_pending ();
     base, coeffs
 
-  let round_up (k : Ldd.node) : Axis_lattice.t = Ldd.round_up k
+  let round : Jkind.kind_rounding_mode -> Ldd.node -> Axis_lattice.t = function
+    | Round_up -> Ldd.round_up
+    | Round_down -> Ldd.round_down
 end
 
 let constructor_ikind ~base ~coeffs : Types.constructor_ikind =
@@ -1376,8 +1394,7 @@ let lookup_of_env ~(env : Env.t) (path : Path.t) : Solver.constr_decl =
        treat those as abstract unknowns. *)
     (* Fallback for unknown constructors: treat them as abstract,
        non-recursive values. *)
-    let unknown = Ldd.Name.unknown (fresh_unknown_uid ()) in
-    let kind : Solver.ckind = fun _ctx -> Ldd.node_of_var (Ldd.rigid unknown) in
+    let kind : Solver.ckind = fun ctx -> Solver.fresh_unknown ctx in
     Solver.Ty { args = []; kind; abstract = true }
   | type_decl ->
     (* Here we can switch to using the cached ikind or not. *)
@@ -1534,7 +1551,7 @@ let compute_bound_polys env (super : ('l2 * 'r2) Types.jkind)
     | None ->
       let lhs_ctx =
         if super_is_constant
-        then Solver.reset_for_mode ctx ~mode:Solver.Round_up
+        then Solver.reset_for_mode ctx ~mode:(Solver.Round Round_up)
         else ctx
       in
       let lhs_poly = lhs lhs_ctx in
@@ -1731,10 +1748,11 @@ let check_type_decl_bound ?allow_any_crossing ?origin ~type_equal ~context env
     ~decl_uid_under_check:(Some decl.Types.type_uid) ~type_equal ~context env
     ~actual ~bound ~provenance_lhs:(fun ctx -> type_decl_rhs_kind_poly ctx decl)
 
-let crossing_of_jkind ~(context : Jkind.jkind_context) env
-    (jkind : ('l * 'r) Types.jkind) : Mode.Crossing.t =
+let crossing_of_jkind (type l r) ~approximation_mode
+    ~(context : Jkind.jkind_context) env (jkind : (l * r) Types.jkind) :
+    Mode.Crossing.t =
   if not (enable_crossing && !Clflags.ikinds)
-  then Jkind.get_mode_crossing ~context env jkind
+  then Jkind.get_mode_crossing ~approximation_mode ~context env jkind
   else
     let with_bounds_is_empty : type l r. (l * r) Types.with_bounds -> bool =
       function
@@ -1743,19 +1761,30 @@ let crossing_of_jkind ~(context : Jkind.jkind_context) env
     in
     match jkind.jkind.base with
     | Types.Layout _ when with_bounds_is_empty jkind.jkind.with_bounds ->
-      Jkind.get_mode_crossing ~context env jkind
+      Jkind.get_mode_crossing ~approximation_mode ~context env jkind
     | _ ->
-      let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
-      let lat = Solver.round_up (Solver.ckind_of_jkind ctx jkind) in
-      Axis_lattice.to_mode_crossing lat
+      let rounding =
+        Jkind.kind_rounding_of_crossing_approximation_mode approximation_mode
+      in
+      let ctx = create_ctx ~mode:(Solver.Round rounding) ~env:(Some env) in
+      let kind = Solver.ckind_of_jkind ctx jkind in
+      let kind =
+        (* A kind that is not best is only an upper bound, so we meet this with
+           an unknown. *)
+        match jkind.quality with
+        | Types.Best -> kind
+        | Types.Not_best -> Ldd.meet kind (Solver.fresh_unknown ctx)
+      in
+      Solver.round rounding kind |> Axis_lattice.to_mode_crossing
 
-let round_up_type env (ty : Types.type_expr) : Axis_lattice.t =
-  let ctx = create_ctx ~mode:Solver.Round_up ~env:(Some env) in
-  Solver.round_up (Solver.kind ~use_tables:false ctx ty)
-
-let crossing_of_type env (ty : Types.type_expr) : Mode.Crossing.t =
-  let lat = round_up_type env ty in
-  Axis_lattice.to_mode_crossing lat
+let crossing_of_type ~approximation_mode env (ty : Types.type_expr) :
+    Mode.Crossing.t =
+  let rounding =
+    Jkind.kind_rounding_of_crossing_approximation_mode approximation_mode
+  in
+  let ctx = create_ctx ~mode:(Solver.Round rounding) ~env:(Some env) in
+  Solver.round rounding (Solver.kind ~use_tables:false ctx ty)
+  |> Axis_lattice.to_mode_crossing
 
 type sub_or_intersect = Jkind.sub_or_intersect
 

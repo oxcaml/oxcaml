@@ -6811,23 +6811,32 @@ let zap_modalities_to_floor_if_at_least level =
     then Mode.Modality.zap_to_floor
     else Mode.Modality.zap_to_id
 
-let crossing_of_jkind env jkind =
+let crossing_of_jkind env
+    ?(approximation_mode : Jkind.crossing_approximation_mode = At_least_crosses)
+    jkind =
   let context = mk_jkind_context_check_principal env in
-  Ikind.crossing_of_jkind ~context env jkind
+  Ikind.crossing_of_jkind ~approximation_mode ~context env jkind
 
-let crossing_of_ty env ?modalities ty =
+let crossing_of_ty env ?modalities
+    ?(approximation_mode : Jkind.crossing_approximation_mode = At_least_crosses)
+    ty =
   let principal = is_principal ty in
   let crossing =
     if not principal
-    then Crossing.max
+    then
+      match approximation_mode with
+      | At_least_crosses -> Crossing.max
+      | At_most_crosses -> Crossing.min
     else
       let jkind_crossing () =
         let jkind = type_jkind_purely env ty in
-        crossing_of_jkind env jkind
+        crossing_of_jkind env ~approximation_mode jkind
       in
       if !Clflags.ikinds
       then (
-        let ikind_crossing = Ikind.crossing_of_type env ty in
+        let ikind_crossing =
+          Ikind.crossing_of_type ~approximation_mode env ty
+        in
         if debug_ikind_crossing_mismatch then (
           let old_jkind_crossing = jkind_crossing () in
           if not (Crossing.equal ikind_crossing old_jkind_crossing)
