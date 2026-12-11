@@ -1550,17 +1550,15 @@ and jkind_declaration =
     jkind_loc: Location.t
    }
 
-(* Spectree expressions are a strict subset of the typedtree expressions,
-   constructed via [Translspec.spectree]. Since not all typedtree expressions
-   are valid spectree expressions, the AST below aims to be as minimal as
-   possible for the supported subset. This ensures that any consumers of
-   spectree do not have to consider expressions that are not constructible. The
-   only exceptions (i.e., expressions that are in principle part of the AST but
-   rejected by [Translspec.spectree]) are:
+(** Spectree expressions are a strict subset of the typedtree expressions,
+    constructed via [Translspec.spectree]. Since not all typedtree expressions
+    are valid spectree expressions, the AST below aims to be as minimal as
+    possible for the supported subset. This ensures that any consumers of
+    spectree do not have to consider expressions that are not constructible.
+    The only exceptions (i.e., expressions that are in principle part of the
+    AST but rejected by [Translspec.spectree]) are:
 
-   - certain primitives rejected by [Translspec.check_primitive]
-   - an application without arguments. *)
-
+    - certain primitives rejected by [Translspec.check_primitive] *)
 and spec_expression =
   { stexp_desc: spec_expression_desc;
     stexp_loc: Location.t;
@@ -1601,7 +1599,7 @@ and spec_expression_desc =
         yielding: Mode.Yielding.l;
       }
 
-(* The fields of [Texp_ident] other than the path, the name and the kind *)
+(** The fields of [Texp_ident] other than the path, the name and the kind *)
 and spec_ident =
   { sid_unique_use: unique_use;
     sid_staticity: Mode.Staticity.r;
@@ -1609,7 +1607,7 @@ and spec_ident =
     sid_desc: spec_value_description;
   }
 
-(* [Types.value_description] without its kind *)
+(** [Types.value_description] without its kind *)
 and spec_value_description =
   { sval_type: Types.type_expr;
     sval_modalities: Mode.Modality.t;

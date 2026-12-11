@@ -37,7 +37,7 @@ val spectree :
     expression that [e] was produced from. *)
 val typedtree : Typedtree.spec_expression -> Typedtree.expression
 
-(** [spec e] strips [e] of its types. Sort variables are defaulted. *)
+(** [spec e] strips [e] of its types and sorts. *)
 val spec : Typedtree.spec_expression -> Spec.expression
 
 type error

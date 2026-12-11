@@ -148,9 +148,7 @@ let pure_builtin_primitives =
       "%predint";
       "%addint";
       "%subint";
-      "%mulint";
-      "%divint";
-      "%modint" ]
+      "%mulint" ]
 
 let is_pure_builtin name =
   Misc.Stdlib.String.Set.mem name pure_builtin_primitives
@@ -228,6 +226,8 @@ and spectree_desc bound loc desc : spec_expression_desc =
     ident_desc bound loc path lid desc.val_kind kind ident
   | Texp_constant c -> Stexp_constant (constant loc c)
   | Texp_apply (_, [], _, _, _, _) ->
+    (* Impossible, because the parser and [Ast_invariants] do not allow empty
+       applications. *)
     Misc.fatal_error "Translspec.spectree: application without arguments"
   | Texp_apply
       (funct, (_ :: _ as args), position, ret_mode, yielding, zero_alloc) ->
@@ -304,13 +304,13 @@ and argument bound loc (lbl, (arg : apply_arg)) =
 
 let spectree ~bound e = spectree bound e
 
-(* Specification expressions. Sort variables are defaulted as in the other
-   items of a signature. *)
+(* Specification expressions *)
 
 let rec spec (e : spec_expression) : Spec.expression =
   match e.stexp_desc with
   | Stexp_var { id; name_loc = _; sort = _; ident = _ } -> Sexp_var id
-  | Stexp_global { path; lid = _; sort = _; ident = _ }
+  | Stexp_global { path; lid = _; sort = _; ident = _ } ->
+    Sexp_global (Path.of_unapplied path)
   | Stexp_primitive
       { path;
         lid = _;
@@ -320,15 +320,10 @@ let rec spec (e : spec_expression) : Spec.expression =
         yielding = _;
         ident = _
       } ->
-    Sexp_global (Path.of_unapplied path)
+    Sexp_primitive (Path.of_unapplied path)
   | Stexp_constant c -> Sexp_constant c
   | Stexp_apply { funct; args; ret_mode = _; yielding = _ } ->
-    Sexp_apply
-      ( spec funct,
-        List.map
-          (fun (lbl, e, sort) ->
-            lbl, spec e, Jkind.Sort.default_for_transl_and_get sort)
-          args )
+    Sexp_apply (spec funct, List.map (fun (lbl, e, _) -> lbl, spec e) args)
 
 (* Typed expressions *)
 
@@ -426,7 +421,7 @@ let describe = function
   | Field_accesses -> "field accesses"
   | First_class_modules -> "first-class modules"
   | Functions -> "functions"
-  | Layout_polymorphism -> "layout-polymorphic bindings"
+  | Layout_polymorphism -> "instantiations of layout-polymorphic values"
   | Lazy_values -> "lazy values"
   | Let_bindings -> "let-bindings"
   | Local_exceptions -> "local exceptions"

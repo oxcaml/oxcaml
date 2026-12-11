@@ -1,16 +1,30 @@
-(**************************************************************************)
-(*                                                                        *)
-(*                                 OCaml                                  *)
-(*                                                                        *)
-(*                     Jane Street Group LLC                              *)
-(*                                                                        *)
-(*   Copyright 2026 Jane Street Group LLC                                 *)
-(*                                                                        *)
-(*   All rights reserved.  This file is distributed under the terms of    *)
-(*   the GNU Lesser General Public License version 2.1, with the          *)
-(*   special exception on linking described in the file LICENSE.          *)
-(*                                                                        *)
-(**************************************************************************)
+(******************************************************************************
+ *                                  OxCaml                                    *
+ *                          Simon Spies, Jane Street                          *
+ * -------------------------------------------------------------------------- *
+ *                               MIT License                                  *
+ *                                                                            *
+ * Copyright (c) 2026 Jane Street Group LLC                                   *
+ * opensource-contacts@janestreet.com                                         *
+ *                                                                            *
+ * Permission is hereby granted, free of charge, to any person obtaining a    *
+ * copy of this software and associated documentation files (the "Software"), *
+ * to deal in the Software without restriction, including without limitation  *
+ * the rights to use, copy, modify, merge, publish, distribute, sublicense,   *
+ * and/or sell copies of the Software, and to permit persons to whom the      *
+ * Software is furnished to do so, subject to the following conditions:       *
+ *                                                                            *
+ * The above copyright notice and this permission notice shall be included    *
+ * in all copies or substantial portions of the Software.                     *
+ *                                                                            *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR *
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,   *
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL    *
+ * THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER *
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING    *
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER        *
+ * DEALINGS IN THE SOFTWARE.                                                  *
+ ******************************************************************************)
 
 (** Specification expressions. Local variables are [Ident.t] and globals are
     [Path.t]. *)
@@ -21,13 +35,15 @@ type arg_label =
   | Nolabel
   | Labelled of string
 
-type sort = Jkind_types.Sort.Const.t
-
+(** Globals are [Path.t] rather than [Path.unapplied], because substitution can
+    introduce functor applications (e.g., [module M := F(A)] turns [M.x] into
+    [F(A).x]). *)
 type expression =
   | Sexp_var of Ident.t
   | Sexp_global of Path.t
+  | Sexp_primitive of Path.t
   | Sexp_constant of constant
-  | Sexp_apply of expression * (arg_label * expression * sort) list
+  | Sexp_apply of expression * (arg_label * expression) list
       (** The arguments are in the order of the function type's parameters
           (e.g., for [f : x:int -> y:int -> int], [f ~y:2 ~x:1] has already been
           rewritten to [f ~x:1 ~y:2]). Partial applications are allowed, but
