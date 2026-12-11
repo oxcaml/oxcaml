@@ -84,11 +84,11 @@ val value_kind : Env.t -> Location.t -> Types.type_expr -> Lambda.value_kind
 
 val transl_mixed_block_element :
   Env.t -> Location.t -> Types.type_expr -> Types.mixed_block_element
-  -> unit Lambda.mixed_block_element
+  -> Lambda.mixed_block_element
 
 val refine_mixed_block_element :
-  Env.t -> Location.t -> Types.type_expr -> 'a Lambda.mixed_block_element
-  -> 'a Lambda.mixed_block_element
+  Env.t -> Location.t -> Types.type_expr -> Lambda.mixed_block_element
+  -> Lambda.mixed_block_element
 
 val classify_lazy_argument : Typedtree.expression ->
                              [ `Constant_or_function
@@ -100,4 +100,4 @@ val classify_lazy_argument : Typedtree.expression ->
    The shape must not contain any splice variables. *)
 val assert_mixed_product_support_for_lambda_shape :
   Location.t -> Typedecl.Mixed_product_kind.t
-  -> 'a Lambda.mixed_block_element array -> unit
+  -> Lambda.mixed_block_element array -> unit
