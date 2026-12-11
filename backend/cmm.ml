@@ -294,6 +294,12 @@ let negate_integer_comparison = Scalar.Integer_comparison.negate
 
 let swap_integer_comparison = Scalar.Integer_comparison.swap
 
+type val_comparison =
+  | CVeq
+  | CVneq
+
+let negate_val_comparison = function CVeq -> CVneq | CVneq -> CVeq
+
 (* With floats [not (x < y)] is not the same as [x >= y] due to NaNs, so we
    provide additional comparisons to represent the negations.*)
 type float_comparison = Scalar.Float_comparison.t =
@@ -709,6 +715,8 @@ type operation =
         size : atomic_bitwidth
       }
   | Ccmpi of integer_comparison
+  | Ccmpv of val_comparison
+  | Cget_tag_bit
   | Caddv
   | Cadda
   | Cadd_pointer
@@ -921,8 +929,8 @@ let iter_shallow_tail f = function
         | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
         | Cstore (_, _)
         | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _ | Catomic _
-        | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _
-        | Creinterpret_cast _ | Cstatic_cast _
+        | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Cnegf _ | Cabsf _ | Caddf _
+        | Csubf _ | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _
         | Ccmpf (_, _)
         | Cprobe _ | Cprobe_is_enabled _
         | Ctuple_field (_, _) ),
@@ -959,8 +967,9 @@ let map_shallow_tail f = function
           | Cthread_self_id | Cpoll | Cpause | Capply _ | Cextcall _ | Cload _
           | Cstore (_, _)
           | Cmulhi _ | Cbswap _ | Ccsel _ | Cclz | Cctz | Cprefetch _
-          | Catomic _ | Ccmpi _ | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
-          | Cmulf _ | Cdivf _ | Creinterpret_cast _ | Cstatic_cast _
+          | Catomic _ | Ccmpi _ | Ccmpv _ | Cget_tag_bit | Cnegf _ | Cabsf _
+          | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Creinterpret_cast _
+          | Cstatic_cast _
           | Ccmpf (_, _)
           | Cprobe _ | Cprobe_is_enabled _
           | Ctuple_field (_, _) ),
