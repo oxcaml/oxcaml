@@ -846,7 +846,9 @@ let destruct_pattern (type a) (patt : a Typedtree.general_pattern) config source
   let pred =
     Typecore.partial_pred ~lev:Btype.generic_level m.Typedtree.exp_env e_typ
   in
-  match Parmatch.complete_partial ~pred pss with
+  match
+    Typer_raw.with_typing_root (fun () -> Parmatch.complete_partial ~pred pss)
+  with
   | [] ->
     (* The match is already complete, we try to refine it *)
     refine_complete_match parents patt config source patterns

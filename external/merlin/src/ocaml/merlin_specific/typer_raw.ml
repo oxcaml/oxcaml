@@ -37,3 +37,9 @@ let fresh_env () =
     ~loc:(Location.in_file "command line")
     ~initially_opened_module
     ~open_implicit_args:(List.rev !Clflags.open_args)
+
+let with_typing_root f =
+  Ctype.with_typing_root (fun () ->
+      let result = f () in
+      Ctype.default_all_ivars_if_toplevel ();
+      result)

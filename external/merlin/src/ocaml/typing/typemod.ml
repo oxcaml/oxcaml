@@ -5112,15 +5112,9 @@ let type_interface target modulename env ast =
     sg
   in
   let sg =
-<<<<<<< Merlin:aobrien/omni-mode-crossing
     (*
-    if !Clflags.typing_recovery then
-||||||| Compiler:last-imported
-    if !Clflags.typing_recovery then
-=======
     if !Clflags.typing_recovery
     then
->>>>>>> Compiler:HEAD
       let caught = ref [] in
       let result =
         Typing_recovery.catch_errors caught transl_signature_and_default
@@ -5128,20 +5122,9 @@ let type_interface target modulename env ast =
       match !caught with
       | [] -> result
       | exn_list -> collect_recovery_errors target exn_list
-<<<<<<< Merlin:aobrien/omni-mode-crossing
     else
       *)
-      transl_signature
-        ~md_mode:With_regionality.Const.legacy
-        ~interface_toplevel:true env ast
-||||||| Compiler:last-imported
-    else
-      transl_signature
-        ~md_mode:With_regionality.Const.legacy
-        ~interface_toplevel:true env ast
-=======
-    else transl_signature_and_default ()
->>>>>>> Compiler:HEAD
+      transl_signature_and_default ()
   in
   let arg_type =
     !Clflags.as_argument_for

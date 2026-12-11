@@ -27,3 +27,8 @@
    )* }}} *)
 
 val fresh_env : unit -> Env.t
+
+(** [with_typing_root f] runs the typechecker entry point [f] under
+    {!Ctype.with_typing_root}, defaulting pending ivars before the root checks
+    that none are left. *)
+val with_typing_root : (unit -> 'a) -> 'a

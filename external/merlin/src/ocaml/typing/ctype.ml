@@ -8185,16 +8185,8 @@ let match_class_declarations env patt_params patt_type subj_params subj_type =
         let lp = List.length patt_params in
         let ls = List.length subj_params in
         if lp  <> ls then
-<<<<<<< Merlin:aobrien/omni-mode-crossing
-          raise (Failure [CM_Parameter_arity_mismatch (lp, ls)]);
-        Std.List.iteri2 ~f:(fun n p s ->
-||||||| Compiler:last-imported
-          raise (Failure [CM_Parameter_arity_mismatch (lp, ls)]);
-        Stdlib.List.iteri2 (fun n p s ->
-=======
           raise (Class_match_failure [CM_Parameter_arity_mismatch (lp, ls)]);
-        Stdlib.List.iteri2 (fun n p s ->
->>>>>>> Compiler:HEAD
+        Std.List.iteri2 ~f:(fun n p s ->
           try eqtype true type_pairs subst env p s with Equality_trace trace ->
             raise (Class_match_failure
                      [CM_Type_parameter_mismatch

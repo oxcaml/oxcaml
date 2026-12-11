@@ -100,7 +100,9 @@ module Util = struct
         ~finally:(fun () -> Clflags.typing_recovery := recovery)
         (fun () ->
           match
-            Typecore.type_expect env exp (Typecore.mk_expected type_expected)
+            Typer_raw.with_typing_root (fun () ->
+                Typecore.type_expect env exp
+                  (Typecore.mk_expected type_expected))
           with
           | (_ : Typedtree.expression) -> true
           | exception _ -> false)
