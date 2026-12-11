@@ -86,3 +86,5 @@ val dump_dir : string option ref
 val verbose_types : bool ref
 val canonical_ids : bool ref
 val error_style : Misc.Error_style.setting option ref
+val enable_action_trace : bool ref
+val debug_action_trace : bool ref

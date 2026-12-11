@@ -80,3 +80,5 @@ let verbose_types = ref false
 let canonical_ids = ref false
 let print_variance = ref false
 let error_style = ref (Some Misc.Error_style.Merlin)
+let enable_action_trace = ref false
+let debug_action_trace = ref false
