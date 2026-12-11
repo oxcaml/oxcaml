@@ -235,6 +235,63 @@ let rebuild_apply
   in
   after_rebuild expr uacc
 
+type result_types =
+  | Result_arity of [`Complex] Flambda_arity.t
+  | Result_types of
+      { env_at_use : DE.t;
+        arg_types : T.t list;
+        result_arity : [`Complex] Flambda_arity.t
+      }
+
+let keep_apply dacc ~down_to_up apply ~result_types ~callee_is_cold =
+  let denv = DA.denv dacc in
+  let dacc, use_id, result_arity =
+    match Apply.continuation apply with
+    | Never_returns -> dacc, None, None
+    | Return continuation ->
+      let env_at_use, arg_types, result_arity =
+        match result_types with
+        | Result_arity result_arity ->
+          ( DA.denv dacc,
+            T.unknown_types_from_arity result_arity
+              ~alloc_mode:
+                (Apply.return_mode apply |> Alloc_mode.For_applications.as_type)
+              ~machine_width:(DE.machine_width denv),
+            result_arity )
+        | Result_types { env_at_use; arg_types; result_arity } ->
+          env_at_use, arg_types, result_arity
+      in
+      let env_at_use =
+        if callee_is_cold then DE.mark_as_cold env_at_use else env_at_use
+      in
+      let dacc, use_id =
+        DA.record_continuation_use dacc continuation
+          (Non_inlinable { escaping = true })
+          ~env_at_use ~arg_types
+      in
+      dacc, Some use_id, Some result_arity
+  in
+  let dacc, exn_cont_use_id =
+    let env_at_use = DA.denv dacc in
+    let env_at_use =
+      if callee_is_cold then DE.mark_as_cold env_at_use else env_at_use
+    in
+    DA.record_continuation_use dacc
+      (Exn_continuation.exn_handler (Apply.exn_continuation apply))
+      (Non_inlinable { escaping = true })
+      ~env_at_use
+      ~arg_types:
+        (T.unknown_types_from_arity
+           (Exn_continuation.arity (Apply.exn_continuation apply))
+           ~machine_width:(DE.machine_width (DA.denv dacc)))
+  in
+  let dacc =
+    record_free_names_of_apply_as_used dacc ~use_id ~exn_cont_use_id apply
+  in
+  down_to_up dacc
+    (SE.simplified_apply ?result_arity apply ~use_id ~exn_cont_use_id
+       ~is_cold:callee_is_cold)
+
 type inlining_decision =
   | Do_not_inline of { erase_attribute : bool }
   | Inline of DA.t * Expr.t
@@ -315,31 +372,13 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
     | Loopify self_cont ->
       simplify_self_tail_call dacc apply self_cont ~down_to_up
     | Do_not_loopify ->
-      let dacc, use_id, result_continuation =
+      let result_continuation, result_types =
         let result_continuation = Apply.continuation apply in
         match result_continuation, result_types with
         | Never_returns, (Unknown | Bottom | Ok _) | Return _, Bottom ->
-          dacc, None, Apply.Result_continuation.Never_returns
-        | Return apply_return_continuation, Unknown ->
-          let env_at_use = DA.denv dacc in
-          let env_at_use =
-            if Code_metadata.cold callee's_code_metadata
-            then DE.mark_as_cold env_at_use
-            else env_at_use
-          in
-          let dacc, use_id =
-            DA.record_continuation_use dacc apply_return_continuation
-              (Non_inlinable { escaping = true })
-              ~env_at_use
-              ~arg_types:
-                (T.unknown_types_from_arity result_arity
-                   ~alloc_mode:
-                     (Apply.return_mode apply
-                    |> Alloc_mode.For_applications.as_type)
-                   ~machine_width:(DE.machine_width (DA.denv dacc)))
-          in
-          dacc, Some use_id, result_continuation
-        | Return apply_return_continuation, Ok result_types ->
+          Apply.Result_continuation.Never_returns, Result_arity result_arity
+        | Return _, Unknown -> result_continuation, Result_arity result_arity
+        | Return _, Ok result_types ->
           Result_types.pattern_match result_types
             ~f:(fun ~params ~results env_extension ->
               if
@@ -378,7 +417,7 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
                          arg))
                   denv params args
               in
-              let result_arity = Flambda_arity.unarize result_arity in
+              let result_kinds = Flambda_arity.unarize result_arity in
               let denv =
                 List.fold_left2
                   (fun denv kind result ->
@@ -390,7 +429,7 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
                            (Apply.return_mode apply
                           |> Alloc_mode.For_applications.as_type)
                          ~machine_width:(DE.machine_width denv)))
-                  denv result_arity results
+                  denv result_kinds results
               in
               let denv = DE.extend_typing_environment denv env_extension in
               (* Note: the result types of the application will go into a meet
@@ -402,52 +441,25 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
                   (fun kind result_var ->
                     T.alias_type_of (K.With_subkind.kind kind)
                       (BP.simple result_var))
-                  result_arity results
+                  result_kinds results
               in
-              let env_at_use =
-                if Code_metadata.cold callee's_code_metadata
-                then DE.mark_as_cold denv
-                else denv
-              in
-              let dacc, use_id =
-                DA.record_continuation_use dacc apply_return_continuation
-                  (Non_inlinable { escaping = true })
-                  ~env_at_use ~arg_types
-              in
-              dacc, Some use_id, result_continuation)
-      in
-      let env_at_use = DA.denv dacc in
-      let env_at_use =
-        if Code_metadata.cold callee's_code_metadata
-        then DE.mark_as_cold env_at_use
-        else env_at_use
-      in
-      let dacc, exn_cont_use_id =
-        DA.record_continuation_use dacc
-          (Exn_continuation.exn_handler (Apply.exn_continuation apply))
-          (Non_inlinable { escaping = true })
-          ~env_at_use
-          ~arg_types:
-            (T.unknown_types_from_arity
-               (Exn_continuation.arity (Apply.exn_continuation apply))
-               ~machine_width:(DE.machine_width (DA.denv dacc)))
+              ( result_continuation,
+                Result_types { env_at_use = denv; arg_types; result_arity } ))
       in
       let apply = Apply.with_continuation apply result_continuation in
-      let dacc =
-        record_free_names_of_apply_as_used dacc ~use_id ~exn_cont_use_id apply
-      in
-      let expr =
-        (* CR-someday bclement: it's not clear that either of the [result_arity]
-           from the callee's code metadata or the [apply]'s [return_arity] is
-           more precise than the other, but it would be better to be consistent
-           and use the same one everywhere. *)
-        SE.simplified_apply apply ~use_id ~exn_cont_use_id ~result_arity
-          ~is_cold:(Code_metadata.cold callee's_code_metadata)
-      in
-      let expr =
-        update_direct_call_benefit expr ~original_call ~callee's_code_metadata
-      in
-      down_to_up dacc expr)
+      (* CR-someday bclement: it's not clear that either of the [result_arity]
+         from the callee's code metadata or the [apply]'s [return_arity] is more
+         precise than the other, but it would be better to be consistent and use
+         the same one everywhere (we use the arity from the code metadata for
+         direct full applications and the one from the [apply] elsewhere). *)
+      keep_apply dacc apply ~result_types
+        ~callee_is_cold:(Code_metadata.cold callee's_code_metadata)
+        ~down_to_up:(fun dacc expr ->
+          let expr =
+            update_direct_call_benefit expr ~original_call
+              ~callee's_code_metadata
+          in
+          down_to_up dacc expr))
 
 (* CR mshinwell: need to work out what to do for local alloc transformations
    when there are zero args. *)
@@ -937,33 +949,6 @@ let simplify_function_call_where_callee's_type_unavailable dacc apply
       ~pass:Inlining_report.Pass.Before_simplify
       ~tracker:(DE.inlining_history_tracker denv)
       ~apply ();
-  let env_at_use = denv in
-  let dacc, use_id =
-    match Apply.continuation apply with
-    | Never_returns -> dacc, None
-    | Return continuation ->
-      let dacc, use_id =
-        DA.record_continuation_use dacc continuation
-          (Non_inlinable { escaping = true })
-          ~env_at_use
-          ~arg_types:
-            (T.unknown_types_from_arity (Apply.return_arity apply)
-               ~alloc_mode:
-                 (Apply.return_mode apply |> Alloc_mode.For_applications.as_type)
-               ~machine_width:(DE.machine_width denv))
-      in
-      dacc, Some use_id
-  in
-  let dacc, exn_cont_use_id =
-    DA.record_continuation_use dacc
-      (Exn_continuation.exn_handler (Apply.exn_continuation apply))
-      (Non_inlinable { escaping = true })
-      ~env_at_use:(DA.denv dacc)
-      ~arg_types:
-        (T.unknown_types_from_arity
-           (Exn_continuation.arity (Apply.exn_continuation apply))
-           ~machine_width:(DE.machine_width (DA.denv dacc)))
-  in
   let call_kind =
     match call with
     | Indirect_unknown_arity -> Call_kind.indirect_function_call_unknown_arity
@@ -991,11 +976,9 @@ let simplify_function_call_where_callee's_type_unavailable dacc apply
       (Inlined_attribute.with_use_info (Apply.inlined apply)
          Unused_because_function_unknown)
   in
-  let dacc =
-    record_free_names_of_apply_as_used ~use_id ~exn_cont_use_id dacc apply
-  in
-  down_to_up dacc
-    (SE.simplified_apply apply ~use_id ~exn_cont_use_id ~is_cold:false)
+  keep_apply dacc ~down_to_up apply
+    ~result_types:(Result_arity (Apply.return_arity apply))
+    ~callee_is_cold:false
 
 let simplify_direct_function_call ~simplify_expr ~rebuild_expr dacc apply
     ~callee's_code_id_from_type ~callee's_code_metadata_from_type
@@ -1375,41 +1358,10 @@ let simplify_method_call dacc apply ~callee_ty ~kind:_ ~obj ~down_to_up =
   then
     Misc.fatal_errorf "Method call with callee of wrong kind %a: %a" K.print
       callee_kind T.print callee_ty;
-  let apply_cont =
-    match Apply.continuation apply with
-    | Never_returns ->
-      Misc.fatal_error "Cannot simplify a method call that never returns"
-    | Return continuation -> continuation
-  in
-  let denv = DA.denv dacc in
-  DE.check_simple_is_bound denv obj;
-  let dacc, use_id =
-    DA.record_continuation_use dacc apply_cont
-      (Non_inlinable { escaping = true })
-      ~env_at_use:denv
-      ~arg_types:
-        (T.unknown_types_from_arity (Apply.return_arity apply)
-           ~alloc_mode:
-             (Apply.return_mode apply |> Alloc_mode.For_applications.as_type)
-           ~machine_width:(DE.machine_width denv))
-  in
-  let dacc, exn_cont_use_id =
-    DA.record_continuation_use dacc
-      (Exn_continuation.exn_handler (Apply.exn_continuation apply))
-      (Non_inlinable { escaping = true })
-      ~env_at_use:(DA.denv dacc)
-      ~arg_types:
-        (T.unknown_types_from_arity
-           (Exn_continuation.arity (Apply.exn_continuation apply))
-           ~machine_width:(DE.machine_width (DA.denv dacc)))
-  in
-  let dacc =
-    record_free_names_of_apply_as_used dacc ~use_id:(Some use_id)
-      ~exn_cont_use_id apply
-  in
-  down_to_up dacc
-    (SE.simplified_apply apply ~use_id:(Some use_id) ~exn_cont_use_id
-       ~is_cold:false)
+  DE.check_simple_is_bound (DA.denv dacc) obj;
+  keep_apply dacc ~down_to_up apply
+    ~result_types:(Result_arity (Apply.return_arity apply))
+    ~callee_is_cold:false
 
 let simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types ~down_to_up
     =
@@ -1430,10 +1382,11 @@ let simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types ~down_to_up
     in
     simplify_expr_built_from_apply ~simplify_expr dacc expr ~down_to_up
   | Unchanged { return_types } ->
-    let dacc, use_id =
+    let result_types =
       match Apply.continuation apply with
-      | Return apply_continuation ->
-        let apply_continuation_arg_types =
+      | Never_returns -> Result_arity return_arity
+      | Return _ ->
+        let arg_types =
           let from_arity =
             T.unknown_types_from_arity return_arity
               ~alloc_mode:
@@ -1446,35 +1399,15 @@ let simplify_c_call ~simplify_expr dacc apply ~callee_ty ~arg_types ~down_to_up
             assert (List.compare_lengths return_types from_arity = 0);
             return_types
         in
-        let dacc, use_id =
-          DA.record_continuation_use dacc apply_continuation
-            (Non_inlinable { escaping = true })
-            ~env_at_use:(DA.denv dacc) ~arg_types:apply_continuation_arg_types
-        in
-        dacc, Some use_id
-      | Never_returns -> dacc, None
+        Result_types
+          { env_at_use = DA.denv dacc; arg_types; result_arity = return_arity }
     in
-    let dacc, exn_cont_use_id =
-      DA.record_continuation_use dacc
-        (Exn_continuation.exn_handler (Apply.exn_continuation apply))
-        (Non_inlinable { escaping = true })
-        ~env_at_use:(DA.denv dacc)
-        ~arg_types:
-          (T.unknown_types_from_arity
-             (Exn_continuation.arity (Apply.exn_continuation apply))
-             ~machine_width:(DE.machine_width (DA.denv dacc)))
-    in
-    let dacc =
-      record_free_names_of_apply_as_used dacc ~use_id ~exn_cont_use_id apply
-    in
-    down_to_up dacc
-      (SE.simplified_apply apply ~use_id ~exn_cont_use_id ~is_cold:false)
+    keep_apply dacc ~down_to_up apply ~result_types ~callee_is_cold:false
   | Invalid ->
     replace_apply_by_invalid dacc ~down_to_up (Closure_type_was_invalid apply)
 
 let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
   fail_if_probe apply;
-  let denv = DA.denv dacc in
   let op =
     let module E = Call_kind.Effect in
     let[@inline] simplify_simple simple =
@@ -1506,37 +1439,9 @@ let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
         ~exn:(simplify_simple exn) ~bt:(simplify_simple bt)
   in
   let apply = Apply.with_call_kind apply (Call_kind.effect_ op) in
-  let dacc, use_id =
-    match Apply.continuation apply with
-    | Never_returns -> dacc, None
-    | Return continuation ->
-      let dacc, use_id =
-        DA.record_continuation_use dacc continuation
-          (Non_inlinable { escaping = true })
-          ~env_at_use:denv
-          ~arg_types:
-            (T.unknown_types_from_arity (Apply.return_arity apply)
-               ~alloc_mode:
-                 (Apply.return_mode apply |> Alloc_mode.For_applications.as_type)
-               ~machine_width:(DE.machine_width denv))
-      in
-      dacc, Some use_id
-  in
-  let dacc, exn_cont_use_id =
-    DA.record_continuation_use dacc
-      (Exn_continuation.exn_handler (Apply.exn_continuation apply))
-      (Non_inlinable { escaping = true })
-      ~env_at_use:(DA.denv dacc)
-      ~arg_types:
-        (T.unknown_types_from_arity
-           (Exn_continuation.arity (Apply.exn_continuation apply))
-           ~machine_width:(DE.machine_width (DA.denv dacc)))
-  in
-  let dacc =
-    record_free_names_of_apply_as_used dacc ~use_id ~exn_cont_use_id apply
-  in
-  down_to_up dacc
-    (SE.simplified_apply apply ~use_id ~exn_cont_use_id ~is_cold:false)
+  keep_apply dacc ~down_to_up apply
+    ~result_types:(Result_arity (Apply.return_arity apply))
+    ~callee_is_cold:false
 
 let simplify_apply ~simplify_expr ~rebuild_expr dacc apply ~down_to_up =
   match simplify_apply_shared dacc apply with
