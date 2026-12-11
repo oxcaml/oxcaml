@@ -98,16 +98,16 @@ type dirs =
     build_dir: string;
     ocaml_dir: string }
 
-let quote ~dirs name =
-  let quote_sh s =
-    let ok_char = function
-      | 'a'..'z' | 'A'..'Z' | '0'..'9'
-      | '_' | '-' | '/' | '.' -> true
-      | _ -> false
-    in
-    if String.for_all ok_char s then s
-    else Filename.quote s
+let quote_sh s =
+  let ok_char = function
+    | 'a'..'z' | 'A'..'Z' | '0'..'9'
+    | '_' | '-' | '/' | '.' -> true
+    | _ -> false
   in
+  if String.for_all ok_char s then s
+  else Filename.quote s
+
+let quote ~dirs name =
   [ dirs.src_dir, "$src";
     dirs.build_dir, "$build";
     dirs.ocaml_dir, "$ocaml" ]
@@ -159,17 +159,27 @@ let print_task_item ~dirs ~env (t : Actions.task_item) : unit =
        (if stdout_filename <> "" then [op ^ quote stdout_filename] else []) @
        (if stderr_filename <> "" then
           if stderr_filename = stdout_filename then ["2>&1"]
-          else [op ^ quote stderr_filename] else [])
+          else ["2" ^ op ^ quote stderr_filename] else [])
      in
      let new_env =
        let tbl = Hashtbl.create 10 in
        envp |> Array.iter (fun s ->
-         Hashtbl.replace tbl (String.sub s 0 (String.index s '=')) s);
+         (* An entry without '=' names a variable to remove from the
+            environment: see [Environments.append_to_system_env]. *)
+         match String.index_opt s '=' with
+         | Some i ->
+            let v = String.sub s (i + 1) (String.length s - i - 1) in
+            Hashtbl.replace tbl (String.sub s 0 i) (Some v)
+         | None -> Hashtbl.replace tbl s None);
        tbl
      in
      new_env |> Hashtbl.iter (fun k v ->
-       if Hashtbl.find_opt env k <> Some v then
-         (Hashtbl.replace env k v; Printf.printf "export %s\n" v));
+       if Hashtbl.find_opt env k <> Some v then begin
+         Hashtbl.replace env k v;
+         match v with
+         | Some v -> Printf.printf "export %s=%s\n" k (quote_sh v)
+         | None -> Printf.printf "unset %s\n" k
+       end);
      let cmd =
        String.concat " " ((Array.to_list argv |> List.map quote) @ redirects)
      in
