@@ -438,6 +438,12 @@ let propagate st approx x : Domain.t =
       match e with
       | Constant c -> constant_type c
       | Closure _ -> Top
+      | Code _
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ -> Code.flambda_closures_not_supported ()
       | Block (_, lst, _, _) ->
           Tuple
             (Array.mapi
@@ -641,6 +647,12 @@ let box_numbers p st types =
                         | Some (g, _) -> not (can_unbox_parameters st.fun_info g)
                       then List.iter ~f:box args
                   | Block (tag, lst, _, _) -> if tag <> 254 then Array.iter ~f:box lst
+                  | Code _
+                  | External_code _
+                  | Set_of_closures _
+                  | Project_function_slot _
+                  | Project_value_slot _
+                  | Apply_code _ -> Code.flambda_closures_not_supported ()
                   | Prim (Extern (s, _), args) ->
                       if
                         not

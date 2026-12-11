@@ -63,6 +63,39 @@ module Excluding_Binders = struct
     | Prim (p, l) ->
         let l' = List.map_sharing l ~f:(fun x -> prim_arg s x) in
         if phys_equal l' l then e else Prim (p, l')
+    | Code ({ cont; _ } as code) ->
+        let cont' = subst_cont_sharing s cont in
+        if phys_equal cont' cont then e else Code { code with cont = cont' }
+    | External_code _ -> e
+    | Set_of_closures { function_slots; value_slots } ->
+        let slot ((key, x) as p) =
+          let x' = s x in
+          if phys_equal x' x then p else key, x'
+        in
+        let function_slots' = List.map_sharing function_slots ~f:slot in
+        let value_slots' = List.map_sharing value_slots ~f:slot in
+        if
+          phys_equal function_slots' function_slots && phys_equal value_slots' value_slots
+        then e
+        else
+          Set_of_closures { function_slots = function_slots'; value_slots = value_slots' }
+    | Project_function_slot { closure; move_from; move_to } ->
+        let closure' = s closure in
+        if phys_equal closure' closure
+        then e
+        else Project_function_slot { closure = closure'; move_from; move_to }
+    | Project_value_slot { closure; project_from; value_slot } ->
+        let closure' = s closure in
+        if phys_equal closure' closure
+        then e
+        else Project_value_slot { closure = closure'; project_from; value_slot }
+    | Apply_code { code; closure; args } ->
+        let code' = s code in
+        let closure' = Option.map_sharing ~f:s closure in
+        let args' = List.map_sharing args ~f:s in
+        if phys_equal code' code && phys_equal closure' closure && phys_equal args' args
+        then e
+        else Apply_code { code = code'; closure = closure'; args = args' }
 
   let instr s i =
     match i with
@@ -146,7 +179,10 @@ module Excluding_Binders = struct
       let blocks, visited =
         List.fold_left b.body ~init:(blocks, visited) ~f:(fun (blocks, visited) instr ->
             match instr with
-            | Let (_, Closure (_, (pc, _), _)) -> cont' s pc blocks visited
+            | Let (_, e) -> (
+                match Code.function_of_expr e with
+                | Some { cont = pc, _; _ } -> cont' s pc blocks visited
+                | None -> blocks, visited)
             | _ -> blocks, visited)
       in
       Code.fold_children
@@ -193,6 +229,21 @@ module Including_Binders = struct
                 match x with
                 | Pv x -> Pv (s x)
                 | Pc _ -> x) )
+    | Code ({ params; cont; _ } as code) ->
+        Code { code with params = List.map params ~f:s; cont = subst_cont s cont }
+    | External_code _ -> e
+    | Set_of_closures { function_slots; value_slots } ->
+        Set_of_closures
+          { function_slots = List.map function_slots ~f:(fun (slot, code) -> slot, s code)
+          ; value_slots = List.map value_slots ~f:(fun (offset, x) -> offset, s x)
+          }
+    | Project_function_slot { closure; move_from; move_to } ->
+        Project_function_slot { closure = s closure; move_from; move_to }
+    | Project_value_slot { closure; project_from; value_slot } ->
+        Project_value_slot { closure = s closure; project_from; value_slot }
+    | Apply_code { code; closure; args } ->
+        Apply_code
+          { code = s code; closure = Option.map ~f:s closure; args = List.map args ~f:s }
 
   let instr s i =
     match i with
@@ -223,6 +274,8 @@ module Including_Binders = struct
     }
 
   module And_Continuations = struct
+    let subst_expr_variables = expr
+
     let subst_cont m s (pc, arg) = Addr.Map.find pc m, List.map arg ~f:s
 
     let expr m s e =
@@ -241,6 +294,13 @@ module Including_Binders = struct
                   match x with
                   | Pv x -> Pv (s x)
                   | Pc _ -> x) )
+      | Code ({ params; cont; _ } as code) ->
+          Code { code with params = List.map params ~f:s; cont = subst_cont m s cont }
+      | External_code _
+      | Set_of_closures _
+      | Project_function_slot _
+      | Project_value_slot _
+      | Apply_code _ -> subst_expr_variables s e
 
     let instr m s i =
       match i with
