@@ -1312,6 +1312,12 @@ CAMLprim value caml_set_ext_ptr_bytecode(value idx, value v)
   return unimplemented_ext_ptr();
 }
 
+CAMLprim value caml_set_pinned_ptr_bytecode(value idx, value v)
+{
+  caml_failwith("Pinned ptrs are unimplemented on bytecode");
+  return Val_unit;
+}
+
 /* Concatenates idx_prefix and idx_suffix */
 CAMLprim value caml_deepen_idx_bytecode(value idx_prefix, value idx_suffix) {
   CAMLparam2 (idx_prefix, idx_suffix);

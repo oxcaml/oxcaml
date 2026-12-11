@@ -1292,18 +1292,30 @@ let bytes_or_bigstring_set =
            (positional string_accessor_width))
       (fun _ (blv, saw) -> P.Bytes_or_bigstring_set (blv, saw)))
 
+let write_offset_kind =
+  let open D in
+  let open P.Write_offset_kind in
+  patterns
+  @@
+  let| into_block =
+    param2_case (flag "into_block") alloc_mode_for_assignments
+      ~decode:(fun _ () mode -> Into_block mode)
+  in
+  let| into_block_or_off_heap =
+    param2_case (flag "into_block_or_off_heap") alloc_mode_for_assignments
+      ~decode:(fun _ () mode -> Into_block_or_off_heap mode)
+  in
+  let| into_heap = flag_case "into_heap" Into_heap in
+  return_either (function
+    | Into_block mode -> into_block ((), mode)
+    | Into_block_or_off_heap mode -> into_block_or_off_heap ((), mode)
+    | Into_heap -> into_heap ())
+
 let write_offset =
   D.(
     ternary "%write_offset"
-      ~params:
-        (param3
-           (constructor_flag
-              [ "into_block", P.Write_offset_kind.Into_block;
-                ( "into_block_or_off_heap",
-                  P.Write_offset_kind.Into_block_or_off_heap ) ])
-           (labeled "kind" kind_with_subkind)
-           alloc_mode_for_assignments)
-      (fun _ (wok, kind, alloc_mode) -> P.Write_offset (wok, kind, alloc_mode)))
+      ~params:(param2 write_offset_kind (labeled "kind" kind_with_subkind))
+      (fun _ (wok, kind) -> P.Write_offset (wok, kind)))
 
 (* Quaternaries *)
 let atomic_compare_and_set =
@@ -1460,8 +1472,7 @@ module OfFlambda = struct
       atomic_set env (offset_units, a, mode)
     | Bytes_or_bigstring_set (blv, saw) -> bytes_or_bigstring_set env (blv, saw)
     | Bigarray_set (d, k, l) -> bigarray_set env (d, k, l)
-    | Write_offset (wok, kind, alloc_mode) ->
-      write_offset env (wok, kind, alloc_mode)
+    | Write_offset (wok, kind) -> write_offset env (wok, kind)
 
   let quaternop env (op : P.quaternary_primitive) =
     match op with
