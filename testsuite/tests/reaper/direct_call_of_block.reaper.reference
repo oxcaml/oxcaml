@@ -1,0 +1,106 @@
+let code id1_1 deleted in
+let code id2_2 deleted in
+let code run_0 deleted in
+let code inline(never) loopify(never) size(1)
+      id2_2_1 (jb_into_x_field_0_field_0, jb_into_x_field_tag : imm)
+        my_closure &my_alloc_region my_depth
+        : val * imm =
+  goto ret (jb_into_x_field_0_field_0, jb_into_x_field_tag)
+in
+let $id2_3 = closure id2_2_1 @id2 &toplevel in
+let code inline(never) loopify(never) size(1)
+      id1_1_1 (jb_into_x_field_0_field_0, jb_into_x_field_tag : imm)
+        my_closure &my_alloc_region my_depth
+        : val * imm =
+  goto ret (jb_into_x_field_0_field_0, jb_into_x_field_tag)
+in
+let $id1_2 = closure id1_1_1 @id1 &toplevel in
+let code inline(never) loopify(never) size(51) newer_version_of(run_0)
+      run_0_1 (z : imm tagged)
+        my_closure &my_alloc_region my_depth
+        : imm tagged =
+  let Pmakeblock_into_Pmakeblock_field_0 = z in
+  let jb_into_jb_field_tag = 1i in
+  let jb_into_jb_field_0_field_0 = Pmakeblock_into_Pmakeblock_field_0 in
+  let Popaque = %opaque (1) in
+  (let untagged = %untag_imm (Popaque) in
+   switch untagged
+     | 0 -> k1
+     | 1 -> k2)
+    where k2 =
+      (apply direct(id1_1_1 &my_alloc_region) inlining_state(depth(1))
+         ($id1_2 : _ -> val * imm)
+           (jb_into_jb_field_0_field_0, jb_into_jb_field_tag)
+           -> k2
+         where k2 (jb_into_k_field_0_field_0, jb_into_k_field_tag : imm) =
+           let prim = jb_into_k_field_tag in
+           switch prim
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k (jb_into_k_field_0_field_0, jb_into_k_field_tag))
+    where k1 =
+      (apply direct(id2_2_1 &my_alloc_region) inlining_state(depth(1))
+         ($id2_3 : _ -> val * imm)
+           (jb_into_jb_field_0_field_0, jb_into_jb_field_tag)
+           -> k1
+         where k1 (jb_into_k_field_0_field_0, jb_into_k_field_tag : imm) =
+           let prim = jb_into_k_field_tag in
+           switch prim
+             | 0 -> exn pop(reraise exn) ($Stdlib.camlStdlib__Exit1460_42)
+             | 1 -> k (jb_into_k_field_0_field_0, jb_into_k_field_tag))
+    where k (jb_into_i_field_0_field_0, jb_into_i_field_tag : imm) =
+      ((let prim = jb_into_i_field_tag in
+        switch prim
+          | 0 -> k
+          | 1 -> k1)
+         where k1 =
+           let Pmakeblock_into_Pfield_field_0 = jb_into_i_field_0_field_0 in
+           let Pfield = Pmakeblock_into_Pfield_field_0 in
+           goto ret (Pfield)
+         where k =
+           invalid)
+in
+let $run_1 = closure run_0_1 @run &toplevel in
+apply direct(run_0_1 &toplevel) ($run_1 : _ -> imm tagged) (4) -> k2
+  where k2 (apply_result : imm tagged) =
+    let stdout =
+      %project_value_slot.[print_int].[stdout_1]
+        ($Stdlib.camlStdlib__print_int_45_96)
+    in
+    (apply ccall &toplevel inlining_state(depth(20))
+       ($`*extern*`.caml_format_int : val * val -> val)
+         ($Stdlib.camlStdlib__immstring_19, apply_result)
+         -> k2
+       where k2 (apply_result_1 : val) =
+         let prim = %string_length (apply_result_1) in
+         let Pstringlength = %tag_imm (prim) in
+         (apply ccall &toplevel inlining_state(depth(20))
+            ($`*extern*`.caml_ml_output : val * val * val * val -> val)
+              (stdout, apply_result_1, 0, Pstringlength)
+              -> k3
+            where k3 (function_return) =
+              goto k2
+            where k2 =
+              goto k1))
+  where k1 =
+    let stdout =
+      %project_value_slot.[print_newline].[stdout]
+        ($Stdlib.camlStdlib__print_newline_48_99)
+    in
+    (apply ccall &toplevel inlining_state(depth(10))
+       ($`*extern*`.caml_ml_output_char : val * val -> val)
+         (stdout, 10)
+         -> k3
+       where k3 (function_return) =
+         goto k2
+       where k2 =
+         goto k1
+       where k1 =
+         (apply ccall &toplevel inlining_state(depth(10))
+            ($`*extern*`.caml_ml_flush : val -> val) (stdout) -> k2
+            where k2 (function_return) =
+              goto k1
+            where k1 =
+              goto k))
+  where k =
+    let $. = Block 0 ($run_1) in
+    goto ret ($.)
