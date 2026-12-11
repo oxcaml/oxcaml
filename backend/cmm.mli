@@ -162,6 +162,12 @@ val negate_integer_comparison : integer_comparison -> integer_comparison
 
 val swap_integer_comparison : integer_comparison -> integer_comparison
 
+type val_comparison =
+  | CVeq
+  | CVneq
+
+val negate_val_comparison : val_comparison -> val_comparison
+
 type float_comparison = Scalar.Float_comparison.t =
   | CFeq
   | CFneq
@@ -524,6 +530,8 @@ type operation =
         size : atomic_bitwidth
       }
   | Ccmpi of integer_comparison
+  | Ccmpv of val_comparison
+  | Cget_tag_bit
   | Caddv (* pointer addition that produces a [Val] (well-formed Caml value) *)
   | Cadda (* pointer addition that produces a [Addr] (derived heap pointer) *)
   | Cadd_pointer

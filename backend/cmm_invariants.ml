@@ -307,17 +307,13 @@ let oper_arg_types : Cmm.operation -> expected_arg_types = function
     Args
       [ Exactly Cmm.typ_addr;
         Exactly (Cmm.machtype_of_memory_chunk memory_chunk) ]
-  | Cand | Ccmpi (Ceq | Cne) ->
-    Args [Exactly Cmm.typ_val; Exactly Cmm.typ_val]
-  | Csubi | Cor | Cxor
-  | Ccmpi (Clt | Cgt | Cle | Cge | Cult | Cugt | Cule | Cuge) ->
+  | Caddi | Csubi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cmuli64 _
+  | Cand | Cor | Cxor | Clsl | Clsr | Casr
+  | Ccmpi (Ceq | Cne | Clt | Cgt | Cle | Cge | Cult | Cugt | Cule | Cuge) ->
     Args [Exactly Cmm.typ_int; Exactly Cmm.typ_int]
-  | Cnot -> Args [Exactly Cmm.typ_int]
-  | Caddi | Cmuli | Cmulhi _ | Cdivi _ | Cmodi _ | Cmuli64 _ ->
-    Args [Exactly Cmm.typ_int; Exactly Cmm.typ_int]
-  | Clsl | Clsr | Casr ->
-    Args [Exactly Cmm.typ_int; Exactly Cmm.typ_int]
-  | Cclz | Cctz | Cpopcnt | Cbswap _ -> Args [Exactly Cmm.typ_int]
+  | Ccmpv (CVeq | CVneq) -> Args [Exactly Cmm.typ_val; Exactly Cmm.typ_val]
+  | Cget_tag_bit -> Args [Exactly Cmm.typ_val]
+  | Cnot | Cclz | Cctz | Cpopcnt | Cbswap _ -> Args [Exactly Cmm.typ_int]
   | Caddi128 | Csubi128 ->
     Args
       [ Exactly Cmm.typ_int; Exactly Cmm.typ_int;
@@ -613,8 +609,9 @@ and typecheck_cop env (op : Cmm.operation) (args : Cmm.expression list) dbg
     | Cload _ | Calloc _ | Cstore _ | Caddi | Csubi | Cmuli
     | Cmulhi _ | Cdivi _ | Cmodi _ | Caddi128 | Csubi128 | Cmuli64 _ | Cand
     | Cor | Cxor | Cnot | Clsl | Clsr | Casr | Cbswap _ | Ccsel _ | Cclz | Cctz
-    | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Caddv | Cadda | Cadd_pointer
-    | Cnegf _ | Cabsf _ | Caddf _ | Csubf _ | Cmulf _ | Cdivf _ | Cpackf32
+    | Cpopcnt | Cprefetch _ | Catomic _ | Ccmpi _ | Ccmpv _ | Cget_tag_bit
+    | Caddv | Cadda | Cadd_pointer | Cnegf _ | Cabsf _ | Caddf _ | Csubf _
+    | Cmulf _ | Cdivf _ | Cpackf32
     | Creinterpret_cast _ | Cstatic_cast _ | Ccmpf _ | Cprobe _
     | Cprobe_is_enabled _ | Copaque _ | Cbeginregion | Cendregion
     | Ctuple_field _ | Cdls_get | Ctls_get | Cdomain_index | Cpoll | Cpause
