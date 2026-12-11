@@ -20,7 +20,7 @@ open Misc
 open Cmi_format
 
 module CU = Compilation_unit
-module Consistbl = Consistbl.Make (CU.Name) (Unit)
+module Consistbl = Consistbl.Make (CU.Name.Found) (Unit)
 module Style = Misc.Style
 
 let add_delayed_check_forward = ref (fun _ -> assert false)
@@ -58,6 +58,15 @@ type error =
       { instance: Global_module.Name.t;
         value: Global_module.Name.t;
       }
+  | Recorded_cmi_unavailable of
+      { intf : CU.Name.t;
+        cmi_path : filepath;
+        filename : filepath option;
+      }
+  | Pending_imports of
+      { intf : CU.Name.t;
+        cmi_path : filepath;
+      }
 
 (* These errors are location-less and will be logged and re-raised in Env *)
 exception Error of error
@@ -67,21 +76,48 @@ module Persistent_signature = struct
   type t =
     { filename : string;
       cmi : Cmi_format.cmi_infos_lazy;
-      include_flags : Load_path.include_flags }
+      include_flags : Load_path.include_flags;
+      manifest_location : string option }
 
   let load = ref (fun ~allow_hidden ~unit_name ->
-    let unit_name = CU.Name.to_string unit_name in
-    match
-      Load_path.find_normalized_with_include_flags (unit_name ^ ".cmi")
-    with
-    | filename, include_flags when allow_hidden ->
-      let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; include_flags }
-    | filename, ({ visibility = Visible; _ } as include_flags) ->
-      let cmi = Cmi_cache.read filename in
-      Some { filename; cmi; include_flags }
-    | _, { visibility = Hidden; _ }
-    | exception Not_found -> None)
+    let intf = CU.Name.Found.intf unit_name in
+    let cmi_path =
+      if !Clflags.use_persistent_deps then CU.Name.Found.cmi_path unit_name
+      else None
+    in
+    match cmi_path with
+    | Some cmi_path ->
+      (* A recorded location is authoritative: the cmi is loaded from there
+         without consulting the load path, and failing that is an error
+         rather than a reason to search the load path. Its visibility is not
+         checked either. *)
+      let filename = Load_path.resolve_manifest_location cmi_path in
+      begin match filename with
+      | Some filename when Sys.file_exists filename ->
+        let cmi = Cmi_cache.read filename in
+        Some { filename; cmi;
+               include_flags =
+                 { visibility = Visible; cmx_guaranteed = false };
+               manifest_location = Some cmi_path }
+      | Some _ | None ->
+        error (Recorded_cmi_unavailable { intf; cmi_path; filename })
+      end
+    | None ->
+      let unit_name = CU.Name.to_string intf in
+      match
+        Load_path.find_normalized_with_origin (unit_name ^ ".cmi")
+      with
+      | { path = filename; include_flags; manifest_location }
+        when allow_hidden ->
+        let cmi = Cmi_cache.read filename in
+        Some { filename; cmi; include_flags; manifest_location }
+      | { path = filename;
+          include_flags = { visibility = Visible; _ } as include_flags;
+          manifest_location } ->
+        let cmi = Cmi_cache.read filename in
+        Some { filename; cmi; include_flags; manifest_location }
+      | { include_flags = { visibility = Hidden; _ }; _ }
+      | exception Not_found -> None)
 end
 
 type can_load_cmis =
@@ -107,14 +143,24 @@ type import = {
   imp_impl : CU.t option; (* None iff import is a parameter *)
   imp_raw_sign : Signature_with_global_bindings.t;
   imp_filename : string;
+  (* Where the cmi is, relative to the manifest files root, when it was found
+     through a manifest or a recorded location (see [CU.Name.Found]); empty
+     otherwise. *)
+  imp_manifest_location : filepath;
   imp_uid : Shape.Uid.t;
   imp_include_flags: Load_path.include_flags;
+  imp_crc : Digest.t;
   imp_crcs : Import_info.Intf.t array;
   imp_flags : Cmi_format.pers_flags list;
   imp_cmi_name : CU.Name.t;
   (* Physically the [cmi_name] of the [cmi_infos] this import was read from;
      Merlin compares it with [==] against the [Cmi_cache] entry. *)
 }
+
+(* The location to record for [imp], empty if none: recording is enabled by
+   -persistent-deps, and only cmis found through manifests have a location. *)
+let cmi_path_to_record imp =
+  if !Clflags.persistent_deps then imp.imp_manifest_location else ""
 
 (* If a .cmi file is missing (or failed to load), we store it as Missing in the
    cache. We use Invalid when a .cmi is present, readable, but is inconsistent.
@@ -164,6 +210,8 @@ type 'a t = {
   quoted_intfs: CU.Name.Set.t ref;
   quoted_impls: CU.Set.t ref;
   param_imports : Param_set.t ref;
+  (* An interface recorded with a location has its imports left pending (see
+     [Import_info.Intf.create_loaded]). *)
   crc_units: Consistbl.t;
   can_load_cmis: can_load_cmis ref;
   short_paths_basis: Short_paths.Basis.t ref;
@@ -267,29 +315,39 @@ let register_parameter ({param_imports; _} as penv) modname =
   end;
   param_imports := Param_set.add modname !param_imports
 
-let import_crcs penv ~source crcs =
+(* A recorded location is passed on without loading the .cmi. If the interface
+   is already known without one, its imports have been checked already. *)
+let import_crc penv ~source found crc =
   let {crc_units; _} = penv in
-  let import_crc import_info =
-    let name = Import_info.Intf.name import_info in
-    let crco = Import_info.Intf.crc import_info in
-    match crco with
-    | None -> ()
-    | Some crc ->
-        match Consistbl.find crc_units name with
-        | Some ((), known_crc) when Digest.equal known_crc crc -> ()
-        | _ ->
-          add_import penv name;
-          Consistbl.check crc_units name () crc source
-  in Array.iter import_crc crcs
+  match Consistbl.find crc_units found with
+  | Some ((), known_crc) when Digest.equal known_crc crc -> ()
+  | _ ->
+    add_import penv (CU.Name.Found.intf found);
+    Consistbl.check crc_units found () crc source
 
-let check_consistency penv imp =
-  try import_crcs penv ~source:imp.imp_filename imp.imp_crcs
+let import_crcs penv ~source crcs =
+  Array.iter
+    (fun import_info ->
+       Option.iter
+         (import_crc penv ~source (Import_info.Intf.found import_info))
+         (Import_info.Intf.crc import_info))
+    crcs
+
+(* An interface with a location to record is checked by its crc only, and its
+   imports are left pending; otherwise its imports are checked too. *)
+let check_consistency penv modname imp =
+  let source = imp.imp_filename in
+  try
+    let cmi_path = cmi_path_to_record imp in
+    let found = CU.Name.Found.create modname ~cmi_path in
+    import_crc penv ~source found imp.imp_crc;
+    if String.equal cmi_path "" then import_crcs penv ~source imp.imp_crcs
   with Consistbl.Inconsistency {
       unit_name = name;
       inconsistent_source = source;
       original_source = auth;
     } ->
-    error (Inconsistent_import(name, auth, source))
+    error (Inconsistent_import(CU.Name.Found.intf name, auth, source))
 
 let is_registered_parameter_import {param_imports; _} name =
   Global_module.Name.mem_parameter_set name !param_imports
@@ -323,14 +381,16 @@ let fold {persistent_structures; _} f x =
     persistent_structures x
 
 let register_pers_for_short_paths penv modname ps components =
+  let import = ps.ps_name_info.pn_import in
   let old_style_crcs =
-    ps.ps_name_info.pn_import.imp_crcs
-    |> Array.to_list
-    |> List.map
-         (fun import ->
-            let name = Import_info.name import in
-            let crc = Import_info.crc import in
-            name, crc)
+    (CU.Name.of_head_of_global_name modname, Some import.imp_crc)
+    :: (import.imp_crcs
+        |> Array.to_list
+        |> List.map
+             (fun import ->
+                let name = Import_info.name import in
+                let crc = Import_info.crc import in
+                name, crc))
   in
   let depends, alias_depends =
     List.fold_left
@@ -372,17 +432,21 @@ let save_import penv crc modname flags filename =
         | Alerts _ -> ()
         | Opaque -> register_import_as_opaque penv modname)
     flags;
-  Consistbl.check crc_units modname () crc filename;
+  Consistbl.check crc_units (CU.Name.Found.without_cmi_path modname) () crc
+    filename;
   add_import penv modname
 
 (* Add an import to the hash table. Checks that we are allowed to access
    this .cmi. *)
 
 let acknowledge_import penv ~check modname pers_sig =
-  let { Persistent_signature.filename; cmi; include_flags } = pers_sig in
+  let { Persistent_signature.filename; cmi; include_flags; manifest_location }
+    = pers_sig
+  in
   let found_name = cmi.cmi_name in
   let kind = cmi.cmi_kind in
   let params = cmi.cmi_params in
+  let crc = cmi.cmi_crc in
   let crcs = cmi.cmi_crcs in
   let flags = cmi.cmi_flags in
   let sign = Signature_with_global_bindings.read_from_cmi cmi in
@@ -416,8 +480,10 @@ let acknowledge_import penv ~check modname pers_sig =
       imp_impl = impl;
       imp_raw_sign = sign;
       imp_filename = filename;
+      imp_manifest_location = Option.value manifest_location ~default:"";
       imp_uid = uid;
       imp_include_flags = include_flags;
+      imp_crc = crc;
       imp_crcs = crcs;
       imp_flags = flags;
       imp_cmi_name = found_name;
@@ -444,7 +510,7 @@ let acknowledge_import penv ~check modname pers_sig =
         error (Direct_reference_from_wrong_package (imported_unit, filename, prefix));
   | _, _ -> ()
   end;
-  if check then check_consistency penv import
+  if check then check_consistency penv modname import
   with Error _ as exn ->
     (* Merlin needs to know that a module was found even if it is invalid to
        properly invalidate the cache. *)
@@ -461,7 +527,8 @@ let read_import penv ~check modname cmi =
   let pers_sig =
     { Persistent_signature.filename; cmi;
       include_flags =
-        { visibility = Visible; cmx_guaranteed = false } }
+        { visibility = Visible; cmx_guaranteed = false };
+      manifest_location = None }
   in
   acknowledge_import penv ~check modname pers_sig
 
@@ -472,8 +539,9 @@ let check_visibility ~allow_hidden imp =
 
 let find_import ~allow_hidden penv ~check modname =
   let {imports; _} = penv in
-  if CU.Name.equal modname CU.Name.predef_exn then raise Not_found;
-  match Hashtbl.find imports modname with
+  let intf = CU.Name.Found.intf modname in
+  if CU.Name.equal intf CU.Name.predef_exn then raise Not_found;
+  match Hashtbl.find imports intf with
   | Found imp -> check_visibility ~allow_hidden imp; imp
   | Missing { hidden_were_allowed = true } -> raise Not_found
   | Missing { hidden_were_allowed = false }
@@ -485,12 +553,12 @@ let find_import ~allow_hidden penv ~check modname =
             match !Persistent_signature.load ~allow_hidden ~unit_name:modname with
             | Some psig -> psig
             | None ->
-                Hashtbl.replace imports modname
+                Hashtbl.replace imports intf
                   (Missing { hidden_were_allowed = allow_hidden });
                 raise Not_found
           in
-          add_import penv modname;
-          acknowledge_import penv ~check modname psig
+          add_import penv intf;
+          acknowledge_import penv ~check intf psig
 
 let remember_global { globals; _ } global ~precision ~mentioned_by =
   let global_name = Global_module.to_name global in
@@ -767,7 +835,8 @@ and acknowledge_new_pers_name penv check global_name global import =
              pn_global = global;
              pn_sign;
            } in
-  if check then check_consistency penv import;
+  if check then
+    check_consistency penv (CU.Name.of_head_of_global_name global_name) import;
   Hashtbl.add persistent_names global_name pn;
   remember_global penv global ~precision:Exact ~mentioned_by:Current;
   pn
@@ -778,7 +847,10 @@ and find_pers_name ~allow_hidden penv ~check name ~allow_excess_args =
   | pn -> pn
   | exception Not_found ->
       let unit_name = CU.Name.of_head_of_global_name name in
-      let import = find_import ~allow_hidden penv ~check unit_name in
+      let import =
+        find_import ~allow_hidden penv ~check
+          (CU.Name.Found.without_cmi_path unit_name)
+      in
       acknowledge_pers_name penv check name import ~allow_excess_args
 
 let read_pers_name penv check intf filename =
@@ -1040,6 +1112,13 @@ let check_pers_struct ~allow_hidden penv f1 f2 ~loc name =
         | Unbound_module_as_argument_value { value; _ } ->
             Format_doc.doc_printf "Can't find argument %a"
               (Style.as_inline_code Global_module.Name.print) value
+        | Recorded_cmi_unavailable { cmi_path; _ } ->
+            Format_doc.doc_printf "its recorded location %a is unavailable"
+              Location.Doc.quoted_filename cmi_path
+        | Pending_imports { intf; _ } ->
+            Format_doc.doc_printf
+              "the imports of %a are left to be checked"
+              CU.Name.print_as_inline_code intf
       in
       let msg = Format_doc.(asprintf "%a" pp_doc) msg in
       let warn = Warnings.No_cmi_file(name_as_string, Some msg) in
@@ -1057,7 +1136,8 @@ let read_cmi_file penv ~cmx_guaranteed filename =
      are still reported as unbound; only transitive lookups can reach it. *)
   let pers_sig =
     { Persistent_signature.filename; cmi;
-      include_flags = { visibility = Hidden; cmx_guaranteed } }
+      include_flags = { visibility = Hidden; cmx_guaranteed };
+      manifest_location = None }
   in
   let import = acknowledge_import penv ~check:true unit_name pers_sig in
   let pers_name =
@@ -1100,26 +1180,70 @@ let check ~allow_hidden penv f1 f2 ~loc name =
   end
 
 let crc_of_unit penv name =
-  match Consistbl.find penv.crc_units name with
+  match Consistbl.find penv.crc_units (CU.Name.Found.without_cmi_path name) with
   | Some ((), crc) -> crc
   | None ->
-    let import = find_import ~allow_hidden:true penv ~check:true name in
-    match Array.find_opt (Import_info.Intf.has_name ~name) import.imp_crcs with
-    | None -> assert false
-    | Some import_info ->
-      match Import_info.crc import_info with
-      | None -> assert false
-      | Some crc -> crc
+    let import =
+      find_import ~allow_hidden:true penv ~check:true
+        (CU.Name.Found.without_cmi_path name)
+    in
+    import.imp_crc
 
-let imports {imported_units; crc_units; _} =
-  let imports =
-    Consistbl.extract (CU.Name.Set.elements !imported_units)
-      crc_units
+let extract_imports {imported_units; crc_units; _} =
+  Consistbl.extract
+    (List.map CU.Name.Found.without_cmi_path
+       (CU.Name.Set.elements !imported_units))
+    crc_units
+
+(* Chases the dependency graph: loads the interfaces recorded with a location
+   from there, which checks their imports, until none is left to be loaded.
+   This requires -use-persistent-deps. *)
+let rec resolve_pending_imports penv =
+  let pending =
+    List.filter_map
+      (fun (found, crc) ->
+         match crc, CU.Name.Found.cmi_path found with
+         | None, _ | _, None -> None
+         | Some _, Some cmi_path ->
+           match find_import_info_in_cache penv (CU.Name.Found.intf found) with
+           | Some _ -> None
+           | None -> Some (found, cmi_path))
+      (extract_imports penv)
   in
+  if not (List.is_empty pending) then begin
+    List.iter
+      (fun (found, cmi_path) ->
+         let loaded =
+           !Clflags.use_persistent_deps
+           &&
+           match find_import ~allow_hidden:true penv ~check:true found with
+           | (_ : import) -> true
+           | exception Not_found -> false
+         in
+         if not loaded then
+           let intf = CU.Name.Found.intf found in
+           error (Pending_imports { intf; cmi_path }))
+      pending;
+    resolve_pending_imports penv
+  end
+
+(* Without -persistent-deps, the dependencies are not necessarily available
+   where the artifact with these imports is used, so no check is left pending
+   and no location is recorded. *)
+let imports penv =
+  if not !Clflags.persistent_deps then resolve_pending_imports penv;
   List.map
-    (fun (cu_name, crc) ->
-       Import_info.Intf.create cu_name ~crc:(Option.map snd crc))
-    imports
+    (fun (found, crc) ->
+       match crc with
+       | None -> Import_info.Intf.create_alias (CU.Name.Found.intf found)
+       | Some ((), crc) ->
+         let found =
+           if !Clflags.persistent_deps
+           then found
+           else CU.Name.Found.without_cmi_path (CU.Name.Found.intf found)
+         in
+         Import_info.Intf.create_loaded found ~crc)
+    (extract_imports penv)
 
 let require_intf_for_quote {quoted_intfs; _} name =
   quoted_intfs := CU.Name.Set.add name !quoted_intfs
@@ -1143,7 +1267,8 @@ let loaded_transitive_dependencies penv intfs =
   !names
 
 let find_import penv modname =
-  find_import ~allow_hidden:true penv ~check:true modname
+  find_import ~allow_hidden:true penv ~check:true
+    (CU.Name.Found.without_cmi_path modname)
 
 let require_impl_for_quote {quoted_impls; _} name =
   quoted_impls := CU.Set.add name !quoted_impls
@@ -1229,6 +1354,7 @@ let make_cmi penv modname kind sign alerts =
     cmi_globals = globals;
     cmi_sign = sign;
     cmi_params = params;
+    cmi_crc = Cmi_format.dummy_crc;
     cmi_crcs = Array.of_list crcs;
     cmi_flags = flags
   }
@@ -1362,6 +1488,28 @@ let report_error_doc ppf =
         "@[<hov>Unbound module %a@ in instance %a@]"
         (Style.as_inline_code Global_module.Name.print) value
         (Style.as_inline_code Global_module.Name.print) instance
+  | Recorded_cmi_unavailable { intf; cmi_path; filename } ->
+      fprintf ppf
+        "@[<hov>The compiled interface for %a@ was recorded at %a@ \
+         relative to the manifest files root,@ but %t.@]"
+        CU.Name.print_as_inline_code intf
+        Location.Doc.quoted_filename cmi_path
+        (fun ppf ->
+           match filename with
+           | None ->
+               fprintf ppf "no manifest files root is set@ (%a)"
+                 Style.inline_code "MANIFEST_FILES_ROOT"
+           | Some filename ->
+               fprintf ppf "%a@ does not exist"
+                 Location.Doc.quoted_filename filename)
+  | Pending_imports { intf; cmi_path } ->
+      fprintf ppf
+        "@[<hov>The imports of interface %a@ are left to be checked,@ which \
+         requires %a@ (its compiled interface was recorded at %a@ relative \
+         to the manifest files root).@]"
+        CU.Name.print_as_inline_code intf
+        Style.inline_code "-use-persistent-deps"
+        Location.Doc.quoted_filename cmi_path
 
 let () =
   Location.register_error_of_exn

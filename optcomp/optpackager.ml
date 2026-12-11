@@ -69,7 +69,9 @@ end) : S = struct
         (* Packing with LTO sections are not supported. *)
         if Option.is_some info.ui_lto_info
         then raise (Error (Member_with_lto_info file));
-        Backend.check_consistency linkenv file info crc;
+        ignore
+          (Backend.check_consistency linkenv file info crc
+            : Import_info.t array);
         Compilenv.cache_unit_info info;
         PM_impl info
     in

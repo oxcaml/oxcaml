@@ -55,10 +55,12 @@ end) : S = struct
           List.split (List.map read_info file_list)
         in
         let linkenv = Linkenv.create () in
-        List.iter2
-          (fun file_name (unit, crc) ->
-            Backend.check_consistency linkenv file_name unit crc)
-          file_list descr_list;
+        let imports_cmi_list =
+          List.map2
+            (fun file_name (unit, crc) ->
+              Backend.check_consistency linkenv file_name unit crc)
+            file_list descr_list
+        in
         let cmis = Linkenv.extract_crc_interfaces linkenv in
         let cmxs = Linkenv.extract_crc_implementations linkenv in
         (* CR mshinwell: see comment in compilenv.ml let cmxs =
@@ -113,8 +115,8 @@ end) : S = struct
           b
         in
         let units =
-          List.map
-            (fun (unit, crc) ->
+          List.map2
+            (fun (unit, crc) imports_cmi ->
               ignore
                 (Generic_fns.Tbl.add ~imports:Generic_fns.Partition.Set.empty
                    genfns unit.ui_generic_fns);
@@ -124,7 +126,8 @@ end) : S = struct
                 li_force_link = unit.ui_force_link || !Clflags.link_everything;
                 li_need_stdlib = unit.ui_need_stdlib;
                 li_imports_cmi =
-                  mk_bitmap cmis cmi_index unit.ui_imports_cmi
+                  mk_bitmap cmis cmi_index
+                    (Array.to_list imports_cmi)
                     ~find:Compilation_unit.Name.Tbl.find
                     ~get_name:Import_info.name;
                 li_imports_cmx =
@@ -138,7 +141,7 @@ end) : S = struct
                     ~find:Compilation_unit.Tbl.find ~get_name:Fun.id;
                 li_external_symbols = Array.of_list unit.ui_external_symbols
               })
-            descr_list
+            descr_list imports_cmi_list
         in
         let infos =
           { lib_units = units;

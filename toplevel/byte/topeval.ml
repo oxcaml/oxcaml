@@ -219,16 +219,25 @@ open Cmo_format
 
 exception Load_failed
 
+(* The imports whose checks the file leaves pending are checked here. *)
 let check_consistency ppf filename cu =
-  try Env.import_crcs ~source:filename cu.cu_imports
-  with Persistent_env.Consistbl.Inconsistency {
+  try
+    Env.import_crcs ~source:filename cu.cu_imports;
+    Env.resolve_pending_imports ()
+  with
+  | Persistent_env.Consistbl.Inconsistency {
       unit_name = name;
       inconsistent_source = user;
       original_source = auth;
     } ->
     fprintf ppf "@[<hv 0>The files %s@ and %s@ \
                  disagree over interface %a@]@."
-            user auth (Format_doc.compat Compilation_unit.Name.print) name;
+            user auth
+            (Format_doc.compat Compilation_unit.Name.Found.print) name;
+    raise Load_failed
+  | Persistent_env.Error err ->
+    fprintf ppf "@[%a@]@." (Format_doc.compat Persistent_env.report_error_doc)
+      err;
     raise Load_failed
 
 (* This is basically Dynlink.Bytecode.run with no digest *)

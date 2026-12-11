@@ -1195,6 +1195,22 @@ let mk_opaque f =
   " Does not generate cross-module optimization information\n\
   \     (reduces necessary recompilation on module change)"
 
+let mk_persistent_deps f =
+  "-persistent-deps", Arg.Unit f,
+  " The dependencies might still be available when the output is used:\n\
+  \     record in its import table where the interfaces it imports were\n\
+  \     found, as paths relative to [$MANIFEST_FILES_ROOT], and leave the\n\
+  \     consistency of the imports of those interfaces to be checked by its\n\
+  \     users. Only interfaces found through manifests are recorded.\n\
+  \     Without this option, the output records no location and leaves no\n\
+  \     check to its users. Not allowed when linking an executable."
+
+let mk_use_persistent_deps f =
+  "-use-persistent-deps", Arg.Unit f,
+  " The locations recorded by -persistent-deps are still valid: load the\n\
+  \     interfaces whose imports are left to be checked from there. Without\n\
+  \     this option, checking such imports is an error."
+
 let mk_strict_formats f =
   "-strict-formats", Arg.Unit f,
   " Reject invalid formats accepted by legacy implementations (default)\n\
@@ -1413,6 +1429,8 @@ module type Compiler_options = sig
   val _noautolink : unit -> unit
   val _o : string -> unit
   val _opaque :  unit -> unit
+  val _persistent_deps : unit -> unit
+  val _use_persistent_deps : unit -> unit
   val _output_obj : unit -> unit
   val _output_complete_obj : unit -> unit
   val _pack : unit -> unit
@@ -1688,6 +1706,8 @@ struct
     mk_nopervasives F._nopervasives;
     mk_o F._o;
     mk_opaque F._opaque;
+    mk_persistent_deps F._persistent_deps;
+    mk_use_persistent_deps F._use_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2007,6 +2027,8 @@ struct
     mk_o3 F._o3;
     mk_o4 F._o4;
     mk_opaque F._opaque;
+    mk_persistent_deps F._persistent_deps;
+    mk_use_persistent_deps F._use_persistent_deps;
     mk_open F._open;
     mk_open_cmi F._open_cmi;
     mk_open_cmi_x F._open_cmi_x;
@@ -2689,6 +2711,8 @@ module Default = struct
     let _noautolink = set no_auto_link
     let _o s = output_name := (Some s)
     let _opaque = set opaque
+    let _persistent_deps = set persistent_deps
+    let _use_persistent_deps = set use_persistent_deps
     let _pack = set make_package
     let _parameter s = parameters := !parameters @ [ s ]
     let _plugin _p = plugin := true

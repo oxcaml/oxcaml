@@ -37,6 +37,9 @@ type error =
   | Wrong_object_name of filepath
   | Symbol_error of filepath * Symtable.error
   | Inconsistent_import of CU.Name.t * filepath * filepath
+  | Pending_imports of filepath * CU.Name.t
+  | Recorded_cmi_not_found of CU.Name.t * filepath
+  | Persistent_deps_when_linking
   | Custom_runtime
   | File_exists of filepath
   | Cannot_open_dll of filepath
@@ -173,19 +176,100 @@ module Consistbl = Consistbl.Make (CU.Name) (Unit)
 
 let crc_interfaces = Consistbl.create ()
 let interfaces = ref ([] : CU.Name.t list)
+(* An import with a recorded location leaves the imports of its .cmi to be
+   checked. Once they are, it stands for the imports in
+   [resolved_pending_imports]: itself and the imports of its .cmi, none of
+   which has a recorded location. Those left as they are have their location
+   in [unresolved_pending_imports]. *)
+let resolved_pending_imports
+  : Import_info.t CU.Name.Map.t CU.Name.Tbl.t = CU.Name.Tbl.create 17
+let unresolved_pending_imports : filepath CU.Name.Tbl.t = CU.Name.Tbl.create 17
 
-let check_consistency file_name cu =
-  try
-    Array.iter
-      (fun import ->
-        let name = Import_info.name import in
-        let crco = Import_info.Intf.crc import in
-        interfaces := name :: !interfaces;
-        match crco with
-          None -> ()
-        | Some crc ->
-            Consistbl.check crc_interfaces name () crc file_name)
-      cu.cu_imports
+(* An import with a CRC is preferred to an alias of the same name. *)
+let add_import import imports =
+  CU.Name.Map.update (Import_info.name import)
+    (function
+      | Some old when Option.is_some (Import_info.Intf.crc old) -> Some old
+      | Some _ | None -> Some import)
+    imports
+
+(* The .cmi of an interface whose imports are left to be checked is loaded
+   from its recorded location, which requires -use-persistent-deps. *)
+let find_pending_cmi ~source name ~cmi_path =
+  if not !Clflags.use_persistent_deps
+  then raise (Error (Pending_imports (source, name)));
+  match Load_path.resolve_manifest_location cmi_path with
+  | Some filename when Sys.file_exists filename -> filename
+  | Some _ | None -> raise (Error (Recorded_cmi_not_found (name, cmi_path)))
+
+let rec check_interface ~resolve ~source import =
+  let name = Import_info.name import in
+  interfaces := name :: !interfaces;
+  Option.iter
+    (fun crc -> Consistbl.check crc_interfaces name () crc source)
+    (Import_info.Intf.crc import);
+  match
+    Compilation_unit.Name.Found.cmi_path (Import_info.Intf.found import)
+  with
+  | None -> None
+  | Some cmi_path when not resolve ->
+    CU.Name.Tbl.replace unresolved_pending_imports name cmi_path;
+    None
+  | Some cmi_path ->
+    match CU.Name.Tbl.find_opt resolved_pending_imports name with
+    | Some _ as imports -> imports
+    | None ->
+      let source = find_pending_cmi ~source name ~cmi_path in
+      let cmi = Cmi_format.read_cmi_lazy source in
+      Consistbl.check crc_interfaces name () cmi.cmi_crc source;
+      let self =
+        Import_info.Intf.create_loaded
+          (Compilation_unit.Name.Found.without_cmi_path name)
+          ~crc:cmi.cmi_crc
+      in
+      let imports =
+        Array.fold_left
+          (fun imports import ->
+            match check_interface ~resolve ~source import with
+            | None -> add_import import imports
+            | Some resolved ->
+              CU.Name.Map.fold (fun _ -> add_import) resolved imports)
+          (CU.Name.Map.singleton name self)
+          cmi.cmi_crcs
+      in
+      CU.Name.Tbl.replace resolved_pending_imports name imports;
+      Some imports
+
+(* Checks the given imports, and returns them with those resolved replaced by
+   what they stand for. *)
+let check_interfaces ~resolve ~source imports =
+  let resolved = Array.map (check_interface ~resolve ~source) imports in
+  if Array.for_all Option.is_none resolved
+  then imports
+  else begin
+    let add (names, by_name) import =
+      let name = Import_info.name import in
+      let names =
+        if CU.Name.Map.mem name by_name then names else name :: names
+      in
+      names, add_import import by_name
+    in
+    let acc = ref ([], CU.Name.Map.empty) in
+    Array.iteri
+      (fun i import ->
+        match resolved.(i) with
+        | None -> acc := add !acc import
+        | Some resolved ->
+          acc := CU.Name.Map.fold (fun _ import acc -> add acc import)
+                   resolved !acc)
+      imports;
+    let names, by_name = !acc in
+    List.rev_map (fun name -> CU.Name.Map.find name by_name) names
+    |> Array.of_list
+  end
+
+let check_consistency ~resolve file_name cu =
+  try check_interfaces ~resolve ~source:file_name cu.cu_imports
   with Consistbl.Inconsistency {
       unit_name = name;
       inconsistent_source = user;
@@ -196,11 +280,17 @@ let check_consistency file_name cu =
 let extract_crc_interfaces () =
   Consistbl.extract !interfaces crc_interfaces
   |> List.map (fun (name, crc) ->
-       Import_info.Intf.create name ~crc:(Option.map snd crc))
+       match crc, CU.Name.Tbl.find_opt unresolved_pending_imports name with
+       | Some ((), crc), Some cmi_path ->
+         Import_info.Intf.create_loaded
+           (Compilation_unit.Name.Found.create name ~cmi_path) ~crc
+       | _, _ -> Import_info.Intf.create name ~crc:(Option.map snd crc))
 
 let clear_crc_interfaces () =
   Consistbl.clear crc_interfaces;
-  interfaces := []
+  interfaces := [];
+  CU.Name.Tbl.reset resolved_pending_imports;
+  CU.Name.Tbl.reset unresolved_pending_imports
 
 (* Record compilation events *)
 
@@ -209,7 +299,8 @@ let debug_info = ref ([] : (int * Instruct.debug_event list * string list) list)
 (* Link in a compilation unit *)
 
 let link_compunit accu output_fun currpos_fun inchan file_name compunit =
-  check_consistency file_name compunit;
+  ignore
+    (check_consistency ~resolve:true file_name compunit : Import_info.t array);
   seek_in inchan compunit.cu_pos;
   let code_block =
     Bigarray.Array1.create Bigarray.Char Bigarray.c_layout compunit.cu_codesize
@@ -924,6 +1015,7 @@ let fix_exec_name name =
 (* Main entry point (build a custom runtime if needed) *)
 
 let link objfiles output_name =
+  if !Clflags.persistent_deps then raise (Error Persistent_deps_when_linking);
   let objfiles =
     match
       !Clflags.nopervasives,
@@ -1076,6 +1168,22 @@ let report_error_doc ppf = function
         Location.Doc.quoted_filename file1
         Location.Doc.quoted_filename file2
         CU.Name.print_as_inline_code intf
+  | Pending_imports (file, intf) ->
+      fprintf ppf
+        "@[<hov>%a@ leaves the imports of interface %a@ to be checked,@ which \
+         requires %a@]"
+        Location.Doc.quoted_filename file CU.Name.print_as_inline_code intf
+        Style.inline_code "-use-persistent-deps"
+  | Recorded_cmi_not_found (intf, cmi_path) ->
+      fprintf ppf
+        "@[<hov>The compiled interface for %a@ was recorded at %a@ relative to \
+         the manifest files root,@ where it cannot be found@]"
+        CU.Name.print_as_inline_code intf Location.Doc.quoted_filename cmi_path
+  | Persistent_deps_when_linking ->
+      fprintf ppf
+        "@[<hov>%a@ cannot be used when linking an executable,@ which has no \
+         place to record where its dependencies are@]"
+        Style.inline_code "-persistent-deps"
   | Custom_runtime ->
       fprintf ppf "Error while building custom runtime system"
   | File_exists file ->
@@ -1107,6 +1215,6 @@ let reset () =
   lib_ccobjs := [];
   lib_ccopts := [];
   lib_dllibs := [];
-  Consistbl.clear crc_interfaces;
+  clear_crc_interfaces ();
   debug_info := [];
   output_code_string_counter := 0

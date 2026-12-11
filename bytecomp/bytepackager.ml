@@ -134,7 +134,10 @@ let read_member_info ~packed_compilation_unit file =
 let process_append_bytecode oc state objfile compunit =
   let ic = open_in_bin objfile in
   try
-    Bytelink.check_consistency objfile compunit;
+    ignore
+      (Bytelink.check_consistency ~resolve:(not !Clflags.persistent_deps)
+         objfile compunit
+       : Import_info.t array);
     let relocs =
       rev_append_map
         (rename_relocation state.offset)

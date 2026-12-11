@@ -85,12 +85,24 @@ val get_quoted_cmx : t -> CU.Set.t
 
 val extract_missing_globals : t -> (CU.t * filepath list) list
 
-val check_cmi_consistency : t -> filepath -> Import_info.t array -> unit
+(** Checks the given interface imports against those seen so far. An import with
+    a recorded location leaves the imports of its .cmi to be checked: if
+    [resolve], they are, which requires [-use-persistent-deps]. Returns the
+    imports, where those resolved are replaced by the imports they stand for,
+    none of which has a recorded location. *)
+val check_cmi_consistency :
+  t -> resolve:bool -> filepath -> Import_info.t array -> Import_info.t array
 
 val check_cmx_consistency : t -> filepath -> Import_info.t array -> unit
 
+(** Returns the interface imports as [check_cmi_consistency] does. *)
 val check_consistency :
-  t -> unit:unit_link_info -> Import_info.t array -> Import_info.t array -> unit
+  t ->
+  resolve:bool ->
+  unit:unit_link_info ->
+  Import_info.t array ->
+  Import_info.t array ->
+  Import_info.t array
 
 type error =
   | File_not_found of filepath
@@ -105,6 +117,9 @@ type error =
   | Not_an_object_file of filepath
   | Missing_implementations of (Compilation_unit.t * string list) list
   | Inconsistent_interface of Compilation_unit.Name.t * filepath * filepath
+  | Pending_imports of filepath * Compilation_unit.Name.t
+  | Recorded_cmi_not_found of Compilation_unit.Name.t * filepath
+  | Persistent_deps_when_linking
   | Inconsistent_implementation of Compilation_unit.t * filepath * filepath
   | Multiple_definition of Compilation_unit.Name.t * filepath * filepath
   | Missing_cmx of filepath * Compilation_unit.t
