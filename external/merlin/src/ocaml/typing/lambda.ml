@@ -37,21 +37,27 @@ type unboxed_vector = Primitive.unboxed_vector =
   | Unboxed_vec256
   | Unboxed_vec512
 
+module Gc_ignorable_class = struct
+  type t = Scannable.Class.t
+
+  let create cls = cls
+end
+
 type scannable_product_element_kind =
-  | Pint_scannable
-  | Paddr_scannable
+  | Pvalue_scannable of Scannable.Class.t
   | Pproduct_scannable of scannable_product_element_kind list
 
 type ignorable_product_element_kind =
-  | Pint_ignorable
-  | Paddr_ignorable
+  | Pvalue_ignorable of Gc_ignorable_class.t
   | Punboxedfloat_ignorable of unboxed_float
   | Punboxedvector_ignorable of unboxed_vector
   | Punboxedoruntaggedint_ignorable of unboxed_or_untagged_integer
   | Pproduct_ignorable of ignorable_product_element_kind list
 
 type array_kind =
-    Pgenarray | Paddrarray | Pgcignorableaddrarray | Pintarray | Pfloatarray
+    Pgenarray
+  | Pvaluearray of Scannable.Class.t
+  | Pfloatarray
   | Punboxedfloatarray of unboxed_float
   | Punboxedoruntaggedintarray of unboxed_or_untagged_integer
   | Punboxedvectorarray of unboxed_vector
@@ -63,6 +69,10 @@ type array_kind =
 type nullable =
   | Nullable
   | Non_nullable
+
+let any_value_class =
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null:true
+    ~may_be_ooh_block:true ~may_be_heap_block:true
 
 let split_vectors =
   (* The compiler toggles this value based on the target architecture. Since we don't have

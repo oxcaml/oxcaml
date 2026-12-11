@@ -175,28 +175,30 @@ let type_layout_and_make_representable ~why env loc ty =
       | Some _ -> layout)
     | Error err -> raise (Error (loc, Not_a_sort (env, ty, err))))
 
+type value_classification =
+  | Gc_ignorable  (* a value of a class that the GC can ignore *)
+  | Float
+  | Lazy
+  | Addr  (* any value except a float or a lazy *)
+  | Any
+
 (* [classification]s are used for two things: things in arrays, and things in
    lazys. In the former case, we need detailed information about unboxed
    products and in the latter it would be wasteful to compute that information,
    so this type is polymorphic in what it remembers about products. *)
 type 'a classification =
-  | Immediate
-  | Immediate_or_null
-  | Gc_ignorable
-  (* not scanned by the GC, but may be a pointer outside the OCaml heap *)
-  | Float
+  | Value of value_classification * Scannable.Class.t
+  (* a value of the given class *)
   | Void
   | Unboxed_float of unboxed_float
   | Unboxed_int of Primitive.unboxed_or_untagged_integer
   | Unboxed_vector of unboxed_vector
   | Unboxed_mask
-  | Lazy
-  | Addr  (* any value except a float or a lazy *)
-  | Any
   | Product of 'a
 
 (* Classify a ty into a [classification]. Looks through synonyms, using
-   [scrape_ty].  Returning [Any] is safe, though may skip some optimizations.
+   [scrape_ty].  Returning [Value (Any, _)] is safe, though may skip some
+   optimizations.
    See comment on [classification] above to understand [classify_product]. *)
 let rec classify ~classify_product env ty layout : _ classification =
   match (layout : Jkind.Layout.Const.t) with
@@ -206,15 +208,13 @@ let rec classify ~classify_product env ty layout : _ classification =
   (* CR layouts-scannable: Consider using the scannable axes here to avoid
      these calls. *)
   match scrape_ty env ty with
-  | None -> Any
+  | None -> Value (Any, any_value_class)
   | Some ty ->
   let cls = scannable_class_of_scraped_ty env ty in
+  let value classification = Value (classification, cls) in
   if Scannable.Class.is_gc_ignorable cls
-  then
-    if Scannable.Class.may_be_ooh_block cls then Gc_ignorable
-    else if Scannable.Class.may_be_null cls then Immediate_or_null
-    else Immediate
-  else match get_desc ty with
+  then value Gc_ignorable
+  else value @@ match get_desc ty with
   | Tvar _ | Tunivar _ | Tof_kind _ ->
       Any
   | Tmod _ -> Misc.fatal_error "Typeopt.classify: unexpected Tmod"
@@ -223,9 +223,9 @@ let rec classify ~classify_product env ty layout : _ classification =
       | Some `Float -> Float
       | Some `Lazy_t -> Lazy
       | Some (`Int | `Char | `Int8 | `Int16) ->
-        (* This should be unreachable anyway because we check
-           [is_always_gc_ignorable] above *)
-        Immediate
+        (* This should be unreachable anyway because the GC can ignore the
+           class of these types *)
+        Addr
       | Some (`String | `Bytes
              | `Int32 | `Int64 | `Nativeint
              | `Extension_constructor | `Continuation
@@ -312,6 +312,22 @@ let rec classify ~classify_product env ty layout : _ classification =
   | Univar _ -> Misc.fatal_error "classify: Univar"
   | Genvar _ -> Misc.fatal_error "classify: Genvar"
 
+(* The class of a value component of an unboxed product, from the scannable
+   axes of its layout. [gc_ignorable] says that the GC can ignore the whole
+   product. *)
+let scannable_class_of_product_element ~gc_ignorable
+      ({ nullability; separability } : Jkind_types.Scannable_axes.t) =
+  let never_a_block =
+    Jkind_axis.Separability.(
+      le separability (upper_bound_if_is_always_gc_ignorable ()))
+  in
+  let may_be_null =
+    match nullability with Non_null -> false | Maybe_null -> true
+  in
+  Scannable.Class.create ~may_be_tagged_int:true ~may_be_null
+    ~may_be_ooh_block:(not never_a_block)
+    ~may_be_heap_block:(not (never_a_block || gc_ignorable))
+
 let rec scannable_product_array_kind elt_ty_for_error loc layouts =
   List.map (sort_to_scannable_product_element_kind elt_ty_for_error loc) layouts
 
@@ -320,10 +336,9 @@ and sort_to_scannable_product_element_kind elt_ty_for_error loc
   match layout with
   | Any _ -> Misc.fatal_error "sort_to_scannable_product_element_kind called \
                                with non-representable layout"
-  | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
-      let open Jkind_axis.Separability in
-      if le separability (upper_bound_if_is_always_gc_ignorable ())
-        then Pint_scannable else Paddr_scannable
+  | Base (Scannable, axes) | Box (_, axes) ->
+      Pvalue_scannable
+        (scannable_class_of_product_element ~gc_ignorable:false axes)
   | Base ((Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word |
           Untagged_immediate | Vec128 | Vec256 | Vec512 | Mask), _) as c ->
     raise (Error (loc, Mixed_product_array (c, elt_ty_for_error)))
@@ -354,10 +369,10 @@ and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
   match layout with
   | Any _ -> Misc.fatal_error "sort_to_ignorable_product_element_kind called \
                                with non-representable layout"
-  | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
-      let open Jkind_axis.Separability in
-      if le separability (upper_bound_if_is_always_gc_ignorable ())
-        then Pint_ignorable else Paddr_ignorable
+  | Base (Scannable, axes) | Box (_, axes) ->
+      Pvalue_ignorable
+        (Gc_ignorable_class.create
+           (scannable_class_of_product_element ~gc_ignorable:true axes))
   | Base (Float64, _) -> Punboxedfloat_ignorable Unboxed_float64
   | Base (Float32, _) -> Punboxedfloat_ignorable Unboxed_float32
   | Base (Bits8, _) -> Punboxedoruntaggedint_ignorable Untagged_int8
@@ -390,15 +405,14 @@ let array_kind_of_representable_elt env loc elt_ty elt_layout =
   (* CR dkalinichenko: many checks in [classify] are redundant
      with separability. *)
   match classify ~classify_product env ty elt_layout with
-  | Any ->
+  | Value (Any, cls) ->
     if Config.flat_float_array
       && not (Ctype.check_type_separability env ty Non_float)
     then Pgenarray
-    else Paddrarray
-  | Float -> if Config.flat_float_array then Pfloatarray else Paddrarray
-  | Addr | Lazy -> Paddrarray
-  | Immediate -> Pintarray
-  | Immediate_or_null | Gc_ignorable -> Pgcignorableaddrarray
+    else Pvaluearray cls
+  | Value (Float, cls) ->
+    if Config.flat_float_array then Pfloatarray else Pvaluearray cls
+  | Value ((Addr | Lazy | Gc_ignorable), cls) -> Pvaluearray cls
   | Unboxed_float f -> Punboxedfloatarray f
   | Unboxed_int Untagged_int -> Punboxedoruntaggedintarray Untagged_int
   | Unboxed_int Unboxed_int64 -> Punboxedoruntaggedintarray Unboxed_int64
@@ -430,7 +444,10 @@ let array_type_kind ~elt_ty env loc ty =
     | Some elt_ty ->
       let rhs = Jkind.Builtin.value ~why:Array_type_kind in
       begin match Ctype.constrain_type_jkind env elt_ty rhs with
-      | Ok _ -> if Config.flat_float_array then Pgenarray else Paddrarray
+      | Ok _ ->
+        if Config.flat_float_array
+        then Pgenarray
+        else Pvaluearray any_value_class
       | Error e ->
         (* CR layouts v4: rather than constraining [elt_ty]'s jkind to be value,
            we could instead use its jkind to determine a non-value array kind.
@@ -1387,17 +1404,17 @@ let lazy_val_requires_forward env loc ty =
     raise (Error (loc, Unsupported_product_in_lazy layout))
   in
   match classify ~classify_product env ty layout with
-  | Any | Lazy -> true
+  | Value ((Any | Lazy), _) -> true
   (* A pointer outside the OCaml heap may point to a block with any tag. *)
-  | Gc_ignorable -> true
+  | Value (Gc_ignorable, cls) -> Scannable.Class.may_be_ooh_block cls
   (* CR layouts: Fix this when supporting lazy unboxed values.
      Blocks with forward_tag can get scanned by the gc thus can't
      store unboxed values. Not boxing is also incorrect since the lazy
      type has layout [value] which is different from these unboxed layouts. *)
   | Unboxed_float _ | Unboxed_int _ | Unboxed_vector _ | Unboxed_mask | Void ->
     Misc.fatal_error "Unboxed value encountered inside lazy expression"
-  | Float -> Config.flat_float_array
-  | Addr | Immediate | Immediate_or_null -> false
+  | Value (Float, _) -> Config.flat_float_array
+  | Value (Addr, _) -> false
   | Product _ -> assert false (* because [classify_product] raises *)
 
 (** The compilation of the expression [lazy e] depends on the form of e:

@@ -244,7 +244,7 @@ let classify_expression : Typedtree.expression -> sd =
     | Texp_array _ ->
        begin match Typeopt.array_kind e with
        | Pgenarray -> Dynamic
-       | Pfloatarray | Paddrarray | Pgcignorableaddrarray | Pintarray
+       | Pfloatarray | Pvaluearray _
        | Punboxedfloatarray _ | Punboxedoruntaggedintarray _
        | Punboxedvectorarray _ | Punboxedmaskarray
        | Pgcscannableproductarray _ | Pgcignorableproductarray _
@@ -643,7 +643,7 @@ let array_mode exp =
     (* This is counted as a use, because constructing a generic array
        involves inspecting to decide whether to unbox (PR#6939). *)
     Dereference
-  | Lambda.Paddrarray | Lambda.Pgcignorableaddrarray | Lambda.Pintarray ->
+  | Lambda.Pvaluearray _ ->
     (* non-generic, non-float arrays act as constructors *)
     Guard
   | Lambda.Punboxedfloatarray _ | Lambda.Punboxedoruntaggedintarray _

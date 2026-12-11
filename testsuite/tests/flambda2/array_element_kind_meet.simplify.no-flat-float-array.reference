@@ -1,6 +1,9 @@
 let code sum_0 deleted in
 let code loopify(never) size(49) newer_version_of(sum_0)
-      sum_0_1 (t : [ 0 of imm tagged * imm tagged * val array ])
+      sum_0_1
+        (t :
+           [ 0 of imm tagged * imm tagged *
+               `tagged_int|ooh_block|heap_block` array ])
         my_closure &my_alloc_region my_depth
         : imm tagged =
   let Pfield = %block_load.[`2`] (t) in
