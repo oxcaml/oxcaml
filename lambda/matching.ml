@@ -286,6 +286,31 @@ let slice_element_address ~loc ~array_kind slice index_kind n =
   in
   Lprim (Pmake_unboxed_product address_layouts, [ base; idx ], loc)
 
+(* The slice of [slice] without its first [prefix] and last [suffix]
+   elements *)
+let sub_slice ~loc ~array_kind slice ~prefix ~suffix =
+  Lprim
+    ( Pmake_unboxed_product slice_layouts,
+      [ slice_element_address ~loc ~array_kind slice Ptagged_int_index
+          (Lconst (const_int prefix));
+        Lprim
+          ( Pscalar (Binary (Integral (slice_length_scalar, Sub))),
+            [ slice_field ~loc 1 slice;
+              const_scalar slice_length_scalar (prefix + suffix) ],
+            loc ) ],
+      loc )
+
+(* A slice pattern [p] whose rest is bound, without its binding, and the value
+   of its rest for a slice *)
+let split_slice_rest p mutability sort prefix suffix =
+  let loc = Scoped_location.Loc_unknown in
+  let array_kind = Typeopt.slice_type_kind p.pat_env p.pat_loc p.pat_type in
+  let elements = Tslice_open { prefix; rest_var = None; suffix } in
+  ( { p with pat_desc = `Slice (mutability, sort, elements) },
+    fun arg ->
+      sub_slice ~loc ~array_kind arg ~prefix:(List.length prefix)
+        ~suffix:(List.length suffix) )
+
 module General = struct
   include Patterns.General
 
@@ -398,6 +423,14 @@ end = struct
         | `Unboxed_tuple _ | `Construct _ | `Variant _ | `Array _ | `Addr _
         | `Slice _ | `Lazy _ )
         as view -> stop p view
+      | `Slice_rest
+          (mutability, sort, prefix, Tslice_rest_var { id; uid; _ }, suffix) ->
+          let p, rest = split_slice_rest p mutability sort prefix suffix in
+          aux
+            ( (p, patl),
+              bind_with_layout Alias
+                (id, uid, Punboxed_product slice_layouts)
+                (rest arg) action )
     in
     aux cl
 end
@@ -505,6 +538,12 @@ end = struct
       | `Deref _ ->
           fatal_error
             "Matching.explode_or_pat: dereference pattern under or-pattern"
+      | `Slice_rest
+          (mutability, sort, prefix, Tslice_rest_var { id; _ }, suffix) ->
+          let p, rest = split_slice_rest p mutability sort prefix suffix in
+          explode p
+            ((id, Computed (Punboxed_product slice_layouts, rest)) :: aliases)
+            rem
       | #view as view ->
           (* We are doing two things here:
              - we freshen the variables of the pattern, to
@@ -640,7 +679,10 @@ let matcher discr (p : Simple.pattern) rem =
   | Lazy, Lazy -> yes ()
   | Slice { mutability = m1; shape = d; _ },
     Slice { mutability = m2; shape = h; _ } ->
-      yesif (m1 = m2 && d = h)
+      if m1 <> m2 || Patterns.Slice.disjoint d h then no ()
+      else if Patterns.Slice.covered_by d h then
+        Patterns.Slice.args d h args @ rem
+      else omegas @ rem
   | ( Constant _ | Construct _ | Variant _ | Addr _ | Slice _ | Lazy
     | Array _ | Record _ | Record_unboxed_product _ | Unboxed_unit
     | Unboxed_bool _ | Tuple _ | Unboxed_tuple _), _ -> no ()
@@ -776,6 +818,8 @@ end = struct
               filter_rec ((left, p1, right) :: (left, p2, right) :: rem)
           | `Alias (p, _, _, _, _, _, _) | `Deref (Some p, _, _, _, _, _, _) ->
               filter_rec ((left, p, right) :: rem)
+          | `Slice_rest _ ->
+              filter_rec ((left, General.(erase (strip_vars p)), right) :: rem)
           | `Var _ | `Deref (None, _, _, _, _, _, _) ->
               filter_rec ((left, Patterns.omega, right) :: rem)
           | `Fun_layout (_, _, _, _, _, lpoly) -> fatal_var_lpoly lpoly
@@ -921,6 +965,8 @@ end = struct
           match p.pat_desc with
           | `Alias (p, _, _, _, _, _, _) | `Deref (Some p, _, _, _, _, _, _) ->
               filter_rec ((p, ps) :: rem)
+          | `Slice_rest _ ->
+              filter_rec ((General.(erase (strip_vars p)), ps) :: rem)
           | `Var _ | `Deref (None, _, _, _, _, _, _) ->
               filter_rec ((Patterns.omega, ps) :: rem)
           | `Fun_layout (_, _, _, _, _, lpoly) -> fatal_var_lpoly lpoly
@@ -1634,6 +1680,10 @@ let can_group discr pat =
   | Slice { mutability = m1; shape = Closed _; _ },
     Slice { mutability = m2; shape = Closed _; _ } ->
       m1 = m2
+  | Slice { mutability = m1; shape = Open k1; _ },
+    Slice { mutability = m2; shape = Open k2; _ } ->
+      m1 = m2 && k1.prefix = k2.prefix && k1.suffix = k2.suffix
+  | Slice _, Slice _ -> false
   | ( _,
       ( Any
       | Constant
@@ -2752,7 +2802,20 @@ let get_expr_args_slice ~scopes head { arg; mut; _ } rem =
     }
   in
   let from_start i = element Ptagged_int_index (Lconst (const_int i)) in
-  let elements = match shape with Closed n -> List.init n from_start in
+  let from_end suffix j =
+    element (Punboxed_or_untagged_integer_index Unboxed_nativeint)
+      (Lprim
+         ( Pscalar (Binary (Integral (slice_length_scalar, Sub))),
+           [ slice_field ~loc 1 arg;
+             const_scalar slice_length_scalar (suffix - j) ],
+           loc ))
+  in
+  let elements =
+    match shape with
+    | Closed n -> List.init n from_start
+    | Open { prefix; suffix } ->
+        List.init prefix from_start @ List.init suffix (from_end suffix)
+  in
   elements @ rem
 
 let divide_slice ~scopes ctx pm =
@@ -3935,14 +3998,48 @@ let combine_unboxed_bool value_kind loc arg partial ctx def
   in
   (lambda1, Jumps.union local_jumps total)
 
-let combine_slice value_kind loc arg partial ctx def (cells, total, _pats) =
+(* A group of slice patterns with a rest, which all have the same shape *)
+let combine_open_slice value_kind loc arg partial ctx def ~prefix ~suffix act
+    total pats =
+  let min = prefix + suffix in
+  if min = 0 then (act, total)
+  else
+    let shorter =
+      match pats with
+      | ({ pat_desc = Tpat_slice s; _ } as p) :: _ ->
+          List.init min (fun n ->
+            let elements =
+              Patterns.Slice.of_patterns (Patterns.Slice.Closed n)
+                (Patterns.omegas n)
+            in
+            { p with pat_desc = Tpat_slice { s with elements } })
+      | _ -> fatal_error "Matching.combine_open_slice"
+    in
+    let fail_ctx = Context.lub (list_as_pat shorter) ctx in
+    let fail, local_jumps =
+      if Context.is_empty fail_ctx then comp_final_exit def
+      else mk_failaction_slice partial fail_ctx def
+    in
+    let length_scalar = Scalar.Integral.ignore_locality slice_length_scalar in
+    let lambda =
+      Lifthenelse
+        ( Lprim
+            ( Pscalar (Binary (Icmp (length_scalar, Cge))),
+              [ slice_field ~loc 1 arg; const_scalar slice_length_scalar min ],
+              loc ),
+          act, fail, value_kind )
+    in
+    (lambda, Jumps.union local_jumps total)
+
+let combine_closed_slice value_kind loc arg partial ctx def (cells, total) =
   let fail, local_jumps = mk_failaction_slice partial ctx def in
   let length = slice_field ~loc 1 arg in
   let closed =
     List.map
       (fun ((shape : Patterns.Slice.shape), act) ->
          match shape with
-         | Closed n -> Const_unboxed_nativeint (Targetint.of_int n), act)
+         | Closed n -> Const_unboxed_nativeint (Targetint.of_int n), act
+         | Open _ -> fatal_error "Matching.combine_closed_slice")
       cells
   in
   let length_scalar =
@@ -3952,6 +4049,13 @@ let combine_slice value_kind loc arg partial ctx def (cells, total, _pats) =
     make_test_sequence value_kind loc (Some fail) length_scalar length closed
   in
   (lambda, Jumps.union local_jumps total)
+
+let combine_slice value_kind loc arg partial ctx def (cells, total, pats) =
+  match cells with
+  | [ (Patterns.Slice.Open { prefix; suffix }, act) ] ->
+      combine_open_slice value_kind loc arg partial ctx def ~prefix ~suffix act
+        total pats
+  | _ -> combine_closed_slice value_kind loc arg partial ctx def (cells, total)
 
 let split_cases tag_lambda_list =
   let rec split_rec = function
