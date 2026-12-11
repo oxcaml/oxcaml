@@ -53,7 +53,6 @@ type _ param_cons =
       -> 'p param_cons
   | CMap : 'a param_cons * ('b, 'a) map_lens -> 'b param_cons
   | CList : 'a param_cons -> 'a list param_cons
-  | CSequence : 'a param_cons -> 'a list param_cons
   | CParam2 : 'a param_cons * 'b param_cons -> ('a * 'b) param_cons
   | CParam3 :
       'a param_cons * 'b param_cons * 'c param_cons
@@ -126,12 +125,6 @@ let extract_param (env : decode_env) (params : param list)
       | Some (p, params) -> Some (decode env p, params)
       | None -> etr cases params)
   and list : type a.
-      a param_cons -> a list -> param list -> (a list * param list) option =
-   fun cons acc params ->
-    match aux cons params with
-    | None -> Some (List.rev acc, params) (* Empty list always matchable *)
-    | Some (e, params) -> list cons (e :: acc) params
-  and sequence : type a.
       a param_cons -> param list -> param list -> (a list * param list) option =
    fun cons lp params ->
     let rec elements acc ps =
@@ -144,7 +137,7 @@ let extract_param (env : decode_env) (params : param list)
     in
     match params with
     | [] -> None
-    | (Labeled _ as p) :: rp -> sequence cons (p :: lp) rp
+    | (Labeled _ as p) :: rp -> list cons (p :: lp) rp
     | Anonymous ps :: rp ->
       Option.map (fun es -> es, List.rev_append lp rp) (elements [] ps)
   and map : type a b.
@@ -210,7 +203,6 @@ let extract_param (env : decode_env) (params : param list)
     | CEither (_, cases) -> etr cases
     | CMap (pcons, l) -> map pcons l.decode
     | CList pcons -> list pcons []
-    | CSequence pcons -> sequence pcons []
     | CVoid -> void
     | CAtom pc -> atom pc []
     | CLazy l -> aux (Lazy.force l)
@@ -236,8 +228,7 @@ let rec build_param : type p. encode_env -> p -> p param_cons -> param list =
   | CDefault (pcons, default, eq) ->
     if eq p default then [] else build_param env p pcons
   | CEither (encode, _) -> encode p env
-  | CList pcons -> List.concat_map (fun pe -> build_param env pe pcons) p
-  | CSequence pcons ->
+  | CList pcons ->
     [ Anonymous
         (List.map
            (fun pe ->
@@ -245,8 +236,7 @@ let rec build_param : type p. encode_env -> p -> p param_cons -> param list =
              | [param] -> param
              | [] | _ :: _ :: _ ->
                Misc.fatal_error
-                 "An element of a sequence must be written as exactly one \
-                  parameter")
+                 "An element of a list must be written as exactly one parameter")
            p) ]
   | CMap (pcons, f) -> build_param env (f.encode env p) pcons
   | CParam2 (pc1, pc2) ->
@@ -353,7 +343,7 @@ module Describe = struct
     | CDefault (_pcons, _, _) ->
       Misc.fatal_error "Positional parameter does not support defaulting values"
     | CVoid | CAtom _ | CLazy _ | CLabeled _ | COptional _ | CEither _ | CList _
-    | CSequence _ | CMap _ | CParam2 _ | CParam3 _ | CParam4 _ | CParam5 _ ->
+    | CMap _ | CParam2 _ | CParam3 _ | CParam4 _ | CParam5 _ ->
       CAtom pcons
 
   let labeled label (pcons : 'a param_cons) : 'a param_cons =
@@ -374,12 +364,7 @@ module Describe = struct
 
   let option (pcons : 'p param_cons) : 'p option param_cons = COptional pcons
 
-  let list (pcons : 'p param_cons) : 'p list param_cons =
-    (* Atomize the list to render explicitely the empty list and avoid
-       interleaving of other values *)
-    CAtom (CList pcons)
-
-  let sequence (pcons : 'p param_cons) : 'p list param_cons = CSequence pcons
+  let list (pcons : 'p param_cons) : 'p list param_cons = CList pcons
 
   type 'p encode_case = 'p -> encode_env -> param list
 
