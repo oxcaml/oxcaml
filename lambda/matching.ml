@@ -3673,6 +3673,15 @@ let mk_failaction_neg arg_partial ctx def =
       | None -> (None, Jumps.empty Total)
       | Some (lam, jumps) -> (Some lam, jumps)
 
+(* The failure action of the length tests of slice patterns *)
+let mk_failaction_slice arg_partial ctx def =
+  match mk_failaction_neg arg_partial ctx def with
+  | Some fail, jumps -> (fail, jumps)
+  | None, _ ->
+      (* A guard that writes to the elements of a slice can still send it
+         here, so its length is tested anyway *)
+      comp_final_exit def
+
 (* In [mk_failaction_pos partial seen ctx defs],
    - [partial] indicates whether the current switch
      is exhaustive
@@ -3927,7 +3936,7 @@ let combine_unboxed_bool value_kind loc arg partial ctx def
   (lambda1, Jumps.union local_jumps total)
 
 let combine_slice value_kind loc arg partial ctx def (cells, total, _pats) =
-  let fail, local_jumps = mk_failaction_neg partial ctx def in
+  let fail, local_jumps = mk_failaction_slice partial ctx def in
   let length = slice_field ~loc 1 arg in
   let closed =
     List.map
@@ -3940,7 +3949,7 @@ let combine_slice value_kind loc arg partial ctx def (cells, total, _pats) =
     Scalar.integral (Scalar.Integral.ignore_locality slice_length_scalar)
   in
   let lambda =
-    make_test_sequence value_kind loc fail length_scalar length closed
+    make_test_sequence value_kind loc (Some fail) length_scalar length closed
   in
   (lambda, Jumps.union local_jumps total)
 
