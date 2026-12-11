@@ -3610,7 +3610,10 @@ module Generate (Target : Target_sig.S) = struct
     let build_initial_env =
       let* () = bind_parameters in
       match name_opt with
-      | Some _ when Option.is_some code -> return ()
+      | Some _ when Option.is_some code ->
+          (* A [Code] has no environment: it reads the toplevel variables
+             from their globals. *)
+          return ()
       | Some f ->
           Closure.bind_environment
             ~context:ctx.global_context
@@ -3632,8 +3635,19 @@ module Generate (Target : Target_sig.S) = struct
     let param_count = List.length param_names in
     (match name_opt with
     | None ->
-        ctx.global_context.globalized_variables <-
-          Var.Set.union (Globalize.f p g ctx.closures) ctx.code_free_variables
+        let code_free_variables = ctx.code_free_variables in
+        let globalized_variables = Globalize.f p g ctx.closures ~code_free_variables in
+        ctx.global_context.globalized_variables <- globalized_variables;
+        (* A [Code] body is compiled to a separate Wasm function with no environment, so
+           any toplevel variables referenced by it (which are given by
+           [code_free_variables]) must be reachable from that function.
+
+           Those defined outside of any loop take a single value, and can be
+           globalized soundly. By contrast, variables defined in a loop take
+           a new value at each iteration, and so globalizing them would be
+           wrong. Thus, they are stored in non-constant globals instead. *)
+        ctx.global_context.non_constant_globals <-
+          Var.Set.diff code_free_variables globalized_variables
     | Some _ -> ());
     let locals, body =
       function_body

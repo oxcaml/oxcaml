@@ -175,7 +175,7 @@ let propagate_block p st pc =
   let b = Code.Addr.Map.find pc p.Code.blocks in
   List.fold_left ~f:(fun st i -> propagate_instruction st i) ~init:st b.Code.body
 
-let f p g closures =
+let f p g closures ~code_free_variables =
   let l = Structure.blocks_in_reverse_post_order g in
   let in_loop = Freevars.find_loops_in_closure p p.Code.start in
   let st =
@@ -198,4 +198,8 @@ let f p g closures =
       ~init:st
       l
   in
-  st.globals
+  Code.Var.Set.union
+    st.globals
+    (Code.Var.Set.filter
+       (fun x -> Code.Var.Map.mem x st.visited_variables)
+       code_free_variables)

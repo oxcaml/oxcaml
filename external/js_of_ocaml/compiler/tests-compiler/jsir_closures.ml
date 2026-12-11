@@ -72,7 +72,7 @@ let apply_code ?closure code args = Apply_code { code; closure; args }
 
 let apply ?(exact = false) f args = Apply { f; args; exact; yielding = May_yield }
 
-let block pc body branch = pc, { params = []; body; branch }
+let block ?(params = []) pc body branch = pc, { params; body; branch }
 
 (* Symbols keep the values of a unit alive, and give it values that
    wasm_of_ocaml knows nothing about. *)
@@ -959,6 +959,194 @@ let%expect_test "code and closures of another compilation unit" =
     104
     4
     100
+    |}]
+
+(* The toplevel variables that code uses are stored in globals, except those
+   defined in a loop, which take several values: these are stored in globals
+   that are not constants, so that closures capture their values. *)
+
+let i, j, n0 = var "i", var "j", var "n0"
+
+(* The end of the body of a loop that [i] counts the iterations of: block [pc],
+   which starts the body, is run twice. *)
+let next_iteration pc ~exit =
+  ( [ Let (n1, Constant (int 1))
+    ; Let (j, add i n1)
+    ; Let (n2, Constant (int 2))
+    ; Let (b, Prim (Lt, [ Pv j; Pv n2 ]))
+    ]
+  , Cond (b, (pc, [ j ]), exit) )
+
+let%expect_test "loop variables that code uses" =
+  let next, branch = next_iteration 1 ~exit:(2, []) in
+  print_wat
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 3)
+        ; Let (f, set_of_closures [ slot 0 1, f_code ] [])
+        ; register_symbol "f" f
+        ; Let (n0, Constant (int 0))
+        ]
+        (Branch (1, [ n0 ]))
+    ; block
+        ~params:[ i ]
+        1
+        ([ (* A new reference is allocated at each iteration, although it is
+              allocated with a constant expression. *)
+           Let (c, Block (0, [| n0 |], NotArray, Maybe_mutable))
+         ; (* [g] captures the value of the global of [c], which [f_code]
+              reads. *)
+           Let (g, Closure ([ y ], (4, []), (None, None)))
+         ; register_symbol "g" g
+         ]
+        @ next)
+        branch
+    ; block 2 [] Stop
+    ; block 3 [ Let (r, Block (0, [| x; c; i |], NotArray, Immutable)) ] (Return r)
+    ; block 4 [ Let (s, Block (0, [| y; c |], NotArray, Immutable)) ] (Return s)
+    ];
+  [%expect
+    {|
+    (module
+      (elem declare func $g)
+      (type $block (array (mut (ref eq))))
+      (global $a (ref $block) (array.new_fixed $block 0))
+      (type $function_1 (func (param (ref eq) (ref eq)) (result (ref eq))))
+      (type $closure (sub (struct (field (ref $function_1)))))
+      (type $closure_last_arg (sub $closure (struct (field (ref $function_1)))))
+      (type $flambda_closure_1
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $closure (ref eq)
+        (struct.new $flambda_closure_1 (ref.func $f_code) (global.get $a)))
+      (global $symbol (export "symbol:Test:f") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (global $i (mut i64) (i64.const 0))
+      (global $c (mut (ref $block)) (global.get $a))
+      (type $env_1_0
+        (sub final $closure_last_arg
+          (struct (field (ref $function_1)) (field (ref $block)))))
+      (global $symbol$1 (export "symbol:Test:g") (mut (ref eq))
+        (ref.i31 (i32.const 0)))
+      (type $ocaml_large_int (struct (field i64)))
+      (func
+        $f_code
+        (param $x (ref eq))
+        (param $f_closure (ref eq))
+        (result (ref eq))
+        (local $a i64)
+        (local $r (ref $block))
+        (local.set $r
+          (array.new_fixed $block 4 (ref.i31 (i32.const 0)) (local.get $x)
+            (global.get $c)
+            (local.set $a
+              (i64.shr_s (i64.shl (global.get $i) (i64.const 1)) (i64.const 1)))
+            (if (result (ref eq))
+              (i64.lt_u (i64.add (local.get $a) (i64.const 1073741824))
+                (i64.const 2147483648))
+              (then (ref.i31 (i32.wrap_i64 (local.get $a))))
+              (else (struct.new $ocaml_large_int (local.get $a))))))
+        (local.get $r))
+      (func
+        $g
+        (param $y (ref eq))
+        (param $g (ref eq))
+        (result (ref eq))
+        (local $env (ref $env_1_0))
+        (local $s (ref $block))
+        (local.set $env (ref.cast (ref $env_1_0) (local.get $g)))
+        (local.set $s
+          (array.new_fixed $block 3 (ref.i31 (i32.const 0)) (local.get $y)
+            (struct.get $env_1_0 1 (local.get $env))))
+        (local.get $s))
+      (func
+        $toplevel
+        (export "Test.init")
+        (result (ref eq))
+        (local $g (ref $env_1_0))
+        (local $b i32)
+        (local $j i64)
+        (global.set $symbol (global.get $closure))
+        (global.set $i (i64.extend_i32_s (i32.const 0)))
+        (loop (result (ref eq))
+          (global.set $c
+            (array.new_fixed $block 2 (ref.i31 (i32.const 0))
+              (ref.i31 (i32.const 0))))
+          (local.set $g (struct.new $env_1_0 (ref.func $g) (global.get $c)))
+          (global.set $symbol$1 (local.get $g))
+          (local.set $j
+            (i64.add (global.get $i) (i64.extend_i32_s (i32.const 1))))
+          (local.set $b
+            (i64.lt_s
+              (i64.shr_s (i64.shl (local.get $j) (i64.const 1)) (i64.const 1))
+              (i64.extend_i32_s (i32.const 2))))
+          (if (result (ref eq)) (local.get $b)
+            (then (global.set $i (local.get $j)) (br 1))
+            (else (ref.i31 (i32.const 0)))))))
+    |}]
+
+let%expect_test "loop variables that code uses, at run time" =
+  let cells, closures, d, e = var "cells", var "closures", var "d", var "e" in
+  let print_field x n =
+    let field = var "field" in
+    [ Let (field, Field (x, n, Non_float)); print field ]
+  in
+  let print_field_of_field x n =
+    let field = var "field" in
+    Let (field, Field (x, n, Non_float)) :: print_field field 0
+  in
+  let next, branch = next_iteration 1 ~exit:(2, [ d ]) in
+  compile_and_run
+    [ block
+        0
+        [ Let (f_code, code [ x; f_closure ] 3)
+        ; Let (g_code, code [ y; g_closure ] 4)
+        ; Let (n0, Constant (int 0))
+        ; Let (n100, Constant (int 100))
+        ; Let (cells, Block (0, [| n0; n0 |], NotArray, Maybe_mutable))
+        ; Let (closures, Block (0, [| n0; n0 |], NotArray, Maybe_mutable))
+        ]
+        (Branch (1, [ n0 ]))
+    ; block
+        ~params:[ i ]
+        1
+        ([ Let (c, Block (0, [| n0 |], NotArray, Maybe_mutable))
+         ; Array_set (cells, i, c)
+         ; Let (d, Block (0, [| i |], NotArray, Immutable))
+         ; Let (g, Closure ([ z ], (5, []), (None, None)))
+         ; Array_set (closures, i, g)
+         ]
+        @ next)
+        branch
+    ; block
+        ~params:[ e ]
+        2
+        ((* [g_code] reads the field of [t]. The optimizer replaces this field
+            with [e], then with [d], which is defined in the loop. *)
+         [ Let (t, Block (0, [| e |], NotArray, Immutable))
+         ; Let (u, apply_code f_code [ n100 ])
+         ]
+        (* [f_code] has only changed the last reference. *)
+        @ print_field_of_field cells 0
+        @ print_field_of_field cells 1
+        @ [ Let (v, apply_code g_code [ n0 ]) ]
+        @ print_field v 0
+        (* Each closure has captured the value of [d] at its iteration. *)
+        @ [ Let (f, Field (closures, 0, Non_float)); Let (r, apply f [ n0 ]) ]
+        @ print_field r 0
+        @ [ Let (h, Field (closures, 1, Non_float)); Let (s, apply h [ n0 ]) ]
+        @ print_field s 0)
+        Stop
+    ; block 3 [ Set_field (c, 0, Non_float, x) ] (Return x)
+    ; block 4 [ Let (a, Field (t, 0, Non_float)) ] (Return a)
+    ; block 5 [] (Return d)
+    ];
+  [%expect {|
+    0
+    100
+    1
+    0
+    1
     |}]
 
 let%expect_test "js_of_ocaml and the CPS transformation reject the closure constructs" =
