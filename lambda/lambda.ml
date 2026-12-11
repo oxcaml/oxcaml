@@ -1283,6 +1283,7 @@ type lambda =
   | Lkindinstantiate of lkindinstantiate
   | Ltemplate of lfunction
   | Linstantiate of lambda_apply
+  | Llaw of Ident.t
 
 and rec_binding = {
   id : Ident.t;
@@ -1398,7 +1399,7 @@ let rec try_to_find_location lam =
   | Lexclave lam
   | Ltrywith (lam, _, _, _, _) ->
     try_to_find_location lam
-  | Lvar _ | Lmutvar _ | Lconst _ | Lletrec _ | Lstaticraise (_, []) ->
+  | Lvar _ | Lmutvar _ | Lconst _ | Llaw _ | Lletrec _ | Lstaticraise (_, []) ->
     Debuginfo.Scoped_location.Loc_unknown
 
 let try_to_find_debuginfo lam =
@@ -1437,6 +1438,7 @@ let fatal_error_invalid_constructor lambda =
     | Lkindinstantiate _ -> "Lkindinstantiate"
     | Ltemplate _ -> "Ltemplate"
     | Linstantiate _ -> "Linstantiate"
+    | Llaw _ -> "Llaw"
   in
   Misc.fatal_errorf "Lambda constructor %s is not valid at this stage: %a"
     name Location.print_loc loc
@@ -1853,7 +1855,7 @@ let make_key e =
     | Lregion (e,layout) -> Lregion (tr_rec env e,layout)
     | Lexclave e -> Lexclave (tr_rec env e)
     | Lletrec _|Lfunction _ | Lkindtemplate _ | Ltemplate _
-    | Lfor _ | Lwhile _
+    | Lfor _ | Lwhile _ | Llaw _
 (* Beware: (PR#6412) the event argument to Levent
    may include cyclic structure of type Type.typexpr *)
     | Levent _ ->
@@ -1906,7 +1908,8 @@ let iter_opt f = function
 let shallow_iter ~tail ~non_tail:f = function
     Lvar _
   | Lmutvar _
-  | Lconst _ -> ()
+  | Lconst _
+  | Llaw _ -> ()
   | Lapply{ap_func = fn; ap_args = args} ->
       f fn; List.iter f args
   | Lfunction{body} ->
@@ -1977,7 +1980,7 @@ let is_evaluated = function
 let rec free_variables = function
   | Lvar id
   | Lmutvar id -> Ident.Set.singleton id
-  | Lconst _ -> Ident.Set.empty
+  | Lconst _ | Llaw _ -> Ident.Set.empty
   | Lapply{ap_func = fn; ap_args = args} ->
       free_variables_list (free_variables fn) args
   | Lfunction lfun ->
@@ -2224,7 +2227,7 @@ let sort_vars_of_primitive = function
       Layout_ident.Set.empty
 
 let rec free_sort_vars = function
-  | Lvar _ | Lmutvar _ -> Layout_ident.Set.empty
+  | Lvar _ | Lmutvar _ | Llaw _ -> Layout_ident.Set.empty
   | Lconst const -> sort_vars_of_structured_constant const
   | Lapply{ap_func = fn; ap_args = args; ap_result_layout = layout}
   | Linstantiate{ap_func = fn; ap_args = args; ap_result_layout = layout} ->
@@ -2588,7 +2591,7 @@ let build_substs update_env ?(freshen_bound_variables = false) s =
                 Keeping the behavior of Lvar case for now. *)
              begin try Ident.Map.find id s with Not_found -> lam end
         end
-    | Lconst _ as l -> l
+    | (Lconst _ | Llaw _) as l -> l
     | Lapply ap ->
         Lapply{ap with ap_func = subst s l ap.ap_func;
                       ap_args = subst_list s l ap.ap_args}
@@ -2747,7 +2750,8 @@ let shallow_map ~tail ~non_tail:f lam =
   match lam with
   | Lvar _
   | Lmutvar _
-  | Lconst _ -> lam
+  | Lconst _
+  | Llaw _ -> lam
   | Lapply { ap_func = old_func; ap_args = old_args; ap_result_layout;
              ap_region_close; ap_mode; ap_yielding; ap_loc; ap_tailcall;
              ap_inlined; ap_specialised; ap_probe } ->
@@ -4124,7 +4128,7 @@ let may_allocate_in_region lam =
       | lam -> loop_region lam
     ) ~non_tail:(fun lam -> loop_region lam) lam
   and loop = function
-    | Lvar _ | Lmutvar _ | Lconst _ -> ()
+    | Lvar _ | Lmutvar _ | Lconst _ | Llaw _ -> ()
 
     | Lfunction {mode=Alloc_heap} | Lkindtemplate {ktmpl_body={mode=Alloc_heap}}
     | Ltemplate {mode=Alloc_heap} -> ()

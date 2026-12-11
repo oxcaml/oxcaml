@@ -804,7 +804,7 @@ let rec choice ctx t =
     | Lexclave lam ->
         let+ lam = choice ctx ~tail ~region_depth:(region_depth - 1) lam in
         Lexclave lam
-    | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
+    | Llaw _ | Lkindtemplate _ | Lkindinstantiate _ | Ltemplate _
     | Linstantiate _ ->
       fatal_error_invalid_constructor t
 
