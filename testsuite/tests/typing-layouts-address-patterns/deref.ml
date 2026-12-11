@@ -84,7 +84,7 @@ Line 1, characters 8-18:
 1 | let top (deref_ a) = a
             ^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* ...including in unboxed products at the top level *)
@@ -94,7 +94,7 @@ Line 1, characters 25-33:
 1 | let top_unboxed_tuple (#(deref_ a, _) : #(int * int)) = a
                              ^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let top_unboxed_record (#{ x = deref_ a; _ } : ur) = a
@@ -103,7 +103,7 @@ Line 1, characters 31-39:
 1 | let top_unboxed_record (#{ x = deref_ a; _ } : ur) = a
                                    ^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let top_unboxed_record_attr ({ f = deref_ a } : u_record) = a
@@ -112,7 +112,7 @@ Line 1, characters 35-43:
 1 | let top_unboxed_record_attr ({ f = deref_ a } : u_record) = a
                                        ^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* Constructors, lazy and arrays don't have positions for their arguments *)
@@ -122,7 +122,7 @@ Line 1, characters 24-34:
 1 | let constr (addr_ (Some (deref_ a))) = a
                             ^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let variant (`A (deref_ a), _) = a
@@ -131,7 +131,7 @@ Line 1, characters 16-26:
 1 | let variant (`A (deref_ a), _) = a
                     ^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let lazy_ (lazy (deref_ a), _) = a
@@ -140,7 +140,7 @@ Line 1, characters 16-26:
 1 | let lazy_ (lazy (deref_ a), _) = a
                     ^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let array (addr_ [| deref_ a |]) = a
@@ -149,7 +149,7 @@ Line 1, characters 20-28:
 1 | let array (addr_ [| deref_ a |]) = a
                         ^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* Neither do unboxed constructors. *)
@@ -161,7 +161,7 @@ Line 2, characters 27-37:
 2 | let unboxed_constr_attr (U (deref_ a), _) = a
                                ^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 type mut_or_null = { mutable mon : string or_null }
@@ -172,7 +172,7 @@ Line 2, characters 25-35:
 2 | let or_null { mon = This (deref_ a) } = a
                              ^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* Or-patterns don't propagate the position... *)
@@ -182,7 +182,7 @@ Line 1, characters 10-18:
 1 | let or_ ((deref_ a | deref_ a), _) = a
               ^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* ...but are fine around the container *)
@@ -1115,7 +1115,7 @@ Line 1, characters 14-29:
 1 | let top_alias (x as deref_ a) = #(x, a)
                   ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let top_unboxed_tuple_alias (#((_ as deref_ a), _) : #(int * int)) = a
@@ -1124,7 +1124,7 @@ Line 1, characters 31-46:
 1 | let top_unboxed_tuple_alias (#((_ as deref_ a), _) : #(int * int)) = a
                                    ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let top_unboxed_record_alias (#{ x = (_ as deref_ a); _ } : ur) = a
@@ -1133,7 +1133,7 @@ Line 1, characters 37-52:
 1 | let top_unboxed_record_alias (#{ x = (_ as deref_ a); _ } : ur) = a
                                          ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let top_unboxed_record_attr_alias ({ f = (_ as deref_ a) } : u_record) = a
@@ -1142,7 +1142,7 @@ Line 1, characters 41-56:
 1 | let top_unboxed_record_attr_alias ({ f = (_ as deref_ a) } : u_record) = a
                                              ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* ...nor below constructors, lazy, arrays and unboxed constructors *)
@@ -1152,7 +1152,7 @@ Line 1, characters 30-45:
 1 | let constr_alias (addr_ (Some (_ as deref_ a))) = a
                                   ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let variant_alias (`A (_ as deref_ a), _) = a
@@ -1161,7 +1161,7 @@ Line 1, characters 22-37:
 1 | let variant_alias (`A (_ as deref_ a), _) = a
                           ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let lazy_alias (lazy (_ as deref_ a), _) = a
@@ -1170,7 +1170,7 @@ Line 1, characters 21-36:
 1 | let lazy_alias (lazy (_ as deref_ a), _) = a
                          ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let array_alias (addr_ [| (_ as deref_ a) |]) = a
@@ -1179,7 +1179,7 @@ Line 1, characters 26-41:
 1 | let array_alias (addr_ [| (_ as deref_ a) |]) = a
                               ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let unboxed_constr_attr_alias (U (_ as deref_ a), _) = a
@@ -1188,7 +1188,7 @@ Line 1, characters 33-48:
 1 | let unboxed_constr_attr_alias (U (_ as deref_ a), _) = a
                                      ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 let or_null_alias ({ mon = This (_ as deref_ a) } : mut_or_null) = a
@@ -1197,7 +1197,7 @@ Line 1, characters 32-47:
 1 | let or_null_alias ({ mon = This (_ as deref_ a) } : mut_or_null) = a
                                     ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* Or-patterns don't propagate the position... *)
@@ -1207,7 +1207,7 @@ Line 1, characters 15-30:
 1 | let or_alias (((0 as deref_ a) | (_ as deref_ a)), _) = a
                    ^^^^^^^^^^^^^^^
 Error: Dereference patterns must match a value stored in a record,
-       a tuple or at an address.
+       a tuple, a slice or at an address.
 |}]
 
 (* ...but are fine inside [P] *)
