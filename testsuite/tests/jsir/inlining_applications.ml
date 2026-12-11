@@ -12,7 +12,8 @@
    ocamlopt_flags = "-O3 -link-jsir";
    jsir-wasm;
  }{
-   ocamlopt_flags = "-O3 -inline 2000 -flambda2-inline-max-depth 5";
+   ocamlopt_flags = "-O3 -inline 2000 -flambda2-inline-max-depth 5 \
+     -flambda2-reaper";
    jsir-wasm;
  }
 *)
@@ -221,7 +222,30 @@ let () =
     (t' ()) ((u' ()) ()) ((opaque v') 4 5 6)
     ((v' 1) 2 3)
 
-(* Void parameters are erased in JSIR, reducing code arity. *)
+(* Void parameters are erased in JSIR, reducing code arity, possibly to 0. *)
+
+(* Arity-0 closures (all parameters void), alone and in a multi-function set. *)
+let[@inline always] make k =
+  let[@inline never] f (_ : unit#) = k + 1 in
+  let rec g (_ : unit#) (_ : unit#) = h 1 #()
+  and h x (_ : unit#) = if x > 10 then x + k else i #() (x * 2)
+  and i (_ : unit#) x = h (x + 1) #()
+  and j (_ : unit#) : unit# =
+    print_string "j ";
+    #()
+  in
+  f, g, h, i, j
+
+let () =
+  let f, g, h, i, j = make 100 in
+  let f', g', h', i', j' = make (opaque 200) in
+  let #() = j #() in
+  let #() = (opaque j') #() in
+  Printf.printf "void: %d %d %d %d %d %d %d %d\n" (f #()) (g #() #()) (h 1 #())
+    (i #() 1) (f' #())
+    ((opaque g') #() #())
+    ((opaque h') 1 #())
+    ((opaque i') #() 1)
 
 (* Partial applications mixing void and non-void parameters. *)
 let[@inline always] make3 k =
