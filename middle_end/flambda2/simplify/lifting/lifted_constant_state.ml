@@ -85,122 +85,77 @@ let all_defined_symbols t =
 
 module SCC = struct
   module CIS = Code_id_or_symbol
-  module SCC_lifted_constants = Strongly_connected_components.Make (CIS)
+  module SCCI = Strongly_connected_components.Make (Numbers.Int)
 
   let build_dep_graph t =
-    fold t ~init:(CIS.Lmap.empty, CIS.Map.empty)
-      ~f:(fun (dep_graph, code_id_or_symbol_to_const) lifted_constant ->
-        ListLabels.fold_left (LC.definitions lifted_constant)
-          ~init:(dep_graph, code_id_or_symbol_to_const)
-          ~f:(fun (dep_graph, code_id_or_symbol_to_const) definition ->
-            let module D = LC.Definition in
-            let free_names =
-              let free_names = D.free_names definition in
-              match D.descr definition with
-              | Code _ | Block_like _ -> free_names
-              | Set_of_closures { closure_symbols_with_types; _ } ->
-                (* To avoid existing sets of closures (with or without
-                   associated code) being pulled apart, we add a dependency from
-                   each of the closure symbols (in the current set) to all of
-                   the others (in the current set). *)
-                ListLabels.fold_left
-                  (Function_slot.Lmap.data closure_symbols_with_types)
-                  ~init:free_names ~f:(fun free_names (symbol, _) ->
-                    Name_occurrences.add_symbol free_names symbol
-                      Name_mode.normal)
-            in
-            let free_syms = Name_occurrences.symbols free_names in
-            let free_code_ids =
-              free_names
-              |> Name_occurrences.code_ids_and_newer_version_of_code_ids
-            in
-            let deps =
-              CIS.Set.union
-                (CIS.set_of_symbol_set free_syms)
-                (CIS.set_of_code_id_set free_code_ids)
-            in
-            let being_defined =
-              D.bound_static definition
-              |> Bound_static.everything_being_defined_as_list
-            in
-            List.fold_left
-              (fun (dep_graph, code_id_or_symbol_to_const) being_defined ->
-                let dep_graph = CIS.Lmap.add being_defined deps dep_graph in
-                let code_id_or_symbol_to_const =
-                  CIS.Map.add being_defined
-                    (Lifted_constant.create_definition definition)
-                    code_id_or_symbol_to_const
-                in
-                dep_graph, code_id_or_symbol_to_const)
-              (dep_graph, code_id_or_symbol_to_const)
-              being_defined))
-
-  let remove_values_not_in_domain (m : CIS.Set.t CIS.Lmap.t) =
-    let domain =
-      CIS.Lmap.fold
-        (fun value _ domain -> CIS.Set.add value domain)
-        m CIS.Set.empty
+    (* Use definitions (identified by their position in the list) rather than
+       [Code_id_or_symbol]s ensures that sets of closures can't be pulled
+       apart. *)
+    let module D = LC.Definition in
+    let _, definitions, code_id_or_symbol_to_index =
+      fold t ~init:(0, [], CIS.Map.empty)
+        ~f:(fun
+            (index, definitions, code_id_or_symbol_to_index) lifted_constant ->
+          ListLabels.fold_left (LC.definitions lifted_constant)
+            ~init:(index, definitions, code_id_or_symbol_to_index)
+            ~f:(fun
+                (index, definitions, code_id_or_symbol_to_index) definition ->
+              let being_defined =
+                D.bound_static definition
+                |> Bound_static.everything_being_defined_as_list
+              in
+              let code_id_or_symbol_to_index =
+                ListLabels.fold_left being_defined
+                  ~init:code_id_or_symbol_to_index
+                  ~f:(fun code_id_or_symbol_to_index code_id_or_symbol ->
+                    CIS.Map.add code_id_or_symbol index
+                      code_id_or_symbol_to_index)
+              in
+              let definitions = definition :: definitions in
+              index + 1, definitions, code_id_or_symbol_to_index))
     in
-    CIS.Lmap.map
-      (fun values ->
-        (* CR lmaurer: This should use a map/set intersection function, which
-           should be easy to define with the Patricia tree refactor *)
-        CIS.Set.filter (fun value -> CIS.Set.mem value domain) values)
-      m
+    let definitions = definitions |> List.rev |> Iarray.of_list in
+    let dep_graph =
+      let add_dep code_id_or_symbol deps =
+        match
+          CIS.Map.find_or_null code_id_or_symbol code_id_or_symbol_to_index
+        with
+        | Null -> deps
+        | This dep -> Numbers.Int.Set.add dep deps
+      in
+      let dep_graph = ref [] in
+      for i = 0 to Iarray.length definitions - 1 do
+        let free_names = D.free_names (Iarray.get definitions i) in
+        let deps =
+          Numbers.Int.Set.empty
+          |> Symbol.Set.fold
+               (fun symbol deps -> add_dep (CIS.create_symbol symbol) deps)
+               (Name_occurrences.symbols free_names)
+          |> Code_id.Set.fold
+               (fun code_id deps -> add_dep (CIS.create_code_id code_id) deps)
+               (Name_occurrences.code_ids_and_newer_version_of_code_ids
+                  free_names)
+        in
+        dep_graph := (i, deps) :: !dep_graph
+      done;
+      !dep_graph
+    in
+    dep_graph, definitions
 
   (* This function sorts the lifted constants by order of dependencies,
      returning a list with the innermost lifted constants to place first. *)
   let sort t =
-    (* The various lifted constants may exhibit recursion between themselves
-       (specifically between closures and/or code). We use SCC to obtain a
-       topological sort of groups that must be coalesced into single
-       code-and-set-of-closures definitions. *)
-    let lifted_constants_dep_graph, code_id_or_symbol_to_const =
-      build_dep_graph t
-    in
-    let lifted_constants_dep_graph =
-      (* This graph has vertices for all code ids and symbols that appear free
-         in the definitions, including pre-existing ones. However, any such
-         "external vertex" is a leaf, and in fact it won't even appear as a key
-         in the map representation of the graph. However, [SCC_lifted_constants]
-         assumes that all vertices appear as keys. Fortunately, we're only
-         concerned with the interdependencies between code ids and symbols being
-         defined here, so we can just filter out external dependencies from the
-         graph. *)
-      remove_values_not_in_domain lifted_constants_dep_graph
-    in
+    let dep_graph, definitions = build_dep_graph t in
     let innermost_first =
-      CIS.Lmap.bindings lifted_constants_dep_graph
-      |> SCC_lifted_constants
-         .stable_connected_components_sorted_from_roots_to_leaf |> Array.to_list
-      |> ListLabels.map ~f:(fun (group : SCC_lifted_constants.component) ->
-          let code_id_or_symbols =
+      dep_graph |> SCCI.stable_connected_components_sorted_from_roots_to_leaf
+      |> ArrayLabels.map ~f:(fun (group : SCCI.component) ->
+          let indices =
             match group with
-            | No_loop code_id_or_symbol -> [code_id_or_symbol]
-            | Has_loop code_id_or_symbols -> code_id_or_symbols
+            | No_loop index -> [index]
+            | Has_loop indices -> indices
           in
-          let _, lifted_constants =
-            ListLabels.fold_left code_id_or_symbols ~init:(CIS.Set.empty, [])
-              ~f:(fun ((already_seen, definitions) as acc) code_id_or_symbol ->
-                if CIS.Set.mem code_id_or_symbol already_seen
-                then acc
-                else
-                  let lifted_constant =
-                    CIS.Map.find code_id_or_symbol code_id_or_symbol_to_const
-                  in
-                  let already_seen =
-                    (* We may encounter the same defining expression more than
-                       once, in the case of sets of closures, which may bind
-                       more than one symbol. We must avoid duplicates in the
-                       resulting [LC.t]. *)
-                    let bound_static = LC.bound_static lifted_constant in
-                    CIS.Set.union
-                      (Bound_static.everything_being_defined bound_static)
-                      already_seen
-                  in
-                  already_seen, lifted_constant :: definitions)
-          in
-          LC.concat lifted_constants)
+          LC.create_from_definitions
+            (List.rev_map (fun index -> Iarray.get definitions index) indices))
     in
     innermost_first
 end
@@ -305,7 +260,7 @@ module Sorted = struct
        stable, if we want to have in the output constants ordered in the same
        order they were created, we neeed to rev the list here. *)
     let st = of_list (List.rev (LC.Set.elements set)) in
-    SCC.sort st
+    SCC.sort st |> Array.to_list
 
   let pop_lifted_constants_to_place t ~bound_names =
     Profile.record_call ~accumulate:true "lifted-constants-pop" (fun () ->
@@ -323,6 +278,6 @@ end
 let sort ~find_code_metadata ~used_value_slots t =
   Profile.record_call ~accumulate:true "lifted-constants-sort" (fun () ->
       let l = SCC.sort t in
-      List.fold_left
+      Array.fold_left
         (Sorted.add ~find_code_metadata ~used_value_slots)
         Sorted.empty l)
