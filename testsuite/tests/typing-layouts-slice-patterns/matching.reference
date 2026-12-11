@@ -1,0 +1,37 @@
+int: empty | 1 | other | 1 2 3 | other
+string: empty | b | other | b c d | other
+float64: empty | 1. | other | 1. 2. 3. | other
+float32: empty | 1. | other | 1. 2. 3. | other
+bits8: empty | 1 | other | 1 2 3 | other
+bits16: empty | 1 | other | 1 2 3 | other
+bits32: empty | 1 | other | 1 2 3 | other
+bits64: empty | 1 | other | 1 2 3 | other
+word: empty | 1 | other | 1 2 3 | other
+untagged_immediate: empty | 1 | other | 1 2 3 | other
+scannable_product: empty | #(1, b) | other | #(1, b) #(2, c) #(3, d) | other
+nested_scannable_product: empty | #(1, #(b, 6)) | other | #(1, #(b, 6)) #(2, #(c, 7)) #(3, #(d, 8)) | other
+ignorable_product: empty | #(1., 6) | other | #(1., 6) #(2., 7) #(3., 8) | other
+ignorable_product_with_int: empty | #(1, 6) | other | #(1, 6) #(2, 7) #(3, 8) | other
+int_imm: empty | 1 | other | 1 2 3 | other
+float64_imm: empty | 1. | other | 1. 2. 3. | other
+0
+1
+2
+3
+4
+other
+starts with 0
+ends with 0
+three
+just 0
+other
+1
+2
+other
+1, empty
+empty, 2
+other
+1
+0 1 20 3 4 
+#(0, a) #(1, b) #(2, x) #(3, d) #(4, e) 
+empty

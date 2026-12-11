@@ -93,6 +93,31 @@ type mixed = { mutable m : #(string * float#); }
 val mixed : mixed -> #(string * float#) Stdlib_stable.Slice.t = <fun>
 |}]
 
+(* Slices of mixed products can't be matched *)
+let bad (s : #(string * float#) slice) = match s with [&| |] -> () | _ -> ()
+[%%expect{|
+Line 1, characters 54-60:
+1 | let bad (s : #(string * float#) slice) = match s with [&| |] -> () | _ -> ()
+                                                          ^^^^^^
+Error: An unboxed product array or slice element must be formed from all
+       external types (which are ignored by the gc) or all gc-scannable types.
+       But this operation is performed for an array or slice whose
+       element type is #(string * float#), which is an unboxed product
+       that is not external and contains a type with the non-scannable
+       layout float64.
+       Hint: if the array contents should not be scanned, annotating
+       contained abstract types as [mod external] may resolve this error.
+|}]
+
+(* As for arrays, void elements aren't supported yet *)
+let bad (s : unit# slice) = match s with [&| _ |] -> () | _ -> ()
+[%%expect{|
+Line 1, characters 41-49:
+1 | let bad (s : unit# slice) = match s with [&| _ |] -> () | _ -> ()
+                                             ^^^^^^^^
+Error: Types whose layout contains [void] are not yet supported in arrays.
+|}]
+
 (*********)
 (* Modes *)
 
