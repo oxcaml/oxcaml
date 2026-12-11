@@ -672,11 +672,31 @@ let rewrite_fixed_arity_continuation uacc cont ~use_id arity ~around =
     rewrite_fixed_arity_continuation0 uacc (Continuation cont) ~use_id arity
   with
   | Invalid { message } ->
-    (* Continuation calls are not counted as operations for cost benefit in the
-       uacc *)
-    (* CR gbury: add a case to [Flambda.Invalid.t] for invalid extra args after
-       unboxing ? *)
-    RE.create_invalid (Message message)
+    (* Careful: "Invalid" here means that the return continuation of the apply
+       is invalid, not that the apply itself is invalid (it could raise).
+
+       Explicitly produce an invalid rather than rebuilding a "never returns"
+       apply so that we get a proper runtime error in case something goes
+       wrong. *)
+    let cont = Continuation.create () in
+    let params =
+      List.map
+        (fun kind ->
+          let param_var =
+            Variable.create "dead" (Flambda_kind.With_subkind.kind kind)
+          in
+          let param_var_duid = Flambda_debug_uid.none in
+          BP.create param_var kind param_var_duid)
+        (Flambda_arity.unarized_components arity)
+      |> Bound_parameters.create
+    in
+    let handler =
+      RE.Continuation_handler.create params
+        ~handler:(RE.create_invalid (Message message))
+        ~is_exn_handler:false
+    in
+    let body = around uacc cont in
+    bind_let_cont uacc body { cont; handler }
   | This_continuation cont -> around uacc cont
   | Apply_cont _ -> assert false
   | New_wrapper new_let_cont ->
