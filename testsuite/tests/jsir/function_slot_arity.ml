@@ -27,6 +27,8 @@ let products_2 = products_1 #3.
 
 let products_3 = (Sys.opaque_identity products_2) #(#(), 4)
 
+let[@inline never] only_void #() = 5
+
 let[@inline never] add3 a b c = a + b + c
 
 let[@inline never] apply f x = f x
@@ -67,6 +69,7 @@ let run () =
     (products #(1, 2.) #3. #(#(), 4) 5)
     (products_3 5)
     (products_inlined #3. #(#(), 4) 5);
+  Printf.printf "only_void: %d\n" (only_void #());
   Printf.printf "add3: %d %d %d\n"
     (apply (add3 1 2) 3)
     (apply (apply (add3 1) 2) 3)
