@@ -257,7 +257,8 @@ let simplify_direct_full_application ~simplify_expr ~rebuild_expr dacc apply
           ~rebuild_expr ~apply ~function_type ~return_arity:result_arity
       in
       let unrolling_depth =
-        Simplify_rec_info_expr.known_remaining_unrolling_depth dacc
+        Simplify_rec_info_expr.known_remaining_unrolling_depth
+          (DA.typing_env dacc)
           (Call_site_inlining_decision.get_rec_info dacc ~function_type)
       in
       if
@@ -1304,12 +1305,12 @@ let simplify_apply_shared dacc apply : _ simplify_apply_shared_result =
     | None -> None, None
     | Some callee ->
       let callee_ty, simplified_callee =
-        S.simplify_simple dacc callee ~min_name_mode:NM.normal
+        S.simplify_simple (DA.typing_env dacc) callee ~min_name_mode:NM.normal
       in
       Some callee_ty, Some simplified_callee
   in
   let { S.simples = args; simple_tys = arg_types } =
-    S.simplify_simples dacc (Apply.args apply)
+    S.simplify_simples (DA.typing_env dacc) (Apply.args apply)
   in
   let kind_mismatch = ref false in
   List.iter2
@@ -1479,7 +1480,7 @@ let simplify_effect_op dacc apply (op : Call_kind.Effect.t) ~down_to_up =
     let module E = Call_kind.Effect in
     let[@inline] simplify_simple simple =
       let _ty, simple =
-        S.simplify_simple dacc simple ~min_name_mode:NM.normal
+        S.simplify_simple (DA.typing_env dacc) simple ~min_name_mode:NM.normal
       in
       simple
     in

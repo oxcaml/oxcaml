@@ -98,13 +98,14 @@ let arg_kind_mismatch prim arg_tys_with_expected_kinds =
   !found_mismatch
 
 let simplify_primitive dacc (prim : P.t) dbg ~result_var =
+  let tenv = DA.typing_env dacc in
   let min_name_mode = Bound_var.name_mode result_var in
   match prim with
   | Nullary prim' ->
     Simplify_nullary_primitive.simplify_nullary_primitive dacc prim prim' dbg
       ~result_var
   | Unary (unary_prim, orig_arg) -> (
-    let arg_ty, arg = S.simplify_simple dacc orig_arg ~min_name_mode in
+    let arg_ty, arg = S.simplify_simple tenv orig_arg ~min_name_mode in
     let arg_kind = P.arg_kind_of_unary_primitive unary_prim in
     if arg_kind_mismatch prim [arg_ty, arg_kind]
     then SPR.create_invalid dacc
@@ -118,8 +119,8 @@ let simplify_primitive dacc (prim : P.t) dbg ~result_var =
         Simplify_unary_primitive.simplify_unary_primitive dacc original_prim
           unary_prim ~arg ~arg_ty dbg ~result_var)
   | Binary (binary_prim, orig_arg1, orig_arg2) -> (
-    let arg1_ty, arg1 = S.simplify_simple dacc orig_arg1 ~min_name_mode in
-    let arg2_ty, arg2 = S.simplify_simple dacc orig_arg2 ~min_name_mode in
+    let arg1_ty, arg1 = S.simplify_simple tenv orig_arg1 ~min_name_mode in
+    let arg2_ty, arg2 = S.simplify_simple tenv orig_arg2 ~min_name_mode in
     let arg1_kind, arg2_kind = P.args_kind_of_binary_primitive binary_prim in
     if arg_kind_mismatch prim [arg1_ty, arg1_kind; arg2_ty, arg2_kind]
     then SPR.create_invalid dacc
@@ -135,9 +136,9 @@ let simplify_primitive dacc (prim : P.t) dbg ~result_var =
         Simplify_binary_primitive.simplify_binary_primitive dacc original_prim
           binary_prim ~arg1 ~arg1_ty ~arg2 ~arg2_ty dbg ~result_var)
   | Ternary (ternary_prim, orig_arg1, orig_arg2, orig_arg3) -> (
-    let arg1_ty, arg1 = S.simplify_simple dacc orig_arg1 ~min_name_mode in
-    let arg2_ty, arg2 = S.simplify_simple dacc orig_arg2 ~min_name_mode in
-    let arg3_ty, arg3 = S.simplify_simple dacc orig_arg3 ~min_name_mode in
+    let arg1_ty, arg1 = S.simplify_simple tenv orig_arg1 ~min_name_mode in
+    let arg2_ty, arg2 = S.simplify_simple tenv orig_arg2 ~min_name_mode in
+    let arg3_ty, arg3 = S.simplify_simple tenv orig_arg3 ~min_name_mode in
     let arg1_kind, arg2_kind, arg3_kind =
       P.args_kind_of_ternary_primitive ternary_prim
     in
@@ -159,10 +160,10 @@ let simplify_primitive dacc (prim : P.t) dbg ~result_var =
           ~result_var)
   | Quaternary (quaternary_prim, orig_arg1, orig_arg2, orig_arg3, orig_arg4)
     -> (
-    let arg1_ty, arg1 = S.simplify_simple dacc orig_arg1 ~min_name_mode in
-    let arg2_ty, arg2 = S.simplify_simple dacc orig_arg2 ~min_name_mode in
-    let arg3_ty, arg3 = S.simplify_simple dacc orig_arg3 ~min_name_mode in
-    let arg4_ty, arg4 = S.simplify_simple dacc orig_arg4 ~min_name_mode in
+    let arg1_ty, arg1 = S.simplify_simple tenv orig_arg1 ~min_name_mode in
+    let arg2_ty, arg2 = S.simplify_simple tenv orig_arg2 ~min_name_mode in
+    let arg3_ty, arg3 = S.simplify_simple tenv orig_arg3 ~min_name_mode in
+    let arg4_ty, arg4 = S.simplify_simple tenv orig_arg4 ~min_name_mode in
     let arg1_kind, arg2_kind, arg3_kind, arg4_kind =
       P.args_kind_of_quaternary_primitive quaternary_prim
     in
@@ -190,7 +191,7 @@ let simplify_primitive dacc (prim : P.t) dbg ~result_var =
   | Variadic (variadic_prim, orig_args) -> (
     let args_with_tys =
       ListLabels.fold_right orig_args ~init:[] ~f:(fun arg args_rev ->
-          let arg_ty, arg = S.simplify_simple dacc arg ~min_name_mode in
+          let arg_ty, arg = S.simplify_simple tenv arg ~min_name_mode in
           (arg, arg_ty) :: args_rev)
     in
     let arg_tys = List.map snd args_with_tys in

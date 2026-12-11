@@ -14,4 +14,4 @@
 (*                                                                        *)
 (**************************************************************************)
 
-val simplify_coercion : Downwards_acc.t -> Coercion.t -> Coercion.t
+val simplify_coercion : Typing_env.t -> Coercion.t -> Coercion.t
