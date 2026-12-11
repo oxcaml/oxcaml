@@ -120,17 +120,13 @@ let simples ~env ~res simples =
       var :: vars, res)
     simples ([], res)
 
-let with_void_placeholders arity l ~placeholder =
-  List.concat_map
-    (function [] -> [placeholder ()] | _ :: _ as components -> components)
-    (Flambda_arity.group_by_parameter arity l)
-
 let args_with_void_placeholders ~res arity args =
   (* The placeholders of a call share one unit variable, which is only bound if
      there is a placeholder. *)
   let unit = lazy (Jsir.Var.fresh ()) in
   let args =
-    with_void_placeholders arity args ~placeholder:(fun () -> Lazy.force unit)
+    To_jsir_target.with_void_placeholders arity args ~placeholder:(fun () ->
+        Lazy.force unit)
   in
   let res =
     if Lazy.is_val unit
@@ -206,8 +202,8 @@ let closure_hint code_metadata : Optimization_hint.closure_hint option =
   let params_arity = Code_metadata.params_arity code_metadata in
   let param_reprs =
     Option.map
-      (with_void_placeholders params_arity ~placeholder:(fun () ->
-           (Int : Optimization_hint.repr)))
+      (To_jsir_target.with_void_placeholders params_arity
+         ~placeholder:(fun () -> (Int : Optimization_hint.repr)))
       (reprs_of_arity params_arity)
   in
   match

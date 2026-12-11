@@ -36,3 +36,9 @@ val set_num_bits : unit -> unit
 (** A name passed to a runtime primitive. JSOO/WASMOO expects a [NativeString]
     for JavaScript and a [String] for WebAssembly. *)
 val name_constant : string -> Jsir.constant
+
+(** [with_void_placeholders arity l ~placeholder] takes one element per unarized
+    component of [arity], and adds a placeholder for each parameter of [arity]
+    that has no component. *)
+val with_void_placeholders :
+  [`Complex] Flambda_arity.t -> 'a list -> placeholder:(unit -> 'a) -> 'a list

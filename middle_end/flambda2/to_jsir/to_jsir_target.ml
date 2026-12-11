@@ -46,3 +46,8 @@ let name_constant name : Jsir.constant =
   match Clflags.jsir_target_exn () with
   | Js -> NativeString (Jsir.Native_string.of_string name)
   | Wasm -> String name
+
+let with_void_placeholders arity l ~placeholder =
+  List.concat_map
+    (function [] -> [placeholder ()] | _ :: _ as components -> components)
+    (Flambda_arity.group_by_parameter arity l)

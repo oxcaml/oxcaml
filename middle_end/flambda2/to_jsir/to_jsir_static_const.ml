@@ -322,7 +322,7 @@ let prepare_code ~env ~res ~code_id code =
       let params =
         List.init (Bound_parameters.cardinal bound_params) (fun _ ->
             Jsir.Var.fresh ())
-        |> To_jsir_shared.with_void_placeholders (Code0.params_arity code)
+        |> To_jsir_target.with_void_placeholders (Code0.params_arity code)
              ~placeholder:Jsir.Var.fresh
       in
       let res, addr = To_jsir_result.reserve_address res in
@@ -413,7 +413,7 @@ let code ~env ~res ~translate_body ~code_id code =
       let params_fvar =
         Bound_parameters.to_list bound_params
         |> List.map (fun param -> Some (Bound_parameter.var param))
-        |> To_jsir_shared.with_void_placeholders (Code0.params_arity code)
+        |> To_jsir_target.with_void_placeholders (Code0.params_arity code)
              ~placeholder:(fun () -> None)
       in
       let env_with_params =
