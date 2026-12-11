@@ -53,7 +53,8 @@
       an environment outside the unit, and compares the result with [sigma(L)].
       It also performs additional checks: the parameter types must (a) be
       generalized, (b) not specialize the originally written types, and (c) only
-      contain named type variables. *)
+      contain named type variables. The module types of the functor parameters
+      must be equivalent to those of [sigma(L)]. *)
 
 open Types
 open Typedtree
@@ -90,6 +91,11 @@ type problem =
         outside : Types.law_declaration;
         inside : Types.law_declaration;
         mismatch : Includecore.law_mismatch
+      }
+  | Different_functor_parameter_outside of
+      { exported : Parsetree.structure;
+        parameter : Ident.t;
+        error : Location.error
       }
 
 type error =
@@ -598,8 +604,8 @@ end = struct
      right paths on the outside.
 
      In [check], besides the above, we additionally perform several checks:
-     [check_generalized], [check_exported], [check_not_specialized], and
-     [check_named] (explained below).*)
+     [check_generalized], [check_exported], [check_functor_params],
+     [check_not_specialized], and [check_named] (explained below).*)
 
   (* Parstree expression for [law_?] from the law fragments. *)
   let law_declaration (printed : Laws_data.law) : Parsetree.law_declaration =
@@ -689,6 +695,42 @@ end = struct
     | None -> Misc.fatal_error "Laws_export.Retype.retype: no exported law"
     | Some (_, env, retyped) ->
       exported, env, retyped, rename_scopes env context
+
+  (* Checks that each functor parameter of the exported expression has the
+     module type of the original parameter. Type checking the application of
+     the functor only ensures that it is a subtype. A module type that has no
+     path from the outside is printed by its name, and this name can mean a
+     more specific module type on the outside. A test would then cover fewer
+     arguments than the law that is written. *)
+  let check_functor_params ld env ~exported context ~subst ~renaming =
+    let included mty1 mty2 =
+      ignore
+        (Includemod.modtypes ~loc:ld.law_loc env ~mark:false
+           ~modes:Includecore.All mty1 mty2
+          : module_coercion)
+    in
+    List.iter
+      (fun (parameter, (original : Typedtree.module_type)) ->
+        let original =
+          original.mty_type |> Subst.modtype Keep subst
+          |> Subst.modtype Keep renaming
+        in
+        let retyped =
+          Env.find_module (Subst.module_path renaming (Pident parameter)) env
+        in
+        match
+          included retyped.md_type original;
+          included original retyped.md_type
+        with
+        | () -> ()
+        | exception (Includemod.Error _ as exn) -> (
+          match Location.error_of_exn exn with
+          | Some (`Ok report) ->
+            error ld env
+              (Different_functor_parameter_outside
+                 { exported; parameter; error = report })
+          | Some `Already_displayed | None -> raise exn))
+      (List.concat_map Context.Scope.params (Context.scopes context))
 
   let check_exported_matches_original env ~exported
       (ld : Typedtree.law_declaration) (retyped : Typedtree.law_declaration)
@@ -826,6 +868,7 @@ end = struct
     let rerooted = Subst.law_declaration subst ld.law_law in
     check_exported ld env context rerooted;
     let exported, env, retyped, renaming = retype ld env context printed in
+    check_functor_params ld env ~exported context ~subst ~renaming;
     let rerooted = Subst.law_declaration renaming rerooted in
     check_not_specialized env ~exported printed retyped;
     check_exported_matches_original env ~exported ld retyped rerooted;
@@ -967,6 +1010,16 @@ let report_error ~loc env { law; problem } =
       pp_exported exported pp_law outside
       (Includecore.report_law_mismatch env ~impl:outside ~intf:inside)
       mismatch
+  | Different_functor_parameter_outside { exported; parameter; error } ->
+    let pp_msg ppf (msg : Location.msg) = Format_doc.pp_doc ppf msg.txt in
+    errorf
+      "%a@,\
+       @[The module type of the functor parameter %a@ is not equivalent to the \
+       original module type:@]@;\
+       <1 2>@[<v>%a@]"
+      pp_exported exported Style.inline_code (Ident.name parameter)
+      (Format_doc.pp_print_list pp_msg)
+      (error.main :: error.sub)
 
 let () =
   Location.register_error_of_exn (function

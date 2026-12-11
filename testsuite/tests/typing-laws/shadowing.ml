@@ -921,6 +921,152 @@ module Local_stdlib :
   end
 |}]
 
+(**************************************)
+(* Module types of functor parameters *)
+
+(* The scope of a law also states the module type of each functor parameter. A
+   module type that has no path from the outside is printed by its name. On the
+   outside, this name can mean a more specific module type, and the functor
+   accepts an argument of that module type too. A test would then cover fewer
+   arguments than the law that is written. The export rejects the law, because
+   the two module types are not equivalent.
+
+   Below, the first [T] leaves [t] abstract, the law states that all values of
+   [X.t] are equal, and the other [T] has [t = unit]. The law is false where it
+   is written, and it would be true for the other [T]. *)
+
+(* The name can mean an item of the instance of an enclosing functor, because
+   the default name of an instance is [I]. *)
+
+module Captured_by_instance = struct
+  include struct
+    module I = struct module type T = sig type t end end
+  end
+  module G (Y : sig end) = struct
+    module type T = sig type t = unit end
+    module F (X : I.T) = struct
+      law_? all_equal (a : X.t) (b : X.t) : a = b
+    end
+  end
+  module I = struct end
+end
+[%%expect{|
+Line 8, characters 6-49:
+8 |       law_? all_equal (a : X.t) (b : X.t) : a = b
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The law "all_equal" cannot be exported for testing.
+       It would be exported as the law:
+         module _(Y:sig  end) =
+           struct
+             module I = (Captured_by_instance.G)(Y)
+             module _(X:I.T) =
+               struct
+                 module I1 = (I.F)(X)
+                 law_? all_equal (a : X.t) (b : X.t) : Stdlib.(=) a b
+               end
+           end
+       The module type of the functor parameter "X"
+       is not equivalent to the original module type:
+         Modules do not match: I/1.T is not included in I/2.T
+|}]
+
+(* The same holds if an [open struct] hides the first [T]. *)
+
+module Captured_by_instance_after_open = struct
+  open struct
+    module I = struct module type T = sig type t end end
+  end
+  module G (Y : sig end) = struct
+    module type T = sig type t = unit end
+    module F (X : I.T) = struct
+      law_? all_equal (a : X.t) (b : X.t) : a = b
+    end
+  end
+end
+[%%expect{|
+Line 8, characters 6-49:
+8 |       law_? all_equal (a : X.t) (b : X.t) : a = b
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The law "all_equal" cannot be exported for testing.
+       It would be exported as the law:
+         module _(Y:sig  end) =
+           struct
+             module I = (Captured_by_instance_after_open.G)(Y)
+             module _(X:I.T) =
+               struct
+                 module I1 = (I.F)(X)
+                 law_? all_equal (a : X.t) (b : X.t) : Stdlib.(=) a b
+               end
+           end
+       The module type of the functor parameter "X"
+       is not equivalent to the original module type:
+         Modules do not match: I/1.T is not included in I/2.T
+|}]
+
+(* The name can mean a module type of the standard library. Here, the other
+   module type restricts [t] to immediate types. *)
+
+module Captured_by_stdlib_module = struct
+  include struct
+    module Sys = struct
+      module Immediate64 = struct module type Immediate = sig type t end end
+    end
+  end
+  module F (X : Sys.Immediate64.Immediate) = struct
+    law_? l (a : X.t) : same a a
+  end
+  module Sys = struct end
+end
+[%%expect{|
+Line 8, characters 4-32:
+8 |     law_? l (a : X.t) : same a a
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Error: The law "l" cannot be exported for testing.
+       It would be exported as the law:
+         module _(X:Sys.Immediate64.Immediate) =
+           struct
+             module I = (Captured_by_stdlib_module.F)(X)
+             law_? l (a : X.t) : same a a
+           end
+       The module type of the functor parameter "X"
+       is not equivalent to the original module type:
+         Modules do not match:
+           Sys.Immediate64.Immediate
+         is not included in
+           Sys.Immediate64.Immediate
+|}]
+
+(* The export accepts the law if the first [T] has a path from the outside. *)
+
+module Not_captured = struct
+  module First = struct module type T = sig type t end end
+  module G (Y : sig end) = struct
+    module type T = sig type t = unit end
+    module F (X : First.T) = struct
+      law_? all_equal (a : X.t) (b : X.t) : a = b
+    end
+  end
+end
+[%%expect{|
+law Not_captured.G.F.all_equal:
+  scope: functor Not_captured.G (Y : sig  end) as I
+  scope: functor I.F (X : Not_captured.First.T) as I1
+  parameters: (a : X.t) (b : X.t)
+  conclusion: Stdlib.(=) a b
+module Not_captured :
+  sig
+    module First : sig module type T = sig type t end end
+    module G :
+      functor (Y : sig end) ->
+        sig
+          module type T = sig type t = unit end
+          module F :
+            functor (X : First.T) ->
+              sig law_? all_equal (a : X.t) (b : X.t) : a = b end
+        end
+  end
+|}]
+
 (***************************)
 (* Names of functor scopes *)
 
