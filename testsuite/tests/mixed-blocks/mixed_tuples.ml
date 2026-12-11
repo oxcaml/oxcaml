@@ -413,7 +413,7 @@ val letop_mixed : int * string * bool = (4, "hi", true)
 
 (* works with recursive construction of recursive data *)
 
-type rec_record = { r : (rec_record * float#) ; i : int }
+type rec_record = { mutable r : (rec_record * float#) ; i : int }
 
 let _ =
   let rec recursive_rec = { r = (recursive_rec, #2.0) ; i = 42 } in
@@ -421,11 +421,8 @@ let _ =
   let fst (x, _) = x in
   assert (recursive_rec == fst recursive_rec.r)
 [%%expect{|
-type rec_record = { r : rec_record * float#; i : int; }
-Line 4, characters 26-64:
-4 |   let rec recursive_rec = { r = (recursive_rec, #2.0) ; i = 42 } in
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+type rec_record = { mutable r : rec_record * float#; i : int; }
+- : unit = ()
 |}]
 
 let _ =
@@ -433,24 +430,18 @@ let _ =
   let fst (x, _) = x in
   assert (recursive_tup == (fst recursive_tup).r)
 [%%expect{|
-Line 2, characters 26-64:
-2 |   let rec recursive_tup = ({ r = recursive_tup ; i = 42 }, #2.0) in
-                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+- : unit = ()
 |}]
 
-type rec_constr = C of (#(rec_constr option * float#) * int)
+type rec_constr = C of { mutable c : (#(rec_constr option * float#) * int) }
 let _ =
-  let rec recursive = C ( #(Some recursive, #4.0), 2 ) in
+  let rec recursive = C { c = ( #(Some recursive, #4.0), 2 ) } in
   (* no layout poly first, so we need to make our own *)
-  let get = function C (#(opt, _), _) -> Option.get opt in
+  let get = function C { c = (#(opt, _), _) } -> Option.get opt in
   assert (recursive == get recursive)
 [%%expect{|
-type rec_constr = C of (#(rec_constr option * float#) * int)
-Line 3, characters 22-54:
-3 |   let rec recursive = C ( #(Some recursive, #4.0), 2 ) in
-                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+type rec_constr = C of { mutable c : #(rec_constr option * float#) * int; }
+- : unit = ()
 |}]
 
 (* Tuple elements must be representable *)
