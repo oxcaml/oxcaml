@@ -76,6 +76,7 @@ type unsupported =
   | Quotations
   | Records
   | Refutation_cases
+  | Safe of Asttypes.why_safe
   | Sequences
   | Source_positions
   | Stack_allocation
@@ -274,6 +275,7 @@ and spectree_desc bound loc desc : spec_expression_desc =
   | Texp_open _ -> unsupported loc Local_opens
   | Texp_probe _ | Texp_probe_is_enabled _ -> unsupported loc Probes
   | Texp_exclave _ -> unsupported loc Exclave
+  | Texp_safe (why, _) -> unsupported loc (Safe why)
   | Texp_src_pos -> unsupported loc Source_positions
   | Texp_overwrite _ | Texp_hole _ -> unsupported loc Overwrite
   | Texp_quote _ | Texp_splice _ -> unsupported loc Quotations
@@ -442,6 +444,8 @@ let describe = function
   | Quotations -> "quotations"
   | Records -> "records"
   | Refutation_cases -> "refutation cases"
+  | Safe Assumed -> "assume_safe_"
+  | Safe Proven -> "proven_safe_"
   | Sequences -> "sequences"
   | Source_positions -> "source positions"
   | Stack_allocation -> "stack_"
