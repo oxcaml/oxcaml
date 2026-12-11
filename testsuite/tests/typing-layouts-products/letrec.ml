@@ -30,50 +30,38 @@ Line 2, characters 12-22:
 Error: This expression has type "t#" but an expression was expected of type "t"
 |}]
 
-type bx = { bx : ubx }
+type bx = { mutable bx : ubx }
 and ubx = #{ ubx : bx }
 [%%expect{|
-type bx = { bx : ubx; }
+type bx = { mutable bx : ubx; }
 and ubx = #{ ubx : bx; }
 |}]
 
 let rec t = #{ ubx = { bx = t } }
 [%%expect{|
-Line 1, characters 12-33:
-1 | let rec t = #{ ubx = { bx = t } }
-                ^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+val t : ubx = #{ubx = {bx = <cycle>}}
 |}]
 
 let rec t = { bx = #{ ubx = t } }
 [%%expect{|
-Line 1, characters 12-33:
-1 | let rec t = { bx = #{ ubx = t } }
-                ^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+val t : bx = {bx = <cycle>}
 |}]
 
-type bx = { bx : bx2# }
+type bx = { mutable bx : bx2# }
 and bx2 = { bx2 : bx }
 [%%expect{|
-type bx = { bx : bx2#; }
+type bx = { mutable bx : bx2#; }
 and bx2 = { bx2 : bx; }
 |}]
 
 let rec t = #{ bx2 = { bx = t } }
 [%%expect{|
-Line 1, characters 12-33:
-1 | let rec t = #{ bx2 = { bx = t } }
-                ^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+val t : bx2# = #{bx2 = {bx = <cycle>}}
 |}]
 
 let rec t = { bx = #{ bx2 = t } }
 [%%expect{|
-Line 1, characters 12-33:
-1 | let rec t = { bx = #{ bx2 = t } }
-                ^^^^^^^^^^^^^^^^^^^^^
-Error: This kind of expression is not allowed as right-hand side of "let rec"
+val t : bx = {bx = <cycle>}
 |}]
 
 (* The cycle-finding algorithm in genprintval does not store non-values in its
