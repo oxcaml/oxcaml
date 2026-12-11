@@ -281,9 +281,14 @@ jobs:
         run: |
           # $SYSDEPS is deliberately unquoted: word-splitting is intended
           # (it is a whitespace-separated list of packages).
-          if ! sudo apt-get install -y $SYSDEPS; then
+          # Recommended packages are not installed, so list every package
+          # that is needed. gdb recommends libc-dbg, which libc6-dbg
+          # provides, and when the archive has a newer glibc than the runner
+          # image, installing libc6-dbg takes an index update and an upgrade
+          # of glibc.
+          if ! sudo apt-get install -y --no-install-recommends $SYSDEPS; then
             sudo apt-get update -y
-            sudo apt-get install -y $SYSDEPS
+            sudo apt-get install -y --no-install-recommends $SYSDEPS
           fi
           if [ "$MATRIX_CC" = 'musl-gcc' ]; then
             # Install musl-compatible kernel headers
