@@ -1950,41 +1950,41 @@ let disambiguate_array_literal ~loc env expected_ty =
   else
     { ty_elt = None; mut = Mutable }
 
-let ty_expected_path_for_scalar_literal_disambiguation env ty_expected =
+let disambiguate_scalar_literal ~loc ~name env ty_expected
+      ~constant_of_ty_expected_path =
   if not
      (Language_extension.is_enabled Type_directed_scalar_literal_disambiguation)
   then None
   else
     let ty_expected = expand_head env (protect_expansion env ty_expected) in
-    match get_desc ty_expected with
-    | Tconstr (path, _, _) -> Some path
-    | _ -> None
+    let disambiguated_constant =
+      match get_desc ty_expected with
+      | Tconstr (path, _, _) -> constant_of_ty_expected_path path
+      | _ -> None
+    in
+    if Option.is_some disambiguated_constant
+    then check_disambiguation_principality ~loc ~name ty_expected;
+    disambiguated_constant
 
 let disambiguate_integer_literal ~loc env ty_expected i =
-  Option.bind
-    (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
-    int_literal_type_of_path
-  |> Option.map
-       (fun literal_type ->
-          check_disambiguation_principality ~loc ~name:"integer literal"
-            ty_expected;
+  disambiguate_scalar_literal ~loc ~name:"integer literal" env ty_expected
+    ~constant_of_ty_expected_path:(fun path ->
+      int_literal_type_of_path path
+      |> Option.map (fun literal_type ->
           constant_result_or_raise env loc
-            (int_constant_of_string literal_type i))
+            (int_constant_of_string literal_type i)))
 
 let disambiguate_char_literal ~loc env ty_expected c =
   if not (Language_extension.is_enabled Small_numbers)
   then None
   else
-    Option.bind
-      (ty_expected_path_for_scalar_literal_disambiguation env ty_expected)
-      (fun path ->
-         if Path.same path Predef.path_uint8_u then begin
-           check_disambiguation_principality ~loc ~name:"char literal"
-             ty_expected;
-           Some (Const_untagged_uint8
-                   (Numbers.Uint8.to_int8_wrapping
-                      (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
-         end else None)
+    disambiguate_scalar_literal ~loc ~name:"char literal" env ty_expected
+      ~constant_of_ty_expected_path:(fun path ->
+         if Path.same path Predef.path_uint8_u
+         then Some (Const_untagged_uint8
+                      (Numbers.Uint8.to_int8_wrapping
+                         (Numbers.Uint8.of_nonnegative_int_exn (Char.code c))))
+         else None)
 
 let disambiguated_constant_or_raise env loc cst ~ty_expected =
   let disambiguated =
