@@ -198,7 +198,7 @@ type summary =
   | Env_type of summary * Ident.t * type_declaration
   | Env_extension of summary * Ident.t * extension_constructor
   | Env_module of summary * Ident.t * module_presence * module_declaration *
-      Mode.With_regionality.l * locks
+      Mode.With_regionality.l
   | Env_modtype of summary * Ident.t * modtype_declaration
   | Env_class of summary * Ident.t * class_declaration
   | Env_cltype of summary * Ident.t * class_type_declaration
@@ -216,7 +216,7 @@ let map_summary f = function
   | Env_value (s, id, d, m) -> Env_value (f s, id, d, m)
   | Env_type (s, id, d) -> Env_type (f s, id, d)
   | Env_extension (s, id, d) -> Env_extension (f s, id, d)
-  | Env_module (s, id, p, d, m, l) -> Env_module (f s, id, p, d, m, l)
+  | Env_module (s, id, p, d, m) -> Env_module (f s, id, p, d, m)
   | Env_modtype (s, id, d) -> Env_modtype (f s, id, d)
   | Env_class (s, id, d) -> Env_class (f s, id, d)
   | Env_cltype (s, id, d) -> Env_cltype (f s, id, d)
@@ -704,7 +704,8 @@ and components_maker = {
   cm_path: Path.t;
   cm_addr: address_lazy;
   cm_mty: Subst.Lazy.module_type;
-  cm_mode : Mode.With_regionality.l;
+  cm_mode : Mode.With_regionality.l option;
+      (** [None] for an absent alias, which has no mode of its own. *)
   cm_shape: Shape.t;
 }
 
@@ -776,17 +777,12 @@ and module_data =
   { mda_declaration : Subst.Lazy.module_declaration;
     mda_components : module_components;
     mda_address : address_lazy;
-    mda_mode : Mode.With_regionality.l;
+    mda_mode : Mode.With_regionality.l option;
+      (** [None] for an absent alias, which has no mode of its own. *)
     mda_shape: Shape.t; }
 
-and module_alias_locks = locks
-  (** If the module is an alias for another module, this is the list of locks
-      from the original module to this module. This is accumulative: write
-      [module B = A;; module C = B;;], then [C] will record all locks from [A]
-      to [C]. Empty if not an alias. *)
-
 and module_entry =
-  | Mod_local of module_data * module_alias_locks
+  | Mod_local of module_data
   | Mod_persistent
   | Mod_unbound of module_unbound_reason
 
@@ -1036,7 +1032,7 @@ let diff env1 env2 =
 (* Functions for use in "wrap" parameters in IdTbl *)
 let wrap_identity x = x
 let wrap_value vda = Val_bound vda
-let wrap_module mda = Mod_local (mda, locks_empty)
+let wrap_module mda = Mod_local mda
 
 (* Forward declarations *)
 
@@ -1107,13 +1103,31 @@ module Normalize_mode = struct
 
   let vda norm vda = vd norm vda.vda_description vda.vda_mode
 
-  let md t (md : Subst.Lazy.module_declaration) mode =
-    let md_modalities, mode = modality t md.md_modalities mode in
-    let md = {md with md_modalities} in
-    md, mode
+  (* An absent alias is a mere name for another module: it has no mode of its
+     own, hence [None], and no modality. *)
+  let md t presence (md : Subst.Lazy.module_declaration) mode =
+    match presence, md.md_type with
+    | Mp_absent, Mty_alias _ ->
+        {md with md_modalities = Mode.Modality.undefined}, None
+    | (Mp_absent | Mp_present), _ ->
+        let md_modalities, mode = modality t md.md_modalities mode in
+        let md = {md with md_modalities} in
+        md, Some mode
 
-  let mda norm mda = md norm mda.mda_declaration mda.mda_mode
+  let mda t mda =
+    match mda.mda_mode with
+    | Some mode -> snd (modality t mda.mda_declaration.md_modalities mode)
+    | None -> Mode.With_regionality.(max |> disallow_right)
 end
+
+let mda_mode mda = Normalize_mode.mda Assert_normalized mda
+
+(* [Some path] if the module is an absent alias to the module at [path]. *)
+let mda_alias_target mda =
+  match mda.mda_mode, mda.mda_declaration.md_type with
+  | None, Mty_alias path -> Some path
+  | None, (Mty_ident _ | Mty_signature _ | Mty_functor _ | Mty_strengthen _)
+  | Some _, _ -> None
 
 (* Print addresses *)
 
@@ -1224,13 +1238,13 @@ let read_sign_of_cmi (sign, mda_mode) name uid ~shape ~address:addr ~flags =
     let mty = md.md_type in
     components_of_module ~alerts ~uid:md.md_uid
       (ref empty) Subst.identity
-      path mda_address mty mda_mode mda_shape
+      path mda_address mty (Some mda_mode) mda_shape
   in
   {
     mda_declaration;
     mda_components;
     mda_address;
-    mda_mode;
+    mda_mode = Some mda_mode;
     mda_shape;
   }
 
@@ -1355,7 +1369,7 @@ let check_functor_appl
 
 let find_ident_module id env =
   match find_same_module id env.modules with
-  | Mod_local (data, _) -> data
+  | Mod_local data -> data
   | Mod_unbound _ -> raise Not_found
   | Mod_persistent ->
       match Ident.to_global id with
@@ -1432,6 +1446,40 @@ let find_module_lazy ~alias path env =
       in
       Subst.Lazy.of_module_decl md
   | Pextra_ty _ -> raise Not_found
+
+let find_module_data path env =
+  match path with
+  | Pident id -> find_ident_module id env
+  | Pdot(p, s) ->
+      let sc = find_structure_components p env in
+      NameMap.find s sc.comp_modules
+  | Papply _ | Pextra_ty _ -> raise Not_found
+
+(* The module that the module at [path] really is: an absent alias is a mere
+   name for another module, and is followed. This can load a cmi. *)
+let rec find_aliased_module_data path env =
+  let mda = find_module_data path env in
+  match mda_alias_target mda with
+  | Some path -> find_aliased_module_data path env
+  | None -> path, mda
+
+let all_module_locks env =
+  snd (partition_locks (IdTbl.get_all_locks env.modules))
+
+(* The locks between the definition of the module at [path], which is not an
+   absent alias, and here. A persistent module sits below all locks. *)
+let rec module_locks path env =
+  match path with
+  | Pident id when Ident.is_global id -> all_module_locks env
+  | Pident id -> begin
+      match IdTbl.find_same_and_locks id env.modules with
+      | _, locks -> snd (partition_locks locks)
+      | exception Not_found -> all_module_locks env
+    end
+  | Pdot (p, _) ->
+      let p, _ = find_aliased_module_data p env in
+      module_locks p env
+  | Papply _ | Pextra_ty _ -> raise Not_found
 
 let find_value_full path env =
   match path with
@@ -1812,7 +1860,7 @@ let find_shape env (ns : Shape.Sig_component_kind.t) id =
       end
   | Module ->
       begin match IdTbl.find_same_without_locks id env.modules with
-      | Mod_local ({ mda_shape; _ }, _) -> mda_shape
+      | Mod_local { mda_shape; _ } -> mda_shape
       | Mod_persistent -> Shape.for_persistent_unit (Ident.name id)
       | Mod_unbound _ ->
           (* Only present temporarily while approximating the environment for
@@ -1958,6 +2006,22 @@ let normalize_module_path oloc env path =
     | Some loc ->
         error (Missing_module(loc, path,
                               normalize_module_path true env path))
+
+let find_aliased_module path env =
+  match path with
+  | Pident _ | Pdot _ ->
+      let present_path, mda = find_aliased_module_data path env in
+      let mode_with_locks = mda_mode mda, module_locks present_path env in
+      (* A present module can be known to be equal to another one, which
+         gives its type. *)
+      let path = normalize_module_path None env present_path in
+      let md =
+        if path == present_path then mda.mda_declaration
+        else find_module_lazy ~alias:false path env
+      in
+      path, md, mode_with_locks
+  | Papply _ | Pextra_ty _ ->
+      path, find_module_lazy ~alias:false path env, fcomp_res_mode_with_locks
 
 let rec normalize_path_prefix oloc env path =
   match path with
@@ -2165,7 +2229,7 @@ let iter_env wrap proj1 proj2 f env () =
     (fun id (path, entry) ->
        match entry with
        | Mod_unbound _ -> ()
-       | Mod_local (data, _) ->
+       | Mod_local data ->
            iter_components (Pident id) path data.mda_components
        | Mod_persistent -> ())
     env.modules;
@@ -2216,7 +2280,7 @@ let rec find_shadowed_comps path env =
       List.filter_map
         (fun (p, data) ->
            match data with
-           | Mod_local (x, _) -> Some (p, x)
+           | Mod_local x -> Some (p, x)
            | Mod_unbound _ | Mod_persistent -> None)
         (IdTbl.find_all wrap_module (Ident.name id) env.modules)
   | Pdot (p, s) ->
@@ -2339,10 +2403,38 @@ let module_declaration_address env id presence md =
   | Mp_present ->
       Lazy_backtrack.create_forced (Alocal id)
 
+(* The type and the mode of the module that an absent alias of type [mty]
+   names, found in one go. *)
+let expand_absent_alias env (mty : Subst.Lazy.module_type) =
+  match mty with
+  | Mty_alias path -> begin
+      match find_aliased_module_data path env with
+      | path, mda ->
+          let path = normalize_instance_names_in_module_path path in
+          let mty : Subst.Lazy.module_type =
+            Mty_strengthen
+              (mda.mda_declaration.md_type, path, Aliasability.aliasable true)
+          in
+          Some (mty, mda_mode mda)
+      | exception Not_found -> None
+    end
+  | Mty_ident _ | Mty_signature _ | Mty_functor _ | Mty_strengthen _ ->
+      Misc.fatal_error "Env.expand_absent_alias: not an alias"
+
 let rec components_of_module_maker
           {cm_env; cm_prefixing_subst;
            cm_path; cm_addr; cm_mty; cm_mode; cm_shape} : _ result =
   let cm_env = !cm_env in
+  let cm_mty, cm_mode =
+    match cm_mode with
+    | Some mode -> cm_mty, mode
+    | None ->
+        (* The components of an absent alias are those of the module it
+           names, at the mode of that module. *)
+        match expand_absent_alias cm_env cm_mty with
+        | Some (mty, mode) -> mty, mode
+        | None -> cm_mty, Mode.With_regionality.(max |> disallow_right)
+  in
   match !scrape_alias cm_env cm_mty with
     Mty_signature sg ->
       let c =
@@ -2472,7 +2564,7 @@ let rec components_of_module_maker
             in
             c.comp_constrs <- add_to_tbl (Ident.name id) cda c.comp_constrs
         | Sig_module(id, pres, md, _, _) ->
-            let md, mode = Normalize_mode.md Normalize_exn md cm_mode in
+            let md, mode = Normalize_mode.md Normalize_exn pres md cm_mode in
             let md' =
               (* The prefixed items get the same scope as [cm_path], which is
                  the prefix. *)
@@ -2513,7 +2605,7 @@ let rec components_of_module_maker
             env :=
               store_module ~update_summary:false ~full_env:inner_full_env
                 ~check:None
-                id addr pres md mode shape locks_empty !env
+                id addr pres md mode shape !env
         | Sig_modtype(id, decl, _) ->
             let final_decl =
               (* The prefixed items get the same scope as [cm_path], which is
@@ -2828,14 +2920,13 @@ and store_extension ~check ~rebind id addr ext shape env =
     summary = Env_extension(env.summary, id, ext) }
 
 and store_module ?(update_summary=true) ~full_env ~check
-                 id addr presence md mode shape alias_locks env =
+                 id addr presence md mode shape env =
   let open Subst.Lazy in
   let loc = md.md_loc in
   Option.iter
     (fun f -> check_usage loc id md.md_uid f !module_declarations) check;
   Builtin_attributes.mark_alerts_used md.md_attributes;
   let alerts = Builtin_attributes.alerts_of_attrs md.md_attributes in
-  let md, mode = Normalize_mode.md Normalize md mode in
   let comps =
     components_of_module ~alerts ~uid:md.md_uid
       full_env Subst.identity (Pident id) addr md.md_type mode shape
@@ -2849,11 +2940,12 @@ and store_module ?(update_summary=true) ~full_env ~check
   in
   let summary =
     if not update_summary then env.summary
-    else Env_module (env.summary, id, presence, force_module_decl md, mode,
-      alias_locks)
+    else
+      Env_module
+        (env.summary, id, presence, force_module_decl md, mda_mode mda)
   in
   { env with
-    modules = IdTbl.add id (Mod_local (mda, alias_locks)) env.modules;
+    modules = IdTbl.add id (Mod_local mda) env.modules;
     summary }
 
 and store_modtype ?(update_summary=true) id info shape env =
@@ -2938,7 +3030,7 @@ let components_of_functor_appl ~loc ~f_path ~f_comp ~arg env =
         ~uid:Uid.internal_not_actually_unique
         (*???*)
         (ref env) Subst.identity p addr
-        (Subst.Lazy.of_modtype mty) fcomp_res_mode shape
+        (Subst.Lazy.of_modtype mty) (Some fcomp_res_mode) shape
     in
     if can_load_cmis then Hashtbl.add f_comp.fcomp_cache arg comps;
     comps
@@ -2975,7 +3067,7 @@ and add_extension ~check ?shape ~rebind id ext env =
 
 and add_module_declaration_lazy
       ~update_summary ?(arg=false) ?shape ?full_env ~check id presence md
-      ?(mode = Mode.With_regionality.(allow_right max)) ?(locks = []) env =
+      ?(mode = Mode.With_regionality.(allow_right max)) env =
   let check =
     if not check then
       None
@@ -2990,9 +3082,10 @@ and add_module_declaration_lazy
   let addr = module_declaration_address full_env id presence md in
   let shape = shape_or_leaf md.Subst.Lazy.md_uid shape in
   let mode = Mode.With_regionality.disallow_right mode in
+  let md, mode = Normalize_mode.md Normalize presence md mode in
   let env =
     store_module ~update_summary ~full_env ~check id addr presence md mode shape
-      locks env
+      env
   in
   if arg then add_functor_arg id env else env
 
@@ -3001,9 +3094,9 @@ let add_jkind ~check ?shape id decl env =
   store_jkind ~check id decl shape env
 
 let add_module_declaration ?(arg=false) ?shape ~check id presence md
-  ?mode ?locks env =
+  ?mode env =
   add_module_declaration_lazy ~update_summary:true ~arg ?shape ~check id
-    presence (Subst.Lazy.of_module_decl md) ?mode ?locks env
+    presence (Subst.Lazy.of_module_decl md) ?mode env
 
 and add_modtype_lazy ~update_summary ?shape id info env =
   let shape = shape_or_leaf info.Subst.Lazy.mtd_uid shape in
@@ -3086,10 +3179,9 @@ let enter_extension ~scope ~rebind name ext env =
   let env = store_extension ~check:true ~rebind id addr ext shape env in
   (id, env)
 
-let enter_module_declaration ~scope ?arg ?shape s presence md ?mode ?locks env =
+let enter_module_declaration ~scope ?arg ?shape s presence md ?mode env =
   let id = Ident.create_scoped ~scope s in
-  (id, add_module_declaration ?arg ?shape ~check:true id presence md ?mode
-    ?locks env)
+  (id, add_module_declaration ?arg ?shape ~check:true id presence md ?mode env)
 
 let enter_modtype ~scope name mtd env =
   let id = Ident.create_scoped ~scope name in
@@ -3137,6 +3229,9 @@ let add_lock lock env =
     classes = IdTbl.add_lock lock env.classes;
     constrs = TycompTbl.add_lock lock env.constrs;
   }
+
+let add_locks locks env =
+  List.fold_left (fun env lock -> add_lock lock env) env locks
 
 let add_const_closure_lock ?(ghost = false) closure_context comonadic env =
   let lock = Const_closure_lock (ghost, closure_context, comonadic) in
@@ -3205,8 +3300,7 @@ module Add_signature(T : Types.Wrapped)(M : sig
   val add_module_declaration: ?arg:bool -> ?shape:Shape.t
     -> full_env:t ref -> check:bool
     -> Ident.t -> module_presence -> T.module_declaration
-    -> ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> ?locks:locks ->
-    t -> t
+    -> ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> t -> t
   val add_modtype: ?shape:Shape.t -> Ident.t -> T.modtype_declaration -> t -> t
 end) = struct
   open T
@@ -3262,9 +3356,9 @@ let add_signature map mod_shape sg ?mode env =
     let add_value ?shape ~mode id vd =
       add_value_lazy ?shape ~mode id (Subst.Lazy.of_value_description vd)
     let add_module_declaration ?arg ?shape ~full_env ~check id presence md
-      ?mode ?locks env =
+      ?mode env =
       add_module_declaration_lazy ~update_summary:true ?arg ?shape ~full_env
-        ~check id presence (Subst.Lazy.of_module_decl md) ?mode ?locks env
+        ~check id presence (Subst.Lazy.of_module_decl md) ?mode env
     let add_modtype = add_modtype
   end)
   in
@@ -3274,9 +3368,9 @@ let add_signature_lazy =
   let module M = Add_signature(Subst.Lazy)(struct
     let add_value ?shape ~mode = add_value_lazy ?check:None ?shape ~mode
     let add_module_declaration ?arg ?shape ~full_env ~check id pres md
-      ?mode ?locks env =
+      ?mode env =
       add_module_declaration_lazy ~update_summary:true ?arg ?shape ~full_env
-        ~check id pres md ?mode ?locks env
+        ~check id pres md ?mode env
     let add_modtype = add_modtype_lazy ~update_summary:true
   end)
   in
@@ -3309,8 +3403,8 @@ let add_module_declaration_lazy ?(arg=false) =
 let add_signature sg env =
   let _, env = add_signature Shape.Map.empty None sg env in
   env
-let add_signature_lazy sg env =
-  let _, env = add_signature_lazy Shape.Map.empty None sg env in
+let add_signature_lazy ?mode sg env =
+  let _, env = add_signature_lazy Shape.Map.empty None sg ?mode env in
   env
 
 (* Add "unbound" bindings *)
@@ -3578,13 +3672,36 @@ let assert_does_not_cross_quotation ~loc_use ~loc_def env path locks =
         (Location.Doc.loc ~capitalize_first:false) loc_def
         (Location.Doc.loc ~capitalize_first:false) loc_use
 
-let locks_for_pers_mod ~loc_use ~loc_def env path =
+let locks_for_pers_mod ~loc_use ~loc_def env name =
   let stage_locks, locks =
     partition_locks (IdTbl.get_all_locks env.modules)
   in
+  let path = Pident (Ident.create_global name) in
   (* This should never fire -- [path] points to a persistent module. *)
   assert_does_not_cross_quotation env ~loc_use ~loc_def path stage_locks;
   locks
+
+(* Looking up an absent alias finds a mere name for another module: no mode
+   and no lock. Whoever uses that module looks for it; see
+   [find_aliased_module]. *)
+let lookup_mode_with_locks mda locks =
+  match mda.mda_mode with
+  | Some mode -> mode, locks
+  | None -> Mode.With_regionality.(max |> disallow_right), locks_empty
+
+(* The components of an absent alias are those of the module it names, a use
+   of which crosses the locks to that module. Looking the components up for a
+   type, say, doesn't need them. *)
+let components_mode_with_locks env mda mode_with_locks =
+  match mda_alias_target mda with
+  | None -> Lazy.from_val mode_with_locks
+  | Some path ->
+      lazy (
+        match find_aliased_module_data path env with
+        | path, mda -> mda_mode mda, module_locks path env
+        | exception Not_found ->
+            Mode.With_regionality.(max |> disallow_right),
+            all_module_locks env)
 
 let report_module_unbound ~errors ~loc env reason =
   match reason with
@@ -3733,15 +3850,14 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
         may_lookup_error errors loc env (Unbound_module (Lident s))
   in
   match data with
-  | Mod_local (mda, alias_locks) -> begin
+  | Mod_local mda -> begin
       use_module ~use ~loc path mda;
-      let _, mode = Normalize_mode.mda Assert_normalized mda in
-      let locks = alias_locks @ locks in
+      let mode_with_locks = lookup_mode_with_locks mda locks in
       match load with
       (* CR-soon zqian: duplication of information. Should move modes out of
          [value_data] and [module_data] *)
-      | Load -> path, (mode, locks), (mda : a)
-      | Don't_load -> path, (mode, locks), (() : a)
+      | Load -> path, mode_with_locks, (mda : a)
+      | Don't_load -> path, mode_with_locks, (() : a)
     end
   | Mod_unbound reason ->
       report_module_unbound ~errors ~loc env reason
@@ -3754,7 +3870,7 @@ let lookup_ident_module (type a) (load : a load) ~errors ~use ~loc s env =
       in
       let mode =
         match load with
-        | Load -> (a : module_data).mda_mode
+        | Load -> mda_mode a
         | Don't_load ->
           (* The cmi is not loaded, so [cmi_staticity] is unknown.
              Conservatively fall back to [Dynamic]. *)
@@ -4060,18 +4176,22 @@ let lookup_all_ident_constructors ~errors ~use ~loc usage s env =
 let rec lookup_module_components ~errors ~use ~loc lid env =
   match lid with
   | Lident s ->
-      let path, (_, locks), data =
+      let path, mode_with_locks, data =
         lookup_ident_module Load ~errors ~use ~loc s env
       in
-      path, (data.mda_mode, locks), data.mda_components
+      path, components_mode_with_locks env data mode_with_locks,
+      data.mda_components
   | Ldot(l, s) ->
-      let path, locks, data = lookup_dot_module ~errors ~use ~loc l s env in
-      path, (data.mda_mode, locks), data.mda_components
+      let path, mode_with_locks, data =
+        lookup_dot_module ~errors ~use ~loc l s env
+      in
+      path, components_mode_with_locks env data mode_with_locks,
+      data.mda_components
   | Lapply _ as lid ->
       let f_path, f_comp, arg = lookup_apply ~errors ~use ~loc lid env in
       let comps =
         !components_of_functor_appl' ~loc ~f_path ~f_comp ~arg env in
-      Papply (f_path, arg), fcomp_res_mode_with_locks, comps
+      Papply (f_path, arg), Lazy.from_val fcomp_res_mode_with_locks, comps
 
 and lookup_structure_components ~errors ~use ?(reason = Project) l env =
   let { txt=lid; loc } = l in
@@ -4164,9 +4284,10 @@ and lookup_module_lazy ~errors ~use ~loc lid env =
       in
       path, data.mda_declaration, mode_with_locks
   | Ldot(l, s) ->
-      let path, locks, data = lookup_dot_module ~errors ~use ~loc l s env in
-      let md, mode = Normalize_mode.mda Assert_normalized data in
-      path, md, (mode, locks)
+      let path, mode_with_locks, data =
+        lookup_dot_module ~errors ~use ~loc l s env
+      in
+      path, data.mda_declaration, mode_with_locks
   | Lapply _ as lid ->
       let path_f, comp_f, path_arg = lookup_apply ~errors ~use ~loc lid env in
       let md =
@@ -4183,25 +4304,31 @@ and lookup_module ~errors ~use ~loc lid env =
   path, md, mode_with_locks
 
 and lookup_dot_module ~errors ~use ~loc l s env =
-  let p, (_, locks), comps =
+  let p, mode_with_locks, comps =
     lookup_structure_components ~errors ~use l env
   in
   match NameMap.find s.txt comps.comp_modules with
   | mda ->
       let path = Pdot(p, s.txt) in
       use_module ~use ~loc path mda;
-      (path, locks, mda)
+      let locks =
+        match mda.mda_mode with
+        | Some _ -> snd (Lazy.force mode_with_locks)
+        | None -> locks_empty
+      in
+      (path, lookup_mode_with_locks mda locks, mda)
   | exception Not_found ->
       may_lookup_error errors loc env (Unbound_module (Ldot(l, s)))
 
 let lookup_dot_value ~errors ~use ~loc l s env =
-  let (path, (_, locks), comps) =
+  let (path, mode_with_locks, comps) =
     lookup_structure_components ~errors ~use l env
   in
   match NameMap.find s.txt comps.comp_values with
   | vda ->
       let path = Pdot(path, s.txt) in
       use_value ~use ~loc path vda;
+      let _, locks = Lazy.force mode_with_locks in
       (path, locks, vda)
   | exception Not_found ->
       may_lookup_error errors loc env (Unbound_value (Ldot(l, s), No_hint))
@@ -4231,13 +4358,14 @@ let lookup_dot_modtype ~errors ~use ~loc l s env =
       may_lookup_error errors loc env (Unbound_modtype (Ldot(l, s)))
 
 let lookup_dot_class ~errors ~use ~loc l s env =
-  let (p, (_, locks), comps) =
+  let (p, mode_with_locks, comps) =
     lookup_structure_components ~errors ~use l env
   in
   match NameMap.find s.txt comps.comp_classes with
   | clda ->
       let path = Pdot(p, s.txt) in
       use_class ~use ~loc path clda;
+      let _, locks = Lazy.force mode_with_locks in
       (path, locks, clda.clda_declaration)
   | exception Not_found ->
       may_lookup_error errors loc env (Unbound_class (Ldot(l, s)))
@@ -4283,13 +4411,14 @@ let lookup_all_dot_constructors ~errors ~use ~loc usage l s env =
       lookup_all_ident_constructors
         ~errors ~use ~loc usage s (Lazy.force initial)
   | _ ->
-      let (_, (_, locks), comps) =
+      let (_, mode_with_locks, comps) =
         lookup_structure_components ~errors ~use l env
       in
       match NameMap.find s.txt comps.comp_constrs with
       | [] | exception Not_found ->
           may_lookup_error errors loc env (Unbound_constructor (Ldot(l, s)))
       | cstrs ->
+          let _, locks = Lazy.force mode_with_locks in
           List.map
             (fun cda ->
                let use_fun () = use_constructor ~use ~loc usage env cda in
@@ -4374,6 +4503,7 @@ let open_signature ~errors slot lid env0 =
   let (root, mode_with_locks, comps) =
     lookup_structure_components ~errors ~use:true ~reason:Open lid env0
   in
+  let mode_with_locks = Lazy.force mode_with_locks in
   let _, locks = mode_with_locks in
   root, mode_with_locks, add_components slot root env0 comps locks
 
@@ -4436,7 +4566,7 @@ let open_pers_signature_cmi filename env =
   let comps = find_structure_components path env in
   let locks =
     locks_for_pers_mod ~loc_use:Location.none
-      ~loc_def:Location.none env path
+      ~loc_def:Location.none env global_name
   in
   let env = add_components None path env comps locks in
   path, env
@@ -4507,9 +4637,10 @@ let lookup_module_path ~errors ~use ~loc ~load lid env =
         in
         path, mode_with_locks
   | Ldot(l, s) ->
-      let path, locks, data = lookup_dot_module ~errors ~use ~loc l s env in
-      let _, mode = Normalize_mode.mda Assert_normalized data in
-      path, (mode, locks)
+      let path, mode_with_locks, _ =
+        lookup_dot_module ~errors ~use ~loc l s env
+      in
+      path, mode_with_locks
   | Lapply _ as lid ->
       let path_f, _comp_f, path_arg = lookup_apply ~errors ~use ~loc lid env in
       Papply(path_f, path_arg), fcomp_res_mode_with_locks
@@ -4531,10 +4662,10 @@ let lookup_module_instance_path ~errors ~use ~loc ~load name env =
       let path, (mda : module_data) =
         lookup_global_name_module_no_locks Load ~errors ~use ~loc name env
       in
-      path, mda.mda_declaration.md_loc, mda.mda_mode
+      path, mda.mda_declaration.md_loc, mda_mode mda
   in
   let locks =
-    locks_for_pers_mod ~loc_use:loc ~loc_def env path
+    locks_for_pers_mod ~loc_use:loc ~loc_def env name
   in
   path, (mode, locks)
 
@@ -4966,7 +5097,7 @@ let fold_modules f lid env acc =
         (fun name (p, entry) acc ->
            match entry with
            | Mod_unbound _ -> acc
-           | Mod_local (mda, _) ->
+           | Mod_local mda ->
                f name p mda.mda_declaration acc
            | Mod_persistent ->
                (* CR lmaurer: Setting instance args to [] here isn't right. We

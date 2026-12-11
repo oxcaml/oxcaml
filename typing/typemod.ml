@@ -198,6 +198,52 @@ let infer_modalities pp ~loc_md item ~md_mode ~mode =
     With_regionality.Comonadic.submode_err pp mode.comonadic mode'.comonadic;
     Mode.Modality.infer ~md_mode ~mode
 
+(** The modalities of the module [id], declared by [md], that used to be an
+    absent alias to the module at [path]. The alias is made present because the
+    module that it names is hidden: it becomes a field of the structure, which
+    is at [loc_md] and [md_mode], and that is a use of the module. *)
+let present_alias_modalities ~loc_md ~md_mode env id
+      (md : Types.module_declaration) path =
+  match Env.find_aliased_module path env with
+  | _, _, mode_with_locks ->
+      let mode =
+        Env.walk_locks ~env ~loc:md.md_loc (Untypeast.lident_of_path path)
+          ~item:Module None mode_with_locks
+      in
+      let pp : Hint.pinpoint = (md.md_loc, Module) in
+      Some (infer_modalities pp ~loc_md (Module, id) ~md_mode ~mode)
+  | exception Not_found -> None
+
+(** [item] is [original] where absent aliases have been made present. Infer
+    the modalities of those that are fields of the structure at [loc_md] and
+    [md_mode], or of structures nested in it. The others have the identity
+    modality, and the inclusion check that follows constrains the mode of
+    the module that holds them. *)
+let rec infer_present_aliases ~loc_md ~md_mode env original item =
+  match original, item with
+  | Sig_module (_, Mp_absent, {md_type = Mty_alias path; _}, _, _),
+    Sig_module (id, Mp_present, md, rs, vis) -> begin
+      match present_alias_modalities ~loc_md ~md_mode env id md path with
+      | Some md_modalities ->
+          Sig_module (id, Mp_present, {md with md_modalities}, rs, vis)
+      | None -> item
+    end
+  | Sig_module (_, Mp_present, {md_type = Mty_signature original; _}, _, _),
+    Sig_module (id, Mp_present, ({md_type = Mty_signature sg; _} as md), rs,
+                vis) -> begin
+      match Mode.Modality.inferred_mode md.md_modalities with
+      | Some md_mode ->
+          let sg =
+            List.map2
+              (infer_present_aliases ~loc_md:md.md_loc ~md_mode env)
+              original sg
+          in
+          Sig_module
+            (id, Mp_present, {md with md_type = Mty_signature sg}, rs, vis)
+      | None -> item
+    end
+  | _, _ -> item
+
 (** For an [include M] clause where [M] is at [mode] and [loc], and an [item] in
 [M] with [modalities] on it, calculate the modalities on the [item] to be used
 in the enclosing structure which is at [md_mode] and [loc_md]. *)
@@ -220,6 +266,7 @@ let rebase_modalities_sg ~loc ~loc_md ~md_mode ~mode sg =
         in
         let vd = {vd with val_modalities} in
         Sig_value (id, vd, vis)
+    | Sig_module (_, Mp_absent, _, _, _) as item -> item
     | Sig_module (id, pres, md, rec_, vis) ->
         let md_modalities =
           md.md_modalities
@@ -773,6 +820,7 @@ let rec remove_modality_and_zero_alloc_variables_sg env ~zap_modality sg =
         in
         let desc = {desc with val_modalities; val_zero_alloc} in
         Sig_value (id, desc, vis)
+    | Sig_module (_, Mp_absent, _, _, _) as item -> item
     | Sig_module (id, pres, md, re, vis) ->
         let md_type =
           remove_modality_and_zero_alloc_variables_mty env ~zap_modality
@@ -941,7 +989,7 @@ module Merge = struct
     | item, [s] -> patch item s env outer_sg ~ghosts
 
     (* Deep constraints *)
-    | Sig_module(id, _, md, rs, priv) as current_item, s :: namelist
+    | Sig_module(id, pres, md, rs, priv) as current_item, s :: namelist
       when Ident.name id = s ->
         let sig_env = Env.add_signature outer_sg env in
         let sg = extract_sig sig_env loc md.md_type in
@@ -964,7 +1012,17 @@ module Merge = struct
               return_payload ~ghosts
                 ~replace_by:(Some current_item) path ~late_typedtree
           | _, _ ->
-              let new_md = {md with md_type = Mty_signature newsg} in
+              let md_modalities =
+                match pres with
+                | Mp_absent ->
+                    (* An absent alias has no modality; it becomes a real
+                       module here. *)
+                    Modality.(Const.id |> of_const)
+                | Mp_present -> md.md_modalities
+              in
+              let new_md =
+                {md with md_type = Mty_signature newsg; md_modalities}
+              in
               let new_item = Sig_module(id, Mp_present, new_md, rs, priv) in
               return_payload ~ghosts ~replace_by:(Some new_item)
                 path ~paths ~late_typedtree
@@ -1409,6 +1467,7 @@ let rec apply_modalities_signature ~recursive env modalities sg =
       let val_modalities = concat_modalities vd.val_modalities in
       let vd = {vd with val_modalities = of_const val_modalities} in
       Sig_value (id, vd, vis)
+  | Sig_module (_, Mp_absent, _, _, _) as item -> item
   | Sig_module (id, pres, md, rec_, vis) when recursive ->
       let md_modalities = concat_modalities md.md_modalities in
       let md_type, md_modalities =
@@ -1465,8 +1524,8 @@ let apply_pmd_modalities env ~default_modalities pmd_modalities mty =
   [pmd_modalities] of a structure deeply to all [val_modalities] in that
   structure.
 
-  For functors and aliases, we keep the modalities on [md_modalities] so they
-  are applied when the functor is accessed.
+  For functors, we keep the modalities on [md_modalities] so they are applied
+  when the functor is accessed. An absent alias has no modality.
   *)
   match Mode.Modality.Const.is_id modalities.moda_modalities with
   | true -> mty, modalities
@@ -1558,9 +1617,16 @@ let rec approx_modtype env smty =
       Mty_strengthen (mty, path, Aliasability.aliasable aliasable)
 
 and approx_module_declaration env pmd =
+  let md_type = approx_modtype env pmd.pmd_type in
+  let md_modalities =
+    (* An absent alias has no modality. *)
+    match md_type with
+    | Mty_alias _ -> Mode.Modality.undefined
+    | _ -> Mode.Modality.(Const.id |> of_const)
+  in
   {
-    Types.md_type = approx_modtype env pmd.pmd_type;
-    md_modalities = Mode.Modality.(Const.id |> of_const);
+    Types.md_type;
+    md_modalities;
     md_attributes = pmd.pmd_attributes;
     md_loc = pmd.pmd_loc;
     md_uid = Uid.internal_not_actually_unique;
@@ -1769,7 +1835,9 @@ module Signature_names : sig
     | `Substituted_away of Subst.Unsafe.t
   ]
 
-  val create : unit -> t
+  (* [structure] is the location and the mode of the structure whose items
+     are named, if they are those of a structure. *)
+  val create : structure:(Location.t * Mode.With_regionality.lr) option -> t
 
   val check_value     : ?info:info -> t -> Location.t -> Ident.t -> unit
   val check_type      : ?info:info -> t -> Location.t -> Ident.t -> unit
@@ -1843,14 +1911,16 @@ end = struct
   type t = {
     bound: names;
     to_be_removed: to_be_removed;
+    structure: (Location.t * Mode.With_regionality.lr) option;
   }
 
-  let create () = {
+  let create ~structure = {
     bound = new_names ();
     to_be_removed = {
       subst = Subst.identity;
       hide = Ident.Map.empty;
     };
+    structure;
   }
 
   let table_for component names =
@@ -1994,6 +2064,7 @@ end = struct
             check_unsafe_subst user_loc env @@
             Subst.Unsafe.signature_item Keep to_remove.subst component
         in
+        let original = component in
         let component =
           match ids_to_remove with
           | [] -> component
@@ -2027,6 +2098,12 @@ end = struct
                   }
               in
               raise (Error(err_loc, env, Cannot_hide_id hiding_error))
+        in
+        let component =
+          match t.structure, ids_to_remove with
+          | Some (loc_md, md_mode), _ :: _ ->
+              infer_present_aliases ~loc_md ~md_mode env original component
+          | _, _ -> component
         in
         Some component
       end
@@ -2231,7 +2308,7 @@ and add_implicit_jkinds env attrs =
 
 and transl_signature ?(interface_toplevel = false) env
       {psg_items; psg_modalities; psg_loc} =
-  let names = Signature_names.create () in
+  let names = Signature_names.create ~structure:None in
 
   (* We assume the structure (described by the signature) to be at legacy mode,
   for backward compatibility *)
@@ -2403,9 +2480,22 @@ and transl_signature ?(interface_toplevel = false) env
               Mp_absent
           | _ -> Mp_present
         in
+        let modalities =
+          (* An absent alias has no modality. *)
+          match pres, pmd.pmd_modalities with
+          | Mp_absent, [] -> Modality.undefined
+          | Mp_absent, (_ :: _ as explicit) ->
+              let loc =
+                Location.merge (List.map (fun {loc; _} -> loc) explicit)
+              in
+              Builtin_attributes.warning_scope pmd.pmd_attributes (fun () ->
+                Location.prerr_warning loc Warnings.Modality_on_alias);
+              Modality.undefined
+          | Mp_present, _ -> Modality.of_const md_modalities.moda_modalities
+        in
         let md = {
           md_type=tmty.mty_type;
-          md_modalities = Modality.of_const md_modalities.moda_modalities;
+          md_modalities = modalities;
           md_attributes=pmd.pmd_attributes;
           md_loc=pmd.pmd_loc;
           md_uid = Uid.mk ~current_unit:(Env.get_current_unit ());
@@ -2448,7 +2538,7 @@ and transl_signature ?(interface_toplevel = false) env
             md
           else
             { md_type = Mty_alias path;
-              md_modalities = Mode.Modality.(Const.id |> of_const);
+              md_modalities = Mode.Modality.undefined;
               md_attributes = pms.pms_attributes;
               md_loc = pms.pms_loc;
               md_uid = Uid.mk ~current_unit:(Env.get_current_unit ());
@@ -3360,20 +3450,35 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
   | Pmod_apply _ | Pmod_apply_unit _ ->
       type_application smod.pmod_loc ~strengthen ~funct_body env smod
   | Pmod_constraint(sarg, smty, smode) ->
-      (* Only hold locks if coercion *)
-      let hold_locks = Option.is_some smty in
       let tmode = Typemode.transl_mode_annots smode in
       let mode =
         { tmode with mode_modes = new_mode_var_from_annots tmode.mode_modes }
       in
+      (* The locks are held: a coercion walks them for each item, and a mode
+         annotation walks them once the mode is known. *)
       let arg, arg_shape =
-        type_module_maybe_hold_locks ~alias ~hold_locks ~strengthen:true
+        type_module_maybe_hold_locks ~alias ~hold_locks:true ~strengthen:true
           ~funct_body anchor env sarg
       in
       let md, final_shape =
         match smty with
         | None ->
-            let arg_mode = Typedtree.mode_without_locks_exn arg.mod_mode in
+            let arg_mode =
+              match arg.mod_type, arg.mod_mode with
+              | Mty_alias path, (mode, _) -> begin
+                  (* An absent alias has no mode of its own: the annotation is
+                     about the module it names, which is looked for. *)
+                  match Env.find_aliased_module path env with
+                  | _, _, mode_with_locks ->
+                      let lid = Untypeast.lident_of_path path in
+                      Env.walk_locks ~env ~loc:sarg.pmod_loc lid ~item:Module
+                        None mode_with_locks
+                  | exception Not_found -> mode
+                end
+              | _, (mode, None) -> mode
+              | _, (mode, Some (locks, lid, loc)) ->
+                  Env.walk_locks ~env ~loc lid ~item:Module None (mode, locks)
+            in
             With_regionality.submode_err
               (sarg.pmod_loc, Module)
               arg_mode
@@ -3455,21 +3560,29 @@ and type_module_aux ~alias ~hold_locks ~strengthen ~funct_body anchor env
         mode_with_locks lid smod
 
 and type_module_path_aux ~alias ~hold_locks ~strengthen env path
-  (mode, locks) (lid : _ loc) smod =
-  let mod_mode =
-    if hold_locks then mode, Some (locks, lid.txt, lid.loc)
+  mode_with_locks (lid : _ loc) smod =
+  let md mod_type mod_mode =
+    { mod_desc = Tmod_ident (path, lid);
+      mod_type;
+      mod_mode;
+      mod_env = env;
+      mod_attributes = smod.pmod_attributes;
+      mod_loc = smod.pmod_loc }
+  in
+  (* Giving a module another name is not a use of that module: an alias has no
+     mode of its own, and no lock is walked. *)
+  let alias_to mod_type =
+    md mod_type (With_regionality.(max |> disallow_right), None)
+  in
+  let use_of mod_type (mode, locks) =
+    if hold_locks then md mod_type (mode, Some (locks, lid.txt, lid.loc))
     else
       let vmode =
-        Env.walk_locks ~env ~loc:lid.loc lid.txt ~item:Module None (mode, locks)
+        Env.walk_locks ~env ~loc:lid.loc lid.txt ~item:Module None
+          (mode, locks)
       in
-      vmode, None
+      md mod_type (vmode, None)
   in
-  let md = { mod_desc = Tmod_ident (path, lid);
-             mod_type = Mty_alias path;
-             mod_mode;
-             mod_env = env;
-             mod_attributes = smod.pmod_attributes;
-             mod_loc = smod.pmod_loc } in
   let aliasable = not (Env.is_functor_arg path env) in
   let shape =
     Env.shape_of_path ~namespace:Shape.Sig_component_kind.Module env path
@@ -3477,23 +3590,30 @@ and type_module_path_aux ~alias ~hold_locks ~strengthen env path
   let shape = if alias && aliasable then Shape.alias shape else shape in
   let md =
     if alias && aliasable then
-      (Env.add_required_global path env; md)
+      (Env.add_required_global path env; alias_to (Mty_alias path))
     else begin
       let mty = Mtype.find_type_of_module
           ~strengthen ~aliasable env path
       in
       match mty with
       | Mty_alias p1 when not alias ->
-          let p1 = Env.normalize_module_path (Some smod.pmod_loc) env p1 in
-          let mty = Includemod.expand_module_alias
-              ~strengthen env p1 in
+          let _ : Path.t =
+            Env.normalize_module_path (Some smod.pmod_loc) env p1
+          in
+          (* If the module is an absent alias, it has no mode of its own: its
+             type, its mode and the locks to it are those of the module that
+             the alias names, found in one go. *)
+          let mty, mode_with_locks =
+            Includemod.expand_module_alias ~strengthen env path
+          in
+          let md = use_of (Mty_alias path) mode_with_locks in
           { md with
             mod_desc =
               Tmod_constraint (md, mty, Tmodtype_implicit,
                                Tcoerce_alias (env, path, Tcoerce_none));
             mod_type = mty }
-      | mty ->
-          { md with mod_type = mty }
+      | Mty_alias _ as mty -> alias_to mty
+      | mty -> use_of mty mode_with_locks
     end
   in
   md, shape
@@ -3810,9 +3930,9 @@ and type_open_decl_aux ?used_slot ?toplevel ~funct_body names env od =
     open_descr, mode, sg, newenv
 
 and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
-  let names = Signature_names.create () in
   let loc_md = location_of_structure sstr in
   let _, md_mode = register_allocation loc_md in
+  let names = Signature_names.create ~structure:(Some (loc_md, md_mode)) in
 
   let type_str_include ~loc env shape_map sincl sig_acc =
     let smodl = sincl.pincl_mod in
@@ -4037,9 +4157,14 @@ and type_structure ?(toplevel = None) ~funct_body anchor env sstr =
               ~scope ~shape:md_shape name pres md ~mode env
             in
             Signature_names.check_module names pmb_loc id;
-            let pp : Mode.Hint.pinpoint = (modl.mod_loc, Module) in
             let md_modalities =
-              infer_modalities pp ~loc_md (Module, id) ~md_mode ~mode
+              match pres with
+              | Mp_absent ->
+                  (* An absent alias has no mode of its own. *)
+                  Modality.undefined
+              | Mp_present ->
+                  let pp : Mode.Hint.pinpoint = (modl.mod_loc, Module) in
+                  infer_modalities pp ~loc_md (Module, id) ~md_mode ~mode
             in
             Some id, e,
             [Sig_module(id, pres,
@@ -4319,8 +4444,7 @@ let type_toplevel_phrase env sig_acc s =
   (str, sg, to_remove_from_sg, shape, env)
 
 let type_module_alias env smod =
-  type_module_maybe_hold_locks ~alias:true ~hold_locks:true ~strengthen:true
-    ~funct_body:false None env smod
+  type_module ~alias:true ~strengthen:true ~funct_body:false None env smod
 
 let type_module =
   type_module ~strengthen:true ~funct_body:false None
@@ -4498,7 +4622,7 @@ let type_package env m pack =
 let type_open_decl ?used_slot env od =
   let od, _, _, env =
     type_open_decl ?used_slot ?toplevel:None ~funct_body:false
-      (Signature_names.create ()) env od
+      (Signature_names.create ~structure:None) env od
   in
   od, env
 

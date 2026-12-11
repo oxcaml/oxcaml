@@ -413,6 +413,13 @@ let rec make_aliases_absent ~aliased pres mty =
               in
               pres, { md with md_type }
           in
+          let md =
+            match pres with
+            | Mp_absent ->
+                (* An absent alias has no modality. *)
+                { md with md_modalities = Mode.Modality.undefined }
+            | Mp_present -> md
+          in
           Sig_module(id, pres, md, rs, priv)
         | Sig_value _ | Sig_type _ | Sig_typext _ | Sig_modtype _
         | Sig_class _ | Sig_class_type _ | Sig_jkind _ as item ->
@@ -550,9 +557,17 @@ and nondep_sig_item env va ids = function
       Sig_type(id, Ctype.nondep_type_decl env ids (va = Co) d, rs, vis)
   | Sig_typext(id, ext, es, vis) ->
       Sig_typext(id, Ctype.nondep_extension_constructor env ids ext, es, vis)
-  | Sig_module(id, pres, md, rs, vis) ->
-      let pres, mty = nondep_mty_with_presence env va ids pres md.md_type in
-      Sig_module(id, pres, {md with md_type = mty}, rs, vis)
+  | Sig_module(id, pres0, md, rs, vis) ->
+      let pres, mty = nondep_mty_with_presence env va ids pres0 md.md_type in
+      let md_modalities =
+        match pres0, pres with
+        | Mp_absent, Mp_present ->
+            (* An absent alias has no modality; it becomes a real module.
+               [Typemod] infers the modality of one in a structure. *)
+            Mode.Modality.(Const.id |> of_const)
+        | Mp_absent, Mp_absent | Mp_present, _ -> md.md_modalities
+      in
+      Sig_module(id, pres, {md with md_type = mty; md_modalities}, rs, vis)
   | Sig_modtype(id, d, vis) ->
       Sig_modtype(id, nondep_modtype_decl env ids d, vis)
   | Sig_class(id, d, rs, vis) ->
@@ -874,15 +889,22 @@ let rec remove_aliases_mty env args pres mty =
 and remove_aliases_sig env args sg =
   match sg with
     [] -> []
-  | Sig_module(id, pres, md, rs, priv) :: rem  ->
+  | Sig_module(id, pres0, md, rs, priv) :: rem  ->
       let pres, mty =
         match md.md_type with
           Mty_alias p when args.exclude (Alias id) p ->
-            pres, md.md_type
+            pres0, md.md_type
         | mty ->
-            remove_aliases_mty env args pres mty
+            remove_aliases_mty env args pres0 mty
       in
-      Sig_module(id, pres, {md with md_type = mty} , rs, priv) ::
+      let md_modalities =
+        match pres0, pres with
+        | Mp_absent, Mp_present ->
+            (* An absent alias has no modality; it becomes a real module. *)
+            Mode.Modality.(Const.id |> of_const)
+        | Mp_absent, Mp_absent | Mp_present, _ -> md.md_modalities
+      in
+      Sig_module(id, pres, {md with md_type = mty; md_modalities}, rs, priv) ::
       remove_aliases_sig (Env.add_module id pres mty env) args rem
   | Sig_modtype(id, mtd, priv) :: rem ->
       Sig_modtype(id, mtd, priv) ::

@@ -263,7 +263,9 @@ exception Apply_error of {
       Typedtree.mode_with_locks)  list ;
   }
 
-val expand_module_alias: strengthen:bool -> Env.t -> Path.t -> Types.module_type
+(** [Env.find_aliased_module], with the type strengthened if asked. *)
+val expand_module_alias:
+  strengthen:bool -> Env.t -> Path.t -> Types.module_type * Env.mode_with_locks
 
 module Functor_inclusion_diff: sig
   module Defs: sig

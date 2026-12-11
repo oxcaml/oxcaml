@@ -713,7 +713,7 @@ module F : functor (M : S @ portable) -> sig end @@ stateless
   be an binary operator *)
 module M' = (M @ portable)
 [%%expect{|
-module M' = M @@ stateless
+module M' = M
 |}]
 
 module M' = (M : S @ portable)
@@ -772,7 +772,7 @@ module G :
 
 module (G' @ portable) = F
 [%%expect{|
-module G' = F @@ stateless
+module G' = F
 |}]
 
 module rec (F @ portable) () = struct end
@@ -1699,6 +1699,12 @@ module type S = sig
 end
 [%%expect{|
 module Foo : sig end @@ stateless
+Line 3, characters 29-40:
+3 |   module Foo = Foo [@foo] @@ nonportable
+                                 ^^^^^^^^^^^
+Warning 223 [modality-on-alias]: This modality has no effect:
+  a module alias has no modality.
+
 module type S = sig module Foo = Foo end
 |}]
 

@@ -515,14 +515,11 @@ module M : sig external length : string -> int = "%string_length" end @@
   portable
 |}]
 
+(* An alias has no mode of its own: the annotation is checked and forgotten. *)
 module M' = (M @ nonportable)
 let () = portable_use M'.length
 [%%expect{|
 module M' = M
-Line 2, characters 22-31:
-2 | let () = portable_use M'.length
-                          ^^^^^^^^^
-Error: This value is "nonportable" but is expected to be "portable".
 |}]
 
 (* The example below demonstrates the need to zap modalities from [with module]
@@ -1291,12 +1288,12 @@ module M_Func_portable : Func_portable @@ portable
 val bar : unit -> (module Func_portable) @ contended = <fun>
 |}]
 
-module M_Func_portable' @ nonportable = M_Func_portable
+module M_Func_portable' @ nonportable = (M_Func_portable : Func_portable)
 let (bar @ portable) () =
   let k = (module M_Func_portable' : Func_portable) in
   k
 [%%expect{|
-module M_Func_portable' = M_Func_portable
+module M_Func_portable' : Func_portable
 Line 3, characters 18-34:
 3 |   let k = (module M_Func_portable' : Func_portable) in
                       ^^^^^^^^^^^^^^^^
@@ -1308,19 +1305,21 @@ Error: The module "M_Func_portable'" is "nonportable"
 
 (* Moreover, note that modules don't cross locality *)
 let _ =
-  let module M_Func_portable' @ local = M_Func_portable in
+  let module M_Func_portable' @ local =
+    (M_Func_portable : Func_portable)
+  in
   let (bar @ global) () =
     let k = (module M_Func_portable' : Func_portable) in
     k
   in
   bar
 [%%expect{|
-Line 4, characters 20-36:
-4 |     let k = (module M_Func_portable' : Func_portable) in
+Line 6, characters 20-36:
+6 |     let k = (module M_Func_portable' : Func_portable) in
                         ^^^^^^^^^^^^^^^^
 Error: The module "M_Func_portable'" is "local"
        but is expected to be "global"
-         because it is used inside the function at lines 3-5, characters 21-5
+         because it is used inside the function at lines 5-7, characters 21-5
          which is expected to be "global".
 |}]
 

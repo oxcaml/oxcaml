@@ -224,17 +224,17 @@ Error: The value "N'.foo" is "nonportable"
          which is expected to be "portable".
 |}]
 
-(* module aliases in structures still walk locks. *)
+(* a module alias in a structure walks no lock; a use through it does. *)
 let (bar @ portable) () =
     let module N = struct
         module L = M
     end in
     N.L.foo ()
 [%%expect{|
-Line 3, characters 19-20:
-3 |         module L = M
-                       ^
-Error: The module "M" is "nonportable"
+Line 5, characters 4-11:
+5 |     N.L.foo ()
+        ^^^^^^^
+Error: The value "N.L.foo" is "nonportable"
        but is expected to be "portable"
          because it is used inside the function at lines 1-5, characters 21-14
          which is expected to be "portable".
@@ -603,8 +603,9 @@ Error: Signature mismatch:
        but the second is "portable".
 |}]
 
-(* Testing modalities on module aliases in signatures.
-   Default modalities like `sig @@ portable` apply to the alias module itself. *)
+(* Testing modalities on module aliases in signatures. An absent alias has no
+   modality: neither the default modality of the signature nor an explicit one
+   applies to it. *)
 
 module AliasTarget = struct
   let f () = ()
@@ -617,11 +618,10 @@ module type SigWithModalAlias = sig @@ portable
   module M = AliasTarget
 end
 [%%expect{|
-module type SigWithModalAlias = sig module M = AliasTarget @@ portable end
+module type SigWithModalAlias = sig module M = AliasTarget end
 |}]
 
-(* The alias M is portable (due to sig @@ portable), so it can be accessed
-   as portable even from a nonportable first-class module. *)
+(* [X.M] is [AliasTarget], which is portable, whatever the mode of [X]. *)
 let test_modal_alias
     ((module X) : (module SigWithModalAlias) @ nonportable) =
   let module _ @ portable = X.M in
@@ -630,7 +630,7 @@ let test_modal_alias
 val test_modal_alias : (module SigWithModalAlias) -> unit = <fun>
 |}]
 
-(* Without the default modality, accessing the alias as portable fails. *)
+(* The default modality makes no difference. *)
 module type SigWithNonmodalAlias = sig
   module M = AliasTarget
 end
@@ -641,10 +641,7 @@ let test_nonmodal_alias
   ()
 [%%expect{|
 module type SigWithNonmodalAlias = sig module M = AliasTarget end
-Line 7, characters 28-31:
-7 |   let module _ @ portable = X.M in
-                                ^^^
-Error: The module is "nonportable" but is expected to be "portable".
+val test_nonmodal_alias : (module SigWithNonmodalAlias) -> unit = <fun>
 |}]
 
 (* Explicit modality on alias: `module M = AliasTarget @@ portable` syntax *)
@@ -652,8 +649,13 @@ module type SigWithExplicitModalAlias1 = sig
   module M = AliasTarget @@ portable
 end
 [%%expect{|
-module type SigWithExplicitModalAlias1 =
-  sig module M = AliasTarget @@ portable end
+Line 2, characters 28-36:
+2 |   module M = AliasTarget @@ portable
+                                ^^^^^^^^
+Warning 223 [modality-on-alias]: This modality has no effect:
+  a module alias has no modality.
+
+module type SigWithExplicitModalAlias1 = sig module M = AliasTarget end
 |}]
 
 let test_explicit_modal_alias1
@@ -670,8 +672,13 @@ module type SigWithExplicitModalAlias2 = sig
   module (M @@ portable) = AliasTarget
 end
 [%%expect{|
-module type SigWithExplicitModalAlias2 =
-  sig module M = AliasTarget @@ portable end
+Line 2, characters 15-23:
+2 |   module (M @@ portable) = AliasTarget
+                   ^^^^^^^^
+Warning 223 [modality-on-alias]: This modality has no effect:
+  a module alias has no modality.
+
+module type SigWithExplicitModalAlias2 = sig module M = AliasTarget end
 |}]
 
 let test_explicit_modal_alias2
@@ -698,11 +705,10 @@ let alias_chain_crossing ((module Lib__Sexp) : (module Sexp) @ nonportable) =
 [%%expect{|
 module type Sexp =
   sig module Utf8 : sig val to_string : int -> string @@ portable end end
-val alias_chain_crossing : (module Sexp) @ stateless nonportable -> unit =
-  <fun>
+val alias_chain_crossing : (module Sexp) -> unit = <fun>
 |}]
 
-(* Abstract module types do not provide mode crossing. *)
+(* Absent aliases are compared by path alone, whatever the module type... *)
 module type Abstract = sig
   module type S
   module M : S
@@ -715,21 +721,10 @@ let abstract_alias ((module X) : (module Abstract) @ nonportable) =
   ()
 [%%expect{|
 module type Abstract = sig module type S module M : S end
-Lines 7-9, characters 54-5:
-7 | ......................................................struct
-8 |     module N = X.M
-9 |   end...
-Error: Signature mismatch:
-       Modules do not match:
-         sig module N = X.M @@ stateless nonportable end @ nonportable
-       is not included in
-         sig module N = X.M @@ portable end @ nonportable
-       In module "N":
-       Got "nonportable"
-       but expected "portable".
+val abstract_alias : (module Abstract) -> unit = <fun>
 |}]
 
-(* Nonportable contents prevent crossing. *)
+(* ... and whatever the contents. *)
 module type Sexp' = sig
   module Utf8 : sig val to_string : int -> string end
 end
@@ -745,25 +740,211 @@ let alias_chain_no_crossing
 [%%expect{|
 module type Sexp' =
   sig module Utf8 : sig val to_string : int -> string end end
-Lines 9-11, characters 67-5:
- 9 | ...................................................................struct
-10 |     include (Lib.Sexp : module type of struct include Lib.Sexp end)
-11 |   end...
-Error: Signature mismatch:
-       Modules do not match:
-         sig module Utf8 = Lib.Sexp.Utf8 @@ stateless nonportable end @ nonportable
-       is not included in
-         sig module Utf8 = Lib.Sexp.Utf8 @@ portable end @ nonportable
-       In module "Utf8":
-       Modules do not match:
-         (module Lib.Sexp.Utf8) @ nonportable
-       is not included in
-         (module Lib.Sexp.Utf8) @ portable
-       In module "Utf8":
-       Values do not match:
-         val to_string : int -> string (* in a structure at nonportable *)
-       is not included in
-         val to_string : int -> string (* in a structure at portable *)
-       The first is "nonportable"
-       but the second is "portable".
+val alias_chain_no_crossing : (module Sexp') -> unit = <fun>
+|}]
+
+(* The contents are checked where the alias is used. *)
+let alias_chain_use ((module Lib__Sexp) : (module Sexp') @ nonportable) =
+  let module Lib__ = struct module Sexp = Lib__Sexp end in
+  let module Lib = struct module Sexp = Lib__.Sexp end in
+  let (f @ portable) () = Lib.Sexp.Utf8.to_string 0 in
+  ()
+[%%expect{|
+Line 4, characters 26-49:
+4 |   let (f @ portable) () = Lib.Sexp.Utf8.to_string 0 in
+                              ^^^^^^^^^^^^^^^^^^^^^^^
+Error: The value "Lib.Sexp.Utf8.to_string" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at line 4, characters 21-51
+         which is expected to be "portable".
+|}]
+
+(* The same holds for aliases to modules from other compilation units. *)
+module type Persistent_alias_default = sig @@ portable
+  module L = Stdlib__List
+end
+[%%expect{|
+module type Persistent_alias_default = sig module L = List end
+|}]
+
+module type Persistent_alias_explicit = sig
+  module L = Stdlib__List @@ portable
+end
+[%%expect{|
+Line 2, characters 29-37:
+2 |   module L = Stdlib__List @@ portable
+                                 ^^^^^^^^
+Warning 223 [modality-on-alias]: This modality has no effect:
+  a module alias has no modality.
+
+module type Persistent_alias_explicit = sig module L = List end
+|}]
+
+(* Such an alias has no mode of its own and doesn't close over its target. *)
+let (persistent_alias_in_closure @ portable) () =
+  let module N = struct module L = Stdlib__List end in
+  N.L.length [1]
+[%%expect{|
+val persistent_alias_in_closure : unit -> int = <fun>
+|}]
+
+(* An absent alias is made present when the module that it names is hidden. It
+   is then a field like any other, whose modality is inferred. *)
+type hidden = { mutable x : int }
+module type Hidden = sig val r : hidden end
+
+module Hidden_contended (P : Hidden @ contended) = struct
+  module X = struct
+    open struct module M = P end
+    module B = M
+    let y = { x = 1 }
+  end
+  let () = X.y.x <- 2
+end
+[%%expect{|
+type hidden = { mutable x : int; }
+module type Hidden = sig val r : hidden end
+module Hidden_contended :
+  functor (P : Hidden @ contended) ->
+    sig
+      module X :
+        sig
+          module B : sig val r : hidden end @@ contended
+          val y : hidden @@ stateless
+        end
+    end
+  @@ stateless
+|}]
+
+module Hidden_contended (P : Hidden @ contended) = struct
+  module X = struct
+    open struct module M = P end
+    module B = M
+  end
+  let () = X.B.r.x <- 2
+end
+[%%expect{|
+Line 6, characters 11-16:
+6 |   let () = X.B.r.x <- 2
+               ^^^^^
+Error: This value is "contended"
+       but is expected to be "corrupted" or "uncontended"
+         because its mutable field "x" is being written.
+|}]
+
+(* Making the alias present is a use of the module that it names. *)
+module Hidden_nonportable = struct let (g @ nonportable) () = () end
+
+let (hidden_alias_in_closure @ portable) () =
+  let module X = struct
+    include struct module M = Hidden_nonportable end
+    module B = M
+    module M = struct end
+  end in
+  ()
+[%%expect{|
+module Hidden_nonportable : sig val g : unit -> unit end @@ stateless
+  nonportable
+Line 6, characters 4-16:
+6 |     module B = M
+        ^^^^^^^^^^^^
+Error: The module "M" is "nonportable"
+         because it contains the value "g" defined as the expression at line 1, characters 40-41
+         which is "nonportable".
+       However, the module "M" highlighted is expected to be "portable"
+         because it is used inside the function at lines 3-9, characters 41-4
+         which is expected to be "portable".
+|}]
+
+(* The same holds for an alias in a nested structure... *)
+module Hidden_nested (P : Hidden @ contended) = struct
+  module X = struct
+    open struct module M = P end
+    module Inner = struct
+      module B = M
+      let z = { x = 0 }
+    end
+  end
+  let () = X.Inner.z.x <- 2
+end
+[%%expect{|
+module Hidden_nested :
+  functor (P : Hidden @ contended) ->
+    sig
+      module X :
+        sig
+          module Inner :
+            sig
+              module B : sig val r : hidden end @@ contended
+              val z : hidden @@ stateless
+            end
+        end
+    end
+  @@ stateless
+|}]
+
+module Hidden_nested (P : Hidden @ contended) = struct
+  module X = struct
+    open struct module M = P end
+    module Inner = struct module B = M end
+  end
+  let () = X.Inner.B.r.x <- 2
+end
+[%%expect{|
+Line 6, characters 11-22:
+6 |   let () = X.Inner.B.r.x <- 2
+               ^^^^^^^^^^^
+Error: This value is "contended"
+       but is expected to be "corrupted" or "uncontended"
+         because its mutable field "x" is being written.
+|}]
+
+(* ... and in the result of a functor, which then closes over the module that
+   the alias names. *)
+module Hidden_functor (P : sig val f : unit -> unit end) = struct
+  module X = struct
+    open struct module M = P end
+    module Fn (Y : sig end) = struct module B = M end
+  end
+  let (g @ portable) () =
+    let module R = X.Fn (struct end) in
+    R.B.f ()
+end
+[%%expect{|
+Line 7, characters 19-23:
+7 |     let module R = X.Fn (struct end) in
+                       ^^^^
+Error: The module "X.Fn" is "nonportable"
+         because it closes over the value "M.f" at lines 2-5, characters 13-5
+         which is "nonportable".
+       However, the module "X.Fn" highlighted is expected to be "portable"
+         because it is used inside the function at lines 6-8, characters 21-12
+         which is expected to be "portable".
+|}]
+
+(* A functor parameter cannot be aliased: binding a module to it makes a
+   present module, and the closure captures the parameter. *)
+module Bind_parameter (X : sig val x : int val f : unit -> unit end) = struct
+  let (g @ portable) () =
+    let module M = X in
+    M.x
+end
+[%%expect{|
+Line 3, characters 19-20:
+3 |     let module M = X in
+                       ^
+Error: The module "X" is "nonportable"
+       but is expected to be "portable"
+         because it is used inside the function at lines 2-4, characters 21-7
+         which is expected to be "portable".
+|}]
+
+module Bind_parameter (X : sig val x : int val f : unit -> unit end) = struct
+  let (g @ portable) () = X.x
+end
+[%%expect{|
+module Bind_parameter :
+  functor (X : sig val x : int val f : unit -> unit end) ->
+    sig val g : unit -> int @@ stateless end
+  @@ stateless
 |}]

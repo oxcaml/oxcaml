@@ -46,9 +46,7 @@ type summary =
   | Env_type of summary * Ident.t * type_declaration
   | Env_extension of summary * Ident.t * extension_constructor
   | Env_module of summary * Ident.t * module_presence * module_declaration *
-      Mode.With_regionality.l * locks
-  (* CR zqian: change to [locks option], so for module aliases it could be
-  [Some []]. *)
+      Mode.With_regionality.l
   | Env_modtype of summary * Ident.t * modtype_declaration
   | Env_class of summary * Ident.t * class_declaration
   | Env_cltype of summary * Ident.t * class_type_declaration
@@ -113,6 +111,16 @@ val find_value: Path.t -> t -> Subst.Lazy.value_description
 val find_type: Path.t -> t -> type_declaration
 val find_type_descrs: Path.t -> t -> type_descriptions
 val find_module_lazy: Path.t -> t -> Subst.Lazy.module_declaration
+(* The module that the module at the given path really is, found in one go.
+   An absent alias is a mere name for another module, with no mode of its own:
+   a chain of them is followed to the first module that is present, whose
+   mode is returned, with the locks between its definition and here. The path
+   and the declaration are the normalized ones: a present module can still be
+   known to be equal to another one, which gives its type. This can load a
+   cmi. *)
+val find_aliased_module:
+  Path.t -> t ->
+  Path.t * Subst.Lazy.module_declaration * (Mode.With_regionality.l * locks)
 val find_module: Path.t -> t -> module_declaration
 val find_modtype_lazy: Path.t -> t -> Subst.Lazy.modtype_declaration
 val find_modtype: Path.t -> t -> modtype_declaration
@@ -487,10 +495,10 @@ val add_module_lazy:
   t
 val add_module_declaration: ?arg:bool -> ?shape:Shape.t -> check:bool ->
   Ident.t -> module_presence -> module_declaration ->
-  ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> ?locks:locks -> t -> t
+  ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> t -> t
 val add_module_declaration_lazy: ?arg:bool -> update_summary:bool ->
   Ident.t -> module_presence -> Subst.Lazy.module_declaration ->
-  ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> ?locks:locks -> t -> t
+  ?mode:(Mode.allowed * 'r) Mode.With_regionality.t -> t -> t
 val add_modtype: Ident.t -> modtype_declaration -> t -> t
 val add_modtype_lazy: update_summary:bool ->
    Ident.t -> Subst.Lazy.modtype_declaration -> t -> t
@@ -538,7 +546,9 @@ val filter_non_loaded_persistent : (Ident.t -> bool) -> t -> t
 (* Insertion of all fields of a signature. *)
 
 val add_signature: signature -> t -> t
-val add_signature_lazy: Subst.Lazy.signature_item list -> t -> t
+(* [mode] is the mode of the module that the items are components of. *)
+val add_signature_lazy:
+  ?mode:Mode.With_regionality.l -> Subst.Lazy.signature_item list -> t -> t
 
 (* Insertion of all fields of a signature, relative to the given path.
    Used to implement open. Returns None if the path refers to a functor,
@@ -591,7 +601,7 @@ val enter_module:
 val enter_module_declaration:
   scope:int -> ?arg:bool -> ?shape:Shape.t -> string -> module_presence ->
   module_declaration -> ?mode:(Mode.allowed * 'r) Mode.With_regionality.t ->
-  ?locks:locks -> t -> Ident.t * t
+  t -> Ident.t * t
 val enter_modtype:
   scope:int -> string -> modtype_declaration -> t -> Ident.t * t
 val enter_class: scope:int -> string -> class_declaration -> t -> Ident.t * t
@@ -622,6 +632,8 @@ val enter_unbound_value : string -> value_unbound_reason -> t -> t
 val enter_unbound_module : string -> module_unbound_reason -> t -> t
 
 (* Lock the environment *)
+
+val add_locks : locks -> t -> t
 
 val add_closure_lock : Mode.Hint.pinpoint
   -> ('l * Mode.allowed) Mode.With_regionality.Comonadic.t -> t -> t

@@ -8575,15 +8575,14 @@ and type_expect_
                   md_loc = name.loc;
                   md_uid; }
               in
-              let mode, locks = modl.mod_mode in
-              let locks = Option.map (fun (a, _, _) -> a) locks in
+              let mode = mode_without_locks_exn modl.mod_mode in
               let (id, new_env) =
                 match name.txt with
                 | None -> None, env
                 | Some name ->
                     let id, env =
                       Env.enter_module_declaration
-                        ~scope ~shape:md_shape name pres md ~mode ?locks env
+                        ~scope ~shape:md_shape name pres md ~mode env
                     in
                     Some id, env
               in

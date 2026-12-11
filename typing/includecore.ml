@@ -77,21 +77,27 @@ let child_modes_with_modalities id ~modalities:(moda0, moda1) = function
     end
   | Specific ((m0, c), m1)->
     let c = child_close_over_coercion_opt id c in
-    begin match Mode.Modality.to_const_opt moda1 with
-    | None ->
+    begin match Mode.Modality.inferred_mode moda1 with
+    | Some m ->
       (* Inferred modalities on the expected side arise only with both sides
           physically equal: [wrap_constraint_with_shape] invokes the inclusion
           check with identical modes, and expanding the same module alias on
           both sides (see [try_modtypes]) can reach here with different modes.
           Since the modalities coincide, children's modes are related whenever
-          the parents' are; if the parents' are not, defer to the per-item
-          checks, which take modalities and mode crossing into account. *)
+          the parents' are: the child is checked at the mode that its modality
+          was inferred from, which matters for what the child contains (an
+          absent alias made present is checked against that mode). If the
+          parents' are not, defer to the per-item checks, which take
+          modalities and mode crossing into account. *)
       assert (moda0 == moda1);
       begin match Mode.With_regionality.submode m0 m1 with
-      | Ok () -> Ok All
+      | Ok () ->
+        Ok (Specific ((Mode.With_regionality.disallow_right m, c),
+                      Mode.With_regionality.disallow_left m))
       | Error _ -> Ok (Specific ((m0, c), m1))
       end
-    | Some moda1 ->
+    | None ->
+      let moda1 = Mode.Modality.to_const_exn moda1 in
       let m0 = Mode.Modality.apply_left moda0 m0 in
       let m1 = Mode.Modality.Const.apply_right moda1 m1 in
       Ok (Specific ((m0, c), m1))

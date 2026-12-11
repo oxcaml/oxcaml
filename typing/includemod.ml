@@ -667,8 +667,12 @@ and shallow_module_paths env subst p1 mty2 p2 =
     | Mty_alias _ | Mty_ident _ | Mty_signature _ | Mty_functor _
     | exception Not_found -> false
 
-let rec modtypes ~core ~direction ~loc env subst ~modes mty1 mty2 shape =
-  match try_modtypes ~core ~direction ~loc env subst ~modes mty1 mty2 shape with
+let rec modtypes ~core ~direction ~loc env subst ~modes ?present1 mty1 mty2
+    shape =
+  match
+    try_modtypes ~core ~direction ~loc env subst ~modes ?present1 mty1 mty2
+      shape
+  with
   | Ok _ as ok -> ok
   | Error reason ->
     let mty1 = Subst.Lazy.force_modtype mty1 in
@@ -677,7 +681,9 @@ let rec modtypes ~core ~direction ~loc env subst ~modes mty1 mty2 shape =
     in
     Error Error.(mdiff mty1 mty2 modes reason)
 
-and try_modtypes ~core ~direction ~loc env subst ~modes
+(* [present1] says that [mty1], if an alias, is the type of a module that is
+   present, with a mode of its own in [modes]. *)
+and try_modtypes ~core ~direction ~loc env subst ~modes ?(present1 = false)
   mty1 mty2 orig_shape =
   let open Subst.Lazy in
   (* Do a quick nominal comparison for simple types and if that fails, try to
@@ -686,8 +692,39 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
     | Mty_alias _ -> true
     | _ -> false
   in
+  (* An absent alias has no mode of its own. It is checked at the mode of the
+     module it names, a use of which crosses the locks to that module; both
+     are found with its type. If there is no lock, that module is no further
+     than the module being checked, whose locks are kept. *)
+  let modes_through_absent_alias path (m1, locks) = function
+    | All -> All
+    | Specific ((_, held_locks), m2) ->
+        let held_locks =
+          if Env.locks_is_empty locks then held_locks
+          else Some (locks, Untypeast.lident_of_path path, loc)
+        in
+        Specific ((m1, held_locks), m2)
+  in
+  let absent_alias =
+    match mty1, modes with
+    | Mty_alias _, Specific _ -> not present1
+    | _, _ -> false
+  in
   match mty1, mty2 with
   | _ when shallow_modtypes env subst mty1 mty2 ->
+    let modes =
+      match mty1 with
+      | Mty_alias p1 when absent_alias -> begin
+          (* [mty2] can be a module with a mode of its own. *)
+          match Env.find_aliased_module p1 env with
+          | _, _, mode_with_locks ->
+              Ok (modes_through_absent_alias p1 mode_with_locks modes)
+          | exception Not_found ->
+              Error (Error.Mt_core (Error.Unbound_module_path p1))
+        end
+      | _ -> Ok modes
+    in
+    let* modes in
     begin match Includecore.check_modes env ~item:Module
       ~crossing:Ctype.mode_crossing_module modes with
     | Error e ->
@@ -702,15 +739,22 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
     | Ok () ->
     Ok (Tcoerce_none, orig_shape)
     end
-  | (Mty_alias p1, _) when not (is_alias mty2) -> begin
+  | (Mty_alias alias1, _) when not (is_alias mty2) -> begin
     match
-      Env.normalize_module_path (Some Location.none) env p1
+      Env.normalize_module_path (Some Location.none) env alias1
     with
     | exception Env.Error (Env.Missing_module (_, _, path)) ->
         Error Error.(Mt_core(Unbound_module_path path))
     | p1 ->
-        begin match Env.find_module_lazy p1 env with
-        | md -> begin
+        begin match
+          if absent_alias then
+            let p1, md, mode_with_locks =
+              Env.find_aliased_module alias1 env
+            in
+            p1, md, modes_through_absent_alias alias1 mode_with_locks modes
+          else p1, Env.find_module_lazy p1 env, modes
+        with
+        | p1, md, modes -> begin
             match strengthened_modtypes ~core ~direction ~loc ~aliasable:true
                     env subst ~modes md.md_type p1 mty2 orig_shape
             with
@@ -739,6 +783,19 @@ and try_modtypes ~core ~direction ~loc env subst ~modes
         Includecore.check_modes env ~item:Module
           ~crossing:Ctype.mode_crossing_functor modes
         |> map_error (fun e -> Error.Mode e)
+      in
+      let env =
+        (* The coercion of a functor is a functor, which closes over the
+           modules that the absent aliases it makes present name. *)
+        match modes with
+        | All -> env
+        | Specific ((_, held_locks), {comonadic; _}) ->
+            let env =
+              match held_locks with
+              | None -> env
+              | Some (locks, _, _) -> Env.add_locks locks env
+            in
+            Env.add_closure_lock (loc, Functor) comonadic env
       in
       let cc_arg, env, subst =
         let direction = Directionality.negate direction in
@@ -905,9 +962,9 @@ and equate_one_functor_param subst env arg2' name1 name2  =
       env, subst
 
 and strengthened_modtypes ~core ~direction ~loc ~aliasable env
-    subst mty1 path1 mty2 shape =
+    subst ~modes ?present1 mty1 path1 mty2 shape =
   let mty1 = Mtype.strengthen_lazy ~aliasable mty1 path1 in
-  modtypes ~core ~direction ~loc env subst mty1 mty2 shape
+  modtypes ~core ~direction ~loc env subst ~modes ?present1 mty1 mty2 shape
 
 and strengthened_module_decl ~loc ~aliasable ~core ~direction env
     subst ~mmodes  md1 path1 md2 shape =
@@ -925,7 +982,15 @@ and signatures ~core ~direction ~loc env subst ~modes sig1 sig2 mod_shape =
   let sig1 = force_signature_once sig1 in
   let sig2 = force_signature_once sig2 in
   let new_env =
-    Env.add_signature_lazy sig1 (Env.in_signature true env) in
+    (* The components are recorded at the mode of the module, for the absent
+       aliases that name one of them. *)
+    let mode =
+      match modes with
+      | All -> None
+      | Specific ((mode, _), _) ->
+          Some (Mode.With_regionality.disallow_right mode)
+    in
+    Env.add_signature_lazy ?mode sig1 (Env.in_signature true env) in
   (* Keep ids for module aliases *)
   let (id_pos_list,_) =
     List.fold_left
@@ -1034,9 +1099,9 @@ and signature_components :
               let orig_shape =
                 Shape.(proj orig_shape (Item.module_ id1))
               in
-              let item =
+              let present_at_runtime, item =
                 module_declarations ~core ~direction ~loc env subst id1
-                  mty1 mty2 ~mmodes orig_shape
+                  ~pres1 ~pres2 mty1 mty2 ~mmodes orig_shape
               in
               let item, shape_map =
                 match item with
@@ -1050,14 +1115,6 @@ and signature_components :
                        there is a type error.
                        It could still be useful for merlin. *)
                     Shape.Map.add_module shape_map id1 orig_shape
-              in
-              let present_at_runtime, item =
-                match pres1, pres2, mty1.md_type with
-                | Mp_present, Mp_present, _ -> true, item
-                | _, Mp_absent, _ -> false, item
-                | Mp_absent, Mp_present, Mty_alias p1 ->
-                    true, Result.map (fun i -> Tcoerce_alias (env, p1, i)) item
-                | Mp_absent, Mp_present, _ -> assert false
               in
               let item = mark_error_as_unrecoverable item in
               let paired_uids = (mty1.md_uid, mty2.md_uid) in
@@ -1153,8 +1210,8 @@ and signature_components :
        in
        Sign_diff.merge first rest
 
-and module_declarations ~core ~direction ~loc env subst id1 ~mmodes md1 md2
-      orig_shape =
+and module_declarations ~core ~direction ~loc env subst id1 ~pres1 ~pres2
+      ~mmodes md1 md2 orig_shape =
   let open Subst.Lazy in
   Builtin_attributes.check_alerts_inclusion
     ~def:md1.md_loc
@@ -1165,15 +1222,52 @@ and module_declarations ~core ~direction ~loc env subst id1 ~mmodes md1 md2
   let p1 = Path.Pident id1 in
   if Directionality.mark_as_used direction then
     Env.mark_module_used md1.md_uid;
-  let modalities = md1.md_modalities, md2.md_modalities in
-  let id = Ident.name id1 in
-  let* modes =
-    Includecore.child_modes_with_modalities id ~modalities mmodes
-    |> map_error (fun e -> Error.(Core (Modalities e)))
+  let modes =
+    match pres1, pres2 with
+    | _, Mp_absent ->
+        (* An absent alias has no mode of its own: inclusion into one is
+           governed by path equality alone. *)
+        Ok All
+    | Mp_absent, Mp_present ->
+        (* The alias is checked at the mode of the module it names, see
+           [try_modtypes]: it has no modality, and the mode that one would
+           give it is not looked at. *)
+        let modality1 =
+          match mmodes with
+          | All -> Mode.Modality.(Const.id |> of_const)
+          | Specific _ -> md2.md_modalities
+        in
+        Includecore.child_modes_with_modalities (Ident.name id1)
+          ~modalities:(modality1, md2.md_modalities) mmodes
+        |> map_error (fun e -> Error.(Core (Modalities e)))
+    | Mp_present, Mp_present ->
+        Includecore.child_modes_with_modalities (Ident.name id1)
+          ~modalities:(md1.md_modalities, md2.md_modalities) mmodes
+        |> map_error (fun e -> Error.(Core (Modalities e)))
   in
-  strengthened_modtypes ~core ~direction ~loc ~aliasable:true env subst ~modes
-    md1.md_type p1 md2.md_type orig_shape
-  |> map_error (fun x -> Error.Module_type x)
+  let present1 =
+    match pres1 with
+    | Mp_present -> true
+    | Mp_absent -> false
+  in
+  let present_at_runtime, coerce =
+    match pres1, pres2, md1.md_type with
+    | Mp_present, Mp_present, _ -> true, Fun.id
+    | _, Mp_absent, _ -> false, Fun.id
+    | Mp_absent, Mp_present, Mty_alias path ->
+        true, (fun cc -> Tcoerce_alias (env, path, cc))
+    | Mp_absent, Mp_present, _ -> assert false
+  in
+  let item =
+    let* modes in
+    let* cc, shape =
+      strengthened_modtypes ~core ~direction ~loc ~aliasable:true env subst
+        ~modes ~present1 md1.md_type p1 md2.md_type orig_shape
+      |> map_error (fun x -> Error.Module_type x)
+    in
+    Ok (coerce cc, shape)
+  in
+  present_at_runtime, item
 
 (* Inclusion between module type specifications *)
 
@@ -1709,10 +1803,15 @@ let strengthened_module_decl ~loc ~aliasable env ~mark ~mmodes md1 path1 md2 =
       raise (Error(env,Error.(In_Module_type d)))
 
 let expand_module_alias ~strengthen env path =
-  try
-    Mtype.find_type_of_module ~strengthen ~aliasable:true env path
-  with Not_found ->
-    raise (Error(env,In_Expansion(Error.Unbound_module_path path)))
+  match Env.find_aliased_module path env with
+  | path, md, mode_with_locks ->
+      let mty =
+        if strengthen then Mtype.strengthen_lazy ~aliasable:true md.md_type path
+        else md.md_type
+      in
+      Subst.Lazy.force_modtype mty, mode_with_locks
+  | exception Not_found ->
+      raise (Error(env,In_Expansion(Error.Unbound_module_path path)))
 
 let check_modtype_equiv ~loc env id mty1 mty2 =
   let mty1' = Subst.Lazy.of_modtype mty1 in

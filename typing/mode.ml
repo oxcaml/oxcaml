@@ -8360,6 +8360,11 @@ module Modality = struct
     let monadic = Monadic.infer ~md_mode:md_mode.monadic ~mode:mode.monadic in
     { monadic; comonadic }
 
+  let inferred_mode (t : t) : With_regionality.lr option =
+    match t.monadic, t.comonadic with
+    | Diff (_, monadic), Exactly (_, comonadic) -> Some { monadic; comonadic }
+    | (Const _ | Diff _ | Undefined), (Const _ | Exactly _ | Undefined) -> None
+
   let zap_to_id t =
     let { monadic; comonadic } = t in
     let comonadic = Comonadic.zap_to_id comonadic in

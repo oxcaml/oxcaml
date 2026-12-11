@@ -1300,6 +1300,10 @@ module type S = sig
         The caller should ensure that for comonadic axes, [md_mode >= mode]. *)
     val infer : md_mode:With_regionality.lr -> mode:With_regionality.lr -> t
 
+    (** The [mode] that an inferred modality was inferred from; [None] for a
+        constant modality. *)
+    val inferred_mode : t -> With_regionality.lr option
+
     (* The following zapping functions possibly mutate a potentially inferred
        modality [m] to a constant modality [c]. The constant modality is
        returned. The following coherence conditions hold:

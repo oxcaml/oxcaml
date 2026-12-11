@@ -20,9 +20,7 @@
  module = "modality_alias_reject.mli";
  ocamlc.byte;
  module = "modality_alias_reject.ml";
- ocamlc_byte_exit_status = "2";
  ocamlc.byte;
- check-ocamlc.byte-output;
 *)
 
 (* Regression test: checking this unit against its interface used to crash
@@ -36,10 +34,12 @@
      implementation and the interface, so the interface keeps the portable
      modality on the alias declaration.
 
-   The portability claim is now checked structurally: this unit is accepted
-   because [Modality_alias_lib] only contains an [int], which crosses
-   portability, while [modality_alias_reject.ml] (whose library contains a
-   function) is rejected with a proper error. *)
+   The portability claim is checked structurally. [Inner] is an alias to a
+   module from another compilation unit: it carries no modality and is not a
+   runtime component of [Outer], so [Outer] crosses portability whatever the
+   library contains. Both this unit and [modality_alias_reject.ml] (whose
+   library contains a function) are accepted; using the library's nonportable
+   values through [Inner] is checked where they are used. *)
 
 module Outer = struct
   module Inner = Modality_alias_lib
