@@ -260,6 +260,30 @@ module type Multi_const =
   sig val multi : 'a @ [< 'm & global portable] -> 'a @ [> 'm] end
 |}]
 
+(* Unlike constant mode annotations, constant bounds do not apply mode
+   implications: unspecified axes are unbounded and default to min/max *)
+
+module M_bound_global : sig val f : 'a @ [< global] -> unit end = struct
+  let f (x @ global) = ()
+end
+let g (x @ global unforkable) = M_bound_global.f x
+[%%expect{|
+module M_bound_global : sig val f : 'a @ [< global] -> unit end
+val g : 'a @ [< global > unforkable] -> unit @ [> dynamic] = <fun>
+|}]
+
+module M_const_global : sig val f : 'a @ global -> unit end = struct
+  let f (x @ global) = ()
+end
+let g (x @ global unforkable) = M_const_global.f x
+[%%expect{|
+module M_const_global : sig val f : 'a -> unit end
+Line 4, characters 49-50:
+4 | let g (x @ global unforkable) = M_const_global.f x
+                                                     ^
+Error: This value is "unforkable" but is expected to be "forkable".
+|}]
+
 (* Invalid signatures *)
 
 (* Invalid: constant modes cannot be mixed with mode variables *)
