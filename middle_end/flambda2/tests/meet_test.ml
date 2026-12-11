@@ -491,6 +491,39 @@ let test_meet_array_element_kinds () =
   | Bottom -> Format.eprintf "@.Bottom@."
   | Ok (meet_ty, _env) -> Format.eprintf "@[<v>@;<1 2>%a@]@.@." T.print meet_ty
 
+(* Two element kinds that have values in common, neither of which is included in
+   the other: a block of tag 0 or null, and any value but null. *)
+let test_meet_array_element_kinds_that_overlap () =
+  let env = create_env () in
+  let machine_width = TE.machine_width env in
+  let immutable_array kind =
+    T.immutable_array ~element_kind:(Ok kind)
+      ~fields:[T.unknown_with_subkind ~machine_width kind]
+      Alloc_mode.For_types.heap ~machine_width
+  in
+  let block_or_null =
+    K.With_subkind.variant ~consts:Target_ocaml_int.Set.empty
+      ~non_consts:
+        (Tag.Scannable.Map.singleton Tag.Scannable.zero
+           K.With_subkind.Non_null_value_subkind.Undetermined)
+      Nullable
+  in
+  Flambda2_ui.Flambda_colours.without_colours ~f:(fun () ->
+      List.iter
+        (fun (name, algorithm) ->
+          Oxcaml_flags.Flambda2.join_algorithm := Oxcaml_flags.Set algorithm;
+          match
+            T.meet env
+              (immutable_array block_or_null)
+              (immutable_array K.With_subkind.any_non_null_value)
+          with
+          | Bottom -> Format.eprintf "With the %s implementation: Bottom@." name
+          | Ok (meet_ty, _env) ->
+            Format.eprintf "@[<hov 2>With the %s implementation:@ %a@]@." name
+              T.print meet_ty)
+        ["binary", Oxcaml_flags.Binary; "n-way", Oxcaml_flags.N_way];
+      Oxcaml_flags.Flambda2.join_algorithm := Oxcaml_flags.Default)
+
 let test_make_suitable_with_removed_alias () =
   (* This test is ensuring that [make_suitable_environment] does not
      accidentally lose aliases for removed variables that are only reachable
@@ -602,4 +635,6 @@ let () =
   Format.eprintf "@.MEET ARRAY ELEMENT KINDS@\n@.";
   test_meet_array_element_kinds ();
   Format.eprintf "@.MAKE SUITABLE WITH REMOVED ALIASES@\n@.";
-  test_make_suitable_with_removed_alias ()
+  test_make_suitable_with_removed_alias ();
+  Format.eprintf "@.MEET ARRAY ELEMENT KINDS THAT OVERLAP@\n@.";
+  test_meet_array_element_kinds_that_overlap ()

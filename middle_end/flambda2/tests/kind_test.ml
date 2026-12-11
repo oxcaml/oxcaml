@@ -269,6 +269,16 @@ let () =
     | Proved is_null -> is_null
     | Unknown -> false)
 
+(* [compatible] on the variant with no constructors, or null. Its only value is
+   null. *)
+
+let () =
+  let only_null = K.variant ~consts:no_ints ~non_consts:no_tags Nullable in
+  check "null alone may be used as a boxed float or null"
+    (K.compatible only_null ~when_used_at:(K.create Boxed_float Nullable));
+  check "null alone may not be used as a tagged integer"
+    (not (K.compatible only_null ~when_used_at:K.tagged_immediate))
+
 (* [compatible]. Each kind has a letter. The row of a kind has one character for
    each kind, in the order of the letters: [y] if [compatible] answers [true]
    for the kind of the row used at the kind of the column, and [.] if it answers
@@ -379,27 +389,51 @@ let () =
       && Tag.Scannable.Map.is_empty non_consts
     | Shaped (Block _) | Class _ | Unabbreviated _ -> false)
 
+(* The proof that every element of an array is a tagged integer. *)
+
+let () =
+  let proved kind =
+    match
+      T.prove_is_immediates_array typing_env
+        (T.mutable_array ~element_kind:(Ok kind) ~length:T.any_tagged_immediate
+           Flambda2_bound_identifiers.Alloc_mode.For_types.heap)
+    with
+    | Proved () -> true
+    | Unknown -> false
+  in
+  let kind letter = List.assoc letter table_kinds in
+  check "an array of tagged integers" (proved (kind 'f'));
+  check "an array of tagged integers or null" (not (proved (kind 'e')));
+  check "an array of the constant constructors 0 and 1" (proved (kind 'g'));
+  check "an array of the kind with no value" (proved (kind 'q'));
+  check "an array of the variant with no constructors, or null"
+    (not (proved (K.variant ~consts:no_ints ~non_consts:no_tags Nullable)));
+  check "an array of values that may be blocks that the GC does not manage"
+    (not (proved (kind 'd')));
+  check "an array of any values" (not (proved (kind 'b')));
+  check "an array of naked floats" (not (proved (kind 'B')))
+
 let compatible_table =
   [ "  abcdefghijklmnopqrstuvwxyzABC";
-    "a yy...........................";
+    "a y............................";
     "b yy...........................";
-    "c yyyy.........................";
+    "c y.y..........................";
     "d yyyy.........................";
-    "e yyyyyy.......................";
+    "e y.y.y........................";
     "f yyyyyy.......................";
-    "g yy....y......................";
-    "h yy.....y.....................";
+    "g yyyyyyy.y....................";
+    "h yyyyyyyyy....................";
     "i yy......y....................";
-    "j yy.......yy..................";
-    "k yy.......yy..................";
+    "j yy......yyy..................";
+    "k y.........y..................";
     "l yy.........y.................";
-    "m yy.......yy.yyy.............y";
-    "n yy.......yy.yyy.............y";
-    "o yy.......yy...y.............y";
-    "p yy.......yy...yy............y";
-    "q yy..............y............";
+    "m yy......yyy.yyy..............";
+    "n yy......yyy..yy..............";
+    "o yy......yyy...y..............";
+    "p yy......yyy.yyyy.............";
+    "q yyyyyyyyyyyyyyyyyyyyyyyyyyy.y";
     "r yy...............yy..........";
-    "s yy...............yy..........";
+    "s y.................y..........";
     "t yy.................y.........";
     "u yy..................y........";
     "v yy...................y..y....";
@@ -409,7 +443,7 @@ let compatible_table =
     "z yy.......................y...";
     "A yy........................y..";
     "B ...........................y.";
-    "C yy.......yy...y.............y" ]
+    "C yy......yyy.................y" ]
 
 let () =
   let letters = String.of_seq (List.to_seq (List.map fst table_kinds)) in

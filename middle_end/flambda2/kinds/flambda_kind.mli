@@ -508,6 +508,17 @@ module With_subkind : sig
   val from_lambda_values_and_unboxed_numbers_only :
     Lambda.layout -> machine_width:Target_system.Machine_width.t -> t
 
+  (** If the two kinds do not have the same [Flambda_kind.t], the answer is
+      [false]. If they have the same [Flambda_kind.t] and it is not [Value], the
+      answer is [true]. The rest is about two [Value] kinds.
+
+      If the answer is [true], every value of kind [t] is of kind
+      [when_used_at].
+
+      The answer [false] proves nothing. It is given for some pairs of block
+      shapes of which the first is included in the second, such as two variants
+      whose blocks do not have the same set of tags. In particular, [false] in
+      both directions does not mean that no value has both kinds. *)
   val compatible : t -> when_used_at:t -> bool
 
   val erase_subkind : t -> t
