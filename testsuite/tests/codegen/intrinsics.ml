@@ -1273,42 +1273,42 @@ module Builtins = struct
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_load_uint8 :
-    nativeint_u -> int
+    nativeint_u -> (int[@untagged])
     = "" "caml_native_pointer_load_unsigned_int8"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_store_uint8 :
-    nativeint_u -> int -> unit
+    nativeint_u -> (int[@untagged]) -> unit
     = "" "caml_native_pointer_store_unsigned_int8"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_load_sint8 :
-    nativeint_u -> int
+    nativeint_u -> (int[@untagged])
     = "" "caml_native_pointer_load_signed_int8"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_store_sint8 :
-    nativeint_u -> int -> unit
+    nativeint_u -> (int[@untagged]) -> unit
     = "" "caml_native_pointer_store_signed_int8"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_load_uint16 :
-    nativeint_u -> int
+    nativeint_u -> (int[@untagged])
     = "" "caml_native_pointer_load_unsigned_int16"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_store_uint16 :
-    nativeint_u -> int -> unit
+    nativeint_u -> (int[@untagged]) -> unit
     = "" "caml_native_pointer_store_unsigned_int16"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_load_sint16 :
-    nativeint_u -> int
+    nativeint_u -> (int[@untagged])
     = "" "caml_native_pointer_load_signed_int16"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
   external native_pointer_store_sint16 :
-    nativeint_u -> int -> unit
+    nativeint_u -> (int[@untagged]) -> unit
     = "" "caml_native_pointer_store_signed_int16"
     [@@noalloc] [@@builtin] [@@warning "-187"]
 
@@ -1448,22 +1448,22 @@ module Builtins = struct
     [@@noalloc] [@@builtin] [@@no_coeffects]
 
   external ext_pointer_load_unsigned_int8 :
-    ext_pointer -> int
+    ext_pointer -> (int[@untagged])
     = "" "caml_ext_pointer_load_unsigned_int8"
     [@@noalloc] [@@builtin]
 
   external ext_pointer_store_unsigned_int8 :
-    ext_pointer -> int -> unit
+    ext_pointer -> (int[@untagged]) -> unit
     = "" "caml_ext_pointer_store_unsigned_int8"
     [@@noalloc] [@@builtin]
 
   external ext_pointer_load_signed_int16 :
-    ext_pointer -> int
+    ext_pointer -> (int[@untagged])
     = "" "caml_ext_pointer_load_signed_int16"
     [@@noalloc] [@@builtin]
 
   external ext_pointer_store_unsigned_int16 :
-    ext_pointer -> int -> unit
+    ext_pointer -> (int[@untagged]) -> unit
     = "" "caml_ext_pointer_store_unsigned_int16"
     [@@noalloc] [@@builtin]
 
