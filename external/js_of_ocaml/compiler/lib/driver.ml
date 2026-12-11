@@ -61,16 +61,6 @@ let inline profile p =
     else p
   else p
 
-(* Set by [check_flambda_closures] when the program uses Flambda closures. *)
-let uses_flambda_closures = ref false
-
-let flambda_closures p =
-  if !uses_flambda_closures
-  then (
-    if debug () then Format.eprintf "Flambda closures...@.";
-    Flambda_closures.f p)
-  else p
-
 let specialize_1 (p, info) =
   if debug () then Format.eprintf "Specialize...@.";
   let return_values = Code.return_values p in
@@ -248,7 +238,6 @@ let round profile : 'a -> 'a =
   +> Ref_unboxing.f
   +> (flow +> specialize +> eval +> fst)
   +> inline profile
-  +> flambda_closures
   +> phi
   +> deadcode
 
@@ -739,10 +728,8 @@ let check_flambda_closures p =
             Set_of_closures, ...) is not supported by %s."
            unsupported_by)
   in
-  uses_flambda_closures := false;
   match Config.target (), Config.effects () with
-  | `Wasm, (`Disabled | `Jspi | `Native) ->
-      uses_flambda_closures := Code.uses_flambda_closures p
+  | `Wasm, (`Disabled | `Jspi | `Native) -> ()
   | `JavaScript, _ -> reject_if_used ~unsupported_by:"js_of_ocaml"
   | `Wasm, (`Cps | `Double_translation) ->
       reject_if_used ~unsupported_by:"wasm_of_ocaml with CPS effects (--effects=cps)"
