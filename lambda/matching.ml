@@ -483,6 +483,9 @@ end = struct
      compiling in [do_for_multiple_match] where it is a tuple of
      variables.
   *)
+  (* The value of an alias of the argument of an or-pattern *)
+  type alias = Argument | Computed of layout * (lambda -> lambda)
+
   let explode_or_pat ~arg ~arg_sort (p : Half_simple.pattern)
         ~mk_action ~patbound_action_vars
     : (pattern * lambda) list =
@@ -491,7 +494,8 @@ end = struct
       match p.pat_desc with
       | `Or (p1, p2, _) ->
           split_explode p1 aliases (split_explode p2 aliases rem)
-      | `Alias (p, id, _, _, _, _, _) -> split_explode p (id :: aliases) rem
+      | `Alias (p, id, _, _, _, _, _) ->
+          split_explode p ((id, Argument) :: aliases) rem
       | `Var (id, str, uid, sort, mode) ->
           explode
             { p with pat_desc =
@@ -523,12 +527,23 @@ end = struct
                 let fresh_action = mk_action ~vars:(List.rev action_vars) in
                 (fresh_pat, fresh_action)
             | (pat_id, pat_duid) :: rem_vars ->
-              if not (List.mem pat_id aliases) then begin
+              match List.assoc_opt pat_id aliases with
+              | None ->
                 let fresh_id = Ident.rename pat_id in
                 let action_vars = fresh_id :: action_vars in
                 let renaming_env = ((pat_id, fresh_id) :: renaming_env) in
                 fresh_clause arg_id action_vars renaming_env rem_vars
-              end else begin match arg_id, arg with
+              | Some (Computed (layout, value)) ->
+                let fresh_id = Ident.rename pat_id in
+                let action_vars = fresh_id :: action_vars in
+                let pat, action =
+                  fresh_clause arg_id action_vars renaming_env rem_vars
+                in
+                let arg = match arg_id with Some id -> Lvar id | None -> arg in
+                pat,
+                bind_with_layout Alias (fresh_id, pat_duid, layout)
+                  (value arg) action
+              | Some Argument -> begin match arg_id, arg with
                 | Some id, _
                 | None, Lvar id ->
                   let action_vars = id :: action_vars in
