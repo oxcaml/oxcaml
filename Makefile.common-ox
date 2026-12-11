@@ -12,14 +12,19 @@ else
   ocaml_subdirs_to_ignore=
 endif
 
-# The libraries of external/ast-dependent-libs, which the main context can
-# build, use $ as an ordinary operator, which compilers configured with
-# --enable-syntax-quotations reject by default. Settings before any "_" in
-# OCAMLPARAM are defaults, which command-line flags override.
-main_ocamlparam = syntax-quotations=0,_
-ifneq ($(BUILD_OCAMLPARAM),)
-main_ocamlparam = syntax-quotations=0,$(BUILD_OCAMLPARAM)
+# OCAMLPARAM for the main context: BUILD_OCAMLPARAM when that is defined (even
+# as empty), else the caller's OCAMLPARAM, as dune's env-vars replace the
+# latter. The libraries of external/ast-dependent-libs, which the main context
+# can build, use $ as an ordinary operator, which compilers configured with
+# --enable-syntax-quotations reject by default. This can't be a dune flag:
+# dune passes no flags to ocamldep, which lexes $ too. Settings before the "_"
+# in OCAMLPARAM are defaults, which command-line flags override.
+ifeq ($(origin BUILD_OCAMLPARAM),undefined)
+main_ocamlparam_of_caller = $(OCAMLPARAM)
+else
+main_ocamlparam_of_caller = $(BUILD_OCAMLPARAM)
 endif
+main_ocamlparam = syntax-quotations=0,$(or $(main_ocamlparam_of_caller),_)
 
 # Also for the libraries of external/ast-dependent-libs, as js_of_ocaml and
 # wasm_of_ocaml ship with the compiler.
@@ -170,10 +175,16 @@ runtest-sancov: compiler
 	$(dune) build @runtest-sancov $(ws_main)
 
 # This Makefile supports old versions that don't have $(file), so we're using
-# environment var trickery to get a multiline string into a file
+# environment var trickery to get a multiline string into a file.
+# The contents depend on the environment (see main_ocamlparam), so
+# the file is regenerated on every run, but only replaced when it changes.
 duneconf/main.ws: export contents = $(dune_main_context)
-duneconf/%.ws: Makefile.common-ox
-	echo "$$contents" > $@
+duneconf/%.ws: Makefile.common-ox FORCE
+	echo "$$contents" > $@.tmp
+	cmp -s $@.tmp $@ && rm -f $@.tmp || mv -f $@.tmp $@
+
+.PHONY: FORCE
+FORCE:
 
 # We need to disable ocaml/otherlibs when compiling with coverage, because we
 # need to compile against the user's opam instead. Unfortunately, Dune gives us
