@@ -1,4 +1,5 @@
 (* TEST
+   (* Not run on JSIR as Effect.perform is unsound there. See #7671.. *)
  { bytecode; }
  { native; }
 *)
