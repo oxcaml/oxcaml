@@ -97,14 +97,15 @@ let is_base_type env ty base_ty_path =
   | Some (Tconstr(p, _, _)) -> Path.same p base_ty_path
   | _ -> false
 
+let pointerness_of_type env ty : immediate_or_pointer =
+  if not (Ctype.is_always_gc_ignorable env ty) then Pointer
+  else if Ctype.is_always_immediate env ty then Immediate
+  else Gc_ignorable
+
 let maybe_pointer_type env ty =
   match scrape_ty env ty with
   | Some ty ->
-    let immediate_or_pointer =
-      if not (Ctype.is_always_gc_ignorable env ty) then Pointer
-      else if Ctype.is_always_immediate env ty then Immediate
-      else Gc_ignorable
-    in
+    let immediate_or_pointer = pointerness_of_type env ty in
     let nullable =
       match Ctype.check_type_nullability env ty Non_null with
       | true -> Non_nullable
@@ -198,12 +199,13 @@ let rec classify ~classify_product env ty layout : _ classification =
   match scrape_ty env ty with
   | None -> Any
   | Some ty ->
-  if Ctype.is_always_gc_ignorable env ty
-  then
-    if not (Ctype.is_always_immediate env ty) then Gc_ignorable
-    else if Ctype.check_type_nullability env ty Non_null
+  match pointerness_of_type env ty with
+  | Gc_ignorable -> Gc_ignorable
+  | Immediate ->
+    if Ctype.check_type_nullability env ty Non_null
     then Immediate else Immediate_or_null
-  else match get_desc ty with
+  | Pointer ->
+  match get_desc ty with
   | Tvar _ | Tunivar _ | Tof_kind _ ->
       Any
   | Tmod _ -> Misc.fatal_error "Typeopt.classify: unexpected Tmod"
@@ -311,7 +313,7 @@ and sort_to_scannable_product_element_kind elt_ty_for_error loc
                                with non-representable layout"
   | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
       let open Jkind_axis.Separability in
-      if le separability (upper_bound_if_is_always_gc_ignorable ())
+      if le separability (upper_bound_if_is_always_immediate ())
         then Pint_scannable else Paddr_scannable
   | Base ((Float64 | Float32 | Bits8 | Bits16 | Bits32 | Bits64 | Word |
           Untagged_immediate | Vec128 | Vec256 | Vec512 | Mask), _) as c ->
@@ -345,7 +347,7 @@ and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
                                with non-representable layout"
   | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
       let open Jkind_axis.Separability in
-      if le separability (upper_bound_if_is_always_gc_ignorable ())
+      if le separability (upper_bound_if_is_always_immediate ())
         then Pint_ignorable else Paddr_ignorable
   | Base (Float64, _) -> Punboxedfloat_ignorable Unboxed_float64
   | Base (Float32, _) -> Punboxedfloat_ignorable Unboxed_float32
@@ -515,18 +517,11 @@ let value_kind_of_scannable_jkind env jkind =
   in
   let rec of_layout : Jkind.Layout.Const.t -> _ = function
     | Base (Scannable, { separability; _ }) | Box (_, { separability; _ }) ->
-      (* Only separability can show that a value is immediate: an external
-         value may be a pointer to a block outside the OCaml heap. *)
-      let pointerness : Lambda.immediate_or_pointer =
-        match
-          (pointerness_of_separability separability
-            : Lambda.immediate_or_pointer)
-        with
-        | Immediate -> Immediate
-        | Gc_ignorable | Pointer ->
-          pointerness_of_scannable_with_externality externality_upper_bound
-      in
-      value_kind_of_pointerness pointerness
+      value_kind_of_pointerness
+        (meet_pointerness
+           (* Use the better of the two [immediate_or_pointer]s. *)
+           (pointerness_of_separability separability)
+           (pointerness_of_scannable_with_externality externality_upper_bound))
     | Addressable layout -> of_layout layout
     | Any _
     | Product _
