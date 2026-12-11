@@ -173,7 +173,8 @@ let get_code_id_exn t code_id =
       code_id
 
 let code_arity code_metadata =
-  Flambda_arity.cardinal_unarized (Code_metadata.params_arity code_metadata)
+  To_jsir_target.num_params_with_void_placeholders
+    (Code_metadata.params_arity code_metadata)
 
 let declare_code ~res code_id code_metadata =
   let loc =
@@ -209,7 +210,9 @@ let function_slot_offset t slot : Jsir.function_slot option =
   | Some (Live_function_slot { offset; size = _ }) ->
     Some
       { offset;
-        arity = Flambda_arity.cardinal_unarized (Function_slot.arity slot)
+        arity =
+          To_jsir_target.num_params_with_void_placeholders
+            (Function_slot.arity slot)
       }
   | Some Dead_function_slot -> None
   | None ->

@@ -1,83 +1,90 @@
 Entry point: 0
 
 ==== 0 () ====
-  v1 = code(v3, v2, v4){1 ()} [export:camlDirect_call_closure_a__g_0_2_code] [hint:(value,value)->int never_inline]
-  v6 = set_of_closures{fun@0/2 = v1}
-  v7 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__g_1", v6) 
-  v8 = code(v9, v10){2 ()} [export:camlDirect_call_closure_a__f_1_3_code] [hint:(int)->int always_inline]
-  v13 = set_of_closures{fun@0/1 = v8}
-  v14 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__f_2", v13) 
-  v15 = imm{tag=0; 0 = v13}
-  v16 = "caml_register_global"(v15, "Direct_call_closure_a")
+  v12 = code(v8, v9, v10){2 ()}
+  v1 = code(v3, v2, v4, v5){1 ()} [export:camlDirect_call_closure_a__g_0_2_code] [hint:(value,value,int)->int never_inline]
+  v7 = set_of_closures{fun@0/2 = v12}
+  v13 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__g_1", v7) 
+  v14 = code(v15, v16){3 ()} [export:camlDirect_call_closure_a__f_1_3_code] [hint:(int)->int always_inline]
+  v20 = set_of_closures{fun@0/1 = v14}
+  v21 = "caml_register_symbol"("Direct_call_closure_a", "camlDirect_call_closure_a__f_2", v20) 
+  v22 = imm{tag=0; 0 = v20}
+  v23 = "caml_register_global"(v22, "Direct_call_closure_a")
   stop
 
 ==== 1 () ====
-  v5 = v3 + v2
-  return v5
+  v6 = v3 + v2
+  return v6
 
 ==== 2 () ====
-  v11 = v9 + 1
-  v12 = v1!!(v9, v11)
-  return v12
+  v11 = "caml_invalid_expr"("call of the closure of a function that is never called indirectly") 
+  raise v11
+
+==== 3 () ====
+  v17 = v15 + 1
+  v18 = CONST{0}
+  v19 = v1!!(v15, v17, v18)
+  return v19
 
 
 Entry point: 0
 
 ==== 0 () ====
-  v47 = external_code(camlDirect_call_closure_a__g_0_2_code, arity=2)
-  v17 = CONST{"Direct_call_closure.Wrong_result"}
-  v18 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__immstring_4", v17) 
-  v20 = "caml_fresh_oo_id"(0) 
-  branch 1 (v20)
+  v55 = external_code(camlDirect_call_closure_a__g_0_2_code, arity=3)
+  v24 = CONST{"Direct_call_closure.Wrong_result"}
+  v25 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__immstring_4", v24) 
+  v27 = "caml_fresh_oo_id"(0) 
+  branch 1 (v27)
 
-==== 1 (v19) ====
-  v21 = imm{tag=248; 0 = v17; 1 = v19}
-  v22 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__Wrong_result_5", v21) 
-  v23 = code(v24, v25){2 ()} [hint:(int)->int never_inline]
-  v28 = code(v29, v30){3 ()} [export:camlDirect_call_closure__with_closure_3_6_code] [hint:(int)->int never_inline]
-  v39 = set_of_closures{fun@0/1 = v28}
-  v40 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__with_closure_6", v39) 
-  v42 = CONST{10}
-  v43 = v28!!(v42)
-  branch 7 (v43)
+==== 1 (v26) ====
+  v28 = imm{tag=248; 0 = v24; 1 = v26}
+  v29 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__Wrong_result_5", v28) 
+  v30 = code(v31, v32){2 ()} [hint:(int)->int never_inline]
+  v35 = code(v36, v37){3 ()} [export:camlDirect_call_closure__with_closure_3_6_code] [hint:(int)->int never_inline]
+  v46 = set_of_closures{fun@0/1 = v35}
+  v47 = "caml_register_symbol"("Direct_call_closure", "camlDirect_call_closure__with_closure_6", v46) 
+  v49 = CONST{10}
+  v50 = v35!!(v49)
+  branch 7 (v50)
 
 ==== 2 () ====
-  v26 = project_value_slot(v25, fun@0/1 -> 1)
-  v27 = v26 + v24
-  return v27
+  v33 = project_value_slot(v32, fun@0/1 -> 1)
+  v34 = v33 + v31
+  return v34
 
 ==== 3 () ====
-  v31 = set_of_closures{fun@0/1 = v23; 1 = v29}
-  v33 = CONST{2}
-  v34 = v23!!(v33) [closure:v31]
-  branch 4 (v34)
+  v38 = set_of_closures{fun@0/1 = v30; 1 = v36}
+  v40 = CONST{2}
+  v41 = v30!!(v40) [closure:v38]
+  branch 4 (v41)
 
-==== 4 (v32) ====
-  v36 = CONST{1}
-  v37 = v23!!(v36) [closure:v31]
-  branch 5 (v37)
+==== 4 (v39) ====
+  v43 = CONST{1}
+  v44 = v30!!(v43) [closure:v38]
+  branch 5 (v44)
 
-==== 5 (v35) ====
-  v38 = v35 + v32
-  return v38
+==== 5 (v42) ====
+  v45 = v42 + v39
+  return v45
 
 ==== 6 () ====
-  v51 = imm{tag=0; 0 = v21; 1 = v39}
-  v52 = "caml_register_global"(v51, "Direct_call_closure")
+  v59 = imm{tag=0; 0 = v28; 1 = v46}
+  v60 = "caml_register_global"(v59, "Direct_call_closure")
   stop
 
-==== 7 (v41) ====
-  v45 = CONST{2}
-  v46 = CONST{1}
-  v48 = v47!!(v46, v45)
-  branch 8 (v48)
+==== 7 (v48) ====
+  v52 = CONST{2}
+  v53 = CONST{1}
+  v54 = CONST{0}
+  v56 = v55!!(v53, v52, v54)
+  branch 8 (v56)
 
-==== 8 (v44) ====
-  v49 = v44 + v41
-  v50 = v49 === 26
-  if v50 then 6 () else 9 ()
+==== 8 (v51) ====
+  v57 = v51 + v48
+  v58 = v57 === 26
+  if v58 then 6 () else 9 ()
 
 ==== 9 () ====
-  raise v21
+  raise v28
 
 

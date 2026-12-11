@@ -51,3 +51,9 @@ let with_void_placeholders arity l ~placeholder =
   List.concat_map
     (function [] -> [placeholder ()] | _ :: _ as components -> components)
     (Flambda_arity.group_by_parameter arity l)
+
+let num_params_with_void_placeholders arity =
+  List.length
+    (with_void_placeholders arity
+       (List.map ignore (Flambda_arity.unarize arity))
+       ~placeholder:Fun.id)

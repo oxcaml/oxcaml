@@ -119,10 +119,17 @@ let prepare ~env ~res ~bindings ~add_to_env soc =
 let explicit_closure_code_var ~res slot (jsir_slot : Jsir.function_slot)
     ~code_id ~code_var ~code_metadata ~only_full_applications =
   let slot_arity = Function_slot.arity slot in
-  let code_arity =
-    Flambda_arity.unarize_t (Code_metadata.params_arity code_metadata)
+  let code_arity = Code_metadata.params_arity code_metadata in
+  (* The kinds of the JSIR parameters, where [None] is a void placeholder. *)
+  let jsir_params arity =
+    To_jsir_target.with_void_placeholders arity
+      (List.map Option.some (Flambda_arity.unarize arity))
+      ~placeholder:(fun () -> None)
   in
-  if Flambda_arity.equal_ignoring_subkinds slot_arity code_arity
+  if
+    List.equal
+      (Option.equal Flambda_kind.With_subkind.equal_ignoring_subkind)
+      (jsir_params slot_arity) (jsir_params code_arity)
   then code_var, res
   else if
     only_full_applications
