@@ -64,14 +64,11 @@ let inline profile p =
 (* Set by [check_flambda_closures] when the program uses Flambda closures. *)
 let uses_flambda_closures = ref false
 
-let flambda_closures profile p =
+let flambda_closures p =
   if !uses_flambda_closures
   then (
     if debug () then Format.eprintf "Flambda closures...@.";
-    Flambda_closures.f
-      ~profile
-      ~inline:(Config.Flag.inline () && Config.Flag.deadcode ())
-      p)
+    Flambda_closures.f p)
   else p
 
 let specialize_1 (p, info) =
@@ -251,7 +248,7 @@ let round profile : 'a -> 'a =
   +> Ref_unboxing.f
   +> (flow +> specialize +> eval +> fst)
   +> inline profile
-  +> flambda_closures profile
+  +> flambda_closures
   +> phi
   +> deadcode
 
