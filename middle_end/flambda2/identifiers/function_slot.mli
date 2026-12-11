@@ -31,15 +31,16 @@ val create :
   Compilation_unit.t ->
   name:string ->
   size:int ->
-  arity:[`Unarized] Flambda_arity.t ->
+  arity:[`Complex] Flambda_arity.t ->
   t
 
 val size : t -> int
 
-(** The unarized parameter arity of the slot's code, excluding the closure.
-    Subkinds are erased, as later passes such as the reaper can change subkinds
-    of the code without updating the slot. *)
-val arity : t -> [`Unarized] Flambda_arity.t
+(** The parameter arity of the slot's code, excluding the closure. Subkinds are
+    erased, as later passes such as the reaper can change subkinds of the code
+    without updating the slot. The structure of the arity is kept, as it tells
+    which parameters are void. *)
+val arity : t -> [`Complex] Flambda_arity.t
 
 val size_from_arity : num_complex_params:int -> is_tupled:bool -> int
 

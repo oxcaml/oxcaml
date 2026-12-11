@@ -471,15 +471,21 @@ let name_if_not_var acc ccenv name simple kind body =
 (* Must match the parameters built by
    [Closure_conversion.compute_body_of_unboxed_function]. *)
 let unboxed_code_arity params_arity params_unboxing =
-  List.concat
-    (List.map2
-       (fun kind (unboxing : Function_decl.unboxing_kind option) ->
-         match unboxing with
-         | None -> [kind]
-         | Some unboxing -> Function_decl.unboxed_kinds unboxing)
-       (Flambda_arity.unarize params_arity)
-       params_unboxing)
-  |> Flambda_arity.create_singletons
+  let kinds =
+    List.concat
+      (List.map2
+         (fun kind (unboxing : Function_decl.unboxing_kind option) ->
+           match unboxing with
+           | None -> [kind]
+           | Some unboxing -> Function_decl.unboxed_kinds unboxing)
+         (Flambda_arity.unarize params_arity)
+         params_unboxing)
+  in
+  Flambda_arity.create
+    [ Unboxed_product
+        (List.map
+           (fun kind -> Flambda_arity.Component_for_creation.Singleton kind)
+           kinds) ]
 
 let rec cps acc env ccenv (lam : L.lambda) (k : cps_continuation)
     (k_exn : Continuation.t) : Expr_with_acc.t =
@@ -1636,8 +1642,7 @@ and cps_function env ~fid ~fuid ~let_bound ~(recursive : Recursive.t)
   let function_slot =
     Function_slot.create
       (Current_unit.get_cu_exn ())
-      ~name:(Ident.name fid) ~size:function_slot_size
-      ~arity:(Flambda_arity.unarize_t params_arity)
+      ~name:(Ident.name fid) ~size:function_slot_size ~arity:params_arity
   in
   let unboxed_products = ref Ident.Map.empty in
   let params =
