@@ -54,7 +54,7 @@ end
 
 val print : Format.formatter -> t -> unit
 
-val of_layouts : Lambda.layout list -> t
+val of_layouts : Lambda.layout iarray -> t
 
 val value_prefix : t -> Singleton_mixed_block_element.t array
 

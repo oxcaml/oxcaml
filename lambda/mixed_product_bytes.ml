@@ -68,7 +68,7 @@ let rec count (layout : Lambda.layout) : t =
     { value = 0; flat = 8 }
   | Pvoid -> zero
   | Punboxed_product layouts ->
-    List.fold_left (fun cts l -> add cts (count l)) zero layouts
+    Iarray.fold_left (fun cts l -> add cts (count l)) zero layouts
   | Psplicevar _ ->
     Misc.fatal_error "Mixed_product_bytes_count: layout poly not supported"
   | Ptop | Pbottom ->
@@ -131,9 +131,9 @@ module Wrt_path = struct
         Misc.fatal_error
           "Mixed_product_bytes_wrt_path: layout poly not supported")
 
-  and count_shape_wrt_path (shape : Lambda.layout list) pos path =
+  and count_shape_wrt_path (shape : Lambda.layout iarray) pos path =
     let _, totals =
-      List.fold_left
+      Iarray.fold_left
         (fun (i, totals) layout ->
           ( i + 1,
             add totals

@@ -53,7 +53,7 @@ let transl_instantiated_shape env loc sorts_and_types kind =
           (fun sort (_sort, ty) ->
             Typeopt.layout_of_sort loc sort |> Typeopt.refine_layout env loc ty)
           consts sorts_and_types
-        |> Array.to_list
+        |> Iarray.of_array
       in
       (* Shapes containing splices are checked after static evaluation *)
       if not (Lambda.mixed_block_shape_has_splices shape)

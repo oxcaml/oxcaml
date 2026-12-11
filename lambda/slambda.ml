@@ -51,7 +51,7 @@ let rec assert_layout_contains_no_splices : Lambda.layout -> unit = function
     ()
   | Pvalue value_kind -> assert_value_kind_contains_no_splices value_kind
   | Punboxed_product layouts ->
-    List.iter assert_layout_contains_no_splices layouts
+    Iarray.iter assert_layout_contains_no_splices layouts
 
 and assert_value_kind_contains_no_splices { raw_kind; nullable = _ } =
   assert_raw_value_kind_contains_no_splices raw_kind
@@ -74,7 +74,7 @@ and assert_constructor_shape_contains_no_splices = function
     assert_mixed_block_shape_contains_no_splices mixed_block_shape
 
 and assert_mixed_block_shape_contains_no_splices shape =
-  List.iter assert_layout_contains_no_splices shape
+  Iarray.iter assert_layout_contains_no_splices shape
 
 let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   match prim with
@@ -96,7 +96,7 @@ let assert_primitive_contains_no_splices (prim : Lambda.primitive) =
   | Punbox layout ->
     assert_layout_contains_no_splices layout
   | Pmake_unboxed_product layouts | Punboxed_product_field (_, layouts) ->
-    List.iter assert_layout_contains_no_splices layouts
+    Iarray.iter assert_layout_contains_no_splices layouts
   | Pmakeblock (_, _, Shape shape, _)
   | Patomic_load_mixed_field { shape; _ }
   | Patomic_set_mixed_field { shape; _ }
@@ -488,7 +488,9 @@ end = struct
 
   and symbol_arg_of_unboxed_product layouts =
     (* CR layout poly: this should be synced up with unarize. *)
-    "(" ^ String.concat "_" (List.map symbol_arg_of_layout layouts) ^ ")"
+    "("
+    ^ String.concat "_" (List.map symbol_arg_of_layout (Iarray.to_list layouts))
+    ^ ")"
 
   and symbol_arg_of_layout = function
     | Pvalue vk -> symbol_arg_of_value_kind vk
@@ -800,13 +802,13 @@ and eval_record_representation env loc (old_repr : record_representation) =
 
 and eval_mixed_block_shape :
     Env.t ->
-    layout list ->
+    layout iarray ->
     check_at:scoped_location option
       (* If [Some loc], perform block shape check, reporting errors at [loc].
       *) ->
-    layout list =
+    layout iarray =
  fun env old_shape ~check_at ->
-  let new_shape = Misc.Stdlib.List.map_sharing (eval_layout env) old_shape in
+  let new_shape = Misc.Stdlib.Iarray.map_sharing (eval_layout env) old_shape in
   (match check_at with
   (* Only check shapes if they changed during evaluation. Shapes that were
       already concrete were validated during typechecking. *)
@@ -822,7 +824,7 @@ and eval_layout env old_layout =
   | Psplicevar var -> Env.find_layout env var
   | Punboxed_product old_layouts ->
     let new_layouts =
-      Misc.Stdlib.List.map_sharing (eval_layout env) old_layouts
+      Misc.Stdlib.Iarray.map_sharing (eval_layout env) old_layouts
     in
     if new_layouts == old_layouts
     then old_layout
@@ -1482,7 +1484,7 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
        else Patomic_set_mixed_field { index; shape = new_shape; mode })
   | Pmake_unboxed_product old_layouts ->
     let new_layouts =
-      Misc.Stdlib.List.map_sharing (eval_layout env) old_layouts
+      Misc.Stdlib.Iarray.map_sharing (eval_layout env) old_layouts
     in
     dyn
       (if new_layouts == old_layouts
@@ -1490,7 +1492,7 @@ and eval_prim ?name ctx env old_lambda old_prim old_args loc =
        else Pmake_unboxed_product new_layouts)
   | Punboxed_product_field (i, old_layouts) ->
     let new_layouts =
-      Misc.Stdlib.List.map_sharing (eval_layout env) old_layouts
+      Misc.Stdlib.Iarray.map_sharing (eval_layout env) old_layouts
     in
     dyn
       (if new_layouts == old_layouts
@@ -1684,7 +1686,7 @@ and eval_template ?name ctx env template =
       ~sort_vars:(Lambda.free_sort_vars template_lam)
   in
   let clo_runtime_env = Env.idents_and_layouts clo_env in
-  let new_shape = List.map snd clo_runtime_env in
+  let new_shape = Iarray.of_list (List.map snd clo_runtime_env) in
   Typeopt.assert_mixed_product_support_for_lambda_shape
     (Debuginfo.Scoped_location.to_location func.loc)
     Block new_shape;
@@ -1756,7 +1758,9 @@ and eval_instantiate ctx env
      } as old_apply) =
   (* The runtime half of a partial application is a flat block of the
      template's runtime half followed by the arguments' runtime halves. *)
-  let partial_shape applied_layouts = layout_template_env :: applied_layouts in
+  let partial_shape applied_layouts =
+    Iarray.of_list (layout_template_env :: applied_layouts)
+  in
   (* Returns the static and runtime halves of the result, and the layouts of
      the arguments. *)
   let rec apply_template func_c func_r args_c args_r =
@@ -1783,7 +1787,7 @@ and eval_instantiate ctx env
       | [] -> [func_r]
       | _ :: _ ->
         let shape = partial_shape applied_layouts in
-        List.init (List.length shape) (fun i ->
+        List.init (Iarray.length shape) (fun i ->
             Lprim (Pmixedfield ([i], shape, Reads_agree), [func_r], loc))
     in
     let n_args = List.length args_c in
@@ -1925,7 +1929,7 @@ and eval_instantiate ctx env
     where [fv1 ... fvk] are the variables captured by the closure, in the order
     of [clo_runtime_env]. *)
 and eval_apply ctx { clo_id = _; clo_template; clo_runtime_env; clo_env } args =
-  let shape = List.map snd clo_runtime_env in
+  let shape = Iarray.of_list (List.map snd clo_runtime_env) in
   let build_function
       { kind; params; return; body; attr; loc; mode; ret_mode; yielding } =
     let closure_id = Ident.create_local "closure" in

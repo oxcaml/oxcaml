@@ -501,7 +501,6 @@ module Stdlib = struct
   end
 
   module Iarray = struct
-
     let map_sharing f a =
       let same = ref true in
       let f' x =
@@ -513,6 +512,11 @@ module Stdlib = struct
       let a' = (Iarray.map [@inlined hint]) f' a in
       if !same then a else a'
 
+    let all_somes a =
+      try
+        Some (Iarray.map (function None -> raise_notrace Exit | Some x -> x) a)
+      with
+      | Exit -> None
   end
 
   module String = struct

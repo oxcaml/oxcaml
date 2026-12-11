@@ -32,7 +32,7 @@ type constant = Lambda.constant
 type structured_constant = Lambda.structured_constant =
   | Const_base of constant
   | Const_block of int * structured_constant list
-  | Const_mixed_block of int * Lambda.layout list * structured_constant list
+  | Const_mixed_block of int * Lambda.layout iarray * structured_constant list
   | Const_float_array of string list
   | Const_immstring of string
   | Const_float_block of string list
