@@ -365,7 +365,6 @@ module Flambda2 = struct
   module Expert = struct
     module Default = struct
       let fallback_inlining_heuristic = false
-      let inline_effects_in_cmm = false
       let cmm_safe_subst = false
       let phantom_lets = false
       let max_block_size_for_projections = None
@@ -379,7 +378,6 @@ module Flambda2 = struct
 
     type flags = {
       fallback_inlining_heuristic : bool;
-      inline_effects_in_cmm : bool;
       cmm_safe_subst : bool;
       phantom_lets : bool;
       max_block_size_for_projections : int option;
@@ -393,7 +391,6 @@ module Flambda2 = struct
 
     let default = {
       fallback_inlining_heuristic = Default.fallback_inlining_heuristic;
-      inline_effects_in_cmm = Default.inline_effects_in_cmm;
       cmm_safe_subst = Default.cmm_safe_subst;
       phantom_lets = Default.phantom_lets;
       max_block_size_for_projections = Default.max_block_size_for_projections;
@@ -435,7 +432,6 @@ module Flambda2 = struct
       flags_by_opt_level ~opt_level ~default ~oclassic ~o2 ~o3 ~o4
 
     let fallback_inlining_heuristic = ref Default
-    let inline_effects_in_cmm = ref Default
     let cmm_safe_subst = ref Default
     let phantom_lets = ref Default
     let max_block_size_for_projections = ref Default
