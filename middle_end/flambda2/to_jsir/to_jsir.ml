@@ -64,6 +64,29 @@ let apply_fn ~res ~f ~args ~exact ~(yielding : Apply_expr.Yielding.t) =
   let res = To_jsir_result.add_call_exn res (Let (var, apply)) in
   var, res
 
+let apply_callee ~env ~res ~callee ~args
+    ~(function_call : Call_kind.Function_call.t) ~yielding =
+  let apply_closure ~exact =
+    let f, res = To_jsir_shared.simple ~env ~res callee in
+    apply_fn ~res ~f ~args ~exact ~yielding
+  in
+  match function_call with
+  | Direct _ | Indirect_known_arity _ -> apply_closure ~exact:true
+  | Indirect_unknown_arity -> apply_closure ~exact:false
+
+let apply_direct_without_callee ~env ~res ~code_id ~args ~yielding =
+  let ({ closure;
+         addr = _;
+         params = _;
+         closure_bound_with_code = _;
+         hint = _;
+         loc = _
+       }
+        : To_jsir_env.code_id) =
+    To_jsir_env.get_code_id_exn env code_id
+  in
+  apply_fn ~res ~f:closure ~args ~exact:true ~yielding
+
 (** For exception continuations with multiple arguments. See comment in
     [let_cont]. *)
 let assign_extra_args ~env ~res exn_handler extra_args =
@@ -362,26 +385,10 @@ and apply_expr0 ~env ~res e =
       Apply_expr.print e
   | Some callee, Function { function_call } ->
     let args, res = closure_args ~res in
-    let f, res = To_jsir_shared.simple ~env ~res callee in
-    let exact =
-      match function_call with
-      | Direct _ | Indirect_known_arity _ -> true
-      | Indirect_unknown_arity -> false
-    in
-    apply_fn ~res ~f ~args ~exact ~yielding
+    apply_callee ~env ~res ~callee ~args ~function_call ~yielding
   | None, Function { function_call = Direct code_id } ->
     let args, res = closure_args ~res in
-    let ({ closure;
-           addr = _;
-           params = _;
-           closure_bound_with_code = _;
-           hint = _;
-           loc = _
-         }
-          : To_jsir_env.code_id) =
-      To_jsir_env.get_code_id_exn env code_id
-    in
-    apply_fn ~res ~f:closure ~args ~exact:true ~yielding
+    apply_direct_without_callee ~env ~res ~code_id ~args ~yielding
   | None, Effect effect_ ->
     if List.length args <> 0
     then Misc.fatal_error "Found non-empty argument list for effects";

@@ -2249,29 +2249,20 @@ let variables_for_unboxing boxed_variable_name (k : Function_decl.unboxing_kind)
     =
   (* CR sspies: In the future, improve the debugging UIDs we produce here
      (currently they are all none) for better debug information. *)
-  match k with
-  | Fields_of_block_with_tag_zero kinds ->
-    List.mapi
-      (fun i kind ->
-        ( Variable.create
-            (boxed_variable_name ^ "_field_" ^ Int.to_string i)
-            (Flambda_kind.With_subkind.kind kind),
-          Flambda_debug_uid.none,
-          kind ))
-      kinds
-  | Unboxed_number bn ->
-    [ ( Variable.create
-          (boxed_variable_name ^ "_unboxed")
-          (Flambda_kind.Boxable_number.unboxed_kind bn),
+  let suffix i =
+    match k with
+    | Fields_of_block_with_tag_zero _ -> "_field_" ^ Int.to_string i
+    | Unboxed_number _ -> "_unboxed"
+    | Unboxed_float_record _ -> "_floatfield_" ^ Int.to_string i
+  in
+  List.mapi
+    (fun i kind ->
+      ( Variable.create
+          (boxed_variable_name ^ suffix i)
+          (Flambda_kind.With_subkind.kind kind),
         Flambda_debug_uid.none,
-        Flambda_kind.With_subkind.naked_of_boxable_number bn ) ]
-  | Unboxed_float_record num_fields ->
-    List.init num_fields (fun i ->
-        ( Variable.create
-            (boxed_variable_name ^ "_floatfield_" ^ Int.to_string i)
-            K.naked_float,
-          Flambda_debug_uid.none,
-          Flambda_kind.With_subkind.naked_float ))
+        kind ))
+    (Function_decl.unboxed_kinds k)
 
 let unboxing_primitive ~machine_width (k : Function_decl.unboxing_kind)
     boxed_variable i =
