@@ -14,20 +14,20 @@ type platforms =
 let enabled_if_amd64 =
   {|(enabled_if
    (and
-    (= %{context_name} "main")
+    (<> %{context_name} "default")
     (= %{architecture} "amd64")
     (<> %{system} macosx)))|}
 
 let enabled_if_arm64 =
   {|(enabled_if
    (and
-    (= %{context_name} "main")
+    (<> %{context_name} "default")
     (= %{architecture} "arm64")))|}
 
 let enabled_if_amd64_or_arm64 =
   {|(enabled_if
    (and
-    (= %{context_name} "main")
+    (<> %{context_name} "default")
     (or
      (and
       (= %{architecture} "amd64")
