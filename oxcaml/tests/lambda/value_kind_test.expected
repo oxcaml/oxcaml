@@ -103,7 +103,7 @@ float_triple
 floats_of_unknown_length
   -dlambda:  value<(consts ()) (non_consts ([254: ?]))>
   function:  (function {nlocal = 0} x[value<(consts ()) (non_consts ([254: ?]))>] : (consts ()) (non_consts ([254: ?])) x)
-  Flambda 2: 𝕍
+  Flambda 2: 𝕍=ooh_block|heap_block
 
 constant_or_float_pair
   -dlambda:  value<(consts (0)) (non_consts ([254: value<float>, value<float>]))>
@@ -469,25 +469,25 @@ gc_ignorable
 
 float
   internal:   value<float>
-  external64: value<float>
-  external:   value<float>
+  external64: value<ooh_block:float>
+  external:   value<ooh_block:float>
 
 float_or_null
   internal:   value_or_null<float>
-  external64: value_or_null<float>
-  external:   value_or_null<float>
+  external64: value_or_null<ooh_block:float>
+  external:   value_or_null<ooh_block:float>
 
 option_or_null
   internal:   value_or_null<(consts (0)) (non_consts ([0: ?]))>
-  external64: value_or_null<(consts (0)) (non_consts ([0: ?]))>
-  external:   value_or_null<(consts (0)) (non_consts ([0: ?]))>
+  external64: value_or_null<(consts (0))|ooh_block:(non_consts ([0: ?]))>
+  external:   value_or_null<(consts (0))|ooh_block:(non_consts ([0: ?]))>
 
 int_or_float
   internal:   value<tagged_int|block:float>
-  external64: value<tagged_int|block:float>
-  external:   value<tagged_int|block:float>
+  external64: value<tagged_int|ooh_block:float>
+  external:   value<tagged_int|ooh_block:float>
 
 bool_or_block
   internal:   value<(consts (0 1))|block>
-  external64: value<(consts (0 1))|block>
-  external:   value<(consts (0 1))|block>
+  external64: value<(consts (0 1))|ooh_block>
+  external:   value<(consts (0 1))|ooh_block>

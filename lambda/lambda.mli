@@ -1651,7 +1651,15 @@ val project_from_mixed_block_shape
 val scannable_class_of_externality
   : Jkind_axis.Externality.t -> Scannable.Class.t
 
-(* Translates [Float_boxed] as [Punboxed_float Unboxed_float64], for
+(* The layout of a value that is stored through an index or a pointer. The
+   externality must be an upper bound of the externality of the type of the
+   stored value, not of the block or pointer that it is stored into; for an
+   unboxed product it is that of the whole product. Every value kind in the
+   element is restricted to [scannable_class_of_externality] of it. If that
+   class has no block that the GC manages, a store of the value may omit the
+   write barrier.
+
+   Translates [Float_boxed] as [Punboxed_float Unboxed_float64], for
    compatibility with block indices. *)
 val layout_of_mixed_block_element_for_idx_set
   : Jkind_axis.Externality.t -> _ mixed_block_element -> layout

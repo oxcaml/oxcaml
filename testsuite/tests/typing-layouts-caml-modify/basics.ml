@@ -600,6 +600,28 @@ let () =
       let #(i, s) = (Sys.opaque_identity t).x in
       assert (i = 3 && s = "after64"))
 
+(* A type that is asserted to be external and whose kind has a known shape: a
+   value of it is stored through an index without a write barrier, like a
+   value of an abstract external type. The stored record is a constant, which
+   the GC does not manage. The same record at a type that is not external is
+   the control. *)
+let () =
+  let open struct
+    type external_pair : value mod external_ = { x : float; y : float }
+    [@@unsafe_allow_any_mode_crossing]
+    type internal_pair = { x : float; y : float }
+    type t = { mutable e : external_pair; mutable i : internal_pair }
+  end in
+  let t = { e = { x = 0.; y = 0. }; i = { x = 0.; y = 0. } } in
+  test ~expect_caml_modifies:0
+    (fun () ->
+      unsafe_set t (.e) { x = 1.; y = 2. };
+      assert ((Sys.opaque_identity t).e.y = 2.));
+  test ~expect_caml_modifies:1
+    (fun () ->
+      unsafe_set t (.i) { x = 3.; y = 4. };
+      assert ((Sys.opaque_identity t).i.y = 4.))
+
 let () =
   let open struct
     type t = { mutable a : #(int * int) }
@@ -662,6 +684,26 @@ let () =
   test ~expect_caml_modifies:1
     (fun () -> unsafe_set_ptr #(t, idx) #(#1L, "b", false);
                ignore (Sys.opaque_identity t))
+
+(* A type that is asserted to be external and whose kind has a known shape,
+   as for [unsafe_set] above: a value of it is stored through a pointer
+   without a write barrier. *)
+let () =
+  let open struct
+    type external_pair : value mod external_ = { x : float; y : float }
+    [@@unsafe_allow_any_mode_crossing]
+    type internal_pair = { x : float; y : float }
+    type t = { mutable e : external_pair; mutable i : internal_pair }
+  end in
+  let t = { e = { x = 0.; y = 0. }; i = { x = 0.; y = 0. } } in
+  test ~expect_caml_modifies:0
+    (fun () ->
+      unsafe_set_ptr #(t, (.e)) { x = 1.; y = 2. };
+      assert ((Sys.opaque_identity t).e.y = 2.));
+  test ~expect_caml_modifies:1
+    (fun () ->
+      unsafe_set_ptr #(t, (.i)) { x = 3.; y = 4. };
+      assert ((Sys.opaque_identity t).i.y = 4.))
 
 (* A layout-polymorphic function calling a layout-polymorphic ptr set
    primitive. As above, [string] and [int] share a specialization of [set_x]
