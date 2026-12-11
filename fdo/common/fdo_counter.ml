@@ -36,6 +36,25 @@ module Hashed = struct
   type t = Position_hash.t list
 end
 
+(* CR-someday yusumez: Counters can only attach to certain constructs (entry,
+   call, branch). When said constructs get optimised away or get lowered to
+   something that a counter cannot attach to, they get dropped. Cases where this
+   happens include inlined calls, branches whose outcome is known, self tail
+   calls that become jumps, and switches that become a table lookup. Their
+   counts should then be unknown instead of zero.
+
+   Preliminary benchmarking suggests that roughly 1 in 5 of all counters get
+   dropped, where most of that number comes from inlined calls. Most such
+   counters are already re-derived using the flow conservation strategy in the
+   prototype, so the merit of keeping track of them at all is low.
+
+   Should this prove to be a nuisance against our expectations, a potential
+   solution is to add some way to attach counters to straight-line code. The
+   profile can support this easily since it visits every address between a taken
+   branch and the next one. However, an inserted instruction/primitive must not
+   stop optimizations such as merging blocks to make sure codegen doesn't change
+   with counters. *)
+
 type t =
   { position : Position.t;
     inlining_stack : Position.t list
