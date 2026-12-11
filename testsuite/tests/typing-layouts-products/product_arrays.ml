@@ -279,6 +279,26 @@ Error: Unboxed vector types are not yet supported in arrays of unboxed
        products.
 |}]
 
+(* Nested products of 128-bit vectors are also rejected. *)
+let f_bad_nested_vec (x : #(#(int32x4# * int32x4#) * int64_u) array) = len x
+[%%expect{|
+Line 1, characters 75-76:
+1 | let f_bad_nested_vec (x : #(#(int32x4# * int32x4#) * int64_u) array) = len x
+                                                                               ^
+Error: Unboxed vector types are not yet supported in arrays of unboxed
+       products.
+|}]
+
+let f_bad_nested_vec2 (x : #(#(int32x4# * int32x4#) * #(int32x4# * int32x4#)) array) =
+  len x
+[%%expect{|
+Line 2, characters 6-7:
+2 |   len x
+          ^
+Error: Unboxed vector types are not yet supported in arrays of unboxed
+       products.
+|}]
+
 external len_ignorable_with_vec :
   #(int * int32x4#) array -> int = "%array_length"
 let len_ignorable_with_vec_app x = len_ignorable_with_vec x

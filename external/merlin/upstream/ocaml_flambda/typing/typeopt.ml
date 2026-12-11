@@ -324,19 +324,8 @@ and sort_to_scannable_product_element_kind elt_ty_for_error loc
   | Genvar _ ->
     Misc.fatal_error "sort_to_scannable_product_element_kind: Genvar"
 
-let rec ignorable_product_array_kind loc (sorts : Jkind.Layout.Const.t list) =
-  match sorts with
-  | [Base (Vec128, _); Base (Vec128, _)] ->
-    [ Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128 ]
-  | [Base (Vec128, _); Base (Vec128, _); Base (Vec128, _); Base (Vec128, _)] ->
-    [ Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128;
-      Punboxedvector_ignorable Unboxed_vec128 ]
-  | _ -> List.map (sort_to_ignorable_product_element_kind loc) sorts
-
-and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
+let rec sort_to_ignorable_product_element_kind loc
+    (layout : Jkind.Layout.Const.t) =
   match layout with
   | Any _ -> Misc.fatal_error "sort_to_ignorable_product_element_kind called \
                                with non-representable layout"
@@ -354,12 +343,26 @@ and sort_to_ignorable_product_element_kind loc (layout : Jkind.Layout.Const.t) =
     raise (Error (loc, Unsupported_vector_in_product_array))
   | Base (Mask, _) -> raise (Error (loc, Unsupported_vector_in_product_array))
   | Base (Void, _) -> raise (Error (loc, Unsupported_void_in_array))
-  | Product sorts -> Pproduct_ignorable (ignorable_product_array_kind loc sorts)
+  | Product sorts ->
+    Pproduct_ignorable
+      (List.map (sort_to_ignorable_product_element_kind loc) sorts)
   | Addressable layout -> sort_to_ignorable_product_element_kind loc layout
   | Univar _ ->
     Misc.fatal_error "sort_to_ignorable_product_element_kind: Univar"
   | Genvar _ ->
     Misc.fatal_error "sort_to_ignorable_product_element_kind: Genvar"
+
+let ignorable_product_array_kind loc (sorts : Jkind.Layout.Const.t list) =
+  match sorts with
+  | [Base (Vec128, _); Base (Vec128, _)] ->
+    [ Punboxedvector_ignorable Unboxed_vec128;
+      Punboxedvector_ignorable Unboxed_vec128 ]
+  | [Base (Vec128, _); Base (Vec128, _); Base (Vec128, _); Base (Vec128, _)] ->
+    [ Punboxedvector_ignorable Unboxed_vec128;
+      Punboxedvector_ignorable Unboxed_vec128;
+      Punboxedvector_ignorable Unboxed_vec128;
+      Punboxedvector_ignorable Unboxed_vec128 ]
+  | _ -> List.map (sort_to_ignorable_product_element_kind loc) sorts
 
 let array_kind_of_representable_elt env loc elt_ty elt_layout =
   let elt_ty_for_error = elt_ty in (* report the un-scraped ty in errors *)
